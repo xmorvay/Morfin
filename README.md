@@ -30,7 +30,7 @@ fn user_zero_for(nvidia: bool, stage: HwStage) -> bool {
 
 <br>
 
-![Direct buffer read and the same read with a runtime offset](docs/nvidia-read.png)
+![Direct buffer read and the same read with a runtime offset](docs/1.png)
 
 ### How does the shader find a value?
 

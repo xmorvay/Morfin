@@ -1,0 +1,53 @@
+name: Mirror Windows release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag
+        required: true
+        type: string
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: mirror
+      url: https://github.com/users/xmorvay/packages/container/package/morfin-windows
+    steps:
+      - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6
+        with:
+          version: 1.3.0
+      - name: Verify release archives and mirror them to GitHub Packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          full="morfin-$TAG-windows-x64-FULL.zip"
+          update="morfin-$TAG-windows-x64-UPDATE.zip"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
+          jq -e '.draft == false' release.json
+          for file in "$full" "$update" SHA256SUMS.txt; do
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$file"
+            digest=$(jq -er --arg file "$file" '.assets[] | select(.name == $file) | .digest' release.json)
+            [[ "$digest" == "sha256:$(sha256sum "$file" | cut -d" " -f1)" ]]
+          done
+          sha256sum --check --ignore-missing SHA256SUMS.txt
+          echo "$GH_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          ref="ghcr.io/${GITHUB_REPOSITORY,,}-windows:$TAG"
+          oras push "$ref" --artifact-type application/vnd.morfin.windows.v1 \
+            --annotation "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --annotation "org.opencontainers.image.version=$TAG" \
+            "$full:application/zip" "$update:application/zip" SHA256SUMS.txt:text/plain
+          oras pull "$ref" -o verified
+          for file in "$full" "$update" SHA256SUMS.txt; do
+            cmp "$file" "verified/$file"
+          done
