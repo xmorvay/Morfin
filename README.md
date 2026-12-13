@@ -104,7 +104,7 @@ Open **Settings** then **Recompile** and choose **Compile all** to warm the shad
 
 The launcher shows the number of shaders found during scanning and the completed count once the total is known
 
-Press **F10** to adjust the [default 1080p profile](defaults/settings-example.ini) during play
+Press **F10** to adjust the [default 1080p profile](keyboard/settings-example.ini) during play
 
 <br>
 

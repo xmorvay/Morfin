@@ -23,6 +23,7 @@ endif()
 if(MORFIN_ICON)
   file(TO_CMAKE_PATH "${MORFIN_ICON}" icon)
   file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/icon.rc" "101 ICON \"${icon}\"\n")
+  file(APPEND "${CMAKE_CURRENT_BINARY_DIR}/icon.rc" "STRINGTABLE\nBEGIN\n  201 \"Morfin\"\nEND\n")
   target_sources(Morfin PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/icon.rc")
 endif()
 
@@ -36,7 +37,8 @@ add_custom_command(TARGET Morfin POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
     "${CMAKE_CURRENT_SOURCE_DIR}/c/Morvay.json"
     "${CMAKE_CURRENT_SOURCE_DIR}/c/launcher-config.json" "${defaults}"
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../../defaults/bindings-trq.ini" "${defaults}/bindings.ini"
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../../defaults/settings-example.ini" "${defaults}/settings.ini"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../../keyboard/bindings-trq.ini" "${defaults}/bindings.ini"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../../keyboard/settings-example.ini" "${defaults}/settings.ini"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/a" "$<TARGET_FILE_DIR:Morfin>/bin/skin"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/../../music" "$<TARGET_FILE_DIR:Morfin>/music"
   VERBATIM)

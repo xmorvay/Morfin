@@ -501,7 +501,7 @@ LookLeft = J
 LookRight = L
 ";
 
-const TRQ_DEFAULTS: &str = include_str!("../../../../../defaults/bindings-trq.ini");
+const TRQ_DEFAULTS: &str = include_str!("../../../../../keyboard/bindings-trq.ini");
 
 pub(crate) fn control_meta(i: usize) -> ControlMeta {
     let mut meta = CONTROLS[i];
@@ -4324,7 +4324,7 @@ mod tests {
 
     #[test]
     fn trq_has_no_world_enter_or_side_mouse_bindings() {
-        let b = parse(include_str!("../../../../../defaults/bindings-trq.ini")).unwrap();
+        let b = parse(include_str!("../../../../../keyboard/bindings-trq.ini")).unwrap();
         assert!(b.trq);
         assert!(!b.buttons.iter().any(|(vk, _)| matches!(vk, 4 | 5 | 6 | 13)));
         assert!(b.buttons.contains(&(0x20, A)) && b.buttons.contains(&(b'R', X)));
@@ -4942,7 +4942,7 @@ mod tests {
 
     #[test]
     fn trq_standard_and_two_stick_inputs() {
-        let b = parse(include_str!("../../../../../defaults/bindings-trq.ini")).unwrap();
+        let b = parse(include_str!("../../../../../keyboard/bindings-trq.ini")).unwrap();
         let sample = |keys: &[u8], seat, ui, unarmed| {
             let held = |vk| keys.contains(&vk);
             let mut pad = eval_trq_pad(&b, held, &[], seat, false, false, ui, PadState::default(), 0, [0.0; 2]);

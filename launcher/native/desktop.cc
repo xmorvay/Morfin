@@ -265,7 +265,7 @@ struct InterfaceAudio {
         int i=0;
         for(auto name:{"hover.wav","select.wav","arrival.wav"}){
             auto& s=sounds[i++];
-            ifstream f(root/"bin/skin"/name,ios::binary);
+            ifstream f(root/"music"/name,ios::binary);
             if(!f) continue;
             f.seekg(0,ios::end);
             auto n=f.tellg();
@@ -507,7 +507,7 @@ static bool ready;
 static void refresh() {
     ready=fs::is_regular_file(runtime()) && !gameDir().empty() && fs::is_regular_file(gameDir()/title)
         && fs::is_regular_file(config/"bindings.ini") && fs::is_directory(root/"bin/shader-replace");
-    running=gameRunning();
+    running=game!=nullptr || gameRunning();
 }
 static bool hasCache(){
     std::error_code ec;
@@ -523,7 +523,10 @@ void pollLauncher(HWND window){
     auto now=GetTickCount64();
     if(now<next)return;
     next=now+1000;
-    refresh();
+    // The child handle gives us immediate state. External process enumeration
+    // is only needed occasionally, and startRuntime checks again on demand.
+    static ULONGLONG nextScan=0;
+    if(!game && now>=nextScan){refresh();nextScan=now+5000;}
     if(game){
         bool exited=WaitForSingleObject(game,0)==WAIT_OBJECT_0;
         if(preparing) job.poll(exited);
@@ -677,7 +680,7 @@ void desktop(HWND window,int testPage) {
     static double began=ui::GetTime();
     static bool skipped=false;
     static float revealAt=10.78f;
-    float intro=testPage>=13?(testPage-13)*.4f+.11f:testPage>=0?12.f:float(ui::GetTime()-began);
+    float intro=testPage>=13?(testPage-13)/3.f+1.f/6.f:testPage>=0?12.f:float(ui::GetTime()-began);
     if(testPage>=1000){
         intro=(testPage-1000)/60.f;
         ui::GetIO().ConfigFlags |= ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoKeyboard;

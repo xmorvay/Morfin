@@ -30,14 +30,15 @@ function Assert-PackageFailure([string]$Pattern) {
 try {
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $packager))
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\build-release.ps1') -Destination $packager
-    foreach ($file in @('docs/CREDITS.md', 'defaults/bindings-trq.ini', 'subtitles/native/01_ui_prompts.tsv', 'subtitles/native/02_gameplay_messages.tsv', 'subtitles/native/03_world_articles.tsv', 'subtitles/native/04_missions_gameplay.tsv', 'subtitles/native/05_world_items_social.tsv', 'subtitles/native/06_story_subtitles.tsv', 'subtitles/native/07_ped_dialogue.tsv', 'subtitles/native/08_local_prompts.tsv', 'subtitles/native/LICENSE', 'subtitles/native/tr_yama.ini', 'LICENSE', 'README.md', 'scripts/get-runtimes.ps1', 'crates/morfin-ultrawide/CREDITS.txt',
+    foreach ($file in @('docs/CREDITS.md', 'keyboard/bindings-trq.ini', 'subtitles/native/01_ui_prompts.tsv', 'subtitles/native/02_gameplay_messages.tsv', 'subtitles/native/03_world_articles.tsv', 'subtitles/native/04_missions_gameplay.tsv', 'subtitles/native/05_world_items_social.tsv', 'subtitles/native/06_story_subtitles.tsv', 'subtitles/native/07_ped_dialogue.tsv', 'subtitles/native/08_local_prompts.tsv', 'subtitles/native/LICENSE', 'subtitles/native/tr_yama.ini', 'LICENSE', 'README.md', 'scripts/get-runtimes.ps1', 'crates/morfin-ultrawide/CREDITS.txt',
         'crates/morfin-gpu/d3d12ma/LICENSE.txt', 'crates/morfin-gpu/d3d12ma/NOTICES.txt')) {
         Set-FixtureFile $file 'fixture'
     }
     $manifest = 'launcher/native/CMakeLists.txt'
     Set-FixtureFile $manifest 'project(MorfinDesktop VERSION 1.2.3 LANGUAGES CXX RC)'
-    foreach ($name in @('defaults/settings-example.ini','launcher/native/c/launcher-config.json','launcher/native/c/Morvay.json','launcher/native/licenses/imgui-LICENSE.txt','launcher/native/licenses/json-LICENSE.txt')) { Set-FixtureFile $name 'fixture' }
-    foreach ($asset in @('arrival.wav','hover.wav','select.wav','MonaText.ttf','MonaTitle.ttf','Oswald.ttf','oswald-OFL.txt','monasans-OFL.txt')) { Set-FixtureFile "launcher/native/a/$asset" 'fixture' }
+    foreach ($name in @('keyboard/settings-example.ini','launcher/native/c/launcher-config.json','launcher/native/c/Morvay.json','launcher/native/licenses/imgui-LICENSE.txt','launcher/native/licenses/json-LICENSE.txt')) { Set-FixtureFile $name 'fixture' }
+    foreach ($sound in @('arrival.wav','hover.wav','select.wav')) { Set-FixtureFile "music/$sound" 'fixture' }
+    foreach ($asset in @('Morfin.ico','MonaText.ttf','MonaTitle.ttf','Oswald.ttf','oswald-OFL.txt','monasans-OFL.txt')) { Set-FixtureFile "launcher/native/a/$asset" 'fixture' }
     Set-FixtureFile 'docs/CHANGELOG.md' "## Unreleased`n## 1.2.3 - Example"
     $linux = @('linux/setup.sh', 'linux/run.sh', 'linux/common.sh', 'linux/README.md')
     foreach ($file in $linux) { Set-FixtureFile $file 'fixture' }
@@ -120,6 +121,9 @@ try {
     if ($sums -ne "$((Get-FileHash -LiteralPath $zip).Hash)  morfin-win64.zip") { throw 'Incorrect sums.' }
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
+        foreach ($entry in @('music/arrival.wav','music/hover.wav','music/select.wav','bin/skin/Morfin.ico','bin/skin/MonaText.ttf','bin/defaults/bindings.ini')) {
+            if (!$archive.GetEntry($entry)) { throw "Missing launcher asset $entry" }
+        }
         $scripts = @($archive.Entries.FullName -like 'linux/*')
         if (Compare-Object $linux $scripts) { throw "Unexpected Linux files: $scripts" }
         $shaders = @($archive.Entries.FullName -like 'bin/shader-replace/*')

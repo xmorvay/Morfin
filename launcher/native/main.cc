@@ -110,6 +110,10 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 #include <string>
 #include <stdexcept>
 #include <shellapi.h>
+#include <shobjidl.h>
+#include <propkey.h>
+#include <propvarutil.h>
+#pragma comment(lib,"propsys.lib")
 #include "desktop.hh"
 #include "intro.hh"
 
@@ -123,6 +127,38 @@ void drawBackdrop(ImDrawList* draw,float seconds){
         static_cast<IntroPass*>(cmd->UserCallbackData)->draw(state->CommandList,backdropTime,size.x,size.y);
     },backdropPass);
     draw->AddCallback(ImDrawCallback_ResetRenderState,nullptr);
+}
+
+// A separate relaunch identity keeps Explorer from reusing a previous game's icon.
+static void taskbarIdentity(HWND hwnd, bool check){
+    Microsoft::WRL::ComPtr<IPropertyStore> properties;
+    if(FAILED(SHGetPropertyStoreForWindow(hwnd,IID_PPV_ARGS(&properties)))) {
+        if(check) throw std::runtime_error("Window properties unavailable");
+        return;
+    }
+    wchar_t path[32768]{};
+    GetModuleFileNameW(nullptr,path,32768);
+    const std::filesystem::path icon=std::filesystem::path(path).parent_path()/L"bin/skin/Morfin.ico";
+    auto set=[&](REFPROPERTYKEY key,const std::wstring& value){
+        PROPVARIANT v{};
+        HRESULT hr=InitPropVariantFromString(value.c_str(),&v);
+        if(SUCCEEDED(hr)) hr=properties->SetValue(key,v);
+        PropVariantClear(&v);
+        if(check && FAILED(hr))throw std::runtime_error("Taskbar property failed");
+    };
+    set(PKEY_AppUserModel_RelaunchCommand,std::wstring(L"\"")+path+L"\"");
+    set(PKEY_AppUserModel_RelaunchDisplayNameResource,std::wstring(L"@")+path+L",-201");
+    std::wstring resource=(std::filesystem::exists(icon)?icon.wstring():std::wstring(path))+L",0";
+    set(PKEY_AppUserModel_RelaunchIconResource,resource);
+    set(PKEY_AppUserModel_ID,L"Xmorvay.Morfin.Desktop");
+    properties->Commit();
+    if(check){
+        PROPVARIANT v{};
+        properties->GetValue(PKEY_AppUserModel_RelaunchIconResource,&v);
+        bool matches=v.vt==VT_LPWSTR && v.pwszVal==resource && std::filesystem::exists(icon);
+        PropVariantClear(&v);
+        if(!matches)throw std::runtime_error("Incorrect taskbar icon");
+    }
 }
 
 static int run(bool check, bool play) {
@@ -145,6 +181,7 @@ static int run(bool check, bool play) {
     HWND hwnd=CreateWindowW(wc.lpszClassName,L"Morfin",flags,screen.left,screen.top,
         width,height,nullptr,nullptr,instance,nullptr);
     if (!hwnd) throw std::runtime_error("Window creation failed");
+    taskbarIdentity(hwnd,check);
     RECT actual{};
     if(check && (!GetWindowRect(hwnd,&actual) || !EqualRect(&actual,&screen)))
         throw std::runtime_error("Fullscreen bounds mismatch");
@@ -187,12 +224,34 @@ static int run(bool check, bool play) {
 
     bool movie=check && GetEnvironmentVariableW(L"MORFIN_INTRO_CAPTURE",nullptr,0);
     bool logo=check && GetEnvironmentVariableW(L"MORFIN_LOGO_CAPTURE",nullptr,0);
+    bool bench=check && GetEnvironmentVariableW(L"MORFIN_TIMINGS",nullptr,0);
+    std::ofstream timings;
+    if(bench)timings.open(std::filesystem::temp_directory_path()/"morfin-timings.csv");
     int page=0;
     bool done = false;
     using Clock=std::chrono::steady_clock;
     auto deadline=Clock::now();
+    auto previous=deadline;
+    HANDLE timer=CreateWaitableTimerExW(nullptr,nullptr,CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,TIMER_ALL_ACCESS);
+    DEVMODEW displayMode{};
+    displayMode.dmSize=sizeof displayMode;
+    bool pace=bench || (EnumDisplaySettingsW(nullptr,ENUM_CURRENT_SETTINGS,&displayMode)
+                        && displayMode.dmDisplayFrequency>61);
     while (!done)
     {
+        // Wait before sampling input. At 60 Hz the swap chain already paces us.
+        if((!check || bench) && pace && !IsIconic(hwnd)){
+            constexpr auto interval=std::chrono::nanoseconds(16666667);
+            LARGE_INTEGER due{};
+            due.QuadPart=std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now()-deadline).count()/100;
+            if(due.QuadPart<0){
+                if(timer && SetWaitableTimer(timer,&due,0,nullptr,nullptr,FALSE))
+                    WaitForSingleObject(timer,20);
+                else std::this_thread::sleep_until(deadline);
+            }
+            deadline+=interval;
+            if(deadline<Clock::now()) deadline=Clock::now();
+        }
         // Poll and handle messages (inputs, window resize, etc.)
         // See the WndProc() function below for our to dispatch events to the Win32 backend.
         MSG msg;
@@ -207,6 +266,7 @@ static int run(bool check, bool play) {
             break;
 
         if(!check) pollLauncher(hwnd);
+
         // Handle window screen locked
         if (!check && ((g_SwapChainOccluded && g_pSwapChain->Present(0, DXGI_PRESENT_TEST) == DXGI_STATUS_OCCLUDED) || ::IsIconic(hwnd)))
         {
@@ -215,13 +275,6 @@ static int run(bool check, bool play) {
         }
         g_SwapChainOccluded = false;
 
-        // Pace independently of refresh rate while keeping time continuous.
-        if(!check) {
-            std::this_thread::sleep_until(deadline);
-            constexpr auto interval=std::chrono::nanoseconds(16666667);
-            deadline+=interval;
-            if(deadline<Clock::now())deadline=Clock::now();
-        }
         FrameContext* frameCtx = WaitForNextFrameContext();
         // Start the Dear ImGui frame
         ImGui_ImplDX12_NewFrame();
@@ -229,10 +282,11 @@ static int run(bool check, bool play) {
         if(movie) ImGui::GetIO().DeltaTime=1.f/60;
         ImGui::NewFrame();
 
-        if(logo) desktop(hwnd,2000+page++);
+        if(bench) { desktop(hwnd,0); ++page; }
+        else if(logo) desktop(hwnd,2000+page++);
         else if(movie) desktop(hwnd, 1000+page++);
         else desktop(hwnd, check ? page++ : -1);
-        if(check && page==(logo?60:movie?1080:42)) done=true;
+        if(check && page==(bench?361:logo?60:movie?1080:42)) done=true;
         if(introTime>=0 || logo){
             auto d=ImGui::GetForegroundDrawList();
             d->AddCallback([](const ImDrawList*,const ImDrawCmd* cmd){
@@ -316,12 +370,18 @@ static int run(bool check, bool play) {
         //HRESULT hr = g_pSwapChain->Present(0, g_SwapChainTearingSupport ? DXGI_PRESENT_ALLOW_TEARING : 0); // Present without vsync
         if (FAILED(hr)) throw std::runtime_error("DirectX 12 presentation failed");
         g_SwapChainOccluded = (hr == DXGI_STATUS_OCCLUDED);
+        if(bench) {
+            auto now=Clock::now();
+            timings<<std::chrono::duration<double,std::milli>(now-previous).count()<<'\n';
+            previous=now;
+        }
         g_frameIndex++;
     }
 
     WaitForPendingOperations();
 
     // Cleanup
+    if(timer)CloseHandle(timer);
     stopPresence();
     closeAudio();
     opening.pipeline.Reset();opening.signature.Reset();
@@ -573,6 +633,7 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR args, int) {
     bool check = !wcscmp(args,L"--self-test");
     CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
+    SetCurrentProcessExplicitAppUserModelID(L"Xmorvay.Morfin.Desktop");
     int result=1;
     try {
         result=run(check,!wcscmp(args,L"--play"));

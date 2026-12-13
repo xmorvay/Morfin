@@ -282,8 +282,8 @@ $payload = Join-Path $stage $package
 $backup = Join-Path $stage 'previous'
 
 $copies = [ordered]@{
-    'bin/defaults/bindings.ini' = 'defaults/bindings-trq.ini'
-    'bin/defaults/settings.ini' = 'defaults/settings-example.ini'
+    'bin/defaults/bindings.ini' = 'keyboard/bindings-trq.ini'
+    'bin/defaults/settings.ini' = 'keyboard/settings-example.ini'
     'bin/defaults/launcher-config.json' = 'launcher/native/c/launcher-config.json'
     'bin/defaults/Morvay.json' = 'launcher/native/c/Morvay.json'
     'licenses/imgui-LICENSE.txt' = 'launcher/native/licenses/imgui-LICENSE.txt'
@@ -312,7 +312,8 @@ $copies = [ordered]@{
     'licenses/VI-Ultrawide-CREDITS.txt' = 'crates\morfin-ultrawide\CREDITS.txt'
 }
 
-foreach ($asset in @('arrival.wav','hover.wav','select.wav','MonaText.ttf','MonaTitle.ttf','Oswald.ttf','oswald-OFL.txt','monasans-OFL.txt')) {
+foreach ($sound in @('arrival.wav','hover.wav','select.wav')) { $copies["music/$sound"] = "music/$sound" }
+foreach ($asset in @('Morfin.ico','MonaText.ttf','MonaTitle.ttf','Oswald.ttf','oswald-OFL.txt','monasans-OFL.txt')) {
     $copies["bin/skin/$asset"] = "launcher/native/a/$asset"
 }
 $entryNames = @('bin/morfin.exe','Morfin.exe') + @($copies.Keys) +
