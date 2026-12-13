@@ -407,6 +407,23 @@ cbuffer Liquid : register(b1) {
     float4 drops[48];
 }
 
+// Warp the liquid and the incoming particles together. Two waves travel
+// in opposite directions and dissipate as the crossing tightens.
+float2 rippleSurface(float2 p, float t) {
+    float gather = smoothstep(1.51, 2.87, t);
+    float angle = -.68 + .99 * gather;
+    float2 along = float2(cos(angle), -sin(angle));
+    float2 across = float2(-along.y, along.x);
+    float x = (dot(p, along) + .135 * (1 - gather)) / lerp(.59, .167, gather);
+    float y = dot(p, across);
+    float amplitude = smoothstep(1.23, 1.89, t) * (1 - smoothstep(2.30, 3.09, t));
+    amplitude *= 1 - .55 * smoothstep(.68, 1.15, abs(x));
+    float bend = .016 * sin(5.7 * x - 7.6 * t) + .006 * sin(10.3 * x + 5.2 * t);
+    float wave = .012 * sin(8.2 * x + 9 * t) + .003 * sin(17 * x - 11.7 * t);
+    float flank = y * rsqrt(.009 + y * y);
+    return p + amplitude * (across * (bend + wave * flank) + along * (.008 * sin(y * 24 - 7 * t)));
+}
+
 // Follow one continuous surface from two wind channels to the crossed ribbon.
 // Each channel's outer edge becomes a lobe. Its inner edge forms the crossing.
 float liquidSurface(float2 p, float t, out float speed) {
@@ -439,7 +456,9 @@ float liquidSurface(float2 p, float t, out float speed) {
             continue;
         float2 offset = p - drop.xy;
         float dist = length(offset) - drop.z;
-        float softness = min(.024, drop.z * .78);
+        // A capillary bridge pulls the film out toward a nearby bead.
+        float contact = 1 - smoothstep(.001, .058, abs(d));
+        float softness = min(.026, drop.z * (.53 + .92 * contact));
         float weight = saturate(.5 + .5 * (d - dist) / softness);
         speed = lerp(speed, drop.w, weight);
         d = mergeDrops(d, dist, softness);
@@ -458,7 +477,8 @@ float shadeLiquid(float2 p, float2 m, float t, float back) {
     float d = liquidSurface(m, t, speed);
     float2 gradient = float2(ddx(d), ddy(d)) * height;
     float focus = smoothstep(2.04, 2.66, t);
-    float blur = lerp(.021, .00115, focus) + .00085 * saturate(speed * .55);
+    float moving = smoothstep(.22, 1.6, speed);
+    float blur = lerp(.019, .00115, max(focus, .89 * moving)) + .00065 * moving;
     float edge = exp(-abs(d) / blur);
     // Fade the optical contribution continuously before the empty region.
     float coverage = 1 - smoothstep(.045, .095, d);
@@ -480,7 +500,8 @@ float shadeLiquid(float2 p, float2 m, float t, float back) {
     float2 axis = float2(n.x * n.x - n.y * n.y, 2 * n.x * n.y) / max(dot(n, n), 1e-6);
     float rimLight = .5 + .5 * dot(axis, float2(cos(t * 5), -sin(t * 5)));
     float inner = exp(-abs(d + .007) * 415);
-    float exposure = lerp(1, .45, saturate(speed * .73));
+    float exposure = lerp(1, .65, moving);
+    focus = max(focus, .82 * moving);
     float mist = edge * (.18 + .15 * field(p * 12 + t)) + .046 * exp(-abs(d) * 23);
     return coverage *
            ((1 - focus) * mist +
@@ -517,13 +538,13 @@ float3 opening(float2 p, float t) {
     float polish = smoothstep(2.88, 3.53, t);
     if (t < 3.53) {
         float2 ripple = float2(field(p * 8 + t * 1.8), field(p * 9 - t * 1.5)) - .5;
-        m += (1 - polish) * .024 * ripple;
+        m = rippleSurface(m, t) + (1 - polish) * .025 * ripple;
         light += smoothstep(1.36, 2.23, t) * (1 - polish) * shadeLiquid(p, m, t, back);
     }
     if (t > 2.35 && t < 3.95) {
-        float fade = smoothstep(2.35, 2.78, t) * (1 - smoothstep(3.26, 3.95, t));
-        float2 trail = current * lerp(.63, .89, settle);
-        light += fade * .69 * (beads(trail, t - .41, 0) + beads(trail, t - .41, 1));
+        float fade = smoothstep(2.35, 2.69, t) * (1 - smoothstep(2.81, 3.27, t));
+        float2 trail = current * lerp(.39, 1.06, smoothstep(2.35, 3.26, t));
+        light += fade * .52 * (beads(trail, t - .41, 0) + beads(trail, t - .41, 1));
     }
     return max(0, light).xxx + ribbon(m, 1.48 + 1.74 * (t - 3), 1 / height, wet, polish * .93);
 }

@@ -56,8 +56,8 @@ class LiquidMark {
             float radius = .51f + .63f * random();
             Vec start = dir * radius + normal * ((random() - .5f) * .4f);
             start.y += .56f * start.x;
-            drops[i] = {start, normal * (.26f + .4f * random()), dir, 1.17f + .74f * random(),
-                        .003f + .011f * random()};
+            drops[i] = {start, normal * (.26f + .4f * random()), dir, 1.28f + .91f * random(),
+                        .004f + .013f * random()};
         }
     }
 
@@ -137,10 +137,12 @@ class LiquidMark {
             const auto& d = drops[i];
             float age = seconds - d.delay;
             float r = d.size * ease(0, .25f, age);
-            float joined = ease(.45f, .76f, age);
+            // The last part of the flight feeds the ribbon rather than
+            // switching on a fixed ring of beads around it.
+            float joined = ease(.36f, .77f, age);
             float thickness = .017f + .005f * ease(2.45f, 3.16f, seconds);
             r += (thickness - r) * joined;
-            r *= ease(2.23f, 2.83f, seconds);
+            r *= ease(1.31f, 1.80f, seconds);
             frame[i] = {d.p.x, d.p.y, r, d.velocity.length()};
         }
         return frame;
