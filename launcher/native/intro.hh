@@ -160,15 +160,17 @@ float sky(float2 p,float t){
     float r=length(p);
     // The camera crosses the bright cloud before it coasts to a stop.
     float burst=smoothstep(.09,.5,t)*(1-smoothstep(.52,.607,t));
-    float speed=.035+4.8*(1-smoothstep(.57,.985,t));
-    float x=saturate((t-.57)/.415);
-    float travel=.035*t+4.8*(min(t,.57)+.415*(x-x*x*x+.5*x*x*x*x));
+    float speed=1.38+3.26*(1-smoothstep(.67,1.05,t));
+    float x=saturate((t-.67)/.38);
+    float travel=1.38*t+3.26*(min(t,.67)+.38*(x-x*x*x+.5*x*x*x*x));
     float coast=smoothstep(.51,.64,t)*(1-smoothstep(.8,1.0,t));
-    float stars=dust(p,travel,speed,145,2,1/height)
-               +dust(p,travel*.61,speed*.61,173,13,1/height)*.64;
-    float angle=1.94-1.16*smoothstep(.24,1.04,t);
+    float roll=.66*t-.18*smoothstep(.68,1.07,t);
+    float2 rays=mul(float2x2(cos(roll),-sin(roll),sin(roll),cos(roll)),p);
+    float stars=dust(rays,travel,speed,145,2,1/height)
+               +dust(rays,travel*.61,speed*.61,173,13,1/height)*.64;
+    float angle=1.77-.91*min(t,1.08);
     float2 uv=mul(float2x2(cos(angle),sin(angle),-sin(angle),cos(angle)),p);
-    uv*=.95+2.4*exp(-t*3.1);
+    uv*=.45+3.05*exp(-t*1.86);
     // Fine dust and the dark ridge share the same camera transform.
     float cloud=field(uv*float2(3,5)+float2(.12*t,7));
     float wisps=field(uv*8+cloud*2-.09*t);
@@ -198,7 +200,7 @@ float sky(float2 p,float t){
     stars*=1-.24*smoothstep(.3,.73,r);
     float light=mist*(.48+.22*core)*(1-.68*smoothstep(1.08,1.55,t))
                +stars*(.36+burst*2.75+1.8*wake+1.38*drift+coast*.88+7*clearing)*smoothstep(.11,.29,t)*smoothstep(.11,.44,r)+flash+.069*fog*fog;
-    light+=dust(p,travel*1.19,speed*1.4,41,31,4/height)*(.88+burst*4.7)*smoothstep(.07,.3,t);
+    light+=dust(rays,travel*1.19,speed*1.4,41,31,4/height)*(.88+burst*4.7)*smoothstep(.07,.3,t);
     // Near particles cross the lens in a fraction of a second.
     float nearRadius=.67*exp(5.2*(t-.5));
     float2 ray=float2(.97,.242);
@@ -217,7 +219,7 @@ float sky(float2 p,float t){
     float2 streak=p-float2(.63,.058)*exp(5.3*(t-.71));
     light+=4*exp(-dot(streak,streak)*3600)*smoothstep(.58,.69,t);
     // Scattered light within the plume is strongest close to the optical axis.
-    float innerDust=dust(p,travel*.83,speed*.61,123,53,1/height);
+    float innerDust=dust(rays,travel*.83,speed*.61,123,53,1/height);
     light+=innerDust*exp(-r*r*8)*(1.4*drift+2.45*burst);
     light+=.115*exp(-9*r*r)*smoothstep(.47,.61,t)*(1-smoothstep(.72,.99,t));
     float exposed=1-exp(-light);
@@ -246,7 +248,7 @@ float sky(float2 p,float t){
 // Rotate the stream as it contracts and the central droplet enters focus.
 float liquid(float2 p,float t){
     float u=smoothstep(1.26,2.48,t);
-    float tilt=.69-.41*u;
+    float tilt=1.03-.21*u;
     float2 q=mul(float2x2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt)),p);
     q.x+=.34*u+.03;
     float n=noise(q*7-t*.93)-.5;
@@ -333,11 +335,21 @@ float4 ps(float4 pos:SV_Position):SV_Target {
         return float4(ribbon(p*.5,phase,.5/height,0,1),1);
     }
     float t=time;
+    // Continue the forward dolly and roll through the liquid transition.
+    // Integrate the ease out so the camera stops without a velocity jump.
+    float ct=clamp(t-.67,0,1.75);
+    float ramp=saturate(ct/.35);
+    float flight=ct*ramp*(1-.5*ramp);
+    float brake=saturate((ct-1.33)/.42);
+    flight-=.21*brake*brake;
+    float roll=.56*flight;
+    float2 axis=mul(float2x2(cos(roll),-sin(roll),sin(roll),cos(roll)),p);
+    float2 view=axis*exp(1.56*(.77-flight));
     float space=0;
-    if(t<2.88) space=sky(p,t);
+    if(t<2.88) space=sky(axis*exp(-.91*flight)+float2(.012,.029)*smoothstep(.05,.82,t),t);
     if(t>1.02 && t<2.71){
-        space+=liquid(p,t)*smoothstep(1.02,1.12,t)*(1-smoothstep(2.56,2.71,t));
-        space+=spray(p,t);
+        space+=liquid(view+float2(.068,.061)*smoothstep(1.64,2.31,t),t)*smoothstep(1.02,1.12,t)*(1-smoothstep(2.56,2.71,t));
+        space+=spray(lerp(p,view,.12),t);
     }
     if(t<1.36)return float4(space.xxx,1);
     if(t>=5.98){
@@ -389,7 +401,10 @@ float4 ps(float4 pos:SV_Position):SV_Target {
          +.036*plume(p,t,float2(-.03,-.44),float2(.77,.24),2.7,.46);
     base+=.093*plume(p,t,float2(-.29,-.04),float2(.21,.16),2.63,.35);
     float3 c=space+max(base,0)*smoothstep(1.36,2.7,t);
-    float2 m=p*float2(.83,1.08);
+    // Carry the residual camera drift into the resolving liquid.
+    float settle=smoothstep(2.22,3.74,t);
+    float2 current=(p-float2(.081,-.006)*(1-settle))*(1+.22*(1-settle));
+    float2 m=current*float2(.83,1.08);
     if(abs(p.x)>.44 || abs(p.y)>.39) return float4(c,1);
     float2 waves=float2(field(p*7+t*1.7),field(p*8-t*1.55))-.5;
     m+=wet*(waves*.048+.008*float2(sin(26*p.y+t*6),cos(28*p.x+t*5)));
@@ -426,9 +441,9 @@ float4 ps(float4 pos:SV_Position):SV_Target {
     c+=lift*(1-form)*(.69*caustics*(.73+.61*noise(local*275+t*4))+.055*exp(-abs(d)*5));
     c+=ribbon(m,1.48+1.74*(t-3),1/height,wet,form*(.93+.025*wet));
     if(t>2.44 && t<3.92){
-        float2 trail=p;
+        float2 trail=current;
         // A larger bead catches the key light just before the mark settles.
-        float2 lens=(p-float2(-.046-.16*(t-2.76),-.175-.03*sin(t*17)))/.017;
+        float2 lens=(current-float2(-.046-.16*(t-2.76),-.175-.03*sin(t*17)))/.017;
         float lr=length(lens);
         float2 glint=lens-float2(.23,-.19);
         c+=smoothstep(2.71,2.94,t)*(1-smoothstep(3.09,3.24,t))*
