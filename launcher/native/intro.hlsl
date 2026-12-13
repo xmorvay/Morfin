@@ -301,22 +301,9 @@ float wind(float2 p, float t) {
     rush *= breaks;
     float head = exp(-dot(q - float2(.44, 0), q - float2(.44, 0)) * 14);
     float sweep = smoothstep(.76, 1.24, t) * (1 - smoothstep(1.43, 2.45, t));
-    // Ripples travel at different speeds along the two edges of the wake.
-    float w = .078 + .053 * smoothstep(1.12, 1.85, t);
-    float bend = .018 * sin(12 * q.x - 5 * t) + .023 * warp;
-    float edge = abs(uv.y + bend) - w * (.88 + .22 * flow);
-    float outer = exp(-abs(edge) * 44);
-    float center = exp(-abs(uv.y - .7 * bend) * 58);
-    float lengthMask = smoothstep(-.84, -.26, q.x) * (1 - smoothstep(.03, .46, q.x));
-    float wake = lengthMask * (.22 * outer + .25 * center) * (.47 + .65 * flow);
-    // Darken the trough between the moving sheets and keep their edges luminous.
-    float trough = exp(-pow(abs(abs(uv.y) - .51 * w) / (.37 * w), 2));
-    wake -= .081 * lengthMask * trough;
-    float2 grains = float2(uv.x * 149, uv.y * 352);
-    float sparks = pow(noise(grains), 13) * (.4 + .6 * flow);
-    wake += .21 * sparks * exp(-abs(uv.y) * 2.7);
-    return sweep * (rush * falloff + .13 * head * flow) +
-           wake * smoothstep(.97, 1.37, t) * (1 - smoothstep(1.87, 2.47, t));
+    // Only mist and fine spray here. All visible edges belong to the liquid.
+    float sparks = pow(noise(uv * float2(149, 352)), 13);
+    return sweep * (rush * falloff + .13 * head * flow + .15 * sparks * exp(-abs(uv.y) * 3));
 }
 
 // A smooth union forms a liquid bridge only where two surfaces touch.
@@ -420,24 +407,35 @@ cbuffer Liquid : register(b1) {
     float4 drops[48];
 }
 
-// A pair of narrow streams traces the future crossing. Their width grows
-// with the incoming droplets, leaving both openings clear of the liquid.
+// Follow one continuous surface from two wind channels to the crossed ribbon.
+// Each channel's outer edge becomes a lobe. Its inner edge forms the crossing.
 float liquidSurface(float2 p, float t, out float speed) {
-    float gather = smoothstep(1.48, 2.51, t);
-    float settle = smoothstep(2.19, 3.18, t);
-    float angle = -.53 + .84 * gather;
+    float gather = smoothstep(1.59, 2.76, t);
+    float fold = smoothstep(1.89, 2.92, t);
+    float angle = -.68 + .99 * gather;
     float2 q = mul(float2x2(cos(angle), -sin(angle), sin(angle), cos(angle)),
-                   p + float2(.0048, .0092) * settle);
-    float width = .315 - .169 * gather + .021 * settle;
-    float span = .115 + .037 * settle;
-    float x = q.x / width;
-    float gap = .018 * (1 - settle);
-    float f = q.y * q.y - span * span * (1 - x * x) * (x * x + gap);
-    float slope = 2 * span * span * x * (2 * x * x + gap - 1) / width;
-    float contour = abs(f) / max(.03, length(float2(slope, 2 * q.y)));
-    float trace = smoothstep(1.33, 2.26, t);
-    float d = contour - .011 * trace + .012 * (1 - trace);
-    d += .055 * smoothstep(2.59, 3.03, t);
+                   p + float2(.0048, .0092) * fold);
+    q.x += .135 * (1 - gather);
+    float reach = lerp(.59, .167, gather);
+    float x = q.x / reach;
+    float flow = field(float2(6 * q.x - 2 * t, 18 * q.y + t)) - .5;
+    q.y += (1 - fold) * (.048 * flow + .012 * sin(13 * q.x - 5 * t));
+    // Two gently pinched ellipses share a seam. Use the implicit curve
+    // everywhere, including the tips, so its normals never jump at x=1.
+    float cap = sqrt(max(.0001, 1 - x * x));
+    float mid = .086 * (1 - fold);
+    float u = abs(q.y) - mid * cap;
+    float band = .085 * (1 - fold);
+    float span = .152 * fold;
+    float h2 = band * band + span * span * x * x;
+    float f = u * u - (1 - x * x) * h2;
+    float slope = 2 * x * (h2 - span * span * (1 - x * x)) / reach;
+    slope += 2 * u * mid * x / (reach * max(.17, cap));
+    float contour = abs(f) / max(.012, length(float2(slope, 2 * u)));
+    // Continue the distance outside the tips with a rounded cap.
+    float over = max(0, abs(q.x) - reach);
+    contour = max(contour, length(float2(over, max(0, abs(q.y) - .2 * cap))) * .76);
+    float d = contour - lerp(.002, .017, fold);
     speed = 0;
     [loop] for (int i = 0; i < 48; ++i) {
         float4 drop = drops[i];
@@ -463,9 +461,10 @@ float shadeLiquid(float2 p, float2 m, float t, float back) {
     float speed;
     float d = liquidSurface(m, t, speed);
     float2 gradient = float2(ddx(d), ddy(d)) * height;
-    float blur = .00115 + .00085 * saturate(speed * .55);
+    float focus = smoothstep(2.12, 2.78, t);
+    float blur = lerp(.021, .00115, focus) + .00085 * saturate(speed * .55);
     float edge = exp(-abs(d) / blur);
-    if (d > .028)
+    if (d > .028 && focus > .99)
         return edge;
     float depth = saturate(-d / .036);
     float3 normal = normalize(float3(gradient, .19 + 2.1 * depth));
@@ -480,9 +479,11 @@ float shadeLiquid(float2 p, float2 m, float t, float back) {
     float rimLight = .5 + .5 * cos(2 * atan2(normal.y, normal.x) + t * 5);
     float inner = exp(-abs(d + .007) * 415);
     float exposure = lerp(1, .45, saturate(speed * .73));
-    return exposure *
-           (inside * (.8 * bend + .075 * fresnel + .59 * key + .14 * strip) +
-            (.26 + .73 * rimLight) * edge + .31 * inner * rimLight + .06 * exp(-abs(d) * 98));
+    float mist = edge * (.18 + .15 * field(p * 12 + t)) + .046 * exp(-abs(d) * 23);
+    return (1 - focus) * mist +
+           focus * exposure *
+               (inside * (.8 * bend + .075 * fresnel + .59 * key + .14 * strip) +
+                (.26 + .73 * rimLight) * edge + .31 * inner * rimLight + .06 * exp(-abs(d) * 98));
 }
 
 float3 opening(float2 p, float t) {

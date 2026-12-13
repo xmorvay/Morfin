@@ -64,13 +64,12 @@ class LiquidMark {
     static Vec destination(Vec dir, float t) {
         // Follow the wind in two stretched folds, then tighten the crossing.
         // Each particle retains its place along the final ribbon.
-        float gather = ease(1.48f, 2.51f, t);
-        float settle = ease(2.19f, 3.18f, t);
-        float x = dir.x * (.315f - .169f * gather + .021f * settle);
-        float span = .115f + .037f * settle;
-        float y = dir.y * span * std::sqrt(dir.x * dir.x + .018f * (1 - settle));
-        float a = -.53f + .84f * gather;
-        float k = settle;
+        // Lead the spring response by the time needed to reach the moving surface.
+        float gather = ease(1.59f, 2.76f, t + .105f);
+        float k = ease(1.89f, 2.92f, t + .105f);
+        float x = dir.x * (.59f - .423f * gather) - .135f * (1 - gather);
+        float y = dir.y * (.087f * (1 - k) + .152f * std::abs(dir.x) * k);
+        float a = -.68f + .99f * gather;
         return {x * std::cos(a) + y * std::sin(a) - .0048f * k,
                 y * std::cos(a) - x * std::sin(a) - .0092f * k};
     }
@@ -138,6 +137,7 @@ class LiquidMark {
             float joined = ease(.45f, .76f, age);
             float thickness = .017f + .005f * ease(2.45f, 3.16f, seconds);
             r += (thickness - r) * joined;
+            r *= ease(2.23f, 2.83f, seconds);
             frame[i] = {d.p.x, d.p.y, r, d.velocity.length()};
         }
         return frame;
