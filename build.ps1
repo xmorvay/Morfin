@@ -28,22 +28,25 @@ try {
         if (!(Test-Path -LiteralPath $item)) { throw "Missing $item" }
     }
     $title = Join-Path $dest 'data/7952987A'
-    foreach ($sub in @('bin','docs','cache','custom-radios','data/7952987A')) {
+    foreach ($sub in @('bin','bin/licenses','cache','custom-radios','data/7952987A')) {
         New-Item -ItemType Directory -Path (Join-Path $dest $sub) -Force | Out-Null
     }
-    Copy-Item -LiteralPath $launcher,'LICENSE','README.md','bindings-trq.ini' -Destination $dest
-    Copy-Item -LiteralPath 'docs/CREDITS.md','docs/CHANGELOG.md','docs/nvidia-read.png' -Destination (Join-Path $dest 'docs')
+    Copy-Item -LiteralPath $launcher -Destination (Join-Path $dest 'Morfin.exe')
+    $licenses = Join-Path $dest 'bin/licenses'
+    Copy-Item -LiteralPath 'LICENSE','docs/CREDITS.md' -Destination $licenses
+    Copy-Item -LiteralPath 'crates/morfin-ultrawide/CREDITS.txt' -Destination (Join-Path $licenses 'ultrawide.txt')
+    Copy-Item -LiteralPath 'crates/morfin-gpu/d3d12ma/LICENSE.txt','crates/morfin-gpu/d3d12ma/NOTICES.txt' -Destination $licenses
     Copy-Item -LiteralPath $core,$shaders -Destination (Join-Path $dest 'bin') -Recurse
     Copy-Item -LiteralPath 'subtitles' -Destination $dest -Recurse
     Copy-Item -LiteralPath 'bindings-trq.ini' -Destination (Join-Path $dest 'bindings.ini')
     Copy-Item -LiteralPath 'settings-example.ini' -Destination (Join-Path $title 'settings.ini')
     $cfg = @{
         paths = @{
-            morfinExe = Join-Path $dest 'bin/morfin.exe'
-            dataDir = Join-Path $dest 'data'
-            cacheDir = Join-Path $dest 'cache'
-            bindings = Join-Path $dest 'bindings.ini'
-            shaderReplace = Join-Path $dest 'bin/shader-replace'
+            morfinExe = './bin/morfin.exe'
+            dataDir = './data'
+            cacheDir = './cache'
+            bindings = './bindings.ini'
+            shaderReplace = './bin/shader-replace'
         }
         launch = @{ console='series-x';resolution='1920x1080';rt='hardware';perfOverlay=$true;disableNativeMods=$true;skipIntro=$false }
     }

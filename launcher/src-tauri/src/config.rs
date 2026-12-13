@@ -246,11 +246,11 @@ impl Config {
             .filter(|dir| !dir.as_os_str().is_empty())
             .flat_map(|dir| {
                 [
-                    dir.join("morfin.exe"),
                     dir.join("bin").join("morfin.exe"),
+                    dir.join("morfin.exe"),
                 ]
             })
-            .find(|file| file.is_file())
+            .find(|file| file.is_file() && !is_launcher_exe(file))
             .unwrap_or_default();
         let bindings = from_env("MORFIN_MNK_BINDINGS").unwrap_or_else(|| {
             let file = game_dir.join("bindings.ini");
@@ -290,6 +290,16 @@ impl Config {
                 let json = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
                 let mut config: Self = serde_json::from_slice(json)
                     .with_context(|| format!("Reading {}", path.display()))?;
+                // A freshly extracted portable build stores paths relative to its config.
+                let paths = &mut config.paths;
+                for path in [
+                    &mut paths.morfin_exe, &mut paths.cache_dir, &mut paths.data_dir,
+                    &mut paths.bindings, &mut paths.shader_replace,
+                ] {
+                    if path.starts_with(".") {
+                        *path = base.join(path.strip_prefix(".").unwrap());
+                    }
+                }
                 let beside = env::current_exe()
                     .ok()
                     .and_then(|exe| exe.parent().map(Path::to_owned));
@@ -552,8 +562,10 @@ pub fn migrate_core_exe(paths: &mut Paths, beside: Option<&Path>) -> bool {
     if (paths.morfin_exe.as_os_str().is_empty() || !paths.morfin_exe.is_file())
         && let Some(dir) = beside
     {
-        let beside_morfin = dir.join("morfin.exe");
-        if beside_morfin.is_file() {
+        for beside_morfin in [dir.join("bin/morfin.exe"), dir.join("morfin.exe")] {
+            if !beside_morfin.is_file() || is_launcher_exe(&beside_morfin) {
+                continue;
+            }
             paths.morfin_exe = beside_morfin;
             return true;
         }
@@ -564,6 +576,20 @@ pub fn migrate_core_exe(paths: &mut Paths, beside: Option<&Path>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn portable_paths_resolve_from_config_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = temp.path();
+        fs::write(base.join("launcher-config.json"),
+            r#"{"paths":{"morfinExe":"./bin/morfin.exe","bindings":"./bindings.ini","dataDir":"./data","cacheDir":"./cache","shaderReplace":"./bin/shader-replace"}}"#).unwrap();
+        let paths = Config::load(base).unwrap().paths;
+        assert_eq!(paths.morfin_exe, base.join("bin/morfin.exe"));
+        assert_eq!(paths.bindings, base.join("bindings.ini"));
+        assert_eq!(paths.data_dir, base.join("data"));
+        assert_eq!(paths.cache_dir, base.join("cache"));
+        assert_eq!(paths.shader_replace, base.join("bin/shader-replace"));
+    }
 
     #[test]
     fn playstation_input_migrates_the_checkbox_and_round_trips_one_choice() {

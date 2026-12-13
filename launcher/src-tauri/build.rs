@@ -71,7 +71,15 @@ fn monogram() {
 }
 
 fn main() {
-    monogram();
+    println!("cargo:rerun-if-env-changed=MORFIN_LAUNCHER_ICON");
+    if let Some(path) = env::var_os("MORFIN_LAUNCHER_ICON") {
+        let path = PathBuf::from(path);
+        println!("cargo:rerun-if-changed={}", path.display());
+        fs::create_dir_all("icons").unwrap();
+        fs::copy(path, "icons/icon.ico").expect("copy local launcher icon");
+    } else {
+        monogram();
+    }
     println!("cargo:rerun-if-changed=icons/icon.ico");
     // Release identity checked by scripts/build-release.ps1 (see apps/morfin/build.rs).
     println!("cargo:rerun-if-env-changed=MORFIN_BUILD_ID");

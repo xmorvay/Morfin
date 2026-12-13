@@ -4,8 +4,6 @@
 
 <p align="center"><a href="#getting-started">Getting started</a> &nbsp; &middot; &nbsp; <a href="#shader-translation">Shader translation</a> &nbsp; &middot; &nbsp; <a href="#compile">Compile</a></p>
 
-<br>
-
 ## Shader translation
 
 Morfin runs the original CPU instructions directly on your PC
@@ -18,7 +16,7 @@ It then [emits DXIL](crates/morfin-shader/src/emit/mod.rs) for Direct3D 12 so th
 
 ### Why add zero?
 
-Some NVIDIA drivers can return stale data when a pixel shader reads a fixed row of constants
+On some Nvidia drivers a pixel shader can read an old value from a fixed row in a constant buffer
 
 The result can be as visible as a flickering surface or an object turning black
 
@@ -96,7 +94,9 @@ Morfin [supplies zero at runtime](crates/morfin-shader/src/emit/shader.rs#L253-L
 
 ## Getting started
 
-Open **morfin-launcher.exe** and select the folder containing your copy of build **1.0.2.1**
+Extract the [Windows x64 package](https://github.com/xmorvay/Morfin/releases/latest) to a writable folder
+
+Open **Morfin.exe** and select the folder containing your copy of build **1.0.2.1**
 
 Install any missing components listed by the launcher and choose **Play**
 
