@@ -30,8 +30,6 @@ fn user_zero_for(nvidia: bool, stage: HwStage) -> bool {
 }
 ```
 
-The workaround applies to NVIDIA graphics shaders and leaves compute shaders alone
-
 <br>
 
 ![Direct buffer read and the same read with a runtime offset](docs/nvidia-read.png)
@@ -40,11 +38,25 @@ The workaround applies to NVIDIA graphics shaders and leaves compute shaders alo
 
 Each row holds four 32bit values
 
-The [translator](crates/morfin-shader/src/emit/lower.rs#L5073-L5110) divides the index by four to find the row and uses the remainder to select a value within it
+The [translator](crates/morfin-shader/src/emit/lower.rs#L5073-L5110) splits an index into a row and a slot
+
+```rust
+let row = index / 4;
+let slot = index % 4;
+```
+
+The same calculation in HLSL uses the low two bits for the slot and the remaining bits for the row
+
+```hlsl
+uint2 locate(uint index)
+{
+    return uint2(index >> 2u, index & 3u);
+}
+```
+
+<br>
 
 ### Can we recover the original index?
-
-The upper 30 bits select the row and the lower two select the slot
 
 This SMT expression asks Z3 to find a 32bit index that changes when we split it and put it back together
 
@@ -82,16 +94,6 @@ Morfin [supplies zero at runtime](crates/morfin-shader/src/emit/shader.rs#L253-L
 
 <br>
 
-### When does Morfin recompile a shader?
-
-Some shaders have a [replacement written in HLSL](shaders/replace)
-
-The [Windows build](apps/morfin/build.rs#L107-L115) uses the DirectX Shader Compiler to turn those files into DXIL ahead of time
-
-An edit to a replacement takes effect after you rebuild and install the updated shader files
-
-<br>
-
 ## Getting started
 
 Open **morfin-launcher.exe** and select the folder containing your copy of build **1.0.2.1**
@@ -99,20 +101,6 @@ Open **morfin-launcher.exe** and select the folder containing your copy of build
 Install any missing components listed by the launcher and choose **Play**
 
 Press **F10** to adjust the [default 1080p profile](settings-example.ini) during play
-
-### Controls and language
-
-Edit **bindings.ini** to customize the [Turkish Q layout](bindings-trq.ini)
-
-Turkish menus and subtitles are enabled by default with the original voice recordings
-
-To restore the original text set **enabled = 0** in [the translation settings](subtitles/native/tr_yama.ini) and restart the game
-
-### Spotify and Discord
-
-Choose a playlist in Spotify for Windows and tune the radio to **Spotify** to resume playback
-
-Open Discord before launching the game to share your activity and elapsed time through Rich Presence
 
 <br>
 
