@@ -2,7 +2,7 @@
 //! the title runs (`morfin_game::hooks::Weather`).
 //!
 //! Ported from the community fix by sov87
-//! (<https://github.com/sov87/larp-weather-fix>, commit 4a675df,
+//! (<https://github.com/sov87/upstream-weather>, commit 4a675df,
 //! GPL-3.0-or-later), whose own patch targets `morfin-dilih` `rel/1.2.2`; the
 //! hooks here are rebased onto this tree's build table.
 //!
@@ -1155,7 +1155,7 @@ fn env_enabled() -> bool {
 /// Atomically places the 1 byte patch + 10 detours; if ANY site fails to patch
 /// or detour, rolls back every previously placed site and clears its original
 /// trampoline pointer so the title is never left half-patched (review fix on
-/// LarpCity PR #3715).
+/// upstream-runtime PR #3715).
 fn install_all_atomic<FPatch, FDetour, FRestore>(
     w: Weather,
     base: usize,

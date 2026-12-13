@@ -128,7 +128,7 @@ fn replacements_keep_the_visibility_in_the_high_bits() {
 }
 
 /// DXC can sink a second ballot into each arm of the allocating branch, losing
-/// the leader's bit from the other lanes' prefix counts (larpcity/larp #3958).
+/// the leader's bit from the other lanes' prefix counts (upstream-runtime #3958).
 #[test]
 fn local_shadow_allocations_reuse_the_ballot_that_reserved_the_slots() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../shaders/replace");

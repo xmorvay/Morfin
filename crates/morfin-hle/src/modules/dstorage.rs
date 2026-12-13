@@ -810,7 +810,7 @@ impl Lanes {
 impl Lane {
     fn new(priority: i8, capacity: u16) -> Lane {
         Lane {
-            // 4 priority classes: -1=Low(0), 0=Normal(1), 1=High(2), 2=Realtime(3) (larpcity #4014).
+            // 4 priority classes: -1=Low(0), 0=Normal(1), 1=High(2), 2=Realtime(3) (upstream-runtime #4014).
             class: priority.clamp(-1, 2).wrapping_add(1) as usize,
             capacity: usize::from(capacity),
             clock: 0,

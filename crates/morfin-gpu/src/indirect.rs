@@ -1281,7 +1281,7 @@ mod tests {
         }
     }
 
-    // Adapted from larpcity/larp via KleynArt's #601. Read the real clamp
+    // Adapted from upstream-runtime via KleynArt's #601. Read the real clamp
     // output so a shader regression cannot pass by matching a CPU model.
     fn split_on_card(given: [u32; 3]) -> [[u32; 3]; SPLIT as usize] {
         use crate::hostmem::Pool;

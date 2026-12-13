@@ -209,7 +209,7 @@ struct Card {
     /// Offsets of the copy whose bytes changed on the CPU's side and have
     /// not gone to the card's side yet.
     dirty: Mutex<Vec<(usize, usize)>>,
-    /// Lock-free hint: true whenever `dirty` may be non-empty (LarpCity #5646).
+    /// Lock-free hint: true whenever `dirty` may be non-empty (upstream-runtime #5646).
     has_dirty: AtomicBool,
     /// The offsets that went from `dirty` to the card's side, each with the number of the send that took it
     /// ([`card_dirty`]), kept until a fetch sent after it has been merged.
@@ -287,7 +287,7 @@ static CARD_BYTES: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 
 /// The copies in the card's memory.
 static CARDED: Mutex<Vec<std::sync::Weak<Shadow>>> = Mutex::new(Vec::new());
-/// Lock-free fast-path hints for [`card_dirty`] (LarpCity #5646): avoids
+/// Lock-free fast-path hints for [`card_dirty`] (upstream-runtime #5646): avoids
 /// locking `CARDED` and every card's `dirty`/`sent` mutexes on submissions
 /// where no carded copy changed and none holds unmerged sent ranges.
 static CARD_ANY_DIRTY: AtomicBool = AtomicBool::new(false);
@@ -484,7 +484,7 @@ fn window_mapped_for(size: u64, spilled: &mut bool) -> Option<(ID3D12Resource, *
 ///
 /// Drains one card's `dirty` ranges into `sent`, prunes `sent` entries up to
 /// `fetched`, and updates the lock-free `has_dirty` / `has_sent` /
-/// `active_sent` hints (LarpCity #5646). Caller must serialize per-card
+/// `active_sent` hints (upstream-runtime #5646). Caller must serialize per-card
 /// calls (e.g. under `CARDED`).
 fn take_card_dirty(
     dirty: &Mutex<Vec<(usize, usize)>>,
@@ -521,7 +521,7 @@ fn take_card_dirty(
 /// Notes `[from, to)` in a card's `dirty` (joined with the last range where
 /// they touch), then sets the card's and the global lock-free hints, both
 /// under `dirty`'s lock: a sweep that clears `any_dirty` before this store
-/// finds it set again at the next one ([`card_sweep_due`], LarpCity #5646).
+/// finds it set again at the next one ([`card_sweep_due`], upstream-runtime #5646).
 fn mark_card_dirty(
     dirty: &Mutex<Vec<(usize, usize)>>,
     has_dirty: &AtomicBool,
@@ -2207,7 +2207,7 @@ pub(crate) fn let_go_idle() {
         crate::host::retire(shadow);
     }
     // Periodically reap dropped Weak<Shadow> entries from CARDED even when
-    // card_dirty takes its lock-free O(1) fast path (LarpCity #5646).
+    // card_dirty takes its lock-free O(1) fast path (upstream-runtime #5646).
     if let Ok(mut carded) = CARDED.try_lock() {
         carded.retain(|weak| weak.strong_count() > 0);
     }
@@ -6451,7 +6451,7 @@ pub(crate) fn near(va: u64) -> String {
 }
 
 /// Lock-free `card_dirty` fast path and its acquire/release protocol,
-/// ported from LarpCity PR #5646.
+/// ported from upstream-runtime PR #5646.
 #[cfg(test)]
 mod card_dirty_tests {
     use super::*;

@@ -4,7 +4,7 @@
 //! 83a740dc, README (nominal vertical FOV and lens scaling), and
 //! erfet/VI-FirstPerson, 03f6642e, src/main.cpp (final frame vs feedback).
 //! The director selection and stack call site below come from the local build.
-//! See also larpcity/larp#490 for the horizontal 16:9 convention.
+//! See also upstream-runtime#490 for the horizontal 16:9 convention.
 
 use morfin_loader::callhook::{self, Regs};
 use std::sync::OnceLock;

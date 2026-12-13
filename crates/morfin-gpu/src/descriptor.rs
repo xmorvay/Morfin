@@ -1558,7 +1558,7 @@ const ENDED_LOG: usize = STREAM_HISTORY;
 
 // A zoom can replace tens of thousands of views in one frame. If either
 // history overflows, the next draw has to revisit the entire heap. Grow
-// only as entries arrive, up to 10 MiB combined (larpcity/larp#4910).
+// only as entries arrive, up to 10 MiB combined (upstream-runtime#4910).
 const STREAM_HISTORY: usize = 1 << 18;
 
 /// Both logs assign consecutive numbers under their write lock. Index

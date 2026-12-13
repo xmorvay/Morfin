@@ -199,7 +199,7 @@ pub fn xinput_connected() -> bool {
 }
 
 /// Installs the DualSense adaptive-trigger, R2 vehicle notch, PS5 rumble curve,
-/// dynamic light bar and USB PadHaptics hooks (ported from larpcity/larp
+/// dynamic light bar and USB PadHaptics hooks (ported from upstream-runtime
 /// #1525/#1380/#1672). Call once the title is mapped, before it runs.
 pub fn install_dualsense_triggers() {
     #[cfg(windows)]
@@ -210,7 +210,7 @@ pub fn install_dualsense_triggers() {
 }
 
 /// Stops rumble and releases DualSense adaptive triggers on all open
-/// PlayStation pads (larpcity/larp#875); `true` when a pad was told to.
+/// PlayStation pads (upstream-runtime#875); `true` when a pad was told to.
 pub fn stop_playstation_rumble() -> bool {
     #[cfg(windows)]
     {
@@ -1516,7 +1516,7 @@ impl Device {
             supported_input: kind(index),
             // Low and high frequency, plus the trigger motors when the
             // DualSense hooks are on (their levels drive the trigger rumble
-            // fallback; larpcity/larp#1525).
+            // fallback; upstream-runtime#1525).
             rumble_motors: if index == PAD {
                 if playstation::hooks_enabled() {
                     0xF

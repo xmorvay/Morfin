@@ -433,7 +433,7 @@ impl Regions {
     }
 }
 
-/// How many reads of an `Answers` slot before re-checking Windows (larpcity #4362).
+/// How many reads of an `Answers` slot before re-checking Windows (upstream-runtime #4362).
 const ANSWER_USES: u32 = 4096;
 
 /// Answers Windows gave a thread about the page after an instruction's: the
@@ -989,7 +989,7 @@ fn emit_lock_inc_rip(code: &mut Vec<u8>, thunk_offset: usize, counter_off: usize
 }
 
 /// Builds a leaf native x86-64 zeroing thunk for `Op::ZeroLoop { limit }`
-/// (`larpcity/larp#4648`).
+/// (`upstream-runtime#4648`).
 #[cfg(windows)]
 fn build_zero_loop_thunk(
     limit: u8,

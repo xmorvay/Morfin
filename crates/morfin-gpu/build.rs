@@ -24,7 +24,7 @@ fn main() {
     // The shim catches what its counts throw (`d3d12ma/shim.cpp`); without
     // `/EHsc` MSVC catches it but runs no destructor on the way, so a lock
     // taken by a guard stays taken. GCC and Clang unwind by default.
-    // (LarpCity PR #5691.)
+    // (upstream-runtime PR #5691.)
     if build.get_compiler().is_like_msvc() {
         build.flag("/EHsc");
     }

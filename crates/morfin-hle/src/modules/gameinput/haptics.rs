@@ -1,7 +1,7 @@
 //! DualSense haptics (`MORFIN_DS_HAPTICS`, default on when a PlayStation
 //! controller is detected; `0` disables): the PS5 build's haptic sounds,
-//! played on the controller's actuators. Ported from lobomfz/VIctory-xmem#273
-//! (`crates/victory-loader/src/haptics.rs`, f9b5585), Windows only.
+//! played on the controller's actuators. Ported from lobomfz/upstream-xmem#273
+//! (`crates/upstream-loader/src/haptics.rs`, f9b5585), Windows only.
 //!
 //! Sounds meant for the pad's actuators carry effect route 7, which both
 //! builds' mixers send to the `PadHaptics` mix group. A mix group is one of
@@ -379,7 +379,7 @@ pub(super) fn on_playstation_connected() {
 }
 
 /// Updates the USB actuator gain live in dB (clamped to `-24..=24` dB).
-#[allow(dead_code)] // live F10 setting in LarpCity; MORFIN sets it at start
+#[allow(dead_code)] // live F10 setting in upstream-runtime; MORFIN sets it at start
 pub(super) fn set_gain_db(db: f32) {
     if let Some(linear) = linear_gain(db) {
         GAIN.store(linear.to_bits(), Ordering::Relaxed);
@@ -388,7 +388,7 @@ pub(super) fn set_gain_db(db: f32) {
 
 /// Whether the PadHaptics mixer hook is installed (so live toggling is available).
 #[cfg(windows)]
-#[allow(dead_code)] // live F10 setting in LarpCity; MORFIN sets it at start
+#[allow(dead_code)] // live F10 setting in upstream-runtime; MORFIN sets it at start
 pub(super) fn is_hooked() -> bool {
     HOOKED.load(Ordering::Acquire)
 }
@@ -397,7 +397,7 @@ pub(super) fn is_hooked() -> bool {
 /// menu. Returns `true` if applied immediately, or `false` if the mixer hook
 /// was disabled at startup (requires restart).
 #[cfg(windows)]
-#[allow(dead_code)] // live F10 setting in LarpCity; MORFIN sets it at start
+#[allow(dead_code)] // live F10 setting in upstream-runtime; MORFIN sets it at start
 pub(super) fn set_live_mode(mode: &str) -> bool {
     if !HOOKED.load(Ordering::Acquire) || STOPPING.load(Ordering::Acquire) {
         return false;

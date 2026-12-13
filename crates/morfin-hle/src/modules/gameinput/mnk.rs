@@ -2547,7 +2547,7 @@ impl AnalogTriggers {
             .replace(now)
             .map_or(0.0, |t| now.duration_since(t).as_secs_f32().min(0.1));
         for i in 0..2 {
-            // As in larpcity/larp #1579, a complete sweep takes 800 ms.
+            // As in upstream-runtime #1579, a complete sweep takes 800 ms.
             // Always start at half, even if a trim key is already down.
             self.pressure[i] = trim[i].map(|dir| match self.pressure[i] {
                 None => 0.5,

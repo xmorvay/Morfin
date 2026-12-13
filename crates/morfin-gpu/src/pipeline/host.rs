@@ -859,7 +859,7 @@ pub(crate) struct HostPipeline {
     pub(crate) mesh: bool,
     pub(crate) pso: ID3D12PipelineState,
     pub(crate) root: ID3D12RootSignature,
-    /// Pre-cast `IUnknown` handles so `State::bind` skips COM `QueryInterface` per switch (`larpcity/larp#4234`).
+    /// Pre-cast `IUnknown` handles so `State::bind` skips COM `QueryInterface` per switch (`upstream-runtime#4234`).
     pub(crate) pso_unk: Option<windows::core::IUnknown>,
     pub(crate) root_unk: Option<windows::core::IUnknown>,
     /// Vertex, then pixel stage, or the compute stage.

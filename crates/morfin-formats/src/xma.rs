@@ -75,7 +75,7 @@ pub struct FrameMeta {
 
 /// Cached within-packet frame index from sequential
 /// [`read_frame_into_with_cursor`] calls so advancing within a packet is `O(1)`
-/// instead of rescanning from `first_frame_bit` on every frame (LarpCity `#3828`).
+/// instead of rescanning from `first_frame_bit` on every frame (upstream-runtime `#3828`).
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PacketCursor {
     data_ptr: usize,

@@ -4,7 +4,7 @@
 //! (`super::make`, `Pending::make`) without translating its shaders or
 //! describing its host pipeline (`HostPipeline::new`) to learn that name.
 //!
-//! Ported from LarpCity (`gamingwithhomie69/larpcity` `pipeline/manifest.rs`,
+//! Ported from upstream-runtime (`gamingwithhomie69/upstream-runtime` `pipeline/manifest.rs`,
 //! GPL-3.0-or-later) and adapted to MORFIN's shader-cache identity and runtime
 //! switches.
 //!

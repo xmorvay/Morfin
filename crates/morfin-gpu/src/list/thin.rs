@@ -17,7 +17,7 @@
 //! lists at a time. A submission waits until its lists are translated
 //! (`crate::queue` takes the lists of ours in their place).
 //!
-//! The design is ReVictory's thin lists (`victory_gpu::list::thin`), made
+//! The design is upstream's thin lists (`upstream_gpu::list::thin`), made
 //! for morfin's lists without its line of submissions: the title's submitting
 //! thread waits at its submission, and translates the list itself if no
 //! thread of ours has begun it.

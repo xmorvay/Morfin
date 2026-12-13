@@ -510,7 +510,7 @@ pub(crate) struct Hosted {
     rest: D3D12_RESOURCE_STATES,
     /// The heap of the layer's pools its texture was placed in
     /// (`crate::texheap::heap_of`), once made; 0: none of them (a heap of
-    /// its own, or not made yet). (LarpCity PR #5691.)
+    /// its own, or not made yet). (upstream-runtime PR #5691.)
     heap: AtomicU64,
     /// The first title level from which every level's bytes were there at
     /// its last read that went into a copy (`NEVER_READ`,
@@ -785,7 +785,7 @@ impl Hosted {
     /// state): the same description and resting state, made already, never
     /// drained. `crate::mips` copies every level into it and shows it in
     /// this one's place.
-    /// (LarpCity PR #5691: heap compaction.)
+    /// (upstream-runtime PR #5691: heap compaction.)
     pub(crate) fn moved(&self, texture: ID3D12Resource, bytes: u64) -> Arc<Hosted> {
         let heap = crate::texheap::heap_of(&texture).unwrap_or(0);
         ALIVE[0].fetch_add(1, Relaxed);
@@ -815,14 +815,14 @@ impl Hosted {
     }
 
     /// The heap of the layer's pools its texture lies in; 0: none.
-    /// (LarpCity PR #5691: heap compaction.)
+    /// (upstream-runtime PR #5691: heap compaction.)
     pub(crate) fn heap(&self) -> u64 {
         self.heap.load(Relaxed)
     }
 
     /// Its first drain's copy is behind every list: what is in it now is
     /// on the card for any copy out of it.
-    /// (LarpCity PR #5691: heap compaction.)
+    /// (upstream-runtime PR #5691: heap compaction.)
     pub(crate) fn settled(&self) -> bool {
         self.copied_before_any_reader() && self.queued.load(Relaxed) == 0
     }
@@ -940,7 +940,7 @@ impl Hosted {
         MADE[self.kind].fetch_add(1, Relaxed);
         MADE_BY[by as usize].fetch_add(1, Relaxed);
         // For the heaps' compaction (`crate::mips` `compact`).
-        // (LarpCity PR #5691.)
+        // (upstream-runtime PR #5691.)
         self.heap
             .store(crate::texheap::heap_of(&texture).unwrap_or(0), Relaxed);
         Some((texture, bytes))
@@ -3536,7 +3536,7 @@ pub(crate) fn handle_shows(
 
 /// Publish a drain's completed exchanges in queue order. Each handle
 /// advances only through the matching texture. Notify watchers outside
-/// the registry lock (larpcity/larp#5698).
+/// the registry lock (upstream-runtime#5698).
 pub(crate) fn handles_sent(sent: &[(u64, Arc<Hosted>)]) {
     if sent.is_empty() {
         return;
@@ -3598,7 +3598,7 @@ fn handle_sent_in(r: &mut Registry, handle: u64, hosted: &Arc<Hosted>) -> bool {
 
 /// Collects every distinct title slot showing a texture at any of `addresses`,
 /// preserving first-seen order without repeating duplicate addresses or slots
-/// (larpcity/larp#5399).
+/// (upstream-runtime#5399).
 fn collect_slots_showing<T>(
     addresses: &[u64],
     by_address: &BTreeMap<u64, Vec<(u64, T)>>,
@@ -3623,7 +3623,7 @@ fn collect_slots_showing<T>(
 
 /// All distinct title slots whose host slot shows a texture at any of
 /// `addresses` (a mip handle's, `crate::mips`), gathered under one registry
-/// lock (larpcity/larp#5399).
+/// lock (upstream-runtime#5399).
 pub(crate) fn slots_showing_batch(addresses: &[u64]) -> Vec<u64> {
     if addresses.is_empty() {
         return Vec::new();
@@ -6364,7 +6364,7 @@ mod slots_showing_batch_tests {
 
         // Duplicate address 0x1000 and shared slot 12 are each emitted once,
         // preserving first-seen order; missing address 0x9999 is ignored.
-        // (larpcity/larp#5399)
+        // (upstream-runtime#5399)
         let slots = collect_slots_showing(&[0x1000, 0x9999, 0x2000, 0x1000], &by_address);
         assert_eq!(slots, vec![11, 12, 13]);
         assert!(collect_slots_showing(&[], &by_address).is_empty());

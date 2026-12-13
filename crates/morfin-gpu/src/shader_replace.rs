@@ -176,7 +176,7 @@ struct File {
 // system memory on Blackwell with the 616-620 Windows drivers (#552, #576).
 const SHADOW: ReplacementKey = (ReplacementHash(0x191e_caed_66ee_a3b1), "compute");
 
-// #939 (ly05010419, LarpCity #5603): only bypass the Blackwell workaround
+// #939 (ly05010419, upstream-runtime #5603): only bypass the Blackwell workaround
 // for the known structured -O3 build (DXC 1.8.2502.11, cs_6_6, -Qstrip_reflect).
 // load() validates the container and recalculates this digest. Older packs,
 // custom replacements and other compiler outputs keep the guarded path.

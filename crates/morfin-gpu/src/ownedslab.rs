@@ -182,7 +182,7 @@ pub(crate) fn place(size: u64) -> Option<(ID3D12Heap, u64, Placed)> {
         .place(size, || make(false))
 }
 
-/// Adapted from larpcity/larp#5400. Retain the heap on the resource
+/// Adapted from upstream-runtime#5400. Retain the heap on the resource
 /// itself before publishing it, including when it is a staging buffer
 /// whose lifetime can extend past the shadow's.
 pub(crate) fn shadow_buffer(

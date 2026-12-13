@@ -12,7 +12,7 @@ pub fn set_main_image(base: usize) {
     MAIN_IMAGE_BASE.store(base, Ordering::Release);
 }
 
-/// The `SizeOfImage` of the image mapped at `base` (from larpcity/larp#1525).
+/// The `SizeOfImage` of the image mapped at `base` (from upstream-runtime#1525).
 pub(crate) fn image_size(base: usize) -> usize {
     // SAFETY: a mapped image keeps its headers: `e_lfanew` at 0x3c, and the
     // 64-bit optional header's `SizeOfImage` at NT headers + 0x50.

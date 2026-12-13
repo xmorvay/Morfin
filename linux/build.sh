@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Cross-build the Windows CLI and shader replacements from a Linux checkout.
-# Based on XiRIseven's #204 and LarpCity's Linux scripts.
+# Based on XiRIseven's #204 and upstream project's Linux scripts.
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 

@@ -26,7 +26,7 @@ fn opt_fence_wait_enabled() -> bool {
 }
 
 /// Installs the native WaitOnAddress fence wait on the supported retail build
-/// unless disabled via `MORFIN_OPT_FENCE_WAIT=0` (`larpcity/larp#4477`).
+/// unless disabled via `MORFIN_OPT_FENCE_WAIT=0` (`upstream-runtime#4477`).
 pub fn fence_wait(blake3_hex: &str, base: usize) {
     if !opt_fence_wait_enabled() {
         return;
@@ -56,7 +56,7 @@ pub fn fence_wait(blake3_hex: &str, base: usize) {
 /// Detours the title's spatial audio endpoint initializer
 /// (`morfin_game::hooks::SpatialAudioInit`) to diagnose COM failures on the
 /// default endpoint and fall back to a working spatial render endpoint.
-/// Call before the title runs. Ported from larpcity/larp v1.3.0 (#3179).
+/// Call before the title runs. Ported from upstream-runtime v1.3.0 (#3179).
 pub fn spatial_audio_init(blake3_hex: &str, base: usize) {
     let Some(spec) =
         morfin_game::hooks::hooks(blake3_hex).and_then(|h| h.spatial_audio_init.as_ref())
@@ -108,7 +108,7 @@ struct FenceDesc {
     compare: usize,
 }
 
-/// Safety-net `WaitOnAddress` timeout in `fence_wait_detour` (LarpCity #5602).
+/// Safety-net `WaitOnAddress` timeout in `fence_wait_detour` (upstream-runtime #5602).
 /// `fence::set()` wakes waiters immediately via `WakeByAddressAll`, so 25 ms
 /// avoids 1 ms OS timer wakeups on every 16–35 ms GPU-bound frame.
 const FENCE_WAIT_TIMEOUT_MS: u32 = 25;
@@ -655,7 +655,7 @@ unsafe extern "system" fn slot_ensure_locked(this: usize, size: u32, slot: usize
 }
 
 /// Serialize slot changes and reject the -1 link in the free-node test (#344).
-/// Ported from larpcity/larp#709 by deebsy, based on lobomfz/VIctory-xmem#466
+/// Ported from upstream-runtime#709 by deebsy, based on lobomfz/upstream-xmem#466
 /// by vMohammad24 (GPL-3.0-or-later). MORFIN ports by Kal0s-design and rinsrevenge.
 ///
 /// # Safety
@@ -2983,7 +2983,7 @@ pub fn first_person(blake3_hex: &str, base: usize) {
     }
 }
 
-/// From SAS CNF LARP LAUNCHER 1.4.2 (SASKOMANDO, GPL-3.0, 3c3ed03; via larpcity/larp #3362):
+/// From SAS CNF upstream launcher 1.4.2 (SASKOMANDO, GPL-3.0, 3c3ed03; via upstream-runtime #3362):
 /// removes the title's limit on the camera's turn between two frames, which
 /// made the motion vectors of fast turns far too short (`MORFIN_TURN_LIMIT=1`
 /// leaves the clamp in place). Call before the title runs.
@@ -3560,7 +3560,7 @@ fn install_population_group(
 }
 
 /// Detours the title's population density getters in the image at `base` so
-/// the crowd and traffic density sliders adjust ambient spawns live (larpcity #2563).
+/// the crowd and traffic density sliders adjust ambient spawns live (upstream-runtime #2563).
 pub fn population(blake3_hex: &str, base: usize) {
     let Some(p) = morfin_game::hooks::hooks(blake3_hex).and_then(|h| h.population.as_ref()) else {
         tracing::warn!("hook: none for this build (population): crowd/traffic sliders do nothing");

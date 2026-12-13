@@ -124,7 +124,7 @@ pub(crate) struct Figures {
 impl Figures {
     /// What the layer aims to stay under: the budget less a thirty-second
     /// of it, at least [`MARGIN_LEAST`].
-    /// (LarpCity PR #5691.)
+    /// (upstream-runtime PR #5691.)
     pub(crate) fn target(&self) -> u64 {
         self.budget
             .saturating_sub((self.budget / 32).max(MARGIN_LEAST))
@@ -143,7 +143,7 @@ impl Figures {
 /// budget, at least 256 MB, held a 6 GB card at 4.7-4.8 GB of a budget of
 /// 5226 MB that never moved, with streamed textures thinned for want of
 /// room.)
-/// (LarpCity PR #5691.)
+/// (upstream-runtime PR #5691.)
 const MARGIN_LEAST: u64 = 160 << 20;
 /// The bounds of [`Figures::reserve`].
 const RESERVE_LEAST: u64 = 256 << 20;
@@ -257,7 +257,7 @@ pub fn texture_drop() -> u32 {
 /// ([`Pressure`]). Called at every band the title chooses; the pressure is
 /// stepped by the frame ([`pressure_tick`]), not here: the title chooses
 /// bands only when it looks at a texture again, which may be seldom.
-/// (LarpCity PR #5691.)
+/// (upstream-runtime PR #5691.)
 pub fn band_drop(band: u32) -> u32 {
     BAND_CALLS.fetch_add(1, Relaxed);
     texture_drop().max(adaptive_drop(PRESSURE_LEVEL.load(Relaxed) as u32, band))
@@ -277,7 +277,7 @@ static BAND_CALLS: AtomicU64 = AtomicU64::new(0);
 /// | 2     | 1               | 1      | 0             |
 /// | 3     | 2               | 1      | 1             |
 /// | 4     | 2               | 2      | 2             |
-/// (LarpCity PR #5691.)
+/// (upstream-runtime PR #5691.)
 pub(crate) fn adaptive_drop(level: u32, band: u32) -> u32 {
     let far = band <= 1;
     match level {
@@ -308,7 +308,7 @@ pub(crate) fn adaptive_drop(level: u32, band: u32) -> u32 {
 /// asked for doubling each time a lowering is undone soon after
 /// ([`BOUNCE_FRAMES`]), up to [`MOST_BOUNCES`] doublings. A card with room
 /// stays at level 0: nothing changes there.
-/// (LarpCity PR #5691.)
+/// (upstream-runtime PR #5691.)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Pressure {
     pub(crate) level: u32,
@@ -322,7 +322,7 @@ pub(crate) struct Pressure {
 }
 
 /// One frame's figures for [`Pressure::step`].
-/// (LarpCity PR #5691.)
+/// (upstream-runtime PR #5691.)
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Sample {
     /// Hand-outs refused at the pool's budget or for room since the last step.
@@ -410,7 +410,7 @@ static PRESSURE: Mutex<(Pressure, u64)> = Mutex::new((Pressure::NEW, 0));
 /// Steps the pressure once for the title's frame `frame`; called as the
 /// frame begins (`crate::frame`). A second call for the same frame does
 /// nothing.
-/// (LarpCity PR #5691: compaction cadence hook.)
+/// (upstream-runtime PR #5691: compaction cadence hook.)
 pub(crate) fn pressure_tick(frame: u64) {
     let last = PRESSURE_FRAME.load(Relaxed);
     if last == frame
@@ -465,7 +465,7 @@ pub(crate) fn pressure_tick(frame: u64) {
 /// Free space in the texture heaps the pool's next textures are placed in,
 /// less one heap (the allocator keeps one empty): room under the card's
 /// target for the elastic budget (`crate::pager`).
-/// (LarpCity PR #5691.)
+/// (upstream-runtime PR #5691.)
 fn texture_heap_room() -> u64 {
     crate::texheap::bytes().map_or(0, |[heaps, taken]| {
         heaps
@@ -481,7 +481,7 @@ const SUMMARY_FRAMES: u64 = 900;
 /// budget and target, the streamed textures' heaps and what they hold, the
 /// compaction (`crate::mips` `compact`), the pool and the pressure. The
 /// figures a run on a small card is judged by.
-/// (LarpCity PR #5691.)
+/// (upstream-runtime PR #5691.)
 fn summary(level: u32, pool: u64, pool_budget: u64, refused: u64) {
     let mb = |b: u64| b >> 20;
     let Some(f) = figures() else { return };
@@ -524,7 +524,7 @@ fn summary(level: u32, pool: u64, pool_budget: u64, refused: u64) {
 }
 
 /// The streaming pressure's level now, for the menu and the panel.
-/// (LarpCity PR #5691.)
+/// (upstream-runtime PR #5691.)
 pub fn pressure_level() -> u32 {
     PRESSURE_LEVEL.load(Relaxed) as u32
 }
@@ -792,7 +792,7 @@ mod tests {
 
     #[test]
     fn the_target_is_unchanged_by_the_upscaler_room() {
-        // (LarpCity PR #5691: the margin is a thirty-second now.)
+        // (upstream-runtime PR #5691: the margin is a thirty-second now.)
         let f = Figures {
             budget: EIGHT_GB_BUDGET,
             system: EIGHT_GB_BUDGET,
@@ -801,7 +801,7 @@ mod tests {
         assert_eq!(f.target(), EIGHT_GB_BUDGET - EIGHT_GB_BUDGET / 32);
     }
 
-    // LarpCity PR #5691: the streaming pressure.
+    // upstream-runtime PR #5691: the streaming pressure.
     const PRESSED: Sample = Sample {
         refused: 1000,
         pool_milli: 1000,

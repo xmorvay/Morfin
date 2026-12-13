@@ -11,7 +11,7 @@
 //! Retry the selected endpoint in stereo, then try other active outputs in
 //! form-factor order. A failed stereo retry restores the original flag.
 //!
-//! Adapted from larpcity/larp v1.3.0 (#3179 and #3794).
+//! Adapted from upstream-runtime v1.3.0 (#3179 and #3794).
 
 use std::cmp::Reverse;
 use std::ffi::c_void;

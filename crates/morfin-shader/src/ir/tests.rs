@@ -1,4 +1,4 @@
-//! The tiled cascade shadow programs' three cases (our VIctory commit 077f9da, Bruno Magalhães),
+//! The tiled cascade shadow programs' three cases (our upstream commit 077f9da, Bruno Magalhães),
 //! as small programs of GFX10 words: an early-out through a far jump, scalar phis that only pass
 //! one value on, and a scalar pair parked in lanes that hold other scalars elsewhere.
 

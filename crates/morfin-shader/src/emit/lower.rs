@@ -56,7 +56,7 @@ fn legacy_product(m: &mut Module, block: usize, a: V, b: V, fast: bool) -> V {
         return product;
     }
     let zero = m.f32(0);
-    // NVIDIA host float fast-path (ported from longroad 630bdb4 / VIctory-RTX 7ef45ba4):
+    // NVIDIA host float fast-path (ported from longroad 630bdb4 / upstream-RTX 7ef45ba4):
     // check only the non-constant factor when one factor is a finite non-zero normal constant;
     // for two dynamic operands fall through to the 2-compare baseline instead of emitting
     // FAbs + FAbs + FMin + OEQ (which bloats DXIL without helping).
@@ -3034,7 +3034,7 @@ static HOST_NVIDIA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBoo
 static HOST_IS_AMD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Tells the translator whether the host GPU is AMD's (`VendorId == 0x1002`):
-/// the AMD-only forms below are on then. From larpcity/larp's AMD builds.
+/// the AMD-only forms below are on then. From upstream-runtime's AMD builds.
 pub fn set_host_amd(on: bool) {
     HOST_IS_AMD.store(on, std::sync::atomic::Ordering::Relaxed);
 }
@@ -3083,7 +3083,7 @@ pub fn coherent_views_enabled() -> bool {
 }
 
 /// `MORFIN_BVH_FENCES`: the structure builder's atomics come after a device memory fence (port
-/// of VIctory-Belobug-AMD `72e748ea` / Darner `builder_fences`).
+/// of upstream-Belobug-AMD `72e748ea` / Darner `builder_fences`).
 pub fn bvh_fences_enabled() -> bool {
     amd_switch("MORFIN_BVH_FENCES")
 }
@@ -3097,7 +3097,7 @@ pub fn heap_first_lane_enabled() -> bool {
 }
 
 /// Tells the translator that the host GPU is NVIDIA (enables opt-in bit-exact NVIDIA
-/// float forms ported from longroad 630bdb4 / VIctory-RTX 7ef45ba4 / foxhound).
+/// float forms ported from longroad 630bdb4 / upstream-RTX 7ef45ba4 / foxhound).
 pub fn set_host_nvidia(on: bool) {
     HOST_NVIDIA.store(on, std::sync::atomic::Ordering::Relaxed);
 }
@@ -3115,7 +3115,7 @@ thread_local! {
 }
 
 /// Whether a program of `stage` adds the host's zero to its user-data rows: on NVIDIA, in the
-/// stages of a graphics pipeline (`super::shader::USER_ZERO`, LarpCity #2811); compute programs
+/// stages of a graphics pipeline (`super::shader::USER_ZERO`, upstream-runtime #2811); compute programs
 /// and other GPUs read their rows as before.
 fn user_zero_wanted(stage: HwStage) -> bool {
     #[cfg(test)]
@@ -6571,7 +6571,7 @@ impl<'a> Lower<'a> {
     }
 
     /// `r`, the host's quotient `1 / a` (within a few ULP), moved to the reciprocal rounded
-    /// to nearest (ported from `larpcity/larp` #3251).
+    /// to nearest (ported from `upstream-runtime` #3251).
     fn rcp_rounded(&mut self, a: V, r: V) -> V {
         let c = self.cur;
         let k = |l: &mut Self, v: u32| l.s.m.i32(v);
@@ -8988,7 +8988,7 @@ impl<'a> Lower<'a> {
             self.s
                 .op(self.cur, "barrier", Attr::NoDuplicate, void, 80, &[mode]);
         }
-        // AMD BVH structure builder atomic ordering (VIctory-Belobug-AMD 72e748ea /
+        // AMD BVH structure builder atomic ordering (upstream-Belobug-AMD 72e748ea /
         // Darner builder_fences): the leaf and node writes before an atomic are
         // visible across thread groups. AMD only.
         if (name.starts_with("buffer_atomic") || name.starts_with("global_atomic"))
@@ -12334,7 +12334,7 @@ impl<'a> Lower<'a> {
             }
             "v_rcp_f32" | "v_rcp_iflag_f32" => {
                 // Correct 1-ULP host reciprocal error where a whole-number rounding reads
-                // it soon after (ported from `larpcity/larp` #3251; fixes 4x4 SSR squares).
+                // it soon after (ported from `upstream-runtime` #3251; fixes 4x4 SSR squares).
                 let a = f(self, 0)?;
                 let one = self.s.m.f32(1.0f32.to_bits());
                 let r = self.s.m.bin(c, Bin::SDiv, one, a);
@@ -17156,7 +17156,7 @@ fn is_int_only_consumer(u: &Inst, regs: &[Reg]) -> bool {
     }
 }
 
-/// The largest exponent field [`Lower::rcp_rounded`] corrects (`larpcity/larp` #3251).
+/// The largest exponent field [`Lower::rcp_rounded`] corrects (`upstream-runtime` #3251).
 const RCP_EXP_MAX: u32 = 251;
 
 /// Roundings to a whole number: a reciprocal they read soon after is corrected

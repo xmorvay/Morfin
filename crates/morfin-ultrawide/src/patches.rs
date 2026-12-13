@@ -1665,7 +1665,7 @@ pub fn memory_patcher(o: Options) {
     let (mut pages_mem, mut pages_tried): (Option<(usize, usize)>, bool) = (None, false); // (image base, page array)
     let mut seen: Vec<(usize, (u32, u32), bool)> = vec![]; // (base, id, patchable)
     let mut bad: Vec<usize> = vec![]; // differing offsets
-    // 30 min: a fork may prepare thousands of pipelines before it maps the game (VIctory-xmem: 8 min)
+    // 30 min: a fork may prepare thousands of pipelines before it maps the game (upstream-xmem: 8 min)
     while start.elapsed() < std::time::Duration::from_secs(1800) {
         if GATE.closed() {
             eprintln!("uw: the host went on without the patches; none made");

@@ -7,7 +7,7 @@
 //! whatever the places are then: the pipeline samples through other samplers,
 //! with no error. The pipeline workers' order differs from run to run, so a
 //! first start was right and the next ones showed blocky shadows and dark
-//! skin (larpcity/larp #1858, #3431; gamingwithhomie/morfin #1554, #1607).
+//! skin (upstream-runtime #1858, #3431; gamingwithhomie/morfin #1554, #1607).
 //!
 //! So the title's 27 static samplers ([`TITLE`]) are made right after the
 //! device, in the table's order, and kept ([`prime`]). The places are part of
@@ -31,7 +31,7 @@ use windows::Win32::Graphics::Dxgi::{
 type Words = [u32; 10];
 
 /// Every static sampler of the title's shaders and of `shaders/replace`
-/// (25 from larpcity/larp #1858 + 2 pixel-shader samplers from #3431).
+/// (25 from upstream-runtime #1858 + 2 pixel-shader samplers from #3431).
 /// Append only: an entry's index is its place, which blobs are named by.
 const TITLE: [Words; 27] = [
     [0x15, 0x3, 0x3, 0x3, 0x0, 0x1, 0x1, 0x0, 0x0, 0x41400000],

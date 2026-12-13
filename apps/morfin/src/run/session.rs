@@ -28,7 +28,7 @@ impl Drop for KeepAwake {
 }
 
 // DualSense adaptive triggers, R2 notch, PS5 rumble curve, light bar and
-// USB haptics (ported from larpcity/larp #1525/#1380/#1672): hooks into
+// USB haptics (ported from upstream-runtime #1525/#1380/#1672): hooks into
 // the title before it runs, and their release when `run` returns.
 pub(super) struct Controllers;
 impl Controllers {

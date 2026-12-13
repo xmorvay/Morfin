@@ -756,7 +756,7 @@ fn open_change(store: &mut Store, r: &mut Record, first: u32, new: (u32, u32)) {
             let h = shape.as_deref().and_then(Hosted::for_handle);
             // Pre-create the D3D12 host texture on `morfin-mips-textures` immediately
             // while dstorage reads + detiles (5-20 ms head start) so Host::mips_send
-            // does not stall on D3D12MA::CreateResource (larpcity #3092).
+            // does not stall on D3D12MA::CreateResource (upstream-runtime #3092).
             if let Some(ref hosted) = h {
                 made_ahead(hosted);
             }
@@ -1468,7 +1468,7 @@ pub fn landed(into: Destination, ok: bool) {
 /// worker to create every texture. The drain visits ops front to back,
 /// so the helpers work from the back. Hosted::texture uses a OnceLock.
 /// The drain still resolves every reference and owns the command order.
-/// Adapted from larpcity/larp#5698, including MORFIN's GPU detile ops.
+/// Adapted from upstream-runtime#5698, including MORFIN's GPU detile ops.
 pub(crate) fn prepare_burst(ops: &[Op]) {
     const MIN_BATCH: usize = 64;
     if ops.len() < MIN_BATCH {
@@ -2429,7 +2429,7 @@ impl Store {
     /// bytes, none with nothing kept.
     /// The kept textures `which` picks leave the store (counted, as
     /// [`Store::drop_oldest`]'s): how many.
-    /// (LarpCity PR #5691: heap compaction.)
+    /// (upstream-runtime PR #5691: heap compaction.)
     fn drop_where(&mut self, frame: u64, which: impl Fn(&Stored) -> bool) -> u64 {
         let picked: Vec<u64> = self
             .kept
@@ -2454,7 +2454,7 @@ impl Store {
 
     /// Kept texture `name`, out of [`Store::kept`] already, leaves the store
     /// (counted): its bytes.
-    /// (LarpCity PR #5691: heap compaction.)
+    /// (upstream-runtime PR #5691: heap compaction.)
     fn drop_named(&mut self, frame: u64, name: Name) -> Option<u64> {
         let s = self.by_name.remove(&name)?;
         self.kept_bytes = self.kept_bytes.saturating_sub(s.bytes);
@@ -2491,9 +2491,9 @@ pub(crate) fn kept_bytes() -> u64 {
 }
 
 /// The store's look at the card's memory once per frame (`Host::mips_send`,
-/// larpcity #3035): avoids acquiring the global `MIPS` mutex on every split
+/// upstream-runtime #3035): avoids acquiring the global `MIPS` mutex on every split
 /// submission within the same frame. Check the pools at most once a frame,
-/// and only walk their heaps under memory pressure (LarpCity PR #5691).
+/// and only walk their heaps under memory pressure (upstream-runtime PR #5691).
 ///
 /// NOTE: Do NOT call `ID3D12Device1::SetResidencyPriority` on `Hosted::made()`
 /// resources — they are placed resources (`CreatePlacedResource` inside D3D12MA
@@ -2512,7 +2512,7 @@ pub(crate) fn submission() {
 }
 
 // ---------------------------------------------------------------------------
-// Compaction. (LarpCity PR #5691.)
+// Compaction. (upstream-runtime PR #5691.)
 //
 // A heap of the host textures' pools goes back to the system only when it is
 // empty (`crate::texheap`), and the title's streamed textures come and go a
@@ -3432,7 +3432,7 @@ thread_local! {
 
 /// Uploaded levels can be read on the card after their command list
 /// is submitted. Apply the exchanges in order under one lock per batch
-/// (larpcity/larp#5698), without deferring a mark past a later upload.
+/// (upstream-runtime#5698), without deferring a mark past a later upload.
 pub(crate) fn sent(handles: &[u64]) {
     if handles.is_empty() {
         return;

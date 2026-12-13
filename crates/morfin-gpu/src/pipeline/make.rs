@@ -1993,7 +1993,7 @@ impl Queue {
 
     /// The first queued graphics pipeline in `lane` none of whose shaders
     /// another worker is compiling for the first time, within [`GRAPHICS_SCAN`]
-    /// of the front; else the front one (larpcity/larp#4434: -14% cold CPU).
+    /// of the front; else the front one (upstream-runtime#4434: -14% cold CPU).
     fn pop_from_graphics(
         lane: &mut VecDeque<Arc<Pending>>,
         compiling: &[(usize, usize)],
@@ -2297,7 +2297,7 @@ fn default_workers_for(logical: usize, ram_gib: Option<u64>) -> usize {
 
 /// Startup menu-hold burst worker count: up to 100% of logical processors
 /// (capped at 24 and by RAM) while the title waits at its menu; extra workers
-/// past `steady` exit once the hold ends (`larpcity/larp`).
+/// past `steady` exit once the hold ends (`upstream-runtime`).
 fn hold_workers_for(logical: usize, ram_gib: Option<u64>) -> usize {
     logical
         .clamp(2, 24)

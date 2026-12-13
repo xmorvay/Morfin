@@ -6,7 +6,7 @@
 //! waits [`KEEP`] for a read. Never replay taps on a later device, after
 //! a long stall, or when another device's hold of the button ends; analog
 //! stick motion follows its own rules.
-// Ported from larpcity/larp, commit a5be5808 (GPL-3.0-or-later).
+// Ported from upstream-runtime, commit a5be5808 (GPL-3.0-or-later).
 use super::PadState;
 
 /// How long an unread press waits for the title: longer than the hitches
@@ -224,7 +224,7 @@ mod tests {
         assert_eq!(t.poll(rest, true, 2_016_000), rest);
     }
 
-    // From larpcity/larp#3596 (mihalij).
+    // From upstream-runtime#3596 (mihalij).
     #[test]
     fn a_physical_pad_does_not_hide_a_queued_keyboard_release() {
         let neutral = PadState::default();
@@ -243,7 +243,7 @@ mod tests {
         taps.read(release);
     }
 
-    // From the review of larpcity/larp#3364 (byburak3525): a keyboard tap at
+    // From the review of upstream-runtime#3364 (byburak3525): a keyboard tap at
     // 200 ms while a pad holds the same button until `pad_release_ms`, the
     // title reading every 32 ms. No read may go up -> down once the pad let go.
     #[test]

@@ -914,7 +914,7 @@ pub(crate) fn clean_ahead_or_journal(
 /// matches `pred` when the submission's ahead asking covers the range
 /// ([`ask_ahead`], [`ask_once`]). Short-circuits on the first match without
 /// allocating; returns `None` if the kernel would have to be asked
-/// (LarpCity #5646: `asked_any`).
+/// (upstream-runtime #5646: `asked_any`).
 pub(crate) fn asked_any(
     start: usize,
     end: usize,
@@ -955,7 +955,7 @@ pub(crate) fn asked_any(
 /// `(page number, asking)` in page order and returns this asking's number,
 /// which is higher than any in the list but those the kernel just reported.
 /// `None` if the memory is neither write-watched nor view memory, which is
-/// guarded (LarpCity #5646: `writes_into`, zero steady-state allocations on
+/// guarded (upstream-runtime #5646: `writes_into`, zero steady-state allocations on
 /// the ahead-covered path when `out` is reused, e.g. thread-local scratch).
 pub(crate) fn writes_into(start: usize, end: usize, out: &mut Vec<(usize, u64)>) -> Option<u64> {
     writes_marked_into(start, end, true, None, out)
@@ -3961,7 +3961,7 @@ mod watch_tests {
 
     /// `asked_any` short-circuits without allocating and `writes_into`
     /// reuses the caller's buffer, both honoring ahead bounds
-    /// (LarpCity #5646, adapted to the sharded journal + `AHEAD` ranges).
+    /// (upstream-runtime #5646, adapted to the sharded journal + `AHEAD` ranges).
     #[test]
     fn asked_any_and_writes_into_reuse_buffer_and_honor_ahead_bounds() {
         let _guard = WATCH_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());

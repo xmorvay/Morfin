@@ -1284,7 +1284,7 @@ fn merge_if_next<T>(
 }
 
 // ---------------------------------------------------------------------------
-// Shards (larpcity/larp#3859). Each title thread announces through one shard
+// Shards (upstream-runtime#3859). Each title thread announces through one shard
 // of its own choosing (round robin at its first announcement): a lock, upload
 // memory and a queue of its own, so title job threads announcing thousands of
 // ranges a frame do not all contend on one global lock, and copies happen

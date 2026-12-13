@@ -67,7 +67,7 @@ unsafe extern "C" {
     ) -> HRESULT;
     fn morfin_d3d12ma_bytes(heaps: *mut c_void, all: *mut u64, taken: *mut u64);
     fn morfin_d3d12ma_blocks(heaps: *mut c_void, count: *mut u64, bytes: *mut u64);
-    // LarpCity PR #5691: heap compaction.
+    // upstream-runtime PR #5691: heap compaction.
     fn morfin_d3d12ma_where(
         heaps: *mut c_void,
         texture: *mut c_void,
@@ -284,7 +284,7 @@ pub(crate) fn bytes() -> Option<[u64; 2]> {
 
 /// The heap `texture` was placed in, as a number (never 0); `None` for a
 /// texture with a heap of its own, or one not placed here.
-/// (LarpCity PR #5691: heap compaction.)
+/// (upstream-runtime PR #5691: heap compaction.)
 pub(crate) fn heap_of(texture: &ID3D12Resource) -> Option<u64> {
     let allocator = ALLOCATOR.get()?.as_ref()?;
     let (mut heap, mut taken, mut size) = (0u64, 0u64, 0u64);
@@ -305,7 +305,7 @@ pub(crate) fn heap_of(texture: &ID3D12Resource) -> Option<u64> {
 /// The heaps of the pools for textures that are no targets that hold at
 /// most `most_milli` thousandths of their size, those that hold least first
 /// (at most `cap`), and the free bytes of the other heaps of those pools.
-/// (LarpCity PR #5691: heap compaction.)
+/// (upstream-runtime PR #5691: heap compaction.)
 pub(crate) fn sparse(most_milli: u64, cap: usize) -> Option<(Vec<u64>, u64)> {
     let allocator = ALLOCATOR.get()?.as_ref()?;
     let mut heaps = vec![0u64; cap];
@@ -331,7 +331,7 @@ pub(crate) fn sparse(most_milli: u64, cap: usize) -> Option<(Vec<u64>, u64)> {
 /// heap is made for it. `None` where there is no such room, or `old` was not
 /// placed in a pool's heap. `old` is left as it is: the caller copies it into
 /// the new texture and lets it go, and its heap empties with the last.
-/// (LarpCity PR #5691: heap compaction.)
+/// (upstream-runtime PR #5691: heap compaction.)
 pub(crate) fn relocate(
     host: &crate::host::Host,
     old: &ID3D12Resource,
@@ -367,13 +367,13 @@ pub(crate) fn relocate(
 /// that hold a few textures each. With the card past its target
 /// (`card_over`), the quarter is not waited for: the streaming pressure
 /// thins textures then.
-/// (LarpCity PR #5691: heap compaction.)
+/// (upstream-runtime PR #5691: heap compaction.)
 pub(crate) fn compaction_wanted(heaps: u64, taken: u64, block: u64, card_over: bool) -> bool {
     let free = heaps.saturating_sub(taken);
     block != 0 && free >= block * COMPACT_SLACK_BLOCKS && (card_over || free * 4 >= heaps)
 }
 
-/// [`compaction_wanted`]'s free space, in heaps. (LarpCity PR #5691.)
+/// [`compaction_wanted`]'s free space, in heaps. (upstream-runtime PR #5691.)
 const COMPACT_SLACK_BLOCKS: u64 = 3;
 
 /// The pools' heaps, their count and bytes, and the bytes of all the
@@ -448,7 +448,7 @@ mod tests {
         }
     }
 
-    // LarpCity PR #5691: heap compaction.
+    // upstream-runtime PR #5691: heap compaction.
     #[test]
     fn compaction_waits_for_stranded_space() {
         const B: u64 = 32 << 20;
@@ -464,7 +464,7 @@ mod tests {
         assert!(!super::compaction_wanted(10 * B, 0, 0, false));
     }
 
-    // LarpCity PR #5691: heap compaction.
+    // upstream-runtime PR #5691: heap compaction.
     #[test]
     fn past_the_cards_target_the_slack_alone_decides() {
         const B: u64 = 32 << 20;
@@ -485,7 +485,7 @@ mod tests {
     /// memory is short: the shim answers a failure and gives the allocator's
     /// piece back, and nothing is thrown across to Rust (which would end the
     /// process). On WARP, which every Windows has.
-    /// (LarpCity PR #5691.)
+    /// (upstream-runtime PR #5691.)
     #[test]
     fn a_failed_growth_of_the_shims_counts_is_an_answer_and_gives_the_piece_back() {
         use windows::Win32::Foundation::E_OUTOFMEMORY;

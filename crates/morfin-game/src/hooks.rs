@@ -1139,7 +1139,7 @@ pub struct Speech {
     pub prepare_with_dsp: Function,
 }
 
-/// The title's fence wait and its default comparison helper (`larpcity/larp#4477`).
+/// The title's fence wait and its default comparison helper (`upstream-runtime#4477`).
 #[derive(Debug, Clone, Copy)]
 pub struct FenceWait {
     pub wait: Function,
@@ -1153,7 +1153,7 @@ pub struct FenceWait {
 /// which leaves the title silent. When `*force_stereo` (`title+0x9AE_A534`,
 /// `u8`) is non-zero the initializer forces stereo format selection.
 /// Detoured by `morfin_hle::spatial_fallback` to diagnose COM failures and fall
-/// back to a working spatial endpoint (ported from larpcity/larp v1.3.0, #3179).
+/// back to a working spatial endpoint (ported from upstream-runtime v1.3.0, #3179).
 #[derive(Debug, Clone, Copy)]
 pub struct SpatialAudioInit {
     /// `aud_spatial_init_q(this, device, headphones, device_changed, config) -> u32`
@@ -1250,7 +1250,7 @@ pub struct Hooks {
     /// Send the mixer's zero-output branch through the stream manager's lock release.
     pub audio_mix_unlock: Option<Load>,
     pub first_person: Option<FirstPerson>,
-    /// From SAS CNF LARP LAUNCHER 1.4.2 (SASKOMANDO, GPL-3.0, 3c3ed03; via larpcity/larp #3362):
+    /// From SAS CNF upstream launcher 1.4.2 (SASKOMANDO, GPL-3.0, 3c3ed03; via upstream-runtime #3362):
     /// the jump to where the title turns the last frame's camera towards
     /// this one when the turn between them is above a rate (~330 deg/s)
     /// times the frame's time. Motion vectors are derived from that clamped
@@ -2305,7 +2305,7 @@ const HOOKS: &[Hooks] = &[Hooks {
             rip_relative: &[],
         },
     }),
-    // Ported from larpcity/larp v1.3.0 (#3179), same build.
+    // Ported from upstream-runtime v1.3.0 (#3179), same build.
     spatial_audio_init: Some(SpatialAudioInit {
         // push rbp; push r15; push r14; push r13; push r12; push rsi; push rdi; push rbx.
         init: Function {
@@ -2317,7 +2317,7 @@ const HOOKS: &[Hooks] = &[Hooks {
         },
         force_stereo_rva: 0x9AE_A534,
     }),
-    // SlyWater (morfin #930), from larpcity/larp #211. After taking the lock
+    // SlyWater (morfin #930), from upstream-runtime #211. After taking the lock
     // at +0x4B40, the mixer tests [rdi+0x52C]. The original JE skips the
     // unlock. The normal exit passes the same manager in RCX to +0x4D9DAB0.
     audio_mix_unlock: Some(Load {
@@ -2540,7 +2540,7 @@ pub struct FirstPerson {
 }
 
 /// Dynamic weather progression and seasonal schedule fixes (`apps/morfin`
-/// `weather.rs`). Ported from sov87/larp-weather-fix & LarpCity PR #3715
+/// `weather.rs`). Ported from sov87/upstream-weather & upstream-runtime PR #3715
 /// (maxdoorman, GPL-3.0-or-later).
 #[derive(Debug, Clone, Copy)]
 pub struct Weather {

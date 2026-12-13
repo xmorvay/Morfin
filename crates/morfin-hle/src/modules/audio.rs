@@ -477,7 +477,7 @@ struct Voice {
     /// Decoded samples and encoded bytes of one frame.
     frame: Vec<i16>,
     encoded: Vec<u8>,
-    /// Within-packet frame index for O(1) sequential XMA reads (LarpCity `#3828`).
+    /// Within-packet frame index for O(1) sequential XMA reads (upstream-runtime `#3828`).
     frame_cursor: xma::PacketCursor,
     /// Samples per channel still to drop (start or loop subframe skips).
     skip: usize,

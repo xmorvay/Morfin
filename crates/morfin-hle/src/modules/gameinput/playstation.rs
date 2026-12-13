@@ -388,7 +388,7 @@ pub(super) fn trigger_intensity() -> super::ps5_trigger::Intensity {
 }
 
 /// Updates the DualSense trigger effect intensity live from the F10 menu.
-#[allow(dead_code)] // live F10 setting in LarpCity; MORFIN sets it at start
+#[allow(dead_code)] // live F10 setting in upstream-runtime; MORFIN sets it at start
 pub(super) fn set_live_trigger_intensity(spec: &str) {
     let intensity = super::ps5_trigger::Intensity::parse(Some(spec));
     LIVE_TRIGGER_INTENSITY.store(intensity as u8, std::sync::atomic::Ordering::Release);
@@ -522,7 +522,7 @@ const IMAGE_MAX: usize = 0xb06c200;
 /// The light bar colour the title's own effects asked for last (target 4 of
 /// its effect objects: type 1 sets the colour from the bytes at +0x10, type 2
 /// puts the default back), as the PS5 build shows it (police lights and the
-/// like). From lobomfz/VIctory-xmem#273 (`pad_effects.rs`). `None`: the pad's
+/// like). From lobomfz/upstream-xmem#273 (`pad_effects.rs`). `None`: the pad's
 /// own colour, or `MORFIN_DS_LIGHTBAR`'s.
 static TITLE_LIGHTBAR: std::sync::Mutex<Option<[u8; 3]>> = std::sync::Mutex::new(None);
 
@@ -534,7 +534,7 @@ static LIVE_LIGHTBAR: std::sync::Mutex<Option<Option<[u8; 3]>>> = std::sync::Mut
 
 /// Updates the DualSense light bar live from the F10 settings menu (`None` or
 /// `"dynamic"` returns control to the title's live PS5 light bar effects).
-#[allow(dead_code)] // live F10 setting in LarpCity; MORFIN sets it at start
+#[allow(dead_code)] // live F10 setting in upstream-runtime; MORFIN sets it at start
 pub(super) fn set_live_lightbar(spec: Option<&str>) {
     let parsed = spec.and_then(|s| {
         let s = s.trim();
@@ -745,7 +745,7 @@ unsafe fn capture(base: usize, list: *const std::ffi::c_void) {
             unsafe { std::ptr::read_unaligned((object as *const u8).add(0x10).cast::<[u8; 16]>()) };
         note_target(ty, target);
         // Targets: 0 and 1 the rumble motors (they reach the pad as rumble
-        // already), 2 L2, 3 R2, 4 the light bar (lobomfz/VIctory-xmem#273).
+        // already), 2 L2, 3 R2, 4 the light bar (lobomfz/upstream-xmem#273).
         if target == 4 {
             let colour = match ty {
                 1 => Some([values[0], values[1], values[2]]),
@@ -1114,7 +1114,7 @@ pub(super) fn mode() -> Mode {
 
 /// Whether PlayStation capacitive touchpad world-map navigation should keep
 /// the `mapmouse` map camera hooks installed even under `MORFIN_CONTROLS=pad`.
-#[allow(dead_code)] // live F10 setting in LarpCity; MORFIN sets it at start
+#[allow(dead_code)] // live F10 setting in upstream-runtime; MORFIN sets it at start
 pub(crate) fn touchpad_map_enabled() -> bool {
     #[cfg(windows)]
     {
@@ -1887,7 +1887,7 @@ mod host {
                             apply_split_click(&mut state, create_held);
                         }
                         // MORFIN: the map's touchpad pan and pinch zoom are not
-                        // ported (MORFIN's map hooks differ from LarpCity's
+                        // ported (MORFIN's map hooks differ from upstream-runtime's
                         // `mapmouse`); on the map the touchpad does nothing.
                         let _ = (out.map_pan, out.map_zoom);
                         if out.clear_pulse {

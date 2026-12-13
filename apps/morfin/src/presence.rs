@@ -33,7 +33,9 @@ pub(crate) fn start(started: SystemTime) -> Option<Presence> {
     let started = started.duration_since(UNIX_EPOCH).ok()?.as_secs() as i64;
     let details = discord_option("DETAILS").unwrap_or_default();
     let custom = details.trim().to_owned();
-    let mut card = activity::Activity::new().timestamps(activity::Timestamps::new().start(started));
+    let mut card = activity::Activity::new()
+        .name("Morfin")
+        .timestamps(activity::Timestamps::new().start(started));
     if let Ok(asset) = discord_option("ASSET")
         && let Some(image) = image_asset(&asset)
     {

@@ -67,7 +67,7 @@ const STEP: u64 = 64 << 10;
 const SPARE_IDLE_MS: u64 = 5_000;
 
 /// A heap's size for [`Kind::CardTilesFixed`]. Port of the standalone
-/// fixed-heap sizing of LarpCity PR #5692 (commit `15e0c686`), without the
+/// fixed-heap sizing of upstream-runtime PR #5692 (commit `15e0c686`), without the
 /// PR's chunk moves. Its chunks are the ray tracing structures' single
 /// tiles (`crate::rt` `BLOCK_CHUNK`, 64 KiB) and the positions' pool's
 /// 1 MiB (`crate::rt` `POOL_CHUNK`), let go in no order and never moved, so
@@ -93,7 +93,7 @@ pub(crate) enum Kind {
     Shared = 3,
     /// The card's memory for [`Tiles`] of chunks that never move: ray
     /// tracing's structures and positions' pool (`crate::sparse`), in heaps
-    /// of [`FIXED_TILE_HEAP`] apart from the buffers a frame makes (LarpCity
+    /// of [`FIXED_TILE_HEAP`] apart from the buffers a frame makes (upstream-runtime
     /// #5692). Chosen by [`tiles`] only; callers ask for [`Kind::Card`].
     CardTilesFixed = 4,
 }
@@ -105,13 +105,13 @@ const KINDS: usize = 5;
 /// heap goes back only when every piece of it is free, and the buffers a
 /// frame makes come and go a few megabytes at a time: half the size lets a
 /// heap empty sooner, and the spare kept empty is half as large.
-/// (LarpCity PR #5691.)
+/// (upstream-runtime PR #5691.)
 const SMALL_CARD_HEAP: u64 = 64 << 20;
 const SMALL_CARD: u64 = 10 << 30;
 
 /// The heap size for a card of `dedicated` bytes of its own memory (0:
 /// unknown).
-/// (LarpCity PR #5691.)
+/// (upstream-runtime PR #5691.)
 fn heap_size_for(dedicated: u64) -> u64 {
     if dedicated != 0 && dedicated < SMALL_CARD {
         SMALL_CARD_HEAP
@@ -121,7 +121,7 @@ fn heap_size_for(dedicated: u64) -> u64 {
 }
 
 /// The heaps' size for the run, by the adapter's memory at the first heap.
-/// (LarpCity PR #5691.)
+/// (upstream-runtime PR #5691.)
 fn heap_size() -> u64 {
     static SIZE: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
     if let Some(&size) = SIZE.get() {
@@ -671,7 +671,7 @@ mod tests {
         assert_eq!(Kind::CardTilesFixed as usize, KINDS - 1);
         assert_eq!(heap_size_of(Kind::CardTilesFixed), FIXED_TILE_HEAP);
         assert_eq!(heap_size_of(Kind::Card), heap_size());
-        // (LarpCity PR #5691: HEAP on a large card, SMALL_CARD_HEAP under 10 GiB.)
+        // (upstream-runtime PR #5691: HEAP on a large card, SMALL_CARD_HEAP under 10 GiB.)
         assert!(heap_size() == HEAP || heap_size() == SMALL_CARD_HEAP);
         // The fixed chunks (a structure's 64 KiB tile, the positions' pool's 1 MiB) fit,
         // several of the largest to a heap.
@@ -703,7 +703,7 @@ mod tests {
 
     #[test]
     fn small_cards_get_smaller_buffer_heaps_that_still_hold_the_largest_buffer() {
-        // (LarpCity PR #5691.)
+        // (upstream-runtime PR #5691.)
         assert_eq!(heap_size_for(6 << 30), SMALL_CARD_HEAP);
         assert_eq!(heap_size_for(12 << 30), HEAP);
         assert_eq!(heap_size_for(0), HEAP);
@@ -931,7 +931,7 @@ pub(crate) fn tiles(
 
 /// The kind a chunk of `len` bytes for `pool` asked of `kind` is taken from: the card's
 /// chunks of ray tracing (the structures' and positions' pool's, `crate::sparse`, which never
-/// move) go to heaps of their own of [`FIXED_TILE_HEAP`] (LarpCity #5692, `15e0c686`); the
+/// move) go to heaps of their own of [`FIXED_TILE_HEAP`] (upstream-runtime #5692, `15e0c686`); the
 /// rest as asked.
 fn fixed_kind(kind: Kind, pool: crate::hostmem::Pool, len: u64) -> Kind {
     match kind {

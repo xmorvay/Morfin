@@ -1,7 +1,7 @@
 //! `MORFIN_DEFER_LISTS=auto`: whether threads of ours translate the lists
 //! written down, chosen by trying both while the title runs.
 //!
-//! Why: testers' A/Bs of the deferral (larpcity/larp#2837) split by machine.
+//! Why: testers' A/Bs of the deferral (upstream-runtime#2837) split by machine.
 //! Where cores sit idle (an 18-core Xeon, 12- and 16-core Ryzens under
 //! Linux, X3D parts) our threads take the translation off the title's
 //! render workers and frames are 12-24% shorter. Where the title already

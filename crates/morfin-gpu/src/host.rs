@@ -711,7 +711,7 @@ pub(crate) fn available_commit_headroom() -> Option<u64> {
 }
 
 /// Optional card mirrors only. Adapted from dazacode's MORFIN #919
-/// (LarpCity #1162, Kelvaroq 0091/0099). Opt in with a positive MiB
+/// (upstream-runtime #1162, Kelvaroq 0091/0099). Opt in with a positive MiB
 /// count. A system-only mirror can itself need a CPU snapshot on writes.
 fn host_ram_floor_mb(value: Option<&str>) -> u64 {
     value
@@ -2481,7 +2481,7 @@ fn create(usage: HostUse) -> windows::core::Result<Host> {
             );
         }
         tracing::info!("host device: D3D12 device made");
-        // Before anything else has a static sampler (larpcity/larp #1858 + #3431).
+        // Before anything else has a static sampler (upstream-runtime #1858 + #3431).
         crate::pipeline::samplers::prime(&device);
         Ok(Host {
             device,
@@ -9235,7 +9235,7 @@ impl Host {
             keep_small(number, (lease, list), Vec::new());
         }
         // Until this submission has finished (it is counted started).
-        // Each arena buffer once: uploads share them (larpcity/larp#5399).
+        // Each arena buffer once: uploads share them (upstream-runtime#5399).
         retire_unique_upload_buffers(
             drained
                 .uploads
@@ -9281,7 +9281,7 @@ impl Host {
             texture: ID3D12Resource,
             state: D3D12_RESOURCE_STATES,
         }
-        // O(1) lookup by Arc pointer address (larpcity #4404) replacing O(N) Arc::ptr_eq scan.
+        // O(1) lookup by Arc pointer address (upstream-runtime #4404) replacing O(N) Arc::ptr_eq scan.
         fn find(
             seen: &mut Vec<Seen>,
             seen_idx: &mut FastMap<usize, usize>,
@@ -9621,7 +9621,7 @@ impl Host {
         }
         keep_small(number, (lease, list), Vec::new());
         // Until this submission has finished (it is counted started).
-        // Each arena buffer once: uploads share them (larpcity/larp#5399).
+        // Each arena buffer once: uploads share them (upstream-runtime#5399).
         retire_unique_upload_buffers(buffers);
         // The GPU detiles' scratch outputs, each arena once: the hold beside
         // each buffer keeps its arena alive until this
@@ -12598,7 +12598,7 @@ impl Host {
         // graphics queue ahead of them.
         crate::sparse::send(self);
         // Tile mappings of the alias pool's reserved copies (`crate::poolheap`),
-        // likewise ahead of the lists (larpcity/larp#5693).
+        // likewise ahead of the lists (upstream-runtime#5693).
         crate::poolheap::send(self);
         crate::submitzones::to(crate::submitzones::Place::CardBefore);
         let back = declared_writes(runs);
@@ -18094,7 +18094,7 @@ impl Host {
 
     /// Whether the host adapter is an AMD one (VendorId 0x1002): the alias
     /// pool's tiled copies are measured on other cards so far
-    /// (larpcity/larp#5693).
+    /// (upstream-runtime#5693).
     pub(crate) fn is_amd(&self) -> bool {
         morfin_shader::emit::host_is_amd()
     }
@@ -18466,7 +18466,7 @@ impl Host {
     }
 
     /// [`Host::owned_title_buffer`]'s buffer reserved, its memory the tiles
-    /// its caller maps (`crate::poolheap::map`) (larpcity/larp#5693).
+    /// its caller maps (`crate::poolheap::map`) (upstream-runtime#5693).
     pub(crate) fn owned_title_buffer_reserved(&self, size: u64) -> Option<ID3D12Resource> {
         let device = self.device.cast::<ID3D12Device10>().ok()?;
         let desc = crate::poolheap::buffer_desc(size);
@@ -18538,7 +18538,7 @@ impl Host {
     /// [`Host::uav_buffer_in_heap`] in card memory the CPU maps
     /// (`D3D12_HEAP_TYPE_GPU_UPLOAD`, where the host has it), the buffer
     /// mapped: what the CPU writes there the card reads in place, with no
-    /// copy (`MORFIN_HEAP_DIRECT=1`, `crate::heapfeed`; LarpCity #5707). `None`
+    /// copy (`MORFIN_HEAP_DIRECT=1`, `crate::heapfeed`; upstream-runtime #5707). `None`
     /// where the host has no such heaps (Windows 11 before 24H2, or no large
     /// BAR), or one could not be made or mapped: the caller then makes the
     /// default one and feeds it through the copy queue.
@@ -20534,7 +20534,7 @@ mod borderless_tests {
 }
 
 /// Deduplicates upload buffers by key and sums each unique buffer's width
-/// once (larpcity/larp#5399).
+/// once (upstream-runtime#5399).
 fn dedup_buffers_by_key<T>(
     buffers: impl IntoIterator<Item = T>,
     mut key_of: impl FnMut(&T) -> usize,
@@ -20557,7 +20557,7 @@ fn dedup_buffers_by_key<T>(
 /// count its `GetDesc().Width` twice for the reaper budget and drop it
 /// twice. The reaper (`renderopt::reap`) measures every resource it takes, so
 /// one retirement each counts each unique buffer's width once. `retire`
-/// itself is unchanged (larpcity/larp#5399).
+/// itself is unchanged (upstream-runtime#5399).
 fn retire_unique_upload_buffers(buffers: impl IntoIterator<Item = ID3D12Resource>) {
     let (unique, _bytes) = dedup_buffers_by_key(
         buffers,

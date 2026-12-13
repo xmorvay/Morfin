@@ -22,7 +22,7 @@ mod registry;
 pub mod runtime;
 pub mod settings;
 pub mod spotify_radio;
-// Ported from larpcity/larp v1.3.0 (#3179): rescues the title's spatial audio setup when the
+// Ported from upstream-runtime v1.3.0 (#3179): rescues the title's spatial audio setup when the
 // default endpoint refuses it, which otherwise leaves the game silent.
 pub mod spatial_fallback;
 pub mod vehicle;

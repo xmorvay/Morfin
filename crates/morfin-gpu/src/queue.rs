@@ -341,7 +341,7 @@ fn submit_cut(this: This, lists: &[This]) {
 }
 
 /// `MORFIN_SUBMIT_AHEAD` (`crate::submitahead`): detached title submission sent on the layer thread.
-/// Ported from LarpCity PR #5706 (GPL-3.0-or-later), adapted to MORFIN's
+/// Ported from upstream-runtime PR #5706 (GPL-3.0-or-later), adapted to MORFIN's
 /// queue (`VecDeque<Held>` with the `WAITING_LEN` mirror).
 pub(crate) struct Ahead {
     queue: usize,

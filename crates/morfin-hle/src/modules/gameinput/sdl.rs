@@ -99,7 +99,7 @@ const HINTS: [(&CStr, &CStr); 3] = [
 /// gamepad list), so the layer's own HID reader (`playstation.rs`) owns them:
 /// only that reader sends the title's adaptive-trigger effects, light bar and
 /// PS5 rumble. SDL would otherwise read them first and the HID reader would
-/// stand aside (larpcity/larp's docs: "Not with SDL3.dll").
+/// stand aside (upstream-runtime's docs: "Not with SDL3.dll").
 const PS_TO_HID_HINTS: [(&CStr, &CStr); 3] = [
     (c"SDL_JOYSTICK_HIDAPI_PS4", c"0"),
     (c"SDL_JOYSTICK_HIDAPI_PS5", c"0"),

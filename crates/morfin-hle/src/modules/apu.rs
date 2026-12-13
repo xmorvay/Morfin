@@ -210,7 +210,7 @@ struct Shared {
     spare: Mutex<Vec<Decoder>>,
     /// Commands queued and not yet run: disconnecting waits for them.
     in_flight: AtomicU32,
-    /// Signalled results done and not yet dequeued (LarpCity `#3858`).
+    /// Signalled results done and not yet dequeued (upstream-runtime `#3858`).
     owed: AtomicU32,
 }
 

@@ -945,7 +945,7 @@ fn has_split(g: Global) -> bool {
 /// aggregate bit itself: coverage stays conservative.
 ///
 /// Adapted from OceanDrive `58d4718b8b` (the same-sync merge and
-/// subsumption pass in `victory-gpu`'s `barriers.rs`).
+/// subsumption pass in `upstream-gpu`'s `barriers.rs`).
 fn expand_sync(s: u32) -> u32 {
     let mut bits = s;
     if s & SYNC_DRAW != 0 {

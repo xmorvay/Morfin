@@ -39,7 +39,7 @@
 //! placed whole in the same heap, over the pages of its own. The mappings
 //! go to the graphics queue ahead of the next submission's lists
 //! ([`send`]). A drive as a Series S: 389 MB for the 644 resources.
-//! (larpcity/larp#5693).
+//! (upstream-runtime#5693).
 //!
 //! **The members** are the title's objects at addresses in the pool
 //! ([`member`], at `crate::resource` `create_at_address`; [`gone`] at their
@@ -121,7 +121,7 @@ struct Place {
 
 /// Where a host copy goes ([`texture`], [`buffer_where`]): placed in a heap at an
 /// offset, or reserved with its tiles mapped to the heap's tiles named
-/// ([`map`]) (larpcity/larp#5693).
+/// ([`map`]) (upstream-runtime#5693).
 pub(crate) enum Where {
     Placed(ID3D12Heap, u64),
     Tiled(ID3D12Heap, Arc<[u32]>),
@@ -284,7 +284,7 @@ pub(crate) fn gone(object: usize, address: usize) {
 
 /// Where the host copy of the texture at `address`, of host description
 /// `desc`, goes: placed in a heap or reserved with its tiles mapped
-/// (larpcity/larp#5693). `None`: it is made with memory of its own.
+/// (upstream-runtime#5693). `None`: it is made with memory of its own.
 pub(crate) fn texture(address: usize, desc: &D3D12_RESOURCE_DESC) -> Option<Where> {
     let found = place(address, desc);
     if found.is_some() {
@@ -294,7 +294,7 @@ pub(crate) fn texture(address: usize, desc: &D3D12_RESOURCE_DESC) -> Option<Wher
 }
 
 /// As [`texture`], for the host copy of the buffer at `address` of `size`
-/// bytes (on 64 KiB) (larpcity/larp#5693).
+/// bytes (on 64 KiB) (upstream-runtime#5693).
 pub(crate) fn buffer_where(address: usize, size: u64) -> Option<Where> {
     let found = place(address, &buffer_desc(size));
     if found.is_some() {
@@ -613,7 +613,7 @@ fn lay_out(
         size: u64,
         alignment: u64,
         heap: usize,
-        /// Console byte span and per-page sub-ranges (`larpcity/larp#1816`).
+        /// Console byte span and per-page sub-ranges (`upstream-runtime#1816`).
         bytes: u64,
         spans: Vec<([usize; 2], usize, usize)>,
     }
@@ -702,7 +702,7 @@ fn lay_out(
             }
         }
     }
-    // Issue #215 / larpcity #1816 (hasmangreg, ivorycrayon): two alias-pool members
+    // Issue #215 / upstream-runtime #1816 (hasmangreg, ivorycrayon): two alias-pool members
     // that share a console physical page usually overlap on only part of their bytes,
     // and the title reads retained bytes from the non-overlapping part even across an
     // UNDEFINED barrier. Allowing arbitrary host overlap overwrote those bytes and
@@ -793,7 +793,7 @@ fn lay_out(
         // Tiles (module comment, "Tiled"): what cannot be reserved (depth
         // and stencil, which the host refuses in tiles; a 3D texture under
         // the third tier) is placed whole in the same heap
-        // (larpcity/larp#5693).
+        // (upstream-runtime#5693).
         let whole: Vec<bool> = ones
             .iter()
             .map(|o| {
@@ -917,12 +917,12 @@ fn lay_out(
                 range.1 - range.0
             )
         });
-        // larpcity #3789 / #4650: the pool's members are the title's render targets and
+        // upstream-runtime #3789 / #4650: the pool's members are the title's render targets and
         // depth buffers. Left at WDDM's default priority on cards under 10 GiB, this heap
         // (about 0.5 GiB) is the first thing the system moves to PC memory when a new heap
         // needs room, and the wait for the card then stays at ~100 ms a frame (#4650:
         // 25.9 -> 7.7 fps without it, 26.5 -> 18-20 fps with it). Keep it at HIGH, as
-        // LarpCity does since v1.3.1-rc.2 (`MORFIN_RESIDENCY_ALIAS_POOL`, default on, `0`
+        // upstream-runtime does since v1.3.1-rc.2 (`MORFIN_RESIDENCY_ALIAS_POOL`, default on, `0`
         // turns it off).
         if alias_pool_high()
             && let Ok(dev1) = host.device.cast::<ID3D12Device1>()
@@ -1260,7 +1260,7 @@ fn alias_pool_high() -> bool {
 }
 
 /// Whether alias-pool host overlaps are bounded to each pair's common console bytes
-/// (`MORFIN_ALIAS_OVERLAP_LIMIT`: unset or anything but `0` is on; issue #215 / larpcity #1816).
+/// (`MORFIN_ALIAS_OVERLAP_LIMIT`: unset or anything but `0` is on; issue #215 / upstream-runtime #1816).
 fn alias_overlap_limit() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
@@ -1582,7 +1582,7 @@ mod overlap_tests {
 
 #[cfg(test)]
 mod tiled_layout_tests {
-    // Ported from larpcity/larp#5693.
+    // Ported from upstream-runtime#5693.
     use super::*;
 
     #[test]

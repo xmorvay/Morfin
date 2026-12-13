@@ -1008,7 +1008,7 @@ impl FreedSlots {
 }
 
 /// Generation and condvar family woken by [`free_map`] after releasing the
-/// title's pager lock (`larpcity/larp#3746`).
+/// title's pager lock (`upstream-runtime#3746`).
 struct FreeSignal<const N: usize> {
     generations: [AtomicU64; N],
     waiters: [AtomicUsize; N],
@@ -1568,7 +1568,7 @@ fn add(i: usize, n: u64) {
 }
 // ---------------------------------------------------------------------------
 // The streaming pressure's figures and the elastic budget.
-// (LarpCity PR #5691.)
+// (upstream-runtime PR #5691.)
 //
 // Refusals are counted twice: per reason above, and here as totals since
 // the start that never reset, so a reader takes differences (`crate::cardmem`
@@ -1850,7 +1850,7 @@ mod tests {
     #[test]
     fn the_elastic_budget_rises_for_a_scene_while_the_card_has_room_and_never_drops_under_the_use()
     {
-        // (LarpCity PR #5691: the elastic budget.)
+        // (upstream-runtime PR #5691: the elastic budget.)
         const MB: u64 = 1 << 20;
         let (base, most) = (2400 * MB, 3968 * MB);
         let target = 4899 * MB;
