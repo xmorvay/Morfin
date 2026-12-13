@@ -1,0 +1,173 @@
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use discord_rich_presence::{DiscordIpc, DiscordIpcClient, activity};
+
+pub(crate) struct Presence {
+    stop: Sender<()>,
+    finished: Receiver<()>,
+}
+
+impl Drop for Presence {
+    fn drop(&mut self) {
+        let _ = self.stop.send(());
+        let _ = self.finished.recv_timeout(Duration::from_millis(150));
+    }
+}
+
+pub(crate) fn start(started: SystemTime) -> Option<Presence> {
+    let id = std::env::var("LUCVIA_DISCORD_APP_ID").ok()?;
+    let id = id.trim();
+    if id.is_empty() {
+        return None;
+    }
+    if !is_application_id(id) {
+        tracing::warn!("discord presence: invalid LUCVIA_DISCORD_APP_ID");
+        return None;
+    }
+    let id = id.to_owned();
+    let started = started.duration_since(UNIX_EPOCH).ok()?.as_secs() as i64;
+    let details = std::env::var("LUCVIA_DISCORD_DETAILS").unwrap_or_default();
+    let custom = details.trim().to_owned();
+    let mut card = activity::Activity::new().timestamps(activity::Timestamps::new().start(started));
+    if let Ok(asset) = std::env::var("LUCVIA_DISCORD_ASSET")
+        && let Some(image) = image_asset(&asset)
+    {
+        card = card.assets(activity::Assets::new().large_image(image.to_owned()));
+    }
+
+    let (stop, stopping) = mpsc::channel();
+    let (done, finished) = mpsc::channel();
+    std::thread::Builder::new()
+        .name("lucvia-discord".to_owned())
+        .spawn(move || {
+            let _done = done;
+            while stopping.try_recv() == Err(TryRecvError::Empty) {
+                let mut client = DiscordIpcClient::new(&id);
+                if client.connect().is_ok() {
+                    let mut last = None;
+                    loop {
+                        let current = morfin_hle::mouselook::activity_details();
+                        let details = display_details(&custom, current);
+                        if last != Some(details) {
+                            let update = card.clone().details(details.to_owned());
+                            let Ok((_, reply)) =
+                                client.set_activity(update).and_then(|()| client.recv())
+                            else {
+                                break;
+                            };
+                            if reply["evt"].as_str() == Some("ERROR")
+                                || reply["cmd"].as_str() != Some("SET_ACTIVITY")
+                            {
+                                tracing::debug!("discord presence: activity not confirmed");
+                                break;
+                            }
+                            tracing::info!(
+                                artwork = reply["data"]["assets"]["large_image"].is_string(),
+                                status = details,
+                                "discord presence: activity accepted"
+                            );
+                            last = Some(details);
+                        }
+                        // Refresh periodically to detect a restarted Discord client.
+                        let mut stop = false;
+                        for tick in 1..=30 {
+                            if stopping.recv_timeout(Duration::from_secs(1))
+                                != Err(RecvTimeoutError::Timeout)
+                            {
+                                stop = true;
+                                break;
+                            }
+                            if tick >= 5
+                                && display_details(&custom, morfin_hle::mouselook::activity_details())
+                                    != details
+                            {
+                                break;
+                            }
+                            if tick == 30 {
+                                last = None;
+                            }
+                        }
+                        if stop {
+                            let _ = client.clear_activity();
+                            return;
+                        }
+                    }
+                }
+                drop(client);
+                if stopping.recv_timeout(Duration::from_secs(5)) != Err(RecvTimeoutError::Timeout) {
+                    return;
+                }
+            }
+        })
+        .ok()?;
+    Some(Presence { stop, finished })
+}
+
+fn display_details<'a>(custom: &'a str, current: &'a str) -> &'a str {
+    match custom {
+        "" | "Playing on PC" | "In Leonida" | "Entering Leonida" => current,
+        _ => custom,
+    }
+}
+
+#[test]
+fn presence_details() {
+    assert_eq!(display_details("Playing on PC", "Paused"), "Paused");
+    for legacy in ["", "In Leonida", "Entering Leonida"] {
+        for state in ["Loading", "Main Menu", "Story Mode", "Paused"] {
+            assert_eq!(display_details(legacy, state), state);
+        }
+    }
+    assert_eq!(display_details("Custom", "Paused"), "Custom");
+}
+
+fn is_application_id(value: &str) -> bool {
+    value.bytes().all(|byte| byte.is_ascii_digit()) && value.parse::<u64>().is_ok_and(|id| id != 0)
+}
+
+fn image_asset(value: &str) -> Option<&str> {
+    let value = value.trim();
+    if value.is_empty() || value.chars().any(char::is_whitespace) {
+        return None;
+    }
+    if value.starts_with("https://")
+        || value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+    {
+        Some(value)
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{image_asset, is_application_id};
+
+    #[test]
+    fn application_id_requires_nonzero_decimal() {
+        assert!(is_application_id("123456789012345678"));
+        for malformed in ["", "0", "+1", "-1", "app", "1 2", "18446744073709551616"] {
+            assert!(!is_application_id(malformed), "{malformed:?}");
+        }
+    }
+
+    #[test]
+    fn accepts_asset_keys_and_case_sensitive_public_image_urls() {
+        assert_eq!(image_asset(" cover_art "), Some("cover_art"));
+        assert_eq!(
+            image_asset("https://example.com/Artwork.png"),
+            Some("https://example.com/Artwork.png")
+        );
+        for malformed in [
+            "",
+            "two words",
+            "http://example.com/art.png",
+            "file:///logo.png",
+        ] {
+            assert_eq!(image_asset(malformed), None);
+        }
+    }
+}
