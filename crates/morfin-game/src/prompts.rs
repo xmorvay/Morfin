@@ -692,7 +692,7 @@ const CONTEXT_KEYS: [(u32, &[u8], &str); 12] = [
     (7, b"morfin_look.MenuRight", "\u{2192}"),
 ];
 static CONTEXT: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(0);
-const FLIGHT_KEYS: [(u32, &str); 5] = [(31,"D"), (16,"G"), (35,"Ctrl"), (37,"Shift"), (13,"K")];
+const FLIGHT_KEYS: [(u32, &str); 6] = [(36,"E"), (31,"D"), (16,"G"), (35,"Ctrl"), (37,"Shift"), (13,"K")];
 static CONTEXT_MOVIES: OnceLock<(Vec<u8>, Vec<u8>)> = OnceLock::new();
 const CONTEXT_PLATFORM: &[u8] = b"platform_context";
 const FLIGHT_PLATFORM: &[u8] = b"platform_flight";
@@ -703,14 +703,14 @@ pub enum Flight { Off, Plane, Rotor }
 
 /// Publish the keyboard legends together so a held prompt can change in place.
 pub fn set_prompt_context(confirm: bool, back: bool, mouse_rb: bool,
-                          radio: bool, driving: bool, flight: Flight, navigation: bool) {
+                          radio: bool, driving: bool, radio_next: bool, flight: Flight, navigation: bool) {
     let mode = match flight { Flight::Off => 0, Flight::Plane => PLANE, Flight::Rotor => ROTOR };
     let bits = u16::from(confirm) | (u16::from(back) << 1) | (u16::from(mouse_rb) << 2)
         | (u16::from(radio) << 3) | (u16::from(driving) << 4)
         | (u16::from(driving || mode == PLANE) << 5) | (u16::from(driving || mode == ROTOR) << 6)
         | (u16::from(mode != 0) << 7) | (u16::from(mode == PLANE) * ((1 << 8) | (1 << 9) | (1 << 10)))
         | (u16::from(navigation) << 11) | mode;
-    CONTEXT.store(bits, std::sync::atomic::Ordering::Relaxed);
+    CONTEXT.store(bits | (u16::from(radio_next) << 12), std::sync::atomic::Ordering::Relaxed);
 }
 
 fn flight_caps(movie: &[u8], glyph: &dyn Fn(char) -> Option<Glyph>) -> Result<Vec<u8>, Refusal> {

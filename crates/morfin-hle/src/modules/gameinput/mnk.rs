@@ -536,7 +536,7 @@ pub(crate) fn control_meta(i: usize) -> ControlMeta {
         "B" => ("Crouch / Back", "Ctrl crouches. Backspace backs out of the phone even in a vehicle. Esc goes back in menus."),
         "X" => ("Reload / Melee", "R selects or reloads. Hold X to guard. For drinks use LMB to sip and hold R to drop."),
         "LS" => ("Left stick click", "Optional extra binding. Sprint already presses this while moving."),
-        "RB" => ("Cover / Items / Radio", "Q takes cover on foot or opens the radio in a car. With the equipment wheel open it switches pages."),
+        "RB" => ("Cover / Items / Radio", "Hold Q in a vehicle and use Tab or E to change stations. Hold Tab first for equipment pages. Q takes cover on foot."),
         "RightStickMouse" => ("Activity mouse", "Left Alt opens the partner menu in free roam. R switches when offered. In stick activities Alt steers the mouse. Right Alt forces stick mode."),
         "DpadRight" => ("Interact", "E interacts, dances, holds hands or sips at the prompt. Hold E for longer actions. N opens the trunk."),
         "View" => ("View", "V toggles first person. M sends the View button."),
@@ -2616,6 +2616,7 @@ struct Routing {
     cancel_confirm: bool,
     dropping: bool,
     bumper: Bumper,
+    radio_keys: RadioKeys,
     axes_seat: Seat,
     axes_seen: u8,
     phone: PhoneState,
@@ -2928,7 +2929,7 @@ pub(super) struct Sample {
 pub(super) fn sample(keys: &[KeyState]) -> Option<Sample> {
     let b = load_bindings()?;
     if b.trq { return sample_trq(keys, &b); }
-    morfin_game::prompts::set_prompt_context(false, false, false, false, false, Flight::Off, false);
+    morfin_game::prompts::set_prompt_context(false, false, false, false, false, false, Flight::Off, false);
     let b = b.as_ref();
     let mut m = mouse();
     // SAFETY: plain Win32 queries.
@@ -3198,7 +3199,7 @@ fn sample_trq(keys: &[KeyState], b: &Bindings) -> Option<Sample> {
         HAND_UNTIL.store(0, Relaxed);
         DANCE_UNTIL.store(0, Relaxed);
         ACTION_UNTIL.store(0, Relaxed);
-        morfin_game::prompts::set_prompt_context(false, false, false, false, false, Flight::Off, false);
+        morfin_game::prompts::set_prompt_context(false, false, false, false, false, false, Flight::Off, false);
         *wheel() = Wheel::default();
         crate::native_actions::clear_wheel();
         return Some(Sample { pad: PadState::default(), retain_taps: false });
@@ -3274,15 +3275,31 @@ fn sample_trq(keys: &[KeyState], b: &Bindings) -> Option<Sample> {
         && !FORCE_ON_FOOT_MODE.load(Relaxed) && crate::vehicle::keyboard_driving()
         && matches!(*current_seat, Seat::Driver | Seat::BoatDriver | Seat::Passenger);
     let was = m.routing.bumper;
-    let equipment = in_play && equipment_open(tab, radial_wheel, context, was);
-    let bumper = was.next(bound_down(RIGHT_SHOULDER), equipment, vehicle_radio,
-        !rs_mouse_held && context != StickContext::Minigame);
+    let left_open = vehicle_radio && bound_down(LEFT) && was != Bumper::Items;
+    let equipment = in_play && !left_open && !m.routing.radio_keys.tab
+        && equipment_open(tab, radial_wheel, context, was);
+    let bumper = if left_open && bound_down(RIGHT_SHOULDER) && was == Bumper::Up {
+        Bumper::StationNext
+    } else {
+        was.next(bound_down(RIGHT_SHOULDER), equipment, vehicle_radio,
+            !rs_mouse_held && context != StickContext::Minigame)
+    };
     if was != bumper {
         tracing::info!(?bumper, tab, radial_wheel, "TR-Q shoulder route");
         m.routing.bumper = bumper;
     }
-    let radio = bumper == Bumper::Radio;
-    let radial_wheel = radial_wheel || equipment;
+    let radio = bumper == Bumper::Radio || left_open;
+    let station_ready = radio && (radial_wheel || context == StickContext::Radio);
+    let next_key = b.buttons.contains(&(b'E', RIGHT));
+    let station_buttons = m.routing.radio_keys.sample(
+        radio, station_ready, tab, next_key && held(b'E') && !held(0x12),
+        left_open && bumper == Bumper::StationNext,
+    );
+    if station_buttons != 0 && station_buttons != m.routing.radio_keys.last {
+        tracing::info!(station_buttons, "TR-Q radio navigation");
+    }
+    m.routing.radio_keys.last = station_buttons;
+    let radial_wheel = radial_wheel || equipment || station_ready;
     let native_minigame =
         ui == UiMode::None && !unlocked && !radial_wheel && context == StickContext::Minigame;
     let camera_locked = native_minigame || locked_stick;
@@ -3293,7 +3310,7 @@ fn sample_trq(keys: &[KeyState], b: &Bindings) -> Option<Sample> {
         && *current_seat == Seat::BoatDriver && (held(1) || held(2) || rs_mouse_held);
     let pos_mode = if boat_motion {
         4
-    } else if radio && (radial_wheel || context == StickContext::Radio) {
+    } else if station_ready {
         1
     } else { positional_mode(
         radial_wheel && (native_eligible || (!crate::mouselook::installed() && !unlocked && ui == UiMode::None)),
@@ -3456,11 +3473,12 @@ fn sample_trq(keys: &[KeyState], b: &Bindings) -> Option<Sample> {
     let clicks = if allowed(suppressed, 1) && mouse_buttons & 2 != 0 { clicks } else { 0 };
     m.routing.dropping = route == Route::Item && held(b'R');
     morfin_game::prompts::set_prompt_context(
-        equipment || b.trq && confirm_available(route, actions, held(2), true_cinematic),
+        equipment || station_ready || b.trq && confirm_available(route, actions, held(2), true_cinematic),
         b.trq && matches!(route, Route::Phone | Route::Menu | Route::Script | Route::Exercise | Route::Interaction),
-        b.trq && !phone && (route == Route::Item || driving && !cinematic && !radial_wheel),
-        vehicle_radio && !equipment && b.buttons.contains(&(b'Q', RIGHT_SHOULDER)),
+        b.trq && !radio && !phone && (route == Route::Item || driving && !cinematic && !radial_wheel),
+        vehicle_radio && !equipment && !left_open && b.buttons.contains(&(b'Q', RIGHT_SHOULDER)),
         b.trq && !phone && driving && !cinematic && !equipment,
+        station_ready && next_key && bumper == Bumper::Radio,
         if !b.trq || radial_wheel || held(40) { Flight::Off } else {
             match seat {
                 Seat::HelicopterPilot => Flight::Rotor,
@@ -3496,7 +3514,8 @@ fn sample_trq(keys: &[KeyState], b: &Bindings) -> Option<Sample> {
     } else if shared && primary == Press::Cancelled && held(1) {
         pad.right_trigger = 0.;
     }
-    bumper.apply(&mut pad, equipment, held);
+    bumper.apply(&mut pad, equipment || station_ready, held);
+    m.routing.radio_keys.apply(&mut pad, radio, station_buttons);
     if !radio && b.trq && ui == UiMode::None && !minigame_override && !radial_wheel {
         if world && actions.melee() && matches!(primary, Press::Melee | Press::Idle)
             && (held(1) || held(b'X') || clicks != 0 || punch.active(ms)) {
@@ -3684,10 +3703,39 @@ fn trq_driving(pad: &mut PadState, held: impl Fn(u8) -> bool) {
 }
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
-enum Bumper { #[default] Up, Normal, Items, Radio, Suppressed }
+enum Bumper { #[default] Up, Normal, Items, Radio, StationNext, Suppressed }
 
 fn equipment_open(tab: bool, radial: bool, context: StickContext, was: Bumper) -> bool {
-    tab || radial && was != Bumper::Radio && (was == Bumper::Items || context != StickContext::Radio)
+    was != Bumper::Radio && (tab || radial && (was == Bumper::Items || context != StickContext::Radio))
+}
+
+// Keep navigation presses out of gameplay until their physical release.
+#[derive(Default)]
+struct RadioKeys {
+    tab: bool,
+    next: bool,
+    last: u32,
+}
+
+impl RadioKeys {
+    fn sample(&mut self, radio: bool, ready: bool, tab: bool, next: bool, rb: bool) -> u32 {
+        self.tab = tab && (radio || self.tab);
+        self.next = next && (radio || self.next);
+        if !ready { return 0; }
+        match (tab, next || rb) {
+            (true, false) => LEFT_SHOULDER,
+            (false, true) => RIGHT_SHOULDER,
+            _ => 0,
+        }
+    }
+
+    fn apply(&self, pad: &mut PadState, radio: bool, buttons: u32) {
+        if self.tab { pad.buttons &= !LEFT_SHOULDER; }
+        if self.next { pad.buttons &= !RIGHT; }
+        if radio {
+            pad.buttons = (pad.buttons & !(LEFT_SHOULDER | RIGHT_SHOULDER)) | buttons;
+        }
+    }
 }
 
 impl Bumper {
@@ -3710,7 +3758,7 @@ impl Bumper {
         if equipment && held(13) && !held(0x12) && !held(27) { pad.buttons |= A; }
         match self {
             Self::Radio => pad.buttons = (pad.buttons & !RIGHT_SHOULDER) | LEFT,
-            Self::Suppressed => pad.buttons &= !RIGHT_SHOULDER,
+            Self::StationNext | Self::Suppressed => pad.buttons &= !RIGHT_SHOULDER,
             _ => {}
         }
     }
@@ -4618,6 +4666,42 @@ mod tests {
         }
         let mut pad = PadState::default();
         trq_driving(&mut pad, |_| false);
+        assert_eq!(pad.buttons, 0);
+    }
+
+    #[test]
+    fn trq_radio_navigation_owns_tab_until_release() {
+        let mut nav = RadioKeys::default();
+        let mut owner = Bumper::Up;
+        let mut step = |keys: &[u8], ready| {
+            let tab = keys.contains(&9);
+            let next = keys.contains(&b'E');
+            let equipment = !nav.tab && equipment_open(tab, ready, StickContext::Idle, owner);
+            owner = owner.next(keys.contains(&b'Q'), equipment, true, true);
+            let radio = owner == Bumper::Radio;
+            let buttons = nav.sample(radio, ready && radio, tab, next, false);
+            let mut pad = PadState::default();
+            if tab { pad.buttons |= LEFT_SHOULDER; }
+            if next { pad.buttons |= RIGHT; }
+            owner.apply(&mut pad, equipment, |_| false);
+            nav.apply(&mut pad, radio, buttons);
+            pad.buttons
+        };
+        assert_eq!(step(b"Q", false), LEFT);
+        assert_eq!(step(b"Q\t", false), LEFT);
+        assert_eq!(step(b"Q\t", true), LEFT | LEFT_SHOULDER);
+        assert_eq!(step(b"Q", true), LEFT);
+        assert_eq!(step(b"QE", true), LEFT | RIGHT_SHOULDER);
+        assert_eq!(step(b"E", false), 0);
+        assert_eq!(step(b"Q", false), LEFT);
+        assert_eq!(step(b"Q\t", true), LEFT | LEFT_SHOULDER);
+        assert_eq!(step(b"\t", true), 0);
+        assert_eq!(step(b"\t", false), 0);
+        assert_eq!(step(b"", false), 0);
+        assert_eq!(step(b"\t", false), LEFT_SHOULDER);
+        assert_eq!(RadioKeys::default().sample(true, true, false, false, true), RIGHT_SHOULDER);
+        let mut pad = PadState { buttons: RIGHT_SHOULDER, ..Default::default() };
+        Bumper::StationNext.next(true, false, true, true).apply(&mut pad, false, |_| false);
         assert_eq!(pad.buttons, 0);
     }
 

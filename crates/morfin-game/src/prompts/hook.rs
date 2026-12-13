@@ -721,6 +721,7 @@ fn redirected(name: &[u8]) -> Option<&'static [u8]> {
         let air = match id {
             31 | 16 => bits & (super::PLANE | super::ROTOR) != 0,
             35 => bits & super::PLANE != 0,
+            36 => bits & (1 << 12) != 0,
             37 | 13 => bits & super::ROTOR != 0,
             _ => false,
         };
