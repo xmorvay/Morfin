@@ -301,14 +301,14 @@ float pool(float2 p,float t){
     // the middle of the mark as the film pulls away from the tail.
     float gather=smoothstep(1.79,2.46,t);
     float gap=1-gather;
-    float a=.68-.49*gather;
+    float a=.60-.53*gather;
     float2 q=mul(float2x2(cos(a),sin(a),-sin(a),cos(a)),p);
     q.x+=.064*gap;
     float ripple=sin(23*q.x-8*t)*sin(15*q.y+5*t);
     q.y+=gap*(.014*ripple+.009*sin(31*q.x+7*t));
-    float2 shape=float2(1.09+2.45*gap,.91-.37*gap);
-    float2 top=(q-float2(-.068,-.082)*gap)/shape;
-    float2 bottom=(q-float2(.008,.084)*gap)/shape;
+    float2 shape=float2(1.03+3.15*gap,1.03-.45*gap);
+    float2 top=(q-float2(-.115,-.078)*gap)/shape;
+    float2 bottom=(q-float2(.008,.078)*gap)/shape;
     float d=mergeDrops(length(top)-.118,length(bottom)-.128,.012+.024*gather);
     return d+.006*ripple+.006*(noise(q*25+t*2)-.5);
 }
@@ -350,7 +350,7 @@ float lensDrop(float2 p,float age,float2 center,float2 velocity,float2 radius,fl
     float a=atan2(q.y,q.x);
     float d=length(q)-1+.043*sin(3*a+phase+age*7)+.026*sin(5*a-age*17);
     float focus=exp(-age*age*156);
-    float rim=exp(-abs(d)*(4+21*focus));
+    float rim=exp(-abs(d)*(5+32*focus));
     float arc=pow(saturate(.5+.5*cos(2*a+phase+age*8)),4);
     float shine=exp(-length(q-float2(.22,-.13))*17);
     float innerArc=exp(-abs(d+.16+.09*sin(a*3+age*16))*17);
@@ -360,8 +360,8 @@ float lensDrop(float2 p,float age,float2 center,float2 velocity,float2 radius,fl
     float2 spot=(q-float2(.14*sin(phase+age*5),.55))*float2(3,4);
     float caustic=exp(-dot(spot,spot));
     float lip=exp(-abs(d+.23)*8)*smoothstep(.36,.85,q.y);
-    return focus*(rim*(.075+1.22*arc)+.36*shine+
-                  film*(.089+.061*length(q)+.42*caustic+.31*lip));
+    return focus*(rim*(.064+2.48*arc)+.36*shine+
+                  film*(.017+.024*length(q)+.28*caustic+.12*lip));
 }
 float spray(float2 p,float t){
     float s=smoothstep(1.5,1.58,t)*lensDrop(p,t-1.618,float2(-.74,.092),float2(-1.22,.7),float2(.083,.085),.9);
@@ -405,7 +405,7 @@ float4 ps(float4 pos:SV_Position):SV_Target {
     if(t>.76 && t<2.72){
         space*=1-.48*smoothstep(.87,1.24,t);
         space+=wind(p,t);
-        space+=.55*spray(p,t);
+        space+=.86*spray(p,t);
     }
     if(t<1.07)return float4(space.xxx,1);
     if(t>=5.98){
@@ -423,7 +423,8 @@ float4 ps(float4 pos:SV_Position):SV_Target {
     float haze=exp(-dot(v*float2(1.33,3.55),v*float2(1.33,3.55)));
     float3 c=space+breeze*(.04+haze*(.074+.30*cloud));
     if(scatter>0){
-        float drops=.81*airborne(p,t,0)+.72*airborne(p,t,1);
+        float drops=.95*airborne(p,t,0)+.72*airborne(p,t,1);
+        drops+=.84*airborne(-p.yx,t,.32)*smoothstep(2.2,2.83,t);
         c+=scatter*drops*(.65+.97*smoothstep(2.24,2.86,t));
         c+=scatter*.073*dust(p,.55*t,1.2,91,7,1/height);
     }
@@ -434,60 +435,58 @@ float4 ps(float4 pos:SV_Position):SV_Target {
     if(t>=2.7 && (abs(p.x)>.44 || abs(p.y)>.39)) return float4(c,1);
     float2 waves=float2(field(p*7+t*1.7),field(p*8-t*1.55))-.5;
     m+=wet*(waves*.048+.008*float2(sin(26*p.y+t*6),cos(28*p.x+t*5)));
-    // Collapse a liquid lens into two lobes before the metal surface resolves.
-
-    float fold=smoothstep(2.46,2.85,t);
-    float pinch=smoothstep(2.77,3.09,t);
-    float form=smoothstep(2.78,3.21,t);
-    float turn=.31;
-    float2 local=mul(float2x2(cos(turn),-sin(turn),sin(turn),cos(turn)),m);
-    local.y+=.008*fold*(1-pinch);
-    float2 oval=local/float2(.186+.013*fold,.132-.050*fold+.014*fold*(1-pinch));
-    // Bend the ridge toward the final crossing while the neck contracts.
-    oval.y+=pinch*pinch*.85*sin(oval.x*2.7);
-    float polar=atan2(oval.y,oval.x);
-    float wobble=.026*sin(5*polar+t*11)+.018*sin(11*polar-t*14)+.017*sin(17*polar+21*t);
-    float neck=1.0-pinch*pinch*exp(-oval.x*oval.x*7);
-    float d=length(float2(oval.x,oval.y/max(.08,neck)))-1+wobble;
-    // Keep the same refractive boundary as the joined sphere flattens.
-    float flatten=smoothstep(2.04,2.65,t);
-    float liquidDistance=pool(p,t);
-    d=lerp(liquidDistance/.131,d,flatten);
-    float focus=smoothstep(2.01,2.59,t);
-    float arc=atan2(p.y,p.x);
-    float causticLight=.5+.5*sin(arc*3+t*5);
-    float surface=exp(-abs(d)*(6+focus*19));
-    float reflection=exp(-abs(d+.105)*34)*pow(causticLight,3);
-    float hazeEdge=exp(-abs(d)*2.4);
-    float speckle=noise(p*float2(87,134)+t*3);
-    float rim=(.14+.22*focus)*surface+.27*focus*reflection+.024*hazeEdge;
-    // Grazing arcs travel over the joined drop while the liquid settles.
-    float waveFront=d+.26+.066*sin(arc*3+9*t);
-    float glint=pow(saturate(.5+.5*cos(2*arc-7*t)),4);
-    rim+=focus*glint*(.41*exp(-abs(waveFront)*22)+.33*surface);
-    rim*=.49+.45*causticLight+.57*speckle;
-    float split=smoothstep(2.04,2.27,t)*(1-smoothstep(2.37,2.67,t));
-    float arcs=smoothstep(.04,.72,cos(arc*2.7-3*t));
-    rim*=lerp(1,.12+1.65*arcs,split);
-    c+=lift*(1-flatten)*rim;
-
-    float wetEdge=exp(-abs(d)*69)+.73*exp(-abs(d+.091)*48);
-    float groove=oval.y+.085*sin(4*oval.x+5*t)-.075+.23*split*sin(oval.x*3.3);
-    float inner=length(float2(oval.x*1.28,groove*(3.12-1.03*fold)))-.94;
-    float filaments=1.53*exp(-abs(inner)*27)+.88*exp(-abs(inner+.115)*36);
-    filaments+=fold*.48*exp(-abs(inner+.26+.08*sin(10*oval.x+t*7))*27);
-    filaments*=smoothstep(2.13,2.4,t)*(1-pinch);
-    float meniscus=exp(-abs(d+.22+.055*sin(polar*6+7*t))*34);
-    meniscus+=.71*exp(-abs(d+.32+.067*sin(4*polar-9*t))*27);
-    float sprayLight=.64+.47*noise(local*83+t*4);
-    float eddy=abs(d+.18+.09*sin(polar*8+11*t)+.036*sin(polar*19-23*t));
-    float foam=exp(-eddy*36)*fold;
-    float reflections=exp(-abs(inner+.35+.052*sin(20*polar+7*t))*17);
-    float caustics=(wetEdge*lerp(1,arcs,split)+filaments+.68*meniscus*fold+.57*foam)*sprayLight;
-    caustics+=.48*reflections*fold*(1-pinch);
-    c+=.038*lift*(1-form)*(1-smoothstep(-.18,.12,d));
-    c+=flatten*(1-form)*(.69*caustics*(.73+.61*noise(local*275+t*4))+.055*exp(-abs(d)*5));
-    c+=ribbon(m,1.48+1.74*(t-3),1/height,wet,form*(.93+.025*wet));
+    // Surface tension rounds the two currents into one lens. The equator
+    // stretches out of the same surface before it folds into the crossing.
+    float gather=smoothstep(2.09,2.49,t);
+    float belt=smoothstep(2.39,2.94,t);
+    float pinch=smoothstep(2.94,3.32,t);
+    float fold=smoothstep(3.08,3.38,t);
+    float turn=.035+.34*smoothstep(2.28,2.83,t)-.16*pinch;
+    float2 film=p+wet*(waves*.025+.004*float2(sin(29*p.y+7*t),cos(27*p.x-6*t)));
+    float2 q=mul(float2x2(cos(turn),-sin(turn),sin(turn),cos(turn)),film);
+    float theta=atan2(q.y,q.x);
+    float ripple=.0031*sin(theta*5+11*t)+.0017*sin(theta*11-14*t);
+    float2 dome=q/float2(1.14+.09*belt,1.08-.26*belt-.46*pinch);
+    float globe=length(dome)-.132+ripple;
+    float channel=pool(p,t);
+    float skin=lerp(channel,globe,gather);
+    float x=q.x/(.134+.102*belt);
+    float y=q.y+.009*sin(x*4+7*t)*(1-belt)-.026*pinch*sin(3*x);
+    float waist=1-.94*pinch*exp(-x*x*6);
+    float2 ring=float2(x,y/((.014+.041*belt)*waist));
+    float orbit=length(ring)-1+ripple*11;
+    float nearSide=smoothstep(-.018,.012,y);
+    float visible=1-.45*(1-nearSide)*(1-smoothstep(-.008,.006,skin));
+    float sweep=.5+.5*cos(3*theta+6*t);
+    float glint=pow(saturate(.5+.5*sin(5*theta-8*t)),4);
+    float open=smoothstep(2.19,2.51,t);
+    float shine=lerp(.16+.97*smoothstep(.18,.72,sweep),.72+.49*glint,open);
+    float width=lerp(69,490,gather);
+    float rim=exp(-abs(skin)*width)+.55*exp(-abs(skin+.008+.003*sin(theta*5+t*9))*width);
+    float seam=q.y+.012*sin(q.x*23+5*t);
+    float seamLight=exp(-abs(seam)*392)*(1-smoothstep(.06,.14,abs(q.x)));
+    float fluid=.077*exp(-abs(skin)*36)+(.055+.79*gather)*rim*shine;
+    float bridge=exp(-abs(p.y-.65*p.x+.012*sin(31*p.x+t*8))*68)*(1-smoothstep(-.05,.01,skin));
+    fluid+=.14*bridge*(1-gather);
+    fluid+=.73*seamLight*smoothstep(2.18,2.42,t)*(1-smoothstep(2.43,2.68,t));
+    // Hide the back half of the ring behind the dome. The reflected
+    // bands spread apart as the outer edge pulls away from the drop.
+    float rings=exp(-abs(orbit)*38)+.85*exp(-abs(orbit+.102)*50);
+    rings+=.55*exp(-abs(orbit+.21+.054*sin(x*8+t*9))*42);
+    rings+=.13*exp(-abs(orbit)*6);
+    float wrap=smoothstep(2.37,2.65,t);
+    fluid*=1-pinch;
+    fluid*=1-.86*wrap*nearSide*(1-smoothstep(-.12,.04,orbit));
+    fluid+=rings*wrap*visible*(.54+.48*sweep);
+    fluid*=.74+.51*noise(q*134+t*3);
+    float filmMask=1-smoothstep(-.022,.012,skin);
+    c*=1-lift*(1-fold)*filmMask*(.32+.045*gather);
+    fluid+=.072*filmMask*gather*(1-pinch)*saturate(.5+q.y*6);
+    c+=lift*(1-fold)*fluid;
+    // Open both loops in the plane of the ring, then settle horizontally.
+    float2 reveal=m;
+    reveal.y*=1+.56*(1-fold);
+    c+=ribbon(reveal,1.48+1.74*(t-3),1/height,wet,fold*(.93+.025*wet));
     if(t>2.37 && t<3.92){
         float2 trail=current*.81;
         // A larger bead catches the key light just before the mark settles.
@@ -499,7 +498,7 @@ float4 ps(float4 pos:SV_Position):SV_Target {
         trail.x+=.014*sin(p.y*10+t*3)*(1-smoothstep(2.65,3.13,t));
         float b=t-.45;
         float clearText=smoothstep(.017,.055,length(float2(max(abs(p.x)-.15,0),p.y-.193)));
-        c+=1.34*clearText*(1-smoothstep(3.24,3.67,t))*(beads(trail,b,0)+beads(trail,b,1)+beads(trail,b,2));
+        c+=.89*clearText*(1-smoothstep(3.24,3.67,t))*(beads(trail,b,0)+beads(trail,b,1)+beads(trail,b,2));
     }
     c*=1-smoothstep(5.32,5.96,t);
     return float4(c,1);
