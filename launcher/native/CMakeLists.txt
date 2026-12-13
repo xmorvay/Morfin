@@ -9,7 +9,14 @@ set(ui "${imgui_SOURCE_DIR}")
 file(DOWNLOAD https://raw.githubusercontent.com/nlohmann/json/v3.12.0/single_include/nlohmann/json.hpp
   "${CMAKE_CURRENT_BINARY_DIR}/json.hpp"
   EXPECTED_HASH SHA256=AAF127C04CB31C406E5B04A63F1AE89369FCCDE6D8FA7CDDA1ED4F32DFC5DE63 TLS_VERIFY ON)
-add_executable(Morfin WIN32 main.cc desktop.cc
+# Rebuild the embedded shader when its standalone source changes.
+set(shader "${CMAKE_CURRENT_SOURCE_DIR}/intro.hlsl")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader}")
+file(READ "${shader}" shader_source)
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/intro_source.inc"
+  CONTENT [=[static constexpr char source[] = R"shader(@shader_source@)shader";]=] @ONLY)
+
+add_executable(Morfin WIN32 main.cc desktop.cc audio.cc profiles.cc runtime.cc
   ${ui}/imgui.cpp ${ui}/imgui_draw.cpp ${ui}/imgui_tables.cpp ${ui}/imgui_widgets.cpp
   ${ui}/backends/imgui_impl_win32.cpp ${ui}/backends/imgui_impl_dx12.cpp)
 target_include_directories(Morfin PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" ${ui} ${ui}/backends)

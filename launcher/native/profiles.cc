@@ -1,0 +1,199 @@
+#include "profiles.hh"
+#include <windows.h>
+#include <fstream>
+#include <map>
+using namespace std;
+
+namespace morfin {
+fs::path root, config, logs;
+static Json systemConfig;
+Json profile;
+vector<string> names;
+string active, status;
+bool dirty;
+
+void setGameDir(const fs::path& path) {
+    systemConfig["paths"]["gameDir"] = utf(path);
+    dirty = true;
+    status = "Game folder selected";
+}
+
+string utf(const fs::path& p) {
+    auto u = p.u8string();
+    return {u.begin(), u.end()};
+}
+
+fs::path pathOf(const string& s) {
+    return fs::u8path(s);
+}
+
+fs::path gameDir() {
+    return pathOf(systemConfig.at("paths").value("gameDir", ""));
+}
+
+fs::path runtime() {
+    return root / "bin/morfin.exe";
+}
+
+static fs::path settings() {
+    return root / "data/7952987A/settings.ini";
+}
+
+static fs::path fileFor(const string& name) {
+    if (name.empty() ||
+        name.find_first_not_of(
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-") != string::npos)
+        throw runtime_error("Invalid profile name");
+    return config / "profiles" / (name + ".json");
+}
+
+Json readJson(fs::path path) {
+    ifstream in(path, ios::binary);
+    if (!in)
+        throw runtime_error("Missing " + utf(path.filename()));
+    return Json::parse(in);
+}
+
+static void writeFileSafe(fs::path path, const string& bytes) {
+    auto tmp = path;
+    tmp += L".new";
+    ofstream out(tmp, ios::binary | ios::trunc);
+    out << bytes;
+    out.close();
+    if (!out ||
+        !MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        throw runtime_error("Could not save " + utf(path.filename()));
+}
+
+void save() {
+    writeFileSafe(fileFor(active), profile.dump(2) + "\n");
+    systemConfig["profile"] = active;
+    writeFileSafe(config / "launcher-config.json", systemConfig.dump(2) + "\n");
+    dirty = false;
+    status = "Profile saved";
+}
+
+void selectProfile(const string& name) {
+    auto p = readJson(fileFor(name));
+    for (auto key : {"console", "resolution", "upscaler", "upscaler_mode", "frame_rate",
+                     "frame_generation", "display_mode"})
+        if (!p.at(key).is_string())
+            throw runtime_error("Incomplete profile");
+    if (p["console"] != "series-s" && p["console"] != "series-x")
+        throw runtime_error("Invalid console");
+    if (p.contains("ui_sound") && !p["ui_sound"].is_number_integer())
+        p.erase("ui_sound");
+    if (!p.contains("ui_sound_enabled"))
+        p["ui_sound_enabled"] = p.value("ui_sound", 1) != 0;
+    active = name;
+    profile = p;
+}
+
+static string trim(string s) {
+    auto start = s.find_first_not_of(" \t\r");
+    return start == string::npos ? "" : s.substr(start, s.find_last_not_of(" \t\r") - start + 1);
+}
+
+// Update only the selected picture keys. Keep F10 settings and comments intact.
+void applyPicture() {
+    map<string, string> values;
+    for (auto key : {"display_mode", "frame_rate", "upscaler", "upscaler_mode", "frame_generation",
+                     "frame_generator", "motion_blur", "vignette", "upscaler_sharpener",
+                     "upscaler_sharpening"}) {
+        string v = profile.at(key);
+        if (v.find_first_of("\r\n") != string::npos)
+            throw runtime_error("Invalid picture setting");
+        values[key] = v;
+    }
+    ifstream f(settings(), ios::binary);
+    if (!f)
+        throw runtime_error("Cannot read settings.ini");
+    string line, result;
+    bool picture = false, seen = false;
+    auto append = [&] {
+        for (const auto& [k, v] : values)
+            result += k + " = " + v + "\r\n";
+        values.clear();
+    };
+    while (getline(f, line)) {
+        if (line.starts_with("\xef\xbb\xbf"))
+            line.erase(0, 3);
+        auto t = trim(line);
+        if (t.starts_with("[")) {
+            if (picture)
+                append();
+            picture = t == "[picture]";
+            seen |= picture;
+        }
+        auto pos = line.find('=');
+        auto key = trim(line.substr(0, pos));
+        if (picture && pos != string::npos && values.contains(key)) {
+            line = key + " = " + values.at(key) + "\r";
+            values.erase(key);
+        }
+        result += line + "\n";
+    }
+    if (f.bad())
+        throw runtime_error("Cannot read graphics settings");
+    f.close();
+    if (!seen)
+        result += "[picture]\r\n";
+    append();
+    writeFileSafe(settings(), result);
+}
+
+void loadProfiles() {
+    wchar_t exe[32768];
+    GetModuleFileNameW(nullptr, exe, 32768);
+    root = fs::path(exe).parent_path();
+    config = root / "config";
+    logs = fs::temp_directory_path() / "Morfin/logs";
+    fs::create_directories(logs);
+    // Releases ship immutable defaults. Never replace user files on upgrade.
+    auto defaults = root / "bin/defaults";
+    if (fs::is_directory(defaults)) {
+        fs::create_directories(config / "profiles");
+        fs::create_directories(settings().parent_path());
+        fs::create_directories(root / "radios");
+        for (auto [name, path] : vector<pair<string, fs::path>>{
+                 {"Morvay.json", fileFor("Morvay")},
+                 {"bindings.ini", config / "bindings.ini"},
+                 {"settings.ini", settings()},
+                 {"launcher-config.json", config / "launcher-config.json"}})
+            if (!fs::exists(path))
+                fs::copy_file(defaults / name, path, fs::copy_options::skip_existing);
+    }
+    systemConfig = readJson(config / "launcher-config.json");
+    for (auto& entry : fs::directory_iterator(config / "profiles"))
+        if (entry.path().extension() == ".json")
+            names.push_back(utf(entry.path().stem()));
+    sort(names.begin(), names.end());
+    selectProfile(systemConfig.value("profile", "Morvay"));
+}
+
+void duplicateProfile() {
+    auto original = active;
+    for (int i = 1; i < 1000; i++) {
+        string copy = "Custom " + to_string(i);
+        if (fs::exists(fileFor(copy)))
+            continue;
+        active = copy;
+        try {
+            save();
+        } catch (...) {
+            active = original;
+            throw;
+        }
+        names.push_back(active);
+        status = "Profile copied";
+        break;
+    }
+}
+
+void reloadProfile() {
+    selectProfile(active);
+    systemConfig = readJson(config / "launcher-config.json");
+    dirty = active != systemConfig.value("profile", "Morvay");
+    status = "Settings reloaded";
+}
+} // namespace morfin

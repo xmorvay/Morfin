@@ -65,15 +65,15 @@ pub fn start_at(dir: PathBuf, game_dir: Option<PathBuf>, custom: Option<(u32, u3
     let _ = std::fs::create_dir_all(&dir);
     let _ = sys::DIR.set(dir.clone());
     if let Some(game) = game_dir
-        && std::env::var_os("VICTORY_GAME_DIR").is_none()
+        && std::env::var_os("MORFIN_GAME_DIR").is_none()
     {
-        set_env("VICTORY_GAME_DIR", &game.to_string_lossy());
+        set_env("MORFIN_GAME_DIR", &game.to_string_lossy());
     }
     patches::restore_exe();
     let o = resolve_options(custom, options::options);
     let ui = patches::ui_size(&o);
     if o.disable_upscaling != options::DisableUpscaling::Off {
-        set_env("VICTORY_RENDER_SCALE", "1");
+        set_env("MORFIN_RENDER_SCALE", "1");
     }
     let patching = patches::wanted(&o) && {
         let o2 = o.clone();

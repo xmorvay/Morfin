@@ -822,7 +822,8 @@ fn detect_upscalers(mode: DisableUpscaling, read: Read) -> Vec<Upscaler> {
     if mode == DisableUpscaling::Off {
         return Vec::new();
     }
-    if mode == DisableUpscaling::Game && std::env::var("VICTORY_DLSS").as_deref() == Ok("1") {
+    let dlss = std::env::var("MORFIN_DLSS").or_else(|_| std::env::var("VICTORY_DLSS"));
+    if mode == DisableUpscaling::Game && dlss.as_deref() == Ok("1") {
         return Vec::new();
     }
     let mut found = Vec::new();
@@ -948,9 +949,12 @@ fn is_game_image(id: (u32, u32), read: Read) -> bool {
     false
 }
 
-/// The version in the game folder's MicrosoftGame.Config (VICTORY_GAME_DIR, else victory.toml's game_dir).
+/// Read MicrosoftGame.Config from the runtime directory or the configured game path.
 fn config_version() -> Option<String> {
-    let dir = std::env::var_os("VICTORY_GAME_DIR").map(PathBuf::from).or_else(|| Some(game_exe()?.parent()?.to_path_buf()))?;
+    let dir = std::env::var_os("MORFIN_GAME_DIR")
+        .or_else(|| std::env::var_os("VICTORY_GAME_DIR"))
+        .map(PathBuf::from)
+        .or_else(|| Some(game_exe()?.parent()?.to_path_buf()))?;
     identity_version(&std::fs::read_to_string(dir.join("MicrosoftGame.Config")).ok()?)
 }
 
@@ -981,9 +985,16 @@ pub fn wanted(o: &Options) -> bool {
     o.res.is_some() || o.fov.is_some() || o.disable_upscaling != DisableUpscaling::Off
 }
 
-/// game_dir from victory.toml (VICTORY_CONFIG, the working directory, or next to this dll).
+/// Prefer the Morfin config, then check installations from older launchers.
 fn game_exe() -> Option<PathBuf> {
-    let cands = [std::env::var_os("VICTORY_CONFIG").map(PathBuf::from), Some(PathBuf::from("victory.toml")), Some(dll_dir().join("victory.toml"))];
+    let cands = [
+        std::env::var_os("MORFIN_CONFIG").map(PathBuf::from),
+        Some(PathBuf::from("morfin.toml")),
+        Some(dll_dir().join("morfin.toml")),
+        std::env::var_os("VICTORY_CONFIG").map(PathBuf::from),
+        Some(PathBuf::from("victory.toml")),
+        Some(dll_dir().join("victory.toml")),
+    ];
     for c in cands.into_iter().flatten() {
         if let Ok(t) = std::fs::read_to_string(&c) {
             for l in t.lines() {

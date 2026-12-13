@@ -15,22 +15,27 @@ impl Drop for Presence {
     }
 }
 
+fn discord_option(key: &str) -> Result<String, std::env::VarError> {
+    std::env::var(format!("MORFIN_DISCORD_{key}"))
+        .or_else(|_| std::env::var(format!("LUCVIA_DISCORD_{key}")))
+}
+
 pub(crate) fn start(started: SystemTime) -> Option<Presence> {
-    let id = std::env::var("LUCVIA_DISCORD_APP_ID").ok()?;
+    let id = discord_option("APP_ID").ok()?;
     let id = id.trim();
     if id.is_empty() {
         return None;
     }
     if !is_application_id(id) {
-        tracing::warn!("discord presence: invalid LUCVIA_DISCORD_APP_ID");
+        tracing::warn!("discord presence: invalid MORFIN_DISCORD_APP_ID");
         return None;
     }
     let id = id.to_owned();
     let started = started.duration_since(UNIX_EPOCH).ok()?.as_secs() as i64;
-    let details = std::env::var("LUCVIA_DISCORD_DETAILS").unwrap_or_default();
+    let details = discord_option("DETAILS").unwrap_or_default();
     let custom = details.trim().to_owned();
     let mut card = activity::Activity::new().timestamps(activity::Timestamps::new().start(started));
-    if let Ok(asset) = std::env::var("LUCVIA_DISCORD_ASSET")
+    if let Ok(asset) = discord_option("ASSET")
         && let Some(image) = image_asset(&asset)
     {
         card = card.assets(activity::Assets::new().large_image(image.to_owned()));

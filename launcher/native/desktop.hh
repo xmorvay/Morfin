@@ -9,6 +9,6 @@ void closeAudio();
 void introLabels();
 
 struct ImDrawList;
-void drawBackdrop(ImDrawList* draw,float seconds);
+void drawBackdrop(ImDrawList* draw, float seconds);
 void pollLauncher(HWND window);
 void stopPresence();
