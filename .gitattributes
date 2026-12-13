@@ -1,0 +1,10 @@
+# Limit the language chart to the runtime, shaders and C++ graphics layer.
+*.ts    linguist-detectable=false
+*.js    linguist-detectable=false
+*.mjs   linguist-detectable=false
+*.css   linguist-detectable=false
+*.html  linguist-detectable=false
+*.ps1   linguist-detectable=false
+*.sh    linguist-detectable=false
+*.nsi   linguist-detectable=false
+*.c     linguist-detectable=false
