@@ -42,31 +42,39 @@ Each row holds four 32bit values
 
 The [translator](crates/morfin-shader/src/emit/lower.rs#L5073-L5110) divides the index by four to find the row and uses the remainder to select a value within it
 
-Here is the NVIDIA read as a symbolic expression
+### Can we recover the original index?
 
-```lisp
-(extract
-    (load buffer
-        (add
-            (div index 4)
-            (read host_zero)))
-    (mod index 4))
+The upper 30 bits select the row and the lower two select the slot
+
+This SMT expression asks Z3 to find a 32bit index that changes when we split it and put it back together
+
+```smt
+(set-logic QF_BV)
+(declare-const index (_ BitVec 32))
+
+(assert
+  (distinct index
+    (bvor
+      (bvshl
+        (bvlshr index #x00000002)
+        #x00000002)
+      (bvand index #x00000003))))
+
+(check-sat)
 ```
+
+Z3 returns **unsat** because no such index exists
+
+<br>
 
 ### What changes at runtime?
 
-Take index 14 in a sample buffer with rows and slots counted from zero
+For index 14 both reads land 56 bytes from the start of the buffer
 
-```text
-direct read                 nvidia read
-
-index    = 0x0000000e       index    = 0x0000000e
-row      = 3                row      = 3 + host_zero
-slot     = 2                slot     = 2
-offset   = 0x38             offset   = 0x38
+```toml
+direct = { row = 3, slot = 2, offset = 0x38 }
+nvidia = { row = 3, slot = 2, offset = 0x38 }
 ```
-
-Both reads land 56 bytes from the start of the buffer
 
 The difference is **when the row becomes known**
 
