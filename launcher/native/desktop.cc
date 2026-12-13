@@ -654,7 +654,7 @@ void introLabels(){
     alpha=(.085f+.51f*fade((dt-1.43f)/3.1f))*(1-fade((introTime-10.47f)/.57f));
     run("MORFIN",introFont,43,12,407,6.26f,.055f);
     alpha=.275f*fade(dt/.29f)*(1-fade((introTime-10.22f)/.34f));
-    run("Preparing environment...",bodyFont,16,.29f,517,6.12f,0);
+    run("Loading...",bodyFont,16,.29f,517,6.12f,0);
     // Stagger entry and exit. Each dot coasts across the top of its orbit.
     for(int i=0;i<5;i++){
         float age=dt-.134f*i;
