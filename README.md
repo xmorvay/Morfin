@@ -2,143 +2,93 @@
 
 <p align="center">An Xbox Series runtime for Windows x64</p>
 
-Morfin runs the original game code on your CPU and translates graphics work for Direct3D 12
+<p align="center"><a href="#getting-started">Getting started</a> &nbsp; &middot; &nbsp; <a href="#shader-translation">Shader translation</a> &nbsp; &middot; &nbsp; <a href="#building-from-source">Building from source</a></p>
 
-[Getting started](#getting-started) &middot; [Shader translation](#shader-translation) &middot; [Recompiling a shader](#recompiling-a-shader) &middot; [Settings](#settings) &middot; [Building from source](#building-from-source)
+<br>
 
 ## Shader translation
 
-### What changes when a shader moves to the PC?
+Morfin runs the original CPU instructions directly on your PC
 
-Take a 32bit addition from a small compute shader. These three GFX10 instructions add two inputs and write the result to a buffer
+The [shader translator](crates/morfin-shader/src/lib.rs) decodes the Xbox GPU instructions and follows the values held in each register
 
-```asm
-s_add_u32 s7, s0, s1
-v_mov_b32 v0, s7
-buffer_store_dword v0, v0, s[8:11], 0
+It then [emits DXIL](crates/morfin-shader/src/emit/mod.rs) for Direct3D 12 so the graphics driver can compile the shader for your GPU
+
+<br>
+
+### Why add zero?
+
+Some NVIDIA drivers can return stale data when a pixel shader reads a fixed row of constants
+
+On screen this can make objects flicker or turn black
+
+Morfin keeps the same row but changes how the shader addresses it
+
+![Two expression trees showing a direct buffer read and a read with a runtime offset](docs/nvidia-read.png)
+
+The [NVIDIA graphics path](crates/morfin-shader/src/emit/lower.rs#L5085-L5109) reduces to this expression in pseudocode
+
+```text
+(load buffer
+    (add row
+         (read host_zero)))
 ```
 
-Here is the corresponding arithmetic from Morfin's DirectX Intermediate Language (DXIL) output
+The trick is **when** the value becomes known
 
-```llvm
-%4 = extractvalue %dx.types.CBufRet.i32 %3, 0
-%5 = extractvalue %dx.types.CBufRet.i32 %3, 1
-%6 = add i32 %4, %5
-```
+Morfin supplies a [32bit zero](crates/morfin-shader/src/emit/shader.rs#L253-L261) at runtime so the compiler sees a variable index while the GPU still reads the intended row
 
-The first two lines read the inputs from a constant buffer. The third adds them. The buffer store later uses **%6** directly, so the register move needs no separate instruction in the output.
+[Compute shaders skip this step](crates/morfin-shader/src/emit/lower.rs#L2897-L2906)
 
-### How does Morfin get there?
+<br>
 
-The [loader](crates/morfin-loader/src/lib.rs) can run x64 CPU instructions directly. GPU instructions need a different path.
+### When does Morfin recompile a shader?
 
-Morfin [decodes the GFX10 instructions](crates/morfin-shader/src/gfx10/mod.rs) and tracks what each register holds. It reconstructs branches, identifies the buffers the shader uses and maps the inputs and outputs for each shader stage.
+Some shaders have a [replacement written in HLSL](shaders/replace)
 
-These are the four passes in the [compute shader test](crates/morfin-shader/tests/scalar_scc.rs#L84-L97). Error handling is shortened here for clarity
+The [Windows build](apps/morfin/build.rs#L107-L115) uses the DirectX Shader Compiler to turn those files into DXIL ahead of time
 
-```rust
-let p = ir::build(&native.code, native.wave64, native.vgprs)?;
-let st = structure::structure(&p)?;
-let res = resource::track(&p, &native.layout, native.stage, Some(&st))?;
-let io = io::raise(&p, &native)?;
-```
+An edit to a replacement takes effect after you rebuild and install the updated shader files
 
-The [emitter](crates/morfin-shader/src/emit/mod.rs) turns that information into a Shader Model 6.6 program. The graphics driver compiles the DXIL for the GPU in your PC.
-
-The addition above comes from a small variation of the test shader that writes the sum itself. The Windows SDK validator accepted the generated DXIL.
-
-## Recompiling a shader
-
-### Which pixels belong to a strand of hair?
-
-For some shaders Morfin ships a replacement written in HLSL. The Windows build compiles these files with the DirectX Shader Compiler (DXC).
-
-The [hair visibility shader](shaders/replace/2d0cace65bc05bb2.pixel.hlsl#L57-L76) starts with a group of four pixels. The last bit of each coordinate tells the shader which of the four positions it is shading
-
-```hlsl
-uint px = uint(inp.pos.x);
-uint py = uint(inp.pos.y);
-uint quadBit = 1u << ((px & 1u) | ((py & 1u) << 1u));
-```
-
-The shader checks that position against a coverage mask. If the bit is clear it can discard the pixel before reading the frame data
-
-```hlsl
-[branch]
-if (((maskWord >> 24u) & quadBit) == 0u)
-{
-    discard;
-    return uint2(0u, 0u);
-}
-```
-
-### What did the compiler keep?
-
-These lines come from the compiled pixel shader. **%21** holds the bit for the current pixel and **%49** holds the mask word
-
-```llvm
-%50 = lshr i32 %49, 24
-%51 = and i32 %50, %21
-%52 = icmp eq i32 %51, 0
-br i1 %52, label %53, label %54, !dx.controlflow.hints !26
-```
-
-Follow block **37** in the graph below. If the test succeeds the shader jumps to **53** and discards the pixel. Otherwise it continues through **54** to a second visibility test.
-
-![Path tree and control flow graph extracted from the compiled hair visibility shader](docs/shader-flow.png)
-
-The tree on the left repeats a block each time another path reaches it. The graph on the right draws each of the 12 blocks once. The shaded blocks discard pixels. Block **92** packs the surviving pixel's depth and strand data into two 32bit values.
-
-<details>
-<summary>Rebuild the pixel shader and inspect the output</summary>
-
-Run these commands from the repository root in PowerShell with dxc.exe on your path
-
-```powershell
-$source = "shaders/replace/2d0cace65bc05bb2.pixel.hlsl"
-$output = Join-Path $env:TEMP "morfin-hair.dxil"
-
-dxc -nologo -T ps_6_6 -E main -HV 2021 -O3 -Qstrip_reflect $source -Fo $output
-dxc -dumpbin $output
-```
-
-The flags match the [Windows build](apps/morfin/build.rs#L107-L115). The graph uses the branch targets from the dump. Block numbers can change between compiler versions.
-
-</details>
+<br>
 
 ## Getting started
 
-You'll need your own copy of build **1.0.2.1**
+Open **morfin-launcher.exe** and select the folder containing your copy of build **1.0.2.1**
 
-Open **morfin-launcher.exe** and choose your game folder. Install any graphics components the launcher reports as missing, then click **Play**.
+Install any missing components listed by the launcher and choose **Play**
 
-The [default profile](settings-example.ini) opens a borderless 1080p window using Series X settings. Press **F10** to adjust the picture while you play.
+Press **F10** to adjust the [default 1080p profile](settings-example.ini) during play
 
-## Settings
+### Controls and language
 
-### Keyboard and subtitles
+Edit **bindings.ini** to customize the [Turkish Q layout](bindings-trq.ini)
 
-The [default layout](bindings-trq.ini) follows Turkish Q. Hold Shift to sprint, press Caps Lock to focus and use Space for the handbrake. Edit **bindings.ini** in your installation folder to change the controls.
+Turkish menus and subtitles are enabled by default with the original voice recordings
 
-Turkish menus and subtitles are on by default. To restore the original text, set **enabled = 0** in [tr_yama.ini](subtitles/native/tr_yama.ini) and restart the game. The original voice recordings stay the same.
+To restore the original text set **enabled = 0** in [the translation settings](subtitles/native/tr_yama.ini) and restart the game
 
 ### Spotify and Discord
 
-Choose a playlist in Spotify for Windows and tune the radio to Spotify. Playback resumes where you left off. The radio shows the track and artist.
+Choose a playlist in Spotify for Windows and tune the radio to **Spotify** to resume playback
 
-Start the game from the launcher with Discord open to share your activity and elapsed time. You can disable activity sharing in Discord.
+Open Discord before launching the game to share your activity and elapsed time through Rich Presence
+
+<br>
 
 ## Building from source
 
-Install Rust through rustup, Visual Studio Build Tools with the C++ workload, the Windows SDK and the x64 DirectX Shader Compiler. The [launcher](launcher) also needs Node.js 24, pnpm and WebView2.
+**Runtime** &nbsp; Rust and Visual Studio Build Tools with the C++ workload<br>
+**Graphics** &nbsp; Windows SDK and the x64 DirectX Shader Compiler<br>
+**[Launcher](launcher)** &nbsp; Node.js 24 with pnpm and WebView2
 
-Run the build script from the repository root in PowerShell
+Run **.\build.ps1** in PowerShell from the repository root
 
-```powershell
-.\build.ps1
-```
+The script creates **Morfin-play** beside the repository and leaves existing installations untouched
 
-The script creates **Morfin-play** beside the repository. If that folder already exists, use the **Destination** parameter to choose a new one.
+Use the **Destination** parameter to choose another folder
+
+<br>
 
 [Release notes](CHANGELOG.md) &middot; [Development checks](scripts/check.ps1) &middot; [GNU GPL v3.0 or later](LICENSE) &middot; [Credits](CREDITS.md)
 
