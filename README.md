@@ -20,25 +20,57 @@ It then [emits DXIL](crates/morfin-shader/src/emit/mod.rs) for Direct3D 12 so th
 
 Some NVIDIA drivers can return stale data when a pixel shader reads a fixed row of constants
 
-On screen this can make objects flicker or turn black
+The result can be as visible as a flickering surface or an object turning black
 
-Morfin keeps the same row but changes how the shader addresses it
+Morfin [checks the GPU and shader stage](crates/morfin-shader/src/emit/lower.rs#L2903-L2906) before changing the read
 
-![Two expression trees showing a direct buffer read and a read with a runtime offset](docs/nvidia-read.png)
-
-The [NVIDIA graphics path](crates/morfin-shader/src/emit/lower.rs#L5085-L5109) reduces to this expression in pseudocode
-
-```text
-(load buffer
-    (add row
-         (read host_zero)))
+```rust
+fn user_zero_for(nvidia: bool, stage: HwStage) -> bool {
+    nvidia && stage != HwStage::Cs
+}
 ```
 
-The trick is **when** the value becomes known
+The workaround applies to NVIDIA graphics shaders and leaves compute shaders alone
 
-Morfin supplies a [32bit zero](crates/morfin-shader/src/emit/shader.rs#L253-L261) at runtime so the compiler sees a variable index while the GPU still reads the intended row
+<br>
 
-[Compute shaders skip this step](crates/morfin-shader/src/emit/lower.rs#L2897-L2906)
+![Direct buffer read and the same read with a runtime offset](docs/nvidia-read.png)
+
+### How does the shader find a value?
+
+Each row holds four 32bit values
+
+The [translator](crates/morfin-shader/src/emit/lower.rs#L5073-L5110) divides the index by four to find the row and uses the remainder to select a value within it
+
+Here is the NVIDIA read as a symbolic expression
+
+```lisp
+(extract
+    (load buffer
+        (add
+            (div index 4)
+            (read host_zero)))
+    (mod index 4))
+```
+
+### What changes at runtime?
+
+Take index 14 in a sample buffer with rows and slots counted from zero
+
+```text
+direct read                 nvidia read
+
+index    = 0x0000000e       index    = 0x0000000e
+row      = 3                row      = 3 + host_zero
+slot     = 2                slot     = 2
+offset   = 0x38             offset   = 0x38
+```
+
+Both reads land 56 bytes from the start of the buffer
+
+The difference is **when the row becomes known**
+
+Morfin [supplies zero at runtime](crates/morfin-shader/src/emit/shader.rs#L253-L261) so the driver sees a variable row while compiling the shader
 
 <br>
 
