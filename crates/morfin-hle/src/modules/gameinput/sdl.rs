@@ -347,7 +347,9 @@ fn sdl() -> Result<(Api, String), String> {
             for (name, value) in PS_TO_HID_HINTS {
                 (api.set_hint)(name.as_ptr(), value.as_ptr());
             }
-            tracing::info!("host pads: PlayStation pads left to the HID reader (adaptive triggers, light bar, rumble). MORFIN_DS_SDL=1 selects SDL in Auto or Both mode only");
+            tracing::info!(
+                "host pads: PlayStation pads left to the HID reader (adaptive triggers, light bar, rumble). MORFIN_DS_SDL=1 selects SDL in Auto or Both mode only"
+            );
         }
         if !(api.init)(SDL_INIT_GAMEPAD) {
             let why = api.error();
@@ -685,6 +687,9 @@ mod tests {
     fn unmapped_sdl_buttons_do_not_leak_bits() {
         // Guide (5), Misc1 (15), Paddles (16..=19), Misc2+ (21..=25).
         assert_eq!(buttons_from(|b| matches!(b, 5 | 15..=19 | 21..=25)), 0);
-        assert_eq!(buttons_from(|b| b == 0 || b == 6 || b == 20), A | MENU | VIEW);
+        assert_eq!(
+            buttons_from(|b| b == 0 || b == 6 || b == 20),
+            A | MENU | VIEW
+        );
     }
 }

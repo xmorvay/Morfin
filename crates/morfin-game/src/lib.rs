@@ -100,7 +100,11 @@ mod tests {
     #[test]
     fn denoiser_patches_match_lengths() {
         for build in KNOWN_BUILDS {
-            for patch in build.denoiser_filters.iter().chain(build.denoiser_histories) {
+            for patch in build
+                .denoiser_filters
+                .iter()
+                .chain(build.denoiser_histories)
+            {
                 assert!(!patch.write.is_empty(), "{}", patch.name);
                 assert_eq!(patch.expect.len(), patch.write.len(), "{}", patch.name);
             }

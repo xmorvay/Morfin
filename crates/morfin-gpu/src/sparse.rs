@@ -171,8 +171,13 @@ struct Registry {
 // SAFETY: D3D12 objects are free-threaded.
 unsafe impl Send for Registry {}
 
-static SPARSE: Mutex<Registry> =
-    Mutex::new(Registry { buffers: BTreeMap::new(), next: 0, to_map: BTreeSet::new(), idle: VecDeque::new(), dead: Vec::new() });
+static SPARSE: Mutex<Registry> = Mutex::new(Registry {
+    buffers: BTreeMap::new(),
+    next: 0,
+    to_map: BTreeSet::new(),
+    idle: VecDeque::new(),
+    dead: Vec::new(),
+});
 
 fn registry() -> std::sync::MutexGuard<'static, Registry> {
     SPARSE.lock().unwrap_or_else(|e| e.into_inner())
@@ -211,9 +216,17 @@ fn tier(device: &ID3D12Device) -> i32 {
     let mut options = D3D12_FEATURE_DATA_D3D12_OPTIONS::default();
     // SAFETY: a plain query into a struct of its size.
     let asked = unsafe {
-        device.CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS, (&raw mut options).cast(), size_of_val(&options) as u32)
+        device.CheckFeatureSupport(
+            D3D12_FEATURE_D3D12_OPTIONS,
+            (&raw mut options).cast(),
+            size_of_val(&options) as u32,
+        )
     };
-    let mut tier = if asked.is_ok() { options.TiledResourcesTier.0 } else { 0 };
+    let mut tier = if asked.is_ok() {
+        options.TiledResourcesTier.0
+    } else {
+        0
+    };
     // NVIDIA's driver can exhaust GPU address mappings under vkd3d
     // (PR #204). Leave Radeon and native Windows on their existing path.
     let whole = std::env::var("MORFIN_WINE_NO_SPARSE").map_or_else(
@@ -266,7 +279,12 @@ impl Sparse {
     /// unordered access, nothing mapped. `None` below the tiled resources tier its class needs
     /// ([`Class::tier`]) or where it cannot be made (said once): the caller makes the buffer
     /// whole.
-    pub(crate) fn new(size: u64, chunk: u64, state: D3D12_RESOURCE_STATES, class: Class) -> Option<Arc<Sparse>> {
+    pub(crate) fn new(
+        size: u64,
+        chunk: u64,
+        state: D3D12_RESOURCE_STATES,
+        class: Class,
+    ) -> Option<Arc<Sparse>> {
         let host = crate::host::host()?;
         if tier(&host.device) < class.tier() || chunk == 0 || !chunk.is_multiple_of(TILE) {
             return None;
@@ -281,14 +299,20 @@ impl Sparse {
             Height: 1,
             DepthOrArraySize: 1,
             MipLevels: 1,
-            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+            SampleDesc: DXGI_SAMPLE_DESC {
+                Count: 1,
+                Quality: 0,
+            },
             Layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
             Flags: D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
             ..Default::default()
         };
         let mut made: Option<ID3D12Resource> = None;
         // SAFETY: plain creation of a buffer.
-        let r = unsafe { host.device.CreateReservedResource(&desc, state, None, &mut made) };
+        let r = unsafe {
+            host.device
+                .CreateReservedResource(&desc, state, None, &mut made)
+        };
         let Some(resource) = r.as_ref().ok().and(made) else {
             static SAID: std::sync::Once = std::sync::Once::new();
             SAID.call_once(|| {
@@ -302,13 +326,26 @@ impl Sparse {
             r.next += 1;
             r.buffers.insert(
                 id,
-                Entry { resource: resource.clone(), chunk, width, class, chunks: BTreeMap::new(), dead: false },
+                Entry {
+                    resource: resource.clone(),
+                    chunk,
+                    width,
+                    class,
+                    chunks: BTreeMap::new(),
+                    dead: false,
+                },
             );
             id
         };
         BUFFERS[class as usize].fetch_add(1, Ordering::Relaxed);
         RESERVED[class as usize].fetch_add(width, Ordering::Relaxed);
-        Some(Arc::new(Sparse { id, resource, width, chunk, class }))
+        Some(Arc::new(Sparse {
+            id,
+            resource,
+            width,
+            chunk,
+            class,
+        }))
     }
 
     /// The buffer (its width the size asked for, on its chunk).
@@ -328,7 +365,9 @@ impl Sparse {
         let (first, last) = ((at / self.chunk) as u32, ((end - 1) / self.chunk) as u32);
         let host = crate::host::host()?;
         let mut r = registry();
-        let Registry { buffers, to_map, .. } = &mut *r;
+        let Registry {
+            buffers, to_map, ..
+        } = &mut *r;
         let entry = buffers.get_mut(&self.id)?;
         for c in first..=last {
             if let Some(k) = entry.chunks.get_mut(&c) {
@@ -336,9 +375,22 @@ impl Sparse {
                 k.idle_at = None;
                 continue;
             }
-            match crate::heaps::tiles(&host.device, crate::heaps::Kind::Card, self.class.pool(), self.chunk) {
+            match crate::heaps::tiles(
+                &host.device,
+                crate::heaps::Kind::Card,
+                self.class.pool(),
+                self.chunk,
+            ) {
                 Some(tiles) => {
-                    entry.chunks.insert(c, Chunk { users: 1, tiles, mapped: false, idle_at: None });
+                    entry.chunks.insert(
+                        c,
+                        Chunk {
+                            users: 1,
+                            tiles,
+                            mapped: false,
+                            idle_at: None,
+                        },
+                    );
                     to_map.insert((self.id, c));
                     HELD[self.class as usize].fetch_add(self.chunk, Ordering::Relaxed);
                 }
@@ -362,7 +414,11 @@ impl Sparse {
         if !r.to_map.is_empty() {
             URGENT.store(true, Ordering::Release);
         }
-        Some(Span { sparse: self.clone(), first, last })
+        Some(Span {
+            sparse: self.clone(),
+            first,
+            last,
+        })
     }
 }
 
@@ -373,7 +429,9 @@ impl Drop for Sparse {
     fn drop(&mut self) {
         let ended = {
             let mut r = registry();
-            let Some(entry) = r.buffers.get_mut(&self.id) else { return };
+            let Some(entry) = r.buffers.get_mut(&self.id) else {
+                return;
+            };
             let before = entry.chunks.len() as u64;
             entry.chunks.retain(|_, k| k.mapped);
             let freed = before - entry.chunks.len() as u64;
@@ -413,11 +471,20 @@ impl Drop for Span {
 /// left with none gives its piece back if it is not mapped (nothing on a queue maps it), else
 /// stands idle from now.
 fn release(r: &mut Registry, id: u64, first: u32, last: u32) {
-    let Registry { buffers, to_map, idle, .. } = r;
-    let Some(entry) = buffers.get_mut(&id) else { return };
+    let Registry {
+        buffers,
+        to_map,
+        idle,
+        ..
+    } = r;
+    let Some(entry) = buffers.get_mut(&id) else {
+        return;
+    };
     let now = crate::host::now_us();
     for c in first..=last {
-        let Some(k) = entry.chunks.get_mut(&c) else { continue };
+        let Some(k) = entry.chunks.get_mut(&c) else {
+            continue;
+        };
         k.users = k.users.saturating_sub(1);
         if k.users > 0 {
             continue;
@@ -472,10 +539,20 @@ pub(crate) fn send(host: &crate::host::Host) {
     let mut ended: Vec<ID3D12Resource> = Vec::new();
     {
         let mut r = registry();
-        let Registry { buffers, to_map, idle, dead, .. } = &mut *r;
+        let Registry {
+            buffers,
+            to_map,
+            idle,
+            dead,
+            ..
+        } = &mut *r;
         for (id, c) in std::mem::take(to_map) {
-            let Some(e) = buffers.get_mut(&id) else { continue };
-            let Some(k) = e.chunks.get_mut(&c) else { continue };
+            let Some(e) = buffers.get_mut(&id) else {
+                continue;
+            };
+            let Some(k) = e.chunks.get_mut(&c) else {
+                continue;
+            };
             if k.mapped {
                 continue;
             }
@@ -496,14 +573,27 @@ pub(crate) fn send(host: &crate::host::Host) {
                 break;
             }
             idle.pop_front();
-            let Some(e) = buffers.get_mut(&id).filter(|e| !e.dead) else { continue };
-            if !e.chunks.get(&c).is_some_and(|k| k.mapped && k.users == 0 && k.idle_at == Some(at)) {
+            let Some(e) = buffers.get_mut(&id).filter(|e| !e.dead) else {
+                continue;
+            };
+            if !e
+                .chunks
+                .get(&c)
+                .is_some_and(|k| k.mapped && k.users == 0 && k.idle_at == Some(at))
+            {
                 continue;
             }
-            let Some(k) = e.chunks.remove(&c) else { continue };
+            let Some(k) = e.chunks.remove(&c) else {
+                continue;
+            };
             idle_geometry |= e.class == Class::Geometry;
             let tiles = (e.chunk / TILE) as u32;
-            unmaps.push(Op { resource: e.resource.clone(), tile: c * tiles, tiles, heap: None });
+            unmaps.push(Op {
+                resource: e.resource.clone(),
+                tile: c * tiles,
+                tiles,
+                heap: None,
+            });
             back.push(k.tiles);
             let class = e.class as usize;
             MAPPED[class].fetch_sub(1, Ordering::Relaxed);
@@ -511,10 +601,17 @@ pub(crate) fn send(host: &crate::host::Host) {
             HELD[class].fetch_sub(e.chunk, Ordering::Relaxed);
         }
         for id in std::mem::take(dead) {
-            let Some(e) = buffers.remove(&id) else { continue };
+            let Some(e) = buffers.remove(&id) else {
+                continue;
+            };
             let (tiles, class) = ((e.chunk / TILE) as u32, e.class as usize);
             for (c, k) in e.chunks {
-                unmaps.push(Op { resource: e.resource.clone(), tile: c * tiles, tiles, heap: None });
+                unmaps.push(Op {
+                    resource: e.resource.clone(),
+                    tile: c * tiles,
+                    tiles,
+                    heap: None,
+                });
                 back.push(k.tiles);
                 MAPPED[class].fetch_sub(1, Ordering::Relaxed);
                 UNMAPS[class].fetch_add(1, Ordering::Relaxed);
@@ -526,7 +623,8 @@ pub(crate) fn send(host: &crate::host::Host) {
         }
         URGENT.store(!to_map.is_empty() || !dead.is_empty(), Ordering::Release);
         NEXT_IDLE_US.store(
-            idle.front().map_or(u64::MAX, |&(at, _, _)| at.saturating_add(IDLE_US)),
+            idle.front()
+                .map_or(u64::MAX, |&(at, _, _)| at.saturating_add(IDLE_US)),
             Ordering::Release,
         );
     }
@@ -579,7 +677,12 @@ fn coalesce_runs(sorted: impl IntoIterator<Item = TileRun>) -> Vec<TileRun> {
 /// `ops` on `queue`: one `UpdateTileMappings` a buffer and heap (to NULL: a buffer),
 /// with contiguous tile runs coalesced into fewer regions/ranges.
 fn update(queue: &ID3D12CommandQueue, ops: &mut [Op]) {
-    let group_key = |o: &Op| (o.resource.as_raw() as usize, o.heap.as_ref().map_or(0, |h| h.0.as_raw() as usize));
+    let group_key = |o: &Op| {
+        (
+            o.resource.as_raw() as usize,
+            o.heap.as_ref().map_or(0, |h| h.0.as_raw() as usize),
+        )
+    };
     ops.sort_by_key(|o| (group_key(o), o.tile));
     for group in ops.chunk_by(|a, b| group_key(a) == group_key(b)) {
         let runs = coalesce_runs(group.iter().map(|o| TileRun {
@@ -587,11 +690,28 @@ fn update(queue: &ID3D12CommandQueue, ops: &mut [Op]) {
             tiles: o.tiles,
             heap_tile: o.heap.as_ref().map(|h| h.1),
         }));
-        let coords: Vec<D3D12_TILED_RESOURCE_COORDINATE> =
-            runs.iter().map(|r| D3D12_TILED_RESOURCE_COORDINATE { X: r.tile, Y: 0, Z: 0, Subresource: 0 }).collect();
-        let sizes: Vec<D3D12_TILE_REGION_SIZE> =
-            runs.iter().map(|r| D3D12_TILE_REGION_SIZE { NumTiles: r.tiles, UseBox: false.into(), ..Default::default() }).collect();
-        let flag = if group[0].heap.is_some() { D3D12_TILE_RANGE_FLAG_NONE } else { D3D12_TILE_RANGE_FLAG_NULL };
+        let coords: Vec<D3D12_TILED_RESOURCE_COORDINATE> = runs
+            .iter()
+            .map(|r| D3D12_TILED_RESOURCE_COORDINATE {
+                X: r.tile,
+                Y: 0,
+                Z: 0,
+                Subresource: 0,
+            })
+            .collect();
+        let sizes: Vec<D3D12_TILE_REGION_SIZE> = runs
+            .iter()
+            .map(|r| D3D12_TILE_REGION_SIZE {
+                NumTiles: r.tiles,
+                UseBox: false.into(),
+                ..Default::default()
+            })
+            .collect();
+        let flag = if group[0].heap.is_some() {
+            D3D12_TILE_RANGE_FLAG_NONE
+        } else {
+            D3D12_TILE_RANGE_FLAG_NULL
+        };
         let flags: Vec<D3D12_TILE_RANGE_FLAGS> = vec![flag; runs.len()];
         let offsets: Vec<u32> = runs.iter().map(|r| r.heap_tile.unwrap_or(0)).collect();
         let counts: Vec<u32> = runs.iter().map(|r| r.tiles).collect();
@@ -660,31 +780,79 @@ mod tests {
     #[test]
     fn coalesce_contiguous_mapped_and_null_runs() {
         let null_runs = coalesce_runs([
-            TileRun { tile: 0, tiles: 16, heap_tile: None },
-            TileRun { tile: 16, tiles: 16, heap_tile: None },
-            TileRun { tile: 48, tiles: 16, heap_tile: None },
-            TileRun { tile: 64, tiles: 16, heap_tile: None },
+            TileRun {
+                tile: 0,
+                tiles: 16,
+                heap_tile: None,
+            },
+            TileRun {
+                tile: 16,
+                tiles: 16,
+                heap_tile: None,
+            },
+            TileRun {
+                tile: 48,
+                tiles: 16,
+                heap_tile: None,
+            },
+            TileRun {
+                tile: 64,
+                tiles: 16,
+                heap_tile: None,
+            },
         ]);
         assert_eq!(
             null_runs,
             vec![
-                TileRun { tile: 0, tiles: 32, heap_tile: None },
-                TileRun { tile: 48, tiles: 32, heap_tile: None },
+                TileRun {
+                    tile: 0,
+                    tiles: 32,
+                    heap_tile: None
+                },
+                TileRun {
+                    tile: 48,
+                    tiles: 32,
+                    heap_tile: None
+                },
             ]
         );
 
         let mapped_runs = coalesce_runs([
-            TileRun { tile: 0, tiles: 16, heap_tile: Some(100) },
-            TileRun { tile: 16, tiles: 16, heap_tile: Some(116) },
+            TileRun {
+                tile: 0,
+                tiles: 16,
+                heap_tile: Some(100),
+            },
+            TileRun {
+                tile: 16,
+                tiles: 16,
+                heap_tile: Some(116),
+            },
             // Resource contiguous, heap NOT contiguous -> must NOT merge
-            TileRun { tile: 32, tiles: 16, heap_tile: Some(200) },
-            TileRun { tile: 48, tiles: 16, heap_tile: Some(216) },
+            TileRun {
+                tile: 32,
+                tiles: 16,
+                heap_tile: Some(200),
+            },
+            TileRun {
+                tile: 48,
+                tiles: 16,
+                heap_tile: Some(216),
+            },
         ]);
         assert_eq!(
             mapped_runs,
             vec![
-                TileRun { tile: 0, tiles: 32, heap_tile: Some(100) },
-                TileRun { tile: 32, tiles: 32, heap_tile: Some(200) },
+                TileRun {
+                    tile: 0,
+                    tiles: 32,
+                    heap_tile: Some(100)
+                },
+                TileRun {
+                    tile: 32,
+                    tiles: 32,
+                    heap_tile: Some(200)
+                },
             ]
         );
     }

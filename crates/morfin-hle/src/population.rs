@@ -69,9 +69,12 @@ impl PopulationState {
 
     fn sync_targets(&self) {
         if let Some(t) = self.targets.get() {
-            t.crowd_cap.store(self.effective_crowd_cap().to_bits(), Ordering::Release);
-            t.crowd.store(self.effective_crowd().to_bits(), Ordering::Release);
-            t.traffic.store(self.effective_traffic().to_bits(), Ordering::Release);
+            t.crowd_cap
+                .store(self.effective_crowd_cap().to_bits(), Ordering::Release);
+            t.crowd
+                .store(self.effective_crowd().to_bits(), Ordering::Release);
+            t.traffic
+                .store(self.effective_traffic().to_bits(), Ordering::Release);
         }
     }
 

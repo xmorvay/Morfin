@@ -100,7 +100,14 @@ pub(crate) fn enqueue(device: &ID3D12Device, resource: &ID3D12Resource) -> bool 
     let value = f.value + 1;
     // SAFETY: a live pageable of the device and a fence of ours, used by
     // this enqueue alone; the paging queue signals `value` once it is resident.
-    let asked = unsafe { paging_device.EnqueueMakeResident(D3D12_RESIDENCY_FLAG_NONE, &[Some(pageable)], &f.fence, value) };
+    let asked = unsafe {
+        paging_device.EnqueueMakeResident(
+            D3D12_RESIDENCY_FLAG_NONE,
+            &[Some(pageable)],
+            &f.fence,
+            value,
+        )
+    };
     let mut p = paging();
     if let Err(e) = asked {
         p.free.push(f);

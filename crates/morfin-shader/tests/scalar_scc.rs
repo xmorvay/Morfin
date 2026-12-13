@@ -84,7 +84,8 @@ fn assert_translates(what: &str, make: &[u32]) {
     };
     let p = ir::build(&native.code, native.wave64, native.vgprs).expect("ir::build");
     let st = structure::structure(&p).expect("structure");
-    let res = resource::track(&p, &native.layout, native.stage, Some(&st)).expect("resource::track");
+    let res =
+        resource::track(&p, &native.layout, native.stage, Some(&st)).expect("resource::track");
     let io = io::raise(&p, &native).expect("io::raise");
     let c = Container {
         digest: [0; 16],
@@ -119,7 +120,10 @@ fn signed_scalar_sub_sets_scc() {
 #[test]
 fn signed_scalar_addk_sets_scc() {
     const S_ADDK_I32: u32 = 0x0f;
-    assert_translates("s_addk_i32", &[s_mov_b32(7, 0), sopk(S_ADDK_I32, 7, 0x8000)]);
+    assert_translates(
+        "s_addk_i32",
+        &[s_mov_b32(7, 0), sopk(S_ADDK_I32, 7, 0x8000)],
+    );
 }
 
 /// The emitted test, `((a ^ r) & (b ^ r)) < 0` for an add and

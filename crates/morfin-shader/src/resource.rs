@@ -356,12 +356,12 @@ pub fn track(
     for (block, (accesses, mut reads)) in first_lane_at {
         reads.sort_unstable();
         reads.dedup();
-        let proof = t
-            .waterfall(block, &accesses, &reads)
-            .map_err(|what| ShaderError::Unsupported {
-                offset: t.inst((block, accesses[0])).machine.offset,
-                what,
-            })?;
+        let proof =
+            t.waterfall(block, &accesses, &reads)
+                .map_err(|what| ShaderError::Unsupported {
+                    offset: t.inst((block, accesses[0])).machine.offset,
+                    what,
+                })?;
         out.waterfall.compares.extend(proof.compares);
         out.waterfall.reads.extend(proof.reads);
     }
@@ -764,9 +764,10 @@ impl<'a> Tracer<'a> {
     /// [`Self::code_high`], at most `depth` additions deep.
     fn code_high_in(&self, t: Term, depth: u32) -> bool {
         let Term::Value(x) = t else { return false };
-        if self.def(x).is_some_and(|i| {
-            i.name() == "s_getpc_b64" && i.writes.get(1).is_some_and(|w| w.1 == x)
-        }) {
+        if self
+            .def(x)
+            .is_some_and(|i| i.name() == "s_getpc_b64" && i.writes.get(1).is_some_and(|w| w.1 == x))
+        {
             return true;
         }
         depth > 0
@@ -975,7 +976,11 @@ impl<'a> Tracer<'a> {
             // A join of paths into tables in the code is the byte in the code
             // already: each path's `s_getpc_b64` counts as its own offset.
             let joined = s.dynamic.is_some_and(|d| self.code_join(d).is_some());
-            let first = if joined { 0 } else { pc.machine.offset as u32 + 4 };
+            let first = if joined {
+                0
+            } else {
+                pc.machine.offset as u32 + 4
+            };
             return Ok(Address {
                 param: CODE,
                 offset: first.wrapping_add(s.offset).wrapping_add(extra.offset),
@@ -1143,7 +1148,10 @@ impl<'a> Tracer<'a> {
         let (at, i) = site;
         let mut known = Vec::from_iter(self.lanes.map(|l| (l.reach[at], true)));
         // and of those only the lanes in EXEC there ([`Self::phi`]).
-        self.exec.set(self.lanes.and_then(|l| l.guards.get(at)?.get(i).copied().flatten()));
+        self.exec.set(
+            self.lanes
+                .and_then(|l| l.guards.get(at)?.get(i).copied().flatten()),
+        );
         let source = self.classify(&words, &mut Vec::new(), &mut known);
         self.exec.set(None);
         source
@@ -2074,7 +2082,8 @@ impl<'a> Tracer<'a> {
                 } else {
                     continue;
                 };
-                let Some(matched) = mask(inst.write(Reg::S(code)), inst.write(Reg::S(code + 1))) else {
+                let Some(matched) = mask(inst.write(Reg::S(code)), inst.write(Reg::S(code + 1)))
+                else {
                     continue;
                 };
                 if meet(&[reach, (selected, true), (matched, false)]) {
@@ -2122,14 +2131,24 @@ impl<'a> Tracer<'a> {
         let block = &self.p.blocks[b];
         if !matches!(
             block.insts[access].name(),
-            "image_sample_lz" | "image_sample_lz_o" | "image_sample_l" | "image_sample_l_o"
-                | "image_sample_c_lz" | "image_sample_c_lz_o" | "image_sample_c_l" | "image_sample_c_l_o"
+            "image_sample_lz"
+                | "image_sample_lz_o"
+                | "image_sample_l"
+                | "image_sample_l_o"
+                | "image_sample_c_lz"
+                | "image_sample_c_lz_o"
+                | "image_sample_c_l"
+                | "image_sample_c_l_o"
         ) {
             return false;
         }
         let Fields::Image {
             sampler: Some(Operand::Scalar { code, dwords: 4 }),
-            rsrc: Operand::Scalar { code: resource, dwords },
+            rsrc:
+                Operand::Scalar {
+                    code: resource,
+                    dwords,
+                },
             ..
         } = block.insts[access].fields
         else {
@@ -2148,9 +2167,13 @@ impl<'a> Tracer<'a> {
             }
             if inst.name().starts_with("s_load_")
                 && scalar.iter().any(|(s, a)| {
-                    *s == site && a.dynamic.is_none()
+                    *s == site
+                        && a.dynamic.is_none()
                         && self.layout.get(a.param).is_some_and(|p| {
-                            matches!(p.root, RootType::Table | RootType::ResourceHeap | RootType::SamplerHeap)
+                            matches!(
+                                p.root,
+                                RootType::Table | RootType::ResourceHeap | RootType::SamplerHeap
+                            )
                         })
                 })
                 && !inst.reads.iter().any(|r| scratch.contains(&r.1))
@@ -2159,9 +2182,17 @@ impl<'a> Tracer<'a> {
             }
             let read = inst.name() == "v_readfirstlane_b32"
                 && inst.writes.iter().all(|w| proof.reads.contains(&w.1));
-            if !read && !compare
-                && !matches!(inst.name(), "s_and_b64" | "s_and_saveexec_b64" | "s_xor_b64"
-                    | "s_and_b32" | "s_and_saveexec_b32" | "s_xor_b32")
+            if !read
+                && !compare
+                && !matches!(
+                    inst.name(),
+                    "s_and_b64"
+                        | "s_and_saveexec_b64"
+                        | "s_xor_b64"
+                        | "s_and_b32"
+                        | "s_and_saveexec_b32"
+                        | "s_xor_b32"
+                )
             {
                 return false;
             }
@@ -2179,8 +2210,15 @@ impl<'a> Tracer<'a> {
             return false;
         }
         !self.p.blocks.iter().enumerate().any(|(q, block)| {
-            block.phis.iter().any(|phi| phi.args.iter().any(|v| scratch.contains(v)))
-                || q != b && block.insts.iter().any(|inst| inst.reads.iter().any(|r| scratch.contains(&r.1)))
+            block
+                .phis
+                .iter()
+                .any(|phi| phi.args.iter().any(|v| scratch.contains(v)))
+                || q != b
+                    && block
+                        .insts
+                        .iter()
+                        .any(|inst| inst.reads.iter().any(|r| scratch.contains(&r.1)))
         })
     }
 
@@ -2369,19 +2407,29 @@ fn resolved_sampler_waterfall_collapses_only_when_its_words_are_local() {
     fn track_sampler(escape: bool) -> Resources {
         let mut words = vec![
             0xBE99_0380u32, // s_mov_b32 s25, 0
-            0xBEB9_0380, // s_mov_b32 s57, 0
-            0xF408_020C, 0xFA00_0410, // s_load_dwordx4 s[8:11], s[24:25], 0x410
-            0x7EA0_0208, 0x7EA2_0209, 0x7EA4_020A, 0x7EA6_020B, // v80:v83 = s8:s11
+            0xBEB9_0380,    // s_mov_b32 s57, 0
+            0xF408_020C,
+            0xFA00_0410, // s_load_dwordx4 s[8:11], s[24:25], 0x410
+            0x7EA0_0208,
+            0x7EA2_0209,
+            0x7EA4_020A,
+            0x7EA6_020B, // v80:v83 = s8:s11
             0xBEA8_047E, // s_mov_b64 s[40:41], exec
             // Waterfall header: read both dword pairs of the sampler.
-            0x7E40_0550, 0x7E42_0551, 0x7E44_0552, 0x7E46_0553,
+            0x7E40_0550,
+            0x7E42_0551,
+            0x7E44_0552,
+            0x7E46_0553,
             0x7DC4_A020, // v_cmp_eq_u64 vcc, s[32:33], v[80:81]
-            0xD4E2_0006, 0x0002_A422, // v_cmp_eq_u64 s[6:7], s[34:35], v[82:83]
+            0xD4E2_0006,
+            0x0002_A422, // v_cmp_eq_u64 s[6:7], s[34:35], v[82:83]
             0x8786_066A, // s_and_b64 s[6:7], vcc, s[6:7]
             0xBE86_2406, // s_and_saveexec_b64 s[6:7], s[6:7]
-            0xF40C_021C, 0xFA00_0160, // s_load_dwordx8 s[8:15], s[56:57], 0x160
+            0xF40C_021C,
+            0xFA00_0160, // s_load_dwordx8 s[8:15], s[56:57], 0x160
             0xBF8C_C07F, // s_waitcnt lgkmcnt(0)
-            0xF09C_0100, 0x0102_7B7A, // image_sample_lz v123, v122, s[8:15], s[32:35]
+            0xF09C_0100,
+            0x0102_7B7A, // image_sample_lz v123, v122, s[8:15], s[32:35]
             0x89FE_067E, // s_xor_b64 exec, exec, s[6:7]
             0xBF89_FFF0, // s_cbranch_execnz to the header
             0xBEFE_0428, // s_mov_b64 exec, s[40:41]
@@ -2393,14 +2441,17 @@ fn resolved_sampler_waterfall_collapses_only_when_its_words_are_local() {
         let bytes: Vec<_> = words.into_iter().flat_map(u32::to_le_bytes).collect();
         let program = crate::ir::build(&bytes, true, 124).unwrap();
         let structured = crate::structure::structure(&program).unwrap();
-        let layout = [(RootType::SamplerHeap, 24), (RootType::ResourceHeap, 56)].map(|(root, user_data)| RootParam {
-            root,
-            table_offset_dwords: 0,
-            sgprs: 1,
-            base_register: 0,
-            user_data,
-            slot: 0,
-        });
+        let layout =
+            [(RootType::SamplerHeap, 24), (RootType::ResourceHeap, 56)].map(|(root, user_data)| {
+                RootParam {
+                    root,
+                    table_offset_dwords: 0,
+                    sgprs: 1,
+                    base_register: 0,
+                    user_data,
+                    slot: 0,
+                }
+            });
         track(&program, &layout, HwStage::Cs, Some(&structured)).unwrap()
     }
 

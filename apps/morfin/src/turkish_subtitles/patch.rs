@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::ffi::CString;
 use std::fs;
-use std::io::Write;
+
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone)]
@@ -33,14 +33,23 @@ impl Config {
         let mut cfg = Self::default();
         for raw in text.lines() {
             let line = raw.trim().trim_start_matches('\u{FEFF}');
-            if line.is_empty() || line.starts_with('#') || line.starts_with(';') || line.starts_with('[') {
+            if line.is_empty()
+                || line.starts_with('#')
+                || line.starts_with(';')
+                || line.starts_with('[')
+            {
                 continue;
             }
             let Some((k, v)) = line.split_once('=') else {
                 continue;
             };
             let key = k.trim().to_ascii_lowercase();
-            let val = v.split(['#', ';']).next().unwrap_or("").trim().to_ascii_lowercase();
+            let val = v
+                .split(['#', ';'])
+                .next()
+                .unwrap_or("")
+                .trim()
+                .to_ascii_lowercase();
             let b = matches!(val.as_str(), "1" | "true" | "yes" | "on" | "evet" | "acik");
             match key.as_str() {
                 "enabled" | "aktif" => cfg.enabled = b,
@@ -109,13 +118,6 @@ pub fn to_efigs_safe(s: &str) -> String {
         }
     }
     out
-}
-
-pub fn escape_tsv(s: &str) -> String {
-    s.replace('\\', "\\\\")
-        .replace('\t', "\\t")
-        .replace('\r', "")
-        .replace('\n', "\\n")
 }
 
 pub fn unescape_tsv(s: &str) -> String {
@@ -202,7 +204,10 @@ pub fn load_all_tsv_arena(dir: &Path, safe_font: bool) -> (Vec<u8>, HashMap<u32,
         Err(_) => return (bytes, offsets, 0),
     };
     files.sort();
-    let total_size: u64 = files.iter().filter_map(|p| fs::metadata(p).ok().map(|m| m.len())).sum();
+    let total_size: u64 = files
+        .iter()
+        .filter_map(|p| fs::metadata(p).ok().map(|m| m.len()))
+        .sum();
     bytes.reserve((total_size as usize).min(64 * 1024 * 1024));
     offsets.reserve((total_size as usize / 48).min(700_000));
 
@@ -286,20 +291,6 @@ pub fn load_all_tsv(dir: &Path, safe_font: bool) -> (HashMap<u32, CString>, usiz
     (map, loaded_files)
 }
 
-pub fn append_log(dir: &Path, enabled: bool, msg: &str) {
-    if !enabled {
-        return;
-    }
-    let _ = fs::create_dir_all(dir);
-    if let Ok(mut f) = fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(dir.join("tr_yama.log"))
-    {
-        let _ = writeln!(f, "{msg}");
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -342,10 +333,7 @@ mod tests {
 
     #[test]
     fn efigs_safe_keeps_c_o_u_and_maps_missing_turkish_letters() {
-        assert_eq!(
-            to_efigs_safe("Çöğüş ıİ ÖÜ"),
-            "Çögüs iI ÖÜ"
-        );
+        assert_eq!(to_efigs_safe("Çöğüş ıİ ÖÜ"), "Çögüs iI ÖÜ");
     }
 
     #[test]
@@ -381,8 +369,11 @@ mod tests {
     #[test]
     #[ignore = "requires the packaged subtitles/native directory outside the source checkout"]
     fn loads_packaged_turkish_tables() {
-        let dir = std::env::var_os("MORFIN_NATIVE_SUBTITLES").map(std::path::PathBuf::from)
-            .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../subtitles/native"));
+        let dir = std::env::var_os("MORFIN_NATIVE_SUBTITLES")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| {
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../subtitles/native")
+            });
         let (bytes, offsets, files) = load_all_tsv_arena(&dir, false);
         assert_eq!(files, 8);
         assert_eq!(offsets.len(), 572_462);
@@ -400,17 +391,23 @@ mod tests {
     }
 }
 
-
 /// Keep unknown actions, script metadata and surrounding game markup intact.
-pub fn action_legend(text: &str, mut lookup: impl FnMut(&str) -> Option<String>) -> Option<CString> {
+pub fn action_legend(
+    text: &str,
+    mut lookup: impl FnMut(&str) -> Option<String>,
+) -> Option<CString> {
     let mut out = String::new();
     let mut rest = text;
     let mut changed = false;
     while let Some(start) = rest.find("~INPUT") {
-        let Some(end) = rest[start + 1..].find('~').map(|n| start + 1 + n) else { break };
+        let Some(end) = rest[start + 1..].find('~').map(|n| start + 1 + n) else {
+            break;
+        };
         let raw = &rest[start + 1..end];
         let token = raw.strip_suffix("|UrgentPulse").unwrap_or(raw);
-        if !token.contains(['|', ',']) && let Some(key) = lookup(token) {
+        if !token.contains(['|', ','])
+            && let Some(key) = lookup(token)
+        {
             out.push_str(&rest[..start]);
             out.push('[');
             out.push_str(&key);
@@ -421,7 +418,9 @@ pub fn action_legend(text: &str, mut lookup: impl FnMut(&str) -> Option<String>)
         }
         rest = &rest[end + 1..];
     }
-    if !changed { return None; }
+    if !changed {
+        return None;
+    }
     out.push_str(rest);
     CString::new(out).ok()
 }
@@ -433,8 +432,12 @@ fn action_markup_preserves_unresolved_and_script_tokens() {
         "INPUT_ENTER" => Some("F".into()),
         "INPUT_SPECIAL_ABILITY" => Some("Caps Lock".into()),
         _ => None,
-    }).unwrap();
-    assert_eq!(result.to_str().unwrap(), "~b~İn [F]~b~ ~INPUT_UNKNOWN~ [Caps Lock] ~INPUT_ENTER|PromptId=2~ ~INPUT");
+    })
+    .unwrap();
+    assert_eq!(
+        result.to_str().unwrap(),
+        "~b~İn [F]~b~ ~INPUT_UNKNOWN~ [Caps Lock] ~INPUT_ENTER|PromptId=2~ ~INPUT"
+    );
     assert!(action_legend(source, |_| None).is_none());
     assert!(action_legend("Diyalog", |_| unreachable!()).is_none());
 }

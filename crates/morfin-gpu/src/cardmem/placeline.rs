@@ -32,8 +32,12 @@ impl Mark {
 
     pub(crate) fn asked(&self, who: Who) {
         let state = self.0.load(Relaxed);
-        if state == UNTRACKED || state == INELIGIBLE
-            || matches!(who, Who::CopySource | Who::CopyDest | Who::Fill | Who::RtRange)
+        if state == UNTRACKED
+            || state == INELIGIBLE
+            || matches!(
+                who,
+                Who::CopySource | Who::CopyDest | Who::Fill | Who::RtRange
+            )
         {
             return;
         }
@@ -72,7 +76,10 @@ pub(crate) fn note(copy: &Arc<Shadow>) {
     // A recording thread may already have bound the copy after the table
     // was unlocked. Its frame stamp still identifies an eligible spill.
     if copy.place.eligible() {
-        SPILLS.lock().unwrap_or_else(|e| e.into_inner()).push(Arc::downgrade(copy));
+        SPILLS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(Arc::downgrade(copy));
     }
 }
 
@@ -91,7 +98,9 @@ pub(crate) fn mover() {
         let mut spills = SPILLS.lock().unwrap_or_else(|e| e.into_inner());
         let mut candidates = Vec::new();
         spills.retain(|weak| {
-            let Some(copy) = weak.upgrade() else { return false };
+            let Some(copy) = weak.upgrade() else {
+                return false;
+            };
             if copy.place.recent(frame) {
                 candidates.push(copy);
                 true
@@ -125,7 +134,11 @@ pub(crate) fn mover() {
         }
     }
     if moved != 0 {
-        tracing::debug!(frame, mib = (moved as f64) / ((1 << 20) as f64), "card memory: promoted read-only shadows");
+        tracing::debug!(
+            frame,
+            mib = (moved as f64) / ((1 << 20) as f64),
+            "card memory: promoted read-only shadows"
+        );
     }
 }
 

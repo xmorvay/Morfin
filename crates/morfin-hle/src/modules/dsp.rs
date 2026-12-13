@@ -110,7 +110,11 @@ fn asynchronous() -> bool {
 }
 
 fn threads() -> usize {
-    super::apu::threads_for(std::thread::available_parallelism().map_or(2, |n| n.get()), 8, 2)
+    super::apu::threads_for(
+        std::thread::available_parallelism().map_or(2, |n| n.get()),
+        8,
+        2,
+    )
 }
 
 pub(crate) fn wait_until_none(count: &AtomicU32, what: &str) {
@@ -119,7 +123,11 @@ pub(crate) fn wait_until_none(count: &AtomicU32, what: &str) {
     while count.load(Ordering::Acquire) != 0 {
         if !said && since.elapsed() > std::time::Duration::from_secs(5) {
             said = true;
-            tracing::error!(what, left = count.load(Ordering::Relaxed), "audio: still waiting after 5 s for worker threads to drain");
+            tracing::error!(
+                what,
+                left = count.load(Ordering::Relaxed),
+                "audio: still waiting after 5 s for worker threads to drain"
+            );
         }
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
@@ -504,9 +512,15 @@ pub extern "system" fn XDspDisconnect(dsp: *mut Dsp) -> HRESULT {
         return E_INVALIDARG;
     }
     // SAFETY: made by `XDspConnectWithMaximumStreamLimit`; disconnected once.
-    let active = *unsafe { &*dsp }.active.lock().unwrap_or_else(|e| e.into_inner());
+    let active = *unsafe { &*dsp }
+        .active
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     if active != 0 {
-        tracing::warn!(active, "audio DSP: disconnected with streams still active; keeping connection alive for them");
+        tracing::warn!(
+            active,
+            "audio DSP: disconnected with streams still active; keeping connection alive for them"
+        );
         return S_OK;
     }
     drop(unsafe { Box::from_raw(dsp) });
@@ -629,14 +643,20 @@ pub extern "system" fn XDspSubmitCommand(
     if s.asynchronous {
         wait_for_room(s);
     }
-    let input = (s.asynchronous && !command.output.is_null() && !command.input.is_null()).then(|| {
-        // SAFETY: mono 1024-frame convolution input block.
-        let raw = unsafe { std::slice::from_raw_parts(command.input, conv::BLOCK) };
-        let mut block = s.spare.lock().unwrap_or_else(|e| e.into_inner()).pop().unwrap_or_default();
-        block.clear();
-        block.extend_from_slice(raw);
-        block
-    });
+    let input =
+        (s.asynchronous && !command.output.is_null() && !command.input.is_null()).then(|| {
+            // SAFETY: mono 1024-frame convolution input block.
+            let raw = unsafe { std::slice::from_raw_parts(command.input, conv::BLOCK) };
+            let mut block = s
+                .spare
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .pop()
+                .unwrap_or_default();
+            block.clear();
+            block.extend_from_slice(raw);
+            block
+        });
     let job = Job {
         stream: s,
         input,
@@ -654,7 +674,10 @@ pub extern "system" fn XDspSubmitCommand(
     if s.asynchronous {
         let before = s.in_flight.fetch_add(1, Ordering::AcqRel);
         if before != 0 && LATE.fetch_add(1, Ordering::Relaxed) < 5 {
-            tracing::debug!(ticket = next, "audio DSP: block submitted while previous block still running");
+            tracing::debug!(
+                ticket = next,
+                "audio DSP: block submitted while previous block still running"
+            );
         }
         let workers = workers();
         let sent = workers[s.id as usize % workers.len()]
@@ -671,7 +694,14 @@ pub extern "system" fn XDspSubmitCommand(
 }
 
 fn run(job: Job) {
-    let Job { stream, input, title_input, gains, output, ticket } = job;
+    let Job {
+        stream,
+        input,
+        title_input,
+        gains,
+        output,
+        ticket,
+    } = job;
     // SAFETY: stream outlives its blocks (deactivation drains `in_flight`).
     let s = unsafe { &*stream };
     let mut result = S_OK;
@@ -698,7 +728,9 @@ fn run(job: Job) {
                     c.process(in_arr, gains, out_slice);
                 }));
                 if ran.is_err() {
-                    tracing::error!("audio DSP: convolution panicked; outputting silence and disabling stream reverb");
+                    tracing::error!(
+                        "audio DSP: convolution panicked; outputting silence and disabling stream reverb"
+                    );
                     out_slice.fill(0.0);
                     *conv = None;
                     result = E_FAIL;

@@ -17,9 +17,13 @@ extern "system" fn Sleep(_ms: u32) {
 extern "system" fn sleep_from(ms: u32, caller: usize) {
     // An offset past the image's end is a caller above the title, and
     // reads as one.
-    let place = runtime::main_image().and_then(|base| caller.checked_sub(base)).unwrap_or(0);
+    let place = runtime::main_image()
+        .and_then(|base| caller.checked_sub(base))
+        .unwrap_or(0);
     // SAFETY: plain wait.
-    morfin_gpu::framewaits::title_sleep(place, ms, || unsafe { windows_sys::Win32::System::Threading::Sleep(ms) });
+    morfin_gpu::framewaits::title_sleep(place, ms, || unsafe {
+        windows_sys::Win32::System::Threading::Sleep(ms)
+    });
 }
 
 pub(crate) fn module() -> HleModule {

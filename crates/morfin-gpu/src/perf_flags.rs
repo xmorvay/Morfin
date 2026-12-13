@@ -31,7 +31,11 @@ fn flag_on(value: Option<&std::ffi::OsStr>) -> bool {
 #[inline]
 pub(crate) fn upload_arena_shared() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    env_bool(&ON, "MORFIN_UPLOAD_ARENA_SHARED", "shared texture upload arenas")
+    env_bool(
+        &ON,
+        "MORFIN_UPLOAD_ARENA_SHARED",
+        "shared texture upload arenas",
+    )
 }
 
 /// Heaps of placed buffers (`crate::heaps`): one thread at a time makes a
@@ -54,21 +58,33 @@ pub(crate) fn heap_grow_one() -> bool {
 #[inline]
 pub(crate) fn async_resident() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    env_bool(&ON, "MORFIN_ASYNC_RESIDENT", "asynchronous residency of new read-only textures")
+    env_bool(
+        &ON,
+        "MORFIN_ASYNC_RESIDENT",
+        "asynchronous residency of new read-only textures",
+    )
 }
 
 /// Refill spares in the background once a quarter of the arena is used.
 #[inline]
 pub(crate) fn upload_arena_ahead() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    env_bool(&ON, "MORFIN_UPLOAD_ARENA_AHEAD", "background texture upload arena refill")
+    env_bool(
+        &ON,
+        "MORFIN_UPLOAD_ARENA_AHEAD",
+        "background texture upload arena refill",
+    )
 }
 
 /// Retain bounded upload capacity across bursts, subject to memory pressure.
 #[inline]
 pub(crate) fn upload_heap_retain() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    env_bool(&ON, "MORFIN_UPLOAD_HEAP_RETAIN", "bounded upload heap reserve")
+    env_bool(
+        &ON,
+        "MORFIN_UPLOAD_HEAP_RETAIN",
+        "bounded upload heap reserve",
+    )
 }
 
 #[cfg(test)]
@@ -87,7 +103,10 @@ mod tests {
     #[test]
     fn zero_or_off_turn_it_off_even_with_spaces() {
         for v in ["0", "off", "OFF", "Off", "0 ", " 0", "off ", "\t0\r\n"] {
-            assert!(!flag_on(Some(OsStr::new(v))), "{v:?} should turn the flag off");
+            assert!(
+                !flag_on(Some(OsStr::new(v))),
+                "{v:?} should turn the flag off"
+            );
         }
     }
 }

@@ -10,8 +10,9 @@ use super::Retired;
 
 pub(super) fn enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED
-        .get_or_init(|| !std::env::var("MORFIN_SWEEP").is_ok_and(|v| matches!(v.trim(), "0" | "off")))
+    *ENABLED.get_or_init(|| {
+        !std::env::var("MORFIN_SWEEP").is_ok_and(|v| matches!(v.trim(), "0" | "off"))
+    })
 }
 
 fn lag() -> u64 {

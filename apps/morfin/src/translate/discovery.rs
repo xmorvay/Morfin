@@ -8,9 +8,9 @@ use std::io::{self, Read, Seek, SeekFrom};
 use std::ops::Range;
 use std::path::Path;
 
+use memchr::memmem;
 use morfin_game::sgd5;
 use morfin_shader::Container;
-use memchr::memmem;
 
 use super::{MAX_FILE, sources};
 

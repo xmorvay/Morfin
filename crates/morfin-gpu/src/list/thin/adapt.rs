@@ -98,7 +98,11 @@ impl Window {
             return None;
         }
         let mean = self.ms / f64::from(self.frames);
-        let uneven = if self.steps_n > 0 { self.steps / f64::from(self.steps_n) } else { 0.0 };
+        let uneven = if self.steps_n > 0 {
+            self.steps / f64::from(self.steps_n)
+        } else {
+            0.0
+        };
         Some(mean + UNEVEN * uneven + TAIL * (self.worst - mean).max(0.0))
     }
 }
@@ -128,18 +132,35 @@ pub(super) fn verdict(pairs: &[(Window, Window)]) -> Verdict {
     let wins = ratios.iter().filter(|&&r| r < 1.0 - MARGIN).count();
     ratios.sort_by(f64::total_cmp);
     let n = ratios.len();
-    let ratio = if n == 0 { 1.0 } else if n % 2 == 1 { ratios[n / 2] } else { (ratios[n / 2 - 1] + ratios[n / 2]) / 2.0 };
+    let ratio = if n == 0 {
+        1.0
+    } else if n % 2 == 1 {
+        ratios[n / 2]
+    } else {
+        (ratios[n / 2 - 1] + ratios[n / 2]) / 2.0
+    };
     // Most pairs, and at least half the trial's (a trial of few usable
     // pairs keeps the title's threads).
     let defer = n * 2 >= PAIRS && wins * 2 > n && ratio < 1.0 - MARGIN;
-    Verdict { defer, pairs: n, wins, ratio }
+    Verdict {
+        defer,
+        pairs: n,
+        wins,
+        ratio,
+    }
 }
 
 #[derive(Debug)]
 enum Phase {
     /// Trying: the window under way, deferring or not, and the windows so
     /// far (deferring's waits for its pair).
-    Trying { since: Instant, defer: bool, window: Window, waiting: Option<Window>, pairs: Vec<(Window, Window)> },
+    Trying {
+        since: Instant,
+        defer: bool,
+        window: Window,
+        waiting: Option<Window>,
+        pairs: Vec<(Window, Window)>,
+    },
     /// Keeping a way until `until`.
     Keeping { until: Instant },
 }
@@ -160,7 +181,13 @@ impl Adapt {
     pub(super) fn new(now: Instant) -> Self {
         Adapt {
             defer: true,
-            phase: Phase::Trying { since: now, defer: true, window: Window::default(), waiting: None, pairs: Vec::new() },
+            phase: Phase::Trying {
+                since: now,
+                defer: true,
+                window: Window::default(),
+                waiting: None,
+                pairs: Vec::new(),
+            },
             last: None,
             last_ms: None,
             drawn: None,
@@ -175,7 +202,9 @@ impl Adapt {
     /// A frame presented at `now`, with `drawn` draws counted so far. A
     /// verdict when a trial ends.
     pub(super) fn frame(&mut self, now: Instant, drawn: u64) -> Option<Verdict> {
-        let ms = self.last.map(|l| now.saturating_duration_since(l).as_secs_f64() * 1000.0);
+        let ms = self
+            .last
+            .map(|l| now.saturating_duration_since(l).as_secs_f64() * 1000.0);
         let draws = self.drawn.map(|d| drawn.saturating_sub(d) as f64);
         let step = match (ms, self.last_ms) {
             (Some(a), Some(b)) => Some((a - b).abs()),
@@ -198,7 +227,13 @@ impl Adapt {
                 }
                 None
             }
-            Phase::Trying { since, defer, window, waiting, pairs } => {
+            Phase::Trying {
+                since,
+                defer,
+                window,
+                waiting,
+                pairs,
+            } => {
                 let into = now.saturating_duration_since(*since);
                 if let (Some(ms), Some(draws)) = (ms, draws)
                     && into >= SETTLE
@@ -236,7 +271,13 @@ mod tests {
 
     /// Frames of `ms` each (alternating `ms + jitter` and `ms - jitter`) with
     /// `draws` draws, deferring or not, for `secs` seconds from `at`.
-    fn run(a: &mut Adapt, at: &mut Instant, drawn: &mut u64, secs: f64, frame: impl Fn(bool, u64) -> (f64, u64)) -> Vec<Verdict> {
+    fn run(
+        a: &mut Adapt,
+        at: &mut Instant,
+        drawn: &mut u64,
+        secs: f64,
+        frame: impl Fn(bool, u64) -> (f64, u64),
+    ) -> Vec<Verdict> {
         let end = *at + Duration::from_secs_f64(secs);
         let mut out = Vec::new();
         let mut n = 0;
@@ -254,7 +295,9 @@ mod tests {
     fn deferring_is_kept_where_it_makes_frames_shorter() {
         let (mut at, mut drawn) = (Instant::now(), 0);
         let mut a = Adapt::new(at);
-        let v = run(&mut a, &mut at, &mut drawn, 14.0, |defer, _| (if defer { 25.0 } else { 33.0 }, 6000));
+        let v = run(&mut a, &mut at, &mut drawn, 14.0, |defer, _| {
+            (if defer { 25.0 } else { 33.0 }, 6000)
+        });
         assert_eq!(v.len(), 1, "{v:?}");
         assert!(v[0].defer, "{v:?}");
         assert_eq!(v[0].pairs, PAIRS);
@@ -265,7 +308,9 @@ mod tests {
     fn the_titles_threads_are_kept_where_deferring_is_slower() {
         let (mut at, mut drawn) = (Instant::now(), 0);
         let mut a = Adapt::new(at);
-        let v = run(&mut a, &mut at, &mut drawn, 14.0, |defer, _| (if defer { 52.0 } else { 48.0 }, 11_700));
+        let v = run(&mut a, &mut at, &mut drawn, 14.0, |defer, _| {
+            (if defer { 52.0 } else { 48.0 }, 11_700)
+        });
         assert_eq!(v.len(), 1, "{v:?}");
         assert!(!v[0].defer, "{v:?}");
         assert!(!a.defer());
@@ -278,7 +323,11 @@ mod tests {
         let (mut at, mut drawn) = (Instant::now(), 0);
         let mut a = Adapt::new(at);
         let v = run(&mut a, &mut at, &mut drawn, 16.0, |defer, n| {
-            if defer { (if n % 2 == 0 { 30.0 } else { 62.0 }, 12_000) } else { (47.0, 11_800) }
+            if defer {
+                (if n % 2 == 0 { 30.0 } else { 62.0 }, 12_000)
+            } else {
+                (47.0, 11_800)
+            }
         });
         assert!(!v[0].defer, "{v:?}");
     }
@@ -290,7 +339,11 @@ mod tests {
         let (mut at, mut drawn) = (Instant::now(), 0);
         let mut a = Adapt::new(at);
         let v = run(&mut a, &mut at, &mut drawn, 16.0, |defer, n| {
-            if defer { (if n % 30 == 0 { 80.0 } else { 25.0 }, 6000) } else { (33.0, 6000) }
+            if defer {
+                (if n % 30 == 0 { 80.0 } else { 25.0 }, 6000)
+            } else {
+                (33.0, 6000)
+            }
         });
         assert!(!v[0].defer, "{v:?}");
     }
@@ -308,7 +361,9 @@ mod tests {
     fn menus_and_loading_screens_decide_nothing() {
         let (mut at, mut drawn) = (Instant::now(), 0);
         let mut a = Adapt::new(at);
-        let v = run(&mut a, &mut at, &mut drawn, 14.0, |defer, _| (if defer { 10.0 } else { 16.0 }, 120));
+        let v = run(&mut a, &mut at, &mut drawn, 14.0, |defer, _| {
+            (if defer { 10.0 } else { 16.0 }, 120)
+        });
         assert_eq!(v[0].pairs, 0, "{v:?}");
         assert!(!v[0].defer);
     }
@@ -319,10 +374,14 @@ mod tests {
         // title's threads for HOLD, about 33 s into the world.
         let (mut at, mut drawn) = (Instant::now(), 0);
         let mut a = Adapt::new(at);
-        let menus = run(&mut a, &mut at, &mut drawn, 14.0, |defer, _| (if defer { 10.0 } else { 16.0 }, 120));
+        let menus = run(&mut a, &mut at, &mut drawn, 14.0, |defer, _| {
+            (if defer { 10.0 } else { 16.0 }, 120)
+        });
         assert_eq!(menus[0].pairs, 0, "{menus:?}");
         // In the world, well inside HOLD: a real trial has decided already.
-        let world = run(&mut a, &mut at, &mut drawn, 20.0, |defer, _| (if defer { 25.0 } else { 33.0 }, 6000));
+        let world = run(&mut a, &mut at, &mut drawn, 20.0, |defer, _| {
+            (if defer { 25.0 } else { 33.0 }, 6000)
+        });
         assert_eq!(world.len(), 1, "{world:?}");
         assert!(world[0].defer && world[0].pairs == PAIRS, "{world:?}");
         assert!(a.defer());
@@ -330,8 +389,22 @@ mod tests {
 
     #[test]
     fn windows_of_unlike_load_are_not_compared() {
-        let on = Window { frames: 40, ms: 40.0 * 25.0, steps: 0.0, steps_n: 39, draws: 40.0 * 4000.0, worst: 25.0 };
-        let off = Window { frames: 30, ms: 30.0 * 33.0, steps: 0.0, steps_n: 29, draws: 30.0 * 9000.0, worst: 33.0 };
+        let on = Window {
+            frames: 40,
+            ms: 40.0 * 25.0,
+            steps: 0.0,
+            steps_n: 39,
+            draws: 40.0 * 4000.0,
+            worst: 25.0,
+        };
+        let off = Window {
+            frames: 30,
+            ms: 30.0 * 33.0,
+            steps: 0.0,
+            steps_n: 29,
+            draws: 30.0 * 9000.0,
+            worst: 33.0,
+        };
         let v = verdict(&[(on, off); PAIRS]);
         assert_eq!(v.pairs, 0);
         assert!(!v.defer);
@@ -341,7 +414,9 @@ mod tests {
     fn the_way_is_kept_for_the_hold_then_tried_again() {
         let (mut at, mut drawn) = (Instant::now(), 0);
         let mut a = Adapt::new(at);
-        let v = run(&mut a, &mut at, &mut drawn, 14.0, |defer, _| (if defer { 25.0 } else { 33.0 }, 6000));
+        let v = run(&mut a, &mut at, &mut drawn, 14.0, |defer, _| {
+            (if defer { 25.0 } else { 33.0 }, 6000)
+        });
         assert_eq!(v.len(), 1);
         // Kept: no trial (no switching) until the hold ends.
         let mut switched = false;
@@ -354,7 +429,9 @@ mod tests {
         }
         assert!(!switched);
         // Then tried again, and the second trial ends with a verdict too.
-        let v = run(&mut a, &mut at, &mut drawn, 16.0, |defer, _| (if defer { 40.0 } else { 33.0 }, 6000));
+        let v = run(&mut a, &mut at, &mut drawn, 16.0, |defer, _| {
+            (if defer { 40.0 } else { 33.0 }, 6000)
+        });
         assert_eq!(v.len(), 1, "{v:?}");
         assert!(!v[0].defer);
     }

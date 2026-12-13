@@ -90,7 +90,8 @@ static SHADERS: Mutex<Option<HashMap<[u8; 32], Arc<Shader>>>> = Mutex::new(None)
 
 /// For the memory lines: containers kept and their bytes, translations
 /// kept and the bytes of their host code. None of them is ever let go.
-static KEPT: [std::sync::atomic::AtomicU64; 4] = [const { std::sync::atomic::AtomicU64::new(0) }; 4];
+static KEPT: [std::sync::atomic::AtomicU64; 4] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 4];
 // Containers are never let go; translated DXIL may be shed after warmup (shed_dxil).
 
 /// What the shader table keeps in memory: containers and their bytes,
@@ -109,7 +110,12 @@ pub(crate) fn kept() -> [u64; 4] {
 /// Whether translated DXIL blobs are shed once warmup finishes (default on;
 /// `MORFIN_SHED_DXIL=0` disables). Ported from DarlingLucia `03ad2d8`.
 fn shed_dxil_enabled_from(val: Option<&str>) -> bool {
-    !val.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
+    !val.is_some_and(|v| {
+        matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "0" | "off" | "false" | "no"
+        )
+    })
 }
 fn shed_dxil_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
@@ -141,7 +147,10 @@ pub(crate) fn shed_dxil() {
     }
     let snapshot: Vec<Arc<Shader>> = {
         let guard = SHADERS.lock().unwrap_or_else(|e| e.into_inner());
-        guard.as_ref().map(|m| m.values().cloned().collect()).unwrap_or_default()
+        guard
+            .as_ref()
+            .map(|m| m.values().cloned().collect())
+            .unwrap_or_default()
     };
     let mut count = 0u64;
     let mut freed = 0u64;
@@ -158,7 +167,11 @@ pub(crate) fn shed_dxil() {
         }
     }
     if count > 0 {
-        tracing::info!(count, freed_mb = format_args!("{:.1}", freed as f64 / (1024.0 * 1024.0)), "shader translations: shed DXIL blobs after warmup (reloaded from shader cache on demand)");
+        tracing::info!(
+            count,
+            freed_mb = format_args!("{:.1}", freed as f64 / (1024.0 * 1024.0)),
+            "shader translations: shed DXIL blobs after warmup (reloaded from shader cache on demand)"
+        );
     }
 }
 /// The shared container for `bytes`.
@@ -169,7 +182,10 @@ fn shader(stage: &'static str, bytes: &[u8]) -> Arc<Shader> {
 /// Replay has already hashed the full container when indexing the file.
 fn shared_shader(stage: &'static str, full: blake3::Hash, bytes: Cow<'_, [u8]>) -> Arc<Shader> {
     let mut shaders = SHADERS.lock().unwrap_or_else(|e| e.into_inner());
-    match shaders.get_or_insert_with(HashMap::new).entry(*full.as_bytes()) {
+    match shaders
+        .get_or_insert_with(HashMap::new)
+        .entry(*full.as_bytes())
+    {
         // On a hit the guard drops before the unused replay bytes are freed.
         Entry::Occupied(entry) => Arc::clone(entry.get()),
         Entry::Vacant(entry) => {
@@ -252,8 +268,19 @@ impl Shader {
     pub(crate) fn dxil_bytes(&self, quad: bool, fallback: bool) -> Option<Arc<[u8]>> {
         self.dxil_bytes_with(quad, fallback, &reload_dxil)
     }
-    fn dxil_bytes_with(&self, quad: bool, fallback: bool, reload: &dyn Fn(&[u8], bool) -> Option<Arc<[u8]>>) -> Option<Arc<[u8]>> {
-        let t = if quad { self.quad_translated()? } else if fallback && self.translated().is_some_and(|t| t.replaced) { self.unreplaced_translated()? } else { self.translated()? };
+    fn dxil_bytes_with(
+        &self,
+        quad: bool,
+        fallback: bool,
+        reload: &dyn Fn(&[u8], bool) -> Option<Arc<[u8]>>,
+    ) -> Option<Arc<[u8]>> {
+        let t = if quad {
+            self.quad_translated()?
+        } else if fallback && self.translated().is_some_and(|t| t.replaced) {
+            self.unreplaced_translated()?
+        } else {
+            self.translated()?
+        };
         if let Some(bytes) = t.dxil.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
             return Some(Arc::clone(bytes));
         }
@@ -266,7 +293,12 @@ impl Shader {
     pub(crate) fn shed_dxil_if_safe(&self, quad: bool) -> Option<u64> {
         self.shed_dxil_if_safe_with(quad, shed_dxil_enabled(), &reload_dxil)
     }
-    fn shed_dxil_if_safe_with(&self, quad: bool, enabled: bool, reload: &dyn Fn(&[u8], bool) -> Option<Arc<[u8]>>) -> Option<u64> {
+    fn shed_dxil_if_safe_with(
+        &self,
+        quad: bool,
+        enabled: bool,
+        reload: &dyn Fn(&[u8], bool) -> Option<Arc<[u8]>>,
+    ) -> Option<u64> {
         if !enabled || self.container.is_empty() {
             return None;
         }
@@ -276,7 +308,11 @@ impl Shader {
     pub(crate) fn shed_unreplaced_if_safe(&self) -> Option<u64> {
         self.shed_unreplaced_if_safe_with(shed_dxil_enabled(), &reload_dxil)
     }
-    fn shed_unreplaced_if_safe_with(&self, enabled: bool, reload: &dyn Fn(&[u8], bool) -> Option<Arc<[u8]>>) -> Option<u64> {
+    fn shed_unreplaced_if_safe_with(
+        &self,
+        enabled: bool,
+        reload: &dyn Fn(&[u8], bool) -> Option<Arc<[u8]>>,
+    ) -> Option<u64> {
         if !enabled || self.container.is_empty() {
             return None;
         }
@@ -295,138 +331,140 @@ impl Shader {
     #[cold]
     #[inline(never)]
     fn translated_slow(&self) -> Option<&Translated> {
-        timed(
-            &self.translated,
-            || {
-                let spill_cell = (self.stage == "compute").then_some(&self.builder_spilled);
-                let zone = morfin_tracy::zone!("shader translation", "{} {}", self.stage, self.hash);
-                let mut done = translate(&self.container, false, spill_cell);
-                drop(zone);
-                // A program that does not translate, with a replacement whose interface is made
-                // from the console layout (`shader_replace::without_translation`).
-                let mut without = false;
-                if let Err(e) = &done
-                    && let Some(t) = untranslated(&self.container, &self.hash, self.stage, spill_cell)
-                {
-                    tracing::debug!(
-                        stage = self.stage,
-                        hash = %self.hash,
-                        error = %e,
-                        "shader: does not translate, its replacement is used without a translation"
-                    );
-                    done = Ok(t);
-                    without = true;
+        timed(&self.translated, || {
+            let spill_cell = (self.stage == "compute").then_some(&self.builder_spilled);
+            let zone = morfin_tracy::zone!("shader translation", "{} {}", self.stage, self.hash);
+            let mut done = translate(&self.container, false, spill_cell);
+            drop(zone);
+            // A program that does not translate, with a replacement whose interface is made
+            // from the console layout (`shader_replace::without_translation`).
+            let mut without = false;
+            if let Err(e) = &done
+                && let Some(t) = untranslated(&self.container, &self.hash, self.stage, spill_cell)
+            {
+                tracing::debug!(
+                    stage = self.stage,
+                    hash = %self.hash,
+                    error = %e,
+                    "shader: does not translate, its replacement is used without a translation"
+                );
+                done = Ok(t);
+                without = true;
+            }
+            // `MORFIN_SHADER_SAVE=<dir>`: each shader as the title gave it (`.cdxil`) and as
+            // translated (`.dxil`), by the hash crash reports name it with
+            if let Some(dir) = std::env::var_os("MORFIN_SHADER_SAVE") {
+                let dir = std::path::PathBuf::from(dir);
+                let _ = std::fs::create_dir_all(&dir);
+                let stem = format!("{}.{}", self.hash, self.stage);
+                let _ = std::fs::write(dir.join(format!("{stem}.cdxil")), &self.container);
+                if let Ok(t) = &done {
+                    let _ = std::fs::write(dir.join(format!("{stem}.dxil")), &t.host.dxil);
                 }
-                // `MORFIN_SHADER_SAVE=<dir>`: each shader as the title gave it (`.cdxil`) and as
-                // translated (`.dxil`), by the hash crash reports name it with
-                if let Some(dir) = std::env::var_os("MORFIN_SHADER_SAVE") {
-                    let dir = std::path::PathBuf::from(dir);
-                    let _ = std::fs::create_dir_all(&dir);
-                    let stem = format!("{}.{}", self.hash, self.stage);
-                    let _ = std::fs::write(dir.join(format!("{stem}.cdxil")), &self.container);
-                    if let Ok(t) = &done {
-                        let _ = std::fs::write(dir.join(format!("{stem}.dxil")), &t.host.dxil);
-                    }
-                }
-                // A program translated with screen effects left out (`shader_cache::postfx_strips`,
-                // the screen effect options) keeps that translation: a replacement was written
-                // from the translation with them (the composite's, 7c649c422f6208e4, has the
-                // vignette and the screen gradient; the gradient left out of the local-exposure
-                // grid and not of the composite shows blocks the grid's size). One that does not
-                // translate and comes with its own interface (`without`) is still the
-                // replacement's, as it was: there is no translation to leave them out of.
-                let stripped = !without
-                    && done.is_ok()
-                    && crate::shader_cache::postfx_strips(&self.container).any()
-                    && crate::shader_replace::has(&self.hash, self.stage);
-                if stripped {
-                    tracing::info!(
-                        stage = self.stage,
-                        hash = %self.hash,
-                        "shader replacement not used: screen effects are left out of this program, \
-                         its replacement has them; the translation without them is used"
-                    );
-                }
-                // Our own code for the program in place of the translation's, its bindings the
-                // translation's (`shader_replace`); after the save, which keeps the translator's
-                // output.
-                match &mut done {
-                    Ok(_) if stripped => {}
-                    Ok(t) => {
-                        let applied = crate::shader_replace::apply(&self.hash, self.stage, &mut t.host);
-                        t.replaced = applied.is_some();
-                        if without && applied.is_none() {
-                            done = Err("it does not translate, and its replacement was refused".to_owned());
-                        }
-                    }
-                    Err(_) => crate::shader_replace::untranslated(&self.hash, self.stage),
-                }
-                if let Ok(t) = &mut done {
-                    crate::halves::translated(&self.hash, self.stage, &t.host);
-                    #[cfg(feature = "diagnostics")]
-                    if let [made, left] = t.host.lds_meetings
-                        && made + left > 0
-                    {
-                        use std::sync::atomic::Ordering::Relaxed;
-                        LDS_MEETINGS[0].fetch_add(1, Relaxed);
-                        LDS_MEETINGS[1].fetch_add(u64::from(made), Relaxed);
-                        LDS_MEETINGS[2].fetch_add(u64::from(left), Relaxed);
-                        tracing::debug!(
-                            hash = %self.hash,
-                            made,
-                            left,
-                            "console waves in two host waves: LDS meetings made, and left out where no LDS write lies \
-                             since they met"
+            }
+            // A program translated with screen effects left out (`shader_cache::postfx_strips`,
+            // the screen effect options) keeps that translation: a replacement was written
+            // from the translation with them (the composite's, 7c649c422f6208e4, has the
+            // vignette and the screen gradient; the gradient left out of the local-exposure
+            // grid and not of the composite shows blocks the grid's size). One that does not
+            // translate and comes with its own interface (`without`) is still the
+            // replacement's, as it was: there is no translation to leave them out of.
+            let stripped = !without
+                && done.is_ok()
+                && crate::shader_cache::postfx_strips(&self.container).any()
+                && crate::shader_replace::has(&self.hash, self.stage);
+            if stripped {
+                tracing::info!(
+                    stage = self.stage,
+                    hash = %self.hash,
+                    "shader replacement not used: screen effects are left out of this program, \
+                     its replacement has them; the translation without them is used"
+                );
+            }
+            // Our own code for the program in place of the translation's, its bindings the
+            // translation's (`shader_replace`); after the save, which keeps the translator's
+            // output.
+            match &mut done {
+                Ok(_) if stripped => {}
+                Ok(t) => {
+                    let applied = crate::shader_replace::apply(&self.hash, self.stage, &mut t.host);
+                    t.replaced = applied.is_some();
+                    if without && applied.is_none() {
+                        done = Err(
+                            "it does not translate, and its replacement was refused".to_owned()
                         );
                     }
-                    t.store_dxil();
                 }
-                match &done {
-                    Ok(t) => tracing::trace!(
-                        stage = self.stage,
-                        hash = %self.hash,
-                        user_data = t.host.user_data.len(),
-                        samplers = t.host.samplers.len(),
-                        "shader: translated"
-                    ),
-                    Err(e) => tracing::warn!(
-                        stage = self.stage,
-                        hash = %self.hash,
-                        error = %e,
-                        "shader: does not translate, its pipelines' draws are dropped"
-                    ),
-                }
-                if let Some(e) = morfin_shader::emit::live_quads_fell_back() {
+                Err(_) => crate::shader_replace::untranslated(&self.hash, self.stage),
+            }
+            if let Ok(t) = &mut done {
+                crate::halves::translated(&self.hash, self.stage, &t.host);
+                #[cfg(feature = "diagnostics")]
+                if let [made, left] = t.host.lds_meetings
+                    && made + left > 0
+                {
+                    use std::sync::atomic::Ordering::Relaxed;
+                    LDS_MEETINGS[0].fetch_add(1, Relaxed);
+                    LDS_MEETINGS[1].fetch_add(u64::from(made), Relaxed);
+                    LDS_MEETINGS[2].fetch_add(u64::from(left), Relaxed);
                     tracing::debug!(
                         hash = %self.hash,
-                        error = %e,
-                        "killed lanes: leave at the kill in this program, which does not translate with them going on \
-                         with their quad"
+                        made,
+                        left,
+                        "console waves in two host waves: LDS meetings made, and left out where no LDS write lies \
+                         since they met"
                     );
                 }
-                #[cfg(feature = "diagnostics")]
-                if done.is_ok() && self.stage == "pixel" {
-                    let kills = morfin_shader::emit::live_quad_kills(&self.container);
-                    if kills > 0 {
-                        use std::sync::atomic::Ordering::Relaxed;
-                        LIVE_QUADS[0].fetch_add(1, Relaxed);
-                        LIVE_QUADS[1].fetch_add(kills as u64, Relaxed);
-                        tracing::trace!(hash = %self.hash, kills, "killed lanes go on with their quad");
-                    }
-                }
-                #[cfg(feature = "diagnostics")]
-                if done.is_ok() {
+                t.store_dxil();
+            }
+            match &done {
+                Ok(t) => tracing::trace!(
+                    stage = self.stage,
+                    hash = %self.hash,
+                    user_data = t.host.user_data.len(),
+                    samplers = t.host.samplers.len(),
+                    "shader: translated"
+                ),
+                Err(e) => tracing::warn!(
+                    stage = self.stage,
+                    hash = %self.hash,
+                    error = %e,
+                    "shader: does not translate, its pipelines' draws are dropped"
+                ),
+            }
+            if let Some(e) = morfin_shader::emit::live_quads_fell_back() {
+                tracing::debug!(
+                    hash = %self.hash,
+                    error = %e,
+                    "killed lanes: leave at the kill in this program, which does not translate with them going on \
+                     with their quad"
+                );
+            }
+            #[cfg(feature = "diagnostics")]
+            if done.is_ok() && self.stage == "pixel" {
+                let kills = morfin_shader::emit::live_quad_kills(&self.container);
+                if kills > 0 {
                     use std::sync::atomic::Ordering::Relaxed;
-                    for (k, n) in morfin_shader::emit::lane_reads(&self.container).into_iter().enumerate() {
-                        if n > 0 {
-                            LANE_READS[2 * k].fetch_add(1, Relaxed);
-                            LANE_READS[2 * k + 1].fetch_add(n as u64, Relaxed);
-                        }
+                    LIVE_QUADS[0].fetch_add(1, Relaxed);
+                    LIVE_QUADS[1].fetch_add(kills as u64, Relaxed);
+                    tracing::trace!(hash = %self.hash, kills, "killed lanes go on with their quad");
+                }
+            }
+            #[cfg(feature = "diagnostics")]
+            if done.is_ok() {
+                use std::sync::atomic::Ordering::Relaxed;
+                for (k, n) in morfin_shader::emit::lane_reads(&self.container)
+                    .into_iter()
+                    .enumerate()
+                {
+                    if n > 0 {
+                        LANE_READS[2 * k].fetch_add(1, Relaxed);
+                        LANE_READS[2 * k + 1].fetch_add(n as u64, Relaxed);
                     }
                 }
-                done.ok()
-            },
-        )
+            }
+            done.ok()
+        })
     }
 
     /// Pure translation of the console container without `shader_replace`,
@@ -448,11 +486,19 @@ impl Shader {
                 return None;
             }
             let spill_cell = (self.stage == "compute").then_some(&self.builder_spilled);
-            let zone = morfin_tracy::zone!("shader translation (unreplaced fallback)", "{} {}", self.stage, self.hash);
+            let zone = morfin_tracy::zone!(
+                "shader translation (unreplaced fallback)",
+                "{} {}",
+                self.stage,
+                self.hash
+            );
             let done = translate(&self.container, false, spill_cell);
             drop(zone);
             match done {
-                Ok(mut t) => { t.store_dxil(); Some(t) },
+                Ok(mut t) => {
+                    t.store_dxil();
+                    Some(t)
+                }
                 Err(e) => {
                     tracing::warn!(
                         stage = self.stage,
@@ -484,52 +530,56 @@ impl Shader {
     #[cold]
     #[inline(never)]
     fn quad_translated_slow(&self) -> Option<&Translated> {
-        timed(
-            &self.quad,
-            || {
-                if self.stage != "pixel" || self.translated()?.replaced {
-                    if self.stage == "pixel" {
-                        tracing::warn!(
-                            hash = %self.hash,
-                            "quad mask variant: none for a replaced pixel program, its draws with a quad sample \
-                             mask are drawn whole"
-                        );
-                    }
-                    return None;
+        timed(&self.quad, || {
+            if self.stage != "pixel" || self.translated()?.replaced {
+                if self.stage == "pixel" {
+                    tracing::warn!(
+                        hash = %self.hash,
+                        "quad mask variant: none for a replaced pixel program, its draws with a quad sample \
+                         mask are drawn whole"
+                    );
                 }
-                let zone = morfin_tracy::zone!("shader translation (quad mask variant)", "{}", self.hash);
-                let done = translate(&self.container, true, None);
-                drop(zone);
-                match done {
-                    Ok(mut t) => { t.store_dxil();
-                        let first = depth_first(&self.container);
-                        let stores = t.stores || t.stores_images;
-                        tracing::trace!(
-                            hash = %self.hash,
-                            depth_tested_first_on_the_console = first,
-                            stores,
-                            "quad mask variant: translated"
-                        );
-                        #[cfg(feature = "diagnostics")]
-                        crate::draw::quad_variant_translated(first, stores);
-                        Some(t)
-                    }
-                    Err(e) => {
-                        tracing::warn!(
-                            hash = %self.hash,
-                            error = %e,
-                            "quad mask variant: does not translate, draws with a quad sample mask are drawn whole"
-                        );
-                        None
-                    }
+                return None;
+            }
+            let zone =
+                morfin_tracy::zone!("shader translation (quad mask variant)", "{}", self.hash);
+            let done = translate(&self.container, true, None);
+            drop(zone);
+            match done {
+                Ok(mut t) => {
+                    t.store_dxil();
+                    let first = depth_first(&self.container);
+                    let stores = t.stores || t.stores_images;
+                    tracing::trace!(
+                        hash = %self.hash,
+                        depth_tested_first_on_the_console = first,
+                        stores,
+                        "quad mask variant: translated"
+                    );
+                    #[cfg(feature = "diagnostics")]
+                    crate::draw::quad_variant_translated(first, stores);
+                    Some(t)
                 }
-            },
-        )
+                Err(e) => {
+                    tracing::warn!(
+                        hash = %self.hash,
+                        error = %e,
+                        "quad mask variant: does not translate, draws with a quad sample mask are drawn whole"
+                    );
+                    None
+                }
+            }
+        })
     }
 }
 
 /// Sheds one translation slot's DXIL only when `reload` reproduces the held bytes (persisted in the shader cache). Never touches the container.
-fn shed_slot(slot: &OnceLock<Option<Translated>>, container: &[u8], quad: bool, reload: &dyn Fn(&[u8], bool) -> Option<Arc<[u8]>>) -> Option<u64> {
+fn shed_slot(
+    slot: &OnceLock<Option<Translated>>,
+    container: &[u8],
+    quad: bool,
+    reload: &dyn Fn(&[u8], bool) -> Option<Arc<[u8]>>,
+) -> Option<u64> {
     let t = slot.get()?.as_ref()?;
     if t.replaced {
         return None;
@@ -554,7 +604,10 @@ pub(crate) static TRANSLATION_NS: [std::sync::atomic::AtomicU64; 2] =
 
 /// `cell`'s translation, made by `init` on first use, its time counted in
 /// [`TRANSLATION_NS`] unless it was there already.
-fn timed(cell: &OnceLock<Option<Translated>>, init: impl FnOnce() -> Option<Translated>) -> Option<&Translated> {
+fn timed(
+    cell: &OnceLock<Option<Translated>>,
+    init: impl FnOnce() -> Option<Translated>,
+) -> Option<&Translated> {
     if let Some(t) = cell.get() {
         return t.as_ref();
     }
@@ -644,7 +697,12 @@ fn untranslated(
         let _ = cell.set(programs.iter().any(morfin_shader::spill::is_spilled));
     }
     use morfin_shader::HwStage;
-    let native = programs.iter().find(|p| matches!(p.stage, HwStage::Vs | HwStage::Ps | HwStage::Ms | HwStage::Cs))?;
+    let native = programs.iter().find(|p| {
+        matches!(
+            p.stage,
+            HwStage::Vs | HwStage::Ps | HwStage::Ms | HwStage::Cs
+        )
+    })?;
     let host = crate::shader_replace::without_translation(hash, stage, native)?;
     Some(native_half(host, programs))
 }
@@ -676,7 +734,10 @@ fn translate(
 }
 
 /// [`Translated`] of `host` and the console programs of its container.
-fn native_half(host: morfin_shader::emit::HostShader, programs: Vec<morfin_shader::NativeProgram>) -> Translated {
+fn native_half(
+    host: morfin_shader::emit::HostShader,
+    programs: Vec<morfin_shader::NativeProgram>,
+) -> Translated {
     use morfin_shader::HwStage;
     let (mut stores, mut stores_by_address, mut stores_images) = if programs.is_empty() {
         (true, true, true)
@@ -706,7 +767,17 @@ fn native_half(host: morfin_shader::emit::HostShader, programs: Vec<morfin_shade
         })
         .map(|p| p.used)
         .unwrap_or_default();
-    Translated { host, used, stores, stores_by_address, stores_images, threads, replaced: false, dxil: Mutex::new(None), plan: OnceLock::new() }
+    Translated {
+        host,
+        used,
+        stores,
+        stores_by_address,
+        stores_images,
+        threads,
+        replaced: false,
+        dxil: Mutex::new(None),
+        plan: OnceLock::new(),
+    }
 }
 
 /// The console's ray-tracing structure builder (`XboxBvhBuilder.dll`; its programs are the
@@ -738,12 +809,16 @@ fn store_flags(program: &morfin_shader::NativeProgram) -> (bool, bool, bool) {
         let name = i.name();
         match i.encoding {
             Encoding::Mubuf | Encoding::Mtbuf => {
-                if name.is_none_or(|n| (n.contains("store") || n.contains("atomic")) && !n.contains("scratch")) {
+                if name.is_none_or(|n| {
+                    (n.contains("store") || n.contains("atomic")) && !n.contains("scratch")
+                }) {
                     stores = true;
                 }
             }
             Encoding::Smem | Encoding::Flat | Encoding::Global => {
-                if name.is_none_or(|n| (n.contains("store") || n.contains("atomic")) && !n.contains("scratch")) {
+                if name.is_none_or(|n| {
+                    (n.contains("store") || n.contains("atomic")) && !n.contains("scratch")
+                }) {
                     stores = true;
                     by_address = true;
                 }
@@ -841,7 +916,10 @@ pub(crate) fn quad_pipeline<'a>(this: This) -> Option<&'a host::HostPipeline> {
         return None;
     }
     let p = pipeline(this);
-    make::ready(p.quad.get_or_init(|| make::shared(make::Pending::quad_of(&p.host))))
+    make::ready(
+        p.quad
+            .get_or_init(|| make::shared(make::Pending::quad_of(&p.host))),
+    )
 }
 
 /// Host pipelines queued and not made yet.
@@ -854,7 +932,12 @@ pub(crate) fn making() -> u64 {
 /// translation and the driver's compile), and queued and not made yet.
 pub(crate) fn host_counts() -> [u64; 4] {
     use std::sync::atomic::Ordering::Relaxed;
-    [blobs::MADE.load(Relaxed), blobs::LOADED.load(Relaxed), make::making_now(), make::waiting()]
+    [
+        blobs::MADE.load(Relaxed),
+        blobs::LOADED.load(Relaxed),
+        make::making_now(),
+        make::waiting(),
+    ]
 }
 
 /// Draws and dispatches dropped since the last [`take_drops`], by reason
@@ -949,7 +1032,10 @@ pub(crate) fn note_why_of(this: This, why: String) {
         line
     });
     let mut drops = DROPS.lock().unwrap_or_else(|e| e.into_inner());
-    *drops.get_or_insert_with(HashMap::new).entry(why).or_default() += 1;
+    *drops
+        .get_or_insert_with(HashMap::new)
+        .entry(why)
+        .or_default() += 1;
 }
 
 /// The drops counted since the last call, most first (diagnostics).
@@ -1161,9 +1247,9 @@ static FUNCTIONS: Table<24> = {
 mod blobs;
 mod created;
 pub(crate) mod host;
-pub(crate) mod samplers;
 mod make;
 mod manifest;
+pub(crate) mod samplers;
 
 /// Has the blobs' writer append to the lists of the title's creations
 /// (`blobs::save_soon`); called by the host's sweep.
@@ -1211,7 +1297,10 @@ fn gate_menu_input(startup: bool, phase_wait_installed: bool) -> bool {
 /// All keyboard, controller and mouse paths consult the same gate. Background
 /// compilation still uses its full startup worker pool until the queue drains.
 pub fn holding_input() -> bool {
-    gate_menu_input(make::startup_active(), PHASE_WAIT_INSTALLED.load(Ordering::Acquire))
+    gate_menu_input(
+        make::startup_active(),
+        PHASE_WAIT_INSTALLED.load(Ordering::Acquire),
+    )
 }
 
 pub(crate) fn startup_active() -> bool {
@@ -1284,12 +1373,22 @@ pub fn left_out_on_amd(hash: &str) -> bool {
 /// MORFIN_WORKER_STACK_MB leaves the stack size to Rust.
 pub fn worker_builder() -> std::thread::Builder {
     let builder = std::thread::Builder::new();
-    let mb = worker_stack_mb(crate::host::on_wine(), std::env::var("MORFIN_WORKER_STACK_MB").ok().as_deref());
-    if mb == 0 { builder } else { builder.stack_size(mb << 20) }
+    let mb = worker_stack_mb(
+        crate::host::on_wine(),
+        std::env::var("MORFIN_WORKER_STACK_MB").ok().as_deref(),
+    );
+    if mb == 0 {
+        builder
+    } else {
+        builder.stack_size(mb << 20)
+    }
 }
 
 fn worker_stack_mb(wine: bool, asked: Option<&str>) -> usize {
-    asked.and_then(|s| s.trim().parse().ok()).unwrap_or(if wine { 64 } else { 8 }).min(1024)
+    asked
+        .and_then(|s| s.trim().parse().ok())
+        .unwrap_or(if wine { 64 } else { 8 })
+        .min(1024)
 }
 
 #[test]
@@ -1332,13 +1431,15 @@ pub(crate) fn blobs_report() {
 /// Pixel programs translated (or taken from the cache) whose killed lanes go on with their
 /// quad, and their kills (`morfin_shader::emit::live_quad_kills`).
 #[cfg(feature = "diagnostics")]
-static LIVE_QUADS: [std::sync::atomic::AtomicU64; 2] = [const { std::sync::atomic::AtomicU64::new(0) }; 2];
+static LIVE_QUADS: [std::sync::atomic::AtomicU64; 2] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 2];
 
 /// Compute programs translated (or taken from the cache), not replaced, whose console waves run
 /// as two host waves that meet around their LDS accesses, with their meetings made and left out
 /// (`morfin_shader::emit::HostShader::lds_meetings`).
 #[cfg(feature = "diagnostics")]
-static LDS_MEETINGS: [std::sync::atomic::AtomicU64; 3] = [const { std::sync::atomic::AtomicU64::new(0) }; 3];
+static LDS_MEETINGS: [std::sync::atomic::AtomicU64; 3] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 3];
 
 /// The diagnostics report's line of [`LDS_MEETINGS`].
 #[cfg(feature = "diagnostics")]
@@ -1358,7 +1459,8 @@ pub(crate) fn lds_meetings_report() {
 /// those instructions, by kind (`morfin_shader::emit::lane_reads`): pixel reads within a quad,
 /// compute samples with implicit derivatives, `ds_bpermute_b32` in a compute wave of 64.
 #[cfg(feature = "diagnostics")]
-static LANE_READS: [std::sync::atomic::AtomicU64; 6] = [const { std::sync::atomic::AtomicU64::new(0) }; 6];
+static LANE_READS: [std::sync::atomic::AtomicU64; 6] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 6];
 
 /// The diagnostics report's line of [`LANE_READS`].
 #[cfg(feature = "diagnostics")]
@@ -1400,19 +1502,59 @@ mod shed_tests {
 
     // Ported from DarlingLucia 03ad2d8 (MORFIN_SHED_DXIL).
     fn host_shader(dxil: Vec<u8>) -> morfin_shader::emit::HostShader {
-        morfin_shader::emit::HostShader { stage: morfin_shader::HwStage::Ps, dxil, user_data: Vec::new(), samplers: Vec::new(), static_samplers: Vec::new(), root_cbvs: Vec::new(), root_srvs: Vec::new(), root_uavs: Vec::new(), root_indexed_views: Vec::new(), half_views: Vec::new(), half_accesses: 0, lds_meetings: [0; 2], constant_reads: Vec::new(), slot_views: Vec::new() }
+        morfin_shader::emit::HostShader {
+            stage: morfin_shader::HwStage::Ps,
+            dxil,
+            user_data: Vec::new(),
+            samplers: Vec::new(),
+            static_samplers: Vec::new(),
+            root_cbvs: Vec::new(),
+            root_srvs: Vec::new(),
+            root_uavs: Vec::new(),
+            root_indexed_views: Vec::new(),
+            half_views: Vec::new(),
+            half_accesses: 0,
+            lds_meetings: [0; 2],
+            constant_reads: Vec::new(),
+            slot_views: Vec::new(),
+        }
     }
     fn translated(dxil: Vec<u8>, replaced: bool) -> Translated {
-        let mut t = Translated { host: host_shader(dxil), used: Vec::new(), stores: false, stores_by_address: false, stores_images: false, threads: None, replaced, dxil: Mutex::new(None), plan: OnceLock::new() };
+        let mut t = Translated {
+            host: host_shader(dxil),
+            used: Vec::new(),
+            stores: false,
+            stores_by_address: false,
+            stores_images: false,
+            threads: None,
+            replaced,
+            dxil: Mutex::new(None),
+            plan: OnceLock::new(),
+        };
         t.store_dxil();
         t
     }
-    fn shader(stage: &'static str, container: &[u8], normal: Option<Translated>, quad: Option<Translated>) -> Shader {
+    fn shader(
+        stage: &'static str,
+        container: &[u8],
+        normal: Option<Translated>,
+        quad: Option<Translated>,
+    ) -> Shader {
         let translated = OnceLock::new();
         let _ = translated.set(normal);
         let quad_lock = OnceLock::new();
         let _ = quad_lock.set(quad);
-        Shader { stage, hash: "0123456789abcdef".to_owned(), cull: false, container: container.to_vec(), builder_spilled: OnceLock::new(), translated, compile_started: Default::default(), unreplaced: OnceLock::new(), quad: quad_lock }
+        Shader {
+            stage,
+            hash: "0123456789abcdef".to_owned(),
+            cull: false,
+            container: container.to_vec(),
+            builder_spilled: OnceLock::new(),
+            translated,
+            compile_started: Default::default(),
+            unreplaced: OnceLock::new(),
+            quad: quad_lock,
+        }
     }
     fn rebalance(t: &Translated) {
         if let Some(bytes) = t.dxil.lock().unwrap().take() {
@@ -1432,7 +1574,17 @@ mod shed_tests {
     #[test]
     fn store_dxil_moves_host_dxil_into_sheddable_slot() {
         let _fixture = DXIL_FIXTURES.lock().unwrap_or_else(|e| e.into_inner());
-        let mut t = Translated { host: host_shader(vec![1, 2, 3, 4]), used: Vec::new(), stores: false, stores_by_address: false, stores_images: false, threads: None, replaced: false, dxil: Mutex::new(None), plan: OnceLock::new() };
+        let mut t = Translated {
+            host: host_shader(vec![1, 2, 3, 4]),
+            used: Vec::new(),
+            stores: false,
+            stores_by_address: false,
+            stores_images: false,
+            threads: None,
+            replaced: false,
+            dxil: Mutex::new(None),
+            plan: OnceLock::new(),
+        };
         let before = kept();
         t.store_dxil();
         assert!(t.host.dxil.is_empty());
@@ -1445,39 +1597,84 @@ mod shed_tests {
     #[test]
     fn shed_and_reload_round_trip_normal_and_quad_masked() {
         let _fixture = DXIL_FIXTURES.lock().unwrap_or_else(|e| e.into_inner());
-        let s = shader("pixel", b"fake-container-normal", Some(translated(vec![1, 2, 3, 4], false)), None);
+        let s = shader(
+            "pixel",
+            b"fake-container-normal",
+            Some(translated(vec![1, 2, 3, 4], false)),
+            None,
+        );
         let reload = |_: &[u8], quad: bool| {
             assert!(!quad);
             Some(Arc::from(&[1u8, 2, 3, 4][..]))
         };
         assert_eq!(s.shed_dxil_if_safe_with(false, true, &reload), Some(4));
-        assert_eq!(s.container, b"fake-container-normal".to_vec(), "container must never be shed");
+        assert_eq!(
+            s.container,
+            b"fake-container-normal".to_vec(),
+            "container must never be shed"
+        );
         assert!(s.translated().unwrap().dxil.lock().unwrap().is_none());
-        assert_eq!(s.dxil_bytes_with(false, false, &reload).as_deref(), Some(&[1u8, 2, 3, 4][..]));
-        assert!(s.translated().unwrap().dxil.lock().unwrap().is_none(), "reload must not re-pin");
-        let q = shader("pixel", b"fake-container-quad", None, Some(translated(vec![5, 6, 7], false)));
+        assert_eq!(
+            s.dxil_bytes_with(false, false, &reload).as_deref(),
+            Some(&[1u8, 2, 3, 4][..])
+        );
+        assert!(
+            s.translated().unwrap().dxil.lock().unwrap().is_none(),
+            "reload must not re-pin"
+        );
+        let q = shader(
+            "pixel",
+            b"fake-container-quad",
+            None,
+            Some(translated(vec![5, 6, 7], false)),
+        );
         let reload_q = |_: &[u8], quad: bool| {
             assert!(quad);
             Some(Arc::from(&[5u8, 6, 7][..]))
         };
         assert_eq!(q.shed_dxil_if_safe_with(true, true, &reload_q), Some(3));
-        assert_eq!(q.container, b"fake-container-quad".to_vec(), "container must never be shed");
-        assert_eq!(q.dxil_bytes_with(true, false, &reload_q).as_deref(), Some(&[5u8, 6, 7][..]));
-        assert!(q.quad_translated().unwrap().dxil.lock().unwrap().is_none(), "reload must not re-pin");
+        assert_eq!(
+            q.container,
+            b"fake-container-quad".to_vec(),
+            "container must never be shed"
+        );
+        assert_eq!(
+            q.dxil_bytes_with(true, false, &reload_q).as_deref(),
+            Some(&[5u8, 6, 7][..])
+        );
+        assert!(
+            q.quad_translated().unwrap().dxil.lock().unwrap().is_none(),
+            "reload must not re-pin"
+        );
     }
     #[test]
     fn shed_dxil_opt_out_replaced_and_unpersisted_are_not_shed() {
         let _fixture = DXIL_FIXTURES.lock().unwrap_or_else(|e| e.into_inner());
         let reload = |_: &[u8], _: bool| Some(Arc::from(&[1u8, 2][..]));
-        let s = shader("pixel", b"fake-container-optout", Some(translated(vec![1, 2], false)), None);
+        let s = shader(
+            "pixel",
+            b"fake-container-optout",
+            Some(translated(vec![1, 2], false)),
+            None,
+        );
         assert_eq!(s.shed_dxil_if_safe_with(false, false, &reload), None);
         assert!(s.translated().unwrap().dxil.lock().unwrap().is_some());
         rebalance(s.translated().unwrap());
-        let r = shader("pixel", b"fake-container-replaced", Some(translated(vec![1, 2], true)), None);
+        let r = shader(
+            "pixel",
+            b"fake-container-replaced",
+            Some(translated(vec![1, 2], true)),
+            None,
+        );
         assert_eq!(r.shed_dxil_if_safe_with(false, true, &reload), None);
         assert!(r.translated().unwrap().dxil.lock().unwrap().is_some());
         rebalance(r.translated().unwrap());
-        let u = shader("pixel", b"fake-container-unpersisted", Some(translated(vec![9, 9], false)), None);
+        let u = shader(
+            "pixel",
+            b"fake-container-unpersisted",
+            Some(translated(vec![9, 9], false)),
+            None,
+        );
         assert_eq!(u.shed_dxil_if_safe_with(false, true, &reload), None);
         assert!(u.translated().unwrap().dxil.lock().unwrap().is_some());
         rebalance(u.translated().unwrap());

@@ -168,7 +168,10 @@ unsafe fn read_in_place(dst: *mut u8, src: *const u8, len: usize) -> u32 {
         1 => false,
         _ => {
             let has = std::arch::is_x86_feature_detected!("avx2");
-            HAS_AVX2.store(if has { 2 } else { 1 }, std::sync::atomic::Ordering::Relaxed);
+            HAS_AVX2.store(
+                if has { 2 } else { 1 },
+                std::sync::atomic::Ordering::Relaxed,
+            );
             has
         }
     };
@@ -182,9 +185,12 @@ unsafe fn read_in_place(dst: *mut u8, src: *const u8, len: usize) -> u32 {
 
 #[cfg(target_arch = "x86_64")]
 fn install() {
-    use windows_sys::Win32::Foundation::{EXCEPTION_ACCESS_VIOLATION, EXCEPTION_IN_PAGE_ERROR, NTSTATUS};
+    use windows_sys::Win32::Foundation::{
+        EXCEPTION_ACCESS_VIOLATION, EXCEPTION_IN_PAGE_ERROR, NTSTATUS,
+    };
     use windows_sys::Win32::System::Diagnostics::Debug::{
-        AddVectoredExceptionHandler, EXCEPTION_CONTINUE_EXECUTION, EXCEPTION_CONTINUE_SEARCH, EXCEPTION_POINTERS,
+        AddVectoredExceptionHandler, EXCEPTION_CONTINUE_EXECUTION, EXCEPTION_CONTINUE_SEARCH,
+        EXCEPTION_POINTERS,
     };
     unsafe extern "system" fn on_fault(info: *mut EXCEPTION_POINTERS) -> i32 {
         // SAFETY: the system passes the exception being dispatched and the
@@ -192,7 +198,9 @@ fn install() {
         unsafe {
             let r = &*(*info).ExceptionRecord;
             let code = r.ExceptionCode;
-            if code != EXCEPTION_ACCESS_VIOLATION as NTSTATUS && code != EXCEPTION_IN_PAGE_ERROR as NTSTATUS {
+            if code != EXCEPTION_ACCESS_VIOLATION as NTSTATUS
+                && code != EXCEPTION_IN_PAGE_ERROR as NTSTATUS
+            {
                 return EXCEPTION_CONTINUE_SEARCH;
             }
             let context = &mut *(*info).ContextRecord;
@@ -313,7 +321,8 @@ pub(crate) fn step_read(how: u8) {
 /// (steps, bytes).
 #[cfg(feature = "diagnostics")]
 static STEPS: [[[std::sync::atomic::AtomicU64; 2]; how::N]; crate::host::StepFrom::N] =
-    [const { [const { [const { std::sync::atomic::AtomicU64::new(0) }; 2] }; how::N] }; crate::host::StepFrom::N];
+    [const { [const { [const { std::sync::atomic::AtomicU64::new(0) }; 2] }; how::N] };
+        crate::host::StepFrom::N];
 
 /// Diagnostics: counts a step of `from` of `len` bytes that went `how`.
 #[cfg(feature = "diagnostics")]
@@ -332,7 +341,12 @@ pub(crate) fn steps_line(frames: f64) {
     for from in crate::host::StepFrom::ALL {
         let r: Vec<[f64; 2]> = STEPS[from as usize]
             .iter()
-            .map(|r| [r[0].swap(0, Relaxed) as f64 / frames, r[1].swap(0, Relaxed) as f64 / 1e6 / frames])
+            .map(|r| {
+                [
+                    r[0].swap(0, Relaxed) as f64 / frames,
+                    r[1].swap(0, Relaxed) as f64 / 1e6 / frames,
+                ]
+            })
             .collect();
         let (steps, mb) = r.iter().fold((0.0, 0.0), |(n, b), r| (n + r[0], b + r[1]));
         if steps == 0.0 {

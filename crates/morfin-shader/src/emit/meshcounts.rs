@@ -13,7 +13,9 @@
 
 use super::super::bitcode::{Attr, Bin, Cast, Term, V, pred};
 use super::super::meshexact::{self, MeshExact, Shape};
-use super::super::shader::{MESH_REPORT_BUCKETS, MESH_REPORT_DWORDS, flags, mesh_report_cell as cell};
+use super::super::shader::{
+    MESH_REPORT_BUCKETS, MESH_REPORT_DWORDS, flags, mesh_report_cell as cell,
+};
 use super::{Lower, Lowered, Parts, Why};
 
 impl Lower<'_> {
@@ -59,7 +61,9 @@ impl Lower<'_> {
     /// own counts, clamped to the declared maxima, and what the mode does
     /// with them.
     pub(super) fn mesh_counts_at(&mut self) -> Result<(), Why> {
-        let Some(plan) = self.mesh_plan else { return Ok(()) };
+        let Some(plan) = self.mesh_plan else {
+            return Ok(());
+        };
         let mesh = self.s.mesh.ok_or("mesh counts outside a mesh program")?;
         let counts = match (self.i32_of(plan.vertices), self.i32_of(plan.primitives)) {
             (Ok(v), Ok(p)) => Some((v, p)),
@@ -72,9 +76,13 @@ impl Lower<'_> {
             self.mesh_class = Some("count value missing");
             if self.mesh_mode == MeshExact::Live {
                 let void = self.s.t.void;
-                let (v, p) = (self.s.m.i32(mesh.max_vertices), self.s.m.i32(mesh.max_primitives));
+                let (v, p) = (
+                    self.s.m.i32(mesh.max_vertices),
+                    self.s.m.i32(mesh.max_primitives),
+                );
                 let c = self.cur;
-                self.s.op(c, "setMeshOutputCounts", Attr::NoUnwind, void, 168, &[v, p]);
+                self.s
+                    .op(c, "setMeshOutputCounts", Attr::NoUnwind, void, 168, &[v, p]);
                 self.mesh_counted(c);
                 self.mesh_pre_cull(mesh, p, false);
             } else if self.mesh_mode.counts() {
@@ -83,7 +91,10 @@ impl Lower<'_> {
             return Ok(());
         };
         let c = self.cur;
-        let (mv, mp) = (self.s.m.i32(mesh.max_vertices), self.s.m.i32(mesh.max_primitives));
+        let (mv, mp) = (
+            self.s.m.i32(mesh.max_vertices),
+            self.s.m.i32(mesh.max_primitives),
+        );
         let v_in = self.s.m.cmp(c, pred::IULT, vr, mv);
         let v = self.s.m.select(c, v_in, vr, mv);
         let p_in = self.s.m.cmp(c, pred::IULT, pr, mp);
@@ -92,7 +103,8 @@ impl Lower<'_> {
         match self.mesh_mode {
             MeshExact::Live => {
                 let void = self.s.t.void;
-                self.s.op(c, "setMeshOutputCounts", Attr::NoUnwind, void, 168, &[v, p]);
+                self.s
+                    .op(c, "setMeshOutputCounts", Attr::NoUnwind, void, 168, &[v, p]);
                 self.mesh_counted(c);
                 // the culls of the primitives below the count, before any lane exports its own
                 self.mesh_pre_cull(mesh, p, true);
@@ -121,9 +133,15 @@ impl Lower<'_> {
                 if verify {
                     // the counts the same in every lane of each host wave
                     let (c, i1t) = (self.cur, self.s.t.i1);
-                    let ev = self.s.op(c, "waveActiveAllEqual.i32", Attr::NoUnwind, i1t, 115, &[vr]);
-                    let ep = self.s.op(c, "waveActiveAllEqual.i32", Attr::NoUnwind, i1t, 115, &[pr]);
-                    let fl = self.s.op(c, "waveIsFirstLane", Attr::NoUnwind, i1t, 110, &[]);
+                    let ev =
+                        self.s
+                            .op(c, "waveActiveAllEqual.i32", Attr::NoUnwind, i1t, 115, &[vr]);
+                    let ep =
+                        self.s
+                            .op(c, "waveActiveAllEqual.i32", Attr::NoUnwind, i1t, 115, &[pr]);
+                    let fl = self
+                        .s
+                        .op(c, "waveIsFirstLane", Attr::NoUnwind, i1t, 110, &[]);
                     self.s.flags |= flags::WAVE_OPS;
                     let t = self.s.m.bool(true);
                     let eq = self.s.m.bin(c, Bin::And, ev, ep);
@@ -148,7 +166,9 @@ impl Lower<'_> {
     /// Verify, at a lane's position export (inside its guard): counted if
     /// the lane is at or past the vertex count.
     pub(super) fn mesh_check_vertex(&mut self, flat: V) {
-        let Some((v, _)) = self.mesh_counts else { return };
+        let Some((v, _)) = self.mesh_counts else {
+            return;
+        };
         if self.mesh_mode != MeshExact::Verify {
             return;
         }
@@ -162,7 +182,9 @@ impl Lower<'_> {
     /// where such a primitive or one of a lane at or past the primitive
     /// count is not culled. The cull to use.
     pub(super) fn mesh_check_primitive(&mut self, flat: V, culled: V, indices: [V; 3]) -> V {
-        let Some((v, p)) = self.mesh_counts else { return culled };
+        let Some((v, p)) = self.mesh_counts else {
+            return culled;
+        };
         if !matches!(self.mesh_mode, MeshExact::Live | MeshExact::Verify) {
             return culled;
         }
@@ -212,7 +234,14 @@ impl Lower<'_> {
         let off = self.s.m.i32(cell * 4);
         let at = self.s.m.bin(c, Bin::Add, base, off);
         let (add, iu) = (self.s.m.i32(0), self.s.m.undef(i32t));
-        self.s.op(c, "atomicBinOp.i32", Attr::NoUnwind, i32t, 78, &[h, add, at, iu, iu, value]);
+        self.s.op(
+            c,
+            "atomicBinOp.i32",
+            Attr::NoUnwind,
+            i32t,
+            78,
+            &[h, add, at, iu, iu, value],
+        );
     }
 
     /// Adds 1 to cell `cell` where `cond` holds.
@@ -264,7 +293,9 @@ pub(super) fn settled(parts: &Parts, l: &Lowered) {
     let Some(mine) = &l.mesh_shape else { return };
     let other = meshexact::with_mode(MeshExact::Live, || super::lower(parts));
     let same = match other {
-        Ok(o) => o.mesh_class == Some("exact") && o.mesh_shape.as_ref().is_some_and(|s| alike(mine, s)),
+        Ok(o) => {
+            o.mesh_class == Some("exact") && o.mesh_shape.as_ref().is_some_and(|s| alike(mine, s))
+        }
         Err(_) => false,
     };
     meshexact::tally_shape(same, crate::emit::by_hash::current_hash());

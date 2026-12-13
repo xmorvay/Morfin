@@ -154,11 +154,18 @@ extern "system" fn open_file(_: Factory, path: *const u16, iid: *const Guid, out
         tracing::warn!(archive = basename(&name), %error, "dstorage: opening a file failed");
         return from_win32(&error);
     }
-    tracing::debug!(archive = basename(&name), iid = iid_text(iid), "dstorage: file opened");
+    tracing::debug!(
+        archive = basename(&name),
+        iid = iid_text(iid),
+        "dstorage: file opened"
+    );
     // SAFETY: a handle we just opened and nobody else owns.
     let file = unsafe { std::fs::File::from_raw_handle(handle) };
     let id = store::FileId::of(&name, &file);
-    let file = Instance::create(Object::new("dstorage file", &FILE_VTABLE), File::new(file, id));
+    let file = Instance::create(
+        Object::new("dstorage file", &FILE_VTABLE),
+        File::new(file, id),
+    );
     put(out, file)
 }
 
@@ -310,7 +317,8 @@ impl File {
         use windows_sys::Win32::Storage::FileSystem::{FILE_SHARE_READ, ReOpenFile};
         const GENERIC_READ: u32 = 0x8000_0000;
         // SAFETY: `self.file` is an open handle; the reopened handle is owned by us.
-        let handle = unsafe { ReOpenFile(self.file.as_raw_handle(), GENERIC_READ, FILE_SHARE_READ, 0) };
+        let handle =
+            unsafe { ReOpenFile(self.file.as_raw_handle(), GENERIC_READ, FILE_SHARE_READ, 0) };
         if handle.is_null() || handle == INVALID_HANDLE_VALUE {
             if !self.no_readers.swap(true, Ordering::Relaxed) {
                 tracing::debug!(error = %std::io::Error::last_os_error(), "dstorage: ReOpenFile failed; using shared handle");
@@ -610,7 +618,10 @@ fn work(scheduler: &'static Scheduler) {
     let mut lanes = scheduler.lock();
     loop {
         let Some(mut job) = lanes.start() else {
-            lanes = scheduler.work.wait(lanes).unwrap_or_else(|e| e.into_inner());
+            lanes = scheduler
+                .work
+                .wait(lanes)
+                .unwrap_or_else(|e| e.into_inner());
             continue;
         };
         drop(lanes);
@@ -821,7 +832,11 @@ impl Lane {
     fn flush(&mut self) {
         while let Some(&(seq, _)) = self.statuses.front() {
             let waiting = self.reads.front().map(|r| r.0);
-            if waiting.into_iter().chain(self.running.first_key_value().map(|r| *r.0)).any(|s| s < seq) {
+            if waiting
+                .into_iter()
+                .chain(self.running.first_key_value().map(|r| *r.0))
+                .any(|s| s < seq)
+            {
                 return;
             }
             let Some((_, status)) = self.statuses.pop_front() else {
@@ -930,7 +945,8 @@ impl Request {
     /// The range of title memory the read writes, if it names it by address
     /// (not with `PAGE_DESTINATION`).
     fn address_destination(&self) -> Option<(usize, usize)> {
-        (self.options & PAGE_DESTINATION == 0).then_some((self.destination as usize, self.destination_size as usize))
+        (self.options & PAGE_DESTINATION == 0)
+            .then_some((self.destination as usize, self.destination_size as usize))
     }
 
     /// Our file object for a file-backed request (`None` for memory sources,
@@ -989,10 +1005,14 @@ pub fn destination_in_flight(at: usize, len: usize) -> bool {
         return false;
     };
     let end = at.saturating_add(len.max(1));
-    let meets = |d: Option<(usize, usize)>| d.is_some_and(|(a, n)| a < end && at < a.saturating_add(n.max(1)));
+    let meets = |d: Option<(usize, usize)>| {
+        d.is_some_and(|(a, n)| a < end && at < a.saturating_add(n.max(1)))
+    };
     let lanes = scheduler.lock();
     lanes.lanes.values().any(|l| {
-        l.unsubmitted.iter().any(|c| matches!(c, Command::Read(r, _) if meets(r.address_destination())))
+        l.unsubmitted
+            .iter()
+            .any(|c| matches!(c, Command::Read(r, _) if meets(r.address_destination())))
             || l.reads.iter().any(|r| meets(r.1.address_destination()))
             || l.running.values().any(|&d| meets(d))
     })
@@ -1022,7 +1042,6 @@ enum Command {
     Read(QueuedRequest, Option<Destination>),
     Status(Status),
 }
-
 
 /// A status entry to write, holding a reference on its array.
 struct Status {
@@ -1262,11 +1281,17 @@ fn execute(request: &Request, into: Option<&Destination>) -> Result<Served, HRES
         })?;
         return Ok(Served::Decoded);
     }
-    let tables = if bc != 0 { Some(bcpack_tables()?) } else { None };
+    let tables = if bc != 0 {
+        Some(bcpack_tables()?)
+    } else {
+        None
+    };
     // The store: a BCPack request from a file it holds is written from
     // there, through the same destination path as a decode.
     let wanted = store::wanted(request, file_id(request));
-    let stored = wanted.as_ref().and_then(|w| stats::timed(Phase::Store, || w.get()));
+    let stored = wanted
+        .as_ref()
+        .and_then(|w| stats::timed(Phase::Store, || w.get()));
     if let (Some(wanted), Some(stored)) = (&wanted, stored) {
         let bytes = stored.bytes();
         if store::check() {
@@ -1337,15 +1362,22 @@ fn unpacked_source(request: &Request, bc: u8) -> Result<Cow<'static, [u8]>, HRES
 
 /// The last stage into `out` (the destination's size): BCPack with
 /// `tables`, else zlib. Returns the bytes it produced.
-fn unpack(request: &Request, bc: u8, tables: Option<&Tables>, source: &[u8], out: &mut [u8]) -> Result<usize, HRESULT> {
+fn unpack(
+    request: &Request,
+    bc: u8,
+    tables: Option<&Tables>,
+    source: &[u8],
+    out: &mut [u8],
+) -> Result<usize, HRESULT> {
     match tables {
         Some(tables) => stats::timed(Phase::Unpack, || bcpack::decode(bc, source, out, tables))
             .map(|()| out.len())
             .map_err(|e| fail(request, INVALID_DATA, &e.to_string())),
         None => inflate(source, out).or_else(|hr| {
             // A failed recovery must not replace the original decoder HRESULT.
-            inflate_cache::recover(request, source, out)
-                .map_err(|why| fail_with_read(request, hr, &format!("zlib ({why})"), Some(source.len())))
+            inflate_cache::recover(request, source, out).map_err(|why| {
+                fail_with_read(request, hr, &format!("zlib ({why})"), Some(source.len()))
+            })
         }),
     }
 }
@@ -1442,7 +1474,9 @@ fn inflate_zlib(source: &[u8], out: &mut [u8]) -> Result<usize, &'static str> {
             other => {
                 tracing::debug!(?other, "dstorage: zlib stream");
                 Err(state.error_message().unwrap_or(match other {
-                    Ok(zlib_rs::Status::BufError) => "incomplete stream or insufficient output space",
+                    Ok(zlib_rs::Status::BufError) => {
+                        "incomplete stream or insufficient output space"
+                    }
                     Ok(zlib_rs::Status::StreamEnd) => "output exceeds destination",
                     Err(error) => error.as_str(),
                     _ => "zlib stream did not end",
@@ -1492,7 +1526,9 @@ fn read_file_bytes(request: &Request) -> Result<Vec<u8>, HRESULT> {
         None => state
             .file
             .metadata()
-            .map_err(|error| fail_with_read(request, from_win32(&error), "querying file length", Some(0)))?
+            .map_err(|error| {
+                fail_with_read(request, from_win32(&error), "querying file length", Some(0))
+            })?
             .len(),
     };
     if request
@@ -1500,7 +1536,12 @@ fn read_file_bytes(request: &Request) -> Result<Vec<u8>, HRESULT> {
         .checked_add(u64::from(request.source_size))
         .is_none_or(|end| end > file_len)
     {
-        return Err(fail_with_read(request, END_OF_FILE, "source range past EOF", Some(0)));
+        return Err(fail_with_read(
+            request,
+            END_OF_FILE,
+            "source range past EOF",
+            Some(0),
+        ));
     }
     let mut bytes = Vec::new();
     bytes
@@ -1533,7 +1574,9 @@ fn read_into(request: &Request, out: &mut [u8]) -> Result<(), HRESULT> {
 fn read_from(request: &Request, out: &mut [u8]) -> Result<(), HRESULT> {
     if request.options & MEMORY_SOURCE != 0 {
         // SAFETY: the title's source holds `out.len()` bytes until completion.
-        out.copy_from_slice(unsafe { std::slice::from_raw_parts(request.source.cast(), out.len()) });
+        out.copy_from_slice(unsafe {
+            std::slice::from_raw_parts(request.source.cast(), out.len())
+        });
         return Ok(());
     }
     // SAFETY: a file object we created; the title keeps it open.
@@ -1542,7 +1585,11 @@ fn read_from(request: &Request, out: &mut [u8]) -> Result<(), HRESULT> {
     let file = owned.as_ref().unwrap_or(&entry.file);
     let result = read_exact_at(file, out, request.offset);
     if let Some(reader) = owned {
-        entry.readers.lock().unwrap_or_else(|e| e.into_inner()).push(reader);
+        entry
+            .readers
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(reader);
     }
     result.map_err(|(done, hr)| fail_with_read(request, hr, "reading the source", Some(done)))
 }
@@ -1550,7 +1597,11 @@ fn read_from(request: &Request, out: &mut [u8]) -> Result<(), HRESULT> {
 /// The range has already been checked against the file length. Report the
 /// actual prefix read on error, never the size of the allocated buffer.
 #[inline]
-fn read_exact_at(file: &std::fs::File, out: &mut [u8], offset: u64) -> Result<(), (usize, HRESULT)> {
+fn read_exact_at(
+    file: &std::fs::File,
+    out: &mut [u8],
+    offset: u64,
+) -> Result<(), (usize, HRESULT)> {
     let mut done = 0;
     while done < out.len() {
         match file.seek_read(&mut out[done..], offset + done as u64) {
@@ -1584,7 +1635,8 @@ fn into_destination(
             // bytes, at least `len`, and the request's hold keeps them until
             // it has run.
             let whole = request.destination_size as usize;
-            let out = unsafe { std::slice::from_raw_parts_mut(request.destination.cast::<u8>(), whole) };
+            let out =
+                unsafe { std::slice::from_raw_parts_mut(request.destination.cast::<u8>(), whole) };
             let written = fill(&mut out[..len])?;
             // Every byte of the destination is written: those the request
             // does not bring are zeros. The buffer's bytes are not zeroed
@@ -1727,7 +1779,10 @@ mod queue_tests {
             .get_mut(&id)
             .unwrap()
             .unsubmitted
-            .push(Command::Read(QueuedRequest::new(test_req(source_size, ZLIB)), None));
+            .push(Command::Read(
+                QueuedRequest::new(test_req(source_size, ZLIB)),
+                None,
+            ));
         lanes.submit(id);
     }
 
@@ -1894,7 +1949,8 @@ mod queue_tests {
 
     #[test]
     fn short_reread_counts_only_the_prefix_and_preserves_the_decode_error() {
-        let path = std::env::temp_dir().join(format!("morfin-dstorage-retry-{}.rpf", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("morfin-dstorage-retry-{}.rpf", std::process::id()));
         std::fs::write(&path, b"hello").unwrap();
         let handle = std::fs::File::open(&path).unwrap();
         let mut bytes = [0xa5; 4];
@@ -1904,7 +1960,10 @@ mod queue_tests {
         assert_eq!(basename(name), "TEST.RPF");
         let id = store::FileId::of(name, &handle).unwrap();
         assert_eq!(id.basename(), Some("test.rpf"));
-        let file = Instance::create(Object::new("dstorage file", &FILE_VTABLE), File::new(handle, Some(id)));
+        let file = Instance::create(
+            Object::new("dstorage file", &FILE_VTABLE),
+            File::new(handle, Some(id)),
+        );
         let request = Request {
             source: file.cast_const(),
             offset: 2,
@@ -1912,7 +1971,10 @@ mod queue_tests {
             ..test_req(4, ZLIB)
         };
         let mut out = vec![0xa5; 65536];
-        assert_eq!(unpack(&request, 0, None, b"bad!", &mut out), Err(INVALID_DATA));
+        assert_eq!(
+            unpack(&request, 0, None, b"bad!", &mut out),
+            Err(INVALID_DATA)
+        );
         assert!(out.iter().all(|&b| b == 0xa5));
         release::<File>(file.cast());
         std::fs::remove_file(path).unwrap();
@@ -1922,7 +1984,8 @@ mod queue_tests {
     /// `END_OF_FILE` before the request's size is allocated.
     #[test]
     fn a_past_eof_file_read_fails_without_allocating_source_size() {
-        let path = std::env::temp_dir().join(format!("morfin-dstorage-eof-{}.bin", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("morfin-dstorage-eof-{}.bin", std::process::id()));
         std::fs::write(&path, b"hello").unwrap();
         let state = File::new(std::fs::File::open(&path).unwrap(), None);
         let file = Instance::create(Object::new("dstorage file", &FILE_VTABLE), state);
@@ -1941,13 +2004,25 @@ mod queue_tests {
             destination_size: 4,
             ..request
         };
-        assert!(matches!(execute(&overflow, Some(&Destination::Title)), Err(END_OF_FILE)));
+        assert!(matches!(
+            execute(&overflow, Some(&Destination::Title)),
+            Err(END_OF_FILE)
+        ));
         assert_eq!(out, [0xa5; 4]);
-        let empty = Request { source_size: 0, ..overflow };
+        let empty = Request {
+            source_size: 0,
+            ..overflow
+        };
         assert!(read_file_bytes(&empty).unwrap().is_empty());
         // A range that fits is still read, and its bytes still come back.
-        let in_range = Request { offset: 1, ..overflow };
-        assert!(matches!(execute(&in_range, Some(&Destination::Title)), Ok(Served::Plain)));
+        let in_range = Request {
+            offset: 1,
+            ..overflow
+        };
+        assert!(matches!(
+            execute(&in_range, Some(&Destination::Title)),
+            Ok(Served::Plain)
+        ));
         assert_eq!(&out, b"ello");
         release::<File>(file.cast());
         std::fs::remove_file(&path).unwrap();

@@ -35,7 +35,11 @@ impl Kinds {
     pub(super) fn of(map: &Map) -> Kinds {
         Kinds {
             oct24: map.normals_kind == Normals::Oct24,
-            rough_channel: if map.roughness == Roughness::Packed { 3 } else { 0 },
+            rough_channel: if map.roughness == Roughness::Packed {
+                3
+            } else {
+                0
+            },
             gloss: matches!(map.roughness, Roughness::Gloss(_)),
             specular: match map.specular_kind {
                 Specular::Albedo => 0,
@@ -183,8 +187,12 @@ unsafe impl Sync for Made {}
 impl Made {
     fn new(device: &ID3D12Device, kinds: Kinds) -> Result<Made, String> {
         let source = format!("{}{SOURCE}", kinds.defines());
-        let code = crate::host::compile(&source, windows::core::s!("main"), windows::core::s!("cs_5_1"))
-            .map_err(|e| format!("HLSL compile: {e}"))?;
+        let code = crate::host::compile(
+            &source,
+            windows::core::s!("main"),
+            windows::core::s!("cs_5_1"),
+        )
+        .map_err(|e| format!("HLSL compile: {e}"))?;
         // SAFETY: valid compiled DXBC blob containing `[RootSignature(RS)]`.
         unsafe {
             let root: ID3D12RootSignature = device
@@ -193,7 +201,10 @@ impl Made {
             let pso: ID3D12PipelineState = device
                 .CreateComputePipelineState(&D3D12_COMPUTE_PIPELINE_STATE_DESC {
                     pRootSignature: std::mem::transmute_copy(&root),
-                    CS: D3D12_SHADER_BYTECODE { pShaderBytecode: code.as_ptr().cast(), BytecodeLength: code.len() },
+                    CS: D3D12_SHADER_BYTECODE {
+                        pShaderBytecode: code.as_ptr().cast(),
+                        BytecodeLength: code.len(),
+                    },
                     ..Default::default()
                 })
                 .map_err(|e| format!("CreateComputePipelineState: {e}"))?;
@@ -227,7 +238,11 @@ pub(super) struct Input<'a> {
 pub(super) fn view_format(input: &Input<'_>) -> DXGI_FORMAT {
     // SAFETY: live D3D12 resource.
     let own = unsafe { input.texture.GetDesc() }.Format;
-    if super::typeless(own.0 as u32) { DXGI_FORMAT(input.view_format as i32) } else { own }
+    if super::typeless(own.0 as u32) {
+        DXGI_FORMAT(input.view_format as i32)
+    } else {
+        own
+    }
 }
 
 /// The views of one conversion: the six inputs' and the five outputs'.
@@ -253,14 +268,20 @@ struct Ring<H> {
 
 impl<H> Ring<H> {
     fn new(heap: H, slots: usize) -> Ring<H> {
-        Ring { heap, tokens: (0..slots).map(|_| Arc::new(())).collect(), next: 0 }
+        Ring {
+            heap,
+            tokens: (0..slots).map(|_| Arc::new(())).collect(),
+            next: 0,
+        }
     }
 
     /// The next slot no list holds, in turn from the one after the last
     /// taken, with its token.
     fn take(&mut self) -> Option<(usize, Arc<()>)> {
         let len = self.tokens.len();
-        let slot = (0..len).map(|i| (self.next + i) % len).find(|&s| Arc::strong_count(&self.tokens[s]) == 1)?;
+        let slot = (0..len)
+            .map(|i| (self.next + i) % len)
+            .find(|&s| Arc::strong_count(&self.tokens[s]) == 1)?;
         // The list's release of the token (after its run) before our
         // writes to the slot's views.
         std::sync::atomic::fence(std::sync::atomic::Ordering::Acquire);
@@ -306,7 +327,10 @@ struct HeldRing(Option<Ring<ID3D12DescriptorHeap>>);
 unsafe impl Send for HeldRing {}
 static RING: Mutex<HeldRing> = Mutex::new(HeldRing(None));
 
-fn view_heap(device: &ID3D12Device, descriptors: u32) -> windows::core::Result<ID3D12DescriptorHeap> {
+fn view_heap(
+    device: &ID3D12Device,
+    descriptors: u32,
+) -> windows::core::Result<ID3D12DescriptorHeap> {
     // SAFETY: plain creation of a shader-visible heap.
     unsafe {
         device.CreateDescriptorHeap(&D3D12_DESCRIPTOR_HEAP_DESC {
@@ -320,7 +344,10 @@ fn view_heap(device: &ID3D12Device, descriptors: u32) -> windows::core::Result<I
 
 /// The heap and slot this conversion writes its views to: a slot of the
 /// ring, held by `list` until it has run.
-fn views_slot(list: &HostList, device: &ID3D12Device) -> windows::core::Result<(ID3D12DescriptorHeap, usize)> {
+fn views_slot(
+    list: &HostList,
+    device: &ID3D12Device,
+) -> windows::core::Result<(ID3D12DescriptorHeap, usize)> {
     let mut ring = RING.lock().unwrap_or_else(|e| e.into_inner());
     let mut grown = None;
     let taken = ring_slot(&mut ring.0, |slots| {
@@ -328,7 +355,11 @@ fn views_slot(list: &HostList, device: &ID3D12Device) -> windows::core::Result<(
         view_heap(device, ring_descriptors(slots))
     })?;
     if let Some(slots) = grown {
-        tracing::info!(slots, "Ray Reconstruction: a ring of {} guide views made", ring_descriptors(slots));
+        tracing::info!(
+            slots,
+            "Ray Reconstruction: a ring of {} guide views made",
+            ring_descriptors(slots)
+        );
     }
     if let Some((heap, slot, token)) = taken {
         list.hold(Box::new(token));
@@ -336,7 +367,9 @@ fn views_slot(list: &HostList, device: &ID3D12Device) -> windows::core::Result<(
     }
     static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if !SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
-        tracing::warn!("Ray Reconstruction: all {RING_MOST} guide view slots are held by lists; a heap of their own (said once)");
+        tracing::warn!(
+            "Ray Reconstruction: all {RING_MOST} guide view slots are held by lists; a heap of their own (said once)"
+        );
     }
     Ok((view_heap(device, VIEWS)?, 0))
 }
@@ -394,8 +427,17 @@ fn fill<T: Clone, E>(
     let t = match held.take().filter(|t| t.size == size) {
         Some(t) => held.insert(t),
         None => {
-            let guides = [make(Guide::Albedo)?, make(Guide::Specular)?, make(Guide::Normals)?];
-            held.insert(Targets { size, guides, hit: None, reactive: None })
+            let guides = [
+                make(Guide::Albedo)?,
+                make(Guide::Specular)?,
+                make(Guide::Normals)?,
+            ];
+            held.insert(Targets {
+                size,
+                guides,
+                hit: None,
+                reactive: None,
+            })
         }
     };
     if want[0] && t.hit.is_none() {
@@ -436,7 +478,11 @@ const DEFAULT_HEAP: D3D12_HEAP_PROPERTIES = D3D12_HEAP_PROPERTIES {
 };
 
 /// A guide texture, counted in the memory account until it is destroyed.
-fn create_texture(device: &ID3D12Device, size: [u32; 2], format: DXGI_FORMAT) -> windows::core::Result<ID3D12Resource> {
+fn create_texture(
+    device: &ID3D12Device,
+    size: [u32; 2],
+    format: DXGI_FORMAT,
+) -> windows::core::Result<ID3D12Resource> {
     let mut texture: Option<ID3D12Resource> = None;
     // SAFETY: committed texture created in `D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE` (`LAYOUT_SHADER_RESOURCE`).
     unsafe {
@@ -450,7 +496,10 @@ fn create_texture(device: &ID3D12Device, size: [u32; 2], format: DXGI_FORMAT) ->
                 DepthOrArraySize: 1,
                 MipLevels: 1,
                 Format: format,
-                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                SampleDesc: DXGI_SAMPLE_DESC {
+                    Count: 1,
+                    Quality: 0,
+                },
                 Flags: D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
                 ..Default::default()
             },
@@ -459,8 +508,13 @@ fn create_texture(device: &ID3D12Device, size: [u32; 2], format: DXGI_FORMAT) ->
             &mut texture,
         )?;
     }
-    let texture = texture.ok_or_else(|| windows::core::Error::from(windows::Win32::Foundation::E_FAIL))?;
-    crate::hostmem::committed(crate::hostmem::Pool::RayReconstruction, &DEFAULT_HEAP, &texture);
+    let texture =
+        texture.ok_or_else(|| windows::core::Error::from(windows::Win32::Foundation::E_FAIL))?;
+    crate::hostmem::committed(
+        crate::hostmem::Pool::RayReconstruction,
+        &DEFAULT_HEAP,
+        &texture,
+    );
     Ok(texture)
 }
 
@@ -473,7 +527,12 @@ fn targets(device: &ID3D12Device, size: [u32; 2], want: [bool; 2]) -> Result<Out
         }
         made
     })
-    .map_err(|e| format!("failed creating {}x{} RR guide textures: {e}", size[0], size[1]))
+    .map_err(|e| {
+        format!(
+            "failed creating {}x{} RR guide textures: {e}",
+            size[0], size[1]
+        )
+    })
 }
 
 /// Writes the conversion's views into slot `slot` of `heap`, a null view
@@ -492,14 +551,22 @@ fn make_views(
         Format: format,
         ViewDimension: D3D12_SRV_DIMENSION_TEXTURE2D,
         Shader4ComponentMapping: D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
-        Anonymous: D3D12_SHADER_RESOURCE_VIEW_DESC_0 { Texture2D: D3D12_TEX2D_SRV { MipLevels: 1, ..Default::default() } },
+        Anonymous: D3D12_SHADER_RESOURCE_VIEW_DESC_0 {
+            Texture2D: D3D12_TEX2D_SRV {
+                MipLevels: 1,
+                ..Default::default()
+            },
+        },
     };
     // SAFETY: views of live resources into a slot no list on the card names ([`Ring`]).
     unsafe {
-        let step = device.GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV) as usize;
+        let step = device.GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)
+            as usize;
         let offset = slot_offset(slot, step);
         let start = heap.GetCPUDescriptorHandleForHeapStart().ptr + offset;
-        let at = |i: usize| D3D12_CPU_DESCRIPTOR_HANDLE { ptr: start + i * step };
+        let at = |i: usize| D3D12_CPU_DESCRIPTOR_HANDLE {
+            ptr: start + i * step,
+        };
         for (i, input) in inputs.iter().enumerate() {
             device.CreateShaderResourceView(input.texture, Some(&srv(view_format(input))), at(i));
         }
@@ -511,24 +578,52 @@ fn make_views(
             let desc = D3D12_UNORDERED_ACCESS_VIEW_DESC {
                 Format: guide.format(),
                 ViewDimension: D3D12_UAV_DIMENSION_TEXTURE2D,
-                Anonymous: D3D12_UNORDERED_ACCESS_VIEW_DESC_0 { Texture2D: D3D12_TEX2D_UAV::default() },
+                Anonymous: D3D12_UNORDERED_ACCESS_VIEW_DESC_0 {
+                    Texture2D: D3D12_TEX2D_UAV::default(),
+                },
             };
             device.CreateUnorderedAccessView(*output, None, Some(&desc), at(6 + i));
         }
-        D3D12_GPU_DESCRIPTOR_HANDLE { ptr: heap.GetGPUDescriptorHandleForHeapStart().ptr + offset as u64 }
+        D3D12_GPU_DESCRIPTOR_HANDLE {
+            ptr: heap.GetGPUDescriptorHandleForHeapStart().ptr + offset as u64,
+        }
     }
 }
 
 /// The outputs in the order of the shader's `u0..u4`.
-const GUIDES: [Guide; 5] = [Guide::Albedo, Guide::Specular, Guide::Normals, Guide::Hit, Guide::Reactive];
+const GUIDES: [Guide; 5] = [
+    Guide::Albedo,
+    Guide::Specular,
+    Guide::Normals,
+    Guide::Hit,
+    Guide::Reactive,
+];
 
 fn constants(render: [u32; 2], view: Option<super::View>, hit: bool, reactive: bool) -> [u32; 16] {
     let camera = view.filter(|v| v.scale[0] > 0.0 && v.scale[1] > 0.0);
     let flags = u32::from(hit) | (u32::from(reactive) << 1);
-    let mut words = [render[0], render[1], NOV.to_bits(), u32::from(camera.is_some()), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, flags];
+    let mut words = [
+        render[0],
+        render[1],
+        NOV.to_bits(),
+        u32::from(camera.is_some()),
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        flags,
+    ];
     if let Some(v) = camera {
         for (row, axis) in v.view_to_world.iter().take(3).enumerate() {
-            words[4 + row * 4..7 + row * 4].copy_from_slice(&[axis[0], axis[1], axis[2]].map(f32::to_bits));
+            words[4 + row * 4..7 + row * 4]
+                .copy_from_slice(&[axis[0], axis[1], axis[2]].map(f32::to_bits));
         }
         (words[7], words[11]) = (v.scale[0].to_bits(), v.scale[1].to_bits());
     }
@@ -536,8 +631,15 @@ fn constants(render: [u32; 2], view: Option<super::View>, hit: bool, reactive: b
 }
 
 /// The barriers around the dispatch, for the outputs made this frame only.
-fn barriers_for(outputs: &[Option<&ID3D12Resource>; 5]) -> (SmallVec<[Texture; 5]>, SmallVec<[Texture; 5]>) {
-    outputs.iter().flatten().map(|t| srv_to_uav_around(t)).map(|[to_uav, to_srv]| (to_uav, to_srv)).unzip()
+fn barriers_for(
+    outputs: &[Option<&ID3D12Resource>; 5],
+) -> (SmallVec<[Texture; 5]>, SmallVec<[Texture; 5]>) {
+    outputs
+        .iter()
+        .flatten()
+        .map(|t| srv_to_uav_around(t))
+        .map(|[to_uav, to_srv]| (to_uav, to_srv))
+        .unzip()
 }
 
 pub(super) fn record(
@@ -554,9 +656,15 @@ pub(super) fn record(
     };
     let made = made(&host.device, kinds)?;
     let outputs = targets(&host.device, render, [hit.is_some(), color.is_some()])?;
-    let present = [Some(&outputs.albedo), Some(&outputs.specular), Some(&outputs.normals), outputs.hit.as_ref(), outputs.reactive.as_ref()];
-    let (heap, slot) =
-        views_slot(list, &host.device).map_err(|e| format!("failed creating RR guide descriptor heap: {e}"))?;
+    let present = [
+        Some(&outputs.albedo),
+        Some(&outputs.specular),
+        Some(&outputs.normals),
+        outputs.hit.as_ref(),
+        outputs.reactive.as_ref(),
+    ];
+    let (heap, slot) = views_slot(list, &host.device)
+        .map_err(|e| format!("failed creating RR guide descriptor heap: {e}"))?;
     let table = make_views(&host.device, &heap, slot, inputs, hit, color, &present);
     let words = constants(render, view, hit.is_some(), color.is_some());
     for tex in present.iter().flatten() {
@@ -572,9 +680,11 @@ pub(super) fn record(
         list.list.SetDescriptorHeaps(&[Some(heap.clone())]);
         list.list.SetComputeRootSignature(&made.root);
         list.list.SetPipelineState(&made.pso);
-        list.list.SetComputeRoot32BitConstants(0, 16, words.as_ptr().cast(), 0);
+        list.list
+            .SetComputeRoot32BitConstants(0, 16, words.as_ptr().cast(), 0);
         list.list.SetComputeRootDescriptorTable(1, table);
-        list.list.Dispatch(render[0].div_ceil(GROUP), render[1].div_ceil(GROUP), 1);
+        list.list
+            .Dispatch(render[0].div_ceil(GROUP), render[1].div_ceil(GROUP), 1);
     }
     record_textures(&list.list, &to_srv);
     Ok(outputs)
@@ -588,14 +698,21 @@ mod tests {
     fn convert_hlsl_compiles_for_default_kinds() {
         let map = Map::parse(super::super::BUILT_IN).unwrap();
         let source = format!("{}{SOURCE}", Kinds::of(&map).defines());
-        let code = crate::host::compile(&source, windows::core::s!("main"), windows::core::s!("cs_5_1"))
-            .expect("RR convert HLSL must compile under FXC cs_5_1");
+        let code = crate::host::compile(
+            &source,
+            windows::core::s!("main"),
+            windows::core::s!("cs_5_1"),
+        )
+        .expect("RR convert HLSL must compile under FXC cs_5_1");
         assert!(!code.is_empty());
     }
 
     /// The body of the first block in [`SOURCE`] opened by `header`, braces matched.
     fn block_after(header: &str) -> &'static str {
-        let start = SOURCE.find(header).unwrap_or_else(|| panic!("no `{header}` in the shader")) + header.len();
+        let start = SOURCE
+            .find(header)
+            .unwrap_or_else(|| panic!("no `{header}` in the shader"))
+            + header.len();
         let mut depth = 1;
         for (i, c) in SOURCE[start..].char_indices() {
             match c {
@@ -612,9 +729,19 @@ mod tests {
     fn optional_guides_are_written_only_when_their_input_is_there() {
         // A frame without the input binds a null view for the optional target:
         // the shader writes it only under its flag.
-        for (flag, write) in [("if ((flags & 1u) != 0u) {", "hit_out[id.xy] ="), ("if ((flags & 2u) != 0u) {", "reactive_out[id.xy] =")] {
-            assert_eq!(SOURCE.matches(write).count(), 1, "`{write}` once in the shader");
-            assert!(block_after(flag).contains(write), "`{write}` sits under `{flag}`");
+        for (flag, write) in [
+            ("if ((flags & 1u) != 0u) {", "hit_out[id.xy] ="),
+            ("if ((flags & 2u) != 0u) {", "reactive_out[id.xy] ="),
+        ] {
+            assert_eq!(
+                SOURCE.matches(write).count(),
+                1,
+                "`{write}` once in the shader"
+            );
+            assert!(
+                block_after(flag).contains(write),
+                "`{write}` sits under `{flag}`"
+            );
         }
     }
 
@@ -635,14 +762,21 @@ mod tests {
         let xq = 3071u32; // ~+0.5 in [0, 4095]
         let yq = 1024u32; // ~-0.5 in [0, 4095]
         let p = xq | (yq << 12);
-        let gba = [(p & 0xff) as u8, ((p >> 8) & 0xff) as u8, ((p >> 16) & 0xff) as u8];
+        let gba = [
+            (p & 0xff) as u8,
+            ((p >> 8) & 0xff) as u8,
+            ((p >> 16) & 0xff) as u8,
+        ];
         let n = decode(gba);
         assert!(n[0] > 0.4 && n[1] < -0.4 && n[2] < 0.1);
     }
 
     /// A ring slot from `ring`, its heap a count of the heaps `made` so far
     /// with the slots it was made for.
-    fn slot(ring: &mut Option<Ring<(u32, usize)>>, made: &mut u32) -> Option<((u32, usize), usize, Arc<()>)> {
+    fn slot(
+        ring: &mut Option<Ring<(u32, usize)>>,
+        made: &mut u32,
+    ) -> Option<((u32, usize), usize, Arc<()>)> {
         ring_slot(ring, |slots| {
             *made += 1;
             Ok::<_, ()>((*made, slots))
@@ -662,7 +796,10 @@ mod tests {
         let step = 32;
         assert_eq!(slot_offset(0, step), 0);
         assert_eq!(slot_offset(1, step), 11 * 32);
-        assert_eq!(slot_offset(RING_SLOTS - 1, step), (RING_SLOTS - 1) * 11 * 32);
+        assert_eq!(
+            slot_offset(RING_SLOTS - 1, step),
+            (RING_SLOTS - 1) * 11 * 32
+        );
     }
 
     #[test]
@@ -687,7 +824,10 @@ mod tests {
         let mut flying: Vec<(usize, Arc<()>)> = Vec::new();
         for _ in 0..RING_SLOTS * 4 {
             let (_, at, token) = slot(&mut ring, &mut made).expect("a slot");
-            assert!(flying.iter().all(|(s, _)| *s != at), "slot {at} handed out while a list holds it");
+            assert!(
+                flying.iter().all(|(s, _)| *s != at),
+                "slot {at} handed out while a list holds it"
+            );
             flying.push((at, token));
             // Three lists in flight: the oldest finishes as the next records.
             if flying.len() > 3 {
@@ -700,13 +840,18 @@ mod tests {
     #[test]
     fn every_slot_held_grows_the_ring_into_a_new_heap() {
         let (mut ring, mut made) = (None, 0);
-        let held: Vec<_> = (0..RING_SLOTS).map(|_| slot(&mut ring, &mut made).expect("a slot")).collect();
+        let held: Vec<_> = (0..RING_SLOTS)
+            .map(|_| slot(&mut ring, &mut made).expect("a slot"))
+            .collect();
         assert!(held.iter().all(|(heap, _, _)| *heap == (1, RING_SLOTS)));
         let (heap, at, _token) = slot(&mut ring, &mut made).expect("a slot of a grown ring");
         assert_eq!(heap, (2, 2 * RING_SLOTS));
         assert_eq!(at, 0);
         // The old heap's slots stay held by their lists, untouched.
-        assert!(held.iter().all(|(_, _, token)| Arc::strong_count(token) == 1));
+        assert!(
+            held.iter()
+                .all(|(_, _, token)| Arc::strong_count(token) == 1)
+        );
     }
 
     #[test]
@@ -726,28 +871,55 @@ mod tests {
     fn conversions_on_one_list_share_the_ring_heap_until_the_list_is_released() {
         let host = crate::host::host().unwrap();
         let size = [64, 32];
-        let textures: Vec<_> = (0..4).map(|_| create_texture(&host.device, size, FORMAT).unwrap()).collect();
-        let inputs: [Input<'_>; 4] = std::array::from_fn(|i| Input { texture: &textures[i], view_format: 0 });
+        let textures: Vec<_> = (0..4)
+            .map(|_| create_texture(&host.device, size, FORMAT).unwrap())
+            .collect();
+        let inputs: [Input<'_>; 4] = std::array::from_fn(|i| Input {
+            texture: &textures[i],
+            view_format: 0,
+        });
         let kinds = Kinds::of(&Map::parse(super::super::BUILT_IN).unwrap());
         let list = host.new_list().unwrap();
         let first = record(&list, size, kinds, &inputs, None, None, None).unwrap();
         let second = record(&list, size, kinds, &inputs, None, Some(&textures[0]), None).unwrap();
         assert!(first.hit.is_none() && first.reactive.is_none());
-        assert!(second.reactive.is_some(), "a colour input makes the reactive mask");
-        assert_eq!(first.albedo, second.albedo, "the guides are kept, not made again");
-        let held = |ring: &Ring<ID3D12DescriptorHeap>| ring.tokens.iter().filter(|t| Arc::strong_count(t) > 1).count();
+        assert!(
+            second.reactive.is_some(),
+            "a colour input makes the reactive mask"
+        );
+        assert_eq!(
+            first.albedo, second.albedo,
+            "the guides are kept, not made again"
+        );
+        let held = |ring: &Ring<ID3D12DescriptorHeap>| {
+            ring.tokens
+                .iter()
+                .filter(|t| Arc::strong_count(t) > 1)
+                .count()
+        };
         {
             let ring = RING.lock().unwrap();
             let ring = ring.0.as_ref().expect("the ring is made");
-            assert_eq!(ring.tokens.len(), RING_SLOTS, "two conversions fit the first ring");
-            assert!(list.kept_for_test(&ring.heap), "the list keeps the ring's heap");
+            assert_eq!(
+                ring.tokens.len(),
+                RING_SLOTS,
+                "two conversions fit the first ring"
+            );
+            assert!(
+                list.kept_for_test(&ring.heap),
+                "the list keeps the ring's heap"
+            );
             assert_eq!(held(ring), 2, "each conversion holds its own slot");
         }
         list.close();
         list.release();
         {
             let ring = RING.lock().unwrap();
-            assert_eq!(held(ring.0.as_ref().unwrap()), 0, "a released list holds no slot");
+            assert_eq!(
+                held(ring.0.as_ref().unwrap()),
+                0,
+                "a released list holds no slot"
+            );
         }
         release_targets();
     }
@@ -780,9 +952,16 @@ mod tests {
         let asked = fill_counted(&mut held, [1920, 1080], [true, true], &mut made);
         assert_eq!(made[3..], [Guide::Hit, Guide::Reactive]);
         let unasked = fill_counted(&mut held, [1920, 1080], [false, false], &mut made);
-        assert!(unasked.hit.is_none() && unasked.reactive.is_none(), "not bound when its input is absent");
+        assert!(
+            unasked.hit.is_none() && unasked.reactive.is_none(),
+            "not bound when its input is absent"
+        );
         let again = fill_counted(&mut held, [1920, 1080], [true, false], &mut made);
-        assert_eq!(made.len(), 5, "nothing made again for a hit distance that comes back");
+        assert_eq!(
+            made.len(),
+            5,
+            "nothing made again for a hit distance that comes back"
+        );
         assert_eq!(again.hit, asked.hit);
         assert!(again.reactive.is_none());
     }
@@ -795,7 +974,11 @@ mod tests {
         assert_eq!(made[4..], [Guide::Albedo, Guide::Specular, Guide::Normals]);
         assert_ne!(first.albedo, second.albedo);
         let third = fill_counted(&mut held, [2560, 1440], [true, false], &mut made);
-        assert_eq!(made.last(), Some(&Guide::Hit), "the hit target of the old size went with it");
+        assert_eq!(
+            made.last(),
+            Some(&Guide::Hit),
+            "the hit target of the old size went with it"
+        );
         assert_ne!(third.hit, first.hit);
     }
 }

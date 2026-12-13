@@ -34,7 +34,9 @@ pub fn use_shader_cache(dir: PathBuf) {
         Ok(cache) => {
             let _ = CACHE.set(cache);
         }
-        Err(e) => tracing::warn!(error = %e, "shader cache: cannot be opened, every shader is translated afresh"),
+        Err(e) => {
+            tracing::warn!(error = %e, "shader cache: cannot be opened, every shader is translated afresh")
+        }
     }
 }
 
@@ -165,7 +167,10 @@ fn hash_source_normalized(hash: &mut blake3::Hasher, source: &str) {
         }
         if b == b'"' {
             in_str = true;
-        } else if b == b'\'' && i + 2 < bytes.len() && (bytes[i + 1] == b'\\' || bytes[i + 2] == b'\'') {
+        } else if b == b'\''
+            && i + 2 < bytes.len()
+            && (bytes[i + 1] == b'\\' || bytes[i + 2] == b'\'')
+        {
             in_char = true;
         }
         norm.push(b);
@@ -204,7 +209,11 @@ fn build() -> &'static [u8; 32] {
             );
         }
         let mut hash = blake3::Hasher::new();
-        for source in morfin_shader::sources().iter().copied().chain([include_str!("shader_cache.rs")]) {
+        for source in morfin_shader::sources()
+            .iter()
+            .copied()
+            .chain([include_str!("shader_cache.rs")])
+        {
             hash_source_normalized(&mut hash, source);
         }
         hash.update(&limit.to_le_bytes());
@@ -253,7 +262,8 @@ pub(crate) fn host_shader(container: &[u8]) -> Result<HostShader, String> {
 /// (`morfin_shader::emit::translate_quad_masked`), from the cache when there
 /// is one: an entry of its own, beside the program's translation.
 pub(crate) fn host_shader_quad_masked(container: &[u8]) -> Result<HostShader, String> {
-    let translate = |c: &[u8]| morfin_shader::emit::translate_quad_masked(c).map_err(|e| e.to_string());
+    let translate =
+        |c: &[u8]| morfin_shader::emit::translate_quad_masked(c).map_err(|e| e.to_string());
     translation(container, "shader-quad-mask.dxil", translate)
 }
 
@@ -421,7 +431,12 @@ fn stripped(container: &[u8], id: &'static str, strips: Strips, out: &Result<Hos
             error = %e,
             "screen effects left out: the program does not translate without them"
         ),
-        Ok(_) => tracing::debug!(hash, entry = id, ?strips, "screen effects left out of this program"),
+        Ok(_) => tracing::debug!(
+            hash,
+            entry = id,
+            ?strips,
+            "screen effects left out of this program"
+        ),
     }
 }
 
@@ -471,7 +486,14 @@ fn cached(
     container: &[u8],
     translate: impl Fn(&[u8]) -> Result<HostShader, String> + Send + Sync,
 ) -> Result<HostShader, String> {
-    let input = [&build[..], &[u8::from(wave32)], &[u8::from(diagnostics)], &rules[..], container].concat();
+    let input = [
+        &build[..],
+        &[u8::from(wave32)],
+        &[u8::from(diagnostics)],
+        &rules[..],
+        container,
+    ]
+    .concat();
     debug_assert_eq!(input.len(), KEYED + container.len());
     let converter = Translate {
         id,
@@ -692,7 +714,12 @@ fn decode(bytes: &[u8]) -> Option<HostShader> {
     let n = r.word()? as usize;
     let mut constant_reads = Vec::with_capacity(n.min(256));
     for _ in 0..n {
-        constant_reads.push((u8::try_from(r.word()?).ok()?, r.word()?, r.word()?, r.word()?));
+        constant_reads.push((
+            u8::try_from(r.word()?).ok()?,
+            r.word()?,
+            r.word()?,
+            r.word()?,
+        ));
     }
     let n = r.word()? as usize;
     let mut slot_views = Vec::with_capacity(n.min(256));
@@ -728,19 +755,61 @@ mod tests {
         assert_eq!(postfx_key([7; 32], none), [7; 32]);
         assert_eq!(postfx_key([0; 32], none), [0; 32]);
         let keys = [
-            postfx_key([7; 32], Strips { vignette: true, ..none }),
-            postfx_key([7; 32], Strips { gradient: true, ..none }),
+            postfx_key(
+                [7; 32],
+                Strips {
+                    vignette: true,
+                    ..none
+                },
+            ),
+            postfx_key(
+                [7; 32],
+                Strips {
+                    gradient: true,
+                    ..none
+                },
+            ),
             postfx_key([7; 32], Strips { dof: true, ..none }),
-            postfx_key([7; 32], Strips { heat_haze: true, ..none }),
-            postfx_key([7; 32], Strips { vignette: true, gradient: true, ..none }),
-            postfx_key([7; 32], Strips { vignette: true, gradient: true, dof: true, heat_haze: true }),
+            postfx_key(
+                [7; 32],
+                Strips {
+                    heat_haze: true,
+                    ..none
+                },
+            ),
+            postfx_key(
+                [7; 32],
+                Strips {
+                    vignette: true,
+                    gradient: true,
+                    ..none
+                },
+            ),
+            postfx_key(
+                [7; 32],
+                Strips {
+                    vignette: true,
+                    gradient: true,
+                    dof: true,
+                    heat_haze: true,
+                },
+            ),
         ];
         for (n, key) in keys.iter().enumerate() {
             assert_ne!(*key, [7; 32]);
             assert!(keys[n + 1..].iter().all(|other| other != key));
         }
         // And of the rules too.
-        assert_ne!(postfx_key([8; 32], Strips { vignette: true, ..none }), keys[0]);
+        assert_ne!(
+            postfx_key(
+                [8; 32],
+                Strips {
+                    vignette: true,
+                    ..none
+                }
+            ),
+            keys[0]
+        );
     }
 
     #[test]
@@ -749,13 +818,39 @@ mod tests {
         // Every effect kept, as by default: nothing is left out.
         assert_eq!(strips_of(true, true, true, true), none);
         assert!(!strips_of(true, true, true, true).any());
-        assert_eq!(strips_of(false, true, true, true), Strips { dof: true, ..none });
-        assert_eq!(strips_of(true, false, true, true), Strips { vignette: true, ..none });
-        assert_eq!(strips_of(true, true, false, true), Strips { gradient: true, ..none });
-        assert_eq!(strips_of(true, true, true, false), Strips { heat_haze: true, ..none });
+        assert_eq!(
+            strips_of(false, true, true, true),
+            Strips { dof: true, ..none }
+        );
+        assert_eq!(
+            strips_of(true, false, true, true),
+            Strips {
+                vignette: true,
+                ..none
+            }
+        );
+        assert_eq!(
+            strips_of(true, true, false, true),
+            Strips {
+                gradient: true,
+                ..none
+            }
+        );
+        assert_eq!(
+            strips_of(true, true, true, false),
+            Strips {
+                heat_haze: true,
+                ..none
+            }
+        );
         assert_eq!(
             strips_of(false, false, false, false),
-            Strips { vignette: true, gradient: true, dof: true, heat_haze: true }
+            Strips {
+                vignette: true,
+                gradient: true,
+                dof: true,
+                heat_haze: true
+            }
         );
     }
 }

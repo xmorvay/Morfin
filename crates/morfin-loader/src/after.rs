@@ -14,7 +14,9 @@
 use std::cell::RefCell;
 use std::sync::Mutex;
 
-use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RESERVE, PAGE_EXECUTE_READ, PAGE_READWRITE, VirtualAlloc, VirtualProtect};
+use windows_sys::Win32::System::Memory::{
+    MEM_COMMIT, MEM_RESERVE, PAGE_EXECUTE_READ, PAGE_READWRITE, VirtualAlloc, VirtualProtect,
+};
 
 use crate::detour::{DetourError, call_site};
 
@@ -40,7 +42,9 @@ extern "C" fn enter(site: usize, back: usize, first: usize) -> usize {
 }
 
 extern "C" fn leave() -> usize {
-    let (site, back, first) = UNDER_WAY.with_borrow_mut(|calls| calls.pop()).expect("a call that was entered");
+    let (site, back, first) = UNDER_WAY
+        .with_borrow_mut(|calls| calls.pop())
+        .expect("a call that was entered");
     let site = SITES.lock().unwrap_or_else(|e| e.into_inner())[site];
     (site.after)(first, site.cookie);
     back
@@ -105,12 +109,22 @@ morfin_after_thunk:
 /// `target` is a call instruction of mapped title code with the bytes
 /// `old`; the function it names returns to its caller (no jump out past
 /// it, no exception through it); no title code runs yet.
-pub unsafe fn call_after(target: usize, old: &[u8; 5], after: fn(usize, usize), cookie: usize) -> Result<(), DetourError> {
+pub unsafe fn call_after(
+    target: usize,
+    old: &[u8; 5],
+    after: fn(usize, usize),
+    cookie: usize,
+) -> Result<(), DetourError> {
     const STUB: usize = 24;
-    let callee = (target + 5).wrapping_add_signed(i32::from_le_bytes([old[1], old[2], old[3], old[4]]) as isize);
+    let callee = (target + 5)
+        .wrapping_add_signed(i32::from_le_bytes([old[1], old[2], old[3], old[4]]) as isize);
     let site = {
         let mut sites = SITES.lock().unwrap_or_else(|e| e.into_inner());
-        sites.push(Site { callee, after, cookie });
+        sites.push(Site {
+            callee,
+            after,
+            cookie,
+        });
         sites.len() - 1
     };
     // `mov r11, site; mov rax, thunk; jmp rax`, in a page of its own.
@@ -123,7 +137,12 @@ pub unsafe fn call_after(target: usize, old: &[u8; 5], after: fn(usize, usize), 
     // SAFETY: a fresh allocation of ours, written and then made executable;
     // the call is replaced as `call_site` requires, by contract.
     unsafe {
-        let stub = VirtualAlloc(std::ptr::null(), STUB, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE) as usize;
+        let stub = VirtualAlloc(
+            std::ptr::null(),
+            STUB,
+            MEM_COMMIT | MEM_RESERVE,
+            PAGE_READWRITE,
+        ) as usize;
         if stub == 0 {
             return Err(DetourError::NoRoom(target));
         }

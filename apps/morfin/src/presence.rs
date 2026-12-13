@@ -17,7 +17,6 @@ impl Drop for Presence {
 
 fn discord_option(key: &str) -> Result<String, std::env::VarError> {
     std::env::var(format!("MORFIN_DISCORD_{key}"))
-        .or_else(|_| std::env::var(format!("LUCVIA_DISCORD_{key}")))
 }
 
 pub(crate) fn start(started: SystemTime) -> Option<Presence> {
@@ -44,7 +43,7 @@ pub(crate) fn start(started: SystemTime) -> Option<Presence> {
     let (stop, stopping) = mpsc::channel();
     let (done, finished) = mpsc::channel();
     std::thread::Builder::new()
-        .name("lucvia-discord".to_owned())
+        .name("morfin-discord".to_owned())
         .spawn(move || {
             let _done = done;
             while stopping.try_recv() == Err(TryRecvError::Empty) {
@@ -84,8 +83,10 @@ pub(crate) fn start(started: SystemTime) -> Option<Presence> {
                                 break;
                             }
                             if tick >= 5
-                                && display_details(&custom, morfin_hle::mouselook::activity_details())
-                                    != details
+                                && display_details(
+                                    &custom,
+                                    morfin_hle::mouselook::activity_details(),
+                                ) != details
                             {
                                 break;
                             }

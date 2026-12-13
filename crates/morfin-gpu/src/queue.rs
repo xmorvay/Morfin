@@ -120,7 +120,9 @@ fn releasing(by: Releaser) -> std::sync::MutexGuard<'static, ()> {
 /// For the frame-rate line: [`RELEASE_WAITED`] since the last one, and
 /// zeroed.
 pub(crate) fn release_waited() -> [u64; 5] {
-    RELEASE_WAITED.each_ref().map(|w| w.swap(0, Ordering::Relaxed))
+    RELEASE_WAITED
+        .each_ref()
+        .map(|w| w.swap(0, Ordering::Relaxed))
 }
 
 /// Whether a queue stands at a wait for a memory value that is not met
@@ -154,7 +156,10 @@ fn watch_values() {
             let mut stands = lock(&STANDS_AT_VALUE.0);
             while !*stands {
                 let _noted = crate::stall::doing(crate::stall::Doing::Idle, 0);
-                stands = STANDS_AT_VALUE.1.wait(stands).unwrap_or_else(|e| e.into_inner());
+                stands = STANDS_AT_VALUE
+                    .1
+                    .wait(stands)
+                    .unwrap_or_else(|e| e.into_inner());
             }
         }
         std::thread::sleep(VALUE_WATCH);
@@ -163,7 +168,8 @@ fn watch_values() {
             waiting.iter().any(|&q| {
                 // SAFETY: a live queue: one is freed and taken off the list with the list locked ([`release`]).
                 let held = unsafe { &(*(q as *const Queue)).held };
-                held.try_lock().is_ok_and(|held| matches!(held.front(), Some(Held::Value(wait)) if wait.met()))
+                held.try_lock()
+                    .is_ok_and(|held| matches!(held.front(), Some(Held::Value(wait)) if wait.met()))
             })
         });
         if met {
@@ -272,14 +278,24 @@ fn submit_cut(this: This, lists: &[This]) {
     let late = first > 0 && crate::host::late();
     // A concurrent signal or wait on this title queue goes after every
     // group of the immediate submission.
-    let sent = late && crate::host::sendprep::execute(host, &lists[..first], crate::queues::for_kind(queue(this).kind));
+    let sent = late
+        && crate::host::sendprep::execute(
+            host,
+            &lists[..first],
+            crate::queues::for_kind(queue(this).kind),
+        );
     drop(held);
     if late && !sent {
         // Sent to the card and not waited for: their host sides are taken
         // from the title's lists (which it may reset before they have run)
         // and come back, with their tables' slots, when they are settled.
         let (taken, order) = crate::list::detach(&lists[..first]);
-        host.execute_late(taken, order, crate::queues::for_kind(queue(this).kind), [0; 2]);
+        host.execute_late(
+            taken,
+            order,
+            crate::queues::for_kind(queue(this).kind),
+            [0; 2],
+        );
     } else if first > 0 && !late {
         let now: Vec<_> = lists[..first]
             .iter()
@@ -341,9 +357,20 @@ unsafe impl Send for Ahead {}
 
 impl Ahead {
     fn take(this: This, lists: &[This]) -> Ahead {
-        let cut = lists.iter().position(|&l| crate::list::cut_list(l)).unwrap_or(lists.len());
-        let head = if cut > 0 { vec![crate::list::detach(&lists[..cut])] } else { Vec::new() };
-        let tail = if cut < lists.len() { crate::list::detach_parts(&lists[cut..]) } else { Vec::new() };
+        let cut = lists
+            .iter()
+            .position(|&l| crate::list::cut_list(l))
+            .unwrap_or(lists.len());
+        let head = if cut > 0 {
+            vec![crate::list::detach(&lists[..cut])]
+        } else {
+            Vec::new()
+        };
+        let tail = if cut < lists.len() {
+            crate::list::detach_parts(&lists[cut..])
+        } else {
+            Vec::new()
+        };
         Ahead {
             queue: this as usize,
             to: crate::queues::for_kind(queue(this).kind),
@@ -519,13 +546,17 @@ fn drain_held(all: bool) {
                     },
                     Some(_) => None,
                 };
-                match held.pop_front().expect("the queue holds the entry just checked") {
+                match held
+                    .pop_front()
+                    .expect("the queue holds the entry just checked")
+                {
                     Held::Wait(..) => {}
                     Held::Value(wait) => {
                         // The part behind the wait goes behind the write
                         // that meets it, on whichever host queue.
                         if let Some(after) = met
-                            && let Some(Held::Run(_, _, behind)) = held.iter_mut().find(|h| matches!(h, Held::Run(..)))
+                            && let Some(Held::Run(_, _, behind)) =
+                                held.iter_mut().find(|h| matches!(h, Held::Run(..)))
                         {
                             for (b, a) in behind.iter_mut().zip(after) {
                                 *b = (*b).max(a);
@@ -562,10 +593,16 @@ fn drain_held(all: bool) {
                         // each range shaders write compared once).
                         #[cfg(feature = "diagnostics")]
                         {
-                            let waits = held.iter().take_while(|h| matches!(h, Held::Value(_))).count();
+                            let waits = held
+                                .iter()
+                                .take_while(|h| matches!(h, Held::Value(_)))
+                                .count();
                             if waits > 0
                                 && matches!(held.get(waits), Some(Held::Run(..)))
-                                && held.iter().take(waits).all(|h| matches!(h, Held::Value(w) if w.met()))
+                                && held
+                                    .iter()
+                                    .take(waits)
+                                    .all(|h| matches!(h, Held::Value(w) if w.met()))
                             {
                                 crate::copystat::add(crate::copystat::C::PartsTogether, 1);
                             }
@@ -645,25 +682,36 @@ pub(crate) fn held_report() -> Vec<String> {
         // SAFETY: a live queue: one is freed and taken off the list with the list locked ([`release`]).
         let queue = unsafe { &*(q as *const Queue) };
         let Ok(held) = queue.held.try_lock() else {
-            lines.push(format!("queue {q:#x} kind {}: what it holds is locked", queue.kind));
+            lines.push(format!(
+                "queue {q:#x} kind {}: what it holds is locked",
+                queue.kind
+            ));
             continue;
         };
         let stands = match held.front() {
             None => "nothing".to_string(),
             Some(Held::Wait(fence, value)) => {
-                format!("a wait for the fence {:#x} to reach {value} (now {})", fence.addr(), crate::fence::value(fence.as_this()))
+                format!(
+                    "a wait for the fence {:#x} to reach {value} (now {})",
+                    fence.addr(),
+                    crate::fence::value(fence.as_this())
+                )
             }
             Some(Held::Value(wait)) => format!("{wait:?} (in memory now: {:?})", wait.now()),
             Some(Held::Run(_, order, _)) => format!("a submission of {} lists", order.len()),
-            Some(Held::Signal(fence, value)) => format!("a signal of the fence {:#x} to {value}", fence.addr()),
+            Some(Held::Signal(fence, value)) => {
+                format!("a signal of the fence {:#x} to {value}", fence.addr())
+            }
         };
         let count = |f: fn(&Held) -> bool| held.iter().filter(|h| f(h)).count();
         let signals: Vec<String> = held
             .iter()
             .filter_map(|h| match h {
-                Held::Signal(fence, value) => {
-                    Some(format!("{:#x} to {value} (now {})", fence.addr(), crate::fence::value(fence.as_this())))
-                }
+                Held::Signal(fence, value) => Some(format!(
+                    "{:#x} to {value} (now {})",
+                    fence.addr(),
+                    crate::fence::value(fence.as_this())
+                )),
                 _ => None,
             })
             .take(4)
@@ -690,7 +738,11 @@ fn value_met(wait: &crate::list::ValueWait) -> Option<[u64; 2]> {
     if wait.met() {
         return Some([0; 2]);
     }
-    if crate::host::late() { crate::host::late_met(wait) } else { None }
+    if crate::host::late() {
+        crate::host::late_met(wait)
+    } else {
+        None
+    }
 }
 
 fn queue<'a>(this: This) -> &'a Queue {
@@ -811,7 +863,11 @@ extern "system" fn execute(this: This, count: u32, lists: *const This) {
         #[cfg(feature = "diagnostics")]
         crate::passes::submitted(
             this as usize,
-            if this.is_null() { u32::MAX } else { queue(this).kind },
+            if this.is_null() {
+                u32::MAX
+            } else {
+                queue(this).kind
+            },
             lists.iter().flat_map(|&l| crate::list::host_parts(l)),
         );
         if !this.is_null() {
@@ -855,7 +911,10 @@ extern "system" fn execute(this: This, count: u32, lists: *const This) {
     let _ = this;
     static ONCE: AtomicBool = AtomicBool::new(false);
     if !ONCE.swap(true, Ordering::Relaxed) {
-        tracing::warn!(count, "queues: command lists submitted with no host device to run them");
+        tracing::warn!(
+            count,
+            "queues: command lists submitted with no host device to run them"
+        );
     }
 }
 
@@ -912,7 +971,9 @@ extern "system" fn signal(this: This, fence: This, value: u64) -> HRESULT {
 
 fn signal_now(this: This, fence: This, value: u64) -> HRESULT {
     // A queue that waits signals after what it holds.
-    if hold(this, || Held::Signal(crate::fence::FenceRef::retain(fence), value)) {
+    if hold(this, || {
+        Held::Signal(crate::fence::FenceRef::retain(fence), value)
+    }) {
         return S_OK;
     }
     // Behind the submissions sent to the card and not waited for: the
@@ -952,11 +1013,21 @@ fn wait_now(this: This, fence: This, value: u64) {
         {
             static CALLS: AtomicU64 = AtomicU64::new(0);
             if CALLS.fetch_add(1, Ordering::Relaxed) < 8 {
-                tracing::debug!(kind = queue(this).kind, now, value, "queues: a queue is told to wait for a fence");
+                tracing::debug!(
+                    kind = queue(this).kind,
+                    now,
+                    value,
+                    "queues: a queue is told to wait for a fence"
+                );
             }
         }
         #[cfg(feature = "diagnostics")]
-        crate::capture::op(this as usize, || format!("WAIT queue kind {} for fence {fence:?} value {value} (now {now})", queue(this).kind));
+        crate::capture::op(this as usize, || {
+            format!(
+                "WAIT queue kind {} for fence {fence:?} value {value} (now {now})",
+                queue(this).kind
+            )
+        });
         let behind = {
             let mut held = lock(&queue(this).held);
             let behind = !held.is_empty() || now < value;
@@ -1163,7 +1234,11 @@ extern "system" fn present(
         );
         if frame >= 256 {
             let (hits, misses) = crate::shader_cache::counts();
-            tracing::debug!(hits, misses, "shaders: from the cache and translated so far");
+            tracing::debug!(
+                hits,
+                misses,
+                "shaders: from the cache and translated so far"
+            );
         }
     }
     crate::capture::frame_drew(frame, crate::draw::drawn());
@@ -1180,7 +1255,9 @@ extern "system" fn present(
         const HDR10_COLOUR_SPACE: u32 = 12;
         let base = all
             .iter()
-            .position(|p| p.colour_space == HDR10_COLOUR_SPACE && p.count > 0 && !p.resources.is_null())
+            .position(|p| {
+                p.colour_space == HDR10_COLOUR_SPACE && p.count > 0 && !p.resources.is_null()
+            })
             .unwrap_or(0);
         if let Some(plane) = all.get(base)
             && plane.count > 0
@@ -1283,9 +1360,9 @@ const METHODS: [(usize, *const ()); 14] = [
     // 29 (0xe8) `CopyPageMappingsBatchX`: the title's streaming pager calls
     // it, and it does not run (`crate::pager`); a call is said by the
     // slot's report.
-    (30, present as *const ()),              // 0xf0
-    (33, execute_x as *const ()),            // 0x108
-    (32, signal2_x as *const ()),            // 0x100
+    (30, present as *const ()),   // 0xf0
+    (33, execute_x as *const ()), // 0x108
+    (32, signal2_x as *const ()), // 0x100
 ];
 
 /// Newer titles' queues have two more methods before Signal, which moved
@@ -1328,20 +1405,35 @@ mod tests {
         let make_fence = |initial: u64| -> This {
             let mut out: This = std::ptr::null();
             assert_eq!(
-                crate::fence::create(std::ptr::null(), initial, 0, &crate::fence::FENCE_IIDS[0], &mut out),
+                crate::fence::create(
+                    std::ptr::null(),
+                    initial,
+                    0,
+                    &crate::fence::FENCE_IIDS[0],
+                    &mut out
+                ),
                 S_OK
             );
             out
         };
         let make_queue = || -> This {
-            let desc = QueueDesc { kind: 0, priority: 0, flags: 0, nodes: 0 };
+            let desc = QueueDesc {
+                kind: 0,
+                priority: 0,
+                flags: 0,
+                nodes: 0,
+            };
             let mut q: This = std::ptr::null();
-            assert_eq!(create(std::ptr::null(), &raw const desc, &QUEUE_IIDS[0], &mut q), S_OK);
+            assert_eq!(
+                create(std::ptr::null(), &raw const desc, &QUEUE_IIDS[0], &mut q),
+                S_OK
+            );
             q
         };
         let release_com = |obj: This| -> u32 {
             // SAFETY: a live object of ours; slot 2 of its table is Release.
-            let rel: extern "system" fn(This) -> u32 = unsafe { std::mem::transmute(*(*obj).table().add(2)) };
+            let rel: extern "system" fn(This) -> u32 =
+                unsafe { std::mem::transmute(*(*obj).table().add(2)) };
             rel(obj)
         };
         let refs = |obj: This| -> u32 {
@@ -1374,7 +1466,11 @@ mod tests {
         assert_eq!(wait(q, gate, 1), S_OK);
         assert_eq!(refs(gate), 2);
         assert_eq!(release_com(q), 0);
-        assert_eq!(refs(gate), 1, "releasing the queue drops held fence references");
+        assert_eq!(
+            refs(gate),
+            1,
+            "releasing the queue drops held fence references"
+        );
         assert_eq!(release_com(gate), 0);
     }
 }

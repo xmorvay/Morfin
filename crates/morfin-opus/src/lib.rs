@@ -59,11 +59,23 @@ impl Decoder {
 
     /// Decodes `packet` into `pcm` (interleaved, room for `max_frames` frames of every channel): the frames
     /// decoded per channel.
-    pub fn decode(&mut self, packet: &[u8], max_frames: usize, pcm: &mut [f32]) -> Result<usize, Error> {
+    pub fn decode(
+        &mut self,
+        packet: &[u8],
+        max_frames: usize,
+        pcm: &mut [f32],
+    ) -> Result<usize, Error> {
         let frames = max_frames.min(pcm.len() / self.channels.max(1));
         // SAFETY: a live decoder; the packet and the output hold what is passed.
         let n = unsafe {
-            opus_decode_float(self.st, packet.as_ptr(), packet.len() as opus_int32, pcm.as_mut_ptr(), frames as c_int, 0)
+            opus_decode_float(
+                self.st,
+                packet.as_ptr(),
+                packet.len() as opus_int32,
+                pcm.as_mut_ptr(),
+                frames as c_int,
+                0,
+            )
         };
         if n < 0 { Err(Error(n)) } else { Ok(n as usize) }
     }

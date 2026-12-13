@@ -149,8 +149,8 @@ fn cancellation_during_registration_cannot_read_or_delete_ahead_of_the_save() {
         // SAFETY: only this immediate callback takes the boxed context.
         let (slot, entered, done) = *unsafe { Box::from_raw((*block).context.cast::<Context>()) };
         let _ = entered.send((submit_result(null(), block), SAVES.admission_locked()));
-        let saved = read(&slot, None)
-            .is_ok_and(|blobs| blobs == [("value".into(), b"new".to_vec())]);
+        let saved =
+            read(&slot, None).is_ok_and(|blobs| blobs == [("value".into(), b"new".to_vec())]);
         let removed = delete(slot.dir.parent().unwrap(), &slot.name);
         let _ = done.send((saved, removed));
     }

@@ -184,7 +184,9 @@ fn layout_target(seat: Option<Seat>, hash: u32) -> Option<LayoutTarget> {
         _ => return None,
     };
     let find = |table: &[(u32, u8)], specific| {
-        table.iter().find(|&&(h, _)| h == hash)
+        table
+            .iter()
+            .find(|&&(h, _)| h == hash)
             .map(|&(_, source)| LayoutTarget { source, specific })
     };
     find(specific, true).or_else(|| find(common, false))
@@ -320,7 +322,9 @@ pub(crate) fn character_bound(mask: u32) -> u8 {
 
 pub(crate) fn character_available() -> u8 {
     let enabled = CHARACTER_ENABLED.load(Ordering::Acquire);
-    if enabled == 0 { return 0; }
+    if enabled == 0 {
+        return 0;
+    }
     enabled & character_bound(bound_slots())
 }
 
@@ -338,7 +342,9 @@ fn dance_slot(hash: u32) -> Option<usize> {
     }
 }
 static INTERACTION: AtomicU8 = AtomicU8::new(0);
-pub(crate) fn publish_interaction(action: u8) { INTERACTION.store(action, Ordering::Release); }
+pub(crate) fn publish_interaction(action: u8) {
+    INTERACTION.store(action, Ordering::Release);
+}
 pub(crate) fn interaction_available(action: u8) -> bool {
     let slot = match action {
         1 if hand_enabled() => HAND_SLOT,
@@ -349,21 +355,27 @@ pub(crate) fn interaction_available(action: u8) -> bool {
 }
 
 static HAND_ENABLED: AtomicBool = AtomicBool::new(false);
-pub(crate) fn hand_enabled() -> bool { HAND_ENABLED.load(Ordering::Acquire) }
+pub(crate) fn hand_enabled() -> bool {
+    HAND_ENABLED.load(Ordering::Acquire)
+}
 const _: () = assert!(BUTTON_SRC_BASE + SLOT_COUNT as u32 <= 0x1040);
 pub(crate) fn extra_key(name: &str, bound: u32) -> Option<u8> {
     if let Some(i) = DANCE.iter().position(|entry| entry.0 == name) {
         return (bound & (1 << (DANCE_SLOT + i)) != 0).then_some(DANCE[i].1);
     }
-    if name == HAND_NAME { return (bound & (1 << HAND_SLOT) != 0).then_some(b'9'); }
+    if name == HAND_NAME {
+        return (bound & (1 << HAND_SLOT) != 0).then_some(b'9');
+    }
     EXTRA.iter().enumerate().find_map(|(i, &(token, key))| {
         (name == token && bound & (1 << (EXTRA_START + i)) != 0).then_some(key)
     })
 }
 const UI_START: usize = 14;
 const UI_NAMES: [&str; 4] = [
-    "INPUT_CELLPHONE_SELECT", "INPUT_CELLPHONE_CANCEL",
-    "INPUT_OPEN_VEHICLE_TRUNK_MENU", "INPUT_VEH_HORN",
+    "INPUT_CELLPHONE_SELECT",
+    "INPUT_CELLPHONE_CANCEL",
+    "INPUT_OPEN_VEHICLE_TRUNK_MENU",
+    "INPUT_VEH_HORN",
 ];
 static UI_KEYS: AtomicU8 = AtomicU8::new(0);
 pub(crate) fn bound_slots() -> u32 {
@@ -377,8 +389,9 @@ pub(crate) fn bound_slots() -> u32 {
 pub(crate) fn publish_ui(request: u8) -> u8 {
     let mut direct = request & (CONTEXT_FLAGS.load(Ordering::Relaxed) >> 19) as u8;
     for i in 0..4 {
-        if !SLOT_USES_BUTTON[UI_START+i].load(Ordering::Acquire)
-            && !SLOT_USES_COMBO[UI_START+i].load(Ordering::Acquire) {
+        if !SLOT_USES_BUTTON[UI_START + i].load(Ordering::Acquire)
+            && !SLOT_USES_COMBO[UI_START + i].load(Ordering::Acquire)
+        {
             direct &= !(1 << i);
         }
     }
@@ -389,8 +402,10 @@ pub(crate) fn publish_ui(request: u8) -> u8 {
     direct
 }
 const YAW_NAMES: [&str; 4] = [
-    "INPUT_VEH_PLANE_YAW_LEFT", "INPUT_VEH_PLANE_YAW_RIGHT",
-    "INPUT_VEH_FLY_YAW_LEFT", "INPUT_VEH_FLY_YAW_RIGHT",
+    "INPUT_VEH_PLANE_YAW_LEFT",
+    "INPUT_VEH_PLANE_YAW_RIGHT",
+    "INPUT_VEH_FLY_YAW_LEFT",
+    "INPUT_VEH_FLY_YAW_RIGHT",
 ];
 // Only take over a key once the matching title control is both bound and enabled.
 static YAW_KEYS: AtomicU8 = AtomicU8::new(0);
@@ -400,7 +415,8 @@ pub(crate) fn publish_yaw(requested: u8) -> u8 {
     let mut direct = requested & enabled;
     for i in 0..4 {
         if !SLOT_USES_BUTTON[YAW_START + i].load(Ordering::Acquire)
-            && !SLOT_USES_COMBO[YAW_START + i].load(Ordering::Acquire) {
+            && !SLOT_USES_COMBO[YAW_START + i].load(Ordering::Acquire)
+        {
             direct &= !(1 << i);
         }
     }
@@ -411,21 +427,45 @@ pub(crate) fn publish_yaw(requested: u8) -> u8 {
 /// Existing-mapping actions to patch: `(control_hash, slot, label)`.
 const PATCH_TARGETS: [(u32, usize, &str); 18] = [
     (joaat(UI_NAMES[0]), UI_START, UI_NAMES[0]),
-    (joaat(UI_NAMES[1]), UI_START+1, UI_NAMES[1]),
-    (joaat(UI_NAMES[2]), UI_START+2, UI_NAMES[2]),
-    (joaat(UI_NAMES[3]), UI_START+3, UI_NAMES[3]),
+    (joaat(UI_NAMES[1]), UI_START + 1, UI_NAMES[1]),
+    (joaat(UI_NAMES[2]), UI_START + 2, UI_NAMES[2]),
+    (joaat(UI_NAMES[3]), UI_START + 3, UI_NAMES[3]),
     (joaat(YAW_NAMES[0]), YAW_START, YAW_NAMES[0]),
     (joaat(YAW_NAMES[1]), YAW_START + 1, YAW_NAMES[1]),
     (joaat(YAW_NAMES[2]), YAW_START + 2, YAW_NAMES[2]),
     (joaat(YAW_NAMES[3]), YAW_START + 3, YAW_NAMES[3]),
     (joaat("INPUT_MELEE_BLOCK"), SLOT_BLOCK, "INPUT_MELEE_BLOCK"),
-    (HASH_HUD_QUICK_SELECT_NEXT_ITEM, SLOT_WHEEL_NEXT_HUD, "INPUT_HUD_QUICK_SELECT_NEXT_ITEM"),
-    (HASH_HUD_QUICK_SELECT_PREV_ITEM, SLOT_WHEEL_PREV_HUD, "INPUT_HUD_QUICK_SELECT_PREV_ITEM"),
-    (HASH_VEH_HEADLIGHT_NEXT, SLOT_HEADLIGHTS, "INPUT_VEH_HEADLIGHT_NEXT"),
-    (HASH_QUICK_THROW_AIM, SLOT_QUICK_THROW, "INPUT_QUICK_THROW_AIM"),
+    (
+        HASH_HUD_QUICK_SELECT_NEXT_ITEM,
+        SLOT_WHEEL_NEXT_HUD,
+        "INPUT_HUD_QUICK_SELECT_NEXT_ITEM",
+    ),
+    (
+        HASH_HUD_QUICK_SELECT_PREV_ITEM,
+        SLOT_WHEEL_PREV_HUD,
+        "INPUT_HUD_QUICK_SELECT_PREV_ITEM",
+    ),
+    (
+        HASH_VEH_HEADLIGHT_NEXT,
+        SLOT_HEADLIGHTS,
+        "INPUT_VEH_HEADLIGHT_NEXT",
+    ),
+    (
+        HASH_QUICK_THROW_AIM,
+        SLOT_QUICK_THROW,
+        "INPUT_QUICK_THROW_AIM",
+    ),
     (HASH_DETONATE, SLOT_QUICK_THROW, "INPUT_DETONATE"),
-    (HASH_SCOPED_DETONATE, SLOT_QUICK_THROW, "INPUT_SCOPED_DETONATE"),
-    (HASH_SWITCH_SHOULDER, SLOT_SWITCH_SHOULDER, "INPUT_SWITCH_SHOULDER"),
+    (
+        HASH_SCOPED_DETONATE,
+        SLOT_QUICK_THROW,
+        "INPUT_SCOPED_DETONATE",
+    ),
+    (
+        HASH_SWITCH_SHOULDER,
+        SLOT_SWITCH_SHOULDER,
+        "INPUT_SWITCH_SHOULDER",
+    ),
     (HASH_DIVE, SLOT_DIVE, "INPUT_DIVE"),
     (HASH_VEH_CAR_AIM, SLOT_VEHICLE_AIM, "INPUT_VEH_CAR_AIM"),
 ];
@@ -477,10 +517,18 @@ fn ptr_ok(at: u64) -> bool {
 }
 
 fn slot_for_hash(hash: u32) -> Option<usize> {
-    if hash == joaat(CHARACTER[0]) { return Some(CHARACTER_SLOT); }
-    if hash == joaat(CHARACTER[1]) { return Some(CHARACTER_SLOT + 1); }
-    if let Some(i) = dance_slot(hash) { return Some(DANCE_SLOT + i); }
-    if hash == joaat(HAND_NAME) { return Some(HAND_SLOT); }
+    if hash == joaat(CHARACTER[0]) {
+        return Some(CHARACTER_SLOT);
+    }
+    if hash == joaat(CHARACTER[1]) {
+        return Some(CHARACTER_SLOT + 1);
+    }
+    if let Some(i) = dance_slot(hash) {
+        return Some(DANCE_SLOT + i);
+    }
+    if hash == joaat(HAND_NAME) {
+        return Some(HAND_SLOT);
+    }
     if hash == EXTRA_VEHICLE_AIM_HASH {
         return Some(SLOT_VEHICLE_AIM);
     }
@@ -488,14 +536,27 @@ fn slot_for_hash(hash: u32) -> Option<usize> {
         .iter()
         .find(|&&(h, _, _)| h == hash)
         .map(|&(_, slot, _)| slot)
-        .or_else(|| CONTEXT_CONTROLS[24..].iter().position(|&h| h == hash).map(|i| EXTRA_START + i))
+        .or_else(|| {
+            CONTEXT_CONTROLS[24..]
+                .iter()
+                .position(|&h| h == hash)
+                .map(|i| EXTRA_START + i)
+        })
 }
 
 fn label_for_hash(hash: u32) -> &'static str {
-    if hash == joaat(CHARACTER[0]) { return CHARACTER[0]; }
-    if hash == joaat(CHARACTER[1]) { return CHARACTER[1]; }
-    if let Some(i) = dance_slot(hash) { return DANCE[i].0; }
-    if hash == joaat(HAND_NAME) { return HAND_NAME; }
+    if hash == joaat(CHARACTER[0]) {
+        return CHARACTER[0];
+    }
+    if hash == joaat(CHARACTER[1]) {
+        return CHARACTER[1];
+    }
+    if let Some(i) = dance_slot(hash) {
+        return DANCE[i].0;
+    }
+    if hash == joaat(HAND_NAME) {
+        return HAND_NAME;
+    }
     if hash == EXTRA_VEHICLE_AIM_HASH {
         return "INPUT_VEH_BOAT_AIM";
     }
@@ -540,7 +601,11 @@ impl WheelPulse {
         if self.rest != 0 && (delta < 0) != (self.rest < 0) {
             self.rest = 0;
         }
-        let dir = if delta > 0 { WheelDir::Up } else { WheelDir::Down };
+        let dir = if delta > 0 {
+            WheelDir::Up
+        } else {
+            WheelDir::Down
+        };
         if self.queue.front().is_some_and(|&queued| queued != dir) {
             self.queue.clear();
         }
@@ -568,7 +633,8 @@ impl WheelPulse {
                 WheelDir::Up => cfg.reserve_wheel_up,
                 WheelDir::Down => cfg.reserve_wheel_down,
             };
-            if (self.rest > 0 && cfg.reserve_wheel_up) || (self.rest < 0 && cfg.reserve_wheel_down) {
+            if (self.rest > 0 && cfg.reserve_wheel_up) || (self.rest < 0 && cfg.reserve_wheel_down)
+            {
                 self.rest = 0;
             }
             if self.active.is_some_and(|(dir, _)| reserved(dir)) {
@@ -708,7 +774,11 @@ impl StickContext {
             c if c == Self::Inferred as u8 => Self::Inferred,
             c if c == Self::Minigame as u8 => Self::Minigame,
             c if c == Self::Radio as u8 => {
-                if seat() == crate::vehicle::Seat::None { Self::Minigame } else { Self::Radio }
+                if seat() == crate::vehicle::Seat::None {
+                    Self::Minigame
+                } else {
+                    Self::Radio
+                }
             }
             _ => Self::Idle,
         }
@@ -795,14 +865,23 @@ pub fn install_for(blake3_hex: &str, base: usize) {
         ("LOCK_FN", LOCK_FN, &LOCK_FN_PROLOGUE),
         ("UNLOCK_FN", UNLOCK_FN, &UNLOCK_FN_PROLOGUE),
         ("GAME_ALLOC", GAME_ALLOC, &GAME_ALLOC_PROLOGUE),
-        ("MAP_FIND_INSERT", MAP_FIND_INSERT, &MAP_FIND_INSERT_PROLOGUE),
+        (
+            "MAP_FIND_INSERT",
+            MAP_FIND_INSERT,
+            &MAP_FIND_INSERT_PROLOGUE,
+        ),
         ("LIST_APPEND", LIST_APPEND, &LIST_APPEND_PROLOGUE),
         ("MAPPING_CTOR", MAPPING_CTOR, &MAPPING_CTOR_PROLOGUE),
-        ("MAPPING_SET_ACTIVE", MAPPING_SET_ACTIVE, &MAPPING_SET_ACTIVE_PROLOGUE),
+        (
+            "MAPPING_SET_ACTIVE",
+            MAPPING_SET_ACTIVE,
+            &MAPPING_SET_ACTIVE_PROLOGUE,
+        ),
         ("KBM_SET_SOURCE", KBM_SET_SOURCE, &KBM_SET_SOURCE_PROLOGUE),
     ];
     for &(name, rva, expected) in checks {
-        let actual = unsafe { std::slice::from_raw_parts((base + rva) as *const u8, expected.len()) };
+        let actual =
+            unsafe { std::slice::from_raw_parts((base + rva) as *const u8, expected.len()) };
         if actual != expected {
             tracing::warn!(
                 func = name,
@@ -814,7 +893,8 @@ pub fn install_for(blake3_hex: &str, base: usize) {
     }
     BASE.store(base, Ordering::Release);
     // SAFETY: prologue verified above; `INPUT_UPDATE` runs on the title's input-update thread.
-    match unsafe { callhook::hook_entry(base + INPUT_UPDATE, &INPUT_UPDATE_PROLOGUE, input_update) } {
+    match unsafe { callhook::hook_entry(base + INPUT_UPDATE, &INPUT_UPDATE_PROLOGUE, input_update) }
+    {
         Ok(()) => {
             tracing::info!(
                 native_actions = cfg.enabled,
@@ -842,15 +922,23 @@ unsafe extern "C" fn input_update(_regs: *mut Regs) {
         let cfg = mnk::native_action_settings().unwrap_or_default();
         let frame = FRAME_COUNT.fetch_add(1, Ordering::Relaxed);
         let in_world = crate::vehicle::in_world() && crate::mouselook::menu_or_paused().is_none();
-        if frame % 4 == 0 {crate::spotify_radio::sample(base,crate::vehicle::in_world());}
-        let seat = if in_world { crate::vehicle::seat() } else { Seat::None };
+        if frame % 4 == 0 {
+            crate::spotify_radio::sample(base, crate::vehicle::in_world());
+        }
+        let seat = if in_world {
+            crate::vehicle::seat()
+        } else {
+            Seat::None
+        };
         let on_foot = in_world && seat == Seat::None;
-        let layout_seat = (on_foot || (crate::vehicle::keyboard_driving()
-            && matches!(seat, Seat::Driver | Seat::BoatDriver))).then_some(seat);
+        let layout_seat = (on_foot
+            || (crate::vehicle::keyboard_driving()
+                && matches!(seat, Seat::Driver | Seat::BoatDriver)))
+        .then_some(seat);
         let vehicle_aim_seat = (cfg.enabled
             && crate::vehicle::keyboard_driving()
             && matches!(seat, Seat::Driver | Seat::BoatDriver | Seat::Passenger))
-            .then_some(seat);
+        .then_some(seat);
 
         if cfg.enabled {
             // SAFETY: verified RVAs for this build on the title's input-update thread.
@@ -872,7 +960,10 @@ unsafe extern "C" fn input_update(_regs: *mut Regs) {
             let (context, matched_ctl) = scan.stick;
             let triggers = on_foot && scan.trigger_pair;
             if SCRIPT_TRIGGERS.swap(triggers, Ordering::Release) != triggers {
-                tracing::info!(active = triggers, "native actions: trigger minigame context switched");
+                tracing::info!(
+                    active = triggers,
+                    "native actions: trigger minigame context switched"
+                );
             }
             if due_scan {
                 log_new_right_stick_controls(base as u64, &mut st.seen_right_stick_hashes);
@@ -909,9 +1000,12 @@ unsafe extern "C" fn input_update(_regs: *mut Regs) {
                         if st.logged_layouts[slot] != Some(layout) {
                             st.logged_layouts[slot] = Some(layout);
                             tracing::info!(
-                                ?seat, sprint_or_handbrake = layout.source(6),
-                                jump = layout.source(7), crouch_or_horn = layout.source(10),
-                                reload = layout.source(5), "keyboard controls: active pad sources"
+                                ?seat,
+                                sprint_or_handbrake = layout.source(6),
+                                jump = layout.source(7),
+                                crouch_or_horn = layout.source(10),
+                                reload = layout.source(5),
+                                "keyboard controls: active pad sources"
                             );
                         }
                     }
@@ -1009,15 +1103,38 @@ unsafe fn control_enabled(cptr: u64, count: usize, ctl: u16) -> bool {
 // Read only on the title's input thread, under SYSTEM_LOCK. The keyboard
 // poll consumes a single snapshot, never pointers to the game's map.
 const CONTEXT_CONTROLS: [u32; 32] = [
-    joaat("INPUT_SCRIPT_LT"), joaat("INPUT_SCRIPT_RT"), joaat("INPUT_MELEE_ATTACK"),
-    HASH_JUMP, joaat("INPUT_SCRIPT_RDOWN"), joaat("INPUT_SCRIPT_RRIGHT"), joaat("INPUT_ATTACK"),
-    joaat("INPUT_INTERACT_LOCKON_POS"), joaat("INPUT_INTERACT_LOCKON_NEG"),
-    joaat("INPUT_SCRIPT_RB"), joaat("INPUT_CONTEXT_RB"), joaat("INPUT_SCRIPT_RLEFT"),
-    joaat("INPUT_CONTEXT_A"), joaat("INPUT_CUTSCENE_SKIP"), joaat("INPUT_GAME_MENU_ACCEPT"),
-    joaat(YAW_NAMES[0]), joaat(YAW_NAMES[1]), joaat(YAW_NAMES[2]), joaat(YAW_NAMES[3]),
-    joaat(UI_NAMES[0]), joaat(UI_NAMES[1]), joaat(UI_NAMES[2]), joaat(UI_NAMES[3]),
+    joaat("INPUT_SCRIPT_LT"),
+    joaat("INPUT_SCRIPT_RT"),
+    joaat("INPUT_MELEE_ATTACK"),
+    HASH_JUMP,
+    joaat("INPUT_SCRIPT_RDOWN"),
+    joaat("INPUT_SCRIPT_RRIGHT"),
+    joaat("INPUT_ATTACK"),
+    joaat("INPUT_INTERACT_LOCKON_POS"),
+    joaat("INPUT_INTERACT_LOCKON_NEG"),
+    joaat("INPUT_SCRIPT_RB"),
+    joaat("INPUT_CONTEXT_RB"),
+    joaat("INPUT_SCRIPT_RLEFT"),
+    joaat("INPUT_CONTEXT_A"),
+    joaat("INPUT_CUTSCENE_SKIP"),
+    joaat("INPUT_GAME_MENU_ACCEPT"),
+    joaat(YAW_NAMES[0]),
+    joaat(YAW_NAMES[1]),
+    joaat(YAW_NAMES[2]),
+    joaat(YAW_NAMES[3]),
+    joaat(UI_NAMES[0]),
+    joaat(UI_NAMES[1]),
+    joaat(UI_NAMES[2]),
+    joaat(UI_NAMES[3]),
     joaat("INPUT_CELLPHONE_UP"),
-    joaat(EXTRA[0].0), joaat(EXTRA[1].0), joaat(EXTRA[2].0), joaat(EXTRA[3].0), joaat(EXTRA[4].0), joaat(EXTRA[5].0), joaat(EXTRA[6].0), joaat(EXTRA[7].0),
+    joaat(EXTRA[0].0),
+    joaat(EXTRA[1].0),
+    joaat(EXTRA[2].0),
+    joaat(EXTRA[3].0),
+    joaat(EXTRA[4].0),
+    joaat(EXTRA[5].0),
+    joaat(EXTRA[6].0),
+    joaat(EXTRA[7].0),
 ];
 static CONTEXT_FLAGS: AtomicU32 = AtomicU32::new(0);
 
@@ -1025,12 +1142,24 @@ static CONTEXT_FLAGS: AtomicU32 = AtomicU32::new(0);
 pub(crate) struct ActionContext(pub u32);
 
 impl ActionContext {
-    pub(crate) fn melee(self) -> bool { self.0 & 4 != 0 }
-    pub(crate) fn attacks(self) -> bool { self.0 & (4 | 64) != 0 }
-    pub(crate) fn jump(self) -> bool { self.0 & 8 != 0 }
-    pub(crate) fn interaction(self) -> bool { self.0 & ((1 << 7) | (1 << 8) | (1 << 11)) != 0 }
-    pub(crate) fn item_rb(self) -> bool { self.0 & ((1 << 9) | (1 << 10)) != 0 && !self.attacks() }
-    pub(crate) fn accept(self) -> bool { self.0 & ((1 << 12) | (1 << 13) | (1 << 14)) != 0 }
+    pub(crate) fn melee(self) -> bool {
+        self.0 & 4 != 0
+    }
+    pub(crate) fn attacks(self) -> bool {
+        self.0 & (4 | 64) != 0
+    }
+    pub(crate) fn jump(self) -> bool {
+        self.0 & 8 != 0
+    }
+    pub(crate) fn interaction(self) -> bool {
+        self.0 & ((1 << 7) | (1 << 8) | (1 << 11)) != 0
+    }
+    pub(crate) fn item_rb(self) -> bool {
+        self.0 & ((1 << 9) | (1 << 10)) != 0 && !self.attacks()
+    }
+    pub(crate) fn accept(self) -> bool {
+        self.0 & ((1 << 12) | (1 << 13) | (1 << 14)) != 0
+    }
 
     pub(crate) fn triggers(self) -> bool {
         // Script inputs may be enabled alongside gameplay. Don't claim
@@ -1054,19 +1183,22 @@ unsafe fn publish_actions(base: u64, st: &EngineState) {
     let mut dance = 0u8;
     if let Some((count, cptr)) = unsafe { controls_header(base) } {
         for (i, idx) in st.character_ctl.iter().enumerate() {
-            if idx.is_some_and(|ctl| usize::from(ctl) < count
-                && unsafe { control_enabled(cptr, count, ctl) }) {
+            if idx.is_some_and(|ctl| {
+                usize::from(ctl) < count && unsafe { control_enabled(cptr, count, ctl) }
+            }) {
                 character |= 1 << i;
             }
         }
         for (i, idx) in st.dance_ctl.iter().enumerate() {
-            if idx.is_some_and(|ctl| usize::from(ctl) < count
-                && unsafe { control_enabled(cptr, count, ctl) }) {
+            if idx.is_some_and(|ctl| {
+                usize::from(ctl) < count && unsafe { control_enabled(cptr, count, ctl) }
+            }) {
                 dance |= 1 << i;
             }
         }
-        hand = st.hand_ctl.is_some_and(|ctl| usize::from(ctl) < count
-            && unsafe { control_enabled(cptr, count, ctl) });
+        hand = st.hand_ctl.is_some_and(|ctl| {
+            usize::from(ctl) < count && unsafe { control_enabled(cptr, count, ctl) }
+        });
         for (i, &idx) in st.context_indices.iter().enumerate() {
             if let Some(ctl) = idx
                 && usize::from(ctl) < count
@@ -1108,11 +1240,15 @@ unsafe fn update_control_indices(base: u64, st: &mut EngineState, seat: Option<S
         if let Some(pos) = CONTEXT_CONTROLS.iter().position(|&hash| h == hash) {
             st.context_indices[pos] = u16::try_from(i).ok();
         }
-        if let Some(slot) = dance_slot(h) { st.dance_ctl[slot] = u16::try_from(i).ok(); }
+        if let Some(slot) = dance_slot(h) {
+            st.dance_ctl[slot] = u16::try_from(i).ok();
+        }
         if let Some(slot) = slot_for_hash(h).filter(|&s| s >= CHARACTER_SLOT) {
             st.character_ctl[slot - CHARACTER_SLOT] = u16::try_from(i).ok();
         }
-        if h == joaat(HAND_NAME) { st.hand_ctl = u16::try_from(i).ok(); }
+        if h == joaat(HAND_NAME) {
+            st.hand_ctl = u16::try_from(i).ok();
+        }
         if h == HASH_JUMP {
             st.jump_ctl = u16::try_from(i).ok();
         }
@@ -1188,7 +1324,11 @@ struct LayoutMasks {
 
 impl LayoutMasks {
     fn include(&mut self, target: LayoutTarget, mask: u16) {
-        let masks = if target.specific { &mut self.specific } else { &mut self.common };
+        let masks = if target.specific {
+            &mut self.specific
+        } else {
+            &mut self.common
+        };
         masks[usize::from(target.source)] |= mask;
     }
 
@@ -1205,7 +1345,13 @@ impl LayoutMasks {
 }
 
 /// Read only. The game's save and physical controller mappings stay intact.
-unsafe fn read_layout(base: u64, count: usize, cptr: u64, st: &EngineState, candidates: &[u64]) -> PadLayout {
+unsafe fn read_layout(
+    base: u64,
+    count: usize,
+    cptr: u64,
+    st: &EngineState,
+    candidates: &[u64],
+) -> PadLayout {
     let mut masks = LayoutMasks::default();
     for &mapping in candidates {
         let ctl = unsafe { ((mapping + 0x18) as *const u16).read_unaligned() };
@@ -1224,7 +1370,10 @@ struct MinigameScan {
 }
 
 impl MinigameScan {
-    const IDLE: Self = Self { stick: (StickContext::Idle, None), trigger_pair: false };
+    const IDLE: Self = Self {
+        stick: (StickContext::Idle, None),
+        trigger_pair: false,
+    };
 }
 
 /// Return the active right-stick context, control index and scripted trigger pair. A known
@@ -1336,8 +1485,10 @@ unsafe fn scan_minigame_active_in_map(
                         any_camera_look = true;
                     } else if !any_camera_look && radio.is_none() {
                         first_active_non_camera.get_or_insert(ctl);
-                        if controls_ptr != 0 && usize::from(ctl) < controls_count
-                            && unsafe { control_hash(controls_ptr, usize::from(ctl)) } == RADIO_STICK_HASH
+                        if controls_ptr != 0
+                            && usize::from(ctl) < controls_count
+                            && unsafe { control_hash(controls_ptr, usize::from(ctl)) }
+                                == RADIO_STICK_HASH
                         {
                             radio = Some(ctl);
                         }
@@ -1357,7 +1508,10 @@ unsafe fn scan_minigame_active_in_map(
     } else {
         (StickContext::Idle, None)
     };
-    MinigameScan { stick, trigger_pair: script_lt && script_rt }
+    MinigameScan {
+        stick,
+        trigger_pair: script_lt && script_rt,
+    }
 }
 
 /// Logs each distinct active (`+0x41 == 1`) control hash bound to `RIGHT_X`/`RIGHT_Y`
@@ -1472,7 +1626,12 @@ unsafe fn list_has(list: u64, m: u64) -> bool {
 
 /// Collects candidate mapping pointers from target controls' own lists AND from
 /// pad-source records (`0x3000..=0x3013`), including the current gameplay layout.
-unsafe fn collect_target_mappings(base: u64, count: usize, cptr: u64, st: &EngineState) -> Vec<u64> {
+unsafe fn collect_target_mappings(
+    base: u64,
+    count: usize,
+    cptr: u64,
+    st: &EngineState,
+) -> Vec<u64> {
     let mut out: Vec<u64> = Vec::with_capacity(64);
     let mut push_unique = |m: u64| {
         if ptr_ok(m) && !out.contains(&m) {
@@ -1573,10 +1732,12 @@ unsafe fn mirror_active_listing(
 /// Patches existing mappings for our surgical PC actions and creates mappings for the
 /// two PC-only weapon-cycle controls (`INPUT_NEXT_WEAPON` / `INPUT_PREV_WEAPON`).
 unsafe fn bind_actions(base: usize, st: &mut EngineState, count: usize, cptr: u64, cands: &[u64]) {
-    let alloc: extern "win64" fn(usize, usize) -> usize = unsafe { std::mem::transmute(base + GAME_ALLOC) };
+    let alloc: extern "win64" fn(usize, usize) -> usize =
+        unsafe { std::mem::transmute(base + GAME_ALLOC) };
     let find_insert: extern "win64" fn(usize, *mut u8, *const u32) -> usize =
         unsafe { std::mem::transmute(base + MAP_FIND_INSERT) };
-    let append: extern "win64" fn(usize, usize, usize) = unsafe { std::mem::transmute(base + LIST_APPEND) };
+    let append: extern "win64" fn(usize, usize, usize) =
+        unsafe { std::mem::transmute(base + LIST_APPEND) };
 
     // Register every KBM source record before using the source map to patch mappings.
     if !st.sources_registered {
@@ -1600,7 +1761,9 @@ unsafe fn bind_actions(base: usize, st: &mut EngineState, count: usize, cptr: u6
         let Some(slot) = slot_for_hash(hash) else {
             continue;
         };
-        if slot >= SLOT_BLOCK && !mnk::turkish_q() { continue; }
+        if slot >= SLOT_BLOCK && !mnk::turkish_q() {
+            continue;
+        }
         let cur_set = unsafe { ((m + 0x10) as *const u64).read_unaligned() };
         if !ptr_ok(cur_set) {
             continue;
@@ -1639,7 +1802,12 @@ unsafe fn bind_actions(base: usize, st: &mut EngineState, count: usize, cptr: u6
                 let st_ptr = unsafe { ((m + 0x50) as *const u64).read_unaligned() };
                 let rs_cnt = unsafe { ((m + 0x2c) as *const u32).read_unaligned() } as usize;
                 let owner = unsafe { ((m + 0x08) as *const u64).read_unaligned() };
-                if st_cnt != cnt || st_cnt > 32 || rs_cnt != cnt || !ptr_ok(st_ptr) || !ptr_ok(owner) {
+                if st_cnt != cnt
+                    || st_cnt > 32
+                    || rs_cnt != cnt
+                    || !ptr_ok(st_ptr)
+                    || !ptr_ok(owner)
+                {
                     continue;
                 }
                 let fresh = u64::from(unsafe { ((owner + 0x10) as *const u32).read_unaligned() });
@@ -1659,7 +1827,11 @@ unsafe fn bind_actions(base: usize, st: &mut EngineState, count: usize, cptr: u6
                 // so entry count never exceeds state array length. Result array (+0x28) is
                 // intentionally left untouched (no leak, no broken button state).
                 unsafe {
-                    std::ptr::copy_nonoverlapping(st_ptr as *const u8, states as *mut u8, st_cnt * 8);
+                    std::ptr::copy_nonoverlapping(
+                        st_ptr as *const u8,
+                        states as *mut u8,
+                        st_cnt * 8,
+                    );
                     ((states + st_cnt * 8) as *mut u64).write_unaligned(fresh);
 
                     let hdr = new_set as *mut u32;
@@ -1745,7 +1917,11 @@ unsafe fn bind_actions(base: usize, st: &mut EngineState, count: usize, cptr: u6
                     tracing::info!(
                         action = label_for_hash(hash),
                         source = format_args!("{csrc:#x}"),
-                        kind = if vt == CLASS_STEPS { "steps" } else { "threshold" },
+                        kind = if vt == CLASS_STEPS {
+                            "steps"
+                        } else {
+                            "threshold"
+                        },
                         active,
                         "native actions: bound action"
                     );
@@ -1783,11 +1959,14 @@ unsafe fn bind_actions(base: usize, st: &mut EngineState, count: usize, cptr: u6
                 if st.created.iter().any(|c| c.hash == hash) {
                     continue;
                 }
-                let Some(ctl) = (0..count).find(|&i| unsafe { control_hash(cptr, i) } == hash) else {
+                let Some(ctl) = (0..count).find(|&i| unsafe { control_hash(cptr, i) } == hash)
+                else {
                     continue;
                 };
                 // Only create when the console build left the control without mappings.
-                let existing = unsafe { ((cptr + (ctl * CONTROL_SIZE) as u64 + 4) as *const u32).read_unaligned() };
+                let existing = unsafe {
+                    ((cptr + (ctl * CONTROL_SIZE) as u64 + 4) as *const u32).read_unaligned()
+                };
                 if existing != 0 {
                     continue;
                 }
@@ -1829,7 +2008,11 @@ unsafe fn bind_actions(base: usize, st: &mut EngineState, count: usize, cptr: u6
     }
 
     if newly_patched > 0 {
-        tracing::debug!(newly_patched, total = st.patched.len(), "native actions: mapping scan updated");
+        tracing::debug!(
+            newly_patched,
+            total = st.patched.len(),
+            "native actions: mapping scan updated"
+        );
     }
 }
 
@@ -1882,15 +2065,18 @@ unsafe fn sync_created_mappings(base: usize, st: &EngineState) {
                         continue;
                     }
                     for (cnt_off, ptr_off) in [(0x0cu64, 0x10u64), (0x1cu64, 0x20u64)] {
-                        let ln = unsafe { ((rec + cnt_off) as *const u32).read_unaligned() } as usize;
+                        let ln =
+                            unsafe { ((rec + cnt_off) as *const u32).read_unaligned() } as usize;
                         let lp = unsafe { ((rec + ptr_off) as *const u64).read_unaligned() };
                         if ln == 0 || ln > 256 || !ptr_ok(lp) {
                             continue;
                         }
                         for q in 0..ln {
-                            let m = unsafe { ((lp + (q * 8) as u64) as *const u64).read_unaligned() };
+                            let m =
+                                unsafe { ((lp + (q * 8) as u64) as *const u64).read_unaligned() };
                             if ptr_ok(m)
-                                && unsafe { ((m + 0x18) as *const u16).read_unaligned() } == jump_ctl
+                                && unsafe { ((m + 0x18) as *const u16).read_unaligned() }
+                                    == jump_ctl
                                 && unsafe { ((m + 0x41) as *const u8).read() } == 1
                             {
                                 jump_active = true;
@@ -1903,10 +2089,12 @@ unsafe fn sync_created_mappings(base: usize, st: &EngineState) {
         }
     }
 
-    let set_active: extern "win64" fn(usize, u8) = unsafe { std::mem::transmute(base + MAPPING_SET_ACTIVE) };
+    let set_active: extern "win64" fn(usize, u8) =
+        unsafe { std::mem::transmute(base + MAPPING_SET_ACTIVE) };
     let find_insert: extern "win64" fn(usize, *mut u8, *const u32) -> usize =
         unsafe { std::mem::transmute(base + MAP_FIND_INSERT) };
-    let append: extern "win64" fn(usize, usize, usize) = unsafe { std::mem::transmute(base + LIST_APPEND) };
+    let append: extern "win64" fn(usize, usize, usize) =
+        unsafe { std::mem::transmute(base + LIST_APPEND) };
 
     for cm in &st.created {
         if !ptr_ok(cm.mapping) {
@@ -1915,7 +2103,11 @@ unsafe fn sync_created_mappings(base: usize, st: &EngineState) {
         let active = unsafe { ((cm.mapping + 0x41) as *const u8).read() } == 1;
         if active != jump_active {
             set_active(cm.mapping as usize, u8::from(jump_active));
-            tracing::trace!(action = cm.label, active = jump_active, "native actions: synced created mapping");
+            tracing::trace!(
+                action = cm.label,
+                active = jump_active,
+                "native actions: synced created mapping"
+            );
         }
         if jump_active {
             let src = button_src(cm.slot);
@@ -1957,7 +2149,12 @@ fn vk_down(vk: u8) -> bool {
     }
 }
 
-unsafe fn feed_slots(base: usize, cfg: mnk::NativeActionSettings, in_world: bool, vehicle_seated: bool) {
+unsafe fn feed_slots(
+    base: usize,
+    cfg: mnk::NativeActionSettings,
+    in_world: bool,
+    vehicle_seated: bool,
+) {
     let in_world = in_world
         && cfg.enabled
         && our_window_in_front()
@@ -1989,13 +2186,21 @@ unsafe fn feed_slots(base: usize, cfg: mnk::NativeActionSettings, in_world: bool
         } else {
             vk_down(cfg.vehicle_aim)
         };
-    let yaw = if in_world && !radial && !unlocked && !mnk::force_on_foot_mode()
-        && !morfin_gpu::pipeline::holding_input() {
+    let yaw = if in_world
+        && !radial
+        && !unlocked
+        && !mnk::force_on_foot_mode()
+        && !morfin_gpu::pipeline::holding_input()
+    {
         YAW_KEYS.load(Ordering::Acquire) & (CONTEXT_FLAGS.load(Ordering::Relaxed) >> 15) as u8
-    } else { 0 };
+    } else {
+        0
+    };
     let ui = if in_world && !unlocked && !radial && !morfin_gpu::pipeline::holding_input() {
         UI_KEYS.load(Ordering::Acquire) & (CONTEXT_FLAGS.load(Ordering::Relaxed) >> 19) as u8
-    } else { 0 };
+    } else {
+        0
+    };
     let mut desired = [false; SLOT_COUNT];
     desired[..EXTRA_START].copy_from_slice(&[
         wheel_dir == Some(WheelDir::Down) && !radial, // SLOT_WHEEL_NEXT_FOOT
@@ -2003,18 +2208,30 @@ unsafe fn feed_slots(base: usize, cfg: mnk::NativeActionSettings, in_world: bool
         wheel_dir == Some(WheelDir::Down) && radial,  // SLOT_WHEEL_NEXT_HUD
         wheel_dir == Some(WheelDir::Up) && radial,    // SLOT_WHEEL_PREV_HUD
         in_world && vk_down(cfg.headlights),          // SLOT_HEADLIGHTS
-        in_world && vk_down(cfg.quick_throw)
-            && !(cfg.quick_throw == b'G' && mnk::turkish_q()
-                && crate::vehicle::seat().pilot()),
-        in_world && vk_down(cfg.switch_shoulder),     // SLOT_SWITCH_SHOULDER
-        in_world && vk_down(cfg.dive),                // SLOT_DIVE
-        vehicle_aim, // SLOT_VEHICLE_AIM
+        in_world
+            && vk_down(cfg.quick_throw)
+            && !(cfg.quick_throw == b'G' && mnk::turkish_q() && crate::vehicle::seat().pilot()),
+        in_world && vk_down(cfg.switch_shoulder), // SLOT_SWITCH_SHOULDER
+        in_world && vk_down(cfg.dive),            // SLOT_DIVE
+        vehicle_aim,                              // SLOT_VEHICLE_AIM
         in_world && !unlocked && !radial && mnk::blocking(),
-        yaw & 1 != 0, yaw & 2 != 0, yaw & 4 != 0, yaw & 8 != 0,
-        ui & 1 != 0, ui & 2 != 0, ui & 4 != 0, ui & 8 != 0,
+        yaw & 1 != 0,
+        yaw & 2 != 0,
+        yaw & 4 != 0,
+        yaw & 8 != 0,
+        ui & 1 != 0,
+        ui & 2 != 0,
+        ui & 4 != 0,
+        ui & 8 != 0,
     ]);
-    if in_world && !radial && !unlocked && !morfin_gpu::pipeline::holding_input() && mnk::turkish_q() {
-        let character = CHARACTER_REQUEST.load(Ordering::Acquire) & CHARACTER_ENABLED.load(Ordering::Acquire);
+    if in_world
+        && !radial
+        && !unlocked
+        && !morfin_gpu::pipeline::holding_input()
+        && mnk::turkish_q()
+    {
+        let character =
+            CHARACTER_REQUEST.load(Ordering::Acquire) & CHARACTER_ENABLED.load(Ordering::Acquire);
         if !vk_down(9) && !vk_down(13) && !vk_down(0xa5) {
             desired[CHARACTER_SLOT] = character & 1 != 0 && vk_down(0xa4);
             desired[CHARACTER_SLOT + 1] = character & 2 != 0 && vk_down(b'R');
@@ -2022,10 +2239,13 @@ unsafe fn feed_slots(base: usize, cfg: mnk::NativeActionSettings, in_world: bool
         let action = INTERACTION.load(Ordering::Acquire);
         let dance = DANCE_ENABLED.load(Ordering::Acquire);
         for (i, &(_, key)) in DANCE.iter().enumerate() {
-            desired[DANCE_SLOT + i] = dance & (1 << i) != 0 && (vk_down(key) || i == 0 && action == 2)
+            desired[DANCE_SLOT + i] = dance & (1 << i) != 0
+                && (vk_down(key) || i == 0 && action == 2)
                 && crate::vehicle::seat() == crate::vehicle::Seat::None;
         }
-        desired[HAND_SLOT] = hand_enabled() && (vk_down(b'9') || action == 1) && crate::vehicle::seat() == crate::vehicle::Seat::None;
+        desired[HAND_SLOT] = hand_enabled()
+            && (vk_down(b'9') || action == 1)
+            && crate::vehicle::seat() == crate::vehicle::Seat::None;
         let enabled = CONTEXT_FLAGS.load(Ordering::Relaxed) >> 24;
         for (i, &(_, key)) in EXTRA.iter().enumerate() {
             desired[EXTRA_START + i] = enabled & (1 << i) != 0 && vk_down(key);
@@ -2043,7 +2263,13 @@ unsafe fn feed_slots(base: usize, cfg: mnk::NativeActionSettings, in_world: bool
             let mut state = f32::from_bits(SLOT_BTN_STATE[slot].load(Ordering::Relaxed));
             if state != value {
                 let flags: u32 = if down { 7 } else { 0xb };
-                set(base + KBM_DEVICE, &mut state, button_src(slot), &flags, value);
+                set(
+                    base + KBM_DEVICE,
+                    &mut state,
+                    button_src(slot),
+                    &flags,
+                    value,
+                );
                 SLOT_BTN_STATE[slot].store(value.to_bits(), Ordering::Relaxed);
             }
         }
@@ -2051,7 +2277,13 @@ unsafe fn feed_slots(base: usize, cfg: mnk::NativeActionSettings, in_world: bool
             let mut state = f32::from_bits(SLOT_COMBO_STATE[slot].load(Ordering::Relaxed));
             if state != value {
                 let flags: u32 = 3;
-                set(base + KBM_DEVICE, &mut state, combo_src(slot), &flags, value);
+                set(
+                    base + KBM_DEVICE,
+                    &mut state,
+                    combo_src(slot),
+                    &flags,
+                    value,
+                );
                 SLOT_COMBO_STATE[slot].store(value.to_bits(), Ordering::Relaxed);
             }
         }
@@ -2073,7 +2305,7 @@ mod tests {
 
         let entries: [[u32; 3]; 4] = [
             [0x3007, NO_SOURCE, 0], // Xbox X
-            [0x3006, 0x300a, 0],   // A + L3 chord
+            [0x3006, 0x300a, 0],    // A + L3 chord
             [RIGHT_X, NO_SOURCE, 0],
             [0x1020, NO_SOURCE, 0], // native KBM source
         ];
@@ -2114,10 +2346,20 @@ mod tests {
         assert_eq!((active.source(12), active.source(10)), (7, 6));
         let packed = PadLayout::tag(Seat::Driver) | active.0;
         assert_eq!(PadLayout::for_seat(packed, Seat::Driver), active);
-        assert_eq!(PadLayout::for_seat(packed, Seat::None), PadLayout::default());
-        assert_eq!(PadLayout::for_seat(packed, Seat::BoatDriver), PadLayout::default());
+        assert_eq!(
+            PadLayout::for_seat(packed, Seat::None),
+            PadLayout::default()
+        );
+        assert_eq!(
+            PadLayout::for_seat(packed, Seat::BoatDriver),
+            PadLayout::default()
+        );
         masks.include(specific, 1 << 8);
-        assert_eq!(masks.resolve().source(12), 12, "ambiguous assignments stay literal");
+        assert_eq!(
+            masks.resolve().source(12),
+            12,
+            "ambiguous assignments stay literal"
+        );
     }
 
     #[test]
@@ -2140,23 +2382,29 @@ mod tests {
         assert_eq!(joaat("INPUT_NEXT_WEAPON"), HASH_NEXT_WEAPON);
         assert_eq!(joaat("INPUT_PREV_WEAPON"), HASH_PREV_WEAPON);
         assert_eq!(slot_for_hash(joaat("INPUT_MELEE_BLOCK")), Some(SLOT_BLOCK));
-        for (i, &(name,key)) in EXTRA.iter().enumerate() {
-            assert_eq!(slot_for_hash(joaat(name)), Some(EXTRA_START+i));
-            assert_eq!(extra_key(name, 1 << (EXTRA_START+i)), Some(key));
+        for (i, &(name, key)) in EXTRA.iter().enumerate() {
+            assert_eq!(slot_for_hash(joaat(name)), Some(EXTRA_START + i));
+            assert_eq!(extra_key(name, 1 << (EXTRA_START + i)), Some(key));
             assert_eq!(extra_key(name, 0), None);
             assert_eq!(label_for_hash(joaat(name)), name);
         }
         for (i, name) in UI_NAMES.iter().enumerate() {
             assert_eq!(slot_for_hash(joaat(name)), Some(UI_START + i));
-            assert_eq!(CONTEXT_CONTROLS[19+i], joaat(name));
+            assert_eq!(CONTEXT_CONTROLS[19 + i], joaat(name));
         }
         for (i, name) in YAW_NAMES.iter().enumerate() {
             assert_eq!(slot_for_hash(joaat(name)), Some(YAW_START + i));
-            assert_eq!(CONTEXT_CONTROLS[15+i], joaat(name));
+            assert_eq!(CONTEXT_CONTROLS[15 + i], joaat(name));
         }
         assert_eq!(joaat("INPUT_JUMP"), HASH_JUMP);
-        assert_eq!(joaat("INPUT_HUD_QUICK_SELECT_NEXT_ITEM"), HASH_HUD_QUICK_SELECT_NEXT_ITEM);
-        assert_eq!(joaat("INPUT_HUD_QUICK_SELECT_PREV_ITEM"), HASH_HUD_QUICK_SELECT_PREV_ITEM);
+        assert_eq!(
+            joaat("INPUT_HUD_QUICK_SELECT_NEXT_ITEM"),
+            HASH_HUD_QUICK_SELECT_NEXT_ITEM
+        );
+        assert_eq!(
+            joaat("INPUT_HUD_QUICK_SELECT_PREV_ITEM"),
+            HASH_HUD_QUICK_SELECT_PREV_ITEM
+        );
         assert_eq!(joaat("INPUT_VEH_HEADLIGHT_NEXT"), HASH_VEH_HEADLIGHT_NEXT);
         assert_eq!(joaat("INPUT_QUICK_THROW_AIM"), HASH_QUICK_THROW_AIM);
         assert_eq!(joaat("INPUT_DETONATE"), HASH_DETONATE);
@@ -2237,7 +2485,9 @@ mod tests {
 
         let list_entries: [u64; 1] = [std::ptr::addr_of!(mapping) as u64];
 
-        let mut group = FakeGroup { bytes: [0xff; 0x790] };
+        let mut group = FakeGroup {
+            bytes: [0xff; 0x790],
+        };
         // Slot 2 occupied (< 0x80) with key = RIGHT_X (0x3012), list A pointing at `list_entries`.
         group.bytes[2] = 0x01;
         let rec_off = 0x10 + 2 * 0x78;
@@ -2253,14 +2503,18 @@ mod tests {
 
         // Inactive mapping -> false.
         assert_eq!(
-            unsafe { scan_minigame_active_in_map(1, gptr, 0, 0, &minigame_ctls, &camera_ctls).stick },
+            unsafe {
+                scan_minigame_active_in_map(1, gptr, 0, 0, &minigame_ctls, &camera_ctls).stick
+            },
             (StickContext::Idle, None)
         );
 
         // Activate known minigame mapping (+0x41 = 1) -> detected immediately.
         mapping.bytes[0x41] = 1;
         assert_eq!(
-            unsafe { scan_minigame_active_in_map(1, gptr, 0, 0, &minigame_ctls, &camera_ctls).stick },
+            unsafe {
+                scan_minigame_active_in_map(1, gptr, 0, 0, &minigame_ctls, &camera_ctls).stick
+            },
             (StickContext::Minigame, Some(lockpick_ctl))
         );
 
@@ -2268,7 +2522,9 @@ mod tests {
         let camera_ctl: u16 = 0x0007;
         mapping.bytes[0x18..0x1a].copy_from_slice(&camera_ctl.to_le_bytes());
         assert_eq!(
-            unsafe { scan_minigame_active_in_map(1, gptr, 0, 0, &minigame_ctls, &camera_ctls).stick },
+            unsafe {
+                scan_minigame_active_in_map(1, gptr, 0, 0, &minigame_ctls, &camera_ctls).stick
+            },
             (StickContext::Idle, None)
         );
 
@@ -2276,7 +2532,9 @@ mod tests {
         let single_stick_ctl: u16 = 0x02bb;
         mapping.bytes[0x18..0x1a].copy_from_slice(&single_stick_ctl.to_le_bytes());
         assert_eq!(
-            unsafe { scan_minigame_active_in_map(1, gptr, 0, 0, &minigame_ctls, &camera_ctls).stick },
+            unsafe {
+                scan_minigame_active_in_map(1, gptr, 0, 0, &minigame_ctls, &camera_ctls).stick
+            },
             (StickContext::Inferred, Some(single_stick_ctl))
         );
 
@@ -2288,11 +2546,17 @@ mod tests {
         struct FakeControl {
             bytes: [u8; CONTROL_SIZE],
         }
-        let mut controls = vec![FakeControl { bytes: [0; CONTROL_SIZE] }; 16];
+        let mut controls = vec![
+            FakeControl {
+                bytes: [0; CONTROL_SIZE]
+            };
+            16
+        ];
         let cam_ctl: u16 = 3;
         let script_rs_ctl: u16 = 5;
         controls[usize::from(cam_ctl)].bytes[CONTROL_FLAGS_OFFSET as usize] = CONTROL_ENABLED_BIT;
-        controls[usize::from(script_rs_ctl)].bytes[CONTROL_FLAGS_OFFSET as usize] = CONTROL_ENABLED_BIT;
+        controls[usize::from(script_rs_ctl)].bytes[CONTROL_FLAGS_OFFSET as usize] =
+            CONTROL_ENABLED_BIT;
 
         let mut cam_map = FakeMapping { bytes: [0; 0x60] };
         cam_map.bytes[0x18..0x1a].copy_from_slice(&cam_ctl.to_le_bytes());
@@ -2313,7 +2577,15 @@ mod tests {
         // Both enabled -> normal camera look (not minigame).
         assert_eq!(
             unsafe {
-                scan_minigame_active_in_map(1, gptr, controls.len(), cptr, &minigame_ctls, &[cam_ctl]).stick
+                scan_minigame_active_in_map(
+                    1,
+                    gptr,
+                    controls.len(),
+                    cptr,
+                    &minigame_ctls,
+                    &[cam_ctl],
+                )
+                .stick
             },
             (StickContext::Idle, None)
         );
@@ -2321,7 +2593,15 @@ mod tests {
         controls[usize::from(cam_ctl)].bytes[CONTROL_FLAGS_OFFSET as usize] = 0;
         assert_eq!(
             unsafe {
-                scan_minigame_active_in_map(1, gptr, controls.len(), cptr, &minigame_ctls, &[cam_ctl]).stick
+                scan_minigame_active_in_map(
+                    1,
+                    gptr,
+                    controls.len(),
+                    cptr,
+                    &minigame_ctls,
+                    &[cam_ctl],
+                )
+                .stick
             },
             (StickContext::Inferred, Some(script_rs_ctl))
         );
@@ -2331,8 +2611,14 @@ mod tests {
         let scan = |known: &[u16]| unsafe {
             scan_minigame_active_in_map(1, gptr, controls.len(), cptr, known, &[cam_ctl]).stick
         };
-        assert_eq!(scan(&minigame_ctls), (StickContext::Radio, Some(script_rs_ctl)));
-        assert_eq!(scan(&[script_rs_ctl]), (StickContext::Minigame, Some(script_rs_ctl)));
+        assert_eq!(
+            scan(&minigame_ctls),
+            (StickContext::Radio, Some(script_rs_ctl))
+        );
+        assert_eq!(
+            scan(&[script_rs_ctl]),
+            (StickContext::Minigame, Some(script_rs_ctl))
+        );
 
         // An unrelated mapping preceding the radio must not hide it. A known
         // minigame still wins, and an enabled camera cancels the fallback.
@@ -2340,8 +2626,14 @@ mod tests {
         let scan_both = |known: &[u16], camera: &[u16]| unsafe {
             scan_minigame_active_in_map(1, gptr, controls.len(), cptr, known, camera).stick
         };
-        assert_eq!(scan_both(&[], &[7]), (StickContext::Radio, Some(script_rs_ctl)));
-        assert_eq!(scan_both(&[cam_ctl], &[7]), (StickContext::Minigame, Some(cam_ctl)));
+        assert_eq!(
+            scan_both(&[], &[7]),
+            (StickContext::Radio, Some(script_rs_ctl))
+        );
+        assert_eq!(
+            scan_both(&[cam_ctl], &[7]),
+            (StickContext::Minigame, Some(cam_ctl))
+        );
         assert_eq!(scan_both(&[], &[cam_ctl]), (StickContext::Idle, None));
         assert_eq!(scan_both(&[], &[]), (StickContext::Idle, None));
     }
@@ -2405,7 +2697,11 @@ mod tests {
             let mut mappings = Aligned([[0u8; 0x60]; 3]);
             let mut entries = [0u64; 3];
             let mut group = Aligned([0xffu8; 0x790]);
-            let sources = [(RIGHT_X, 0u32), (LEFT_TRIGGER, HASH_SCRIPT_LT), (RIGHT_TRIGGER, rt_hash)];
+            let sources = [
+                (RIGHT_X, 0u32),
+                (LEFT_TRIGGER, HASH_SCRIPT_LT),
+                (RIGHT_TRIGGER, rt_hash),
+            ];
             for (i, (key, hash)) in sources.into_iter().enumerate() {
                 if i != 1 || lt_enabled {
                     controls[i][CONTROL_FLAGS_OFFSET as usize] = CONTROL_ENABLED_BIT;
@@ -2422,7 +2718,16 @@ mod tests {
                 group.0[rec + 0x10..rec + 0x18].copy_from_slice(&list.to_le_bytes());
             }
             // SAFETY: the group, lists, mappings and controls above stay live during the scan.
-            unsafe { scan_minigame_active_in_map(1, group.0.as_ptr() as u64, 3, controls.as_ptr() as u64, &[0], &[]) }
+            unsafe {
+                scan_minigame_active_in_map(
+                    1,
+                    group.0.as_ptr() as u64,
+                    3,
+                    controls.as_ptr() as u64,
+                    &[0],
+                    &[],
+                )
+            }
         };
         let both = scan(true, true, HASH_SCRIPT_RT);
         assert_eq!(both.stick, (StickContext::Minigame, Some(0)));
@@ -2437,10 +2742,18 @@ mod tests {
         use crate::vehicle::Seat;
         use StickContext::*;
         assert_eq!(StickContext::resolve(Radio as u8, || Seat::None), Minigame);
-        for seat in [Seat::Driver, Seat::BoatDriver, Seat::AircraftPilot, Seat::Passenger] {
+        for seat in [
+            Seat::Driver,
+            Seat::BoatDriver,
+            Seat::AircraftPilot,
+            Seat::Passenger,
+        ] {
             assert_eq!(StickContext::resolve(Radio as u8, || seat), Radio);
         }
-        assert_eq!(StickContext::resolve(Minigame as u8, || unreachable!()), Minigame);
+        assert_eq!(
+            StickContext::resolve(Minigame as u8, || unreachable!()),
+            Minigame
+        );
         assert_eq!(StickContext::resolve(Idle as u8, || unreachable!()), Idle);
     }
 }

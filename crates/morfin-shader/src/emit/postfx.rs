@@ -372,7 +372,20 @@ fn early_composite_heat_haze_branch(native: &NativeProgram) -> Option<(usize, u3
     }
     let insns = gfx10::decode(&native.code).ok()?;
     insns.windows(11).find_map(|w| {
-        let [load, wait, or, cmp, csel, mov_f, vcmp, mov_y, mov_x, andn2, branch] = w else {
+        let [
+            load,
+            wait,
+            or,
+            cmp,
+            csel,
+            mov_f,
+            vcmp,
+            mov_y,
+            mov_x,
+            andn2,
+            branch,
+        ] = w
+        else {
             return None;
         };
         if load.name() != Some("s_buffer_load_dwordx2")
@@ -427,9 +440,9 @@ fn scattering_heat_haze_guard(native: &NativeProgram) -> Option<(usize, u32)> {
         return None;
     }
     let insns = gfx10::decode(&native.code).ok()?;
-    let has_threshold = insns.iter().any(|i| {
-        i.name() == Some("v_cmpx_lt_f32") && matches!(i.words.as_slice(), [_, THRESHOLD])
-    });
+    let has_threshold = insns
+        .iter()
+        .any(|i| i.name() == Some("v_cmpx_lt_f32") && matches!(i.words.as_slice(), [_, THRESHOLD]));
     if !has_threshold {
         return None;
     }
@@ -897,7 +910,16 @@ mod tests {
             ],
             0x12a,
         );
-        assert!(patches(&ps, Strips { heat_haze: false, ..ALL }).is_empty());
+        assert!(
+            patches(
+                &ps,
+                Strips {
+                    heat_haze: false,
+                    ..ALL
+                }
+            )
+            .is_empty()
+        );
         let found = patches(&ps, HEAT_HAZE);
         assert_eq!(found, [(44, 0xbf82_012a)]);
         with_postfx_strips(HEAT_HAZE, || apply(&mut ps));
@@ -918,7 +940,16 @@ mod tests {
             ],
             0x15e,
         );
-        assert!(patches(&cs_direct, Strips { heat_haze: false, ..ALL }).is_empty());
+        assert!(
+            patches(
+                &cs_direct,
+                Strips {
+                    heat_haze: false,
+                    ..ALL
+                }
+            )
+            .is_empty()
+        );
         let found = patches(&cs_direct, HEAT_HAZE);
         assert_eq!(found, [(0, 0xbeca_047e)]);
         with_postfx_strips(HEAT_HAZE, || apply(&mut cs_direct));
@@ -939,7 +970,16 @@ mod tests {
             ],
             0x15d,
         );
-        assert!(patches(&cs_indirect, Strips { heat_haze: false, ..ALL }).is_empty());
+        assert!(
+            patches(
+                &cs_indirect,
+                Strips {
+                    heat_haze: false,
+                    ..ALL
+                }
+            )
+            .is_empty()
+        );
         let found = patches(&cs_indirect, HEAT_HAZE);
         assert_eq!(found, [(0, NOP)]);
         with_postfx_strips(HEAT_HAZE, || apply(&mut cs_indirect));

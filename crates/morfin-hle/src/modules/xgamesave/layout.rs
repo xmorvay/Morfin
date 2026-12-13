@@ -86,12 +86,20 @@ pub(crate) fn legacy_contents(old: &Path) -> std::io::Result<Legacy> {
     }
     blobs.sort_by(|a, b| a.0.cmp(&b.0));
     if blobs.windows(2).any(|pair| pair[0].0 == pair[1].0) {
-        return Err(Error::new(ErrorKind::InvalidData, "duplicate legacy blob name"));
+        return Err(Error::new(
+            ErrorKind::InvalidData,
+            "duplicate legacy blob name",
+        ));
     }
     let display_path = old.join(".display");
     let display = match fs::symlink_metadata(&display_path) {
         Ok(m) if m.is_file() && !linked(&m) => Some(fs::read_to_string(&display_path)?),
-        Ok(_) => return Err(Error::new(ErrorKind::InvalidData, "invalid legacy display name")),
+        Ok(_) => {
+            return Err(Error::new(
+                ErrorKind::InvalidData,
+                "invalid legacy display name",
+            ));
+        }
         Err(e) if e.kind() == ErrorKind::NotFound => None,
         Err(e) => return Err(e),
     };
@@ -159,14 +167,20 @@ pub(super) fn version_number(name: &str) -> Option<u64> {
 fn record_metadata(path: &Path) -> std::io::Result<std::fs::Metadata> {
     let meta = std::fs::symlink_metadata(path)?;
     if linked(&meta) {
-        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "linked save record"));
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "linked save record",
+        ));
     }
     Ok(meta)
 }
 
 fn read_record(path: &Path) -> std::io::Result<Vec<u8>> {
     if !record_metadata(path)?.is_file() {
-        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid save record"));
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "invalid save record",
+        ));
     }
     std::fs::read(path)
 }

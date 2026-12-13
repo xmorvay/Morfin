@@ -132,7 +132,11 @@ fn described(relation: u32) -> Option<Vec<Vec<u8>>> {
     if len == 0 || describe(relation, words.as_mut_ptr().cast(), &mut len) == 0 {
         return None;
     }
-    let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).take(len as usize).collect();
+    let bytes: Vec<u8> = words
+        .iter()
+        .flat_map(|w| w.to_le_bytes())
+        .take(len as usize)
+        .collect();
     let mut entries = Vec::new();
     let mut at = 0;
     while at + 8 <= bytes.len() {
@@ -150,7 +154,10 @@ fn described(relation: u32) -> Option<Vec<Vec<u8>>> {
 
 /// The `n` bytes of `bytes` at `at` as a number.
 fn word(bytes: &[u8], at: usize, n: usize) -> u64 {
-    bytes[at..at + n].iter().rev().fold(0u64, |v, &b| v << 8 | u64::from(b))
+    bytes[at..at + n]
+        .iter()
+        .rev()
+        .fold(0u64, |v, &b| v << 8 | u64::from(b))
 }
 
 /// The host's cores: of each, its efficiency class and its processors.
@@ -216,7 +223,10 @@ fn better() -> Option<(u64, u64)> {
     const ENTRY: usize = 56;
     let cores = classed_cores().ok()?;
     let fastest = cores.iter().map(|core| core.0).max()?;
-    let fast = cores.iter().filter(|core| core.0 == fastest).fold(0, |all, core| all | core.1);
+    let fast = cores
+        .iter()
+        .filter(|core| core.0 == fastest)
+        .fold(0, |all, core| all | core.1);
     // (size, the processors under it) of each third-level cache over them.
     let caches: Vec<(u64, u64)> = described(CACHE)
         .unwrap_or_default()
@@ -226,7 +236,11 @@ fn better() -> Option<(u64, u64)> {
         .filter(|cache| cache.1 & fast != 0)
         .collect();
     let under = largest_cache_mask(&caches, fast);
-    let preferred = if under & fast != 0 { under & fast } else { fast };
+    let preferred = if under & fast != 0 {
+        under & fast
+    } else {
+        fast
+    };
     // A second equal-class cache domain is not an efficiency core.
     Some((preferred, fast))
 }
@@ -277,14 +291,21 @@ pub fn start() {
 static BACKGROUND_MASK: AtomicU64 = AtomicU64::new(0);
 fn spare_cores(allowed: u64, fast: u64) -> u64 {
     let slow = allowed & !fast;
-    if slow.count_ones() >= 4 && (allowed & fast).count_ones() >= 4 { slow } else { 0 }
+    if slow.count_ones() >= 4 && (allowed & fast).count_ones() >= 4 {
+        slow
+    } else {
+        0
+    }
 }
 
 fn background_ecores_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
         !matches!(
-            std::env::var("MORFIN_BG_ECORES").ok().as_deref().map(str::trim),
+            std::env::var("MORFIN_BG_ECORES")
+                .ok()
+                .as_deref()
+                .map(str::trim),
             Some("0" | "off" | "false" | "OFF" | "FALSE")
         )
     })
@@ -311,14 +332,21 @@ pub(crate) fn background_ecores_count() -> usize {
 /// thread onto non-frame E-cores so background decompression/compiles never preempt
 /// P-core title/render threads on hybrid CPUs (e.g. i5-14600KF 6P+8E).
 pub(crate) fn bind_background_ecores(ecores_only: bool) {
-    let Some(bg_mask) = background_ecores_mask() else { return };
+    let Some(bg_mask) = background_ecores_mask() else {
+        return;
+    };
     // Restore the worker's original affinity on bulk loads. Its inherited
     // mask may be narrower than the process-wide mask.
     thread_local! { static OLD: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
     let previous = OLD.get();
-    if ecores_only == (previous != 0) { return; }
+    if ecores_only == (previous != 0) {
+        return;
+    }
     let set = host!("kernel32.dll", "SetThreadAffinityMask": extern "system" fn(*mut c_void, usize) -> usize);
-    let old = set(current_thread(), if ecores_only { bg_mask } else { previous });
+    let old = set(
+        current_thread(),
+        if ecores_only { bg_mask } else { previous },
+    );
     if old == 0 {
         tracing::debug!("thread placement: background affinity request declined");
         return;
@@ -348,11 +376,15 @@ fn chosen() -> Option<usize> {
     let get = host!("kernel32.dll", "GetProcessAffinityMask": extern "system" fn(*mut c_void, *mut usize, *mut usize) -> i32);
     let (mut allowed, mut system) = (0usize, 0usize);
     if get(process, &mut allowed, &mut system) == 0 {
-        tracing::warn!("thread placement: the host would not say the process's processors; nothing is bound");
+        tracing::warn!(
+            "thread placement: the host would not say the process's processors; nothing is bound"
+        );
         return None;
     }
     let Some((better, fast)) = better() else {
-        tracing::info!("thread placement: the host does not describe its cores in one group; nothing is bound");
+        tracing::info!(
+            "thread placement: the host does not describe its cores in one group; nothing is bound"
+        );
         return None;
     };
     // (Inside what the process was started with.)
@@ -505,14 +537,27 @@ pub extern "system" fn CreateThread(
     let create = host!("kernel32.dll", "CreateThread": extern "system" fn(*const c_void, usize, *const c_void, *mut c_void, u32, *mut u32) -> *mut c_void);
     let (start, parameter, wrapped) = if !start.is_null() && flush_denormals() {
         // SAFETY: the title passes a thread start routine with this signature.
-        let routine = unsafe { std::mem::transmute::<*const c_void, extern "system" fn(*mut c_void) -> u32>(start) };
-        let wrapped = Box::into_raw(Box::new(Start { start: routine, parameter }));
-        (title_start as *const c_void, wrapped.cast::<c_void>(), Some(wrapped))
+        let routine = unsafe {
+            std::mem::transmute::<*const c_void, extern "system" fn(*mut c_void) -> u32>(start)
+        };
+        let wrapped = Box::into_raw(Box::new(Start {
+            start: routine,
+            parameter,
+        }));
+        (
+            title_start as *const c_void,
+            wrapped.cast::<c_void>(),
+            Some(wrapped),
+        )
     } else {
         (start, parameter, None)
     };
     let bind_before_start = bound_to().is_some();
-    let host_flags = if bind_before_start { flags | CREATE_SUSPENDED } else { flags };
+    let host_flags = if bind_before_start {
+        flags | CREATE_SUSPENDED
+    } else {
+        flags
+    };
     let thread = create(attributes, stack, start, parameter, host_flags, id);
     if thread.is_null() {
         if let Some(wrapped) = wrapped {
@@ -543,7 +588,11 @@ pub extern "system" fn SetThreadAffinityMask(thread: *mut c_void, mask: usize) -
             });
             bound
         }
-        None => host!("kernel32.dll", "SetThreadAffinityMask": extern "system" fn(*mut c_void, usize) -> usize)(thread, mask),
+        None => {
+            host!("kernel32.dll", "SetThreadAffinityMask": extern "system" fn(*mut c_void, usize) -> usize)(
+                thread, mask,
+            )
+        }
     }
 }
 
@@ -551,8 +600,16 @@ fn host_cores() -> Result<[u64; CONSOLE_PROCESSORS], NoCores> {
     // (efficiency class, the core's processors)
     let found = classed_cores()?;
     // On a host with two kinds of core, the faster kind (the higher class).
-    let fastest = found.iter().map(|core| core.0).max().ok_or(NoCores::NotTold)?;
-    let mut masks: Vec<u64> = found.iter().filter(|core| core.0 == fastest && core.1 != 0).map(|core| core.1).collect();
+    let fastest = found
+        .iter()
+        .map(|core| core.0)
+        .max()
+        .ok_or(NoCores::NotTold)?;
+    let mut masks: Vec<u64> = found
+        .iter()
+        .filter(|core| core.0 == fastest && core.1 != 0)
+        .map(|core| core.1)
+        .collect();
     masks.sort_unstable_by_key(|mask| mask.trailing_zeros());
     if masks.len() < CONSOLE_PROCESSORS {
         return Err(NoCores::Few(masks.len()));
@@ -573,7 +630,11 @@ fn listed(mask: u64) -> String {
         while n < 64 && mask >> n & 1 == 1 {
             n += 1;
         }
-        out.push(if n - 1 == first { format!("{first}") } else { format!("{first}-{}", n - 1) });
+        out.push(if n - 1 == first {
+            format!("{first}")
+        } else {
+            format!("{first}-{}", n - 1)
+        });
     }
     out.join(", ")
 }
@@ -598,7 +659,9 @@ fn placed(mask: u64) -> Placed {
     }
     match cores() {
         Ok(cores) => Placed::Host(
-            (0..CONSOLE_PROCESSORS).filter(|k| mask >> k & 1 == 1).fold(0, |host, k| host | cores[k]),
+            (0..CONSOLE_PROCESSORS)
+                .filter(|k| mask >> k & 1 == 1)
+                .fold(0, |host, k| host | cores[k]),
         ),
         Err(_) => Placed::Dropped,
     }
@@ -620,7 +683,10 @@ fn said(mask: u64, host: Option<u64>, done: bool) {
             accepted = done,
             "thread placement: the title places a thread on console processors; it runs on the host's"
         ),
-        None => tracing::debug!(console = listed(mask), "thread placement: the title places a thread on console processors; not passed on"),
+        None => tracing::debug!(
+            console = listed(mask),
+            "thread placement: the title places a thread on console processors; not passed on"
+        ),
     }
 }
 
@@ -637,13 +703,20 @@ pub extern "system" fn SetThreadGroupAffinity(
     }
     // SAFETY: the title passes a `GROUP_AFFINITY`.
     let asked = unsafe { affinity.read_unaligned() };
-    let placed = if mode() == Mode::Title { placed(asked.mask as u64) } else { Placed::Dropped };
+    let placed = if mode() == Mode::Title {
+        placed(asked.mask as u64)
+    } else {
+        Placed::Dropped
+    };
     match placed {
         Placed::AsItIs => set(thread, affinity, previous),
         Placed::Host(mask) => {
             // (The group as the title has it: it reads the thread's own
             // first, and the cores are all of group 0.)
-            let host = GroupAffinity { mask: mask as usize, ..asked };
+            let host = GroupAffinity {
+                mask: mask as usize,
+                ..asked
+            };
             let done = set(thread, &host, previous);
             said(asked.mask as u64, Some(mask), done != 0);
             done
@@ -706,7 +779,9 @@ pub extern "system" fn SetThreadPriority(thread: *mut c_void, priority: i32) -> 
             _ => priority,
         }
     };
-    host!("kernel32.dll", "SetThreadPriority": extern "system" fn(*mut c_void, i32) -> i32)(thread, clamped)
+    host!("kernel32.dll", "SetThreadPriority": extern "system" fn(*mut c_void, i32) -> i32)(
+        thread, clamped,
+    )
 }
 
 /// Keeps Windows wake boosts active when the title tries to disable them.
@@ -720,7 +795,9 @@ pub extern "system" fn SetProcessPriorityBoost(process: *mut c_void, disable: i3
         tracing::debug!("priority boost: kept Windows wake boosts enabled");
         return 1;
     }
-    host!("kernel32.dll", "SetProcessPriorityBoost": extern "system" fn(*mut c_void, i32) -> i32)(process, disable)
+    host!("kernel32.dll", "SetProcessPriorityBoost": extern "system" fn(*mut c_void, i32) -> i32)(
+        process, disable,
+    )
 }
 
 pub(crate) fn module() -> HleModule {

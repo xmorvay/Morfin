@@ -13,7 +13,8 @@ const BACKSLASH: char = 92 as char;
 
 /// The source names a `*_sources.mk` lists under `var` (`VAR = \ a.c \ b.c`).
 fn listed(root: &Path, mk: &str, var: &str) -> Vec<PathBuf> {
-    let text = std::fs::read_to_string(root.join(mk)).unwrap_or_else(|e| panic!("libopus: {mk}: {e}"));
+    let text =
+        std::fs::read_to_string(root.join(mk)).unwrap_or_else(|e| panic!("libopus: {mk}: {e}"));
     let mut out = Vec::new();
     let mut inside = false;
     for line in text.lines() {
@@ -44,13 +45,22 @@ fn listed(root: &Path, mk: &str, var: &str) -> Vec<PathBuf> {
 }
 
 fn main() {
-    let root = std::env::var_os("MORFIN_OPUS_SRC").map(PathBuf::from).unwrap_or_else(|| {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("third-party").join("opus-1.5.2")
-    });
+    let root = std::env::var_os("MORFIN_OPUS_SRC")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("..")
+                .join("..")
+                .join("third-party")
+                .join("opus-1.5.2")
+        });
     println!("cargo:rerun-if-env-changed=MORFIN_OPUS_SRC");
     println!("cargo:rerun-if-changed={}", root.display());
     if !root.join("include").join("opus.h").exists() {
-        panic!("libopus: no sources at {} (set MORFIN_OPUS_SRC)", root.display());
+        panic!(
+            "libopus: no sources at {} (set MORFIN_OPUS_SRC)",
+            root.display()
+        );
     }
     let arch = std::env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
     let msvc = std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");
@@ -108,7 +118,9 @@ fn main() {
         if msvc && !b.get_compiler().is_like_clang_cl() {
             common.extend(sse41);
         } else {
-            b.flag("-msse4.1").files(&sse41).compile("morfin_opus_sse41");
+            b.flag("-msse4.1")
+                .files(&sse41)
+                .compile("morfin_opus_sse41");
         }
     }
     if !avx2.is_empty() {

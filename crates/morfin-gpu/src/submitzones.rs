@@ -12,8 +12,8 @@
 //! began.
 //! A reader of the trace finds the frames by "the title's present".
 
-use std::cell::RefCell;
 use morfin_tracy::Zone;
+use std::cell::RefCell;
 
 /// A place or stage that has a zone.
 #[derive(Clone, Copy)]
@@ -134,21 +134,33 @@ pub(crate) struct Opened {
 /// In `place` until the guard goes.
 pub(crate) fn enter(place: Place) -> Opened {
     if !morfin_tracy::ON {
-        return Opened { zone: None, outer: None };
+        return Opened {
+            zone: None,
+            outer: None,
+        };
     }
     let zone = of(place);
     let outer = STAGE.with(|s| s.take());
-    Opened { zone: Some(zone), outer }
+    Opened {
+        zone: Some(zone),
+        outer,
+    }
 }
 
 /// `Host::submit` until the guard goes: its first stage is the lock.
 pub(crate) fn submission() -> Opened {
     if !morfin_tracy::ON {
-        return Opened { zone: None, outer: None };
+        return Opened {
+            zone: None,
+            outer: None,
+        };
     }
     let zone = morfin_tracy::zone!("submission");
     let outer = STAGE.with(|s| s.replace(Some(of(Place::Lock))));
-    Opened { zone: Some(zone), outer }
+    Opened {
+        zone: Some(zone),
+        outer,
+    }
 }
 
 impl Drop for Opened {

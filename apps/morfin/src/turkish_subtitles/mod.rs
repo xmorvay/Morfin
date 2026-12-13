@@ -96,7 +96,8 @@ unsafe extern "system" fn find_subtitle(bank: u32, hash: u32) -> *const c_void {
             orig: original,
             hash,
             has_actions: std::ffi::CStr::from_bytes_until_nul(&state.arena[offset as usize..])
-                .ok().and_then(|s| s.to_str().ok())
+                .ok()
+                .and_then(|s| s.to_str().ok())
                 .is_some_and(|s| s.contains("~INPUT")),
             tr_ptr: unsafe { state.arena.as_ptr().add(offset as usize) },
         })
@@ -175,9 +176,16 @@ unsafe extern "system" fn proxy_slot1_get_text(
             std::mem::transmute(orig_vtable_fn(orig, 1));
         let ok = f(orig, variant, out_buf);
         if ok != 0 && !(*this).tr_ptr.is_null() {
-            if matches!((*this).hash, 0x4bb546b9 | 0xc28a771e | 0xedb24324 | 0x44aac91a
-                | 0x4265348b | 0x9d31af5c | 0x9c0e6b34)
-            {
+            if matches!(
+                (*this).hash,
+                0x4bb546b9
+                    | 0xc28a771e
+                    | 0xedb24324
+                    | 0x44aac91a
+                    | 0x4265348b
+                    | 0x9d31af5c
+                    | 0x9c0e6b34
+            ) {
                 morfin_hle::modules::gameinput::mnk::note_dance_prompt();
             }
             // Reading an entry, not merely loading the dictionary, is the hint.
@@ -185,19 +193,22 @@ unsafe extern "system" fn proxy_slot1_get_text(
             if matches!((*this).hash, 0x196709e7 | 0x47b781be | 0x0201f0c2) {
                 morfin_hle::modules::gameinput::mnk::note_hand_prompt();
             }
-            if matches!((*this).hash, 0x2be13e0f | 0xcfca2281 | 0xbad3c330
-                | 0xf4a42b89 | 0x97043d9e | 0x3a76f5e6)
-            {
+            if matches!(
+                (*this).hash,
+                0x2be13e0f | 0xcfca2281 | 0xbad3c330 | 0xf4a42b89 | 0x97043d9e | 0x3a76f5e6
+            ) {
                 morfin_hle::modules::gameinput::mnk::note_drink_prompt();
             }
             // Both `0x0C3F3E0` and `0x375D280` read the null-terminated UTF-8 string at `out_buf + 0x18`.
             let mut text = (*this).tr_ptr;
-            if (*this).has_actions && morfin_game::prompts::hook::keyboard_legends()
+            if (*this).has_actions
+                && morfin_game::prompts::hook::keyboard_legends()
                 && let Ok(source) = std::ffi::CStr::from_ptr(text.cast()).to_str()
                 && let Some(state) = SUBTITLES.get()
                 && let Some(profile) = morfin_hle::modules::gameinput::mnk::keyboard_labels()
             {
-                if source.contains("~INPUT_DANCE~") || source.contains("~INPUT_DANCE|UrgentPulse~") {
+                if source.contains("~INPUT_DANCE~") || source.contains("~INPUT_DANCE|UrgentPulse~")
+                {
                     morfin_hle::modules::gameinput::mnk::note_dance_prompt();
                 } else if morfin_hle::modules::gameinput::mnk::uses_action_trigger(source) {
                     morfin_hle::modules::gameinput::mnk::note_action_prompt();
@@ -205,9 +216,9 @@ unsafe extern "system" fn proxy_slot1_get_text(
                 let mut labels = state.action_text.lock().unwrap_or_else(|e| e.into_inner());
                 let (revision, native) = profile.cache_key();
                 // Keep previously returned strings alive across profile reloads.
-                let value = labels.entry(((*this).hash, revision, native)).or_insert_with(|| {
-                    patch::action_legend(source, |token| profile.label(token))
-                });
+                let value = labels
+                    .entry(((*this).hash, revision, native))
+                    .or_insert_with(|| patch::action_legend(source, |token| profile.label(token)));
                 if let Some(rendered) = value {
                     text = rendered.as_ptr().cast();
                 }

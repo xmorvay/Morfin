@@ -23,7 +23,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use anyhow::{Result, bail};
 use windows_sys::Win32::System::Diagnostics::Debug::FlushInstructionCache;
-use windows_sys::Win32::System::Memory::{PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE, VirtualProtect};
+use windows_sys::Win32::System::Memory::{
+    PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE, VirtualProtect,
+};
 use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
 /// The general registers as the thunk saved them, lowest address first;
@@ -52,13 +54,17 @@ pub type After = unsafe extern "C" fn(u64, *mut u64);
 pub fn is_call_to(code: &[u8], site: usize, target: usize) -> bool {
     code.len() >= 5
         && code[0] == 0xE8
-        && (site as i64 + 5 + i64::from(i32::from_le_bytes([code[1], code[2], code[3], code[4]]))) as usize == target
+        && (site as i64 + 5 + i64::from(i32::from_le_bytes([code[1], code[2], code[3], code[4]])))
+            as usize
+            == target
 }
 
 /// The thunk: saves, calls `before`, restores, runs `replaced`, jumps to
 /// `resume`. Position independent.
 fn before_thunk(before: usize, replaced: &[u8], resume: usize) -> Vec<u8> {
-    let mut c = vec![0x9C, 0x50, 0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53];
+    let mut c = vec![
+        0x9C, 0x50, 0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53,
+    ];
     c.extend([0x48, 0x81, 0xEC, 0x88, 0, 0, 0]); // sub rsp, 0x88
     for x in 0..6u8 {
         c.extend([0xF3, 0x0F, 0x7F, 0x44 | x << 3, 0x24, 0x20 + 0x10 * x]); // movdqu [rsp+..], xmmN
@@ -71,7 +77,9 @@ fn before_thunk(before: usize, replaced: &[u8], resume: usize) -> Vec<u8> {
         c.extend([0xF3, 0x0F, 0x6F, 0x44 | x << 3, 0x24, 0x20 + 0x10 * x]); // movdqu xmmN, [rsp+..]
     }
     c.extend([0x48, 0x81, 0xC4, 0x88, 0, 0, 0]); // add rsp, 0x88
-    c.extend([0x41, 0x5B, 0x41, 0x5A, 0x41, 0x59, 0x41, 0x58, 0x5A, 0x59, 0x58, 0x9D]);
+    c.extend([
+        0x41, 0x5B, 0x41, 0x5A, 0x41, 0x59, 0x41, 0x58, 0x5A, 0x59, 0x58, 0x9D,
+    ]);
     c.extend(replaced);
     c.extend([0xFF, 0x25, 0, 0, 0, 0]); // jmp [rip]
     c.extend((resume as u64).to_le_bytes());
@@ -103,7 +111,10 @@ fn place(near_to: usize, code: &[u8]) -> Result<usize> {
     let mut old = 0;
     // SAFETY: our page.
     if unsafe { VirtualProtect(page as _, 4096, PAGE_EXECUTE_READ, &mut old) } == 0 {
-        bail!("VirtualProtect(hook thunk) failed: {}", std::io::Error::last_os_error());
+        bail!(
+            "VirtualProtect(hook thunk) failed: {}",
+            std::io::Error::last_os_error()
+        );
     }
     Ok(page as usize)
 }
@@ -116,7 +127,10 @@ unsafe fn write_code(at: usize, bytes: &[u8]) -> Result<()> {
     let mut old = 0;
     // SAFETY: the caller's range.
     if unsafe { VirtualProtect(at as _, bytes.len(), PAGE_EXECUTE_READWRITE, &mut old) } == 0 {
-        bail!("VirtualProtect(code) failed: {}", std::io::Error::last_os_error());
+        bail!(
+            "VirtualProtect(code) failed: {}",
+            std::io::Error::last_os_error()
+        );
     }
     // SAFETY: writable now; see the caller's promise.
     unsafe {
@@ -165,14 +179,20 @@ pub unsafe fn redirect_call(site: usize, target: usize, before: Before) -> Resul
 /// into the middle of the prologue.
 pub unsafe fn hook_entry(entry: usize, prologue: &[u8], before: Before) -> Result<()> {
     if prologue.len() < 5 {
-        bail!("a prologue of {} bytes has no room for a jump", prologue.len());
+        bail!(
+            "a prologue of {} bytes has no room for a jump",
+            prologue.len()
+        );
     }
     // SAFETY: the caller's mapped code.
     let found = unsafe { std::slice::from_raw_parts(entry as *const u8, prologue.len()) };
     if found != prologue {
         bail!("bytes at {entry:#x} are {found:02x?}, expected {prologue:02x?}");
     }
-    let thunk = place(entry, &before_thunk(before as usize, prologue, entry + prologue.len()))?;
+    let thunk = place(
+        entry,
+        &before_thunk(before as usize, prologue, entry + prologue.len()),
+    )?;
     let mut jump = vec![0xE9];
     jump.extend(rel32(entry + 5, thunk)?);
     jump.resize(prologue.len(), 0x90);

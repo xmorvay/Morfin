@@ -143,7 +143,8 @@ impl Order {
     pub(super) fn flush(&self, grace: Duration) -> bool {
         let state = self.lock();
         let through = state.last_save;
-        let (state, _) = self.changed
+        let (state, _) = self
+            .changed
             .wait_timeout_while(state, grace, |s| s.finished < through)
             .unwrap_or_else(|e| e.into_inner());
         state.finished >= through
@@ -318,15 +319,27 @@ mod tests {
                 (*this).context = Box::into_raw(context).cast();
             }
             assert_eq!(
-                order.schedule(|| xasync::pending_status(this, std::ptr::null()), move |_| hr),
+                order.schedule(
+                    || xasync::pending_status(this, std::ptr::null()),
+                    move |_| hr
+                ),
                 S_OK
             );
         }
         drop(prior);
-        assert_eq!(received.recv_timeout(TIMEOUT).unwrap(), (S_OK, xasync::E_INVALIDARG));
-        assert_eq!(received.recv_timeout(TIMEOUT).unwrap(), (xasync::E_INVALIDARG, S_OK));
+        assert_eq!(
+            received.recv_timeout(TIMEOUT).unwrap(),
+            (S_OK, xasync::E_INVALIDARG)
+        );
+        assert_eq!(
+            received.recv_timeout(TIMEOUT).unwrap(),
+            (xasync::E_INVALIDARG, S_OK)
+        );
         assert_eq!(LAUNCHES.load(Ordering::Relaxed), 3);
-        assert_eq!(XTaskQueueTerminate(queue, true, std::ptr::null_mut(), None), S_OK);
+        assert_eq!(
+            XTaskQueueTerminate(queue, true, std::ptr::null_mut(), None),
+            S_OK
+        );
         XTaskQueueCloseHandle(queue);
         // SAFETY: neither block has outstanding work.
         unsafe {
@@ -355,7 +368,10 @@ mod tests {
         let mut first = block();
         assert_eq!(XTaskQueueCreate(0, 0, &mut first.queue), S_OK);
         assert_eq!(
-            order.schedule(|| xasync::pending_status(&mut first, std::ptr::null()), |_| S_OK),
+            order.schedule(
+                || xasync::pending_status(&mut first, std::ptr::null()),
+                |_| S_OK
+            ),
             S_OK
         );
         let (send, received) = mpsc::channel();
@@ -386,7 +402,10 @@ mod tests {
         assert!(received.recv_timeout(TIMEOUT).unwrap());
         assert_eq!(LAUNCHES.load(Ordering::Relaxed), 2);
         assert_eq!(XAsyncGetStatus(&mut first, false), S_OK);
-        assert_eq!(XTaskQueueTerminate(first.queue, true, std::ptr::null_mut(), None), S_OK);
+        assert_eq!(
+            XTaskQueueTerminate(first.queue, true, std::ptr::null_mut(), None),
+            S_OK
+        );
         XTaskQueueCloseHandle(first.queue);
     }
 

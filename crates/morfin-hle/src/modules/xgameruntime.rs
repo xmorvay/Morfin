@@ -201,7 +201,13 @@ pub extern "system" fn InitializeApiImplEx2(
     flags: u64,
     options: *const c_void,
 ) -> HRESULT {
-    tracing::debug!(version, build, flags, ?options, "InitializeApiImplEx2: called");
+    tracing::debug!(
+        version,
+        build,
+        flags,
+        ?options,
+        "InitializeApiImplEx2: called"
+    );
     S_OK
 }
 

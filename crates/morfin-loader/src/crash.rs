@@ -53,8 +53,11 @@ pub fn log_crashes_to(file: std::path::PathBuf) {
 /// Appends a failure that is not an exception (the host GPU's) to the crash
 /// log, with the title's last debug output, and prints it.
 pub fn log_crash(text: &str) {
-    let text = format!("{text}
-{}", title_output());
+    let text = format!(
+        "{text}
+{}",
+        title_output()
+    );
     let _ = std::io::stderr().write_all(text.as_bytes());
     append_to_log(&text);
 }
@@ -64,9 +67,16 @@ fn append_to_log(text: &str) {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
-    let opened = std::fs::OpenOptions::new().create(true).append(true).open(file);
+    let opened = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file);
     if let Ok(mut f) = opened {
-        let _ = write!(f, "unix time {now}, process {}\n{text}\n", std::process::id());
+        let _ = write!(
+            f,
+            "unix time {now}, process {}\n{text}\n",
+            std::process::id()
+        );
     }
 }
 
@@ -93,7 +103,9 @@ fn title_output() -> String {
     let Ok(said) = SAID.try_lock() else {
         return String::new();
     };
-    said.iter().map(|l| format!("  title said: {l}\n")).collect()
+    said.iter()
+        .map(|l| format!("  title said: {l}\n"))
+        .collect()
 }
 
 /// Install only the final crash reporter for tools that run the GPU driver
@@ -176,7 +188,8 @@ unsafe fn emulate_amd_only(info: *mut EXCEPTION_POINTERS) -> bool {
                     context.Rip += len as u64;
                     return true;
                 }
-                let Some(len) = sse4a(&bytes[..n], &mut context.Anonymous.FltSave.XmmRegisters) else {
+                let Some(len) = sse4a(&bytes[..n], &mut context.Anonymous.FltSave.XmmRegisters)
+                else {
                     return false;
                 };
                 context.Rip += len as u64;
@@ -350,12 +363,20 @@ fn sse4a(code: &[u8], xmm: &mut [M128A; 16]) -> Option<usize> {
         ((b(at + 3)?, b(at + 4)?), at + 5)
     } else {
         // extrq reads its fields from src's low half, insertq from its high.
-        let f = if prefix == 0x66 { xmm[src].Low } else { xmm[src].High as u64 };
+        let f = if prefix == 0x66 {
+            xmm[src].Low
+        } else {
+            xmm[src].High as u64
+        };
         ((f as u8, (f >> 8) as u8), at + 3)
     };
     let (n, at_bit) = (u32::from(fields.0 & 63), u32::from(fields.1 & 63));
     let bits = if n == 0 { 64 } else { n };
-    let mask = if bits == 64 { u64::MAX } else { (1u64 << bits) - 1 };
+    let mask = if bits == 64 {
+        u64::MAX
+    } else {
+        (1u64 << bits) - 1
+    };
     if prefix == 0x66 {
         // extrq: register form takes its fields from src, works on dst.
         if immediate && (modrm >> 3) & 7 != 0 {
@@ -455,7 +476,10 @@ fn diagnostic_string(mut at: usize) -> Option<String> {
     let mut text = Vec::new();
     let mut chunk = [0; 64];
     while text.len() < LIMIT {
-        let n = chunk.len().min(LIMIT - text.len()).min(0x1000 - (at & 0xfff));
+        let n = chunk
+            .len()
+            .min(LIMIT - text.len())
+            .min(0x1000 - (at & 0xfff));
         if !diagnostic_read(at, &mut chunk[..n]) {
             return None;
         }
@@ -621,15 +645,26 @@ unsafe fn report(what: &str, info: *const EXCEPTION_POINTERS, to_file: bool) {
         if let Some(index) = crate::tls::title_tls_index() {
             let array: usize;
             // SAFETY: the thread's TLS array pointer, a plain load.
-            unsafe { std::arch::asm!("mov {}, gs:[0x58]", out(reg) array, options(nostack, readonly, preserves_flags)) };
+            unsafe {
+                std::arch::asm!("mov {}, gs:[0x58]", out(reg) array, options(nostack, readonly, preserves_flags))
+            };
             // SAFETY: the array has the title's slot; its block, if the
             // thread has one, is larger than the words read.
-            let block = if array == 0 { 0 } else { unsafe { ((array + index as usize * 8) as *const usize).read() } };
+            let block = if array == 0 {
+                0
+            } else {
+                unsafe { ((array + index as usize * 8) as *const usize).read() }
+            };
             if block != 0 {
                 // SAFETY: as above.
-                let words: Vec<String> =
-                    (0x180..0x1D0).step_by(8).map(|at| format!("{:#x}", unsafe { ((block + at) as *const u64).read() })).collect();
-                line(format!("  the title's thread-local block at {block:#x}, +0x180 to +0x1c8: {}", words.join(" ")));
+                let words: Vec<String> = (0x180..0x1D0)
+                    .step_by(8)
+                    .map(|at| format!("{:#x}", unsafe { ((block + at) as *const u64).read() }))
+                    .collect();
+                line(format!(
+                    "  the title's thread-local block at {block:#x}, +0x180 to +0x1c8: {}",
+                    words.join(" ")
+                ));
                 #[cfg(feature = "diagnostics")]
                 line(crate::tls_watch::at_assertion(block));
             }
@@ -829,13 +864,17 @@ mod clwb_loop_tests {
     /// bytes stepped over. A read past the page would fault here.
     fn at_page_end(code: &[u8]) -> (bool, u64) {
         use windows_sys::Win32::System::Memory::{
-            MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_NOACCESS, PAGE_READWRITE, VirtualAlloc, VirtualFree,
+            MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_NOACCESS, PAGE_READWRITE, VirtualAlloc,
+            VirtualFree,
         };
         // SAFETY: two pages reserved, the first committed; released below.
-        let pages = unsafe { VirtualAlloc(std::ptr::null(), 0x2000, MEM_RESERVE, PAGE_NOACCESS) } as *mut u8;
+        let pages = unsafe { VirtualAlloc(std::ptr::null(), 0x2000, MEM_RESERVE, PAGE_NOACCESS) }
+            as *mut u8;
         assert!(!pages.is_null());
         // SAFETY: the first page of the reservation.
-        assert!(!unsafe { VirtualAlloc(pages.cast(), 0x1000, MEM_COMMIT, PAGE_READWRITE) }.is_null());
+        assert!(
+            !unsafe { VirtualAlloc(pages.cast(), 0x1000, MEM_COMMIT, PAGE_READWRITE) }.is_null()
+        );
         // SAFETY: inside the committed page.
         let start = unsafe { pages.add(0x1000 - code.len()) };
         // SAFETY: as above, `code.len()` bytes to the page's end.
@@ -875,7 +914,15 @@ mod clwb_loop_tests {
     /// of the handler's own, and nothing emulated.
     #[test]
     fn a_short_refused_instruction_at_the_end_of_a_page_is_not_read_past() {
-        for code in [&[0x06][..], &[0x66], &[0x0f], &[0xf2], &[0x0f, 0x01], &[0x66, 0x0f], &[0x66, 0x41, 0x0f, 0x78]] {
+        for code in [
+            &[0x06][..],
+            &[0x66],
+            &[0x0f],
+            &[0xf2],
+            &[0x0f, 0x01],
+            &[0x66, 0x0f],
+            &[0x66, 0x41, 0x0f, 0x78],
+        ] {
             assert_eq!(at_page_end(code), (false, 0), "{code:02x?}");
         }
     }
@@ -897,7 +944,10 @@ mod clwb_loop_tests {
         assert_eq!(clwb_loop_end(0, u64::MAX - 10), None);
         assert_eq!(clwb_loop_end(u64::MAX - 16, 0x100), None);
         assert_eq!(clwb_loop_end(u64::MAX - 63, u64::MAX), None);
-        assert_eq!(clwb_loop_end(u64::MAX - 127, u64::MAX - 64), Some(u64::MAX - 63));
+        assert_eq!(
+            clwb_loop_end(u64::MAX - 127, u64::MAX - 64),
+            Some(u64::MAX - 63)
+        );
     }
 
     #[test]
@@ -1045,8 +1095,8 @@ mod report_tests {
     #[test]
     fn diagnostic_reads_respect_the_last_accessible_byte() {
         use windows_sys::Win32::System::Memory::{
-            MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_NOACCESS, PAGE_READWRITE,
-            VirtualAlloc, VirtualFree,
+            MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_NOACCESS, PAGE_READWRITE, VirtualAlloc,
+            VirtualFree,
         };
 
         // SAFETY: reserve two pages, commit just the first, and initialize its last bytes.

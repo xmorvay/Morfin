@@ -47,7 +47,12 @@ const MAX_TRIES: usize = 4;
 fn mode() -> u8 {
     static MODE: OnceLock<u8> = OnceLock::new();
     *MODE.get_or_init(|| {
-        let m = match std::env::var("MORFIN_SEND_AS_PREPARED").unwrap_or_default().trim().to_ascii_lowercase().as_str() {
+        let m = match std::env::var("MORFIN_SEND_AS_PREPARED")
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase()
+            .as_str()
+        {
             "0" | "off" => OFF,
             "report" => REPORT,
             _ => LIVE,
@@ -134,16 +139,23 @@ fn add(i: usize, n: u64) {
 fn said(counter: &str, what: std::fmt::Arguments) {
     static SAID: AtomicU64 = AtomicU64::new(0);
     if SAID.fetch_add(1, Relaxed) < 40 {
-        tracing::warn!("send as prepared (MORFIN_SEND_AS_PREPARED={}): {counter}: {what}", name(mode()));
+        tracing::warn!(
+            "send as prepared (MORFIN_SEND_AS_PREPARED={}): {counter}: {what}",
+            name(mode())
+        );
     }
 }
 
 fn reason_name(r: usize) -> &'static str {
     match r {
         CUT_TWICE => "a list named twice",
-        CUT_RUN => "a later list may write unknown title memory or order the submission across queues",
+        CUT_RUN => {
+            "a later list may write unknown title memory or order the submission across queues"
+        }
         CUT_TITLE_WRITE => "a later preparation writes what an earlier list reads",
-        CUT_READ_REFRESH => "a later refresh of another copy over what an earlier list's shaders write",
+        CUT_READ_REFRESH => {
+            "a later refresh of another copy over what an earlier list's shaders write"
+        }
         CUT_READ_FILL => "a later fill reads what an earlier list writes",
         CUT_READ_HOST => "a later read on the CPU of what an earlier list writes",
         CUT_READ_COPY => "a later title buffer copy touches what an earlier list writes",
@@ -178,7 +190,10 @@ struct Summary {
 /// to the card is counted among the writes: copies that meet the flights'
 /// writes, and the bytes other copies' flights write under a refresh (a
 /// refresh followed by card copies closes them as that copy's writes).
-fn summary(hosts: &[&super::HostList], line: Option<(&[(usize, usize)], &[(usize, usize, usize)])>) -> Summary {
+fn summary(
+    hosts: &[&super::HostList],
+    line: Option<(&[(usize, usize)], &[(usize, usize, usize)])>,
+) -> Summary {
     use super::Step;
     let mut s = Summary::default();
     for h in hosts {
@@ -211,22 +226,36 @@ fn summary(hosts: &[&super::HostList], line: Option<(&[(usize, usize)], &[(usize
                         // This may update a GPU-visible copy during
                         // preparation, ahead of every list in the group.
                         s.title_writes.push((from, to));
-                        for &(o, a, b) in by.iter().filter(|&&(o, a, b)| o != mine && a < to && from < b) {
+                        for &(o, a, b) in by
+                            .iter()
+                            .filter(|&&(o, a, b)| o != mine && a < to && from < b)
+                        {
                             s.writes.push((o, a.max(from), b.min(to)));
                         }
                     }
                 }
                 Step::GpuWrite(copy, address, len) => {
-                    s.writes.push((std::sync::Arc::as_ptr(copy) as usize, *address, *address + *len));
+                    s.writes.push((
+                        std::sync::Arc::as_ptr(copy) as usize,
+                        *address,
+                        *address + *len,
+                    ));
                 }
                 Step::Run(_) => s.run = true,
                 Step::Host(_) => {}
             }
         }
-        s.writes.extend(d.writes.iter().map(|&(at, _, len)| (0, at, at.saturating_add(len))));
+        s.writes.extend(
+            d.writes
+                .iter()
+                .map(|&(at, _, len)| (0, at, at.saturating_add(len))),
+        );
         for &(_, at, [row, rows, pitch]) in d.backs.iter() {
             if row > 0 && rows > 0 {
-                let span = rows.saturating_sub(1).saturating_mul(pitch).saturating_add(row);
+                let span = rows
+                    .saturating_sub(1)
+                    .saturating_mul(pitch)
+                    .saturating_add(row);
                 s.writes.push((0, at, at.saturating_add(span)));
             }
         }
@@ -249,7 +278,9 @@ impl Prefix {
         super::join_copy_ranges(&mut self.by_copy, writes());
         super::join_ranges(
             &mut self.read,
-            summaries.iter().flat_map(|s| s.reads.iter().map(|&(_, a, b, _)| (a, b))),
+            summaries
+                .iter()
+                .flat_map(|s| s.reads.iter().map(|&(_, a, b, _)| (a, b))),
         );
     }
 }
@@ -266,7 +297,11 @@ fn rest_reason(p: &Prefix, rest: &[Summary]) -> Option<usize> {
     if rest.iter().any(|s| s.run) {
         return Some(CUT_RUN);
     }
-    if rest.iter().flat_map(|s| s.title_writes.iter()).any(|&(a, b)| super::touches(&p.read, a, b)) {
+    if rest
+        .iter()
+        .flat_map(|s| s.title_writes.iter())
+        .any(|&(a, b)| super::touches(&p.read, a, b))
+    {
         return Some(CUT_TITLE_WRITE);
     }
     if p.written.is_empty() {
@@ -337,25 +372,45 @@ fn plan(lists: &[This]) -> Plan {
 fn plan_with(lists: &[This], threshold: u64) -> Plan {
     let n = lists.len();
     let mut seen = super::FastSet::<This>::default();
-    if lists.iter().copied().filter(|list| !list.is_null()).any(|list| !seen.insert(list)) {
+    if lists
+        .iter()
+        .copied()
+        .filter(|list| !list.is_null())
+        .any(|list| !seen.insert(list))
+    {
         add(CUT_TWICE, 1);
-        return Plan { bounds: vec![0, n], hosts: Vec::new(), summaries: Vec::new() };
+        return Plan {
+            bounds: vec![0, n],
+            hosts: Vec::new(),
+            summaries: Vec::new(),
+        };
     }
-    let hosts: Vec<Vec<&super::HostList>> = lists.iter().map(|&l| crate::list::host_lists_of(l)).collect();
+    let hosts: Vec<Vec<&super::HostList>> = lists
+        .iter()
+        .map(|&l| crate::list::host_lists_of(l))
+        .collect();
     let counts: Vec<usize> = hosts.iter().map(Vec::len).collect();
     let (written, by_copy) = {
         let line = super::line();
         (line.written.clone(), line.by_copy.clone())
     };
-    let sums: Vec<Summary> = lists.iter().zip(&hosts).map(|(&list, hosts)| {
-        let mut summary = summary(hosts, Some((&written, &by_copy)));
-        // Keep setup syncs in the first group because they order the whole
-        // submission behind earlier work on the other queue.
-        summary.run |= crate::list::has_setup_sync(list);
-        summary
-    }).collect();
+    let sums: Vec<Summary> = lists
+        .iter()
+        .zip(&hosts)
+        .map(|(&list, hosts)| {
+            let mut summary = summary(hosts, Some((&written, &by_copy)));
+            // Keep setup syncs in the first group because they order the whole
+            // submission behind earlier work on the other queue.
+            summary.run |= crate::list::has_setup_sync(list);
+            summary
+        })
+        .collect();
     let bounds = cut_bounds_with(&sums, parts(), threshold);
-    Plan { bounds, hosts: counts, summaries: sums }
+    Plan {
+        bounds,
+        hosts: counts,
+        summaries: sums,
+    }
 }
 
 #[cfg(test)]
@@ -473,7 +528,9 @@ pub(crate) fn execute(host: &super::Host, lists: &[This], queue: usize) -> bool 
         let mut run_ends = Vec::with_capacity(groups);
         let mut at = 0;
         for g in 0..groups {
-            at += plan.hosts[plan.bounds[g]..plan.bounds[g + 1]].iter().sum::<usize>();
+            at += plan.hosts[plan.bounds[g]..plan.bounds[g + 1]]
+                .iter()
+                .sum::<usize>();
             run_ends.push(at);
         }
         if at == order.len() && order.iter().enumerate().all(|(i, &o)| i == o) {
@@ -519,13 +576,22 @@ pub(crate) fn execute(host: &super::Host, lists: &[This], queue: usize) -> bool 
         submitted = host.execute_late_group(taken, order, queue, [0; 2], submitted);
     }
     drop(submitted);
-    let sends = CALL.with(|c| c.borrow_mut().as_mut().map(|call| std::mem::take(&mut call.sends))).unwrap_or_default();
+    let sends = CALL
+        .with(|c| {
+            c.borrow_mut()
+                .as_mut()
+                .map(|call| std::mem::take(&mut call.sends))
+        })
+        .unwrap_or_default();
     add(GROUPS, sends.len() as u64);
     if sends.len() > 1 {
         add(SPLIT, 1);
         add(EARLY, (sends.len() - 1) as u64);
         let last = sends[sends.len() - 1];
-        let advance: u64 = sends[..sends.len() - 1].iter().map(|&t| last.duration_since(t).as_micros() as u64).sum();
+        let advance: u64 = sends[..sends.len() - 1]
+            .iter()
+            .map(|&t| last.duration_since(t).as_micros() as u64)
+            .sum();
         add(ADVANCE_US, advance);
     }
     true
@@ -579,7 +645,14 @@ pub(super) fn sent(sent: &super::Sent, runs: usize) {
     if mode() == OFF {
         return;
     }
-    let super::Sent { queue, fence, back, backs, closed, .. } = sent;
+    let super::Sent {
+        queue,
+        fence,
+        back,
+        backs,
+        closed,
+        ..
+    } = sent;
     CALL.with(|c| {
         let mut c = c.borrow_mut();
         let Some(call) = c.as_mut() else { return };
@@ -658,7 +731,11 @@ fn line_due() {
     static SHOWN: Mutex<([u64; N], u64, u64)> = Mutex::new(([0; N], 0, 0));
     let now = super::now_ms();
     let last = LINE_MS.load(Relaxed);
-    if now < last + 5_000 || LINE_MS.compare_exchange(last, now, Relaxed, Relaxed).is_err() {
+    if now < last + 5_000
+        || LINE_MS
+            .compare_exchange(last, now, Relaxed, Relaxed)
+            .is_err()
+    {
         return;
     }
     let total: [u64; N] = std::array::from_fn(|i| TOTAL[i].load(Relaxed));
@@ -666,8 +743,17 @@ fn line_due() {
     let (d, frames, secs) = {
         let mut shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
         let d: [u64; N] = std::array::from_fn(|i| total[i].saturating_sub(shown.0[i]));
-        let since = if shown.2 == 0 { FIRST_FRAME.load(Relaxed) } else { shown.1 };
-        let secs = (if shown.2 == 0 { 0 } else { now.saturating_sub(shown.2) }) as f64 / 1e3;
+        let since = if shown.2 == 0 {
+            FIRST_FRAME.load(Relaxed)
+        } else {
+            shown.1
+        };
+        let secs = (if shown.2 == 0 {
+            0
+        } else {
+            now.saturating_sub(shown.2)
+        }) as f64
+            / 1e3;
         *shown = (total, frame, now.max(1));
         (d, frame.saturating_sub(since).max(1) as f64, secs)
     };
@@ -677,7 +763,11 @@ fn line_due() {
 fn say(d: &[u64; N], frames: f64, when: &str) {
     let per = |n: u64| n as f64 / frames;
     let ms = |us: u64| us as f64 / 1e3 / frames;
-    let outside = if d[SUBMITS] == 0 { 0.0 } else { d[OUTSIDE_US] as f64 / 1e3 / d[SUBMITS] as f64 };
+    let outside = if d[SUBMITS] == 0 {
+        0.0
+    } else {
+        d[OUTSIDE_US] as f64 / 1e3 / d[SUBMITS] as f64
+    };
     tracing::info!(
         "send as prepared (MORFIN_SEND_AS_PREPARED={}) {when}: frames={frames:.0} calls={} split_calls={} small_calls={} \
          groups_per_frame={:.2} sent_early_per_frame={:.2} ms_gained_per_frame={:.2} ({}) \
@@ -720,7 +810,10 @@ mod tests {
 
     #[test]
     fn only_heavy_batches_are_split_at_title_list_boundaries() {
-        let mut lists = [63, 64, 128].map(|weight| Summary { weight, ..Summary::default() });
+        let mut lists = [63, 64, 128].map(|weight| Summary {
+            weight,
+            ..Summary::default()
+        });
         assert_eq!(cut_bounds(&lists, 3), [0, 3]);
         lists[0].weight += 1;
         assert_eq!(cut_bounds(&lists, 3), [0, 1, 2, 3]);
@@ -742,15 +835,37 @@ mod tests {
             writes: vec![(1, 30, 40)],
             ..Summary::default()
         }]);
-        assert_eq!(rest_reason(&prefix, &[Summary { run: true, ..Summary::default() }]), Some(CUT_RUN));
-        let write = Summary { title_writes: vec![(19, 22)], ..Summary::default() };
+        assert_eq!(
+            rest_reason(
+                &prefix,
+                &[Summary {
+                    run: true,
+                    ..Summary::default()
+                }]
+            ),
+            Some(CUT_RUN)
+        );
+        let write = Summary {
+            title_writes: vec![(19, 22)],
+            ..Summary::default()
+        };
         assert_eq!(rest_reason(&prefix, &[write]), Some(CUT_TITLE_WRITE));
-        for (kind, reason) in [(K_REFRESH, CUT_READ_REFRESH), (K_FILL, CUT_READ_FILL), (K_HOST, CUT_READ_HOST), (K_COPY, CUT_READ_COPY)] {
-            let read = Summary { reads: vec![(2, 35, 45, kind)], ..Summary::default() };
+        for (kind, reason) in [
+            (K_REFRESH, CUT_READ_REFRESH),
+            (K_FILL, CUT_READ_FILL),
+            (K_HOST, CUT_READ_HOST),
+            (K_COPY, CUT_READ_COPY),
+        ] {
+            let read = Summary {
+                reads: vec![(2, 35, 45, kind)],
+                ..Summary::default()
+            };
             assert_eq!(rest_reason(&prefix, &[read]), Some(reason));
         }
-        let read = Summary { reads: vec![(1, 35, 45, K_REFRESH), (0, 40, 50, K_HOST)], ..Summary::default() };
+        let read = Summary {
+            reads: vec![(1, 35, 45, K_REFRESH), (0, 40, 50, K_HOST)],
+            ..Summary::default()
+        };
         assert_eq!(rest_reason(&prefix, &[read]), None);
     }
 }
-

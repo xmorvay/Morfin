@@ -44,22 +44,35 @@ fn exercise(
     unsafe { p.pso.GetDevice(&mut owner) }.context("PSO GetDevice")?;
     let device = owner.context("PSO GetDevice returned no device")?;
     let scratch = if let Some(scratch) = idle {
-        ensure!(device == scratch.device, "PSO and prebind list have different devices");
+        ensure!(
+            device == scratch.device,
+            "PSO and prebind list have different devices"
+        );
         // SAFETY: exclusive ownership, last recording closed and never
         // submitted. Reclaim the allocator before reopening its only list.
         unsafe {
             scratch.allocator.Reset().context("allocator Reset")?;
-            scratch.list.Reset(&scratch.allocator, None).context("list Reset")?;
+            scratch
+                .list
+                .Reset(&scratch.allocator, None)
+                .context("list Reset")?;
         }
         scratch
     } else {
         // SAFETY: CreateCommandList returns an already open list.
         unsafe {
             let direct = D3D12_COMMAND_LIST_TYPE_DIRECT;
-            let allocator: ID3D12CommandAllocator =
-                device.CreateCommandAllocator(direct).context("CreateCommandAllocator")?;
-            let list = device.CreateCommandList(0, direct, &allocator, None).context("CreateCommandList")?;
-            Scratch { list, allocator, device }
+            let allocator: ID3D12CommandAllocator = device
+                .CreateCommandAllocator(direct)
+                .context("CreateCommandAllocator")?;
+            let list = device
+                .CreateCommandList(0, direct, &allocator, None)
+                .context("CreateCommandList")?;
+            Scratch {
+                list,
+                allocator,
+                device,
+            }
         }
     };
     // A request may have arrived during setup. Close even an empty list.
@@ -156,7 +169,9 @@ pub(super) fn record(pending: &Pending, p: &mut HostPipeline) {
         let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
         pool.totals.add(elapsed, success, worker_time);
         pool.active -= 1;
-        if !pool.ended && let Some(scratch) = scratch {
+        if !pool.ended
+            && let Some(scratch) = scratch
+        {
             pool.idle.push(scratch);
         }
         (pool.ended && pool.active == 0).then_some(pool.totals)
@@ -215,7 +230,10 @@ mod tests {
         totals.add(None, true, SLOW);
         totals.add(Some(SLOW), false, SLOW);
         totals.add(Some(SLOW / 2), true, SLOW);
-        assert_eq!((totals.attempts, totals.calls, totals.warmed, totals.failed), (4, 2, 1, 2));
+        assert_eq!(
+            (totals.attempts, totals.calls, totals.warmed, totals.failed),
+            (4, 2, 1, 2)
+        );
         assert_eq!(totals.slow, 1);
         assert_eq!(totals.max_set, SLOW);
         assert_eq!(totals.set_time, SLOW + SLOW / 2);

@@ -15,131 +15,131 @@
 //! share, [`console`] which console model the title sees. Planned:
 //! `present` (swap chain).
 
-mod submitzones;
-mod submitahead;
-pub mod framewaits;
 #[cfg(feature = "aftermath")]
 mod aftermath;
 mod allocators;
 mod askwhy;
-mod texheap;
 mod barriers;
+mod bufobj;
+pub mod bvh;
 mod byteviews;
-mod cullfirst;
-pub mod nvprofile;
-mod pix;
-mod made;
-mod heaps;
-mod refill;
-mod sparse;
+pub mod capture;
 pub mod cardmem;
-mod hostmem;
-mod poolheap;
-mod ownedslab;
+pub mod console;
+#[cfg(feature = "diagnostics")]
+mod constcheck;
+pub mod copyback;
+#[cfg(feature = "diagnostics")]
+mod copystat;
+mod cullfirst;
+mod detile_gpu;
+pub mod dlss;
+pub mod dlssfg;
+pub mod ffx;
+pub mod framewaits;
+pub mod framewarp;
+pub mod fsr;
+mod fsrfg;
 pub mod heapfeed;
+mod heaps;
+mod hostmem;
+mod made;
+pub(crate) mod mip_bias;
+/// Streamed mip levels on the card, under handles (in the title's memory's place).
+pub mod mips;
+pub mod nvprofile;
+mod ownedslab;
+pub mod pager;
 /// What ends the host's render passes, counted.
 #[cfg(feature = "diagnostics")]
 mod passes;
-pub mod pager;
+#[cfg(feature = "diagnostics")]
+pub mod passrec;
 pub mod pieces;
-/// Streamed mip levels on the card, under handles (in the title's memory's place).
-pub mod mips;
-mod detile_gpu;
-mod bufobj;
-/// The title's freed view slots, held back from its pool while lists in flight can name them.
-pub mod slotfree;
+mod pix;
+mod poolheap;
+mod refill;
+pub mod rr;
 /// Diagnostics: what each host descriptor shows, and those that show a destroyed object.
 mod shows;
+/// The title's freed view slots, held back from its pool while lists in flight can name them.
+pub mod slotfree;
+mod sparse;
+mod submitahead;
+mod submitzones;
 /// Diagnostics: the slots a material's texture-index table names, by what each names.
 #[cfg(feature = "diagnostics")]
 pub mod tableslots;
-pub mod bvh;
-pub mod dlss;
-pub mod dlssfg;
-pub mod framewarp;
-pub mod rr;
-pub(crate) mod mip_bias;
-pub mod ffx;
-pub mod fsr;
-pub mod xess;
+mod texheap;
 pub mod xefg;
-mod fsrfg;
-pub mod capture;
-pub mod console;
-pub mod copyback;
-#[cfg(feature = "diagnostics")]
-mod constcheck;
-#[cfg(feature = "diagnostics")]
-pub mod passrec;
-#[cfg(feature = "diagnostics")]
-mod copystat;
+pub mod xess;
 /// The diagnostics build's counting allocator, for the binary to wrap its
 /// own in.
 #[cfg(feature = "diagnostics")]
 pub use copystat::Counting;
+pub mod cardzones;
 pub mod descriptor;
 pub mod device;
 mod draw;
 mod drivercache;
 pub mod dxgi;
 pub mod fence;
-pub mod frame;
-pub mod hdr;
-mod finals;
-pub mod cardzones;
 mod fillclose;
+mod finals;
 mod formatviews;
+pub mod frame;
 mod halves;
+pub mod hdr;
 mod host;
 mod indirect;
 pub mod list;
 #[cfg(feature = "diagnostics")]
 mod loopreport;
+mod memory;
+#[cfg(feature = "diagnostics")]
+mod nullviews;
 pub mod object;
 pub mod overlay;
 mod perf_flags;
+#[cfg(feature = "diagnostics")]
+mod pickwatch;
 pub mod pipeline;
+mod planes;
 mod primitive;
 pub mod query;
 pub mod queue;
 mod queues;
 pub mod reflex;
-pub mod streamline;
 pub mod regions;
+mod renderopt;
 mod residency;
 pub mod resource;
 pub mod root;
 pub mod rootsize;
-mod renderopt;
 mod rt;
+mod safecopy;
 mod sampler;
 pub mod shader_cache;
 pub mod shader_replace;
-pub mod sharpen;
-mod memory;
 mod shadow;
-mod safecopy;
-mod staging;
-#[cfg(feature = "diagnostics")]
-mod nullviews;
+pub mod sharpen;
+pub mod signature;
 #[cfg(feature = "diagnostics")]
 mod skinstat;
-pub mod signature;
+mod staging;
+mod stall;
+pub mod streamed;
+pub mod streamline;
+pub mod tablefill;
 pub mod texevents;
-#[cfg(feature = "diagnostics")]
-mod pickwatch;
 #[cfg(feature = "diagnostics")]
 mod texlevels;
 mod texture;
 mod titleviews;
-mod planes;
-mod stall;
-pub mod streamed;
-pub mod tablefill;
 mod vmcalls;
 mod watch;
-pub mod wcheap;
 pub mod wcdemand;
+pub mod wcheap;
 #[cfg(feature = "diagnostics")]
 mod writers;
 
@@ -159,7 +159,13 @@ pub fn mapping_call<T>(unmap: bool, f: impl FnOnce() -> T) -> T {
     } else {
         morfin_tracy::zone!("title memory: map a view")
     };
-    vmcalls::timed(f, |_| if unmap { vmcalls::Vm::Unmap } else { vmcalls::Vm::Map })
+    vmcalls::timed(f, |_| {
+        if unmap {
+            vmcalls::Vm::Unmap
+        } else {
+            vmcalls::Vm::Map
+        }
+    })
 }
 /// The runtime's memory-map calls other than mapping a view into a
 /// placeholder and taking one away ([`mapping_call`]).
@@ -172,7 +178,11 @@ pub enum MappingCall {
 /// For the runtime's other memory-map calls: `f`, a call of kind `kind`,
 /// timed with our own memory-map calls in diagnostics builds; `ok` says
 /// whether it did what it was asked (a split that failed is counted apart).
-pub fn mapping_call_of<T>(kind: MappingCall, f: impl FnOnce() -> T, ok: impl FnOnce(&T) -> bool) -> T {
+pub fn mapping_call_of<T>(
+    kind: MappingCall,
+    f: impl FnOnce() -> T,
+    ok: impl FnOnce(&T) -> bool,
+) -> T {
     let _zone = match kind {
         MappingCall::Split => morfin_tracy::zone!("title memory: split a placeholder"),
     };
@@ -212,8 +222,8 @@ pub fn mapping_change(origin: MappingOrigin, map: bool, pages: u64) {
 }
 pub use watch::{
     ViewShort, kernel_write_begins, kernel_wrote, title_memory_reading, title_memory_remapped,
-    title_memory_remapping,
-    title_memory_view_again, title_memory_view_call, title_memory_view_cut, title_memory_view_short,
+    title_memory_remapping, title_memory_view_again, title_memory_view_call, title_memory_view_cut,
+    title_memory_view_short,
 };
 
 fn enabled_by_default(name: &str) -> bool {

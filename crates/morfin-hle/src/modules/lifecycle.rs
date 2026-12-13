@@ -354,10 +354,13 @@ mod close_tests {
 
     #[test]
     fn lost_window_suspends_once_and_has_a_deadline() {
-        let test = concat!(module_path!(), "::lost_window_suspends_once_and_has_a_deadline")
-            .split_once("::")
-            .unwrap()
-            .1;
+        let test = concat!(
+            module_path!(),
+            "::lost_window_suspends_once_and_has_a_deadline"
+        )
+        .split_once("::")
+        .unwrap()
+        .1;
         if std::env::args().any(|arg| arg == test)
             && let Ok(mode) = std::env::var(CHILD)
         {
@@ -370,7 +373,10 @@ mod close_tests {
             }
             assert!(matches!(mode.as_str(), "quick" | "stall"));
             let mut id = 0;
-            assert_eq!(RegisterAppStateChangeNotification(Some(suspend), std::ptr::null_mut(), &mut id), 0);
+            assert_eq!(
+                RegisterAppStateChangeNotification(Some(suspend), std::ptr::null_mut(), &mut id),
+                0
+            );
             window_gone();
             window_gone();
             std::thread::sleep(SUSPEND_DEADLINE * 4);
@@ -397,11 +403,18 @@ mod close_tests {
             let result = child.wait_with_output().unwrap();
             assert!(result.status.success(), "{mode}: {result:?}");
             if mode == "stall" {
-                assert!(start.elapsed() >= SUSPEND_DEADLINE, "shutdown cut short the suspend period");
+                assert!(
+                    start.elapsed() >= SUSPEND_DEADLINE,
+                    "shutdown cut short the suspend period"
+                );
             }
             let log = String::from_utf8_lossy(&result.stderr);
             assert_eq!(log.matches("entered suspend").count(), 1, "{mode}: {log}");
-            assert_eq!(log.contains("returned from suspend"), mode == "quick", "{mode}: {log}");
+            assert_eq!(
+                log.contains("returned from suspend"),
+                mode == "quick",
+                "{mode}: {log}"
+            );
         }
     }
 }

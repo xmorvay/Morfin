@@ -125,7 +125,10 @@ thread_local! {
 
 fn now_ms() -> u64 {
     static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-    START.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64
+    START
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_millis() as u64
 }
 
 fn thread_id() -> u32 {
@@ -197,11 +200,18 @@ pub(crate) fn doing(what: Doing, arg: u64) -> Noted {
     };
     #[cfg(feature = "diagnostics")]
     s.counts[0].store(s.counts[0].load(Relaxed) + 1, Relaxed);
-    let before = (s.what.load(Relaxed), s.arg.load(Relaxed), s.since.load(Relaxed));
+    let before = (
+        s.what.load(Relaxed),
+        s.arg.load(Relaxed),
+        s.since.load(Relaxed),
+    );
     s.arg.store(arg, Relaxed);
     s.since.store(coarse(), Relaxed);
     s.what.store(what as u32, Relaxed);
-    Noted { before: Some(before), zone }
+    Noted {
+        before: Some(before),
+        zone,
+    }
 }
 
 /// Diagnostics: notes made ([`doing`]) and locks taken ([`took`]) since
@@ -211,7 +221,10 @@ pub(crate) fn notes() -> [u64; 2] {
     static LAST: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
     let taken = (TAKEN.load(Relaxed) as usize).min(SLOTS);
     std::array::from_fn(|i| {
-        let all: u64 = SLOT[..taken].iter().map(|s| s.counts[i].load(Relaxed)).sum();
+        let all: u64 = SLOT[..taken]
+            .iter()
+            .map(|s| s.counts[i].load(Relaxed))
+            .sum();
         all.saturating_sub(LAST[i].swap(all, Relaxed))
     })
 }
@@ -241,7 +254,12 @@ pub(crate) fn took(which: usize) {
 /// (`MORFIN_STALL_S`, 20 by default; 0: never).
 fn after_s() -> u64 {
     static S: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
-    *S.get_or_init(|| std::env::var("MORFIN_STALL_S").ok().and_then(|v| v.parse().ok()).unwrap_or(20))
+    *S.get_or_init(|| {
+        std::env::var("MORFIN_STALL_S")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(20)
+    })
 }
 
 /// Starts the thread that watches for stalls, once.
@@ -252,34 +270,36 @@ pub(crate) fn start() {
     }
     ONCE.call_once(|| {
         COARSE.store(now_ms(), Relaxed);
-        let _ = std::thread::Builder::new().name("morfin-stall".into()).spawn(|| {
-            let mut frame = crate::frame::current();
-            let mut since = std::time::Instant::now();
-            // Said at the time, and once more at three times it (what
-            // moved between the two tells a slow wait from a stuck one).
-            let mut said = 0;
-            loop {
-                std::thread::sleep(std::time::Duration::from_millis(100));
-                COARSE.store(now_ms(), Relaxed);
-                crate::host::tick();
-                let now = crate::frame::current();
-                if now != frame {
-                    (frame, since, said) = (now, std::time::Instant::now(), 0);
-                    continue;
-                }
-                let s = since.elapsed().as_secs();
-                if (said == 0 && s >= after_s()) || (said == 1 && s >= 3 * after_s()) {
-                    said += 1;
-                    say(&format!("no frame begun for {s} s (frame {frame})"));
-                    if said == 1 {
-                        // Dump stacks at the first stall report (20 s default) so we
-                        // capture deadlocks before the title's 30 s watchdog kills the
-                        // process (#122).
-                        stacks("no frame begun");
+        let _ = std::thread::Builder::new()
+            .name("morfin-stall".into())
+            .spawn(|| {
+                let mut frame = crate::frame::current();
+                let mut since = std::time::Instant::now();
+                // Said at the time, and once more at three times it (what
+                // moved between the two tells a slow wait from a stuck one).
+                let mut said = 0;
+                loop {
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                    COARSE.store(now_ms(), Relaxed);
+                    crate::host::tick();
+                    let now = crate::frame::current();
+                    if now != frame {
+                        (frame, since, said) = (now, std::time::Instant::now(), 0);
+                        continue;
+                    }
+                    let s = since.elapsed().as_secs();
+                    if (said == 0 && s >= after_s()) || (said == 1 && s >= 3 * after_s()) {
+                        said += 1;
+                        say(&format!("no frame begun for {s} s (frame {frame})"));
+                        if said == 1 {
+                            // Dump stacks at the first stall report (20 s default) so we
+                            // capture deadlocks before the title's 30 s watchdog kills the
+                            // process (#122).
+                            stacks("no frame begun");
+                        }
                     }
                 }
-            }
-        });
+            });
     });
 }
 
@@ -311,7 +331,9 @@ fn stacks(why: &str) {
 /// The name a thread was given (`SetThreadDescription`), if any.
 fn name_of(thread: u32) -> String {
     use windows_sys::Win32::Foundation::CloseHandle;
-    use windows_sys::Win32::System::Threading::{GetThreadDescription, OpenThread, THREAD_QUERY_LIMITED_INFORMATION};
+    use windows_sys::Win32::System::Threading::{
+        GetThreadDescription, OpenThread, THREAD_QUERY_LIMITED_INFORMATION,
+    };
     // SAFETY: a handle opened and closed here; the description is the
     // system's string, freed with `LocalFree`.
     unsafe {
@@ -367,7 +389,11 @@ pub(crate) fn say(why: &str) {
     let locks = crate::watch::locks_state();
     let taker = |w: usize| {
         let (t, at) = (TAKER[w][0].load(Relaxed), TAKER[w][1].load(Relaxed));
-        format!("last taken by thread {t} \"{}\" {} ms ago", name_of(t as u32), now.saturating_sub(at))
+        format!(
+            "last taken by thread {t} \"{}\" {} ms ago",
+            name_of(t as u32),
+            now.saturating_sub(at)
+        )
     };
     let head = format!(
         "stall: {why}; {}; {} threads of ours noted a wait ({idle} more idle); guards' lock {} ({}), journal's {} ({}); {}",
@@ -384,8 +410,10 @@ pub(crate) fn say(why: &str) {
     // longer reads the output), the lines below never come out.
     if let Some(dir) = std::env::var_os("MORFIN_DATA_DIR") {
         use std::io::Write;
-        if let Ok(mut file) =
-            std::fs::OpenOptions::new().create(true).append(true).open(std::path::Path::new(&dir).join("stalls.log"))
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(std::path::Path::new(&dir).join("stalls.log"))
         {
             let _ = writeln!(file, "{head}");
             for line in lines.iter().chain(&queues) {

@@ -65,7 +65,16 @@ const QUADS_FILE: &str = "quad-pipelines.txt";
 const DRAWN_FILE: &str = "drawn-pipelines.txt";
 
 /// The stages a record names, by their number in it.
-const STAGES: [&str; 8] = ["vertex", "pixel", "domain", "hull", "geometry", "compute", "amplification", "mesh"];
+const STAGES: [&str; 8] = [
+    "vertex",
+    "pixel",
+    "domain",
+    "hull",
+    "geometry",
+    "compute",
+    "amplification",
+    "mesh",
+];
 
 /// The input layout's subobject type: the one whose data is pointers.
 const INPUT_LAYOUT: u32 = 12;
@@ -82,12 +91,18 @@ pub(crate) struct Record {
 
 impl Record {
     pub(crate) fn new(stream: bool) -> Record {
-        Record { shaders: Vec::new(), count: 0, state: stream.then(Vec::new) }
+        Record {
+            shaders: Vec::new(),
+            count: 0,
+            state: stream.then(Vec::new),
+        }
     }
 
     pub(crate) fn shader(&mut self, s: &Shader) {
-        let (Some(stage), Ok(hash)) = (STAGES.iter().position(|&n| n == s.stage), u64::from_str_radix(&s.hash, 16))
-        else {
+        let (Some(stage), Ok(hash)) = (
+            STAGES.iter().position(|&n| n == s.stage),
+            u64::from_str_radix(&s.hash, 16),
+        ) else {
             return;
         };
         self.shaders.push(stage as u8);
@@ -110,7 +125,10 @@ impl Record {
                 if layout.pInputElementDescs.is_null() {
                     return;
                 }
-                let elements = std::slice::from_raw_parts(layout.pInputElementDescs, layout.NumElements as usize);
+                let elements = std::slice::from_raw_parts(
+                    layout.pInputElementDescs,
+                    layout.NumElements as usize,
+                );
                 data.extend_from_slice(&layout.NumElements.to_le_bytes());
                 for e in elements {
                     let name = CStr::from_ptr(e.SemanticName.0.cast()).to_bytes();
@@ -130,7 +148,9 @@ impl Record {
             }
         } else {
             // SAFETY: the caller's subobject; its data begins at +4.
-            data.extend_from_slice(unsafe { std::slice::from_raw_parts(at.add(4), size.saturating_sub(4)) });
+            data.extend_from_slice(unsafe {
+                std::slice::from_raw_parts(at.add(4), size.saturating_sub(4))
+            });
         }
         state.extend_from_slice(&kind.to_le_bytes());
         state.extend_from_slice(&(data.len() as u32).to_le_bytes());
@@ -241,7 +261,11 @@ const IO_BUFFER: usize = 1024 * 1024;
 
 /// A missing file has no entries. Propagate other errors so a subsequent
 /// save retries the scan before truncating either file.
-fn index_file(path: &Path, tag: &[u8; 8], key: fn(&[u8]) -> Option<String>) -> io::Result<(HashSet<String>, u64)> {
+fn index_file(
+    path: &Path,
+    tag: &[u8; 8],
+    key: fn(&[u8]) -> Option<String>,
+) -> io::Result<(HashSet<String>, u64)> {
     let file = match std::fs::File::open(path) {
         Ok(file) => file,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok((HashSet::new(), 0)),
@@ -332,8 +356,17 @@ fn load_disk(dir: &Path) -> io::Result<Disk> {
 
 /// Writes `bodies`, each behind its length, at `whole` of the file at
 /// `path` (behind `tag` in a new file); the file's length then.
-fn append<'a>(path: &Path, whole: u64, tag: &[u8; 8], bodies: impl Iterator<Item = &'a [u8]>) -> std::io::Result<u64> {
-    let mut file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(path)?;
+fn append<'a>(
+    path: &Path,
+    whole: u64,
+    tag: &[u8; 8],
+    bodies: impl Iterator<Item = &'a [u8]>,
+) -> std::io::Result<u64> {
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(path)?;
     file.set_len(whole)?;
     file.seek(SeekFrom::End(0))?;
     let mut out = BufWriter::with_capacity(IO_BUFFER, file);
@@ -353,7 +386,10 @@ fn append<'a>(path: &Path, whole: u64, tag: &[u8; 8], bodies: impl Iterator<Item
 /// Keep the text lists streaming too. Repeated lines after a failed
 /// append are harmless because the reader collects them into a set.
 fn append_keys(path: &Path, keys: &[String]) -> io::Result<()> {
-    let file = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)?;
     let mut out = BufWriter::new(file);
     for key in keys {
         writeln!(out, "{key}")?;
@@ -362,8 +398,14 @@ fn append_keys(path: &Path, keys: &[String]) -> io::Result<()> {
 }
 
 fn read_keys(path: &Path) -> HashSet<String> {
-    let Ok(file) = std::fs::File::open(path) else { return HashSet::new() };
-    BufReader::new(file).lines().map_while(Result::ok).filter(|line| !line.is_empty()).collect()
+    let Ok(file) = std::fs::File::open(path) else {
+        return HashSet::new();
+    };
+    BufReader::new(file)
+        .lines()
+        .map_while(Result::ok)
+        .filter(|line| !line.is_empty())
+        .collect()
 }
 
 /// Appends what was put aside and the files lack: the containers first,
@@ -393,13 +435,29 @@ pub(crate) fn save() -> Option<std::io::Result<(usize, usize)>> {
             std::mem::take(&mut noted.fresh_drawn),
         )
     };
-    if fresh.is_empty() && fresh_shaders.is_empty() && fresh_quads.is_empty() && fresh_drawn.is_empty() {
+    if fresh.is_empty()
+        && fresh_shaders.is_empty()
+        && fresh_quads.is_empty()
+        && fresh_drawn.is_empty()
+    {
         return None;
     }
-    let new_shaders: Vec<_> = fresh_shaders.into_iter().filter(|s| !disk.shaders.contains(&s.hash)).collect();
-    let new: Vec<_> = fresh.into_iter().filter(|(key, _)| !disk.keys.contains(key)).collect();
-    let new_quads: Vec<_> = fresh_quads.into_iter().filter(|key| !disk.quads.contains(key)).collect();
-    let new_drawn: Vec<_> = fresh_drawn.into_iter().filter(|key| !disk.drawn.contains(key)).collect();
+    let new_shaders: Vec<_> = fresh_shaders
+        .into_iter()
+        .filter(|s| !disk.shaders.contains(&s.hash))
+        .collect();
+    let new: Vec<_> = fresh
+        .into_iter()
+        .filter(|(key, _)| !disk.keys.contains(key))
+        .collect();
+    let new_quads: Vec<_> = fresh_quads
+        .into_iter()
+        .filter(|key| !disk.quads.contains(key))
+        .collect();
+    let new_drawn: Vec<_> = fresh_drawn
+        .into_iter()
+        .filter(|key| !disk.drawn.contains(key))
+        .collect();
     let put_back = |new_shaders, new, new_quads: Vec<String>, new_drawn: Vec<String>| {
         if let Some(noted) = NOTED.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
             noted.fresh_shaders.extend::<Vec<_>>(new_shaders);
@@ -410,10 +468,16 @@ pub(crate) fn save() -> Option<std::io::Result<(usize, usize)>> {
     };
     if !new_shaders.is_empty() {
         let bodies = new_shaders.iter().map(|s| s.container.as_slice());
-        match append(&dir.join(SHADERS_FILE), disk.shaders_whole, SHADERS_TAG, bodies) {
+        match append(
+            &dir.join(SHADERS_FILE),
+            disk.shaders_whole,
+            SHADERS_TAG,
+            bodies,
+        ) {
             Ok(whole) => {
                 disk.shaders_whole = whole;
-                disk.shaders.extend(new_shaders.into_iter().map(|s| s.hash.clone()));
+                disk.shaders
+                    .extend(new_shaders.into_iter().map(|s| s.hash.clone()));
             }
             Err(e) => {
                 put_back(new_shaders, new, new_quads, new_drawn);
@@ -422,7 +486,12 @@ pub(crate) fn save() -> Option<std::io::Result<(usize, usize)>> {
         }
     }
     if !new.is_empty() {
-        match append(&dir.join(FILE), disk.whole, TAG, new.iter().map(|(_, body)| body.as_slice())) {
+        match append(
+            &dir.join(FILE),
+            disk.whole,
+            TAG,
+            new.iter().map(|(_, body)| body.as_slice()),
+        ) {
             Ok(whole) => disk.whole = whole,
             Err(e) => {
                 put_back(Vec::new(), new, new_quads, new_drawn);
@@ -462,7 +531,9 @@ fn parse_shaders(input: impl Read) -> io::Result<(HashMap<String, StoredShader>,
     let mut stored = HashMap::new();
     let mut batch = Vec::new();
     let mut bytes = 0;
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(8);
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(8);
     let whole = read_records(input, SHADERS_TAG, |body| {
         // Do not pin spare capacity from incremental growth in a shared shader.
         body.shrink_to_fit();
@@ -487,7 +558,10 @@ fn index_shader_batch(
     max_threads: usize,
 ) {
     let mut insert = |hash: blake3::Hash, container| {
-        stored.insert(hash.to_hex()[..16].to_owned(), StoredShader::Bytes(hash, container));
+        stored.insert(
+            hash.to_hex()[..16].to_owned(),
+            StoredShader::Bytes(hash, container),
+        );
     };
     let threads = max_threads.min(batch.len() / 64);
     if threads <= 1 || bytes < 256 * 1024 {
@@ -502,11 +576,15 @@ fn index_shader_batch(
     let work = Mutex::new(batch.chunks(chunk_size).zip(&mut hashes));
     std::thread::scope(|scope| {
         for _ in 0..threads {
-            scope.spawn(|| loop {
-                let Some((chunk, output)) = work.lock().unwrap_or_else(|e| e.into_inner()).next() else {
-                    break;
-                };
-                output.extend(chunk.iter().map(|container| blake3::hash(container)));
+            scope.spawn(|| {
+                loop {
+                    let Some((chunk, output)) =
+                        work.lock().unwrap_or_else(|e| e.into_inner()).next()
+                    else {
+                        break;
+                    };
+                    output.extend(chunk.iter().map(|container| blake3::hash(container)));
+                }
             });
         }
     });
@@ -540,9 +618,15 @@ impl StoredShader {
 /// The container of every shader a listed creation names, by its hash as
 /// logged; empty with no cache folder or no file.
 pub(crate) fn containers() -> HashMap<String, StoredShader> {
-    let Some(dir) = super::blobs::dir() else { return HashMap::new() };
-    let Ok(file) = std::fs::File::open(dir.join(SHADERS_FILE)) else { return HashMap::new() };
-    parse_shaders(BufReader::with_capacity(IO_BUFFER, file)).unwrap_or_default().0
+    let Some(dir) = super::blobs::dir() else {
+        return HashMap::new();
+    };
+    let Ok(file) = std::fs::File::open(dir.join(SHADERS_FILE)) else {
+        return HashMap::new();
+    };
+    parse_shaders(BufReader::with_capacity(IO_BUFFER, file))
+        .unwrap_or_default()
+        .0
 }
 
 #[cfg(test)]
@@ -643,9 +727,14 @@ mod replay_tests {
         assert_eq!(stored.len(), 2);
         container(&stored, b"previous");
         container(&stored, &bytes);
-        for kind in [io::ErrorKind::PermissionDenied, io::ErrorKind::UnexpectedEof] {
+        for kind in [
+            io::ErrorKind::PermissionDenied,
+            io::ErrorKind::UnexpectedEof,
+        ] {
             for end in [3, previous + 1, file.len() - 1, file.len()] {
-                let error = parse_shaders(file[..end].chain(Failed(kind))).err().unwrap();
+                let error = parse_shaders(file[..end].chain(Failed(kind)))
+                    .err()
+                    .unwrap();
                 assert_eq!(error.kind(), kind);
             }
         }
@@ -703,13 +792,17 @@ mod replay_tests {
 /// The keys of the pipelines a draw of some run asked a quad mask variant
 /// of.
 pub(crate) fn quads() -> HashSet<String> {
-    let Some(dir) = super::blobs::dir() else { return HashSet::new() };
+    let Some(dir) = super::blobs::dir() else {
+        return HashSet::new();
+    };
     read_keys(&dir.join(QUADS_FILE))
 }
 
 /// The keys of the graphics pipelines actually drawn in earlier runs.
 pub(crate) fn drawn() -> HashSet<String> {
-    let Some(dir) = super::blobs::dir() else { return HashSet::new() };
+    let Some(dir) = super::blobs::dir() else {
+        return HashSet::new();
+    };
     read_keys(&dir.join(DRAWN_FILE))
 }
 
@@ -733,7 +826,10 @@ struct Stream {
 
 impl Stream {
     fn new(bytes: &[u8]) -> Rc<Self> {
-        Rc::new(Self { bytes: Box::from(bytes), decoded: Default::default() })
+        Rc::new(Self {
+            bytes: Box::from(bytes),
+            decoded: Default::default(),
+        })
     }
 
     fn decode(bytes: &[u8]) -> Option<GraphicsState> {
@@ -742,16 +838,25 @@ impl Stream {
         while !at.0.is_empty() {
             let (kind, data) = at.subobject()?;
             if kind == INPUT_LAYOUT {
-                let Some((names, elements)) = input_layout(data) else { continue };
-                let layout =
-                    D3D12_INPUT_LAYOUT_DESC { pInputElementDescs: elements.as_ptr(), NumElements: elements.len() as u32 };
+                let Some((names, elements)) = input_layout(data) else {
+                    continue;
+                };
+                let layout = D3D12_INPUT_LAYOUT_DESC {
+                    pInputElementDescs: elements.as_ptr(),
+                    NumElements: elements.len() as u32,
+                };
                 let mut subobject = [0u64; 3];
                 subobject[0] = u64::from(kind);
                 // SAFETY: the layout fits at +8 of the 24 bytes; the state
                 // copies the elements and their names (`names` and
                 // `elements` live until after the call).
                 unsafe {
-                    subobject.as_mut_ptr().cast::<u8>().add(8).cast::<D3D12_INPUT_LAYOUT_DESC>().write_unaligned(layout);
+                    subobject
+                        .as_mut_ptr()
+                        .cast::<u8>()
+                        .add(8)
+                        .cast::<D3D12_INPUT_LAYOUT_DESC>()
+                        .write_unaligned(layout);
                     graphics.read(kind, subobject.as_ptr().cast());
                 }
                 drop(names);
@@ -787,7 +892,10 @@ impl Listed {
     /// The key the title pipeline has across runs (`make::key_of`).
     pub(crate) fn key(&self) -> String {
         // Decode by value so key-only scans leave no Arc allocations behind.
-        let graphics = self.state.as_ref().and_then(|stream| Stream::decode(&stream.bytes));
+        let graphics = self
+            .state
+            .as_ref()
+            .and_then(|stream| Stream::decode(&stream.bytes));
         record_key(&self.shaders, graphics.as_ref())
     }
 }
@@ -801,7 +909,14 @@ fn input_layout(data: &[u8]) -> Option<(Vec<CString>, Vec<D3D12_INPUT_ELEMENT_DE
     for _ in 0..count {
         let len = at.u32()? as usize;
         names.push(CString::new(at.bytes(len)?).ok()?);
-        fields.push([at.u32()?, at.u32()?, at.u32()?, at.u32()?, at.u32()?, at.u32()?]);
+        fields.push([
+            at.u32()?,
+            at.u32()?,
+            at.u32()?,
+            at.u32()?,
+            at.u32()?,
+            at.u32()?,
+        ]);
     }
     let elements = names
         .iter()
@@ -839,11 +954,15 @@ impl<'a> Reader<'a> {
     }
 
     fn u32(&mut self) -> Option<u32> {
-        self.bytes(4).and_then(|b| b.try_into().ok()).map(u32::from_le_bytes)
+        self.bytes(4)
+            .and_then(|b| b.try_into().ok())
+            .map(u32::from_le_bytes)
     }
 
     fn u64(&mut self) -> Option<u64> {
-        self.bytes(8).and_then(|b| b.try_into().ok()).map(u64::from_le_bytes)
+        self.bytes(8)
+            .and_then(|b| b.try_into().ok())
+            .map(u64::from_le_bytes)
     }
 }
 
@@ -860,7 +979,10 @@ fn header(body: &[u8]) -> Option<(Shaders, Option<&[u8]>)> {
 }
 
 fn record_key(shaders: &[(&str, String)], graphics: Option<&GraphicsState>) -> String {
-    super::make::key_of(shaders.iter().map(|(stage, hash)| (*stage, hash.as_str())), graphics)
+    super::make::key_of(
+        shaders.iter().map(|(stage, hash)| (*stage, hash.as_str())),
+        graphics,
+    )
 }
 
 /// The save index reuses the record buffer. Decode directly from that borrow.
@@ -881,7 +1003,9 @@ fn listed<'a>(body: &'a [u8], streams: &mut HashMap<&'a [u8], Rc<Stream>>) -> Op
         while !at.0.is_empty() {
             at.subobject()?;
         }
-        Some(Rc::clone(streams.entry(bytes).or_insert_with(|| Stream::new(bytes))))
+        Some(Rc::clone(
+            streams.entry(bytes).or_insert_with(|| Stream::new(bytes)),
+        ))
     } else {
         None
     };
@@ -899,9 +1023,11 @@ fn parse(bytes: &[u8]) -> (Vec<Listed>, u64) {
     }
     let mut at = Reader(&bytes[TAG.len()..]);
     let mut whole = TAG.len();
-    while let Some(record) = at.u32().and_then(|len| Some((len, at.bytes(len as usize)?))).and_then(|(len, body)| {
-        listed(body, &mut streams).map(|l| (len, l))
-    }) {
+    while let Some(record) = at
+        .u32()
+        .and_then(|len| Some((len, at.bytes(len as usize)?)))
+        .and_then(|(len, body)| listed(body, &mut streams).map(|l| (len, l)))
+    {
         whole += 4 + record.0 as usize;
         records.push(record.1);
     }
@@ -964,7 +1090,10 @@ mod stream_tests {
         drop(first);
         assert!(weak.upgrade().is_none());
         let rebuilt = records[0].graphics().unwrap();
-        let shaders = records[0].shaders.iter().map(|(stage, hash)| (*stage, hash.as_str()));
+        let shaders = records[0]
+            .shaders
+            .iter()
+            .map(|(stage, hash)| (*stage, hash.as_str()));
         assert_eq!(super::super::make::key_of(shaders, Some(&rebuilt)), key);
     }
 
@@ -975,7 +1104,10 @@ mod stream_tests {
         push(&mut file, 1, Some(&[]));
         let (records, _) = parse(&file);
         assert!(records[0].graphics().is_none());
-        assert_eq!(records[1].graphics().unwrap().describe(), GraphicsState::default().describe());
+        assert_eq!(
+            records[1].graphics().unwrap().describe(),
+            GraphicsState::default().describe()
+        );
         assert_ne!(records[0].key(), records[1].key());
         let (keys, saved) = index_records(file.as_slice(), TAG, indexed_key).unwrap();
         assert_eq!(saved, file.len() as u64);
@@ -1003,7 +1135,9 @@ mod stream_tests {
 /// Every creation the file holds; empty with no cache
 /// folder or no file.
 pub(crate) fn list() -> Vec<Listed> {
-    let Some(dir) = super::blobs::dir() else { return Vec::new() };
+    let Some(dir) = super::blobs::dir() else {
+        return Vec::new();
+    };
     parse(&std::fs::read(dir.join(FILE)).unwrap_or_default()).0
 }
 
@@ -1023,7 +1157,8 @@ mod tests {
             bytes.extend_from_slice(&[255, 255, 255, 255, 1, 2]);
             let (keys, saved) = index_records(bytes.as_slice(), SHADERS_TAG, |body| {
                 Some(blake3::hash(body).to_hex()[..16].to_owned())
-            }).unwrap();
+            })
+            .unwrap();
             let (replay, read) = parse_shaders(bytes.as_slice()).unwrap();
             assert_eq!((saved, read), (whole, whole));
             assert_eq!((keys.len(), replay.len()), (count, count));
@@ -1043,7 +1178,11 @@ mod tests {
     #[test]
     fn saving_stops_at_the_same_invalid_pipeline_as_replay() {
         let mut bytes = TAG.to_vec();
-        for body in [Record::new(false).body(), vec![1, 255], Record::new(true).body()] {
+        for body in [
+            Record::new(false).body(),
+            vec![1, 255],
+            Record::new(true).body(),
+        ] {
             bytes.extend_from_slice(&(body.len() as u32).to_le_bytes());
             bytes.extend_from_slice(&body);
         }
@@ -1061,7 +1200,10 @@ mod tests {
         append_keys(&path, &["one".to_owned(), "two".to_owned()])?;
         append_keys(&path, &["one".to_owned()])?;
         assert_eq!(std::fs::read(&path)?, b"one\ntwo\none\n");
-        assert_eq!(read_keys(&path), HashSet::from(["one".to_owned(), "two".to_owned()]));
+        assert_eq!(
+            read_keys(&path),
+            HashSet::from(["one".to_owned(), "two".to_owned()])
+        );
         std::fs::remove_file(path)
     }
 
@@ -1071,7 +1213,8 @@ mod tests {
         use std::os::windows::fs::OpenOptionsExt;
 
         let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("morfin-locked-{}-{nonce}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("morfin-locked-{}-{nonce}", std::process::id()));
         std::fs::create_dir(&dir)?;
         assert_eq!(load_disk(&dir)?.shaders_whole, 0);
         let shader = dir.join(SHADERS_FILE);
@@ -1080,7 +1223,10 @@ mod tests {
         let body = Record::new(false).body();
         let whole = append(&pipeline, 0, TAG, [body.as_slice()].into_iter())?;
         for path in [&pipeline, &shader] {
-            let lock = std::fs::OpenOptions::new().read(true).share_mode(0).open(path)?;
+            let lock = std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(path)?;
             assert!(load_disk(&dir).is_err());
             drop(lock);
             let disk = load_disk(&dir)?;
@@ -1095,7 +1241,8 @@ mod tests {
     #[test]
     fn append_replaces_an_incomplete_tail_and_writes_the_tag_once() -> std::io::Result<()> {
         let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("morfin-created-{}-{nonce}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("morfin-created-{}-{nonce}", std::process::id()));
         std::fs::create_dir(&dir)?;
         let path = dir.join(SHADERS_FILE);
         let large = vec![3; 2 * 1024 * 1024];
@@ -1104,11 +1251,19 @@ mod tests {
         expected.extend_from_slice(&(large.len() as u32).to_le_bytes());
         expected.extend_from_slice(&large);
         assert_eq!(whole, expected.len() as u64);
-        std::fs::OpenOptions::new().append(true).open(&path)?.write_all(&[20, 0, 0, 0, 1, 2, 3, 4])?;
+        std::fs::OpenOptions::new()
+            .append(true)
+            .open(&path)?
+            .write_all(&[20, 0, 0, 0, 1, 2, 3, 4])?;
         let indexed = load_disk(&dir)?;
         assert_eq!(indexed.shaders_whole, whole);
         assert_eq!(indexed.shaders.len(), 1);
-        let end = append(&path, indexed.shaders_whole, SHADERS_TAG, [b"ok".as_slice()].into_iter())?;
+        let end = append(
+            &path,
+            indexed.shaders_whole,
+            SHADERS_TAG,
+            [b"ok".as_slice()].into_iter(),
+        )?;
         expected.extend_from_slice(&[2, 0, 0, 0, b'o', b'k']);
         assert_eq!(end, expected.len() as u64);
         assert_eq!(std::fs::read(&path)?, expected);

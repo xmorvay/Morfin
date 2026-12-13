@@ -120,14 +120,24 @@ const SHAPE: &str = "m0 shape";
 
 /// The count plan of mesh program `p` whose exports lie in `export_blocks`,
 /// or why there is none.
-pub(super) fn plan(p: &Program, export_blocks: &HashSet<usize>, alloc_req: u16) -> Result<Plan, &'static str> {
+pub(super) fn plan(
+    p: &Program,
+    export_blocks: &HashSet<usize>,
+    alloc_req: u16,
+) -> Result<Plan, &'static str> {
     let requests: Vec<(usize, usize)> = p
         .blocks
         .iter()
         .enumerate()
-        .flat_map(|(b, blk)| blk.insts.iter().enumerate().map(move |(i, inst)| (b, i, inst)))
+        .flat_map(|(b, blk)| {
+            blk.insts
+                .iter()
+                .enumerate()
+                .map(move |(i, inst)| (b, i, inst))
+        })
         .filter(|(_, _, inst)| {
-            inst.name() == "s_sendmsg" && matches!(inst.fields, Fields::Sopp { imm } if imm & 0xF == alloc_req)
+            inst.name() == "s_sendmsg"
+                && matches!(inst.fields, Fields::Sopp { imm } if imm & 0xF == alloc_req)
         })
         .map(|(b, i, _)| (b, i))
         .collect();
@@ -144,7 +154,9 @@ pub(super) fn plan(p: &Program, export_blocks: &HashSet<usize>, alloc_req: u16) 
     }
     let inst_at = |(b, i): (usize, usize)| &p.blocks[b].insts[i];
     let scalar_src = |inst: &crate::ir::Inst, k: usize| -> Option<Value> {
-        let Fields::Sop { src, .. } = &inst.fields else { return None };
+        let Fields::Sop { src, .. } = &inst.fields else {
+            return None;
+        };
         match src.get(k)? {
             &Operand::Scalar { code, dwords: 1 } => inst.read(Reg::S(code)),
             _ => None,
@@ -168,12 +180,24 @@ pub(super) fn plan(p: &Program, export_blocks: &HashSet<usize>, alloc_req: u16) 
     if or.name() != "s_or_b32" {
         return Err(SHAPE);
     }
-    let sides = [scalar_src(or, 0).ok_or(SHAPE)?, scalar_src(or, 1).ok_or(SHAPE)?].map(|w| moves(w));
+    let sides = [
+        scalar_src(or, 0).ok_or(SHAPE)?,
+        scalar_src(or, 1).ok_or(SHAPE)?,
+    ]
+    .map(|w| moves(w));
     let shifted = |v: Value| -> Option<Value> {
         let inst = def.get(&v).map(|&s| inst_at(s))?;
-        let Fields::Sop { src, .. } = &inst.fields else { return None };
-        let by_12 = matches!(src.get(1), Some(Operand::Const(140)) | Some(Operand::Literal(12)));
-        (inst.name() == "s_lshl_b32" && by_12).then(|| scalar_src(inst, 0)).flatten().map(|w| moves(w))
+        let Fields::Sop { src, .. } = &inst.fields else {
+            return None;
+        };
+        let by_12 = matches!(
+            src.get(1),
+            Some(Operand::Const(140)) | Some(Operand::Literal(12))
+        );
+        (inst.name() == "s_lshl_b32" && by_12)
+            .then(|| scalar_src(inst, 0))
+            .flatten()
+            .map(|w| moves(w))
     };
     let (vertices, primitives) = match (shifted(sides[0]), shifted(sides[1])) {
         (None, Some(pr)) => (sides[0], pr),
@@ -217,7 +241,11 @@ pub(super) fn plan(p: &Program, export_blocks: &HashSet<usize>, alloc_req: u16) 
             stack.extend(p.blocks[b].exit.successors());
         }
     }
-    Ok(Plan { block: d, vertices, primitives })
+    Ok(Plan {
+        block: d,
+        vertices,
+        primitives,
+    })
 }
 
 /// The blocks reached from `from` without entering `avoid` (`from` itself
@@ -242,7 +270,12 @@ fn reached(p: &Program, from: usize, avoid: usize) -> Vec<bool> {
 
 /// Whether host block `dom` dominates every block of `blocks` in the graph
 /// `succ` from `entry`.
-pub(super) fn dominates_all(succ: &[Vec<usize>], entry: usize, dom: usize, blocks: &[usize]) -> bool {
+pub(super) fn dominates_all(
+    succ: &[Vec<usize>],
+    entry: usize,
+    dom: usize,
+    blocks: &[usize],
+) -> bool {
     if dom == entry {
         return true;
     }
@@ -257,7 +290,9 @@ pub(super) fn dominates_all(succ: &[Vec<usize>], entry: usize, dom: usize, block
             }
         }
     }
-    blocks.iter().all(|&b| b == dom || !seen.get(b).copied().unwrap_or(false))
+    blocks
+        .iter()
+        .all(|&b| b == dom || !seen.get(b).copied().unwrap_or(false))
 }
 
 /// What verify compares between the live (maxima) lowering and the exact
@@ -289,7 +324,11 @@ static MISMATCHED: Mutex<Vec<u64>> = Mutex::new(Vec::new());
 
 /// Counts one lowered mesh program in `class`.
 pub(super) fn tally(class: &'static str) {
-    *CLASSES.lock().unwrap_or_else(|e| e.into_inner()).entry(class).or_insert(0) += 1;
+    *CLASSES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .entry(class)
+        .or_insert(0) += 1;
 }
 
 /// Counts one comparison of verify's two forms.
@@ -316,9 +355,16 @@ pub fn summary() -> Option<String> {
     let classes = CLASSES.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let total: u64 = classes.values().sum();
     let exact = classes.get("exact").copied().unwrap_or(0);
-    let pct = if total == 0 { 0.0 } else { 100.0 * exact as f64 / total as f64 };
-    let fallback: Vec<String> =
-        classes.iter().filter(|(k, _)| **k != "exact").map(|(k, n)| format!("{k}={n}")).collect();
+    let pct = if total == 0 {
+        0.0
+    } else {
+        100.0 * exact as f64 / total as f64
+    };
+    let fallback: Vec<String> = classes
+        .iter()
+        .filter(|(k, _)| **k != "exact")
+        .map(|(k, n)| format!("{k}={n}"))
+        .collect();
     let mut line = format!(
         "mesh exact (MORFIN_MESH_EXACT={}): mesh programs lowered this run {total}: exact {exact} ({pct:.1} %), \
          fallback {} [{}]",
@@ -333,7 +379,11 @@ pub fn summary() -> Option<String> {
             "; forms compared {}, shape_mismatch {} (must be 0){}",
             SHAPES[0].load(Relaxed),
             SHAPES[1].load(Relaxed),
-            if list.is_empty() { String::new() } else { format!(" e.g. {}", list.join(" ")) }
+            if list.is_empty() {
+                String::new()
+            } else {
+                format!(" e.g. {}", list.join(" "))
+            }
         ));
     }
     Some(line)

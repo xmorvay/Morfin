@@ -48,7 +48,8 @@ impl Made {
         // view cannot block the whole heap. Keep the old path for A/B tests.
         static STRIPED: OnceLock<bool> = OnceLock::new();
         let striped = *STRIPED.get_or_init(|| {
-            !std::env::var("MORFIN_VIEW_STRIPES").is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false"))
+            !std::env::var("MORFIN_VIEW_STRIPES")
+                .is_ok_and(|v| matches!(v.trim(), "0" | "off" | "false"))
         });
         Self::with_stripes(count, striped)
     }
@@ -56,7 +57,9 @@ impl Made {
     fn with_stripes(count: usize, striped: bool) -> Self {
         if striped {
             Self::Striped(Box::new(Striped {
-                locks: (0..count.min(STRIPES)).map(|_| Stripe(Mutex::new(()))).collect(),
+                locks: (0..count.min(STRIPES))
+                    .map(|_| Stripe(Mutex::new(())))
+                    .collect(),
                 keys: (0..count).map(|_| AtomicU64::new(0)).collect(),
             }))
         } else {

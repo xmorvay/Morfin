@@ -39,8 +39,8 @@ impl Mode {
     pub fn parse(s: &str) -> Option<Self> {
         match s.trim().to_ascii_lowercase().as_str() {
             "0" | "off" | "false" | "no" | "disabled" | "default" => Some(Self::Off),
-            "1" | "on" | "true" | "yes" | "enabled" | "auto" | "nvidia" | "reflex2" | "reflex 2"
-            | "latewarp" | "ngx" => Some(Self::On),
+            "1" | "on" | "true" | "yes" | "enabled" | "auto" | "nvidia" | "reflex2"
+            | "reflex 2" | "latewarp" | "ngx" => Some(Self::On),
             _ => None,
         }
     }
@@ -95,9 +95,15 @@ static SKIPPED_FRAMES: AtomicU64 = AtomicU64::new(0);
 /// Initializes optional tuning overrides from `MORFIN_FRAME_WARP*` environment variables once.
 pub fn init_from_env() {
     ENV_INIT.get_or_init(|| {
-        TRACE.store(std::env::var("MORFIN_FRAME_WARP_TRACE").as_deref() == Ok("1"), Ordering::Relaxed);
+        TRACE.store(
+            std::env::var("MORFIN_FRAME_WARP_TRACE").as_deref() == Ok("1"),
+            Ordering::Relaxed,
+        );
         if let Ok(v) = std::env::var("MORFIN_FRAME_WARP_WITH_FG") {
-            let on = matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes");
+            let on = matches!(
+                v.trim().to_ascii_lowercase().as_str(),
+                "1" | "on" | "true" | "yes"
+            );
             WITH_FG.store(on, Ordering::Relaxed);
         }
         if let Ok(v) = std::env::var("MORFIN_FRAME_WARP_MAX_DEG")
@@ -384,7 +390,11 @@ impl AxisCalibrator {
     #[inline]
     #[cfg(test)]
     pub(crate) fn per_unit(&self) -> f64 {
-        if self.is_trusted() { self.per_unit } else { 0.0 }
+        if self.is_trusted() {
+            self.per_unit
+        } else {
+            0.0
+        }
     }
 
     fn reset(&mut self) {
@@ -392,7 +402,9 @@ impl AxisCalibrator {
     }
 
     fn observe_mouse(&mut self, delta: f64, angle: f64, scale: f64, old: f64) {
-        if (delta != 0.0 || self.known) && scale.is_finite() && scale.abs() >= self.min_abs_per_unit
+        if (delta != 0.0 || self.known)
+            && scale.is_finite()
+            && scale.abs() >= self.min_abs_per_unit
             && (!self.known || (scale - old).abs() > 0.04 * old.abs())
         {
             self.reset();
@@ -404,7 +416,9 @@ impl AxisCalibrator {
     }
 
     fn weighted_scale(&self) -> f64 {
-        if !self.known { return 0.0; }
+        if !self.known {
+            return 0.0;
+        }
         let weight = (self.trust as f64 / TRUST_ON as f64).clamp(0.0, 1.0);
         self.per_unit * weight * weight * (3.0 - 2.0 * weight)
     }
@@ -451,7 +465,10 @@ impl AxisCalibrator {
         if middle.abs() >= self.min_abs_per_unit && agree * 10 >= self.count * 6 {
             // A smoothed camera can lag input by several frames. Do not let
             // that transient reverse a known mouse axis or amplify it wildly.
-            if self.known && self.min_delta >= 1.0 && !(0.15..=3.0).contains(&(middle / self.per_unit)) {
+            if self.known
+                && self.min_delta >= 1.0
+                && !(0.15..=3.0).contains(&(middle / self.per_unit))
+            {
                 return;
             }
             self.per_unit = middle;
@@ -525,7 +542,9 @@ impl PoseTracker {
     }
 
     fn live_mouse_at(&self, target: u64, base: ConsumedInput) -> (i64, i64) {
-        self.mouse_history.iter().rev()
+        self.mouse_history
+            .iter()
+            .rev()
             .find(|s| s.ts_ns <= target && s.ts_ns > base.mouse_ts)
             .map_or((base.mouse_x, base.mouse_y), |s| (s.x, s.y))
     }
@@ -560,31 +579,58 @@ impl PoseTracker {
         (nx, ny)
     }
 
-    fn predict(&mut self, view: &View, c: ConsumedInput, now: u64, delay: u64, reset: bool) -> Prediction {
+    fn predict(
+        &mut self,
+        view: &View,
+        c: ConsumedInput,
+        now: u64,
+        delay: u64,
+        reset: bool,
+    ) -> Prediction {
         let prev = self.prev_view.zip(self.prev_consumed);
         self.prev_view = Some(*view);
         self.prev_consumed = Some(c);
-        let Some((v, p)) = prev else { return Prediction::default() };
+        let Some((v, p)) = prev else {
+            return Prediction::default();
+        };
         let (yaw, pitch, jump) = observed_camera_delta(&v, view);
         let dt = c.frame_ns.saturating_sub(p.frame_ns);
-        if reset || !c.compatible(p) || dt == 0 || dt > 120_000_000
-            || yaw.hypot(pitch) > 0.61 || jump > 6.0 || (v.fov - view.fov).abs() > 0.12
+        if reset
+            || !c.compatible(p)
+            || dt == 0
+            || dt > 120_000_000
+            || yaw.hypot(pitch) > 0.61
+            || jump > 6.0
+            || (v.fov - view.fov).abs() > 0.12
             || dot3(axis(&v, 1), axis(view, 1)) < 0.9
         {
             self.orbit = Orbit::default();
             self.correction = [0.0; 2];
-            for a in [&mut self.mouse_yaw, &mut self.mouse_pitch, &mut self.stick_yaw, &mut self.stick_pitch] {
+            for a in [
+                &mut self.mouse_yaw,
+                &mut self.mouse_pitch,
+                &mut self.stick_yaw,
+                &mut self.stick_pitch,
+            ] {
                 a.reset();
             }
             return Prediction::default();
         }
-        let mouse = [(c.mouse_x - p.mouse_x) as f64, (c.mouse_y - p.mouse_y) as f64];
-        let stick = [(c.stick_x - p.stick_x) as f64 / STICK_SCALE, (c.stick_y - p.stick_y) as f64 / STICK_SCALE];
+        let mouse = [
+            (c.mouse_x - p.mouse_x) as f64,
+            (c.mouse_y - p.mouse_y) as f64,
+        ];
+        let stick = [
+            (c.stick_x - p.stick_x) as f64 / STICK_SCALE,
+            (c.stick_y - p.stick_y) as f64 / STICK_SCALE,
+        ];
         let observed = [yaw, pitch];
         let error = [yaw - self.correction[0], pitch - self.correction[1]];
         if stick == [0.0; 2] {
-            self.mouse_yaw.observe_mouse(mouse[0], yaw, c.scale[0], p.scale[0]);
-            self.mouse_pitch.observe_mouse(mouse[1], pitch, c.scale[1], p.scale[1]);
+            self.mouse_yaw
+                .observe_mouse(mouse[0], yaw, c.scale[0], p.scale[0]);
+            self.mouse_pitch
+                .observe_mouse(mouse[1], pitch, c.scale[1], p.scale[1]);
         }
         if mouse == [0.0; 2] {
             self.stick_yaw.measure(stick[0], yaw);
@@ -598,17 +644,32 @@ impl PoseTracker {
         // Its consumed watermark replaces the old one for the residual only.
         let newer = self.latest.filter(|(n, b)| {
             let (x, y, d) = observed_camera_delta(view, n);
-            delay == 0 && b.compatible(c) && b.frame_ns > c.frame_ns && b.frame_ns <= now
-                && b.frame_ns - c.frame_ns < 55_000_000 && (n.fov - view.fov).abs() < 0.015
-                && (b.mouse_x != c.mouse_x || b.mouse_y != c.mouse_y || b.stick_x != c.stick_x || b.stick_y != c.stick_y)
-                && x.hypot(y) < 0.15 && d < 0.6 && dot3(axis(n, 1), axis(view, 1)) > 0.99
+            delay == 0
+                && b.compatible(c)
+                && b.frame_ns > c.frame_ns
+                && b.frame_ns <= now
+                && b.frame_ns - c.frame_ns < 55_000_000
+                && (n.fov - view.fov).abs() < 0.015
+                && (b.mouse_x != c.mouse_x
+                    || b.mouse_y != c.mouse_y
+                    || b.stick_x != c.stick_x
+                    || b.stick_y != c.stick_y)
+                && x.hypot(y) < 0.15
+                && d < 0.6
+                && dot3(axis(n, 1), axis(view, 1)) > 0.99
         });
         let (base, b) = newer.unwrap_or((*view, c));
         let (lx, ly, _) = observed_camera_delta(view, &base);
-        let (mx, my) = if delay == 0 { self.live_mouse } else { self.live_mouse_at(now.saturating_sub(delay), b) };
+        let (mx, my) = if delay == 0 {
+            self.live_mouse
+        } else {
+            self.live_mouse_at(now.saturating_sub(delay), b)
+        };
         let remaining = [(mx - b.mouse_x) as f64, (my - b.mouse_y) as f64];
-        let mut pad = [(self.consumed.stick_x - b.stick_x) as f64 / STICK_SCALE,
-                       (self.consumed.stick_y - b.stick_y) as f64 / STICK_SCALE];
+        let mut pad = [
+            (self.consumed.stick_x - b.stick_x) as f64 / STICK_SCALE,
+            (self.consumed.stick_y - b.stick_y) as f64 / STICK_SCALE,
+        ];
         let elapsed = now.saturating_sub(self.stick_last_ts_ns);
         if self.stick_last_ts_ns != 0 && elapsed < 50_000_000 {
             let (sx, sy) = stick_curve(self.stick_rx, self.stick_ry);
@@ -616,8 +677,9 @@ impl PoseTracker {
             pad[0] += sx * seconds;
             pad[1] += sy * seconds;
         }
-        let use_mouse = remaining != [0.0; 2] || (pad == [0.0; 2]
-            && (mouse != [0.0; 2] || (stick == [0.0; 2] && b.mouse_ts >= b.stick_ts)));
+        let use_mouse = remaining != [0.0; 2]
+            || (pad == [0.0; 2]
+                && (mouse != [0.0; 2] || (stick == [0.0; 2] && b.mouse_ts >= b.stick_ts)));
         let (axes, units, ts) = if use_mouse {
             ([&self.mouse_yaw, &self.mouse_pitch], remaining, b.mouse_ts)
         } else {
@@ -632,35 +694,73 @@ impl PoseTracker {
         // Reduce the spatial budget at longer native frame intervals. Smooth
         // changes to the correction, never the underlying rendered camera.
         let seconds = dt as f64 * 1e-9;
-        let response = if c.first { 0.006 } else if c.vehicle { 0.022 } else { 0.013 };
+        let response = if c.first {
+            0.006
+        } else if c.vehicle {
+            0.022
+        } else {
+            0.013
+        };
         let alpha = 1.0 - (-seconds / response).exp();
         let time_gain = (0.0167 / seconds).clamp(0.45, 1.0);
         self.budget += (time_gain - self.budget) * 0.2;
-        let profile = if c.first { 1.0 } else if c.vehicle { 0.36 } else { 0.68 };
+        let profile = if c.first {
+            1.0
+        } else if c.vehicle {
+            0.36
+        } else {
+            0.68
+        };
         let zoom = (view.fov as f64 / 0.95).clamp(0.45, 1.0);
         let limit = (f32::from_bits(MAX_DEG_BITS.load(Ordering::Relaxed)) as f64).to_radians()
-            * profile * self.budget * zoom;
+            * profile
+            * self.budget
+            * zoom;
         let goal = radial_clamp(raw, limit);
         for i in 0..2 {
             let old = self.correction[i];
-            let weight = if old * goal[i] < 0.0 || goal[i] == 0.0 { alpha.max(0.88) } else { alpha };
+            let weight = if old * goal[i] < 0.0 || goal[i] == 0.0 {
+                alpha.max(0.88)
+            } else {
+                alpha
+            };
             self.correction[i] += (goal[i] - old) * weight;
         }
         let mag = self.correction[0].hypot(self.correction[1]);
         if mag > limit {
             self.correction = self.correction.map(|x| x * limit / mag);
         }
-        let trusted = newer.is_some() || [&self.mouse_yaw, &self.mouse_pitch, &self.stick_yaw, &self.stick_pitch]
-            .iter().any(|a| a.weighted_scale() != 0.0);
-        Prediction { turn: self.correction, radius: self.orbit.effective(), trusted,
-            age_ms: if ts == 0 { 0.0 } else { (now.saturating_sub(ts) as f64 * 1e-6).min(100.0) },
-            observed, error, raw, newer: newer.is_some() }
+        let trusted = newer.is_some()
+            || [
+                &self.mouse_yaw,
+                &self.mouse_pitch,
+                &self.stick_yaw,
+                &self.stick_pitch,
+            ]
+            .iter()
+            .any(|a| a.weighted_scale() != 0.0);
+        Prediction {
+            turn: self.correction,
+            radius: self.orbit.effective(),
+            trusted,
+            age_ms: if ts == 0 {
+                0.0
+            } else {
+                (now.saturating_sub(ts) as f64 * 1e-6).min(100.0)
+            },
+            observed,
+            error,
+            raw,
+            newer: newer.is_some(),
+        }
     }
 }
 
 impl ConsumedInput {
     fn compatible(self, other: Self) -> bool {
-        self.generation == other.generation && self.first == other.first && self.vehicle == other.vehicle
+        self.generation == other.generation
+            && self.first == other.first
+            && self.vehicle == other.vehicle
     }
 }
 
@@ -683,7 +783,9 @@ struct Prediction {
 
 fn radial_clamp(turn: [f64; 2], limit: f64) -> [f64; 2] {
     let mag = turn[0].hypot(turn[1]);
-    if !mag.is_finite() || mag < 1e-10 { return [0.0; 2]; }
+    if !mag.is_finite() || mag < 1e-10 {
+        return [0.0; 2];
+    }
     turn.map(|x| x * soft_clamp(mag, limit) / mag)
 }
 
@@ -705,7 +807,9 @@ impl Orbit {
         let moved = std::array::from_fn(|i| cur.to_world[3][i] - prev.to_world[3][i]);
         let angle_sq = dot3(back, back);
         if !driven || angle_sq < 0.003_f64.powi(2) {
-            if dot3(moved, moved) > 0.0004 { self.confidence *= 0.65; }
+            if dot3(moved, moved) > 0.0004 {
+                self.confidence *= 0.65;
+            }
             return;
         }
         let r = dot3(moved, back) / angle_sq;
@@ -741,7 +845,6 @@ impl LazyPose {
     fn lock(&self) -> std::sync::LockResult<std::sync::MutexGuard<'_, PoseTracker>> {
         self.get().lock()
     }
-
 }
 
 // ============================================================================
@@ -804,7 +907,11 @@ pub(crate) fn soft_clamp(x: f64, limit: f64) -> f64 {
 
 /// Yaw around world Z and pitch from elevation, matching orbit_view.
 pub(crate) fn observed_camera_delta(prev: &View, cur: &View) -> (f64, f64, f64) {
-    let f_prev = [-prev.to_world[2][0], -prev.to_world[2][1], -prev.to_world[2][2]];
+    let f_prev = [
+        -prev.to_world[2][0],
+        -prev.to_world[2][1],
+        -prev.to_world[2][2],
+    ];
     let f_cur = axis(cur, 2).map(|x| -x);
     let dyaw = (f_prev[1] * f_cur[0] - f_prev[0] * f_cur[1])
         .atan2(f_prev[0] * f_cur[0] + f_prev[1] * f_cur[1]);
@@ -823,10 +930,22 @@ fn build_target_view(rendered: &View, yaw: f64, pitch: f64) -> View {
 }
 
 fn orbit_view(rendered: &View, yaw_right_rad: f64, pitch_up_rad: f64, radius: f64) -> View {
-    let right0 = [rendered.to_world[0][0], rendered.to_world[0][1], rendered.to_world[0][2]];
-    let back0 = [rendered.to_world[2][0], rendered.to_world[2][1], rendered.to_world[2][2]];
+    let right0 = [
+        rendered.to_world[0][0],
+        rendered.to_world[0][1],
+        rendered.to_world[0][2],
+    ];
+    let back0 = [
+        rendered.to_world[2][0],
+        rendered.to_world[2][1],
+        rendered.to_world[2][2],
+    ];
     let fwd0 = [-back0[0], -back0[1], -back0[2]];
-    let pos0 = [rendered.to_world[3][0], rendered.to_world[3][1], rendered.to_world[3][2]];
+    let pos0 = [
+        rendered.to_world[3][0],
+        rendered.to_world[3][1],
+        rendered.to_world[3][2],
+    ];
 
     let w_up = [0.0, 0.0, 1.0]; // Z-up even at steep pitch.
     let yaw_angle = -yaw_right_rad;
@@ -858,7 +977,12 @@ fn orbit_view(rendered: &View, yaw_right_rad: f64, pitch_up_rad: f64, radius: f6
         [right2[0], up2[0], back2[0], 0.0],
         [right2[1], up2[1], back2[1], 0.0],
         [right2[2], up2[2], back2[2], 0.0],
-        [-dot3(pos0, right2), -dot3(pos0, up2), -dot3(pos0, back2), 1.0],
+        [
+            -dot3(pos0, right2),
+            -dot3(pos0, up2),
+            -dot3(pos0, back2),
+            1.0,
+        ],
     ];
     View {
         to_world,
@@ -893,7 +1017,11 @@ pub fn latewarp_dll_path() -> Option<PathBuf> {
     FOUND
         .get_or_init(|| {
             let mut candidates: Vec<PathBuf> = Vec::new();
-            for var in ["MORFIN_LATEWARP_PATH", "MORFIN_DLSS_PATH", "MORFIN_STREAMLINE_DIR"] {
+            for var in [
+                "MORFIN_LATEWARP_PATH",
+                "MORFIN_DLSS_PATH",
+                "MORFIN_STREAMLINE_DIR",
+            ] {
                 if let Ok(val) = std::env::var(var) {
                     let trimmed = val.trim();
                     if !trimmed.is_empty() {
@@ -1047,7 +1175,12 @@ impl NgxLatewarpState {
             let mut handle = std::ptr::null_mut();
             // SAFETY: valid command list, feature ID 15, live params.
             let r = unsafe {
-                (ngx.create)(list.as_raw(), NGX_FEATURE_LATEWARP, self.params, &mut handle)
+                (ngx.create)(
+                    list.as_raw(),
+                    NGX_FEATURE_LATEWARP,
+                    self.params,
+                    &mut handle,
+                )
             };
             if !crate::dlss::succeeded(r) || handle.is_null() {
                 tracing::warn!(
@@ -1142,7 +1275,8 @@ impl NgxLatewarpState {
 
         // SAFETY: inputs in NON_PIXEL_SHADER_RESOURCE, output in UNORDERED_ACCESS,
         // `self.mats` lives throughout the evaluate call.
-        let r = unsafe { (ngx.evaluate)(list.as_raw(), self.handle, self.params, std::ptr::null()) };
+        let r =
+            unsafe { (ngx.evaluate)(list.as_raw(), self.handle, self.params, std::ptr::null()) };
         if !crate::dlss::succeeded(r) {
             tracing::warn!(
                 result = format_args!("{r:#x}"),
@@ -1442,8 +1576,11 @@ pub(crate) fn record_warp(
     let c = inputs.consumed;
     let pred = {
         let mut tracker = POSE.lock().unwrap_or_else(|e| e.into_inner());
-        let reset = inputs.reset || look_locked() || c.generation != GENERATION.load(Ordering::Acquire)
-            || c.first != FIRST_PERSON.load(Ordering::Relaxed) || c.vehicle != VEHICLE.load(Ordering::Relaxed);
+        let reset = inputs.reset
+            || look_locked()
+            || c.generation != GENERATION.load(Ordering::Acquire)
+            || c.first != FIRST_PERSON.load(Ordering::Relaxed)
+            || c.vehicle != VEHICLE.load(Ordering::Relaxed);
         tracker.predict(&inputs.view, c, now, delay_ns, reset)
     };
     TRUSTED_NOW.store(pred.trusted, Ordering::Relaxed);
@@ -1673,7 +1810,9 @@ mod tests {
             for i in 0..3 {
                 let pivot = |v: &View| v.to_world[3][i] - 3.0 * v.to_world[2][i];
                 assert!((pivot(&v) - pivot(&next)).abs() < 1e-9);
-                assert!((dot3(axis(&next, 3), axis(&next, i)) + next.from_world[3][i]).abs() < 1e-9);
+                assert!(
+                    (dot3(axis(&next, 3), axis(&next, i)) + next.from_world[3][i]).abs() < 1e-9
+                );
             }
             orbit.observe(&v, &next, true);
             v = next;
@@ -1681,7 +1820,9 @@ mod tests {
         assert!((orbit.effective() - 3.0).abs() < 1e-8);
         let mut bad = orbit_view(&v, 0.01, 0.0, 0.0);
         bad.to_world[3][2] += 0.5;
-        for _ in 0..3 { orbit.observe(&v, &bad, true); }
+        for _ in 0..3 {
+            orbit.observe(&v, &bad, true);
+        }
         assert_eq!(orbit.effective(), 0.0);
         let far = orbit_view(&v, 0.2, 0.1, 5.5);
         assert!(observed_camera_delta(&v, &far).2 <= 0.050001);
@@ -1713,11 +1854,26 @@ mod tests {
     fn newer_view_consumes_its_input_once_and_cuts_clear_prediction() {
         let mut tracker = PoseTracker::new();
         let v = test_view([0.0; 3], 0.0, 0.0);
-        let c = ConsumedInput { first: true, frame_ns: 10_000_000, mouse_ts: 9_000_000,
-            scale: [0.001, -0.001], ..Default::default() };
+        let c = ConsumedInput {
+            first: true,
+            frame_ns: 10_000_000,
+            mouse_ts: 9_000_000,
+            scale: [0.001, -0.001],
+            ..Default::default()
+        };
         tracker.predict(&v, c, c.frame_ns, 0, false);
-        let c2 = ConsumedInput { frame_ns: 30_000_000, mouse_ts: 29_000_000, mouse_x: 10, ..c };
-        let c3 = ConsumedInput { frame_ns: 50_000_000, mouse_ts: 49_000_000, mouse_x: 20, ..c };
+        let c2 = ConsumedInput {
+            frame_ns: 30_000_000,
+            mouse_ts: 29_000_000,
+            mouse_x: 10,
+            ..c
+        };
+        let c3 = ConsumedInput {
+            frame_ns: 50_000_000,
+            mouse_ts: 49_000_000,
+            mouse_x: 20,
+            ..c
+        };
         tracker.latest = Some((build_target_view(&v, 0.02, 0.0), c3));
         tracker.push_mouse(48_000_000, 20, 0);
         let pred = tracker.predict(&build_target_view(&v, 0.01, 0.0), c2, 51_000_000, 0, false);

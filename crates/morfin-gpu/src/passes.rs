@@ -185,7 +185,12 @@ fn address_slot(address: usize, len: usize) -> usize {
 #[cold]
 fn pass_state(list: usize) -> &'static PassState {
     let shard = &PASSES[(list >> 6) & (PASS_SHARDS - 1)];
-    if let Some(pass) = shard.read().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|m| m.get(&list).copied()) {
+    if let Some(pass) = shard
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(|m| m.get(&list).copied())
+    {
         return pass;
     }
     let mut passes = shard.write().unwrap_or_else(|e| e.into_inner());
@@ -200,7 +205,9 @@ fn with<R>(list: *mut c_void, f: impl FnOnce(&mut Pass) -> R) -> R {
     let pass = PASS_CACHE.with(|cache| {
         let slot = &cache[address_slot(list, PASS_CACHE_LEN)];
         let (key, pass) = slot.get();
-        if key == list && let Some(pass) = pass {
+        if key == list
+            && let Some(pass) = pass
+        {
             return pass;
         }
         let pass = pass_state(list);
@@ -248,7 +255,11 @@ fn end_of(pass: &mut Pass, cause: usize) {
 
 fn end(list: *mut c_void, cause: usize) {
     with(list, |pass| {
-        let kind = if matches!(cause, DISPATCH | DISPATCH_INDIRECT | RAYS) { 1 } else { 2 };
+        let kind = if matches!(cause, DISPATCH | DISPATCH_INDIRECT | RAYS) {
+            1
+        } else {
+            2
+        };
         pass.said[kind] += 1;
         end_of(pass, cause);
     });
@@ -306,7 +317,9 @@ pub(crate) fn signature(signature: &ID3D12CommandSignature, kind: u32) {
 fn signature_kind(signature: usize) -> Option<D3D12_INDIRECT_ARGUMENT_TYPE> {
     SIGNATURE_CACHE.with(|cache| {
         let slot = &cache[address_slot(signature, cache.len())];
-        if let Some((known, kind)) = slot.get() && known == signature {
+        if let Some((known, kind)) = slot.get()
+            && known == signature
+        {
             return Some(D3D12_INDIRECT_ARGUMENT_TYPE(kind));
         }
         let signatures = SIGNATURES.read().unwrap_or_else(|e| e.into_inner());
@@ -547,10 +560,13 @@ pub(crate) fn submitted(queue: usize, kind: u32, lists: impl Iterator<Item = usi
         sum[5] += u64::from(said[1]);
     }
     let mut all = SUBMITTED.lock().unwrap_or_else(|e| e.into_inner());
-    let at = all.iter().position(|(k, _)| *k == (queue, kind)).unwrap_or_else(|| {
-        all.push(((queue, kind), [0; 6]));
-        all.len() - 1
-    });
+    let at = all
+        .iter()
+        .position(|(k, _)| *k == (queue, kind))
+        .unwrap_or_else(|| {
+            all.push(((queue, kind), [0; 6]));
+            all.len() - 1
+        });
     for (a, s) in all[at].1.iter_mut().zip(sum) {
         *a += s;
     }
@@ -616,14 +632,24 @@ pub(crate) fn watch(list: &ID3D12GraphicsCommandList) {
     if watched != 0 {
         static ONCE: std::sync::Once = std::sync::Once::new();
         ONCE.call_once(|| {
-            tracing::debug!(table, watched, "render passes: a host list with another method table, its calls are not counted");
+            tracing::debug!(
+                table,
+                watched,
+                "render passes: a host list with another method table, its calls are not counted"
+            );
         });
         return;
     }
     // The table must be the newest interface's too (it is one table in
     // vkd3d-proton), or the entries past the first interface are not there.
-    if list.cast::<ID3D12GraphicsCommandList7>().map(|l| l.as_raw() != list.as_raw()).unwrap_or(true) {
-        tracing::debug!("render passes: the host list's newest interface is another object, they are not counted");
+    if list
+        .cast::<ID3D12GraphicsCommandList7>()
+        .map(|l| l.as_raw() != list.as_raw())
+        .unwrap_or(true)
+    {
+        tracing::debug!(
+            "render passes: the host list's newest interface is another object, they are not counted"
+        );
         TABLE.store(usize::MAX, Relaxed);
         return;
     }
@@ -636,8 +662,16 @@ pub(crate) fn watch(list: &ID3D12GraphicsCommandList) {
         std::ptr::copy_nonoverlapping(table as *const usize, copy.as_mut_ptr(), words);
         ORIGINAL.store(copy.as_ptr() as usize, Relaxed);
         let mut old = 0;
-        if VirtualProtect(table as *const c_void, size_of::<Table>(), PAGE_READWRITE, &mut old) == 0 {
-            tracing::debug!("render passes: the host list's method table cannot be written, they are not counted");
+        if VirtualProtect(
+            table as *const c_void,
+            size_of::<Table>(),
+            PAGE_READWRITE,
+            &mut old,
+        ) == 0
+        {
+            tracing::debug!(
+                "render passes: the host list's method table cannot be written, they are not counted"
+            );
             TABLE.store(usize::MAX, Relaxed);
             return;
         }
@@ -672,11 +706,16 @@ pub(crate) fn watch(list: &ID3D12GraphicsCommandList) {
         VirtualProtect(table as *const c_void, size_of::<Table>(), old, &mut old);
     }
     TABLE.store(table, Relaxed);
-    tracing::debug!("render passes: the host lists' calls are counted for the passes they end (method table {table:#x})");
+    tracing::debug!(
+        "render passes: the host lists' calls are counted for the passes they end (method table {table:#x})"
+    );
 }
 
 fn drain(counter: impl Fn(&Counters) -> &AtomicU64) -> u64 {
-    COUNTERS.iter().map(|shard| counter(shard).swap(0, Relaxed)).sum()
+    COUNTERS
+        .iter()
+        .map(|shard| counter(shard).swap(0, Relaxed))
+        .sum()
 }
 
 /// The render pass lines of the diagnostics report, per frame.
@@ -725,13 +764,23 @@ pub(crate) fn report(frames: f64) {
     let mut all_transitions = Transitions::default();
     let mut all_groups = Groups::default();
     for shard in &COUNTERS {
-        let transitions = shard.transitions.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or_default();
+        let transitions = shard
+            .transitions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+            .unwrap_or_default();
         for (key, (calls, ended)) in transitions {
             let total = all_transitions.entry(key).or_default();
             total.0 += calls;
             total.1 += ended;
         }
-        let groups = shard.groups.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or_default();
+        let groups = shard
+            .groups
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+            .unwrap_or_default();
         for (key, count) in groups {
             *all_groups.entry(key).or_default() += count;
         }
@@ -741,12 +790,19 @@ pub(crate) fn report(frames: f64) {
     let mut text = String::new();
     for ((kind, before, after, buffer), (calls, ended)) in transitions.into_iter().take(16) {
         let what = match kind {
-            0 => format!("{} {before:#x} to {after:#x}", if buffer { "buffer" } else { "texture" }),
+            0 => format!(
+                "{} {before:#x} to {after:#x}",
+                if buffer { "buffer" } else { "texture" }
+            ),
             1 => "aliasing".to_owned(),
             2 => "unordered access".to_owned(),
             other => format!("type {other}"),
         };
-        text += &format!("; {what} {:.1} ({:.1})", calls as f64 / frames, ended as f64 / frames);
+        text += &format!(
+            "; {what} {:.1} ({:.1})",
+            calls as f64 / frames,
+            ended as f64 / frames
+        );
     }
     if !text.is_empty() {
         tracing::debug!(
@@ -761,7 +817,9 @@ pub(crate) fn report(frames: f64) {
         text += &format!("; {x}x{y}x{z} {:.1}", n as f64 / frames);
     }
     if !text.is_empty() {
-        tracing::debug!("  direct compute dispatches a frame, by their groups ({kinds} sizes), most first{text}");
+        tracing::debug!(
+            "  direct compute dispatches a frame, by their groups ({kinds} sizes), most first{text}"
+        );
     }
     let mut queues = std::mem::take(&mut *SUBMITTED.lock().unwrap_or_else(|e| e.into_inner()));
     queues.sort_by_key(|&((queue, kind), _)| (kind, queue));

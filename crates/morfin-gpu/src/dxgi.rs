@@ -228,7 +228,11 @@ fn display_size() -> (u32, u32) {
     static SIZE: std::sync::OnceLock<(u32, u32)> = std::sync::OnceLock::new();
     *SIZE.get_or_init(|| {
         let size = (3840, 2160);
-        tracing::info!(width = size.0, height = size.1, "display: the mode reported to the title");
+        tracing::info!(
+            width = size.0,
+            height = size.1,
+            "display: the mode reported to the title"
+        );
         size
     })
 }

@@ -1,11 +1,11 @@
 //! GPU detiling of addressable, non-XOR streamed block-compressed mips.
 
 use morfin_formats::texture::{Dimension, Layout, Swizzle};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use windows::core::s;
 use windows::Win32::Graphics::Direct3D12::*;
+use windows::core::s;
 
 use crate::hostmem::Pool;
 
@@ -194,7 +194,8 @@ pub(crate) fn prepare(
     mut footprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT,
     output_bytes: u64,
 ) -> Option<Prepared> {
-    if !enabled() || !supports(layout, mip) || pass().is_none() || source.len() > u32::MAX as usize {
+    if !enabled() || !supports(layout, mip) || pass().is_none() || source.len() > u32::MAX as usize
+    {
         return None;
     }
     let host = crate::host::host()?;
@@ -339,10 +340,15 @@ mod tests {
     #[test]
     fn scratch_allocation_is_unlocked_and_failure_allows_retry() {
         let pool = Mutex::new(ScratchPool::<u64>::new());
-        assert!(output_buffer_in(&pool, 512, |_| {
-            assert!(output_buffer_in(&pool, 512, |_| panic!("concurrent allocation")).is_none());
-            None
-        }).is_none());
+        assert!(
+            output_buffer_in(&pool, 512, |_| {
+                assert!(
+                    output_buffer_in(&pool, 512, |_| panic!("concurrent allocation")).is_none()
+                );
+                None
+            })
+            .is_none()
+        );
         assert!(output_buffer_in(&pool, 512, Some).is_some());
     }
 
@@ -460,14 +466,14 @@ mod tests {
     #[test]
     #[ignore = "requires a D3D12 device"]
     fn gpu_matches_cpu_detile_byte_for_byte() {
-        use windows::core::Interface;
         use windows::Win32::Foundation::CloseHandle;
         use windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_12_0;
         use windows::Win32::Graphics::Dxgi::Common::{
             DXGI_FORMAT_BC1_UNORM, DXGI_FORMAT_BC3_UNORM, DXGI_FORMAT_BC4_UNORM,
             DXGI_FORMAT_BC5_UNORM, DXGI_FORMAT_BC6H_UF16, DXGI_FORMAT_BC7_UNORM, DXGI_SAMPLE_DESC,
         };
-        use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject, INFINITE};
+        use windows::Win32::System::Threading::{CreateEventW, INFINITE, WaitForSingleObject};
+        use windows::core::Interface;
 
         // SAFETY: the device, queue, buffers and list live until the fence completes.
         unsafe {

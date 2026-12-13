@@ -125,7 +125,9 @@ impl Marks {
     fn check(&self, from: usize, to: usize, finished: u64, cut: u64) -> Verdict {
         let mut verdict = Verdict::InPlace;
         for s in stripes_of(from, to) {
-            let (Some(c), Some(d)) = (self.copy.get(s), self.direct.get(s)) else { return Verdict::CopyPending };
+            let (Some(c), Some(d)) = (self.copy.get(s), self.direct.get(s)) else {
+                return Verdict::CopyPending;
+            };
             let (c, d) = (c.load(Relaxed), d.load(Relaxed));
             if !may_write(c, d, finished, cut) {
                 if c > finished {
@@ -377,7 +379,11 @@ pub(super) fn line(frames: f64) {
         c[3] as f64 / 1e6 / frames,
         c[4] as f64 / frames,
         c[5] as f64 / 1e6 / frames,
-        if all == 0 { 0.0 } else { 100.0 * c[0] as f64 / all as f64 },
+        if all == 0 {
+            0.0
+        } else {
+            100.0 * c[0] as f64 / all as f64
+        },
     );
 }
 
@@ -430,12 +436,18 @@ mod tests {
     fn the_first_fill_holds_every_stripe_until_it_has_run() {
         let m = Marks::new(3 * SPAN + 1);
         assert_eq!(m.check(0, 1, 50, 50), Verdict::CopyPending);
-        assert_eq!(m.check(3 * SPAN, 3 * SPAN + 1, 50, 50), Verdict::CopyPending);
+        assert_eq!(
+            m.check(3 * SPAN, 3 * SPAN + 1, 50, 50),
+            Verdict::CopyPending
+        );
         m.sent([(0, (3 * SPAN + 1) as u64)].into_iter(), 51);
         assert_eq!(m.check(0, 3 * SPAN + 1, 50, 51), Verdict::CopyPending);
         assert_eq!(m.check(0, 3 * SPAN + 1, 51, 51), Verdict::InPlace);
         // Past the heap: not in place.
-        assert_eq!(m.check(4 * SPAN, 4 * SPAN + 1, 51, 51), Verdict::CopyPending);
+        assert_eq!(
+            m.check(4 * SPAN, 4 * SPAN + 1, 51, 51),
+            Verdict::CopyPending
+        );
     }
 
     #[test]
@@ -488,7 +500,10 @@ mod tests {
                 }
                 _ => {
                     m.wrote(0, 8, cut);
-                    waiting.push((m.direct[0].load(std::sync::atomic::Ordering::Relaxed), line.front().copied()));
+                    waiting.push((
+                        m.direct[0].load(std::sync::atomic::Ordering::Relaxed),
+                        line.front().copied(),
+                    ));
                 }
             }
         }
@@ -508,7 +523,10 @@ mod tests {
         // (Kept in one test so no other test can interleave on the globals.)
         let cut = super::CUT.load(Relaxed).max(super::EXECUTED.load(Relaxed)) + 1;
         super::cut_locked(cut);
-        assert!(super::post_cut(), "a cut without an execute must read as post-cut");
+        assert!(
+            super::post_cut(),
+            "a cut without an execute must read as post-cut"
+        );
         super::executed(cut);
         assert!(!super::post_cut(), "the execute must close the window");
         // P2: the shared epoch carries an in-flight write past a cut: the
@@ -521,7 +539,10 @@ mod tests {
         std::thread::scope(|s| {
             let waiter = s.spawn(|| super::wait_written(waited));
             std::thread::sleep(std::time::Duration::from_millis(20));
-            assert!(!waiter.is_finished(), "the cut must wait for the entered write's bytes");
+            assert!(
+                !waiter.is_finished(),
+                "the cut must wait for the entered write's bytes"
+            );
             super::written(epoch, 1);
             waiter.join().unwrap();
         });

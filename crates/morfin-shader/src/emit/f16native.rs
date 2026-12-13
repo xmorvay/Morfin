@@ -134,7 +134,11 @@ impl Sites {
         k.ops += ops;
         k.short += u64::from(short);
         k.code[0] += OPS_EMULATED[usize::from(rtz)];
-        k.code[1] += if exact { OPS_SHORT_EXACT } else { OPS_SHORT[usize::from(rtz)] };
+        k.code[1] += if exact {
+            OPS_SHORT_EXACT
+        } else {
+            OPS_SHORT[usize::from(rtz)]
+        };
     }
 
     fn total(&self) -> Kind {
@@ -246,7 +250,13 @@ pub fn summary() -> Option<String> {
     let total = t.total.total();
     let [emulated, short] = total.code;
     let mut top: Vec<&Program> = t.with_sites.iter().collect();
-    top.sort_by(|a, b| b.sites.total().sites.cmp(&a.sites.total().sites).then(a.hash.cmp(&b.hash)));
+    top.sort_by(|a, b| {
+        b.sites
+            .total()
+            .sites
+            .cmp(&a.sites.total().sites)
+            .then(a.hash.cmp(&b.hash))
+    });
     let top: Vec<String> = top
         .iter()
         .take(20)
@@ -259,10 +269,18 @@ pub fn summary() -> Option<String> {
          form {} by the per-site code count); by producing operation: {}; top 20 programs by narrowings (hash stage \
          count): {}",
         mode.name(),
-        if mode == F16Native::Live { "short exact form emitted" } else { "count only, output unchanged" },
+        if mode == F16Native::Live {
+            "short exact form emitted"
+        } else {
+            "count only, output unchanged"
+        },
         t.programs,
         t.with_sites.len(),
-        if t.unmatched > 0 { format!(", {} counted from their last form tried", t.unmatched) } else { String::new() },
+        if t.unmatched > 0 {
+            format!(", {} counted from their last form tried", t.unmatched)
+        } else {
+            String::new()
+        },
         total.sites,
         total.exact,
         total.rtz,
@@ -271,8 +289,16 @@ pub fn summary() -> Option<String> {
         total.ops,
         emulated,
         short,
-        if t.total.by_kind.is_empty() { "none".to_owned() } else { kinds_text(&t.total) },
-        if top.is_empty() { "none".to_owned() } else { top.join("; ") },
+        if t.total.by_kind.is_empty() {
+            "none".to_owned()
+        } else {
+            kinds_text(&t.total)
+        },
+        if top.is_empty() {
+            "none".to_owned()
+        } else {
+            top.join("; ")
+        },
     ))
 }
 
@@ -283,9 +309,17 @@ pub fn program_lines() -> Vec<String> {
         return Vec::new();
     }
     let t = TALLY.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(t) = t.as_ref() else { return Vec::new() };
+    let Some(t) = t.as_ref() else {
+        return Vec::new();
+    };
     let mut ps: Vec<&Program> = t.with_sites.iter().collect();
-    ps.sort_by(|a, b| b.sites.total().sites.cmp(&a.sites.total().sites).then(a.hash.cmp(&b.hash)));
+    ps.sort_by(|a, b| {
+        b.sites
+            .total()
+            .sites
+            .cmp(&a.sites.total().sites)
+            .then(a.hash.cmp(&b.hash))
+    });
     ps.iter()
         .map(|p| {
             let k = p.sites.total();
@@ -490,12 +524,20 @@ mod tests {
         for h in 0..=0xFFFFu32 {
             let x = widen(h);
             let nan = (h & 0x7FFF) > 0x7C00;
-            let want = if nan { (h & 0x8000) | 0x7E00 | (h & 0x3FF) } else { h };
+            let want = if nan {
+                (h & 0x8000) | 0x7E00 | (h & 0x3FF)
+            } else {
+                h
+            };
             for rtz in [false, true] {
                 assert_eq!(ieee(x, rtz), want, "reference h={h:#06x} rtz={rtz}");
                 assert_eq!(emulated(x, rtz), want, "emulation h={h:#06x} rtz={rtz}");
                 assert_eq!(short(x, rtz, false), want, "short h={h:#06x} rtz={rtz}");
-                assert_eq!(short(x, rtz, true), want, "short exact h={h:#06x} rtz={rtz}");
+                assert_eq!(
+                    short(x, rtz, true),
+                    want,
+                    "short exact h={h:#06x} rtz={rtz}"
+                );
             }
         }
     }
@@ -504,12 +546,17 @@ mod tests {
     /// top 10 mantissa bits) with the low 13 bits at the rounding edges and
     /// two pseudo-random values.
     fn sample() -> impl Iterator<Item = u32> {
-        const LOW: [u32; 12] = [0, 1, 0x7FF, 0x800, 0x801, 0xFFE, 0xFFF, 0x1000, 0x1001, 0x17FF, 0x1800, 0x1FFF];
+        const LOW: [u32; 12] = [
+            0, 1, 0x7FF, 0x800, 0x801, 0xFFE, 0xFFF, 0x1000, 0x1001, 0x17FF, 0x1800, 0x1FFF,
+        ];
         let mut seed = 0x9E37_79B9u32;
         (0..1u32 << 19).flat_map(move |hi| {
             seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             let r = seed >> 19;
-            LOW.iter().copied().chain([r, r ^ 0x1555]).map(move |lo| hi << 13 | lo)
+            LOW.iter()
+                .copied()
+                .chain([r, r ^ 0x1555])
+                .map(move |lo| hi << 13 | lo)
         })
     }
 
@@ -521,7 +568,11 @@ mod tests {
             for rtz in [false, true] {
                 let e = emulated(x, rtz);
                 assert_eq!(e, ieee(x, rtz), "emulation vs IEEE x={x:#010x} rtz={rtz}");
-                assert_eq!(short(x, rtz, false), e, "short vs emulation x={x:#010x} rtz={rtz}");
+                assert_eq!(
+                    short(x, rtz, false),
+                    e,
+                    "short vs emulation x={x:#010x} rtz={rtz}"
+                );
             }
         }
     }
@@ -529,11 +580,18 @@ mod tests {
     /// The exact form equals the emulation on every NaN payload (sampled) and infinity.
     #[test]
     fn exact_form_on_nans_and_infinities() {
-        for m in (1..0x80_0000u32).step_by(7).chain([0x40_0000, 0x7F_FFFF, 0x1FFF, 0x2000]) {
+        for m in (1..0x80_0000u32)
+            .step_by(7)
+            .chain([0x40_0000, 0x7F_FFFF, 0x1FFF, 0x2000])
+        {
             for s in [0, 0x8000_0000] {
                 let x = s | 0x7F80_0000 | m;
                 for rtz in [false, true] {
-                    assert_eq!(short(x, rtz, true), emulated(x, rtz), "x={x:#010x} rtz={rtz}");
+                    assert_eq!(
+                        short(x, rtz, true),
+                        emulated(x, rtz),
+                        "x={x:#010x} rtz={rtz}"
+                    );
                 }
             }
         }
@@ -571,7 +629,11 @@ mod tests {
             for (kind, r) in rounded {
                 let x = r.to_bits();
                 for rtz in [false, true] {
-                    assert_eq!(short(x, rtz, false), emulated(x, rtz), "{kind} x={x:#010x} rtz={rtz}");
+                    assert_eq!(
+                        short(x, rtz, false),
+                        emulated(x, rtz),
+                        "{kind} x={x:#010x} rtz={rtz}"
+                    );
                 }
                 // Sums, differences and products of halves are exact in f64; f32 holds
                 // 2 x 11 + 2 bits, so its rounding then ours is the IEEE half result.
@@ -609,7 +671,11 @@ mod tests {
             // Any f32 (v_cvt_f16_f32, d16 loads, interpolation, v_cvt_pkrtz toward zero).
             let any = next() << 16 | next();
             for rtz in [false, true] {
-                assert_eq!(short(any, rtz, false), emulated(any, rtz), "any x={any:#010x} rtz={rtz}");
+                assert_eq!(
+                    short(any, rtz, false),
+                    emulated(any, rtz),
+                    "any x={any:#010x} rtz={rtz}"
+                );
             }
         }
     }
@@ -621,7 +687,11 @@ mod tests {
     fn f16_every_f32() {
         for x in 0..=u32::MAX {
             for rtz in [false, true] {
-                assert_eq!(short(x, rtz, false), emulated(x, rtz), "x={x:#010x} rtz={rtz}");
+                assert_eq!(
+                    short(x, rtz, false),
+                    emulated(x, rtz),
+                    "x={x:#010x} rtz={rtz}"
+                );
             }
         }
     }

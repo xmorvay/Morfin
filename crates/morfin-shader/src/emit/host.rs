@@ -22,7 +22,9 @@ pub enum PipelineDesc<'a> {
 
 /// # Safety
 /// All pointers in the descriptor must be valid for the D3D12 call.
-pub unsafe fn create_pipeline(desc: PipelineDesc<'_>) -> windows::core::Result<ID3D12PipelineState> {
+pub unsafe fn create_pipeline(
+    desc: PipelineDesc<'_>,
+) -> windows::core::Result<ID3D12PipelineState> {
     // SAFETY: the caller keeps the referenced data alive.
     unsafe {
         match desc {
@@ -130,9 +132,11 @@ impl Host {
                 if let Some(made) = &device {
                     let factory: IDXGIFactory4 =
                         CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS(0)).map_err(err)?;
-                    if let Ok(adapter) = factory.EnumAdapterByLuid::<IDXGIAdapter1>(made.GetAdapterLuid())
+                    if let Ok(adapter) =
+                        factory.EnumAdapterByLuid::<IDXGIAdapter1>(made.GetAdapterLuid())
                         && let Ok(desc) = adapter.GetDesc1()
-                        && (desc.Flags & 2 != 0 || (desc.VendorId == 0x1414 && desc.DeviceId == 0x8c))
+                        && (desc.Flags & 2 != 0
+                            || (desc.VendorId == 0x1414 && desc.DeviceId == 0x8c))
                     {
                         return Err("the default device is the software adapter".to_owned());
                     }
@@ -155,7 +159,10 @@ impl Host {
                     sm.HighestShaderModel.0
                 ));
             }
-            Ok(Host { device, create: create_pipeline })
+            Ok(Host {
+                device,
+                create: create_pipeline,
+            })
         }
     }
 
@@ -267,7 +274,8 @@ impl Host {
                 blob.GetBufferPointer().cast::<u8>(),
                 blob.GetBufferSize(),
             );
-            let root: ID3D12RootSignature = self.device.CreateRootSignature(0, bytes).map_err(err)?;
+            let root: ID3D12RootSignature =
+                self.device.CreateRootSignature(0, bytes).map_err(err)?;
             Ok(root)
         }
     }
@@ -319,7 +327,10 @@ impl Host {
                 let message = buffer.as_mut_ptr().cast::<D3D12_MESSAGE>();
                 if queue.GetMessage(i, Some(message), &mut len).is_ok() {
                     let m = &*message;
-                    let bytes = std::slice::from_raw_parts(m.pDescription, m.DescriptionByteLength.saturating_sub(1));
+                    let bytes = std::slice::from_raw_parts(
+                        m.pDescription,
+                        m.DescriptionByteLength.saturating_sub(1),
+                    );
                     text.push_str(" | ");
                     text.push_str(&String::from_utf8_lossy(bytes));
                 }

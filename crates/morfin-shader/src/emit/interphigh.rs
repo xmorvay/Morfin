@@ -62,7 +62,8 @@ fn parse(v: Option<&str>) -> (InterpHigh, Option<String>) {
 /// The switch as set (read once), and the value it was set to when that is
 /// none of the known ones (then off).
 pub fn interp_high_half_setting() -> (InterpHigh, Option<&'static str>) {
-    static SET: std::sync::OnceLock<(InterpHigh, Option<&'static str>)> = std::sync::OnceLock::new();
+    static SET: std::sync::OnceLock<(InterpHigh, Option<&'static str>)> =
+        std::sync::OnceLock::new();
     *SET.get_or_init(|| {
         let v = std::env::var_os("MORFIN_INTERP_HIGH_HALF");
         let (mode, unknown) = parse(v.as_ref().map(|v| v.to_string_lossy()).as_deref());
@@ -105,21 +106,32 @@ pub(super) fn scan(hash: u64, stage: HwStage, p: &Program) {
         return;
     }
     let mut t = TALLY.lock().unwrap_or_else(|e| e.into_inner());
-    let t = t.get_or_insert_with(|| Tally { by_stage: BTreeMap::new(), seen: HashSet::new() });
+    let t = t.get_or_insert_with(|| Tally {
+        by_stage: BTreeMap::new(),
+        seen: HashSet::new(),
+    });
     if !t.seen.insert(hash) {
         return;
     }
-    let mut c = Counts { programs: 1, ..Counts::default() };
+    let mut c = Counts {
+        programs: 1,
+        ..Counts::default()
+    };
     for inst in p.blocks.iter().flat_map(|b| &b.insts) {
         if inst.name() != "v_interp_p2_f16" {
             continue;
         }
-        let Fields::Valu(v) = &inst.fields else { continue };
+        let Fields::Valu(v) = &inst.fields else {
+            continue;
+        };
         c.p2_f16 += 1;
         c.dst_high += u64::from(v.opsel >> 3 & 1 != 0);
         c.clamp += u64::from(v.clamp);
         c.omod += u64::from(v.omod != 0);
-        c.attr_high += u64::from(matches!(v.src.first(), Some(crate::gfx10::Operand::Attr { high: true, .. })));
+        c.attr_high += u64::from(matches!(
+            v.src.first(),
+            Some(crate::gfx10::Operand::Attr { high: true, .. })
+        ));
     }
     c.programs_high = u64::from(c.dst_high > 0);
     let s = t.by_stage.entry(stage).or_default();
@@ -157,8 +169,16 @@ pub fn summary() -> Option<String> {
     Some(format!(
         "interp high half (MORFIN_INTERP_HIGH_HALF={}, {}): programs translated this run by stage: {}",
         mode.name(),
-        if mode == InterpHigh::Live { "lowered into the op_sel half with clamp and omod" } else { "count only, output unchanged" },
-        if stages.is_empty() { "none yet".to_owned() } else { stages.join("; ") }
+        if mode == InterpHigh::Live {
+            "lowered into the op_sel half with clamp and omod"
+        } else {
+            "count only, output unchanged"
+        },
+        if stages.is_empty() {
+            "none yet".to_owned()
+        } else {
+            stages.join("; ")
+        }
     ))
 }
 

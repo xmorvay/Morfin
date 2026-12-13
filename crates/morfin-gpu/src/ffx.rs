@@ -76,7 +76,16 @@ impl Resource {
     /// None named.
     pub const NONE: Resource = Resource {
         resource: std::ptr::null_mut(),
-        description: ResourceDescription { kind: 0, format: 0, width: 0, height: 0, depth: 0, mip_count: 0, flags: 0, usage: 0 },
+        description: ResourceDescription {
+            kind: 0,
+            format: 0,
+            width: 0,
+            height: 0,
+            depth: 0,
+            mip_count: 0,
+            flags: 0,
+            usage: 0,
+        },
         state: 0,
     };
 }
@@ -91,8 +100,13 @@ pub fn surface_format(format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMA
         DXGI_FORMAT_R32G32B32A32_FLOAT => 3,
         DXGI_FORMAT_R16G16B16A16_FLOAT => 4,
         DXGI_FORMAT_R32G32_FLOAT => 6,
-        DXGI_FORMAT_X32_TYPELESS_G8X24_UINT | DXGI_FORMAT_X24_TYPELESS_G8_UINT | DXGI_FORMAT_R8_UINT => 7,
-        DXGI_FORMAT_R24G8_TYPELESS | DXGI_FORMAT_D24_UNORM_S8_UINT | DXGI_FORMAT_R24_UNORM_X8_TYPELESS | DXGI_FORMAT_R32_UINT => 8,
+        DXGI_FORMAT_X32_TYPELESS_G8X24_UINT
+        | DXGI_FORMAT_X24_TYPELESS_G8_UINT
+        | DXGI_FORMAT_R8_UINT => 7,
+        DXGI_FORMAT_R24G8_TYPELESS
+        | DXGI_FORMAT_D24_UNORM_S8_UINT
+        | DXGI_FORMAT_R24_UNORM_X8_TYPELESS
+        | DXGI_FORMAT_R32_UINT => 8,
         DXGI_FORMAT_R8G8B8A8_TYPELESS => 9,
         DXGI_FORMAT_R8G8B8A8_UNORM => 10,
         DXGI_FORMAT_R8G8B8A8_SNORM => 11,
@@ -132,10 +146,13 @@ pub fn surface_format(format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMA
 
 /// `ffxApiGetResourceDX12`: a texture of the host device in `state`, as a
 /// description names it.
-pub fn resource(texture: &windows::Win32::Graphics::Direct3D12::ID3D12Resource, state: u32) -> Resource {
+pub fn resource(
+    texture: &windows::Win32::Graphics::Direct3D12::ID3D12Resource,
+    state: u32,
+) -> Resource {
     use windows::Win32::Graphics::Direct3D12::{
-        D3D12_RESOURCE_DIMENSION_TEXTURE1D, D3D12_RESOURCE_DIMENSION_TEXTURE2D, D3D12_RESOURCE_DIMENSION_TEXTURE3D,
-        D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+        D3D12_RESOURCE_DIMENSION_TEXTURE1D, D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+        D3D12_RESOURCE_DIMENSION_TEXTURE3D, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
     };
     use windows::Win32::Graphics::Dxgi::Common::*;
     // SAFETY: a live resource.
@@ -146,10 +163,15 @@ pub fn resource(texture: &windows::Win32::Graphics::Direct3D12::ID3D12Resource, 
     const UAV: u32 = 1 << 1;
     let mut usage = match desc.Format {
         DXGI_FORMAT_D16_UNORM | DXGI_FORMAT_D32_FLOAT => DEPTH_TARGET,
-        DXGI_FORMAT_D24_UNORM_S8_UINT | DXGI_FORMAT_D32_FLOAT_S8X24_UINT => DEPTH_TARGET | STENCIL_TARGET,
+        DXGI_FORMAT_D24_UNORM_S8_UINT | DXGI_FORMAT_D32_FLOAT_S8X24_UINT => {
+            DEPTH_TARGET | STENCIL_TARGET
+        }
         _ => 0,
     };
-    if desc.Flags.contains(D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS) {
+    if desc
+        .Flags
+        .contains(D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS)
+    {
         usage |= UAV;
     }
     // `FfxApiResourceType` (`ffxApiGetResourceDX12`): buffer 0, 1D 1, 2D 2,
@@ -187,7 +209,10 @@ pub struct Header {
 
 impl Header {
     pub const fn new(kind: u64) -> Self {
-        Self { kind, next: std::ptr::null_mut() }
+        Self {
+            kind,
+            next: std::ptr::null_mut(),
+        }
     }
 }
 
@@ -256,7 +281,10 @@ pub fn device_removed() -> bool {
 /// A [`BackendDx12`] for the host device; `None` before the device is made.
 pub fn backend() -> Option<BackendDx12> {
     let host = crate::host::host()?;
-    Some(BackendDx12 { header: Header::new(CREATE_BACKEND_DX12), device: host.device.as_raw() })
+    Some(BackendDx12 {
+        header: Header::new(CREATE_BACKEND_DX12),
+        device: host.device.as_raw(),
+    })
 }
 
 fn wide(s: &str) -> Vec<u16> {
@@ -268,14 +296,19 @@ fn export(module: usize, name: &std::ffi::CStr) -> Result<usize, String> {
     // SAFETY: a loaded module and a terminated name.
     match unsafe { GetProcAddress(module as _, name.as_ptr().cast()) } {
         Some(f) => Ok(f as usize),
-        None => Err(format!("the FidelityFX loader has no {}", name.to_string_lossy())),
+        None => Err(format!(
+            "the FidelityFX loader has no {}",
+            name.to_string_lossy()
+        )),
     }
 }
 
 /// The versions the runtime offers on the host device for an effect,
 /// newest first as the runtime lists them: (id, name).
 pub fn versions(create_desc_type: u64) -> Vec<(u64, String)> {
-    let (Some(api), Some(host)) = (api(), crate::host::host()) else { return Vec::new() };
+    let (Some(api), Some(host)) = (api(), crate::host::host()) else {
+        return Vec::new();
+    };
     let mut count = 0u64;
     let mut q = GetVersions {
         header: Header::new(QUERY_GET_VERSIONS),
@@ -305,7 +338,9 @@ pub fn versions(create_desc_type: u64) -> Vec<(u64, String)> {
                 String::from("?")
             } else {
                 // SAFETY: a terminated string the runtime keeps.
-                unsafe { std::ffi::CStr::from_ptr(name.cast()) }.to_string_lossy().into_owned()
+                unsafe { std::ffi::CStr::from_ptr(name.cast()) }
+                    .to_string_lossy()
+                    .into_owned()
             };
             (id, text)
         })
@@ -315,13 +350,21 @@ pub fn versions(create_desc_type: u64) -> Vec<(u64, String)> {
 /// The version a made context runs, as the runtime names it.
 pub fn provider(context: &mut Context) -> Option<String> {
     let api = api()?;
-    let mut q = ProviderVersion { header: Header::new(QUERY_GET_PROVIDER_VERSION), id: 0, name: std::ptr::null() };
+    let mut q = ProviderVersion {
+        header: Header::new(QUERY_GET_PROVIDER_VERSION),
+        id: 0,
+        name: std::ptr::null(),
+    };
     // SAFETY: a context the runtime made; it writes the name's pointer.
     if unsafe { (api.query)(context, &mut q.header) } != OK || q.name.is_null() {
         return None;
     }
     // SAFETY: a terminated string the runtime keeps.
-    Some(unsafe { std::ffi::CStr::from_ptr(q.name.cast()) }.to_string_lossy().into_owned())
+    Some(
+        unsafe { std::ffi::CStr::from_ptr(q.name.cast()) }
+            .to_string_lossy()
+            .into_owned(),
+    )
 }
 
 /// Loads the runtime from `MORFIN_FSR_PATH` once the host device is made.
@@ -333,17 +376,28 @@ pub fn prepare() -> Result<String, String> {
 }
 
 fn load() -> Result<String, String> {
-    use windows_sys::Win32::System::LibraryLoader::{LOAD_WITH_ALTERED_SEARCH_PATH, LoadLibraryExW};
+    use windows_sys::Win32::System::LibraryLoader::{
+        LOAD_WITH_ALTERED_SEARCH_PATH, LoadLibraryExW,
+    };
     crate::host::host().ok_or("no host D3D12 device")?;
     let folder = std::env::var("MORFIN_FSR_PATH")
         .ok()
         .filter(|p| !p.trim().is_empty())
         .ok_or("MORFIN_FSR_PATH unset (the folder of amd_fidelityfx_loader_dx12.dll)")?;
-    let path = format!(r"{}\amd_fidelityfx_loader_dx12.dll", folder.trim_end_matches(['\\', '/']));
+    let path = format!(
+        r"{}\amd_fidelityfx_loader_dx12.dll",
+        folder.trim_end_matches(['\\', '/'])
+    );
     let w = wide(&path);
     // SAFETY: a terminated path. The altered search finds the effect
     // libraries the loader loads from its own folder.
-    let module = unsafe { LoadLibraryExW(w.as_ptr(), std::ptr::null_mut(), LOAD_WITH_ALTERED_SEARCH_PATH) };
+    let module = unsafe {
+        LoadLibraryExW(
+            w.as_ptr(),
+            std::ptr::null_mut(),
+            LOAD_WITH_ALTERED_SEARCH_PATH,
+        )
+    };
     if module.is_null() {
         return Err(format!("no FidelityFX loader at {path}"));
     }
@@ -368,9 +422,15 @@ fn load() -> Result<String, String> {
     let _ = API.set(api);
     let names = |kind| {
         let v: Vec<String> = versions(kind).into_iter().map(|(_, name)| name).collect();
-        if v.is_empty() { "none".to_owned() } else { v.join(", ") }
+        if v.is_empty() {
+            "none".to_owned()
+        } else {
+            v.join(", ")
+        }
     };
     let upscaler = names(CREATE_UPSCALE);
     let framegeneration = names(CREATE_FRAMEGENERATION);
-    Ok(format!("FidelityFX loader {path}; upscaler versions {upscaler}; frame generation versions {framegeneration}"))
+    Ok(format!(
+        "FidelityFX loader {path}; upscaler versions {upscaler}; frame generation versions {framegeneration}"
+    ))
 }

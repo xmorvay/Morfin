@@ -77,7 +77,10 @@ fn decode_allocations_stay_bounded_across_suffixes_and_forward_jumps() {
         (target, small, large)
     });
     for (target, small, large) in measurements {
-        assert!(small > 0, "the counter did not observe any decode allocations");
+        assert!(
+            small > 0,
+            "the counter did not observe any decode allocations"
+        );
         assert_eq!(
             small, large,
             "allocation grew with the suffix at target {target}"
@@ -88,5 +91,8 @@ fn decode_allocations_stay_bounded_across_suffixes_and_forward_jumps() {
     // the far index, but catch a second growth just to insert the target.
     let [(_, near, _), (_, far, _)] = measurements;
     let index_bytes = (usize::from(FAR) + 1) * size_of::<u32>();
-    assert!(far <= near + 2 * index_bytes, "far jump requested {far} B vs {near} B");
+    assert!(
+        far <= near + 2 * index_bytes,
+        "far jump requested {far} B vs {near} B"
+    );
 }

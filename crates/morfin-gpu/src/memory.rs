@@ -114,7 +114,10 @@ impl Numbered {
     }
 
     fn key(&self) -> (usize, u64) {
-        (Arc::as_ptr(&self.shadow) as usize, self.section.map_or(u64::MAX, |s| s.0))
+        (
+            Arc::as_ptr(&self.shadow) as usize,
+            self.section.map_or(u64::MAX, |s| s.0),
+        )
     }
 }
 
@@ -138,7 +141,8 @@ static NO_NUMBER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::n
 /// Per frame, what the lists of shaders that read title memory by address
 /// asked of the refreshes ([`ready`]): lists that looked over the numbered
 /// copies, then copies and bytes brought up to date, and left out as idle.
-static WHOLE: [std::sync::atomic::AtomicU64; 5] = [const { std::sync::atomic::AtomicU64::new(0) }; 5];
+static WHOLE: [std::sync::atomic::AtomicU64; 5] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 5];
 const W_LISTS: usize = 0;
 const W_REFRESHED: usize = 1;
 const W_IDLE: usize = 3;
@@ -177,7 +181,9 @@ impl Memory {
         // PC's memory each was a trip over the bus.
         let directory = match host.card_mapped_buffer(crate::hostmem::Pool::Bind, dwords * 4) {
             Some((buffer, data)) => {
-                crate::host::name(&buffer, || "title memory by address: directory, in the card's memory".into());
+                crate::host::name(&buffer, || {
+                    "title memory by address: directory, in the card's memory".into()
+                });
                 // SAFETY: a fresh mapping of that many bytes.
                 unsafe { std::ptr::write_bytes(data, 0, (dwords * 4) as usize) };
                 // SAFETY: a live buffer.
@@ -194,7 +200,11 @@ impl Memory {
         };
         #[cfg(feature = "diagnostics")]
         DIRECTORY_ON_CARD.store(
-            if crate::host::heap_kind(&directory.0).contains("PC memory") { 1 } else { 2 },
+            if crate::host::heap_kind(&directory.0).contains("PC memory") {
+                1
+            } else {
+                2
+            },
             std::sync::atomic::Ordering::Relaxed,
         );
         // The faults: in the PC's memory. Shaders store to them only for a
@@ -241,7 +251,9 @@ impl Memory {
             return Err("not the title's memory");
         }
         // A piece's address is no memory of the process's (`crate::pieces`).
-        if !crate::pieces::holds(start, PAGE) && !crate::texture::committed(start as *const u8, PAGE as usize) {
+        if !crate::pieces::holds(start, PAGE)
+            && !crate::texture::committed(start as *const u8, PAGE as usize)
+        {
             self.refused.insert(page);
             return Err("not the title's memory");
         }
@@ -265,7 +277,10 @@ impl Memory {
             let at = (start - first) / SECTION * SECTION;
             (at, SECTION.min(len - at))
         });
-        let key = (Arc::as_ptr(&shadow) as usize, section.map_or(u64::MAX, |s| s.0));
+        let key = (
+            Arc::as_ptr(&shadow) as usize,
+            section.map_or(u64::MAX, |s| s.0),
+        );
         let n = match self.by_shadow.get(&key) {
             Some(&n) => n as usize,
             None => {
@@ -507,7 +522,11 @@ pub(crate) fn where_text() -> String {
     let copies: Vec<String> = by
         .iter()
         .map(|(p, n, len, n_now, len_now)| {
-            format!("{p} {n} ({:.1} MB; named this frame {n_now}, {:.1} MB)", *len as f64 / 1e6, *len_now as f64 / 1e6)
+            format!(
+                "{p} {n} ({:.1} MB; named this frame {n_now}, {:.1} MB)",
+                *len as f64 / 1e6,
+                *len_now as f64 / 1e6
+            )
         })
         .collect();
     format!(
@@ -527,9 +546,18 @@ pub(crate) fn numbered() -> (usize, usize, u32, u64, u64) {
     let (now, recent) = memory().as_ref().map_or((0, 0), |m| {
         let now = crate::frame::current();
         let live = m.copies.iter().flatten();
-        (live.clone().count(), live.filter(|c| c.used.get() + IDLE_FRAMES > now).count())
+        (
+            live.clone().count(),
+            live.filter(|c| c.used.get() + IDLE_FRAMES > now).count(),
+        )
     });
-    (now, recent, COPIES, GIVEN_BACK.swap(0, Relaxed), NO_NUMBER.swap(0, Relaxed))
+    (
+        now,
+        recent,
+        COPIES,
+        GIVEN_BACK.swap(0, Relaxed),
+        NO_NUMBER.swap(0, Relaxed),
+    )
 }
 
 /// The report's line of title memory by address (diagnostics): the numbered copies and what
@@ -606,7 +634,14 @@ pub(crate) fn ready(
         // Held for the heap's life: not given back with a list's slots.
         let base = heap.dynamic(COPIES + 1)?;
         heap.null_raw_uav_at(base);
-        m.heaps.insert(key, HeapRun { base, shown: Vec::new(), handed: 0 });
+        m.heaps.insert(
+            key,
+            HeapRun {
+                base,
+                shown: Vec::new(),
+                handed: 0,
+            },
+        );
     }
     let (handed, copies) = (m.handed, &m.copies);
     let run = m.heaps.get_mut(&key)?;
@@ -681,7 +716,8 @@ pub(crate) fn ready(
             }
             if each == 2 {
                 count(W_REFRESHED, len);
-                c.shadow.refresh(list, start, len, Ask::sizeless(Who::RtWhole));
+                c.shadow
+                    .refresh(list, start, len, Ask::sizeless(Who::RtWhole));
             } else if c.shadow.uploaded() {
                 // A buffer object the title made for the CPU to write and the
                 // GPU to read: that a program storing by address could reach
@@ -697,5 +733,9 @@ pub(crate) fn ready(
         list.keep(&m.directory.0);
         list.keep(&m.faults.0);
     }
-    Some(Ready { directory: m.directory.2, faults: m.faults.2, base })
+    Some(Ready {
+        directory: m.directory.2,
+        faults: m.faults.2,
+        base,
+    })
 }

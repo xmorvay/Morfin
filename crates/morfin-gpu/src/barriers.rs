@@ -81,9 +81,10 @@
 //! the frame dump's ops file, and the diagnostics report counts them.
 
 use windows::Win32::Graphics::Direct3D12::{
-    D3D12_BARRIER_GROUP, D3D12_BARRIER_GROUP_0, D3D12_BARRIER_TYPE_BUFFER, D3D12_BARRIER_TYPE_GLOBAL,
-    D3D12_BARRIER_TYPE_TEXTURE, D3D12_BUFFER_BARRIER, D3D12_GLOBAL_BARRIER, D3D12_TEXTURE_BARRIER,
-    ID3D12GraphicsCommandList, ID3D12GraphicsCommandList7, ID3D12Resource,
+    D3D12_BARRIER_GROUP, D3D12_BARRIER_GROUP_0, D3D12_BARRIER_TYPE_BUFFER,
+    D3D12_BARRIER_TYPE_GLOBAL, D3D12_BARRIER_TYPE_TEXTURE, D3D12_BUFFER_BARRIER,
+    D3D12_GLOBAL_BARRIER, D3D12_TEXTURE_BARRIER, ID3D12GraphicsCommandList,
+    ID3D12GraphicsCommandList7, ID3D12Resource,
 };
 use windows::core::Interface;
 
@@ -134,11 +135,24 @@ const LAYOUT_DISPLAYED: u32 = 31;
 /// 0x144E3A780; the title's global barrier ORs pending ones): ALL,
 /// INDEX_INPUT, VERTEX_SHADING, PIXEL_SHADING, DEPTH_STENCIL, RENDER_TARGET,
 /// COMPUTE_SHADING, COPY, RESOLVE, EXECUTE_INDIRECT, ALL_SHADING.
-const SYNC_IMAGE: u32 = 0x1 | 0x4 | 0x8 | 0x10 | 0x20 | 0x40 | 0x80 | 0x200 | 0x400 | 0x800 | 0x1000;
+const SYNC_IMAGE: u32 =
+    0x1 | 0x4 | 0x8 | 0x10 | 0x20 | 0x40 | 0x80 | 0x200 | 0x400 | 0x800 | 0x1000;
 /// The access bits its access mapping gives (`gctx_state_code_to_barrier_access`
 /// 0x144E3A820); NO_ACCESS only alone.
-const ACCESS_IMAGE: u32 =
-    0x1 | 0x2 | 0x4 | 0x8 | 0x10 | 0x20 | 0x40 | 0x80 | 0x200 | 0x400 | 0x800 | 0x1000 | 0x2000 | 0x10000;
+const ACCESS_IMAGE: u32 = 0x1
+    | 0x2
+    | 0x4
+    | 0x8
+    | 0x10
+    | 0x20
+    | 0x40
+    | 0x80
+    | 0x200
+    | 0x400
+    | 0x800
+    | 0x1000
+    | 0x2000
+    | 0x10000;
 
 /// The accesses each texture layout allows, for the layouts no other
 /// contains (the specification's "Layout Access Compatibility", a direct
@@ -147,7 +161,13 @@ const ACCESS_IMAGE: u32 =
 /// DEPTH_STENCIL_READ, RESOLVE_SOURCE, SHADING_RATE_SOURCE), RENDER_TARGET,
 /// DEPTH_STENCIL_WRITE (with DEPTH_STENCIL_READ), RESOLVE_DEST. The other
 /// access bits are a buffer's, which has no layout.
-const LAYOUTS: [u32; 5] = [0x80 | 0x400 | 0x800 | 0x10, 0x80 | 0x800 | 0x40 | 0x2000 | 0x10000, 0x8, 0x20 | 0x40, 0x1000];
+const LAYOUTS: [u32; 5] = [
+    0x80 | 0x400 | 0x800 | 0x10,
+    0x80 | 0x800 | 0x40 | 0x2000 | 0x10000,
+    0x8,
+    0x20 | 0x40,
+    0x1000,
+];
 
 /// The most groups a title call has (its batch holds 256), and records of
 /// one kind (1,024).
@@ -247,7 +267,13 @@ fn written_layout(layout: u32) -> bool {
 fn side(layout: u32, access: u32, sync: u32, depth_unordered: bool) -> (u32, u32, u32) {
     // (ALL names every stage: no other bit goes with it. NONE goes with no
     // access.)
-    let with_copy = |sync: u32| if sync & SYNC_ALL != 0 || sync == SYNC_NONE { sync } else { sync | SYNC_COPY };
+    let with_copy = |sync: u32| {
+        if sync & SYNC_ALL != 0 || sync == SYNC_NONE {
+            sync
+        } else {
+            sync | SYNC_COPY
+        }
+    };
     let (layout, access, sync) = match layout {
         LAYOUT_DISPLAYED => (LAYOUT_COMMON, ACCESS_COMMON, SYNC_ALL),
         LAYOUT_UNORDERED_ACCESS if depth_unordered => {
@@ -258,7 +284,11 @@ fn side(layout: u32, access: u32, sync: u32, depth_unordered: bool) -> (u32, u32
             }
         }
         LAYOUT_SHADER_RESOURCE | LAYOUT_GENERIC_READ | LAYOUT_DIRECT_GENERIC_READ => {
-            let layout = if layout == LAYOUT_SHADER_RESOURCE { LAYOUT_GENERIC_READ } else { layout };
+            let layout = if layout == LAYOUT_SHADER_RESOURCE {
+                LAYOUT_GENERIC_READ
+            } else {
+                layout
+            };
             if access != ACCESS_NO_ACCESS && access & ACCESS_SHADER_RESOURCE != 0 {
                 (layout, access | ACCESS_COPY_SOURCE, with_copy(sync))
             } else {
@@ -270,7 +300,11 @@ fn side(layout: u32, access: u32, sync: u32, depth_unordered: bool) -> (u32, u32
     // A title's scope the enhanced barriers do not take (#2389): NONE goes
     // with NO_ACCESS only and ALL stands alone. Widened to ALL, which waits
     // for more, never for less.
-    let sync = if sync & SYNC_ALL != 0 || (sync == SYNC_NONE && access != ACCESS_NO_ACCESS) { SYNC_ALL } else { sync };
+    let sync = if sync & SYNC_ALL != 0 || (sync == SYNC_NONE && access != ACCESS_NO_ACCESS) {
+        SYNC_ALL
+    } else {
+        sync
+    };
     (layout, access, sync)
 }
 
@@ -376,7 +410,10 @@ pub(crate) fn resolve_subresource_layout(
 /// it back: none for a subresource whose layout holds the access. One in
 /// no layout (the title's last barrier left it UNDEFINED) is taken from
 /// and back to UNDEFINED with no access, as the specification asks.
-pub(crate) fn bracket(texture: &crate::resource::HostTexture, access: u32) -> (Vec<Texture>, Vec<Texture>) {
+pub(crate) fn bracket(
+    texture: &crate::resource::HostTexture,
+    access: u32,
+) -> (Vec<Texture>, Vec<Texture>) {
     let mut there = Vec::new();
     let mut back = Vec::new();
     for (sub, layout) in texture.layouts() {
@@ -395,7 +432,12 @@ pub(crate) fn bracket(texture: &crate::resource::HostTexture, access: u32) -> (V
 /// The two barriers that take the subresources `sub` of `texture` from
 /// `layout` to the layout of `access` ([`ACCESS_COPY_SOURCE`],
 /// [`ACCESS_COPY_DEST`] or [`ACCESS_SHADER_RESOURCE`]) and back.
-pub(crate) fn around(texture: &ID3D12Resource, sub: [u32; 6], layout: u32, access: u32) -> [Texture; 2] {
+pub(crate) fn around(
+    texture: &ID3D12Resource,
+    sub: [u32; 6],
+    layout: u32,
+    access: u32,
+) -> [Texture; 2] {
     use windows::core::Interface;
     let (to, used) = match access {
         ACCESS_COPY_DEST => (LAYOUT_COPY_DEST, SYNC_COPY),
@@ -404,10 +446,28 @@ pub(crate) fn around(texture: &ID3D12Resource, sub: [u32; 6], layout: u32, acces
     };
     let resource = texture.as_raw();
     // (UNDEFINED holds no access, and is left and entered with no sync.)
-    let (sync, held) = if layout == LAYOUT_UNDEFINED { (SYNC_NONE, ACCESS_NO_ACCESS) } else { (SYNC_ALL, ACCESS_COMMON) };
+    let (sync, held) = if layout == LAYOUT_UNDEFINED {
+        (SYNC_NONE, ACCESS_NO_ACCESS)
+    } else {
+        (SYNC_ALL, ACCESS_COMMON)
+    };
     [
-        Texture { sync: [sync, used], access: [held, access], layout: [layout, to], resource, sub, flags: 0 },
-        Texture { sync: [used, sync], access: [access, held], layout: [to, layout], resource, sub, flags: 0 },
+        Texture {
+            sync: [sync, used],
+            access: [held, access],
+            layout: [layout, to],
+            resource,
+            sub,
+            flags: 0,
+        },
+        Texture {
+            sync: [used, sync],
+            access: [access, held],
+            layout: [to, layout],
+            resource,
+            sub,
+            flags: 0,
+        },
     ]
 }
 
@@ -457,7 +517,12 @@ pub(crate) fn read_first(texture: &ID3D12Resource, last: u32, depth: bool) -> Op
         0x10 => LAYOUT_DEPTH_STENCIL_WRITE,
         _ => return None,
     };
-    Some(around(texture, [0, 0, 0, 0, 0, 0], layout, ACCESS_COPY_SOURCE))
+    Some(around(
+        texture,
+        [0, 0, 0, 0, 0, 0],
+        layout,
+        ACCESS_COPY_SOURCE,
+    ))
 }
 
 /// One `Barrier` call of the texture barriers `barriers` into `list`, a
@@ -468,7 +533,9 @@ pub(crate) fn record_textures(list: &ID3D12GraphicsCommandList, barriers: &[Text
     }
     match list.cast::<ID3D12GraphicsCommandList7>() {
         Ok(list7) => record(&list7, &[], barriers),
-        Err(e) => crate::host::fail(format_args!("a host list is no ID3D12GraphicsCommandList7 ({e})")),
+        Err(e) => crate::host::fail(format_args!(
+            "a host list is no ID3D12GraphicsCommandList7 ({e})"
+        )),
     }
 }
 
@@ -511,7 +578,10 @@ pub(crate) struct Global {
 
 /// What a group of an unknown type or an entry with a value outside the
 /// title's mappings becomes: everything before, everything after.
-pub(crate) const FULL: Global = Global { sync: [SYNC_ALL, SYNC_ALL], access: [ACCESS_COMMON, ACCESS_COMMON] };
+pub(crate) const FULL: Global = Global {
+    sync: [SYNC_ALL, SYNC_ALL],
+    access: [ACCESS_COMMON, ACCESS_COMMON],
+};
 
 impl Global {
     /// Whether what follows it reads indirect arguments behind it: SyncAfter
@@ -648,7 +718,11 @@ fn access_name(access: u32) -> String {
 
 #[cfg(feature = "diagnostics")]
 fn layout_name(layout: u32) -> String {
-    if layout == u32::MAX { "UNDEFINED".to_owned() } else { layout.to_string() }
+    if layout == u32::MAX {
+        "UNDEFINED".to_owned()
+    } else {
+        layout.to_string()
+    }
 }
 
 /// What a title call states, read.
@@ -736,12 +810,18 @@ pub(crate) fn read(count: u32, groups: *const u8, read: &mut Read) {
                 GROUP_BUFFER => {
                     // SAFETY: the group holds `count` buffer barriers.
                     let records = unsafe {
-                        std::slice::from_raw_parts(group.records.cast::<BufferRecord>(), group.count as usize)
+                        std::slice::from_raw_parts(
+                            group.records.cast::<BufferRecord>(),
+                            group.count as usize,
+                        )
                     };
                     #[cfg(feature = "diagnostics")]
                     stats::add(stats::BUFFER_ENTRIES, u64::from(group.count));
                     for r in records {
-                        let g = Global { sync: r.sync, access: r.access };
+                        let g = Global {
+                            sync: r.sync,
+                            access: r.access,
+                        };
                         #[cfg(feature = "diagnostics")]
                         read.entries.push((g, Some(r.resource)));
                         read.take(g);
@@ -750,17 +830,27 @@ pub(crate) fn read(count: u32, groups: *const u8, read: &mut Read) {
                 GROUP_TEXTURE => {
                     // SAFETY: the group holds `count` texture barriers.
                     let records = unsafe {
-                        std::slice::from_raw_parts(group.records.cast::<TextureRecord>(), group.count as usize)
+                        std::slice::from_raw_parts(
+                            group.records.cast::<TextureRecord>(),
+                            group.count as usize,
+                        )
                     };
                     #[cfg(feature = "diagnostics")]
                     stats::add(stats::TEXTURE_ENTRIES, u64::from(group.count));
                     for r in records {
                         #[cfg(feature = "diagnostics")]
                         {
-                            read.entries.push((Global { sync: r.sync, access: r.access }, None));
+                            read.entries.push((
+                                Global {
+                                    sync: r.sync,
+                                    access: r.access,
+                                },
+                                None,
+                            ));
                             if r.sub[1] != 0 || r.sub[0] != ALL_SUBRESOURCES {
                                 read.ranged_named.push(r.resource);
-                            } else if let Some(t) = read.told.iter_mut().find(|t| t.0 == r.resource) {
+                            } else if let Some(t) = read.told.iter_mut().find(|t| t.0 == r.resource)
+                            {
                                 t.1 = r.layout[1];
                             } else {
                                 read.told.push((r.resource, r.layout[1]));
@@ -859,7 +949,11 @@ fn has_split(g: Global) -> bool {
 fn expand_sync(s: u32) -> u32 {
     let mut bits = s;
     if s & SYNC_DRAW != 0 {
-        bits |= SYNC_INDEX_INPUT | SYNC_VERTEX_SHADING | SYNC_PIXEL_SHADING | SYNC_DEPTH_STENCIL | SYNC_RENDER_TARGET;
+        bits |= SYNC_INDEX_INPUT
+            | SYNC_VERTEX_SHADING
+            | SYNC_PIXEL_SHADING
+            | SYNC_DEPTH_STENCIL
+            | SYNC_RENDER_TARGET;
     }
     if s & SYNC_ALL_SHADING != 0 {
         bits |= SYNC_VERTEX_SHADING | SYNC_PIXEL_SHADING | SYNC_COMPUTE_SHADING;
@@ -895,7 +989,11 @@ fn merge_access(a: u32, b: u32) -> Option<u32> {
     if a == ACCESS_NO_ACCESS || b == ACCESS_NO_ACCESS {
         return None;
     }
-    Some(if a == ACCESS_COMMON || b == ACCESS_COMMON { ACCESS_COMMON } else { a | b })
+    Some(if a == ACCESS_COMMON || b == ACCESS_COMMON {
+        ACCESS_COMMON
+    } else {
+        a | b
+    })
 }
 
 /// The `MORFIN_BARRIER_MERGE=0` kill-switch setting for a raw env value:
@@ -957,10 +1055,15 @@ fn dedup_globals_with(kept: &mut Vec<Global>, merge_enabled: bool) {
                     continue;
                 }
                 if prev.sync == g.sync
-                    && let (Some(a0), Some(a1)) =
-                        (merge_access(prev.access[0], g.access[0]), merge_access(prev.access[1], g.access[1]))
+                    && let (Some(a0), Some(a1)) = (
+                        merge_access(prev.access[0], g.access[0]),
+                        merge_access(prev.access[1], g.access[1]),
+                    )
                 {
-                    let candidate = Global { sync: prev.sync, access: [a0, a1] };
+                    let candidate = Global {
+                        sync: prev.sync,
+                        access: [a0, a1],
+                    };
                     if candidate.global_takes() {
                         *prev = candidate;
                         combined = true;
@@ -1053,7 +1156,10 @@ impl Read {
     fn texture(&mut self, r: &TextureRecord) {
         use windows::core::Interface;
         let resource = r.resource as crate::object::This;
-        let Some((copy, twin)) = (!resource.is_null()).then(|| crate::resource::host_side(resource)).flatten() else {
+        let Some((copy, twin)) = (!resource.is_null())
+            .then(|| crate::resource::host_side(resource))
+            .flatten()
+        else {
             self.refused += 1;
             return;
         };
@@ -1063,9 +1169,14 @@ impl Read {
             return;
         }
         let depth_unordered = crate::resource::depth_and_unordered(resource);
-        let [before, after] = [0, 1].map(|i| side(r.layout[i], r.access[i], r.sync[i], depth_unordered));
+        let [before, after] =
+            [0, 1].map(|i| side(r.layout[i], r.access[i], r.sync[i], depth_unordered));
         let resource = copy.texture.as_raw();
-        let at = match self.copies.iter().position(|c| std::sync::Arc::ptr_eq(c, &copy)) {
+        let at = match self
+            .copies
+            .iter()
+            .position(|c| std::sync::Arc::ptr_eq(c, &copy))
+        {
             Some(at) => at,
             None => {
                 self.copies.push(copy);
@@ -1079,7 +1190,10 @@ impl Read {
                 // The shaders' unordered access is the twin's, a texture the
                 // entry does not name: its sync and access also as a global
                 // barrier when entering, leaving, or staying in a twin layout.
-                self.take(Global { sync: r.sync, access: r.access });
+                self.take(Global {
+                    sync: r.sync,
+                    access: r.access,
+                });
             }
             if let Some(into_twin) = copy {
                 self.twins.push((into_twin, at, twin, r.sub));
@@ -1137,12 +1251,18 @@ pub(crate) fn describe(count: u32, groups: *const u8, read: &Read, recorded: &st
             };
             match group.kind {
                 _ if group.records.is_null() || group.count == 0 || group.count > MOST_RECORDS => {
-                    entry(format!("group of type {} with {} records: not read", group.kind, group.count))
+                    entry(format!(
+                        "group of type {} with {} records: not read",
+                        group.kind, group.count
+                    ))
                 }
                 GROUP_BUFFER => {
                     // SAFETY: as in `read`.
                     let records = unsafe {
-                        std::slice::from_raw_parts(group.records.cast::<BufferRecord>(), group.count as usize)
+                        std::slice::from_raw_parts(
+                            group.records.cast::<BufferRecord>(),
+                            group.count as usize,
+                        )
                     };
                     for r in records {
                         let range = if (r.offset, r.size) == (0, u64::MAX) {
@@ -1153,14 +1273,21 @@ pub(crate) fn describe(count: u32, groups: *const u8, read: &Read, recorded: &st
                         entry(format!(
                             "buffer {:#x}{range} {}",
                             r.resource,
-                            Global { sync: r.sync, access: r.access }.text()
+                            Global {
+                                sync: r.sync,
+                                access: r.access
+                            }
+                            .text()
                         ));
                     }
                 }
                 GROUP_TEXTURE => {
                     // SAFETY: as in `read`.
                     let records = unsafe {
-                        std::slice::from_raw_parts(group.records.cast::<TextureRecord>(), group.count as usize)
+                        std::slice::from_raw_parts(
+                            group.records.cast::<TextureRecord>(),
+                            group.count as usize,
+                        )
                     };
                     for r in records {
                         let s = r.sub;
@@ -1173,24 +1300,37 @@ pub(crate) fn describe(count: u32, groups: *const u8, read: &Read, recorded: &st
                             s[3],
                             s[4],
                             s[5],
-                            Global { sync: r.sync, access: r.access }.text(),
+                            Global {
+                                sync: r.sync,
+                                access: r.access
+                            }
+                            .text(),
                             layout_name(r.layout[0]),
                             layout_name(r.layout[1]),
                             r.flags
                         ));
                     }
                 }
-                kind => entry(format!("group of unknown type {kind} with {} records", group.count)),
+                kind => entry(format!(
+                    "group of unknown type {kind} with {} records",
+                    group.count
+                )),
             }
         }
     }
     let widened = if read.widened > 0 {
-        format!(" ({} given COMPUTE_SHADING / SHADER_RESOURCE for the clamp's read)", read.widened)
+        format!(
+            " ({} given COMPUTE_SHADING / SHADER_RESOURCE for the clamp's read)",
+            read.widened
+        )
     } else {
         String::new()
     };
     let widened = if read.any_access > 0 {
-        format!("{widened} ({} given any access: pairs no global barrier takes)", read.any_access)
+        format!(
+            "{widened} ({} given any access: pairs no global barrier takes)",
+            read.any_access
+        )
     } else {
         widened
     };
@@ -1200,7 +1340,11 @@ pub(crate) fn describe(count: u32, groups: *const u8, read: &Read, recorded: &st
         read.dropped[0] + read.dropped[1],
         read.dropped[0],
         read.dropped[1],
-        if read.orders_indirect { ", orders execute-indirect" } else { "" },
+        if read.orders_indirect {
+            ", orders execute-indirect"
+        } else {
+            ""
+        },
     ));
     text
 }
@@ -1236,11 +1380,23 @@ impl Wait {
     /// it), so such a wait names what follows by its sync.
     fn global(self) -> Global {
         match self {
-            Wait::CopyBefore => Global { sync: [SYNC_ALL, SYNC_COPY], access: [ACCESS_COMMON, ACCESS_COMMON] },
-            Wait::CopyBetween => Global { sync: [SYNC_COPY, SYNC_COPY], access: [ACCESS_COPY_SOURCE, ACCESS_COPY_DEST] },
-            Wait::CopyAfter => Global { sync: [SYNC_COPY, SYNC_ALL], access: [ACCESS_COPY_SOURCE | ACCESS_COPY_DEST, ACCESS_COMMON] },
+            Wait::CopyBefore => Global {
+                sync: [SYNC_ALL, SYNC_COPY],
+                access: [ACCESS_COMMON, ACCESS_COMMON],
+            },
+            Wait::CopyBetween => Global {
+                sync: [SYNC_COPY, SYNC_COPY],
+                access: [ACCESS_COPY_SOURCE, ACCESS_COPY_DEST],
+            },
+            Wait::CopyAfter => Global {
+                sync: [SYNC_COPY, SYNC_ALL],
+                access: [ACCESS_COPY_SOURCE | ACCESS_COPY_DEST, ACCESS_COMMON],
+            },
             #[cfg(feature = "diagnostics")]
-            Wait::Dump => Global { sync: [SYNC_ALL, SYNC_COPY], access: [ACCESS_COMMON, ACCESS_COMMON] },
+            Wait::Dump => Global {
+                sync: [SYNC_ALL, SYNC_COPY],
+                access: [ACCESS_COMMON, ACCESS_COMMON],
+            },
         }
     }
 
@@ -1290,7 +1446,9 @@ pub(crate) fn clamp_after(list: &HostList, dst: &ID3D12Resource) {
     let group = D3D12_BARRIER_GROUP {
         Type: D3D12_BARRIER_TYPE_BUFFER,
         NumBarriers: 1,
-        Anonymous: D3D12_BARRIER_GROUP_0 { pBufferBarriers: (&barrier as *const Buffer).cast() },
+        Anonymous: D3D12_BARRIER_GROUP_0 {
+            pBufferBarriers: (&barrier as *const Buffer).cast(),
+        },
     };
     // SAFETY: an open list; `Buffer` has `D3D12_BUFFER_BARRIER`'s layout,
     // `barrier` outlives the call, and `dst` is borrowed from the caller.
@@ -1302,7 +1460,13 @@ pub(crate) fn clamp_after(list: &HostList, dst: &ID3D12Resource) {
 pub(crate) fn wait(list: &HostList, wait: Wait) {
     #[cfg(feature = "diagnostics")]
     {
-        let line = || format!("wait (ours, {}): global {}", wait.name(), wait.global().text());
+        let line = || {
+            format!(
+                "wait (ours, {}): global {}",
+                wait.name(),
+                wait.global().text()
+            )
+        };
         if wait == Wait::Dump {
             // (Not the dump's draw's number for what follows.)
             crate::capture::keep_last_op(|| list.note_op(line));
@@ -1323,7 +1487,8 @@ pub(crate) fn wait(list: &HostList, wait: Wait) {
 fn compute_sync(sync: u32) -> u32 {
     // Valid on COMPUTE: ALL, COMPUTE_SHADING, COPY, EXECUTE_INDIRECT,
     // BUILD/COPY/EMIT_POSTBUILD_INFO RTAS, CLEAR_UAV, SPLIT.
-    const VALID: u32 = 0x1 | 0x80 | 0x200 | 0x800 | 0x80_0000 | 0x100_0000 | 0x200_0000 | 0x400_0000 | 0x8000_0000;
+    const VALID: u32 =
+        0x1 | 0x80 | 0x200 | 0x800 | 0x80_0000 | 0x100_0000 | 0x200_0000 | 0x400_0000 | 0x8000_0000;
     if sync == SYNC_NONE || sync == SYNC_ALL {
         return sync;
     }
@@ -1395,7 +1560,9 @@ fn compute_texture_side(sync: u32, access: u32, layout: u32) -> (u32, u32, u32) 
     }
     // Valid compute-queue texture accesses per layout.
     let layout_mask = match layout {
-        LAYOUT_COMMON | 24 => ACCESS_UNORDERED_ACCESS | ACCESS_SHADER_RESOURCE | ACCESS_COPY_DEST | ACCESS_COPY_SOURCE,
+        LAYOUT_COMMON | 24 => {
+            ACCESS_UNORDERED_ACCESS | ACCESS_SHADER_RESOURCE | ACCESS_COPY_DEST | ACCESS_COPY_SOURCE
+        }
         LAYOUT_GENERIC_READ | 27 => ACCESS_SHADER_RESOURCE | ACCESS_COPY_SOURCE,
         LAYOUT_UNORDERED_ACCESS | 29 => ACCESS_UNORDERED_ACCESS,
         LAYOUT_SHADER_RESOURCE | 28 => ACCESS_SHADER_RESOURCE,
@@ -1425,13 +1592,21 @@ fn compute_texture_side(sync: u32, access: u32, layout: u32) -> (u32, u32, u32) 
 fn sanitize_compute_global(b: &Global) -> Global {
     let (sb, ab) = compute_global_side(b.sync[0], b.access[0]);
     let (sa, aa) = compute_global_side(b.sync[1], b.access[1]);
-    Global { sync: [sb, sa], access: [ab, aa] }
+    Global {
+        sync: [sb, sa],
+        access: [ab, aa],
+    }
 }
 
 fn sanitize_compute_texture(b: &Texture) -> Texture {
     let (sb, ab, lb) = compute_texture_side(b.sync[0], b.access[0], b.layout[0]);
     let (sa, aa, la) = compute_texture_side(b.sync[1], b.access[1], b.layout[1]);
-    Texture { sync: [sb, sa], access: [ab, aa], layout: [lb, la], ..*b }
+    Texture {
+        sync: [sb, sa],
+        access: [ab, aa],
+        layout: [lb, la],
+        ..*b
+    }
 }
 
 /// One `Barrier` call of the global barriers `globals` and the texture
@@ -1443,13 +1618,18 @@ fn record(list7: &ID3D12GraphicsCommandList7, globals: &[Global], textures: &[Te
     if on_compute {
         let g: Vec<Global> = globals.iter().map(sanitize_compute_global).collect();
         let t: Vec<Texture> = textures.iter().map(sanitize_compute_texture).collect();
-        let mut groups = [D3D12_BARRIER_GROUP::default(), D3D12_BARRIER_GROUP::default()];
+        let mut groups = [
+            D3D12_BARRIER_GROUP::default(),
+            D3D12_BARRIER_GROUP::default(),
+        ];
         let mut count = 0;
         if !g.is_empty() {
             groups[count] = D3D12_BARRIER_GROUP {
                 Type: D3D12_BARRIER_TYPE_GLOBAL,
                 NumBarriers: g.len() as u32,
-                Anonymous: D3D12_BARRIER_GROUP_0 { pGlobalBarriers: g.as_ptr().cast() },
+                Anonymous: D3D12_BARRIER_GROUP_0 {
+                    pGlobalBarriers: g.as_ptr().cast(),
+                },
             };
             count += 1;
         }
@@ -1457,7 +1637,9 @@ fn record(list7: &ID3D12GraphicsCommandList7, globals: &[Global], textures: &[Te
             groups[count] = D3D12_BARRIER_GROUP {
                 Type: D3D12_BARRIER_TYPE_TEXTURE,
                 NumBarriers: t.len() as u32,
-                Anonymous: D3D12_BARRIER_GROUP_0 { pTextureBarriers: t.as_ptr().cast() },
+                Anonymous: D3D12_BARRIER_GROUP_0 {
+                    pTextureBarriers: t.as_ptr().cast(),
+                },
             };
             count += 1;
         }
@@ -1465,13 +1647,18 @@ fn record(list7: &ID3D12GraphicsCommandList7, globals: &[Global], textures: &[Te
         unsafe { list7.Barrier(&groups[..count]) };
         return;
     }
-    let mut groups = [D3D12_BARRIER_GROUP::default(), D3D12_BARRIER_GROUP::default()];
+    let mut groups = [
+        D3D12_BARRIER_GROUP::default(),
+        D3D12_BARRIER_GROUP::default(),
+    ];
     let mut count = 0;
     if !globals.is_empty() {
         groups[count] = D3D12_BARRIER_GROUP {
             Type: D3D12_BARRIER_TYPE_GLOBAL,
             NumBarriers: globals.len() as u32,
-            Anonymous: D3D12_BARRIER_GROUP_0 { pGlobalBarriers: globals.as_ptr().cast() },
+            Anonymous: D3D12_BARRIER_GROUP_0 {
+                pGlobalBarriers: globals.as_ptr().cast(),
+            },
         };
         count += 1;
     }
@@ -1479,7 +1666,9 @@ fn record(list7: &ID3D12GraphicsCommandList7, globals: &[Global], textures: &[Te
         groups[count] = D3D12_BARRIER_GROUP {
             Type: D3D12_BARRIER_TYPE_TEXTURE,
             NumBarriers: textures.len() as u32,
-            Anonymous: D3D12_BARRIER_GROUP_0 { pTextureBarriers: textures.as_ptr().cast() },
+            Anonymous: D3D12_BARRIER_GROUP_0 {
+                pTextureBarriers: textures.as_ptr().cast(),
+            },
         };
         count += 1;
     }
@@ -1502,7 +1691,10 @@ unsafe impl Send for Batch {}
 
 impl Batch {
     pub(crate) fn new(globals: &[Global], textures: &[Texture]) -> Self {
-        Self { globals: globals.to_vec(), textures: textures.to_vec() }
+        Self {
+            globals: globals.to_vec(),
+            textures: textures.to_vec(),
+        }
     }
 
     pub(crate) fn full(&self) -> bool {
@@ -1592,7 +1784,13 @@ pub(crate) fn title_groups(list: &HostList, count: u32, groups: *const u8) -> bo
 /// gives the two states, with every access either holds, recorded as a
 /// title entry is ([`title_groups`]). A title texture is driven by
 /// enhanced barriers alone.
-pub(crate) fn title_transition(list: &HostList, resource: usize, subresource: u32, before: u32, after: u32) {
+pub(crate) fn title_transition(
+    list: &HostList,
+    resource: usize,
+    subresource: u32,
+    before: u32,
+    after: u32,
+) {
     let record = TextureRecord {
         sync: [SYNC_ALL, SYNC_ALL],
         access: [ACCESS_COMMON, ACCESS_COMMON],
@@ -1602,7 +1800,11 @@ pub(crate) fn title_transition(list: &HostList, resource: usize, subresource: u3
         flags: 0,
         _pad: 0,
     };
-    let group = Group { kind: GROUP_TEXTURE, count: 1, records: std::ptr::from_ref(&record).cast() };
+    let group = Group {
+        kind: GROUP_TEXTURE,
+        count: 1,
+        records: std::ptr::from_ref(&record).cast(),
+    };
     title_groups(list, 1, std::ptr::from_ref(&group).cast());
 }
 
@@ -1655,7 +1857,10 @@ fn marks(list: &HostList) -> std::sync::MutexGuard<'_, Marks> {
     let mut marks = list.barrier_marks();
     let id = list.id();
     if marks.id != id {
-        *marks = Marks { id, ..Default::default() };
+        *marks = Marks {
+            id,
+            ..Default::default()
+        };
     }
     marks
 }
@@ -1732,7 +1937,12 @@ fn layout_holds(layout: u32) -> u32 {
 /// recorded when the lists are submitted and submitted ahead of them
 /// (`gctx_barrier_record_transition`'s first uses).
 #[cfg(feature = "diagnostics")]
-pub(crate) fn used(list: &HostList, resource: usize, wanted: u32, at: &'static std::panic::Location<'static>) {
+pub(crate) fn used(
+    list: &HostList,
+    resource: usize,
+    wanted: u32,
+    at: &'static std::panic::Location<'static>,
+) {
     use stats::Moved;
     let site = (at.file(), at.line());
     let said = {
@@ -1743,7 +1953,12 @@ pub(crate) fn used(list: &HostList, resource: usize, wanted: u32, at: &'static s
         };
         said
     };
-    count_move(said, wanted, site, [Moved::Stated, Moved::Other, Moved::Ranged]);
+    count_move(
+        said,
+        wanted,
+        site,
+        [Moved::Stated, Moved::Other, Moved::Ranged],
+    );
 }
 
 /// Diagnostics: `list` is submitted, in the title's order. Its uses of
@@ -1755,7 +1970,8 @@ pub(crate) fn submitted(list: &HostList) {
     use stats::Moved;
     let (pending, stated) = {
         let mut marks = marks(list);
-        let stated: Vec<(usize, Option<u32>)> = marks.stated.iter().map(|(&r, &s)| (r, s)).collect();
+        let stated: Vec<(usize, Option<u32>)> =
+            marks.stated.iter().map(|(&r, &s)| (r, s)).collect();
         (std::mem::take(&mut marks.pending), stated)
     };
     if pending.is_empty() && stated.is_empty() {
@@ -1770,7 +1986,16 @@ pub(crate) fn submitted(list: &HostList) {
     };
     for (&(_, wanted, site), said) in pending.iter().zip(said) {
         match said {
-            Some(said) => count_move(said, wanted, site, [Moved::EarlierStated, Moved::EarlierOther, Moved::EarlierRanged]),
+            Some(said) => count_move(
+                said,
+                wanted,
+                site,
+                [
+                    Moved::EarlierStated,
+                    Moved::EarlierOther,
+                    Moved::EarlierRanged,
+                ],
+            ),
             None => count_move(None, wanted, site, [Moved::Never; 3]),
         }
     }
@@ -1780,22 +2005,37 @@ pub(crate) fn submitted(list: &HostList) {
 /// the title's last barrier left the whole texture in (none: it named a
 /// range), holds host state `wanted`, does not, or is none, as `classes`.
 #[cfg(feature = "diagnostics")]
-fn count_move(said: Option<u32>, wanted: u32, site: (&'static str, u32), classes: [stats::Moved; 3]) {
+fn count_move(
+    said: Option<u32>,
+    wanted: u32,
+    site: (&'static str, u32),
+    classes: [stats::Moved; 3],
+) {
     // (The common state, no bit: held by the common layouts alone.)
     let holds = |layout: u32| {
-        if wanted == 0 { matches!(layout, 0 | 18) } else { layout_holds(layout) & wanted == wanted }
+        if wanted == 0 {
+            matches!(layout, 0 | 18)
+        } else {
+            layout_holds(layout) & wanted == wanted
+        }
     };
     let class = match said {
         Some(layout) if holds(layout) => classes[0],
         Some(layout) => {
             let mut other = stats::MOVED_OTHER.lock().unwrap_or_else(|e| e.into_inner());
-            *other.get_or_insert_with(Default::default).entry((layout, wanted)).or_insert(0) += 1;
+            *other
+                .get_or_insert_with(Default::default)
+                .entry((layout, wanted))
+                .or_insert(0) += 1;
             classes[1]
         }
         None => classes[2],
     };
     let mut moved = stats::MOVED.lock().unwrap_or_else(|e| e.into_inner());
-    moved.get_or_insert_with(Default::default).entry(site).or_insert([0; 7])[class as usize] += 1;
+    moved
+        .get_or_insert_with(Default::default)
+        .entry(site)
+        .or_insert([0; 7])[class as usize] += 1;
 }
 
 /// A host barrier call of site `site` was recorded into `list`.
@@ -1881,18 +2121,36 @@ pub(crate) fn execution(e: Execution, first: bool) {
 /// (`indirect`: an indirect execution), counted.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn unordered(indirect: bool) {
-    stats::add(if indirect { stats::UNORDERED_INDIRECT } else { stats::UNORDERED_OTHER }, 1);
+    stats::add(
+        if indirect {
+            stats::UNORDERED_INDIRECT
+        } else {
+            stats::UNORDERED_OTHER
+        },
+        1,
+    );
 }
 
 /// A pipeline sync of the title's: vt+0x418 (`cache`, a cache write-back
 /// or invalidate) or vt+0x420 (a wait for earlier work), counted and noted.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn sync_seen(list: &HostList, cache: bool, flags: u32, control: u32, recorded: &str) {
-    stats::add(if cache { stats::SYNC_418 } else { stats::SYNC_420 }, 1);
+    stats::add(
+        if cache {
+            stats::SYNC_418
+        } else {
+            stats::SYNC_420
+        },
+        1,
+    );
     list.note_op(|| {
         format!(
             "pipeline sync {} flags {flags:#x} control {control:#x}: {recorded}",
-            if cache { "0x418 (caches)" } else { "0x420 (wait for earlier work)" }
+            if cache {
+                "0x418 (caches)"
+            } else {
+                "0x420 (wait for earlier work)"
+            }
         )
     });
 }
@@ -1981,7 +2239,8 @@ pub(crate) mod stats {
         Never = 6,
     }
     /// The uses by their place in the code and [`Moved`].
-    pub(crate) static MOVED: Mutex<Option<HashMap<(&'static str, u32), [u64; 7]>>> = Mutex::new(None);
+    pub(crate) static MOVED: Mutex<Option<HashMap<(&'static str, u32), [u64; 7]>>> =
+        Mutex::new(None);
     /// Those of [`Moved::Other`] and [`Moved::EarlierOther`] by the
     /// title's layout and the host state the use needs.
     pub(crate) static MOVED_OTHER: Mutex<Option<HashMap<(u32, u32), u64>>> = Mutex::new(None);
@@ -1994,16 +2253,29 @@ pub(crate) mod stats {
 
     /// The barrier lines of the diagnostics report, per frame.
     pub(crate) fn report(frames: f64) {
-        let c: Vec<f64> = COUNT.iter().map(|a| a.swap(0, Relaxed) as f64 / frames).collect();
-        let (pairs, objects) = ENTRIES.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or_default();
+        let c: Vec<f64> = COUNT
+            .iter()
+            .map(|a| a.swap(0, Relaxed) as f64 / frames)
+            .collect();
+        let (pairs, objects) = ENTRIES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+            .unwrap_or_default();
         let mut objects: Vec<(usize, u64)> = objects.into_iter().collect();
         objects.sort_by_key(|&(_, n)| std::cmp::Reverse(n));
         let most = objects.first().map_or_else(
             || "none".to_owned(),
             |&(object, n)| {
                 let size = crate::resource::buffer_bytes(object as crate::object::This)
-                    .map_or_else(|| "not a title buffer now".to_owned(), |(_, size)| format!("{size:#x} bytes"));
-                format!("{:.1} name the most-named object {object:#x} ({size})", n as f64 / frames)
+                    .map_or_else(
+                        || "not a title buffer now".to_owned(),
+                        |(_, size)| format!("{size:#x} bytes"),
+                    );
+                format!(
+                    "{:.1} name the most-named object {object:#x} ({size})",
+                    n as f64 / frames
+                )
             },
         );
         let others: u64 = objects.iter().skip(1).map(|&(_, n)| n).sum();
@@ -2043,8 +2315,16 @@ pub(crate) mod stats {
             c[TWINS_NOT],
         );
         {
-            let moved = MOVED.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or_default();
-            let other = MOVED_OTHER.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or_default();
+            let moved = MOVED
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .take()
+                .unwrap_or_default();
+            let other = MOVED_OTHER
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .take()
+                .unwrap_or_default();
             let mut sites: Vec<((&'static str, u32), [u64; 7])> = moved.into_iter().collect();
             sites.sort_by_key(|(_, n)| std::cmp::Reverse(n.iter().sum::<u64>()));
             let mut all = [0u64; 7];
@@ -2061,7 +2341,13 @@ pub(crate) mod stats {
             let by_site: Vec<String> = sites
                 .iter()
                 .take(16)
-                .map(|((file, line), n)| format!("{}:{line} {}", file.rsplit(['/', '\\']).next().unwrap_or(file), row(n)))
+                .map(|((file, line), n)| {
+                    format!(
+                        "{}:{line} {}",
+                        file.rsplit(['/', '\\']).next().unwrap_or(file),
+                        row(n)
+                    )
+                })
                 .collect();
             let mut other: Vec<((u32, u32), u64)> = other.into_iter().collect();
             other.sort_by_key(|&(_, n)| std::cmp::Reverse(n));
@@ -2069,7 +2355,11 @@ pub(crate) mod stats {
                 .iter()
                 .take(8)
                 .map(|((layout, wanted), n)| {
-                    format!("layout {} for state {wanted:#x} {:.1}", super::layout_name(*layout), per(*n))
+                    format!(
+                        "layout {} for state {wanted:#x} {:.1}",
+                        super::layout_name(*layout),
+                        per(*n)
+                    )
                 })
                 .collect();
             tracing::debug!(
@@ -2082,14 +2372,21 @@ pub(crate) mod stats {
                  in a layout that does not hold the use (must be none): {}",
                 row(&all),
                 by_site.join("; "),
-                if other.is_empty() { "none".to_owned() } else { other.join(", ") },
+                if other.is_empty() {
+                    "none".to_owned()
+                } else {
+                    other.join(", ")
+                },
             );
         }
         let mut pairs: Vec<(Global, u64)> = pairs.into_iter().collect();
         pairs.sort_by_key(|&(_, n)| std::cmp::Reverse(n));
         let all = pairs.len();
-        let top: Vec<String> =
-            pairs.iter().take(10).map(|(g, n)| format!("{} {:.1}", g.text(), *n as f64 / frames)).collect();
+        let top: Vec<String> = pairs
+            .iter()
+            .take(10)
+            .map(|(g, n)| format!("{} {:.1}", g.text(), *n as f64 / frames))
+            .collect();
         tracing::debug!(
             "  title barrier entries per frame by their values, the ten most frequent of {all}: {}",
             top.join(", ")
@@ -2150,37 +2447,90 @@ mod tests {
             flags: 0,
         };
         assert!(!barrier.discards_contents());
-        assert!(Texture { flags: BARRIER_FLAG_DISCARD, ..barrier }.discards_contents());
-        assert!(Texture { layout: [LAYOUT_UNDEFINED, LAYOUT_COMMON], ..barrier }.discards_contents());
-        assert!(Texture { layout: [LAYOUT_COMMON, LAYOUT_UNDEFINED], ..barrier }.discards_contents());
+        assert!(
+            Texture {
+                flags: BARRIER_FLAG_DISCARD,
+                ..barrier
+            }
+            .discards_contents()
+        );
+        assert!(
+            Texture {
+                layout: [LAYOUT_UNDEFINED, LAYOUT_COMMON],
+                ..barrier
+            }
+            .discards_contents()
+        );
+        assert!(
+            Texture {
+                layout: [LAYOUT_COMMON, LAYOUT_UNDEFINED],
+                ..barrier
+            }
+            .discards_contents()
+        );
     }
 
     #[test]
     fn twin_barrier_actions_gates_global_and_discard() {
         // Non-UAV transitions on a depth texture never touch its colour twin.
-        assert_eq!(twin_barrier_actions(LAYOUT_DEPTH_STENCIL_WRITE, LAYOUT_SHADER_RESOURCE, 0), (false, None));
-        assert_eq!(twin_barrier_actions(LAYOUT_SHADER_RESOURCE, LAYOUT_DEPTH_STENCIL_WRITE, 0), (false, None));
-        assert_eq!(twin_barrier_actions(LAYOUT_DEPTH_STENCIL_WRITE, LAYOUT_DEPTH_STENCIL_READ, 0), (false, None));
+        assert_eq!(
+            twin_barrier_actions(LAYOUT_DEPTH_STENCIL_WRITE, LAYOUT_SHADER_RESOURCE, 0),
+            (false, None)
+        );
+        assert_eq!(
+            twin_barrier_actions(LAYOUT_SHADER_RESOURCE, LAYOUT_DEPTH_STENCIL_WRITE, 0),
+            (false, None)
+        );
+        assert_eq!(
+            twin_barrier_actions(LAYOUT_DEPTH_STENCIL_WRITE, LAYOUT_DEPTH_STENCIL_READ, 0),
+            (false, None)
+        );
 
         // Entering UNORDERED_ACCESS: global barrier + twin_in unless discarded or UNDEFINED.
-        assert_eq!(twin_barrier_actions(LAYOUT_DEPTH_STENCIL_WRITE, LAYOUT_UNORDERED_ACCESS, 0), (true, Some(true)));
         assert_eq!(
-            twin_barrier_actions(LAYOUT_DEPTH_STENCIL_WRITE, LAYOUT_UNORDERED_ACCESS, BARRIER_FLAG_DISCARD),
+            twin_barrier_actions(LAYOUT_DEPTH_STENCIL_WRITE, LAYOUT_UNORDERED_ACCESS, 0),
+            (true, Some(true))
+        );
+        assert_eq!(
+            twin_barrier_actions(
+                LAYOUT_DEPTH_STENCIL_WRITE,
+                LAYOUT_UNORDERED_ACCESS,
+                BARRIER_FLAG_DISCARD
+            ),
             (true, None)
         );
-        assert_eq!(twin_barrier_actions(LAYOUT_UNDEFINED, LAYOUT_UNORDERED_ACCESS, 0), (true, None));
+        assert_eq!(
+            twin_barrier_actions(LAYOUT_UNDEFINED, LAYOUT_UNORDERED_ACCESS, 0),
+            (true, None)
+        );
 
         // Leaving UNORDERED_ACCESS: global barrier + twin_out unless discarded or UNDEFINED.
-        assert_eq!(twin_barrier_actions(LAYOUT_UNORDERED_ACCESS, LAYOUT_DEPTH_STENCIL_WRITE, 0), (true, Some(false)));
         assert_eq!(
-            twin_barrier_actions(LAYOUT_UNORDERED_ACCESS, LAYOUT_DEPTH_STENCIL_WRITE, BARRIER_FLAG_DISCARD),
+            twin_barrier_actions(LAYOUT_UNORDERED_ACCESS, LAYOUT_DEPTH_STENCIL_WRITE, 0),
+            (true, Some(false))
+        );
+        assert_eq!(
+            twin_barrier_actions(
+                LAYOUT_UNORDERED_ACCESS,
+                LAYOUT_DEPTH_STENCIL_WRITE,
+                BARRIER_FLAG_DISCARD
+            ),
             (true, None)
         );
-        assert_eq!(twin_barrier_actions(LAYOUT_UNORDERED_ACCESS, LAYOUT_UNDEFINED, 0), (true, None));
+        assert_eq!(
+            twin_barrier_actions(LAYOUT_UNORDERED_ACCESS, LAYOUT_UNDEFINED, 0),
+            (true, None)
+        );
 
         // UAV -> UAV keeps global barrier without redundant copy; queue-specific UAV emits global.
-        assert_eq!(twin_barrier_actions(LAYOUT_UNORDERED_ACCESS, LAYOUT_UNORDERED_ACCESS, 0), (true, None));
-        assert_eq!(twin_barrier_actions(20, LAYOUT_SHADER_RESOURCE, 0), (true, None));
+        assert_eq!(
+            twin_barrier_actions(LAYOUT_UNORDERED_ACCESS, LAYOUT_UNORDERED_ACCESS, 0),
+            (true, None)
+        );
+        assert_eq!(
+            twin_barrier_actions(20, LAYOUT_SHADER_RESOURCE, 0),
+            (true, None)
+        );
     }
 
     #[test]
@@ -2205,18 +2555,39 @@ mod tests {
         // Spec aggregates: DRAW = INDEX_INPUT|VERTEX|PIXEL|DEPTH_STENCIL|RENDER_TARGET,
         // ALL_SHADING = VERTEX|PIXEL|COMPUTE (constituent bits checked individually).
         let draw = expand_sync(SYNC_DRAW);
-        for bit in [SYNC_INDEX_INPUT, SYNC_VERTEX_SHADING, SYNC_PIXEL_SHADING, SYNC_DEPTH_STENCIL, SYNC_RENDER_TARGET] {
+        for bit in [
+            SYNC_INDEX_INPUT,
+            SYNC_VERTEX_SHADING,
+            SYNC_PIXEL_SHADING,
+            SYNC_DEPTH_STENCIL,
+            SYNC_RENDER_TARGET,
+        ] {
             assert_ne!(draw & bit, 0, "DRAW must supersede {bit:#x}");
         }
-        assert_eq!(draw & SYNC_COMPUTE_SHADING, 0, "DRAW must not claim compute shading");
+        assert_eq!(
+            draw & SYNC_COMPUTE_SHADING,
+            0,
+            "DRAW must not claim compute shading"
+        );
         let shading = expand_sync(SYNC_ALL_SHADING);
-        for bit in [SYNC_VERTEX_SHADING, SYNC_PIXEL_SHADING, SYNC_COMPUTE_SHADING] {
+        for bit in [
+            SYNC_VERTEX_SHADING,
+            SYNC_PIXEL_SHADING,
+            SYNC_COMPUTE_SHADING,
+        ] {
             assert_ne!(shading & bit, 0, "ALL_SHADING must supersede {bit:#x}");
         }
-        assert_eq!(shading & SYNC_DEPTH_STENCIL, 0, "ALL_SHADING must not claim depth-stencil");
+        assert_eq!(
+            shading & SYNC_DEPTH_STENCIL,
+            0,
+            "ALL_SHADING must not claim depth-stencil"
+        );
         // Non-aggregates pass through, and SPLIT is preserved.
         assert_eq!(expand_sync(SYNC_COPY), SYNC_COPY);
-        assert_ne!(expand_sync(SYNC_SPLIT | SYNC_COMPUTE_SHADING) & SYNC_SPLIT, 0);
+        assert_ne!(
+            expand_sync(SYNC_SPLIT | SYNC_COMPUTE_SHADING) & SYNC_SPLIT,
+            0
+        );
     }
 
     #[test]
@@ -2226,10 +2597,19 @@ mod tests {
         assert!(sync_covers(SYNC_ALL_SHADING, SYNC_COMPUTE_SHADING));
         assert!(sync_covers(SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING));
         assert!(!sync_covers(SYNC_COMPUTE_SHADING, SYNC_ALL_SHADING));
-        assert!(!sync_covers(SYNC_VERTEX_SHADING | SYNC_PIXEL_SHADING, SYNC_ALL_SHADING));
+        assert!(!sync_covers(
+            SYNC_VERTEX_SHADING | SYNC_PIXEL_SHADING,
+            SYNC_ALL_SHADING
+        ));
         // COMMON is a wildcard for specific accesses, never for NO_ACCESS.
-        assert!(access_covers(ACCESS_COMMON, ACCESS_UNORDERED_ACCESS | ACCESS_SHADER_RESOURCE));
-        assert!(access_covers(ACCESS_UNORDERED_ACCESS | ACCESS_SHADER_RESOURCE, ACCESS_SHADER_RESOURCE));
+        assert!(access_covers(
+            ACCESS_COMMON,
+            ACCESS_UNORDERED_ACCESS | ACCESS_SHADER_RESOURCE
+        ));
+        assert!(access_covers(
+            ACCESS_UNORDERED_ACCESS | ACCESS_SHADER_RESOURCE,
+            ACCESS_SHADER_RESOURCE
+        ));
         assert!(!access_covers(ACCESS_COMMON, ACCESS_NO_ACCESS));
         assert!(!access_covers(ACCESS_UNORDERED_ACCESS, ACCESS_NO_ACCESS));
         assert!(access_covers(ACCESS_NO_ACCESS, ACCESS_NO_ACCESS));
@@ -2237,7 +2617,10 @@ mod tests {
         // NO_ACCESS never merges; COMMON absorbs a specific access.
         assert_eq!(merge_access(ACCESS_NO_ACCESS, ACCESS_SHADER_RESOURCE), None);
         assert_eq!(merge_access(ACCESS_SHADER_RESOURCE, ACCESS_NO_ACCESS), None);
-        assert_eq!(merge_access(ACCESS_COMMON, ACCESS_SHADER_RESOURCE), Some(ACCESS_COMMON));
+        assert_eq!(
+            merge_access(ACCESS_COMMON, ACCESS_SHADER_RESOURCE),
+            Some(ACCESS_COMMON)
+        );
         assert_eq!(
             merge_access(ACCESS_UNORDERED_ACCESS, ACCESS_SHADER_RESOURCE),
             Some(ACCESS_UNORDERED_ACCESS | ACCESS_SHADER_RESOURCE)
@@ -2247,11 +2630,26 @@ mod tests {
     #[test]
     fn dedup_globals_merges_same_sync_and_prunes_subsumed_safely() {
         // Ported from OceanDrive 58d4718b8b.
-        let g1 = Global { sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING], access: [ACCESS_UNORDERED_ACCESS, ACCESS_SHADER_RESOURCE] };
-        let g2 = Global { sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING], access: [ACCESS_SHADER_RESOURCE, ACCESS_COPY_SOURCE] };
-        let g3 = Global { sync: [SYNC_ALL_SHADING, SYNC_ALL_SHADING], access: [ACCESS_UNORDERED_ACCESS, ACCESS_SHADER_RESOURCE] };
-        let no_acc = Global { sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING], access: [ACCESS_NO_ACCESS, ACCESS_SHADER_RESOURCE] };
-        let incompatible = Global { sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING], access: [ACCESS_DEPTH_STENCIL_WRITE, ACCESS_DEPTH_STENCIL_WRITE] };
+        let g1 = Global {
+            sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING],
+            access: [ACCESS_UNORDERED_ACCESS, ACCESS_SHADER_RESOURCE],
+        };
+        let g2 = Global {
+            sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING],
+            access: [ACCESS_SHADER_RESOURCE, ACCESS_COPY_SOURCE],
+        };
+        let g3 = Global {
+            sync: [SYNC_ALL_SHADING, SYNC_ALL_SHADING],
+            access: [ACCESS_UNORDERED_ACCESS, ACCESS_SHADER_RESOURCE],
+        };
+        let no_acc = Global {
+            sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING],
+            access: [ACCESS_NO_ACCESS, ACCESS_SHADER_RESOURCE],
+        };
+        let incompatible = Global {
+            sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING],
+            access: [ACCESS_DEPTH_STENCIL_WRITE, ACCESS_DEPTH_STENCIL_WRITE],
+        };
 
         // Same-sync compatible accesses merge into one barrier.
         let mut mergeable = vec![g1, g2];
@@ -2260,7 +2658,10 @@ mod tests {
             mergeable,
             vec![Global {
                 sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING],
-                access: [ACCESS_UNORDERED_ACCESS | ACCESS_SHADER_RESOURCE, ACCESS_SHADER_RESOURCE | ACCESS_COPY_SOURCE],
+                access: [
+                    ACCESS_UNORDERED_ACCESS | ACCESS_SHADER_RESOURCE,
+                    ACCESS_SHADER_RESOURCE | ACCESS_COPY_SOURCE
+                ],
             }]
         );
 
@@ -2279,22 +2680,37 @@ mod tests {
     #[test]
     fn dedup_globals_subsumes_via_aggregates_and_common() {
         // DRAW covers a vertex/pixel entry on both slots (different syncs: no merge).
-        let narrow = Global { sync: [SYNC_VERTEX_SHADING, SYNC_PIXEL_SHADING], access: [ACCESS_SHADER_RESOURCE, ACCESS_SHADER_RESOURCE] };
-        let draw = Global { sync: [SYNC_DRAW, SYNC_DRAW], access: [ACCESS_SHADER_RESOURCE, ACCESS_SHADER_RESOURCE] };
+        let narrow = Global {
+            sync: [SYNC_VERTEX_SHADING, SYNC_PIXEL_SHADING],
+            access: [ACCESS_SHADER_RESOURCE, ACCESS_SHADER_RESOURCE],
+        };
+        let draw = Global {
+            sync: [SYNC_DRAW, SYNC_DRAW],
+            access: [ACCESS_SHADER_RESOURCE, ACCESS_SHADER_RESOURCE],
+        };
         let mut via_draw = vec![narrow, draw];
         dedup_globals_with(&mut via_draw, true);
         assert_eq!(via_draw, vec![draw]);
 
         // ACCESS_COMMON on the covering entry subsumes a specific access.
-        let specific = Global { sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING], access: [ACCESS_UNORDERED_ACCESS, ACCESS_SHADER_RESOURCE] };
-        let common = Global { sync: [SYNC_ALL_SHADING, SYNC_ALL_SHADING], access: [ACCESS_COMMON, ACCESS_COMMON] };
+        let specific = Global {
+            sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING],
+            access: [ACCESS_UNORDERED_ACCESS, ACCESS_SHADER_RESOURCE],
+        };
+        let common = Global {
+            sync: [SYNC_ALL_SHADING, SYNC_ALL_SHADING],
+            access: [ACCESS_COMMON, ACCESS_COMMON],
+        };
         let mut via_common = vec![specific, common];
         dedup_globals_with(&mut via_common, true);
         assert_eq!(via_common, vec![common]);
 
         // Coverage must hold on BOTH sync and BOTH access slots: a broader
         // SyncBefore alone does not drop the narrower entry.
-        let half = Global { sync: [SYNC_ALL_SHADING, SYNC_COPY], access: [ACCESS_COMMON, ACCESS_COMMON] };
+        let half = Global {
+            sync: [SYNC_ALL_SHADING, SYNC_COPY],
+            access: [ACCESS_COMMON, ACCESS_COMMON],
+        };
         let mut not_covered = vec![specific, half];
         dedup_globals_with(&mut not_covered, true);
         assert_eq!(not_covered, vec![specific, half]);
@@ -2303,8 +2719,14 @@ mod tests {
     #[test]
     fn dedup_globals_preserves_no_access_and_split_entries() {
         // A COMMON-access entry must not subsume a NO_ACCESS entry.
-        let no_acc = Global { sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING], access: [ACCESS_NO_ACCESS, ACCESS_SHADER_RESOURCE] };
-        let common = Global { sync: [SYNC_ALL, SYNC_ALL], access: [ACCESS_COMMON, ACCESS_SHADER_RESOURCE] };
+        let no_acc = Global {
+            sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING],
+            access: [ACCESS_NO_ACCESS, ACCESS_SHADER_RESOURCE],
+        };
+        let common = Global {
+            sync: [SYNC_ALL, SYNC_ALL],
+            access: [ACCESS_COMMON, ACCESS_SHADER_RESOURCE],
+        };
         let mut keep_no_access = vec![no_acc, common];
         dedup_globals_with(&mut keep_no_access, true);
         assert_eq!(keep_no_access, vec![no_acc, common]);
@@ -2312,10 +2734,22 @@ mod tests {
         // Split halves are never merged (identical sync, unionable accesses)
         // and never dropped, even beside a broader non-split entry; a split
         // entry is also never a coverer for a narrower non-split entry.
-        let split_a = Global { sync: [SYNC_COMPUTE_SHADING, SYNC_SPLIT], access: [ACCESS_UNORDERED_ACCESS, ACCESS_SHADER_RESOURCE] };
-        let split_b = Global { sync: [SYNC_COMPUTE_SHADING, SYNC_SPLIT], access: [ACCESS_SHADER_RESOURCE, ACCESS_COPY_SOURCE] };
-        let broad = Global { sync: [SYNC_ALL_SHADING, SYNC_ALL_SHADING], access: [ACCESS_UNORDERED_ACCESS, ACCESS_SHADER_RESOURCE] };
-        let narrow = Global { sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING], access: [ACCESS_UNORDERED_ACCESS, ACCESS_SHADER_RESOURCE] };
+        let split_a = Global {
+            sync: [SYNC_COMPUTE_SHADING, SYNC_SPLIT],
+            access: [ACCESS_UNORDERED_ACCESS, ACCESS_SHADER_RESOURCE],
+        };
+        let split_b = Global {
+            sync: [SYNC_COMPUTE_SHADING, SYNC_SPLIT],
+            access: [ACCESS_SHADER_RESOURCE, ACCESS_COPY_SOURCE],
+        };
+        let broad = Global {
+            sync: [SYNC_ALL_SHADING, SYNC_ALL_SHADING],
+            access: [ACCESS_UNORDERED_ACCESS, ACCESS_SHADER_RESOURCE],
+        };
+        let narrow = Global {
+            sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING],
+            access: [ACCESS_UNORDERED_ACCESS, ACCESS_SHADER_RESOURCE],
+        };
         let mut splits = vec![split_a, split_b];
         dedup_globals_with(&mut splits, true);
         assert_eq!(splits, vec![split_a, split_b]);
@@ -2339,8 +2773,14 @@ mod tests {
         assert!(!barrier_merge_setting(Some("0")));
         assert!(!barrier_merge_setting(Some(" 0 ")));
 
-        let g1 = Global { sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING], access: [ACCESS_UNORDERED_ACCESS, ACCESS_SHADER_RESOURCE] };
-        let g2 = Global { sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING], access: [ACCESS_SHADER_RESOURCE, ACCESS_COPY_SOURCE] };
+        let g1 = Global {
+            sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING],
+            access: [ACCESS_UNORDERED_ACCESS, ACCESS_SHADER_RESOURCE],
+        };
+        let g2 = Global {
+            sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING],
+            access: [ACCESS_SHADER_RESOURCE, ACCESS_COPY_SOURCE],
+        };
         // Off: the mergeable pair survives untouched (exact dedup only).
         let mut off = vec![g1, g2, g1];
         dedup_globals_with(&mut off, false);
@@ -2353,8 +2793,14 @@ mod tests {
 
     #[test]
     fn dedup_globals_removes_duplicates_and_collapses_under_full() {
-        let a = Global { sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING], access: [ACCESS_UNORDERED_ACCESS, ACCESS_SHADER_RESOURCE] };
-        let b = Global { sync: [SYNC_COMPUTE_SHADING, SYNC_EXECUTE_INDIRECT], access: [ACCESS_UNORDERED_ACCESS, ACCESS_INDIRECT_ARGUMENT] };
+        let a = Global {
+            sync: [SYNC_COMPUTE_SHADING, SYNC_COMPUTE_SHADING],
+            access: [ACCESS_UNORDERED_ACCESS, ACCESS_SHADER_RESOURCE],
+        };
+        let b = Global {
+            sync: [SYNC_COMPUTE_SHADING, SYNC_EXECUTE_INDIRECT],
+            access: [ACCESS_UNORDERED_ACCESS, ACCESS_INDIRECT_ARGUMENT],
+        };
 
         let mut kept = vec![a, a, b, a, b];
         dedup_globals(&mut kept);
@@ -2386,12 +2832,20 @@ mod tests {
             side(LAYOUT_SHADER_RESOURCE, ACCESS_NO_ACCESS, SYNC_NONE, false),
             (LAYOUT_GENERIC_READ, ACCESS_NO_ACCESS, SYNC_NONE)
         );
-        assert_eq!(side(LAYOUT_UNDEFINED, ACCESS_NO_ACCESS, SYNC_NONE, false), (LAYOUT_UNDEFINED, ACCESS_NO_ACCESS, SYNC_NONE));
+        assert_eq!(
+            side(LAYOUT_UNDEFINED, ACCESS_NO_ACCESS, SYNC_NONE, false),
+            (LAYOUT_UNDEFINED, ACCESS_NO_ACCESS, SYNC_NONE)
+        );
     }
 
     #[test]
     fn sync_all_is_never_combined_with_other_scopes() {
-        let (_, _, sync) = side(LAYOUT_SHADER_RESOURCE, ACCESS_SHADER_RESOURCE, SYNC_ALL | SYNC_COPY, false);
+        let (_, _, sync) = side(
+            LAYOUT_SHADER_RESOURCE,
+            ACCESS_SHADER_RESOURCE,
+            SYNC_ALL | SYNC_COPY,
+            false,
+        );
         assert_eq!(sync, SYNC_ALL);
     }
 }
@@ -2402,8 +2856,16 @@ mod copy_source_layout_tests {
 
     #[test]
     fn copy_source_holds_only_compatible_layouts() {
-        for layout in [LAYOUT_COMMON, LAYOUT_GENERIC_READ, LAYOUT_COPY_SOURCE, LAYOUT_DIRECT_GENERIC_READ] {
-            assert!(holds(layout, ACCESS_COPY_SOURCE), "layout {layout} should allow COPY_SOURCE");
+        for layout in [
+            LAYOUT_COMMON,
+            LAYOUT_GENERIC_READ,
+            LAYOUT_COPY_SOURCE,
+            LAYOUT_DIRECT_GENERIC_READ,
+        ] {
+            assert!(
+                holds(layout, ACCESS_COPY_SOURCE),
+                "layout {layout} should allow COPY_SOURCE"
+            );
         }
         for layout in [
             LAYOUT_RENDER_TARGET,
@@ -2412,7 +2874,10 @@ mod copy_source_layout_tests {
             LAYOUT_SHADER_RESOURCE,
             LAYOUT_UNDEFINED,
         ] {
-            assert!(!holds(layout, ACCESS_COPY_SOURCE), "layout {layout} must be bracketed before COPY_SOURCE");
+            assert!(
+                !holds(layout, ACCESS_COPY_SOURCE),
+                "layout {layout} must be bracketed before COPY_SOURCE"
+            );
         }
     }
 
@@ -2434,11 +2899,13 @@ mod copy_source_layout_tests {
             ([0, 0, 0, 0, 0, 0], LAYOUT_COPY_SOURCE),
         ];
 
-        let rt_layout = resolve_subresource_layout(shape, LAYOUT_COMMON, entries, mip2_slice0).unwrap();
+        let rt_layout =
+            resolve_subresource_layout(shape, LAYOUT_COMMON, entries, mip2_slice0).unwrap();
         assert_eq!(rt_layout, LAYOUT_RENDER_TARGET);
         assert!(!holds(rt_layout, ACCESS_COPY_SOURCE));
 
-        let uav_layout = resolve_subresource_layout(shape, LAYOUT_COMMON, entries, mip1_slice2).unwrap();
+        let uav_layout =
+            resolve_subresource_layout(shape, LAYOUT_COMMON, entries, mip1_slice2).unwrap();
         assert_eq!(uav_layout, LAYOUT_UNORDERED_ACCESS);
         assert!(!holds(uav_layout, ACCESS_COPY_SOURCE));
 
@@ -2448,7 +2915,10 @@ mod copy_source_layout_tests {
         assert!(holds(copy_layout, ACCESS_COPY_SOURCE));
 
         // Out-of-bounds subresource returns None
-        assert_eq!(resolve_subresource_layout(shape, LAYOUT_COMMON, entries, 12), None);
+        assert_eq!(
+            resolve_subresource_layout(shape, LAYOUT_COMMON, entries, 12),
+            None
+        );
     }
 
     #[test]

@@ -115,7 +115,9 @@ struct Setting {
 }
 
 const _: () = assert!(
-    size_of::<Profile>() == 4116 && size_of::<Application>() == 12296 && size_of::<Setting>() == 12320
+    size_of::<Profile>() == 4116
+        && size_of::<Application>() == 12296
+        && size_of::<Setting>() == 12320
 );
 
 type Handle = *mut c_void;
@@ -129,7 +131,8 @@ struct Api {
     create_profile: unsafe extern "C" fn(Handle, *mut Profile, *mut Handle) -> i32,
     find_profile_by_name: unsafe extern "C" fn(Handle, *mut u16, *mut Handle) -> i32,
     create_application: unsafe extern "C" fn(Handle, Handle, *mut Application) -> i32,
-    find_application_by_name: unsafe extern "C" fn(Handle, *mut u16, *mut Handle, *mut Application) -> i32,
+    find_application_by_name:
+        unsafe extern "C" fn(Handle, *mut u16, *mut Handle, *mut Application) -> i32,
     set_setting: unsafe extern "C" fn(Handle, Handle, *mut Setting) -> i32,
     get_setting: unsafe extern "C" fn(Handle, Handle, u32, *mut Setting) -> i32,
 }
@@ -180,7 +183,9 @@ fn text(text: &str) -> Option<Box<Text>> {
     let units: Vec<u16> = text.encode_utf16().collect();
     let mut out: Box<Text> = Box::new([0; 2048]);
     // One unit at least stays the terminator.
-    out.get_mut(..units.len()).filter(|_| units.len() < 2048)?.copy_from_slice(&units);
+    out.get_mut(..units.len())
+        .filter(|_| units.len() < 2048)?
+        .copy_from_slice(&units);
     Some(out)
 }
 
@@ -197,28 +202,29 @@ fn load() -> Result<Api, String> {
         // SAFETY: NVAPI's one export, which takes a function's number and
         // returns the function or null.
         let f = unsafe { query(id) };
-        if f.is_null() { Err(format!("NVAPI has no {name}")) } else { Ok(f) }
+        if f.is_null() {
+            Err(format!("NVAPI has no {name}"))
+        } else {
+            Ok(f)
+        }
     };
     // SAFETY: each is NVAPI's function of that number, with its signature
     // from NVAPI's header.
     let api = unsafe {
         Api {
-            create_session: std::mem::transmute::<*mut c_void, unsafe extern "C" fn(*mut Handle) -> i32>(find(
-                CREATE_SESSION,
-                "NvAPI_DRS_CreateSession",
-            )?),
-            destroy_session: std::mem::transmute::<*mut c_void, unsafe extern "C" fn(Handle) -> i32>(find(
-                DESTROY_SESSION,
-                "NvAPI_DRS_DestroySession",
-            )?),
-            load_settings: std::mem::transmute::<*mut c_void, unsafe extern "C" fn(Handle) -> i32>(find(
-                LOAD_SETTINGS,
-                "NvAPI_DRS_LoadSettings",
-            )?),
-            save_settings: std::mem::transmute::<*mut c_void, unsafe extern "C" fn(Handle) -> i32>(find(
-                SAVE_SETTINGS,
-                "NvAPI_DRS_SaveSettings",
-            )?),
+            create_session: std::mem::transmute::<
+                *mut c_void,
+                unsafe extern "C" fn(*mut Handle) -> i32,
+            >(find(CREATE_SESSION, "NvAPI_DRS_CreateSession")?),
+            destroy_session: std::mem::transmute::<*mut c_void, unsafe extern "C" fn(Handle) -> i32>(
+                find(DESTROY_SESSION, "NvAPI_DRS_DestroySession")?,
+            ),
+            load_settings: std::mem::transmute::<*mut c_void, unsafe extern "C" fn(Handle) -> i32>(
+                find(LOAD_SETTINGS, "NvAPI_DRS_LoadSettings")?,
+            ),
+            save_settings: std::mem::transmute::<*mut c_void, unsafe extern "C" fn(Handle) -> i32>(
+                find(SAVE_SETTINGS, "NvAPI_DRS_SaveSettings")?,
+            ),
             create_profile: std::mem::transmute::<
                 *mut c_void,
                 unsafe extern "C" fn(Handle, *mut Profile, *mut Handle) -> i32,
@@ -226,18 +232,28 @@ fn load() -> Result<Api, String> {
             find_profile_by_name: std::mem::transmute::<
                 *mut c_void,
                 unsafe extern "C" fn(Handle, *mut u16, *mut Handle) -> i32,
-            >(find(FIND_PROFILE_BY_NAME, "NvAPI_DRS_FindProfileByName")?),
+            >(find(
+                FIND_PROFILE_BY_NAME,
+                "NvAPI_DRS_FindProfileByName",
+            )?),
             create_application: std::mem::transmute::<
                 *mut c_void,
                 unsafe extern "C" fn(Handle, Handle, *mut Application) -> i32,
-            >(find(CREATE_APPLICATION, "NvAPI_DRS_CreateApplication")?),
+            >(find(
+                CREATE_APPLICATION,
+                "NvAPI_DRS_CreateApplication",
+            )?),
             find_application_by_name: std::mem::transmute::<
                 *mut c_void,
                 unsafe extern "C" fn(Handle, *mut u16, *mut Handle, *mut Application) -> i32,
-            >(find(FIND_APPLICATION_BY_NAME, "NvAPI_DRS_FindApplicationByName")?),
-            set_setting: std::mem::transmute::<*mut c_void, unsafe extern "C" fn(Handle, Handle, *mut Setting) -> i32>(
-                find(SET_SETTING, "NvAPI_DRS_SetSetting")?,
-            ),
+            >(find(
+                FIND_APPLICATION_BY_NAME,
+                "NvAPI_DRS_FindApplicationByName",
+            )?),
+            set_setting: std::mem::transmute::<
+                *mut c_void,
+                unsafe extern "C" fn(Handle, Handle, *mut Setting) -> i32,
+            >(find(SET_SETTING, "NvAPI_DRS_SetSetting")?),
             get_setting: std::mem::transmute::<
                 *mut c_void,
                 unsafe extern "C" fn(Handle, Handle, u32, *mut Setting) -> i32,
@@ -249,23 +265,42 @@ fn load() -> Result<Api, String> {
 
 /// `Ok` for status 0, else the call and its status.
 fn ok(status: i32, call: &str) -> Result<(), Refused> {
-    if status == 0 { Ok(()) } else { Err(Refused { why: format!("{call}: status {status}"), status }) }
+    if status == 0 {
+        Ok(())
+    } else {
+        Err(Refused {
+            why: format!("{call}: status {status}"),
+            status,
+        })
+    }
 }
 
 /// Has the bit in the setting of this program's profile (the module's
 /// comment), through `api`.
 fn write(api: &Api) -> Result<Done, Refused> {
     let path = std::env::current_exe().map_err(|e| format!("the program's path: {e}"))?;
-    let file = path.file_name().and_then(|n| n.to_str()).ok_or("the program's file name is not text")?;
-    let mut full = path.to_str().and_then(text).ok_or("the program's path does not fit an NVAPI string")?;
+    let file = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or("the program's file name is not text")?;
+    let mut full = path
+        .to_str()
+        .and_then(text)
+        .ok_or("the program's path does not fit an NVAPI string")?;
     let name = text(file).ok_or("the program's file name does not fit an NVAPI string")?;
 
     let mut handle: Handle = std::ptr::null_mut();
     // SAFETY: an out pointer for the session's handle.
-    ok(unsafe { (api.create_session)(&mut handle) }, "NvAPI_DRS_CreateSession")?;
+    ok(
+        unsafe { (api.create_session)(&mut handle) },
+        "NvAPI_DRS_CreateSession",
+    )?;
     let session = Session { api, handle };
     // SAFETY: the session.
-    ok(unsafe { (api.load_settings)(session.handle) }, "NvAPI_DRS_LoadSettings")?;
+    ok(
+        unsafe { (api.load_settings)(session.handle) },
+        "NvAPI_DRS_LoadSettings",
+    )?;
 
     // The profile the driver has for this program, else ours with the
     // program put into it.
@@ -274,19 +309,29 @@ fn write(api: &Api) -> Result<Done, Refused> {
     application.version = crate::reflex::version::<Application>();
     // SAFETY: the session, a terminated string of NVAPI's length, and out
     // pointers for the profile and the application's record.
-    let found =
-        unsafe { (api.find_application_by_name)(session.handle, full.as_mut_ptr(), &mut profile, &mut *application) };
+    let found = unsafe {
+        (api.find_application_by_name)(
+            session.handle,
+            full.as_mut_ptr(),
+            &mut profile,
+            &mut *application,
+        )
+    };
     let added = found == EXECUTABLE_NOT_FOUND;
     if added {
         let mut ours = text(PROFILE).expect("a short name");
         // SAFETY: the session, a terminated string and an out pointer.
-        let status = unsafe { (api.find_profile_by_name)(session.handle, ours.as_mut_ptr(), &mut profile) };
+        let status =
+            unsafe { (api.find_profile_by_name)(session.handle, ours.as_mut_ptr(), &mut profile) };
         if status == PROFILE_NOT_FOUND {
             let mut made = zeroed::<Profile>();
             made.version = crate::reflex::version::<Profile>();
             made.name = *ours;
             // SAFETY: the session, the profile's description and an out pointer.
-            ok(unsafe { (api.create_profile)(session.handle, &mut *made, &mut profile) }, "NvAPI_DRS_CreateProfile")?;
+            ok(
+                unsafe { (api.create_profile)(session.handle, &mut *made, &mut profile) },
+                "NvAPI_DRS_CreateProfile",
+            )?;
         } else {
             ok(status, "NvAPI_DRS_FindProfileByName")?;
         }
@@ -310,7 +355,12 @@ fn write(api: &Api) -> Result<Done, Refused> {
         0 if setting.kind == 0 => setting.current.dword,
         0 => return Err(format!("the setting is of type {}, not a DWORD", setting.kind).into()),
         SETTING_NOT_FOUND => 0,
-        _ => return Err(Refused { why: format!("NvAPI_DRS_GetSetting: status {status}"), status }),
+        _ => {
+            return Err(Refused {
+                why: format!("NvAPI_DRS_GetSetting: status {status}"),
+                status,
+            });
+        }
     };
     let now = before | BIT;
     if now != before {
@@ -319,11 +369,17 @@ fn write(api: &Api) -> Result<Done, Refused> {
         setting.id = SETTING;
         setting.current.dword = now;
         // SAFETY: the session, the profile and the setting.
-        ok(unsafe { (api.set_setting)(session.handle, profile, &mut *setting) }, "NvAPI_DRS_SetSetting")?;
+        ok(
+            unsafe { (api.set_setting)(session.handle, profile, &mut *setting) },
+            "NvAPI_DRS_SetSetting",
+        )?;
     }
     if added || now != before {
         // SAFETY: the session.
-        ok(unsafe { (api.save_settings)(session.handle) }, "NvAPI_DRS_SaveSettings")?;
+        ok(
+            unsafe { (api.save_settings)(session.handle) },
+            "NvAPI_DRS_SaveSettings",
+        )?;
     }
     Ok(Done { added, before, now })
 }
@@ -338,7 +394,10 @@ pub enum Outcome {
     Written(Done),
     /// A step failed: why, and whether it was refused for want of
     /// administrator rights.
-    Refused { why: String, needs_administrator: bool },
+    Refused {
+        why: String,
+        needs_administrator: bool,
+    },
 }
 
 /// Has the bit in this program's profile (the module's comment), saying
@@ -352,9 +411,16 @@ pub fn ensure() -> Outcome {
         Err(why) => return Outcome::NotHere(why),
     };
     match write(&api) {
-        Ok(Done { added: false, before, now }) if before == now => Outcome::Set(now),
+        Ok(Done {
+            added: false,
+            before,
+            now,
+        }) if before == now => Outcome::Set(now),
         Ok(done) => Outcome::Written(done),
-        Err(Refused { why, status }) => Outcome::Refused { why, needs_administrator: status == INVALID_USER_PRIVILEGE },
+        Err(Refused { why, status }) => Outcome::Refused {
+            why,
+            needs_administrator: status == INVALID_USER_PRIVILEGE,
+        },
     }
 }
 
@@ -364,7 +430,10 @@ pub fn ensure() -> Outcome {
 pub(crate) fn apply() {
     let setting = format_args!("{SETTING:#010x}");
     match ensure() {
-        Outcome::NotHere(why) => tracing::debug!(why, "NVIDIA driver profile: nothing set, no NVAPI driver settings here"),
+        Outcome::NotHere(why) => tracing::debug!(
+            why,
+            "NVIDIA driver profile: nothing set, no NVAPI driver settings here"
+        ),
         Outcome::Set(now) => {
             tracing::info!(%setting, value = format_args!("{now:#010x}"), "NVIDIA driver profile: the shader heap setting is set");
         }
@@ -376,7 +445,10 @@ pub(crate) fn apply() {
             "NVIDIA driver profile: the shader heap setting was written for this program; the driver may have read \
              the profile before this, the next start has it for certain"
         ),
-        Outcome::Refused { why, needs_administrator: true } => tracing::warn!(
+        Outcome::Refused {
+            why,
+            needs_administrator: true,
+        } => tracing::warn!(
             %setting,
             bit = format_args!("{BIT:#010x}"),
             why,
@@ -384,7 +456,10 @@ pub(crate) fn apply() {
              run `morfin nvprofile` as administrator once (the package's configure.cmd does, with one prompt), or set \
              it by hand in this program's profile (NVIDIA Profile Inspector)"
         ),
-        Outcome::Refused { why, needs_administrator: false } => tracing::warn!(
+        Outcome::Refused {
+            why,
+            needs_administrator: false,
+        } => tracing::warn!(
             %setting,
             bit = format_args!("{BIT:#010x}"),
             why,
@@ -399,30 +474,44 @@ pub(crate) fn apply() {
 /// write needs administrator rights, 3 nothing to do here (no NVIDIA
 /// driver settings).
 pub fn command() -> i32 {
-    let path = std::env::current_exe().map_or_else(|_| "this program".to_owned(), |p| p.display().to_string());
+    let path = std::env::current_exe()
+        .map_or_else(|_| "this program".to_owned(), |p| p.display().to_string());
     match ensure() {
         Outcome::NotHere(why) => {
             println!("NVIDIA driver profile: nothing to set here ({why})");
             3
         }
         Outcome::Set(now) => {
-            println!("NVIDIA driver profile: the shader heap setting is set for {path} ({SETTING:#010x} = {now:#010x})");
+            println!(
+                "NVIDIA driver profile: the shader heap setting is set for {path} ({SETTING:#010x} = {now:#010x})"
+            );
             0
         }
         Outcome::Written(Done { added, before, now }) => {
-            let profile = if added { format!(" in profile \"{PROFILE}\", the program added to it") } else { String::new() };
+            let profile = if added {
+                format!(" in profile \"{PROFILE}\", the program added to it")
+            } else {
+                String::new()
+            };
             println!(
                 "NVIDIA driver profile: the shader heap setting written for {path}{profile} ({SETTING:#010x}: \
                  {before:#010x} -> {now:#010x})"
             );
             0
         }
-        Outcome::Refused { why, needs_administrator } => {
+        Outcome::Refused {
+            why,
+            needs_administrator,
+        } => {
             if needs_administrator {
-                println!("NVIDIA driver profile: writing the shader heap setting needs administrator rights ({why})");
+                println!(
+                    "NVIDIA driver profile: writing the shader heap setting needs administrator rights ({why})"
+                );
                 2
             } else {
-                println!("NVIDIA driver profile: the shader heap setting could not be written ({why})");
+                println!(
+                    "NVIDIA driver profile: the shader heap setting could not be written ({why})"
+                );
                 1
             }
         }

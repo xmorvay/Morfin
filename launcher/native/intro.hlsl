@@ -38,7 +38,7 @@ float3 ribbon(float2 p, float phase, float aa, float wet, float reveal) {
     [branch] if (abs(p.x) > .23 || abs(p.y) > .185) return 0;
     // A raised loop becomes a figure eight as the left side passes
     // through the crossing. Use the same curve for surface and normals.
-    float twist = time < 0 ? 1 : smoothstep(2.38, 3.01, time);
+    float twist = time < 0 ? 1 : smoothstep(2.32, 2.99, time);
     // Balance the wider lower strand around the optical center.
     p += float2(.0048, .0092) * twist;
     float loop = .068 * (1 - twist);
@@ -430,48 +430,66 @@ float inflow(float2 p, float t, float side) {
            .12 * light;
 }
 
-// Each bead lands on the curve at a different time. Its trailing
-// reflection follows the incoming velocity and shortens as it slows.
-float fallingBeads(float2 p, float t) {
-    float light = 0;
-    [loop] for (int i = 0; i < 24; ++i) {
+// Droplets and the film share a signed distance. Each moving drop
+// joins the outline at a point on the same evolving two-lobed curve.
+float gatherDrops(float2 q, float t, float pull, float surface, out float glints) {
+    glints = 0;
+    float arrivalWindow = smoothstep(1.52, 2.02, t) * (1 - smoothstep(2.94, 3.13, t));
+    if (arrivalWindow <= 0)
+        return surface;
+
+    [loop] for (int i = 0; i < 28; ++i) {
         float seed = hash(float2(i, 12));
-        float phase = i * 2.399963;
-        float2 direction = float2(cos(phase), sin(phase));
-        float2 tangent = float2(-direction.y, direction.x);
-        float arrival = 2.48 + .58 * seed;
-        float age = saturate((t - arrival + .83) / .83);
-        float fade = smoothstep(0, .16, age) * (1 - smoothstep(.88, 1, age));
-        if (fade <= 0)
+        float phase = i * 2.399963 + .52 * (seed - .5);
+        float arrival = 2.26 + .79 * seed;
+        float age = saturate((t - arrival + .82) / .82);
+        if (age <= 0 || age >= 1)
             continue;
 
-        float2 target = float2(.16 * direction.x, .076 * sin(2 * phase) - .036 * direction.x);
+        float2 dir = float2(sin(phase), cos(phase));
+        float2 tangent = float2(-dir.y, dir.x);
+        float x = dir.x;
+        float2 landing = float2(lerp(.135, .167, pull) * x,
+                                lerp(.155, .152, pull) * dir.y * sqrt(lerp(1, x * x, pull)));
         float remaining = 1 - age;
-        float2 velocity = direction - tangent * (.48 * cos(age * 4 + phase));
-        float2 center = target + direction * (.73 * remaining * remaining) +
-                        tangent * (.105 * sin(phase + 4 * age) * remaining);
-        float2 delta = p - center;
-        if (dot(delta, delta) > .004)
+        float angle = phase + age * 3;
+        float2 center = landing * (.91 + .09 * remaining) +
+                        remaining * (dir * (.11 + .78 * remaining) + tangent * .145 * sin(angle));
+        float2 delta = q - center;
+        if (dot(delta, delta) > .012)
             continue;
 
-        float radius = .004 + .014 * seed * seed;
-        float2 axis = normalize(velocity);
-        float2 uv = float2(dot(delta, axis), dot(delta, float2(-axis.y, axis.x))) / radius;
-        uv.x /= 1 + 1.3 * remaining;
-        float r = length(uv);
-        float lip = exp(-abs(r - 1) * 10);
-        float2 sparkle = uv - float2(.26, -.64);
-        light += fade * (lip * (.08 + .47 * abs(uv.y)) + .88 * exp(-dot(sparkle, sparkle) * 23));
+        float2 axis = normalize(dir * (.11 + 1.56 * remaining) +
+                                tangent * .145 * (sin(angle) - 3 * remaining * cos(angle)));
+        float2 uv = float2(dot(delta, axis), dot(delta, float2(-axis.y, axis.x)));
+        uv.x /= 1 + 1.25 * remaining;
+        float radius = (.004 + .016 * pow(hash(float2(i, 83)), 2)) * smoothstep(0, .19, age) *
+                       (1 - smoothstep(.78, 1, age)) * arrivalWindow;
+        if (radius < .0001)
+            continue;
+        // Only the narrow contact band shares the film. Distant beads
+        // reflect the key light independently of the central surface.
+        float bead = length(uv) - radius;
+        float contact = 1 - smoothstep(.002, .054, abs(surface));
+        float attach = 1 - smoothstep(.028, .084, abs(surface));
+        float joined = mergeDrops(surface, bead, min(radius * 1.35, .003 + .016 * contact));
+        surface = lerp(surface, joined, attach);
+        float rimLight = .12 + .67 * pow(saturate(abs(uv.y) / radius), 5);
+        glints += (1 - attach) * rimLight * exp(-abs(bead) * 630) * smoothstep(0, .005, radius);
+        float2 spec = uv / radius - float2(.18, -.7);
+        glints += smoothstep(.001, .009, radius) *
+                  (.85 * exp(-dot(spec, spec) * 28) + .085 * exp(-abs(bead) * 360) +
+                   .08 * saturate(-bead / radius));
     }
-    return light;
+    return surface;
 }
 
 float3 resolveMark(float3 c, float2 p, float2 m, float t, float wet, float lift) {
     // A single liquid boundary stretches and pinches into two lobes.
     // The final outline obeys x = sin(u), y = sin(2u) on both sides.
     float gather = smoothstep(2.03, 2.38, t);
-    float pull = smoothstep(2.34, 3.01, t);
-    float resolve = smoothstep(2.87, 3.12, t);
+    float pull = smoothstep(2.32, 2.99, t);
+    float resolve = smoothstep(2.89, 3.23, t);
     float tilt = .31 * pull;
     float2 q =
         mul(float2x2(cos(tilt), -sin(tilt), sin(tilt), cos(tilt)), m + float2(.0048, .0092) * pull);
@@ -480,15 +498,20 @@ float3 resolveMark(float3 c, float2 p, float2 m, float t, float wet, float lift)
     float circular = length(float2(x, q.y / h)) - 1;
     float distanceToFilm = lerp(pool(p, t), circular * .14, gather);
     // Contract the waist in the same coordinates as the polished ribbon.
-    float implicitFilm = q.y * q.y - h * h * (1 - x * x) * lerp(1, x * x, pull);
-    float slope = 2 * x * h * h * (1 - 2 * pull + 2 * pull * x * x) / lerp(.135, .167, pull);
+    // Close the waist gradually so both lobes become visible before the metal settles.
+    float waist = 1 - pow(1 - pull, 2.5);
+    float implicitFilm = q.y * q.y - h * h * (1 - x * x) * lerp(1, x * x, waist);
+    float slope = 2 * x * h * h * (1 - 2 * waist + 2 * waist * x * x) / lerp(.135, .167, pull);
     float sd = implicitFilm / max(.044, length(float2(slope, 2 * q.y)));
-    distanceToFilm = lerp(distanceToFilm, sd, pull);
+    distanceToFilm = lerp(distanceToFilm, sd, waist);
+    float glints;
+    distanceToFilm = gatherDrops(q, t, pull, distanceToFilm, glints);
+    c += glints * (1 - resolve);
     float arc = atan2(q.y, q.x);
     float key = .5 + .5 * cos(3 * arc - 6 * t + .7 * sin(7 * arc + t));
     float shimmer = .54 + .55 * noise(q * 92 + 3 * t);
     float edge = abs(distanceToFilm);
-    float rim = exp(-edge * lerp(62, 455, gather));
+    float rim = exp(-edge * lerp(110, 455, gather));
     float glint = exp(-abs(distanceToFilm + .009 + .004 * sin(5 * arc + 7 * t)) * 380);
     float film = (.16 + .84 * key * key) * rim * (.28 + .72 * gather) + .42 * glint * gather +
                  .064 * exp(-edge * 33);
@@ -496,8 +519,11 @@ float3 resolveMark(float3 c, float2 p, float2 m, float t, float wet, float lift)
     // A soft reflected band slides over the curved shell as it collapses.
     float2 uv = q / float2(.135, .155);
     float depth = sqrt(saturate(1 - dot(uv, uv)));
-    float highlight = uv.y - .63 * depth + .18 * sin(uv.x * 3 + 5 * t);
-    float light = .26 * exp(-highlight * highlight * 74) * pow(depth, 3);
+    float highlight = uv.y - .68 * depth + .16 * sin(uv.x * 3 + 5 * t);
+    float light = .29 * exp(-highlight * highlight * 55) * pow(depth, 3);
+    float3 normal = float3(uv, depth);
+    float3 source = normalize(float3(-.46 + .25 * sin(6 * t), -.63, .66));
+    light += .77 * pow(saturate(dot(normal, source)), 65) * smoothstep(.05, .4, depth);
     light += .12 * exp(-abs(distanceToFilm + .019) * 110) * key;
     film += light * gather * (1 - pull);
     c *= 1 - .16 * lift * (1 - resolve) * inside;
@@ -571,19 +597,18 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
         c += scatter * drops * (.65 + .97 * smoothstep(2.24, 2.86, t));
         c += scatter * .073 * dust(p, .55 * t, 1.2, 91, 7, 1 / height);
     }
-    if (t > 1.65 && t < 3.06)
-        c += fallingBeads(p, t);
+
     // Carry the residual camera drift into the resolving liquid.
     float settle = smoothstep(2.48, 3.74, t);
     float2 current = p * (1 + .22 * (1 - settle));
     float2 m = current * float2(.83, 1.08);
-    if (t >= 2.7 && (abs(p.x) > .44 || abs(p.y) > .39))
+    if (t >= 2.7 && (abs(p.x) > .55 || abs(p.y) > .44))
         return float4(c, 1);
     float2 waves = float2(field(p * 7 + t * 1.7), field(p * 8 - t * 1.55)) - .5;
-    m += wet * (waves * .048 + .008 * float2(sin(26 * p.y + t * 6), cos(28 * p.x + t * 5)));
+    m += wet * (waves * .029 + .008 * float2(sin(26 * p.y + t * 6), cos(28 * p.x + t * 5)));
     c = resolveMark(c, p, m, t, wet, lift);
     if (t > 2.37 && t < 3.92) {
-        float2 trail = current * lerp(.41, .88, smoothstep(2.41, 3.04, t));
+        float2 trail = current * lerp(.39, .82, smoothstep(2.41, 3.04, t));
         // A larger bead catches the key light just before the mark settles.
         float2 lens = (trail - float2(-.046 - .16 * (t - 2.76), -.175 - .03 * sin(t * 17))) / .017;
         float lr = length(lens);
@@ -595,7 +620,7 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
         float b = t - .32;
         float clearText =
             smoothstep(.017, .055, length(float2(max(abs(p.x) - .15, 0), p.y - .193)));
-        c += smoothstep(2.37, 2.55, t) * .89 * clearText * (1 - smoothstep(3.24, 3.67, t)) *
+        c += smoothstep(2.37, 2.55, t) * .65 * clearText * (1 - smoothstep(3.24, 3.67, t)) *
              (beads(trail, b, 0) + beads(trail, b, 1) + beads(trail, b, 2));
     }
     c *= 1 - smoothstep(5.32, 5.96, t);

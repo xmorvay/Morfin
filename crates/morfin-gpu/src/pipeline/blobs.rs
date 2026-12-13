@@ -158,11 +158,15 @@ pub(crate) fn save_created() {
         Some(Ok((new, listed))) if new > 0 => {
             tracing::debug!(new, listed, "pipeline creations: listed for the next start")
         }
-        Some(Err(e)) => tracing::warn!(error = %e, "pipeline creations: the list for the next start is not saved"),
+        Some(Err(e)) => {
+            tracing::warn!(error = %e, "pipeline creations: the list for the next start is not saved")
+        }
         _ => {}
     }
     match super::manifest::flush() {
-        Some(Ok(entries)) => tracing::debug!(entries, "pipeline warm manifest: saved for the next start"),
+        Some(Ok(entries)) => {
+            tracing::debug!(entries, "pipeline warm manifest: saved for the next start")
+        }
         Some(Err(e)) => tracing::warn!(error = %e, "pipeline warm manifest: not saved"),
         None => {}
     }
@@ -202,7 +206,11 @@ pub(crate) fn prepare_host() {
     if config.split([',', ';']).any(|o| o.trim() == APP_CACHE) {
         return;
     }
-    let config = if config.trim().is_empty() { APP_CACHE.to_owned() } else { format!("{config},{APP_CACHE}") };
+    let config = if config.trim().is_empty() {
+        APP_CACHE.to_owned()
+    } else {
+        format!("{config},{APP_CACHE}")
+    };
     // SAFETY: on Windows the standard library sets the variable under its
     // own lock with SetEnvironmentVariableW, which is safe to call while
     // other threads run; nothing holds a pointer into the environment.
@@ -247,10 +255,12 @@ fn call(what: &'static str, name: &str) -> Call {
         _ => morfin_tracy::location!("pipeline: create"),
     });
     zone.text(format_args!("{label}"));
-    CALLS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .push((thread, what, format!("{name} {label}"), since));
+    CALLS.lock().unwrap_or_else(|e| e.into_inner()).push((
+        thread,
+        what,
+        format!("{name} {label}"),
+        since,
+    ));
     Call(thread, since, zone)
 }
 
@@ -288,7 +298,11 @@ pub(crate) fn removal_note() -> String {
 /// description holds.
 pub(crate) fn name(kind: &str, root: &[u8], code: &[&[u8]], state: &str) -> String {
     let mut h = blake3::Hasher::new();
-    for part in [kind.as_bytes(), root].into_iter().chain(code.iter().copied()).chain([state.as_bytes()]) {
+    for part in [kind.as_bytes(), root]
+        .into_iter()
+        .chain(code.iter().copied())
+        .chain([state.as_bytes()])
+    {
         h.update(&(part.len() as u64).to_le_bytes());
         h.update(part);
     }
@@ -493,7 +507,12 @@ fn pass_over_if_on_disk(kind: &str, name: &str) -> bool {
 /// Whether the entry named `name` is queued for the writer or on disk at
 /// its full header's length (a damaged one is found when it is read).
 pub(crate) fn on_disk(name: &str) -> bool {
-    if QUEUED.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|q| q.contains_key(name)) {
+    if QUEUED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .is_some_and(|q| q.contains_key(name))
+    {
         return true;
     }
     let Some(dir) = entries() else { return false };
@@ -515,10 +534,17 @@ enum Found {
 
 /// The entry named `name`: still in the writer's queue, or on disk.
 fn read(name: &str) -> Found {
-    if let Some(blob) = QUEUED.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|q| q.get(name)) {
+    if let Some(blob) = QUEUED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(|q| q.get(name))
+    {
         return Found::Blob(blob.clone());
     }
-    let Some(dir) = entries() else { return Found::Absent };
+    let Some(dir) = entries() else {
+        return Found::Absent;
+    };
     let _zone = morfin_tracy::zone!("pipeline blob: read");
     let began = Instant::now();
     let bytes = std::fs::read(path_of(dir, name));
@@ -538,17 +564,27 @@ pub(super) fn valid_payload(name: &str) -> bool {
     // Check the file in place without building a second, resident PSO.
     use std::io::Read;
     let Some(dir) = entries() else { return false };
-    let Ok(mut file) = std::fs::File::open(path_of(dir, name)) else { return false };
+    let Ok(mut file) = std::fs::File::open(path_of(dir, name)) else {
+        return false;
+    };
     let mut header = [0u8; HEADER];
     if file.read_exact(&mut header).is_err() || &header[..8] != TAG {
         return false;
     }
     let len = u64::from_le_bytes(header[8..16].try_into().unwrap());
-    if len == 0 || file.metadata().ok().and_then(|m| m.len().checked_sub(HEADER as u64)) != Some(len) {
+    if len == 0
+        || file
+            .metadata()
+            .ok()
+            .and_then(|m| m.len().checked_sub(HEADER as u64))
+            != Some(len)
+    {
         return false;
     }
     let mut hash = blake3::Hasher::new();
-    hash.update_reader(file).is_ok() && hash.count() == len && header[16..] == hash.finalize().as_bytes()[..16]
+    hash.update_reader(file).is_ok()
+        && hash.count() == len
+        && header[16..] == hash.finalize().as_bytes()[..16]
 }
 
 /// A time measured many times: how many, the total and the longest, in
@@ -656,7 +692,11 @@ impl Attempt<'_> {
         &self,
         desc: morfin_shader::emit::host::PipelineDesc<'_>,
     ) -> windows::core::Result<ID3D12PipelineState> {
-        let mode = if self.cached.is_some() { "load" } else { "make" };
+        let mode = if self.cached.is_some() {
+            "load"
+        } else {
+            "make"
+        };
         // SAFETY: the caller supplies a live descriptor for this attempt.
         unsafe { super::host::compiler_guard::create(desc, self.name, mode) }
     }
@@ -673,16 +713,24 @@ pub(super) fn pipeline(
     create: impl Fn(Attempt<'_>) -> windows::core::Result<ID3D12PipelineState>,
 ) -> windows::core::Result<ID3D12PipelineState> {
     if pass_over_if_on_disk(kind, name) {
-        return Err(windows::core::Error::from(windows::Win32::Foundation::E_ABORT));
+        return Err(windows::core::Error::from(
+            windows::Win32::Foundation::E_ABORT,
+        ));
     }
-    let kind = KINDS.iter().position(|&k| k == kind).unwrap_or(KINDS.len() - 1);
+    let kind = KINDS
+        .iter()
+        .position(|&k| k == kind)
+        .unwrap_or(KINDS.len() - 1);
     let began = Instant::now();
     let (found, replace) = match read(name) {
         Found::Blob(blob) => {
             let created = Instant::now();
             let made = {
                 let _call = call("load", name);
-                create(Attempt { name, cached: Some(&blob) })
+                create(Attempt {
+                    name,
+                    cached: Some(&blob),
+                })
             };
             match made {
                 Ok(pso) => {
@@ -753,7 +801,9 @@ pub(super) fn pipeline(
     // SAFETY: a live pipeline; the blob is copied out before it is let go.
     let blob = unsafe { pso.GetCachedBlob() }.map(|blob| {
         // SAFETY: the blob's own bytes, alive until it is released.
-        let bytes = unsafe { std::slice::from_raw_parts(blob.GetBufferPointer().cast::<u8>(), blob.GetBufferSize()) };
+        let bytes = unsafe {
+            std::slice::from_raw_parts(blob.GetBufferPointer().cast::<u8>(), blob.GetBufferSize())
+        };
         Arc::<[u8]>::from(bytes)
     });
     drop(getting);
@@ -776,7 +826,11 @@ pub(super) fn pipeline(
 enum Job {
     /// An entry: written unless one is there already, or over it
     /// (`replace`: the one there was refused or damaged).
-    Entry { name: String, blob: Arc<[u8]>, replace: bool },
+    Entry {
+        name: String,
+        blob: Arc<[u8]>,
+        replace: bool,
+    },
     /// Wakes a writer to save the list of the title's creations, and say
     /// the counts' line after it ([`CREATED_WANTED`], [`run_writer`]).
     Created,
@@ -795,7 +849,10 @@ struct ByteGate {
 
 impl ByteGate {
     const fn new() -> ByteGate {
-        ByteGate { bytes: Mutex::new(0), room: Condvar::new() }
+        ByteGate {
+            bytes: Mutex::new(0),
+            room: Condvar::new(),
+        }
     }
 
     /// Counts `len` bytes in once they fit under `cap`, waiting up to
@@ -814,7 +871,11 @@ impl ByteGate {
             if left.is_zero() {
                 return false;
             }
-            bytes = self.room.wait_timeout(bytes, left).unwrap_or_else(|e| e.into_inner()).0;
+            bytes = self
+                .room
+                .wait_timeout(bytes, left)
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
         }
     }
 
@@ -860,7 +921,11 @@ pub(crate) fn waits_for_room() {
 
 /// How long this thread's blobs wait for room ([`waits_for_room`]).
 fn room_patience() -> Duration {
-    if WAITS_FOR_ROOM.get() { ROOM_PATIENCE } else { Duration::ZERO }
+    if WAITS_FOR_ROOM.get() {
+        ROOM_PATIENCE
+    } else {
+        Duration::ZERO
+    }
 }
 
 /// What the writers' queue may hold: an eighth of the commit headroom
@@ -890,7 +955,12 @@ fn run_writer(
         if created.swap(false, AcqRel) {
             save();
         }
-        if let Job::Entry { name, blob, replace } = job {
+        if let Job::Entry {
+            name,
+            blob,
+            replace,
+        } = job
+        {
             entry(name, blob, replace);
         }
     }
@@ -958,7 +1028,9 @@ fn queue(name: &str, blob: Arc<[u8]>, replace: bool) {
         }
         return;
     }
-    COUNTS.queue_bytes_peak.fetch_max(QUEUED_BYTES.queued(), Relaxed);
+    COUNTS
+        .queue_bytes_peak
+        .fetch_max(QUEUED_BYTES.queued(), Relaxed);
     let mut queued = QUEUED.lock().unwrap_or_else(|e| e.into_inner());
     queued
         .get_or_insert_with(HashMap::new)
@@ -1100,7 +1172,9 @@ fn write(dir: &Path, index: &DiskIndex, name: &str, blob: &[u8], replace: bool) 
                 index.insert(key);
             }
             COUNTS.written.fetch_add(1, Relaxed);
-            COUNTS.written_bytes.fetch_add((HEADER + blob.len()) as u64, Relaxed);
+            COUNTS
+                .written_bytes
+                .fetch_add((HEADER + blob.len()) as u64, Relaxed);
         }
         Err(e) => {
             let _ = std::fs::remove_file(&tmp);
@@ -1154,11 +1228,23 @@ fn say(at: &str) {
     let refused = {
         let refused = REFUSED.lock().unwrap_or_else(|e| e.into_inner());
         let n: u64 = refused.values().sum();
-        let codes: Vec<String> = refused.iter().map(|(code, n)| format!("{n} with {:#x}", *code as u32)).collect();
-        if codes.is_empty() { "0".to_owned() } else { format!("{n} ({})", codes.join(", ")) }
+        let codes: Vec<String> = refused
+            .iter()
+            .map(|(code, n)| format!("{n} with {:#x}", *code as u32))
+            .collect();
+        if codes.is_empty() {
+            "0".to_owned()
+        } else {
+            format!("{n} ({})", codes.join(", "))
+        }
     };
     let by_kind = |timed: &[Timed; 3]| {
-        KINDS.iter().zip(timed).map(|(kind, t)| format!("{kind} {}", t.text())).collect::<Vec<_>>().join("; ")
+        KINDS
+            .iter()
+            .zip(timed)
+            .map(|(kind, t)| format!("{kind} {}", t.text()))
+            .collect::<Vec<_>>()
+            .join("; ")
     };
     let blob_mb = KINDS
         .iter()
@@ -1214,7 +1300,10 @@ mod tests {
         for kind in ["graphics", "mesh", "compute"] {
             let (skipped, passed) = unless_on_disk(false, || pass_over_if_on_disk(kind, "name"));
             assert!(!skipped && !passed);
-            assert_eq!(take_last_name().as_deref(), (kind != "compute").then_some("name"));
+            assert_eq!(
+                take_last_name().as_deref(),
+                (kind != "compute").then_some("name")
+            );
         }
     }
 
@@ -1329,12 +1418,18 @@ mod tests {
         let gate = Arc::new(ByteGate::new());
         assert!(gate.acquire(60, 100, Duration::from_secs(5)));
         let waiting = Arc::clone(&gate);
-        let (rx, returned) =
-            returns_within(move || waiting.acquire(60, 100, Duration::from_secs(10)), Duration::from_millis(200));
+        let (rx, returned) = returns_within(
+            move || waiting.acquire(60, 100, Duration::from_secs(10)),
+            Duration::from_millis(200),
+        );
         assert!(!returned, "a producer over the cap must wait for room");
         assert_eq!(gate.queued(), 60);
         gate.release(60);
-        assert_eq!(rx.recv_timeout(Duration::from_secs(5)), Ok(true), "room made, the producer goes on");
+        assert_eq!(
+            rx.recv_timeout(Duration::from_secs(5)),
+            Ok(true),
+            "room made, the producer goes on"
+        );
         assert_eq!(gate.queued(), 60);
         gate.release(60);
         assert_eq!(gate.queued(), 0);
@@ -1369,7 +1464,11 @@ mod tests {
             room_patience()
         });
         assert_eq!(worker.join().unwrap(), ROOM_PATIENCE);
-        assert_eq!(room_patience(), Duration::ZERO, "marked on the worker's thread only");
+        assert_eq!(
+            room_patience(),
+            Duration::ZERO,
+            "marked on the worker's thread only"
+        );
     }
 
     #[test]
@@ -1390,8 +1489,12 @@ mod tests {
     fn the_list_is_saved_ahead_of_a_backlog_of_entries_and_once() {
         let (tx, rx) = std::sync::mpsc::channel();
         for i in 0..1000 {
-            tx.send(Job::Entry { name: format!("{i:032x}"), blob: Arc::from(b"x".as_slice()), replace: false })
-                .unwrap();
+            tx.send(Job::Entry {
+                name: format!("{i:032x}"),
+                blob: Arc::from(b"x".as_slice()),
+                replace: false,
+            })
+            .unwrap();
         }
         let created = std::sync::atomic::AtomicBool::new(false);
         // `save_soon` after the backlog: the flag, and a token to wake an idle writer.
@@ -1399,10 +1502,24 @@ mod tests {
         tx.send(Job::Created).unwrap();
         drop(tx);
         let order = std::cell::RefCell::new(Vec::new());
-        run_writer(rx, &created, |name, _, _| order.borrow_mut().push(name), || order.borrow_mut().push("save".into()));
+        run_writer(
+            rx,
+            &created,
+            |name, _, _| order.borrow_mut().push(name),
+            || order.borrow_mut().push("save".into()),
+        );
         let order = order.into_inner();
-        let saves: Vec<_> = order.iter().enumerate().filter(|(_, n)| *n == "save").map(|(i, _)| i).collect();
-        assert_eq!(saves, [0], "saved once, before the entries queued ahead of it");
+        let saves: Vec<_> = order
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| *n == "save")
+            .map(|(i, _)| i)
+            .collect();
+        assert_eq!(
+            saves,
+            [0],
+            "saved once, before the entries queued ahead of it"
+        );
         assert_eq!(order.len(), 1001);
     }
 
@@ -1434,7 +1551,12 @@ mod tests {
                     for i in 0..50 {
                         let blob: Arc<[u8]> = Arc::from(vec![0u8; 1024]);
                         assert!(gate.acquire(1024, 8 * 1024, Duration::from_secs(30)));
-                        tx.send(Job::Entry { name: format!("{p}-{i}"), blob, replace: false }).unwrap();
+                        tx.send(Job::Entry {
+                            name: format!("{p}-{i}"),
+                            blob,
+                            replace: false,
+                        })
+                        .unwrap();
                     }
                 })
             })
@@ -1446,6 +1568,9 @@ mod tests {
         let (_, stopped) = returns_within(move || writer.join().is_ok(), Duration::from_secs(30));
         assert!(stopped, "the writer stops once its senders are gone");
         assert_eq!(gate.queued(), 0);
-        assert!(peak.load(Relaxed) <= 8 * 1024, "never more queued than the cap");
+        assert!(
+            peak.load(Relaxed) <= 8 * 1024,
+            "never more queued than the cap"
+        );
     }
 }

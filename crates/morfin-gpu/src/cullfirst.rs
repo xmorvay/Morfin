@@ -26,14 +26,18 @@ pub(crate) fn program_name(container: &[u8]) -> Option<&str> {
         .iter()
         .rposition(|&b| !(b.is_ascii_alphanumeric() || b == b'_' || b == b':'))
         .map_or(0, |i| i + 1);
-    (at - start >= 4).then(|| std::str::from_utf8(&container[start..at]).ok()).flatten()
+    (at - start >= 4)
+        .then(|| std::str::from_utf8(&container[start..at]).ok())
+        .flatten()
 }
 
 /// A program name without its group (`group:`) and its hash suffix (`_445ed429`).
 fn bare(name: &str) -> &str {
     let name = name.rsplit(':').next().unwrap_or(name);
     match name.rsplit_once('_') {
-        Some((head, tail)) if tail.len() == 8 && tail.bytes().all(|b| b.is_ascii_hexdigit()) => head,
+        Some((head, tail)) if tail.len() == 8 && tail.bytes().all(|b| b.is_ascii_hexdigit()) => {
+            head
+        }
         _ => name,
     }
 }
@@ -103,10 +107,21 @@ mod tests {
         ] {
             assert!(in_chain(n), "{n}");
         }
-        for n in ["CS_LodBlend", "CS_RaytracingResolve", "PS_Visibility2", "CS_Tonemap_0123abcd"] {
+        for n in [
+            "CS_LodBlend",
+            "CS_RaytracingResolve",
+            "PS_Visibility2",
+            "CS_Tonemap_0123abcd",
+        ] {
             assert!(!in_chain(n), "{n}");
         }
-        assert!(of_container("compute", b"a:CS_Tree_BatchCull_0123abcd_Wrapped"));
-        assert!(!of_container("vertex", b"a:CS_Tree_BatchCull_0123abcd_Wrapped"));
+        assert!(of_container(
+            "compute",
+            b"a:CS_Tree_BatchCull_0123abcd_Wrapped"
+        ));
+        assert!(!of_container(
+            "vertex",
+            b"a:CS_Tree_BatchCull_0123abcd_Wrapped"
+        ));
     }
 }

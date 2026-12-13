@@ -183,7 +183,11 @@ impl VertexStubs {
         let Some(input) = container.part(FourCC::ISG1) else {
             return host::stub_vs(ps).map(Cow::Owned);
         };
-        if let Some(i) = self.0.iter().position(|(key, _)| key.as_ref() == input.data) {
+        if let Some(i) = self
+            .0
+            .iter()
+            .position(|(key, _)| key.as_ref() == input.data)
+        {
             return Ok(Cow::Borrowed(&self.0[i].1));
         }
         let vs = host::stub_vs(ps)?;
@@ -223,7 +227,10 @@ pub fn run(
     shader_replace::open().map_err(anyhow::Error::msg)?;
     // `MORFIN_HOST_MAX_WAVE=32`: translate as for a host whose waves have
     // at most 32 lanes (as the runtime does on such a card).
-    if let Some(n) = std::env::var("MORFIN_HOST_MAX_WAVE").ok().and_then(|v| v.parse().ok()) {
+    if let Some(n) = std::env::var("MORFIN_HOST_MAX_WAVE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+    {
         morfin_shader::emit::set_host_max_wave(n);
     }
     let nvidia = std::env::var("MORFIN_HOST_NVIDIA").ok().is_some_and(|v| {
@@ -240,10 +247,15 @@ pub fn run(
                 .map_or("dxil.dll".into(), |p| p.display().to_string())
         );
     }
-    let device = open_host(pipelines, morfin_gpu::shader_cache::pipeline_host)?.map(|h| (h, host::stub_ps()));
+    let device = open_host(pipelines, morfin_gpu::shader_cache::pipeline_host)?
+        .map(|h| (h, host::stub_ps()));
     let logical = std::thread::available_parallelism().map_or(4, |n| n.get());
     let threads = worker_threads(
-        jobs, logical, pipelines, emit::host_is_amd(), morfin_gpu::pipeline::compile_slots,
+        jobs,
+        logical,
+        pipelines,
+        emit::host_is_amd(),
+        morfin_gpu::pipeline::compile_slots,
     );
     let seen = Mutex::new(HashSet::new());
     let total = Mutex::new(Tally::default());
@@ -416,23 +428,36 @@ fn translate_programs(
         // A pixel program whose killed lanes go on with their quad and does not translate so:
         // once more with them leaving at the kill, as `emit::translate` does
         // (`structure::without_live_quads`).
-        let mut first = Tally { list: t.list, ..Tally::default() };
+        let mut first = Tally {
+            list: t.list,
+            ..Tally::default()
+        };
         let emitted = translate_program(container, hash, &p, example, &mut first, checks);
         let quads = || {
-            morfin_shader::spill::build(&p).is_ok_and(|q| !structure::live_quad_sources(&q).is_empty())
+            morfin_shader::spill::build(&p)
+                .is_ok_and(|q| !structure::live_quad_sources(&q).is_empty())
         };
         if emitted || !quads() {
             t.merge(first);
             continue;
         }
-        let mut again = Tally { list: t.list, ..Tally::default() };
-        if structure::without_live_quads(|| translate_program(container, hash, &p, example, &mut again, checks)) {
+        let mut again = Tally {
+            list: t.list,
+            ..Tally::default()
+        };
+        if structure::without_live_quads(|| {
+            translate_program(container, hash, &p, example, &mut again, checks)
+        }) {
             again.live_quads_before += 1;
             if again.list {
                 // (the reason, and where: the example's offset)
-                let why = first.failed.iter().next().map_or(String::new(), |(why, (_, e))| {
-                    format!("{why}{}", e.rfind(" at 0x").map_or("", |at| &e[at..]))
-                });
+                let why = first
+                    .failed
+                    .iter()
+                    .next()
+                    .map_or(String::new(), |(why, (_, e))| {
+                        format!("{why}{}", e.rfind(" at 0x").map_or("", |at| &e[at..]))
+                    });
                 again.lines.push(format!(
                     "{} {:?}  killed lanes leave at the kill, as before (going on with their quad: {why})",
                     example(),
@@ -542,7 +567,10 @@ fn translate_program(
                             t.lds_meetings[0] += made as usize;
                             t.lds_meetings[1] += left as usize;
                             if t.list {
-                                t.lines.push(format!("{}  LDS meetings: {made} made, {left} left out", label()));
+                                t.lines.push(format!(
+                                    "{}  LDS meetings: {made} made, {left} left out",
+                                    label()
+                                ));
                             }
                         }
                         // As the layer does, our own code in place of
@@ -552,7 +580,11 @@ fn translate_program(
                         if let Some(file) = replaced {
                             t.replaced += 1;
                             if t.list {
-                                t.lines.push(format!("{}  replaced by {}", label(), file.display()));
+                                t.lines.push(format!(
+                                    "{}  replaced by {}",
+                                    label(),
+                                    file.display()
+                                ));
                             }
                         }
                         check(shader, hash, t, checks, label);
@@ -575,15 +607,20 @@ fn translate_program(
     }
     if !emitted && let Some(stage) = shader_replace::stage_name(p.stage) {
         // As the layer does: a replacement with an interface of its own made from the layout.
-        let replaced = shader_replace::without_translation(hash, stage, p).and_then(|mut shader| {
-            shader_replace::apply(hash, stage, &mut shader).map(|file| (shader, file))
-        });
+        let replaced =
+            shader_replace::without_translation(hash, stage, p).and_then(|mut shader| {
+                shader_replace::apply(hash, stage, &mut shader).map(|file| (shader, file))
+            });
         match replaced {
             Some((shader, file)) => {
                 t.replaced += 1;
                 let label = || format!("{} {:?}", example(), p.stage);
                 if t.list {
-                    t.lines.push(format!("{}  replaced without a translation by {}", label(), file.display()));
+                    t.lines.push(format!(
+                        "{}  replaced without a translation by {}",
+                        label(),
+                        file.display()
+                    ));
                 }
                 check(shader, hash, t, checks, label);
             }
@@ -617,7 +654,8 @@ fn check(
         ));
     }
     if t.list && shader.root_srvs.contains(&emit::SLOT_SHIFTS) {
-        t.lines.push(format!("{}  adds raw view shifts (t253)", label()));
+        t.lines
+            .push(format!("{}  adds raw view shifts (t253)", label()));
     }
     // `MORFIN_EMIT_DUMP` with `--list`: every emitted shader as a file.
     if t.list
@@ -925,9 +963,13 @@ mod prepare;
 pub use prepare::{PrepareMode, prepare_shaders};
 
 fn input_files(paths: &[PathBuf]) -> impl Iterator<Item = walkdir::DirEntry> {
-    paths.iter().flat_map(walkdir::WalkDir::new).filter_map(Result::ok).filter(|entry| {
-        entry.file_type().is_file() && entry.metadata().is_ok_and(|m| m.len() <= MAX_FILE)
-    })
+    paths
+        .iter()
+        .flat_map(walkdir::WalkDir::new)
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            entry.file_type().is_file() && entry.metadata().is_ok_and(|m| m.len() <= MAX_FILE)
+        })
 }
 
 #[cfg(test)]
@@ -952,15 +994,29 @@ mod tests {
                 lock(&seen).push(h.map(|d| (std::ptr::from_ref(d) as usize, d.0)));
             });
         }
-        assert_eq!(made.load(Ordering::Relaxed), 1, "one device for the whole run");
+        assert_eq!(
+            made.load(Ordering::Relaxed),
+            1,
+            "one device for the whole run"
+        );
         let seen = seen.into_inner().unwrap();
         assert_eq!(seen.len(), 16);
         let first = seen[0].expect("workers are given the host");
-        assert!(seen.iter().all(|s| *s == Some(first)), "every worker shares the one host");
+        assert!(
+            seen.iter().all(|s| *s == Some(first)),
+            "every worker shares the one host"
+        );
 
-        let none = open_host(false, || -> Result<Device, String> { panic!("no device without --pipelines") });
+        let none = open_host(false, || -> Result<Device, String> {
+            panic!("no device without --pipelines")
+        });
         assert!(none.unwrap().is_none());
-        assert!(open_host(true, || -> Result<Device, String> { Err("no device".into()) }).is_err());
+        assert!(
+            open_host(true, || -> Result<Device, String> {
+                Err("no device".into())
+            })
+            .is_err()
+        );
     }
 
     #[test]
@@ -988,7 +1044,10 @@ mod tests {
                 .output()
                 .unwrap();
             let report = String::from_utf8_lossy(&output.stdout);
-            assert!(output.status.success() && report.contains("1 passed"), "{report}");
+            assert!(
+                output.status.success() && report.contains("1 passed"),
+                "{report}"
+            );
             return;
         }
         let reserved = std::sync::OnceLock::new();
@@ -1002,7 +1061,11 @@ mod tests {
             unsafe { GetCurrentThreadStackLimits(&mut low, &mut high) };
             reserved.set(high - low).unwrap();
         });
-        assert_eq!(reserved.into_inner(), Some(12 << 20), "unexpected worker stack reservation");
+        assert_eq!(
+            reserved.into_inner(),
+            Some(12 << 20),
+            "unexpected worker stack reservation"
+        );
     }
 
     #[test]
@@ -1042,10 +1105,17 @@ mod tests {
     #[test]
     fn invalid_absent_and_oversized_signatures_do_not_populate_the_stub_cache() {
         let mut ps = host::stub_ps();
-        let input = Container::parse(&ps.dxil).unwrap().part(FourCC::ISG1).unwrap().offset;
+        let input = Container::parse(&ps.dxil)
+            .unwrap()
+            .part(FourCC::ISG1)
+            .unwrap()
+            .offset;
         let mut stubs = VertexStubs::default();
         ps.dxil[input + 4..input + 8].fill(0);
-        assert_eq!(stubs.vertex(&ps).unwrap_err(), host::stub_vs(&ps).unwrap_err());
+        assert_eq!(
+            stubs.vertex(&ps).unwrap_err(),
+            host::stub_vs(&ps).unwrap_err()
+        );
 
         ps.dxil[input..input + 4].copy_from_slice(b"NONE");
         assert_eq!(*stubs.vertex(&ps).unwrap(), host::stub_vs(&ps).unwrap());

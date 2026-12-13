@@ -74,7 +74,9 @@ impl Atom {
     /// opaque mask, none for a constant.
     pub fn values(self) -> impl Iterator<Item = Value> {
         let (a, b) = match self {
-            Atom::Lane(v) | Atom::Uniform(v) | Atom::Phi(v) | Atom::Quad(v) | Atom::QuadLive(v) => (Some(v), None),
+            Atom::Lane(v) | Atom::Uniform(v) | Atom::Phi(v) | Atom::Quad(v) | Atom::QuadLive(v) => {
+                (Some(v), None)
+            }
             Atom::Opaque(lo, hi) => (Some(lo), (hi != lo).then_some(hi)),
             Atom::Constant(_) => (None, None),
         };
@@ -148,7 +150,7 @@ pub struct Meets {
 
 const ITE_EMPTY: (Bool, Bool, Bool, Bool) = (Bool(u32::MAX), Bool(0), Bool(0), Bool(0));
 const ITE_INIT_LEN: usize = 1 << 11; // 2048 slots (32 KiB)
-const ITE_MAX_LEN: usize = 1 << 19;  // 524288 slots (8 MiB)
+const ITE_MAX_LEN: usize = 1 << 19; // 524288 slots (8 MiB)
 
 #[inline]
 fn hash_node(v: u32, lo: Bool, hi: Bool) -> usize {
@@ -204,7 +206,12 @@ impl Bools {
         let mut b = Bools::new();
         b.atoms = self.atoms.iter().rev().copied().collect();
         b.born = self.born.iter().rev().copied().collect();
-        b.ids = b.atoms.iter().enumerate().map(|(v, &a)| (a, v as u32)).collect();
+        b.ids = b
+            .atoms
+            .iter()
+            .enumerate()
+            .map(|(v, &a)| (a, v as u32))
+            .collect();
         b
     }
 
@@ -548,7 +555,12 @@ impl Bools {
     /// `b` with every atom born at a reverse-postorder index for which `gone` holds
     /// existentially quantified: what still holds for some value of those atoms.
     pub(crate) fn forget_where(&mut self, b: Bool, gone: &dyn Fn(usize) -> bool) -> Bool {
-        fn go(s: &mut Bools, b: Bool, gone: &dyn Fn(usize) -> bool, memo: &mut Map<Bool, Bool>) -> Bool {
+        fn go(
+            s: &mut Bools,
+            b: Bool,
+            gone: &dyn Fn(usize) -> bool,
+            memo: &mut Map<Bool, Bool>,
+        ) -> Bool {
             let (v, lo, hi) = s.nodes[b.0 as usize];
             if v == TERMINAL {
                 return b;
@@ -558,7 +570,11 @@ impl Bools {
             }
             let lo = go(s, lo, gone, memo);
             let hi = go(s, hi, gone, memo);
-            let r = if gone(s.born[v as usize]) { s.or(lo, hi) } else { s.mk(v, lo, hi) };
+            let r = if gone(s.born[v as usize]) {
+                s.or(lo, hi)
+            } else {
+                s.mk(v, lo, hi)
+            };
             memo.insert(b, r);
             r
         }
@@ -623,7 +639,9 @@ impl Reordered {
             return None;
         }
         if cfg!(feature = "diagnostics") {
-            let (back, memo) = self.back.get_or_insert_with(|| (of.same_nodes(), Map::default()));
+            let (back, memo) = self
+                .back
+                .get_or_insert_with(|| (of.same_nodes(), Map::default()));
             let again = back.import(&self.b, r, memo);
             // (a copy too full to finish proves nothing either way)
             assert!(
@@ -727,7 +745,12 @@ pub fn live_quad_sources(program: &Program) -> HashSet<Value> {
     let mut sources = HashSet::new();
     for inst in program.blocks.iter().flat_map(|b| &b.insts) {
         if inst.name().starts_with("s_wqm_b") {
-            sources.extend(inst.reads.iter().filter(|r| matches!(r.0, Reg::S(_))).map(|r| r.1));
+            sources.extend(
+                inst.reads
+                    .iter()
+                    .filter(|r| matches!(r.0, Reg::S(_)))
+                    .map(|r| r.1),
+            );
         }
     }
     sources
@@ -926,7 +949,11 @@ impl<'a> Lanes<'a> {
             scc_every: HashSet::new(),
             wave_any: vec![None; blocks.len()],
             left: vec![None; blocks.len()],
-            quad_sources: if LIVE_QUADS.get() { live_quad_sources(p) } else { HashSet::new() },
+            quad_sources: if LIVE_QUADS.get() {
+                live_quad_sources(p)
+            } else {
+                HashSet::new()
+            },
             scc_quad: Map::default(),
         })
     }
@@ -1187,14 +1214,17 @@ impl<'a> Lanes<'a> {
         let mut revived = HashSet::new();
         let mut leaks = HashSet::new();
         for site in &sites {
-            let Some(gone) = self.left[site.block] else { continue };
+            let Some(gone) = self.left[site.block] else {
+                continue;
+            };
             let stayed = self.b.not(gone);
             // Masks joined inside the region (the lanes still in a loop, the lanes of
             // either arm of a branch) hold only lanes that stayed if every edge brings
             // only such lanes, taking the same of the other joins: the largest set of
             // joins for which that holds, found by dropping the ones that fail.
-            let mut tame: Vec<usize> =
-                (0..joined.len()).filter(|&j| site.region[joined[j].1]).collect();
+            let mut tame: Vec<usize> = (0..joined.len())
+                .filter(|&j| site.region[joined[j].1])
+                .collect();
             let mut known;
             loop {
                 known = Bool::TRUE;
@@ -1232,19 +1262,29 @@ impl<'a> Lanes<'a> {
             let wave64 = self.p.wave64;
             let mut handed: Vec<(Key, Bool)> = Vec::new();
             for (t, block) in blocks.iter().enumerate().filter(|(t, _)| !site.region[*t]) {
-                let arg = |reg: Reg, n: usize| block.phis.iter().find(|f| f.reg == reg).map(|f| f.args[n]);
+                let arg = |reg: Reg, n: usize| {
+                    block.phis.iter().find(|f| f.reg == reg).map(|f| f.args[n])
+                };
                 for n in 0..self.incoming[t].len() {
                     let (q, taken) = self.incoming[t][n];
                     if !site.region[q] {
                         continue;
                     }
-                    let Some(lo) = arg(Reg::S(EXEC), n) else { continue };
-                    let hi = if wave64 { arg(Reg::S(EXEC + 1), n).unwrap_or(lo) } else { lo };
+                    let Some(lo) = arg(Reg::S(EXEC), n) else {
+                        continue;
+                    };
+                    let hi = if wave64 {
+                        arg(Reg::S(EXEC + 1), n).unwrap_or(lo)
+                    } else {
+                        lo
+                    };
                     let e = self.edge(cond[q], q, taken);
                     handed.push(((lo, hi), e));
                 }
                 for inst in &block.insts {
-                    let Some(k) = self.key(|r| inst.read(r), EXEC) else { continue };
+                    let Some(k) = self.key(|r| inst.read(r), EXEC) else {
+                        continue;
+                    };
                     let made = self.defs.get(&k.0).or(self.phis.get(&k.0)).map(|d| d.0);
                     if made.is_some_and(|x| site.region[x]) {
                         handed.push((k, Bool::TRUE));
@@ -1252,7 +1292,9 @@ impl<'a> Lanes<'a> {
                 }
             }
             for (k, e) in handed {
-                let Some(&m) = self.masks.get(&k).or(self.other.get(&k)) else { continue };
+                let Some(&m) = self.masks.get(&k).or(self.other.get(&k)) else {
+                    continue;
+                };
                 let m = self.b.and(m, e);
                 let m = self.b.and(m, known);
                 if !self.b.implies(m, stayed) {
@@ -1272,7 +1314,11 @@ impl<'a> Lanes<'a> {
                 .filter(|(lo, hi)| lo != hi)
                 .map(|&(lo, hi)| (hi, lo))
                 .collect(),
-            paired_masks: if self.p.wave64 { self.masks } else { Map::default() },
+            paired_masks: if self.p.wave64 {
+                self.masks
+            } else {
+                Map::default()
+            },
             active: self.active,
             wide: self.wide,
             wave_any: self.wave_any,
@@ -1682,7 +1728,11 @@ impl<'a> Lanes<'a> {
                     let e = exec.unwrap_or(Bool::TRUE);
                     let own = self.b.given(m, e);
                     if self.b.implies(m, e)
-                        && self.b.support(own).iter().all(|a| matches!(a, Atom::Uniform(_)))
+                        && self
+                            .b
+                            .support(own)
+                            .iter()
+                            .all(|a| matches!(a, Atom::Uniform(_)))
                     {
                         self.scc_lane.insert(scc, own);
                     }

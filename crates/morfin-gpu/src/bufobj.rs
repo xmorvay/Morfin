@@ -58,12 +58,12 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, RwLock};
 
-/// Every creation seen in the two heaps and the misses named by them.
-#[cfg(feature = "diagnostics")]
-pub(crate) mod seen;
 /// The open-lock diagnostic of the two rings locked across the render frame.
 #[cfg(feature = "diagnostics")]
 pub(crate) mod rings;
+/// Every creation seen in the two heaps and the misses named by them.
+#[cfg(feature = "diagnostics")]
+pub(crate) mod seen;
 
 /// `MORFIN_OBJECT_DIRECT=1` (opt-in, default off; LarpCity #5707): an
 /// object's copy in CPU-mapped card memory (`D3D12_HEAP_TYPE_GPU_UPLOAD`),
@@ -228,14 +228,19 @@ impl Object {
     /// made again at their next use (`crate::descriptor::stage`), whose
     /// lookup gives them its mirrored copy.
     pub(crate) fn leave(&self, why: Leave) {
-        if self.left.compare_exchange(0, why as u8, Relaxed, Relaxed).is_err() {
+        if self
+            .left
+            .compare_exchange(0, why as u8, Relaxed, Relaxed)
+            .is_err()
+        {
             return;
         }
         add(LEFT + why as usize - 1, 1);
         crate::descriptor::stage::changed(self.start as u64, (self.start + self.len) as u64);
         #[cfg(feature = "diagnostics")]
         {
-            static SAID: std::sync::Mutex<Vec<(u8, [u64; crate::writers::DEPTH])>> = std::sync::Mutex::new(Vec::new());
+            static SAID: std::sync::Mutex<Vec<(u8, [u64; crate::writers::DEPTH])>> =
+                std::sync::Mutex::new(Vec::new());
             let first = {
                 let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
                 let key = (why as u8, self.chain);
@@ -315,8 +320,15 @@ pub(crate) fn registered_over(start: usize, len: usize) {
 }
 
 /// The objects of `map` sharing a byte with `[at, end)`.
-fn meeting(map: &BTreeMap<usize, Arc<Object>>, at: usize, end: usize) -> impl Iterator<Item = &Arc<Object>> {
-    map.range(..end).rev().take_while(move |(_, o)| o.start + o.len > at).map(|(_, o)| o)
+fn meeting(
+    map: &BTreeMap<usize, Arc<Object>>,
+    at: usize,
+    end: usize,
+) -> impl Iterator<Item = &Arc<Object>> {
+    map.range(..end)
+        .rev()
+        .take_while(move |(_, o)| o.start + o.len > at)
+        .map(|(_, o)| o)
 }
 
 /// The class's rule for a creation that allocated `[start, start + len)`
@@ -388,7 +400,10 @@ pub(crate) fn allocated_over(start: usize, len: usize) -> Vec<Arc<Object>> {
 /// Whether a registered object, in the class or not, shares a byte with
 /// `[start, start + len)`.
 pub(crate) fn meets(start: usize, len: usize) -> bool {
-    ANY.load(Relaxed) && meeting(&objects(), start, start.saturating_add(len.max(1))).next().is_some()
+    ANY.load(Relaxed)
+        && meeting(&objects(), start, start.saturating_add(len.max(1)))
+            .next()
+            .is_some()
 }
 
 /// The title's creation of `object` on borrowed memory returned true: it is
@@ -398,7 +413,10 @@ pub(crate) fn meets(start: usize, len: usize) -> bool {
 pub(crate) fn created_borrowed(object: &Arc<Object>) -> bool {
     {
         let mut map = objects_mut();
-        if meeting(&map, object.start, object.start + object.len).next().is_some() {
+        if meeting(&map, object.start, object.start + object.len)
+            .next()
+            .is_some()
+        {
             return false;
         }
         map.insert(object.start, object.clone());
@@ -465,7 +483,11 @@ pub(crate) fn holding(address: usize) -> Option<Arc<Object>> {
         return None;
     }
     let map = objects();
-    map.range(..=address).next_back().map(|(_, o)| o).filter(|o| address < o.start + o.len).cloned()
+    map.range(..=address)
+        .next_back()
+        .map(|(_, o)| o)
+        .filter(|o| address < o.start + o.len)
+        .cloned()
 }
 
 /// Whether all of `[at, at + len)` lies in one object of the class.
@@ -479,8 +501,10 @@ pub(crate) fn leave_over(at: usize, len: usize, why: Leave) {
     if !ANY.load(Relaxed) || len == 0 {
         return;
     }
-    let hit: Vec<Arc<Object>> =
-        meeting(&objects(), at, at.saturating_add(len)).filter(|o| o.in_class()).cloned().collect();
+    let hit: Vec<Arc<Object>> = meeting(&objects(), at, at.saturating_add(len))
+        .filter(|o| o.in_class())
+        .cloned()
+        .collect();
     for o in hit {
         o.leave(why);
     }
@@ -534,7 +558,10 @@ pub(crate) fn opened() -> u64 {
 /// A write lock on `object` closes (`tex_unlock` at entry): whether one
 /// was seen open.
 pub(crate) fn lock_closing(object: &Object) -> bool {
-    let seen = object.open.fetch_update(Relaxed, Relaxed, |n| n.checked_sub(1)).is_ok();
+    let seen = object
+        .open
+        .fetch_update(Relaxed, Relaxed, |n| n.checked_sub(1))
+        .is_ok();
     object.events.fetch_add(1, Relaxed);
     if !seen {
         add(CLOSES_UNSEEN, 1);
@@ -692,7 +719,10 @@ pub(crate) enum Miss {
 const MISSES: usize = 2;
 
 #[cfg(feature = "diagnostics")]
-const MISS_WORDS: [&str; MISSES] = ["begun inside a registered buffer and ending beyond it", "nothing known"];
+const MISS_WORDS: [&str; MISSES] = [
+    "begun inside a registered buffer and ending beyond it",
+    "nothing known",
+];
 
 /// The misses since the start by who asked and what the address was.
 #[cfg(feature = "diagnostics")]
@@ -710,7 +740,12 @@ pub(crate) fn counts_miss(address: usize) -> bool {
 /// object; `what` the address is. Counted; the first of each pair said
 /// with its address.
 #[cfg(feature = "diagnostics")]
-pub(crate) fn missed(address: usize, len: usize, who: &'static std::panic::Location<'static>, what: Miss) {
+pub(crate) fn missed(
+    address: usize,
+    len: usize,
+    who: &'static std::panic::Location<'static>,
+    what: Miss,
+) {
     add(MISS + what as usize, 1);
     seen::missed(address, address.saturating_add(len.max(1)));
     let first = {
@@ -747,8 +782,9 @@ pub(crate) fn missed(address: usize, len: usize, who: &'static std::panic::Locat
 /// used it recorded while a write lock on it was open, of them submitted
 /// with it still open, its creation chain).
 #[cfg(feature = "diagnostics")]
-static OPEN_USES: std::sync::Mutex<BTreeMap<usize, (usize, u16, u64, u64, [u64; crate::writers::DEPTH])>> =
-    std::sync::Mutex::new(BTreeMap::new());
+static OPEN_USES: std::sync::Mutex<
+    BTreeMap<usize, (usize, u16, u64, u64, [u64; crate::writers::DEPTH])>,
+> = std::sync::Mutex::new(BTreeMap::new());
 
 /// A list used `object` while a write lock on it was open (once per list
 /// and object: `crate::host::HostList::note_open_use`).
@@ -756,7 +792,9 @@ static OPEN_USES: std::sync::Mutex<BTreeMap<usize, (usize, u16, u64, u64, [u64; 
 pub(crate) fn used_open(object: &Object) {
     add(USES_OPEN, 1);
     let mut map = OPEN_USES.lock().unwrap_or_else(|e| e.into_inner());
-    let e = map.entry(object.start).or_insert((object.len, object.bind, 0, 0, object.chain));
+    let e = map
+        .entry(object.start)
+        .or_insert((object.len, object.bind, 0, 0, object.chain));
     e.2 += 1;
 }
 
@@ -799,7 +837,6 @@ pub(crate) mod check {
 
     /// Title bytes hashed again per frame, at most.
     const PER_FRAME: usize = 16 << 20;
-
 
     pub(crate) fn hash(bytes: &[u8]) -> u64 {
         let h = blake3::hash(bytes);
@@ -991,10 +1028,19 @@ pub(crate) fn report(frames: f64) {
     );
     let (borrowed, borrowed_bytes) = {
         let map = objects();
-        map.values().filter(|o| o.borrowed).fold((0u64, 0u64), |(n, b), o| (n + 1, b + o.len as u64))
+        map.values()
+            .filter(|o| o.borrowed)
+            .fold((0u64, 0u64), |(n, b), o| (n + 1, b + o.len as u64))
     };
     let outs: Vec<String> = (0..OUTS)
-        .map(|i| format!("{} {:.2} ({} since the start)", OUT_WORDS[i], per(BORROWED_OUT + i), ever[BORROWED_OUT + i]))
+        .map(|i| {
+            format!(
+                "{} {:.2} ({} since the start)",
+                OUT_WORDS[i],
+                per(BORROWED_OUT + i),
+                ever[BORROWED_OUT + i]
+            )
+        })
         .collect();
     tracing::debug!(
         "  buffer objects on borrowed memory (a creation's memory field set by its caller, in the two heaps): now \
@@ -1034,7 +1080,14 @@ pub(crate) fn report(frames: f64) {
         mb(AT_SUBMIT_BYTES),
     );
     let leaves: Vec<String> = (0..LEAVES)
-        .map(|i| format!("{} {:.2} ({} since the start)", LEAVE_WORDS[i], per(LEFT + i), ever[LEFT + i]))
+        .map(|i| {
+            format!(
+                "{} {:.2} ({} since the start)",
+                LEAVE_WORDS[i],
+                per(LEFT + i),
+                ever[LEFT + i]
+            )
+        })
         .collect();
     tracing::debug!(
         "  buffer objects that left the class, per frame by reason (expected 0): {}; objects' copies \
@@ -1045,7 +1098,14 @@ pub(crate) fn report(frames: f64) {
         ever[DIRECTORY],
     );
     let misses: Vec<String> = (0..MISSES)
-        .map(|i| format!("{} {:.1} ({} since the start)", MISS_WORDS[i], per(MISS + i), ever[MISS + i]))
+        .map(|i| {
+            format!(
+                "{} {:.1} ({} since the start)",
+                MISS_WORDS[i],
+                per(MISS + i),
+                ever[MISS + i]
+            )
+        })
         .collect();
     let by: Vec<String> = {
         let missed = MISSED.lock().unwrap_or_else(|e| e.into_inner());
@@ -1060,7 +1120,11 @@ pub(crate) fn report(frames: f64) {
         "  buffer objects, the miss count (asks in the two heaps that found no registered object) per frame: {}; by who \
          asked since the start (crossing/unknown): {}",
         misses.join(", "),
-        if by.is_empty() { "none".to_owned() } else { by.join(", ") },
+        if by.is_empty() {
+            "none".to_owned()
+        } else {
+            by.join(", ")
+        },
     );
     seen::report();
     let objects: Vec<String> = {
@@ -1089,7 +1153,11 @@ pub(crate) fn report(frames: f64) {
         per(USES_OPEN),
         ever[USES_OPEN],
         ever[SUBMITTED_OPEN],
-        if objects.is_empty() { "none".to_owned() } else { objects.join("; ") },
+        if objects.is_empty() {
+            "none".to_owned()
+        } else {
+            objects.join("; ")
+        },
     );
     rings::report();
     tracing::debug!(

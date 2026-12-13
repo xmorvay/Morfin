@@ -47,18 +47,32 @@ fn main() {
 /// so it cannot ship an executable left over from an earlier build.
 fn build_id() {
     println!("cargo:rerun-if-env-changed=MORFIN_BUILD_ID");
-    let id = std::env::var("MORFIN_BUILD_ID").ok().filter(|v| !v.is_empty());
-    println!("cargo:rustc-env=MORFIN_BUILD_ID={}", id.as_deref().unwrap_or("dev"));
+    let id = std::env::var("MORFIN_BUILD_ID")
+        .ok()
+        .filter(|v| !v.is_empty());
+    println!(
+        "cargo:rustc-env=MORFIN_BUILD_ID={}",
+        id.as_deref().unwrap_or("dev")
+    );
 }
 
 /// A replacement's stage names and dxc's target profiles.
-const STAGES: [(&str, &str); 4] = [("compute", "cs_6_6"), ("pixel", "ps_6_6"), ("vertex", "vs_6_6"), ("mesh", "ms_6_6")];
+const STAGES: [(&str, &str); 4] = [
+    ("compute", "cs_6_6"),
+    ("pixel", "ps_6_6"),
+    ("vertex", "vs_6_6"),
+    ("mesh", "ms_6_6"),
+];
 
 /// The target profile of a file named `<16 hex>.<stage>` (without its
 /// extension); `None` for any other name.
 fn profile(name: &str) -> Option<&'static str> {
     let (hash, stage) = name.split_once('.')?;
-    if hash.len() != 16 || !hash.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+    if hash.len() != 16
+        || !hash
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    {
         return None;
     }
     STAGES.iter().find(|(s, _)| *s == stage).map(|(_, p)| *p)
@@ -74,7 +88,10 @@ fn newest_include(dir: &Path, newest: &mut Option<SystemTime>) {
         let path = entry.path();
         if path.is_dir() {
             newest_include(&path, newest);
-        } else if matches!(path.extension().and_then(|e| e.to_str()), Some("hlsli" | "h")) {
+        } else if matches!(
+            path.extension().and_then(|e| e.to_str()),
+            Some("hlsli" | "h")
+        ) {
             *newest = (*newest).max(modified(&path));
         }
     }
@@ -107,14 +124,33 @@ fn dxc() -> PathBuf {
 fn compile(dxc: &Path, from: &Path, to: &Path, profile: &str, opt: &str) -> Result<(), String> {
     let part = to.with_extension("dxil.part");
     let run = Command::new(dxc)
-        .args(["-nologo", "-T", profile, "-E", "main", "-HV", "2021", opt, "-Qstrip_reflect"])
+        .args([
+            "-nologo",
+            "-T",
+            profile,
+            "-E",
+            "main",
+            "-HV",
+            "2021",
+            opt,
+            "-Qstrip_reflect",
+        ])
         .arg(from)
         .arg("-Fo")
         .arg(&part)
         .output()
-        .map_err(|e| format!("dxc ({}) did not start: {e}; name the compiler in DXC", dxc.display()))?;
+        .map_err(|e| {
+            format!(
+                "dxc ({}) did not start: {e}; name the compiler in DXC",
+                dxc.display()
+            )
+        })?;
     if !run.status.success() {
-        return Err(format!("{}:\n{}", from.display(), String::from_utf8_lossy(&run.stderr)));
+        return Err(format!(
+            "{}:\n{}",
+            from.display(),
+            String::from_utf8_lossy(&run.stderr)
+        ));
     }
     std::fs::rename(&part, to).map_err(|e| format!("{}: {e}", to.display()))
 }
@@ -125,9 +161,16 @@ fn compile(dxc: &Path, from: &Path, to: &Path, profile: &str, opt: &str) -> Resu
 fn stage_replacements(out: &Path, built: &[PathBuf]) {
     let cargo_out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
     // <profile>/build/morfin-<hash>/out
-    let Some(bin) = cargo_out.ancestors().nth(2)
-        .filter(|p| p.ends_with("build")).and_then(Path::parent) else {
-        println!("cargo:warning=Cannot locate the profile folder from {}", cargo_out.display());
+    let Some(bin) = cargo_out
+        .ancestors()
+        .nth(2)
+        .filter(|p| p.ends_with("build"))
+        .and_then(Path::parent)
+    else {
+        println!(
+            "cargo:warning=Cannot locate the profile folder from {}",
+            cargo_out.display()
+        );
         return;
     };
     if bin.ancestors().nth(2) == out.parent() {
@@ -137,7 +180,10 @@ fn stage_replacements(out: &Path, built: &[PathBuf]) {
     println!("cargo:rerun-if-changed={}", dir.display());
     let stage = |dir: &Path, files: &[PathBuf]| {
         if !shader_output::stage(dir, files).unwrap_or_else(|e| panic!("{}: {e}", dir.display())) {
-            println!("cargo:warning=Leaving custom shader folder intact: {}", dir.display());
+            println!(
+                "cargo:warning=Leaving custom shader folder intact: {}",
+                dir.display()
+            );
             return false;
         }
         true
@@ -167,7 +213,9 @@ fn compile_pending(jobs: Vec<(&Path, PathBuf, &str, &str)>, failed: &mut Vec<Str
     let queue = std::sync::Mutex::new(jobs.into_iter());
     let worker = || {
         std::iter::from_fn(|| queue.lock().unwrap().next())
-            .filter_map(|(from, to, profile, opt)| compile(&compiler, from, &to, profile, opt).err())
+            .filter_map(|(from, to, profile, opt)| {
+                compile(&compiler, from, &to, profile, opt).err()
+            })
             .collect::<Vec<_>>()
     };
     std::thread::scope(|scope| {
@@ -181,7 +229,10 @@ fn compile_pending(jobs: Vec<(&Path, PathBuf, &str, &str)>, failed: &mut Vec<Str
 }
 
 fn replacements() {
-    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).unwrap();
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .unwrap();
     let shaders = repo.join("shaders");
     let sources = shaders.join("replace");
     let out = repo.join("target").join("shader-replace");
@@ -197,7 +248,11 @@ fn replacements() {
     // Debug, release and cross-target builds share this output, even with
     // separate Cargo target directories. Serialize the freshness check and
     // publication so another build cannot rename the same DXC staging file.
-    let guard = std::fs::File::options().create(true).truncate(false).read(true).write(true)
+    let guard = std::fs::File::options()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
         .open(repo.join("target").join("shader-replace.lock"))
         .expect("open shader replacement build lock");
     guard.lock().expect("lock shader replacement outputs");
@@ -207,16 +262,20 @@ fn replacements() {
     let mut failed: Vec<String> = Vec::new();
     let mut built = Vec::new();
     for path in &files {
-        let (Some(name), Some(kind)) =
-            (path.file_stem().and_then(|s| s.to_str()), path.extension().and_then(|e| e.to_str()))
-        else {
+        let (Some(name), Some(kind)) = (
+            path.file_stem().and_then(|s| s.to_str()),
+            path.extension().and_then(|e| e.to_str()),
+        ) else {
             continue;
         };
         if !matches!(kind, "hlsl" | "views" | "interface") {
             continue;
         }
         let Some(profile) = profile(name) else {
-            failed.push(format!("{}: not named <16 hex digits>.<compute|pixel|vertex|mesh>.{kind}", path.display()));
+            failed.push(format!(
+                "{}: not named <16 hex digits>.<compute|pixel|vertex|mesh>.{kind}",
+                path.display()
+            ));
             continue;
         };
         let from = modified(path);
@@ -231,7 +290,9 @@ fn replacements() {
             }
             continue;
         }
-        let fresh = |to: &Path| modified(to).is_some_and(|made| Some(made) >= from && Some(made) >= include);
+        let fresh = |to: &Path| {
+            modified(to).is_some_and(|made| Some(made) >= from && Some(made) >= include)
+        };
         if !fresh(&to) {
             jobs.push((path.as_path(), to, profile, "-O3"));
         }
@@ -246,6 +307,10 @@ fn replacements() {
         }
     }
     compile_pending(jobs, &mut failed);
-    assert!(failed.is_empty(), "replacement shaders:\n{}", failed.join("\n"));
+    assert!(
+        failed.is_empty(),
+        "replacement shaders:\n{}",
+        failed.join("\n")
+    );
     stage_replacements(&out, &built);
 }

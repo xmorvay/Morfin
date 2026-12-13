@@ -21,7 +21,9 @@ fn linear(n: usize, upload: &impl Fn(usize) -> Upload) -> bool {
     let mut previous = None;
     for index in 0..n {
         let c = upload(index);
-        let Some(end) = c.at.checked_add(c.len) else { return false };
+        let Some(end) = c.at.checked_add(c.len) else {
+            return false;
+        };
         if c.len == 0 || previous.is_some_and(|(to, end)| c.to < to || (c.to == to && c.at < end)) {
             return false;
         }
@@ -37,7 +39,9 @@ fn interleaved(n: usize, upload: &impl Fn(usize) -> Upload) -> bool {
     let mut used = 0;
     for index in 0..n {
         let c = upload(index);
-        let Some(end) = c.at.checked_add(c.len) else { return false };
+        let Some(end) = c.at.checked_add(c.len) else {
+            return false;
+        };
         if c.len == 0 {
             return false;
         }
@@ -83,10 +87,7 @@ impl Plan {
         copy: impl FnMut(usize, u64, u64, u64),
     ) {
         match self {
-            Self::Direct(n) => emit(
-                (0..*n).map(|i| (i, upload(i))),
-                copy,
-            ),
+            Self::Direct(n) => emit((0..*n).map(|i| (i, upload(i))), copy),
             Self::Spans(spans) => emit(
                 spans.iter().map(|span| {
                     let mut c = upload(span.copy);
@@ -105,7 +106,9 @@ fn emit(
     mut uploads: impl Iterator<Item = (usize, Upload)>,
     mut copy: impl FnMut(usize, u64, u64, u64),
 ) {
-    let Some((mut first, mut current)) = uploads.next() else { return };
+    let Some((mut first, mut current)) = uploads.next() else {
+        return;
+    };
     for (index, next) in uploads {
         if (current.to, current.from, current.class) == (next.to, next.from, next.class)
             && current.at.checked_add(current.len) == Some(next.at)
@@ -139,7 +142,9 @@ mod tests {
         let plan = prepare(3, info);
         assert!(matches!(plan, Plan::Direct(3)));
         let mut sent = Vec::new();
-        plan.emit(info, |index, at, offset, len| sent.push((index, at, offset, len)));
+        plan.emit(info, |index, at, offset, len| {
+            sent.push((index, at, offset, len))
+        });
         assert_eq!(sent, [(0, 0, 0, 8), (2, 8, 8, 4)]);
     }
 

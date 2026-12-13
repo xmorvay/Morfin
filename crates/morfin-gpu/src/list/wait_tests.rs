@@ -272,7 +272,10 @@ fn wait32_mask_on_guest_queues() {
     let _guard = QUEUE_TEST.lock().unwrap_or_else(|e| e.into_inner());
     let host = host().expect("a D3D12 device with enhanced barriers");
     println!("D3D12 adapter: {}", adapter_name(host));
-    assert!(!super::thin::on(), "set MORFIN_DEFER_LISTS=0 for direct host-list recording");
+    assert!(
+        !super::thin::on(),
+        "set MORFIN_DEFER_LISTS=0 for direct host-list recording"
+    );
     assert!(late(), "test requires deferred submissions");
     assert_eq!(
         for_kind(COMPUTE_KIND),

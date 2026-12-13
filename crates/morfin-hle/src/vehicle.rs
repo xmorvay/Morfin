@@ -297,7 +297,8 @@ unsafe fn install_auto_center(base: usize, mode: AutoCenterMode) {
 unsafe extern "C" fn ac_entered(regs: *mut Regs) {
     // SAFETY: `callhook`'s saved registers and return slot.
     let regs = unsafe { &mut *regs };
-    let Ok(Some((heading, pitch))) = std::panic::catch_unwind(|| auto_center_state(regs.rcx, regs.rdx))
+    let Ok(Some((heading, pitch))) =
+        std::panic::catch_unwind(|| auto_center_state(regs.rcx, regs.rdx))
     else {
         return;
     };
@@ -435,7 +436,12 @@ pub fn seat() -> Seat {
     };
     let code = seat as u8;
     if LAST.swap(code, Ordering::Relaxed) != code {
-        tracing::debug!(?seat, ?veh_type, wheelchair, "vehicle controls: seat changed");
+        tracing::debug!(
+            ?seat,
+            ?veh_type,
+            wheelchair,
+            "vehicle controls: seat changed"
+        );
     }
     if LAST_WHEELCHAIR.swap(wheelchair, Ordering::Relaxed) != wheelchair && wheelchair {
         tracing::info!(
@@ -681,8 +687,7 @@ unsafe fn is_driver_of(base: usize, veh: u64, player: u64) -> bool {
         if driver_seat > 0x0f {
             return false;
         }
-        let ped_ref =
-            ((seat_mgr + 0x44 + (driver_seat * 4) as u64) as *const u32).read_unaligned();
+        let ped_ref = ((seat_mgr + 0x44 + (driver_seat * 4) as u64) as *const u32).read_unaligned();
         ped_from_pool_ref(base, ped_ref) == Some(player)
     }
 }
@@ -727,9 +732,9 @@ unsafe fn veh_has_tag(base: usize, veh_handle: u32, tag_hash: u32) -> bool {
             return false;
         }
         let max_bits = (limit as u32).min(4096);
-        let Some(bit) = (0..count).find(|&i| {
-            ((hashes + u64::from(i) * 4) as *const u32).read_unaligned() == tag_hash
-        }) else {
+        let Some(bit) = (0..count)
+            .find(|&i| ((hashes + u64::from(i) * 4) as *const u32).read_unaligned() == tag_hash)
+        else {
             return false;
         };
         if bit >= max_bits {
@@ -804,8 +809,16 @@ mod tests {
     #[test]
     fn auto_center_mode_delays_for_1_5s_and_cycles() {
         assert!(!should_bypass_auto_center_at(AutoCenterMode::On, 100, 200));
-        assert!(should_bypass_auto_center_at(AutoCenterMode::Off, 0, 10_000_000));
-        assert!(!should_bypass_auto_center_at(AutoCenterMode::Auto, 0, 500_000));
+        assert!(should_bypass_auto_center_at(
+            AutoCenterMode::Off,
+            0,
+            10_000_000
+        ));
+        assert!(!should_bypass_auto_center_at(
+            AutoCenterMode::Auto,
+            0,
+            500_000
+        ));
         assert!(should_bypass_auto_center_at(
             AutoCenterMode::Auto,
             1_000_000,
@@ -826,9 +839,8 @@ mod tests {
     fn auto_center_hold_resets_springs_and_preserves_internal_pointers() {
         let mut ac = vec![0u64; 0x40]; // 0x200 bytes, 8-byte aligned
         let mut out_vec = [9.0f32, 9.0, 9.0, 9.0];
-        let ac_bytes = unsafe {
-            std::slice::from_raw_parts_mut(ac.as_mut_ptr().cast::<u8>(), ac.len() * 8)
-        };
+        let ac_bytes =
+            unsafe { std::slice::from_raw_parts_mut(ac.as_mut_ptr().cast::<u8>(), ac.len() * 8) };
         let out_ptr = out_vec.as_mut_ptr() as u64;
         write_u64(ac_bytes, 0xe8, out_ptr);
         // Sentinel pointers in the +0x138..+0x178 range (including +0x150 and +0x158)
@@ -851,8 +863,16 @@ mod tests {
         assert_eq!(read_f32(0x9c), -0.35);
         assert_eq!(read_f32(0x178), 0.0);
         assert_eq!(read_f32(0x17c), 7.0, "+0x17c must stay untouched");
-        assert_eq!(read_u64(0x150), sentinel_150, "+0x150 internal pointer must stay untouched");
-        assert_eq!(read_u64(0x158), sentinel_158, "+0x158 internal pointer must stay untouched");
+        assert_eq!(
+            read_u64(0x150),
+            sentinel_150,
+            "+0x150 internal pointer must stay untouched"
+        );
+        assert_eq!(
+            read_u64(0x158),
+            sentinel_158,
+            "+0x158 internal pointer must stay untouched"
+        );
     }
 
     #[test]
@@ -923,9 +943,8 @@ mod tests {
         write_u64(table_bytes, 0x18, hashes.as_ptr() as u64);
 
         let mut mgr = vec![0u64; 10];
-        let mgr_bytes = unsafe {
-            std::slice::from_raw_parts_mut(mgr.as_mut_ptr().cast::<u8>(), mgr.len() * 8)
-        };
+        let mgr_bytes =
+            unsafe { std::slice::from_raw_parts_mut(mgr.as_mut_ptr().cast::<u8>(), mgr.len() * 8) };
         write_u64(mgr_bytes, 0x10, table.as_ptr() as u64);
         write_u32(mgr_bytes, 0x3c, 64);
 

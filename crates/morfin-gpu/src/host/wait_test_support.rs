@@ -102,7 +102,10 @@ fn sparse_unmap_waits_for_pending_copies() {
         unsafe { graphics.Signal(&progress, 2) }.unwrap();
     });
     assert!(unsafe { host.copy_fence.GetCompletedValue() } < pending);
-    assert_eq!(unsafe { progress.GetCompletedValue() }, if ordered { 0 } else { 1 });
+    assert_eq!(
+        unsafe { progress.GetCompletedValue() },
+        if ordered { 0 } else { 1 }
+    );
 
     drop(gate);
     wait_for_marker(&progress, 2);

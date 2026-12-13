@@ -108,12 +108,16 @@ static CHOICE: OnceLock<Choice> = OnceLock::new();
 
 /// The styles drawn; key caps until the hook is placed.
 fn styles() -> &'static [Style] {
-    CHOICE.get().map_or(&[Style::KeyCaps], |choice| &choice.styles)
+    CHOICE
+        .get()
+        .map_or(&[Style::KeyCaps], |choice| &choice.styles)
 }
 
 /// What this load shows; key caps until the hook is placed.
 fn pick() -> Option<Style> {
-    CHOICE.get().map_or(Some(Style::KeyCaps), |choice| (choice.pick)())
+    CHOICE
+        .get()
+        .map_or(Some(Style::KeyCaps), |choice| (choice.pick)())
 }
 
 /// Use the same device selection as live icons for inline action labels.
@@ -140,7 +144,9 @@ fn log_choice(style: Option<Style>) {
     }
     match style {
         None => tracing::info!("prompts: the title loads the icon movie with its Xbox pictures"),
-        Some(Style::KeyCaps) => tracing::info!("prompts: the title loads the icon movie with key caps"),
+        Some(Style::KeyCaps) => {
+            tracing::info!("prompts: the title loads the icon movie with key caps")
+        }
         Some(Style::PlayStation) => {
             tracing::info!("prompts: the title loads the icon movie with PlayStation symbols");
         }
@@ -274,14 +280,19 @@ pub unsafe fn install(
     // Without the lookup hook, prompts follow the last device used only
     // from the icon movie's next load.
     let lookup = class_lookup as ClassLookup as usize;
-    let placed = image.code_address(offsets.class_lookup.0).map_err(|e| e.to_string()).and_then(|at| {
-        // SAFETY: the start of the lookup in the build the offsets belong
-        // to, whose first bytes are checked against the entry, which holds
-        // whole instructions with no relative operand; no title thread
-        // runs, per the caller.
-        unsafe { morfin_loader::detour(at, offsets.class_lookup_entry, &[], lookup, &CLASS_LOOKUP) }
+    let placed = image
+        .code_address(offsets.class_lookup.0)
+        .map_err(|e| e.to_string())
+        .and_then(|at| {
+            // SAFETY: the start of the lookup in the build the offsets belong
+            // to, whose first bytes are checked against the entry, which holds
+            // whole instructions with no relative operand; no title thread
+            // runs, per the caller.
+            unsafe {
+                morfin_loader::detour(at, offsets.class_lookup_entry, &[], lookup, &CLASS_LOOKUP)
+            }
             .map_err(|e| e.to_string())
-    });
+        });
     if let Err(error) = placed {
         tracing::warn!(%error, "prompts: icons on screen change look only when the icon movie loads again");
     }
@@ -501,18 +512,23 @@ fn combined(
     // movies. On a cache hit no font is opened and no movie is redrawn.
     let driving = driving.get_or_init(|| {
         let bound = super::DRIVING_KEYS.get()?;
-        if !looks.iter().any(|(style, _)| *style == Some(Style::KeyCaps)) {
+        if !looks
+            .iter()
+            .any(|(style, _)| *style == Some(Style::KeyCaps))
+        {
             return None;
         }
         let glyph = |character| fonts.get_or_init(Fonts::open).glyph(character);
         if super::CONTEXT_MOVIES.get().is_none()
             && let Ok(context) = super::context_caps(original, &glyph)
-            && let Ok(flight) = super::flight_caps(original, &glyph) {
+            && let Ok(flight) = super::flight_caps(original, &glyph)
+        {
             let _ = super::CONTEXT_MOVIES.set((context, flight));
         }
         super::draw_key_caps(original, &glyph, &|controls| {
             super::labels_for(Some(bound), controls)
-        }).ok()
+        })
+        .ok()
     });
     let (movie, exported) = match with_alternates(base_movie, looks, driving.as_deref()) {
         Ok(made) => made,
@@ -568,7 +584,10 @@ unsafe fn keep(memory: &InMemory) {
             looks.extend(redrawn.iter().map(|&(style, movie)| (Some(style), movie)));
             let driving = OnceCell::new();
             for &(base, base_movie) in &looks {
-                served.push((base, combined(original, base, base_movie, &looks, &driving, &fonts)));
+                served.push((
+                    base,
+                    combined(original, base, base_movie, &looks, &driving, &fonts),
+                ));
             }
         }
     }
@@ -731,26 +750,37 @@ fn redirected(name: &[u8]) -> Option<&'static [u8]> {
         if style == Some(Style::KeyCaps) && bits & (1 << i) != 0 {
             static REPORTED: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(0);
             if REPORTED.fetch_or(1 << i, Ordering::Relaxed) & (1 << i) == 0 {
-                tracing::info!(key = super::CONTEXT_KEYS[i].2, "prompts: live keyboard legend requested");
+                tracing::info!(
+                    key = super::CONTEXT_KEYS[i].2,
+                    "prompts: live keyboard legend requested"
+                );
             }
             return Some(LOOK_MARKERS[18]);
         }
-        if super::cap_number(name).is_none() { return Some(LOOK_MARKERS[look_index(style)]); }
+        if super::cap_number(name).is_none() {
+            return Some(LOOK_MARKERS[look_index(style)]);
+        }
     }
     if let Some(number) = super::cap_number(name) {
         let marker = match pick() {
-            Some(Style::KeyCaps) => super::KeyCapLayout(super::KEY_CAPS.load(Ordering::Relaxed)).marker(number),
+            Some(Style::KeyCaps) => {
+                super::KeyCapLayout(super::KEY_CAPS.load(Ordering::Relaxed)).marker(number)
+            }
             controller => look_index(controller),
         };
         return Some(LOOK_MARKERS[marker]);
     }
     name.strip_prefix(ICON_CLASS)?;
     let number = icon_number(name).filter(|&number| number < u64::BITS)?;
-    let exported = EXPORTED.iter().fold(0, |all, look| all | look.load(Ordering::Relaxed));
+    let exported = EXPORTED
+        .iter()
+        .fold(0, |all, look| all | look.load(Ordering::Relaxed));
     if exported & (1 << number) == 0 {
         return None;
     }
-    live_names().get(usize::try_from(number).ok()?).map(|name| &**name)
+    live_names()
+        .get(usize::try_from(number).ok()?)
+        .map(|name| &**name)
 }
 
 /// `ApplicationDomain.getDefinition` as it was.
@@ -784,9 +814,16 @@ unsafe fn holds_object(out: *const u32) -> bool {
 /// an icon class of the title's is looked up as the look picked now
 /// ([`redirected`]); the title's own name when that lookup does not answer
 /// with a class ([`holds_object`]), as for a movie we did not serve.
-unsafe extern "system" fn class_lookup(vm: usize, domain: usize, out: *mut u32, name: *const u8, len: u32) {
+unsafe extern "system" fn class_lookup(
+    vm: usize,
+    domain: usize,
+    out: *mut u32,
+    name: *const u8,
+    len: u32,
+) {
     // SAFETY: the function as it was, same signature.
-    let original: ClassLookup = unsafe { std::mem::transmute(CLASS_LOOKUP.load(Ordering::Acquire)) };
+    let original: ClassLookup =
+        unsafe { std::mem::transmute(CLASS_LOOKUP.load(Ordering::Acquire)) };
     let asked = (!out.is_null() && !name.is_null() && len > 0 && len <= 256)
         // SAFETY: the caller's string data, `len` bytes long, alive for the call.
         .then(|| unsafe { std::slice::from_raw_parts(name, len as usize) });
@@ -814,10 +851,9 @@ mod tests {
     use super::super::playstation::tests::title_like;
     use super::super::{ICON_CLASS, LIVE_PLATFORM, LOOK_MARKERS, LOOK_PROBE, Style, icon_class};
     use super::{
-        CLASS_LOOKUP, EXPORTED, VALUE_OBJECT, VALUE_OBJECT_OFFSET_WORDS, class_lookup, holds_object,
-        redirected,
-        CHOICE, Choice, InMemory, LARGEST_MOVIE_BYTES, Location, Request, TEXT_BUFFER_BYTES,
-        TITLE, Title, UiString, UiText, address_text, movie_address,
+        CHOICE, CLASS_LOOKUP, Choice, EXPORTED, InMemory, LARGEST_MOVIE_BYTES, Location, Request,
+        TEXT_BUFFER_BYTES, TITLE, Title, UiString, UiText, VALUE_OBJECT, VALUE_OBJECT_OFFSET_WORDS,
+        address_text, class_lookup, holds_object, movie_address, redirected,
     };
 
     /// A UI runtime string block: twelve bytes of header, then the text and
@@ -1045,7 +1081,10 @@ mod tests {
         let symbols = ask(3, &name, &two);
         assert_eq!(symbols.len(), 1);
         assert_ne!(symbols, served);
-        assert_eq!(InMemory::parse(&symbols[0]).unwrap().tag, "darner:our.movie");
+        assert_eq!(
+            InMemory::parse(&symbols[0]).unwrap().tag,
+            "darner:our.movie"
+        );
         // The title's own Xbox pictures are served as our copy too, so that
         // it carries every look's alternate classes.
         want(None);
@@ -1062,7 +1101,10 @@ mod tests {
         // is looked up as its live class, which shows the look picked now:
         // the probe the live icons ask each frame names that look's marker.
         let exported = EXPORTED.each_ref().map(|look| look.load(Ordering::Relaxed));
-        assert!(exported.iter().all(|&numbers| numbers != 0), "{exported:x?}");
+        assert!(
+            exported.iter().all(|&numbers| numbers != 0),
+            "{exported:x?}"
+        );
         let number = exported[1].trailing_zeros();
         let class = [ICON_CLASS, number.to_string().as_bytes()].concat();
         let live = icon_class(LIVE_PLATFORM, number);
@@ -1078,7 +1120,10 @@ mod tests {
         assert_eq!(redirected(b"rockstar.input_icons.InputIconV2"), None);
         let all = exported.iter().fold(0, |all, &look| all | look);
         let missing = (0..u64::BITS).find(|&n| all & (1 << n) == 0).unwrap();
-        assert_eq!(redirected(&[ICON_CLASS, missing.to_string().as_bytes()].concat()), None);
+        assert_eq!(
+            redirected(&[ICON_CLASS, missing.to_string().as_bytes()].concat()),
+            None
+        );
     }
 
     /// What the stand-in lookup answers for a name of ours.
@@ -1096,7 +1141,10 @@ mod tests {
         let mut words = [0u32; 8];
         words[0] = kind;
         let pointer = object.to_le_bytes();
-        for (word, bytes) in words[VALUE_OBJECT_OFFSET_WORDS..].iter_mut().zip(pointer.chunks(4)) {
+        for (word, bytes) in words[VALUE_OBJECT_OFFSET_WORDS..]
+            .iter_mut()
+            .zip(pointer.chunks(4))
+        {
             *word = u32::from_le_bytes(bytes.try_into().unwrap());
         }
         words
@@ -1105,7 +1153,13 @@ mod tests {
     /// Stands in for the title's lookup: the title's own names are found;
     /// a name of ours gets [`ALTERNATE_ANSWER`] (0 found, 1 a null object,
     /// 2 a value of another kind).
-    unsafe extern "system" fn stand_in(_vm: usize, _domain: usize, out: *mut u32, name: *const u8, len: u32) {
+    unsafe extern "system" fn stand_in(
+        _vm: usize,
+        _domain: usize,
+        out: *mut u32,
+        name: *const u8,
+        len: u32,
+    ) {
         // SAFETY: the name the hook passes, `len` bytes long.
         let name = unsafe { std::slice::from_raw_parts(name, len as usize) }.to_vec();
         let ours = LOOK_MARKERS.contains(&&*name);
@@ -1132,7 +1186,11 @@ mod tests {
             }
             usize::from_le_bytes(pointer)
         };
-        for (answer, expected, calls) in [(0, OUR_CLASS, 1), (1, TITLES_CLASS, 2), (2, TITLES_CLASS, 2)] {
+        for (answer, expected, calls) in [
+            (0, OUR_CLASS, 1),
+            (1, TITLES_CLASS, 2),
+            (2, TITLES_CLASS, 2),
+        ] {
             ALTERNATE_ANSWER.store(answer, Ordering::Relaxed);
             ASKED.lock().unwrap().clear();
             let mut out = [0u32; 8];

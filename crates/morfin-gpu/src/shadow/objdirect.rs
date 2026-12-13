@@ -50,7 +50,11 @@ pub(super) struct Direct {
 
 impl Direct {
     pub(super) fn new(map: *mut u8) -> Direct {
-        Direct { map: map as usize, marks: [AtomicU64::new(0), AtomicU64::new(0)], lock: Mutex::new(()) }
+        Direct {
+            map: map as usize,
+            marks: [AtomicU64::new(0), AtomicU64::new(0)],
+            lock: Mutex::new(()),
+        }
     }
 }
 
@@ -83,7 +87,9 @@ pub(super) fn taken(shadow: &Shadow, number: u64) {
 /// memory's bytes written into the copy: true. False (nothing done): the
 /// caller queues the upload as before.
 pub(super) fn written(shadow: &Arc<Shadow>) -> bool {
-    let (Some(d), Some(object)) = (&shadow.object_direct, &shadow.uploaded) else { return false };
+    let (Some(d), Some(object)) = (&shadow.object_direct, &shadow.uploaded) else {
+        return false;
+    };
     let len = shadow.len as usize;
     let sends = OWNED_SENDS.lock().unwrap_or_else(|e| e.into_inner());
     let (finished, cut) = (crate::host::finished(), crate::heapfeed::direct_cut());
@@ -95,7 +101,12 @@ pub(super) fn written(shadow: &Arc<Shadow>) -> bool {
         COUNTS[3].fetch_add(len as u64, Relaxed);
         return false;
     }
-    if !crate::heapfeed::direct_may_write(d.marks[0].load(Relaxed), d.marks[1].load(Relaxed), finished, cut) {
+    if !crate::heapfeed::direct_may_write(
+        d.marks[0].load(Relaxed),
+        d.marks[1].load(Relaxed),
+        finished,
+        cut,
+    ) {
         drop(sends);
         COUNTS[2].fetch_add(1, Relaxed);
         COUNTS[3].fetch_add(len as u64, Relaxed);
@@ -182,11 +193,15 @@ pub(crate) mod check {
                 return;
             }
             let from = NEXT.fetch_add(EACH as u64, Relaxed) as usize;
-            (0..EACH.min(copies.len())).filter_map(|k| copies[(from + k) % copies.len()].1.upgrade()).collect()
+            (0..EACH.min(copies.len()))
+                .filter_map(|k| copies[(from + k) % copies.len()].1.upgrade())
+                .collect()
         };
         let finished = crate::host::finished();
         for copy in picked {
-            let (Some(object), Some(d)) = (&copy.uploaded, &copy.object_direct) else { continue };
+            let (Some(object), Some(d)) = (&copy.uploaded, &copy.object_direct) else {
+                continue;
+            };
             let pending = d.marks[0].load(Relaxed) > finished;
             // Under its lock, so a close writing in place meanwhile is
             // ordered against this look: the guards it decided by still hold.
@@ -227,6 +242,10 @@ pub(crate) fn line(frames: f64) {
         c[1] as f64 / 1e6 / frames,
         c[2] as f64 / frames,
         c[3] as f64 / 1e6 / frames,
-        if all == 0 { 0.0 } else { 100.0 * c[0] as f64 / all as f64 },
+        if all == 0 {
+            0.0
+        } else {
+            100.0 * c[0] as f64 / all as f64
+        },
     );
 }

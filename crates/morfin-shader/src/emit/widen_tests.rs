@@ -4,7 +4,9 @@
 //! barrier in the skipped region.
 
 use super::{HostShader, ShaderError};
-use crate::native::{ComputeIo, HwStage, NativeProgram, ResourceType, RootParam, RootType, StageIo, UsedResource};
+use crate::native::{
+    ComputeIo, HwStage, NativeProgram, ResourceType, RootParam, RootType, StageIo, UsedResource,
+};
 use crate::{io, ir, resource, structure};
 
 const S_ENDPGM: u32 = 0xBF81_0000;
@@ -29,7 +31,11 @@ const fn s_load_dwordx4(dst: u32, base: u32) -> [u32; 2] {
 /// `s_cselect_b32 s23, 1, 0` after the join, EXEC restored, and `v0 = s23`. `barrier`: an
 /// `s_barrier` in the region after the `s_and`.
 fn scc_after_skip(wave64: bool, barrier: bool) -> Vec<u32> {
-    let (saveexec, and, or) = if wave64 { (0x24, 0x0F, 0x11) } else { (0x3C, 0x0E, 0x10) };
+    let (saveexec, and, or) = if wave64 {
+        (0x24, 0x0F, 0x11)
+    } else {
+        (0x3C, 0x0E, 0x10)
+    };
     let mut body = vec![
         // v_cmp_eq_u32 vcc, 0, v0
         0x7C00_0000 | 0xC2 << 17 | 128,
@@ -70,8 +76,22 @@ fn emitted(body: &[u32], threads: u32, wave64: bool) -> Result<HostShader, Shade
         wave64,
         vgprs: 8,
         layout: vec![
-            RootParam { root: RootType::Constants, table_offset_dwords: 0, sgprs: 4, base_register: 0, user_data: 0, slot: 0 },
-            RootParam { root: RootType::Table, table_offset_dwords: 0, sgprs: 1, base_register: 0, user_data: 4, slot: 1 },
+            RootParam {
+                root: RootType::Constants,
+                table_offset_dwords: 0,
+                sgprs: 4,
+                base_register: 0,
+                user_data: 0,
+                slot: 0,
+            },
+            RootParam {
+                root: RootType::Table,
+                table_offset_dwords: 0,
+                sgprs: 1,
+                base_register: 0,
+                user_data: 4,
+                slot: 1,
+            },
         ],
         used: vec![UsedResource {
             kind: ResourceType::Uav,
@@ -83,16 +103,28 @@ fn emitted(body: &[u32], threads: u32, wave64: bool) -> Result<HostShader, Shade
             user_data: 4,
             slot: 1,
         }],
-        io: StageIo::Cs(ComputeIo { rsrc2: 5 << 1, threads: [threads, 1, 1] }),
+        io: StageIo::Cs(ComputeIo {
+            rsrc2: 5 << 1,
+            threads: [threads, 1, 1],
+        }),
         code: words.iter().flat_map(|w| w.to_le_bytes()).collect(),
     };
     let p = ir::build(&native.code, native.wave64, native.vgprs).expect("ir::build");
     let st = structure::structure(&p).expect("structure");
-    let res = resource::track(&p, &native.layout, native.stage, Some(&st)).expect("resource::track");
+    let res =
+        resource::track(&p, &native.layout, native.stage, Some(&st)).expect("resource::track");
     let io = io::raise(&p, &native).expect("io::raise");
-    let c = crate::dxbc::Container { digest: [0; 16], version: (0, 0), size: 0, parts: Vec::new(), raw: &[] };
+    let c = crate::dxbc::Container {
+        digest: [0; 16],
+        version: (0, 0),
+        size: 0,
+        parts: Vec::new(),
+        raw: &[],
+    };
     let shader = super::emit(&c, &native, &p, &st, &io, &res)?;
-    if let Ok(mut v) = super::validator::Validator::load(super::validator::Validator::default_path().as_deref()) {
+    if let Ok(mut v) =
+        super::validator::Validator::load(super::validator::Validator::default_path().as_deref())
+    {
         let mut copy = shader.dxil.clone();
         v.validate(&mut copy).expect("DXIL validation failed");
     }
@@ -109,11 +141,17 @@ fn the_test_program_joins_an_scc_of_a_mask_operation() {
         words.extend_from_slice(&s_load_dwordx4(8, 4));
         words.extend_from_slice(&body);
         words.push(S_ENDPGM);
-        words.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>()
+        words
+            .iter()
+            .flat_map(|w| w.to_le_bytes())
+            .collect::<Vec<u8>>()
     };
     let p = ir::build(&p, false, 8).expect("ir::build");
     let st = structure::structure(&p).expect("structure");
-    assert!(!st.scc_some.is_empty(), "no SCC of a mask operation in the test program");
+    assert!(
+        !st.scc_some.is_empty(),
+        "no SCC of a mask operation in the test program"
+    );
 }
 
 /// In a group of one console wave the retry takes the skip wave-wide and the program
@@ -124,7 +162,11 @@ fn an_scc_join_in_a_group_of_one_wave_is_taken_wave_wide() {
     for (threads, wave64) in [(32, false), (64, true)] {
         for barrier in [false, true] {
             let r = emitted(&scc_after_skip(wave64, barrier), threads, wave64);
-            assert!(r.is_ok(), "{threads} threads, wave64 {wave64}, barrier {barrier}: {:?}", r.err());
+            assert!(
+                r.is_ok(),
+                "{threads} threads, wave64 {wave64}, barrier {barrier}: {:?}",
+                r.err()
+            );
         }
     }
 }
@@ -135,7 +177,11 @@ fn an_scc_join_in_a_group_of_one_wave_is_taken_wave_wide() {
 fn an_scc_join_in_a_group_of_several_waves_without_a_barrier_is_taken_wave_wide() {
     for (threads, wave64) in [(128, false), (128, true)] {
         let r = emitted(&scc_after_skip(wave64, false), threads, wave64);
-        assert!(r.is_ok(), "{threads} threads, wave64 {wave64}: {:?}", r.err());
+        assert!(
+            r.is_ok(),
+            "{threads} threads, wave64 {wave64}: {:?}",
+            r.err()
+        );
     }
 }
 
@@ -147,7 +193,11 @@ fn an_scc_join_before_a_group_barrier_in_several_waves_is_taken_wave_wide() {
         let mut body = scc_after_skip(wave64, false);
         body.push(S_BARRIER);
         let r = emitted(&body, threads, wave64);
-        assert!(r.is_ok(), "{threads} threads, wave64 {wave64}: {:?}", r.err());
+        assert!(
+            r.is_ok(),
+            "{threads} threads, wave64 {wave64}: {:?}",
+            r.err()
+        );
     }
 }
 
@@ -161,7 +211,10 @@ fn an_scc_join_around_a_group_barrier_in_several_waves_is_refused_not_widened() 
         let r = emitted(&scc_after_skip(wave64, true), threads, wave64);
         match r {
             Err(ShaderError::Unsupported { .. }) => {}
-            other => panic!("{threads} threads, wave64 {wave64}: {:?}", other.map(|_| "translated")),
+            other => panic!(
+                "{threads} threads, wave64 {wave64}: {:?}",
+                other.map(|_| "translated")
+            ),
         }
     }
 }
@@ -173,7 +226,10 @@ fn local_shadow_tiles_use_wave_wide_with_the_trace_lds_guard() {
     use super::by_hash::Rule;
     let whole: &[(u64, Rule)] = include!("by_hash/whole.rs");
     let idle: &[u64] = include!("by_hash/idle_lds_reads.rs");
-    for (hash, guard) in [(0x2620_6188_6907_2a85, false), (0xeb9a_057a_81d1_8c42, true)] {
+    for (hash, guard) in [
+        (0x2620_6188_6907_2a85, false),
+        (0xeb9a_057a_81d1_8c42, true),
+    ] {
         let rule = whole.iter().find(|e| e.0 == hash).map(|e| e.1);
         assert_eq!(rule, Some(Rule::WaveWide), "{hash:016x}");
         assert_eq!(idle.contains(&hash), guard, "{hash:016x}");
@@ -189,7 +245,12 @@ fn reflection_prepasses_keep_wave_exchange_and_guard_idle_reads() {
         let matches: Vec<_> = whole.iter().filter(|e| e.0 == hash).map(|e| e.1).collect();
         assert_eq!(matches, [Rule::WaveWide]);
     }
-    for hash in [0x7168_dd78_1ca7_efb9, 0xd2b1_69b8_2f67_ec5b, 0x3499_2f2b_65a7_89a5, 0x6735_3810_417f_6c19] {
+    for hash in [
+        0x7168_dd78_1ca7_efb9,
+        0xd2b1_69b8_2f67_ec5b,
+        0x3499_2f2b_65a7_89a5,
+        0x6735_3810_417f_6c19,
+    ] {
         assert_eq!(idle.iter().filter(|&&v| v == hash).count(), 1);
     }
 }

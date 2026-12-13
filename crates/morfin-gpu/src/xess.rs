@@ -127,7 +127,8 @@ const FFX_ERROR: u32 = 1;
 
 type GetVersion = unsafe extern "C" fn(*mut Version) -> i32;
 type CreateContext = unsafe extern "C" fn(device: *mut c_void, context: *mut Handle) -> i32;
-type BuildPipelines = unsafe extern "C" fn(Handle, library: *mut c_void, blocking: bool, flags: u32) -> i32;
+type BuildPipelines =
+    unsafe extern "C" fn(Handle, library: *mut c_void, blocking: bool, flags: u32) -> i32;
 type Init = unsafe extern "C" fn(Handle, *const InitParams) -> i32;
 type Execute = unsafe extern "C" fn(Handle, list: *mut c_void, *const ExecuteParams) -> i32;
 type DestroyContext = unsafe extern "C" fn(Handle) -> i32;
@@ -155,7 +156,11 @@ static VERSION: OnceLock<String> = OnceLock::new();
 
 /// The version of the runtime [`prepare`] loaded, where it is ready.
 pub fn version() -> Option<String> {
-    if ready() { VERSION.get().cloned() } else { None }
+    if ready() {
+        VERSION.get().cloned()
+    } else {
+        None
+    }
 }
 
 /// Since the start: contexts made, refused, released; since the last
@@ -174,10 +179,18 @@ const LIBRARY: &str = "libxess.dll";
 /// the first of `xess\` beside `morfin.exe` and `morfin.exe`'s own folder that
 /// holds one.
 fn library_path() -> Result<String, String> {
-    if let Some(folder) = std::env::var("MORFIN_XESS_PATH").ok().filter(|p| !p.trim().is_empty()) {
-        return Ok(format!(r"{}\{LIBRARY}", folder.trim_end_matches(['\\', '/'])));
+    if let Some(folder) = std::env::var("MORFIN_XESS_PATH")
+        .ok()
+        .filter(|p| !p.trim().is_empty())
+    {
+        return Ok(format!(
+            r"{}\{LIBRARY}",
+            folder.trim_end_matches(['\\', '/'])
+        ));
     }
-    let program = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()));
+    let program = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.to_path_buf()));
     [program.as_ref().map(|p| p.join("xess")), program]
         .into_iter()
         .flatten()
@@ -226,12 +239,20 @@ pub fn loaded() -> bool {
 }
 
 fn load() -> Result<String, String> {
-    use windows_sys::Win32::System::LibraryLoader::{LOAD_WITH_ALTERED_SEARCH_PATH, LoadLibraryExW};
+    use windows_sys::Win32::System::LibraryLoader::{
+        LOAD_WITH_ALTERED_SEARCH_PATH, LoadLibraryExW,
+    };
     let host = crate::host::host().ok_or("no host D3D12 device")?;
     let path = library_path()?;
     let w = wide(&path);
     // SAFETY: a terminated path.
-    let module = unsafe { LoadLibraryExW(w.as_ptr(), std::ptr::null_mut(), LOAD_WITH_ALTERED_SEARCH_PATH) };
+    let module = unsafe {
+        LoadLibraryExW(
+            w.as_ptr(),
+            std::ptr::null_mut(),
+            LOAD_WITH_ALTERED_SEARCH_PATH,
+        )
+    };
     if module.is_null() {
         return Err(format!("{LIBRARY} at {path} did not load"));
     }
@@ -241,14 +262,32 @@ fn load() -> Result<String, String> {
     // `xess_d3d12.h`).
     let api = unsafe {
         Api {
-            create: std::mem::transmute::<usize, CreateContext>(export(module, c"xessD3D12CreateContext")?),
-            build: std::mem::transmute::<usize, BuildPipelines>(export(module, c"xessD3D12BuildPipelines")?),
+            create: std::mem::transmute::<usize, CreateContext>(export(
+                module,
+                c"xessD3D12CreateContext",
+            )?),
+            build: std::mem::transmute::<usize, BuildPipelines>(export(
+                module,
+                c"xessD3D12BuildPipelines",
+            )?),
             init: std::mem::transmute::<usize, Init>(export(module, c"xessD3D12Init")?),
             execute: std::mem::transmute::<usize, Execute>(export(module, c"xessD3D12Execute")?),
-            destroy: std::mem::transmute::<usize, DestroyContext>(export(module, c"xessDestroyContext")?),
-            velocity_scale: std::mem::transmute::<usize, SetPair>(export(module, c"xessSetVelocityScale")?),
-            exposure_multiplier: std::mem::transmute::<usize, SetOne>(export(module, c"xessSetExposureMultiplier")?),
-            logging: std::mem::transmute::<usize, SetLogging>(export(module, c"xessSetLoggingCallback")?),
+            destroy: std::mem::transmute::<usize, DestroyContext>(export(
+                module,
+                c"xessDestroyContext",
+            )?),
+            velocity_scale: std::mem::transmute::<usize, SetPair>(export(
+                module,
+                c"xessSetVelocityScale",
+            )?),
+            exposure_multiplier: std::mem::transmute::<usize, SetOne>(export(
+                module,
+                c"xessSetExposureMultiplier",
+            )?),
+            logging: std::mem::transmute::<usize, SetLogging>(export(
+                module,
+                c"xessSetLoggingCallback",
+            )?),
         }
     };
     let mut version = Version::default();
@@ -265,7 +304,10 @@ fn load() -> Result<String, String> {
     // SAFETY: the host device and an out pointer.
     let result = unsafe { (api.create)(host.device.as_raw(), &mut probe) };
     if result < SUCCESS || probe.is_null() {
-        return Err(format!("XeSS {version} at {path} takes no context on this card ({})", result_name(result)));
+        return Err(format!(
+            "XeSS {version} at {path} takes no context on this card ({})",
+            result_name(result)
+        ));
     }
     // SAFETY: the context just made.
     unsafe { (api.destroy)(probe) };
@@ -404,12 +446,21 @@ pub(crate) fn create(desc: *const u8) -> (Context, u32) {
     let flags = read(0x10);
     let max_render = [read(0x14), read(0x18)];
     let output = [read(0x1C), read(0x20)];
-    let ratio = (output[0] as f32 / max_render[0].max(1) as f32).max(output[1] as f32 / max_render[1].max(1) as f32);
+    let ratio = (output[0] as f32 / max_render[0].max(1) as f32)
+        .max(output[1] as f32 / max_render[1].max(1) as f32);
     let (quality, quality_name) = preset(ratio);
-    let mut ctx = Context { runtime: None, flags, max_render, output, quality };
+    let mut ctx = Context {
+        runtime: None,
+        flags,
+        max_render,
+        output,
+        quality,
+    };
     let refused = |why: String| {
         REFUSED.fetch_add(1, Relaxed);
-        tracing::error!("XeSS: the title's upscaler context was not made: {why}; its dispatches record nothing");
+        tracing::error!(
+            "XeSS: the title's upscaler context was not made: {why}; its dispatches record nothing"
+        );
     };
     let (Some(api), Some(host)) = (API.get(), crate::host::host()) else {
         refused("no XeSS runtime or host device".to_owned());
@@ -424,7 +475,10 @@ pub(crate) fn create(desc: *const u8) -> (Context, u32) {
     }
     // SAFETY: the context just made; a callback that lives for the program.
     unsafe { (api.logging)(handle, 2, Some(log)) };
-    let runtime = Arc::new(Runtime { handle, state: Mutex::new(State::default()) });
+    let runtime = Arc::new(Runtime {
+        handle,
+        state: Mutex::new(State::default()),
+    });
     CREATED.fetch_add(1, Relaxed);
     // The pipelines for the flags the first dispatch most likely asks (no
     // exposure texture where the title asks for auto exposure), built
@@ -494,7 +548,8 @@ pub(crate) fn dispatch(
         SKIPPED.fetch_add(1, Relaxed);
         return Err(());
     };
-    if d.upscale != ctx.output || d.render[0] > ctx.max_render[0] || d.render[1] > ctx.max_render[1] {
+    if d.upscale != ctx.output || d.render[0] > ctx.max_render[0] || d.render[1] > ctx.max_render[1]
+    {
         SKIPPED.fetch_add(1, Relaxed);
         static SAID: AtomicBool = AtomicBool::new(false);
         if !SAID.swap(true, Relaxed) {
@@ -575,22 +630,37 @@ pub(crate) fn dispatch(
         }
     };
     let scale = [
-        if d.vectors_scale[0] == 0.0 { 1.0 } else { d.vectors_scale[0] },
-        if d.vectors_scale[1] == 0.0 { 1.0 } else { d.vectors_scale[1] },
+        if d.vectors_scale[0] == 0.0 {
+            1.0
+        } else {
+            d.vectors_scale[0]
+        },
+        if d.vectors_scale[1] == 0.0 {
+            1.0
+        } else {
+            d.vectors_scale[1]
+        },
     ];
     if s.velocity_scale != scale {
         // SAFETY: an initialised context.
         unsafe { (api.velocity_scale)(runtime.handle, scale[0], scale[1]) };
         s.velocity_scale = scale;
     }
-    let multiplier =
-        if d.pre_exposure.is_finite() && d.pre_exposure > 0.0 { 1.0 / d.pre_exposure } else { 1.0 };
+    let multiplier = if d.pre_exposure.is_finite() && d.pre_exposure > 0.0 {
+        1.0 / d.pre_exposure
+    } else {
+        1.0
+    };
     if s.exposure_multiplier != multiplier {
         // SAFETY: an initialised context.
         unsafe { (api.exposure_multiplier)(runtime.handle, multiplier) };
         s.exposure_multiplier = multiplier;
     }
-    let jitter = if negate_jitter() { [-d.jitter[0], -d.jitter[1]] } else { d.jitter };
+    let jitter = if negate_jitter() {
+        [-d.jitter[0], -d.jitter[1]]
+    } else {
+        d.jitter
+    };
     let exposure_texture = if flags & EXPOSURE_SCALE_TEXTURE != 0 {
         match exposure {
             Some(e) => e.as_raw(),
@@ -642,7 +712,11 @@ pub(crate) fn dispatch(
         once_failed("executing", result);
         return Err(());
     }
-    runtime.state.lock().unwrap_or_else(|e| e.into_inner()).evaluated = true;
+    runtime
+        .state
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .evaluated = true;
     EVALUATED.fetch_add(1, Relaxed);
     Ok(())
 }
@@ -679,8 +753,14 @@ mod tests {
     #[test]
     fn flags_follow_the_title() {
         // The title's 0x29: HDR, inverted depth, auto exposure.
-        assert_eq!(init_flags(0x29, false), INVERTED_DEPTH | ENABLE_AUTOEXPOSURE);
+        assert_eq!(
+            init_flags(0x29, false),
+            INVERTED_DEPTH | ENABLE_AUTOEXPOSURE
+        );
         assert_eq!(init_flags(0x29, true), INVERTED_DEPTH | ENABLE_AUTOEXPOSURE);
-        assert_eq!(init_flags(FFX_DEPTH_INVERTED, true), LDR_INPUT_COLOR | INVERTED_DEPTH | EXPOSURE_SCALE_TEXTURE);
+        assert_eq!(
+            init_flags(FFX_DEPTH_INVERTED, true),
+            LDR_INPUT_COLOR | INVERTED_DEPTH | EXPOSURE_SCALE_TEXTURE
+        );
     }
 }

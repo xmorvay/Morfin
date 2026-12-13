@@ -35,16 +35,18 @@ pub fn timing_probe() {
     if !tracing::enabled!(tracing::Level::TRACE) {
         return;
     }
-    let _ = std::thread::Builder::new().name("morfin timing probe".into()).spawn(|| {
-        loop {
-            std::thread::sleep(std::time::Duration::from_secs(1));
-            let at = Instant::now();
-            // SAFETY: plain wait.
-            unsafe { windows_sys::Win32::System::Threading::Sleep(1) };
-            let ms = at.elapsed().as_secs_f32() * 1000.0;
-            tracing::trace!(ms, "Sleep(1): took");
-        }
-    });
+    let _ = std::thread::Builder::new()
+        .name("morfin timing probe".into())
+        .spawn(|| {
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                let at = Instant::now();
+                // SAFETY: plain wait.
+                unsafe { windows_sys::Win32::System::Threading::Sleep(1) };
+                let ms = at.elapsed().as_secs_f32() * 1000.0;
+                tracing::trace!(ms, "Sleep(1): took");
+            }
+        });
 }
 
 const E_FAIL: HRESULT = 0x8000_4005_u32 as i32;
@@ -295,8 +297,15 @@ pub extern "system" fn AcpHalAllocateShapeContexts(contexts: *mut ShapeContexts)
     *allocated = Some(arrays.map(|p| p as usize));
     let mut xma = XMA.write().unwrap_or_else(|e| e.into_inner());
     xma.array = arrays[4] as usize;
-    xma.slots = (0..counts[4]).map(|_| Slot { voice: Mutex::new(None), ring: Mutex::new(Taken::default()) }).collect();
-    *lock(&BUFFERS) = (0..counts[4]).map(|_| new_buffers(tuning().lead_ms)).collect();
+    xma.slots = (0..counts[4])
+        .map(|_| Slot {
+            voice: Mutex::new(None),
+            ring: Mutex::new(Taken::default()),
+        })
+        .collect();
+    *lock(&BUFFERS) = (0..counts[4])
+        .map(|_| new_buffers(tuning().lead_ms))
+        .collect();
     S_OK
 }
 
@@ -390,7 +399,12 @@ fn tuning() -> &'static Tuning {
                 value => match value.parse::<u32>() {
                     Ok(ms) => ms.min(max),
                     Err(_) => {
-                        tracing::warn!(name, value, default, "XMA: invalid duration, using the default");
+                        tracing::warn!(
+                            name,
+                            value,
+                            default,
+                            "XMA: invalid duration, using the default"
+                        );
                         default
                     }
                 },
@@ -412,17 +426,20 @@ fn raise_for_audio() {
     };
 
     // SAFETY: the pseudo-handle refers to the calling thread.
-    let critical = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL) != 0 };
-    let mmcss = crate::host::function("avrt.dll", "AvSetMmThreadCharacteristicsW").is_some_and(|address| {
-        type SetCharacteristics = unsafe extern "system" fn(*const u16, *mut u32) -> *mut c_void;
-        // SAFETY: the resolved System32 export has this signature. The class
-        // name is NUL-terminated and the registration lasts for this thread.
-        unsafe {
-            let set: SetCharacteristics = std::mem::transmute(address);
-            let mut index = 0;
-            !set(windows_sys::w!("Pro Audio"), &mut index).is_null()
-        }
-    });
+    let critical =
+        unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL) != 0 };
+    let mmcss =
+        crate::host::function("avrt.dll", "AvSetMmThreadCharacteristicsW").is_some_and(|address| {
+            type SetCharacteristics =
+                unsafe extern "system" fn(*const u16, *mut u32) -> *mut c_void;
+            // SAFETY: the resolved System32 export has this signature. The class
+            // name is NUL-terminated and the registration lasts for this thread.
+            unsafe {
+                let set: SetCharacteristics = std::mem::transmute(address);
+                let mut index = 0;
+                !set(windows_sys::w!("Pro Audio"), &mut index).is_null()
+            }
+        });
     tracing::info!(critical, mmcss, "XMA decoder thread priority");
 }
 
@@ -582,8 +599,10 @@ mod count {
     /// The report's line (`morfin_gpu::on_report`); none while no context is
     /// enabled and no command came.
     pub(super) fn report() {
-        let [enables, disables, reads, drained, wait, pass, rest] =
-            [&ENABLES, &DISABLES, &READS, &DRAINED, &WAIT_US, &PASS_US, &REST_US].map(|n| n.swap(0, Relaxed));
+        let [enables, disables, reads, drained, wait, pass, rest] = [
+            &ENABLES, &DISABLES, &READS, &DRAINED, &WAIT_US, &PASS_US, &REST_US,
+        ]
+        .map(|n| n.swap(0, Relaxed));
         let active: u64 = ACTIVE.iter().map(|slots| slots.load(Relaxed)).sum();
         if active + enables + disables + reads == 0 {
             return;
@@ -749,7 +768,10 @@ impl Xma {
         {
             count::READS.fetch_add(1, Ordering::Relaxed);
             // Empty (writable, and the write block at the read block) before the input ran out.
-            if context.field(1, 31, 1) == 1 && context.field(0, 27, 5) % size == read && context.field(2, 31, 1) == 0 {
+            if context.field(1, 31, 1) == 1
+                && context.field(0, 27, 5) % size == read
+                && context.field(2, 31, 1) == 0
+            {
                 count::DRAINED.fetch_add(1, Ordering::Relaxed);
             }
         }
@@ -764,7 +786,11 @@ impl Xma {
     fn pump_partition(&self, busy: &mut Vec<u32>, worker: usize, workers: usize) -> u32 {
         let start = Instant::now();
         busy.clear();
-        busy.extend((worker..self.slots.len()).step_by(workers).map(|index| index as u32));
+        busy.extend(
+            (worker..self.slots.len())
+                .step_by(workers)
+                .map(|index| index as u32),
+        );
         let mut active = 0;
         let mut first = true;
         let tuning = tuning();
@@ -801,7 +827,13 @@ impl Xma {
 }
 
 /// Decodes ahead and writes one block when the ring has room.
-fn step_tuned(index: u32, context: Context, voice: &mut Voice, ring: &Mutex<Taken>, tuning: &Tuning) -> bool {
+fn step_tuned(
+    index: u32,
+    context: Context,
+    voice: &mut Voice,
+    ring: &Mutex<Taken>,
+    tuning: &Tuning,
+) -> bool {
     if context.field(0, 22, 5) == 0 {
         return false;
     }
@@ -812,7 +844,8 @@ fn step_tuned(index: u32, context: Context, voice: &mut Voice, ring: &Mutex<Take
     if voice.ended
         && voice.pcm.is_empty()
         && !t.stall_said
-        && t.ended_ms.is_some_and(|ended| t.since.elapsed().as_millis() > ended + 1000)
+        && t.ended_ms
+            .is_some_and(|ended| t.since.elapsed().as_millis() > ended + 1000)
     {
         t.stall_said = true;
         tracing::debug!(
@@ -829,7 +862,8 @@ fn step_tuned(index: u32, context: Context, voice: &mut Voice, ring: &Mutex<Take
     }
     let mut busy = false;
     if tuning.lead_ms != 0 {
-        let want = context.sample_rate() as usize * tuning.lead_ms as usize / 1000 * context.channels();
+        let want =
+            context.sample_rate() as usize * tuning.lead_ms as usize / 1000 * context.channels();
         for _ in 0..2 {
             if voice.pcm.len() >= want || !decode(context, voice, tuning) {
                 break;
@@ -978,14 +1012,18 @@ fn decode(context: Context, voice: &mut Voice, tuning: &Tuning) -> bool {
         at = 32 + xma::packet(data, 0).map_or(0, |p| p.first_frame_bit as usize);
         voice.frame_cursor = xma::PacketCursor::default();
     }
-    let Some(frame) = xma::read_frame_into_with_cursor(data, at, &mut voice.encoded, &mut voice.frame_cursor) else {
+    let Some(frame) =
+        xma::read_frame_into_with_cursor(data, at, &mut voice.encoded, &mut voice.frame_cursor)
+    else {
         // This input is used up. A refill of the same slot starts from its first packet.
         voice.frame_cursor = xma::PacketCursor::default();
         context.set_field(0, 20 + current, 1, 0);
         context.set_field(2, 0, 26, 0);
         return true;
     };
-    let decoder = voice.decoder.get_or_insert_with(|| xma::Decoder::new(channels, context.sample_rate()));
+    let decoder = voice
+        .decoder
+        .get_or_insert_with(|| xma::Decoder::new(channels, context.sample_rate()));
     let pcm = &mut voice.frame;
     pcm.clear();
     voice.trace.frames += 1;
@@ -1065,13 +1103,16 @@ fn wake_decoder_slot(index: u32) {
                         std::thread::park_timeout(Duration::from_millis(2));
                         #[cfg(feature = "diagnostics")]
                         if _active > 0 {
-                            count::REST_US.fetch_max(rested.elapsed().as_micros() as u64, Ordering::Relaxed);
+                            count::REST_US
+                                .fetch_max(rested.elapsed().as_micros() as u64, Ordering::Relaxed);
                         }
                     }
                 });
             match spawned {
                 Ok(handle) => threads.push(handle.thread().clone()),
-                Err(error) => tracing::warn!(attempt, %error, "XMA decoder: worker failed to spawn"),
+                Err(error) => {
+                    tracing::warn!(attempt, %error, "XMA decoder: worker failed to spawn")
+                }
             }
         }
         threads
@@ -1154,7 +1195,11 @@ impl State {
         }
         if self.messages.len() >= self.capacity {
             self.dropped = self.dropped.saturating_add(1);
-            tracing::trace!(kind, dropped = self.dropped, "audio coprocessor: message dropped");
+            tracing::trace!(
+                kind,
+                dropped = self.dropped,
+                "audio coprocessor: message dropped"
+            );
             return;
         }
         let mut message = Message {

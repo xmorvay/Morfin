@@ -38,12 +38,22 @@ pub struct Started {
     pub ini: PathBuf,
 }
 
-fn resolve_options(custom: Option<(u32, u32)>, ini: impl FnOnce() -> options::Options) -> options::Options {
+fn resolve_options(
+    custom: Option<(u32, u32)>,
+    ini: impl FnOnce() -> options::Options,
+) -> options::Options {
     if let Some(res) = custom {
-        return options::Options { res: Some(res), hosted: true, ..Default::default() };
+        return options::Options {
+            res: Some(res),
+            hosted: true,
+            ..Default::default()
+        };
     }
     let o = ini();
-    options::Options { hosted: patches::host_covers(&o), ..o }
+    options::Options {
+        hosted: patches::host_covers(&o),
+        ..o
+    }
 }
 
 /// Reads `uw-options.ini` in `dir` (created there on first start) and starts
@@ -89,7 +99,13 @@ pub fn start_at(dir: PathBuf, game_dir: Option<PathBuf>, custom: Option<(u32, u3
             .spawn(move || window::borderless_watcher(mode, res))
             .ok();
     }
-    Started { res: o.res, ui, hosted: o.hosted, patching, ini: dir.join("uw-options.ini") }
+    Started {
+        res: o.res,
+        ui,
+        hosted: o.hosted,
+        patching,
+        ini: dir.join("uw-options.ini"),
+    }
 }
 
 /// MORFIN: whether the patches [`start_at`] asked for are in the game, for
@@ -153,7 +169,10 @@ mod tests {
         let mut called = false;
         let resolved = resolve_options(Some((2560, 1600)), || {
             called = true;
-            options::Options { res: Some((3440, 1440)), ..Default::default() }
+            options::Options {
+                res: Some((3440, 1440)),
+                ..Default::default()
+            }
         });
         assert!(!called);
         assert!(resolved.hosted);

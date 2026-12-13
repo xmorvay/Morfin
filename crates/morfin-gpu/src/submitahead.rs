@@ -89,7 +89,11 @@ struct Line {
     done: u64,
 }
 
-static LINE: Mutex<Line> = Mutex::new(Line { queue: VecDeque::new(), pushed: 0, done: 0 });
+static LINE: Mutex<Line> = Mutex::new(Line {
+    queue: VecDeque::new(),
+    pushed: 0,
+    done: 0,
+});
 /// Signalled when work is pushed to [`LINE`].
 static GIVEN: Condvar = Condvar::new();
 /// Signalled when the worker completes work (wakes drains and full-queue waiters).
@@ -218,7 +222,10 @@ fn wait_all(why: Drain) {
     }
     drop(line);
     add(DRAINS + 2 * why as usize, 1);
-    add(DRAINS + 2 * why as usize + 1, began.elapsed().as_micros() as u64);
+    add(
+        DRAINS + 2 * why as usize + 1,
+        began.elapsed().as_micros() as u64,
+    );
 }
 
 fn run(work: Work) {
@@ -244,7 +251,9 @@ fn worker() {
             while line.queue.is_empty() {
                 line = GIVEN.wait(line).unwrap_or_else(|e| e.into_inner());
             }
-            let Some((work, at)) = line.queue.pop_front() else { continue };
+            let Some((work, at)) = line.queue.pop_front() else {
+                continue;
+            };
             (work, at)
         };
         let delay = at.elapsed().as_micros() as u64;
@@ -257,7 +266,9 @@ fn worker() {
         let began = Instant::now();
         if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(work))).is_err() {
             // Mirror the title-thread FFI boundary where unwinding is impossible.
-            tracing::error!("submit ahead (MORFIN_SUBMIT_AHEAD): a queued title call panicked on morfin-submit-ahead; aborting");
+            tracing::error!(
+                "submit ahead (MORFIN_SUBMIT_AHEAD): a queued title call panicked on morfin-submit-ahead; aborting"
+            );
             std::process::abort();
         }
         add(RUN_US, began.elapsed().as_micros() as u64);
@@ -279,9 +290,18 @@ pub(crate) fn line(frames: f64) {
     let per = |v: u64| v as f64 / frames;
     let ms = |us: u64| us as f64 / 1e3 / frames;
     let runs = s[RUNS].max(1);
-    let drain = |d: Drain| (per(s[DRAINS + 2 * d as usize]), ms(s[DRAINS + 2 * d as usize + 1]));
-    let (present, fence, release, other) =
-        (drain(Drain::Present), drain(Drain::Fence), drain(Drain::Release), drain(Drain::Other));
+    let drain = |d: Drain| {
+        (
+            per(s[DRAINS + 2 * d as usize]),
+            ms(s[DRAINS + 2 * d as usize + 1]),
+        )
+    };
+    let (present, fence, release, other) = (
+        drain(Drain::Present),
+        drain(Drain::Fence),
+        drain(Drain::Release),
+        drain(Drain::Other),
+    );
     tracing::info!(
         "submit ahead (MORFIN_SUBMIT_AHEAD), a frame over {frames:.0} frames: {:.1} title submissions ({:.1} lists) \
          and {:.1} signals and waits behind them; on the title's threads {:.3} ms taking the lists, {:.3} ms waiting \

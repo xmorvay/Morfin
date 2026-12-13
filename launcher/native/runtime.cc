@@ -56,13 +56,9 @@ static void configurePresence() {
     auto id = rpc.value("application_id", "1542936209540784188");
     if (id.find_first_not_of("0123456789") != string::npos)
         throw runtime_error("Invalid public application ID");
-    // Older installed runtimes still read the original IPC settings.
-    for (auto prefix : {L"MORFIN_DISCORD_", L"LUCVIA_DISCORD_"}) {
-        auto key = wstring(prefix);
-        env((key + L"APP_ID").c_str(), pathOf(id));
-        env((key + L"DETAILS").c_str(), pathOf(rpc.value("details", "In Leonida")));
-        env((key + L"ASSET").c_str(), pathOf(rpc.value("artwork", "")));
-    }
+    env(L"MORFIN_DISCORD_APP_ID", pathOf(id));
+    env(L"MORFIN_DISCORD_DETAILS", pathOf(rpc.value("details", "In Leonida")));
+    env(L"MORFIN_DISCORD_ASSET", pathOf(rpc.value("artwork", "")));
 }
 
 static void configureGame() {

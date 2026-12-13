@@ -81,7 +81,9 @@ fn mode() -> Mode {
 /// and `auto-soft`. Pass `Some(render_width / display_width)` while an
 /// upscaler is active, or `None` when off.
 pub(crate) fn set_scale(ratio: Option<f32>) {
-    let bits = ratio.filter(|r| r.is_finite() && *r > 0.0).map_or(0, f32::to_bits);
+    let bits = ratio
+        .filter(|r| r.is_finite() && *r > 0.0)
+        .map_or(0, f32::to_bits);
     RENDER_RATIO.store(bits, Relaxed);
 }
 
@@ -144,7 +146,11 @@ fn apply(mut desc: D3D12_SAMPLER_DESC, offset: f32) -> (D3D12_SAMPLER_DESC, Verd
     } else if offset == 0.0 {
         Verdict::Same
     } else {
-        let bias = if desc.MipLODBias.is_nan() { 0.0 } else { desc.MipLODBias };
+        let bias = if desc.MipLODBias.is_nan() {
+            0.0
+        } else {
+            desc.MipLODBias
+        };
         let new = (bias + offset).clamp(D3D12_MIP_LOD_BIAS_MIN, D3D12_MIP_LOD_BIAS_MAX);
         if new == desc.MipLODBias {
             Verdict::Same
@@ -196,7 +202,13 @@ impl Stats {
             .join(", ");
         format!(
             "MORFIN_MIP_BIAS: {} samplers; the title's own biases {hist}; changed {}, unchanged by the sum {}, kept: comparison {}, min/max {}, flat LOD range {}, point {}",
-            self.total, self.changed, self.same, self.kept[0], self.kept[1], self.kept[2], self.kept[3]
+            self.total,
+            self.changed,
+            self.same,
+            self.kept[0],
+            self.kept[1],
+            self.kept[2],
+            self.kept[3]
         )
     }
 }
@@ -280,7 +292,13 @@ mod tests {
         assert!(close(offset(Mode::AutoSoft, r(720.0, 1440.0)), -1.0));
         assert!(close(offset(Mode::AutoSoft, r(720.0, 2160.0)), -1.585));
         // Without upscaler, or an unusable ratio: nothing.
-        for ratio in [None, Some(0.0), Some(-1.0), Some(f32::NAN), Some(f32::INFINITY)] {
+        for ratio in [
+            None,
+            Some(0.0),
+            Some(-1.0),
+            Some(f32::NAN),
+            Some(f32::INFINITY),
+        ] {
             assert_eq!(offset(Mode::Auto, ratio), 0.0, "{ratio:?}");
             assert_eq!(offset(Mode::AutoSoft, ratio), 0.0, "{ratio:?}");
         }
@@ -321,11 +339,20 @@ mod tests {
         kept(desc(|w| (w[11], w[5]) = (bias, 1)), Verdict::Reduction);
         kept(desc(|w| (w[11], w[5]) = (bias, 2)), Verdict::Reduction);
         kept(desc(|w| (w[11], w[3]) = (bias, 0)), Verdict::FlatLod);
-        kept(desc(|w| (w[11], w[9], w[10]) = (bias, 3.0f32.to_bits(), 3.0f32.to_bits())), Verdict::FlatLod);
+        kept(
+            desc(|w| (w[11], w[9], w[10]) = (bias, 3.0f32.to_bits(), 3.0f32.to_bits())),
+            Verdict::FlatLod,
+        );
         kept(desc(|w| (w[11], w[1], w[2]) = (bias, 0, 0)), Verdict::Point);
         // Point magnification alone, or anisotropic, are biased.
-        assert_eq!(apply(desc(|w| (w[11], w[1], w[2]) = (bias, 0, 1)), -2.0).1, Verdict::Changed);
-        assert_eq!(apply(desc(|w| (w[11], w[1], w[2], w[13]) = (bias, 3, 3, 8)), -2.0).1, Verdict::Changed);
+        assert_eq!(
+            apply(desc(|w| (w[11], w[1], w[2]) = (bias, 0, 1)), -2.0).1,
+            Verdict::Changed
+        );
+        assert_eq!(
+            apply(desc(|w| (w[11], w[1], w[2], w[13]) = (bias, 3, 3, 8)), -2.0).1,
+            Verdict::Changed
+        );
     }
 
     /// Off (the default) hands the description back as it came.
@@ -359,7 +386,10 @@ mod tests {
             s.add(own, v);
         }
         assert_eq!(s.buckets, [1, 1, 0, 3, 1, 0, 1]);
-        assert_eq!((s.total, s.changed, s.same, s.kept), (7, 2, 1, [1, 1, 1, 1]));
+        assert_eq!(
+            (s.total, s.changed, s.same, s.kept),
+            (7, 2, 1, [1, 1, 1, 1])
+        );
         assert!(s.summary().contains("7 samplers"));
     }
 

@@ -21,16 +21,15 @@
 //!    point on a thread with the stack size the image asks for; from then
 //!    on, pass every thread start and end on to the attached images.
 
+mod after;
 pub mod callhook;
 mod console_insn;
 mod crash;
-mod parachute_guard;
 mod detour;
-pub mod ps5_rumble;
-pub mod vehicle_notch;
 mod hooks;
+mod parachute_guard;
 pub mod prepare;
-mod after;
+pub mod ps5_rumble;
 mod relocate;
 mod replay;
 pub mod resolve;
@@ -40,19 +39,22 @@ mod thunks;
 mod tls;
 #[cfg(feature = "diagnostics")]
 mod tls_watch;
+pub mod vehicle_notch;
 mod windows;
 
+pub use after::call_after;
 pub use crash::{
     locate, log_crash, log_crashes_to, note_title_output, report_crashes, report_unhandled,
     report_unhandled_crashes,
 };
-pub use parachute_guard::enable_parachute_guard;
-pub use after::call_after;
 pub use detour::{DetourError, call_site, call_stub, detour, near_data, patch, replace};
+pub use hooks::watchdog_heartbeat;
+pub use parachute_guard::enable_parachute_guard;
 pub use prepare::{PrepareError, PreparedImage, prepare};
 pub use relocate::{MoveError, Moved, function_ends, move_data};
-pub use replay::{MAX_ADDED, detour_found, replay_bytes, replay_dirty, replay_for, replay_install, replayed};
-pub use hooks::watchdog_heartbeat;
+pub use replay::{
+    MAX_ADDED, detour_found, replay_bytes, replay_dirty, replay_for, replay_install, replayed,
+};
 pub use resolve::{ImportResolver, Provenance, Resolution};
 pub use stacks::{dump_stacks, dump_stacks_on_schedule};
 pub use threads::disable_thread_calls;

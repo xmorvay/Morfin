@@ -20,5 +20,7 @@ const HEARTBEAT: usize = 0x71b6338;
 /// The address of the title's watchdog heartbeat ([`HEARTBEAT`]) in the
 /// image at `base` whose original BLAKE3 is `hash`; `None` for another build.
 pub fn watchdog_heartbeat(base: usize, hash: &blake3::Hash) -> Option<usize> {
-    hash.to_hex().starts_with(BUILD_1_0_2_1).then_some(base + HEARTBEAT)
+    hash.to_hex()
+        .starts_with(BUILD_1_0_2_1)
+        .then_some(base + HEARTBEAT)
 }

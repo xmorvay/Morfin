@@ -220,7 +220,11 @@ fn serve_with_limit(request: &Request, limit: usize) -> Option<Result<Entry, HRE
 /// Failed plain file reads only. Use the original handle for the retry,
 /// independently of the decoded cache. Never extend a borrowed memory span.
 #[cold]
-pub(super) fn recover(request: &Request, source: &[u8], out: &mut [u8]) -> Result<usize, &'static str> {
+pub(super) fn recover(
+    request: &Request,
+    source: &[u8],
+    out: &mut [u8],
+) -> Result<usize, &'static str> {
     if request.options != ZLIB {
         return Err("no archive retry for a memory source");
     }
@@ -232,7 +236,9 @@ pub(super) fn recover(request: &Request, source: &[u8], out: &mut [u8]) -> Resul
         out,
         entry.id.as_ref().and_then(super::store::FileId::basename),
         request.offset,
-        entry.length.or_else(|| entry.file.metadata().ok().map(|m| m.len())),
+        entry
+            .length
+            .or_else(|| entry.file.metadata().ok().map(|m| m.len())),
         |buf, at| super::read_exact_at(&entry.file, buf, at),
     )
 }
@@ -243,7 +249,9 @@ fn finish_record(source: &mut Vec<u8>, out: &mut [u8], tail: &[u8]) -> Result<us
         return Err("record size outside archive retry limits");
     }
     // A normal Vec growth here can double the buffer for just four bytes.
-    source.try_reserve_exact(tail.len()).map_err(|_| "no memory for retry")?;
+    source
+        .try_reserve_exact(tail.len())
+        .map_err(|_| "no memory for retry")?;
     source.extend_from_slice(tail);
     let n = super::inflate_zlib(source, out)?;
     if n != out.len() {
@@ -275,7 +283,12 @@ fn retry_archive(
     let mut read_part = |buf: &mut [u8], at, part| {
         read(buf, at).map_err(|(done, hr)| {
             tracing::warn!(
-                archive, offset, part, at, requested = buf.len(), read = done,
+                archive,
+                offset,
+                part,
+                at,
+                requested = buf.len(),
+                read = done,
                 retry_hr = format_args!("{:#010x}", hr as u32),
                 "dstorage: archive retry read failed"
             );
@@ -288,7 +301,9 @@ fn retry_archive(
     let changed = source != fresh;
     // Leave the first decoder's partial writes intact if either retry fails.
     let mut decoded = Vec::new();
-    decoded.try_reserve_exact(output.len()).map_err(|_| "no memory for retry")?;
+    decoded
+        .try_reserve_exact(output.len())
+        .map_err(|_| "no memory for retry")?;
     decoded.resize(output.len(), 0);
     let mut trailer_read = 0;
     let result = super::inflate_zlib(&fresh, &mut decoded).or_else(|why| {
@@ -297,7 +312,9 @@ fn retry_archive(
         if output.len() != 65536 || !archive.is_some_and(|name| name.ends_with(".rpf")) {
             return Err(why);
         }
-        let at = offset.checked_add(source.len() as u64).ok_or("record offset overflow")?;
+        let at = offset
+            .checked_add(source.len() as u64)
+            .ok_or("record offset overflow")?;
         let available = length.ok_or("archive length unknown")?.saturating_sub(at);
         let tail = available.min(4) as usize;
         if tail == 0 {
@@ -404,7 +421,8 @@ pub(super) mod tests {
     ) -> Vec<u8> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let id = NEXT.fetch_add(1, Relaxed);
-        let path = std::env::temp_dir().join(format!("morfin-zlib-{}-{id}.rpf", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("morfin-zlib-{}-{id}.rpf", std::process::id()));
         std::fs::write(&path, source).unwrap();
         let handle = std::fs::File::open(&path).unwrap();
         let id = store::FileId::of(path.to_str().unwrap(), &handle);
@@ -536,11 +554,15 @@ pub(super) mod tests {
         let mut oversized = vec![0xa5; MAX_RECORD_BYTES + 1];
         let mut small = [0x33; 16];
         assert_eq!(
-            retry_archive(&small, &mut oversized, None, 0, None, |_, _| panic!("unexpected reread")),
+            retry_archive(&small, &mut oversized, None, 0, None, |_, _| panic!(
+                "unexpected reread"
+            )),
             Err("record size outside archive retry limits")
         );
         assert_eq!(
-            retry_archive(&oversized, &mut small, None, 0, None, |_, _| panic!("unexpected reread")),
+            retry_archive(&oversized, &mut small, None, 0, None, |_, _| panic!(
+                "unexpected reread"
+            )),
             Err("record size outside archive retry limits")
         );
         assert!(oversized.iter().all(|&b| b == 0xa5));
@@ -585,12 +607,19 @@ pub(super) mod tests {
         let mut record = compressed(65536);
         let mut out = vec![0xa5; 65536];
         let mut calls = 0;
-        let result = retry_archive(&record, &mut out, Some("test.rpf"), 123, Some(4096), |buf, at| {
-            calls += 1;
-            assert_eq!(at, 123);
-            buf[..8].copy_from_slice(&record[..8]);
-            Err((8, INVALID_DATA))
-        });
+        let result = retry_archive(
+            &record,
+            &mut out,
+            Some("test.rpf"),
+            123,
+            Some(4096),
+            |buf, at| {
+                calls += 1;
+                assert_eq!(at, 123);
+                buf[..8].copy_from_slice(&record[..8]);
+                Err((8, INVALID_DATA))
+            },
+        );
         assert_eq!(result, Err("archive retry read failed"));
         assert_eq!(calls, 1);
         assert!(out.iter().all(|&b| b == 0xa5));

@@ -23,7 +23,12 @@ pub(crate) fn mode() -> u8 {
     static MODE: std::sync::OnceLock<u8> = std::sync::OnceLock::new();
     *MODE.get_or_init(|| {
         let val = std::env::var("MORFIN_COLD_SKIP").ok();
-        match val.as_deref().map(str::trim).map(str::to_ascii_lowercase).as_deref() {
+        match val
+            .as_deref()
+            .map(str::trim)
+            .map(str::to_ascii_lowercase)
+            .as_deref()
+        {
             Some("0" | "false" | "off" | "no") => 0,
             Some("alt") => 2,
             _ => 1,
@@ -263,10 +268,7 @@ mod tests {
     #[test]
     fn spans_are_cut_where_chunks_begin() {
         assert_eq!(spans(5, 5).collect::<Vec<_>>(), [5..6]);
-        assert_eq!(
-            spans(31, 64).collect::<Vec<_>>(),
-            [31..32, 32..64, 64..65]
-        );
+        assert_eq!(spans(31, 64).collect::<Vec<_>>(), [31..32, 32..64, 64..65]);
     }
 
     #[test]

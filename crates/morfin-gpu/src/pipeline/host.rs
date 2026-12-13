@@ -11,8 +11,8 @@ use std::ffi::{CStr, CString};
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
 use std::sync::{Arc, OnceLock, RwLock};
 
-use morfin_shader::emit::{ROOT_CBV_SPACE, SAMPLER_SPACE, USER_DATA_SPACE};
 use morfin_shader::emit::host::PipelineDesc;
+use morfin_shader::emit::{ROOT_CBV_SPACE, SAMPLER_SPACE, USER_DATA_SPACE};
 use windows::Win32::Graphics::Direct3D::ID3DBlob;
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
@@ -245,9 +245,8 @@ impl GraphicsState {
                 15 => {
                     self.targets = data.cast::<D3D12_RT_FORMAT_ARRAY>().read_unaligned();
                     for f in &mut self.targets.RTFormats {
-                        f.0 = crate::resource::target_format(crate::resource::pc_format(
-                            f.0 as u32,
-                        )) as i32;
+                        f.0 = crate::resource::target_format(crate::resource::pc_format(f.0 as u32))
+                            as i32;
                     }
                 }
                 16 => {
@@ -265,13 +264,18 @@ impl GraphicsState {
     /// its blob on disk and of the key a title pipeline has across runs.
     /// Cached across calls for the current state.
     pub(crate) fn describe(&self) -> &str {
-        self.described.get_or_init(|| self.format_description().into_boxed_str())
+        self.described
+            .get_or_init(|| self.format_description().into_boxed_str())
     }
 
     fn format_description(&self) -> String {
         use std::fmt::Write as _;
         let mut out = String::with_capacity(512);
-        let bounds = if self.depth_bounds { " depth-bounds" } else { "" };
+        let bounds = if self.depth_bounds {
+            " depth-bounds"
+        } else {
+            ""
+        };
         let _ = write!(
             out,
             "{:?} {} {:?} {:?}{bounds} [",
@@ -286,7 +290,12 @@ impl GraphicsState {
             let _ = write!(
                 input,
                 "{name:?} {} {} {} {} {} {}",
-                e.SemanticIndex, e.Format.0, e.InputSlot, e.AlignedByteOffset, e.InputSlotClass.0, e.InstanceDataStepRate
+                e.SemanticIndex,
+                e.Format.0,
+                e.InputSlot,
+                e.AlignedByteOffset,
+                e.InputSlotClass.0,
+                e.InstanceDataStepRate
             );
             let _ = write!(out, "{input:?}");
         }
@@ -307,7 +316,12 @@ impl GraphicsState {
             .map(|(e, name)| {
                 format!(
                     "{name:?} {} {} {} {} {} {}",
-                    e.SemanticIndex, e.Format.0, e.InputSlot, e.AlignedByteOffset, e.InputSlotClass.0, e.InstanceDataStepRate
+                    e.SemanticIndex,
+                    e.Format.0,
+                    e.InputSlot,
+                    e.AlignedByteOffset,
+                    e.InputSlotClass.0,
+                    e.InstanceDataStepRate
                 )
             })
             .collect();
@@ -482,7 +496,12 @@ fn parse_dxbc_sig(part: &[u8]) -> Option<Vec<DxbcSigElem<'_>>> {
 /// - the pixel shader (if present) does not require `SV_PrimitiveID`,
 ///   `SV_Barycentrics`, or `AttributeAtVertex` (`SFI0` bit 17 = `0x2_0000`),
 ///   and every non-system-value input it reads is exported by the VS.
-fn zero_gs_rect_eligible(vs_hash: &str, vs_replaced: bool, vs_dxil: &[u8], ps_dxil: Option<&[u8]>) -> bool {
+fn zero_gs_rect_eligible(
+    vs_hash: &str,
+    vs_replaced: bool,
+    vs_dxil: &[u8],
+    ps_dxil: Option<&[u8]>,
+) -> bool {
     if !vs_replaced || ZERO_GS_RECT_VS.binary_search(&vs_hash).is_err() {
         return false;
     }
@@ -498,7 +517,10 @@ fn zero_gs_rect_eligible(vs_hash: &str, vs_replaced: bool, vs_dxil: &[u8], ps_dx
             return false;
         }
     }
-    let Some(osg) = vs.part(morfin_shader::FourCC::OSG1).and_then(|p| parse_dxbc_sig(p.data)) else {
+    let Some(osg) = vs
+        .part(morfin_shader::FourCC::OSG1)
+        .and_then(|p| parse_dxbc_sig(p.data))
+    else {
         return false;
     };
     // D3D_NAME_POSITION == 1.
@@ -514,7 +536,12 @@ fn zero_gs_rect_eligible(vs_hash: &str, vs_replaced: bool, vs_dxil: &[u8], ps_dx
     // D3D_SHADER_REQUIRES_BARYCENTRICS (covers SV_Barycentrics and AttributeAtVertex).
     const D3D_SHADER_REQUIRES_BARYCENTRICS: u32 = 0x2_0000;
     if let Some(sfi) = ps.part(morfin_shader::FourCC::SFI0) {
-        let Some(flags) = sfi.data.get(0..4).and_then(|b| b.try_into().ok()).map(u32::from_le_bytes) else {
+        let Some(flags) = sfi
+            .data
+            .get(0..4)
+            .and_then(|b| b.try_into().ok())
+            .map(u32::from_le_bytes)
+        else {
             return false;
         };
         if flags & D3D_SHADER_REQUIRES_BARYCENTRICS != 0 {
@@ -632,7 +659,11 @@ impl Plan {
         use morfin_shader::emit::{SLOT_MEMORY, SLOT_TABLES, USER_VIEW_BIAS, sites};
         let host = &t.host;
         let mut biased = [0u64; 4];
-        for u in host.user_data.iter().filter(|u| u.root == RootType::Other(USER_VIEW_BIAS)) {
+        for u in host
+            .user_data
+            .iter()
+            .filter(|u| u.root == RootType::Other(USER_VIEW_BIAS))
+        {
             biased[usize::from(u.slot / 64)] |= 1 << (u.slot % 64);
         }
         let mut structure_user = [None; sites::RTAS_VIEWS as usize];
@@ -643,7 +674,12 @@ impl Plan {
                 .find(|u| u.root == RootType::Other(sites::USER_RTAS + k as u32))
                 .map(|u| (u.slot, u.dword));
         }
-        let table_used: Vec<_> = t.used.iter().filter(|u| u.root == RootType::Table).copied().collect();
+        let table_used: Vec<_> = t
+            .used
+            .iter()
+            .filter(|u| u.root == RootType::Table)
+            .copied()
+            .collect();
         let mut slots: Vec<u8> = host
             .user_data
             .iter()
@@ -656,7 +692,11 @@ impl Plan {
         let tables = slots
             .into_iter()
             .map(|slot| {
-                let used: Vec<_> = table_used.iter().filter(|u| u.slot == slot).copied().collect();
+                let used: Vec<_> = table_used
+                    .iter()
+                    .filter(|u| u.slot == slot)
+                    .copied()
+                    .collect();
                 let mut named = Vec::new();
                 for u in &used {
                     let k = (u.table_offset_dwords / 8) as usize;
@@ -669,7 +709,12 @@ impl Plan {
                 for (k, _) in named.iter().enumerate().filter(|(_, kind)| kind.is_some()) {
                     named_bits[k / 64] |= 1 << (k % 64);
                 }
-                let half_dwords: Vec<u32> = host.half_views.iter().filter(|h| h.0 == slot).map(|h| h.1).collect();
+                let half_dwords: Vec<u32> = host
+                    .half_views
+                    .iter()
+                    .filter(|h| h.0 == slot)
+                    .map(|h| h.1)
+                    .collect();
                 let mut halves: Vec<u32> = half_dwords.iter().map(|d| d / 8).collect();
                 halves.sort_unstable();
                 halves.dedup();
@@ -678,12 +723,21 @@ impl Plan {
                     used,
                     named,
                     named_bits,
-                    indexed: host.root_indexed_views.iter().filter(|v| v.table_slot == slot).copied().collect(),
+                    indexed: host
+                        .root_indexed_views
+                        .iter()
+                        .filter(|v| v.table_slot == slot)
+                        .copied()
+                        .collect(),
                     halves,
                     half_dwords,
                     slot_bits: {
                         let mut bits = Vec::new();
-                        for v in host.slot_views.iter().filter(|v| v.0 == slot && v.1 != morfin_shader::emit::EVERY_ENTRY) {
+                        for v in host
+                            .slot_views
+                            .iter()
+                            .filter(|v| v.0 == slot && v.1 != morfin_shader::emit::EVERY_ENTRY)
+                        {
                             let at = v.1 as usize / 64;
                             if bits.len() <= at {
                                 bits.resize(at + 1, 0u64);
@@ -692,7 +746,9 @@ impl Plan {
                         }
                         bits
                     },
-                    every_slot: host.slot_views.contains(&(slot, morfin_shader::emit::EVERY_ENTRY)),
+                    every_slot: host
+                        .slot_views
+                        .contains(&(slot, morfin_shader::emit::EVERY_ENTRY)),
                     #[cfg(feature = "diagnostics")]
                     constant_reads: host
                         .constant_reads
@@ -749,17 +805,21 @@ fn parse_bind_trace_us(raw: Option<&str>) -> u64 {
 impl BindTrace {
     fn new(blob: String) -> Option<Box<Self>> {
         static US: OnceLock<u64> = OnceLock::new();
-        let us = *US.get_or_init(|| parse_bind_trace_us(std::env::var("MORFIN_PSO_BIND_TRACE_US").ok().as_deref()));
+        let us = *US.get_or_init(|| {
+            parse_bind_trace_us(std::env::var("MORFIN_PSO_BIND_TRACE_US").ok().as_deref())
+        });
         Self::with_threshold(blob, us)
     }
 
     fn with_threshold(blob: String, threshold_us: u64) -> Option<Box<Self>> {
-        (threshold_us != 0).then(|| Box::new(Self {
-            blob,
-            threshold_us,
-            prewarmed: false,
-            first: AtomicU8::new(0),
-        }))
+        (threshold_us != 0).then(|| {
+            Box::new(Self {
+                blob,
+                threshold_us,
+                prewarmed: false,
+                first: AtomicU8::new(0),
+            })
+        })
     }
 
     /// Only the first caller marks completion. A shorter overlapping bind
@@ -772,7 +832,9 @@ impl BindTrace {
         let previous = if self.first.load(Relaxed) == DONE {
             DONE
         } else {
-            self.first.compare_exchange(UNSEEN, BINDING, Relaxed, Relaxed).unwrap_or_else(|state| state)
+            self.first
+                .compare_exchange(UNSEEN, BINDING, Relaxed, Relaxed)
+                .unwrap_or_else(|state| state)
         };
         let start = std::time::Instant::now();
         set_pipeline();
@@ -846,7 +908,11 @@ impl HostPipeline {
     /// A host pipeline for vertex and pixel shaders with the graphics
     /// state `g`, or for one compute shader. With `quad`, the quad mask
     /// variant of the graphics one (`super::quad_pipeline`).
-    pub(crate) fn new(shaders: &[Arc<Shader>], g: Option<&GraphicsState>, quad: bool) -> Option<HostPipeline> {
+    pub(crate) fn new(
+        shaders: &[Arc<Shader>],
+        g: Option<&GraphicsState>,
+        quad: bool,
+    ) -> Option<HostPipeline> {
         Self::build(shaders, g, quad, false)
     }
 
@@ -895,11 +961,18 @@ impl HostPipeline {
             };
             let mut stages = vec![first];
             stages.extend(find("pixel").map(|ps| (ps, D3D12_SHADER_VISIBILITY_PIXEL, quad)));
-            stages.extend(quad_stage.as_ref().map(|ps| (ps, D3D12_SHADER_VISIBILITY_PIXEL, false)));
+            stages.extend(
+                quad_stage
+                    .as_ref()
+                    .map(|ps| (ps, D3D12_SHADER_VISIBILITY_PIXEL, false)),
+            );
             stages
         };
         if mesh.is_some() && !host()?.mesh_shaders() {
-            return refuse("the host GPU has no mesh shaders (or no shader model 6.6)", shaders);
+            return refuse(
+                "the host GPU has no mesh shaders (or no shader model 6.6)",
+                shaders,
+            );
         }
         fn translation(s: &Shader, quad: bool, fallback: bool) -> Option<&Translated> {
             if quad {
@@ -910,12 +983,17 @@ impl HostPipeline {
                 s.translated()
             }
         }
-        let can_fallback =
-            !fallback && stages.iter().any(|&(s, _, q)| !q && s.translated().is_some_and(|t| t.replaced));
+        let can_fallback = !fallback
+            && stages
+                .iter()
+                .any(|&(s, _, q)| !q && s.translated().is_some_and(|t| t.replaced));
         for &(s, _, quad) in &stages {
             translation(s, quad, fallback)?;
         }
-        let dxils: Vec<Option<Arc<[u8]>>> = stages.iter().map(|&(s, _, quad)| s.dxil_bytes(quad, fallback)).collect();
+        let dxils: Vec<Option<Arc<[u8]>>> = stages
+            .iter()
+            .map(|&(s, _, quad)| s.dxil_bytes(quad, fallback))
+            .collect();
         if dxils.iter().any(Option::is_none) {
             tracing::warn!(?shaders, "host pipeline: shader DXIL unavailable");
             return None;
@@ -924,7 +1002,9 @@ impl HostPipeline {
             return refuse("graphics state not kept (plain description)", shaders);
         }
         let host = host()?;
-        let any_stage_stores = stages.iter().any(|&(s, _, quad)| translation(s, quad, fallback).is_none_or(|t| t.stores));
+        let any_stage_stores = stages
+            .iter()
+            .any(|&(s, _, quad)| translation(s, quad, fallback).is_none_or(|t| t.stores));
         // System root SRVs bound to the same GPU VA in every stage (the heap's
         // shifts/strides tables and the title-memory directory): when both
         // stages of a graphics pipeline declare one, share a single root
@@ -957,16 +1037,22 @@ impl HostPipeline {
         for &(shader, visibility, quad) in &stages {
             let translated = translation(shader, quad, fallback)?;
             let t = &translated.host;
-            let stage_fallback = fallback && !quad && shader.translated().is_some_and(|t| t.replaced);
+            let stage_fallback =
+                fallback && !quad && shader.translated().is_some_and(|t| t.replaced);
             let mut stage = Stage {
                 shader: shader.clone(),
                 user_data: None,
                 root_cbvs: Vec::new(),
                 root_srvs: Vec::new(),
                 root_uavs: Vec::new(),
-                walks_listed: !t.root_srvs.iter().any(|&s| morfin_shader::emit::sites::is_rtas_slot(s))
-                    && u64::from_str_radix(&shader.hash, 16).is_ok_and(morfin_shader::emit::sites::listed),
-                heap_structures: !stage_fallback && crate::shader_replace::heap_structures(&shader.hash),
+                walks_listed: !t
+                    .root_srvs
+                    .iter()
+                    .any(|&s| morfin_shader::emit::sites::is_rtas_slot(s))
+                    && u64::from_str_radix(&shader.hash, 16)
+                        .is_ok_and(morfin_shader::emit::sites::listed),
+                heap_structures: !stage_fallback
+                    && crate::shader_replace::heap_structures(&shader.hash),
                 quad,
                 fallback: stage_fallback,
                 plan: translated.plan(),
@@ -1019,7 +1105,8 @@ impl HostPipeline {
                             || slot == morfin_shader::emit::sites::SLOT_RT_COUNTS
                             || crate::rt::is_positions_slot(slot))
                     } else {
-                        kind == D3D12_ROOT_PARAMETER_TYPE_SRV && slot == morfin_shader::emit::SLOT_TABLES
+                        kind == D3D12_ROOT_PARAMETER_TYPE_SRV
+                            && slot == morfin_shader::emit::SLOT_TABLES
                     };
                     if tabled {
                         // Descriptors for both `SLOT_TABLES` and root UAV
@@ -1062,7 +1149,8 @@ impl HostPipeline {
                         continue;
                     }
                     if kind == D3D12_ROOT_PARAMETER_TYPE_SRV && both_use_sys_srv(slot) {
-                        if let Some(&(_, param)) = shared_sys_srvs.iter().find(|&&(s, _)| s == slot) {
+                        if let Some(&(_, param)) = shared_sys_srvs.iter().find(|&&(s, _)| s == slot)
+                        {
                             out.push((slot, param));
                             continue;
                         }
@@ -1088,7 +1176,9 @@ impl HostPipeline {
                         if is_shared_sys_srv(slot) {
                             // CPU-written asynchronously while GPU executes.
                             D3D12_ROOT_DESCRIPTOR_FLAG_DATA_VOLATILE
-                        } else if morfin_shader::emit::sites::is_rtas_slot(slot) || !any_stage_stores {
+                        } else if morfin_shader::emit::sites::is_rtas_slot(slot)
+                            || !any_stage_stores
+                        {
                             D3D12_ROOT_DESCRIPTOR_FLAG_DATA_STATIC_WHILE_SET_AT_EXECUTE
                         } else {
                             D3D12_ROOT_DESCRIPTOR_FLAG_DATA_VOLATILE
@@ -1130,7 +1220,9 @@ impl HostPipeline {
             }
             bound.push(stage);
         }
-        let has_pixel = stages.iter().any(|&(_, vis, _)| vis == D3D12_SHADER_VISIBILITY_PIXEL);
+        let has_pixel = stages
+            .iter()
+            .any(|&(_, vis, _)| vis == D3D12_SHADER_VISIBILITY_PIXEL);
         let zero_gs_rect = compute.is_none()
             && mesh.is_none()
             && g.is_some_and(|g| g.topology.0 == RECTANGLES)
@@ -1139,11 +1231,24 @@ impl HostPipeline {
                     return false;
                 };
                 let ps_dxil = dxils.get(1).and_then(|o| o.as_deref());
-                zero_gs_rect_eligible(&vs_shader.hash, vs_t.replaced, dxils[0].as_deref().unwrap_or(&[]), ps_dxil)
+                zero_gs_rect_eligible(
+                    &vs_shader.hash,
+                    vs_t.replaced,
+                    dxils[0].as_deref().unwrap_or(&[]),
+                    ps_dxil,
+                )
             });
-        let has_inputs =
-            compute.is_none() && mesh.is_none() && !zero_gs_rect && g.is_some_and(|g| !g.inputs.is_empty());
-        let flags = root_flags(compute.is_some(), mesh.is_some(), has_pixel, has_inputs, host.mesh_shaders());
+        let has_inputs = compute.is_none()
+            && mesh.is_none()
+            && !zero_gs_rect
+            && g.is_some_and(|g| !g.inputs.is_empty());
+        let flags = root_flags(
+            compute.is_some(),
+            mesh.is_some(),
+            has_pixel,
+            has_inputs,
+            host.mesh_shaders(),
+        );
         let (root, root_blob) = match root_signature(&host.device, &params, &samplers, flags) {
             Ok(root) => root,
             Err(e) if can_fallback => {
@@ -1222,7 +1327,12 @@ impl HostPipeline {
             let group_base = bound.first().and_then(|stage| {
                 let (param, _) = stage.user_data?;
                 let base = morfin_shader::RootType::Other(morfin_shader::emit::USER_GROUP_BASE);
-                let word = stage.translated().host.user_data.iter().find(|u| u.root == base)?;
+                let word = stage
+                    .translated()
+                    .host
+                    .user_data
+                    .iter()
+                    .find(|u| u.root == base)?;
                 Some((param, word.index))
             });
             let pso_unk = pso.cast::<windows::core::IUnknown>().ok();
@@ -1286,7 +1396,16 @@ impl HostPipeline {
             // Before the host compiles it: a crash in the driver's compiler
             // leaves this line without the "made" line after it.
             tracing::trace!(?shaders, "host pipeline: creating");
-            let pso = match mesh_pipeline(&host.device, &root, code(0), code(1), g, sample_mask, depth_bounds, &name) {
+            let pso = match mesh_pipeline(
+                &host.device,
+                &root,
+                code(0),
+                code(1),
+                g,
+                sample_mask,
+                depth_bounds,
+                &name,
+            ) {
                 Ok(pso) => pso,
                 // Its blob is on disk: not made now (`super::blobs::unless_on_disk`).
                 Err(_) if super::blobs::passed_over() => return None,
@@ -1342,22 +1461,29 @@ impl HostPipeline {
             let vs = dxils[0].as_deref()?;
             match morfin_shader::emit::rect_list_gs(vs, dxils.get(1).and_then(|o| o.as_deref())) {
                 Ok(gs) => rect_gs = Some(gs),
-                Err(e) => tracing::warn!(error = %e, ?shaders, "rectangle geometry stage: not made, the draws fall back"),
+                Err(e) => {
+                    tracing::warn!(error = %e, ?shaders, "rectangle geometry stage: not made, the draws fall back")
+                }
             }
         } else if zero_gs_rect {
-            tracing::debug!(?shaders, "host pipeline: zero-GS TOPO(19) rectangle expansion active");
+            tracing::debug!(
+                ?shaders,
+                "host pipeline: zero-GS TOPO(19) rectangle expansion active"
+            );
         }
         let mut desc = D3D12_GRAPHICS_PIPELINE_STATE_DESC {
             // SAFETY: a borrowed pointer the description never releases.
             pRootSignature: unsafe { std::mem::transmute_copy(&root) },
             VS: code(0),
             PS: code(1),
-            GS: rect_gs.as_ref().map_or(D3D12_SHADER_BYTECODE::default(), |gs| {
-                D3D12_SHADER_BYTECODE {
-                    pShaderBytecode: gs.as_ptr().cast(),
-                    BytecodeLength: gs.len(),
-                }
-            }),
+            GS: rect_gs
+                .as_ref()
+                .map_or(D3D12_SHADER_BYTECODE::default(), |gs| {
+                    D3D12_SHADER_BYTECODE {
+                        pShaderBytecode: gs.as_ptr().cast(),
+                        BytecodeLength: gs.len(),
+                    }
+                }),
             BlendState: host_blend(&g.blend, &g.targets),
             SampleMask: sample_mask,
             RasterizerState: g.rasterizer,
@@ -1431,7 +1557,10 @@ impl HostPipeline {
         }
         if made.is_err() && rect_gs.is_some() {
             // The host refused the geometry stage: once more without it.
-            tracing::warn!(?shaders, "host pipeline: refused with the rectangle geometry stage, made again without it");
+            tracing::warn!(
+                ?shaders,
+                "host pipeline: refused with the rectangle geometry stage, made again without it"
+            );
             host.log_messages();
             desc.GS = D3D12_SHADER_BYTECODE::default();
             rect_gs = None;
@@ -1467,7 +1596,11 @@ impl HostPipeline {
             cull = g.rasterizer.CullMode.0,
             "host pipeline: graphics state"
         );
-        let (inputs, input_ranges) = input_layout(if zero_gs_rect { Vec::new() } else { g.elements() });
+        let (inputs, input_ranges) = input_layout(if zero_gs_rect {
+            Vec::new()
+        } else {
+            g.elements()
+        });
         let pso_unk = pso.cast::<windows::core::IUnknown>().ok();
         let root_unk = root.cast::<windows::core::IUnknown>().ok();
         Some(HostPipeline {
@@ -1500,7 +1633,10 @@ impl HostPipeline {
                 let face = |f: &D3D12_DEPTH_STENCILOP_DESC| {
                     format!(
                         "fail {} depth-fail {} pass {} func {}",
-                        f.StencilFailOp.0, f.StencilDepthFailOp.0, f.StencilPassOp.0, f.StencilFunc.0
+                        f.StencilFailOp.0,
+                        f.StencilDepthFailOp.0,
+                        f.StencilPassOp.0,
+                        f.StencilFunc.0
                     )
                 };
                 let bounds = if depth_bounds { " bounds true" } else { "" };
@@ -1530,9 +1666,11 @@ impl HostPipeline {
 /// The host's cached pipeline in `cached` (none: an empty one), as a
 /// description or a stream gives it at creation (`pipeline::blobs`).
 fn cached_pso(cached: Option<&[u8]>) -> D3D12_CACHED_PIPELINE_STATE {
-    cached.map_or(D3D12_CACHED_PIPELINE_STATE::default(), |bytes| D3D12_CACHED_PIPELINE_STATE {
-        pCachedBlob: bytes.as_ptr().cast(),
-        CachedBlobSizeInBytes: bytes.len(),
+    cached.map_or(D3D12_CACHED_PIPELINE_STATE::default(), |bytes| {
+        D3D12_CACHED_PIPELINE_STATE {
+            pCachedBlob: bytes.as_ptr().cast(),
+            CachedBlobSizeInBytes: bytes.len(),
+        }
     })
 }
 
@@ -1573,28 +1711,27 @@ fn stream_pipeline<S>(
         pPipelineStateSubobjectStream: std::ptr::from_mut(stream).cast(),
     };
     let device = device.cast::<ID3D12Device2>()?;
-    super::blobs::pipeline(
-        name,
-        kind,
-        |attempt| match attempt.cached {
-            // SAFETY: the stream holds whole subobjects pointing at live data.
-            None => unsafe { attempt.create(PipelineDesc::Stream(&device, &desc)) },
-            Some(_) => {
-                let mut with = Cached {
-                    // SAFETY: subobjects of plain data and borrowed
-                    // pointers, copied bit for bit and never dropped.
-                    stream: std::mem::ManuallyDrop::new(unsafe { std::ptr::read(&*stream) }),
-                    cached: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_CACHED_PSO, cached_pso(attempt.cached)),
-                };
-                let desc = D3D12_PIPELINE_STATE_STREAM_DESC {
-                    SizeInBytes: size_of::<Cached<S>>(),
-                    pPipelineStateSubobjectStream: std::ptr::from_mut(&mut with).cast(),
-                };
-                // SAFETY: as above; the cached blob outlives the call.
-                unsafe { attempt.create(PipelineDesc::Stream(&device, &desc)) }
-            }
-        },
-    )
+    super::blobs::pipeline(name, kind, |attempt| match attempt.cached {
+        // SAFETY: the stream holds whole subobjects pointing at live data.
+        None => unsafe { attempt.create(PipelineDesc::Stream(&device, &desc)) },
+        Some(_) => {
+            let mut with = Cached {
+                // SAFETY: subobjects of plain data and borrowed
+                // pointers, copied bit for bit and never dropped.
+                stream: std::mem::ManuallyDrop::new(unsafe { std::ptr::read(&*stream) }),
+                cached: Sub(
+                    D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_CACHED_PSO,
+                    cached_pso(attempt.cached),
+                ),
+            };
+            let desc = D3D12_PIPELINE_STATE_STREAM_DESC {
+                SizeInBytes: size_of::<Cached<S>>(),
+                pPipelineStateSubobjectStream: std::ptr::from_mut(&mut with).cast(),
+            };
+            // SAFETY: as above; the cached blob outlives the call.
+            unsafe { attempt.create(PipelineDesc::Stream(&device, &desc)) }
+        }
+    })
 }
 
 /// A graphics pipeline enabling the depth bounds test: `D3D12_GRAPHICS_PIPELINE_STATE_DESC`
@@ -1634,19 +1771,46 @@ fn graphics_depth_bounds_pipeline(
         NumRenderTargets: d.NumRenderTargets,
     };
     let base = Stream {
-        root: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_ROOT_SIGNATURE, root.as_raw()),
+        root: Sub(
+            D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_ROOT_SIGNATURE,
+            root.as_raw(),
+        ),
         vs: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_VS, d.VS),
         ps: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_PS, d.PS),
         blend: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_BLEND, d.BlendState),
-        mask: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_SAMPLE_MASK, d.SampleMask),
-        raster: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RASTERIZER, d.RasterizerState),
+        mask: Sub(
+            D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_SAMPLE_MASK,
+            d.SampleMask,
+        ),
+        raster: Sub(
+            D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RASTERIZER,
+            d.RasterizerState,
+        ),
         depth: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL1, depth),
-        input: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_INPUT_LAYOUT, d.InputLayout),
-        strip_cut: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_IB_STRIP_CUT_VALUE, d.IBStripCutValue),
-        topology: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_PRIMITIVE_TOPOLOGY, d.PrimitiveTopologyType),
-        targets: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RENDER_TARGET_FORMATS, targets),
-        dsv: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL_FORMAT, d.DSVFormat),
-        samples: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_SAMPLE_DESC, d.SampleDesc),
+        input: Sub(
+            D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_INPUT_LAYOUT,
+            d.InputLayout,
+        ),
+        strip_cut: Sub(
+            D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_IB_STRIP_CUT_VALUE,
+            d.IBStripCutValue,
+        ),
+        topology: Sub(
+            D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_PRIMITIVE_TOPOLOGY,
+            d.PrimitiveTopologyType,
+        ),
+        targets: Sub(
+            D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RENDER_TARGET_FORMATS,
+            targets,
+        ),
+        dsv: Sub(
+            D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL_FORMAT,
+            d.DSVFormat,
+        ),
+        samples: Sub(
+            D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_SAMPLE_DESC,
+            d.SampleDesc,
+        ),
     };
     if d.GS.pShaderBytecode.is_null() {
         let mut stream = base;
@@ -1694,15 +1858,27 @@ fn mesh_pipeline(
     }
     let build = |depth: Sub<_>| {
         let mut stream = Stream {
-            root: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_ROOT_SIGNATURE, root.as_raw()),
+            root: Sub(
+                D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_ROOT_SIGNATURE,
+                root.as_raw(),
+            ),
             ms: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_MS, ms),
             ps: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_PS, ps),
-            blend: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_BLEND, host_blend(&g.blend, &g.targets)),
+            blend: Sub(
+                D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_BLEND,
+                host_blend(&g.blend, &g.targets),
+            ),
             mask: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_SAMPLE_MASK, sample_mask),
             raster: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RASTERIZER, g.rasterizer),
             depth,
-            targets: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RENDER_TARGET_FORMATS, g.targets),
-            dsv: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL_FORMAT, g.depth_format),
+            targets: Sub(
+                D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RENDER_TARGET_FORMATS,
+                g.targets,
+            ),
+            dsv: Sub(
+                D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL_FORMAT,
+                g.depth_format,
+            ),
             samples: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_SAMPLE_DESC, g.samples),
             topology: Sub(
                 D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_PRIMITIVE_TOPOLOGY,
@@ -1713,15 +1889,30 @@ fn mesh_pipeline(
     };
     if depth_bounds {
         let mut stream = Stream {
-            root: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_ROOT_SIGNATURE, root.as_raw()),
+            root: Sub(
+                D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_ROOT_SIGNATURE,
+                root.as_raw(),
+            ),
             ms: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_MS, ms),
             ps: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_PS, ps),
-            blend: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_BLEND, host_blend(&g.blend, &g.targets)),
+            blend: Sub(
+                D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_BLEND,
+                host_blend(&g.blend, &g.targets),
+            ),
             mask: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_SAMPLE_MASK, sample_mask),
             raster: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RASTERIZER, g.rasterizer),
-            depth: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL1, g.depth1()),
-            targets: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RENDER_TARGET_FORMATS, g.targets),
-            dsv: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL_FORMAT, g.depth_format),
+            depth: Sub(
+                D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL1,
+                g.depth1(),
+            ),
+            targets: Sub(
+                D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_RENDER_TARGET_FORMATS,
+                g.targets,
+            ),
+            dsv: Sub(
+                D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL_FORMAT,
+                g.depth_format,
+            ),
             samples: Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_SAMPLE_DESC, g.samples),
             topology: Sub(
                 D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_PRIMITIVE_TOPOLOGY,
@@ -1730,7 +1921,10 @@ fn mesh_pipeline(
         };
         stream_pipeline(device, &mut stream, name, "mesh")
     } else {
-        build(Sub(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL, g.depth))
+        build(Sub(
+            D3D12_PIPELINE_STATE_SUBOBJECT_TYPE_DEPTH_STENCIL,
+            g.depth,
+        ))
     }
 }
 
@@ -1781,9 +1975,26 @@ fn root_flags(
 
 #[derive(Hash, PartialEq, Eq)]
 enum RootParamKey {
-    Constants { reg: u32, space: u32, count: u32, vis: i32 },
-    Descriptor { kind: i32, reg: u32, space: u32, flags: i32, vis: i32 },
-    Table1 { range_type: i32, reg: u32, space: u32, flags: i32, vis: i32 },
+    Constants {
+        reg: u32,
+        space: u32,
+        count: u32,
+        vis: i32,
+    },
+    Descriptor {
+        kind: i32,
+        reg: u32,
+        space: u32,
+        flags: i32,
+        vis: i32,
+    },
+    Table1 {
+        range_type: i32,
+        reg: u32,
+        space: u32,
+        flags: i32,
+        vis: i32,
+    },
 }
 
 #[derive(Hash, PartialEq, Eq)]
@@ -1880,7 +2091,12 @@ fn root_key(
             vis: s.ShaderVisibility.0,
         })
         .collect();
-    RootKey { device: device.as_raw() as usize, flags: flags.0, params, samplers }
+    RootKey {
+        device: device.as_raw() as usize,
+        flags: flags.0,
+        params,
+        samplers,
+    }
 }
 
 fn root_signature(
@@ -1921,17 +2137,26 @@ fn root_signature(
                     error.GetBufferPointer().cast::<u8>(),
                     error.GetBufferSize(),
                 );
-                tracing::warn!("host root signature: not serialized: {}", String::from_utf8_lossy(text));
+                tracing::warn!(
+                    "host root signature: not serialized: {}",
+                    String::from_utf8_lossy(text)
+                );
             }
             return Err(e);
         }
         let blob = blob.ok_or_else(windows::core::Error::empty)?;
         let bytes =
             std::slice::from_raw_parts(blob.GetBufferPointer().cast::<u8>(), blob.GetBufferSize());
-        (device.CreateRootSignature(0, bytes)?, Arc::<[u8]>::from(bytes))
+        (
+            device.CreateRootSignature(0, bytes)?,
+            Arc::<[u8]>::from(bytes),
+        )
     };
     let mut cache = ROOT_CACHE.write().unwrap_or_else(|e| e.into_inner());
-    let entry = cache.get_or_insert_with(HashMap::new).entry(key).or_insert_with(|| CachedRoot(root, bytes));
+    let entry = cache
+        .get_or_insert_with(HashMap::new)
+        .entry(key)
+        .or_insert_with(|| CachedRoot(root, bytes));
     Ok((entry.0.clone(), entry.1.clone()))
 }
 
@@ -1941,10 +2166,22 @@ mod tests {
 
     #[test]
     fn pso_bind_trace_requires_a_positive_microsecond_threshold() {
-        for raw in [None, Some(""), Some("  "), Some("0"), Some("-1"), Some("1.5"), Some("18446744073709551616")] {
-            assert!(BindTrace::with_threshold(String::new(), parse_bind_trace_us(raw)).is_none(), "{raw:?}");
+        for raw in [
+            None,
+            Some(""),
+            Some("  "),
+            Some("0"),
+            Some("-1"),
+            Some("1.5"),
+            Some("18446744073709551616"),
+        ] {
+            assert!(
+                BindTrace::with_threshold(String::new(), parse_bind_trace_us(raw)).is_none(),
+                "{raw:?}"
+            );
         }
-        let trace = BindTrace::with_threshold("blob".into(), parse_bind_trace_us(Some(" 123\r"))).unwrap();
+        let trace =
+            BindTrace::with_threshold("blob".into(), parse_bind_trace_us(Some(" 123\r"))).unwrap();
         assert_eq!(trace.threshold_us, 123);
         assert_eq!(trace.blob, "blob");
         assert!(!trace.prewarmed);
@@ -1978,21 +2215,54 @@ mod tests {
         );
 
         let ms_ps = root_flags(false, true, true, false, true);
-        assert_eq!(ms_ps & D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT, D3D12_ROOT_SIGNATURE_FLAG_NONE);
-        assert_ne!(ms_ps & D3D12_ROOT_SIGNATURE_FLAG_DENY_VERTEX_SHADER_ROOT_ACCESS, D3D12_ROOT_SIGNATURE_FLAG_NONE);
-        assert_ne!(ms_ps & D3D12_ROOT_SIGNATURE_FLAG_DENY_AMPLIFICATION_SHADER_ROOT_ACCESS, D3D12_ROOT_SIGNATURE_FLAG_NONE);
-        assert_eq!(ms_ps & D3D12_ROOT_SIGNATURE_FLAG_DENY_MESH_SHADER_ROOT_ACCESS, D3D12_ROOT_SIGNATURE_FLAG_NONE);
-        assert_eq!(ms_ps & D3D12_ROOT_SIGNATURE_FLAG_DENY_PIXEL_SHADER_ROOT_ACCESS, D3D12_ROOT_SIGNATURE_FLAG_NONE);
+        assert_eq!(
+            ms_ps & D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT,
+            D3D12_ROOT_SIGNATURE_FLAG_NONE
+        );
+        assert_ne!(
+            ms_ps & D3D12_ROOT_SIGNATURE_FLAG_DENY_VERTEX_SHADER_ROOT_ACCESS,
+            D3D12_ROOT_SIGNATURE_FLAG_NONE
+        );
+        assert_ne!(
+            ms_ps & D3D12_ROOT_SIGNATURE_FLAG_DENY_AMPLIFICATION_SHADER_ROOT_ACCESS,
+            D3D12_ROOT_SIGNATURE_FLAG_NONE
+        );
+        assert_eq!(
+            ms_ps & D3D12_ROOT_SIGNATURE_FLAG_DENY_MESH_SHADER_ROOT_ACCESS,
+            D3D12_ROOT_SIGNATURE_FLAG_NONE
+        );
+        assert_eq!(
+            ms_ps & D3D12_ROOT_SIGNATURE_FLAG_DENY_PIXEL_SHADER_ROOT_ACCESS,
+            D3D12_ROOT_SIGNATURE_FLAG_NONE
+        );
 
         let vs_only = root_flags(false, false, false, false, true);
-        assert_eq!(vs_only & D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT, D3D12_ROOT_SIGNATURE_FLAG_NONE);
-        assert_ne!(vs_only & D3D12_ROOT_SIGNATURE_FLAG_DENY_PIXEL_SHADER_ROOT_ACCESS, D3D12_ROOT_SIGNATURE_FLAG_NONE);
-        assert_ne!(vs_only & D3D12_ROOT_SIGNATURE_FLAG_DENY_MESH_SHADER_ROOT_ACCESS, D3D12_ROOT_SIGNATURE_FLAG_NONE);
+        assert_eq!(
+            vs_only & D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT,
+            D3D12_ROOT_SIGNATURE_FLAG_NONE
+        );
+        assert_ne!(
+            vs_only & D3D12_ROOT_SIGNATURE_FLAG_DENY_PIXEL_SHADER_ROOT_ACCESS,
+            D3D12_ROOT_SIGNATURE_FLAG_NONE
+        );
+        assert_ne!(
+            vs_only & D3D12_ROOT_SIGNATURE_FLAG_DENY_MESH_SHADER_ROOT_ACCESS,
+            D3D12_ROOT_SIGNATURE_FLAG_NONE
+        );
 
         let vs_ia = root_flags(false, false, true, true, true);
-        assert_ne!(vs_ia & D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT, D3D12_ROOT_SIGNATURE_FLAG_NONE);
-        assert_eq!(vs_ia & D3D12_ROOT_SIGNATURE_FLAG_DENY_VERTEX_SHADER_ROOT_ACCESS, D3D12_ROOT_SIGNATURE_FLAG_NONE);
-        assert_ne!(vs_ia & D3D12_ROOT_SIGNATURE_FLAG_DENY_GEOMETRY_SHADER_ROOT_ACCESS, D3D12_ROOT_SIGNATURE_FLAG_NONE);
+        assert_ne!(
+            vs_ia & D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT,
+            D3D12_ROOT_SIGNATURE_FLAG_NONE
+        );
+        assert_eq!(
+            vs_ia & D3D12_ROOT_SIGNATURE_FLAG_DENY_VERTEX_SHADER_ROOT_ACCESS,
+            D3D12_ROOT_SIGNATURE_FLAG_NONE
+        );
+        assert_ne!(
+            vs_ia & D3D12_ROOT_SIGNATURE_FLAG_DENY_GEOMETRY_SHADER_ROOT_ACCESS,
+            D3D12_ROOT_SIGNATURE_FLAG_NONE
+        );
     }
 
     #[test]
@@ -2055,7 +2325,8 @@ mod tests {
         let mut blob: Option<ID3DBlob> = None;
         let mut error: Option<ID3DBlob> = None;
         // SAFETY: live stack description with valid pointers.
-        let res = unsafe { D3D12SerializeVersionedRootSignature(&desc, &mut blob, Some(&mut error)) };
+        let res =
+            unsafe { D3D12SerializeVersionedRootSignature(&desc, &mut blob, Some(&mut error)) };
         assert!(res.is_ok(), "root signature serialization failed: {res:?}");
         assert!(blob.is_some());
     }
@@ -2122,25 +2393,53 @@ mod tests {
     #[test]
     fn zero_gs_rect_eligibility_and_ps_incompatibility_checks() {
         let vs_tile = dxbc_container(&[
-            (*b"ISG1", sig_part(&[(b"SV_VertexID", 0, 6, 1, 1), (b"SV_InstanceID", 0, 8, 1, 1)])),
-            (*b"OSG1", sig_part(&[(b"SV_Position", 0, 1, 0xf, 0xf), (b"TEXCOORD", 0, 0, 0x3, 0x3)])),
+            (
+                *b"ISG1",
+                sig_part(&[(b"SV_VertexID", 0, 6, 1, 1), (b"SV_InstanceID", 0, 8, 1, 1)]),
+            ),
+            (
+                *b"OSG1",
+                sig_part(&[
+                    (b"SV_Position", 0, 1, 0xf, 0xf),
+                    (b"TEXCOORD", 0, 0, 0x3, 0x3),
+                ]),
+            ),
         ]);
         let vs_with_vb = dxbc_container(&[
-            (*b"ISG1", sig_part(&[(b"POSITION", 0, 0, 0x7, 0x3), (b"SV_VertexID", 0, 6, 1, 1)])),
-            (*b"OSG1", sig_part(&[(b"SV_Position", 0, 1, 0xf, 0xf), (b"TEXCOORD", 0, 0, 0x3, 0x3)])),
+            (
+                *b"ISG1",
+                sig_part(&[(b"POSITION", 0, 0, 0x7, 0x3), (b"SV_VertexID", 0, 6, 1, 1)]),
+            ),
+            (
+                *b"OSG1",
+                sig_part(&[
+                    (b"SV_Position", 0, 1, 0xf, 0xf),
+                    (b"TEXCOORD", 0, 0, 0x3, 0x3),
+                ]),
+            ),
         ]);
         let ps_uv = dxbc_container(&[(
             *b"ISG1",
-            sig_part(&[(b"SV_Position", 0, 1, 0xf, 0xf), (b"TEXCOORD", 0, 0, 0x3, 0x3)]),
+            sig_part(&[
+                (b"SV_Position", 0, 1, 0xf, 0xf),
+                (b"TEXCOORD", 0, 0, 0x3, 0x3),
+            ]),
         )]);
-        let ps_pos_only = dxbc_container(&[(*b"ISG1", sig_part(&[(b"SV_Position", 0, 1, 0xf, 0xf)]))]);
+        let ps_pos_only =
+            dxbc_container(&[(*b"ISG1", sig_part(&[(b"SV_Position", 0, 1, 0xf, 0xf)]))]);
         let ps_prim_id = dxbc_container(&[(
             *b"ISG1",
-            sig_part(&[(b"SV_Position", 0, 1, 0xf, 0xf), (b"SV_PrimitiveID", 0, 7, 1, 1)]),
+            sig_part(&[
+                (b"SV_Position", 0, 1, 0xf, 0xf),
+                (b"SV_PrimitiveID", 0, 7, 1, 1),
+            ]),
         )]);
         let ps_bary = dxbc_container(&[(
             *b"ISG1",
-            sig_part(&[(b"SV_Position", 0, 1, 0xf, 0xf), (b"SV_Barycentrics", 0, 23, 0x7, 0x7)]),
+            sig_part(&[
+                (b"SV_Position", 0, 1, 0xf, 0xf),
+                (b"SV_Barycentrics", 0, 23, 0x7, 0x7),
+            ]),
         )]);
         let ps_attr_at_vert = dxbc_container(&[
             (*b"ISG1", sig_part(&[(b"SV_Position", 0, 1, 0xf, 0xf)])),
@@ -2148,19 +2447,72 @@ mod tests {
         ]);
         let ps_missing_attr = dxbc_container(&[(
             *b"ISG1",
-            sig_part(&[(b"SV_Position", 0, 1, 0xf, 0xf), (b"TEXCOORD", 1, 0, 0x3, 0x3)]),
+            sig_part(&[
+                (b"SV_Position", 0, 1, 0xf, 0xf),
+                (b"TEXCOORD", 1, 0, 0x3, 0x3),
+            ]),
         )]);
 
-        assert!(zero_gs_rect_eligible("e732a8b4bea4c0dd", true, &vs_tile, Some(&ps_uv)));
-        assert!(zero_gs_rect_eligible("25ebc92075b62822", true, &vs_tile, Some(&ps_pos_only)));
-        assert!(zero_gs_rect_eligible("1d7b30217b395cd8", true, &vs_tile, None));
-        assert!(!zero_gs_rect_eligible("e732a8b4bea4c0dd", false, &vs_tile, Some(&ps_uv)));
-        assert!(!zero_gs_rect_eligible("0000000000000000", true, &vs_tile, Some(&ps_uv)));
-        assert!(!zero_gs_rect_eligible("e732a8b4bea4c0dd", true, &vs_with_vb, Some(&ps_uv)));
-        assert!(!zero_gs_rect_eligible("e732a8b4bea4c0dd", true, &vs_tile, Some(&ps_prim_id)));
-        assert!(!zero_gs_rect_eligible("e732a8b4bea4c0dd", true, &vs_tile, Some(&ps_bary)));
-        assert!(!zero_gs_rect_eligible("e732a8b4bea4c0dd", true, &vs_tile, Some(&ps_attr_at_vert)));
-        assert!(!zero_gs_rect_eligible("e732a8b4bea4c0dd", true, &vs_tile, Some(&ps_missing_attr)));
+        assert!(zero_gs_rect_eligible(
+            "e732a8b4bea4c0dd",
+            true,
+            &vs_tile,
+            Some(&ps_uv)
+        ));
+        assert!(zero_gs_rect_eligible(
+            "25ebc92075b62822",
+            true,
+            &vs_tile,
+            Some(&ps_pos_only)
+        ));
+        assert!(zero_gs_rect_eligible(
+            "1d7b30217b395cd8",
+            true,
+            &vs_tile,
+            None
+        ));
+        assert!(!zero_gs_rect_eligible(
+            "e732a8b4bea4c0dd",
+            false,
+            &vs_tile,
+            Some(&ps_uv)
+        ));
+        assert!(!zero_gs_rect_eligible(
+            "0000000000000000",
+            true,
+            &vs_tile,
+            Some(&ps_uv)
+        ));
+        assert!(!zero_gs_rect_eligible(
+            "e732a8b4bea4c0dd",
+            true,
+            &vs_with_vb,
+            Some(&ps_uv)
+        ));
+        assert!(!zero_gs_rect_eligible(
+            "e732a8b4bea4c0dd",
+            true,
+            &vs_tile,
+            Some(&ps_prim_id)
+        ));
+        assert!(!zero_gs_rect_eligible(
+            "e732a8b4bea4c0dd",
+            true,
+            &vs_tile,
+            Some(&ps_bary)
+        ));
+        assert!(!zero_gs_rect_eligible(
+            "e732a8b4bea4c0dd",
+            true,
+            &vs_tile,
+            Some(&ps_attr_at_vert)
+        ));
+        assert!(!zero_gs_rect_eligible(
+            "e732a8b4bea4c0dd",
+            true,
+            &vs_tile,
+            Some(&ps_missing_attr)
+        ));
     }
 
     #[test]
@@ -2182,7 +2534,14 @@ mod tests {
         assert!(!g.is_depth_tested_geometry());
     }
 
-    fn push_input(g: &mut GraphicsState, name: &str, index: u32, format: DXGI_FORMAT, slot: u32, offset: u32) {
+    fn push_input(
+        g: &mut GraphicsState,
+        name: &str,
+        index: u32,
+        format: DXGI_FORMAT,
+        slot: u32,
+        offset: u32,
+    ) {
         let cname = CString::new(name).unwrap();
         g.names.push(cname);
         let ptr = g.names.last().unwrap().as_ptr();
@@ -2206,7 +2565,10 @@ mod tests {
         }
     }
 
-    fn feed_input_layout(g: &mut GraphicsState, elements: Option<&[D3D12_INPUT_ELEMENT_DESC]>) -> bool {
+    fn feed_input_layout(
+        g: &mut GraphicsState,
+        elements: Option<&[D3D12_INPUT_ELEMENT_DESC]>,
+    ) -> bool {
         #[repr(C)]
         struct InputLayoutSubobject {
             kind: u32,
@@ -2223,7 +2585,11 @@ mod tests {
                 NumElements: 0,
             },
         };
-        let subobject = InputLayoutSubobject { kind: 12, _pad: 0, layout };
+        let subobject = InputLayoutSubobject {
+            kind: 12,
+            _pad: 0,
+            layout,
+        };
         unsafe { g.read(12, std::ptr::from_ref(&subobject).cast()) }
     }
 
@@ -2241,14 +2607,31 @@ mod tests {
         custom.targets.RTFormats[0] = DXGI_FORMAT_R16G16B16A16_FLOAT;
         custom.targets.RTFormats[1] = DXGI_FORMAT_R8G8B8A8_UNORM;
         custom.depth_format = DXGI_FORMAT_D32_FLOAT;
-        custom.samples = DXGI_SAMPLE_DESC { Count: 4, Quality: 1 };
+        custom.samples = DXGI_SAMPLE_DESC {
+            Count: 4,
+            Quality: 1,
+        };
         custom.strip_cut = D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_0xFFFF;
         custom.topology = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-        push_input(&mut custom, "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0);
+        push_input(
+            &mut custom,
+            "POSITION",
+            0,
+            DXGI_FORMAT_R32G32B32_FLOAT,
+            0,
+            0,
+        );
         assert_eq!(custom.describe(), custom.describe_legacy());
 
         push_input(&mut custom, "TEXCOORD", 1, DXGI_FORMAT_R16G16_FLOAT, 1, 12);
-        push_input(&mut custom, "COLOR\"SPECIAL", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, 24);
+        push_input(
+            &mut custom,
+            "COLOR\"SPECIAL",
+            0,
+            DXGI_FORMAT_R8G8B8A8_UNORM,
+            0,
+            24,
+        );
         custom.described.take();
         assert_eq!(custom.describe(), custom.describe_legacy());
         assert_eq!(custom.describe().as_ptr(), custom.describe().as_ptr());
@@ -2265,7 +2648,11 @@ mod tests {
         assert_ne!(after_mask, initial);
         assert_eq!(after_mask, state.describe_legacy());
 
-        assert!(feed_subobject(&mut state, 14, D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE.0));
+        assert!(feed_subobject(
+            &mut state,
+            14,
+            D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE.0
+        ));
         let after_topology = state.describe().to_owned();
         assert_ne!(after_topology, after_mask);
         assert_eq!(after_topology, state.describe_legacy());
@@ -2301,13 +2688,24 @@ mod tests {
         let initial = state.describe().to_owned();
         assert_eq!(initial, state.describe_legacy());
 
-        assert!(feed_subobject(&mut state, 17, DXGI_SAMPLE_DESC { Count: 4, Quality: 1 }));
+        assert!(feed_subobject(
+            &mut state,
+            17,
+            DXGI_SAMPLE_DESC {
+                Count: 4,
+                Quality: 1
+            }
+        ));
         assert!(!feed_subobject(&mut state, 999, 0u32));
         let after_unknown = state.describe().to_owned();
         assert_ne!(after_unknown, initial);
         assert_eq!(after_unknown, state.describe_legacy());
 
-        assert!(feed_subobject(&mut state, 13, D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_0xFFFF.0));
+        assert!(feed_subobject(
+            &mut state,
+            13,
+            D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_0xFFFF.0
+        ));
         assert!(!feed_input_layout(&mut state, None));
         let after_null_layout = state.describe().to_owned();
         assert_ne!(after_null_layout, after_unknown);

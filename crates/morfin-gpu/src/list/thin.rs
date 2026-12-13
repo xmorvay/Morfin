@@ -72,7 +72,9 @@ const MOST_THREADS: usize = 32;
 pub(crate) fn on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let asked = std::env::var("MORFIN_DEFER_LISTS").ok().map(|v| v.trim().to_ascii_lowercase());
+        let asked = std::env::var("MORFIN_DEFER_LISTS")
+            .ok()
+            .map(|v| v.trim().to_ascii_lowercase());
         let auto = asked.as_deref() == Some("auto");
         // Default ON in MORFIN (benchmarked +6.8% city FPS, 100% GPU util); opt out via `MORFIN_DEFER_LISTS=0`/`off`.
         let enabled = match asked.as_deref() {
@@ -85,7 +87,10 @@ pub(crate) fn on() -> bool {
         // Asked for but no host device yet: said, so a tester does not take a run without it
         // for one with it (jfm1894 on #3863; every caller today comes after the device).
         if crate::host::host().is_none() {
-            tracing::warn!(asked = asked.as_deref(), "MORFIN_DEFER_LISTS asked for before the host device was made: off for this run");
+            tracing::warn!(
+                asked = asked.as_deref(),
+                "MORFIN_DEFER_LISTS asked for before the host device was made: off for this run"
+            );
             return false;
         }
         let _ = AUTO.set(auto);
@@ -127,7 +132,11 @@ pub(crate) fn frame(now: std::time::Instant) {
             ours_better_in = v.wins,
             score_ours_over_titles = format_args!("{:.3}", v.ratio),
             "deferred lists (auto): {} translate for the next {} s",
-            if v.defer { "threads of ours" } else { "the title's threads" },
+            if v.defer {
+                "threads of ours"
+            } else {
+                "the title's threads"
+            },
             adapt::HOLD.as_secs(),
         );
     }
@@ -280,7 +289,11 @@ impl Front {
             self.words.resize(from + blob.len().div_ceil(8), 0);
             // SAFETY: the words just made hold the bytes; plain data.
             unsafe {
-                std::ptr::copy_nonoverlapping(blob.as_ptr(), self.words.as_mut_ptr().add(from).cast(), blob.len())
+                std::ptr::copy_nonoverlapping(
+                    blob.as_ptr(),
+                    self.words.as_mut_ptr().add(from).cast(),
+                    blob.len(),
+                )
             };
         }
         let len = (self.words.len() - at - 1) as u64;
@@ -291,7 +304,9 @@ impl Front {
     }
 
     fn hand_over(&mut self) {
-        let Some(recording) = &self.recording else { return };
+        let Some(recording) = &self.recording else {
+            return;
+        };
         if self.words.is_empty() {
             return;
         }
@@ -354,7 +369,10 @@ struct Pool {
 
 impl Pool {
     const fn new() -> Self {
-        Pool { streams: Vec::new(), bytes: 0 }
+        Pool {
+            streams: Vec::new(),
+            bytes: 0,
+        }
     }
 
     fn take(&mut self) -> Option<Vec<u64>> {
@@ -366,7 +384,10 @@ impl Pool {
     /// Move a stream into the pool only if it fits.
     fn keep(&mut self, s: &mut Vec<u64>) {
         let bytes = s.capacity() * 8;
-        if self.streams.len() < 1024 && s.capacity() <= 16 * CHUNK && self.bytes + bytes <= POOL_BYTES {
+        if self.streams.len() < 1024
+            && s.capacity() <= 16 * CHUNK
+            && self.bytes + bytes <= POOL_BYTES
+        {
             s.clear();
             self.bytes += bytes;
             self.streams.push(std::mem::take(s));
@@ -459,7 +480,10 @@ fn early_priority() -> bool {
     *ENABLED.get_or_init(|| {
         // Opt in until matched captures demonstrate a benefit on real workloads.
         matches!(
-            std::env::var("MORFIN_THIN_EARLY_PRIORITY").ok().as_deref().map(str::trim),
+            std::env::var("MORFIN_THIN_EARLY_PRIORITY")
+                .ok()
+                .as_deref()
+                .map(str::trim),
             Some("1" | "on" | "true")
         )
     })
@@ -519,7 +543,6 @@ fn trace_us() -> u64 {
             .saturating_mul(1_000)
     })
 }
-
 
 /// Lists of ours no recording uses.
 static BACKS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
@@ -695,7 +718,11 @@ impl Recording {
     fn wait(self: &Arc<Self>, whole: bool) {
         let target = self.handed.load(Acquire);
         loop {
-            let finished = if whole { self.done() } else { self.translated.load(Acquire) >= target };
+            let finished = if whole {
+                self.done()
+            } else {
+                self.translated.load(Acquire) >= target
+            };
             if finished {
                 return;
             }
@@ -704,7 +731,11 @@ impl Recording {
                 continue;
             }
             let inner = held(&self.inner);
-            let finished = if whole { self.done() } else { self.translated.load(Acquire) >= target };
+            let finished = if whole {
+                self.done()
+            } else {
+                self.translated.load(Acquire) >= target
+            };
             if finished {
                 return;
             }
@@ -723,7 +754,10 @@ impl Recording {
             inner.progress_waiters += 1;
         }
         self.waiters.fetch_add(1, AcqRel);
-        let (mut inner, result) = self.moved.wait_timeout(inner, timeout).unwrap_or_else(|e| e.into_inner());
+        let (mut inner, result) = self
+            .moved
+            .wait_timeout(inner, timeout)
+            .unwrap_or_else(|e| e.into_inner());
         self.waiters.fetch_sub(1, Release);
         if !whole {
             inner.progress_waiters -= 1;
@@ -737,8 +771,9 @@ impl Recording {
     }
 
     fn run_slice(self: &Arc<Self>, worker: bool) -> Option<Arc<Self>> {
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run(worker)))
-            .unwrap_or_else(|_| crate::host::fail(format_args!("a thread that translates lists panicked")))
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run(worker))).unwrap_or_else(
+            |_| crate::host::fail(format_args!("a thread that translates lists panicked")),
+        )
     }
 
     /// Translates what there is. Combines recording the previous chunk's
@@ -864,7 +899,9 @@ impl Drop for Recording {
             const BACKS_MOST: usize = 256;
             let keep = {
                 let mut backs = held(&BACKS);
-                (backs.len() < BACKS_MOST).then(|| backs.push(inner.back)).is_some()
+                (backs.len() < BACKS_MOST)
+                    .then(|| backs.push(inner.back))
+                    .is_some()
             };
             if !keep {
                 // SAFETY: `back_list` made it with `Box::into_raw`; nobody uses it.
@@ -899,7 +936,9 @@ fn back_list(kind: u32) -> This {
         unsafe { (*(back as *mut List)).kind = kind };
         return back as This;
     }
-    Box::into_raw(super::back_list_boxed(kind)).cast_const().cast()
+    Box::into_raw(super::back_list_boxed(kind))
+        .cast_const()
+        .cast()
 }
 
 thread_local! {
@@ -926,11 +965,17 @@ fn threads() -> usize {
 fn start() {
     let n = threads();
     let boost_prio = !matches!(
-        std::env::var("MORFIN_THIN_PRIORITY").ok().as_deref().map(str::trim),
+        std::env::var("MORFIN_THIN_PRIORITY")
+            .ok()
+            .as_deref()
+            .map(str::trim),
         Some("0" | "normal" | "off" | "NORMAL" | "OFF")
     );
     let fast_cores = matches!(
-        std::env::var("MORFIN_THIN_CORES").ok().as_deref().map(str::trim),
+        std::env::var("MORFIN_THIN_CORES")
+            .ok()
+            .as_deref()
+            .map(str::trim),
         Some("1" | "fast" | "pcores" | "FAST" | "PCORES")
     );
     for i in 0..n {
@@ -994,7 +1039,8 @@ pub(crate) fn is_front(this: This) -> bool {
     }
     // SAFETY: an object whose first field is its function table.
     let table = unsafe { this.cast::<*const ()>().read() };
-    table == super::THIN_FUNCTIONS.0.as_ptr().cast() || table == super::NEWER_THIN_FUNCTIONS.0.as_ptr().cast()
+    table == super::THIN_FUNCTIONS.0.as_ptr().cast()
+        || table == super::NEWER_THIN_FUNCTIONS.0.as_ptr().cast()
 }
 
 /// The list of ours to use for `this` now, for a call made outside the
@@ -1031,7 +1077,10 @@ fn largest_first() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     *ENABLED.get_or_init(|| {
         matches!(
-            std::env::var("MORFIN_THIN_LARGEST_FIRST").ok().as_deref().map(str::trim),
+            std::env::var("MORFIN_THIN_LARGEST_FIRST")
+                .ok()
+                .as_deref()
+                .map(str::trim),
             Some("1" | "on" | "true")
         )
     })
@@ -1046,7 +1095,11 @@ fn promote_pending(
 ) -> Option<Arc<Recording>> {
     if by_size && pending.len() > 1 {
         pending.sort_by_cached_key(|r| {
-            std::cmp::Reverse(r.handed.load(Relaxed).saturating_sub(r.translated.load(Relaxed)))
+            std::cmp::Reverse(
+                r.handed
+                    .load(Relaxed)
+                    .saturating_sub(r.translated.load(Relaxed)),
+            )
         });
     }
     let mut promoted = smallvec::SmallVec::<[Arc<Recording>; 8]>::new();
@@ -1097,7 +1150,10 @@ pub(crate) fn submitted(lists: &[This]) -> Vec<This> {
         }
         let front = front(l);
         // Workers may take work while this loop closes the rest of the batch.
-        if early_priority() && let Some(r) = &front.recording && !r.done() {
+        if early_priority()
+            && let Some(r) = &front.recording
+            && !r.done()
+        {
             priority.get_or_insert_with(Submission::begin);
             r.required.store(true, Release);
         }
@@ -1111,7 +1167,11 @@ pub(crate) fn submitted(lists: &[This]) -> Vec<This> {
             slots.push(Some(recording));
         }
     }
-    let closed_us = if threshold != 0 { thin_t0.elapsed().as_micros() as u64 } else { 0 };
+    let closed_us = if threshold != 0 {
+        thin_t0.elapsed().as_micros() as u64
+    } else {
+        0
+    };
     let incomplete = pending.len();
     if !pending.is_empty() {
         let mut run_inline = |rec: Arc<Recording>| {
@@ -1164,11 +1224,15 @@ pub(crate) fn submitted(lists: &[This]) -> Vec<This> {
     }
     drop(priority);
     let last_done = if threshold != 0 && thin_t0.elapsed().as_micros() >= u128::from(threshold) {
-        slots.iter().flatten().filter_map(|r| {
-            let t = *held(&r.inner).trace.as_deref()?;
-            let finished = t.finished?;
-            (finished >= thin_t0).then_some((finished, t, r.translated.load(Acquire)))
-        }).max_by_key(|(finished, _, _)| *finished)
+        slots
+            .iter()
+            .flatten()
+            .filter_map(|r| {
+                let t = *held(&r.inner).trace.as_deref()?;
+                let finished = t.finished?;
+                (finished >= thin_t0).then_some((finished, t, r.translated.load(Acquire)))
+            })
+            .max_by_key(|(finished, _, _)| *finished)
     } else {
         None
     };
@@ -1188,7 +1252,13 @@ pub(crate) fn submitted(lists: &[This]) -> Vec<This> {
     crate::host::note_hitch_us(crate::host::HITCH_THIN_WAIT, total_us);
     if threshold != 0 && total_us >= threshold {
         tracing::info!(
-            total_us, closed_us, inline_us, sleep_us, inline_lists, waits, incomplete,
+            total_us,
+            closed_us,
+            inline_us,
+            sleep_us,
+            inline_lists,
+            waits,
+            incomplete,
             lists = lists.len(),
             other_us = total_us.saturating_sub(closed_us + inline_us + sleep_us),
             "deferred lists: submission time on the calling thread"
@@ -1199,7 +1269,8 @@ pub(crate) fn submitted(lists: &[This]) -> Vec<This> {
                 queue_us = t.queue_us,
                 translate_us = t.translate_us,
                 longest_chunk_us = t.longest_chunk_us,
-                handoffs = t.handoffs, chunks,
+                handoffs = t.handoffs,
+                chunks,
                 "deferred lists: lifetime of the last recording to finish in this batch"
             );
         }
@@ -1232,7 +1303,8 @@ const TABLES: usize = 128;
 #[repr(align(64))]
 struct Shard(std::sync::RwLock<()>);
 const SHARDS: usize = MOST_THREADS + 1;
-static LOCKS: [[Shard; SHARDS]; TABLES] = [const { [const { Shard(std::sync::RwLock::new(())) }; SHARDS] }; TABLES];
+static LOCKS: [[Shard; SHARDS]; TABLES] =
+    [const { [const { Shard(std::sync::RwLock::new(())) }; SHARDS] }; TABLES];
 
 /// The locks a table has in use: one for each translating thread and one for
 /// the others.
@@ -1283,7 +1355,13 @@ pub(crate) fn table_writing(i: u32) {
     if i as usize >= TABLES {
         // Tables past the locks' count share them (more waiting, no lock missed): said once.
         static SAID: std::sync::Once = std::sync::Once::new();
-        SAID.call_once(|| tracing::info!(table = i, locks = TABLES, "deferred lists: a table past the lock count; it shares a lock"));
+        SAID.call_once(|| {
+            tracing::info!(
+                table = i,
+                locks = TABLES,
+                "deferred lists: a table past the lock count; it shares a lock"
+            )
+        });
     }
     let table = i as usize % TABLES;
     if !REWRITING.get() || LOCKED.get() >> table & 1 != 0 {
@@ -1294,7 +1372,11 @@ pub(crate) fn table_writing(i: u32) {
         // Grow before taking the first lane so allocation never stalls
         // readers behind a partially acquired table.
         held.reserve(shards.len());
-        held.extend(shards.iter().map(|s| s.0.write().unwrap_or_else(|e| e.into_inner())));
+        held.extend(
+            shards
+                .iter()
+                .map(|s| s.0.write().unwrap_or_else(|e| e.into_inner())),
+        );
     });
     LOCKED.set(LOCKED.get() | 1 << table);
 }
@@ -1306,7 +1388,12 @@ pub(crate) fn reading(i: u32) -> Option<std::sync::RwLockReadGuard<'static, ()>>
         return None;
     }
     let lane = SHARD.get().min(lanes() - 1);
-    Some(LOCKS[i as usize % TABLES][lane].0.read().unwrap_or_else(|e| e.into_inner()))
+    Some(
+        LOCKS[i as usize % TABLES][lane]
+            .0
+            .read()
+            .unwrap_or_else(|e| e.into_inner()),
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -1452,7 +1539,11 @@ fn bytes_of<'a, T>(items: *const T, count: usize) -> &'a [u8] {
 
 /// Where the things are in a stream (null for none).
 fn at<T>(w: &[u64], from: usize, count: usize) -> *const T {
-    if count == 0 || from >= w.len() { std::ptr::null() } else { w[from..].as_ptr().cast() }
+    if count == 0 || from >= w.len() {
+        std::ptr::null()
+    } else {
+        w[from..].as_ptr().cast()
+    }
 }
 
 /// [`at`] where an empty array is not null.
@@ -1495,7 +1586,12 @@ extern "system" fn list_reset(this: This, allocator: This, pipeline: This) -> HR
     front(this).begin(kind, pipeline);
     S_OK
 }
-extern "system" fn list_reset_x(this: This, allocator: This, pipeline: This, _flags: u32) -> HRESULT {
+extern "system" fn list_reset_x(
+    this: This,
+    allocator: This,
+    pipeline: This,
+    _flags: u32,
+) -> HRESULT {
     list_reset(this, allocator, pipeline)
 }
 
@@ -1514,7 +1610,10 @@ struct Upload {
 /// in order.
 extern "system" fn allocate_upload(this: This, size: u32, alignment: u32) -> *mut u8 {
     let (size, align) = (u64::from(size), (alignment as usize).max(16));
-    let Some(len) = usize::try_from(size).ok().and_then(|s| s.checked_add(align)) else {
+    let Some(len) = usize::try_from(size)
+        .ok()
+        .and_then(|s| s.checked_add(align))
+    else {
         return std::ptr::null_mut();
     };
     if this.is_null() || !align.is_power_of_two() {
@@ -1554,7 +1653,11 @@ extern "system" fn barrier(this: This, count: u32, barriers: *const Barrier) -> 
                 f.retain(b.second as This);
             }
         }
-        f.put_with(BARRIER, &[u64::from(count)], &[bytes_of(barriers, count as usize)]);
+        f.put_with(
+            BARRIER,
+            &[u64::from(count)],
+            &[bytes_of(barriers, count as usize)],
+        );
     }
     0
 }
@@ -1590,7 +1693,8 @@ extern "system" fn barrier_groups(this: This, count: u32, groups: *const u8) {
         // SAFETY: the title passes `count` groups.
         let gs = unsafe { std::slice::from_raw_parts(groups.cast::<Group>(), count as usize) };
         gs.iter().all(|g| {
-            group_record_size(g.kind).is_some() && (g.count == 0 || (!g.records.is_null() && g.count <= MOST_RECORDS))
+            group_record_size(g.kind).is_some()
+                && (g.count == 0 || (!g.records.is_null() && g.count <= MOST_RECORDS))
         })
     };
     if !carried {
@@ -1617,7 +1721,8 @@ extern "system" fn barrier_groups(this: This, count: u32, groups: *const u8) {
             && size >= off + size_of::<usize>()
         {
             for rec in bytes.chunks_exact(size) {
-                let raw = usize::from_ne_bytes(rec[off..off + size_of::<usize>()].try_into().unwrap());
+                let raw =
+                    usize::from_ne_bytes(rec[off..off + size_of::<usize>()].try_into().unwrap());
                 f.retain(raw as This);
             }
         }
@@ -1630,15 +1735,27 @@ extern "system" fn barrier_groups(this: This, count: u32, groups: *const u8) {
 
 extern "system" fn viewports(this: This, count: u32, items: *const D3D12_VIEWPORT) {
     let count = if items.is_null() { 0 } else { count };
-    front(this).put_with(VIEWPORTS, &[u64::from(count)], &[bytes_of(items, count as usize)]);
+    front(this).put_with(
+        VIEWPORTS,
+        &[u64::from(count)],
+        &[bytes_of(items, count as usize)],
+    );
 }
 extern "system" fn scissors(this: This, count: u32, items: *const RECT) {
     let count = if items.is_null() { 0 } else { count };
-    front(this).put_with(SCISSORS, &[u64::from(count)], &[bytes_of(items, count as usize)]);
+    front(this).put_with(
+        SCISSORS,
+        &[u64::from(count)],
+        &[bytes_of(items, count as usize)],
+    );
 }
 extern "system" fn blend_factor(this: This, factor: *const [f32; 4]) {
     let given = !factor.is_null();
-    front(this).put_with(BLEND_FACTOR, &[u64::from(given)], &[bytes_of(factor, usize::from(given))]);
+    front(this).put_with(
+        BLEND_FACTOR,
+        &[u64::from(given)],
+        &[bytes_of(factor, usize::from(given))],
+    );
 }
 extern "system" fn heaps(this: This, count: u32, items: *const This) {
     let count = if items.is_null() { 0 } else { count };
@@ -1649,7 +1766,11 @@ extern "system" fn heaps(this: This, count: u32, items: *const This) {
             f.retain(heap);
         }
     }
-    f.put_with(HEAPS, &[u64::from(count)], &[bytes_of(items, count as usize)]);
+    f.put_with(
+        HEAPS,
+        &[u64::from(count)],
+        &[bytes_of(items, count as usize)],
+    );
 }
 fn constants(this: This, op: u64, slot: u32, count: u32, values: *const u32, offset: u32) {
     let count = if values.is_null() { 0 } else { count };
@@ -1659,10 +1780,22 @@ fn constants(this: This, op: u64, slot: u32, count: u32, values: *const u32, off
         &[bytes_of(values, count as usize)],
     );
 }
-extern "system" fn compute_constants(this: This, slot: u32, count: u32, values: *const u32, offset: u32) {
+extern "system" fn compute_constants(
+    this: This,
+    slot: u32,
+    count: u32,
+    values: *const u32,
+    offset: u32,
+) {
     constants(this, COMPUTE_CONSTANTS, slot, count, values, offset);
 }
-extern "system" fn graphics_constants(this: This, slot: u32, count: u32, values: *const u32, offset: u32) {
+extern "system" fn graphics_constants(
+    this: This,
+    slot: u32,
+    count: u32,
+    values: *const u32,
+    offset: u32,
+) {
     constants(this, GRAPHICS_CONSTANTS, slot, count, values, offset);
 }
 
@@ -1672,7 +1805,11 @@ fn bind_table(this: This, compute: bool, slot: u32, handle: u64) {
     let noted = crate::tablefill::noted(handle);
     front(this).put(
         TABLE,
-        &[u64::from(compute) | u64::from(noted.is_some()) << 1 | u64::from(slot) << 32, handle, noted.unwrap_or(0)],
+        &[
+            u64::from(compute) | u64::from(noted.is_some()) << 1 | u64::from(slot) << 32,
+            handle,
+            noted.unwrap_or(0),
+        ],
     );
 }
 extern "system" fn compute_table(this: This, slot: u32, handle: u64) {
@@ -1686,7 +1823,10 @@ extern "system" fn graphics_table(this: This, slot: u32, handle: u64) {
 /// engine's setter stored on this thread (`crate::rootsize`, taken now).
 fn root_view(this: This, compute: bool, uav: bool, slot: u32, address: u64) {
     let size = state::root_size(compute, uav, slot, address);
-    front(this).put(ROOT_VIEW, &[u64::from(compute) | u64::from(slot) << 32, address, size]);
+    front(this).put(
+        ROOT_VIEW,
+        &[u64::from(compute) | u64::from(slot) << 32, address, size],
+    );
 }
 extern "system" fn compute_srv(this: This, slot: u32, address: u64) {
     root_view(this, true, false, slot, address);
@@ -1703,7 +1843,11 @@ extern "system" fn graphics_uav(this: This, slot: u32, address: u64) {
 
 extern "system" fn index_buffer(this: This, view: *const IndexView) {
     let given = !view.is_null();
-    front(this).put_with(INDEX_BUFFER, &[u64::from(given)], &[bytes_of(view, usize::from(given))]);
+    front(this).put_with(
+        INDEX_BUFFER,
+        &[u64::from(given)],
+        &[bytes_of(view, usize::from(given))],
+    );
 }
 extern "system" fn vertex_buffers(this: This, start: u32, count: u32, views: *const VertexView) {
     let given = !views.is_null();
@@ -1713,8 +1857,18 @@ extern "system" fn vertex_buffers(this: This, start: u32, count: u32, views: *co
         &[bytes_of(views, if given { count as usize } else { 0 })],
     );
 }
-extern "system" fn targets(this: This, count: u32, handles: *const u64, one_range: i32, depth: *const u64) {
-    let count = if handles.is_null() { 0 } else { (count as usize).min(8) };
+extern "system" fn targets(
+    this: This,
+    count: u32,
+    handles: *const u64,
+    one_range: i32,
+    depth: *const u64,
+) {
+    let count = if handles.is_null() {
+        0
+    } else {
+        (count as usize).min(8)
+    };
     // SAFETY: the title passes a handle or null.
     let depth = unsafe { depth.as_ref() }.copied().unwrap_or(0);
     let mut records = [0u64; RECORD * 9];
@@ -1722,7 +1876,13 @@ extern "system" fn targets(this: This, count: u32, handles: *const u64, one_rang
     for i in 0..count {
         // SAFETY: the title passes `count` handles, or the first of a range
         // of views 128 bytes apart.
-        let handle = unsafe { if one_range != 0 { *handles + 128 * i as u64 } else { *handles.add(i) } };
+        let handle = unsafe {
+            if one_range != 0 {
+                *handles + 128 * i as u64
+            } else {
+                *handles.add(i)
+            }
+        };
         present |= u64::from(handle != 0) << i;
         records[i * RECORD..(i + 1) * RECORD].copy_from_slice(&record(handle));
     }
@@ -1734,7 +1894,13 @@ extern "system" fn targets(this: This, count: u32, handles: *const u64, one_rang
         &[bytes_of(records.as_ptr(), records.len())],
     );
 }
-extern "system" fn clear_rtv(this: This, handle: u64, color: *const [f32; 4], count: u32, rects: *const Rect) {
+extern "system" fn clear_rtv(
+    this: This,
+    handle: u64,
+    color: *const [f32; 4],
+    count: u32,
+    rects: *const Rect,
+) {
     if handle == 0 || color.is_null() {
         return;
     }
@@ -1743,7 +1909,11 @@ extern "system" fn clear_rtv(this: This, handle: u64, color: *const [f32; 4], co
     front(this).put_with(
         CLEAR_RTV,
         &[u64::from(count)],
-        &[bytes_of(view.as_ptr(), RECORD), bytes_of(color, 1), bytes_of(rects, count as usize)],
+        &[
+            bytes_of(view.as_ptr(), RECORD),
+            bytes_of(color, 1),
+            bytes_of(rects, count as usize),
+        ],
     );
 }
 extern "system" fn clear_dsv(
@@ -1762,8 +1932,15 @@ extern "system" fn clear_dsv(
     let view = record(handle);
     front(this).put_with(
         CLEAR_DSV,
-        &[u64::from(count), u64::from(flags) | u64::from(stencil) << 32, Word::word(depth)],
-        &[bytes_of(view.as_ptr(), RECORD), bytes_of(rects, count as usize)],
+        &[
+            u64::from(count),
+            u64::from(flags) | u64::from(stencil) << 32,
+            Word::word(depth),
+        ],
+        &[
+            bytes_of(view.as_ptr(), RECORD),
+            bytes_of(rects, count as usize),
+        ],
     );
 }
 extern "system" fn copy_texture_region(
@@ -1787,8 +1964,15 @@ extern "system" fn copy_texture_region(
     let boxed = !source_box.is_null();
     f.put_with(
         COPY_TEXTURE,
-        &[u64::from(x) | u64::from(y) << 32, u64::from(z) | u64::from(boxed) << 32],
-        &[bytes_of(dst, 1), bytes_of(src, 1), bytes_of(source_box, usize::from(boxed))],
+        &[
+            u64::from(x) | u64::from(y) << 32,
+            u64::from(z) | u64::from(boxed) << 32,
+        ],
+        &[
+            bytes_of(dst, 1),
+            bytes_of(src, 1),
+            bytes_of(source_box, usize::from(boxed)),
+        ],
     );
 }
 #[allow(clippy::too_many_arguments)] // the method's own arguments
@@ -1833,12 +2017,20 @@ fn translate(list: This, stream: &[u64], abandoned: &AtomicBool) -> (u64, bool) 
         }
         if op == UPLOAD {
             // SAFETY: made by `allocate_upload`, named once.
-            let Upload { block, place, size, .. } = *unsafe { Box::from_raw(w[0] as *mut Upload) };
+            let Upload {
+                block, place, size, ..
+            } = *unsafe { Box::from_raw(w[0] as *mut Upload) };
             // SAFETY: a list of ours, which this thread translates.
             let back = unsafe { &mut *list.cast_mut().cast::<List>() };
-            back.uploads.lock().unwrap_or_else(|e| e.into_inner()).push(block);
+            back.uploads
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(block);
             if back.host.is_some() && !skip {
-                back.state.lock().unwrap_or_else(|e| e.into_inner()).upload_block(place, size);
+                back.state
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .upload_block(place, size);
             }
             continue;
         }
@@ -1852,7 +2044,10 @@ fn translate(list: This, stream: &[u64], abandoned: &AtomicBool) -> (u64, bool) 
         match op {
             RESET => {
                 // (Only whether there is an allocator is looked at.)
-                let allocator: This = std::ptr::NonNull::<u64>::dangling().as_ptr().cast_const().cast();
+                let allocator: This = std::ptr::NonNull::<u64>::dangling()
+                    .as_ptr()
+                    .cast_const()
+                    .cast();
                 super::reset(list, allocator, w[0] as This);
             }
             CLOSE => {
@@ -1874,7 +2069,11 @@ fn translate(list: This, stream: &[u64], abandoned: &AtomicBool) -> (u64, bool) 
                     let head = w[2 + k];
                     let (kind, count) = (head as u32, (head >> 32) as u32);
                     let bytes = group_record_size(kind).unwrap_or(0) * count as usize;
-                    groups.push(Group { kind, count, records: at(w, from, bytes) });
+                    groups.push(Group {
+                        kind,
+                        count,
+                        records: at(w, from, bytes),
+                    });
                     from += bytes.div_ceil(8);
                 }
                 super::barrier_groups(list, n as u32, groups.as_ptr().cast());
@@ -1883,16 +2082,26 @@ fn translate(list: This, stream: &[u64], abandoned: &AtomicBool) -> (u64, bool) 
             SCISSORS => state::scissors(list, n as u32, at(w, 1, n)),
             BLEND_FACTOR => state::blend_factor(list, at(w, 1, n)),
             HEAPS => state::heaps(list, n as u32, at(w, 1, n)),
-            COMPUTE_CONSTANTS => {
-                state::compute_constants(list, w[0] as u32, w[1] as u32, at(w, 2, w[1] as usize), (w[0] >> 32) as u32)
-            }
-            GRAPHICS_CONSTANTS => {
-                state::graphics_constants(list, w[0] as u32, w[1] as u32, at(w, 2, w[1] as usize), (w[0] >> 32) as u32)
-            }
+            COMPUTE_CONSTANTS => state::compute_constants(
+                list,
+                w[0] as u32,
+                w[1] as u32,
+                at(w, 2, w[1] as usize),
+                (w[0] >> 32) as u32,
+            ),
+            GRAPHICS_CONSTANTS => state::graphics_constants(
+                list,
+                w[0] as u32,
+                w[1] as u32,
+                at(w, 2, w[1] as usize),
+                (w[0] >> 32) as u32,
+            ),
             TABLE => {
                 let (compute, noted, slot) = (w[0] & 1 != 0, w[0] & 2 != 0, (w[0] >> 32) as u32);
                 let (handle, layout) = (w[1], noted.then_some(w[2]));
-                with_state(list, |_, s| s.set_table_noted(compute, slot, handle, layout));
+                with_state(list, |_, s| {
+                    s.set_table_noted(compute, slot, handle, layout)
+                });
             }
             ROOT_VIEW => {
                 let (compute, slot) = (w[0] & 1 != 0, (w[0] >> 32) as u32);
@@ -1901,7 +2110,11 @@ fn translate(list: This, stream: &[u64], abandoned: &AtomicBool) -> (u64, bool) 
             }
             INDEX_BUFFER => state::index_buffer(list, at(w, 1, n)),
             VERTEX_BUFFERS => {
-                let views = if w[1] != 0 { at_or(w, 2) } else { std::ptr::null() };
+                let views = if w[1] != 0 {
+                    at_or(w, 2)
+                } else {
+                    std::ptr::null()
+                };
                 state::vertex_buffers(list, w[0] as u32, (w[0] >> 32) as u32, views);
             }
             TARGETS => {
@@ -1916,7 +2129,13 @@ fn translate(list: This, stream: &[u64], abandoned: &AtomicBool) -> (u64, bool) 
                 state::targets(list, n as u32, handles.as_ptr(), 0, &depth);
             }
             CLEAR_RTV => {
-                super::clear_rtv(list, w[1..].as_ptr() as u64, at_or(w, 1 + RECORD), n as u32, at(w, 1 + RECORD + 2, n));
+                super::clear_rtv(
+                    list,
+                    w[1..].as_ptr() as u64,
+                    at_or(w, 1 + RECORD),
+                    n as u32,
+                    at(w, 1 + RECORD + 2, n),
+                );
             }
             CLEAR_DSV => {
                 super::clear_dsv(
@@ -2046,12 +2265,27 @@ mod scheduler_tests {
         tie.handed.store(7, Release);
         tie.translated.store(2, Release);
         running.handed.store(20, Release);
-        let slots = [small.clone(), big.clone(), running.clone(), tie.clone(), big.clone()];
+        let slots = [
+            small.clone(),
+            big.clone(),
+            running.clone(),
+            tie.clone(),
+            big.clone(),
+        ];
         for by_size in [false, true] {
             let mut pending = slots.clone();
-            let queue = Mutex::new(VecDeque::from([other.clone(), tie.clone(), small.clone(), big.clone()]));
+            let queue = Mutex::new(VecDeque::from([
+                other.clone(),
+                tie.clone(),
+                small.clone(),
+                big.clone(),
+            ]));
             let first = promote_pending(&mut pending, &queue, by_size).unwrap();
-            let expected = if by_size { [&big, &tie, &small] } else { [&small, &big, &tie] };
+            let expected = if by_size {
+                [&big, &tie, &small]
+            } else {
+                [&small, &big, &tie]
+            };
             assert!(Arc::ptr_eq(&first, expected[0]));
             let ready = held(&queue);
             assert_eq!(ready.len(), 3);
@@ -2100,7 +2334,11 @@ mod scheduler_tests {
                 let waiter = scope.spawn(move || {
                     let mut inner = held(&r.inner);
                     tx.send(()).unwrap();
-                    while if whole { !r.done() } else { r.translated.load(Acquire) == 0 } {
+                    while if whole {
+                        !r.done()
+                    } else {
+                        r.translated.load(Acquire) == 0
+                    } {
                         assert!(r.wait_for_change(inner, whole, std::time::Duration::from_secs(5)));
                         inner = held(&r.inner);
                     }
@@ -2127,11 +2365,17 @@ mod scheduler_tests {
         let mut queue = VecDeque::from([a.clone(), b.clone(), c.clone(), d.clone()]);
         let mut fifo = queue.clone();
         for expected in [&b, &d, &a, &c] {
-            assert!(Arc::ptr_eq(&take_ready(&mut queue, true).unwrap(), expected));
+            assert!(Arc::ptr_eq(
+                &take_ready(&mut queue, true).unwrap(),
+                expected
+            ));
         }
         assert!(queue.is_empty());
         for expected in [&a, &b, &c, &d] {
-            assert!(Arc::ptr_eq(&take_ready(&mut fifo, false).unwrap(), expected));
+            assert!(Arc::ptr_eq(
+                &take_ready(&mut fifo, false).unwrap(),
+                expected
+            ));
         }
     }
 
@@ -2176,14 +2420,20 @@ mod scheduler_tests {
     fn queue_time_counts_only_scheduled_intervals() {
         use std::time::{Duration, Instant};
         let start = Instant::now();
-        let mut t = RecordingTrace { queued: Some(start), ..Default::default() };
+        let mut t = RecordingTrace {
+            queued: Some(start),
+            ..Default::default()
+        };
         t.resume(start + Duration::from_micros(75));
         t.resume(start + Duration::from_micros(100));
         t.chunk(22);
         t.chunk(49);
         t.queued = Some(start + Duration::from_micros(200));
         t.resume(start + Duration::from_micros(250));
-        assert_eq!((t.queue_us, t.translate_us, t.longest_chunk_us), (125, 71, 49));
+        assert_eq!(
+            (t.queue_us, t.translate_us, t.longest_chunk_us),
+            (125, 71, 49)
+        );
     }
 }
 
@@ -2200,7 +2450,10 @@ mod pool_tests {
             pool.keep(&mut Vec::with_capacity(16 * CHUNK));
         }
         assert!(pool.bytes <= POOL_BYTES, "{} bytes kept", pool.bytes);
-        assert_eq!(pool.bytes, pool.streams.iter().map(|s| s.capacity() * 8).sum::<usize>());
+        assert_eq!(
+            pool.bytes,
+            pool.streams.iter().map(|s| s.capacity() * 8).sum::<usize>()
+        );
         // Bigger than a stream is kept at: freed.
         let before = pool.streams.len();
         let mut pool2 = Pool::new();
@@ -2210,7 +2463,10 @@ mod pool_tests {
         let mut s = pool.take().expect("a stream kept");
         assert!(s.is_empty());
         assert_eq!(pool.streams.len(), before - 1);
-        assert_eq!(pool.bytes, pool.streams.iter().map(|s| s.capacity() * 8).sum::<usize>());
+        assert_eq!(
+            pool.bytes,
+            pool.streams.iter().map(|s| s.capacity() * 8).sum::<usize>()
+        );
         pool.keep(&mut s);
         assert_eq!(pool.streams.len(), before);
         assert!(pool.bytes <= POOL_BYTES);
@@ -2314,7 +2570,10 @@ mod table_tests {
             let thin = table(newer);
             for slot in 0..160 {
                 if plain[slot] == missing[slot] {
-                    assert_eq!(thin[slot], missing[slot], "slot {slot} (newer {newer}) is new in the thin table only");
+                    assert_eq!(
+                        thin[slot], missing[slot],
+                        "slot {slot} (newer {newer}) is new in the thin table only"
+                    );
                     continue;
                 }
                 if kept.contains(&plain[slot]) {
@@ -2436,7 +2695,10 @@ mod table_lock_tests {
         table_writing(TABLE as u32);
         assert_eq!(HELD.with_borrow(Vec::len), lanes());
         for shard in &LOCKS[TABLE][..lanes()] {
-            assert!(matches!(shard.0.try_read(), Err(std::sync::TryLockError::WouldBlock)));
+            assert!(matches!(
+                shard.0.try_read(),
+                Err(std::sync::TryLockError::WouldBlock)
+            ));
         }
         drop(rewrite);
         assert!(free(TABLE));
@@ -2502,12 +2764,15 @@ mod upload_tests {
         // SAFETY: 100 bytes were handed out.
         unsafe { std::ptr::write_bytes(place, 0xab, 100) };
         assert_eq!(list.thin.unrecorded.len(), 1);
-        assert!(list.thin.words.is_empty(), "nothing is written down on a closed list");
+        assert!(
+            list.thin.words.is_empty(),
+            "nothing is written down on a closed list"
+        );
     }
 
     #[test]
     fn reset_and_drop_release_only_unhanded_uploads() {
-        use super::{Front, Upload, UPLOAD, RESET};
+        use super::{Front, RESET, UPLOAD, Upload};
         use std::sync::Arc;
 
         let owners = Arc::new(());
@@ -2547,7 +2812,12 @@ mod upload_tests {
         drop(list);
         // No worker was scheduled. Only this drain can take the upload.
         assert!(recording.run(false).is_none());
-        assert_eq!(recording.translated.load(std::sync::atomic::Ordering::Acquire), 1);
+        assert_eq!(
+            recording
+                .translated
+                .load(std::sync::atomic::Ordering::Acquire),
+            1
+        );
         let back = recording.back();
         assert!(!back.is_null());
         // SAFETY: recording owns the back list and the only drain has returned.
@@ -2604,10 +2874,16 @@ mod upload_tests {
 
         // Simulate title releasing its own reference while the deferred recording is still live!
         assert_eq!(dummy_release(dummy), 1);
-        assert!(!dropped.load(Ordering::SeqCst), "recording must keep COM object alive");
+        assert!(
+            !dropped.load(Ordering::SeqCst),
+            "recording must keep COM object alive"
+        );
 
         // Leaving/dropping the recording must release the pinned ref and free `Dummy`.
         list.thin.leave();
-        assert!(dropped.load(Ordering::SeqCst), "pinned COM object must be released when recording ends");
+        assert!(
+            dropped.load(Ordering::SeqCst),
+            "pinned COM object must be released when recording ends"
+        );
     }
 }
