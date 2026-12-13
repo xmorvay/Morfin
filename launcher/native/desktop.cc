@@ -648,14 +648,14 @@ void introLabels(){
         return;
     }
     float dt=introTime-6.12f;
-    alpha=.56f*fade(dt/.49f)*(1-fade((introTime-10.04f)/.4f));
-    run("Loading...",bodyFont,18,.15f,425,6.12f,0);
+    alpha=(.31f+.13f*fade(dt/3.f))*fade(dt/.49f)*(1-fade((introTime-10.04f)/.4f));
+    run("Loading...",bodyFont,17,.15f,504,6.12f,0);
     for(int i=0;i<5;i++){
         float phase=(dt-.147f*i)*2.62f;
-        float angle=phase-.24f*sinf(phase)-1.57f;
-        ImVec2 at(center+14*scale*cosf(angle),originPx.y+(486+14*sinf(angle))*scale);
+        float angle=phase-.24f*sinf(phase)+1.57f;
+        ImVec2 at(center+17*scale*cosf(angle),originPx.y+(565+17*sinf(angle))*scale);
         float radius=(2.05f-i*.13f)*scale;
-        int opacity=int(255*alpha*(1-.095f*i));
+        int opacity=int(255*alpha*1.6f*(1-.065f*i));
         draw->AddCircleFilled(at,radius*1.6f,IM_COL32(238,238,238,opacity/5));
         draw->AddCircleFilled(at,radius,IM_COL32(248,248,248,opacity));
     }

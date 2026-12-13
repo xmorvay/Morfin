@@ -85,7 +85,7 @@ float beads(float2 p,float t,float layer){
     float age=t-1.87-.079*layer;
     float dt=max(age,0);
     float outward=1-exp(-dt*(2.6+layer*.46));
-    float spread=.092+outward*(.082+.028*layer);
+    float spread=.084+outward*(.076+.036*layer);
     float side=layer==1?1:-1;
     float2 drift=float2(.05*side*dt,.105*dt*dt-.091*dt);
     float2 world=(p-drift)/spread;
@@ -99,9 +99,9 @@ float beads(float2 p,float t,float layer){
     if(radius>1.54 || radius<.5 || seed2<.42) return 0;
     float birth=.24*hash(cell+84.7);
     float lift=dt-birth;
-    float visible=smoothstep(.0,.145,lift)*(1-smoothstep(.40+.20*seed,.81+.28*seed,lift));
+    float visible=smoothstep(.0,.117,lift)*(1-smoothstep(.40+.20*seed,.81+.28*seed,lift));
     float2 delta=frac(grid)-pos-.072*float2(sin(lift*5+seed*16),cos(lift*4+seed2*12));
-    float size=(.111+.204*pow(seed,2))*(.85+.15*sin(7*dt+seed*12));
+    float size=(.123+.201*pow(seed,1.7))*(.85+.15*sin(7*dt+seed*12));
     float2 v=delta/size;
     float r=length(v);
     if(r>1.6) return 0;
@@ -124,7 +124,7 @@ float dust(float2 p,float travel,float speed,float lanes,float seed,float pixel)
     q+=hash(float2(floor(lane),seed))*11;
     float2 id=float2(floor(lane),floor(q));
     float k=hash(id+seed);
-    float span=min(.22,.012+.039*speed);
+    float span=min(.22,.012+.039*speed)*lerp(.38,1,smoothstep(.22,.73,r));
     float transverse=abs(frac(lane)-(.24+.52*hash(id+4.7)))*r*6.2831853/lanes;
     float longitudinal=(frac(q)-.5)*r*.2;
     float size=pixel*.56+.00067*k*k+.006*pow(k,58);
@@ -136,13 +136,13 @@ float dust(float2 p,float travel,float speed,float lanes,float seed,float pixel)
 float sky(float2 p,float t){
     float r=length(p);
     // The camera crosses the bright cloud before it coasts to a stop.
-    float burst=smoothstep(.03,.41,t)*(1-smoothstep(.49,.61,t));
+    float burst=smoothstep(.09,.5,t)*(1-smoothstep(.53,.605,t));
     float speed=.035+4.8*(1-smoothstep(.46,.97,t));
     float x=saturate((t-.46)/.51);
     float travel=.035*t+4.8*(min(t,.46)+.51*(x-x*x*x+.5*x*x*x*x));
     float stars=dust(p,travel,speed,111,2,1/height)
                +dust(p,travel*.61,speed*.61,173,13,1/height)*.64;
-    float angle=1.9-1.13*smoothstep(.1,1.08,t);
+    float angle=1.89-1.12*smoothstep(.1,1.08,t);
     float2 uv=mul(float2x2(cos(angle),sin(angle),-sin(angle),cos(angle)),p);
     uv*=.95+2.4*exp(-t*3.1);
     float cloud=field(uv*float2(3,5)+float2(.12*t,7));
@@ -151,58 +151,80 @@ float sky(float2 p,float t){
     float core=smoothstep(.065,.49,r+.28*(wisps-.5));
     float fog=field(uv*5+float2(.34*t,.23*t)+wisps);
     float mist=band*(.06+.98*pow(saturate(wisps*cloud*2),2));
-    float flash=burst*(.05+core*(.18+cloud*wisps*1.51)+.30*fog*fog);
-    float light=mist*(.32+.52*core)*(1-.68*smoothstep(1.08,1.55,t))
-               +stars*(.78+burst*3.6)*smoothstep(.06,.32,t)*smoothstep(.045,.26,r)+flash+.12*fog*fog;
-    light+=dust(p,travel*1.19,speed*1.4,47,31,5/height)*(.88+burst*4.7)*smoothstep(.07,.3,t);
+    float flash=burst*(.086+core*(.16+cloud*wisps*1.28)+.27*fog*fog);
+    float wake=exp(-110*(t-.805)*(t-.805));
+    float grain=hash(floor(uv*407));
+    float coreDust=pow(grain,16)*band;
+    flash+=wake*.19*core+.12*band*(1-smoothstep(.7,1.13,t));
+    flash+=coreDust*(.33+.54*burst);
+    float drift=smoothstep(.0,.31,t)*(1-smoothstep(.54,.92,t));
+    float side=smoothstep(.02,.67,abs(p.x));
+    flash+=drift*(.13*side*wisps+.19*pow(hash(floor(uv*274)),12));
+    float light=mist*(.47+.34*core)*(1-.68*smoothstep(1.08,1.55,t))
+               +stars*(.58+burst*2.7+2.4*wake)*smoothstep(.10,.32,t)*smoothstep(.24,.53,r)+flash+.069*fog*fog;
+    light+=dust(p,travel*1.19,speed*1.4,41,31,4/height)*(.88+burst*4.7)*smoothstep(.07,.3,t);
     // Near particles cross the lens in a fraction of a second.
     float nearRadius=.65*exp(5.2*(t-.5));
-    float2 ray=float2(.948,.318);
-    float2 lens=float2(dot(p,ray),dot(p,float2(-ray.y,ray.x)));
+    float2 ray=float2(.978,.208);
+    float2 lens=float2(dot(p,ray),dot(p,float2(-ray.y,ray.x))+.04*sin(8*t));
     float2 nearTrail=float2((abs(lens.x)-nearRadius)/(.23*nearRadius+.003),
                             lens.y/(.002+.018*nearRadius));
     light+=burst*3.7*exp(-dot(nearTrail,nearTrail));
     float2 spark=p-float2(.048,-.12)*exp(4.6*(t-.59));
-    light+=2.7*exp(-dot(spark,spark)*2800)*exp(-90*(t-.595)*(t-.595));
+    light+=3.6*exp(-dot(spark,spark)*2000)*exp(-90*(t-.595)*(t-.595));
     // Keep a soft afterimage while the foreground trails fade.
-    light+=.29*fog*smoothstep(.49,.62,t)*(1-smoothstep(.72,1.09,t));
-    return (1-exp(-light))*smoothstep(0,.15,t)*(1-smoothstep(1.16,2.88,t));
+    light+=.14*fog*smoothstep(.49,.61,t)*(1-smoothstep(.74,1.02,t))+.10*exp(-510*(t-.61)*(t-.61));
+    float2 streak=p-float2(.52,.071)*exp(4.7*(t-.71));
+    light+=4*exp(-dot(streak,streak)*1950)*smoothstep(.55,.69,t);
+    light+=.18*exp(-9*r*r)*smoothstep(.47,.61,t)*(1-smoothstep(.72,.99,t));
+    return (1-exp(-light))*smoothstep(0,.19,t)*(1-smoothstep(1.16,2.88,t));
 }
 // A moving stream with a soft caustic and a second, sharper reflection.
 // Rotate the stream as it contracts and the central droplet enters focus.
 float liquid(float2 p,float t){
     float u=smoothstep(1.26,2.48,t);
-    float tilt=.68-.48*u;
+    float tilt=.72-.46*u;
     float2 q=mul(float2x2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt)),p);
-    q.x+=.34*u+.115;
+    q.x+=.34*u+.05;
     float n=noise(q*7-t*.93)-.5;
-    q.y+=.072*n+.019*sin(q.x*12+t*4);
-    float body=length(q/float2(.66-.21*u,.115+.052*n));
+    q.y+=.039*n+.008*sin(q.x*12+t*4);
+    float body=length(q/float2(.68-.21*u,.112+.042*n));
     float edge=abs(body-1);
     float focus=.24*exp2(-32*(t-1.82)*(t-1.82));
-    float streak=.28*exp2(-edge*4.6)+.17*exp2(-abs(q.y)*42)*saturate(1.6-body);
+    float streak=.20*exp2(-edge*5.1)+.16*exp2(-abs(q.y)*46)*saturate(1.6-body);
     float echo=abs(body-.71-.07*sin(q.x*16+t*4));
     streak+=.075*exp2(-echo*7)*smoothstep(.04,.34,q.x);
     streak+=focus*pow(saturate(noise(q*15+t)),3)*exp(-edge*54)*1.75;
     float amount=smoothstep(1.1,1.62,t)*(1-smoothstep(2.03,2.59,t));
-    return amount*(streak-.059*saturate(1-body));
+    float transient=exp(-121*(t-1.78)*(t-1.78));
+    float runnel=exp(-abs(edge-.038)*84)*smoothstep(.17,.65,-q.x);
+    return amount*(streak-.095*saturate(1-body)+transient*(.071+.63*runnel));
 }
-// Depth layers of out of focus droplets, with a short sharp glint as they pass.
-float spray(float2 p,float t,float layer){
-    float age=t-1.15-.1*layer;
-    float2 grid=p*(3.3+layer*1.8)+float2(.72*age,-.32*age)+17.1*layer;
-    float2 cell=floor(grid);
-    float k=hash(cell+layer);
-    if(k<.88)return 0;
-    float2 q=frac(grid)-.5+.23*(float2(hash(cell+17),hash(cell+21))-.5);
-    float rad=.033+.239*pow(k,20);
-    float2 v=q/rad;
-    float d=length(v);
-    float glint=pow(saturate(abs(v.y)/max(.001,d)),7);
-    float focus=exp2(-14*(age-.53)*(age-.53));
-    float rim=exp2(-abs(d-.83)*(3+13*focus));
-    float reflection=exp2(-length(v-float2(-.18,.25))*14);
-    return (.058+.54*glint)*rim*focus+.38*reflection*focus-.095*focus*saturate(1-d);
+// Nearby drops pass through the focal plane at different times.
+// The bright arc follows the deforming surface normal.
+float lensDrop(float2 p,float age,float2 center,float2 velocity,float2 radius,float phase){
+    if(abs(age)>.32) return 0;
+    float2 q=(p-center-age*velocity)/radius;
+    if(dot(q,q)>2.8) return 0;
+    float a=atan2(q.y,q.x);
+    float d=length(q)-1+.043*sin(3*a+phase+age*7)+.026*sin(5*a-age*17);
+    float focus=exp(-age*age*129);
+    float rim=exp(-abs(d)*(5+23*focus));
+    float arc=pow(saturate(.5+.5*cos(2*a+phase+age*8)),4);
+    float shine=exp(-length(q-float2(.22,-.13))*21);
+    return (rim*(.18+1.83*arc)+shine-.11*(1-smoothstep(-.18,.0,d)))*focus;
+}
+float spray(float2 p,float t){
+    float s=lensDrop(p,t-1.60,float2(-.60,.09),float2(-1.22,.7),float2(.077,.079),.9);
+    s+=lensDrop(p,t-1.69,float2(.53,-.22),float2(-1.75,-.81),float2(.084,.088),2.4);
+    s+=lensDrop(p,t-1.98,float2(.59,-.21),float2(-.63,-.54),float2(.068,.054),.4);
+    s+=lensDrop(p,t-1.76,float2(-.55,-.28),float2(.8,.42),float2(.076,.025),3);
+    float2 cap=(p-float2(.56,.33)-float2(.46,.18)*(t-1.3))/float2(.101,.064);
+    cap.y+=.12*sin(2*cap.x+5*t);
+    float shadow=(1-smoothstep(.91,1,length(cap)))*(1-smoothstep(.02,.14,cap.y));
+    float2 beam=p-float2(.37,.35);
+    float shaft=exp(-dot(beam,beam)*7)*exp(-29*(t-1.47)*(t-1.47));
+    return s+shaft*(.22+.21*field(p*7+t))-.33*shadow*exp(-80*(t-1.36)*(t-1.36));
 }
 float4 ps(float4 pos:SV_Position):SV_Target {
     float2 p=(pos.xy-.5*float2(width,height))/min(height,width*700/1201);
@@ -223,17 +245,16 @@ float4 ps(float4 pos:SV_Position):SV_Target {
     if(t<3.67) space=sky(p,t);
     if(t>1.09 && t<2.71){
         space+=liquid(p,t);
-        space+=smoothstep(1.1,1.6,t)*(1-smoothstep(2.04,2.64,t))
-              *(spray(p,t,0)+spray(p,t,1)+spray(p,t,2));
+        space+=spray(p,t);
     }
     if(t<1.36)return float4(space.xxx,1);
     if(t>=5.98){
-        float glow=smoothstep(6.1,10.62,t)*(1-smoothstep(10.47,11.04,t));
+        float glow=smoothstep(6.05,10.42,t)*(1-smoothstep(10.47,11.04,t));
         float2 mark=(p+float2(0,.092))*float2(.95,1.29);
-        return float4(ribbon(mark,1.3+.23*t,1.1/height,0,.39*glow),1-smoothstep(10.79,11.22,t));
+        return float4(ribbon(mark,1.3+.23*t,1.1/height,0,.52*glow),1-smoothstep(10.79,11.22,t));
     }
-    if(t>4.22) return float4(ribbon(p*float2(.83,1.08),1.48+1.74*(t-3),1/height,0,.73)*(1-smoothstep(5.32,5.96,t)),1);
-    float lift=smoothstep(2.02,2.4,t);
+    if(t>4.22) return float4(ribbon(p*float2(.83,1.08),1.48+1.74*(t-3),1/height,0,.93)*(1-smoothstep(5.32,5.96,t)),1);
+    float lift=smoothstep(2.15,2.43,t);
     float wet=1-smoothstep(2.89,3.54,t);
     float sweep=smoothstep(1.36,2.51,t);
     float2 q=float2(p.x,p.y+.28*p.x);
@@ -242,10 +263,16 @@ float4 ps(float4 pos:SV_Position):SV_Target {
     float caustic=(exp(-abs(wave)*87)+.15*exp(-abs(wave)*11))
                    *exp(-abs(q.x+.83-1.32*sweep)*5);
     space+=caustic*.09*sweep*(1-smoothstep(2.05,2.5,t));
-    float2 v=float2(p.x+.29,p.y-.17*p.x);
+    float2 v=float2(p.x+.25,p.y-.17*p.x);
     float cloud=field(v*4-t*.1);
     float haze=exp(-dot(v*float2(1.32,4.9),v*float2(1.32,4.9)));
-    float base=(.042+haze*(.081+.23*cloud)+.08*exp(-length(v)*6))*(1-smoothstep(3.02,3.97,t));
+    float curtain=smoothstep(2.17,2.99,t)*(1-smoothstep(3.47,4.04,t));
+    float base=(.037+haze*(.058+.18*cloud)+.05*exp(-length(v)*6))*(1-smoothstep(3.39,4.03,t));
+    base+=curtain*(.018+.113*haze*cloud+.044*smoothstep(-.1,.66,-p.x));
+    float2 halo=p+float2(.1,.03);
+    base+=.069*exp(-dot(halo,halo)*14)*smoothstep(2.14,2.55,t)*(1-smoothstep(2.82,3.24,t));
+    float2 fleck=floor((p+float2(-.01,.017)*t)*293);
+    base+=curtain*.35*pow(hash(fleck),1100);
     float captionHaze=exp(-dot(float2(p.x*3.5,(p.y-.19)*10),float2(p.x*3.5,(p.y-.19)*10)));
     base+=.071*captionHaze*smoothstep(2.66,3.15,t)*(1-smoothstep(3.31,3.99,t));
     float3 c=space+base*smoothstep(1.36,2.7,t);
@@ -253,21 +280,27 @@ float4 ps(float4 pos:SV_Position):SV_Target {
     if(abs(p.x)>.44 || abs(p.y)>.39) return float4(c,1);
     float2 waves=float2(field(p*7+t*1.2),field(p*8-t*1.1))-.5;
     m+=wet*(waves*.048+.008*float2(sin(26*p.y+t*6),cos(28*p.x+t*5)));
-    float form=smoothstep(2.72,3.23,t);
-    float2 oval=float2(m.x*.74,(m.y+.39*m.x)*1.13);
+    float form=smoothstep(2.81,3.28,t);
+    // A travelling fold pinches the liquid before the two loops separate.
+    float fold=smoothstep(2.44,2.84,t);
+    float2 oval=float2(m.x*(.69-.05*fold),(m.y+.39*m.x)*(1.06+.39*fold));
+    oval.y+=.009*sin(36*m.x-5*t)*fold;
     float shell=length(oval)-.109-.012*sin(oval.x*36+6*t)*wet;
     float arc=exp(-abs(shell)*330)*(.55+.45*sin(78*m.y+t*6));
     arc+=.21*exp(-abs(shell)*68)+.47*exp(-abs(shell+.009)*410)*saturate(-m.y*9);
     c*=1-.39*lift*(1-smoothstep(2.42,2.85,t))*(1-smoothstep(-.02,.026,shell));
     arc+=.78*exp(-abs(shell+.058+.009*cos(47*m.x+t*5))*320);
     arc+=.59*exp(-abs(shell+.026+.013*sin(44*m.x+t*8))*456);
-    c+=arc*(1-form)*lift;
-    c+=ribbon(m,1.48+1.74*(t-3),1/height,wet,form*(.73+.025*wet));
+    float braid=abs(shell+.039+.022*sin(38*m.x+4*t));
+    arc+=.51*exp(-braid*315)*smoothstep(2.37,2.85,t);
+    c+=arc*(1-form)*lift*.89;
+    c+=ribbon(m,1.48+1.74*(t-3),1/height,wet,form*(.93+.025*wet));
     if(t>2.44 && t<3.92){
-        float2 trail=p*float2(.99,.96);
-        float b=t-.53;
+        float2 trail=p*float2(.96,.93);
+        trail.x+=.034*sin(p.y*10+t*3)*smoothstep(2.5,3.13,t);
+        float b=t-.49;
         float clearText=smoothstep(.017,.055,length(float2(max(abs(p.x)-.15,0),p.y-.193)));
-        c+=1.78*clearText*(1-smoothstep(3.13,3.69,t))*(beads(trail,b,0)+beads(trail,b,1)+beads(trail,b,2));
+        c+=1.63*clearText*(1-smoothstep(3.13,3.69,t))*(beads(trail,b,0)+beads(trail,b,1)+beads(trail,b,2));
     }
     c*=1-smoothstep(5.32,5.96,t);
     return float4(c,1);
