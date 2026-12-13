@@ -18,7 +18,7 @@ target_compile_definitions(Morfin PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_A
 target_compile_options(Morfin PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/utf-8>")
 target_link_libraries(Morfin PRIVATE d3d12 dxgi d3dcompiler dwmapi ole32 shell32 uuid)
 if(NOT MORFIN_ICON)
-  set(MORFIN_ICON "${CMAKE_CURRENT_SOURCE_DIR}/a/Morfin.ico")
+  set(MORFIN_ICON "${CMAKE_CURRENT_SOURCE_DIR}/f/Morfin.ico")
 endif()
 if(MORFIN_ICON)
   file(TO_CMAKE_PATH "${MORFIN_ICON}" icon)
@@ -35,10 +35,10 @@ set(defaults "$<TARGET_FILE_DIR:Morfin>/bin/defaults")
 add_custom_command(TARGET Morfin POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E make_directory "${defaults}"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
-    "${CMAKE_CURRENT_SOURCE_DIR}/c/Morvay.json"
-    "${CMAKE_CURRENT_SOURCE_DIR}/c/launcher-config.json" "${defaults}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/j/Morvay.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/j/launcher-config.json" "${defaults}"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../../keyboard/bindings-trq.ini" "${defaults}/bindings.ini"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../../keyboard/settings-example.ini" "${defaults}/settings.ini"
-  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/a" "$<TARGET_FILE_DIR:Morfin>/bin/skin"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/f" "$<TARGET_FILE_DIR:Morfin>/bin/skin"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/../../music" "$<TARGET_FILE_DIR:Morfin>/music"
   VERBATIM)

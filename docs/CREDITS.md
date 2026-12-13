@@ -11,7 +11,7 @@ Morfin is independently maintained. Changes from upstream are reviewed and porte
 
 The Windows launcher uses [Dear ImGui](../launcher/native/licenses/imgui-LICENSE.txt) and [JSON for Modern C++](../launcher/native/licenses/json-LICENSE.txt) under the MIT license
 
-[Mona Sans](../launcher/native/a/monasans-OFL.txt) and [Oswald](../launcher/native/a/oswald-OFL.txt) use the SIL Open Font License
+[Mona Sans](../launcher/native/f/monasans-OFL.txt) and [Oswald](../launcher/native/f/oswald-OFL.txt) use the SIL Open Font License
 
 The opening sequence is rendered in HLSL and uses audio from the supplied Saturn UI showcase
 

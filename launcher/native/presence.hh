@@ -81,7 +81,7 @@ class LauncherPresence {
                 bool fresh=pipe==INVALID_HANDLE_VALUE;
                 Json activity={{"name","Morfin"},{"type",0},{"details",next},{"status_display_type",0},
                     {"timestamps",{{"start",since}}},
-                    {"assets",{{"large_image","https://raw.githubusercontent.com/xmorvay/Morfin/main/launcher/native/a/Morfin.png"},{"large_text","Morfin"}}}};
+                    {"assets",{{"large_image","https://raw.githubusercontent.com/xmorvay/Morfin/main/launcher/native/f/Morfin.png"},{"large_text","Morfin"}}}};
                 auto key=std::to_string(++nonce);
                 Json cmd={{"cmd","SET_ACTIVITY"},{"nonce",key},{"args",{{"pid",GetCurrentProcessId()},{"activity",activity}}}};
                 if((fresh&&!connect(stop,id))||!send(1,cmd.dump())||!reply(stop,key)) {

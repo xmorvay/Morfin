@@ -282,11 +282,11 @@ static int run(bool check, bool play) {
         if(movie) ImGui::GetIO().DeltaTime=1.f/60;
         ImGui::NewFrame();
 
-        if(bench) { desktop(hwnd,0); ++page; }
-        else if(logo) desktop(hwnd,2000+page++);
+        if(bench && !movie) { desktop(hwnd,0); ++page; }
+        else if(logo) desktop(hwnd,3000+page++);
         else if(movie) desktop(hwnd, 1000+page++);
         else desktop(hwnd, check ? page++ : -1);
-        if(check && page==(bench?361:logo?60:movie?1080:42)) done=true;
+        if(check && page==(movie?1080:bench?361:logo?60:42)) done=true;
         if(introTime>=0 || logo){
             auto d=ImGui::GetForegroundDrawList();
             d->AddCallback([](const ImDrawList*,const ImDrawCmd* cmd){

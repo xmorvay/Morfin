@@ -101,7 +101,7 @@ float beads(float2 p,float t,float layer){
     float lift=dt-birth;
     float visible=smoothstep(.0,.145,lift)*(1-smoothstep(.40+.20*seed,.81+.28*seed,lift));
     float2 delta=frac(grid)-pos-.072*float2(sin(lift*5+seed*16),cos(lift*4+seed2*12));
-    float size=(.05+.208*pow(seed,3))*(.85+.15*sin(7*dt+seed*12));
+    float size=(.046+.24*pow(seed,4))*(.85+.15*sin(7*dt+seed*12));
     float2 v=delta/size;
     float r=length(v);
     if(r>1.6) return 0;
@@ -127,8 +127,8 @@ float dust(float2 p,float travel,float speed,float lanes,float seed,float pixel)
     float span=min(.22,.012+.039*speed);
     float transverse=abs(frac(lane)-(.24+.52*hash(id+4.7)))*r*6.2831853/lanes;
     float longitudinal=(frac(q)-.5)*r*.2;
-    float size=pixel*.62+.00077*k*k;
-    float len=span*r*.2+size;
+    float size=pixel*.62+.00086*k*k+.0028*pow(k,22);
+    float len=span*r*.27+size;
     float shape=exp2(-2.2*pow(transverse/size,2)-2.1*pow(abs(longitudinal)/len,2));
     return shape*(.08+.89*pow(k,5))*smoothstep(.045,.27,r);
 }
@@ -152,8 +152,10 @@ float sky(float2 p,float t){
     float flash=burst*(.026+front*(.17+cloud*wisps*1.65)+.21*wisps);
     float fog=field(uv*6+float2(.4*t,.23*t)+wisps);
     float filaments=pow(saturate(1.65*fog*wisps),2.3);
-    float light=mist+stars*(.86+burst*3.2)+flash+(.14+.87*burst)*filaments;
-    light+=.24*band*cloud*(1-smoothstep(1.29,1.93,t));
+    float light=.69*mist+stars*(1.26+burst*5.4)+.88*flash+(.064+.48*burst)*filaments;
+    // A few nearby stars leave broad trails through the flash.
+    light+=burst*dust(p,travel*1.17,speed*1.5,83,31,3/height)*4;
+    light+=.16*band*cloud*(1-smoothstep(1.29,1.93,t));
     return (1-exp(-light))*smoothstep(0,.22,t)*(1-smoothstep(1.36,3.67,t));
 }
 // A moving stream with a soft caustic and a second, sharper reflection.
@@ -168,7 +170,9 @@ float liquid(float2 p,float t){
     float body=length(q/float2(.66-.21*u,.115+.052*n));
     float edge=abs(body-1);
     float focus=exp2(-32*(t-1.82)*(t-1.82));
-    float streak=.115*exp2(-edge*3.7)+.11*exp2(-abs(q.y)*81)*saturate(1.6-body);
+    float streak=.19*exp2(-edge*4.6)+.105*exp2(-abs(q.y)*58)*saturate(1.6-body);
+    float echo=abs(body-.71-.07*sin(q.x*16+t*4));
+    streak+=.075*exp2(-echo*7)*smoothstep(.04,.34,q.x);
     streak+=focus*pow(saturate(noise(q*15+t)),3)*exp(-edge*54)*1.75;
     float amount=smoothstep(1.1,1.62,t)*(1-smoothstep(2.03,2.59,t));
     return amount*(streak-.014*saturate(1-body));
@@ -206,7 +210,7 @@ float4 ps(float4 pos:SV_Position):SV_Target {
     }
     float t=time;
     float space=0;
-    if(t<3.46) space=sky(p,t);
+    if(t<3.67) space=sky(p,t);
     if(t>1.09 && t<2.71){
         space+=liquid(p,t);
         space+=smoothstep(1.1,1.6,t)*(1-smoothstep(2.04,2.64,t))
@@ -227,11 +231,11 @@ float4 ps(float4 pos:SV_Position):SV_Target {
     float wave=offset-.33*(1-sweep);
     float caustic=(exp(-abs(wave)*87)+.15*exp(-abs(wave)*11))
                    *exp(-abs(q.x+.83-1.32*sweep)*5);
-    space+=caustic*.23*sweep*(1-smoothstep(2.05,2.5,t));
+    space+=caustic*.09*sweep*(1-smoothstep(2.05,2.5,t));
     float2 v=float2(p.x+.29,p.y-.17*p.x);
     float cloud=field(v*4-t*.1);
     float haze=exp(-dot(v*float2(1.32,4.9),v*float2(1.32,4.9)));
-    float base=(.031+haze*(.104+.18*cloud))*(1-smoothstep(3.02,3.97,t));
+    float base=(.041+haze*(.142+.22*cloud))*(1-smoothstep(3.02,3.97,t));
     float captionHaze=exp(-dot(float2(p.x*3.5,(p.y-.19)*10),float2(p.x*3.5,(p.y-.19)*10)));
     base+=.071*captionHaze*smoothstep(2.66,3.15,t)*(1-smoothstep(3.31,3.99,t));
     float3 c=space+base*smoothstep(1.36,2.7,t);
@@ -240,19 +244,20 @@ float4 ps(float4 pos:SV_Position):SV_Target {
     float2 waves=float2(field(p*7+t*1.2),field(p*8-t*1.1))-.5;
     m+=wet*(waves*.029+.008*float2(sin(26*p.y+t*6),cos(28*p.x+t*5)));
     float form=smoothstep(2.45,2.92,t);
-    float2 oval=float2(m.x*.85,(m.y+.39*m.x)*1.36);
+    float2 oval=float2(m.x*.74,(m.y+.39*m.x)*1.13);
     float shell=length(oval)-.109-.012*sin(oval.x*36+6*t)*wet;
     float arc=exp(-abs(shell)*330)*(.55+.45*sin(78*m.y+t*6));
     arc+=.21*exp(-abs(shell)*68)+.47*exp(-abs(shell+.009)*410)*saturate(-m.y*9);
     c*=1-.39*lift*(1-smoothstep(2.42,2.85,t))*(1-smoothstep(-.02,.026,shell));
+    arc+=.78*exp(-abs(shell+.058+.009*cos(47*m.x+t*5))*320);
     arc+=.59*exp(-abs(shell+.026+.013*sin(44*m.x+t*8))*456);
     c+=arc*(1-form)*lift;
     c+=ribbon(m,1.48+1.74*(t-3),1/height,wet,form*(.73+.025*wet));
     if(t>2.44 && t<3.92){
         float2 trail=p*float2(1.03,.99);
-        float b=t-.55;
+        float b=t-.65;
         float clearText=smoothstep(.017,.055,length(float2(max(abs(p.x)-.15,0),p.y-.193)));
-        c+=1.68*clearText*(1-smoothstep(3.13,3.69,t))*(beads(trail,b,0)+beads(trail,b,1)+beads(trail,b,2));
+        c+=2.12*clearText*(1-smoothstep(3.13,3.69,t))*(beads(trail,b,0)+beads(trail,b,1)+beads(trail,b,2));
     }
     c*=1-smoothstep(5.32,5.96,t);
     return float4(c,1);

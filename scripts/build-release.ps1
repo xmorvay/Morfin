@@ -284,8 +284,8 @@ $backup = Join-Path $stage 'previous'
 $copies = [ordered]@{
     'bin/defaults/bindings.ini' = 'keyboard/bindings-trq.ini'
     'bin/defaults/settings.ini' = 'keyboard/settings-example.ini'
-    'bin/defaults/launcher-config.json' = 'launcher/native/c/launcher-config.json'
-    'bin/defaults/Morvay.json' = 'launcher/native/c/Morvay.json'
+    'bin/defaults/launcher-config.json' = 'launcher/native/j/launcher-config.json'
+    'bin/defaults/Morvay.json' = 'launcher/native/j/Morvay.json'
     'licenses/imgui-LICENSE.txt' = 'launcher/native/licenses/imgui-LICENSE.txt'
     'licenses/json-LICENSE.txt' = 'launcher/native/licenses/json-LICENSE.txt'
     'CREDITS.md' = 'docs/CREDITS.md'
@@ -314,7 +314,7 @@ $copies = [ordered]@{
 
 foreach ($sound in @('arrival.wav','hover.wav','select.wav')) { $copies["music/$sound"] = "music/$sound" }
 foreach ($asset in @('Morfin.ico','MonaText.ttf','MonaTitle.ttf','Oswald.ttf','oswald-OFL.txt','monasans-OFL.txt')) {
-    $copies["bin/skin/$asset"] = "launcher/native/a/$asset"
+    $copies["bin/skin/$asset"] = "launcher/native/f/$asset"
 }
 $entryNames = @('bin/morfin.exe','Morfin.exe') + @($copies.Keys) +
     @($shaderFiles.Keys | ForEach-Object { "bin/shader-replace/$_" })
@@ -401,7 +401,7 @@ try {
     $setup = $null
     if ($makensis) {
         $nsi = Join-Path $PSScriptRoot 'morfin-setup.nsi'
-        $icon = Join-Path $launcherDir 'native\a\Morfin.ico'
+        $icon = Join-Path $launcherDir 'native\f\Morfin.ico'
         $setup = Join-Path $stage $setupName
         # Derive the uninstaller from the ZIP allowlist. User scripts and
         # custom replacements can share the same directories.

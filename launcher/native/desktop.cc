@@ -7,6 +7,7 @@
 #include <shobjidl.h>
 #include <tlhelp32.h>
 #include <filesystem>
+#include <future>
 #include <fstream>
 #include <map>
 #include <string>
@@ -504,9 +505,12 @@ static void fileRow(int y,const char* title,const fs::path& path) {
     box(306,y+53,690,1,line);
 }
 static bool ready;
-static void refresh() {
+static void refreshPaths() {
     ready=fs::is_regular_file(runtime()) && !gameDir().empty() && fs::is_regular_file(gameDir()/title)
         && fs::is_regular_file(config/"bindings.ini") && fs::is_directory(root/"bin/shader-replace");
+}
+static void refresh(){
+    refreshPaths();
     running=game!=nullptr || gameRunning();
 }
 static bool hasCache(){
@@ -526,7 +530,16 @@ void pollLauncher(HWND window){
     // The child handle gives us immediate state. External process enumeration
     // is only needed occasionally, and startRuntime checks again on demand.
     static ULONGLONG nextScan=0;
-    if(!game && now>=nextScan){refresh();nextScan=now+5000;}
+    static future<bool> scan;
+    if(scan.valid() && scan.wait_for(chrono::seconds(0))==future_status::ready){
+        bool external=scan.get();
+        if(!game) running=external;
+    }
+    if(!game && !scan.valid() && now>=nextScan){
+        refreshPaths();
+        scan=std::async(std::launch::async,gameRunning);
+        nextScan=now+5000;
+    }
     if(game){
         bool exited=WaitForSingleObject(game,0)==WAIT_OBJECT_0;
         if(preparing) job.poll(exited);
@@ -699,7 +712,7 @@ void desktop(HWND window,int testPage) {
         page=testPage<6?(testPage+5)%6:testPage;
         ui::GetIO().ConfigFlags |= ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoKeyboard;
     }
-    if(testPage==0){
+    if(testPage==0 && ui::GetFrameCount()==1){
         Preparation sample;
         sample.parse("containers   scanning for shaders (files scanned: 10, unique shaders: 12, processed: 4)");
         if(sample.found!=12 || sample.done!=4 || sample.total) throw runtime_error("Scan progress");
@@ -713,13 +726,13 @@ void desktop(HWND window,int testPage) {
     bool introActive=skipNow || (!skipped && intro<11.22f);
     introTime=introActive&&!skipped?intro:-1;
     if(introActive) ui::BeginDisabled();
-    if(testPage>=2000) introTime=-1-(testPage-2000)/60.f;
+    if(testPage>=3000) introTime=-1-(testPage-3000)/60.f;
     auto draw=ui::GetWindowDrawList();
 
     static int pending=-1,source=5;
     static double started=-2;
     static float shade=0;
-    demoFrame=testPage>=1000 && testPage<2000?testPage-1000:-1;
+    demoFrame=testPage>=1000 && testPage<3000?testPage-1000:-1;
     if(testPage>=13){
         pending=-1;source=5;started=-2;shade=0;
         // Capture the real settings UI without changing saved values or sending input.
@@ -822,7 +835,7 @@ void desktop(HWND window,int testPage) {
             float widthPx=playFont->CalcTextSizeA(65*scale,FLT_MAX,0,label).x;
             text(1031-widthPx/(2*scale),560-roundf(glow*4),label,color,playFont,64);
             ui::EndDisabled();
-            if(pressed && testPage<0){if(ready){ feedback();launch(window); }else navigate(3);}
+            if(pressed && testPage<0){if(ready){ feedback();::launch(window); }else navigate(3);}
             finish();
             return;
         }
