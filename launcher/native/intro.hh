@@ -36,6 +36,11 @@ float field(float2 p){
 // independently so the front strand occludes the return at the crossing.
 float3 ribbon(float2 p,float phase,float aa,float wet,float reveal){
     [branch] if(abs(p.x)>.23 || abs(p.y)>.185) return 0;
+    // A raised loop becomes a figure eight as the left side passes
+    // through the crossing. Use the same curve for surface and normals.
+    float twist=time<0?1:smoothstep(2.57,3.51,time);
+    float loop=.072*(1-twist);
+    float waist=.076*twist;
     float tilt=.31;
     p=mul(float2x2(cos(tilt),-sin(tilt),sin(tilt),cos(tilt)),p);
     float3 color=0;
@@ -48,21 +53,26 @@ float3 ribbon(float2 p,float phase,float aa,float wet,float reveal){
         [unroll] for(int seed=0;seed<2;seed++){
             float u=seed==0?clamp((q.x+.9*q.y)*3.28,-.88,.88):sign(q.x)*1.28;
             [unroll] for(int k=0;k<6;k++){
-                float2 v=float2(.167*sin(u),.076*sin(2*u));
-                float2 tangent=float2(.167*cos(u),.152*cos(2*u));
-                float curvature=dot(tangent,tangent)-dot(v-q,v*float2(1,4));
+                float2 v=float2(.167*sin(u),loop*cos(u)+waist*sin(2*u));
+                float2 tangent=float2(.167*cos(u),-loop*sin(u)+2*waist*cos(2*u));
+                float curvature=dot(tangent,tangent)-dot(v-q,float2(v.x,loop*cos(u)+4*waist*sin(2*u)));
                 float stepSize=dot(v-q,tangent)/max(curvature,.006);
                 u=clamp(u-clamp(stepSize,-.37,.37),-1.570796,1.570796);
             }
-            float2 diff=q-float2(.167*sin(u),.076*sin(2*u));
+            float2 diff=q-float2(.167*sin(u),loop*cos(u)+waist*sin(2*u));
             if(dot(diff,diff)<best){a=u;best=dot(diff,diff);}
         }
-        float2 delta=q-float2(.167*sin(a),.076*sin(2*a));
-        float2 normal=normalize(float2(-.152*cos(2*a),.167*cos(a)));
+        float2 delta=q-float2(.167*sin(a),loop*cos(a)+waist*sin(2*a));
+        float2 tangentNormal=float2(loop*sin(a)-2*waist*cos(2*a),.167*cos(a));
+        float2 normal=tangentNormal*rsqrt(max(dot(tangentNormal,tangentNormal),1e-9));
         float path=j==0?3.141593-a:a;
-        float w=.021+.011*sin(path*2+.55);
+        float w=lerp(.014,.021+.011*sin(path*2+.55),twist);
         // Join at the vertical tangent without a second rounded cap.
-        if(abs(a)>1.57079 && q.x*q.y<0) continue;
+        // Round the fold when the two tangents meet on the left.
+        float foldRadius=1-smoothstep(.0,.045,abs(loop-2*waist));
+        if(a<0) w+=.008*foldRadius*smoothstep(.115,.167,-q.x);
+        if(abs(a)>1.57079 && (loop+2*waist*sign(q.x))*q.y<0 &&
+           (a>0 || foldRadius<.01)) continue;
         float d=length(delta)-w;
         float h=clamp(dot(normal,delta)/w,-1,1);
         float stripe=h+.47*sin(path*3+phase)+.14*sin(path*6-phase);
@@ -164,7 +174,7 @@ float sky(float2 p,float t){
     float x=saturate((t-.67)/.38);
     float travel=1.38*t+3.26*(min(t,.67)+.38*(x-x*x*x+.5*x*x*x*x));
     float coast=smoothstep(.51,.64,t)*(1-smoothstep(.8,1.0,t));
-    float roll=.19*t;
+    float roll=.43*t;
     float2 rays=mul(float2x2(cos(roll),-sin(roll),sin(roll),cos(roll)),p);
     float stars=dust(rays,travel,speed,145,2,1/height)
                +dust(rays,travel*.61,speed*.61,173,13,1/height)*.64;
@@ -262,9 +272,9 @@ float liquid(float2 p,float t){
     // the retracting tip would double its apparent speed.
     float flow=dot(p,float2(.866,.5))-.38*t+.56*smoothstep(1.58,2.63,t);
     float grain=noise(float2(flow*8,q.y*22))-.5;
-    float bend=.014*sin(flow*11)+.025*grain+.016*sin(flow*5-t*2);
+    float bend=.012*sin(flow*11)+.029*grain+.013*sin(flow*5-t*2);
     q.y+=bend*(1-curl);
-    float w=.076+.065*gather+.008*sin(flow*17);
+    float w=.073+.060*gather+.015*sin(flow*17)+.017*grain;
     float x=q.x/(.105+.05*gather);
     float side=length(float2(max(x,0),q.y/w));
     float fade=smoothstep(-1.74+.99*curl,-.18,q.x)*(1-smoothstep(.5,1.4,x));
@@ -275,7 +285,11 @@ float liquid(float2 p,float t){
     float shafts=(.195*rim+.26*center+.34*sheen-.076*core)*fade;
     float head=length(float2(x,q.y/w));
     float fold=exp(-abs(head-1)*11)+.5*exp(-abs(head-.73)*19);
-    float fog=exp(-abs(q.y)*7)*(.036+.098*noise(float2(flow*4,q.y*18)));
+    float fog=exp(-abs(q.y)*6)*(.026+.116*noise(float2(flow*4,q.y*18)));
+    float mist=noise(float2(flow*61,q.y*105));
+    float sprayEdge=exp(-abs(side-1.04)*3.3)*.58;
+    shafts+=sprayEdge*(.43*pow(mist,6)+.12*grain);
+    shafts*=.74+.47*noise(float2(flow*9,q.y*58));
     return (shafts*(1-curl)+.18*fold*curl+fog)*smoothstep(.88,1.42,t)*(1-smoothstep(2.30,2.72,t));
 }
 // Nearby drops pass through the focal plane at different times.
@@ -340,12 +354,12 @@ float4 ps(float4 pos:SV_Position):SV_Target {
     if(t<1.36)return float4(space.xxx,1);
     if(t>=5.98){
         float glow=smoothstep(6.05,10.42,t)*(1-smoothstep(10.47,11.04,t));
-        float2 mark=(p+float2(0,.092))*float2(.95,1.29);
-        return float4(ribbon(mark,1.3+.23*t,1.1/height,0,.52*glow),1-smoothstep(10.79,11.22,t));
+        float2 mark=(p+float2(0,.092))*float2(.98,1.38);
+        return float4(ribbon(mark,1.3+.23*t,1.1/height,0,.39*glow),1-smoothstep(10.79,11.22,t));
     }
     if(t>4.22) return float4(ribbon(p*float2(.83,1.08),1.48+1.74*(t-3),1/height,0,.93)*(1-smoothstep(5.32,5.96,t)),1);
     float lift=smoothstep(2.19,2.47,t);
-    float wet=1-smoothstep(3.09,3.58,t);
+    float wet=1-smoothstep(3.21,3.75,t);
     float sweep=smoothstep(1.36,2.51,t);
     float2 q=float2(p.x,p.y+.28*p.x);
     float offset=q.y+.067*sin(q.x*5+t*3)+.09*(field(q*5-t*.46)-.5);
@@ -397,8 +411,8 @@ float4 ps(float4 pos:SV_Position):SV_Target {
     // Collapse a liquid lens into two lobes before the metal surface resolves.
     float close=smoothstep(2.39,2.70,t);
     float fold=smoothstep(2.46,2.85,t);
-    float pinch=smoothstep(2.78,3.24,t);
-    float form=smoothstep(2.93,3.32,t);
+    float pinch=smoothstep(2.61,2.96,t);
+    float form=smoothstep(2.56,3.08,t);
     float turn=-streamAngle(t);
     float2 local=mul(float2x2(cos(turn),-sin(turn),sin(turn),cos(turn)),m);
     local.y+=.021*fold*(1-pinch);
@@ -429,8 +443,8 @@ float4 ps(float4 pos:SV_Position):SV_Target {
     c*=1-.42*lift*(1-form)*(1-smoothstep(-.18,.12,d));
     c+=lift*(1-form)*(.69*caustics*(.73+.61*noise(local*275+t*4))+.055*exp(-abs(d)*5));
     c+=ribbon(m,1.48+1.74*(t-3),1/height,wet,form*(.93+.025*wet));
-    if(t>2.44 && t<3.92){
-        float2 trail=current*.91;
+    if(t>2.37 && t<3.92){
+        float2 trail=current*.86;
         // A larger bead catches the key light just before the mark settles.
         float2 lens=(trail-float2(-.046-.16*(t-2.76),-.175-.03*sin(t*17)))/.017;
         float lr=length(lens);
@@ -438,7 +452,7 @@ float4 ps(float4 pos:SV_Position):SV_Target {
         c+=smoothstep(2.71,2.94,t)*(1-smoothstep(3.09,3.24,t))*
             (.58*exp(-abs(lr-.89)*12)+.91*exp(-dot(glint,glint)*17)+.12*exp(-lr)-.21*saturate(1-lr));
         trail.x+=.014*sin(p.y*10+t*3)*(1-smoothstep(2.65,3.13,t));
-        float b=t-.49;
+        float b=t-.425;
         float clearText=smoothstep(.017,.055,length(float2(max(abs(p.x)-.15,0),p.y-.193)));
         c+=1.38*clearText*(1-smoothstep(3.13,3.69,t))*(beads(trail,b,0)+beads(trail,b,1)+beads(trail,b,2));
     }
