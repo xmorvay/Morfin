@@ -2,7 +2,7 @@
 
 <p align="center">An Xbox Series runtime for Windows x64</p>
 
-<p align="center"><a href="#getting-started">Getting started</a> &nbsp; &middot; &nbsp; <a href="#shader-translation">Shader translation</a> &nbsp; &middot; &nbsp; <a href="#building-from-source">Building from source</a></p>
+<p align="center"><a href="#getting-started">Getting started</a> &nbsp; &middot; &nbsp; <a href="#shader-translation">Shader translation</a> &nbsp; &middot; &nbsp; <a href="#compile">Compile</a></p>
 
 <br>
 
@@ -104,7 +104,7 @@ Press **F10** to adjust the [default 1080p profile](settings-example.ini) during
 
 <br>
 
-## Building from source
+## Compile
 
 **Runtime** &nbsp; Rust and Visual Studio Build Tools with the C++ workload<br>
 **Graphics** &nbsp; Windows SDK and the x64 DirectX Shader Compiler<br>
