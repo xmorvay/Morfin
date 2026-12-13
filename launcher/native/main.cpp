@@ -129,12 +129,14 @@ static int run(bool check, bool play) {
     MONITORINFO display{sizeof(MONITORINFO)};
     if(!GetMonitorInfoW(MonitorFromPoint({},MONITOR_DEFAULTTOPRIMARY),&display))
         throw std::runtime_error("Could not read display size");
-    const RECT screen=display.rcMonitor;
+    RECT screen=display.rcMonitor;
+    if(check && GetEnvironmentVariableW(L"MORFIN_TEST_4K",nullptr,0))
+        screen={0,0,3840,2160};
     int width=screen.right-screen.left, height=screen.bottom-screen.top;
     float main_scale=(std::min)(width/1201.f,height/700.f)*.88f;
     HINSTANCE instance = GetModuleHandleW(nullptr);
     WNDCLASSEXW wc{sizeof(wc),CS_CLASSDC,WndProc,0,0,instance,LoadIconW(instance,MAKEINTRESOURCEW(101)),
-        LoadCursor(nullptr,IDC_ARROW),nullptr,nullptr,L"MorfinDesktop",nullptr};
+        LoadCursor(nullptr,IDC_ARROW),(HBRUSH)GetStockObject(BLACK_BRUSH),nullptr,L"MorfinDesktop",nullptr};
     wc.hIconSm=static_cast<HICON>(LoadImageW(instance,MAKEINTRESOURCEW(101),IMAGE_ICON,
         GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_SHARED));
     RegisterClassExW(&wc);
@@ -147,6 +149,12 @@ static int run(bool check, bool play) {
         throw std::runtime_error("Fullscreen bounds mismatch");
     BOOL dark=TRUE;
     DwmSetWindowAttribute(hwnd,20,&dark,sizeof dark);
+    if (!check && !play) {
+        ShowWindow(hwnd,SW_SHOW);
+        SetWindowPos(hwnd,HWND_TOP,screen.left,screen.top,width,height,SWP_SHOWWINDOW);
+        SetForegroundWindow(hwnd);
+        UpdateWindow(hwnd);
+    }
     if (!CreateDeviceD3D(hwnd)) throw std::runtime_error("DirectX 12 initialization failed");
     LightPlate light;
     if(!light.init()) throw std::runtime_error("Missing intro frames");
@@ -177,7 +185,7 @@ static int run(bool check, bool play) {
     init_info.SrvDescriptorFreeFn = [](ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE cpu_handle, D3D12_GPU_DESCRIPTOR_HANDLE gpu_handle)            { return g_pd3dSrvDescHeapAlloc.Free(cpu_handle, gpu_handle); };
     ImGui_ImplDX12_Init(&init_info);
 
-    if(!check && !play) ShowWindow(hwnd,SW_SHOW);
+
     bool movie=check && GetEnvironmentVariableW(L"MORFIN_INTRO_CAPTURE",nullptr,0);
     bool logo=check && GetEnvironmentVariableW(L"MORFIN_LOGO_CAPTURE",nullptr,0);
     int page=0;
@@ -197,6 +205,7 @@ static int run(bool check, bool play) {
         if (done)
             break;
 
+        if(!check) pollLauncher(hwnd);
         // Handle window screen locked
         if (!check && ((g_SwapChainOccluded && g_pSwapChain->Present(0, DXGI_PRESENT_TEST) == DXGI_STATUS_OCCLUDED) || ::IsIconic(hwnd)))
         {
@@ -307,6 +316,7 @@ static int run(bool check, bool play) {
 
     // Cleanup
     light.close();
+    stopPresence();
     closeAudio();
     opening.pipeline.Reset();opening.signature.Reset();
     ImGui_ImplDX12_Shutdown();

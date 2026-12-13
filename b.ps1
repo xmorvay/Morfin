@@ -36,13 +36,13 @@ try {
     Copy-Item -LiteralPath 'crates/morfin-gpu/d3d12ma/LICENSE.txt','crates/morfin-gpu/d3d12ma/NOTICES.txt' -Destination $licenses
     Copy-Item -LiteralPath $core,$shaders -Destination (Join-Path $dest 'bin') -Recurse
     Copy-Item -LiteralPath 'subtitles' -Destination $dest -Recurse
-    Copy-Item -LiteralPath 'bindings-trq.ini' -Destination (Join-Path $dest 'config/bindings.ini')
+    Copy-Item -LiteralPath 'defaults/bindings-trq.ini' -Destination (Join-Path $dest 'config/bindings.ini')
     Copy-Item -LiteralPath 'launcher/native/Morvay.json' -Destination (Join-Path $dest 'config/profiles')
     Copy-Item -LiteralPath 'launcher/native/imgui-LICENSE.txt','launcher/native/json-LICENSE.txt' -Destination $licenses
     Copy-Item -LiteralPath 'third-party/opus-1.5.2/COPYING' -Destination (Join-Path $licenses 'opus.txt')
     Copy-Item -LiteralPath 'third-party/libdeflate-1.27/COPYING' -Destination (Join-Path $licenses 'libdeflate.txt')
     Copy-Item -LiteralPath 'scripts/get-runtimes.ps1' -Destination (Join-Path $dest 'bin/scripts')
-    Copy-Item -LiteralPath 'settings-example.ini' -Destination (Join-Path $title 'settings.ini')
+    Copy-Item -LiteralPath 'defaults/settings-example.ini' -Destination (Join-Path $title 'settings.ini')
     $cfg = @{ paths = @{ gameDir = '' }; profile = 'Morvay' }
     $cfg | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $dest 'config/launcher-config.json') -Encoding UTF8
     Write-Host ('[{0:HH:mm:ss}] [info] Morfin | {1} | ready' -f (Get-Date),$dest) -ForegroundColor Green

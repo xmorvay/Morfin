@@ -1,6 +1,8 @@
 #include "desktop.h"
 #include "imgui.h"
 #include "json.hpp"
+#include "presence.h"
+#include "preparation.h"
 #include <shellapi.h>
 #include <shobjidl.h>
 #include <tlhelp32.h>
@@ -27,6 +29,12 @@ static float scale;
 static ImFont *bodyFont, *bold, *mono, *icons, *playFont;
 static int page=5;
 static HANDLE game;
+static LauncherPresence presence;
+static Preparation job;
+static const char* tabs[]={"Game","Graphics","Controls","File locations","Diagnostics","Home","Recompile","Launcher"};
+static string presenceId="1542936209540784188";
+static bool cacheMissing;
+void stopPresence(){presence.stop();}
 static string utf(const fs::path& p) { auto u=p.u8string(); return {u.begin(),u.end()}; }
 static fs::path pathOf(const string& s) { return fs::u8path(s); }
 static fs::path gameDir() { return pathOf(systemConfig.at("paths").value("gameDir","")); }
@@ -193,7 +201,7 @@ static void startRuntime(HWND hwnd,bool shaders) {
     swprintf_s(name,L"%ls-%04u%02u%02u-%02u%02u%02u-%03u",shaders?L"shaders":L"play",t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond,t.wMilliseconds);
     auto dir=gameDir().wstring();
     if(dir.ends_with(L"\\")) dir+=L".";
-    auto cmd=shaders?L"\""+runtime().wstring()+L"\" prepare-shaders --prepare-mode balanced \""+dir+L"\"":command();
+    auto cmd=shaders?L"\""+runtime().wstring()+L"\" prepare-shaders --prepare-mode full \""+dir+L"\"":command();
     SECURITY_ATTRIBUTES sa{sizeof(sa),nullptr,TRUE};
     STARTUPINFOW si{sizeof(si)};
     PROCESS_INFORMATION pi{};
@@ -210,7 +218,14 @@ static void startRuntime(HWND hwnd,bool shaders) {
     game=pi.hProcess;
     preparing=shaders;
     running=true;
-    if(shaders){status="Compiling shaders...";return;}
+    if(shaders){
+        job={};
+        job.output=logs/(wstring(name)+L".log");
+        job.errors=logs/(wstring(name)+L".err.log");
+        status=job.label();
+        return;
+    }
+    stopPresence();
     status="Game running";
     if(profile.value("close_after_launch",true)) PostMessageW(hwnd,WM_CLOSE,0,0);
 }
@@ -227,7 +242,7 @@ static void box(float x,float y,float w,float h,ImU32 c,float r=0){
     ui::GetWindowDrawList()->AddRectFilled(pt(x,y),pt(x+w,y+h),c,r*scale);
 }
 static void text(float x,float y,const string& s,ImU32 c=ink,ImFont* font=nullptr,float size=16){
-    ui::GetWindowDrawList()->AddText(font?font:bodyFont,(size+1)*scale,pt(x,y),c,s.c_str());
+    ui::GetWindowDrawList()->AddText(font?font:bodyFont,roundf((size+1)*scale),{roundf(pt(x,y).x),roundf(pt(x,y).y)},c,s.c_str());
 }
 #include <wincodec.h>
 #include <wrl/client.h>
@@ -494,6 +509,37 @@ static void refresh() {
         && fs::is_regular_file(config/"bindings.ini") && fs::is_directory(root/"bin/shader-replace");
     running=gameRunning();
 }
+static bool hasCache(){
+    std::error_code ec;
+    for(fs::directory_iterator it(root/"cache/shaders",ec),end; !ec && it!=end;it.increment(ec)){
+        if(it->path().filename().wstring().size()!=2) continue;
+        fs::directory_iterator bucket(it->path(),ec);
+        if(!ec && bucket!=end)return true;
+    }
+    return false;
+}
+void pollLauncher(HWND window){
+    static ULONGLONG next=0;
+    auto now=GetTickCount64();
+    if(now<next)return;
+    next=now+1000;
+    refresh();
+    if(game){
+        bool exited=WaitForSingleObject(game,0)==WAIT_OBJECT_0;
+        if(preparing) job.poll(exited);
+        if(exited){
+            DWORD code=0; GetExitCodeProcess(game,&code);
+            CloseHandle(game); game=nullptr;
+            status=preparing?job.result(code):(code?"Game exited. Check session logs":"Session ended");
+            if(preparing)cacheMissing=!hasCache();
+            preparing=false;
+            refresh();
+            if(IsIconic(window)) ShowWindow(window,SW_RESTORE);
+        }
+    }
+    string state=preparing?job.label():running?"":page==5?"Main menu":string("Settings  /  ")+tabs[page];
+    presence.update(state,presenceId,logs/"launcher-rpc.log");
+}
 void setup(float dpi) {
     scale=dpi;
     wchar_t exe[32768];
@@ -519,6 +565,12 @@ void setup(float dpi) {
     sort(names.begin(),names.end());
     selectProfile(systemConfig.value("profile","Morvay"));
     refresh();
+    cacheMissing=!hasCache();
+    if(fs::exists(config/"presence.local.json")) {
+        auto rpc=readJson(config/"presence.local.json");
+        auto id=rpc.value("launcher_application_id",rpc.value("application_id",presenceId));
+        if(id.size()>=17 && id.size()<=20 && id.find_first_not_of("0123456789")==string::npos)presenceId=id;
+    }
     effects.init();
     auto& io=ui::GetIO();
     wchar_t windir[MAX_PATH]; GetWindowsDirectoryW(windir,MAX_PATH);
@@ -526,7 +578,7 @@ void setup(float dpi) {
         auto path=root/"bin/skin"/name;
         if(!fs::exists(path)) path=fs::path(windir)/"Fonts"/name;
         ImFontConfig cfg;
-        cfg.OversampleH=3; cfg.OversampleV=2;
+        cfg.OversampleH=3; cfg.OversampleV=2; cfg.RasterizerMultiply=1.08f;
         return fs::exists(path)?io.Fonts->AddFontFromFileTTF(utf(path).c_str(),size*dpi,&cfg):nullptr;
     };
     io.Fonts->TexMinWidth=2048;
@@ -633,7 +685,7 @@ void desktop(HWND window,int testPage) {
     bool skipNow=false;
     if(testPage<0 && !skipped && intro<11.22f){
         if(ui::GetFrameCount()==1)feedback(Cue::Intro);
-        if(ui::IsMouseClicked(0)||ui::IsKeyPressed(ImGuiKey_Escape)||ui::IsKeyPressed(ImGuiKey_Space)){
+        if(ui::IsKeyPressed(ImGuiKey_Escape)||ui::IsKeyPressed(ImGuiKey_Space)){
             skipNow=skipped=true;
             revealAt=intro;
             effects.stop(Cue::Intro);
@@ -644,17 +696,14 @@ void desktop(HWND window,int testPage) {
         page=testPage<6?(testPage+5)%6:testPage;
         ui::GetIO().ConfigFlags |= ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoKeyboard;
     }
-    static double next=0;
-    if(ui::GetTime()>=next) {
-        refresh(); next=ui::GetTime()+1;
-        if(game && WaitForSingleObject(game,0)==WAIT_OBJECT_0) {
-            DWORD code=0; GetExitCodeProcess(game,&code);
-            CloseHandle(game); game=nullptr;
-            status=preparing?(code?"Shader preparation failed. See build logs":"Shader preparation complete"):(code?"Game exited. Check session logs":"Session ended");
-            preparing=false;
-            refresh();
-            if(IsIconic(window)) ShowWindow(window,SW_RESTORE);
-        }
+    if(testPage==0){
+        Preparation sample;
+        sample.parse("containers   scanning for shaders (files scanned: 10, unique shaders: 12, processed: 4)");
+        if(sample.found!=12 || sample.done!=4 || sample.total) throw runtime_error("Scan progress");
+        sample.parse("PROGRESS 30363/103631");
+        if(sample.label()!="Compiling shaders  30363/103631") throw runtime_error("Compile progress");
+        sample.parse("prepared     103630/103631 shaders");
+        if(sample.result(0).find("See build logs")==string::npos)throw runtime_error("Skipped shaders");
     }
     ui::SetNextWindowPos({0,0});ui::SetNextWindowSize(ui::GetIO().DisplaySize);
     ui::Begin("##desktop",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoScrollWithMouse);
@@ -663,7 +712,7 @@ void desktop(HWND window,int testPage) {
     if(introActive) ui::BeginDisabled();
     if(testPage>=2000) introTime=-1-(testPage-2000)/60.f;
     auto draw=ui::GetWindowDrawList();
-    const char* tabs[]={"Game","Graphics","Controls","File locations","Diagnostics","Home","Recompile","Launcher"};
+
     static int pending=-1,source=5;
     static double started=-2;
     static float shade=0;
@@ -686,14 +735,14 @@ void desktop(HWND window,int testPage) {
     if(testPage==11) started=ui::GetTime()-.15;
     if(testPage==12) started=ui::GetTime()-.32;
     if(testPage==12 && (pending!=-1 || page!=1)) throw runtime_error("Transition did not finish");
-    if(pending>=0 && ui::GetTime()-started>=.080){
+    if(pending>=0 && ui::GetTime()-started>=.125){
         page=pending;pending=-1;started=ui::GetTime();
     }
     const bool home=page==5;
     float target=(pending>=0?pending:page)==5?0.f:1.f;
     shade+=(target-shade)*(1-expf(-ui::GetIO().DeltaTime*11));
     auto navigate=[&](int dest){
-        if(dest==page || dest==pending)return;
+        if(dest==page || pending>=0)return;
         source=page;pending=dest;started=ui::GetTime();
         feedback();
     };
@@ -712,15 +761,16 @@ void desktop(HWND window,int testPage) {
         text(x+19,9,i?"\uE8BB":"\uE921",ink,icons,12);
     }
     originPx=contentOrigin;
+    if(!home)originPx.y=roundf(originPx.y*.35f);
     int start=draw->VtxBuffer.Size;
     auto finish=[&]{
         bool exit=pending>=0;
-        float amount=exit?progress(started,.080f):powf(1-clamp(float(ui::GetTime()-started)/.24f,0.f,1.f),3.f);
+        float amount=exit?progress(started,.125f):powf(1-clamp(float(ui::GetTime()-started)/.32f,0.f,1.f),3.f);
         if(amount>0){
             bool major=home||(exit?pending:source)==5;
             float dir=(exit?pending>page:page>source)?1.f:-1.f;
             float move=amount*(exit?-1.f:1.f);
-            animateVertices(draw,start,major?0:dir*move*24,major?move*19:0,1-.84f*amount);
+            animateVertices(draw,start,major?0:dir*move*24,major?move*19:0,1-amount);
         }
         if(introActive)ui::EndDisabled();
         endHover(!introActive && testPage<0);
@@ -739,7 +789,7 @@ void desktop(HWND window,int testPage) {
         text(x+roundf(4*v),y+4,label,selected?ink:blend(muted,ink,v),selected?bold:bodyFont,20);
         return pressed;
     };
-    string state=preparing?"Compiling shaders...":running?"Game running":!status.empty()?status:!ready?"Check file locations":dirty?"Unsaved changes":"Ready";
+    string state=preparing?job.label():running?"Game running":!status.empty()?status:!ready?"Check file locations":dirty?"Unsaved changes":"Ready";
     try {
         if(home){
             draw->PushClipRect(pt(875,68),pt(1114,111),true);
@@ -758,6 +808,9 @@ void desktop(HWND window,int testPage) {
                 if(hot) ui::SetTooltip("%s",tabs[dest]);
                 if(i==1) box(1135,y+54,24,1,line);
             }
+            if(preparing || (cacheMissing && ready && !running)){
+                if(btn(62,586,285,preparing?job.label().c_str():"Compile shaders"))navigate(6);
+            }
             ui::BeginDisabled(running||preparing);
             bool pressed=hitArea(902,568,258,70,"Play");
             float glow=smooth(ui::GetID("##playGlow"),ui::IsItemHovered()?1.f:0.f);
@@ -770,7 +823,7 @@ void desktop(HWND window,int testPage) {
             finish();
             return;
         }
-        text(105,65,"Settings",ink,bodyFont,24);
+        text(105,65,"Settings",ink,bold,23);
         ui::PushID("navigation");
         ImGuiID navRecompile=ui::GetID("Recompile");
         int pos=0;
@@ -786,21 +839,25 @@ void desktop(HWND window,int testPage) {
         if((pending>=0?pending:source)!=5) start=draw->VtxBuffer.Size;
         const char* headings[]={"Game settings","Graphics settings","Keyboard and mouse","File locations","Diagnostics","","Recompile shaders","Launcher settings"};
         const char* subtitles[]={"Choose how the game opens","Adjust rendering and frame generation","Turkish Q keyboard layout","Manage the game folder and local files","Check installed components and session logs","","Prepare the shader cache before playing","Select a profile for your next session"};
-        text(305,68,headings[page],ink,bold,29);
-        text(307,106,subtitles[page],IM_COL32(0,0,0,180),nullptr,18);
+        text(305,63,headings[page],ink,bold,27);
         text(306,106,subtitles[page],muted,bodyFont,17);
         box(306,144,690,1,line);
         if(page==6){
             text(306,169,"Shader cache",ink,bodyFont,23);
             text(306,208,"Morfin compiles missing shaders and reuses existing cache entries",ink,nullptr,17);
-            text(306,233,"Balanced mode also prepares compute and previously used graphics pipelines",muted,nullptr,16);
+            text(306,233,"Full mode prepares compute and graphics pipelines where supported",muted,nullptr,16);
             ui::BeginDisabled(!ready||running||preparing);
-            bool prepare=btn(306,278,188,preparing?"Compiling...":"Recompile",true);
+            bool prepare=btn(306,278,188,preparing?"Compiling...":"Compile all",true);
             if(testPage>=0 && ui::GetItemID()==navRecompile)
                 throw runtime_error("Recompile action conflicts with navigation");
             ui::EndDisabled();
             if(prepare && testPage<0) startRuntime(window,true);
-            box(306,343,690,1,line);
+            if(preparing){
+                text(515,285,job.label(),accent,bodyFont,16);
+                box(306,343,690,4,line,2);
+                if(job.total)box(306,343,690.f*job.done/job.total,4,ink,2);
+                else box(306+280*(1+sin(float(ui::GetTime())*2)),343,130,4,ink,2);
+            }else box(306,343,690,1,line);
             fileRow(366,"Cache folder",root/"cache");
             fileRow(437,"Build logs",logs);
         } else if(page==7) {

@@ -30,13 +30,13 @@ function Assert-PackageFailure([string]$Pattern) {
 try {
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $packager))
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\build-release.ps1') -Destination $packager
-    foreach ($file in @('docs/CREDITS.md', 'bindings-trq.ini', 'subtitles/native/01_ui_prompts.tsv', 'subtitles/native/02_gameplay_messages.tsv', 'subtitles/native/03_world_articles.tsv', 'subtitles/native/04_missions_gameplay.tsv', 'subtitles/native/05_world_items_social.tsv', 'subtitles/native/06_story_subtitles.tsv', 'subtitles/native/07_ped_dialogue.tsv', 'subtitles/native/08_local_prompts.tsv', 'subtitles/native/LICENSE', 'subtitles/native/tr_yama.ini', 'LICENSE', 'README.md', 'scripts/get-runtimes.ps1', 'crates/morfin-ultrawide/CREDITS.txt',
+    foreach ($file in @('docs/CREDITS.md', 'defaults/bindings-trq.ini', 'subtitles/native/01_ui_prompts.tsv', 'subtitles/native/02_gameplay_messages.tsv', 'subtitles/native/03_world_articles.tsv', 'subtitles/native/04_missions_gameplay.tsv', 'subtitles/native/05_world_items_social.tsv', 'subtitles/native/06_story_subtitles.tsv', 'subtitles/native/07_ped_dialogue.tsv', 'subtitles/native/08_local_prompts.tsv', 'subtitles/native/LICENSE', 'subtitles/native/tr_yama.ini', 'LICENSE', 'README.md', 'scripts/get-runtimes.ps1', 'crates/morfin-ultrawide/CREDITS.txt',
         'crates/morfin-gpu/d3d12ma/LICENSE.txt', 'crates/morfin-gpu/d3d12ma/NOTICES.txt')) {
         Set-FixtureFile $file 'fixture'
     }
     $manifest = 'launcher/native/CMakeLists.txt'
     Set-FixtureFile $manifest 'project(MorfinDesktop VERSION 1.2.3 LANGUAGES CXX RC)'
-    foreach ($name in @('settings-example.ini','launcher/native/launcher-config.json','launcher/native/Morvay.json','launcher/native/imgui-LICENSE.txt','launcher/native/json-LICENSE.txt')) { Set-FixtureFile $name 'fixture' }
+    foreach ($name in @('defaults/settings-example.ini','launcher/native/launcher-config.json','launcher/native/Morvay.json','launcher/native/imgui-LICENSE.txt','launcher/native/json-LICENSE.txt')) { Set-FixtureFile $name 'fixture' }
     foreach ($asset in @('arrival.wav','hover.wav','select.wav','MonaText.ttf','MonaTitle.ttf','Oswald.ttf','oswald-OFL.txt','monasans-OFL.txt')) { Set-FixtureFile "launcher/native/assets/$asset" 'fixture' }
     Set-FixtureFile 'docs/CHANGELOG.md' "## Unreleased`n## 1.2.3 - Example"
     $linux = @('linux/setup.sh', 'linux/run.sh', 'linux/common.sh', 'linux/README.md')

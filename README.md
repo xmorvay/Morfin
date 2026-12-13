@@ -100,7 +100,11 @@ Open **Morfin.exe** and select the folder containing your copy of build **1.0.2.
 
 Use [get-runtimes.ps1](scripts/get-runtimes.ps1) in **bin/scripts** to install missing graphics runtimes before choosing **Play**
 
-Press **F10** to adjust the [default 1080p profile](settings-example.ini) during play
+Open **Settings** then **Recompile** and choose **Compile all** to warm the shader cache before starting the game
+
+The launcher shows the number of shaders found during scanning and the completed count once the total is known
+
+Press **F10** to adjust the [default 1080p profile](defaults/settings-example.ini) during play
 
 <br>
 
@@ -110,7 +114,7 @@ Press **F10** to adjust the [default 1080p profile](settings-example.ini) during
 **Graphics** &nbsp; Windows SDK and the x64 DirectX Shader Compiler<br>
 **[Launcher](launcher/native)** &nbsp; CMake 3.24 or newer with MSVC and the Windows SDK
 
-Run **.\build.ps1** in PowerShell from the repository root
+Run **.\b.ps1** in PowerShell from the repository root
 
 The script creates **Morfin-play** beside the repository and leaves existing installations untouched
 

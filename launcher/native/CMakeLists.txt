@@ -37,7 +37,7 @@ add_custom_command(TARGET Morfin POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
     "${CMAKE_CURRENT_SOURCE_DIR}/Morvay.json"
     "${CMAKE_CURRENT_SOURCE_DIR}/launcher-config.json" "${defaults}"
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../../bindings-trq.ini" "${defaults}/bindings.ini"
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../../settings-example.ini" "${defaults}/settings.ini"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../../defaults/bindings-trq.ini" "${defaults}/bindings.ini"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../../defaults/settings-example.ini" "${defaults}/settings.ini"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:Morfin>/bin/skin"
   VERBATIM)

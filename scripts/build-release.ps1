@@ -282,8 +282,8 @@ $payload = Join-Path $stage $package
 $backup = Join-Path $stage 'previous'
 
 $copies = [ordered]@{
-    'bin/defaults/bindings.ini' = 'bindings-trq.ini'
-    'bin/defaults/settings.ini' = 'settings-example.ini'
+    'bin/defaults/bindings.ini' = 'defaults/bindings-trq.ini'
+    'bin/defaults/settings.ini' = 'defaults/settings-example.ini'
     'bin/defaults/launcher-config.json' = 'launcher/native/launcher-config.json'
     'bin/defaults/Morvay.json' = 'launcher/native/Morvay.json'
     'licenses/imgui-LICENSE.txt' = 'launcher/native/imgui-LICENSE.txt'
