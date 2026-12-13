@@ -167,7 +167,7 @@ $versions = [ordered]@{
     'launcher/src-tauri/Cargo.lock' = Get-LauncherVersion (Join-Path $launcherDir 'src-tauri\Cargo.lock')
     'launcher/src-tauri/tauri.conf.json' = (Get-Content -Raw -LiteralPath (Join-Path $launcherDir 'src-tauri\tauri.conf.json') | ConvertFrom-Json).version
     'launcher/package.json' = (Get-Content -Raw -LiteralPath (Join-Path $launcherDir 'package.json') | ConvertFrom-Json).version
-    'CHANGELOG.md' = ([regex]::Match((Get-Content -Raw -LiteralPath (Join-Path $repo 'CHANGELOG.md')), '(?m)^## (\d\S*)')).Groups[1].Value
+    'docs/CHANGELOG.md' = ([regex]::Match((Get-Content -Raw -LiteralPath (Join-Path $repo 'docs/CHANGELOG.md')), '(?m)^## (\d\S*)')).Groups[1].Value
 }
 $mismatches = @($versions.Values | Where-Object { $_ -isnot [string] -or $_ -cne $version })
 if ($version -notmatch '^\d+\.\d+\.\d+$' -or $mismatches.Count) {
@@ -330,7 +330,7 @@ $subfolders = @{
 }
 $copies = [ordered]@{
     'bindings-trq.ini' = 'bindings-trq.ini'
-    'CREDITS.md' = 'CREDITS.md'
+    'CREDITS.md' = 'docs/CREDITS.md'
     'subtitles/01_ui_prompts.tsv' = 'subtitles/native/01_ui_prompts.tsv'
     'subtitles/02_gameplay_messages.tsv' = 'subtitles/native/02_gameplay_messages.tsv'
     'subtitles/03_world_articles.tsv' = 'subtitles/native/03_world_articles.tsv'
@@ -347,7 +347,7 @@ $copies = [ordered]@{
     'linux/README.md' = 'linux\README.md'
     'LICENSE' = 'LICENSE'
     'README.md' = 'README.md'
-    'CHANGELOG.md' = 'CHANGELOG.md'
+    'CHANGELOG.md' = 'docs/CHANGELOG.md'
     'scripts/get-runtimes.ps1' = 'scripts\get-runtimes.ps1'
     'licenses/D3D12MA-LICENSE.txt' = 'crates\morfin-gpu\d3d12ma\LICENSE.txt'
     'licenses/D3D12MA-NOTICES.txt' = 'crates\morfin-gpu\d3d12ma\NOTICES.txt'
@@ -396,7 +396,20 @@ try {
     Copy-Item -LiteralPath $exe -Destination (Join-Path $payload 'morfin.exe')
     Copy-Item -LiteralPath $launcherExe -Destination (Join-Path $payload 'morfin-launcher.exe')
     foreach ($name in $copies.Keys) {
-        Copy-Item -LiteralPath (Join-Path $repo $copies[$name]) -Destination (Join-Path $payload $name)
+        $source = Join-Path $repo $copies[$name]
+        $output = Join-Path $payload $name
+        # The updater expects these documents at the root of the portable archive.
+        if ($name -in @('README.md', 'CHANGELOG.md', 'CREDITS.md')) {
+            $text = [IO.File]::ReadAllText($source)
+            if ($name -eq 'README.md') {
+                $text = $text.Replace('](docs/CHANGELOG.md)', '](CHANGELOG.md)').Replace('](docs/CREDITS.md)', '](CREDITS.md)')
+            } else {
+                $text = $text.Replace('](../', '](')
+            }
+            [IO.File]::WriteAllText($output, $text)
+        } else {
+            Copy-Item -LiteralPath $source -Destination $output
+        }
     }
     if ($shaderFiles.Contains("nvidia-od/$shadowName")) {
         New-Item -ItemType Directory -Path (Join-Path $payload 'shader-replace\nvidia-od') | Out-Null

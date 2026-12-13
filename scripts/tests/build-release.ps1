@@ -30,7 +30,7 @@ function Assert-PackageFailure([string]$Pattern) {
 try {
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $packager))
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\build-release.ps1') -Destination $packager
-    foreach ($file in @('CREDITS.md', 'bindings-trq.ini', 'subtitles/native/01_ui_prompts.tsv', 'subtitles/native/02_gameplay_messages.tsv', 'subtitles/native/03_world_articles.tsv', 'subtitles/native/04_missions_gameplay.tsv', 'subtitles/native/05_world_items_social.tsv', 'subtitles/native/06_story_subtitles.tsv', 'subtitles/native/07_ped_dialogue.tsv', 'subtitles/native/08_local_prompts.tsv', 'subtitles/native/LICENSE', 'subtitles/native/tr_yama.ini', 'LICENSE', 'README.md', 'scripts/get-runtimes.ps1', 'crates/morfin-ultrawide/CREDITS.txt',
+    foreach ($file in @('docs/CREDITS.md', 'bindings-trq.ini', 'subtitles/native/01_ui_prompts.tsv', 'subtitles/native/02_gameplay_messages.tsv', 'subtitles/native/03_world_articles.tsv', 'subtitles/native/04_missions_gameplay.tsv', 'subtitles/native/05_world_items_social.tsv', 'subtitles/native/06_story_subtitles.tsv', 'subtitles/native/07_ped_dialogue.tsv', 'subtitles/native/08_local_prompts.tsv', 'subtitles/native/LICENSE', 'subtitles/native/tr_yama.ini', 'LICENSE', 'README.md', 'scripts/get-runtimes.ps1', 'crates/morfin-ultrawide/CREDITS.txt',
         'crates/morfin-gpu/d3d12ma/LICENSE.txt', 'crates/morfin-gpu/d3d12ma/NOTICES.txt')) {
         Set-FixtureFile $file 'fixture'
     }
@@ -40,7 +40,7 @@ try {
     Set-FixtureFile $lock "version = 4`n[[package]]`n$package"
     Set-FixtureFile 'launcher/package.json' '{"version":"1.2.3"}'
     Set-FixtureFile 'launcher/src-tauri/tauri.conf.json' '{"version":"1.2.3"}'
-    Set-FixtureFile 'CHANGELOG.md' "## Unreleased`n## 1.2.3 - Example"
+    Set-FixtureFile 'docs/CHANGELOG.md' "## Unreleased`n## 1.2.3 - Example"
     $linux = @('linux/setup.sh', 'linux/run.sh', 'linux/common.sh', 'linux/README.md')
     foreach ($file in $linux) { Set-FixtureFile $file 'fixture' }
     Set-FixtureFile 'linux/build.sh' 'source only'

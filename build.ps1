@@ -28,10 +28,11 @@ try {
         if (!(Test-Path -LiteralPath $item)) { throw "Missing $item" }
     }
     $title = Join-Path $dest 'data/7952987A'
-    foreach ($sub in @('bin','cache','custom-radios','data/7952987A')) {
+    foreach ($sub in @('bin','docs','cache','custom-radios','data/7952987A')) {
         New-Item -ItemType Directory -Path (Join-Path $dest $sub) -Force | Out-Null
     }
-    Copy-Item -LiteralPath $launcher,'LICENSE','README.md','CREDITS.md','bindings-trq.ini' -Destination $dest
+    Copy-Item -LiteralPath $launcher,'LICENSE','README.md','bindings-trq.ini' -Destination $dest
+    Copy-Item -LiteralPath 'docs/CREDITS.md','docs/CHANGELOG.md','docs/nvidia-read.png' -Destination (Join-Path $dest 'docs')
     Copy-Item -LiteralPath $core,$shaders -Destination (Join-Path $dest 'bin') -Recurse
     Copy-Item -LiteralPath 'subtitles' -Destination $dest -Recurse
     Copy-Item -LiteralPath 'bindings-trq.ini' -Destination (Join-Path $dest 'bindings.ini')

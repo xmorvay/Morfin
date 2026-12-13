@@ -3,16 +3,16 @@ Source history and licenses
 
 Morfin is independently maintained. Changes from upstream are reviewed and ported manually.
 
-- **Runtime** — [skuza-oss/vodka](https://github.com/skuza-oss/vodka/tree/ad61e45734ef790fe2de3f16e425eb566e48fc2d) with local changes started at b419376, licensed under [GPL-3.0-or-later](LICENSE).
+- **Runtime** — [skuza-oss/vodka](https://github.com/skuza-oss/vodka/tree/ad61e45734ef790fe2de3f16e425eb566e48fc2d) with local changes started at b419376, licensed under [GPL-3.0-or-later](../LICENSE).
 - **Radio integration** — adapted from [fxceless/bbc-mods](https://github.com/fxceless/bbc-mods/tree/bb8d1a4a60ab6babcc72fe759110e43e4cb70560) under GPL-3.0-or-later.
-- **Turkish dictionaries** — [emretascii/gta6-tr-yama](https://github.com/emretascii/gta6-tr-yama/tree/500850c5b3d6972347fb7db2353d6244acf27fb3), distributed under the [MIT license](subtitles/native/LICENSE).
+- **Turkish dictionaries** — [emretascii/gta6-tr-yama](https://github.com/emretascii/gta6-tr-yama/tree/500850c5b3d6972347fb7db2353d6244acf27fb3), distributed under the [MIT license](../subtitles/native/LICENSE).
 
 ## Upstream notices
 
 The following credits are preserved from the Vodka README.
 
 
-VODKA is licensed under **GPL-3.0-or-later**. Third-party source retains its upstream notices. Publish each binary release alongside equivalent access to the complete corresponding source for that exact build at no additional charge, including its build scripts, shader sources, and launcher sources when applicable. See [LICENSE](LICENSE) and [GPLv3 section 6](https://www.gnu.org/licenses/gpl-3.0.html#section6).
+VODKA is licensed under **GPL-3.0-or-later**. Third-party source retains its upstream notices. Publish each binary release alongside equivalent access to the complete corresponding source for that exact build at no additional charge, including its build scripts, shader sources, and launcher sources when applicable. See [LICENSE](../LICENSE) and [GPLv3 section 6](https://www.gnu.org/licenses/gpl-3.0.html#section6).
 
 - **VIctory**, by Marvisak and contributors, provides the original Xbox Series compatibility layer. [VIctory](https://github.com/Marvisak/VIctory).
 - **XCL**, by ivall and contributors, served as a reference for title behavior. The resulting fixes were written in VIctory's code. [XCL](https://github.com/ivall/xcl).
