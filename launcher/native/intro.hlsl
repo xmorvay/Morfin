@@ -410,28 +410,28 @@ cbuffer Liquid : register(b1) {
 // Follow one continuous surface from two wind channels to the crossed ribbon.
 // Each channel's outer edge becomes a lobe. Its inner edge forms the crossing.
 float liquidSurface(float2 p, float t, out float speed) {
-    float gather = smoothstep(1.51, 2.45, t);
+    float gather = smoothstep(1.51, 2.87, t);
     float fold = smoothstep(1.89, 2.92, t);
     float angle = -.68 + .99 * gather;
     float2 q = mul(float2x2(cos(angle), -sin(angle), sin(angle), cos(angle)),
                    p + float2(.0048, .0092) * fold);
     q.x += .135 * (1 - gather);
-    float reach = lerp(.59, .134, gather) + .033 * smoothstep(2.39, 2.92, t);
+    float reach = lerp(.59, .167, gather);
     float x = q.x / reach;
     float flow = field(float2(6 * q.x - 2 * t, 18 * q.y + t)) - .5;
     q.y += (1 - fold) * (.048 * flow + .012 * sin(13 * q.x - 5 * t));
-    // Round the wind into a single lens before drawing its waist inward.
-    // Use a smooth implicit contour through both tips, without a clamped cap.
-    float pinch = smoothstep(2.34, 2.92, t);
-    float radius = lerp(.155, .179, smoothstep(1.78, 2.32, t));
-    float h2 = lerp(radius * radius, .152 * .152 * x * x, pinch);
+    // Pinch the waist while the wind is still stretched diagonally.
+    // Both lobes share the same moving contour and settle without a reversal.
+    float neck = 1 - smoothstep(1.63, 2.67, t);
+    float pinch = 1 - neck * neck;
+    float h2 = lerp(.155 * .155, .152 * .152 * x * x, pinch);
     float f = q.y * q.y - (1 - x * x) * h2;
     float slope = 2 * x * (h2 - .152 * .152 * pinch * (1 - x * x)) / reach;
     float contour = abs(f) / max(.013, length(float2(slope, 2 * q.y)));
     float d = contour - lerp(.002, .017, fold);
-    // The wind seam dissolves into the dome before it starts to contract.
+    // Let the wind seam meet the narrowing waist.
     float seam = abs(q.y) + .28 * max(0, abs(x) - .86);
-    d = mergeDrops(d, seam + .11 * smoothstep(1.80, 2.28, t), .017);
+    d = mergeDrops(d, seam + .11 * smoothstep(1.79, 2.17, t), .017);
     speed = 0;
     [loop] for (int i = 0; i < 48; ++i) {
         float4 drop = drops[i];
@@ -463,17 +463,8 @@ float shadeLiquid(float2 p, float2 m, float t, float back) {
     // Fade the optical contribution continuously before the empty region.
     float coverage = 1 - smoothstep(.045, .095, d);
 
-    // The curved interior carries a moving reflection until the waist opens.
-    float dome = smoothstep(1.94, 2.31, t) * (1 - smoothstep(2.51, 2.81, t));
-    float2 uv = (m + float2(.135 * (1 - smoothstep(1.51, 2.45, t)), 0)) / float2(.137, .181);
-    float z = sqrt(saturate(1 - dot(uv, uv)));
-    float3 viewNormal = normalize(float3(uv, max(z, .03)));
-    float3 lamp = normalize(float3(.54 * sin(5 * t), -.59, .68));
-    float spot = pow(saturate(dot(viewNormal, lamp)), 57);
-    float arc = uv.y - .48 * z + .13 * sin(uv.x * 4 + 5 * t);
-    float glass = dome * z * (.68 * spot + .12 * exp(-arc * arc * 90) + .052 * z);
     if (coverage <= 0)
-        return glass;
+        return 0;
     float depth = saturate(-d / .036);
     float3 normal = normalize(float3(gradient, .19 + 2.1 * depth));
     float3 incident = float3(0, 0, -1);
@@ -488,15 +479,14 @@ float shadeLiquid(float2 p, float2 m, float t, float back) {
     float2 n = normal.xy;
     float2 axis = float2(n.x * n.x - n.y * n.y, 2 * n.x * n.y) / max(dot(n, n), 1e-6);
     float rimLight = .5 + .5 * dot(axis, float2(cos(t * 5), -sin(t * 5)));
-    float inner = exp(-abs(d + .007) * 415) * (1 - .87 * dome);
+    float inner = exp(-abs(d + .007) * 415);
     float exposure = lerp(1, .45, saturate(speed * .73));
     float mist = edge * (.18 + .15 * field(p * 12 + t)) + .046 * exp(-abs(d) * 23);
-    return glass +
-           coverage * ((1 - focus) * mist +
-                       focus * exposure *
-                           (inside * (.8 * bend + .075 * fresnel + .59 * key + .14 * strip) +
-                            (.26 + .73 * rimLight) * edge * (1 - .38 * dome) +
-                            .31 * inner * rimLight + .06 * exp(-abs(d) * 98)));
+    return coverage *
+           ((1 - focus) * mist +
+            focus * exposure *
+                (inside * (.8 * bend + .075 * fresnel + .59 * key + .14 * strip) +
+                 (.26 + .73 * rimLight) * edge + .31 * inner * rimLight + .06 * exp(-abs(d) * 98)));
 }
 
 float3 opening(float2 p, float t) {
