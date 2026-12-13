@@ -1,5 +1,5 @@
 // The entries of `by_hash::WHOLE`: data only, read by the code there (which says what
-// an entry means); not part of the translator's identity (`crate::sources`): each
+// an entry means); not part of the translator's identity (`inputs.rs`): each
 // program's cache key takes what applies to it (`crate::emit::rules_for`).
 &[
     // CS_ShadowRenderTiledMiscCB (8 x 16 threads: one 16 x 16-pixel tile of checkerboarded

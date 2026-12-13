@@ -1,5 +1,5 @@
 // The entries of `by_hash::OWN_BARRIERS`: data only, read by the code there (which says what
-// an entry means); not part of the translator's identity (`crate::sources`): each
+// an entry means); not part of the translator's identity (`inputs.rs`): each
 // program's cache key takes what applies to it (`crate::emit::rules_for`).
 &[
     // CS_CollectTriangles_Meshlets (1024 x 1 x 1: sixteen console waves; 32 KiB of LDS

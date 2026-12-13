@@ -50,7 +50,7 @@ loading_art = fit
 "),
     ("disable_upscaling", "
 // Turn off upscaling so the game renders at full native resolution (sharper, heavier on the GPU):
-// full = disable all game and VIctory upscaling (FSR, DLSS, etc.; leaves external mods alone),
+// full = disable all game and Morfin upscaling (FSR, DLSS, etc.; leaves external mods alone),
 // game = disable only the game's own built-in upscaling, off or empty = unchanged.
 disable_upscaling = off
 "),

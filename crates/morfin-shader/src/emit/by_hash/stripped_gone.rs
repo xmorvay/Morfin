@@ -1,5 +1,5 @@
 // The entries of `by_hash::STRIPPED_GONE`: data only, read by the code there (which says what
-// an entry means); not part of the translator's identity (`crate::sources`): each
+// an entry means); not part of the translator's identity (`inputs.rs`): each
 // program's cache key takes what applies to it (`crate::emit::rules_for`).
 &[
     // What in the console code asks for it is the same in each: an `s_cbranch_execz` that the

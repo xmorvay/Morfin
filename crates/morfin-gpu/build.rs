@@ -1,7 +1,11 @@
 //! Compiles D3D12 Memory Allocator and the layer's two C functions over it (`d3d12ma/`), for
 //! `src/texheap.rs`. Only a Windows target has D3D12.
 
+mod translator_key;
+
 fn main() {
+    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    translator_key::write(&out);
     println!("cargo:rerun-if-changed=d3d12ma");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;

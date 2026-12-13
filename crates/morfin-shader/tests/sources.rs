@@ -1,10 +1,13 @@
-//! `morfin_shader::sources` (part of what identifies the translator, and so
+//! `inputs::SOURCES` (part of what identifies the translator, and so
 //! of every kept translation's key) holds every source of the crate but the
 //! data entries of the rules by hash and the files only tests compile, each
 //! exactly once.
 //!
 //! Here, not in `src/`: `lib.rs` is among the sources, and a test added to
 //! it would change the key of every kept translation.
+
+#[path = "../inputs.rs"]
+mod inputs;
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -66,12 +69,12 @@ fn sources_holds_every_source_but_the_data_entries_once() {
     rust_files(&src, &mut files);
     files.sort();
 
-    let sources = morfin_shader::sources();
+    let sources = inputs::SOURCES;
     let listed: HashSet<&str> = sources.iter().copied().collect();
     assert_eq!(
         listed.len(),
         sources.len(),
-        "duplicate entry in `morfin_shader::sources`"
+        "duplicate entry in `inputs::SOURCES`"
     );
 
     let mut missing = Vec::new();
@@ -83,7 +86,7 @@ fn sources_holds_every_source_but_the_data_entries_once() {
             .to_string_lossy()
             .replace('\\', "/");
         let text = std::fs::read_to_string(&path).unwrap();
-        let in_sources = listed.contains(text.as_str());
+        let in_sources = listed.contains(name.as_str());
         if text.starts_with(DATA_ENTRIES) {
             assert!(
                 !in_sources,
@@ -103,13 +106,13 @@ fn sources_holds_every_source_but_the_data_entries_once() {
     }
     assert!(
         missing.is_empty(),
-        "add to `morfin_shader::sources`: {}",
+        "add to `inputs::SOURCES`: {}",
         missing.join(", ")
     );
     assert_eq!(
         sources.len(),
         code,
-        "`morfin_shader::sources` holds an entry twice"
+        "`inputs::SOURCES` holds an entry twice"
     );
 }
 
@@ -129,11 +132,10 @@ fn only_modules_declared_for_tests_are_left_out() {
     ] {
         assert!(!test_only(&src, name), "{name}");
     }
-    let sources = morfin_shader::sources();
+    let sources = inputs::SOURCES;
     for exempt in ["emit/widen_tests.rs", "ir/tests.rs"] {
-        let tests = std::fs::read_to_string(src.join(exempt)).unwrap();
         assert!(
-            !sources.iter().any(|s| *s == tests),
+            !sources.contains(&exempt),
             "{exempt} must not be in the translator's key"
         );
     }

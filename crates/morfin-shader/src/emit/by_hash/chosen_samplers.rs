@@ -1,5 +1,5 @@
 // The entries of `by_hash::CHOSEN_SAMPLERS`: data only, read by the code there (which says what
-// an entry means); not part of the translator's identity (`crate::sources`): each
+// an entry means); not part of the translator's identity (`inputs.rs`): each
 // program's cache key takes what applies to it (`crate::emit::rules_for`).
 &[
     // What the console code does (PS_TexturedDeferred 006267451f43e7de): `s_buffer_load_dword s0`

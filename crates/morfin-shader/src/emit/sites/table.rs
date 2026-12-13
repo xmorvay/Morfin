@@ -1,5 +1,5 @@
 // The entries of `sites::TABLE`: data only, read by the code there (which says what
-// an entry means); not part of the translator's identity (`crate::sources`): each
+// an entry means); not part of the translator's identity (`inputs.rs`): each
 // program's cache key takes what applies to it (`crate::emit::rules_for`).
 &[
     // IrradianceCache_ShadowTrace_WithFar (wave32, 64-bit node test). Per thread a shadow

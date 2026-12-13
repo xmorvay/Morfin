@@ -4,7 +4,7 @@
 //! visibility. The translated writers' rules store the value above the class,
 //! and no replacement of the atlas keeps the console's `class << 6 | value`.
 //!
-//! Here, not in `src/`: `emit/by_hash.rs` is among `morfin_shader::sources`, and
+//! Here, not in `src/`: `emit/by_hash.rs` is among `inputs.rs`, and
 //! a test added to it would change the key of every kept translation. The rules
 //! are read from the text of `emit/by_hash/code.rs`, whose table is the
 //! crate's own.
