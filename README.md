@@ -1,90 +1,102 @@
 <h1 align="center">Morfin</h1>
 
-<p align="center"><strong>A Windows runtime for Xbox Series software</strong></p>
+<p align="center">An Xbox Series runtime for Windows x64</p>
 
-Morfin runs the original x86-64 code on your PC. It supplies the platform services the software expects and translates graphics work for Direct3D 12. This version supports build 1.0.2.1. You'll need your own game files.
+Morfin runs the original x86-64 instructions on your CPU. It supplies the system services the game expects and translates GPU programs for Direct3D 12.
 
-* [Getting started](#getting-started)
-* [How Morfin works](#how-morfin-works)
-  * [Drawing a frame with three vertices](#drawing-a-frame-with-three-vertices)
-  * [Combining the scene and the interface](#combining-the-scene-and-the-interface)
-* [Controls and subtitles](#controls-and-subtitles)
-* [Music and activity](#music-and-activity)
-* [Building from source](#building-from-source)
+[Getting started](#getting-started) &middot; [Shader translation](#shader-translation) &middot; [Settings](#settings) &middot; [Building from source](#building-from-source)
 
 ## Getting started
 
-Open **morfin-launcher.exe** and select your game folder. The launcher checks for missing graphics components. Install any it lists, then click **Play**.
+You'll need your own copy of build **1.0.2.1**.
 
-The [default profile](settings-example.ini) uses Series X settings in a borderless 1080p window. Press **F10** to change the graphics settings while you play.
+Open **morfin-launcher.exe** and select your game folder. The launcher checks which graphics components are installed. If anything is missing, install it from the launcher, then click **Play**.
 
-## How Morfin works
+The [default profile](settings-example.ini) opens a borderless 1080p window with Series X settings. Press **F10** to change the graphics settings while you play.
 
-The PC and the console share a CPU instruction set. The [loader](crates/morfin-loader/src/lib.rs) maps the executable into a Windows process. When the program calls a system function, [Morfin](crates/morfin-hle/src/lib.rs) passes compatible calls to Windows and handles console services such as input and storage itself.
+## Shader translation
 
-Graphics require a separate translation step. Some shaders contain instructions specific to the console GPU. The [shader translator](crates/morfin-shader/src/lib.rs) reads the GFX10 program and [emits DXIL](crates/morfin-shader/src/emit/mod.rs), a shader format Direct3D 12 accepts.
+The [loader](crates/morfin-loader/src/lib.rs) can run the game's CPU code directly because both machines use the same instruction set. A shader, however, can contain instructions specific to the console GPU.
 
-Once the scene is ready, Morfin still has to display it in a window. Two short excerpts from [planes.rs](crates/morfin-gpu/src/planes.rs) show how that last step works.
+Morfin [decodes the GFX10 program](crates/morfin-shader/src/gfx10/mod.rs), tracks the values each instruction reads and writes, and [emits DXIL](crates/morfin-shader/src/emit/mod.rs) for Direct3D 12.
 
-### Drawing a frame with three vertices
+### Where does the overflow flag go?
 
-A window has four corners. Why does the [draw call](crates/morfin-gpu/src/planes.rs#L314) ask for just three vertices?
+Consider a small [compute shader from the test suite](crates/morfin-shader/tests/scalar_scc.rs#L35-L111). It adds two signed integers and writes a single value to a buffer. The value is **1** if the sum overflows and **0** otherwise.
 
-```rust
-list.DrawInstanced(3, 1, 0, 0);
+These are the two instructions that make the decision.
+
+```asm
+s_add_i32 s7, s0, s1
+s_cselect_b32 s6, 1, 0
 ```
 
-The [vertex shader](crates/morfin-gpu/src/planes.rs#L41-L46) uses the vertex index to calculate both the texture coordinates and the position of each corner.
+The first instruction puts the sum in **s7** and records whether it overflowed in the scalar condition code (**SCC**). The second instruction reads that flag to choose between 1 and 0.
 
-```hlsl
-Corner corner(uint i : SV_VertexID) {
-    Corner c;
-    c.uv = float2(float(i & 1), float(i >> 1)) * 2.0;
-    c.at = float4(c.uv.x * 2.0 - 1.0, 1.0 - c.uv.y * 2.0, 0.0, 1.0);
-    return c;
-}
+The sum itself never reaches the output buffer. So why keep the addition?
+
+### The Windows output
+
+Here are the corresponding lines from the DXIL that Morfin generated for this test. The two inputs are **%4** and **%5**.
+
+```llvm
+%6 = add i32 %4, %5
+%7 = xor i32 %4, %6
+%8 = xor i32 %5, %6
+%9 = and i32 %7, %8
+%10 = icmp slt i32 %9, 0
+%11 = select i1 %10, i32 1, i32 0
 ```
 
-For indices 0, 1 and 2, the texture coordinates are (0, 0), (2, 0) and (0, 2). The triangle extends beyond the right and bottom edges of the window. The viewport clips the excess, leaving a rectangle that samples the full texture.
+The sum is **%6**. Each XOR compares the sign of one input with the sign of the sum. If the sum has the opposite sign to both inputs, the AND result has its top bit set. The signed comparison turns that bit into the condition for **select**.
 
-![An oversized triangle, the viewport inside it and the resulting rectangular image](docs/triangle.svg)
+![DXIL data flow from the two inputs through addition, XOR, AND and the signed comparison to the final selection](docs/overflow.svg)
 
-### Combining the scene and the interface
+Take the largest signed 32-bit integer and add one. The result wraps from 2,147,483,647 to −2,147,483,648. Both inputs were positive, but the result is negative. The shader writes **1**.
 
-The game can supply a single image or send the scene and interface separately. In the second case, the scene sets the output size. Morfin scales the interface to fit, so a 4K menu can sit over a 1080p scene.
+That is why Morfin keeps the sum. The [translation rule](crates/morfin-shader/src/emit/lower.rs#L9012-L9029) uses it to reconstruct the flag, even though the game only asks for the flag's value.
 
-![Illustration of a landscape and a separate interface layer combined in one frame](docs/planes.svg)
+<details>
+<summary>Reproduce the checks</summary>
 
-The [pixel shader](crates/morfin-gpu/src/planes.rs#L52-L54) samples each layer at the same relative position. The interface already stores its colors multiplied by opacity. A transparent pixel leaves the scene untouched, while an opaque one replaces it.
+The example uses a synthetic shader, so the tests need no game files. Run them from the repository root.
 
-## Controls and subtitles
+```powershell
+cargo test --locked -p morfin-shader --test scalar_scc
+```
 
-Morfin ships with a [Turkish Q layout](bindings-trq.ini). Hold Shift to sprint, press Caps Lock to focus and use Space for the handbrake. To remap a key, edit **bindings.ini** in your installation folder.
+The [arithmetic test](crates/morfin-shader/tests/scalar_scc.rs#L129) compares the overflow rule with Rust's checked arithmetic. The translation tests also validate the generated shader when the Windows SDK's dxil.dll is available.
 
-Menus and subtitles are in Turkish by default. The original dialogue audio is unchanged. To restore the original text, set **enabled = 0** in [tr_yama.ini](subtitles/native/tr_yama.ini) and restart the game.
+The listing above is an excerpt from the DirectX Shader Compiler's dump of the generated Shader Model 6.6 compute shader.
 
-## Music and activity
+</details>
 
-Choose a playlist in Spotify for Windows, then tune the radio to Spotify. Playback resumes where you left off. The radio shows the track and artist, and the music slider adjusts playback volume.
+## Settings
 
-If Discord is open, the launcher starts Rich Presence automatically. Your profile shows your current activity and elapsed time. You can turn off activity sharing in Discord.
+### Keyboard and subtitles
+
+The [default bindings](bindings-trq.ini) follow the Turkish Q layout. Hold Shift to sprint, press Caps Lock to focus and use Space for the handbrake. To change a binding, edit **bindings.ini** in the installation folder.
+
+Turkish menus and subtitles are on by default. The original dialogue audio is unchanged. To restore the original text, set **enabled = 0** in [tr_yama.ini](subtitles/native/tr_yama.ini) and restart the game.
+
+### Spotify and Discord
+
+Choose a playlist in Spotify for Windows, then tune the radio to Spotify. Playback resumes where you left off. The radio displays the track and artist. Use the music slider to adjust the volume.
+
+With Discord open, start the game from the launcher to share your activity and elapsed time. You can turn off activity sharing in Discord.
 
 ## Building from source
 
 Install Rust through rustup, Visual Studio Build Tools with the C++ workload, the Windows SDK and the x64 DirectX Shader Compiler. The [launcher](launcher) also needs Node.js 24, pnpm and WebView2.
 
-Run the build script from the repository root in PowerShell.
+From the repository root, run the build script in PowerShell.
 
 ```powershell
 .\build.ps1
 ```
 
-The script creates **Morfin-play** beside the repository. If that folder already exists, use the **Destination** parameter to choose a new location.
+The script creates **Morfin-play** beside the repository. If that folder already exists, choose a new location with the **Destination** parameter.
 
-See the [changelog](CHANGELOG.md) for release notes and [check.ps1](scripts/check.ps1) for development checks.
-
-## License
-
-[GNU GPL v3.0 or later](LICENSE) &middot; [Credits](CREDITS.md)
+[Release notes](CHANGELOG.md) &middot; [Development checks](scripts/check.ps1) &middot; [GNU GPL v3.0 or later](LICENSE) &middot; [Credits](CREDITS.md)
 
 <p align="center"><em>Thanks to Sam Altman</em></p>

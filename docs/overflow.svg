@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="864" height="308" viewBox="0 0 864 308">
+<title>Data dependencies in the translated compute shader</title>
+<desc>Inputs 4 and 5 feed the sum and each supplies one XOR. The two XOR results meet at an AND, followed by a signed comparison and a select.</desc>
+<style>
+svg {color:#253449}
+text {font:16px 'SFMono-Regular',Consolas,monospace;fill:currentColor;text-anchor:middle}
+rect,circle {fill:#f6f8fa;stroke:#8997a9;stroke-width:1.2}
+.edge {fill:none;stroke:#8391a4;stroke-width:1.5;marker-end:url(#head)}
+.accent {fill:#e7f2ff;stroke:#4580c0}
+.accent + text {fill:#135da4}
+@media (prefers-color-scheme:dark) {
+svg {color:#e6edf3}
+rect,circle {fill:#151c25;stroke:#667587}
+.accent {fill:#142d47;stroke:#5897dc}
+.accent + text {fill:#a0d2ff}
+}
+</style>
+<defs><marker id="head" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#8391a4"/></marker></defs>
+<path class="edge" d="M50 64V112Q50 132 70 132H104"/>
+<path class="edge" d="M50 244V196Q50 176 70 176H104"/>
+<path class="edge" d="M76 38H258"/>
+<path class="edge" d="M76 270H258"/>
+<path class="edge" d="M166 125V98Q166 80 184 80H323Q343 80 343 64"/>
+<path class="edge" d="M166 183V210Q166 228 184 228H323Q343 228 343 244"/>
+<path class="edge" d="M426 38H486Q506 38 506 58V124"/>
+<path class="edge" d="M426 270H486Q506 270 506 250V184"/>
+<path class="edge" d="M574 154H609"/>
+<path class="edge" d="M717 154H752"/>
+<circle cx="50" cy="38" r="25"/><text x="50" y="44">%4</text>
+<circle cx="50" cy="270" r="25"/><text x="50" y="276">%5</text>
+<g><rect class="accent" x="106" y="128" width="120" height="52" rx="6"/><text x="166" y="151">add</text><text x="166" y="170" style="font-size:13px">%6</text></g>
+<g><rect class="node" x="261" y="12" width="164" height="52" rx="6"/><text x="343" y="35">xor</text><text x="343" y="54" style="font-size:13px">%7</text></g>
+<g><rect class="node" x="261" y="244" width="164" height="52" rx="6"/><text x="343" y="267">xor</text><text x="343" y="286" style="font-size:13px">%8</text></g>
+<g><rect class="node" x="438" y="128" width="136" height="52" rx="6"/><text x="506" y="151">and</text><text x="506" y="170" style="font-size:13px">%9</text></g>
+<g><rect class="node" x="611" y="128" width="104" height="52" rx="6"/><text x="663" y="151">slt 0</text><text x="663" y="170" style="font-size:13px">%10</text></g>
+<g><rect class="accent" x="755" y="128" width="98" height="52" rx="6"/><text x="804" y="151">select</text><text x="804" y="170" style="font-size:13px">%11</text></g>
+</svg>
