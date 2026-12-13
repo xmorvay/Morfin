@@ -32,7 +32,10 @@ state_path() {
 layout() {
     local target candidate
     root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-    if [[ -f $root/morfin.exe ]]; then
+    if [[ -f $root/bin/morfin.exe ]]; then
+        bin=$root/bin
+        shaders=$bin/shader-replace
+    elif [[ -f $root/morfin.exe ]]; then
         bin=$root
         shaders=$root/shader-replace
     else

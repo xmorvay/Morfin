@@ -5,7 +5,7 @@
 Runs the local runtime and launcher checks without packaging or launching the game.
 .PARAMETER Scope
 Runtime runs the core library and CLI tests. Launcher builds the UI and tests
-the Tauri workspace. Full (the default) runs both.
+the native launcher. Full (the default) runs both.
 .EXAMPLE
 .\scripts\check.ps1 -Scope Runtime
 .EXAMPLE
@@ -47,35 +47,10 @@ try {
     }
 
     if ($Scope -ne 'Runtime') {
-        Set-Location -LiteralPath (Join-Path $repo 'launcher')
-        $pnpm = Get-Command pnpm -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-        $prefix = @()
-        if (-not $pnpm) {
-            $pnpm = Get-Command corepack -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-            if (-not $pnpm) { throw 'Launcher checks require pnpm or Corepack on PATH.' }
-            $prefix = @('pnpm')
-        }
-
-        # Corepack shims can otherwise add packageManager to package.json.
-        $autoPin = $env:COREPACK_ENABLE_AUTO_PIN
-        try {
-            $env:COREPACK_ENABLE_AUTO_PIN = '0'
-            Invoke-Check $pnpm.Source ($prefix + @('install', '--frozen-lockfile'))
-            Invoke-Check $pnpm.Source ($prefix + @('run', 'test'))
-            # Tauri embeds this output. Reject a skipped build even on a warm checkout.
-            $index = Join-Path $PWD 'dist\index.html'
-            $previous = [IO.File]::GetLastWriteTimeUtc($index)
-            Invoke-Check $pnpm.Source ($prefix + @('run', 'build'))
-            $built = Get-Item -LiteralPath $index
-            if ($built.PSIsContainer -or $built.Length -eq 0 -or $built.LastWriteTimeUtc -eq $previous) {
-                throw "The frontend build did not regenerate $index."
-            }
-        } finally {
-            $env:COREPACK_ENABLE_AUTO_PIN = $autoPin
-        }
-
-        Set-Location -LiteralPath (Join-Path $repo 'launcher\src-tauri')
-        Invoke-Check $cargo @('test', '--locked')
+        Invoke-Check cmake @('-S','launcher/native','-B','target/desktop','-A','x64')
+        Invoke-Check cmake @('--build','target/desktop','--config','Release','--parallel')
+        $app = Start-Process -FilePath (Join-Path $repo 'target/desktop/Release/Morfin.exe') -ArgumentList '--self-test' -WindowStyle Hidden -PassThru -Wait
+        if ($app.ExitCode) { throw "Launcher self test failed with code $($app.ExitCode)" }
     }
 } finally {
     Pop-Location

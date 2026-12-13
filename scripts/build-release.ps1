@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-Builds and packages the portable Windows x64 release (morfin.exe and morfin-launcher.exe).
+Builds and packages the portable Windows x64 release (bin/morfin.exe and Morfin.exe).
 .DESCRIPTION
 Both programs are built from the current checkout with a fresh build ID (commit + time) that is
-compiled into them (apps/morfin/build.rs, launcher/src-tauri/build.rs). Before and after zipping,
+compiled into them (apps/morfin/build.rs, launcher/native/CMakeLists.txt). Before and after zipping,
 the script checks that both executables carry that ID, so an executable left over from an
 earlier build or another target folder can never be packaged (v0.4.14 shipped a stale
 morfin.exe that way). It also refuses a checkout with uncommitted changes and versions that
@@ -108,16 +108,6 @@ function Assert-BuildId([string]$Name, [byte[]]$Bytes, [string]$Expected) {
     }
 }
 
-# Read only the launcher's [package] or [[package]] table, never a dependency's version.
-function Get-LauncherVersion([string]$Path) {
-    $packages = @((Get-Content -LiteralPath $Path -Raw) -csplit '(?m)^(?=\[)' |
-        Where-Object { $_ -cmatch '^(?:\[package\]|\[\[package\]\])\s' -and $_ -cmatch '(?m)^name\s*=\s*"morfin-launcher"\s*$' })
-    if ($packages.Count -ne 1 -or $packages[0] -cnotmatch '(?m)^version\s*=\s*"([^"]+)"\s*$') {
-        throw "Expected one morfin-launcher package with a version in '$Path'."
-    }
-    $Matches[1]
-}
-
 # Runs a native command in a folder with extra environment variables, restoring them after.
 function Invoke-Build([string]$Dir, [hashtable]$Env, [scriptblock]$Command) {
     $previous = @{}
@@ -127,7 +117,7 @@ function Invoke-Build([string]$Dir, [hashtable]$Env, [scriptblock]$Command) {
             $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
             Set-ProcessEnvironmentVariable $name $Env[$name]
         }
-        # Windows PowerShell turns redirected cargo and pnpm progress on
+        # Windows PowerShell turns redirected cargo and CMake progress on
         # stderr into error records. Judge the native command by its exit code.
         $ErrorActionPreference = 'Continue'
         & $Command
@@ -153,20 +143,16 @@ if ($LASTEXITCODE -ne 0 -or $commit -notmatch '^[0-9a-f]{40}$') { throw 'Could n
 if (-not $AllowDirty) {
     $status = & git -C $repo status --porcelain=v1 --untracked-files=all
     if ($LASTEXITCODE -ne 0) { throw 'Could not check the checkout for uncommitted changes.' }
-    # Only the seven untracked local icon drafts are exempt. Tracked changes still count.
-    $dirty = $status | Where-Object { $_ -cnotmatch '^\?\? launcher/src-tauri/icons/icon-[1-7]\.png$' }
+    $dirty = $status
     if ($dirty) {
         throw "The checkout has uncommitted changes:`n$($dirty -join "`n")`nCommit them or pass -AllowDirty."
     }
 }
 
-# One version everywhere: the launcher reads its own to offer updates.
-$version = Get-LauncherVersion (Join-Path $launcherDir 'src-tauri\Cargo.toml')
+$manifest = Get-Content -Raw -LiteralPath (Join-Path $launcherDir 'native/CMakeLists.txt')
+$version = ([regex]::Match($manifest,'project\(MorfinDesktop\s+VERSION\s+([\d.]+)')).Groups[1].Value
 $versions = [ordered]@{
-    'launcher/src-tauri/Cargo.toml' = $version
-    'launcher/src-tauri/Cargo.lock' = Get-LauncherVersion (Join-Path $launcherDir 'src-tauri\Cargo.lock')
-    'launcher/src-tauri/tauri.conf.json' = (Get-Content -Raw -LiteralPath (Join-Path $launcherDir 'src-tauri\tauri.conf.json') | ConvertFrom-Json).version
-    'launcher/package.json' = (Get-Content -Raw -LiteralPath (Join-Path $launcherDir 'package.json') | ConvertFrom-Json).version
+    'launcher/native/CMakeLists.txt' = $version
     'docs/CHANGELOG.md' = ([regex]::Match((Get-Content -Raw -LiteralPath (Join-Path $repo 'docs/CHANGELOG.md')), '(?m)^## (\d\S*)')).Groups[1].Value
 }
 $mismatches = @($versions.Values | Where-Object { $_ -isnot [string] -or $_ -cne $version })
@@ -175,11 +161,11 @@ if ($version -notmatch '^\d+\.\d+\.\d+$' -or $mismatches.Count) {
 }
 
 # Resolve the installer tool before the long build: a missing NSIS should fail now,
-# not after the fat-LTO link and shader pass (the pnpm check below does the same).
+# not after the fat-LTO link and shader pass (the CMake check below does the same).
 $makensis = if (-not $SkipInstaller) { Find-Makensis } else { $null }
 
 $exe = Join-Path $TargetDir "$targetTriple\release\morfin.exe"
-$launcherExe = Join-Path $launcherTargetDir 'release\morfin-launcher.exe'
+$launcherExe = Join-Path $launcherTargetDir 'Release\Morfin.exe'
 
 if ($SkipBuild) {
     foreach ($path in @($exe, $launcherExe)) {
@@ -198,30 +184,11 @@ if ($SkipBuild) {
     & $dxc -help | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "DXC failed to start at '$dxc'." }
 
-    # pnpm builds the launcher's web UI: check for it (or corepack's) before the long fat-LTO
-    # build rather than failing after it (#128).
-    $pnpm = @(if (Get-Command pnpm -ErrorAction SilentlyContinue) {
-        'pnpm'
-    } elseif (Get-Command corepack -ErrorAction SilentlyContinue) {
-        'corepack', 'pnpm'
-    } else {
-        throw "pnpm not found on PATH, and corepack is unavailable. Install pnpm or run 'corepack enable' before building a release."
-    })
-    $pnpmArgs = @($pnpm | Select-Object -Skip 1)
-    # (judged by the exit code alone, as Invoke-Build does: corepack's pnpm writes a download
-    # notice to stderr on first use)
-    $preference = $ErrorActionPreference
-    $ErrorActionPreference = 'Continue'
-    try {
-        & $pnpm[0] @pnpmArgs --version | Out-Null
-    } finally {
-        $ErrorActionPreference = $preference
+    $null = Get-Command cmake -ErrorAction Stop
+    Invoke-Build $repo @{ MORFIN_BUILD_ID = $buildId } {
+        cmake -S launcher/native -B $launcherTargetDir -A x64
     }
-    if ($LASTEXITCODE -ne 0) { throw "pnpm failed to start ('$($pnpm -join ' ') --version')." }
-
-    # Fail on dependency or UI errors before spending minutes linking the runtime.
-    Invoke-Build $launcherDir @{ COREPACK_ENABLE_AUTO_PIN = '0' } { & $pnpm[0] @pnpmArgs install --frozen-lockfile }
-    Invoke-Build $launcherDir @{ COREPACK_ENABLE_AUTO_PIN = '0' } { & $pnpm[0] @pnpmArgs run build }
+    Invoke-Build $repo @{} { cmake --build $launcherTargetDir --config Release --parallel }
 
     # morfin.exe: fat LTO and one codegen unit, as the published builds are.
     Invoke-Build $repo @{
@@ -234,17 +201,11 @@ if ($SkipBuild) {
         MORFIN_BUILD_ID = $buildId
     } { cargo build --release --locked -p morfin --target $targetTriple }
 
-    # Embed the web UI built above.
-    Invoke-Build (Join-Path $launcherDir 'src-tauri') @{
-        RUSTFLAGS = $null
-        CARGO_ENCODED_RUSTFLAGS = $null
-        CARGO_TARGET_DIR = $launcherTargetDir
-        MORFIN_BUILD_ID = $buildId
-    } { cargo build --release --locked }
+
 }
 
 Assert-BuildId 'morfin.exe' ([IO.File]::ReadAllBytes($exe)) $buildId
-Assert-BuildId 'morfin-launcher.exe' ([IO.File]::ReadAllBytes($launcherExe)) $buildId
+Assert-BuildId 'Morfin.exe' ([IO.File]::ReadAllBytes($launcherExe)) $buildId
 
 # build.rs writes shader output below the checkout, independent of CARGO_TARGET_DIR.
 $shaderSource = Join-Path $repo 'shaders\replace'
@@ -320,27 +281,24 @@ $stage = Join-Path $dist ('.release-' + [guid]::NewGuid().ToString('N') + '.part
 $payload = Join-Path $stage $package
 $backup = Join-Path $stage 'previous'
 
-$rootFiles = @('morfin.exe', 'morfin-launcher.exe', 'LICENSE', 'README.md', 'CHANGELOG.md', 'bindings-trq.ini', 'CREDITS.md')
-$subfolders = @{
-    'subtitles' = '^(LICENSE|tr_yama\.ini|0[1-8]_[a-z_]+\.tsv)$'
-    'linux' = '^((setup|run|common)\.sh|README\.md)$'
-    'scripts' = '^get-runtimes\.ps1$'
-    'licenses' = '^(D3D12MA-(LICENSE|NOTICES)|VI-Ultrawide-CREDITS)\.txt$'
-    'shader-replace' = '^[0-9a-f]{16}\.(compute|pixel|vertex|mesh)\.(dxil|views|interface)$'
-}
 $copies = [ordered]@{
-    'bindings-trq.ini' = 'bindings-trq.ini'
+    'bin/defaults/bindings.ini' = 'bindings-trq.ini'
+    'bin/defaults/settings.ini' = 'settings-example.ini'
+    'bin/defaults/launcher-config.json' = 'launcher/native/launcher-config.json'
+    'bin/defaults/Morvay.json' = 'launcher/native/Morvay.json'
+    'licenses/imgui-LICENSE.txt' = 'launcher/native/imgui-LICENSE.txt'
+    'licenses/json-LICENSE.txt' = 'launcher/native/json-LICENSE.txt'
     'CREDITS.md' = 'docs/CREDITS.md'
-    'subtitles/01_ui_prompts.tsv' = 'subtitles/native/01_ui_prompts.tsv'
-    'subtitles/02_gameplay_messages.tsv' = 'subtitles/native/02_gameplay_messages.tsv'
-    'subtitles/03_world_articles.tsv' = 'subtitles/native/03_world_articles.tsv'
-    'subtitles/04_missions_gameplay.tsv' = 'subtitles/native/04_missions_gameplay.tsv'
-    'subtitles/05_world_items_social.tsv' = 'subtitles/native/05_world_items_social.tsv'
-    'subtitles/06_story_subtitles.tsv' = 'subtitles/native/06_story_subtitles.tsv'
-    'subtitles/07_ped_dialogue.tsv' = 'subtitles/native/07_ped_dialogue.tsv'
-    'subtitles/08_local_prompts.tsv' = 'subtitles/native/08_local_prompts.tsv'
-    'subtitles/LICENSE' = 'subtitles/native/LICENSE'
-    'subtitles/tr_yama.ini' = 'subtitles/native/tr_yama.ini'
+    'subtitles/native/01_ui_prompts.tsv' = 'subtitles/native/01_ui_prompts.tsv'
+    'subtitles/native/02_gameplay_messages.tsv' = 'subtitles/native/02_gameplay_messages.tsv'
+    'subtitles/native/03_world_articles.tsv' = 'subtitles/native/03_world_articles.tsv'
+    'subtitles/native/04_missions_gameplay.tsv' = 'subtitles/native/04_missions_gameplay.tsv'
+    'subtitles/native/05_world_items_social.tsv' = 'subtitles/native/05_world_items_social.tsv'
+    'subtitles/native/06_story_subtitles.tsv' = 'subtitles/native/06_story_subtitles.tsv'
+    'subtitles/native/07_ped_dialogue.tsv' = 'subtitles/native/07_ped_dialogue.tsv'
+    'subtitles/native/08_local_prompts.tsv' = 'subtitles/native/08_local_prompts.tsv'
+    'subtitles/native/LICENSE' = 'subtitles/native/LICENSE'
+    'subtitles/native/tr_yama.ini' = 'subtitles/native/tr_yama.ini'
     'linux/run.sh' = 'linux\run.sh'
     'linux/setup.sh' = 'linux\setup.sh'
     'linux/common.sh' = 'linux\common.sh'
@@ -348,53 +306,43 @@ $copies = [ordered]@{
     'LICENSE' = 'LICENSE'
     'README.md' = 'README.md'
     'CHANGELOG.md' = 'docs/CHANGELOG.md'
-    'scripts/get-runtimes.ps1' = 'scripts\get-runtimes.ps1'
+    'bin/scripts/get-runtimes.ps1' = 'scripts\get-runtimes.ps1'
     'licenses/D3D12MA-LICENSE.txt' = 'crates\morfin-gpu\d3d12ma\LICENSE.txt'
     'licenses/D3D12MA-NOTICES.txt' = 'crates\morfin-gpu\d3d12ma\NOTICES.txt'
     'licenses/VI-Ultrawide-CREDITS.txt' = 'crates\morfin-ultrawide\CREDITS.txt'
 }
 
-# A release folder where someone installed runtimes or copied personal data is in use.
-if (Test-Path -LiteralPath $release) {
-    $existing = Get-Item -LiteralPath $release -Force
-    if (-not $existing.PSIsContainer -or $existing.FullName -ne $release -or
-        ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-        throw "Expected a normal release folder at '$release'."
+foreach ($asset in @('arrival.wav','hover.wav','select.wav','MonaText.ttf','MonaTitle.ttf','Oswald.ttf','oswald-OFL.txt','monasans-OFL.txt')) {
+    $copies["bin/skin/$asset"] = "launcher/native/assets/$asset"
+}
+$entryNames = @('bin/morfin.exe','Morfin.exe') + @($copies.Keys) +
+    @($shaderFiles.Keys | ForEach-Object { "bin/shader-replace/$_" })
+
+# Reject unknown files and links before replacing a previous portable build.
+function Assert-PayloadFolder([string]$Folder, [string]$Prefix) {
+    $item = Get-Item -LiteralPath $Folder -Force
+    if (!$item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Move '$Folder' out of the release folder before rebuilding."
     }
-    foreach ($item in Get-ChildItem -LiteralPath $release -Force) {
-        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-            throw "Move '$($item.FullName)' out of the release folder before rebuilding."
-        }
-        if ($item.PSIsContainer -and $subfolders.ContainsKey($item.Name)) {
-            foreach ($file in Get-ChildItem -LiteralPath $item.FullName -Force) {
-                if ($item.Name -eq 'shader-replace' -and $file.PSIsContainer -and $file.Name -eq 'nvidia-od' -and
-                    -not ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-                    foreach ($od in Get-ChildItem -LiteralPath $file.FullName -Force) {
-                        if ($od.PSIsContainer -or ($od.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-                            $od.Name -ne $shadowName) {
-                            throw "Move '$($od.FullName)' out of the release folder before rebuilding."
-                        }
-                    }
-                    continue
-                }
-                if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-                    $file.Name -notmatch $subfolders[$item.Name]) {
-                    throw "Move '$($file.FullName)' out of the release folder before rebuilding."
-                }
+    foreach ($child in Get-ChildItem -LiteralPath $Folder -Force) {
+        $key = $Prefix + $child.Name
+        if (!($child.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            if ($child.PSIsContainer -and ($entryNames -like ([System.Management.Automation.WildcardPattern]::Escape($key) + "/*"))) {
+                Assert-PayloadFolder $child.FullName "$key/"
+                continue
             }
-        } elseif ($item.PSIsContainer -or $item.Name -notin $rootFiles) {
-            throw "Move '$($item.FullName)' out of the release folder before rebuilding."
+            if (!$child.PSIsContainer -and $key -in $entryNames) { continue }
         }
+        throw "Move '$($child.FullName)' out of the release folder before rebuilding."
     }
 }
-
+if (Test-Path -LiteralPath $release) { Assert-PayloadFolder $release '' }
 try {
-    New-Item -ItemType Directory -Path $payload -Force | Out-Null
-    foreach ($folder in $subfolders.Keys) {
-        New-Item -ItemType Directory -Path (Join-Path $payload $folder) | Out-Null
+    foreach ($name in $entryNames) {
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName((Join-Path $payload $name)))
     }
-    Copy-Item -LiteralPath $exe -Destination (Join-Path $payload 'morfin.exe')
-    Copy-Item -LiteralPath $launcherExe -Destination (Join-Path $payload 'morfin-launcher.exe')
+    Copy-Item -LiteralPath $exe -Destination (Join-Path $payload 'bin/morfin.exe')
+    Copy-Item -LiteralPath $launcherExe -Destination (Join-Path $payload 'Morfin.exe')
     foreach ($name in $copies.Keys) {
         $source = Join-Path $repo $copies[$name]
         $output = Join-Path $payload $name
@@ -411,18 +359,13 @@ try {
             Copy-Item -LiteralPath $source -Destination $output
         }
     }
-    if ($shaderFiles.Contains("nvidia-od/$shadowName")) {
-        New-Item -ItemType Directory -Path (Join-Path $payload 'shader-replace\nvidia-od') | Out-Null
-    }
     foreach ($name in $shaderFiles.Keys) {
-        Copy-Item -LiteralPath $shaderFiles[$name].FullName -Destination (Join-Path $payload "shader-replace/$name")
+        Copy-Item -LiteralPath $shaderFiles[$name].FullName -Destination (Join-Path $payload "bin/shader-replace/$name")
     }
 
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = Join-Path $stage $zipName
-    $entryNames = @('morfin.exe', 'morfin-launcher.exe') + @($copies.Keys) +
-        @($shaderFiles.Keys | ForEach-Object { "shader-replace/$_" })
     $archive = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Create)
     try {
         foreach ($entryName in $entryNames) {
@@ -440,7 +383,7 @@ try {
         foreach ($entry in $archive.Entries) { $entries[$entry.FullName] = $entry }
         $missing = @($entryNames | Where-Object { -not $entries.ContainsKey($_) })
         if ($missing) { throw "The zip is missing: $($missing -join ', ')." }
-        foreach ($name in @('morfin.exe', 'morfin-launcher.exe')) {
+        foreach ($name in @('bin/morfin.exe', 'Morfin.exe')) {
             $memory = New-Object IO.MemoryStream
             $stream = $entries[$name].Open()
             try { $stream.CopyTo($memory) } finally { $stream.Dispose() }
@@ -457,7 +400,7 @@ try {
     $setup = $null
     if ($makensis) {
         $nsi = Join-Path $PSScriptRoot 'morfin-setup.nsi'
-        $icon = Join-Path $launcherDir 'src-tauri\icons\icon.ico'
+        $icon = Join-Path $launcherDir 'native\Morfin.ico'
         $setup = Join-Path $stage $setupName
         # Derive the uninstaller from the ZIP allowlist. User scripts and
         # custom replacements can share the same directories.
@@ -469,7 +412,7 @@ try {
             'Delete "$INSTDIR\' + $entryName.Replace('/', '\') + '"'
         }
         if ($shaderFiles.Contains("nvidia-od/$shadowName")) {
-            $deletes += 'RMDir "$INSTDIR\shader-replace\nvidia-od"'
+            $deletes += 'RMDir "$INSTDIR\bin\shader-replace\nvidia-od"'
         }
         Set-Content -LiteralPath $uninstallFiles -Value $deletes -Encoding ascii
         Invoke-Build $repo @{} {

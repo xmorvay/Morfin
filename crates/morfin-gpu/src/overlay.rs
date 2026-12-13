@@ -247,8 +247,8 @@ impl Look {
 }
 
 /// Theme palette for all in-game overlays (F9 performance HUD, F10 settings
-/// menu, and pipeline compilation banner). Mirrors the MORFIN launcher's CSS
-/// design tokens (`launcher/src/theme.css`), defaulting to **Morvay** (midnight blue) and overridable via `MORFIN_OVERLAY_THEME`.
+/// menu, and pipeline compilation banner). Defaults to **Morvay** (midnight blue)
+/// and can be overridden via `MORFIN_OVERLAY_THEME`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct OverlayPalette {
     bg: [u8; 3],

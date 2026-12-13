@@ -34,12 +34,10 @@ try {
         'crates/morfin-gpu/d3d12ma/LICENSE.txt', 'crates/morfin-gpu/d3d12ma/NOTICES.txt')) {
         Set-FixtureFile $file 'fixture'
     }
-    $package = 'name = "morfin-launcher"' + "`n" + 'version = "1.2.3"'
-    $lock = 'launcher/src-tauri/Cargo.lock'
-    Set-FixtureFile 'launcher/src-tauri/Cargo.toml' "[package]`n$package"
-    Set-FixtureFile $lock "version = 4`n[[package]]`n$package"
-    Set-FixtureFile 'launcher/package.json' '{"version":"1.2.3"}'
-    Set-FixtureFile 'launcher/src-tauri/tauri.conf.json' '{"version":"1.2.3"}'
+    $manifest = 'launcher/native/CMakeLists.txt'
+    Set-FixtureFile $manifest 'project(MorfinDesktop VERSION 1.2.3 LANGUAGES CXX RC)'
+    foreach ($name in @('settings-example.ini','launcher/native/launcher-config.json','launcher/native/Morvay.json','launcher/native/imgui-LICENSE.txt','launcher/native/json-LICENSE.txt')) { Set-FixtureFile $name 'fixture' }
+    foreach ($asset in @('arrival.wav','hover.wav','select.wav','MonaText.ttf','MonaTitle.ttf','Oswald.ttf','oswald-OFL.txt','monasans-OFL.txt')) { Set-FixtureFile "launcher/native/assets/$asset" 'fixture' }
     Set-FixtureFile 'docs/CHANGELOG.md' "## Unreleased`n## 1.2.3 - Example"
     $linux = @('linux/setup.sh', 'linux/run.sh', 'linux/common.sh', 'linux/README.md')
     foreach ($file in $linux) { Set-FixtureFile $file 'fixture' }
@@ -57,14 +55,13 @@ try {
     Set-FixtureFile 'target/shader-replace/nvidia-od/bbbbbbbbbbbbbbbb.compute.dxil' 'unrelated'
     $id = 'MORFIN-BUILD-ID:aaaaaaaaaaaa-20260101000000;'
     Set-FixtureFile 'target/x86_64-pc-windows-msvc/release/morfin.exe' $id
-    Set-FixtureFile 'target/launcher/release/morfin-launcher.exe' $id
+    Set-FixtureFile 'target/launcher/Release/Morfin.exe' $id
     & git.exe init --quiet $fixture
     if ($LASTEXITCODE) { throw 'Fixture git init failed.' }
     # Ignore only the baseline files and outputs. New inputs must remain visible.
     $baseline = Get-ChildItem -LiteralPath $fixture -Recurse -File |
         ForEach-Object { $_.FullName.Substring($fixture.Length).Replace('\', '/') }
     Set-FixtureFile '.git/info/exclude' (($baseline + '/dist/') -join "`n")
-    foreach ($i in 1..7) { Set-FixtureFile "launcher/src-tauri/icons/icon-$i.png" 'draft' }
     Set-FixtureFile 'dist/MORFIN-Setup.exe' 'old installer'
     Set-FixtureFile 'dist/morfin-win64.zip' 'old zip'
     Set-FixtureFile 'dist/morfin-win64/README.md' 'old folder'
@@ -94,7 +91,7 @@ try {
     }
     & {
         # Dot-source only the fixture copy, in an isolated scope, to exercise
-        # the real environment helper without invoking cargo, pnpm or NSIS.
+        # the real environment helper without invoking cargo, CMake or NSIS.
         . $packager -TargetDir $target -SkipBuild -SkipInstaller
         $key = 'MORFIN_FIXTURE_' + [guid]::NewGuid().ToString('N')
         try {
@@ -125,12 +122,12 @@ try {
     try {
         $scripts = @($archive.Entries.FullName -like 'linux/*')
         if (Compare-Object $linux $scripts) { throw "Unexpected Linux files: $scripts" }
-        $shaders = @($archive.Entries.FullName -like 'shader-replace/*')
-        $expected = @('shader-replace/bbbbbbbbbbbbbbbb.compute.dxil', "shader-replace/$shadow.dxil", $odName)
+        $shaders = @($archive.Entries.FullName -like 'bin/shader-replace/*')
+        $expected = @('bin/shader-replace/bbbbbbbbbbbbbbbb.compute.dxil', "bin/shader-replace/$shadow.dxil", "bin/$odName")
         if (Compare-Object $expected $shaders) {
             throw "Unexpected packaged shaders: $shaders"
         }
-        $reader = [IO.StreamReader]::new($archive.GetEntry($odName).Open())
+        $reader = [IO.StreamReader]::new($archive.GetEntry("bin/$odName").Open())
         try {
             if ($reader.ReadToEnd() -ne ('2' * 32)) { throw 'Wrong Blackwell shader in ZIP.' }
         } finally { $reader.Dispose() }
@@ -147,28 +144,23 @@ try {
     [IO.File]::SetLastWriteTimeUtc($odPath, [DateTime]::UtcNow.AddDays(-1))
     Assert-PackageFailure 'nvidia-od.*incomplete or stale'
     Set-FixtureFile "target/$odName" ('2' * 32)
-    $extra = 'dist/morfin-win64/shader-replace/nvidia-od/bbbbbbbbbbbbbbbb.compute.dxil'
+    $extra = 'dist/morfin-win64/bin/shader-replace/nvidia-od/bbbbbbbbbbbbbbbb.compute.dxil'
     Set-FixtureFile $extra 'user file'
     Assert-PackageFailure 'Move .*nvidia-od.*bbbbbbbbbbbbbbbb'
     Remove-Item -LiteralPath (Join-Path $fixture $extra)
     & $packager -TargetDir $target -SkipBuild -SkipInstaller
 
-    Set-FixtureFile $lock ("[[package]]`n$package" -replace '1\.2\.3', '1.2.4')
-    Assert-PackageFailure 'Versions disagree: .*Cargo\.lock=1\.2\.4'
-    Set-FixtureFile $lock ("[[package]]`n$package" -replace 'morfin-launcher', 'other')
-    Assert-PackageFailure 'Expected one morfin-launcher package'
-    Set-FixtureFile $lock "[[package]]`n$package"
-    Set-FixtureFile 'launcher/package.json' '{}'
+    Set-FixtureFile $manifest 'project(MorfinDesktop VERSION 1.2.4 LANGUAGES CXX RC)'
     Assert-PackageFailure 'Versions disagree'
-    Set-FixtureFile 'launcher/package.json' '{"version":"1.2.3"}'
+    Set-FixtureFile $manifest 'project(MorfinDesktop VERSION 1.2.3 LANGUAGES CXX RC)'
     foreach ($bad in 'missing', "$list];", ($list + '"aaaaaaaaaaaaaaaa.pixel", UNKNOWN];')) {
         Set-FixtureFile $rust $bad
         Assert-PackageFailure 'RETIRED'
     }
     Set-FixtureFile $rust ($list + '"aaaaaaaaaaaaaaaa.pixel"];')
-    Set-FixtureFile 'launcher/src-tauri/icons/icon-8.png' 'unexpected'
-    Assert-PackageFailure '\?\? launcher/src-tauri/icons/icon-8\.png'
-    Remove-Item -LiteralPath (Join-Path $fixture 'launcher/src-tauri/icons/icon-8.png')
+    Set-FixtureFile 'launcher/native/icon-8.png' 'unexpected'
+    Assert-PackageFailure '\?\? launcher/native/icon-8\.png'
+    Remove-Item -LiteralPath (Join-Path $fixture 'launcher/native/icon-8.png')
     Set-FixtureFile 'shaders/replace/local.hlsli' 'untracked'
     Assert-PackageFailure '\?\? shaders/replace/local\.hlsli'
     Set-FixtureFile 'target/shader-replace/bbbbbbbbbbbbbbbb.compute.dxil' ('1' * 32)

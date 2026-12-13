@@ -7,6 +7,14 @@ Morfin is independently maintained. Changes from upstream are reviewed and porte
 - **Radio integration** — adapted from [fxceless/bbc-mods](https://github.com/fxceless/bbc-mods/tree/bb8d1a4a60ab6babcc72fe759110e43e4cb70560) under GPL-3.0-or-later.
 - **Turkish dictionaries** — [emretascii/gta6-tr-yama](https://github.com/emretascii/gta6-tr-yama/tree/500850c5b3d6972347fb7db2353d6244acf27fb3), distributed under the [MIT license](../subtitles/native/LICENSE).
 
+## Native launcher
+
+The Windows launcher uses [Dear ImGui](../launcher/native/imgui-LICENSE.txt) and [JSON for Modern C++](../launcher/native/json-LICENSE.txt) under the MIT license
+
+[Mona Sans](../launcher/native/assets/monasans-OFL.txt) and [Oswald](../launcher/native/assets/oswald-OFL.txt) use the SIL Open Font License
+
+The opening sequence uses visual and audio material from the supplied Saturn UI showcase
+
 ## Upstream notices
 
 The following credits are preserved from the Vodka README.

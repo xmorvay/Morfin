@@ -98,7 +98,7 @@ Extract the [Windows x64 package](https://github.com/xmorvay/Morfin/releases/lat
 
 Open **Morfin.exe** and select the folder containing your copy of build **1.0.2.1**
 
-Install any missing components listed by the launcher and choose **Play**
+Use [get-runtimes.ps1](scripts/get-runtimes.ps1) in **bin/scripts** to install missing graphics runtimes before choosing **Play**
 
 Press **F10** to adjust the [default 1080p profile](settings-example.ini) during play
 
@@ -108,7 +108,7 @@ Press **F10** to adjust the [default 1080p profile](settings-example.ini) during
 
 **Runtime** &nbsp; Rust and Visual Studio Build Tools with the C++ workload<br>
 **Graphics** &nbsp; Windows SDK and the x64 DirectX Shader Compiler<br>
-**[Launcher](launcher)** &nbsp; Node.js 24 with pnpm and WebView2
+**[Launcher](launcher/native)** &nbsp; CMake 3.24 or newer with MSVC and the Windows SDK
 
 Run **.\build.ps1** in PowerShell from the repository root
 

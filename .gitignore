@@ -1,11 +1,6 @@
 /target/
 /dist/
 /Run-Bench.ps1
-node_modules/
-/apps/launcher/src-tauri/target/
-/apps/launcher/dist/
-/launcher/src-tauri/target/
-/launcher/dist/
 
 *.log
 *.part
@@ -46,4 +41,3 @@ node_modules/
 /launcher-config.json
 /morfin-portable.txt
 /bindings.ini
-/launcher/src-tauri/icons/icon.ico

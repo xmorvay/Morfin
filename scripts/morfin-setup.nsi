@@ -3,7 +3,7 @@
 ;   /DVERSION=x.y.z /DPAYLOAD=<staged-morfin-win64-dir> /DICON=<icon.ico> /DOUTFILE=<MORFIN-Setup.exe>
 ;
 ; Installs into %LOCALAPPDATA%\MORFIN (no admin / UAC required) so MORFIN's
-; built-in self-updater can update morfin-launcher.exe and morfin.exe in place.
+; built-in self-updater can update Morfin.exe and morfin.exe in place.
 
 Unicode True
 
@@ -42,7 +42,7 @@ ShowUnInstDetails show
 !define MUI_UNICON "${ICON}"
 !define MUI_WELCOMEPAGE_TITLE "Install ${APP_NAME} ${VERSION}"
 !define MUI_WELCOMEPAGE_TEXT "This wizard installs ${APP_NAME} and its launcher into your user folder (no administrator rights needed).$\r$\n$\r$\nAfter installation, launch ${APP_NAME} from your Desktop or Start Menu shortcut to set up your files and start playing."
-!define MUI_FINISHPAGE_RUN "$INSTDIR\morfin-launcher.exe"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\Morfin.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Launch ${APP_NAME}"
 !define MUI_FINISHPAGE_NOAUTOCLOSE
 
@@ -78,7 +78,7 @@ Section "Install" SecInstall
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "${APP_NAME}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "${PUBLISHER}"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\morfin-launcher.exe,0"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\Morfin.exe,0"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
@@ -88,9 +88,9 @@ Section "Install" SecInstall
 
   ; Start Menu and Desktop shortcuts (WorkingDirectory = $INSTDIR)
   CreateDirectory "$SMPROGRAMS\${APP_NAME}"
-  CreateShortCut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\morfin-launcher.exe" "" "$INSTDIR\morfin-launcher.exe" 0
+  CreateShortCut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\Morfin.exe" "" "$INSTDIR\Morfin.exe" 0
   CreateShortCut "$SMPROGRAMS\${APP_NAME}\Uninstall ${APP_NAME}.lnk" "$INSTDIR\Uninstall.exe"
-  CreateShortCut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\morfin-launcher.exe" "" "$INSTDIR\morfin-launcher.exe" 0
+  CreateShortCut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\Morfin.exe" "" "$INSTDIR\Morfin.exe" 0
 SectionEnd
 
 Section "Uninstall"
@@ -103,7 +103,12 @@ Section "Uninstall"
   ; Remove only files/folders installed by MORFIN (preserve user files if any)
   !include "${UNINSTALL_FILES}"
   Delete "$INSTDIR\Uninstall.exe"
-  RMDir "$INSTDIR\shader-replace"
+  RMDir "$INSTDIR\bin\shader-replace"
+  RMDir "$INSTDIR\bin\defaults"
+  RMDir "$INSTDIR\bin\skin"
+  RMDir "$INSTDIR\bin\scripts"
+  RMDir "$INSTDIR\bin"
+  RMDir "$INSTDIR\subtitles\native"
   RMDir "$INSTDIR\scripts"
   RMDir "$INSTDIR\linux"
   RMDir "$INSTDIR\licenses"

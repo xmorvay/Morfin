@@ -1,5 +1,0 @@
-/dist/
-/node_modules/
-/.pnpm-store/
-/src-tauri/target/
-/src-tauri/gen/
