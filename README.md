@@ -120,4 +120,6 @@ Use the **Destination** parameter to choose another folder
 
 [Release notes](CHANGELOG.md) &middot; [Development checks](scripts/check.ps1) &middot; [GNU GPL v3.0 or later](LICENSE) &middot; [Credits](CREDITS.md)
 
+<br>
+
 <p align="center"><em>Thanks to Sam Altman</em></p>
