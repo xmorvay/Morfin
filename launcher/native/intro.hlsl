@@ -420,11 +420,24 @@ cbuffer Liquid : register(b1) {
     float4 drops[48];
 }
 
-// Smooth distance union. The core recedes as surface tension gives way
-// to the two loops. No second silhouette is composited over the drops.
+// A pair of narrow streams traces the future crossing. Their width grows
+// with the incoming droplets, leaving both openings clear of the liquid.
 float liquidSurface(float2 p, float t, out float speed) {
-    float core = smoothstep(1.55, 1.99, t) * (1 - smoothstep(2.67, 3.06, t));
-    float d = length(p) + .025 - .124 * core;
+    float gather = smoothstep(1.48, 2.51, t);
+    float settle = smoothstep(2.19, 3.18, t);
+    float angle = -.53 + .84 * gather;
+    float2 q = mul(float2x2(cos(angle), -sin(angle), sin(angle), cos(angle)),
+                   p + float2(.0048, .0092) * settle);
+    float width = .315 - .169 * gather + .021 * settle;
+    float span = .115 + .037 * settle;
+    float x = q.x / width;
+    float gap = .018 * (1 - settle);
+    float f = q.y * q.y - span * span * (1 - x * x) * (x * x + gap);
+    float slope = 2 * span * span * x * (2 * x * x + gap - 1) / width;
+    float contour = abs(f) / max(.03, length(float2(slope, 2 * q.y)));
+    float trace = smoothstep(1.33, 2.26, t);
+    float d = contour - .011 * trace + .012 * (1 - trace);
+    d += .055 * smoothstep(2.59, 3.03, t);
     speed = 0;
     [loop] for (int i = 0; i < 48; ++i) {
         float4 drop = drops[i];
@@ -450,13 +463,11 @@ float shadeLiquid(float2 p, float2 m, float t, float back) {
     float speed;
     float d = liquidSurface(m, t, speed);
     float2 gradient = float2(ddx(d), ddy(d)) * height;
-    float joined = smoothstep(1.97, 2.36, t) * (1 - smoothstep(2.54, 2.99, t));
-    gradient = lerp(gradient, m * 7.4, joined * (1 - smoothstep(.10, .14, length(m))));
     float blur = .00115 + .00085 * saturate(speed * .55);
     float edge = exp(-abs(d) / blur);
     if (d > .028)
         return edge;
-    float depth = saturate(-d / lerp(.041, .11, joined));
+    float depth = saturate(-d / .036);
     float3 normal = normalize(float3(gradient, .19 + 2.1 * depth));
     float3 incident = float3(0, 0, -1);
     float3 transmitted = refract(incident, normal, 1 / 1.333);
@@ -499,11 +510,11 @@ float3 opening(float2 p, float t) {
     float2 current = p * (1 + .22 * (1 - settle));
     float2 m = current * float2(.83, 1.08);
     float wet = 1 - smoothstep(3.25, 4.05, t);
-    float polish = smoothstep(3.04, 3.60, t);
+    float polish = smoothstep(2.88, 3.53, t);
     if (t < 3.60) {
         float2 ripple = float2(field(p * 8 + t * 1.8), field(p * 9 - t * 1.5)) - .5;
         m += (1 - polish) * .024 * ripple;
-        light += smoothstep(.98, 1.49, t) * (1 - polish) * shadeLiquid(p, m, t, back);
+        light += smoothstep(1.36, 2.23, t) * (1 - polish) * shadeLiquid(p, m, t, back);
     }
     if (t > 2.35 && t < 3.95) {
         float fade = smoothstep(2.35, 2.78, t) * (1 - smoothstep(3.26, 3.95, t));

@@ -56,16 +56,21 @@ class LiquidMark {
             float radius = .51f + .63f * random();
             Vec start = dir * radius + normal * ((random() - .5f) * .4f);
             start.y += .56f * start.x;
-            drops[i] = {start, normal * (.26f + .4f * random()), dir, 1.13f + .71f * random(),
+            drops[i] = {start, normal * (.26f + .4f * random()), dir, 1.17f + .74f * random(),
                         .003f + .011f * random()};
         }
     }
 
     static Vec destination(Vec dir, float t) {
-        float k = ease(2.35f, 3.12f, t);
-        float x = dir.x * (.069f + .098f * k);
-        float y = dir.y * std::sqrt((1 - k) * .0058f + k * .152f * .152f * dir.x * dir.x);
-        float a = .31f * k;
+        // Follow the wind in two stretched folds, then tighten the crossing.
+        // Each particle retains its place along the final ribbon.
+        float gather = ease(1.48f, 2.51f, t);
+        float settle = ease(2.19f, 3.18f, t);
+        float x = dir.x * (.315f - .169f * gather + .021f * settle);
+        float span = .115f + .037f * settle;
+        float y = dir.y * span * std::sqrt(dir.x * dir.x + .018f * (1 - settle));
+        float a = -.53f + .84f * gather;
+        float k = settle;
         return {x * std::cos(a) + y * std::sin(a) - .0048f * k,
                 y * std::cos(a) - x * std::sin(a) - .0092f * k};
     }
@@ -130,8 +135,8 @@ class LiquidMark {
             const auto& d = drops[i];
             float age = seconds - d.delay;
             float r = d.size * ease(0, .25f, age);
-            float joined = ease(.47f, .84f, age);
-            float thickness = .059f - .037f * ease(2.39f, 3.22f, seconds);
+            float joined = ease(.45f, .76f, age);
+            float thickness = .017f + .005f * ease(2.45f, 3.16f, seconds);
             r += (thickness - r) * joined;
             frame[i] = {d.p.x, d.p.y, r, d.velocity.length()};
         }
