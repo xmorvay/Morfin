@@ -108,15 +108,21 @@ fn gain(radio: u32, master: u32, db: f32) -> f32 {
         return 1.;
     }
     // Ease middle slider positions. Keep explicit mutes and the original session ceiling.
-    let level = ((radio * master) as f32 * 0.01).powf(0.72);
-    // Compress mild ducking but retain full scene fades below -18 dB.
+    let level = ((radio * master) as f32 * 0.01).powf(0.60);
+    // Keep short dips subtle and converge to the original fade at -48 dB.
     let db = db.clamp(-96., 0.);
-    let duck = db.max(-18.) * 0.65 + (db + 18.).min(0.) * 1.08;
+    let duck = if db >= -18. {
+        db * 0.35
+    } else if db > -48. {
+        -6.3 + (db + 18.) * 1.39
+    } else {
+        db
+    };
     level * 10f32.powf(duck / 20.)
 }
 fn envelope(old: f32, target: f32, seconds: f32, in_vehicle: bool) -> f32 {
     let tau = if target < old {
-        0.075
+        if target < 0.05 { 0.075 } else { 0.16 }
     } else if in_vehicle {
         0.38
     } else {
@@ -303,11 +309,25 @@ impl SessionMix {
 fn attenuation_only() {
     assert_eq!(gain(10, 10, 12.), 1.);
     assert_eq!(gain(0, 10, 0.), 0.);
-    assert!((0.32..0.34).contains(&gain(5, 8, -6.)));
+    assert!((0.44..0.47).contains(&gain(5, 8, -6.)));
     assert_eq!(gain(10, 0, -3.), 0.);
     assert!(gain(10, 10, -96.) < 0.0001);
     assert_eq!(envelope(0.8, 0., 0.06, true), 0.);
     let car = envelope(0.2, 1., 0.06, true);
     assert!(car > 0.2 && car < envelope(0.2, 1., 0.06, false));
     assert!((envelope(car, 1., 0.06, true) - envelope(0.2, 1., 0.12, true)).abs() < 0.0001);
+}
+
+#[test]
+fn music_stays_even_through_short_dips() {
+    assert!(gain(10, 10, -6.) > 0.78);
+    assert!(gain(10, 10, -48.) < 0.004);
+    let mut previous = 1.;
+    for step in 0..=960 {
+        let level = gain(10, 10, -(step as f32) / 10.);
+        assert!(level <= previous && level >= 0.);
+        previous = level;
+    }
+    assert!(envelope(1., 0.7, 0.06, false) > 0.90);
+    assert!(envelope(1., 0.01, 0.06, true) < 0.5);
 }
