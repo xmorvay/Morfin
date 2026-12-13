@@ -65,10 +65,14 @@ class LiquidMark {
         // Follow the wind in two stretched folds, then tighten the crossing.
         // Each particle retains its place along the final ribbon.
         // Lead the spring response by the time needed to reach the moving surface.
-        float gather = ease(1.59f, 2.76f, t + .105f);
+        float gather = ease(1.51f, 2.45f, t + .105f);
         float k = ease(1.89f, 2.92f, t + .105f);
-        float x = dir.x * (.59f - .423f * gather) - .135f * (1 - gather);
-        float y = dir.y * (.087f * (1 - k) + .152f * std::abs(dir.x) * k);
+        float pinch = ease(2.34f, 2.92f, t + .105f);
+        float reach = .59f - .456f * gather + .033f * ease(2.39f, 2.92f, t + .105f);
+        float x = dir.x * reach - .135f * (1 - gather);
+        float radius = .155f + .024f * ease(1.78f, 2.32f, t + .105f);
+        float y = dir.y *
+                  std::sqrt((1 - pinch) * radius * radius + pinch * .152f * .152f * dir.x * dir.x);
         float a = -.68f + .99f * gather;
         return {x * std::cos(a) + y * std::sin(a) - .0048f * k,
                 y * std::cos(a) - x * std::sin(a) - .0092f * k};
