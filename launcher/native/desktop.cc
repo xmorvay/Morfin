@@ -242,6 +242,7 @@ static void at(float x,float y){ui::SetCursorScreenPos(pt(x,y));}
 static void box(float x,float y,float w,float h,ImU32 c,float r=0){
     ui::GetWindowDrawList()->AddRectFilled(pt(x,y),pt(x+w,y+h),c,r*scale);
 }
+static ImFont* introFont=nullptr;
 static void text(float x,float y,const string& s,ImU32 c=ink,ImFont* font=nullptr,float size=16){
     ui::GetWindowDrawList()->AddText(font?font:bodyFont,roundf((size+1)*scale),{roundf(pt(x,y).x),roundf(pt(x,y).y)},c,s.c_str());
 }
@@ -600,11 +601,13 @@ void setup(float dpi) {
     io.Fonts->TexMinWidth=2048;
     io.Fonts->TexMinHeight=2048;
     io.Fonts->TexDesiredFormat=ImTextureFormat_RGBA32;
+    introFont=load("segoeuil.ttf",34);
     bodyFont=load("MonaText.ttf",18);
     if(!bodyFont) bodyFont=load("segoeui.ttf",19);
     if(!bodyFont) bodyFont=io.Fonts->AddFontDefault();
 
 
+    if(!introFont) introFont=bodyFont;
     bold=load("MonaTitle.ttf",18);
     if(!bold) bold=load("seguisb.ttf",19);
     if(!bold) bold=bodyFont;
@@ -647,15 +650,19 @@ void introLabels(){
         run("github.com/xmorvay/Morfin",bodyFont,15,1,505,2.91f,.014f);
         return;
     }
-    float dt=introTime-6.12f;
-    alpha=.235f*fade(dt/.49f)*(1-fade((introTime-10.04f)/.4f));
-    run("Loading...",bodyFont,16,.22f,423,6.12f,0);
+    const float dt=introTime-6.12f;
+    alpha=(.085f+.51f*fade((dt-1.43f)/3.1f))*(1-fade((introTime-10.47f)/.57f));
+    run("MORFIN",introFont,43,12,407,6.26f,.055f);
+    alpha=.275f*fade(dt/.29f)*(1-fade((introTime-10.22f)/.34f));
+    run("Preparing environment...",bodyFont,16,.29f,517,6.12f,0);
+    // Stagger entry and exit. Each dot coasts across the top of its orbit.
     for(int i=0;i<5;i++){
-        float phase=(dt-.147f*i)*2.62f;
-        float angle=phase-.24f*sinf(phase)+1.57f;
-        ImVec2 at(center+17*scale*cosf(angle),originPx.y+(487+17*sinf(angle))*scale);
-        float radius=(2.05f-i*.13f)*scale;
-        int opacity=int(255*alpha*2.62f*(1-.065f*i));
+        float age=dt-.134f*i;
+        float phase=age*3.76f;
+        float angle=phase+.64f*sinf(phase)+1.57f;
+        ImVec2 at(center+17*scale*cosf(angle),originPx.y+(592+17*sinf(angle))*scale);
+        float radius=(1.98f-i*.07f)*scale;
+        int opacity=int(139*fade(age/.16f)*(1-fade((age-3.49f)/.25f)));
         draw->AddCircleFilled(at,radius*1.6f,IM_COL32(238,238,238,opacity/5));
         draw->AddCircleFilled(at,radius,IM_COL32(248,248,248,opacity));
     }

@@ -136,7 +136,7 @@ float beads(float2 p,float t,float layer){
         float flash=exp(-dot(spot,spot)*51)*(.5+.5*sin(seed*87+dt*15));
         float intensity=(.32+.55*spec)*rim+1.14*flash+.13*exp(-abs(r-.63)*15)*spec;
         intensity*=lerp(1,distortion*distortion*1.28,liquid);
-        intensity-=.04*saturate(1-r);
+        intensity+=.075*saturate(1-r);
         light+=intensity*visible*(.33+.61*seed)*(1-smoothstep(1.02,1.58,radius));
     }
     return light;
@@ -281,10 +281,10 @@ float wind(float2 p,float t){
     float outer=exp(-abs(edge)*44);
     float center=exp(-abs(uv.y-.7*bend)*58);
     float lengthMask=smoothstep(-.84,-.26,q.x)*(1-smoothstep(.03,.46,q.x));
-    float wake=lengthMask*(.155*outer+.18*center)*(.47+.65*flow);
+    float wake=lengthMask*(.077*outer+.098*center)*(.47+.65*flow);
     float2 grains=float2(uv.x*149,uv.y*352);
     float sparks=pow(noise(grains),13)*(.4+.6*flow);
-    wake+=.69*sparks*exp(-abs(uv.y)*2.7);
+    wake+=.24*sparks*exp(-abs(uv.y)*2.7);
     return sweep*(rush*falloff+.13*head*flow)+wake*smoothstep(.97,1.37,t)*(1-smoothstep(1.87,2.47,t));
 }
 // A smooth union forms a liquid bridge only where two surfaces touch.
@@ -302,9 +302,13 @@ float pool(float2 p,float t){
     q.x+=.046*gap;
     float ripple=sin(23*q.x-8*t)*sin(15*q.y+5*t);
     q.y+=gap*(.014*ripple+.009*sin(31*q.x+7*t));
-    float2 shape=float2(1.12+2.32*gap,.85-.39*gap);
-    float2 top=(q-float2(-.068,-.082)*gap)/shape;
-    float2 bottom=(q-float2(.008,.084)*gap)/shape;
+    // Inflate two short lenses before the wake stretches them.
+    float stretch=smoothstep(1.19,1.91,t)*gap;
+    float2 shape=float2(1.08+2.01*stretch,.89-.34*stretch);
+    float swell=.72+.28*smoothstep(1.06,1.58,t);
+    shape*=swell;
+    float2 top=(q-float2(-.088,-.105)*gap)/shape;
+    float2 bottom=(q-float2(.052,.105)*gap)/shape;
     float d=mergeDrops(length(top)-.118,length(bottom)-.128,.012+.024*gather);
     return d+.006*ripple+.006*(noise(q*25+t*2)-.5);
 }
@@ -322,7 +326,13 @@ float lensDrop(float2 p,float age,float2 center,float2 velocity,float2 radius,fl
     float shine=exp(-length(q-float2(.22,-.13))*17);
     float innerArc=exp(-abs(d+.16+.09*sin(a*3+age*16))*17);
     shine+=.56*innerArc*pow(saturate(cos(a+phase+age*7)),6);
-    return (rim*(.18+1.83*arc)+shine-.051*(1-smoothstep(-.18,.0,d)))*focus;
+    // Transmit the scene through the film and gather light on its lower lip.
+    float film=1-smoothstep(-.13,.03,d);
+    float2 spot=(q-float2(.14*sin(phase+age*5),.55))*float2(3,4);
+    float caustic=exp(-dot(spot,spot));
+    float lip=exp(-abs(d+.23)*8)*smoothstep(.36,.85,q.y);
+    return focus*(rim*(.075+1.22*arc)+.36*shine+
+                  film*(.089+.061*length(q)+.42*caustic+.31*lip));
 }
 float spray(float2 p,float t){
     float s=smoothstep(1.5,1.58,t)*lensDrop(p,t-1.618,float2(-.74,.092),float2(-1.22,.7),float2(.083,.085),.9);
@@ -368,14 +378,14 @@ float4 ps(float4 pos:SV_Position):SV_Target {
         space+=wind(p,t);
         space+=.84*spray(p,t);
     }
-    if(t<1.15)return float4(space.xxx,1);
+    if(t<1.07)return float4(space.xxx,1);
     if(t>=5.98){
         float glow=smoothstep(6.05,10.42,t)*(1-smoothstep(10.47,11.04,t));
-        float2 mark=(p+float2(0,.070))*float2(.98,1.38);
+        float2 mark=(p+float2(0,.078))*float2(.98,1.38);
         return float4(ribbon(mark,1.3+.23*t,1.1/height,0,.39*glow),1-smoothstep(10.79,11.22,t));
     }
     if(t>4.22) return float4(ribbon(p*float2(.83,1.08),1.48+1.74*(t-3),1/height,0,.93)*(1-smoothstep(5.32,5.96,t)),1);
-    float lift=smoothstep(1.08,1.65,t);
+    float lift=smoothstep(1.07,1.43,t);
     float wet=1-smoothstep(3.21,3.75,t);
     float2 v=float2(p.x+.25,p.y-.17*p.x);
     float cloud=field(v*4-t*.1);
@@ -424,7 +434,7 @@ float4 ps(float4 pos:SV_Position):SV_Target {
     float neck=1.0-pinch*pinch*exp(-oval.x*oval.x*7);
     float d=length(float2(oval.x,oval.y/max(.08,neck)))-1+wobble;
     // Keep the same refractive boundary as the joined sphere flattens.
-    float flatten=smoothstep(2.04,2.65,t);
+    float flatten=smoothstep(2.15,2.68,t);
     float liquidDistance=pool(p,t);
     d=lerp(liquidDistance/.131,d,flatten);
     float focus=smoothstep(2.01,2.59,t);
@@ -434,7 +444,7 @@ float4 ps(float4 pos:SV_Position):SV_Target {
     float reflection=exp(-abs(d+.105)*34)*pow(causticLight,3);
     float hazeEdge=exp(-abs(d)*2.4);
     float speckle=noise(p*float2(87,134)+t*3);
-    float rim=(.14+.22*focus)*surface+.27*focus*reflection+.024*hazeEdge;
+    float rim=(.195+.195*focus)*surface+.27*focus*reflection+.024*hazeEdge;
     // Grazing arcs travel over the joined drop while the liquid settles.
     float waveFront=d+.26+.066*sin(arc*3+9*t);
     float glint=pow(saturate(.5+.5*cos(2*arc-7*t)),4);
@@ -445,8 +455,8 @@ float4 ps(float4 pos:SV_Position):SV_Target {
     rim*=lerp(1,.12+1.65*arcs,split);
     c+=lift*(1-flatten)*rim;
 
-    float wetEdge=exp(-abs(d)*69)+.73*exp(-abs(d+.091)*48);
-    float groove=oval.y+.14*sin(4*oval.x+5*t)-.075+.23*split*sin(oval.x*3.3);
+    float wetEdge=exp(-abs(d)*50)+.83*exp(-abs(d+.091)*42);
+    float groove=oval.y+.075*sin(4*oval.x+5*t)-.055+.14*split*sin(oval.x*3.3);
     float inner=length(float2(oval.x*1.28,groove*(3.12-1.03*fold)))-.94;
     float filaments=1.53*exp(-abs(inner)*27)+.88*exp(-abs(inner+.115)*36);
     filaments+=fold*.48*exp(-abs(inner+.26+.08*sin(10*oval.x+t*7))*27);
@@ -459,7 +469,9 @@ float4 ps(float4 pos:SV_Position):SV_Target {
     float reflections=exp(-abs(inner+.35+.052*sin(20*polar+7*t))*17);
     float caustics=(wetEdge*lerp(1,arcs,split)+filaments+.68*meniscus*fold+.57*foam)*sprayLight;
     caustics+=.48*reflections*fold*(1-pinch);
-    c*=1-.26*lift*(1-form)*(1-smoothstep(-.18,.12,d));
+    float film=1-smoothstep(-.18,.12,d);
+    float transmitted=.042+.065*exp(-abs(d+.26)*4)*(.45+.55*causticLight);
+    c+=lift*(1-form)*film*transmitted;
     c+=flatten*(1-form)*(.69*caustics*(.73+.61*noise(local*275+t*4))+.055*exp(-abs(d)*5));
     c+=ribbon(m,1.48+1.74*(t-3),1/height,wet,form*(.93+.025*wet));
     if(t>2.37 && t<3.92){
@@ -469,7 +481,7 @@ float4 ps(float4 pos:SV_Position):SV_Target {
         float lr=length(lens);
         float2 glint=lens-float2(.23,-.19);
         c+=smoothstep(2.71,2.94,t)*(1-smoothstep(3.09,3.24,t))*
-            (.58*exp(-abs(lr-.89)*12)+.91*exp(-dot(glint,glint)*17)+.12*exp(-lr)-.21*saturate(1-lr));
+            (.58*exp(-abs(lr-.89)*12)+.91*exp(-dot(glint,glint)*17)+.12*exp(-lr)+.07*saturate(1-lr));
         trail.x+=.014*sin(p.y*10+t*3)*(1-smoothstep(2.65,3.13,t));
         float b=t-.52;
         float clearText=smoothstep(.017,.055,length(float2(max(abs(p.x)-.15,0),p.y-.193)));
