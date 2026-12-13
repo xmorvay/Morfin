@@ -1,12 +1,43 @@
 #pragma once
 #include <d3dcompiler.h>
 #include <cstring>
+#include "liquid.hh"
 
 struct IntroPass {
     Microsoft::WRL::ComPtr<ID3D12RootSignature> signature;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> pipeline;
 
-    void setup(ID3D12Device* device) {
+    LiquidMark simulation;
+    Microsoft::WRL::ComPtr<ID3D12Resource> frames;
+    unsigned char* mapped = nullptr;
+    D3D12_GPU_VIRTUAL_ADDRESS address{};
+    static constexpr size_t stride = (sizeof(LiquidMark::Frame) + 255) & ~size_t(255);
+
+    // Each slot belongs to the frame whose fence the host just waited for.
+    void advance(float seconds, UINT slot) {
+        if (seconds < 0 || seconds > 4)
+            return;
+        auto samples = simulation.sample(seconds);
+        memcpy(mapped + stride * slot, samples.data(), sizeof(samples));
+        address = frames->GetGPUVirtualAddress() + stride * slot;
+    }
+
+    void setup(ID3D12Device* device, UINT frameCount) {
+        D3D12_HEAP_PROPERTIES heap{};
+        heap.Type = D3D12_HEAP_TYPE_UPLOAD;
+        D3D12_RESOURCE_DESC buffer{};
+        buffer.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+        buffer.Width = stride * frameCount;
+        buffer.Height = buffer.DepthOrArraySize = buffer.MipLevels = buffer.SampleDesc.Count = 1;
+        buffer.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+        D3D12_RANGE empty{};
+        if (FAILED(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &buffer,
+                                                   D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
+                                                   IID_PPV_ARGS(&frames))) ||
+            FAILED(frames->Map(0, &empty, reinterpret_cast<void**>(&mapped))))
+            throw std::runtime_error("Cannot allocate liquid frames");
+        address = frames->GetGPUVirtualAddress();
+
 #include "intro_source.inc"
 
         using Microsoft::WRL::ComPtr;
@@ -22,7 +53,11 @@ struct IntroPass {
         D3D12_ROOT_PARAMETER constants{};
         constants.ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
         constants.Constants = {0, 0, 3};
-        D3D12_ROOT_SIGNATURE_DESC desc{1, &constants};
+        D3D12_ROOT_PARAMETER params[] = {constants, {}};
+        params[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+        params[1].Descriptor = {1, 0};
+        params[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+        D3D12_ROOT_SIGNATURE_DESC desc{2, params};
         if (FAILED(
                 D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &blob, &errors)) ||
             FAILED(device->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(),
@@ -68,6 +103,7 @@ struct IntroPass {
         list->SetPipelineState(pipeline.Get());
         list->SetGraphicsRootSignature(signature.Get());
         float args[] = {t, w, h};
+        list->SetGraphicsRootConstantBufferView(1, address);
         list->SetGraphicsRoot32BitConstants(0, 3, args, 0);
         list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         list->DrawInstanced(3, 1, 0, 0);

@@ -218,7 +218,7 @@ static int run(bool check, bool play) {
     if (!CreateDeviceD3D(hwnd))
         throw std::runtime_error("DirectX 12 initialization failed");
     IntroPass opening;
-    opening.setup(g_pd3dDevice);
+    opening.setup(g_pd3dDevice, APP_NUM_FRAMES_IN_FLIGHT);
     backdropPass = &opening;
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -335,6 +335,7 @@ static int run(bool check, bool play) {
             desktop(hwnd, check ? page++ : -1);
         if (check && page == (movie ? 1080 : bench ? 361 : logo ? 60 : 42))
             done = true;
+        opening.advance(introTime, UINT(frameCtx - g_frameContext));
         if (introTime >= 0 || logo) {
             auto d = ImGui::GetForegroundDrawList();
             d->AddCallback(
@@ -456,6 +457,8 @@ static int run(bool check, bool play) {
         CloseHandle(timer);
     stopPresence();
     closeAudio();
+    opening.frames->Unmap(0, nullptr);
+    opening.frames.Reset();
     opening.pipeline.Reset();
     opening.signature.Reset();
     ImGui_ImplDX12_Shutdown();
