@@ -114,6 +114,40 @@ float beads(float2 p,float t,float layer){
     float intensity=(.15+.44*glint)*rim+.08*highlight;
     return intensity*visible*(.32+.68*seed)*(1-smoothstep(.99,1.54,radius));
 }
+// Project fixed angular lanes through an expanding logarithmic star field.
+// The integer number of lanes makes the seam wrap at the negative X axis.
+float dust(float2 p,float travel,float speed,float lanes,float seed,float pixel){
+    float r=max(length(p),pixel);
+    float angle=frac(atan2(p.y,p.x)/6.2831853+.5);
+    float lane=angle*lanes;
+    float q=log(r)*5-travel*5+seed;
+    q+=hash(float2(floor(lane),seed))*11;
+    float2 id=float2(floor(lane),floor(q));
+    float k=hash(id+seed);
+    float span=min(.38,.012+.082*speed);
+    float transverse=abs(frac(lane)-(.24+.52*hash(id+4.7)))*r*6.2831853/lanes;
+    float longitudinal=(frac(q)-.5)*r*.2;
+    float size=pixel*.62+.00077*k*k;
+    float len=span*r*.2+size;
+    float shape=exp2(-2.2*pow(transverse/size,2)-2.1*pow(abs(longitudinal)/len,2));
+    return shape*(.08+.89*pow(k,5))*smoothstep(.045,.27,r);
+}
+float sky(float2 p,float t){
+    float r=length(p);
+    float travel=2.1*(1-exp(-1.85*t))+.065*t;
+    float speed=3.885*exp(-1.85*t)+.065;
+    float stars=dust(p,travel,speed,174,2,1/height)
+               +dust(p,travel*.71,speed*.71,281,13,1/height)*.65
+               +dust(p,travel*.39,speed*.39,377,23,1/height)*.46;
+    float2 uv=p*(1+.65*exp(-t*2));
+    float2 f=float2(uv.x,uv.y+.32*uv.x);
+    float cloud=field(f*float2(3,6)+float2(.16*t,7));
+    float wisps=field(f*8+cloud*2-.09*t);
+    float band=exp(-abs(f.y+.32*(cloud-.5)-.08*sin(6*f.x))*7);
+    float mist=band*(.028+.61*pow(saturate(wisps*cloud*2),4));
+    float flash=.48*exp(-t*3.4-r*3.7);
+    return (mist+stars+flash)*smoothstep(0,.2,t)*(1-smoothstep(1.35,3.46,t));
+}
 float4 ps(float4 pos:SV_Position):SV_Target {
     float2 p=(pos.xy-.5*float2(width,height))/min(height,width*700/1201);
     if(time>=100){
@@ -129,34 +163,38 @@ float4 ps(float4 pos:SV_Position):SV_Target {
         return float4(ribbon(p*.5,phase,.5/height,0,1),1);
     }
     float t=time;
-    if(t<2.14) return 0;
+    float space=0;
+    if(t<3.46) space=sky(p,t);
+    if(t<1.36)return float4(space.xxx,1);
     if(t>=5.98){
         float glow=smoothstep(6.1,10.62,t)*(1-smoothstep(10.47,11.04,t));
         float2 mark=(p+float2(0,.092))*float2(.95,1.29);
         return float4(ribbon(mark,1.3+.23*t,1.1/height,0,.39*glow),1-smoothstep(10.79,11.22,t));
     }
-    float lift=smoothstep(2.14,2.42,t);
+    float lift=smoothstep(1.89,2.39,t);
     float wet=1-smoothstep(2.65,3.37,t);
-    float2 skew=float2(p.x,p.y+.33*p.x);
-    float mask=1-smoothstep(.93,1.27,length(skew/float2(.252,.13)));
-    mask=max(mask,1-smoothstep(.93,1.17,length(p/float2(.178,.155))));
-    mask=max(mask,smoothstep(2.5,2.82,t)*(1-smoothstep(.14,.29,length(p*float2(.72,.91)))));
-    mask=max(mask,smoothstep(2.64,2.95,t)*(1-smoothstep(.023,.144,length(float2(max(abs(p.x)-.115,0),p.y-.193)))));
-    float alpha=max(mask*lift,smoothstep(3.47,4.07,t));
+    float sweep=smoothstep(1.36,2.51,t);
+    float2 q=float2(p.x,p.y+.28*p.x);
+    float offset=q.y+.067*sin(q.x*5+t*3)+.09*(field(q*5-t*.46)-.5);
+    float wave=offset-.33*(1-sweep);
+    float caustic=(exp(-abs(wave)*87)+.15*exp(-abs(wave)*11))
+                   *exp(-abs(q.x+.83-1.32*sweep)*5);
+    space+=caustic*.67*sweep*(1-smoothstep(2.05,2.5,t));
     float2 v=float2(p.x+.18,p.y-p.x*.21);
     float cloud=field(v*4-t*.1);
     float haze=exp(-dot(v*float2(1.32,4.9),v*float2(1.32,4.9)));
     float base=(.054+haze*(.135+.16*cloud))*(1-smoothstep(3.25,4.22,t));
     float captionHaze=exp(-dot(float2(p.x*3.5,(p.y-.19)*10),float2(p.x*3.5,(p.y-.19)*10)));
     base+=.071*captionHaze*smoothstep(2.66,3.15,t)*(1-smoothstep(3.31,3.99,t));
-    float3 c=float3(.95,.98,1)*base;
+    float3 c=space+base*smoothstep(1.36,2.7,t);
     float2 m=p*float2(.83,1.08);
     float2 waves=float2(field(p*7+t*1.2),field(p*8-t*1.1))-.5;
-    m+=wet*(waves*.047+.012*float2(sin(26*p.y+t*6),cos(28*p.x+t*5)));
+    m+=wet*(waves*.029+.008*float2(sin(26*p.y+t*6),cos(28*p.x+t*5)));
     float form=smoothstep(2.29,2.65,t);
     float shell=length(float2(m.x,m.y*1.12))-.119;
-    float arc=exp(-abs(shell)*310)*(.48+.48*sin(78*m.y+t*6));
-    c*=1-.64*(1-smoothstep(2.42,2.85,t))*(1-smoothstep(-.02,.026,shell));
+    float arc=exp(-abs(shell)*330)*(.55+.45*sin(78*m.y+t*6));
+    arc+=.21*exp(-abs(shell)*68)+.47*exp(-abs(shell+.009)*410)*saturate(-m.y*9);
+    c*=1-.39*lift*(1-smoothstep(2.42,2.85,t))*(1-smoothstep(-.02,.026,shell));
     c+=arc*(1-form)*lift;
     c+=ribbon(m,1.48+1.74*(t-3),1/height,wet,form*(.73+.025*wet));
     if(t>2.44 && t<3.92){
@@ -166,7 +204,7 @@ float4 ps(float4 pos:SV_Position):SV_Target {
         c+=.68*clearText*(1-smoothstep(3.03,3.51,t))*(beads(trail,b,0)+beads(trail,b,1)+beads(trail,b,2));
     }
     c*=1-smoothstep(5.32,5.96,t);
-    return float4(c,alpha);
+    return float4(c,1);
 }
 )shader";
         using Microsoft::WRL::ComPtr;

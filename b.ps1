@@ -29,7 +29,7 @@ try {
         New-Item -ItemType Directory -Path (Join-Path $dest $sub) -Force | Out-Null
     }
     Copy-Item -LiteralPath $launcher -Destination (Join-Path $dest 'Morfin.exe')
-    Copy-Item -LiteralPath 'launcher/native/assets' -Destination (Join-Path $dest 'bin/skin') -Recurse
+    Copy-Item -LiteralPath 'launcher/native/a' -Destination (Join-Path $dest 'bin/skin') -Recurse
     $licenses = Join-Path $dest 'bin/licenses'
     Copy-Item -LiteralPath 'LICENSE','docs/CREDITS.md' -Destination $licenses
     Copy-Item -LiteralPath 'crates/morfin-ultrawide/CREDITS.txt' -Destination (Join-Path $licenses 'ultrawide.txt')
@@ -37,8 +37,8 @@ try {
     Copy-Item -LiteralPath $core,$shaders -Destination (Join-Path $dest 'bin') -Recurse
     Copy-Item -LiteralPath 'subtitles' -Destination $dest -Recurse
     Copy-Item -LiteralPath 'defaults/bindings-trq.ini' -Destination (Join-Path $dest 'config/bindings.ini')
-    Copy-Item -LiteralPath 'launcher/native/Morvay.json' -Destination (Join-Path $dest 'config/profiles')
-    Copy-Item -LiteralPath 'launcher/native/imgui-LICENSE.txt','launcher/native/json-LICENSE.txt' -Destination $licenses
+    Copy-Item -LiteralPath 'launcher/native/c/Morvay.json' -Destination (Join-Path $dest 'config/profiles')
+    Copy-Item -LiteralPath 'launcher/native/licenses/imgui-LICENSE.txt','launcher/native/licenses/json-LICENSE.txt' -Destination $licenses
     Copy-Item -LiteralPath 'third-party/opus-1.5.2/COPYING' -Destination (Join-Path $licenses 'opus.txt')
     Copy-Item -LiteralPath 'third-party/libdeflate-1.27/COPYING' -Destination (Join-Path $licenses 'libdeflate.txt')
     Copy-Item -LiteralPath 'scripts/get-runtimes.ps1' -Destination (Join-Path $dest 'bin/scripts')

@@ -36,8 +36,8 @@ try {
     }
     $manifest = 'launcher/native/CMakeLists.txt'
     Set-FixtureFile $manifest 'project(MorfinDesktop VERSION 1.2.3 LANGUAGES CXX RC)'
-    foreach ($name in @('defaults/settings-example.ini','launcher/native/launcher-config.json','launcher/native/Morvay.json','launcher/native/imgui-LICENSE.txt','launcher/native/json-LICENSE.txt')) { Set-FixtureFile $name 'fixture' }
-    foreach ($asset in @('arrival.wav','hover.wav','select.wav','MonaText.ttf','MonaTitle.ttf','Oswald.ttf','oswald-OFL.txt','monasans-OFL.txt')) { Set-FixtureFile "launcher/native/assets/$asset" 'fixture' }
+    foreach ($name in @('defaults/settings-example.ini','launcher/native/c/launcher-config.json','launcher/native/c/Morvay.json','launcher/native/licenses/imgui-LICENSE.txt','launcher/native/licenses/json-LICENSE.txt')) { Set-FixtureFile $name 'fixture' }
+    foreach ($asset in @('arrival.wav','hover.wav','select.wav','MonaText.ttf','MonaTitle.ttf','Oswald.ttf','oswald-OFL.txt','monasans-OFL.txt')) { Set-FixtureFile "launcher/native/a/$asset" 'fixture' }
     Set-FixtureFile 'docs/CHANGELOG.md' "## Unreleased`n## 1.2.3 - Example"
     $linux = @('linux/setup.sh', 'linux/run.sh', 'linux/common.sh', 'linux/README.md')
     foreach ($file in $linux) { Set-FixtureFile $file 'fixture' }

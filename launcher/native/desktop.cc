@@ -1,8 +1,8 @@
-#include "desktop.h"
+#include "desktop.hh"
 #include "imgui.h"
 #include "json.hpp"
-#include "presence.h"
-#include "preparation.h"
+#include "presence.hh"
+#include "preparation.hh"
 #include <shellapi.h>
 #include <shobjidl.h>
 #include <tlhelp32.h>
@@ -568,7 +568,7 @@ void setup(float dpi) {
     cacheMissing=!hasCache();
     if(fs::exists(config/"presence.local.json")) {
         auto rpc=readJson(config/"presence.local.json");
-        auto id=rpc.value("launcher_application_id",rpc.value("application_id",presenceId));
+        auto id=rpc.value("launcher_application_id",presenceId);
         if(id.size()>=17 && id.size()<=20 && id.find_first_not_of("0123456789")==string::npos)presenceId=id;
     }
     effects.init();
@@ -599,7 +599,7 @@ void setup(float dpi) {
     io.FontDefault=bodyFont;
     auto& s=ui::GetStyle();
     s.FrameRounding=6; s.PopupRounding=8; s.ScrollbarSize=8;
-    s.WindowPadding={0,0}; s.FramePadding={11,8}; s.ItemSpacing={8,8};
+    s.WindowBorderSize=0; s.WindowPadding={0,0}; s.FramePadding={11,8}; s.ItemSpacing={8,8};
     s.ScaleAllSizes(dpi);
     auto color=[&](ImGuiCol i,ImU32 c){s.Colors[i]=ui::ColorConvertU32ToFloat4(c);};
     for(int i=0;i<ImGuiCol_COUNT;i++){auto& c=s.Colors[i];c.x=c.y=c.z=(c.x+c.y+c.z)/3.f;}
@@ -761,7 +761,7 @@ void desktop(HWND window,int testPage) {
         text(x+19,9,i?"\uE8BB":"\uE921",ink,icons,12);
     }
     originPx=contentOrigin;
-    if(!home)originPx.y=roundf(originPx.y*.35f);
+    if(!home)originPx.y=roundf(-24*scale);
     int start=draw->VtxBuffer.Size;
     auto finish=[&]{
         bool exit=pending>=0;

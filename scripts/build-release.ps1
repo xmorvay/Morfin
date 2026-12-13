@@ -284,10 +284,10 @@ $backup = Join-Path $stage 'previous'
 $copies = [ordered]@{
     'bin/defaults/bindings.ini' = 'defaults/bindings-trq.ini'
     'bin/defaults/settings.ini' = 'defaults/settings-example.ini'
-    'bin/defaults/launcher-config.json' = 'launcher/native/launcher-config.json'
-    'bin/defaults/Morvay.json' = 'launcher/native/Morvay.json'
-    'licenses/imgui-LICENSE.txt' = 'launcher/native/imgui-LICENSE.txt'
-    'licenses/json-LICENSE.txt' = 'launcher/native/json-LICENSE.txt'
+    'bin/defaults/launcher-config.json' = 'launcher/native/c/launcher-config.json'
+    'bin/defaults/Morvay.json' = 'launcher/native/c/Morvay.json'
+    'licenses/imgui-LICENSE.txt' = 'launcher/native/licenses/imgui-LICENSE.txt'
+    'licenses/json-LICENSE.txt' = 'launcher/native/licenses/json-LICENSE.txt'
     'CREDITS.md' = 'docs/CREDITS.md'
     'subtitles/native/01_ui_prompts.tsv' = 'subtitles/native/01_ui_prompts.tsv'
     'subtitles/native/02_gameplay_messages.tsv' = 'subtitles/native/02_gameplay_messages.tsv'
@@ -313,7 +313,7 @@ $copies = [ordered]@{
 }
 
 foreach ($asset in @('arrival.wav','hover.wav','select.wav','MonaText.ttf','MonaTitle.ttf','Oswald.ttf','oswald-OFL.txt','monasans-OFL.txt')) {
-    $copies["bin/skin/$asset"] = "launcher/native/assets/$asset"
+    $copies["bin/skin/$asset"] = "launcher/native/a/$asset"
 }
 $entryNames = @('bin/morfin.exe','Morfin.exe') + @($copies.Keys) +
     @($shaderFiles.Keys | ForEach-Object { "bin/shader-replace/$_" })
@@ -400,7 +400,7 @@ try {
     $setup = $null
     if ($makensis) {
         $nsi = Join-Path $PSScriptRoot 'morfin-setup.nsi'
-        $icon = Join-Path $launcherDir 'native\Morfin.ico'
+        $icon = Join-Path $launcherDir 'native\a\Morfin.ico'
         $setup = Join-Path $stage $setupName
         # Derive the uninstaller from the ZIP allowlist. User scripts and
         # custom replacements can share the same directories.

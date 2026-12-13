@@ -17,6 +17,7 @@ class LauncherPresence {
     std::jthread worker;
     HANDLE pipe = INVALID_HANDLE_VALUE;
     unsigned nonce = 0;
+    bool nameConfirmed = false;
     const std::time_t since = std::time(nullptr);
 
     bool send(unsigned op, const std::string& data) {
@@ -47,7 +48,11 @@ class LauncherPresence {
             if(h[0]!=1) return false;
             auto r=Json::parse(body,nullptr,false);
             if(!r.is_object()||r["evt"]=="ERROR")return false;
-            if(expected.empty()?r["evt"]=="READY":r["nonce"]==expected) return true;
+            if(expected.empty() && r["evt"]=="READY") return true;
+            if(!expected.empty() && r["nonce"]==expected && r["cmd"]=="SET_ACTIVITY"){
+                nameConfirmed=r["data"]["name"]=="Morfin";
+                return true;
+            }
         }
         return false;
     }
@@ -74,15 +79,15 @@ class LauncherPresence {
             else if(cooldown>0) --cooldown;
             else if(sent!=next || pipe==INVALID_HANDLE_VALUE || !PeekNamedPipe(pipe,nullptr,0,nullptr,nullptr,nullptr)) {
                 bool fresh=pipe==INVALID_HANDLE_VALUE;
-                Json activity={{"type",0},{"details","Morfin"},{"status_display_type",2},{"state",next},
+                Json activity={{"name","Morfin"},{"type",0},{"details",next},{"status_display_type",0},
                     {"timestamps",{{"start",since}}},
-                    {"assets",{{"large_image","https://raw.githubusercontent.com/xmorvay/Morfin/main/launcher/native/Morfin.png"},{"large_text","Morfin"}}}};
+                    {"assets",{{"large_image","https://raw.githubusercontent.com/xmorvay/Morfin/main/launcher/native/a/Morfin.png"},{"large_text","Morfin"}}}};
                 auto key=std::to_string(++nonce);
                 Json cmd={{"cmd","SET_ACTIVITY"},{"nonce",key},{"args",{{"pid",GetCurrentProcessId()},{"activity",activity}}}};
                 if((fresh&&!connect(stop,id))||!send(1,cmd.dump())||!reply(stop,key)) {
                     disconnect();sent.clear();cooldown=80;
                 } else {
-                    if(fresh) std::ofstream(log)<<"Discord accepted Morfin activity\n";
+                    if(fresh) std::ofstream(log)<<"Discord accepted activity | Morfin name confirmed: "<<std::boolalpha<<nameConfirmed<<"\n";
                     sent=next;
                 }
             }

@@ -1,8 +1,10 @@
+#include <chrono>
+#include <thread>
 #include <algorithm>
 #include <fstream>
 #include <filesystem>
 #include <wrl/client.h>
-// DX12 host adapted from Dear ImGui v1.92.5 by Omar Cornut (imgui-LICENSE.txt)
+// DX12 host adapted from Dear ImGui v1.92.5 by Omar Cornut (licenses/imgui-LICENSE.txt)
 #include "imgui.h"
 #include "imgui_impl_win32.h"
 #include "imgui_impl_dx12.h"
@@ -108,9 +110,8 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 #include <string>
 #include <stdexcept>
 #include <shellapi.h>
-#include "desktop.h"
-#include "intro.h"
-#include "light.h"
+#include "desktop.hh"
+#include "intro.hh"
 
 static IntroPass* backdropPass;
 static float backdropTime;
@@ -156,8 +157,6 @@ static int run(bool check, bool play) {
         UpdateWindow(hwnd);
     }
     if (!CreateDeviceD3D(hwnd)) throw std::runtime_error("DirectX 12 initialization failed");
-    LightPlate light;
-    if(!light.init()) throw std::runtime_error("Missing intro frames");
     IntroPass opening;
     opening.setup(g_pd3dDevice);
     backdropPass=&opening;
@@ -190,6 +189,8 @@ static int run(bool check, bool play) {
     bool logo=check && GetEnvironmentVariableW(L"MORFIN_LOGO_CAPTURE",nullptr,0);
     int page=0;
     bool done = false;
+    using Clock=std::chrono::steady_clock;
+    auto deadline=Clock::now();
     while (!done)
     {
         // Poll and handle messages (inputs, window resize, etc.)
@@ -214,6 +215,13 @@ static int run(bool check, bool play) {
         }
         g_SwapChainOccluded = false;
 
+        // Pace independently of refresh rate while keeping time continuous.
+        if(!check) {
+            std::this_thread::sleep_until(deadline);
+            constexpr auto interval=std::chrono::nanoseconds(16666667);
+            deadline+=interval;
+            if(deadline<Clock::now())deadline=Clock::now();
+        }
         FrameContext* frameCtx = WaitForNextFrameContext();
         // Start the Dear ImGui frame
         ImGui_ImplDX12_NewFrame();
@@ -227,7 +235,6 @@ static int run(bool check, bool play) {
         if(check && page==(logo?60:movie?1080:42)) done=true;
         if(introTime>=0 || logo){
             auto d=ImGui::GetForegroundDrawList();
-            if(introTime>=0 && introTime<4.08f) light.draw(introTime,d);
             d->AddCallback([](const ImDrawList*,const ImDrawCmd* cmd){
                 auto state=static_cast<ImGui_ImplDX12_RenderState*>(ImGui::GetPlatformIO().Renderer_RenderState);
                 auto size=ImGui::GetIO().DisplaySize;
@@ -315,7 +322,6 @@ static int run(bool check, bool play) {
     WaitForPendingOperations();
 
     // Cleanup
-    light.close();
     stopPresence();
     closeAudio();
     opening.pipeline.Reset();opening.signature.Reset();

@@ -9,7 +9,7 @@ set(ui "${imgui_SOURCE_DIR}")
 file(DOWNLOAD https://raw.githubusercontent.com/nlohmann/json/v3.12.0/single_include/nlohmann/json.hpp
   "${CMAKE_CURRENT_BINARY_DIR}/json.hpp"
   EXPECTED_HASH SHA256=AAF127C04CB31C406E5B04A63F1AE89369FCCDE6D8FA7CDDA1ED4F32DFC5DE63 TLS_VERIFY ON)
-add_executable(Morfin WIN32 main.cpp desktop.cpp
+add_executable(Morfin WIN32 main.cc desktop.cc
   ${ui}/imgui.cpp ${ui}/imgui_draw.cpp ${ui}/imgui_tables.cpp ${ui}/imgui_widgets.cpp
   ${ui}/backends/imgui_impl_win32.cpp ${ui}/backends/imgui_impl_dx12.cpp)
 target_include_directories(Morfin PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" ${ui} ${ui}/backends)
@@ -18,12 +18,11 @@ target_compile_definitions(Morfin PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_A
 target_compile_options(Morfin PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/utf-8>")
 target_link_libraries(Morfin PRIVATE d3d12 dxgi d3dcompiler dwmapi ole32 shell32 uuid)
 if(NOT MORFIN_ICON)
-  set(MORFIN_ICON "${CMAKE_CURRENT_SOURCE_DIR}/Morfin.ico")
+  set(MORFIN_ICON "${CMAKE_CURRENT_SOURCE_DIR}/a/Morfin.ico")
 endif()
 if(MORFIN_ICON)
   file(TO_CMAKE_PATH "${MORFIN_ICON}" icon)
   file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/icon.rc" "101 ICON \"${icon}\"\n")
-  file(APPEND "${CMAKE_CURRENT_BINARY_DIR}/icon.rc" "102 RCDATA \"${CMAKE_CURRENT_SOURCE_DIR}/light.bin\"\n")
   target_sources(Morfin PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/icon.rc")
 endif()
 
@@ -35,9 +34,9 @@ set(defaults "$<TARGET_FILE_DIR:Morfin>/bin/defaults")
 add_custom_command(TARGET Morfin POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E make_directory "${defaults}"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
-    "${CMAKE_CURRENT_SOURCE_DIR}/Morvay.json"
-    "${CMAKE_CURRENT_SOURCE_DIR}/launcher-config.json" "${defaults}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/c/Morvay.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/c/launcher-config.json" "${defaults}"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../../defaults/bindings-trq.ini" "${defaults}/bindings.ini"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../../defaults/settings-example.ini" "${defaults}/settings.ini"
-  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:Morfin>/bin/skin"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/a" "$<TARGET_FILE_DIR:Morfin>/bin/skin"
   VERBATIM)
