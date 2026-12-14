@@ -1,7 +1,33 @@
 use std::fs;
 use std::path::Path;
 
+use crate::log;
 use anyhow::{Context, Result, ensure};
+
+fn shader_files(shaders: &Path) -> Result<Vec<std::path::PathBuf>> {
+    let mut files = Vec::new();
+    for source in fs::read_dir("shaders/replace")? {
+        let mut file = std::path::PathBuf::from(source?.file_name());
+        match file.extension().and_then(|ext| ext.to_str()) {
+            Some("hlsl") => {
+                file.set_extension("dxil");
+            }
+            Some("interface" | "views") => {}
+            _ => continue,
+        }
+        files.push(file);
+    }
+    files.push("nvidia-od/191ecaed66eea3b1.compute.dxil".into());
+    for file in &files {
+        let path = shaders.join(file);
+        ensure!(
+            path.is_file() && path.metadata()?.len() > 0,
+            "Missing or empty {}",
+            path.display()
+        );
+    }
+    Ok(files)
+}
 
 const ASSETS: &[(&str, &str)] = &[
     ("launcher/native/f", "bin/skin"),
@@ -59,6 +85,8 @@ pub fn stage(target: &Path, dest: &Path) -> Result<()> {
         ensure!(file.is_file(), "Missing {}", file.display());
     }
     ensure!(shaders.is_dir(), "Missing {}", shaders.display());
+    log("info", "Checking shader files");
+    let files = shader_files(&shaders)?;
     let parent = dest.parent().context("Missing output parent")?;
     fs::create_dir_all(parent)?;
     let parent = parent.canonicalize()?;
@@ -79,10 +107,25 @@ pub fn stage(target: &Path, dest: &Path) -> Result<()> {
     fs::create_dir(dest.join("radios"))?;
     copy(&launcher, &dest.join("Morfin.exe"))?;
     copy(&runtime, &dest.join("bin/morfin.exe"))?;
-    copy(&shaders, &dest.join("bin/shader-replace"))?;
+    let count = files
+        .iter()
+        .filter(|p| p.extension().is_some_and(|ext| ext == "dxil"))
+        .count();
+    log(
+        "info",
+        format!("Copying {count} DirectX shaders and their metadata"),
+    );
+    for file in files {
+        copy(
+            &shaders.join(&file),
+            &dest.join("bin/shader-replace").join(file),
+        )?;
+    }
+    log("info", "Installing fonts, audio, subtitles and controls");
     for &(src, name) in ASSETS {
         copy(Path::new(src), &dest.join(name))?;
     }
+    log("info", "Copying licenses");
     for &(src, name) in LICENSES {
         copy(Path::new(src), &dest.join("bin/licenses").join(name))?;
     }

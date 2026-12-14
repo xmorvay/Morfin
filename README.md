@@ -114,11 +114,11 @@ Press **F10** to adjust the [default 1080p profile](keyboard/settings-example.in
 **Graphics** &nbsp; Windows SDK and the x64 DirectX Shader Compiler<br>
 **[Launcher](launcher/native)** &nbsp; CMake 3.24 or newer with MSVC and the Windows SDK
 
-Run `cargo xtask build` from the repository root to build the runtime and launcher.
+Extract the GitHub source ZIP or clone the repository. From the folder containing **Cargo.toml**, run `cargo xtask build`.
 
-The first build creates **Morfin-play** beside the repository. If it already exists, the build leaves it untouched and keeps the new binaries in **target**.
+Open **MorfinVI/Morfin.exe** beside the source folder and follow [Getting started](#getting-started). The build includes replacement shaders. Game files and graphics runtimes are separate.
 
-Use `cargo xtask build --destination ../Morfin-new` to create a fresh package. Add `--stage-only` to reuse existing Release binaries.
+If **MorfinVI** exists, new binaries stay in **target**. Use `cargo xtask build --stage-only --destination ../MorfinVI-new` to package them without rebuilding.
 
 <br>
 

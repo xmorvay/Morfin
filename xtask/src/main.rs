@@ -12,7 +12,7 @@ use clap::Parser;
 enum Task {
     /// Build the Windows runtime and launcher, then package a fresh install.
     Build {
-        /// New output folder (defaults to Morfin-play beside the repository).
+        /// New output folder (defaults to MorfinVI beside the repository).
         #[arg(long)]
         destination: Option<PathBuf>,
         /// Package existing Release binaries without recompiling.
@@ -86,19 +86,24 @@ fn run(command: &mut Command, id: &str) -> Result<()> {
     Ok(())
 }
 
-fn compile(target: &Path) -> Result<()> {
+fn revision() -> Result<String> {
+    // Source ZIPs have no Git metadata, even when unpacked inside another repository.
+    if !Path::new(".git").try_exists()? {
+        return Ok("source".into());
+    }
     let revision = Command::new("git")
         .args(["rev-parse", "--short=12", "HEAD"])
         .output()
         .context("Could not run git")?;
     ensure!(revision.status.success(), "Could not read Git revision");
-    let id = format!(
-        "{}-{}",
-        String::from_utf8(revision.stdout)?.trim(),
-        local_time()
-    );
+    Ok(String::from_utf8(revision.stdout)?.trim().to_owned())
+}
 
-    log("info", "Building runtime");
+fn compile(target: &Path) -> Result<()> {
+    let id = format!("{}-{}", revision()?, local_time());
+    log("info", format!("Morfin Windows x64 {id}"));
+
+    log("info", "Building runtime and DirectX shaders");
     let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     run(
         Command::new(cargo)
@@ -116,7 +121,7 @@ fn compile(target: &Path) -> Result<()> {
         &id,
     )?;
 
-    log("info", "Building launcher");
+    log("info", "Configuring launcher dependencies");
     let desktop = target.join("desktop");
     let mut icon = std::ffi::OsString::from("-DMORFIN_ICON=");
     icon.push(env::var_os("MORFIN_LAUNCHER_ICON").unwrap_or_default());
@@ -128,6 +133,7 @@ fn compile(target: &Path) -> Result<()> {
             .arg(icon),
         &id,
     )?;
+    log("info", "Building launcher");
     run(
         Command::new("cmake").arg("--build").arg(desktop).args([
             "--config",
@@ -151,8 +157,7 @@ fn execute(task: Task) -> Result<()> {
         .context("Missing Cargo target directory")?
         .to_owned();
     let explicit = destination.is_some();
-    let dest =
-        std::path::absolute(destination.unwrap_or_else(|| root.with_file_name("Morfin-play")))?;
+    let dest = std::path::absolute(destination.unwrap_or_else(|| root.with_file_name("MorfinVI")))?;
     let existing = dest.try_exists()?;
     ensure!(
         !existing || (!explicit && !stage_only),
@@ -176,7 +181,10 @@ fn execute(task: Task) -> Result<()> {
     } else {
         log("info", "Packaging Morfin");
         package::stage(&target, &dest)?;
-        log("info", format!("Created {}", dest.display()));
+        log(
+            "info",
+            format!("Created {}", dest.join("Morfin.exe").display()),
+        );
     }
     Ok(())
 }

@@ -92,7 +92,7 @@ float3 ribbon(float2 p, float phase, float aa, float wet, float reveal) {
         float shine = .71 + .29 * cos(phase - 4 * path);
         water += .43 * pow(saturate(cos(3 * path + phase * 2)), 6) * exp(-3 * abs(h));
         // A highlight travels along the actual strand, through both crossings.
-        if (time >= 100) {
+        if (time >= 5.98) {
             float arc = 1 - cos(path - phase);
             metal += (.48 * exp(-arc * 18) + .95 * exp(-arc * 160)) *
                      (.22 + .78 * exp(-abs(h - .28) * 5));
@@ -102,6 +102,11 @@ float3 ribbon(float2 p, float phase, float aa, float wet, float reveal) {
         color = lerp(color, silver * lerp(metal, water, wet) * shine * shadow,
                      1 - smoothstep(-aa, aa, d));
         color += silver * shadow * edge * (.65 + .55 * wet) * (1 - smoothstep(aa, 2 * aa, d));
+        if (time >= 5.98 && time < 100) {
+            // Keep the bloom on the moving silver edge, with a black backdrop.
+            float glint = exp(-10 * (1 - cos(path - phase)));
+            color += shadow * (.065 + .19 * glint) * exp(-abs(d) * 145);
+        }
     }
     return color * reveal;
 }
@@ -575,9 +580,10 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
     }
     float t = time;
     if (t >= 5.98) {
-        float glow = smoothstep(6.05, 10.42, t) * (1 - smoothstep(10.47, 11.04, t));
+        float glow = smoothstep(5.98, 6.53, t) * (1 - smoothstep(10.33, 10.99, t));
+        float phase = 1.3 + (t - 5.98) * 1.72;
         float2 mark = (p + float2(0, .078)) * float2(.98, 1.38);
-        return float4(ribbon(mark, 1.3 + .23 * t, 1.1 / height, 0, .39 * glow),
+        return float4(ribbon(mark, phase, 1.1 / height, 0, (.78 + .08 * sin(phase * 2)) * glow),
                       1 - smoothstep(10.79, 11.22, t));
     }
     float fade = 1 - smoothstep(5.32, 5.96, t);

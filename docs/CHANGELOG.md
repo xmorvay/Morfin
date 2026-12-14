@@ -1,6 +1,9 @@
 # Morfin
 
-## Unreleased
+## 0.8.0 - Morfin for Windows (2026-12-14)
+
+- The loading logo lights up earlier with a moving silver highlight.
+- `cargo xtask build` packages the Windows launcher and runtime in MorfinVI, including from a source ZIP.
 
 - The runtime now builds the shader translator fingerprint at compile time. The first launch after upgrading may rebuild cached shaders.
 - Ultrawide settings now use the Morfin name.
