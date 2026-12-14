@@ -295,7 +295,7 @@ static void row(int y, const char* key, const char* title, const char* hint,
 
 static void toggle(int y, const char* key, const char* title, const char* hint) {
     text(306, y, title, ink, bold, 19);
-    text(306, y + 25, hint, muted, bodyFont, 16);
+    text(306, y + 22, hint, muted, bodyFont, 16);
     bool v = profile.value(key, false);
     at(937, y + 5);
     ui::PushID(key);
@@ -316,7 +316,7 @@ static void toggle(int y, const char* key, const char* title, const char* hint) 
     ui::GetWindowDrawList()->AddCircleFilled(
         pt(952 + 28 * k, y + 22), scale * (ui::IsItemHovered() ? 10 : 9), blend(ink, bg, k));
     ui::PopID();
-    box(306, y + 53, 690, 1, line);
+    box(306, y + 47, 690, 1, line);
 }
 
 static string compactPath(fs::path path) {
@@ -567,20 +567,22 @@ static void drawProfiles(ImDrawList* draw) {
 }
 
 static void drawGameSettings() {
-    row(170, "console", "Console profile", "Series S uses less video memory",
+    row(159, "console", "Console profile", "Series S uses less video memory",
         {{"series-s", "Series S"}, {"series-x", "Series X"}});
-    row(235, "resolution", "Output resolution", "Window size in pixels",
+    row(211, "resolution", "Output resolution", "Window size in pixels",
         {{"1280x720", "1280 × 720"},
          {"1600x900", "1600 × 900"},
          {"1920x1080", "1920 × 1080"},
          {"2560x1440", "2560 × 1440"}});
-    row(300, "display_mode", "Window mode", "Choose how the game fills your display",
+    row(263, "display_mode", "Window mode", "Choose how the game fills your display",
         {{"borderless", "Borderless"}, {"windowed", "Windowed"}});
-    row(365, "frame_rate", "Frame limit", "Before frame generation",
+    row(315, "frame_rate", "Frame limit", "Before frame generation",
         {{"30", "30 fps"}, {"40", "40 fps"}, {"60", "60 fps"}});
-    toggle(430, "overlay", "Performance overlay", "Show frame timing and presented frames");
-    toggle(495, "close_after_launch", "Close after launch",
+    toggle(367, "overlay", "Performance overlay", "Show frame timing and presented frames");
+    toggle(419, "close_after_launch", "Close after launch",
            "Release launcher resources while playing");
+    toggle(471, "stream_detail", "Scenery detail", "Higher tree quality and distant texture detail");
+    toggle(523, "sun_tiles", "Sun shadow correction", "Preserve both shadow flags on tiled surfaces");
 }
 
 static void drawGraphics() {
@@ -710,20 +712,22 @@ static void drawLocations(HWND window) {
 }
 
 static void drawDiagnostics() {
-    toggle(170, "diagnostics", "GPU crash reports", "Record GPU faults for the next session");
-    toggle(235, "striped_sweep", "Spread cleanup", "Release idle GPU views across frames");
-    toggle(300, "tiled_rcas", "Tiled RCAS", "Share HDR sharpening samples on the GPU");
-    fileRow(365, "Session logs", logs);
-    int y = 431;
+    toggle(150, "diagnostics", "GPU crash reports", "Record GPU faults for the next session");
+    toggle(201, "striped_sweep", "Spread cleanup", "Release idle GPU views across frames");
+    toggle(252, "tiled_rcas", "Tiled RCAS", "Share HDR sharpening samples on the GPU");
+    toggle(303, "large_lists_first", "Prioritize large batches", "Prepare longer draw lists first");
+    toggle(354, "keep_mips", "Retain textures", "Allow up to 1 GiB for reused textures on high-VRAM cards");
+    toggle(405, "translated_lighting", "Original lighting", "Translate five lighting passes to avoid tile artifacts");
+    toggle(456, "clear_edges", "Remove edge shading", "Experimental. Switch off if square artifacts appear");
+    fileRow(505, "Session logs", logs);
+    string missing;
     for (auto file : {"morfin.exe", "D3D12/D3D12Core.dll", "dlss/nvngx_dlss.dll",
                       "streamline/sl.interposer.dll", "streamline/sl.dlss_g.dll"}) {
         bool ok = fs::is_regular_file(root / "bin" / file);
-        text(306, y, file, ink, mono, 15);
-        text(907, y, ok ? "Present" : "Missing", ok ? accent : IM_COL32(186, 186, 186, 255), bold,
-             15);
-        box(306, y + 24, 690, 1, line);
-        y += 29;
+        if (!ok)
+            missing += " " + fs::path(file).filename().string();
     }
+    text(306, 560, missing.empty() ? "Runtime files present" : "Missing:" + missing, muted, mono, 13);
 }
 
 static void socialLinks(HWND window, int testPage) {

@@ -16,7 +16,12 @@
   "close_after_launch": true,
   "striped_sweep": true,
   "tiled_rcas": true,
-  "detail_range": "110%",
+  "detail_range": "default",
+  "sun_tiles": true,
+  "translated_lighting": true,
+  "clear_edges": true,
+  "large_lists_first": true,
+  "stream_detail": true,
   "texture_bias": "default",
   "clear_distance": true
 }

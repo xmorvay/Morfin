@@ -110,7 +110,9 @@ Under **Settings → Recompile**, **Fast** translates shaders, **Balanced** also
 
 The launcher shows the number of shaders found during scanning and the completed count once the total is known
 
-For more distant detail, select **Morvay Ultra** in the launcher's profile list and save before pressing Play. At 1080p it requests DLSS Ultra Quality (1472×832), 110% draw distance and the game's own texture bias. Higher draw distance can increase CPU load. **Clear distance** disables depth of field and heat haze, including during cutscenes. Turn it off and restart to restore the game's effect settings.
+For more distant detail, select **Morvay Ultra** in the launcher's profile list and save before pressing Play. At 1080p it requests DLSS Ultra Quality (1472×832), the default draw distance and the game's own texture bias. **Scenery detail** requests High trees and texture streaming, with increased texture distances for buildings, objects and distant models. Explicit F10 selections take priority. Higher draw distance can increase CPU load. **Clear distance** disables depth of field and heat haze, including during cutscenes. Turn it off and restart to restore the game's effect settings.
+
+If shadows flicker in blocks, try **Sun shadow correction** under Game and **Original lighting** under Diagnostics, then restart. The latter uses the game's translated shaders for five passes and can cost GPU time. The installed shader pack stays intact. **Remove edge shading** is experimental and can introduce square artifacts. **Retain textures** allows up to 1 GiB of recently used texture data on cards with spare VRAM. It does not preload the map.
 
 In **Graphics**, change **Distant textures** back to **Default** if fine edges shimmer in motion. **Draw distance** controls object and grass detail separately. Existing profiles are preserved on upgrade.
 

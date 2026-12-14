@@ -97,8 +97,23 @@ static string trim(string s) {
     return start == string::npos ? "" : s.substr(start, s.find_last_not_of(" \t\r") - start + 1);
 }
 
-// Update only the selected picture keys. Keep F10 settings and comments intact.
+// Preserve hand-edited or F10 values. Only remove lines the launcher still owns.
+static const map<string, string> managedSettings{
+    {"dark_edges", "off"},
+    {"tex_lod_scale_lod", "3"},
+    {"tex_lod_scale_slod1", "6"},
+    {"tree_quality", "high"},
+    {"texture_streaming_quality", "high"},
+    {"tex_lod_scale_buildings", "1.5"},
+    {"tex_lod_scale_objects", "1.5"},
+};
+
+static string distanceLine(const string& key, const string& value) {
+    return key + " = " + value + " ; Morfin distance profile";
+}
+
 void applyPicture() {
+    auto distance = managedSettings;
     map<string, string> values;
     for (auto key : {"display_mode", "frame_rate", "upscaler", "upscaler_mode", "frame_generation",
                      "frame_generator", "motion_blur", "vignette", "upscaler_sharpener",
@@ -130,6 +145,11 @@ void applyPicture() {
         }
         auto pos = line.find('=');
         auto key = trim(line.substr(0, pos));
+        if (auto it = managedSettings.find(key); it != managedSettings.end() && pos != string::npos) {
+            if (t == distanceLine(key, it->second))
+                continue;
+            distance.erase(key);
+        }
         if (picture && pos != string::npos && values.contains(key)) {
             line = key + " = " + values.at(key) + "\r";
             values.erase(key);
@@ -142,6 +162,11 @@ void applyPicture() {
     if (!seen)
         result += "[picture]\r\n";
     append();
+    for (const auto& [key, value] : distance) {
+        const auto option = key == "dark_edges" ? "clear_edges" : "stream_detail";
+        if (profile.value(option, false))
+            result += distanceLine(key, value) + "\r\n";
+    }
     writeFileSafe(settings(), result);
 }
 

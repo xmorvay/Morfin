@@ -64,6 +64,16 @@ static void configurePresence() {
 }
 
 static void configureDetail() {
+    static const bool externalSun = GetEnvironmentVariableW(L"MORFIN_SUN_TILE_PACK", nullptr, 0) != 0;
+    static const bool externalOrder = GetEnvironmentVariableW(L"MORFIN_THIN_LARGEST_FIRST", nullptr, 0) != 0;
+    if (!externalSun)
+        env(L"MORFIN_SUN_TILE_PACK", profile.value("sun_tiles", false) ? L"1" : L"0");
+    if (!externalOrder)
+        env(L"MORFIN_THIN_LARGEST_FIRST", profile.value("large_lists_first", false) ? L"1" : L"0");
+    static const bool externalMips = GetEnvironmentVariableW(L"MORFIN_KEPT_MIPS_MB", nullptr, 0) != 0;
+    if (!externalMips)
+        SetEnvironmentVariableW(L"MORFIN_KEPT_MIPS_MB",
+                                profile.value("keep_mips", false) ? L"1024" : nullptr);
     static const bool externalFocus = GetEnvironmentVariableW(L"MORFIN_DEPTH_OF_FIELD", nullptr, 0) != 0;
     static const bool externalHaze = GetEnvironmentVariableW(L"MORFIN_HEAT_HAZE", nullptr, 0) != 0;
     const bool clearDistance = profile.value("clear_distance", false);
@@ -111,11 +121,43 @@ static void configureGame() {
     applyPicture();
 }
 
+// Keep the installed pack intact. Translation supplies these five compute
+// programs and their original bindings instead of the optimized replacements.
+static fs::path lightingPack() {
+    const auto source = root / "bin/shader-replace";
+    if (!profile.value("translated_lighting", false))
+        return source;
+
+    const auto dest = root / "cache/translated-lighting-v1";
+    fs::create_directories(dest);
+    auto includeFile = [](const fs::path& path) {
+        const auto name = path.filename().string();
+        for (auto prefix : {"191ecaed66eea3b1.compute.", "2dc364df5d3278b8.compute.",
+                            "940c2635dc1312f4.compute.", "34fb51b8a0312e82.compute.",
+                            "f0c91b4d2578f5bf.compute."})
+            if (name.starts_with(prefix))
+                return false;
+        return true;
+    };
+    for (const auto& entry : fs::directory_iterator(source)) {
+        if (entry.is_regular_file() && includeFile(entry.path()))
+            fs::copy_file(entry.path(), dest / entry.path().filename(),
+                          fs::copy_options::overwrite_existing);
+    }
+    // A package update may retire a replacement or its binding declarations.
+    for (const auto& entry : fs::directory_iterator(dest)) {
+        if (entry.is_regular_file() &&
+            (!includeFile(entry.path()) || !fs::is_regular_file(source / entry.path().filename())))
+            fs::remove(entry.path());
+    }
+    return dest;
+}
+
 static void configurePaths() {
     env(L"MORFIN_GAME_DIR", gameDir());
     env(L"MORFIN_DATA_DIR", root / "data");
     env(L"MORFIN_CACHE_DIR", root / "cache");
-    env(L"MORFIN_SHADER_REPLACE", root / "bin/shader-replace");
+    env(L"MORFIN_SHADER_REPLACE", lightingPack());
     env(L"MORFIN_RT", L"hardware");
     env(L"NO_COLOR", L"1");
 }
