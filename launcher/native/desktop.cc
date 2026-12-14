@@ -604,7 +604,8 @@ static void drawGraphics() {
     row(471, "texture_bias", "Distant textures", "Finer detail may shimmer in motion",
         {{"default", "Default"}, {"-0.25", "Fine"}, {"-0.5", "Extra fine"}});
     row(523, "detail_range", "Draw distance", "Object and grass detail range",
-        {{"default", "Game default"}, {"110%", "110%"}, {"125%", "125%"}});
+        {{"default", "Game default"}, {"scenery", "Scenery + grass"},
+         {"110%", "110%"}, {"125%", "125%"}});
 }
 
 static void drawControls() {

@@ -16,7 +16,7 @@
   "close_after_launch": true,
   "striped_sweep": true,
   "tiled_rcas": true,
-  "detail_range": "default",
+  "detail_range": "scenery",
   "sun_tiles": true,
   "translated_lighting": true,
   "clear_edges": true,

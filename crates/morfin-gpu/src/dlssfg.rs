@@ -1225,6 +1225,18 @@ impl View {
         )
     }
 
+    // Some camera cuts arrive without a reset from the title. Reject history
+    // across a teleport, a turn past 90 degrees or a sudden lens change.
+    fn cut_from(&self, old: &View) -> bool {
+        let mut distance_sq = 0.0;
+        let mut facing = 0.0;
+        for axis in 0..3 {
+            distance_sq += (self.to_world[3][axis] - old.to_world[3][axis]).powi(2);
+            facing += self.to_world[2][axis] * old.to_world[2][axis];
+        }
+        distance_sq > 32.0 * 32.0 || facing <= 0.0 || (self.fov - old.fov).abs() > 0.5
+    }
+
     // On a reset both transforms must use the current camera, even if a
     // previous present left a view behind (vaststudios #672, e52c97c1).
     fn set_history(
@@ -1233,7 +1245,7 @@ impl View {
         earlier: Option<&View>,
         reset: bool,
     ) -> bool {
-        let previous = earlier.filter(|_| !reset);
+        let previous = earlier.filter(|old| !reset && !self.cut_from(old));
         let before = previous.unwrap_or(self);
         constants.clip_to_prev_clip = single(&self.clip_to_clip_of(before));
         constants.prev_clip_to_clip = single(&before.clip_to_clip_of(self));
@@ -2780,6 +2792,15 @@ mod tests {
             fov: 1.0,
             aspect: 1.0,
         };
+        let mut rotated = camera(0.0);
+        rotated.to_world[0][0] = -1.0;
+        rotated.to_world[2][2] = -1.0;
+        assert!(rotated.cut_from(&camera(0.0)));
+        let mut zoom = camera(0.0);
+        zoom.fov = 0.4;
+        assert!(zoom.cut_from(&camera(0.0)));
+        assert!(!zoom.cut_from(&zoom));
+
         let mut constants = crate::streamline::Constants::default();
         let mut earlier = None;
         for (x, requested, expected_reset, motion) in [
@@ -2787,6 +2808,8 @@ mod tests {
             (5.0, false, false, 3.0),
             (90.0, true, true, 0.0),
             (91.0, false, false, 1.0),
+            (200.0, false, true, 0.0),
+            (201.0, false, false, 1.0),
         ] {
             let current = camera(x);
             assert_eq!(

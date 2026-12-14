@@ -100,6 +100,9 @@ static string trim(string s) {
 // Preserve hand-edited or F10 values. Only remove lines the launcher still owns.
 static const map<string, string> managedSettings{
     {"dark_edges", "off"},
+    {"max_tex_upgrades_per_frame", "10"},
+    {"shadow_grass_shadows", "medium"},
+    {"grass_lod", "1"},
     {"tex_lod_scale_lod", "3"},
     {"tex_lod_scale_slod1", "6"},
     {"tree_quality", "high"},
@@ -163,8 +166,9 @@ void applyPicture() {
         result += "[picture]\r\n";
     append();
     for (const auto& [key, value] : distance) {
+        const bool foliage = key == "grass_lod" || key == "shadow_grass_shadows";
         const auto option = key == "dark_edges" ? "clear_edges" : "stream_detail";
-        if (profile.value(option, false))
+        if (foliage ? profile.value("detail_range", "default") == "scenery" : profile.value(option, false))
             result += distanceLine(key, value) + "\r\n";
     }
     writeFileSafe(settings(), result);

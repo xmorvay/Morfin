@@ -90,7 +90,7 @@ static void configureDetail() {
         SetEnvironmentVariableW(L"MORFIN_MIP_BIAS", bias == "-0.25" ? L"-0.25" :
                                                     bias == "-0.5" ? L"-0.5" : nullptr);
     if (!externalRange)
-        SetEnvironmentVariableW(L"MORFIN_DRAW_SCALE", range == "110%" ? L"110%" :
+        SetEnvironmentVariableW(L"MORFIN_DRAW_SCALE", (range == "110%" || range == "scenery") ? L"110%" :
                                                       range == "125%" ? L"125%" : nullptr);
 }
 

@@ -43,14 +43,15 @@ impl Shard {
 
     // Second chance for frequently zoomed assets. A scan of unrelated world
     // data should evict cold entries first. One order entry per live key.
-    fn insert(&mut self, key: Key, value: Arc<Vec<u8>>, budget: usize) {
+    fn insert(&mut self, key: Key, value: Arc<Vec<u8>>, budget: usize) -> Vec<Arc<Vec<u8>>> {
+        let mut retired = Vec::new();
         let cost = value.capacity();
         if cost > budget || self.data.contains_key(&key) {
-            return;
+            return retired;
         }
         while self.used + cost > budget || self.order.len() >= MAX_ENTRIES {
             let Some(old) = self.order.pop_front() else {
-                return;
+                return retired;
             };
             if let Some((_, referenced)) = self.data.get_mut(&old)
                 && std::mem::take(referenced)
@@ -60,11 +61,13 @@ impl Shard {
             }
             if let Some((old, _)) = self.data.remove(&old) {
                 self.used -= old.capacity();
+                retired.push(old);
             }
         }
         self.order.push_back(key);
         self.used += cost;
         self.data.insert(key, (value, false));
+        retired
     }
 }
 
@@ -234,10 +237,13 @@ fn serve_with_limit(request: &Request, limit: usize) -> Option<Result<Entry<'_>,
         data.truncate(n);
 
         let decoded = Arc::new(data);
-        bucket
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .insert(key, decoded.clone(), limit);
+        let retired =
+            bucket
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(key, decoded.clone(), limit);
+        // Free evicted blocks outside the shard lock so readers never wait on the allocator.
+        drop(retired);
         Ok(Entry::Decoded(decoded))
     })())
 }
