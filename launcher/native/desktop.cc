@@ -12,7 +12,7 @@ using namespace std;
 using namespace morfin;
 namespace ui = ImGui;
 static float scale;
-static ImFont *bodyFont, *bold, *mono, *icons, *playFont;
+static ImFont *bodyFont, *bold, *mono, *icons;
 static int page = 5;
 static const char* tabs[] = {"Game",        "Graphics", "Controls",  "File locations",
                              "Diagnostics", "Home",     "Recompile", "Launcher"};
@@ -391,9 +391,6 @@ void setup(float dpi) {
         bold = load("seguisb.ttf", 19);
     if (!bold)
         bold = bodyFont;
-    playFont = load("Oswald.ttf", 58);
-    if (!playFont)
-        playFont = bold;
     mono = load("consola.ttf", 14);
     icons = load("segmdl2.ttf", 18);
     io.FontDefault = bodyFont;
@@ -875,22 +872,29 @@ void desktop(HWND window, int testPage) {
             }
             ui::BeginDisabled(running || preparing);
             constexpr float center = 1201.f / 2;
-            bool pressed = hitArea(center - 102, 535, 204, 80, "Play");
+            bool pressed = hitArea(center - 82, 536, 164, 52, "Play");
             bool hot = ui::IsItemHovered() || ui::IsItemFocused();
-            float glow = smooth(ui::GetID("##playGlow"), hot ? 1.f : 0.f, 28.f);
-            auto color = running || preparing ? muted : blend(ink, IM_COL32_WHITE, glow);
-            const char* label = ready ? "PLAY" : "SETUP";
-            float size = roundf(77 * scale);
-            float labelWidth = playFont->CalcTextSizeA(size, FLT_MAX, 0, label).x / scale;
-            float lift = roundf(glow * 3);
-            text(center - labelWidth / 2, 530 - lift, label, color, playFont, 76);
-            float lineWidth = labelWidth * (.38f + .62f * glow);
-            box(center - lineWidth / 2, 611 - lift, lineWidth, 1.3f,
-                IM_COL32(255, 255, 255, int(92 + 158 * glow)));
+            float hover = smooth(ui::GetID("##playHover"), hot ? 1.f : 0.f, 26.f);
+            float down = smooth(ui::GetID("##playPress"), ui::IsItemActive() ? 1.f : 0.f, 45.f);
+            float spread = hover * 5 - down * 7;
+            float y = 562 - 2 * hover + 2 * down;
+            float half = 82 + spread;
+            bool busy = running || preparing;
+            box(center - half, y - 26, 2 * half, 52,
+                busy ? activeBg : blend(accent, IM_COL32_WHITE, hover), 26);
+            const char* label = ready ? "Play" : "Setup";
+            float size = roundf(27 * scale);
+            float widthPx = bold->CalcTextSizeA(size, FLT_MAX, 0, label).x;
+            float left = center - widthPx / (2 * scale) + (ready ? 13 : 0);
+            auto color = busy ? muted : bg;
+            if (ready) {
+                float x = left - 26 + 3 * hover;
+                draw->AddTriangleFilled(pt(x, y - 8), pt(x + 13, y), pt(x, y + 8), color);
+            }
+            text(left, y - 14, label, color, bold, 26);
             ui::EndDisabled();
             if (pressed && testPage < 0) {
                 if (ready) {
-                    feedback();
                     ::launch(window);
                 } else
                     navigate(3);

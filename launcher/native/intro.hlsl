@@ -91,6 +91,12 @@ float3 ribbon(float2 p, float phase, float aa, float wet, float reveal) {
         float water = .13 + .64 * exp(-abs(stripe) * 22) + .43 * exp(-abs(abs(h) - .64) * 20);
         float shine = .71 + .29 * cos(phase - 4 * path);
         water += .43 * pow(saturate(cos(3 * path + phase * 2)), 6) * exp(-3 * abs(h));
+        // A highlight travels along the actual strand, through both crossings.
+        if (time >= 100) {
+            float arc = 1 - cos(path - phase);
+            metal += (.48 * exp(-arc * 18) + .95 * exp(-arc * 160)) *
+                     (.22 + .78 * exp(-abs(h - .28) * 5));
+        }
         float3 silver = .8 + .2 * shine;
         float shadow = j == 0 ? lerp(.25, 1, smoothstep(.01, .077, abs(p.x))) : 1;
         color = lerp(color, silver * lerp(metal, water, wet) * shine * shadow,
@@ -555,7 +561,12 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
         float clock = time - 100;
         float2 q = p + float2(0, .075);
         float phase = clock * (6.2831853 / 4.8);
-        float3 mark = ribbon(q * .60, phase, .60 / min(height, width * 700 / 1201), 0, .91);
+        float sway = .105 * sin(phase * .5);
+        q.y += .012 * sin(phase);
+        q = mul(float2x2(cos(sway), -sin(sway), sin(sway), cos(sway)), q);
+        q.y *= 1 + .065 * sin(phase);
+        float zoom = .60 + .012 * cos(phase);
+        float3 mark = ribbon(q * zoom, phase, zoom / min(height, width * 700 / 1201), 0, .91);
         float glint = exp(-abs(q.x + .43 * q.y - .42 * sin(phase * .5)) * 32);
         return float4(mark * (1 + glint * .58), 1);
     }

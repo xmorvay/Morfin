@@ -227,8 +227,8 @@ static int run(bool check, bool play) {
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     setup(main_scale);
     if (play) {
-        launch(hwnd);
         ShowWindow(hwnd, SW_SHOW);
+        launch(hwnd);
     }
     ImVec4 clear_color(0.07f, 0.08f, 0.10f, 1);
     ImGui_ImplWin32_Init(hwnd);
@@ -269,7 +269,7 @@ static int run(bool check, bool play) {
         // Present(1) paces the frame at the monitor refresh rate. Drain input
         // after the wait so the pointer and hit tests use the latest position.
         FrameContext* frameCtx = nullptr;
-        if (check || (!IsIconic(hwnd) && !g_SwapChainOccluded))
+        if (check || (IsWindowVisible(hwnd) && !IsIconic(hwnd) && !g_SwapChainOccluded))
             frameCtx = WaitForNextFrameContext();
 
         // Poll and handle messages (inputs, window resize, etc.)
@@ -288,7 +288,7 @@ static int run(bool check, bool play) {
             pollLauncher(hwnd);
 
         // Handle window screen locked
-        if (!check && ((g_SwapChainOccluded &&
+        if (!check && (!IsWindowVisible(hwnd) || (g_SwapChainOccluded &&
                         g_pSwapChain->Present(0, DXGI_PRESENT_TEST) == DXGI_STATUS_OCCLUDED) ||
                        ::IsIconic(hwnd))) {
             ::Sleep(10);

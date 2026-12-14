@@ -1,5 +1,6 @@
 #include "profiles.hh"
 #include "runtime.hh"
+#include "audio.hh"
 #include "desktop.hh"
 #include "presence.hh"
 #include <tlhelp32.h>
@@ -10,6 +11,7 @@ namespace morfin {
 bool running, preparing, ready, cacheMissing;
 Preparation job;
 static HANDLE game;
+static ULONGLONG closeBy = 0;
 static LauncherPresence presence;
 static string presenceId = "1542936209540784188";
 
@@ -207,6 +209,11 @@ void prepareShaders() {
 void pollRuntime(HWND window, const char* section) {
     static ULONGLONG next = 0;
     auto now = GetTickCount64();
+    if (closeBy && (now >= closeBy || !cuePlaying(Cue::Launch))) {
+        closeBy = 0;
+        PostMessageW(window, WM_CLOSE, 0, 0);
+        return;
+    }
     if (now < next)
         return;
     next = now + 1000;
@@ -259,6 +266,11 @@ void stopPresence() {
 
 void launch(HWND hwnd) {
     morfin::startRuntime(morfin::LaunchMode::Game);
-    if (morfin::profile.value("close_after_launch", true))
-        PostMessageW(hwnd, WM_CLOSE, 0, 0);
+    if (morfin::profile.value("ui_sound_enabled", true))
+        playCue(Cue::Launch);
+    if (morfin::profile.value("close_after_launch", true)) {
+        // Hand the screen to the game now, but let XAudio finish the launch cue.
+        ShowWindow(hwnd, SW_HIDE);
+        morfin::closeBy = GetTickCount64() + 2600;
+    }
 }
