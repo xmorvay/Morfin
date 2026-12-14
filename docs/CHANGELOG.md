@@ -1,5 +1,12 @@
 # Morfin
 
+## 0.8.2 - Morfin for Windows (2026-12-15)
+
+- Direct runtime launches now prefer the launcher's keyboard layout over legacy bindings.
+- Turkish dialogue translation is opt-in under File locations.
+- Updated Discord artwork handling and reset frame generation history on abrupt camera rolls and aspect changes.
+- Refined shadow and lighting handling, added the Morvay Ultra profile and reduced allocations during draw preparation.
+
 ## 0.8.1 - Morfin for Windows (2026-12-14)
 
 - Updated the Windows runtime and replacement shaders using [upstream 0.7.1](UPSTREAM-CHANGELOG.md).

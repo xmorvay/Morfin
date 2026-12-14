@@ -1764,7 +1764,7 @@ struct LiveStore {
     bindings: Mutex<Arc<Bindings>>,
 }
 
-/// Resolves an existing `bindings.ini` (env override -> package root -> exe dir ->
+/// Resolves an existing `bindings.ini` (env override -> launcher config -> package root -> exe dir ->
 /// `%LOCALAPPDATA%\morfin`), or picks where to auto-create one when none exists.
 fn resolve_bindings_path(
     env_path: Option<PathBuf>,
@@ -1787,6 +1787,7 @@ fn resolve_bindings_path(
     };
     let mut candidates: Vec<PathBuf> = Vec::with_capacity(4);
     if let Some(root) = parent_root {
+        candidates.push(root.join("config").join("bindings.ini"));
         candidates.push(root.join("bindings.ini"));
     }
     if let Some(dir) = exe_dir {
@@ -9467,6 +9468,20 @@ mod tests {
         assert_eq!(
             resolve_bindings_path(None, Some(&bin), Some(&lad)),
             (tmp.join("bindings.ini"), true)
+        );
+        // Launching the runtime directly must use the same layout as the launcher.
+        let config = tmp.join("config");
+        std::fs::create_dir_all(&config).unwrap();
+        let layout = config.join("bindings.ini");
+        std::fs::write(&layout, "TurkishQ = 1\n").unwrap();
+        assert_eq!(
+            resolve_bindings_path(None, Some(&bin), Some(&lad)),
+            (layout, true)
+        );
+        let custom = tmp.join("custom.ini");
+        assert_eq!(
+            resolve_bindings_path(Some(custom.clone()), Some(&bin), Some(&lad)),
+            (custom, false)
         );
         // Default bindings include IJKL right-stick minigame fallback without polluting R-stick prompts.
         assert_eq!(parsed.axes[6], vec![b'J']);

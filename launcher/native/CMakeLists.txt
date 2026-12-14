@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(MorfinDesktop VERSION 0.8.1 LANGUAGES CXX RC)
+project(MorfinDesktop VERSION 0.8.2 LANGUAGES CXX RC)
 include(FetchContent)
 FetchContent_Declare(imgui
   URL https://codeload.github.com/ocornut/imgui/zip/6d910d5487d11ca567b61c7824b0c78c569d62f0
