@@ -38,7 +38,11 @@ pub(crate) fn start(started: SystemTime) -> Option<Presence> {
         .timestamps(activity::Timestamps::new().start(started));
     let asset = discord_option("ASSET").unwrap_or_default();
     if let Some(image) = game_artwork(&id, &asset) {
-        card = card.assets(activity::Assets::new().large_image(image.to_owned()));
+        card = card.assets(
+            activity::Assets::new()
+                .large_image(image.to_owned())
+                .large_text("Grand Theft Auto VI"),
+        );
     }
 
     let (stop, stopping) = mpsc::channel();
@@ -136,7 +140,11 @@ fn is_application_id(value: &str) -> bool {
 fn game_artwork<'a>(id: &str, value: &'a str) -> Option<&'a str> {
     // Older launcher profiles also supplied the menu icon to the game.
     image_asset(value)
-        .filter(|url| !url.ends_with("/launcher/native/f/Morfin.png"))
+        .filter(|url| {
+            let path = url.split(['?', '#']).next().unwrap_or_default();
+            !path.to_ascii_lowercase().ends_with("/launcher/native/f/morfin.png")
+                && !(id == "1542936209540784188" && path.eq_ignore_ascii_case("morfin"))
+        })
         .or_else(|| (id == "1542936209540784188").then_some(
             "https://cdn.discordapp.com/app-icons/1542936209540784188/4db5da1d537539a1dc24f786036753ad.png?size=512"
         ))
@@ -170,6 +178,9 @@ mod tests {
         let default = game_artwork(id, "").unwrap();
         assert!(default.contains("/app-icons/1542936209540784188/"));
         assert_eq!(game_artwork(id, old), Some(default));
+        assert_eq!(game_artwork(id, &format!("{old}?v=1")), Some(default));
+        assert_eq!(game_artwork(id, "morfin"), Some(default));
+        assert_eq!(game_artwork("123", "morfin"), Some("morfin"));
         assert_eq!(game_artwork(id, "custom"), Some("custom"));
         assert_eq!(game_artwork("123", ""), None);
     }

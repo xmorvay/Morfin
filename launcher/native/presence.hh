@@ -96,6 +96,7 @@ class LauncherPresence {
     void run(std::stop_token stop, std::string id, std::filesystem::path log) {
         std::string sent;
         int cooldown = 0;
+        auto refresh = std::chrono::steady_clock::now();
         while (!stop.stop_requested()) {
             std::string next;
             {
@@ -108,7 +109,8 @@ class LauncherPresence {
                 cooldown = 0;
             } else if (cooldown > 0)
                 --cooldown;
-            else if (sent != next || pipe == INVALID_HANDLE_VALUE ||
+            else if (sent != next || std::chrono::steady_clock::now() >= refresh ||
+                     pipe == INVALID_HANDLE_VALUE ||
                      !PeekNamedPipe(pipe, nullptr, 0, nullptr, nullptr, nullptr)) {
                 bool fresh = pipe == INVALID_HANDLE_VALUE;
                 Json activity = {{"name", "Morfin"},
@@ -133,6 +135,7 @@ class LauncherPresence {
                         std::ofstream(log) << "Discord accepted activity | Morfin name confirmed: "
                                            << std::boolalpha << nameConfirmed << "\n";
                     sent = next;
+                    refresh = std::chrono::steady_clock::now() + std::chrono::seconds(30);
                 }
             }
             Sleep(100);

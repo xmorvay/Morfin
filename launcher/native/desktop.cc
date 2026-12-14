@@ -693,7 +693,7 @@ static void drawLocations(HWND window) {
     }
     box(306, 223, 690, 1, line);
     fileRow(235, "Radio playlists", root / "radios");
-    fileRow(300, "Turkish text", root / "subtitles/native/tr_yama.ini");
+    toggle(300, "turkish_subtitles", "Turkish subtitles", "Translate dialogue on the next game launch");
     fileRow(365, "Profiles", config / "profiles");
     fileRow(430, "Game data", root / "data", 684);
     ui::BeginDisabled(running);

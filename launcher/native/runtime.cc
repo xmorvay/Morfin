@@ -107,8 +107,12 @@ static void configureGame() {
     env(L"MORFIN_DLSS_PATH", root / "bin/dlss");
     env(L"MORFIN_STREAMLINE_DIR", root / "bin/streamline");
     env(L"MORFIN_MUSIC_DIR", root / "radios");
-    env(L"MORFIN_NATIVE_SUBTITLES", root / "subtitles/native");
-    env(L"MORFIN_LANGUAGE", L"tr");
+    const bool turkish = profile.value("turkish_subtitles", false);
+    if (turkish)
+        env(L"MORFIN_NATIVE_SUBTITLES", root / "subtitles/native");
+    else
+        SetEnvironmentVariableW(L"MORFIN_NATIVE_SUBTITLES", nullptr);
+    SetEnvironmentVariableW(L"MORFIN_LANGUAGE", turkish ? L"tr" : nullptr);
     env(L"MORFIN_RESOLUTION", pathOf(profile.at("resolution")));
     env(L"MORFIN_PERF_OVERLAY", profile.value("overlay", true) ? L"simple" : L"off");
     SetEnvironmentVariableW(L"MORFIN_D3D12_DRED",

@@ -1234,7 +1234,16 @@ impl View {
             distance_sq += (self.to_world[3][axis] - old.to_world[3][axis]).powi(2);
             facing += self.to_world[2][axis] * old.to_world[2][axis];
         }
-        distance_sq > 32.0 * 32.0 || facing <= 0.0 || (self.fov - old.fov).abs() > 0.5
+        // A roll can flip the picture while the forward vector stays fixed.
+        // A switch to a different viewport also invalidates the old projection.
+        let up_dot: f64 = (0..3)
+            .map(|axis| self.to_world[1][axis] * old.to_world[1][axis])
+            .sum();
+        distance_sq > 32.0 * 32.0
+            || facing <= 0.0
+            || up_dot <= 0.0
+            || (self.fov - old.fov).abs() > 0.5
+            || (self.aspect - old.aspect).abs() > 0.01 * old.aspect
     }
 
     // On a reset both transforms must use the current camera, even if a
@@ -2796,6 +2805,15 @@ mod tests {
         rotated.to_world[0][0] = -1.0;
         rotated.to_world[2][2] = -1.0;
         assert!(rotated.cut_from(&camera(0.0)));
+        let mut rolled = camera(0.0);
+        rolled.to_world[0][0] = -1.0;
+        rolled.to_world[1][1] = -1.0;
+        assert!(rolled.cut_from(&camera(0.0)));
+        let mut resized = camera(0.0);
+        resized.aspect = 1.001;
+        assert!(!resized.cut_from(&camera(0.0)));
+        resized.aspect = 16.0 / 9.0;
+        assert!(resized.cut_from(&camera(0.0)));
         let mut zoom = camera(0.0);
         zoom.fov = 0.4;
         assert!(zoom.cut_from(&camera(0.0)));

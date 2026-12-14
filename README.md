@@ -118,6 +118,8 @@ To copy progress, close the game and open **Settings → File locations → Impo
 
 Under **Settings → Recompile**, **Fast** translates shaders, **Balanced** also checks compute and previously used graphics pipelines, and **Compile all** checks every supported pipeline.
 
+Turkish dialogue translation is off by default. Enable **Turkish subtitles** under **File locations**, save the profile and restart the game. This setting leaves the keyboard layout unchanged.
+
 The launcher shows the number of shaders found during scanning and the completed count once the total is known
 
 For more distant detail, select **Morvay Ultra** in the launcher's profile list and save before pressing Play. At 1080p it requests DLSS Ultra Quality (1472×832), the Scenery + grass draw distance and the game's own texture bias. **Scenery detail** requests High trees and texture streaming, with increased texture distances for buildings, objects and distant models. It also raises the per-frame texture upgrade limit from 5 to 10 on Series S. Find the foliage preset under **Graphics → Draw distance → Scenery + grass**. This requests 110% object distance, grass LOD 1 and medium grass shadows. Explicit F10 field values take priority. Switching back to Game default restores the original grass settings. Higher draw distance can increase CPU load. **Clear distance** disables depth of field and heat haze, including during cutscenes. Turn it off and restart to restore the game's effect settings.
