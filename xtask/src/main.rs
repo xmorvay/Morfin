@@ -45,9 +45,13 @@ fn local_time() -> String {
 
 fn log(level: &str, message: impl std::fmt::Display) {
     let now = local_time();
-    let color = if level == "info" { "95" } else { "91" };
+    let (marker, color) = match level {
+        "info" => ("+", 92),
+        "warn" => ("warn", 95),
+        _ => ("error", 91),
+    };
     anstream::eprintln!(
-        "[{}:{}:{}] \x1b[{color}m[{level}]\x1b[0m {message}",
+        "[{}:{}:{}] \x1b[{color}m[{marker}]\x1b[0m {message}",
         &now[8..10],
         &now[10..12],
         &now[12..]
@@ -73,7 +77,7 @@ fn run(command: &mut Command, id: &str) -> Result<()> {
                 if !library && !summary {
                     log("warn", message);
                 }
-            } else if line.to_ascii_lowercase().contains("warning") {
+            } else if line.contains(": warning ") || line.starts_with("CMake Warning") {
                 log("warn", line.trim());
             }
         }
@@ -101,9 +105,9 @@ fn revision() -> Result<String> {
 
 fn compile(target: &Path) -> Result<()> {
     let id = format!("{}-{}", revision()?, local_time());
-    log("info", format!("Morfin Windows x64 {id}"));
+    log("info", format!("Building Morfin for Windows x64 ({id})"));
 
-    log("info", "Building runtime and DirectX shaders");
+    log("info", "Building runtime and compiling DirectX shaders");
     let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     run(
         Command::new(cargo)
@@ -121,8 +125,11 @@ fn compile(target: &Path) -> Result<()> {
         &id,
     )?;
 
-    log("info", "Configuring launcher dependencies");
     let desktop = target.join("desktop");
+    if !desktop.join("_deps/imgui-src/imgui.cpp").is_file() || !desktop.join("json.hpp").is_file() {
+        log("info", "Downloading missing launcher dependencies");
+    }
+    log("info", "Configuring launcher with CMake");
     let mut icon = std::ffi::OsString::from("-DMORFIN_ICON=");
     icon.push(env::var_os("MORFIN_LAUNCHER_ICON").unwrap_or_default());
     run(
@@ -179,7 +186,7 @@ fn execute(task: Task) -> Result<()> {
         );
         log("info", format!("Build output in {}", target.display()));
     } else {
-        log("info", "Packaging Morfin");
+        log("info", "Packing Morfin");
         package::stage(&target, &dest)?;
         log(
             "info",

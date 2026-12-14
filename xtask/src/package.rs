@@ -105,30 +105,32 @@ pub fn stage(target: &Path, dest: &Path) -> Result<()> {
     fs::create_dir(dest).with_context(|| format!("Cannot create {}", dest.display()))?;
     fs::create_dir(dest.join("cache"))?;
     fs::create_dir(dest.join("radios"))?;
+    log("info", "Installing launcher and runtime");
     copy(&launcher, &dest.join("Morfin.exe"))?;
     copy(&runtime, &dest.join("bin/morfin.exe"))?;
     let count = files
         .iter()
         .filter(|p| p.extension().is_some_and(|ext| ext == "dxil"))
         .count();
-    log(
-        "info",
-        format!("Copying {count} DirectX shaders and their metadata"),
-    );
+    log("info", format!("Copying {count} DirectX shaders"));
     for file in files {
         copy(
             &shaders.join(&file),
             &dest.join("bin/shader-replace").join(file),
         )?;
     }
-    log("info", "Installing fonts, audio, subtitles and controls");
+    log("info", "Installing fonts, music and subtitles");
     for &(src, name) in ASSETS {
+        if name == "config/bindings.ini" {
+            log("info", "Setting up keyboard controls and profiles");
+        }
         copy(Path::new(src), &dest.join(name))?;
     }
     log("info", "Copying licenses");
     for &(src, name) in LICENSES {
         copy(Path::new(src), &dest.join("bin/licenses").join(name))?;
     }
+    log("info", "Writing launcher configuration");
     fs::write(
         dest.join("config/launcher-config.json"),
         r#"{"paths":{"gameDir":""},"profile":"Morvay"}"#,

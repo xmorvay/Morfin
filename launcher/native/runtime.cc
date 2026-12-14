@@ -183,6 +183,7 @@ static void startRuntime(LaunchMode mode) {
     if (!shaders) {
         save();
         configureGame();
+        presence.stop();
     }
     auto name = logName(shaders);
     game = spawn(shaders ? shaderCommand() : command(), name);
@@ -196,7 +197,6 @@ static void startRuntime(LaunchMode mode) {
         return;
     }
 
-    presence.stop();
     status = "Game running";
 }
 
@@ -244,8 +244,11 @@ void pollRuntime(HWND window, const char* section) {
         }
     }
 
+    if (running && !preparing) {
+        presence.stop();
+        return;
+    }
     string state = preparing ? job.label()
-                   : running ? ""
                    : section ? string("Settings  /  ") + section
                              : "Main";
     presence.update(state, presenceId, logs / "launcher-rpc.log");

@@ -34,11 +34,10 @@ pub(crate) fn start(started: SystemTime) -> Option<Presence> {
     let details = discord_option("DETAILS").unwrap_or_default();
     let custom = details.trim().to_owned();
     let mut card = activity::Activity::new()
-        .name("Morfin")
+        .name("Grand Theft Auto VI")
         .timestamps(activity::Timestamps::new().start(started));
-    if let Ok(asset) = discord_option("ASSET")
-        && let Some(image) = image_asset(&asset)
-    {
+    let asset = discord_option("ASSET").unwrap_or_default();
+    if let Some(image) = game_artwork(&id, &asset) {
         card = card.assets(activity::Assets::new().large_image(image.to_owned()));
     }
 
@@ -114,7 +113,7 @@ pub(crate) fn start(started: SystemTime) -> Option<Presence> {
 
 fn display_details<'a>(custom: &'a str, current: &'a str) -> &'a str {
     match custom {
-        "" | "Playing on PC" | "In Leonida" | "Entering Leonida" => current,
+        "" | "Morfin" | "Playing on PC" | "In Leonida" | "Entering Leonida" => current,
         _ => custom,
     }
 }
@@ -122,7 +121,7 @@ fn display_details<'a>(custom: &'a str, current: &'a str) -> &'a str {
 #[test]
 fn presence_details() {
     assert_eq!(display_details("Playing on PC", "Paused"), "Paused");
-    for legacy in ["", "In Leonida", "Entering Leonida"] {
+    for legacy in ["", "Morfin", "In Leonida", "Entering Leonida"] {
         for state in ["Loading", "Main Menu", "Story Mode", "Paused"] {
             assert_eq!(display_details(legacy, state), state);
         }
@@ -132,6 +131,15 @@ fn presence_details() {
 
 fn is_application_id(value: &str) -> bool {
     value.bytes().all(|byte| byte.is_ascii_digit()) && value.parse::<u64>().is_ok_and(|id| id != 0)
+}
+
+fn game_artwork<'a>(id: &str, value: &'a str) -> Option<&'a str> {
+    // Older launcher profiles also supplied the menu icon to the game.
+    image_asset(value)
+        .filter(|url| !url.ends_with("/launcher/native/f/Morfin.png"))
+        .or_else(|| (id == "1542936209540784188").then_some(
+            "https://cdn.discordapp.com/app-icons/1542936209540784188/4db5da1d537539a1dc24f786036753ad.png?size=512"
+        ))
 }
 
 fn image_asset(value: &str) -> Option<&str> {
@@ -152,7 +160,19 @@ fn image_asset(value: &str) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{image_asset, is_application_id};
+    use super::{game_artwork, image_asset, is_application_id};
+
+    #[test]
+    fn game_replaces_legacy_launcher_artwork_but_keeps_custom_assets() {
+        let id = "1542936209540784188";
+        let old =
+            "https://raw.githubusercontent.com/xmorvay/Morfin/main/launcher/native/f/Morfin.png";
+        let default = game_artwork(id, "").unwrap();
+        assert!(default.contains("/app-icons/1542936209540784188/"));
+        assert_eq!(game_artwork(id, old), Some(default));
+        assert_eq!(game_artwork(id, "custom"), Some("custom"));
+        assert_eq!(game_artwork("123", ""), None);
+    }
 
     #[test]
     fn application_id_requires_nonzero_decimal() {

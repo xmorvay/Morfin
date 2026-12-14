@@ -31,7 +31,8 @@ fn stage_only_requires_built_artifacts() {
         .unwrap();
     assert!(!output.status.success());
     let log = String::from_utf8(output.stderr).unwrap();
-    assert!(log.contains("[info] Packaging Morfin"));
+    assert!(log.contains("] [+] Packing Morfin"));
+    assert!(!log.contains("[warn]"));
     assert!(log.contains("[error] Missing"));
     assert!(!dest.join("package").exists());
     std::fs::remove_file(exe).unwrap();

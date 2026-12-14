@@ -137,6 +137,12 @@ class LauncherPresence {
             }
             Sleep(100);
         }
+        if (pipe != INVALID_HANDLE_VALUE && !sent.empty()) {
+            Json clear = {{"cmd", "SET_ACTIVITY"},
+                          {"nonce", std::to_string(++nonce)},
+                          {"args", {{"pid", GetCurrentProcessId()}, {"activity", nullptr}}}};
+            send(1, clear.dump());
+        }
         disconnect();
     }
 

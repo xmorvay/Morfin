@@ -2,6 +2,8 @@
 
 ## 0.8.0 - Morfin for Windows (2026-12-14)
 
+- Discord switches from Morfin to Grand Theft Auto VI during gameplay, including with older launcher profiles.
+- Build progress uses green [+] markers and purple warnings.
 - The loading logo lights up earlier with a moving silver highlight.
 - `cargo xtask build` packages the Windows launcher and runtime in MorfinVI, including from a source ZIP.
 
