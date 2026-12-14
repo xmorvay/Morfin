@@ -3093,6 +3093,8 @@ struct Picks<T = crate::shadow::Shadow> {
     /// Where the sweep's next share begins.
     #[cfg(feature = "diagnostics")]
     cursor: u32,
+    // Per-heap scratch for the dirty indices collected on each pass.
+    dirty_slots: Vec<u32>,
     slots: crate::host::FastMap<u32, Picked<T>>,
     /// (entry, slot) of the slots whose record names a table entry.
     by_entry: std::collections::BTreeSet<(u32, u32)>,
@@ -3124,6 +3126,7 @@ impl<T> Default for Picks<T> {
             ended: 0,
             #[cfg(feature = "diagnostics")]
             cursor: 0,
+            dirty_slots: Vec::new(),
             slots: Default::default(),
             by_entry: Default::default(),
             by_watch: Default::default(),
@@ -3433,15 +3436,24 @@ impl<T> Picks<T> {
 
 /// `ranges` in order, those that meet joined.
 fn joined(mut ranges: Vec<(u64, u64)>) -> Vec<(u64, u64)> {
+    // Compact the sorted buffer in place. The write index never overtakes
+    // the read index, including when several nested ranges collapse.
+    if ranges.len() < 2 {
+        return ranges;
+    }
     ranges.sort_unstable();
-    let mut out: Vec<(u64, u64)> = Vec::with_capacity(ranges.len());
-    for (start, end) in ranges {
-        match out.last_mut() {
-            Some(last) if start <= last.1 => last.1 = last.1.max(end),
-            _ => out.push((start, end)),
+    let mut last = 0;
+    for read in 1..ranges.len() {
+        let (start, end) = ranges[read];
+        if start <= ranges[last].1 {
+            ranges[last].1 = ranges[last].1.max(end);
+        } else {
+            last += 1;
+            ranges[last] = (start, end);
         }
     }
-    out
+    ranges.truncate(last + 1);
+    ranges
 }
 
 /// Whether one of the ranges of [`joined`] meets `[start, end)`.
@@ -6225,7 +6237,8 @@ impl State {
         let ended = crate::descriptor::ended_count();
         let changes = crate::descriptor::stage::changes_in(picks.seq, seq);
         let entries = crate::descriptor::ended_in(picks.ended, ended);
-        let mut slots = host.buffer_changes();
+        let mut slots = std::mem::take(&mut picks.dirty_slots);
+        host.collect_changes(&mut slots);
         let mut why = [0u64; 5];
         let all = match (picks.passes, changes, entries) {
             (1.., Some(changes), Some(entries)) => {
@@ -6391,6 +6404,11 @@ impl State {
         // Per host copy, the span its picked views cover ([`Picks`]' own).
         let views = picks.views;
         let spans = picks.published_spans();
+        let slot_count = slots.len();
+        // Retain at most 256 KiB per heap after a full rebuild.
+        if slots.capacity() <= 65_536 {
+            picks.dirty_slots = slots;
+        }
         drop(kept);
         // The pass itself is gated to once per frame above, so every copy's
         // span is already refreshed at most once a frame (including unwatched
@@ -6427,7 +6445,7 @@ impl State {
             }
         }
         pass.finish();
-        HEAP_PASS_VIEWS[0].fetch_add(slots.len() as u64, Ordering::Relaxed);
+        HEAP_PASS_VIEWS[0].fetch_add(slot_count as u64, Ordering::Relaxed);
         HEAP_PASS_VIEWS[1].fetch_add(spans.len() as u64, Ordering::Relaxed);
         HEAP_BUFFER_PASSES.fetch_add(1, Ordering::Relaxed);
         HEAP_BUFFER_MICROS.fetch_add(started.elapsed().as_micros() as u64, Ordering::Relaxed);
@@ -6438,7 +6456,7 @@ impl State {
             LOGGED.store(u64::from(views), Ordering::Relaxed);
             let bytes: u64 = spans.iter().map(|s| s.2 - s.1).sum();
             tracing::debug!(
-                slots = slots.len(),
+                slots = slot_count,
                 views,
                 copies = spans.len(),
                 mb = bytes >> 20,
@@ -13824,6 +13842,17 @@ mod picks_tests {
             }
         }
         by_id.into_iter().map(|(id, (f, t))| (id, f, t)).collect()
+    }
+
+    #[test]
+    fn joined_reuses_the_input_and_merges_nested_and_adjacent_changes() {
+        let input = vec![(15, 21), (2, 7), (1, 8), (8, 10), (15, 21), (19, u64::MAX)];
+        let storage = input.as_ptr();
+        let result = super::joined(input);
+        assert_eq!(result.as_ptr(), storage);
+        assert_eq!(result, [(1, 10), (15, u64::MAX)]);
+        assert!(super::joined(vec![]).is_empty());
+        assert_eq!(super::joined(vec![(1, 3)]), [(1, 3)]);
     }
 
     #[test]

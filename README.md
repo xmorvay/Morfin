@@ -100,7 +100,7 @@ Use the same save, route, weather, camera, driver and graphics settings for both
 ./scripts/compare-fps.ps1 -Path .\before.err.log,.\after.err.log
 ```
 
-Morfin saves runtime logs under `%TEMP%\Morfin\logs\play-*.err.log`. The script accepts logs with the same host format. It reports render FPS over logged intervals, excluding intervals below 3,001 draws per frame by default. Use `-MinDraws 0` to include menus and loading. P05 and P95 describe interval averages. They cannot measure individual frame stutters or 1% lows.
+Morfin saves runtime logs under `%TEMP%\Morfin\logs\play-*.err.log`. The script accepts logs with the same host format. It reports render FPS over logged intervals, excluding intervals below 3,001 draws per frame by default. Use `-MinDraws 0` to include menus and loading. PresentFPS divides the number of recorded present intervals by their combined duration. It stays blank if the log lacks complete timing data. P05 and P95 describe interval averages. They cannot measure individual frame stutters or 1% lows.
 
 ## Getting started
 

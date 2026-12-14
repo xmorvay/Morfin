@@ -184,12 +184,19 @@ fn publish_mirror_key(
 
 /// Drains `changed` into a `Vec` while retaining the hash table allocation
 /// across frames (capped so a one-off burst does not keep an unbounded table).
-fn drain_buffer_changes(changed: &Mutex<std::collections::HashSet<u32>>) -> Vec<u32> {
+fn collect_buffer_changes(changed: &Mutex<std::collections::HashSet<u32>>, out: &mut Vec<u32>) {
+    out.clear();
     let mut guard = changed.lock().unwrap_or_else(|e| e.into_inner());
-    let out: Vec<u32> = guard.drain().collect();
+    out.extend(guard.drain());
     if guard.capacity() > 65_536 {
         guard.shrink_to(65_536);
     }
+}
+
+#[cfg(test)]
+fn drain_buffer_changes(changed: &Mutex<std::collections::HashSet<u32>>) -> Vec<u32> {
+    let mut out = Vec::new();
+    collect_buffer_changes(changed, &mut out);
     out
 }
 
@@ -1785,6 +1792,11 @@ impl HostHeap {
 
     /// The title slots whose buffer view was written, or went, since the
     /// last call.
+    pub(crate) fn collect_changes(&self, slots: &mut Vec<u32>) {
+        collect_buffer_changes(&self.changed, slots);
+    }
+
+    #[cfg(test)]
     pub(crate) fn buffer_changes(&self) -> Vec<u32> {
         drain_buffer_changes(&self.changed)
     }
