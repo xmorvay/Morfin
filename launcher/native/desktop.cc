@@ -602,18 +602,24 @@ static void drawGraphics() {
 static void drawControls() {
     fileRow(170, "Keyboard bindings", config / "bindings.ini");
     text(306, 246, "TR-Q   /   DEFAULT SHORTCUTS", accent, mono, 14);
-    const char* labels[] = {"Sprint",
-                            "Enter or leave vehicle",
-                            "Handbrake",
-                            "Open vehicle radio",
-                            "Previous / next station",
-                            "Equipment pages"};
-    const char* keys[] = {"Shift",          "F", "Space", "Hold Q", "Q + Tab   /   Q + E",
-                          "Hold Tab then Q"};
-    for (int i = 0; i < 6; i++) {
-        text(306, 285 + i * 44, labels[i]);
-        text(759, 285 + i * 44, keys[i], ink, mono, 15);
-        box(306, 315 + i * 44, 690, 1, line);
+    static constexpr struct {
+        const char* action;
+        const char* keys;
+    } shortcuts[] = {
+        {"Interact", "E   /   Hold E"},
+        {"Sprint", "Shift"},
+        {"Enter or leave vehicle", "F"},
+        {"Handbrake", "Space"},
+        {"Open vehicle radio", "Hold Q"},
+        {"Previous / next station", "Q + Tab   /   Q + E"},
+        {"Equipment pages", "Hold Tab then Q"},
+    };
+    int y = 280;
+    for (const auto& shortcut : shortcuts) {
+        text(306, y, shortcut.action);
+        text(759, y, shortcut.keys, ink, mono, 15);
+        box(306, y + 30, 690, 1, line);
+        y += 41;
     }
 }
 
