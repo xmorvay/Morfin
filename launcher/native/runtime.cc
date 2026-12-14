@@ -247,7 +247,7 @@ void pollRuntime(HWND window, const char* section) {
     string state = preparing ? job.label()
                    : running ? ""
                    : section ? string("Settings  /  ") + section
-                             : "Main menu";
+                             : "Main";
     presence.update(state, presenceId, logs / "launcher-rpc.log");
 }
 

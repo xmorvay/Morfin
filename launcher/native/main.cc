@@ -1,5 +1,4 @@
 #include <chrono>
-#include <thread>
 #include <algorithm>
 #include <fstream>
 #include <filesystem>
@@ -265,33 +264,14 @@ static int run(bool check, bool play) {
     int page = 0;
     bool done = false;
     using Clock = std::chrono::steady_clock;
-    auto deadline = Clock::now();
-    auto previous = deadline;
-    HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
-                                          TIMER_ALL_ACCESS);
-    DEVMODEW displayMode{};
-    displayMode.dmSize = sizeof displayMode;
-    bool pace = bench || (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &displayMode) &&
-                          displayMode.dmDisplayFrequency > 61);
+    auto previous = Clock::now();
     while (!done) {
-        // Wait before sampling input. At 60 Hz the swap chain already paces us.
-        if ((!check || bench) && pace && !IsIconic(hwnd)) {
-            constexpr auto interval = std::chrono::nanoseconds(16666667);
-            LARGE_INTEGER due{};
-            due.QuadPart =
-                std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - deadline)
-                    .count() /
-                100;
-            if (due.QuadPart < 0) {
-                if (timer && SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE))
-                    WaitForSingleObject(timer, 20);
-                else
-                    std::this_thread::sleep_until(deadline);
-            }
-            deadline += interval;
-            if (deadline < Clock::now())
-                deadline = Clock::now();
-        }
+        // Present(1) paces the frame at the monitor refresh rate. Drain input
+        // after the wait so the pointer and hit tests use the latest position.
+        FrameContext* frameCtx = nullptr;
+        if (check || (!IsIconic(hwnd) && !g_SwapChainOccluded))
+            frameCtx = WaitForNextFrameContext();
+
         // Poll and handle messages (inputs, window resize, etc.)
         // See the WndProc() function below for our to dispatch events to the Win32 backend.
         MSG msg;
@@ -316,7 +296,8 @@ static int run(bool check, bool play) {
         }
         g_SwapChainOccluded = false;
 
-        FrameContext* frameCtx = WaitForNextFrameContext();
+        if (!frameCtx)
+            frameCtx = WaitForNextFrameContext();
         // Start the Dear ImGui frame
         ImGui_ImplDX12_NewFrame();
         ImGui_ImplWin32_NewFrame();
@@ -453,8 +434,7 @@ static int run(bool check, bool play) {
     WaitForPendingOperations();
 
     // Cleanup
-    if (timer)
-        CloseHandle(timer);
+
     stopPresence();
     closeAudio();
     opening.frames->Unmap(0, nullptr);

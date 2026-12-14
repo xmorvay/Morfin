@@ -487,7 +487,7 @@ static void pointerFx(HWND window) {
         lag = p;
         visible = true;
     }
-    float f = 1 - expf(-io.DeltaTime * 32);
+    float f = 1 - expf(-io.DeltaTime * 80);
     lag.x += (p.x - lag.x) * f;
     lag.y += (p.y - lag.y) * f;
     auto d = ui::GetForegroundDrawList();
@@ -499,8 +499,8 @@ static void pointerFx(HWND window) {
     if (b < 1)
         d->AddCircle(origin, (3 + b * 15) * scale, IM_COL32(227, 227, 227, int(170 * (1 - b))), 28,
                      scale);
-    for (int i = 0; i < 8; i++) {
-        float k = i / 8.f;
+    for (int i = 0; i < 4; i++) {
+        float k = i / 4.f;
         d->AddCircleFilled({p.x + (lag.x - p.x) * k, p.y + (lag.y - p.y) * k}, scale * (3 - k * 2),
                            IM_COL32(208, 208, 208, int(69 * (1 - k))));
     }
@@ -835,44 +835,58 @@ void desktop(HWND window, int testPage) {
                                      : "Ready";
     try {
         if (home) {
+            originPx.x = screen.x - 1235 * scale;
             draw->PushClipRect(pt(875, 68), pt(1114, 111), true);
             float width = bodyFont->CalcTextSizeA(20 * scale, FLT_MAX, 0, active.c_str()).x / scale;
-            text(max(877.f, 1108 - width), 75, active, ink, bodyFont, 19);
+            text(max(877.f, 1108 - width), 62, active, ink, bodyFont, 19);
             draw->PopClipRect();
             for (int i = 0; i < 4; i++) {
                 int dest = i == 0 ? 7 : i == 1 ? 0 : i == 2 ? 3 : 6;
-                float y = 48 + i * 55;
-                if (hitArea(1123, y, 49, 49, tabs[dest]))
+                float y = 42 + i * 62;
+                if (hitArea(1119, y - 4, 56, 56, tabs[dest]))
                     navigate(dest);
                 bool hot = ui::IsItemHovered() || ui::IsItemFocused();
-                float glow = smooth(ui::GetID(tabs[dest]) ^ 0xac87u, hot ? 1.f : 0.f);
-                draw->AddCircleFilled(pt(1147, y + 24), (18 + 6 * glow) * scale,
+                float glow = smooth(ui::GetID(tabs[dest]) ^ 0xac87u, hot ? 1.f : 0.f, 32.f);
+                draw->AddCircleFilled(pt(1147, y + 24), (21 + 5 * glow) * scale,
                                       IM_COL32(242, 242, 242, int(44 * glow)));
                 if (i == 0)
-                    draw->AddCircle(pt(1147, y + 24), 23 * scale, hot ? accent : muted, 48,
+                    draw->AddCircle(pt(1147, y + 24), 25 * scale, hot ? accent : muted, 48,
                                     1.5f * scale);
-                text(1136, y + 13,
+                text(1135, y + 12,
                      i == 0   ? "\uE77B"
                      : i == 1 ? "\uE713"
                      : i == 2 ? "\uE8DA"
                               : "\uE72C",
-                     blend(ink, accent, glow), icons, 21);
-                if (hot)
-                    ui::SetTooltip("%s", tabs[dest]);
+                     blend(ink, accent, glow), icons, 23);
+                if (i && glow > .01f) {
+                    const char* hint = tabs[dest];
+                    float size = roundf(19 * scale);
+                    float widthPx = bodyFont->CalcTextSizeA(size, FLT_MAX, 0, hint).x;
+                    text(1108 - widthPx / scale + 4 * (1 - glow), y + 14, hint,
+                         IM_COL32(230, 230, 230, int(255 * glow)), bodyFont, 18);
+                }
                 if (i == 1)
-                    box(1135, y + 54, 24, 1, line);
+                    box(1135, y + 55, 24, 1, line);
             }
+            originPx = contentOrigin;
             if (preparing || (cacheMissing && ready && !running)) {
                 if (btn(62, 586, 285, preparing ? job.label().c_str() : "Compile shaders"))
                     navigate(6);
             }
             ui::BeginDisabled(running || preparing);
-            bool pressed = hitArea(902, 568, 258, 70, "Play");
-            float glow = smooth(ui::GetID("##playGlow"), ui::IsItemHovered() ? 1.f : 0.f);
-            auto color = running || preparing ? muted : blend(ink, accent, glow);
+            constexpr float center = 1201.f / 2;
+            bool pressed = hitArea(center - 102, 535, 204, 80, "Play");
+            bool hot = ui::IsItemHovered() || ui::IsItemFocused();
+            float glow = smooth(ui::GetID("##playGlow"), hot ? 1.f : 0.f, 28.f);
+            auto color = running || preparing ? muted : blend(ink, IM_COL32_WHITE, glow);
             const char* label = ready ? "PLAY" : "SETUP";
-            float widthPx = playFont->CalcTextSizeA(65 * scale, FLT_MAX, 0, label).x;
-            text(1031 - widthPx / (2 * scale), 560 - roundf(glow * 4), label, color, playFont, 64);
+            float size = roundf(77 * scale);
+            float labelWidth = playFont->CalcTextSizeA(size, FLT_MAX, 0, label).x / scale;
+            float lift = roundf(glow * 3);
+            text(center - labelWidth / 2, 530 - lift, label, color, playFont, 76);
+            float lineWidth = labelWidth * (.38f + .62f * glow);
+            box(center - lineWidth / 2, 611 - lift, lineWidth, 1.3f,
+                IM_COL32(255, 255, 255, int(92 + 158 * glow)));
             ui::EndDisabled();
             if (pressed && testPage < 0) {
                 if (ready) {

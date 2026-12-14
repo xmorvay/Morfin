@@ -553,9 +553,9 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
     float2 p = (pos.xy - .5 * float2(width, height)) / min(height, width * 700 / 1201);
     if (time >= 100) {
         float clock = time - 100;
-        float2 q = p;
+        float2 q = p + float2(0, .075);
         float phase = clock * (6.2831853 / 4.8);
-        float3 mark = ribbon(q * .739, phase, .739 / height, 0, .91);
+        float3 mark = ribbon(q * .60, phase, .60 / min(height, width * 700 / 1201), 0, .91);
         float glint = exp(-abs(q.x + .43 * q.y - .42 * sin(phase * .5)) * 32);
         return float4(mark * (1 + glint * .58), 1);
     }
