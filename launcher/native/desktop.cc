@@ -71,8 +71,6 @@ static void box(float x, float y, float w, float h, ImU32 c, float r = 0) {
     ui::GetWindowDrawList()->AddRectFilled(pt(x, y), pt(x + w, y + h), c, r * scale);
 }
 
-static ImFont* introFont = nullptr;
-
 static void text(float x, float y, const string& s, ImU32 c = ink, ImFont* font = nullptr,
                  float size = 16) {
     ui::GetWindowDrawList()->AddText(font ? font : bodyFont, roundf((size + 1) * scale),
@@ -377,15 +375,12 @@ void setup(float dpi) {
     io.Fonts->TexMinWidth = 2048;
     io.Fonts->TexMinHeight = 2048;
     io.Fonts->TexDesiredFormat = ImTextureFormat_RGBA32;
-    introFont = load("segoeuil.ttf", 34);
     bodyFont = load("MonaText.ttf", 18);
     if (!bodyFont)
         bodyFont = load("segoeui.ttf", 19);
     if (!bodyFont)
         bodyFont = io.Fonts->AddFontDefault();
 
-    if (!introFont)
-        introFont = bodyFont;
     bold = load("MonaTitle.ttf", 18);
     if (!bold)
         bold = load("seguisb.ttf", 19);
@@ -451,16 +446,14 @@ void introLabels() {
         return;
     }
     const float dt = introTime - 6.12f;
-    alpha = (.085f + .51f * fade((dt - 1.43f) / 3.1f)) * (1 - fade((introTime - 10.47f) / .57f));
-    run("MORFIN", introFont, 43, 12, 407, 6.26f, .055f);
     alpha = .275f * fade(dt / .29f) * (1 - fade((introTime - 10.22f) / .34f));
-    run("Loading...", bodyFont, 16, .29f, 517, 6.12f, 0);
+    run("Loading...", bodyFont, 16, .29f, 432, 6.12f, 0);
     // Stagger entry and exit. Each dot coasts across the top of its orbit.
     for (int i = 0; i < 5; i++) {
         float age = dt - .134f * i;
         float phase = age * 3.76f;
         float angle = phase + .64f * sinf(phase) + 1.57f;
-        ImVec2 at(center + 17 * scale * cosf(angle), originPx.y + (592 + 17 * sinf(angle)) * scale);
+        ImVec2 at(center + 17 * scale * cosf(angle), originPx.y + (498 + 17 * sinf(angle)) * scale);
         float radius = (1.98f - i * .07f) * scale;
         int opacity = int(139 * fade(age / .16f) * (1 - fade((age - 3.49f) / .25f)));
         draw->AddCircleFilled(at, radius * 1.6f, IM_COL32(238, 238, 238, opacity / 5));
@@ -702,36 +695,29 @@ static constexpr float homeCenter = 1201.f / 2;
 
 static float playHover;
 
-static bool launchControl(float elapsed, float launch, bool previewHover) {
+static bool launchControl(float elapsed, bool previewHover) {
     const bool busy = running || preparing;
-    ui::BeginDisabled(busy || launch >= 0);
-    bool pressed = hitArea(homeCenter - 108, 554, 216, 74, "Play");
+    ui::BeginDisabled(busy);
+    bool pressed = hitArea(homeCenter - 85, 549, 170, 76, "Play");
     bool hot = ui::IsItemHovered() || ui::IsItemFocused();
-    playHover = smooth(ui::GetID("##playHover"), hot ? 1.f : 0.f, 13);
+    playHover = smooth(ui::GetID("##playHover"), hot ? 1.f : 0.f, 18);
     ui::EndDisabled();
 
+    const char* label = ready ? "Play" : "Setup";
     float k = previewHover ? 1.f : playHover;
-    auto label = ready ? "PLAY" : "SETUP";
-    float size = roundf(43 * scale);
-    float gap = (12 + 5 * k) * scale;
-    auto advance = [&](const char* p) {
-        return introFont->CalcTextSizeA(size, FLT_MAX, 0, p, p + 1).x + gap;
-    };
-    float width = -gap;
-    for (auto p = label; *p; ++p)
-        width += advance(p);
-
-    float alpha = busy && launch < 0 ? .24f : .55f + .45f * k;
-    alpha *= clamp((elapsed - .14f) / .52f, 0.f, 1.f);
-    if (launch >= 0 && launch < 1.1f)
-        alpha *= 1 - clamp(launch / .23f, 0.f, 1.f);
-    auto color = IM_COL32(255, 255, 255, int(255 * alpha));
-    auto pos = pt(homeCenter, 568 - 2 * k);
-    float x = pos.x - width / 2;
-    for (auto p = label; *p; ++p) {
-        ui::GetWindowDrawList()->AddText(introFont, size, {roundf(x), roundf(pos.y)}, color, p,
-                                         p + 1);
-        x += advance(p);
+    float size = roundf(44 * scale);
+    float width = bold->CalcTextSizeA(size, FLT_MAX, 0, label).x;
+    auto pos = pt(homeCenter, 561 - 2 * k);
+    float fade = clamp((elapsed - .14f) / .52f, 0.f, 1.f);
+    float alpha = busy ? .32f : .78f + .22f * k;
+    auto draw = ui::GetWindowDrawList();
+    draw->AddText(bold, size, {roundf(pos.x - width / 2), roundf(pos.y)},
+                  IM_COL32(255, 255, 255, int(255 * alpha * fade)), label);
+    if (k > .01f && !busy) {
+        float half = width * .47f * k;
+        float y = roundf(pos.y + size * 1.14f);
+        draw->AddLine({pos.x - half, y}, {pos.x + half, y},
+                      IM_COL32(240, 240, 240, int(190 * k * fade)), scale);
     }
     return pressed;
 }
@@ -750,12 +736,8 @@ void desktop(HWND window, int testPage) {
         intro = (testPage - 1000) / 60.f;
         ui::GetIO().ConfigFlags |= ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoKeyboard;
     }
-    // Exercise the actual launch animation without starting a game in self-test.
-    float launchTime = launchSeconds();
-    if (testPage >= 42 && testPage < 48) {
+    if (testPage == 42)
         intro = 13.f;
-        launchTime = testPage == 42 ? -1.f : (testPage - 43) * .25f;
-    }
     bool skipNow = false;
     if (testPage < 0 && !skipped && intro < 11.22f) {
         if (ui::GetFrameCount() == 1)
@@ -858,19 +840,9 @@ void desktop(HWND window, int testPage) {
     static float extraTime = 0;
     if (home && (introTime < 0 || introTime > 10.78f)) {
         extraTime = fmodf(extraTime + 1.65f * playHover * ui::GetIO().DeltaTime, 48.f);
-        drawBackdrop(draw, max(0.f, intro - revealAt) + extraTime, launchTime);
+        drawBackdrop(draw, max(0.f, intro - revealAt) + extraTime);
     } else
         playHover = 0;
-    if (home && launchTime >= 0 && launchTime < 1.1f) {
-        if (introActive)
-            ui::EndDisabled();
-        if (launchTime < .23f)
-            launchControl(intro - revealAt, launchTime, true);
-        endHover(false);
-        ui::SetMouseCursor(ImGuiMouseCursor_None);
-        ui::End();
-        return;
-    }
     draw->AddRectFilled({0, 0}, screen, IM_COL32(0, 0, 0, home ? int(255 * shade) : 255));
     const auto contentOrigin = originPx;
     originPx = {screen.x - 1201 * scale, 0};
@@ -970,7 +942,7 @@ void desktop(HWND window, int testPage) {
                 if (btn(62, 586, 285, preparing ? job.label().c_str() : "Compile shaders"))
                     navigate(6);
             }
-            bool pressed = launchControl(intro - revealAt, launchTime, testPage == 42);
+            bool pressed = launchControl(intro - revealAt, testPage == 42);
             if (pressed && testPage < 0) {
                 if (ready) {
                     ::launch(window);

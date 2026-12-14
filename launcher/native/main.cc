@@ -116,10 +116,9 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 #include "intro.hh"
 
 static IntroPass* backdropPass;
-static float backdropTime, backdropLaunch;
+static float backdropTime;
 
-void drawBackdrop(ImDrawList* draw, float seconds, float launch) {
-    backdropLaunch = launch;
+void drawBackdrop(ImDrawList* draw, float seconds) {
     backdropTime = 100.f + fmodf(seconds, 48.f);
     draw->AddCallback(
         [](const ImDrawList*, const ImDrawCmd* cmd) {
@@ -127,7 +126,7 @@ void drawBackdrop(ImDrawList* draw, float seconds, float launch) {
                 ImGui::GetPlatformIO().Renderer_RenderState);
             auto size = ImGui::GetIO().DisplaySize;
             static_cast<IntroPass*>(cmd->UserCallbackData)
-                ->draw(state->CommandList, backdropTime, size.x, size.y, backdropLaunch);
+                ->draw(state->CommandList, backdropTime, size.x, size.y);
         },
         backdropPass);
     draw->AddCallback(ImDrawCallback_ResetRenderState, nullptr);
@@ -228,8 +227,8 @@ static int run(bool check, bool play) {
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     setup(main_scale);
     if (play) {
-        ShowWindow(hwnd, SW_SHOW);
         launch(hwnd);
+        ShowWindow(hwnd, SW_SHOW);
     }
     ImVec4 clear_color(0.07f, 0.08f, 0.10f, 1);
     ImGui_ImplWin32_Init(hwnd);
@@ -270,7 +269,7 @@ static int run(bool check, bool play) {
         // Present(1) paces the frame at the monitor refresh rate. Drain input
         // after the wait so the pointer and hit tests use the latest position.
         FrameContext* frameCtx = nullptr;
-        if (check || (IsWindowVisible(hwnd) && !IsIconic(hwnd) && !g_SwapChainOccluded))
+        if (check || (!IsIconic(hwnd) && !g_SwapChainOccluded))
             frameCtx = WaitForNextFrameContext();
 
         // Poll and handle messages (inputs, window resize, etc.)
@@ -289,7 +288,7 @@ static int run(bool check, bool play) {
             pollLauncher(hwnd);
 
         // Handle window screen locked
-        if (!check && (!IsWindowVisible(hwnd) || (g_SwapChainOccluded &&
+        if (!check && ((g_SwapChainOccluded &&
                         g_pSwapChain->Present(0, DXGI_PRESENT_TEST) == DXGI_STATUS_OCCLUDED) ||
                        ::IsIconic(hwnd))) {
             ::Sleep(10);
@@ -315,7 +314,7 @@ static int run(bool check, bool play) {
             desktop(hwnd, 1000 + page++);
         else
             desktop(hwnd, check ? page++ : -1);
-        if (check && page == (movie ? 1080 : bench ? 361 : logo ? 60 : 48))
+        if (check && page == (movie ? 1080 : bench ? 361 : logo ? 60 : 43))
             done = true;
         opening.advance(introTime, UINT(frameCtx - g_frameContext));
         if (introTime >= 0 || logo) {

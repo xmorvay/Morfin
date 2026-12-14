@@ -1,6 +1,5 @@
 #include "profiles.hh"
 #include "runtime.hh"
-#include "audio.hh"
 #include "desktop.hh"
 #include "presence.hh"
 #include <tlhelp32.h>
@@ -11,13 +10,6 @@ namespace morfin {
 bool running, preparing, ready, cacheMissing;
 Preparation job;
 static HANDLE game;
-static ULONGLONG launchStart = 0;
-static bool closing = false;
-
-float launchSeconds() {
-    return launchStart ? float(GetTickCount64() - launchStart) * .001f : -1.f;
-}
-
 static LauncherPresence presence;
 static string presenceId = "1542936209540784188";
 
@@ -215,15 +207,6 @@ void prepareShaders() {
 void pollRuntime(HWND window, const char* section) {
     static ULONGLONG next = 0;
     auto now = GetTickCount64();
-    if (closing && launchSeconds() >= 1.1f) {
-        if (IsWindowVisible(window))
-            ShowWindow(window, SW_HIDE);
-        if (launchSeconds() >= 2.6f || !cuePlaying(Cue::Launch))
-            PostMessageW(window, WM_CLOSE, 0, 0);
-        return;
-    }
-    if (!closing && launchSeconds() >= 1.6f)
-        launchStart = 0;
     if (now < next)
         return;
     next = now + 1000;
@@ -276,8 +259,6 @@ void stopPresence() {
 
 void launch(HWND hwnd) {
     morfin::startRuntime(morfin::LaunchMode::Game);
-    if (morfin::profile.value("ui_sound_enabled", true))
-        playCue(Cue::Launch);
-    morfin::launchStart = GetTickCount64();
-    morfin::closing = morfin::profile.value("close_after_launch", true);
+    if (morfin::profile.value("close_after_launch", true))
+        PostMessageW(hwnd, WM_CLOSE, 0, 0);
 }

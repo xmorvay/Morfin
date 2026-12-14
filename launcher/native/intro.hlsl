@@ -3,7 +3,6 @@ cbuffer Frame : register(b0) {
     float time;
     float width;
     float height;
-    float launch;
 }
 
 float4 vs(uint i : SV_VertexID) : SV_Position {
@@ -565,19 +564,10 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
         float sway = .052 * sin(phase * .5);
         q = mul(float2x2(cos(sway), -sin(sway), sin(sway), cos(sway)), q);
         q.y *= 1 + .035 * sin(phase);
-        float collapse = smoothstep(.06, .81, launch) * (1 - smoothstep(1.1, 1.6, launch));
-        float zoom = (.60 + .012 * cos(phase)) / max(.018, 1 - collapse);
-        phase += 2.6 * collapse;
+        float zoom = .60 + .012 * cos(phase);
         float3 mark = ribbon(q * zoom, phase, zoom / min(height, width * 700 / 1201), 0, .76);
         float glint = exp(-abs(q.x + .43 * q.y - .42 * sin(phase * .5)) * 32);
-        float3 silver = mark * (1 + glint * .58) * (1 - smoothstep(.94, 1, collapse));
-        if (launch > .36 && launch < 1.1) {
-            float pulse = smoothstep(.36, .78, launch) * (1 - smoothstep(.78, 1.1, launch));
-            float2 beam = p * float2(12, 410);
-            float light = 1.6 * exp(-length(p) * 93) + .72 * exp(-dot(beam, beam));
-            silver += pulse * (light + .26 * exp(-length(p) * 22));
-        }
-        return float4(silver, 1);
+        return float4(mark * (1 + glint * .58), 1);
     }
     if (time < 0) {
         float phase = (-time - 1) * 6.2831853;

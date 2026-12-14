@@ -312,7 +312,7 @@ $copies = [ordered]@{
     'licenses/VI-Ultrawide-CREDITS.txt' = 'crates\morfin-ultrawide\CREDITS.txt'
 }
 
-foreach ($sound in @('arrival.wav','hover.wav','select.wav','launch.wav')) { $copies["music/$sound"] = "music/$sound" }
+foreach ($sound in @('arrival.wav','hover.wav','select.wav')) { $copies["music/$sound"] = "music/$sound" }
 foreach ($asset in @('Morfin.ico','MonaText.ttf','MonaTitle.ttf','Oswald.ttf','fa-brands-400.ttf','fa-LICENSE.txt','oswald-OFL.txt','monasans-OFL.txt')) {
     $copies["bin/skin/$asset"] = "launcher/native/f/$asset"
 }

@@ -52,7 +52,7 @@ struct IntroPass {
         compile("ps", "ps_5_0", pixel.GetAddressOf());
         D3D12_ROOT_PARAMETER constants{};
         constants.ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-        constants.Constants = {0, 0, 4};
+        constants.Constants = {0, 0, 3};
         D3D12_ROOT_PARAMETER params[] = {constants, {}};
         params[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
         params[1].Descriptor = {1, 0};
@@ -89,7 +89,7 @@ struct IntroPass {
             throw std::runtime_error("Intro pipeline creation failed");
     }
 
-    void draw(ID3D12GraphicsCommandList* list, float t, float w, float h, float launch = -1.f) {
+    void draw(ID3D12GraphicsCommandList* list, float t, float w, float h) {
         D3D12_VIEWPORT view{0, 0, w, h, 0, 1};
         D3D12_RECT clip{0, 0, LONG(w), LONG(h)};
         if (t >= 100) {
@@ -102,9 +102,9 @@ struct IntroPass {
         list->RSSetScissorRects(1, &clip);
         list->SetPipelineState(pipeline.Get());
         list->SetGraphicsRootSignature(signature.Get());
-        float args[] = {t, w, h, launch};
+        float args[] = {t, w, h};
         list->SetGraphicsRootConstantBufferView(1, address);
-        list->SetGraphicsRoot32BitConstants(0, 4, args, 0);
+        list->SetGraphicsRoot32BitConstants(0, 3, args, 0);
         list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         list->DrawInstanced(3, 1, 0, 0);
     }

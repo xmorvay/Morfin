@@ -18,14 +18,14 @@ struct InterfaceAudio {
         IXAudio2SourceVoice* voice = nullptr;
     };
 
-    array<Sound, int(Cue::Count)> sounds;
+    array<Sound, 3> sounds;
 
     void init(const filesystem::path& directory) {
         if (FAILED(XAudio2Create(&mixer)) || FAILED(mixer->CreateMasteringVoice(&output)))
             return;
         WAVEFORMATEX fmt{WAVE_FORMAT_PCM, 1, 44100, 88200, 2, 16, 0};
         int i = 0;
-        for (auto name : {"hover.wav", "select.wav", "arrival.wav", "launch.wav"}) {
+        for (auto name : {"hover.wav", "select.wav", "arrival.wav"}) {
             auto& s = sounds[i++];
             ifstream f(directory / name, ios::binary);
             if (!f)
@@ -91,15 +91,6 @@ void playCue(Cue cue) {
 
 void stopCue(Cue cue) {
     effects.stop(cue);
-}
-
-bool cuePlaying(Cue cue) {
-    auto voice = effects.sounds[int(cue)].voice;
-    if (!voice)
-        return false;
-    XAUDIO2_VOICE_STATE state{};
-    voice->GetState(&state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
-    return state.BuffersQueued != 0;
 }
 
 void closeAudio() {
