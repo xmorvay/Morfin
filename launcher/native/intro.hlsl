@@ -559,14 +559,13 @@ float4 ps(float4 pos : SV_Position) : SV_Target {
     float2 p = (pos.xy - .5 * float2(width, height)) / min(height, width * 700 / 1201);
     if (time >= 100) {
         float clock = time - 100;
-        float2 q = p + float2(0, .075);
+        float2 q = p;
         float phase = clock * (6.2831853 / 4.8);
-        float sway = .105 * sin(phase * .5);
-        q.y += .012 * sin(phase);
+        float sway = .052 * sin(phase * .5);
         q = mul(float2x2(cos(sway), -sin(sway), sin(sway), cos(sway)), q);
-        q.y *= 1 + .065 * sin(phase);
+        q.y *= 1 + .035 * sin(phase);
         float zoom = .60 + .012 * cos(phase);
-        float3 mark = ribbon(q * zoom, phase, zoom / min(height, width * 700 / 1201), 0, .91);
+        float3 mark = ribbon(q * zoom, phase, zoom / min(height, width * 700 / 1201), 0, .76);
         float glint = exp(-abs(q.x + .43 * q.y - .42 * sin(phase * .5)) * 32);
         return float4(mark * (1 + glint * .58), 1);
     }

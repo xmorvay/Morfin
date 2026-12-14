@@ -95,8 +95,8 @@ struct IntroPass {
         if (t >= 100) {
             // The home page is black outside the mark.
             float radius = (std::min)(h, w * 700 / 1201);
-            clip = {LONG(w * .5f - radius * .34f), LONG(h * .5f - radius * .37f),
-                    LONG(w * .5f + radius * .34f) + 1, LONG(h * .5f + radius * .22f) + 1};
+            clip = {LONG(w * .5f - radius * .34f), LONG(h * .5f - radius * .28f),
+                    LONG(w * .5f + radius * .34f) + 1, LONG(h * .5f + radius * .28f) + 1};
         }
         list->RSSetViewports(1, &view);
         list->RSSetScissorRects(1, &clip);

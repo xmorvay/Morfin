@@ -670,10 +670,10 @@ static void socialLinks(HWND window, int testPage) {
         {"X", "\uE61B", L"https://x.com/ifmorvay"},
     };
     auto draw = ui::GetWindowDrawList();
-    box(1135, 466, 24, 1, line);
-    float y = 507;
+    box(1135, 266, 24, 1, line);
+    float y = 298;
     for (auto& link : links) {
-        if (hitArea(1123, y - 24, 48, 48, link.label) && testPage < 0) {
+        if (hitArea(1123, y - 22, 48, 44, link.label) && testPage < 0) {
             feedback();
             if ((INT_PTR)ShellExecuteW(window, L"open", link.url, nullptr, nullptr,
                                        SW_SHOWNORMAL) <= 32)
@@ -694,7 +694,7 @@ static void socialLinks(HWND window, int testPage) {
             text(1111 - w / scale + 5 * (1 - k), y - 9, link.label,
                  IM_COL32(228, 228, 228, int(255 * k)), bodyFont, 17);
         }
-        y += 54;
+        y += 44;
     }
 }
 
@@ -704,7 +704,7 @@ static void launchCaption(float elapsed) {
     const char* label = preparing ? "Compiling shaders" : running ? "Game running"
                         : ready ? "Ready to launch" : "Choose game folder";
     float size = roundf(18 * scale);
-    float gap = 1.45f * scale;
+    float gap = 1.1f * scale;
     auto advance = [&](const char* p) {
         return bodyFont->CalcTextSizeA(size, FLT_MAX, 0, p, p + 1).x + gap;
     };
@@ -716,9 +716,9 @@ static void launchCaption(float elapsed) {
     for (auto p = label; *p; ++p) {
         float t = clamp((elapsed - .23f - .082f * (p - label)) / .32f, 0.f, 1.f);
         float f = t * t * (3 - 2 * t);
-        auto pos = pt(0, 616 + 5 * (1 - f));
+        auto pos = pt(0, 97 + 3 * (1 - f));
         ui::GetWindowDrawList()->AddText(bodyFont, size, {roundf(x), roundf(pos.y)},
-                                         IM_COL32(230, 230, 230, int(183 * f)), p, p + 1);
+                                         IM_COL32(230, 230, 230, int(124 * f)), p, p + 1);
         x += advance(p);
     }
 }
@@ -726,38 +726,25 @@ static void launchCaption(float elapsed) {
 static bool launchControl(float elapsed) {
     bool busy = running || preparing;
     ui::BeginDisabled(busy);
-    bool pressed = hitArea(homeCenter - 40, 517, 80, 80, "Play");
+    bool pressed = hitArea(homeCenter - 40, 553, 80, 80, "Play");
     bool hot = ui::IsItemHovered() || ui::IsItemFocused();
     float hover = smooth(ui::GetID("##playHover"), hot ? 1.f : 0.f, 22);
     float down = smooth(ui::GetID("##playPress"), ui::IsItemActive() ? 1.f : 0.f, 42);
     auto draw = ui::GetWindowDrawList();
-    auto center = pt(homeCenter, 557);
-    float r = (36 + 3 * hover - 4 * down) * scale;
-    float alpha = busy ? .35f : 1.f;
-    auto white = [alpha](float a) { return IM_COL32(255, 255, 255, int(a * alpha)); };
-
-    // Tint the lens along a diagonal without losing the antialiased edge.
-    int first = draw->VtxBuffer.Size;
-    draw->AddCircleFilled(center, r, IM_COL32_WHITE, 96);
-    for (int i = first; i < draw->VtxBuffer.Size; ++i) {
-        auto& v = draw->VtxBuffer[i];
-        float h = (v.pos.y - center.y + .35f * (v.pos.x - center.x)) / r;
-        float shine = max(0.f, -h);
-        float opacity = 8 + 26 * shine * shine + 13 * hover + 12 * max(0.f, h);
-        v.col = white(opacity * (v.col >> 24) / 255.f);
-    }
-    draw->AddCircle(center, r, white(62 + 72 * hover), 96, scale);
-    for (float angle : {4.24f, 1.10f}) {
-        draw->PathArcTo(center, r, angle - .54f + hover * .4f, angle + .54f + hover * .4f, 32);
-        draw->PathStroke(white(98 + 44 * hover), 0, scale);
-    }
-    float x = homeCenter + hover;
     if (ready) {
-        ImVec2 tri[] = {pt(x - 7, 546), pt(x + 11, 557), pt(x - 7, 568)};
-        draw->AddTriangleFilled(tri[0], tri[1], tri[2], white(32 + 146 * hover));
-        draw->AddPolyline(tri, 3, white(221 + 30 * hover), ImDrawFlags_Closed, 1.7f * scale);
+        // Keep the entire hit area transparent, including during hover.
+        float r = 15 + 2 * hover - 1.5f * down;
+        float x = homeCenter - .59f * r;
+        constexpr float y = 593;
+        float alpha = busy ? .3f : 1.f;
+        ImVec2 tri[] = {pt(x, y - r), pt(x + 1.64f * r, y),
+                        pt(x, y + r)};
+        auto edge = IM_COL32(246, 246, 246, int(alpha * (171 + 84 * hover)));
+        draw->AddTriangleFilled(tri[0], tri[1], tri[2],
+                                IM_COL32(255, 255, 255, int(alpha * hover * 132)));
+        draw->AddPolyline(tri, 3, edge, ImDrawFlags_Closed, 1.65f * scale);
     } else {
-        text(x - 11, 546, "\uE8B7", ink, icons, 21);
+        text(homeCenter - 12, 581, "\uE8B7", ink, icons, 23);
     }
     ui::EndDisabled();
     launchCaption(elapsed);
@@ -772,7 +759,7 @@ void desktop(HWND window, int testPage) {
     static bool skipped = false;
     static float revealAt = 10.78f;
     float intro = testPage >= 13  ? (testPage - 13) / 3.f + 1.f / 6.f
-                  : testPage >= 0 ? 12.f
+                  : testPage >= 0 ? 13.f
                                   : float(ui::GetTime() - began);
     if (testPage >= 1000) {
         intro = (testPage - 1000) / 60.f;
@@ -945,7 +932,7 @@ void desktop(HWND window, int testPage) {
             draw->PopClipRect();
             for (int i = 0; i < 4; i++) {
                 int dest = i == 0 ? 7 : i == 1 ? 0 : i == 2 ? 3 : 6;
-                float y = 42 + i * 62;
+                float y = 42 + i * 56;
                 if (hitArea(1119, y - 4, 56, 56, tabs[dest]))
                     navigate(dest);
                 bool hot = ui::IsItemHovered() || ui::IsItemFocused();
@@ -969,7 +956,7 @@ void desktop(HWND window, int testPage) {
                          IM_COL32(230, 230, 230, int(255 * glow)), bodyFont, 18);
                 }
                 if (i == 1)
-                    box(1135, y + 55, 24, 1, line);
+                    box(1135, y + 52, 24, 1, line);
             }
             socialLinks(window, testPage);
             originPx = contentOrigin;
