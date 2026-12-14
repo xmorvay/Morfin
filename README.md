@@ -92,6 +92,16 @@ Morfin [supplies zero at runtime](crates/morfin-shader/src/emit/shader.rs#L253-L
 
 <br>
 
+## Comparing graphics and FPS
+
+Use the same save, route, weather, camera, driver and graphics settings for both runs. Let the shader cache warm up first. For image comparisons, turn off frame generation and capture the same view of foliage, power lines and headlights. Check moving shadows in a clip as well as a still frame.
+
+```powershell
+./scripts/compare-fps.ps1 -Path .\before.err.log,.\after.err.log
+```
+
+Morfin saves runtime logs under `%TEMP%\Morfin\logs\play-*.err.log`. The script accepts logs with the same host format. It reports render FPS over logged intervals, excluding intervals below 3,001 draws per frame by default. Use `-MinDraws 0` to include menus and loading. P05 and P95 describe interval averages. They cannot measure individual frame stutters or 1% lows.
+
 ## Getting started
 
 Extract the [Windows x64 package](https://github.com/xmorvay/Morfin/releases/latest) to a writable folder

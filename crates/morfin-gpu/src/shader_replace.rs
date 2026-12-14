@@ -294,6 +294,7 @@ pub(crate) fn needs_shadow_od(
 }
 
 struct Replacements {
+    clear: Option<File>,
     files: HashMap<ReplacementKey, File>,
     // The folder opens before adapter selection. Only the affected host reads this file.
     shadow_od: OnceLock<Option<File>>,
@@ -419,6 +420,10 @@ impl Replacements {
 
     fn identity(&self, use_od: bool) -> [u8; 32] {
         let mut hash = blake3::Hasher::new();
+        if let Some(clear) = &self.clear {
+            hash.update(CLEAR_NAME.as_bytes());
+            hash.update(blake3::hash(&clear.bytes).as_bytes());
+        }
         // A replacement for another adapter must not change even the file
         // count. A missing required sidecar still needs its refusal marker.
         let mut selected = Vec::with_capacity(self.files.len());
@@ -532,6 +537,8 @@ fn retired(name: &str) -> bool {
     })
 }
 
+const CLEAR_NAME: &str = "7c649c422f6208e4.pixel.clear";
+
 fn read(dir: &Path) -> Result<Replacements, String> {
     let mut files = HashMap::new();
     let mut refused = 0u64;
@@ -565,7 +572,17 @@ fn read(dir: &Path) -> Result<Replacements, String> {
     let (interfaces, paths): (Vec<PathBuf>, Vec<PathBuf>) = paths
         .into_iter()
         .partition(|p| p.extension().is_some_and(|e| e == "interface"));
+    let mut clear = None;
     for path in paths {
+        if path.file_name().is_some_and(|name| name == CLEAR_NAME) {
+            match load(&path) {
+                Ok((_, shader)) => clear = Some(shader),
+                Err(reason) => {
+                    tracing::warn!(%reason, "invalid clear composite, using translation")
+                }
+            }
+            continue;
+        }
         if let Some(name) = path
             .file_name()
             .and_then(|n| n.to_str())
@@ -835,6 +852,7 @@ fn read(dir: &Path) -> Result<Replacements, String> {
         "shader replacements: folder read"
     );
     Ok(Replacements {
+        clear,
         files,
         shadow_od: OnceLock::new(),
     })
@@ -1215,7 +1233,12 @@ fn load(path: &Path) -> Result<(ReplacementKey, File), String> {
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or_default();
-    let Some((hash, stage, kind)) = key(name, ".dxil") else {
+    let suffix = if name == CLEAR_NAME {
+        ".clear"
+    } else {
+        ".dxil"
+    };
+    let Some((hash, stage, kind)) = key(name, suffix) else {
         return Err(
             "not named <16 lower-case hex digits>.<vertex|pixel|compute|mesh>.dxil (or .views, a declaration)".to_owned()
         );
@@ -1471,7 +1494,23 @@ fn with_views(host: &HostShader, views: &[View]) -> Result<HostShader, String> {
 /// usable one, in place of `host`'s code, with the structure views it
 /// declares added to the interface. The file's path when it did.
 pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static Path> {
-    let file = file(hash, stage)?;
+    apply_file(hash, stage, host, file(hash, stage)?)
+}
+
+pub(crate) fn apply_clear(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static Path> {
+    if hash != "7c649c422f6208e4" || stage != "pixel" {
+        return None;
+    }
+    file(hash, stage)?;
+    apply_file(hash, stage, host, files().clear.as_ref()?)
+}
+
+fn apply_file(
+    hash: &str,
+    stage: &str,
+    host: &mut HostShader,
+    file: &'static File,
+) -> Option<&'static Path> {
     let mut with = match with_views(host, &file.views) {
         Ok(with) => with,
         Err(why) => {
@@ -2058,6 +2097,7 @@ mod tests {
         let pixel = (SHADOW.0, "pixel");
         let other = (ReplacementHash(42), "compute");
         let folder = |base, od: Option<u8>| Replacements {
+            clear: None,
             files: [(SHADOW, file(base)), (pixel, file(3)), (other, file(4))].into(),
             shadow_od: od.map_or_else(OnceLock::new, |byte| OnceLock::from(Some(file(byte)))),
         };
@@ -2264,6 +2304,7 @@ mod tests {
         assert!(tuav_file.uses_promoted_bindings());
 
         let folder = Replacements {
+            clear: None,
             files: std::collections::HashMap::from([
                 (promoted_key, promoted_file),
                 (plain_key, plain_file),

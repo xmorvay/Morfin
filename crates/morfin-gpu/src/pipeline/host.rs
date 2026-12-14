@@ -636,8 +636,8 @@ pub(crate) struct Stage {
     /// a pipeline that used a shader replacement (`Shader::unreplaced_translated`).
     pub(crate) fallback: bool,
     /// Whether it runs its translation with nothing promoted and no
-    /// replacement (`Shader::unpromoted_translated`): its pipeline's stages
-    /// passed the root signature's size with their promoted bindings.
+    /// replacement (`Shader::unpromoted_translated`): required for NVIDIA sun shadows
+    /// and pipelines exceeding the root signature budget.
     pub(crate) lean: bool,
     /// What a bind reads of the stage's program ([`Plan`]).
     pub(crate) plan: Arc<Plan>,
@@ -990,6 +990,13 @@ fn refuse(reason: &'static str, shaders: &[Arc<Shader>]) -> Option<HostPipeline>
     None
 }
 
+// On NVIDIA, promoted descriptors in these two passes can darken whole
+// 16x16 shadow tiles. Select the layout before constructing the binding plan.
+// Shader pair identified by PandaChanMan and the v0.7.3 upstream fix.
+fn sun_shadow_layout(nvidia: bool, stage: &str, hash: &str) -> bool {
+    nvidia && stage == "compute" && matches!(hash, "2f03a2df10503cef" | "9991e29feaa26e3e")
+}
+
 impl HostPipeline {
     /// A host pipeline for vertex and pixel shaders with the graphics
     /// state `g`, or for one compute shader. With `quad`, the quad mask
@@ -999,7 +1006,18 @@ impl HostPipeline {
         g: Option<&GraphicsState>,
         quad: bool,
     ) -> Option<HostPipeline> {
-        Self::build(shaders, g, quad, false, false)
+        let lean = match shaders {
+            [shader] if g.is_none() => sun_shadow_layout(
+                morfin_shader::emit::host_nvidia(),
+                &shader.stage,
+                &shader.hash,
+            ),
+            _ => false,
+        };
+        if lean {
+            tracing::info!(hash = %shaders[0].hash, "sun shadows use original descriptor tables");
+        }
+        Self::build(shaders, g, quad, false, lean)
     }
 
     /// With `fallback`, replaced stages run their translation instead; with
@@ -2566,6 +2584,16 @@ fn root_signature(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shadow_layout_is_specific_to_the_two_nvidia_passes() {
+        for pass in ["2f03a2df10503cef", "9991e29feaa26e3e"] {
+            assert!(sun_shadow_layout(true, "compute", pass));
+            assert!(!sun_shadow_layout(false, "compute", pass));
+            assert!(!sun_shadow_layout(true, "pixel", pass));
+        }
+        assert!(!sun_shadow_layout(true, "compute", "191ecaed66eea3b1"));
+    }
 
     #[test]
     fn invalid_pso_can_retry_only_while_promotions_remain() {

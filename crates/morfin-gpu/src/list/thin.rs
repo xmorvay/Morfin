@@ -1089,13 +1089,22 @@ fn promote_pending(
     by_size: bool,
 ) -> Option<Arc<Recording>> {
     if by_size && pending.len() > 1 {
-        pending.sort_by_cached_key(|r| {
+        let remaining = |r: &Arc<Recording>| {
             std::cmp::Reverse(
                 r.handed
                     .load(Relaxed)
                     .saturating_sub(r.translated.load(Relaxed)),
             )
-        });
+        };
+        // Snapshot each changing counter only once. Avoid allocating a key
+        // buffer on the common two-list path and preserve ties.
+        if let [a, b] = pending {
+            if remaining(a) > remaining(b) {
+                std::mem::swap(a, b);
+            }
+        } else {
+            pending.sort_by_cached_key(remaining);
+        }
     }
     let mut promoted = smallvec::SmallVec::<[Arc<Recording>; 8]>::new();
     let mut ready = held(queue);
@@ -1135,8 +1144,8 @@ pub(crate) fn submitted(lists: &[This]) -> Vec<This> {
     let mut inline_lists = 0usize;
     let mut waits = 0usize;
     let mut out = Vec::with_capacity(lists.len());
-    let mut slots: Vec<Option<Arc<Recording>>> = Vec::with_capacity(lists.len());
-    let mut pending: Vec<Arc<Recording>> = Vec::new();
+    let mut slots = smallvec::SmallVec::<[Option<Arc<Recording>>; 16]>::with_capacity(lists.len());
+    let mut pending = smallvec::SmallVec::<[Arc<Recording>; 16]>::new();
     for &l in lists {
         if !is_front(l) {
             out.push(l);

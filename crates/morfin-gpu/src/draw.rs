@@ -776,11 +776,11 @@ pub(crate) struct State {
     noted_pipelines: crate::host::FastSet<usize>,
     /// Buffered free-threaded `IUnknown` holds flushed via `HostList::keep_batch`.
     kept_unk: Vec<KeptUnk>,
-    /// `(HostList::id, refresh_epoch, stage::seq)` for which `cbv_gpu_cache` holds
+    /// `(refresh_key, indirect_epoch, stage::seq)` for which `cbv_gpu_cache` holds
     /// resolved 256-byte-aligned GPU VAs for promoted static table CBVs.
-    cbv_cache_key: (u64, u64, u64),
+    cbv_cache_key: ((u64, u64), u64, u64),
     cbv_gpu_cache: crate::host::FastMap<(u64, u32), u64>,
-    /// `(HostList::id, refresh_epoch, stage::seq, objects_emptied)` for which
+    /// `(refresh_key, indirect_epoch, stage::seq, objects_emptied)` for which
     /// `srv_gpu_cache` holds resolved 16-byte-aligned `(gpu_va, bias)` pairs for
     /// promoted static constant-offset table buffer SRVs keyed by `(i, generation, max_bytes)`.
     srv_cache_key: (u64, u64, u64, u64),
@@ -1736,7 +1736,7 @@ impl State {
         self.byte_views.clear();
         self.own_cache_list = 0;
         self.own_table_cache.clear();
-        self.cbv_cache_key = (0, 0, 0);
+        self.cbv_cache_key = ((0, 0), 0, 0);
         self.cbv_gpu_cache.clear();
         self.srv_cache_key = (0, 0, 0, 0);
         self.srv_gpu_cache.clear();
@@ -4142,7 +4142,7 @@ impl State {
         kept_ptrs.clear();
         noted_pipelines.clear();
         kept_unk.reuse();
-        *cbv_cache_key = (0, 0, 0);
+        *cbv_cache_key = ((0, 0), 0, 0);
         cbv_gpu_cache.clear();
         *srv_cache_key = (0, 0, 0, 0);
         srv_gpu_cache.clear();
@@ -5885,8 +5885,8 @@ impl State {
             }
             if !stage.promoted_cbvs.is_empty() {
                 let key = (
-                    list.id(),
-                    list.refresh_key().1,
+                    list.refresh_key(),
+                    list.indirect_epoch(),
                     crate::descriptor::stage::seq(),
                 );
                 if self.cbv_cache_key != key {
@@ -8200,8 +8200,8 @@ impl State {
                 }
                 if u64::from(size) >= need {
                     let key = (
-                        list.id(),
-                        list.refresh_key().1,
+                        list.refresh_key(),
+                        list.indirect_epoch(),
                         crate::descriptor::stage::seq(),
                     );
                     if self.cbv_cache_key != key {

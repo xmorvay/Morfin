@@ -122,8 +122,12 @@ fn dxc() -> PathBuf {
 /// One file compiled; written beside the output and renamed, so a reader
 /// never sees half a file, and on failure the old output stays.
 fn compile(dxc: &Path, from: &Path, to: &Path, profile: &str, opt: &str) -> Result<(), String> {
-    let part = to.with_extension("dxil.part");
-    let run = Command::new(dxc)
+    let part = to.with_added_extension("part");
+    let mut compiler = Command::new(dxc);
+    if to.extension().is_some_and(|ext| ext == "clear") {
+        compiler.arg("-DMORFIN_CLEAR_COMPOSITE=1");
+    }
+    let run = compiler
         .args([
             "-nologo",
             "-T",
@@ -298,6 +302,13 @@ fn replacements() {
         };
         if !fresh(&to) {
             jobs.push((path.as_path(), to, profile, "-O3"));
+        }
+        if name == "7c649c422f6208e4.pixel" {
+            let clear = out.join(format!("{name}.clear"));
+            built.push(clear.clone());
+            if !fresh(&clear) {
+                jobs.push((path.as_path(), clear, profile, "-O3"));
+            }
         }
         if name == "191ecaed66eea3b1.compute" {
             let dir = out.join("nvidia-od");

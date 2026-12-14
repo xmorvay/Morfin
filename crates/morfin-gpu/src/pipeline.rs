@@ -759,7 +759,21 @@ fn replace(
     host: &mut morfin_shader::emit::HostShader,
     without: bool,
 ) -> Result<bool, String> {
-    let stripped = !without && crate::shader_cache::postfx_strips(container).any();
+    let strips = if without {
+        Default::default()
+    } else {
+        crate::shader_cache::postfx_strips(container)
+    };
+    let stripped = strips.any();
+    if strips.gradient
+        && strips.vignette
+        && !strips.dof
+        && !strips.heat_haze
+        && let Some(path) = crate::shader_replace::apply_clear(hash, stage, host)
+    {
+        tracing::info!(hash, ?path, "using clear composite");
+        return Ok(true);
+    }
     if stripped && crate::shader_replace::has(hash, stage) {
         tracing::info!(
             stage,

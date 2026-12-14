@@ -151,7 +151,12 @@ float4 main(PSInput inp) : SV_Target0
     float3 xHigh = mad(xC - xMid, tX1, xMid);
     float3 gradX = mad(xHigh - xLow, uv.x, xLow);
 
+#ifdef MORFIN_CLEAR_COMPOSITE
+    // Match the neutral gradient in the local exposure grid.
+    float3 color = sceneRGB;
+#else
     float3 color = (gradY * sceneRGB) * gradX;
+#endif
 
     // Vignette falloff (row 0x260) and optional blur/bloom pre-blend (row 0x50).
     const float2 r050 = CB2(80);
@@ -260,7 +265,11 @@ float4 main(PSInput inp) : SV_Target0
         Texture2D<float4> bloomTex = ResourceDescriptorHeap[view_slot(tabB, 1248u)];
         float3 bloomRGB = bloomTex.Sample(s2, bloomUV).rgb;
 
-        color = mad(r040.x, expScale * bloomRGB, localExp * color);
+        // Roll off strong halos without clipping the source or shifting hue.
+        float3 glow = r040.x * expScale * bloomRGB;
+        float peak = max(0.0f, max(glow.r, max(glow.g, glow.b)));
+        float gain = 1.0f - 0.35f * (peak / (peak + 0.08f));
+        color = mad(gain, glow, localExp * color);
         color = max(color * inp.tc0.z, 0.0f);
 
         // Optional pivot power curve (r520.y != 0).
@@ -439,6 +448,7 @@ float4 main(PSInput inp) : SV_Target0
         color = saturate(mad(num, rcp(den), -b1.w) * b0.z);
     }
 
+#ifndef MORFIN_CLEAR_COMPOSITE
     // Secondary vignette / color overlay (row 0x220).
     const float4 r220 = CB4(544);
     [branch]
@@ -468,6 +478,7 @@ float4 main(PSInput inp) : SV_Target0
         }
     }
 
+#endif
     // Output transfer CBV (table B + 0x500): optional sRGB encode when !useTonemap3D, plus SDR clamp flag at +0x0c.
     uint cb500Base;
     ByteAddressBuffer cb500 = open_cbv(tabB, 1280u, cb500Base);

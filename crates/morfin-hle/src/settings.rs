@@ -860,7 +860,14 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
 }
 
 fn is_draw_scale_controlled(key: &str) -> bool {
-    matches!(key, "lod_scale" | "grass_lod" | "small_cull_threshold")
+    matches!(
+        key,
+        "lod_scale"
+            | "grass_lod"
+            | "small_cull_threshold"
+            | "tex_lod_scale_slod2"
+            | "tex_lod_scale_slod3"
+    )
 }
 
 fn draw_scale_value(opts: &[Opt]) -> Option<f64> {
@@ -869,8 +876,21 @@ fn draw_scale_value(opts: &[Opt]) -> Option<f64> {
         .and_then(Opt::written)
 }
 
+// Keep the far texture tiers in step with object range. Bound extra
+// residency and preserve the original threshold for disabled culling.
+fn distant_detail(key: &str, base: f64, scale: f64) -> f64 {
+    if base <= 0.0 || scale <= 1.0 {
+        return base;
+    }
+    match key {
+        "small_cull_threshold" => base / scale.min(1.15),
+        "tex_lod_scale_slod2" | "tex_lod_scale_slod3" => base * scale.min(1.20),
+        _ => base,
+    }
+}
+
 /// Scales un-overridden draw-distance fields (`lod_scale`, `grass_lod`,
-/// and inverse `small_cull_threshold` for `< 1.0`) from their captured base `o.title`,
+/// far texture tiers and small-object culling) from their captured base `o.title`,
 /// or restores `o.title` when `scale` is `None`.
 ///
 /// # Safety
@@ -908,10 +928,10 @@ unsafe fn apply_draw_scale(block: *mut u8, opts: &[Opt], scale: Option<f64>) {
                             ((1.0 - s) * 2.5).clamp(0.0, 4.0)
                         }
                     } else {
-                        base
+                        distant_detail(o.def.key, base, s)
                     }
                 }
-                _ => base,
+                _ => distant_detail(o.def.key, base, s),
             },
         };
         // SAFETY: `o.def.target` is a valid `Target::Field` within `BLOCK_SIZE` bytes of `block`.
@@ -1290,6 +1310,15 @@ fn thread() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn distant_detail_is_bounded_and_preserves_default_and_disabled_values() {
+        assert_eq!(distant_detail("small_cull_threshold", 0.0, 1.5), 0.0);
+        assert_eq!(distant_detail("small_cull_threshold", 1.0, 1.5), 1.0 / 1.15);
+        assert_eq!(distant_detail("tex_lod_scale_slod2", 8.0, 1.5), 9.6);
+        assert_eq!(distant_detail("tex_lod_scale_slod3", 16.0, 1.0), 16.0);
+        assert_eq!(distant_detail("grass_lod", 0.8, 1.1), 0.8);
+    }
 
     #[test]
     fn scale_accepts_menu_names_and_numeric_overrides() {

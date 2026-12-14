@@ -17,6 +17,7 @@ fn shader_files(shaders: &Path) -> Result<Vec<std::path::PathBuf>> {
         }
         files.push(file);
     }
+    files.push("7c649c422f6208e4.pixel.clear".into());
     files.push("nvidia-od/191ecaed66eea3b1.compute.dxil".into());
     for file in &files {
         let path = shaders.join(file);
@@ -124,7 +125,10 @@ pub fn stage(target: &Path, dest: &Path) -> Result<()> {
     copy(&runtime, &dest.join("bin/morfin.exe"))?;
     let count = files
         .iter()
-        .filter(|p| p.extension().is_some_and(|ext| ext == "dxil"))
+        .filter(|p| {
+            p.extension()
+                .is_some_and(|ext| ext == "dxil" || ext == "clear")
+        })
         .count();
     log("info", format!("Copying {count} bundled DirectX shaders"));
     for file in files {
