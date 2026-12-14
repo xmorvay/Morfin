@@ -7,9 +7,11 @@
 using namespace std;
 
 namespace morfin {
-bool running, preparing, ready, cacheMissing;
+bool running, preparing, ready;
 Preparation job;
 static HANDLE game;
+static bool playAfterPrepare = false;
+static string pendingCacheKey;
 static LauncherPresence presence;
 static string presenceId = "1542936209540784188";
 
@@ -99,11 +101,15 @@ static wstring logName(bool shaders) {
     return name;
 }
 
-static wstring shaderCommand() {
+static wstring shaderCommand(ShaderMode mode) {
+    const wchar_t* preset = mode == ShaderMode::Fast       ? L"fast"
+                            : mode == ShaderMode::Balanced ? L"balanced"
+                                                           : L"full";
     auto dir = gameDir().wstring();
     if (dir.ends_with(L"\\"))
         dir += L".";
-    return L"\"" + runtime().wstring() + L"\" prepare-shaders --prepare-mode full \"" + dir + L"\"";
+    return L"\"" + runtime().wstring() + L"\" prepare-shaders --prepare-mode " + preset +
+           L" \"" + dir + L"\"";
 }
 
 static HANDLE spawn(wstring cmd, const wstring& name) {
@@ -145,7 +151,28 @@ void refresh() {
     running = game != nullptr || gameRunning();
 }
 
-static bool hasCache() {
+static string cacheKey() {
+    // A completed scan belongs to one runtime and title, never to a partial cache.
+    error_code ec;
+    auto stamp = fs::last_write_time(runtime(), ec);
+    if (ec)
+        return {};
+    auto exe = gameDir() / title;
+    auto modified = fs::last_write_time(exe, ec);
+    if (ec)
+        return {};
+    return Json::array({utf(exe), stamp.time_since_epoch().count(),
+                        modified.time_since_epoch().count(), profile.value("console", "")}).dump();
+}
+
+static fs::path marker() {
+    return root / "cache/shaders/prepared.json";
+}
+
+static bool hasCache(const string& key) {
+    string saved;
+    if (key.empty() || !getline(ifstream(marker()), saved) || saved != key)
+        return false;
     std::error_code ec;
     for (fs::directory_iterator it(root / "cache/shaders", ec), end; !ec && it != end;
          it.increment(ec)) {
@@ -160,7 +187,6 @@ static bool hasCache() {
 
 void setupRuntime() {
     refresh();
-    cacheMissing = !hasCache();
     if (fs::exists(config / "presence.local.json")) {
         auto rpc = readJson(config / "presence.local.json");
         auto id = rpc.value("launcher_application_id", presenceId);
@@ -171,7 +197,7 @@ void setupRuntime() {
 }
 enum class LaunchMode { Game, PrepareShaders };
 
-static void startRuntime(LaunchMode mode) {
+static void startRuntime(LaunchMode mode, ShaderMode preset = ShaderMode::Full) {
     const bool shaders = mode == LaunchMode::PrepareShaders;
     if (game || gameRunning())
         throw runtime_error("Already running");
@@ -180,13 +206,14 @@ static void startRuntime(LaunchMode mode) {
     if (!ready)
         throw runtime_error("Check game and runtime paths");
     configurePaths();
-    if (!shaders) {
-        save();
-        configureGame();
+    save();
+    configureGame();
+    if (!shaders)
         presence.stop();
-    }
+    else
+        pendingCacheKey = cacheKey();
     auto name = logName(shaders);
-    game = spawn(shaders ? shaderCommand() : command(), name);
+    game = spawn(shaders ? shaderCommand(preset) : command(), name);
     preparing = shaders;
     running = true;
     if (shaders) {
@@ -200,8 +227,8 @@ static void startRuntime(LaunchMode mode) {
     status = "Game running";
 }
 
-void prepareShaders() {
-    startRuntime(LaunchMode::PrepareShaders);
+void prepareShaders(ShaderMode mode) {
+    startRuntime(LaunchMode::PrepareShaders, mode);
 }
 
 void pollRuntime(HWND window, const char* section) {
@@ -235,10 +262,29 @@ void pollRuntime(HWND window, const char* section) {
             game = nullptr;
             status = preparing ? job.result(code)
                                : (code ? "Game exited. Check session logs" : "Session ended");
-            if (preparing)
-                cacheMissing = !hasCache();
+            const bool resume = preparing && playAfterPrepare;
+            const bool valid = preparing && job.succeeded(code) && !pendingCacheKey.empty() &&
+                               pendingCacheKey == cacheKey();
+            if (valid) {
+                ofstream(marker(), ios::trunc) << pendingCacheKey << '\n';
+            }
+            playAfterPrepare = false;
             preparing = false;
             refresh();
+            if (resume) {
+                try {
+                    if (!valid)
+                        throw runtime_error(job.succeeded(code) ? "Game or profile changed. Press Play again."
+                                                                : status);
+                    startRuntime(LaunchMode::Game);
+                    if (profile.value("close_after_launch", true))
+                        PostMessageW(window, WM_CLOSE, 0, 0);
+                    return;
+                } catch (const exception& e) {
+                    status = e.what();
+                    MessageBoxA(window, e.what(), "Morfin", MB_ICONWARNING);
+                }
+            }
             if (IsIconic(window))
                 ShowWindow(window, SW_RESTORE);
         }
@@ -261,6 +307,11 @@ void stopPresence() {
 }
 
 void launch(HWND hwnd) {
+    if (!morfin::hasCache(morfin::cacheKey())) {
+        morfin::prepareShaders(morfin::ShaderMode::Balanced);
+        morfin::playAfterPrepare = true;
+        return;
+    }
     morfin::startRuntime(morfin::LaunchMode::Game);
     if (morfin::profile.value("close_after_launch", true))
         PostMessageW(hwnd, WM_CLOSE, 0, 0);

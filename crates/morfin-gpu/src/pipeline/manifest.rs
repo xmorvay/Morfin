@@ -6,7 +6,8 @@
 //!
 //! Ported from upstream-runtime (`gamingwithhomie69/upstream-runtime` `pipeline/manifest.rs`,
 //! GPL-3.0-or-later) and adapted to MORFIN's shader-cache identity and runtime
-//! switches.
+//! switches. Per-identity storage adapted from wh0am-i
+//! (upstream#1314).
 //!
 //! A blob's name is a hash of the host description, which follows from the
 //! title pipeline's key only for one build of everything between them: the
@@ -15,18 +16,19 @@
 //! screen effects left out (`crate::shader_cache::postfx_asked`), the
 //! shader replacements, the static samplers' places (`super::samplers`), the
 //! host's D3D12 runtime and the environment's switches. The file holds a hash
-//! of all of them ([`Parts`]); a file of another identity is not read, and the
-//! next save writes it anew. A name with this run's own sampler places is never
+//! of all of them ([`Parts`]); each identity has its own file and its header
+//! must still match. A name with this run's own sampler places is never
 //! kept ([`note`]). A pipeline passed over by the manifest still has its blob
 //! checked on disk (`super::blobs::on_disk`), so a missing or deleted blob is
 //! made as before.
 //!
-//! The file, `warm-manifest-v1.bin` beside the blobs: [`MAGIC`], the
-//! identity (32 bytes), then records of 32 bytes: the title pipeline's key
-//! and its blob's name, 16 bytes each (both are 32 hex digits). A torn last
-//! record is ignored; of two records of one key the later wins. It is written
-//! whole, to a temporary name renamed over it, by whoever saves the list of
-//! creations (`super::blobs::save_created`), when something changed.
+//! Each `warm-manifest-v2-<identity>.bin` beside the blobs holds [`MAGIC`], the
+//! identity (32 bytes), then records in strictly increasing key order. Each
+//! record pairs a 16-byte title pipeline key with a 16-byte blob name. The
+//! final 32 bytes are the BLAKE3 digest of the header and all records. A
+//! damaged manifest is discarded in full because even an incorrect name can
+//! refer to a usable blob for a different pipeline. When entries change,
+//! `super::blobs::save_created` publishes the whole file by atomic rename.
 //!
 //! `MORFIN_WARM_MANIFEST` (read as `morfin_core::switch::word_in` reads a word):
 //! unset, empty, `1`, `on`, `true` or `yes` on; `0`, `off`, `false` or `no`
@@ -36,18 +38,20 @@
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::fs::File;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, Once, OnceLock};
 
 use morfin_shader::emit::Strips;
 
-const FILE: &str = "warm-manifest-v1.bin";
-const MAGIC: &[u8; 8] = b"VICMAN01";
+const FILE_PREFIX: &str = "warm-manifest-v2-";
+/// Keep a few configurations across upgrades without accumulating a file per executable forever.
+const KEEP_MANIFESTS: usize = 8;
+const MAGIC: &[u8; 8] = b"VICMAN02";
 /// The first of the identity's parts: a change of the format or of what a
 /// name follows from changes it.
-const VERSION: &[u8] = b"warm-manifest-v1";
+const VERSION: &[u8] = b"warm-manifest-v2";
 const IDENTITY: usize = 32;
 const HEADER: usize = MAGIC.len() + IDENTITY;
 const RECORD: usize = 32;
@@ -67,7 +71,15 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_ASYNC_RESIDENT",
     "MORFIN_MIPS_READ_POOL",
     "MORFIN_TEXTURE_ALLOC_INFO_CACHE",
+    "MORFIN_TEXTURE_AT_CACHE",
     "MORFIN_TEXHEAP_FAST_SEARCH",
+    "MORFIN_CARD_HEAP_MB",
+    "MORFIN_TEX_BLOCK_MB",
+    "MORFIN_RECORD_PRIORITY",
+    "MORFIN_TITLE_PRIORITY_MAX",
+    "MORFIN_AUDIO_LOGICAL_CAP",
+    "MORFIN_AUDIO_TIMING",
+    "MORFIN_MIXER_CADENCE",
     "MORFIN_THIN_PRIORITY",
     "MORFIN_THIN_CORES",
     "MORFIN_THIN_THREADS",
@@ -78,6 +90,12 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_PSO_PREBIND",
     "MORFIN_BG_ECORES",
     "MORFIN_PIPELINE_BANNER",
+    // Scheduling and input switches do not change a PSO (hodenbaer #1201).
+    "MORFIN_PIPELINE_WORKERS",
+    "MORFIN_PIPELINE_RECOVERY",
+    "MORFIN_NV_COMPILER_PRIO",
+    "MORFIN_LAZY_PIPELINES",
+    "MORFIN_LAZY_DRAWN_REPLAY",
     "MORFIN_IN_WORLD_PIPELINE_WORKERS",
     "MORFIN_HITCH_MS",
     "MORFIN_RR_PREWARM_SR",
@@ -88,6 +106,10 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_KEEP_MIN_FREE_MB",
     "MORFIN_TILES_AFTER_COPIES",
     "MORFIN_COMPILER_GUARD",
+    // Resource placement and which thread records the same command lists.
+    "MORFIN_SHADOW_SLABS",
+    "MORFIN_COPY_SLAB",
+    "MORFIN_DEFER_LISTS",
     "MORFIN_KEEP_DRAWN_PIPELINES",
     "MORFIN_KEEP_WORLD_LOAD",
     "MORFIN_KEPT_MIPS_MB",
@@ -99,6 +121,19 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_WORKER_STACK_MB",
     "MORFIN_LOG",
     "MORFIN_CARD_TIMES",
+    // Private recording paths, sample position and pacing have no effect
+    // on translated title shaders or the pipeline descriptions they use.
+    "MORFIN_CAPTURE",
+    "MORFIN_CAPTURE_FULLRES",
+    "MORFIN_CAPTURE_WORLD",
+    "MORFIN_CAPTURE_WORLD_EVERY",
+    "MORFIN_CAPTURE_FRAMES",
+    "MORFIN_REPLAY_CAPTURE",
+    "MORFIN_REPLAY_AFTER",
+    "MORFIN_REPLAY_LIVE",
+    "MORFIN_REPLAY_UNPACED",
+    "MORFIN_TABLE_REPLAY_CAPTURE",
+    "MORFIN_TABLE_REPLAY_AFTER",
     "MORFIN_TRACY_FINE",
     "MORFIN_TRACY_WAIT",
     "MORFIN_WARM_MANIFEST",
@@ -121,6 +156,7 @@ const RUNTIME_ONLY: &[&str] = &[
     // still participates in the identity by default.
     "MORFIN_MOUSE_RAW_THREAD",
     "MORFIN_INPUT_SCRIPT",
+    "MORFIN_CONTROLS",
     "MORFIN_PROMPTS",
     "MORFIN_MNK_BINDINGS",
     "MORFIN_DS_TRIGGERS",
@@ -143,10 +179,16 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_BARRIER_MERGE",
     "MORFIN_SHED_DXIL",
     "MORFIN_COMPACT_TEXTURES",
+    "MORFIN_COMPACT_TIMING",
     "MORFIN_GPU_DETILE",
     "MORFIN_DLSS_KEEP_SR",
+    "MORFIN_DLSS_BIAS_MASK",
     "MORFIN_MMCSS_RELAY",
     "MORFIN_ALIAS_TILED",
+    "MORFIN_ALIAS_SHARE",
+    "MORFIN_ALIAS_OWN",
+    "MORFIN_ALIAS_WHOLE",
+    "MORFIN_ALIAS_SHARE_MIN",
     "MORFIN_LATEWARP_PATH",
 ];
 /// Nor do those with these prefixes.
@@ -224,6 +266,7 @@ struct Loaded {
     path: PathBuf,
     identity: [u8; IDENTITY],
     state: Mutex<State>,
+    trimmed: Once,
 }
 
 struct State {
@@ -260,28 +303,8 @@ pub(crate) fn load() {
     let Some(identity) = identity_now(dir) else {
         return;
     };
-    let path = dir.join(FILE);
-    let (entries, found) = match std::fs::read(&path) {
-        Ok(bytes) => match decode(&bytes, &identity) {
-            Some(entries) => (entries, "this build's"),
-            None => (Entries::new(), "another build's, replaced at the next save"),
-        },
-        Err(e) if e.kind() == io::ErrorKind::NotFound => (Entries::new(), "none"),
-        Err(e) => {
-            tracing::warn!(error = %e, path = %path.display(), "pipeline warm manifest: not read, written anew");
-            (Entries::new(), "unreadable")
-        }
-    };
-    let count = entries.len();
-    let loaded = Loaded {
-        mode,
-        path,
-        identity,
-        state: Mutex::new(State {
-            entries,
-            dirty: false,
-        }),
-    };
+    let (loaded, found) = load_from(dir, identity, mode);
+    let count = state(&loaded).entries.len();
     if MANIFEST.set(loaded).is_err() {
         return;
     }
@@ -289,18 +312,66 @@ pub(crate) fn load() {
     if count > 0 {
         tracing::info!(
             entries = count,
+            file = found,
             ?mode,
             ms,
             "pipeline warm manifest: loaded, pipelines with a blob on disk are passed over undescribed"
         );
     } else {
-        tracing::debug!(
+        tracing::info!(
             file = found,
             ?mode,
             ms,
             "pipeline warm manifest: no entries"
         );
     }
+}
+
+fn manifest_path(dir: &Path, identity: &[u8; IDENTITY]) -> PathBuf {
+    let hex = blake3::Hash::from_bytes(*identity).to_hex();
+    dir.join(format!("{FILE_PREFIX}{hex}.bin"))
+}
+
+/// Rebuild missing or invalid manifests from the usual pipeline descriptions.
+/// Leave both forms of unchecked v1 manifest untouched for downgrades.
+fn load_from(dir: &Path, identity: [u8; IDENTITY], mode: Mode) -> (Loaded, &'static str) {
+    let path = manifest_path(dir, &identity);
+    let read = match std::fs::read(&path) {
+        Ok(bytes) => decode(&bytes, &identity).ok_or("invalid manifest"),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Err("none"),
+        Err(e) => {
+            tracing::warn!(error = %e, path = %path.display(), "pipeline warm manifest: not read, written anew");
+            Err("unreadable")
+        }
+    };
+    let (entries, found) = match read {
+        Ok(entries) => {
+            // A fully warm configuration can run for months without a
+            // checkpoint. Count a successful load for retention too, once
+            // per process. Read-only caches remain usable.
+            if path.symlink_metadata().is_ok_and(|m| m.is_file())
+                && let Ok(file) = File::options().write(true).open(&path)
+            {
+                let _ = file.set_modified(std::time::SystemTime::now());
+            }
+            (entries, "current")
+        }
+        Err(reason) => (Entries::new(), reason),
+    };
+    let state = Mutex::new(State {
+        entries,
+        dirty: false,
+    });
+    (
+        Loaded {
+            mode,
+            path,
+            identity,
+            state,
+            trimmed: Once::new(),
+        },
+        found,
+    )
 }
 
 /// The mode of a loaded manifest; [`Mode::Off`] without one.
@@ -375,11 +446,20 @@ pub(crate) fn verified(key: &str, expected: &str, actual: Option<&str>) -> bool 
     false
 }
 
+/// An executable change can rebuild the manifest entirely from existing
+/// blobs. Neither new blob writes nor new title creations are required.
+pub(super) fn waiting() -> bool {
+    MANIFEST.get().is_some_and(|loaded| state(loaded).dirty)
+}
+
 /// Writes the manifest if it changed (`blobs::save_created`): the number of
 /// entries written, `None` without a manifest or a change. A failed write
 /// is tried again at the next save.
 pub(crate) fn flush() -> Option<io::Result<usize>> {
-    let loaded = MANIFEST.get()?;
+    flush_loaded(MANIFEST.get()?)
+}
+
+fn flush_loaded(loaded: &Loaded) -> Option<io::Result<usize>> {
     let _one = FLUSHING.lock().unwrap_or_else(|e| e.into_inner());
     let entries: Vec<([u8; 16], [u8; 16])> = {
         let mut state = state(loaded);
@@ -393,6 +473,7 @@ pub(crate) fn flush() -> Option<io::Result<usize>> {
     let bytes = encode(&loaded.identity, entries);
     match write_whole(&loaded.path, &bytes) {
         Ok(()) => {
+            loaded.trimmed.call_once(|| trim_manifests(&loaded.path));
             tracing::debug!(
                 entries = count,
                 skipped = SKIPPED.load(Ordering::Relaxed),
@@ -408,21 +489,31 @@ pub(crate) fn flush() -> Option<io::Result<usize>> {
     }
 }
 
-/// The file's entries, if it is a manifest of `identity`.
+/// Retention only needs to recognize our own files. Reuse also requires the digest.
+fn matches_header(header: &[u8; HEADER], identity: &[u8; IDENTITY]) -> bool {
+    header.starts_with(MAGIC) && header[MAGIC.len()..] == identity[..]
+}
+
+/// Verify the entire snapshot before trusting any mapping.
 fn decode(bytes: &[u8], identity: &[u8; IDENTITY]) -> Option<Entries> {
-    if bytes.len() < HEADER
-        || &bytes[..MAGIC.len()] != MAGIC
-        || bytes[MAGIC.len()..HEADER] != identity[..]
+    let (body, digest) = bytes.split_last_chunk::<{ blake3::OUT_LEN }>()?;
+    let (header, payload) = body.split_first_chunk::<HEADER>()?;
+    let (records, tail) = payload.as_chunks::<RECORD>();
+    if !matches_header(header, identity)
+        || !tail.is_empty()
+        || blake3::hash(body).as_bytes() != digest
     {
         return None;
     }
-    let mut entries = Entries::new();
-    // `chunks_exact` leaves a torn last record out.
-    for record in bytes[HEADER..].chunks_exact(RECORD) {
-        let (key, name) = record.split_at(16);
-        if let (Ok(key), Ok(name)) = (key.try_into(), name.try_into()) {
-            entries.insert(key, name);
+    let mut entries = Entries::with_capacity(records.len());
+    let mut previous = None;
+    for record in records {
+        let (key, name) = record.split_first_chunk::<16>()?;
+        if previous.is_some_and(|last| last >= key) {
+            return None;
         }
+        previous = Some(key);
+        entries.insert(*key, name.try_into().ok()?);
     }
     Some(entries)
 }
@@ -430,13 +521,15 @@ fn decode(bytes: &[u8], identity: &[u8; IDENTITY]) -> Option<Entries> {
 /// The file of `entries` (in sorted order, so that one content is one file).
 fn encode(identity: &[u8; IDENTITY], mut entries: Vec<([u8; 16], [u8; 16])>) -> Vec<u8> {
     entries.sort_unstable();
-    let mut bytes = Vec::with_capacity(HEADER + entries.len() * RECORD);
+    let mut bytes = Vec::with_capacity(HEADER + entries.len() * RECORD + blake3::OUT_LEN);
     bytes.extend_from_slice(MAGIC);
     bytes.extend_from_slice(identity);
     for (key, name) in entries {
         bytes.extend_from_slice(&key);
         bytes.extend_from_slice(&name);
     }
+    let digest = blake3::hash(&bytes);
+    bytes.extend_from_slice(digest.as_bytes());
     bytes
 }
 
@@ -446,7 +539,7 @@ fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let tmp = path.with_file_name(format!("warm-manifest-v1.{}.tmp", std::process::id()));
+    let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
     let written = File::create(&tmp)
         .and_then(|mut file| {
             file.write_all(bytes)?;
@@ -457,6 +550,60 @@ fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
         let _ = std::fs::remove_file(&tmp);
     }
     written
+}
+
+/// Best effort after the first successful publication. Keep this file and
+/// the most recently used others. Never walk blob buckets or touch the
+/// older formats, temporary files, links or a file whose header doesn't match.
+fn trim_manifests(current: &Path) {
+    let Some(dir) = current.parent() else { return };
+    let Ok(files) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut others: Vec<_> = files
+        .flatten()
+        .filter_map(|file| {
+            let name = file.file_name();
+            let hex = name
+                .to_str()?
+                .strip_prefix(FILE_PREFIX)?
+                .strip_suffix(".bin")?;
+            let identity = *blake3::Hash::from_hex(hex).ok()?.as_bytes();
+            let path = file.path();
+            if path == current
+                || path != manifest_path(dir, &identity)
+                || !file.file_type().ok()?.is_file()
+            {
+                return None;
+            }
+            Some((file.metadata().ok()?.modified().ok()?, path, identity))
+        })
+        .collect();
+    if others.len() < KEEP_MANIFESTS {
+        return;
+    }
+    others.sort_unstable();
+    let mut kept = 1;
+    for (modified, path, identity) in others.into_iter().rev() {
+        let mut header = [0; HEADER];
+        if File::open(&path)
+            .and_then(|mut f| f.read_exact(&mut header))
+            .is_err()
+            || !matches_header(&header, &identity)
+        {
+            continue;
+        }
+        if kept < KEEP_MANIFESTS {
+            kept += 1;
+            continue;
+        }
+        // Another process may have replaced this manifest during the scan.
+        if std::fs::symlink_metadata(&path)
+            .is_ok_and(|m| m.is_file() && m.modified().ok() == Some(modified))
+        {
+            let _ = std::fs::remove_file(path);
+        }
+    }
 }
 
 /// 32 lower-case hex digits as 16 bytes; `None` for anything else.
@@ -673,10 +820,11 @@ fn module_bytes(path: &Path) -> std::io::Result<[u8; 32]> {
 fn affects_blobs(key: &OsStr) -> bool {
     let key = key.to_string_lossy().to_ascii_uppercase();
     (key.starts_with("MORFIN_") || key.starts_with("VKD3D_"))
+        // translation_settings_for already hashes the selected pass mask.
+        // For example, RX 9070 auto and an explicit "on" emit the same DXIL.
+        && key != "MORFIN_AMD_FAST_FP"
         && !RUNTIME_ONLY.contains(&key.as_str())
-        && !RUNTIME_ONLY_PREFIXES
-            .iter()
-            .any(|prefix| key.starts_with(prefix))
+        && !RUNTIME_ONLY_PREFIXES.iter().any(|prefix| key.starts_with(prefix))
 }
 
 /// Those of `vars` that [`affects_blobs`], sorted by name and value.
@@ -776,6 +924,10 @@ mod tests {
             "MORFIN_MIPS_READ_POOL",
             "MORFIN_TEXTURE_ALLOC_INFO_CACHE",
             "MORFIN_TEXHEAP_FAST_SEARCH",
+            "MORFIN_CARD_HEAP_MB",
+            "MORFIN_TEX_BLOCK_MB",
+            "MORFIN_COMPACT_TIMING",
+            "MORFIN_COMPACT_TEXTURES",
             "MORFIN_PRELOAD",
             "MORFIN_PRELOAD_FLUSH_S",
             "MORFIN_KEEP_GRAPHICS_PIPELINES",
@@ -854,9 +1006,33 @@ mod tests {
             "MORFIN_SUBRENDER_WORKERS",
             "MORFIN_ASYNC_COMPUTE",
             "MORFIN_HOST_RAM_FLOOR_MB",
+            "MORFIN_RECORD_PRIORITY",
+            "MORFIN_TEXTURE_AT_CACHE",
+            "MORFIN_TITLE_PRIORITY_MAX",
+            "MORFIN_AUDIO_LOGICAL_CAP",
+            "MORFIN_AUDIO_TIMING",
+            "MORFIN_MIXER_CADENCE",
+            "MORFIN_PIPELINE_RECOVERY",
+            "MORFIN_PIPELINE_WORKERS",
+            "MORFIN_IN_WORLD_PIPELINE_WORKERS",
+            "MORFIN_PRELOAD_THREADS",
+            "MORFIN_PRELOAD_CPU",
+            "MORFIN_CONTROLS",
+            "MORFIN_NV_COMPILER_PRIO",
+            "MORFIN_LAZY_PIPELINES",
+            "MORFIN_LAZY_DRAWN_REPLAY",
             "MORFIN_DATA_DIR",
             "MORFIN_TILES_AFTER_COPIES",
             "MORFIN_COMPILER_GUARD",
+            "MORFIN_AMD_FAST_FP",
+            "MORFIN_SHADOW_SLABS",
+            "MORFIN_COPY_SLAB",
+            "MORFIN_DEFER_LISTS",
+            "MORFIN_DLSS_BIAS_MASK",
+            "MORFIN_ALIAS_SHARE",
+            "MORFIN_ALIAS_OWN",
+            "MORFIN_ALIAS_WHOLE",
+            "MORFIN_ALIAS_SHARE_MIN",
             "MORFIN_THIN_THREADS",
             "MORFIN_THIN_EARLY_PRIORITY",
             "MORFIN_THIN_LARGEST_FIRST",
@@ -866,6 +1042,17 @@ mod tests {
             "MORFIN_INFLATE_CACHE_MB",
             "MORFIN_INFLATE_STATS",
             "MORFIN_ARENA_KEEP",
+            "MORFIN_CAPTURE",
+            "MORFIN_CAPTURE_FULLRES",
+            "MORFIN_CAPTURE_WORLD",
+            "MORFIN_CAPTURE_WORLD_EVERY",
+            "MORFIN_CAPTURE_FRAMES",
+            "MORFIN_REPLAY_CAPTURE",
+            "MORFIN_REPLAY_AFTER",
+            "MORFIN_REPLAY_LIVE",
+            "MORFIN_REPLAY_UNPACED",
+            "MORFIN_TABLE_REPLAY_CAPTURE",
+            "MORFIN_TABLE_REPLAY_AFTER",
             "MORFIN_RR_FRESH_FRAMES",
             "MORFIN_PSO_BIND_TRACE_US",
             "MORFIN_PSO_PREBIND",
@@ -879,6 +1066,16 @@ mod tests {
             "MORFIN_MIP_BIAS",
             "MORFIN_SHADER_REPLACE",
             "MORFIN_DLSS_INT8",
+            "MORFIN_MODS_DIR",
+            "MORFIN_NO_MODS",
+            "MORFIN_MNK",
+            "MORFIN_CAPTURE_UNKNOWN",
+            "MORFIN_CAPTURE_WORLD_UNKNOWN",
+            "MORFIN_CAPTUREX",
+            "MORFIN_REPLAY_UNKNOWN",
+            "MORFIN_TABLE_REPLAY_UNKNOWN",
+            "MORFIN_MIXER_CADENCE_UNKNOWN",
+            "MORFIN_PIPELINE_RECOVERY_UNKNOWN",
             "MORFIN_MFG_UNLOCKER",
             "MORFIN_RT",
             "MORFIN_AMD_GLASS_PREPASS",
@@ -913,57 +1110,284 @@ mod tests {
         [n; 16]
     }
 
+    fn fixture(label: &str) -> io::Result<PathBuf> {
+        let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "morfin-manifest-{label}-{}-{nonce}",
+            std::process::id()
+        ));
+        std::fs::create_dir(&dir)?;
+        Ok(dir)
+    }
+
     #[test]
-    fn the_file_round_trips_and_reads_safely() {
+    fn shared_blob_directory_keeps_both_identities_across_a_b_a() -> io::Result<()> {
+        let dir = fixture("shared")?;
+        let identity = |mods: &str| {
+            let mut p = parts();
+            p.env =
+                blob_env([(OsString::from("MORFIN_MODS_DIR"), OsString::from(mods))].into_iter());
+            p.identity()
+        };
+        let a = identity("mods/a");
+        let b = identity("mods/b");
+        assert_ne!(a, b);
+        for (id, blob) in [(a, name(2)), (b, name(3))] {
+            let (loaded, _) = load_from(&dir, id, Mode::On);
+            assert!(state(&loaded).entries.is_empty());
+            assert!(flush_loaded(&loaded).is_none());
+            *state(&loaded) = State {
+                entries: Entries::from([(name(1), blob)]),
+                dirty: true,
+            };
+            assert_eq!(flush_loaded(&loaded).unwrap()?, 1);
+        }
+        for (id, blob) in [(a, name(2)), (b, name(3))] {
+            let (loaded, _) = load_from(&dir, id, Mode::On);
+            let listed = state(&loaded).entries.get(&name(1)).copied();
+            assert_eq!(listed, Some(blob));
+            assert_eq!(
+                warm_decision(loaded.mode, true, listed.is_some(), false),
+                Warm::Normal
+            );
+            assert_eq!(
+                warm_decision(loaded.mode, true, listed.is_some(), true),
+                Warm::Skip
+            );
+            assert!(flush_loaded(&loaded).is_none());
+        }
+        assert_eq!(std::fs::read_dir(&dir)?.count(), 2);
+        std::fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn v1_is_never_imported_or_overwritten_even_when_publication_retries() -> io::Result<()> {
+        let dir = fixture("rollback")?;
+        let identity = parts().identity();
+        let hex = blake3::Hash::from_bytes(identity).to_hex();
+        let v1_paths = [
+            dir.join("warm-manifest-v1.bin"),
+            dir.join(format!("warm-manifest-v1-{hex}.bin")),
+        ];
+        let mut v1 = b"VICMAN01".to_vec();
+        v1.extend_from_slice(&identity);
+        v1.extend_from_slice(&name(1));
+        v1.extend_from_slice(&name(2));
+        for path in &v1_paths {
+            std::fs::write(path, &v1)?;
+        }
+
+        let (loaded, found) = load_from(&dir, identity, Mode::Verify);
+        assert_eq!(found, "none");
+        assert_eq!(loaded.path, dir.join(format!("warm-manifest-v2-{hex}.bin")));
+        assert!(state(&loaded).entries.is_empty());
+        assert!(flush_loaded(&loaded).is_none());
+        *state(&loaded) = State {
+            entries: Entries::from([(name(1), name(3))]),
+            dirty: true,
+        };
+        // Block the final rename after the temporary file was written.
+        std::fs::create_dir(&loaded.path)?;
+        assert!(flush_loaded(&loaded).unwrap().is_err());
+        assert!(state(&loaded).dirty);
+        assert_eq!(std::fs::read_dir(&dir)?.count(), 3);
+        std::fs::remove_dir(&loaded.path)?;
+        assert_eq!(flush_loaded(&loaded).unwrap()?, 1);
+        let bytes = encode(&identity, vec![(name(1), name(3))]);
+        for _ in 0..2 {
+            let (again, found) = load_from(&dir, identity, Mode::On);
+            assert_eq!(found, "current");
+            assert_eq!(state(&again).entries.get(&name(1)), Some(&name(3)));
+            assert!(flush_loaded(&again).is_none());
+            assert_eq!(std::fs::read(&loaded.path)?, bytes);
+        }
+        for path in v1_paths {
+            assert_eq!(std::fs::read(path)?, v1);
+        }
+        std::fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn damaged_manifest_rebuilds_from_new_descriptions_only() -> io::Result<()> {
+        let dir = fixture("recovery")?;
+        let id = parts().identity();
+        let path = manifest_path(&dir, &id);
+        std::fs::create_dir(&path)?;
+        let (unreadable, _) = load_from(&dir, id, Mode::On);
+        assert!(state(&unreadable).entries.is_empty());
+        assert!(flush_loaded(&unreadable).is_none());
+        std::fs::remove_dir(&path)?;
+        let mut damaged = encode(&id, vec![(name(1), name(2)), (name(5), name(6))]);
+        let mut truncated = damaged.clone();
+        truncated.drain(HEADER + RECORD..HEADER + 2 * RECORD);
+        damaged[HEADER + RECORD + 16] ^= 1;
+        for bytes in [
+            damaged,
+            truncated,
+            vec![0; HEADER - 1],
+            encode(&[8; IDENTITY], vec![(name(1), name(3))]),
+        ] {
+            std::fs::write(&path, bytes)?;
+            let (loaded, found) = load_from(&dir, id, Mode::On);
+            assert_eq!(found, "invalid manifest");
+            assert!(state(&loaded).entries.is_empty());
+            let listed = state(&loaded).entries.contains_key(&name(1));
+            assert_eq!(warm_decision(loaded.mode, true, listed, true), Warm::Normal);
+            assert!(flush_loaded(&loaded).is_none());
+            *state(&loaded) = State {
+                entries: Entries::from([(name(1), name(4))]),
+                dirty: true,
+            };
+            assert_eq!(flush_loaded(&loaded).unwrap()?, 1);
+            let (recovered, _) = load_from(&dir, id, Mode::On);
+            assert_eq!(
+                state(&recovered).entries,
+                Entries::from([(name(1), name(4))])
+            );
+            assert!(flush_loaded(&recovered).is_none());
+        }
+        std::fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn publication_bounds_only_recognized_manifests() -> io::Result<()> {
+        use std::time::{Duration, UNIX_EPOCH};
+        let dir = fixture("retention")?;
+        let old = |i: usize| manifest_path(&dir, &[i as u8; IDENTITY]);
+        for i in 1..=KEEP_MANIFESTS + 1 {
+            std::fs::write(old(i), encode(&[i as u8; IDENTITY], vec![]))?;
+            let time = UNIX_EPOCH + Duration::from_secs(1_700_000_000 + i as u64 * 60);
+            File::options()
+                .write(true)
+                .open(old(i))?
+                .set_modified(time)?;
+        }
+        let hex = blake3::Hash::from_bytes([92; IDENTITY]).to_hex();
+        let untouched = [
+            dir.join("warm-manifest-v1.bin"),
+            dir.join(format!("warm-manifest-v1-{hex}.bin")),
+            old(90),
+            old(91).with_extension("123.tmp"),
+        ];
+        for path in &untouched {
+            std::fs::write(path, encode(&[92; IDENTITY], vec![]))?;
+            File::options()
+                .write(true)
+                .open(path)?
+                .set_modified(UNIX_EPOCH + Duration::from_secs(1_600_000_000))?;
+        }
+        std::fs::create_dir(old(93))?;
+        // The oldest file is still in use, without any new entries to save.
+        let (warm, found) = load_from(&dir, [1; IDENTITY], Mode::On);
+        assert_eq!(found, "current");
+        assert!(flush_loaded(&warm).is_none());
+        let (loaded, _) = load_from(&dir, [99; IDENTITY], Mode::On);
+        state(&loaded).dirty = true;
+        assert_eq!(flush_loaded(&loaded).unwrap()?, 0);
+        assert!(loaded.path.is_file());
+        for i in 1..=KEEP_MANIFESTS + 1 {
+            assert_eq!(old(i).is_file(), i == 1 || i > 3, "file {i}");
+        }
+        assert!(old(93).is_dir());
+        assert!(untouched.iter().all(|path| path.is_file()));
+        std::fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn manifest_only_checkpoint_retries_after_a_write_error() -> io::Result<()> {
+        let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
+        let dir =
+            std::env::temp_dir().join(format!("morfin-checkpoint-{}-{nonce}", std::process::id()));
+        let entries = Entries::from([(name(1), name(2))]);
+        let (loaded, _) = load_from(&dir, [7; IDENTITY], Mode::On);
+        *state(&loaded) = State {
+            entries: entries.clone(),
+            dirty: true,
+        };
+        // A file in the directory's place forces a real failed write.
+        std::fs::write(&dir, b"occupied")?;
+        assert!(flush_loaded(&loaded).unwrap().is_err());
+        assert!(state(&loaded).dirty);
+        std::fs::remove_file(&dir)?;
+        assert_eq!(flush_loaded(&loaded).unwrap()?, 1);
+        assert_eq!(
+            decode(&std::fs::read(&loaded.path)?, &loaded.identity),
+            Some(entries)
+        );
+        assert!(!state(&loaded).dirty);
+        assert!(flush_loaded(&loaded).is_none());
+        std::fs::remove_file(&loaded.path)?;
+        std::fs::remove_dir(dir)
+    }
+
+    #[test]
+    fn v2_round_trips_deterministically_and_replaces_the_whole_file() -> io::Result<()> {
         let identity = [7u8; IDENTITY];
         let entries = vec![(name(1), name(2)), (name(3), name(4)), (name(5), name(6))];
         let bytes = encode(&identity, entries.clone());
-        assert_eq!(bytes.len(), HEADER + 3 * RECORD);
+        assert_eq!(bytes.len(), HEADER + 3 * RECORD + blake3::OUT_LEN);
+        let (body, digest) = bytes.split_at(HEADER + 3 * RECORD);
+        assert_eq!(&body[..MAGIC.len()], b"VICMAN02");
+        assert_eq!(digest, blake3::hash(body).as_bytes());
         let expected: Entries = entries.iter().copied().collect();
-        assert_eq!(decode(&bytes, &identity), Some(expected.clone()));
+        assert_eq!(decode(&bytes, &identity), Some(expected));
         assert_eq!(
             bytes,
             encode(&identity, entries.iter().rev().copied().collect())
         );
-
-        let mut torn = bytes.clone();
-        torn.extend_from_slice(&[9; RECORD - 1]);
-        assert_eq!(decode(&torn, &identity), Some(expected.clone()));
-
         assert_eq!(decode(&bytes, &[8u8; IDENTITY]), None);
-        let mut magic = bytes.clone();
-        magic[0] ^= 1;
-        assert_eq!(decode(&magic, &identity), None);
-        assert_eq!(decode(&bytes[..HEADER - 1], &identity), None);
-        assert_eq!(decode(&bytes[..HEADER], &identity), Some(Entries::new()));
+        let empty = encode(&identity, vec![]);
+        assert_eq!(decode(&empty, &identity), Some(Entries::new()));
 
-        let mut twice = bytes.clone();
-        twice.extend_from_slice(&name(3));
-        twice.extend_from_slice(&name(9));
+        let dir = fixture("replace")?;
+        let path = manifest_path(&dir, &identity);
+        write_whole(&path, &bytes)?;
+        write_whole(&path, &empty)?;
+        assert_eq!(std::fs::read(&path)?, empty);
         assert_eq!(
-            decode(&twice, &identity).unwrap().get(&name(3)),
-            Some(&name(9))
-        );
-
-        let nonce = std::time::UNIX_EPOCH
-            .elapsed()
-            .unwrap_or_default()
-            .as_nanos();
-        let dir = std::env::temp_dir().join(format!(
-            "morfin-manifest-test-{}-{nonce}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join(FILE);
-        write_whole(&path, &bytes).unwrap();
-        write_whole(&path, &twice).unwrap();
-        assert_eq!(std::fs::read(&path).unwrap(), twice);
-        assert_eq!(
-            std::fs::read_dir(&dir).unwrap().count(),
+            std::fs::read_dir(&dir)?.count(),
             1,
             "no temporary file left"
         );
-        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::remove_dir_all(dir)
+    }
+
+    #[test]
+    fn any_damaged_byte_truncation_or_suffix_rejects_the_whole_snapshot() {
+        let id = parts().identity();
+        let mut bytes = encode(&id, vec![(name(1), name(2)), (name(3), name(4))]);
+        for i in 0..bytes.len() {
+            assert!(decode(&bytes[..i], &id).is_none(), "truncated to {i} bytes");
+            bytes[i] ^= 1;
+            assert!(decode(&bytes, &id).is_none(), "flipped byte {i}");
+            bytes[i] ^= 1;
+        }
+        for n in 1..=RECORD {
+            bytes.push(9);
+            assert!(decode(&bytes, &id).is_none(), "{n} extra bytes");
+        }
+    }
+
+    #[test]
+    fn even_a_matching_digest_requires_a_v2_header_and_whole_sorted_unique_records() {
+        let id = parts().identity();
+        let check_invalid = |mut body: Vec<u8>| {
+            let digest = blake3::hash(&body);
+            body.extend_from_slice(digest.as_bytes());
+            assert!(decode(&body, &id).is_none());
+        };
+        let mut body = encode(&id, vec![(name(1), name(2)), (name(3), name(4))]);
+        body.truncate(HEADER + 2 * RECORD);
+        let mut v1 = body.clone();
+        v1[..MAGIC.len()].copy_from_slice(b"VICMAN01");
+        check_invalid(v1);
+        let mut torn = body.clone();
+        torn.pop();
+        check_invalid(torn);
+        body[HEADER..HEADER + 16].copy_from_slice(&name(3));
+        check_invalid(body.clone());
+        body[HEADER..HEADER + 16].copy_from_slice(&name(5));
+        check_invalid(body);
     }
 
     #[test]

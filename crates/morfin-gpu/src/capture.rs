@@ -255,7 +255,7 @@ pub(crate) fn frame_drew(frame: u64, drawn: u64) {
             .compare_exchange(u64::MAX, frame, Relaxed, Relaxed)
             .is_ok()
     {
-        tracing::debug!(
+        tracing::info!(
             frame,
             "capture: the first frame of 500 draws or more; frames {} and {} are captured",
             frame + 2,

@@ -8,6 +8,8 @@ use anyhow::{Context, Result};
 
 use crate::cli::{Console, RunOptions, Unimplemented};
 
+#[path = "gi_ultra.rs"]
+mod gi_ultra;
 mod graphics;
 mod libraries;
 mod prompts;
@@ -83,6 +85,7 @@ pub fn run(options: RunOptions) -> Result<()> {
         println!("not executing (pass --execute to start the title)");
         return Ok(());
     }
+    morfin_hle::modules::xmem::reserve_low4g_cushion();
     let _sleep_guard = session::KeepAwake::begin();
     prompts::install(&image, &hash);
     let _controllers = session::Controllers::connect();
@@ -167,6 +170,7 @@ fn install_title_hooks(
     crate::hooks::descriptor_tables(hash, image.base());
     crate::hooks::wcheap_final(hash, image.base());
     let rr_at_start = graphics::dlss(hash, image)?;
+    morfin_gpu::require_gameplay_device().map_err(anyhow::Error::msg)?;
     graphics::apply_denoiser_patches(hash, image.base(), rr_at_start);
     crate::hooks::view_pool_free(hash, image.base());
     crate::hooks::stream_band_choice(hash, image.base());
@@ -193,13 +197,29 @@ fn map_title(
     cfg: &morfin_core::Config,
 ) -> Result<(morfin_loader::LoadedImage, std::path::PathBuf, String)> {
     let original = std::fs::read(exe).with_context(|| format!("reading {}", exe.display()))?;
-    let prepared = morfin_loader::prepare(&original)?;
+    let mut prepared = morfin_loader::prepare(&original)?;
     let hash = prepared.original_hash.to_hex();
     match morfin_game::identify(&hash) {
         Some(build) => println!("build          {} ({hash})", build.label),
         None => println!("build          unknown ({hash})"),
     }
 
+    // Patch only the loader's private copy. The original hash selects the
+    // supported image, and both ends of the table must be file-backed.
+    if hash.as_str() == gi_ultra::BUILD {
+        let start = prepared.info.rva_to_file_offset(gi_ultra::TABLE);
+        let end = prepared
+            .info
+            .rva_to_file_offset(gi_ultra::TABLE + gi_ultra::SIZE as u32 - 1);
+        let table = start
+            .zip(end)
+            .and_then(|(lo, hi)| prepared.bytes.get_mut(lo as usize..=hi as usize));
+        if table.is_some_and(gi_ultra::repair) {
+            tracing::info!("reflections: restored finite Ultra GI ranges in the prepared image");
+        } else {
+            tracing::warn!("reflections: unrecognized GI table, leaving ranges unchanged");
+        }
+    }
     let images = cfg.cache_subdir("images")?;
     morfin_hle::modules::d3d12x::use_shader_cache(cfg.cache_subdir("shaders")?);
     // Our replacement shaders, before the title starts.

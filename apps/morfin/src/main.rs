@@ -61,6 +61,22 @@ fn main() -> Result<()> {
     morfin_tracy::wait_for_profiler();
     let cli = Cli::parse();
     match cli.command {
+        #[cfg(feature = "replay")]
+        Command::ReplayTables {
+            capture,
+            out,
+            iterations,
+            workers,
+        } => morfin_gpu::tablefill::replay::run(&capture, &out, iterations, workers)
+            .map_err(anyhow::Error::msg),
+        #[cfg(feature = "replay")]
+        Command::Replay {
+            capture,
+            out,
+            candidate,
+            blocks,
+        } => morfin_gpu::sharpen::replay::run(&capture, &out, candidate.as_deref(), blocks)
+            .map_err(anyhow::Error::msg),
         Command::Inspect {
             file,
             imports,

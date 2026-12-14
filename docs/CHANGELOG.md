@@ -1,5 +1,13 @@
 # Morfin
 
+## 0.8.1 - Morfin for Windows (2026-12-14)
+
+- Updated the Windows runtime and replacement shaders using [upstream 0.7.1](UPSTREAM-CHANGELOG.md).
+- Play prepares the shader cache automatically on first launch.
+- Added Fast and Balanced alongside Compile all in Settings → Recompile.
+- Includes fixes for particle rendering, water reflections, streaming memory, F10 input recovery and Radeon startup.
+- Keep your cache. CPU translations refresh once, and compatible driver pipelines can be reused.
+
 ## 0.8.0 - Morfin for Windows (2026-12-14)
 
 - Discord switches from Morfin to Grand Theft Auto VI during gameplay, including with older launcher profiles.

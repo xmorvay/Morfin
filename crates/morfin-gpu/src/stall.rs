@@ -18,6 +18,9 @@
 
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
 
+#[cfg(feature = "diagnostics")]
+pub mod ticks;
+
 /// What a thread is doing, as noted in its slot.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u32)]
@@ -275,6 +278,8 @@ pub(crate) fn start() {
             .spawn(|| {
                 let mut frame = crate::frame::current();
                 let mut since = std::time::Instant::now();
+                #[cfg(feature = "diagnostics")]
+                let mut last_tick_report = since;
                 // Said at the time, and once more at three times it (what
                 // moved between the two tells a slow wait from a stuck one).
                 let mut said = 0;
@@ -283,6 +288,8 @@ pub(crate) fn start() {
                     COARSE.store(now_ms(), Relaxed);
                     crate::host::tick();
                     let now = crate::frame::current();
+                    #[cfg(feature = "diagnostics")]
+                    ticks::report(&mut last_tick_report, now);
                     if now != frame {
                         (frame, since, said) = (now, std::time::Instant::now(), 0);
                         continue;

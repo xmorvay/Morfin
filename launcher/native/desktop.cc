@@ -501,17 +501,19 @@ static void pointerFx(HWND window) {
 
 static void drawShaderCache(int testPage, ImGuiID navRecompile) {
     text(306, 169, "Shader cache", ink, bodyFont, 23);
-    text(306, 208, "Morfin compiles missing shaders and reuses existing cache entries", ink,
+    text(306, 208, "Fast translates shaders. Balanced also prepares recently used pipelines.", ink,
          nullptr, 17);
-    text(306, 233, "Full mode prepares compute and graphics pipelines where supported", muted,
+    text(306, 233, "Compile all checks every supported pipeline. All modes reuse cached shaders.", muted,
          nullptr, 16);
     ui::BeginDisabled(!ready || running || preparing);
     bool prepare = btn(306, 278, 188, preparing ? "Compiling..." : "Compile all", true);
     if (testPage >= 0 && ui::GetItemID() == navRecompile)
         throw runtime_error("Recompile action conflicts with navigation");
+    bool balanced = !preparing && btn(514, 278, 188, "Balanced");
+    bool fast = !preparing && btn(722, 278, 188, "Fast");
     ui::EndDisabled();
-    if (prepare && testPage < 0)
-        prepareShaders();
+    if ((prepare || balanced || fast) && testPage < 0)
+        prepareShaders(fast ? ShaderMode::Fast : balanced ? ShaderMode::Balanced : ShaderMode::Full);
     if (preparing) {
         text(515, 285, job.label(), accent, bodyFont, 16);
         box(306, 343, 690, 4, line, 2);
@@ -764,6 +766,8 @@ void desktop(HWND window, int testPage) {
         if (sample.label() != "Compiling shaders  30363/103631")
             throw runtime_error("Compile progress");
         sample.parse("prepared     103630/103631 shaders");
+        if (!sample.succeeded(0) || sample.succeeded(1) || Preparation{}.succeeded(0))
+            throw runtime_error("Shader launch gate");
         if (sample.result(0).find("See build logs") == string::npos)
             throw runtime_error("Skipped shaders");
     }
@@ -938,8 +942,8 @@ void desktop(HWND window, int testPage) {
             }
             socialLinks(window, testPage);
             originPx = contentOrigin;
-            if (preparing || (cacheMissing && ready && !running)) {
-                if (btn(62, 586, 285, preparing ? job.label().c_str() : "Compile shaders"))
+            if (preparing) {
+                if (btn(62, 586, 285, job.label().c_str()))
                     navigate(6);
             }
             bool pressed = launchControl(intro - revealAt, testPage == 42);

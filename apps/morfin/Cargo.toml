@@ -35,6 +35,7 @@ morfin-ultrawide.workspace = true
 tracing.workspace = true
 
 [features]
+replay = ["morfin-gpu/replay"]
 # Debug-level logs and the debugging switches (frame capture, stack dumps,
 # the host debug layer, scripted keys). Off in a plain release build.
 diagnostics = [

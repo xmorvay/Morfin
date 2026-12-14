@@ -57,7 +57,7 @@ windows-sys = { workspace = true, features = [
 
 [features]
 # Debugging switches (scripted keys and the like).
-diagnostics = ["morfin-gpu/diagnostics", "morfin-loader/diagnostics"]
+diagnostics = ["morfin-gpu/diagnostics", "morfin-loader/diagnostics", "windows-sys/Win32_System_Performance"]
 # NVIDIA's Aftermath (`morfin-gpu` `aftermath.rs`).
 aftermath = ["morfin-gpu/aftermath"]
 

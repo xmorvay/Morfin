@@ -70,6 +70,10 @@ struct Preparation {
         return "Scanning for shaders";
     }
 
+    bool succeeded(DWORD code) const {
+        return code == 0 && summary && total > 0 && prepared > 0 && prepared <= total;
+    }
+
     std::string result(DWORD code) const {
         if (code || !summary)
             return "Compile failed   See build logs";

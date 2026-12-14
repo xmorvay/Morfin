@@ -100,7 +100,9 @@ Open **Morfin.exe** and select the folder containing your copy of build **1.0.2.
 
 Use [get-runtimes.ps1](scripts/get-runtimes.ps1) in **bin/scripts** to install missing graphics runtimes before choosing **Play**
 
-Open **Settings** then **Recompile** and choose **Compile all** to warm the shader cache before starting the game
+**Play** prepares shaders automatically in Balanced mode on the first launch and starts the game when ready. Later launches reuse the cache.
+
+Under **Settings → Recompile**, **Fast** translates shaders, **Balanced** also checks compute and previously used graphics pipelines, and **Compile all** checks every supported pipeline.
 
 The launcher shows the number of shaders found during scanning and the completed count once the total is known
 
@@ -114,7 +116,15 @@ Press **F10** to adjust the [default 1080p profile](keyboard/settings-example.in
 **Graphics** &nbsp; Windows SDK and the x64 DirectX Shader Compiler<br>
 **[Launcher](launcher/native)** &nbsp; CMake 3.24 or newer with MSVC and the Windows SDK
 
-Extract the GitHub source ZIP or clone the repository. From the folder containing **Cargo.toml**, run `cargo xtask build`.
+From a writable folder, run
+
+```sh
+git clone https://github.com/xmorvay/Morfin.git
+cd Morfin
+cargo xtask build
+```
+
+For a source ZIP, extract it and run the last command beside **Cargo.toml**.
 
 Open **MorfinVI/Morfin.exe** beside the source folder and follow [Getting started](#getting-started). The build includes replacement shaders. Game files and graphics runtimes are separate.
 

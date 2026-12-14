@@ -3,9 +3,11 @@ Source history and licenses
 
 Morfin is independently maintained. Changes from upstream are reviewed and ported manually.
 
-- **Runtime** — [skuza-oss/vodka](https://github.com/skuza-oss/vodka/tree/ad61e45734ef790fe2de3f16e425eb566e48fc2d) with local changes started at b419376, licensed under [GPL-3.0-or-later](../LICENSE).
+- **Runtime** — [skuza-oss/vodka](https://github.com/skuza-oss/vodka/tree/0585b4086b34ce767e0e2e16274ddab240ceba9a) v0.7.1, adapted for Morfin from b419376 onward, licensed under [GPL-3.0-or-later](../LICENSE).
 - **Radio integration** — adapted from [fxceless/bbc-mods](https://github.com/fxceless/bbc-mods/tree/bb8d1a4a60ab6babcc72fe759110e43e4cb70560) under GPL-3.0-or-later.
 - **Turkish dictionaries** — [emretascii/gta6-tr-yama](https://github.com/emretascii/gta6-tr-yama/tree/500850c5b3d6972347fb7db2353d6244acf27fb3), distributed under the [MIT license](../subtitles/native/LICENSE).
+
+Additional GPU contributions from [CGBJ/VIctory](https://github.com/CGBJ/VIctory) via TokyoMkt and hodenbaer. See the [upstream credits](UPSTREAM-CHANGELOG.md).
 
 ## Native launcher
 
