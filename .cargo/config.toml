@@ -1,3 +1,6 @@
+[alias]
+xtask = "run --quiet --locked -p xtask --"
+
 [env]
 # Tracy's client (`morfin-tracy`, feature `tracy`) without call stacks: the
 # layer asks for none, and on Windows their set-up loads every module's

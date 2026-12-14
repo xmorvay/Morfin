@@ -114,11 +114,11 @@ Press **F10** to adjust the [default 1080p profile](keyboard/settings-example.in
 **Graphics** &nbsp; Windows SDK and the x64 DirectX Shader Compiler<br>
 **[Launcher](launcher/native)** &nbsp; CMake 3.24 or newer with MSVC and the Windows SDK
 
-Run **.\b.ps1** in PowerShell from the repository root
+Run `cargo xtask build` from the repository root to build the runtime and launcher.
 
-The script creates **Morfin-play** beside the repository and leaves existing installations untouched
+The first build creates **Morfin-play** beside the repository. If it already exists, the build leaves it untouched and keeps the new binaries in **target**.
 
-Use the **Destination** parameter to choose another folder
+Use `cargo xtask build --destination ../Morfin-new` to create a fresh package. Add `--stage-only` to reuse existing Release binaries.
 
 <br>
 

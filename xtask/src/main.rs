@@ -1,0 +1,192 @@
+mod package;
+
+use std::env;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+
+use anyhow::{Context, Result, ensure};
+use clap::Parser;
+
+#[derive(Parser)]
+#[command(name = "cargo xtask", bin_name = "cargo xtask")]
+enum Task {
+    /// Build the Windows runtime and launcher, then package a fresh install.
+    Build {
+        /// New output folder (defaults to Morfin-play beside the repository).
+        #[arg(long)]
+        destination: Option<PathBuf>,
+        /// Package existing Release binaries without recompiling.
+        #[arg(long)]
+        stage_only: bool,
+    },
+}
+
+#[cfg(windows)]
+fn local_time() -> String {
+    let mut time = windows_sys::Win32::Foundation::SYSTEMTIME::default();
+    // SAFETY: GetLocalTime writes one SYSTEMTIME to this valid mutable pointer.
+    unsafe { windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut time) };
+    format!(
+        "{:04}{:02}{:02}{:02}{:02}{:02}",
+        time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute, time.wSecond
+    )
+}
+
+#[cfg(not(windows))]
+fn local_time() -> String {
+    Command::new("date")
+        .arg("+%Y%m%d%H%M%S")
+        .output()
+        .ok()
+        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+        .filter(|s| s.len() == 14 && s.is_ascii())
+        .unwrap_or_else(|| "00000000000000".into())
+}
+
+fn log(level: &str, message: impl std::fmt::Display) {
+    let now = local_time();
+    let color = if level == "info" { "95" } else { "91" };
+    anstream::eprintln!(
+        "[{}:{}:{}] \x1b[{color}m[{level}]\x1b[0m {message}",
+        &now[8..10],
+        &now[10..12],
+        &now[12..]
+    );
+}
+
+fn run(command: &mut Command, id: &str) -> Result<()> {
+    let program = command.get_program().to_string_lossy().into_owned();
+    let output = command
+        .env("MORFIN_BUILD_ID", id)
+        .output()
+        .with_context(|| format!("Could not start {program}"))?;
+    for stream in [&output.stdout, &output.stderr] {
+        for line in String::from_utf8_lossy(stream).lines() {
+            if !output.status.success() {
+                anstream::eprintln!("{line}");
+            } else if let Some(message) = line.trim().strip_prefix("warning: ") {
+                // MSVC reports successful import-library creation on stdout.
+                let library = message.starts_with("linker stdout:")
+                    && message.contains(".lib")
+                    && message.contains(".exp");
+                let summary = message.starts_with('`') && message.contains(" generated ");
+                if !library && !summary {
+                    log("warn", message);
+                }
+            } else if line.to_ascii_lowercase().contains("warning") {
+                log("warn", line.trim());
+            }
+        }
+    }
+    ensure!(
+        output.status.success(),
+        "{program} exited with {}",
+        output.status
+    );
+    Ok(())
+}
+
+fn compile(target: &Path) -> Result<()> {
+    let revision = Command::new("git")
+        .args(["rev-parse", "--short=12", "HEAD"])
+        .output()
+        .context("Could not run git")?;
+    ensure!(revision.status.success(), "Could not read Git revision");
+    let id = format!(
+        "{}-{}",
+        String::from_utf8(revision.stdout)?.trim(),
+        local_time()
+    );
+
+    log("info", "Building runtime");
+    let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    run(
+        Command::new(cargo)
+            .args([
+                "build",
+                "--locked",
+                "--release",
+                "-p",
+                "morfin",
+                "--bin",
+                "morfin",
+            ])
+            .arg("--target-dir")
+            .arg(target),
+        &id,
+    )?;
+
+    log("info", "Building launcher");
+    let desktop = target.join("desktop");
+    let mut icon = std::ffi::OsString::from("-DMORFIN_ICON=");
+    icon.push(env::var_os("MORFIN_LAUNCHER_ICON").unwrap_or_default());
+    run(
+        Command::new("cmake")
+            .args(["-S", "launcher/native", "-B"])
+            .arg(&desktop)
+            .args(["-A", "x64"])
+            .arg(icon),
+        &id,
+    )?;
+    run(
+        Command::new("cmake").arg("--build").arg(desktop).args([
+            "--config",
+            "Release",
+            "--parallel",
+        ]),
+        &id,
+    )
+}
+
+fn execute(task: Task) -> Result<()> {
+    ensure!(cfg!(windows), "Morfin packaging requires Windows x64");
+    let Task::Build {
+        destination,
+        stage_only,
+    } = task;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let target = env::current_exe()?
+        .parent()
+        .and_then(Path::parent)
+        .context("Missing Cargo target directory")?
+        .to_owned();
+    let explicit = destination.is_some();
+    let dest =
+        std::path::absolute(destination.unwrap_or_else(|| root.with_file_name("Morfin-play")))?;
+    let existing = dest.try_exists()?;
+    ensure!(
+        !existing || (!explicit && !stage_only),
+        "Choose a new output folder. Found {}",
+        dest.display()
+    );
+
+    env::set_current_dir(root)?;
+    if !stage_only {
+        compile(&target)?;
+    }
+    if existing {
+        log(
+            "warn",
+            format!(
+                "Kept {} untouched. Use --destination for a new package",
+                dest.display()
+            ),
+        );
+        log("info", format!("Build output in {}", target.display()));
+    } else {
+        log("info", "Packaging Morfin");
+        package::stage(&target, &dest)?;
+        log("info", format!("Created {}", dest.display()));
+    }
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    match execute(Task::parse()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            log("error", format!("{error:#}"));
+            ExitCode::FAILURE
+        }
+    }
+}
