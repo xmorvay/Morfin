@@ -1,0 +1,22 @@
+{
+  "console": "series-s",
+  "resolution": "1920x1080",
+  "display_mode": "borderless",
+  "frame_rate": "60",
+  "upscaler": "dlss",
+  "upscaler_mode": "ultra quality",
+  "upscaler_sharpening": "0.3",
+  "upscaler_sharpener": "rcas",
+  "frame_generation": "2x",
+  "frame_generator": "dlss",
+  "motion_blur": "off",
+  "vignette": "off",
+  "overlay": true,
+  "diagnostics": false,
+  "close_after_launch": true,
+  "striped_sweep": true,
+  "tiled_rcas": true,
+  "detail_range": "110%",
+  "texture_bias": "default",
+  "clear_distance": true
+}

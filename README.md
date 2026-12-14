@@ -110,6 +110,10 @@ Under **Settings → Recompile**, **Fast** translates shaders, **Balanced** also
 
 The launcher shows the number of shaders found during scanning and the completed count once the total is known
 
+For more distant detail, select **Morvay Ultra** in the launcher's profile list and save before pressing Play. At 1080p it requests DLSS Ultra Quality (1472×832), 110% draw distance and the game's own texture bias. Higher draw distance can increase CPU load. **Clear distance** disables depth of field and heat haze, including during cutscenes. Turn it off and restart to restore the game's effect settings.
+
+In **Graphics**, change **Distant textures** back to **Default** if fine edges shimmer in motion. **Draw distance** controls object and grass detail separately. Existing profiles are preserved on upgrade.
+
 Press **F10** to adjust the [default 1080p profile](keyboard/settings-example.ini) during play
 
 <br>

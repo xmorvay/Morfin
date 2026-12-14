@@ -244,7 +244,7 @@ static void endChoice() {
 static void row(int y, const char* key, const char* title, const char* hint,
                 initializer_list<pair<const char*, const char*>> choices) {
     text(306, y, title, ink, bold, 19);
-    text(306, y + 25, hint, muted, bodyFont, 16);
+    text(306, y + 22, hint, muted, bodyFont, 16);
     auto value = profile.at(key).get<string>();
     string label = value;
     for (auto [v, name] : choices)
@@ -290,7 +290,7 @@ static void row(int y, const char* key, const char* title, const char* hint,
     if (mix < 1)
         box(747, y + 37, 240 * mix, 2, IM_COL32(242, 242, 242, int(255 * (1 - mix))));
     ui::PopID();
-    box(306, y + 53, 690, 1, line);
+    box(306, y + 46, 690, 1, line);
 }
 
 static void toggle(int y, const char* key, const char* title, const char* hint) {
@@ -563,6 +563,7 @@ static void drawProfiles(ImDrawList* draw) {
         feedback(Cue::Hover, true);
     if (btn(480, 456, 160, "Select", false, true))
         feedback(Cue::Select, true);
+    toggle(510, "clear_distance", "Clear distance", "Disable depth of field and heat haze on launch");
 }
 
 static void drawGameSettings() {
@@ -583,20 +584,25 @@ static void drawGameSettings() {
 }
 
 static void drawGraphics() {
-    row(170, "upscaler", "Upscaler", "Reconstruct the output image",
+    row(159, "upscaler", "Upscaler", "Reconstruct the output image",
         {{"dlss", "Nvidia DLSS"}, {"fsr", "AMD FSR"}, {"xess", "Intel XeSS"}});
-    row(235, "upscaler_mode", "Render quality", "Native renders at output resolution",
+    row(211, "upscaler_mode", "Render quality", "Native uses DLAA with DLSS",
         {{"native", "Native"},
+         {"ultra quality", "Ultra Quality"},
          {"quality", "Quality"},
          {"balanced", "Balanced"},
          {"performance", "Performance"}});
-    row(300, "frame_generation", "Frame generation", "Requires a compatible graphics runtime",
+    row(263, "frame_generation", "Frame generation", "Requires a compatible graphics runtime",
         {{"off", "Off"}, {"2x", "2×"}});
-    row(365, "frame_generator", "Generator", "Choose the installed provider",
+    row(315, "frame_generator", "Generator", "Choose the installed provider",
         {{"dlss", "Nvidia DLSS"}, {"fsr", "AMD FSR"}, {"xess", "Intel XeSS"}});
-    row(430, "upscaler_sharpening", "Sharpening", "RCAS strength",
+    row(367, "upscaler_sharpening", "Sharpening", "Lower to soften shimmering edges",
         {{"off", "Off"}, {"0.3", "0.3"}, {"0.5", "0.5"}, {"0.7", "0.7"}, {"1.0", "1.0"}});
-    row(495, "motion_blur", "Motion blur", "Camera movement", {{"off", "Off"}, {"on", "On"}});
+    row(419, "motion_blur", "Motion blur", "Camera movement", {{"off", "Off"}, {"on", "On"}});
+    row(471, "texture_bias", "Distant textures", "Finer detail may shimmer in motion",
+        {{"default", "Default"}, {"-0.25", "Fine"}, {"-0.5", "Extra fine"}});
+    row(523, "detail_range", "Draw distance", "Object and grass detail range",
+        {{"default", "Game default"}, {"110%", "110%"}, {"125%", "125%"}});
 }
 
 static void drawControls() {
@@ -705,17 +711,18 @@ static void drawLocations(HWND window) {
 
 static void drawDiagnostics() {
     toggle(170, "diagnostics", "GPU crash reports", "Record GPU faults for the next session");
-    fileRow(235, "Session logs", logs);
-    text(306, 311, "INSTALLED FILES", muted, mono, 14);
-    int y = 351;
+    toggle(235, "striped_sweep", "Spread cleanup", "Release idle GPU views across frames");
+    toggle(300, "tiled_rcas", "Tiled RCAS", "Share HDR sharpening samples on the GPU");
+    fileRow(365, "Session logs", logs);
+    int y = 431;
     for (auto file : {"morfin.exe", "D3D12/D3D12Core.dll", "dlss/nvngx_dlss.dll",
                       "streamline/sl.interposer.dll", "streamline/sl.dlss_g.dll"}) {
         bool ok = fs::is_regular_file(root / "bin" / file);
         text(306, y, file, ink, mono, 15);
         text(907, y, ok ? "Present" : "Missing", ok ? accent : IM_COL32(186, 186, 186, 255), bold,
              15);
-        box(306, y + 29, 690, 1, line);
-        y += 42;
+        box(306, y + 24, 690, 1, line);
+        y += 29;
     }
 }
 

@@ -63,7 +63,36 @@ static void configurePresence() {
     env(L"MORFIN_DISCORD_ASSET", pathOf(rpc.value("artwork", "")));
 }
 
+static void configureDetail() {
+    static const bool externalFocus = GetEnvironmentVariableW(L"MORFIN_DEPTH_OF_FIELD", nullptr, 0) != 0;
+    static const bool externalHaze = GetEnvironmentVariableW(L"MORFIN_HEAT_HAZE", nullptr, 0) != 0;
+    const bool clearDistance = profile.value("clear_distance", false);
+    if (!externalFocus)
+        SetEnvironmentVariableW(L"MORFIN_DEPTH_OF_FIELD", clearDistance ? L"off" : nullptr);
+    if (!externalHaze)
+        SetEnvironmentVariableW(L"MORFIN_HEAT_HAZE", clearDistance ? L"off" : nullptr);
+    // Clear the previous profile's overrides when returning to game settings.
+    static const bool externalBias = GetEnvironmentVariableW(L"MORFIN_MIP_BIAS", nullptr, 0) != 0;
+    static const bool externalRange = GetEnvironmentVariableW(L"MORFIN_DRAW_SCALE", nullptr, 0) != 0;
+    const auto bias = profile.value("texture_bias", "default");
+    const auto range = profile.value("detail_range", "default");
+    if (!externalBias)
+        SetEnvironmentVariableW(L"MORFIN_MIP_BIAS", bias == "-0.25" ? L"-0.25" :
+                                                    bias == "-0.5" ? L"-0.5" : nullptr);
+    if (!externalRange)
+        SetEnvironmentVariableW(L"MORFIN_DRAW_SCALE", range == "110%" ? L"110%" :
+                                                      range == "125%" ? L"125%" : nullptr);
+}
+
 static void configureGame() {
+    configureDetail();
+    // Respect environment overrides across profile changes and repeated launches.
+    static const bool inheritedSweep = GetEnvironmentVariableW(L"MORFIN_STRIPED_SWEEP", nullptr, 0) != 0;
+    static const bool inheritedTile = GetEnvironmentVariableW(L"MORFIN_SHARPEN_RCAS_TILE", nullptr, 0) != 0;
+    if (!inheritedSweep)
+        env(L"MORFIN_STRIPED_SWEEP", profile.value("striped_sweep", false) ? L"1" : L"0");
+    if (!inheritedTile)
+        env(L"MORFIN_SHARPEN_RCAS_TILE", profile.value("tiled_rcas", false) ? L"1" : L"0");
     env(L"MORFIN_MNK_BINDINGS", config / "bindings.ini");
     env(L"MORFIN_DLSS_PATH", root / "bin/dlss");
     env(L"MORFIN_STREAMLINE_DIR", root / "bin/streamline");

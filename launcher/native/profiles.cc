@@ -85,6 +85,9 @@ void selectProfile(const string& name) {
         p.erase("ui_sound");
     if (!p.contains("ui_sound_enabled"))
         p["ui_sound_enabled"] = p.value("ui_sound", 1) != 0;
+    for (const char* key : {"texture_bias", "detail_range"})
+        if (!p.contains(key))
+            p[key] = "default";
     active = name;
     profile = p;
 }
@@ -163,6 +166,9 @@ void loadProfiles() {
             if (!fs::exists(path))
                 fs::copy_file(defaults / name, path, fs::copy_options::skip_existing);
     }
+    auto ultra = defaults / "Morvay Ultra.json";
+    if (fs::is_regular_file(ultra))
+        fs::copy_file(ultra, fileFor("Morvay Ultra"), fs::copy_options::skip_existing);
     systemConfig = readJson(config / "launcher-config.json");
     for (auto& entry : fs::directory_iterator(config / "profiles"))
         if (entry.path().extension() == ".json")

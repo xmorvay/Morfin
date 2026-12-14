@@ -207,6 +207,10 @@ void main(uint3 dtid : SV_DispatchThreadID)
         RWTexture2D<float4> outNormalOct   = uavTab1_576;
         outLinearDepth[pix] = clearDepth.xxxx;
         outNormalOct[pix]   = 0.0f;
+        // A skipped tile owns no history. A far-plane depth alone is not a validity flag.
+        uavTab1_544[pix] = 0.0f;
+        if (((pix.x | pix.y) & 1u) == 0u)
+            uavTab1_832[pix >> 1u] = 0.0f;
         return;
     }
 
@@ -313,12 +317,13 @@ void main(uint3 dtid : SV_DispatchThreadID)
         float normalRejParam = asfloat(cbMain128.z);
 
         // Vectorized 4-tap bilateral reprojection weights (Gather order: .w=(0,0), .z=(1,0), .x=(0,1), .y=(1,1)).
-        int2 basePos = int2(prevPixF);
-        int2 maxCoordI = int2(maxCoord);
-        bool x0Ok = (basePos.x >= 0) & (basePos.x < maxCoordI.x);
-        bool x1Ok = ((basePos.x + 1) >= 0) & ((basePos.x + 1) < maxCoordI.x);
-        bool y0Ok = (basePos.y >= 0) & (basePos.y < maxCoordI.y);
-        bool y1Ok = ((basePos.y + 1) >= 0) & ((basePos.y + 1) < maxCoordI.y);
+        // Match Gather's footprint even in the first half-texel. Last pixel is inclusive.
+        int2 basePos = int2(floor(prevPixF));
+        uint2 extent = uint2(screenParams.xy);
+        bool x0Ok = uint(basePos.x) < extent.x;
+        bool x1Ok = uint(basePos.x + 1) < extent.x;
+        bool y0Ok = uint(basePos.y) < extent.y;
+        bool y1Ok = uint(basePos.y + 1) < extent.y;
         bool4 tapValid = and(bool4(x0Ok & y1Ok, x1Ok & y1Ok, x1Ok & y0Ok, x0Ok & y0Ok), (gPrevDepth != 0.0f));
 
         float invSafeZ = 1.0f / max(9.99999975e-06f, linearZ);
@@ -327,6 +332,7 @@ void main(uint3 dtid : SV_DispatchThreadID)
         uint4  tapClass = gPrevMeta >> 6u;
         float4 tapRough2 = (float4)((gPrevMeta >> 4u) & 3u) * 0.333333343f;
         float4 tapHist = (float4)(gPrevMeta & 15u);
+        tapValid = and(tapValid, tapHist > 0.0f);
 
         float4 disocc = select(tapClass == surfaceClass, saturate(relDz * depthRejScale), 1.0f);
         float accNormalConf = 0.0f;
@@ -417,8 +423,10 @@ void main(uint3 dtid : SV_DispatchThreadID)
 
             specHistFactor = specHistScale * roughMod4;
             effHistCount = min((int)max(1.0f, 16.0f * conf * specHistFactor), histCount);
-            int clampedHist = min(select(isMat1Or2, maxHistB, maxHistA), effHistCount);
-            blendFactor = 1.0f - (1.0f / (float)clampedHist);
+            int clampedHist = max(1, min(select(isMat1Or2, maxHistB, maxHistA), effHistCount));
+            // A lone surviving tap must not carry full history across a disocclusion.
+            float coverage = smoothstep(0.0f, 0.125f, wSum);
+            blendFactor = coverage * (1.0f - rcp((float)clampedHist));
 
             // Perceptually compressed HDR temporal blend for diffuse GI.
             float3 prevComp = select(prevDiff > 1.0f, sqrt(prevDiff), prevDiff);
@@ -494,7 +502,7 @@ void main(uint3 dtid : SV_DispatchThreadID)
             float4 gSpecB = prevSpecTex.GatherBlue(s1, gatherUV);
             float3 prevSpec = weighted_gather_rgb(reprojW, gSpecR, gSpecG, gSpecB) * prevExp;
             float3 tmPrevSpec = tonemap_fwd(prevSpec, tonemapScale);
-            tmSpec = lerp(tmSpec, tmPrevSpec, (blendFactor * specHistFactor) * viewAlign);
+            tmSpec = lerp(tmSpec, tmPrevSpec, saturate(blendFactor * specHistFactor * viewAlign));
         }
 
         float3 specFinal = tonemap_inv(tmSpec, tonemapScale) * expCur.y;
@@ -534,7 +542,7 @@ void main(uint3 dtid : SV_DispatchThreadID)
                 {
                     float3 tmTrans     = tonemap_fwd(transVal, tonemapScale);
                     float3 tmPrevTrans = tonemap_fwd(prevTransRaw * prevExp, tonemapScale);
-                    tmTrans = lerp(tmTrans, tmPrevTrans, (blendFactor * specHistFactor) * viewAlign);
+                    tmTrans = lerp(tmTrans, tmPrevTrans, saturate(blendFactor * specHistFactor * viewAlign));
                     transVal = tonemap_inv(tmTrans, tonemapScale);
                 }
             }
@@ -566,7 +574,7 @@ void main(uint3 dtid : SV_DispatchThreadID)
 
         if ((saturate(prevUV.x) == prevUV.x) & (saturate(prevUV.y) == prevUV.y))
         {
-            uint2 prevHalfPix = uint2(round(prevPixF * 0.5f));
+            uint2 prevHalfPix = min(uint2(round(prevPixF * 0.5f)), uint2(maxCoord) >> 1u);
             uint prev16 = asuint(prevHalfTex.Load(int3(prevHalfPix, 0)).x);
             float3 p = float3(
                 saturate((float)(prev16 & 63u) * 0.0158730168f),

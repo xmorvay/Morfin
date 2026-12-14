@@ -39,6 +39,10 @@ const ASSETS: &[(&str, &str)] = &[
         "config/profiles/Morvay.json",
     ),
     (
+        "launcher/native/j/Morvay Ultra.json",
+        "config/profiles/Morvay Ultra.json",
+    ),
+    (
         "keyboard/settings-example.ini",
         "data/7952987A/settings.ini",
     ),

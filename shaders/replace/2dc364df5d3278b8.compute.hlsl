@@ -462,7 +462,10 @@ void main(uint3 gid : SV_GroupID, uint3 gtid : SV_GroupThreadID)
     float invBnW   = 1.0f / (1.0f + wR + wL + wD + wU);
     float3 bnAvg   = (bnC + wR * bnR + wL * bnL + wD * bnD + wU * bnU) * invBnW;
     float bnLenAvg = (length(bnC) + wR * length(bnR) + wL * length(bnL) + wD * length(bnD) + wU * length(bnU)) * invBnW;
-    float3 bentVec = normalize(bnAvg) * bnLenAvg;
+    // Occlusion samples may cancel at foliage edges. Keep a finite direction.
+    float lenSq = dot(bnAvg, bnAvg);
+    float3 bentDir = lenSq > 1e-10f ? bnAvg * rsqrt(max(lenSq, 1e-10f)) : N;
+    float3 bentVec = bentDir * bnLenAvg;
     float  bentLen = length(bentVec);
 
     float4 cbMain224 = asfloat(cbMain_d[14]);
@@ -474,15 +477,17 @@ void main(uint3 gid : SV_GroupID, uint3 gtid : SV_GroupThreadID)
         float camScale = asfloat(cbCam_d[5].y); // +80 .y
         float distT    = saturate(0.0500000007f * camScale * cam68.y * invLinearZ);
         float pExp     = lerp(cbMain224.x, select(isFoliage, cbMain224.y, bentPowDefault), distT);
-        aoFinal        = exp2(pExp * log2(bentLen));
+        aoFinal        = bentLen > 0.0f ? exp2(pExp * log2(max(bentLen, 1e-10f))) : 0.0f;
 
         float aoWeight = asfloat(cbMain_d[13].w); // +208 .w
         float aoBlend  = mad(aoWeight, aoFinal - 1.0f, 1.0f);
         coneCos        = saturate(1.0f - aoBlend);
         if (aoBlend > 0.0f)
         {
-            float3 bentUnit = bentVec / aoFinal;
-            shDir = normalize(lerp(bentUnit, N, aoBlend));
+            float3 bentUnit = bentVec / max(aoFinal, 1e-6f);
+            float3 dir = lerp(bentUnit, N, aoBlend);
+            float d2 = dot(dir, dir);
+            shDir = d2 > 1e-10f ? dir * rsqrt(max(d2, 1e-10f)) : N;
         }
     }
 
