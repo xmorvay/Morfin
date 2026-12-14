@@ -229,7 +229,7 @@ $latestInclude = Get-ChildItem -LiteralPath (Join-Path $repo 'shaders') -File -R
     Sort-Object LastWriteTimeUtc -Descending |
     Select-Object -First 1
 $sources = @(Get-ChildItem -LiteralPath $shaderSource -File |
-    Where-Object Extension -In '.hlsl', '.views', '.interface' |
+    Where-Object Extension -In '.hlsl', '.views', '.interface', '.cbvs', '.srvs', '.tsrvs', '.tuavs' |
     Where-Object {
         $stem = [IO.Path]::GetFileNameWithoutExtension($_.Name).ToLowerInvariant()
         $retiredShaders -notcontains $stem

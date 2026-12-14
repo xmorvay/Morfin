@@ -23,14 +23,14 @@
 // the texture, whoever held it last. It is held through a `Piece` of this file's, which counts what
 // each heap of the pools holds: a heap goes back to the system only once it is empty, so the layer
 // moves the textures out of the heaps that hold little (`morfin_d3d12ma_sparse`,
-// `morfin_d3d12ma_relocate`, `crate::mips` `compact`), and those heaps empty. (MorfinCity PR #5691.)
+// `morfin_d3d12ma_relocate`, `crate::mips` `compact`), and those heaps empty. (upstream PR #5691.)
 //
 // No exception leaves this file: its functions are called from Rust, and an exception unwound
 // across that boundary ends the process. The counts of the heaps grow a map and a vector, which may
 // throw `std::bad_alloc` when the process is short of memory, as it is when the card is past its
 // budget; each exported function catches what is thrown, gives back what it took (the allocator's
 // allocation of a piece not yet held), and answers `E_OUTOFMEMORY` (`E_FAIL` for anything else),
-// or for those that answer nothing, the empty answer. (MorfinCity PR #5691.)
+// or for those that answer nothing, the empty answer. (upstream PR #5691.)
 #include "D3D12MemAlloc.h"
 
 #include <algorithm>
@@ -43,7 +43,7 @@
 #include <vector>
 
 // For the tests (`texheap`): the next this many growths of the heaps' counts throw as an
-// allocation that fails would. Zero otherwise. (MorfinCity PR #5691.)
+// allocation that fails would. Zero otherwise. (upstream PR #5691.)
 static std::atomic<int> fail_growths{0};
 
 extern "C" void morfin_d3d12ma_fail_growths(int count) { fail_growths = count; }
@@ -131,13 +131,17 @@ struct Heaps {
     // Each pool's heap size, by pool.
     UINT64 sizes[5];
     // The bytes of pieces taken in each heap of the pools, by heap.
-    // (MorfinCity PR #5691.)
+    // (upstream PR #5691.)
     std::mutex lock;
     struct Held {
         UINT64 taken;
         int pool;
     };
     std::unordered_map<ID3D12Heap*, Held> taken;
+    // Under lock, including equal-size replacements and actual destruction
+    // after GPU retirement. Rejected trial placements never become pieces.
+    UINT64 revision[5] = {};
+    std::atomic<UINT64> sparse_scan{0};
 };
 
 static const UINT64 MEDIUM_MOST = 1ULL << 20;   // 1 MiB
@@ -167,7 +171,7 @@ static UINT64 block_for_pool(UINT64 block, int pool) {
 }
 
 // A texture's piece, as its private data: the allocator's allocation, and for a piece of a pool's
-// heap its count in `Heaps::taken`, given back with the piece. (MorfinCity PR #5691.)
+// heap its count in `Heaps::taken`, given back with the piece. (upstream PR #5691.)
 struct Piece final : IUnknown {
     std::atomic<ULONG> refs{1};
     Heaps* heaps;
@@ -184,6 +188,7 @@ struct Piece final : IUnknown {
             Heaps::Held& held = heaps->taken[heap];
             held.taken += size;
             held.pool = pool;
+            ++heaps->revision[pool];
         }
     }
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** out) override {
@@ -205,6 +210,7 @@ struct Piece final : IUnknown {
                 if (it != heaps->taken.end()) {
                     it->second.taken -= (std::min)(it->second.taken, size);
                     if (it->second.taken == 0) heaps->taken.erase(it);
+                    ++heaps->revision[pool];
                 }
             }
             allocation->Release();
@@ -339,7 +345,7 @@ static bool on_4k(Heaps* heaps, ID3D12Device* device, D3D12_RESOURCE_DESC* desc,
 }
 
 // A texture of `desc` in `state` placed at `piece`, which it holds from then on; the piece is given
-// back where it cannot be made. (MorfinCity PR #5691.)
+// back where it cannot be made. (upstream PR #5691.)
 static HRESULT made_at(Heaps* heaps, ID3D12Device* device, Piece* piece, const D3D12_RESOURCE_DESC* desc,
                        D3D12_RESOURCE_STATES state, ID3D12Resource** texture) {
     (void)heaps;
@@ -442,7 +448,7 @@ extern "C" void morfin_d3d12ma_bytes(Heaps* heaps, UINT64* all, UINT64* taken) {
 }
 
 // Where `texture`'s piece lies: its heap (as a number; 0 for a texture with a heap of its own or not
-// placed here), the bytes taken in that heap, and the heap's size. (MorfinCity PR #5691.)
+// placed here), the bytes taken in that heap, and the heap's size. (upstream PR #5691.)
 extern "C" void morfin_d3d12ma_where(Heaps* heaps, ID3D12Resource* texture, UINT64* heap, UINT64* taken, UINT64* size) {
     *heap = 0;
     *taken = 0;
@@ -463,50 +469,114 @@ extern "C" void morfin_d3d12ma_where(Heaps* heaps, ID3D12Resource* texture, UINT
     piece->Release();
 }
 
-// The heaps of the pools for textures that are no targets that hold no more than
-// `most` thousandths of their size, those that hold least first, at most `cap` of them into
-// `sparse` (as numbers, as `morfin_d3d12ma_where` gives them); `count` is how many. `free` is the free
-// bytes of the other heaps of those pools: what moving the textures out of the sparse ones can take.
-// Where the list could not be grown (memory there was not), no heap is found and nothing is free:
-// nothing is moved this time, and the next look tries again. (MorfinCity PR #5691.)
+// Supplemental results for the synchronous texheap calls. Keep their ABI
+// intact. Each caller (submission or worker) copies its own snapshot before
+// another scan. No resource or allocator pointers escape in the snapshot.
+struct SparseStats {
+    UINT64 pooled, taken, page;
+    UINT64 revisions[64]; // one per returned heap, up to mips::COMPACT_HEAPS
+};
+static thread_local SparseStats last_sparse;
+extern "C" BOOL morfin_d3d12ma_sparse_stats(UINT64* pooled, UINT64* taken, UINT64* page, UINT64* revisions, UINT64 count) noexcept {
+    if (count > 64) return FALSE;
+    *pooled = last_sparse.pooled;
+    *taken = last_sparse.taken;
+    *page = last_sparse.page;
+    std::copy_n(last_sparse.revisions, count, revisions);
+    return TRUE;
+}
+
+struct PoolSpace {
+    UINT64 pooled, taken, elsewhere, revision;
+    bool sparse;
+    constexpr bool movable() const { return sparse && elsewhere != 0; }
+};
+static_assert(!PoolSpace{100, 20, 0, 0, true}.movable());
+static_assert(!PoolSpace{100, 80, 20, 0, false}.movable());
+static_assert(PoolSpace{200, 100, 20, 0, true}.movable());
+
+// The last page can be short. Keep it separate so a permanently blocked
+// prefix cannot consume the refusal budget again before the tail is tried.
+extern "C" UINT64 morfin_d3d12ma_sparse_page(UINT64 scan, UINT64 count, UINT64 cap) noexcept {
+    if (!cap || count <= cap) return 0;
+    return scan % (1 + (count - 1) / cap);
+}
+
+// JamesCicada #1675 and hodenbaer #1580. Only a pool with both a sparse
+// source and space in a fuller heap can contribute to the fragmentation
+// gate. Empty retained heaps are absent from taken and cannot absorb moves.
 extern "C" void morfin_d3d12ma_sparse(Heaps* heaps, UINT64 most, UINT64* sparse, UINT64 cap, UINT64* count, UINT64* free) {
     *count = 0;
     *free = 0;
+    last_sparse = {};
     guarded([&]() -> HRESULT {
-        std::vector<std::pair<UINT64, ID3D12Heap*>> found;
-        UINT64 elsewhere = 0;
+        struct Candidate { UINT64 taken, heap; int pool; };
+        std::vector<Candidate> found;
+        PoolSpace pools[5] = {};
         {
             std::lock_guard<std::mutex> g(heaps->lock);
             for (const auto& [heap, held] : heaps->taken) {
-                // A target's heap is in the map too; its pieces are never moved.
-                if (held.pool == 1) continue;
-                const UINT64 taken = held.taken;
+                if (held.pool == 1) continue; // Targets never move.
+                auto& pool = pools[held.pool];
                 const UINT64 size = heaps->sizes[held.pool];
-                if (taken * 1000 <= size * most) {
+                pool.pooled += size;
+                pool.taken += held.taken;
+                pool.revision = heaps->revision[held.pool];
+                if (held.taken * 1000 <= size * most) {
                     growth();
-                    found.emplace_back(taken, heap);
+                    found.push_back({held.taken, reinterpret_cast<UINT64>(heap), held.pool});
+                    pool.sparse = true;
                 } else {
-                    elsewhere += size - (std::min)(taken, size);
+                    pool.elsewhere += size - (std::min)(held.taken, size);
                 }
             }
         }
-        std::sort(found.begin(), found.end());
-        // Written only once the list is whole: a failure above leaves the empty answer.
-        for (const auto& [taken, heap] : found) {
-            if (*count == cap) break;
-            sparse[(*count)++] = reinterpret_cast<UINT64>(heap);
+        std::sort(found.begin(), found.end(), [](const Candidate& a, const Candidate& b) {
+            return a.taken < b.taken || (a.taken == b.taken && a.heap < b.heap);
+        });
+        for (const auto& pool : pools) {
+            if (!pool.movable()) continue;
+            *free += pool.elsewhere;
+            last_sparse.pooled += pool.pooled;
+            last_sparse.taken += pool.taken;
         }
-        *free = elsewhere;
+        // Page only eligible sources. Preserve the diagnostic list when
+        // no pool has room (Rust requires nonzero free space to proceed).
+        if (*free) {
+            found.erase(std::remove_if(found.begin(), found.end(), [&](const Candidate& c) {
+                return !pools[c.pool].movable();
+            }), found.end());
+        }
+        if (cap && found.size() > cap) {
+            const auto scan = heaps->sparse_scan.fetch_add(1, std::memory_order_relaxed);
+            last_sparse.page = morfin_d3d12ma_sparse_page(scan, found.size(), cap);
+        }
+        for (UINT64 i = last_sparse.page * cap; i < found.size() && *count < cap; ++i) {
+            const auto& c = found[i];
+            if (*count < 64) last_sparse.revisions[*count] = pools[c.pool].revision;
+            sparse[(*count)++] = c.heap;
+        }
         return S_OK;
     });
 }
 
+// Only the two expected allocator outcomes are safe to remember.
+// Everything else (including driver OOM during resource creation) retries.
+enum class Refusal : UINT32 { Other = 0, NoFit = 1, Rejected = 2 };
+static thread_local Refusal last_refusal;
+extern "C" UINT32 morfin_d3d12ma_last_refusal() noexcept {
+    return static_cast<UINT32>(last_refusal);
+}
+
+static constexpr bool fuller(UINT64 there, UINT64 here) { return here != 0 && there > here; }
+static_assert(!fuller(10, 10) && !fuller(0, 10) && fuller(11, 10));
+
 // A texture like `old` (its description and pool) in `state`, placed in the free space of a heap
 // there is that holds more than `old`'s heap holds: no heap is made for it. `old` is left as it is;
 // the caller copies it into the new texture and lets it go. Fails (E_FAIL) where there is no such
-// place, or `old` was not placed in a pool's heap. (MorfinCity PR #5691.)
+// place, or `old` was not placed in a pool's heap. (upstream PR #5691.)
 static HRESULT relocate(Heaps* heaps, ID3D12Device* device, ID3D12Resource* old, D3D12_RESOURCE_STATES state,
-                       ID3D12Resource** texture, UINT64* bytes) {
+                       ID3D12Resource** texture, UINT64* bytes, Refusal& refusal) {
     Piece* from = piece_of(old);
     if (!from) return E_FAIL;
     const int pool = from->pool;
@@ -526,7 +596,10 @@ static HRESULT relocate(Heaps* heaps, ID3D12Device* device, ID3D12Resource* old,
     in.Flags = D3D12MA::ALLOCATION_FLAG_STRATEGY_MIN_MEMORY | D3D12MA::ALLOCATION_FLAG_NEVER_ALLOCATE;
     D3D12MA::Allocation* allocation = nullptr;
     HRESULT hr = heaps->allocator->AllocateMemory(&in, &info, &allocation);
-    if (FAILED(hr)) return hr;
+    if (FAILED(hr)) {
+        if (hr == E_OUTOFMEMORY) refusal = Refusal::NoFit; // NEVER_ALLOCATE
+        return hr;
+    }
     // Only into a heap that holds more than the one it leaves, or the move frees nothing.
     bool denser = false;
     try {
@@ -536,7 +609,7 @@ static HRESULT relocate(Heaps* heaps, ID3D12Device* device, ID3D12Resource* old,
             auto was = heaps->taken.find(old_heap);
             const UINT64 there = at == heaps->taken.end() ? 0 : at->second.taken;
             const UINT64 here = was == heaps->taken.end() ? 0 : was->second.taken;
-            denser = there >= here;
+            denser = fuller(there, here);
         }
     } catch (...) {
         // Nothing holds the allocation yet.
@@ -544,6 +617,7 @@ static HRESULT relocate(Heaps* heaps, ID3D12Device* device, ID3D12Resource* old,
         throw;
     }
     if (!denser) {
+        refusal = Refusal::Rejected;
         allocation->Release();
         return E_FAIL;
     }
@@ -560,7 +634,9 @@ extern "C" HRESULT morfin_d3d12ma_relocate(Heaps* heaps, ID3D12Device* device, I
                                          D3D12_RESOURCE_STATES state, ID3D12Resource** texture, UINT64* bytes) {
     *texture = nullptr;
     *bytes = 0;
-    HRESULT hr = guarded([&] { return relocate(heaps, device, old, state, texture, bytes); });
+    Refusal refusal = Refusal::Other;
+    HRESULT hr = guarded([&] { return relocate(heaps, device, old, state, texture, bytes, refusal); });
+    last_refusal = refusal;
     if (FAILED(hr)) *bytes = 0;
     return hr;
 }

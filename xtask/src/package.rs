@@ -12,7 +12,7 @@ fn shader_files(shaders: &Path) -> Result<Vec<std::path::PathBuf>> {
             Some("hlsl") => {
                 file.set_extension("dxil");
             }
-            Some("interface" | "views") => {}
+            Some("interface" | "views" | "cbvs" | "srvs" | "tsrvs" | "tuavs") => {}
             _ => continue,
         }
         files.push(file);

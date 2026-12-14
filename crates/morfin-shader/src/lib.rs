@@ -67,21 +67,76 @@ pub enum ShaderError {
 /// [`emit::shader_opt`] mask directly, so `MORFIN_AMD_FAST_FP` changes their
 /// keys only through that mask.
 pub const SWITCHES: &[&str] = &[
+    "MORFIN_ABI_WIDE_LOADS",
+    "MORFIN_ADA_FEEDBACK",
+    "MORFIN_BINDLESS_WIDE",
+    "MORFIN_BOUNDED_ROOT_BYTES",
+    "MORFIN_BUNDLE_TABLE_SRVS",
     "MORFIN_BVH_FENCES",
     "MORFIN_CLASSIFIER_UINT",
     "MORFIN_COHERENT_VIEWS",
+    "MORFIN_EARLY_DEPTH_RECOVER",
+    "MORFIN_EXACT_VIEW_ID",
+    "MORFIN_EXEC_CLEANUP",
+    "MORFIN_EXEC_EDGES",
     "MORFIN_F16_NATIVE",
+    "MORFIN_FORWARD_RAW_LANES",
+    "MORFIN_GFX_REG_OPT",
+    "MORFIN_HALF_INDEX",
     "MORFIN_HEAP_FIRST_LANE",
     "MORFIN_HEAP_NONUNIFORM",
+    "MORFIN_INPUT_CASTS",
     "MORFIN_INTERP_HIGH_HALF",
+    "MORFIN_JOINED_TABLES",
+    "MORFIN_LIGHTING_GATES",
+    "MORFIN_LOCAL_INPUTS",
+    "MORFIN_LOCAL_LANE_READS",
+    "MORFIN_LOOP_LIGHTING_GATES",
     "MORFIN_LOOP_REPORT",
     "MORFIN_LOOP_SHAPE",
     "MORFIN_LOOP_SHAPE_DEMOTE",
     "MORFIN_LOOP_SHAPE_OFF",
+    "MORFIN_MATERIAL_READS",
     "MORFIN_MESH_EDGE_FLAGS",
     "MORFIN_MESH_EXACT",
+    "MORFIN_MESH_THREAD_BOUNDS",
+    "MORFIN_NEXTGEN_CODEGEN",
     "MORFIN_NO_LIVE_QUADS",
+    "MORFIN_PACKED_SHIFTS",
+    "MORFIN_PAIRED_SHADOWS",
+    "MORFIN_PINGPONG_EXCHANGE",
+    "MORFIN_PIXEL_WAVE_SKIP",
     "MORFIN_PLAIN_INTS",
+    "MORFIN_PROMOTE_BINDINGS",
+    "MORFIN_PROMOTE_CBVS",
+    "MORFIN_PROMOTE_SAMPLERS",
+    "MORFIN_PROMOTE_SRVS",
+    "MORFIN_PROMOTE_TABLE_SRVS",
+    "MORFIN_PROMOTE_TABLE_UAVS",
+    "MORFIN_REMATERIALIZE",
+    "MORFIN_ROOT_BUDGET_GUARD",
+    "MORFIN_SCHED_LOADS",
     "MORFIN_SHADER_LOOP_LIMIT",
     "MORFIN_SHADER_OPT",
+    "MORFIN_SHADOW_CS_RELIEF",
+    "MORFIN_STAGE_WEIGHTS",
+    "MORFIN_UNIFIED_ABI_PLANNER",
+    "MORFIN_WAVE32_INTRINSICS",
+    "MORFIN_WAVE_FAST_SKIP",
+    "MORFIN_WAVE_UNIFORM_OPT",
 ];
+
+/// Keep the paired-code allocator fallback and the three paired shadow routes
+/// independently reversible via `MORFIN_PAIRED_SHADOWS=0` (adapted from
+/// @frizzynero / nerofrizzy/Whiskey v0.1.1).
+pub(crate) fn paired_shadows() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| {
+        !std::env::var("MORFIN_PAIRED_SHADOWS").is_ok_and(|s| {
+            matches!(
+                s.trim().to_ascii_lowercase().as_str(),
+                "0" | "false" | "off"
+            )
+        })
+    })
+}

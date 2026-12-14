@@ -285,8 +285,9 @@ pub fn run(
                 };
                 let mut checks = Checks {
                     validator: validate
-                        .then(|| Validator::load(dll.as_deref()).ok())
-                        .flatten(),
+                        .then(|| Validator::load(dll.as_deref()))
+                        .transpose()
+                        .map_err(anyhow::Error::msg)?,
                     host: device,
                     stubs: VertexStubs::default(),
                 };
@@ -294,7 +295,8 @@ pub fn run(
                     translate(job, entry.path(), &seen, &mut t, &mut checks);
                 }
                 lock(&total).merge(t);
-            });
+                Ok(())
+            })?;
         }
     }
     let t = total.into_inner().unwrap_or_else(|e| e.into_inner());
@@ -913,10 +915,20 @@ fn open_host<H>(pipelines: bool, make: impl FnOnce() -> Result<H, String>) -> Re
 }
 
 /// Runs `work` on `threads` threads at once, each given the one `host`.
-fn pool<H: Sync>(threads: usize, host: Option<&H>, work: impl Fn(Option<&H>) + Sync) {
+fn pool<H: Sync>(
+    threads: usize,
+    host: Option<&H>,
+    work: impl Fn(Option<&H>) -> Result<()> + Sync,
+) -> Result<()> {
+    let failure = std::sync::OnceLock::new();
     std::thread::scope(|scope| {
-        spawn_workers(scope, threads, || work(host)).expect("spawn shader worker");
-    });
+        spawn_workers(scope, threads, || {
+            if let Err(error) = work(host) {
+                let _ = failure.set(error);
+            }
+        })
+    })?;
+    failure.into_inner().map_or(Ok(()), Err)
 }
 
 /// Fast preparation and translation-only jobs still translate shader cache misses.
@@ -993,7 +1005,9 @@ mod tests {
         for _ in 0..2 {
             pool(8, host.as_ref(), |h| {
                 lock(&seen).push(h.map(|d| (std::ptr::from_ref(d) as usize, d.0)));
-            });
+                Ok(())
+            })
+            .unwrap();
         }
         assert_eq!(
             made.load(Ordering::Relaxed),
@@ -1026,7 +1040,25 @@ mod tests {
         pool::<Device>(3, None, |host| {
             assert!(host.is_none());
             calls.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(calls.load(Ordering::Relaxed), 3);
+    }
+
+    #[test]
+    fn one_worker_failing_validator_initialization_fails_the_batch() {
+        let calls = AtomicUsize::new(0);
+        let result = pool::<Device>(3, None, |_| {
+            if calls.fetch_add(1, Ordering::Relaxed) == 1 {
+                anyhow::bail!("validator initialization failed");
+            }
+            Ok(())
         });
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            "validator initialization failed"
+        );
         assert_eq!(calls.load(Ordering::Relaxed), 3);
     }
 
@@ -1061,7 +1093,9 @@ mod tests {
             // SAFETY: both output pointers refer to live, distinct pointer-sized integers.
             unsafe { GetCurrentThreadStackLimits(&mut low, &mut high) };
             reserved.set(high - low).unwrap();
-        });
+            Ok(())
+        })
+        .unwrap();
         assert_eq!(
             reserved.into_inner(),
             Some(12 << 20),

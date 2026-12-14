@@ -1958,7 +1958,7 @@ impl HostTexture {
 
     /// A texture of the layer's own that rests in legacy state `rest`
     /// ([`HostTexture::rest`]).
-    fn own(
+    pub(crate) fn own(
         texture: windows::Win32::Graphics::Direct3D12::ID3D12Resource,
         rest: u32,
     ) -> HostTexture {

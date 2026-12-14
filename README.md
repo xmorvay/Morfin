@@ -102,6 +102,8 @@ For older release archives with no **bin/D3D12/D3D12Core.dll**, run [get-runtime
 
 **Play** prepares shaders automatically in Balanced mode on the first launch and starts the game when ready. Later launches reuse the cache.
 
+The VSH5 upgrade rebuilds older shader translations locally once. Keep your cache and update `bin/shader-replace` together with the runtime. The four optimized compute shaders need their `.cbvs`, `.srvs`, `.tsrvs` and `.tuavs` files.
+
 To copy progress, close the game and open **Settings → File locations → Import saves**. Choose another Morfin installation or a saves folder. Select the slots to copy. Matching slots are unchecked by default. The launcher backs up existing saves under **save-backups** and leaves the source untouched.
 
 Under **Settings → Recompile**, **Fast** translates shaders, **Balanced** also checks compute and previously used graphics pipelines, and **Compile all** checks every supported pipeline.

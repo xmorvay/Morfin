@@ -70,6 +70,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_HOST_RAM_FLOOR_MB",
     "MORFIN_ASYNC_RESIDENT",
     "MORFIN_MIPS_READ_POOL",
+    "MORFIN_ADAPTIVE_MIP_LIMITS",
     "MORFIN_TEXTURE_ALLOC_INFO_CACHE",
     "MORFIN_TEXTURE_AT_CACHE",
     "MORFIN_TEXHEAP_FAST_SEARCH",
@@ -96,6 +97,8 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_NV_COMPILER_PRIO",
     "MORFIN_LAZY_PIPELINES",
     "MORFIN_LAZY_DRAWN_REPLAY",
+    "MORFIN_CUT_PSO_PRELOAD",
+    "MORFIN_WARM_SIBLINGS",
     "MORFIN_IN_WORLD_PIPELINE_WORKERS",
     "MORFIN_HITCH_MS",
     "MORFIN_RR_PREWARM_SR",
@@ -120,6 +123,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_PIPELINE_BLOBS_MEMORY_MB",
     "MORFIN_WORKER_STACK_MB",
     "MORFIN_LOG",
+    "MORFIN_LOG_FILE",
     "MORFIN_CARD_TIMES",
     // Private recording paths, sample position and pacing have no effect
     // on translated title shaders or the pipeline descriptions they use.
@@ -152,6 +156,9 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_OVERLAY_THEME",
     "MORFIN_DLSS_PRESET",
     "MORFIN_XESS_FG",
+    // Frame pacing and memory reporting do not change pipeline descriptions.
+    "MORFIN_FRAME_RATE",
+    "MORFIN_MEM_LOG",
     // Input and prompts. Keep these exact so an unrelated new switch
     // still participates in the identity by default.
     "MORFIN_MOUSE_RAW_THREAD",
@@ -169,6 +176,7 @@ const RUNTIME_ONLY: &[&str] = &[
     // Store entitlements, the DirectStorage cap and queue/thread layout.
     "MORFIN_OWNED",
     "MORFIN_DSTORAGE_CACHE_GB",
+    "MORFIN_DSTORAGE_PRIORITY",
     "MORFIN_INFLATE_CACHE_MB",
     "MORFIN_INFLATE_STATS",
     "MORFIN_ARENA_KEEP",
@@ -177,6 +185,10 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_HEAP_DIRECT",
     "MORFIN_OBJECT_DIRECT",
     "MORFIN_BARRIER_MERGE",
+    "MORFIN_TRANSITION_RUNS",
+    "MORFIN_COALESCE_LIST_BARRIERS",
+    "MORFIN_STRIPED_SWEEP",
+    "MORFIN_UPLOAD_TAILS",
     "MORFIN_SHED_DXIL",
     "MORFIN_COMPACT_TEXTURES",
     "MORFIN_COMPACT_TIMING",
@@ -1003,7 +1015,9 @@ mod tests {
             "MORFIN_DS_SDL",
             "MORFIN_OWNED",
             "MORFIN_DSTORAGE_CACHE_GB",
+            "MORFIN_DSTORAGE_PRIORITY",
             "MORFIN_SUBRENDER_WORKERS",
+            "MORFIN_ADAPTIVE_MIP_LIMITS",
             "MORFIN_ASYNC_COMPUTE",
             "MORFIN_HOST_RAM_FLOOR_MB",
             "MORFIN_RECORD_PRIORITY",
@@ -1021,6 +1035,8 @@ mod tests {
             "MORFIN_NV_COMPILER_PRIO",
             "MORFIN_LAZY_PIPELINES",
             "MORFIN_LAZY_DRAWN_REPLAY",
+            "MORFIN_CUT_PSO_PRELOAD",
+            "MORFIN_WARM_SIBLINGS",
             "MORFIN_DATA_DIR",
             "MORFIN_TILES_AFTER_COPIES",
             "MORFIN_COMPILER_GUARD",
@@ -1056,6 +1072,13 @@ mod tests {
             "MORFIN_RR_FRESH_FRAMES",
             "MORFIN_PSO_BIND_TRACE_US",
             "MORFIN_PSO_PREBIND",
+            "MORFIN_FRAME_RATE",
+            "MORFIN_MEM_LOG",
+            "MORFIN_LOG_FILE",
+            "MORFIN_TRANSITION_RUNS",
+            "MORFIN_COALESCE_LIST_BARRIERS",
+            "MORFIN_STRIPED_SWEEP",
+            "MORFIN_UPLOAD_TAILS",
         ] {
             let entries = with(key).unwrap_or_else(|| panic!("{key} invalidated the manifest"));
             assert_eq!(entries.get(&name(1)), Some(&name(2)));
@@ -1076,6 +1099,8 @@ mod tests {
             "MORFIN_TABLE_REPLAY_UNKNOWN",
             "MORFIN_MIXER_CADENCE_UNKNOWN",
             "MORFIN_PIPELINE_RECOVERY_UNKNOWN",
+            "MORFIN_FRAME_RATE_UNKNOWN",
+            "MORFIN_MEM_LOG_UNKNOWN",
             "MORFIN_MFG_UNLOCKER",
             "MORFIN_RT",
             "MORFIN_AMD_GLASS_PREPASS",
