@@ -313,7 +313,7 @@ $copies = [ordered]@{
 }
 
 foreach ($sound in @('arrival.wav','hover.wav','select.wav','launch.wav')) { $copies["music/$sound"] = "music/$sound" }
-foreach ($asset in @('Morfin.ico','MonaText.ttf','MonaTitle.ttf','Oswald.ttf','oswald-OFL.txt','monasans-OFL.txt')) {
+foreach ($asset in @('Morfin.ico','MonaText.ttf','MonaTitle.ttf','Oswald.ttf','fa-brands-400.ttf','fa-LICENSE.txt','oswald-OFL.txt','monasans-OFL.txt')) {
     $copies["bin/skin/$asset"] = "launcher/native/f/$asset"
 }
 $entryNames = @('bin/morfin.exe','Morfin.exe') + @($copies.Keys) +

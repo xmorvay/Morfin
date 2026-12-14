@@ -12,7 +12,7 @@ using namespace std;
 using namespace morfin;
 namespace ui = ImGui;
 static float scale;
-static ImFont *bodyFont, *bold, *mono, *icons;
+static ImFont *bodyFont, *bold, *mono, *icons, *brands;
 static int page = 5;
 static const char* tabs[] = {"Game",        "Graphics", "Controls",  "File locations",
                              "Diagnostics", "Home",     "Recompile", "Launcher"};
@@ -393,6 +393,7 @@ void setup(float dpi) {
         bold = bodyFont;
     mono = load("consola.ttf", 14);
     icons = load("segmdl2.ttf", 18);
+    brands = load("fa-brands-400.ttf", 25);
     io.FontDefault = bodyFont;
     auto& s = ui::GetStyle();
     s.FrameRounding = 6;
@@ -658,6 +659,111 @@ static void drawDiagnostics() {
     }
 }
 
+static void socialLinks(HWND window, int testPage) {
+    static constexpr struct {
+        const char* label;
+        const char* icon;
+        const wchar_t* url;
+    } links[] = {
+        {"GitHub", "\uF09B", L"https://github.com/xmorvay/Morfin"},
+        {"Discord", "\uF392", L"https://discord.com/users/965267810831974451"},
+        {"X", "\uE61B", L"https://x.com/ifmorvay"},
+    };
+    auto draw = ui::GetWindowDrawList();
+    box(1135, 466, 24, 1, line);
+    float y = 507;
+    for (auto& link : links) {
+        if (hitArea(1123, y - 24, 48, 48, link.label) && testPage < 0) {
+            feedback();
+            if ((INT_PTR)ShellExecuteW(window, L"open", link.url, nullptr, nullptr,
+                                       SW_SHOWNORMAL) <= 32)
+                throw runtime_error("Could not open the link in your browser");
+        }
+        bool hot = ui::IsItemHovered() || ui::IsItemFocused();
+        float k = smooth(ui::GetID(link.label) ^ 0x321a, hot ? 1.f : 0.f, 24);
+        draw->AddCircleFilled(pt(1147, y), 21 * scale, IM_COL32(255, 255, 255, int(24 * k)));
+        auto font = brands ? brands : bodyFont;
+        const char* glyph = brands ? link.icon : link.label;
+        float size = roundf((brands ? 24 : 13) * scale);
+        float width = font->CalcTextSizeA(size, FLT_MAX, 0, glyph).x;
+        auto pos = pt(1147, y - k);
+        draw->AddText(font, size, {roundf(pos.x - width / 2), roundf(pos.y - size / 2)},
+                      blend(muted, ink, k), glyph);
+        if (brands && k > .01f) {
+            float w = bodyFont->CalcTextSizeA(roundf(18 * scale), FLT_MAX, 0, link.label).x;
+            text(1111 - w / scale + 5 * (1 - k), y - 9, link.label,
+                 IM_COL32(228, 228, 228, int(255 * k)), bodyFont, 17);
+        }
+        y += 54;
+    }
+}
+
+static constexpr float homeCenter = 1201.f / 2;
+
+static void launchCaption(float elapsed) {
+    const char* label = preparing ? "Compiling shaders" : running ? "Game running"
+                        : ready ? "Ready to launch" : "Choose game folder";
+    float size = roundf(18 * scale);
+    float gap = 1.45f * scale;
+    auto advance = [&](const char* p) {
+        return bodyFont->CalcTextSizeA(size, FLT_MAX, 0, p, p + 1).x + gap;
+    };
+    // Reserve the final width so the first letters stay still as the rest appear.
+    float width = -gap;
+    for (auto p = label; *p; ++p)
+        width += advance(p);
+    float x = pt(homeCenter, 0).x - width / 2;
+    for (auto p = label; *p; ++p) {
+        float t = clamp((elapsed - .23f - .082f * (p - label)) / .32f, 0.f, 1.f);
+        float f = t * t * (3 - 2 * t);
+        auto pos = pt(0, 616 + 5 * (1 - f));
+        ui::GetWindowDrawList()->AddText(bodyFont, size, {roundf(x), roundf(pos.y)},
+                                         IM_COL32(230, 230, 230, int(183 * f)), p, p + 1);
+        x += advance(p);
+    }
+}
+
+static bool launchControl(float elapsed) {
+    bool busy = running || preparing;
+    ui::BeginDisabled(busy);
+    bool pressed = hitArea(homeCenter - 40, 517, 80, 80, "Play");
+    bool hot = ui::IsItemHovered() || ui::IsItemFocused();
+    float hover = smooth(ui::GetID("##playHover"), hot ? 1.f : 0.f, 22);
+    float down = smooth(ui::GetID("##playPress"), ui::IsItemActive() ? 1.f : 0.f, 42);
+    auto draw = ui::GetWindowDrawList();
+    auto center = pt(homeCenter, 557);
+    float r = (36 + 3 * hover - 4 * down) * scale;
+    float alpha = busy ? .35f : 1.f;
+    auto white = [alpha](float a) { return IM_COL32(255, 255, 255, int(a * alpha)); };
+
+    // Tint the lens along a diagonal without losing the antialiased edge.
+    int first = draw->VtxBuffer.Size;
+    draw->AddCircleFilled(center, r, IM_COL32_WHITE, 96);
+    for (int i = first; i < draw->VtxBuffer.Size; ++i) {
+        auto& v = draw->VtxBuffer[i];
+        float h = (v.pos.y - center.y + .35f * (v.pos.x - center.x)) / r;
+        float shine = max(0.f, -h);
+        float opacity = 8 + 26 * shine * shine + 13 * hover + 12 * max(0.f, h);
+        v.col = white(opacity * (v.col >> 24) / 255.f);
+    }
+    draw->AddCircle(center, r, white(62 + 72 * hover), 96, scale);
+    for (float angle : {4.24f, 1.10f}) {
+        draw->PathArcTo(center, r, angle - .54f + hover * .4f, angle + .54f + hover * .4f, 32);
+        draw->PathStroke(white(98 + 44 * hover), 0, scale);
+    }
+    float x = homeCenter + hover;
+    if (ready) {
+        ImVec2 tri[] = {pt(x - 7, 546), pt(x + 11, 557), pt(x - 7, 568)};
+        draw->AddTriangleFilled(tri[0], tri[1], tri[2], white(32 + 146 * hover));
+        draw->AddPolyline(tri, 3, white(221 + 30 * hover), ImDrawFlags_Closed, 1.7f * scale);
+    } else {
+        text(x - 11, 546, "\uE8B7", ink, icons, 21);
+    }
+    ui::EndDisabled();
+    launchCaption(elapsed);
+    return pressed;
+}
+
 void desktop(HWND window, int testPage) {
     auto screen = ui::GetIO().DisplaySize;
     scale = min(screen.x / 1201.f, screen.y / 700.f) * .88f;
@@ -833,9 +939,9 @@ void desktop(HWND window, int testPage) {
     try {
         if (home) {
             originPx.x = screen.x - 1235 * scale;
-            draw->PushClipRect(pt(875, 68), pt(1114, 111), true);
+            draw->PushClipRect(pt(875, 50), pt(1114, 111), true);
             float width = bodyFont->CalcTextSizeA(20 * scale, FLT_MAX, 0, active.c_str()).x / scale;
-            text(max(877.f, 1108 - width), 62, active, ink, bodyFont, 19);
+            text(max(877.f, 1108 - width), 56, active, ink, bodyFont, 19);
             draw->PopClipRect();
             for (int i = 0; i < 4; i++) {
                 int dest = i == 0 ? 7 : i == 1 ? 0 : i == 2 ? 3 : 6;
@@ -865,34 +971,13 @@ void desktop(HWND window, int testPage) {
                 if (i == 1)
                     box(1135, y + 55, 24, 1, line);
             }
+            socialLinks(window, testPage);
             originPx = contentOrigin;
             if (preparing || (cacheMissing && ready && !running)) {
                 if (btn(62, 586, 285, preparing ? job.label().c_str() : "Compile shaders"))
                     navigate(6);
             }
-            ui::BeginDisabled(running || preparing);
-            constexpr float center = 1201.f / 2;
-            bool pressed = hitArea(center - 82, 536, 164, 52, "Play");
-            bool hot = ui::IsItemHovered() || ui::IsItemFocused();
-            float hover = smooth(ui::GetID("##playHover"), hot ? 1.f : 0.f, 26.f);
-            float down = smooth(ui::GetID("##playPress"), ui::IsItemActive() ? 1.f : 0.f, 45.f);
-            float spread = hover * 5 - down * 7;
-            float y = 562 - 2 * hover + 2 * down;
-            float half = 82 + spread;
-            bool busy = running || preparing;
-            box(center - half, y - 26, 2 * half, 52,
-                busy ? activeBg : blend(accent, IM_COL32_WHITE, hover), 26);
-            const char* label = ready ? "Play" : "Setup";
-            float size = roundf(27 * scale);
-            float widthPx = bold->CalcTextSizeA(size, FLT_MAX, 0, label).x;
-            float left = center - widthPx / (2 * scale) + (ready ? 13 : 0);
-            auto color = busy ? muted : bg;
-            if (ready) {
-                float x = left - 26 + 3 * hover;
-                draw->AddTriangleFilled(pt(x, y - 8), pt(x + 13, y), pt(x, y + 8), color);
-            }
-            text(left, y - 14, label, color, bold, 26);
-            ui::EndDisabled();
+            bool pressed = launchControl(intro - revealAt);
             if (pressed && testPage < 0) {
                 if (ready) {
                     ::launch(window);
