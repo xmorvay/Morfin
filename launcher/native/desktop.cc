@@ -1,6 +1,7 @@
 #include "desktop.hh"
 #include "profiles.hh"
 #include "runtime.hh"
+#include "saves.hh"
 #include "audio.hh"
 #include "imgui.h"
 #include <shellapi.h>
@@ -27,26 +28,25 @@ static void openPath(fs::path path) {
         status = "Could not open " + utf(path.filename());
 }
 
-static void browse(HWND owner) {
+static fs::path pickFolder(HWND owner, const wchar_t* label) {
+    fs::path result;
     IFileOpenDialog* dialog = nullptr;
     if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
                                 IID_PPV_ARGS(&dialog))))
-        return;
+        return {};
     dialog->SetOptions(FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
-    dialog->SetTitle(L"Choose game folder");
+    dialog->SetTitle(label);
     IShellItem* item = nullptr;
     if (SUCCEEDED(dialog->Show(owner)) && SUCCEEDED(dialog->GetResult(&item))) {
         PWSTR p = nullptr;
         if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &p))) {
-            if (fs::is_regular_file(fs::path(p) / title)) {
-                setGameDir(p);
-            } else
-                status = "Game executable not found";
+            result = p;
             CoTaskMemFree(p);
         }
         item->Release();
     }
     dialog->Release();
+    return result;
 }
 
 static const ImU32 ink = IM_COL32(249, 249, 249, 255), muted = IM_COL32(160, 160, 160, 255),
@@ -337,13 +337,13 @@ static string compactPath(fs::path path) {
     return utf(path.root_path() / "..." / tail);
 }
 
-static void fileRow(int y, const char* title, const fs::path& path) {
+static void fileRow(int y, const char* title, const fs::path& path, float right = 863) {
     text(306, y, title, ink, bodyFont);
     auto draw = ui::GetWindowDrawList();
-    draw->PushClipRect(pt(306, y + 19), pt(863, y + 46), true);
+    draw->PushClipRect(pt(306, y + 19), pt(right, y + 46), true);
     text(306, y + 23, compactPath(path), muted, nullptr, 16);
     draw->PopClipRect();
-    if (ui::IsMouseHoveringRect(pt(306, y + 18), pt(863, y + 46)))
+    if (ui::IsMouseHoveringRect(pt(306, y + 18), pt(right, y + 46)))
         ui::SetTooltip("%s", utf(path).c_str());
     ui::PushID(y);
     if (btn(890, y + 3, 106, "Open"))
@@ -618,6 +618,48 @@ static void drawControls() {
 }
 
 static void drawLocations(HWND window) {
+    static set<fs::path> available, selected;
+    if (!available.empty()) {
+        text(306, 170, "Import saved games", ink, bold, 22);
+        text(306, 204, "Matching slots will be backed up before replacement.", muted, bodyFont, 16);
+        text(306, 231, compactPath(available.begin()->parent_path().parent_path().parent_path()),
+             muted, nullptr, 15);
+        at(306, 265);
+        if (ui::BeginChild("save-slots", uiExtent(690, 230))) {
+            for (const auto& slot : available) {
+                bool checked = selected.contains(slot);
+                bool replace = fs::exists(root / saves::folder / saves::account / slot.filename());
+                string label = slot.filename().string().substr(0, 8);
+                if (replace)
+                    label += "    (replace)";
+                if (ui::Checkbox(label.c_str(), &checked)) {
+                    if (checked)
+                        selected.insert(slot);
+                    else
+                        selected.erase(slot);
+                }
+            }
+        }
+        ui::EndChild();
+        if (btn(306, 517, 146, "Cancel")) {
+            available.clear();
+            selected.clear();
+            return;
+        }
+        ui::BeginDisabled(running || selected.empty());
+        bool confirmed = btn(796, 517, 200, "Import selected", true);
+        ui::EndDisabled();
+        if (confirmed) {
+            refresh();
+            if (running)
+                throw runtime_error("Close the game before importing saves.");
+            saves::importSlots(selected);
+            status = "Imported " + to_string(selected.size()) + " saved games";
+            selected.clear();
+            available.clear();
+        }
+        return;
+    }
     auto draw = ui::GetWindowDrawList();
     text(306, 170, "Game folder", ink, bold);
     draw->PushClipRect(pt(306, 191), pt(863, 217), true);
@@ -627,14 +669,31 @@ static void drawLocations(HWND window) {
     if (ui::IsMouseHoveringRect(pt(306, 191), pt(863, 217)))
         ui::SetTooltip("%s", utf(gameDir()).c_str());
     if (btn(890, 173, 106, "Browse")) {
-        browse(window);
+        auto path = pickFolder(window, L"Choose game folder");
+        if (!path.empty() && fs::is_regular_file(path / title))
+            setGameDir(path);
+        else if (!path.empty())
+            status = "Game executable not found";
         refresh();
     }
     box(306, 223, 690, 1, line);
     fileRow(235, "Radio playlists", root / "radios");
     fileRow(300, "Turkish text", root / "subtitles/native/tr_yama.ini");
     fileRow(365, "Profiles", config / "profiles");
-    fileRow(430, "Game data", root / "data");
+    fileRow(430, "Game data", root / "data", 684);
+    ui::BeginDisabled(running);
+    bool import = btn(700, 433, 174, "Import saves");
+    ui::EndDisabled();
+    if (import) {
+        auto path = pickFolder(window, L"Choose another Morfin installation or saves folder");
+        if (!path.empty()) {
+            available = saves::discover(path);
+            selected.clear();
+            for (const auto& slot : available)
+                if (!fs::exists(root / saves::folder / saves::account / slot.filename()))
+                    selected.insert(slot);
+        }
+    }
     fileRow(495, "Graphics runtimes", root / "bin");
 }
 
