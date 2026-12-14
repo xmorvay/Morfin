@@ -51,7 +51,7 @@ fn log(level: &str, message: impl std::fmt::Display) {
         _ => ("error", 91),
     };
     anstream::eprintln!(
-        "[{}:{}:{}] \x1b[{color}m[{marker}]\x1b[0m {message}",
+        "\x1b[97m[\x1b[0m{}:{}:{}\x1b[97m] [\x1b[{color}m{marker}\x1b[97m]\x1b[0m {message}",
         &now[8..10],
         &now[10..12],
         &now[12..]
@@ -107,7 +107,10 @@ fn compile(target: &Path) -> Result<()> {
     let id = format!("{}-{}", revision()?, local_time());
     log("info", format!("Building Morfin for Windows x64 ({id})"));
 
-    log("info", "Building runtime and compiling DirectX shaders");
+    log(
+        "info",
+        "Building runtime and compiling bundled DirectX shaders",
+    );
     let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     run(
         Command::new(cargo)

@@ -112,7 +112,7 @@ pub fn stage(target: &Path, dest: &Path) -> Result<()> {
         .iter()
         .filter(|p| p.extension().is_some_and(|ext| ext == "dxil"))
         .count();
-    log("info", format!("Copying {count} DirectX shaders"));
+    log("info", format!("Copying {count} bundled DirectX shaders"));
     for file in files {
         copy(
             &shaders.join(&file),
