@@ -788,8 +788,7 @@ void desktop(HWND window, int testPage) {
     scale = min(screen.x / 1201.f, screen.y / 700.f) * .88f;
     originPx = {roundf((screen.x - 1201 * scale) * .5f), roundf((screen.y - 700 * scale) * .5f)};
     static double began = ui::GetTime();
-    static bool skipped = false;
-    static float revealAt = 10.78f;
+    constexpr float revealAt = 10.78f;
     float intro = testPage >= 13  ? (testPage - 13) / 3.f + 1.f / 6.f
                   : testPage >= 0 ? 13.f
                                   : float(ui::GetTime() - began);
@@ -799,16 +798,8 @@ void desktop(HWND window, int testPage) {
     }
     if (testPage == 42)
         intro = 13.f;
-    bool skipNow = false;
-    if (testPage < 0 && !skipped && intro < 11.22f) {
-        if (ui::GetFrameCount() == 1)
-            feedback(Cue::Intro);
-        if (ui::IsKeyPressed(ImGuiKey_Escape) || ui::IsKeyPressed(ImGuiKey_Space)) {
-            skipNow = skipped = true;
-            revealAt = intro;
-            stopCue(Cue::Intro);
-        }
-    }
+    if (testPage < 0 && ui::GetFrameCount() == 1)
+        feedback(Cue::Intro);
     if (testPage >= 13)
         page = 5;
     if (testPage >= 0 && testPage < 8) {
@@ -835,9 +826,15 @@ void desktop(HWND window, int testPage) {
     ui::Begin("##desktop", nullptr,
               ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                   ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse);
-    bool introActive = skipNow || (!skipped && intro < 11.22f);
-    introTime = introActive && !skipped ? intro : -1;
-    if (introActive)
+    const bool introActive = intro < 11.22f;
+    introTime = introActive ? intro : -1;
+    // A key held across the transition must be released before it can activate Play.
+    static bool waitForRelease = true;
+    if (testPage < 0 && !introActive && waitForRelease)
+        waitForRelease = ui::IsKeyDown(ImGuiKey_Space) || ui::IsKeyDown(ImGuiKey_Enter) ||
+                         ui::IsKeyDown(ImGuiKey_KeypadEnter);
+    const bool inputLocked = introActive || (testPage < 0 && waitForRelease);
+    if (inputLocked)
         ui::BeginDisabled();
     if (testPage >= 3000)
         introTime = -1 - (testPage - 3000) / 60.f;
@@ -901,7 +898,7 @@ void desktop(HWND window, int testPage) {
     };
     // Integrate speed, not phase, to avoid a light jump when hover ends.
     static float extraTime = 0;
-    if (home && (introTime < 0 || introTime > 10.78f)) {
+    if (home && (introTime < 0 || introTime > revealAt)) {
         extraTime = fmodf(extraTime + 1.65f * playHover * ui::GetIO().DeltaTime, 48.f);
         drawBackdrop(draw, max(0.f, intro - revealAt) + extraTime);
     } else
@@ -937,9 +934,9 @@ void desktop(HWND window, int testPage) {
             animateVertices(draw, start, major ? 0 : dir * move * 24, major ? move * 19 : 0,
                             1 - amount);
         }
-        if (introActive)
+        if (inputLocked)
             ui::EndDisabled();
-        endHover(!introActive && testPage < 0);
+        endHover(!inputLocked && testPage < 0);
         if (testPage < 0)
             pointerFx(window);
         ui::End();
