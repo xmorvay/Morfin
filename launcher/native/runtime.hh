@@ -4,6 +4,7 @@
 namespace morfin {
 extern bool running, preparing, ready, cacheMissing;
 extern Preparation job;
+float launchSeconds();
 void setupRuntime();
 void refresh();
 void prepareShaders();

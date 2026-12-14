@@ -116,9 +116,10 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 #include "intro.hh"
 
 static IntroPass* backdropPass;
-static float backdropTime;
+static float backdropTime, backdropLaunch;
 
-void drawBackdrop(ImDrawList* draw, float seconds) {
+void drawBackdrop(ImDrawList* draw, float seconds, float launch) {
+    backdropLaunch = launch;
     backdropTime = 100.f + fmodf(seconds, 48.f);
     draw->AddCallback(
         [](const ImDrawList*, const ImDrawCmd* cmd) {
@@ -126,7 +127,7 @@ void drawBackdrop(ImDrawList* draw, float seconds) {
                 ImGui::GetPlatformIO().Renderer_RenderState);
             auto size = ImGui::GetIO().DisplaySize;
             static_cast<IntroPass*>(cmd->UserCallbackData)
-                ->draw(state->CommandList, backdropTime, size.x, size.y);
+                ->draw(state->CommandList, backdropTime, size.x, size.y, backdropLaunch);
         },
         backdropPass);
     draw->AddCallback(ImDrawCallback_ResetRenderState, nullptr);
@@ -314,7 +315,7 @@ static int run(bool check, bool play) {
             desktop(hwnd, 1000 + page++);
         else
             desktop(hwnd, check ? page++ : -1);
-        if (check && page == (movie ? 1080 : bench ? 361 : logo ? 60 : 42))
+        if (check && page == (movie ? 1080 : bench ? 361 : logo ? 60 : 48))
             done = true;
         opening.advance(introTime, UINT(frameCtx - g_frameContext));
         if (introTime >= 0 || logo) {
