@@ -102,7 +102,17 @@ pub fn stage(target: &Path, dest: &Path) -> Result<()> {
         !parent.starts_with(shaders.canonicalize()?),
         "Output inside shader-replace"
     );
+    // Verify downloads before creating the install. A failed download can be retried
+    // with the same command without leaving a half-installed MorfinVI behind.
+    let libraries = target.join("morfin-runtimes");
+    let verified = crate::runtimes::install(&libraries)?;
     fs::create_dir(dest).with_context(|| format!("Cannot create {}", dest.display()))?;
+    for relative in verified {
+        copy(
+            &libraries.join(&relative),
+            &dest.join("bin").join(&relative),
+        )?;
+    }
     fs::create_dir(dest.join("cache"))?;
     fs::create_dir(dest.join("radios"))?;
     log("info", "Installing launcher and runtime");

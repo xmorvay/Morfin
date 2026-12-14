@@ -22,6 +22,7 @@ param(
         'D3D12', 'DLSS', 'DLSSRR', 'DLSSINT8', 'Streamline', 'MFG', 'FSR', 'XeSS', 'SDL3' -like "$word*"
     })]
     [string[]]$Components = @('D3D12', 'DLSS', 'Streamline', 'MFG', 'FSR', 'XeSS', 'SDL3'),
+    [switch]$ListVerified,
     [switch]$Help
 )
 
@@ -181,7 +182,7 @@ function Save-UpstreamFile {
     param([string]$Uri, [string]$Path)
 
     if ($curl) {
-        & $curl.Source --location --fail --silent --show-error --retry 2 --proto '=https' --proto-redir '=https' --output $Path $Uri
+        & $curl.Source --location --fail --silent --show-error --retry 2 --connect-timeout 20 --speed-limit 1024 --speed-time 60 --proto '=https' --proto-redir '=https' --output $Path $Uri
         if ($LASTEXITCODE -ne 0) { throw "Download failed for '$Uri' (curl exit $LASTEXITCODE)." }
     } else {
         Invoke-WebRequest -Uri $Uri -OutFile $Path -UseBasicParsing
@@ -225,6 +226,9 @@ try {
         })
         if ($missing.Count -eq 0) {
             Write-Host "$($runtime.Label) is already verified in '$folder'."
+            if ($ListVerified) {
+                foreach ($file in $runtime.Files) { "verified:$($runtime.Folder)/$($file.Name)" }
+            }
             continue
         }
         if (-not $PSCmdlet.ShouldProcess($folder, "Download and verify $($runtime.Label)")) { continue }
@@ -273,6 +277,9 @@ try {
                 }
             }
             Write-Host "Verified runtime files are in '$folder'."
+            if ($ListVerified) {
+                foreach ($file in $runtime.Files) { "verified:$($runtime.Folder)/$($file.Name)" }
+            }
         } finally {
             if ($zip) { $zip.Dispose() }
             if ([IO.Directory]::Exists($stage)) {

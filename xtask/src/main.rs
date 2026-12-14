@@ -1,6 +1,8 @@
 mod package;
+mod runtimes;
 
 use std::env;
+use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
@@ -10,6 +12,11 @@ use clap::Parser;
 #[derive(Parser)]
 #[command(name = "cargo xtask", bin_name = "cargo xtask")]
 enum Task {
+    /// Verify and repair graphics and controller libraries in an existing installation.
+    Runtimes {
+        #[arg(long)]
+        destination: Option<PathBuf>,
+    },
     /// Build the Windows runtime and launcher, then package a fresh install.
     Build {
         /// New output folder (defaults to MorfinVI beside the repository).
@@ -156,10 +163,13 @@ fn compile(target: &Path) -> Result<()> {
 
 fn execute(task: Task) -> Result<()> {
     ensure!(cfg!(windows), "Morfin packaging requires Windows x64");
-    let Task::Build {
-        destination,
-        stage_only,
-    } = task;
+    let (destination, stage_only) = match task {
+        Task::Runtimes { destination } => (destination, None),
+        Task::Build {
+            destination,
+            stage_only,
+        } => (destination, Some(stage_only)),
+    };
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let target = env::current_exe()?
         .parent()
@@ -168,6 +178,16 @@ fn execute(task: Task) -> Result<()> {
         .to_owned();
     let explicit = destination.is_some();
     let dest = std::path::absolute(destination.unwrap_or_else(|| root.with_file_name("MorfinVI")))?;
+    env::set_current_dir(root)?;
+    let Some(stage_only) = stage_only else {
+        ensure!(
+            dest.join("bin/morfin.exe").is_file(),
+            "No Morfin runtime in {}",
+            dest.display()
+        );
+        runtimes::install(&dest.join("bin"))?;
+        return Ok(());
+    };
     let existing = dest.try_exists()?;
     ensure!(
         !existing || (!explicit && !stage_only),
@@ -175,7 +195,12 @@ fn execute(task: Task) -> Result<()> {
         dest.display()
     );
 
-    env::set_current_dir(root)?;
+    if std::io::stdout().is_terminal() && std::io::stderr().is_terminal() {
+        // Clear the current console without changing the parent shell's echo mode.
+        let _ = Command::new("cmd.exe")
+            .args(["/d", "/q", "/c", "cls"])
+            .status();
+    }
     if !stage_only {
         compile(&target)?;
     }
@@ -183,7 +208,7 @@ fn execute(task: Task) -> Result<()> {
         log(
             "warn",
             format!(
-                "Kept {} untouched. Use --destination for a new package",
+                "Kept {} untouched. Use --destination for a new package or cargo xtask runtimes to repair dependencies",
                 dest.display()
             ),
         );

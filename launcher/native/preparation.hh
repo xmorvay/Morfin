@@ -9,7 +9,7 @@ struct Preparation {
     std::filesystem::path output, errors;
     std::string partial;
     unsigned done = 0, total = 0, found = 0, prepared = 0;
-    bool summary = false, warning = false;
+    bool summary = false, warning = false, invalidSdk = false;
     long long offset = 0;
 
     void parse(const std::string& line) {
@@ -55,9 +55,12 @@ struct Preparation {
             if (!partial.empty())
                 parse(partial);
             std::ifstream err(errors);
-            for (std::string line; std::getline(err, line);)
+            for (std::string line; std::getline(err, line);) {
+                if (line.find("0x887E0003") != std::string::npos)
+                    invalidSdk = true;
                 if (line.find("pipeline checks failed") != std::string::npos)
                     warning = true;
+            }
         }
     }
 
@@ -75,6 +78,8 @@ struct Preparation {
     }
 
     std::string result(DWORD code) const {
+        if (invalidSdk && (code || !summary))
+            return "Direct3D 12 SDK mismatch. Run cargo xtask runtimes from the source folder.";
         if (code || !summary)
             return "Compile failed   See build logs";
         if (!total)

@@ -98,7 +98,7 @@ Extract the [Windows x64 package](https://github.com/xmorvay/Morfin/releases/lat
 
 Open **Morfin.exe** and select the folder containing your copy of build **1.0.2.1**
 
-Use [get-runtimes.ps1](scripts/get-runtimes.ps1) in **bin/scripts** to install missing graphics runtimes before choosing **Play**
+For older release archives with no **bin/D3D12/D3D12Core.dll**, run [get-runtimes.ps1](scripts/get-runtimes.ps1) in **bin/scripts** before choosing **Play**.
 
 **Play** prepares shaders automatically in Balanced mode on the first launch and starts the game when ready. Later launches reuse the cache.
 
@@ -126,7 +126,9 @@ cargo xtask build
 
 For a source ZIP, extract it and run the last command beside **Cargo.toml**.
 
-Open **MorfinVI/Morfin.exe** beside the source folder and follow [Getting started](#getting-started). The build includes replacement shaders. Game files and graphics runtimes are separate.
+Open **MorfinVI/Morfin.exe** beside the source folder and select your game folder. The first build needs internet access and Windows PowerShell. It verifies the required Direct3D 12 Agility SDK and installs DLSS, Streamline, FSR, XeSS and SDL3 when available. Optional download failures appear as warnings. Game files are separate.
+
+Run `cargo xtask runtimes` to verify and repair an existing installation without recompiling. For a custom folder, add `--destination <path>`. This leaves saves, settings and shader caches in place.
 
 If **MorfinVI** exists, new binaries stay in **target**. Use `cargo xtask build --stage-only --destination ../MorfinVI-new` to package them without rebuilding.
 

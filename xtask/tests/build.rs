@@ -3,6 +3,16 @@
 use std::process::Command;
 
 #[test]
+fn repair_rejects_unrelated_directories() {
+    let out = Command::new(env!("CARGO_BIN_EXE_xtask"))
+        .args(["runtimes", "--destination", env!("CARGO_MANIFEST_DIR")])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("No Morfin runtime"));
+}
+
+#[test]
 fn existing_destination_is_rejected_before_compiling() {
     let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
         .env("NO_COLOR", "1")

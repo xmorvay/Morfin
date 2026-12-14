@@ -205,6 +205,10 @@ static void startRuntime(LaunchMode mode, ShaderMode preset = ShaderMode::Full) 
     refreshPaths();
     if (!ready)
         throw runtime_error("Check game and runtime paths");
+    if (!fs::is_regular_file(root / "bin/D3D12/D3D12Core.dll"))
+        throw runtime_error("Direct3D 12 Agility SDK is missing.\n"
+                            "Run cargo xtask runtimes from the source folder or run "
+                            "bin/scripts/get-runtimes.ps1 -Components D3D12 in this installation.");
     configurePaths();
     save();
     configureGame();
