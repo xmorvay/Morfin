@@ -3180,8 +3180,13 @@ fn eval_trq_pad(
             .iter()
             .any(|&(vk, bit)| bit == DOWN && vk != 0 && held(vk));
     let driving = in_world && matches!(seat, Seat::Driver | Seat::BoatDriver);
-    let handbrake_active =
-        in_world && seat == Seat::Driver && !cinematic && !quick_nav_held && b.handbrake != 0;
+    // Keep throttle and steering, but give the wheel its literal button bindings.
+    let driving_buttons = driving && !radial_wheel;
+    let handbrake_active = driving_buttons
+        && seat == Seat::Driver
+        && !cinematic
+        && !quick_nav_held
+        && b.handbrake != 0;
     let piloting = in_world && seat.pilot() && !quick_nav_held;
     let flight = b.trq && piloting && !radial_wheel;
     let yaw_left_vk = if piloting { b.aircraft_yaw_left } else { 0 };
@@ -3217,7 +3222,7 @@ fn eval_trq_pad(
         .filter(|&&(vk, bit)| {
             !(b.trq && !in_world && matches!(vk, 0x20 | 0x11))
                 && !(flight && matches!(vk, 0x11 | 0x08 | 0x20 | b'R'))
-                && !(driving && lean_key(vk) && bit != LEFT_STICK)
+                && !(driving_buttons && lean_key(vk) && bit != LEFT_STICK)
                 && !(handbrake_active && vk == b.handbrake)
                 && !(yaw_left_vk != 0 && vk == yaw_left_vk)
                 && !(yaw_right_vk != 0 && vk == yaw_right_vk)
@@ -3294,7 +3299,11 @@ fn eval_trq_pad(
         }
         let lean_fwd = u8::from(key_held(keys, 0x10)) as f32;
         let lean_back = u8::from(key_held(keys, 0x11)) as f32;
-        let lean = lean_fwd - lean_back;
+        let lean = if driving_buttons {
+            lean_fwd - lean_back
+        } else {
+            0.0
+        };
         // In Cinematic / scripted vehicle cameras, let W/S also drive left_y when
         // Shift/Ctrl are not held so scripted vehicle minigames keep W/S on Left Stick.
         left_y = if cinematic && lean == 0.0 {
@@ -3902,6 +3911,9 @@ pub(super) fn sample(keys: &[KeyState], taps: &mut Taps) -> Option<Sample> {
         crate::mouselook::set_captured(hwnd, false);
         crate::mouselook::set_right_stick_override(false);
         crate::mouselook::set_stick_routed(false);
+        if m.window != 0 {
+            super::menumouse::cancel();
+        }
         *m = Mouse::default();
         *wheel() = Wheel::default();
         crate::native_actions::clear_wheel();
@@ -4228,6 +4240,9 @@ fn sample_trq(keys: &[KeyState], b: &Bindings, taps: &mut Taps) -> Option<Sample
         crate::mouselook::set_right_stick_override(false);
         crate::mouselook::set_stick_routed(false);
         forget_buttons();
+        if m.window != 0 {
+            super::menumouse::cancel();
+        }
         *m = Mouse::default();
         crate::native_actions::publish_character(0);
         DRINK_UNTIL.store(0, Relaxed);
@@ -5480,6 +5495,18 @@ mod tests {
     }
 
     #[test]
+    fn auto_pad_layout_is_a_live_setting_not_an_action_binding() {
+        assert!(parse(DEFAULT_BINDINGS_INI).unwrap().auto_pad_layout);
+        let b = parse("auto_pad_layout = off").unwrap();
+        assert!(!b.auto_pad_layout);
+        assert_eq!(b.axes[5], [b'W']);
+        assert!(parse_bindings("AutoPadLayout = 0", true).is_err());
+        assert!(parse_bindings("A = Space\nAutoPadLayout = maybe", true).is_err());
+        let text = "A = Space\nAutoPadLayout = 0\nAUTO_PAD_LAYOUT = Yes # restore";
+        assert!(parse_bindings(text, true).unwrap().auto_pad_layout);
+    }
+
+    #[test]
     fn only_stable_valid_external_edits_can_replace_bindings() {
         let mut watch = BindingWatch::default();
         let original = "MoveUp = W\n";
@@ -5543,7 +5570,11 @@ mod tests {
         let initial = crate::mouselook::sensitivity();
         assert!(set_aim_sensitivity(0.0014).is_err());
         assert_eq!(crate::mouselook::sensitivity(), initial);
-        save_atomic(&path, "MoveUp = Z\nAimSensitivity = 0.0012\n").unwrap();
+        save_atomic(
+            &path,
+            "MoveUp = Z\nAimSensitivity = 0.0012\nAutoPadLayout = 0\n",
+        )
+        .unwrap();
         let start = Instant::now();
         while forward() != vec![b'Z'] {
             assert!(start.elapsed() < Duration::from_secs(5));
@@ -5551,15 +5582,42 @@ mod tests {
         }
         assert_eq!(aim_sensitivity(), 0.0012);
         assert_eq!(crate::mouselook::sensitivity(), 0.0012);
+        // A live F10 rebind must preserve the layout choice on disk and in the poll cache.
+        assert!(!auto_pad_layout_enabled());
+        set_binding("A", Some(0x20)).unwrap();
+        assert!(!auto_pad_layout_enabled());
+        assert!(
+            std::fs::read_to_string(&path)
+                .unwrap()
+                .contains("AutoPadLayout = 0")
+        );
+        // Merge the latest external edit and collapse aliases into a single assignment.
+        save_atomic(
+            &path,
+            "MoveUp = S\nauto_pad_layout = 0\nAutoPadLayout = off\n",
+        )
+        .unwrap();
+        set_auto_pad_layout(true).unwrap();
+        assert!(auto_pad_layout_enabled());
+        assert_eq!(forward(), vec![b'S']);
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "MoveUp = S\nAutoPadLayout = 1\n"
+        );
+        set_auto_pad_layout(false).unwrap();
+        assert!(!auto_pad_layout_enabled());
         std::fs::write(&path, "MoveUp = S\n").unwrap();
         set_aim_sensitivity(0.0014).unwrap();
         assert_eq!(forward(), vec![b'S']);
+        assert!(auto_pad_layout_enabled());
         let saved = std::fs::read_to_string(&path).unwrap();
         assert!(saved.contains("MoveUp = S"));
         // Block the atomic save and check that neither the live hook nor the
         // thread-local cache sees the failed edit.
         let temp = path.with_extension("ini.new");
         std::fs::create_dir(&temp).unwrap();
+        assert!(set_auto_pad_layout(false).is_err());
+        assert!(auto_pad_layout_enabled());
         let result = set_aim_sensitivity(0.002);
         let step = step_aim_sensitivity(1.15);
         std::fs::remove_dir(temp).unwrap();
@@ -6181,6 +6239,32 @@ mod tests {
             assert_eq!(pad.buttons, LEFT | expected);
             assert_eq!(pad.right_trigger, 0.75);
         }
+    }
+
+    #[test]
+    fn trq_vehicle_wheel_uses_ctrl_without_leaning() {
+        let b = parse(TRQ_DEFAULTS).unwrap();
+        let sample = |wheel| {
+            eval_trq_pad(
+                &b,
+                |vk| matches!(vk, 0x11 | 0xA2 | b'W'),
+                &[ks(0xA2)],
+                Seat::Driver,
+                false,
+                wheel,
+                UiMode::None,
+                PadState::default(),
+                0,
+                [0.; 2],
+            )
+        };
+        let driving = sample(false);
+        assert_eq!((driving.buttons & B, driving.left_y), (0, -1.0));
+        let wheel = sample(true);
+        assert_eq!(
+            (wheel.buttons & B, wheel.left_y, wheel.right_trigger),
+            (B, 0.0, 1.0)
+        );
     }
 
     #[test]
