@@ -241,9 +241,10 @@ extern "system" fn create_queue(
 
 /// The title asks for 32 MiB and stops if this fails.
 extern "system" fn set_staging_buffer_size(_: Factory, size: u32) -> HRESULT {
-    tracing::debug!(size, "dstorage: staging buffer size");
+    let effective = staging_budget(u64::from(size), total_ram_gib());
+    tracing::debug!(size, effective, "dstorage: staging buffer size");
     if let Some(scheduler) = scheduler() {
-        scheduler.set_staging(u64::from(size));
+        scheduler.set_staging(effective);
     }
     S_OK
 }
@@ -493,6 +494,31 @@ fn total_ram_gib() -> Option<u64> {
     None
 }
 
+/// This bounds concurrent file reads, not GPU allocations. Preserve explicit
+/// small limits and larger requests, only lifting the console default.
+fn staging_budget(requested: u64, ram: Option<u64>) -> u64 {
+    if requested != STAGING {
+        return requested;
+    }
+    match ram {
+        Some(20..) => 128 << 20,
+        Some(14..) => 64 << 20,
+        _ => STAGING,
+    }
+}
+
+#[test]
+fn staging_respects_explicit_limits_and_unknown_hosts() {
+    for ram in [None, Some(8), Some(16), Some(32)] {
+        for limit in [0, 16 << 20, 256 << 20] {
+            assert_eq!(staging_budget(limit, ram), limit);
+        }
+    }
+    assert_eq!(staging_budget(STAGING, None), STAGING);
+    assert_eq!(staging_budget(STAGING, Some(15)), 64 << 20);
+    assert_eq!(staging_budget(STAGING, Some(31)), 128 << 20);
+}
+
 /// Physical-RAM worker tiers matching `morfin_gpu::pipeline::make::memory_cap`.
 ///
 /// RAM shared with pipeline compilation, staging and per-worker decode
@@ -582,7 +608,7 @@ fn scheduler() -> Option<&'static Scheduler> {
                 next_id: 0,
                 next_seq: 0,
                 staged: 0,
-                staging: STAGING,
+                staging: staging_budget(STAGING, total_ram_gib()),
                 starved: false,
                 clock: [0; 4],
                 now: 0,

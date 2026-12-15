@@ -1402,36 +1402,56 @@ fn read_late(late: &Late, by_drain: bool) {
     }
 }
 
-/// Hands `late` to the texture thread, started at the first one. Without
-/// the thread the drain reads it.
+/// Hash page numbers rather than aligned low bits. A texture always uses
+/// the same FIFO, even if some workers failed to start.
+fn texture_lane(address: u64, count: usize) -> Option<usize> {
+    let page = address >> 12;
+    let mixed = page.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    ((mixed >> 32) as usize).checked_rem(count)
+}
+
 fn send_late(late: &Arc<Late>) {
-    static THREAD: OnceLock<Option<Mutex<std::sync::mpsc::Sender<Arc<Late>>>>> = OnceLock::new();
-    let thread = THREAD.get_or_init(|| {
-        let (send, receive) = std::sync::mpsc::channel::<Arc<Late>>();
-        let work = move || {
-            crate::host::frame_thread();
-            for late in receive {
-                read_late(&late, false);
-            }
-        };
-        match std::thread::Builder::new()
-            .name("morfin-textures".into())
-            .spawn(work)
-        {
-            Ok(_) => Some(Mutex::new(send)),
-            Err(e) => {
-                tracing::warn!(
-                    "texture events: no texture thread, the drains read the textures' bytes: {e}"
-                );
-                None
+    use std::sync::mpsc::{Sender, channel};
+    static LANES: OnceLock<Vec<Sender<Arc<Late>>>> = OnceLock::new();
+    let lanes = LANES.get_or_init(|| {
+        let cores = std::thread::available_parallelism().map_or(1, usize::from);
+        let count = (cores / 4).clamp(1, 4);
+        let mut lanes = Vec::with_capacity(count);
+        for i in 0..count {
+            let (tx, rx) = channel::<Arc<Late>>();
+            let worker = std::thread::Builder::new()
+                .name(format!("morfin-textures-{i}"))
+                .spawn(move || {
+                    crate::host::frame_thread();
+                    for item in rx {
+                        read_late(&item, false);
+                    }
+                });
+            match worker {
+                Ok(_) => lanes.push(tx),
+                Err(e) => tracing::warn!("texture worker {i} unavailable: {e}"),
             }
         }
+        tracing::info!(workers = lanes.len(), "texture event queues ready");
+        lanes
     });
-    if let Some(send) = thread {
-        let _ = send
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .send(late.clone());
+    // The drain owns another reference and completes any unclaimed read.
+    if let Some(i) = texture_lane(late.address, lanes.len()) {
+        let _ = lanes[i].send(late.clone());
+    }
+}
+
+#[test]
+fn aligned_textures_spread_across_available_workers() {
+    assert_eq!(texture_lane(0, 0), None);
+    for count in 1..=4 {
+        let mut seen = vec![false; count];
+        for addr in (0..256u64).map(|i| i << 16) {
+            let lane = texture_lane(addr, count).unwrap();
+            assert_eq!(texture_lane(addr, count), Some(lane));
+            seen[lane] = true;
+        }
+        assert!(seen.iter().all(|&used| used));
     }
 }
 
@@ -1919,12 +1939,40 @@ const WATCH_FRAMES: u64 = 8;
 const WATCH_MOST: usize = 256;
 
 /// The starts of the entries whose last read lacked levels ([`filled_watch`]).
-static LACKING: Mutex<BTreeSet<u64>> = Mutex::new(BTreeSet::new());
+struct Watch {
+    pending: BTreeSet<u64>,
+    cursor: u64,
+}
+
+impl Watch {
+    // Claim this batch before dropping the lock. A new read can then
+    // register even the same address without being erased by this pass.
+    fn take_batch(&mut self) -> Vec<u64> {
+        use std::ops::Bound::{Excluded, Unbounded};
+        let batch: Vec<_> = self
+            .pending
+            .range((Excluded(self.cursor), Unbounded))
+            .chain(self.pending.range(..=self.cursor))
+            .take(WATCH_MOST)
+            .copied()
+            .collect();
+        for &address in &batch {
+            self.pending.remove(&address);
+            self.cursor = address;
+        }
+        batch
+    }
+}
+
+static LACKING: Mutex<Watch> = Mutex::new(Watch {
+    pending: BTreeSet::new(),
+    cursor: u64::MAX,
+});
 /// Since the start: reads that lacked levels, slots made again for a change
 /// of the first level with bytes, reads again for levels come since.
 static FILLED: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
 
-fn lacking() -> std::sync::MutexGuard<'static, BTreeSet<u64>> {
+fn lacking() -> std::sync::MutexGuard<'static, Watch> {
     LACKING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -1937,7 +1985,7 @@ fn filled_read(late: &Late, before: u32) {
     let (held, end) = (late.shape.held, late.shape.base + late.shape.levels);
     let now = late.hosted.present.load(Relaxed);
     if now != held {
-        lacking().insert(late.address);
+        lacking().pending.insert(late.address);
         let n = FILLED[0].fetch_add(1, Relaxed) + 1;
         if n.is_power_of_two() {
             tracing::info!(
@@ -1974,22 +2022,21 @@ fn filled_watch() {
     {
         return;
     }
-    let addresses: Vec<u64> = lacking().iter().copied().take(WATCH_MOST).collect();
-    let mut done = Vec::new();
+    let addresses = lacking().take_batch();
+    let mut retry = Vec::new();
     for address in addresses {
         let Some((shape, hosted)) = with_registry(|r| {
             r.entries
                 .get(&address)
                 .map(|e| (e.shape.clone(), e.hosted.clone()))
         }) else {
-            done.push(address);
             continue;
         };
         let present = hosted.present.load(Relaxed);
         if present == shape.held {
-            done.push(address);
             continue;
         }
+        retry.push(address);
         // (Not read yet, or a read queued: that read notes the levels.)
         if present == NEVER_READ || hosted.queued.load(Relaxed) > 0 {
             continue;
@@ -2018,11 +2065,8 @@ fn filled_watch() {
             send_late(&late);
         });
     }
-    if !done.is_empty() {
-        let mut l = lacking();
-        for address in done {
-            l.remove(&address);
-        }
+    if !retry.is_empty() {
+        lacking().pending.extend(retry);
     }
 }
 
@@ -6949,6 +6993,35 @@ mod slots_showing_batch_tests {
 
 #[cfg(test)]
 mod filled_tests {
+    #[test]
+    fn persistent_missing_levels_cannot_starve_later_addresses() {
+        let count = super::WATCH_MOST * 3 + 1;
+        let mut watch = super::Watch {
+            pending: (0..count as u64).collect(),
+            cursor: u64::MAX,
+        };
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..4 {
+            let batch = watch.take_batch();
+            assert_eq!(batch.len(), super::WATCH_MOST);
+            seen.extend(batch.iter().copied());
+            watch.pending.extend(batch);
+        }
+        assert_eq!(seen.len(), count);
+    }
+
+    #[test]
+    fn new_read_survives_completion_of_an_older_batch() {
+        let mut watch = super::Watch {
+            pending: [0, u64::MAX].into(),
+            cursor: 0,
+        };
+        assert_eq!(watch.take_batch(), [u64::MAX, 0]);
+        watch.pending.insert(0);
+        assert_eq!(watch.take_batch(), [0]);
+        assert!(watch.take_batch().is_empty());
+    }
+
     use super::shown_from_levels;
     use super::{NEVER_READ, NONE_THERE};
 
