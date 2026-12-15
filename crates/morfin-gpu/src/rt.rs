@@ -5897,6 +5897,8 @@ fn ordered_disjoint(memory: &[(Result<u64, u64>, u64, u64)]) -> bool {
 /// Redirect conflicting title-scratch builds into one layer scratch buffer of at most
 /// 16 MiB, so builds at one level can overlap without inter-build barriers.
 const PARALLEL_SCRATCH_LIMIT: u64 = 16 << 20;
+static REDIRECTED_BUILDS: AtomicU64 = AtomicU64::new(0);
+static PAIRED_COPIES: AtomicU64 = AtomicU64::new(0);
 
 fn parallel_scratch<'a, T>(
     builds: impl Iterator<Item = (bool, u64, &'a mut (Result<u64, u64>, u64, u64))>,
@@ -5925,7 +5927,6 @@ fn parallel_scratch<'a, T>(
     // Commit offsets only after allocation; recording checks the actual GPU addresses
     // again, so allocation failure keeps the original title scratch and barriers.
     let buffer = allocate(bytes)?;
-    static REDIRECTED_BUILDS: AtomicU64 = AtomicU64::new(0);
     REDIRECTED_BUILDS.fetch_add(redirects.len() as u64, Ordering::Relaxed);
     for (scratch, offset) in redirects {
         *scratch = Err(offset);
@@ -6479,8 +6480,7 @@ fn write_copies(copies: &Copies, l: &HostList, jobs: &[Job], writes: &[(usize, A
         POS[X_TRIANGLES].fetch_add(u64::from(first), Ordering::Relaxed);
     }
     if pairs > 0 {
-        static PAIRED: AtomicU64 = AtomicU64::new(0);
-        PAIRED.fetch_add(pairs, Ordering::Relaxed);
+        PAIRED_COPIES.fetch_add(pairs, Ordering::Relaxed);
     }
 }
 
@@ -9134,5 +9134,211 @@ mod triangles_shader_tests {
             0x21,
             tlas_sig_11
         ));
+    }
+}
+
+#[cfg(test)]
+mod title_scratch_hardware_tests {
+    use super::{
+        Job, PAIRED_COPIES, Placement, REDIRECTED_BUILDS, geom_signature, host_inputs, make_ready,
+        record_jobs,
+    };
+    use std::sync::atomic::Ordering;
+    use windows::Win32::Graphics::Direct3D12::*;
+    use windows::Win32::Graphics::Dxgi::Common::*;
+
+    fn committed(
+        device: &ID3D12Device,
+        size: u64,
+        heap_type: D3D12_HEAP_TYPE,
+        flags: D3D12_RESOURCE_FLAGS,
+        state: D3D12_RESOURCE_STATES,
+    ) -> ID3D12Resource {
+        let heap = D3D12_HEAP_PROPERTIES {
+            Type: heap_type,
+            ..Default::default()
+        };
+        let desc = D3D12_RESOURCE_DESC {
+            Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
+            Width: size.max(256).next_multiple_of(256),
+            Height: 1,
+            DepthOrArraySize: 1,
+            MipLevels: 1,
+            SampleDesc: DXGI_SAMPLE_DESC {
+                Count: 1,
+                Quality: 0,
+            },
+            Layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
+            Flags: flags,
+            ..Default::default()
+        };
+        let mut out: Option<ID3D12Resource> = None;
+        // SAFETY: valid buffer creation parameters on the live host device.
+        unsafe {
+            device
+                .CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, state, None, &mut out)
+                .unwrap();
+        }
+        out.unwrap()
+    }
+
+    fn upload(device: &ID3D12Device, bytes: &[u8]) -> ID3D12Resource {
+        let out = committed(
+            device,
+            256,
+            D3D12_HEAP_TYPE_UPLOAD,
+            D3D12_RESOURCE_FLAG_NONE,
+            D3D12_RESOURCE_STATE_GENERIC_READ,
+        );
+        // SAFETY: mapped upload buffer of 256 bytes, copied bytes within bounds.
+        unsafe {
+            let mut ptr = std::ptr::null_mut();
+            out.Map(0, None, Some(&mut ptr)).unwrap();
+            std::ptr::write_bytes(ptr.cast::<u8>(), 0, 256);
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr.cast::<u8>(), bytes.len());
+            out.Unmap(0, None);
+        }
+        out
+    }
+
+    #[test]
+    #[ignore = "requires a D3D12 hardware adapter and MORFIN_RT_PARALLEL=1; run alone with --ignored"]
+    fn record_jobs_parallel_redirects_conflicting_title_scratch_on_gpu() {
+        assert!(
+            super::parallel_builds(),
+            "set MORFIN_RT_PARALLEL=1 for this hardware test"
+        );
+        let Some(host) = crate::host::host() else {
+            eprintln!("skipped: no host GPU here");
+            return;
+        };
+        let ready = Box::leak(Box::new(make_ready().expect("host ray tracing ready")));
+        let flags = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_NONE.0 as u32;
+        let mut vb_bytes = Vec::new();
+        for vertex in [
+            [0.0f32, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+        ] {
+            for value in vertex {
+                vb_bytes.extend_from_slice(&value.to_le_bytes());
+            }
+        }
+        let vb = upload(&host.device, &vb_bytes);
+        let ib0 = upload(&host.device, &[0, 0, 1, 0, 2, 0]);
+        let ib1 = upload(&host.device, &[1, 0, 2, 0, 3, 0]);
+        let vb_gpu = unsafe { vb.GetGPUVirtualAddress() };
+        let geometry = |ib: &ID3D12Resource| D3D12_RAYTRACING_GEOMETRY_DESC {
+            Type: D3D12_RAYTRACING_GEOMETRY_TYPE_TRIANGLES,
+            Flags: D3D12_RAYTRACING_GEOMETRY_FLAG_OPAQUE,
+            Anonymous: D3D12_RAYTRACING_GEOMETRY_DESC_0 {
+                Triangles: D3D12_RAYTRACING_GEOMETRY_TRIANGLES_DESC {
+                    Transform3x4: 0,
+                    IndexFormat: DXGI_FORMAT_R16_UINT,
+                    VertexFormat: DXGI_FORMAT_R32G32B32_FLOAT,
+                    IndexCount: 3,
+                    VertexCount: 4,
+                    IndexBuffer: unsafe { ib.GetGPUVirtualAddress() },
+                    VertexBuffer: D3D12_GPU_VIRTUAL_ADDRESS_AND_STRIDE {
+                        StartAddress: vb_gpu,
+                        StrideInBytes: 12,
+                    },
+                },
+            },
+        };
+        let geometries = vec![geometry(&ib0), geometry(&ib1)];
+        let inputs = host_inputs(false, flags, 2, &geometries, 0);
+        let mut info = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO::default();
+        // SAFETY: plain inputs; D3D12 reads no buffer address for prebuild.
+        unsafe {
+            ready
+                .device
+                .GetRaytracingAccelerationStructurePrebuildInfo(&inputs, &mut info);
+        }
+        assert!(
+            info.ResultDataMaxSizeInBytes > 0 && info.ScratchDataSizeInBytes > 0,
+            "prebuild gave result {} scratch {}",
+            info.ResultDataMaxSizeInBytes,
+            info.ScratchDataSizeInBytes
+        );
+        let capacity = info.ResultDataMaxSizeInBytes.max(256).next_multiple_of(256);
+        let scratch_range = info.ScratchDataSizeInBytes;
+        let scratch = committed(
+            &host.device,
+            scratch_range,
+            D3D12_HEAP_TYPE_DEFAULT,
+            D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+            D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+        );
+        let scratch_gpu = unsafe { scratch.GetGPUVirtualAddress() };
+        let results: Vec<_> = (0..2)
+            .map(|_| {
+                committed(
+                    &host.device,
+                    capacity,
+                    D3D12_HEAP_TYPE_DEFAULT,
+                    D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+                    D3D12_RESOURCE_STATE_RAYTRACING_ACCELERATION_STRUCTURE,
+                )
+            })
+            .collect();
+        let geom_sig = geom_signature(false, 2, &geometries);
+        let jobs: Vec<Job> = results
+            .iter()
+            .map(|result| {
+                let dest = unsafe { result.GetGPUVirtualAddress() };
+                Job {
+                    dest,
+                    top: false,
+                    flags,
+                    count: 2,
+                    geometries: geometries.clone(),
+                    decodes: Vec::new(),
+                    positions: Vec::new(),
+                    transforms: Vec::new(),
+                    instances: None,
+                    array: None,
+                    info,
+                    geom_sig,
+                    placement: Placement::Block {
+                        resource: result.clone(),
+                        span: None,
+                        capacity,
+                    },
+                    // Both builds name the same title scratch range: the second must
+                    // be redirected to the layer's parallel buffer.
+                    scratch: Some((scratch_gpu, scratch_range)),
+                    posts: Vec::new(),
+                    #[cfg(feature = "diagnostics")]
+                    described: Vec::new(),
+                    #[cfg(feature = "diagnostics")]
+                    sources: Vec::new(),
+                }
+            })
+            .collect();
+        let list = host.new_list().expect("open host list");
+        let redirects_before = REDIRECTED_BUILDS.load(Ordering::Relaxed);
+        let paired_before = PAIRED_COPIES.load(Ordering::Relaxed);
+        let passes = record_jobs(ready, &list, jobs, false);
+        assert!(passes, "record_jobs recorded no passes");
+        list.note_gpu_work();
+        list.close();
+        host.execute(&[&list]);
+        // SAFETY: plain device query after the submission completed.
+        assert!(
+            unsafe { host.device.GetDeviceRemovedReason() }.is_ok(),
+            "device removed while executing overlapping ray-tracing builds"
+        );
+        assert!(
+            REDIRECTED_BUILDS.load(Ordering::Relaxed) > redirects_before,
+            "second build was not redirected to parallel scratch"
+        );
+        if crate::enabled_by_default("MORFIN_RT_BATCH_COPIES") {
+            assert!(
+                PAIRED_COPIES.load(Ordering::Relaxed) > paired_before,
+                "paired triangle copy dispatch did not run"
+            );
+        }
     }
 }
