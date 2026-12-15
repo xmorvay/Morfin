@@ -409,6 +409,19 @@ pub fn generated_each() -> u32 {
     GENERATED_EACH.load(Relaxed)
 }
 
+/// The back-buffer budget and the layout must agree for the entire run.
+/// Keep the existing separate interface plane at 3840x2160 when requested
+/// (`MORFIN_4K_UI_PLANE=1`): the title then keeps its UI in its own plane
+/// and FSR interpolates the scene alone.
+pub fn separate_4k_ui() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("MORFIN_4K_UI_PLANE").is_ok_and(|s| s.trim() == "1"))
+}
+
+fn missing_ui_plane(size: [u32; 2], planes: usize, separate: bool) -> bool {
+    separate && size == [3840, 2160] && planes == 0
+}
+
 /// The generator that generates now.
 pub fn running() -> Option<Generator> {
     Generator::BOTH
@@ -2062,6 +2075,18 @@ pub(crate) fn present(
             );
         }
     }
+    // FSR receives only the scene. If the title omitted the expected
+    // interface plane at 4K with the separate UI plane requested, present its
+    // own frame and reset interpolation history.
+    if missing_ui_plane(size, over.len(), separate_4k_ui()) {
+        static ONCE: AtomicBool = AtomicBool::new(false);
+        if !ONCE.swap(true, Relaxed) {
+            tracing::warn!(
+                "FSR 4K: missing UI plane, skipping interpolation for this frame (reported once)"
+            );
+        }
+        return aside(p, &STEPPED_ASIDE);
+    }
     let failed = &FAILED[generator.index()];
     let proxy_viewport = if amd_path && size != window {
         crate::planes::fit_viewport(window, size)
@@ -3030,8 +3055,16 @@ pub(crate) fn report(frames: f64) {
 mod tests {
     use super::{
         Arc, AtomicBool, COPY_SLOTS, CopySlot, continuous_interval, copy_slot, dlss_status,
-        recent_presents,
+        missing_ui_plane, recent_presents,
     };
+
+    #[test]
+    fn only_protected_4k_frames_require_an_interface_plane() {
+        assert!(missing_ui_plane([3840, 2160], 0, true));
+        assert!(!missing_ui_plane([3840, 2160], 1, true));
+        assert!(!missing_ui_plane([3840, 2160], 0, false));
+        assert!(!missing_ui_plane([2560, 1440], 0, true));
+    }
 
     #[test]
     fn guide_copy_brackets_queue_specific_srvs_on_the_recording_list() {

@@ -1163,15 +1163,26 @@ unsafe fn ui_layout(block: *mut u8, first: bool) {
                 f(run.0, run.1);
             }
         }
-        match *run {
-            (0, _) | (_, 0) => {}
-            (3840, 2160) => write(block, 0x638, Kind::Bool, 0.0),
-            _ => {
+        match ui_overlay(*run, morfin_gpu::dlssfg::separate_4k_ui()) {
+            None => {}
+            Some(false) => write(block, 0x638, Kind::Bool, 0.0),
+            Some(true) => {
                 write(block, 0x638, Kind::Bool, 1.0);
                 write(block, 0x63C, Kind::U32, 3840.0);
                 write(block, 0x640, Kind::U32, 2160.0);
             }
         }
+    }
+}
+
+/// Whether the title's UI plane is on for this run's output: off at zero
+/// size, off at 4K unless `MORFIN_4K_UI_PLANE=1` keeps it separate, on at
+/// every other output (at 3840x2160).
+fn ui_overlay(output: (u32, u32), separate_4k_ui: bool) -> Option<bool> {
+    match output {
+        (0, _) | (_, 0) => None,
+        (3840, 2160) => Some(separate_4k_ui),
+        _ => Some(true),
     }
 }
 
@@ -1314,6 +1325,15 @@ fn thread() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ui_overlay_keeps_the_4k_plane_only_when_requested() {
+        assert_eq!(ui_overlay((0, 0), false), None);
+        assert_eq!(ui_overlay((3840, 2160), false), Some(false));
+        assert_eq!(ui_overlay((3840, 2160), true), Some(true));
+        assert_eq!(ui_overlay((1920, 1080), false), Some(true));
+        assert_eq!(ui_overlay((2560, 1440), true), Some(true));
+    }
 
     #[test]
     fn distant_detail_is_bounded_and_preserves_default_and_disabled_values() {
