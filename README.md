@@ -136,7 +136,7 @@ Press **F10** to adjust the [default 1080p profile](keyboard/settings-example.in
 
 ## Graphics profiles
 
-**Morvay AMD** starts at 1080p with FSR Quality and FSR frame generation (2×). **Morvay** uses DLSS Quality on supported NVIDIA cards. Check the active upscaler in the runtime log before comparing frame rates.
+**Flu** is the AMD profile: 1080p with FSR Quality and FSR frame generation (2×). **Morvay** uses DLSS Quality on supported NVIDIA cards. The launcher picks **Flu** for AMD and **Morvay** for NVIDIA on first setup; a manually saved profile is kept. Check the active upscaler in the runtime log before comparing frame rates.
 
 **Morvay Ultra** extends scenery detail. Scenery + grass requests Medium trees on Series S and High distant stand-ins. With the default texture setting, filtered samplers compensate for upscaling without adding a second negative mip bias. Set Draw distance to Game default to remove these overrides.
 

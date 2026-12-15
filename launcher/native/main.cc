@@ -7,6 +7,7 @@
 #include "imgui.h"
 #include "imgui_impl_win32.h"
 #include "imgui_impl_dx12.h"
+#include "profiles.hh"
 #include <d3d12.h>
 #include <dxgi1_5.h>
 #include <tchar.h>
@@ -724,6 +725,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR args, int) {
     SetCurrentProcessExplicitAppUserModelID(L"Xmorvay.Morfin.Desktop");
     int result = 1;
     try {
+        if (check && (morfin::profileForVendor(0x1002) != "Flu" ||
+                      morfin::profileForVendor(0x10DE) != "Morvay" ||
+                      morfin::profileForVendor(0x8086) != "Morvay" ||
+                      morfin::profileForVendor(0) != "Morvay"))
+            throw std::runtime_error("GPU profile mapping failed");
         result = run(check, !wcscmp(args, L"--play"));
     } catch (const std::exception& e) {
         if (!check)

@@ -4,6 +4,8 @@
 #include "presence.hh"
 #include <tlhelp32.h>
 #include <future>
+#include <algorithm>
+#include <vector>
 #include <dxgi1_5.h>
 #include <cstdio>
 using namespace std;
@@ -291,47 +293,68 @@ static bool systemFile(const wchar_t* name) {
     return fs::is_regular_file(fs::path(dir) / name, ec);
 }
 
-// Diagnostics only: name the primary hardware adapter and report whether the
-// AMD D3D12 user-mode driver is installed beside the system DLLs.
-string gpuDiagnostics() {
-    static const string summary = [] {
-        IDXGIFactory1* factory = nullptr;
-        if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))) || !factory)
-            return string("GPU unavailable");
-        string result = "GPU unavailable";
-        for (UINT i = 0;; i++) {
-            IDXGIAdapter1* adapter = nullptr;
-            if (factory->EnumAdapters1(i, &adapter) == DXGI_ERROR_NOT_FOUND)
-                break;
-            if (!adapter)
-                continue;
-            DXGI_ADAPTER_DESC1 desc{};
-            const bool selected =
-                SUCCEEDED(adapter->GetDesc1(&desc)) && !(desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE);
-            if (selected) {
-                wstring name(desc.Description);
-                while (!name.empty() && (name.back() == L' ' || name.back() == L'\0'))
-                    name.pop_back();
-                const char* vendor = desc.VendorId == 0x1002   ? "AMD"
-                                     : desc.VendorId == 0x10DE ? "NVIDIA"
-                                     : desc.VendorId == 0x8086 ? "Intel"
-                                                               : "Other";
-                char ids[64];
-                snprintf(ids, sizeof(ids), " (%s %04X:%04X)", vendor, desc.VendorId,
-                         desc.DeviceId);
-                result = utf(fs::path(name)) + ids;
-                if (desc.VendorId == 0x1002)
-                    result += systemFile(L"amdxx64.dll") ? " | AMD driver DLL present"
-                                                         : " | AMD driver DLL missing";
-            }
+// Pick the same high-performance hardware adapter the runtime prefers: skip
+// software adapters and prefer the GPU with the largest dedicated memory.
+static GpuInfo detectGpu() {
+    GpuInfo info;
+    info.summary = "GPU unavailable";
+    IDXGIFactory1* factory = nullptr;
+    if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))) || !factory)
+        return info;
+    vector<pair<IDXGIAdapter1*, DXGI_ADAPTER_DESC1>> adapters;
+    for (UINT i = 0;; i++) {
+        IDXGIAdapter1* adapter = nullptr;
+        if (factory->EnumAdapters1(i, &adapter) == DXGI_ERROR_NOT_FOUND)
+            break;
+        if (!adapter)
+            continue;
+        DXGI_ADAPTER_DESC1 desc{};
+        const bool usable =
+            SUCCEEDED(adapter->GetDesc1(&desc)) &&
+            !(desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) &&
+            (desc.VendorId != 0x1414 || desc.DeviceId != 0x8c);
+        if (usable)
+            adapters.emplace_back(adapter, desc);
+        else
             adapter->Release();
-            if (selected)
-                break;
-        }
-        factory->Release();
-        return result;
-    }();
-    return summary;
+    }
+    factory->Release();
+    if (!adapters.empty()) {
+        stable_sort(adapters.begin(), adapters.end(),
+                    [](const auto& a, const auto& b) {
+                        return a.second.DedicatedVideoMemory > b.second.DedicatedVideoMemory;
+                    });
+        const auto& [adapter, desc] = adapters.front();
+        (void)adapter;
+        wstring name(desc.Description);
+        while (!name.empty() && (name.back() == L' ' || name.back() == L'\0'))
+            name.pop_back();
+        const char* vendor = desc.VendorId == 0x1002   ? "AMD"
+                             : desc.VendorId == 0x10DE ? "NVIDIA"
+                             : desc.VendorId == 0x8086 ? "Intel"
+                                                       : "Other";
+        char ids[64];
+        snprintf(ids, sizeof(ids), " (%s %04X:%04X)", vendor, desc.VendorId, desc.DeviceId);
+        info.name = utf(fs::path(name));
+        info.vendor_id = desc.VendorId;
+        info.device_id = desc.DeviceId;
+        info.summary = info.name + ids;
+        if (desc.VendorId == 0x1002)
+            info.summary += systemFile(L"amdxx64.dll") ? " | AMD driver DLL present"
+                                                       : " | AMD driver DLL missing";
+    }
+    for (auto& [adapter, desc] : adapters)
+        adapter->Release();
+    return info;
+}
+
+const GpuInfo& gpuInfo() {
+    static const GpuInfo info = detectGpu();
+    return info;
+}
+
+string gpuDiagnostics() {
+    return gpuInfo().summary;
 }
 
 void setupRuntime() {

@@ -1,5 +1,7 @@
 #include "profiles.hh"
+#include "runtime.hh"
 #include <windows.h>
+#include <algorithm>
 #include <fstream>
 #include <map>
 using namespace std;
@@ -85,6 +87,19 @@ void save() {
     writeFileSafe(config / "launcher-config.json", systemConfig.dump(2) + "\n");
     dirty = false;
     status = "Profile saved";
+}
+
+string profileForVendor(uint32_t vendor_id) {
+    return vendor_id == 0x1002 ? "Flu" : "Morvay";
+}
+
+static string autoProfile() {
+    const auto wanted = profileForVendor(gpuInfo().vendor_id);
+    if (find(names.begin(), names.end(), wanted) != names.end())
+        return wanted;
+    if (find(names.begin(), names.end(), "Morvay") != names.end())
+        return "Morvay";
+    return names.empty() ? "Morvay" : names.front();
 }
 
 void selectProfile(const string& name) {
@@ -212,7 +227,7 @@ void loadProfiles() {
         fs::create_directories(root / "radios");
         for (auto [name, path] : vector<pair<string, fs::path>>{
                  {"Morvay.json", fileFor("Morvay")},
-                 {"Morvay AMD.json", fileFor("Morvay AMD")},
+                 {"Flu.json", fileFor("Flu")},
                  {"bindings.ini", config / "bindings.ini"},
                  {"settings.ini", settings()},
                  {"launcher-config.json", config / "launcher-config.json"}})
@@ -227,7 +242,14 @@ void loadProfiles() {
         if (entry.path().extension() == ".json")
             names.push_back(utf(entry.path().stem()));
     sort(names.begin(), names.end());
-    selectProfile(systemConfig.value("profile", "Morvay"));
+    auto selected = systemConfig.value("profile", "auto");
+    if (selected.empty() || selected == "auto")
+        selected = autoProfile();
+    else if (selected == "Morvay AMD")
+        selected = "Flu";
+    if (find(names.begin(), names.end(), selected) == names.end())
+        selected = autoProfile();
+    selectProfile(selected);
 }
 
 void duplicateProfile() {
@@ -252,7 +274,10 @@ void duplicateProfile() {
 void reloadProfile() {
     selectProfile(active);
     systemConfig = readJson(config / "launcher-config.json");
-    dirty = active != systemConfig.value("profile", "Morvay");
+    auto configured = systemConfig.value("profile", "auto");
+    if (configured == "Morvay AMD")
+        configured = "Flu";
+    dirty = !(configured.empty() || configured == "auto" || configured == active);
     status = "Settings reloaded";
 }
 } // namespace morfin

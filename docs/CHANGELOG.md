@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Added the Morvay AMD preset, FSR frame generation and Radeon shader fixes.
+- Added the Flu (AMD) preset, FSR frame generation and Radeon shader fixes; the launcher auto-selects Flu on AMD and Morvay on NVIDIA unless a profile was saved.
 - Recover incomplete texture chains on a full read and reuse spare upload buffers for up to a minute.
 - Preserve the Series S tree setting and validate bundled profiles before installation.
 - Rotate missing texture checks so a busy area cannot block later textures indefinitely.
