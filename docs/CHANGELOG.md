@@ -5,6 +5,9 @@
 - Added the Morvay AMD preset, FSR frame generation and Radeon shader fixes.
 - Recover incomplete texture chains on a full read and reuse spare upload buffers for up to a minute.
 - Preserve the Series S tree setting and validate bundled profiles before installation.
+- Rotate missing texture checks so a busy area cannot block later textures indefinitely.
+- Distribute texture reads across up to four workers and scale the default file staging budget with system memory.
+- Refresh persistent descriptors after direct writes and reuse the DLSS presentation queue.
 
 ## 0.8.2 - Morfin for Windows (2026-12-15)
 
