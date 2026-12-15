@@ -207,6 +207,25 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_FSR_PATH",
     "MORFIN_XESS_PATH",
     "MORFIN_LATEWARP_PATH",
+    // CPU scheduling, audio, streaming and promoted-stage cache knobs.
+    "MORFIN_DISABLE_ECOQOS",
+    "MORFIN_PROMOTED_STAGE_CACHE",
+    "MORFIN_TEXEVENT_THREADS",
+    "MORFIN_XMA_SIMD",
+    "MORFIN_SUBRENDER_LPT",
+    "MORFIN_SUBRENDER_FAST_POP",
+    "MORFIN_SUBRENDER_A2_FIRST",
+    "MORFIN_SUBRENDER_BOOST_PRIORITY",
+    "MORFIN_LPT_HOIST_DEP",
+    "MORFIN_LPT_DYNAMIC_POP",
+    "MORFIN_LIGHTING_SPLIT",
+    "MORFIN_LIGHTING_SPLIT_3WAY",
+    "MORFIN_LIGHTING_SPLIT_4WAY",
+    "MORFIN_LIGHTING_3WAY_SYNC",
+    "MORFIN_LIGHTING_BOOST",
+    "MORFIN_LIGHTING_PROF",
+    "MORFIN_P11_SPLIT",
+    "MORFIN_RT_PHASE_BOOST",
 ];
 /// Nor do those with these prefixes.
 const RUNTIME_ONLY_PREFIXES: [&str; 3] = ["MORFIN_PRELOAD_", "MORFIN_LOG_", "MORFIN_FRAME_WARP"];
@@ -478,16 +497,16 @@ pub(crate) fn flush() -> Option<io::Result<usize>> {
 
 fn flush_loaded(loaded: &Loaded) -> Option<io::Result<usize>> {
     let _one = FLUSHING.lock().unwrap_or_else(|e| e.into_inner());
-    let entries: Vec<([u8; 16], [u8; 16])> = {
+    let (count, mut bytes) = {
         let mut state = state(loaded);
         if !state.dirty {
             return None;
         }
         state.dirty = false;
-        state.entries.iter().map(|(k, v)| (*k, *v)).collect()
+        let entries = state.entries.iter().map(|(k, v)| (*k, *v));
+        (entries.len(), snapshot(&loaded.identity, entries))
     };
-    let count = entries.len();
-    let bytes = encode(&loaded.identity, entries);
+    finish_snapshot(&mut bytes);
     match write_whole(&loaded.path, &bytes) {
         Ok(()) => {
             loaded.trimmed.call_once(|| trim_manifests(&loaded.path));
@@ -535,19 +554,32 @@ fn decode(bytes: &[u8], identity: &[u8; IDENTITY]) -> Option<Entries> {
     Some(entries)
 }
 
-/// The file of `entries` (in sorted order, so that one content is one file).
-fn encode(identity: &[u8; IDENTITY], mut entries: Vec<([u8; 16], [u8; 16])>) -> Vec<u8> {
-    entries.sort_unstable();
-    let mut bytes = Vec::with_capacity(HEADER + entries.len() * RECORD + blake3::OUT_LEN);
-    bytes.extend_from_slice(MAGIC);
-    bytes.extend_from_slice(identity);
-    for (key, name) in entries {
-        bytes.extend_from_slice(&key);
-        bytes.extend_from_slice(&name);
+/// Copy the records directly into the file buffer while holding the state lock.
+/// Allocate the digest space now so we can finish the snapshot in place.
+fn snapshot(
+    identity: &[u8; IDENTITY],
+    entries: impl ExactSizeIterator<Item = ([u8; 16], [u8; 16])>,
+) -> Vec<u8> {
+    let end = HEADER + entries.len() * RECORD;
+    let mut bytes = vec![0; end + blake3::OUT_LEN];
+    bytes[..MAGIC.len()].copy_from_slice(MAGIC);
+    bytes[MAGIC.len()..HEADER].copy_from_slice(identity);
+    let (records, _) = bytes[HEADER..end].as_chunks_mut::<RECORD>();
+    for (record, (key, name)) in records.iter_mut().zip(entries) {
+        record[..16].copy_from_slice(&key);
+        record[16..].copy_from_slice(&name);
     }
-    let digest = blake3::hash(&bytes);
-    bytes.extend_from_slice(digest.as_bytes());
     bytes
+}
+
+/// Sort and hash after releasing the state lock. Reading each unique key
+/// as big-endian preserves the v2 byte order without comparing blob names.
+fn finish_snapshot(bytes: &mut [u8]) {
+    let (body, digest) = bytes.split_at_mut(bytes.len() - blake3::OUT_LEN);
+    let (records, tail) = body[HEADER..].as_chunks_mut::<RECORD>();
+    debug_assert!(tail.is_empty());
+    records.sort_unstable_by_key(|record| u128::from_be_bytes(*record.first_chunk().unwrap()));
+    digest.copy_from_slice(blake3::hash(body).as_bytes());
 }
 
 /// Writes `bytes` to a temporary name beside `path`, renamed over it when
@@ -863,6 +895,28 @@ fn blob_env(vars: impl Iterator<Item = (OsString, OsString)>) -> Vec<(Vec<u8>, V
 mod tests {
     use super::*;
 
+    fn encode(identity: &[u8; IDENTITY], entries: Vec<([u8; 16], [u8; 16])>) -> Vec<u8> {
+        let mut bytes = snapshot(identity, entries.into_iter());
+        finish_snapshot(&mut bytes);
+        bytes
+    }
+
+    #[test]
+    fn checkpoint_sorts_by_the_full_key_and_preserves_key_name_pairs() {
+        let identity = [7; IDENTITY];
+        let entries = (0..513u32).rev().map(|n| {
+            let key = u128::from(n);
+            (key.to_be_bytes(), (!key).to_be_bytes())
+        });
+        let mut bytes = snapshot(&identity, entries);
+        finish_snapshot(&mut bytes);
+        let decoded = decode(&bytes, &identity).unwrap();
+        assert_eq!(decoded.len(), 513);
+        for key in 0..513u128 {
+            assert_eq!(decoded[&key.to_be_bytes()], (!key).to_be_bytes());
+        }
+    }
+
     fn parts() -> Parts {
         Parts {
             dir: b"F:/cache/pipelines/blobs".to_vec(),
@@ -1084,6 +1138,24 @@ mod tests {
             "MORFIN_COALESCE_LIST_BARRIERS",
             "MORFIN_STRIPED_SWEEP",
             "MORFIN_UPLOAD_TAILS",
+            "MORFIN_DISABLE_ECOQOS",
+            "MORFIN_PROMOTED_STAGE_CACHE",
+            "MORFIN_TEXEVENT_THREADS",
+            "MORFIN_XMA_SIMD",
+            "MORFIN_SUBRENDER_LPT",
+            "MORFIN_SUBRENDER_FAST_POP",
+            "MORFIN_SUBRENDER_A2_FIRST",
+            "MORFIN_SUBRENDER_BOOST_PRIORITY",
+            "MORFIN_LPT_HOIST_DEP",
+            "MORFIN_LPT_DYNAMIC_POP",
+            "MORFIN_LIGHTING_SPLIT",
+            "MORFIN_LIGHTING_SPLIT_3WAY",
+            "MORFIN_LIGHTING_SPLIT_4WAY",
+            "MORFIN_LIGHTING_3WAY_SYNC",
+            "MORFIN_LIGHTING_BOOST",
+            "MORFIN_LIGHTING_PROF",
+            "MORFIN_P11_SPLIT",
+            "MORFIN_RT_PHASE_BOOST",
         ] {
             let entries = with(key).unwrap_or_else(|| panic!("{key} invalidated the manifest"));
             assert_eq!(entries.get(&name(1)), Some(&name(2)));
@@ -1102,6 +1174,7 @@ mod tests {
             "MORFIN_CAPTUREX",
             "MORFIN_REPLAY_UNKNOWN",
             "MORFIN_TABLE_REPLAY_UNKNOWN",
+            "MORFIN_FSR_PATH_EXTRA",
             "MORFIN_MIXER_CADENCE_UNKNOWN",
             "MORFIN_PIPELINE_RECOVERY_UNKNOWN",
             "MORFIN_FRAME_RATE_UNKNOWN",

@@ -781,7 +781,7 @@ pub(crate) struct State {
     kept_unk: Vec<KeptUnk>,
     /// `(refresh_key, indirect_epoch, stage::seq)` for which `cbv_gpu_cache` holds
     /// resolved 256-byte-aligned GPU VAs for promoted static table CBVs.
-    cbv_cache_key: ((u64, u64), u64, u64),
+    cbv_cache_key: (u64, u64, u64, u64),
     cbv_gpu_cache: crate::host::FastMap<(u64, u32), u64>,
     /// `(refresh_key, indirect_epoch, stage::seq, objects_emptied)` for which
     /// `srv_gpu_cache` holds resolved 16-byte-aligned `(gpu_va, bias)` pairs for
@@ -807,7 +807,7 @@ pub(crate) struct State {
     table_srv_cache_key: (u64, u64, u64, u64, u64),
     /// Per-list cache of dynamic `HostHeap` `(slot, bias)` descriptors for non-staged
     /// Tier-3 table SRVs keyed by `(heap_key, record_i, record_gen, encoded_shape)`.
-    table_srv_slot_cache: crate::host::FastMap<(usize, u32, u32, u8), (u32, u32)>,
+    table_srv_slot_cache: crate::host::FastMap<(usize, u32, u32, u8), PromotedTableSlot>,
     /// Lazy per-list shape-matched null SRV/UAV slots keyed by `(heap_key, encoded_shape)`.
     null_shape_slots: crate::host::FastMap<(usize, u8), u32>,
     /// Per-list cache of the bundles of promoted table views made: the
@@ -819,6 +819,10 @@ pub(crate) struct State {
     bundle_slots: SingleSlots,
     /// A bundle's source slots, while it is bound.
     bundle_scratch: Vec<u32>,
+    /// Bounded 2-way per-list cache of resolved read-only promoted stage bindings
+    /// (`promoted_srvs`, `promoted_table_srvs`, `promoted_bundle`, `promoted_cbvs`),
+    /// invalidated in O(1) on any epoch, write, texture-readiness, heap, or reset change.
+    promoted_stage_cache: PromotedStageCache,
 }
 
 /// Free-threaded D3D12 `IUnknown` hold buffered on `State` until list close/cut.
@@ -1739,7 +1743,7 @@ impl State {
         self.byte_views.clear();
         self.own_cache_list = 0;
         self.own_table_cache.clear();
-        self.cbv_cache_key = ((0, 0), 0, 0);
+        self.cbv_cache_key = Default::default();
         self.cbv_gpu_cache.clear();
         self.srv_cache_key = (0, 0, 0, 0);
         self.srv_gpu_cache.clear();
@@ -1753,6 +1757,7 @@ impl State {
         self.null_shape_slots.clear();
         self.bundle_cache.clear();
         self.bundle_slots = SingleSlots::default();
+        self.promoted_stage_cache.invalidate();
         self.last_list_view = (0, 0, 0);
         self.place_slab.clear();
         self.tables_gone = true;
@@ -3612,8 +3617,342 @@ fn root_srv_at(
     true
 }
 
+struct PromotedTableSlot {
+    slot: u32,
+    bias: u32,
+    /// A texture write expires readiness, leaving the descriptor and any
+    /// bundle that copied it intact. Other steady lifetimes are in the key.
+    steady: Option<Steady>,
+    texture_writes: u64,
+}
+
+impl PromotedTableSlot {
+    fn buffer(slot: u32, bias: u32) -> Self {
+        Self {
+            slot,
+            bias,
+            steady: Some(Steady::Read),
+            texture_writes: 0,
+        }
+    }
+
+    fn reuse(
+        &mut self,
+        kind: ResourceType,
+        already_readable: bool,
+        texture_writes: u64,
+        make_readable: impl FnOnce() -> Lookup<Steady>,
+    ) -> Result<(u32, u32), UploadUnavailable> {
+        // UAV writes are declared at every bind, even for a steady view.
+        let ready = match self.steady {
+            None => false,
+            Some(Steady::Texture) => self.texture_writes == texture_writes,
+            Some(_) => true,
+        };
+        if !already_readable && (kind == ResourceType::Uav || !ready) {
+            self.steady = make_readable()?;
+            self.texture_writes = texture_writes;
+        }
+        Ok((self.slot, self.bias))
+    }
+}
+
+const PROMOTED_STAGE_SETS: usize = 32;
+const PROMOTED_STAGE_WAYS: usize = 2;
+const PROMOTED_STAGE_MAX_TABLES: usize = 4;
+const PROMOTED_STAGE_MAX_ARGS: usize = 24;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct PromotedStageEpoch {
+    list_id: u64,
+    refresh_epoch: u64,
+    indirect_epoch: u64,
+    stage_seq: u64,
+    stage_moved: u64,
+    texture_writes: u64,
+    objects_emptied: u64,
+    live_serial: u64,
+    heap_key: usize,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct PromotedTableSnapshot {
+    slot: u8,
+    persistent: bool,
+    persistent_idx: u32,
+    table_addr: u64,
+    /// Persistent tables have individual write epochs. Transient fills advance the cache generation.
+    version: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct PromotedStageArg {
+    value: u64,
+    param: u32,
+    kind: Arg,
+}
+
+impl Default for PromotedStageArg {
+    fn default() -> Self {
+        Self {
+            value: 0,
+            param: 0,
+            kind: Arg::Srv,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct PromotedStageEntry {
+    generation: u32,
+    promoted_srv_shifts: u32,
+    stage_ptr: usize,
+    pso_raw: usize,
+    compute: bool,
+    table_count: u8,
+    srv_table_len: u8,
+    total_len: u8,
+    tables: [PromotedTableSnapshot; PROMOTED_STAGE_MAX_TABLES],
+    args: [PromotedStageArg; PROMOTED_STAGE_MAX_ARGS],
+}
+
+impl Default for PromotedStageEntry {
+    fn default() -> Self {
+        Self {
+            generation: 0,
+            promoted_srv_shifts: 0,
+            stage_ptr: 0,
+            pso_raw: 0,
+            compute: false,
+            table_count: 0,
+            srv_table_len: 0,
+            total_len: 0,
+            tables: [PromotedTableSnapshot::default(); PROMOTED_STAGE_MAX_TABLES],
+            args: [PromotedStageArg::default(); PROMOTED_STAGE_MAX_ARGS],
+        }
+    }
+}
+
+impl PromotedStageEntry {
+    #[inline]
+    fn matches_tables(&self, roots: &[Root], table_slots: &[SlotTable]) -> bool {
+        for snap in &self.tables[..usize::from(self.table_count)] {
+            let Some(now) = snapshot_table_slot(roots, table_slots, snap.slot) else {
+                return false;
+            };
+            if now != *snap {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+#[derive(Default)]
+struct PromotedStageCache {
+    epoch: PromotedStageEpoch,
+    generation: u32,
+    sets: Option<Box<[[PromotedStageEntry; PROMOTED_STAGE_WAYS]; PROMOTED_STAGE_SETS]>>,
+}
+
+#[inline]
+fn promoted_stage_set(stage_ptr: usize) -> usize {
+    const _: () = assert!(PROMOTED_STAGE_SETS.is_power_of_two());
+    ((stage_ptr as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        >> (64 - PROMOTED_STAGE_SETS.trailing_zeros())) as usize
+}
+
+#[inline]
+fn snapshot_table_slot(
+    roots: &[Root],
+    table_slots: &[SlotTable],
+    slot: u8,
+) -> Option<PromotedTableSnapshot> {
+    let idx = usize::from(slot);
+    let &Root::Table(table_addr) = roots.get(idx)? else {
+        return None;
+    };
+    let st = table_slots.get(idx)?;
+    if st.table != table_addr {
+        return None;
+    }
+    match st.described {
+        Described::Transient(_) => Some(PromotedTableSnapshot {
+            slot,
+            persistent: false,
+            persistent_idx: 0,
+            table_addr,
+            version: 0,
+        }),
+        Described::Persistent(i) => Some(PromotedTableSnapshot {
+            slot,
+            persistent: true,
+            persistent_idx: i,
+            table_addr,
+            version: crate::tablefill::writes(i),
+        }),
+        Described::None => None,
+    }
+}
+
+fn collect_promoted_table_slots(
+    stage: &crate::pipeline::host::Stage,
+    roots: &[Root],
+    table_slots: &[SlotTable],
+) -> Option<([PromotedTableSnapshot; PROMOTED_STAGE_MAX_TABLES], u8)> {
+    let mut out = [PromotedTableSnapshot::default(); PROMOTED_STAGE_MAX_TABLES];
+    let mut count = 0usize;
+    let mut add = |slot: u8| -> bool {
+        for snap in &out[..count] {
+            if snap.slot == slot {
+                return true;
+            }
+        }
+        if count >= PROMOTED_STAGE_MAX_TABLES {
+            return false;
+        }
+        let Some(snap) = snapshot_table_slot(roots, table_slots, slot) else {
+            return false;
+        };
+        out[count] = snap;
+        count += 1;
+        true
+    };
+    for &(_, table_slot, _, _, _) in &stage.promoted_srvs {
+        if !add(table_slot) {
+            return None;
+        }
+    }
+    for &(_, table_slot, _, _, _) in &stage.promoted_table_srvs {
+        if !add(table_slot) {
+            return None;
+        }
+    }
+    if let Some(bundle) = &stage.promoted_bundle {
+        for &(_, _, table_slot, _, _) in &bundle.entries {
+            if !add(table_slot) {
+                return None;
+            }
+        }
+    }
+    for &(table_slot, _, _) in &stage.promoted_cbvs {
+        if !add(table_slot) {
+            return None;
+        }
+    }
+    Some((out, count as u8))
+}
+
+fn persistent_tables_unchanged(tables: &[PromotedTableSnapshot]) -> bool {
+    tables.iter().all(|snap| {
+        !snap.persistent || crate::tablefill::writes(snap.persistent_idx) == snap.version
+    })
+}
+
+impl PromotedStageCache {
+    /// Resolving even one earlier stage (or this stage's standing tables)
+    /// can replace a staged view. Sample immediately before lookup.
+    #[inline]
+    fn begin_stage(&mut self, mut epoch: PromotedStageEpoch) -> PromotedStageEpoch {
+        epoch.stage_moved = crate::descriptor::stage::moved();
+        self.sync_epoch(epoch);
+        epoch
+    }
+
+    #[inline]
+    fn sync_epoch(&mut self, epoch: PromotedStageEpoch) {
+        if self.epoch != epoch || self.generation == 0 {
+            self.epoch = epoch;
+            self.bump_generation();
+        }
+    }
+
+    #[inline]
+    fn invalidate(&mut self) {
+        self.epoch = PromotedStageEpoch::default();
+        self.bump_generation();
+    }
+
+    #[inline]
+    fn bump_generation(&mut self) {
+        self.generation = self.generation.wrapping_add(1);
+        if self.generation == 0 {
+            self.generation = 1;
+            if let Some(sets) = self.sets.as_mut() {
+                for set in sets.iter_mut() {
+                    for way in set.iter_mut() {
+                        way.generation = 0;
+                    }
+                }
+            }
+        }
+    }
+
+    #[inline]
+    fn lookup(
+        &mut self,
+        stage_ptr: usize,
+        pso_raw: usize,
+        compute: bool,
+        roots: &[Root],
+        table_slots: &[SlotTable],
+    ) -> Option<(usize, usize)> {
+        let sets = self.sets.as_mut()?;
+        let set_idx = promoted_stage_set(stage_ptr);
+        let ways = &mut sets[set_idx];
+        let generation = self.generation;
+        for way_idx in 0..PROMOTED_STAGE_WAYS {
+            let entry = &ways[way_idx];
+            if entry.generation == generation
+                && entry.stage_ptr == stage_ptr
+                && entry.pso_raw == pso_raw
+                && entry.compute == compute
+                && entry.matches_tables(roots, table_slots)
+            {
+                if way_idx != 0 {
+                    ways.swap(0, way_idx);
+                }
+                return Some((set_idx, 0));
+            }
+        }
+        None
+    }
+
+    #[inline]
+    fn entry(&self, set_idx: usize, way_idx: usize) -> &PromotedStageEntry {
+        &self.sets.as_ref().expect("lookup hit guarantees sets")[set_idx][way_idx]
+    }
+
+    fn insert(&mut self, mut entry: PromotedStageEntry) {
+        entry.generation = self.generation;
+        let sets = self.sets.get_or_insert_with(|| {
+            Box::new([[PromotedStageEntry::default(); PROMOTED_STAGE_WAYS]; PROMOTED_STAGE_SETS])
+        });
+        let set_idx = promoted_stage_set(entry.stage_ptr);
+        let ways = &mut sets[set_idx];
+        if ways[0].generation == entry.generation
+            && ways[0].stage_ptr == entry.stage_ptr
+            && ways[0].pso_raw == entry.pso_raw
+            && ways[0].compute == entry.compute
+            && ways[0].table_count == entry.table_count
+            && ways[0].tables[..usize::from(entry.table_count)]
+                == entry.tables[..usize::from(entry.table_count)]
+        {
+            ways[0] = entry;
+            return;
+        }
+        ways[1] = ways[0];
+        ways[0] = entry;
+    }
+}
+
+fn promoted_stage_cache_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| opt_flag("MORFIN_PROMOTED_STAGE_CACHE"))
+}
+
 /// A kind of root argument a bind sends a host list ([`Sent`]).
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 enum Arg {
     Srv = 1,
@@ -4074,6 +4413,7 @@ impl State {
             bundle_cache,
             bundle_slots,
             bundle_scratch,
+            promoted_stage_cache,
         } = self;
         for &(heap, first, n) in dynamic.iter() {
             crate::descriptor::release_dynamic(heap, first, n);
@@ -4159,7 +4499,7 @@ impl State {
         kept_ptrs.clear();
         noted_pipelines.clear();
         kept_unk.reuse();
-        *cbv_cache_key = ((0, 0), 0, 0);
+        *cbv_cache_key = Default::default();
         cbv_gpu_cache.clear();
         *srv_cache_key = (0, 0, 0, 0);
         srv_gpu_cache.clear();
@@ -4174,6 +4514,7 @@ impl State {
         bundle_cache.clear();
         *bundle_slots = SingleSlots::default();
         bundle_scratch.clear();
+        promoted_stage_cache.invalidate();
     }
 
     /// Flushes buffered COM holds into `list`'s deferred holds under one lock
@@ -4526,6 +4867,9 @@ impl State {
             // redundant set_table calls without an intervening draw or after
             // an intervening persistent/unfilled bind at the same root slot.
             at.built.prior |= at.built.made;
+            // A ring refill can overwrite a table still bound through any
+            // other slot, including the other graphics/compute root set.
+            self.promoted_stage_cache.bump_generation();
             (at.table, at.described, at.built.made) = (handle, Described::Transient(layout), false);
         } else if at.table != handle || at.described == Described::None {
             at.built.prior |= at.built.made;
@@ -4826,6 +5170,7 @@ impl State {
         crate::cardzones::own(list, crate::cardzones::START);
         self.part += 1;
         self.place_slab.clear();
+        self.promoted_stage_cache.invalidate();
         for block in &mut self.upload_blocks {
             block.copy = None;
         }
@@ -5069,11 +5414,14 @@ impl State {
         Some(p)
     }
 
-    /// Brings the host list up to date for a non-indexed draw or mesh dispatch.
-    fn prepare_for(&mut self, list: &HostList, mesh: bool) -> bool {
-        let Some(p) = Self::direct_pipeline(self.pipeline as This, mesh) else {
-            return false;
-        };
+    /// Brings the host list up to date for a non-indexed draw or mesh dispatch,
+    /// returning the resolved pipeline's rectangle mode to avoid a second lookup.
+    fn prepare_for(
+        &mut self,
+        list: &HostList,
+        mesh: bool,
+    ) -> Option<crate::pipeline::host::RectMode> {
+        let p = Self::direct_pipeline(self.pipeline as This, mesh)?;
         self.prepare_with(
             list,
             p,
@@ -5081,6 +5429,7 @@ impl State {
             #[cfg(feature = "diagnostics")]
             PrepPath::Direct,
         )
+        .then_some(p.rects)
     }
 
     /// Binds a pipeline the caller has already resolved and checked for the
@@ -5407,15 +5756,20 @@ impl State {
             // The title may release the pipeline before it submits the list.
             self.keep_unk(list, self.host_pipeline, p.pso_unk.as_ref());
         }
-        // Hoist per-draw invariant view-heap and live-serial setup once across
-        // all stages (VS/MS + PS) instead of repeating it 2–3× per draw.
-        let list_ctx = if p.stages.iter().any(|s| {
-            s.plan.lists
-                || !s.promoted_table_srvs.is_empty()
+        // Hoist per-draw invariant view-heap, live-serial, and epoch setup once
+        // across all stages (VS/MS + PS) instead of repeating it 2–3× per draw.
+        let (mut any_lists, mut any_promoted_srvs, mut any_promoted_views, mut any_promoted_cbvs) =
+            (false, false, false, false);
+        for s in &p.stages {
+            any_lists |= s.plan.lists;
+            any_promoted_srvs |= !s.promoted_srvs.is_empty();
+            any_promoted_views |= !s.promoted_table_srvs.is_empty()
                 || s.promoted_bundle.is_some()
                 || !s.promoted_table_uavs.is_empty()
-                || s.promoted_uav_bundle.is_some()
-        }) {
+                || s.promoted_uav_bundle.is_some();
+            any_promoted_cbvs |= !s.promoted_cbvs.is_empty();
+        }
+        let list_ctx = if any_lists || any_promoted_views {
             match self.heaps[0] {
                 0 => None,
                 h => {
@@ -5445,6 +5799,30 @@ impl State {
         } else {
             None
         };
+        let hoisted_epochs =
+            if any_lists || any_promoted_srvs || any_promoted_views || any_promoted_cbvs {
+                let refresh_key = list.refresh_key();
+                let indirect_epoch = list.indirect_epoch();
+                let stage_seq = crate::descriptor::stage::seq();
+                self.seen.refreshes_now(list);
+                self.seen.textures_now(list);
+                self.seen.objects_now();
+                if any_promoted_srvs {
+                    self.prepare_srv_cache(refresh_key, indirect_epoch, stage_seq);
+                }
+                if any_promoted_cbvs || any_promoted_srvs {
+                    self.prepare_cbv_cache(refresh_key, indirect_epoch, stage_seq);
+                }
+                Some((refresh_key, indirect_epoch, stage_seq))
+            } else {
+                None
+            };
+        #[cfg(feature = "diagnostics")]
+        let promoted_cache_on = promoted_stage_cache_enabled() && !crate::shows::stale_any();
+        #[cfg(not(feature = "diagnostics"))]
+        let promoted_cache_on = promoted_stage_cache_enabled();
+        let pso_raw = p.pso.as_raw() as usize;
+        let mut writes_buffers = false;
         for stage in &p.stages {
             let t = stage.translated();
             let plan = &stage.plan;
@@ -5504,6 +5882,7 @@ impl State {
             // What the shader stores through root views and raw addresses is
             // copied back into title memory afterwards.
             let writes = t.stores;
+            writes_buffers |= writes;
             // Title memory by address: what the shader finds it by.
             let memory = if plan.memory {
                 // A shader that stores only through its views declares no copy of title memory
@@ -5521,73 +5900,223 @@ impl State {
             } else {
                 None
             };
-            let mut promoted_srv_shifts = 0u32;
-            if !stage.promoted_srvs.is_empty() {
-                self.seen.objects_now();
-                let key = (
-                    list.id(),
-                    list.refresh_key().1,
-                    crate::descriptor::stage::seq(),
-                    self.seen.objects_emptied,
-                );
-                if self.srv_cache_key != key {
-                    self.srv_cache_key = key;
-                    self.srv_gpu_cache.clear();
-                    self.fed_srv_pad_cache.clear();
-                }
-                let pad_key = (key.0, key.1, list.indirect_epoch(), key.2, key.3);
-                if self.srv_pad_gpu_key != pad_key {
-                    self.srv_pad_gpu_key = pad_key;
-                    self.srv_pad_gpu_cache.clear();
-                    self.fed_pad_gpu_cache.clear();
-                }
-                for &(srv_idx, table_slot, entry, max_bytes, param) in &stage.promoted_srvs {
-                    let Ok((gpu, bias)) =
-                        self.promoted_srv_gpu(list, compute, table_slot, entry, max_bytes)
-                    else {
-                        self.scratch.made = made;
-                        return false;
-                    };
-                    promoted_srv_shifts |= ((bias >> 2) & 3) << (2 * u32::from(srv_idx));
-                    // SAFETY: an open list; `gpu` is 16-byte aligned in live memory
-                    // with at least `max_bytes` valid bytes (or zero-padded tail).
-                    unsafe { self.sent.set(list, compute, param, Arg::Srv, gpu) };
-                }
-            }
-            if writes && !compute {
-                list.bump_indirect_epoch();
-            }
-            if !stage.promoted_table_srvs.is_empty()
+            let has_promoted_views = !stage.promoted_table_srvs.is_empty()
                 || stage.promoted_bundle.is_some()
                 || !stage.promoted_table_uavs.is_empty()
-                || stage.promoted_uav_bundle.is_some()
+                || stage.promoted_uav_bundle.is_some();
+            let promoted_read_only =
+                stage.promoted_table_uavs.is_empty() && stage.promoted_uav_bundle.is_none();
+            let promoted_total_args = stage.promoted_srvs.len()
+                + stage.promoted_table_srvs.len()
+                + usize::from(stage.promoted_bundle.is_some())
+                + stage.promoted_cbvs.len();
+            let stage_cache_eligible = promoted_cache_on
+                && promoted_read_only
+                && promoted_total_args > 0
+                && promoted_total_args <= PROMOTED_STAGE_MAX_ARGS
+                && (!has_promoted_views || list_ctx.is_some());
+            let stage_ptr = std::ptr::from_ref(stage) as usize;
+            let mut promoted_srv_shifts = 0u32;
+            let mut cached_promoted_slot: Option<(usize, usize)> = None;
+            let mut pending_cache: Option<(
+                PromotedStageEpoch,
+                [PromotedTableSnapshot; PROMOTED_STAGE_MAX_TABLES],
+                u8,
+                [PromotedStageArg; PROMOTED_STAGE_MAX_ARGS],
+                u8,
+                u8,
+                bool,
+            )> = None;
+            if stage_cache_eligible
+                && let Some((refresh_key, indirect_epoch, stage_seq)) = hoisted_epochs
             {
-                let Some((heap, host, heap_key, staged_here, _, _)) = list_ctx else {
-                    self.scratch.made = made;
-                    once!(
-                        "draw: dropped, a stage binds promoted table SRVs without a bound view heap"
-                    );
-                    return false;
+                let texture_writes = list.texture_writes();
+                let epoch = self.promoted_stage_cache.begin_stage(PromotedStageEpoch {
+                    list_id: refresh_key.0,
+                    refresh_epoch: refresh_key.1,
+                    indirect_epoch,
+                    stage_seq,
+                    texture_writes,
+                    objects_emptied: self.seen.objects_emptied,
+                    live_serial: list_ctx.map_or(0, |c| c.5),
+                    heap_key: list_ctx.map_or(self.heaps[0], |c| c.2),
+                    ..Default::default()
+                });
+                let roots = if compute {
+                    &self.compute
+                } else {
+                    &self.graphics
                 };
-                self.seen.refreshes_now(list);
-                self.seen.textures_now(list);
-                self.seen.objects_now();
-                let key = (
-                    list.id(),
-                    list.refresh_key().1,
-                    crate::descriptor::stage::seq(),
-                    self.seen.objects_emptied,
-                    crate::descriptor::stage::moved(),
-                );
-                if self.table_srv_cache_key != key {
-                    self.table_srv_cache_key = key;
-                    self.table_srv_slot_cache.clear();
-                }
-                for &(shift_idx, table_slot, entry, encoded_shape, param) in
-                    &stage.promoted_table_srvs
+                let table_slots = &self.table_slots[usize::from(compute)];
+                if let Some((set_idx, way_idx)) = self.promoted_stage_cache.lookup(
+                    stage_ptr,
+                    pso_raw,
+                    compute,
+                    roots,
+                    table_slots,
+                ) {
+                    let entry = self.promoted_stage_cache.entry(set_idx, way_idx);
+                    promoted_srv_shifts = entry.promoted_srv_shifts;
+                    let srv_table_len = usize::from(entry.srv_table_len);
+                    let args = entry.args;
+                    for arg in &args[..srv_table_len] {
+                        // SAFETY: cached live GPU VA / descriptor table handle validated against current epochs.
+                        unsafe { self.sent.set(list, compute, arg.param, arg.kind, arg.value) };
+                    }
+                    cached_promoted_slot = Some((set_idx, way_idx));
+                } else if let Some((tables, table_count)) =
+                    collect_promoted_table_slots(stage, roots, table_slots)
                 {
-                    let Some((handle, bias)) = self
-                        .promoted_table_view_slot(
+                    pending_cache = Some((
+                        epoch,
+                        tables,
+                        table_count,
+                        [PromotedStageArg::default(); PROMOTED_STAGE_MAX_ARGS],
+                        0,
+                        0,
+                        true,
+                    ));
+                }
+            }
+            if cached_promoted_slot.is_none() {
+                if !stage.promoted_srvs.is_empty() {
+                    for &(srv_idx, table_slot, entry, max_bytes, param) in &stage.promoted_srvs {
+                        let mut steady = true;
+                        let Ok((gpu, bias)) = self.promoted_srv_gpu(
+                            list,
+                            compute,
+                            table_slot,
+                            entry,
+                            max_bytes,
+                            &mut steady,
+                        ) else {
+                            self.scratch.made = made;
+                            return false;
+                        };
+                        promoted_srv_shifts |= ((bias >> 2) & 3) << (2 * u32::from(srv_idx));
+                        if let Some((_, _, _, args, srv_len, total_len, all_steady)) =
+                            &mut pending_cache
+                        {
+                            *all_steady &= steady;
+                            args[usize::from(*total_len)] = PromotedStageArg {
+                                value: gpu,
+                                param,
+                                kind: Arg::Srv,
+                            };
+                            *total_len += 1;
+                            *srv_len = *total_len;
+                        }
+                        // SAFETY: an open list; `gpu` is 16-byte aligned in live memory
+                        // with at least `max_bytes` valid bytes (or zero-padded tail).
+                        unsafe { self.sent.set(list, compute, param, Arg::Srv, gpu) };
+                    }
+                }
+                if has_promoted_views {
+                    let Some((heap, host, heap_key, staged_here, _, _)) = list_ctx else {
+                        self.scratch.made = made;
+                        once!(
+                            "draw: dropped, a stage binds promoted table SRVs without a bound view heap"
+                        );
+                        return false;
+                    };
+                    self.seen.textures_now(list);
+                    if let Some((refresh_key, _, stage_seq)) = hoisted_epochs {
+                        self.prepare_table_srv_cache(
+                            refresh_key,
+                            stage_seq,
+                            crate::descriptor::stage::moved(),
+                        );
+                    }
+                    for &(shift_idx, table_slot, entry, encoded_shape, param) in
+                        &stage.promoted_table_srvs
+                    {
+                        let mut steady = true;
+                        let Some((handle, bias)) = self
+                            .promoted_table_view_slot(
+                                list,
+                                host,
+                                heap,
+                                heap_key,
+                                staged_here,
+                                compute,
+                                table_slot,
+                                entry,
+                                encoded_shape,
+                                ResourceType::Srv,
+                                &mut steady,
+                            )
+                            .map(|(slot, bias)| (host.gpu_handle(slot), bias))
+                        else {
+                            self.scratch.made = made;
+                            once!(
+                                "draw: dropped, no free dynamic descriptor slot for promoted table SRV"
+                            );
+                            return false;
+                        };
+                        if shift_idx != 0xFF {
+                            promoted_srv_shifts |= ((bias >> 2) & 3) << (2 * u32::from(shift_idx));
+                        }
+                        if let Some((_, _, _, args, srv_len, total_len, all_steady)) =
+                            &mut pending_cache
+                        {
+                            *all_steady &= steady;
+                            args[usize::from(*total_len)] = PromotedStageArg {
+                                value: handle.ptr,
+                                param,
+                                kind: Arg::Table,
+                            };
+                            *total_len += 1;
+                            *srv_len = *total_len;
+                        }
+                        // SAFETY: an open list; `handle` points into the bound shader-visible
+                        // view heap at a shape-verified live (or null) SRV descriptor.
+                        unsafe { self.sent.set(list, compute, param, Arg::Table, handle.ptr) };
+                    }
+                    if let Some(bundle) = &stage.promoted_bundle {
+                        let mut steady = true;
+                        let Some(first) = self.promoted_bundle_slot(
+                            list,
+                            host,
+                            heap,
+                            heap_key,
+                            staged_here,
+                            compute,
+                            bundle,
+                            ResourceType::Srv,
+                            &mut promoted_srv_shifts,
+                            &mut steady,
+                        ) else {
+                            self.scratch.made = made;
+                            once!(
+                                "draw: dropped, no free dynamic descriptor slots for a bundle of promoted table SRVs"
+                            );
+                            return false;
+                        };
+                        let handle_ptr = host.gpu_handle(first).ptr;
+                        if let Some((_, _, _, args, srv_len, total_len, all_steady)) =
+                            &mut pending_cache
+                        {
+                            *all_steady &= steady;
+                            args[usize::from(*total_len)] = PromotedStageArg {
+                                value: handle_ptr,
+                                param: bundle.param,
+                                kind: Arg::Table,
+                            };
+                            *total_len += 1;
+                            *srv_len = *total_len;
+                        }
+                        // SAFETY: an open list; `bundle.count` consecutive slots of the
+                        // bound view heap, each a shape-verified live (or null) SRV.
+                        unsafe {
+                            self.sent
+                                .set(list, compute, bundle.param, Arg::Table, handle_ptr)
+                        };
+                    }
+                    for &(shift_idx, table_slot, entry, encoded_shape, param) in
+                        &stage.promoted_table_uavs
+                    {
+                        let mut unused_steady = false;
+                        let Some((slot, bias)) = self.promoted_table_view_slot(
                             list,
                             host,
                             heap,
@@ -5597,115 +6126,64 @@ impl State {
                             table_slot,
                             entry,
                             encoded_shape,
-                            ResourceType::Srv,
-                        )
-                        .map(|(slot, bias)| (host.gpu_handle(slot), bias))
-                    else {
-                        self.scratch.made = made;
-                        once!(
-                            "draw: dropped, no free dynamic descriptor slot for promoted table SRV"
-                        );
-                        return false;
-                    };
-                    if shift_idx != 0xFF {
-                        promoted_srv_shifts |= ((bias >> 2) & 3) << (2 * u32::from(shift_idx));
+                            ResourceType::Uav,
+                            &mut unused_steady,
+                        ) else {
+                            self.scratch.made = made;
+                            once!(
+                                "draw: dropped, no free dynamic descriptor slot for promoted table UAV"
+                            );
+                            return false;
+                        };
+                        if shift_idx != 0xFF {
+                            promoted_srv_shifts |= ((bias >> 2) & 3) << (2 * u32::from(shift_idx));
+                        }
+                        inc_promoted_more(UAV_BOUND, 1);
+                        // SAFETY: an open list; a slot of the bound view heap that holds
+                        // a UAV of the shader's dimension, or a null one.
+                        unsafe {
+                            self.sent.set(
+                                list,
+                                compute,
+                                param,
+                                Arg::Table,
+                                host.gpu_handle(slot).ptr,
+                            )
+                        };
                     }
-                    // SAFETY: an open list; `handle` points into the bound shader-visible
-                    // view heap at a shape-verified live (or null) SRV descriptor.
-                    unsafe { self.sent.set(list, compute, param, Arg::Table, handle.ptr) };
-                }
-                if let Some(bundle) = &stage.promoted_bundle {
-                    let Some(first) = self.promoted_bundle_slot(
-                        list,
-                        host,
-                        heap,
-                        heap_key,
-                        staged_here,
-                        compute,
-                        bundle,
-                        ResourceType::Srv,
-                        &mut promoted_srv_shifts,
-                    ) else {
-                        self.scratch.made = made;
-                        once!(
-                            "draw: dropped, no free dynamic descriptor slots for a bundle of promoted table SRVs"
-                        );
-                        return false;
-                    };
-                    // SAFETY: an open list; `bundle.count` consecutive slots of the
-                    // bound view heap, each a shape-verified live (or null) SRV.
-                    unsafe {
-                        self.sent.set(
+                    if let Some(uav_bundle) = &stage.promoted_uav_bundle {
+                        let mut unused_steady = false;
+                        let Some(first) = self.promoted_bundle_slot(
                             list,
+                            host,
+                            heap,
+                            heap_key,
+                            staged_here,
                             compute,
-                            bundle.param,
-                            Arg::Table,
-                            host.gpu_handle(first).ptr,
-                        )
-                    };
-                }
-                for &(shift_idx, table_slot, entry, encoded_shape, param) in
-                    &stage.promoted_table_uavs
-                {
-                    let Some((slot, bias)) = self.promoted_table_view_slot(
-                        list,
-                        host,
-                        heap,
-                        heap_key,
-                        staged_here,
-                        compute,
-                        table_slot,
-                        entry,
-                        encoded_shape,
-                        ResourceType::Uav,
-                    ) else {
-                        self.scratch.made = made;
-                        once!(
-                            "draw: dropped, no free dynamic descriptor slot for promoted table UAV"
-                        );
-                        return false;
-                    };
-                    if shift_idx != 0xFF {
-                        promoted_srv_shifts |= ((bias >> 2) & 3) << (2 * u32::from(shift_idx));
+                            uav_bundle,
+                            ResourceType::Uav,
+                            &mut promoted_srv_shifts,
+                            &mut unused_steady,
+                        ) else {
+                            self.scratch.made = made;
+                            once!(
+                                "draw: dropped, no free dynamic descriptor slots for a bundle of promoted table UAVs"
+                            );
+                            return false;
+                        };
+                        inc_promoted_more(UAV_BOUND, uav_bundle.entries.len() as u64);
+                        // SAFETY: an open list; `uav_bundle.count` consecutive slots of the
+                        // bound view heap, each a shape-verified live (or null) UAV.
+                        unsafe {
+                            self.sent.set(
+                                list,
+                                compute,
+                                uav_bundle.param,
+                                Arg::Table,
+                                host.gpu_handle(first).ptr,
+                            )
+                        };
                     }
-                    inc_promoted_more(UAV_BOUND, 1);
-                    // SAFETY: an open list; a slot of the bound view heap that holds
-                    // a UAV of the shader's dimension, or a null one.
-                    unsafe {
-                        self.sent
-                            .set(list, compute, param, Arg::Table, host.gpu_handle(slot).ptr)
-                    };
-                }
-                if let Some(uav_bundle) = &stage.promoted_uav_bundle {
-                    let Some(first) = self.promoted_bundle_slot(
-                        list,
-                        host,
-                        heap,
-                        heap_key,
-                        staged_here,
-                        compute,
-                        uav_bundle,
-                        ResourceType::Uav,
-                        &mut promoted_srv_shifts,
-                    ) else {
-                        self.scratch.made = made;
-                        once!(
-                            "draw: dropped, no free dynamic descriptor slots for a bundle of promoted table UAVs"
-                        );
-                        return false;
-                    };
-                    inc_promoted_more(UAV_BOUND, uav_bundle.entries.len() as u64);
-                    // SAFETY: an open list; `uav_bundle.count` consecutive slots of the
-                    // bound view heap, each a shape-verified live (or null) UAV.
-                    unsafe {
-                        self.sent.set(
-                            list,
-                            compute,
-                            uav_bundle.param,
-                            Arg::Table,
-                            host.gpu_handle(first).ptr,
-                        )
-                    };
                 }
             }
             // The promoted sampler tables: the bound host sampler heap from
@@ -5901,22 +6379,63 @@ impl State {
                 }
             }
             if !stage.promoted_cbvs.is_empty() {
-                let key = (
-                    list.refresh_key(),
-                    list.indirect_epoch(),
-                    crate::descriptor::stage::seq(),
-                );
-                if self.cbv_cache_key != key {
-                    self.cbv_cache_key = key;
-                    self.cbv_gpu_cache.clear();
+                if let Some((set_idx, way_idx)) = cached_promoted_slot {
+                    let entry = self.promoted_stage_cache.entry(set_idx, way_idx);
+                    let start = usize::from(entry.srv_table_len);
+                    let end = usize::from(entry.total_len);
+                    let args = entry.args;
+                    for arg in &args[start..end] {
+                        // SAFETY: cached 256-byte aligned CBV VA validated against current epochs.
+                        unsafe { self.sent.set(list, compute, arg.param, arg.kind, arg.value) };
+                    }
+                } else {
+                    for &(table_slot, entry, param) in &stage.promoted_cbvs {
+                        let mut steady = true;
+                        let gpu = match self.promoted_cbv_gpu_tracked(
+                            list,
+                            compute,
+                            table_slot,
+                            entry,
+                            &mut steady,
+                        ) {
+                            Ok(gpu) => gpu,
+                            Err(_) => return false,
+                        };
+                        if let Some((_, _, _, args, _, total_len, all_steady)) = &mut pending_cache
+                        {
+                            *all_steady &= steady;
+                            args[usize::from(*total_len)] = PromotedStageArg {
+                                value: gpu,
+                                param,
+                                kind: Arg::Cbv,
+                            };
+                            *total_len += 1;
+                        }
+                        // SAFETY: an open list; the GPU VA is 256-byte aligned in live memory.
+                        unsafe { self.sent.set(list, compute, param, Arg::Cbv, gpu) };
+                    }
                 }
-                for &(table_slot, entry, param) in &stage.promoted_cbvs {
-                    let Ok(gpu) = self.promoted_cbv_gpu(list, compute, table_slot, entry) else {
-                        return false;
-                    };
-                    // SAFETY: an open list; the GPU VA is 256-byte aligned in live memory.
-                    unsafe { self.sent.set(list, compute, param, Arg::Cbv, gpu) };
-                }
+            }
+            if let Some((epoch, tables, table_count, args, srv_table_len, total_len, all_steady)) =
+                pending_cache
+                && all_steady
+                && list.texture_writes() == epoch.texture_writes
+                && crate::descriptor::stage::moved() == epoch.stage_moved
+                && persistent_tables_unchanged(&tables[..usize::from(table_count)])
+            {
+                self.promoted_stage_cache.sync_epoch(epoch);
+                self.promoted_stage_cache.insert(PromotedStageEntry {
+                    generation: 0,
+                    promoted_srv_shifts,
+                    stage_ptr,
+                    pso_raw,
+                    compute,
+                    table_count,
+                    srv_table_len,
+                    total_len,
+                    tables,
+                    args,
+                });
             }
             for &(slot, param) in &stage.root_uavs {
                 if crate::rt::is_positions_slot(slot) {
@@ -5974,6 +6493,12 @@ impl State {
                 #[cfg(feature = "diagnostics")]
                 crate::nullviews::root_made(stage.shader.stage, &stage.shader.hash);
             }
+        }
+        // Every stage binds snapshots from before this draw's writes. Only
+        // advance after the last CBV/SRV lookup, so none survive into the
+        // next draw. Dispatch advances its epoch when recorded.
+        if writes_buffers && !compute {
+            list.bump_indirect_epoch();
         }
         #[cfg(feature = "diagnostics")]
         if CAST_USE.with_borrow(|c| c.both) {
@@ -7758,7 +8283,7 @@ impl State {
         };
         #[cfg(feature = "diagnostics")]
         self.trace("mesh", x, 0);
-        let ran = self.prepare_for(list, true);
+        let ran = self.prepare_for(list, true).is_some();
         if ran {
             #[cfg(feature = "diagnostics")]
             list.note_op(|| self.op_text(format!("mesh {x}"), false));
@@ -8112,14 +8637,74 @@ impl State {
         }
     }
 
+    fn prepare_srv_cache(&mut self, refresh: (u64, u64), indirect_epoch: u64, seq: u64) {
+        let key = (refresh.0, refresh.1, seq, self.seen.objects_emptied);
+        if self.srv_cache_key != key {
+            self.srv_cache_key = key;
+            self.srv_gpu_cache.clear();
+            self.fed_srv_pad_cache.clear();
+        }
+        let pad_key = (key.0, key.1, indirect_epoch, key.2, key.3);
+        if self.srv_pad_gpu_key != pad_key {
+            self.srv_pad_gpu_key = pad_key;
+            self.srv_pad_gpu_cache.clear();
+            self.fed_pad_gpu_cache.clear();
+        }
+    }
+
+    fn prepare_table_srv_cache(&mut self, refresh: (u64, u64), seq: u64, moved: u64) {
+        let key = (refresh.0, refresh.1, seq, self.seen.objects_emptied, moved);
+        if self.table_srv_cache_key != key {
+            self.table_srv_cache_key = key;
+            self.table_srv_slot_cache.clear();
+        }
+    }
+
+    /// Both table CBVs and SRVs backed by constant records can reuse the
+    /// same scratch copy only until a command may have written its source.
+    fn prepare_cbv_cache(&mut self, refresh: (u64, u64), indirect_epoch: u64, seq: u64) {
+        trait CbvKey: PartialEq + Copy {
+            fn parts(refresh: (u64, u64), indirect_epoch: u64, seq: u64) -> Self;
+        }
+        impl CbvKey for ((u64, u64), u64, u64) {
+            fn parts(refresh: (u64, u64), indirect_epoch: u64, seq: u64) -> Self {
+                (refresh, indirect_epoch, seq)
+            }
+        }
+        impl CbvKey for (u64, u64, u64, u64) {
+            fn parts(refresh: (u64, u64), indirect_epoch: u64, seq: u64) -> Self {
+                (refresh.0, refresh.1, indirect_epoch, seq)
+            }
+        }
+        let key = CbvKey::parts(refresh, indirect_epoch, seq);
+        if self.cbv_cache_key != key {
+            self.cbv_cache_key = key;
+            self.cbv_gpu_cache.clear();
+        }
+    }
+
     /// Resolves a promoted static table CBV `(table_slot, entry)` to a
     /// guaranteed 256-byte-aligned GPU virtual address for `Set*RootConstantBufferView`.
+    #[cfg(test)]
+    #[allow(dead_code)]
     fn promoted_cbv_gpu(
         &mut self,
         list: &HostList,
         compute: bool,
         table_slot: u8,
         entry: u32,
+    ) -> Result<u64, UploadUnavailable> {
+        let mut steady = true;
+        self.promoted_cbv_gpu_tracked(list, compute, table_slot, entry, &mut steady)
+    }
+
+    fn promoted_cbv_gpu_tracked(
+        &mut self,
+        list: &HostList,
+        compute: bool,
+        table_slot: u8,
+        entry: u32,
+        steady_out: &mut bool,
     ) -> Result<u64, UploadUnavailable> {
         let Some(&Root::Table(table)) = self.roots_ref(compute).get(usize::from(table_slot)) else {
             return Ok(crate::shadow::zeros().unwrap_or(0));
@@ -8156,6 +8741,7 @@ impl State {
                 return Ok(gpu);
             }
             if crate::heapfeed::touches_cards_own(address, u64::from(size)) {
+                *steady_out = false;
                 return Ok(list
                     .card_constants(shadow, address, u64::from(size))
                     .unwrap_or_else(|| crate::shadow::zeros().unwrap_or(0)));
@@ -8176,7 +8762,7 @@ impl State {
             return Ok(crate::shadow::zeros().unwrap_or(0));
         }
         // Fast path 2: per-list cache for upload blocks, unwritten pieces, aligned
-        // on-card buffers (valid while refresh_epoch and stage::seq are unchanged),
+        // on-card buffers (scoped by prepare_cbv_cache),
         // and deferred CPU scratch fills.
         if let Some(&cached) = self.cbv_gpu_cache.get(&(address, size)) {
             return Ok(cached);
@@ -8235,6 +8821,8 @@ impl State {
         {
             if cacheable {
                 self.cbv_gpu_cache.insert((address, size), gpu);
+            } else {
+                *steady_out = false;
             }
             return Ok(gpu);
         }
@@ -8248,6 +8836,8 @@ impl State {
         {
             if cacheable {
                 self.cbv_gpu_cache.insert((address, size), gpu);
+            } else {
+                *steady_out = false;
             }
             return Ok(gpu);
         }
@@ -8287,6 +8877,7 @@ impl State {
         table_slot: u8,
         entry: u32,
         max_bytes: u32,
+        steady_out: &mut bool,
     ) -> Result<(u64, u32), UploadUnavailable> {
         let zeros = || {
             inc_promoted_srv(9);
@@ -8309,17 +8900,18 @@ impl State {
                     return Ok(zeros());
                 }
                 if u64::from(size) >= need {
-                    let key = (
+                    self.prepare_cbv_cache(
                         list.refresh_key(),
                         list.indirect_epoch(),
                         crate::descriptor::stage::seq(),
                     );
-                    if self.cbv_cache_key != key {
-                        self.cbv_cache_key = key;
-                        self.cbv_gpu_cache.clear();
-                    }
                     inc_promoted_srv(7);
-                    return Ok((self.promoted_cbv_gpu(list, compute, table_slot, entry)?, 0));
+                    return Ok((
+                        self.promoted_cbv_gpu_tracked(
+                            list, compute, table_slot, entry, steady_out,
+                        )?,
+                        0,
+                    ));
                 }
                 if let Some((_, _, sg, to)) = list.scratch_view(need) {
                     let copy_len = size as usize;
@@ -8331,6 +8923,7 @@ impl State {
                         copy_len,
                         crate::host::StepFrom::FillTable,
                     );
+                    *steady_out = false;
                     inc_promoted_srv(8);
                     return Ok((sg, 0));
                 }
@@ -8393,6 +8986,8 @@ impl State {
                         .unwrap_or_else(|| crate::shadow::zeros().unwrap_or(0));
                     if va != 0 {
                         self.fed_pad_gpu_cache.insert(pad_key, va);
+                    } else {
+                        *steady_out = false;
                     }
                     return Ok((va, 0));
                 }
@@ -8443,6 +9038,7 @@ impl State {
                     copy_len,
                     crate::host::StepFrom::FillUpload,
                 );
+                *steady_out = false;
                 inc_promoted_srv(4);
                 return Ok((sg, 0));
             }
@@ -8480,6 +9076,9 @@ impl State {
                     copy_len,
                     crate::host::StepFrom::FillTable,
                 );
+                if sg == 0 {
+                    *steady_out = false;
+                }
                 let ans = (sg, 0);
                 self.srv_gpu_cache.insert(cache_key, ans);
                 inc_promoted_srv(10);
@@ -8499,6 +9098,9 @@ impl State {
                 unsafe { std::ptr::write_bytes(to.add(copy_len), 0, need as usize - copy_len) };
                 let into = unsafe { std::slice::from_raw_parts_mut(to, copy_len) };
                 if crate::host::read_title(from as *const u8, into) {
+                    if sg == 0 {
+                        *steady_out = false;
+                    }
                     let ans = (sg, 0);
                     self.srv_gpu_cache.insert(cache_key, ans);
                     inc_promoted_srv(10);
@@ -8536,6 +9138,9 @@ impl State {
             let va = list
                 .card_srv_padded(&shadow, address, copy_len, need)
                 .unwrap_or_else(|| crate::shadow::zeros().unwrap_or(0));
+            if va == 0 {
+                *steady_out = false;
+            }
             let ans = (va, 0);
             if va != 0 {
                 self.srv_pad_gpu_cache.insert(cache_key, ans);
@@ -8656,6 +9261,7 @@ impl State {
         bundle: &crate::pipeline::host::BundlePlan,
         kind: ResourceType,
         shifts_out: &mut u32,
+        steady_out: &mut bool,
     ) -> Option<u32> {
         let count = usize::from(bundle.count);
         let mut slots = std::mem::take(&mut self.bundle_scratch);
@@ -8674,6 +9280,7 @@ impl State {
                 entry,
                 encoded_shape,
                 kind,
+                steady_out,
             );
             match (found, slots.get_mut(usize::from(at))) {
                 (Some((slot, bias)), Some(to)) => {
@@ -8840,6 +9447,7 @@ impl State {
         entry: u32,
         encoded_shape: u8,
         kind: ResourceType,
+        steady_out: &mut bool,
     ) -> Option<(u32, u32)> {
         use crate::descriptor::{DecodedRecord, stage};
         let uav = kind == ResourceType::Uav;
@@ -8898,6 +9506,7 @@ impl State {
                     );
                     let slot = self.single(heap_key, host)?;
                     host.raw_at(slot, &buf, off, u64::from(size));
+                    *steady_out = false;
                     inc_promoted_table_srv(3);
                     return Some((slot, 0));
                 }
@@ -8998,17 +9607,23 @@ impl State {
                     let why = taken.why();
                     #[cfg(not(feature = "diagnostics"))]
                     let why = 0u8;
-                    if n.and_then(|n| self.seen.ready(list, n, kind, texture))
-                        .is_none()
+                    let mut view_steady = n
+                        .and_then(|n| self.seen.ready(list, n, kind, texture))
+                        .is_some();
+                    if !view_steady
                         && let Some(steady) =
                             readable(list, kind, taken.view(), Some(&taken)).ok()?
                         && let Some(n) = n
                         && why == 0
                     {
                         self.seen.made_ready(list, n, steady);
+                        view_steady = true;
                     }
                     let actual = host.slot_shape(index);
                     if actual == base_shape {
+                        if !view_steady || uav {
+                            *steady_out = false;
+                        }
                         let bias = if is_raw_view {
                             u32::from(host.slot_shift(index))
                         } else {
@@ -9061,17 +9676,6 @@ impl State {
             r.generation,
             if uav { base_shape } else { encoded_shape },
         );
-        if let Some(&(slot, bias)) = self.table_srv_slot_cache.get(&slot_key) {
-            // (What is written through the view is declared at every bind.)
-            if uav
-                && !already_readable
-                && let Some(view) = &fallback_view
-            {
-                readable(list, kind, view, None).ok()?;
-            }
-            inc_promoted_table_srv(if is_raw_srv { 9 } else { 6 });
-            return Some((slot, bias));
-        }
         let Some(view) = fallback_view else {
             if uav {
                 inc_promoted_more(UAV_NO_VIEW, 1);
@@ -9080,6 +9684,18 @@ impl State {
             let slot = self.null_view_of_shape(heap_key, host, encoded_shape, kind)?;
             return Some((slot, 0));
         };
+        if let Some(cached) = self.table_srv_slot_cache.get_mut(&slot_key) {
+            let binding = cached
+                .reuse(kind, already_readable, list.texture_writes(), || {
+                    readable(list, kind, &view, None)
+                })
+                .ok()?;
+            if cached.steady.is_none() || uav {
+                *steady_out = false;
+            }
+            inc_promoted_table_srv(if is_raw_srv { 9 } else { 6 });
+            return Some(binding);
+        }
         if is_raw_srv {
             if !self.upload_blocks.is_empty()
                 && let Some((address, len)) = crate::descriptor::host::buffer_range(&view)
@@ -9098,7 +9714,8 @@ impl State {
                         offset - u64::from(bias),
                         avail + u64::from(bias),
                     );
-                    self.table_srv_slot_cache.insert(slot_key, (slot, bias));
+                    self.table_srv_slot_cache
+                        .insert(slot_key, PromotedTableSlot::buffer(slot, bias));
                     inc_promoted_table_srv(3);
                     return Some((slot, bias));
                 }
@@ -9136,7 +9753,8 @@ impl State {
                             offset - u64::from(bias),
                             refresh_len + u64::from(bias),
                         );
-                        self.table_srv_slot_cache.insert(slot_key, (slot, bias));
+                        self.table_srv_slot_cache
+                            .insert(slot_key, PromotedTableSlot::buffer(slot, bias));
                         inc_promoted_table_srv(3);
                         return Some((slot, bias));
                     }
@@ -9167,17 +9785,31 @@ impl State {
         if let Some(resource) = resource {
             self.held.push(HeldResource(resource));
         }
-        if !already_readable {
-            readable(list, kind, &view, None).ok()?;
-        }
+        // The staged path tracks its own readiness in Seen.
+        let steady = if already_readable {
+            None
+        } else {
+            readable(list, kind, &view, None).ok()?
+        };
         let actual = host.slot_shape(slot);
         if actual == base_shape {
+            if steady.is_none() || uav {
+                *steady_out = false;
+            }
             let bias = if is_raw_view {
                 u32::from(host.slot_shift(slot))
             } else {
                 0
             };
-            self.table_srv_slot_cache.insert(slot_key, (slot, bias));
+            self.table_srv_slot_cache.insert(
+                slot_key,
+                PromotedTableSlot {
+                    slot,
+                    bias,
+                    steady,
+                    texture_writes: list.texture_writes(),
+                },
+            );
             inc_promoted_table_srv(if is_raw_srv { 3 } else { 6 });
             return Some((slot, bias));
         }
@@ -9195,6 +9827,7 @@ impl State {
     /// cannot run (no view heap, a table nothing described, no scratch
     /// memory, no single slot); `made` is then as it was. `plan`: the
     /// stage's tables, as its host pipeline laid them out.
+    #[allow(clippy::too_many_arguments)]
     fn table_lists(
         &mut self,
         list: &HostList,
@@ -9294,15 +9927,11 @@ impl State {
             return None;
         };
         // The counts the lists stand under, before any record's slot is
-        // loaded: a count that moves after this is found moved at the next
-        // bind.
+        // loaded. Earlier stages can move staged slots or write texture UAVs.
         let now = {
-            let moved = crate::descriptor::stage::moved();
-            self.seen.refreshes_now(list);
             self.seen.textures_now(list);
-            self.seen.objects_now();
             Counts {
-                moved,
+                moved: crate::descriptor::stage::moved(),
                 buffers: self.seen.buffers_emptied,
                 textures: self.seen.textures_emptied,
                 objects: self.seen.objects_emptied,
@@ -11231,13 +11860,15 @@ impl State {
         if crate::hudless::wanted() {
             self.before_shown_target(list, vertices == 3 && instances == 1);
         }
-        let ready = self.prepare_for(list, false);
+        let prepared = self.prepare_for(list, false);
+        let ready = prepared.is_some();
         // Zero-GS rectangle pipelines expand counts `3 -> 6` directly into a
         // triangle list without VB expansion; GS rectangle pipelines draw the
         // title's 3 vertices as they are; others fall back to CPU VB expansion.
-        let rect_mode = self.rect_mode();
-        let cpu_rects =
-            self.topology == RECTANGLES && rect_mode == crate::pipeline::host::RectMode::None;
+        let rect_mode = prepared.unwrap_or(crate::pipeline::host::RectMode::None);
+        let cpu_rects = ready
+            && self.topology == RECTANGLES
+            && rect_mode == crate::pipeline::host::RectMode::None;
         let expand_rects = self.topology == RECTANGLES
             && rect_mode == crate::pipeline::host::RectMode::ExpandTriangles;
         let ran = ready && (!cpu_rects || self.rectangles(list, vertices, first));
@@ -11317,12 +11948,6 @@ impl State {
                 _ => "not drawn".to_owned(),
             }
         });
-    }
-
-    /// How the bound pipeline completes `RECTANGLES` (`HostPipeline::rects`).
-    fn rect_mode(&self) -> crate::pipeline::host::RectMode {
-        crate::pipeline::peek_host_pipeline(self.pipeline as This)
-            .map_or(crate::pipeline::host::RectMode::None, |p| p.rects)
     }
 
     /// Binds vertex buffers holding the rectangles of vertices `first..first
@@ -14687,5 +15312,499 @@ mod lasts_tests {
         built.lasts_mask = mask;
         assert_matches_owe(&built);
         assert!(built.owes(5));
+    }
+}
+
+#[cfg(test)]
+mod promoted_stage_cache_tests {
+    use super::*;
+
+    fn make_epoch() -> PromotedStageEpoch {
+        PromotedStageEpoch {
+            list_id: 10,
+            refresh_epoch: 1,
+            indirect_epoch: 2,
+            stage_seq: 3,
+            stage_moved: 4,
+            texture_writes: 5,
+            objects_emptied: 6,
+            live_serial: 7,
+            heap_key: 0xDEAD_BEEF,
+        }
+    }
+
+    fn make_entry(
+        state: &State,
+        stage_ptr: usize,
+        pso_raw: usize,
+        compute: bool,
+        slot: u8,
+        shifts: u32,
+        srv_val: u64,
+        cbv_val: u64,
+    ) -> PromotedStageEntry {
+        let roots = if compute {
+            &state.compute
+        } else {
+            &state.graphics
+        };
+        let table_slots = &state.table_slots[usize::from(compute)];
+        let snap = snapshot_table_slot(roots, table_slots, slot).expect("described table slot");
+        let mut tables = [PromotedTableSnapshot::default(); PROMOTED_STAGE_MAX_TABLES];
+        tables[0] = snap;
+        let mut args = [PromotedStageArg::default(); PROMOTED_STAGE_MAX_ARGS];
+        args[0] = PromotedStageArg {
+            value: srv_val,
+            param: 1,
+            kind: Arg::Srv,
+        };
+        args[1] = PromotedStageArg {
+            value: cbv_val,
+            param: 2,
+            kind: Arg::Cbv,
+        };
+        PromotedStageEntry {
+            generation: 0,
+            promoted_srv_shifts: shifts,
+            stage_ptr,
+            pso_raw,
+            compute,
+            table_count: 1,
+            srv_table_len: 1,
+            total_len: 2,
+            tables,
+            args,
+        }
+    }
+
+    #[test]
+    fn promoted_stage_cache_hit_ping_pong_and_root_invalidation() {
+        let mut state = State::default();
+        let epoch = make_epoch();
+        state.promoted_stage_cache.sync_epoch(epoch);
+
+        // Undescribed table (Described::None) must never be snapshot/cached.
+        state.set_table_noted(false, 0, 0x1000, None);
+        assert!(snapshot_table_slot(&state.graphics, &state.table_slots[0], 0).is_none());
+
+        // Transient fill A at 0x2000 -> insert & hit.
+        state.set_table_noted(false, 0, 0x2000, Some(0xAA));
+        let entry_a = make_entry(&state, 0x5000, 0x9000, false, 0, 0x3, 0xA000, 0xA100);
+        state.promoted_stage_cache.insert(entry_a);
+
+        let hit = state
+            .promoted_stage_cache
+            .lookup(
+                0x5000,
+                0x9000,
+                false,
+                &state.graphics,
+                &state.table_slots[0],
+            )
+            .expect("hit for table A");
+        let e = state.promoted_stage_cache.entry(hit.0, hit.1);
+        assert_eq!(e.promoted_srv_shifts, 0x3);
+        assert_eq!(e.args[0].value, 0xA000);
+        assert_eq!(e.args[1].value, 0xA100);
+
+        // Redundant set_table with same address and noted=None keeps the hit.
+        state.set_table_noted(false, 0, 0x2000, None);
+        assert!(
+            state
+                .promoted_stage_cache
+                .lookup(
+                    0x5000,
+                    0x9000,
+                    false,
+                    &state.graphics,
+                    &state.table_slots[0]
+                )
+                .is_some()
+        );
+
+        // A fresh fill at a new address starts a new cache generation.
+        state.set_table_noted(false, 0, 0x3000, Some(0xBB));
+        assert!(
+            state
+                .promoted_stage_cache
+                .lookup(
+                    0x5000,
+                    0x9000,
+                    false,
+                    &state.graphics,
+                    &state.table_slots[0]
+                )
+                .is_none()
+        );
+        let entry_b = make_entry(&state, 0x5000, 0x9000, false, 0, 0x1, 0xB000, 0xB100);
+        state.promoted_stage_cache.insert(entry_b);
+        assert!(
+            state
+                .promoted_stage_cache
+                .lookup(
+                    0x5000,
+                    0x9000,
+                    false,
+                    &state.graphics,
+                    &state.table_slots[0]
+                )
+                .is_some()
+        );
+
+        // Ring wrap: refilling the same address must also invalidate the binding.
+        state.set_table_noted(false, 0, 0x3000, Some(0xBB));
+        assert!(
+            state
+                .promoted_stage_cache
+                .lookup(
+                    0x5000,
+                    0x9000,
+                    false,
+                    &state.graphics,
+                    &state.table_slots[0]
+                )
+                .is_none()
+        );
+
+        // Re-insert for 0x3000, then overwrite root slot 0 with Root::View -> must miss!
+        let entry_b2 = make_entry(&state, 0x5000, 0x9000, false, 0, 0x2, 0xB200, 0xB300);
+        state.promoted_stage_cache.insert(entry_b2);
+        assert!(
+            state
+                .promoted_stage_cache
+                .lookup(
+                    0x5000,
+                    0x9000,
+                    false,
+                    &state.graphics,
+                    &state.table_slots[0]
+                )
+                .is_some()
+        );
+        state.set_view(false, 0, 0x4000, 64);
+        assert!(
+            state
+                .promoted_stage_cache
+                .lookup(
+                    0x5000,
+                    0x9000,
+                    false,
+                    &state.graphics,
+                    &state.table_slots[0]
+                )
+                .is_none()
+        );
+
+        // Different pso_raw (ABA protection on stage_ptr) or compute flag must miss.
+        state.set_table_noted(false, 0, 0x3000, Some(0xCC));
+        let entry_c = make_entry(&state, 0x5000, 0x9000, false, 0, 0, 0xC000, 0xC100);
+        state.promoted_stage_cache.insert(entry_c);
+        assert!(
+            state
+                .promoted_stage_cache
+                .lookup(
+                    0x5000,
+                    0x9001,
+                    false,
+                    &state.graphics,
+                    &state.table_slots[0]
+                )
+                .is_none()
+        );
+        assert!(
+            state
+                .promoted_stage_cache
+                .lookup(0x5000, 0x9000, true, &state.compute, &state.table_slots[1])
+                .is_none()
+        );
+    }
+
+    fn hit(state: &mut State) -> bool {
+        state
+            .promoted_stage_cache
+            .lookup(
+                0x5000,
+                0x9000,
+                false,
+                &state.graphics,
+                &state.table_slots[0],
+            )
+            .is_some()
+    }
+
+    #[test]
+    fn transient_fill_through_an_alias_invalidates_the_original_slot() {
+        let mut state = State::default();
+        state.set_table_noted(false, 0, 0x2000, Some(0xAA));
+        state.promoted_stage_cache.sync_epoch(make_epoch());
+        for compute in [false, true] {
+            state
+                .promoted_stage_cache
+                .insert(make_entry(&state, 0x5000, 0x9000, false, 0, 0, 1, 2));
+            assert!(hit(&mut state));
+            state.set_table_noted(compute, 3, 0x2000, Some(0xAA));
+            assert!(!hit(&mut state));
+        }
+    }
+
+    #[test]
+    fn stage_move_between_stages_rejects_the_previous_binding() {
+        let mut state = State::default();
+        state.set_table_noted(false, 0, 0x2000, Some(0xAA));
+        // Model an entry from just before the move without mutating the
+        // global descriptor registry shared with other tests.
+        let before = PromotedStageEpoch {
+            stage_moved: crate::descriptor::stage::moved().wrapping_sub(1),
+            ..make_epoch()
+        };
+        state.promoted_stage_cache.sync_epoch(before);
+        state
+            .promoted_stage_cache
+            .insert(make_entry(&state, 0x5000, 0x9000, false, 0, 0, 1, 2));
+        assert!(hit(&mut state));
+        let next = state.promoted_stage_cache.begin_stage(before);
+        assert_ne!(next.stage_moved, before.stage_moved);
+        assert!(!hit(&mut state));
+    }
+
+    #[test]
+    fn direct_create_cbv_invalidates_persistent_promoted_entry() {
+        // Persistent table discovery is process-wide and intentionally
+        // one-shot. Keep this synthetic registry out of all other tests.
+        const CHILD: &str = "TEST_DIRECT_CBV_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", std::thread::current().name().unwrap()])
+                .env(CHILD, "1")
+                .status()
+                .unwrap();
+            assert!(status.success());
+            return;
+        }
+        #[repr(align(32))]
+        struct Slot([u32; 8]);
+        let mut slot = Slot([0; 8]);
+        let handle = slot.0.as_mut_ptr() as u64;
+        let layout = [0u64, 1, 0]; // one slot at byte offset 8
+        let object = [layout.as_ptr() as u64, handle];
+        let array = [object.as_ptr() as usize];
+        let made = 1u8;
+        crate::tablefill::persistent_tables(
+            array.as_ptr() as usize,
+            1,
+            &raw const made as usize,
+            0,
+            8,
+        );
+        let mut state = State::default();
+        state.set_table_noted(false, 0, handle, None);
+        assert_eq!(state.table_slots[0][0].described, Described::Persistent(0));
+        crate::descriptor::create_cbv(std::ptr::null(), &[0x1000, 0, 256, 0], handle);
+        state.promoted_stage_cache.sync_epoch(make_epoch());
+        let entry = make_entry(&state, 0x5000, 0x9000, false, 0, 0, 1, 0x1000);
+        state.promoted_stage_cache.insert(entry);
+        assert!(hit(&mut state));
+        crate::descriptor::create_cbv(std::ptr::null(), &[0x2000, 0, 256, 0], handle);
+        assert!(!persistent_tables_unchanged(&entry.tables[..1]));
+        assert!(!hit(&mut state));
+    }
+
+    #[test]
+    fn promoted_stage_cache_invalidates_on_write_texture_and_all_epochs_read_write_read() {
+        let mut state = State::default();
+        state.set_table_noted(false, 0, 0x2000, Some(0xAA));
+        let base = make_epoch();
+
+        // Simulate v0.7.3 `read -> write -> read` sequence:
+        // 1) Read at indirect_epoch=2 populates cache and hits on consecutive read.
+        state.promoted_stage_cache.sync_epoch(base);
+        state.promoted_stage_cache.insert(make_entry(
+            &state, 0x5000, 0x9000, false, 0, 0, 0x1000, 0x2000,
+        ));
+        assert!(
+            state
+                .promoted_stage_cache
+                .lookup(
+                    0x5000,
+                    0x9000,
+                    false,
+                    &state.graphics,
+                    &state.table_slots[0]
+                )
+                .is_some()
+        );
+
+        // 2) Intervening GPU write / barrier / dispatch / UAV draw advances `indirect_epoch` -> MUST miss!
+        let mut after_write = base;
+        after_write.indirect_epoch += 1;
+        state.promoted_stage_cache.sync_epoch(after_write);
+        assert!(
+            state
+                .promoted_stage_cache
+                .lookup(
+                    0x5000,
+                    0x9000,
+                    false,
+                    &state.graphics,
+                    &state.table_slots[0]
+                )
+                .is_none()
+        );
+
+        // 3) Re-read after write re-populates with updated GPU VA.
+        state.promoted_stage_cache.insert(make_entry(
+            &state, 0x5000, 0x9000, false, 0, 0, 0x3000, 0x4000,
+        ));
+        let hit = state
+            .promoted_stage_cache
+            .lookup(
+                0x5000,
+                0x9000,
+                false,
+                &state.graphics,
+                &state.table_slots[0],
+            )
+            .expect("hit after re-read");
+        assert_eq!(
+            state.promoted_stage_cache.entry(hit.0, hit.1).args[0].value,
+            0x3000
+        );
+
+        // Verify EVERY single epoch component invalidates immediately.
+        let mut current = after_write;
+        let bumps: [fn(&mut PromotedStageEpoch); 8] = [
+            |e| e.texture_writes += 1,
+            |e| e.refresh_epoch += 1,
+            |e| e.stage_seq += 1,
+            |e| e.stage_moved += 1,
+            |e| e.objects_emptied += 1,
+            |e| e.live_serial += 1,
+            |e| e.heap_key += 0x100,
+            |e| e.list_id += 1,
+        ];
+        for bump in bumps {
+            bump(&mut current);
+            state.promoted_stage_cache.sync_epoch(current);
+            assert!(
+                state
+                    .promoted_stage_cache
+                    .lookup(
+                        0x5000,
+                        0x9000,
+                        false,
+                        &state.graphics,
+                        &state.table_slots[0]
+                    )
+                    .is_none()
+            );
+            state.promoted_stage_cache.insert(make_entry(
+                &state, 0x5000, 0x9000, false, 0, 0, 0x5000, 0x6000,
+            ));
+            assert!(
+                state
+                    .promoted_stage_cache
+                    .lookup(
+                        0x5000,
+                        0x9000,
+                        false,
+                        &state.graphics,
+                        &state.table_slots[0]
+                    )
+                    .is_some()
+            );
+        }
+    }
+
+    #[test]
+    fn promoted_stage_cache_invalidates_on_tables_done_clear_reset_and_gen_wrap() {
+        let mut state = State::default();
+        let epoch = make_epoch();
+        state.set_table_noted(false, 0, 0x2000, Some(0xAA));
+        state.promoted_stage_cache.sync_epoch(epoch);
+        state.promoted_stage_cache.insert(make_entry(
+            &state, 0x5000, 0x9000, false, 0, 0, 0x1000, 0x2000,
+        ));
+        assert!(
+            state
+                .promoted_stage_cache
+                .lookup(
+                    0x5000,
+                    0x9000,
+                    false,
+                    &state.graphics,
+                    &state.table_slots[0]
+                )
+                .is_some()
+        );
+
+        // `tables_done` invalidates.
+        state.tables_done();
+        assert!(
+            state
+                .promoted_stage_cache
+                .lookup(
+                    0x5000,
+                    0x9000,
+                    false,
+                    &state.graphics,
+                    &state.table_slots[0]
+                )
+                .is_none()
+        );
+
+        // Re-populate, then `reset` / `clear` invalidates.
+        state.set_table_noted(false, 0, 0x2000, Some(0xAA));
+        state.promoted_stage_cache.sync_epoch(epoch);
+        state.promoted_stage_cache.insert(make_entry(
+            &state, 0x5000, 0x9000, false, 0, 0, 0x1000, 0x2000,
+        ));
+        assert!(
+            state
+                .promoted_stage_cache
+                .lookup(
+                    0x5000,
+                    0x9000,
+                    false,
+                    &state.graphics,
+                    &state.table_slots[0]
+                )
+                .is_some()
+        );
+        state.reset(std::ptr::null());
+        assert!(
+            state
+                .promoted_stage_cache
+                .lookup(
+                    0x5000,
+                    0x9000,
+                    false,
+                    &state.graphics,
+                    &state.table_slots[0]
+                )
+                .is_none()
+        );
+
+        // Generation u32::MAX wraparound must clear stale ways so gen=1 cannot alias old entries.
+        state.set_table_noted(false, 0, 0x2000, Some(0xAA));
+        state.promoted_stage_cache.sync_epoch(epoch);
+        state.promoted_stage_cache.generation = 1;
+        state.promoted_stage_cache.insert(make_entry(
+            &state, 0x5000, 0x9000, false, 0, 0, 0x1000, 0x2000,
+        ));
+        state.promoted_stage_cache.generation = u32::MAX;
+        state.promoted_stage_cache.bump_generation();
+        assert_eq!(state.promoted_stage_cache.generation, 1);
+        assert!(
+            state
+                .promoted_stage_cache
+                .lookup(
+                    0x5000,
+                    0x9000,
+                    false,
+                    &state.graphics,
+                    &state.table_slots[0]
+                )
+                .is_none()
+        );
     }
 }
