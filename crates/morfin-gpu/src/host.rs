@@ -2906,6 +2906,8 @@ pub(crate) struct HostList {
     /// Stored as `Vec<Arc<str>>` (deduplicated lazily on slow/crash logs) to
     /// avoid `BTreeSet<String>` balancing and heap allocation on pipeline switches.
     pipelines: Mutex<Vec<std::sync::Arc<str>>>,
+    /// The hudless copy this list recorded (`crate::hudless`), taken at its submission.
+    hudless: std::sync::atomic::AtomicU64,
     /// The work its indirect executions may still do (`indirect`): a
     /// shader-writable word, zeroed when the list is submitted, and after
     /// it what the clamp notes about mesh records. In memory the CPU maps.
@@ -8827,6 +8829,7 @@ impl Host {
                 behind: OnceLock::new(),
                 leases: Mutex::new([lease, None]),
                 pipelines: Mutex::default(),
+                hudless: std::sync::atomic::AtomicU64::new(0),
                 budget: OnceLock::new(),
                 card_budget: OnceLock::new(),
                 indirect_args: Mutex::default(),
@@ -12963,6 +12966,9 @@ impl Host {
                 // leave are the textures' from here.
                 list.layouts_submitted();
                 lists.push(Some((*list.list).clone()));
+                // Frame generation's colour without the interface: a copy this list recorded
+                // before the title's interface composite is the frame's (`crate::hudless`).
+                crate::hudless::submitted(list.take_hudless());
             }
             if send_title_list
                 && can_append_prelude(unique && fold_barriers, write_mark, separate)
@@ -14255,6 +14261,7 @@ impl HostList {
         self.rt_read.store(false, Ordering::Relaxed);
         self.rt_write.store(false, Ordering::Relaxed);
         self.repeat.store(0, Ordering::Relaxed);
+        self.hudless.store(0, Ordering::Relaxed);
         if dirty & DIRTY_CARD_CONSTANTS != 0 {
             // Every submission of the list has run: return slabs to the global
             // spare pool so idle command lists pin zero `Pool::Bind` VRAM.
@@ -16000,6 +16007,22 @@ impl HostList {
     }
 
     /// Keeps `object` alive until the list is reset.
+    /// A hudless copy of the colour without the interface was recorded into the list
+    /// (`crate::hudless` `before_target_draw`): its id, taken at the submission.
+    pub(crate) fn mark_hudless(&self, id: u64) {
+        self.hudless.store(id, Ordering::Relaxed);
+    }
+
+    /// The hudless copy the list recorded, if any.
+    pub(crate) fn hudless(&self) -> u64 {
+        self.hudless.load(Ordering::Relaxed)
+    }
+
+    /// As [`HostList::hudless`], taken.
+    pub(crate) fn take_hudless(&self) -> u64 {
+        self.hudless.swap(0, Ordering::Relaxed)
+    }
+
     pub(crate) fn keep(&self, object: &impl Interface) {
         let mut deferred = self.deferred();
         // Once per list: a pipeline and its root signature are named at
@@ -17273,7 +17296,7 @@ impl Host {
 
 /// The swap chain formats a presented texture can be copied into: its own
 /// family's.
-fn swap_format(format: DXGI_FORMAT) -> Option<DXGI_FORMAT> {
+pub(crate) fn swap_format(format: DXGI_FORMAT) -> Option<DXGI_FORMAT> {
     Some(match format.0 {
         27..=32 => DXGI_FORMAT_R8G8B8A8_UNORM,
         87 | 90 | 91 => DXGI_FORMAT_B8G8R8A8_UNORM,

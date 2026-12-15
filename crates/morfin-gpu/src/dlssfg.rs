@@ -657,7 +657,10 @@ fn describe(texture: &ID3D12Resource) -> (D3D12_RESOURCE_DESC, (u64, u32, i32)) 
 }
 
 /// A texture of ours like `desc`, in `state`.
-fn texture(desc: &D3D12_RESOURCE_DESC, state: D3D12_RESOURCE_STATES) -> Option<ID3D12Resource> {
+pub(crate) fn texture(
+    desc: &D3D12_RESOURCE_DESC,
+    state: D3D12_RESOURCE_STATES,
+) -> Option<ID3D12Resource> {
     let host = crate::host::host()?;
     let heap = D3D12_HEAP_PROPERTIES {
         Type: D3D12_HEAP_TYPE_DEFAULT,
@@ -1896,6 +1899,10 @@ pub(crate) fn present(
         None => true,
     };
     let inputs = take_submitted();
+    // The colour without the title's interface when the title drew it into
+    // `shown` (`crate::hudless`). Consumed on every present so a frame that
+    // steps aside does not leave its copy for the next.
+    let hudless = crate::hudless::presented(&shown.texture);
     // Why this frame is presented as it is, if it is.
     let aside = |p: &mut Presenting, counter: &AtomicU64| {
         counter.fetch_add(1, Relaxed);
@@ -1956,6 +1963,7 @@ pub(crate) fn present(
         }
     }
     let failed = &FAILED[generator.index()];
+    let hudless = hudless.filter(|_| over.is_empty());
     let picture = (size[0], size[1], format.0);
     let wanted = Made {
         picture,
@@ -2035,6 +2043,13 @@ pub(crate) fn present(
                     .map(|g| transition(g, PICTURE_REST, D3D12_RESOURCE_STATE_UNORDERED_ACCESS))
                     .collect();
                 list.ResourceBarrier(&to_write);
+                if let Some(hudless) = &hudless {
+                    list.ResourceBarrier(&[transition(
+                        hudless,
+                        D3D12_RESOURCE_STATE_COPY_DEST,
+                        D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                    )]);
+                }
                 let [right, up, forward, position] = view.axes();
                 let frame = crate::fsrfg::Frame {
                     swap_chain,
@@ -2055,8 +2070,16 @@ pub(crate) fn present(
                     up,
                     right,
                     forward,
+                    hudless: hudless.as_ref(),
                 };
                 failure = feature.context.generate(list, &frame).err();
+                if let Some(hudless) = &hudless {
+                    list.ResourceBarrier(&[transition(
+                        hudless,
+                        D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                        D3D12_RESOURCE_STATE_COPY_DEST,
+                    )]);
+                }
                 let to_show: Vec<_> = pictures
                     .generated
                     .iter()
@@ -2076,6 +2099,7 @@ pub(crate) fn present(
         pictures.clone(),
         inputs.copies.clone(),
         feature.clone(),
+        hudless.clone(),
     )));
     // NR can release its output on the very next present. Its own fence
     // covers evaluation, while this list has a later, independent fence.

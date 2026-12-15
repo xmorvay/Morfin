@@ -45,6 +45,7 @@ mod fsrfg;
 pub mod heapfeed;
 mod heaps;
 mod hostmem;
+mod hudless;
 mod made;
 pub(crate) mod mip_bias;
 /// Streamed mip levels on the card, under handles (in the title's memory's place).
