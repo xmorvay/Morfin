@@ -640,6 +640,7 @@ static FAILED: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
 static NO_INPUTS: AtomicU64 = AtomicU64::new(0);
 static NO_CAMERA: AtomicU64 = AtomicU64::new(0);
 static STEPPED_ASIDE: AtomicU64 = AtomicU64::new(0);
+static UNSTEADY: AtomicU64 = AtomicU64::new(0);
 static RESETS: AtomicU64 = AtomicU64::new(0);
 static LATE: AtomicU64 = AtomicU64::new(0);
 static DROPPED: AtomicU64 = AtomicU64::new(0);
@@ -1344,6 +1345,8 @@ struct Presenting {
     anew: bool,
     /// The time between the title's last two presents.
     step: Duration,
+    /// The title's present cadence, which sets `interval`.
+    cadence: crate::fgcadence::Cadence,
     failures: u32,
 }
 
@@ -1386,8 +1389,17 @@ impl Presenting {
             earlier: None,
             anew: true,
             step: Duration::from_micros(33_333),
+            cadence: crate::fgcadence::Cadence::default(),
             failures: 0,
         })
+    }
+
+    /// The cadence is learned again from the title's next presents.
+    fn reset_cadence(&mut self) {
+        self.cadence = crate::fgcadence::Cadence::default();
+        self.last = None;
+        self.interval = Duration::from_micros(33_333);
+        self.step = self.interval;
     }
 
     fn reap(&mut self) -> u64 {
@@ -1761,6 +1773,7 @@ fn switch(
             p.anew = true;
             p.earlier = None;
             p.failures = 0;
+            p.reset_cadence();
         }
         None => {
             // Of frames before it was on, and maybe of one long before.
@@ -1855,6 +1868,9 @@ pub(crate) fn present(
     };
     if p.swap_chain != *swap_chain {
         p.swap_chain = swap_chain.clone();
+        p.anew = true;
+        p.earlier = None;
+        p.reset_cadence();
     }
     // What still waits is shown in the window as it was when it was made.
     p.catch_up(host);
@@ -1863,15 +1879,22 @@ pub(crate) fn present(
     p.window = (window, format);
     TITLE_FRAMES.fetch_add(1, Relaxed);
     let now = Instant::now();
-    if let Some(last) = p.last.replace(now) {
-        p.step = now.duration_since(last);
-        // Half the last step and half the one before: one long frame does
-        // not double the next frame's steps.
-        let step = p
-            .step
-            .clamp(Duration::from_millis(4), Duration::from_millis(100));
-        p.interval = (p.interval + step) / 2;
-    }
+    // The pace: the mean of the last step and the one before, never longer
+    // than the last; a stall or a hitch is not generated to
+    // ([`crate::fgcadence`]).
+    let steady = match p.last.replace(now) {
+        Some(last) => {
+            p.step = now.duration_since(last);
+            match p.cadence.observe(p.step) {
+                Some(interval) => {
+                    p.interval = crate::fgcadence::clamp_step(interval);
+                    true
+                }
+                None => false,
+            }
+        }
+        None => true,
+    };
     let inputs = take_submitted();
     // Why this frame is presented as it is, if it is.
     let aside = |p: &mut Presenting, counter: &AtomicU64| {
@@ -1882,6 +1905,18 @@ pub(crate) fn present(
     };
     if plain {
         return aside(p, &STEPPED_ASIDE);
+    }
+    if !steady {
+        static SAID: AtomicBool = AtomicBool::new(false);
+        if !SAID.swap(true, Relaxed) {
+            tracing::info!(
+                step_ms = p.step.as_secs_f64() * 1000.0,
+                paced_ms = p.interval.as_secs_f64() * 1000.0,
+                "frame generation: a stall or hitch in the title's presents; such frames are presented as they are \
+                 and the generation starts anew after (said once; counted)"
+            );
+        }
+        return aside(p, &UNSTEADY);
     }
     let Some(inputs) = inputs else {
         return aside(p, &NO_INPUTS);
@@ -1948,7 +1983,7 @@ pub(crate) fn present(
     // Why the generation failed, if it did.
     let mut failure: Option<String> = None;
     let swap_chain = p.swap_chain.as_raw();
-    let frame_ms = p.step.as_secs_f32() * 1000.0;
+    let frame_ms = crate::fgcadence::clamp_step(p.step).as_secs_f32() * 1000.0;
     let ran = p.run(host, |list| {
         if feature.is_none() {
             made = Some(make_feature(wanted).map(Arc::new));
@@ -2672,6 +2707,7 @@ pub(crate) fn before_resize() {
     p.waiting.clear();
     p.anew = true;
     p.earlier = None;
+    p.reset_cadence();
     p.wait();
 }
 

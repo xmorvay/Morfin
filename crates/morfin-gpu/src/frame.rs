@@ -86,6 +86,35 @@ static CLOCK: Mutex<FrameClock> = Mutex::new(FrameClock {
     mip_sample: None,
 });
 static FRAME: AtomicU64 = AtomicU64::new(0);
+// Adaptive pacing begins the next frame from the previous origin time when
+// its interval is close to the title's, keeping wake-up jitter off the cadence.
+static LAST_BEGIN: Mutex<Option<Instant>> = Mutex::new(None);
+
+pub(crate) fn even_pacing() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = !matches!(
+            std::env::var("MORFIN_EVEN_PACING").as_deref().map(str::trim),
+            Ok("0" | "off" | "OFF" | "false" | "FALSE")
+        );
+        if on {
+            tracing::info!(
+                "even frame pacing enabled (MORFIN_EVEN_PACING=0 disables); FSR 2x uses GPU fence timing"
+            );
+        }
+        on
+    })
+}
+
+fn paced_start(previous: Option<Instant>, interval: Duration, now: Instant) -> Instant {
+    let target = previous.map_or(now, |t| t + interval);
+    // Keep tiny wake-up errors off the next tick, but rebase on real stalls.
+    if now.saturating_duration_since(target) < Duration::from_millis(2) {
+        target
+    } else {
+        now
+    }
+}
 
 /// Remember the effective setting at boot without starting the title's clock.
 pub fn configure_fps(fps: Option<u32>) {
@@ -275,8 +304,9 @@ pub(crate) extern "system" fn wait(
     let origin = kind == ORIGIN;
     let (mut tick, mut wait) = next_tick(kind);
     let limit = Duration::from_millis(u64::from(timeout_ms));
+    let interval = clock_interval();
     // A poll: its time is up before the clock's next tick can come.
-    let poll = limit < clock_interval();
+    let poll = limit < interval;
     let _timed = crate::framewaits::call(if poll {
         crate::framewaits::Call::EventPoll
     } else {
@@ -287,7 +317,12 @@ pub(crate) extern "system" fn wait(
     // tick that passed: sleeping on to the next one cost 17 ms of every
     // 730 ms frame (one run: "2.0 frame waits sleeping 16.8 ms"). Polls (a
     // time-out shorter than a tick) answer as before.
-    if limit >= wait && tick > last(kind).load(Ordering::Relaxed) + 1 {
+    let even = origin && even_pacing() && limit >= interval;
+    if even {
+        let last = *LAST_BEGIN.lock().unwrap_or_else(|e| e.into_inner());
+        let now = Instant::now();
+        wait = paced_start(last, interval, now).saturating_duration_since(now);
+    } else if limit >= wait && tick > last(kind).load(Ordering::Relaxed) + 1 {
         tick -= 1;
         wait = Duration::ZERO;
     }
@@ -302,6 +337,10 @@ pub(crate) extern "system" fn wait(
     } else {
         sleep_then_spin(wait);
         last(kind).fetch_max(tick, Ordering::Relaxed);
+        if even {
+            let mut last = LAST_BEGIN.lock().unwrap_or_else(|e| e.into_inner());
+            *last = Some(paced_start(*last, interval, Instant::now()));
+        }
         S_OK
     };
     #[cfg(feature = "diagnostics")]
@@ -358,6 +397,19 @@ pub(crate) extern "system" fn statistics(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn even_pacing_rebases_on_stalls_but_keeps_small_wake_errors() {
+        let t = Instant::now();
+        let late = t + Duration::from_millis(30);
+        assert_eq!(paced_start(None, SIXTIETH, t), t);
+        assert_eq!(
+            paced_start(Some(t), SIXTIETH, t + Duration::from_millis(17)),
+            t + SIXTIETH
+        );
+        assert_eq!(paced_start(Some(t), SIXTIETH, late), late);
+        assert_eq!(paced_start(Some(late), SIXTIETH, late), late + SIXTIETH);
+    }
 
     #[cfg(feature = "replay")]
     #[test]

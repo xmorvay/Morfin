@@ -37,6 +37,7 @@ mod detile_gpu;
 pub mod dlss;
 pub mod dlssfg;
 pub mod ffx;
+mod fgcadence;
 pub mod framewaits;
 pub mod framewarp;
 pub mod fsr;
