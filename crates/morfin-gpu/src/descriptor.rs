@@ -1326,6 +1326,9 @@ fn write_words_in_table(handle: u64, i: u32, generation: u32, carried: Option<[u
         // SAFETY: the handle is a descriptor slot, at least 16 bytes.
         None => unsafe { (handle as *mut [u32; 3]).write_unaligned([VIEW_TAG, i, generation]) },
     }
+    // Direct creation (including CBVs) and event writes bypass copy_simple.
+    // Publish the persistent table's new epoch before releasing the stripe.
+    crate::tablefill::written(handle, 1);
 }
 
 /// A slot's record is read by threads other than the one that writes it:

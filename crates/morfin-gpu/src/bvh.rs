@@ -67,14 +67,73 @@ pub(crate) fn packed_indices(ib: u64) -> u64 {
     let (Some(d0), Some(d1)) = (read::<u32>(ib), read::<u32>(ib + 4)) else {
         return 0;
     };
-    let blocks = u64::from(d0 & 0x1FFFF);
-    let mut records = vec![0u8; (blocks * 16) as usize];
-    if !records.is_empty() && !crate::host::read_into((ib + 12) as *const u8, &mut records) {
-        // Records that cannot be read: the furthest placement is the
-        // format's furthest.
-        records.clear();
-    }
-    packed_indices_len(d0, d1, &records)
+    packed_len_read(d0, d1, |records| {
+        read_records((ib + 12) as *const u8, records)
+    })
+}
+
+/// [`packed_indices`] for header dwords `d0`, `d1`, its block records read
+/// by `read` into this thread's scratch ([`with_records_scratch`]). Records
+/// that cannot be read, whatever part of them `read` wrote before it failed,
+/// are not used: the furthest placement is then the format's furthest.
+fn packed_len_read(d0: u32, d1: u32, read: impl FnOnce(&mut [u8]) -> bool) -> u64 {
+    let len = (u64::from(d0 & 0x1FFFF) * 16) as usize;
+    with_records_scratch(len, |records| {
+        let read = len != 0 && read(records);
+        packed_indices_len(d0, d1, if read { records } else { &[] })
+    })
+}
+
+/// Retained capacity of [`RECORDS_SCRATCH`] between calls: a geometry with
+/// more block records (up to 2 MiB) borrows a larger buffer once and gives
+/// the excess back, so an outlier does not pin it on every builder thread.
+const RECORDS_SCRATCH_KEEP: usize = 256 << 10;
+
+thread_local! {
+    /// The block records of [`packed_indices`], reused across calls on
+    /// this thread (one per packed-index geometry of every build).
+    static RECORDS_SCRATCH: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Runs `f` over a `len`-byte scratch slice of this thread's
+/// [`RECORDS_SCRATCH`] (a fresh one if it is in use: a nested call), its
+/// capacity trimmed to [`RECORDS_SCRATCH_KEEP`] afterwards. The bytes are
+/// whatever the last call left: the caller overwrites them all or reads none.
+fn with_records_scratch<R>(len: usize, f: impl FnOnce(&mut [u8]) -> R) -> R {
+    RECORDS_SCRATCH.with(|cell| match cell.try_borrow_mut() {
+        Ok(mut scratch) => {
+            if scratch.len() < len {
+                scratch.resize(len, 0);
+            }
+            let out = f(&mut scratch[..len]);
+            if scratch.capacity() > RECORDS_SCRATCH_KEEP {
+                scratch.truncate(RECORDS_SCRATCH_KEEP);
+                scratch.shrink_to(RECORDS_SCRATCH_KEEP);
+            }
+            out
+        }
+        Err(_) => f(&mut vec![0u8; len]),
+    })
+}
+
+/// Reads the block records at `src` into `dst`: in place through the
+/// VEH-guarded copy first (as [`read`]), else through the kernel.
+fn read_records(src: *const u8, dst: &mut [u8]) -> bool {
+    read_records_with(src, dst, crate::safecopy::copy_known, |src, dst| {
+        crate::host::read_into(src, dst)
+    })
+}
+
+/// [`read_records`] with its two readers: `in_place` first, then `kernel`
+/// over the whole of `dst` (what a failed in-place copy wrote is overwritten
+/// or, if both fail, not used: [`packed_len_read`]).
+fn read_records_with(
+    src: *const u8,
+    dst: &mut [u8],
+    in_place: impl FnOnce(*const u8, *mut u8, usize) -> bool,
+    kernel: impl FnOnce(*const u8, &mut [u8]) -> bool,
+) -> bool {
+    in_place(src, dst.as_mut_ptr(), dst.len()) || kernel(src, dst)
 }
 
 /// [`packed_indices`]'s arithmetic, for header dwords `d0`, `d1` and the

@@ -149,6 +149,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_HIDE_PIPELINE_BANNER",
     "MORFIN_GAME_LANGUAGE",
     "MORFIN_WEATHER_FIX",
+    "MORFIN_RAIN_FIX",
     "MORFIN_VSYNC",
     "MORFIN_NO_TEARING",
     "MORFIN_PERF_OVERLAY",
@@ -201,6 +202,10 @@ const RUNTIME_ONLY: &[&str] = &[
     "MORFIN_ALIAS_OWN",
     "MORFIN_ALIAS_WHOLE",
     "MORFIN_ALIAS_SHARE_MIN",
+    // SDK discovery paths do not change the title's pipeline descriptions.
+    "MORFIN_DLSS_PATH",
+    "MORFIN_FSR_PATH",
+    "MORFIN_XESS_PATH",
     "MORFIN_LATEWARP_PATH",
 ];
 /// Nor do those with these prefixes.
