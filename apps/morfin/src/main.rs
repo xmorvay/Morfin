@@ -17,6 +17,7 @@ mod mods;
 mod music;
 mod pieces;
 mod presence;
+mod rain;
 mod run;
 mod shader;
 mod subrender;
