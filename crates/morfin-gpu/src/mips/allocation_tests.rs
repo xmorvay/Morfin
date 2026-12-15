@@ -582,3 +582,27 @@ fn queued_array_recovery_waits_for_incomplete_growth() {
         assert!(store.by_name.is_empty());
     }
 }
+
+#[test]
+fn complete_read_repairs_a_partial_source_even_at_the_expected_level() {
+    let mut store = Store::default();
+    let mut r = texture_2d();
+    let first = fresh(&mut r, (2, 7));
+    r.changes[0].done.remove(&(4, 0));
+    advance_with(&mut store, HANDLE, &mut r, |_, _, _, _, _, _| {});
+    assert!(!r.shown_whole);
+    assert!(Arc::ptr_eq(&r.shown.as_ref().unwrap().2, &first));
+
+    let replacement = fresh(&mut r, (1, 2));
+    let shape = r.changes[0].shape.clone().unwrap();
+    let bytes = shape.layout().size as usize;
+    assert_eq!(read_levels(&r, &r.changes[0], &shape, 0, bytes - 1), (1, 2));
+    let full = read_levels(&r, &r.changes[0], &shape, 0, bytes);
+    assert_eq!(full, (1, 7));
+    record_pieces(&mut r.changes[0], full, 1, (1..7).map(|l| (l, 0)).collect());
+    advance_with(&mut store, HANDLE, &mut r, |_, _, _, _, _, ops| {
+        assert!(ops.is_empty(), "must not copy any incomplete old levels");
+    });
+    assert!(r.shown_whole);
+    assert!(Arc::ptr_eq(&r.shown.as_ref().unwrap().2, &replacement));
+}

@@ -1103,7 +1103,25 @@ fn promote_pending(
                 std::mem::swap(a, b);
             }
         } else {
-            pending.sort_by_cached_key(remaining);
+            // Most submissions fit inline. Snapshot worker counters once and
+            // sort by original slot on ties without allocating a key array.
+            let mut ranked = smallvec::SmallVec::<[_; 16]>::with_capacity(pending.len());
+            for (slot, recording) in pending.iter().enumerate() {
+                ranked.push((remaining(recording), slot));
+            }
+            ranked.sort_unstable();
+            // Each destination names its source. Consume each cycle in place.
+            for start in 0..ranked.len() {
+                let mut dst = start;
+                loop {
+                    let src = std::mem::replace(&mut ranked[dst].1, dst);
+                    if src == start {
+                        break;
+                    }
+                    pending.swap(dst, src);
+                    dst = src;
+                }
+            }
         }
     }
     let mut promoted = smallvec::SmallVec::<[Arc<Recording>; 8]>::new();
@@ -2286,6 +2304,26 @@ mod scheduler_tests {
             [direct_ptr, back_ptr, std::ptr::null(), back_ptr]
         );
         assert!(submitted(&[gap]).is_empty());
+    }
+
+    #[test]
+    fn promotion_preserves_ties_across_cycles_and_spilled_batches() {
+        for size in 1..=40 {
+            let mut pending: Vec<_> = (0..size)
+                .map(|i| {
+                    let rec = job(false);
+                    rec.handed.store((i * 13 + 2) % 7, Release);
+                    rec
+                })
+                .collect();
+            let mut expected = pending.clone();
+            expected.sort_by_key(|r| std::cmp::Reverse(r.handed.load(Relaxed)));
+            let queue = Mutex::new(VecDeque::new());
+            assert!(promote_pending(&mut pending, &queue, true).is_none());
+            for (actual, want) in pending.iter().zip(expected) {
+                assert!(Arc::ptr_eq(actual, &want));
+            }
+        }
     }
 
     #[test]
