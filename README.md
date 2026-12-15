@@ -134,6 +134,12 @@ Press **F10** to adjust the [default 1080p profile](keyboard/settings-example.in
 
 <br>
 
+## Graphics profiles
+
+**Morvay AMD** starts at 1080p with FSR Quality and FSR frame generation (2×). **Morvay** uses DLSS Quality on supported NVIDIA cards. Check the active upscaler in the runtime log before comparing frame rates.
+
+**Morvay Ultra** extends scenery detail. On Series S, the launcher leaves tree quality at the game’s setting unless you override it. This keeps distant trees and nearby models on the same console profile.
+
 ## Compile
 
 **Runtime** &nbsp; Rust and Visual Studio Build Tools with the C++ workload<br>

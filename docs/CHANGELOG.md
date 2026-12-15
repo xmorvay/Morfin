@@ -1,5 +1,11 @@
 # Morfin
 
+## Unreleased
+
+- Added the Morvay AMD preset, FSR frame generation and Radeon shader fixes.
+- Recover incomplete texture chains on a full read and reuse spare upload buffers for up to a minute.
+- Preserve the Series S tree setting and validate bundled profiles before installation.
+
 ## 0.8.2 - Morfin for Windows (2026-12-15)
 
 - Direct runtime launches now prefer the launcher's keyboard layout over legacy bindings.
