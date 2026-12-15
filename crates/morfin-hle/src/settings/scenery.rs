@@ -3,7 +3,8 @@
 use super::{Opt, Ordering, QUEUED, get, parse, state};
 use std::sync::OnceLock;
 
-const FIELDS: [&str; 4] = [
+const FIELDS: [&str; 5] = [
+    "tree_quality",
     "imposter_quality",
     "lod_scale",
     "small_cull_threshold",
@@ -125,7 +126,10 @@ mod tests {
         assert!(!queue(&mut opts, "lod_scale=1.5\nframe_generation=off"));
         assert!(!queue(&mut opts, "imposter_quality=oops"));
         assert!(opts.iter().all(|o| o.queued.is_none()));
-        assert!(queue(&mut opts, "imposter_quality=high\ngrass_lod=1.5"));
+        assert!(queue(
+            &mut opts,
+            "tree_quality=medium\nimposter_quality=high\ngrass_lod=1.5"
+        ));
         let grass = opts.iter().find(|o| o.def.key == "grass_lod").unwrap();
         assert_eq!(
             grass.def.choices[grass.queued.flatten().unwrap()].value,

@@ -549,7 +549,8 @@ fn streaming_workers(base: usize, parallelism: usize, ecores: usize) -> usize {
     } else if parallelism <= 12 {
         base.min(2)
     } else {
-        base
+        // Leave room for scene recording and pipeline compilation during area loads.
+        base.min(parallelism / 2).min(8)
     }
 }
 
@@ -632,7 +633,12 @@ fn scheduler() -> Option<&'static Scheduler> {
             None => {
                 let base = dstorage_workers_for(total_ram_gib(), parallelism);
                 let primary = streaming_workers(base, parallelism, ecores);
-                (primary, burst_workers_for(base, primary, ecores))
+                let burst = if parallelism <= 12 {
+                    burst_workers_for(base, primary, ecores)
+                } else {
+                    0
+                };
+                (primary, burst)
             }
         };
         let (started, burst_started) = spawn_workers(workers, burst, |i, helper| {
@@ -1972,7 +1978,11 @@ mod queue_tests {
         assert_eq!(streaming_workers(1, 1, 0), 1);
         assert_eq!(streaming_workers(2, 2, 0), 2);
         assert_eq!(streaming_workers(12, 12, 6), 6);
-        assert_eq!(streaming_workers(12, 16, 0), 12);
+        assert_eq!(streaming_workers(12, 16, 0), 8);
+        assert_eq!(streaming_workers(12, 24, 0), 8);
+        assert_eq!(streaming_workers(12, 14, 0), 7);
+        assert_eq!(streaming_workers(4, 24, 0), 4);
+        assert_eq!(streaming_workers(12, 24, 10), 10);
         assert_eq!(dstorage_workers_for(Some(15), 16), 4);
         assert_eq!(dstorage_workers_for(Some(16), 16), 4);
         assert_eq!(dstorage_workers_for(Some(17), 16), 6);
