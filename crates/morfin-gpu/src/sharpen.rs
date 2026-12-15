@@ -25,13 +25,15 @@
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::core::Interface;
 
-use crate::barriers::{ACCESS_SHADER_RESOURCE, LAYOUT_UNORDERED_ACCESS};
+use crate::barriers::{
+    ACCESS_COPY_DEST, ACCESS_COPY_SOURCE, ACCESS_SHADER_RESOURCE, LAYOUT_UNORDERED_ACCESS,
+};
 use crate::host::HostList;
 
 #[cfg(feature = "replay")]
@@ -413,10 +415,36 @@ struct Pass {
     cpu: usize,
     gpu: u64,
     step: u32,
-    next: AtomicU32,
+    slots: ViewSlots,
     root: ID3D12RootSignature,
     pipelines: [OnceLock<Option<ID3D12PipelineState>>; 4],
     copy: Mutex<Option<ID3D12Resource>>,
+}
+
+/// Descriptor slots of the sharpener's heap, each held by a token until the
+/// list that named its views has run. A slot is handed out again only after
+/// its token is released, so recording more passes than the ring holds can
+/// never overwrite views that are still in flight.
+struct ViewSlots {
+    tokens: Mutex<Vec<Arc<()>>>,
+}
+
+impl ViewSlots {
+    fn new(count: usize) -> Self {
+        Self {
+            tokens: Mutex::new((0..count).map(|_| Arc::new(())).collect()),
+        }
+    }
+
+    fn take(&self) -> Option<(u32, Arc<()>)> {
+        let tokens = self.tokens.lock().unwrap_or_else(|e| e.into_inner());
+        let slot = tokens
+            .iter()
+            .position(|token| Arc::strong_count(token) == 1)?;
+        // The list's release of the token (after its run) before our load.
+        std::sync::atomic::fence(std::sync::atomic::Ordering::Acquire);
+        Some(((slot * 2) as u32, tokens[slot].clone()))
+    }
 }
 
 // SAFETY: D3D12 objects are free-threaded.
@@ -494,7 +522,7 @@ impl Pass {
                 gpu: views.GetGPUDescriptorHandleForHeapStart().ptr,
                 step: device.GetDescriptorHandleIncrementSize(kind),
                 views,
-                next: AtomicU32::new(0),
+                slots: ViewSlots::new((VIEWS / 2) as usize),
                 root,
                 pipelines: [
                     OnceLock::new(),
@@ -577,6 +605,13 @@ impl Pass {
         mode: Mode,
         hdr: bool,
     ) -> Option<ID3D12Resource> {
+        if desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D
+            || desc.DepthOrArraySize != 1
+            || desc.SampleDesc.Count != 1
+        {
+            give_up(format!("the output is no plain 2D texture ({desc:?})"));
+            return None;
+        }
         let mut copy = self.copy.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(c) = copy.as_ref() {
             // SAFETY: a live resource.
@@ -584,13 +619,6 @@ impl Pass {
             if (d.Width, d.Height, d.Format) == (desc.Width, desc.Height, desc.Format) {
                 return Some(c.clone());
             }
-        }
-        if desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D
-            || desc.DepthOrArraySize != 1
-            || desc.SampleDesc.Count != 1
-        {
-            give_up(format!("the output is no plain 2D texture ({desc:?})"));
-            return None;
         }
         if !usable(device, desc.Format) {
             give_up(format!(
@@ -709,22 +737,37 @@ pub(crate) fn record_from(
     strength: f32,
     mode: Mode,
 ) {
-    if GIVEN_UP.get().is_some() {
-        return;
-    }
     // SAFETY: the host texture of the title's output, alive through this call.
     let Some(output) = (unsafe { ID3D12Resource::from_raw_borrowed(&output) }) else {
         return;
     };
+    if GIVEN_UP.get().is_some() {
+        copy_unsharpened(list, state, src, &output);
+        return;
+    }
     let Some(host) = crate::host::host() else {
+        copy_unsharpened(list, state, src, &output);
         return;
     };
     let Some(pass) = pass(&host.device) else {
+        copy_unsharpened(list, state, src, &output);
         return;
     };
     let Some(pipeline) = pass.pipeline(&host.device, mode, hdr) else {
+        copy_unsharpened(list, state, src, &output);
         return;
     };
+    let Some((slot, token)) = pass.slots.take() else {
+        static SAID: AtomicBool = AtomicBool::new(false);
+        if !SAID.swap(true, Relaxed) {
+            tracing::warn!(
+                "sharpening: every descriptor slot is still in flight; presenting DLSS's picture unsharpened (said once)"
+            );
+        }
+        copy_unsharpened(list, state, src, &output);
+        return;
+    };
+    list.hold(Box::new(token));
     // SAFETY: a live resource.
     let desc = unsafe { output.GetDesc() };
     let (width, height) = (desc.Width as u32, desc.Height);
@@ -734,7 +777,6 @@ pub(crate) fn record_from(
         strength,
         _pad: 0,
     };
-    let slot = pass.next.fetch_add(1, Relaxed) % (VIEWS / 2) * 2;
     #[cfg(feature = "replay")]
     let live = if mode == Mode::Rcas && hdr && !rcas_tile_enabled() {
         replay::live(pass, &host.device, pipeline)
@@ -797,6 +839,30 @@ pub(crate) fn record_from(
     list.keep(src);
     state.after_foreign(list);
     PASSES.fetch_add(1, Relaxed);
+}
+
+/// Copies DLSS's unsharpened picture from our scratch `src` into the title's
+/// `output` when the sharpening pass cannot run, so the frame is never left
+/// black or stale. Both textures are in the unordered-access layout before
+/// and after.
+fn copy_unsharpened(
+    list: &HostList,
+    state: &mut crate::draw::State,
+    src: &ID3D12Resource,
+    output: &ID3D12Resource,
+) {
+    let [src_copy, src_back] =
+        crate::barriers::around(src, FIRST, LAYOUT_UNORDERED_ACCESS, ACCESS_COPY_SOURCE);
+    let [out_dest, out_back] =
+        crate::barriers::around(output, FIRST, LAYOUT_UNORDERED_ACCESS, ACCESS_COPY_DEST);
+    let l = &list.list;
+    // SAFETY: an open list with both live textures in UAV layout.
+    unsafe {
+        crate::barriers::record_textures(l, &[src_copy, out_dest]);
+        l.CopyResource(output, src);
+        crate::barriers::record_textures(l, &[src_back, out_back]);
+    }
+    state.after_foreign(list);
 }
 
 impl Pass {
@@ -902,6 +968,7 @@ pub fn status() -> String {
         }
         crate::dlss::DLSS => format!("{} on DLSS's picture.", mode().label()),
         crate::dlss::FSR => "FSR's own sharpening (RCAS).".to_owned(),
+        crate::dlss::XESS => "XeSS is not sharpened by this layer.".to_owned(),
         _ => "The title's own upscaler is not sharpened.".to_owned(),
     }
 }
@@ -929,6 +996,18 @@ pub(crate) fn report(frames: f64) {
 mod tests {
     use super::*;
     use std::ffi::OsStr;
+
+    #[test]
+    fn view_slots_are_reused_only_after_their_list_releases_the_token() {
+        let slots = ViewSlots::new(2);
+        let (a, token_a) = slots.take().unwrap();
+        let (b, token_b) = slots.take().unwrap();
+        assert_eq!((a, b), (0, 2));
+        assert!(slots.take().is_none());
+        drop(token_a);
+        assert_eq!(slots.take().unwrap().0, 0);
+        drop(token_b);
+    }
 
     #[test]
     fn all_rcas_and_cas_shader_variants_compile_cleanly() {

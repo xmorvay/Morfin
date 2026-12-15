@@ -1,4 +1,5 @@
-//! Trims cold NVIDIA DXCache mappings from the Windows working set.
+//! Trims cold driver shader-cache mappings (NVIDIA DXCache, Radeon PARC)
+//! from the Windows working set.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Once, OnceLock};
@@ -154,8 +155,27 @@ fn wait_for_pressure(
 
 /// Whether a mapped file is the driver's shader cache, by its path as the
 /// system gives it (`\Device\HarddiskVolumeN\...\NVIDIA\DXCache\x.nvph`).
-fn is_driver_cache(path: &str) -> bool {
-    path.to_ascii_lowercase().contains("\\nvidia\\dxcache\\")
+fn is_driver_cache(path: &str, radeon: bool) -> bool {
+    let path = path.to_ascii_lowercase();
+    if radeon {
+        is_radeon_cache(&path)
+    } else {
+        path.contains("\\nvidia\\dxcache\\")
+    }
+}
+
+/// Radeon PARC entries are `...\amd\dxcache\<hash>.parc` (one file per shader).
+fn is_radeon_cache(path: &str) -> bool {
+    let Some((parent, name)) = path.rsplit_once('\\') else {
+        return false;
+    };
+    let Some(key) = name.strip_suffix(".parc") else {
+        return false;
+    };
+    (parent.ends_with(r"\amd\dxcache") || parent.ends_with(r"\amd\dxccache"))
+        && key
+            .split('.')
+            .all(|field| !field.is_empty() && field.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 /// Called before pipeline workers start and from periodic host maintenance.
@@ -163,16 +183,30 @@ fn is_driver_cache(path: &str) -> bool {
 pub(crate) fn start() {
     static STARTED: Once = Once::new();
     STARTED.call_once(|| {
-        let value = std::env::var("MORFIN_DRIVER_CACHE_TRIM").ok();
-        let Some(schedule) = Schedule::parse(value.as_deref()) else {
+        // Native Radeon: explicit `=radeon` or `=report` only; the default stays off.
+        let radeon = morfin_shader::emit::host_is_amd();
+        if radeon && crate::host::on_wine() {
             return;
+        }
+        let value = std::env::var("MORFIN_DRIVER_CACHE_TRIM").ok();
+        let schedule = if radeon {
+            match value.as_deref().map(str::trim) {
+                Some("radeon") => Schedule::Seconds(60),
+                Some("report") => Schedule::Report,
+                _ => return,
+            }
+        } else {
+            let Some(schedule) = Schedule::parse(value.as_deref()) else {
+                return;
+            };
+            schedule
         };
         let adaptive =
             schedule.adaptive(morfin_shader::emit::host_nvidia(), crate::host::on_wine());
         PRESSURE_CHECK.store(adaptive, Ordering::Relaxed);
         match std::thread::Builder::new()
             .name("morfin-driver-cache".into())
-            .spawn(move || run(schedule, adaptive))
+            .spawn(move || run(schedule, adaptive, radeon))
         {
             Ok(handle) if adaptive => {
                 let _ = WORKER.set(handle.thread().clone());
@@ -193,7 +227,7 @@ struct CacheView {
     path: String,
 }
 
-fn run(schedule: Schedule, mut adaptive: bool) {
+fn run(schedule: Schedule, mut adaptive: bool, radeon: bool) {
     use windows::Win32::System::Threading::{
         GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_IDLE,
     };
@@ -210,7 +244,7 @@ fn run(schedule: Schedule, mut adaptive: bool) {
     let step = Duration::from_millis(if trial { 500 } else { 1000 });
     let mut inspect = |look: Option<u32>, early: bool| {
         let t0 = Instant::now();
-        let views = find();
+        let views = find(radeon);
         done.retain(|view| views.contains(view));
         let headroom = || crate::pipeline::avail_memory_headroom().map(|(c, p)| (c >> 20, p >> 20));
         let before_trim = (trial && early).then(headroom).flatten();
@@ -519,7 +553,7 @@ fn scan_region(at: usize) -> Option<(usize, bool)> {
 }
 
 /// The views of the driver's shader cache in the process.
-fn find() -> Vec<CacheView> {
+fn find(radeon: bool) -> Vec<CacheView> {
     const MIN_CACHE_REGION: usize = 4 << 20;
     let mut views = Vec::new();
     let mut at = 0usize;
@@ -531,7 +565,7 @@ fn find() -> Vec<CacheView> {
         let len = end - at;
         if file
             && len >= MIN_CACHE_REGION
-            && let Some(path) = mapped_path(at).filter(|p| is_driver_cache(p))
+            && let Some(path) = mapped_path(at).filter(|p| is_driver_cache(p, radeon))
         {
             views.push(CacheView {
                 base: at,
@@ -940,13 +974,33 @@ mod tests {
     #[test]
     fn names_the_driver_cache() {
         assert!(is_driver_cache(
-            r"\Device\HarddiskVolume3\Users\x\AppData\Local\NVIDIA\DXCache\408da91c99a368bd.nvph"
+            r"\Device\HarddiskVolume3\Users\x\AppData\Local\NVIDIA\DXCache\408da91c99a368bd.nvph",
+            false,
         ));
         assert!(is_driver_cache(
-            r"\Device\HarddiskVolume3\Users\x\AppData\Local\NVIDIA\DxCache\0002a91c.nvph"
+            r"\Device\HarddiskVolume3\Users\x\AppData\Local\NVIDIA\DxCache\0002a91c.nvph",
+            false,
         ));
         assert!(!is_driver_cache(
-            r"\Device\HarddiskVolume3\Users\x\AppData\Local\D3DSCache\31ef\a.dxcache-shm"
+            r"\Device\HarddiskVolume3\Users\x\AppData\Local\D3DSCache\31ef\a.dxcache-shm",
+            false,
+        ));
+        // Radeon PARC entries are matched only on the Radeon path.
+        assert!(is_driver_cache(
+            r"\Device\HarddiskVolume3\Users\x\AppData\Local\AMD\DxCache\1a2b3c4d5e6f.parc",
+            true,
+        ));
+        assert!(is_driver_cache(
+            r"\device\harddiskvolume3\users\x\appdata\local\amd\dxccache\0011aa22.3f4e.parc",
+            true,
+        ));
+        assert!(!is_driver_cache(
+            r"\Device\HarddiskVolume3\Users\x\AppData\Local\AMD\DxCache\notes.txt",
+            true,
+        ));
+        assert!(!is_driver_cache(
+            r"\Device\HarddiskVolume3\Users\x\AppData\Local\NVIDIA\DXCache\408da91c99a368bd.nvph",
+            true,
         ));
     }
 }

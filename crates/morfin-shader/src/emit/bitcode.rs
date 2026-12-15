@@ -2280,6 +2280,11 @@ impl Module {
         } else {
             Vec::new()
         };
+        let fast_fmf = if super::amd_strict_fp() {
+            0x19u64
+        } else {
+            0x1fu64
+        };
 
         w.enter(FUNCTION_BLOCK, 4);
         w.record(1, &[layout.len() as u64]);
@@ -2294,12 +2299,11 @@ impl Module {
                 };
                 match &inst.op {
                     Op::Bin(op, a, b) => {
-                        // Emit LLVM 3.7 `fast` (`0x1f`) on non-position/non-depth f32
-                        // arithmetic so NVIDIA's DXIL->SASS backend can emit 1-inst
-                        // `MUFU.RCP` for `1.0 / x` and fuse `FFMA`, while keeping the
-                        // entire `SV_Position` / `SV_Depth*` / clip / cull backward cone,
-                        // `isSpecialFloat` / `ord` / `uno` inputs, and `fsub -0.0, x`
-                        // sign-bit negations strictly IEEE-exact.
+                        // Emit LLVM fast-math flags on non-position/non-depth f32
+                        // arithmetic: full `0x1f` normally, NaN/Inf-safe `0x19`
+                        // (no nnan/ninf) on RDNA 2/3 AMD hosts. SV_Position /
+                        // SV_Depth* / clip / cull cones, special-float inputs and
+                        // `fsub -0.0, x` sign-bit negations stay strictly IEEE-exact.
                         let is_fneg = *op == Bin::Sub && self.f32_value(*a) == Some(0.0);
                         if self.fast_fp
                             && !strict_fp[i as usize]
@@ -2307,7 +2311,7 @@ impl Module {
                             && matches!(self.types[inst.ty.0 as usize], TypeDef::Float)
                             && matches!(op, Bin::Add | Bin::Sub | Bin::Mul | Bin::SDiv)
                         {
-                            w.record(2, &[rel(*a), rel(*b), op.code(), 0x1f]);
+                            w.record(2, &[rel(*a), rel(*b), op.code(), fast_fmf]);
                         } else {
                             w.record(2, &[rel(*a), rel(*b), op.code()]);
                         }

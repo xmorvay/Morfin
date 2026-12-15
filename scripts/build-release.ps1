@@ -286,9 +286,15 @@ $copies = [ordered]@{
     'bin/defaults/settings.ini' = 'keyboard/settings-example.ini'
     'bin/defaults/launcher-config.json' = 'launcher/native/j/launcher-config.json'
     'bin/defaults/Morvay.json' = 'launcher/native/j/Morvay.json'
+    'bin/defaults/Morvay AMD.json' = 'launcher/native/j/Morvay AMD.json'
     'bin/defaults/Morvay Ultra.json' = 'launcher/native/j/Morvay Ultra.json'
     'licenses/imgui-LICENSE.txt' = 'launcher/native/licenses/imgui-LICENSE.txt'
     'licenses/json-LICENSE.txt' = 'launcher/native/licenses/json-LICENSE.txt'
+    'licenses/opus.txt' = 'third-party\opus-1.5.2\COPYING'
+    'licenses/libdeflate.txt' = 'third-party\libdeflate-1.27\COPYING'
+    'licenses/fast-bcpack-LICENSE-MIT.txt' = 'third-party\fast-bcpack-0.2.0\LICENSE-MIT'
+    'licenses/fast-bcpack-LICENSE-APACHE.txt' = 'third-party\fast-bcpack-0.2.0\LICENSE-APACHE'
+    'licenses/fast-bcpack-NOTICES.txt' = 'third-party\fast-bcpack-0.2.0\THIRD_PARTY_NOTICES.md'
     'CREDITS.md' = 'docs/CREDITS.md'
     'subtitles/native/01_ui_prompts.tsv' = 'subtitles/native/01_ui_prompts.tsv'
     'subtitles/native/02_gameplay_messages.tsv' = 'subtitles/native/02_gameplay_messages.tsv'
@@ -317,7 +323,12 @@ foreach ($sound in @('arrival.wav','hover.wav','select.wav')) { $copies["music/$
 foreach ($asset in @('Morfin.ico','MonaText.ttf','MonaTitle.ttf','Oswald.ttf','fa-brands-400.ttf','fa-LICENSE.txt','oswald-OFL.txt','monasans-OFL.txt')) {
     $copies["bin/skin/$asset"] = "launcher/native/f/$asset"
 }
-$entryNames = @('bin/morfin.exe','Morfin.exe') + @($copies.Keys) +
+$shaderManifestName = 'shader-pack.sha256'
+$shaderManifest = foreach ($name in ($shaderFiles.Keys | Sort-Object)) {
+    $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $shaderFiles[$name].FullName).Hash.ToLowerInvariant()
+    "$digest  $name"
+}
+$entryNames = @('bin/morfin.exe','Morfin.exe',$shaderManifestName) + @($copies.Keys) +
     @($shaderFiles.Keys | ForEach-Object { "bin/shader-replace/$_" })
 
 # Reject unknown files and links before replacing a previous portable build.
@@ -364,6 +375,7 @@ try {
     foreach ($name in $shaderFiles.Keys) {
         Copy-Item -LiteralPath $shaderFiles[$name].FullName -Destination (Join-Path $payload "bin/shader-replace/$name")
     }
+    Set-Content -LiteralPath (Join-Path $payload $shaderManifestName) -Value $shaderManifest -Encoding ascii
 
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem

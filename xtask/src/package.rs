@@ -40,6 +40,10 @@ const ASSETS: &[(&str, &str)] = &[
         "config/profiles/Morvay.json",
     ),
     (
+        "launcher/native/j/Morvay AMD.json",
+        "config/profiles/Morvay AMD.json",
+    ),
+    (
         "launcher/native/j/Morvay Ultra.json",
         "config/profiles/Morvay Ultra.json",
     ),
@@ -66,6 +70,18 @@ const LICENSES: &[(&str, &str)] = &[
     ),
     ("third-party/opus-1.5.2/COPYING", "opus.txt"),
     ("third-party/libdeflate-1.27/COPYING", "libdeflate.txt"),
+    (
+        "third-party/fast-bcpack-0.2.0/LICENSE-MIT",
+        "fast-bcpack-LICENSE-MIT.txt",
+    ),
+    (
+        "third-party/fast-bcpack-0.2.0/LICENSE-APACHE",
+        "fast-bcpack-LICENSE-APACHE.txt",
+    ),
+    (
+        "third-party/fast-bcpack-0.2.0/THIRD_PARTY_NOTICES.md",
+        "fast-bcpack-NOTICES.txt",
+    ),
 ];
 
 fn copy(source: &Path, dest: &Path) -> Result<()> {

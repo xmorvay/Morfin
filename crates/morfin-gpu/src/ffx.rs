@@ -26,6 +26,7 @@ pub const PARAMETER: u32 = 6;
 /// Description types (`ffx_api.h`, `ffx_api_dx12.h`, `ffx_upscale.h`,
 /// `ffx_framegeneration.h`).
 pub const QUERY_GET_VERSIONS: u64 = 4;
+pub const OVERRIDE_VERSION: u64 = 5;
 pub const QUERY_GET_PROVIDER_VERSION: u64 = 6;
 pub const CREATE_BACKEND_DX12: u64 = 0x0000_0002;
 pub const CREATE_UPSCALE: u64 = 0x0001_0000;
@@ -42,6 +43,11 @@ pub const DISPATCH_FRAMEGENERATION_PREPARE_CAMERAINFO: u64 = 0x0002_000A;
 pub const QUERY_FRAMEGENERATION_GPU_MEMORY_USAGE: u64 = 0x0002_0007;
 pub const DISPATCH_FRAMEGENERATION_PREPARE_V2: u64 = 0x0002_000C;
 pub const CREATE_FRAMEGENERATION_VERSION: u64 = 0x0002_000E;
+/// The frame generation swap chain (`ffx_api_framegeneration_dx12.h`):
+/// wrapping a swap chain, its version, and waiting for its presents.
+pub const CREATE_FGSWAPCHAIN_WRAP_DX12: u64 = 0x0003_0001;
+pub const DISPATCH_FGSWAPCHAIN_WAIT_FOR_PRESENTS_DX12: u64 = 0x0003_0007;
+pub const CREATE_FGSWAPCHAIN_VERSION_DX12: u64 = 0x0003_000B;
 
 /// `FfxApiResourceState`: the state a resource named in a description is
 /// in, and is left in, around the call that records with it.
@@ -265,6 +271,13 @@ struct GetVersions {
     names: *mut *const u8,
 }
 
+/// `ffxOverrideVersion`: forces a provider version ID offered by the runtime.
+#[repr(C)]
+pub struct OverrideVersion {
+    pub header: Header,
+    pub version_id: u64,
+}
+
 /// `ffxQueryGetProviderVersion`.
 #[repr(C)]
 pub struct ProviderVersion {
@@ -396,9 +409,52 @@ pub fn provider(context: &mut Context) -> Option<String> {
     )
 }
 
-/// Loads the runtime from `MORFIN_FSR_PATH` once the host device is made.
-/// Ok: the line to print, with the versions offered on this device; Err:
-/// why FSR is not there. Calling again returns the first answer.
+const LOADER: &str = "amd_fidelityfx_loader_dx12.dll";
+
+/// The loader to load: in the folder `MORFIN_FSR_PATH` names; without it,
+/// the first of `fsr\` beside `morfin.exe` and `morfin.exe`'s own folder that
+/// holds one.
+fn loader_path_from(
+    env_folder: Option<&str>,
+    program: Option<&std::path::Path>,
+    exists: impl Fn(&std::path::Path) -> bool,
+) -> Result<String, String> {
+    if let Some(folder) = env_folder.filter(|p| !p.trim().is_empty()) {
+        return Ok(format!(
+            r"{}\{}",
+            folder.trim_end_matches(['\\', '/']),
+            LOADER
+        ));
+    }
+    let program = program.map(std::path::Path::to_path_buf);
+    [program.as_ref().map(|p| p.join("fsr")), program]
+        .into_iter()
+        .flatten()
+        .map(|folder| folder.join(LOADER))
+        .find(|file| exists(file))
+        .map(|file| file.display().to_string())
+        .ok_or_else(|| {
+            format!(
+                "Could not find {LOADER} beside morfin.exe or in its fsr subfolder. Set MORFIN_FSR_PATH to the folder containing {LOADER}."
+            )
+        })
+}
+
+fn loader_path() -> Result<String, String> {
+    let program = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.to_path_buf()));
+    loader_path_from(
+        std::env::var("MORFIN_FSR_PATH").ok().as_deref(),
+        program.as_deref(),
+        |file| file.is_file(),
+    )
+}
+
+/// Loads the runtime from `MORFIN_FSR_PATH` (or beside `morfin.exe`) once
+/// the host device is made. Ok: the line to print, with the versions offered
+/// on this device; Err: why FSR is not there. Calling again returns the
+/// first answer.
 pub fn prepare() -> Result<String, String> {
     static ANSWER: OnceLock<Result<String, String>> = OnceLock::new();
     ANSWER.get_or_init(load).clone()
@@ -409,14 +465,8 @@ fn load() -> Result<String, String> {
         LOAD_WITH_ALTERED_SEARCH_PATH, LoadLibraryExW,
     };
     crate::host::host().ok_or("no host D3D12 device")?;
-    let folder = std::env::var("MORFIN_FSR_PATH")
-        .ok()
-        .filter(|p| !p.trim().is_empty())
-        .ok_or("MORFIN_FSR_PATH unset (the folder of amd_fidelityfx_loader_dx12.dll)")?;
-    let path = format!(
-        r"{}\amd_fidelityfx_loader_dx12.dll",
-        folder.trim_end_matches(['\\', '/'])
-    );
+    let path = loader_path()?;
+    crate::streamline::verify_signed_by(std::path::Path::new(&path), "Advanced Micro Devices")?;
     let w = wide(&path);
     // SAFETY: a terminated path. The altered search finds the effect
     // libraries the loader loads from its own folder.
@@ -462,4 +512,29 @@ fn load() -> Result<String, String> {
     Ok(format!(
         "FidelityFX loader {path}; upscaler versions {upscaler}; frame generation versions {framegeneration}"
     ))
+}
+#[cfg(test)]
+mod tests {
+    use super::loader_path_from;
+    use std::path::Path;
+
+    #[test]
+    fn loader_prefers_the_env_folder_then_the_fsr_subfolder_beside_the_exe() {
+        let program = Path::new("C:\\game\\bin");
+        assert_eq!(
+            loader_path_from(Some("D:\\fsr\\"), Some(program), |_| false).unwrap(),
+            "D:\\fsr\\amd_fidelityfx_loader_dx12.dll"
+        );
+        let sub = program.join("fsr").join("amd_fidelityfx_loader_dx12.dll");
+        let beside = program.join("amd_fidelityfx_loader_dx12.dll");
+        assert_eq!(
+            loader_path_from(None, Some(program), |file| file == beside).unwrap(),
+            beside.display().to_string()
+        );
+        assert_eq!(
+            loader_path_from(None, Some(program), |file| file == sub || file == beside).unwrap(),
+            sub.display().to_string()
+        );
+        assert!(loader_path_from(None, Some(program), |_| false).is_err());
+    }
 }

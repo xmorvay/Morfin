@@ -55,7 +55,7 @@ impl Fields {
             // Tequila 94e3ef8: leave MORFIN_MIP_BIAS to the shared host policy.
             MipLODBias: self.bias,
             MaxAnisotropy: if aniso {
-                self.anisotropy.clamp(1, 16)
+                self.anisotropy.clamp(1, 16).max(anisotropy_floor())
             } else {
                 1
             },
@@ -72,6 +72,46 @@ impl Fields {
     }
 }
 
+/// AMD defaults to 16x anisotropic filtering (vodka-rdna playbook);
+/// `MORFIN_ANISOTROPY=game`/`off`/`0` keeps the title's value. Other vendors
+/// keep the title's value unchanged.
+fn anisotropy_floor() -> u32 {
+    anisotropy_floor_for(
+        morfin_shader::emit::host_is_amd(),
+        std::env::var("MORFIN_ANISOTROPY").ok().as_deref(),
+    )
+}
+
+fn anisotropy_floor_for(amd: bool, setting: Option<&str>) -> u32 {
+    if !amd {
+        return 1;
+    }
+    let setting = setting.map(str::trim).unwrap_or_default();
+    if setting == "0"
+        || ["off", "false", "no", "game", "title"]
+            .iter()
+            .any(|v| setting.eq_ignore_ascii_case(v))
+    {
+        1
+    } else {
+        16
+    }
+}
+
+/// LOD_BIAS_SEC is a signed 1.4 field. Decode it before the optional
+/// host-wide adjustment in mip_bias. Preserve a lone primary bias bitwise.
+fn level_bias(primary: f32, secondary: f32) -> f32 {
+    let finite = |v: f32| if v.is_finite() { v } else { 0.0 };
+    let primary = finite(primary);
+    let secondary = finite(secondary).clamp(-2.0, 31.0 / 16.0);
+    let sum = if secondary == 0.0 {
+        primary
+    } else {
+        primary + secondary
+    };
+    sum.clamp(D3D12_MIP_LOD_BIAS_MIN, D3D12_MIP_LOD_BIAS_MAX)
+}
+
 /// The console's sampler description (27 words): flags, magnification,
 /// minification, mip and depth filters, filter mode, three address modes,
 /// minimum and maximum LOD, LOD bias, secondary bias, anisotropy, its bias
@@ -86,7 +126,7 @@ pub(crate) fn console(words: &[u32; 27]) -> D3D12_SAMPLER_DESC {
         address: [words[6], words[7], words[8]],
         min_lod: f(9),
         max_lod: f(10),
-        bias: f(11),
+        bias: level_bias(f(11), f(12)),
         anisotropy: words[13],
         compare: words[16],
         border: [f(17), f(18), f(19), f(20)],
@@ -96,7 +136,35 @@ pub(crate) fn console(words: &[u32; 27]) -> D3D12_SAMPLER_DESC {
 
 #[cfg(test)]
 mod tests {
-    use super::console;
+    use super::{anisotropy_floor_for, console};
+
+    #[test]
+    fn amd_anisotropy_floor_defaults_to_16_and_can_keep_the_title_value() {
+        assert_eq!(anisotropy_floor_for(false, None), 1);
+        assert_eq!(anisotropy_floor_for(true, None), 16);
+        assert_eq!(anisotropy_floor_for(true, Some("16")), 16);
+        for off in ["0", "off", "false", "no", "game", "title", " OFF "] {
+            assert_eq!(anisotropy_floor_for(true, Some(off)), 1, "{off:?}");
+        }
+    }
+
+    #[test]
+    fn console_combines_the_two_bias_words_before_host_policy() {
+        let mut words = [0; 27];
+        for (primary, secondary, expected) in [
+            (0.0f32, -1.5f32, -1.5),
+            (-0.25, -2.0, -2.25),
+            (1.0, 3.0, 2.9375),
+            (f32::NAN, -4.0, -2.0),
+            (0.5, f32::INFINITY, 0.5),
+            (15.0, 1.0, super::D3D12_MIP_LOD_BIAS_MAX),
+            (-15.0, -2.0, super::D3D12_MIP_LOD_BIAS_MIN),
+        ] {
+            words[11] = primary.to_bits();
+            words[12] = secondary.to_bits();
+            assert_eq!(console(&words).MipLODBias, expected);
+        }
+    }
 
     #[test]
     fn console_passes_title_bias_to_the_shared_policy_unchanged() {

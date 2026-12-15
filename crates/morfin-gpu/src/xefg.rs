@@ -238,6 +238,7 @@ fn load() -> Result<Api, String> {
     let dir = dir.to_string_lossy();
     let open = |name: &str| -> Result<_, String> {
         let path = format!(r"{}\{name}", dir.trim_end_matches(['\\', '/']));
+        crate::streamline::verify_signed_by(std::path::Path::new(&path), "Intel Corporation")?;
         let wide: Vec<u16> = path.encode_utf16().chain([0]).collect();
         // SAFETY: a terminated path.
         let module =

@@ -86,7 +86,20 @@ fn incomplete_promoted_replacement_falls_back_to_translation() {
             .arg(root.join("tests"))
             .output()
             .unwrap();
-        let log = String::from_utf8_lossy(&result.stderr);
+        let raw = String::from_utf8_lossy(&result.stderr);
+        let mut log = String::with_capacity(raw.len());
+        let mut chars = raw.chars();
+        while let Some(c) = chars.next() {
+            if c == '\u{1b}' {
+                for next in chars.by_ref() {
+                    if next.is_ascii_alphabetic() {
+                        break;
+                    }
+                }
+            } else {
+                log.push(c);
+            }
+        }
         assert!(result.status.success(), "{log}");
         let summary = log
             .lines()

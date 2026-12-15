@@ -18,6 +18,7 @@
 #[cfg(feature = "aftermath")]
 mod aftermath;
 mod allocators;
+pub mod antilag;
 mod askwhy;
 mod barriers;
 mod bufobj;
@@ -36,6 +37,7 @@ mod detile_gpu;
 pub mod dlss;
 pub mod dlssfg;
 pub mod ffx;
+mod fgcadence;
 pub mod framewaits;
 pub mod framewarp;
 pub mod fsr;
@@ -43,6 +45,7 @@ mod fsrfg;
 pub mod heapfeed;
 mod heaps;
 mod hostmem;
+mod hudless;
 mod made;
 pub(crate) mod mip_bias;
 /// Streamed mip levels on the card, under handles (in the title's memory's place).
@@ -146,9 +149,10 @@ pub mod wcheap;
 mod writers;
 
 pub use host::{
-    alt_enter, ask_display_mode, closes_game_window, display_mode_status, mesh_shader_support,
-    on_background_thread, on_every_report, on_failure, on_frame_thread, on_report, on_window_gone,
-    on_window_input, require_gameplay_device, set_frame_threads, window_input,
+    alt_enter, ask_display_mode, closes_game_window, display_mode_status, effective_frame_threads,
+    mesh_shader_support, on_background_thread, on_every_report, on_failure, on_frame_thread,
+    on_report, on_window_gone, on_window_input, require_gameplay_device, set_frame_threads,
+    window_input,
 };
 pub use hostmem::title_wc_heap;
 pub use titleviews::title_memory_view;

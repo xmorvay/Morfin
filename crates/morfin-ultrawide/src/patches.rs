@@ -1301,12 +1301,16 @@ fn fsr_renderer_patched(read: Read) -> bool {
 
 /// Detect which upscaler (FSR, XeSS placeholder) is present/enabled in the mapped image.
 /// `Game` only targets the game's own built-in upscaling (leaving fork-level DLSS/FSR_4K alone); `Full` targets both runtime and game upscaling.
+fn layer_upscaler_active(value: Option<&str>) -> bool {
+    value.is_none_or(|v| !v.trim().eq_ignore_ascii_case("off"))
+}
+
 fn detect_upscalers(mode: DisableUpscaling, read: Read) -> Vec<Upscaler> {
     if mode == DisableUpscaling::Off {
         return Vec::new();
     }
-    let dlss = std::env::var("MORFIN_DLSS");
-    if mode == DisableUpscaling::Game && dlss.as_deref() == Ok("1") {
+    let upscaler = std::env::var("MORFIN_UPSCALER").ok();
+    if mode == DisableUpscaling::Game && layer_upscaler_active(upscaler.as_deref()) {
         return Vec::new();
     }
     let mut found = Vec::new();
@@ -1531,20 +1535,51 @@ fn game_exe() -> Option<PathBuf> {
     None
 }
 
+/// Whether `orig` may replace `current`: both are full PE game images of the
+/// same supported build, so a stale backup can never overwrite an updated exe.
+fn valid_restore(orig: &[u8], current: &[u8]) -> bool {
+    let id = |bytes: &[u8]| {
+        let read = |at: usize, n: usize| bytes.get(at..at + n).map(|b| b.to_vec());
+        image_id(&read)
+    };
+    if orig.len() < 0x100000
+        || current.len() < 0x100000
+        || !orig.starts_with(b"MZ")
+        || !current.starts_with(b"MZ")
+    {
+        return false;
+    }
+    let (Some(orig_id), Some(current_id)) = (id(orig), id(current)) else {
+        return false;
+    };
+    orig_id == current_id
+        && BUILDS
+            .iter()
+            .any(|&(timestamp, size, _)| (timestamp, size) == orig_id)
+}
+
+fn regular_file(path: &std::path::Path) -> bool {
+    std::fs::symlink_metadata(path)
+        .is_ok_and(|m| m.file_type().is_file() && !m.file_type().is_symlink())
+}
+
 /// Older versions could patch the game exe on disk (patch_mode = exe, with a .bak-uw copy of the original). The game
 /// is only patched in memory now, so an exe left patched is put back from that copy (which a patched exe would
-/// otherwise make the memory patches refuse).
+/// otherwise make the memory patches refuse). The copy must be a regular file of the same supported build as the
+/// current exe.
 pub fn restore_exe() {
     let Some(exe) = game_exe() else { return };
     let bak = exe.with_extension("exe.bak-uw");
+    if !regular_file(&exe) || !regular_file(&bak) {
+        return;
+    }
     let Ok(orig) = std::fs::read(&bak) else {
         return;
     };
-    // Nothing to do when the exe is already the original (or the copy doesn't look like an exe).
-    if orig.len() < 0x100000
-        || !orig.starts_with(b"MZ")
-        || std::fs::read(&exe).is_ok_and(|e| e == orig)
-    {
+    let Ok(current) = std::fs::read(&exe) else {
+        return;
+    };
+    if current == orig || !valid_restore(&orig, &current) {
         return;
     }
     match std::fs::rename(&bak, &exe) {
@@ -1955,6 +1990,42 @@ mod tests {
         o.res = Some((3840, 2160));
         assert_eq!(super::ui_size(&o), Some((3840, 2160)));
         assert!(!has_map(&o));
+    }
+
+    #[test]
+    fn layer_upscaler_item_only_skips_game_patches_when_active() {
+        assert!(super::layer_upscaler_active(None));
+        assert!(super::layer_upscaler_active(Some("1")));
+        assert!(super::layer_upscaler_active(Some("dlss")));
+        assert!(!super::layer_upscaler_active(Some("off")));
+        assert!(!super::layer_upscaler_active(Some(" OFF ")));
+    }
+
+    #[test]
+    fn restore_only_accepts_a_same_build_pe_backup() {
+        let pe = |timestamp: u32, size: u32| {
+            let mut b = vec![0u8; 0x100000];
+            b[0..2].copy_from_slice(b"MZ");
+            b[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+            b[0x80..0x84].copy_from_slice(b"PE\0\0");
+            b[0x88..0x8c].copy_from_slice(&timestamp.to_le_bytes());
+            b[0xd0..0xd4].copy_from_slice(&size.to_le_bytes());
+            b
+        };
+        let good = pe(super::BUILDS[0].0, super::BUILDS[0].1);
+        let patched = {
+            let mut b = good.clone();
+            b[0x400] = 0x90;
+            b
+        };
+        assert!(super::valid_restore(&good, &patched));
+        assert!(!super::valid_restore(
+            &good,
+            &pe(super::BUILDS[0].0, 0xB06D000 + 0x1000)
+        ));
+        assert!(!super::valid_restore(&good, &pe(0x6AF783D4, 0xB06D001)));
+        assert!(!super::valid_restore(&good, &good[..0x100]));
+        assert!(!super::valid_restore(b"not an exe", &patched));
     }
 
     #[test]

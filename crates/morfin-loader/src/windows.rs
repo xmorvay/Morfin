@@ -141,6 +141,12 @@ fn map_imports(
     Ok(())
 }
 
+/// A title image name that cannot leave `title_dir`: one bare file name,
+/// no separators, drive designator or `..` component.
+fn safe_dll_name(name: &str) -> bool {
+    !name.is_empty() && !name.contains(['/', '\\', ':', '\0']) && name != "." && name != ".."
+}
+
 fn map_dll(
     name: &str,
     dirs: (&Path, &Path),
@@ -149,6 +155,9 @@ fn map_dll(
     loaded: &mut Vec<(String, LoadedImage)>,
 ) -> Result<()> {
     let name = name.to_ascii_lowercase();
+    if !safe_dll_name(&name) {
+        return Ok(());
+    }
     let path = dirs.0.join(&name);
     if !seen.insert(name.clone()) || !wanted(&name) || !path.is_file() {
         return Ok(());
@@ -550,4 +559,25 @@ unsafe fn write_slot(slot: *mut usize, rva: u32, value: usize) -> Result<(), Slo
     let mut ignored = 0;
     unsafe { VirtualProtect(slot as *const c_void, 8, old, &mut ignored) };
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn imported_dll_names_stay_in_the_title_folder() {
+        for ok in ["game.dll", "sub_module-2.dll", "xbox.xgameruntime.dll"] {
+            assert!(super::safe_dll_name(ok), "{ok}");
+        }
+        for bad in [
+            "",
+            ".",
+            "..",
+            r"..\evil.dll",
+            r"sub/evil.dll",
+            r"C:\Windows\evil.dll",
+            "evil.dll\0extra",
+        ] {
+            assert!(!super::safe_dll_name(bad), "{bad:?}");
+        }
+    }
 }

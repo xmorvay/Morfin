@@ -31,12 +31,13 @@ try {
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $packager))
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\build-release.ps1') -Destination $packager
     foreach ($file in @('docs/CREDITS.md', 'keyboard/bindings-trq.ini', 'subtitles/native/01_ui_prompts.tsv', 'subtitles/native/02_gameplay_messages.tsv', 'subtitles/native/03_world_articles.tsv', 'subtitles/native/04_missions_gameplay.tsv', 'subtitles/native/05_world_items_social.tsv', 'subtitles/native/06_story_subtitles.tsv', 'subtitles/native/07_ped_dialogue.tsv', 'subtitles/native/08_local_prompts.tsv', 'subtitles/native/LICENSE', 'subtitles/native/tr_yama.ini', 'LICENSE', 'README.md', 'scripts/get-runtimes.ps1', 'crates/morfin-ultrawide/CREDITS.txt',
-        'crates/morfin-gpu/d3d12ma/LICENSE.txt', 'crates/morfin-gpu/d3d12ma/NOTICES.txt')) {
+        'crates/morfin-gpu/d3d12ma/LICENSE.txt', 'crates/morfin-gpu/d3d12ma/NOTICES.txt',
+        'third-party/opus-1.5.2/COPYING', 'third-party/libdeflate-1.27/COPYING', 'third-party/fast-bcpack-0.2.0/LICENSE-MIT', 'third-party/fast-bcpack-0.2.0/LICENSE-APACHE', 'third-party/fast-bcpack-0.2.0/THIRD_PARTY_NOTICES.md')) {
         Set-FixtureFile $file 'fixture'
     }
     $manifest = 'launcher/native/CMakeLists.txt'
     Set-FixtureFile $manifest 'project(MorfinDesktop VERSION 1.2.3 LANGUAGES CXX RC)'
-    foreach ($name in @('keyboard/settings-example.ini','launcher/native/j/launcher-config.json','launcher/native/j/Morvay.json','launcher/native/licenses/imgui-LICENSE.txt','launcher/native/licenses/json-LICENSE.txt')) { Set-FixtureFile $name 'fixture' }
+    foreach ($name in @('keyboard/settings-example.ini','launcher/native/j/launcher-config.json','launcher/native/j/Morvay.json','launcher/native/j/Morvay AMD.json','launcher/native/j/Morvay Ultra.json','launcher/native/licenses/imgui-LICENSE.txt','launcher/native/licenses/json-LICENSE.txt')) { Set-FixtureFile $name 'fixture' }
     foreach ($sound in @('arrival.wav','hover.wav','select.wav')) { Set-FixtureFile "music/$sound" 'fixture' }
     foreach ($asset in @('Morfin.ico','MonaText.ttf','MonaTitle.ttf','Oswald.ttf','fa-brands-400.ttf','fa-LICENSE.txt','oswald-OFL.txt','monasans-OFL.txt')) { Set-FixtureFile "launcher/native/f/$asset" 'fixture' }
     Set-FixtureFile 'docs/CHANGELOG.md' "## Unreleased`n## 1.2.3 - Example"
@@ -121,7 +122,7 @@ try {
     if ($sums -ne "$((Get-FileHash -LiteralPath $zip).Hash)  morfin-win64.zip") { throw 'Incorrect sums.' }
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
-        foreach ($entry in @('music/arrival.wav','music/hover.wav','music/select.wav','bin/skin/Morfin.ico','bin/skin/fa-brands-400.ttf','bin/skin/fa-LICENSE.txt','bin/skin/MonaText.ttf','bin/defaults/bindings.ini')) {
+        foreach ($entry in @('music/arrival.wav','music/hover.wav','music/select.wav','bin/skin/Morfin.ico','bin/skin/fa-brands-400.ttf','bin/skin/fa-LICENSE.txt','bin/skin/MonaText.ttf','bin/defaults/bindings.ini','bin/defaults/Morvay AMD.json','licenses/D3D12MA-LICENSE.txt','licenses/D3D12MA-NOTICES.txt','licenses/opus.txt','licenses/libdeflate.txt','licenses/fast-bcpack-LICENSE-MIT.txt','licenses/fast-bcpack-LICENSE-APACHE.txt','licenses/fast-bcpack-NOTICES.txt')) {
             if (!$archive.GetEntry($entry)) { throw "Missing launcher asset $entry" }
         }
         $scripts = @($archive.Entries.FullName -like 'linux/*')
@@ -135,6 +136,21 @@ try {
         try {
             if ($reader.ReadToEnd() -ne ('2' * 32)) { throw 'Wrong Blackwell shader in ZIP.' }
         } finally { $reader.Dispose() }
+        $manifestEntry = $archive.GetEntry('shader-pack.sha256')
+        if (!$manifestEntry) { throw 'Missing shader pack manifest.' }
+        $reader = [IO.StreamReader]::new($manifestEntry.Open())
+        try { $manifestLines = @($reader.ReadToEnd() -split '\r?\n' | Where-Object { $_ }) } finally { $reader.Dispose() }
+        if ($manifestLines.Count -ne $shaders.Count) { throw 'Shader manifest entry count mismatch.' }
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try {
+            foreach ($line in $manifestLines) {
+                if ($line -notmatch '^([0-9a-f]{64})  (.+)$') { throw "Malformed shader manifest line: $line" }
+                $entryName = 'bin/shader-replace/' + $Matches[2]
+                $stream = $archive.GetEntry($entryName).Open()
+                try { $actual = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() } finally { $stream.Dispose() }
+                if ($actual -ne $Matches[1]) { throw "Shader manifest hash mismatch for $entryName." }
+            }
+        } finally { $sha.Dispose() }
     } finally { $archive.Dispose() }
 
     $odPath = Join-Path $fixture "target/$odName"

@@ -3,9 +3,12 @@
 //! container hash we compute (`container::hash`).
 //!
 //! The DLL is found at `MORFIN_DXIL` if set, else the newest Windows SDK's
-//! `bin\<version>\x64\dxil.dll`, else wherever `LoadLibrary` finds it.
+//! `bin\<version>\x64\dxil.dll`, else beside the `DXC` compiler if set.
+//! There is no bare-name `LoadLibrary` fallback: that would load a planted
+//! `dxil.dll` from the working or executable folder.
 
 use std::ffi::c_void;
+use std::os::windows::ffi::OsStrExt;
 use std::path::PathBuf;
 
 use windows_sys::Win32::Foundation::{FreeLibrary, HMODULE};
@@ -150,30 +153,40 @@ impl Validator {
         if let Some(p) = std::env::var_os("MORFIN_DXIL") {
             return Some(p.into());
         }
+        if let Some(p) = std::env::var_os("DXC")
+            && let Some(dir) = PathBuf::from(p).parent()
+        {
+            let candidate = dir.join("dxil.dll");
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
         let kits = PathBuf::from(r"C:\Program Files (x86)\Windows Kits\10\bin");
         let mut versions: Vec<PathBuf> = std::fs::read_dir(&kits)
             .ok()?
             .filter_map(Result::ok)
             .map(|e| e.path().join(r"x64\dxil.dll"))
-            .filter(|p| p.exists())
+            .filter(|p| p.is_file())
             .collect();
         versions.sort();
         versions.pop()
     }
 
-    /// Loads `path`'s validator (or `dxil.dll` from the DLL search path).
+    /// Loads the validator from the explicit file `path`. A zero or missing
+    /// path is refused rather than searching the DLL search path by bare name.
     pub fn load(path: Option<&std::path::Path>) -> Result<Self, String> {
-        let name: Vec<u16> = path
-            .map_or_else(|| "dxil.dll".into(), |p| p.as_os_str().to_owned())
-            .to_string_lossy()
-            .encode_utf16()
-            .chain([0])
-            .collect();
-        // SAFETY: plain Win32 calls with a NUL-terminated name.
+        let path =
+            path.ok_or("dxil.dll path not known (set MORFIN_DXIL or install the Windows SDK)")?;
+        let path = std::path::absolute(path).map_err(|e| format!("dxil.dll path: {e}"))?;
+        if !path.is_file() {
+            return Err(format!("dxil.dll not found at {}", path.display()));
+        }
+        let name: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+        // SAFETY: plain Win32 calls with a NUL-terminated absolute path.
         unsafe {
             let module = LoadLibraryW(name.as_ptr());
             if module.is_null() {
-                return Err(format!("cannot load {}", String::from_utf16_lossy(&name)));
+                return Err(format!("cannot load {}", path.display()));
             }
             let library = Module::Library(module);
             let create = GetProcAddress(module, c"DxcCreateInstance".as_ptr().cast())
@@ -385,6 +398,12 @@ mod tests {
             .and_then(|mut validator| validator.validate(&mut []));
         CASE.with_borrow(|case| assert_eq!(case.released, expected));
         result
+    }
+
+    #[test]
+    fn load_requires_an_explicit_existing_path() {
+        assert!(Validator::load(None).is_err());
+        assert!(Validator::load(Some(std::path::Path::new("no-such-file-dxil.dll"))).is_err());
     }
 
     #[test]
