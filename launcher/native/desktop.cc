@@ -752,7 +752,10 @@ static void drawDiagnostics() {
         if (!ok)
             missing += " " + fs::path(file).filename().string();
     }
-    text(306, 560, missing.empty() ? "Runtime files present" : "Missing:" + missing, muted, mono, 13);
+    text(306, 560,
+         gpuDiagnostics() + "  |  " +
+             (missing.empty() ? "Runtime files present" : "Missing:" + missing),
+         muted, mono, 13);
 }
 
 static void socialLinks(HWND window, int testPage) {

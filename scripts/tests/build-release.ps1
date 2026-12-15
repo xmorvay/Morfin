@@ -122,7 +122,7 @@ try {
     if ($sums -ne "$((Get-FileHash -LiteralPath $zip).Hash)  morfin-win64.zip") { throw 'Incorrect sums.' }
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
-        foreach ($entry in @('music/arrival.wav','music/hover.wav','music/select.wav','bin/skin/Morfin.ico','bin/skin/fa-brands-400.ttf','bin/skin/fa-LICENSE.txt','bin/skin/MonaText.ttf','bin/defaults/bindings.ini','licenses/opus.txt','licenses/libdeflate.txt','licenses/fast-bcpack-LICENSE-MIT.txt','licenses/fast-bcpack-LICENSE-APACHE.txt','licenses/fast-bcpack-NOTICES.txt')) {
+        foreach ($entry in @('music/arrival.wav','music/hover.wav','music/select.wav','bin/skin/Morfin.ico','bin/skin/fa-brands-400.ttf','bin/skin/fa-LICENSE.txt','bin/skin/MonaText.ttf','bin/defaults/bindings.ini','bin/defaults/Morvay AMD.json','licenses/D3D12MA-LICENSE.txt','licenses/D3D12MA-NOTICES.txt','licenses/opus.txt','licenses/libdeflate.txt','licenses/fast-bcpack-LICENSE-MIT.txt','licenses/fast-bcpack-LICENSE-APACHE.txt','licenses/fast-bcpack-NOTICES.txt')) {
             if (!$archive.GetEntry($entry)) { throw "Missing launcher asset $entry" }
         }
         $scripts = @($archive.Entries.FullName -like 'linux/*')

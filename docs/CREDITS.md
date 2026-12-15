@@ -19,6 +19,8 @@ The Windows launcher uses [Dear ImGui](../launcher/native/licenses/imgui-LICENSE
 
 The opening sequence is rendered in HLSL and uses audio from the supplied Saturn UI showcase
 
+Runtime components downloaded by `scripts/get-runtimes.ps1` keep their publisher licenses beside the binaries: the AMD FidelityFX SDK (`bin/fsr/LICENSE.md`), the Microsoft Direct3D 12 Agility SDK (`bin/D3D12/LICENSE.txt` and `LICENSE-CODE.txt`), and SDL3 (`bin/sdl3-license.txt`).
+
 ## Upstream notices
 
 The following credits are preserved from the Vodka README.
