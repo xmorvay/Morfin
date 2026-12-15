@@ -18647,6 +18647,10 @@ impl Host {
                 // AMD's FSR frame generation swap chain proxies ours when
                 // asked for (and the format is SDR R8G8B8A8); otherwise ours.
                 let ours3: IDXGISwapChain3 = ours.cast()?;
+                // The runtime replaces the swap chain for the same window; DXGI
+                // refuses a second swap chain on an HWND while any reference to
+                // the old one lives. Keep only the reference passed to `wrap`.
+                drop(ours);
                 match crate::fsrfg::wrap(ours3, &self.queues[crate::queues::GRAPHICS]) {
                     Ok(amd) => amd,
                     Err(Some(back)) => back,
