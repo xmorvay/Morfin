@@ -2866,8 +2866,13 @@ mod scheduler_tests {
                 .collect();
             let mut expected = pending.clone();
             expected.sort_by_key(|r| std::cmp::Reverse(r.handed.load(Relaxed)));
-            let queue = Mutex::new(VecDeque::new());
-            assert!(promote_pending(&mut pending, &queue, true).is_none());
+            let queue = Mutex::new(ReadyQueue {
+                queue: VecDeque::new(),
+                idle: 0,
+            });
+            let (first, wake) = promote_pending(&mut pending, &queue, true);
+            assert!(first.is_none());
+            assert_eq!(wake, 0);
             for (actual, want) in pending.iter().zip(expected) {
                 assert!(Arc::ptr_eq(actual, &want));
             }
