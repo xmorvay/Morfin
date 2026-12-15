@@ -596,9 +596,14 @@ static void drawGraphics() {
          {"balanced", "Balanced"},
          {"performance", "Performance"}});
     row(263, "frame_generation", "Frame generation", "Requires a compatible graphics runtime",
-        {{"off", "Off"}, {"2x", "2×"}});
+        {{"off", "Off"}, {"2x", "2×"}, {"3x", "3×"}, {"4x", "4×"}});
     row(315, "frame_generator", "Generator", "Choose the installed provider",
         {{"dlss", "Nvidia DLSS"}, {"fsr", "AMD FSR"}, {"xess", "Intel XeSS"}});
+    if (profile.at("frame_generator") == "fsr" &&
+        (profile.at("frame_generation") == "3x" || profile.at("frame_generation") == "4x")) {
+        profile["frame_generation"] = "2x";
+        dirty = true;
+    }
     row(367, "upscaler_sharpening", "Sharpening", "Lower to soften shimmering edges",
         {{"off", "Off"}, {"0.3", "0.3"}, {"0.5", "0.5"}, {"0.7", "0.7"}, {"1.0", "1.0"}});
     row(419, "motion_blur", "Motion blur", "Camera movement", {{"off", "Off"}, {"on", "On"}});
