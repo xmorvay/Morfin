@@ -6273,7 +6273,7 @@ fn give_sizes(
     if let Some(post) = post {
         l.keep(&post.resource);
     }
-    let mut copied = false;
+    let mut copied = PostCopyBarriers::default();
     for (_, k, slot) in descs {
         let job = &jobs[*k];
         if job.posts.is_empty() {
@@ -6327,13 +6327,36 @@ fn give_sizes(
                     .CopyBufferRegion(&copy.buffer, copy.offset(dest), &post.resource, offset, 8)
             };
             C[C_POST_GIVEN].fetch_add(1, Ordering::Relaxed);
-            copied = true;
+            copied.push(&copy.buffer);
         }
     }
-    if copied {
-        // Preserve the ordering after GPU copies into title memory.
-        // SAFETY: an open list.
-        unsafe { l.list.ResourceBarrier(&[uav_barrier()]) };
+    // Order the copies into title memory before later work on those
+    // buffers: one barrier per destination buffer, none without a copy.
+    let barriers = copied.barriers();
+    if !barriers.is_empty() {
+        // SAFETY: an open list; the buffers live while the list holds them
+        // (each copy is kept by its refresh) and `copied` holds a reference.
+        unsafe { l.list.ResourceBarrier(&barriers) };
+    }
+}
+
+/// The distinct destination buffers of [`give_sizes`]' copies, each held,
+/// in first-copied order (a few: the inline eight cover a batch).
+#[derive(Default)]
+struct PostCopyBarriers {
+    buffers: smallvec::SmallVec<[ID3D12Resource; 8]>,
+}
+
+impl PostCopyBarriers {
+    fn push(&mut self, buffer: &ID3D12Resource) {
+        if self.buffers.iter().all(|b| b.as_raw() != buffer.as_raw()) {
+            self.buffers.push(buffer.clone());
+        }
+    }
+
+    /// A scoped UAV barrier per buffer copied into; none if none was.
+    fn barriers(&self) -> Vec<D3D12_RESOURCE_BARRIER> {
+        scoped_uav_barriers(self.buffers.iter())
     }
 }
 
