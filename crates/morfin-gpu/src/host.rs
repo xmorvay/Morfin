@@ -18566,15 +18566,29 @@ impl Host {
             ) {
                 intel
             } else {
-                factory
-                    .CreateSwapChainForHwnd(
-                        &self.queues[crate::queues::GRAPHICS],
-                        hwnd,
-                        &desc,
-                        None,
-                        None,
-                    )?
-                    .cast::<IDXGISwapChain3>()?
+                let ours = factory.CreateSwapChainForHwnd(
+                    &self.queues[crate::queues::GRAPHICS],
+                    hwnd,
+                    &desc,
+                    None,
+                    None,
+                )?;
+                // AMD's FSR frame generation swap chain proxies ours when
+                // asked for (and the format is SDR R8G8B8A8); otherwise ours.
+                let ours3: IDXGISwapChain3 = ours.cast()?;
+                match crate::fsrfg::wrap(ours3, &self.queues[crate::queues::GRAPHICS]) {
+                    Ok(amd) => amd,
+                    Err(Some(back)) => back,
+                    Err(None) => factory
+                        .CreateSwapChainForHwnd(
+                            &self.queues[crate::queues::GRAPHICS],
+                            hwnd,
+                            &desc,
+                            None,
+                            None,
+                        )?
+                        .cast::<IDXGISwapChain3>()?,
+                }
             };
             crate::hdr::apply_swap_chain(&swap_chain, format);
             // DXGI's own Alt+Enter puts the swap chain into its full-screen
