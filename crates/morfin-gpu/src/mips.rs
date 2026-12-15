@@ -939,13 +939,18 @@ fn read_levels(r: &Record, c: &Change, shape: &Shape, offset: u64, len: usize) -
         && c.new.0 < c.new.1
         && c.new.1 < layout.desc.mips
         && layout.desc.dimension == morfin_formats::texture::Dimension::Tex2d
-        && (r.shown.as_ref().is_none_or(|(base, ..)| *base > c.new.1)
+        // An initial 2D fallback may have the expected first level but
+        // still lack a slice or a coarser mip. Rebuild it from this read.
+        && (!r.shown_whole
+            || r.shown.as_ref().is_none_or(|(base, ..)| *base > c.new.1)
             || r.changes.front().is_some_and(|front| front.id != c.id))
     {
         return (c.first, layout.desc.mips);
     }
     c.new
 }
+
+static REPORTED_RECOVERY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn record_pieces(c: &mut Change, new: (u32, u32), slices: u32, pieces: Vec<(u32, u32)>) {
     c.done.extend(pieces);
@@ -2435,6 +2440,12 @@ fn complete(
     }
     show(handle, r, c.first, shape.clone(), hosted.clone(), ops);
     let hashes = kept_check().then(|| Arc::new(hashes));
+    if whole && !r.shown_whole && r.shown.is_some() {
+        tracing::debug!("replaced partial mip chain with a complete texture");
+        if !REPORTED_RECOVERY.swap(true, Relaxed) {
+            tracing::info!("streaming: recovered a partial texture from a complete read");
+        }
+    }
     let indexed = match c.name {
         Some(name) if whole => store
             .enter(name, r.key, &hosted, hashes.clone())

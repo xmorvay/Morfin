@@ -96,6 +96,8 @@ Morfin [supplies zero at runtime](crates/morfin-shader/src/emit/shader.rs#L253-L
 
 Use the same save, route, weather, camera, driver and graphics settings for both runs. Let the shader cache warm up first. For image comparisons, turn off frame generation and capture the same view of foliage, power lines and headlights. Check moving shadows in a clip as well as a still frame.
 
+For live scenery comparisons, launch with `MORFIN_CAPTURE` set to a fresh writable folder and `MORFIN_SCENERY_TEST=1`. After entering the world, replace `scenery.txt` in that folder with one setting per line, for example `imposter_quality=high` and `lod_scale=1.5`. Only these two keys, `grass_lod` and `small_cull_threshold` are accepted. Each change starts from the saved choices. Clear the file to restore them. Check the `scenery` lines in the play log for the applied values. Capture a frame by creating an empty `now` file. Exclude readback and focus changes from timing samples as these can interrupt frame generation.
+
 ```powershell
 ./scripts/compare-fps.ps1 -Path .\before.err.log,.\after.err.log
 ```
