@@ -224,8 +224,10 @@ fn configure_throttling(setting: Option<&str>, mut apply: impl FnMut(u32) -> boo
     if setting.map(str::trim) == Some("0") {
         apply(TIMER);
     } else if !apply(SPEED | TIMER) {
-        // Older Windows versions may reject the timer flag.
+        // If the combined update is rejected, apply each opt-out independently
+        // so the 1 ms mixer timer opt-out is never dropped silently.
         apply(SPEED);
+        apply(TIMER);
     }
 }
 
@@ -271,7 +273,7 @@ fn ecoqos_opt_out_preserves_timers_and_handles_older_windows() {
         calls
     };
     assert_eq!(masks(None, true), [SPEED | TIMER]);
-    assert_eq!(masks(Some("1"), false), [SPEED | TIMER, SPEED]);
+    assert_eq!(masks(Some("1"), false), [SPEED | TIMER, SPEED, TIMER]);
     assert_eq!(masks(Some(" 0 "), true), [TIMER]);
     assert_eq!(masks(Some("0"), false), [TIMER]);
 }
