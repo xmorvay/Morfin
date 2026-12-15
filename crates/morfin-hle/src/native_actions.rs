@@ -107,6 +107,8 @@ const LEFT_TRIGGER: u32 = 0x3009;
 const RIGHT_TRIGGER: u32 = 0x300c;
 const HASH_SCRIPT_LT: u32 = joaat("INPUT_SCRIPT_LT");
 const HASH_SCRIPT_RT: u32 = joaat("INPUT_SCRIPT_RT");
+// Drill-specific controls identified in PR #1084.
+const DEFAULT_DRILL_SIGNATURE: [u32; 3] = [0x296A_FCEA, 0xB291_5FE0, 0x597C_337F];
 
 /// Button copy sources (`0x1020..=0x102d`) and analog combo sources (`0x2200..=0x220d`).
 /// Never overlaps `0x1040`/`0x1041` (cursor buttons).
@@ -699,7 +701,7 @@ pub(crate) fn clear_wheel() {
 
 static BASE: AtomicUsize = AtomicUsize::new(0);
 static KBM_SUBSCRIBED: AtomicBool = AtomicBool::new(false);
-static SCRIPT_TRIGGERS: AtomicBool = AtomicBool::new(false);
+static TRIGGER_CONTEXT: AtomicU8 = AtomicU8::new(TriggerContext::Idle as u8);
 static STICK_CONTEXT: AtomicU8 = AtomicU8::new(StickContext::Idle as u8);
 static FRAME_COUNT: AtomicU64 = AtomicU64::new(0);
 static FORCE_RESCAN: AtomicBool = AtomicBool::new(false);
@@ -793,8 +795,21 @@ pub(crate) fn right_stick_context(seat: impl FnOnce() -> crate::vehicle::Seat) -
     StickContext::resolve(STICK_CONTEXT.load(Ordering::Acquire), seat)
 }
 
-pub(crate) fn minigame_triggers_active() -> bool {
-    SCRIPT_TRIGGERS.load(Ordering::Acquire)
+/// Publish literal routing and pressure together so a poll cannot mix two frames.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub(crate) enum TriggerContext {
+    Idle,
+    Digital,
+    Drill,
+}
+
+pub(crate) fn trigger_context() -> TriggerContext {
+    match TRIGGER_CONTEXT.load(Ordering::Acquire) {
+        c if c == TriggerContext::Digital as u8 => TriggerContext::Digital,
+        c if c == TriggerContext::Drill as u8 => TriggerContext::Drill,
+        _ => TriggerContext::Idle,
+    }
 }
 
 /// One coherent snapshot for the polling thread. Each nibble stores the
@@ -921,16 +936,20 @@ unsafe extern "C" fn input_update(_regs: *mut Regs) {
     let _ = std::panic::catch_unwind(|| {
         let cfg = mnk::native_action_settings().unwrap_or_default();
         let frame = FRAME_COUNT.fetch_add(1, Ordering::Relaxed);
-        let in_world = crate::vehicle::in_world() && crate::mouselook::menu_or_paused().is_none();
+        let world = crate::vehicle::in_world();
+        let paused = crate::mouselook::menu_or_paused().is_some();
+        let in_world = world && !paused;
         if frame % 4 == 0 {
-            crate::spotify_radio::sample(base, crate::vehicle::in_world());
+            crate::spotify_radio::sample(base, world);
         }
-        let seat = if in_world {
+        let world_seat = if world {
             crate::vehicle::seat()
         } else {
             Seat::None
         };
+        let seat = if in_world { world_seat } else { Seat::None };
         let on_foot = in_world && seat == Seat::None;
+        let on_foot_in_world = world && world_seat == Seat::None;
         let layout_seat = (on_foot
             || (crate::vehicle::keyboard_driving()
                 && matches!(seat, Seat::Driver | Seat::BoatDriver)))
@@ -958,10 +977,12 @@ unsafe extern "C" fn input_update(_regs: *mut Regs) {
             publish_actions(base as u64, &st);
             let scan = scan_minigame_active(base as u64, &st.minigame_ctls, &st.camera_look_ctls);
             let (context, matched_ctl) = scan.stick;
-            let triggers = on_foot && scan.trigger_pair;
-            if SCRIPT_TRIGGERS.swap(triggers, Ordering::Release) != triggers {
+            let previous = trigger_context();
+            let triggers = scan.triggers(on_foot_in_world, paused || mnk::menu_open(), previous);
+            if triggers != previous {
+                TRIGGER_CONTEXT.store(triggers as u8, Ordering::Release);
                 tracing::info!(
-                    active = triggers,
+                    ?triggers,
                     "native actions: trigger minigame context switched"
                 );
             }
@@ -1393,13 +1414,37 @@ unsafe fn read_layout(
 struct MinigameScan {
     stick: (StickContext, Option<u16>),
     trigger_pair: bool,
+    drill_marker: bool,
 }
 
 impl MinigameScan {
     const IDLE: Self = Self {
         stick: (StickContext::Idle, None),
         trigger_pair: false,
+        drill_marker: false,
     };
+
+    fn triggers(
+        &self,
+        on_foot: bool,
+        overlay_paused: bool,
+        previous: TriggerContext,
+    ) -> TriggerContext {
+        // The drill marker can disappear during a squeeze. Keep confirmation alive
+        // across transient F10/pause overlays and while the pair remains uninterrupted;
+        // workouts expose the pair alone.
+        if !on_foot {
+            TriggerContext::Idle
+        } else if overlay_paused {
+            previous
+        } else if !self.trigger_pair {
+            TriggerContext::Idle
+        } else if self.drill_marker || previous == TriggerContext::Drill {
+            TriggerContext::Drill
+        } else {
+            TriggerContext::Digital
+        }
+    }
 }
 
 /// Return the active right-stick context, control index and scripted trigger pair. A known
@@ -1452,11 +1497,12 @@ unsafe fn scan_minigame_active_in_map(
     }
     let mut script_lt = false;
     let mut script_rt = false;
+    let mut drill_marker = false;
     let mut known = None;
     let mut any_camera_look = false;
     let mut radio = None;
     let mut first_active_non_camera: Option<u16> = None;
-    'groups: for g in 0..groups {
+    for g in 0..groups {
         let blk = gptr + (g * 0x790) as u64;
         for j in 0..16u64 {
             let ctrl = unsafe { ((blk + j) as *const u8).read() };
@@ -1465,11 +1511,11 @@ unsafe fn scan_minigame_active_in_map(
             }
             let rec = blk + 0x10 + j * 0x78;
             let key = unsafe { (rec as *const u32).read_unaligned() };
-            match key {
-                LEFT_TRIGGER | RIGHT_TRIGGER => {}
-                RIGHT_X | RIGHT_Y if scan_sticks => {}
+            let trigger_source = match key {
+                LEFT_TRIGGER | RIGHT_TRIGGER | LEFT_X | LEFT_Y => true,
+                RIGHT_X | RIGHT_Y if scan_sticks => false,
                 _ => continue,
-            }
+            };
             for (cnt_off, ptr_off) in [(0x0cu64, 0x10u64), (0x1cu64, 0x20u64)] {
                 let n = unsafe { ((rec + cnt_off) as *const u32).read_unaligned() } as usize;
                 let p = unsafe { ((rec + ptr_off) as *const u64).read_unaligned() };
@@ -1489,16 +1535,13 @@ unsafe fn scan_minigame_active_in_map(
                     if !unsafe { control_enabled(controls_ptr, controls_count, ctl) } {
                         continue;
                     }
-                    // The drill exposes both scripted triggers. A single scripted
-                    // prompt must still respond immediately to a digital press.
-                    if matches!(key, LEFT_TRIGGER | RIGHT_TRIGGER) {
+                    // A marker can follow both triggers, including on the left stick.
+                    if trigger_source {
                         if controls_ptr != 0 && usize::from(ctl) < controls_count {
                             let hash = unsafe { control_hash(controls_ptr, usize::from(ctl)) };
                             script_lt |= key == LEFT_TRIGGER && hash == HASH_SCRIPT_LT;
                             script_rt |= key == RIGHT_TRIGGER && hash == HASH_SCRIPT_RT;
-                            if !scan_sticks && script_lt && script_rt {
-                                break 'groups;
-                            }
+                            drill_marker |= DEFAULT_DRILL_SIGNATURE.contains(&hash);
                         }
                         continue;
                     }
@@ -1537,6 +1580,7 @@ unsafe fn scan_minigame_active_in_map(
     MinigameScan {
         stick,
         trigger_pair: script_lt && script_rt,
+        drill_marker,
     }
 }
 
