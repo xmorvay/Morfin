@@ -100,10 +100,24 @@ const VERBATIM: [u16; 4] = [b'\\' as u16, b'\\' as u16, b'?' as u16, b'\\' as u1
 /// host's MAX_PATH limit (248 characters for a directory, 260 for a file).
 const LONG: usize = 248;
 
-/// `root` and the title's `tail` as a `\\?\` path. That form turns off the
-/// host's own clean-up, so `/` becomes `\` and `.` and `..` are resolved
-/// here (`..` stops at the root).
-fn verbatim(root: &[u16], tail: &[u16]) -> Vec<u16> {
+/// The tail's components with `.` dropped and `..` cancelling only tail
+/// components: a title can never climb above its mounted root.
+fn tail_parts(tail: &[u16]) -> Vec<&[u16]> {
+    let dot = u16::from(b'.');
+    let mut parts = Vec::new();
+    for part in tail.split(|c| SEPARATORS.contains(c)) {
+        match part {
+            [] => {}
+            [d] if *d == dot => {}
+            [d, e] if [*d, *e] == [dot; 2] => drop(parts.pop()),
+            _ => parts.push(part),
+        }
+    }
+    parts
+}
+
+/// `root` as a `\\?\` path, without trailing separators.
+fn verbatim_root(root: &[u16]) -> Vec<u16> {
     let backslash = u16::from(b'\\');
     let mut out = if root.starts_with(&VERBATIM) {
         root.to_vec()
@@ -115,32 +129,34 @@ fn verbatim(root: &[u16], tail: &[u16]) -> Vec<u16> {
     } else {
         [&VERBATIM[..], root].concat()
     };
-    while out.last() == Some(&backslash) {
+    while out.len() > 3 && out.last() == Some(&backslash) {
         out.pop();
-    }
-    let dot = u16::from(b'.');
-    let mut parts: Vec<&[u16]> = Vec::new();
-    for part in tail.split(|c| SEPARATORS.contains(c)) {
-        match part {
-            [] => {}
-            [d] if *d == dot => {}
-            [d, e] if [*d, *e] == [dot; 2] => drop(parts.pop()),
-            _ => parts.push(part),
-        }
-    }
-    for part in parts {
-        out.push(backslash);
-        out.extend_from_slice(part);
     }
     out
 }
 
+/// Appends the normalized `tail` to `base`, keeping `base` itself intact.
+fn join_parts(mut base: Vec<u16>, tail: &[u16]) -> Vec<u16> {
+    let backslash = u16::from(b'\\');
+    while base.len() > 3 && base.last() == Some(&backslash) {
+        base.pop();
+    }
+    for part in tail_parts(tail) {
+        if base.last() != Some(&backslash) {
+            base.push(backslash);
+        }
+        base.extend_from_slice(part);
+    }
+    base
+}
+
 /// The host path, NUL-terminated, for `path` (without its NUL) if it is on
-/// a virtual drive.
+/// a virtual drive. `.` and `..` are resolved before the host sees the path
+/// (`..` stops at the mounted root), for short and long paths alike.
 pub(crate) fn translate(path: &[u16]) -> Option<Vec<u16>> {
-    let (prefix, rest) = match path.strip_prefix(&VERBATIM[..]) {
-        Some(rest) => (&VERBATIM[..], rest),
-        None => (&[][..], path),
+    let (verbatim, rest) = match path.strip_prefix(&VERBATIM[..]) {
+        Some(rest) => (true, rest),
+        None => (false, path),
     };
     let &[letter, colon, ..] = rest else {
         return None;
@@ -153,25 +169,17 @@ pub(crate) fn translate(path: &[u16]) -> Option<Vec<u16>> {
     let drives = drives();
     let (_, root) = drives.iter().find(|(l, _)| *l == letter)?;
     let tail = &rest[2..];
-    if prefix.is_empty() && root.len() + tail.len() >= LONG {
-        let mut out = verbatim(root, tail);
-        out.push(0);
-        return Some(out);
-    }
-    let mut out = prefix.to_vec();
-    out.extend_from_slice(root);
-    // `X:` and `X:name` are relative to the root.
-    if !tail.first().is_some_and(|c| SEPARATORS.contains(c)) {
-        out.push(b'\\'.into());
-    }
-    let verbatim = !prefix.is_empty();
-    out.extend(tail.iter().map(|&c| {
-        if verbatim && c == u16::from(b'/') {
-            b'\\'.into()
-        } else {
-            c
+    let long = !verbatim && root.len() + tail.len() >= LONG;
+    let base = if verbatim || long {
+        verbatim_root(root)
+    } else {
+        let mut base = root.clone();
+        while base.len() > 3 && base.last() == Some(&u16::from(b'\\')) {
+            base.pop();
         }
-    }));
+        base
+    };
+    let mut out = join_parts(base, tail);
     out.push(0);
     Some(out)
 }
@@ -757,6 +765,50 @@ extern "C" fn fiopen(path: *const c_char, mode: i32, protection: i32) -> File {
                 path, mode, protection,
             )
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn translated(path: &str) -> Option<String> {
+        let wide: Vec<u16> = path.encode_utf16().collect();
+        translate(&wide).map(|out| String::from_utf16_lossy(&out[..out.len() - 1]))
+    }
+
+    #[test]
+    fn virtual_paths_never_climb_above_the_mounted_root() {
+        mount_at('Q', Path::new(r"C:\morfin-test-root"));
+        let root = r"C:\morfin-test-root";
+        assert_eq!(
+            translated(r"Q:\..\..\Windows\win.ini").as_deref(),
+            Some(r"C:\morfin-test-root\Windows\win.ini")
+        );
+        assert_eq!(
+            translated(r"Q:\a\..\b\.\c").as_deref(),
+            Some(r"C:\morfin-test-root\b\c")
+        );
+        assert_eq!(
+            translated(r"\\?\Q:\..\secret").as_deref(),
+            Some(r"\\?\C:\morfin-test-root\secret")
+        );
+        assert_eq!(
+            translated(r"Q:relative").as_deref(),
+            Some(r"C:\morfin-test-root\relative")
+        );
+        assert_eq!(translated(r"Q:\..\..").as_deref(), Some(root));
+        assert_eq!(
+            translated(r"Q:/../x").as_deref(),
+            Some(r"C:\morfin-test-root\x")
+        );
+        assert_eq!(translated(r"C:\Windows\x"), None);
+
+        let long = format!(r"Q:\..\{}", "a".repeat(260));
+        let text = translated(&long).unwrap();
+        assert!(text.starts_with(r"\\?\C:\morfin-test-root\"));
+        assert!(text.ends_with(&"a".repeat(260)));
+        drives().retain(|(letter, _)| *letter != u16::from(b'Q'));
     }
 }
 
