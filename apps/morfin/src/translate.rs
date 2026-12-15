@@ -975,6 +975,60 @@ mod discovery;
 mod prepare;
 pub use prepare::{PrepareMode, prepare_shaders};
 
+#[derive(Default)]
+struct Skipped(BTreeMap<String, (usize, Vec<String>)>);
+
+impl Skipped {
+    const EXAMPLES: usize = 8;
+    const REASONS: usize = 40;
+
+    fn add(&mut self, error: &str, hash: blake3::Hash) {
+        let reason = error
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .chars()
+            .take(160)
+            .map(|c| if c.is_ascii_digit() { '#' } else { c })
+            .collect();
+        let (count, examples) = self.0.entry(reason).or_default();
+        *count += 1;
+        // Keep the smallest hashes regardless of worker completion order.
+        let hex = hash.to_hex();
+        let name = &hex[..16];
+        if let Err(at) = examples.binary_search_by(|s| s.as_str().cmp(name))
+            && at < Self::EXAMPLES
+        {
+            examples.insert(at, name.to_owned());
+            examples.truncate(Self::EXAMPLES);
+        }
+    }
+
+    fn lines(&self) -> Vec<String> {
+        let mut reasons: Vec<_> = self.0.iter().collect();
+        // Stable sort preserves the map's alphabetical order for ties.
+        reasons.sort_by_key(|(_, (count, _))| std::cmp::Reverse(*count));
+        let mut lines: Vec<_> = reasons
+            .iter()
+            .take(Self::REASONS)
+            .map(|(why, (count, examples))| {
+                let more = if *count > examples.len() { ", ..." } else { "" };
+                format!(
+                    "skipped      {count} x {why} ({}{more})",
+                    examples.join(", ")
+                )
+            })
+            .collect();
+        if reasons.len() > Self::REASONS {
+            lines.push(format!(
+                "skipped      and {} more reasons",
+                reasons.len() - Self::REASONS
+            ));
+        }
+        lines
+    }
+}
+
 fn input_files(paths: &[PathBuf]) -> impl Iterator<Item = walkdir::DirEntry> {
     paths
         .iter()
