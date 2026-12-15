@@ -854,7 +854,7 @@ fn verify_signature(path: &std::path::Path) -> Result<(), String> {
 /// issued to `signer` (its subject's simple display name, the name Windows
 /// shows under Digital Signatures): a valid signature of anyone else's is
 /// refused.
-pub(crate) fn verify_signed_by(path: &std::path::Path, signer: &str) -> Result<(), String> {
+pub fn verify_signed_by(path: &std::path::Path, signer: &str) -> Result<(), String> {
     verify(path, Some(signer))
 }
 

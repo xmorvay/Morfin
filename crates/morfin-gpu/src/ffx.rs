@@ -417,6 +417,7 @@ fn load() -> Result<String, String> {
         r"{}\amd_fidelityfx_loader_dx12.dll",
         folder.trim_end_matches(['\\', '/'])
     );
+    crate::streamline::verify_signed_by(std::path::Path::new(&path), "Advanced Micro Devices")?;
     let w = wide(&path);
     // SAFETY: a terminated path. The altered search finds the effect
     // libraries the loader loads from its own folder.
