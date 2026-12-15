@@ -123,6 +123,18 @@ pub fn stage(target: &Path, dest: &Path) -> Result<()> {
         !parent.starts_with(shaders.canonicalize()?),
         "Output inside shader-replace"
     );
+    for &(src, name) in ASSETS {
+        if name.starts_with("config/profiles/") {
+            let profile: serde_json::Value = serde_json::from_slice(&fs::read(src)?)
+                .with_context(|| format!("Invalid profile {src}"))?;
+            for key in ["console", "resolution", "upscaler", "frame_generator"] {
+                ensure!(
+                    profile[key].as_str().is_some_and(|v| !v.trim().is_empty()),
+                    "Missing {key} in {src}"
+                );
+            }
+        }
+    }
     // Verify downloads before creating the install. A failed download can be retried
     // with the same command without leaving a half-installed MorfinVI behind.
     let libraries = target.join("morfin-runtimes");
