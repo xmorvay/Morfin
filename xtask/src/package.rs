@@ -39,10 +39,7 @@ const ASSETS: &[(&str, &str)] = &[
         "launcher/native/j/Morvay.json",
         "config/profiles/Morvay.json",
     ),
-    (
-        "launcher/native/j/Morvay AMD.json",
-        "config/profiles/Morvay AMD.json",
-    ),
+    ("launcher/native/j/Flu.json", "config/profiles/Flu.json"),
     (
         "launcher/native/j/Morvay Ultra.json",
         "config/profiles/Morvay Ultra.json",

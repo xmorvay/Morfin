@@ -1,5 +1,6 @@
 #pragma once
 #include "json.hpp"
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -21,6 +22,7 @@ fs::path runtime();
 Json readJson(fs::path path);
 void loadProfiles();
 void selectProfile(const std::string& name);
+std::string profileForVendor(uint32_t vendor_id);
 void duplicateProfile();
 void reloadProfile();
 void setGameDir(const fs::path& path);
