@@ -9,6 +9,7 @@
 #include <cmath>
 #include <map>
 #include <algorithm>
+#include <vector>
 using namespace std;
 using namespace morfin;
 namespace ui = ImGui;
@@ -722,8 +723,31 @@ static void drawDiagnostics() {
     toggle(456, "clear_edges", "Remove edge shading", "Experimental. Switch off if square artifacts appear");
     fileRow(505, "Session logs", logs);
     string missing;
-    for (auto file : {"morfin.exe", "D3D12/D3D12Core.dll", "dlss/nvngx_dlss.dll",
-                      "streamline/sl.interposer.dll", "streamline/sl.dlss_g.dll"}) {
+    const string upscaler = profile.value("upscaler", "");
+    const string generator = profile.value("frame_generator", "");
+    vector<string> required = {"morfin.exe", "D3D12/D3D12Core.dll"};
+    if (upscaler == "fsr" || generator == "fsr") {
+        required.push_back("fsr/amd_fidelityfx_loader_dx12.dll");
+        required.push_back("fsr/amd_fidelityfx_upscaler_dx12.dll");
+        required.push_back("fsr/amd_fidelityfx_framegeneration_dx12.dll");
+    } else if (upscaler == "xess" || generator == "xess") {
+        required.push_back("xess/libxess.dll");
+        if (generator == "xess") {
+            required.push_back("xess/libxess_fg.dll");
+            required.push_back("xess/libxell.dll");
+        }
+    } else if (upscaler == "dlss" || generator == "dlss") {
+        required.push_back("dlss/nvngx_dlss.dll");
+        if (generator == "dlss") {
+            required.push_back("streamline/sl.interposer.dll");
+            required.push_back("streamline/sl.dlss_g.dll");
+        }
+    } else {
+        required.push_back("dlss/nvngx_dlss.dll");
+        required.push_back("streamline/sl.interposer.dll");
+        required.push_back("streamline/sl.dlss_g.dll");
+    }
+    for (const auto& file : required) {
         bool ok = fs::is_regular_file(root / "bin" / file);
         if (!ok)
             missing += " " + fs::path(file).filename().string();

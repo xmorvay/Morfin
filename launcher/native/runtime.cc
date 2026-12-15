@@ -106,7 +106,19 @@ static void configureGame() {
     env(L"MORFIN_MNK_BINDINGS", config / "bindings.ini");
     env(L"MORFIN_DLSS_PATH", root / "bin/dlss");
     env(L"MORFIN_STREAMLINE_DIR", root / "bin/streamline");
+    env(L"MORFIN_FSR_PATH", root / "bin/fsr");
+    env(L"MORFIN_XESS_PATH", root / "bin/xess");
     env(L"MORFIN_MUSIC_DIR", root / "radios");
+    if (profile.contains("fsr_version") && profile["fsr_version"].is_string() &&
+        !profile["fsr_version"].get<string>().empty())
+        env(L"MORFIN_FSR_VERSION", pathOf(profile["fsr_version"].get<string>()));
+    else
+        SetEnvironmentVariableW(L"MORFIN_FSR_VERSION", nullptr);
+    if (profile.contains("fsr_fg_version") && profile["fsr_fg_version"].is_string() &&
+        !profile["fsr_fg_version"].get<string>().empty())
+        env(L"MORFIN_FSR_FG_VERSION", pathOf(profile["fsr_fg_version"].get<string>()));
+    else
+        SetEnvironmentVariableW(L"MORFIN_FSR_FG_VERSION", nullptr);
     const bool turkish = profile.value("turkish_subtitles", false);
     if (turkish)
         env(L"MORFIN_NATIVE_SUBTITLES", root / "subtitles/native");
