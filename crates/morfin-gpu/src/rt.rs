@@ -248,6 +248,49 @@ fn made() -> Option<&'static Ready> {
     READY.get().and_then(Option::as_ref)
 }
 
+/// Whether the dispatches that trace are held back now (dropped, as before [`Ready`]): for
+/// `MORFIN_RT_HOLD_FRAMES` frames (60 on an AMD host, else 0) from the first one that traces,
+/// and again from the first after [`HOLD_GAP`] frames with none (a loading screen).
+///
+/// On an RX 7600 the device hung (DXGI_ERROR_DEVICE_HUNG) at the first frames that traced on
+/// entering the world; dropping dispatches over unbuilt structures ([`drop_unbuilt`]) does not
+/// cover it. Held back, 8 of 8 boots kept the device and lighting was the same once they ran.
+fn held() -> bool {
+    static FRAMES: OnceLock<u64> = OnceLock::new();
+    let frames = *FRAMES.get_or_init(|| {
+        let asked = std::env::var("MORFIN_RT_HOLD_FRAMES")
+            .ok()
+            .and_then(|v| v.trim().parse().ok());
+        let n = asked.unwrap_or(if morfin_shader::emit::host_is_amd() {
+            60
+        } else {
+            0
+        });
+        if n > 0 {
+            tracing::info!(
+                frames = n,
+                "host ray tracing: the first frames that trace after a stretch without are held back \
+                 (MORFIN_RT_HOLD_FRAMES)"
+            );
+        }
+        n
+    });
+    if frames == 0 {
+        return false;
+    }
+    static START: AtomicU64 = AtomicU64::new(0);
+    static LAST: AtomicU64 = AtomicU64::new(u64::MAX);
+    let now = crate::frame::current();
+    let last = LAST.swap(now, Ordering::Relaxed);
+    if last == u64::MAX || now > last.saturating_add(HOLD_GAP) {
+        START.store(now, Ordering::Relaxed);
+    }
+    now < START.load(Ordering::Relaxed).saturating_add(frames)
+}
+
+/// Frames without a dispatch that traces after which [`held`] holds the next ones back again.
+const HOLD_GAP: u64 = 30;
+
 fn make_ready() -> Option<Ready> {
     let _zone = morfin_tracy::zone!("ray tracing: set-up");
     let host = host()?;
@@ -2368,6 +2411,10 @@ pub(crate) fn structure(
     #[cfg(not(feature = "diagnostics"))]
     let _ = view;
     let ready = made();
+    if ready.is_some() && held() {
+        count(hash, P_DROPPED);
+        return None;
+    }
     let Some(ready) = ready else {
         count(hash, P_DROPPED);
         static ONCE: std::sync::Once = std::sync::Once::new();
@@ -3211,7 +3258,7 @@ fn remove_stale(stale: &[(u64, u64)]) {
 /// (an in-place rebuild changes what a top level holds). False before [`Ready`] is made: the
 /// dispatch is dropped (counted for `hash`).
 pub(crate) fn heap_structures(list: &HostList, hash: &str) -> bool {
-    if made().is_none() {
+    if made().is_none() || held() {
         count(hash, P_DROPPED);
         return false;
     }
