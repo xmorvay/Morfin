@@ -34,6 +34,7 @@ use morfin_formats::bcpack::{self, Tables};
 use morfin_gpu::mips::Destination;
 
 mod inflate_cache;
+mod prefetch;
 mod scratch;
 mod stats;
 mod store;
@@ -284,6 +285,7 @@ struct File {
     // FILE_SHARE_READ excludes writers for this open. Keep the length off
     // the workers' hot path along with the store's file identity.
     length: Option<u64>,
+    mapping: prefetch::Mapping,
     /// Per-worker reopened handles so concurrent `seek_read` calls don't
     /// serialize on Windows' kernel `FILE_OBJECT` lock (#3951, ~4x faster).
     readers: Mutex<Vec<std::fs::File>>,
@@ -299,6 +301,7 @@ impl File {
         Self {
             generation: NEXT_OPEN.fetch_add(1, Ordering::Relaxed),
             length: file.metadata().ok().map(|m| m.len()),
+            mapping: prefetch::Mapping::default(),
             file,
             readers: Mutex::new(Vec::new()),
             no_readers: AtomicBool::new(false),
@@ -698,6 +701,12 @@ fn work(scheduler: &'static Scheduler, burst: bool) {
             tracing::warn!(priority, burst, %error, "dstorage: setting worker priority failed");
         }
     }
+    let prefetch = !std::env::var("MORFIN_DSTORAGE_PREFETCH").is_ok_and(|v| {
+        matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "0" | "off" | "false"
+        )
+    });
     let mut lanes = scheduler.lock();
     loop {
         let Some(mut job) = lanes.start_for(burst, &scheduler.work) else {
@@ -707,9 +716,18 @@ fn work(scheduler: &'static Scheduler, burst: bool) {
                 .unwrap_or_else(|e| e.into_inner());
             continue;
         };
+        let next = if prefetch {
+            lanes
+                .lanes
+                .get(&job.lane)
+                .and_then(|lane| lane.reads.front())
+                .map(|r| r.1.request)
+        } else {
+            None
+        };
         drop(lanes);
         stats::started(job.queued);
-        let result = execute(&job.request, job.into.as_ref());
+        let result = execute(&job.request, job.into.as_ref(), next.as_ref());
         // Release source staging budget before synchronous mip landing so another
         // queued read can enter staging without waiting on GPU upload scheduling.
         if matches!(job.into, Some(Destination::Buffer(_))) && job.staging > 0 {
@@ -1084,6 +1102,32 @@ impl Request {
         (self.options & !(ZLIB | BCPACK) == 0 && !self.source.is_null())
             .then(|| self.source.cast_mut().cast())
     }
+
+    /// Best-effort read-ahead of the next request in the lane into the OS
+    /// working set. The running queued request holds its file reference until
+    /// [`QueuedRequest::release_file`], so the file stays open through this.
+    fn prefetch_next(&self, next: &Request) {
+        let Some(file) = self.file_source() else {
+            return;
+        };
+        if next.file_source() != Some(file)
+            || next.destination.is_null()
+            || (next.options == 0 && next.source_size > next.destination_size)
+        {
+            return;
+        }
+        // SAFETY: the running queued request holds this file reference.
+        let entry = unsafe { &(*file).state };
+        let Some(size) = entry.length else {
+            return;
+        };
+        if store::wanted(next, entry.id.as_ref()).is_some_and(|wanted| wanted.may_be_cached()) {
+            return;
+        }
+        entry
+            .mapping
+            .hint(&entry.file, size, next.offset, next.source_size);
+    }
 }
 
 /// A queued read request, holding a reference on its file source (if any) so
@@ -1347,7 +1391,11 @@ fn fail_with_read(request: &Request, hr: HRESULT, why: &str, read: Option<usize>
 
 /// Reads, inflates and/or unpacks, and writes one request; how it was
 /// served.
-fn execute(request: &Request, into: Option<&Destination>) -> Result<Served, HRESULT> {
+fn execute(
+    request: &Request,
+    into: Option<&Destination>,
+    next: Option<&Request>,
+) -> Result<Served, HRESULT> {
     let _zone = morfin_tracy::zone!("dstorage: request", "{} B", request.destination_size);
     let options = request.options;
     let fail = |hr: HRESULT, why: &str| fail(request, hr, why);
@@ -1440,6 +1488,9 @@ fn execute(request: &Request, into: Option<&Destination>) -> Result<Served, HRES
             })
         })?;
         return Ok(Served::Stored);
+    }
+    if let Some(next) = next {
+        request.prefetch_next(next);
     }
     let source = unpacked_source(request, bc)?;
     let mut kept = None;
@@ -2668,7 +2719,7 @@ mod queue_tests {
                 ..test_req(packed.len() as u32, bc << 1)
             });
             release::<File>(file.cast()); // The queue owns the remaining reference.
-            let result = execute(&request, Some(&Destination::Title));
+            let result = execute(&request, Some(&Destination::Title), None);
             drop(request);
             (result, out)
         };
@@ -2710,7 +2761,7 @@ mod queue_tests {
         };
         Scratch::read(8).unwrap().fill(0xcc);
         assert!(matches!(
-            execute(&request, Some(&Destination::Title)),
+            execute(&request, Some(&Destination::Title), None),
             Err(END_OF_FILE)
         ));
         assert_eq!(out, [0xa5; 8]);
@@ -2720,7 +2771,7 @@ mod queue_tests {
             ..request
         };
         assert!(matches!(
-            execute(&short, Some(&Destination::Title)),
+            execute(&short, Some(&Destination::Title), None),
             Ok(Served::Plain)
         ));
         assert_eq!(&out, b"llo\xa5\xa5\xa5\xa5\xa5");
@@ -2786,7 +2837,7 @@ mod queue_tests {
             ..request
         };
         assert!(matches!(
-            execute(&overflow, Some(&Destination::Title)),
+            execute(&overflow, Some(&Destination::Title), None),
             Err(END_OF_FILE)
         ));
         assert_eq!(out, [0xa5; 4]);
@@ -2801,7 +2852,7 @@ mod queue_tests {
             ..overflow
         };
         assert!(matches!(
-            execute(&in_range, Some(&Destination::Title)),
+            execute(&in_range, Some(&Destination::Title), None),
             Ok(Served::Plain)
         ));
         assert_eq!(&out, b"ello");

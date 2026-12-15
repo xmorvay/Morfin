@@ -854,6 +854,17 @@ impl Store {
 }
 
 impl Wanted<'_> {
+    /// Whether the store may already hold this key: a best-effort hint for
+    /// read-ahead, true while the index cannot be read.
+    pub(super) fn may_be_cached(&self) -> bool {
+        STORE.get().is_some_and(|store| {
+            store
+                .index
+                .try_read()
+                .map_or(true, |index| index.contains_key(&self.key))
+        })
+    }
+
     /// The stored result, checked, if there is one.
     pub(crate) fn get(&self) -> Option<Stored> {
         let store = STORE.get()?;
