@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - name: Rust toolchain
+        run: rustup show
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Check workspace tests
+        run: cargo check --workspace --tests --locked
+      - name: Portable unit tests
+        run: cargo test --locked --lib -p morfin-core -p morfin-loader -p morfin-pipeline -p morfin-formats -p morfin-deflate -p morfin-opus -p morfin-game -p morfin-ultrawide
+      - name: Release packaging checks
+        shell: powershell
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/tests/build-release.ps1
