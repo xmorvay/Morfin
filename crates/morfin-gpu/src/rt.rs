@@ -5584,7 +5584,23 @@ fn record_jobs(ready: &Ready, l: &HostList, mut jobs: Vec<Job>, rehydrate: bool)
     // The layer's scratch, for a rehydrate call's builds.
     SCRATCH_MOST.fetch_max(scratch_len, Ordering::Relaxed);
     let scratch = if scratch_len == 0 {
-        None
+        if descs.len() > 1 && parallel_builds() && !ordered_disjoint(&build_memory) {
+            let builds = descs
+                .iter()
+                .zip(&mut build_memory)
+                .map(|((desc, k, _), memory)| {
+                    (jobs[*k].top, desc.DestAccelerationStructureData, memory)
+                });
+            parallel_scratch(builds, |bytes| {
+                buffer(
+                    bytes,
+                    D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                    "ray tracing parallel scratch",
+                )
+            })
+        } else {
+            None
+        }
     } else {
         let Some(scratch) = buffer(
             scratch_len,
@@ -5818,6 +5834,18 @@ impl BuildBatch {
         scratch: u64,
         scratch_size: u64,
     ) -> bool {
+        self.push_with(top, dest, result_size, scratch, scratch_size, || false)
+    }
+
+    fn push_with(
+        &mut self,
+        top: bool,
+        dest: u64,
+        result_size: u64,
+        scratch: u64,
+        scratch_size: u64,
+        redirect: impl FnOnce() -> bool,
+    ) -> bool {
         let dest_end = dest.saturating_add(result_size.max(1));
         let scratch_end = scratch.saturating_add(scratch_size.max(1));
         let overlaps = |ranges: &BTreeMap<u64, u64>, at, end| {
@@ -5826,11 +5854,17 @@ impl BuildBatch {
                 .next_back()
                 .is_some_and(|(_, &last_end)| at < last_end)
         };
-        let barrier = self.top.is_some_and(|old| old != top)
-            || overlaps(&self.results, dest, dest_end)
-            || overlaps(&self.scratch, scratch, scratch_end)
+        let result_dep =
+            self.top.is_some_and(|old| old != top) || overlaps(&self.results, dest, dest_end);
+        let prior_scratch_dep = overlaps(&self.scratch, dest, dest_end);
+        let conflict = overlaps(&self.scratch, scratch, scratch_end)
             || overlaps(&self.results, scratch, scratch_end)
             || overlaps(&self.scratch, dest, dest_end);
+        if conflict && !result_dep && !prior_scratch_dep && redirect() {
+            self.results.insert(dest, dest_end);
+            return false;
+        }
+        let barrier = result_dep || prior_scratch_dep || conflict;
         if barrier {
             self.results.clear();
             self.scratch.clear();
@@ -5840,6 +5874,63 @@ impl BuildBatch {
         self.scratch.insert(scratch, scratch_end);
         barrier
     }
+}
+
+fn parallel_builds() -> bool {
+    static ENABLED: OnceLock<bool> = OnceLock::new();
+    *ENABLED.get_or_init(|| match std::env::var("MORFIN_RT_PARALLEL") {
+        Ok(value) => matches!(
+            value.trim().to_ascii_lowercase().as_str(),
+            "1" | "on" | "true"
+        ),
+        Err(_) => false,
+    })
+}
+
+fn ordered_disjoint(memory: &[(Result<u64, u64>, u64, u64)]) -> bool {
+    memory.windows(2).all(|pair| match (pair[0].0, pair[1].0) {
+        (Ok(a), Ok(b)) => a.saturating_add(pair[0].1.max(1)) <= b,
+        _ => false,
+    })
+}
+
+/// Redirect conflicting title-scratch builds into one layer scratch buffer of at most
+/// 16 MiB, so builds at one level can overlap without inter-build barriers.
+const PARALLEL_SCRATCH_LIMIT: u64 = 16 << 20;
+
+fn parallel_scratch<'a, T>(
+    builds: impl Iterator<Item = (bool, u64, &'a mut (Result<u64, u64>, u64, u64))>,
+    allocate: impl FnOnce(u64) -> Option<T>,
+) -> Option<T> {
+    let mut batch = BuildBatch::default();
+    let mut bytes = 0u64;
+    let mut redirects = Vec::new();
+    for (top, dest, memory) in builds {
+        let need = memory.1;
+        let size = memory.2;
+        let scratch = &mut memory.0;
+        let Ok(title) = *scratch else { return None };
+        batch.push_with(top, dest, size, title, need, || {
+            if need.max(1) > PARALLEL_SCRATCH_LIMIT.saturating_sub(bytes) {
+                return false;
+            }
+            redirects.push((scratch, bytes));
+            bytes += need.max(1).next_multiple_of(256);
+            true
+        });
+    }
+    if bytes == 0 {
+        return None;
+    }
+    // Commit offsets only after allocation; recording checks the actual GPU addresses
+    // again, so allocation failure keeps the original title scratch and barriers.
+    let buffer = allocate(bytes)?;
+    static REDIRECTED_BUILDS: AtomicU64 = AtomicU64::new(0);
+    REDIRECTED_BUILDS.fetch_add(redirects.len() as u64, Ordering::Relaxed);
+    for (scratch, offset) in redirects {
+        *scratch = Err(offset);
+    }
+    Some(buffer)
 }
 
 #[cfg(test)]
@@ -5880,7 +5971,8 @@ mod uav_barrier_tests {
 mod build_batch_tests {
     use super::{
         BuildBatch, InstanceBatch, InstanceWait, LastDecode, changed_position_views,
-        instance_table, ordered_scratch_addresses, scratch_range,
+        instance_table, ordered_disjoint, ordered_scratch_addresses, parallel_scratch,
+        scratch_range,
     };
     use std::sync::Arc;
 
@@ -6028,6 +6120,99 @@ mod build_batch_tests {
         assert!(!batch.push(false, 0x1000, 0x200, 0x8000, 0x200));
         assert!(batch.push(false, 0x8100, 0x200, 0x9000, 0x200));
         assert!(batch.push(false, 0x6000, 0x200, 0x8000, 0x200));
+    }
+
+    #[test]
+    fn parallel_scratch_redirects_conflicting_title_builds_and_respects_limit() {
+        let mut memory = vec![
+            (Ok(0x1000u64), 0x800u64, 0x100u64),
+            (Ok(0x1000u64), 0x800u64, 0x100u64),
+            (Ok(0x2800u64), 0x800u64, 0x100u64),
+        ];
+        assert!(!ordered_disjoint(&memory));
+        let dests = [0x10_0000u64, 0x20_0000, 0x30_0000];
+        let tops = [false, false, false];
+        let builds = tops
+            .iter()
+            .copied()
+            .zip(dests)
+            .zip(memory.iter_mut())
+            .map(|((top, dest), m)| (top, dest, m));
+        let got = parallel_scratch(builds, |bytes| {
+            assert_eq!(bytes, 0x800);
+            Some(bytes)
+        });
+        assert_eq!(got, Some(0x800));
+        assert_eq!(memory[0].0, Ok(0x1000));
+        assert_eq!(memory[1].0, Err(0));
+        assert_eq!(memory[2].0, Ok(0x2800));
+
+        // Allocation failure leaves every title scratch address unchanged.
+        let mut memory = vec![
+            (Ok(0x1000u64), 0x800u64, 0x100u64),
+            (Ok(0x1000u64), 0x800u64, 0x100u64),
+        ];
+        let dests = [0x10_0000u64, 0x20_0000];
+        let builds = [false, false]
+            .into_iter()
+            .zip(dests)
+            .zip(memory.iter_mut())
+            .map(|((top, dest), m)| (top, dest, m));
+        assert_eq!(parallel_scratch(builds, |_| None::<u64>), None);
+        assert_eq!(memory[1].0, Ok(0x1000));
+
+        // Over the 16 MiB cap the conflict keeps the barrier and redirects nothing.
+        let mut memory = vec![
+            (Ok(0x1000u64), (17u64 << 20), 0x100u64),
+            (Ok(0x1000u64), (17u64 << 20), 0x100u64),
+        ];
+        let builds = [false, false]
+            .into_iter()
+            .zip([0x10_0000u64, 0x20_0000])
+            .zip(memory.iter_mut())
+            .map(|((top, dest), m)| (top, dest, m));
+        assert_eq!(
+            parallel_scratch(builds, |_| -> Option<u64> { panic!() }),
+            None
+        );
+        assert_eq!(memory[1].0, Ok(0x1000));
+
+        // A top-level change is a result dependency, not a scratch conflict to redirect.
+        let mut memory = vec![
+            (Ok(0x1000u64), 0x800u64, 0x100u64),
+            (Ok(0x1000u64), 0x800u64, 0x100u64),
+        ];
+        let builds = [false, true]
+            .into_iter()
+            .zip([0x10_0000u64, 0x20_0000])
+            .zip(memory.iter_mut())
+            .map(|((top, dest), m)| (top, dest, m));
+        assert_eq!(
+            parallel_scratch(builds, |_| -> Option<u64> { panic!() }),
+            None
+        );
+        assert_eq!(memory[1].0, Ok(0x1000));
+
+        // Disjoint title scratch needs no layer buffer; layer scratch refuses the path.
+        let disjoint = vec![
+            (Ok(0x1000u64), 0x800u64, 0x100u64),
+            (Ok(0x1800u64), 0x800u64, 0x100u64),
+        ];
+        assert!(ordered_disjoint(&disjoint));
+        let mut layer = vec![
+            (Err(0u64), 0x800u64, 0x100u64),
+            (Err(0x800u64), 0x800u64, 0x100u64),
+        ];
+        assert!(!ordered_disjoint(&layer));
+        let builds = [false, false]
+            .into_iter()
+            .zip([0x10_0000u64, 0x20_0000])
+            .zip(layer.iter_mut())
+            .map(|((top, dest), m)| (top, dest, m));
+        assert_eq!(
+            parallel_scratch(builds, |_| -> Option<u64> { panic!() }),
+            None
+        );
     }
 
     #[test]
