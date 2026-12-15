@@ -166,6 +166,10 @@ void applyPicture() {
         result += "[picture]\r\n";
     append();
     for (const auto& [key, value] : distance) {
+        // Keep the Series S tree meshes paired with their native impostors.
+        // Only managed lines reach this loop. Manual overrides remain intact.
+        if (key == "tree_quality" && profile.at("console") == "series-s")
+            continue;
         const bool foliage = key == "grass_lod" || key == "shadow_grass_shadows";
         const auto option = key == "dark_edges" ? "clear_edges" : "stream_detail";
         if (foliage ? profile.value("detail_range", "default") == "scenery" : profile.value(option, false))
