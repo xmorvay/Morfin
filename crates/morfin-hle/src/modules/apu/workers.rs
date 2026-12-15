@@ -27,7 +27,7 @@ pub(crate) enum Pool {
 impl Pool {
     fn count(self, logical: usize) -> usize {
         match self {
-            Self::Apu => (logical / 4).clamp(1, 4),
+            Self::Apu => (logical / 6).clamp(1, 4),
             Self::Dsp => (logical / 8).clamp(1, 2),
         }
     }
@@ -267,18 +267,23 @@ mod tests {
         for (logical, expected) in [
             (1, (1, 1)),
             (7, (1, 1)),
-            (8, (2, 1)),
-            (12, (3, 1)),
-            (15, (3, 1)),
-            (16, (4, 2)),
+            (8, (1, 1)),
+            (11, (1, 1)),
+            (12, (2, 1)),
+            (15, (2, 1)),
+            (16, (2, 2)),
+            (18, (3, 2)),
+            (23, (3, 2)),
+            (24, (4, 2)),
             (64, (4, 2)),
         ] {
             assert_eq!(sizes(logical, None), expected);
         }
-        assert_eq!(sizes(16, Some(" 8 ")), (2, 1));
-        assert_eq!(sizes(8, Some("16")), (2, 1));
+        assert_eq!(sizes(16, Some(" 8 ")), (1, 1));
+        assert_eq!(sizes(24, Some("12")), (2, 1));
+        assert_eq!(sizes(8, Some("16")), (1, 1));
         for invalid in ["", "0", "-1", "bad"] {
-            assert_eq!(sizes(16, Some(invalid)), (4, 2));
+            assert_eq!(sizes(16, Some(invalid)), (2, 2));
         }
     }
 
