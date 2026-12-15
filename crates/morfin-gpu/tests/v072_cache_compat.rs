@@ -170,7 +170,7 @@ fn pipeline_keys() {
             section(HOST, "fn build(", "let make = |desc:"),
             section(HOST, "fn code_bytes", "\n#[cfg(test)]"),
         ],
-        "dce0edfe3ba4dfa7f0713e8e24417543981406172232d06d51c960d55fb36783",
+        "b7348de3ea4f6c62f4997987ed15b475ece948072b65614e55299c1c18fc149d",
     );
     pin(
         "static sampler encoding",
