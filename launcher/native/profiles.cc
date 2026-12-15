@@ -114,6 +114,9 @@ void selectProfile(const string& name) {
         p.erase("ui_sound");
     if (!p.contains("ui_sound_enabled"))
         p["ui_sound_enabled"] = p.value("ui_sound", 1) != 0;
+    if (p.value("frame_generator", "") == "fsr" &&
+        (p.value("frame_generation", "") == "3x" || p.value("frame_generation", "") == "4x"))
+        p["frame_generation"] = "2x";
     for (const char* key : {"texture_bias", "detail_range"})
         if (!p.contains(key))
             p[key] = "default";
@@ -156,6 +159,9 @@ void applyPicture() {
             throw runtime_error("Invalid picture setting");
         values[key] = v;
     }
+    if (values["frame_generator"] == "fsr" &&
+        (values["frame_generation"] == "3x" || values["frame_generation"] == "4x"))
+        values["frame_generation"] = "2x";
     ifstream f(settings(), ios::binary);
     if (!f)
         throw runtime_error("Cannot read settings.ini");
