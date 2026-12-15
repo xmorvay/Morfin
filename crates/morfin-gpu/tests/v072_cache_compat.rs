@@ -106,7 +106,7 @@ fn translation_inputs() {
     pin(
         "translator",
         sources.chain([SHADER.to_owned()]),
-        "6153284f6ba2c520f7e3ab74e2eaee7707e3c546980b8234a95879f387349ca2",
+        "7b9c3883d1904c91afeafc7404342fb29b1fed630aa48d3849f4d4cb3bf4973f",
     );
     let src = repo().join("crates/morfin-shader/src/emit");
     let rules = files(&src.join("by_hash"))
