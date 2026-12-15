@@ -2557,6 +2557,39 @@ pub fn cpu_image(handle: u64) -> Option<CpuImage> {
 /// submissions running at the drop have finished (`crate::host::retire`).
 const GOING_FRAMES: u64 = 3;
 
+/// Frames after a drop when its bytes are taken to be free space of the
+/// heaps by the allocator's own count. Batches of drops in the same
+/// submission and frame share one entry.
+#[derive(Default)]
+struct PendingDrops {
+    batches: VecDeque<(u64, u64, u64)>,
+    bytes: u64,
+}
+
+impl PendingDrops {
+    fn record(&mut self, started: u64, frame: u64, bytes: u64) {
+        self.bytes += bytes;
+        if let Some((last, at, total)) = self.batches.back_mut()
+            && (*last, *at) == (started, frame)
+        {
+            *total += bytes;
+        } else {
+            self.batches.push_back((started, frame, bytes));
+        }
+    }
+
+    fn expire(&mut self, finished: u64, frame: u64) {
+        // Both counters advance monotonically and the handles lock orders all drops.
+        while let Some(&(started, at, bytes)) = self.batches.front() {
+            if finished < started || frame < at + GOING_FRAMES {
+                break;
+            }
+            self.bytes -= bytes;
+            self.batches.pop_front();
+        }
+    }
+}
+
 /// A texture of the store.
 struct Stored {
     hosted: Arc<Hosted>,
@@ -2582,7 +2615,7 @@ struct Store {
     kept_bytes: u64,
     /// Bytes dropped that the system may count still: submissions started
     /// and the frame at the drop, the bytes.
-    going: VecDeque<(u64, u64, u64)>,
+    going: PendingDrops,
     /// The frame of the last look at the card's memory ([`Store::trim`]).
     looked: Option<u64>,
     /// The kept-side ceiling at that look (zero without a budget).
@@ -2706,20 +2739,17 @@ impl Store {
             return;
         }
         self.looked = Some(frame);
-        let finished = crate::host::finished();
-        self.going
-            .retain(|&(started, at, _)| finished < started || frame < at + GOING_FRAMES);
-        let Some(f) = crate::cardmem::figures() else {
+        self.going.expire(crate::host::finished(), frame);
+        let figures = crate::cardmem::figures();
+        self.limit = kept_cap().limit(figures, self.kept_bytes, self.limit);
+        self.trim_to_limit(frame);
+        let Some(f) = figures else {
             premise(KEPT_NO_BUDGET, || {
                 "the system reports no budget for the card's memory: nothing is kept".into()
             });
-            self.limit = 0;
-            self.trim_to_limit(frame);
             return;
         };
-        self.limit = kept_limit(f.target(), kept_cap());
-        self.trim_to_limit(frame);
-        let going: u64 = self.going.iter().map(|g| g.2).sum();
+        let going = self.going.bytes;
         let asked = f
             .used
             .saturating_add(f.reserve())
@@ -2780,8 +2810,7 @@ impl Store {
     fn drop_named(&mut self, frame: u64, name: Name) -> Option<u64> {
         let s = self.by_name.remove(&name)?;
         self.kept_bytes = self.kept_bytes.saturating_sub(s.bytes);
-        self.going
-            .push_back((crate::host::started(), frame, s.bytes));
+        self.going.record(crate::host::started(), frame, s.bytes);
         add(DROPPED, 1);
         add(DROPPED_BYTES, s.bytes);
         crate::cardmem::add(crate::cardmem::KEPT_DROPPED, 1);
@@ -2795,14 +2824,75 @@ fn kept_limit(target: u64, cap: Option<u64>) -> u64 {
     cap.unwrap_or_else(|| (target / 24).clamp(128 << 20, 512 << 20))
 }
 
-/// `MORFIN_KEPT_MIPS_MB=<n>`: an optional override of [`kept_limit`], in MiB.
-fn kept_cap() -> Option<u64> {
-    static CAP: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
-    *CAP.get_or_init(|| {
-        std::env::var("MORFIN_KEPT_MIPS_MB")
-            .ok()
+/// `MORFIN_KEPT_MIPS_MB=<n>`: an explicit ceiling for [`kept_limit`] in MiB;
+/// `MORFIN_KEPT_MIPS_AUTO_GB=2|4`: let the ceiling grow with the card's free
+/// budget up to 2 or 4 GiB, with hysteresis.
+#[derive(Clone, Copy)]
+enum KeptCap {
+    Default,
+    Manual(u64),
+    Auto(u64),
+}
+
+impl KeptCap {
+    fn parse(manual_mb: Option<&str>, auto_gb: Option<&str>) -> Self {
+        if let Some(bytes) = manual_mb
             .and_then(|v| v.trim().parse::<u64>().ok())
-            .and_then(|mb| mb.checked_shl(20))
+            .and_then(|mb| mb.checked_mul(1 << 20))
+        {
+            return Self::Manual(bytes);
+        }
+        match auto_gb.map(str::trim) {
+            Some("2") => Self::Auto(2 << 30),
+            Some("4") => Self::Auto(4 << 30),
+            _ => Self::Default,
+        }
+    }
+
+    fn limit(self, figures: Option<crate::cardmem::Figures>, kept: u64, previous: u64) -> u64 {
+        self.limit_with_reserve(figures, kept, previous, 0)
+    }
+
+    fn limit_with_reserve(
+        self,
+        figures: Option<crate::cardmem::Figures>,
+        kept: u64,
+        previous: u64,
+        reserve: u64,
+    ) -> u64 {
+        let Some(f) = figures else { return 0 };
+        let max = match self {
+            Self::Default => return kept_limit(f.target(), None),
+            Self::Manual(bytes) => return kept_limit(f.target(), Some(bytes)),
+            Self::Auto(_) if f.budget == 0 => return 0,
+            Self::Auto(max) => max,
+        };
+        let base = kept_limit(f.target(), None);
+        // The card already counts kept textures. Limit growth to half the
+        // spare space and let trim account for reusable heap space under
+        // pressure.
+        let spare = f
+            .target()
+            .saturating_sub(f.used)
+            .saturating_sub(f.reserve())
+            .saturating_sub(reserve);
+        let ceiling = max.min(f.budget.saturating_sub(8 << 30) / 2);
+        let next = ceiling.min(kept.saturating_add(spare / 2)).max(base);
+        if spare > 0 && next > base && previous > base && previous.abs_diff(next) < 256 << 20 {
+            previous.min(ceiling)
+        } else {
+            next
+        }
+    }
+}
+
+fn kept_cap() -> KeptCap {
+    static CAP: OnceLock<KeptCap> = OnceLock::new();
+    *CAP.get_or_init(|| {
+        KeptCap::parse(
+            std::env::var("MORFIN_KEPT_MIPS_MB").ok().as_deref(),
+            std::env::var("MORFIN_KEPT_MIPS_AUTO_GB").ok().as_deref(),
+        )
     })
 }
 
@@ -4678,10 +4768,90 @@ mod row_tests {
 #[cfg(test)]
 mod kept_limit_tests {
     use super::{
-        AtomicU64, CompactionMode, Mips, Relaxed, RwLock, compaction_mode, compaction_pressure,
-        kept_limit, try_trim,
+        AtomicU64, CompactionMode, GOING_FRAMES, KeptCap, Mips, PendingDrops, Relaxed, RwLock,
+        compaction_mode, compaction_pressure, kept_limit, try_trim,
     };
     use crate::cardmem::{Figures, compaction_threshold_for};
+
+    const GIB: u64 = 1 << 30;
+
+    fn card(budget: u64, used: u64) -> Option<Figures> {
+        Some(Figures {
+            budget,
+            system: 32 * GIB,
+            used,
+        })
+    }
+
+    #[test]
+    fn a_burst_of_drops_shares_one_entry_until_both_deadlines_pass() {
+        let mut pending = PendingDrops::default();
+        for _ in 0..1024 {
+            pending.record(9, 1, 4096);
+        }
+        assert_eq!(pending.batches.len(), 1);
+        pending.record(10, 1, 32);
+        pending.record(10, 2, 64);
+        pending.expire(9, GOING_FRAMES);
+        assert_eq!(pending.bytes, (4 << 20) + 96);
+        pending.expire(9, 1 + GOING_FRAMES);
+        assert_eq!(pending.bytes, 96);
+        pending.expire(10, 1 + GOING_FRAMES);
+        assert_eq!(pending.bytes, 64);
+        pending.expire(10, 2 + GOING_FRAMES);
+        assert_eq!(pending.bytes, 0);
+        assert!(pending.batches.is_empty());
+    }
+
+    #[test]
+    fn the_mip_ceiling_auto_and_manual_choose_from_the_budget() {
+        let default = KeptCap::parse(None, None);
+        let high = card(24 * GIB, 8 * GIB);
+        assert_eq!(default.limit(card(2 * GIB, 0), 0, 0), 128 << 20);
+        assert_eq!(default.limit(card(8 * GIB, 0), 0, 0), (7936 << 20) / 24);
+        assert_eq!(default.limit(high, 0, 0), 512 << 20);
+        assert_eq!(KeptCap::parse(None, Some("8")).limit(high, 0, 0), 512 << 20);
+        assert_eq!(KeptCap::parse(Some("0"), Some("4")).limit(high, 0, 0), 0);
+        let manual = KeptCap::parse(Some(" 6144 "), Some("2"));
+        assert_eq!(manual.limit(high, 0, 0), 6 * GIB);
+    }
+
+    #[test]
+    fn auto_follows_the_effective_budget_and_headroom() {
+        let auto = KeptCap::parse(None, Some("4"));
+        let high = card(24 * GIB, 8 * GIB);
+        assert_eq!(KeptCap::parse(None, Some("2")).limit(high, 0, 0), 2 * GIB);
+        assert_eq!(auto.limit(high, 0, 0), 4 * GIB);
+        assert_eq!(auto.limit(card(16 * GIB, 4 * GIB), 0, 0), 4 * GIB);
+        let reduced = card(16 * GIB - (256 << 20), 4 * GIB);
+        assert_eq!(auto.limit(reduced, 0, 4 * GIB), 4 * GIB - (128 << 20));
+        let small = card(6 * GIB, 0);
+        let base = KeptCap::Default.limit(small, 0, 0);
+        assert_eq!(auto.limit(small, 0, 2 * GIB), base);
+        assert_eq!(auto.limit(card(24 * GIB, 22 * GIB), 0, 4 * GIB), 512 << 20);
+        assert_eq!(auto.limit(card(0, 0), GIB, 4 * GIB), 0);
+        assert_eq!(auto.limit(None, GIB, 4 * GIB), 0);
+        assert_eq!(KeptCap::Manual(GIB).limit(None, GIB, GIB), 0);
+    }
+
+    #[test]
+    fn auto_ignores_small_fluctuations_but_stops_growth_at_the_reserve() {
+        let auto = KeptCap::Auto(4 * GIB);
+        let mut tight = card(24 * GIB, 0).unwrap();
+        tight.used = tight.target() - tight.reserve() - (200 << 20);
+        assert_eq!(auto.limit_with_reserve(Some(tight), GIB, 0, 256 << 20), GIB);
+        assert_eq!(
+            auto.limit_with_reserve(Some(tight), GIB, 0, 0),
+            GIB + (100 << 20)
+        );
+        let limit = auto.limit(card(24 * GIB, 16 * GIB), 0, 0);
+        assert_eq!(limit, 3200 << 20);
+        let drift = card(24 * GIB, 16 * GIB + (128 << 20));
+        assert_eq!(auto.limit(drift, 0, limit), limit);
+        assert!(auto.limit(card(24 * GIB, 16 * GIB + limit), limit, limit) >= limit);
+        assert_eq!(auto.limit(card(24 * GIB, 23 * GIB), GIB, limit), GIB);
+        assert_eq!(auto.limit(card(24 * GIB, 25 * GIB), 0, limit), 512 << 20);
+    }
 
     #[test]
     fn contended_trim_leaves_the_frame_available_for_a_split_submission() {
