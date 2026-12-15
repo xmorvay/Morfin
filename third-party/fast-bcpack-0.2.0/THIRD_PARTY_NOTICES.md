@@ -106,4 +106,3 @@ The public BC6H field layouts are adapted through
 gta6x from bcdec by Sergii "iOrange" Kudlai (https://github.com/iOrange/bcdec),
 Copyright (c) 2022 Sergii Kudlai, MIT or Unlicense. See `LICENSE-bcdec`.
 This attribution covers the public BC6H layouts, not BCPack predictor tables.
-
