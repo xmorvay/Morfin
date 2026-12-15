@@ -37,7 +37,7 @@ try {
     }
     $manifest = 'launcher/native/CMakeLists.txt'
     Set-FixtureFile $manifest 'project(MorfinDesktop VERSION 1.2.3 LANGUAGES CXX RC)'
-    foreach ($name in @('keyboard/settings-example.ini','launcher/native/j/launcher-config.json','launcher/native/j/Morvay.json','launcher/native/j/Morvay AMD.json','launcher/native/j/Morvay Ultra.json','launcher/native/licenses/imgui-LICENSE.txt','launcher/native/licenses/json-LICENSE.txt')) { Set-FixtureFile $name 'fixture' }
+    foreach ($name in @('keyboard/settings-example.ini','launcher/native/j/launcher-config.json','launcher/native/j/Morvay.json','launcher/native/j/Flu.json','launcher/native/j/Morvay Ultra.json','launcher/native/licenses/imgui-LICENSE.txt','launcher/native/licenses/json-LICENSE.txt')) { Set-FixtureFile $name 'fixture' }
     foreach ($sound in @('arrival.wav','hover.wav','select.wav')) { Set-FixtureFile "music/$sound" 'fixture' }
     foreach ($asset in @('Morfin.ico','MonaText.ttf','MonaTitle.ttf','Oswald.ttf','fa-brands-400.ttf','fa-LICENSE.txt','oswald-OFL.txt','monasans-OFL.txt')) { Set-FixtureFile "launcher/native/f/$asset" 'fixture' }
     Set-FixtureFile 'docs/CHANGELOG.md' "## Unreleased`n## 1.2.3 - Example"
@@ -122,7 +122,7 @@ try {
     if ($sums -ne "$((Get-FileHash -LiteralPath $zip).Hash)  morfin-win64.zip") { throw 'Incorrect sums.' }
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
-        foreach ($entry in @('music/arrival.wav','music/hover.wav','music/select.wav','bin/skin/Morfin.ico','bin/skin/fa-brands-400.ttf','bin/skin/fa-LICENSE.txt','bin/skin/MonaText.ttf','bin/defaults/bindings.ini','bin/defaults/Morvay AMD.json','bin/defaults/Morvay Ultra.json','bin/defaults/Morvay.json','licenses/D3D12MA-LICENSE.txt','licenses/D3D12MA-NOTICES.txt','licenses/opus.txt','licenses/libdeflate.txt','licenses/fast-bcpack-LICENSE-MIT.txt','licenses/fast-bcpack-LICENSE-APACHE.txt','licenses/fast-bcpack-NOTICES.txt')) {
+        foreach ($entry in @('music/arrival.wav','music/hover.wav','music/select.wav','bin/skin/Morfin.ico','bin/skin/fa-brands-400.ttf','bin/skin/fa-LICENSE.txt','bin/skin/MonaText.ttf','bin/defaults/bindings.ini','bin/defaults/Flu.json','bin/defaults/Morvay Ultra.json','bin/defaults/Morvay.json','licenses/D3D12MA-LICENSE.txt','licenses/D3D12MA-NOTICES.txt','licenses/opus.txt','licenses/libdeflate.txt','licenses/fast-bcpack-LICENSE-MIT.txt','licenses/fast-bcpack-LICENSE-APACHE.txt','licenses/fast-bcpack-NOTICES.txt')) {
             if (!$archive.GetEntry($entry)) { throw "Missing launcher asset $entry" }
         }
         $scripts = @($archive.Entries.FullName -like 'linux/*')
