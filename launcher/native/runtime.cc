@@ -131,7 +131,8 @@ static void configureGame() {
                             profile.value("diagnostics", false) ? L"1" : nullptr);
     env(L"MORFIN_NO_MODS", L"1");
     env(L"MORFIN_LOG", L"warn,morfin=info,morfin_gpu::host=info,morfin_gpu::dlss=info,morfin_gpu::"
-                       L"dlssfg=info,morfin_gpu::nvprofile=info,morfin_game::prompts=info");
+                       L"dlssfg=info,morfin_gpu::fsr=info,morfin_gpu::fsrfg=info,morfin_gpu::xess=info,"
+                       L"morfin_gpu::nvprofile=info,morfin_game::prompts=info");
 
     configurePresence();
     applyPicture();

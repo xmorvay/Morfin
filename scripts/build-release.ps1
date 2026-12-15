@@ -286,6 +286,7 @@ $copies = [ordered]@{
     'bin/defaults/settings.ini' = 'keyboard/settings-example.ini'
     'bin/defaults/launcher-config.json' = 'launcher/native/j/launcher-config.json'
     'bin/defaults/Morvay.json' = 'launcher/native/j/Morvay.json'
+    'bin/defaults/Morvay AMD.json' = 'launcher/native/j/Morvay AMD.json'
     'bin/defaults/Morvay Ultra.json' = 'launcher/native/j/Morvay Ultra.json'
     'licenses/imgui-LICENSE.txt' = 'launcher/native/licenses/imgui-LICENSE.txt'
     'licenses/json-LICENSE.txt' = 'launcher/native/licenses/json-LICENSE.txt'

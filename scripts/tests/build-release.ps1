@@ -37,7 +37,7 @@ try {
     }
     $manifest = 'launcher/native/CMakeLists.txt'
     Set-FixtureFile $manifest 'project(MorfinDesktop VERSION 1.2.3 LANGUAGES CXX RC)'
-    foreach ($name in @('keyboard/settings-example.ini','launcher/native/j/launcher-config.json','launcher/native/j/Morvay.json','launcher/native/j/Morvay Ultra.json','launcher/native/licenses/imgui-LICENSE.txt','launcher/native/licenses/json-LICENSE.txt')) { Set-FixtureFile $name 'fixture' }
+    foreach ($name in @('keyboard/settings-example.ini','launcher/native/j/launcher-config.json','launcher/native/j/Morvay.json','launcher/native/j/Morvay AMD.json','launcher/native/j/Morvay Ultra.json','launcher/native/licenses/imgui-LICENSE.txt','launcher/native/licenses/json-LICENSE.txt')) { Set-FixtureFile $name 'fixture' }
     foreach ($sound in @('arrival.wav','hover.wav','select.wav')) { Set-FixtureFile "music/$sound" 'fixture' }
     foreach ($asset in @('Morfin.ico','MonaText.ttf','MonaTitle.ttf','Oswald.ttf','fa-brands-400.ttf','fa-LICENSE.txt','oswald-OFL.txt','monasans-OFL.txt')) { Set-FixtureFile "launcher/native/f/$asset" 'fixture' }
     Set-FixtureFile 'docs/CHANGELOG.md' "## Unreleased`n## 1.2.3 - Example"

@@ -43,6 +43,7 @@ add_custom_command(TARGET Morfin POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E make_directory "${defaults}"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
     "${CMAKE_CURRENT_SOURCE_DIR}/j/Morvay.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/j/Morvay AMD.json"
     "${CMAKE_CURRENT_SOURCE_DIR}/j/Morvay Ultra.json"
     "${CMAKE_CURRENT_SOURCE_DIR}/j/launcher-config.json" "${defaults}"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../../keyboard/bindings-trq.ini" "${defaults}/bindings.ini"
