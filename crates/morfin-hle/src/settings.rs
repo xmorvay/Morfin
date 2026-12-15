@@ -246,7 +246,7 @@ fn env(s: &Setting) -> Option<(String, f64)> {
             _ => None,
         },
         // One of the option's own values, by its text.
-        Target::Reflex => s
+        Target::Reflex | Target::AntiLag => s
             .choices
             .iter()
             .find(|c| c.text.eq_ignore_ascii_case(text.trim()))
@@ -319,6 +319,7 @@ fn env(s: &Setting) -> Option<(String, f64)> {
 fn ours(target: Target, value: Option<f64>) {
     use morfin_gpu::reflex::{self, Mode};
     match target {
+        Target::AntiLag => morfin_gpu::antilag::set(value != Some(0.0)),
         Target::Reflex => reflex::set(match value {
             Some(0.0) => Mode::Off,
             Some(2.0) => Mode::Boost,
@@ -372,6 +373,7 @@ fn ours(target: Target, value: Option<f64>) {
 fn ours_status(target: Target) -> String {
     match target {
         Target::Reflex => morfin_gpu::reflex::status(),
+        Target::AntiLag => morfin_gpu::antilag::status(),
         Target::FrameWarp => morfin_gpu::framewarp::status(),
         Target::FrameGeneration => morfin_gpu::dlssfg::status(),
         Target::Upscaler | Target::UpscalerScale => morfin_gpu::dlss::status(),
@@ -793,6 +795,7 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
             )),
             Target::UpscalerScale
             | Target::Reflex
+            | Target::AntiLag
             | Target::FrameWarp
             | Target::Upscaler
             | Target::Sharpening
@@ -836,6 +839,7 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
             }
             Target::UpscalerScale
             | Target::Reflex
+            | Target::AntiLag
             | Target::FrameWarp
             | Target::Upscaler
             | Target::Sharpening

@@ -487,6 +487,8 @@ fn mark(api: Backend, frame: u64, kind: Kind) {
 /// The title's update thread is about to run a game tick: the driver's
 /// sleep, then the simulation of a new frame begins.
 pub fn tick_begin() {
+    // AMD's Anti-Lag 2 waits here too (on an AMD card, where Reflex has none).
+    crate::antilag::tick();
     let Some(api) = api() else { return };
     // Numbered first: Streamline's sleep is for the frame about to begin.
     let frame = number();
@@ -578,6 +580,7 @@ pub(crate) fn submit_begin() {
 /// The title presents: the frame its submission ends and its present
 /// begins with, for [`present_end`]; 0 without the mode.
 pub(crate) fn present_begin() -> u64 {
+    crate::antilag::end_of_frame();
     let Some(api) = api() else { return 0 };
     let (frame, ticked) = submitting()
         .current
