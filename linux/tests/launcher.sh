@@ -125,6 +125,20 @@ grep -Fxq 'C:\native\dlss' "$RECORD.paths"
 grep -Fxq "Z:${scratch//\//\\}\\my keys.ini" "$RECORD.paths"
 grep -Fq '/run/media/deck/External Drive/fsr' "$RECORD.env"
 
+# A direct launch can use either runtime location. Explicit overrides, including
+# an empty value, always win.
+fsr_loader=amd_fidelityfx_loader_dx12.dll
+game_dir=$(dirname -- "$game")
+mkdir -p "$bin/fsr" "$game_dir/bin/fsr"
+touch "$bin/fsr/$fsr_loader" "$game_dir/bin/fsr/$fsr_loader"
+env -u MORFIN_FSR_PATH bash "$run" "$game" --dry-run
+grep -Fxq "Z:${bin//\//\\}\\fsr" "$RECORD.paths"
+rm "$bin/fsr/$fsr_loader"
+env -u MORFIN_FSR_PATH bash "$run" "$game" --dry-run
+grep -Fxq "Z:${game_dir//\//\\}\\bin\\fsr" "$RECORD.paths"
+MORFIN_FSR_PATH= bash "$run" "$game" --dry-run
+[[ -z $(head -n 1 "$RECORD.paths") ]]
+
 # Also exercise a Linux source checkout with a custom Cargo target directory.
 touch "$package/.morfin-root"
 ln -s "$package" "$scratch/checkout"
