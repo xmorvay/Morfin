@@ -1873,7 +1873,7 @@ pub fn set_frame_threads(count: usize) {
 
 /// Effective logical processor count for title/frame threads (`<=12T` guards use
 /// this so 6P+8E hybrid CPUs pinned to 12 P-core threads get 6-core protections).
-pub(crate) fn effective_frame_threads() -> usize {
+pub fn effective_frame_threads() -> usize {
     let bound = FRAME_THREADS.load(Ordering::Relaxed);
     if bound > 0 {
         bound
