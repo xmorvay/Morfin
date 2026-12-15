@@ -1511,6 +1511,29 @@ pub(crate) fn clamp_after(list: &HostList, dst: &ID3D12Resource) {
     unsafe { list.list7.Barrier(&[group]) };
 }
 
+/// Records a buffer barrier from `sync`/`access` to the second pair's state
+/// on all of `dst` (an open list; `dst` is borrowed from the caller).
+pub(crate) fn buffer_wait(list: &HostList, dst: &ID3D12Resource, sync: [u32; 2], access: [u32; 2]) {
+    list.note_gpu_barrier_work();
+    let barrier = Buffer {
+        sync,
+        access,
+        resource: dst.as_raw(),
+        offset: 0,
+        size: u64::MAX,
+    };
+    let group = D3D12_BARRIER_GROUP {
+        Type: D3D12_BARRIER_TYPE_BUFFER,
+        NumBarriers: 1,
+        Anonymous: D3D12_BARRIER_GROUP_0 {
+            pBufferBarriers: (&barrier as *const Buffer).cast(),
+        },
+    };
+    // SAFETY: an open list; `Buffer` has `D3D12_BUFFER_BARRIER`'s layout;
+    // `barrier` outlives the call.
+    unsafe { list.list7.Barrier(&[group]) };
+}
+
 /// Records the wait `wait` of the layer's own into `list`: its global
 /// barrier ([`Wait::global`]).
 pub(crate) fn wait(list: &HostList, wait: Wait) {

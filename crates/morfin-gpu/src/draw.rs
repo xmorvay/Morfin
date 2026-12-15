@@ -597,6 +597,9 @@ fn every_rebound_stride_table_lives_until_the_list_is_released() {
 #[derive(Default)]
 pub(crate) struct State {
     pipeline: usize,
+    /// The reflection filter pair carried from a spatial filter dispatch to
+    /// the temporal resolve in the same list (`crate::rr::reflection`).
+    reflection: Option<Box<(u64, crate::rr::reflection::Pair)>>,
     /// View heap, sampler heap.
     heaps: [usize; 2],
     graphics: Vec<Root>,
@@ -3985,6 +3988,7 @@ impl State {
         use crate::host::Reuse;
         let State {
             pipeline,
+            reflection,
             heaps,
             graphics,
             compute,
@@ -4090,6 +4094,7 @@ impl State {
         *host_topology = None;
         *pending_replay = true;
         *dirty_targets = false;
+        *reflection = None;
         target_handles.reuse();
         *depth_handle = 0;
         *targets_set = false;
@@ -6643,6 +6648,7 @@ impl State {
     /// (`DispatchX` with the hardware's `USE_THREAD_DIMENSIONS`), else
     /// thread groups.
     pub(crate) fn dispatch(&mut self, list: &HostList, x: u32, y: u32, z: u32, threads: bool) {
+        let prior = self.reflection.take();
         self.rect_indirect_cache = None;
         if crate::pipeline::is_skipped(self.pipeline as This) {
             DROPPED.fetch_add(1, Ordering::Relaxed);
@@ -6689,9 +6695,18 @@ impl State {
             DROPPED.fetch_add(1, Ordering::Relaxed);
             return;
         }
-        self.observe_rr_dispatch(p);
         let asked = [x, y, z];
         let [x, y, z] = if threads { groups_of(p, asked) } else { asked };
+        self.observe_rr_dispatch(p);
+        if !self.reflection_dispatch(
+            list,
+            p,
+            crate::rr::reflection::Work::Direct([x, y, z]),
+            prior,
+        ) {
+            DROPPED.fetch_add(1, Ordering::Relaxed);
+            return;
+        }
         #[cfg(feature = "diagnostics")]
         if threads {
             let all = |n: [u32; 3]| n.iter().map(|n| u64::from(*n)).product();
@@ -7841,6 +7856,83 @@ impl State {
             View::Shader(r, _) | View::Unordered(r, ..) => Some(r),
             _ => None,
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn check_dropped_reflections(
+        list: &HostList,
+        pair: impl Fn() -> crate::rr::reflection::Pair,
+    ) {
+        // No pipeline installed. Both paths must invalidate pending outputs
+        // before any skipped/missing pipeline returns to the caller.
+        let mut state = Self::default();
+        state.reflection = Some(Box::new((list.id(), pair())));
+        state.dispatch(list, 1, 1, 1, false);
+        assert!(state.reflection.is_none());
+        state.reflection = Some(Box::new((list.id(), pair())));
+        let records = crate::indirect::Records {
+            buffer_start: 0,
+            address: 0,
+            bytes: 0,
+            counter: None,
+        };
+        assert!(!state.execute_indirect(list, (2, 12, 1), records));
+        assert!(state.reflection.is_none());
+    }
+
+    fn reflection_dispatch(
+        &mut self,
+        list: &HostList,
+        p: &HostPipeline,
+        work: crate::rr::reflection::Work<'_>,
+        prior: Option<Box<(u64, crate::rr::reflection::Pair)>>,
+    ) -> bool {
+        if !crate::rr::reflection::enabled() || list.compute {
+            return true;
+        }
+        let Some(stage) = p.stages.first() else {
+            return true;
+        };
+        let Some(role) = work.role(
+            stage.shader.hash.as_str(),
+            prior.as_ref().is_some_and(|pair| pair.0 == list.id()),
+        ) else {
+            return true;
+        };
+        let args = work.args();
+        let producer = matches!(role, crate::rr::reflection::Role::Spatial);
+        let kind = if producer {
+            morfin_shader::ResourceType::Uav
+        } else {
+            morfin_shader::ResourceType::Srv
+        };
+        let translated = stage.translated();
+        if translated.replaced {
+            return true;
+        }
+        let resources = translated.used.iter().filter_map(|u| {
+            if u.root != RootType::Table || u.kind != kind {
+                return None;
+            }
+            let &Root::Table(table) = self.roots_ref(true).get(usize::from(u.slot))? else {
+                return None;
+            };
+            let copy =
+                crate::rr::reflection::table_texture(table, u.table_offset_dwords, producer)?;
+            Some((u.slot, u.table_offset_dwords, copy))
+        });
+        if producer {
+            self.reflection = crate::rr::reflection::Pair::from_outputs(resources)
+                .and_then(|pair| pair.snapshot(list, args, false))
+                .map(|pair| Box::new((list.id(), pair)));
+        } else if let Some((_, pair)) = prior.map(|b| *b)
+            && let Some(pair) = pair.snapshot(list, args, true)
+            && pair.resolve(list, resources.map(|(_, _, tex)| tex))
+        {
+            self.after_foreign(list);
+            return self.bind(list, p, true);
+        }
+        true
     }
 
     fn observe_rr_dispatch(&self, p: &HostPipeline) {
@@ -11426,6 +11518,7 @@ impl State {
         (kind, stride, max): (u32, u32, u32),
         records: crate::indirect::Records,
     ) -> bool {
+        let prior = self.reflection.take();
         // Skip before the argument clamp can mutate the indirect buffer.
         if crate::pipeline::is_skipped(self.pipeline as This) {
             #[cfg(feature = "diagnostics")]
@@ -11688,6 +11781,13 @@ impl State {
         }
         if exec_kind == DISPATCH {
             self.observe_rr_dispatch(p);
+            if let Some(work) =
+                crate::rr::reflection::Work::indirect(bounded, at, max, count, exec_stride)
+                && !self.reflection_dispatch(list, p, work, prior)
+            {
+                why("rebind after reflection filter failed");
+                return false;
+            }
         }
         // Any dispatch/mesh or storing draw could modify indirect buffers read later.
         if matches!(kind, DISPATCH | MESH) || p.stages.iter().any(|s| s.translated().stores) {
@@ -11935,7 +12035,7 @@ fn host_signature_cloned(kind: u32, stride: u32) -> Option<ID3D12CommandSignatur
 }
 
 /// [`host_signature`], from the signatures every thread shares.
-fn host_signature_made(kind: u32, stride: u32) -> Option<ID3D12CommandSignature> {
+pub(crate) fn host_signature_made(kind: u32, stride: u32) -> Option<ID3D12CommandSignature> {
     static MADE: std::sync::Mutex<Vec<((u32, u32), ID3D12CommandSignature)>> =
         std::sync::Mutex::new(Vec::new());
     let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
