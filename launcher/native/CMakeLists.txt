@@ -13,8 +13,19 @@ file(DOWNLOAD https://raw.githubusercontent.com/nlohmann/json/v3.12.0/single_inc
 set(shader "${CMAKE_CURRENT_SOURCE_DIR}/intro.hlsl")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader}")
 file(READ "${shader}" shader_source)
-file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/intro_source.inc"
-  CONTENT [=[static constexpr char source[] = R"shader(@shader_source@)shader";]=] @ONLY)
+# Older MSVC builds reject a single string literal this large (C2026); adjacent
+# raw string literals concatenate without changing the shader text.
+string(LENGTH "${shader_source}" shader_length)
+set(shader_literals "")
+set(shader_at 0)
+while(shader_at LESS shader_length)
+  string(SUBSTRING "${shader_source}" ${shader_at} 12000 shader_chunk)
+  string(LENGTH "${shader_chunk}" shader_chunk_length)
+  string(APPEND shader_literals "\n    R\"shader(${shader_chunk})shader\"")
+  math(EXPR shader_at "${shader_at} + ${shader_chunk_length}")
+endwhile()
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/intro_source.inc"
+  "static constexpr char source[] =${shader_literals};\n")
 
 add_executable(Morfin WIN32 main.cc desktop.cc audio.cc profiles.cc runtime.cc
   ${ui}/imgui.cpp ${ui}/imgui_draw.cpp ${ui}/imgui_tables.cpp ${ui}/imgui_widgets.cpp
@@ -43,6 +54,8 @@ add_custom_command(TARGET Morfin POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E make_directory "${defaults}"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
     "${CMAKE_CURRENT_SOURCE_DIR}/j/Morvay.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/j/Morvay AMD.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/j/Morvay Ultra.json"
     "${CMAKE_CURRENT_SOURCE_DIR}/j/launcher-config.json" "${defaults}"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../../keyboard/bindings-trq.ini" "${defaults}/bindings.ini"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../../keyboard/settings-example.ini" "${defaults}/settings.ini"

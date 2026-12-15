@@ -189,6 +189,7 @@ void loadProfiles() {
         fs::create_directories(root / "radios");
         for (auto [name, path] : vector<pair<string, fs::path>>{
                  {"Morvay.json", fileFor("Morvay")},
+                 {"Morvay AMD.json", fileFor("Morvay AMD")},
                  {"bindings.ini", config / "bindings.ini"},
                  {"settings.ini", settings()},
                  {"launcher-config.json", config / "launcher-config.json"}})

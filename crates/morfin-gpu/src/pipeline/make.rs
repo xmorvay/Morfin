@@ -3091,14 +3091,9 @@ pub(crate) fn set_glass_safe_device(device: u32) {
 }
 
 fn glass_safe_device(device: u32) -> bool {
-    // Radeon RX display IDs from pciutils/pciids (vendor 1002). Use explicit
-    // IDs because the RX 7600M XT (0x73F0) falls among the older Navi IDs.
-    matches!(
-        device,
-        0x744C // Navi 31
-        | 0x747E // Navi 32
-        | 0x73F0 | 0x7480 | 0x7483 | 0x7499 | 0x749F // Navi 33
-    )
+    // RDNA 3 display IDs (vendor 1002): 0x7440..=0x74FF plus the RX 7600M XT
+    // (0x73F0), which sits among the older Navi 23 IDs.
+    device == 0x73F0 || matches!(device, 0x7440..=0x74FF)
 }
 
 fn glass_override(value: Result<String, std::env::VarError>) -> (Option<bool>, &'static str) {
@@ -3851,7 +3846,9 @@ mod tests {
 
     #[test]
     fn glass_prepass_defaults_to_known_rdna3_devices() {
-        for id in [0x744C, 0x747E, 0x73F0, 0x7480, 0x7483, 0x7499, 0x749F] {
+        for id in [
+            0x7440, 0x744C, 0x747E, 0x73F0, 0x7480, 0x7483, 0x7499, 0x749F, 0x74A1, 0x74FF,
+        ] {
             assert!(glass_safe_device(id), "{id:#06x}");
         }
         // Navi 21–24 were previously enabled. The compiler can hang during preparation.
@@ -3868,9 +3865,7 @@ mod tests {
             );
         }
         // Unset, APU, RDNA 1, USB, Instinct, unknown, RX 9070 and RX 9060.
-        for id in [
-            0, 0x164E, 0x731F, 0x73A4, 0x7408, 0x74A1, 0x74FF, 0x7550, 0x7590,
-        ] {
+        for id in [0, 0x164E, 0x731F, 0x73A4, 0x7408, 0x7550, 0x7590] {
             assert!(!glass_safe_device(id), "{id:#06x}");
         }
     }

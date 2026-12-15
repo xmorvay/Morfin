@@ -267,7 +267,7 @@ pub(crate) struct Host {
     copy_sent: std::sync::atomic::AtomicU64,
     /// Per host queue, the value of `copy_fence` it was told to wait for
     /// last, or found reached ([`Host::behind_copies`]).
-    copy_waited: Mutex<[u64; 2]>,
+    copy_waited: [CopyOrder; 2],
     /// Signalled on the graphics queue behind changes to the tile mappings
     /// of the pieces' buffers ([`Host::geometry_tiles_sent`]): the last
     /// value signalled, and the value the copy queue was told to wait for
@@ -380,6 +380,54 @@ fn keep_copy(number: u64, (lease, list): Small) {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .push((number, Some(lease), list));
+}
+
+/// A queue can skip a repeated wait only after the earlier caller has
+/// observed completion or successfully enqueued Wait. Never claim a value
+/// with fetch_max before submitting the wait.
+#[derive(Default)]
+struct CopyOrder {
+    published: std::sync::atomic::AtomicU64,
+    submitting: Mutex<()>,
+}
+
+impl CopyOrder {
+    fn ensure(&self, value: u64, enqueue: impl FnOnce()) {
+        if self.published.load(Ordering::Acquire) >= value {
+            return;
+        }
+        let _guard = self.submitting.lock().unwrap_or_else(|e| e.into_inner());
+        if self.published.load(Ordering::Relaxed) < value {
+            enqueue();
+            self.published.store(value, Ordering::Release);
+        }
+    }
+}
+
+#[test]
+fn copy_order_only_publishes_finished_waits_per_queue() {
+    use std::sync::atomic::AtomicU64;
+    let graphics = CopyOrder::default();
+    let compute = CopyOrder::default();
+    let highest = AtomicU64::new(0);
+    std::thread::scope(|scope| {
+        for value in [7, 1, 3, 5, 8, 8, 3, 9] {
+            let (order, seen) = (&graphics, &highest);
+            scope.spawn(move || {
+                order.ensure(value, || {
+                    assert!(order.published.load(Ordering::Acquire) < value);
+                    assert!(seen.swap(value, Ordering::Relaxed) < value);
+                });
+                assert!(seen.load(Ordering::Relaxed) >= value);
+            });
+        }
+    });
+    assert_eq!(highest.load(Ordering::Acquire), 9);
+    graphics.ensure(9, || panic!("duplicate graphics wait"));
+    compute.ensure(9, || {
+        assert_eq!(compute.published.load(Ordering::Acquire), 0)
+    });
+    assert_eq!(compute.published.load(Ordering::Acquire), 9);
 }
 
 /// Copy-queue work still needs a fence signal ([`Host::signal_copies`]).
@@ -1873,7 +1921,7 @@ pub fn set_frame_threads(count: usize) {
 
 /// Effective logical processor count for title/frame threads (`<=12T` guards use
 /// this so 6P+8E hybrid CPUs pinned to 12 P-core threads get 6-core protections).
-pub(crate) fn effective_frame_threads() -> usize {
+pub fn effective_frame_threads() -> usize {
     let bound = FRAME_THREADS.load(Ordering::Relaxed);
     if bound > 0 {
         bound
@@ -2680,7 +2728,7 @@ fn create(usage: HostUse) -> Result<Host, DeviceFailure> {
             copy_queue,
             copy_fence,
             copy_sent: std::sync::atomic::AtomicU64::new(0),
-            copy_waited: Mutex::new([0; 2]),
+            copy_waited: std::array::from_fn(|_| CopyOrder::default()),
             tiles_fence,
             tiles_sent: std::sync::atomic::AtomicU64::new(0),
             tiles_waited: std::sync::atomic::AtomicU64::new(0),
@@ -2858,6 +2906,8 @@ pub(crate) struct HostList {
     /// Stored as `Vec<Arc<str>>` (deduplicated lazily on slow/crash logs) to
     /// avoid `BTreeSet<String>` balancing and heap allocation on pipeline switches.
     pipelines: Mutex<Vec<std::sync::Arc<str>>>,
+    /// The hudless copy this list recorded (`crate::hudless`), taken at its submission.
+    hudless: std::sync::atomic::AtomicU64,
     /// The work its indirect executions may still do (`indirect`): a
     /// shader-writable word, zeroed when the list is submitted, and after
     /// it what the clamp notes about mesh records. In memory the CPU maps.
@@ -8779,6 +8829,7 @@ impl Host {
                 behind: OnceLock::new(),
                 leases: Mutex::new([lease, None]),
                 pipelines: Mutex::default(),
+                hudless: std::sync::atomic::AtomicU64::new(0),
                 budget: OnceLock::new(),
                 card_budget: OnceLock::new(),
                 indirect_args: Mutex::default(),
@@ -9460,7 +9511,10 @@ impl Host {
     /// CPU submission preparation. Called under the submission lock, as
     /// [`Host::copy_send`] is.
     fn signal_copies(&self) {
-        if COPIES_UNSIGNALLED.swap(false, Ordering::Relaxed) {
+        // copy_send and signal_copies share the submission lock. Avoid a
+        // read-modify-write on every tile send when nothing was submitted.
+        if COPIES_UNSIGNALLED.load(Ordering::Relaxed) {
+            COPIES_UNSIGNALLED.store(false, Ordering::Relaxed);
             let value = self.copy_sent.load(Ordering::Acquire) + 1;
             // SAFETY: our queue and its fence.
             if let Err(e) = unsafe { self.copy_queue.Signal(&self.copy_fence, value) } {
@@ -9479,31 +9533,26 @@ impl Host {
     /// last signal, and a wait on the queue for that value, unless the
     /// queue was told to wait for that much before or the fence has reached
     /// it. Counted ([`COPY_WAITS`]) where the queue was not behind it yet.
-    /// Called under the submission lock, as [`Host::copy_send`] is; taken
-    /// under the lock of [`Host::copy_waited`], so that whatever any thread
-    /// sends to the queue after it returns is behind the copies.
+    /// Under the submission lock. Publish the order separately for each queue.
     fn behind_copies(&self, queue: usize) {
         self.signal_copies();
         let value = self.copy_sent.load(Ordering::Acquire);
-        let mut waited = self.copy_waited.lock().unwrap_or_else(|e| e.into_inner());
-        if value <= waited[queue] {
-            return;
-        }
-        waited[queue] = value;
-        COPY_WAITS[0].fetch_add(1, Ordering::Relaxed);
-        // SAFETY: a plain query.
-        if unsafe { self.copy_fence.GetCompletedValue() } >= value {
-            return;
-        }
-        // SAFETY: our queue and the copy queue's fence, at a value whose
-        // signal is on the copy queue.
-        if let Err(e) = unsafe { self.queues[queue].Wait(&self.copy_fence, value) } {
-            fail(format_args!(
-                "a host queue could not be told to wait for the copy queue ({e})"
-            ));
-        }
-        COPY_WAITS[1].fetch_add(1, Ordering::Relaxed);
-        crate::cardzones::behind(queue, crate::cardzones::WAIT_COPY);
+        self.copy_waited[queue].ensure(value, || {
+            COPY_WAITS[0].fetch_add(1, Ordering::Relaxed);
+            // SAFETY: a plain query.
+            if unsafe { self.copy_fence.GetCompletedValue() } >= value {
+                return;
+            }
+            // SAFETY: our queue and the copy queue's fence, at a value whose
+            // signal is on the copy queue.
+            if let Err(e) = unsafe { self.queues[queue].Wait(&self.copy_fence, value) } {
+                fail(format_args!(
+                    "a host queue could not be told to wait for the copy queue ({e})"
+                ));
+            }
+            COPY_WAITS[1].fetch_add(1, Ordering::Relaxed);
+            crate::cardzones::behind(queue, crate::cardzones::WAIT_COPY);
+        });
     }
 
     /// Ahead of submission `number`'s lists and of everything else of it:
@@ -9788,13 +9837,15 @@ impl Host {
         let mut gpu_holds = Vec::new();
         // Pre-resolve every op's texture index once in O(1) so wave-batched
         // barriers can run without re-hashing or re-allocating.
-        enum ResolvedOp {
+        #[derive(Clone, Copy)]
+        enum ResolvedOp<'a> {
             Upload {
                 op_idx: usize,
                 into: usize,
             },
             GpuUpload {
-                op_idx: usize,
+                prepared: &'a crate::detile_gpu::Prepared,
+                subresource: u32,
                 into: usize,
             },
             Copy {
@@ -9812,11 +9863,19 @@ impl Host {
                         resolved.push(ResolvedOp::Upload { op_idx, into: i });
                     }
                 }
-                Op::GpuUpload { into, prepared, .. } => {
+                Op::GpuUpload {
+                    into,
+                    prepared,
+                    subresource,
+                } => {
                     buffers.push(prepared.raw.clone());
                     gpu_holds.push((prepared.output.clone(), prepared.scratch_hold()));
                     if let Some(i) = find(&mut seen, &mut seen_idx, into) {
-                        resolved.push(ResolvedOp::GpuUpload { op_idx, into: i });
+                        resolved.push(ResolvedOp::GpuUpload {
+                            prepared,
+                            subresource: *subresource,
+                            into: i,
+                        });
                     }
                 }
                 Op::Copy { from, into, .. } => {
@@ -9864,8 +9923,16 @@ impl Host {
                             list.ResourceBarrier(barriers);
                             barriers.clear();
                         }
-                        for rop in wave_ops.drain(..) {
-                            match rop {
+                        // Only private scratch writes can move ahead. Keep the
+                        // existing wave boundaries and all texture copies in order.
+                        crate::detile_gpu::record_wave(
+                            &list,
+                            wave_ops,
+                            |rop| match *rop {
+                                ResolvedOp::GpuUpload { prepared, .. } => Some(prepared),
+                                _ => None,
+                            },
+                            |&rop| match rop {
                                 ResolvedOp::Upload { op_idx, into } => {
                                     if let Op::Upload { buffer, copies, .. } = &ops[op_idx] {
                                         for &(subresource, footprint) in copies {
@@ -9889,41 +9956,26 @@ impl Host {
                                         }
                                     }
                                 }
-                                ResolvedOp::GpuUpload { op_idx, into } => {
-                                    if let Op::GpuUpload {
-                                        prepared,
-                                        subresource,
-                                        ..
-                                    } = &ops[op_idx]
-                                    {
-                                        // SAFETY: the list is open and buffers/gpu_holds retain
-                                        // prepared resources through submission.
-                                        crate::detile_gpu::record(&list, prepared);
-                                        let to = D3D12_TEXTURE_COPY_LOCATION {
-                                            pResource: std::mem::transmute_copy(
-                                                &seen[into].texture,
-                                            ),
-                                            Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
-                                            Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
-                                                SubresourceIndex: *subresource,
-                                            },
-                                        };
-                                        let from = D3D12_TEXTURE_COPY_LOCATION {
-                                            pResource: std::mem::transmute_copy(&prepared.output),
-                                            Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
-                                            Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
-                                                PlacedFootprint: prepared.footprint,
-                                            },
-                                        };
-                                        list.CopyTextureRegion(&to, 0, 0, 0, &from, None);
-                                        // The arena can hold another mip in this list or a
-                                        // later submission; each segment starts in common.
-                                        list.ResourceBarrier(&[transition(
-                                            &prepared.output,
-                                            D3D12_RESOURCE_STATE_COPY_SOURCE,
-                                            D3D12_RESOURCE_STATE_COMMON,
-                                        )]);
-                                    }
+                                ResolvedOp::GpuUpload {
+                                    prepared,
+                                    subresource,
+                                    into,
+                                } => {
+                                    let to = D3D12_TEXTURE_COPY_LOCATION {
+                                        pResource: std::mem::transmute_copy(&seen[into].texture),
+                                        Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
+                                        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+                                            SubresourceIndex: subresource,
+                                        },
+                                    };
+                                    let from = D3D12_TEXTURE_COPY_LOCATION {
+                                        pResource: std::mem::transmute_copy(&prepared.output),
+                                        Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
+                                        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+                                            PlacedFootprint: prepared.footprint,
+                                        },
+                                    };
+                                    list.CopyTextureRegion(&to, 0, 0, 0, &from, None);
                                 }
                                 ResolvedOp::Copy {
                                     op_idx,
@@ -9954,12 +10006,13 @@ impl Host {
                                         }
                                     }
                                 }
-                            }
-                        }
+                            },
+                        );
+                        wave_ops.clear();
                     };
                 for rop in resolved {
                     match rop {
-                        ResolvedOp::Upload { op_idx, into } => {
+                        ResolvedOp::Upload { into, .. } | ResolvedOp::GpuUpload { into, .. } => {
                             if wave_state[into].is_some_and(|s| s != D3D12_RESOURCE_STATE_COPY_DEST)
                             {
                                 flush_wave(
@@ -9974,24 +10027,7 @@ impl Host {
                                 wave_state[into] = Some(D3D12_RESOURCE_STATE_COPY_DEST);
                                 wave_touched.push(into);
                             }
-                            wave_ops.push(ResolvedOp::Upload { op_idx, into });
-                        }
-                        ResolvedOp::GpuUpload { op_idx, into } => {
-                            if wave_state[into].is_some_and(|s| s != D3D12_RESOURCE_STATE_COPY_DEST)
-                            {
-                                flush_wave(
-                                    &mut seen,
-                                    &mut wave_state,
-                                    &mut wave_touched,
-                                    &mut wave_ops,
-                                    &mut barriers,
-                                );
-                            }
-                            if wave_state[into].is_none() {
-                                wave_state[into] = Some(D3D12_RESOURCE_STATE_COPY_DEST);
-                                wave_touched.push(into);
-                            }
-                            wave_ops.push(ResolvedOp::GpuUpload { op_idx, into });
+                            wave_ops.push(rop);
                         }
                         ResolvedOp::Copy { op_idx, from, into } => {
                             let conflict = from == into
@@ -12930,6 +12966,9 @@ impl Host {
                 // leave are the textures' from here.
                 list.layouts_submitted();
                 lists.push(Some((*list.list).clone()));
+                // Frame generation's colour without the interface: a copy this list recorded
+                // before the title's interface composite is the frame's (`crate::hudless`).
+                crate::hudless::submitted(list.take_hudless());
             }
             if send_title_list
                 && can_append_prelude(unique && fold_barriers, write_mark, separate)
@@ -14222,6 +14261,7 @@ impl HostList {
         self.rt_read.store(false, Ordering::Relaxed);
         self.rt_write.store(false, Ordering::Relaxed);
         self.repeat.store(0, Ordering::Relaxed);
+        self.hudless.store(0, Ordering::Relaxed);
         if dirty & DIRTY_CARD_CONSTANTS != 0 {
             // Every submission of the list has run: return slabs to the global
             // spare pool so idle command lists pin zero `Pool::Bind` VRAM.
@@ -15967,6 +16007,22 @@ impl HostList {
     }
 
     /// Keeps `object` alive until the list is reset.
+    /// A hudless copy of the colour without the interface was recorded into the list
+    /// (`crate::hudless` `before_target_draw`): its id, taken at the submission.
+    pub(crate) fn mark_hudless(&self, id: u64) {
+        self.hudless.store(id, Ordering::Relaxed);
+    }
+
+    /// The hudless copy the list recorded, if any.
+    pub(crate) fn hudless(&self) -> u64 {
+        self.hudless.load(Ordering::Relaxed)
+    }
+
+    /// As [`HostList::hudless`], taken.
+    pub(crate) fn take_hudless(&self) -> u64 {
+        self.hudless.swap(0, Ordering::Relaxed)
+    }
+
     pub(crate) fn keep(&self, object: &impl Interface) {
         let mut deferred = self.deferred();
         // Once per list: a pipeline and its root signature are named at
@@ -17240,7 +17296,7 @@ impl Host {
 
 /// The swap chain formats a presented texture can be copied into: its own
 /// family's.
-fn swap_format(format: DXGI_FORMAT) -> Option<DXGI_FORMAT> {
+pub(crate) fn swap_format(format: DXGI_FORMAT) -> Option<DXGI_FORMAT> {
     Some(match format.0 {
         27..=32 => DXGI_FORMAT_R8G8B8A8_UNORM,
         87 | 90 | 91 => DXGI_FORMAT_B8G8R8A8_UNORM,
@@ -17252,11 +17308,36 @@ fn swap_format(format: DXGI_FORMAT) -> Option<DXGI_FORMAT> {
 
 const BUFFERS: u32 = 2;
 
+fn buffer_count_for(amd: bool, asked: Option<&str>) -> u32 {
+    asked
+        .and_then(|v| v.trim().parse::<u32>().ok())
+        .filter(|n| (2..=4).contains(n))
+        .unwrap_or(if amd { 3 } else { BUFFERS })
+}
+
 fn buffers() -> u32 {
     if !crate::xefg::on() && crate::streamline::active() {
-        crate::streamline::buffers()
-    } else {
-        BUFFERS
+        return crate::streamline::buffers();
+    }
+    static CHOSEN: OnceLock<u32> = OnceLock::new();
+    *CHOSEN.get_or_init(|| {
+        let asked = std::env::var("MORFIN_SWAP_BUFFERS").ok();
+        buffer_count_for(morfin_shader::emit::host_is_amd(), asked.as_deref())
+    })
+}
+
+#[cfg(test)]
+mod buffer_count_tests {
+    #[test]
+    fn swap_buffer_choice_defaults_three_on_amd_and_honors_valid_override() {
+        assert_eq!(super::buffer_count_for(false, None), 2);
+        assert_eq!(super::buffer_count_for(true, None), 3);
+        assert_eq!(super::buffer_count_for(true, Some("2")), 2);
+        assert_eq!(super::buffer_count_for(true, Some("4")), 4);
+        assert_eq!(super::buffer_count_for(false, Some("3")), 3);
+        for bad in ["", "0", "1", "5", "x"] {
+            assert_eq!(super::buffer_count_for(true, Some(bad)), 3, "{bad:?}");
+        }
     }
 }
 
@@ -17859,6 +17940,7 @@ impl Meter {
             self.intervals_line();
             crate::submitahead::line(frames);
             crate::reflex::line();
+            crate::antilag::line();
             #[cfg(feature = "diagnostics")]
             crate::descriptor::makings_line();
             #[cfg(feature = "diagnostics")]
@@ -18484,15 +18566,29 @@ impl Host {
             ) {
                 intel
             } else {
-                factory
-                    .CreateSwapChainForHwnd(
-                        &self.queues[crate::queues::GRAPHICS],
-                        hwnd,
-                        &desc,
-                        None,
-                        None,
-                    )?
-                    .cast::<IDXGISwapChain3>()?
+                let ours = factory.CreateSwapChainForHwnd(
+                    &self.queues[crate::queues::GRAPHICS],
+                    hwnd,
+                    &desc,
+                    None,
+                    None,
+                )?;
+                // AMD's FSR frame generation swap chain proxies ours when
+                // asked for (and the format is SDR R8G8B8A8); otherwise ours.
+                let ours3: IDXGISwapChain3 = ours.cast()?;
+                match crate::fsrfg::wrap(ours3, &self.queues[crate::queues::GRAPHICS]) {
+                    Ok(amd) => amd,
+                    Err(Some(back)) => back,
+                    Err(None) => factory
+                        .CreateSwapChainForHwnd(
+                            &self.queues[crate::queues::GRAPHICS],
+                            hwnd,
+                            &desc,
+                            None,
+                            None,
+                        )?
+                        .cast::<IDXGISwapChain3>()?,
+                }
             };
             crate::hdr::apply_swap_chain(&swap_chain, format);
             // DXGI's own Alt+Enter puts the swap chain into its full-screen

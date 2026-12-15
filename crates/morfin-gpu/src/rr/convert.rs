@@ -297,7 +297,7 @@ fn ring_descriptors(slots: usize) -> u32 {
 
 /// Where slot `slot`'s views start in the heap, for descriptors `step`
 /// bytes apart.
-fn slot_offset(slot: usize, step: usize) -> usize {
+pub(super) fn slot_offset(slot: usize, step: usize) -> usize {
     slot * VIEWS as usize * step
 }
 
@@ -344,7 +344,7 @@ fn view_heap(
 
 /// The heap and slot this conversion writes its views to: a slot of the
 /// ring, held by `list` until it has run.
-fn views_slot(
+pub(super) fn views_slot(
     list: &HostList,
     device: &ID3D12Device,
 ) -> windows::core::Result<(ID3D12DescriptorHeap, usize)> {
@@ -478,7 +478,7 @@ const DEFAULT_HEAP: D3D12_HEAP_PROPERTIES = D3D12_HEAP_PROPERTIES {
 };
 
 /// A guide texture, counted in the memory account until it is destroyed.
-fn create_texture(
+pub(super) fn create_texture(
     device: &ID3D12Device,
     size: [u32; 2],
     format: DXGI_FORMAT,

@@ -2,8 +2,8 @@
 
 use super::int_image_load_tests::{image_load_2d, image_program, s_load_dwordx8};
 use crate::emit::lower::{
-    LANE_MASK, Lower, Parts, Shared, TEST_HOST_WAVE32, lower, take_needs, with_lane_pairs,
-    with_local_waves, with_split_joins,
+    LANE_MASK, Lower, Parts, Shared, TEST_HOST_WAVE32, host_is_amd, lower, set_host_amd,
+    take_needs, with_lane_pairs, with_local_waves, with_split_joins,
 };
 use crate::emit::{WIDENED, emit, shader::HEAP_HANDLES};
 use crate::native::StageIo;
@@ -156,6 +156,14 @@ fn check_select(wave64: bool, retry: bool) {
     assert_eq!(l.split_join(&split), if retry { None } else { Some(true) });
     assert_eq!(l.split_join_needed, retry);
     assert!(take_needs().is_empty());
+    // AMD hosts keep the handle non-uniform: no widened retry is requested.
+    let was_amd = host_is_amd();
+    set_host_amd(true);
+    l.split_join_needed = false;
+    assert_eq!(l.split_join(&split), Some(true));
+    assert!(!l.split_join_needed);
+    assert!(take_needs().is_empty());
+    set_host_amd(was_amd);
     TEST_HOST_WAVE32.set(previous);
 }
 

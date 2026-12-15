@@ -173,6 +173,10 @@ pub(crate) fn enable() {
         Some(dir) => PathBuf::from(dir).join(DLL),
         None => PathBuf::from(DLL),
     };
+    if let Err(error) = crate::streamline::verify_signed_by(&path, "NVIDIA Corporation") {
+        tracing::warn!(path = %path.display(), %error, "Aftermath: the library is not validly signed; off");
+        return;
+    }
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
     // SAFETY: a null-terminated path.
     let module = unsafe { LoadLibraryW(wide.as_ptr()) };

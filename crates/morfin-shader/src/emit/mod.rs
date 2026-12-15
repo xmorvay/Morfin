@@ -235,11 +235,31 @@ pub fn set_host_rx_9000(vendor: u32, device: u32) -> bool {
     selected
 }
 
+/// Whether the host uses NaN/Inf-safe fast float math: `FAST_FP` emits
+/// `0x19` (`UnsafeAlgebra | nsz | arcp`, without `nnan`/`ninf`) instead of
+/// `0x1f`, and `FAST_MUL_LEGACY` stays off. RX 9000 keeps full fast math;
+/// `MORFIN_AMD_FAST_FP=1` keeps it on any AMD card, `=0` forces the safe form.
+pub(crate) fn amd_strict_fp() -> bool {
+    static ASKED: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
+    let asked = *ASKED
+        .get_or_init(|| lighting_override(std::env::var("MORFIN_AMD_FAST_FP").ok().as_deref()));
+    strict_fp_for(
+        lower::host_is_amd(),
+        RX_9000.load(std::sync::atomic::Ordering::Relaxed),
+        asked,
+    )
+}
+
+fn strict_fp_for(is_amd: bool, rdna4: bool, keep_fast: Option<bool>) -> bool {
+    is_amd && !keep_fast.unwrap_or(rdna4)
+}
+
 /// The lowering and clean-up passes that run before DXIL is written.
 /// `MORFIN_SHADER_OPT`:
-/// - unset: every pass except fast floating-point math on AMD devices
-///   outside the RX 9000 allowlist. `MORFIN_AMD_FAST_FP=0/1` overrides both
-///   fast passes on AMD.
+/// - unset: every pass, but on AMD devices outside the RX 9000 allowlist
+///   `FAST_FP` emits NaN/Inf-safe `0x19` flags and the legacy multiply passes
+///   stay off. `MORFIN_AMD_FAST_FP=1` enables full fast math; `=0` selects
+///   the safe form even on RX 9000.
 /// - `0`: disable all optional passes.
 /// - a number (decimal or `0x` hex): those passes; 1 dead code, 2 constants
 ///   and identities, 4 one instruction for one value, 8 what a branch taken
@@ -329,7 +349,9 @@ fn shader_passes(value: Option<&str>, amd_fast: Option<&str>, amd: bool) -> u32 
         });
     let all = bitcode::opt::ALL | FAST_MUL_LEGACY | FAST_FP | CLASS_CONE_MUL;
     let default = if amd && lighting_override(amd_fast) != Some(true) {
-        all & !(FAST_FP | FAST_MUL_LEGACY | CLASS_CONE_MUL)
+        // Keep FAST_FP for safe 0x19 flags (selected in bitcode emission);
+        // legacy multiply and class-cone multiply stay off on Radeon.
+        all & !(FAST_MUL_LEGACY | CLASS_CONE_MUL)
     } else {
         all
     };
@@ -361,13 +383,14 @@ fn fast_fp_is_on_by_default_and_can_be_disabled() {
 }
 
 #[test]
-fn amd_lighting_masks_only_fast_math_unless_explicitly_requested() {
+fn amd_lighting_keeps_safe_fast_fp_unless_full_fast_is_requested() {
     let all = shader_passes(None, None, false);
-    let strict = all & !(FAST_FP | FAST_MUL_LEGACY | CLASS_CONE_MUL);
-    assert_ne!(strict, all);
+    let safe = all & !(FAST_MUL_LEGACY | CLASS_CONE_MUL);
+    assert_ne!(safe, all);
+    assert_ne!(safe & FAST_FP, 0);
     for mask in [None, Some(""), Some("bogus")] {
         for fast in [None, Some("0"), Some(" OFF "), Some("false"), Some("typo")] {
-            assert_eq!(shader_passes(mask, fast, true), strict);
+            assert_eq!(shader_passes(mask, fast, true), safe);
             assert_eq!(shader_passes(mask, fast, false), all);
         }
         for fast in ["1", " on ", "TRUE"] {
@@ -380,6 +403,17 @@ fn amd_lighting_masks_only_fast_math_unless_explicitly_requested() {
         FAST_FP | FAST_MUL_LEGACY
     );
     assert_eq!(shader_passes(Some("512"), Some("0"), true), FAST_FP);
+    for (amd, rdna4, kept, strict) in [
+        (true, false, None, true),
+        (true, false, Some(true), false),
+        (true, false, Some(false), true),
+        (true, true, None, false),
+        (true, true, Some(false), true),
+        (false, false, None, false),
+        (false, true, Some(false), false),
+    ] {
+        assert_eq!(strict_fp_for(amd, rdna4, kept), strict);
+    }
 }
 
 #[test]
@@ -394,7 +428,7 @@ fn rx_9000_passes_preserve_the_release_mask_and_honor_explicit_settings() {
         assert!(!rx_9000_device(0x1002, id));
     }
     let all = shader_passes(None, None, false);
-    let strict = all & !(FAST_FP | FAST_MUL_LEGACY | CLASS_CONE_MUL);
+    let safe = all & !(FAST_MUL_LEGACY | CLASS_CONE_MUL);
     for mask in [None, Some(""), Some("bad")] {
         for fast in [None, Some(""), Some("invalid"), Some("1"), Some(" ON ")] {
             assert_eq!(ShaderPasses::new(mask, fast).rx_9000, all);
@@ -403,7 +437,7 @@ fn rx_9000_passes_preserve_the_release_mask_and_honor_explicit_settings() {
             let passes = ShaderPasses::new(mask, Some(fast));
             assert_eq!(
                 (passes.other, passes.radeon, passes.rx_9000),
-                (all, strict, strict)
+                (all, safe, safe)
             );
         }
     }
@@ -1018,7 +1052,7 @@ impl KillsGoOn {
     /// is what unset says ([`kills_go_on_default`]).
     fn takes(&self, default: bool, hash: u64) -> bool {
         match self {
-            KillsGoOn::ByHost => default,
+            KillsGoOn::ByHost => default && !RDNA_DISCARD_PROGRAMS.contains(&hash),
             KillsGoOn::RdnaExclusions => default && !RDNA_DISCARD_PROGRAMS.contains(&hash),
             KillsGoOn::None => false,
             KillsGoOn::All => true,
@@ -1029,7 +1063,7 @@ impl KillsGoOn {
     /// What the translation cache keys: nothing when no program is taken.
     fn key(&self, default: bool) -> Option<String> {
         match self {
-            KillsGoOn::ByHost => default.then(|| "all".to_owned()),
+            KillsGoOn::ByHost => default.then(|| "rdna-exclusions".to_owned()),
             KillsGoOn::RdnaExclusions => default.then(|| "rdna-exclusions".to_owned()),
             KillsGoOn::None => None,
             KillsGoOn::All => Some("all".to_owned()),
@@ -2258,6 +2292,7 @@ mod kills_go_on_tests {
 
     const A: u64 = 0xc10e_7d95_d826_6d2a;
     const B: u64 = 0x43fc_2af1_f709_20f1;
+    const C: u64 = 0x1234_5678_9abc_def0;
 
     #[test]
     fn rdna_exclusions_only_change_the_five_programs_on_an_enabled_amd_host() {
@@ -2265,7 +2300,7 @@ mod kills_go_on_tests {
         assert!(unread.is_empty());
         assert_eq!(policy, KillsGoOn::RdnaExclusions);
         for hash in super::RDNA_DISCARD_PROGRAMS {
-            assert!(kills_go_on_takes(&KillsGoOn::ByHost, true, true, hash));
+            assert!(!kills_go_on_takes(&KillsGoOn::ByHost, true, true, hash));
             assert!(!kills_go_on_takes(&policy, true, true, hash));
             assert!(kills_go_on_takes(&KillsGoOn::All, true, true, hash));
             assert!(kills_go_on_takes(
@@ -2298,11 +2333,16 @@ mod kills_go_on_tests {
             assert_eq!(asked, KillsGoOn::ByHost, "{unset:?}");
             assert!(unread.is_empty(), "{unset:?}");
             assert!(
-                kills_go_on_takes(&asked, true, true, A)
-                    && kills_go_on_takes(&asked, true, true, B),
+                kills_go_on_takes(&asked, true, true, C)
+                    && !kills_go_on_takes(&asked, true, true, A)
+                    && !kills_go_on_takes(&asked, true, true, B),
                 "{unset:?}"
             );
-            assert_eq!(asked.key(true).as_deref(), Some("all"), "{unset:?}");
+            assert_eq!(
+                asked.key(true).as_deref(),
+                Some("rdna-exclusions"),
+                "{unset:?}"
+            );
         }
         for off in ["0", "off", " NONE ", "false", "no"] {
             let (asked, unread) = read_kills_go_on(Some(off));
@@ -2357,7 +2397,7 @@ mod kills_go_on_tests {
         ] {
             assert_eq!(key(false, value, true), None, "{value:?}");
         }
-        assert_eq!(key(true, None, true).as_deref(), Some("all"));
+        assert_eq!(key(true, None, true).as_deref(), Some("rdna-exclusions"));
         assert_eq!(key(true, Some("all"), true).as_deref(), Some("all"));
         assert_eq!(key(true, Some("0"), true), None);
         let list = key(true, Some("c10e7d95d8266d2a,0x43FC2AF1F70920F1"), true);
@@ -2417,8 +2457,10 @@ mod kills_go_on_tests {
     /// `all` included, so the translations of that host are the ones it has without the form.
     #[test]
     fn kills_go_on_takes_programs_on_an_amd_host_only() {
+        let (unset, _) = read_kills_go_on(None);
+        assert!(!kills_go_on_takes(&unset, true, true, A));
+        assert!(kills_go_on_takes(&unset, true, true, C));
         for value in [
-            None,
             Some("all"),
             Some("1"),
             Some("c10e7d95d8266d2a"),
@@ -2450,7 +2492,8 @@ mod kills_go_on_tests {
             assert_eq!(asked, KillsGoOn::ByHost, "{value:?}");
             assert_eq!(unread, [entry], "{value:?}");
             assert!(
-                kills_go_on_takes(&asked, true, true, A)
+                kills_go_on_takes(&asked, true, true, C)
+                    && !kills_go_on_takes(&asked, true, true, A)
                     && !kills_go_on_takes(&asked, false, true, A),
                 "{value:?}"
             );

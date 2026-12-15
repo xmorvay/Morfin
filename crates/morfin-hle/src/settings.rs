@@ -247,7 +247,7 @@ fn env(s: &Setting) -> Option<(String, f64)> {
             _ => None,
         },
         // One of the option's own values, by its text.
-        Target::Reflex => s
+        Target::Reflex | Target::AntiLag => s
             .choices
             .iter()
             .find(|c| c.text.eq_ignore_ascii_case(text.trim()))
@@ -320,6 +320,7 @@ fn env(s: &Setting) -> Option<(String, f64)> {
 fn ours(target: Target, value: Option<f64>) {
     use morfin_gpu::reflex::{self, Mode};
     match target {
+        Target::AntiLag => morfin_gpu::antilag::set(value != Some(0.0)),
         Target::Reflex => reflex::set(match value {
             Some(0.0) => Mode::Off,
             Some(2.0) => Mode::Boost,
@@ -373,6 +374,7 @@ fn ours(target: Target, value: Option<f64>) {
 fn ours_status(target: Target) -> String {
     match target {
         Target::Reflex => morfin_gpu::reflex::status(),
+        Target::AntiLag => morfin_gpu::antilag::status(),
         Target::FrameWarp => morfin_gpu::framewarp::status(),
         Target::FrameGeneration => morfin_gpu::dlssfg::status(),
         Target::Upscaler | Target::UpscalerScale => morfin_gpu::dlss::status(),
@@ -797,6 +799,7 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
             )),
             Target::UpscalerScale
             | Target::Reflex
+            | Target::AntiLag
             | Target::FrameWarp
             | Target::Upscaler
             | Target::Sharpening
@@ -840,6 +843,7 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
             }
             Target::UpscalerScale
             | Target::Reflex
+            | Target::AntiLag
             | Target::FrameWarp
             | Target::Upscaler
             | Target::Sharpening
@@ -1167,15 +1171,26 @@ unsafe fn ui_layout(block: *mut u8, first: bool) {
                 f(run.0, run.1);
             }
         }
-        match *run {
-            (0, _) | (_, 0) => {}
-            (3840, 2160) => write(block, 0x638, Kind::Bool, 0.0),
-            _ => {
+        match ui_overlay(*run, morfin_gpu::dlssfg::separate_4k_ui()) {
+            None => {}
+            Some(false) => write(block, 0x638, Kind::Bool, 0.0),
+            Some(true) => {
                 write(block, 0x638, Kind::Bool, 1.0);
                 write(block, 0x63C, Kind::U32, 3840.0);
                 write(block, 0x640, Kind::U32, 2160.0);
             }
         }
+    }
+}
+
+/// Whether the title's UI plane is on for this run's output: off at zero
+/// size, off at 4K unless `MORFIN_4K_UI_PLANE=1` keeps it separate, on at
+/// every other output (at 3840x2160).
+fn ui_overlay(output: (u32, u32), separate_4k_ui: bool) -> Option<bool> {
+    match output {
+        (0, _) | (_, 0) => None,
+        (3840, 2160) => Some(separate_4k_ui),
+        _ => Some(true),
     }
 }
 
@@ -1318,6 +1333,15 @@ fn thread() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ui_overlay_keeps_the_4k_plane_only_when_requested() {
+        assert_eq!(ui_overlay((0, 0), false), None);
+        assert_eq!(ui_overlay((3840, 2160), false), Some(false));
+        assert_eq!(ui_overlay((3840, 2160), true), Some(true));
+        assert_eq!(ui_overlay((1920, 1080), false), Some(true));
+        assert_eq!(ui_overlay((2560, 1440), true), Some(true));
+    }
 
     #[test]
     fn distant_detail_is_bounded_and_preserves_default_and_disabled_values() {

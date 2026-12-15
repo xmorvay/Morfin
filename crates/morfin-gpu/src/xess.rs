@@ -244,6 +244,7 @@ fn load() -> Result<String, String> {
     };
     let host = crate::host::host().ok_or("no host D3D12 device")?;
     let path = library_path()?;
+    crate::streamline::verify_signed_by(std::path::Path::new(&path), "Intel Corporation")?;
     let w = wide(&path);
     // SAFETY: a terminated path.
     let module = unsafe {

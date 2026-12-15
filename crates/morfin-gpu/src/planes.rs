@@ -280,7 +280,97 @@ pub(crate) fn record(
     viewed: DXGI_FORMAT,
     blend: bool,
 ) -> bool {
-    record_at(host, list, back, size, format, plane, viewed, blend, [0, 0])
+    record_in(host, list, back, size, format, plane, viewed, blend, None)
+}
+
+/// The part of a back buffer of `back` a picture of `picture` is drawn in:
+/// all of it where their shapes agree (within 1%), else the largest part
+/// of the picture's shape at its centre (bars at the sides or at the top
+/// and bottom). None: all of it.
+pub(crate) fn fit_viewport(back: [u32; 2], picture: [u32; 2]) -> Option<D3D12_VIEWPORT> {
+    if back.contains(&0) || picture.contains(&0) {
+        return None;
+    }
+    let back_ar = back[0] as f32 / back[1] as f32;
+    let picture_ar = picture[0] as f32 / picture[1] as f32;
+    if (picture_ar - back_ar).abs() / back_ar < 0.01 {
+        return None;
+    }
+    let (bw, bh) = (back[0] as f32, back[1] as f32);
+    let (x, y, w, h) = if picture_ar > back_ar {
+        let h = bw / picture_ar;
+        (0.0, (bh - h) * 0.5, bw, h)
+    } else {
+        let w = bh * picture_ar;
+        ((bw - w) * 0.5, 0.0, w, bh)
+    };
+    Some(D3D12_VIEWPORT {
+        TopLeftX: x,
+        TopLeftY: y,
+        Width: w,
+        Height: h,
+        MinDepth: 0.0,
+        MaxDepth: 1.0,
+    })
+}
+
+/// As [`record`], drawn in `viewport` of `back` (None: all of it).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn record_in(
+    host: &crate::host::Host,
+    list: &ID3D12GraphicsCommandList,
+    back: &ID3D12Resource,
+    size: [u32; 2],
+    format: DXGI_FORMAT,
+    plane: &ID3D12Resource,
+    viewed: DXGI_FORMAT,
+    blend: bool,
+    viewport: Option<D3D12_VIEWPORT>,
+) -> bool {
+    let target = host.rtv(0, Some(back), None);
+    record_to(
+        host, list, target, size, format, plane, viewed, blend, viewport,
+    )
+}
+
+/// As [`record_in`], with the caller's render target view and viewport. The
+/// AMD present callback uses its own view and the viewport of the prepared
+/// frame.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn record_to(
+    host: &crate::host::Host,
+    list: &ID3D12GraphicsCommandList,
+    target: D3D12_CPU_DESCRIPTOR_HANDLE,
+    size: [u32; 2],
+    format: DXGI_FORMAT,
+    plane: &ID3D12Resource,
+    viewed: DXGI_FORMAT,
+    blend: bool,
+    viewport: Option<D3D12_VIEWPORT>,
+) -> bool {
+    draw(
+        host,
+        list,
+        target,
+        format,
+        plane,
+        viewed,
+        blend,
+        viewport.unwrap_or(D3D12_VIEWPORT {
+            TopLeftX: 0.0,
+            TopLeftY: 0.0,
+            Width: size[0] as f32,
+            Height: size[1] as f32,
+            MinDepth: 0.0,
+            MaxDepth: 1.0,
+        }),
+        RECT {
+            left: 0,
+            top: 0,
+            right: size[0] as i32,
+            bottom: size[1] as i32,
+        },
+    )
 }
 
 /// Draw a plane into a bounded viewport, preserving pixels outside it.
@@ -295,6 +385,44 @@ pub(crate) fn record_at(
     viewed: DXGI_FORMAT,
     blend: bool,
     [x, y]: [u32; 2],
+) -> bool {
+    let target = host.rtv(0, Some(back), None);
+    draw(
+        host,
+        list,
+        target,
+        format,
+        plane,
+        viewed,
+        blend,
+        D3D12_VIEWPORT {
+            TopLeftX: x as f32,
+            TopLeftY: y as f32,
+            Width: size[0] as f32,
+            Height: size[1] as f32,
+            MinDepth: 0.0,
+            MaxDepth: 1.0,
+        },
+        RECT {
+            left: x as i32,
+            top: y as i32,
+            right: (x + size[0]) as i32,
+            bottom: (y + size[1]) as i32,
+        },
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw(
+    host: &crate::host::Host,
+    list: &ID3D12GraphicsCommandList,
+    target: D3D12_CPU_DESCRIPTOR_HANDLE,
+    format: DXGI_FORMAT,
+    plane: &ID3D12Resource,
+    viewed: DXGI_FORMAT,
+    blend: bool,
+    viewport: D3D12_VIEWPORT,
+    scissor: RECT,
 ) -> bool {
     let Some(pass) = pass(&host.device) else {
         return false;
@@ -321,7 +449,6 @@ pub(crate) fn record_at(
     let gpu = D3D12_GPU_DESCRIPTOR_HANDLE {
         ptr: pass.gpu + u64::from(slot * pass.step),
     };
-    let target = host.rtv(0, Some(back), None);
     // SAFETY: an open list; a slot of our heap; live resources and objects
     // (the pass's own live as long as the process).
     unsafe {
@@ -343,24 +470,30 @@ pub(crate) fn record_at(
         let constants = [crate::hdr::paper_white().to_bits(), flags];
         list.SetGraphicsRoot32BitConstants(1, constants.len() as u32, constants.as_ptr().cast(), 0);
         list.OMSetRenderTargets(1, Some(&target), false, None);
-        list.RSSetViewports(&[D3D12_VIEWPORT {
-            TopLeftX: x as f32,
-            TopLeftY: y as f32,
-            Width: size[0] as f32,
-            Height: size[1] as f32,
-            MinDepth: 0.0,
-            MaxDepth: 1.0,
-        }]);
-        list.RSSetScissorRects(&[RECT {
-            left: x as i32,
-            top: y as i32,
-            right: (x + size[0]) as i32,
-            bottom: (y + size[1]) as i32,
-        }]);
+        list.RSSetViewports(&[viewport]);
+        list.RSSetScissorRects(&[scissor]);
         list.IASetPrimitiveTopology(windows::Win32::Graphics::Direct3D::D3D_PRIMITIVE_TOPOLOGY(
             4,
         ));
         list.DrawInstanced(3, 1, 0, 0);
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fit_viewport;
+
+    #[test]
+    fn a_picture_of_the_back_buffers_shape_fills_it_and_others_are_barred() {
+        assert!(fit_viewport([3840, 2160], [2560, 1440]).is_none());
+        assert!(fit_viewport([2560, 1440], [2560, 1440]).is_none());
+        let vp = fit_viewport([1920, 1200], [2560, 1440]).unwrap();
+        assert_eq!(vp.TopLeftX, 0.0);
+        assert!((vp.Height - 1080.0).abs() < 0.5 && (vp.TopLeftY - 60.0).abs() < 0.5);
+        let vp = fit_viewport([3440, 1440], [2560, 1440]).unwrap();
+        assert_eq!(vp.TopLeftY, 0.0);
+        assert!((vp.Width - 2560.0).abs() < 0.5 && (vp.TopLeftX - 440.0).abs() < 0.5);
+        assert!(fit_viewport([0, 1440], [2560, 1440]).is_none());
+    }
 }
