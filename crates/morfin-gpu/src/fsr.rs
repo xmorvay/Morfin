@@ -248,6 +248,39 @@ fn title_version(desc: *const u8) -> Option<u32> {
     None
 }
 
+/// Optional provider override (`MORFIN_FSR_VERSION`, e.g. `3.1` or `4.0`):
+/// the first version the runtime offers whose name contains the request.
+fn pinned_version() -> Option<(u64, String)> {
+    static PINNED: OnceLock<Option<(u64, String)>> = OnceLock::new();
+    PINNED
+        .get_or_init(|| {
+            let asked = std::env::var("MORFIN_FSR_VERSION")
+                .ok()
+                .map(|v| v.trim().to_owned())
+                .unwrap_or_default();
+            if asked.is_empty() || asked.eq_ignore_ascii_case("default") {
+                return None;
+            }
+            let offered = ffx::versions(ffx::CREATE_UPSCALE);
+            let found = offered
+                .iter()
+                .find(|(_, name)| name.contains(asked.as_str()))
+                .cloned();
+            match &found {
+                Some((_, name)) => {
+                    tracing::info!(asked, version = %name, "FSR: version pinned by MORFIN_FSR_VERSION");
+                }
+                None => tracing::warn!(
+                    asked,
+                    offered = ?offered.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>(),
+                    "FSR: MORFIN_FSR_VERSION names no version the card offers; the newest is taken"
+                ),
+            }
+            found
+        })
+        .clone()
+}
+
 /// The title's `ffxCreateContextDescUpscale` made on the PC runtime: its
 /// flags and sizes, its version description, the host device's backend in
 /// place of its console's, and a message callback of ours (the title gives
@@ -276,28 +309,49 @@ pub(crate) fn create(desc: *const u8) -> (Context, u32) {
     let Some(api) = ffx::api() else {
         return refused("no FidelityFX runtime", ffx::ERROR);
     };
-    let Some(mut backend) = ffx::backend() else {
+    if ffx::backend().is_none() {
         return refused("no host device", ffx::ERROR);
-    };
-    let version = title_version(desc);
-    let mut version_desc = UpscaleVersion {
-        header: Header::new(ffx::CREATE_UPSCALE_VERSION),
-        version: version.unwrap_or(0),
-    };
-    if version.is_some() {
-        backend.header.next = &mut version_desc.header;
     }
-    let mut create = CreateUpscale {
-        header: Header {
-            kind: ffx::CREATE_UPSCALE,
-            next: &mut backend.header,
-        },
-        flags: title.flags,
-        max_render: title.max_render,
-        max_upscale: title.max_upscale,
-        message: Some(message as Message),
+    let version = title_version(desc);
+    let pinned = pinned_version();
+    let make = |pin: Option<u64>| -> (u32, ffx::Context) {
+        let Some(mut backend) = ffx::backend() else {
+            return (ffx::ERROR, std::ptr::null_mut());
+        };
+        let mut version_desc = UpscaleVersion {
+            header: Header::new(ffx::CREATE_UPSCALE_VERSION),
+            version: version.unwrap_or(0),
+        };
+        let mut override_desc = ffx::OverrideVersion {
+            header: Header::new(ffx::OVERRIDE_VERSION),
+            version_id: pin.unwrap_or(0),
+        };
+        if pin.is_some() {
+            override_desc.header.next = if version.is_some() {
+                &mut version_desc.header
+            } else {
+                std::ptr::null_mut()
+            };
+            backend.header.next = &mut override_desc.header;
+        } else if version.is_some() {
+            backend.header.next = &mut version_desc.header;
+        }
+        let mut create = CreateUpscale {
+            header: Header {
+                kind: ffx::CREATE_UPSCALE,
+                next: &mut backend.header,
+            },
+            flags: title.flags,
+            max_render: title.max_render,
+            max_upscale: title.max_upscale,
+            message: Some(message as Message),
+        };
+        let mut context: ffx::Context = std::ptr::null_mut();
+        // SAFETY: the runtime's call with a chain of our descriptions, alive
+        // for the call.
+        let result = unsafe { (api.create)(&mut context, &mut create.header, std::ptr::null()) };
+        (result, context)
     };
-    let mut context: ffx::Context = std::ptr::null_mut();
     // (What the context takes of the card is in no pool of the account:
     // the system's figures around its making say it.)
     let memory = |when| {
@@ -306,9 +360,14 @@ pub(crate) fn create(desc: *const u8) -> (Context, u32) {
         }
     };
     memory("right before the FSR context is made");
-    // SAFETY: the runtime's call with a chain of our descriptions, alive
-    // for the call.
-    let result = unsafe { (api.create)(&mut context, &mut create.header, std::ptr::null()) };
+    let (mut result, mut context) = make(pinned.as_ref().map(|(id, _)| *id));
+    if pinned.is_some() && (result != ffx::OK || context.is_null()) {
+        tracing::warn!(
+            result,
+            "FSR: the pinned version was refused; using the runtime's newest version instead"
+        );
+        (result, context) = make(None);
+    }
     memory("right after the FSR context is made");
     if result != ffx::OK || context.is_null() {
         return refused("the runtime refused it", result);
