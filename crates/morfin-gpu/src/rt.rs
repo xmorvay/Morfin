@@ -8586,93 +8586,98 @@ mod meshlet_bounds_tests {
         };
 
         let mut fence_val = 0u64;
-        let mut dispatch =
-            |p: &Pass, srvs: u32, input: &[u8], constants: &[u32], out_len: usize| -> Vec<u8> {
-                let in_size = input.len().max(256) as u64;
-                let out_size = out_len.max(256) as u64;
-                let upload = make_buf(
-                    D3D12_HEAP_TYPE_UPLOAD,
-                    in_size,
-                    D3D12_RESOURCE_FLAG_NONE,
-                    D3D12_RESOURCE_STATE_GENERIC_READ,
-                );
-                let poison = make_buf(
-                    D3D12_HEAP_TYPE_UPLOAD,
-                    out_size,
-                    D3D12_RESOURCE_FLAG_NONE,
-                    D3D12_RESOURCE_STATE_GENERIC_READ,
-                );
-                let output = make_buf(
-                    D3D12_HEAP_TYPE_DEFAULT,
-                    out_size,
-                    D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+        let mut dispatch = |p: &Pass,
+                            srvs: u32,
+                            input: &[u8],
+                            constants: &[u32],
+                            out_len: usize,
+                            rows: u32|
+         -> Vec<u8> {
+            let in_size = input.len().max(256) as u64;
+            let out_size = out_len.max(256) as u64;
+            let upload = make_buf(
+                D3D12_HEAP_TYPE_UPLOAD,
+                in_size,
+                D3D12_RESOURCE_FLAG_NONE,
+                D3D12_RESOURCE_STATE_GENERIC_READ,
+            );
+            let poison = make_buf(
+                D3D12_HEAP_TYPE_UPLOAD,
+                out_size,
+                D3D12_RESOURCE_FLAG_NONE,
+                D3D12_RESOURCE_STATE_GENERIC_READ,
+            );
+            let output = make_buf(
+                D3D12_HEAP_TYPE_DEFAULT,
+                out_size,
+                D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+                D3D12_RESOURCE_STATE_COPY_DEST,
+            );
+            let readback = make_buf(
+                D3D12_HEAP_TYPE_READBACK,
+                out_size,
+                D3D12_RESOURCE_FLAG_NONE,
+                D3D12_RESOURCE_STATE_COPY_DEST,
+            );
+            // SAFETY: mapped CPU pointers match buffer sizes; command list submitted and awaited before readback.
+            unsafe {
+                let mut ptr = std::ptr::null_mut();
+                upload.Map(0, None, Some(&mut ptr)).unwrap();
+                std::ptr::write_bytes(ptr.cast::<u8>(), 0, in_size as usize);
+                std::ptr::copy_nonoverlapping(input.as_ptr(), ptr.cast::<u8>(), input.len());
+                upload.Unmap(0, None);
+
+                let mut pptr = std::ptr::null_mut();
+                poison.Map(0, None, Some(&mut pptr)).unwrap();
+                std::ptr::write_bytes(pptr.cast::<u8>(), 0xEE, out_size as usize);
+                poison.Unmap(0, None);
+
+                alloc.Reset().unwrap();
+                list.Reset(&alloc, Some(&p.pso)).unwrap();
+                list.CopyBufferRegion(&output, 0, &poison, 0, out_size);
+                list.ResourceBarrier(&[crate::host::transition(
+                    &output,
                     D3D12_RESOURCE_STATE_COPY_DEST,
+                    D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                )]);
+                list.SetComputeRootSignature(&p.root);
+                list.SetComputeRoot32BitConstants(
+                    0,
+                    constants.len() as u32,
+                    constants.as_ptr().cast(),
+                    0,
                 );
-                let readback = make_buf(
-                    D3D12_HEAP_TYPE_READBACK,
-                    out_size,
-                    D3D12_RESOURCE_FLAG_NONE,
-                    D3D12_RESOURCE_STATE_COPY_DEST,
-                );
-                // SAFETY: mapped CPU pointers match buffer sizes; command list submitted and awaited before readback.
-                unsafe {
-                    let mut ptr = std::ptr::null_mut();
-                    upload.Map(0, None, Some(&mut ptr)).unwrap();
-                    std::ptr::write_bytes(ptr.cast::<u8>(), 0, in_size as usize);
-                    std::ptr::copy_nonoverlapping(input.as_ptr(), ptr.cast::<u8>(), input.len());
-                    upload.Unmap(0, None);
-
-                    let mut pptr = std::ptr::null_mut();
-                    poison.Map(0, None, Some(&mut pptr)).unwrap();
-                    std::ptr::write_bytes(pptr.cast::<u8>(), 0xEE, out_size as usize);
-                    poison.Unmap(0, None);
-
-                    alloc.Reset().unwrap();
-                    list.Reset(&alloc, Some(&p.pso)).unwrap();
-                    list.CopyBufferRegion(&output, 0, &poison, 0, out_size);
-                    list.ResourceBarrier(&[crate::host::transition(
-                        &output,
-                        D3D12_RESOURCE_STATE_COPY_DEST,
-                        D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                    )]);
-                    list.SetComputeRootSignature(&p.root);
-                    list.SetComputeRoot32BitConstants(
-                        0,
-                        constants.len() as u32,
-                        constants.as_ptr().cast(),
-                        0,
-                    );
-                    for slot in 1..=srvs {
-                        list.SetComputeRootShaderResourceView(slot, upload.GetGPUVirtualAddress());
-                    }
-                    list.SetComputeRootUnorderedAccessView(srvs + 1, output.GetGPUVirtualAddress());
-                    list.Dispatch(1, 1, 1);
-                    list.ResourceBarrier(&[crate::host::transition(
-                        &output,
-                        D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                        D3D12_RESOURCE_STATE_COPY_SOURCE,
-                    )]);
-                    list.CopyBufferRegion(&readback, 0, &output, 0, out_size);
-                    list.Close().unwrap();
-
-                    let cmd: ID3D12CommandList = windows::core::Interface::cast(&list).unwrap();
-                    queue.ExecuteCommandLists(&[Some(cmd)]);
-                    fence_val += 1;
-                    queue.Signal(&fence, fence_val).unwrap();
-                    while fence.GetCompletedValue() < fence_val {
-                        std::thread::yield_now();
-                    }
-
-                    let mut rptr = std::ptr::null_mut();
-                    readback.Map(0, None, Some(&mut rptr)).unwrap();
-                    let mut res = vec![0u8; out_len];
-                    std::ptr::copy_nonoverlapping(rptr.cast::<u8>(), res.as_mut_ptr(), out_len);
-                    readback.Unmap(0, None);
-                    res
+                for slot in 1..=srvs {
+                    list.SetComputeRootShaderResourceView(slot, upload.GetGPUVirtualAddress());
                 }
-            };
+                list.SetComputeRootUnorderedAccessView(srvs + 1, output.GetGPUVirtualAddress());
+                list.Dispatch(1, rows, 1);
+                list.ResourceBarrier(&[crate::host::transition(
+                    &output,
+                    D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                    D3D12_RESOURCE_STATE_COPY_SOURCE,
+                )]);
+                list.CopyBufferRegion(&readback, 0, &output, 0, out_size);
+                list.Close().unwrap();
+
+                let cmd: ID3D12CommandList = windows::core::Interface::cast(&list).unwrap();
+                queue.ExecuteCommandLists(&[Some(cmd)]);
+                fence_val += 1;
+                queue.Signal(&fence, fence_val).unwrap();
+                while fence.GetCompletedValue() < fence_val {
+                    std::thread::yield_now();
+                }
+
+                let mut rptr = std::ptr::null_mut();
+                readback.Map(0, None, Some(&mut rptr)).unwrap();
+                let mut res = vec![0u8; out_len];
+                std::ptr::copy_nonoverlapping(rptr.cast::<u8>(), res.as_mut_ptr(), out_len);
+                readback.Unmap(0, None);
+                res
+            }
+        };
         let mut run_pass = |p: &Pass, input: &[u8], constants: &[u32], out_len: usize| {
-            dispatch(p, 1, input, constants, out_len)
+            dispatch(p, 1, input, constants, out_len, 1)
         };
         let run_decode = |run: &mut dyn FnMut(&Pass, &[u8], &[u32], usize) -> Vec<u8>,
                           ib: &[u8],
@@ -8856,6 +8861,13 @@ mod meshlet_bounds_tests {
             &TRIANGLES_ROOT,
         )
         .expect("TRIANGLES PSO");
+        let paired = pass(
+            &host.device,
+            "test paired triangle copies",
+            &super::paired_triangles(),
+            &TRIANGLES_ROOT,
+        )
+        .expect("paired TRIANGLES PSO");
         for (format, one) in [(10, 0x3c00u16), (11, 0xffff), (13, 0x7fff)] {
             for (vbias, ibias, index_size) in [(0, 0, 2), (2, 2, 2), (2, 4, 4), (0, 0, 0)] {
                 let mut input = [0xa5u8; 96];
@@ -8902,12 +8914,35 @@ mod meshlet_bounds_tests {
                     &input,
                     &constants,
                     expected.len() * 4,
+                    1,
                 );
                 assert_eq!(
                     to_u32s(actual),
                     expected,
                     "format {format}, biases {vbias}/{ibias}, indices {index_size}"
                 );
+                if index_size != 0 {
+                    let mut paired_constants = constants;
+                    paired_constants[3] = 2; // geometries
+                    paired_constants[11] = ibias as u32; // second geometry's index view
+                    paired_constants[13] = 2; // next_triangles
+                    let mut paired_expected = vec![2, 0, 2, 4];
+                    paired_expected.extend_from_slice(&expected[3..]);
+                    paired_expected.extend_from_slice(&expected[3..]);
+                    let actual = dispatch(
+                        &paired,
+                        TRIANGLES_ROOT.srvs,
+                        &input,
+                        &paired_constants,
+                        paired_expected.len() * 4,
+                        2,
+                    );
+                    assert_eq!(
+                        to_u32s(actual),
+                        paired_expected,
+                        "paired format {format}, biases {vbias}/{ibias}, indices {index_size}"
+                    );
+                }
             }
         }
     }
