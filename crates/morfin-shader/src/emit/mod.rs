@@ -1018,7 +1018,7 @@ impl KillsGoOn {
     /// is what unset says ([`kills_go_on_default`]).
     fn takes(&self, default: bool, hash: u64) -> bool {
         match self {
-            KillsGoOn::ByHost => default,
+            KillsGoOn::ByHost => default && !RDNA_DISCARD_PROGRAMS.contains(&hash),
             KillsGoOn::RdnaExclusions => default && !RDNA_DISCARD_PROGRAMS.contains(&hash),
             KillsGoOn::None => false,
             KillsGoOn::All => true,
@@ -1029,7 +1029,7 @@ impl KillsGoOn {
     /// What the translation cache keys: nothing when no program is taken.
     fn key(&self, default: bool) -> Option<String> {
         match self {
-            KillsGoOn::ByHost => default.then(|| "all".to_owned()),
+            KillsGoOn::ByHost => default.then(|| "rdna-exclusions".to_owned()),
             KillsGoOn::RdnaExclusions => default.then(|| "rdna-exclusions".to_owned()),
             KillsGoOn::None => None,
             KillsGoOn::All => Some("all".to_owned()),
@@ -2258,6 +2258,7 @@ mod kills_go_on_tests {
 
     const A: u64 = 0xc10e_7d95_d826_6d2a;
     const B: u64 = 0x43fc_2af1_f709_20f1;
+    const C: u64 = 0x1234_5678_9abc_def0;
 
     #[test]
     fn rdna_exclusions_only_change_the_five_programs_on_an_enabled_amd_host() {
@@ -2265,7 +2266,7 @@ mod kills_go_on_tests {
         assert!(unread.is_empty());
         assert_eq!(policy, KillsGoOn::RdnaExclusions);
         for hash in super::RDNA_DISCARD_PROGRAMS {
-            assert!(kills_go_on_takes(&KillsGoOn::ByHost, true, true, hash));
+            assert!(!kills_go_on_takes(&KillsGoOn::ByHost, true, true, hash));
             assert!(!kills_go_on_takes(&policy, true, true, hash));
             assert!(kills_go_on_takes(&KillsGoOn::All, true, true, hash));
             assert!(kills_go_on_takes(
@@ -2298,11 +2299,16 @@ mod kills_go_on_tests {
             assert_eq!(asked, KillsGoOn::ByHost, "{unset:?}");
             assert!(unread.is_empty(), "{unset:?}");
             assert!(
-                kills_go_on_takes(&asked, true, true, A)
-                    && kills_go_on_takes(&asked, true, true, B),
+                kills_go_on_takes(&asked, true, true, C)
+                    && !kills_go_on_takes(&asked, true, true, A)
+                    && !kills_go_on_takes(&asked, true, true, B),
                 "{unset:?}"
             );
-            assert_eq!(asked.key(true).as_deref(), Some("all"), "{unset:?}");
+            assert_eq!(
+                asked.key(true).as_deref(),
+                Some("rdna-exclusions"),
+                "{unset:?}"
+            );
         }
         for off in ["0", "off", " NONE ", "false", "no"] {
             let (asked, unread) = read_kills_go_on(Some(off));
@@ -2357,7 +2363,7 @@ mod kills_go_on_tests {
         ] {
             assert_eq!(key(false, value, true), None, "{value:?}");
         }
-        assert_eq!(key(true, None, true).as_deref(), Some("all"));
+        assert_eq!(key(true, None, true).as_deref(), Some("rdna-exclusions"));
         assert_eq!(key(true, Some("all"), true).as_deref(), Some("all"));
         assert_eq!(key(true, Some("0"), true), None);
         let list = key(true, Some("c10e7d95d8266d2a,0x43FC2AF1F70920F1"), true);
@@ -2417,8 +2423,10 @@ mod kills_go_on_tests {
     /// `all` included, so the translations of that host are the ones it has without the form.
     #[test]
     fn kills_go_on_takes_programs_on_an_amd_host_only() {
+        let (unset, _) = read_kills_go_on(None);
+        assert!(!kills_go_on_takes(&unset, true, true, A));
+        assert!(kills_go_on_takes(&unset, true, true, C));
         for value in [
-            None,
             Some("all"),
             Some("1"),
             Some("c10e7d95d8266d2a"),
@@ -2450,7 +2458,8 @@ mod kills_go_on_tests {
             assert_eq!(asked, KillsGoOn::ByHost, "{value:?}");
             assert_eq!(unread, [entry], "{value:?}");
             assert!(
-                kills_go_on_takes(&asked, true, true, A)
+                kills_go_on_takes(&asked, true, true, C)
+                    && !kills_go_on_takes(&asked, true, true, A)
                     && !kills_go_on_takes(&asked, false, true, A),
                 "{value:?}"
             );
