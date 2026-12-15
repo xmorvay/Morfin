@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Added the Flu (AMD) preset, FSR frame generation and Radeon shader fixes; the launcher auto-selects Flu on AMD and Morvay on NVIDIA unless a profile was saved.
+- Fixed FSR frame generation's AMD swap-chain proxy on AMD by releasing the layer's extra swap-chain reference before wrapping, avoiding a white screen from `Access is denied`.
 - Native launcher exposes 3x/4x frame generation for DLSS and XeSS; FSR is clamped to its 2x limit, with format/check/portable-test/packaging CI on Windows.
 - Recover incomplete texture chains on a full read and reuse spare upload buffers for up to a minute.
 - Preserve the Series S tree setting and validate bundled profiles before installation.
