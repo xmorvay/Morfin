@@ -378,6 +378,17 @@ fn dlss_mip_scale(selected: u64, measured: Option<f32>) -> Option<f32> {
         .filter(|ratio| ratio.is_finite() && *ratio > 0.0)
 }
 
+/// The DLSS render-to-output width ratio. Before the title sizes its targets,
+/// use the selected scale for samplers created during startup.
+pub(crate) fn render_ratio() -> Option<f32> {
+    let selected = selection();
+    if upscaler_of(selected) != DLSS {
+        return None;
+    }
+    let ratio = f32::from_bits(selected as u32);
+    (ratio.is_finite() && ratio > 0.0).then_some(ratio)
+}
+
 /// The title's frame reset is about to set its output and render size, the
 /// first thing it makes again: what is asked is taken from here on.
 pub fn resetting() {
