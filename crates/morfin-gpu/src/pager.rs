@@ -1212,7 +1212,6 @@ impl RefusalKind {
 }
 
 const REFUSAL_SPIN_THRESHOLD: u32 = 16;
-const REFUSAL_BACKOFF: Duration = Duration::from_millis(1);
 
 fn notify_freed(freed_budget: bool, freed_slots: FreedSlots) {
     if freed_budget {
@@ -1263,16 +1262,11 @@ impl Drop for WaiterGuard<'_> {
     }
 }
 
-/// Throttles tight title streaming spin-loops that hammer [`alloc_map`] after
-/// the pool budget or arena room is exhausted. Must be called AFTER dropping
-/// [`Locked`] and [`state()`].
-fn backoff_refusal_with_hook(kind: RefusalKind, backoff: Duration, on_enter_wait: impl FnOnce()) {
-    if backoff.is_zero() {
-        return;
-    }
-    let epoch = kind.epoch();
+/// Counts one refusal of `kind` against this thread's streak at `epoch`,
+/// true once the streak is past [`REFUSAL_SPIN_THRESHOLD`].
+fn note_refusal(kind: RefusalKind, epoch: u64) -> bool {
     let idx = kind.spin_index();
-    let should_wait = REFUSAL_SPIN.with(|cell| {
+    let past_threshold = REFUSAL_SPIN.with(|cell| {
         let mut spins = cell.borrow_mut();
         let spin = &mut spins[idx];
         if spin.streak == 0 || spin.epoch != epoch {
@@ -1285,18 +1279,34 @@ fn backoff_refusal_with_hook(kind: RefusalKind, backoff: Duration, on_enter_wait
         }
     });
     REFUSAL_SPIN_ACTIVE.set(true);
-    if !should_wait {
-        return;
-    }
-    kind.wait_timeout_with_hook(epoch, backoff, on_enter_wait);
+    past_threshold
 }
 
+/// Throttles tight title streaming spin-loops that hammer [`alloc_map`] after
+/// the pool budget or arena room is exhausted. Must be called AFTER dropping
+/// [`Locked`] and [`state()`].
+#[cfg_attr(not(test), allow(dead_code))]
+fn backoff_refusal_with_hook(kind: RefusalKind, backoff: Duration, on_enter_wait: impl FnOnce()) {
+    if backoff.is_zero() {
+        return;
+    }
+    let epoch = kind.epoch();
+    if note_refusal(kind, epoch) {
+        kind.wait_timeout_with_hook(epoch, backoff, on_enter_wait);
+    }
+}
+
+#[cfg_attr(not(test), allow(dead_code))]
 fn backoff_refusal_with(kind: RefusalKind, backoff: Duration) {
     backoff_refusal_with_hook(kind, backoff, || {});
 }
 
+/// Yield after a burst without parking the title thread for an entire timer
+/// tick. Both locks are gone.
 fn backoff_refusal(kind: RefusalKind) {
-    backoff_refusal_with(kind, REFUSAL_BACKOFF);
+    if note_refusal(kind, kind.epoch()) {
+        std::thread::yield_now();
+    }
 }
 
 /// In place of `xmem_pager_alloc_resource_map(cmds, map)`: every chunk of

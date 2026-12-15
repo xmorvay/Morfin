@@ -561,11 +561,12 @@ pub(crate) fn records(
 pub(crate) const BUDGET: u32 = 1 << 27;
 
 /// FinalGather needs up to eight groups per 16x16 tile (four in checkerboard
-/// mode). Four parts cover 32,767 full-rate tiles. Larger requests fall back
-/// to one part. The GPU can write the count after recording. Neither the
-/// output size nor a previous upscale dispatch establishes this grid.
+/// mode). Six parts cover 49,151 full-rate tiles, including native 5120x2160.
+/// Larger requests fall back to one part. The GPU can write the count after
+/// recording. Neither the output size nor a previous upscale dispatch
+/// establishes this grid.
 /// Each extra part costs an ExecuteIndirect and scratch even when empty.
-pub(crate) const SPLIT: u32 = 4;
+pub(crate) const SPLIT: u32 = 6;
 pub(crate) const PART: u32 = D3D12_CS_DISPATCH_MAX_THREAD_GROUPS_PER_DIMENSION;
 pub(crate) const PART_BYTES: u64 = size_of::<D3D12_DISPATCH_ARGUMENTS>() as u64;
 const SPLIT_BYTES: u64 = SPLIT as u64 * PART_BYTES;
@@ -1234,6 +1235,8 @@ mod tests {
             (5120, 1440, 4),
             (3840, 2160, 4),
             (3840, 2176, 4), // padded to 136 tile rows
+            (5120, 2160, 6),
+            (5120, 2176, 6),
         ] {
             let groups = width.div_ceil(16) * height.div_ceil(16) * 8;
             assert_eq!(groups.div_ceil(PART), parts, "{width}x{height}");
@@ -1265,12 +1268,14 @@ mod tests {
     #[test]
     fn split_records_fit_the_host_signature_and_scratch() {
         assert_eq!(PART, 65_535);
-        assert_eq!(SPLIT_BYTES, 48);
+        assert_eq!(SPLIT_BYTES, 72);
         assert_eq!(BUDGET, 1 << 27);
         let source = clamp_source(SPLIT);
+        assert!(source.contains(&format!("static const uint SPLIT = {SPLIT}u;")));
         assert!(source.contains("static const uint GROUPS = 1u << 20;"));
         assert!(source.contains(&format!("static const uint BUDGET = {BUDGET}u;")));
-        assert_eq!(SPLIT * PART / 8, 32_767);
+        assert_eq!(SPLIT * PART, 393_210);
+        assert_eq!(SPLIT * PART / 8, 49_151);
         assert_eq!(Some(PART_BYTES as u32), min_stride(2));
         assert_eq!(
             validate_layout((2, PART_BYTES as u32, SPLIT), 0, None),
@@ -1497,10 +1502,10 @@ mod tests {
     #[ignore = "requires D3D12 to run the clamp and read back its records"]
     fn water_resolve_records_preserve_every_group_at_native_4k() {
         for (tiles, expected) in [
-            (16_383, [65_532, 0, 0, 0]),
-            (16_384, [PART, 1, 0, 0]),
-            (240 * 135, [PART, 64_065, 0, 0]),
-            (240 * 136, [PART, 65_025, 0, 0]),
+            (16_383, [65_532, 0, 0, 0, 0, 0]),
+            (16_384, [PART, 1, 0, 0, 0, 0]),
+            (240 * 135, [PART, 64_065, 0, 0, 0, 0]),
+            (240 * 136, [PART, 65_025, 0, 0, 0, 0]),
         ] {
             let records = split_on_card_for("9a33a94e28209a2f", [4 * tiles, 1, 1]);
             assert_eq!(records, expected.map(|x| [x, 1, 1]));
@@ -1511,21 +1516,24 @@ mod tests {
     #[ignore = "requires D3D12 to run the clamp and read back its records"]
     fn the_card_writes_every_group_into_one_part() {
         for (given, expected) in [
-            (0, [0, 0, 0, 0]),
-            (1, [1, 0, 0, 0]),
-            (PART, [PART, 0, 0, 0]),
-            (PART + 1, [PART, 1, 0, 0]),
-            (131_070, [PART, PART, 0, 0]),
-            (131_071, [PART, PART, 1, 0]),
-            (16_384 * 8, [PART, PART, 2, 0]),
-            (153_920, [PART, PART, 22_850, 0]),
-            (3 * PART, [PART, PART, PART, 0]),
-            (3 * PART + 1, [PART, PART, PART, 1]),
-            (259_200, [PART, PART, PART, 62_595]),
-            (262_140, [PART; 4]),
+            (0, [0, 0, 0, 0, 0, 0]),
+            (1, [1, 0, 0, 0, 0, 0]),
+            (PART, [PART, 0, 0, 0, 0, 0]),
+            (PART + 1, [PART, 1, 0, 0, 0, 0]),
+            (131_070, [PART, PART, 0, 0, 0, 0]),
+            (131_071, [PART, PART, 1, 0, 0, 0]),
+            (16_384 * 8, [PART, PART, 2, 0, 0, 0]),
+            (153_920, [PART, PART, 22_850, 0, 0, 0]),
+            (3 * PART, [PART, PART, PART, 0, 0, 0]),
+            (3 * PART + 1, [PART, PART, PART, 1, 0, 0]),
+            (259_200, [PART, PART, PART, 62_595, 0, 0]),
+            (262_140, [PART, PART, PART, PART, 0, 0]),
+            (262_141, [PART, PART, PART, PART, 1, 0]),
+            (345_600, [PART, PART, PART, PART, PART, 17_925]),
+            (393_210, [PART; 6]),
             // Beyond capacity the original single-dispatch clamp still applies.
-            (262_141, [PART, 0, 0, 0]),
-            (u32::MAX, [PART, 0, 0, 0]),
+            (393_211, [PART, 0, 0, 0, 0, 0]),
+            (u32::MAX, [PART, 0, 0, 0, 0, 0]),
         ] {
             assert_eq!(
                 split_on_card([given, 1, 1]),
@@ -1534,10 +1542,9 @@ mod tests {
             );
         }
         // Multi-dimensional dispatches must never opt into the extended X range.
-        assert_eq!(
-            split_on_card([PART + 1, 2, 1]),
-            [[PART, 2, 1], [0, 2, 1], [0, 2, 1], [0, 2, 1]]
-        );
+        let mut expected = [[0, 2, 1]; SPLIT as usize];
+        expected[0][0] = PART;
+        assert_eq!(split_on_card([PART + 1, 2, 1]), expected);
     }
 
     #[test]
