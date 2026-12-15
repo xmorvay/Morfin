@@ -10,8 +10,8 @@
 //! the clock to presentation if a title paces by them.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use crate::object::{HRESULT, S_FALSE, S_OK, This};
@@ -30,36 +30,66 @@ const SIXTIETH: Duration = Duration::from_micros(16_667);
 /// Windows `sleep()` timer overshoot (~0.5–1.5 ms) for smooth 30/40/60 FPS cap
 /// frame pacing.
 const SPIN_MARGIN: Duration = Duration::from_micros(1500);
+static SPIN_US: [AtomicU64; LAST.len()] =
+    [const { AtomicU64::new(SPIN_MARGIN.as_micros() as u64) }; LAST.len()];
 
-/// Splits a wait duration into `(coarse_sleep, spin_tail)`: sleeps up to
-/// [`SPIN_MARGIN`] before the deadline and spins the remaining tail.
-fn sleep_spin_split(wait: Duration) -> (Duration, Duration) {
+/// Next spin margin for an adaptive event timer: cover a late wake at once,
+/// then shed one eighth per clean sleep, between 100 us and 2 ms.
+fn next_spin_margin(margin: Duration, overshoot: Duration) -> Duration {
+    overshoot
+        .saturating_add(Duration::from_micros(100))
+        .max(margin - margin / 8)
+        .min(Duration::from_millis(2))
+}
+
+/// Splits a wait duration into `(coarse_sleep, spin_tail)`: sleeps until
+/// `margin` before the deadline and spins the remaining tail.
+fn sleep_spin_split(wait: Duration, margin: Duration) -> (Duration, Duration) {
+    let tail = wait.min(margin);
+    (wait - tail, tail)
+}
+
+/// Hybrid sleep + spin tail until `deadline`; returns how long it waited.
+/// `adaptive_us` keeps this event's spin margin across waits.
+fn sleep_then_spin(deadline: Instant, adaptive_us: Option<&AtomicU64>) -> Duration {
+    let start = Instant::now();
+    let wait = deadline.saturating_duration_since(start);
     if wait.is_zero() {
-        return (Duration::ZERO, Duration::ZERO);
+        return Duration::ZERO;
     }
-    if wait > SPIN_MARGIN {
-        (wait - SPIN_MARGIN, SPIN_MARGIN)
-    } else {
-        (Duration::ZERO, wait)
+    let margin = adaptive_us.map_or(SPIN_MARGIN, |us| {
+        Duration::from_micros(us.load(Ordering::Relaxed))
+    });
+    let (coarse, _) = sleep_spin_split(wait, margin);
+    if !coarse.is_zero() {
+        std::thread::sleep(coarse);
+        if let Some(us) = adaptive_us {
+            let overshoot = start.elapsed().saturating_sub(coarse);
+            let next = next_spin_margin(margin, overshoot);
+            us.store(next.as_micros() as u64, Ordering::Relaxed);
+        }
+    }
+    loop {
+        let now = Instant::now();
+        if now >= deadline {
+            return now.duration_since(start);
+        }
+        std::hint::spin_loop();
     }
 }
 
-/// Hybrid sleep + `SPIN_MARGIN` spin tail wait; returns immediately when
-/// `wait` is zero.
-fn sleep_then_spin(wait: Duration) {
-    if wait.is_zero() {
-        return;
-    }
-    let Some(deadline) = Instant::now().checked_add(wait) else {
-        return;
-    };
-    let (coarse, _) = sleep_spin_split(wait);
-    if !coarse.is_zero() {
-        std::thread::sleep(coarse);
-    }
-    while Instant::now() < deadline {
-        std::hint::spin_loop();
-    }
+/// Opt-in smooth frame pacing (`MORFIN_SMOOTH_FRAME_PACING=1`, default off):
+/// non-origin events catch up at most a quarter interval per wait without
+/// moving the clock's origin.
+fn smooth_requested() -> bool {
+    static SMOOTH: OnceLock<bool> = OnceLock::new();
+    *SMOOTH.get_or_init(|| {
+        let on = std::env::var("MORFIN_SMOOTH_FRAME_PACING").is_ok_and(|v| v.trim() == "1");
+        if on {
+            tracing::info!("smooth frame pacing enabled (MORFIN_SMOOTH_FRAME_PACING=1)");
+        }
+        on
+    })
 }
 
 struct Clock {
@@ -77,6 +107,7 @@ struct FrameClock {
     configured_fps: Option<u32>,
     live: Option<(Duration, u64)>,
     mip_sample: Option<mip_limits::Sample>,
+    earliest: [Option<Instant>; 3],
 }
 
 static CLOCK: Mutex<FrameClock> = Mutex::new(FrameClock {
@@ -84,6 +115,7 @@ static CLOCK: Mutex<FrameClock> = Mutex::new(FrameClock {
     configured_fps: None,
     live: None,
     mip_sample: None,
+    earliest: [None; 3],
 });
 static FRAME: AtomicU64 = AtomicU64::new(0);
 // Adaptive pacing begins the next frame from the previous origin time when
@@ -153,6 +185,7 @@ impl FrameClock {
     }
 
     fn restart(&mut self, interval: Duration) {
+        self.earliest = [None; 3];
         // A new interval starts from now, after the last tick handed out.
         let first = LAST
             .iter()
@@ -318,13 +351,32 @@ pub(crate) extern "system" fn wait(
     // 730 ms frame (one run: "2.0 frame waits sleeping 16.8 ms"). Polls (a
     // time-out shorter than a tick) answer as before.
     let even = origin && even_pacing() && limit >= interval;
+    let smooth = !origin && smooth_requested() && limit >= interval;
+    let index = (kind as usize).min(LAST.len() - 1);
+    let mut smooth_deadline = None;
     if even {
         let last = *LAST_BEGIN.lock().unwrap_or_else(|e| e.into_inner());
         let now = Instant::now();
         wait = paced_start(last, interval, now).saturating_duration_since(now);
-    } else if limit >= wait && tick > last(kind).load(Ordering::Relaxed) + 1 {
-        tick -= 1;
-        wait = Duration::ZERO;
+    } else {
+        if limit >= wait && tick > last(kind).load(Ordering::Relaxed) + 1 {
+            tick -= 1;
+            wait = Duration::ZERO;
+        }
+        if smooth && wait <= limit {
+            let now = Instant::now();
+            let next = now + wait;
+            let mut clock = clock();
+            let timeout = now + limit;
+            let floor = clock.earliest[index].unwrap_or(now).min(timeout);
+            // Recover at most a quarter interval per wait, without moving
+            // the clock's origin; a short timeout still bounds the floor.
+            let deadline = next.max(floor);
+            clock.earliest[index] = Some(deadline + interval - interval / 4);
+            drop(clock);
+            wait = deadline.saturating_duration_since(now);
+            smooth_deadline = Some(deadline);
+        }
     }
     #[cfg(feature = "replay")]
     let wait = diagnostic_wait(unpaced(), !poll, wait);
@@ -332,10 +384,12 @@ pub(crate) extern "system" fn wait(
     crate::framewaits::slept(wait_us);
     crate::host::note_hitch_us(crate::host::HITCH_FRAME_WAIT, wait_us);
     let hr = if wait > limit {
-        sleep_then_spin(limit);
+        sleep_then_spin(Instant::now() + limit, None);
         TIMEOUT
     } else {
-        sleep_then_spin(wait);
+        let deadline = smooth_deadline.unwrap_or_else(|| Instant::now() + wait);
+        let adaptive = smooth_deadline.map(|_| &SPIN_US[index]);
+        let _ = sleep_then_spin(deadline, adaptive);
         last(kind).fetch_max(tick, Ordering::Relaxed);
         if even {
             let mut last = LAST_BEGIN.lock().unwrap_or_else(|e| e.into_inner());
@@ -429,24 +483,22 @@ mod tests {
 
     #[test]
     fn sleep_spin_split_keeps_zero_overhead_and_caps_spin_tail_at_1500us() {
+        let split = |wait| sleep_spin_split(wait, SPIN_MARGIN);
+        assert_eq!(split(Duration::ZERO), (Duration::ZERO, Duration::ZERO));
         assert_eq!(
-            sleep_spin_split(Duration::ZERO),
-            (Duration::ZERO, Duration::ZERO)
-        );
-        assert_eq!(
-            sleep_spin_split(Duration::from_micros(500)),
+            split(Duration::from_micros(500)),
             (Duration::ZERO, Duration::from_micros(500))
         );
         assert_eq!(
-            sleep_spin_split(Duration::from_micros(1500)),
+            split(Duration::from_micros(1500)),
             (Duration::ZERO, Duration::from_micros(1500))
         );
         assert_eq!(
-            sleep_spin_split(Duration::from_micros(1501)),
+            split(Duration::from_micros(1501)),
             (Duration::from_micros(1), Duration::from_micros(1500))
         );
         assert_eq!(
-            sleep_spin_split(SIXTIETH),
+            split(SIXTIETH),
             (
                 Duration::from_micros(16_667 - 1500),
                 Duration::from_micros(1500)
@@ -454,10 +506,19 @@ mod tests {
         );
 
         let t0 = Instant::now();
-        sleep_then_spin(Duration::ZERO);
+        assert_eq!(sleep_then_spin(Instant::now(), None), Duration::ZERO);
         assert!(t0.elapsed() < Duration::from_millis(5));
+    }
 
-        sleep_then_spin(Duration::MAX);
+    #[test]
+    fn spin_margin_caps_a_stall_and_decays_after_accurate_sleeps() {
+        let mut margin = next_spin_margin(SPIN_MARGIN, Duration::MAX);
+        assert_eq!(margin, Duration::from_millis(2));
+        for _ in 0..32 {
+            margin = next_spin_margin(margin, Duration::ZERO);
+        }
+        assert_eq!(margin, Duration::from_micros(100));
+        assert_eq!(sleep_spin_split(SIXTIETH, margin).0, SIXTIETH - margin);
     }
 
     #[test]
