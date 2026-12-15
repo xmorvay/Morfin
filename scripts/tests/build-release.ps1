@@ -32,7 +32,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\build-release.ps1') -Destination $packager
     foreach ($file in @('docs/CREDITS.md', 'keyboard/bindings-trq.ini', 'subtitles/native/01_ui_prompts.tsv', 'subtitles/native/02_gameplay_messages.tsv', 'subtitles/native/03_world_articles.tsv', 'subtitles/native/04_missions_gameplay.tsv', 'subtitles/native/05_world_items_social.tsv', 'subtitles/native/06_story_subtitles.tsv', 'subtitles/native/07_ped_dialogue.tsv', 'subtitles/native/08_local_prompts.tsv', 'subtitles/native/LICENSE', 'subtitles/native/tr_yama.ini', 'LICENSE', 'README.md', 'scripts/get-runtimes.ps1', 'crates/morfin-ultrawide/CREDITS.txt',
         'crates/morfin-gpu/d3d12ma/LICENSE.txt', 'crates/morfin-gpu/d3d12ma/NOTICES.txt',
-        'third-party/opus-1.5.2/COPYING', 'third-party/libdeflate-1.27/COPYING')) {
+        'third-party/opus-1.5.2/COPYING', 'third-party/libdeflate-1.27/COPYING', 'third-party/fast-bcpack-0.2.0/LICENSE-MIT', 'third-party/fast-bcpack-0.2.0/LICENSE-APACHE', 'third-party/fast-bcpack-0.2.0/THIRD_PARTY_NOTICES.md')) {
         Set-FixtureFile $file 'fixture'
     }
     $manifest = 'launcher/native/CMakeLists.txt'
@@ -122,7 +122,7 @@ try {
     if ($sums -ne "$((Get-FileHash -LiteralPath $zip).Hash)  morfin-win64.zip") { throw 'Incorrect sums.' }
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
     try {
-        foreach ($entry in @('music/arrival.wav','music/hover.wav','music/select.wav','bin/skin/Morfin.ico','bin/skin/fa-brands-400.ttf','bin/skin/fa-LICENSE.txt','bin/skin/MonaText.ttf','bin/defaults/bindings.ini','licenses/opus.txt','licenses/libdeflate.txt')) {
+        foreach ($entry in @('music/arrival.wav','music/hover.wav','music/select.wav','bin/skin/Morfin.ico','bin/skin/fa-brands-400.ttf','bin/skin/fa-LICENSE.txt','bin/skin/MonaText.ttf','bin/defaults/bindings.ini','licenses/opus.txt','licenses/libdeflate.txt','licenses/fast-bcpack-LICENSE-MIT.txt','licenses/fast-bcpack-LICENSE-APACHE.txt','licenses/fast-bcpack-NOTICES.txt')) {
             if (!$archive.GetEntry($entry)) { throw "Missing launcher asset $entry" }
         }
         $scripts = @($archive.Entries.FullName -like 'linux/*')
