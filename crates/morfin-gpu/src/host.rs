@@ -17252,11 +17252,36 @@ fn swap_format(format: DXGI_FORMAT) -> Option<DXGI_FORMAT> {
 
 const BUFFERS: u32 = 2;
 
+fn buffer_count_for(amd: bool, asked: Option<&str>) -> u32 {
+    asked
+        .and_then(|v| v.trim().parse::<u32>().ok())
+        .filter(|n| (2..=4).contains(n))
+        .unwrap_or(if amd { 3 } else { BUFFERS })
+}
+
 fn buffers() -> u32 {
     if !crate::xefg::on() && crate::streamline::active() {
-        crate::streamline::buffers()
-    } else {
-        BUFFERS
+        return crate::streamline::buffers();
+    }
+    static CHOSEN: OnceLock<u32> = OnceLock::new();
+    *CHOSEN.get_or_init(|| {
+        let asked = std::env::var("MORFIN_SWAP_BUFFERS").ok();
+        buffer_count_for(morfin_shader::emit::host_is_amd(), asked.as_deref())
+    })
+}
+
+#[cfg(test)]
+mod buffer_count_tests {
+    #[test]
+    fn swap_buffer_choice_defaults_three_on_amd_and_honors_valid_override() {
+        assert_eq!(super::buffer_count_for(false, None), 2);
+        assert_eq!(super::buffer_count_for(true, None), 3);
+        assert_eq!(super::buffer_count_for(true, Some("2")), 2);
+        assert_eq!(super::buffer_count_for(true, Some("4")), 4);
+        assert_eq!(super::buffer_count_for(false, Some("3")), 3);
+        for bad in ["", "0", "1", "5", "x"] {
+            assert_eq!(super::buffer_count_for(true, Some(bad)), 3, "{bad:?}");
+        }
     }
 }
 

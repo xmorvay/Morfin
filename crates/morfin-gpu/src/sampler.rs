@@ -55,7 +55,7 @@ impl Fields {
             // Tequila 94e3ef8: leave MORFIN_MIP_BIAS to the shared host policy.
             MipLODBias: self.bias,
             MaxAnisotropy: if aniso {
-                self.anisotropy.clamp(1, 16)
+                self.anisotropy.clamp(1, 16).max(anisotropy_floor())
             } else {
                 1
             },
@@ -69,6 +69,32 @@ impl Fields {
                 self.max_lod
             },
         }
+    }
+}
+
+/// AMD defaults to 16x anisotropic filtering (vodka-rdna playbook);
+/// `MORFIN_ANISOTROPY=game`/`off`/`0` keeps the title's value. Other vendors
+/// keep the title's value unchanged.
+fn anisotropy_floor() -> u32 {
+    anisotropy_floor_for(
+        morfin_shader::emit::host_is_amd(),
+        std::env::var("MORFIN_ANISOTROPY").ok().as_deref(),
+    )
+}
+
+fn anisotropy_floor_for(amd: bool, setting: Option<&str>) -> u32 {
+    if !amd {
+        return 1;
+    }
+    let setting = setting.map(str::trim).unwrap_or_default();
+    if setting == "0"
+        || ["off", "false", "no", "game", "title"]
+            .iter()
+            .any(|v| setting.eq_ignore_ascii_case(v))
+    {
+        1
+    } else {
+        16
     }
 }
 
@@ -96,7 +122,17 @@ pub(crate) fn console(words: &[u32; 27]) -> D3D12_SAMPLER_DESC {
 
 #[cfg(test)]
 mod tests {
-    use super::console;
+    use super::{anisotropy_floor_for, console};
+
+    #[test]
+    fn amd_anisotropy_floor_defaults_to_16_and_can_keep_the_title_value() {
+        assert_eq!(anisotropy_floor_for(false, None), 1);
+        assert_eq!(anisotropy_floor_for(true, None), 16);
+        assert_eq!(anisotropy_floor_for(true, Some("16")), 16);
+        for off in ["0", "off", "false", "no", "game", "title", " OFF "] {
+            assert_eq!(anisotropy_floor_for(true, Some(off)), 1, "{off:?}");
+        }
+    }
 
     #[test]
     fn console_passes_title_bias_to_the_shared_policy_unchanged() {
