@@ -178,6 +178,26 @@ mod tests {
         assert!(inside(&scratch.0.join("missing/../alias/../cache")));
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn junctions_after_a_missing_directory_still_resolve_to_the_marked_tree() {
+        let scratch = Scratch::new("junction");
+        let copy = scratch.0.join("copy");
+        std::fs::create_dir_all(copy.join("child")).unwrap();
+        std::fs::write(copy.join(ROOT_MARKER), b"").unwrap();
+        let alias = scratch.0.join("alias");
+        let status = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(&alias)
+            .arg(copy.join("child"))
+            .status();
+        if !status.is_ok_and(|s| s.success()) {
+            return;
+        }
+        assert!(inside(&scratch.0.join("missing/../alias/cache")));
+        assert!(inside(&scratch.0.join("alias/cache")));
+    }
+
     #[test]
     fn parent_steps_after_a_missing_directory_are_followed() {
         let scratch = Scratch::new("dots");
