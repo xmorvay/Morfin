@@ -52,6 +52,16 @@ export MORFIN_DATA_DIR MORFIN_CACHE_DIR MORFIN_SHADER_REPLACE
 MORFIN_DATA_DIR=$(wine_path "$data")
 MORFIN_CACHE_DIR=$(wine_path "$cache")
 MORFIN_SHADER_REPLACE=$(wine_path "$shaders")
+# Match the desktop launcher's FSR search order for direct and legacy launches.
+# An explicit override (including an empty value) always wins.
+if [[ ! -v MORFIN_FSR_PATH ]]; then
+    fsr_loader=amd_fidelityfx_loader_dx12.dll
+    if [[ -f $bin/fsr/$fsr_loader ]]; then
+        export MORFIN_FSR_PATH="$bin/fsr"
+    elif [[ -n ${game:-} && -f $(dirname -- "$game")/bin/fsr/$fsr_loader ]]; then
+        export MORFIN_FSR_PATH="$(dirname -- "$game")/bin/fsr"
+    fi
+fi
 # Explicit optional runtime folders and key bindings use Windows paths
 # inside the CLI. Keep already translated Windows overrides intact.
 extra_paths=()
