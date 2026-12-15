@@ -148,6 +148,16 @@ pub fn set(mode: Mode) {
     WANTED.store(mode as u8, Relaxed);
 }
 
+/// Reflex is NVIDIA-only: a requested non-off mode becomes off on any
+/// other adapter (and before the adapter vendor is known).
+fn effective_mode(wanted: u8, nvidia: bool) -> u8 {
+    if wanted != Mode::Off as u8 && !nvidia {
+        Mode::Off as u8
+    } else {
+        wanted
+    }
+}
+
 /// For the settings menu: how the mode stands now.
 pub fn status() -> String {
     let wanted = WANTED.load(Relaxed);
@@ -158,12 +168,17 @@ pub fn status() -> String {
             String::new()
         };
     }
-    if GIVEN.load(Relaxed) != wanted {
-        return "Given to the driver at the title's next frame.".to_owned();
+    let effective = effective_mode(wanted, morfin_shader::emit::host_nvidia());
+    if GIVEN.load(Relaxed) != effective {
+        return if effective == Mode::Off as u8 {
+            String::new()
+        } else {
+            "Given to the driver at the title's next frame.".to_owned()
+        };
     }
     match API.get() {
-        Some(Err(why)) if wanted != Mode::Off as u8 => format!("Not there: {why}."),
-        _ if wanted != Mode::Off as u8 && !ACTIVE.load(Relaxed) => {
+        Some(Err(why)) if effective != Mode::Off as u8 => format!("Not there: {why}."),
+        _ if effective != Mode::Off as u8 && !ACTIVE.load(Relaxed) => {
             "The driver refused the mode.".to_owned()
         }
         _ => String::new(),
@@ -206,11 +221,14 @@ fn wanted_now() -> u8 {
         }
         return Mode::Off as u8;
     }
-    if wanted == Mode::Off as u8 && crate::streamline::active() && crate::dlssfg::dlss_wanted() {
-        Mode::On as u8
-    } else {
-        wanted
-    }
+    let wanted =
+        if wanted == Mode::Off as u8 && crate::streamline::active() && crate::dlssfg::dlss_wanted()
+        {
+            Mode::On as u8
+        } else {
+            wanted
+        };
+    effective_mode(wanted, morfin_shader::emit::host_nvidia())
 }
 
 /// The calls while the mode is on. A change of what is asked for is given
@@ -600,4 +618,18 @@ pub(crate) fn line() {
         NOT_RUN.swap(0, Relaxed),
         REFUSED.swap(0, Relaxed),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reflex_default_stays_off_without_an_nvidia_adapter() {
+        assert_eq!(effective_mode(Mode::On as u8, false), Mode::Off as u8);
+        assert_eq!(effective_mode(Mode::Boost as u8, false), Mode::Off as u8);
+        assert_eq!(effective_mode(Mode::On as u8, true), Mode::On as u8);
+        assert_eq!(effective_mode(Mode::Boost as u8, true), Mode::Boost as u8);
+        assert_eq!(effective_mode(Mode::Off as u8, true), Mode::Off as u8);
+    }
 }
