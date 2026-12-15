@@ -1369,13 +1369,18 @@ fn fast_cores_enabled() -> bool {
     })
 }
 
-fn threads() -> usize {
-    if let Ok(raw) = std::env::var("MORFIN_THIN_THREADS")
-        && let Ok(n) = raw.trim().parse::<usize>()
-        && n >= 1
-    {
-        return n.min(MOST_THREADS);
+fn thread_setting(raw: Option<&str>) -> Option<usize> {
+    let raw = raw?.trim();
+    if raw.eq_ignore_ascii_case("auto") {
+        return None;
     }
+    raw.parse::<usize>()
+        .ok()
+        .filter(|&n| n >= 1)
+        .map(|n| n.min(MOST_THREADS))
+}
+
+fn threads() -> usize {
     // When pinned to fast/P-cores, size against the bound pool so hybrid CPUs
     // (e.g. 6P+8E = 12 bound P-threads) do not oversubscribe their P-cores.
     let cpus = if fast_cores_enabled() {
@@ -1383,6 +1388,9 @@ fn threads() -> usize {
     } else {
         std::thread::available_parallelism().map_or(8, |n| n.get())
     };
+    if let Some(n) = thread_setting(std::env::var("MORFIN_THIN_THREADS").ok().as_deref()) {
+        return n;
+    }
     // Empirical 6C/12T A/B benchmark (Ryzen 6C/12T city pure-CPU): 6 translators
     // hit 43.00 median FPS (23.30 ms, cpu_med 6.00 ms) vs 40.80 FPS with 10
     // (+2.20 FPS / +5.4%) because 10 translators oversubscribe 6 physical cores
@@ -2734,6 +2742,17 @@ const MINE: [(usize, *const ()); 56] = [
 #[cfg(test)]
 mod scheduler_tests {
     use super::*;
+
+    #[test]
+    fn thin_thread_setting_accepts_auto_and_positive_counts() {
+        assert_eq!(thread_setting(None), None);
+        assert_eq!(thread_setting(Some("auto")), None);
+        assert_eq!(thread_setting(Some(" AUTO ")), None);
+        assert_eq!(thread_setting(Some("0")), None);
+        assert_eq!(thread_setting(Some("nonsense")), None);
+        assert_eq!(thread_setting(Some("4")), Some(4));
+        assert_eq!(thread_setting(Some(" 999 ")), Some(MOST_THREADS));
+    }
 
     #[test]
     fn translator_priority_preserves_the_existing_normal_overrides() {
