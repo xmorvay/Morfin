@@ -60,8 +60,22 @@ static void writeFileSafe(fs::path path, const string& bytes) {
     ofstream out(tmp, ios::binary | ios::trunc);
     out << bytes;
     out.close();
-    if (!out ||
-        !MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+    // A scanner can briefly hold the destination open after a read. Retry
+    // only sharing/access denials so the synced replacement still lands.
+    bool moved = false;
+    for (int attempt = 0; out; ++attempt) {
+        if (MoveFileExW(tmp.c_str(), path.c_str(),
+                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+            moved = true;
+            break;
+        }
+        DWORD error = GetLastError();
+        if (attempt >= 20 ||
+            (error != ERROR_SHARING_VIOLATION && error != ERROR_ACCESS_DENIED))
+            break;
+        Sleep(25);
+    }
+    if (!moved)
         throw runtime_error("Could not save " + utf(path.filename()));
 }
 

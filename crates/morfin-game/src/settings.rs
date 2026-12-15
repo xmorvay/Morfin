@@ -88,6 +88,8 @@ pub enum Target {
     TrafficDensity,
     /// F9 performance overlay size relative to the monitor's text scale.
     PanelScale,
+    /// Live override of the launcher rain fix. Default follows MORFIN_RAIN_FIX.
+    RainFix,
 }
 
 impl Target {
@@ -115,6 +117,7 @@ impl Target {
             Target::ScreenEffect(_) => Some("on"),
             Target::DisplayMode => Some("borderless"),
             Target::Hdr => Some("off"),
+            Target::RainFix => Some("launcher"),
             Target::DrawScale
             | Target::CrowdDensity
             | Target::TrafficDensity
@@ -147,7 +150,8 @@ impl Target {
             | Target::Hdr
             | Target::CrowdDensity
             | Target::TrafficDensity
-            | Target::PanelScale => false,
+            | Target::PanelScale
+            | Target::RainFix => false,
         }
     }
 }
@@ -867,6 +871,16 @@ pub const SETTINGS: &[Setting] = &[
         target: field(0x664, Kind::U32),
         choices: &[c("1", 1.0), c("2", 2.0), c("3", 3.0), c("4", 4.0)],
         when: When::Reset,
+        env: None,
+    },
+    Setting {
+        key: "rain_fix",
+        page: Page::Picture,
+        label: "Rain Fix override (F10)",
+        about: "Default follows the launcher. On or Off overrides it immediately. Missions and cutscenes keep their own rain.",
+        target: Target::RainFix,
+        choices: SWITCH,
+        when: When::Now,
         env: None,
     },
     Setting {

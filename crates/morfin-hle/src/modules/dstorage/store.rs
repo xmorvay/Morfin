@@ -523,16 +523,17 @@ fn append_batch(
             oversized += 1;
             continue;
         };
-        let loc = Loc {
+        let mut loc = Loc {
             offset: next_data_end,
             path_len,
             len,
-            crc: zlib_rs::crc32::crc32(0, bytes),
+            crc: 0,
         };
         if next_data_end.saturating_add(loc.record_len()) > store.cap {
             over_cap += 1;
             continue;
         }
+        loc.crc = zlib_rs::crc32::crc32(0, bytes);
         let head_len = RECORD_HEAD + entry.path.len();
         let merge = bytes.len() <= WRITE_MERGE_MAX;
         write_buf.clear();
@@ -950,9 +951,12 @@ impl Wanted<'_> {
         if !store.writing.load(Acquire) {
             return;
         }
+        let was_empty = queue.is_empty();
         queue.push_back(entry);
         drop(queue);
-        store.wake.notify_one();
+        if was_empty {
+            store.wake.notify_one();
+        }
     }
 
     /// The check's result: the stored bytes against a decode of the same

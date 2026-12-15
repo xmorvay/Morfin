@@ -68,6 +68,21 @@ pub use registry::{HleExport, HleModule, registry};
 use morfin_loader::{ImportResolver, Provenance, Resolution};
 use morfin_pe::ImportSymbol;
 
+// A return hook without a saved address cannot safely resume the caller.
+#[cold]
+pub(crate) fn abort_lost_return(site: &str) -> ! {
+    use std::io::Write;
+    let current = std::thread::current();
+    let thread = current.name().unwrap_or("unnamed");
+    tracing::error!(site, thread, "camera hook lost its return address");
+    morfin_loader::log_crash(&format!(
+        "camera hook {site} lost its return address on thread {thread:?}"
+    ));
+    let _ = std::io::stdout().flush();
+    let _ = std::io::stderr().flush();
+    std::process::abort()
+}
+
 /// Resolves a title's imports against our runtime and the host.
 #[derive(Debug, Default)]
 pub struct HleResolver {

@@ -29,7 +29,7 @@ use super::{
     A, B, DOWN, KeyState, LEFT, LEFT_SHOULDER, LEFT_STICK, MENU, PadState, RIGHT, RIGHT_SHOULDER,
     RIGHT_STICK, UP, VIEW, X, Y,
 };
-use crate::native_actions::{PadLayout, StickContext};
+use crate::native_actions::{PadLayout, StickContext, TriggerContext};
 use crate::vehicle::{AutoCenterMode, Seat};
 use morfin_game::prompts::Flight;
 
@@ -597,8 +597,8 @@ pub(crate) const CONTROLS: &[ControlMeta] = &[
     ControlMeta {
         key: "View",
         aliases: &[],
-        label: "Camera / Map (View)",
-        about: "Cycle camera distance or open map in aircraft.",
+        label: "Map / View",
+        about: "Sends the View button to open the map. For Quick Navigation, hold D-Pad Down and press Space to cycle cameras. Press F7 for first-person view.",
         default_text: "V",
     },
     ControlMeta {
@@ -612,7 +612,7 @@ pub(crate) const CONTROLS: &[ControlMeta] = &[
         key: "DpadDown",
         aliases: &[],
         label: "D-Pad Down",
-        about: "D-Pad Down / Quick Navigation.",
+        about: "Hold for Quick Navigation. Press Space while holding to cycle cameras.",
         default_text: "Down",
     },
     ControlMeta {
@@ -2653,10 +2653,12 @@ pub(crate) fn hides_cursor() -> bool {
         && (crate::mouselook::captured() || mouse().centered)
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 enum TriggerMode {
     #[default]
     Off,
+    // Workouts use immediate clicks but still allow explicit light holds and trim.
+    Digital,
     Scripted,
     // RightStickMouse already routes vehicle controls as on foot. Keep the
     // actual seat here so changing seats starts a fresh pair of holds.
@@ -2664,16 +2666,22 @@ enum TriggerMode {
 }
 
 impl TriggerMode {
-    fn select(available: bool, seat: Seat, paired: bool, manual: bool) -> Self {
+    fn select(available: bool, seat: Seat, context: TriggerContext, manual: bool) -> Self {
         if !available {
             Self::Off
-        } else if seat == Seat::None && paired {
+        } else if seat == Seat::None && context == TriggerContext::Drill {
             Self::Scripted
+        } else if seat == Seat::None && context == TriggerContext::Digital {
+            Self::Digital
         } else if manual {
             Self::Manual(seat)
         } else {
             Self::Off
         }
+    }
+
+    fn paired(self) -> bool {
+        matches!(self, Self::Digital | Self::Scripted)
     }
 
     /// None releases this side. Some(0) holds its exact pressure.
@@ -2712,8 +2720,8 @@ impl AnalogTriggers {
             self.level = [0.0; 2];
             self.last = None;
         }
-        if mode != TriggerMode::Scripted {
-            // A trigger still down when the drill finishes must be released
+        if !mode.paired() {
+            // A trigger still down when the minigame finishes must be released
             // before it can become a full digital press in the world.
             for (over, down) in self.held_over.iter_mut().zip(held) {
                 *over &= down;
@@ -2753,7 +2761,7 @@ impl AnalogTriggers {
             if self.mode == TriggerMode::Scripted {
                 *trigger = self.pressure[i].unwrap_or(self.level[i]);
             } else if let Some(p) = self.pressure[i] {
-                // Explicit clicks still win in manual right-stick mode.
+                // Digital clicks take priority over explicit light holds.
                 *trigger = trigger.max(p);
             }
         }
@@ -4255,23 +4263,28 @@ pub(super) fn sample(keys: &[KeyState], taps: &mut Taps) -> Option<Sample> {
         && (actual_seat == Seat::None || rs_mouse_held)
         && crate::vehicle::in_world();
     let foot_gameplay = gameplay && actual_seat == Seat::None;
+    let triggers = if foot_gameplay {
+        crate::native_actions::trigger_context()
+    } else {
+        TriggerContext::Idle
+    };
     let mode = TriggerMode::select(
         gameplay
             && !unlocked
             && context != StickContext::Radio
             && !morfin_gpu::pipeline::holding_input(),
         actual_seat,
-        foot_gameplay && crate::native_actions::minigame_triggers_active(),
+        triggers,
         rs_mouse_held,
     );
-    let analog = mode == TriggerMode::Scripted;
     m.triggers.step(
         now,
         mode,
         [aiming, b.axes[1].iter().copied().any(&held)],
         mode.trim(b, held),
     );
-    let on_foot = foot_gameplay && !any_cinematic && !minigame_override && !analog;
+    // Both workouts and drills expect literal LT/RT even on a remapped layout.
+    let on_foot = foot_gameplay && !any_cinematic && !minigame_override && !mode.paired();
     let mut gameplay_controls = GameplayControls::default();
     if on_foot {
         gameplay_controls.layout = on_foot_layout(b, crate::native_actions::pad_layout(Seat::None));
@@ -4303,7 +4316,7 @@ pub(super) fn sample(keys: &[KeyState], taps: &mut Taps) -> Option<Sample> {
         KeyCapLayout::default()
     };
     caps.show();
-    if gameplay && !analog {
+    if gameplay && !mode.paired() {
         gameplay_controls.blocked_triggers = m.triggers.held_over;
     }
     let pad = eval_pad(
@@ -7037,11 +7050,16 @@ mod tests {
         let held = |vk| key_held(&keys, vk);
         let manual = manual_stick_held(b, false, held);
         let seat = control_seat(actual_seat, true, manual, StickContext::Idle);
-        let mode = TriggerMode::select(available, actual_seat, paired, manual);
+        let context = if paired {
+            TriggerContext::Drill
+        } else {
+            TriggerContext::Idle
+        };
+        let mode = TriggerMode::select(available, actual_seat, context, manual);
         let down = [0, 1].map(|i| b.axes[i].iter().copied().any(&held));
         mouse.triggers.step(now, mode, down, mode.trim(b, held));
         let mut controls = GameplayControls::default();
-        if mode != TriggerMode::Scripted {
+        if !mode.paired() {
             controls.blocked_triggers = mouse.triggers.held_over;
         }
         let pad = eval_pad(
@@ -7386,6 +7404,25 @@ mod tests {
         assert_eq!(
             parse("LT = Mouse2\nRT = none").unwrap().light_triggers,
             [b'U', 0]
+        );
+    }
+
+    #[test]
+    fn workout_triggers_use_digital_pairs_while_drills_keep_scripted_pressure() {
+        assert_eq!(
+            TriggerMode::select(true, Seat::None, TriggerContext::Digital, false),
+            TriggerMode::Digital
+        );
+        assert_eq!(
+            TriggerMode::select(true, Seat::None, TriggerContext::Drill, false),
+            TriggerMode::Scripted
+        );
+        assert!(TriggerMode::Digital.paired());
+        assert!(TriggerMode::Scripted.paired());
+        assert!(!TriggerMode::Off.paired());
+        assert_eq!(
+            TriggerMode::Digital.trim(&stock_bindings(), |_| false),
+            [None; 2]
         );
     }
 
