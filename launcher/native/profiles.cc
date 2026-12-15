@@ -120,6 +120,7 @@ static const map<string, string> managedSettings{
     {"tex_lod_scale_lod", "3"},
     {"tex_lod_scale_slod1", "6"},
     {"tree_quality", "high"},
+    {"imposter_quality", "high"},
     {"texture_streaming_quality", "high"},
     {"tex_lod_scale_buildings", "1.5"},
     {"tex_lod_scale_objects", "1.5"},
@@ -163,7 +164,8 @@ void applyPicture() {
         auto pos = line.find('=');
         auto key = trim(line.substr(0, pos));
         if (auto it = managedSettings.find(key); it != managedSettings.end() && pos != string::npos) {
-            if (t == distanceLine(key, it->second))
+            if (t == distanceLine(key, it->second) ||
+                (key == "tree_quality" && t == distanceLine(key, "medium")))
                 continue;
             distance.erase(key);
         }
@@ -180,7 +182,14 @@ void applyPicture() {
         result += "[picture]\r\n";
     append();
     for (const auto& [key, value] : distance) {
-        const bool foliage = key == "grass_lod" || key == "shadow_grass_shadows";
+        // The Series S asset set does not cover the high tree tier.
+        if (key == "tree_quality" && profile.at("console") == "series-s") {
+            if (profile.value("detail_range", "default") == "scenery")
+                result += distanceLine(key, "medium") + "\r\n";
+            continue;
+        }
+        const bool foliage = key == "grass_lod" || key == "shadow_grass_shadows" ||
+                             key == "imposter_quality";
         const auto option = key == "dark_edges" ? "clear_edges" : "stream_detail";
         if (foliage ? profile.value("detail_range", "default") == "scenery" : profile.value(option, false))
             result += distanceLine(key, value) + "\r\n";

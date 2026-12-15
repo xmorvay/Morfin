@@ -24,6 +24,7 @@
 
 mod file;
 mod menu;
+mod scenery;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -680,6 +681,9 @@ pub fn hooked(manager: &'static SettingsManager, live: bool) {
     if let Some(s) = state().as_mut() {
         s.manager = Some(manager);
         s.live = live;
+        if live {
+            scenery::start();
+        }
     }
     #[cfg(feature = "diagnostics")]
     if live {
@@ -1036,6 +1040,10 @@ pub unsafe fn applying(block: *mut u8) {
         if first {
             ours.push(format!("draw_scale {}%", (scale * 100.0).round() as u32));
         }
+    }
+    if first || scenery::active() {
+        // SAFETY: still inside the title's apply, before it reads the block.
+        unsafe { scenery::report(block, &s.opts) };
     }
     // SAFETY: the caller's block, writable.
     unsafe { ui_layout(block, first) };

@@ -34,7 +34,9 @@ const ARENA: u64 = 16 << 20;
 const ARENA_PIECE_MOST: u64 = 4 << 20;
 /// Maximum number of idle spare arenas retained per [`Staging`] after each sweep (#1403).
 const MAX_IDLE_ARENAS: usize = 4;
-const IDLE_MS: u64 = 5_000;
+// Reuse upload buffers across short stops while driving. The four-arena
+// cap still bounds idle storage to 64 MiB per staging pool.
+const IDLE_MS: u64 = 60_000;
 
 /// Upload memory cut for one upload: the CPU writes the piece, and the
 /// copy of the submission that takes it reads it.

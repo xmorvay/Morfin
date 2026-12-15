@@ -25,6 +25,7 @@ fn staging_refreshes_its_own_files_but_preserves_custom_packs() {
     assert!(!shader_output::stage(&custom, &built).unwrap());
     assert_eq!(fs::read(custom.join(name)).unwrap(), b"custom");
     assert_eq!(fs::read_dir(custom).unwrap().count(), 1);
+    assert_eq!(fs::read(dir.join(name)).unwrap(), b"second");
     fs::remove_dir_all(root).unwrap();
 }
 

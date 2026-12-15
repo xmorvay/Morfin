@@ -96,6 +96,8 @@ Morfin [supplies zero at runtime](crates/morfin-shader/src/emit/shader.rs#L253-L
 
 Use the same save, route, weather, camera, driver and graphics settings for both runs. Let the shader cache warm up first. For image comparisons, turn off frame generation and capture the same view of foliage, power lines and headlights. Check moving shadows in a clip as well as a still frame.
 
+For live scenery comparisons, launch with `MORFIN_CAPTURE` set to a fresh writable folder and `MORFIN_SCENERY_TEST=1`. After entering the world, replace `scenery.txt` in that folder with one setting per line, for example `imposter_quality=high` and `lod_scale=1.5`. The other supported keys are `tree_quality`, `grass_lod` and `small_cull_threshold`. Each change starts from the saved choices. Clear the file to restore them. Check the `scenery` lines in the play log for the applied values. Capture a frame by creating an empty `now` file. Exclude readback and focus changes from timing samples as these can interrupt frame generation.
+
 ```powershell
 ./scripts/compare-fps.ps1 -Path .\before.err.log,.\after.err.log
 ```
@@ -122,7 +124,7 @@ Turkish dialogue translation is off by default. Enable **Turkish subtitles** und
 
 The launcher shows the number of shaders found during scanning and the completed count once the total is known
 
-For more distant detail, select **Morvay Ultra** in the launcher's profile list and save before pressing Play. At 1080p it requests DLSS Ultra Quality (1472×832), the Scenery + grass draw distance and the game's own texture bias. **Scenery detail** requests High trees and texture streaming, with increased texture distances for buildings, objects and distant models. It also raises the per-frame texture upgrade limit from 5 to 10 on Series S. Find the foliage preset under **Graphics → Draw distance → Scenery + grass**. This requests 110% object distance, grass LOD 1 and medium grass shadows. Explicit F10 field values take priority. Switching back to Game default restores the original grass settings. Higher draw distance can increase CPU load. **Clear distance** disables depth of field and heat haze, including during cutscenes. Turn it off and restart to restore the game's effect settings.
+For more distant detail, select **Morvay Ultra** in the launcher's profile list and save before pressing Play. At 1080p it requests DLSS Ultra Quality (1472×832), the Scenery + grass draw distance and the game's own texture bias. **Scenery detail** requests High texture streaming and, on Series X, High trees, with increased texture distances for buildings, objects and distant models. It also raises the per-frame texture upgrade limit from 5 to 10 on Series S. Find the foliage preset under **Graphics → Draw distance → Scenery + grass**. This requests 110% object distance, grass LOD 1 and medium grass shadows. Explicit F10 field values take priority. Switching back to Game default restores the original grass settings. Higher draw distance can increase CPU load. **Clear distance** disables depth of field and heat haze, including during cutscenes. Turn it off and restart to restore the game's effect settings.
 
 If shadows flicker in blocks, try **Sun shadow correction** under Game and **Original lighting** under Diagnostics, then restart. The latter uses the game's translated shaders for five passes and can cost GPU time. The installed shader pack stays intact. **Remove edge shading** is experimental and can introduce square artifacts. **Retain textures** allows up to 1 GiB of recently used texture data on cards with spare VRAM. It does not preload the map.
 
@@ -131,6 +133,12 @@ In **Graphics**, change **Distant textures** back to **Default** if fine edges s
 Press **F10** to adjust the [default 1080p profile](keyboard/settings-example.ini) during play
 
 <br>
+
+## Graphics profiles
+
+**Morvay AMD** starts at 1080p with FSR Quality and FSR frame generation (2×). **Morvay** uses DLSS Quality on supported NVIDIA cards. Check the active upscaler in the runtime log before comparing frame rates.
+
+**Morvay Ultra** extends scenery detail. Scenery + grass requests Medium trees on Series S and High distant stand-ins. With the default texture setting, filtered samplers compensate for upscaling without adding a second negative mip bias. Set Draw distance to Game default to remove these overrides.
 
 ## Compile
 

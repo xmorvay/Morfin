@@ -1500,8 +1500,12 @@ fn texture_threads(logical: usize, setting: Option<&str>) -> usize {
         .unwrap_or_else(|| crate::mips::pool_workers(logical))
 }
 
-fn shard_index(address: u64, count: usize) -> usize {
-    ((address >> 12) ^ (address >> 24)) as usize % count
+/// Hash page numbers rather than aligned low bits. A texture always uses
+/// the same FIFO, even if some workers failed to start.
+fn texture_lane(address: u64, count: usize) -> Option<usize> {
+    let page = address >> 12;
+    let mixed = page.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    ((mixed >> 32) as usize).checked_rem(count)
 }
 
 /// Route only over successful starts. With no readers the drain still
@@ -1612,8 +1616,8 @@ impl Queue {
             late: late.clone(),
             frame,
         });
-        if !shards.is_empty() {
-            shards[shard_index(late.address, shards.len())].push(late);
+        if let Some(i) = texture_lane(late.address, shards.len()) {
+            shards[i].push(late);
         }
     }
 
@@ -2032,12 +2036,40 @@ const WATCH_FRAMES: u64 = 8;
 const WATCH_MOST: usize = 256;
 
 /// The starts of the entries whose last read lacked levels ([`filled_watch`]).
-static LACKING: Mutex<BTreeSet<u64>> = Mutex::new(BTreeSet::new());
+struct Watch {
+    pending: BTreeSet<u64>,
+    cursor: u64,
+}
+
+impl Watch {
+    // Claim this batch before dropping the lock. A new read can then
+    // register even the same address without being erased by this pass.
+    fn take_batch(&mut self) -> Vec<u64> {
+        use std::ops::Bound::{Excluded, Unbounded};
+        let batch: Vec<_> = self
+            .pending
+            .range((Excluded(self.cursor), Unbounded))
+            .chain(self.pending.range(..=self.cursor))
+            .take(WATCH_MOST)
+            .copied()
+            .collect();
+        for &address in &batch {
+            self.pending.remove(&address);
+            self.cursor = address;
+        }
+        batch
+    }
+}
+
+static LACKING: Mutex<Watch> = Mutex::new(Watch {
+    pending: BTreeSet::new(),
+    cursor: u64::MAX,
+});
 /// Since the start: reads that lacked levels, slots made again for a change
 /// of the first level with bytes, reads again for levels come since.
 static FILLED: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
 
-fn lacking() -> std::sync::MutexGuard<'static, BTreeSet<u64>> {
+fn lacking() -> std::sync::MutexGuard<'static, Watch> {
     LACKING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -2050,7 +2082,7 @@ fn filled_read(late: &Late, before: u32) {
     let (held, end) = (late.shape.held, late.shape.base + late.shape.levels);
     let now = late.hosted.present.load(Relaxed);
     if now != held {
-        lacking().insert(late.address);
+        lacking().pending.insert(late.address);
         let n = FILLED[0].fetch_add(1, Relaxed) + 1;
         if n.is_power_of_two() {
             tracing::info!(
@@ -2087,22 +2119,21 @@ fn filled_watch() {
     {
         return;
     }
-    let addresses: Vec<u64> = lacking().iter().copied().take(WATCH_MOST).collect();
-    let mut done = Vec::new();
+    let addresses = lacking().take_batch();
+    let mut retry = Vec::new();
     for address in addresses {
         let Some((shape, hosted)) = with_registry(|r| {
             r.entries
                 .get(&address)
                 .map(|e| (e.shape.clone(), e.hosted.clone()))
         }) else {
-            done.push(address);
             continue;
         };
         let present = hosted.present.load(Relaxed);
         if present == shape.held {
-            done.push(address);
             continue;
         }
+        retry.push(address);
         // (Not read yet, or a read queued: that read notes the levels.)
         if present == NEVER_READ || hosted.queued.load(Relaxed) > 0 {
             continue;
@@ -2125,11 +2156,8 @@ fn filled_watch() {
             with_queue(|q| q.enqueue(late, frame, shards));
         });
     }
-    if !done.is_empty() {
-        let mut l = lacking();
-        for address in done {
-            l.remove(&address);
-        }
+    if !retry.is_empty() {
+        lacking().pending.extend(retry);
     }
 }
 
@@ -6853,9 +6881,20 @@ mod registry_tests {
         for invalid in ["0", "9", "bogus"] {
             assert_eq!(texture_threads(12, Some(invalid)), 2);
         }
-        assert_eq!(shard_index(0x1000, 2), 1);
-        assert_eq!(shard_index(0x100_0000, 2), 1);
-        assert_eq!(shard_index(0x100_1000, 2), 0);
+        assert_eq!(texture_lane(0x1000, 0), None);
+    }
+
+    #[test]
+    fn aligned_textures_spread_across_available_workers() {
+        for count in 1..=4 {
+            let mut seen = vec![false; count];
+            for addr in (0..256u64).map(|i| i << 16) {
+                let lane = texture_lane(addr, count).unwrap();
+                assert_eq!(texture_lane(addr, count), Some(lane));
+                seen[lane] = true;
+            }
+            assert!(seen.iter().all(|&used| used));
+        }
     }
 
     #[test]
@@ -6866,14 +6905,18 @@ mod registry_tests {
         let shards = [Shard::default(), Shard::default()];
         let events = [0x1000, 0x2000, 0x3000, 0x1000, 0x2000, 0x1000]
             .map(|address| Late::new(hosted.clone(), shape.clone(), address, ReadBy::Either));
-        for late in &events {
-            shards[shard_index(late.address, shards.len())].push(late.clone());
+        let mut expected: [Vec<usize>; 2] = Default::default();
+        for (i, late) in events.iter().enumerate() {
+            let lane = texture_lane(late.address, shards.len()).unwrap();
+            shards[lane].push(late.clone());
+            expected[lane].push(i);
         }
+        assert!(expected.iter().all(|lanes| !lanes.is_empty()));
         // Drain the second shard first. Same-address events and collisions
         // both retain their original order, independently of the first.
-        for (index, expected) in [(1, &[0, 2, 3, 5][..]), (0, &[1, 4][..])] {
-            assert_eq!(lock(&shards[index].waiting).len(), expected.len());
-            for &i in expected {
+        for index in [1, 0] {
+            assert_eq!(lock(&shards[index].waiting).len(), expected[index].len());
+            for &i in &expected[index] {
                 assert!(Arc::ptr_eq(&shards[index].pop(), &events[i]));
             }
         }
@@ -7219,6 +7262,35 @@ mod slots_showing_batch_tests {
 
 #[cfg(test)]
 mod filled_tests {
+    #[test]
+    fn persistent_missing_levels_cannot_starve_later_addresses() {
+        let count = super::WATCH_MOST * 3 + 1;
+        let mut watch = super::Watch {
+            pending: (0..count as u64).collect(),
+            cursor: u64::MAX,
+        };
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..4 {
+            let batch = watch.take_batch();
+            assert_eq!(batch.len(), super::WATCH_MOST);
+            seen.extend(batch.iter().copied());
+            watch.pending.extend(batch);
+        }
+        assert_eq!(seen.len(), count);
+    }
+
+    #[test]
+    fn new_read_survives_completion_of_an_older_batch() {
+        let mut watch = super::Watch {
+            pending: [0, u64::MAX].into(),
+            cursor: 0,
+        };
+        assert_eq!(watch.take_batch(), [u64::MAX, 0]);
+        watch.pending.insert(0);
+        assert_eq!(watch.take_batch(), [0]);
+        assert!(watch.take_batch().is_empty());
+    }
+
     use super::shown_from_levels;
     use super::{NEVER_READ, NONE_THERE};
 

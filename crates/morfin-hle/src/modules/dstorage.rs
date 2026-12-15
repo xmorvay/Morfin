@@ -247,19 +247,9 @@ extern "system" fn create_queue(
     )
 }
 
-/// Adapted from VGLALALA/vodka-rdna#80 (@ddxsuperman) and
-/// VictoryX-dev/Revive#107. Keep the console budget for low or unknown RAM.
-fn staging_floor(ram_gib: Option<u64>) -> u64 {
-    match ram_gib {
-        Some(20..) => 96 << 20,
-        Some(14..) => 64 << 20,
-        _ => STAGING,
-    }
-}
-
 /// The title asks for 32 MiB and stops if this fails.
 extern "system" fn set_staging_buffer_size(_: Factory, size: u32) -> HRESULT {
-    let effective = u64::from(size).max(staging_floor(total_ram_gib()));
+    let effective = staging_budget(u64::from(size), total_ram_gib());
     tracing::debug!(size, effective, "dstorage: staging buffer size");
     if let Some(scheduler) = scheduler() {
         scheduler.set_staging(effective);
@@ -559,6 +549,31 @@ fn total_ram_gib() -> Option<u64> {
     None
 }
 
+/// This bounds concurrent file reads, not GPU allocations. Preserve explicit
+/// small limits and larger requests, only lifting the console default.
+fn staging_budget(requested: u64, ram: Option<u64>) -> u64 {
+    if requested != STAGING {
+        return requested;
+    }
+    match ram {
+        Some(20..) => 128 << 20,
+        Some(14..) => 64 << 20,
+        _ => STAGING,
+    }
+}
+
+#[test]
+fn staging_respects_explicit_limits_and_unknown_hosts() {
+    for ram in [None, Some(8), Some(16), Some(32)] {
+        for limit in [0, 16 << 20, 256 << 20] {
+            assert_eq!(staging_budget(limit, ram), limit);
+        }
+    }
+    assert_eq!(staging_budget(STAGING, None), STAGING);
+    assert_eq!(staging_budget(STAGING, Some(15)), 64 << 20);
+    assert_eq!(staging_budget(STAGING, Some(31)), 128 << 20);
+}
+
 /// Physical-RAM worker tiers matching `morfin_gpu::pipeline::make::memory_cap`.
 ///
 /// RAM shared with pipeline compilation, staging and per-worker decode
@@ -589,7 +604,8 @@ fn streaming_workers(base: usize, parallelism: usize, ecores: usize) -> usize {
     } else if parallelism <= 12 {
         base.min(2)
     } else {
-        base
+        // Leave room for scene recording and pipeline compilation during area loads.
+        base.min(parallelism / 2).min(8)
     }
 }
 
@@ -648,7 +664,7 @@ fn scheduler() -> Option<&'static Scheduler> {
                 next_id: 0,
                 next_seq: 0,
                 staged: 0,
-                staging: staging_floor(total_ram_gib()),
+                staging: staging_budget(STAGING, total_ram_gib()),
                 starved: false,
                 clock: [0; 4],
                 now: 0,
@@ -672,7 +688,12 @@ fn scheduler() -> Option<&'static Scheduler> {
             None => {
                 let base = dstorage_workers_for(total_ram_gib(), parallelism);
                 let primary = streaming_workers(base, parallelism, ecores);
-                (primary, burst_workers_for(base, primary, ecores))
+                let burst = if parallelism <= 12 {
+                    burst_workers_for(base, primary, ecores)
+                } else {
+                    0
+                };
+                (primary, burst)
             }
         };
         let mut slot = 0;
@@ -2110,7 +2131,11 @@ mod queue_tests {
         assert_eq!(streaming_workers(1, 1, 0), 1);
         assert_eq!(streaming_workers(2, 2, 0), 2);
         assert_eq!(streaming_workers(12, 12, 6), 6);
-        assert_eq!(streaming_workers(12, 16, 0), 12);
+        assert_eq!(streaming_workers(12, 16, 0), 8);
+        assert_eq!(streaming_workers(12, 24, 0), 8);
+        assert_eq!(streaming_workers(12, 14, 0), 7);
+        assert_eq!(streaming_workers(4, 24, 0), 4);
+        assert_eq!(streaming_workers(12, 24, 10), 10);
         assert_eq!(dstorage_workers_for(Some(15), 16), 4);
         assert_eq!(dstorage_workers_for(Some(16), 16), 4);
         assert_eq!(dstorage_workers_for(Some(17), 16), 6);
@@ -2311,12 +2336,7 @@ mod queue_tests {
     }
 
     #[test]
-    fn staging_floor_respects_ram_and_bounds_uncharged_plain_buffers() {
-        assert_eq!(staging_floor(None), STAGING);
-        assert_eq!(staging_floor(Some(13)), STAGING);
-        assert_eq!(staging_floor(Some(14)), 64 << 20);
-        assert_eq!(staging_floor(Some(19)), 64 << 20);
-        assert_eq!(staging_floor(Some(20)), 96 << 20);
+    fn plain_read_bounds_uncharged_plain_buffers() {
         let limit = scratch::RETAIN_CAP as u32;
         assert_eq!(staging_bytes(&test_req(limit, 0)), 0);
         assert_eq!(staging_bytes(&test_req(limit + 1, 0)), u64::from(limit + 1));

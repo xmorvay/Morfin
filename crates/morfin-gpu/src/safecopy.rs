@@ -285,8 +285,8 @@ thread_local! {
     static STEP: std::cell::Cell<u8> = const { std::cell::Cell::new(NOT_STEP) };
 }
 
-/// Tracks a step's first read only for diagnostics; call sites keep the same
-/// zero-sized guard without touching TLS otherwise.
+/// Tracks a step's first read only for diagnostics. Otherwise,
+/// keep the same zero-sized guard at call sites without touching TLS otherwise.
 pub(crate) struct Step(());
 
 impl Step {

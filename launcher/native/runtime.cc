@@ -88,9 +88,16 @@ static void configureDetail() {
     static const bool externalRange = GetEnvironmentVariableW(L"MORFIN_DRAW_SCALE", nullptr, 0) != 0;
     const auto bias = profile.value("texture_bias", "default");
     const auto range = profile.value("detail_range", "default");
-    if (!externalBias)
-        SetEnvironmentVariableW(L"MORFIN_MIP_BIAS", bias == "-0.25" ? L"-0.25" :
-                                                    bias == "-0.5" ? L"-0.5" : nullptr);
+    if (!externalBias) {
+        const wchar_t* offset = nullptr;
+        if (bias == "-0.25")
+            offset = L"-0.25";
+        else if (bias == "-0.5")
+            offset = L"-0.5";
+        else if (bias == "default" && range == "scenery")
+            offset = L"stable";
+        SetEnvironmentVariableW(L"MORFIN_MIP_BIAS", offset);
+    }
     if (!externalRange)
         SetEnvironmentVariableW(L"MORFIN_DRAW_SCALE", (range == "110%" || range == "scenery") ? L"110%" :
                                                       range == "125%" ? L"125%" : nullptr);
