@@ -1,4 +1,4 @@
-//! Edit only the selected PengVIn keys, preserving comments and custom bindings.
+//! Edit only the selected settings, preserving comments and custom bindings.
 use anyhow::{Context, Result, ensure};
 use std::{
     fs,
@@ -16,48 +16,55 @@ pub struct Field {
     pub labels: &'static [&'static str],
 }
 
-pub const ROWS: [Field; 6] = [
+pub const ROWS: [Field; 7] = [
     Field {
         key: "display.tree_lod_distance",
-        label: "Ağaç detay mesafesi",
-        help: "Uzak ağaçlar daha uzun süre üç boyutlu kalır.",
+        label: "Tree distance",
+        help: "Keep distant trees in 3D for longer.",
         values: &["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
         labels: &["1×", "2×", "3×", "4×", "5×", "6×", "7×", "8×", "9×", "10×"],
     },
     Field {
         key: "display.texture_detail",
-        label: "Doku çözünürlüğü",
-        help: "Yarım ve çeyrek çözünürlük daha az video belleği kullanır.",
+        label: "Texture resolution",
+        help: "Lower resolutions use less video memory.",
         values: &["full", "half", "quarter"],
-        labels: &["Tam", "Yarım", "Çeyrek"],
+        labels: &["Full", "Half", "Quarter"],
     },
     Field {
         key: "display.small_objects",
-        label: "Küçük nesneler",
-        help: "Uzakta görünen küçük nesnelerin sayısını belirler.",
+        label: "Small objects",
+        help: "Adjust how many small objects appear in the distance.",
         values: &["default", "fewer", "fewest"],
-        labels: &["Normal", "Az", "En az"],
+        labels: &["Normal", "Fewer", "Fewest"],
     },
     Field {
         key: "display.load_ray_tracing",
-        label: "Işın izleme",
-        help: "Kapatırsan ışın izleme kaynakları yüklenmez.",
+        label: "Ray tracing",
+        help: "Turning this off also disables native Vulkan passes.",
         values: &["true", "false"],
-        labels: &["Açık", "Kapalı"],
+        labels: &["On", "Off"],
     },
     Field {
         key: "title.turkish_subtitles",
-        label: "Türkçe altyazı",
-        help: "Diyaloglar ve arayüz, yerel Türkçe sözlüğü kullanır.",
+        label: "Turkish text",
+        help: "Use the local translation for dialogue and menus.",
         values: &["true", "false"],
-        labels: &["Açık", "Kapalı"],
+        labels: &["On", "Off"],
     },
     Field {
         key: "input.key_binds",
-        label: "Klavye düzeni",
-        help: "Türkçe Q profilinde tuş ipuçları eylemle eşleşir.",
+        label: "Keyboard",
+        help: "Match key prompts to your keyboard layout.",
         values: &["tr-q", "built-in"],
-        labels: &["Türkçe Q", "RICO"],
+        labels: &["Turkish Q", "Default"],
+    },
+    Field {
+        key: "launcher.renderer",
+        label: "Renderer",
+        help: "Hybrid uses Vulkan for selected passes and final composition.",
+        values: &["hybrid", "d3d12"],
+        labels: &["Hybrid", "D3D12"],
     },
 ];
 
@@ -108,11 +115,17 @@ impl Profile {
         let i = ROWS.iter().position(|r| r.key == key)?;
         self.picks[i].map(|n| ROWS[i].values[n])
     }
+    /// The native draw path requires a hardware ray tracing context.
+    pub fn render_path(&self) -> (bool, Option<&'static str>) {
+        let compose = self.value("launcher.renderer") != Some("d3d12");
+        let native = compose && self.value("display.load_ray_tracing") != Some("false");
+        (compose, native.then_some("native"))
+    }
     pub fn changed(&self) -> bool {
         self.picks != self.saved
     }
     pub fn label(&self, i: usize) -> &'static str {
-        self.picks[i].map_or("Özel", |n| ROWS[i].labels[n])
+        self.picks[i].map_or("Custom", |n| ROWS[i].labels[n])
     }
     pub fn navigate(&mut self, delta: isize) {
         self.row = (self.row as isize + delta).rem_euclid(ROWS.len() as isize) as usize;
@@ -155,7 +168,7 @@ impl Profile {
                     .map(Value::Integer)
                     .unwrap_or_else(|_| Value::String(raw.into())),
             };
-            pengvin_core::config_file::set_in(&mut doc, None, field.key, Some(&value))
+            morfin_heart::config_file::set_in(&mut doc, None, field.key, Some(&value))
                 .map_err(anyhow::Error::msg)?;
         }
         let text = doc.to_string();
@@ -181,7 +194,7 @@ mod tests {
         let mut editor = Profile::load(path.clone())?;
         editor.adjust(1);
         editor.navigate(-1);
-        assert_eq!(editor.label(5), "Özel");
+        assert_eq!(editor.label(5), "Custom");
         editor.adjust(1);
         editor.save()?;
         let saved = read(&path)?;
@@ -233,6 +246,25 @@ mod tests {
         assert!(p.save().is_err());
         assert_eq!(read(&file)?, "[broken");
         assert!(Profile::load(file).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn example_matches_launcher_and_respects_ray_tracing() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let file = dir.path().join("config.toml");
+        fs::write(&file, include_str!("../../../config.example.toml"))?;
+        let mut p = Profile::load(file)?;
+        for row in ROWS {
+            assert_eq!(p.value(row.key), Some(row.values[0]));
+        }
+        assert_eq!(p.render_path(), (true, Some("native")));
+        p.row = 3;
+        p.adjust(1);
+        assert_eq!(p.render_path(), (true, None));
+        p.row = 6;
+        p.adjust(1);
+        assert_eq!(p.render_path(), (false, None));
         Ok(())
     }
 }

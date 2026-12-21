@@ -130,7 +130,7 @@ fn compile(target: &Path, host: &Path) -> Result<()> {
     log("info", "Built Morfin and the runtime installer");
     let mut command = Command::new(cargo);
     command
-        .current_dir("windows/host")
+        .current_dir("x64/host")
         .args([
             "build",
             "--locked",

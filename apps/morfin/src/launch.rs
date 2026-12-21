@@ -31,7 +31,7 @@ pub fn check_world(pipelines: &Path) -> Result<()> {
 
 pub fn run(folder: &Path, play: bool, compose: bool, world: Option<&str>) -> Result<()> {
     let folder = std::path::absolute(folder)?;
-    pengvin_loader::windows::check_folder(&folder)?;
+    morfin_loader::windows::check_folder(&folder)?;
     let exe = env::current_exe()?;
     let bin = exe.parent().context("Morfin.exe dizini")?;
     let host = bin.join("MorfinHost.exe");
@@ -46,7 +46,7 @@ pub fn run(folder: &Path, play: bool, compose: bool, world: Option<&str>) -> Res
     let mut cmd = Command::new(host);
     cmd.current_dir(bin)
         .arg("run")
-        .arg(folder.join(pengvin_loader::windows::EXECUTABLE))
+        .arg(folder.join(morfin_loader::windows::EXECUTABLE))
         .args(["--console", "series-s"])
         .env("LARP_GAME_DIR", &folder)
         .env("MORFIN_VK_COMPOSE", if compose { "1" } else { "0" });

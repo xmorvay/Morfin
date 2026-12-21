@@ -1,0 +1,401 @@
+//! A GPU-only verification, independent of a game installation or a desktop.
+use super::interop::{Presenter, Surface};
+use std::{mem::ManuallyDrop, ptr::null_mut};
+use windows::{
+    Win32::Graphics::{
+        Direct3D::D3D_FEATURE_LEVEL_12_0,
+        Direct3D12::*,
+        Dxgi::{Common::*, *},
+    },
+    core::Interface,
+};
+
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+fn buffer(
+    device: &ID3D12Device,
+    bytes: u64,
+    upload: bool,
+) -> windows::core::Result<ID3D12Resource> {
+    let mut resource = None;
+    // SAFETY: plain row-major transfer buffer on an upload or readback heap.
+    unsafe {
+        device.CreateCommittedResource(
+            &D3D12_HEAP_PROPERTIES {
+                Type: if upload {
+                    D3D12_HEAP_TYPE_UPLOAD
+                } else {
+                    D3D12_HEAP_TYPE_READBACK
+                },
+                ..Default::default()
+            },
+            D3D12_HEAP_FLAG_NONE,
+            &D3D12_RESOURCE_DESC {
+                Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
+                Width: bytes,
+                Height: 1,
+                DepthOrArraySize: 1,
+                MipLevels: 1,
+                SampleDesc: DXGI_SAMPLE_DESC {
+                    Count: 1,
+                    Quality: 0,
+                },
+                Layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
+                ..Default::default()
+            },
+            if upload {
+                D3D12_RESOURCE_STATE_GENERIC_READ
+            } else {
+                D3D12_RESOURCE_STATE_COPY_DEST
+            },
+            None,
+            &mut resource,
+        )?;
+    }
+    Ok(resource.unwrap())
+}
+
+fn location(res: &ID3D12Resource, surface: Option<Surface>) -> D3D12_TEXTURE_COPY_LOCATION {
+    // SAFETY: the location is a borrowed COM reference and never drops it.
+    let ptr: ManuallyDrop<Option<ID3D12Resource>> = unsafe { std::mem::transmute_copy(res) };
+    if let Some(s) = surface {
+        D3D12_TEXTURE_COPY_LOCATION {
+            pResource: ptr,
+            Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
+            Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+                PlacedFootprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT {
+                    Offset: 0,
+                    Footprint: D3D12_SUBRESOURCE_FOOTPRINT {
+                        Format: DXGI_FORMAT(s.dxgi_format as i32),
+                        Width: s.width,
+                        Height: s.height,
+                        Depth: 1,
+                        RowPitch: s.width * 4,
+                    },
+                },
+            },
+        }
+    } else {
+        D3D12_TEXTURE_COPY_LOCATION {
+            pResource: ptr,
+            Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
+            Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+                SubresourceIndex: 0,
+            },
+        }
+    }
+}
+
+pub fn verify() -> Result<String, String> {
+    // SAFETY: only accesses resources on the chosen adapter. All uploads and
+    // outputs remain live through completion and readbacks are strictly bounded.
+    unsafe {
+        let factory: IDXGIFactory6 = CreateDXGIFactory1().map_err(err)?;
+        let adapter: IDXGIAdapter1 = factory
+            .EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE)
+            .map_err(err)?;
+        let mut device: Option<ID3D12Device> = None;
+        D3D12CreateDevice(&adapter, D3D_FEATURE_LEVEL_12_0, &mut device).map_err(err)?;
+        let d = device.unwrap();
+        let q: ID3D12CommandQueue = d
+            .CreateCommandQueue(&D3D12_COMMAND_QUEUE_DESC::default())
+            .map_err(err)?;
+        let done: ID3D12Fence = d.CreateFence(0, D3D12_FENCE_FLAG_NONE).map_err(err)?;
+        let mut count = 0;
+        let mut report = String::new();
+        for (w, h, scale) in [(1920, 1080, 0), (1920, 1080, 2), (1280, 720, 1)] {
+            let base = Surface {
+                width: w,
+                height: h,
+                dxgi_format: 28,
+            };
+            let mut shapes = vec![base];
+            if scale != 0 {
+                shapes.push(Surface {
+                    width: w * scale,
+                    height: h * scale,
+                    ..base
+                })
+            }
+            let world = scale == 0 && std::env::var_os("MORFIN_CHECK_MESH").is_some();
+            let map = Surface {
+                width: 64,
+                height: 64,
+                dxgi_format: 28,
+            };
+            let mut presenter = if world {
+                Presenter::with_world(&d, &shapes, false, Some(map))?
+            } else {
+                Presenter::new(&d, &shapes)?
+            };
+            if report.is_empty() {
+                report = format!(
+                    "Morfin Vulkan | {} | shared D3D12 images and timeline fence",
+                    presenter.adapter()
+                )
+            }
+            let mut flights = Vec::new();
+            let mut colours = [[0, 0, 255, 255], [0, 255, 0, 255], [255, 0, 0, 255]];
+            colours.rotate_left(scale as usize);
+            let extra = world.then_some(colours[2]);
+            for (sample, colour) in colours.into_iter().chain(extra).enumerate() {
+                let mut uploads = Vec::new();
+                for (i, &shape) in shapes.iter().enumerate() {
+                    let pixels = (shape.width * shape.height) as usize;
+                    let upload = buffer(&d, pixels as u64 * 4, true).map_err(err)?;
+                    let mut dst = null_mut();
+                    upload.Map(0, None, Some(&mut dst)).map_err(err)?;
+                    let frame = std::slice::from_raw_parts_mut(dst.cast::<[u8; 4]>(), pixels);
+                    if i == 0 {
+                        frame.fill(colour)
+                    } else {
+                        for row in frame.chunks_exact_mut(shape.width as usize) {
+                            let (left, right) = row.split_at_mut(shape.width as usize / 2);
+                            left.fill([0; 4]);
+                            right.fill([128, 0, 0, 128]);
+                        }
+                    }
+                    upload.Unmap(0, None);
+                    uploads.push(upload);
+                }
+                if world && sample != 2 {
+                    // A far-away camera, local triangle at z=0, translation
+                    // to z=-2 in the camera-relative TLAS. The second packet
+                    // looks away. The third frame has no TLAS at all.
+                    let packet =
+                        buffer(&d, super::interop::WORLD_PACKET_BYTES, true).map_err(err)?;
+                    let mut ptr = null_mut();
+                    packet.Map(0, None, Some(&mut ptr)).map_err(err)?;
+                    let a = std::slice::from_raw_parts_mut(ptr.cast::<f32>(), 1024);
+                    a.fill(0.);
+                    a[0] = f32::from_bits(if sample == 3 {
+                        super::interop::WORLD_GROUPS + 1
+                    } else {
+                        1
+                    });
+                    a[4] = 1.;
+                    a[9] = 1.;
+                    a[14] = if sample == 0 { 1. } else { -1. };
+                    a[16] = 1200.;
+                    a[20..24].copy_from_slice(&[1., 1., 0.1, 100.]);
+                    a[512] = 1.;
+                    a[517] = 1.;
+                    a[522] = 1.;
+                    a[523] = -2.;
+                    a[524] = f32::from_bits(1);
+                    a[528..537].copy_from_slice(&[-1., -1., 0., 1., -1., 0., 0., 1., 0.]);
+                    packet.Unmap(0, None);
+                    let albedo = buffer(&d, 64 * 64 * 4, true).map_err(err)?;
+                    let mut texels = null_mut();
+                    albedo.Map(0, None, Some(&mut texels)).map_err(err)?;
+                    std::slice::from_raw_parts_mut(texels.cast::<[u8; 4]>(), 64 * 64)
+                        .fill([188, 15, 6, 255]);
+                    albedo.Unmap(0, None);
+                    if !presenter.queue_world(
+                        std::sync::Arc::new(packet),
+                        Some((map, std::sync::Arc::new(albedo))),
+                    ) {
+                        return Err("mesh input rejected".into());
+                    }
+                }
+                let output = presenter.compose(
+                    &d,
+                    &q,
+                    |list, inputs| {
+                        for ((img, up), s) in inputs.iter().zip(&uploads).zip(&shapes) {
+                            list.CopyTextureRegion(
+                                &location(img.texture(), None),
+                                0,
+                                0,
+                                0,
+                                &location(up, Some(*s)),
+                                None,
+                            );
+                        }
+                    },
+                    |list, f, n| {
+                        q.ExecuteCommandLists(&[Some(list.cast()?)]);
+                        q.Signal(f, n)
+                    },
+                )?;
+                let alloc: ID3D12CommandAllocator = d
+                    .CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT)
+                    .map_err(err)?;
+                let list: ID3D12GraphicsCommandList = d
+                    .CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, &alloc, None)
+                    .map_err(err)?;
+                let down = buffer(&d, u64::from(w * h * 4), false).map_err(err)?;
+                list.CopyTextureRegion(
+                    &location(&down, Some(base)),
+                    0,
+                    0,
+                    0,
+                    &location(&output, None),
+                    None,
+                );
+                list.Close().map_err(err)?;
+                q.ExecuteCommandLists(&[Some(list.cast().map_err(err)?)]);
+                count += 1;
+                q.Signal(&done, count).map_err(err)?;
+                flights.push((uploads, output, alloc, list, down, colour));
+            }
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+            while done.GetCompletedValue() < count {
+                if std::time::Instant::now() >= deadline {
+                    // The driver still owns the resources. This standalone check
+                    // must exit without waiting on potentially stalled queues.
+                    std::mem::forget(flights);
+                    std::mem::forget(presenter);
+                    return Err("composition queue timeout".into());
+                }
+                std::thread::sleep(std::time::Duration::from_millis(1))
+            }
+            if done.GetCompletedValue() == u64::MAX {
+                return Err("D3D12 device removed".into());
+            }
+            let checked = presenter.verify_indexed(scale == 1, false)?;
+            let again = presenter.verify_indexed(scale == 1, false)?;
+            if checked.reused
+                || checked.geometry_upload_bytes == 0
+                || !again.reused
+                || again.geometry_upload_bytes != 0
+                || again.rgb_min != checked.rgb_min
+                || again.rgb_max != checked.rgb_max
+                || again.covered != checked.covered
+            {
+                return Err("scene resource reuse mismatch".into());
+            }
+            let changed = presenter.verify_indexed(scale == 1, true)?;
+            if !changed.reused
+                || changed.geometry_upload_bytes == 0
+                || changed.covered.abs_diff(checked.covered / 2) > 244
+            {
+                return Err(format!(
+                    "stale local geometry after index update: {changed:?}"
+                ));
+            }
+            let rgb = &colours[2][..3];
+            if checked.triangles != 4
+                || !checked
+                    .depth_range
+                    .iter()
+                    .all(|z| (*z - 0.05).abs() < 0.0001)
+                || checked.depth_range != again.depth_range
+                || checked.covered != 244 * 244
+                || checked.rgb_min != rgb
+                || checked.rgb_max != rgb
+            {
+                return Err(format!(
+                    "indexed texture mismatch: {checked:?}, expected {rgb:?}"
+                ));
+            }
+            report.push_str(&format!(
+                "\nIndexed geometry, {} covered pixels, RGB {rgb:?}, D32 {:.3}, repeat upload {} bytes",
+                checked.covered, checked.depth_range[0], again.geometry_upload_bytes
+            ));
+            for (sample, (_, _, _, _, down, colour)) in flights.into_iter().enumerate() {
+                let mut ptr = null_mut();
+                down.Map(0, None, Some(&mut ptr)).map_err(err)?;
+                let read = std::slice::from_raw_parts(ptr.cast::<[u8; 4]>(), (w * h) as usize);
+                if world && sample < 2 {
+                    let covered = read
+                        .iter()
+                        .filter(|rgba| rgba[0] > 140 && rgba[1] < 30 && rgba[2] < 30)
+                        .count();
+                    let center = read[((h / 2) * w + w / 2) as usize];
+                    down.Unmap(0, None);
+                    let expect = if sample == 0 { (w * h / 8) as usize } else { 0 };
+                    if covered.abs_diff(expect) > w as usize
+                        || (sample == 0 && (center[0] < 140 || center[1] > 30 || center[2] > 30))
+                    {
+                        return Err(format!(
+                            "mesh test {sample}: covered {covered}, center {center:?}"
+                        ));
+                    }
+                    report.push_str(&format!(
+                        "\nVulkan mesh sample {sample}: {covered} pixels, centre {center:?}"
+                    ));
+                    continue;
+                }
+                let mut mismatch = None;
+                for (index, &pixel) in read.iter().enumerate() {
+                    let x = index as u32 % w;
+                    let wanted = if x >= w / 2 && scale > 0 {
+                        [128 + colour[0] / 2, colour[1] / 2, colour[2] / 2, 255]
+                    } else {
+                        colour
+                    };
+                    if pixel
+                        .iter()
+                        .zip(wanted)
+                        .any(|(&got, want)| got.abs_diff(want) > 1)
+                    {
+                        mismatch = Some(format!(
+                            "scale {scale}, ({x},{}): {pixel:?} expected {wanted:?}",
+                            index as u32 / w
+                        ));
+                        break;
+                    }
+                }
+                down.Unmap(0, None);
+                if let Some(e) = mismatch {
+                    return Err(e);
+                }
+            }
+            report.push_str(&format!(
+                "\n{w}x{h}, UI {scale}x, {} frames, {} pixels verified",
+                3 + u32::from(world),
+                (3 + u32::from(world)) * w * h
+            ));
+        }
+        // Check real NT-handle import and image-view creation through the last
+        // 1x1 mip, including BC block tails. No title assets or window required.
+        for (id, vk) in [
+            (29, super::ffi::VK_FORMAT_R8G8B8A8_SRGB),
+            (83, super::ffi::VK_FORMAT_BC5_UNORM_BLOCK),
+            (99, super::ffi::VK_FORMAT_BC7_SRGB_BLOCK),
+        ] {
+            let shape = Surface {
+                width: 256,
+                height: 128,
+                dxgi_format: id,
+            };
+            let image = super::interop::SceneTexture::sampled(&d, shape, 9)?;
+            let desc = image.resource().GetDesc();
+            if desc.MipLevels != 9
+                || desc.Format.0 != id as i32
+                || image.0.format_info.vk_format != vk
+                || image.0.default_view == 0
+                || image.0.format_info.is_srgb != (id != 83)
+            {
+                return Err(format!("mip chain import failed for DXGI {id}"));
+            }
+            if super::interop::SceneTexture::sampled(&d, shape, 10).is_ok() {
+                return Err("accepted excessive mip count".into());
+            }
+        }
+        report.push_str(
+            "\nMaterial views imported: RGBA8 sRGB, BC5 and BC7 sRGB, 9 mip levels each\n",
+        );
+        let array = super::interop::SceneTexture::sampled_array(
+            &d,
+            Surface {
+                width: 64,
+                height: 64,
+                dxgi_format: 56,
+            },
+            1,
+            32,
+        )?;
+        if array.0.default_view == 0
+            || array.resource().GetDesc().DepthOrArraySize != 32
+            || array.0.format_info.vk_format != super::ffi::VK_FORMAT_R16_UNORM
+        {
+            return Err("material array view".into());
+        }
+        report.push_str("Material array imported: R16 UNORM, 32 layers\n");
+        Ok(report)
+    }
+}

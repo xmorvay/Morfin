@@ -39,11 +39,11 @@
 
 # Typical game data (non-exhaustive on purpose; the policy check is an allowlist)
 *.bin
-!/crates/pengvin-formats/src/bcpack-tables.bin
-!/crates/pengvin-vk/src/hud/font.bin
+!/x64/formats/src/bcpack-tables.bin
+!/x64/vk/src/hud/font.bin
 !/mods/cheat-menu/src/font.bin
 !/mods/villain-wear/cac-menu/ui/tests/fixtures/thumbs/thumbs-atlas.bin
-!/first-uses/*.bin
+!/x64/gpu/data/warmup/*.bin
 *.dat
 *.pak
 *.rpf
@@ -54,11 +54,11 @@
 *.dxil
 *.cso
 *.spv
-!crates/pengvin-vk/src/vk/windows/scene.vert.spv
-!crates/pengvin-vk/src/vk/windows/scene.frag.spv
-!crates/pengvin-vk/src/vk/windows/volume.vert.spv
-!crates/pengvin-vk/src/vk/windows/world.mesh.spv
-!crates/pengvin-vk/src/vk/windows/world.frag.spv
+!x64/vk/src/vk/windows/scene.vert.spv
+!x64/vk/src/vk/windows/scene.frag.spv
+!x64/vk/src/vk/windows/volume.vert.spv
+!x64/vk/src/vk/windows/world.mesh.spv
+!x64/vk/src/vk/windows/world.frag.spv
 *.wav
 *.xma
 *.ogg
@@ -92,7 +92,7 @@ vkd3d-proton.cache*
 __pycache__/
 *.pyc
 
-/windows/host/target/
+/x64/host/target/
 /dist/
 *.py
 *.ps1
@@ -100,6 +100,6 @@ __pycache__/
 *.bat
 *.cmd
 desktop.ini
-!/windows/host/crates/larp-formats/src/bcpack/bcpack-tables.bin
-!/crates/pengvin-gpu/src/rt_shadow_composite/resolve.spv
-!/crates/pengvin-gpu/src/rt_shadow_composite/scan.spv
+!/x64/host/crates/larp-formats/src/bcpack/bcpack-tables.bin
+!/x64/gpu/src/rt_shadow_composite/resolve.spv
+!/x64/gpu/src/rt_shadow_composite/scan.spv

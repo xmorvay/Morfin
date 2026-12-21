@@ -7,22 +7,22 @@ at bd66bedcb0c35edd55cee7e90a3a0a9e207dce47, licensed under GPL-3.0-or-later.
 This Windows source tree retains upstream notices and the components used by Morfin.
 
 The Turkish dictionary and native subtitle adapter incorporate work by the
-gta6-tr-yama contributors, copyright 2026, under the [MIT license](subtitles/native/LICENSE).
-The Windows preview embeds Inter from the PengVIn GUI assets. Its SIL Open Font
-License is in `crates/pengvin-gui/assets/fonts/inter/OFL.txt` in the source and
+gta6-tr-yama contributors, copyright 2026, under the [MIT license](x64/game/text/tr/LICENSE).
+The Windows launcher embeds Inter from the PengVIn GUI assets. Its SIL Open Font
+License is in `ast/fonts/inter/OFL.txt` in the source and
 `licenses/Inter-OFL.txt` in the Windows package.
 
 ## Windows validation host
 
 MorfinHost is built from [Vodka](https://github.com/skuza-oss/vodka/tree/da4549a766325faecbd58d7c0b830b1614d2b44b)
 v0.8.1 (GPLv3, see licenses/Vodka-LICENSE in the host package). The adapted
-source is in windows/host and windows/bridge. Build instructions are in README.md.
+source is in x64/host and x64/bridge. Build instructions are in README.md.
 The package includes replacement shaders built from this revision. Vendor
 runtimes, game content, recordings and caches are excluded.
 
 ## ViceHook
 
-Parts of `crates/pengvin-loader/src/route/downtown.rs` follow ViceHook's
+Parts of `x64/loader/src/route/downtown.rs` follow ViceHook's
 script-thread election and vehicle spawn implementation
 (<https://github.com/0x000NULL/vicehook>, MIT). ViceHook's core is not
 shipped or redistributed by PengVIn: users supply their own core and
@@ -124,7 +124,7 @@ The menu also uses the story wallet inventory layout documented by
 
 ## VISE native catalog
 
-`crates/pengvin-loader/src/native_catalog.rs` is generated from VISE's
+`x64/loader/src/native_catalog.rs` is generated from VISE's
 `profiles/natives.1.0.2.1.json` at commit
 `f0e28445c64387e5fc266a31fc62cb4092ddb3ea`
 (<https://github.com/letilav0/VISE>, MIT), pinned by SHA-256
@@ -138,17 +138,17 @@ Regenerate and check with:
 curl -fsSL -o /tmp/natives.1.0.2.1.json \
   https://raw.githubusercontent.com/letilav0/VISE/f0e28445c64387e5fc266a31fc62cb4092ddb3ea/profiles/natives.1.0.2.1.json
 python3 scripts/gen-asi-natives.py /tmp/natives.1.0.2.1.json
-git diff --exit-code crates/pengvin-loader/src/native_catalog.rs
+git diff --exit-code x64/loader/src/native_catalog.rs
 ```
 
 ## Discord status
 
-`crates/pengvin-loader/src/presence/missions.tsv` lists story mission scripts and their names from
+`x64/loader/src/presence/missions.tsv` lists story mission scripts and their names from
 [VISE](https://github.com/letilav0/VISE)'s `plugins/vise-menu/src/mission_replay.hpp`
 (MIT License, Copyright (c) 2026 letilav0), and the script thread table layout follows VISE's
 `docs/re-deep/zones-pathfind-scripts-1.0.2.1.md`.
 
-`crates/pengvin-loader/src/presence/places.tsv` holds landmark positions and their districts from
+`x64/loader/src/presence/places.tsv` holds landmark positions and their districts from
 [Kerosene](https://github.com/ACDevkit/Kerosene)'s `data/locations.txt`
 (MIT License, Copyright (c) 2026 ACDevkit and the Kerosene contributors), reduced to position and district.
 Kerosene took the positions from the landmarks data by gtadb.org and contributors,
@@ -159,7 +159,7 @@ The status names the title through Discord's own entry for it (application 14451
 
 ## Vignette and depth of field
 
-`apps/pengvin/src/vignette.rs` follows `crates/larp-hle/src/screenfx.rs` of
+`apps/morfin/src/vignette.rs` follows `crates/larp-hle/src/screenfx.rs` of
 freaky-larp (<https://gitlab.com/freaky-larp-group/freaky-larp>, GPL-3.0-or-later,
 commits `cf2a9b1` by `DrinkYourKoolAid` and `52af8ad` by `gamingwithhomie`):
 the call that builds the title's post-processing settings, the time-of-day
@@ -168,13 +168,13 @@ around it, and the requested vignettes that are dropped and put back. The
 addresses and indices were read again in build 1.0.2.1 before use.
 
 The depth of field's code patch (`depth_of_field` in
-`crates/pengvin-game/src/hooks/table.rs`) follows research on build 1.0.2.1
+`x64/game/src/hooks/table.rs`) follows research on build 1.0.2.1
 shared by the `larp` community: the store of the mode in use that is left out
 so every reader of the mode treats depth of field as absent.
 
 ## Vesuvite and larp
 
-Parts of `crates/pengvin-vk/src/vk/ngx.rs` (NGX constants, `repr(C)` Vulkan
+Parts of `x64/vk/src/vk/ngx.rs` (NGX constants, `repr(C)` Vulkan
 resource layouts, and the Itanium C++ ABI `NVSDK_NGX_Parameter` vtable layout
 and call wrappers) are adapted from `UMCEKO/vesuvite`
 (<https://github.com/UMCEKO/vesuvite>, author `umceko`, `crates/larp-gpu-vk/src/upscale.rs`,
@@ -190,7 +190,7 @@ note that the driver answers the per-feature extension queries with
 No NVIDIA SDK header, library, or snippet is
 included in this repository.
 
-`crates/pengvin-game/src/pager.rs` and `pager/` (the allocator of streamed memory
+`x64/game/src/pager.rs` and `pager/` (the allocator of streamed memory
 that takes the title's pager's place) are adapted from `UMCEKO/vesuvite`
 `crates/larp-gpu/src/pager.rs` at `896443e`: the buddy allocator, the small
 pages, the budget counters and the release checks. The title's counters, the
@@ -198,7 +198,7 @@ system and the storage queue sit behind the `Counters` and `Host` traits, the
 map is read into plain sizes by the caller, and the counters, breach reports
 and tests are rewritten.
 
-`crates/pengvin-win32/src/winsock.rs` is adapted in part from the same
+`x64/win32/src/winsock.rs` is adapted in part from the same
 repository's `crates/larp-win32-linux/src/net_stub/winsock.rs` (revision
 `08f1e73`): Winsock calls carried by the host's sockets, the `SOL_SOCKET`
 option table, and `ioctlsocket`'s `FIONBIO`/`FIONREAD`. Modified for PengVIn
@@ -209,7 +209,7 @@ option table, and `ioctlsocket`'s `FIONBIO`/`FIONREAD`. Modified for PengVIn
 (loopback only, wildcard binds narrowed, names other than `localhost` and IP
 literals not found) where Vesuvite refuses non-loopback binds and connects.
 
-Parts of the native exception dispatch in `crates/pengvin-loader/src/seh/` are
+Parts of the native exception dispatch in `x64/loader/src/seh/` are
 adapted from the same repository at revision `08f1e73`
 (`crates/larp-loader/src/linux/seh/unwind.rs`, `capture.rs`, `dispatch.rs`
 and `crates/larp-loader/src/linux/signal.rs`): the step of
@@ -234,7 +234,7 @@ that are not the title's go to the handler installed before ours; the
 fallback frame walks (`bridge_non_pdata_frame`) are not ported.
 
 The model of streamed textures under handles in
-`crates/pengvin-gpu/src/d3d12x/streamed_textures.rs` and `streamed_textures/`
+`x64/gpu/src/d3d12x/streamed_textures.rs` and `streamed_textures/`
 (the handles' shape and generations, the kinds, a handle's changes and their
 completion in order, the read buffers' landed coverage and holds, and the queue
 of uploads, card copies and exchanges, with their tests) is adapted from the same
@@ -247,7 +247,7 @@ storage queue in it; the caller detiles a landed buffer and hands it back; a
 loaded handle is a kind of its own; the kept textures, the CPU readers' images
 and the lock timings are not carried.
 
-The hook table in `crates/pengvin-game/src/hooks/` (`Function`, `Load`, `Pieces`,
+The hook table in `x64/game/src/hooks/` (`Function`, `Load`, `Pieces`,
 `StreamedChunks`, `StreamPager`, `ReadbackCalls` and the retail build's offsets and
 byte strings for those groups) is adapted from the same repository at revision
 `08f1e73` (`crates/larp-game/src/hooks.rs`, `hooks/pieces.rs`, `hooks/writes.rs`,
@@ -258,7 +258,7 @@ before any hook is placed (`Hooks::verify`), a mismatch is an error naming the
 group and the entry, and a hash other than the retail build has no table;
 the D3D12 constant-alignment offsets are not carried.
 
-The hook table's `mips` group in `crates/pengvin-game/src/hooks/mips.rs` (`Mips`,
+The hook table's `mips` group in `x64/game/src/hooks/mips.rs` (`Mips`,
 `CallSite`, `ViewFill`, `ViewTexture`, `ViewLayout`, `MipsCalls`, `MipsGlobals` and
 the retail build's offsets and byte strings for streamed and loaded textures) is
 adapted from the same repository at revision `21bddfb`
@@ -269,7 +269,7 @@ groups by `Hooks::verify` before any hook is placed, where Vesuvite keeps a tabl
 of its own; the colour ramp's two call sites are byte strings of the group; the
 five fills that open with a RIP-relative test of their view list its displacement.
 
-The texture heap in `crates/pengvin-vk/src/vk/texture_heap.rs` and `texture_heap/`
+The texture heap in `x64/vk/src/vk/texture_heap.rs` and `texture_heap/`
 (blocks of 64 MiB that stay, the small textures of up to 128 KiB in blocks of
 their own, and a texture larger than a block given memory of its own) follows
 the design of the same repository at revision `21bddfb`
@@ -283,7 +283,7 @@ image's own creation (`VK_MESA_image_alignment_control` where the driver has
 it) and the heap honours whatever alignment the driver reports; the card
 budget's say over a new block is not carried.
 
-The host textures of streamed textures in `crates/pengvin-gpu/src/d3d12x/host_textures.rs`
+The host textures of streamed textures in `x64/gpu/src/d3d12x/host_textures.rs`
 and `host_textures/` (which levels of a change a landed read buffer holds whole, by
 their places in the console layout; the ops recorded ahead of a submission, the
 uploads first, a texture given its layout where an op first names it, then the
@@ -299,7 +299,7 @@ layout, with memory barriers between the uploads and the copies in place of stat
 transitions; the shows go to a seam rather than remaking descriptors.
 
 The descriptor seam of streamed textures in
-`crates/pengvin-gpu/src/d3d12x/descriptors/handle_views.rs` and `handle_views/` (what a placed
+`x64/gpu/src/d3d12x/descriptors/handle_views.rs` and `handle_views/` (what a placed
 view's record carries for a texture under a handle: the handle where the address was, the full
 description and the levels from the view's own most detailed level; a view's levels in its host
 texture's own, clamped to the first it holds; the slots showing a handle made again after its
@@ -315,7 +315,7 @@ a show repoints those slots at views of the new texture, the old views and textu
 the lists that can read them, in place of remaking host heap slots from their records; a show of
 a handle released is dropped by the registry's own entries, opened and closed with the handles.
 
-`crates/pengvin-hle/src/modules/audio/wasapi/spatial.rs` is adapted in part from
+`x64/hle/src/modules/audio/wasapi/spatial.rs` is adapted in part from
 the same repository at revision `08f1e73`
 (`crates/larp-win32-linux/src/audio_media/spatial_client.rs`, `spatial_stream.rs`
 and `audio_media.rs`): the static objects' positions answered by
@@ -333,8 +333,8 @@ objects have positions; each static object is folded into the output layout
 instead of a fixed stereo pan.
 
 The read-buffer destinations of DirectStorage requests in
-`crates/pengvin-hle/src/modules/dstorage/read_buffers.rs` and their use in
-`crates/pengvin-hle/src/modules/dstorage.rs` (where a request's address destination lies, asked at
+`x64/hle/src/modules/dstorage/read_buffers.rs` and their use in
+`x64/hle/src/modules/dstorage.rs` (where a request's address destination lies, asked at
 its enqueue and kept with the request; one inside a read buffer written there with nothing
 announced and told landed before the status entry after it, its hold dropped with a request
 dropped unrun; one refused failing with `E_INVALIDARG`) are adapted from the same repository at
@@ -347,17 +347,17 @@ asking; the hold names the memory written, and a request larger than it fails; t
 stream log's landing check and the page record are skipped for a read buffer; the staging budget
 is not given back early for one.
 
-`crates/pengvin-loader/src/detour.rs` (the native detour, #755 P162b) follows the design of `UMCEKO/vesuvite`'s `crates/larp-loader/src/detour.rs` (read at
+`x64/loader/src/detour.rs` (the native detour, #755 P162b) follows the design of `UMCEKO/vesuvite`'s `crates/larp-loader/src/detour.rs` (read at
 revision `5ea4ddc`): an `E9` jump over the function's first whole instructions to a relay and a
 copy of those instructions in a page near it, the displaced bytes named by the caller and compared
 with the image first, RIP-relative fields aimed again, and no write when anything is refused. Its
 module description is adapted from there. Modified for PengVIn (2026-12-08): the stub memory is
 PengVIn's `near` slabs instead of Vesuvite's near pages, the entry is written through
-`pengvin_linux::mem::patch` (which restores the page's earlier protections) instead of its
+`morfin_linux::mem::patch` (which restores the page's earlier protections) instead of its
 `mprotect` pair, and only `detour` is taken here (`replace` and `call_site` in `replace.rs`, below;
 not `near_data`, `patch` or `call_stub`).
 
-`crates/pengvin-loader/src/replace.rs` (title functions replaced whole and direct calls pointed
+`x64/loader/src/replace.rs` (title functions replaced whole and direct calls pointed
 elsewhere, for the pager and the streamed textures of #1260 NV05 and NV06) follows the design of
 `replace` and `call_site` in the same Vesuvite file (read at revision `21bddfb`): the entry's bytes
 named by the caller and compared with the image first, an `E9` jump at the entry with `int3` over
@@ -366,10 +366,10 @@ otherwise to a `jmp [rip+0]` relay near it, and nothing kept that runs the funct
 lines are copied. Modified for PengVIn (2026-12-08): a group is compared and its relays built
 before its first write and written all or none, the writes before a failed one put back (Vesuvite
 compares in its callers and panics on a later failure); the relays are PengVIn's `near` stubs; the
-writes go through `pengvin_linux::mem::patch`; and the ranges written are remembered, so a second
+writes go through `morfin_linux::mem::patch`; and the ranges written are remembered, so a second
 replacement of one is refused.
 
-`crates/pengvin-shader/src/spirv/rect_gs.rs` (the geometry stage that draws the console's rect
+`x64/shader/src/spirv/rect_gs.rs` (the geometry stage that draws the console's rect
 list as two triangles where the card has no rect lists, #755 U80j) follows the design of
 `UMCEKO/vesuvite`'s `crates/larp-shader/src/emit_spirv/lower_io/rect_list.rs` (read at revision
 `08f1e73`): the fourth vertex found by a select chain over the corners, `a + b - corner`, and the
@@ -380,9 +380,9 @@ from the first vertex instead of computing them, and keeps a triangle with no co
 (the second triangle empty); integer and non-`vec4` outputs and merged clip and cull rows, which
 our translator never writes, are not taken.
 
-The retail render-phase hook in `crates/pengvin-game/src/hooks/render_phases.rs`,
-`crates/pengvin-game/src/hooks/table.rs` (`render_phases`), and
-`crates/pengvin-loader/src/render_phases.rs` (`frame_render_phase_invoke` at RVA `0x43C_3890` with
+The retail render-phase hook in `x64/game/src/hooks/render_phases.rs`,
+`x64/game/src/hooks/table.rs` (`render_phases`), and
+`x64/loader/src/render_phases.rs` (`frame_render_phase_invoke` at RVA `0x43C_3890` with
 its 7-byte prologue, the 32-bit phase id at offset `0x1C`, the 49 phase labels, and the
 thread-local active-phase detour) is adapted from upstream `larpcity/larp` (formerly
 `gamingwithhomie/larp`, <https://github.com/larpcity/larp>, GPL-3.0-or-later,
@@ -398,7 +398,7 @@ explicit `InstallError::WrittenButUnprotected` error when page reprotection fail
 
 ## larp-villain
 
-`crates/pengvin-loader/src/first_person.rs` (first person as the View button's fourth step, by the
+`x64/loader/src/first_person.rs` (first person as the View button's fourth step, by the
 title's own toggle, with its tests) is adapted from larp-villain
 (<https://github.com/Villain-GH/larp-villain>, author `villain`,
 `crates/larp-loader/src/first_person.rs` at revision `48d3a71`), licensed under GPL-3.0-or-later,
@@ -411,7 +411,7 @@ here: its list filled in first person too, and first person an entry of the list
 
 ## FAudio
 
-`crates/pengvin-hle/src/modules/audio/xaudio2/matrix.rs` is the default
+`x64/hle/src/modules/audio/xaudio2/matrix.rs` is the default
 output matrix table of FAudio's `src/matrix_defaults.inl`
 (<https://github.com/FNA-XNA/FAudio>, zlib), which FAudio dumped from
 Windows XAudio2 2.9. The values are carried as Rust `f32` literals, the
@@ -439,13 +439,13 @@ misrepresented as being the original software.
 
 ## Splash picture
 
-`splash.svg` is the project's own logo, and `logo-light.svg` (the README's on a
+`splash.svg` was the original upstream logo, and `logo-light.svg` (the README's on a
 light page) is the same with dark lettering. The earlier `splash.png` and `logo.jpg`
 are in the history (`logo.jpg` added in `6e9162f1`).
 
 ## Cal Sans
 
-`crates/pengvin-gpu/src/splash_font.rs` holds a few glyphs of Cal Sans SemiBold
+`x64/gpu/src/splash_font.rs` holds a few glyphs of Cal Sans SemiBold
 rasterised as 8-bit coverage bitmaps (source:
 <https://github.com/google/fonts/tree/main/ofl/calsans>, SIL OFL 1.1).
 
@@ -541,10 +541,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 The performance HUD comes from the native Linux build of the title by Hufflez:
 
-- `crates/pengvin-vk/src/hud/font.bin` is that build's
+- `x64/vk/src/hud/font.bin` is that build's
   `native/host/gfx/perf_hud_font.bin`, unchanged, and so is the Cheat Menu's
   copy, `mods/cheat-menu/src/font.bin`;
-- the layout, palette and statistics in `crates/pengvin-vk/src/hud/` are a
+- the layout, palette and statistics in `x64/vk/src/hud/` are a
   Rust port of its `native/host/gfx/perf_hud*` sources.
 
 Hufflez shared the source on 2026-12-09 on the project's Discord server, as the
@@ -557,7 +557,7 @@ for Hufflez's own code.
 ## Bounded loads (Hufflez's translator)
 
 The straight-line shape of bounded title loads in
-`crates/pengvin-shader/src/spirv/{salu,mem,addresses}.rs` (read every dword at an
+`x64/shader/src/spirv/{salu,mem,addresses}.rs` (read every dword at an
 address that cannot fault, then select what is in range) follows the
 translator in the same archives (`spv_mem_impl.h`, `load_guarded_u32`;
 `spv_mem_io.cpp`, `buf_load_partial_n`; `spv_mem_format.cpp`). No code
@@ -567,28 +567,28 @@ is copied. Used with Hufflez's permission.
 
 From the same archives, with the title's bytes, globals and parser tables found there (no code copied):
 
-- `crates/pengvin-loader/src/console_preset.rs` takes the preset key and its site from
+- `x64/loader/src/console_preset.rs` takes the preset key and its site from
   `patches/graphics.preset-select.toml`;
-- the PS5 Pro pool 2 (3,840 MiB) and transient (896 MiB) sizes in `crates/pengvin-loader/src/pool_sizes.rs`
+- the PS5 Pro pool 2 (3,840 MiB) and transient (896 MiB) sizes in `x64/loader/src/pool_sizes.rs`
   follow its `graphics.gpu_heap` (demand_slot2) and RT pool sizes, and the transient page array's length its
   `graphics.dlss-rt-pool-readers`;
-- the member names and setting titles in `crates/pengvin-loader/src/graphics_settings.rs` come from its
+- the member names and setting titles in `x64/loader/src/graphics_settings.rs` come from its
   `hashes/pkg-harvested.txt` and `host/app/src/graphics_menu_text.inc`, and the way of writing them over the
   deserialized preset from its `host/app/src/preset_overrides.{h,cpp}`; the member slots were read from the
   title's own parser tables.
 
 ## RT local light shadows (Hufflez's Linux build)
 
-From the same archives: the hook sites and globals in `crates/pengvin-loader/src/rt_local_shadows.rs`
+From the same archives: the hook sites and globals in `x64/loader/src/rt_local_shadows.rs`
 (graphics.rt-local-shadows-unpack / -bind / -resolve), the unpack and composite in
-`crates/pengvin-gpu/src/rt_shadow_unpack.rs` and `crates/pengvin-gpu/src/rt_shadow_composite/` (ports of its
+`x64/gpu/src/rt_shadow_unpack.rs` and `x64/gpu/src/rt_shadow_composite/` (ports of its
 `rt_local_shadow_unpack.comp`, `rt_local_shadow_tile_scan.comp` and `rt_local_shadow_resolve.comp`), and the
-denoisers' missing 1/9 in `crates/pengvin-gpu/src/d3d12x/rt_shadow_denoise.rs` (its
+denoisers' missing 1/9 in `x64/gpu/src/d3d12x/rt_shadow_denoise.rs` (its
 `patch_rt_local_shadow_denoise_div9_spirv`, applied here to the console code instead).
 
 ## Inter
 
-`crates/pengvin-vk/src/hud/font.bin` and its copy `mods/cheat-menu/src/font.bin` hold glyphs of Inter rasterised as 8-bit
+`x64/vk/src/hud/font.bin` and its copy `mods/cheat-menu/src/font.bin` hold glyphs of Inter rasterised as 8-bit
 coverage atlases (source: <https://github.com/rsms/inter>, SIL OFL 1.1).
 The license text is the SIL Open Font License 1.1 reproduced above under
 "Cal Sans"; it applies to these glyphs with this copyright notice:
@@ -599,21 +599,21 @@ Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
 
 `pengvin gui` embeds the Inter typeface (<https://github.com/rsms/inter>, release 4.1) and JetBrains Mono
 (<https://github.com/JetBrains/JetBrainsMono>, release 2.304), both under the SIL Open Font License 1.1. Their
-licence texts are next to the fonts, in `crates/pengvin-gui/assets/fonts/inter/OFL.txt` and
-`crates/pengvin-gui/assets/fonts/jetbrains-mono/OFL.txt`.
-`pengvin-win32` reuses `crates/pengvin-gui/assets/fonts/inter/Inter-SemiBold.ttf` and
-`crates/pengvin-gui/assets/fonts/jetbrains-mono/JetBrainsMono-Regular.ttf` for its
+licence texts are next to the fonts, in `ast/fonts/inter/OFL.txt` and
+`ast/fonts/jetbrains-mono/OFL.txt`.
+`morfin-win32` reuses `ast/fonts/inter/Inter-SemiBold.ttf` and
+`ast/fonts/jetbrains-mono/JetBrainsMono-Regular.ttf` for its
 DirectWrite slice.
 
 ## SDL game controller mappings
 
 `config/gamecontrollerdb.txt` is the Linux lines of the community SDL game controller database
 (<https://github.com/mdqinc/SDL_GameControllerDB>, `gamecontrollerdb.txt`, zlib), read by
-`crates/pengvin-hle/src/modules/gameinput/sdl_map.rs` for pads on hid-generic. Its licence is at the head of the file.
+`x64/hle/src/modules/gameinput/sdl_map.rs` for pads on hid-generic. Its licence is at the head of the file.
 
 Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
 
-`crates/pengvin-hle/src/modules/gameinput/sdl_map.rs` also carries the vendor and product ids SDL's controller list
+`x64/hle/src/modules/gameinput/sdl_map.rs` also carries the vendor and product ids SDL's controller list
 (`src/joystick/controller_list.h`, <https://github.com/libsdl-org/SDL>, zlib) types as PlayStation controllers, for
 those pads' prompts; its numbering of a Linux pad's buttons, hats and axes follows SDL's
 `src/joystick/linux/SDL_sysjoystick.c`.
@@ -634,7 +634,7 @@ project as well. Personal-radio selection, portable power and volume are adapted
 from SardineCat's LARP-SpotifyRadio v1.2.0-alpha.18, commit
 `c94d4b6fcbe603bfa12edc2f04ced49cbbb7c095`; the attribution remains in `shared/PersonalRadio.h`.
 
-`vendor/pengvin-mod/src/` preserves the four legacy SDK files from PengVIn commit
+`vendor/morfin-mod/src/` preserves the four legacy SDK files from PengVIn commit
 `4ed43c452ed2ca686fdfc320ee54261291de18fc` (branch `feat/mod-hle-gpu-wiring`),
 GPL-3.0-or-later. Verify them with `sha256sum -c SHA256SUMS` in that directory's
 parent. Only its Cargo package name was changed to `spotify-radio-legacy-sdk`
@@ -650,6 +650,6 @@ from VISE (<https://github.com/letilav0/VISE>, MIT license).
 
 ## Fluxer
 
-`crates/pengvin-gui/assets/fluxer-logo.svg` is the Fluxer color logo from Fluxer
+`x64/gui/assets/fluxer-logo.svg` is the Fluxer color logo from Fluxer
 (<https://github.com/fluxerapp/fluxer>, `fluxer_app/src/media/images/fluxer-logo-color.svg`,
 CC-BY-SA-4.0, copyright Fluxer Platform AB).

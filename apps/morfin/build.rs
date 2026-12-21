@@ -4,7 +4,7 @@ fn main() {
     if env::var("TARGET").as_deref() != Ok("x86_64-pc-windows-msvc") {
         return;
     }
-    println!("cargo:rerun-if-changed=../../assets/morfin.ico");
+    println!("cargo:rerun-if-changed=../../ast/morfin.ico");
     println!("cargo:rerun-if-env-changed=WindowsSdkDir");
     println!("cargo:rerun-if-env-changed=RC");
     let sdk = env::var_os("WindowsSdkDir").map(PathBuf::from).or_else(|| {
@@ -24,7 +24,7 @@ fn main() {
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let resource = out.join("morfin.res");
     let script = out.join("morfin.rc");
-    fs::write(&script, "1 ICON \"../../assets/morfin.ico\"\n").expect("write icon resource");
+    fs::write(&script, "1 ICON \"../../ast/morfin.ico\"\n").expect("write icon resource");
     match Command::new(compiler)
         .arg("/nologo")
         .arg("/fo")

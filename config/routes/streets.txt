@@ -1,4 +1,4 @@
-# Camera flight route (format read by crates/pengvin-loader/src/route/flight.rs),
+# Camera flight route (format read by x64/loader/src/route/flight.rs),
 # at street level: name x y z heading pitch seconds, an area's first line's seconds a hold there, then a pose every
 # 0.25 s. The camera 3.5 m above the road (its height averaged over 15 m either way), on the lane's
 # line averaged twice over 4.5 m either way and kept within 1.5 m of the lane, looking at where it is 1.25 s later

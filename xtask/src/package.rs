@@ -7,20 +7,21 @@ const DATA: &[&str] = &[
     "THIRD-PARTY.md",
     "README.md",
     "KEYBINDS.txt",
-    "assets/morfin.png",
+    "ast/morfin.png",
+    "ast/launcher.png",
     "config.example.toml",
     "config/key-binds.trq.txt",
     "config/bindings-trq.ini",
-    "subtitles/native/01_ui_prompts.tsv",
-    "subtitles/native/02_gameplay_messages.tsv",
-    "subtitles/native/03_world_articles.tsv",
-    "subtitles/native/04_missions_gameplay.tsv",
-    "subtitles/native/05_world_items_social.tsv",
-    "subtitles/native/06_story_subtitles.tsv",
-    "subtitles/native/07_ped_dialogue.tsv",
-    "subtitles/native/08_local_prompts.tsv",
-    "subtitles/native/tr_yama.ini",
-    "subtitles/native/LICENSE",
+    "x64/game/text/tr/01_ui_prompts.tsv",
+    "x64/game/text/tr/02_gameplay_messages.tsv",
+    "x64/game/text/tr/03_world_articles.tsv",
+    "x64/game/text/tr/04_missions_gameplay.tsv",
+    "x64/game/text/tr/05_world_items_social.tsv",
+    "x64/game/text/tr/06_story_subtitles.tsv",
+    "x64/game/text/tr/07_ped_dialogue.tsv",
+    "x64/game/text/tr/08_local_prompts.tsv",
+    "x64/game/text/tr/tr_yama.ini",
+    "x64/game/text/tr/LICENSE",
 ];
 fn shader(name: &str) -> bool {
     let Some((key, suffix)) = name.split_once('.') else {
@@ -50,7 +51,7 @@ fn copy(source: &Path, path: &Path) -> Result<()> {
     Ok(())
 }
 pub fn stage(target: &Path, host: &Path, dest: &Path) -> Result<()> {
-    let dir = PathBuf::from("windows/host/target/shader-replace");
+    let dir = PathBuf::from("x64/host/target/shader-replace");
     let dir = if dir.is_dir() {
         dir
     } else {
@@ -58,7 +59,12 @@ pub fn stage(target: &Path, host: &Path, dest: &Path) -> Result<()> {
     };
     let mut files: Vec<(PathBuf, PathBuf)> = DATA
         .iter()
-        .map(|p| (PathBuf::from(p), PathBuf::from(p)))
+        .map(|p| {
+            (
+                PathBuf::from(p),
+                PathBuf::from(p.replace("x64/game/text/tr/", "game/tr/")),
+            )
+        })
         .collect();
     files.extend([
         (target.join("release/morfin.exe"), "Morfin.exe".into()),
@@ -67,20 +73,17 @@ pub fn stage(target: &Path, host: &Path, dest: &Path) -> Result<()> {
             host.join("release/morfin_host.exe"),
             "MorfinHost.exe".into(),
         ),
+        ("x64/host/LICENSE".into(), "licenses/Vodka-LICENSE".into()),
         (
-            "windows/host/LICENSE".into(),
-            "licenses/Vodka-LICENSE".into(),
-        ),
-        (
-            "crates/pengvin-gui/assets/fonts/inter/OFL.txt".into(),
+            "ast/fonts/inter/OFL.txt".into(),
             "licenses/Inter-OFL.txt".into(),
         ),
         (
-            "assets/fonts/archivo-tr/OFL.txt".into(),
+            "ast/fonts/archivo-tr/OFL.txt".into(),
             "licenses/Archivo-OFL.txt".into(),
         ),
         (
-            "assets/fonts/unispace/NOTICE.txt".into(),
+            "ast/fonts/unispace/NOTICE.txt".into(),
             "licenses/Unispace-NOTICE.txt".into(),
         ),
     ]);

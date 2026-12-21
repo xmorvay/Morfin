@@ -8,5 +8,5 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: cargo test --locked -p morfin -p pengvin-vk -p xtask
+      - run: cargo test --locked -p morfin -p morfin-text -p morfin-vk -p xtask
       - run: cargo xtask build

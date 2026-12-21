@@ -1,0 +1,44 @@
+[package]
+name = "morfin-vk"
+description = "The host side of the card: Vulkan, title memory on the card, presentation, frame pacing and the HUD."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp"] }
+morfin-probe.workspace = true
+tracing.workspace = true
+morfin-shader.workspace = true
+
+[target.'cfg(not(windows))'.dependencies]
+sha2.workspace = true
+serde.workspace = true
+smallvec.workspace = true
+zlib-rs.workspace = true
+blake3.workspace = true
+libc.workspace = true
+morfin-heart.workspace = true
+morfin-formats.workspace = true
+morfin-linux.workspace = true
+morfin-loader.workspace = true
+morfin-win32.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+ab_glyph.workspace = true
+windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D12", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Security", "Win32_System_Threading"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi"] }
+
+[dev-dependencies]
+libdeflater.workspace = true
+libc.workspace = true
+morfin-pe.workspace = true
+tempfile.workspace = true
+
+[features]
+diagnostics = ["morfin-linux/diagnostics"]
+
+[lints]
+workspace = true

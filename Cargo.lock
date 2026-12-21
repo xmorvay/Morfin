@@ -624,19 +624,188 @@ dependencies = [
  "ab_glyph",
  "anyhow",
  "image",
- "morfin-subtitles",
- "pengvin-core",
- "pengvin-loader",
- "pengvin-shader",
- "pengvin-vk",
+ "morfin-heart",
+ "morfin-loader",
+ "morfin-shader",
+ "morfin-text",
+ "morfin-vk",
+ "resvg",
  "tempfile",
  "toml",
  "toml_edit",
+ "windows",
 ]
 
 [[package]]
-name = "morfin-subtitles"
-version = "0.3.0"
+name = "morfin-formats"
+version = "0.9.0"
+dependencies = [
+ "fast-bcpack",
+]
+
+[[package]]
+name = "morfin-game"
+version = "0.9.0"
+dependencies = [
+ "blake3",
+ "morfin-heart",
+ "morfin-pe",
+ "rico",
+]
+
+[[package]]
+name = "morfin-gpu"
+version = "0.9.0"
+dependencies = [
+ "blake3",
+ "iced-x86",
+ "image",
+ "libc",
+ "libdeflater",
+ "morfin-formats",
+ "morfin-heart",
+ "morfin-linux",
+ "morfin-loader",
+ "morfin-pe",
+ "morfin-probe",
+ "morfin-shader",
+ "morfin-vk",
+ "morfin-win32",
+ "resvg",
+ "rusqlite",
+ "serde",
+ "sha2",
+ "smallvec",
+ "tempfile",
+ "tracing",
+ "zlib-rs",
+ "zstd",
+]
+
+[[package]]
+name = "morfin-heart"
+version = "0.9.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "toml",
+ "toml_edit",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "morfin-linux"
+version = "0.9.0"
+dependencies = [
+ "gimli",
+ "libc",
+ "morfin-probe",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
+name = "morfin-loader"
+version = "0.9.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "libc",
+ "libloading",
+ "memchr",
+ "morfin-game",
+ "morfin-heart",
+ "morfin-linux",
+ "morfin-mod",
+ "morfin-pe",
+ "morfin-probe",
+ "morfin-win32",
+ "object",
+ "rico",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "toml",
+ "tracing",
+]
+
+[[package]]
+name = "morfin-mod"
+version = "0.9.0"
+
+[[package]]
+name = "morfin-pe"
+version = "0.9.0"
+dependencies = [
+ "object",
+ "thiserror",
+]
+
+[[package]]
+name = "morfin-probe"
+version = "0.9.0"
+
+[[package]]
+name = "morfin-shader"
+version = "0.9.0"
+dependencies = [
+ "morfin-heart",
+ "proc-macro2",
+ "sha2",
+ "smallvec",
+ "thiserror",
+ "zlib-rs",
+]
+
+[[package]]
+name = "morfin-text"
+version = "0.9.0"
+
+[[package]]
+name = "morfin-vk"
+version = "0.9.0"
+dependencies = [
+ "ab_glyph",
+ "blake3",
+ "image",
+ "libc",
+ "libdeflater",
+ "morfin-formats",
+ "morfin-heart",
+ "morfin-linux",
+ "morfin-loader",
+ "morfin-pe",
+ "morfin-probe",
+ "morfin-shader",
+ "morfin-win32",
+ "serde",
+ "sha2",
+ "smallvec",
+ "tempfile",
+ "tracing",
+ "windows",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "morfin-win32"
+version = "0.9.0"
+dependencies = [
+ "ab_glyph",
+ "image",
+ "libc",
+ "morfin-heart",
+ "morfin-linux",
+ "morfin-probe",
+ "serde",
+ "tempfile",
+ "tracing",
+]
 
 [[package]]
 name = "moxcms"
@@ -694,173 +863,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "36820e9051aca1014ddc75770aab4d68bc1e9e632f0f5627c4086bc216fb583b"
 dependencies = [
  "ttf-parser",
-]
-
-[[package]]
-name = "pengvin-core"
-version = "0.3.0"
-dependencies = [
- "serde",
- "serde_json",
- "tempfile",
- "thiserror",
- "toml",
- "toml_edit",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "pengvin-formats"
-version = "0.3.0"
-dependencies = [
- "fast-bcpack",
-]
-
-[[package]]
-name = "pengvin-game"
-version = "0.3.0"
-dependencies = [
- "blake3",
- "pengvin-core",
- "pengvin-pe",
- "rico",
-]
-
-[[package]]
-name = "pengvin-gpu"
-version = "0.3.0"
-dependencies = [
- "blake3",
- "iced-x86",
- "image",
- "libc",
- "libdeflater",
- "pengvin-core",
- "pengvin-formats",
- "pengvin-linux",
- "pengvin-loader",
- "pengvin-pe",
- "pengvin-probe",
- "pengvin-shader",
- "pengvin-vk",
- "pengvin-win32",
- "resvg",
- "rusqlite",
- "serde",
- "sha2",
- "smallvec",
- "tempfile",
- "tracing",
- "zlib-rs",
- "zstd",
-]
-
-[[package]]
-name = "pengvin-linux"
-version = "0.3.0"
-dependencies = [
- "gimli",
- "libc",
- "pengvin-probe",
- "tempfile",
- "tracing",
-]
-
-[[package]]
-name = "pengvin-loader"
-version = "0.3.0"
-dependencies = [
- "anyhow",
- "blake3",
- "libc",
- "libloading",
- "memchr",
- "object",
- "pengvin-core",
- "pengvin-game",
- "pengvin-linux",
- "pengvin-mod",
- "pengvin-pe",
- "pengvin-probe",
- "pengvin-win32",
- "rico",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror",
- "toml",
- "tracing",
-]
-
-[[package]]
-name = "pengvin-mod"
-version = "0.3.0"
-
-[[package]]
-name = "pengvin-pe"
-version = "0.3.0"
-dependencies = [
- "object",
- "thiserror",
-]
-
-[[package]]
-name = "pengvin-probe"
-version = "0.3.0"
-
-[[package]]
-name = "pengvin-shader"
-version = "0.3.0"
-dependencies = [
- "pengvin-core",
- "proc-macro2",
- "sha2",
- "smallvec",
- "thiserror",
- "zlib-rs",
-]
-
-[[package]]
-name = "pengvin-vk"
-version = "0.3.0"
-dependencies = [
- "ab_glyph",
- "blake3",
- "image",
- "libc",
- "libdeflater",
- "pengvin-core",
- "pengvin-formats",
- "pengvin-linux",
- "pengvin-loader",
- "pengvin-pe",
- "pengvin-probe",
- "pengvin-shader",
- "pengvin-win32",
- "serde",
- "sha2",
- "smallvec",
- "tempfile",
- "tracing",
- "windows",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
-name = "pengvin-win32"
-version = "0.3.0"
-dependencies = [
- "ab_glyph",
- "image",
- "libc",
- "pengvin-core",
- "pengvin-linux",
- "pengvin-probe",
- "serde",
- "tempfile",
- "tracing",
 ]
 
 [[package]]
@@ -965,12 +967,12 @@ dependencies = [
 
 [[package]]
 name = "rico"
-version = "0.3.0"
+version = "0.9.0"
 dependencies = [
- "pengvin-core",
- "pengvin-linux",
- "pengvin-probe",
- "pengvin-win32",
+ "morfin-heart",
+ "morfin-linux",
+ "morfin-probe",
+ "morfin-win32",
  "serde",
  "thiserror",
  "tracing",
