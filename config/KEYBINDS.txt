@@ -1,8 +1,7 @@
 Morfin • Türkçe Q (varsayılan)
 
-Başlatıcıda Input > Key bindings üzerinden Türkçe Q veya RICO seçebilirsin.
-config.toml içinde [input] bölümüne key_binds = "tr-q" ya da key_binds = "built-in" yazabilirsin.
-Remap ile yapılan değişiklikler ayrı bir dosyaya kaydedilir. Oyunu yeniden başlatınca etkinleşir.
+Settings > Keyboard menüsünden Turkish Q veya Default (RICO) seçebilirsin.
+config.toml dosyasında [input] altındaki key_binds için "tr-q" veya "built-in" kullan.
 
   WASD              Hareket / araç kullanma
   Fare, I J K L     Kamera (I, Türkçe Q klavyedeki ı tuşudur)

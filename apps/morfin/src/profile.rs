@@ -253,7 +253,7 @@ mod tests {
     fn example_matches_launcher_and_respects_ray_tracing() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let file = dir.path().join("config.toml");
-        fs::write(&file, include_str!("../../../config.example.toml"))?;
+        fs::write(&file, include_str!("../../../config/config.example.toml"))?;
         let mut p = Profile::load(file)?;
         for row in ROWS {
             assert_eq!(p.value(row.key), Some(row.values[0]));
