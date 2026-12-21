@@ -2,6 +2,8 @@
 #[cfg(windows)]
 mod bindings;
 #[cfg(windows)]
+mod console;
+#[cfg(windows)]
 mod launch;
 #[cfg(windows)]
 mod library;

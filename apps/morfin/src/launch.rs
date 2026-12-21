@@ -106,7 +106,7 @@ pub fn run(folder: &Path, play: bool, compose: bool, world: Option<&str>) -> Res
             cmd.env("LARP_MNK_BINDINGS", dst);
         }
     }
-    let status = cmd.status().context("MorfinHost.exe başlatılamadı")?;
+    let status = crate::console::run(&mut cmd).context("MorfinHost.exe başlatılamadı")?;
     ensure!(status.success(), "Windows D3D12 oturumu {status}");
     Ok(())
 }

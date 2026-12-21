@@ -2,53 +2,64 @@
   <img src="ast/morfin.png" width="150" alt="Morfin">
 </p>
 <p align="center">
-  <a href="https://github.com/xmorvay/Morfin/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/xmorvay/Morfin?label=Version&amp;style=flat-square&amp;color=bd1022&amp;labelColor=343438"></a>
-  <a href="https://github.com/xmorvay/Morfin/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/xmorvay/Morfin?label=Stars&amp;style=flat-square&amp;color=bd1022&amp;labelColor=343438"></a>
-  <a href="https://github.com/xmorvay/Morfin/releases/tag/v0.9.0"><img alt="Morfin.exe in the launcher package, 9.55 MiB" src="https://img.shields.io/badge/Morfin.exe-9.55%20MiB-bd1022?style=flat-square&amp;labelColor=343438"></a>
-  <a href="https://github.com/xmorvay/Morfin/search?l=rust"><img alt="Rust 48.3% of code on GitHub" src="https://img.shields.io/badge/Rust-48.3%25-bd1022?style=flat-square&amp;labelColor=343438"></a>
+  <a href="https://github.com/xmorvay/Morfin/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/xmorvay/Morfin?label=Version&amp;style=flat-square&amp;color=7851ac&amp;labelColor=2d2145"></a>
+  <a href="https://github.com/xmorvay/Morfin/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/xmorvay/Morfin?label=Stars&amp;style=flat-square&amp;color=7851ac&amp;labelColor=2d2145"></a>
+  <a href="https://github.com/xmorvay/Morfin/releases/tag/v0.9.0"><img alt="Morfin.exe in the launcher package, 9.64 MiB" src="https://img.shields.io/badge/Morfin.exe-9.64%20MiB-7851ac?style=flat-square&amp;labelColor=2d2145"></a>
+  <a href="https://github.com/xmorvay/Morfin/search?l=rust"><img alt="Rust 48.3% of code on GitHub" src="https://img.shields.io/badge/Rust-48.3%25-7851ac?style=flat-square&amp;labelColor=2d2145"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/morfin-v0.9.0-windows-x64-LAUNCHER-r3.zip"><strong>Download for Windows x64</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64.zip"><strong>Download for Windows x64</strong></a> &nbsp;·&nbsp;
   <a href="#build-from-source">Build from source</a> &nbsp;·&nbsp;
   <a href="config/KEYBINDS.txt">Key bindings</a>
 </p>
 
 ![Morfin launcher](ast/launcher.png)
 
-Morfin runs Grand Theft Auto VI on Windows x64. You'll need your own copy of build `1.0.2.1`.
+Morfin runs Grand Theft Auto VI on Windows x64. You’ll need your own copy of game build `1.0.2.1`.
 
-## First launch
+## Getting started
 
-1. Extract the `Morfin` folder and run `MorfinSetup.exe` once.
+1. Extract the `Morfin` folder and run `MorfinSetup.exe` to install the required libraries.
 2. Open `Morfin.exe` and click **Play**.
-3. Select the folder containing `MicrosoftGame.config`. Morfin remembers it for next time.
+3. Select the folder that contains `MicrosoftGame.config`. Morfin remembers it the next time you play.
 
-Resize the launcher by dragging its edges. Click the fullscreen icon next to the gear or press <kbd>F11</kbd> or <kbd>Alt</kbd> + <kbd>Enter</kbd> to toggle fullscreen. The launcher follows the Windows animation setting.
+Use the gear in the upper right to open Settings. You can resize the launcher by dragging its edges.
 
-Click the gear to change the [game folder or renderer](ast/settings.png). The other three tabs save changes as you make them.
+| Settings | Options |
+| --- | --- |
+| [General](ast/settings.png) | Game folder and renderer |
+| [Graphics](ast/graphics.png) | Upscaling, sharpness, and frame generation |
+| [Display](ast/display.png) | Window mode, frame rate, HDR10, motion blur, and first-person camera |
+| [Controls](ast/controls.png) | Aim sensitivity, sprint, driving, and weapon switching |
 
-- [Graphics](ast/graphics.png) covers upscaling, sharpness, frame generation, and NVIDIA Reflex.
-- [Display](ast/display.png) sets window mode, frame rate, sync interval, HDR, motion blur, and the first-person camera.
-- [Controls](ast/controls.png) adjusts mouse sensitivity, sprint, keyboard driving, and weapon switching for the TR-Q profile.
-
-While playing, press <kbd>Esc</kbd> and choose **Morfin** for in-game settings. <kbd>F9</kbd> cycles the performance display.
+In game, press <kbd>Esc</kbd> and select **Morfin** to adjust settings. Press <kbd>F9</kbd> to cycle through the performance overlays.
 
 ## Renderer
 
-**Vulkan** is the default. It handles selected passes and final composition while DirectX 12 still draws most of the world. Choose **DirectX 12** to run without Vulkan.
+**Vulkan** handles selected rendering passes and final SDR composition by default. DirectX 12 still draws most of the world. For a DirectX 12 session without Vulkan, choose **DirectX 12** under **General**.
 
-To select a renderer for one session, run either command from the Morfin folder.
+You can also select a renderer from PowerShell. Include the game folder to skip the launcher.
 
 ```powershell
 .\Morfin.exe --vulkan
 .\Morfin.exe --dx12
+.\Morfin.exe --dx12 "D:\Games\GTA VI"
 ```
 
-Pass a game folder to launch directly, for example `.\Morfin.exe --dx12 "D:\Games\GTA VI"`.
+## Files and logs
+
+Morfin stores saves, cached shaders, and your game folder preference in `%LOCALAPPDATA%\Morfin\Windows`. For manual overrides, copy [config.example.toml](config/config.example.toml) to `config.toml` next to `Morfin.exe`.
+
+The console shows a short startup log. To see full paths, memory addresses, and import counts, run the following in a new PowerShell window.
+
+```powershell
+$env:MORFIN_VERBOSE = '1'
+.\Morfin.exe
+```
 
 ## Build from source
 
-Install rustup, the Visual Studio C++ build tools, and a Windows SDK with the x64 DirectX Shader Compiler (`dxc.exe`). The repository pins the Rust toolchain.
+Install rustup, the Visual Studio C++ Build Tools, and a Windows SDK that includes the x64 DirectX Shader Compiler (`dxc.exe`). The repository pins the Rust toolchain.
 
 ```powershell
 git clone https://github.com/xmorvay/Morfin.git
@@ -58,26 +69,16 @@ cargo xtask runtimes
 .\dist\Morfin\Morfin.exe
 ```
 
-`cargo xtask build` creates `dist\Morfin`. The runtime installer downloads the required libraries and checks their SHA-256 hashes. If you keep multiple builds, specify a fresh folder with `--destination` on both commands.
-
-## Files and controls
-
-| Location | Contents |
-| --- | --- |
-| `%LOCALAPPDATA%\Morfin\Windows` | Saves, cache, and the last game folder you selected |
-| `config\KEYBINDS.txt` | [Keyboard and mouse controls](config/KEYBINDS.txt) |
-| `config\config.example.toml` | [Optional overrides](config/config.example.toml). Copy to `config.toml` next to `Morfin.exe` to use them. |
+The build goes into `dist\Morfin`. The `runtimes` command downloads the required libraries and verifies their SHA-256 hashes. To use another output folder, pass `--destination` to both commands.
 
 <details>
-<summary><strong>Build and GPU checks</strong></summary>
+<summary>Tests and GPU checks</summary>
 
 ```powershell
 cargo test --locked -p morfin -p morfin-vk -p morfin-text -p xtask
 .\dist\Morfin\Morfin.exe --check
 .\dist\Morfin\Morfin.exe --check-compose
 ```
-
-The launcher and pause menu live in [apps/morfin](apps/morfin). [x64/host](x64/host) runs the Windows backend. [x64/bridge](x64/bridge) shares graphics resources with [x64/vk](x64/vk). Shader translation lives in [x64/shader](x64/shader).
 
 </details>
 

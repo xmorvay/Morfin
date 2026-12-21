@@ -622,6 +622,7 @@ name = "morfin"
 version = "0.9.0"
 dependencies = [
  "ab_glyph",
+ "anstream",
  "anyhow",
  "image",
  "morfin-heart",

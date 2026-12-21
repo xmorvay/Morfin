@@ -18,7 +18,6 @@ const INK: Color = [34, 17, 60];
 pub enum Action {
     Browse,
     Play,
-    Fullscreen,
     Toggle,
     Vulkan,
     Dx12,
@@ -38,7 +37,6 @@ impl Box2 {
         self.distance(x, y) <= 0.
     }
 }
-const EXPAND: Box2 = Box2(703, 25, 48, 48, 24);
 const GEAR: Box2 = Box2(763, 25, 48, 48, 24);
 const DOCK: Box2 = Box2(26, 356, 788, 98, 31);
 const FOLDER: Box2 = Box2(46, 379, 52, 52, 18);
@@ -87,9 +85,7 @@ pub fn hit(x: i32, y: i32, settings: Option<Tab>) -> Option<Action> {
         }
         return None;
     }
-    if EXPAND.contains(x, y) {
-        Some(Action::Fullscreen)
-    } else if GEAR.contains(x, y) {
+    if GEAR.contains(x, y) {
         Some(Action::Toggle)
     } else if PLAY.contains(x, y) {
         Some(Action::Play)
@@ -171,7 +167,7 @@ impl Layout {
             return logical(Anchor::Center);
         }
         logical(Anchor::Right)
-            .filter(|a| matches!(a, Action::Fullscreen | Action::Toggle))
+            .filter(|a| matches!(a, Action::Toggle))
             .or_else(|| {
                 logical(Anchor::Bottom).filter(|a| matches!(a, Action::Browse | Action::Play))
             })
@@ -275,7 +271,6 @@ pub struct View {
     dock: Vec<u8>,
     anchor: Anchor,
     pub layout: Layout,
-    pub fullscreen: bool,
     pub pressed: Option<Action>,
     pub settings: Option<Tab>,
     pub options: Options,
@@ -304,7 +299,6 @@ impl View {
             anchor: Anchor::Center,
             sheet: Vec::new(),
             dock: Vec::new(),
-            fullscreen: false,
             pressed: None,
             artwork,
             blur,
@@ -323,7 +317,6 @@ impl View {
         next.options = std::mem::take(&mut self.options);
         next.settings = self.settings;
         next.focus = self.focus;
-        next.fullscreen = self.fullscreen;
         *self = next;
     }
     fn panel(&mut self, area: Box2, surface: Surface, hot: bool) {
@@ -467,8 +460,6 @@ impl View {
         let (x, y) = self.layout.point(self.anchor, x, y);
         let size = self.layout.px(size as i32).max(1) as u32;
         let path = match name {
-            "expand" => r#"<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>"#,
-            "restore" => r#"<path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/>"#,
             "folder" => {
                 r#"<path d="M2.5 7V5a2 2 0 012-2H9l3 3h7.5a2 2 0 012 2v10a2 2 0 01-2 2h-15a2 2 0 01-2-2zM3 9h18"/>"#
             }
@@ -679,13 +670,6 @@ impl View {
         self.anchor = Anchor::Left;
         self.text(35, 14, 49., WHITE, "MORFIN");
         self.anchor = Anchor::Right;
-        self.panel(EXPAND, Surface::Glass, hover == Some(Action::Fullscreen));
-        self.icon(
-            if self.fullscreen { "restore" } else { "expand" },
-            715,
-            37,
-            24,
-        );
         self.panel(GEAR, Surface::Glass, hover == Some(Action::Toggle));
         self.icon("gear", 775, 37, 24);
         self.anchor = Anchor::Bottom;
@@ -766,7 +750,6 @@ mod tests {
         ] {
             let layout = Layout::fit(w, h);
             for (item, anchor, action, settings) in [
-                (EXPAND, Anchor::Right, Action::Fullscreen, None),
                 (GEAR, Anchor::Right, Action::Toggle, None),
                 (PLAY, Anchor::Bottom, Action::Play, None),
                 (FOLDER, Anchor::Bottom, Action::Browse, None),

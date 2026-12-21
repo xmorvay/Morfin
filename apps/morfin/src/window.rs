@@ -29,7 +29,7 @@ const LAYOUT_CHANGED: u32 = WM_APP + 9;
 const FRAME_TIMER: usize = 1;
 const RESIZE_TIMER: usize = 2;
 const LEAVE: u32 = 0x02A3; // WM_MOUSELEAVE
-const STYLE: u32 = WS_OVERLAPPEDWINDOW;
+const STYLE: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_THICKFRAME;
 
 unsafe extern "system" fn dispatch(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     // SAFETY: the thread dispatches messages only outside frame updates. The
@@ -109,67 +109,41 @@ unsafe extern "system" fn dispatch(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
         DefWindowProcW(hwnd, msg, wp, lp)
     }
 }
-#[derive(Default)]
-struct Fullscreen(Option<(WINDOWPLACEMENT, u32)>);
-impl Fullscreen {
-    fn toggle(&mut self, hwnd: HWND) -> Result<()> {
-        // SAFETY: this window is live and owned by the current UI thread.
-        unsafe {
-            if let Some((old, style)) = self.0.take() {
-                SetWindowLongW(hwnd, GWL_STYLE, style as i32);
-                ensure!(SetWindowPlacement(hwnd, &old) != 0, "Cannot restore window");
-                SetWindowPos(
-                    hwnd,
-                    null_mut(),
-                    0,
-                    0,
-                    0,
-                    0,
-                    SWP_NOZORDER | SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED | SWP_NOOWNERZORDER,
-                );
-            } else {
-                let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-                let mut info = MONITORINFO {
-                    cbSize: size_of::<MONITORINFO>() as u32,
-                    ..Default::default()
-                };
-                ensure!(
-                    GetMonitorInfoW(monitor, &mut info) != 0,
-                    "Cannot determine monitor size"
-                );
-                let mut old = WINDOWPLACEMENT {
-                    length: size_of::<WINDOWPLACEMENT>() as u32,
-                    ..Default::default()
-                };
-                ensure!(
-                    GetWindowPlacement(hwnd, &mut old) != 0,
-                    "Cannot read window placement"
-                );
-                let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
-                let r = info.rcMonitor;
-                SetWindowLongW(
-                    hwnd,
-                    GWL_STYLE,
-                    ((style & !(STYLE | WS_MAXIMIZE)) | WS_POPUP) as i32,
-                );
-                if SetWindowPos(
-                    hwnd,
-                    HWND_TOP,
-                    r.left,
-                    r.top,
-                    r.right - r.left,
-                    r.bottom - r.top,
-                    SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE,
-                ) == 0
-                {
-                    SetWindowLongW(hwnd, GWL_STYLE, style as i32);
-                    SetWindowPlacement(hwnd, &old);
-                    anyhow::bail!("Cannot enter fullscreen");
-                }
-                self.0 = Some((old, style));
-            }
-        }
-        Ok(())
+/// Size the client area in monitor pixels, leaving the taskbar and desktop visible.
+fn initial_layout(work: RECT, dpi: u32) -> Layout {
+    let width = (work.right - work.left).max(1) as f32 / W as f32;
+    let height = (work.bottom - work.top).max(1) as f32 / H as f32;
+    let scale = (width * 0.56)
+        .min(height * 0.62)
+        .max(dpi as f32 / 96.)
+        .min(width.min(height) * 0.82);
+    Layout::fit(
+        (W as f32 * scale).round() as i32,
+        (H as f32 * scale).round() as i32,
+    )
+}
+fn center(work: RECT, w: i32, h: i32) -> (i32, i32) {
+    (
+        work.left + (work.right - work.left - w) / 2,
+        work.top + (work.bottom - work.top - h) / 2,
+    )
+}
+fn work_area() -> Result<RECT> {
+    // SAFETY: both calls write to initialized stack structures. The primary
+    // monitor is used if the cursor position cannot be queried.
+    unsafe {
+        let mut point = POINT::default();
+        GetCursorPos(&mut point);
+        let monitor = MonitorFromPoint(point, MONITOR_DEFAULTTOPRIMARY);
+        let mut info = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        ensure!(
+            GetMonitorInfoW(monitor, &mut info) != 0,
+            "Cannot determine the work area"
+        );
+        Ok(info.rcWork)
     }
 }
 fn animations_enabled() -> bool {
@@ -198,8 +172,8 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
         SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         GetDpiForSystem().clamp(96, 192)
     };
-    let mut view = View::prepared(Layout::fit(W * dpi as i32 / 96, H * dpi as i32 / 96))?;
-    let mut fullscreen = Fullscreen::default();
+    let work = work_area()?;
+    let mut view = View::prepared(initial_layout(work, dpi))?;
     let mut enabled = animations_enabled();
     let mut tracking = false;
     let mut folder = library::current();
@@ -235,13 +209,14 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
             AdjustWindowRectExForDpi(&mut rect, style, 0, 0, dpi) != 0,
             "Cannot size window"
         );
+        let (x, y) = center(work, rect.right - rect.left, rect.bottom - rect.top);
         let win = Window(CreateWindowExW(
             0,
             name,
             w!("Morfin"),
             style,
-            CW_USEDEFAULT,
-            CW_USEDEFAULT,
+            x,
+            y,
             rect.right - rect.left,
             rect.bottom - rect.top,
             null_mut(),
@@ -291,9 +266,9 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
                 msg.message == WM_TIMER && msg.hwnd == win.0 && msg.wParam == RESIZE_TIMER;
             if msg.message == LAYOUT_CHANGED || resize_tick {
                 // Keep painting the last frame until the SVG and blurred surfaces are
-                // ready. Only one worker runs during dragging or repeated F11 presses.
+                // ready. Only one worker runs while resizing.
                 let next = Layout::fit(client.right, client.bottom);
-                let mut repaint = view.fullscreen != fullscreen.0.is_some();
+                let mut repaint = false;
                 if preparing.as_ref().is_some_and(|task| task.is_finished()) {
                     KillTimer(win.0, RESIZE_TIMER);
                     let ready = preparing
@@ -323,7 +298,7 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
                 }
                 if repaint {
                     KillTimer(win.0, FRAME_TIMER);
-                    view.fullscreen = fullscreen.0.is_some();
+
                     hover = None;
                     pressed = None;
                     view.pressed = None;
@@ -385,17 +360,7 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
                         continue;
                     }
                 }
-                WM_SYSKEYDOWN if msg.wParam == 13 && msg.lParam & (1 << 29) != 0 => {
-                    if msg.lParam & (1 << 30) != 0 {
-                        continue;
-                    }
-                    Some(Action::Fullscreen)
-                }
                 WM_KEYDOWN if msg.lParam & (1 << 30) != 0 => continue,
-                WM_KEYDOWN if msg.wParam == 0x7a => Some(Action::Fullscreen), // F11
-                WM_KEYDOWN if msg.wParam == 27 && view.settings.is_none() && view.fullscreen => {
-                    Some(Action::Fullscreen)
-                }
                 WM_KEYDOWN if msg.wParam == 9 => match view.settings {
                     None => Some(Action::Toggle),
                     Some(tab) => {
@@ -445,11 +410,6 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
             if let Some(action) = action {
                 status = None;
                 match action {
-                    Action::Fullscreen => {
-                        fullscreen.toggle(win.0)?;
-                        PostMessageW(win.0, LAYOUT_CHANGED, 0, 0);
-                        continue;
-                    }
                     Action::Toggle => {
                         view.settings = if view.settings.is_some() {
                             None
@@ -536,57 +496,26 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
     #[test]
-    fn hidden_window_round_trips_its_native_bounds() -> Result<()> {
-        // SAFETY: this test creates and destroys its own hidden, non-activating
-        // static window on the test thread. It sends no input to any other window.
-        unsafe {
-            let win = Window(CreateWindowExW(
-                WS_EX_NOACTIVATE,
-                w!("STATIC"),
-                w!(""),
-                STYLE,
-                75,
-                75,
-                720,
-                440,
-                null_mut(),
-                null_mut(),
-                GetModuleHandleW(null()),
-                null(),
-            ));
-            ensure!(!win.0.is_null(), "No desktop available for Win32 test");
-            let mut old = RECT::default();
-            ensure!(GetWindowRect(win.0, &mut old) != 0, "No window bounds");
-            let mut info = MONITORINFO {
-                cbSize: size_of::<MONITORINFO>() as u32,
-                ..Default::default()
+    fn window_stays_centered_on_the_active_monitor() {
+        for (x, y, w, h, dpi) in [
+            (0, 0, 1920, 1040, 96),
+            (-2560, -230, 2560, 1400, 144),
+            (0, 0, 1366, 700, 120),
+            (0, 0, 3840, 2100, 192),
+        ] {
+            let work = RECT {
+                left: x,
+                top: y,
+                right: x + w,
+                bottom: y + h,
             };
-            ensure!(
-                GetMonitorInfoW(
-                    MonitorFromWindow(win.0, MONITOR_DEFAULTTONEAREST),
-                    &mut info
-                ) != 0,
-                "No display"
-            );
-            let mut fullscreen = Fullscreen::default();
-            let coords = |r: RECT| (r.left, r.top, r.right, r.bottom);
-            for _ in 0..2 {
-                fullscreen.toggle(win.0)?;
-                let mut area = RECT::default();
-                GetWindowRect(win.0, &mut area);
-                assert_eq!(coords(area), coords(info.rcMonitor));
-                assert_eq!(GetWindowLongW(win.0, GWL_STYLE) as u32 & WS_CAPTION, 0);
-                // A hidden window can report SW_SHOWNORMAL in WINDOWPLACEMENT.
-                fullscreen.0.as_mut().unwrap().0.showCmd = SW_HIDE as u32;
-                fullscreen.toggle(win.0)?;
-                GetWindowRect(win.0, &mut area);
-                assert_eq!(coords(area), coords(old));
-                assert_eq!(GetWindowLongW(win.0, GWL_STYLE) as u32 & STYLE, STYLE);
-                assert_eq!(IsWindowVisible(win.0), 0);
-            }
+            let layout = initial_layout(work, dpi);
+            let (left, top) = center(work, layout.w + 16, layout.h + 40);
+            assert!((left - x - (work.right - left - layout.w - 16)).abs() <= 1);
+            assert!((top - y - (work.bottom - top - layout.h - 40)).abs() <= 1);
+            assert!(left > x && top > y && layout.w < w && layout.h < h);
         }
-        Ok(())
+        assert_eq!(STYLE & WS_MAXIMIZEBOX, 0);
     }
 }
