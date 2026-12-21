@@ -4,12 +4,7 @@ use std::path::{Path, PathBuf};
 
 const DATA: &[&str] = &[
     "LICENSE",
-    "THIRD-PARTY.md",
-    "README.md",
     "config/KEYBINDS.txt",
-    "ast/morfin.png",
-    "ast/launcher.png",
-    "ast/settings.png",
     "config/config.example.toml",
     "config/key-binds.trq.txt",
     "config/bindings-trq.ini",
@@ -74,6 +69,7 @@ pub fn stage(target: &Path, host: &Path, dest: &Path) -> Result<()> {
             host.join("release/morfin_host.exe"),
             "MorfinHost.exe".into(),
         ),
+        ("THIRD-PARTY.md".into(), "licenses/THIRD-PARTY.txt".into()),
         ("x64/host/LICENSE".into(), "licenses/Vodka-LICENSE".into()),
         (
             "ast/fonts/monasans/OFL.txt".into(),

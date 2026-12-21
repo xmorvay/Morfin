@@ -9,6 +9,7 @@ publish.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 morfin-loader.workspace = true
+morfin-heart.workspace = true
 morfin-vk.workspace = true
 morfin-shader.workspace = true
 morfin-text = { path = "../../x64/game/text" }

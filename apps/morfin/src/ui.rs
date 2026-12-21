@@ -1,5 +1,8 @@
 //! CPU compositing keeps the launcher independent of the game's renderer.
-use crate::Renderer;
+use crate::{
+    Renderer,
+    options::{Options, TABS, Tab},
+};
 use ab_glyph::{Font, FontRef, ScaleFont, VariableFont, point};
 use anyhow::Result;
 use resvg::{tiny_skia, usvg};
@@ -18,6 +21,8 @@ pub enum Action {
     Toggle,
     Vulkan,
     Dx12,
+    Select(Tab),
+    Adjust(usize, isize),
 }
 #[derive(Clone, Copy)]
 struct Box2(i32, i32, i32, i32, i32);
@@ -36,23 +41,46 @@ const GEAR: Box2 = Box2(763, 25, 48, 48, 24);
 const DOCK: Box2 = Box2(26, 356, 788, 98, 31);
 const FOLDER: Box2 = Box2(46, 379, 52, 52, 18);
 const PLAY: Box2 = Box2(619, 374, 176, 62, 21);
-const SHEET: Box2 = Box2(190, 68, 460, 344, 30);
-const CLOSE: Box2 = Box2(580, 88, 42, 42, 21);
-const PICK: Box2 = Box2(220, 171, 400, 52, 15);
-const VK: Box2 = Box2(224, 273, 196, 43, 12);
-const DX: Box2 = Box2(420, 273, 196, 43, 12);
-pub fn hit(x: i32, y: i32, settings: bool) -> Option<Action> {
-    if settings {
+const SHEET: Box2 = Box2(150, 32, 540, 416, 30);
+const CLOSE: Box2 = Box2(626, 49, 40, 40, 20);
+fn tab_box(i: usize) -> Box2 {
+    Box2(182 + i as i32 * 119, 108, 119, 36, 12)
+}
+fn row_box(i: usize) -> Box2 {
+    Box2(436, 162 + i as i32 * 44, 226, 37, 12)
+}
+const PICK: Box2 = Box2(178, 209, 484, 60, 15);
+const VK: Box2 = Box2(182, 343, 238, 50, 12);
+const DX: Box2 = Box2(420, 343, 238, 50, 12);
+pub fn hit(x: i32, y: i32, settings: Option<Tab>) -> Option<Action> {
+    if let Some(tab) = settings {
         if CLOSE.contains(x, y) || !SHEET.contains(x, y) {
             return Some(Action::Toggle);
         }
-        return [
-            (PICK, Action::Browse),
-            (VK, Action::Vulkan),
-            (DX, Action::Dx12),
-        ]
-        .into_iter()
-        .find_map(|(area, action)| area.contains(x, y).then_some(action));
+        for (i, (t, _)) in TABS.iter().enumerate() {
+            if tab_box(i).contains(x, y) {
+                return Some(Action::Select(*t));
+            }
+        }
+        if tab == Tab::General {
+            return [
+                (PICK, Action::Browse),
+                (VK, Action::Vulkan),
+                (DX, Action::Dx12),
+            ]
+            .into_iter()
+            .find_map(|(area, action)| area.contains(x, y).then_some(action));
+        }
+        for i in 0..6 {
+            let area = row_box(i);
+            if area.contains(x, y) {
+                return Some(Action::Adjust(
+                    i,
+                    if x < area.0 + area.2 / 2 { -1 } else { 1 },
+                ));
+            }
+        }
+        return None;
     }
     if GEAR.contains(x, y) {
         Some(Action::Toggle)
@@ -128,7 +156,9 @@ pub struct View {
     artwork: Vec<u8>,
     blur: Vec<u8>,
     pub pixels: Vec<u8>,
-    pub settings: bool,
+    pub settings: Option<Tab>,
+    pub options: Options,
+    pub focus: Option<usize>,
 }
 impl View {
     pub fn new() -> Result<Self> {
@@ -148,7 +178,9 @@ impl View {
             pixels: artwork.clone(),
             artwork,
             blur,
-            settings: false,
+            settings: None,
+            options: Options::default(),
+            focus: None,
         })
     }
     fn panel(&mut self, area: Box2, surface: Surface, hot: bool) {
@@ -269,6 +301,7 @@ impl View {
             "folder" => {
                 r#"<path d="M2.5 7V5a2 2 0 012-2H9l3 3h7.5a2 2 0 012 2v10a2 2 0 01-2 2h-15a2 2 0 01-2-2zM3 9h18"/>"#
             }
+            "left" => r#"<path d="M15 6l-6 6 6 6"/>"#,
             "gear" => {
                 r#"<path d="M10 2h4l.7 2.5 2.1 1.2 2.5-.6 2 3.5-1.9 1.9v3l1.9 1.9-2 3.5-2.5-.6-2.1 1.2L14 22h-4l-.7-2.5-2.1-1.2-2.5.6-2-3.5 1.9-1.9v-3L2.7 8.6l2-3.5 2.5.6 2.1-1.2z"/><circle cx="12" cy="12" r="3.5"/>"#
             }
@@ -332,26 +365,91 @@ impl View {
             let scene = mix(read(&self.artwork, i), read(&self.blur, i), 0.66);
             put(&mut self.pixels, i, mix(scene, [11, 6, 30], 0.49));
         }
-        self.panel(SHEET, Surface::Glass, false);
-        self.text(220, 92, 25., WHITE, "Settings");
-        self.panel(CLOSE, Surface::Inset, hover == Some(Action::Toggle));
-        self.icon("x", 591, 99, 20);
-        self.text(222, 144, 15., PALE, "Game folder");
+        let tab = self.settings.expect("settings tab");
+        let pane = SHEET;
+        let top = pane.1;
+        self.panel(pane, Surface::Glass, false);
+        self.text(178, top + 19, 26., WHITE, "Settings");
+        let exit = CLOSE;
+        self.panel(exit, Surface::Inset, hover == Some(Action::Toggle));
+        self.icon("x", exit.0 + 10, exit.1 + 10, 20);
+        self.panel(Box2(178, top + 72, 484, 44, 16), Surface::Inset, false);
+        for (i, (t, name)) in TABS.into_iter().enumerate() {
+            let area = tab_box(i);
+            let active = t == tab;
+            let hot = hover == Some(Action::Select(t));
+            if active {
+                self.panel(area, Surface::Selected, false);
+            }
+            self.text(
+                area.0 + (area.2 - self.width(name, 16.)) / 2,
+                area.1 + 8,
+                16.,
+                if active {
+                    INK
+                } else if hot {
+                    WHITE
+                } else {
+                    PALE
+                },
+                name,
+            );
+        }
+        if let Some(msg) = status {
+            self.text(313, top + 28, 13., [255, 210, 222], msg);
+        }
+        if tab != Tab::General {
+            if self.options.rows.is_empty() {
+                self.text(
+                    178,
+                    top + 160,
+                    16.,
+                    PALE,
+                    "No editable settings for this profile.",
+                );
+            }
+            for i in 0..self.options.rows.len() {
+                let area = row_box(i);
+                let row = &self.options.rows[i];
+                let name = row.label;
+                let locked = row.locked;
+                let value = if locked {
+                    "Override".to_owned()
+                } else {
+                    row.value()
+                };
+                let hot =
+                    matches!(hover,Some(Action::Adjust(n,_)) if n==i) || self.focus == Some(i);
+                let color = if locked { PALE } else { WHITE };
+                self.text(180, area.1 + 8, 16.5, color, name);
+                self.panel(area, Surface::Inset, !locked && hot);
+                if !locked {
+                    self.icon("left", area.0 + 9, area.1 + 9, 19);
+                    self.icon("arrow", area.0 + area.2 - 28, area.1 + 9, 19);
+                }
+                self.text(
+                    area.0 + (area.2 - self.width(&value, 16.)) / 2,
+                    area.1 + 8,
+                    16.,
+                    color,
+                    &value,
+                );
+            }
+            return;
+        }
+        self.text(180, 176, 17., PALE, "Game folder");
         self.panel(PICK, Surface::Inset, hover == Some(Action::Browse));
-        self.icon("folder", 237, 187, 20);
-        self.text(271, 187, 16., WHITE, &self.short_path(folder, 295, 16.));
-        self.icon("arrow", 586, 188, 18);
-        self.text(222, 240, 15., PALE, "Renderer");
-        self.panel(Box2(220, 269, 400, 51, 16), Surface::Inset, false);
-        for (area, action, active, name) in [
-            (
-                VK,
-                Action::Vulkan,
-                mode == Renderer::Vulkan,
-                "Vulkan hybrid",
-            ),
-            (DX, Action::Dx12, mode == Renderer::Dx12, "DirectX 12"),
+        self.icon("folder", 196, 228, 22);
+        self.text(235, 229, 16., WHITE, &self.short_path(folder, 375, 16.));
+        self.icon("arrow", 628, 230, 18);
+        self.text(180, 306, 17., PALE, "Renderer");
+        self.panel(Box2(178, 339, 484, 58, 16), Surface::Inset, false);
+        for (area, action, renderer) in [
+            (VK, Action::Vulkan, Renderer::Vulkan),
+            (DX, Action::Dx12, Renderer::Dx12),
         ] {
+            let active = mode == renderer;
+            let name = renderer.label();
             if active || hover == Some(action) {
                 self.panel(
                     area,
@@ -365,17 +463,11 @@ impl View {
             }
             self.text(
                 area.0 + (area.2 - self.width(name, 16.)) / 2,
-                area.1 + 12,
+                area.1 + 15,
                 16.,
                 if active { INK } else { WHITE },
                 name,
             );
-        }
-        if let Some(msg) = status {
-            self.text(220, 350, 13., WHITE, msg);
-        } else {
-            self.text(222, 354, 15., PALE, "Graphics and controls");
-            self.text(483, 354, 15., WHITE, "Esc  →  Morfin");
         }
     }
     pub fn render(
@@ -385,7 +477,7 @@ impl View {
         status: Option<&str>,
         hover: Option<Action>,
     ) {
-        if self.settings {
+        if self.settings.is_some() {
             self.prefs(mode, folder, status, hover);
             return;
         }
@@ -397,10 +489,6 @@ impl View {
         self.panel(FOLDER, Surface::Glass, hover == Some(Action::Browse));
         self.icon("folder", 60, 393, 24);
         self.text(117, 382, 19., WHITE, &self.short_path(folder, 430, 19.));
-        let mode = match mode {
-            Renderer::Vulkan => "Vulkan hybrid",
-            Renderer::Dx12 => "DirectX 12",
-        };
         self.text(
             118,
             410,
@@ -410,7 +498,7 @@ impl View {
             } else {
                 PALE
             },
-            status.unwrap_or(mode),
+            status.unwrap_or(mode.label()),
         );
         self.icon("arrow", 565, 395, 19);
         self.panel(PLAY, Surface::Button, hover == Some(Action::Play));
@@ -419,9 +507,12 @@ impl View {
     }
 }
 
-pub fn snapshot(path: &Path, settings: bool) -> Result<()> {
+pub fn snapshot(path: &Path, settings: Option<Tab>) -> Result<()> {
     let mut view = View::new()?;
     view.settings = settings;
+    if let Some(tab) = settings {
+        view.options = Options::load(tab, None)?;
+    }
     view.render(Renderer::Vulkan, None, None, None);
     for px in view.pixels.chunks_exact_mut(4) {
         px.swap(0, 2);
@@ -442,14 +533,26 @@ mod tests {
     use super::*;
     #[test]
     fn clicks_are_scoped_to_the_active_screen() {
-        assert_eq!(hit(784, 49, false), Some(Action::Toggle));
-        assert_eq!(hit(684, 410, false), Some(Action::Play));
-        assert_eq!(hit(52, 416, false), Some(Action::Browse));
-        assert_eq!(hit(820, 394, false), None);
-        assert_eq!(hit(684, 410, true), Some(Action::Toggle));
-        assert_eq!(hit(484, 286, true), Some(Action::Dx12));
-        assert_eq!(hit(263, 286, true), Some(Action::Vulkan));
-        assert_eq!(hit(244, 190, true), Some(Action::Browse));
+        assert_eq!(hit(784, 49, None), Some(Action::Toggle));
+        assert_eq!(hit(684, 410, None), Some(Action::Play));
+        assert_eq!(hit(52, 416, None), Some(Action::Browse));
+        assert_eq!(hit(820, 394, None), None);
+        let general = Some(Tab::General);
+        assert_eq!(hit(724, 410, general), Some(Action::Toggle));
+        assert_eq!(hit(503, 348, general), Some(Action::Dx12));
+        assert_eq!(hit(263, 348, general), Some(Action::Vulkan));
+        assert_eq!(hit(244, 251, general), Some(Action::Browse));
+        assert_eq!(hit(341, 126, general), Some(Action::Select(Tab::Graphics)));
+        for (tab, _) in TABS.into_iter().skip(1) {
+            for i in 0..6 {
+                let Box2(x, y, w, _, _) = row_box(i);
+                assert_eq!(hit(x + 16, y + 16, Some(tab)), Some(Action::Adjust(i, -1)));
+                assert_eq!(
+                    hit(x + w - 16, y + 16, Some(tab)),
+                    Some(Action::Adjust(i, 1))
+                );
+            }
+        }
     }
     #[test]
     fn surfaces_keep_the_same_address_and_handle_long_paths() {
@@ -460,7 +563,16 @@ mod tests {
         view.render(Renderer::Dx12, None, None, None);
         assert_ne!(original, view.pixels);
         let long = "D:/İstanbul/".repeat(500);
-        for screen in [true, false] {
+        for screen in [
+            Some(Tab::General),
+            Some(Tab::Graphics),
+            Some(Tab::Display),
+            Some(Tab::Controls),
+            None,
+        ] {
+            if let Some(tab) = screen {
+                view.options = Options::load(tab, None).unwrap();
+            }
             view.settings = screen;
             view.render(
                 Renderer::Vulkan,

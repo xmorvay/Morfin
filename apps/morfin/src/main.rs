@@ -6,6 +6,8 @@ mod launch;
 #[cfg(windows)]
 mod library;
 #[cfg(windows)]
+mod options;
+#[cfg(windows)]
 mod profile;
 #[cfg(windows)]
 mod ui;
@@ -92,13 +94,22 @@ fn main() -> anyhow::Result<()> {
             );
             return Ok(());
         }
-        [arg, path] if matches!(arg.as_str(), "--snapshot" | "--snapshot-settings") => {
-            return ui::snapshot(std::path::Path::new(path), arg == "--snapshot-settings");
+        [arg, path] if arg.starts_with("--snapshot") => {
+            use options::Tab;
+            let tab = match arg.as_str() {
+                "--snapshot" => None,
+                "--snapshot-settings" => Some(Tab::General),
+                "--snapshot-graphics" => Some(Tab::Graphics),
+                "--snapshot-display" => Some(Tab::Display),
+                "--snapshot-controls" => Some(Tab::Controls),
+                _ => anyhow::bail!("Unknown preview."),
+            };
+            return ui::snapshot(std::path::Path::new(path), tab);
         }
         [arg] if arg == "--help" => {
             println!(
                 "Morfin [--vulkan | --dx12] [game folder]
-  --vulkan          Vulkan hybrid (default). D3D12 draws most of the world.
+  --vulkan          Vulkan (default). D3D12 draws most of the world.
   --dx12            Direct3D 12 only.
   --check           Check the GPU without starting the game.
   --check-compose   Verify texture sharing between D3D12 and Vulkan.
@@ -210,6 +221,13 @@ enum Renderer {
 }
 #[cfg(windows)]
 impl Renderer {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Vulkan => "Vulkan",
+            Self::Dx12 => "DirectX 12",
+        }
+    }
+
     fn parse(args: &[String]) -> Option<(Self, Option<&std::path::Path>)> {
         fn flag(s: &str) -> Option<Renderer> {
             match s {

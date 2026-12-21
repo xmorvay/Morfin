@@ -2,7 +2,7 @@
 //! headers, with `;` or `#` comments. Kept as its lines, so that a value
 //! changed from the menu replaces its one line and every comment stays.
 
-use larp_game::settings::{Page, Setting, When};
+use super::catalog::{Page, Setting, When};
 
 pub(super) struct File {
     bom: bool,

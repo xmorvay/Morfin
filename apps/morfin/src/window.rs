@@ -1,6 +1,7 @@
 //! A GDI window keeps the DirectX route independent of the Vulkan loader.
 use crate::{
     Renderer, library,
+    options::{Options, TABS, Tab},
     ui::{Action, H, View, W, hit},
 };
 use anyhow::{Result, ensure};
@@ -158,6 +159,7 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
                         continue;
                     }
                     hover = at;
+                    view.focus = None;
                     None
                 }
                 WM_LBUTTONDOWN => {
@@ -171,15 +173,43 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
                     at
                 }
                 WM_KEYDOWN if msg.lParam & (1 << 30) != 0 => continue,
-                WM_KEYDOWN if msg.wParam == 9 => Some(Action::Toggle),
-                WM_KEYDOWN if view.settings && matches!(msg.wParam, 27 | 13) => {
+                WM_KEYDOWN if msg.wParam == 9 => match view.settings {
+                    None => Some(Action::Toggle),
+                    Some(tab) => {
+                        let index = TABS.iter().position(|e| e.0 == tab).unwrap();
+                        Some(Action::Select(TABS[(index + 1) % TABS.len()].0))
+                    }
+                },
+                WM_KEYDOWN if view.settings.is_some() && matches!(msg.wParam, 27 | 13) => {
                     Some(Action::Toggle)
                 }
-                WM_KEYDOWN if view.settings && msg.wParam == 37 => Some(Action::Vulkan),
-                WM_KEYDOWN if view.settings && msg.wParam == 39 => Some(Action::Dx12),
+                WM_KEYDOWN if view.settings == Some(Tab::General) && msg.wParam == 37 => {
+                    Some(Action::Vulkan)
+                }
+                WM_KEYDOWN if view.settings == Some(Tab::General) && msg.wParam == 39 => {
+                    Some(Action::Dx12)
+                }
+                WM_KEYDOWN if !view.options.rows.is_empty() && matches!(msg.wParam, 38 | 40) => {
+                    let len = view.options.rows.len();
+                    let down = msg.wParam == 40;
+                    view.focus = Some(match view.focus {
+                        Some(i) => (i + if down { 1 } else { len - 1 }) % len,
+                        None if down => 0,
+                        None => len - 1,
+                    });
+                    hover = None;
+                    None
+                }
+                WM_KEYDOWN if !view.options.rows.is_empty() && matches!(msg.wParam, 37 | 39) => {
+                    let i = view.focus.unwrap_or(0);
+                    view.focus = Some(i);
+                    Some(Action::Adjust(i, if msg.wParam == 37 { -1 } else { 1 }))
+                }
                 WM_KEYDOWN if msg.wParam == 27 => return Ok(None),
                 WM_KEYDOWN if msg.wParam == 13 && msg.lParam & (1 << 30) == 0 => Some(Action::Play),
-                WM_KEYDOWN if msg.wParam == 79 && msg.lParam & (1 << 30) == 0 => {
+                WM_KEYDOWN
+                    if msg.wParam == 79 && matches!(view.settings, None | Some(Tab::General)) =>
+                {
                     Some(Action::Browse)
                 }
                 _ => {
@@ -192,8 +222,39 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
                 status = None;
                 match action {
                     Action::Toggle => {
-                        view.settings = !view.settings;
+                        view.settings = if view.settings.is_some() {
+                            None
+                        } else {
+                            Some(Tab::General)
+                        };
+                        view.options = Options::default();
+                        view.focus = None;
                         hover = None;
+                    }
+                    Action::Select(tab) => {
+                        view.settings = Some(tab);
+                        view.focus = None;
+                        hover = None;
+                        view.options =
+                            Options::current(tab, folder.as_deref()).unwrap_or_else(|err| {
+                                eprintln!("{err:#}");
+                                status = Some(if tab == Tab::Controls {
+                                    "Check the input profile."
+                                } else {
+                                    "Could not read settings."
+                                });
+                                Options::default()
+                            });
+                    }
+                    Action::Adjust(i, delta) => {
+                        if let Some(row) = view.options.rows.get(i) {
+                            if row.locked {
+                                status = Some("Set by an environment variable.");
+                            } else if let Err(err) = view.options.adjust(i, delta) {
+                                eprintln!("{err:#}");
+                                status = Some("Save failed. Reopen this tab.");
+                            }
+                        }
                     }
                     Action::Vulkan => mode = Renderer::Vulkan,
                     Action::Dx12 => mode = Renderer::Dx12,
@@ -206,7 +267,7 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
                         Ok(None) => continue,
                         Err(err) => {
                             eprintln!("{err:#}");
-                            status = Some("Choose a valid 1.0.2.1 game folder.");
+                            status = Some("Choose a 1.0.2.1 game folder.");
                             ready = false;
                         }
                     }

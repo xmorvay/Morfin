@@ -624,6 +624,7 @@ dependencies = [
  "ab_glyph",
  "anyhow",
  "image",
+ "morfin-heart",
  "morfin-loader",
  "morfin-shader",
  "morfin-text",
