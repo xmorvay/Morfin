@@ -1,16 +1,21 @@
 [package]
 name = "xtask"
-version.workspace = true
+version = "0.9.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
 [dependencies]
-serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+zip = { version="4.6.1",default-features=false,features=["deflate"] }
 anyhow.workspace = true
 clap.workspace = true
 anstream = "1"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { workspace = true, features = ["Win32_System_SystemInformation"] }
+windows-sys = { version = "0.61.2", features = ["Win32_System_SystemInformation"] }
+
+[lints]
+workspace = true

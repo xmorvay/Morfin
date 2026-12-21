@@ -2,7 +2,6 @@ mod package;
 mod runtimes;
 
 use std::env;
-use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
@@ -19,7 +18,7 @@ enum Task {
     },
     /// Build the Windows runtime and launcher, then package a fresh install.
     Build {
-        /// New output folder (defaults to MorfinVI beside the repository).
+        /// New output folder (defaults to dist/Morfin).
         #[arg(long)]
         destination: Option<PathBuf>,
         /// Package existing Release binaries without recompiling.
@@ -53,12 +52,12 @@ fn local_time() -> String {
 fn log(level: &str, message: impl std::fmt::Display) {
     let now = local_time();
     let (marker, color) = match level {
-        "info" => ("+", 92),
-        "warn" => ("warn", 95),
-        _ => ("error", 91),
+        "info" => (" OK ", "38;2;39;157;101"),
+        "warn" => ("WARN", "93"),
+        _ => ("ERROR", "91"),
     };
     anstream::eprintln!(
-        "\x1b[97m[\x1b[0m{}:{}:{}\x1b[97m] [\x1b[{color}m{marker}\x1b[97m]\x1b[0m {message}",
+        "\x1b[97m[\x1b[0m{}:{}:{}\x1b[97m] \x1b[0m\x1b[{color}m[{marker}]\x1b[0m {message}",
         &now[8..10],
         &now[10..12],
         &now[12..]
@@ -110,125 +109,132 @@ fn revision() -> Result<String> {
     Ok(String::from_utf8(revision.stdout)?.trim().to_owned())
 }
 
-fn compile(target: &Path) -> Result<()> {
+fn compile(target: &Path, host: &Path) -> Result<()> {
     let id = format!("{}-{}", revision()?, local_time());
-    log("info", format!("Building Morfin for Windows x64 ({id})"));
-
-    log(
-        "info",
-        "Building runtime and compiling bundled DirectX shaders",
-    );
     let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     run(
-        Command::new(cargo)
+        Command::new(&cargo)
             .args([
                 "build",
                 "--locked",
                 "--release",
                 "-p",
                 "morfin",
-                "--bin",
-                "morfin",
+                "-p",
+                "xtask",
+                "--target-dir",
             ])
-            .arg("--target-dir")
             .arg(target),
         &id,
     )?;
-
-    let desktop = target.join("desktop");
-    if !desktop.join("_deps/imgui-src/imgui.cpp").is_file() || !desktop.join("json.hpp").is_file() {
-        log("info", "Downloading missing launcher dependencies");
-    }
-    log("info", "Configuring launcher with CMake");
-    let mut icon = std::ffi::OsString::from("-DMORFIN_ICON=");
-    icon.push(env::var_os("MORFIN_LAUNCHER_ICON").unwrap_or_default());
-    run(
-        Command::new("cmake")
-            .args(["-S", "launcher/native", "-B"])
-            .arg(&desktop)
-            .args(["-A", "x64"])
-            .arg(icon),
-        &id,
-    )?;
-    log("info", "Building launcher");
-    run(
-        Command::new("cmake").arg("--build").arg(desktop).args([
-            "--config",
-            "Release",
-            "--parallel",
-        ]),
-        &id,
-    )
-}
-
-fn execute(task: Task) -> Result<()> {
-    ensure!(cfg!(windows), "Morfin packaging requires Windows x64");
-    let (destination, stage_only) = match task {
-        Task::Runtimes { destination } => (destination, None),
-        Task::Build {
-            destination,
-            stage_only,
-        } => (destination, Some(stage_only)),
-    };
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    let target = env::current_exe()?
-        .parent()
-        .and_then(Path::parent)
-        .context("Missing Cargo target directory")?
-        .to_owned();
-    let explicit = destination.is_some();
-    let dest = std::path::absolute(destination.unwrap_or_else(|| root.with_file_name("MorfinVI")))?;
-    env::set_current_dir(root)?;
-    let Some(stage_only) = stage_only else {
-        ensure!(
-            dest.join("bin/morfin.exe").is_file(),
-            "No Morfin runtime in {}",
-            dest.display()
+    log("info", "Built Morfin and the runtime installer");
+    let mut command = Command::new(cargo);
+    command
+        .current_dir("windows/host")
+        .args([
+            "build",
+            "--locked",
+            "--release",
+            "-p",
+            "larp",
+            "--target-dir",
+        ])
+        .arg(host)
+        .env(
+            "VODKA_BUILD_ID",
+            concat!("morfin-", env!("CARGO_PKG_VERSION")),
         );
-        runtimes::install(&dest.join("bin"))?;
-        return Ok(());
-    };
-    let existing = dest.try_exists()?;
-    ensure!(
-        !existing || (!explicit && !stage_only),
-        "Choose a new output folder. Found {}",
-        dest.display()
-    );
-
-    if std::io::stdout().is_terminal() && std::io::stderr().is_terminal() {
-        // Clear the current console without changing the parent shell's echo mode.
-        let _ = Command::new("cmd.exe")
-            .args(["/d", "/q", "/c", "cls"])
-            .status();
+    if let Some(programs) = env::var_os("ProgramFiles(x86)") {
+        let sdk = PathBuf::from(programs).join("Windows Kits/10/bin");
+        if let Ok(entries) = sdk.read_dir() {
+            let mut tools: Vec<_> = entries
+                .flatten()
+                .map(|e| e.path().join("x64"))
+                .filter(|p| p.join("dxc.exe").is_file())
+                .collect();
+            tools.sort();
+            if let Some(bin) = tools.pop() {
+                let path = env::var_os("PATH").unwrap_or_default();
+                command.env(
+                    "PATH",
+                    env::join_paths(std::iter::once(bin).chain(env::split_paths(&path)))?,
+                );
+            }
+        }
     }
-    if !stage_only {
-        compile(&target)?;
-    }
-    if existing {
-        log(
-            "warn",
-            format!(
-                "Kept {} untouched. Use --destination for a new package or cargo xtask runtimes to repair dependencies",
-                dest.display()
-            ),
-        );
-        log("info", format!("Build output in {}", target.display()));
-    } else {
-        log("info", "Packing Morfin");
-        package::stage(&target, &dest)?;
-        log(
-            "info",
-            format!("Created {}", dest.join("Morfin.exe").display()),
-        );
-    }
+    run(&mut command, &id)?;
+    log("info", "Built the Windows host and replacement shaders");
     Ok(())
 }
 
+fn execute(task: Task) -> Result<()> {
+    let cwd = env::current_dir()?;
+    let root = cwd
+        .ancestors()
+        .find(|path| path.join(".morfin-root").is_file() && path.join("xtask/Cargo.toml").is_file())
+        .context("Run cargo xtask from the Morfin workspace")?;
+    let target = std::path::absolute(
+        env::var_os("CARGO_TARGET_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| root.join("target")),
+    )?;
+    let host = std::path::absolute(
+        env::var_os("MORFIN_HOST_TARGET")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| target.join("windows-host")),
+    )?;
+    let default = root.join("dist/Morfin");
+    match task {
+        Task::Runtimes { destination } => runtimes::install(&destination.unwrap_or(default)),
+        Task::Build {
+            destination,
+            stage_only,
+        } => {
+            let dest = std::path::absolute(destination.unwrap_or(default))?;
+            ensure!(
+                !dest.try_exists()?,
+                "Choose a new destination. {} already exists",
+                dest.display()
+            );
+            env::set_current_dir(root)?;
+            if !stage_only {
+                compile(&target, &host)?;
+            }
+            package::stage(&target, &host, &dest)?;
+            log("info", format!("Packaged {}", dest.display()));
+            Ok(())
+        }
+    }
+}
+
+fn installer() -> Result<()> {
+    let exe = env::current_exe()?;
+    let dest = exe.parent().context("install directory")?;
+    ensure!(
+        dest.join("Morfin.exe").is_file() && dest.join("MorfinHost.exe").is_file(),
+        "Extract the entire Morfin directory first"
+    );
+    runtimes::install(dest)
+}
+
 fn main() -> ExitCode {
-    match execute(Task::parse()) {
+    let setup = env::current_exe()
+        .ok()
+        .and_then(|p| {
+            p.file_stem()
+                .and_then(|n| n.to_str())
+                .map(|n| n.eq_ignore_ascii_case("MorfinSetup"))
+        })
+        .unwrap_or(false);
+    let result = if setup {
+        installer()
+    } else {
+        execute(Task::parse())
+    };
+    match result {
         Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            log("error", format!("{error:#}"));
+        Err(e) => {
+            log("error", format!("{e:#}"));
             ExitCode::FAILURE
         }
     }

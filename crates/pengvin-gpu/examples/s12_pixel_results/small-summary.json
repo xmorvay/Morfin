@@ -1,0 +1,496 @@
+{
+  "logs": [
+    {
+      "name": "small-forward.log.gz",
+      "sha256": "9dee0a39dc512b19e4f3c3fe3e03fc58e017287547ca4fbe193daeec6a52a2d5",
+      "quartets": 2304,
+      "duration_samples": 9216,
+      "pre_post_and_frozen": 1,
+      "reverse_creation": false
+    },
+    {
+      "name": "small-reverse.log.gz",
+      "sha256": "607657b26de092bd1aba3a6793e52c9c6a4f4f4312606cdfd17ff014e5153d84",
+      "quartets": 2304,
+      "duration_samples": 9216,
+      "pre_post_and_frozen": 1,
+      "reverse_creation": true
+    }
+  ],
+  "rule": "Paired median minus 3 MAD must exceed the maximum matching same-arm absolute median plus 3 MAD, on raw and block medians, each order and process; exact rational tick ratios. Includes independent identical-pipeline controls.",
+  "scenes": {
+    "small": {
+      "clears": 24,
+      "comparisons": 24,
+      "median_reduction_range_percent": [
+        7.774296820105573,
+        9.236489385860397
+      ],
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw_range": [
+        0.161953125,
+        0.1946875
+      ]
+    }
+  },
+  "reports": [
+    {
+      "log": "small-forward.log.gz",
+      "scene": "small",
+      "order": "ABBA",
+      "pair": [
+        "stock0",
+        "candidate0"
+      ],
+      "aggregate": "raw",
+      "reduction_percent": 8.997372285935253,
+      "mad_percent": 0.34534457914721656,
+      "lower_bound_percent": 7.961338548493602,
+      "aa_bound_percent": 2.1399145596385853,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.1875,
+      "median_saved_us_per_batch": 12.0
+    },
+    {
+      "log": "small-forward.log.gz",
+      "scene": "small",
+      "order": "ABBA",
+      "pair": [
+        "stock0",
+        "candidate0"
+      ],
+      "aggregate": "block",
+      "reduction_percent": 9.000588065949607,
+      "mad_percent": 0.1477286213622434,
+      "lower_bound_percent": 8.557402201862876,
+      "aa_bound_percent": 1.2016797150014438,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.189296875,
+      "median_saved_us_per_batch": 12.115
+    },
+    {
+      "log": "small-forward.log.gz",
+      "scene": "small",
+      "order": "ABBA",
+      "pair": [
+        "stock0",
+        "candidate1"
+      ],
+      "aggregate": "raw",
+      "reduction_percent": 9.077284045331206,
+      "mad_percent": 0.3713961380181565,
+      "lower_bound_percent": 7.963095631276737,
+      "aa_bound_percent": 2.0165457571248857,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.1909375,
+      "median_saved_us_per_batch": 12.22
+    },
+    {
+      "log": "small-forward.log.gz",
+      "scene": "small",
+      "order": "ABBA",
+      "pair": [
+        "stock0",
+        "candidate1"
+      ],
+      "aggregate": "block",
+      "reduction_percent": 9.115604608940485,
+      "mad_percent": 0.15404649367247103,
+      "lower_bound_percent": 8.653465127923072,
+      "aa_bound_percent": 0.7409684856872636,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.192265625,
+      "median_saved_us_per_batch": 12.305
+    },
+    {
+      "log": "small-forward.log.gz",
+      "scene": "small",
+      "order": "ABBA",
+      "pair": [
+        "stock1",
+        "candidate1"
+      ],
+      "aggregate": "raw",
+      "reduction_percent": 9.236489385860397,
+      "mad_percent": 0.27519968014154866,
+      "lower_bound_percent": 8.410890345435751,
+      "aa_bound_percent": 2.0165457571248857,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.1946875,
+      "median_saved_us_per_batch": 12.46
+    },
+    {
+      "log": "small-forward.log.gz",
+      "scene": "small",
+      "order": "ABBA",
+      "pair": [
+        "stock1",
+        "candidate1"
+      ],
+      "aggregate": "block",
+      "reduction_percent": 9.226421508209556,
+      "mad_percent": 0.11520066676684729,
+      "lower_bound_percent": 8.880819507909015,
+      "aa_bound_percent": 0.7409684856872636,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.194453125,
+      "median_saved_us_per_batch": 12.445
+    },
+    {
+      "log": "small-forward.log.gz",
+      "scene": "small",
+      "order": "BAAB",
+      "pair": [
+        "stock0",
+        "candidate0"
+      ],
+      "aggregate": "raw",
+      "reduction_percent": 8.13269072897771,
+      "mad_percent": 0.3804845687980587,
+      "lower_bound_percent": 6.991237022583535,
+      "aa_bound_percent": 1.7560556691483673,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.17,
+      "median_saved_us_per_batch": 10.88
+    },
+    {
+      "log": "small-forward.log.gz",
+      "scene": "small",
+      "order": "BAAB",
+      "pair": [
+        "stock0",
+        "candidate0"
+      ],
+      "aggregate": "block",
+      "reduction_percent": 8.1625786325223,
+      "mad_percent": 0.18186487398791648,
+      "lower_bound_percent": 7.616984010558551,
+      "aa_bound_percent": 0.890589420696798,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.171484375,
+      "median_saved_us_per_batch": 10.975
+    },
+    {
+      "log": "small-forward.log.gz",
+      "scene": "small",
+      "order": "BAAB",
+      "pair": [
+        "stock0",
+        "candidate1"
+      ],
+      "aggregate": "raw",
+      "reduction_percent": 8.135069804051057,
+      "mad_percent": 0.44002782103712507,
+      "lower_bound_percent": 6.814986340939681,
+      "aa_bound_percent": 1.7560556691483673,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.1696875,
+      "median_saved_us_per_batch": 10.86
+    },
+    {
+      "log": "small-forward.log.gz",
+      "scene": "small",
+      "order": "BAAB",
+      "pair": [
+        "stock0",
+        "candidate1"
+      ],
+      "aggregate": "block",
+      "reduction_percent": 8.158263534942964,
+      "mad_percent": 0.1572202014334807,
+      "lower_bound_percent": 7.686602930642521,
+      "aa_bound_percent": 0.9814103352062342,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.169296875,
+      "median_saved_us_per_batch": 10.835
+    },
+    {
+      "log": "small-forward.log.gz",
+      "scene": "small",
+      "order": "BAAB",
+      "pair": [
+        "stock1",
+        "candidate1"
+      ],
+      "aggregate": "raw",
+      "reduction_percent": 8.528415120571744,
+      "mad_percent": 0.4387296453685396,
+      "lower_bound_percent": 7.212226184466124,
+      "aa_bound_percent": 1.788067390875081,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.17828125,
+      "median_saved_us_per_batch": 11.41
+    },
+    {
+      "log": "small-forward.log.gz",
+      "scene": "small",
+      "order": "BAAB",
+      "pair": [
+        "stock1",
+        "candidate1"
+      ],
+      "aggregate": "block",
+      "reduction_percent": 8.57034035587275,
+      "mad_percent": 0.1589426189335675,
+      "lower_bound_percent": 8.093512499072046,
+      "aa_bound_percent": 1.289548538384964,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.17875,
+      "median_saved_us_per_batch": 11.44
+    },
+    {
+      "log": "small-reverse.log.gz",
+      "scene": "small",
+      "order": "ABBA",
+      "pair": [
+        "stock0",
+        "candidate0"
+      ],
+      "aggregate": "raw",
+      "reduction_percent": 8.841196104124826,
+      "mad_percent": 0.4753862038110454,
+      "lower_bound_percent": 7.415037492691691,
+      "aa_bound_percent": 2.155230645922137,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.185625,
+      "median_saved_us_per_batch": 11.88
+    },
+    {
+      "log": "small-reverse.log.gz",
+      "scene": "small",
+      "order": "ABBA",
+      "pair": [
+        "stock0",
+        "candidate0"
+      ],
+      "aggregate": "block",
+      "reduction_percent": 8.875272632007583,
+      "mad_percent": 0.19857001316796163,
+      "lower_bound_percent": 8.279562592503698,
+      "aa_bound_percent": 1.044191964645436,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.185,
+      "median_saved_us_per_batch": 11.84
+    },
+    {
+      "log": "small-reverse.log.gz",
+      "scene": "small",
+      "order": "ABBA",
+      "pair": [
+        "stock0",
+        "candidate1"
+      ],
+      "aggregate": "raw",
+      "reduction_percent": 9.06023537809905,
+      "mad_percent": 0.364415082349203,
+      "lower_bound_percent": 7.96699013105144,
+      "aa_bound_percent": 2.155230645922137,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.18875,
+      "median_saved_us_per_batch": 12.08
+    },
+    {
+      "log": "small-reverse.log.gz",
+      "scene": "small",
+      "order": "ABBA",
+      "pair": [
+        "stock0",
+        "candidate1"
+      ],
+      "aggregate": "block",
+      "reduction_percent": 9.078635753236096,
+      "mad_percent": 0.11213282712317182,
+      "lower_bound_percent": 8.742237271866582,
+      "aa_bound_percent": 0.9971674646249118,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.188515625,
+      "median_saved_us_per_batch": 12.065
+    },
+    {
+      "log": "small-reverse.log.gz",
+      "scene": "small",
+      "order": "ABBA",
+      "pair": [
+        "stock1",
+        "candidate1"
+      ],
+      "aggregate": "raw",
+      "reduction_percent": 9.023279454723635,
+      "mad_percent": 0.3156740058747642,
+      "lower_bound_percent": 8.076257437099343,
+      "aa_bound_percent": 2.155230645922137,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.18828125,
+      "median_saved_us_per_batch": 12.05
+    },
+    {
+      "log": "small-reverse.log.gz",
+      "scene": "small",
+      "order": "ABBA",
+      "pair": [
+        "stock1",
+        "candidate1"
+      ],
+      "aggregate": "block",
+      "reduction_percent": 9.03971256414361,
+      "mad_percent": 0.08974064934478973,
+      "lower_bound_percent": 8.77049061610924,
+      "aa_bound_percent": 0.9971674646249118,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.1884375,
+      "median_saved_us_per_batch": 12.06
+    },
+    {
+      "log": "small-reverse.log.gz",
+      "scene": "small",
+      "order": "BAAB",
+      "pair": [
+        "stock0",
+        "candidate0"
+      ],
+      "aggregate": "raw",
+      "reduction_percent": 7.774296820105573,
+      "mad_percent": 0.5238978495402723,
+      "lower_bound_percent": 6.202603271484756,
+      "aa_bound_percent": 2.456627838719969,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.1621875,
+      "median_saved_us_per_batch": 10.38
+    },
+    {
+      "log": "small-reverse.log.gz",
+      "scene": "small",
+      "order": "BAAB",
+      "pair": [
+        "stock0",
+        "candidate0"
+      ],
+      "aggregate": "block",
+      "reduction_percent": 7.855166170782822,
+      "mad_percent": 0.14608211960015693,
+      "lower_bound_percent": 7.416919811982352,
+      "aa_bound_percent": 1.2024564540767022,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.161953125,
+      "median_saved_us_per_batch": 10.365
+    },
+    {
+      "log": "small-reverse.log.gz",
+      "scene": "small",
+      "order": "BAAB",
+      "pair": [
+        "stock0",
+        "candidate1"
+      ],
+      "aggregate": "raw",
+      "reduction_percent": 8.086337022060455,
+      "mad_percent": 0.5355097539344399,
+      "lower_bound_percent": 6.479807760257136,
+      "aa_bound_percent": 2.456627838719969,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.16796875,
+      "median_saved_us_per_batch": 10.75
+    },
+    {
+      "log": "small-reverse.log.gz",
+      "scene": "small",
+      "order": "BAAB",
+      "pair": [
+        "stock0",
+        "candidate1"
+      ],
+      "aggregate": "block",
+      "reduction_percent": 8.088088219417502,
+      "mad_percent": 0.3272692863206992,
+      "lower_bound_percent": 7.106280360455404,
+      "aa_bound_percent": 1.2024564540767022,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.16921875,
+      "median_saved_us_per_batch": 10.83
+    },
+    {
+      "log": "small-reverse.log.gz",
+      "scene": "small",
+      "order": "BAAB",
+      "pair": [
+        "stock1",
+        "candidate1"
+      ],
+      "aggregate": "raw",
+      "reduction_percent": 7.981264078739164,
+      "mad_percent": 0.5790594465287966,
+      "lower_bound_percent": 6.244085739152775,
+      "aa_bound_percent": 2.456627838719969,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.16640625,
+      "median_saved_us_per_batch": 10.65
+    },
+    {
+      "log": "small-reverse.log.gz",
+      "scene": "small",
+      "order": "BAAB",
+      "pair": [
+        "stock1",
+        "candidate1"
+      ],
+      "aggregate": "block",
+      "reduction_percent": 8.091615792994075,
+      "mad_percent": 0.15794239015163283,
+      "lower_bound_percent": 7.617788622539176,
+      "aa_bound_percent": 1.199600465707912,
+      "clears_noise": true,
+      "batch_size": 64,
+      "ps_invocations_per_draw": 1474,
+      "median_saved_us_per_draw": 0.168359375,
+      "median_saved_us_per_batch": 10.775
+    }
+  ],
+  "limitation": "Synthetic linked replay only; no title route or frame-time claim."
+}

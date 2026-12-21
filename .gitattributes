@@ -1,10 +1,7 @@
-# Limit the language chart to the runtime, shaders and C++ graphics layer.
-*.ts    -linguist-detectable
-*.js    -linguist-detectable
-*.mjs   -linguist-detectable
-*.css   -linguist-detectable
-*.html  -linguist-detectable
-*.ps1   -linguist-detectable
-*.sh    -linguist-detectable
-*.nsi   -linguist-detectable
-*.c     -linguist-detectable
+* text=auto eol=lf
+*.spv binary
+*.bin binary
+*.ttf binary
+*.ico binary
+*.png binary
+*.gz binary

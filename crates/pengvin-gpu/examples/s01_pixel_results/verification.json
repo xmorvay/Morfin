@@ -1,0 +1,19 @@
+{
+  "release_examples": [
+    "s01_pixel_audit",
+    "s01_pixel_edges",
+    "s01_pixel_replay"
+  ],
+  "post_consolidation_parity": [
+    "S01 exact smoke/edge",
+    "S12 exact smoke/edge with skin patch",
+    "S01 replay material matrix, all coverage counters and repeated draws"
+  ],
+  "archived_log_analysis": "all six logs reproduce all saved reports exactly",
+  "native_compilation": "portable helper reproduces four measured native modules byte-for-byte",
+  "spirv_validation": "hardware and push-mask validation forms pass Vulkan 1.3; GPU uses hardware mask only",
+  "known_build_warning": "pre-existing LocalGuard field dead_code warning",
+  "title_run": false,
+  "selector_change": false,
+  "s12_timing": false
+}

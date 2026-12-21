@@ -1,0 +1,61 @@
+#version 460
+#extension GL_EXT_mesh_shader : require
+#extension GL_EXT_samplerless_texture_functions : require
+
+layout(local_size_x=32) in;
+layout(triangles, max_vertices=96, max_primitives=32) out;
+layout(set=0,binding=12) uniform utexture2D packets[2];
+layout(location=0) out vec3 normal[];
+layout(location=1) out float linearZ[];
+
+uvec4 block(uint i) {
+    return texelFetch(packets[1], ivec2(i&4095u,i>>12),0);
+}
+vec3 pointAt(uint i) {
+    uvec4 a=block(i>>2);
+    if ((i&3)==0) return uintBitsToFloat(a.xyz);
+    if ((i&3)==1) return uintBitsToFloat(a.yzw);
+    uvec4 b=block((i>>2)+1);
+    return uintBitsToFloat((i&3)==2 ? uvec3(a.zw,b.x) : uvec3(a.w,b.xy));
+}
+void main(){
+    uint g=gl_WorkGroupID.x;
+    uint start=128+g*76;
+    // The last group is a far-plane triangle. Its normal varying is the
+    // unnormalised world-space camera ray at the fragment.
+    uint count=block(0).x;
+    uint capacity=gl_NumWorkGroups.x-1;
+    bool complete=count>0 && count<=capacity;
+    bool sky=complete && g==capacity;
+    uint n=sky ? 1 : 0;
+    if (complete && g<count) n=min(block(start+3).x,32u);
+    SetMeshOutputsEXT(n*3,n);
+    uint t=gl_LocalInvocationIndex;
+    if (t>=n) return;
+    vec3 right=uintBitsToFloat(block(1).xyz), up=uintBitsToFloat(block(2).xyz);
+    vec3 back=uintBitsToFloat(block(3).xyz);
+    vec4 lens=uintBitsToFloat(block(5));
+    if (sky) {
+        for (uint v=0;v<3;v++) {
+            vec2 q=vec2(v==1 ? 3.:-1., v==2 ? 3.:-1.);
+            gl_MeshVerticesEXT[v].gl_Position=vec4(q,1,1);
+            normal[v]=right*(q.x/lens.x)-up*(q.y/lens.y)-back;
+            linearZ[v]=-1;
+        }
+        gl_PrimitiveTriangleIndicesEXT[0]=uvec3(0,1,2);
+        return;
+    }
+    vec4 r0=uintBitsToFloat(block(start)),r1=uintBitsToFloat(block(start+1)),r2=uintBitsToFloat(block(start+2));
+    vec3 p[3];
+    for (uint v=0;v<3;v++){
+        vec4 local=vec4(pointAt((start+4)*4+9*t+3*v),1);
+        p[v]=vec3(dot(r0,local),dot(r1,local),dot(r2,local)); // TLAS translations are camera relative.
+        float w=-dot(back,p[v]);
+        gl_MeshVerticesEXT[3*t+v].gl_Position = vec4(dot(right,p[v])*lens.x, -dot(up,p[v])*lens.y,
+                                                     (w-lens.z)*lens.w/(lens.w-lens.z),w);
+        linearZ[3*t+v]=w;
+    }
+    vec3 N=normalize(cross(p[1]-p[0],p[2]-p[0]));
+    for (uint v=0;v<3;v++) normal[3*t+v]=N;
+    gl_PrimitiveTriangleIndicesEXT[t]=uvec3(t*3,t*3+1,t*3+2);
+}

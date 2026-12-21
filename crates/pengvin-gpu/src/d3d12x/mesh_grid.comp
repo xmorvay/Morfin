@@ -1,0 +1,105 @@
+#version 460
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+
+layout(local_size_x = 64) in;
+
+struct MeshArgs {
+    uint64_t source;
+    uint64_t destination;
+    uint64_t count;
+    uint64_t stats;
+    uint stride;
+    uint maxDraws;
+    uint most;
+    uint gridRows;
+};
+
+layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer Table { MeshArgs entry[]; };
+layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer Pairs { u64vec2 pair[]; };
+layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer Words { uint word[]; };
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer Stats { uint word[]; };
+layout(buffer_reference, std430, buffer_reference_align = 4) writeonly buffer Result { uint word[]; };
+layout(buffer_reference, std430, buffer_reference_align = 16) writeonly buffer Grid {
+    uvec4 launch;
+    uvec4 first;
+    uvec4 last;
+};
+layout(push_constant, std430) uniform Inputs {
+    Table table;
+    uint entries;
+} pc;
+
+shared uint counts[8][7];
+
+uint groups(u64vec2 pair, uint i, MeshArgs draw) {
+    if (pair.y != 0ul && i >= Words(pair.y).word[0]) {
+        return 0u;
+    }
+    Words src = Words(pair.x);
+    uint x = src.word[0], y = src.word[1], z = src.word[2];
+    bool wide = y != 1u || z != 1u;
+    bool refused = x > draw.most;
+    if (wide || refused) {
+        Stats s = Stats(draw.stats);
+        atomicAdd(s.word[2], uint(wide));
+        atomicAdd(s.word[3], uint(refused));
+        uvec2 addr = unpackUint2x32(pair.x);
+        atomicExchange(s.word[14], addr.x);
+        atomicExchange(s.word[15], addr.y);
+        atomicExchange(s.word[16], x);
+        atomicExchange(s.word[17], y);
+        atomicExchange(s.word[18], z);
+        atomicExchange(s.word[19], 0u);
+        atomicExchange(s.word[20], 0u);
+    }
+    return refused ? 0u : x;
+}
+
+uvec4 prefix(uvec4 values) {
+    values += uvec4(0u, values.xyz);
+    return values + uvec4(0u, 0u, values.xy);
+}
+
+void main() {
+    uint tile = gl_LocalInvocationIndex >> 3u;
+    uint lane = gl_LocalInvocationIndex & 7u;
+    uint index = gl_GlobalInvocationID.x >> 3u;
+    MeshArgs draw;
+    bool grid = false;
+    if (index < pc.entries) {
+        draw = pc.table.entry[index];
+        grid = draw.gridRows != 0u;
+        if (!grid) {
+            Result dst = Result(draw.destination);
+            for (uint i = lane; i < draw.maxDraws; i += 8u) {
+                uint64_t addr = draw.source + uint64_t(i) * draw.stride;
+                dst.word[3u * i] = groups(u64vec2(addr, draw.count), i, draw);
+                dst.word[3u * i + 1u] = 1u;
+                dst.word[3u * i + 2u] = 1u;
+            }
+        } else if (lane < 7u) {
+            uint n = 0u;
+            if (lane < draw.gridRows) {
+                n = groups(Pairs(draw.source).pair[lane], 0u, draw);
+            }
+            counts[tile][lane] = n;
+        }
+    }
+    barrier();
+    if (lane != 0u || !grid) {
+        return;
+    }
+    Grid dst = Grid(draw.destination);
+    uvec4 first = prefix(uvec4(counts[tile][0], counts[tile][1], counts[tile][2], counts[tile][3]));
+    uvec4 last = prefix(uvec4(counts[tile][4], counts[tile][5], counts[tile][6], 0u)) + first.w;
+    dst.first = first;
+    dst.last = uvec4(last.xyz, 0u);
+    uint total = last.z;
+    uint x = total, y = 1u;
+    if (total > draw.most) {
+        y = (total + draw.most - 1u) / draw.most;
+        x = (total - 1u) / y + 1u;
+    }
+    dst.launch = uvec4(x, y, 1u, 0u);
+}

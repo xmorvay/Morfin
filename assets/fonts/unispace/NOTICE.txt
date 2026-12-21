@@ -1,0 +1,6 @@
+Unispace Bold 5.000 by Raymond Larabie, Typodermic Fonts
+Public domain dedication on 15 April 2024
+https://typodermicfonts.com/between-the-lines/stories/unispace/
+
+Font data from the MangoHud-Windows default font
+https://github.com/Leclowndu93150/MangoHud-Windows/blob/52592550824ae11d5c68a6826f07db5f60220d23/src/font_unispace.c

@@ -1,43 +1,105 @@
-/target/
-/dist/
-/Run-Bench.ps1
+# ---------------------------------------------------------------------------
+# RULE #1: nothing from the game (or any other proprietary source) is ever
+# committed.
+# Everything is built from files the user supplies at runtime.
 
-*.log
-*.part
-*.zip
-*.dll
-*.exe
-*.pdb
-*.dmp
-*.mdmp
-*.rpf
-*.xvd
-*.xs
+# Build output
+/target*/
+/tests/fixtures/*/target/
+/mods/*/target/
+/mods/example-mod/Cargo.lock
 
-# Local runtime downloads and game-derived data.
-/D3D12/
-/dlss/
-/fsr/
-/streamline/
-/sdl3-license.txt
-/.cache/
-/cache/
-/data/
-/dumps/
+# Places people tend to drop data into. Keep data outside the repo instead.
 /game/
-/logs/
-/saves/
-/storage/
-
-/bin/
+/games/
 /data/
+/dump/
+/dumps/
+/extracted/
 /cache/
-/custom-radios/
-/skin/
-/*.exe
-/*.local.*
+/out/
+
+# Executables, libraries, symbols
+*.exe
+*.dll
+*.pdb
+*.lib
+*.sys
+*.obj
+*.exp
+*.ilk
+
+# Console packages and containers
+*.xvd
+*.xvc
+*.msixvc
+*.xsp
+*.cab
+*.msi
+
+# Typical game data (non-exhaustive on purpose; the policy check is an allowlist)
+*.bin
+!/crates/pengvin-formats/src/bcpack-tables.bin
+!/crates/pengvin-vk/src/hud/font.bin
+!/mods/cheat-menu/src/font.bin
+!/mods/villain-wear/cac-menu/ui/tests/fixtures/thumbs/thumbs-atlas.bin
+!/first-uses/*.bin
+*.dat
+*.pak
+*.rpf
+*.dds
+*.ktx
+*.ktx2
+*.dxbc
+*.dxil
+*.cso
+*.spv
+!crates/pengvin-vk/src/vk/windows/scene.vert.spv
+!crates/pengvin-vk/src/vk/windows/scene.frag.spv
+!crates/pengvin-vk/src/vk/windows/volume.vert.spv
+!crates/pengvin-vk/src/vk/windows/world.mesh.spv
+!crates/pengvin-vk/src/vk/windows/world.frag.spv
+*.wav
+*.xma
+*.ogg
+*.opus
+*.mp3
+*.mp4
+*.bik
+*.bk2
+*.awc
+*.zip
+*.7z
+*.rar
+
+# Editor / OS noise
+.vs/
+.idea/
+*.swp
+Thumbs.db
+.DS_Store
+
+# Fetched, built or written here
+/deps
+/local
+/probe/
+/bisect/
+/fix/
 *.log
-.env*
-/launcher-config.json
-/morfin-portable.txt
-/bindings.ini
+vkd3d-proton.cache*
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+/windows/host/target/
+/dist/
+*.py
+*.ps1
+*.sh
+*.bat
+*.cmd
+desktop.ini
+!/windows/host/crates/larp-formats/src/bcpack/bcpack-tables.bin
+!/crates/pengvin-gpu/src/rt_shadow_composite/resolve.spv
+!/crates/pengvin-gpu/src/rt_shadow_composite/scan.spv

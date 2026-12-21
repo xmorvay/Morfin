@@ -1,0 +1,19 @@
+{
+  "pixel_sha256": "2160f3bed432de294cd6d5ee57517c2da391cf45de759f84ef9e1fbb6aacca5b",
+  "float_mode": 192,
+  "wave64": true,
+  "ps_input_addr": 34818,
+  "ps_in_control": 8,
+  "user_sgpr_count": 17,
+  "ps_input_cntl": [
+    0,
+    1,
+    2,
+    3,
+    1028,
+    50855941,
+    50855942,
+    50855943
+  ],
+  "candidate_pixel_sha256": "9ed56354cf3e23bb58d9b475d34f2046b239adfdc698da74aab97826b55fbb39"
+}
