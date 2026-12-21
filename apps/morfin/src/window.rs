@@ -3,6 +3,7 @@ use crate::{
     Renderer, library,
     motion::Motion,
     options::{Options, TABS, Tab},
+    pacing::{Event, FrameClock},
     ui::{Action, H, Layout, View, W},
 };
 use anyhow::{Result, ensure};
@@ -26,7 +27,7 @@ use windows_sys::{
 };
 
 const LAYOUT_CHANGED: u32 = WM_APP + 9;
-const FRAME_TIMER: usize = 1;
+const MONITOR_CHANGED: u32 = WM_APP + 10;
 const RESIZE_TIMER: usize = 2;
 const LEAVE: u32 = 0x02A3; // WM_MOUSELEAVE
 const STYLE: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_THICKFRAME;
@@ -94,11 +95,13 @@ unsafe extern "system" fn dispatch(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                 }
                 return 0;
             }
-            WM_SIZE | WM_EXITSIZEMOVE | WM_DISPLAYCHANGE => {
+            WM_MOVE | WM_DISPLAYCHANGE => {
+                PostMessageW(hwnd, MONITOR_CHANGED, (msg == WM_DISPLAYCHANGE) as usize, 0);
+            }
+            WM_SIZE | WM_EXITSIZEMOVE => {
                 PostMessageW(hwnd, LAYOUT_CHANGED, 0, 0);
             }
             WM_DESTROY => {
-                KillTimer(hwnd, FRAME_TIMER);
                 KillTimer(hwnd, RESIZE_TIMER);
                 SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
                 PostQuitMessage(0);
@@ -180,7 +183,7 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
     let mut hover = None;
     let mut pressed = None;
     let mut status = None;
-    view.render(mode, folder.as_deref(), status, hover);
+    view.render(mode, folder.as_deref(), status);
     let frames = Box::new(RefCell::new(Motion::new(&view)));
     let mut preparing: Option<std::thread::JoinHandle<Result<View>>> = None;
     let host = std::env::current_exe()?.with_file_name("MorfinHost.exe");
@@ -240,24 +243,22 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
         }
         SetWindowLongPtrW(win.0, GWLP_USERDATA, (&raw const *frames) as isize);
         ShowWindow(win.0, SW_SHOW);
-        let mut msg = std::mem::zeroed();
+        let mut clock = FrameClock::new(win.0);
         loop {
-            let result = GetMessageW(&mut msg, null_mut(), 0, 0);
-            if result < 0 {
-                return Err(std::io::Error::last_os_error().into());
-            }
-            if result == 0 {
-                return Ok(None);
-            }
-            if msg.message == WM_TIMER && msg.hwnd == win.0 && msg.wParam == FRAME_TIMER {
-                let mut motion = frames.borrow_mut();
-                if motion.active {
-                    motion.tick(&mut view);
+            let animating = frames.borrow().animating();
+            let msg = match clock.event(animating)? {
+                Event::Quit => return Ok(None),
+                Event::Message(msg) => msg,
+                Event::Frame => {
+                    frames.borrow_mut().tick(&mut view);
                     InvalidateRect(win.0, null(), 0);
+                    UpdateWindow(win.0);
+                    clock.presented();
+                    continue;
                 }
-                if !motion.active {
-                    KillTimer(win.0, FRAME_TIMER);
-                }
+            };
+            if msg.message == MONITOR_CHANGED && msg.hwnd == win.0 {
+                clock.refresh(win.0, msg.wParam != 0);
                 continue;
             }
             let mut client = RECT::default();
@@ -297,13 +298,15 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
                     );
                 }
                 if repaint {
-                    KillTimer(win.0, FRAME_TIMER);
-
                     hover = None;
                     pressed = None;
                     view.pressed = None;
-                    view.render(mode, folder.as_deref(), status, hover);
-                    frames.replace(Motion::new(&view));
+                    view.render(mode, folder.as_deref(), status);
+                    let mut resized = Motion::new(&view);
+                    if let Some(i) = view.focus {
+                        resized.point(&mut view, Some(Action::Adjust(i, 0)), false);
+                    }
+                    frames.replace(resized);
                     InvalidateRect(win.0, null(), 0);
                 }
                 continue;
@@ -406,7 +409,9 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
                     continue;
                 }
             };
-            view.pressed = pressed;
+            let play_pressed = pressed.filter(|a| *a == Action::Play);
+            let press_changed = view.pressed != play_pressed;
+            view.pressed = play_pressed;
             if let Some(action) = action {
                 status = None;
                 match action {
@@ -420,6 +425,7 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
                         view.focus = None;
                         hover = None;
                     }
+                    Action::Select(tab) if from == Some(tab) => continue,
                     Action::Select(tab) => {
                         view.settings = Some(tab);
                         view.focus = None;
@@ -478,17 +484,16 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
             if matches!(msg.message, WM_LBUTTONUP | WM_KEYDOWN) {
                 enabled = animations_enabled();
             }
-            view.render(mode, folder.as_deref(), status, hover);
             let mut motion = frames.borrow_mut();
-            motion.begin(&mut view, from, enabled);
-            if motion.active && SetTimer(win.0, FRAME_TIMER, 10, None) != 0 {
-                continue;
+            if action.is_some() || press_changed {
+                view.render(mode, folder.as_deref(), status);
+                motion.begin(&mut view, from, enabled);
             }
-            KillTimer(win.0, FRAME_TIMER);
-            if motion.active {
-                motion.finish(&mut view);
+            let highlight = view.focus.map(|i| Action::Adjust(i, 0)).or(hover);
+            motion.point(&mut view, highlight, enabled);
+            if !motion.animating() {
+                InvalidateRect(win.0, null(), 0);
             }
-            InvalidateRect(win.0, null(), 0);
         }
     }
 }

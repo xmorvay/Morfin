@@ -12,6 +12,8 @@ mod motion;
 #[cfg(windows)]
 mod options;
 #[cfg(windows)]
+mod pacing;
+#[cfg(windows)]
 mod profile;
 #[cfg(windows)]
 mod ui;

@@ -4,11 +4,11 @@
 <p align="center">
   <a href="https://github.com/xmorvay/Morfin/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/xmorvay/Morfin?label=Version&amp;style=flat-square&amp;color=7851ac&amp;labelColor=2d2145"></a>
   <a href="https://github.com/xmorvay/Morfin/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/xmorvay/Morfin?label=Stars&amp;style=flat-square&amp;color=7851ac&amp;labelColor=2d2145"></a>
-  <a href="https://github.com/xmorvay/Morfin/releases/tag/v0.9.0"><img alt="Morfin.exe in the launcher package, 9.64 MiB" src="https://img.shields.io/badge/Morfin.exe-9.64%20MiB-7851ac?style=flat-square&amp;labelColor=2d2145"></a>
+  <a href="https://github.com/xmorvay/Morfin/releases/tag/v0.9.0"><img alt="Morfin.exe in the launcher package, 9.65 MiB" src="https://img.shields.io/badge/Morfin.exe-9.65%20MiB-7851ac?style=flat-square&amp;labelColor=2d2145"></a>
   <a href="https://github.com/xmorvay/Morfin/search?l=rust"><img alt="Rust 48.3% of code on GitHub" src="https://img.shields.io/badge/Rust-48.3%25-7851ac?style=flat-square&amp;labelColor=2d2145"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64.zip"><strong>Download for Windows x64</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64-r5.zip"><strong>Download for Windows x64</strong></a> &nbsp;·&nbsp;
   <a href="#build-from-source">Build from source</a> &nbsp;·&nbsp;
   <a href="config/KEYBINDS.txt">Key bindings</a>
 </p>
@@ -23,7 +23,7 @@ Morfin runs Grand Theft Auto VI on Windows x64. You’ll need your own copy of g
 2. Open `Morfin.exe` and click **Play**.
 3. Select the folder that contains `MicrosoftGame.config`. Morfin remembers it the next time you play.
 
-Use the gear in the upper right to open Settings. You can resize the launcher by dragging its edges.
+Click the gear in the upper right to open Settings. Launcher animations follow the refresh rate of the current monitor and respect the Windows animation setting.
 
 | Settings | Options |
 | --- | --- |

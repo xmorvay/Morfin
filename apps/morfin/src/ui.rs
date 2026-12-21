@@ -24,12 +24,15 @@ pub enum Action {
     Select(Tab),
     Adjust(usize, isize),
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 struct Box2(i32, i32, i32, i32, i32);
 impl Box2 {
     fn distance(self, x: i32, y: i32) -> f32 {
+        self.distance_at(x as f32, y)
+    }
+    fn distance_at(self, x: f32, y: i32) -> f32 {
         let Self(l, t, w, h, r) = self;
-        let dx = (x as f32 + 0.5 - l as f32 - w as f32 / 2.).abs() - w as f32 / 2. + r as f32;
+        let dx = (x + 0.5 - l as f32 - w as f32 / 2.).abs() - w as f32 / 2. + r as f32;
         let dy = (y as f32 + 0.5 - t as f32 - h as f32 / 2.).abs() - h as f32 / 2. + r as f32;
         (dx.max(0.).powi(2) + dy.max(0.).powi(2)).sqrt() + dx.max(dy).min(0.) - r as f32
     }
@@ -276,6 +279,65 @@ pub struct View {
     pub options: Options,
     pub focus: Option<usize>,
 }
+/// A highlight is drawn over the current frame, including an in-flight tab change.
+/// Moving within one control (e.g. from its left arrow to its right) keeps its light.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Spot(Box2);
+
+impl Spot {
+    pub fn restore(self, frame: &mut [u8], view: &View) {
+        let Box2(_, y, _, h, _) = self.0;
+        let start = view.layout.offset(0, y.max(0));
+        let end = view.layout.offset(0, (y + h).min(view.layout.h));
+        frame[start..end].copy_from_slice(&view.pixels[start..end]);
+    }
+
+    pub fn draw(self, frame: &mut [u8], layout: Layout, level: f32) {
+        let Box2(l, t, w, h, _) = self.0;
+        // A soft top light and a brighter glass rim. Leave the type in place so
+        // the glyphs stay sharp even on fast direction changes.
+        for y in t.max(0)..(t + h).min(layout.h) {
+            let light = 0.18 - 0.08 * (y - t) as f32 / h as f32;
+            for x in l.max(0)..(l + w).min(layout.w) {
+                let edge = -self.0.distance(x, y);
+                if edge < -0.5 {
+                    continue;
+                }
+                let rim = (1.5 - edge / layout.scale).clamp(0., 1.);
+                let strength = level * (light + rim * 0.19) * (edge + 0.5).clamp(0., 1.);
+                let amt = (strength * 256.) as u16;
+                let at = layout.offset(x, y);
+                for c in &mut frame[at..at + 3] {
+                    let base = u16::from(*c);
+                    *c = (base + (((255 - base) * amt + 128) >> 8)) as u8;
+                }
+            }
+        }
+    }
+}
+
+impl View {
+    pub fn spot(&self, action: Option<Action>) -> Option<Spot> {
+        let (anchor, area) = match (self.settings, action?) {
+            (None, Action::Toggle) => (Anchor::Right, GEAR),
+            (None, Action::Play) => (Anchor::Bottom, PLAY),
+            (None, Action::Browse) => (Anchor::Bottom, FOLDER),
+            (Some(_), Action::Toggle) => (Anchor::Center, CLOSE),
+            (Some(tab), Action::Select(t)) if t != tab => {
+                (Anchor::Center, tab_box(tab_index(t) as usize))
+            }
+            (Some(Tab::General), Action::Browse) => (Anchor::Center, PICK),
+            (Some(Tab::General), Action::Vulkan) => (Anchor::Center, VK),
+            (Some(Tab::General), Action::Dx12) => (Anchor::Center, DX),
+            (Some(_), Action::Adjust(i, _)) if !self.options.rows.get(i)?.locked => {
+                (Anchor::Center, row_box(i))
+            }
+            _ => return None,
+        };
+        Some(Spot(self.layout.rect(anchor, area)))
+    }
+}
+
 impl View {
     pub fn new() -> Result<Self> {
         Self::at(Layout::fit(W, H))
@@ -310,7 +372,7 @@ impl View {
     pub fn prepared(layout: Layout) -> Result<Self> {
         let mut view = Self::at(layout)?;
         view.prepare_sheet();
-        view.render(Renderer::Vulkan, None, None, None);
+        view.render(Renderer::Vulkan, None, None);
         Ok(view)
     }
     pub fn adopt(&mut self, mut next: Self) {
@@ -319,23 +381,30 @@ impl View {
         next.focus = self.focus;
         *self = next;
     }
-    fn panel(&mut self, area: Box2, surface: Surface, hot: bool) {
-        let large = area.2 > 300;
+    fn panel(&mut self, area: Box2, surface: Surface) {
+        self.paint_panel(
+            self.layout.rect(self.anchor, area),
+            surface,
+            area.2 > 300,
+            0.,
+        );
+    }
+    fn paint_panel(&mut self, area: Box2, surface: Surface, large: bool, shift: f32) {
         let canvas = self.layout;
-        let area = canvas.rect(self.anchor, area);
         let scale = canvas.scale;
         let Box2(l, t, w, h, _) = area;
         for y in (t - canvas.px(6)).max(0)..(t + h + canvas.px(10)).min(canvas.h) {
             for x in (l - canvas.px(6)).max(0)..(l + w + canvas.px(6)).min(canvas.w) {
-                let d = area.distance(x, y);
+                let d = area.distance_at(x as f32 - shift, y);
                 if d > 9. * scale {
                     continue;
                 }
                 let (u, v) = ((x - l) as f32 / w as f32, (y - t) as f32 / h as f32);
                 let at = canvas.offset(x, y);
                 let orig = read(&self.pixels, at);
-                let shadow =
-                    (1. - area.distance(x, y - canvas.px(4)).max(0.) / (7. * scale)).clamp(0., 1.);
+                let shadow = (1.
+                    - area.distance_at(x as f32 - shift, y - canvas.px(4)).max(0.) / (7. * scale))
+                    .clamp(0., 1.);
                 let base = mix(orig, [11, 4, 33], 0.31 * shadow);
                 let mut c = match surface {
                     Surface::Glass => {
@@ -372,9 +441,6 @@ impl View {
                         )
                     }
                 };
-                if hot {
-                    c = mix(c, WHITE, 0.17);
-                }
                 let shine = 0.18 + 0.39 * (u + v - 1.).abs() + 0.19 * (1. - v);
                 let edge = (1.35 + d).clamp(0., 1.)
                     * if matches!(surface, Surface::Inset) {
@@ -520,27 +586,24 @@ impl View {
         }
         format!("…{suffix}")
     }
-    pub fn tabs(&mut self, index: f32, hover: Option<Action>) {
+    pub fn tabs(&mut self, index: f32) {
         let (start, end) = self.layout.tab_rows();
         let first = self.layout.offset(0, start.max(0));
         let last = self.layout.offset(0, end.min(self.layout.h));
         self.pixels[first..last].copy_from_slice(&self.sheet[first..last]);
-        let mut pill = tab_box(0);
-        pill.0 += (119. * index).round() as i32;
-        self.panel(pill, Surface::Selected, false);
-        for (i, (t, name)) in TABS.into_iter().enumerate() {
+        let tab = |i| self.layout.rect(Anchor::Center, tab_box(i));
+        let mut pill = tab(index.floor() as usize);
+        let dx = (tab(index.ceil() as usize).0 - pill.0) as f32 * index.fract();
+        pill.0 += dx.round() as i32;
+        self.paint_panel(pill, Surface::Selected, false, dx - dx.round());
+        for (i, (_, name)) in TABS.into_iter().enumerate() {
             let area = tab_box(i);
-            let normal = if hover == Some(Action::Select(t)) {
-                WHITE
-            } else {
-                PALE
-            };
             self.draw_text(
                 (area.0 + (area.2 - self.width(name, 16.)) / 2, area.1 + 8),
                 16.,
-                normal,
+                PALE,
                 name,
-                Some(self.layout.rect(Anchor::Center, pill)),
+                Some(pill),
             );
         }
     }
@@ -559,27 +622,21 @@ impl View {
                 }
                 dst[3] = 255;
             }
-            self.panel(SHEET, Surface::Glass, false);
-            self.panel(Box2(178, SHEET.1 + 72, 484, 44, 16), Surface::Inset, false);
+            self.panel(SHEET, Surface::Glass);
+            self.panel(Box2(178, SHEET.1 + 72, 484, 44, 16), Surface::Inset);
             self.sheet = self.pixels.clone();
         }
     }
-    fn prefs(
-        &mut self,
-        mode: Renderer,
-        folder: Option<&Path>,
-        status: Option<&str>,
-        hover: Option<Action>,
-    ) {
+    fn prefs(&mut self, mode: Renderer, folder: Option<&Path>, status: Option<&str>) {
         self.prepare_sheet();
         self.pixels.copy_from_slice(&self.sheet);
         let tab = self.settings.expect("settings tab");
         let top = SHEET.1;
         self.text(178, top + 19, 26., WHITE, "Settings");
         let exit = CLOSE;
-        self.panel(exit, Surface::Inset, hover == Some(Action::Toggle));
+        self.panel(exit, Surface::Inset);
         self.icon("x", exit.0 + 10, exit.1 + 10, 20);
-        self.tabs(tab_index(tab), hover);
+        self.tabs(tab_index(tab));
         if let Some(msg) = status {
             self.text(313, top + 28, 13., [255, 210, 222], msg);
         }
@@ -603,11 +660,9 @@ impl View {
                 } else {
                     row.value()
                 };
-                let hot =
-                    matches!(hover,Some(Action::Adjust(n,_)) if n==i) || self.focus == Some(i);
                 let color = if locked { PALE } else { WHITE };
                 self.text(180, area.1 + 8, 16.5, color, name);
-                self.panel(area, Surface::Inset, !locked && hot);
+                self.panel(area, Surface::Inset);
                 if !locked {
                     self.icon("left", area.0 + 9, area.1 + 9, 19);
                     self.icon("arrow", area.0 + area.2 - 28, area.1 + 9, 19);
@@ -623,28 +678,17 @@ impl View {
             return;
         }
         self.text(180, 176, 17., PALE, "Game folder");
-        self.panel(PICK, Surface::Inset, hover == Some(Action::Browse));
+        self.panel(PICK, Surface::Inset);
         self.icon("folder", 196, 228, 22);
         self.text(235, 229, 16., WHITE, &self.short_path(folder, 375, 16.));
         self.icon("arrow", 628, 230, 18);
         self.text(180, 306, 17., PALE, "Renderer");
-        self.panel(Box2(178, 339, 484, 58, 16), Surface::Inset, false);
-        for (area, action, renderer) in [
-            (VK, Action::Vulkan, Renderer::Vulkan),
-            (DX, Action::Dx12, Renderer::Dx12),
-        ] {
+        self.panel(Box2(178, 339, 484, 58, 16), Surface::Inset);
+        for (area, renderer) in [(VK, Renderer::Vulkan), (DX, Renderer::Dx12)] {
             let active = mode == renderer;
             let name = renderer.label();
-            if active || hover == Some(action) {
-                self.panel(
-                    area,
-                    if active {
-                        Surface::Selected
-                    } else {
-                        Surface::Glass
-                    },
-                    hover == Some(action),
-                );
+            if active {
+                self.panel(area, Surface::Selected);
             }
             self.text(
                 area.0 + (area.2 - self.width(name, 16.)) / 2,
@@ -655,33 +699,27 @@ impl View {
             );
         }
     }
-    pub fn render(
-        &mut self,
-        mode: Renderer,
-        folder: Option<&Path>,
-        status: Option<&str>,
-        hover: Option<Action>,
-    ) {
+    pub fn render(&mut self, mode: Renderer, folder: Option<&Path>, status: Option<&str>) {
         if self.settings.is_some() {
-            self.prefs(mode, folder, status, hover);
+            self.prefs(mode, folder, status);
             return;
         }
         self.pixels.copy_from_slice(&self.artwork);
         self.anchor = Anchor::Left;
         self.text(35, 14, 49., WHITE, "MORFIN");
         self.anchor = Anchor::Right;
-        self.panel(GEAR, Surface::Glass, hover == Some(Action::Toggle));
+        self.panel(GEAR, Surface::Glass);
         self.icon("gear", 775, 37, 24);
         self.anchor = Anchor::Bottom;
         let start = self.layout.point(Anchor::Bottom, 0, DOCK.1 - 7).1.max(0);
         let first = self.layout.offset(0, start);
         if self.dock.is_empty() {
-            self.panel(DOCK, Surface::Glass, false);
+            self.panel(DOCK, Surface::Glass);
             self.dock = self.pixels[first..].to_vec();
         } else {
             self.pixels[first..].copy_from_slice(&self.dock);
         }
-        self.panel(FOLDER, Surface::Glass, hover == Some(Action::Browse));
+        self.panel(FOLDER, Surface::Glass);
         self.icon("folder", 60, 393, 24);
         self.text(117, 382, 19., WHITE, &self.short_path(folder, 430, 19.));
         self.text(
@@ -696,17 +734,14 @@ impl View {
             status.unwrap_or(mode.label()),
         );
         self.icon("arrow", 565, 395, 19);
-        let hot = hover == Some(Action::Play);
         let offset = if self.pressed == Some(Action::Play) {
             1
-        } else if hot {
-            -2
         } else {
             0
         };
         let mut button = PLAY;
         button.1 += offset;
-        self.panel(button, Surface::Button, hot && offset < 0);
+        self.panel(button, Surface::Button);
         self.icon("play", 669, 394 + offset, 22);
         self.text(703, 386 + offset, 27., INK, "PLAY");
     }
@@ -718,7 +753,7 @@ pub fn snapshot(path: &Path, settings: Option<Tab>) -> Result<()> {
     if let Some(tab) = settings {
         view.options = Options::load(tab, None)?;
     }
-    view.render(Renderer::Vulkan, None, None, None);
+    view.render(Renderer::Vulkan, None, None);
     for px in view.pixels.chunks_exact_mut(4) {
         px.swap(0, 2);
     }
@@ -781,7 +816,7 @@ mod tests {
         view.options = Options::load(Tab::Graphics, None).unwrap();
         for (w, h) in [(980, 420), (700, 500), (W, H)] {
             view.adopt(View::prepared(Layout::fit(w, h)).unwrap());
-            view.render(Renderer::Vulkan, None, None, None);
+            view.render(Renderer::Vulkan, None, None);
             assert_eq!(view.pixels.len(), (w * h * 4) as usize);
             assert_eq!(view.settings, Some(Tab::Graphics));
             assert_eq!(view.sheet.len(), view.pixels.len());
@@ -815,9 +850,9 @@ mod tests {
     fn surfaces_keep_the_same_address_and_handle_long_paths() {
         let mut view = View::new().unwrap();
         let allocation = view.pixels.as_ptr();
-        view.render(Renderer::Vulkan, None, None, None);
+        view.render(Renderer::Vulkan, None, None);
         let original = view.pixels.clone();
-        view.render(Renderer::Dx12, None, None, None);
+        view.render(Renderer::Dx12, None, None);
         assert_ne!(original, view.pixels);
         let long = "D:/İstanbul/".repeat(500);
         for screen in [
@@ -831,12 +866,7 @@ mod tests {
                 view.options = Options::load(tab, None).unwrap();
             }
             view.settings = screen;
-            view.render(
-                Renderer::Vulkan,
-                Some(Path::new(&long)),
-                None,
-                Some(Action::Browse),
-            );
+            view.render(Renderer::Vulkan, Some(Path::new(&long)), None);
             assert_ne!(original, view.pixels);
             assert_eq!(view.pixels.as_ptr(), allocation);
         }
