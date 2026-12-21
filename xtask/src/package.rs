@@ -9,6 +9,7 @@ const DATA: &[&str] = &[
     "config/KEYBINDS.txt",
     "ast/morfin.png",
     "ast/launcher.png",
+    "ast/settings.png",
     "config/config.example.toml",
     "config/key-binds.trq.txt",
     "config/bindings-trq.ini",
@@ -74,6 +75,14 @@ pub fn stage(target: &Path, host: &Path, dest: &Path) -> Result<()> {
             "MorfinHost.exe".into(),
         ),
         ("x64/host/LICENSE".into(), "licenses/Vodka-LICENSE".into()),
+        (
+            "ast/fonts/monasans/OFL.txt".into(),
+            "licenses/MonaSans-OFL.txt".into(),
+        ),
+        (
+            "ast/fonts/oswald/OFL.txt".into(),
+            "licenses/Oswald-OFL.txt".into(),
+        ),
         (
             "ast/fonts/inter/OFL.txt".into(),
             "licenses/Inter-OFL.txt".into(),

@@ -48,11 +48,8 @@ pub fn run(folder: &Path, play: bool, compose: bool, world: Option<&str>) -> Res
         .arg("run")
         .arg(folder.join(morfin_loader::windows::EXECUTABLE))
         .args(["--console", "series-s"])
-        .env("LARP_GAME_DIR", &folder)
-        .env("MORFIN_VK_COMPOSE", if compose { "1" } else { "0" });
-    if let Some(mode) = world {
-        cmd.env("MORFIN_VK_WORLD", mode).env("LARP_RT", "hardware");
-    }
+        .env("LARP_GAME_DIR", &folder);
+    configure_renderer(&mut cmd, compose, world);
     if play {
         cmd.arg("--execute");
     }
@@ -95,7 +92,7 @@ pub fn run(folder: &Path, play: bool, compose: bool, world: Option<&str>) -> Res
     if profile.value("title.turkish_subtitles") == Some("false") {
         default(&mut cmd, "MORFIN_NATIVE_SUBTITLES", "0");
     }
-    let tr_q = profile.value("input.key_binds") == Some("tr-q");
+    let tr_q = profile.tr_q();
     if tr_q {
         default(&mut cmd, "LARP_MNK", "1");
         default(&mut cmd, "LARP_PROMPTS", "keys");
@@ -112,4 +109,37 @@ pub fn run(folder: &Path, play: bool, compose: bool, world: Option<&str>) -> Res
     let status = cmd.status().context("MorfinHost.exe başlatılamadı")?;
     ensure!(status.success(), "Windows D3D12 oturumu {status}");
     Ok(())
+}
+
+fn configure_renderer(cmd: &mut Command, compose: bool, world: Option<&str>) {
+    cmd.env("MORFIN_VK_COMPOSE", if compose { "1" } else { "0" });
+    // Do not let an inherited world mode override an explicit renderer switch.
+    cmd.env_remove("MORFIN_VK_WORLD");
+    if let Some(mode) = world.filter(|_| compose) {
+        cmd.env("MORFIN_VK_WORLD", mode).env("LARP_RT", "hardware");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn command_switches_clear_inherited_modes() {
+        for (mode, compose, world) in [
+            (crate::Renderer::Vulkan, "1", Some("native")),
+            (crate::Renderer::Dx12, "0", None),
+        ] {
+            let mut cmd = Command::new("MorfinHost.exe");
+            cmd.env("MORFIN_VK_WORLD", "split");
+            let (enabled, wanted) = mode.params();
+            configure_renderer(&mut cmd, enabled, wanted);
+            let var = |key: &str| {
+                cmd.get_envs()
+                    .find(|(name, _)| *name == key)
+                    .map(|(_, v)| v.and_then(OsStr::to_str))
+            };
+            assert_eq!(var("MORFIN_VK_COMPOSE"), Some(Some(compose)));
+            assert_eq!(var("MORFIN_VK_WORLD"), Some(world));
+        }
+    }
 }

@@ -1,6 +1,5 @@
 Morfin • Türkçe Q (varsayılan)
 
-Settings > Keyboard menüsünden Turkish Q veya Default (RICO) seçebilirsin.
 config.toml dosyasında [input] altındaki key_binds için "tr-q" veya "built-in" kullan.
 
   WASD              Hareket / araç kullanma

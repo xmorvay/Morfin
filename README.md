@@ -4,53 +4,59 @@
 <p align="center">
   <a href="https://github.com/xmorvay/Morfin/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/xmorvay/Morfin?label=Version&amp;style=flat-square&amp;color=bd1022&amp;labelColor=343438"></a>
   <a href="https://github.com/xmorvay/Morfin/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/xmorvay/Morfin?label=Stars&amp;style=flat-square&amp;color=bd1022&amp;labelColor=343438"></a>
-  <a href="https://github.com/xmorvay/Morfin/releases/tag/v0.9.0"><img alt="Morfin.exe in v0.9.0, 9.46 MiB" src="https://img.shields.io/badge/Morfin.exe-9.46%20MiB-bd1022?style=flat-square&amp;labelColor=343438"></a>
+  <a href="https://github.com/xmorvay/Morfin/releases/tag/v0.9.0"><img alt="Morfin.exe in the launcher package, 9.38 MiB" src="https://img.shields.io/badge/Morfin.exe-9.38%20MiB-bd1022?style=flat-square&amp;labelColor=343438"></a>
   <a href="https://github.com/xmorvay/Morfin/search?l=rust"><img alt="Rust 48.3% of code on GitHub" src="https://img.shields.io/badge/Rust-48.3%25-bd1022?style=flat-square&amp;labelColor=343438"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/xmorvay/Morfin/releases/latest"><strong>Download for Windows x64</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/morfin-v0.9.0-windows-x64-LAUNCHER.zip"><strong>Download for Windows x64</strong></a> &nbsp;·&nbsp;
   <a href="#build-from-source">Build from source</a> &nbsp;·&nbsp;
   <a href="config/KEYBINDS.txt">Key bindings</a>
 </p>
 
-**Morfin** is a Windows x64 runtime for Grand Theft Auto VI. It supports build `1.0.2.1`. You'll need your own game files.
-
 ![Morfin launcher](ast/launcher.png)
 
-## Play
+Morfin runs Grand Theft Auto VI build `1.0.2.1` on Windows x64. You'll need your own game files.
 
-**Using the [0.9.0 release](https://github.com/xmorvay/Morfin/releases/tag/v0.9.0)?** Extract the **FULL** archive to a new folder. Run `MorfinSetup.exe` once, then drag your game folder onto `Morfin.exe`. The first launch takes longer while the game compiles shaders.
+## First launch
 
-**Using the launcher shown above?** [Build from source](#build-from-source), open `Morfin.exe`, and click **Select game folder**. Choose the directory containing `MicrosoftGame.config`. Click **Play**. Morfin remembers the folder for next time.
+1. Download the [Windows x64 launcher](https://github.com/xmorvay/Morfin/releases/download/v0.9.0/morfin-v0.9.0-windows-x64-LAUNCHER.zip) and extract the `Morfin` folder.
+2. Run `MorfinSetup.exe` once to install the runtime libraries.
+3. Open `Morfin.exe` and click **Play**. Select the folder containing `MicrosoftGame.config` when prompted. Morfin remembers the folder for next time.
 
-Press <kbd>Esc</kbd> and select **Morfin** to change settings in game. <kbd>F9</kbd> cycles the performance display.
+Use the gear in the upper right to change the folder or renderer. Press <kbd>Esc</kbd> in game and choose **Morfin** for graphics and controls. <kbd>F9</kbd> cycles the performance display.
 
-## Rendering
+<details>
+<summary>Launcher settings</summary>
 
-Hybrid mode uses Vulkan for selected passes and final composition. D3D12 still draws most of the world. To compare both paths, load the same save and use the same camera angle for each run.
+![Launcher settings](ast/settings.png)
+
+</details>
+
+### Choose a renderer
+
+The launcher defaults to **Vulkan hybrid**. Vulkan handles selected passes and final composition. DirectX 12 still renders most of the world.
+
+| Launch option | Renderer |
+| --- | --- |
+| `--vulkan` | Vulkan hybrid, the default |
+| `--dx12` | DirectX 12 only |
+
+These switches apply to one session. Run either command from the Morfin folder.
 
 ```powershell
-$game = "D:\Games\GTA VI"
-.\Morfin.exe --check-game $game
-.\Morfin.exe --play-native $game
+.\Morfin.exe --vulkan
+.\Morfin.exe --dx12
 ```
 
-| Command | What it runs |
-| --- | --- |
-| `--play-native` | Hybrid rendering |
-| `--play-compose` | D3D12 scene with Vulkan composition |
-| `--play` | D3D12 only |
-| `--check-compose` | A GPU test for shared textures and synchronization |
+To skip the launcher, pass your game folder as the last argument.
 
-## Files
-
-- **Launcher** · `config.toml` next to `Morfin.exe`. Start with the [sample configuration](config/config.example.toml) or use **Settings**.
-- **Game data** · `%LOCALAPPDATA%\Morfin\Windows`. Back up your saves before switching builds.
-- **Controls** · [Keyboard and mouse reference](config/KEYBINDS.txt).
+```powershell
+.\Morfin.exe --dx12 "D:\Games\GTA VI"
+```
 
 ## Build from source
 
-Install rustup, the Visual Studio C++ build tools, and a Windows SDK with the x64 DirectX Shader Compiler (`dxc.exe`). Morfin pins the Rust version in [rust-toolchain.toml](rust-toolchain.toml).
+Install rustup, the Visual Studio C++ build tools, and a Windows SDK with the x64 DirectX Shader Compiler (`dxc.exe`). The repository pins the Rust toolchain.
 
 ```powershell
 git clone https://github.com/xmorvay/Morfin.git
@@ -60,10 +66,18 @@ cargo xtask runtimes
 .\dist\Morfin\Morfin.exe
 ```
 
-The first command after `cd` builds the launcher, Windows host, and replacement shaders. The next downloads the required libraries and verifies their checksums. To keep several builds, pass the same new `--destination` folder to both `xtask` commands.
+`cargo xtask build` creates `dist\Morfin`. The runtime installer downloads the required libraries and checks their SHA-256 hashes. If you keep multiple builds, specify a fresh folder with `--destination` on both commands.
+
+## Files and controls
+
+| Location | Contents |
+| --- | --- |
+| `%LOCALAPPDATA%\Morfin\Windows` | Saves, cache, and the last game folder you selected |
+| `config\KEYBINDS.txt` | [Keyboard and mouse controls](config/KEYBINDS.txt) |
+| `config\config.example.toml` | [Optional overrides](config/config.example.toml). Copy to `config.toml` next to `Morfin.exe` to use them. |
 
 <details>
-<summary><strong>Development and tests</strong></summary>
+<summary><strong>Build and GPU checks</strong></summary>
 
 ```powershell
 cargo test --locked -p morfin -p morfin-vk -p morfin-text -p xtask

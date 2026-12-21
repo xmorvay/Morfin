@@ -624,7 +624,6 @@ dependencies = [
  "ab_glyph",
  "anyhow",
  "image",
- "morfin-heart",
  "morfin-loader",
  "morfin-shader",
  "morfin-text",
@@ -632,8 +631,8 @@ dependencies = [
  "resvg",
  "tempfile",
  "toml",
- "toml_edit",
  "windows",
+ "windows-sys",
 ]
 
 [[package]]

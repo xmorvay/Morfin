@@ -9,6 +9,8 @@ mod library;
 mod profile;
 #[cfg(windows)]
 mod ui;
+#[cfg(windows)]
+mod window;
 
 #[cfg(not(windows))]
 fn main() {
@@ -23,18 +25,23 @@ fn main() -> anyhow::Result<()> {
         vk::{VkContext, policy::describe_target, win_surface::Presenter},
     };
     let args: Vec<_> = std::env::args().skip(1).collect();
-    let mut snapshot = None;
-    let settings = matches!(
-        args.first().map(String::as_str),
-        Some("--preview" | "--snapshot-settings")
-    );
-    let preview = match args.as_slice() {
+    if let Some((mode, folder)) = Renderer::parse(&args) {
+        let (mode, selected) = match folder {
+            Some(path) => (mode, path.to_path_buf()),
+            None => match window::choose(mode)? {
+                Some(path) => path,
+                None => return Ok(()),
+            },
+        };
+        let (compose, world) = mode.params();
+        return launch::run(&selected, true, compose, world);
+    }
+    match args.as_slice() {
         [arg] if arg == "--version" => {
             println!("Morfin {}", env!("CARGO_PKG_VERSION"));
             return Ok(());
         }
-        [arg] if arg == "--preview" => true,
-        [arg] if arg == "--check" => false,
+        [arg] if arg == "--check" => (),
         [arg] if arg == "--check-compose" => {
             let report = morfin_vk::vk::composition_test::verify().map_err(anyhow::Error::msg)?;
             println!("{report}");
@@ -85,27 +92,27 @@ fn main() -> anyhow::Result<()> {
             );
             return Ok(());
         }
-        [arg, path] if arg == "--snapshot" || arg == "--snapshot-settings" => {
-            snapshot = Some(path);
-            false
+        [arg, path] if matches!(arg.as_str(), "--snapshot" | "--snapshot-settings") => {
+            return ui::snapshot(std::path::Path::new(path), arg == "--snapshot-settings");
         }
-        [folder] if std::path::Path::new(folder).is_dir() => {
-            return launch::run(std::path::Path::new(folder), true, true, Some("native"));
-        }
-        [] => true,
         [arg] if arg == "--help" => {
             println!(
-                "Morfin · Windows Vulkan\n--check     Test the GPU using a hidden window\n--check-compose     Verify D3D12/Vulkan SDR composition without a window\n--check-world <pipelines>   Link recorded graphics programs offline without starting the game\n--check-game <folder>   Validate the game folder, version and PE layout\n--preview   Edit the settings next to Morfin.exe (Esc to close)\n--snapshot <file.png>   Save the launcher view\n--snapshot-settings <file.png>   Save the settings view\n--bind-game <folder>   Load and bind without starting title threads\n--play <folder>   Start the Windows D3D12 reference.\n--play-compose <folder>   D3D12 scene with Vulkan SDR composition.\n--play-native <folder>   Route selected procedural draws to Vulkan and keep other draws on the host.\n--play-world <folder>   Experimental Vulkan rasterization from D3D12 RT geometry.\n--play-split <folder>   Compare Vulkan geometry (left) with the host (right)."
+                "Morfin [--vulkan | --dx12] [game folder]
+  --vulkan          Vulkan hybrid (default). D3D12 draws most of the world.
+  --dx12            Direct3D 12 only.
+  --check           Check the GPU without starting the game.
+  --check-compose   Verify texture sharing between D3D12 and Vulkan.
+  --check-game DIR  Check the game folder.
+  --version         Show the version.
+
+Omit the folder to open the launcher. In game, press Esc and choose Morfin."
             );
             return Ok(());
         }
-        _ => {
-            anyhow::bail!("Use --help to see Morfin options.")
-        }
-    };
-    let diagnostics = !preview && snapshot.is_none();
-    let ctx = VkContext::open(preview)?;
-    if diagnostics {
+        _ => anyhow::bail!("Use --help to see Morfin options."),
+    }
+    let ctx = VkContext::open(false)?;
+    {
         println!(
             "GPU  {}   vendor {:#06x}   mesh {}",
             ctx.name, ctx.vendor_id, ctx.mesh
@@ -161,7 +168,7 @@ fn main() -> anyhow::Result<()> {
     let (w, h) = display.size();
     let mut events = Vec::new();
     let exe = std::env::current_exe()?;
-    if diagnostics {
+    {
         let [r, g, b] = brand::BACKGROUND;
         let mut pixels = [b, g, r, 255].repeat(w as usize * h as usize);
         let height = (h * 3 / 4).min(w / 2);
@@ -180,7 +187,10 @@ fn main() -> anyhow::Result<()> {
         if !ctx.pump(&mut events) {
             return Ok(());
         }
-        display.show_bgra(&pixels)?;
+        for _ in 0..3 {
+            display.show_bgra(&pixels)?;
+        }
+        println!("Win32  3 Vulkan frames presented at {w}x{h}");
         let override_dir = std::env::var_os("MORFIN_NATIVE_SUBTITLES");
         if let Some(path) = morfin_text::resolve_dir(Some(&exe), override_dir.as_deref())
             && let Some(dictionary) = morfin_text::Dictionary::load(&path)?
@@ -188,85 +198,71 @@ fn main() -> anyhow::Result<()> {
             println!("Turkish dictionary  {} entries", dictionary.entries());
         }
     }
-    let mut profile = profile::Profile::load(exe.with_file_name("config.toml"))?;
-    // Screenshots are portable and never contain the user's installation path.
-    let folder = if preview { library::current() } else { None };
-    let mut view = ui::View::new(
-        (w, h),
-        &ctx.name,
-        ctx.vram().map(|m| m.heap),
-        folder,
-        settings,
-    )?;
-    let frame = view.render(&profile);
-    for _ in 0..2 {
-        if !ctx.pump(&mut events) {
-            return Ok(());
-        }
-        display.show_bgra(frame)?;
-    }
-    if diagnostics {
-        println!("Win32  3 Vulkan frames presented at {w}x{h}");
-    }
-    if let Some(path) = snapshot {
-        let mut rgba = frame.to_vec();
-        for pixel in rgba.as_chunks_mut::<4>().0 {
-            pixel.swap(0, 2);
-        }
-        let file = std::fs::File::create_new(path)?;
-        image::write_buffer_with_format(
-            &mut std::io::BufWriter::new(file),
-            &rgba,
-            w,
-            h,
-            image::ColorType::Rgba8,
-            image::ImageFormat::Png,
-        )?;
-    }
-    while preview && ctx.pump(&mut events) {
-        if !events.is_empty() {
-            for event in events.drain(..) {
-                match view.input(&mut profile, event) {
-                    ui::Action::Close => return Ok(()),
-                    ui::Action::Redraw => (),
-                    ui::Action::Browse => {
-                        match library::choose() {
-                            Ok(Some(path)) => view.folder = Some(path),
-                            Ok(None) => (),
-                            Err(err) => {
-                                eprintln!("{err:#}");
-                                view.status = Some(
-                                    "Unable to open this folder. Select the 1.0.2.1 game directory.",
-                                );
-                            }
-                        }
-                        break;
-                    }
-                    ui::Action::Play => {
-                        let Some(folder) = view.folder.as_deref() else {
-                            continue;
-                        };
-                        if !exe.with_file_name("MorfinHost.exe").is_file() {
-                            view.status =
-                                Some("MorfinHost.exe is missing. Install the full package.");
-                            break;
-                        }
-                        if !folder.join(morfin_loader::windows::EXECUTABLE).is_file() {
-                            view.folder = None;
-                            view.status = Some("Game files moved. Select the game folder again.");
-                            break;
-                        }
-                        let (compose, world) = profile.render_path();
-                        // Drop the window and all launcher GPU allocations before starting the host.
-                        drop(display);
-                        drop(ctx);
-                        return launch::run(folder, true, compose, world);
-                    }
-                }
-            }
-            display.show_bgra(view.render(&profile))?;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(16));
-    }
     Ok(())
+}
+
+// Keep alternate rendering paths explicit. Bare paths (including drag and drop) use hybrid mode.
+#[cfg(windows)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Renderer {
+    Vulkan,
+    Dx12,
+}
+#[cfg(windows)]
+impl Renderer {
+    fn parse(args: &[String]) -> Option<(Self, Option<&std::path::Path>)> {
+        fn flag(s: &str) -> Option<Renderer> {
+            match s {
+                "--vulkan" => Some(Renderer::Vulkan),
+                "--dx12" => Some(Renderer::Dx12),
+                _ => None,
+            }
+        }
+        fn path(s: &str) -> Option<&std::path::Path> {
+            (!s.is_empty() && !s.starts_with('-')).then(|| std::path::Path::new(s))
+        }
+        match args {
+            [] => Some((Self::Vulkan, None)),
+            [arg] if arg == "--preview" => Some((Self::Vulkan, None)),
+            [arg] if flag(arg).is_some() => Some((flag(arg)?, None)),
+            [folder] => Some((Self::Vulkan, Some(path(folder)?))),
+            [opt, folder] if flag(opt).is_some() => Some((flag(opt)?, Some(path(folder)?))),
+            [folder, opt] => Some((flag(opt)?, Some(path(folder)?))),
+            _ => None,
+        }
+    }
+    fn params(self) -> (bool, Option<&'static str>) {
+        match self {
+            Self::Vulkan => (true, Some("native")),
+            Self::Dx12 => (false, None),
+        }
+    }
+}
+#[cfg(all(test, windows))]
+mod tests {
+    use super::Renderer::*;
+    use std::path::Path;
+    #[test]
+    fn renderer_switches_are_unambiguous() {
+        let game = Path::new("D:/Game folder");
+        let path = game.display().to_string();
+        assert_eq!(super::Renderer::parse(&[]), Some((Vulkan, None)));
+        assert_eq!(
+            super::Renderer::parse(std::slice::from_ref(&path)),
+            Some((Vulkan, Some(game)))
+        );
+        for (flag, mode) in [("--dx12", Dx12), ("--vulkan", Vulkan)] {
+            assert_eq!(super::Renderer::parse(&[flag.into()]), Some((mode, None)));
+            for args in [[flag.into(), path.clone()], [path.clone(), flag.into()]] {
+                assert_eq!(super::Renderer::parse(&args), Some((mode, Some(game))));
+            }
+        }
+        assert_eq!(
+            super::Renderer::parse(&["--dx12".into(), "--vulkan".into()]),
+            None
+        );
+        assert_eq!(super::Renderer::parse(&["--help".into()]), None);
+        assert_eq!(Vulkan.params(), (true, Some("native")));
+        assert_eq!(Dx12.params(), (false, None));
+    }
 }

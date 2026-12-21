@@ -8,9 +8,12 @@ This Windows source tree retains upstream notices and the components used by Mor
 
 The Turkish dictionary and native subtitle adapter incorporate work by the
 gta6-tr-yama contributors, copyright 2026, under the [MIT license](x64/game/text/tr/LICENSE).
-The Windows launcher embeds Inter from the PengVIn GUI assets. Its SIL Open Font
-License is in `ast/fonts/inter/OFL.txt` in the source and
-`licenses/Inter-OFL.txt` in the Windows package.
+The launcher uses [Oswald](https://github.com/google/fonts/tree/main/ofl/oswald)
+and [Mona Sans](https://github.com/google/fonts/tree/main/ofl/monasans).
+Both are distributed under the SIL Open Font License 1.1. See
+[Oswald OFL](ast/fonts/oswald/OFL.txt) and [Mona Sans OFL](ast/fonts/monasans/OFL.txt)
+or the copies in the Windows package under `licenses`. The other UI components retain
+Inter from the original GUI distribution.
 
 ## Windows validation host
 

@@ -1,8 +1,5 @@
 # Copy this file to config.toml next to Morfin.exe to set your own defaults.
-# Settings saved in the launcher update the same file.
-
-[launcher]
-renderer = "hybrid"       # hybrid or d3d12
+# Use --dx12 to select Direct3D 12 for a single session.
 
 [display]
 tree_lod_distance = 1     # 1 to 10. Higher values keep distant trees in 3D longer.
