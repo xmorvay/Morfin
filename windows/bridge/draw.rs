@@ -38,6 +38,8 @@ fn key(l: &HostList) -> Key {
     (std::ptr::from_ref(l) as usize, l.id())
 }
 struct Sample {
+    mesh_read: Option<MeshRead>,
+    before: Option<Readback>,
     packet: DirectDraw,
     frame: u64,
     key: String,
@@ -80,6 +82,8 @@ pub(super) fn observe(s: &State, list: &HostList, call: Call) {
     let _ = before_draw(s, list, call);
 }
 pub(super) struct Probe {
+    mesh_read: Option<MeshRead>,
+    before: Option<Readback>,
     packet: DirectDraw,
     tx: Arc<resource::HostTexture>,
     frame: u64,
@@ -89,7 +93,7 @@ pub(super) struct Probe {
 pub(super) fn before_draw(s: &State, list: &HostList, call: Call) -> Option<Box<Probe>> {
     static TRACE: OnceLock<bool> = OnceLock::new();
     let trace = *TRACE.get_or_init(|| std::env::var("MORFIN_DRAW_TRACE").as_deref() == Ok("1"));
-    if !trace && (!enabled() || !matches!(call, Call::Vertices(_, 1, _, 0))) {
+    if !trace && (!enabled() || !matches!(call, Call::Vertices(_, 1, _, 0) | Call::Mesh(_))) {
         return None;
     }
     static FROM: OnceLock<u64> = OnceLock::new();
@@ -124,6 +128,11 @@ pub(super) fn before_draw(s: &State, list: &HostList, call: Call) -> Option<Box<
                 Call::Mesh(n) => [n, 1, 1, 0, 0],
             };
             tracing::info!(frame=crate::frame::current(),key=k,?call,?args,?viewport,topology=s.topology,quad=s.quad_mask.is_some(),%info,"Morfin: native draw");
+        }
+        if enabled()
+            && let Call::Mesh(n) = call
+        {
+            probe = prepare_mesh(s, list, k, n);
         }
         if enabled()
             && let Call::Vertices(n, 1, first, 0) = call
@@ -213,6 +222,8 @@ fn prepare(s: &State, list: &HostList, k: &str, n: u32, first: u32) -> Option<Bo
         tx,
         frame,
         name: k.to_owned(),
+        before: None,
+        mesh_read: None,
     }))
 }
 pub(super) fn finish(list: &HostList, probe: Box<Probe>) -> Option<()> {
@@ -221,20 +232,26 @@ pub(super) fn finish(list: &HostList, probe: Box<Probe>) -> Option<()> {
         tx,
         frame,
         name: k,
+        before: initial_read,
+        mesh_read,
     } = *probe;
-    let h = host()?;
-    // This list just drew to the single-subresource RT. Restore its layout on
-    // success and allocation failure before any more host draws can be added.
-    let [before, after] = barriers::around(
-        &tx.texture,
-        barriers::WHOLE,
-        barriers::state_layout(4),
-        barriers::ACCESS_COPY_SOURCE,
-    );
-    barriers::record_textures(&list.list, &[before]);
-    let result = crate::capture::read_back(&h.device, &list.list, &tx.texture);
-    barriers::record_textures(&list.list, &[after]);
-    let (buffer, footprint) = result?;
+    let (buffer, footprint) = if initial_read.is_some() {
+        depth_read(list, &tx)?
+    } else {
+        let h = host()?;
+        // This list just drew to the single-subresource RT. Restore its layout on
+        // success and allocation failure before any more host draws can be added.
+        let [before, after] = barriers::around(
+            &tx.texture,
+            barriers::WHOLE,
+            barriers::state_layout(4),
+            barriers::ACCESS_COPY_SOURCE,
+        );
+        barriers::record_textures(&list.list, &[before]);
+        let result = crate::capture::read_back(&h.device, &list.list, &tx.texture);
+        barriers::record_textures(&list.list, &[after]);
+        result?
+    };
     let sent = Arc::new(AtomicBool::new(false));
     PENDING
         .lock()
@@ -244,6 +261,8 @@ pub(super) fn finish(list: &HostList, probe: Box<Probe>) -> Option<()> {
     list.hold(Box::new(Retire(
         sent,
         Some(Sample {
+            before: initial_read,
+            mesh_read,
             packet,
             frame,
             key: k,
@@ -263,15 +282,66 @@ pub(crate) fn present(stage: &mut Presenter) {
         return;
     };
     let Sample {
-        packet,
+        mesh_read,
+        before,
+        mut packet,
         frame,
         key,
         buffer,
         footprint,
         ..
     } = sample;
+    let gpu_bytes = mesh_read.as_ref().map_or(0, |m| m.bytes);
+    if let Some(m) = mesh_read
+        && m.resolve(&mut packet).is_none()
+    {
+        tracing::warn!(frame, key, "Morfin: mesh readback unavailable");
+        return;
+    }
     let [w, h] = packet.size;
     let textures = packet.textures.len();
+    if let Some(mesh) = &mut packet.mesh_depth {
+        let resident_bytes = mesh.resident.as_ref().map_or(0, |g| g.geometry_bytes());
+        let Some(input) = before.as_ref().and_then(|b| depth_bytes(b, packet.size)) else {
+            return;
+        };
+        let Some(reference) = depth_bytes(&(buffer, footprint), packet.size) else {
+            return;
+        };
+        mesh.previous = input.clone();
+        let groups = mesh.groups;
+        let pixel_stage = !packet.pixel.is_empty();
+        match stage.draw_title(packet) {
+            Ok(out) => {
+                let Some(stats) = out.compare_depth(&input, &reference) else {
+                    tracing::warn!(frame, key, "Morfin: mesh depth size mismatch");
+                    return;
+                };
+                tracing::info!(
+                    frame,
+                    key,
+                    groups,
+                    w,
+                    h,
+                    gpu_bytes,
+                    resident_bytes,
+                    pixel_stage,
+                    textures,
+                    host_changed = stats.host_changed,
+                    vk_changed = out.changed,
+                    changed_union = stats.changed_union,
+                    equal = stats.equal,
+                    pixels = stats.pixels,
+                    peak = stats.peak,
+                    verified = stats.verified(),
+                    arena = out.bytes,
+                    "Morfin: PengVIn mesh depth compared"
+                );
+            }
+            Err(error) => tracing::warn!(frame,key,%error,"Morfin: mesh depth rejected"),
+        }
+        return;
+    }
     let mask = packet.state.attachments[0].colorWriteMask;
     let packed = packet.format == 24;
     let result = stage.draw_title(packet);
@@ -425,7 +495,34 @@ fn snapshot(
         || !(1..=2048).contains(&d.Height)
         || !matches!(
             format,
-            2 | 10 | 16 | 24 | 26 | 28 | 34 | 35 | 41 | 49 | 54 | 61 | 87
+            2 | 10
+                | 16
+                | 24
+                | 26
+                | 28
+                | 29
+                | 34
+                | 35
+                | 41
+                | 49
+                | 54
+                | 61
+                | 87
+                | 91
+                | 71
+                | 72
+                | 74
+                | 75
+                | 77
+                | 78
+                | 80
+                | 81
+                | 83
+                | 84
+                | 95
+                | 96
+                | 98
+                | 99
         )
         || (d.Format.0 as u32 != format
             && !matches!(
@@ -433,13 +530,20 @@ fn snapshot(
                 (9, 10)
                     | (15, 16)
                     | (23, 24)
-                    | (27, 28)
+                    | (27, 28 | 29)
+                    | (70, 71 | 72)
+                    | (73, 74 | 75)
+                    | (76, 77 | 78)
+                    | (79, 80 | 81)
+                    | (82, 83 | 84)
+                    | (94, 95 | 96)
+                    | (97, 98 | 99)
                     | (33, 34 | 35)
                     | (39, 41)
                     | (48, 49)
                     | (53, 54)
                     | (60, 61)
-                    | (90, 87)
+                    | (90, 87 | 91)
             ))
         || view.is_some_and(|w| {
             w[1] != 4
@@ -449,30 +553,42 @@ fn snapshot(
                 || w[7] != 0
                 || w[2] != D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING
         })
-        || (d.MipLevels != 1 && !view.is_some_and(|w| w[5] == 1))
     {
         return None;
     }
-    let mut bracket = None;
+    let remaining = u32::from(d.MipLevels).checked_sub(mip)?;
+    let levels = match view.map(|v| v[5]) {
+        None | Some(u32::MAX) => remaining,
+        Some(n) if (1..=remaining).contains(&n) => n,
+        _ => return None,
+    };
+    if levels == 0 || levels > 15 {
+        return None;
+    }
+    let mut prepare = Vec::new();
+    let mut restore = Vec::new();
     if let Some(rest) = tx.rest() {
         if rest & D3D12_RESOURCE_STATE_COPY_SOURCE.0 as u32 == 0 {
             return None;
         }
     } else {
-        let layout = list.layout_of_now(&tx, mip)?;
-        if !barriers::holds(layout, barriers::ACCESS_SHADER_RESOURCE) {
-            return None;
-        }
-        if !barriers::holds(layout, barriers::ACCESS_COPY_SOURCE) {
-            let [mut a, mut b] = barriers::around(
-                &tx.texture,
-                [mip, 0, 0, 0, 0, 0],
-                layout,
-                barriers::ACCESS_COPY_SOURCE,
-            );
-            a.access[0] = barriers::ACCESS_SHADER_RESOURCE;
-            b.access[1] = barriers::ACCESS_SHADER_RESOURCE;
-            bracket = Some((a, b));
+        for mip in mip..mip + levels {
+            let layout = list.layout_of_now(&tx, mip)?;
+            if !barriers::holds(layout, barriers::ACCESS_SHADER_RESOURCE) {
+                return None;
+            }
+            if !barriers::holds(layout, barriers::ACCESS_COPY_SOURCE) {
+                let [mut a, mut b] = barriers::around(
+                    &tx.texture,
+                    [mip, 0, 0, 0, 0, 0],
+                    layout,
+                    barriers::ACCESS_COPY_SOURCE,
+                );
+                a.access[0] = barriers::ACCESS_SHADER_RESOURCE;
+                b.access[1] = barriers::ACCESS_SHADER_RESOURCE;
+                prepare.push(a);
+                restore.push(b);
+            }
         }
     }
     let shape = Surface {
@@ -480,17 +596,25 @@ fn snapshot(
         height: (d.Height >> mip).max(1),
         dxgi_format: format,
     };
-    let material = SceneTexture::new(&host()?.device, shape)
+    if matches!(
+        format,
+        71 | 72 | 74 | 75 | 77 | 78 | 80 | 81 | 83 | 84 | 95 | 96 | 98 | 99
+    ) && (shape.width % 4 != 0 || shape.height % 4 != 0)
+    {
+        return None;
+    }
+    let material = SceneTexture::sampled(&host()?.device, shape, levels)
         .map_err(|error| tracing::warn!(%error,"Morfin: native image import failed"))
         .ok()?;
     // Retain the COM resources even if a later descriptor fails validation.
     list.hold(Box::new((material.resource().clone(), tx.clone())));
     list.uses(pin.get(), &tx, barriers::ACCESS_COPY_SOURCE);
     list.flush_pending_barriers();
-    if let Some((a, _)) = &bracket {
-        barriers::record_textures(&list.list, std::slice::from_ref(a))
+    if !prepare.is_empty() {
+        barriers::record_textures(&list.list, &prepare);
     }
-    // SAFETY: exact same view and sample count. Only the requested mip is copied.
+    // SAFETY: the validated view is 2D, single-layer and single-sample. Its
+    // first mip becomes level zero and every following level halves in lockstep.
     unsafe {
         let dst = material.resource();
         list.list.ResourceBarrier(&[transition(
@@ -505,22 +629,24 @@ fn snapshot(
                 SubresourceIndex: sub,
             },
         };
-        list.list.CopyTextureRegion(
-            &location(dst, 0),
-            0,
-            0,
-            0,
-            &location(&tx.texture, mip),
-            None,
-        );
+        for level in 0..levels {
+            list.list.CopyTextureRegion(
+                &location(dst, level),
+                0,
+                0,
+                0,
+                &location(&tx.texture, mip + level),
+                None,
+            );
+        }
         list.list.ResourceBarrier(&[transition(
             dst,
             D3D12_RESOURCE_STATE_COPY_DEST,
             D3D12_RESOURCE_STATE_COMMON,
         )]);
     }
-    if let Some((_, b)) = bracket {
-        barriers::record_textures(&list.list, &[b]);
+    if !restore.is_empty() {
+        barriers::record_textures(&list.list, &restore);
     }
     Some(SampledImage {
         texture: material,
@@ -722,4 +848,451 @@ fn route(s: &State, list: &HostList, k: &str, size: [u32; 2], format: u32) -> Op
         "Morfin: native Vulkan target recorded instead of host draw"
     );
     Some(())
+}
+
+/// Read on the presentation thread, only after this exact command list has
+/// retired. Drop padding between rows. Never seed a draw from its own output.
+type Readback = (ID3D12Resource, D3D12_PLACED_SUBRESOURCE_FOOTPRINT);
+fn depth_bytes((buffer, footprint): &Readback, [w, h]: [u32; 2]) -> Option<Vec<u8>> {
+    let row = w as usize * 2;
+    let rows = h as usize;
+    let pitch = footprint.Footprint.RowPitch as usize;
+    let start = usize::try_from(footprint.Offset).ok()?;
+    if w == 0
+        || h == 0
+        || pitch < row
+        || footprint.Footprint.Width != w
+        || footprint.Footprint.Height != h
+    {
+        return None;
+    }
+    let end = start
+        .checked_add(pitch.checked_mul(rows - 1)?)?
+        .checked_add(row)?;
+    let mut result = Vec::with_capacity(row * rows);
+    let mut ptr = std::ptr::null_mut();
+    // SAFETY: only the verified [start,end) part of a completed readback is read.
+    unsafe {
+        if end as u64 > buffer.GetDesc().Width {
+            return None;
+        }
+        buffer
+            .Map(
+                0,
+                Some(&D3D12_RANGE {
+                    Begin: start,
+                    End: end,
+                }),
+                Some(&mut ptr),
+            )
+            .ok()?;
+        if !ptr.is_null() {
+            for y in 0..rows {
+                result.extend_from_slice(std::slice::from_raw_parts(
+                    ptr.cast::<u8>().add(start + pitch * y),
+                    row,
+                ));
+            }
+        }
+        buffer.Unmap(0, Some(&D3D12_RANGE { Begin: 0, End: 0 }));
+    }
+    (result.len() == row * rows).then_some(result)
+}
+
+fn depth_read(list: &HostList, tx: &resource::HostTexture) -> Option<Readback> {
+    let host = host()?;
+    let [src, restore] = barriers::around(
+        &tx.texture,
+        barriers::WHOLE,
+        barriers::state_layout(super::DEPTH_WRITE),
+        barriers::ACCESS_COPY_SOURCE,
+    );
+    barriers::record_textures(&list.list, &[src]);
+    let result = crate::capture::read_back(&host.device, &list.list, &tx.texture);
+    barriers::record_textures(&list.list, &[restore]);
+    result
+}
+
+fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe>> {
+    use pengvin_vk::vk::world_pipeline::mesh_resources;
+    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+    static TOTAL: AtomicUsize = AtomicUsize::new(0);
+    static LARGE: AtomicUsize = AtomicUsize::new(0);
+    if n == 0
+        || n > 65535
+        || !s.targets.is_empty()
+        || s.depth == 0
+        || s.depth_state != super::DEPTH_WRITE
+        || TOTAL.load(Relaxed) >= 32
+    {
+        return None;
+    }
+    let mut packet = morfin_world::mesh(s.pipeline as This, n)?;
+    let [v] = s.viewports.as_slice() else {
+        return None;
+    };
+    let [r] = s.scissors.as_slice() else {
+        return None;
+    };
+    packet.viewport = DrawViewport {
+        x: v.TopLeftX,
+        y: v.TopLeftY,
+        width: v.Width,
+        height: v.Height,
+        near: v.MinDepth,
+        far: v.MaxDepth,
+        clip: [r.left, r.top, r.right, r.bottom],
+    };
+    packet.instances = 1;
+    let pin = resource::held_texture(s.depth)?;
+    let tx = resource::host_copy_made(pin.get())?;
+    // SAFETY: the pinned target stays alive while inspecting its resource.
+    let desc = unsafe { tx.texture.GetDesc() };
+    if tx.rest().is_some()
+        || !matches!(desc.Format.0, 53 | 55)
+        || desc.MipLevels != 1
+        || desc.DepthOrArraySize != 1
+        || desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D
+        || desc.SampleDesc.Count != 1
+        || desc.Width > 4096
+        || desc.Height > 8192
+        || desc.Width * u64::from(desc.Height) > 8388608
+        || !s.depth_view.as_ref()?.depth_desc().is_some_and(|v| {
+            v.Format.0 == 55
+                && matches!(
+                    v.ViewDimension,
+                    D3D12_DSV_DIMENSION_TEXTURE2D | D3D12_DSV_DIMENSION_TEXTURE2DARRAY
+                )
+        })
+    {
+        return None;
+    }
+    packet.size = [desc.Width as u32, desc.Height];
+    let inputs = mesh_resources(&packet.vertex, &packet.pixel).ok()?;
+    if inputs.len() > 16 {
+        return None;
+    }
+    let mut total = 0;
+    let mut sources = Vec::new();
+    let mut resident = Vec::new();
+    let mut images = Vec::new();
+    static VRAM: OnceLock<bool> = OnceLock::new();
+    let large = *VRAM.get_or_init(|| std::env::var("MORFIN_MESH_VRAM").as_deref() == Ok("1"));
+    let mut total_gpu = 0u64;
+    for input in inputs {
+        let mut pinned = None;
+        let root = s.roots_ref(false).get(input.slot as usize)?;
+        let (a, len, stride) = match (root, input.kind) {
+            (Root::Constants(words), InputKind::Inline) if (1..=16).contains(&words.len()) => {
+                packet.inputs.push((
+                    input,
+                    0,
+                    words.iter().flat_map(|w| w.to_le_bytes()).collect(),
+                ));
+                continue;
+            }
+            (&Root::View(a, len), InputKind::RootBuffer) => (a, len, 0),
+            (&Root::Table(address), kind) => {
+                let view = crate::descriptor::view(address.checked_add(input.offset as u64 * 4)?)?;
+                match (&view, kind) {
+                    (_, InputKind::Texture) => {
+                        if images.len() >= 4 {
+                            return None;
+                        }
+                        images.push((input, view));
+                        packet.inputs.push((input, 0, Vec::new()));
+                        continue;
+                    }
+                    (View::Constant(a, l), InputKind::Constants) => (*a, u64::from(*l), 0),
+                    (_, InputKind::Buffer) => {
+                        let (a, l) = crate::descriptor::host::buffer_range(&view)?;
+                        let desc: &[u32] = match &view {
+                            View::Shader(_, Some(words)) => words,
+                            View::Placed(false, _, words) => words,
+                            _ => return None,
+                        };
+                        if desc[1] != 1
+                            || !(desc[0] == 39 && desc[8] & 1 != 0 || desc[0] == 0 && desc[7] > 0)
+                        {
+                            return None;
+                        }
+                        if let Some((copy, from, len)) =
+                            crate::descriptor::host::try_buffer_copy(&view).ok()?
+                        {
+                            if (from, len) != (a, l) {
+                                return None;
+                            }
+                            pinned = Some(copy.shared());
+                        }
+                        (a, l, desc[7])
+                    }
+                    _ => return None,
+                }
+            }
+            _ => return None,
+        };
+        if large && input.kind == InputKind::Buffer && len > 2 * 1024 * 1024 {
+            total_gpu = total_gpu.checked_add(len)?;
+            if total_gpu > 256 * 1024 * 1024 || desc.Height < 640 {
+                return None;
+            }
+            let src = bound_source(s, packet.inputs.len(), a, len, input.kind, pinned)?;
+            resident.push(src);
+            packet.inputs.push((input, stride, Vec::new()));
+            continue;
+        }
+        total = u64::checked_add(total, len)?;
+        if total > 2 * 1024 * 1024 {
+            return None;
+        }
+        let data =
+            if let Some(src) = bound_source(s, packet.inputs.len(), a, len, input.kind, pinned) {
+                sources.push(src);
+                Vec::new()
+            } else {
+                bytes(a, len).or_else(|| {
+                    tracing::info!(key = k, ?input, len, "Morfin: mesh buffer unavailable");
+                    None
+                })?
+            };
+        packet.inputs.push((input, stride, data));
+    }
+    if desc.Width * u64::from(desc.Height) > 262144 {
+        // Bound transient memory even if several command lists retire together.
+        static WIDE: AtomicUsize = AtomicUsize::new(0);
+        if total_gpu > 64 * 1024 * 1024 {
+            if WIDE.fetch_add(1, Relaxed) >= 1 {
+                return None;
+            }
+        } else if LARGE.fetch_add(1, Relaxed) >= 2 {
+            return None;
+        }
+    }
+    if TOTAL.fetch_add(1, Relaxed) >= 32 {
+        return None;
+    }
+    for (input, view) in images {
+        packet.textures.push(snapshot(s, list, &input, &view)?);
+    }
+    if !resident.is_empty() {
+        packet.mesh_depth.as_mut()?.resident = Some(
+            share_geometry(list, resident)
+                .map_err(|error| {
+                    tracing::warn!(key=k,%error,"Morfin: shared geometry unavailable");
+                })
+                .ok()?,
+        );
+    }
+    let mesh_read = if sources.is_empty() {
+        None
+    } else {
+        Some(MeshRead::record(list, sources).or_else(|| {
+            tracing::info!(key = k, "Morfin: mesh recording failed");
+            None
+        })?)
+    };
+    let before = depth_read(list, &tx).or_else(|| {
+        tracing::info!(key = k, "Morfin: depth copy unavailable");
+        None
+    })?;
+    // Pin the first copy even if allocating the second readback fails.
+    list.hold(Box::new((before.0.clone(), tx.clone())));
+    Some(Box::new(Probe {
+        packet,
+        tx,
+        frame: crate::frame::current(),
+        name: k.to_owned(),
+        before: Some(before),
+        mesh_read,
+    }))
+}
+struct MeshSource {
+    slot: usize,
+    src: ID3D12Resource,
+    offset: u64,
+    len: u64,
+    /// Keep a pooled allocation alive in addition to the backing buffer.
+    pin: Option<Arc<crate::shadow::Shadow>>,
+}
+struct MeshRead {
+    buffer: ID3D12Resource,
+    bytes: usize,
+    copies: Vec<(usize, usize, usize)>,
+}
+impl MeshRead {
+    fn record(list: &HostList, sources: Vec<MeshSource>) -> Option<Self> {
+        use crate::{barriers::Wait, hostmem::Pool};
+        let mut bytes = 0usize;
+        let mut copies = Vec::new();
+        for part in &sources {
+            // SAFETY: the source is the pinned upload block or shadow of the bound descriptor.
+            let desc = unsafe { part.src.GetDesc() };
+            if part.len == 0
+                || desc.Dimension != D3D12_RESOURCE_DIMENSION_BUFFER
+                || part.offset.checked_add(part.len)? > desc.Width
+            {
+                return None;
+            }
+            copies.push((part.slot, bytes, part.len as usize));
+            bytes = bytes
+                .checked_add(usize::try_from(part.len).ok()?)?
+                .next_multiple_of(16);
+        }
+        let buffer = host()?.read_back_buffer(Pool::Diagnostics, bytes as u64)?;
+        list.flush_pending_barriers();
+        for (s, (_, at, _)) in sources.iter().zip(&copies) {
+            if s.pin.as_ref().is_some_and(|p| p.owned()) {
+                barriers::wait_for_copy(list, Wait::CopyBefore, &s.src, None);
+            }
+            // SAFETY: bounded non-overlapping destinations in a private readback buffer.
+            unsafe {
+                list.list
+                    .CopyBufferRegion(&buffer, *at as u64, &s.src, s.offset, s.len);
+            }
+            if s.pin.as_ref().is_some_and(|p| p.owned()) {
+                barriers::wait_for_copy(list, Wait::CopyAfter, &s.src, None);
+            }
+        }
+        list.hold(Box::new((sources, buffer.clone())));
+        Some(Self {
+            buffer,
+            bytes,
+            copies,
+        })
+    }
+    fn resolve(&self, packet: &mut DirectDraw) -> Option<()> {
+        let mut ptr = std::ptr::null_mut();
+        if self.copies.iter().any(|&(slot, at, len)| {
+            slot >= packet.inputs.len()
+                || !packet.inputs[slot].2.is_empty()
+                || at.checked_add(len).is_none_or(|n| n > self.bytes)
+        }) {
+            return None;
+        }
+        // SAFETY: the owning list has retired, and every recorded region is in bounds.
+        unsafe {
+            if self.buffer.GetDesc().Width < self.bytes as u64 {
+                return None;
+            }
+            self.buffer
+                .Map(
+                    0,
+                    Some(&D3D12_RANGE {
+                        Begin: 0,
+                        End: self.bytes,
+                    }),
+                    Some(&mut ptr),
+                )
+                .ok()?;
+            if !ptr.is_null() {
+                for &(slot, at, len) in &self.copies {
+                    packet.inputs[slot].2 =
+                        std::slice::from_raw_parts(ptr.cast::<u8>().add(at), len).to_vec();
+                }
+            }
+            self.buffer
+                .Unmap(0, Some(&D3D12_RANGE { Begin: 0, End: 0 }));
+        }
+        (!ptr.is_null()).then_some(())
+    }
+}
+
+fn bound_source(
+    s: &State,
+    slot: usize,
+    addr: u64,
+    len: u64,
+    kind: InputKind,
+    copy: Option<Arc<crate::shadow::Shadow>>,
+) -> Option<MeshSource> {
+    if kind == InputKind::RootBuffer
+        && let Some(b) = s
+            .upload_blocks
+            .iter()
+            .find(|b| addr >= b.start && addr - b.start < b.len)
+    {
+        let (buffer, at, _) = b.copy.as_ref()?;
+        let skip = addr - b.start;
+        if len > b.len - skip {
+            return None;
+        }
+        return Some(MeshSource {
+            slot,
+            src: buffer.clone(),
+            offset: at.checked_add(skip)?,
+            len,
+            pin: None,
+        });
+    }
+    let shadow = match kind {
+        InputKind::Buffer => copy?,
+        InputKind::RootBuffer => crate::shadow::find(addr, 1)?,
+        InputKind::Constants => crate::shadow::find(addr, len).filter(|s| s.owned())?,
+        _ => return None,
+    };
+    if shadow.left(addr) < len {
+        return None;
+    }
+    Some(MeshSource {
+        slot,
+        src: shadow.buffer.clone(),
+        offset: shadow.offset_in(addr)?,
+        len,
+        pin: Some(shadow),
+    })
+}
+
+/// Preserve the exact descriptor ranges, including FirstElement and slab offset.
+/// No host mapping is requested for these geometry bytes.
+fn share_geometry(
+    list: &HostList,
+    sources: Vec<MeshSource>,
+) -> Result<pengvin_vk::vk::interop::MeshBuffer, String> {
+    use crate::{barriers::Wait, host::transition};
+    let device = &host().ok_or("missing device")?.device;
+    let plan: Vec<_> = sources.iter().map(|s| (s.slot, s.len)).collect();
+    let gpu = pengvin_vk::vk::interop::MeshBuffer::new(device, &plan)?;
+    let dst = gpu.resource();
+    let mut destinations = Vec::new();
+    for s in &sources {
+        // SAFETY: the command list owns a reference to each source allocation.
+        let desc = unsafe { s.src.GetDesc() };
+        let (offset, n) = gpu.region(s.slot).ok_or("missing range")?;
+        if desc.Dimension != D3D12_RESOURCE_DIMENSION_BUFFER
+            || s.len != u64::from(n)
+            || s.offset
+                .checked_add(s.len)
+                .is_none_or(|end| end > desc.Width)
+        {
+            return Err("geometry extent".into());
+        }
+        destinations.push(offset);
+    }
+    list.flush_pending_barriers();
+    // SAFETY: distinct source and destination buffers. Only the original list
+    // writes these ranges. Its retirement precedes the external acquire.
+    unsafe {
+        list.list.ResourceBarrier(&[transition(
+            dst,
+            D3D12_RESOURCE_STATE_COMMON,
+            D3D12_RESOURCE_STATE_COPY_DEST,
+        )]);
+        for (s, offset) in sources.iter().zip(destinations) {
+            if s.pin.as_ref().is_some_and(|p| p.owned()) {
+                barriers::wait_for_copy(list, Wait::CopyBefore, &s.src, None);
+            }
+            list.list
+                .CopyBufferRegion(dst, offset, &s.src, s.offset, s.len);
+            if s.pin.as_ref().is_some_and(|p| p.owned()) {
+                barriers::wait_for_copy(list, Wait::CopyAfter, &s.src, None);
+            }
+        }
+        list.list.ResourceBarrier(&[transition(
+            dst,
+            D3D12_RESOURCE_STATE_COPY_DEST,
+            D3D12_RESOURCE_STATE_COMMON,
+        )]);
+    }
+    list.hold(Box::new((sources, dst.clone())));
+    Ok(gpu)
 }

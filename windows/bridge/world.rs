@@ -378,13 +378,37 @@ fn input_layout(graphics: &super::host::GraphicsState) -> Vec<InputElement> {
 }
 
 pub(crate) fn direct(this: super::This) -> Option<pengvin_vk::vk::world_pipeline::DirectDraw> {
-    use pengvin_vk::vk::world_pipeline::{DirectDraw, DrawViewport};
+    packet(this, None)
+}
+pub(crate) fn mesh(
+    this: super::This,
+    groups: u32,
+) -> Option<pengvin_vk::vk::world_pipeline::DirectDraw> {
+    packet(this, Some(groups))
+}
+
+fn packet(
+    this: super::This,
+    groups: Option<u32>,
+) -> Option<pengvin_vk::vk::world_pipeline::DirectDraw> {
+    use pengvin_vk::vk::world_pipeline::{DirectDraw, DrawViewport, MeshDepth};
     if this.is_null() {
         return None;
     }
     let p = super::pipeline(this);
     let g = p.host.graphics.as_deref()?;
-    if g.targets.NumRenderTargets != 1
+    let mesh = groups.is_some();
+    if mesh {
+        if g.targets.NumRenderTargets != 0
+            || g.samples.Count != 1
+            || g.depth_format.0 != 55
+            || !g.inputs.is_empty()
+            || !(1..=2).contains(&p.shaders.len())
+            || (p.shaders.len() == 2 && !p.shaders.iter().any(|x| x.stage == "pixel"))
+        {
+            return None;
+        }
+    } else if g.targets.NumRenderTargets != 1
         || g.samples.Count != 1
         || g.depth_format.0 != 0
         || g.topology.0 != 3
@@ -394,7 +418,11 @@ pub(crate) fn direct(this: super::This) -> Option<pengvin_vk::vk::world_pipeline
         return None;
     }
     let state = fixed_state(g).ok()?;
-    if state.stencil
+    if mesh {
+        if state.stencil || state.bounds || !state.depth_test || !state.depth_write {
+            return None;
+        }
+    } else if state.stencil
         || state.depth_test
         || state.attachments[0].blendEnable != 0
         || state.attachments[0].colorWriteMask == 0
@@ -408,11 +436,24 @@ pub(crate) fn direct(this: super::This) -> Option<pengvin_vk::vk::world_pipeline
             .map(|s| s.container.clone())
     };
     Some(DirectDraw {
-        vertex: bytes("vertex")?,
-        pixel: bytes("pixel")?,
+        mesh_depth: groups.map(|groups| MeshDepth {
+            resident: None,
+            groups,
+            previous: Vec::new(),
+        }),
+        vertex: bytes(if mesh { "mesh" } else { "vertex" })?,
+        pixel: if mesh && p.shaders.len() == 1 {
+            Vec::new()
+        } else {
+            bytes("pixel")?
+        },
         layout: input_layout(g),
         state,
-        format: g.targets.RTFormats[0].0 as u32,
+        format: if mesh {
+            55
+        } else {
+            g.targets.RTFormats[0].0 as u32
+        },
         size: [0; 2],
         viewport: DrawViewport {
             x: 0.,

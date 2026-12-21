@@ -56,10 +56,21 @@ pub fn requirements(bytes: &[u8], stage: &str) -> Result<String, String> {
     Ok(result)
 }
 
+pub(super) fn title_options(p: &NativeProgram) -> ShaderOptions {
+    let mut opts = ShaderOptions::from_native(p);
+    // d3d12x/pipeline.rs::options_for_stage sets this separately from
+    // the workgroup size. A console MS uses the merged NGG ABI, with
+    // eight system SGPRs before user data and the group base in v5.
+    if let native::StageIo::Ms(ms) = &p.io {
+        opts.ngg_es_verts = ms.threads;
+    }
+    opts
+}
+
 impl VkContext {
     /// Build stage options from the console ABI and the actual Windows adapter.
     fn draw_options(&self, p: &NativeProgram) -> ShaderOptions {
-        let mut opts = ShaderOptions::from_native(p);
+        let mut opts = title_options(p);
         opts.target = self.target;
         opts.table_cbvs = spirv::HashedTableCbvs(spirv::table_cbv_resources(&p.used));
         opts
@@ -166,5 +177,41 @@ impl DrawProgram {
                     .map(|words| (ShaderStage::Geometry, words)),
             )
             .chain(self.pixel.as_ref().map(|p| (p.stage, p.words.as_slice())))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn mesh_group_uses_console_ngg_registers() {
+        let mut p = NativeProgram {
+            stage: HwStage::Ms,
+            wave64: true,
+            vgprs: 32,
+            float_mode: 0,
+            layout: vec![],
+            used: vec![],
+            code: vec![],
+            io: native::StageIo::Ms(native::MeshIo {
+                outputs: vec![],
+                clip_cntl: 0,
+                threads: 128,
+                max_vertices: 64,
+                max_primitives: 96,
+                topology: 2,
+                lds_bytes: 1024,
+            }),
+        };
+        let options = title_options(&p);
+        assert_eq!(options.ngg_es_verts, 128);
+        assert_eq!(options.workgroup_size, [128, 1, 1]);
+        assert_eq!(
+            (options.mesh_max_vertices, options.mesh_max_primitives),
+            (64, 96)
+        );
+        p.stage = HwStage::Vs;
+        p.io = native::StageIo::None;
+        assert_eq!(title_options(&p).ngg_es_verts, 0);
     }
 }

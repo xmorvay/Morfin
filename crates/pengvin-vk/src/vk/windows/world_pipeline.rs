@@ -5,7 +5,8 @@ mod native_draw;
 use super::indexed_table;
 use super::{VkContext, VkError, context::unsupported, ffi::*, formats, world::DrawProgram};
 pub use native_draw::{
-    DirectDraw, DrawReport, DrawViewport, InputKind, ResourceInput, SampledImage, constants_and_buffers,
+    DirectDraw, DrawReport, DrawViewport, InputKind, MeshDepth, ResourceInput, SampledImage,
+    constants_and_buffers, mesh_resources,
 };
 use pengvin_shader::spirv::ShaderStage;
 use std::{mem::zeroed, ptr::null};

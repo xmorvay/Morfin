@@ -350,6 +350,34 @@ pub fn verify() -> Result<String, String> {
                 (3 + u32::from(world)) * w * h
             ));
         }
+        // Check real NT-handle import and image-view creation through the last
+        // 1x1 mip, including BC block tails. No title assets or window required.
+        for (id, vk) in [
+            (29, super::ffi::VK_FORMAT_R8G8B8A8_SRGB),
+            (83, super::ffi::VK_FORMAT_BC5_UNORM_BLOCK),
+            (99, super::ffi::VK_FORMAT_BC7_SRGB_BLOCK),
+        ] {
+            let shape = Surface {
+                width: 256,
+                height: 128,
+                dxgi_format: id,
+            };
+            let image = super::interop::SceneTexture::sampled(&d, shape, 9)?;
+            let desc = image.resource().GetDesc();
+            if desc.MipLevels != 9
+                || desc.Format.0 != id as i32
+                || image.0.format_info.vk_format != vk
+                || image.0.default_view == 0
+                || image.0.format_info.is_srgb != (id != 83)
+            {
+                return Err(format!("mip chain import failed for DXGI {id}"));
+            }
+            if super::interop::SceneTexture::sampled(&d, shape, 10).is_ok() {
+                return Err("accepted excessive mip count".into());
+            }
+        }
+        report
+            .push_str("Material views imported: RGBA8 sRGB, BC5 and BC7 sRGB, 9 mip levels each\n");
         Ok(report)
     }
 }

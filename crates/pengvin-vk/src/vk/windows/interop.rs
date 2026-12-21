@@ -2,12 +2,15 @@
 //! One direct queue writes the inputs, signals 2n+1, waits on Vulkan's 2n+2,
 //! then consumes the output before the next copy. The queue order makes one
 //! reusable image set sufficient, even with multiple frames submitted ahead.
+#[path = "mesh_buffer.rs"]
+mod mesh_buffer;
 use super::compose::mesh;
 use super::{
     VkContext, VkError,
     compose::{Composer, Output, Plane, Space},
     ffi::*,
 };
+pub use mesh_buffer::MeshBuffer;
 use std::sync::Arc;
 use std::{
     ffi::c_void,
@@ -167,14 +170,15 @@ pub struct NativeImage {
     memory: VkDeviceMemory,
     pub(super) default_view: VkImageView,
     pub(super) desc: Surface,
+    levels: u32,
     pub(super) format_info: Format,
 }
 
-fn range() -> VkImageSubresourceRange {
+fn range(levels: u32) -> VkImageSubresourceRange {
     VkImageSubresourceRange {
         aspectMask: VK_IMAGE_ASPECT_COLOR_BIT,
         baseMipLevel: 0,
-        levelCount: 1,
+        levelCount: levels,
         baseArrayLayer: 0,
         layerCount: 1,
     }
@@ -187,7 +191,31 @@ impl NativeImage {
         output: bool,
         render: bool,
     ) -> Result<Self> {
-        let format = desc.format()?;
+        Self::with_levels(ctx, device, desc, output, render, 1)
+    }
+    fn with_levels(
+        ctx: &'static VkContext,
+        device: &ID3D12Device,
+        desc: Surface,
+        output: bool,
+        render: bool,
+        levels: u32,
+    ) -> Result<Self> {
+        if levels == 0
+            || levels > 32 - desc.width.max(desc.height).leading_zeros()
+            || (levels != 1 && (output || render))
+        {
+            return Err("invalid shared mip count".into());
+        }
+        let format = match desc.dxgi_format {
+            29 | 71 | 72 | 74 | 75 | 77 | 78 | 80 | 81 | 83 | 84 | 91 | 95 | 96 | 98 | 99
+                if !output && !render =>
+            {
+                super::formats::dxgi_to_vk_format(desc.dxgi_format)
+                    .ok_or("unsupported material format")?
+            }
+            _ => desc.format()?,
+        };
         // SAFETY: one dedicated allocation per imported committed resource. Each
         // handle is closed after import. Partially created objects drop in order.
         unsafe {
@@ -204,7 +232,7 @@ impl NativeImage {
                         Width: u64::from(desc.width),
                         Height: desc.height,
                         DepthOrArraySize: 1,
-                        MipLevels: 1,
+                        MipLevels: levels as u16,
                         Format: DXGI_FORMAT(desc.dxgi_format as i32),
                         SampleDesc: DXGI_SAMPLE_DESC {
                             Count: 1,
@@ -229,9 +257,10 @@ impl NativeImage {
                 memory: 0,
                 default_view: 0,
                 desc,
+                levels,
                 format_info: Format {
                     vk_format: format,
-                    is_srgb: false,
+                    is_srgb: matches!(desc.dxgi_format, 29 | 72 | 75 | 78 | 91 | 99),
                 },
             };
             let handle = OwnedHandle(
@@ -254,7 +283,7 @@ impl NativeImage {
                     height: desc.height,
                     depth: 1,
                 },
-                mipLevels: 1,
+                mipLevels: levels,
                 arrayLayers: 1,
                 samples: VK_SAMPLE_COUNT_1_BIT,
                 usage: if output {
@@ -331,7 +360,7 @@ impl NativeImage {
                 image: this.image,
                 viewType: VK_IMAGE_VIEW_TYPE_2D,
                 format,
-                subresourceRange: range(),
+                subresourceRange: range(levels),
                 ..std::mem::zeroed()
             };
             check(
@@ -367,9 +396,20 @@ impl SceneTexture {
     pub fn attachment(device: &ID3D12Device, shape: Surface) -> Result<Self> {
         Self::prepare(device, shape, true)
     }
+    pub fn sampled(device: &ID3D12Device, shape: Surface, levels: u32) -> Result<Self> {
+        Self::prepare_levels(device, shape, false, levels)
+    }
     fn prepare(device: &ID3D12Device, shape: Surface, render: bool) -> Result<Self> {
+        Self::prepare_levels(device, shape, render, 1)
+    }
+    fn prepare_levels(
+        device: &ID3D12Device,
+        shape: Surface,
+        render: bool,
+        levels: u32,
+    ) -> Result<Self> {
         let ctx = context(device)?;
-        let image = NativeImage::new(ctx, device, shape, false, render)?;
+        let image = NativeImage::with_levels(ctx, device, shape, false, render, levels)?;
         ctx.submit_one_shot(ctx.queue, |cmd| {
             Presenter::transfer_for(ctx, cmd, std::iter::once(&image), false, true);
             Ok(())
@@ -745,7 +785,7 @@ impl Presenter {
                 srcQueueFamilyIndex: if acquire { EXTERNAL } else { family },
                 dstQueueFamilyIndex: if acquire { family } else { EXTERNAL },
                 image: p.image,
-                subresourceRange: range(),
+                subresourceRange: range(p.levels),
             })
             .collect();
         // SAFETY: the dependency only references images owned by this presenter.
