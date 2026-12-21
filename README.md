@@ -4,11 +4,11 @@
 <p align="center">
   <a href="https://github.com/xmorvay/Morfin/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/xmorvay/Morfin?label=Version&amp;style=flat-square&amp;color=bd1022&amp;labelColor=343438"></a>
   <a href="https://github.com/xmorvay/Morfin/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/xmorvay/Morfin?label=Stars&amp;style=flat-square&amp;color=bd1022&amp;labelColor=343438"></a>
-  <a href="https://github.com/xmorvay/Morfin/releases/tag/v0.9.0"><img alt="Morfin.exe in the launcher package, 9.53 MiB" src="https://img.shields.io/badge/Morfin.exe-9.53%20MiB-bd1022?style=flat-square&amp;labelColor=343438"></a>
+  <a href="https://github.com/xmorvay/Morfin/releases/tag/v0.9.0"><img alt="Morfin.exe in the launcher package, 9.55 MiB" src="https://img.shields.io/badge/Morfin.exe-9.55%20MiB-bd1022?style=flat-square&amp;labelColor=343438"></a>
   <a href="https://github.com/xmorvay/Morfin/search?l=rust"><img alt="Rust 48.3% of code on GitHub" src="https://img.shields.io/badge/Rust-48.3%25-bd1022?style=flat-square&amp;labelColor=343438"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/morfin-v0.9.0-windows-x64-LAUNCHER-r2.zip"><strong>Download for Windows x64</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/morfin-v0.9.0-windows-x64-LAUNCHER-r3.zip"><strong>Download for Windows x64</strong></a> &nbsp;·&nbsp;
   <a href="#build-from-source">Build from source</a> &nbsp;·&nbsp;
   <a href="config/KEYBINDS.txt">Key bindings</a>
 </p>
@@ -22,6 +22,8 @@ Morfin runs Grand Theft Auto VI on Windows x64. You'll need your own copy of bui
 1. Extract the `Morfin` folder and run `MorfinSetup.exe` once.
 2. Open `Morfin.exe` and click **Play**.
 3. Select the folder containing `MicrosoftGame.config`. Morfin remembers it for next time.
+
+Resize the launcher by dragging its edges. Click the fullscreen icon next to the gear or press <kbd>F11</kbd> or <kbd>Alt</kbd> + <kbd>Enter</kbd> to toggle fullscreen. The launcher follows the Windows animation setting.
 
 Click the gear to change the [game folder or renderer](ast/settings.png). The other three tabs save changes as you make them.
 

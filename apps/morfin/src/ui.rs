@@ -18,6 +18,7 @@ const INK: Color = [34, 17, 60];
 pub enum Action {
     Browse,
     Play,
+    Fullscreen,
     Toggle,
     Vulkan,
     Dx12,
@@ -37,12 +38,16 @@ impl Box2 {
         self.distance(x, y) <= 0.
     }
 }
+const EXPAND: Box2 = Box2(703, 25, 48, 48, 24);
 const GEAR: Box2 = Box2(763, 25, 48, 48, 24);
 const DOCK: Box2 = Box2(26, 356, 788, 98, 31);
 const FOLDER: Box2 = Box2(46, 379, 52, 52, 18);
 const PLAY: Box2 = Box2(619, 374, 176, 62, 21);
 const SHEET: Box2 = Box2(150, 32, 540, 416, 30);
 const CLOSE: Box2 = Box2(626, 49, 40, 40, 20);
+pub fn tab_index(t: Tab) -> f32 {
+    TABS.iter().position(|(v, _)| *v == t).unwrap() as f32
+}
 fn tab_box(i: usize) -> Box2 {
     Box2(182 + i as i32 * 119, 108, 119, 36, 12)
 }
@@ -82,7 +87,9 @@ pub fn hit(x: i32, y: i32, settings: Option<Tab>) -> Option<Action> {
         }
         return None;
     }
-    if GEAR.contains(x, y) {
+    if EXPAND.contains(x, y) {
+        Some(Action::Fullscreen)
+    } else if GEAR.contains(x, y) {
         Some(Action::Toggle)
     } else if PLAY.contains(x, y) {
         Some(Action::Play)
@@ -103,26 +110,110 @@ fn read(bytes: &[u8], at: usize) -> Color {
 fn put(bytes: &mut [u8], at: usize, c: Color) {
     bytes[at..at + 4].copy_from_slice(&[c[2], c[1], c[0], 255]);
 }
-fn offset(x: i32, y: i32) -> usize {
-    ((y * W + x) * 4) as usize
+/// The design uses 840 × 480 points. Scale glyphs and paths before rasterizing,
+/// with independent anchors for the header, bottom dock and settings sheet.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Layout {
+    pub w: i32,
+    pub h: i32,
+    pub scale: f32,
+}
+#[derive(Clone, Copy)]
+enum Anchor {
+    Left,
+    Right,
+    Center,
+    Bottom,
+}
+impl Layout {
+    pub fn fit(width: i32, height: i32) -> Self {
+        // Bound the backing store on very large multi-monitor desktops.
+        let w = width.max(1) as f32;
+        let h = height.max(1) as f32;
+        let ratio = (9_000_000.0 / (w * h)).sqrt().min(1.);
+        let w = (w * ratio).round().max(1.) as i32;
+        let h = (h * ratio).round().max(1.) as i32;
+        let fit = (w as f32 / W as f32).min(h as f32 / H as f32);
+        Self {
+            w,
+            h,
+            scale: fit.min(fit.powf(0.70)),
+        }
+    }
+    fn origin(self, anchor: Anchor) -> (i32, i32) {
+        let free_x = self.w - self.px(W);
+        let free_y = self.h - self.px(H);
+        match anchor {
+            Anchor::Left => (0, 0),
+            Anchor::Right => (free_x, 0),
+            Anchor::Center => (free_x / 2, free_y / 2),
+            Anchor::Bottom => (free_x / 2, free_y),
+        }
+    }
+    pub fn px(self, n: i32) -> i32 {
+        (n as f32 * self.scale).round() as i32
+    }
+    fn point(self, anchor: Anchor, x: i32, y: i32) -> (i32, i32) {
+        let (dx, dy) = self.origin(anchor);
+        (dx + self.px(x), dy + self.px(y))
+    }
+    fn rect(self, anchor: Anchor, b: Box2) -> Box2 {
+        let (x, y) = self.point(anchor, b.0, b.1);
+        Box2(x, y, self.px(b.2).max(1), self.px(b.3).max(1), self.px(b.4))
+    }
+    pub fn hit(self, x: i32, y: i32, tab: Option<Tab>) -> Option<Action> {
+        let logical = |anchor| {
+            let (dx, dy) = self.origin(anchor);
+            let coord = |p: i32| ((p as f32 + 0.5) / self.scale).floor() as i32;
+            hit(coord(x - dx), coord(y - dy), tab)
+        };
+        if tab.is_some() {
+            return logical(Anchor::Center);
+        }
+        logical(Anchor::Right)
+            .filter(|a| matches!(a, Action::Fullscreen | Action::Toggle))
+            .or_else(|| {
+                logical(Anchor::Bottom).filter(|a| matches!(a, Action::Browse | Action::Play))
+            })
+    }
+    pub fn sheet_rows(self) -> (i32, i32) {
+        let y = self.rect(Anchor::Center, SHEET).1;
+        (y - self.px(7), y + self.px(SHEET.3 + 10))
+    }
+    pub fn tab_rows(self) -> (i32, i32) {
+        let y = self.origin(Anchor::Center).1;
+        (y + self.px(100), y + self.px(154))
+    }
+    fn offset(self, x: i32, y: i32) -> usize {
+        ((y * self.w + x) * 4) as usize
+    }
 }
 
-fn coast() -> Result<(Vec<u8>, Vec<u8>)> {
-    use image::imageops::{FilterType, blur, resize};
+fn coast(layout: Layout) -> Result<(Vec<u8>, Vec<u8>)> {
+    use image::imageops::blur;
     let svg = usvg::Tree::from_data(
         include_bytes!("../../../ast/coast.svg"),
         &usvg::Options::default(),
     )?;
-    let mut img = tiny_skia::Pixmap::new(W as u32, H as u32).unwrap();
+    let (w, h) = (layout.w as u32, layout.h as u32);
+    let mut img =
+        tiny_skia::Pixmap::new(w, h).ok_or_else(|| anyhow::anyhow!("Invalid window size"))?;
+    let zoom = (w as f32 / W as f32).max(h as f32 / H as f32);
+    let dx = (w as f32 - W as f32 * zoom) * 0.55;
+    let dy = (h as f32 - H as f32 * zoom) * 0.47;
     resvg::render(
         &svg,
-        tiny_skia::Transform::from_scale(W as f32 / 960., H as f32 / 580.),
+        tiny_skia::Transform::from_scale(W as f32 * zoom / 960., H as f32 * zoom / 580.)
+            .post_translate(dx, dy),
         &mut img.as_mut(),
     );
     let mut data = img.take();
     for (i, px) in data.chunks_exact_mut(4).enumerate() {
         px.swap(0, 2);
-        let (x, y) = ((i % W as usize) as f32, (i / W as usize) as f32);
+        let (x, y) = (
+            ((i % w as usize) as f32 - dx) / zoom,
+            ((i / w as usize) as f32 - dy) / zoom,
+        );
         let n = (i as u32)
             .wrapping_mul(2654435761)
             .rotate_left(11)
@@ -134,13 +225,37 @@ fn coast() -> Result<(Vec<u8>, Vec<u8>)> {
         };
         let light =
             ((1. - ((x - 501.) / 340.).powi(2) - ((y - 180.) / 220.).powi(2)).max(0.)).powi(3);
-        let c = mix(read(px, 0), [248, 140, 255], light * 0.11);
-        put(px, 0, mix(c, WHITE, stars));
+        if light > 0. || stars > 0. {
+            let c = mix(read(px, 0), [248, 140, 255], light * 0.11);
+            put(px, 0, mix(c, WHITE, stars));
+        }
     }
-    let full = image::RgbaImage::from_raw(W as u32, H as u32, data).unwrap();
-    let small = resize(&full, W as u32 / 5, H as u32 / 5, FilterType::Triangle);
-    let soft = resize(&blur(&small, 3.6), W as u32, H as u32, FilterType::Triangle);
-    Ok((full.into_raw(), soft.into_raw()))
+    // Work at a fixed density in design points. A single bilinear expansion
+    // avoids running the large blur kernel at the physical monitor resolution.
+    let small_w = (w as f32 / (5. * layout.scale)).round().clamp(1., 1024.) as u32;
+    let small_h = (h as f32 / (5. * layout.scale)).round().clamp(1., 1024.) as u32;
+    let small = image::RgbaImage::from_fn(small_w, small_h, |x, y| {
+        let col = ((x as f32 + 0.5) * w as f32 / small_w as f32) as i32;
+        let row = ((y as f32 + 0.5) * h as f32 / small_h as f32) as i32;
+        let i = layout.offset(col.min(layout.w - 1), row.min(layout.h - 1));
+        image::Rgba([data[i], data[i + 1], data[i + 2], 255])
+    });
+    let small = blur(&small, 3.6);
+    let src = tiny_skia::PixmapRef::from_bytes(small.as_raw(), small_w, small_h).unwrap();
+    let mut soft = tiny_skia::Pixmap::new(w, h).unwrap();
+    let paint = tiny_skia::PixmapPaint {
+        quality: tiny_skia::FilterQuality::Bilinear,
+        ..Default::default()
+    };
+    soft.draw_pixmap(
+        0,
+        0,
+        src,
+        &paint,
+        tiny_skia::Transform::from_scale(w as f32 / small_w as f32, h as f32 / small_h as f32),
+        None,
+    );
+    Ok((data, soft.take()))
 }
 #[derive(Clone, Copy)]
 enum Surface {
@@ -156,12 +271,21 @@ pub struct View {
     artwork: Vec<u8>,
     blur: Vec<u8>,
     pub pixels: Vec<u8>,
+    pub(super) sheet: Vec<u8>,
+    dock: Vec<u8>,
+    anchor: Anchor,
+    pub layout: Layout,
+    pub fullscreen: bool,
+    pub pressed: Option<Action>,
     pub settings: Option<Tab>,
     pub options: Options,
     pub focus: Option<usize>,
 }
 impl View {
     pub fn new() -> Result<Self> {
+        Self::at(Layout::fit(W, H))
+    }
+    pub fn at(layout: Layout) -> Result<Self> {
         let mut title =
             FontRef::try_from_slice(include_bytes!("../../../ast/fonts/oswald/oswald.ttf"))?;
         let mut body =
@@ -170,12 +294,18 @@ impl View {
         title.set_variation(b"wght", 560.);
         body.set_variation(b"wght", 505.);
         strong.set_variation(b"wght", 705.);
-        let (artwork, blur) = coast()?;
+        let (artwork, blur) = coast(layout)?;
         Ok(Self {
             title,
             body,
             strong,
             pixels: artwork.clone(),
+            layout,
+            anchor: Anchor::Center,
+            sheet: Vec::new(),
+            dock: Vec::new(),
+            fullscreen: false,
+            pressed: None,
             artwork,
             blur,
             settings: None,
@@ -183,35 +313,55 @@ impl View {
             focus: None,
         })
     }
+    pub fn prepared(layout: Layout) -> Result<Self> {
+        let mut view = Self::at(layout)?;
+        view.prepare_sheet();
+        view.render(Renderer::Vulkan, None, None, None);
+        Ok(view)
+    }
+    pub fn adopt(&mut self, mut next: Self) {
+        next.options = std::mem::take(&mut self.options);
+        next.settings = self.settings;
+        next.focus = self.focus;
+        next.fullscreen = self.fullscreen;
+        *self = next;
+    }
     fn panel(&mut self, area: Box2, surface: Surface, hot: bool) {
+        let large = area.2 > 300;
+        let canvas = self.layout;
+        let area = canvas.rect(self.anchor, area);
+        let scale = canvas.scale;
         let Box2(l, t, w, h, _) = area;
-        for y in t - 6..t + h + 10 {
-            for x in l - 6..l + w + 6 {
+        for y in (t - canvas.px(6)).max(0)..(t + h + canvas.px(10)).min(canvas.h) {
+            for x in (l - canvas.px(6)).max(0)..(l + w + canvas.px(6)).min(canvas.w) {
                 let d = area.distance(x, y);
-                if d > 9. {
+                if d > 9. * scale {
                     continue;
                 }
                 let (u, v) = ((x - l) as f32 / w as f32, (y - t) as f32 / h as f32);
-                let at = offset(x, y);
+                let at = canvas.offset(x, y);
                 let orig = read(&self.pixels, at);
-                let shadow = (1. - area.distance(x, y - 4).max(0.) / 7.).clamp(0., 1.);
+                let shadow =
+                    (1. - area.distance(x, y - canvas.px(4)).max(0.) / (7. * scale)).clamp(0., 1.);
                 let base = mix(orig, [11, 4, 33], 0.31 * shadow);
                 let mut c = match surface {
                     Surface::Glass => {
                         // Sample a displaced copy of the scene near the rim, under the frosted tint.
-                        let bend = (1. + d.min(0.) / 13.).max(0.).powi(2);
-                        let sx =
-                            (x as f32 + (0.5 - u) * bend * 24.).clamp(0., W as f32 - 1.) as i32;
-                        let sy =
-                            (y as f32 + (0.5 - v) * bend * 30.).clamp(0., H as f32 - 1.) as i32;
-                        let sample = offset(sx, sy);
+                        let bend = (1. + d.min(0.) / (13. * scale)).max(0.).powi(2);
+                        let sx = (x as f32 + (0.5 - u) * bend * 24. * scale)
+                            .clamp(0., canvas.w as f32 - 1.)
+                            as i32;
+                        let sy = (y as f32 + (0.5 - v) * bend * 30. * scale)
+                            .clamp(0., canvas.h as f32 - 1.)
+                            as i32;
+                        let sample = canvas.offset(sx, sy);
                         let scene = mix(
                             read(&self.blur, sample),
                             read(&self.artwork, sample),
                             0.28 * bend,
                         );
                         let tint = mix([61, 41, 99], [28, 15, 57], v);
-                        let material = mix(scene, tint, if area.2 > 300 { 0.60 } else { 0.35 });
+                        let material = mix(scene, tint, if large { 0.60 } else { 0.35 });
                         mix(
                             material,
                             [227, 202, 255],
@@ -252,6 +402,16 @@ impl View {
             .ceil() as i32
     }
     fn text(&mut self, x: i32, y: i32, size: f32, color: [u8; 3], s: &str) {
+        self.draw_text((x, y), size, color, s, None);
+    }
+    fn draw_text(
+        &mut self,
+        (x, y): (i32, i32),
+        size: f32,
+        color: Color,
+        s: &str,
+        highlight: Option<Box2>,
+    ) {
         let headline = size > 36. || s == "PLAY";
         let font = if headline {
             &self.title
@@ -260,7 +420,8 @@ impl View {
         } else {
             &self.body
         };
-        let f = font.as_scaled(size * 1.21);
+        let (x, y) = self.layout.point(self.anchor, x, y);
+        let f = font.as_scaled(size * 1.21 * self.layout.scale);
         let mut pos = point(x as f32, y as f32 + f.ascent());
         let mut prev = None;
         for ch in s.chars() {
@@ -271,22 +432,28 @@ impl View {
             prev = Some(g.id);
             g.position = pos;
             pos.x += f.h_advance(g.id)
-                - if s == "PLAY" {
-                    -0.6
-                } else if headline {
-                    0.5
-                } else {
-                    0.
-                };
+                - self.layout.scale
+                    * if s == "PLAY" {
+                        -0.6
+                    } else if headline {
+                        0.5
+                    } else {
+                        0.
+                    };
             if let Some(outline) = font.outline_glyph(g) {
                 let b = outline.px_bounds();
                 outline.draw(|i, j, a| {
                     let x = b.min.x as i32 + i as i32;
                     let y = b.min.y as i32 + j as i32;
-                    if !(0..W).contains(&x) || !(0..H).contains(&y) {
+                    if !(0..self.layout.w).contains(&x) || !(0..self.layout.h).contains(&y) {
                         return;
                     }
-                    let idx = ((y * W + x) * 4) as usize;
+                    let color = if highlight.is_some_and(|pill| pill.contains(x, y)) {
+                        INK
+                    } else {
+                        color
+                    };
+                    let idx = self.layout.offset(x, y);
                     for k in 0..3 {
                         let old = self.pixels[idx + 2 - k] as f32;
                         self.pixels[idx + 2 - k] =
@@ -297,7 +464,11 @@ impl View {
         }
     }
     fn icon(&mut self, name: &str, x: i32, y: i32, size: u32) {
+        let (x, y) = self.layout.point(self.anchor, x, y);
+        let size = self.layout.px(size as i32).max(1) as u32;
         let path = match name {
+            "expand" => r#"<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>"#,
+            "restore" => r#"<path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/>"#,
             "folder" => {
                 r#"<path d="M2.5 7V5a2 2 0 012-2H9l3 3h7.5a2 2 0 012 2v10a2 2 0 01-2 2h-15a2 2 0 01-2-2zM3 9h18"/>"#
             }
@@ -324,7 +495,11 @@ impl View {
             &mut pix.as_mut(),
         );
         for (i, px) in pix.pixels().iter().enumerate() {
-            let at = offset(x + i as i32 % size as i32, y + i as i32 / size as i32);
+            let (px_x, px_y) = (x + i as i32 % size as i32, y + i as i32 / size as i32);
+            if !(0..self.layout.w).contains(&px_x) || !(0..self.layout.h).contains(&px_y) {
+                continue;
+            }
+            let at = self.layout.offset(px_x, px_y);
             let old = read(&self.pixels, at);
             let blended = mix(
                 old,
@@ -354,6 +529,50 @@ impl View {
         }
         format!("…{suffix}")
     }
+    pub fn tabs(&mut self, index: f32, hover: Option<Action>) {
+        let (start, end) = self.layout.tab_rows();
+        let first = self.layout.offset(0, start.max(0));
+        let last = self.layout.offset(0, end.min(self.layout.h));
+        self.pixels[first..last].copy_from_slice(&self.sheet[first..last]);
+        let mut pill = tab_box(0);
+        pill.0 += (119. * index).round() as i32;
+        self.panel(pill, Surface::Selected, false);
+        for (i, (t, name)) in TABS.into_iter().enumerate() {
+            let area = tab_box(i);
+            let normal = if hover == Some(Action::Select(t)) {
+                WHITE
+            } else {
+                PALE
+            };
+            self.draw_text(
+                (area.0 + (area.2 - self.width(name, 16.)) / 2, area.1 + 8),
+                16.,
+                normal,
+                name,
+                Some(self.layout.rect(Anchor::Center, pill)),
+            );
+        }
+    }
+    fn prepare_sheet(&mut self) {
+        self.anchor = Anchor::Center;
+        if self.sheet.is_empty() {
+            for ((dst, fg), bg) in self
+                .pixels
+                .chunks_exact_mut(4)
+                .zip(self.artwork.chunks_exact(4))
+                .zip(self.blur.chunks_exact(4))
+            {
+                for (k, tint) in [30u16, 6, 11].into_iter().enumerate() {
+                    dst[k] = ((u16::from(fg[k]) * 44 + u16::from(bg[k]) * 86 + tint * 126 + 128)
+                        >> 8) as u8;
+                }
+                dst[3] = 255;
+            }
+            self.panel(SHEET, Surface::Glass, false);
+            self.panel(Box2(178, SHEET.1 + 72, 484, 44, 16), Surface::Inset, false);
+            self.sheet = self.pixels.clone();
+        }
+    }
     fn prefs(
         &mut self,
         mode: Renderer,
@@ -361,40 +580,15 @@ impl View {
         status: Option<&str>,
         hover: Option<Action>,
     ) {
-        for i in (0..self.pixels.len()).step_by(4) {
-            let scene = mix(read(&self.artwork, i), read(&self.blur, i), 0.66);
-            put(&mut self.pixels, i, mix(scene, [11, 6, 30], 0.49));
-        }
+        self.prepare_sheet();
+        self.pixels.copy_from_slice(&self.sheet);
         let tab = self.settings.expect("settings tab");
-        let pane = SHEET;
-        let top = pane.1;
-        self.panel(pane, Surface::Glass, false);
+        let top = SHEET.1;
         self.text(178, top + 19, 26., WHITE, "Settings");
         let exit = CLOSE;
         self.panel(exit, Surface::Inset, hover == Some(Action::Toggle));
         self.icon("x", exit.0 + 10, exit.1 + 10, 20);
-        self.panel(Box2(178, top + 72, 484, 44, 16), Surface::Inset, false);
-        for (i, (t, name)) in TABS.into_iter().enumerate() {
-            let area = tab_box(i);
-            let active = t == tab;
-            let hot = hover == Some(Action::Select(t));
-            if active {
-                self.panel(area, Surface::Selected, false);
-            }
-            self.text(
-                area.0 + (area.2 - self.width(name, 16.)) / 2,
-                area.1 + 8,
-                16.,
-                if active {
-                    INK
-                } else if hot {
-                    WHITE
-                } else {
-                    PALE
-                },
-                name,
-            );
-        }
+        self.tabs(tab_index(tab), hover);
         if let Some(msg) = status {
             self.text(313, top + 28, 13., [255, 210, 222], msg);
         }
@@ -482,10 +676,27 @@ impl View {
             return;
         }
         self.pixels.copy_from_slice(&self.artwork);
+        self.anchor = Anchor::Left;
         self.text(35, 14, 49., WHITE, "MORFIN");
+        self.anchor = Anchor::Right;
+        self.panel(EXPAND, Surface::Glass, hover == Some(Action::Fullscreen));
+        self.icon(
+            if self.fullscreen { "restore" } else { "expand" },
+            715,
+            37,
+            24,
+        );
         self.panel(GEAR, Surface::Glass, hover == Some(Action::Toggle));
         self.icon("gear", 775, 37, 24);
-        self.panel(DOCK, Surface::Glass, false);
+        self.anchor = Anchor::Bottom;
+        let start = self.layout.point(Anchor::Bottom, 0, DOCK.1 - 7).1.max(0);
+        let first = self.layout.offset(0, start);
+        if self.dock.is_empty() {
+            self.panel(DOCK, Surface::Glass, false);
+            self.dock = self.pixels[first..].to_vec();
+        } else {
+            self.pixels[first..].copy_from_slice(&self.dock);
+        }
         self.panel(FOLDER, Surface::Glass, hover == Some(Action::Browse));
         self.icon("folder", 60, 393, 24);
         self.text(117, 382, 19., WHITE, &self.short_path(folder, 430, 19.));
@@ -501,9 +712,19 @@ impl View {
             status.unwrap_or(mode.label()),
         );
         self.icon("arrow", 565, 395, 19);
-        self.panel(PLAY, Surface::Button, hover == Some(Action::Play));
-        self.icon("play", 669, 394, 22);
-        self.text(703, 386, 27., INK, "PLAY");
+        let hot = hover == Some(Action::Play);
+        let offset = if self.pressed == Some(Action::Play) {
+            1
+        } else if hot {
+            -2
+        } else {
+            0
+        };
+        let mut button = PLAY;
+        button.1 += offset;
+        self.panel(button, Surface::Button, hot && offset < 0);
+        self.icon("play", 669, 394 + offset, 22);
+        self.text(703, 386 + offset, 27., INK, "PLAY");
     }
 }
 
@@ -531,6 +752,59 @@ pub fn snapshot(path: &Path, settings: Option<Tab>) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scaled_controls_match_the_painted_positions() {
+        for (w, h) in [
+            (670, 390),
+            (840, 480),
+            (1920, 1080),
+            (3440, 1440),
+            (3840, 2160),
+            (800, 1100),
+            (7680, 4320),
+        ] {
+            let layout = Layout::fit(w, h);
+            for (item, anchor, action, settings) in [
+                (EXPAND, Anchor::Right, Action::Fullscreen, None),
+                (GEAR, Anchor::Right, Action::Toggle, None),
+                (PLAY, Anchor::Bottom, Action::Play, None),
+                (FOLDER, Anchor::Bottom, Action::Browse, None),
+                (PICK, Anchor::Center, Action::Browse, Some(Tab::General)),
+                (CLOSE, Anchor::Center, Action::Toggle, Some(Tab::Controls)),
+                (VK, Anchor::Center, Action::Vulkan, Some(Tab::General)),
+                (DX, Anchor::Center, Action::Dx12, Some(Tab::General)),
+                (
+                    tab_box(1),
+                    Anchor::Center,
+                    Action::Select(Tab::Graphics),
+                    Some(Tab::Controls),
+                ),
+            ] {
+                let Box2(x, y, width, height, _) = layout.rect(anchor, item);
+                assert!(x >= 0 && y >= 0 && x + width <= layout.w && y + height <= layout.h);
+                assert_eq!(
+                    layout.hit(x + width / 2, y + height / 2, settings),
+                    Some(action)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn changing_aspect_ratio_keeps_the_settings_and_rebuilds_the_backdrop() {
+        let mut view = View::new().unwrap();
+        view.settings = Some(Tab::Graphics);
+        view.options = Options::load(Tab::Graphics, None).unwrap();
+        for (w, h) in [(980, 420), (700, 500), (W, H)] {
+            view.adopt(View::prepared(Layout::fit(w, h)).unwrap());
+            view.render(Renderer::Vulkan, None, None, None);
+            assert_eq!(view.pixels.len(), (w * h * 4) as usize);
+            assert_eq!(view.settings, Some(Tab::Graphics));
+            assert_eq!(view.sheet.len(), view.pixels.len());
+            assert_eq!(view.pixels[3], 255);
+        }
+    }
     #[test]
     fn clicks_are_scoped_to_the_active_screen() {
         assert_eq!(hit(784, 49, None), Some(Action::Toggle));

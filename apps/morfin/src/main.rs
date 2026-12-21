@@ -6,6 +6,8 @@ mod launch;
 #[cfg(windows)]
 mod library;
 #[cfg(windows)]
+mod motion;
+#[cfg(windows)]
 mod options;
 #[cfg(windows)]
 mod profile;
