@@ -86,9 +86,22 @@ impl VkContext {
         topology: u32,
         dual_source: bool,
     ) -> Result<DrawProgram, String> {
+        self.translate_draw_profile(mesh, geometry, pixel, layout, topology, dual_source, false)
+    }
+    pub(super) fn translate_draw_profile(
+        &self,
+        mesh: bool,
+        geometry: &[u8],
+        pixel: Option<&[u8]>,
+        layout: &[InputElement],
+        topology: u32,
+        dual_source: bool,
+        float_srv_only: bool,
+    ) -> Result<DrawProgram, String> {
         let c = Container::parse(geometry).map_err(error)?;
         let g = program(&c, if mesh { HwStage::Ms } else { HwStage::Vs })?;
         let mut opts = self.draw_options(&g);
+        opts.float_srv_only = float_srv_only;
         let mut code = g.patched_code();
         if !mesh
             && !layout.is_empty()
@@ -102,6 +115,7 @@ impl VkContext {
             let cs = Container::parse(bytes).map_err(error)?;
             let ps = program(&cs, HwStage::Ps)?;
             let mut popts = self.draw_options(&ps);
+            popts.float_srv_only = float_srv_only;
             popts.ps_dual_source = dual_source;
             per_sample = popts.ps_per_sample;
             written = if popts.ps_col_format == 0 && popts.ps_shader_mask == 0 {

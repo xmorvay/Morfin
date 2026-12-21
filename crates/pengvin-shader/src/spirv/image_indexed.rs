@@ -131,7 +131,15 @@ impl<'a> LoweringCtx<'a> {
                 let s2 = s_words.get(2).copied().unwrap_or(zero_u);
                 let s3 = s_words.get(3).copied().unwrap_or(zero_u);
                 self.indexed_samp_lod = Some([s2, s3]);
-                (self.decode_indexed_sampler_handle(s0, s1), s_is_vgpr, false)
+                // No dynamic sampler heap is imported by compact replay. Match
+                // the ordinary and comparison defaults. Literal samplers above
+                // are relocated independently and retain their exact settings.
+                let slot = if self.opts.float_srv_only {
+                    self.b.const_u32(u32::from(is_shadow_name))
+                } else {
+                    self.decode_indexed_sampler_handle(s0, s1)
+                };
+                (slot, s_is_vgpr, false)
             } else {
                 (zero_u, false, false)
             };
@@ -659,7 +667,9 @@ impl<'a> LoweringCtx<'a> {
         self.b.label(uav_lbl);
         self.invalidate_cache();
         let udim = gfx10_dim_to_udim(dim_kind);
-        self.indexed_emit_uav_resinfo(udim, &img_h, non_uniform, res_var);
+        if !self.opts.float_srv_only {
+            self.indexed_emit_uav_resinfo(udim, &img_h, non_uniform, res_var);
+        }
         self.b.branch(inner_merge);
 
         self.b.label(srv_lbl);
@@ -772,15 +782,17 @@ impl<'a> LoweringCtx<'a> {
 
             self.b.label(uav_lbl);
             self.invalidate_cache();
-            self.indexed_emit_uav_read_dispatch(
-                udim,
-                &img_h,
-                non_uniform,
-                coord_arr,
-                zero_i,
-                false,
-                res_var,
-            );
+            if !self.opts.float_srv_only {
+                self.indexed_emit_uav_read_dispatch(
+                    udim,
+                    &img_h,
+                    non_uniform,
+                    coord_arr,
+                    zero_i,
+                    false,
+                    res_var,
+                );
+            }
             self.b.branch(merge_lbl);
 
             self.b.label(srv_lbl);
@@ -1015,6 +1027,14 @@ impl<'a> LoweringCtx<'a> {
         let u32_ty = self.b.ty_u32();
         let mask = self.b.const_u32(IMG_SLOT_MASK);
         let slot = self.b.emit_res(OP_BITWISE_AND, u32_ty, &[slot, mask]);
+        // Compact read-only replay exposes slots 1..=4 plus the per-type null.
+        let slot = if self.opts.float_srv_only {
+            let zero = self.b.const_u32(0);
+            let count = self.b.const_u32(5);
+            let bool_ty = self.b.ty_bool();
+            let in_range = self.b.emit_res(OP_U_LESS_THAN, bool_ty, &[slot, count]);
+            self.b.select(u32_ty, in_range, slot, zero)
+        } else { slot };
         let max_srv = self.b.const_u32(sampled_binding_capacity(num_class, sdim) - 1);
         let slot = self.b.glsl(u32_ty, GLSL_U_MIN, &[slot, max_srv]);
         let (arr_var, img_ty) = self.b.indexed_sampled_image_array_var(num_class, sdim);
@@ -1268,6 +1288,10 @@ impl<'a> LoweringCtx<'a> {
         ] {
             self.b.label(lbl);
             self.invalidate_cache();
+            if self.opts.float_srv_only && nc != NUM_F32 {
+                self.b.branch(merge);
+                continue;
+            }
             self.indexed_emit_sample_typed(
                 nc,
                 sdim,
@@ -1652,6 +1676,10 @@ impl<'a> LoweringCtx<'a> {
         ] {
             self.b.label(lbl);
             self.invalidate_cache();
+            if self.opts.float_srv_only && nc != NUM_F32 {
+                self.b.branch(merge);
+                continue;
+            }
             let (img, _) = self.indexed_load_sampled_image(nc, sdim, img_h.srv_slot, non_uniform);
             let sz = if is_ms {
                 self.b.emit_res(OP_IMAGE_QUERY_SIZE, sz_ty, &[img])
@@ -1795,6 +1823,10 @@ impl<'a> LoweringCtx<'a> {
         ] {
             self.b.label(lbl);
             self.invalidate_cache();
+            if self.opts.float_srv_only && nc != NUM_F32 {
+                self.b.branch(merge);
+                continue;
+            }
             let (img, _) = self.indexed_load_sampled_image(nc, sdim, img_h.srv_slot, non_uniform);
             let coord_v = self.indexed_pack_ivec(&coord_arr[..coord_n]);
             let ret_elem = match nc {

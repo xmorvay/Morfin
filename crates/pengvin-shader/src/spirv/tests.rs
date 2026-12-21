@@ -5522,6 +5522,40 @@ fn indexed_descriptors_image_get_lod_and_gather_lod_validate() {
 }
 
 #[test]
+fn indexed_float_srv_only_narrows_reads_without_hiding_writes() {
+    use super::indexed_abi::{BINDING_STORAGE_BASE, NUM_F32, SDIM_2D, sampled_binding};
+    let opts = ShaderOptions {
+        stage: ShaderStage::Compute,
+        wave64: false,
+        workgroup_size: [32, 1, 1],
+        target: Target { descriptors: super::Descriptors::Indexed, ..Target::default() },
+        float_srv_only: true,
+        ..ShaderOptions::default()
+    };
+    let reads = words_to_bytes(&[
+        0xF000_0F08, 0x0002_0804,
+        0xF038_0F08, 0x0002_0004,
+        S_ENDPGM,
+    ]);
+    let bindings = |code: &[u8], profile: &ShaderOptions| {
+        let module = translate_gfx10_to_spirv(code, profile).unwrap();
+        assert_spirv_valid(&module.as_bytes());
+        spirv_ops(&module.words)
+            .filter(|(op, args)| *op == OP_DECORATE && args.len() >= 3 && args[1] == 33)
+            .map(|(_, args)| args[2])
+            .collect::<BTreeSet<_>>()
+    };
+    let sampled = sampled_binding(NUM_F32, SDIM_2D);
+    let only = bindings(&reads, &opts);
+    assert!(only.contains(&sampled));
+    assert!(only.iter().all(|&v| v == 0 || v == sampled));
+    let writes = words_to_bytes(&[0xF020_0F08, 0x0002_0004, S_ENDPGM]);
+    assert!(bindings(&writes, &opts).iter().any(|&v| v >= BINDING_STORAGE_BASE));
+    let general = ShaderOptions { float_srv_only: false, ..opts };
+    assert!(bindings(&reads, &general).iter().any(|&v| v >= BINDING_STORAGE_BASE));
+}
+
+#[test]
 fn indexed_descriptors_outlined_image_helpers_reuse_functions_and_validate() {
     // Two calls each of image_load, image_store, and image_get_resinfo with the same
     // dimension/uniformity signature must emit one reusable helper OpFunction per op kind.

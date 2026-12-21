@@ -14,8 +14,8 @@ use crate::vk::{
 use pengvin_shader::{
     Container, HwStage,
     indexed_abi::{
-        BINDING_SAMPLERS, NUM_F32, RuntimeGlobals, SDIM_2D, SDIM_2D_ARRAY, encode_image_handle,
-        sampled_binding,
+        BINDING_SAMPLERS, NUM_F32, RuntimeGlobals, SDIM_1D, SDIM_2D, SDIM_2D_ARRAY,
+        encode_image_handle, sampled_binding,
     },
     native::{ResourceType, RootType},
 };
@@ -181,6 +181,8 @@ pub struct DirectDraw {
     pub vertex_buffers: Vec<(u32, u32, Vec<u8>)>,
 }
 pub struct DrawReport {
+    /// A shader declared an image class for which only a typed slot zero exists.
+    pub default_table: bool,
     pub pixels: Vec<u8>,
     pub changed: usize,
     pub bytes: usize,
@@ -504,6 +506,34 @@ struct Resources<'a> {
     staging: Option<VkBufferAlloc>,
 }
 impl Resources<'_> {
+    fn bind_sampler(
+        &mut self,
+        set: VkDescriptorSet,
+        slot: u32,
+        desc: &crate::vk::descriptors::SamplerDesc,
+    ) -> Result<(), VkError> {
+        let mut sampler = 0;
+        // SAFETY: the descriptor owns no extension pointers. Resources retains the handle through completion.
+        VkError::check("vkCreateSampler(title)", unsafe {
+            (self.ctx.dev.create_sampler)(
+                self.ctx.device,
+                &desc.to_vk_create_info(),
+                null(),
+                &mut sampler,
+            )
+        })?;
+        self.samplers.push(sampler);
+        table::write_image(
+            self.ctx,
+            set,
+            BINDING_SAMPLERS,
+            slot,
+            VK_DESCRIPTOR_TYPE_SAMPLER,
+            sampler,
+            0,
+        );
+        Ok(())
+    }
     fn attachment(
         &mut self,
         format: VkFormat,
@@ -511,9 +541,23 @@ impl Resources<'_> {
         extent: VkExtent3D,
         usage: VkFlags,
     ) -> Result<(VkImage, VkImageView), VkError> {
+        self.image_view(format, aspect, extent, usage, VK_IMAGE_VIEW_TYPE_2D)
+    }
+    fn image_view(
+        &mut self,
+        format: VkFormat,
+        aspect: VkFlags,
+        extent: VkExtent3D,
+        usage: VkFlags,
+        kind: u32,
+    ) -> Result<(VkImage, VkImageView), VkError> {
         let allocation = self.heap.create(&VkImageCreateInfo {
             sType: VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
-            imageType: VK_IMAGE_TYPE_2D,
+            imageType: if kind == VK_IMAGE_VIEW_TYPE_1D {
+                VK_IMAGE_TYPE_1D
+            } else {
+                VK_IMAGE_TYPE_2D
+            },
             format,
             extent,
             mipLevels: 1,
@@ -527,7 +571,7 @@ impl Resources<'_> {
         let info = VkImageViewCreateInfo {
             sType: VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
             image,
-            viewType: VK_IMAGE_VIEW_TYPE_2D,
+            viewType: kind,
             format,
             subresourceRange: VkImageSubresourceRange {
                 aspectMask: aspect,
@@ -798,19 +842,21 @@ impl VkContext {
         let scissor = clip(v, d.size)?;
         let arena = Arena::new(&d)?;
         let mut program = self
-            .translate_draw(
+            .translate_draw_profile(
                 mesh,
                 &d.vertex,
                 (!d.pixel.is_empty()).then_some(d.pixel.as_slice()),
                 &d.layout,
                 3,
                 false,
+                mesh && !d.textures.is_empty(),
             )
             .map_err(VkError::InvalidArgument)?;
         if !mesh && program.written & 1 == 0 {
             return Err(unsupported("missing color export"));
         }
-        d.check_bindings(&program)
+        let default_table = d
+            .check_bindings(&program)
             .map_err(VkError::InvalidArgument)?;
         let link = Linker::new(self)?;
         let (format, aspect, layout, usage, stages, writes, reads) = if mesh {
@@ -855,10 +901,92 @@ impl VkContext {
         };
         res.pool = table::pool(self, LIVE_SLOTS)?;
         let set = table::allocate_set(self, res.pool, link.sets)?;
+        // Match d3d12x/descriptors/indexed.rs: slot zero is a cleared float
+        // image of the declared dimension. This is only for bounded replay.
+        // Never let an unpopulated slot point at a different material's view.
+        let mut defaults = Vec::new();
+        if mesh && !d.textures.is_empty() {
+            for (binding, kind) in [
+                (SAMPLED_1D, VK_IMAGE_VIEW_TYPE_1D),
+                (SAMPLED_2D, VK_IMAGE_VIEW_TYPE_2D),
+                (SAMPLED_ARRAY, VK_IMAGE_VIEW_TYPE_2D_ARRAY),
+            ] {
+                let (image, view) = res.image_view(
+                    VK_FORMAT_R32G32B32A32_SFLOAT,
+                    VK_IMAGE_ASPECT_COLOR_BIT,
+                    VkExtent3D {
+                        width: 1,
+                        height: 1,
+                        depth: 1,
+                    },
+                    VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+                    kind,
+                )?;
+                defaults.push(image);
+                for slot in 0..LIVE_SLOTS {
+                    table::write_image(
+                        self,
+                        set,
+                        binding,
+                        slot,
+                        VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+                        0,
+                        view,
+                    );
+                }
+            }
+        }
+        let compare = std::iter::once(&program.geometry)
+            .chain(program.pixel.iter())
+            .any(|p| p.literal_samplers.iter().any(|s| s.compare));
+        let mut depth_inputs = Vec::new();
+        if mesh && !d.textures.is_empty() {
+            // d3d12x/descriptors/indexed.rs::default_literal_desc. The
+            // sampler and the comparison sampler have distinct reserved slots.
+            for slot in 0..2 {
+                let desc = crate::vk::descriptors::SamplerDesc {
+                    mag_filter: VK_FILTER_NEAREST,
+                    min_filter: VK_FILTER_NEAREST,
+                    mipmap_mode: VK_SAMPLER_MIPMAP_MODE_NEAREST,
+                    address_u: VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                    address_v: VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                    address_w: VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                    max_lod_bits: 1000.0f32.to_bits(),
+                    compare_enable: slot == 1,
+                    compare_op: VK_COMPARE_OP_NEVER,
+                    ..Default::default()
+                };
+                res.bind_sampler(set, slot, &desc)?;
+            }
+        }
         for (index, image) in d.textures.iter().enumerate() {
             if !std::ptr::eq(self, image.texture.0.ctx) {
                 return Err(unsupported("texture adapter"));
             }
+            // A one-texel D3D shadow fallback is an R32_FLOAT SRV. Vulkan
+            // depth comparisons require a depth aspect. Preserve its bits.
+            let sampled = if mesh && compare && image.texture.shape().dxgi_format == 41 {
+                if image.texture.shape().width != 1
+                    || image.texture.shape().height != 1
+                    || image.texture.0.layers != 1
+                {
+                    return Err(unsupported("shadow view extent"));
+                }
+                let (dst, view) = res.attachment(
+                    VK_FORMAT_D32_SFLOAT,
+                    VK_IMAGE_ASPECT_DEPTH_BIT,
+                    VkExtent3D {
+                        width: 1,
+                        height: 1,
+                        depth: 1,
+                    },
+                    VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+                )?;
+                depth_inputs.push((image.texture.0.image, dst));
+                view
+            } else {
+                image.texture.0.default_view
+            };
             table::write_image(
                 self,
                 set,
@@ -870,19 +998,21 @@ impl VkContext {
                 1 + index as u32,
                 VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
                 0,
-                image.texture.0.default_view,
+                sampled,
             );
         }
         for shader in std::iter::once(&mut program.geometry).chain(program.pixel.iter_mut()) {
             for lit in &shader.literal_samplers {
                 let slot = LIVE_SLOTS + res.samplers.len() as u32;
-                if slot >= table::sampler_slots(LIVE_SLOTS) || lit.compare {
+                if slot >= table::sampler_slots(LIVE_SLOTS)
+                    || (lit.compare && depth_inputs.is_empty())
+                {
                     return Err(unsupported("literal sampler"));
                 }
                 let mut fallback = false;
                 let desc = crate::vk::draw_sampler::literal_sampler_desc(
                     lit.ssharp,
-                    false,
+                    lit.compare,
                     |v| crate::vk::world_mip_bias(v.bias, v.min, v.mip, d.render_scale),
                     2.0,
                     false,
@@ -892,26 +1022,7 @@ impl VkContext {
                 if fallback || desc.unnormalized_coordinates {
                     return Err(unsupported("unsupported texture filter"));
                 }
-                let mut sampler = 0;
-                // SAFETY: the descriptor owns no extension pointers. Resources retains the handle through completion.
-                VkError::check("vkCreateSampler(title)", unsafe {
-                    (self.dev.create_sampler)(
-                        self.device,
-                        &desc.to_vk_create_info(),
-                        null(),
-                        &mut sampler,
-                    )
-                })?;
-                res.samplers.push(sampler);
-                table::write_image(
-                    self,
-                    set,
-                    BINDING_SAMPLERS,
-                    slot,
-                    VK_DESCRIPTOR_TYPE_SAMPLER,
-                    sampler,
-                    0,
-                );
+                res.bind_sampler(set, slot, &desc)?;
                 *shader
                     .words
                     .get_mut(lit.word_offset)
@@ -1083,7 +1194,106 @@ impl VkContext {
                     );
                 }
             };
+            for image in defaults.iter().copied() {
+                let range = VkImageSubresourceRange {
+                    aspectMask: VK_IMAGE_ASPECT_COLOR_BIT,
+                    baseMipLevel: 0,
+                    levelCount: 1,
+                    baseArrayLayer: 0,
+                    layerCount: 1,
+                };
+                cmd_transition_image(
+                    self,
+                    cmd,
+                    image,
+                    range.aspectMask,
+                    VK_IMAGE_LAYOUT_UNDEFINED,
+                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                    0,
+                    0,
+                    VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                    VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                );
+                (dev.cmd_clear_color_image)(
+                    cmd,
+                    image,
+                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                    &[0.; 4],
+                    1,
+                    &range,
+                );
+                cmd_transition_image(
+                    self,
+                    cmd,
+                    image,
+                    range.aspectMask,
+                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                    VK_IMAGE_LAYOUT_GENERAL,
+                    VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                    VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                    VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                    VK_ACCESS_2_SHADER_READ_BIT,
+                );
+            }
             textures(true);
+            if !depth_inputs.is_empty() {
+                // Four bytes per shadow SRV in the unused part of the 256-byte
+                // header. Copy each plane with its own correct Vulkan aspect.
+                let one = VkExtent3D {
+                    width: 1,
+                    height: 1,
+                    depth: 1,
+                };
+                for (i, (src, _)) in depth_inputs.iter().copied().enumerate() {
+                    let r = PassImage {
+                        image: src,
+                        aspect: VK_IMAGE_ASPECT_COLOR_BIT,
+                        offset: 0,
+                        layout: VK_IMAGE_LAYOUT_GENERAL,
+                        stages: VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                        access: VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT,
+                    };
+                    r.copy(self, cmd, buffer.buffer, one, 128 + i as u64 * 4, false);
+                    cmd_transition_image(
+                        self,
+                        cmd,
+                        src,
+                        VK_IMAGE_ASPECT_COLOR_BIT,
+                        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                        VK_IMAGE_LAYOUT_GENERAL,
+                        VK_PIPELINE_STAGE_2_COPY_BIT,
+                        VK_ACCESS_2_TRANSFER_READ_BIT,
+                        VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                        VK_ACCESS_2_SHADER_READ_BIT,
+                    );
+                }
+                let fence = VkMemoryBarrier2 {
+                    sType: VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
+                    srcStageMask: VK_PIPELINE_STAGE_2_COPY_BIT,
+                    srcAccessMask: VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                    dstStageMask: VK_PIPELINE_STAGE_2_COPY_BIT,
+                    dstAccessMask: VK_ACCESS_2_TRANSFER_READ_BIT,
+                    ..zeroed()
+                };
+                let dep = VkDependencyInfo {
+                    sType: VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+                    memoryBarrierCount: 1,
+                    pMemoryBarriers: &fence,
+                    ..zeroed()
+                };
+                (dev.cmd_pipeline_barrier2)(cmd, &dep);
+                for (i, (_, dst)) in depth_inputs.iter().copied().enumerate() {
+                    let r = PassImage {
+                        image: dst,
+                        aspect: VK_IMAGE_ASPECT_DEPTH_BIT,
+                        offset: 0,
+                        layout: VK_IMAGE_LAYOUT_GENERAL,
+                        stages: VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                        access: VK_ACCESS_2_SHADER_READ_BIT,
+                    };
+                    r.copy(self, cmd, buffer.buffer, one, 128 + i as u64 * 4, true);
+                }
+            }
             if let Some(existing) = initial {
                 crate::vk::interop::Presenter::transfer_for(
                     self,
@@ -1218,6 +1428,7 @@ impl VkContext {
         })?;
         if shared.is_some() {
             return Ok(DrawReport {
+                default_table: false,
                 pixels: Vec::new(),
                 changed: 0,
                 distinct: false,
@@ -1242,6 +1453,7 @@ impl VkContext {
         };
         let distinct = !gbuffer && pixels.chunks_exact(texel).any(|p| p != &pixels[..texel]);
         Ok(DrawReport {
+            default_table,
             pixels,
             changed,
             distinct,
@@ -1252,9 +1464,17 @@ impl VkContext {
 
 /// The first command path supports read-only buffers. Reject any unexpected
 /// descriptor binding even if a native resource record was incomplete.
+const SAMPLED_1D: u32 = sampled_binding(NUM_F32, SDIM_1D);
 const SAMPLED_2D: u32 = sampled_binding(NUM_F32, SDIM_2D);
 const SAMPLED_ARRAY: u32 = sampled_binding(NUM_F32, SDIM_2D_ARRAY);
-fn check_module(words: &[u32], image: bool, array: bool, sampler: bool) -> Result<(), String> {
+fn check_module(
+    words: &[u32],
+    image: bool,
+    array: bool,
+    sampler: bool,
+    typed_defaults: bool,
+) -> Result<bool, String> {
+    let mut uses_default = false;
     if words.len() < 5 || words[0] != 0x07230203 {
         return Err("invalid SPIR-V".into());
     }
@@ -1274,6 +1494,11 @@ fn check_module(words: &[u32], image: bool, array: bool, sampler: bool) -> Resul
                 || (array && tail[3] == SAMPLED_ARRAY)
                 || (sampler && tail[3] == BINDING_SAMPLERS))
         {
+            if typed_defaults && matches!(tail[3], SAMPLED_1D | BINDING_SAMPLERS) {
+                uses_default = true;
+                tail = &tail[n..];
+                continue;
+            }
             return Err(format!(
                 "unbound descriptor {} (image={image}, array={array}, sampler={sampler})",
                 tail[3]
@@ -1284,7 +1509,7 @@ fn check_module(words: &[u32], image: bool, array: bool, sampler: bool) -> Resul
         }
         tail = &tail[n..];
     }
-    Ok(())
+    Ok(uses_default)
 }
 
 impl DirectDraw {
@@ -1301,17 +1526,19 @@ impl DirectDraw {
         if self.mesh_depth.is_none() || self.pixel.is_empty() {
             return Err("expected mesh material".into());
         }
-        let program = ctx.translate_draw(
+        mesh_resources(&self.vertex, &self.pixel)?;
+        let program = ctx.translate_draw_profile(
             true,
             &self.vertex,
             Some(&self.pixel),
             &self.layout,
             3,
             false,
+            true,
         )?;
-        self.check_bindings(&program)
+        self.check_bindings(&program).map(|_| ())
     }
-    fn check_bindings(&self, program: &crate::vk::world::DrawProgram) -> Result<(), String> {
+    fn check_bindings(&self, program: &crate::vk::world::DrawProgram) -> Result<bool, String> {
         let image = self.textures.iter().any(|t| t.texture.0.layers == 1);
         let array = self.textures.iter().any(|t| t.texture.0.layers > 1);
         let sampler = !program.geometry.literal_samplers.is_empty()
@@ -1319,10 +1546,17 @@ impl DirectDraw {
                 .pixel
                 .as_ref()
                 .is_some_and(|s| !s.literal_samplers.is_empty());
+        let mut uses_default = false;
         for (_, words) in program.stages() {
-            check_module(words, image, array, sampler)?;
+            uses_default |= check_module(
+                words,
+                image,
+                array,
+                sampler,
+                self.mesh_depth.is_some() && !self.textures.is_empty(),
+            )?;
         }
-        Ok(())
+        Ok(uses_default)
     }
 }
 #[cfg(test)]
@@ -1331,10 +1565,15 @@ mod tests {
     #[test]
     fn reject_unknown_bindings() {
         let bindings_supported = |words: &[u32], image, array, sampler| {
-            check_module(words, image, array, sampler).is_ok()
+            check_module(words, image, array, sampler, false).is_ok()
         };
         let mut w = vec![0x07230203, 0, 0, 0, 0, (4 << 16) | 71, 5, 33, 0];
         assert!(bindings_supported(&w, false, false, false));
+        w[8] = SAMPLED_1D;
+        assert!(check_module(&w, true, true, true, false).is_err());
+        assert_eq!(check_module(&w, true, true, true, true), Ok(true));
+        w[8] = 29;
+        assert!(check_module(&w, true, true, true, true).is_err());
         w[8] = SAMPLED_ARRAY;
         assert!(!bindings_supported(&w, true, false, false));
         assert!(bindings_supported(&w, false, true, false));
@@ -1395,6 +1634,7 @@ mod tests {
     fn material_requires_color_and_an_exact_match_on_every_attachment() {
         let before = vec![0; 29 * 4];
         let mut draw = DrawReport {
+            default_table: false,
             pixels: before.clone(),
             changed: 0,
             distinct: false,
@@ -1425,6 +1665,7 @@ mod tests {
     #[test]
     fn depth_match_requires_visible_writes() {
         let report = DrawReport {
+            default_table: false,
             pixels: vec![0, 0, 0xff, 1],
             changed: 1,
             bytes: 0,

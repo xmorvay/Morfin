@@ -108,6 +108,20 @@ pub(super) fn before_draw(s: &State, list: &HostList, call: Call) -> Option<Box<
     {
         return None;
     }
+    // Do not consume a pipeline's single validation sample with an early
+    // offscreen meshlet if the caller requested large world draws.
+    if let Call::Mesh(groups) = call {
+        static MIN: OnceLock<u32> = OnceLock::new();
+        let threshold = *MIN.get_or_init(|| {
+            std::env::var("MORFIN_MESH_MIN_GROUPS")
+                .ok()
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(1)
+        });
+        if groups < threshold {
+            return None;
+        }
+    }
     static SEEN: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
     let this = s.pipeline as This;
     let mut probe = None;
@@ -328,7 +342,7 @@ pub(crate) fn present(stage: &mut Presenter) {
                         tracing::warn!(frame, key, "Morfin: mesh plane size mismatch");
                         return;
                     };
-                    let verified = stats.verified();
+                    let verified = !out.default_table && stats.verified();
                     let written = stats.written;
                     let changed = stats.changed;
                     let differences = stats.differences;
@@ -346,6 +360,7 @@ pub(crate) fn present(stage: &mut Presenter) {
                         ?changed,
                         ?differences,
                         ?peak_byte_delta,
+                        default_table = out.default_table,
                         verified,
                         "Morfin: PengVIn mesh color compared"
                     );
