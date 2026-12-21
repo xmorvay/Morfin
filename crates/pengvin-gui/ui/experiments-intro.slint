@@ -1,0 +1,22 @@
+import { Ink, Action, ActionKind, SectionTitle, BodyText } from "kit.slint";
+import { Lab } from "experiment-model.slint";
+
+export component ExperimentsIntro inherits Rectangle {
+    HorizontalLayout { alignment: center;
+        VerticalLayout { width: min(580px, root.width - 2 * Ink.page-padding); alignment: center; spacing: Ink.space-6;
+            VerticalLayout { spacing: Ink.space-4;
+                SectionTitle { text: "Test PengVIn on this PC"; font-size: 30px; }
+                BodyText { text: "Experiments measure how changes to PengVIn affect frame rates, shader compilation and memory use."; font-size: 17px; }
+                BodyText { text: "A run can use all of your CPU and GPU. You can stop at any time."; color: Ink.muted; }
+            }
+            VerticalLayout { spacing: Ink.space-3;
+                SectionTitle { text: "What you share"; }
+                BodyText { text: "Starting a run sends your installation ID, hardware, driver, settings, progress and results to PengVIn."; }
+                BodyText { text: "Results can include screenshots of the test scene and memory use by category."; color: Ink.muted; }
+            }
+            HorizontalLayout { alignment: start;
+                Action { label: "Browse experiments"; kind: ActionKind.primary; icon: "arrow-right"; icon-after: true; activate => { Lab.browse(); } }
+            }
+        }
+    }
+}

@@ -1,57 +1,24 @@
 [package]
 name = "morfin"
-description = "Command-line front end: inspect, census, convert, run."
-version.workspace = true
+description = "Morfin native Windows Vulkan host and rendering checks"
+version = "0.9.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
-[[bin]]
-name = "morfin"
-path = "src/main.rs"
-
-[dependencies]
-windows = { workspace = true, features = ["Media_Control", "Win32_System_WinRT"] }
-windows-future = "0.3.2"
-rodio = "0.21.1"
-discord-rich-presence = "1.1.0"
-morfin-core.workspace = true
-morfin-pe.workspace = true
-morfin-loader.workspace = true
-morfin-hle.workspace = true
-morfin-shader = { workspace = true, features = ["host"] }
-morfin-game.workspace = true
-# Only for the diagnostics build's counting allocator (`main.rs` `HEAP`).
-morfin-gpu.workspace = true
-mimalloc.workspace = true
+[target.'cfg(windows)'.dependencies]
+pengvin-loader.workspace = true
+pengvin-vk.workspace = true
+pengvin-shader.workspace = true
+morfin-subtitles = { path = "../../crates/morfin-subtitles" }
 anyhow.workspace = true
-blake3.workspace = true
-memchr.workspace = true
-clap.workspace = true
-walkdir.workspace = true
-morfin-tracy.workspace = true
-morfin-ultrawide.workspace = true
-tracing.workspace = true
-
-[features]
-replay = ["morfin-gpu/replay"]
-# Debug-level logs and the debugging switches (frame capture, stack dumps,
-# the host debug layer, scripted keys). Off in a plain release build.
-diagnostics = [
-    "morfin-core/diagnostics",
-    "morfin-gpu/diagnostics",
-    "morfin-hle/diagnostics",
-    "morfin-loader/diagnostics",
-    "morfin-shader/diagnostics",
-]
-# A Tracy profiler client (`morfin-tracy`): zones, frame marks, plots and
-# thread names for `tracy-profiler` or `tracy-capture` to read. Off in the
-# release and diag builds.
-tracy = ["morfin-tracy/tracy"]
-# NVIDIA's Aftermath on Windows (`morfin-gpu` `aftermath.rs`, `MORFIN_AFTERMATH`): built only
-# when asked for (`--features aftermath`).
-aftermath = ["morfin-hle/aftermath"]
+pengvin-core.workspace = true
+toml_edit.workspace = true
+toml.workspace = true
+tempfile.workspace = true
+ab_glyph.workspace = true
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [lints]
 workspace = true
