@@ -2,14 +2,13 @@
   <img src="ast/morfin.png" width="150" alt="Morfin">
 </p>
 <p align="center">
-  <a href="https://github.com/xmorvay/Morfin/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/xmorvay/Morfin?label=Version&amp;style=flat-square&amp;color=7851ac&amp;labelColor=2d2145"></a>
-  <a href="https://github.com/xmorvay/Morfin/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/xmorvay/Morfin?label=Stars&amp;style=flat-square&amp;color=7851ac&amp;labelColor=2d2145"></a>
-  <a href="https://github.com/xmorvay/Morfin/releases/tag/v0.9.0"><img alt="Morfin.exe in the launcher package, 9.65 MiB" src="https://img.shields.io/badge/Morfin.exe-9.65%20MiB-7851ac?style=flat-square&amp;labelColor=2d2145"></a>
+  <a href="https://github.com/xmorvay/Morfin/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/xmorvay/Morfin?label=Version&amp;style=flat-square&amp;color=7851ac&amp;labelColor=2d2145"></a>&nbsp;&nbsp;&nbsp;
+  <a href="https://github.com/xmorvay/Morfin/releases/tag/v0.9.0"><img alt="Morfin.exe in the launcher package, 9.65 MiB" src="https://img.shields.io/badge/Morfin.exe-9.65%20MiB-7851ac?style=flat-square&amp;labelColor=2d2145"></a>&nbsp;&nbsp;&nbsp;
   <a href="https://github.com/xmorvay/Morfin/search?l=rust"><img alt="Rust 48.3% of code on GitHub" src="https://img.shields.io/badge/Rust-48.3%25-7851ac?style=flat-square&amp;labelColor=2d2145"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64-r5.zip"><strong>Download for Windows x64</strong></a> &nbsp;·&nbsp;
-  <a href="#build-from-source">Build from source</a> &nbsp;·&nbsp;
+  <a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64-r6.zip"><strong>Download for Windows x64</strong></a> &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="#build-from-source">Build from source</a> &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="config/KEYBINDS.txt">Key bindings</a>
 </p>
 
@@ -50,7 +49,9 @@ You can also select a renderer from PowerShell. Include the game folder to skip 
 
 Morfin stores saves, cached shaders, and your game folder preference in `%LOCALAPPDATA%\Morfin\Windows`. For manual overrides, copy [config.example.toml](config/config.example.toml) to `config.toml` next to `Morfin.exe`.
 
-The console shows a short startup log. To see full paths, memory addresses, and import counts, run the following in a new PowerShell window.
+The startup log uses green for successful steps, yellow for warnings, and red for failures. Redirected logs use plain text. Set `MORFIN_COLOR=never` to disable color in the console.
+
+For full paths, memory addresses, and import counts, run these commands in a new PowerShell window.
 
 ```powershell
 $env:MORFIN_VERBOSE = '1'

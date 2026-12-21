@@ -174,11 +174,26 @@ fn relay(input: impl Read, mut output: impl Write) {
                 .and_then(|s| summarize(s.trim_end_matches(['\r', '\n'])))
         };
         continuation = next;
+        // The two pipes can share one console. Keep the timestamp, tag and
+        // message together even if the output adapter issues several writes.
+        static RECORD: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = RECORD.lock().unwrap_or_else(|e| e.into_inner());
         // Keep draining the host even if the user closes a redirected log.
         let _ = match summary {
             Some(line) => emit(&mut output, line),
             None => output.write_all(&record),
         };
+    }
+}
+
+// Launcher windows can inherit a non-interactive parent's TERM and NO_COLOR.
+// Check each destination separately so a redirected stream stays plain even
+// when the other one is a terminal.
+fn output<S: anstream::stream::RawStream>(raw: S) -> anstream::AutoStream<S> {
+    if raw.is_terminal() && std::env::var("MORFIN_COLOR").as_deref() != Ok("never") {
+        anstream::AutoStream::always(raw)
+    } else {
+        anstream::AutoStream::never(raw)
     }
 }
 
@@ -191,8 +206,8 @@ pub fn run(cmd: &mut Command) -> io::Result<ExitStatus> {
     let stderr = child.stderr.take().expect("piped stderr");
     // Drain both streams concurrently so a long driver message cannot block startup.
     std::thread::scope(|scope| {
-        scope.spawn(move || relay(stdout, anstream::stdout()));
-        scope.spawn(move || relay(stderr, anstream::stderr()));
+        scope.spawn(move || relay(stdout, output(io::stdout())));
+        scope.spawn(move || relay(stderr, output(io::stderr())));
         child.wait()
     })
 }
@@ -231,11 +246,12 @@ mod tests {
             !text.contains("0x12345678") && !text.contains("Example") && !text.contains("b99f876b")
         );
         let mut plain = Vec::new();
-        relay(
-            inputs.join("\n").as_bytes(),
-            anstream::AutoStream::never(&mut plain),
-        );
+        relay(inputs.join("\n").as_bytes(), output(&mut plain));
         assert!(!plain.contains(&27));
+        assert_eq!(
+            String::from_utf8_lossy(&plain).matches("[ OK ]").count(),
+            inputs.len()
+        );
         println!("{}", String::from_utf8(plain).unwrap());
     }
     #[test]
