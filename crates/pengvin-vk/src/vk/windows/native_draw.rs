@@ -14,7 +14,8 @@ use crate::vk::{
 use pengvin_shader::{
     Container, HwStage,
     indexed_abi::{
-        BINDING_SAMPLERS, NUM_F32, RuntimeGlobals, SDIM_2D, encode_image_handle, sampled_binding,
+        BINDING_SAMPLERS, NUM_F32, RuntimeGlobals, SDIM_2D, SDIM_2D_ARRAY, encode_image_handle,
+        sampled_binding,
     },
     native::{ResourceType, RootType},
 };
@@ -152,6 +153,8 @@ pub struct SampledImage {
 /// Isolated D16 replay. The initial depth belongs to this very draw, not a
 /// previous frame. No write reaches the shared game target during validation.
 pub struct MeshDepth {
+    /// D32F, S8 and ordered four-byte render targets or just D16 when empty.
+    pub colors: Vec<u32>,
     pub resident: Option<crate::vk::interop::MeshBuffer>,
     pub groups: u32,
     pub previous: Vec<u8>,
@@ -198,7 +201,75 @@ impl DepthComparison {
         self.host_changed > 0 && self.equal == self.pixels
     }
 }
+/// Ordered by depth, stencil, then color slot. Never equate an empty draw
+/// or a depth-only write with a validated material.
+#[derive(Default)]
+pub struct ColorComparison {
+    pub written: Vec<usize>,
+    pub changed: Vec<usize>,
+    pub differences: Vec<usize>,
+    pub peak_byte_delta: Vec<u8>,
+}
+impl ColorComparison {
+    pub fn verified(&self) -> bool {
+        self.written.iter().skip(2).any(|v| *v != 0) && self.differences.iter().all(|v| *v == 0)
+    }
+}
 impl DrawReport {
+    pub fn compare_color(
+        &self,
+        before: &[u8],
+        reference: &[u8],
+        size: [u32; 2],
+        targets: usize,
+    ) -> Option<ColorComparison> {
+        if !matches!(targets, 2 | 6) {
+            return None;
+        }
+        let n = (size[0] as usize).checked_mul(size[1] as usize)?;
+        if n == 0
+            || n.checked_mul(5 + 4 * targets)? != before.len()
+            || reference.len() != before.len()
+            || self.pixels.len() != before.len()
+        {
+            return None;
+        }
+        let mut out = ColorComparison::default();
+        let mut offset = 0;
+        for stride in [4usize, 1]
+            .into_iter()
+            .chain(std::iter::repeat_n(4, targets))
+        {
+            let next = offset + n * stride;
+            let a = &before[offset..next];
+            let b = &reference[offset..next];
+            let c = &self.pixels[offset..next];
+            let diff = |x: &[u8], y: &[u8]| {
+                if x == y {
+                    return 0;
+                }
+                x.chunks_exact(stride)
+                    .zip(y.chunks_exact(stride))
+                    .filter(|(a, b)| a != b)
+                    .count()
+            };
+            out.written.push(diff(a, b));
+            out.changed.push(diff(a, c));
+            let errors = diff(b, c);
+            out.differences.push(errors);
+            out.peak_byte_delta.push(if errors == 0 {
+                0
+            } else {
+                b.iter()
+                    .zip(c)
+                    .map(|(x, y)| x.abs_diff(*y))
+                    .max()
+                    .unwrap_or(0)
+            });
+            offset = next;
+        }
+        Some(out)
+    }
     pub fn compare_depth(&self, before: &[u8], reference: &[u8]) -> Option<DepthComparison> {
         if before.is_empty()
             || before.len() % 2 != 0
@@ -375,8 +446,18 @@ impl Arena {
                 {
                     return Err(unsupported("sampled mip extent"));
                 }
-                let mut words =
-                    encode_image_handle(SDIM_2D, NUM_F32, false, false, 1 + index as u32, 0);
+                let mut words = encode_image_handle(
+                    if tex.texture.0.layers > 1 {
+                        SDIM_2D_ARRAY
+                    } else {
+                        SDIM_2D
+                    },
+                    NUM_F32,
+                    false,
+                    false,
+                    1 + index as u32,
+                    0,
+                );
                 table::set_extent(&mut words, tex.extent, tex.base_mip);
                 let dst = a.push[idx] as usize + 4 * input.offset;
                 for (i, w) in words.into_iter().enumerate() {
@@ -415,12 +496,169 @@ impl Arena {
 struct Resources<'a> {
     ctx: &'a VkContext,
     heap: DeviceTextureHeap<'a>,
-    target: Option<HeapImage>,
-    view: VkImageView,
+    targets: Vec<HeapImage>,
+    views: Vec<VkImageView>,
     pool: VkDescriptorPool,
     pipe: VkPipeline,
     samplers: Vec<VkSampler>,
     staging: Option<VkBufferAlloc>,
+}
+impl Resources<'_> {
+    fn attachment(
+        &mut self,
+        format: VkFormat,
+        aspect: VkFlags,
+        extent: VkExtent3D,
+        usage: VkFlags,
+    ) -> Result<(VkImage, VkImageView), VkError> {
+        let allocation = self.heap.create(&VkImageCreateInfo {
+            sType: VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+            imageType: VK_IMAGE_TYPE_2D,
+            format,
+            extent,
+            mipLevels: 1,
+            arrayLayers: 1,
+            samples: VK_SAMPLE_COUNT_1_BIT,
+            usage: usage | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+            ..unsafe { zeroed() }
+        })?;
+        let image = allocation.image;
+        self.targets.push(allocation);
+        let info = VkImageViewCreateInfo {
+            sType: VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+            image,
+            viewType: VK_IMAGE_VIEW_TYPE_2D,
+            format,
+            subresourceRange: VkImageSubresourceRange {
+                aspectMask: aspect,
+                baseMipLevel: 0,
+                levelCount: 1,
+                baseArrayLayer: 0,
+                layerCount: 1,
+            },
+            ..unsafe { zeroed() }
+        };
+        let mut view = 0;
+        // SAFETY: the attachment and its view are retained until submission retires.
+        VkError::check("vkCreateImageView(title)", unsafe {
+            (self.ctx.dev.create_image_view)(self.ctx.device, &info, null(), &mut view)
+        })?;
+        self.views.push(view);
+        Ok((image, view))
+    }
+}
+
+/// Single-sample render target. D32S8 has a combined view and layout but two
+/// tightly packed copy regions, first float depth and then byte stencil.
+struct PassImage {
+    image: VkImage,
+    aspect: VkFlags,
+    offset: u64,
+    layout: VkImageLayout,
+    stages: u64,
+    access: u64,
+}
+impl PassImage {
+    fn regions(&self, base: u64, extent: VkExtent3D) -> ([VkBufferImageCopy2; 2], u32) {
+        let region = |aspect, offset| VkBufferImageCopy2 {
+            sType: VK_STRUCTURE_TYPE_BUFFER_IMAGE_COPY_2,
+            bufferOffset: base + self.offset + offset,
+            imageSubresource: VkImageSubresourceLayers {
+                aspectMask: aspect,
+                mipLevel: 0,
+                baseArrayLayer: 0,
+                layerCount: 1,
+            },
+            imageExtent: extent,
+            ..unsafe { zeroed() }
+        };
+        if self.aspect & VK_IMAGE_ASPECT_STENCIL_BIT != 0 {
+            let bytes = u64::from(extent.width) * u64::from(extent.height) * 4;
+            (
+                [
+                    region(VK_IMAGE_ASPECT_DEPTH_BIT, 0),
+                    region(VK_IMAGE_ASPECT_STENCIL_BIT, bytes),
+                ],
+                2,
+            )
+        } else {
+            ([region(self.aspect, 0), region(self.aspect, 0)], 1)
+        }
+    }
+    unsafe fn copy(
+        &self,
+        ctx: &VkContext,
+        cmd: VkCommandBuffer,
+        buffer: VkBuffer,
+        extent: VkExtent3D,
+        base: u64,
+        upload: bool,
+    ) {
+        let (regions, count) = self.regions(base, extent);
+        // SAFETY: the caller bounds each plane and keeps the images and the
+        // staging buffer alive through this single submission.
+        unsafe {
+            if upload {
+                cmd_transition_image(
+                    ctx,
+                    cmd,
+                    self.image,
+                    self.aspect,
+                    VK_IMAGE_LAYOUT_UNDEFINED,
+                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                    0,
+                    0,
+                    VK_PIPELINE_STAGE_2_COPY_BIT,
+                    VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                );
+                let copy = VkCopyBufferToImageInfo2 {
+                    sType: VK_STRUCTURE_TYPE_COPY_BUFFER_TO_IMAGE_INFO_2,
+                    srcBuffer: buffer,
+                    dstImage: self.image,
+                    dstImageLayout: VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                    regionCount: count,
+                    pRegions: regions.as_ptr(),
+                    ..zeroed()
+                };
+                (ctx.dev.cmd_copy_buffer_to_image2)(cmd, &copy);
+                cmd_transition_image(
+                    ctx,
+                    cmd,
+                    self.image,
+                    self.aspect,
+                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                    self.layout,
+                    VK_PIPELINE_STAGE_2_COPY_BIT,
+                    VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                    self.stages,
+                    self.access,
+                );
+            } else {
+                cmd_transition_image(
+                    ctx,
+                    cmd,
+                    self.image,
+                    self.aspect,
+                    self.layout,
+                    VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                    self.stages,
+                    self.access,
+                    VK_PIPELINE_STAGE_2_COPY_BIT,
+                    VK_ACCESS_2_TRANSFER_READ_BIT,
+                );
+                let copy = VkCopyImageToBufferInfo2 {
+                    sType: VK_STRUCTURE_TYPE_COPY_IMAGE_TO_BUFFER_INFO_2,
+                    srcImage: self.image,
+                    srcImageLayout: VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                    dstBuffer: buffer,
+                    regionCount: count,
+                    pRegions: regions.as_ptr(),
+                    ..zeroed()
+                };
+                (ctx.dev.cmd_copy_image_to_buffer2)(cmd, &copy);
+            }
+        }
+    }
 }
 impl Drop for Resources<'_> {
     fn drop(&mut self) {
@@ -432,9 +670,11 @@ impl Drop for Resources<'_> {
             for sampler in self.samplers.drain(..) {
                 (c.dev.destroy_sampler)(c.device, sampler, null());
             }
-            (c.dev.destroy_image_view)(c.device, self.view, null());
+            for v in self.views.drain(..) {
+                (c.dev.destroy_image_view)(c.device, v, null());
+            }
         }
-        if let Some(image) = self.target.take() {
+        for image in self.targets.drain(..) {
             self.heap.destroy(image);
         }
         if let Some(b) = self.staging.take() {
@@ -483,20 +723,34 @@ impl VkContext {
         let [width, height] = d.size;
         let v = d.viewport;
         let mesh = d.mesh_depth.is_some();
+        let gbuffer = mesh && d.format == 20;
+        let color_formats = d
+            .mesh_depth
+            .as_ref()
+            .map_or(&[][..], |m| m.colors.as_slice());
+        let pixels = u64::from(width) * u64::from(height);
         let dispatch = if let Some(depth) = &d.mesh_depth {
             if !self.mesh
                 || shared.is_some()
                 || d.initial.is_some()
-                || d.format != 55
+                || !matches!(
+                    (d.format, color_formats),
+                    (55, []) | (20, [87, 87]) | (20, [29, 28, 28, 28, 28 | 34, 28])
+                )
+                || (gbuffer && (d.pixel.is_empty() || pixels > 2097152 || pixels % 4 != 0))
                 || !d.layout.is_empty()
                 || !d.vertex_buffers.is_empty()
-                || !d.state.attachments.is_empty()
+                || d.state.attachments.len() != color_formats.len()
+                || !d.state.self_contained_blending()
                 || d.state.bounds
                 || !d.state.depth_test
-                || !d.state.depth_write
+                || (!gbuffer && !d.state.depth_write)
                 || !(1..=65535).contains(&depth.groups)
-                || u64::from(width) * u64::from(height) != (depth.previous.len() / 2) as u64
-                || depth.previous.len() % 2 != 0
+                || pixels.checked_mul(if gbuffer {
+                    5 + 4 * color_formats.len() as u64
+                } else {
+                    2
+                }) != Some(depth.previous.len() as u64)
             {
                 return Err(unsupported("mesh depth input"));
             }
@@ -515,6 +769,7 @@ impl VkContext {
             None
         };
         let texel = match d.format {
+            20 if gbuffer => 5 + 4 * color_formats.len(),
             55 if mesh => 2,
             10 => 8,
             24 | 26 | 28 | 29 | 34 | 35 | 41 | 42 => 4,
@@ -536,7 +791,7 @@ impl VkContext {
                 && (d.state.attachments.len() != 1
                     || d.state.attachments[0].blendEnable != 0
                     || d.state.depth_test))
-            || d.state.stencil
+            || (d.state.stencil && !gbuffer)
         {
             return Err(unsupported("direct draw state"));
         }
@@ -552,26 +807,24 @@ impl VkContext {
                 false,
             )
             .map_err(VkError::InvalidArgument)?;
-        if !mesh && program.written & 1 == 0
-            || program.stages().any(|(_, words)| {
-                !bindings_supported(
-                    words,
-                    !d.textures.is_empty(),
-                    !program.geometry.literal_samplers.is_empty()
-                        || program
-                            .pixel
-                            .as_ref()
-                            .is_some_and(|s| !s.literal_samplers.is_empty()),
-                )
-            })
-        {
-            return Err(unsupported("draw needs an unbound image or storage write"));
+        if !mesh && program.written & 1 == 0 {
+            return Err(unsupported("missing color export"));
         }
+        d.check_bindings(&program)
+            .map_err(VkError::InvalidArgument)?;
         let link = Linker::new(self)?;
         let (format, aspect, layout, usage, stages, writes, reads) = if mesh {
             (
-                VK_FORMAT_D16_UNORM,
-                VK_IMAGE_ASPECT_DEPTH_BIT,
+                if gbuffer {
+                    VK_FORMAT_D32_SFLOAT_S8_UINT
+                } else {
+                    VK_FORMAT_D16_UNORM
+                },
+                if gbuffer {
+                    VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT
+                } else {
+                    VK_IMAGE_ASPECT_DEPTH_BIT
+                },
                 VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
                 VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
                 VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
@@ -593,8 +846,8 @@ impl VkContext {
         let mut res = Resources {
             ctx: self,
             heap: DeviceTextureHeap::new(self),
-            target: None,
-            view: 0,
+            targets: Vec::new(),
+            views: Vec::new(),
             pool: 0,
             pipe: 0,
             samplers: Vec::new(),
@@ -609,7 +862,11 @@ impl VkContext {
             table::write_image(
                 self,
                 set,
-                SAMPLED_2D,
+                if image.texture.0.layers > 1 {
+                    SAMPLED_ARRAY
+                } else {
+                    SAMPLED_2D
+                },
                 1 + index as u32,
                 VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
                 0,
@@ -664,8 +921,8 @@ impl VkContext {
         let colors = [d.format];
         res.pipe = link.build(
             &program,
-            if mesh { &[] } else { &colors },
-            if mesh { 55 } else { 0 },
+            if mesh { color_formats } else { &colors },
+            if mesh { d.format } else { 0 },
             1,
             3,
             d.state,
@@ -690,37 +947,44 @@ impl VkContext {
             }
             (output.image, output.default_view)
         } else {
-            let target = res.target.insert(res.heap.create(&VkImageCreateInfo {
-                sType: VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
-                imageType: VK_IMAGE_TYPE_2D,
-                format,
-                extent,
-                mipLevels: 1,
-                arrayLayers: 1,
-                samples: VK_SAMPLE_COUNT_1_BIT,
-                usage: usage | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
-                ..unsafe { zeroed() }
-            })?);
-            let image = target.image;
-            let info = VkImageViewCreateInfo {
-                sType: VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
-                image,
-                viewType: VK_IMAGE_VIEW_TYPE_2D,
-                format,
-                subresourceRange: VkImageSubresourceRange {
-                    aspectMask: aspect,
-                    baseMipLevel: 0,
-                    levelCount: 1,
-                    baseArrayLayer: 0,
-                    layerCount: 1,
-                },
-                ..unsafe { zeroed() }
-            };
-            VkError::check("vkCreateImageView(title)", unsafe {
-                (dev.create_image_view)(self.device, &info, null(), &mut res.view)
-            })?;
-            (image, res.view)
+            res.attachment(format, aspect, extent, usage)?
         };
+        let mut attachments = Vec::new();
+        let mut transfers = vec![PassImage {
+            image,
+            aspect,
+            offset: 0,
+            layout,
+            stages,
+            access: writes | reads,
+        }];
+        for (i, &dxgi) in color_formats.iter().enumerate() {
+            let fmt = formats::rtv_vk_format_for(dxgi, link.formats)
+                .ok_or_else(|| unsupported("mesh color format"))?;
+            let (target, view) = res.attachment(
+                fmt,
+                VK_IMAGE_ASPECT_COLOR_BIT,
+                extent,
+                VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+            )?;
+            transfers.push(PassImage {
+                image: target,
+                aspect: VK_IMAGE_ASPECT_COLOR_BIT,
+                offset: (5 + 4 * i as u64) * pixels,
+                layout: VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                stages: VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                access: VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT
+                    | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+            });
+            attachments.push(VkRenderingAttachmentInfo {
+                sType: VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+                imageView: view,
+                imageLayout: VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                loadOp: VK_ATTACHMENT_LOAD_OP_LOAD,
+                storeOp: VK_ATTACHMENT_STORE_OP_STORE,
+                ..unsafe { zeroed() }
+            });
+        }
         let n = width as usize * height as usize * texel;
         let base = 256usize;
         let out = (base + arena.bytes.len()).next_multiple_of(256);
@@ -829,67 +1093,32 @@ impl VkContext {
                     false,
                 );
             }
-            let (previous, src_stage, src_access) = if mesh {
+            if mesh {
+                for t in &transfers {
+                    t.copy(self, cmd, buffer.buffer, extent, upload as u64, true);
+                }
+            } else {
+                let (previous, src_stage) = if initial.is_some() {
+                    (
+                        VK_IMAGE_LAYOUT_GENERAL,
+                        VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                    )
+                } else {
+                    (VK_IMAGE_LAYOUT_UNDEFINED, 0)
+                };
                 cmd_transition_image(
                     self,
                     cmd,
                     image,
                     aspect,
-                    VK_IMAGE_LAYOUT_UNDEFINED,
-                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                    previous,
+                    layout,
+                    src_stage,
                     0,
-                    0,
-                    VK_PIPELINE_STAGE_2_COPY_BIT,
-                    VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                    stages,
+                    writes | reads,
                 );
-                let region = VkBufferImageCopy2 {
-                    sType: VK_STRUCTURE_TYPE_BUFFER_IMAGE_COPY_2,
-                    bufferOffset: upload as u64,
-                    imageSubresource: VkImageSubresourceLayers {
-                        aspectMask: aspect,
-                        mipLevel: 0,
-                        baseArrayLayer: 0,
-                        layerCount: 1,
-                    },
-                    imageExtent: extent,
-                    ..zeroed()
-                };
-                let copy = VkCopyBufferToImageInfo2 {
-                    sType: VK_STRUCTURE_TYPE_COPY_BUFFER_TO_IMAGE_INFO_2,
-                    srcBuffer: buffer.buffer,
-                    dstImage: image,
-                    dstImageLayout: VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                    regionCount: 1,
-                    pRegions: &region,
-                    ..zeroed()
-                };
-                (dev.cmd_copy_buffer_to_image2)(cmd, &copy);
-                (
-                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                    VK_PIPELINE_STAGE_2_COPY_BIT,
-                    VK_ACCESS_2_TRANSFER_WRITE_BIT,
-                )
-            } else if initial.is_some() {
-                (
-                    VK_IMAGE_LAYOUT_GENERAL,
-                    VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
-                    0,
-                )
-            } else {
-                (VK_IMAGE_LAYOUT_UNDEFINED, 0, 0)
-            };
-            cmd_transition_image(
-                self,
-                cmd,
-                image,
-                aspect,
-                previous,
-                layout,
-                src_stage,
-                src_access,
-                stages,
-                writes | reads,
-            );
+            }
             let color = VkRenderingAttachmentInfo {
                 sType: VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
                 imageView: view,
@@ -907,8 +1136,15 @@ impl VkContext {
                 sType: VK_STRUCTURE_TYPE_RENDERING_INFO,
                 renderArea: area,
                 layerCount: 1,
-                colorAttachmentCount: u32::from(!mesh),
-                pColorAttachments: if mesh { null() } else { &color },
+                colorAttachmentCount: if mesh { attachments.len() as u32 } else { 1 },
+                pColorAttachments: if !mesh {
+                    &color
+                } else if gbuffer {
+                    attachments.as_ptr()
+                } else {
+                    null()
+                },
+                pStencilAttachment: if gbuffer { &color } else { null() },
                 pDepthAttachment: if mesh { &color } else { null() },
                 ..zeroed()
             };
@@ -960,40 +1196,9 @@ impl VkContext {
                 (dev.cmd_pipeline_barrier2)(cmd, &dep);
                 return Ok(());
             }
-            cmd_transition_image(
-                self,
-                cmd,
-                image,
-                aspect,
-                layout,
-                VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                stages,
-                writes,
-                VK_PIPELINE_STAGE_2_COPY_BIT,
-                VK_ACCESS_2_TRANSFER_READ_BIT,
-            );
-            let region = VkBufferImageCopy2 {
-                sType: VK_STRUCTURE_TYPE_BUFFER_IMAGE_COPY_2,
-                bufferOffset: out as u64,
-                imageSubresource: VkImageSubresourceLayers {
-                    aspectMask: aspect,
-                    mipLevel: 0,
-                    baseArrayLayer: 0,
-                    layerCount: 1,
-                },
-                imageExtent: extent,
-                ..zeroed()
-            };
-            let copy = VkCopyImageToBufferInfo2 {
-                sType: VK_STRUCTURE_TYPE_COPY_IMAGE_TO_BUFFER_INFO_2,
-                srcImage: image,
-                srcImageLayout: VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                dstBuffer: buffer.buffer,
-                regionCount: 1,
-                pRegions: &region,
-                ..zeroed()
-            };
-            (dev.cmd_copy_image_to_buffer2)(cmd, &copy);
+            for t in &transfers {
+                t.copy(self, cmd, buffer.buffer, extent, out as u64, false);
+            }
             let barrier = VkMemoryBarrier2 {
                 sType: VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
                 srcStageMask: VK_PIPELINE_STAGE_2_COPY_BIT,
@@ -1020,7 +1225,10 @@ impl VkContext {
             });
         }
         let pixels = unsafe { std::slice::from_raw_parts(buffer.mapped.add(out), n) }.to_vec();
-        let changed = if let Some(depth) = &d.mesh_depth {
+        // Multi-target changes are counted separately for each plane by the caller.
+        let changed = if gbuffer {
+            0
+        } else if let Some(depth) = &d.mesh_depth {
             pixels
                 .chunks_exact(2)
                 .zip(depth.previous.chunks_exact(2))
@@ -1032,7 +1240,7 @@ impl VkContext {
                 .filter(|p| p.iter().any(|v| *v != 0))
                 .count()
         };
-        let distinct = pixels.chunks_exact(texel).any(|p| p != &pixels[..texel]);
+        let distinct = !gbuffer && pixels.chunks_exact(texel).any(|p| p != &pixels[..texel]);
         Ok(DrawReport {
             pixels,
             changed,
@@ -1045,15 +1253,16 @@ impl VkContext {
 /// The first command path supports read-only buffers. Reject any unexpected
 /// descriptor binding even if a native resource record was incomplete.
 const SAMPLED_2D: u32 = sampled_binding(NUM_F32, SDIM_2D);
-fn bindings_supported(words: &[u32], image: bool, sampler: bool) -> bool {
+const SAMPLED_ARRAY: u32 = sampled_binding(NUM_F32, SDIM_2D_ARRAY);
+fn check_module(words: &[u32], image: bool, array: bool, sampler: bool) -> Result<(), String> {
     if words.len() < 5 || words[0] != 0x07230203 {
-        return false;
+        return Err("invalid SPIR-V".into());
     }
     let mut tail = &words[5..];
     while !tail.is_empty() {
         let n = (tail[0] >> 16) as usize;
         if n == 0 || n > tail.len() {
-            return false;
+            return Err("invalid SPIR-V".into());
         }
         let op = tail[0] & 65535;
         // OpDecorate Binding/DescriptorSet, OpImageWrite and OpAtomic*.
@@ -1062,35 +1271,156 @@ fn bindings_supported(words: &[u32], image: bool, sampler: bool) -> bool {
             && tail[2] == 33
             && !(tail[3] == 0
                 || (image && tail[3] == SAMPLED_2D)
+                || (array && tail[3] == SAMPLED_ARRAY)
                 || (sampler && tail[3] == BINDING_SAMPLERS))
         {
-            return false;
+            return Err(format!(
+                "unbound descriptor {} (image={image}, array={array}, sampler={sampler})",
+                tail[3]
+            ));
         }
         if (op == 71 && n >= 4 && tail[2] == 34 && tail[3] != 0) || matches!(op, 99 | 227..=242) {
-            return false;
+            return Err(format!("unsupported storage or descriptor operation {op}"));
         }
         tail = &tail[n..];
     }
-    true
+    Ok(())
 }
 
+impl DirectDraw {
+    /// Validate the actual translated shader before reserving geometry VRAM.
+    /// This also lets the sampler move on to the next compatible material.
+    pub fn check_material(&self) -> Result<(), String> {
+        let ctx = self
+            .textures
+            .first()
+            .ok_or("missing material")?
+            .texture
+            .0
+            .ctx;
+        if self.mesh_depth.is_none() || self.pixel.is_empty() {
+            return Err("expected mesh material".into());
+        }
+        let program = ctx.translate_draw(
+            true,
+            &self.vertex,
+            Some(&self.pixel),
+            &self.layout,
+            3,
+            false,
+        )?;
+        self.check_bindings(&program)
+    }
+    fn check_bindings(&self, program: &crate::vk::world::DrawProgram) -> Result<(), String> {
+        let image = self.textures.iter().any(|t| t.texture.0.layers == 1);
+        let array = self.textures.iter().any(|t| t.texture.0.layers > 1);
+        let sampler = !program.geometry.literal_samplers.is_empty()
+            || program
+                .pixel
+                .as_ref()
+                .is_some_and(|s| !s.literal_samplers.is_empty());
+        for (_, words) in program.stages() {
+            check_module(words, image, array, sampler)?;
+        }
+        Ok(())
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
     fn reject_unknown_bindings() {
+        let bindings_supported = |words: &[u32], image, array, sampler| {
+            check_module(words, image, array, sampler).is_ok()
+        };
         let mut w = vec![0x07230203, 0, 0, 0, 0, (4 << 16) | 71, 5, 33, 0];
-        assert!(bindings_supported(&w, false, false));
+        assert!(bindings_supported(&w, false, false, false));
+        w[8] = SAMPLED_ARRAY;
+        assert!(!bindings_supported(&w, true, false, false));
+        assert!(bindings_supported(&w, false, true, false));
         w[8] = 3;
-        assert!(!bindings_supported(&w, false, false));
-        assert!(bindings_supported(&w, true, false));
+        assert!(!bindings_supported(&w, false, false, false));
+        assert!(bindings_supported(&w, true, false, false));
         w[8] = 1;
-        assert!(!bindings_supported(&w, true, false));
-        assert!(bindings_supported(&w, true, true));
+        assert!(!bindings_supported(&w, true, false, false));
+        assert!(bindings_supported(&w, true, false, true));
         w[7] = 34;
-        assert!(!bindings_supported(&w, true, true));
+        assert!(!bindings_supported(&w, true, false, true));
         w[5] = 0;
-        assert!(!bindings_supported(&w, true, true));
+        assert!(!bindings_supported(&w, true, false, true));
+    }
+    #[test]
+    fn separate_stencil_and_color_uploads_keep_all_planes_disjoint() {
+        let extent = VkExtent3D {
+            width: 1280,
+            height: 720,
+            depth: 1,
+        };
+        let mut image = PassImage {
+            image: 0,
+            aspect: VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT,
+            offset: 0,
+            layout: 0,
+            stages: 0,
+            access: 0,
+        };
+        let (ds, count) = image.regions(256, extent);
+        let area = 1280 * 720;
+        assert_eq!(count, 2);
+        assert_eq!(ds[0].imageSubresource.aspectMask, VK_IMAGE_ASPECT_DEPTH_BIT);
+        assert_eq!(
+            ds[1].imageSubresource.aspectMask,
+            VK_IMAGE_ASPECT_STENCIL_BIT
+        );
+        assert_eq!(ds[0].bufferOffset, 256);
+        assert_eq!(ds[1].bufferOffset, 256 + 4 * area);
+        image.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+        for index in 0..6 {
+            image.offset = (5 + 4 * index) * area;
+            let (color, count) = image.regions(256, extent);
+            assert_eq!(count, 1);
+            assert_eq!(
+                color[0].imageSubresource.aspectMask,
+                VK_IMAGE_ASPECT_COLOR_BIT
+            );
+            assert_eq!(
+                color[0].bufferOffset,
+                ds[1].bufferOffset + (1 + 4 * index) * area
+            );
+        }
+        assert_eq!(image.offset + 4 * area, 29 * area);
+    }
+
+    #[test]
+    fn material_requires_color_and_an_exact_match_on_every_attachment() {
+        let before = vec![0; 29 * 4];
+        let mut draw = DrawReport {
+            pixels: before.clone(),
+            changed: 0,
+            distinct: false,
+            bytes: 0,
+        };
+        let measure = |d: &DrawReport, r: &[u8]| d.compare_color(&before, r, [2, 2], 6).unwrap();
+        assert!(!measure(&draw, &before).verified());
+        draw.pixels[0] = 1;
+        draw.pixels[16] = 255;
+        assert!(!measure(&draw, &draw.pixels).verified());
+        draw.pixels[20] = 31;
+        draw.pixels[21] = 85;
+        draw.pixels[115] = 2;
+        let expected = draw.pixels.clone();
+        let exact = measure(&draw, &expected);
+        assert!(exact.verified());
+        assert_eq!(exact.written, [1, 1, 1, 0, 0, 0, 0, 1]);
+        draw.pixels[20] += 1;
+        let near = measure(&draw, &expected);
+        assert!(!near.verified());
+        assert_eq!(near.peak_byte_delta, [0, 0, 1, 0, 0, 0, 0, 0]);
+        assert!(draw.compare_color(&before, &expected, [1, 4], 2).is_none());
+        assert!(
+            draw.compare_color(&before, &expected, [u32::MAX, u32::MAX], 6)
+                .is_none()
+        );
     }
     #[test]
     fn depth_match_requires_visible_writes() {

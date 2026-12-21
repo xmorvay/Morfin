@@ -699,7 +699,7 @@ impl Hosted {
             entries: Default::default(),
             early: Early::new(),
             early_state: Default::default(),
-            rest: SHADER_READ,
+            rest: shader_read(),
             heap: AtomicU64::new(0),
             views: view_age_watched().then(Box::default),
             present: std::sync::atomic::AtomicU32::new(NEVER_READ),
@@ -5247,7 +5247,19 @@ pub(crate) fn take() -> Option<Drained> {
 
 /// The host state of the registry's textures after a drain.
 pub(crate) fn shader_read() -> D3D12_RESOURCE_STATES {
-    SHADER_READ
+    // Diagnostic replay only. Preserve the combined read state through every
+    // drain so replay never transitions a streamed texture out from under
+    // other readers. Both the initial state and re-uploads use this helper.
+    static CAPTURE: OnceLock<bool> = OnceLock::new();
+    if *CAPTURE.get_or_init(|| {
+        std::env::var("MORFIN_NATIVE_COMPARE").as_deref() == Ok("1")
+            && std::env::var("MORFIN_VK_COMPOSE").as_deref() == Ok("1")
+            && matches!(std::env::var("MORFIN_MESH_COLOR").as_deref(), Ok("1" | "only" | "textures"))
+    }) {
+        D3D12_RESOURCE_STATES(SHADER_READ.0 | D3D12_RESOURCE_STATE_COPY_SOURCE.0)
+    } else {
+        SHADER_READ
+    }
 }
 
 /// Diagnostics builds check: the bytes of every entry are hashed at its

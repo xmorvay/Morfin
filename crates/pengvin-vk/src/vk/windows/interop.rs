@@ -171,16 +171,17 @@ pub struct NativeImage {
     pub(super) default_view: VkImageView,
     pub(super) desc: Surface,
     levels: u32,
+    pub(super) layers: u32,
     pub(super) format_info: Format,
 }
 
-fn range(levels: u32) -> VkImageSubresourceRange {
+fn range(levels: u32, layers: u32) -> VkImageSubresourceRange {
     VkImageSubresourceRange {
         aspectMask: VK_IMAGE_ASPECT_COLOR_BIT,
         baseMipLevel: 0,
         levelCount: levels,
         baseArrayLayer: 0,
-        layerCount: 1,
+        layerCount: layers,
     }
 }
 impl NativeImage {
@@ -191,7 +192,7 @@ impl NativeImage {
         output: bool,
         render: bool,
     ) -> Result<Self> {
-        Self::with_levels(ctx, device, desc, output, render, 1)
+        Self::with_levels(ctx, device, desc, output, render, 1, 1)
     }
     fn with_levels(
         ctx: &'static VkContext,
@@ -200,22 +201,23 @@ impl NativeImage {
         output: bool,
         render: bool,
         levels: u32,
+        layers: u32,
     ) -> Result<Self> {
         if levels == 0
+            || !(1..=64).contains(&layers)
+            || (layers > 1 && (output || render || desc.width > 256 || desc.height > 256))
             || levels > 32 - desc.width.max(desc.height).leading_zeros()
             || (levels != 1 && (output || render))
         {
             return Err("invalid shared mip count".into());
         }
-        let format = match desc.dxgi_format {
-            29 | 71 | 72 | 74 | 75 | 77 | 78 | 80 | 81 | 83 | 84 | 91 | 95 | 96 | 98 | 99
-                if !output && !render =>
-            {
-                super::formats::dxgi_to_vk_format(desc.dxgi_format)
-                    .ok_or("unsupported material format")?
-            }
-            _ => desc.format()?,
-        };
+        let format =
+            match desc.dxgi_format {
+                29 | 56 | 71 | 72 | 74 | 75 | 77 | 78 | 80 | 81 | 83 | 84 | 91 | 95 | 96 | 98
+                | 99 if !output && !render => super::formats::dxgi_to_vk_format(desc.dxgi_format)
+                    .ok_or("unsupported material format")?,
+                _ => desc.format()?,
+            };
         // SAFETY: one dedicated allocation per imported committed resource. Each
         // handle is closed after import. Partially created objects drop in order.
         unsafe {
@@ -231,7 +233,7 @@ impl NativeImage {
                         Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D,
                         Width: u64::from(desc.width),
                         Height: desc.height,
-                        DepthOrArraySize: 1,
+                        DepthOrArraySize: layers as u16,
                         MipLevels: levels as u16,
                         Format: DXGI_FORMAT(desc.dxgi_format as i32),
                         SampleDesc: DXGI_SAMPLE_DESC {
@@ -258,6 +260,7 @@ impl NativeImage {
                 default_view: 0,
                 desc,
                 levels,
+                layers,
                 format_info: Format {
                     vk_format: format,
                     is_srgb: matches!(desc.dxgi_format, 29 | 72 | 75 | 78 | 91 | 99),
@@ -284,7 +287,7 @@ impl NativeImage {
                     depth: 1,
                 },
                 mipLevels: levels,
-                arrayLayers: 1,
+                arrayLayers: layers,
                 samples: VK_SAMPLE_COUNT_1_BIT,
                 usage: if output {
                     VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT
@@ -358,9 +361,13 @@ impl NativeImage {
             let view = VkImageViewCreateInfo {
                 sType: VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
                 image: this.image,
-                viewType: VK_IMAGE_VIEW_TYPE_2D,
+                viewType: if layers > 1 {
+                    VK_IMAGE_VIEW_TYPE_2D_ARRAY
+                } else {
+                    VK_IMAGE_VIEW_TYPE_2D
+                },
                 format,
-                subresourceRange: range(levels),
+                subresourceRange: range(levels, layers),
                 ..std::mem::zeroed()
             };
             check(
@@ -397,19 +404,31 @@ impl SceneTexture {
         Self::prepare(device, shape, true)
     }
     pub fn sampled(device: &ID3D12Device, shape: Surface, levels: u32) -> Result<Self> {
-        Self::prepare_levels(device, shape, false, levels)
+        Self::prepare_levels(device, shape, false, levels, 1)
+    }
+    pub fn sampled_array(
+        device: &ID3D12Device,
+        shape: Surface,
+        levels: u32,
+        layers: u32,
+    ) -> Result<Self> {
+        if layers < 2 {
+            return Err("a layered view requires at least two slices".into());
+        }
+        Self::prepare_levels(device, shape, false, levels, layers)
     }
     fn prepare(device: &ID3D12Device, shape: Surface, render: bool) -> Result<Self> {
-        Self::prepare_levels(device, shape, render, 1)
+        Self::prepare_levels(device, shape, render, 1, 1)
     }
     fn prepare_levels(
         device: &ID3D12Device,
         shape: Surface,
         render: bool,
         levels: u32,
+        layers: u32,
     ) -> Result<Self> {
         let ctx = context(device)?;
-        let image = NativeImage::with_levels(ctx, device, shape, false, render, levels)?;
+        let image = NativeImage::with_levels(ctx, device, shape, false, render, levels, layers)?;
         ctx.submit_one_shot(ctx.queue, |cmd| {
             Presenter::transfer_for(ctx, cmd, std::iter::once(&image), false, true);
             Ok(())
@@ -785,7 +804,7 @@ impl Presenter {
                 srcQueueFamilyIndex: if acquire { EXTERNAL } else { family },
                 dstQueueFamilyIndex: if acquire { family } else { EXTERNAL },
                 image: p.image,
-                subresourceRange: range(p.levels),
+                subresourceRange: range(p.levels, p.layers),
             })
             .collect();
         // SAFETY: the dependency only references images owned by this presenter.

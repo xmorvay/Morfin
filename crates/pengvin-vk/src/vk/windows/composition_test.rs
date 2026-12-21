@@ -376,8 +376,26 @@ pub fn verify() -> Result<String, String> {
                 return Err("accepted excessive mip count".into());
             }
         }
-        report
-            .push_str("Material views imported: RGBA8 sRGB, BC5 and BC7 sRGB, 9 mip levels each\n");
+        report.push_str(
+            "\nMaterial views imported: RGBA8 sRGB, BC5 and BC7 sRGB, 9 mip levels each\n",
+        );
+        let array = super::interop::SceneTexture::sampled_array(
+            &d,
+            Surface {
+                width: 64,
+                height: 64,
+                dxgi_format: 56,
+            },
+            1,
+            32,
+        )?;
+        if array.0.default_view == 0
+            || array.resource().GetDesc().DepthOrArraySize != 32
+            || array.0.format_info.vk_format != super::ffi::VK_FORMAT_R16_UNORM
+        {
+            return Err("material array view".into());
+        }
+        report.push_str("Material array imported: R16 UNORM, 32 layers\n");
         Ok(report)
     }
 }

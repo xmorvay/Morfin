@@ -5333,7 +5333,7 @@ fn make_event_found(
 
 /// Preview and publication must accept exactly the same views and fix up
 /// the format identically. A refusal is safe to publish as a null slot.
-fn event_srv(texture: &ID3D12Resource, words: &[u32; 10]) -> Option<D3D12_SHADER_RESOURCE_VIEW_DESC> {
+pub(crate) fn event_srv(texture: &ID3D12Resource, words: &[u32; 10]) -> Option<D3D12_SHADER_RESOURCE_VIEW_DESC> {
     let mut desc = srv_desc(words);
     // SAFETY: the hosted texture stays live through descriptor construction.
     let shape = unsafe { texture.GetDesc() };

@@ -17,11 +17,11 @@ struct Range {
 fn ranges(sources: &[(usize, u64)]) -> Result<(Vec<Range>, u64)> {
     let mut cursor = PREFIX;
     let mut ranges = Vec::<Range>::new();
-    if sources.is_empty() || sources.len() > 16 {
+    if sources.is_empty() || sources.len() > 32 {
         return Err("mesh buffer count".into());
     }
     for &(slot, n) in sources {
-        if n == 0 || n > LIMIT || slot >= 16 || ranges.iter().any(|r| r.slot == slot) {
+        if n == 0 || n > LIMIT || slot >= 32 || ranges.iter().any(|r| r.slot == slot) {
             return Err("invalid mesh range".into());
         }
         ranges.push(Range {
@@ -284,8 +284,10 @@ mod tests {
         assert_eq!(r[1].offset % 256, 0);
         assert!(n >= r[1].offset + 182452224);
         assert_eq!(n % 65536, 0);
+        assert!(ranges(&[(31, 16)]).is_ok());
         for invalid in [
             &[(0, 0)][..],
+            &[(32, 16)],
             &[(4, LIMIT), (5, 1)],
             &[(1, 16), (1, 8)],
             &[(1, u64::MAX)],

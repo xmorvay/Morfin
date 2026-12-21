@@ -399,9 +399,9 @@ fn packet(
     let g = p.host.graphics.as_deref()?;
     let mesh = groups.is_some();
     if mesh {
-        if g.targets.NumRenderTargets != 0
+        let n = g.targets.NumRenderTargets as usize;
+        if !matches!((g.depth_format.0, n), (55, 0) | (20, 2 | 6))
             || g.samples.Count != 1
-            || g.depth_format.0 != 55
             || !g.inputs.is_empty()
             || !(1..=2).contains(&p.shaders.len())
             || (p.shaders.len() == 2 && !p.shaders.iter().any(|x| x.stage == "pixel"))
@@ -419,7 +419,21 @@ fn packet(
     }
     let state = fixed_state(g).ok()?;
     if mesh {
-        if state.stencil || state.bounds || !state.depth_test || !state.depth_write {
+        if state.bounds
+            || !state.depth_test
+            || (g.depth_format.0 == 55 && (state.stencil || !state.depth_write))
+            || !state.self_contained_blending()
+            || (g.depth_format.0 == 20
+                && (p.shaders.len() != 2
+                    || !matches!(
+                        g.targets.RTFormats[..g.targets.NumRenderTargets as usize]
+                            .iter()
+                            .map(|v| v.0)
+                            .collect::<Vec<_>>()
+                            .as_slice(),
+                        [87, 87] | [29, 28, 28, 28, 28 | 34, 28]
+                    )))
+        {
             return None;
         }
     } else if state.stencil
@@ -437,6 +451,10 @@ fn packet(
     };
     Some(DirectDraw {
         mesh_depth: groups.map(|groups| MeshDepth {
+            colors: g.targets.RTFormats[..g.targets.NumRenderTargets as usize]
+                .iter()
+                .map(|v| v.0 as u32)
+                .collect(),
             resident: None,
             groups,
             previous: Vec::new(),
@@ -450,7 +468,7 @@ fn packet(
         layout: input_layout(g),
         state,
         format: if mesh {
-            55
+            g.depth_format.0 as u32
         } else {
             g.targets.RTFormats[0].0 as u32
         },

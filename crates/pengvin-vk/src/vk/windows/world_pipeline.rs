@@ -32,6 +32,21 @@ pub struct FixedState {
 }
 
 impl FixedState {
+    /// Only factors fully specified by the attachments and fragment outputs.
+    /// Constant factors and secondary source factors require additional state.
+    pub fn self_contained_blending(&self) -> bool {
+        self.attachments.iter().all(|a| {
+            a.blendEnable == 0
+                || [
+                    a.srcColorBlendFactor,
+                    a.dstColorBlendFactor,
+                    a.srcAlphaBlendFactor,
+                    a.dstAlphaBlendFactor,
+                ]
+                .into_iter()
+                .all(|v| matches!(v, 0..=9 | 14))
+        })
+    }
     pub fn dual_source(&self) -> bool {
         self.attachments.first().is_some_and(|a| {
             a.blendEnable != 0
