@@ -188,17 +188,23 @@ fn live_materials() -> Option<&'static HashSet<String>> {
     })
     .as_ref()
 }
-// This six-target mesh pipeline was compared on the same geometry and
+// These six-target mesh pipelines were compared on the same geometry and
 // resident textures with and without LOD_BIAS_SEC. The native Vulkan
 // sampler ignores that field. Other pipelines and user overrides retain
 // the host policy until they pass their own paired comparisons.
 fn primary_lod(key: &str) -> bool {
-    key == "ed21e37f52cc92f3cc824d9b4f46b2e7"
-        && std::env::var("MORFIN_VK_WORLD").as_deref() == Ok("native")
+    matches!(
+        key,
+        "ed21e37f52cc92f3cc824d9b4f46b2e7" | "e765117d551d08e0cad8b22223820a2b"
+    ) && std::env::var("MORFIN_VK_WORLD").as_deref() == Ok("native")
         && std::env::var_os(crate::mip_bias::SWITCH).is_none()
         && std::env::var_os("LARP_SECONDARY_MIP_BIAS").is_none()
 }
 
+fn color_probe() -> bool {
+    static ACTIVE: OnceLock<bool> = OnceLock::new();
+    *ACTIVE.get_or_init(|| std::env::var("MORFIN_COLOR_PROBE").as_deref() == Ok("1"))
+}
 pub(super) fn before_draw(s: &State, list: &HostList, call: Call) -> Option<Box<Probe>> {
     static TRACE: OnceLock<bool> = OnceLock::new();
     let trace = *TRACE.get_or_init(|| std::env::var("MORFIN_DRAW_TRACE").as_deref() == Ok("1"));
@@ -302,8 +308,11 @@ pub(super) fn before_draw(s: &State, list: &HostList, call: Call) -> Option<Box<
                 3 => 3,
                 _ => 0,
             };
-            sample.next = frame.saturating_add(96);
-            NEXT.store(frame.saturating_add(34), Release);
+            // Consume more of the camera sweep while a rare material is
+            // still visible. Standard replay cadence is unchanged.
+            let (repeat, gap) = if color_probe() { (40, 14) } else { (96, 34) };
+            sample.next = frame.saturating_add(repeat);
+            NEXT.store(frame.saturating_add(gap), Release);
         }
         if selected.is_none() {
             seen.insert(k.to_owned());
@@ -510,9 +519,13 @@ pub(crate) fn present(stage: &mut Presenter) {
         let groups = mesh.groups;
         let pixel_stage = !packet.pixel.is_empty();
         let args = Arguments::from_draw(&packet);
+        // D3D12 did not change RT0 for occluded draws. Keep the full
+        // validation draw and view feedback but skip redundant color trials.
+        let plane = (w as usize) * (h as usize);
         let result = if targets == 6
             && packet.heaps.feedback
-            && std::env::var("MORFIN_COLOR_PROBE").as_deref() == Ok("1")
+            && color_probe()
+            && input[5 * plane..9 * plane] != reference[5 * plane..9 * plane]
         {
             stage.sample_color_variants(packet, &reference)
         } else {
@@ -1809,8 +1822,7 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
         }
         let count = u32::try_from(heap.end().checked_sub(heap.start)? / 16).ok()?;
         let primary = primary_lod(k);
-        let probe =
-            packet.heaps.feedback && std::env::var("MORFIN_COLOR_PROBE").as_deref() == Ok("1");
+        let probe = packet.heaps.feedback && color_probe();
         packet
             .heaps
             .capture_sampler_pairs(&plan, count, |index| {

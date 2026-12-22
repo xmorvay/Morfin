@@ -12,6 +12,9 @@ enum Trial {
     Sharper,
     Softer,
     Isotropic,
+    AnisoLimit(u8),
+    BaseLevel,
+    NearestLevel,
 }
 impl Trial {
     fn name(self) -> &'static str {
@@ -24,6 +27,11 @@ impl Trial {
             Self::Sharper => "minus_half",
             Self::Softer => "plus_half",
             Self::Isotropic => "isotropic",
+            Self::AnisoLimit(2) => "cap_2",
+            Self::AnisoLimit(4) => "cap_4",
+            Self::AnisoLimit(_) => "cap_8",
+            Self::BaseLevel => "base_level",
+            Self::NearestLevel => "nearest_level",
         }
     }
 
@@ -58,6 +66,14 @@ impl Trial {
                 if (bias + step).abs() <= 2.0 {
                     d.mip_lod_bias_bits = (bias + step).to_bits();
                 }
+            }
+            Self::AnisoLimit(level) if d.anisotropy_enable => {
+                let max = f32::from_bits(d.max_anisotropy_bits);
+                d.max_anisotropy_bits = max.min(f32::from(level)).to_bits();
+            }
+            Self::BaseLevel => d.max_lod_bits = d.min_lod_bits,
+            Self::NearestLevel if !d.anisotropy_enable => {
+                d.mipmap_mode = VK_SAMPLER_MIPMAP_MODE_NEAREST
             }
             Self::Isotropic if d.anisotropy_enable => {
                 d.anisotropy_enable = false;
@@ -118,6 +134,11 @@ pub(super) fn prepare(
         Trial::Sharper,
         Trial::Softer,
         Trial::Isotropic,
+        Trial::AnisoLimit(2),
+        Trial::AnisoLimit(4),
+        Trial::AnisoLimit(8),
+        Trial::BaseLevel,
+        Trial::NearestLevel,
     ] {
         if matches!(mode, Trial::Alternate)
             && alternate_bias
@@ -191,6 +212,22 @@ mod tests {
             0.5f32.to_bits()
         );
         assert!(!Trial::Isotropic.change(base).anisotropy_enable);
+        assert_eq!(Trial::AnisoLimit(8).change(base), base);
+        assert_eq!(
+            Trial::AnisoLimit(2).change(base).max_anisotropy_bits,
+            2.0f32.to_bits()
+        );
+        assert_eq!(
+            Trial::BaseLevel.change(base).max_lod_bits,
+            base.min_lod_bits
+        );
+        assert_eq!(Trial::NearestLevel.change(base), base);
+        assert_eq!(
+            Trial::NearestLevel
+                .change(Trial::Isotropic.change(base))
+                .mipmap_mode,
+            VK_SAMPLER_MIPMAP_MODE_NEAREST
+        );
         assert_eq!(
             Trial::Isotropic.change(base).mip_lod_bias_bits,
             base.mip_lod_bias_bits
