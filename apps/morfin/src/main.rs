@@ -45,6 +45,17 @@ fn main() -> anyhow::Result<()> {
         return launch::run(&selected, true, compose, world);
     }
     match args.as_slice() {
+        [arg, number, folder] if arg == "--vk-frame" => {
+            let frame = number.parse::<u64>()?;
+            anyhow::ensure!(
+                frame > 0
+                    && frame <= u32::MAX as u64
+                    && !folder.starts_with('-')
+                    && !folder.is_empty(),
+                "Expected --vk-frame <positive frame number> <game folder>"
+            );
+            return launch::preview_frame(std::path::Path::new(folder), frame);
+        }
         [arg] if arg == "--version" => {
             println!("Morfin {}", env!("CARGO_PKG_VERSION"));
             return Ok(());
@@ -117,6 +128,7 @@ fn main() -> anyhow::Result<()> {
                 "Morfin [--vulkan | --dx12] [game folder]
   --vulkan          Vulkan (default). D3D12 draws most of the world.
   --dx12            Direct3D 12 only.
+  --vk-frame N DIR  Preview Vulkan material colors for frame N. The game still runs on D3D12.
   --check           Check the GPU without starting the game.
   --check-compose   Verify texture sharing between D3D12 and Vulkan.
   --check-game DIR  Check the game folder.

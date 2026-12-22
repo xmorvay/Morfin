@@ -30,6 +30,20 @@ pub fn check_world(pipelines: &Path) -> Result<()> {
 }
 
 pub fn run(folder: &Path, play: bool, compose: bool, world: Option<&str>) -> Result<()> {
+    run_inner(folder, play, compose, world, None)
+}
+
+pub fn preview_frame(folder: &Path, frame: u64) -> Result<()> {
+    run_inner(folder, true, false, None, Some(frame))
+}
+
+fn run_inner(
+    folder: &Path,
+    play: bool,
+    compose: bool,
+    world: Option<&str>,
+    frame: Option<u64>,
+) -> Result<()> {
     let folder = std::path::absolute(folder)?;
     morfin_loader::windows::check_folder(&folder)?;
     let exe = env::current_exe()?;
@@ -49,7 +63,11 @@ pub fn run(folder: &Path, play: bool, compose: bool, world: Option<&str>) -> Res
         .arg(folder.join(morfin_loader::windows::EXECUTABLE))
         .args(["--console", "series-s"])
         .env("LARP_GAME_DIR", &folder);
-    configure_renderer(&mut cmd, compose, world);
+    if let Some(frame) = frame {
+        configure_frame(&mut cmd, frame);
+    } else {
+        configure_renderer(&mut cmd, compose, world);
+    }
     if play {
         cmd.arg("--execute");
     }
@@ -86,7 +104,10 @@ pub fn run(folder: &Path, play: bool, compose: bool, world: Option<&str>) -> Res
     if let Some(level @ ("fewer" | "fewest")) = profile.value("display.small_objects") {
         default(&mut cmd, "MORFIN_SMALL_OBJECTS", level);
     }
-    if world.is_none() && profile.value("display.load_ray_tracing") == Some("false") {
+    if frame.is_none()
+        && world.is_none()
+        && profile.value("display.load_ray_tracing") == Some("false")
+    {
         default(&mut cmd, "LARP_RT", "off");
     }
     if profile.value("title.turkish_subtitles") == Some("false") {
@@ -120,9 +141,38 @@ fn configure_renderer(cmd: &mut Command, compose: bool, world: Option<&str>) {
     }
 }
 
+fn configure_frame(cmd: &mut Command, frame: u64) {
+    configure_renderer(cmd, false, None);
+    cmd.env("MORFIN_VK_WORLD", "frame")
+        .env("MORFIN_VK_FRAME", frame.to_string())
+        .env("MORFIN_MESH_HANDOFF", "0")
+        .env("MORFIN_NATIVE_COMPARE", "0")
+        .env("MORFIN_COLOR_PROBE", "0")
+        .env("LARP_RT", "hardware");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn frame_preview_disables_composition_and_handoff() {
+        let mut cmd = Command::new("MorfinHost.exe");
+        cmd.env("MORFIN_MESH_HANDOFF", "1")
+            .env("MORFIN_NATIVE_COMPARE", "1");
+        configure_frame(&mut cmd, 3754);
+        for (key, value) in [
+            ("MORFIN_VK_WORLD", "frame"),
+            ("MORFIN_VK_FRAME", "3754"),
+            ("MORFIN_MESH_HANDOFF", "0"),
+            ("MORFIN_NATIVE_COMPARE", "0"),
+            ("MORFIN_VK_COMPOSE", "0"),
+        ] {
+            assert!(
+                cmd.get_envs()
+                    .any(|(k, v)| k == key && v == Some(OsStr::new(value)))
+            );
+        }
+    }
     #[test]
     fn command_switches_clear_inherited_modes() {
         for (mode, compose, world) in [

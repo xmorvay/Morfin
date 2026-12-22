@@ -46,8 +46,13 @@ pub fn run(
     let morfin_tree=morfin_game::hooks::for_build(prepared.original_hash.to_hex().as_str(),
         &morfin_game::hooks::FileImage::parse(&original)?)
         .map_err(|e|anyhow::anyhow!("title layout: {e:?}"))?.tree_lod;
-    println!("Morfin / PengVIn Windows loader, D3D12 scene, PengVIn Vulkan composition requested={}",
-        std::env::var("MORFIN_VK_COMPOSE").as_deref()==Ok("1"));
+    if std::env::var("MORFIN_VK_WORLD").as_deref()==Ok("frame") {
+        println!("Morfin Vulkan geometry preview  ·  Frame {}  ·  D3D12 game and input resources",
+            std::env::var("MORFIN_VK_FRAME").unwrap_or_default());
+    } else {
+        println!("Morfin / PengVIn Windows loader, D3D12 scene, PengVIn Vulkan composition requested={}",
+            std::env::var("MORFIN_VK_COMPOSE").as_deref()==Ok("1"));
+    }
     println!("Morfin diagnostics={} frame_log={}",cfg!(feature="diagnostics"),std::env::var("MORFIN_FRAME_TIMES").as_deref()==Ok("1"));
     let hash = prepared.original_hash.to_hex();
     match larp_game::identify(&hash) {
