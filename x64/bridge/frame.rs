@@ -345,13 +345,14 @@ fn render(device: &ID3D12Device, mut items: Vec<Item>) -> Result<(), String> {
                                 .zip(&b.colors)
                                 .enumerate()
                                 .all(|(i, (l, r))| {
-                                    Arc::ptr_eq(l, r) || (i == 4 && fourth(&p) != fourth(q))
+                                    // Same four shared planes, two distinct auxiliary
+                                    // planes. Do not alias a fifth buffer by format alone.
+                                    Arc::ptr_eq(l, r) == (i < 4 || fourth(&p) == fourth(q))
                                 })
                     })
         };
-        // Slot four can change between UNORM and RG16_FLOAT. Accept a
-        // second plane only if all shared images AND depth are identical.
-        // Each format can map to only one pinned resource per group.
+        // Slot four switches between UNORM and RG16_FLOAT. Slot five
+        // changes identity too. Keep exactly one auxiliary pair per layout.
         if let Some(g) = groups.iter_mut().find(|g| {
             same(&g[0])
                 && g.iter()
@@ -389,8 +390,8 @@ fn render(device: &ID3D12Device, mut items: Vec<Item>) -> Result<(), String> {
             "Morfin: Vulkan attachment set"
         );
     }
-    // Inspect the auxiliary group in isolation when targets cannot
-    // share depth. Never count its coverage toward the output image.
+    // Optional diagnostic selection. Keep each draw's own depth and
+    // never count the other group's pixels toward a selected layout.
     let aux = match std::env::var("MORFIN_VK_FRAME_SET").as_deref() {
         Ok("float") => Some(34),
         Ok("unorm") => Some(28),
@@ -398,7 +399,12 @@ fn render(device: &ID3D12Device, mut items: Vec<Item>) -> Result<(), String> {
     };
     let main = groups
         .into_iter()
-        .filter(|g| aux.is_none() || g.iter().any(|v| fourth(v) == aux))
+        .filter_map(|mut g| {
+            if let Some(fmt) = aux {
+                g.retain(|p| fourth(p) == Some(fmt));
+            }
+            (!g.is_empty()).then_some(g)
+        })
         .max_by_key(|v| v.len())
         .ok_or("no matching attachments")?;
     let count = main.len();

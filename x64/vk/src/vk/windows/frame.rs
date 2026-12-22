@@ -105,7 +105,7 @@ struct Targets<'a> {
     depth: (VkImage, VkImageView),
     colors: Vec<(VkImage, VkImageView)>,
     primary: u32,
-    alternate: Option<(VkImage, VkImageView)>,
+    alternate: Option<[(VkImage, VkImageView); 2]>,
     clear: f32,
 }
 fn validate(draws: &[DirectDraw]) -> Result<([u32; 2], f32), VkError> {
@@ -193,22 +193,24 @@ impl<'a> Targets<'a> {
             )?);
         }
         // Both layouts keep the same material, depth and stencil planes.
-        // Slot four alone changes format, and needs a distinct Vulkan image.
+        // The last two slots are private to each layout. The final one
+        // is RGBA8 in both layouts but not the same image.
         let primary = draws[0].mesh_depth.as_ref().unwrap().colors[4];
         let alternate = if let Some(fmt) = draws
             .iter()
             .filter_map(|d| d.mesh_depth.as_ref().map(|m| m.colors[4]))
             .find(|&v| v != primary)
         {
-            Some(
+            let mut allocate = |id| {
                 storage.attachment(
-                    formats::rtv_vk_format_for(fmt, support)
+                    formats::rtv_vk_format_for(id, support)
                         .ok_or_else(|| unsupported("frame auxiliary format"))?,
                     VK_IMAGE_ASPECT_COLOR_BIT,
                     extent,
                     VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
-                )?,
-            )
+                )
+            };
+            Some([allocate(fmt)?, allocate(28)?])
         } else {
             None
         };
@@ -306,12 +308,12 @@ impl<'a> Targets<'a> {
                 .iter()
                 .enumerate()
                 .map(|(i, &c)| {
-                    let target = if i == 4 && alt == 1 {
-                        self.alternate.unwrap()
+                    let target = if i >= 4 && alt == 1 {
+                        self.alternate.unwrap()[i - 4]
                     } else {
                         c
                     };
-                    attachment(target, false, if i == 4 { used[alt] } else { resume })
+                    attachment(target, false, if i >= 4 { used[alt] } else { resume })
                 })
                 .collect();
             let depth = attachment(self.depth, true, resume);
