@@ -245,6 +245,9 @@ impl MeshBuffer {
     pub fn isolated_probe(device: &ID3D12Device, sources: &[(usize, u64)]) -> Result<Self> {
         Self::geometry(device, ranges_with_budget(sources, Self::PROBE_BYTES)?)
     }
+    pub(super) fn transfer(device: &ID3D12Device, size: u64) -> Result<Self> {
+        Self::allocate(device, Vec::new(), size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT)
+    }
     fn geometry(device: &ID3D12Device, (ranges, size): (Vec<Range>, u64)) -> Result<Self> {
         Self::allocate(
             device,
@@ -445,6 +448,9 @@ impl MeshBuffer {
             .iter()
             .find(|r| r.slot == slot)
             .map(|r| (r.offset, r.len))
+    }
+    pub(in crate::vk) fn context(&self) -> &VkContext {
+        self.storage.ctx
     }
     pub(in crate::vk) fn frame_source(
         &self,

@@ -4,6 +4,8 @@
 //! reusable image set sufficient, even with multiple frames submitted ahead.
 #[path = "mesh_buffer.rs"]
 mod mesh_buffer;
+#[path = "texture_upload.rs"]
+mod texture_upload;
 use super::compose::mesh;
 use super::{
     VkContext, VkError,
@@ -17,6 +19,7 @@ use std::{
     ptr::{null, null_mut},
     sync::OnceLock,
 };
+pub use texture_upload::TextureUpload;
 use windows::Win32::{
     Foundation::{CloseHandle, GENERIC_ALL, HANDLE},
     Graphics::{Direct3D12::*, Dxgi::Common::*},
@@ -229,7 +232,7 @@ pub fn shared_volume_supported(desc: Surface, depth: u32) -> bool {
 // Match textures::view_mapping for sampled A8_UNORM. The shared D3D12
 // resource retains its native byte layout for CopyTextureRegion. Vulkan
 // reads that byte as R8, exposing (0, 0, 0, R) to the pixel shader.
-fn sampled_mapping(dxgi: u32) -> VkComponentMapping {
+pub(super) fn sampled_mapping(dxgi: u32) -> VkComponentMapping {
     if dxgi == 65 {
         VkComponentMapping {
             r: VK_COMPONENT_SWIZZLE_ZERO,
@@ -254,6 +257,52 @@ fn alpha_only_views_do_not_change_red_or_rgba_textures() {
         assert_eq!([v.r, v.g, v.b, v.a], expected);
     }
 }
+fn sample_format(
+    desc: Surface,
+    levels: u32,
+    layers: u32,
+    dimension: Dimension,
+    output: bool,
+    render: bool,
+) -> Result<VkFormat> {
+    let one_d = dimension == Dimension::Line;
+    let depth = match dimension {
+        Dimension::Volume(n) => {
+            if layers != 1 || output || render || !shared_volume_supported(desc, n) {
+                return Err("invalid 3D material shape".into());
+            }
+            n
+        }
+        _ => 1,
+    };
+    if one_d && (layers != 1 || desc.height != 1 || output || render) {
+        return Err("invalid 1D material shape".into());
+    }
+    if levels == 0
+        || !(1..=64).contains(&layers)
+        || (layers > 1
+            && (output
+                || render
+                || !shared_array_supported(desc.width, desc.height, desc.dxgi_format)))
+        || levels > 32 - desc.width.max(desc.height).max(depth).leading_zeros()
+        || (levels != 1 && (output || render))
+    {
+        return Err("invalid shared mip count".into());
+    }
+    let format = match desc.dxgi_format {
+        65 if !output && !render && dimension == Dimension::Plane && layers == 1 => {
+            VK_FORMAT_R8_UNORM
+        }
+        29 | 56 | 71 | 72 | 74 | 75 | 77 | 78 | 80 | 81 | 83 | 84 | 91 | 95 | 96 | 98 | 99
+            if !output && !render =>
+        {
+            super::formats::dxgi_to_vk_format(desc.dxgi_format)
+                .ok_or("unsupported material format")?
+        }
+        _ => desc.format()?,
+    };
+    Ok(format)
+}
 impl NativeImage {
     fn new(
         ctx: &'static VkContext,
@@ -274,40 +323,13 @@ impl NativeImage {
         layers: u32,
         dimension: Dimension,
     ) -> Result<Self> {
+        let format = sample_format(desc, levels, layers, dimension, output, render)?;
         let one_d = dimension == Dimension::Line;
-        let depth = match dimension {
-            Dimension::Volume(n) => {
-                if layers != 1 || output || render || !shared_volume_supported(desc, n) {
-                    return Err("invalid 3D material shape".into());
-                }
-                n
-            }
-            _ => 1,
+        let depth = if let Dimension::Volume(n) = dimension {
+            n
+        } else {
+            1
         };
-        if one_d && (layers != 1 || desc.height != 1 || output || render) {
-            return Err("invalid 1D material shape".into());
-        }
-        if levels == 0
-            || !(1..=64).contains(&layers)
-            || (layers > 1
-                && (output
-                    || render
-                    || !shared_array_supported(desc.width, desc.height, desc.dxgi_format)))
-            || levels > 32 - desc.width.max(desc.height).max(depth).leading_zeros()
-            || (levels != 1 && (output || render))
-        {
-            return Err("invalid shared mip count".into());
-        }
-        let format =
-            match desc.dxgi_format {
-                65 if !output && !render && dimension == Dimension::Plane && layers == 1 => {
-                    VK_FORMAT_R8_UNORM
-                }
-                29 | 56 | 71 | 72 | 74 | 75 | 77 | 78 | 80 | 81 | 83 | 84 | 91 | 95 | 96 | 98
-                | 99 if !output && !render => super::formats::dxgi_to_vk_format(desc.dxgi_format)
-                    .ok_or("unsupported material format")?,
-                _ => desc.format()?,
-            };
         // SAFETY: one dedicated allocation per imported committed resource. Each
         // handle is closed after import. Partially created objects drop in order.
         unsafe {
