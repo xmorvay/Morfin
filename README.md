@@ -12,7 +12,7 @@
 
 <br>
 
-## <samp>Play</samp>
+## *Play*
 
 Run `MorfinSetup.exe` once then open `Morfin.exe` and hit **Play**
 
@@ -28,13 +28,13 @@ Bring your own copy of game build `1.0.2.1`
 
 <br>
 
-## <samp>Shaders</samp>
+## *Shaders*
 
 Console shaders go in and PC shaders come out
 
 <p align="center"><code>Xbox GFX10</code> &nbsp; → &nbsp; <code>IR</code> &nbsp; → &nbsp; <code>your GPU</code></p>
 
-### <samp>Unbox</samp>
+### *Unbox*
 
 ```rust
 let container = Container::parse(&bytes)?;
@@ -44,7 +44,7 @@ let programs  = native_programs(dxil)?;
 
 <br>
 
-### <samp>IR</samp>
+### *IR*
 
 ```rust
 let program    = larp_shader::spill::build(p)?;
@@ -61,7 +61,7 @@ let io         = io::raise(&program, p)?;
 
 <br>
 
-### <samp>Rebuild</samp>
+### *Rebuild*
 
 ```rust
 let mut shader = emit::emit(
@@ -76,7 +76,7 @@ Snippets are trimmed, the full pass lives in [translate.rs](x64/host/apps/larp/s
 
 <br>
 
-## <samp>From Src</samp>
+## *From Src*
 
 You need rustup, the MSVC build tools and a Windows SDK that has `dxc.exe`
 
