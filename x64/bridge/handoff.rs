@@ -17,13 +17,26 @@ pub(crate) fn active() -> bool {
 }
 
 fn eligible(key: &str, formats: &[u32]) -> bool {
+    eligible_for(key, formats, shared_mode() == Some(true))
+}
+
+fn eligible_for(key: &str, formats: &[u32], verifying: bool) -> bool {
     // Limit live experiments to measured, opaque G-buffer layouts.
+    if !matches!(formats, [29, 28, 28, 28, 28 | 34, 28]) {
+        return false;
+    }
     matches!(
         key,
         "8931e09802ae50d9b890c8ee4d4f109f"
             | "4629667c8db832d46d80a7a0228595a1"
             | "ef1137b32f6e1eb8ea6b631d8eb502f4"
-    ) && matches!(formats, [29, 28, 28, 28, 28 | 34, 28])
+    ) || (verifying
+        && matches!(
+            key,
+            "ed21e37f52cc92f3cc824d9b4f46b2e7"
+                | "e765117d551d08e0cad8b22223820a2b"
+                | "7e53b81b2925746d5a5ce9acb60e59e1"
+        ))
 }
 
 use morfin_vk::vk::interop::MeshPlanes;
@@ -882,6 +895,21 @@ mod tests {
             assert_eq!(location(ids, 2, 3), None);
         }
     }
+    #[test]
+    fn handoff_mip_variants_require_verified_shared_planes() {
+        let formats = [29, 28, 28, 28, 28, 28];
+        for name in [
+            "ed21e37f52cc92f3cc824d9b4f46b2e7",
+            "e765117d551d08e0cad8b22223820a2b",
+            "7e53b81b2925746d5a5ce9acb60e59e1",
+        ] {
+            assert!(eligible_for(name, &formats, true));
+            assert!(!eligible_for(name, &formats, false));
+            assert!(!eligible_for(name, &formats[..5], true));
+        }
+        assert!(!eligible_for("unknown", &formats, true));
+    }
+
     #[test]
     fn handoff_rejects_unmeasured_attachments() {
         let key = "8931e09802ae50d9b890c8ee4d4f109f";
