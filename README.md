@@ -12,7 +12,9 @@
 
 <br>
 
-## *Play*
+<a name="play"></a>
+
+## <picture><source media="(prefers-color-scheme: dark)" srcset="ast/head/play-dark.svg"><img src="ast/head/play.svg" height="32" alt="Play"></picture>
 
 Run `MorfinSetup.exe` once then open `Morfin.exe` and hit **Play**
 
@@ -28,13 +30,17 @@ Bring your own copy of game build `1.0.2.1`
 
 <br>
 
-## *Shaders*
+<a name="shaders"></a>
+
+## <picture><source media="(prefers-color-scheme: dark)" srcset="ast/head/shaders-dark.svg"><img src="ast/head/shaders.svg" height="32" alt="Shaders"></picture>
 
 Console shaders go in and PC shaders come out
 
 <p align="center"><code>Xbox GFX10</code> &nbsp; → &nbsp; <code>IR</code> &nbsp; → &nbsp; <code>your GPU</code></p>
 
-### *Unbox*
+<a name="unbox"></a>
+
+### <picture><source media="(prefers-color-scheme: dark)" srcset="ast/head/unbox-dark.svg"><img src="ast/head/unbox.svg" height="25" alt="Unbox"></picture>
 
 ```rust
 let container = Container::parse(&bytes)?;
@@ -44,7 +50,9 @@ let programs  = native_programs(dxil)?;
 
 <br>
 
-### *IR*
+<a name="ir"></a>
+
+### <picture><source media="(prefers-color-scheme: dark)" srcset="ast/head/ir-dark.svg"><img src="ast/head/ir.svg" height="25" alt="IR"></picture>
 
 ```rust
 let program    = larp_shader::spill::build(p)?;
@@ -61,7 +69,9 @@ let io         = io::raise(&program, p)?;
 
 <br>
 
-### *Rebuild*
+<a name="rebuild"></a>
+
+### <picture><source media="(prefers-color-scheme: dark)" srcset="ast/head/rebuild-dark.svg"><img src="ast/head/rebuild.svg" height="25" alt="Rebuild"></picture>
 
 ```rust
 let mut shader = emit::emit(
@@ -76,7 +86,9 @@ Snippets are trimmed, the full pass lives in [translate.rs](x64/host/apps/larp/s
 
 <br>
 
-## *From Src*
+<a name="from-src"></a>
+
+## <picture><source media="(prefers-color-scheme: dark)" srcset="ast/head/from-src-dark.svg"><img src="ast/head/from-src.svg" height="32" alt="From Src"></picture>
 
 You need rustup, the MSVC build tools and a Windows SDK that has `dxc.exe`
 
