@@ -420,7 +420,7 @@ impl<R: std::borrow::Borrow<ID3D12Resource>> CopyUp<R> {
 }
 
 mod copy_stream;
-pub(crate) use copy_stream::report as report_copy_ranges;
+pub(crate) use copy_stream::{report as report_copy_ranges, trial as transfer_trial};
 
 /// Share one copy list across preparation phases for disjoint destinations.
 /// Each drain resolves its own overlaps. Flush before a later drain of the

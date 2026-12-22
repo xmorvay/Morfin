@@ -20,7 +20,7 @@ pub(super) fn stats_enabled() -> bool {
     *STATS.get_or_init(|| std::env::var("MORFIN_FRAME_TIMES").as_deref() == Ok("1"))
 }
 
-fn trial(frame: u64) -> bool {
+pub(crate) fn trial(frame: u64) -> bool {
     matches!(frame.saturating_sub(6400) / 600, 1 | 2 | 4 | 7)
 }
 

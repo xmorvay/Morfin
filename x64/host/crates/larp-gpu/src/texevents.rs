@@ -1882,10 +1882,30 @@ impl UploadBuffer {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reuse { Off, On, Trial }
+
+fn reuse_mode() -> Reuse {
+    static MODE: OnceLock<Reuse> = OnceLock::new();
+    *MODE.get_or_init(|| {
+        if !crate::perf_flags::upload_arena_shared() {
+            return Reuse::Off;
+        }
+        match std::env::var("MORFIN_TEXTURE_REUSE").as_deref() {
+            Ok("1") => Reuse::On,
+            Ok("trial") if std::env::var("MORFIN_FRAME_TIMES").as_deref() == Ok("1")
+                && std::env::var_os("LARP_DATA_DIR").is_some() => Reuse::Trial,
+            _ => Reuse::Off,
+        }
+    })
+}
+
 fn reuse_uploads() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("MORFIN_TEXTURE_REUSE").as_deref() == Ok("1")
-        && crate::perf_flags::upload_arena_shared())
+    match reuse_mode() {
+        Reuse::Off => false,
+        Reuse::On => true,
+        Reuse::Trial => crate::host::transfer_trial(crate::queue::presented()),
+    }
 }
 
 fn rewind<T>(owner: &mut Arc<T>, used: &mut u64) -> bool {
@@ -1972,7 +1992,9 @@ fn make_upload(want: Want) -> Option<Made> {
         Want::Arena => {
             let (buffer, data) = host.upload_buffer(crate::hostmem::Pool::Upload, ARENA)?;
             crate::host::name(&buffer, || "texture events' upload memory".into());
-            let buffer = if reuse_uploads() {
+            // Use the same ownership tracking for both halves of a trial.
+            // Only recycling changes at a boundary, never live references.
+            let buffer = if reuse_mode() != Reuse::Off {
                 UploadBuffer::Shared(Arc::new(buffer))
             } else {
                 UploadBuffer::Dedicated(buffer)
@@ -2049,8 +2071,15 @@ static ARENAS_MADE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64:
 static ARENAS_REUSED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 pub(crate) fn report_staging(frame: u64) {
-    if matches!(frame, 6400 | 8800 | 11200) && std::env::var("MORFIN_FRAME_TIMES").as_deref() == Ok("1") {
-        tracing::info!(frame, reuse = reuse_uploads(), made = ARENAS_MADE.load(Relaxed),
+    if (6400..=11200).contains(&frame) && (frame - 6400).is_multiple_of(600)
+        && std::env::var("MORFIN_FRAME_TIMES").as_deref() == Ok("1")
+    {
+        let reuse = if reuse_mode() == Reuse::Trial {
+            crate::host::transfer_trial(frame - 1)
+        } else {
+            reuse_uploads()
+        };
+        tracing::info!(frame, reuse, made = ARENAS_MADE.load(Relaxed),
             recycled = ARENAS_REUSED.load(Relaxed), "D3D12 texture staging");
     }
 }
@@ -2162,6 +2191,7 @@ fn upload_then<R>(len: u64, may: impl Fn(&Queue) -> bool, then: impl FnOnce(&mut
                         if reuse_uploads() {
                             gone.extend(q.previous.replace(old));
                         } else {
+                            gone.extend(q.previous.take());
                             gone.push(old);
                         }
                     }
