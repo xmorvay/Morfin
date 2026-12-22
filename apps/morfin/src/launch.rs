@@ -15,6 +15,18 @@ fn default(cmd: &mut Command, name: &str, value: impl AsRef<OsStr>) {
     }
 }
 
+fn configure_pacing(cmd: &mut Command, profile: &Profile, d3d12: bool) {
+    if !d3d12 {
+        return;
+    }
+    if profile.value("display.frame_pacing") == Some("game") {
+        default(cmd, "LARP_SL_REFLEX_SLEEP", "game");
+    }
+    if profile.value("display.texture_residency") == Some("immediate") {
+        default(cmd, "LARP_ASYNC_RESIDENT", "0");
+    }
+}
+
 pub fn check_world(pipelines: &Path) -> Result<()> {
     let host = env::current_exe()?.with_file_name("MorfinHost.exe");
     let status = Command::new(host)
@@ -126,9 +138,7 @@ fn run_inner(
         }
     }
     default(&mut cmd, "LARP_LAZY_PIPELINES", "1");
-    if d3d12 && profile.value("display.frame_pacing") == Some("game") {
-        default(&mut cmd, "LARP_SL_REFLEX_SLEEP", "game");
-    }
+    configure_pacing(&mut cmd, &profile, d3d12);
     if d3d12 && profile.value("display.colour_filter") == Some("true") {
         default(&mut cmd, "MORFIN_SDR_COLOUR", "1");
     }
@@ -193,6 +203,41 @@ fn configure_frame(cmd: &mut Command, frame: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pacing_and_residency_are_independent_d3d12_overrides() -> Result<()> {
+        let d = tempfile::tempdir()?;
+        let path = d.path().join("config.toml");
+        for (text, game, immediate) in [
+            ("", false, false),
+            ("frame_pacing = 'game'", true, false),
+            ("texture_residency = 'immediate'", false, true),
+            (
+                "frame_pacing = 'game'\ntexture_residency = 'immediate'",
+                true,
+                true,
+            ),
+        ] {
+            fs::write(&path, format!("[display]\n{text}"))?;
+            let profile = Profile::load(path.clone())?;
+            for d3d12 in [true, false] {
+                let mut cmd = Command::new("MorfinHost.exe");
+                configure_pacing(&mut cmd, &profile, d3d12);
+                for (opt, key, value) in [
+                    (game, "LARP_SL_REFLEX_SLEEP", "game"),
+                    (immediate, "LARP_ASYNC_RESIDENT", "0"),
+                ] {
+                    let override_set = d3d12 && opt && env::var_os(key).is_none();
+                    let actual = cmd.get_envs().find(|(k, _)| *k == key);
+                    assert_eq!(
+                        actual,
+                        override_set.then_some((OsStr::new(key), Some(OsStr::new(value))))
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn series_x_is_an_explicit_d3d12_option() {
         assert_eq!(console_profile(Some("series-x"), true), "series-x");
