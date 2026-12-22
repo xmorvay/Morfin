@@ -7,6 +7,8 @@ console_profile = "series-s" # D3D12 only. Use "series-x" for higher detail at 1
 # "game" skips the extra Reflex wait on native frames. This can increase input
 # latency. Frame generation and driver limits keep their normal pacing.
 frame_pacing = "auto"     # auto or game. D3D12 with NVIDIA Streamline only.
+# Submit D3D12 command lists on a worker. This may increase memory use.
+submit_ahead = false
 # "immediate" makes read-only textures resident at creation. Try this if
 # paging stalls draws. It can shift work to the loading thread.
 texture_residency = "auto" # auto or immediate. D3D12 only.

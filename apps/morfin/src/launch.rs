@@ -19,6 +19,9 @@ fn configure_pacing(cmd: &mut Command, profile: &Profile, d3d12: bool) {
     if !d3d12 {
         return;
     }
+    if profile.value("display.submit_ahead") == Some("true") {
+        default(cmd, "LARP_SUBMIT_AHEAD", "1");
+    }
     if profile.value("display.frame_pacing") == Some("game") {
         default(cmd, "LARP_SL_REFLEX_SLEEP", "game");
     }
@@ -203,6 +206,27 @@ fn configure_frame(cmd: &mut Command, frame: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn submit_ahead_respects_renderer_and_environment() -> Result<()> {
+        let d = tempfile::tempdir()?;
+        let path = d.path().join("config.toml");
+        for value in ["", "submit_ahead = true", "submit_ahead = false"] {
+            fs::write(&path, format!("[display]\n{value}"))?;
+            let profile = Profile::load(path.clone())?;
+            for dx in [false, true] {
+                let mut cmd = Command::new("MorfinHost.exe");
+                configure_pacing(&mut cmd, &profile, dx);
+                let key = "LARP_SUBMIT_AHEAD";
+                let set = dx && value.ends_with("true") && env::var_os(key).is_none();
+                assert_eq!(
+                    cmd.get_envs().find(|(k, _)| *k == key),
+                    set.then_some((OsStr::new(key), Some(OsStr::new("1"))))
+                );
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn pacing_and_residency_are_independent_d3d12_overrides() -> Result<()> {
         let d = tempfile::tempdir()?;
