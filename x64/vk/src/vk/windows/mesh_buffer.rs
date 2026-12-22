@@ -70,6 +70,21 @@ impl Drop for MeshBuffer {
 impl MeshBuffer {
     pub fn new(device: &ID3D12Device, sources: &[(usize, u64)]) -> Result<Self> {
         let (ranges, size) = ranges(sources)?;
+        Self::allocate(
+            device,
+            ranges,
+            size,
+            VK_BUFFER_USAGE_TRANSFER_DST_BIT
+                | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
+                | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+        )
+    }
+    fn allocate(
+        device: &ID3D12Device,
+        ranges: Vec<Range>,
+        size: u64,
+        usage: VkFlags,
+    ) -> Result<Self> {
         let ctx = context(device)?;
         let dev = &ctx.dev;
         // SAFETY: one dedicated committed allocation on the same adapter. All
@@ -124,9 +139,7 @@ impl MeshBuffer {
                 sType: VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
                 pNext: (&raw const ext).cast(),
                 size,
-                usage: VK_BUFFER_USAGE_TRANSFER_DST_BIT
-                    | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
-                    | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+                usage,
                 ..zeroed()
             };
             check(
@@ -193,6 +206,9 @@ impl MeshBuffer {
                 "vkBindBufferMemory(shared mesh)",
                 (dev.bind_buffer_memory)(ctx.device, this.buffer, this.memory, 0),
             )?;
+            if usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT == 0 {
+                return Ok(this);
+            }
             let info = VkBufferDeviceAddressInfo {
                 sType: VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO,
                 pNext: null(),
@@ -276,9 +292,139 @@ impl MeshBuffer {
     }
 }
 
+// Six 32-bit render targets, D32 and S8. Each plane has a 256-byte
+// aligned row pitch and a 512-byte aligned base, even for odd heights.
+// Input and output never alias, including when the draw is discarded.
+#[derive(Clone, Copy)]
+struct PlaneLayout {
+    size: [u32; 2],
+    stride: u32,
+    area: u64,
+}
+impl PlaneLayout {
+    fn new([w, h]: [u32; 2]) -> Option<Self> {
+        if w == 0 || h == 0 || w > 16384 || h > 16384 || u64::from(w) * u64::from(h) > 2097152 {
+            return None;
+        }
+        let stride = w.next_multiple_of(256);
+        let area = u64::from(stride) * u64::from(h.next_multiple_of(2));
+        (area * 58 <= LIMIT).then_some(Self {
+            size: [w, h],
+            stride,
+            area,
+        })
+    }
+    fn plane(self, index: usize, output: bool) -> Option<(u64, u32)> {
+        let (offset, bpp) = match index {
+            0 => (0, 4),
+            1 => (4, 1),
+            2..=7 => (5 + 4 * (index as u64 - 2), 4),
+            _ => return None,
+        };
+        Some((
+            (offset + if output { 29 } else { 0 }) * self.area,
+            self.stride * bpp,
+        ))
+    }
+}
+
+pub struct MeshPlanes {
+    memory: MeshBuffer,
+    layout: PlaneLayout,
+    verify: bool,
+}
+impl MeshPlanes {
+    pub fn new(device: &ID3D12Device, size: [u32; 2], verify: bool) -> Result<Self> {
+        let layout = PlaneLayout::new(size).ok_or("invalid mesh plane dimensions")?;
+        let memory = MeshBuffer::allocate(
+            device,
+            Vec::new(),
+            (layout.area * 58).next_multiple_of(65536),
+            VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+        )?;
+        Ok(Self {
+            memory,
+            layout,
+            verify,
+        })
+    }
+    pub fn resource(&self) -> &ID3D12Resource {
+        self.memory.resource()
+    }
+    pub fn plane(&self, index: usize, output: bool) -> Option<(u64, u32)> {
+        self.layout.plane(index, output)
+    }
+    pub fn verify(&self) -> bool {
+        self.verify
+    }
+    pub(in crate::vk) fn matches(&self, ctx: &VkContext, size: [u32; 2]) -> bool {
+        std::ptr::eq(ctx, self.memory.ctx) && size == self.layout.size
+    }
+    pub(in crate::vk) fn buffer(&self) -> VkBuffer {
+        self.memory.buffer
+    }
+    pub(in crate::vk) unsafe fn ownership(&self, cmd: VkCommandBuffer, acquire: bool) {
+        let m = &self.memory;
+        let scope = (
+            ALL,
+            VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT,
+        );
+        let (src, dst, from, to) = if acquire {
+            (EXTERNAL, m.ctx.family, (0, 0), scope)
+        } else {
+            (m.ctx.family, EXTERNAL, scope, (0, 0))
+        };
+        // SAFETY: the prefix has returned the shared buffer to COMMON and
+        // signalled its fence. Vulkan retires before the continuation runs.
+        unsafe {
+            let barrier = VkBufferMemoryBarrier2 {
+                sType: VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2,
+                srcQueueFamilyIndex: src,
+                dstQueueFamilyIndex: dst,
+                srcStageMask: from.0,
+                srcAccessMask: from.1,
+                dstStageMask: to.0,
+                dstAccessMask: to.1,
+                buffer: m.buffer,
+                size: m.size,
+                ..zeroed()
+            };
+            let dep = VkDependencyInfo {
+                sType: VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+                bufferMemoryBarrierCount: 1,
+                pBufferMemoryBarriers: &barrier,
+                ..zeroed()
+            };
+            (m.ctx.dev.cmd_pipeline_barrier2)(cmd, &dep);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shared_plane_rows_and_both_banks_are_disjoint() {
+        for size in [[1280, 720], [1920, 1080], [1001, 721], [1, 1]] {
+            let l = PlaneLayout::new(size).unwrap();
+            let mut end = 0;
+            for out in [false, true] {
+                for i in 0..8 {
+                    let (base, pitch) = l.plane(i, out).unwrap();
+                    assert!(base >= end);
+                    assert_eq!(base % 512, 0);
+                    assert_eq!(pitch % 256, 0);
+                    assert!(pitch >= size[0] * if i == 1 { 1 } else { 4 });
+                    end = base + u64::from(pitch) * u64::from(size[1]);
+                }
+            }
+            assert!(end <= l.area * 58 && l.area * 58 <= LIMIT);
+            assert!(l.plane(8, false).is_none());
+        }
+        for bad in [[0, 1], [1, 0], [2048, 1025], [u32::MAX, u32::MAX]] {
+            assert!(PlaneLayout::new(bad).is_none());
+        }
+    }
     #[test]
     fn mesh_regions_are_disjoint_bounded_and_aligned() {
         let (r, n) = ranges(&[(2, 42991392), (7, 182452224)]).unwrap();
