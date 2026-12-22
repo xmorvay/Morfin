@@ -6,6 +6,8 @@ mod color_probe;
 mod material_heap;
 
 // Reuse the original PengVIn pixel ordering for masked 2x2 quads.
+#[path = "../../../../gpu/src/d3d12x/list/draw_words.rs"]
+mod draw_words;
 #[path = "../../../../gpu/src/d3d12x/sample_mask.rs"]
 #[allow(dead_code)]
 mod sample_mask;
@@ -988,9 +990,9 @@ fn clip(v: DrawViewport, [w, h]: [u32; 2]) -> Result<VkRect2D, VkError> {
 }
 
 #[derive(Clone, Copy)]
-enum Step {
+enum Step<'a> {
     Inputs,
-    Draw,
+    Draw(VkPipeline, &'a [u32; 64]),
     Release,
 }
 
@@ -1795,21 +1797,33 @@ impl VkContext {
                 }
             }
         };
-        let draw = |cmd, pipeline| unsafe {
-            (dev.cmd_bind_pipeline)(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+        let draw = |cmd, pipeline, previous: Option<(VkPipeline, &[u32; 64])>| unsafe {
+            if previous.is_none_or(|(last, _)| last != pipeline) {
+                (dev.cmd_bind_pipeline)(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+            }
             table::bind(self, set, cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, link.layout);
             (dev.cmd_set_viewport)(cmd, 0, 1, &viewport);
             (dev.cmd_set_scissor)(cmd, 0, 1, &scissor);
-            (dev.cmd_push_constants)(
-                cmd,
-                link.layout,
-                VK_SHADER_STAGE_ALL,
-                0,
-                256,
-                arena.push.as_ptr().cast(),
-            );
+            // Every participating Linker uses the same 256-byte range for
+            // all stages. The first draw of each command buffer initializes
+            // it, even on a pipeline cache hit. No state crosses a submit.
+            let span = match previous {
+                None => Some((0, 63)),
+                Some((_, words)) => draw_words::push_diff_range(words, 256, &arena.push, 256),
+            };
+            if let Some((first, last)) = span {
+                (dev.cmd_push_constants)(
+                    cmd,
+                    link.layout,
+                    VK_SHADER_STAGE_ALL,
+                    first * 4,
+                    (last - first + 1) * 4,
+                    arena.push[first as usize..].as_ptr().cast(),
+                );
+            }
             if let Some((dispatch, groups)) = dispatch {
-                dispatch(cmd, groups, 1, 1);
+                let [x, y, z] = draw_words::console_mesh_groups(groups, 1, 1);
+                dispatch(cmd, x, y, z);
             } else {
                 (dev.cmd_draw)(cmd, d.vertices, d.instances, d.first, d.first_instance);
             }
@@ -1822,7 +1836,10 @@ impl VkContext {
                 self.sequence(leader, rest, shared, reference, prepare, &|cmd, step| {
                     match step {
                         Step::Inputs => inputs(cmd, true),
-                        Step::Draw => draw(cmd, res.pipe),
+                        Step::Draw(last, words) => {
+                            draw(cmd, res.pipe, Some((last, words)));
+                            return later(cmd, Step::Draw(res.pipe, &arena.push));
+                        }
                         Step::Release => textures(cmd, false),
                     }
                     later(cmd, step);
@@ -1917,8 +1934,8 @@ impl VkContext {
                 ..zeroed()
             };
             (dev.cmd_begin_rendering)(cmd, &rendering);
-            draw(cmd, pipeline);
-            later(cmd, Step::Draw);
+            draw(cmd, pipeline, None);
+            later(cmd, Step::Draw(pipeline, &arena.push));
             (dev.cmd_end_rendering)(cmd);
             if last {
                 textures(cmd, false);
