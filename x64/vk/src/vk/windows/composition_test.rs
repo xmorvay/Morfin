@@ -467,7 +467,7 @@ pub fn verify() -> Result<String, String> {
             line.0.ctx.verify_sparse_heap().map_err(err)?;
             report.push_str("Translated sparse heap loads verified on GPU\n");
             line.0.ctx.verify_quad_pixels().map_err(err)?;
-            line.0.ctx.verify_mesh_planes().map_err(err)?;
+            line.0.ctx.verify_mesh_planes(&d).map_err(err)?;
             report.push_str("Translated mesh + pixel exports verified on GPU, 3 target layouts, depth in both directions, stencil and overlapping object IDs in both orders\n");
             report.push_str(
                 "Translated pixel shader verified on GPU, all 16 quad masks, linear and sRGB\n",
@@ -529,6 +529,93 @@ pub fn verify() -> Result<String, String> {
         report.push_str("Material array imported: BC7 512x512, 32 layers, 10 levels\n");
         Ok(report)
     }
+}
+
+/// Exercise both directions through a real, non-tightly-packed D3D12
+/// allocation. No game, desktop capture or swap chain is involved.
+#[cfg(test)]
+pub(super) fn check_shared_planes(
+    device: &ID3D12Device,
+    before: &[u8],
+    expected: &[u8],
+    verify: bool,
+    render: impl FnOnce(super::interop::MeshPlanes) -> Result<Vec<u8>, String>,
+) -> Result<(), String> {
+    const SIDE: usize = 16;
+    const LEN: usize = SIDE * SIDE * 29;
+    if before.len() != LEN || expected.len() != LEN {
+        return Err("invalid plane fixture".into());
+    }
+    let gpu = super::interop::MeshPlanes::new(device, [SIDE as u32; 2], verify)?;
+    let shared = gpu.resource().clone();
+    let mut rows = Vec::new();
+    let mut packed = 0;
+    for i in 0..8 {
+        let (a, pitch) = gpu.plane(i, false).unwrap();
+        let (b, _) = gpu.plane(i, true).unwrap();
+        let row = SIDE * if i == 1 { 1 } else { 4 };
+        for y in 0..SIDE {
+            let offset = y as u64 * u64::from(pitch);
+            rows.push((packed, a + offset, b + offset, row as u64));
+            packed += row as u64;
+        }
+    }
+    assert_eq!(packed, LEN as u64);
+    // SAFETY: D3D12 buffers implicitly promote from COMMON for copies and
+    // decay at submission boundaries. Each list retires before changing APIs.
+    unsafe {
+        let queue: ID3D12CommandQueue = device
+            .CreateCommandQueue(&D3D12_COMMAND_QUEUE_DESC::default())
+            .map_err(err)?;
+        let done: ID3D12Fence = device.CreateFence(0, D3D12_FENCE_FLAG_NONE).map_err(err)?;
+        let up = buffer(device, packed, true).map_err(err)?;
+        let down = buffer(device, packed, false).map_err(err)?;
+        let mut ptr = null_mut();
+        up.Map(0, None, Some(&mut ptr)).map_err(err)?;
+        std::ptr::copy_nonoverlapping(before.as_ptr(), ptr.cast::<u8>(), LEN);
+        up.Unmap(0, None);
+        let copy = |read: bool| -> Result<(), String> {
+            let ty = D3D12_COMMAND_LIST_TYPE_DIRECT;
+            let alloc: ID3D12CommandAllocator = device.CreateCommandAllocator(ty).map_err(err)?;
+            let list: ID3D12GraphicsCommandList =
+                device.CreateCommandList(0, ty, &alloc, None).map_err(err)?;
+            for &(pos, src, dst, n) in &rows {
+                if read {
+                    list.CopyBufferRegion(&down, pos, &shared, dst, n);
+                } else {
+                    list.CopyBufferRegion(&shared, src, &up, pos, n);
+                }
+            }
+            list.Close().map_err(err)?;
+            queue.ExecuteCommandLists(&[Some(list.cast().map_err(err)?)]);
+            let fence = if read { 2 } else { 1 };
+            queue.Signal(&done, fence).map_err(err)?;
+            let start = std::time::Instant::now();
+            loop {
+                match done.GetCompletedValue() {
+                    u64::MAX => return Err("device lost in shared mesh test".into()),
+                    n if n >= fence => break,
+                    _ if start.elapsed().as_secs() > 10 => return Err("shared mesh timeout".into()),
+                    _ => std::thread::yield_now(),
+                }
+            }
+            Ok(())
+        };
+        copy(false)?;
+        let result = render(gpu)?;
+        if (verify && result != expected) || (!verify && !result.is_empty()) {
+            return Err("unexpected mesh readback".into());
+        }
+        copy(true)?;
+        down.Map(0, None, Some(&mut ptr)).map_err(err)?;
+        let actual = std::slice::from_raw_parts(ptr.cast::<u8>(), LEN);
+        let mismatch = actual.iter().zip(expected).position(|(a, b)| a != b);
+        down.Unmap(0, None);
+        if let Some(pos) = mismatch {
+            return Err(format!("shared mesh result differs at byte {pos}"));
+        }
+    }
+    Ok(())
 }
 
 /// Optional real-adapter integration test. Never starts the launcher or a title.

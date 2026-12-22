@@ -1000,6 +1000,9 @@ impl VkContext {
         shared: Option<&crate::vk::interop::NativeImage>,
         reference: Option<&[u8]>,
     ) -> Result<DrawReport, VkError> {
+        if d.mesh_depth.as_ref().is_some_and(|m| m.planes.is_some()) && !d.heaps.feedback {
+            return Err(unsupported("shared mesh requires descriptor feedback"));
+        }
         self.draw_prepared(d, shared, reference, |d| {
             let mesh = d.mesh_depth.is_some();
             let arena = Arena::new(d)?;
@@ -1060,7 +1063,6 @@ impl VkContext {
                             || !p.matches(self, d.size)
                             || !depth.previous.is_empty()
                             || reference.is_some()
-                            || !d.heaps.feedback
                     }
                     None => {
                         pixels.checked_mul(if gbuffer {

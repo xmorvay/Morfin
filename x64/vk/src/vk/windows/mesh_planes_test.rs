@@ -13,7 +13,10 @@ fn bytes(words: &[u32]) -> Vec<u8> {
 }
 
 impl VkContext {
-    pub(in crate::vk) fn verify_mesh_planes(&self) -> Result<(), VkError> {
+    pub(in crate::vk) fn verify_mesh_planes(
+        &self,
+        device: &windows::Win32::Graphics::Direct3D12::ID3D12Device,
+    ) -> Result<(), VkError> {
         // Emit one triangle across the top-left half. Each lane writes a
         // separate vertex and primitive, with all but primitive 0 culled.
         let mesh = bytes(&[
@@ -120,7 +123,7 @@ impl VkContext {
                         }
                     }
                 }
-                let render = |previous, clip, z: f32, tag| {
+                let draw = |previous, clip, z: f32, tag, planes| {
                     let mut d = test_packet(20, code.clone());
                     d.vertex = mesh.clone();
                     d.viewport.clip = clip;
@@ -136,7 +139,7 @@ impl VkContext {
                         colors: colors.clone(),
                         groups: 1,
                         resident: None,
-                        planes: None,
+                        planes,
                         previous,
                     });
                     self.draw_prepared(d, None, None, |_| {
@@ -155,6 +158,23 @@ impl VkContext {
                         ))
                     })
                 };
+                let render = |previous, clip, z, tag| draw(previous, clip, z, tag, None);
+                if count == 6 {
+                    for verify in [true, false] {
+                        crate::vk::composition_test::check_shared_planes(
+                            device,
+                            &before,
+                            &reference,
+                            verify,
+                            |planes| {
+                                draw(Vec::new(), [0, 0, 8, 7], 0.5, 0x5a, Some(planes))
+                                    .map(|r| r.pixels)
+                                    .map_err(|e| e.to_string())
+                            },
+                        )
+                        .map_err(VkError::InvalidArgument)?;
+                    }
+                }
                 let result = render(before.clone(), [0, 0, 8, 7], 0.5, 0x5a)?;
                 let check = result
                     .compare_color(&before, &reference, [16, 16], count)
