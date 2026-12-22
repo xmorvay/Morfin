@@ -6,7 +6,7 @@
 
 <p align="center"><em>x64 recompilation</em> &nbsp; ~ &nbsp; vulkan and directX</p>
 
-<p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64-r6.zip">Download</a> &nbsp; &middot; &nbsp; <a href="#launch">Launch</a> &nbsp; &middot; &nbsp; <a href="#shaders">Shaders</a> &nbsp; &middot; &nbsp; <a href="#from-src">From Src</a> &nbsp; &middot; &nbsp; <a href="docs/GUIDE.md">Guide</a></p>
+<p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64-r6.zip">Download</a> &nbsp; &middot; &nbsp; <a href="#launch">Launch</a> &nbsp; &middot; &nbsp; <a href="#shaders">Shaders</a> &nbsp; &middot; &nbsp; <a href="#from-src">From Src</a></p>
 
 ![Morfin launcher](ast/launcher.png)
 
