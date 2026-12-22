@@ -7,23 +7,20 @@
 
 <p align="center"><em>x64 recompilation</em> &nbsp; ~ &nbsp; vulkan and directX</p>
 
-<p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64-r6.zip">Download</a> &nbsp; &middot; &nbsp; <a href="#bench">Bench</a> &nbsp; &middot; &nbsp; <a href="#play">Play</a> &nbsp; &middot; &nbsp; <a href="#shaders">Shaders</a> &nbsp; &middot; &nbsp; <a href="#from-src">From Src</a></p>
+<p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64-r6.zip">Download</a> &nbsp; &middot; &nbsp; <a href="#speed">Speed</a> &nbsp; &middot; &nbsp; <a href="#play">Play</a> &nbsp; &middot; &nbsp; <a href="#shaders">Shaders</a> &nbsp; &middot; &nbsp; <a href="#from-src">From Src</a></p>
 
 ![Morfin launcher](ast/launcher.png)
 
 <br>
 
-<a name="bench"></a>
+<a name="speed"></a>
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset="ast/head/bench-dark.svg"><img src="ast/head/bench.svg" height="32" alt="Bench"></picture>
+## <picture><source media="(prefers-color-scheme: dark)" srcset="ast/head/speed-dark.svg"><img src="ast/head/speed.svg" height="32" alt="Speed"></picture>
 
-<table align="center">
-  <tr><th>Build</th><th>Resolution</th><th>FPS</th></tr>
-  <tr><td>Vodka 0.9.0</td><td>1080p &middot; 1696x960</td><td align="right">51.8</td></tr>
-  <tr><td><strong>Morfin 0.10.0</strong></td><td>1080p &middot; 1696x960</td><td align="right"><strong>63.4</strong></td></tr>
-</table>
-
-<p align="center">about 22% more frames at the same resolution</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="ast/speed-dark.svg">
+  <img src="ast/speed.svg" width="100%" alt="Vodka 0.9.0 runs at 51.8 fps and Morfin 0.10.0 at 63.4 fps at 1080p 1696x960, about 22% more frames">
+</picture>
 
 <br>
 
