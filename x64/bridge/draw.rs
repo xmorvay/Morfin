@@ -499,7 +499,15 @@ pub(crate) fn present(stage: &mut Presenter) {
         let groups = mesh.groups;
         let pixel_stage = !packet.pixel.is_empty();
         let args = Arguments::from_draw(&packet);
-        match stage.draw_title(packet) {
+        let result = if targets == 6
+            && packet.heaps.feedback
+            && std::env::var("MORFIN_COLOR_PROBE").as_deref() == Ok("1")
+        {
+            stage.sample_color_variants(packet, &reference)
+        } else {
+            stage.draw_title(packet)
+        };
+        match result {
             Ok(out) => {
                 if let Some(access) = &out.access {
                     let mut hints = view_history().lock().unwrap_or_else(|e| e.into_inner());
@@ -523,6 +531,13 @@ pub(crate) fn present(stage: &mut Presenter) {
                         return;
                     };
                     let verified = !out.default_table && stats.verified();
+                    if !out.default_table && stats.written[2] != 0 {
+                        for (variant, sample) in &out.trials {
+                            let channel = &sample.color_channels[0];
+                            tracing::info!(frame,key,variant=*variant,n=channel.total,abs=?channel.abs,peak=?channel.peak,
+                                bins=?channel.rgb_bins,differences=?sample.differences,"Morfin: paired color trial");
+                        }
+                    }
                     let written = stats.written;
                     let changed = stats.changed;
                     let differences = stats.differences;
@@ -531,7 +546,7 @@ pub(crate) fn present(stage: &mut Presenter) {
                         for (target, channel) in stats.color_channels.iter().enumerate() {
                             if channel.total != 0 {
                                 tracing::info!(frame,key,target,n=channel.total,errors=?channel.errors,abs=?channel.abs,peak=?channel.peak,
-                                    host=?channel.worst_host,vk=?channel.worst_vk,"Morfin: target bytes");
+                                    bins=?channel.rgb_bins,host=?channel.worst_host,vk=?channel.worst_vk,"Morfin: target bytes");
                             }
                         }
                         tracing::info!(frame,key,common=?stats.common_writes,errors=?stats.common_errors,peak=?stats.common_peak,"Morfin: common writes");

@@ -1,5 +1,7 @@
 //! Execute a title draw into a private attachment. No command is redirected
 //! until the result has been compared with the same host draw.
+#[path = "color_probe.rs"]
+mod color_probe;
 #[path = "material_heap.rs"]
 mod material_heap;
 
@@ -215,6 +217,7 @@ pub struct HeapAccess {
     pub invalid_sampler: bool,
 }
 pub struct DrawReport {
+    pub trials: Vec<(&'static str, ColorComparison)>,
     pub access: Option<HeapAccess>,
     /// A shader declared an image class for which only a typed slot zero exists.
     pub default_table: bool,
@@ -261,14 +264,21 @@ pub struct ChannelComparison {
     pub errors: [usize; 4],
     pub abs: [u64; 4],
     pub peak: [u8; 4],
+    /// Worst of the first three byte deltas per pixel: 0, 1, 2, 3..4, 5+.
+    /// Only interpret as RGB for an 8-bit main color target.
+    pub rgb_bins: [usize; 5],
     pub worst_host: [u8; 4],
     pub worst_vk: [u8; 4],
 }
 impl ChannelComparison {
     fn observe(&mut self, left: &[u8], right: &[u8]) {
         self.total += 1;
+        let mut max_rgb = 0;
         for i in 0..4 {
             let d = left[i].abs_diff(right[i]);
+            if i < 3 {
+                max_rgb = max_rgb.max(d);
+            }
             if d > self.peak[i] {
                 if d > *self.peak.iter().max().unwrap() {
                     self.worst_host.copy_from_slice(left);
@@ -279,6 +289,11 @@ impl ChannelComparison {
             self.errors[i] += usize::from(d > 0);
             self.abs[i] += u64::from(d);
         }
+        self.rgb_bins[match max_rgb {
+            0..=2 => max_rgb as usize,
+            3..=4 => 3,
+            _ => 4,
+        }] += 1;
     }
 }
 impl ColorComparison {
@@ -294,6 +309,15 @@ impl DrawReport {
         size: [u32; 2],
         targets: usize,
     ) -> Option<ColorComparison> {
+        Self::measure(&self.pixels, before, reference, size, targets)
+    }
+    fn measure(
+        pixels: &[u8],
+        before: &[u8],
+        reference: &[u8],
+        size: [u32; 2],
+        targets: usize,
+    ) -> Option<ColorComparison> {
         if !matches!(targets, 2 | 6) {
             return None;
         }
@@ -301,7 +325,7 @@ impl DrawReport {
         if n == 0
             || n.checked_mul(5 + 4 * targets)? != before.len()
             || reference.len() != before.len()
-            || self.pixels.len() != before.len()
+            || pixels.len() != before.len()
         {
             return None;
         }
@@ -314,7 +338,7 @@ impl DrawReport {
             let next = offset + n * stride;
             let a = &before[offset..next];
             let b = &reference[offset..next];
-            let c = &self.pixels[offset..next];
+            let c = &pixels[offset..next];
             let mut host = 0;
             let mut vk = 0;
             let mut errors = 0;
@@ -938,7 +962,16 @@ impl VkContext {
         d: DirectDraw,
         shared: Option<&crate::vk::interop::NativeImage>,
     ) -> Result<DrawReport, VkError> {
-        self.draw_prepared(d, shared, |d| {
+        self.draw_profile(d, shared, None)
+    }
+
+    pub(in crate::vk) fn draw_profile(
+        &self,
+        d: DirectDraw,
+        shared: Option<&crate::vk::interop::NativeImage>,
+        reference: Option<&[u8]>,
+    ) -> Result<DrawReport, VkError> {
+        self.draw_prepared(d, shared, reference, |d| {
             let mesh = d.mesh_depth.is_some();
             let arena = Arena::new(d)?;
             let program = self
@@ -960,6 +993,7 @@ impl VkContext {
         &self,
         mut d: DirectDraw,
         shared: Option<&crate::vk::interop::NativeImage>,
+        reference: Option<&[u8]>,
         prepare: impl FnOnce(&DirectDraw) -> Result<(Arena, crate::vk::world::DrawProgram), VkError>,
     ) -> Result<DrawReport, VkError> {
         let [width, height] = d.size;
@@ -1193,6 +1227,8 @@ impl VkContext {
             .chain(program.pixel.iter())
             .any(|p| p.literal_samplers.iter().any(|s| s.compare));
         let mut depth_inputs = Vec::new();
+        let mut samplers = Vec::new();
+        let probe = reference.is_some() && gbuffer && d.heaps.feedback && !default_table;
         if mesh && !d.textures.is_empty() {
             // d3d12x/descriptors/indexed.rs::default_literal_desc. The
             // sampler and the comparison sampler have distinct reserved slots.
@@ -1213,6 +1249,9 @@ impl VkContext {
             }
             for (i, desc) in d.heaps.samplers.iter().enumerate() {
                 res.bind_sampler(set, i as u32 + 2, desc)?;
+                if probe {
+                    samplers.push((i as u32 + 2, *res.samplers.last().unwrap(), *desc));
+                }
             }
             // Never expose uninitialized slots to dynamic indexing.
             for slot in res.samplers.len() as u32..COMPACT_SAMPLERS {
@@ -1291,6 +1330,9 @@ impl VkContext {
                     return Err(unsupported("unsupported texture filter"));
                 }
                 res.bind_sampler(set, slot, &desc)?;
+                if probe {
+                    samplers.push((slot, *res.samplers.last().unwrap(), desc));
+                }
                 *shader
                     .words
                     .get_mut(lit.word_offset)
@@ -1368,6 +1410,7 @@ impl VkContext {
         let base = 256usize;
         let out = (base + arena.bytes.len()).next_multiple_of(256);
         let upload = (out + n).next_multiple_of(256);
+        let variants = color_probe::prepare(&mut res, set, &samplers, d.render_scale)?;
         let buffer = res.staging.insert(self.create_shared_buffer(
             (if shared.is_some() {
                 out
@@ -1447,8 +1490,8 @@ impl VkContext {
         };
         // SAFETY: one-shot, private target and arena. All backing owners stay
         // alive until submission completes. No title addresses reach the device.
-        self.submit_one_shot(self.queue, |cmd| unsafe {
-            if let Some(gpu) = resident {
+        let record = |cmd, first: bool, last: bool| unsafe {
+            if first && let Some(gpu) = resident {
                 gpu.acquire(cmd, buffer.buffer, base as u64, arena.bytes.len() as u64);
             }
             let textures = |acquire| {
@@ -1503,7 +1546,9 @@ impl VkContext {
                     VK_ACCESS_2_SHADER_READ_BIT,
                 );
             }
-            textures(true);
+            if first {
+                textures(true);
+            }
             if !depth_inputs.is_empty() {
                 // Four bytes per shadow SRV in the unused part of the 256-byte
                 // header. Copy each plane with its own correct Vulkan aspect.
@@ -1645,7 +1690,9 @@ impl VkContext {
                 (dev.cmd_draw)(cmd, d.vertices, d.instances, d.first, d.first_instance);
             }
             (dev.cmd_end_rendering)(cmd);
-            textures(false);
+            if last {
+                textures(false);
+            }
             if shared.is_some() {
                 let release = VkImageMemoryBarrier2 {
                     sType: VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
@@ -1693,9 +1740,53 @@ impl VkContext {
             };
             (dev.cmd_pipeline_barrier2)(cmd, &dep);
             Ok(())
-        })?;
+        };
+        let mut trials = Vec::new();
+        // The private inputs stay on the same queue. Each completed submission
+        // restores all attachments from the original upload. The baseline is
+        // always last, with its own cleared heap feedback and original samplers.
+        if variants.is_empty() {
+            self.submit_one_shot(self.queue, |cmd| record(cmd, true, true))?;
+        }
+        let mut footprints = Vec::new();
+        for (i, variant) in variants.iter().enumerate() {
+            let last = i + 1 == variants.len();
+            variant.bind(self, set);
+            self.submit_one_shot(self.queue, |cmd| record(cmd, i == 0, last))?;
+            if !last {
+                let depth = d
+                    .mesh_depth
+                    .as_ref()
+                    .ok_or_else(|| unsupported("missing probe depth"))?;
+                let reference = reference.ok_or_else(|| unsupported("missing probe reference"))?;
+                // SAFETY: the one-shot fence retired. All writes are coherent,
+                // and the next submission has not been recorded yet.
+                let pixels = unsafe { std::slice::from_raw_parts(buffer.mapped.add(out), n) };
+                let stats = DrawReport::measure(
+                    pixels,
+                    &depth.previous,
+                    reference,
+                    d.size,
+                    color_formats.len(),
+                )
+                .ok_or_else(|| unsupported("invalid probe attachment length"))?;
+                if let Some(feedback) = &res.feedback {
+                    // SAFETY: the submission is complete. Do not carry sampler
+                    // faults or accessed resource bits into the next draw.
+                    let bits = unsafe {
+                        std::slice::from_raw_parts_mut(
+                            feedback.mapped,
+                            morfin_shader::indexed_abi::COMPACT_FEEDBACK_BYTES as usize,
+                        )
+                    };
+                    footprints.push((variant.name, stats, bits.to_vec()));
+                    bits.fill(0);
+                }
+            }
+        }
         if shared.is_some() {
             return Ok(DrawReport {
+                trials,
                 access: None,
                 default_table: false,
                 pixels: Vec::new(),
@@ -1726,6 +1817,15 @@ impl VkContext {
             // submission fence. The bitset has one trailing sampler status word.
             let len = (COMPACT_VIEW_COUNT / 32) as usize;
             let words = unsafe { std::slice::from_raw_parts(buf.mapped.cast::<u32>(), len + 1) };
+            // A changed sampling branch can touch an unbound view. Compare
+            // only replays with the baseline's full validated footprint.
+            for (name, stats, bits) in footprints {
+                // SAFETY: coherent allocation, same fence and size as above.
+                let baseline = unsafe { std::slice::from_raw_parts(buf.mapped, bits.len()) };
+                if bits == baseline {
+                    trials.push((name, stats));
+                }
+            }
             let mut stats = HeapAccess {
                 invalid_sampler: words[len] != 0,
                 ..Default::default()
@@ -1750,6 +1850,7 @@ impl VkContext {
                 .as_ref()
                 .is_some_and(|a| a.invalid_sampler || !a.missing.is_empty());
         Ok(DrawReport {
+            trials,
             access,
             default_table,
             pixels,
@@ -2086,7 +2187,7 @@ impl VkContext {
                 let mut packet = test_packet(format, code.clone());
                 packet.quad_mask = Some(mask);
                 packet.state.sample_mask = 0;
-                let result = self.draw_prepared(packet, None, |_| {
+                let result = self.draw_prepared(packet, None, None, |_| {
                     let mut arena = Arena {
                         bytes: vec![0; 4096],
                         push: [0; 64],
@@ -2339,9 +2440,28 @@ mod tests {
         assert!(a.bind_quad(sample_mask::ALL, false, false).is_ok());
     }
     #[test]
+    fn rgb_tolerances_count_pixels_not_channels_and_ignore_alpha() {
+        let mut c = ChannelComparison::default();
+        for pair in [
+            [0, 0, 0, 255],
+            [1, 1, 1, 1],
+            [0, 2, 0, 0],
+            [3, 0, 0, 0],
+            [0, 0, 4, 0],
+            [5, 2, 1, 0],
+        ] {
+            c.observe(&[0; 4], &pair);
+        }
+        assert_eq!(c.total, 6);
+        assert_eq!(c.rgb_bins, [1, 1, 1, 2, 1]);
+        assert_eq!(c.errors, [3, 3, 3, 2]);
+    }
+
+    #[test]
     fn material_requires_color_and_an_exact_match_on_every_attachment() {
         let before = vec![0; 29 * 4];
         let mut draw = DrawReport {
+            trials: vec![],
             access: None,
             default_table: false,
             pixels: before.clone(),
@@ -2391,6 +2511,7 @@ mod tests {
     #[test]
     fn depth_match_requires_visible_writes() {
         let report = DrawReport {
+            trials: vec![],
             access: None,
             default_table: false,
             pixels: vec![0, 0, 0xff, 1],

@@ -138,7 +138,7 @@ impl VkContext {
                         resident: None,
                         previous,
                     });
-                    self.draw_prepared(d, None, |_| {
+                    self.draw_prepared(d, None, None, |_| {
                         Ok((
                             Arena {
                                 bytes: vec![0; 4096],

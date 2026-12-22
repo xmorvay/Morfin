@@ -948,6 +948,14 @@ impl Presenter {
         self.ctx.draw_title(packet).map_err(|e| e.to_string())
     }
 
+    pub fn sample_color_variants(
+        &mut self,
+        packet: super::world_pipeline::DirectDraw,
+        reference: &[u8],
+    ) -> std::result::Result<super::world_pipeline::DrawReport, String> {
+        self.ctx.draw_profile(packet, None, Some(reference)).map_err(|e| e.to_string())
+    }
+
     pub fn release_scene(&mut self) {
         self.scene.get_mut().take();
     }
