@@ -13782,11 +13782,16 @@ impl State {
         // `indirect_epoch` when `writes_or_replaced` is true; compute dispatches
         // bump here. Read-only mesh draws leave `indirect_epoch` intact so
         // `PromotedStageCache`, `BundleRecordCache`, `Sent`, and CBV caches stay warm.
-        let writes_buffers = p.stages.iter().any(|s| {
+        // Mesh ExecuteIndirect already bound the stages above. Their write
+        // flags only matter here when a rectangle expansion can be invalidated.
+        let scan = needs_write_scan(kind == MESH, self.rect_indirect_cache.is_some(),
+            crate::gpu_work::enabled(crate::gpu_work::MESH));
+        if !scan {
+            crate::gpu_work::hit(crate::gpu_work::MESH);
+        } else if p.stages.iter().any(|s| {
             let t = s.translated();
             t.stores || t.replaced
-        });
-        if writes_buffers {
+        }) {
             if kind == DISPATCH {
                 list.bump_indirect_epoch();
             }
@@ -13860,6 +13865,25 @@ impl State {
             inc_drawn();
         }
         true
+    }
+}
+
+fn needs_write_scan(mesh: bool, cached_rect: bool, fast: bool) -> bool {
+    !fast || !mesh || cached_rect
+}
+
+#[test]
+fn mesh_scan_preserves_cache_invalidation_and_dispatch_epochs() {
+    for cached in [false, true] {
+        for writes in [false, true] {
+            for kind in [0, 1, 2, 10] {
+                let state = |fast| {
+                    let invalidate = needs_write_scan(kind == 10, cached, fast) && writes;
+                    (cached && !invalidate, kind == 2 && invalidate)
+                };
+                assert_eq!(state(false), state(true));
+            }
+        }
     }
 }
 
