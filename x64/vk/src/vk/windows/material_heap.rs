@@ -422,37 +422,44 @@ fn convert(d: &D3D12_SAMPLER_DESC) -> Option<(SamplerDesc, [u32; 2])> {
     }
     let border = if [u, v, w].contains(&4) {
         match d.BorderColor {
-            [0., 0., 0., 0.] => 0,
-            [0., 0., 0., 1.] => 2,
-            [1., 1., 1., 1.] => 4,
+            [0., 0., 0., 0.] | [0., 0., 0., 1.] | [1., 1., 1., 1.] => d.BorderColor,
             _ => return None,
         }
     } else {
-        0
+        [0.; 4]
     };
     let lo = d.MinLOD.clamp(0., 1000.);
     let hi = d.MaxLOD.clamp(0., 1000.);
-    let desc = SamplerDesc {
-        min_filter: filter >> 4 & 1,
-        mag_filter: filter >> 2 & 1,
-        mipmap_mode: filter & 1,
-        address_u: (u - 1) as u32,
-        address_v: (v - 1) as u32,
-        address_w: (w - 1) as u32,
-        compare_enable: compare,
-        compare_op: if compare {
-            (d.ComparisonFunc.0 - 1) as u32
+    // Restore the common sampler fields from the validated Windows view.
+    // The host has already applied the chosen render scale and secondary
+    // bias. Passing it through unchanged avoids a second LOD adjustment.
+    let filter_bits = |shift: u32| ((filter >> shift) & 1) | (u32::from(aniso) << 1);
+    let guest = crate::vk::draw_sampler::SamplerDesc {
+        min: filter_bits(4),
+        mag: filter_bits(2),
+        mip: 1 + (filter & 1),
+        z: 0,
+        mode: 0,
+        address: [u as u32, v as u32, w as u32],
+        min_lod: lo,
+        max_lod: hi,
+        bias: d.MipLODBias,
+        bias_secondary: 0.,
+        anisotropy: if aniso { d.MaxAnisotropy } else { 1 },
+        compare: if compare {
+            d.ComparisonFunc.0 as u32
         } else {
             0
         },
-        mip_lod_bias_bits: d.MipLODBias.to_bits(),
-        min_lod_bits: lo.to_bits(),
-        max_lod_bits: hi.to_bits(),
-        anisotropy_enable: aniso && d.MaxAnisotropy > 1,
-        max_anisotropy_bits: (if aniso { d.MaxAnisotropy as f32 } else { 1. }).to_bits(),
-        border_color: border,
-        ..Default::default()
+        border,
+        unnormalized: false,
+        truncate: false,
+        cube_wrap: true,
+        aniso_override: false,
+        perf_mip: None,
+        perf_z: 0,
     };
+    let desc = crate::vk::draw_sampler::to_vk_sampler_desc(&guest, guest.bias);
     let u48 = |v: f32| (v * 256.).round().min(4095.) as u32;
     let lod = sampler_lod_words(
         u48(lo),
@@ -538,6 +545,29 @@ mod tests {
         d.MipLODBias = f32::NAN;
         assert!(convert(&d).is_none());
     }
+    #[test]
+    fn shared_samplers_preserve_windows_filters_and_effective_lod() {
+        let mut raw = sampler();
+        raw.MipLODBias = -1.25;
+        raw.ComparisonFunc = D3D12_COMPARISON_FUNC_LESS;
+        raw.AddressW = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
+        raw.BorderColor = [0., 0., 0., 1.];
+        for f in [0, 1, 4, 5, 16, 17, 20, 21, 0x55] {
+            for comparison in [0, 0x80] {
+                raw.Filter = D3D12_FILTER(f | comparison);
+                let (desc, _) = convert(&raw).unwrap();
+                assert_eq!(desc.min_filter, (f >> 4 & 1) as u32);
+                assert_eq!(desc.mag_filter, (f >> 2 & 1) as u32);
+                assert_eq!(desc.mipmap_mode, (f & 1) as u32);
+                assert_eq!(desc.anisotropy_enable, f == 0x55);
+                assert_eq!(desc.compare_enable, comparison != 0);
+                assert_eq!(desc.compare_op, u32::from(comparison != 0));
+                assert_eq!(desc.border_color, 2);
+                assert_eq!(desc.mip_lod_bias_bits, (-1.25f32).to_bits());
+            }
+        }
+    }
+
     #[test]
     fn preserves_sampler_indices_and_shares_identical_states() {
         let plan = HeapPlan {
