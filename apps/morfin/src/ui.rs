@@ -10,9 +10,11 @@ use std::path::Path;
 pub const W: i32 = 840;
 pub const H: i32 = 480;
 type Color = [u8; 3];
-const WHITE: Color = [253, 250, 255];
-const PALE: Color = [220, 210, 239];
-const INK: Color = [34, 17, 60];
+const SCARLET: Color = [255, 80, 68];
+const CORAL: Color = [255, 151, 134];
+const WHITE: Color = [255, 248, 245];
+const PALE: Color = [242, 199, 192];
+const INK: Color = [53, 9, 11];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
@@ -225,7 +227,7 @@ fn coast(layout: Layout) -> Result<(Vec<u8>, Vec<u8>)> {
         let light =
             ((1. - ((x - 501.) / 340.).powi(2) - ((y - 180.) / 220.).powi(2)).max(0.)).powi(3);
         if light > 0. || stars > 0. {
-            let c = mix(read(px, 0), [248, 140, 255], light * 0.11);
+            let c = mix(read(px, 0), [255, 124, 89], light * 0.11);
             put(px, 0, mix(c, WHITE, stars));
         }
     }
@@ -405,7 +407,7 @@ impl View {
                 let shadow = (1.
                     - area.distance_at(x as f32 - shift, y - canvas.px(4)).max(0.) / (7. * scale))
                     .clamp(0., 1.);
-                let base = mix(orig, [11, 4, 33], 0.31 * shadow);
+                let base = mix(orig, [13, 5, 8], 0.31 * shadow);
                 let mut c = match surface {
                     Surface::Glass => {
                         // Sample a displaced copy of the scene near the rim, under the frosted tint.
@@ -422,22 +424,22 @@ impl View {
                             read(&self.artwork, sample),
                             0.28 * bend,
                         );
-                        let tint = mix([61, 41, 99], [28, 15, 57], v);
+                        let tint = mix([64, 27, 34], [23, 11, 17], v);
                         let material = mix(scene, tint, if large { 0.60 } else { 0.35 });
                         mix(
                             material,
-                            [227, 202, 255],
+                            [255, 198, 180],
                             0.07 + 0.1 * (1. - u) * (1. - v) + bend * 0.09,
                         )
                     }
-                    Surface::Inset => mix(orig, [6, 2, 27], 0.37),
-                    Surface::Selected => mix([244, 232, 255], [205, 178, 255], v),
+                    Surface::Inset => mix(orig, [14, 3, 6], 0.37),
+                    Surface::Selected => mix([255, 177, 160], [255, 114, 99], v),
                     Surface::Button => {
                         let glow = ((1. - (u - 0.16).abs() * 1.9).max(0.) * (1. - v)).max(0.);
                         mix(
-                            mix([227, 203, 255], [174, 133, 255], v),
-                            [255, 246, 255],
-                            glow * 0.87,
+                            mix([207, 43, 37], [146, 15, 20], v),
+                            [255, 107, 82],
+                            glow * 0.72,
                         )
                     }
                 };
@@ -448,7 +450,7 @@ impl View {
                     } else {
                         shine
                     };
-                c = mix(c, [253, 240, 255], edge);
+                c = mix(c, [255, 234, 222], edge);
                 put(&mut self.pixels, at, mix(base, c, 0.5 - d));
             }
         }
@@ -560,7 +562,7 @@ impl View {
             let old = read(&self.pixels, at);
             let blended = mix(
                 old,
-                if name == "play" { INK } else { WHITE },
+                if name == "play" { WHITE } else { CORAL },
                 px.alpha() as f32 / 255.,
             );
             put(&mut self.pixels, at, blended);
@@ -616,7 +618,7 @@ impl View {
                 .zip(self.artwork.chunks_exact(4))
                 .zip(self.blur.chunks_exact(4))
             {
-                for (k, tint) in [30u16, 6, 11].into_iter().enumerate() {
+                for (k, tint) in [10u16, 6, 23].into_iter().enumerate() {
                     dst[k] = ((u16::from(fg[k]) * 44 + u16::from(bg[k]) * 86 + tint * 126 + 128)
                         >> 8) as u8;
                 }
@@ -632,13 +634,13 @@ impl View {
         self.pixels.copy_from_slice(&self.sheet);
         let tab = self.settings.expect("settings tab");
         let top = SHEET.1;
-        self.text(178, top + 19, 26., WHITE, "Settings");
+        self.text(178, top + 19, 26., SCARLET, "Settings");
         let exit = CLOSE;
         self.panel(exit, Surface::Inset);
         self.icon("x", exit.0 + 10, exit.1 + 10, 20);
         self.tabs(tab_index(tab));
         if let Some(msg) = status {
-            self.text(313, top + 28, 13., [255, 210, 222], msg);
+            self.text(313, top + 28, 13., [255, 213, 194], msg);
         }
         if tab != Tab::General {
             if self.options.rows.is_empty() {
@@ -677,12 +679,12 @@ impl View {
             }
             return;
         }
-        self.text(180, 176, 17., PALE, "Game folder");
+        self.text(180, 176, 17., CORAL, "Game folder");
         self.panel(PICK, Surface::Inset);
         self.icon("folder", 196, 228, 22);
         self.text(235, 229, 16., WHITE, &self.short_path(folder, 375, 16.));
         self.icon("arrow", 628, 230, 18);
-        self.text(180, 306, 17., PALE, "Renderer");
+        self.text(180, 306, 17., CORAL, "Renderer");
         self.panel(Box2(178, 339, 484, 58, 16), Surface::Inset);
         for (area, renderer) in [(VK, Renderer::Vulkan), (DX, Renderer::Dx12)] {
             let active = mode == renderer;
@@ -706,7 +708,7 @@ impl View {
         }
         self.pixels.copy_from_slice(&self.artwork);
         self.anchor = Anchor::Left;
-        self.text(35, 14, 49., WHITE, "MORFIN");
+        self.text(35, 14, 49., SCARLET, "MORFIN");
         self.anchor = Anchor::Right;
         self.panel(GEAR, Surface::Glass);
         self.icon("gear", 775, 37, 24);
@@ -721,13 +723,13 @@ impl View {
         }
         self.panel(FOLDER, Surface::Glass);
         self.icon("folder", 60, 393, 24);
-        self.text(117, 382, 19., WHITE, &self.short_path(folder, 430, 19.));
+        self.text(117, 382, 19., CORAL, &self.short_path(folder, 430, 19.));
         self.text(
             118,
             410,
             15.,
             if status.is_some() {
-                [255, 190, 203]
+                [255, 178, 160]
             } else {
                 PALE
             },
@@ -743,7 +745,7 @@ impl View {
         button.1 += offset;
         self.panel(button, Surface::Button);
         self.icon("play", 669, 394 + offset, 22);
-        self.text(703, 386 + offset, 27., INK, "PLAY");
+        self.text(703, 386 + offset, 27., WHITE, "PLAY");
     }
 }
 

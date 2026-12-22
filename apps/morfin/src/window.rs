@@ -231,8 +231,8 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
         // Match the sky above the city. Older versions of Windows keep their native colors.
         for (attr, value) in [
             (DWMWA_USE_IMMERSIVE_DARK_MODE, 1u32),
-            (DWMWA_CAPTION_COLOR, 0x0020_0c12), // COLORREF, #120c20
-            (DWMWA_TEXT_COLOR, 0x00ff_f1f6),
+            (DWMWA_CAPTION_COLOR, 0x0010_090e), // COLORREF, #0e0910
+            (DWMWA_TEXT_COLOR, 0x0044_50ff),
         ] {
             let _ = DwmSetWindowAttribute(
                 win.0,
