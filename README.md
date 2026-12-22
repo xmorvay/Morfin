@@ -39,8 +39,9 @@ key_binds         = "tr-q"
 
 ## Shaders
 
-Xbox Series shaders ship as DXBC containers that carry GFX10 machine code<br>
-Morfin translates that code back into shaders your GPU can run
+Console shaders go in and PC shaders come out
+
+<p align="center"><code>Xbox GFX10</code> &nbsp; → &nbsp; <code>IR</code> &nbsp; → &nbsp; <code>your GPU</code></p>
 
 ### Unpack
 
