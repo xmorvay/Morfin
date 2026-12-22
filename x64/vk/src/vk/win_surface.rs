@@ -37,6 +37,10 @@ pub(super) struct Window {
 
 impl Window {
     pub fn new(visible: bool) -> Result<Self> {
+        Self::sized(visible, [960, 580])
+    }
+
+    fn sized(visible: bool, [width, height]: [i32; 2]) -> Result<Self> {
         // SAFETY: STATIC is a system class. This thread owns and pumps the window.
         unsafe {
             let module = GetModuleHandleW(null());
@@ -45,8 +49,8 @@ impl Window {
             let mut bounds = RECT {
                 left: 0,
                 top: 0,
-                right: 960,
-                bottom: 580,
+                right: width,
+                bottom: height,
             };
             if AdjustWindowRect(&mut bounds, style, 0) == 0 {
                 return Err(VkError::Loader(std::io::Error::last_os_error().to_string()));
@@ -457,9 +461,15 @@ pub(super) struct FrameDisplay<'a> {
     surface: FrameSurface<'a>,
 }
 impl<'a> FrameDisplay<'a> {
-    pub(super) fn new(ctx: &'a VkContext, visible: bool) -> Result<Self> {
+    pub(super) fn new(
+        ctx: &'a VkContext,
+        visible: bool,
+        [width, height]: [u32; 2],
+    ) -> Result<Self> {
         let lib = VulkanLibrary::load().map_err(VkError::Loader)?;
-        let window = Window::new(visible)?;
+        let scale = (960.0 / width as f32).min(580.0 / height as f32).min(1.0);
+        let size = [width, height].map(|v| (v as f32 * scale).round().max(1.0) as i32);
+        let window = Window::sized(visible, size)?;
         let handle = window.surface(&lib, ctx.inst.handle)?;
         let surface = FrameSurface {
             ctx,

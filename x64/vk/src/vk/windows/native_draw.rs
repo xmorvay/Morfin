@@ -177,10 +177,33 @@ pub struct DrawViewport {
 }
 /// The SRV mip range, copied into the matching shared image. The program
 /// may also read the base resource extent and view mip directly from its T#.
+#[derive(Clone)]
 pub struct SampledImage {
-    pub texture: crate::vk::interop::SceneTexture,
+    texture: std::sync::Arc<Snapshot>,
     pub extent: [u32; 2],
     pub base_mip: u32,
+}
+struct Snapshot {
+    source: crate::vk::interop::SceneTexture,
+}
+// SAFETY: an immutable snapshot exposes only the sampled view. No window,
+// ownership transition, or write is accessible through this wrapper.
+// Recording owns all references until its queue fence has completed.
+unsafe impl Sync for Snapshot {}
+impl std::ops::Deref for Snapshot {
+    type Target = crate::vk::interop::SceneTexture;
+    fn deref(&self) -> &Self::Target {
+        &self.source
+    }
+}
+impl SampledImage {
+    pub fn new(source: crate::vk::interop::SceneTexture, extent: [u32; 2], base_mip: u32) -> Self {
+        Self {
+            texture: std::sync::Arc::new(Snapshot { source }),
+            extent,
+            base_mip,
+        }
+    }
 }
 /// Initial depth belongs to this draw. Validation uses packed CPU bytes.
 /// The optional shared G-buffer receives results in a separate output bank.
@@ -1757,7 +1780,7 @@ impl VkContext {
                     VK_ACCESS_2_SHADER_READ_BIT,
                 );
             }
-            if first {
+            if first && !in_frame {
                 textures(cmd, true);
             }
             if !depth_inputs.is_empty() {
@@ -1848,13 +1871,28 @@ impl VkContext {
             if default_table || !variants.is_empty() {
                 return Err(unsupported("incomplete frame material"));
             }
+            let mut fresh = d
+                .textures
+                .iter()
+                .map(|t| &t.texture.0)
+                .filter(|t| recording.acquired.insert(t.image))
+                .peekable();
+            if fresh.peek().is_some() {
+                crate::vk::interop::Presenter::transfer_for(
+                    self,
+                    recording.cmd,
+                    fresh,
+                    true,
+                    false,
+                );
+            }
             inputs(recording.cmd, true);
             recording.draws.push(frame::Lease {
                 command,
                 res,
                 _layout: link,
                 _geometry: d.mesh_depth,
-                textures: d.textures,
+                _textures: d.textures,
                 heaps: d.heaps,
             });
             return Ok(DrawReport {

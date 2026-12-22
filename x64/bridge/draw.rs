@@ -878,6 +878,19 @@ fn snapshot(
     } else {
         streamed.as_ref()?.made()?
     };
+    // Streamed mip intervals stay read-only for this recording. The host
+    // retains the stream owner through retirement. Never cache render targets.
+    let cached = if frame::requested() && streamed.is_some() {
+        use windows::core::Interface;
+        Some((src.as_raw() as usize, view?))
+    } else {
+        None
+    };
+    if let Some(id) = cached
+        && let Some(image) = frame::find_image(list, id)
+    {
+        return Some(image);
+    }
     // SAFETY: the object or stream owner retains the resource.
     let d = unsafe { src.GetDesc() };
     let mip = view.map_or(0, |w| w[4]);
@@ -1151,11 +1164,11 @@ fn snapshot(
     if !restore.is_empty() {
         barriers::record_textures(&list.list, &restore);
     }
-    Some(SampledImage {
-        texture: material,
-        extent: [d.Width as u32, d.Height],
-        base_mip: mip,
-    })
+    let image = SampledImage::new(material, [d.Width as u32, d.Height], mip);
+    if let Some(id) = cached {
+        frame::keep_image(list, id, image.clone());
+    }
+    Some(image)
 }
 
 fn packet(
@@ -2128,13 +2141,25 @@ fn prepare_mesh(
             geometry = resident.iter().map(Interval::from_source).collect();
         }
         packet.mesh_depth.as_mut()?.resident = Some(
-            share_geometry(list, resident, leader, isolated)
-                .map_err(|error| {
-                    if error != "frame input budget" {
-                        tracing::warn!(key=k,%error,"Morfin: shared geometry unavailable");
-                    }
-                })
-                .ok()?,
+            share_geometry(
+                list,
+                resident,
+                leader,
+                isolated,
+                frame
+                    && crate::pipeline::peek_host_pipeline(s.pipeline as This).is_some_and(|p| {
+                        p.stages.iter().all(|stage| {
+                            let shader = stage.translated();
+                            !shader.stores && !shader.replaced
+                        })
+                    }),
+            )
+            .map_err(|error| {
+                if error != "frame input budget" {
+                    tracing::warn!(key=k,%error,"Morfin: shared geometry unavailable");
+                }
+            })
+            .ok()?,
         );
     }
     let mesh_read = if sources.is_empty() {
@@ -2361,6 +2386,7 @@ fn share_geometry(
     mut sources: Vec<MeshSource>,
     leader: Option<&Probe>,
     isolated: bool,
+    read_only: bool,
 ) -> Result<morfin_vk::vk::interop::MeshBuffer, String> {
     use crate::{barriers::Wait, host::transition};
     let device = &host().ok_or("missing device")?.device;
@@ -2393,7 +2419,7 @@ fn share_geometry(
         Some(member)
     });
     let gpu = if frame::requested() {
-        let gpu = frame::geometry(device, list, &mut sources)?;
+        let gpu = frame::geometry(device, list, &mut sources, read_only)?;
         if sources.is_empty() {
             return Ok(gpu);
         }

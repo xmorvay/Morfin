@@ -54,6 +54,7 @@ struct Capture {
     next_list: u64,
     pending: HashMap<Key, Arc<AtomicU64>>,
     pages: HashMap<(Key, u64), Vec<Page>>,
+    images: HashMap<Key, HashMap<TextureKey, SampledImage>>,
     ready: Vec<Item>,
 }
 static CAPTURE: OnceLock<Mutex<Capture>> = OnceLock::new();
@@ -88,6 +89,7 @@ pub(super) fn submitted(list: &HostList) {
         return;
     }
     let mut c = capture();
+    c.images.remove(&key(list));
     c.pages.retain(|(k, _), _| *k != key(list));
     if let Some(ticket) = c.pending.remove(&key(list)) {
         c.next_list += 1;
@@ -167,6 +169,7 @@ pub(crate) fn present(device: &ID3D12Device, frame: u64) {
         discarded = data.discarded,
         bytes = CHARGED.load(Relaxed),
         reused = REUSED.load(Relaxed),
+        view_hits = HITS.load(Relaxed),
         budget_misses = EXHAUSTED.load(Relaxed),
         "Morfin: Vulkan geometry capture"
     );
@@ -276,6 +279,20 @@ fn render(device: &ID3D12Device, mut items: Vec<Item>) -> Result<(), String> {
 
 // Each cache entry is pinned by the recording list. Only large, read-only
 // buffer ranges can be shared. UAVs and all per-object arguments stay private.
+type TextureKey = (usize, [u32; 10]);
+static HITS: AtomicU64 = AtomicU64::new(0);
+pub(super) fn find_image(list: &HostList, id: TextureKey) -> Option<SampledImage> {
+    let found = capture().images.get(&key(list))?.get(&id)?.clone();
+    HITS.fetch_add(1, Relaxed);
+    Some(found)
+}
+pub(super) fn keep_image(list: &HostList, id: TextureKey, value: SampledImage) {
+    capture()
+        .images
+        .entry(key(list))
+        .or_default()
+        .insert(id, value);
+}
 struct Page {
     seed: Vec<Interval>,
     storage: morfin_vk::vk::interop::FramePage,
@@ -285,16 +302,13 @@ pub(super) fn geometry(
     device: &ID3D12Device,
     list: &HostList,
     sources: &mut Vec<MeshSource>,
+    read_only: bool,
 ) -> Result<morfin_vk::vk::interop::MeshBuffer, String> {
     use morfin_vk::vk::interop::{FramePage, MeshBuffer};
     let arena = (key(list), list.indirect_epoch());
-    let eligible = |s: &MeshSource| {
-        s.len >= 1024 * 1024
-            && s.pin.as_ref().is_some_and(|p| {
-                !p.owned()
-                    && (p.host_shape().1.0 & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS.0) == 0
-            })
-    };
+    // The host advances its indirect epoch before a GPU write. Do
+    // not seed from the writing command itself (it observes old bytes).
+    let eligible = |s: &MeshSource| read_only && s.pin.is_some() && s.len >= 1024 * 1024;
     let seed: Vec<_> = sources
         .iter()
         .filter(|s| eligible(s))
@@ -332,6 +346,17 @@ pub(super) fn geometry(
     }
     let plan: Vec<_> = sources.iter().map(|s| (s.slot, s.len)).collect();
     let private = seed.is_empty();
+    static SAMPLES: AtomicU64 = AtomicU64::new(0);
+    if SAMPLES.fetch_add(1, Relaxed) < 12 {
+        tracing::info!(
+            list = list.id(),
+            epoch = list.indirect_epoch(),
+            read_only,
+            can_reuse = seed.iter().map(|s| s.length).sum::<u64>(),
+            total = plan.iter().map(|s| s.1).sum::<u64>(),
+            "Morfin: Vulkan geometry sources"
+        );
+    }
     let prefix = if private {
         4 * 1024 * 1024
     } else {

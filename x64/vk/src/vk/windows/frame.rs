@@ -74,12 +74,13 @@ pub(super) struct Lease<'a> {
     pub(super) res: Resources<'a>,
     pub(super) _layout: Linker<'a>,
     pub(super) _geometry: Option<MeshDepth>,
-    pub(super) textures: Vec<SampledImage>,
+    pub(super) _textures: Vec<SampledImage>,
     pub(super) heaps: MaterialHeaps,
 }
 pub(super) struct Recording<'a> {
     pub(super) cmd: VkCommandBuffer,
     pub(super) draws: Vec<Lease<'a>>,
+    pub(super) acquired: std::collections::HashSet<VkImage>,
 }
 
 /// The output is the first material attachment, before lighting/postprocessing.
@@ -282,17 +283,8 @@ impl<'a> Targets<'a> {
                 previous = Some((lease.res.pipe, &lease.command.push));
             }
             (ctx.dev.cmd_end_rendering)(cmd);
-            for lease in &recording.draws {
-                if !lease.textures.is_empty() {
-                    crate::vk::interop::Presenter::transfer_for(
-                        ctx,
-                        cmd,
-                        lease.textures.iter().map(|t| &t.texture.0),
-                        false,
-                        false,
-                    );
-                }
-            }
+            // These immutable snapshots retire on the Vulkan fence. No
+            // subsequent D3D12 consumer needs ownership or a return copy.
             let image = self.colors[0].0;
             cmd_transition_image(
                 ctx,
@@ -370,10 +362,11 @@ impl VkContext {
     ) -> Result<FrameReport, VkError> {
         let heap = DeviceTextureHeap::new(self);
         let targets = Targets::new(self, &heap, &draws, read)?;
-        let mut display = FrameDisplay::new(self, visible)?;
+        let mut display = FrameDisplay::new(self, visible, targets.size)?;
         let mut recording = Recording {
             cmd: Default::default(),
             draws: Vec::with_capacity(draws.len()),
+            acquired: Default::default(),
         };
         if !display.pump() {
             return Err(unsupported("closed Vulkan display"));
