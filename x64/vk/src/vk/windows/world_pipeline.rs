@@ -6,11 +6,11 @@ pub(super) mod mesh_cache;
 mod native_draw;
 use super::indexed_table;
 use super::{VkContext, VkError, context::unsupported, ffi::*, formats, world::DrawProgram};
-pub use native_draw::{
-    DirectDraw, DrawReport, FrameReport, DrawViewport, InputKind, MeshDepth, ResourceInput, SampledImage,
-    constants_and_buffers, mesh_resources, mesh_material, HeapPlan, MaterialHeaps,
-};
 use morfin_shader::spirv::ShaderStage;
+pub use native_draw::{
+    DirectDraw, DrawReport, DrawViewport, FrameReport, HeapPlan, InputKind, MaterialHeaps,
+    MeshDepth, ResourceInput, SampledImage, constants_and_buffers, mesh_material, mesh_resources,
+};
 use std::{mem::zeroed, ptr::null};
 
 /// Captured pipeline state in Vulkan units. Stencil faces use VkStencilOpState

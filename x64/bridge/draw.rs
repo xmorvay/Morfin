@@ -2135,6 +2135,20 @@ fn prepare_mesh(
             resident.append(&mut sources);
         }
     }
+    // In frame mode publishing the geometry ends preparation. Do all
+    // fallible reads first. Preserve the original order on the live path.
+    let record = |sources: &mut Vec<MeshSource>| {
+        if sources.is_empty() {
+            return Some(None);
+        }
+        MeshRead::record(list, std::mem::take(sources))
+            .map(Some)
+            .or_else(|| {
+                tracing::info!(key = k, "Morfin: mesh recording failed");
+                None
+            })
+    };
+    let mut mesh_read = if frame { record(&mut sources)? } else { None };
     let mut geometry = Vec::new();
     if !resident.is_empty() {
         if !following && handoff::batch_limit() > 1 {
@@ -2162,14 +2176,9 @@ fn prepare_mesh(
             .ok()?,
         );
     }
-    let mesh_read = if sources.is_empty() {
-        None
-    } else {
-        Some(MeshRead::record(list, sources).or_else(|| {
-            tracing::info!(key = k, "Morfin: mesh recording failed");
-            None
-        })?)
-    };
+    if !frame {
+        mesh_read = record(&mut sources)?;
+    }
     let mode = handoff::shared_mode();
     if let Some(verify) = mode
         && !following
@@ -2442,13 +2451,21 @@ fn share_geometry(
     for s in &sources {
         // SAFETY: the command list owns a reference to each source allocation.
         let desc = unsafe { s.src.GetDesc() };
-        let (offset, n) = gpu.destination(s.slot).ok_or("missing range")?;
+        let (offset, n) = gpu.destination(s.slot).ok_or_else(|| {
+            if frame::requested() {
+                frame::invalidate();
+            }
+            "missing range"
+        })?;
         if desc.Dimension != D3D12_RESOURCE_DIMENSION_BUFFER
             || s.len != u64::from(n)
             || s.offset
                 .checked_add(s.len)
                 .is_none_or(|end| end > desc.Width)
         {
+            if frame::requested() {
+                frame::invalidate();
+            }
             return Err("geometry extent".into());
         }
         destinations.push(offset);

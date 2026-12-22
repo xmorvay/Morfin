@@ -51,9 +51,10 @@ struct Capture {
     tried: u64,
     recorded: u64,
     discarded: u64,
+    building: usize,
     next_list: u64,
     pending: HashMap<Key, Arc<AtomicU64>>,
-    pages: HashMap<(Key, u64), Vec<Page>>,
+    pages: Vec<Page>,
     images: HashMap<Key, HashMap<TextureKey, SampledImage>>,
     ready: Vec<Item>,
 }
@@ -90,18 +91,26 @@ pub(super) fn submitted(list: &HostList) {
     }
     let mut c = capture();
     c.images.remove(&key(list));
-    c.pages.retain(|(k, _), _| *k != key(list));
     if let Some(ticket) = c.pending.remove(&key(list)) {
         c.next_list += 1;
         ticket.store(c.next_list, Release);
     }
 }
 pub(super) fn observe(s: &State, list: &HostList, call: Call) {
-    if DONE.load(Relaxed) || crate::frame::current() != target() {
+    if DONE.load(Relaxed) || crate::frame::current() != target() || list.compute {
         return;
     }
-    let n = {
+    struct Building;
+    impl Drop for Building {
+        fn drop(&mut self) {
+            capture().building -= 1;
+        }
+    }
+    let (n, _producer) = {
         let mut c = capture();
+        if DONE.load(Relaxed) {
+            return;
+        }
         match call {
             Call::Vertices(..) => {
                 c.direct += 1;
@@ -117,7 +126,8 @@ pub(super) fn observe(s: &State, list: &HostList, call: Call) {
                     return;
                 }
                 c.six += 1;
-                n
+                c.building += 1;
+                (n, Building)
             }
         }
     };
@@ -128,9 +138,21 @@ pub(super) fn observe(s: &State, list: &HostList, call: Call) {
         return;
     }
     capture().tried += 1;
-    let Some(p) = prepare_mesh(s, list, &k, n, None) else {
-        return;
-    };
+    // Commands emitted by prepare_mesh only read the game's inputs. Its
+    // own CopyBefore/CopyAfter barriers still advance the host write epoch.
+    // Carry the cache through exactly this interval, never over a title op.
+    let start = list.indirect_epoch();
+    let result = prepare_mesh(s, list, &k, n, None);
+    let end = list.indirect_epoch();
+    if end != start {
+        let list_key = key(list);
+        for page in &mut capture().pages {
+            for seed in &mut page.seed {
+                seed.after_read(list_key, start, end);
+            }
+        }
+    }
+    let Some(p) = result else { return };
     let (ticket, ordinal) = {
         let mut c = capture();
         c.recorded += 1;
@@ -149,7 +171,7 @@ pub(crate) fn present(device: &ID3D12Device, frame: u64) {
         return;
     }
     let mut c = capture();
-    if c.ready.len() as u64 + c.discarded != c.recorded {
+    if c.building != 0 || c.ready.len() as u64 + c.discarded != c.recorded {
         return;
     }
     if DONE.swap(true, Acquire) {
@@ -173,6 +195,10 @@ pub(crate) fn present(device: &ID3D12Device, frame: u64) {
         budget_misses = EXHAUSTED.load(Relaxed),
         "Morfin: Vulkan geometry capture"
     );
+    if data.discarded != 0 || INVALID.load(Acquire) {
+        tracing::warn!("Morfin: incomplete geometry producers, frame cancelled");
+        return;
+    }
     if data.ready.is_empty() {
         tracing::warn!("Morfin: no eligible Vulkan mesh draws");
         return;
@@ -277,8 +303,8 @@ fn render(device: &ID3D12Device, mut items: Vec<Item>) -> Result<(), String> {
     Ok(())
 }
 
-// Each cache entry is pinned by the recording list. Only large, read-only
-// buffer ranges can be shared. UAVs and all per-object arguments stay private.
+// Texture keys include the exact SRV, array range and mip window.
+// The recording list pins each stream owner until submission retires.
 type TextureKey = (usize, [u32; 10]);
 static HITS: AtomicU64 = AtomicU64::new(0);
 pub(super) fn find_image(list: &HostList, id: TextureKey) -> Option<SampledImage> {
@@ -293,11 +319,38 @@ pub(super) fn keep_image(list: &HostList, id: TextureKey, value: SampledImage) {
         .or_default()
         .insert(id, value);
 }
+// Keep a frame-local snapshot of the large geometry heaps. For sources
+// that can change during a frame, retain the host list and write epoch.
+// Shadow IDs never repeat, even if the backing COM address gets recycled.
+struct Seed {
+    span: Interval,
+    shadow: u64,
+    version: Option<(Key, u64)>,
+}
+impl Seed {
+    fn after_read(&mut self, list: Key, start: u64, end: u64) {
+        if let Some((key, epoch)) = &mut self.version
+            && *key == list
+            && *epoch >= start
+            && *epoch < end
+        {
+            *epoch = end;
+        }
+    }
+
+    fn matches(&self, b: &Self) -> bool {
+        self.shadow == b.shadow && self.version == b.version && self.span.same_bytes(&b.span)
+    }
+}
 struct Page {
-    seed: Vec<Interval>,
+    seed: Vec<Seed>,
     storage: morfin_vk::vk::interop::FramePage,
 }
 static REUSED: AtomicU64 = AtomicU64::new(0);
+static INVALID: AtomicBool = AtomicBool::new(false);
+pub(super) fn invalidate() {
+    INVALID.store(true, Release);
+}
 pub(super) fn geometry(
     device: &ID3D12Device,
     list: &HostList,
@@ -305,42 +358,58 @@ pub(super) fn geometry(
     read_only: bool,
 ) -> Result<morfin_vk::vk::interop::MeshBuffer, String> {
     use morfin_vk::vk::interop::{FramePage, MeshBuffer};
+    if list.compute {
+        return Err("geometry requires the graphics queue".into());
+    }
     let arena = (key(list), list.indirect_epoch());
-    // The host advances its indirect epoch before a GPU write. Do
-    // not seed from the writing command itself (it observes old bytes).
-    let eligible = |s: &MeshSource| read_only && s.pin.is_some() && s.len >= 1024 * 1024;
-    let seed: Vec<_> = sources
-        .iter()
-        .filter(|s| eligible(s))
-        .map(Interval::from_source)
-        .collect();
+    let mut seed = Vec::new();
+    for s in sources.iter() {
+        // SAFETY: validate all descriptors before publishing a shared page.
+        let desc = unsafe { s.src.GetDesc() };
+        if desc.Dimension != D3D12_RESOURCE_DIMENSION_BUFFER
+            || s.offset
+                .checked_add(s.len)
+                .is_none_or(|end| end > desc.Width)
+        {
+            return Err("geometry range".into());
+        }
+        if read_only
+            && s.len >= 1024 * 1024
+            && let Some(p) = &s.pin
+        {
+            let mutable = p.owned()
+                || p.fed()
+                || (p.host_shape().1.0 & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS.0) != 0;
+            seed.push(Seed {
+                span: Interval::from_source(s),
+                shadow: p.id(),
+                version: mutable.then_some(arena),
+            });
+        }
+    }
     if !seed.is_empty() {
         let mut c = capture();
-        if let Some(pages) = c.pages.get_mut(&arena) {
-            for page in pages.iter_mut() {
-                let plan: Vec<_> = sources
-                    .iter()
-                    .map(|s| {
-                        let input = Interval::from_source(s);
-                        let matched = seed
-                            .iter()
-                            .any(|i| i.slot == s.slot)
-                            .then(|| page.seed.iter().find(|i| i.same_bytes(&input)))
-                            .flatten();
-                        (s.slot, s.len, matched.map(|i| i.slot))
-                    })
-                    .collect();
-                if let Some(draw) = page.storage.next_draw(&plan) {
-                    REUSED.fetch_add(
-                        plan.iter()
-                            .filter(|p| p.2.is_some())
-                            .map(|p| p.1)
-                            .sum::<u64>(),
-                        Relaxed,
-                    );
-                    sources.retain(|s| !plan.iter().any(|p| p.0 == s.slot && p.2.is_some()));
-                    return Ok(draw);
-                }
+        for page in &mut c.pages {
+            let plan: Vec<_> = sources
+                .iter()
+                .map(|s| {
+                    let matched = seed
+                        .iter()
+                        .find(|i| i.span.slot == s.slot)
+                        .and_then(|input| page.seed.iter().find(|i| i.matches(input)));
+                    (s.slot, s.len, matched.map(|i| i.span.slot))
+                })
+                .collect();
+            if let Some(draw) = page.storage.next_draw(&plan) {
+                REUSED.fetch_add(
+                    plan.iter()
+                        .filter(|p| p.2.is_some())
+                        .map(|p| p.1)
+                        .sum::<u64>(),
+                    Relaxed,
+                );
+                sources.retain(|s| !plan.iter().any(|p| p.0 == s.slot && p.2.is_some()));
+                return Ok(draw);
             }
         }
     }
@@ -352,7 +421,12 @@ pub(super) fn geometry(
             list = list.id(),
             epoch = list.indirect_epoch(),
             read_only,
-            can_reuse = seed.iter().map(|s| s.length).sum::<u64>(),
+            immutable = seed
+                .iter()
+                .filter(|s| s.version.is_none())
+                .map(|s| s.span.length)
+                .sum::<u64>(),
+            can_reuse = seed.iter().map(|s| s.span.length).sum::<u64>(),
             total = plan.iter().map(|s| s.1).sum::<u64>(),
             "Morfin: Vulkan geometry sources"
         );
@@ -376,12 +450,39 @@ pub(super) fn geometry(
         return MeshBuffer::isolated_probe(device, &plan);
     }
     let (storage, first) = FramePage::new(device, &plan)?;
-    capture()
-        .pages
-        .entry(arena)
-        .or_default()
-        .push(Page { seed, storage });
+    capture().pages.push(Page { seed, storage });
     Ok(first)
+}
+
+#[test]
+fn morfin_frame_shared_geometry_requires_matching_allocation_and_write_epoch() {
+    let input = |shadow, version, offset| Seed {
+        span: Interval {
+            slot: 4,
+            resource: 125,
+            offset,
+            length: 1048576,
+        },
+        shadow,
+        version,
+    };
+    let a = Some(((4, 2), 10));
+    let b = Some(((4, 2), 11));
+    let pinned = input(1, a, 512);
+    assert!(pinned.matches(&input(1, a, 512)));
+    assert!(!pinned.matches(&input(2, a, 512)));
+    assert!(!pinned.matches(&input(1, a, 1024)));
+    assert!(!pinned.matches(&input(1, b, 512)));
+    assert!(!pinned.matches(&input(1, None, 512)));
+    assert!(input(1, None, 512).matches(&input(1, None, 512)));
+    let mut source = input(1, a, 512);
+    source.after_read((19, 2), 10, 14);
+    assert!(source.matches(&pinned));
+    source.after_read((4, 2), 10, 14);
+    assert!(source.matches(&input(1, Some(((4, 2), 14)), 512)));
+    // A title command changed epoch 14 to 15 before the next capture.
+    source.after_read((4, 2), 15, 19);
+    assert!(!source.matches(&input(1, Some(((4, 2), 19)), 512)));
 }
 
 #[test]
