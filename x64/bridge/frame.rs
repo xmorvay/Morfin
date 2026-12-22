@@ -53,6 +53,7 @@ struct Capture {
     discarded: u64,
     next_list: u64,
     pending: HashMap<Key, Arc<AtomicU64>>,
+    pages: HashMap<(Key, u64), Vec<Page>>,
     ready: Vec<Item>,
 }
 static CAPTURE: OnceLock<Mutex<Capture>> = OnceLock::new();
@@ -87,6 +88,7 @@ pub(super) fn submitted(list: &HostList) {
         return;
     }
     let mut c = capture();
+    c.pages.retain(|(k, _), _| *k != key(list));
     if let Some(ticket) = c.pending.remove(&key(list)) {
         c.next_list += 1;
         ticket.store(c.next_list, Release);
@@ -164,6 +166,7 @@ pub(crate) fn present(device: &ID3D12Device, frame: u64) {
         retired = data.ready.len(),
         discarded = data.discarded,
         bytes = CHARGED.load(Relaxed),
+        reused = REUSED.load(Relaxed),
         budget_misses = EXHAUSTED.load(Relaxed),
         "Morfin: Vulkan geometry capture"
     );
@@ -269,6 +272,91 @@ fn render(device: &ID3D12Device, mut items: Vec<Item>) -> Result<(), String> {
         .map(|pixels| pixels.chunks_exact(4).filter(|p| *p != [0; 4]).count());
     tracing::info!(?covered,size=?report.size,commands=report.commands,rejected=report.rejected.len(),missing_views=report.missing_views,bad_samplers=report.bad_samplers,"Morfin: Vulkan material buffer presented");
     Ok(())
+}
+
+// Each cache entry is pinned by the recording list. Only large, read-only
+// buffer ranges can be shared. UAVs and all per-object arguments stay private.
+struct Page {
+    seed: Vec<Interval>,
+    storage: morfin_vk::vk::interop::FramePage,
+}
+static REUSED: AtomicU64 = AtomicU64::new(0);
+pub(super) fn geometry(
+    device: &ID3D12Device,
+    list: &HostList,
+    sources: &mut Vec<MeshSource>,
+) -> Result<morfin_vk::vk::interop::MeshBuffer, String> {
+    use morfin_vk::vk::interop::{FramePage, MeshBuffer};
+    let arena = (key(list), list.indirect_epoch());
+    let eligible = |s: &MeshSource| {
+        s.len >= 1024 * 1024
+            && s.pin.as_ref().is_some_and(|p| {
+                !p.owned()
+                    && (p.host_shape().1.0 & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS.0) == 0
+            })
+    };
+    let seed: Vec<_> = sources
+        .iter()
+        .filter(|s| eligible(s))
+        .map(Interval::from_source)
+        .collect();
+    if !seed.is_empty() {
+        let mut c = capture();
+        if let Some(pages) = c.pages.get_mut(&arena) {
+            for page in pages.iter_mut() {
+                let plan: Vec<_> = sources
+                    .iter()
+                    .map(|s| {
+                        let input = Interval::from_source(s);
+                        let matched = seed
+                            .iter()
+                            .any(|i| i.slot == s.slot)
+                            .then(|| page.seed.iter().find(|i| i.same_bytes(&input)))
+                            .flatten();
+                        (s.slot, s.len, matched.map(|i| i.slot))
+                    })
+                    .collect();
+                if let Some(draw) = page.storage.next_draw(&plan) {
+                    REUSED.fetch_add(
+                        plan.iter()
+                            .filter(|p| p.2.is_some())
+                            .map(|p| p.1)
+                            .sum::<u64>(),
+                        Relaxed,
+                    );
+                    sources.retain(|s| !plan.iter().any(|p| p.0 == s.slot && p.2.is_some()));
+                    return Ok(draw);
+                }
+            }
+        }
+    }
+    let plan: Vec<_> = sources.iter().map(|s| (s.slot, s.len)).collect();
+    let private = seed.is_empty();
+    let prefix = if private {
+        4 * 1024 * 1024
+    } else {
+        FramePage::HEAD
+    };
+    let bytes = plan
+        .iter()
+        .try_fold(prefix, |sum, s| {
+            sum.checked_add(s.1.checked_next_multiple_of(256)?)
+        })
+        .and_then(|v| v.checked_next_multiple_of(65536))
+        .ok_or("geometry size overflow")?;
+    if !reserve(bytes) {
+        return Err("frame input budget".into());
+    }
+    if private {
+        return MeshBuffer::isolated_probe(device, &plan);
+    }
+    let (storage, first) = FramePage::new(device, &plan)?;
+    capture()
+        .pages
+        .entry(arena)
+        .or_default()
+        .push(Page { seed, storage });
+    Ok(first)
 }
 
 #[test]

@@ -2102,19 +2102,6 @@ fn prepare_mesh(
             return None;
         }
     }
-    if frame {
-        // Only live geometry incurs this charge. Missing descriptors must not
-        // consume the budget of a buffer whose copy never gets recorded.
-        let bytes = resident
-            .iter()
-            .chain(&sources)
-            .try_fold(4u64 * 1024 * 1024, |sum, s| {
-                sum.checked_add(s.len.checked_next_multiple_of(256)?)
-            })?;
-        if !frame::reserve(bytes) {
-            return None;
-        }
-    }
     audit.phase = "GPU handoff";
     // Small pinned buffers, including root SRVs and CBVs, already belong
     // to this command list. Pack them beside the large geometry instead of
@@ -2143,7 +2130,9 @@ fn prepare_mesh(
         packet.mesh_depth.as_mut()?.resident = Some(
             share_geometry(list, resident, leader, isolated)
                 .map_err(|error| {
-                    tracing::warn!(key=k,%error,"Morfin: shared geometry unavailable");
+                    if error != "frame input budget" {
+                        tracing::warn!(key=k,%error,"Morfin: shared geometry unavailable");
+                    }
                 })
                 .ok()?,
         );
@@ -2403,7 +2392,13 @@ fn share_geometry(
         );
         Some(member)
     });
-    let gpu = if let Some(view) = reuse {
+    let gpu = if frame::requested() {
+        let gpu = frame::geometry(device, list, &mut sources)?;
+        if sources.is_empty() {
+            return Ok(gpu);
+        }
+        gpu
+    } else if let Some(view) = reuse {
         if sources.is_empty() {
             return Ok(view);
         }
