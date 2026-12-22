@@ -442,11 +442,15 @@ fn single_source(parts: u32) -> String {
     format!("#define SINGLE_RECORD 1\n{}", clamp_source(parts))
 }
 
-// Dispatch and DispatchMesh carry three words. Other signatures, including
-// rectangle expansion and the diagnostics pass, keep the full group.
+// Rectangle expansion has a separate return before the budget logic.
+// Restrict it to the two known signatures and never mix it with split mode.
 fn single_kind(kind: u32, records: u32, flags: u32) -> Option<u8> {
-    if records != 1 || flags & (CHECK | RECT_EXPAND_DRAW | RECT_EXPAND_INDEXED) != 0 {
+    if records != 1 || flags & CHECK != 0 {
         return None;
+    }
+    if flags & (RECT_EXPAND_DRAW | RECT_EXPAND_INDEXED) != 0 {
+        return matches!((kind, flags & !1), (0, RECT_EXPAND_DRAW) | (1, RECT_EXPAND_INDEXED))
+            .then_some(crate::gpu_work::LIGHT);
     }
     match kind {
         10 => Some(crate::gpu_work::MESH),
@@ -1448,7 +1452,10 @@ mod tests {
     fn single_only_for_unambiguous_dispatches() {
         assert_eq!(single_kind(2, 1, IN_PARTS), Some(crate::gpu_work::COMPUTE));
         assert_eq!(single_kind(10, 1, 1), Some(crate::gpu_work::MESH));
-        for args in [(10, 0, 0), (10, 2, 0), (1, 1, 0), (2, 1, CHECK), (0, 1, RECT_EXPAND_DRAW)] {
+        assert_eq!(single_kind(0, 1, RECT_EXPAND_DRAW), Some(crate::gpu_work::LIGHT));
+        assert_eq!(single_kind(1, 1, RECT_EXPAND_INDEXED | 1), Some(crate::gpu_work::LIGHT));
+        for args in [(10, 0, 0), (10, 2, 0), (1, 1, 0), (2, 1, CHECK),
+                     (0, 1, RECT_EXPAND_INDEXED), (0, 2, RECT_EXPAND_DRAW), (1, 1, RECT_EXPAND_INDEXED | IN_PARTS)] {
             assert_eq!(single_kind(args.0, args.1, args.2), None);
         }
     }
@@ -1463,6 +1470,17 @@ mod tests {
         let device = device.unwrap();
         let group = make_for(&device)?;
         let single = make_from(&device, &single_source(SPLIT))?;
+        for kind in [0, 1] {
+            for given in [[0, 0, 0], [3, 1, 6], [120, 13, 33]] {
+                for shader in [&group, &single] {
+                    let (records, stats) = readback::<2>(&device, shader, kind, given, 42)?;
+                    assert_eq!(records[0], [given[0] * 2, given[1], given[2] * 2]);
+                    assert_eq!(records[1][0], if kind == 0 { 19 } else { 23 });
+                    assert_eq!(stats[0], 42);
+                    assert_eq!(stats[6], 0);
+                }
+            }
+        }
         for given in [[0,1,1], [1,1,1], [17,0,1], [128,2,3], [PART,1,1], [PART+1,1,1],
                       [345600,1,1], [u32::MAX;3]] {
             for spent in [0, BUDGET-128, BUDGET-1, BUDGET] {
@@ -1492,6 +1510,14 @@ mod tests {
         use windows::core::Interface;
 
         let split_bytes = N as u64 * PART_BYTES;
+        let (stride, how) = match kind {
+            0 => (16, RECT_EXPAND_DRAW),
+            1 => (20, RECT_EXPAND_INDEXED),
+            2 => (PART_BYTES as u32, split_flags("2dc364df5d3278b8")),
+            10 => (PART_BYTES as u32, 0),
+            _ => unreachable!(),
+        };
+        const SOURCE_BYTES: u64 = 20;
         // Only four tiny committed buffers. No global host, pools, or presentation.
         let buffer = |kind, bytes, state| -> windows::core::Result<ID3D12Resource> {
             let mut desc = crate::poolheap::buffer_desc(bytes);
@@ -1519,7 +1545,7 @@ mod tests {
         const BUDGET_BYTES: u64 = 10 * 4;
         let upload = buffer(
             D3D12_HEAP_TYPE_UPLOAD,
-            PART_BYTES + BUDGET_BYTES,
+            SOURCE_BYTES + BUDGET_BYTES,
             D3D12_RESOURCE_STATE_GENERIC_READ,
         )?;
         let budget = buffer(
@@ -1544,10 +1570,10 @@ mod tests {
         unsafe {
             let mut ptr = std::ptr::null_mut();
             upload.Map(0, Some(&D3D12_RANGE::default()), Some(&mut ptr))?;
-            ptr.cast::<[u32; 3]>().write_unaligned(given);
+            ptr.cast::<[u32; 5]>().write_unaligned([given[0], given[1], given[2], 19, 23]);
             let mut initial = [0u32; 10];
             initial[0] = spent;
-            ptr.cast::<u8>().add(PART_BYTES as usize).cast::<[u32; 10]>().write_unaligned(initial);
+            ptr.cast::<u8>().add(SOURCE_BYTES as usize).cast::<[u32; 10]>().write_unaligned(initial);
             upload.Unmap(0, None);
 
             let queue: ID3D12CommandQueue = device.CreateCommandQueue(&D3D12_COMMAND_QUEUE_DESC {
@@ -1558,7 +1584,7 @@ mod tests {
             let list: ID3D12GraphicsCommandList =
                 device.CreateCommandList(0, direct, &allocator, None)?;
             let fence: ID3D12Fence = device.CreateFence(0, D3D12_FENCE_FLAG_NONE)?;
-            list.CopyBufferRegion(&budget, 0, &upload, PART_BYTES, BUDGET_BYTES);
+            list.CopyBufferRegion(&budget, 0, &upload, SOURCE_BYTES, BUDGET_BYTES);
             list.ResourceBarrier(&[transition(&budget, D3D12_RESOURCE_STATE_COPY_DEST, uav)]);
             // One clamp group only. The generated indirect records are never executed.
             assert!(record_clamp_at(
@@ -1568,8 +1594,8 @@ mod tests {
                 budget.GetGPUVirtualAddress(),
                 (&upload, 0),
                 None,
-                (kind, PART_BYTES as u32, 1),
-                if kind == 2 { split_flags("2dc364df5d3278b8") } else { 0 }
+                (kind, stride, 1),
+                how
             ));
             list.ResourceBarrier(&[
                 transition(&dst, uav, D3D12_RESOURCE_STATE_COPY_SOURCE),
@@ -1592,7 +1618,11 @@ mod tests {
 
             let mut mapped = std::ptr::null_mut();
             back.Map(0, None, Some(&mut mapped))?;
-            let records = mapped.cast::<[[u32; 3]; N]>().read_unaligned();
+            let mut records = [[0; 3]; N];
+            // A packed rectangle writes just four words. Leave its padding untouched.
+            let bytes = if kind < 2 { 16 } else { split_bytes as usize };
+            assert!(bytes <= std::mem::size_of_val(&records));
+            std::ptr::copy_nonoverlapping(mapped.cast::<u8>(), records.as_mut_ptr().cast::<u8>(), bytes);
             let words = mapped
                 .cast::<u8>()
                 .add(split_bytes as usize)
@@ -1603,7 +1633,7 @@ mod tests {
             let probe = cfg!(feature = "diagnostics") && kind == 2 && given[1..] == [1, 1];
             assert_eq!(words[3], if probe { groups } else { 0 });
             assert_eq!(words[4], u32::from(probe && groups > N as u32 * PART));
-            assert_eq!(words[6], 1);
+            assert_eq!(words[6], u32::from(kind >= 2));
             Ok((records, words))
         }
     }

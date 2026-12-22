@@ -5,10 +5,11 @@ pub(crate) const MESH: u8 = 1;
 pub(crate) const COMPUTE: u8 = 2;
 pub(crate) const EMPTY: u8 = 4;
 pub(crate) const TAIL: u8 = 8;
-const ALL: u8 = MESH | COMPUTE | EMPTY | TAIL;
+pub(crate) const LIGHT: u8 = 16;
+const ALL: u8 = MESH | COMPUTE | EMPTY | TAIL | LIGHT;
 const TRIAL: u8 = 128;
 static ACTIVE: AtomicU8 = AtomicU8::new(0);
-static HITS: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
+static HITS: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
 
 pub(crate) fn configured() -> u8 {
     static MODE: OnceLock<u8> = OnceLock::new();
@@ -18,6 +19,7 @@ pub(crate) fn configured() -> u8 {
         Ok("mesh") => MESH,
         Ok("compute") => COMPUTE,
         Ok("empty") => EMPTY,
+        Ok("light") => LIGHT,
         Ok("tail") => TAIL,
         Ok("all") => ALL,
         _ => 0,
@@ -40,7 +42,7 @@ fn window(frame: u64) -> u8 {
     match frame.saturating_sub(6400) / 600 {
         1 => MESH,
         3 => COMPUTE,
-        5 => EMPTY,
+        5 => LIGHT,
         7 => TAIL,
         9 | 10 => ALL,
         _ => 0,
@@ -67,7 +69,7 @@ fn trial_restores_the_reference() {
     assert_eq!(window(7000), MESH);
     assert_eq!(window(8199), 0);
     assert_eq!(window(8200), COMPUTE);
-    assert_eq!(window(9400), EMPTY);
+    assert_eq!(window(9400), LIGHT);
     assert_eq!(window(10600), TAIL);
     assert_eq!(window(11800), ALL);
     assert_eq!(window(12400), ALL);
