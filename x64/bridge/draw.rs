@@ -880,9 +880,21 @@ fn snapshot(
     };
     // Streamed mip intervals stay read-only for this recording. The host
     // retains the stream owner through retirement. Never cache render targets.
-    let cached = if frame::requested() && streamed.is_some() {
+    let cached = if frame::requested() {
         use windows::core::Interface;
-        Some((src.as_raw() as usize, view?))
+        // The same resource and SRV may be referenced by hundreds of
+        // materials. Never reuse a renderable view or span a write epoch.
+        let writes =
+            D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET.0 | D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL.0;
+        let read_only = p.stages.iter().all(|s| {
+            let shader = s.translated();
+            !shader.stores && !shader.replaced
+        });
+        // SAFETY: source owners are pinned above and held by the list.
+        let flags = unsafe { src.GetDesc() }.Flags.0;
+        let safe = flags & writes == 0
+            && (read_only || flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS.0 == 0);
+        (streamed.is_some() || safe).then(|| (src.as_raw() as usize, view))
     } else {
         None
     };
@@ -899,6 +911,9 @@ fn snapshot(
         ?input,
         format,
         source = d.Format.0,
+        flags=d.Flags.0,
+        rest=?object.as_ref().and_then(|(_,tx)|tx.rest()),
+        layout=?object.as_ref().and_then(|(_,tx)|list.layout_of_now(tx,mip)),
         width = d.Width,
         height = d.Height,
         mips = d.MipLevels,
@@ -1031,15 +1046,41 @@ fn snapshot(
     };
     let mut prepare = Vec::new();
     let mut restore = Vec::new();
+    let mut restore_rest = None;
     if let Some((_, tx)) = &object {
         if let Some(rest) = tx.rest() {
             if rest & D3D12_RESOURCE_STATE_COPY_SOURCE.0 as u32 == 0 {
-                return None;
+                // HostList::uses performs the transition for owned SRVs.
+                let read = (D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE.0
+                    | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE.0)
+                    as u32;
+                if !frame::requested() || rest & read == 0 {
+                    return None;
+                }
+                restore_rest = Some(rest);
             }
         } else {
             for (_, mip) in subresources() {
                 let layout = list.layout_of_now(tx, mip)?;
-                if !barriers::holds(layout, barriers::ACCESS_SHADER_RESOURCE) {
+                let shader = barriers::holds(layout, barriers::ACCESS_SHADER_RESOURCE);
+                // The title can leave a resource in UAV or COPY_DEST between
+                // command lists. Follow the host's block-read path, bracket
+                // each mip and restore its exact incoming scope.
+                if !shader
+                    && !(frame::requested()
+                        && (matches!(
+                            layout,
+                            barriers::LAYOUT_UNORDERED_ACCESS
+                                | barriers::LAYOUT_COPY_DEST
+                                | 20
+                                | 26
+                                | 23
+                                | 29
+                        ) || barriers::holds(layout, barriers::ACCESS_COPY_SOURCE)))
+                {
+                    if frame::requested() {
+                        tracing::debug!(layout, format, "Morfin: incompatible texture layout");
+                    }
                     return None;
                 }
                 if !barriers::holds(layout, barriers::ACCESS_COPY_SOURCE) {
@@ -1049,8 +1090,10 @@ fn snapshot(
                         layout,
                         barriers::ACCESS_COPY_SOURCE,
                     );
-                    a.access[0] = barriers::ACCESS_SHADER_RESOURCE;
-                    b.access[1] = barriers::ACCESS_SHADER_RESOURCE;
+                    if shader {
+                        a.access[0] = barriers::ACCESS_SHADER_RESOURCE;
+                        b.access[1] = barriers::ACCESS_SHADER_RESOURCE;
+                    }
                     prepare.push(a);
                     restore.push(b);
                 }
@@ -1093,7 +1136,7 @@ fn snapshot(
     };
     let mut charge = |bytes| match heap_budget {
         Some(ref mut budget) if bytes != 0 && bytes <= **budget => {
-            if frame::requested() && !frame::reserve(bytes) {
+            if frame::requested() && !frame::reserve_image(bytes) {
                 return false;
             }
             **budget -= bytes;
@@ -1190,13 +1233,17 @@ fn snapshot(
     if !restore.is_empty() {
         barriers::record_textures(&list.list, &restore);
     }
+    if let (Some(rest), Some((pin, tx))) = (restore_rest, &object) {
+        list.uses(pin.get(), tx, rest);
+        list.flush_pending_barriers();
+    }
     let extent = [d.Width as u32, d.Height];
     let image = match material {
         Input::Image(t) => SampledImage::new(t, extent, mip),
         Input::Linear(u) => SampledImage::staged(u, extent, mip),
     };
     if let Some(id) = cached {
-        frame::keep_image(list, id, image.clone());
+        frame::keep_image(list, id, image.clone(), streamed.is_some());
     }
     Some(image)
 }
@@ -1579,6 +1626,9 @@ fn prepare_mesh(
     }
     impl Drop for Audit<'_> {
         fn drop(&mut self) {
+            if frame::requested() && !self.phase.is_empty() {
+                frame::skipped(self.phase);
+            }
             if self.on {
                 tracing::info!(
                     key = self.key,
@@ -2226,6 +2276,7 @@ fn prepare_mesh(
     let before = Planes { colors, reads };
     reservation.0 = None;
     audit.on = false;
+    audit.phase = "";
     Some(Box::new(Probe {
         packet,
         tx,

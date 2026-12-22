@@ -10,7 +10,7 @@ pub(crate) fn requested() -> bool {
     static RUN: OnceLock<bool> = OnceLock::new();
     *RUN.get_or_init(|| std::env::var("MORFIN_VK_WORLD").as_deref() == Ok("frame"))
 }
-fn target() -> u64 {
+fn start() -> u64 {
     static AT: OnceLock<u64> = OnceLock::new();
     *AT.get_or_init(|| {
         std::env::var("MORFIN_VK_FRAME")
@@ -18,6 +18,47 @@ fn target() -> u64 {
             .and_then(|s| s.parse().ok())
             .unwrap_or(3754)
     })
+}
+// An optional shader prefix selects the first matching title tick in
+// the next 120 ticks. All following draws still belong to that one tick.
+static SELECTED: AtomicU64 = AtomicU64::new(0);
+fn marker() -> Option<&'static str> {
+    static KEY: OnceLock<Option<String>> = OnceLock::new();
+    KEY.get_or_init(|| {
+        std::env::var("MORFIN_VK_FRAME_TRIGGER")
+            .ok()
+            .filter(|p| (6..=32).contains(&p.len()) && p.bytes().all(|v| v.is_ascii_hexdigit()))
+            .map(|p| p.to_ascii_lowercase())
+    })
+    .as_deref()
+}
+fn target() -> u64 {
+    if marker().is_none() {
+        return start();
+    }
+    match SELECTED.load(Acquire) {
+        0 => start().saturating_add(120),
+        n => n,
+    }
+}
+fn selected(s: &State, call: Call) -> bool {
+    let current = crate::frame::current();
+    if current < start() {
+        return false;
+    }
+    if current < target()
+        && s.targets.len() == 6
+        && matches!(call, Call::Mesh(_))
+        && SELECTED.load(Acquire) == 0
+        && let Some(prefix) = marker()
+    {
+        morfin_world::with_key(s.pipeline as This, |key| {
+            if key.starts_with(prefix) {
+                let _ = SELECTED.compare_exchange(0, current, Release, Relaxed);
+            }
+        });
+    }
+    current == target()
 }
 static CHARGED: AtomicU64 = AtomicU64::new(0);
 static EXHAUSTED: AtomicU64 = AtomicU64::new(0);
@@ -53,11 +94,14 @@ struct Capture {
     tried: u64,
     recorded: u64,
     discarded: u64,
+    failures: std::collections::BTreeMap<&'static str, u64>,
     building: usize,
+    continuing: HashSet<Key>,
+    continued: u64,
     next_list: u64,
     pending: HashMap<Key, Arc<AtomicU64>>,
     pages: Vec<Page>,
-    images: HashMap<Key, HashMap<TextureKey, SampledImage>>,
+    images: HashMap<Key, HashMap<TextureKey, CachedView>>,
     ready: Vec<Item>,
 }
 static CAPTURE: OnceLock<Mutex<Capture>> = OnceLock::new();
@@ -67,6 +111,9 @@ fn capture() -> std::sync::MutexGuard<'static, Capture> {
         .get_or_init(Default::default)
         .lock()
         .unwrap_or_else(|e| e.into_inner())
+}
+pub(super) fn skipped(phase: &'static str) {
+    *capture().failures.entry(phase).or_default() += 1;
 }
 struct Item {
     order: (u64, u64),
@@ -93,6 +140,7 @@ pub(super) fn submitted(list: &HostList) {
     }
     let mut c = capture();
     feed::submitted(list);
+    c.continuing.remove(&key(list));
     c.images.remove(&key(list));
     if let Some(ticket) = c.pending.remove(&key(list)) {
         c.next_list += 1;
@@ -100,7 +148,11 @@ pub(super) fn submitted(list: &HostList) {
     }
 }
 pub(super) fn observe(s: &State, list: &HostList, call: Call) {
-    if DONE.load(Relaxed) || crate::frame::current() != target() || list.compute {
+    if DONE.load(Relaxed) || list.compute {
+        return;
+    }
+    let in_tick = selected(s, call);
+    if !in_tick && (CAPTURE.get().is_none() || crate::frame::current() <= target()) {
         return;
     }
     struct Building;
@@ -112,6 +164,11 @@ pub(super) fn observe(s: &State, list: &HostList, call: Call) {
     let (n, _producer) = {
         let mut c = capture();
         if DONE.load(Relaxed) {
+            return;
+        }
+        // A worker may still be recording the selected list when the title
+        // clock advances. A reset changes its ID, even at the same address.
+        if !in_tick && !c.continuing.contains(&key(list)) {
             return;
         }
         match call {
@@ -127,6 +184,11 @@ pub(super) fn observe(s: &State, list: &HostList, call: Call) {
                 c.mesh += 1;
                 if s.targets.len() != 6 {
                     return;
+                }
+                if in_tick {
+                    c.continuing.insert(key(list));
+                } else {
+                    c.continued += 1;
                 }
                 c.six += 1;
                 c.building += 1;
@@ -149,7 +211,15 @@ pub(super) fn observe(s: &State, list: &HostList, call: Call) {
     let end = list.indirect_epoch();
     if end != start {
         let list_key = key(list);
-        for page in &mut capture().pages {
+        let mut c = capture();
+        if let Some(views) = c.images.get_mut(&list_key) {
+            for entry in views.values_mut() {
+                if entry.version.is_some_and(|v| v >= start && v < end) {
+                    entry.version = Some(end);
+                }
+            }
+        }
+        for page in &mut c.pages {
             for seed in &mut page.seed {
                 seed.after_read(list_key, start, end);
             }
@@ -187,16 +257,20 @@ pub(crate) fn present(device: &ID3D12Device, frame: u64) {
         frame = target(),
         mesh = data.mesh,
         six = data.six,
+        continued = data.continued,
         indexed = data.indexed,
         direct = data.direct,
         tried = data.tried,
         recorded = data.recorded,
         retired = data.ready.len(),
         discarded = data.discarded,
+        skipped = ?data.failures,
         bytes = CHARGED.load(Relaxed),
         reused = REUSED.load(Relaxed),
         subview_bytes = SUBVIEWS.load(Relaxed),
         view_hits = HITS.load(Relaxed),
+        local_hits = LOCAL_HITS.load(Relaxed),
+        refused_images=REFUSED.load(Relaxed),
         budget_misses = EXHAUSTED.load(Relaxed),
         "Morfin: Vulkan geometry capture"
     );
@@ -360,19 +434,41 @@ fn morfin_frame_coverage_checks_extent_and_counts_alpha() {
 
 // Texture keys include the exact SRV, array range and mip window.
 // The recording list pins each stream owner until submission retires.
-type TextureKey = (usize, [u32; 10]);
+type TextureKey = (usize, Option<[u32; 10]>);
+struct CachedView {
+    version: Option<u64>,
+    image: SampledImage,
+}
+static REFUSED: AtomicU64 = AtomicU64::new(0);
+static LOCAL_HITS: AtomicU64 = AtomicU64::new(0);
+pub(super) fn reserve_image(size: u64) -> bool {
+    if reserve(size) {
+        return true;
+    }
+    REFUSED.fetch_add(1, Relaxed);
+    false
+}
 static HITS: AtomicU64 = AtomicU64::new(0);
 pub(super) fn find_image(list: &HostList, id: TextureKey) -> Option<SampledImage> {
-    let found = capture().images.get(&key(list))?.get(&id)?.clone();
+    let c = capture();
+    let found = c.images.get(&key(list))?.get(&id)?;
+    if found.version.is_some_and(|v| v != list.indirect_epoch()) {
+        return None;
+    }
+    if found.version.is_some() {
+        LOCAL_HITS.fetch_add(1, Relaxed);
+    }
     HITS.fetch_add(1, Relaxed);
-    Some(found)
+    Some(found.image.clone())
 }
-pub(super) fn keep_image(list: &HostList, id: TextureKey, value: SampledImage) {
-    capture()
-        .images
-        .entry(key(list))
-        .or_default()
-        .insert(id, value);
+pub(super) fn keep_image(list: &HostList, id: TextureKey, value: SampledImage, streamed: bool) {
+    capture().images.entry(key(list)).or_default().insert(
+        id,
+        CachedView {
+            version: (!streamed).then(|| list.indirect_epoch()),
+            image: value,
+        },
+    );
 }
 // Keep a frame-local snapshot of the large geometry heaps. For sources
 // that can change during a frame, retain the host list and write epoch.
