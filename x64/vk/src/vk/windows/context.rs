@@ -618,6 +618,20 @@ impl VkContext {
         memory_props: VkFlags,
         bda: bool,
     ) -> Result<VkBufferAlloc> {
+        self.shared_buffer_preferring(size, usage, memory_props, bda, 0)
+    }
+
+    // A coherent mapping can be write-combined. CPU reads of a feedback
+    // bitset or a whole attachment then serialize on the device. Prefer a
+    // cached mapping for those buffers, preserving the required flags.
+    pub(super) fn shared_buffer_preferring(
+        &self,
+        size: u64,
+        usage: VkFlags,
+        memory_props: VkFlags,
+        bda: bool,
+        preferred: VkFlags,
+    ) -> Result<VkBufferAlloc> {
         let full_usage = if bda {
             usage | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT
         } else {
@@ -639,7 +653,8 @@ impl VkContext {
         let mut reqs = VkMemoryRequirements::default();
         unsafe { (self.dev.get_buffer_memory_requirements)(self.device, buffer, &mut reqs) };
 
-        let Some(mem_type) = self.find_memory_type(reqs.memoryTypeBits, memory_props, 0) else {
+        let Some(mem_type) = self.find_memory_type(reqs.memoryTypeBits, memory_props, preferred)
+        else {
             unsafe { (self.dev.destroy_buffer)(self.device, buffer, std::ptr::null()) };
             return Err(VkError::Unsupported(format!(
                 "no Vulkan memory type matching bits={:#x} props={:#x}",

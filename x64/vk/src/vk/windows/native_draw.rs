@@ -1256,11 +1256,12 @@ impl VkContext {
                 return Err(unsupported("graphics feedback atomics"));
             }
             let bytes = morfin_shader::indexed_abi::COMPACT_FEEDBACK_BYTES;
-            let feedback = res.feedback.insert(self.create_shared_buffer(
+            let feedback = res.feedback.insert(self.shared_buffer_preferring(
                 u64::from(bytes),
                 VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
                 VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
                 true,
+                VK_MEMORY_PROPERTY_HOST_CACHED_BIT,
             )?);
             if feedback.mapped.is_null()
                 || feedback.device_address == 0
@@ -1561,7 +1562,7 @@ impl VkContext {
         let base = 256usize;
         let out = (base + arena.bytes.len()).next_multiple_of(256);
         let upload = (out + n).next_multiple_of(256);
-        let buffer = res.staging.insert(self.create_shared_buffer(
+        let buffer = res.staging.insert(self.shared_buffer_preferring(
             (if shared.is_some() || skip_readback {
                 out
             } else if mesh && planes.is_none() {
@@ -1575,6 +1576,11 @@ impl VkContext {
                 | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
             true,
+            if shared.is_some() || skip_readback {
+                0
+            } else {
+                VK_MEMORY_PROPERTY_HOST_CACHED_BIT
+            },
         )?);
         if buffer.mapped.is_null() || buffer.device_address == 0 {
             return Err(unsupported("native draw upload"));
