@@ -4171,7 +4171,11 @@ void comp_main()
                 _35772 = _17428;
                 _35773 = _17429;
                 _35774 = _17430;
+#if MORFIN_WAVE_SHADOWS
+                _35775 = uint(((WaveActiveAnyTrue(!(asfloat(WaveReadLaneFirst(_17429)) == asfloat(_17429)))) ? 0u : 1u) != 0u);
+#else
                 _35775 = uint(((countbits(WaveActiveBallot(!(asfloat(WaveReadLaneAt(_17429, firstbitlow(WaveActiveBallot(true).x))) == asfloat(_17429))).x) != 0u) ? 0u : 1u) != 0u);
+#endif
                 _35776 = _17431;
                 _35777 = _17432;
                 _35778 = _17433;
@@ -8224,22 +8228,38 @@ void comp_main()
                     _33232 = asuint(_32614);
                 }
                 uint _33258;
+#if MORFIN_WAVE_SHADOWS
+                if (WaveActiveAnyTrue(!(WaveReadLaneFirst(_33228) == _33228)))
+#else
                 if (countbits(WaveActiveBallot(!(WaveReadLaneAt(_33228, firstbitlow(WaveActiveBallot(true).x)) == _33228)).x) != 0u)
+#endif
                 {
                     _33258 = 0u;
                 }
                 else
                 {
+#if MORFIN_WAVE_SHADOWS
+                    _33258 = ((_33229 == _33228) && (((WaveActiveAnyTrue(!(WaveReadLaneFirst(_33229) == _33229))) ? 0u : 1u) != 0u)) ? 4294967295u : 0u;
+#else
                     _33258 = ((_33229 == _33228) && (((countbits(WaveActiveBallot(!(WaveReadLaneAt(_33229, firstbitlow(WaveActiveBallot(true).x)) == _33229)).x) != 0u) ? 0u : 1u) != 0u)) ? 4294967295u : 0u;
+#endif
                 }
                 uint _33284;
+#if MORFIN_WAVE_SHADOWS
+                if (WaveActiveAnyTrue(!(WaveReadLaneFirst(_33231) == _33231)))
+#else
                 if (countbits(WaveActiveBallot(!(WaveReadLaneAt(_33231, firstbitlow(WaveActiveBallot(true).x)) == _33231)).x) != 0u)
+#endif
                 {
                     _33284 = 0u;
                 }
                 else
                 {
+#if MORFIN_WAVE_SHADOWS
+                    _33284 = ((_33227 == _33231) && (((WaveActiveAnyTrue(!(WaveReadLaneFirst(_33227) == _33227))) ? 0u : 1u) != 0u)) ? 4294967295u : 0u;
+#else
                     _33284 = ((_33227 == _33231) && (((countbits(WaveActiveBallot(!(WaveReadLaneAt(_33227, firstbitlow(WaveActiveBallot(true).x)) == _33227)).x) != 0u) ? 0u : 1u) != 0u)) ? 4294967295u : 0u;
+#endif
                 }
                 uint _33291 = WaveActiveMin((_33231 < _33227) ? _33231 : _33227);
                 float _33293 = WaveActiveSum(asfloat(_33232));

@@ -1681,7 +1681,11 @@ void comp_main()
             uint _6462;
             uint _6463;
             uint _6464;
+#if MORFIN_WAVE_SHADOWS
+            if (WaveActiveAnyTrue(!_1917))
+#else
             if (countbits(WaveActiveBallot(!_1917).x) != 0u)
+#endif
             {
                 uint _1925 = _233 + 496u;
                 uint _1932 = min(asuint(asfloat(_47.Load<uint>((_133 >> 2u) * 4 + 0))), 999999u);
@@ -1920,14 +1924,22 @@ void comp_main()
     float _5286 = _5285 + 0.5f;
     uint _5290 = uint(_5286);
     uint _5309;
+#if MORFIN_WAVE_SHADOWS
+    if (WaveActiveAnyTrue(!(WaveReadLaneFirst(_5290) == _5290)))
+#else
     if (countbits(WaveActiveBallot(!(WaveReadLaneAt(_5290, firstbitlow(WaveActiveBallot(true).x)) == _5290)).x) != 0u)
+#endif
     {
         _5309 = 0u;
     }
     else
     {
         uint _6461;
+#if MORFIN_WAVE_SHADOWS
+        if (WaveActiveAnyTrue(!(asfloat(WaveReadLaneFirst(_5277)) == _5276)))
+#else
         if (countbits(WaveActiveBallot(!(asfloat(WaveReadLaneAt(_5277, firstbitlow(WaveActiveBallot(true).x))) == _5276)).x) != 0u)
+#endif
         {
             _6461 = 0u;
         }
