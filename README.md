@@ -24,19 +24,60 @@ You need your own copy of game build `1.0.2.1`. <kbd>Esc</kbd> opens settings in
 
 ## Usage
 
-<img src="ast/cli.svg" width="720" alt="Morfin command line options: game folder, --dx12, --vulkan, --vk-frame, --check, --check-compose">
+```asm
+Morfin.exe  <folder>                  ; open the game directly
+Morfin.exe  --dx12                    ; Direct3D 12 (default)
+Morfin.exe  --vulkan                  ; Vulkan composition, D3D12 scene
+Morfin.exe  --vk-frame 4030 <folder>  ; preview one frame in Vulkan
+Morfin.exe  --check                   ; check the GPU
+Morfin.exe  --check-compose           ; verify D3D12 and Vulkan sharing
+```
 
 ## Config
 
 Place `config.toml` next to `Morfin.exe`. Start from the [example](config/config.example.toml).
 
-<img src="ast/config.svg" width="720" alt="Example config.toml with display and input settings">
+```toml
+[display]
+console_profile   = "series-s"     # "series-s" or "series-x"
+resolution        = "2560x1440"    # DirectX 12 output
+tree_lod_distance = 1.25           # 1 to 10, steps of 0.25
+colour_filter     = true           # natural light in SDR
+
+[input]
+key_binds         = "tr-q"         # "tr-q" or "built-in"
+```
+
+## Internals
+
+Renderer selection in [main.rs](apps/morfin/src/main.rs)
+
+```rust
+fn flag(s: &str) -> Option<Renderer> {
+    match s {
+        "--vulkan" => Some(Renderer::Vulkan),
+        "--dx12" => Some(Renderer::Dx12),
+        _ => None,
+    }
+}
+```
+
+SDR grading in [grade.hlsl](x64/host/crates/larp-gpu/src/planes/grade.hlsl)
+
+```hlsl
+float high = max(c.r, max(c.g, c.b));
+float low = min(c.r, min(c.g, c.b));
+float chroma = (high - low) / max(high, 1e-6);
+float factor = SATURATION * (1.0 + VIBRANCE * (1.0 - chroma));
+float y = dot(c, luma);
+c = saturate(y + (c - y) * factor);
+```
 
 ## Compile
 
 Requires rustup, Visual Studio C++ Build Tools and a Windows SDK with `dxc.exe`.
 
-```text
+```powershell
 git clone https://github.com/xmorvay/Morfin.git
 cd Morfin
 cargo xtask build
