@@ -779,8 +779,9 @@ impl VkContext {
         }
 
         if result.is_ok() {
-            // Keep the pool alive until this submission has completed.
-            let _queue = SUBMIT.lock().unwrap_or_else(|e| e.into_inner());
+            // Only the queue submission needs external serialization. Wait
+            // on this command buffer's own fence without blocking the thread
+            // submitting the next composition pass or draining unrelated work.
             unsafe {
                 let command = VkCommandBufferSubmitInfo {
                     sType: VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO,
@@ -793,11 +794,36 @@ impl VkContext {
                     pCommandBufferInfos: &command,
                     ..std::mem::zeroed()
                 };
+                let create = VkFenceCreateInfo {
+                    sType: VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
+                    ..std::mem::zeroed()
+                };
+                let mut done = VK_NULL_HANDLE;
                 result = VkError::check(
-                    "vkQueueSubmit2",
-                    (self.dev.queue_submit2)(queue, 1, &info, 0),
-                )
-                .and_then(|_| VkError::check("vkQueueWaitIdle", (self.dev.queue_wait_idle)(queue)));
+                    "vkCreateFence(one shot)",
+                    (self.dev.create_fence)(self.device, &create, null(), &mut done),
+                );
+                if result.is_ok() {
+                    {
+                        let _queue = SUBMIT.lock().unwrap_or_else(|e| e.into_inner());
+                        result = VkError::check(
+                            "vkQueueSubmit2",
+                            (self.dev.queue_submit2)(queue, 1, &info, done),
+                        );
+                    }
+                    if result.is_ok() {
+                        result = VkError::check(
+                            "vkWaitForFences(one shot)",
+                            (self.dev.wait_for_fences)(self.device, 1, &done, 1, u64::MAX),
+                        );
+                        if result.is_err() {
+                            // Keep resources alive through a failed host wait.
+                            let _queue = SUBMIT.lock().unwrap_or_else(|e| e.into_inner());
+                            (self.dev.queue_wait_idle)(queue);
+                        }
+                    }
+                    (self.dev.destroy_fence)(self.device, done, null());
+                }
             }
         }
         unsafe { (self.dev.destroy_command_pool)(self.device, pool, null()) };

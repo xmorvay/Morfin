@@ -1643,7 +1643,7 @@ impl VkContext {
         };
         // SAFETY: one-shot, private target and arena. All backing owners stay
         // alive until submission completes. No title addresses reach the device.
-        let textures = |cmd, acquire| unsafe {
+        let textures = |cmd, acquire| {
             if !d.textures.is_empty() {
                 crate::vk::interop::Presenter::transfer_for(
                     self,
