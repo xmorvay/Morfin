@@ -9,7 +9,7 @@ use morfin_vk::vk::{
     },
 };
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     sync::{
         Arc, Mutex, OnceLock, Weak,
         atomic::{
@@ -91,6 +91,37 @@ pub(super) struct Probe {
     name: String,
 }
 
+// Remember only numeric slot hints between probes. Every descriptor and
+// resource has to be resolved and pinned again on the current command list.
+type ViewHistory = HashMap<String, Vec<u32>>;
+fn view_history() -> &'static Mutex<ViewHistory> {
+    static HISTORY: OnceLock<Mutex<ViewHistory>> = OnceLock::new();
+    HISTORY.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+// Bounded isolated comparisons per selected PSO. Keep the normal sampler
+// unchanged when no explicit selection is present.
+fn live_materials() -> Option<&'static HashSet<String>> {
+    static KEYS: OnceLock<Option<HashSet<String>>> = OnceLock::new();
+    KEYS.get_or_init(|| {
+        let raw = std::env::var("MORFIN_LIVE_MATERIALS").ok()?;
+        let keys: HashSet<_> = raw
+            .split(',')
+            .map(|s| s.trim().to_ascii_lowercase())
+            .collect();
+        if keys.len() > 16
+            || keys
+                .iter()
+                .any(|k| k.len() != 32 || !k.bytes().all(|b| b.is_ascii_hexdigit()))
+        {
+            tracing::warn!("Morfin: invalid live material selection");
+            return Some(HashSet::new());
+        }
+        tracing::info!(count = keys.len(), "Morfin: selected live materials");
+        Some(keys)
+    })
+    .as_ref()
+}
 pub(super) fn before_draw(s: &State, list: &HostList, call: Call) -> Option<Box<Probe>> {
     static TRACE: OnceLock<bool> = OnceLock::new();
     let trace = *TRACE.get_or_init(|| std::env::var("MORFIN_DRAW_TRACE").as_deref() == Ok("1"));
@@ -126,14 +157,59 @@ pub(super) fn before_draw(s: &State, list: &HostList, call: Call) -> Option<Box<
     let this = s.pipeline as This;
     let mut probe = None;
     morfin_world::with_key(this, |k| {
+        let selected = live_materials();
+        if selected.is_some_and(|keys| !matches!(call, Call::Mesh(_)) || !keys.contains(k)) {
+            return;
+        }
         let mut seen = SEEN
             .get_or_init(Default::default)
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        if seen.contains(k) || seen.len() >= 4096 {
+        if selected.is_none() && (seen.contains(k) || seen.len() >= 4096) {
             return;
         }
-        seen.insert(k.to_owned());
+        if selected.is_some() {
+            static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            let frame = crate::frame::current();
+            if frame < NEXT.load(Acquire) {
+                return;
+            }
+            #[derive(Default)]
+            struct SampleState {
+                next: u64,
+                count: u8,
+                skip: u8,
+            }
+            static SAMPLES: OnceLock<Mutex<HashMap<String, SampleState>>> = OnceLock::new();
+            let mut samples = SAMPLES
+                .get_or_init(Default::default)
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if !samples.contains_key(k) {
+                samples.insert(k.to_owned(), SampleState::default());
+            }
+            let sample = samples.get_mut(k).unwrap();
+            if sample.count >= 4 || frame < sample.next {
+                return;
+            }
+            // Rotate through repeated commands: the first meshlet of a PSO
+            // can remain occluded forever. Sparse keys wait a few frames.
+            if sample.skip > 0 {
+                sample.skip -= 1;
+                return;
+            }
+            sample.count += 1;
+            sample.skip = match sample.count {
+                2 => 1,
+                3 => 3,
+                _ => 0,
+            };
+            sample.next = frame.saturating_add(255);
+            NEXT.store(frame.saturating_add(34), Release);
+        }
+        if selected.is_none() {
+            seen.insert(k.to_owned());
+        }
         drop(seen);
         if trace && let Some(info) = morfin_world::describe(this) {
             let viewport = s.viewports.first().map(|v| (v.Width, v.Height));
@@ -337,6 +413,30 @@ pub(crate) fn present(stage: &mut Presenter) {
         let pixel_stage = !packet.pixel.is_empty();
         match stage.draw_title(packet) {
             Ok(out) => {
+                if let Some(access) = &out.access {
+                    let mut hints = view_history().lock().unwrap_or_else(|e| e.into_inner());
+                    let last = hints.entry(key.clone()).or_default();
+                    last.retain(|id| access.views.binary_search(id).is_ok());
+                    for &id in &access.missing {
+                        if last.len() >= 16 {
+                            break;
+                        }
+                        if !last.contains(&id) {
+                            last.push(id);
+                        }
+                    }
+                    tracing::info!(
+                        frame,
+                        key,
+                        read = access.views.len(),
+                        missing = access.missing.len(),
+                        explicit_nulls=access.explicit_nulls,
+                        unavailable = ?&access.missing[..access.missing.len().min(16)],
+                        sampler_fault = access.invalid_sampler,
+                        prefetch = last.len(),
+                        "Morfin: shader heap feedback"
+                    );
+                }
                 if targets > 0 {
                     let Some(stats) = out.compare_color(&input, &reference, [w, h], targets) else {
                         tracing::warn!(frame, key, "Morfin: mesh plane size mismatch");
@@ -347,6 +447,9 @@ pub(crate) fn present(stage: &mut Presenter) {
                     let changed = stats.changed;
                     let differences = stats.differences;
                     let peak_byte_delta = stats.peak_byte_delta;
+                    if live_materials().is_some() {
+                        tracing::info!(frame,key,common=?stats.common_writes,errors=?stats.common_errors,peak=?stats.common_peak,"Morfin: common writes");
+                    }
                     tracing::info!(
                         frame,
                         key,
@@ -510,6 +613,7 @@ fn snapshot(
     list: &HostList,
     input: &ResourceInput,
     view: &View,
+    heap_budget: Option<&mut u64>,
 ) -> Option<SampledImage> {
     use crate::host::transition;
     let p = crate::pipeline::peek_host_pipeline(s.pipeline as This)?;
@@ -574,9 +678,17 @@ fn snapshot(
         "Morfin: native image input"
     );
     let layers = u32::from(d.DepthOrArraySize);
-    if d.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D
+    let one_d = d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE1D;
+    if (one_d && (layers != 1 || d.Height != 1))
+        || (!one_d && d.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D)
         || !(1..=64).contains(&layers)
-        || (layers > 1 && (view.is_none() || d.Width > 256 || d.Height > 256))
+        || (layers > 1
+            && (view.is_none()
+                || !morfin_vk::vk::interop::shared_array_supported(
+                    d.Width.try_into().ok()?,
+                    d.Height,
+                    format,
+                )))
         || d.SampleDesc.Count != 1
         || !(1..=2048).contains(&d.Width)
         || !(1..=2048).contains(&d.Height)
@@ -634,8 +746,13 @@ fn snapshot(
                     | (90, 87 | 91)
             ))
         || view.is_some_and(|w| {
-            w[1] != (if layers > 1 { 5 } else { 4 })
-                || mip >= u32::from(d.MipLevels)
+            w[1] != (if one_d {
+                2
+            } else if layers > 1 {
+                5
+            } else {
+                4
+            }) || mip >= u32::from(d.MipLevels)
                 || mip > 14
                 || w[6] != 0
                 || (layers == 1 && w[7] != 0)
@@ -707,7 +824,33 @@ fn snapshot(
         return None;
     }
     let device = &host()?.device;
-    let material = if layers == 1 {
+    // Charge the adapter's allocation size, including alignment, for the
+    // copied mip range. A rejected view leaves its sparse descriptor null.
+    if let Some(budget) = heap_budget {
+        let requested = D3D12_RESOURCE_DESC {
+            Dimension: d.Dimension,
+            Width: u64::from(shape.width),
+            Height: shape.height,
+            DepthOrArraySize: layers as u16,
+            MipLevels: levels as u16,
+            Format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT(format as i32),
+            SampleDesc: d.SampleDesc,
+            ..Default::default()
+        };
+        // SAFETY: same shape, flags and mip range as SceneTexture below.
+        let charge = unsafe {
+            device
+                .GetResourceAllocationInfo(0, &[requested])
+                .SizeInBytes
+        };
+        if charge == 0 || charge > *budget {
+            return None;
+        }
+        *budget -= charge;
+    }
+    let material = if one_d {
+        SceneTexture::sampled_1d(device, shape, levels)
+    } else if layers == 1 {
         SceneTexture::sampled(device, shape, levels)
     } else {
         SceneTexture::sampled_array(device, shape, levels, layers)
@@ -726,7 +869,7 @@ fn snapshot(
     if !prepare.is_empty() {
         barriers::record_textures(&list.list, &prepare);
     }
-    // SAFETY: the validated view is 2D, with complete layers and one sample. Its
+    // SAFETY: the validated view is 1D or 2D, with complete layers and one sample. Its
     // first mip becomes level zero and every following level halves in lockstep.
     unsafe {
         let dst = material.resource();
@@ -775,6 +918,7 @@ fn packet(
     capture: Option<&HostList>,
 ) -> Option<(DirectDraw, Arc<resource::HostTexture>)> {
     let mut packet = morfin_world::direct(s.pipeline as This)?;
+    packet.quad_mask = s.quad_mask;
     let inputs = constants_and_buffers(&packet.vertex, &packet.pixel).ok()?;
     if inputs.len() > 4
         || !matches!(
@@ -823,7 +967,9 @@ fn packet(
         };
         let view = crate::descriptor::view(addr.checked_add(input.offset as u64 * 4)?)?;
         if input.kind == InputKind::Texture {
-            packet.textures.push(snapshot(s, capture?, &input, &view)?);
+            packet
+                .textures
+                .push(snapshot(s, capture?, &input, &view, None)?);
             packet.inputs.push((input, 0, Vec::new()));
             continue;
         }
@@ -1111,7 +1257,7 @@ fn color_targets(
     Some(result)
 }
 fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe>> {
-    use morfin_vk::vk::world_pipeline::mesh_resources;
+    use morfin_vk::vk::world_pipeline::{LIVE_SLOTS, mesh_material};
     use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
     static TOTAL: AtomicUsize = AtomicUsize::new(0);
     static LARGE: AtomicUsize = AtomicUsize::new(0);
@@ -1164,6 +1310,7 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
     }
     audit.phase = "pipeline";
     let mut packet = morfin_world::mesh(s.pipeline as This, n)?;
+    packet.quad_mask = s.quad_mask;
     audit.phase = "viewport or depth";
     let [v] = s.viewports.as_slice() else {
         return None;
@@ -1222,7 +1369,7 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
         face[6] = s.stencil.unwrap_or(0) & 255;
     }
     audit.phase = "shader resources";
-    let inputs = mesh_resources(&packet.vertex, &packet.pixel)
+    let (inputs, plan) = mesh_material(&packet.vertex, &packet.pixel)
         .map_err(|error| {
             if audit.on {
                 tracing::info!(key=k,%error,"Morfin: mesh resource requirements")
@@ -1235,10 +1382,15 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
     if inputs.len() > 32 {
         return None;
     }
+    packet.heaps.feedback = color
+        && live_materials().is_some()
+        && plan.resource_word.is_some()
+        && std::env::var("MORFIN_HEAP_FEEDBACK").as_deref() == Ok("1");
     let mut total = 0;
     let mut sources = Vec::new();
     let mut resident = Vec::new();
     let mut images = Vec::new();
+    let mut indirect = Vec::new();
     static VRAM: OnceLock<bool> = OnceLock::new();
     let large = *VRAM.get_or_init(|| std::env::var("MORFIN_MESH_VRAM").as_deref() == Ok("1"));
     let mut total_gpu = 0u64;
@@ -1262,8 +1414,17 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
                 let view = crate::descriptor::view(address.checked_add(input.offset as u64 * 4)?)?;
                 match (&view, kind) {
                     (_, InputKind::Texture) => {
-                        if images.len() >= 4 {
+                        if images.len() + 1 >= LIVE_SLOTS as usize {
                             return None;
+                        }
+                        if plan.resource_word.is_some() && s.heaps[0] != 0 {
+                            let heap = crate::descriptor::heap(s.heaps[0] as This);
+                            let handle = address.checked_add(input.offset as u64 * 4)?;
+                            if let Some(index) = heap.index(handle)
+                                && heap.handle(index) == Some(handle)
+                            {
+                                packet.heaps.alias_image(index, images.len());
+                            }
                         }
                         images.push((input, view));
                         packet.inputs.push((input, 0, Vec::new()));
@@ -1299,6 +1460,55 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
             }
             _ => return None,
         };
+        // Candidate slots come exclusively from the draw's bound, CPU-current
+        // index SRV. Never read an owned GPU buffer through its CPU shadow.
+        if color && input.kind == InputKind::Buffer && plan.resource_word.is_some() {
+            for read in plan.views.iter().filter(|r| {
+                r.table_slot == input.slot
+                    && r.table_word as usize == input.word
+                    && r.table_offset as usize == input.offset
+            }) {
+                let index = (|| {
+                    if audit.on {
+                        tracing::info!(
+                            key = k,
+                            offset = read.offset,
+                            source_size = len,
+                            heap = s.heaps[0] != 0,
+                            owned = pinned.as_ref().is_some_and(|shadow| shadow.owned()),
+                            "Morfin: material index source"
+                        );
+                    }
+                    if s.heaps[0] == 0 || pinned.as_ref().is_some_and(|shadow| shadow.owned()) {
+                        return None;
+                    }
+                    let Root::Constants(words) =
+                        s.roots_ref(false).get(read.constant_slot as usize)?
+                    else {
+                        return None;
+                    };
+                    let offset = read.byte_offset(words, len)?;
+                    let pos = a.checked_add(offset)?;
+                    if crate::regions::touches_owned(pos as usize, 4) {
+                        return None;
+                    }
+                    let id = u32::from_le_bytes(bytes(pos, 4)?.try_into().ok()?);
+                    let heap = crate::descriptor::heap(s.heaps[0] as This);
+                    let handle = heap.handle(id)?;
+                    if heap.samplers() {
+                        return None;
+                    }
+                    Some((id, handle))
+                })();
+                if let Some((id, handle)) = index {
+                    if !indirect.iter().any(|&(_, idx, _)| idx == id) {
+                        indirect.push((input, id, handle));
+                    }
+                } else {
+                    packet.heaps.mark_missing();
+                }
+            }
+        }
         audit.phase = "buffer source";
         audit.count = len;
         // Material commands can name several sub-2 MiB views in one packet.
@@ -1332,6 +1542,44 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
             };
         packet.inputs.push((input, stride, data));
     }
+    indirect.retain(|&(_, index, _)| !packet.heaps.has_image(index));
+    let required = indirect.len();
+    if packet.heaps.feedback
+        && s.heaps[0] != 0
+        && let Some(source) = indirect.first().map(|p| p.0).or_else(|| {
+            packet.inputs.iter().map(|p| p.0).find(|i| {
+                plan.views.iter().any(|v| {
+                    v.table_slot == i.slot
+                        && v.table_word as usize == i.word
+                        && v.table_offset as usize == i.offset
+                })
+            })
+        })
+    {
+        let hints = view_history()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(k)
+            .cloned()
+            .unwrap_or_default();
+        let heap = crate::descriptor::heap(s.heaps[0] as This);
+        for id in hints {
+            if heap.samplers() || images.len() + indirect.len() + 1 >= LIVE_SLOTS as usize {
+                break;
+            }
+            if !packet.heaps.has_image(id)
+                && !indirect.iter().any(|p| p.1 == id)
+                && let Some(handle) = heap.handle(id)
+            {
+                indirect.push((source, id, handle));
+            }
+        }
+    }
+    let image_count = images.len() + indirect.len();
+    if image_count >= LIVE_SLOTS as usize {
+        audit.phase = "material image capacity";
+        return None;
+    }
     // An unimportable view must not claim the only textured sample. Limit
     // attempts separately so partial copies cannot consume unbounded memory.
     struct Reservation(Option<&'static AtomicUsize>);
@@ -1349,31 +1597,36 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
         static GBUFFER: AtomicUsize = AtomicUsize::new(0);
         static TEXTURED: AtomicUsize = AtomicUsize::new(0);
         static LAYERED: AtomicUsize = AtomicUsize::new(0);
-        if images.is_empty() && mode == "textures" {
+        if image_count == 0 && mode == "textures" {
             return None;
         }
         let limit = if colors.len() == 2 {
             &PAIR
-        } else if images.is_empty() {
+        } else if image_count == 0 {
             &GBUFFER
-        } else if images.len() >= 3 {
+        } else if image_count >= 3 {
             &LAYERED
         } else {
             &TEXTURED
         };
-        if limit.compare_exchange(0, 1, Relaxed, Relaxed).is_err() {
-            return None;
+        if live_materials().is_none() {
+            if limit.compare_exchange(0, 1, Relaxed, Relaxed).is_err() {
+                return None;
+            }
+            reservation.0 = Some(limit);
         }
-        reservation.0 = Some(limit);
         static ATTEMPTS: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
         let class = if colors.len() == 2 {
             0
-        } else if images.len() >= 3 {
+        } else if image_count >= 3 {
             2
         } else {
             1
         };
-        if !images.is_empty() && ATTEMPTS[class].fetch_add(1, Relaxed) >= 3 {
+        if live_materials().is_none()
+            && image_count != 0
+            && ATTEMPTS[class].fetch_add(1, Relaxed) >= 3
+        {
             return None;
         }
     } else if desc.Width * u64::from(desc.Height) > 262144 {
@@ -1390,10 +1643,101 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
     if TOTAL.fetch_add(1, Relaxed) >= 32 {
         return None;
     }
+    if color && image_count != 0 && plan.uses_samplers() {
+        audit.phase = "sampler heap";
+        if s.heaps[1] == 0 {
+            return None;
+        }
+        let heap = crate::descriptor::heap(s.heaps[1] as This);
+        if !heap.samplers() {
+            return None;
+        }
+        let count = u32::try_from(heap.end().checked_sub(heap.start)? / 16).ok()?;
+        packet
+            .heaps
+            .capture_samplers(&plan, count, |index| {
+                match crate::descriptor::view(heap.handle(index)?)? {
+                    View::ConsoleSampler(words) => Some(crate::mip_bias::adjust_console(&words)),
+                    View::Sampler(words) => {
+                        // SAFETY: the standard descriptor is exactly thirteen DWORDs.
+                        const {
+                            assert!(std::mem::size_of::<D3D12_SAMPLER_DESC>() == 52);
+                        }
+                        let raw =
+                            unsafe { words.as_ptr().cast::<D3D12_SAMPLER_DESC>().read_unaligned() };
+                        Some(crate::mip_bias::adjust(raw))
+                    }
+                    _ => None,
+                }
+            })
+            .map_err(|error| tracing::info!(key=k,%error,"Morfin: sampler unavailable"))
+            .ok()?;
+    }
     audit.phase = "texture import";
     audit.count = images.len() as u64;
     for (input, view) in images {
-        packet.textures.push(snapshot(s, list, &input, &view)?);
+        packet
+            .textures
+            .push(snapshot(s, list, &input, &view, None)?);
+    }
+    // Only the indexed table sees these views. Keep explicit descriptors
+    // first and never let a failed import shift a later shader's lookup.
+    audit.phase = "heap image import";
+    const HEAP_BUDGET: u64 = 128 * 1024 * 1024;
+    let mut heap_budget = HEAP_BUDGET;
+    let static_count = packet.textures.len();
+    let requested = indirect.len();
+    for (i, (source, index, handle)) in indirect.into_iter().enumerate() {
+        let view = crate::descriptor::view(handle);
+        // A null SRV is a real D3D12 descriptor. An absent descriptor,
+        // rejected format or failed snapshot still counts as unresolved.
+        if matches!(view.as_ref(), Some(View::Shader(0, _))) {
+            packet.heaps.bind_null_srv(index);
+            continue;
+        }
+        let Some(tex) = view
+            .as_ref()
+            .and_then(|view| snapshot(s, list, &source, view, Some(&mut heap_budget)))
+        else {
+            if packet.heaps.feedback {
+                let kind = match view.as_ref() {
+                    None => "none",
+                    Some(View::Shader(..)) => "srv",
+                    Some(View::Placed(false, ..)) => "placed",
+                    Some(_) => "other",
+                };
+                tracing::info!(key = k, index, kind, "Morfin: heap slot unavailable");
+            }
+            if i < required {
+                packet.heaps.mark_missing();
+            }
+            continue;
+        };
+        packet.heaps.alias_image(index, packet.textures.len());
+        packet.textures.push(tex);
+    }
+    if audit.on && !plan.views.is_empty() {
+        let imported = packet.textures.len() - static_count;
+        tracing::info!(
+            key = k,
+            static_count,
+            expected = plan.views.len(),
+            slots = packet.heaps.sampler_count(),
+            incomplete = packet.heaps.unresolved(),
+            "Morfin: live bindings"
+        );
+        let bytes = HEAP_BUDGET - heap_budget;
+        tracing::info!(
+            key = k,
+            reads = plan.views.len(),
+            requested,
+            imported,
+            bytes,
+            "Morfin: indexed material views"
+        );
+    }
+    if image_count != 0 && packet.textures.is_empty() {
+        return None;
     }
     if color && !packet.textures.is_empty() {
         audit.phase = "material bindings";

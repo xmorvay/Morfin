@@ -138,7 +138,41 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
         return Err("missing shader history".into());
     }
     blobs::use_pipeline_cache(dir);
-    let keys = created::drawn();
+    let mut keys = created::drawn();
+    // Restrict a material investigation to the exact draw keys in the log.
+    // Do not mix this with sampling or silently drop an unknown key.
+    let requested = std::env::var_os("MORFIN_CHECK_MATERIALS");
+    let materials = requested.is_some();
+    if let Some(spec) = requested {
+        if [
+            "MORFIN_CHECK_SAMPLE",
+            "MORFIN_CHECK_SHARD",
+            "MORFIN_CHECK_PRIMITIVES",
+        ]
+        .iter()
+        .any(|k| std::env::var_os(k).is_some())
+        {
+            return Err("choose material keys or one of the other subsets".into());
+        }
+        let mut picked = HashSet::new();
+        for key in spec
+            .to_str()
+            .ok_or("expected material keys")?
+            .split(',')
+            .map(str::trim)
+        {
+            if key.len() != 32 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err("expected comma-separated draw keys".into());
+            }
+            let key = key.to_ascii_lowercase();
+            if !keys.contains(&key) {
+                return Err(format!("draw key not in history: {key}"));
+            }
+            picked.insert(key);
+        }
+        keys = picked;
+        println!("Mesh material audit | static resource declarations only | no pixel comparison");
+    }
     // D3D12 records a second pipeline key when a quad mask is active.
     // PengVIn's portable pixel stage reads that mask dynamically from the
     // draw constants, so compile its base stage pair once for both keys.
@@ -231,6 +265,7 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
     let mut errors = BTreeMap::new();
     let mut modules = HashSet::new();
     let mut skipped = 0;
+    let mut blocked = 0usize;
     let mut states = [0usize; 5];
     for (n, item) in list.iter().enumerate() {
         if n > 0 && n % 256 == 0 {
@@ -268,14 +303,27 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
             }
             let layout = input_layout(&graphics);
             let fixed = fixed_state(&graphics)?;
-            let program = ctx.translate_draw(
-                mesh,
-                &vertex.container,
-                pixel.as_ref().map(|p| p.container.as_slice()),
-                &layout,
-                graphics.topology.0 as u32,
-                fixed.dual_source(),
-            )?;
+            let program = if materials {
+                if !mesh || !layout.is_empty() || graphics.samples.Count != 1 || fixed.dual_source()
+                {
+                    return Err("not a supported single-sample mesh material".into());
+                }
+                let pixel = pixel.as_ref().ok_or("missing material pixel program")?;
+                let (program, summary, incomplete) =
+                    ctx.inspect_mesh_material(&vertex.container, &pixel.container)?;
+                blocked += usize::from(incomplete);
+                println!("Material {} | {summary}", item.key());
+                program
+            } else {
+                ctx.translate_draw(
+                    mesh,
+                    &vertex.container,
+                    pixel.as_ref().map(|p| p.container.as_slice()),
+                    &layout,
+                    graphics.topology.0 as u32,
+                    fixed.dual_source(),
+                )?
+            };
             for (stage, words) in program.stages() {
                 let mut hash = blake3::Hasher::new();
                 for word in words {
@@ -324,7 +372,12 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
             .unwrap_or_else(|_| Err("compiler panic".to_owned()))
         {
             Ok(()) => ok[index] += 1,
-            Err(reason) => *errors.entry(reason).or_insert(0usize) += 1,
+            Err(reason) => {
+                if materials {
+                    println!("Material {} | {reason}", item.key());
+                }
+                *errors.entry(reason).or_insert(0usize) += 1;
+            }
         }
     }
     println!(
@@ -351,11 +404,19 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
             remaining.len()
         );
     }
+    if materials {
+        println!(
+            "Material programs with missing or default bindings: {blocked}. Live views and pixel output remain untested."
+        );
+    }
     if !errors.is_empty()
         || skipped != 0
         || (!special && std::env::var_os("MORFIN_CHECK_SAMPLE").is_none() && !remaining.is_empty())
     {
         return Err("incomplete graphics coverage".into());
+    }
+    if blocked != 0 {
+        return Err("material bindings incomplete".into());
     }
     Ok(())
 }
@@ -450,6 +511,7 @@ fn packet(
             .map(|s| s.container.clone())
     };
     Some(DirectDraw {
+        quad_mask: None,
         mesh_depth: groups.map(|groups| MeshDepth {
             colors: g.targets.RTFormats[..g.targets.NumRenderTargets as usize]
                 .iter()
@@ -489,6 +551,7 @@ fn packet(
         inputs: Vec::new(),
         vertex_buffers: Vec::new(),
         textures: Vec::new(),
+        heaps: Default::default(),
         render_scale: crate::mip_bias::render_ratio(),
         initial: None,
     })

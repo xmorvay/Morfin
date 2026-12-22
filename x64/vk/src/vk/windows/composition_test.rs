@@ -190,8 +190,13 @@ pub fn verify() -> Result<String, String> {
                     let albedo = buffer(&d, 64 * 64 * 4, true).map_err(err)?;
                     let mut texels = null_mut();
                     albedo.Map(0, None, Some(&mut texels)).map_err(err)?;
-                    std::slice::from_raw_parts_mut(texels.cast::<[u8; 4]>(), 64 * 64)
-                        .fill([188, 15, 6, 255]);
+                    for row in std::slice::from_raw_parts_mut(texels.cast::<[u8; 4]>(), 64 * 64)
+                        .chunks_exact_mut(64)
+                    {
+                        row[..30].fill([6, 188, 15, 255]);
+                        row[30..34].fill([188, 15, 6, 255]);
+                        row[34..].fill([15, 6, 188, 255]);
+                    }
                     albedo.Unmap(0, None);
                     if !presenter.queue_world(
                         std::sync::Arc::new(packet),
@@ -300,12 +305,54 @@ pub fn verify() -> Result<String, String> {
                 down.Map(0, None, Some(&mut ptr)).map_err(err)?;
                 let read = std::slice::from_raw_parts(ptr.cast::<[u8; 4]>(), (w * h) as usize);
                 if world && sample < 2 {
-                    let covered = read
-                        .iter()
-                        .filter(|rgba| rgba[0] > 140 && rgba[1] < 30 && rgba[2] < 30)
-                        .count();
+                    // Reference for world.frag and the shared, linearly filtered
+                    // UNORM map. Adjacent texels blend before lighting and fog.
+                    let key =
+                        0.60f32 / (0.47f32.powi(2) + 0.65f32.powi(2) + 0.60f32.powi(2)).sqrt();
+                    let fog = 1.0 - (-0.004f32).exp();
+                    let reference: Vec<[u8; 3]> = (0..w)
+                        .map(|x| {
+                            let u = (x as f32 + 0.5) * 64. / w as f32 - 0.5;
+                            let texel = |i: i32| match i {
+                                ..=29 => [6., 188., 15.],
+                                30..=33 => [188., 15., 6.],
+                                _ => [15., 6., 188.],
+                            };
+                            let left = texel(u.floor() as i32);
+                            let right = texel(u.floor() as i32 + 1);
+                            std::array::from_fn(|c| {
+                                let base = left[c] + (right[c] - left[c]) * (u - u.floor());
+                                let light = [0.53, 0.59, 0.68][c] + [0.90, 0.78, 0.63][c] * key;
+                                let lit = base * light.powf(1. / 2.2);
+                                (lit * (1. - fog) + 255. * [0.91, 0.90, 0.88][c] * fog).round()
+                                    as u8
+                            })
+                        })
+                        .collect();
+                    let mut covered = 0usize;
+                    for (at, pixel) in read.iter().enumerate() {
+                        // Each stripe and either blend has one dark channel.
+                        // The procedural sky has none.
+                        if pixel[..3].iter().all(|&v| v >= 30) {
+                            continue;
+                        }
+                        covered += 1;
+                        let expected = reference[at % w as usize];
+                        if pixel[3] != 255 || (0..3).any(|c| pixel[c].abs_diff(expected[c]) > 2) {
+                            let actual = *pixel;
+                            down.Unmap(0, None);
+                            return Err(format!(
+                                "mesh texel {at}: got {actual:?}, expected {expected:?}"
+                            ));
+                        }
+                    }
                     let center = read[((h / 2) * w + w / 2) as usize];
+                    let patches = [w / 2 - w / 16, w / 2, w / 2 + w / 16]
+                        .map(|x| read[((h / 2) * w + x) as usize]);
                     down.Unmap(0, None);
+                    if sample == 0 {
+                        report.push_str(&format!("\nMesh material RGB patches {patches:?}"));
+                    }
                     let expect = if sample == 0 { (w * h / 8) as usize } else { 0 };
                     if covered.abs_diff(expect) > w as usize
                         || (sample == 0 && (center[0] < 140 || center[1] > 30 || center[2] > 30))
@@ -379,6 +426,33 @@ pub fn verify() -> Result<String, String> {
         report.push_str(
             "\nMaterial views imported: RGBA8 sRGB, BC5 and BC7 sRGB, 9 mip levels each\n",
         );
+        let strip = Surface {
+            width: 256,
+            height: 1,
+            dxgi_format: 41,
+        };
+        let line = super::interop::SceneTexture::sampled_1d(&d, strip, 9)?;
+        let desc = line.resource().GetDesc();
+        if !line.0.one_d
+            || line.0.default_view == 0
+            || desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE1D
+            || desc.MipLevels != 9
+            || line.0.format_info.vk_format != super::ffi::VK_FORMAT_R32_SFLOAT
+            || super::interop::SceneTexture::sampled_1d(&d, Surface { height: 2, ..strip }, 1)
+                .is_ok()
+        {
+            return Err("1D material view".into());
+        }
+        report.push_str("Material 1D imported: R32 FLOAT, 256 texels, 9 mip levels\n");
+        #[cfg(test)]
+        {
+            line.0.ctx.verify_sparse_heap().map_err(err)?;
+            report.push_str("Translated sparse heap loads verified on GPU\n");
+            line.0.ctx.verify_quad_pixels().map_err(err)?;
+            report.push_str(
+                "Translated pixel shader verified on GPU, all 16 quad masks, linear and sRGB\n",
+            );
+        }
         let array = super::interop::SceneTexture::sampled_array(
             &d,
             Surface {
@@ -396,6 +470,32 @@ pub fn verify() -> Result<String, String> {
             return Err("material array view".into());
         }
         report.push_str("Material array imported: R16 UNORM, 32 layers\n");
+        let bc7 = Surface {
+            width: 512,
+            height: 512,
+            dxgi_format: 98,
+        };
+        let atlas = super::interop::SceneTexture::sampled_array(&d, bc7, 10, 32)?;
+        let desc = atlas.resource().GetDesc();
+        if desc.DepthOrArraySize != 32
+            || desc.MipLevels != 10
+            || atlas.0.default_view == 0
+            || atlas.0.format_info.is_srgb
+            || super::interop::shared_array_supported(513, 512, 98)
+            || super::interop::shared_array_supported(512, 512, 2)
+        {
+            return Err("layered BC7 material".into());
+        }
+        report.push_str("Material array imported: BC7 512x512, 32 layers, 10 levels\n");
         Ok(report)
     }
+}
+
+/// Optional real-adapter integration test. Never starts the launcher or a title.
+#[cfg(test)]
+#[test]
+#[ignore = "requires matching D3D12 and Vulkan adapters"]
+fn headless_material_import() {
+    let report = verify().expect("offscreen composition and material sharing");
+    println!("{report}");
 }

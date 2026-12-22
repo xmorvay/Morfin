@@ -6,7 +6,7 @@ use super::indexed_table;
 use super::{VkContext, VkError, context::unsupported, ffi::*, formats, world::DrawProgram};
 pub use native_draw::{
     DirectDraw, DrawReport, DrawViewport, InputKind, MeshDepth, ResourceInput, SampledImage,
-    constants_and_buffers, mesh_resources,
+    constants_and_buffers, mesh_resources, mesh_material, HeapPlan, MaterialHeaps,
 };
 use morfin_shader::spirv::ShaderStage;
 use std::{mem::zeroed, ptr::null};
@@ -92,9 +92,9 @@ impl Drop for Linker<'_> {
     }
 }
 
-// Keep the live mesh and offline linker ABI identical. Five slots per
-// image array (zero reserved, up to four populated), not a full title heap.
-pub(super) const LIVE_SLOTS: u32 = 5;
+// The offline linker and the live shader share a per-type slot count.
+// Index zero is reserved for the cleared view.
+pub const LIVE_SLOTS: u32 = morfin_shader::indexed_abi::COMPACT_IMAGES;
 
 pub(super) fn create_layout(
     ctx: &VkContext,

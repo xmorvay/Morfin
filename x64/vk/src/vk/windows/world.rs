@@ -16,7 +16,7 @@ pub struct DrawProgram {
     pub pixel: Option<CompiledShader>,
     pub written: u8,
     pub per_sample: bool,
-    rectangle: Option<Vec<u32>>,
+    pub(super) rectangle: Option<Vec<u32>>,
 }
 
 fn error(e: impl std::fmt::Display) -> String {
@@ -58,6 +58,21 @@ pub fn requirements(bytes: &[u8], stage: &str) -> Result<String, String> {
 
 pub(super) fn title_options(p: &NativeProgram) -> ShaderOptions {
     let mut opts = ShaderOptions::from_native(p);
+    // The last user SGPRs hold the descriptor heaps. Graphics stages
+    // default to 16 words, but s16 is live on a 15+view+sampler layout.
+    // The PS primitive mask must follow the full user range as well.
+    if matches!(p.stage, HwStage::Ms | HwStage::Ps) {
+        for r in &p.layout {
+            if matches!(
+                r.root,
+                native::RootType::ResourceHeap | native::RootType::SamplerHeap
+            ) && r.sgprs == 1
+                && r.user_data < 32
+            {
+                opts.user_sgpr_count = opts.user_sgpr_count.max(r.user_data + 1);
+            }
+        }
+    }
     // d3d12x/pipeline.rs::options_for_stage sets this separately from
     // the workgroup size. A console MS uses the merged NGG ABI, with
     // eight system SGPRs before user data and the group base in v5.
@@ -98,10 +113,33 @@ impl VkContext {
         dual_source: bool,
         float_srv_only: bool,
     ) -> Result<DrawProgram, String> {
+        self.translate_replay(
+            mesh,
+            geometry,
+            pixel,
+            layout,
+            topology,
+            dual_source,
+            float_srv_only,
+            false,
+        )
+    }
+    pub(super) fn translate_replay(
+        &self,
+        mesh: bool,
+        geometry: &[u8],
+        pixel: Option<&[u8]>,
+        layout: &[InputElement],
+        topology: u32,
+        dual_source: bool,
+        float_srv_only: bool,
+        feedback: bool,
+    ) -> Result<DrawProgram, String> {
         let c = Container::parse(geometry).map_err(error)?;
         let g = program(&c, if mesh { HwStage::Ms } else { HwStage::Vs })?;
         let mut opts = self.draw_options(&g);
         opts.float_srv_only = float_srv_only;
+        opts.compact_feedback = feedback;
         let mut code = g.patched_code();
         if !mesh
             && !layout.is_empty()
@@ -116,6 +154,7 @@ impl VkContext {
             let ps = program(&cs, HwStage::Ps)?;
             let mut popts = self.draw_options(&ps);
             popts.float_srv_only = float_srv_only;
+            popts.compact_feedback = feedback;
             popts.ps_dual_source = dual_source;
             per_sample = popts.ps_per_sample;
             written = if popts.ps_col_format == 0 && popts.ps_shader_mask == 0 {
@@ -224,6 +263,19 @@ mod tests {
             (options.mesh_max_vertices, options.mesh_max_primitives),
             (64, 96)
         );
+        assert_eq!(options.user_sgpr_count, 16);
+        p.layout.push(native::RootParam {
+            root: native::RootType::SamplerHeap,
+            table_offset_dwords: 0,
+            sgprs: 1,
+            base_register: 0,
+            user_data: 16,
+            slot: 0,
+        });
+        assert_eq!(title_options(&p).user_sgpr_count, 17);
+        p.stage = HwStage::Ps;
+        p.io = native::StageIo::None;
+        assert_eq!(title_options(&p).user_sgpr_count, 17);
         p.stage = HwStage::Vs;
         p.io = native::StageIo::None;
         assert_eq!(title_options(&p).ngg_es_verts, 0);

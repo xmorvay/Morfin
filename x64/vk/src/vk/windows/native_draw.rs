@@ -1,5 +1,12 @@
 //! Execute a title draw into a private attachment. No command is redirected
 //! until the result has been compared with the same host draw.
+#[path = "material_heap.rs"]
+mod material_heap;
+
+// Reuse the original PengVIn pixel ordering for masked 2x2 quads.
+#[path = "../../../../gpu/src/d3d12x/sample_mask.rs"]
+#[allow(dead_code)]
+mod sample_mask;
 use super::{FixedState, LIVE_SLOTS, Linker};
 use crate::vk::{
     VkContext, VkError,
@@ -11,11 +18,12 @@ use crate::vk::{
     texture_heap::{DeviceTextureHeap, HeapImage},
     world::{InputElement, program},
 };
+pub use material_heap::{HeapPlan, MaterialHeaps};
 use morfin_shader::{
     Container, HwStage,
     indexed_abi::{
-        BINDING_SAMPLERS, NUM_F32, RuntimeGlobals, SDIM_1D, SDIM_2D, SDIM_2D_ARRAY,
-        encode_image_handle, sampled_binding,
+        BINDING_SAMPLERS, COMPACT_SAMPLERS, COMPACT_VIEW_COUNT, COMPACT_VIEW_TABLE, NUM_F32,
+        RuntimeGlobals, SDIM_1D, SDIM_2D, SDIM_2D_ARRAY, encode_image_handle, sampled_binding,
     },
     native::{ResourceType, RootType},
 };
@@ -41,6 +49,10 @@ pub struct ResourceInput {
 /// Only accept root ranges whose layout can be reproduced in the compact arena.
 /// User SGPRs contain table offsets, raw 64-bit root addresses, or inline words.
 pub fn mesh_resources(bytes: &[u8], pixel: &[u8]) -> Result<Vec<ResourceInput>, String> {
+    mesh_material(bytes, pixel).map(|v| v.0)
+}
+pub fn mesh_material(bytes: &[u8], pixel: &[u8]) -> Result<(Vec<ResourceInput>, HeapPlan), String> {
+    let mut plan = HeapPlan::default();
     let mut inputs = Vec::new();
     let container = Container::parse(bytes).map_err(|e| e.to_string())?;
     let ms = program(&container, HwStage::Ms)?;
@@ -54,6 +66,9 @@ pub fn mesh_resources(bytes: &[u8], pixel: &[u8]) -> Result<Vec<ResourceInput>, 
             return Err("mesh and pixel roots not shared".into());
         }
         programs.push(ps);
+    }
+    for p in &programs {
+        plan.read(p)?;
     }
     for u in programs.into_iter().flat_map(|p| p.used) {
         let kind = match (u.root, u.kind, u.dwords) {
@@ -94,7 +109,7 @@ pub fn mesh_resources(bytes: &[u8], pixel: &[u8]) -> Result<Vec<ResourceInput>, 
             inputs.push(input);
         }
     }
-    Ok(inputs)
+    Ok((inputs, plan))
 }
 
 /// Query the original program, not the host translator's optimized bindings.
@@ -161,6 +176,7 @@ pub struct MeshDepth {
 }
 pub struct DirectDraw {
     pub mesh_depth: Option<MeshDepth>,
+    pub quad_mask: Option<u64>,
     pub vertex: Vec<u8>,
     pub pixel: Vec<u8>,
     pub layout: Vec<InputElement>,
@@ -175,12 +191,21 @@ pub struct DirectDraw {
     /// Matched in native program order. Stride zero denotes a raw SRV.
     pub inputs: Vec<(ResourceInput, u32, Vec<u8>)>,
     pub textures: Vec<SampledImage>,
+    pub heaps: MaterialHeaps,
     pub render_scale: Option<f32>,
     /// Exact pre-draw state for partial color writes. Never use host output as input.
     pub initial: Option<crate::vk::interop::SceneTexture>,
     pub vertex_buffers: Vec<(u32, u32, Vec<u8>)>,
 }
+#[derive(Default)]
+pub struct HeapAccess {
+    pub views: Vec<u32>,
+    pub missing: Vec<u32>,
+    pub explicit_nulls: usize,
+    pub invalid_sampler: bool,
+}
 pub struct DrawReport {
+    pub access: Option<HeapAccess>,
     /// A shader declared an image class for which only a typed slot zero exists.
     pub default_table: bool,
     pub pixels: Vec<u8>,
@@ -211,6 +236,11 @@ pub struct ColorComparison {
     pub changed: Vec<usize>,
     pub differences: Vec<usize>,
     pub peak_byte_delta: Vec<u8>,
+    /// Pixels changed relative to the pre-draw image on both paths.
+    /// This is not a rasterizer coverage query. A write can preserve a value.
+    pub common_writes: Vec<usize>,
+    pub common_errors: Vec<usize>,
+    pub common_peak: Vec<u8>,
 }
 impl ColorComparison {
     pub fn verified(&self) -> bool {
@@ -246,28 +276,54 @@ impl DrawReport {
             let a = &before[offset..next];
             let b = &reference[offset..next];
             let c = &self.pixels[offset..next];
-            let diff = |x: &[u8], y: &[u8]| {
-                if x == y {
-                    return 0;
+            let mut host = 0;
+            let mut vk = 0;
+            let mut errors = 0;
+            let mut peak = 0;
+            let mut overlap = 0;
+            let mut shared_errors = 0;
+            let mut shared_peak = 0;
+            // Small meshes cover only a fraction of a G-buffer. Skip whole
+            // unchanged spans before visiting individual pixels, including
+            // the tail when the surface length isn't a multiple of 256.
+            for ((src, left), right) in a.chunks(256).zip(b.chunks(256)).zip(c.chunks(256)) {
+                if src == left && left == right {
+                    continue;
                 }
-                x.chunks_exact(stride)
-                    .zip(y.chunks_exact(stride))
-                    .filter(|(a, b)| a != b)
-                    .count()
-            };
-            out.written.push(diff(a, b));
-            out.changed.push(diff(a, c));
-            let errors = diff(b, c);
+                for ((src, left), right) in src
+                    .chunks_exact(stride)
+                    .zip(left.chunks_exact(stride))
+                    .zip(right.chunks_exact(stride))
+                {
+                    let h = src != left;
+                    let v = src != right;
+                    host += usize::from(h);
+                    vk += usize::from(v);
+                    overlap += usize::from(h && v);
+                    if left == right {
+                        continue;
+                    }
+                    errors += 1;
+                    let delta = left
+                        .iter()
+                        .zip(right)
+                        .map(|(x, y)| x.abs_diff(*y))
+                        .max()
+                        .unwrap_or(0);
+                    peak = peak.max(delta);
+                    if h && v {
+                        shared_errors += 1;
+                        shared_peak = shared_peak.max(delta);
+                    }
+                }
+            }
+            out.written.push(host);
+            out.changed.push(vk);
             out.differences.push(errors);
-            out.peak_byte_delta.push(if errors == 0 {
-                0
-            } else {
-                b.iter()
-                    .zip(c)
-                    .map(|(x, y)| x.abs_diff(*y))
-                    .max()
-                    .unwrap_or(0)
-            });
+            out.peak_byte_delta.push(peak);
+            out.common_writes.push(overlap);
+            out.common_errors.push(shared_errors);
+            out.common_peak.push(shared_peak);
             offset = next;
         }
         Some(out)
@@ -310,6 +366,24 @@ struct Arena {
     push: [u32; 64],
 }
 impl Arena {
+    fn bind_feedback(&mut self, address: u64) -> Result<(), VkError> {
+        let slot = morfin_shader::indexed_abi::COMPACT_FEEDBACK_PUSH as usize;
+        if address == 0 || address & 3 != 0 || self.push[slot..slot + 2] != [0, 0] {
+            return Err(unsupported("feedback register overlap or invalid address"));
+        }
+        self.push[slot] = address as u32;
+        self.push[slot + 1] = (address >> 32) as u32;
+        Ok(())
+    }
+    fn bind_quad(&mut self, mask: u64, has_pixel: bool, uses_word: bool) -> Result<(), VkError> {
+        let slot = morfin_shader::spirv::QUAD_HIDDEN as usize;
+        let hidden = sample_mask::hidden_pixels(mask, 1);
+        if self.push[slot] != 0 || (hidden != 0 && (!has_pixel || !uses_word)) {
+            return Err(unsupported("quad mask cannot be represented"));
+        }
+        self.push[slot] = u32::from(hidden);
+        Ok(())
+    }
     fn add(&mut self, n: usize) -> Result<usize, VkError> {
         let base = self.bytes.len().next_multiple_of(256);
         if n == 0 || n > MAX || base + n > MAX {
@@ -337,6 +411,11 @@ impl Arena {
             bytes: vec![0; 4096],
             push: [0; 64],
         };
+        let compact = d.mesh_depth.is_some() && !d.textures.is_empty();
+        if compact {
+            let base = a.add((COMPACT_VIEW_COUNT / 128 * 4) as usize)?;
+            debug_assert_eq!(base, COMPACT_VIEW_TABLE as usize);
+        }
         let table = a.add(VB_SLOTS * 20)?;
         a.push[0] = table as u32;
         let mut seen = 0u32;
@@ -361,25 +440,53 @@ impl Arena {
         {
             return Err(unsupported("missing vertex binding"));
         }
-        let expected = if d.mesh_depth.is_some() {
-            mesh_resources(&d.vertex, &d.pixel)
+        let (expected, plan) = if d.mesh_depth.is_some() {
+            mesh_material(&d.vertex, &d.pixel)
         } else {
-            constants_and_buffers(&d.vertex, &d.pixel)
+            constants_and_buffers(&d.vertex, &d.pixel).map(|v| (v, HeapPlan::default()))
         }
         .map_err(VkError::InvalidArgument)?;
         if !expected.iter().copied().eq(d.inputs.iter().map(|v| v.0)) {
             return Err(unsupported("descriptor order"));
         }
+        let direct = expected
+            .iter()
+            .filter(|i| i.kind == InputKind::Texture)
+            .count();
         if d.textures.len() >= LIVE_SLOTS as usize
-            || d.textures.len()
-                != expected
-                    .iter()
-                    .filter(|i| i.kind == InputKind::Texture)
-                    .count()
+            || d.textures.len() < direct
+            || (direct..d.textures.len()).any(|slot| {
+                plan.resource_word.is_none() || !d.heaps.images.iter().any(|&(_, i)| i == slot)
+            })
         {
             return Err(unsupported("sampled image count"));
         }
-        let mut images = d.textures.iter().enumerate();
+        let mut image_words = Vec::new();
+        for (index, tex) in d.textures.iter().enumerate() {
+            let shape = tex.texture.shape();
+            if tex.base_mip > 14
+                || tex.extent.map(|x| (x >> tex.base_mip).max(1)) != [shape.width, shape.height]
+            {
+                return Err(unsupported("sampled mip extent"));
+            }
+            let mut words = encode_image_handle(
+                if tex.texture.0.one_d {
+                    SDIM_1D
+                } else if tex.texture.0.layers > 1 {
+                    SDIM_2D_ARRAY
+                } else {
+                    SDIM_2D
+                },
+                NUM_F32,
+                false,
+                false,
+                1 + index as u32,
+                0,
+            );
+            table::set_extent(&mut words, tex.extent, tex.base_mip);
+            image_words.push(words);
+        }
+        let mut images = image_words.iter().copied();
         let mut registers = [None; 32];
         let resident = d.mesh_depth.as_ref().and_then(|m| m.resident.as_ref());
         let mut resident_bytes = 0;
@@ -439,28 +546,9 @@ impl Arena {
                 a.push[idx] = a.add(32768)? as u32;
             }
             if input.kind == InputKind::Texture {
-                let (index, tex) = images
+                let words = images
                     .next()
                     .ok_or_else(|| unsupported("missing texture"))?;
-                let shape = tex.texture.shape();
-                if tex.base_mip > 14
-                    || tex.extent.map(|x| (x >> tex.base_mip).max(1)) != [shape.width, shape.height]
-                {
-                    return Err(unsupported("sampled mip extent"));
-                }
-                let mut words = encode_image_handle(
-                    if tex.texture.0.layers > 1 {
-                        SDIM_2D_ARRAY
-                    } else {
-                        SDIM_2D
-                    },
-                    NUM_F32,
-                    false,
-                    false,
-                    1 + index as u32,
-                    0,
-                );
-                table::set_extent(&mut words, tex.extent, tex.base_mip);
                 let dst = a.push[idx] as usize + 4 * input.offset;
                 for (i, w) in words.into_iter().enumerate() {
                     a.bytes[dst + i * 4..dst + i * 4 + 4].copy_from_slice(&w.to_le_bytes());
@@ -490,6 +578,17 @@ impl Arena {
         if resident.is_some_and(|g| g.geometry_bytes() != resident_bytes) {
             return Err(unsupported("missing shared SRV"));
         }
+        if compact {
+            for idx in [plan.sampler_word, plan.resource_word]
+                .into_iter()
+                .flatten()
+            {
+                if registers[idx].is_some() {
+                    return Err(unsupported("overlapping heap input"));
+                }
+            }
+            d.heaps.write(&mut a, &plan, &image_words)?;
+        }
         a.add(4096)?;
         Ok(a)
     }
@@ -504,6 +603,7 @@ struct Resources<'a> {
     pipe: VkPipeline,
     samplers: Vec<VkSampler>,
     staging: Option<VkBufferAlloc>,
+    feedback: Option<VkBufferAlloc>,
 }
 impl Resources<'_> {
     fn bind_sampler(
@@ -721,6 +821,9 @@ impl Drop for Resources<'_> {
         for image in self.targets.drain(..) {
             self.heap.destroy(image);
         }
+        if let Some(b) = self.feedback.take() {
+            c.destroy_buffer_alloc(b);
+        }
         if let Some(b) = self.staging.take() {
             c.destroy_buffer_alloc(b);
         }
@@ -763,6 +866,30 @@ impl VkContext {
         &self,
         d: DirectDraw,
         shared: Option<&crate::vk::interop::NativeImage>,
+    ) -> Result<DrawReport, VkError> {
+        self.draw_prepared(d, shared, |d| {
+            let mesh = d.mesh_depth.is_some();
+            let arena = Arena::new(d)?;
+            let program = self
+                .translate_draw_profile(
+                    mesh,
+                    &d.vertex,
+                    (!d.pixel.is_empty()).then_some(d.pixel.as_slice()),
+                    &d.layout,
+                    3,
+                    false,
+                    mesh && !d.textures.is_empty(),
+                )
+                .map_err(VkError::InvalidArgument)?;
+            Ok((arena, program))
+        })
+    }
+
+    fn draw_prepared(
+        &self,
+        mut d: DirectDraw,
+        shared: Option<&crate::vk::interop::NativeImage>,
+        prepare: impl FnOnce(&DirectDraw) -> Result<(Arena, crate::vk::world::DrawProgram), VkError>,
     ) -> Result<DrawReport, VkError> {
         let [width, height] = d.size;
         let v = d.viewport;
@@ -840,18 +967,13 @@ impl VkContext {
             return Err(unsupported("direct draw state"));
         }
         let scissor = clip(v, d.size)?;
-        let arena = Arena::new(&d)?;
-        let mut program = self
-            .translate_draw_profile(
-                mesh,
-                &d.vertex,
-                (!d.pixel.is_empty()).then_some(d.pixel.as_slice()),
-                &d.layout,
-                3,
-                false,
-                mesh && !d.textures.is_empty(),
-            )
-            .map_err(VkError::InvalidArgument)?;
+        let (mut arena, mut program) = prepare(&d)?;
+        if let Some(mask) = d.quad_mask {
+            // Only single-sample inputs reach this path. The per-draw
+            // override supersedes the pipeline's static sample mask.
+            arena.bind_quad(mask, program.pixel.is_some(), self.target.quad_mask_word)?;
+            d.state.sample_mask = u32::MAX;
+        }
         if !mesh && program.written & 1 == 0 {
             return Err(unsupported("missing color export"));
         }
@@ -898,7 +1020,58 @@ impl VkContext {
             pipe: 0,
             samplers: Vec::new(),
             staging: None,
+            feedback: None,
         };
+        // Check the original module above before adding any instrumentation.
+        // A separate allocation is accessible only to this isolated submission.
+        if d.heaps.feedback {
+            if !gbuffer || shared.is_some() || d.textures.is_empty() {
+                return Err(unsupported("feedback outside material replay"));
+            }
+            let mut support: VkPhysicalDeviceFeatures2 = unsafe { zeroed() };
+            support.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+            unsafe {
+                (self.inst.fns.get_physical_device_features2)(self.physical, &mut support);
+            }
+            if support.features.fragmentStoresAndAtomics == 0
+                || support.features.vertexPipelineStoresAndAtomics == 0
+            {
+                return Err(unsupported("graphics feedback atomics"));
+            }
+            let bytes = morfin_shader::indexed_abi::COMPACT_FEEDBACK_BYTES;
+            let feedback = res.feedback.insert(self.create_shared_buffer(
+                u64::from(bytes),
+                VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
+                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                true,
+            )?);
+            if feedback.mapped.is_null()
+                || feedback.device_address == 0
+                || feedback
+                    .device_address
+                    .checked_add(u64::from(bytes))
+                    .is_none()
+            {
+                return Err(unsupported("mesh feedback storage"));
+            }
+            // SAFETY: the host owns all bytes until the one-shot submission.
+            unsafe {
+                std::ptr::write_bytes(feedback.mapped, 0, bytes as usize);
+            }
+            arena.bind_feedback(feedback.device_address)?;
+            program = self
+                .translate_replay(
+                    true,
+                    &d.vertex,
+                    Some(&d.pixel),
+                    &d.layout,
+                    3,
+                    false,
+                    true,
+                    true,
+                )
+                .map_err(VkError::InvalidArgument)?;
+        }
         res.pool = table::pool(self, LIVE_SLOTS)?;
         let set = table::allocate_set(self, res.pool, link.sets)?;
         // Match d3d12x/descriptors/indexed.rs: slot zero is a cleared float
@@ -958,6 +1131,21 @@ impl VkContext {
                 };
                 res.bind_sampler(set, slot, &desc)?;
             }
+            for (i, desc) in d.heaps.samplers.iter().enumerate() {
+                res.bind_sampler(set, i as u32 + 2, desc)?;
+            }
+            // Never expose uninitialized slots to dynamic indexing.
+            for slot in res.samplers.len() as u32..COMPACT_SAMPLERS {
+                table::write_image(
+                    self,
+                    set,
+                    BINDING_SAMPLERS,
+                    slot,
+                    VK_DESCRIPTOR_TYPE_SAMPLER,
+                    res.samplers[0],
+                    0,
+                );
+            }
         }
         for (index, image) in d.textures.iter().enumerate() {
             if !std::ptr::eq(self, image.texture.0.ctx) {
@@ -965,7 +1153,11 @@ impl VkContext {
             }
             // A one-texel D3D shadow fallback is an R32_FLOAT SRV. Vulkan
             // depth comparisons require a depth aspect. Preserve its bits.
-            let sampled = if mesh && compare && image.texture.shape().dxgi_format == 41 {
+            let sampled = if mesh
+                && compare
+                && !image.texture.0.one_d
+                && image.texture.shape().dxgi_format == 41
+            {
                 if image.texture.shape().width != 1
                     || image.texture.shape().height != 1
                     || image.texture.0.layers != 1
@@ -990,7 +1182,9 @@ impl VkContext {
             table::write_image(
                 self,
                 set,
-                if image.texture.0.layers > 1 {
+                if image.texture.0.one_d {
+                    SAMPLED_1D
+                } else if image.texture.0.layers > 1 {
                     SAMPLED_ARRAY
                 } else {
                     SAMPLED_2D
@@ -1003,7 +1197,7 @@ impl VkContext {
         }
         for shader in std::iter::once(&mut program.geometry).chain(program.pixel.iter_mut()) {
             for lit in &shader.literal_samplers {
-                let slot = LIVE_SLOTS + res.samplers.len() as u32;
+                let slot = COMPACT_SAMPLERS + res.samplers.len() as u32;
                 if slot >= table::sampler_slots(LIVE_SLOTS)
                     || (lit.compare && depth_inputs.is_empty())
                 {
@@ -1411,8 +1605,8 @@ impl VkContext {
             }
             let barrier = VkMemoryBarrier2 {
                 sType: VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
-                srcStageMask: VK_PIPELINE_STAGE_2_COPY_BIT,
-                srcAccessMask: VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                srcStageMask: VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                srcAccessMask: VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_SHADER_WRITE_BIT,
                 dstStageMask: VK_PIPELINE_STAGE_2_HOST_BIT,
                 dstAccessMask: VK_ACCESS_2_HOST_READ_BIT,
                 ..zeroed()
@@ -1428,6 +1622,7 @@ impl VkContext {
         })?;
         if shared.is_some() {
             return Ok(DrawReport {
+                access: None,
                 default_table: false,
                 pixels: Vec::new(),
                 changed: 0,
@@ -1452,7 +1647,36 @@ impl VkContext {
                 .count()
         };
         let distinct = !gbuffer && pixels.chunks_exact(texel).any(|p| p != &pixels[..texel]);
+        let access = res.feedback.as_ref().map(|buf| {
+            // SAFETY: coherent allocation, complete shader-to-host barrier and
+            // submission fence. The bitset has one trailing sampler status word.
+            let len = (COMPACT_VIEW_COUNT / 32) as usize;
+            let words = unsafe { std::slice::from_raw_parts(buf.mapped.cast::<u32>(), len + 1) };
+            let mut stats = HeapAccess {
+                invalid_sampler: words[len] != 0,
+                ..Default::default()
+            };
+            for (word, &bits) in words[..len].iter().enumerate() {
+                let mut mask = bits;
+                while mask != 0 {
+                    let index = word as u32 * 32 + mask.trailing_zeros();
+                    stats.views.push(index);
+                    if d.heaps.is_null_srv(index) {
+                        stats.explicit_nulls += 1;
+                    } else if !d.heaps.has_image(index) {
+                        stats.missing.push(index);
+                    }
+                    mask &= mask - 1;
+                }
+            }
+            stats
+        });
+        let default_table = default_table
+            || access
+                .as_ref()
+                .is_some_and(|a| a.invalid_sampler || !a.missing.is_empty());
         Ok(DrawReport {
+            access,
             default_table,
             pixels,
             changed,
@@ -1467,12 +1691,33 @@ impl VkContext {
 const SAMPLED_1D: u32 = sampled_binding(NUM_F32, SDIM_1D);
 const SAMPLED_2D: u32 = sampled_binding(NUM_F32, SDIM_2D);
 const SAMPLED_ARRAY: u32 = sampled_binding(NUM_F32, SDIM_2D_ARRAY);
+#[cfg(test)]
 fn check_module(
     words: &[u32],
     image: bool,
     array: bool,
     sampler: bool,
     typed_defaults: bool,
+) -> Result<bool, String> {
+    inspect_module(
+        words,
+        false,
+        image,
+        array,
+        sampler,
+        typed_defaults,
+        |_, _| {},
+    )
+}
+
+fn inspect_module(
+    words: &[u32],
+    line: bool,
+    image: bool,
+    array: bool,
+    sampler: bool,
+    typed_defaults: bool,
+    mut record: impl FnMut(u32, bool),
 ) -> Result<bool, String> {
     let mut uses_default = false;
     if words.len() < 5 || words[0] != 0x07230203 {
@@ -1486,23 +1731,26 @@ fn check_module(
         }
         let op = tail[0] & 65535;
         // OpDecorate Binding/DescriptorSet, OpImageWrite and OpAtomic*.
-        if op == 71
-            && n >= 4
-            && tail[2] == 33
-            && !(tail[3] == 0
+        if op == 71 && n >= 4 && tail[2] == 33 {
+            let bound = tail[3] == 0
+                || (line && tail[3] == SAMPLED_1D)
                 || (image && tail[3] == SAMPLED_2D)
                 || (array && tail[3] == SAMPLED_ARRAY)
-                || (sampler && tail[3] == BINDING_SAMPLERS))
-        {
-            if typed_defaults && matches!(tail[3], SAMPLED_1D | BINDING_SAMPLERS) {
-                uses_default = true;
-                tail = &tail[n..];
-                continue;
+                || (sampler && tail[3] == BINDING_SAMPLERS);
+            let placeholder =
+                !bound && typed_defaults && matches!(tail[3], SAMPLED_1D | BINDING_SAMPLERS);
+            record(tail[3], placeholder);
+            if !bound {
+                if placeholder {
+                    uses_default = true;
+                    tail = &tail[n..];
+                    continue;
+                }
+                return Err(format!(
+                    "unbound descriptor {} (image={image}, array={array}, sampler={sampler})",
+                    tail[3]
+                ));
             }
-            return Err(format!(
-                "unbound descriptor {} (image={image}, array={array}, sampler={sampler})",
-                tail[3]
-            ));
         }
         if (op == 71 && n >= 4 && tail[2] == 34 && tail[3] != 0) || matches!(op, 99 | 227..=242) {
             return Err(format!("unsupported storage or descriptor operation {op}"));
@@ -1510,6 +1758,82 @@ fn check_module(
         tail = &tail[n..];
     }
     Ok(uses_default)
+}
+
+/// Use the mesh replay specialization, including its narrower texture types.
+/// Cache records identify the roots but not the actual views or their contents.
+/// This is a resource audit, never proof that any pixels were rendered.
+impl VkContext {
+    pub fn inspect_mesh_material(
+        &self,
+        mesh: &[u8],
+        pixel: &[u8],
+    ) -> Result<(crate::vk::world::DrawProgram, String, bool), String> {
+        let (inputs, plan) = mesh_material(mesh, pixel)?;
+        let textures = inputs
+            .iter()
+            .filter(|i| i.kind == InputKind::Texture)
+            .count();
+        let program = self.translate_draw_profile(
+            true,
+            mesh,
+            Some(pixel),
+            &[],
+            3,
+            false,
+            textures != 0 || !plan.views.is_empty(),
+        )?;
+        let samplers = program.geometry.literal_samplers.len()
+            + program
+                .pixel
+                .as_ref()
+                .map_or(0, |p| p.literal_samplers.len());
+        let mut bindings = std::collections::BTreeSet::new();
+        let mut issues = Vec::new();
+        if textures >= LIVE_SLOTS as usize {
+            issues.push("texture slot capacity exceeded".to_owned());
+        }
+        for (stage, words) in program.stages() {
+            // A cache entry has no live subresource metadata. Even with all
+            // image dimensions available, some declarations need a placeholder.
+            if let Err(e) = inspect_module(
+                words,
+                false,
+                textures != 0,
+                textures != 0,
+                samplers != 0 || plan.uses_samplers(),
+                textures != 0,
+                |binding, placeholder| {
+                    bindings.insert(binding);
+                    if placeholder {
+                        let name = if binding == SAMPLED_1D {
+                            "1D texture"
+                        } else {
+                            "sampler"
+                        };
+                        issues.push(format!("{stage:?} default {name} at binding {binding}"));
+                    }
+                },
+            ) {
+                issues.push(format!("{stage:?} {e}"));
+            }
+        }
+        let details = if issues.is_empty() {
+            "needs live views".to_owned()
+        } else {
+            issues.join(", ")
+        };
+        let summary = format!(
+            "roots {} | textures {textures} | literal samplers {samplers} | heap roots {:?}/{:?} | view offsets {:?} | sampler slots {:?} indirect={} | bindings {bindings:?} | {details}",
+            inputs.len(),
+            plan.resource_word,
+            plan.sampler_word,
+            plan.views.iter().map(|r| r.offset).collect::<Vec<_>>(),
+            plan.fixed,
+            plan.indirect
+        );
+        Ok((program, summary, !issues.is_empty()))
+    }
 }
 
 impl DirectDraw {
@@ -1539,29 +1863,205 @@ impl DirectDraw {
         self.check_bindings(&program).map(|_| ())
     }
     fn check_bindings(&self, program: &crate::vk::world::DrawProgram) -> Result<bool, String> {
-        let image = self.textures.iter().any(|t| t.texture.0.layers == 1);
+        let line = self.textures.iter().any(|t| t.texture.0.one_d);
+        let image = self
+            .textures
+            .iter()
+            .any(|t| !t.texture.0.one_d && t.texture.0.layers == 1);
         let array = self.textures.iter().any(|t| t.texture.0.layers > 1);
-        let sampler = !program.geometry.literal_samplers.is_empty()
+        let sampler = !self.heaps.samplers.is_empty()
+            || !program.geometry.literal_samplers.is_empty()
             || program
                 .pixel
                 .as_ref()
                 .is_some_and(|s| !s.literal_samplers.is_empty());
-        let mut uses_default = false;
+        let discovery = self.heaps.feedback && !image && array;
+        let mut uses_default = self.heaps.incomplete
+            || discovery
+            || (self.heaps.sampler_holes && !self.heaps.feedback);
         for (_, words) in program.stages() {
-            uses_default |= check_module(
+            uses_default |= inspect_module(
                 words,
-                image,
+                line,
+                image || discovery,
                 array,
                 sampler,
                 self.mesh_depth.is_some() && !self.textures.is_empty(),
+                |_, _| {},
             )?;
         }
         Ok(uses_default)
     }
 }
 #[cfg(test)]
+impl VkContext {
+    /// Real Vulkan readback through the same viewport, mask, target format,
+    /// pipeline linker and color export code as the live comparison.
+    pub(in crate::vk) fn verify_quad_pixels(&self) -> Result<(), VkError> {
+        use crate::vk::world::DrawProgram;
+        use morfin_shader::{
+            CompiledShader, ShaderOptions, spirv::ShaderStage, translate_gfx10_to_spirv,
+        };
+        // GFX10 v_mov_b32 v0,0.5 / v1,1.0 / v2,0 / exp mrt0 v0,v1,v2,v1.
+        let code: Vec<_> = [
+            0x7e00_02f0u32,
+            0x7e02_02f2,
+            0x7e04_0280,
+            0xf800_180f,
+            0x0102_0100,
+            0xbf81_0000,
+        ]
+        .into_iter()
+        .flat_map(u32::to_le_bytes)
+        .collect();
+        let ps = translate_gfx10_to_spirv(
+            &code,
+            &ShaderOptions {
+                target: self.target,
+                stage: ShaderStage::Pixel,
+                wave64: false,
+                ..ShaderOptions::default()
+            },
+        )
+        .map_err(|e| VkError::InvalidArgument(e.to_string()))?;
+        for format in [28, 29] {
+            for hidden in 0u32..16 {
+                let mask = (0..4).fold(0u64, |m, i| {
+                    m | u64::from((hidden >> i) & 1 == 0) << (16 * i)
+                });
+                // SAFETY: blend disabled, write mask RGBA, no extension pointers.
+                let attachment = VkPipelineColorBlendAttachmentState {
+                    colorWriteMask: 15,
+                    ..unsafe { zeroed() }
+                };
+                let packet = DirectDraw {
+                    mesh_depth: None,
+                    quad_mask: Some(mask),
+                    vertex: vec![],
+                    pixel: code.clone(),
+                    layout: vec![],
+                    state: FixedState {
+                        wireframe: false,
+                        conservative: false,
+                        cull: 0,
+                        front: 0,
+                        clamp: false,
+                        bias: [0.; 3],
+                        sample_mask: 0,
+                        alpha_coverage: false,
+                        depth_test: false,
+                        depth_write: false,
+                        compare: 0,
+                        bounds: false,
+                        stencil: false,
+                        faces: [[0; 7]; 2],
+                        attachments: vec![attachment],
+                    },
+                    format,
+                    size: [16, 16],
+                    viewport: DrawViewport {
+                        x: 0.,
+                        y: 0.,
+                        width: 16.,
+                        height: 16.,
+                        near: 0.,
+                        far: 1.,
+                        clip: [0, 0, 16, 16],
+                    },
+                    vertices: 3,
+                    instances: 1,
+                    first: 0,
+                    first_instance: 0,
+                    inputs: vec![],
+                    textures: vec![],
+                    heaps: MaterialHeaps::default(),
+                    render_scale: None,
+                    initial: None,
+                    vertex_buffers: vec![],
+                };
+                let result = self.draw_prepared(packet, None, |_| {
+                    let mut arena = Arena {
+                        bytes: vec![0; 4096],
+                        push: [0; 64],
+                    };
+                    // Neither shader dereferences this sentinel. The upper
+                    // word would hide every pixel if it overlapped QUAD_HIDDEN.
+                    arena.bind_feedback(0xf_0000_1000)?;
+                    let geometry = CompiledShader {
+                        words: crate::vk::compose::vertex_spirv(),
+                        stage: ShaderStage::Vertex,
+                        entry_point: "main".to_owned(),
+                        workgroup_size: [1; 3],
+                        lds_dwords: 0,
+                        uses_raw_desc: false,
+                        uses_bvh64: false,
+                        uses_demote: false,
+                        wave64: false,
+                        harness_points: vec![],
+                        literal_samplers: vec![],
+                    };
+                    Ok((
+                        arena,
+                        DrawProgram {
+                            geometry,
+                            pixel: Some(ps.clone()),
+                            per_sample: false,
+                            written: 1,
+                            rectangle: None,
+                        },
+                    ))
+                })?;
+                // The first three vertices cover the lower-left triangle.
+                // Skip the exact diagonal to avoid tie-breaking assumptions.
+                for (i, pixel) in result.pixels.chunks_exact(4).enumerate() {
+                    let (x, y) = (i % 16, i / 16);
+                    if x == y {
+                        continue;
+                    }
+                    let visible = x < y && hidden & (1 << ((x & 1) + 2 * (y & 1))) == 0;
+                    let rgb = if format == 29 { 188u8 } else { 128u8 };
+                    let expected = if visible { [rgb, 255, 0, 255] } else { [0; 4] };
+                    if pixel[0].abs_diff(expected[0]) > u8::from(visible)
+                        || pixel[1..] != expected[1..]
+                    {
+                        return Err(VkError::InvalidArgument(format!(
+                            "quad {hidden:x} format {format} at {x},{y}: {pixel:?} expected {expected:?}"
+                        )));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+#[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn audit_identifies_typed_defaults_without_relaxing_validation() {
+        let mut words = vec![0x07230203, 0, 0, 0, 0];
+        for binding in [SAMPLED_2D, SAMPLED_1D, BINDING_SAMPLERS] {
+            words.extend([(4 << 16) | 71, 5, 33, binding]);
+        }
+        let mut seen = vec![];
+        let audit = inspect_module(&words, false, true, false, false, true, |b, fallback| {
+            seen.push((b, fallback))
+        });
+        assert_eq!(audit, Ok(true));
+        assert_eq!(
+            seen,
+            [
+                (SAMPLED_2D, false),
+                (SAMPLED_1D, true),
+                (BINDING_SAMPLERS, true)
+            ]
+        );
+        assert_eq!(audit, check_module(&words, true, false, false, true));
+        assert!(check_module(&words, true, false, false, false).is_err());
+        words.extend([(4 << 16) | 71, 7, 33, 29]);
+        assert!(inspect_module(&words, false, true, false, false, true, |_, _| {}).is_err());
+    }
+
     #[test]
     fn reject_unknown_bindings() {
         let bindings_supported = |words: &[u32], image, array, sampler| {
@@ -1631,9 +2131,43 @@ mod tests {
     }
 
     #[test]
+    fn feedback_cannot_hide_quad_pixels() {
+        for hidden in 0u32..16 {
+            let mut arena = Arena {
+                bytes: Vec::new(),
+                push: [0; 64],
+            };
+            let mut mask = sample_mask::ALL;
+            for lane in 0..4 {
+                if hidden & (1 << lane) != 0 {
+                    mask &= !(1u64 << (lane * 16));
+                }
+            }
+            arena.bind_quad(mask, true, true).unwrap();
+            // Nonzero bits in each half catch regressions on both dwords.
+            let address = 0x0000_000f_1234_5000u64;
+            arena.bind_feedback(address).unwrap();
+            assert_eq!(
+                arena.push[morfin_shader::spirv::QUAD_HIDDEN as usize],
+                hidden
+            );
+            let i = morfin_shader::indexed_abi::COMPACT_FEEDBACK_PUSH as usize;
+            assert_eq!(&arena.push[i..i + 2], &[0x1234_5000, 0xf]);
+            assert!(arena.bind_feedback(address).is_err());
+        }
+        let mut a = Arena {
+            bytes: Vec::new(),
+            push: [0; 64],
+        };
+        assert!(a.bind_quad(0, false, true).is_err());
+        assert!(a.bind_quad(0, true, false).is_err());
+        assert!(a.bind_quad(sample_mask::ALL, false, false).is_ok());
+    }
+    #[test]
     fn material_requires_color_and_an_exact_match_on_every_attachment() {
         let before = vec![0; 29 * 4];
         let mut draw = DrawReport {
+            access: None,
             default_table: false,
             pixels: before.clone(),
             changed: 0,
@@ -1656,6 +2190,16 @@ mod tests {
         let near = measure(&draw, &expected);
         assert!(!near.verified());
         assert_eq!(near.peak_byte_delta, [0, 0, 1, 0, 0, 0, 0, 0]);
+        assert_eq!(near.common_writes, near.written);
+        assert_eq!(near.common_errors, near.differences);
+        draw.pixels[24] = 255;
+        draw.pixels[115] = 0;
+        let mixed = measure(&draw, &expected);
+        assert_eq!(mixed.differences, [0, 0, 2, 0, 0, 0, 0, 1]);
+        assert_eq!(mixed.common_writes, [1, 1, 1, 0, 0, 0, 0, 0]);
+        assert_eq!(mixed.common_errors, [0, 0, 1, 0, 0, 0, 0, 0]);
+        assert_eq!(mixed.common_peak, near.peak_byte_delta);
+        assert!(!mixed.verified());
         assert!(draw.compare_color(&before, &expected, [1, 4], 2).is_none());
         assert!(
             draw.compare_color(&before, &expected, [u32::MAX, u32::MAX], 6)
@@ -1665,6 +2209,7 @@ mod tests {
     #[test]
     fn depth_match_requires_visible_writes() {
         let report = DrawReport {
+            access: None,
             default_table: false,
             pixels: vec![0, 0, 0xff, 1],
             changed: 1,
