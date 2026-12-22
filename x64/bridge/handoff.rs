@@ -328,6 +328,21 @@ impl Drop for Verification {
         );
     }
 }
+const MAX_DRAWS: usize = 4;
+pub(crate) fn batch_limit() -> usize {
+    static LIMIT: OnceLock<usize> = OnceLock::new();
+    *LIMIT.get_or_init(|| {
+        if shared_mode().is_some() {
+            std::env::var("MORFIN_MESH_BATCH")
+                .ok()
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(1usize)
+                .clamp(1, MAX_DRAWS)
+        } else {
+            1
+        }
+    })
+}
 struct Work {
     expected: Expected,
     recorded: bool,
@@ -337,6 +352,8 @@ struct Work {
 }
 
 pub(crate) struct Fallback {
+    count: usize,
+    issued: std::cell::Cell<usize>,
     job: Arc<Mutex<Option<Work>>>,
     signature: ID3D12CommandSignature,
     args: ID3D12Resource,
@@ -344,7 +361,7 @@ pub(crate) struct Fallback {
 impl Fallback {
     fn new(tail: &HostList, x: u32, job: Arc<Mutex<Option<Work>>>) -> Option<Self> {
         let h = host()?;
-        let (args, p) = tail.upload(h, 16)?;
+        let (args, p) = tail.upload(h, (4 + MAX_DRAWS * 12) as u64)?;
         if p.is_null() {
             return None;
         }
@@ -368,19 +385,115 @@ impl Fallback {
                 .ok()?;
         }
         Some(Self {
+            count: 1,
+            issued: std::cell::Cell::new(0),
             job,
             signature: signature?,
             args,
         })
     }
+    // Only the thin translator can extend a recorded prefix. It has not
+    // submitted either list and admits no intervening draw, target change,
+    // query, queue wait or barrier. Fallbacks keep the original game order.
+    pub(crate) fn append(
+        &mut self,
+        s: &mut State,
+        head: &HostList,
+        tail: &HostList,
+        x: u32,
+    ) -> Option<()> {
+        if self.count >= batch_limit()
+            || self.count != self.issued.get()
+            || !(1..=65535).contains(&x)
+            || tail.queries().open()
+            || s.masked_out()
+            || FAILED.load(Acquire)
+        {
+            return None;
+        }
+        let mut guard = self.job.lock().unwrap_or_else(|e| e.into_inner());
+        let first = guard.as_mut()?.probe.as_mut()?;
+        let mut same = false;
+        morfin_world::with_key(s.pipeline as This, |k| same = k == first.name);
+        if !same || s.prepare_for(tail, true).is_none() {
+            return None;
+        }
+        let next = prepare_mesh(s, head, &first.name, x, true)?;
+        let before = first.before.as_ref()?;
+        let colors = &next.before.as_ref()?.colors;
+        let base = first.packet.mesh_depth.as_mut()?;
+        let depth = next.packet.mesh_depth.as_ref()?;
+        if !Arc::ptr_eq(&first.tx, &next.tx)
+            || colors.len() != before.colors.len()
+            || !colors
+                .iter()
+                .zip(&before.colors)
+                .all(|(a, b)| Arc::ptr_eq(a, b))
+            || first.packet.size != next.packet.size
+            || base.colors != depth.colors
+            || base.planes.is_none()
+            || depth.resident.is_none()
+            || next.mesh_read.is_some()
+            || !next.packet.heaps.feedback
+            || next.packet.textures.is_empty()
+        {
+            return None;
+        }
+        // One shared count controls every indirect command. Only its argument
+        // offset changes, so validation cannot suppress part of a batch.
+        let off = 4 + self.count * 12;
+        let mut ptr = std::ptr::null_mut();
+        unsafe {
+            self.args
+                .Map(0, Some(&D3D12_RANGE { Begin: 0, End: 0 }), Some(&mut ptr))
+                .ok()?;
+            if ptr.is_null() {
+                self.args.Unmap(0, None);
+                return None;
+            }
+            std::ptr::copy_nonoverlapping(
+                [x, 1, 1].as_ptr().cast::<u8>(),
+                ptr.cast::<u8>().add(off),
+                12,
+            );
+            self.args.Unmap(
+                0,
+                Some(&D3D12_RANGE {
+                    Begin: off,
+                    End: off + 12,
+                }),
+            );
+        }
+        census(s, x);
+        base.following.push(next.packet);
+        self.count += 1;
+        Some(())
+    }
     pub(crate) fn record(&self, tail: &HostList) {
         // SAFETY: the original PSO, descriptors and targets have been rebound
         // on the new list. The count remains one until a validated transfer.
         unsafe {
-            tail.list
-                .ExecuteIndirect(&self.signature, 1, &self.args, 4, &self.args, 0)
+            tail.list.ExecuteIndirect(
+                &self.signature,
+                1,
+                &self.args,
+                4 + 12 * self.issued.get() as u64,
+                &self.args,
+                0,
+            )
         };
-        tail.hold(Box::new((self.args.clone(), self.signature.clone())));
+        if self.issued.get() == 0 {
+            tail.hold(Box::new((self.args.clone(), self.signature.clone())));
+        }
+        self.issued.set(self.issued.get() + 1);
+    }
+    pub(crate) fn finish(self, tail: &HostList) {
+        if self.issued.get() != self.count {
+            return;
+        }
+        if self.count > 1 {
+            tracing::info!(draws = self.count, "Morfin: sealed contiguous mesh batch");
+        }
         let mut lock = self.job.lock().unwrap_or_else(|e| e.into_inner());
         let Some(work) = lock.as_mut() else { return };
         let Some(probe) = work.probe.as_ref() else {
@@ -594,6 +707,7 @@ fn run(queue: &ID3D12CommandQueue, work: &mut Work, args: &ID3D12Resource) -> Op
         read.resolve(&mut packet)?;
     }
     let depth = packet.mesh_depth.as_mut()?;
+    let draws = 1 + depth.following.len();
     let shared = depth.planes.is_some();
     let verify = depth.planes.as_ref().is_none_or(|p| p.verify());
     let start = if verify {
@@ -639,7 +753,7 @@ fn run(queue: &ID3D12CommandQueue, work: &mut Work, args: &ID3D12Resource) -> Op
             .filter(|(a, b)| a != b)
             .count();
         if changed == 0 {
-            tracing::info!(frame, key = name, "Morfin: no visible color change");
+            tracing::info!(frame, key = name, draws, "Morfin: no visible color change");
             return None;
         }
         if !shared {
@@ -670,6 +784,7 @@ fn run(queue: &ID3D12CommandQueue, work: &mut Work, args: &ID3D12Resource) -> Op
         frame,
         key = name,
         changed,
+        draws,
         shared,
         verify,
         prefix_us,

@@ -377,7 +377,7 @@ pub(super) fn before_draw(s: &mut State, list: &HostList, call: Call) -> Option<
             if handoff::active() && (s.masked_out() || s.prepare_for(list, true).is_none()) {
                 return;
             }
-            probe = prepare_mesh(s, list, k, n);
+            probe = prepare_mesh(s, list, k, n, false);
             if probe.is_none()
                 && handoff::active()
                 && let Some(samples) = SAMPLES.get()
@@ -1488,7 +1488,13 @@ fn color_targets(
     }
     Some(result)
 }
-fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe>> {
+fn prepare_mesh(
+    s: &State,
+    list: &HostList,
+    k: &str,
+    n: u32,
+    following: bool,
+) -> Option<Box<Probe>> {
     use morfin_vk::vk::world_pipeline::{LIVE_SLOTS, mesh_material};
     use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
     static TOTAL: AtomicUsize = AtomicUsize::new(0);
@@ -2075,13 +2081,15 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
         })?)
     };
     let mode = handoff::shared_mode();
-    if let Some(verify) = mode {
+    if let Some(verify) = mode
+        && !following
+    {
         let gpu = morfin_vk::vk::interop::MeshPlanes::new(&host()?.device, packet.size, verify)
             .map_err(|error| tracing::warn!(key=k,%error,"Morfin: shared G-buffer unavailable"))
             .ok()?;
         packet.mesh_depth.as_mut()?.planes = Some(gpu);
     }
-    let reads = if mode == Some(false) {
+    let reads = if following || mode == Some(false) {
         Vec::new()
     } else {
         read_planes(list, &tx, &colors)?

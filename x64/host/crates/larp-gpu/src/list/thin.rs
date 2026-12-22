@@ -3026,7 +3026,11 @@ fn translate_run<'a>(
     recording: &Recording,
     Progress { calls, skip, counts }: &mut Progress,
 ) -> Option<(u64, &'a [u64])> {
+    let mut mesh_run=None;
     for (op, w) in commands {
+        if mesh_run.is_some() && !mesh_continuation(op) {
+            super::finish_mesh_run(back,&mut mesh_run);
+        }
         *calls += 1;
         if *calls % 64 == 0 {
             *skip = recording.abandoned.load(Acquire);
@@ -3154,7 +3158,7 @@ fn translate_run<'a>(
                         tracing::warn!(x, y, z, "mesh dispatches: one with y or z groups; only x is run (said once)")
                     });
                 }
-                super::mesh_on_back(back, x);
+                super::mesh_member(back, x, &mut mesh_run);
             }
             plain_op::DISPATCH_MESH_X => {
                 let _zone = larp_tracy::zone_fine!("list: mesh dispatch");
@@ -3164,7 +3168,7 @@ fn translate_run<'a>(
                     static ONCE: std::sync::Once = std::sync::Once::new();
                     ONCE.call_once(|| tracing::warn!("mesh dispatches: an indirect one dropped (said once)"));
                 } else {
-                    super::mesh_on_back(back, x);
+                    super::mesh_member(back, x, &mut mesh_run);
                 }
             }
             plain_op::EXECUTE_INDIRECT => {
@@ -3239,10 +3243,21 @@ fn translate_run<'a>(
                 let depth = if w[2] != 0 { place(count) } else { 0 };
                 super::with_back_state(back, |host, s| s.set_targets(host, &handles[..count], depth));
             }
-            _ => return Some((op, w)),
+            _ => {
+                super::finish_mesh_run(back,&mut mesh_run);
+                return Some((op,w));
+            }
         }
     }
+    super::finish_mesh_run(back,&mut mesh_run);
     None
+}
+
+// A positive list is deliberate. Target changes, barriers, waits, queries,
+// unrelated work and future opcodes always end the batch before they run.
+fn mesh_continuation(op:u64)->bool{
+    matches!(op,TABLE|ROOT_VIEW|plain_op::GRAPHICS_VIEW|plain_op::GRAPHICS_CONSTANT|
+        GRAPHICS_CONSTANTS|plain_op::QUAD_MASK|plain_op::DISPATCH_MESH|plain_op::DISPATCH_MESH_X)
 }
 
 /// The rest of [`translate`]: a call made on the list itself, not on its
@@ -4763,6 +4778,20 @@ mod elision_tests {
 #[cfg(test)]
 mod chunk_tests {
     use super::*;
+
+    #[test]
+    fn morfin_mesh_run_stops_before_unrelated_commands() {
+        for op in [TABLE, ROOT_VIEW, GRAPHICS_CONSTANTS, plain_op::GRAPHICS_VIEW,
+            plain_op::GRAPHICS_CONSTANT, plain_op::QUAD_MASK, plain_op::DISPATCH_MESH,
+            plain_op::DISPATCH_MESH_X] {
+            assert!(mesh_continuation(op));
+        }
+        for op in [plain_op::DRAW, plain_op::DRAW_INDEXED, plain_op::SET_PIPELINE,
+            plain_op::DISPATCH, plain_op::EXECUTE_INDIRECT, VIEWPORTS, SCISSORS,
+            HEAPS, UPLOAD, RESET, CLOSE, u64::MAX] {
+            assert!(!mesh_continuation(op));
+        }
+    }
 
     #[test]
     fn fixed_writer_matches_slice_encoding_for_mixed_commands() {

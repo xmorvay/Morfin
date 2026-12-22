@@ -194,9 +194,37 @@ fn with_back_state(back: &mut Recorded, f: impl FnOnce(&crate::host::HostList, &
     crate::copystat::recorded(started);
 }
 
+// Only a thin run can keep a prefix open across adjacent dispatches.
+// The continuation already contains each dispatch in its original position.
+struct MeshRun {
+    prefix: Arc<HostLease>,
+    fallback: crate::draw::morfin_draw::handoff::Fallback,
+}
+fn finish_mesh_run(back:&mut Recorded, run:&mut Option<MeshRun>) {
+    if let Some(open)=run.take(){
+        open.prefix.close();
+        if let Some(tail)=&back.host {open.fallback.finish(tail);}
+    }
+}
 fn mesh_on_back(back: &mut Recorded, x: u32) {
+    let mut run=None;
+    mesh_member(back,x,&mut run);
+    finish_mesh_run(back,&mut run);
+}
+fn mesh_member(back:&mut Recorded,x:u32,run:&mut Option<MeshRun>){
     use crate::draw::morfin_draw::handoff;
-    let fallback = handoff::active().then(|| {
+    if !handoff::active(){
+        return with_back_state(back, |list,s|s.dispatch_mesh(list,x,None));
+    }
+    if let Some(open)=run.as_mut() {
+        if let Some(tail)=&back.host
+            && open.fallback.append(&mut back.state,&open.prefix,tail,x).is_some() {
+            with_back_state(back,|list,s|s.dispatch_mesh(list,x,Some(&open.fallback)));
+            return;
+        }
+        finish_mesh_run(back,run);
+    }
+    *run = (|| {
         let head = back.host.as_ref()?;
         let probe = handoff::capture(&mut back.state, head, x)?;
         let tail = fresh_list(false)?;
@@ -204,13 +232,13 @@ fn mesh_on_back(back: &mut Recorded, x: u32) {
         // Follow the normal part boundary protocol. No active occlusion
         // query may cross a draw that could leave the graphics queue.
         back.state.settle_before_close(head);
-        head.close();
         let previous = back.host.replace(HostLease::new(tail))?;
-        back.earlier.push(Part { waits: std::mem::take(&mut back.gate), host: previous });
+        back.earlier.push(Part { waits: std::mem::take(&mut back.gate), host: previous.clone() });
         back.state.replay(back.host.as_ref()?);
-        Some(fallback)
-    }).flatten();
-    with_back_state(back, |list, s| s.dispatch_mesh(list, x, fallback.as_ref()));
+        Some(MeshRun{prefix:previous,fallback})
+    })();
+    with_back_state(back, |list, s| s.dispatch_mesh(list, x, run.as_ref().map(|r|&r.fallback)));
+    if run.is_some() && handoff::batch_limit()==1 {finish_mesh_run(back,run);}
 }
 
 fn mesh_on_list(this: This, x: u32) {
