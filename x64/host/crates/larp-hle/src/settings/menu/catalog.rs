@@ -399,7 +399,9 @@ options! {
             "No part of the game is known to read this extra sharpening strength.").slider(),
     }
     WORLD("World, vehicles and people") {
+        "particle_lighting_quality" => row("Particle lighting", "Lighting detail on smoke, sparks and dust."),
         "particle_quality" => row("Particles", "Quality of particles such as smoke, sparks and dust."),
+        "terrain_quality" => row("Terrain detail", "Geometric detail on hills and ground surfaces."),
         "tree_quality" => row("Trees", "Quality of the trees in the scene."),
         "vehicle_hd_count" => row("High-detail vehicles",
             "How many vehicles can appear in high detail at once.").slider(),
