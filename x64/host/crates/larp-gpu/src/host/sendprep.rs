@@ -42,6 +42,41 @@ fn min_weight() -> u64 {
     })
 }
 
+// Like the frame-latency policy in x64/vk, express the lookahead in
+// frames. D3D12 signals once per group, so estimate one frame of work from
+// the previous frame's *unsplit* calls per queue. Never feed split counts
+// back into the budget. This only permits planning, not bypassing a fence.
+static CALLS_THIS_FRAME: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
+static PLAN_LIMIT: [AtomicU64; 2] = [const { AtomicU64::new(2) }; 2];
+
+fn use_frame_limit() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        std::env::var("MORFIN_PREPARE_FRAME").as_deref() == Ok("1")
+            && std::env::var_os("LARP_SEND_AS_PREPARED_MAX_INFLIGHT").is_none()
+    })
+}
+
+fn frame_limit(calls: u64) -> u64 {
+    calls.clamp(2, 8)
+}
+
+pub(crate) fn finish_frame() {
+    if use_frame_limit() {
+        for (calls, limit) in CALLS_THIS_FRAME.iter().zip(&PLAN_LIMIT) {
+            limit.store(frame_limit(calls.swap(0, Relaxed)), Relaxed);
+        }
+    }
+}
+
+#[test]
+fn frame_limit_is_bounded_and_keeps_the_shallow_queue_fast_path() {
+    assert_eq!([0, 1, 2, 4, 7, 8, 16, u64::MAX].map(frame_limit), [2, 2, 2, 4, 7, 8, 8, 8]);
+    assert!(should_split(4, frame_limit(6), || panic!("no query needed")));
+    assert!(!should_split(20, frame_limit(7), || 13));
+    assert!(should_split(20, frame_limit(7), || 14));
+}
+
 fn split_max_inflight() -> u64 {
     static MAX: OnceLock<u64> = OnceLock::new();
     *MAX.get_or_init(|| {
@@ -78,6 +113,7 @@ fn mode() -> u8 {
                 parts = parts(),
                 min_weight = min_weight(),
                 max_inflight = split_max_inflight(),
+                frame_limit = use_frame_limit(),
                 "send as prepared: {}",
                 if m == REPORT {
                     "groups planned and timed, behaviour unchanged"
@@ -597,7 +633,13 @@ pub(crate) fn execute(host: &super::Host, lists: &[This], queue: usize) -> bool 
         return false;
     }
     let sent = host.signalled[queue].load(Acquire);
-    if !should_split(sent, split_max_inflight(), || {
+    let limit = if use_frame_limit() {
+        CALLS_THIS_FRAME[queue].fetch_add(1, Relaxed);
+        PLAN_LIMIT[queue].load(Relaxed)
+    } else {
+        split_max_inflight()
+    };
+    if !should_split(sent, limit, || {
         // SAFETY: a plain query of the live host queue's fence.
         unsafe { host.fences[queue].GetCompletedValue() }
     }) {
