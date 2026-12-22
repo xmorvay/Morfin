@@ -310,6 +310,100 @@ pub(crate) fn prewarm() {
     drop(output_buffer_in(&SCRATCH, SCRATCH_BYTES, crate::frame::current(), 1, make_scratch));
 }
 
+// Like PengVIn host_textures/staging, keep one CPU-visible card block
+// for sequential mip writes. A burst can spill to the regular upload heap.
+// CPU readbacks never use this path. Only the detile shader reads the data.
+const CARD_BLOCK: u64 = 16 << 20;
+static CARD_BYTES: AtomicU64 = AtomicU64::new(0);
+static RAM_BYTES: AtomicU64 = AtomicU64::new(0);
+
+struct InputBlock {
+    buffer: Arc<ID3D12Resource>,
+    mapped: *mut u8,
+    used: u64,
+}
+
+// SAFETY: the resource is free-threaded. The mutex serializes reservations,
+// not writes. Each live writer/GPU submission keeps a lease on its range.
+unsafe impl Send for InputBlock {}
+
+fn reserve_input<T>(buffer: &mut Arc<T>, used: &mut u64, bytes: u64) -> Option<u64> {
+    if bytes == 0 || bytes > CARD_BLOCK {
+        return None;
+    }
+    let n = bytes.next_multiple_of(512);
+    if *used > CARD_BLOCK - n {
+        Arc::get_mut(buffer)?;
+        *used = 0;
+    }
+    let start = *used;
+    *used += n;
+    Some(start)
+}
+
+#[test]
+fn card_input_wraps_only_when_idle() {
+    let mut owner = Arc::new(());
+    let mut at = 0;
+    assert_eq!(reserve_input(&mut owner, &mut at, u64::MAX), None);
+    assert_eq!(reserve_input(&mut owner, &mut at, 0), None);
+    assert_eq!(reserve_input(&mut owner, &mut at, 17), Some(0));
+    let live = owner.clone();
+    assert_eq!(reserve_input(&mut owner, &mut at, CARD_BLOCK - 512), Some(512));
+    assert_eq!(reserve_input(&mut owner, &mut at, 1), None);
+    assert_eq!(at, CARD_BLOCK);
+    drop(live);
+    assert_eq!(reserve_input(&mut owner, &mut at, CARD_BLOCK), Some(0));
+}
+
+fn card_mode() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("MORFIN_GPU_STAGE").as_deref() == Ok("1"))
+}
+
+fn card_input(bytes: u64) -> Option<(crate::texevents::UploadBuffer, u64, *mut u8)> {
+    if !card_mode() { return None; }
+    let input = try_card_input(bytes);
+    let count = if input.is_some() { &CARD_BYTES } else { &RAM_BYTES };
+    count.fetch_add(bytes, Ordering::Relaxed);
+    input
+}
+
+fn try_card_input(bytes: u64) -> Option<(crate::texevents::UploadBuffer, u64, *mut u8)> {
+    static BLOCK: Mutex<Option<InputBlock>> = Mutex::new(None);
+    static FAILED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if bytes == 0 || bytes > CARD_BLOCK || FAILED.load(Ordering::Relaxed)
+        || crate::cardmem::pressure_level() > 0
+    {
+        return None;
+    }
+    let mut slot = BLOCK.try_lock().ok()?;
+    if slot.is_none() {
+        let host = crate::host::host()?;
+        if !host.card_mapped_supported() { return None; }
+        let budget = crate::cardmem::figures()?;
+        if budget.target().saturating_sub(budget.used) < CARD_BLOCK { return None; }
+        let Some((resource, mapped)) = host.card_mapped_buffer(Pool::Upload, CARD_BLOCK) else {
+            // Do not retry a failed allocation for every mip in the session.
+            FAILED.store(true, Ordering::Relaxed);
+            return None;
+        };
+        *slot = Some(InputBlock { buffer: Arc::new(resource), mapped, used: 0 });
+    }
+    let block = slot.as_mut()?;
+    let offset = reserve_input(&mut block.buffer, &mut block.used, bytes)?;
+    let keep = crate::texevents::UploadBuffer::Shared(block.buffer.clone());
+    // SAFETY: reserve_input bounded offset + bytes by the mapped block.
+    Some((keep, offset, unsafe { block.mapped.add(offset as usize) }))
+}
+
+pub(crate) fn report_card_input(frame: u64) {
+    if card_mode() {
+        tracing::info!(frame, card_bytes = CARD_BYTES.load(Ordering::Relaxed),
+            fallback_bytes = RAM_BYTES.load(Ordering::Relaxed), "D3D12 detile input");
+    }
+}
+
 /// The source upload and scratch output must live until the mip send finishes.
 #[derive(Clone)]
 pub(crate) struct Prepared {
@@ -351,8 +445,9 @@ pub(crate) fn prepare(
         return None;
     }
     let (output, output_at, scratch) = output_buffer(output_bytes, make_scratch)?;
-    let (raw, raw_at, data) = crate::texevents::upload_memory(source.len() as u64)?;
-    // SAFETY: upload_memory maps at least source.len() writable bytes at data.
+    let bytes = source.len() as u64;
+    let (raw, raw_at, data) = card_input(bytes).or_else(|| crate::texevents::upload_memory(bytes))?;
+    // SAFETY: either path reserves source.len() exclusive mapped bytes until raw retires.
     unsafe { std::ptr::copy_nonoverlapping(source.as_ptr(), data, source.len()) };
     footprint.Offset = output_at;
     Some(Prepared {

@@ -2079,6 +2079,7 @@ pub(crate) fn report_staging(frame: u64) {
         } else {
             reuse_uploads()
         };
+        crate::detile_gpu::report_card_input(frame);
         tracing::info!(frame, reuse, made = ARENAS_MADE.load(Relaxed),
             recycled = ARENAS_REUSED.load(Relaxed), "D3D12 texture staging");
     }
