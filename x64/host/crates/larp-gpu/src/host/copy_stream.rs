@@ -1,6 +1,66 @@
 //! Bypass the copy-span planner when uploads are already disjoint.
 
 use super::{CopySpan, copy_spans};
+use std::sync::{OnceLock, atomic::{AtomicU64, Ordering::Relaxed}};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Ranges { Reference, Isolated, Trial }
+
+fn ranges() -> Ranges {
+    static MODE: OnceLock<Ranges> = OnceLock::new();
+    *MODE.get_or_init(|| match std::env::var("MORFIN_COPY_RANGES").as_deref() {
+        Ok("1") => Ranges::Isolated,
+        Ok("trial") if stats_enabled() && std::env::var_os("LARP_DATA_DIR").is_some() => Ranges::Trial,
+        _ => Ranges::Reference,
+    })
+}
+
+pub(super) fn stats_enabled() -> bool {
+    static STATS: OnceLock<bool> = OnceLock::new();
+    *STATS.get_or_init(|| std::env::var("MORFIN_FRAME_TIMES").as_deref() == Ok("1"))
+}
+
+fn trial(frame: u64) -> bool {
+    matches!(frame.saturating_sub(6400) / 600, 1 | 2 | 4 | 7)
+}
+
+pub(super) fn range_mode() -> bool {
+    match ranges() {
+        Ranges::Reference => false,
+        Ranges::Isolated => true,
+        Ranges::Trial => trial(crate::queue::presented()),
+    }
+}
+
+// Benchmark only. Keep copy counts separate from bytes and wall time.
+// The forward and reverse pairs balance streaming changes over the run.
+static PLANS: [[AtomicU64; 5]; 2] = [const { [const { AtomicU64::new(0) }; 5] }; 2];
+
+pub(super) fn note_plan(fast: bool, inputs: usize, isolated: usize, spans: usize, time: std::time::Duration) {
+    for (c, value) in PLANS[fast as usize].iter().zip([1, inputs, isolated, spans, time.as_nanos() as usize]) {
+        c.fetch_add(value as u64, Relaxed);
+    }
+}
+
+pub(crate) fn report(frame: u64) {
+    if !stats_enabled() || frame < 6400 || !(frame - 6400).is_multiple_of(600) {
+        return;
+    }
+    for (i, counters) in PLANS.iter().enumerate() {
+        let [calls, inputs, isolated, spans, nanos] = counters.each_ref().map(|v| v.swap(0, Relaxed));
+        if calls > 0 {
+            tracing::info!(frame, fast = i, calls, inputs, isolated, spans, nanos, "D3D12 copy ranges");
+        }
+    }
+}
+
+#[test]
+fn isolated_trial_restores_reference() {
+    assert!(!trial(6399));
+    assert_eq!([0,1,2,3,4,5,6,7,8].map(|i| trial(6400 + i * 600)),
+               [false,true,true,false,true,false,false,true,false]);
+    assert!(!trial(u64::MAX));
+}
 
 pub(super) struct Upload {
     pub(super) to: usize,

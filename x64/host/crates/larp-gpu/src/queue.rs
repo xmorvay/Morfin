@@ -1342,6 +1342,7 @@ extern "system" fn present(
     #[cfg(feature = "diagnostics")]
     crate::passrec::presented(frame);
     crate::host::sendprep::finish_frame(frame);
+    crate::host::report_copy_ranges(frame);
     crate::gpu_work::present(frame);
     drop(order);
     if let Some(hook) = ON_PRESENT.get() {

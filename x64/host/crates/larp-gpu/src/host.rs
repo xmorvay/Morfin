@@ -420,6 +420,7 @@ impl<R: std::borrow::Borrow<ID3D12Resource>> CopyUp<R> {
 }
 
 mod copy_stream;
+pub(crate) use copy_stream::report as report_copy_ranges;
 
 /// Share one copy list across preparation phases for disjoint destinations.
 /// Each drain resolves its own overlaps. Flush before a later drain of the
@@ -566,6 +567,17 @@ struct CopySpan {
 /// immutable staging memory and destinations are separate, non-aliasing
 /// buffers. The resulting copies write disjoint ranges in destination order.
 fn copy_spans(places: impl ExactSizeIterator<Item = (usize, u64, u64)>) -> Vec<CopySpan> {
+    let accelerated = copy_stream::range_mode();
+    let measure = copy_stream::stats_enabled().then(std::time::Instant::now);
+    let n = places.len();
+    let (out, isolated) = plan_copy_ranges(places, accelerated);
+    if let Some(start) = measure {
+        copy_stream::note_plan(accelerated, n, isolated, out.len(), start.elapsed());
+    }
+    out
+}
+
+fn plan_copy_ranges(places: impl ExactSizeIterator<Item = (usize, u64, u64)>, accelerated: bool) -> (Vec<CopySpan>, usize) {
     let mut starts = Vec::with_capacity(places.len());
     starts.extend(places.enumerate().filter_map(|(index, (buffer, at, len))| {
         (len != 0).then_some((buffer, at, index, at.saturating_add(len)))
@@ -573,39 +585,72 @@ fn copy_spans(places: impl ExactSizeIterator<Item = (usize, u64, u64)>) -> Vec<C
     starts.sort_unstable();
     let mut spans: Vec<CopySpan> = Vec::with_capacity(starts.len());
     let mut active = std::collections::BinaryHeap::new();
+    let mut isolated = 0;
     for buffer in starts.chunk_by(|a, b| a.0 == b.0) {
-        let mut next = buffer.iter().peekable();
-        let mut at = buffer[0].1;
-        loop {
-            while let Some(&&(_, from, index, end)) = next.peek() {
-                if from > at {
-                    break;
+        // Keep separate destination regions out
+        // of dependency resolution. Only intersecting writes need the
+        // last-writer sweep. Touching runs may still coalesce at emit.
+        if accelerated {
+            let mut first = 0;
+            while first < buffer.len() {
+                let (_, from, copy, mut end) = buffer[first];
+                let mut past = first + 1;
+                while past < buffer.len() && buffer[past].1 < end {
+                    end = end.max(buffer[past].3);
+                    past += 1;
                 }
-                active.push((index, end));
-                next.next();
+                if past == first + 1 {
+                    if from < end {
+                        spans.push(CopySpan { copy, from, to: end });
+                        isolated += 1;
+                    }
+                } else {
+                    sweep_copy_overlaps(&buffer[first..past], &mut active, &mut spans);
+                }
+                first = past;
             }
-            while active.peek().is_some_and(|&(_, end)| end <= at) {
-                active.pop();
-            }
-            let chosen = active.peek().copied();
-            let boundary = next.peek().map(|s| s.1);
-            let Some((copy, end)) = chosen else {
-                let Some(from) = boundary else { break };
-                at = from;
-                continue;
-            };
-            let to = boundary.map_or(end, |from| from.min(end));
-            if let Some(last) = spans.last_mut()
-                && last.copy == copy && last.to == at
-            {
-                last.to = to;
-            } else {
-                spans.push(CopySpan { copy, from: at, to });
-            }
-            at = to;
+        } else {
+            sweep_copy_overlaps(buffer, &mut active, &mut spans);
         }
     }
-    spans
+    (spans, isolated)
+}
+
+fn sweep_copy_overlaps(
+    buffer: &[(usize, u64, usize, u64)],
+    active: &mut std::collections::BinaryHeap<(usize, u64)>,
+    spans: &mut Vec<CopySpan>,
+) {
+    let mut next = buffer.iter().peekable();
+    let mut at = buffer[0].1;
+    loop {
+        while let Some(&&(_, from, index, end)) = next.peek() {
+            if from > at {
+                break;
+            }
+            active.push((index, end));
+            next.next();
+        }
+        while active.peek().is_some_and(|&(_, end)| end <= at) {
+            active.pop();
+        }
+        let chosen = active.peek().copied();
+        let boundary = next.peek().map(|s| s.1);
+        let Some((copy, end)) = chosen else {
+            let Some(from) = boundary else { break };
+            at = from;
+            continue;
+        };
+        let to = boundary.map_or(end, |from| from.min(end));
+        if let Some(last) = spans.last_mut()
+            && last.copy == copy && last.to == at
+        {
+            last.to = to;
+        } else {
+            spans.push(CopySpan { copy, from: at, to });
+        }
+        at = to;
+    }
 }
 
 #[cfg(test)]
@@ -734,6 +779,26 @@ mod copy_span_tests {
         let spans = copy_spans([(1, end - 8, 8), (1, end - 4, 8)].into_iter());
         let ranges: Vec<_> = spans.iter().map(|s| (s.copy, s.from, s.to)).collect();
         assert_eq!(ranges, [(0, end - 8, end - 4), (1, end - 4, end)]);
+    }
+
+    #[test]
+    fn isolated_and_overlapping_runs_preserve_every_source_byte() {
+        let mut seed = 42_u32;
+        let mut next = || {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            u64::from(seed >> 12)
+        };
+        for n in 0..256 {
+            let mut input = vec![(0, 4, 6), (0, 10, 2), (0, 13, 20), (0, 14, 2),
+                                 (0, 16, 30), (1, u64::MAX - 3, 9), (1, u64::MAX, 8)];
+            for _ in 0..n {
+                let dest = next() as usize % 4;
+                input.push((dest, next() % 512, next() % 19));
+            }
+            let plan = |fast| super::plan_copy_ranges(input.iter().copied(), fast).0
+                .into_iter().map(|s| (s.copy, s.from, s.to)).collect::<Vec<_>>();
+            assert_eq!(plan(false), plan(true));
+        }
     }
 
     #[test]
