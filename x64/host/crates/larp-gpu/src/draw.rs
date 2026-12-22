@@ -13627,15 +13627,18 @@ impl State {
         let hash = based.and(p.stages.first()).map(|stage| stage.shader.hash.as_str());
         let mut exempt = hash.and_then(crate::indirect::bounded)
             .filter(|_| !water.as_ref().is_some_and(|r| r.needs_split));
+        let trim = crate::gpu_work::enabled(crate::gpu_work::TAIL);
         let active_parts = if let Some(hash) = hash && exempt.is_none() && water.is_none() {
             crate::indirect::active_parts(
-                crate::indirect::adaptive_split_enabled(), hash, p.stages[0].translated().threads,
+                trim || crate::indirect::adaptive_split_enabled(), hash, p.stages[0].translated().threads,
                 |layout| self.split_groups(p, layout),
             )
         } else {
             crate::indirect::SPLIT
         };
-        if active_parts == 1 {
+        // For the trial only discard proven empty suffixes. Even a single
+        // surviving part keeps the same clamp, budget and ordering barriers.
+        if active_parts == 1 && !trim {
             // Use the existing direct path, including record_check in diagnostics.
             exempt = Some(crate::indirect::Bound::Screen);
         }
@@ -13822,6 +13825,9 @@ impl State {
         let signature = &self.last_sig.2.as_ref().unwrap().0;
         if let Some((param, dword)) = parts {
             unsafe {
+                if trim && active_parts < crate::indirect::SPLIT {
+                    crate::gpu_work::hit(crate::gpu_work::TAIL);
+                }
                 for part in 0..active_parts {
                     list.list.SetComputeRoot32BitConstant(param, part * crate::indirect::PART, dword);
                     let at = at + u64::from(part) * crate::indirect::PART_BYTES;
