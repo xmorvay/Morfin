@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="232" viewBox="0 0 720 232" role="img">
+<title>config.toml</title>
+<rect x="0.5" y="0.5" width="719" height="231" rx="8" fill="#0f1117" stroke="#30262b"/>
+<g font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace" font-size="13">
+<text x="20" y="24" fill="#7d8590">config.toml</text>
+<line x1="0" y1="36" x2="720" y2="36" stroke="#30262b"/>
+<text x="20" y="60" fill="#b48ead">[display]</text>
+<text x="20" y="82" fill="#ff6b6b">console_profile</text>
+<text x="180" y="82" fill="#7d8590">=</text>
+<text x="204" y="82" fill="#e6edf3">&quot;series-s&quot;</text>
+<text x="348" y="82" fill="#7d8590">&quot;series-s&quot; or &quot;series-x&quot;</text>
+<text x="20" y="104" fill="#ff6b6b">resolution</text>
+<text x="180" y="104" fill="#7d8590">=</text>
+<text x="204" y="104" fill="#e6edf3">&quot;2560x1440&quot;</text>
+<text x="348" y="104" fill="#7d8590">DirectX 12 output</text>
+<text x="20" y="126" fill="#ff6b6b">tree_lod_distance</text>
+<text x="180" y="126" fill="#7d8590">=</text>
+<text x="204" y="126" fill="#e6edf3">1.25</text>
+<text x="348" y="126" fill="#7d8590">1 to 10, steps of 0.25</text>
+<text x="20" y="148" fill="#ff6b6b">colour_filter</text>
+<text x="180" y="148" fill="#7d8590">=</text>
+<text x="204" y="148" fill="#e6edf3">true</text>
+<text x="348" y="148" fill="#7d8590">natural light in SDR</text>
+<text x="20" y="192" fill="#b48ead">[input]</text>
+<text x="20" y="214" fill="#ff6b6b">key_binds</text>
+<text x="180" y="214" fill="#7d8590">=</text>
+<text x="204" y="214" fill="#e6edf3">&quot;tr-q&quot;</text>
+<text x="348" y="214" fill="#7d8590">&quot;tr-q&quot; or &quot;built-in&quot;</text>
+</g></svg>
