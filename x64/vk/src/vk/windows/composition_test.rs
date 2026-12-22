@@ -433,7 +433,7 @@ pub fn verify() -> Result<String, String> {
         };
         let line = super::interop::SceneTexture::sampled_1d(&d, strip, 9)?;
         let desc = line.resource().GetDesc();
-        if !line.0.one_d
+        if line.0.dimension != super::interop::Dimension::Line
             || line.0.default_view == 0
             || desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE1D
             || desc.MipLevels != 9
@@ -455,6 +455,26 @@ pub fn verify() -> Result<String, String> {
                 "Translated pixel shader verified on GPU, all 16 quad masks, linear and sRGB\n",
             );
         }
+        let volume_shape = Surface {
+            width: 16,
+            height: 8,
+            dxgi_format: 28,
+        };
+        let volume = super::interop::SceneTexture::sampled_3d(&d, volume_shape, 6, 32)?;
+        let desc = volume.resource().GetDesc();
+        if volume.0.dimension != super::interop::Dimension::Volume(32)
+            || volume.0.layers != 1
+            || volume.0.default_view == 0
+            || desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE3D
+            || desc.DepthOrArraySize != 32
+            || desc.MipLevels != 6
+            || super::interop::SceneTexture::sampled_3d(&d, volume_shape, 7, 32).is_ok()
+            || super::interop::SceneTexture::sampled_3d(&d, volume_shape, 1, 0).is_ok()
+            || super::interop::SceneTexture::sampled_3d(&d, volume_shape, 1, 129).is_ok()
+        {
+            return Err("3D material view".into());
+        }
+        report.push_str("Material 3D imported: RGBA8, 16x8x32, 6 mip levels\n");
         let array = super::interop::SceneTexture::sampled_array(
             &d,
             Surface {

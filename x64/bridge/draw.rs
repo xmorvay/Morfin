@@ -677,10 +677,17 @@ fn snapshot(
         ?view,
         "Morfin: native image input"
     );
-    let layers = u32::from(d.DepthOrArraySize);
+    let volume = d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D;
+    // A volume has one subresource per mip, not one per Z slice.
+    let layers = if volume {
+        1
+    } else {
+        u32::from(d.DepthOrArraySize)
+    };
     let one_d = d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE1D;
-    if (one_d && (layers != 1 || d.Height != 1))
-        || (!one_d && d.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D)
+    if (volume && heap_budget.is_none())
+        || (one_d && (layers != 1 || d.Height != 1))
+        || (!one_d && !volume && d.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D)
         || !(1..=64).contains(&layers)
         || (layers > 1
             && (view.is_none()
@@ -746,7 +753,9 @@ fn snapshot(
                     | (90, 87 | 91)
             ))
         || view.is_some_and(|w| {
-            w[1] != (if one_d {
+            w[1] != (if volume {
+                D3D12_SRV_DIMENSION_TEXTURE3D.0 as u32
+            } else if one_d {
                 2
             } else if layers > 1 {
                 5
@@ -755,7 +764,7 @@ fn snapshot(
             }) || mip >= u32::from(d.MipLevels)
                 || mip > 14
                 || w[6] != 0
-                || (layers == 1 && w[7] != 0)
+                || (!volume && !one_d && layers == 1 && w[7] != 0)
                 || (layers > 1 && (w[7] != layers || w[8] != 0 || w[9] != 0))
                 || w[2] != D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING
         })
@@ -823,6 +832,15 @@ fn snapshot(
     {
         return None;
     }
+    let depth_or_layers = if volume {
+        let z = u32::from(d.DepthOrArraySize).checked_shr(mip)?.max(1);
+        if !morfin_vk::vk::interop::shared_volume_supported(shape, z) {
+            return None;
+        }
+        z
+    } else {
+        layers
+    };
     let device = &host()?.device;
     // Charge the adapter's allocation size, including alignment, for the
     // copied mip range. A rejected view leaves its sparse descriptor null.
@@ -831,7 +849,7 @@ fn snapshot(
             Dimension: d.Dimension,
             Width: u64::from(shape.width),
             Height: shape.height,
-            DepthOrArraySize: layers as u16,
+            DepthOrArraySize: depth_or_layers as u16,
             MipLevels: levels as u16,
             Format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT(format as i32),
             SampleDesc: d.SampleDesc,
@@ -848,7 +866,9 @@ fn snapshot(
         }
         *budget -= charge;
     }
-    let material = if one_d {
+    let material = if volume {
+        SceneTexture::sampled_3d(device, shape, levels, depth_or_layers)
+    } else if one_d {
         SceneTexture::sampled_1d(device, shape, levels)
     } else if layers == 1 {
         SceneTexture::sampled(device, shape, levels)
@@ -869,7 +889,7 @@ fn snapshot(
     if !prepare.is_empty() {
         barriers::record_textures(&list.list, &prepare);
     }
-    // SAFETY: the validated view is 1D or 2D, with complete layers and one sample. Its
+    // SAFETY: the validated view covers complete subresources with one sample. Its
     // first mip becomes level zero and every following level halves in lockstep.
     unsafe {
         let dst = material.resource();
@@ -1675,16 +1695,17 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
     }
     audit.phase = "texture import";
     audit.count = images.len() as u64;
+    // Direct and indexed descriptors share a single per-draw copy budget.
+    const HEAP_BUDGET: u64 = 128 * 1024 * 1024;
+    let mut heap_budget = HEAP_BUDGET;
     for (input, view) in images {
         packet
             .textures
-            .push(snapshot(s, list, &input, &view, None)?);
+            .push(snapshot(s, list, &input, &view, Some(&mut heap_budget))?);
     }
     // Only the indexed table sees these views. Keep explicit descriptors
     // first and never let a failed import shift a later shader's lookup.
     audit.phase = "heap image import";
-    const HEAP_BUDGET: u64 = 128 * 1024 * 1024;
-    let mut heap_budget = HEAP_BUDGET;
     let static_count = packet.textures.len();
     let requested = indirect.len();
     for (i, (source, index, handle)) in indirect.into_iter().enumerate() {

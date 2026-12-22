@@ -8,6 +8,15 @@ mod material_heap;
 #[allow(dead_code)]
 mod sample_mask;
 use super::{FixedState, LIVE_SLOTS, Linker};
+use crate::vk::interop::Dimension;
+fn sampled_dimension(image: &crate::vk::interop::NativeImage) -> u32 {
+    match image.dimension {
+        Dimension::Line => SDIM_1D,
+        Dimension::Plane if image.layers > 1 => SDIM_2D_ARRAY,
+        Dimension::Plane => SDIM_2D,
+        Dimension::Volume(_) => SDIM_3D,
+    }
+}
 use crate::vk::{
     VkContext, VkError,
     barriers::cmd_transition_image,
@@ -23,7 +32,8 @@ use morfin_shader::{
     Container, HwStage,
     indexed_abi::{
         BINDING_SAMPLERS, COMPACT_SAMPLERS, COMPACT_VIEW_COUNT, COMPACT_VIEW_TABLE, NUM_F32,
-        RuntimeGlobals, SDIM_1D, SDIM_2D, SDIM_2D_ARRAY, encode_image_handle, sampled_binding,
+        RuntimeGlobals, SDIM_1D, SDIM_2D, SDIM_2D_ARRAY, SDIM_3D, encode_image_handle,
+        sampled_binding,
     },
     native::{ResourceType, RootType},
 };
@@ -470,13 +480,7 @@ impl Arena {
                 return Err(unsupported("sampled mip extent"));
             }
             let mut words = encode_image_handle(
-                if tex.texture.0.one_d {
-                    SDIM_1D
-                } else if tex.texture.0.layers > 1 {
-                    SDIM_2D_ARRAY
-                } else {
-                    SDIM_2D
-                },
+                sampled_dimension(&tex.texture.0),
                 NUM_F32,
                 false,
                 false,
@@ -653,10 +657,10 @@ impl Resources<'_> {
     ) -> Result<(VkImage, VkImageView), VkError> {
         let allocation = self.heap.create(&VkImageCreateInfo {
             sType: VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
-            imageType: if kind == VK_IMAGE_VIEW_TYPE_1D {
-                VK_IMAGE_TYPE_1D
-            } else {
-                VK_IMAGE_TYPE_2D
+            imageType: match kind {
+                VK_IMAGE_VIEW_TYPE_1D => VK_IMAGE_TYPE_1D,
+                VK_IMAGE_VIEW_TYPE_3D => VK_IMAGE_TYPE_3D,
+                _ => VK_IMAGE_TYPE_2D,
             },
             format,
             extent,
@@ -1082,8 +1086,17 @@ impl VkContext {
             for (binding, kind) in [
                 (SAMPLED_1D, VK_IMAGE_VIEW_TYPE_1D),
                 (SAMPLED_2D, VK_IMAGE_VIEW_TYPE_2D),
+                (SAMPLED_3D, VK_IMAGE_VIEW_TYPE_3D),
                 (SAMPLED_ARRAY, VK_IMAGE_VIEW_TYPE_2D_ARRAY),
             ] {
+                if binding == SAMPLED_3D
+                    && !d
+                        .textures
+                        .iter()
+                        .any(|t| sampled_dimension(&t.texture.0) == SDIM_3D)
+                {
+                    continue;
+                }
                 let (image, view) = res.image_view(
                     VK_FORMAT_R32G32B32A32_SFLOAT,
                     VK_IMAGE_ASPECT_COLOR_BIT,
@@ -1155,7 +1168,7 @@ impl VkContext {
             // depth comparisons require a depth aspect. Preserve its bits.
             let sampled = if mesh
                 && compare
-                && !image.texture.0.one_d
+                && image.texture.0.dimension == Dimension::Plane
                 && image.texture.shape().dxgi_format == 41
             {
                 if image.texture.shape().width != 1
@@ -1182,13 +1195,7 @@ impl VkContext {
             table::write_image(
                 self,
                 set,
-                if image.texture.0.one_d {
-                    SAMPLED_1D
-                } else if image.texture.0.layers > 1 {
-                    SAMPLED_ARRAY
-                } else {
-                    SAMPLED_2D
-                },
+                sampled_binding(NUM_F32, sampled_dimension(&image.texture.0)),
                 1 + index as u32,
                 VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
                 0,
@@ -1690,6 +1697,7 @@ impl VkContext {
 /// descriptor binding even if a native resource record was incomplete.
 const SAMPLED_1D: u32 = sampled_binding(NUM_F32, SDIM_1D);
 const SAMPLED_2D: u32 = sampled_binding(NUM_F32, SDIM_2D);
+const SAMPLED_3D: u32 = sampled_binding(NUM_F32, SDIM_3D);
 const SAMPLED_ARRAY: u32 = sampled_binding(NUM_F32, SDIM_2D_ARRAY);
 #[cfg(test)]
 fn check_module(
@@ -1701,20 +1709,32 @@ fn check_module(
 ) -> Result<bool, String> {
     inspect_module(
         words,
-        false,
-        image,
-        array,
+        Images {
+            image,
+            array,
+            ..Images::default()
+        },
         sampler,
         typed_defaults,
         |_, _| {},
     )
 }
 
-fn inspect_module(
-    words: &[u32],
+#[derive(Clone, Copy, Default)]
+struct Images {
     line: bool,
     image: bool,
+    volume: bool,
     array: bool,
+}
+fn inspect_module(
+    words: &[u32],
+    Images {
+        line,
+        image,
+        volume,
+        array,
+    }: Images,
     sampler: bool,
     typed_defaults: bool,
     mut record: impl FnMut(u32, bool),
@@ -1735,6 +1755,7 @@ fn inspect_module(
             let bound = tail[3] == 0
                 || (line && tail[3] == SAMPLED_1D)
                 || (image && tail[3] == SAMPLED_2D)
+                || (volume && tail[3] == SAMPLED_3D)
                 || (array && tail[3] == SAMPLED_ARRAY)
                 || (sampler && tail[3] == BINDING_SAMPLERS);
             let placeholder =
@@ -1798,9 +1819,11 @@ impl VkContext {
             // image dimensions available, some declarations need a placeholder.
             if let Err(e) = inspect_module(
                 words,
-                false,
-                textures != 0,
-                textures != 0,
+                Images {
+                    image: textures != 0,
+                    array: textures != 0,
+                    ..Images::default()
+                },
                 samplers != 0 || plan.uses_samplers(),
                 textures != 0,
                 |binding, placeholder| {
@@ -1863,12 +1886,13 @@ impl DirectDraw {
         self.check_bindings(&program).map(|_| ())
     }
     fn check_bindings(&self, program: &crate::vk::world::DrawProgram) -> Result<bool, String> {
-        let line = self.textures.iter().any(|t| t.texture.0.one_d);
-        let image = self
-            .textures
-            .iter()
-            .any(|t| !t.texture.0.one_d && t.texture.0.layers == 1);
-        let array = self.textures.iter().any(|t| t.texture.0.layers > 1);
+        let has = |dim| {
+            self.textures
+                .iter()
+                .any(|t| sampled_dimension(&t.texture.0) == dim)
+        };
+        let image = has(SDIM_2D);
+        let array = has(SDIM_2D_ARRAY);
         let sampler = !self.heaps.samplers.is_empty()
             || !program.geometry.literal_samplers.is_empty()
             || program
@@ -1882,9 +1906,12 @@ impl DirectDraw {
         for (_, words) in program.stages() {
             uses_default |= inspect_module(
                 words,
-                line,
-                image || discovery,
-                array,
+                Images {
+                    line: has(SDIM_1D),
+                    image: image || discovery,
+                    array,
+                    volume: has(SDIM_3D),
+                },
                 sampler,
                 self.mesh_depth.is_some() && !self.textures.is_empty(),
                 |_, _| {},
@@ -2054,7 +2081,11 @@ mod tests {
             words.extend([(4 << 16) | 71, 5, 33, binding]);
         }
         let mut seen = vec![];
-        let audit = inspect_module(&words, false, true, false, false, true, |b, fallback| {
+        let images = Images {
+            image: true,
+            ..Images::default()
+        };
+        let audit = inspect_module(&words, images, false, true, |b, fallback| {
             seen.push((b, fallback))
         });
         assert_eq!(audit, Ok(true));
@@ -2069,7 +2100,7 @@ mod tests {
         assert_eq!(audit, check_module(&words, true, false, false, true));
         assert!(check_module(&words, true, false, false, false).is_err());
         words.extend([(4 << 16) | 71, 7, 33, 29]);
-        assert!(inspect_module(&words, false, true, false, false, true, |_, _| {}).is_err());
+        assert!(inspect_module(&words, images, false, true, |_, _| {}).is_err());
     }
 
     #[test]
@@ -2082,6 +2113,21 @@ mod tests {
         w[8] = SAMPLED_1D;
         assert!(check_module(&w, true, true, true, false).is_err());
         assert_eq!(check_module(&w, true, true, true, true), Ok(true));
+        w[8] = SAMPLED_3D;
+        assert!(check_module(&w, true, true, true, true).is_err());
+        assert_eq!(
+            inspect_module(
+                &w,
+                Images {
+                    volume: true,
+                    ..Images::default()
+                },
+                false,
+                false,
+                |_, _| {}
+            ),
+            Ok(false)
+        );
         w[8] = 29;
         assert!(check_module(&w, true, true, true, true).is_err());
         w[8] = SAMPLED_ARRAY;

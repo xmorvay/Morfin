@@ -163,6 +163,13 @@ pub(super) struct Format {
     pub vk_format: VkFormat,
     pub is_srgb: bool,
 }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Dimension {
+    Line,
+    Plane,
+    Volume(u32),
+}
+
 pub struct NativeImage {
     pub(super) ctx: &'static VkContext,
     texture: ID3D12Resource,
@@ -172,7 +179,7 @@ pub struct NativeImage {
     pub(super) desc: Surface,
     levels: u32,
     pub(super) layers: u32,
-    pub(super) one_d: bool,
+    pub(super) dimension: Dimension,
     pub(super) format_info: Format,
 }
 
@@ -192,6 +199,17 @@ pub fn shared_array_supported(width: u32, height: u32, format: u32) -> bool {
     let max = if matches!(format, 98 | 99) { 512 } else { 256 };
     (1..=max).contains(&width) && (1..=max).contains(&height)
 }
+// Keep the isolated replay bounded. Volume mips shrink along all three
+// axes and are never interchangeable with a stack of array layers.
+pub fn shared_volume_supported(desc: Surface, depth: u32) -> bool {
+    [desc.width, desc.height, depth]
+        .into_iter()
+        .all(|n| (1..=128).contains(&n))
+        && matches!(
+            desc.dxgi_format,
+            2 | 10 | 16 | 24 | 26 | 28 | 29 | 34 | 35 | 41 | 49 | 54 | 56 | 61
+        )
+}
 impl NativeImage {
     fn new(
         ctx: &'static VkContext,
@@ -200,7 +218,7 @@ impl NativeImage {
         output: bool,
         render: bool,
     ) -> Result<Self> {
-        Self::with_levels(ctx, device, desc, output, render, 1, 1, false)
+        Self::with_levels(ctx, device, desc, output, render, 1, 1, Dimension::Plane)
     }
     fn with_levels(
         ctx: &'static VkContext,
@@ -210,8 +228,18 @@ impl NativeImage {
         render: bool,
         levels: u32,
         layers: u32,
-        one_d: bool,
+        dimension: Dimension,
     ) -> Result<Self> {
+        let one_d = dimension == Dimension::Line;
+        let depth = match dimension {
+            Dimension::Volume(n) => {
+                if layers != 1 || output || render || !shared_volume_supported(desc, n) {
+                    return Err("invalid 3D material shape".into());
+                }
+                n
+            }
+            _ => 1,
+        };
         if one_d && (layers != 1 || desc.height != 1 || output || render) {
             return Err("invalid 1D material shape".into());
         }
@@ -221,7 +249,7 @@ impl NativeImage {
                 && (output
                     || render
                     || !shared_array_supported(desc.width, desc.height, desc.dxgi_format)))
-            || levels > 32 - desc.width.max(desc.height).leading_zeros()
+            || levels > 32 - desc.width.max(desc.height).max(depth).leading_zeros()
             || (levels != 1 && (output || render))
         {
             return Err("invalid shared mip count".into());
@@ -245,14 +273,14 @@ impl NativeImage {
                     },
                     D3D12_HEAP_FLAG_SHARED,
                     &D3D12_RESOURCE_DESC {
-                        Dimension: if one_d {
-                            D3D12_RESOURCE_DIMENSION_TEXTURE1D
-                        } else {
-                            D3D12_RESOURCE_DIMENSION_TEXTURE2D
+                        Dimension: match dimension {
+                            Dimension::Line => D3D12_RESOURCE_DIMENSION_TEXTURE1D,
+                            Dimension::Plane => D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+                            Dimension::Volume(_) => D3D12_RESOURCE_DIMENSION_TEXTURE3D,
                         },
                         Width: u64::from(desc.width),
                         Height: desc.height,
-                        DepthOrArraySize: layers as u16,
+                        DepthOrArraySize: layers.max(depth) as u16,
                         MipLevels: levels as u16,
                         Format: DXGI_FORMAT(desc.dxgi_format as i32),
                         SampleDesc: DXGI_SAMPLE_DESC {
@@ -280,7 +308,7 @@ impl NativeImage {
                 desc,
                 levels,
                 layers,
-                one_d,
+                dimension,
                 format_info: Format {
                     vk_format: format,
                     is_srgb: matches!(desc.dxgi_format, 29 | 72 | 75 | 78 | 91 | 99),
@@ -299,16 +327,16 @@ impl NativeImage {
             let info = VkImageCreateInfo {
                 sType: VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
                 pNext: (&raw const external).cast(),
-                imageType: if one_d {
-                    VK_IMAGE_TYPE_1D
-                } else {
-                    VK_IMAGE_TYPE_2D
+                imageType: match dimension {
+                    Dimension::Line => VK_IMAGE_TYPE_1D,
+                    Dimension::Plane => VK_IMAGE_TYPE_2D,
+                    Dimension::Volume(_) => VK_IMAGE_TYPE_3D,
                 },
                 format,
                 extent: VkExtent3D {
                     width: desc.width,
                     height: desc.height,
-                    depth: 1,
+                    depth,
                 },
                 mipLevels: levels,
                 arrayLayers: layers,
@@ -387,7 +415,9 @@ impl NativeImage {
             let view = VkImageViewCreateInfo {
                 sType: VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
                 image: this.image,
-                viewType: if one_d {
+                viewType: if matches!(dimension, Dimension::Volume(_)) {
+                    VK_IMAGE_VIEW_TYPE_3D
+                } else if one_d {
                     VK_IMAGE_VIEW_TYPE_1D
                 } else if layers > 1 {
                     VK_IMAGE_VIEW_TYPE_2D_ARRAY
@@ -456,8 +486,16 @@ impl SceneTexture {
         layers: u32,
     ) -> Result<Self> {
         let ctx = context(device)?;
-        let image =
-            NativeImage::with_levels(ctx, device, shape, false, render, levels, layers, false)?;
+        let image = NativeImage::with_levels(
+            ctx,
+            device,
+            shape,
+            false,
+            render,
+            levels,
+            layers,
+            Dimension::Plane,
+        )?;
         Self::release_to_host(image)
     }
     pub fn sampled_1d(device: &ID3D12Device, shape: Surface, levels: u32) -> Result<Self> {
@@ -469,7 +507,25 @@ impl SceneTexture {
             false,
             levels,
             1,
-            true,
+            Dimension::Line,
+        )?;
+        Self::release_to_host(image)
+    }
+    pub fn sampled_3d(
+        device: &ID3D12Device,
+        shape: Surface,
+        levels: u32,
+        depth: u32,
+    ) -> Result<Self> {
+        let image = NativeImage::with_levels(
+            context(device)?,
+            device,
+            shape,
+            false,
+            false,
+            levels,
+            1,
+            Dimension::Volume(depth),
         )?;
         Self::release_to_host(image)
     }
