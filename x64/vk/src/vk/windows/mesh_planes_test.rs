@@ -145,8 +145,9 @@ impl VkContext {
                     });
                     d
                 };
+                let heap = DeviceTextureHeap::new(self);
                 let submit = |d| {
-                    self.draw_prepared(d, None, None, |_| {
+                    let result = self.draw_prepared(d, None, None, &heap, |_| {
                         Ok((
                             Arena {
                                 bytes: vec![0; 4096],
@@ -160,7 +161,9 @@ impl VkContext {
                                 rectangle: None,
                             },
                         ))
-                    })
+                    });
+                    assert_eq!(heap.images(), 0, "image still bound after mesh retirement");
+                    result
                 };
                 let draw =
                     |previous, clip, z, tag, planes| submit(packet(previous, clip, z, tag, planes));
@@ -182,6 +185,19 @@ impl VkContext {
                     }
                 }
                 let result = render(before.clone(), [0, 0, 8, 7], 0.5, 0x5a)?;
+                let blocks = heap.stats().blocks;
+                let allocated = heap.driver_calls().allocated();
+                let different = render(before.clone(), [3, 0, 8, 7], 0.5, 0x6b)?;
+                assert_ne!(different.pixels, result.pixels);
+                let again = render(before.clone(), [0, 0, 8, 7], 0.5, 0x5a)?;
+                assert_eq!(
+                    again.pixels, result.pixels,
+                    "stale contents after reusing heap"
+                );
+                if blocks > 0 && heap.stats().own == 0 {
+                    assert_eq!(heap.stats().blocks, blocks);
+                    assert_eq!(heap.driver_calls().allocated(), allocated);
+                }
                 let check = result
                     .compare_color(&before, &reference, [16, 16], count)
                     .ok_or_else(|| unsupported("test plane shape"))?;

@@ -702,7 +702,7 @@ impl Arena {
 
 struct Resources<'a> {
     ctx: &'a VkContext,
-    heap: DeviceTextureHeap<'a>,
+    heap: &'a DeviceTextureHeap<'a>,
     targets: Vec<HeapImage>,
     views: Vec<VkImageView>,
     pool: VkDescriptorPool,
@@ -1020,6 +1020,19 @@ impl VkContext {
         shared: Option<&crate::vk::interop::NativeImage>,
         reference: Option<&[u8]>,
     ) -> Result<DrawReport, VkError> {
+        self.draw_in_heap(d, shared, reference, &DeviceTextureHeap::new(self))
+    }
+
+    pub(in crate::vk) fn draw_in_heap(
+        &self,
+        d: DirectDraw,
+        shared: Option<&crate::vk::interop::NativeImage>,
+        reference: Option<&[u8]>,
+        heap: &DeviceTextureHeap<'_>,
+    ) -> Result<DrawReport, VkError> {
+        if !heap.belongs_to(self) {
+            return Err(unsupported("mesh heap belongs to another device"));
+        }
         if let Some(m) = &d.mesh_depth {
             if m.planes.is_some() && !d.heaps.feedback {
                 return Err(unsupported("shared mesh requires descriptor feedback"));
@@ -1030,7 +1043,7 @@ impl VkContext {
                 return Err(unsupported("incomplete mesh batch feedback"));
             }
         }
-        self.draw_prepared(d, shared, reference, |d| {
+        self.draw_prepared(d, shared, reference, heap, |d| {
             let mesh = d.mesh_depth.is_some();
             let arena = Arena::new(d)?;
             let program = self
@@ -1053,6 +1066,7 @@ impl VkContext {
         mut d: DirectDraw,
         shared: Option<&crate::vk::interop::NativeImage>,
         reference: Option<&[u8]>,
+        heap: &DeviceTextureHeap<'_>,
         prepare: impl Fn(&DirectDraw) -> Result<(Arena, crate::vk::world::DrawProgram), VkError>,
     ) -> Result<DrawReport, VkError> {
         let rest = d
@@ -1092,7 +1106,7 @@ impl VkContext {
                 return Err(unsupported("incompatible mesh batch attachments"));
             }
         }
-        self.sequence(d, rest, shared, reference, &prepare, &|_, _| {})
+        self.sequence(d, rest, shared, reference, heap, &prepare, &|_, _| {})
     }
 
     // Prepare back-to-front so each later draw's descriptors and private
@@ -1104,6 +1118,7 @@ impl VkContext {
         mut rest: Vec<DirectDraw>,
         shared: Option<&crate::vk::interop::NativeImage>,
         reference: Option<&[u8]>,
+        heap: &DeviceTextureHeap<'_>,
         prepare: &dyn Fn(&DirectDraw) -> Result<(Arena, crate::vk::world::DrawProgram), VkError>,
         later: &dyn Fn(VkCommandBuffer, Step),
     ) -> Result<DrawReport, VkError> {
@@ -1250,7 +1265,7 @@ impl VkContext {
         };
         let mut res = Resources {
             ctx: self,
-            heap: DeviceTextureHeap::new(self),
+            heap,
             targets: Vec::new(),
             views: Vec::new(),
             pool: 0,
@@ -1854,8 +1869,14 @@ impl VkContext {
             if default_table || !variants.is_empty() {
                 return Err(unsupported("invalid batch material"));
             }
-            let mut report =
-                self.sequence(leader, rest, shared, reference, prepare, &|cmd, step| {
+            let mut report = self.sequence(
+                leader,
+                rest,
+                shared,
+                reference,
+                heap,
+                prepare,
+                &|cmd, step| {
                     match step {
                         Step::Inputs => inputs(cmd, true),
                         Step::Draw(last, words) => {
@@ -1865,7 +1886,8 @@ impl VkContext {
                         Step::Release => textures(cmd, false),
                     }
                     later(cmd, step);
-                })?;
+                },
+            )?;
             // Inspect each member independently. An unbound view in any
             // draw rejects the entire transfer before the host count changes.
             if let Some(buf) = res.feedback.as_ref() {
@@ -2496,38 +2518,39 @@ impl VkContext {
                 let mut packet = test_packet(format, code.clone());
                 packet.quad_mask = Some(mask);
                 packet.state.sample_mask = 0;
-                let result = self.draw_prepared(packet, None, None, |_| {
-                    let mut arena = Arena {
-                        bytes: vec![0; 4096],
-                        push: [0; 64],
-                    };
-                    // Neither shader dereferences this sentinel. The upper
-                    // word would hide every pixel if it overlapped QUAD_HIDDEN.
-                    arena.bind_feedback(0xf_0000_1000)?;
-                    let geometry = CompiledShader {
-                        words: crate::vk::compose::vertex_spirv(),
-                        stage: ShaderStage::Vertex,
-                        entry_point: "main".to_owned(),
-                        workgroup_size: [1; 3],
-                        lds_dwords: 0,
-                        uses_raw_desc: false,
-                        uses_bvh64: false,
-                        uses_demote: false,
-                        wave64: false,
-                        harness_points: vec![],
-                        literal_samplers: vec![],
-                    };
-                    Ok((
-                        arena,
-                        DrawProgram {
-                            geometry,
-                            pixel: Some(ps.clone()),
-                            per_sample: false,
-                            written: 1,
-                            rectangle: None,
-                        },
-                    ))
-                })?;
+                let result =
+                    self.draw_prepared(packet, None, None, &DeviceTextureHeap::new(self), |_| {
+                        let mut arena = Arena {
+                            bytes: vec![0; 4096],
+                            push: [0; 64],
+                        };
+                        // Neither shader dereferences this sentinel. The upper
+                        // word would hide every pixel if it overlapped QUAD_HIDDEN.
+                        arena.bind_feedback(0xf_0000_1000)?;
+                        let geometry = CompiledShader {
+                            words: crate::vk::compose::vertex_spirv(),
+                            stage: ShaderStage::Vertex,
+                            entry_point: "main".to_owned(),
+                            workgroup_size: [1; 3],
+                            lds_dwords: 0,
+                            uses_raw_desc: false,
+                            uses_bvh64: false,
+                            uses_demote: false,
+                            wave64: false,
+                            harness_points: vec![],
+                            literal_samplers: vec![],
+                        };
+                        Ok((
+                            arena,
+                            DrawProgram {
+                                geometry,
+                                pixel: Some(ps.clone()),
+                                per_sample: false,
+                                written: 1,
+                                rectangle: None,
+                            },
+                        ))
+                    })?;
                 // The first three vertices cover the lower-left triangle.
                 // Skip the exact diagonal to avoid tie-breaking assumptions.
                 for (i, pixel) in result.pixels.chunks_exact(4).enumerate() {

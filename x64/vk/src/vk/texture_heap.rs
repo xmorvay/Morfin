@@ -134,6 +134,11 @@ impl HeapImage {
 }
 
 impl<'ctx> DeviceTextureHeap<'ctx> {
+    #[cfg(windows)]
+    pub(super) fn belongs_to(&self, ctx: &VkContext) -> bool {
+        std::ptr::eq(self.ctx, ctx)
+    }
+
     pub fn new(ctx: &'ctx VkContext) -> Self {
         let state = State {
             ranges: Ranges::new(BLOCK),

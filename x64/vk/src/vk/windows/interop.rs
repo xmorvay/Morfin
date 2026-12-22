@@ -57,25 +57,41 @@ pub(super) fn adapter_id(api: &VkInstanceFns, physical: VkPhysicalDevice) -> Opt
     }
 }
 
-struct Device(VkContext);
+struct Device {
+    ctx: VkContext,
+    // Initialized only after the once cell has reached its final address.
+    mesh_heap: OnceLock<super::texture_heap::TextureHeap>,
+}
 // SAFETY: no window, one process-lifetime device. The live presenter and
 // isolated native draws synchronize queue access via context::SUBMIT.
+// The heap synchronizes ranges internally and never shares live images.
 unsafe impl Send for Device {}
 unsafe impl Sync for Device {}
 
 fn context(device: &ID3D12Device) -> Result<&'static VkContext> {
+    Ok(&adapter(device)?.ctx)
+}
+
+fn adapter(device: &ID3D12Device) -> Result<&'static Device> {
     static CTX: OnceLock<std::result::Result<Device, String>> = OnceLock::new();
     // SAFETY: non-null owning COM reference.
     let id = unsafe { device.GetAdapterLuid() };
     let luid = ((id.HighPart as u64) << 32 | u64::from(id.LowPart)).to_le_bytes();
     let ctx = CTX
-        .get_or_init(|| VkContext::for_adapter(luid).map(Device).map_err(err))
+        .get_or_init(|| {
+            VkContext::for_adapter(luid)
+                .map(|ctx| Device {
+                    ctx,
+                    mesh_heap: OnceLock::new(),
+                })
+                .map_err(err)
+        })
         .as_ref()
         .map_err(Clone::clone)?;
-    if adapter_id(&ctx.0.inst.fns, ctx.0.physical) != Some(luid) {
+    if adapter_id(&ctx.ctx.inst.fns, ctx.ctx.physical) != Some(luid) {
         return Err("D3D12 adapter changed".into());
     }
-    Ok(&ctx.0)
+    Ok(ctx)
 }
 
 fn err(e: impl std::fmt::Display) -> String {
@@ -610,7 +626,36 @@ pub fn render_mesh(
     if packet.mesh_depth.is_none() || !packet.heaps.feedback {
         return Err("mesh handoff requires descriptor feedback".into());
     }
-    context(device)?.draw_title(packet).map_err(err)
+    let adapter = adapter(device)?;
+    let ctx = &adapter.ctx;
+    let heap = adapter
+        .mesh_heap
+        .get_or_init(|| super::texture_heap::TextureHeap::new(ctx));
+    let calls = heap.driver_calls();
+    let before = calls.allocated();
+    let result = ctx.draw_in_heap(packet, None, None, heap).map_err(err);
+    // Release only idle ranges. Keep at most two blocks after a batch,
+    // and no spare on a heap whose driver budget has lost its headroom.
+    let cap = 2 * super::texture_heap::BLOCK;
+    for i in 0..ctx.memory_properties.memoryHeapCount {
+        let pressure = ctx
+            .heap_budget(i)
+            .is_some_and(|(budget, used)| used.saturating_add(ctx.heap_headroom(i)) >= budget);
+        while heap.stats().empty_bytes > if pressure { 0 } else { cap } {
+            if !heap.trim_one(i, true) {
+                break;
+            }
+        }
+    }
+    let stats = heap.stats();
+    tracing::info!(
+        allocated = calls.allocated() - before,
+        reserved = stats.block_bytes,
+        idle = stats.empty_bytes,
+        live = heap.images(),
+        "Morfin: Vulkan mesh texture heap"
+    );
+    result
 }
 
 struct Admission;
