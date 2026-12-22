@@ -126,8 +126,8 @@ fn main() -> anyhow::Result<()> {
         [arg] if arg == "--help" => {
             println!(
                 "Morfin [--vulkan | --dx12] [game folder]
-  --vulkan          Vulkan (default). D3D12 draws most of the world.
-  --dx12            Direct3D 12 only.
+  --dx12            Direct3D 12 (default).
+  --vulkan          Experimental Vulkan composition with a D3D12 scene.
   --vk-frame N DIR  Preview Vulkan material colors for frame N. The game still runs on D3D12.
   --check           Check the GPU without starting the game.
   --check-compose   Verify texture sharing between D3D12 and Vulkan.
@@ -230,11 +230,12 @@ Omit the folder to open the launcher. In game, press Esc and choose Morfin."
     Ok(())
 }
 
-// Keep alternate rendering paths explicit. Bare paths (including drag and drop) use hybrid mode.
+// Keep renderer selection consistent for the launcher and drag and drop.
 #[cfg(windows)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 enum Renderer {
     Vulkan,
+    #[default]
     Dx12,
 }
 #[cfg(windows)]
@@ -258,10 +259,10 @@ impl Renderer {
             (!s.is_empty() && !s.starts_with('-')).then(|| std::path::Path::new(s))
         }
         match args {
-            [] => Some((Self::Vulkan, None)),
-            [arg] if arg == "--preview" => Some((Self::Vulkan, None)),
+            [] => Some((Self::default(), None)),
+            [arg] if arg == "--preview" => Some((Self::default(), None)),
             [arg] if flag(arg).is_some() => Some((flag(arg)?, None)),
-            [folder] => Some((Self::Vulkan, Some(path(folder)?))),
+            [folder] => Some((Self::default(), Some(path(folder)?))),
             [opt, folder] if flag(opt).is_some() => Some((flag(opt)?, Some(path(folder)?))),
             [folder, opt] => Some((flag(opt)?, Some(path(folder)?))),
             _ => None,
@@ -282,10 +283,14 @@ mod tests {
     fn renderer_switches_are_unambiguous() {
         let game = Path::new("D:/Game folder");
         let path = game.display().to_string();
-        assert_eq!(super::Renderer::parse(&[]), Some((Vulkan, None)));
+        assert_eq!(super::Renderer::parse(&[]), Some((Dx12, None)));
+        assert_eq!(
+            super::Renderer::parse(&["--preview".into()]),
+            Some((Dx12, None))
+        );
         assert_eq!(
             super::Renderer::parse(std::slice::from_ref(&path)),
-            Some((Vulkan, Some(game)))
+            Some((Dx12, Some(game)))
         );
         for (flag, mode) in [("--dx12", Dx12), ("--vulkan", Vulkan)] {
             assert_eq!(super::Renderer::parse(&[flag.into()]), Some((mode, None)));

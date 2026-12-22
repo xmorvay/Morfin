@@ -374,7 +374,7 @@ impl View {
     pub fn prepared(layout: Layout) -> Result<Self> {
         let mut view = Self::at(layout)?;
         view.prepare_sheet();
-        view.render(Renderer::Vulkan, None, None);
+        view.render(Renderer::default(), None, None);
         Ok(view)
     }
     pub fn adopt(&mut self, mut next: Self) {
@@ -755,7 +755,7 @@ pub fn snapshot(path: &Path, settings: Option<Tab>) -> Result<()> {
     if let Some(tab) = settings {
         view.options = Options::load(tab, None)?;
     }
-    view.render(Renderer::Vulkan, None, None);
+    view.render(Renderer::default(), None, None);
     for px in view.pixels.chunks_exact_mut(4) {
         px.swap(0, 2);
     }

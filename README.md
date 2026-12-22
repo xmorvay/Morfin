@@ -35,14 +35,14 @@ In game, press <kbd>Esc</kbd> and select **Morfin** to adjust settings. Press <k
 
 ## Renderer
 
-**Vulkan** handles selected rendering passes and final SDR composition by default. DirectX 12 still draws most of the world. For a DirectX 12 session without Vulkan, choose **DirectX 12** under **General**.
+**DirectX 12** is the default in the launcher and on the command line. To try the experimental Vulkan path, choose **Vulkan** under **General**. It handles selected passes and final SDR composition while DirectX 12 renders the scene.
 
 You can also select a renderer from PowerShell. Include the game folder to skip the launcher.
 
 ```powershell
-.\Morfin.exe --vulkan
+.\Morfin.exe "D:\Games\GTA VI"
 .\Morfin.exe --dx12
-.\Morfin.exe --dx12 "D:\Games\GTA VI"
+.\Morfin.exe --vulkan
 ```
 
 ### Vulkan frame preview
