@@ -1546,8 +1546,11 @@ fn prepare_mesh(
         || (!color && matches!(mode.as_str(), "only" | "textures"))
         || s.depth == 0
         || s.depth_state != super::DEPTH_WRITE
-        || TOTAL.load(Relaxed) >= 32
     {
+        return None;
+    }
+    if TOTAL.load(Relaxed) >= 32 {
+        audit.phase = "session sample limit";
         return None;
     }
     audit.phase = "pipeline";
@@ -1682,8 +1685,18 @@ fn prepare_mesh(
                         };
                         audit.phase = "buffer type";
                         audit.count = u64::from(desc[0]);
-                        if desc[1] != 1
-                            || !(desc[0] == 39 && desc[8] & 1 != 0 || desc[0] == 0 && desc[7] > 0)
+                        if desc[1] != 1 {
+                            return None;
+                        }
+                        if desc[0] == 2
+                            && desc[7] == 0
+                            && desc[8] == 0
+                            && l > 0
+                            && l == u64::from(desc[6]) * 16
+                        {
+                            packet.heaps.bind_float4(packet.inputs.len(), desc[2]);
+                        } else if !(desc[0] == 39 && desc[8] & 1 != 0
+                            || desc[0] == 0 && desc[7] > 0)
                         {
                             return None;
                         }
@@ -1760,7 +1773,13 @@ fn prepare_mesh(
             && (len > 2 * 1024 * 1024 || (color && len >= 32768 && pinned.is_some()))
         {
             total_gpu = total_gpu.checked_add(len)?;
-            if total_gpu > 256 * 1024 * 1024 || (!color && desc.Height < 640) {
+            if total_gpu > 256 * 1024 * 1024 {
+                audit.phase = "geometry budget";
+                audit.count = total_gpu;
+                return None;
+            }
+            audit.phase = "GPU buffer binding";
+            if !color && desc.Height < 640 {
                 return None;
             }
             let src = bound_source(s, packet.inputs.len(), a, len, input.kind, pinned)?;

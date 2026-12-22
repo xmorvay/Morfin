@@ -207,6 +207,9 @@ pub struct MaterialHeaps {
     // Alternate hardware LOD bias for paired experiments, in compact slot order.
     pub(super) alternate_bias: Vec<u32>,
     handles: Vec<(u32, [u32; 4])>,
+    // Input ordinal and original D3D component mapping for float4 SRVs.
+    // These are not indexed texture heap entries.
+    float4_views: Vec<(usize, u32)>,
     pub(super) incomplete: bool,
     pub(super) sampler_holes: bool,
     pub feedback: bool,
@@ -218,6 +221,14 @@ pub struct MaterialHeaps {
 }
 
 impl MaterialHeaps {
+    pub fn bind_float4(&mut self, input: usize, mapping: u32) {
+        self.float4_views.push((input, mapping));
+    }
+    pub(super) fn float4(&self, input: usize) -> Option<u32> {
+        self.float4_views
+            .iter()
+            .find_map(|&(i, map)| (i == input).then_some(map))
+    }
     pub fn has_image(&self, index: u32) -> bool {
         self.images.iter().any(|(i, _)| *i == index)
     }
@@ -454,6 +465,24 @@ fn convert(d: &D3D12_SAMPLER_DESC) -> Option<(SamplerDesc, [u32; 2])> {
 mod tests {
     use super::*;
     use windows::Win32::Graphics::Direct3D12::*;
+    #[test]
+    fn float4_bindings_use_the_input_ordinal_and_preserve_component_order() {
+        let mut heap = MaterialHeaps::default();
+        let xyzw = 0x1688;
+        let zyxw = 0x160a;
+        heap.bind_float4(6, xyzw);
+        heap.bind_float4(2, zyxw);
+        assert_eq!(heap.float4(0), None);
+        assert_eq!(heap.float4(2), Some(zyxw));
+        assert_eq!(heap.float4(6), Some(xyzw));
+        let encode = crate::vk::draw_buffer::encode_typed_buffer_vsharp;
+        let a = encode(0x100, 12, 16, 2, xyzw);
+        let b = encode(0x100, 12, 16, 2, zyxw);
+        assert_eq!(a, [0x100, 16 << 16, 12, 0x1104_dfac]);
+        assert_eq!(b[3] & 0xfff, 6 | 5 << 3 | 4 << 6 | 7 << 9);
+        assert!(!heap.has_image(2));
+    }
+
     fn sampler() -> D3D12_SAMPLER_DESC {
         D3D12_SAMPLER_DESC {
             Filter: D3D12_FILTER_ANISOTROPIC,
