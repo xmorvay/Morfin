@@ -1180,16 +1180,20 @@ pub fn picture_trial_phase() -> Option<u64> {
 
 /// Alternate reference and test windows without moving or reloading the
 /// player. The final window stays on the original settings.
-pub fn distance_trial_phase() -> Option<u64> {
-    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if !*ENABLED.get_or_init(|| {
-        std::env::var("MORFIN_PICTURE_TEST").as_deref() == Ok("distance")
-            && std::env::var("MORFIN_FRAME_TIMES").as_deref() == Ok("1")
-            && std::env::var_os("LARP_DATA_DIR").is_some()
-    }) {
-        return None;
-    }
-    distance_phase(presented())
+pub fn distance_trial_phase() -> Option<(u64, bool)> {
+    static MODE: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
+    let paired = (*MODE.get_or_init(|| {
+        let paired = match std::env::var("MORFIN_PICTURE_TEST").as_deref() {
+            Ok("distance") => false,
+            Ok("distance-pair") => true,
+            _ => return None,
+        };
+        (std::env::var("MORFIN_FRAME_TIMES").as_deref() == Ok("1")
+            && std::env::var_os("LARP_DATA_DIR").is_some())
+        .then_some(paired)
+    }))?;
+    let phase = distance_phase(presented())?;
+    Some((if paired { phase.min(3) } else { phase }, paired))
 }
 
 fn distance_phase(frame: u64) -> Option<u64> {

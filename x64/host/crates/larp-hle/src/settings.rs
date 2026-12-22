@@ -1303,13 +1303,37 @@ const DISTANCE_TRIAL: &[(u64, &str, &str)] = &[
     (9, "tex_lod_scale_objects", "1.5"),
 ];
 
+// A / B / B / A keeps both profiles centred on the same point in time.
+// Only the controls that differ from dlss-detail.ini may be changed.
+fn distance_profile_enabled(phase: u64, group: u64) -> bool {
+    matches!(phase, 1 | 2) && matches!(group, 3 | 7 | 9)
+}
+
+#[test]
+fn paired_trial_matches_the_shipped_distance_profile_and_restores_it() {
+    let base = include_str!("../../../../../config/dlss-detail.ini");
+    let profile = include_str!("../../../../../config/dlss-distance.ini");
+    let changes: Vec<_> = profile.lines().filter(|l| !l.is_empty() && !base.lines().any(|v| v == *l)).collect();
+    let mut selected = Vec::new();
+    for &(group, key, value) in DISTANCE_TRIAL {
+        assert!(!distance_profile_enabled(0, group));
+        assert!(!distance_profile_enabled(3, group));
+        assert_eq!(distance_profile_enabled(1, group), distance_profile_enabled(2, group));
+        if distance_profile_enabled(1, group) {
+            selected.push(format!("{key} = {value}"));
+        }
+    }
+    assert_eq!(changes.len(), selected.len());
+    assert!(selected.iter().all(|line| changes.contains(&line.as_str())));
+}
+
 fn queue_picture_trial() {
     use std::sync::atomic::AtomicU64;
     static LAST: AtomicU64 = AtomicU64::new(u64::MAX);
-    let (phase, trial) = if let Some(phase) = larp_gpu::queue::distance_trial_phase() {
-        (phase, DISTANCE_TRIAL)
+    let (phase, trial, paired) = if let Some((phase, paired)) = larp_gpu::queue::distance_trial_phase() {
+        (phase, DISTANCE_TRIAL, paired)
     } else if let Some(phase) = larp_gpu::queue::picture_trial_phase() {
-        (phase, PICTURE_TRIAL)
+        (phase, PICTURE_TRIAL, false)
     } else {
         return;
     };
@@ -1328,7 +1352,8 @@ fn queue_picture_trial() {
             continue;
         }
         let Some(pick) = parse(o.def, value) else { continue };
-        let wanted = if group == phase { pick } else { o.wanted };
+        let active = if paired { distance_profile_enabled(phase, group) } else { group == phase };
+        let wanted = if active { pick } else { o.wanted };
         if wanted != o.running {
             o.queued = Some(wanted);
             let from = o.written().or(o.title);
