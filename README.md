@@ -45,6 +45,21 @@ You can also select a renderer from PowerShell. Include the game folder to skip 
 .\Morfin.exe --vulkan
 ```
 
+### Image quality on DirectX 12
+
+Morfin uses the Series S profile by default. To try the Series X settings for terrain, shadows, lighting and water, set `console_profile` under `[display]` in [config.toml](config/config.example.toml) next to `Morfin.exe`.
+
+```toml
+[display]
+console_profile = "series-x"
+```
+
+Morfin starts Series X at 1920 × 1080 unless you set `LARP_RESOLUTION`. Keep the output resolution and DLSS mode the same when comparing profiles. Series X can use more memory and GPU time.
+
+World textures use up to 16× anisotropic filtering and adjust mip selection to the render resolution. Set `LARP_ANISO_16=0` and `LARP_MIP_BIAS=0` to compare against the game's own filtering.
+
+With DLSS frame generation active, F9 shows the output rate above the render rate. The low FPS readings use rendered frames.
+
 ### Vulkan frame preview
 
 From a source build, pass a title frame number and the game folder to open an eight-second preview in a separate window.

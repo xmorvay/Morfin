@@ -37,6 +37,15 @@ pub fn preview_frame(folder: &Path, frame: u64) -> Result<()> {
     run_inner(folder, true, false, None, Some(frame))
 }
 
+// The Series X preset also changes texture streaming, shadows, lighting
+// and water simulation. Keep output size independent of that preset.
+fn console_profile(requested: Option<&str>, d3d12: bool) -> &'static str {
+    match (requested, d3d12) {
+        (Some("series-x"), true) => "series-x",
+        _ => "series-s",
+    }
+}
+
 fn run_inner(
     folder: &Path,
     play: bool,
@@ -57,11 +66,18 @@ fn run_inner(
     let local = PathBuf::from(env::var_os("LOCALAPPDATA").context("LOCALAPPDATA")?)
         .join("Morfin")
         .join("Windows");
+    let console = console_profile(
+        profile.value("display.console_profile"),
+        !compose && world.is_none() && frame.is_none(),
+    );
     let mut cmd = Command::new(host);
+    if console == "series-x" {
+        default(&mut cmd, "LARP_RESOLUTION", "1920x1080");
+    }
     cmd.current_dir(bin)
         .arg("run")
         .arg(folder.join(morfin_loader::windows::EXECUTABLE))
-        .args(["--console", "series-s"])
+        .args(["--console", console])
         .env("LARP_GAME_DIR", &folder);
     if let Some(frame) = frame {
         configure_frame(&mut cmd, frame);
@@ -154,6 +170,15 @@ fn configure_frame(cmd: &mut Command, frame: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn series_x_is_an_explicit_d3d12_option() {
+        assert_eq!(console_profile(Some("series-x"), true), "series-x");
+        assert_eq!(console_profile(Some("series-x"), false), "series-s");
+        for raw in [None, Some("series-s"), Some("invalid")] {
+            assert_eq!(console_profile(raw, true), "series-s");
+        }
+    }
+
     #[test]
     fn frame_preview_disables_composition_and_handoff() {
         let mut cmd = Command::new("MorfinHost.exe");
