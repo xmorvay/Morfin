@@ -24,19 +24,6 @@ Bring your own copy of game build `1.0.2.1`
 
 > vulkan is still in the oven so directX 12 stays the default
 
-Drop a `config.toml` next to the exe to make it yours
-
-```toml
-[display]
-console_profile   = "series-s"
-resolution        = "2560x1440"
-tree_lod_distance = 1.25
-colour_filter     = true
-
-[input]
-key_binds         = "tr-q"
-```
-
 ## <samp>Shaders</samp>
 
 Console shaders go in and PC shaders come out
