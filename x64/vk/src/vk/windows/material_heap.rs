@@ -648,13 +648,20 @@ mod tests {
         };
         let mut a = arena();
         let len = a.bytes.len();
-        for (i, j) in [(0, 0), (127, 1), (128, 0), (COMPACT_VIEW_COUNT - 1, 1)] {
+        for (i, j) in [
+            (0, 0),
+            (127, 1),
+            (128, 0),
+            (1_207_332, 1),
+            (1_207_332 - (1 << 20), 0),
+            (COMPACT_VIEW_COUNT - 1, 1),
+        ] {
             heaps.alias_image(i, j);
         }
         let imgs = [[13; 8], [17; 8]];
         heaps.write(&mut a, &plan, &imgs).unwrap();
         assert_eq!(a.push[15], COMPACT_VIEW_BASE);
-        assert_eq!(a.bytes.len() - len, 3 * 4096);
+        assert_eq!(a.bytes.len() - len, 5 * 4096);
         let fetch = |i: usize| {
             let page = word(&a, COMPACT_VIEW_TABLE as usize + (i >> 7) * 4) as usize;
             word(&a, page + (i & 127) * 32 + 28)
@@ -670,6 +677,9 @@ mod tests {
             ],
             [13, 17, 13, 0, 0, 17]
         );
+        // Observed above the old bound. Never alias it to the low 20 bits.
+        assert_eq!(fetch(1_207_332), 17);
+        assert_eq!(fetch(1_207_332 - (1 << 20)), 13);
         heaps.alias_image(127, 0);
         assert!(heaps.write(&mut arena(), &plan, &imgs).is_err());
         let mut out = MaterialHeaps::default();

@@ -13,7 +13,10 @@ pub const MAX_SAMPLERS: u32 = 16_384;
 // Reserved by the Windows read-only mesh replay. One 4 KiB page holds
 // 128 view records. Empty page-table entries name the zero landing page.
 pub const COMPACT_VIEW_BASE: u32 = 0x6000_0000;
-pub const COMPACT_VIEW_COUNT: u32 = 1 << 20;
+// Some title heaps place direct views above index 1,048,575. Preserve
+// full indices in both the sparse page map and the shader feedback bits.
+// The live Vulkan descriptor count stays bounded by COMPACT_IMAGES.
+pub const COMPACT_VIEW_COUNT: u32 = 1 << 21;
 pub const COMPACT_VIEW_TABLE: u32 = 4096;
 pub const COMPACT_SAMPLERS: u32 = 128;
 // Null plus 32 live descriptors. Byte budgets are enforced independently.
