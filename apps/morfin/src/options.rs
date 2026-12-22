@@ -325,6 +325,11 @@ mod tests {
         check_profile(include_str!("../../../config/dlss-detail.ini"));
     }
 
+    #[test]
+    fn bundled_distance_profile_uses_supported_ini_values() {
+        check_profile(include_str!("../../../config/dlss-distance.ini"));
+    }
+
     fn check_profile(text: &str) {
         let doc = file::File::parse(text);
         assert!(doc.strays().next().is_none());
