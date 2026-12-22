@@ -424,13 +424,33 @@ struct Entry {
 static WAITING: Mutex<Vec<Entry>> = Mutex::new(Vec::new());
 
 pub(crate) fn capture(s: &mut State, head: &HostList, x: u32) -> Option<Box<Probe>> {
-    if FAILED.load(Acquire)
-        || head.compute
-        || head.queries().open()
-        || x == 0
-        || x > 65535
-        || s.targets.len() != 6
-    {
+    if FAILED.load(Acquire) || head.compute || !(1..=65535).contains(&x) || s.targets.len() != 6 {
+        return None;
+    }
+    // Never split an occlusion query. Log each excluded material just once,
+    // so a missed sample can be distinguished from an absent pipeline.
+    if head.queries().open() {
+        static TRACE: OnceLock<bool> = OnceLock::new();
+        if *TRACE.get_or_init(|| std::env::var("MORFIN_DRAW_TRACE").as_deref() == Ok("1")) {
+            morfin_world::with_key(s.pipeline as This, |key| {
+                if live_materials().is_some_and(|keys| keys.contains(key)) {
+                    static BLOCKED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+                    let mut skip = BLOCKED
+                        .get_or_init(Default::default)
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner());
+                    if !skip.contains(key) {
+                        skip.insert(key.to_owned());
+                        tracing::info!(
+                            key,
+                            groups = x,
+                            frame = crate::frame::current(),
+                            "Morfin: keeping queried mesh on host"
+                        );
+                    }
+                }
+            });
+        }
         return None;
     }
     let probe = before_draw(s, head, Call::Mesh(x))?;
@@ -502,7 +522,9 @@ fn run(queue: &ID3D12CommandQueue, work: &mut Work, args: &ID3D12Resource) -> Op
     if !work.recorded || FAILED.load(Acquire) {
         return None;
     }
+    let begin = Instant::now();
     wait(queue, &work.fence, 1)?;
+    let prefix_us = begin.elapsed().as_micros() as u64;
     let Probe {
         mut packet,
         before,
@@ -529,9 +551,11 @@ fn run(queue: &ID3D12CommandQueue, work: &mut Work, args: &ID3D12Resource) -> Op
         depth.previous = start.clone();
     }
     let args_key = Arguments::from_draw(&packet);
+    let render = Instant::now();
     let report = morfin_vk::vk::interop::render_mesh(&host()?.device, packet)
         .map_err(|error| tracing::warn!(frame,%error,"Morfin: mesh handoff draw failed"))
         .ok()?;
+    let render_us = render.elapsed().as_micros() as u64;
     let access = report.access.as_ref()?;
     view_history()
         .lock()
@@ -594,6 +618,9 @@ fn run(queue: &ID3D12CommandQueue, work: &mut Work, args: &ID3D12Resource) -> Op
         changed,
         shared,
         verify,
+        prefix_us,
+        render_us,
+        total_us = begin.elapsed().as_micros() as u64,
         "Morfin: Vulkan mesh output submitted instead of host dispatch"
     );
     Some(())
