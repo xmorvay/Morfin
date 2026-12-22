@@ -34,6 +34,8 @@ fn generic_signature(bytes: &[u8]) -> Result<Vec<Signature<'_>>, ShaderError> {
     Ok(result)
 }
 
+mod mesh_inputs;
+
 pub struct MeshPixelLink {
     pub input_cntl: Vec<u32>,
     pub in_control: u32,
@@ -48,7 +50,16 @@ pub fn mesh_pixel_link(
 ) -> Result<Option<MeshPixelLink>, ShaderError> {
     let (StageIo::Ms(mesh), StageIo::Ps { inputs, .. }) = (&mesh.io, &pixel.io) else { return Ok(None) };
     let primitives: Vec<_> = mesh.outputs.iter().filter(|out| out.param & 0x80 != 0).collect();
-    let Some(first) = primitives.iter().map(|out| out.param & 0x7f).min() else { return Ok(None) };
+    let Some(first) = primitives.iter().map(|out| out.param & 0x7f).min() else {
+        let (Some(src), Some(dst)) = (mesh_container.part(FourCC(*b"OSG1")), pixel_container.part(FourCC(*b"ISG1"))) else { return Ok(None) };
+        let Some(input_cntl) = mesh_inputs::controls(&mesh.outputs, inputs, &generic_signature(src.data)?, &generic_signature(dst.data)?) else { return Ok(None) };
+        let in_control = input_cntl.len() as u32;
+        let pixel_code = pixel.patched_code();
+        if crate::native::interpolation_matches(&pixel_code, &input_cntl, in_control, pixel.wave64).is_err() {
+            return Ok(None);
+        }
+        return Ok(Some(MeshPixelLink { input_cntl, in_control, vs_out_config: 0, pixel_code }));
+    };
     let last = primitives.iter().map(|out| out.param & 0x7f).max().unwrap_or(first);
     let prim_count = u32::from(last - first) + 1;
     let count = inputs.iter().map(|input| u32::from(input.attr) + 1).max().unwrap_or(0);
