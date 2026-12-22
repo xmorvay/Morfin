@@ -146,22 +146,23 @@ impl VkContext {
                     d
                 };
                 let heap = DeviceTextureHeap::new(self);
+                let programs = |_: &DirectDraw| {
+                    Ok((
+                        Arena {
+                            bytes: vec![0; 4096],
+                            push: [0; 64],
+                        },
+                        DrawProgram {
+                            geometry: ms.clone(),
+                            pixel: Some(ps.clone()),
+                            per_sample: false,
+                            written: (1 << count) - 1,
+                            rectangle: None,
+                        },
+                    ))
+                };
                 let submit = |d| {
-                    let result = self.draw_prepared(d, None, None, &heap, |_| {
-                        Ok((
-                            Arena {
-                                bytes: vec![0; 4096],
-                                push: [0; 64],
-                            },
-                            DrawProgram {
-                                geometry: ms.clone(),
-                                pixel: Some(ps.clone()),
-                                per_sample: false,
-                                written: (1 << count) - 1,
-                                rectangle: None,
-                            },
-                        ))
-                    });
+                    let result = self.draw_prepared(d, None, None, &heap, &programs);
                     assert_eq!(heap.images(), 0, "image still bound after mesh retirement");
                     result
                 };
@@ -169,6 +170,22 @@ impl VkContext {
                     |previous, clip, z, tag, planes| submit(packet(previous, clip, z, tag, planes));
                 let render = |previous, clip, z, tag| draw(previous, clip, z, tag, None);
                 if count == 6 {
+                    // Separate scissor columns share a single set of freshly cleared
+                    // targets, including the depth buffer. No imported planes.
+                    let draws = (0..8)
+                        .map(|x| packet(vec![], [x, 0, x + 1, 7], 0.5, 0x5a, None))
+                        .collect();
+                    let output = self.frame_with(draws, true, false, &programs)?;
+                    assert_eq!(output.commands, 8);
+                    assert_eq!(output.size, [16, 16]);
+                    for (i, pixel) in output.rgba.unwrap().chunks_exact(4).enumerate() {
+                        let expected = if i % 16 < 8 && i / 16 < 7 {
+                            [255, 0, 0, 255]
+                        } else {
+                            [0; 4]
+                        };
+                        assert_eq!(pixel, expected, "pixel {i}");
+                    }
                     for verify in [true, false] {
                         crate::vk::composition_test::check_shared_planes(
                             device,
