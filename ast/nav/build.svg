@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="132" height="24" viewBox="0 0 132 24" role="img">
-  <title>Build from source</title>
-  <style>
-    text { fill: #ae2a24; font: 500 14px "Segoe UI", Arial, sans-serif; }
-    @media (prefers-color-scheme: dark) { text { fill: #ff786d; } }
-  </style>
-  <text x="50%" y="17" text-anchor="middle">Build from source</text>
-</svg>

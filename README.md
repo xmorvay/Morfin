@@ -6,23 +6,23 @@
 
 <p align="center"><em>x64 recompilation</em> &nbsp; ~ &nbsp; vulkan and directX</p>
 
-<p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64-r6.zip">Download</a> &nbsp; &middot; &nbsp; <a href="#launch">Launch</a> &nbsp; &middot; &nbsp; <a href="#shaders">Shaders</a> &nbsp; &middot; &nbsp; <a href="#from-src">From Src</a></p>
+<p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64-r6.zip">Download</a> &nbsp; &middot; &nbsp; <a href="#play">Play</a> &nbsp; &middot; &nbsp; <a href="#shaders">Shaders</a> &nbsp; &middot; &nbsp; <a href="#from-src">From Src</a></p>
 
 ![Morfin launcher](ast/launcher.png)
 
-## <samp>Install</samp>
+## <samp>Play</samp>
 
 Run `MorfinSetup.exe` once then open `Morfin.exe` and hit **Play**
 
 Bring your own copy of game build `1.0.2.1`
-
-## <samp>Launch</samp>
 
 ```powershell
 .\Morfin.exe "D:\Games\Game"
 .\Morfin.exe --dx12
 .\Morfin.exe --vulkan
 ```
+
+> vulkan is still in the oven so directX 12 stays the default
 
 Drop a `config.toml` next to the exe to make it yours
 
@@ -89,9 +89,5 @@ cd Morfin
 cargo xtask build
 cargo xtask runtimes
 ```
-
-## <samp>Experimental</samp>
-
-> vulkan is still in the oven so directX 12 stays the default
 
 [License](LICENSE) &nbsp; &middot; &nbsp; [Third party notices](THIRD-PARTY.md) &nbsp; &middot; &nbsp; [Key bindings](config/KEYBINDS.txt)
