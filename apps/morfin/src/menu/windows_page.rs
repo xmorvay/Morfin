@@ -332,6 +332,26 @@ const TABS: &[(u32, &[u8])] = &[
 ];
 const DOT: &str = "morfin_dot";
 const TREE: &str = "morfin_tree";
+
+fn tree_step(scale: f32) -> i32 {
+    use crate::tree_lod::{MAX, MIN, STEP};
+    ((scale.clamp(MIN, MAX) - MIN) / STEP).round() as i32
+}
+
+fn tree_scale(step: i32) -> f32 {
+    crate::tree_lod::MIN + step as f32 * crate::tree_lod::STEP
+}
+
+#[test]
+fn tree_menu_keeps_every_launcher_quarter_step() {
+    for i in 4..=40 {
+        let scale = i as f32 / 4.0;
+        assert_eq!(tree_step(scale), i - 4);
+        assert_eq!(tree_scale(tree_step(scale)), scale);
+    }
+}
+
+
 struct Row {
     tab: u32,
     key: &'static str,
@@ -347,7 +367,10 @@ fn rows() -> &'static [Row] {
         let mut rows=Vec::new();
         let mut add=|tab,key:&'static str,name:&str,help:&str|{
             let (values,locked)=if key==TREE{
-                ((1..=10).map(|v|format!("{v}x")).collect(),!crate::tree_lod::available())
+                let values=(0..=tree_step(crate::tree_lod::MAX))
+                    .map(|i|format!("{}×",tree_scale(i)).replace('.', ","))
+                    .collect();
+                (values,!crate::tree_lod::available())
             }else if key==DOT {
                 (vec!["Kapalı".into(), "Nişanda".into(), "Nişan ve ateşte".into()],false)
             }else if let Some(info)=morfin_options(key){info}else{return};
@@ -420,7 +443,7 @@ fn selected(sid: u32) -> Option<i32> {
     if key == DOT {
         Some(i32::from(larp_gpu::overlay::sight_mode()))
     } else if key == TREE {
-        Some(crate::tree_lod::scale().round() as i32 - 1)
+        Some(tree_step(crate::tree_lod::scale()))
     } else {
         morfin_value(key)
     }
@@ -433,7 +456,7 @@ fn set_value(sid: u32, v: i32) {
     if r.key == DOT {
         larp_gpu::overlay::set_sight_mode(v as u8);
     } else if r.key == TREE {
-        crate::tree_lod::set((v + 1) as f32);
+        crate::tree_lod::set(tree_scale(v));
     } else if !morfin_change(r.key, Some(v as usize)) {
         REPOLL_IN.store(1, Ordering::Release);
         return;
