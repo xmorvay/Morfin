@@ -603,6 +603,7 @@ pub const SETTINGS: &[Setting] = &[
         target: Target::UpscalerScale,
         choices: &[
             c("native", 1.0),
+            c("fine detail", 0.885),
             c("ultra quality", 0.77),
             c("quality", 2.0 / 3.0),
             c("balanced", 0.58),

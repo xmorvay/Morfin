@@ -2528,7 +2528,8 @@ mod tests {
     #[test]
     fn aligned_dlss_sizes_and_ngx_modes_do_not_depend_on_capacity() {
         for (scale, expected, mode) in [
-            (1.0, (1920, 1080), 5), (0.77, (1472, 832), 2), (QUALITY, (1280, 720), 2),
+            (1.0, (1920, 1080), 5), (0.885, (1696, 960), 2),
+            (0.77, (1472, 832), 2), (QUALITY, (1280, 720), 2),
             (0.58, (1120, 624), 1), (0.5, (960, 544), 0), (1.0 / 3.0, (640, 368), 3),
         ] {
             let (w, h) = scaled_size(1920, 1080, scale, DLSS);
@@ -2809,7 +2810,7 @@ mod tests {
     /// widths, gives that mode's perf-quality value.
     #[test]
     fn perf_quality_by_mode_on_the_grid() {
-        let modes = [(1.0, 5), (0.77, 2), (2.0 / 3.0, 2), (0.58, 1), (0.5, 0), (1.0 / 3.0, 3)];
+        let modes = [(1.0, 5), (0.885, 2), (0.77, 2), (2.0 / 3.0, 2), (0.58, 1), (0.5, 0), (1.0 / 3.0, 3)];
         for output in [1280, 1920, 2560, 3440, 3840] {
             for (scale, expected) in modes {
                 let lines = (f64::from(output) * scale / 16.0 + 0.5).floor() as i32;

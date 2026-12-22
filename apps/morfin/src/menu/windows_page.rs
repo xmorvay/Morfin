@@ -355,6 +355,7 @@ fn rows() -> &'static [Row] {
             let labels=values.iter().map(|v|CString::new(match v.as_str(){
                 "Off"=>"Kapalı","On"=>"Açık","Quality"=>"Kalite","Balanced"=>"Dengeli",
                 "Performance"=>"Performans","Ultra performance"=>"En yüksek hız",
+                "Fine detail"=>"İnce ayrıntı","Ultra quality"=>"Ultra kalite","Native"=>"Doğal",
                 "Low"=>"Düşük","Medium"=>"Orta","High"=>"Yüksek","Full"=>"Tam",
                 "Borderless"=>"Kenarlıksız","Windowed"=>"Pencereli","Fullscreen"=>"Tam ekran",
                 other=>other
@@ -375,7 +376,7 @@ fn rows() -> &'static [Row] {
         add(d,"gamma","Gama","Orta tonların parlaklığını değiştirir.");
         let a=TAB_GRAPHICS_ID;
         add(a,"upscaler","Görüntü yükseltme","Oyunun kendi çözümünü veya NVIDIA DLSS teknolojisini seçer.");
-        add(a,"upscaler_mode","DLSS kalitesi","İç çözünürlüğü belirler. Kalite modunda 1080p çıkış için 720p kullanılır.");
+        add(a,"upscaler_mode","DLSS kalitesi","1080p çıkışta Kalite 1280×720, Ultra kalite 1472×832, İnce ayrıntı 1696×960 piksel çizer.");
         add(a,"frame_generation","DLSS kare üretimi","DLSS ile iki oyun karesi arasına bir ara kare ekler. Desteklenen NVIDIA donanımı gerektirir.");
         add(a,"reflex","NVIDIA Reflex","Giriş gecikmesini ve işlemci kuyruğunu yönetir.");
         add(a,"upscaler_sharpener","Keskinleştirme","Yükseltilen görüntü için keskinleştirme yöntemini seçer.");

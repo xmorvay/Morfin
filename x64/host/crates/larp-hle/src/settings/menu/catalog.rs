@@ -477,6 +477,7 @@ pub(super) fn choice(key: &str, text: &'static str) -> Cow<'static, str> {
         (_, "boost") => "Boost",
         (_, "full") => "Full",
         (_, "native") => "Native",
+        (_, "fine detail") => "Fine detail",
         (_, "ultra quality") => "Ultra quality",
         (_, "quality") => "Quality",
         (_, "balanced") => "Balanced",
@@ -591,7 +592,7 @@ mod tests {
         };
         assert_eq!(steps("texture_detail"), ["Quarter", "Half", "Full"]);
         assert_eq!(steps("upscaler_mode"), [
-            "Ultra performance", "Performance", "Balanced", "Quality", "Ultra quality", "Native",
+            "Ultra performance", "Performance", "Balanced", "Quality", "Ultra quality", "Fine detail", "Native",
         ]);
         assert_eq!(steps("neural_rendering_scale"), ["25%", "50%", "75%", "100%"]);
         assert_eq!(steps("perf_alerts"), ["Off", "Auto", "Always"]);

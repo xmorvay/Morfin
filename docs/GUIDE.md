@@ -48,6 +48,7 @@ For a sharper image, select **DLSS** under **Graphics** and raise the quality mo
 | --- | ---: | ---: |
 | Quality | 1280 × 720 | 1920 × 1080 |
 | Ultra Quality | 1472 × 832 | 1920 × 1080 |
+| Fine detail | 1696 × 960 | 1920 × 1080 |
 | Native (DLAA) | 1920 × 1080 | 1920 × 1080 |
 | Quality | 1712 × 960 | 2560 × 1440 |
 
