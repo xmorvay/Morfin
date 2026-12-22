@@ -58,15 +58,20 @@ the same path in code with error handling trimmed
 
 ```rust
 let container  = Container::parse(&bytes)?;
+let dxil       = container.part(FourCC::DXIL)?.data;
 let programs   = native_programs(dxil)?;
 
 // for each program
 let program    = larp_shader::spill::build(p)?;
 let structured = structure::structure(&program)?;
-let resources  = resource::track(&program, &p.layout, p.stage, Some(&structured))?;
+let lanes      = Some(&structured);
+let resources  = resource::track(&program, &p.layout, p.stage, lanes)?;
 let io         = io::raise(&program, p)?;
 
-let mut shader = emit::emit(container, p, &program, &structured, &io, &resources)?;
+let mut shader = emit::emit(
+    &container, p, &program,
+    &structured, &io, &resources,
+)?;
 validator.validate(&mut shader.dxil)?;
 ```
 
