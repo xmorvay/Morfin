@@ -2,14 +2,14 @@
   <img src="ast/morfin.png" width="150" alt="Morfin">
 </p>
 <p align="center">
-  <a href="https://github.com/xmorvay/Morfin/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/xmorvay/Morfin?label=Version&amp;style=flat-square&amp;color=7851ac&amp;labelColor=2d2145"></a>&nbsp;&nbsp;&nbsp;
-  <a href="https://github.com/xmorvay/Morfin/releases/tag/v0.9.0"><img alt="Morfin.exe in the launcher package, 9.65 MiB" src="https://img.shields.io/badge/Morfin.exe-9.65%20MiB-7851ac?style=flat-square&amp;labelColor=2d2145"></a>&nbsp;&nbsp;&nbsp;
-  <a href="https://github.com/xmorvay/Morfin/search?l=rust"><img alt="Rust 48.3% of code on GitHub" src="https://img.shields.io/badge/Rust-48.3%25-7851ac?style=flat-square&amp;labelColor=2d2145"></a>
+  <a href="https://github.com/xmorvay/Morfin/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/xmorvay/Morfin?label=Version&amp;style=flat-square&amp;color=bb3027&amp;labelColor=291517"></a>&nbsp;&nbsp;&nbsp;
+  <a href="https://github.com/xmorvay/Morfin/releases/tag/v0.9.0"><img alt="Morfin.exe in the launcher package, 9.65 MiB" src="https://img.shields.io/badge/Morfin.exe-9.65%20MiB-bb3027?style=flat-square&amp;labelColor=291517"></a>&nbsp;&nbsp;&nbsp;
+  <a href="https://github.com/xmorvay/Morfin/search?l=rust"><img alt="Rust 48.3% of code on GitHub" src="https://img.shields.io/badge/Rust-48.3%25-bb3027?style=flat-square&amp;labelColor=291517"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64-r6.zip"><strong>Download for Windows x64</strong></a> &nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="#build-from-source">Build from source</a> &nbsp;&nbsp;·&nbsp;&nbsp;
-  <a href="config/KEYBINDS.txt">Key bindings</a>
+  <a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64-r6.zip"><img src="ast/nav/download.svg" alt="Download for Windows x64" align="middle"></a> &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="#build-from-source"><img src="ast/nav/build.svg" alt="Build from source" align="middle"></a> &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="config/KEYBINDS.txt"><img src="ast/nav/keys.svg" alt="Key bindings" align="middle"></a>
 </p>
 
 ![Morfin launcher](ast/launcher.png)
