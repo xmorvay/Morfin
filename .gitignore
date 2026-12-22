@@ -103,3 +103,6 @@ desktop.ini
 !/x64/host/crates/larp-formats/src/bcpack/bcpack-tables.bin
 !/x64/gpu/src/rt_shadow_composite/resolve.spv
 !/x64/gpu/src/rt_shadow_composite/scan.spv
+
+# translation tables are bring your own
+/x64/game/text/tr/*.tsv

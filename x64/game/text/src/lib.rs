@@ -195,9 +195,14 @@ pub fn install_bundle(source: &Path, version: &Path) -> io::Result<()> {
     }
     for name in BUNDLE {
         let to = dest.join(name);
+        let from = source.join(name);
+        // tables are bring your own so a missing one is not an error
+        if name.ends_with(".tsv") && !from.is_file() {
+            continue;
+        }
         if !to.exists() {
             let temp = to.with_extension("partial");
-            fs::copy(source.join(name), &temp)?;
+            fs::copy(from, &temp)?;
             fs::rename(temp, to)?;
         }
     }
@@ -237,6 +242,10 @@ impl Dictionary {
                 estimated = estimated.saturating_add(path.metadata()?.len());
                 files.push(path);
             }
+        }
+        // no tables is fine, the pack is optional
+        if files.is_empty() {
+            return Ok(None);
         }
         files.sort();
         let mut dictionary = Self {
@@ -390,7 +399,7 @@ mod tests {
     #[test]
     fn later_corrections_win_and_english_dumps_are_ignored() {
         let dir = Fixture::new("tables");
-        assert!(Dictionary::load(&dir.0).is_err());
+        assert!(matches!(Dictionary::load(&dir.0), Ok(None)));
         fs::write(dir.0.join("01_test.tsv"),
             "\u{FEFF}# header\n0x1234abcd\tYağmur şemsiye\\nSatır 2\ndeadbeef\tStart Game\tOyuna Başla\ncafebabe\tOther\t\nPAUSE_MENU\tDuraklatma Menüsü\n").unwrap();
         fs::write(
@@ -407,21 +416,5 @@ mod tests {
         assert_eq!(read(0xDEAD_BEEF), "Yeni\tOyun");
         assert_eq!(read(joaat("PAUSE_MENU")), "Duraklatma Menüsü");
         assert!(dictionary.lookup(0xCAFE_BABE).is_none());
-    }
-
-    #[test]
-    fn packaged_turkish_tables_preserve_diacritics_and_rico_markup() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tr");
-        let dict = Dictionary::load(&dir).unwrap().unwrap();
-        assert_eq!(dict.files, 8);
-        assert_eq!(dict.entries(), 572_462);
-        for (hash, expected) in [
-            (0xab31_96e0, "Göğüs presi"),
-            (0xb9ee_bb5b, "~BLIP_STYLE_PSI_HEALTH~ Göğüs presi"),
-            (0x8860_e613, "Harita"),
-            (0xf359_266b, "~INPUT_AIM~ ile nişan al"),
-        ] {
-            assert_eq!(dict.lookup(hash).unwrap().to_str().unwrap(), expected);
-        }
     }
 }
