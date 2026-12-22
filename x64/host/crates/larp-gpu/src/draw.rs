@@ -9503,6 +9503,14 @@ impl State {
     /// Runs a mesh dispatch of `x` groups on the host (the title's mesh
     /// programs are one-dimensional).
     pub(crate) fn dispatch_mesh(&mut self, list: &HostList, x: u32, fallback: Option<&morfin_draw::handoff::Fallback>) {
+        // A zero-sized direct draw has no shader invocations. Keep query
+        // accounting and any composition fallback on the original path.
+        if (x == 0 && fallback.is_none()) && crate::gpu_work::enabled(crate::gpu_work::EMPTY)
+            && !list.queries().open()
+        {
+            crate::gpu_work::hit(crate::gpu_work::EMPTY);
+            return;
+        }
         if self.masked_out() {
             return;
         }
@@ -13065,6 +13073,14 @@ impl State {
         first: u32,
         first_instance: u32,
     ) {
+        // A zero-sized direct draw has no shader invocations. Keep query
+        // accounting and any composition fallback on the original path.
+        if (vertices == 0 || instances == 0) && crate::gpu_work::enabled(crate::gpu_work::EMPTY)
+            && !list.queries().open()
+        {
+            crate::gpu_work::hit(crate::gpu_work::EMPTY);
+            return;
+        }
         if self.masked_out() {
             return;
         }
@@ -13248,6 +13264,14 @@ impl State {
         base: i32,
         first_instance: u32,
     ) {
+        // A zero-sized direct draw has no shader invocations. Keep query
+        // accounting and any composition fallback on the original path.
+        if (indices == 0 || instances == 0) && crate::gpu_work::enabled(crate::gpu_work::EMPTY)
+            && !list.queries().open()
+        {
+            crate::gpu_work::hit(crate::gpu_work::EMPTY);
+            return;
+        }
         if self.masked_out() {
             return;
         }
