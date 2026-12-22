@@ -126,6 +126,7 @@ struct Viewed {
     // Numbers only. No retained heap pointer, owner, or GPU allocation.
     entries: std::collections::VecDeque<(Arguments, Vec<u32>)>,
     retry: Option<(Arguments, u64)>,
+    visible: u8,
 }
 impl Viewed {
     fn update(&mut self, args: Arguments, missing: &[u32], frame: u64) {
@@ -188,17 +189,30 @@ fn live_materials() -> Option<&'static HashSet<String>> {
     })
     .as_ref()
 }
-// These six-target mesh pipelines were compared on the same geometry and
-// resident textures with and without LOD_BIAS_SEC. The native Vulkan
-// sampler ignores that field. Other pipelines and user overrides retain
-// the host policy until they pass their own paired comparisons.
-fn primary_lod(key: &str) -> bool {
-    matches!(
-        key,
-        "ed21e37f52cc92f3cc824d9b4f46b2e7" | "e765117d551d08e0cad8b22223820a2b"
-    ) && std::env::var("MORFIN_VK_WORLD").as_deref() == Ok("native")
+// Keep the title state for unmeasured materials. Keys include the
+// unmodified shaders and fixed state, never a transient texture index.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MipPolicy {
+    Host,
+    Primary,
+    Title,
+}
+fn mip_policy(key: &str) -> MipPolicy {
+    let policy = match key {
+        "ed21e37f52cc92f3cc824d9b4f46b2e7" | "e765117d551d08e0cad8b22223820a2b" => {
+            MipPolicy::Primary
+        }
+        "7e53b81b2925746d5a5ce9acb60e59e1" => MipPolicy::Title,
+        _ => return MipPolicy::Host,
+    };
+    if std::env::var("MORFIN_VK_WORLD").as_deref() == Ok("native")
         && std::env::var_os(crate::mip_bias::SWITCH).is_none()
         && std::env::var_os("LARP_SECONDARY_MIP_BIAS").is_none()
+    {
+        policy
+    } else {
+        MipPolicy::Host
+    }
 }
 
 fn color_probe() -> bool {
@@ -280,21 +294,33 @@ pub(super) fn before_draw(s: &State, list: &HostList, call: Call) -> Option<Box<
                     .unwrap_or(4)
                     .clamp(1, 8)
             });
-            if sample.count >= limit || frame < sample.next {
+            let paired = color_probe();
+            // An occluded draw is useful for checking the depth test, but
+            // provides no color sample. Bound retries even if the object never
+            // becomes visible. The process-wide budget is still enforced.
+            let attempts = if paired {
+                limit.saturating_mul(3)
+            } else {
+                limit
+            };
+            if sample.count >= attempts || frame < sample.next {
                 return;
             }
             // Retry the material that actually missed, if it is still visible.
             // Do not starve other materials when that object leaves the frame.
-            if let Some((tag, until)) = view_history()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .get(k)
-                .and_then(|v| v.retry.as_ref())
             {
-                if frame <= *until && !tag.matches(s) {
-                    return;
+                let history = view_history().lock().unwrap_or_else(|e| e.into_inner());
+                if let Some(v) = history.get(k) {
+                    if paired && v.visible >= limit {
+                        return;
+                    }
+                    if let Some((tag, until)) = &v.retry {
+                        if frame <= *until && !tag.matches(s) {
+                            return;
+                        }
+                        sample.skip = 0;
+                    }
                 }
-                sample.skip = 0;
             }
             // Rotate through repeated commands: the first meshlet of a PSO
             // can remain occluded forever. Sparse keys wait a few frames.
@@ -303,10 +329,14 @@ pub(super) fn before_draw(s: &State, list: &HostList, call: Call) -> Option<Box<
                 return;
             }
             sample.count += 1;
-            sample.skip = match sample.count {
-                2 => 1,
-                3 => 3,
-                _ => 0,
+            sample.skip = if paired {
+                [0, 1, 3, 0, 2, 5, 1, 7][usize::from(sample.count) % 8]
+            } else {
+                match sample.count {
+                    2 => 1,
+                    3 => 3,
+                    _ => 0,
+                }
             };
             // Consume more of the camera sweep while a rare material is
             // still visible. Standard replay cadence is unchanged.
@@ -556,10 +586,19 @@ pub(crate) fn present(stage: &mut Presenter) {
                     };
                     let verified = !out.default_table && stats.verified();
                     if !out.default_table && stats.written[2] != 0 {
+                        if targets == 6 && color_probe() && out.access.is_some() {
+                            let mut history =
+                                view_history().lock().unwrap_or_else(|e| e.into_inner());
+                            if let Some(view) = history.get_mut(&key) {
+                                view.visible = view.visible.saturating_add(1);
+                            }
+                        }
                         for (variant, sample) in &out.trials {
                             let channel = &sample.color_channels[0];
                             let variant = match *variant {
-                                "alternate_bias" if primary_lod(&key) => "host_bias",
+                                "alternate_bias" if mip_policy(&key) != MipPolicy::Host => {
+                                    "host_bias"
+                                }
                                 "alternate_bias" => "primary",
                                 other => other,
                             };
@@ -1821,7 +1860,7 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
             return None;
         }
         let count = u32::try_from(heap.end().checked_sub(heap.start)? / 16).ok()?;
-        let primary = primary_lod(k);
+        let policy = mip_policy(k);
         let probe = packet.heaps.feedback && color_probe();
         packet
             .heaps
@@ -1829,14 +1868,28 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
                 match crate::descriptor::view(heap.handle(index)?)? {
                     View::ConsoleSampler(mut words) => {
                         let host = crate::mip_bias::adjust_console(&words);
-                        if (!primary && !probe) || f32::from_bits(words[12]) == 0.0 {
+                        if policy == MipPolicy::Title {
+                            // Retain the title's explicit bias, without another
+                            // render-scale adjustment for this material.
+                            let title = crate::sampler::console(&words);
+                            return Some((
+                                title,
+                                if probe {
+                                    host.MipLODBias
+                                } else {
+                                    title.MipLODBias
+                                },
+                            ));
+                        }
+                        if (policy == MipPolicy::Host && !probe) || f32::from_bits(words[12]) == 0.0
+                        {
                             return Some((host, host.MipLODBias));
                         }
                         // Modify a private copy only. Reuse the same scale, filtering,
                         // limits and address modes as the host descriptor.
                         words[12] = 0;
                         let native = crate::mip_bias::adjust_console(&words);
-                        if primary {
+                        if policy == MipPolicy::Primary {
                             Some((
                                 native,
                                 if probe {
