@@ -10,13 +10,13 @@
 
 ![Morfin launcher](ast/launcher.png)
 
-## Install
+## <samp>Install</samp>
 
 Run `MorfinSetup.exe` once then open `Morfin.exe` and hit **Play**
 
 Bring your own copy of game build `1.0.2.1`
 
-## Launch
+## <samp>Launch</samp>
 
 ```powershell
 .\Morfin.exe "D:\Games\Game"
@@ -37,13 +37,13 @@ colour_filter     = true
 key_binds         = "tr-q"
 ```
 
-## Shaders
+## <samp>Shaders</samp>
 
 Console shaders go in and PC shaders come out
 
 <p align="center"><code>Xbox GFX10</code> &nbsp; → &nbsp; <code>IR</code> &nbsp; → &nbsp; <code>your GPU</code></p>
 
-### Unbox
+### <samp>Unbox</samp>
 
 ```rust
 let container = Container::parse(&bytes)?;
@@ -51,7 +51,7 @@ let dxil      = container.part(FourCC::DXIL)?.data;
 let programs  = native_programs(dxil)?;
 ```
 
-### IR
+### <samp>IR</samp>
 
 ```rust
 let program    = larp_shader::spill::build(p)?;
@@ -66,7 +66,7 @@ let resources  = resource::track(
 let io         = io::raise(&program, p)?;
 ```
 
-### Rebuild
+### <samp>Rebuild</samp>
 
 ```rust
 let mut shader = emit::emit(
@@ -79,7 +79,7 @@ validator.validate(&mut shader.dxil)?;
 
 Snippets are trimmed, the full pass lives in [translate.rs](x64/host/apps/larp/src/translate.rs)
 
-## From Src
+## <samp>From Src</samp>
 
 You need rustup, the MSVC build tools and a Windows SDK that has `dxc.exe`
 
@@ -90,7 +90,7 @@ cargo xtask build
 cargo xtask runtimes
 ```
 
-## Experimental
+## <samp>Experimental</samp>
 
 > vulkan is still in the oven so directX 12 stays the default
 
