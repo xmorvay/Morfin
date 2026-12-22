@@ -191,6 +191,7 @@ pub(crate) fn present(device: &ID3D12Device, frame: u64) {
         discarded = data.discarded,
         bytes = CHARGED.load(Relaxed),
         reused = REUSED.load(Relaxed),
+        subview_bytes = SUBVIEWS.load(Relaxed),
         view_hits = HITS.load(Relaxed),
         budget_misses = EXHAUSTED.load(Relaxed),
         "Morfin: Vulkan geometry capture"
@@ -392,6 +393,56 @@ impl Seed {
         self.shadow == b.shadow && self.version == b.version && self.span.same_bytes(&b.span)
     }
 }
+// Only read-only SRVs may alias. The widest enclosing view is canonical,
+// breaking exact ties by slot so a subview never depends on another one.
+#[derive(Debug, PartialEq)]
+struct Subview {
+    slot: usize,
+    parent: usize,
+    delta: u64,
+    length: u64,
+}
+fn subviews(inputs: &[Seed]) -> Vec<Subview> {
+    inputs
+        .iter()
+        .filter_map(|child| {
+            let sub = child.span;
+            let root = inputs
+                .iter()
+                .filter(|parent| {
+                    let p = parent.span;
+                    parent.shadow == child.shadow
+                        && parent.version == child.version
+                        && p.resource == sub.resource
+                        && (p.length > sub.length || p.length == sub.length && p.slot < sub.slot)
+                        && sub
+                            .offset
+                            .checked_sub(p.offset)
+                            .is_some_and(|delta| delta % 16 == 0 && delta <= p.length - sub.length)
+                })
+                .max_by_key(|parent| (parent.span.length, std::cmp::Reverse(parent.span.slot)))?
+                .span;
+            Some(Subview {
+                slot: sub.slot,
+                parent: root.slot,
+                delta: sub.offset - root.offset,
+                length: sub.length,
+            })
+        })
+        .collect()
+}
+static SUBVIEWS: AtomicU64 = AtomicU64::new(0);
+fn with_subviews(
+    mut draw: morfin_vk::vk::interop::MeshBuffer,
+    views: &[Subview],
+) -> Result<morfin_vk::vk::interop::MeshBuffer, String> {
+    for view in views {
+        draw.frame_subview(view.slot, view.parent, view.delta, view.length)
+            .inspect_err(|_| invalidate())?;
+    }
+    SUBVIEWS.fetch_add(views.iter().map(|v| v.length).sum::<u64>(), Relaxed);
+    Ok(draw)
+}
 struct Page {
     seed: Vec<Seed>,
     storage: morfin_vk::vk::interop::FramePage,
@@ -424,6 +475,7 @@ pub(super) fn geometry(
             return Err("geometry range".into());
         }
         if read_only
+            && s.buffer_view
             && s.len >= 1024 * 1024
             && let Some(p) = &s.pin
         {
@@ -436,6 +488,11 @@ pub(super) fn geometry(
                 version: mutable.then_some(arena),
             });
         }
+    }
+    let views = subviews(&seed);
+    if !views.is_empty() {
+        seed.retain(|s| !views.iter().any(|v| v.slot == s.span.slot));
+        sources.retain(|s| !views.iter().any(|v| v.slot == s.slot));
     }
     if !seed.is_empty() {
         let mut c = capture();
@@ -459,7 +516,7 @@ pub(super) fn geometry(
                     Relaxed,
                 );
                 sources.retain(|s| !plan.iter().any(|p| p.0 == s.slot && p.2.is_some()));
-                return Ok(draw);
+                return with_subviews(draw, &views);
             }
         }
     }
@@ -518,6 +575,9 @@ pub(super) fn geometry(
         })
         .and_then(|v| v.checked_next_multiple_of(65536))
         .ok_or("geometry size overflow")?;
+    if bytes > prefix + MeshBuffer::PROBE_BYTES {
+        return Err("geometry input too large".into());
+    }
     if !reserve(bytes) {
         return Err("frame input budget".into());
     }
@@ -525,8 +585,42 @@ pub(super) fn geometry(
         return MeshBuffer::isolated_probe(device, &plan);
     }
     let (storage, first) = FramePage::new(device, &plan)?;
+    let first = with_subviews(first, &views)?;
     capture().pages.push(Page { seed, storage });
     Ok(first)
+}
+
+#[test]
+fn morfin_frame_subviews_require_same_bytes_and_keep_the_widest_range() {
+    let view = |slot, shadow, epoch, offset, length| Seed {
+        span: Interval {
+            slot,
+            resource: 27,
+            offset,
+            length,
+        },
+        shadow,
+        version: Some(((7, 2), epoch)),
+    };
+    let inputs = [
+        view(0, 1, 9, 123207696, 42991392),
+        view(3, 1, 9, 0, 182452224),
+        view(2, 1, 9, 0, 182452224),
+        view(4, 1, 9, 123207712, 1024),
+        view(5, 1, 9, 182452224 - 16, 32),
+        view(6, 2, 9, 0, 32),
+        view(7, 1, 10, 0, 32),
+        view(8, 1, 9, 4, 32),
+        view(9, 1, 9, 0, 182452224),
+    ];
+    let views = subviews(&inputs);
+    assert_eq!(
+        views
+            .iter()
+            .map(|v| (v.slot, v.parent, v.delta))
+            .collect::<Vec<_>>(),
+        vec![(0, 2, 123207696), (3, 2, 0), (4, 2, 123207712), (9, 2, 0)]
+    );
 }
 
 #[test]

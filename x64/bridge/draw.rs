@@ -2277,6 +2277,7 @@ fn morfin_mesh_reuse_requires_an_identical_pinned_interval() {
 
 struct MeshSource {
     slot: usize,
+    buffer_view: bool,
     src: ID3D12Resource,
     offset: u64,
     len: u64,
@@ -2394,6 +2395,7 @@ fn bound_source(
         }
         return Some(MeshSource {
             slot,
+            buffer_view: false,
             src: buffer.clone(),
             offset: at.checked_add(skip)?,
             len,
@@ -2411,6 +2413,7 @@ fn bound_source(
     }
     Some(MeshSource {
         slot,
+        buffer_view: kind == InputKind::Buffer,
         src: shadow.buffer.clone(),
         offset: shadow.offset_in(addr)?,
         len,
