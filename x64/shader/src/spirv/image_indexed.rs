@@ -131,11 +131,31 @@ impl<'a> LoweringCtx<'a> {
                 let s2 = s_words.get(2).copied().unwrap_or(zero_u);
                 let s3 = s_words.get(3).copied().unwrap_or(zero_u);
                 self.indexed_samp_lod = Some([s2, s3]);
-                // No dynamic sampler heap is imported by compact replay. Match
-                // the ordinary and comparison defaults. Literal samplers above
-                // are relocated independently and retain their exact settings.
                 let slot = if self.opts.float_srv_only {
-                    self.b.const_u32(u32::from(is_shadow_name))
+                    // Slots 0/1 remain the typed nulls. The replay fills all
+                    // compact slots and relocates literal samplers above them.
+                    let u = self.b.ty_u32();
+                    let b = self.b.ty_bool();
+                    let magic = self.b.const_u32(SAMP_MAGIC);
+                    let end = self.b.const_u32(COMPACT_SAMPLERS);
+                    let tag = self.b.emit_res(OP_I_EQUAL, b, &[s0, magic]);
+                    let small = self.b.emit_res(OP_U_LESS_THAN, b, &[s1, end]);
+                    let valid = self.b.emit_res(OP_LOGICAL_AND, b, &[tag, small]);
+                    if self.opts.compact_feedback && (is_sample_or_gather || name == "image_get_lod") {
+                        let feedback = self.compact_feedback_ptr();
+                        let bytes = self.b.const_u64(u64::from(COMPACT_VIEW_COUNT / 8));
+                        let u64_ty = self.b.ty_u64();
+                        let address = self.b.emit_res(OP_I_ADD, u64_ty, &[feedback, bytes]);
+                        let ptr = self.card_ptr(address, u, 4);
+                        let zero = self.b.const_u32(0);
+                        let one = self.b.const_u32(1);
+                        let invalid = self.b.select(u, valid, zero, one);
+                        let scope = self.b.const_u32(SCOPE_DEVICE);
+                        let sem = self.b.const_u32(MEM_SEM_NONE);
+                        self.b.emit_res(OP_ATOMIC_OR, u, &[ptr, scope, sem, invalid]);
+                    }
+                    let fallback = self.b.const_u32(u32::from(is_shadow_name));
+                    self.b.select(u, valid, s1, fallback)
                 } else {
                     self.decode_indexed_sampler_handle(s0, s1)
                 };
@@ -1027,10 +1047,10 @@ impl<'a> LoweringCtx<'a> {
         let u32_ty = self.b.ty_u32();
         let mask = self.b.const_u32(IMG_SLOT_MASK);
         let slot = self.b.emit_res(OP_BITWISE_AND, u32_ty, &[slot, mask]);
-        // Compact read-only replay exposes slots 1..=4 plus the per-type null.
+        // Compact read-only replay includes a per-type null at zero.
         let slot = if self.opts.float_srv_only {
             let zero = self.b.const_u32(0);
-            let count = self.b.const_u32(5);
+            let count = self.b.const_u32(COMPACT_IMAGES);
             let bool_ty = self.b.ty_bool();
             let in_range = self.b.emit_res(OP_U_LESS_THAN, bool_ty, &[slot, count]);
             self.b.select(u32_ty, in_range, slot, zero)

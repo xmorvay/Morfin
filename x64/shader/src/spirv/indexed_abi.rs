@@ -10,6 +10,25 @@ pub const TOTAL_BINDINGS: u32 = 64;
 
 pub const MAX_SAMPLERS: u32 = 16_384;
 
+// Reserved by the Windows read-only mesh replay. One 4 KiB page holds
+// 128 view records. Empty page-table entries name the zero landing page.
+pub const COMPACT_VIEW_BASE: u32 = 0x6000_0000;
+pub const COMPACT_VIEW_COUNT: u32 = 1 << 20;
+pub const COMPACT_VIEW_TABLE: u32 = 4096;
+pub const COMPACT_SAMPLERS: u32 = 128;
+pub const COMPACT_IMAGES: u32 = 17;
+// One bit per heap slot, followed by a word for invalid sampler accesses.
+pub const COMPACT_FEEDBACK_BYTES: u32 = COMPACT_VIEW_COUNT / 8 + 4;
+/// Single-draw replays share words 0..32 between both stages. Words
+/// 62..64 belong to the native material prefix and the quad visibility mask.
+pub const COMPACT_FEEDBACK_PUSH: u32 = 60;
+const _: () = {
+    assert!(COMPACT_FEEDBACK_PUSH > super::MESH_OFFSET);
+    assert!(COMPACT_FEEDBACK_PUSH % 2 == 0);
+    assert!(COMPACT_FEEDBACK_PUSH as usize + 2 <= super::MATERIAL_PREFIX.start);
+    assert!(COMPACT_FEEDBACK_PUSH + 2 <= super::QUAD_HIDDEN);
+};
+
 pub const MAX_SAMPLED_IMAGES: u32 = 262_144;
 
 pub const MAX_STORAGE_IMAGES: u32 = 16_384;

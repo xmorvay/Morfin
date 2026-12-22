@@ -493,11 +493,14 @@ pub struct ShaderOptions {
     pub card_check_takes: bool,
     pub vertex_buffer_extents: HashedVertexExtents,
     pub table_cbvs: HashedTableCbvs,
-    /// Compact replay with four material slots and default dynamic samplers.
+    /// Compact replay with typed image arrays and relocated samplers.
     /// The caller has validated a read-only table containing only float or
     /// normalized images. Do not declare unused integer or storage read paths.
     /// Image stores and atomics are unaffected and must still be checked.
     pub float_srv_only: bool,
+    /// The isolated comparison supplies a private COMPACT_FEEDBACK_BYTES
+    /// allocation via push constants after checking the read-only program.
+    pub compact_feedback: bool,
     pub rq_null_tlas_counter: Option<u64>,
     /// A ray-tracing part's switch: the word's address and the part's bit. While the bit is set, this
     /// program's ray queries see no TLAS, so its rays miss; the host flips it live, with no new build.
@@ -562,6 +565,7 @@ impl std::hash::Hash for ShaderOptions {
             vertex_buffer_extents,
             table_cbvs,
             float_srv_only,
+            compact_feedback,
             rq_null_tlas_counter,
             rq_part_off,
             variants,
@@ -696,6 +700,7 @@ impl std::hash::Hash for ShaderOptions {
         std::hash::Hash::hash(table_cbvs, state);
         if *float_srv_only {
             std::hash::Hash::hash(float_srv_only, state);
+            if *compact_feedback { state.write(b"compact-heap-feedback-v1"); }
         }
         std::hash::Hash::hash(pixel_reads, state);
         target.hash_seams(state);
@@ -796,6 +801,7 @@ impl Default for ShaderOptions {
             card_check_takes: false,
             table_cbvs: HashedTableCbvs::default(),
             float_srv_only: false,
+            compact_feedback: false,
             rq_null_tlas_counter: None,
             rq_part_off: None,
             variants: None,

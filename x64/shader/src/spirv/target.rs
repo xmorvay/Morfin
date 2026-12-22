@@ -438,6 +438,7 @@ mod tests {
         regs[5] = Some(ProbeReg::Vector(7));
         ShaderOptions {
             float_srv_only: false,
+            compact_feedback: false,
             stage: ShaderStage::Pixel,
             target: Target::default(),
             wave64: false,

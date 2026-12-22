@@ -1656,6 +1656,64 @@ impl<'a> LoweringCtx<'a> {
             let vals: Vec<u32> = (0..dwords).map(|k| self.read_sgpr(dst_code.saturating_add(k))).collect();
             self.store_words(addr_base, &vals);
         } else {
+            // Compact replay only. Resource-heap image loads address 32-byte
+            // descriptors by their original index, including nonuniform indices.
+            // Translate only the virtual interval. Ordinary table loads keep
+            // their byte address. The page directory is always fully allocated.
+            let addr_base = if self.opts.float_srv_only && name == "s_load_dwordx8" {
+                use super::indexed_abi::{COMPACT_VIEW_BASE, COMPACT_VIEW_COUNT, COMPACT_VIEW_TABLE};
+                let origin = self.b.const_u64(u64::from(COMPACT_VIEW_BASE));
+                let size = self.b.const_u64(u64::from(COMPACT_VIEW_COUNT) * 32);
+                let rel = self.b.emit_res(OP_I_SUB, u64_ty, &[addr_base, origin]);
+                let heap = self.b.emit_res(OP_U_LESS_THAN, bool_ty, &[rel, size]);
+                let zero = self.b.const_u64(0);
+                let offset = self.b.select(u64_ty, heap, rel, zero);
+                if self.opts.compact_feedback {
+                    // One bit per 32-byte record. The selected byte offset is
+                    // bounded by the virtual heap size. No title pointer is used.
+                    let five = self.b.const_u32(5);
+                    let mask31 = self.b.const_u32(31);
+                    let byte = self.b.emit_res(OP_U_CONVERT, u32_ty, &[offset]);
+                    let index = self.b.emit_res(OP_SHIFT_RIGHT_LOGICAL, u32_ty, &[byte, five]);
+                    let bit = self.b.emit_res(OP_BITWISE_AND, u32_ty, &[index, mask31]);
+                    let word = self.b.emit_res(OP_SHIFT_RIGHT_LOGICAL, u32_ty, &[index, five]);
+                    let four = self.b.const_u32(4);
+                    let pos = self.b.emit_res(OP_I_MUL, u32_ty, &[word, four]);
+                    let delta = self.b.emit_res(OP_U_CONVERT, u64_ty, &[pos]);
+                    let start = self.compact_feedback_ptr();
+                    let address = self.b.emit_res(OP_I_ADD, u64_ty, &[start, delta]);
+                    let ptr = self.card_ptr(address, u32_ty, 4);
+                    let one = self.b.const_u32(1);
+                    let none = self.b.const_u32(0);
+                    let bits = self.b.emit_res(OP_SHIFT_LEFT_LOGICAL, u32_ty, &[one, bit]);
+                    let value = self.b.select(u32_ty, heap, bits, none);
+                    let scope = self.b.const_u32(SCOPE_DEVICE);
+                    let sem = self.b.const_u32(MEM_SEM_NONE);
+                    self.b.emit_res(OP_ATOMIC_OR, u32_ty, &[ptr, scope, sem, value]);
+                }
+                let shift = self.b.const_u32(12);
+                let index = self.b.emit_res(OP_SHIFT_RIGHT_LOGICAL, u64_ty, &[offset, shift]);
+                let four = self.b.const_u64(4);
+                let entry = self.b.emit_res(OP_I_MUL, u64_ty, &[index, four]);
+                let table = self.b.const_u64(u64::from(COMPACT_VIEW_TABLE));
+                // The isolated compute harness uses absolute, fenced addresses.
+                // In the title path physical loads already rebase arena offsets.
+                let origin = if self.harness.is_some() {
+                    self.harness_window().map_or(zero, |(lo, _)| lo)
+                } else { zero };
+                let directory = self.b.emit_res(OP_I_ADD, u64_ty, &[origin, table]);
+                let ptr = self.b.emit_res(OP_I_ADD, u64_ty, &[directory, entry]);
+                let page = self.scalar_load_u32(ptr);
+                let page64 = self.b.emit_res(OP_U_CONVERT, u64_ty, &[page]);
+                let mask = self.b.const_u64(4095);
+                let within = self.b.emit_res(OP_BITWISE_AND, u64_ty, &[offset, mask]);
+                let last = self.b.const_u64(4064);
+                let fits = self.b.emit_res(OP_U_LESS_THAN_EQUAL, bool_ty, &[within, last]);
+                let resolved = self.b.emit_res(OP_I_ADD, u64_ty, &[page64, within]);
+                let safe = self.b.select(u64_ty, fits, resolved, zero);
+                let address = self.b.emit_res(OP_I_ADD, u64_ty, &[origin, safe]);
+                self.b.select(u64_ty, heap, address, addr_base)
+            } else { addr_base };
             let mut words = self.load_words(addr_base, usize::from(dwords), true);
             self.loaded_tsharps(inst.offset, dst_code, &mut words);
             for (k, val) in words.iter().copied().enumerate() {

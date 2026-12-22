@@ -79,6 +79,16 @@ impl LoweringCtx<'_> {
         self.b.load(u32_ty, ptr)
     }
 
+    pub(super) fn compact_feedback_ptr(&mut self) -> u32 {
+        // The standalone compute probe uses its existing trace-pointer slot.
+        let word = if self.harness.is_some() {
+            PUSH_TRACE
+        } else {
+            super::indexed_abi::COMPACT_FEEDBACK_PUSH
+        };
+        self.hx_push64(word)
+    }
+
     fn hx_push64(&mut self, dword: u32) -> u32 {
         let lo = self.hx_push(dword);
         let hi = self.hx_push(dword + 1);
