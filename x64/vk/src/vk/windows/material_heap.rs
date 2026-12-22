@@ -361,7 +361,9 @@ impl MaterialHeaps {
             arena.push[word] = COMPACT_VIEW_BASE;
             for &(index, slot) in &self.images {
                 if index >= COMPACT_VIEW_COUNT {
-                    return Err(unsupported("heap image index"));
+                    return Err(unsupported(&format!(
+                        "heap image index {index} outside {COMPACT_VIEW_COUNT} slots"
+                    )));
                 }
                 let words = images
                     .get(slot)

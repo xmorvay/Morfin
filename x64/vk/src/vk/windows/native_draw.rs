@@ -2178,6 +2178,7 @@ struct Images {
     image: bool,
     volume: bool,
     array: bool,
+    probe_array: bool,
 }
 fn inspect_module(
     words: &[u32],
@@ -2186,6 +2187,7 @@ fn inspect_module(
         image,
         volume,
         array,
+        probe_array,
     }: Images,
     sampler: bool,
     typed_defaults: bool,
@@ -2210,8 +2212,13 @@ fn inspect_module(
                 || (volume && tail[3] == SAMPLED_3D)
                 || (array && tail[3] == SAMPLED_ARRAY)
                 || (sampler && tail[3] == BINDING_SAMPLERS);
-            let placeholder =
-                !bound && typed_defaults && matches!(tail[3], SAMPLED_1D | BINDING_SAMPLERS);
+            // The recorder clears a separate 2D-array view in every slot.
+            // Only feedback runs may use it to discover a missing index.
+            // Flag the result so it can never win a live handoff.
+            let placeholder = !bound
+                && typed_defaults
+                && (matches!(tail[3], SAMPLED_1D | BINDING_SAMPLERS)
+                    || (probe_array && tail[3] == SAMPLED_ARRAY));
             record(tail[3], placeholder);
             if !bound {
                 if placeholder {
@@ -2367,6 +2374,7 @@ impl DirectDraw {
                     image: image || discovery,
                     array,
                     volume: has(SDIM_3D),
+                    probe_array: image && self.heaps.feedback,
                 },
                 sampler,
                 self.mesh_depth.is_some() && !self.textures.is_empty(),
@@ -2557,6 +2565,23 @@ mod tests {
         assert!(check_module(&words, true, false, false, false).is_err());
         words.extend([(4 << 16) | 71, 7, 33, 29]);
         assert!(inspect_module(&words, images, false, true, |_, _| {}).is_err());
+    }
+
+    #[test]
+    fn array_discovery_never_counts_a_placeholder_as_a_bound_view() {
+        let mut w = [0x07230203, 0, 0, 0, 0, (4 << 16) | 71, 5, 33, SAMPLED_ARRAY];
+        let mut images = Images {
+            image: true,
+            ..Images::default()
+        };
+        assert!(inspect_module(&w, images, true, true, |_, _| {}).is_err());
+        images.probe_array = true;
+        assert!(inspect_module(&w, images, true, false, |_, _| {}).is_err());
+        assert_eq!(inspect_module(&w, images, true, true, |_, _| {}), Ok(true));
+        images.array = true;
+        assert_eq!(inspect_module(&w, images, true, true, |_, _| {}), Ok(false));
+        w[8] = SAMPLED_3D;
+        assert!(inspect_module(&w, images, true, true, |_, _| {}).is_err());
     }
 
     #[test]
