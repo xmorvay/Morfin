@@ -1,31 +1,30 @@
 <h1 align="center">
   <img src="ast/morfin.png" width="120" alt="">
   <br>
-  morfin
+  Morfin
 </h1>
 
-<p align="center"><em>x64 recompilation</em> &nbsp; ~ &nbsp; vulkan and d3d12</p>
+<p align="center"><em>x64 Recompilation</em> &nbsp; ~ &nbsp; Vulkan and D3D12</p>
 
-<p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64-r6.zip">download</a> &nbsp; &middot; &nbsp; <a href="#usage">usage</a> &nbsp; &middot; &nbsp; <a href="#shaders">shaders</a> &nbsp; &middot; &nbsp; <a href="#build">build</a> &nbsp; &middot; &nbsp; <a href="docs/GUIDE.md">guide</a></p>
+<p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64-r6.zip">Download</a> &nbsp; &middot; &nbsp; <a href="#usage">Usage</a> &nbsp; &middot; &nbsp; <a href="#shaders">Shaders</a> &nbsp; &middot; &nbsp; <a href="#build">Build</a> &nbsp; &middot; &nbsp; <a href="docs/GUIDE.md">Guide</a></p>
 
-![morfin launcher](ast/launcher.png)
+![Morfin launcher](ast/launcher.png)
 
-## start
+## Start
 
-run `MorfinSetup.exe` once then open `Morfin.exe` and hit **play**
+Run `MorfinSetup.exe` once then open `Morfin.exe` and hit **Play**
 
-bring your own copy of game build `1.0.2.1`
+Bring your own copy of game build `1.0.2.1`
 
-## usage
+## Usage
 
 ```powershell
 .\Morfin.exe "D:\Games\Game"    # skip the launcher
 .\Morfin.exe --dx12             # default
 .\Morfin.exe --vulkan
-.\Morfin.exe --check
 ```
 
-`config.toml` lives next to the exe ([full example](config/config.example.toml))
+Drop a `config.toml` next to the exe to make it yours
 
 ```toml
 [display]
@@ -38,50 +37,56 @@ colour_filter     = true
 key_binds         = "tr-q"
 ```
 
-## shaders
+## Shaders
 
-xbox series shaders ship as dxbc containers that carry gfx10 machine code<br>
-morfin translates that code back into shaders your gpu can run
+Xbox Series shaders ship as DXBC containers that carry GFX10 machine code<br>
+Morfin translates that code back into shaders your GPU can run
 
-```text
-dxbc container
-  └─ gfx10 code
-      └─ ir
-          ├─ control flow
-          ├─ resources
-          └─ stage i/o
-              └─ host shader
-                  └─ validator
-```
+### Unpack
 
-the same path in code with error handling trimmed
+Open the container and pull out every native program
 
 ```rust
-let container  = Container::parse(&bytes)?;
-let dxil       = container.part(FourCC::DXIL)?.data;
-let programs   = native_programs(dxil)?;
+let container = Container::parse(&bytes)?;
+let dxil      = container.part(FourCC::DXIL)?.data;
+let programs  = native_programs(dxil)?;
+```
 
-// for each program
+### Analyze
+
+Lift each program to IR then recover its flow, resources and I/O
+
+```rust
 let program    = larp_shader::spill::build(p)?;
 let structured = structure::structure(&program)?;
+```
+
+```rust
 let lanes      = Some(&structured);
 let resources  = resource::track(
     &program, &p.layout, p.stage, lanes,
 )?;
 let io         = io::raise(&program, p)?;
+```
 
+### Emit
+
+Write the host shader and let the validator have the last word
+
+```rust
 let mut shader = emit::emit(
     &container, p, &program,
     &structured, &io, &resources,
 )?;
+
 validator.validate(&mut shader.dxil)?;
 ```
 
-the full pass lives in [translate.rs](x64/host/apps/larp/src/translate.rs) and [larp-shader](x64/host/crates/larp-shader/src/lib.rs)
+Snippets are trimmed, the full pass lives in [translate.rs](x64/host/apps/larp/src/translate.rs)
 
-## build
+## Build
 
-you need rustup, the msvc build tools and a windows sdk that has `dxc.exe`
+You need rustup, the MSVC build tools and a Windows SDK that has `dxc.exe`
 
 ```powershell
 git clone https://github.com/xmorvay/Morfin.git
@@ -90,8 +95,8 @@ cargo xtask build
 cargo xtask runtimes
 ```
 
-## experimental
+## Experimental
 
-> vulkan is still in the oven so dx12 stays the default
+> Vulkan is still in the oven so DX12 stays the default
 
-[license](LICENSE) &nbsp; &middot; &nbsp; [third party notices](THIRD-PARTY.md) &nbsp; &middot; &nbsp; [key bindings](config/KEYBINDS.txt)
+[License](LICENSE) &nbsp; &middot; &nbsp; [Third party notices](THIRD-PARTY.md) &nbsp; &middot; &nbsp; [Key bindings](config/KEYBINDS.txt)
