@@ -1871,6 +1871,25 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
             .ok()?;
     }
     audit.phase = "GPU handoff";
+    // Small pinned buffers, including root SRVs and CBVs, already belong
+    // to this command list. Pack them beside the large geometry instead of
+    // reading them back and uploading the same bytes again on the CPU.
+    if large && color && !resident.is_empty() && !sources.is_empty() {
+        let bytes = resident.iter().chain(&sources).try_fold(0u64, |n, s| {
+            n.checked_add(s.len.checked_next_multiple_of(256)?)
+        });
+        if bytes.is_some_and(|v| v <= 256 * 1024 * 1024) && sources.iter().all(|s| s.len > 0) {
+            if audit.on {
+                tracing::info!(
+                    key = k,
+                    inputs = sources.len(),
+                    bytes = sources.iter().map(|s| s.len).sum::<u64>(),
+                    "Morfin: mesh arguments kept on GPU"
+                );
+            }
+            resident.append(&mut sources);
+        }
+    }
     if !resident.is_empty() {
         packet.mesh_depth.as_mut()?.resident = Some(
             share_geometry(list, resident)
@@ -1926,6 +1945,13 @@ impl MeshRead {
                 || desc.Dimension != D3D12_RESOURCE_DIMENSION_BUFFER
                 || part.offset.checked_add(part.len)? > desc.Width
             {
+                tracing::info!(
+                    slot = part.slot,
+                    len = part.len,
+                    offset = part.offset,
+                    width = desc.Width,
+                    "Morfin: invalid mesh readback range"
+                );
                 return None;
             }
             copies.push((part.slot, bytes, part.len as usize));

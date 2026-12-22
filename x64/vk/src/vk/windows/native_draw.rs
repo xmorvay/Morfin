@@ -439,6 +439,35 @@ impl Arena {
         self.bytes.resize(base + n, 0);
         Ok(base)
     }
+    // Both descriptor tables and root pointers address the same rebased arena.
+    // A shared range has already been copied at its exact bound extent by the
+    // recording command list. Never upload a second copy over the shared data.
+    fn mesh_input(
+        &mut self,
+        kind: InputKind,
+        bytes: &[u8],
+        region: Option<(u64, u32)>,
+        shared: &mut u64,
+    ) -> Result<(u64, u32), VkError> {
+        if let Some((at, len)) = region {
+            if !matches!(
+                kind,
+                InputKind::RootBuffer | InputKind::Buffer | InputKind::Constants
+            ) || !bytes.is_empty()
+                || len == 0
+                || at == 0
+                || at % 256 != 0
+            {
+                return Err(unsupported("invalid shared mesh input"));
+            }
+            *shared = shared
+                .checked_add(u64::from(len))
+                .ok_or_else(|| unsupported("mesh extent overflow"))?;
+            return Ok((at, len));
+        }
+        Ok((self.put(bytes)?, bytes.len() as u32))
+    }
+
     fn put(&mut self, bytes: &[u8]) -> Result<u64, VkError> {
         let base = self.add(bytes.len())?;
         self.bytes[base..base + bytes.len()].copy_from_slice(bytes);
@@ -566,7 +595,12 @@ impl Arena {
                 }
                 match input.kind {
                     InputKind::RootBuffer => {
-                        let va = a.put(bytes)?;
+                        let (va, _) = a.mesh_input(
+                            input.kind,
+                            bytes,
+                            resident.and_then(|g| g.region(slot)),
+                            &mut resident_bytes,
+                        )?;
                         a.push[idx] = va as u32;
                         a.push[idx + 1] = (va >> 32) as u32;
                         continue;
@@ -596,16 +630,12 @@ impl Arena {
                 }
                 continue;
             }
-            let (address, len) = if let Some((address, len)) = resident.and_then(|g| g.region(slot))
-            {
-                if input.kind != InputKind::Buffer || !bytes.is_empty() {
-                    return Err(unsupported("invalid shared SRV"));
-                }
-                resident_bytes += u64::from(len);
-                (address, len)
-            } else {
-                (a.put(bytes)?, bytes.len() as u32)
-            };
+            let (address, len) = a.mesh_input(
+                input.kind,
+                bytes,
+                resident.and_then(|g| g.region(slot)),
+                &mut resident_bytes,
+            )?;
             let desc = match input.kind {
                 InputKind::Constants => buf::encode_cbv_vsharp(address, len),
                 InputKind::Buffer if *stride == 0 => buf::encode_raw_buffer_vsharp(address, len),
@@ -2184,6 +2214,55 @@ mod tests {
         w[5] = 0;
         assert!(!bindings_supported(&w, true, false, true));
     }
+    #[test]
+    fn shared_mesh_arguments_preserve_their_region_without_host_uploads() {
+        let mut a = Arena {
+            push: [0; 64],
+            bytes: vec![0; 4096],
+        };
+        let mut shared = 0;
+        for kind in [
+            InputKind::RootBuffer,
+            InputKind::Buffer,
+            InputKind::Constants,
+        ] {
+            let region = (0x400000 + shared, 256);
+            assert_eq!(
+                a.mesh_input(kind, &[], Some(region), &mut shared).unwrap(),
+                region
+            );
+        }
+        assert_eq!(a.bytes.len(), 4096);
+        let r = Some((0x400000, 256));
+        assert!(
+            a.mesh_input(InputKind::Inline, &[], r, &mut shared)
+                .is_err()
+        );
+        assert!(
+            a.mesh_input(InputKind::Texture, &[], r, &mut shared)
+                .is_err()
+        );
+        assert!(
+            a.mesh_input(InputKind::Constants, &[1], r, &mut shared)
+                .is_err()
+        );
+        assert!(
+            a.mesh_input(InputKind::RootBuffer, &[], Some((1, 4)), &mut shared)
+                .is_err()
+        );
+        assert!(
+            a.mesh_input(InputKind::Buffer, &[], Some((256, 0)), &mut shared)
+                .is_err()
+        );
+        assert_eq!(
+            a.mesh_input(InputKind::RootBuffer, &[1, 2, 3, 4], None, &mut shared)
+                .unwrap(),
+            (4096, 4)
+        );
+        assert_eq!(shared, 768);
+        assert_eq!(&a.bytes[4096..], &[1, 2, 3, 4]);
+    }
+
     #[test]
     fn separate_stencil_and_color_uploads_keep_all_planes_disjoint() {
         let extent = VkExtent3D {
