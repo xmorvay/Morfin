@@ -251,6 +251,35 @@ pub struct ColorComparison {
     pub common_writes: Vec<usize>,
     pub common_errors: Vec<usize>,
     pub common_peak: Vec<u8>,
+    pub color_channels: Vec<ChannelComparison>,
+}
+/// Raw bytes for the union of color writes. Interpret 16-bit formats as
+/// packed bytes, not independent RGB components. Never use for acceptance.
+#[derive(Default)]
+pub struct ChannelComparison {
+    pub total: usize,
+    pub errors: [usize; 4],
+    pub abs: [u64; 4],
+    pub peak: [u8; 4],
+    pub worst_host: [u8; 4],
+    pub worst_vk: [u8; 4],
+}
+impl ChannelComparison {
+    fn observe(&mut self, left: &[u8], right: &[u8]) {
+        self.total += 1;
+        for i in 0..4 {
+            let d = left[i].abs_diff(right[i]);
+            if d > self.peak[i] {
+                if d > *self.peak.iter().max().unwrap() {
+                    self.worst_host.copy_from_slice(left);
+                    self.worst_vk.copy_from_slice(right);
+                }
+                self.peak[i] = d;
+            }
+            self.errors[i] += usize::from(d > 0);
+            self.abs[i] += u64::from(d);
+        }
+    }
 }
 impl ColorComparison {
     pub fn verified(&self) -> bool {
@@ -293,6 +322,8 @@ impl DrawReport {
             let mut overlap = 0;
             let mut shared_errors = 0;
             let mut shared_peak = 0;
+            let mut channels = ChannelComparison::default();
+            let color = out.written.len() >= 2;
             // Small meshes cover only a fraction of a G-buffer. Skip whole
             // unchanged spans before visiting individual pixels, including
             // the tail when the surface length isn't a multiple of 256.
@@ -310,6 +341,9 @@ impl DrawReport {
                     host += usize::from(h);
                     vk += usize::from(v);
                     overlap += usize::from(h && v);
+                    if color && (h || v) {
+                        channels.observe(left, right);
+                    }
                     if left == right {
                         continue;
                     }
@@ -334,6 +368,9 @@ impl DrawReport {
             out.common_writes.push(overlap);
             out.common_errors.push(shared_errors);
             out.common_peak.push(shared_peak);
+            if color {
+                out.color_channels.push(channels);
+            }
             offset = next;
         }
         Some(out)
@@ -2258,6 +2295,13 @@ mod tests {
         assert_eq!(mixed.common_writes, [1, 1, 1, 0, 0, 0, 0, 0]);
         assert_eq!(mixed.common_errors, [0, 0, 1, 0, 0, 0, 0, 0]);
         assert_eq!(mixed.common_peak, near.peak_byte_delta);
+        assert_eq!(mixed.color_channels.len(), 6);
+        let rgb = &mixed.color_channels[0];
+        assert_eq!(rgb.total, 2);
+        assert_eq!(rgb.abs, [256, 0, 0, 0]);
+        assert_eq!(rgb.errors, [2, 0, 0, 0]);
+        assert_eq!(rgb.worst_vk, [255, 0, 0, 0]);
+        assert_eq!(mixed.color_channels[5].peak, [0, 0, 0, 2]);
         assert!(!mixed.verified());
         assert!(draw.compare_color(&before, &expected, [1, 4], 2).is_none());
         assert!(

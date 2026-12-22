@@ -93,7 +93,73 @@ pub(super) struct Probe {
 
 // Remember only numeric slot hints between probes. Every descriptor and
 // resource has to be resolved and pinned again on the current command list.
-type ViewHistory = HashMap<String, Vec<u32>>;
+// A pipeline can serve many unrelated materials. Match the inline argument
+// blocks actually consumed by that specific shader, not the draw order.
+#[derive(Clone, Default, PartialEq, Eq)]
+struct Arguments(Vec<(u8, Vec<u32>)>);
+impl Arguments {
+    fn from_draw(draw: &DirectDraw) -> Self {
+        Self(
+            draw.inputs
+                .iter()
+                .filter(|(r, _, _)| r.kind == InputKind::Inline)
+                .map(|(r, _, bytes)| {
+                    (
+                        r.slot,
+                        bytes
+                            .chunks_exact(4)
+                            .map(|w| u32::from_le_bytes(w.try_into().unwrap()))
+                            .collect(),
+                    )
+                })
+                .collect(),
+        )
+    }
+    fn matches(&self, s: &State) -> bool {
+        self.0.iter().all(|(slot,values)| matches!(
+            s.roots_ref(false).get(*slot as usize), Some(Root::Constants(actual)) if actual.as_slice()==values.as_slice()
+        ))
+    }
+}
+#[derive(Default)]
+struct Viewed {
+    // Numbers only. No retained heap pointer, owner, or GPU allocation.
+    entries: std::collections::VecDeque<(Arguments, Vec<u32>)>,
+    retry: Option<(Arguments, u64)>,
+}
+impl Viewed {
+    fn update(&mut self, args: Arguments, missing: &[u32], frame: u64) {
+        self.retry = if !missing.is_empty() && !args.0.is_empty() {
+            Some((args.clone(), frame.saturating_add(180)))
+        } else {
+            None
+        };
+        // Dynamic indices can alternate across objects with identical roots.
+        // Prefer new misses and retain previous misses within the slot limit.
+        // Direct and statically resolved views need no history.
+        let prior = self
+            .entries
+            .iter()
+            .position(|(tag, _)| *tag == args)
+            .and_then(|i| self.entries.remove(i))
+            .map(|(_, ids)| ids)
+            .unwrap_or_default();
+        let mut ids = Vec::new();
+        for id in missing.iter().copied().chain(prior) {
+            if !ids.contains(&id) {
+                ids.push(id);
+                if ids.len() == 32 {
+                    break;
+                }
+            }
+        }
+        if !ids.is_empty() {
+            self.entries.push_front((args, ids));
+        }
+        self.entries.truncate(8);
+    }
+}
+type ViewHistory = HashMap<String, Viewed>;
 fn view_history() -> &'static Mutex<ViewHistory> {
     static HISTORY: OnceLock<Mutex<ViewHistory>> = OnceLock::new();
     HISTORY.get_or_init(|| Mutex::new(HashMap::new()))
@@ -189,8 +255,29 @@ pub(super) fn before_draw(s: &State, list: &HostList, call: Call) -> Option<Box<
                 samples.insert(k.to_owned(), SampleState::default());
             }
             let sample = samples.get_mut(k).unwrap();
-            if sample.count >= 4 || frame < sample.next {
+            static LIMIT: OnceLock<u8> = OnceLock::new();
+            let limit = *LIMIT.get_or_init(|| {
+                std::env::var("MORFIN_MATERIAL_SAMPLES")
+                    .ok()
+                    .and_then(|s| s.parse::<u8>().ok())
+                    .unwrap_or(4)
+                    .clamp(1, 8)
+            });
+            if sample.count >= limit || frame < sample.next {
                 return;
+            }
+            // Retry the material that actually missed, if it is still visible.
+            // Do not starve other materials when that object leaves the frame.
+            if let Some((tag, until)) = view_history()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .get(k)
+                .and_then(|v| v.retry.as_ref())
+            {
+                if frame <= *until && !tag.matches(s) {
+                    return;
+                }
+                sample.skip = 0;
             }
             // Rotate through repeated commands: the first meshlet of a PSO
             // can remain occluded forever. Sparse keys wait a few frames.
@@ -204,7 +291,7 @@ pub(super) fn before_draw(s: &State, list: &HostList, call: Call) -> Option<Box<
                 3 => 3,
                 _ => 0,
             };
-            sample.next = frame.saturating_add(255);
+            sample.next = frame.saturating_add(96);
             NEXT.store(frame.saturating_add(34), Release);
         }
         if selected.is_none() {
@@ -411,20 +498,13 @@ pub(crate) fn present(stage: &mut Presenter) {
         mesh.previous = input.clone();
         let groups = mesh.groups;
         let pixel_stage = !packet.pixel.is_empty();
+        let args = Arguments::from_draw(&packet);
         match stage.draw_title(packet) {
             Ok(out) => {
                 if let Some(access) = &out.access {
                     let mut hints = view_history().lock().unwrap_or_else(|e| e.into_inner());
                     let last = hints.entry(key.clone()).or_default();
-                    last.retain(|id| access.views.binary_search(id).is_ok());
-                    for &id in &access.missing {
-                        if last.len() >= 16 {
-                            break;
-                        }
-                        if !last.contains(&id) {
-                            last.push(id);
-                        }
-                    }
+                    last.update(args.clone(), &access.missing, frame);
                     tracing::info!(
                         frame,
                         key,
@@ -433,7 +513,7 @@ pub(crate) fn present(stage: &mut Presenter) {
                         explicit_nulls=access.explicit_nulls,
                         unavailable = ?&access.missing[..access.missing.len().min(16)],
                         sampler_fault = access.invalid_sampler,
-                        prefetch = last.len(),
+                        prefetch = last.entries.front().filter(|(a,_)| *a == args).map_or(0, |v|v.1.len()),
                         "Morfin: shader heap feedback"
                     );
                 }
@@ -448,6 +528,12 @@ pub(crate) fn present(stage: &mut Presenter) {
                     let differences = stats.differences;
                     let peak_byte_delta = stats.peak_byte_delta;
                     if live_materials().is_some() {
+                        for (target, channel) in stats.color_channels.iter().enumerate() {
+                            if channel.total != 0 {
+                                tracing::info!(frame,key,target,n=channel.total,errors=?channel.errors,abs=?channel.abs,peak=?channel.peak,
+                                    host=?channel.worst_host,vk=?channel.worst_vk,"Morfin: target bytes");
+                            }
+                        }
                         tracing::info!(frame,key,common=?stats.common_writes,errors=?stats.common_errors,peak=?stats.common_peak,"Morfin: common writes");
                     }
                     tracing::info!(
@@ -685,6 +771,13 @@ fn snapshot(
         u32::from(d.DepthOrArraySize)
     };
     let one_d = d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE1D;
+    // A single scanline can be a long color lookup table. Keep the tighter
+    // snapshot cap for surfaces and the allocation budget for all dimensions.
+    let max_width = if one_d {
+        u64::from(D3D12_REQ_TEXTURE1D_U_DIMENSION)
+    } else {
+        2048
+    };
     if (volume && heap_budget.is_none())
         || (one_d && (layers != 1 || d.Height != 1))
         || (!one_d && !volume && d.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D)
@@ -697,7 +790,7 @@ fn snapshot(
                     format,
                 )))
         || d.SampleDesc.Count != 1
-        || !(1..=2048).contains(&d.Width)
+        || !(1..=max_width).contains(&d.Width)
         || !(1..=2048).contains(&d.Height)
         || !matches!(
             format,
@@ -1576,12 +1669,22 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
             })
         })
     {
+        let args = Arguments::from_draw(&packet);
         let hints = view_history()
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .get(k)
-            .cloned()
+            .and_then(|v| v.entries.iter().find(|(tag, _)| *tag == args))
+            .map(|(_, ids)| ids.clone())
             .unwrap_or_default();
+        if audit.on {
+            tracing::info!(
+                key = k,
+                blocks = args.0.len(),
+                hints = hints.len(),
+                "Morfin: material argument match"
+            );
+        }
         let heap = crate::descriptor::heap(s.heaps[0] as This);
         for id in hints {
             if heap.samplers() || images.len() + indirect.len() + 1 >= LIVE_SLOTS as usize {

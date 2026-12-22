@@ -443,7 +443,24 @@ pub fn verify() -> Result<String, String> {
         {
             return Err("1D material view".into());
         }
+        let lut = Surface {
+            width: 2051,
+            height: 1,
+            dxgi_format: 29,
+        };
+        let palette = super::interop::SceneTexture::sampled_1d(&d, lut, 1)?;
+        let desc = palette.resource().GetDesc();
+        if desc.Width != 2051
+            || desc.Height != 1
+            || desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE1D
+            || palette.0.default_view == 0
+            || !palette.0.format_info.is_srgb
+            || palette.0.format_info.vk_format != super::ffi::VK_FORMAT_R8G8B8A8_SRGB
+        {
+            return Err("wide 1D material lookup".into());
+        }
         report.push_str("Material 1D imported: R32 FLOAT, 256 texels, 9 mip levels\n");
+        report.push_str("Material 1D imported: RGBA8 sRGB, 2051 texels\n");
         #[cfg(test)]
         {
             line.0.ctx.verify_sparse_heap().map_err(err)?;
