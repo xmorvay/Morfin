@@ -1,0 +1,8 @@
+# Daylight for SDR. Copy to colour.toml beside Morfin.exe.
+# Set colour_filter = true under [display] in config.toml, then restart.
+temperature = 0.55
+tint = 0.0
+saturation = 1.04
+vibrance = 0.37
+contrast = 1.08
+highlights = 0.70

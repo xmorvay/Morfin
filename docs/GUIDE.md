@@ -76,6 +76,8 @@ contrast    = 1.12    #  0.5 to 1.5
 highlights  = 0.7     #  0.0 to 1.0
 ```
 
+For a warmer picture with gentler contrast, copy [config/colour.example.toml](../config/colour.example.toml) to `colour.toml` beside `Morfin.exe` and restart. Rename that copy to restore the standard filter, or set `colour_filter = false` to keep the original game colors.
+
 The Direct3D 12 pass in [grade.hlsl](../x64/host/crates/larp-gpu/src/planes/grade.hlsl) finishes with an S curve in display space.
 
 ```hlsl

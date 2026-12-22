@@ -340,6 +340,18 @@ mod tests {
     }
 
     #[test]
+    fn bundled_daylight_preset_softens_the_white_balance_shift() {
+        let text = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../config/colour.example.toml"));
+        let mild = Grade::new(Asked::parse(text).expect("valid daylight preset")).expect("active correction");
+        let standard = Grade::new(Asked::DEFAULT).unwrap();
+        let warm = [0.60, 0.50, 0.40];
+        let warmth = |rgb: [f32; 3]| rgb[0] - rgb[2];
+        assert!(warmth(mild.apply(warm)) > warmth(standard.apply(warm)));
+        assert!(mild.contrast < standard.contrast);
+        assert_eq!(mild.apply([0.0; 3]), [0.0; 3]);
+    }
+
+    #[test]
     fn no_op_settings_ask_for_nothing() {
         let none = Asked { temperature: 0.0, tint: 0.0, saturation: 1.0, vibrance: 0.0, contrast: 1.0, highlights: 0.5 };
         assert!(Grade::new(none).is_none());
