@@ -2128,13 +2128,30 @@ fn now() -> u64 {
     crate::frame::current() + 1
 }
 
-/// A use at frame `now` noted in `used`: written only if it is another
-/// frame's, so a view's word is written once a frame, not at every use.
+// Adapt LMB's coalesced descriptor touches to the striped sweeper.
+// Round *up* to the end of a sweep window. The last use can keep a
+// view for three extra frames, but can never make a hot view idle early.
+// Publication, invalidation and the GPU retirement fence stay exact.
+#[inline]
+fn touch_stamp(now: u64, coalesce: bool) -> u64 {
+    if coalesce {
+        now.next_multiple_of(SWEEP_FRAMES)
+    } else {
+        now
+    }
+}
+
+#[inline]
+fn coalesce_touches() -> bool {
+    static FAST: OnceLock<bool> = OnceLock::new();
+    crate::perf_flags::env_bool(&FAST, "LARP_STAGE_FAST", "coalesced descriptor touches")
+}
+
+#[inline]
 fn touch(used: &AtomicU64, now: u64) {
     if used.load(Relaxed) < now {
-        // An older recording thread can finish a lookup after a new
-        // frame has already touched (or replaced) the view.
-        used.fetch_max(now, Relaxed);
+        // Late recording threads must never move a newer stamp backwards.
+        used.fetch_max(touch_stamp(now, coalesce_touches()), Relaxed);
     }
 }
 
@@ -3944,6 +3961,20 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn coalesced_touches_never_shorten_the_idle_window() {
+        let entry = Entry::default();
+        for frame in 1..=3 * SWEEP_FRAMES {
+            assert_eq!(touch_stamp(frame, false), frame);
+            let stamp = touch_stamp(frame, true);
+            assert!((frame..frame + SWEEP_FRAMES).contains(&stamp));
+            entry.key.store(1, Release);
+            entry.used.store(stamp, Relaxed);
+            assert!(claim_idle(&entry, frame + IDLE_FRAMES).is_none());
+            assert!(claim_idle(&entry, stamp + IDLE_FRAMES + 1).is_some());
+        }
+    }
+
+    #[test]
     fn idle_claim_rechecks_publication_and_late_touches_cannot_age_a_new_entry() {
         let e = Entry::default();
         let now = IDLE_FRAMES + 3;
@@ -4881,7 +4912,7 @@ pub(super) mod tests {
                 }
                 _ => panic!("expected ProbeOrTake::Fast on quick rejection"),
             }
-            assert_eq!(e.used.load(Relaxed), 51);
+            assert_eq!(e.used.load(Relaxed), if coalesce_touches() { 52 } else { 51 });
 
             // Odd seqlock version falls back to `Slow`.
             e.version.fetch_add(1, AcqRel);
