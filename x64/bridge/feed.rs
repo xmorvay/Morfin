@@ -237,7 +237,7 @@ fn publish_inner(
         if !indices.is_empty() {
             let cost = indices.len() as u64 * PAGE;
             let credit = s.reserved.as_mut().ok_or("missing heap reservation")?;
-            if cost > *credit && !reserve(cost - *credit) {
+            if cost > *credit && !reserve_for(cost - *credit, Budget::Publication) {
                 return Err("frame input budget".into());
             }
             *credit = credit.saturating_sub(cost);

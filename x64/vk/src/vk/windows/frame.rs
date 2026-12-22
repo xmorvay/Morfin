@@ -104,6 +104,8 @@ struct Targets<'a> {
     size: [u32; 2],
     depth: (VkImage, VkImageView),
     colors: Vec<(VkImage, VkImageView)>,
+    primary: u32,
+    alternate: Option<(VkImage, VkImageView)>,
     clear: f32,
 }
 fn validate(draws: &[DirectDraw]) -> Result<([u32; 2], f32), VkError> {
@@ -131,7 +133,7 @@ fn validate(draws: &[DirectDraw]) -> Result<([u32; 2], f32), VkError> {
         };
         if d.size != first.size
             || d.format != 20
-            || m.colors != depth.colors
+            || !matches!(m.colors.as_slice(), [29, 28, 28, 28, 28 | 34, 28])
             || !m.previous.is_empty()
             || m.planes.is_some()
             || !m.following.is_empty()
@@ -190,6 +192,26 @@ impl<'a> Targets<'a> {
                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
             )?);
         }
+        // Both layouts keep the same material, depth and stencil planes.
+        // Slot four alone changes format, and needs a distinct Vulkan image.
+        let primary = draws[0].mesh_depth.as_ref().unwrap().colors[4];
+        let alternate = if let Some(fmt) = draws
+            .iter()
+            .filter_map(|d| d.mesh_depth.as_ref().map(|m| m.colors[4]))
+            .find(|&v| v != primary)
+        {
+            Some(
+                storage.attachment(
+                    formats::rtv_vk_format_for(fmt, support)
+                        .ok_or_else(|| unsupported("frame auxiliary format"))?,
+                    VK_IMAGE_ASPECT_COLOR_BIT,
+                    extent,
+                    VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+                )?,
+            )
+        } else {
+            None
+        };
         if read {
             storage.staging = Some(ctx.shared_buffer_preferring(
                 u64::from(width) * u64::from(height) * 4,
@@ -207,6 +229,8 @@ impl<'a> Targets<'a> {
             size,
             depth,
             colors,
+            primary,
+            alternate,
             clear,
         })
     }
@@ -215,7 +239,7 @@ impl<'a> Targets<'a> {
         let ctx = self.storage.ctx;
         let cmd = recording.cmd;
         let [width, height] = self.size;
-        let attachment = |(image, view), depth: bool| {
+        let attachment = |(image, view), depth: bool, load: bool| {
             let (aspect, layout, stages, access) = if depth {
                 (
                     VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT,
@@ -232,17 +256,22 @@ impl<'a> Targets<'a> {
                     VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
                 )
             };
-            // SAFETY: all attachment ranges are fresh. No host plane enters this pass.
+            // LOAD follows a STORE in this command buffer. Order all writes,
+            // including depth and stencil, across rendering boundaries.
             unsafe {
                 cmd_transition_image(
                     ctx,
                     cmd,
                     image,
                     aspect,
-                    VK_IMAGE_LAYOUT_UNDEFINED,
+                    if load {
+                        layout
+                    } else {
+                        VK_IMAGE_LAYOUT_UNDEFINED
+                    },
                     layout,
-                    0,
-                    0,
+                    if load { stages } else { 0 },
+                    if load { access } else { 0 },
                     stages,
                     access,
                 );
@@ -250,7 +279,11 @@ impl<'a> Targets<'a> {
                     sType: VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
                     imageView: view,
                     imageLayout: layout,
-                    loadOp: VK_ATTACHMENT_LOAD_OP_CLEAR,
+                    loadOp: if load {
+                        VK_ATTACHMENT_LOAD_OP_LOAD
+                    } else {
+                        VK_ATTACHMENT_LOAD_OP_CLEAR
+                    },
                     storeOp: VK_ATTACHMENT_STORE_OP_STORE,
                     clearValue: VkClearValue {
                         color: if depth {
@@ -263,31 +296,53 @@ impl<'a> Targets<'a> {
                 }
             }
         };
-        let colors: Vec<_> = self.colors.iter().map(|&c| attachment(c, false)).collect();
-        let depth = attachment(self.depth, true);
-        let info = VkRenderingInfo {
-            sType: VK_STRUCTURE_TYPE_RENDERING_INFO,
-            renderArea: VkRect2D {
-                offset: VkOffset2D { x: 0, y: 0 },
-                extent: VkExtent2D { width, height },
-            },
-            layerCount: 1,
-            colorAttachmentCount: colors.len() as u32,
-            pColorAttachments: colors.as_ptr(),
-            pDepthAttachment: &depth,
-            pStencilAttachment: &depth,
-            ..unsafe { zeroed() }
-        };
-        // SAFETY: attachments and leases are owned outside submit_one_shot.
-        // They are released only after the single submission fence has retired.
-        unsafe {
-            (ctx.dev.cmd_begin_rendering)(cmd, &info);
-            let mut previous = None;
-            for lease in &recording.draws {
-                lease.command.record(ctx, cmd, lease.res.pipe, previous);
-                previous = Some((lease.res.pipe, &lease.command.push));
+        let format = |d: &Lease<'_>| d._geometry.as_ref().unwrap().colors[4];
+        let mut used = [false; 2];
+        for group in recording.draws.chunk_by(|a, b| format(a) == format(b)) {
+            let alt = usize::from(format(&group[0]) != self.primary);
+            let resume = used[0] || used[1];
+            let colors: Vec<_> = self
+                .colors
+                .iter()
+                .enumerate()
+                .map(|(i, &c)| {
+                    let target = if i == 4 && alt == 1 {
+                        self.alternate.unwrap()
+                    } else {
+                        c
+                    };
+                    attachment(target, false, if i == 4 { used[alt] } else { resume })
+                })
+                .collect();
+            let depth = attachment(self.depth, true, resume);
+            used[alt] = true;
+            let info = VkRenderingInfo {
+                sType: VK_STRUCTURE_TYPE_RENDERING_INFO,
+                renderArea: VkRect2D {
+                    offset: VkOffset2D { x: 0, y: 0 },
+                    extent: VkExtent2D { width, height },
+                },
+                layerCount: 1,
+                colorAttachmentCount: colors.len() as u32,
+                pColorAttachments: colors.as_ptr(),
+                pDepthAttachment: &depth,
+                pStencilAttachment: &depth,
+                ..unsafe { zeroed() }
+            };
+            // SAFETY: attachments and leases are owned outside submit_one_shot.
+            // They are released only after the single submission fence has retired.
+            unsafe {
+                (ctx.dev.cmd_begin_rendering)(cmd, &info);
+                let mut previous = None;
+                for lease in group {
+                    lease.command.record(ctx, cmd, lease.res.pipe, previous);
+                    previous = Some((lease.res.pipe, &lease.command.push));
+                }
+                (ctx.dev.cmd_end_rendering)(cmd);
             }
-            (ctx.dev.cmd_end_rendering)(cmd);
+        }
+        // SAFETY: the shared material attachment has been stored by the last group.
+        unsafe {
             // These immutable snapshots retire on the Vulkan fence. No
             // subsequent D3D12 consumer needs ownership or a return copy.
             let image = self.colors[0].0;

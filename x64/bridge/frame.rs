@@ -69,12 +69,21 @@ fn charge(used: &AtomicU64, bytes: u64, limit: u64) -> bool {
     .is_ok()
 }
 pub(super) fn reserve(bytes: u64) -> bool {
-    reserve_for(bytes, false)
+    reserve_for(bytes, Budget::Geometry)
 }
-fn geometry_limit(limit: u64) -> u64 {
-    limit - (limit / 16).min(96 << 20)
+enum Budget {
+    Geometry,
+    Texture,
+    Publication,
 }
-fn reserve_for(bytes: u64, image: bool) -> bool {
+fn ceiling(limit: u64, kind: Budget) -> u64 {
+    match kind {
+        Budget::Geometry => limit - (limit / 8).min(192 << 20),
+        Budget::Texture => limit - (limit / 32).min(48 << 20),
+        Budget::Publication => limit,
+    }
+}
+fn reserve_for(bytes: u64, kind: Budget) -> bool {
     static CAP: OnceLock<u64> = OnceLock::new();
     let limit = *CAP.get_or_init(|| {
         std::env::var("MORFIN_VK_FRAME_MIB")
@@ -86,8 +95,7 @@ fn reserve_for(bytes: u64, image: bool) -> bool {
     });
     // Leave a tail for late texture mips on pages already in flight.
     // A failed geometry allocation must not also starve unrelated SRVs.
-    let ceiling = if image { limit } else { geometry_limit(limit) };
-    let ok = charge(&CHARGED, bytes, ceiling);
+    let ok = charge(&CHARGED, bytes, ceiling(limit, kind));
     if !ok {
         EXHAUSTED.fetch_add(1, Relaxed);
     }
@@ -317,6 +325,9 @@ pub(crate) fn present(device: &ID3D12Device, frame: u64) {
 // Compare pinned host objects for identity only. Never read their pixels.
 // Preserve the observed queue order throughout each pass.
 fn render(device: &ID3D12Device, mut items: Vec<Item>) -> Result<(), String> {
+    fn fourth(p: &Probe) -> Option<u32> {
+        p.packet.mesh_depth.as_ref()?.colors.get(4).copied()
+    }
     items.sort_unstable_by_key(|v| v.order);
     let mut groups: Vec<Vec<Box<Probe>>> = Vec::new();
     for item in items {
@@ -332,16 +343,35 @@ fn render(device: &ID3D12Device, mut items: Vec<Item>) -> Result<(), String> {
                             && a.colors
                                 .iter()
                                 .zip(&b.colors)
-                                .all(|(l, r)| Arc::ptr_eq(l, r))
+                                .enumerate()
+                                .all(|(i, (l, r))| {
+                                    Arc::ptr_eq(l, r) || (i == 4 && fourth(&p) != fourth(q))
+                                })
                     })
         };
-        if let Some(g) = groups.iter_mut().find(|g| same(&g[0])) {
+        // Slot four can change between UNORM and RG16_FLOAT. Accept a
+        // second plane only if all shared images AND depth are identical.
+        // Each format can map to only one pinned resource per group.
+        if let Some(g) = groups.iter_mut().find(|g| {
+            same(&g[0])
+                && g.iter()
+                    .find(|v| fourth(v) == fourth(&p))
+                    .is_none_or(|v| same(v))
+        }) {
             g.push(p);
         } else {
             groups.push(vec![p]);
         }
     }
     let passes = groups.len();
+    for group in &groups {
+        let n = group.iter().filter(|v| fourth(v) == Some(34)).count();
+        tracing::info!(
+            float = n,
+            unorm = group.len() - n,
+            "Morfin: Vulkan attachment set"
+        );
+    }
     let main = groups
         .into_iter()
         .max_by_key(|v| v.len())
@@ -474,7 +504,7 @@ struct CachedView {
 static REFUSED: AtomicU64 = AtomicU64::new(0);
 static LOCAL_HITS: AtomicU64 = AtomicU64::new(0);
 pub(super) fn reserve_image(size: u64) -> bool {
-    if reserve_for(size, true) {
+    if reserve_for(size, Budget::Texture) {
         return true;
     }
     REFUSED.fetch_add(1, Relaxed);
@@ -810,9 +840,12 @@ fn morfin_frame_budget_rejects_overflow_and_preserves_remaining_bytes() {
     assert_eq!(used.load(Relaxed), 8);
     for mib in [64u64, 1024, 1792, 2048] {
         let cap = mib << 20;
-        let used = AtomicU64::new(geometry_limit(cap));
-        assert!(!charge(&used, 65536, geometry_limit(cap)));
-        assert!(charge(&used, 65536, cap));
+        let used = AtomicU64::new(ceiling(cap, Budget::Geometry));
+        assert!(!charge(&used, 65536, ceiling(cap, Budget::Geometry)));
+        let textures = ceiling(cap, Budget::Texture);
+        assert!(charge(&used, textures - used.load(Relaxed), textures));
+        assert!(!charge(&used, 65536, textures));
+        assert!(charge(&used, 65536, ceiling(cap, Budget::Publication)));
         assert!(!charge(&used, cap, cap));
     }
 }

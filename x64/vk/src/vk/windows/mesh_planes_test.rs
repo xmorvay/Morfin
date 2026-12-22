@@ -180,6 +180,19 @@ impl VkContext {
                         .map(|x| packet(vec![], [x, 0, x + 1, 7], 0.5, 0x5a, None))
                         .collect();
                     let output = self.frame_with(draws, true, false, &programs)?;
+                    // Alternate both auxiliary formats. A clear on re-entry
+                    // would erase every previously drawn column.
+                    let mixed = (0..8)
+                        .map(|x| {
+                            let mut v = packet(vec![], [x, 0, x + 1, 7], 0.5, 0x5a, None);
+                            v.mesh_depth.as_mut().unwrap().colors[4] =
+                                if x % 2 == 0 { 28 } else { 34 };
+                            v
+                        })
+                        .collect();
+                    let switched = self.frame_with(mixed, true, false, &programs)?;
+                    assert_eq!(switched.commands, 8);
+                    assert_eq!(output.rgba, switched.rgba);
                     assert_eq!(output.commands, 8);
                     assert_eq!(output.size, [16, 16]);
                     for (i, pixel) in output.rgba.unwrap().chunks_exact(4).enumerate() {
@@ -197,7 +210,9 @@ impl VkContext {
                     for a in &mut occluder.state.attachments {
                         a.colorWriteMask = 0;
                     }
-                    let surface = packet(vec![], [0, 0, 8, 7], 0.5, 0, None);
+                    let mut surface = packet(vec![], [0, 0, 8, 7], 0.5, 0, None);
+                    surface.mesh_depth.as_mut().unwrap().colors[4] = 34;
+                    occluder.mesh_depth.as_mut().unwrap().colors[4] = 28;
                     let mut invalid = packet(vec![], [0, 0, 8, 7], 0.5, 0, None);
                     invalid.mesh_depth.as_mut().unwrap().groups = 0;
                     let check =
