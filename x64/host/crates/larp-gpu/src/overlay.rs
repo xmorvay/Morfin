@@ -64,7 +64,8 @@ impl PanelPosition {
 
 static POSITION: AtomicU32 = AtomicU32::new(0);
 static MENU_PERCENT: AtomicU32 = AtomicU32::new(100);
-static OPACITY: AtomicU32 = AtomicU32::new(95);
+// Match the default used when the settings menu resets panel opacity.
+static OPACITY: AtomicU32 = AtomicU32::new(80);
 
 pub fn ask_panel_position(position: PanelPosition) {
     POSITION.store(position as u32, Ordering::Relaxed);

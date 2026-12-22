@@ -2643,7 +2643,15 @@ pub(crate) fn reset_defaults() -> Result<PathBuf, String> {
     } else {
         DEFAULT_BINDINGS_INI
     };
-    save_edit(|_| Ok(defaults.to_owned()))
+    save_edit(|text| {
+        // A launch override locks the prompt control. Resetting the rest
+        // must preserve the player's saved style, including TR-Q setups.
+        if PromptMode::from_env().is_some() {
+            let saved = parse_bindings(text, true)?.prompts;
+            return Ok(upsert_ini_key(defaults, "Prompts", &[], saved.as_str()));
+        }
+        Ok(defaults.to_owned())
+    })
 }
 
 /// The cursor is hidden: mouse and keyboard on, F10 closed, not unlocked via F6,
