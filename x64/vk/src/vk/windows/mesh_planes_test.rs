@@ -1,0 +1,169 @@
+//! End-to-end synthetic GFX10 exports. The reference is computed on the CPU
+//! without reusing the Vulkan packing, blending or visibility code.
+use super::*;
+use crate::vk::world::DrawProgram;
+use morfin_shader::{
+    ShaderOptions,
+    spirv::{MeshTopology, ShaderStage},
+    translate_gfx10_to_spirv,
+};
+
+fn bytes(words: &[u32]) -> Vec<u8> {
+    words.iter().flat_map(|w| w.to_le_bytes()).collect()
+}
+
+impl VkContext {
+    pub(in crate::vk) fn verify_mesh_planes(&self) -> Result<(), VkError> {
+        // Emit one triangle across the top-left half. Each lane writes a
+        // separate vertex and primitive, with all but primitive 0 culled.
+        let mesh = bytes(&[
+            0xbefc_03ff,
+            0x0002_0020, // m0 = 32 vertices, 32 primitives
+            0xbf90_0009, // GS_ALLOC_REQ
+            0x7e06_02f2, // v3 = +1
+            0x7e0c_02f3, // v6 = -1
+            0x7e04_02f0, // z = 0.5
+            0x7e08_02ff,
+            0x8020_0400, // indices 0,1,2 + cull bit
+            0x7e0a_02ff,
+            0x0020_0400,
+            0x7d84_0080, // lane == 0
+            0x0208_0b04, // v4 = vcc ? v5 : v4
+            0x0202_0cf2, // y = vcc ? -1 : +1
+            0x7d84_0082, // lane == 2
+            0x0200_06f3, // x = vcc ? +1 : -1
+            0xf800_08cf,
+            0x0302_0100, // pos0
+            0xf800_0141,
+            0x0000_0004, // prim
+            0xbf81_0000,
+        ]);
+        let ms = translate_gfx10_to_spirv(
+            &mesh,
+            &ShaderOptions {
+                target: self.target,
+                stage: ShaderStage::Mesh,
+                wave64: false,
+                workgroup_size: [32, 1, 1],
+                mesh_max_vertices: 32,
+                mesh_max_primitives: 32,
+                mesh_topology: MeshTopology::Triangles,
+                ..ShaderOptions::default()
+            },
+        )
+        .map_err(|e| VkError::InvalidArgument(e.to_string()))?;
+        const N: usize = 16 * 16;
+        for colors in [
+            vec![87, 87],
+            vec![29, 28, 28, 28, 28, 28],
+            vec![29, 28, 28, 28, 34, 28],
+        ] {
+            let count = colors.len();
+            // v0=0, v1=1. Distinct RGB bit patterns identify each export.
+            let mut words = vec![0x7e00_0280, 0x7e02_02f2];
+            for i in 0..count {
+                let c = (i + 1) as u32;
+                words.push(
+                    0xf800_000f | ((i as u32) << 4) | if i + 1 == count { 0x1800 } else { 0 },
+                );
+                words.push(0x0100_0000 | (c & 1) | ((c & 2) << 7) | ((c & 4) << 14));
+            }
+            words.push(0xbf81_0000);
+            let code = bytes(&words);
+            let ps = translate_gfx10_to_spirv(
+                &code,
+                &ShaderOptions {
+                    target: self.target,
+                    stage: ShaderStage::Pixel,
+                    wave64: false,
+                    ..ShaderOptions::default()
+                },
+            )
+            .map_err(|e| VkError::InvalidArgument(e.to_string()))?;
+            for reversed in [false, true] {
+                // Depth alternates in stripes across the scissor. Only one
+                // stripe can pass per compare direction. Stencil encodes which
+                // pixels passed without relying on an unchanged color value.
+                let mut before = vec![0u8; N * (5 + 4 * count)];
+                for i in 0..N {
+                    let z = if i % 2 == 0 { 0.25f32 } else { 0.75 };
+                    before[4 * i..4 * i + 4].copy_from_slice(&z.to_le_bytes());
+                }
+                let mut reference = before.clone();
+                for y in 0..7 {
+                    for x in 0..8 {
+                        if (x % 2 == 0) != reversed {
+                            continue;
+                        }
+                        let i = y * 16 + x;
+                        reference[4 * i..4 * i + 4].copy_from_slice(&0.5f32.to_le_bytes());
+                        reference[4 * N + i] = 0x5a;
+                        for (j, fmt) in colors.iter().enumerate() {
+                            let c = j + 1;
+                            let (r, g, b) = (
+                                (c & 1) as u8 * 255,
+                                ((c >> 1) & 1) as u8 * 255,
+                                ((c >> 2) & 1) as u8 * 255,
+                            );
+                            let rgba = match fmt {
+                                87 => [b, g, r, 255],
+                                34 => [
+                                    0,
+                                    if r == 0 { 0 } else { 0x3c },
+                                    0,
+                                    if g == 0 { 0 } else { 0x3c },
+                                ],
+                                _ => [r, g, b, 255],
+                            };
+                            let start = (5 + j * 4) * N + i * 4;
+                            reference[start..start + 4].copy_from_slice(&rgba);
+                        }
+                    }
+                }
+                let mut d = test_packet(20, code.clone());
+                d.vertex = mesh.clone();
+                d.viewport.clip = [0, 0, 8, 7];
+                d.state.attachments.resize(count, d.state.attachments[0]);
+                d.state.depth_test = true;
+                d.state.depth_write = true;
+                d.state.stencil = true;
+                d.state.compare = if reversed { 4 } else { 1 }; // GREATER / LESS
+                d.state.faces = [[0, 2, 0, 7, 255, 255, 0x5a]; 2]; // KEEP, REPLACE, KEEP, ALWAYS
+                d.mesh_depth = Some(MeshDepth {
+                    colors: colors.clone(),
+                    groups: 1,
+                    resident: None,
+                    previous: before.clone(),
+                });
+                let result = self.draw_prepared(d, None, |_| {
+                    Ok((
+                        Arena {
+                            bytes: vec![0; 4096],
+                            push: [0; 64],
+                        },
+                        DrawProgram {
+                            geometry: ms.clone(),
+                            pixel: Some(ps.clone()),
+                            per_sample: false,
+                            written: (1 << count) - 1,
+                            rectangle: None,
+                        },
+                    ))
+                })?;
+                let check = result
+                    .compare_color(&before, &reference, [16, 16], count)
+                    .ok_or_else(|| unsupported("test plane shape"))?;
+                if result.default_table
+                    || !check.verified()
+                    || check.written.iter().any(|&v| v != 28)
+                {
+                    return Err(VkError::InvalidArgument(format!(
+                        "G-buffer {colors:?} reversed={reversed}, differences {:?}, writes {:?}, expected {:?}",
+                        check.differences, check.changed, check.written
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
+}

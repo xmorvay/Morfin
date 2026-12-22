@@ -1894,6 +1894,63 @@ impl DirectDraw {
     }
 }
 #[cfg(test)]
+fn test_packet(format: u32, code: Vec<u8>) -> DirectDraw {
+    // SAFETY: blend disabled, write mask RGBA, no extension pointers.
+    let attachment = VkPipelineColorBlendAttachmentState {
+        colorWriteMask: 15,
+        ..unsafe { zeroed() }
+    };
+    DirectDraw {
+        mesh_depth: None,
+        quad_mask: None,
+        vertex: vec![],
+        pixel: code,
+        layout: vec![],
+        state: FixedState {
+            wireframe: false,
+            conservative: false,
+            cull: 0,
+            front: 0,
+            clamp: false,
+            bias: [0.; 3],
+            sample_mask: u32::MAX,
+            alpha_coverage: false,
+            depth_test: false,
+            depth_write: false,
+            compare: 0,
+            bounds: false,
+            stencil: false,
+            faces: [[0; 7]; 2],
+            attachments: vec![attachment],
+        },
+        format,
+        size: [16, 16],
+        viewport: DrawViewport {
+            x: 0.,
+            y: 0.,
+            width: 16.,
+            height: 16.,
+            near: 0.,
+            far: 1.,
+            clip: [0, 0, 16, 16],
+        },
+        vertices: 3,
+        instances: 1,
+        first: 0,
+        first_instance: 0,
+        inputs: vec![],
+        textures: vec![],
+        heaps: MaterialHeaps::default(),
+        render_scale: None,
+        initial: None,
+        vertex_buffers: vec![],
+    }
+}
+#[cfg(test)]
+#[path = "mesh_planes_test.rs"]
+mod mesh_planes_test;
+
+#[cfg(test)]
 impl VkContext {
     /// Real Vulkan readback through the same viewport, mask, target format,
     /// pipeline linker and color export code as the live comparison.
@@ -1929,56 +1986,9 @@ impl VkContext {
                 let mask = (0..4).fold(0u64, |m, i| {
                     m | u64::from((hidden >> i) & 1 == 0) << (16 * i)
                 });
-                // SAFETY: blend disabled, write mask RGBA, no extension pointers.
-                let attachment = VkPipelineColorBlendAttachmentState {
-                    colorWriteMask: 15,
-                    ..unsafe { zeroed() }
-                };
-                let packet = DirectDraw {
-                    mesh_depth: None,
-                    quad_mask: Some(mask),
-                    vertex: vec![],
-                    pixel: code.clone(),
-                    layout: vec![],
-                    state: FixedState {
-                        wireframe: false,
-                        conservative: false,
-                        cull: 0,
-                        front: 0,
-                        clamp: false,
-                        bias: [0.; 3],
-                        sample_mask: 0,
-                        alpha_coverage: false,
-                        depth_test: false,
-                        depth_write: false,
-                        compare: 0,
-                        bounds: false,
-                        stencil: false,
-                        faces: [[0; 7]; 2],
-                        attachments: vec![attachment],
-                    },
-                    format,
-                    size: [16, 16],
-                    viewport: DrawViewport {
-                        x: 0.,
-                        y: 0.,
-                        width: 16.,
-                        height: 16.,
-                        near: 0.,
-                        far: 1.,
-                        clip: [0, 0, 16, 16],
-                    },
-                    vertices: 3,
-                    instances: 1,
-                    first: 0,
-                    first_instance: 0,
-                    inputs: vec![],
-                    textures: vec![],
-                    heaps: MaterialHeaps::default(),
-                    render_scale: None,
-                    initial: None,
-                    vertex_buffers: vec![],
-                };
+                let mut packet = test_packet(format, code.clone());
+                packet.quad_mask = Some(mask);
+                packet.state.sample_mask = 0;
                 let result = self.draw_prepared(packet, None, |_| {
                     let mut arena = Arena {
                         bytes: vec![0; 4096],
