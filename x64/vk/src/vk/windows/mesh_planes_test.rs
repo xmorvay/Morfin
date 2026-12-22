@@ -120,36 +120,41 @@ impl VkContext {
                         }
                     }
                 }
-                let mut d = test_packet(20, code.clone());
-                d.vertex = mesh.clone();
-                d.viewport.clip = [0, 0, 8, 7];
-                d.state.attachments.resize(count, d.state.attachments[0]);
-                d.state.depth_test = true;
-                d.state.depth_write = true;
-                d.state.stencil = true;
-                d.state.compare = if reversed { 4 } else { 1 }; // GREATER / LESS
-                d.state.faces = [[0, 2, 0, 7, 255, 255, 0x5a]; 2]; // KEEP, REPLACE, KEEP, ALWAYS
-                d.mesh_depth = Some(MeshDepth {
-                    colors: colors.clone(),
-                    groups: 1,
-                    resident: None,
-                    previous: before.clone(),
-                });
-                let result = self.draw_prepared(d, None, |_| {
-                    Ok((
-                        Arena {
-                            bytes: vec![0; 4096],
-                            push: [0; 64],
-                        },
-                        DrawProgram {
-                            geometry: ms.clone(),
-                            pixel: Some(ps.clone()),
-                            per_sample: false,
-                            written: (1 << count) - 1,
-                            rectangle: None,
-                        },
-                    ))
-                })?;
+                let render = |previous, clip, z: f32, tag| {
+                    let mut d = test_packet(20, code.clone());
+                    d.vertex = mesh.clone();
+                    d.viewport.clip = clip;
+                    d.viewport.near = z - 0.25;
+                    d.viewport.far = z + 0.25;
+                    d.state.attachments.resize(count, d.state.attachments[0]);
+                    d.state.depth_test = true;
+                    d.state.depth_write = true;
+                    d.state.stencil = true;
+                    d.state.compare = if reversed { 4 } else { 1 }; // GREATER / LESS
+                    d.state.faces = [[0, 2, 0, 7, 255, 255, tag]; 2]; // KEEP, REPLACE, KEEP, ALWAYS
+                    d.mesh_depth = Some(MeshDepth {
+                        colors: colors.clone(),
+                        groups: 1,
+                        resident: None,
+                        previous,
+                    });
+                    self.draw_prepared(d, None, |_| {
+                        Ok((
+                            Arena {
+                                bytes: vec![0; 4096],
+                                push: [0; 64],
+                            },
+                            DrawProgram {
+                                geometry: ms.clone(),
+                                pixel: Some(ps.clone()),
+                                per_sample: false,
+                                written: (1 << count) - 1,
+                                rectangle: None,
+                            },
+                        ))
+                    })
+                };
+                let result = render(before.clone(), [0, 0, 8, 7], 0.5, 0x5a)?;
                 let check = result
                     .compare_color(&before, &reference, [16, 16], count)
                     .ok_or_else(|| unsupported("test plane shape"))?;
@@ -161,6 +166,40 @@ impl VkContext {
                         "G-buffer {colors:?} reversed={reversed}, differences {:?}, writes {:?}, expected {:?}",
                         check.differences, check.changed, check.written
                     )));
+                }
+
+                // Overlap two tagged draws, reusing the first draw's actual
+                // planes as input to the second. Near wins regardless of order.
+                let (background, near, far) = if reversed {
+                    (0.0f32, 0.75, 0.25)
+                } else {
+                    (1.0f32, 0.25, 0.75)
+                };
+                let mut initial = vec![0u8; before.len()];
+                for z in initial[..4 * N].chunks_exact_mut(4) {
+                    z.copy_from_slice(&background.to_le_bytes());
+                }
+                let front = |prev| render(prev, [0, 0, 5, 7], near, 1);
+                let back = |prev| render(prev, [3, 0, 8, 7], far, 2);
+                let a = front(back(initial.clone())?.pixels)?;
+                let b = back(front(initial)?.pixels)?;
+                if a.pixels != b.pixels {
+                    return Err(unsupported("order-dependent opaque mesh output"));
+                }
+                for i in 0..N {
+                    let (x, y) = (i % 16, i / 16);
+                    let (tag, z) = if y >= 7 || x >= 8 {
+                        (0, background)
+                    } else if x < 5 {
+                        (1, near)
+                    } else {
+                        (2, far)
+                    };
+                    if a.pixels[4 * N + i] != tag || a.pixels[4 * i..4 * i + 4] != z.to_le_bytes() {
+                        return Err(VkError::InvalidArgument(format!(
+                            "visibility mismatch at {x},{y} reversed={reversed}"
+                        )));
+                    }
                 }
             }
         }

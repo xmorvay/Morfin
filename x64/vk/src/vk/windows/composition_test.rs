@@ -450,7 +450,7 @@ pub fn verify() -> Result<String, String> {
             report.push_str("Translated sparse heap loads verified on GPU\n");
             line.0.ctx.verify_quad_pixels().map_err(err)?;
             line.0.ctx.verify_mesh_planes().map_err(err)?;
-            report.push_str("Translated mesh + pixel exports verified on GPU, 3 target layouts, depth in both directions and stencil\n");
+            report.push_str("Translated mesh + pixel exports verified on GPU, 3 target layouts, depth in both directions, stencil and overlapping object IDs in both orders\n");
             report.push_str(
                 "Translated pixel shader verified on GPU, all 16 quad masks, linear and sRGB\n",
             );
