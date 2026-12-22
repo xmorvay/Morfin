@@ -215,7 +215,7 @@ fn readable(ctx: &VkContext, cmd: VkCommandBuffer) {
             srcStageMask: VK_PIPELINE_STAGE_2_COPY_BIT,
             srcAccessMask: VK_ACCESS_2_TRANSFER_WRITE_BIT,
             dstStageMask: VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
-            dstAccessMask: VK_ACCESS_2_SHADER_READ_BIT,
+            dstAccessMask: VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_TRANSFER_READ_BIT,
             ..zeroed()
         };
         let dep = VkDependencyInfo {
@@ -262,4 +262,108 @@ fn sparse_ranges_keep_gaps_and_merge_aliases() {
     );
     assert!(coalesce(vec![(u64::MAX - 1, 5)], 4, u64::MAX).is_err());
     assert!(coalesce(vec![(4095, 2)], 4, 4096).is_err());
+}
+
+// A real page with a shared geometry range and two private draw payloads.
+// Verify after dropping the page and consuming both imported references.
+#[cfg(test)]
+pub(super) fn check(
+    ctx: &VkContext,
+    device: &windows::Win32::Graphics::Direct3D12::ID3D12Device,
+) -> Result<(), VkError> {
+    use crate::vk::{composition_test::fill_frame_buffer, interop::FramePage};
+    const N: u64 = (1 << 20) + 4;
+    let (mut page, first) =
+        FramePage::new(device, &[(0, N), (1, 260)]).map_err(VkError::InvalidArgument)?;
+    let second = page.next_draw(&[(2, N, Some(0)), (3, 528, None)]).unwrap();
+    let (shared, _) = first.destination(0).unwrap();
+    let (one, _) = first.destination(1).unwrap();
+    let (two, _) = second.destination(3).unwrap();
+    assert!(second.destination(2).is_none());
+    let relative = second.region(2).unwrap().0;
+    let mut bytes = vec![0u8; (one + 260) as usize];
+    let mut expected = Vec::new();
+    for (k, (at, n)) in [(shared, N), (one, 260), (two, 528)]
+        .into_iter()
+        .enumerate()
+    {
+        let range = &mut bytes[at as usize..(at + n) as usize];
+        for (i, b) in range.iter_mut().enumerate() {
+            *b = ((i * 17 + i / 251 + 13 * k + 1) % 251) as u8;
+        }
+        expected.extend_from_slice(range);
+    }
+    fill_frame_buffer(device, first.resource(), &bytes).map_err(VkError::InvalidArgument)?;
+    drop(bytes);
+    drop(page);
+    let mut draws = [first, second].map(|source| {
+        let mut d = test_packet(20, vec![]);
+        d.mesh_depth = Some(MeshDepth {
+            colors: vec![28; 6],
+            groups: 1,
+            resident: Some(source),
+            planes: None,
+            following: vec![],
+            previous: vec![],
+        });
+        d
+    });
+    let geometry = Geometry::upload(ctx, &mut draws, &[4096, 8192])?;
+    assert!(
+        draws
+            .iter()
+            .all(|d| d.mesh_depth.as_ref().unwrap().resident.is_none())
+    );
+    let a = geometry.addresses[0].unwrap();
+    let b = geometry.addresses[1].unwrap();
+    assert_eq!(a.address + shared, b.address + relative);
+    assert_eq!(geometry.copied, expected.len() as u64);
+    assert!(geometry.resident < FramePage::HEAD);
+    let heap = DeviceTextureHeap::new(ctx);
+    let mut storage = Resources::new(ctx, &heap);
+    let out = storage.staging.insert(ctx.create_shared_buffer(
+        expected.len() as u64,
+        VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+        false,
+    )?);
+    ctx.submit_one_shot(ctx.queue, |cmd| {
+        let copies =
+            [(shared, 0, N), (one, N, 260), (two, N + 260, 528)].map(|(src, dst, size)| {
+                VkBufferCopy {
+                    srcOffset: a.offset + src,
+                    dstOffset: dst,
+                    size,
+                }
+            });
+        // SAFETY: all three source spans are backed by bound pages. Both
+        // buffers survive through the fence and the output is host coherent.
+        unsafe {
+            (ctx.dev.cmd_copy_buffer)(cmd, a.buffer, out.buffer, 3, copies.as_ptr());
+            let barrier = VkMemoryBarrier2 {
+                sType: VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
+                srcStageMask: VK_PIPELINE_STAGE_2_COPY_BIT,
+                srcAccessMask: VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                dstStageMask: VK_PIPELINE_STAGE_2_HOST_BIT,
+                dstAccessMask: VK_ACCESS_2_HOST_READ_BIT,
+                ..zeroed()
+            };
+            let dep = VkDependencyInfo {
+                sType: VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+                memoryBarrierCount: 1,
+                pMemoryBarriers: &barrier,
+                ..zeroed()
+            };
+            (ctx.dev.cmd_pipeline_barrier2)(cmd, &dep);
+        }
+        Ok(())
+    })?;
+    // SAFETY: the submission and its host barrier have completed.
+    let actual = unsafe { std::slice::from_raw_parts(out.mapped, expected.len()) };
+    assert_eq!(actual.iter().zip(&expected).position(|(a, b)| a != b), None);
+    println!(
+        "Vulkan sparse geometry verified on GPU, 2 draws, {} unique bytes",
+        expected.len()
+    );
+    Ok(())
 }
