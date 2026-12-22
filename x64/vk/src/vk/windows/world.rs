@@ -20,6 +20,63 @@ pub struct DrawProgram {
     pub(super) rectangle: Option<Vec<u32>>,
 }
 
+// Mesh material passes repeatedly translate the same linked shader pair.
+// Store pristine SPIR-V only, never draw-specific descriptors, device addresses
+// or patched sampler indices. The two feedback modes use different modules.
+const CACHE_SLOTS: usize = 16;
+struct CachedMesh<T> {
+    mesh: Box<[u8]>,
+    pixel: Box<[u8]>,
+    feedback: bool,
+    translated: T,
+}
+pub(super) struct MeshPrograms<T>(std::sync::Mutex<std::collections::VecDeque<CachedMesh<T>>>);
+impl<T> Default for MeshPrograms<T> {
+    fn default() -> Self {
+        Self(Default::default())
+    }
+}
+impl<T: Clone> MeshPrograms<T> {
+    fn linked(
+        &self,
+        mesh: &[u8],
+        pixel: &[u8],
+        feedback: bool,
+        build: impl FnOnce() -> Result<T, String>,
+    ) -> Result<T, String> {
+        if mesh.len().saturating_add(pixel.len()) > 512 * 1024 {
+            return build();
+        }
+        let lookup = || self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let matches =
+            |e: &CachedMesh<T>| e.feedback == feedback && &*e.mesh == mesh && &*e.pixel == pixel;
+        {
+            let mut cache = lookup();
+            if let Some(i) = cache.iter().position(matches) {
+                let entry = cache.remove(i).unwrap();
+                let program = entry.translated.clone();
+                cache.push_front(entry);
+                return Ok(program);
+            }
+        }
+        // Compile outside the lock. A concurrent miss can publish first.
+        let program = build()?;
+        let mut cache = lookup();
+        if !cache.iter().any(matches) {
+            if cache.len() == CACHE_SLOTS {
+                cache.pop_back();
+            }
+            cache.push_front(CachedMesh {
+                mesh: mesh.into(),
+                pixel: pixel.into(),
+                feedback,
+                translated: program.clone(),
+            });
+        }
+        Ok(program)
+    }
+}
+
 fn error(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
@@ -138,6 +195,46 @@ impl VkContext {
         feedback: bool,
         target: morfin_shader::Target,
     ) -> Result<DrawProgram, String> {
+        let build = || {
+            self.compile_replay(
+                mesh,
+                geometry,
+                pixel,
+                layout,
+                topology,
+                dual_source,
+                float_srv_only,
+                feedback,
+                target,
+            )
+        };
+        // Only this one fixed mesh ABI is cacheable. Each device owns its own
+        // target and cache. Experiments with a different target bypass it.
+        if mesh
+            && layout.is_empty()
+            && topology == 3
+            && !dual_source
+            && float_srv_only
+            && target == self.target
+            && let Some(ps) = pixel
+            && !ps.is_empty()
+        {
+            return self.mesh_programs.linked(geometry, ps, feedback, build);
+        }
+        build()
+    }
+    fn compile_replay(
+        &self,
+        mesh: bool,
+        geometry: &[u8],
+        pixel: Option<&[u8]>,
+        layout: &[InputElement],
+        topology: u32,
+        dual_source: bool,
+        float_srv_only: bool,
+        feedback: bool,
+        target: morfin_shader::Target,
+    ) -> Result<DrawProgram, String> {
         let c = Container::parse(geometry).map_err(error)?;
         let g = program(&c, if mesh { HwStage::Ms } else { HwStage::Vs })?;
         let mut opts = self.draw_options(&g);
@@ -241,6 +338,41 @@ impl DrawProgram {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mesh_cache_is_bounded_and_never_reuses_patched_modules() {
+        let cache = MeshPrograms::<Vec<u8>>::default();
+        let mut first = cache.linked(&[0], &[1], false, || Ok(vec![7])).unwrap();
+        first[0] = 88;
+        assert_eq!(
+            cache
+                .linked(&[0], &[1], false, || panic!("cache miss"))
+                .unwrap(),
+            [7]
+        );
+        for (g, p, feedback) in [(0, 1, true), (0, 2, false), (1, 1, false)] {
+            assert_eq!(
+                cache.linked(&[g], &[p], feedback, || Ok(vec![9])).unwrap(),
+                [9]
+            );
+        }
+        assert!(
+            cache
+                .linked(&[2], &[3], true, || Err("translation".into()))
+                .is_err()
+        );
+        assert_eq!(cache.0.lock().unwrap().len(), 4);
+        for i in 0..=CACHE_SLOTS {
+            cache
+                .linked(&[i as u8], &[4], false, || Ok(vec![i as u8]))
+                .unwrap();
+        }
+        assert_eq!(cache.0.lock().unwrap().len(), CACHE_SLOTS);
+        assert_eq!(
+            cache.linked(&[0], &[1], false, || Ok(vec![42])).unwrap(),
+            [42]
+        );
+    }
+
     #[test]
     fn mesh_group_uses_console_ngg_registers() {
         let mut p = NativeProgram {
