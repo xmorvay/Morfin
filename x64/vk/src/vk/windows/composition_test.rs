@@ -626,3 +626,46 @@ fn headless_material_import() {
     let report = verify().expect("offscreen composition and material sharing");
     println!("{report}");
 }
+
+#[cfg(test)]
+pub(super) fn fill_frame_buffer(
+    device: &ID3D12Device,
+    resource: &ID3D12Resource,
+    bytes: &[u8],
+) -> Result<(), String> {
+    // SAFETY: buffers decay to COMMON on completion. Keep both allocations
+    // and all command objects alive until the direct queue reaches the fence.
+    unsafe {
+        let desc = resource.GetDesc();
+        if desc.Dimension != D3D12_RESOURCE_DIMENSION_BUFFER || desc.Width < bytes.len() as u64 {
+            return Err("frame fixture buffer too small".into());
+        }
+        let src = buffer(device, bytes.len() as u64, true).map_err(err)?;
+        let mut mapped = null_mut();
+        src.Map(0, None, Some(&mut mapped)).map_err(err)?;
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), mapped.cast(), bytes.len());
+        src.Unmap(0, None);
+        let queue: ID3D12CommandQueue = device
+            .CreateCommandQueue(&D3D12_COMMAND_QUEUE_DESC::default())
+            .map_err(err)?;
+        let ty = D3D12_COMMAND_LIST_TYPE_DIRECT;
+        let allocator: ID3D12CommandAllocator = device.CreateCommandAllocator(ty).map_err(err)?;
+        let list: ID3D12GraphicsCommandList = device
+            .CreateCommandList(0, ty, &allocator, None)
+            .map_err(err)?;
+        let done: ID3D12Fence = device.CreateFence(0, D3D12_FENCE_FLAG_NONE).map_err(err)?;
+        list.CopyBufferRegion(resource, 0, &src, 0, bytes.len() as u64);
+        list.Close().map_err(err)?;
+        queue.ExecuteCommandLists(&[Some(list.cast().map_err(err)?)]);
+        queue.Signal(&done, 1).map_err(err)?;
+        let start = std::time::Instant::now();
+        loop {
+            match done.GetCompletedValue() {
+                u64::MAX => return Err("frame upload device lost".into()),
+                n if n >= 1 => return Ok(()),
+                _ if start.elapsed().as_secs() > 10 => return Err("frame upload timeout".into()),
+                _ => std::thread::yield_now(),
+            }
+        }
+    }
+}

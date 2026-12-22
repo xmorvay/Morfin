@@ -829,7 +829,7 @@ fn snapshot(
     list: &HostList,
     input: &ResourceInput,
     view: &View,
-    heap_budget: Option<&mut u64>,
+    mut heap_budget: Option<&mut u64>,
 ) -> Option<SampledImage> {
     use crate::host::transition;
     let p = crate::pipeline::peek_host_pipeline(s.pipeline as This)?;
@@ -1079,46 +1079,69 @@ fn snapshot(
         layers
     };
     let device = &host()?.device;
-    // Charge the adapter's allocation size, including alignment, for the
-    // copied mip range. A rejected view leaves its sparse descriptor null.
-    if let Some(budget) = heap_budget {
-        let requested = D3D12_RESOURCE_DESC {
-            Dimension: d.Dimension,
-            Width: u64::from(shape.width),
-            Height: shape.height,
-            DepthOrArraySize: depth_or_layers as u16,
-            MipLevels: levels as u16,
-            Format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT(format as i32),
-            SampleDesc: d.SampleDesc,
-            ..Default::default()
-        };
-        // SAFETY: same shape, flags and mip range as SceneTexture below.
-        let charge = unsafe {
+    // The frame path stages a packed linear upload. Only the legacy
+    // comparison and handoff paths require importable D3D images.
+    let requested = D3D12_RESOURCE_DESC {
+        Dimension: d.Dimension,
+        Width: u64::from(shape.width),
+        Height: shape.height,
+        DepthOrArraySize: depth_or_layers as u16,
+        MipLevels: levels as u16,
+        Format: windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT(format as i32),
+        SampleDesc: d.SampleDesc,
+        ..Default::default()
+    };
+    let mut charge = |bytes| match heap_budget {
+        Some(ref mut budget) if bytes != 0 && bytes <= **budget => {
+            if frame::requested() && !frame::reserve(bytes) {
+                return false;
+            }
+            **budget -= bytes;
+            true
+        }
+        None => true,
+        _ => false,
+    };
+    enum Input {
+        Image(SceneTexture),
+        Linear(morfin_vk::vk::interop::TextureUpload),
+    }
+    let material = if frame::requested() {
+        let upload = morfin_vk::vk::interop::TextureUpload::new(device, &requested, &mut charge)
+            .map_err(|error| {
+                if error != "texture upload budget" {
+                    tracing::warn!(%error,"Morfin: frame texture staging failed");
+                }
+            })
+            .ok()?;
+        Input::Linear(upload)
+    } else {
+        if !charge(unsafe {
             device
                 .GetResourceAllocationInfo(0, &[requested])
                 .SizeInBytes
-        };
-        if charge == 0 || charge > *budget {
+        }) {
             return None;
         }
-        if frame::requested() && !frame::reserve(charge) {
-            return None;
+        let image = if volume {
+            SceneTexture::sampled_3d(device, shape, levels, depth_or_layers)
+        } else if one_d {
+            SceneTexture::sampled_1d(device, shape, levels)
+        } else if layers == 1 {
+            SceneTexture::sampled(device, shape, levels)
+        } else {
+            SceneTexture::sampled_array(device, shape, levels, layers)
         }
-        *budget -= charge;
-    }
-    let material = if volume {
-        SceneTexture::sampled_3d(device, shape, levels, depth_or_layers)
-    } else if one_d {
-        SceneTexture::sampled_1d(device, shape, levels)
-    } else if layers == 1 {
-        SceneTexture::sampled(device, shape, levels)
-    } else {
-        SceneTexture::sampled_array(device, shape, levels, layers)
-    }
-    .map_err(|error| tracing::warn!(%error,"Morfin: native image import failed"))
-    .ok()?;
+        .map_err(|error| tracing::warn!(%error,"Morfin: native image import failed"))
+        .ok()?;
+        Input::Image(image)
+    };
+    let dst = match &material {
+        Input::Linear(u) => u.resource(),
+        Input::Image(t) => t.resource(),
+    };
     // Retain the COM resources even if a later descriptor fails validation.
-    list.hold(Box::new(material.resource().clone()));
+    list.hold(Box::new(dst.clone()));
     if let Some((pin, tx)) = &object {
         list.hold(Box::new(tx.clone()));
         list.uses(pin.get(), tx, barriers::ACCESS_COPY_SOURCE);
@@ -1132,7 +1155,6 @@ fn snapshot(
     // SAFETY: the validated view covers complete subresources with one sample. Its
     // first mip becomes level zero and every following level halves in lockstep.
     unsafe {
-        let dst = material.resource();
         list.list.ResourceBarrier(&[transition(
             dst,
             D3D12_RESOURCE_STATE_COMMON,
@@ -1146,14 +1168,18 @@ fn snapshot(
             },
         };
         for (target_level, source_level) in subresources() {
-            list.list.CopyTextureRegion(
-                &location(dst, target_level),
-                0,
-                0,
-                0,
-                &location(src, source_level),
-                None,
-            );
+            let target = match &material {
+                Input::Image(_) => location(dst, target_level),
+                Input::Linear(u) => D3D12_TEXTURE_COPY_LOCATION {
+                    pResource: std::mem::transmute_copy(dst),
+                    Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
+                    Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+                        PlacedFootprint: u.footprint(target_level).expect("checked view extent"),
+                    },
+                },
+            };
+            list.list
+                .CopyTextureRegion(&target, 0, 0, 0, &location(src, source_level), None);
         }
         list.list.ResourceBarrier(&[transition(
             dst,
@@ -1164,7 +1190,11 @@ fn snapshot(
     if !restore.is_empty() {
         barriers::record_textures(&list.list, &restore);
     }
-    let image = SampledImage::new(material, [d.Width as u32, d.Height], mip);
+    let extent = [d.Width as u32, d.Height];
+    let image = match material {
+        Input::Image(t) => SampledImage::new(t, extent, mip),
+        Input::Linear(u) => SampledImage::staged(u, extent, mip),
+    };
     if let Some(id) = cached {
         frame::keep_image(list, id, image.clone());
     }

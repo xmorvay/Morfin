@@ -17,6 +17,8 @@ impl VkContext {
         &self,
         device: &windows::Win32::Graphics::Direct3D12::ID3D12Device,
     ) -> Result<(), VkError> {
+        #[cfg(test)]
+        frame_textures::check(self, device)?;
         // Emit one triangle across the top-left half. Each lane writes a
         // separate vertex and primitive, with all but primitive 0 culled.
         let mesh = bytes(&[

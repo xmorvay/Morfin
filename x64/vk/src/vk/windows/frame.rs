@@ -81,7 +81,6 @@ pub(super) struct Recording<'a> {
     pub(super) cmd: VkCommandBuffer,
     pub(super) draws: Vec<Lease<'a>>,
     pub(super) geometry: Option<frame_geometry::Address>,
-    pub(super) acquired: std::collections::HashSet<VkImage>,
 }
 
 /// The output is the first material attachment, before lighting/postprocessing.
@@ -89,6 +88,9 @@ pub(super) struct Recording<'a> {
 pub struct FrameReport {
     pub size: [u32; 2],
     pub commands: usize,
+    pub texture_bytes: u64,
+    pub texture_count: usize,
+    pub texture_regions: usize,
     pub geometry_pages: u64,
     pub copied_geometry: u64,
     pub rejected: Vec<(usize, String)>,
@@ -374,12 +376,12 @@ impl VkContext {
             .map(|r| r.as_ref().map_or(0, |(a, _)| a.bytes.len()))
             .collect();
         let geometry = frame_geometry::Geometry::upload(self, &mut draws, &sizes)?;
+        let textures = frame_textures::FrameTextures::upload(self, &heap, &mut draws)?;
         let mut display = FrameDisplay::new(self, visible, targets.size)?;
         let mut recording = Recording {
             cmd: Default::default(),
             draws: Vec::with_capacity(draws.len()),
             geometry: None,
-            acquired: Default::default(),
         };
         if !display.pump() {
             return Err(unsupported("closed Vulkan display"));
@@ -445,6 +447,9 @@ impl VkContext {
         let geometry_pages = geometry.resident;
         let copied_geometry = geometry.copied;
         drop(recording);
+        let (texture_bytes, texture_count, texture_regions) =
+            (textures.bytes, textures.count, textures.copies);
+        drop(textures);
         drop(geometry);
         drop(targets);
         drop(heap);
@@ -455,6 +460,9 @@ impl VkContext {
             }
         }
         Ok(FrameReport {
+            texture_bytes,
+            texture_count,
+            texture_regions,
             geometry_pages,
             copied_geometry,
             rejected,

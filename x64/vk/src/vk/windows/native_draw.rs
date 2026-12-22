@@ -4,6 +4,8 @@
 mod frame;
 #[path = "frame_geometry.rs"]
 mod frame_geometry;
+#[path = "frame_textures.rs"]
+mod frame_textures;
 pub use frame::FrameReport;
 #[path = "color_probe.rs"]
 mod color_probe;
@@ -18,7 +20,7 @@ mod draw_words;
 mod sample_mask;
 use super::{FixedState, LIVE_SLOTS, Linker};
 use crate::vk::interop::Dimension;
-fn sampled_dimension(image: &crate::vk::interop::NativeImage) -> u32 {
+fn sampled_dimension(image: &SampledImage) -> u32 {
     match image.dimension {
         Dimension::Line => SDIM_1D,
         Dimension::Plane if image.layers > 1 => SDIM_2D_ARRAY,
@@ -181,29 +183,72 @@ pub struct DrawViewport {
 /// may also read the base resource extent and view mip directly from its T#.
 #[derive(Clone)]
 pub struct SampledImage {
-    texture: std::sync::Arc<Snapshot>,
+    source: ImageSource,
+    shape: crate::vk::interop::Surface,
+    dimension: Dimension,
+    layers: u32,
     pub extent: [u32; 2],
     pub base_mip: u32,
+}
+#[derive(Clone)]
+enum ImageSource {
+    Shared(std::sync::Arc<Snapshot>),
+    Transfer(std::sync::Arc<crate::vk::interop::TextureUpload>),
+    // Private, never exported from the frame worker. FrameTextures owns
+    // the actual image and view until the final rendering fence.
+    Frame { image: VkImage, view: VkImageView },
 }
 struct Snapshot {
     source: crate::vk::interop::SceneTexture,
 }
-// SAFETY: an immutable snapshot exposes only the sampled view. No window,
-// ownership transition, or write is accessible through this wrapper.
-// Recording owns all references until its queue fence has completed.
+// SAFETY: a snapshot exposes only an immutable sampled view. Its owners
+// keep the view alive through the last submission.
 unsafe impl Sync for Snapshot {}
-impl std::ops::Deref for Snapshot {
-    type Target = crate::vk::interop::SceneTexture;
-    fn deref(&self) -> &Self::Target {
-        &self.source
-    }
-}
 impl SampledImage {
     pub fn new(source: crate::vk::interop::SceneTexture, extent: [u32; 2], base_mip: u32) -> Self {
         Self {
-            texture: std::sync::Arc::new(Snapshot { source }),
+            shape: source.shape(),
+            dimension: source.0.dimension,
+            layers: source.0.layers,
+            source: ImageSource::Shared(std::sync::Arc::new(Snapshot { source })),
             extent,
             base_mip,
+        }
+    }
+    pub fn staged(
+        upload: crate::vk::interop::TextureUpload,
+        extent: [u32; 2],
+        base_mip: u32,
+    ) -> Self {
+        Self {
+            shape: upload.shape,
+            dimension: upload.dimension,
+            layers: upload.layers,
+            source: ImageSource::Transfer(std::sync::Arc::new(upload)),
+            extent,
+            base_mip,
+        }
+    }
+    fn context(&self) -> Result<&VkContext, String> {
+        match &self.source {
+            ImageSource::Shared(s) => Ok(s.source.0.ctx),
+            ImageSource::Transfer(u) => Ok(u.storage.context()),
+            ImageSource::Frame { .. } => Err("already uploaded frame texture".into()),
+        }
+    }
+    fn shared(&self) -> Option<&crate::vk::interop::NativeImage> {
+        match &self.source {
+            ImageSource::Shared(s) => Some(&s.source.0),
+            _ => None,
+        }
+    }
+    fn binding(&self, ctx: &VkContext, frame: bool) -> Result<(VkImage, VkImageView), VkError> {
+        match &self.source {
+            ImageSource::Shared(s) if !frame && std::ptr::eq(s.source.0.ctx, ctx) => {
+                Ok((s.source.0.image, s.source.0.default_view))
+            }
+            ImageSource::Frame { image, view } if frame => Ok((*image, *view)),
+            _ => Err(unsupported("unbound frame texture or adapter mismatch")),
         }
     }
 }
@@ -596,14 +641,14 @@ impl Arena {
         }
         let mut image_words = Vec::new();
         for (index, tex) in d.textures.iter().enumerate() {
-            let shape = tex.texture.shape();
+            let shape = tex.shape;
             if tex.base_mip > 14
                 || tex.extent.map(|x| (x >> tex.base_mip).max(1)) != [shape.width, shape.height]
             {
                 return Err(unsupported("sampled mip extent"));
             }
             let mut words = encode_image_handle(
-                sampled_dimension(&tex.texture.0),
+                sampled_dimension(tex),
                 NUM_F32,
                 false,
                 false,
@@ -1381,10 +1426,7 @@ impl VkContext {
                 (SAMPLED_ARRAY, VK_IMAGE_VIEW_TYPE_2D_ARRAY),
             ] {
                 if binding == SAMPLED_3D
-                    && !d
-                        .textures
-                        .iter()
-                        .any(|t| sampled_dimension(&t.texture.0) == SDIM_3D)
+                    && !d.textures.iter().any(|t| sampled_dimension(t) == SDIM_3D)
                 {
                     continue;
                 }
@@ -1457,20 +1499,15 @@ impl VkContext {
             }
         }
         for (index, image) in d.textures.iter().enumerate() {
-            if !std::ptr::eq(self, image.texture.0.ctx) {
-                return Err(unsupported("texture adapter"));
-            }
+            let (sample_image, sample_view) = image.binding(self, in_frame)?;
             // A one-texel D3D shadow fallback is an R32_FLOAT SRV. Vulkan
             // depth comparisons require a depth aspect. Preserve its bits.
             let sampled = if mesh
                 && compare
-                && image.texture.0.dimension == Dimension::Plane
-                && image.texture.shape().dxgi_format == 41
+                && image.dimension == Dimension::Plane
+                && image.shape.dxgi_format == 41
             {
-                if image.texture.shape().width != 1
-                    || image.texture.shape().height != 1
-                    || image.texture.0.layers != 1
-                {
+                if image.shape.width != 1 || image.shape.height != 1 || image.layers != 1 {
                     return Err(unsupported("shadow view extent"));
                 }
                 let (dst, view) = res.attachment(
@@ -1483,15 +1520,15 @@ impl VkContext {
                     },
                     VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
                 )?;
-                depth_inputs.push((image.texture.0.image, dst));
+                depth_inputs.push((sample_image, dst));
                 view
             } else {
-                image.texture.0.default_view
+                sample_view
             };
             table::write_image(
                 self,
                 set,
-                sampled_binding(NUM_F32, sampled_dimension(&image.texture.0)),
+                sampled_binding(NUM_F32, sampled_dimension(image)),
                 1 + index as u32,
                 VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
                 0,
@@ -1739,7 +1776,7 @@ impl VkContext {
                 crate::vk::interop::Presenter::transfer_for(
                     self,
                     cmd,
-                    d.textures.iter().map(|t| &t.texture.0),
+                    d.textures.iter().filter_map(SampledImage::shared),
                     acquire,
                     false,
                 );
@@ -1888,21 +1925,6 @@ impl VkContext {
         if let Some(recording) = recording {
             if default_table || !variants.is_empty() {
                 return Err(unsupported("incomplete frame material"));
-            }
-            let mut fresh = d
-                .textures
-                .iter()
-                .map(|t| &t.texture.0)
-                .filter(|t| recording.acquired.insert(t.image))
-                .peekable();
-            if fresh.peek().is_some() {
-                crate::vk::interop::Presenter::transfer_for(
-                    self,
-                    recording.cmd,
-                    fresh,
-                    true,
-                    false,
-                );
             }
             inputs(recording.cmd, true);
             recording.draws.push(frame::Lease {
@@ -2438,13 +2460,7 @@ impl DirectDraw {
     /// Return true when the shader still needs fallback descriptors. A
     /// discovery draw can gather feedback, but must not join a real batch.
     pub fn material_needs_defaults(&self) -> Result<bool, String> {
-        let ctx = self
-            .textures
-            .first()
-            .ok_or("missing material")?
-            .texture
-            .0
-            .ctx;
+        let ctx = self.textures.first().ok_or("missing material")?.context()?;
         if self.mesh_depth.is_none() || self.pixel.is_empty() {
             return Err("expected mesh material".into());
         }
@@ -2461,11 +2477,7 @@ impl DirectDraw {
         self.check_bindings(&program)
     }
     fn check_bindings(&self, program: &crate::vk::world::DrawProgram) -> Result<bool, String> {
-        let has = |dim| {
-            self.textures
-                .iter()
-                .any(|t| sampled_dimension(&t.texture.0) == dim)
-        };
+        let has = |dim| self.textures.iter().any(|t| sampled_dimension(t) == dim);
         let image = has(SDIM_2D);
         let array = has(SDIM_2D_ARRAY);
         let sampler = !self.heaps.samplers.is_empty()
