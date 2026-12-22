@@ -10,7 +10,7 @@ use super::{
     compose::{Composer, Output, Plane, Space},
     ffi::*,
 };
-pub use mesh_buffer::{MAX_MESH_INPUTS, MeshBuffer, MeshPlanes};
+pub use mesh_buffer::{FramePage, MAX_MESH_INPUTS, MeshBuffer, MeshPlanes};
 use std::sync::Arc;
 use std::{
     ffi::c_void,

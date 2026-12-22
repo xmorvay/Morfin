@@ -12,6 +12,7 @@ const ALIGN: u64 = 256;
 // Do not increase the number of push constants or the VRAM budget.
 pub const MAX_MESH_INPUTS: usize = 64;
 
+#[derive(Clone)]
 struct Range {
     slot: usize,
     offset: u64,
@@ -93,7 +94,114 @@ fn member_ranges(
     (reused >= WINDOW).then_some(output)
 }
 
+// A page belongs to one immutable interval of one recording. The private
+// area grows from the front. Every window sees the same large geometry
+// above it, addressed relative to the shader's own arena base.
+const PAGE_HEAD: u64 = 48 * 1024 * 1024;
+const ARGUMENTS: u64 = 512 * 1024;
+pub struct FramePage {
+    seed: MeshBuffer,
+    cursor: u64,
+}
+
+fn carve(
+    seed: &[Range],
+    start: u64,
+    plan: &[(usize, u64, Option<usize>)],
+) -> Option<(Vec<Range>, u64)> {
+    if plan.is_empty() || plan.len() > MAX_MESH_INPUTS || start % ALIGN != 0 {
+        return None;
+    }
+    let mut cursor = start.checked_add(ARGUMENTS)?;
+    let mut ranges = Vec::<Range>::new();
+    let mut saved = 0;
+    for &(slot, len, source) in plan {
+        if len == 0
+            || len > LIMIT
+            || slot >= MAX_MESH_INPUTS
+            || ranges.iter().any(|v| v.slot == slot)
+        {
+            return None;
+        }
+        let offset = if let Some(parent) = source {
+            let r = seed
+                .iter()
+                .find(|r| r.slot == parent && u64::from(r.len) == len && r.offset >= PAGE_HEAD)?;
+            saved += len;
+            r.offset.checked_sub(start)?
+        } else {
+            let pos = cursor;
+            cursor = cursor.checked_add(len)?.checked_next_multiple_of(ALIGN)?;
+            pos.checked_sub(start)?
+        };
+        ranges.push(Range {
+            slot,
+            offset,
+            len: len as u32,
+        });
+    }
+    (cursor <= PAGE_HEAD && saved >= 1024 * 1024).then_some((ranges, cursor))
+}
+impl FramePage {
+    pub fn new(device: &ID3D12Device, sources: &[(usize, u64)]) -> Result<(Self, MeshBuffer)> {
+        let (mut ranges, size) = ranges_with_budget(sources, MeshBuffer::PROBE_BYTES)?;
+        for r in &mut ranges {
+            r.offset += PAGE_HEAD - PREFIX;
+        }
+        let mut seed = MeshBuffer::geometry(device, (ranges, size + PAGE_HEAD - PREFIX))?;
+        seed.page = Some(std::sync::Arc::new(std::sync::atomic::AtomicBool::new(
+            false,
+        )));
+        let first = MeshBuffer {
+            storage: seed.storage.clone(),
+            base: 0,
+            ranges: seed.ranges.clone(),
+            page: seed.page.clone(),
+        };
+        Ok((
+            Self {
+                seed,
+                cursor: ARGUMENTS,
+            },
+            first,
+        ))
+    }
+    pub fn next_draw(&mut self, plan: &[(usize, u64, Option<usize>)]) -> Option<MeshBuffer> {
+        let (ranges, next) = carve(&self.seed.ranges, self.cursor, plan)?;
+        let base = std::mem::replace(&mut self.cursor, next);
+        Some(MeshBuffer {
+            storage: self.seed.storage.clone(),
+            base,
+            ranges,
+            page: self.seed.page.clone(),
+        })
+    }
+    pub const HEAD: u64 = PAGE_HEAD;
+}
+
+#[test]
+fn frame_page_rebases_shared_ranges_without_private_aliases() {
+    let seed = [Range {
+        slot: 0,
+        offset: PAGE_HEAD,
+        len: 1048576,
+    }];
+    let plan = [(4, 1048576, Some(0)), (0, 511, None)];
+    let mut cursor = ARGUMENTS;
+    for _ in 0..64 {
+        let (views, next) = carve(&seed, cursor, &plan).unwrap();
+        assert_eq!(views[0].offset + cursor, PAGE_HEAD);
+        assert_eq!(views[1].offset, ARGUMENTS);
+        assert_eq!(next, cursor + ARGUMENTS + 512);
+        cursor = next;
+    }
+    assert!(carve(&seed, PAGE_HEAD - ARGUMENTS, &plan).is_none());
+    assert!(carve(&seed, 0, &[(1, 1048577, Some(0))]).is_none());
+    assert!(carve(&seed, 0, &[(4, 511, None), plan[0]]).is_none());
+}
+
 pub struct MeshBuffer {
+    page: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     storage: std::sync::Arc<Allocation>,
     base: u64,
     ranges: Vec<Range>,
@@ -285,6 +393,7 @@ impl MeshBuffer {
                 }
             }
             Ok(Self {
+                page: None,
                 storage: std::sync::Arc::new(this),
                 base: 0,
                 ranges,
@@ -298,17 +407,18 @@ impl MeshBuffer {
         member: usize,
         plan: &[(usize, u64, Option<usize>)],
     ) -> Option<Self> {
-        if self.base != 0 || self.ranges.is_empty() {
+        if self.page.is_some() || self.base != 0 || self.ranges.is_empty() {
             return None;
         }
         Some(Self {
+            page: None,
             storage: self.storage.clone(),
             base: member as u64 * WINDOW,
             ranges: member_ranges(&self.ranges, member, plan)?,
         })
     }
     pub(in crate::vk) fn standalone(&self) -> bool {
-        self.base == 0
+        self.base == 0 || self.page.is_some()
     }
     pub(in crate::vk) fn follows(&self, first: &Self, index: usize) -> bool {
         self.base == index as u64 * WINDOW && std::sync::Arc::ptr_eq(&self.storage, &first.storage)
@@ -316,7 +426,12 @@ impl MeshBuffer {
     pub fn destination(&self, slot: usize) -> Option<(u64, u32)> {
         let (at, len) = self.region(slot)?;
         // A follower cannot overwrite the shared read-only portion.
-        if self.base != 0 && (at < UPLOAD || at + u64::from(len) > WINDOW) {
+        if self.page.is_some() {
+            // A later draw can only populate its private, non-aliased ranges.
+            if self.base != 0 && (at < ARGUMENTS || self.base + at + u64::from(len) > PAGE_HEAD) {
+                return None;
+            }
+        } else if self.base != 0 && (at < UPLOAD || at + u64::from(len) > WINDOW) {
             return None;
         }
         Some((at + self.base, len))
@@ -334,7 +449,9 @@ impl MeshBuffer {
         self.ranges.iter().map(|r| u64::from(r.len)).sum()
     }
     pub(in crate::vk) fn limits(&self, ctx: &VkContext, n: usize) -> Option<(u64, u64)> {
-        let max = if self.base != 0 {
+        let max = if self.page.is_some() {
+            ARGUMENTS
+        } else if self.base != 0 {
             UPLOAD
         } else if std::sync::Arc::strong_count(&self.storage) > 1 {
             WINDOW
@@ -370,7 +487,11 @@ impl MeshBuffer {
         // SAFETY: producer has retired and returned to COMMON. This buffer
         // is never sent back to D3D12. Only the reserved prefix is overwritten.
         unsafe {
-            if self.base == 0 {
+            // A rejected first packet may never record commands. Acquire
+            // from the first accepted packet for each frame allocation.
+            if self.page.as_ref().map_or(self.base == 0, |a| {
+                !a.swap(true, std::sync::atomic::Ordering::Relaxed)
+            }) {
                 wait(VkBufferMemoryBarrier2 {
                     sType: VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2,
                     srcQueueFamilyIndex: EXTERNAL,
