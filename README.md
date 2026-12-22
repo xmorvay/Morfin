@@ -10,17 +10,13 @@
 
 ![Morfin launcher](ast/launcher.png)
 
-<a name="start"></a>
-
-## <img src="ast/head/start.svg" width="53" height="31" alt="Start">
+## Start
 
 Run `MorfinSetup.exe` once then open `Morfin.exe` and hit **Play**
 
 Bring your own copy of game build `1.0.2.1`
 
-<a name="usage"></a>
-
-## <img src="ast/head/usage.svg" width="62" height="31" alt="Usage">
+## Usage
 
 ```powershell
 .\Morfin.exe "D:\Games\Game"
@@ -41,16 +37,12 @@ colour_filter     = true
 key_binds         = "tr-q"
 ```
 
-<a name="shaders"></a>
-
-## <img src="ast/head/shaders.svg" width="82" height="31" alt="Shaders">
+## Shaders
 
 Xbox Series shaders ship as DXBC containers that carry GFX10 machine code<br>
 Morfin translates that code back into shaders your GPU can run
 
-<a name="unpack"></a>
-
-### <img src="ast/head/unpack.svg" width="61" height="24" alt="Unpack">
+### Unpack
 
 Open the container and pull out every native program
 
@@ -60,9 +52,7 @@ let dxil      = container.part(FourCC::DXIL)?.data;
 let programs  = native_programs(dxil)?;
 ```
 
-<a name="analyze"></a>
-
-### <img src="ast/head/analyze.svg" width="63" height="24" alt="Analyze">
+### Analyze
 
 Lift each program to IR then recover its flow, resources and I/O
 
@@ -79,9 +69,7 @@ let resources  = resource::track(
 let io         = io::raise(&program, p)?;
 ```
 
-<a name="emit"></a>
-
-### <img src="ast/head/emit.svg" width="38" height="24" alt="Emit">
+### Emit
 
 Write the host shader and let the validator have the last word
 
@@ -96,9 +84,7 @@ validator.validate(&mut shader.dxil)?;
 
 Snippets are trimmed, the full pass lives in [translate.rs](x64/host/apps/larp/src/translate.rs)
 
-<a name="build"></a>
-
-## <img src="ast/head/build.svg" width="54" height="31" alt="Build">
+## Build
 
 You need rustup, the MSVC build tools and a Windows SDK that has `dxc.exe`
 
@@ -109,10 +95,8 @@ cargo xtask build
 cargo xtask runtimes
 ```
 
-<a name="experimental"></a>
+## Experimental
 
-## <img src="ast/head/experimental.svg" width="133" height="31" alt="Experimental">
-
-> Vulkan is still in the oven so DirectX 12 stays the default
+> vulkan is still in the oven so directX 12 stays the default
 
 [License](LICENSE) &nbsp; &middot; &nbsp; [Third party notices](THIRD-PARTY.md) &nbsp; &middot; &nbsp; [Key bindings](config/KEYBINDS.txt)
