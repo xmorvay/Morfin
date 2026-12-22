@@ -186,6 +186,41 @@ impl VkContext {
                         };
                         assert_eq!(pixel, expected, "pixel {i}");
                     }
+                    // A nearer depth-only write hides the left half of a
+                    // subsequent colour draw, in either depth convention.
+                    let z = if reversed { 0.7 } else { 0.3 };
+                    let mut occluder = packet(vec![], [0, 0, 4, 7], z, 0, None);
+                    for a in &mut occluder.state.attachments {
+                        a.colorWriteMask = 0;
+                    }
+                    let surface = packet(vec![], [0, 0, 8, 7], 0.5, 0, None);
+                    let mut invalid = packet(vec![], [0, 0, 8, 7], 0.5, 0, None);
+                    invalid.mesh_depth.as_mut().unwrap().groups = 0;
+                    let check =
+                        self.frame_with(vec![occluder, invalid, surface], true, false, &programs)?;
+                    assert_eq!(check.commands, 2);
+                    assert_eq!(check.rejected.len(), 1);
+                    assert_eq!(check.rejected[0].0, 1);
+                    for (i, pixel) in check.rgba.unwrap().chunks_exact(4).enumerate() {
+                        let expected = if (4..8).contains(&(i % 16)) && i / 16 < 7 {
+                            [255, 0, 0, 255]
+                        } else {
+                            [0; 4]
+                        };
+                        assert_eq!(pixel, expected, "occlusion pixel {i}");
+                    }
+                    let imported = packet(before.clone(), [0, 0, 8, 7], 0.5, 0, None);
+                    assert!(
+                        self.frame_with(vec![imported], false, false, &programs)
+                            .is_err()
+                    );
+                    let mut other = packet(vec![], [0, 0, 8, 7], 0.5, 0, None);
+                    other.size = [8, 16];
+                    let first = packet(vec![], [0, 0, 8, 7], 0.5, 0, None);
+                    assert!(
+                        self.frame_with(vec![first, other], false, false, &programs)
+                            .is_err()
+                    );
                     for verify in [true, false] {
                         crate::vk::composition_test::check_shared_planes(
                             device,
