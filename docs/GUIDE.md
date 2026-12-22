@@ -52,6 +52,8 @@ For a sharper image, select **DLSS** under **Graphics** and raise the quality mo
 | Native (DLAA) | 1920 × 1080 | 1920 × 1080 |
 | Quality | 1712 × 960 | 2560 × 1440 |
 
+The [Fine detail profile](../config/dlss-detail.ini) uses DLSS at 88.5% of the output size, aligned to 16-pixel tiles. At 1080p, this renders 33% more pixels than Ultra Quality. The profile also selects high texture quality and medium texture streaming. For steadier frame times, try **Ultra Quality** first if Fine detail runs below your target.
+
 Native mode is experimental on Series S. Compare modes on the same stretch of road with frame generation off. Check thin branches and roof tiles, then watch frame times as you turn the camera. With frame generation on, the F9 overlay shows the output rate above the render rate, and the low FPS readings use rendered frames.
 
 The [DLSS Quality profile](../config/dlss-quality.ini) raises texture distances for buildings and distant models by 50% over the Series S defaults. It uses medium detail for trees, distant stand ins and transparent shadows, with high global illumination. Motion blur, depth of field and heat haze are off. With the game closed, copy the entries you want into `%LOCALAPPDATA%\Morfin\Windows\data\7952987A\settings.ini`.

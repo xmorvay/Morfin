@@ -317,7 +317,16 @@ mod tests {
 
     #[test]
     fn bundled_quality_profile_uses_supported_ini_values() {
-        let doc = file::File::parse(include_str!("../../../config/dlss-quality.ini"));
+        check_profile(include_str!("../../../config/dlss-quality.ini"));
+    }
+
+    #[test]
+    fn bundled_detail_profile_uses_supported_ini_values() {
+        check_profile(include_str!("../../../config/dlss-detail.ini"));
+    }
+
+    fn check_profile(text: &str) {
+        let doc = file::File::parse(text);
         assert!(doc.strays().next().is_none());
         let mut keys = std::collections::HashSet::new();
         for entry in doc.entries() {
