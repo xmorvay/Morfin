@@ -401,6 +401,7 @@ pub fn verify() -> Result<String, String> {
         // 1x1 mip, including BC block tails. No title assets or window required.
         for (id, vk) in [
             (29, super::ffi::VK_FORMAT_R8G8B8A8_SRGB),
+            (65, super::ffi::VK_FORMAT_R8_UNORM),
             (83, super::ffi::VK_FORMAT_BC5_UNORM_BLOCK),
             (99, super::ffi::VK_FORMAT_BC7_SRGB_BLOCK),
         ] {
@@ -415,7 +416,7 @@ pub fn verify() -> Result<String, String> {
                 || desc.Format.0 != id as i32
                 || image.0.format_info.vk_format != vk
                 || image.0.default_view == 0
-                || image.0.format_info.is_srgb != (id != 83)
+                || image.0.format_info.is_srgb != matches!(id, 29 | 99)
             {
                 return Err(format!("mip chain import failed for DXGI {id}"));
             }
@@ -424,7 +425,7 @@ pub fn verify() -> Result<String, String> {
             }
         }
         report.push_str(
-            "\nMaterial views imported: RGBA8 sRGB, BC5 and BC7 sRGB, 9 mip levels each\n",
+            "\nMaterial views imported: RGBA8 sRGB, A8, BC5 and BC7 sRGB, 9 mip levels each\n",
         );
         let strip = Surface {
             width: 256,

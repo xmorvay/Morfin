@@ -210,6 +210,34 @@ pub fn shared_volume_supported(desc: Surface, depth: u32) -> bool {
             2 | 10 | 16 | 24 | 26 | 28 | 29 | 34 | 35 | 41 | 49 | 54 | 56 | 61
         )
 }
+// Match textures::view_mapping for sampled A8_UNORM. The shared D3D12
+// resource retains its native byte layout for CopyTextureRegion. Vulkan
+// reads that byte as R8, exposing (0, 0, 0, R) to the pixel shader.
+fn sampled_mapping(dxgi: u32) -> VkComponentMapping {
+    if dxgi == 65 {
+        VkComponentMapping {
+            r: VK_COMPONENT_SWIZZLE_ZERO,
+            g: VK_COMPONENT_SWIZZLE_ZERO,
+            b: VK_COMPONENT_SWIZZLE_ZERO,
+            a: VK_COMPONENT_SWIZZLE_R,
+        }
+    } else {
+        VkComponentMapping {
+            r: 0,
+            g: 0,
+            b: 0,
+            a: 0,
+        }
+    }
+}
+#[cfg(test)]
+#[test]
+fn alpha_only_views_do_not_change_red_or_rgba_textures() {
+    for (dxgi, expected) in [(65, [1, 1, 1, 3]), (61, [0; 4]), (28, [0; 4])] {
+        let v = sampled_mapping(dxgi);
+        assert_eq!([v.r, v.g, v.b, v.a], expected);
+    }
+}
 impl NativeImage {
     fn new(
         ctx: &'static VkContext,
@@ -256,6 +284,9 @@ impl NativeImage {
         }
         let format =
             match desc.dxgi_format {
+                65 if !output && !render && dimension == Dimension::Plane && layers == 1 => {
+                    VK_FORMAT_R8_UNORM
+                }
                 29 | 56 | 71 | 72 | 74 | 75 | 77 | 78 | 80 | 81 | 83 | 84 | 91 | 95 | 96 | 98
                 | 99 if !output && !render => super::formats::dxgi_to_vk_format(desc.dxgi_format)
                     .ok_or("unsupported material format")?,
@@ -425,6 +456,7 @@ impl NativeImage {
                     VK_IMAGE_VIEW_TYPE_2D
                 },
                 format,
+                components: sampled_mapping(desc.dxgi_format),
                 subresourceRange: range(levels, layers),
                 ..std::mem::zeroed()
             };
@@ -953,7 +985,9 @@ impl Presenter {
         packet: super::world_pipeline::DirectDraw,
         reference: &[u8],
     ) -> std::result::Result<super::world_pipeline::DrawReport, String> {
-        self.ctx.draw_profile(packet, None, Some(reference)).map_err(|e| e.to_string())
+        self.ctx
+            .draw_profile(packet, None, Some(reference))
+            .map_err(|e| e.to_string())
     }
 
     pub fn release_scene(&mut self) {
