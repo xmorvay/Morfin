@@ -69,6 +69,12 @@ fn charge(used: &AtomicU64, bytes: u64, limit: u64) -> bool {
     .is_ok()
 }
 pub(super) fn reserve(bytes: u64) -> bool {
+    reserve_for(bytes, false)
+}
+fn geometry_limit(limit: u64) -> u64 {
+    limit - (limit / 16).min(96 << 20)
+}
+fn reserve_for(bytes: u64, image: bool) -> bool {
     static CAP: OnceLock<u64> = OnceLock::new();
     let limit = *CAP.get_or_init(|| {
         std::env::var("MORFIN_VK_FRAME_MIB")
@@ -78,7 +84,10 @@ pub(super) fn reserve(bytes: u64) -> bool {
             .clamp(64, 2048)
             << 20
     });
-    let ok = charge(&CHARGED, bytes, limit);
+    // Leave a tail for late texture mips on pages already in flight.
+    // A failed geometry allocation must not also starve unrelated SRVs.
+    let ceiling = if image { limit } else { geometry_limit(limit) };
+    let ok = charge(&CHARGED, bytes, ceiling);
     if !ok {
         EXHAUSTED.fetch_add(1, Relaxed);
     }
@@ -442,7 +451,7 @@ struct CachedView {
 static REFUSED: AtomicU64 = AtomicU64::new(0);
 static LOCAL_HITS: AtomicU64 = AtomicU64::new(0);
 pub(super) fn reserve_image(size: u64) -> bool {
-    if reserve(size) {
+    if reserve_for(size, true) {
         return true;
     }
     REFUSED.fetch_add(1, Relaxed);
@@ -776,4 +785,11 @@ fn morfin_frame_budget_rejects_overflow_and_preserves_remaining_bytes() {
     assert!(!charge(&used, 7, 8));
     assert!(charge(&used, 6, 8));
     assert_eq!(used.load(Relaxed), 8);
+    for mib in [64u64, 1024, 1792, 2048] {
+        let cap = mib << 20;
+        let used = AtomicU64::new(geometry_limit(cap));
+        assert!(!charge(&used, 65536, geometry_limit(cap)));
+        assert!(charge(&used, 65536, cap));
+        assert!(!charge(&used, cap, cap));
+    }
 }

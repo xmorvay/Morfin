@@ -100,8 +100,11 @@ fn member_ranges(
 // A page belongs to one immutable interval of one recording. The private
 // area grows from the front. Every window sees the same large geometry
 // above it, addressed relative to the shader's own arena base.
-const PAGE_HEAD: u64 = 48 * 1024 * 1024;
-const ARGUMENTS: u64 = 512 * 1024;
+// A new epoch always allocates a physical D3D staging buffer, even if
+// it contains only one mesh. Keep that cost bounded. Full pages roll
+// over in next_draw and still share their sparse geometry generations.
+const PAGE_HEAD: u64 = 20 * 1024 * 1024;
+const ARGUMENTS: u64 = 256 * 1024;
 /// One shader-visible view of a changing heap. Every tile names the
 /// generation of bytes that was current when the producer ran.
 pub struct FrameFeed {

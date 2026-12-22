@@ -370,7 +370,20 @@ impl VkContext {
         let mut draws = draws;
         // Resolve shader-relative offsets while the host ranges are pinned.
         // Only the packed parameters and SPIR-V survive into recording.
-        let prepared: Vec<_> = draws.iter().map(&prepare).collect();
+        let prepared: Vec<_> = draws
+            .iter()
+            .map(|draw| {
+                let (arena, program) = prepare(draw)?;
+                // Validate the private window before the sparse upload. A large
+                // table must not invalidate unrelated packets in the same pass.
+                if let Some(source) = draw.mesh_depth.as_ref().and_then(|m| m.resident.as_ref())
+                    && source.limits(self, arena.bytes.len()).is_none()
+                {
+                    return Err(unsupported("frame argument range"));
+                }
+                Ok((arena, program))
+            })
+            .collect();
         let sizes: Vec<_> = prepared
             .iter()
             .map(|r| r.as_ref().map_or(0, |(a, _)| a.bytes.len()))
