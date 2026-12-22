@@ -6,7 +6,7 @@
 
 <p align="center"><em>x64 recompilation</em> &nbsp; ~ &nbsp; vulkan and directX</p>
 
-<p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64-r6.zip">Download</a> &nbsp; &middot; &nbsp; <a href="#usage">Usage</a> &nbsp; &middot; &nbsp; <a href="#shaders">Shaders</a> &nbsp; &middot; &nbsp; <a href="#build">Build</a> &nbsp; &middot; &nbsp; <a href="docs/GUIDE.md">Guide</a></p>
+<p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64-r6.zip">Download</a> &nbsp; &middot; &nbsp; <a href="#usage">Usage</a> &nbsp; &middot; &nbsp; <a href="#shaders">Shaders</a> &nbsp; &middot; &nbsp; <a href="#from-source">From Source</a> &nbsp; &middot; &nbsp; <a href="docs/GUIDE.md">Guide</a></p>
 
 ![Morfin launcher](ast/launcher.png)
 
@@ -79,7 +79,7 @@ validator.validate(&mut shader.dxil)?;
 
 Snippets are trimmed, the full pass lives in [translate.rs](x64/host/apps/larp/src/translate.rs)
 
-## Build
+## From Source
 
 You need rustup, the MSVC build tools and a Windows SDK that has `dxc.exe`
 
