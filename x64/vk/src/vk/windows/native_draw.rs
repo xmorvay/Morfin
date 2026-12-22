@@ -1,5 +1,8 @@
 //! Execute a title draw into a private attachment. No command is redirected
 //! until the result has been compared with the same host draw.
+#[path = "frame.rs"]
+mod frame;
+pub use frame::FrameReport;
 #[path = "color_probe.rs"]
 mod color_probe;
 #[path = "material_heap.rs"]
@@ -713,7 +716,23 @@ struct Resources<'a> {
     staging: Option<VkBufferAlloc>,
     feedback: Option<VkBufferAlloc>,
 }
-impl Resources<'_> {
+impl<'a> Resources<'a> {
+    fn new(ctx: &'a VkContext, heap: &'a DeviceTextureHeap<'a>) -> Self {
+        Self {
+            ctx,
+            heap,
+            targets: Vec::new(),
+            views: Vec::new(),
+            pool: 0,
+            pipe: 0,
+            cached: false,
+            experiments: Vec::new(),
+            samplers: Vec::new(),
+            staging: None,
+            feedback: None,
+        }
+    }
+
     fn bind_sampler(
         &mut self,
         set: VkDescriptorSet,
@@ -1043,22 +1062,27 @@ impl VkContext {
                 return Err(unsupported("incomplete mesh batch feedback"));
             }
         }
-        self.draw_prepared(d, shared, reference, heap, |d| {
-            let mesh = d.mesh_depth.is_some();
-            let arena = Arena::new(d)?;
-            let program = self
-                .translate_draw_profile(
-                    mesh,
-                    &d.vertex,
-                    (!d.pixel.is_empty()).then_some(d.pixel.as_slice()),
-                    &d.layout,
-                    3,
-                    false,
-                    mesh && !d.textures.is_empty(),
-                )
-                .map_err(VkError::InvalidArgument)?;
-            Ok((arena, program))
-        })
+        self.draw_prepared(d, shared, reference, heap, |d| self.prepare_draw(d))
+    }
+
+    fn prepare_draw(
+        &self,
+        d: &DirectDraw,
+    ) -> Result<(Arena, crate::vk::world::DrawProgram), VkError> {
+        let mesh = d.mesh_depth.is_some();
+        let arena = Arena::new(d)?;
+        let program = self
+            .translate_draw_profile(
+                mesh,
+                &d.vertex,
+                (!d.pixel.is_empty()).then_some(d.pixel.as_slice()),
+                &d.layout,
+                3,
+                false,
+                mesh && !d.textures.is_empty(),
+            )
+            .map_err(VkError::InvalidArgument)?;
+        Ok((arena, program))
     }
 
     fn draw_prepared(
@@ -1106,19 +1130,20 @@ impl VkContext {
                 return Err(unsupported("incompatible mesh batch attachments"));
             }
         }
-        self.sequence(d, rest, shared, reference, heap, &prepare, &|_, _| {})
+        self.sequence(d, rest, shared, reference, heap, None, &prepare, &|_, _| {})
     }
 
     // Prepare back-to-front so each later draw's descriptors and private
     // arena stay alive on the stack through the one synchronous submission.
     // Recording is forward: all inputs, one rendering scope, all releases.
-    fn sequence(
-        &self,
+    fn sequence<'a>(
+        &'a self,
         leader: DirectDraw,
         mut rest: Vec<DirectDraw>,
         shared: Option<&crate::vk::interop::NativeImage>,
         reference: Option<&[u8]>,
-        heap: &DeviceTextureHeap<'_>,
+        heap: &'a DeviceTextureHeap<'a>,
+        recording: Option<&mut frame::Recording<'a>>,
         prepare: &dyn Fn(&DirectDraw) -> Result<(Arena, crate::vk::world::DrawProgram), VkError>,
         later: &dyn Fn(VkCommandBuffer, Step),
     ) -> Result<DrawReport, VkError> {
@@ -1128,6 +1153,7 @@ impl VkContext {
             None => (leader, None),
         };
         let follower = head.is_some();
+        let in_frame = recording.is_some();
         let [width, height] = d.size;
         let v = d.viewport;
         let mesh = d.mesh_depth.is_some();
@@ -1138,7 +1164,7 @@ impl VkContext {
             .map_or(&[][..], |m| m.colors.as_slice());
         let pixels = u64::from(width) * u64::from(height);
         let planes = d.mesh_depth.as_ref().and_then(|m| m.planes.as_ref());
-        let skip_readback = follower || planes.is_some_and(|p| !p.verify());
+        let skip_readback = in_frame || follower || planes.is_some_and(|p| !p.verify());
         let dispatch = if let Some(depth) = &d.mesh_depth {
             if !self.mesh
                 || shared.is_some()
@@ -1164,7 +1190,7 @@ impl VkContext {
                             || !depth.previous.is_empty()
                             || reference.is_some()
                     }
-                    None if follower => false,
+                    None if follower || in_frame => false,
                     None => {
                         pixels.checked_mul(if gbuffer {
                             5 + 4 * color_formats.len() as u64
@@ -1263,19 +1289,7 @@ impl VkContext {
                 VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT,
             )
         };
-        let mut res = Resources {
-            ctx: self,
-            heap,
-            targets: Vec::new(),
-            views: Vec::new(),
-            pool: 0,
-            pipe: 0,
-            cached: false,
-            experiments: Vec::new(),
-            samplers: Vec::new(),
-            staging: None,
-            feedback: None,
-        };
+        let mut res = Resources::new(self, heap);
         // Check the original module above before adding any instrumentation.
         // A separate allocation is accessible only to this isolated submission.
         if d.heaps.feedback {
@@ -1511,7 +1525,7 @@ impl VkContext {
         let colors = [d.format];
         let compile_start = std::time::Instant::now();
         let cache_hit;
-        if planes.is_some() || follower {
+        if planes.is_some() || follower || in_frame {
             (res.pipe, res.cached, cache_hit) = self.mesh_pipelines.resolve(
                 &link,
                 &program,
@@ -1542,7 +1556,7 @@ impl VkContext {
         if shared.is_some() && initial.is_some() {
             return Err(unsupported("two targets"));
         }
-        let (image, view) = if follower {
+        let (image, view) = if follower || in_frame {
             (0, 0)
         } else if let Some(output) = shared.or(initial) {
             if !std::ptr::eq(self, output.ctx)
@@ -1566,7 +1580,7 @@ impl VkContext {
             access: writes | reads,
         }];
         for (i, &dxgi) in color_formats.iter().enumerate() {
-            if follower {
+            if follower || in_frame {
                 break;
             }
             let fmt = formats::rtv_vk_format_for(dxgi, link.formats)
@@ -1642,6 +1656,7 @@ impl VkContext {
             if let Some(depth) = &d.mesh_depth
                 && planes.is_none()
                 && !follower
+                && !in_frame
             {
                 std::ptr::copy_nonoverlapping(
                     depth.previous.as_ptr(),
@@ -1820,37 +1835,39 @@ impl VkContext {
                 }
             }
         };
-        let draw = |cmd, pipeline, previous: Option<(VkPipeline, &[u32; 64])>| unsafe {
-            if previous.is_none_or(|(last, _)| last != pipeline) {
-                (dev.cmd_bind_pipeline)(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
-            }
-            table::bind(self, set, cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, link.layout);
-            (dev.cmd_set_viewport)(cmd, 0, 1, &viewport);
-            (dev.cmd_set_scissor)(cmd, 0, 1, &scissor);
-            // Every participating Linker uses the same 256-byte range for
-            // all stages. The first draw of each command buffer initializes
-            // it, even on a pipeline cache hit. No state crosses a submit.
-            let span = match previous {
-                None => Some((0, 63)),
-                Some((_, words)) => draw_words::push_diff_range(words, 256, &arena.push, 256),
-            };
-            if let Some((first, last)) = span {
-                (dev.cmd_push_constants)(
-                    cmd,
-                    link.layout,
-                    VK_SHADER_STAGE_ALL,
-                    first * 4,
-                    (last - first + 1) * 4,
-                    arena.push[first as usize..].as_ptr().cast(),
-                );
-            }
-            if let Some((dispatch, groups)) = dispatch {
-                let [x, y, z] = draw_words::console_mesh_groups(groups, 1, 1);
-                dispatch(cmd, x, y, z);
-            } else {
-                (dev.cmd_draw)(cmd, d.vertices, d.instances, d.first, d.first_instance);
-            }
+        let command = frame::Command {
+            layout: link.layout,
+            set,
+            viewport,
+            scissor,
+            push: arena.push,
+            dispatch,
+            vertex: [d.vertices, d.instances, d.first, d.first_instance],
         };
+        if let Some(recording) = recording {
+            if default_table || !variants.is_empty() {
+                return Err(unsupported("incomplete frame material"));
+            }
+            inputs(recording.cmd, true);
+            recording.draws.push(frame::Lease {
+                command,
+                res,
+                _layout: link,
+                _geometry: d.mesh_depth,
+                textures: d.textures,
+                heaps: d.heaps,
+            });
+            return Ok(DrawReport {
+                trials: vec![],
+                access: None,
+                default_table: false,
+                pixels: vec![],
+                changed: 0,
+                distinct: false,
+                bytes: arena.bytes.len(),
+            });
+        }
+
         if planes.is_some() || follower {
             // Per-packet CPU spans stop before recursion. The inner draw's
             // queue wait must not be charged against every following member.
@@ -1875,12 +1892,13 @@ impl VkContext {
                 shared,
                 reference,
                 heap,
+                None,
                 prepare,
                 &|cmd, step| {
                     match step {
                         Step::Inputs => inputs(cmd, true),
                         Step::Draw(last, words) => {
-                            draw(cmd, res.pipe, Some((last, words)));
+                            command.record(self, cmd, res.pipe, Some((last, words)));
                             return later(cmd, Step::Draw(res.pipe, &arena.push));
                         }
                         Step::Release => textures(cmd, false),
@@ -1978,7 +1996,7 @@ impl VkContext {
                 ..zeroed()
             };
             (dev.cmd_begin_rendering)(cmd, &rendering);
-            draw(cmd, pipeline, None);
+            command.record(self, cmd, pipeline, None);
             later(cmd, Step::Draw(pipeline, &arena.push));
             (dev.cmd_end_rendering)(cmd);
             if last {

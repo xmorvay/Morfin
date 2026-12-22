@@ -1,0 +1,423 @@
+//! One ordered Vulkan geometry pass. Inputs may come from a title capture,
+//! but never include a pre-rendered color, depth, or stencil plane.
+use super::*;
+use crate::vk::win_surface::FrameDisplay;
+
+type Dispatch = unsafe extern "system" fn(VkCommandBuffer, u32, u32, u32);
+pub(super) struct Command {
+    pub(super) layout: VkPipelineLayout,
+    pub(super) set: VkDescriptorSet,
+    pub(super) viewport: VkViewport,
+    pub(super) scissor: VkRect2D,
+    pub(super) push: [u32; 64],
+    pub(super) dispatch: Option<(Dispatch, u32)>,
+    pub(super) vertex: [u32; 4],
+}
+impl Command {
+    pub(super) fn record(
+        &self,
+        ctx: &VkContext,
+        cmd: VkCommandBuffer,
+        pipeline: VkPipeline,
+        previous: Option<(VkPipeline, &[u32; 64])>,
+    ) {
+        let dev = &ctx.dev;
+        // SAFETY: the caller keeps the layout, descriptor pool, resources and
+        // pipeline alive through the submission fence.
+        unsafe {
+            if previous.is_none_or(|(last, _)| last != pipeline) {
+                (dev.cmd_bind_pipeline)(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+            }
+            table::bind(
+                ctx,
+                self.set,
+                cmd,
+                VK_PIPELINE_BIND_POINT_GRAPHICS,
+                self.layout,
+            );
+            (dev.cmd_set_viewport)(cmd, 0, 1, &self.viewport);
+            (dev.cmd_set_scissor)(cmd, 0, 1, &self.scissor);
+            // Every participating Linker uses the same 256-byte range for
+            // all stages. The first draw of each command buffer initializes
+            // it, even on a pipeline cache hit. No state crosses a submit.
+            let span = match previous {
+                None => Some((0, 63)),
+                Some((_, words)) => draw_words::push_diff_range(words, 256, &self.push, 256),
+            };
+            if let Some((first, last)) = span {
+                (dev.cmd_push_constants)(
+                    cmd,
+                    self.layout,
+                    VK_SHADER_STAGE_ALL,
+                    first * 4,
+                    (last - first + 1) * 4,
+                    self.push[first as usize..].as_ptr().cast(),
+                );
+            }
+            if let Some((dispatch, groups)) = self.dispatch {
+                let [x, y, z] = draw_words::console_mesh_groups(groups, 1, 1);
+                dispatch(cmd, x, y, z);
+            } else {
+                (dev.cmd_draw)(
+                    cmd,
+                    self.vertex[0],
+                    self.vertex[1],
+                    self.vertex[2],
+                    self.vertex[3],
+                );
+            }
+        }
+    }
+}
+pub(super) struct Lease<'a> {
+    pub(super) command: Command,
+    pub(super) res: Resources<'a>,
+    pub(super) _layout: Linker<'a>,
+    pub(super) _geometry: Option<MeshDepth>,
+    pub(super) textures: Vec<SampledImage>,
+    pub(super) heaps: MaterialHeaps,
+}
+pub(super) struct Recording<'a> {
+    pub(super) cmd: VkCommandBuffer,
+    pub(super) draws: Vec<Lease<'a>>,
+}
+
+/// The output is the first material attachment, before lighting/postprocessing.
+/// A diagnostic copy is optional and never used as the presentation source.
+pub struct FrameReport {
+    pub size: [u32; 2],
+    pub commands: usize,
+    pub missing_views: usize,
+    pub bad_samplers: usize,
+    pub rgba: Option<Vec<u8>>,
+}
+
+struct Targets<'a> {
+    storage: Resources<'a>,
+    size: [u32; 2],
+    depth: (VkImage, VkImageView),
+    colors: Vec<(VkImage, VkImageView)>,
+    clear: f32,
+}
+fn validate(draws: &[DirectDraw]) -> Result<([u32; 2], f32), VkError> {
+    let first = draws
+        .first()
+        .ok_or_else(|| unsupported("empty Vulkan frame"))?;
+    let [w, h] = first.size;
+    let depth = first
+        .mesh_depth
+        .as_ref()
+        .ok_or_else(|| unsupported("missing frame depth"))?;
+    if w == 0
+        || h == 0
+        || w > 4096
+        || h > 4096
+        || w * h > 2097152
+        || !matches!(depth.colors.as_slice(), [29, 28, 28, 28, 28 | 34, 28])
+    {
+        return Err(unsupported("frame G-buffer shape"));
+    }
+    let mut clear = None;
+    for d in draws {
+        let Some(m) = &d.mesh_depth else {
+            return Err(unsupported("frame requires mesh programs"));
+        };
+        if d.size != first.size
+            || d.format != 20
+            || m.colors != depth.colors
+            || !m.previous.is_empty()
+            || m.planes.is_some()
+            || !m.following.is_empty()
+            || d.initial.is_some()
+            || m.resident.as_ref().is_some_and(|r| !r.standalone())
+        {
+            return Err(unsupported("mixed targets or imported frame contents"));
+        }
+        let value = match d.state.compare {
+            1 | 3 => Some(1.0),
+            4 | 6 => Some(0.0),
+            2 | 7 => None,
+            _ => return Err(unsupported("frame depth comparison")),
+        };
+        if let Some(v) = value {
+            if clear.replace(v).is_some_and(|c| c != v) {
+                return Err(unsupported("mixed depth directions"));
+            }
+        }
+    }
+    Ok((
+        first.size,
+        clear.ok_or_else(|| unsupported("frame needs a depth-producing pass"))?,
+    ))
+}
+impl<'a> Targets<'a> {
+    fn new(
+        ctx: &'a VkContext,
+        heap: &'a DeviceTextureHeap<'a>,
+        draws: &[DirectDraw],
+        read: bool,
+    ) -> Result<Self, VkError> {
+        let (size, clear) = validate(draws)?;
+        let [width, height] = size;
+        let extent = VkExtent3D {
+            width,
+            height,
+            depth: 1,
+        };
+        let mut storage = Resources::new(ctx, heap);
+        let depth = storage.attachment(
+            VK_FORMAT_D32_SFLOAT_S8_UINT,
+            VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT,
+            extent,
+            VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+        )?;
+        let mut colors = Vec::new();
+        let support = formats::FormatSupport::probe(&ctx.inst.fns, ctx.physical, true);
+        for &fmt in &draws[0].mesh_depth.as_ref().unwrap().colors {
+            let format = formats::rtv_vk_format_for(fmt, support)
+                .ok_or_else(|| unsupported("frame target format"))?;
+            colors.push(storage.attachment(
+                format,
+                VK_IMAGE_ASPECT_COLOR_BIT,
+                extent,
+                VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+            )?);
+        }
+        if read {
+            storage.staging = Some(ctx.shared_buffer_preferring(
+                u64::from(width) * u64::from(height) * 4,
+                VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                false,
+                VK_MEMORY_PROPERTY_HOST_CACHED_BIT,
+            )?);
+            if storage.staging.as_ref().unwrap().mapped.is_null() {
+                return Err(unsupported("frame readback"));
+            }
+        }
+        Ok(Self {
+            storage,
+            size,
+            depth,
+            colors,
+            clear,
+        })
+    }
+
+    fn encode(&self, recording: &Recording<'_>) -> Result<(VkImage, [u32; 2]), VkError> {
+        let ctx = self.storage.ctx;
+        let cmd = recording.cmd;
+        let [width, height] = self.size;
+        let attachment = |(image, view), depth: bool| {
+            let (aspect, layout, stages, access) = if depth {
+                (
+                    VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT,
+                    VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+                    VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                    VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT
+                        | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT,
+                )
+            } else {
+                (
+                    VK_IMAGE_ASPECT_COLOR_BIT,
+                    VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                    VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                    VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                )
+            };
+            // SAFETY: all attachment ranges are fresh. No host plane enters this pass.
+            unsafe {
+                cmd_transition_image(
+                    ctx,
+                    cmd,
+                    image,
+                    aspect,
+                    VK_IMAGE_LAYOUT_UNDEFINED,
+                    layout,
+                    0,
+                    0,
+                    stages,
+                    access,
+                );
+                VkRenderingAttachmentInfo {
+                    sType: VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+                    imageView: view,
+                    imageLayout: layout,
+                    loadOp: VK_ATTACHMENT_LOAD_OP_CLEAR,
+                    storeOp: VK_ATTACHMENT_STORE_OP_STORE,
+                    clearValue: VkClearValue {
+                        color: if depth {
+                            [self.clear, 0., 0., 0.]
+                        } else {
+                            [0.; 4]
+                        },
+                    },
+                    ..zeroed()
+                }
+            }
+        };
+        let colors: Vec<_> = self.colors.iter().map(|&c| attachment(c, false)).collect();
+        let depth = attachment(self.depth, true);
+        let info = VkRenderingInfo {
+            sType: VK_STRUCTURE_TYPE_RENDERING_INFO,
+            renderArea: VkRect2D {
+                offset: VkOffset2D { x: 0, y: 0 },
+                extent: VkExtent2D { width, height },
+            },
+            layerCount: 1,
+            colorAttachmentCount: colors.len() as u32,
+            pColorAttachments: colors.as_ptr(),
+            pDepthAttachment: &depth,
+            pStencilAttachment: &depth,
+            ..unsafe { zeroed() }
+        };
+        // SAFETY: attachments and leases are owned outside submit_one_shot.
+        // They are released only after the single submission fence has retired.
+        unsafe {
+            (ctx.dev.cmd_begin_rendering)(cmd, &info);
+            let mut previous = None;
+            for lease in &recording.draws {
+                lease.command.record(ctx, cmd, lease.res.pipe, previous);
+                previous = Some((lease.res.pipe, &lease.command.push));
+            }
+            (ctx.dev.cmd_end_rendering)(cmd);
+            for lease in &recording.draws {
+                if !lease.textures.is_empty() {
+                    crate::vk::interop::Presenter::transfer_for(
+                        ctx,
+                        cmd,
+                        lease.textures.iter().map(|t| &t.texture.0),
+                        false,
+                        false,
+                    );
+                }
+            }
+            let image = self.colors[0].0;
+            cmd_transition_image(
+                ctx,
+                cmd,
+                image,
+                VK_IMAGE_ASPECT_COLOR_BIT,
+                VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
+                VK_ACCESS_2_TRANSFER_READ_BIT,
+            );
+            if let Some(out) = &self.storage.staging {
+                let region = VkBufferImageCopy2 {
+                    sType: VK_STRUCTURE_TYPE_BUFFER_IMAGE_COPY_2,
+                    imageSubresource: VkImageSubresourceLayers {
+                        aspectMask: VK_IMAGE_ASPECT_COLOR_BIT,
+                        mipLevel: 0,
+                        baseArrayLayer: 0,
+                        layerCount: 1,
+                    },
+                    imageExtent: VkExtent3D {
+                        width,
+                        height,
+                        depth: 1,
+                    },
+                    ..zeroed()
+                };
+                let copy = VkCopyImageToBufferInfo2 {
+                    sType: VK_STRUCTURE_TYPE_COPY_IMAGE_TO_BUFFER_INFO_2,
+                    srcImage: image,
+                    srcImageLayout: VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                    dstBuffer: out.buffer,
+                    regionCount: 1,
+                    pRegions: &region,
+                    ..zeroed()
+                };
+                (ctx.dev.cmd_copy_image_to_buffer2)(cmd, &copy);
+            }
+            let barrier = VkMemoryBarrier2 {
+                sType: VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
+                srcStageMask: VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                srcAccessMask: VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_SHADER_WRITE_BIT,
+                dstStageMask: VK_PIPELINE_STAGE_2_HOST_BIT,
+                dstAccessMask: VK_ACCESS_2_HOST_READ_BIT,
+                ..zeroed()
+            };
+            let dep = VkDependencyInfo {
+                sType: VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+                memoryBarrierCount: 1,
+                pMemoryBarriers: &barrier,
+                ..zeroed()
+            };
+            (ctx.dev.cmd_pipeline_barrier2)(cmd, &dep);
+            Ok((image, self.size))
+        }
+    }
+}
+impl VkContext {
+    pub(in crate::vk) fn frame_geometry(
+        &self,
+        draws: Vec<DirectDraw>,
+        read: bool,
+        visible: bool,
+    ) -> Result<FrameReport, VkError> {
+        self.frame_with(draws, read, visible, |d| self.prepare_draw(d))
+    }
+    pub(super) fn frame_with(
+        &self,
+        draws: Vec<DirectDraw>,
+        read: bool,
+        visible: bool,
+        prepare: impl Fn(&DirectDraw) -> Result<(Arena, crate::vk::world::DrawProgram), VkError>,
+    ) -> Result<FrameReport, VkError> {
+        let heap = DeviceTextureHeap::new(self);
+        let targets = Targets::new(self, &heap, &draws, read)?;
+        let mut display = FrameDisplay::new(self, visible)?;
+        let mut recording = Recording {
+            cmd: Default::default(),
+            draws: Vec::with_capacity(draws.len()),
+        };
+        if !display.pump() {
+            return Err(unsupported("closed Vulkan display"));
+        }
+        display.render(|cmd| {
+            recording.cmd = cmd;
+            for d in draws {
+                self.sequence(
+                    d,
+                    vec![],
+                    None,
+                    None,
+                    &heap,
+                    Some(&mut recording),
+                    &prepare,
+                    &|_, _| {},
+                )?;
+            }
+            targets.encode(&recording)
+        })?;
+        let mut missing_views = 0;
+        let mut bad_samplers = 0;
+        for d in &recording.draws {
+            if let Some(buf) = &d.res.feedback {
+                let a = feedback_access(buf, &d.heaps);
+                missing_views += a.missing.len();
+                bad_samplers += usize::from(a.invalid_sampler);
+            }
+        }
+        let rgba = targets.storage.staging.as_ref().map(|buf| {
+            // SAFETY: optional coherent memory is mapped, bounded and fence-complete.
+            unsafe {
+                std::slice::from_raw_parts(
+                    buf.mapped,
+                    targets.size[0] as usize * targets.size[1] as usize * 4,
+                )
+                .to_vec()
+            }
+        });
+        Ok(FrameReport {
+            size: targets.size,
+            commands: recording.draws.len(),
+            missing_views,
+            bad_samplers,
+            rgba,
+        })
+    }
+}
