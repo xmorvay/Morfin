@@ -9502,7 +9502,7 @@ impl State {
 
     /// Runs a mesh dispatch of `x` groups on the host (the title's mesh
     /// programs are one-dimensional).
-    pub(crate) fn dispatch_mesh(&mut self, list: &HostList, x: u32) {
+    pub(crate) fn dispatch_mesh(&mut self, list: &HostList, x: u32, fallback: Option<&morfin_draw::handoff::Fallback>) {
         if self.masked_out() {
             return;
         }
@@ -9531,9 +9531,17 @@ impl State {
             let recorded = self.record_before(list, false, || format!("mesh {x}"));
             list.note_gpu_work();
             // SAFETY: an open list with everything set. List7 inherits DispatchMesh.
-            let probe = morfin_draw::before_draw(self, list, morfin_draw::Call::Mesh(x));
-            unsafe { list.list7.DispatchMesh(x, 1, 1) };
-            if let Some(probe) = probe { let _ = morfin_draw::finish(list, probe); }
+            if let Some(fallback) = fallback {
+                fallback.record(list);
+            } else {
+                let probe = if morfin_draw::handoff::active() {
+                    None
+                } else {
+                    morfin_draw::before_draw(self, list, morfin_draw::Call::Mesh(x))
+                };
+                unsafe { list.list7.DispatchMesh(x, 1, 1) };
+                if let Some(probe) = probe { let _ = morfin_draw::finish(list, probe); }
+            }
             #[cfg(feature = "diagnostics")]
             crate::passrec::after(list, recorded);
             #[cfg(feature = "diagnostics")]

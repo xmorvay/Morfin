@@ -1,0 +1,531 @@
+//! Opt-in, bounded mesh handoff. The prefix produces this draw's inputs.
+//! The continuation starts with a one-command indirect D3D12 fallback.
+//! Only a completed Vulkan draw with valid resources can suppress it.
+use super::*;
+use std::time::{Duration, Instant};
+use windows::core::Interface;
+
+pub(crate) fn active() -> bool {
+    static ACTIVE: OnceLock<bool> = OnceLock::new();
+    *ACTIVE.get_or_init(|| {
+        enabled()
+            && std::env::var("MORFIN_MESH_HANDOFF").as_deref() == Ok("1")
+            && std::env::var("MORFIN_VK_WORLD").as_deref() == Ok("native")
+            && !color_probe()
+            && live_materials().is_some_and(|s| (1..=3).contains(&s.len()))
+    })
+}
+
+fn eligible(key: &str, formats: &[u32]) -> bool {
+    // Limit live experiments to measured, opaque G-buffer layouts.
+    matches!(
+        key,
+        "8931e09802ae50d9b890c8ee4d4f109f"
+            | "4629667c8db832d46d80a7a0228595a1"
+            | "ef1137b32f6e1eb8ea6b631d8eb502f4"
+    ) && matches!(formats, [29, 28, 28, 28, 28 | 34, 28])
+}
+
+struct Transfers {
+    _allocator: ID3D12CommandAllocator,
+    command: ID3D12CommandList,
+    planes: Vec<Upload>,
+}
+struct Upload {
+    buffer: ID3D12Resource,
+    pitch: usize,
+    row: usize,
+    height: usize,
+}
+impl Upload {
+    fn fill(&self, pixels: &[u8]) -> Option<()> {
+        if pixels.len() != self.height.checked_mul(self.row)? || self.pitch < self.row {
+            return None;
+        }
+        let len = self.pitch.checked_mul(self.height)?;
+        let mut addr = std::ptr::null_mut();
+        // SAFETY: this upload belongs to an unsent copy list. No GPU uses it yet.
+        unsafe {
+            if len as u64 > self.buffer.GetDesc().Width {
+                return None;
+            }
+            self.buffer
+                .Map(0, Some(&D3D12_RANGE { Begin: 0, End: 0 }), Some(&mut addr))
+                .ok()?;
+            if addr.is_null() {
+                self.buffer.Unmap(0, None);
+                return None;
+            }
+            for (y, row) in pixels.chunks_exact(self.row).enumerate() {
+                std::ptr::copy_nonoverlapping(
+                    row.as_ptr(),
+                    addr.cast::<u8>().add(self.pitch * y),
+                    self.row,
+                );
+            }
+            self.buffer
+                .Unmap(0, Some(&D3D12_RANGE { Begin: 0, End: len }));
+        }
+        Some(())
+    }
+}
+
+impl Transfers {
+    fn record(tail: &HostList, probe: &Probe) -> Option<Self> {
+        let h = host()?;
+        let before = probe.before.as_ref()?;
+        if before.reads.len() != 8 || before.colors.len() != 6 {
+            return None;
+        }
+        let [w, height] = probe.packet.size;
+        let ty = D3D12_COMMAND_LIST_TYPE_DIRECT;
+        // SAFETY: a fresh allocator for this transfer, retained with the list.
+        let allocator: ID3D12CommandAllocator =
+            unsafe { h.device.CreateCommandAllocator(ty).ok()? };
+        let list: ID3D12GraphicsCommandList =
+            unsafe { h.device.CreateCommandList(0, ty, &allocator, None).ok()? };
+        let mut planes = Vec::with_capacity(8);
+        for (index, tx) in std::iter::once(&probe.tx).chain(&before.colors).enumerate() {
+            let state = if index == 0 {
+                super::super::DEPTH_WRITE
+            } else {
+                4
+            };
+            let [dst, restore] = barriers::around(
+                &tx.texture,
+                barriers::WHOLE,
+                barriers::state_layout(state),
+                barriers::ACCESS_COPY_DEST,
+            );
+            barriers::record_textures(&list, &[dst]);
+            for sub in 0..if index == 0 { 2 } else { 1 } {
+                let plane = planes.len();
+                let mut footprint = before.reads[plane].1;
+                footprint.Offset = 0;
+                let shape = footprint.Footprint;
+                let row = w as usize * if plane == 1 { 1 } else { 4 };
+                if shape.Width != w
+                    || shape.Height != height
+                    || shape.Depth != 1
+                    || (shape.RowPitch as usize) < row
+                {
+                    return None;
+                }
+                let (buffer, _) = tail.upload(h, u64::from(shape.RowPitch) * u64::from(height))?;
+                // SAFETY: these are borrowed COM references in ManuallyDrop fields.
+                // The original resources and the uploads live through completion.
+                // Use the exact GetCopyableFootprints result, including both DS planes.
+                unsafe {
+                    let from = D3D12_TEXTURE_COPY_LOCATION {
+                        pResource: std::mem::transmute_copy(&buffer),
+                        Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
+                        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+                            PlacedFootprint: footprint,
+                        },
+                    };
+                    let to = D3D12_TEXTURE_COPY_LOCATION {
+                        pResource: std::mem::transmute_copy(&tx.texture),
+                        Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
+                        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+                            SubresourceIndex: sub,
+                        },
+                    };
+                    list.CopyTextureRegion(&to, 0, 0, 0, &from, None);
+                }
+                planes.push(Upload {
+                    buffer,
+                    pitch: shape.RowPitch as usize,
+                    row,
+                    height: height as usize,
+                });
+            }
+            barriers::record_textures(&list, &[restore]);
+        }
+        // SAFETY: the complete, single-use list has no open pass.
+        unsafe {
+            list.Close().ok()?;
+        }
+        Some(Self {
+            _allocator: allocator,
+            command: list.cast().ok()?,
+            planes,
+        })
+    }
+    fn fill(&self, mut pixels: &[u8]) -> Option<()> {
+        for plane in &self.planes {
+            let (src, rest) = pixels.split_at_checked(plane.row.checked_mul(plane.height)?)?;
+            plane.fill(src)?;
+            pixels = rest;
+        }
+        pixels.is_empty().then_some(())
+    }
+}
+
+static FAILED: AtomicBool = AtomicBool::new(false);
+
+type Expected = Arc<Mutex<Option<Vec<u8>>>>;
+
+// Held by the continuation until its fence retires. Read AFTER the
+// indirect fallback, so a second draw cannot silently change the result.
+struct Verification {
+    reads: Vec<Readback>,
+    expected: Expected,
+    frame: u64,
+    key: String,
+    size: [u32; 2],
+}
+impl Drop for Verification {
+    fn drop(&mut self) {
+        let Some(expected) = self
+            .expected
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+        else {
+            return;
+        };
+        let confirmed =
+            pack_planes(&self.reads, self.size, 6).is_some_and(|actual| actual == expected);
+        if !confirmed {
+            FAILED.store(true, Release);
+        }
+        tracing::info!(
+            frame = self.frame,
+            key = self.key,
+            confirmed,
+            planes = 8,
+            "Morfin: retired Vulkan mesh output"
+        );
+    }
+}
+struct Work {
+    expected: Expected,
+    recorded: bool,
+    probe: Option<Box<Probe>>,
+    copies: Transfers,
+    fence: ID3D12Fence,
+}
+
+pub(crate) struct Fallback {
+    job: Arc<Mutex<Option<Work>>>,
+    signature: ID3D12CommandSignature,
+    args: ID3D12Resource,
+}
+impl Fallback {
+    fn new(tail: &HostList, x: u32, job: Arc<Mutex<Option<Work>>>) -> Option<Self> {
+        let h = host()?;
+        let (args, p) = tail.upload(h, 16)?;
+        if p.is_null() {
+            return None;
+        }
+        let arg = D3D12_INDIRECT_ARGUMENT_DESC {
+            Type: D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH_MESH,
+            ..Default::default()
+        };
+        let desc = D3D12_COMMAND_SIGNATURE_DESC {
+            ByteStride: 12,
+            NumArgumentDescs: 1,
+            pArgumentDescs: &arg,
+            NodeMask: 0,
+        };
+        let mut signature: Option<ID3D12CommandSignature> = None;
+        // SAFETY: the first DWORD is the command count. The following
+        // twelve bytes match D3D12_DISPATCH_MESH_ARGUMENTS. No roots change.
+        unsafe {
+            std::ptr::copy_nonoverlapping([1u32, x, 1, 1].as_ptr().cast::<u8>(), p, 16);
+            h.device
+                .CreateCommandSignature(&desc, None, &mut signature)
+                .ok()?;
+        }
+        Some(Self {
+            job,
+            signature: signature?,
+            args,
+        })
+    }
+    pub(crate) fn record(&self, tail: &HostList) {
+        // SAFETY: the original PSO, descriptors and targets have been rebound
+        // on the new list. The count remains one until a validated transfer.
+        unsafe {
+            tail.list
+                .ExecuteIndirect(&self.signature, 1, &self.args, 4, &self.args, 0)
+        };
+        tail.hold(Box::new((self.args.clone(), self.signature.clone())));
+        let mut lock = self.job.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(work) = lock.as_mut() else { return };
+        let Some(probe) = work.probe.as_ref() else {
+            return;
+        };
+        let Some(before) = probe.before.as_ref() else {
+            return;
+        };
+        if let Some(reads) = read_planes(tail, &probe.tx, &before.colors) {
+            tail.hold(Box::new(Verification {
+                reads,
+                expected: work.expected.clone(),
+                frame: probe.frame,
+                key: probe.name.clone(),
+                size: probe.packet.size,
+            }));
+            work.recorded = true;
+        }
+    }
+}
+
+fn id(list: &HostList) -> usize {
+    (*list.list).as_raw() as usize
+}
+struct Entry {
+    head: usize,
+    tail: usize,
+    head_owner: Weak<()>,
+    tail_owner: Weak<()>,
+    work: Weak<Mutex<Option<Work>>>,
+    args: ID3D12Resource,
+}
+static WAITING: Mutex<Vec<Entry>> = Mutex::new(Vec::new());
+
+pub(crate) fn capture(s: &mut State, head: &HostList, x: u32) -> Option<Box<Probe>> {
+    if FAILED.load(Acquire)
+        || head.compute
+        || head.queries().open()
+        || x == 0
+        || x > 65535
+        || s.targets.len() != 6
+    {
+        return None;
+    }
+    let mut selected = false;
+    morfin_world::with_key(s.pipeline as This, |k| {
+        selected = live_materials().is_some_and(|keys| keys.contains(k));
+    });
+    if !selected || s.masked_out() {
+        return None;
+    }
+    s.prepare_for(head, true)?;
+    let probe = before_draw(s, head, Call::Mesh(x))?;
+    let mesh = probe.packet.mesh_depth.as_ref()?;
+    if !eligible(&probe.name, &mesh.colors)
+        || !probe.packet.heaps.feedback
+        || mesh.resident.is_none()
+        || probe.packet.textures.is_empty()
+    {
+        return None;
+    }
+    Some(probe)
+}
+
+pub(crate) fn arm(probe: Box<Probe>, head: &HostList, tail: &HostList, x: u32) -> Option<Fallback> {
+    let copies = Transfers::record(tail, &probe)?;
+    // SAFETY: a private single-use completion fence, initially unsignaled.
+    let fence = unsafe { host()?.device.CreateFence(0, D3D12_FENCE_FLAG_NONE).ok()? };
+    tracing::info!(
+        frame = probe.frame,
+        key = probe.name,
+        "Morfin: mesh handoff armed"
+    );
+    let work = Arc::new(Mutex::new(Some(Work {
+        expected: Default::default(),
+        recorded: false,
+        probe: Some(probe),
+        copies,
+        fence,
+    })));
+    let fallback = Fallback::new(tail, x, work.clone())?;
+    let mut pending = WAITING.lock().unwrap_or_else(|e| e.into_inner());
+    pending.retain(|entry| entry.work.strong_count() != 0);
+    let head_owner = Arc::new(());
+    let tail_owner = Arc::new(());
+    pending.push(Entry {
+        head_owner: Arc::downgrade(&head_owner),
+        tail_owner: Arc::downgrade(&tail_owner),
+        head: id(head),
+        tail: id(tail),
+        work: Arc::downgrade(&work),
+        args: fallback.args.clone(),
+    });
+    drop(pending);
+    head.hold(Box::new((head_owner, work.clone())));
+    tail.hold(Box::new((tail_owner, work)));
+    Some(fallback)
+}
+
+fn wait(queue: &ID3D12CommandQueue, fence: &ID3D12Fence, value: u64) -> Option<()> {
+    // SAFETY: a queue-owned signal, checked before any readback access.
+    unsafe {
+        queue.Signal(fence, value).ok()?;
+    }
+    let start = Instant::now();
+    loop {
+        match unsafe { fence.GetCompletedValue() } {
+            u64::MAX => return None,
+            v if v >= value => return Some(()),
+            _ if start.elapsed() > Duration::from_millis(350) => return None,
+            _ => std::thread::sleep(Duration::from_millis(1)),
+        }
+    }
+}
+
+fn run(queue: &ID3D12CommandQueue, work: &mut Work, args: &ID3D12Resource) -> Option<()> {
+    if !work.recorded || FAILED.load(Acquire) {
+        return None;
+    }
+    wait(queue, &work.fence, 1)?;
+    let Probe {
+        mut packet,
+        before,
+        mesh_read,
+        frame,
+        name,
+        ..
+    } = *work.probe.take()?;
+    let before = before?;
+    let size = packet.size;
+    let n = (size[0] as usize).checked_mul(size[1] as usize)?;
+    if let Some(read) = mesh_read {
+        read.resolve(&mut packet)?;
+    }
+    let start = pack_planes(&before.reads, size, 6)?;
+    packet.mesh_depth.as_mut()?.previous = start.clone();
+    let args_key = Arguments::from_draw(&packet);
+    let report = morfin_vk::vk::interop::render_mesh(&host()?.device, packet)
+        .map_err(|error| tracing::warn!(frame,%error,"Morfin: mesh handoff draw failed"))
+        .ok()?;
+    let access = report.access.as_ref()?;
+    view_history()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .entry(name.clone())
+        .or_default()
+        .update(args_key, &access.missing, frame);
+    if report.default_table
+        || access.invalid_sampler
+        || !access.missing.is_empty()
+        || report.pixels.len() != start.len()
+    {
+        tracing::info!(
+            frame,
+            key = name,
+            missing = access.missing.len(),
+            sampler_fault = access.invalid_sampler,
+            "Morfin: incomplete handoff inputs"
+        );
+        return None;
+    }
+    let main = &report.pixels[5 * n..9 * n];
+    let changed = main
+        .chunks_exact(4)
+        .zip(start[5 * n..9 * n].chunks_exact(4))
+        .filter(|(a, b)| a != b)
+        .count();
+    if changed == 0 {
+        tracing::info!(frame, key = name, "Morfin: no visible color change");
+        return None;
+    }
+    work.copies.fill(&report.pixels)?;
+    let mut count = std::ptr::null_mut();
+    // SAFETY: the fallback argument buffer belongs to the unsubmitted
+    // continuation. Prefix and continuation are consecutive, single-use lists.
+    unsafe {
+        args.Map(0, Some(&D3D12_RANGE { Begin: 0, End: 0 }), Some(&mut count))
+            .ok()?;
+        if count.is_null() {
+            args.Unmap(0, None);
+            return None;
+        }
+        count.cast::<u32>().write_unaligned(0);
+        args.Unmap(0, Some(&D3D12_RANGE { Begin: 0, End: 4 }));
+        crate::residency::execute(queue, &[Some(work.copies.command.clone())]);
+    }
+    *work.expected.lock().unwrap_or_else(|e| e.into_inner()) = Some(report.pixels);
+    tracing::info!(
+        frame,
+        key = name,
+        changed,
+        "Morfin: Vulkan mesh output submitted instead of host dispatch"
+    );
+    Some(())
+}
+
+// Split only at a known pair of adjacent host lists. A discarded, repeated,
+// reordered or separately submitted pair retains its original draw.
+fn location(ids: &[usize], head: usize, tail: usize) -> Option<usize> {
+    if head == tail || ids.iter().filter(|&&v| v == head || v == tail).count() != 2 {
+        return None;
+    }
+    ids.windows(2)
+        .position(|pair| pair == [head, tail])
+        .map(|p| p + 1)
+}
+
+pub(crate) fn execute(queue: &ID3D12CommandQueue, lists: &[Option<ID3D12CommandList>]) {
+    let submit = |batch: &[Option<ID3D12CommandList>]| {
+        // SAFETY: caller is the host graphics submission path. Sub-slices
+        // retain the same order, queue and lifetime as the original batch.
+        unsafe { crate::residency::execute(queue, batch) };
+    };
+    if !active() {
+        return submit(lists);
+    }
+    let mut pending = WAITING.lock().unwrap_or_else(|e| e.into_inner());
+    if pending.is_empty() {
+        drop(pending);
+        return submit(lists);
+    }
+    let ids: Vec<_> = lists
+        .iter()
+        .map(|v| v.as_ref().map_or(0, |v| v.as_raw() as usize))
+        .collect();
+    let mut jobs = Vec::new();
+    pending.retain(|entry| {
+        if entry.head_owner.upgrade().is_none() || entry.tail_owner.upgrade().is_none() {
+            return false;
+        }
+        let Some(job) = entry.work.upgrade() else {
+            return false;
+        };
+        if let Some(index) = location(&ids, entry.head, entry.tail) {
+            jobs.push((index, job, entry.args.clone()));
+            return false;
+        }
+        !ids.contains(&entry.head) && !ids.contains(&entry.tail)
+    });
+    drop(pending);
+    jobs.sort_by_key(|v| v.0);
+    let mut from = 0;
+    for (index, job, args) in jobs {
+        if index <= from {
+            continue;
+        }
+        submit(&lists[from..index]);
+        from = index;
+        let mut guard = job.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(work) = guard.as_mut() {
+            let frame = work.probe.as_ref().map(|p| p.frame);
+            if run(queue, work, &args).is_none() {
+                tracing::info!(?frame, "Morfin: preserving host mesh draw");
+            }
+        }
+    }
+    submit(&lists[from..]);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn handoff_requires_a_unique_ordered_boundary() {
+        assert_eq!(location(&[1, 2, 3, 4], 2, 3), Some(2));
+        for ids in [&[2, 2, 3][..], &[2, 3, 3], &[3, 2], &[2], &[2, 1, 3], &[]] {
+            assert_eq!(location(ids, 2, 3), None);
+        }
+    }
+    #[test]
+    fn handoff_rejects_unmeasured_attachments() {
+        let key = "8931e09802ae50d9b890c8ee4d4f109f";
+        assert!(eligible(key, &[29, 28, 28, 28, 34, 28]));
+        assert!(!eligible(key, &[29, 28]));
+        assert!(!eligible(key, &[28, 28, 28, 28, 34, 28]));
+        assert!(!eligible("unknown", &[29, 28, 28, 28, 34, 28]));
+    }
+}

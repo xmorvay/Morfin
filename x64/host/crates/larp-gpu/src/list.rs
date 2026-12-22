@@ -194,6 +194,33 @@ fn with_back_state(back: &mut Recorded, f: impl FnOnce(&crate::host::HostList, &
     crate::copystat::recorded(started);
 }
 
+fn mesh_on_back(back: &mut Recorded, x: u32) {
+    use crate::draw::morfin_draw::handoff;
+    let fallback = handoff::active().then(|| {
+        let head = back.host.as_ref()?;
+        let probe = handoff::capture(&mut back.state, head, x)?;
+        let tail = fresh_list(false)?;
+        let fallback = handoff::arm(probe, head, &tail, x)?;
+        // Follow the normal part boundary protocol. No active occlusion
+        // query may cross a draw that could leave the graphics queue.
+        back.state.settle_before_close(head);
+        head.close();
+        let previous = back.host.replace(HostLease::new(tail))?;
+        back.earlier.push(Part { waits: std::mem::take(&mut back.gate), host: previous });
+        back.state.replay(back.host.as_ref()?);
+        Some(fallback)
+    }).flatten();
+    with_back_state(back, |list, s| s.dispatch_mesh(list, x, fallback.as_ref()));
+}
+
+fn mesh_on_list(this: This, x: u32) {
+    let this = thin::for_external(this);
+    if !this.is_null() {
+        // SAFETY: as in with_state, for_external finished the earlier chunks.
+        mesh_on_back(unsafe { recording(this) }, x);
+    }
+}
+
 /// Runs `f` with the host list and draw state of a title list, if there
 /// is a host GPU.
 pub(crate) fn with_state(this: This, f: impl FnOnce(&crate::host::HostList, &mut crate::draw::State)) {
@@ -2708,7 +2735,7 @@ mod state {
             static ONCE: std::sync::Once = std::sync::Once::new();
             ONCE.call_once(|| tracing::warn!(x, y, z, "mesh dispatches: one with y or z groups; only x is run (said once)"));
         }
-        with_state(this, |list, s| s.dispatch_mesh(list, x));
+        super::mesh_on_list(this, x);
     }
     /// `DispatchMeshX(x, flags, indirect arguments, payload)`.
     /// shortcut: dispatches whose group count is in GPU memory (indirect)
@@ -2727,7 +2754,7 @@ mod state {
             ONCE.call_once(|| tracing::warn!("mesh dispatches: an indirect one dropped (said once)"));
             return;
         }
-        with_state(this, |list, s| s.dispatch_mesh(list, x));
+        super::mesh_on_list(this, x);
     }
     pub(super) extern "system" fn draw_indexed(
         this: This,

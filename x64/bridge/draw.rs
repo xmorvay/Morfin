@@ -2,6 +2,8 @@
 //! compares independent Vulkan output after the original host list retires.
 #[path = "fidelity.rs"]
 mod fidelity;
+#[path = "handoff.rs"]
+pub(crate) mod handoff;
 use super::{HostList, Root, State, This, View};
 use crate::{barriers, host::host, pipeline::morfin_world, resource};
 use morfin_vk::vk::{
@@ -84,7 +86,7 @@ pub(crate) fn submitted(list: &HostList) {
 pub(super) fn observe(s: &State, list: &HostList, call: Call) {
     let _ = before_draw(s, list, call);
 }
-pub(super) struct Probe {
+pub(crate) struct Probe {
     mesh_read: Option<MeshRead>,
     before: Option<Planes>,
     packet: DirectDraw,
