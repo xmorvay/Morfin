@@ -143,7 +143,11 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
     // Do not mix this with sampling or silently drop an unknown key.
     let requested = std::env::var_os("MORFIN_CHECK_MATERIALS");
     let materials = requested.is_some();
-    let all_materials = requested.as_deref() == Some(std::ffi::OsStr::new("all"));
+    let inventory = requested.as_deref() == Some(std::ffi::OsStr::new("inventory"));
+    if inventory && validator.is_some() {
+        return Err("inventory reads metadata only, omit the validator".into());
+    }
+    let all_materials = inventory || requested.as_deref() == Some(std::ffi::OsStr::new("all"));
     if all_materials {
         if std::env::var_os("MORFIN_CHECK_SAMPLE").is_some()
             || std::env::var_os("MORFIN_CHECK_PRIMITIVES").is_some()
@@ -269,6 +273,68 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
         .flat_map(|r| r.shaders.iter().map(|s| s.1.as_str()))
         .collect();
     let mut store = created::selected_containers(&names);
+    if inventory {
+        // No Vulkan device, pipeline compilation or guest execution. This
+        // prefilter makes it cheap to choose the next live comparisons.
+        use morfin_vk::vk::world_pipeline::{InputKind, LIVE_SLOTS, mesh_material};
+        let mut counts = BTreeMap::new();
+        for item in &list {
+            let mut inspect = || -> Result<(&'static str, usize, usize, usize), String> {
+                if item.shaders.len() != 2 {
+                    return Err("additional stages".into());
+                }
+                let graphics = item.graphics().ok_or("missing graphics state")?;
+                let layout = mesh_layout(&graphics, &fixed_state(&graphics)?, true)?;
+                let mut get = |stage: &str| {
+                    let (kind, key) = item
+                        .shaders
+                        .iter()
+                        .find(|s| s.0 == stage)
+                        .ok_or("missing stage")?;
+                    store
+                        .get_mut(key)
+                        .map(|v| v.resolve(kind))
+                        .ok_or("missing shader")
+                };
+                let (inputs, plan) =
+                    mesh_material(&get("mesh")?.container, &get("pixel")?.container)?;
+                let textures = inputs
+                    .iter()
+                    .filter(|i| i.kind == InputKind::Texture)
+                    .count();
+                if inputs.len() > morfin_vk::vk::interop::MAX_MESH_INPUTS
+                    || textures >= LIVE_SLOTS as usize
+                {
+                    return Err("descriptor capacity".into());
+                }
+                Ok((layout, inputs.len(), textures, plan.views.len()))
+            };
+            match inspect() {
+                Ok((layout, inputs, textures, offsets)) => {
+                    *counts
+                        .entry(format!("candidate {layout}"))
+                        .or_insert(0usize) += 1;
+                    println!(
+                        "Candidate {} | {layout} | roots {inputs} | textures {textures} | view offsets {offsets}",
+                        item.key()
+                    );
+                }
+                Err(reason) => {
+                    *counts.entry(format!("excluded {reason}")).or_insert(0usize) += 1;
+                    println!("Excluded {} | {reason}", item.key());
+                }
+            }
+        }
+        println!(
+            "Inventory only | {} pairs | {} unmatched history keys | no shaders linked or drawn",
+            list.len(),
+            remaining.len()
+        );
+        for (label, n) in counts {
+            println!("{n} x {label}");
+        }
+        return Ok(());
+    }
     let ctx = VkContext::headless().map_err(|e| e.to_string())?;
     println!(
         "PengVIn graphics translation | {} | {} drawn keys | {} matched ({variants} quad masks) | {} programs | {} containers",
@@ -470,6 +536,37 @@ pub(crate) fn mesh(
     packet(this, Some(groups))
 }
 
+/// Same static gate for the offline inventory and live mesh replays. A
+/// matching layout alone says nothing about visibility or texture contents.
+fn mesh_layout(
+    g: &super::host::GraphicsState,
+    state: &FixedState,
+    paired: bool,
+) -> Result<&'static str, &'static str> {
+    if g.samples.Count != 1 || !g.inputs.is_empty() {
+        return Err("sample count or input layout");
+    }
+    if state.bounds || !state.depth_test {
+        return Err("depth state");
+    }
+    if !state.self_contained_blending() {
+        return Err("blend factors");
+    }
+    let formats = g
+        .targets
+        .RTFormats
+        .get(..g.targets.NumRenderTargets as usize)
+        .ok_or("target count")?;
+    let ids = formats.iter().map(|v| v.0).collect::<Vec<_>>();
+    match (g.depth_format.0, ids.as_slice()) {
+        (55, []) if !state.stencil && state.depth_write => Ok("depth"),
+        (20, [87, 87]) if paired => Ok("pair"),
+        (20, [29, 28, 28, 28, 28, 28]) if paired => Ok("gbuffer"),
+        (20, [29, 28, 28, 28, 34, 28]) if paired => Ok("gbuffer-float"),
+        _ => Err("target formats"),
+    }
+}
+
 fn packet(
     this: super::This,
     groups: Option<u32>,
@@ -482,11 +579,7 @@ fn packet(
     let g = p.host.graphics.as_deref()?;
     let mesh = groups.is_some();
     if mesh {
-        let n = g.targets.NumRenderTargets as usize;
-        if !matches!((g.depth_format.0, n), (55, 0) | (20, 2 | 6))
-            || g.samples.Count != 1
-            || !g.inputs.is_empty()
-            || !(1..=2).contains(&p.shaders.len())
+        if !(1..=2).contains(&p.shaders.len())
             || (p.shaders.len() == 2 && !p.shaders.iter().any(|x| x.stage == "pixel"))
         {
             return None;
@@ -502,23 +595,7 @@ fn packet(
     }
     let state = fixed_state(g).ok()?;
     if mesh {
-        if state.bounds
-            || !state.depth_test
-            || (g.depth_format.0 == 55 && (state.stencil || !state.depth_write))
-            || !state.self_contained_blending()
-            || (g.depth_format.0 == 20
-                && (p.shaders.len() != 2
-                    || !matches!(
-                        g.targets.RTFormats[..g.targets.NumRenderTargets as usize]
-                            .iter()
-                            .map(|v| v.0)
-                            .collect::<Vec<_>>()
-                            .as_slice(),
-                        [87, 87] | [29, 28, 28, 28, 28 | 34, 28]
-                    )))
-        {
-            return None;
-        }
+        mesh_layout(g, &state, p.shaders.len() == 2).ok()?;
     } else if state.stencil
         || state.depth_test
         || state.attachments[0].blendEnable != 0
