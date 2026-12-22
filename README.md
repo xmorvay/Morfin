@@ -71,6 +71,10 @@ The [DLSS Quality profile](config/dlss-quality.ini) raises the texture distance 
 
 World textures use up to 16× anisotropic filtering and adjust mip selection to the render resolution. Set `LARP_ANISO_16=0` and `LARP_MIP_BIAS=0` to compare against the game's own filtering.
 
+For distant trees, try `tree_lod_distance = 1.25` under `[display]` in `config.toml`. This keeps the detailed tree models visible farther down the road. The default is `1`. Increase it in steps of `0.25` and check your frame times in wooded areas.
+
+To reduce the warm cast in SDR, add `colour_filter = true` to the same section and restart. Morfin adjusts white balance, vibrance and contrast on the world image before drawing the HUD. It skips HDR and frames without a separate UI layer. To tune the effect, place a `colour.toml` file beside `Morfin.exe`. For example, `temperature = 0.5` halves the default temperature correction.
+
 With DLSS frame generation active, F9 shows the output rate above the render rate. The low FPS readings use rendered frames.
 
 ### Vulkan frame preview

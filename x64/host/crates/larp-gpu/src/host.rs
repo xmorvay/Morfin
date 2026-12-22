@@ -18951,7 +18951,6 @@ impl Host {
                 list.ResourceBarrier(&[transition(&back, *state, next)]);
                 *state = next;
             };
-            to(&mut state, D3D12_RESOURCE_STATE_COPY_DEST);
             // Experimental native Frame Warp: runs strictly on the HUDless 3D
             // scene before `planes::record` and `overlay::record` composite the
             // HUD/UI unwarped on top.
@@ -18982,19 +18981,41 @@ impl Host {
             let vulkan = composed.is_some();
             larp_overlay::perf::VULKAN_COMPOSITE.store(vulkan, Ordering::Relaxed);
             let unread = if let Some(image) = composed {
+                to(&mut state, D3D12_RESOURCE_STATE_COPY_DEST);
                 list.CopyResource(&back, &image);
                 copy.hold(Box::new(image));
                 Vec::new()
             } else {
                 let copy_src = sl_warped.as_ref().or(direct_warped.as_ref()).unwrap_or(texture);
-                let (mut read, mut unread) = crate::barriers::bracket(shown, crate::barriers::ACCESS_COPY_SOURCE);
+                // Only a separate, unwarped world plane is eligible. Diagnostics
+                // and raw captures need the original scene in COPY_SOURCE.
+                let grade = if drawn && !xefg && sl_warped.is_none() && direct_warped.is_none()
+                    && !cfg!(feature = "diagnostics")
+                    && !(diagnostic_capture && crate::capture::scene_only())
+                {
+                    crate::planes::scene_grade(&self.device, format, texture)
+                } else {
+                    None
+                };
+                let access = if grade.is_some() {
+                    crate::barriers::ACCESS_SHADER_RESOURCE
+                } else {
+                    crate::barriers::ACCESS_COPY_SOURCE
+                };
+                let (mut read, mut unread) = crate::barriers::bracket(shown, access);
                 for plane in &over {
                     let (there, from) = crate::barriers::bracket(plane.0, crate::barriers::ACCESS_SHADER_RESOURCE);
                     read.extend(there);
                     unread.extend(from);
                 }
                 crate::barriers::record_textures(list, &read);
-                list.CopyResource(&back, copy_src);
+                if let Some(grade) = grade {
+                    to(&mut state, D3D12_RESOURCE_STATE_RENDER_TARGET);
+                    grade.record(self, list, &back, size, texture);
+                } else {
+                    to(&mut state, D3D12_RESOURCE_STATE_COPY_DEST);
+                    list.CopyResource(&back, copy_src);
+                }
                 unread
             };
             if let Some(ref w) = sl_warped {
@@ -19006,7 +19027,9 @@ impl Host {
                 }
             }
             if drawn && !vulkan {
-                to(&mut state, D3D12_RESOURCE_STATE_RENDER_TARGET);
+                if state != D3D12_RESOURCE_STATE_RENDER_TARGET {
+                    to(&mut state, D3D12_RESOURCE_STATE_RENDER_TARGET);
+                }
                 for plane in &over {
                     crate::planes::record(self, list, &back, size, format, &plane.0.texture, plane.1, true);
                 }

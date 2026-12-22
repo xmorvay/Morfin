@@ -51,6 +51,9 @@ float3 linear_to_pq(float3 nits) {
 }
 float4 texel(Corner c) : SV_Target {
     float4 col = plane.Sample(stretch, c.uv);
+#ifdef MORFIN_SCENE
+    col.rgb = grade_scene(col.rgb);
+#endif
     // flags & 2: SDR UI plane over HDR10 PQ back buffer (un-premultiply before sRGB->PQ, then re-premultiply)
     if ((flags & 2u) != 0u) {
         float alpha = saturate(col.a);
@@ -185,7 +188,7 @@ impl Pass {
         if let Some((_, _, pipeline)) = made.iter().find(|m| (m.0, m.1) == (format.0, blend)) {
             return pipeline.clone();
         }
-        let pipeline = match self.make(device, format, blend) {
+        let pipeline = match self.make(device, format, blend, SOURCE) {
             Ok(pipeline) => Some(pipeline),
             Err(e) => {
                 tracing::warn!(error = %e, format = format.0, blend, "present planes: no pipeline to draw one, it is not shown");
@@ -196,10 +199,10 @@ impl Pass {
         pipeline
     }
 
-    fn make(&self, device: &ID3D12Device, format: DXGI_FORMAT, blend: bool) -> windows::core::Result<ID3D12PipelineState> {
+    fn make(&self, device: &ID3D12Device, format: DXGI_FORMAT, blend: bool, pixel: &str) -> windows::core::Result<ID3D12PipelineState> {
         use windows::core::s;
         let vs = crate::host::compile(SOURCE, s!("corner"), s!("vs_5_1"))?;
-        let ps = crate::host::compile(SOURCE, s!("texel"), s!("ps_5_1"))?;
+        let ps = crate::host::compile(pixel, s!("texel"), s!("ps_5_1"))?;
         let code = |bytes: &[u8]| D3D12_SHADER_BYTECODE { pShaderBytecode: bytes.as_ptr().cast(), BytecodeLength: bytes.len() };
         let mut blending = D3D12_BLEND_DESC::default();
         blending.RenderTarget[0] = D3D12_RENDER_TARGET_BLEND_DESC {
@@ -259,6 +262,21 @@ pub(crate) fn record(
 ) -> bool {
     let Some(pass) = pass(&host.device) else { return false };
     let Some(pipeline) = pass.pipeline(&host.device, format, blend) else { return false };
+    draw(host, list, back, size, plane, viewed, blend, pass, &pipeline);
+    true
+}
+
+fn draw(
+    host: &crate::host::Host,
+    list: &ID3D12GraphicsCommandList,
+    back: &ID3D12Resource,
+    size: [u32; 2],
+    plane: &ID3D12Resource,
+    viewed: DXGI_FORMAT,
+    blend: bool,
+    pass: &Pass,
+    pipeline: &ID3D12PipelineState,
+) {
     let slot = pass.next.fetch_add(1, Ordering::Relaxed) % VIEWS;
     let view = D3D12_SHADER_RESOURCE_VIEW_DESC {
         Format: viewed,
@@ -278,7 +296,7 @@ pub(crate) fn record(
         crate::shows::wrote(cpu, Some(plane), "as a pass's view of a plane");
         list.SetDescriptorHeaps(&[Some(pass.views.clone())]);
         list.SetGraphicsRootSignature(&pass.root);
-        list.SetPipelineState(&pipeline);
+        list.SetPipelineState(pipeline);
         list.SetGraphicsRootDescriptorTable(0, gpu);
         let hdr = crate::hdr::hdr_active();
         let flags: u32 = if hdr && blend { 2 } else if hdr { 1 } else { 0 };
@@ -297,5 +315,89 @@ pub(crate) fn record(
         list.IASetPrimitiveTopology(windows::Win32::Graphics::Direct3D::D3D_PRIMITIVE_TOPOLOGY(4));
         list.DrawInstanced(3, 1, 0, 0);
     }
-    true
+}
+
+use morfin_vk::vk::compose::grade::Grade;
+
+fn scene_source(grade: &Grade) -> String {
+    let ([r, g, b], highlights, saturation, vibrance, contrast) = grade.shader_parameters();
+    format!(
+        "#define MORFIN_SCENE 1\nstatic const float3 GAINS = float3({r:?}, {g:?}, {b:?});\n\
+         static const float HIGHLIGHTS = {highlights:?}, SATURATION = {saturation:?}, \
+         VIBRANCE = {vibrance:?}, CONTRAST = {contrast:?};\n{}\n{SOURCE}",
+        include_str!("planes/grade.hlsl")
+    )
+}
+
+// Prepare before recording barriers. If the driver rejects this optional
+// shader, the normal CopyResource path is still available for this frame.
+pub(crate) struct SceneGrade {
+    pass: &'static Pass,
+    pipeline: ID3D12PipelineState,
+}
+
+pub(crate) fn scene_grade(
+    device: &ID3D12Device,
+    format: DXGI_FORMAT,
+    texture: &ID3D12Resource,
+) -> Option<&'static SceneGrade> {
+    static ENABLED: OnceLock<bool> = OnceLock::new();
+    static GRADE: OnceLock<Option<SceneGrade>> = OnceLock::new();
+    if !*ENABLED.get_or_init(|| std::env::var("MORFIN_SDR_COLOUR").as_deref() == Ok("1"))
+        || format != DXGI_FORMAT_R8G8B8A8_UNORM || crate::hdr::hdr_active()
+    {
+        return None;
+    }
+    // SAFETY: the live frame keeps this texture referenced.
+    let desc = unsafe { texture.GetDesc() };
+    if !matches!(desc.Format, DXGI_FORMAT_R8G8B8A8_UNORM | DXGI_FORMAT_R8G8B8A8_TYPELESS)
+        || desc.Flags.contains(D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE)
+        || desc.SampleDesc.Count != 1
+    {
+        return None;
+    }
+    GRADE.get_or_init(|| {
+        let pass = pass(device)?;
+        let grade = Grade::asked()?;
+        match pass.make(device, format, false, &scene_source(&grade)) {
+            Ok(pipeline) => {
+                tracing::info!(?grade, "Morfin: SDR colour filter active before UI composition");
+                Some(SceneGrade { pass, pipeline })
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "SDR colour filter unavailable, keeping the original scene");
+                None
+            }
+        }
+    }).as_ref()
+}
+
+impl SceneGrade {
+    pub(crate) fn record(
+        &self,
+        host: &crate::host::Host,
+        list: &ID3D12GraphicsCommandList,
+        back: &ID3D12Resource,
+        size: [u32; 2],
+        scene: &ID3D12Resource,
+    ) {
+        draw(host, list, back, size, scene, DXGI_FORMAT_R8G8B8A8_UNORM, false, self.pass, &self.pipeline);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::core::s;
+
+    #[test]
+    fn compile_both_sdr_and_unmodified_ui_shaders() {
+        let grade = Grade::asked().unwrap();
+        let source = scene_source(&grade);
+        for code in [SOURCE, &source] {
+            crate::host::compile(code, s!("texel"), s!("ps_5_1")).unwrap();
+        }
+        assert!(!SOURCE.contains("#define MORFIN_SCENE"));
+        assert_eq!(grade.apply([0.0; 3]), [0.0; 3]);
+    }
 }

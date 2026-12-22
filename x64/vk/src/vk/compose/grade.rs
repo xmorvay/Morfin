@@ -172,6 +172,12 @@ impl Grade {
         })
     }
 
+    /// Pass the same normalized gains and curve parameters to the Windows SDR shader.
+    #[cfg(windows)]
+    pub fn shader_parameters(&self) -> ([f32; 3], f32, f32, f32, f32) {
+        (self.gains, self.highlights, self.saturation, self.vibrance, self.contrast)
+    }
+
     /// The correction on the CPU, sRGB-encoded in and out: the reference the shaders are checked against.
     pub fn apply(&self, encoded: [f32; 3]) -> [f32; 3] {
         let linear = encoded.map(decode);
