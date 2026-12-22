@@ -601,6 +601,18 @@ pub fn render_title(
     Ok(SceneTexture(output))
 }
 
+/// Render a captured, fully-resolved mesh after the graphics prefix fence.
+/// This does not borrow the presentation thread or the swap chain.
+pub fn render_mesh(
+    device: &ID3D12Device,
+    packet: super::world_pipeline::DirectDraw,
+) -> Result<super::world_pipeline::DrawReport> {
+    if packet.mesh_depth.is_none() || !packet.heaps.feedback {
+        return Err("mesh handoff requires descriptor feedback".into());
+    }
+    context(device)?.draw_title(packet).map_err(err)
+}
+
 struct Admission;
 static ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 impl Drop for Admission {
