@@ -1811,6 +1811,9 @@ impl VkContext {
                 .map_or(0, |p| p.literal_samplers.len());
         let mut bindings = std::collections::BTreeSet::new();
         let mut issues = Vec::new();
+        if inputs.len() > crate::vk::interop::MAX_MESH_INPUTS {
+            issues.push("mesh input capacity exceeded".to_owned());
+        }
         if textures >= LIVE_SLOTS as usize {
             issues.push("texture slot capacity exceeded".to_owned());
         }

@@ -16,7 +16,8 @@ pub const COMPACT_VIEW_BASE: u32 = 0x6000_0000;
 pub const COMPACT_VIEW_COUNT: u32 = 1 << 20;
 pub const COMPACT_VIEW_TABLE: u32 = 4096;
 pub const COMPACT_SAMPLERS: u32 = 128;
-pub const COMPACT_IMAGES: u32 = 17;
+// Null plus 32 live descriptors. Byte budgets are enforced independently.
+pub const COMPACT_IMAGES: u32 = 1 + 32;
 // One bit per heap slot, followed by a word for invalid sampler accesses.
 pub const COMPACT_FEEDBACK_BYTES: u32 = COMPACT_VIEW_COUNT / 8 + 4;
 /// Single-draw replays share words 0..32 between both stages. Words

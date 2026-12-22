@@ -1399,7 +1399,7 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
     if color {
         tracing::debug!(key = k, ?formats, ?inputs, "Morfin: mesh material bindings");
     }
-    if inputs.len() > 32 {
+    if inputs.len() > morfin_vk::vk::interop::MAX_MESH_INPUTS {
         return None;
     }
     packet.heaps.feedback = color

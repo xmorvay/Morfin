@@ -8,6 +8,9 @@ use std::mem::zeroed;
 const PREFIX: u64 = 4 * 1024 * 1024;
 const LIMIT: u64 = 256 * 1024 * 1024;
 const ALIGN: u64 = 256;
+// A table consumes one shader register but can name many resources.
+// Do not increase the number of push constants or the VRAM budget.
+pub const MAX_MESH_INPUTS: usize = 64;
 
 struct Range {
     slot: usize,
@@ -17,11 +20,11 @@ struct Range {
 fn ranges(sources: &[(usize, u64)]) -> Result<(Vec<Range>, u64)> {
     let mut cursor = PREFIX;
     let mut ranges = Vec::<Range>::new();
-    if sources.is_empty() || sources.len() > 32 {
+    if sources.is_empty() || sources.len() > MAX_MESH_INPUTS {
         return Err("mesh buffer count".into());
     }
     for &(slot, n) in sources {
-        if n == 0 || n > LIMIT || slot >= 32 || ranges.iter().any(|r| r.slot == slot) {
+        if n == 0 || n > LIMIT || slot >= MAX_MESH_INPUTS || ranges.iter().any(|r| r.slot == slot) {
             return Err("invalid mesh range".into());
         }
         ranges.push(Range {
@@ -285,9 +288,11 @@ mod tests {
         assert!(n >= r[1].offset + 182452224);
         assert_eq!(n % 65536, 0);
         assert!(ranges(&[(31, 16)]).is_ok());
+        let all: Vec<_> = (0..MAX_MESH_INPUTS).map(|i| (i, 256)).collect();
+        assert_eq!(ranges(&all).unwrap().0.len(), MAX_MESH_INPUTS);
         for invalid in [
             &[(0, 0)][..],
-            &[(32, 16)],
+            &[(MAX_MESH_INPUTS, 16)],
             &[(4, LIMIT), (5, 1)],
             &[(1, 16), (1, 8)],
             &[(1, u64::MAX)],
