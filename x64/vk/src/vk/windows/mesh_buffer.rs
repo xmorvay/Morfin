@@ -109,6 +109,8 @@ const ARGUMENTS: u64 = 256 * 1024;
 /// generation of bytes that was current when the producer ran.
 pub struct FrameFeed {
     pub bytes: u64,
+    skip: u64,
+    length: u64,
     pub tiles: std::sync::OnceLock<Vec<FrameTile>>,
 }
 #[derive(Clone)]
@@ -121,9 +123,36 @@ impl FrameFeed {
     pub fn new(bytes: u64) -> Self {
         Self {
             bytes,
+            skip: 0,
+            length: bytes,
             tiles: Default::default(),
         }
     }
+    pub fn window(bytes: u64, skip: u64, length: u64) -> Result<Self> {
+        if bytes > LIMIT
+            || bytes % 4 != 0
+            || skip >= Self::PAGE
+            || skip % 16 != 0
+            || length == 0
+            || length % 4 != 0
+            || skip.checked_add(length).is_none_or(|n| n > bytes)
+        {
+            return Err("invalid heap window".into());
+        }
+        Ok(Self {
+            skip,
+            length,
+            ..Self::new(bytes)
+        })
+    }
+}
+#[test]
+fn descriptor_preserves_partial_first_and_last_heap_pages() {
+    let on = FrameFeed::window(131072, 16, 65540).unwrap();
+    assert_eq!((on.bytes, on.skip, on.length), (131072, 16, 65540));
+    assert!(FrameFeed::window(65536, 16, 65536).is_err());
+    assert!(FrameFeed::window(65536, 4, 4096).is_err());
+    assert!(FrameFeed::window(65536, 16, u64::MAX - 3).is_err());
 }
 pub struct FramePage {
     seed: MeshBuffer,
@@ -192,8 +221,8 @@ impl FramePage {
                 .iter_mut()
                 .find(|r| r.slot == slot && r.len == 256)
                 .ok_or("missing frame heap slot")?;
-            r.offset = seed.storage.size;
-            r.len = stream.bytes as u32;
+            r.offset = seed.storage.size + stream.skip;
+            r.len = stream.length as u32;
             r.alias = true;
             seed.feed = Some(stream);
         }
@@ -498,11 +527,17 @@ impl MeshBuffer {
         {
             return Err("invalid geometry subview".into());
         }
-        let root = self
-            .ranges
-            .iter()
-            .find(|r| r.slot == parent && (!r.alias || self.base + r.offset == self.storage.size))
-            .ok_or("invalid geometry subview parent")?;
+        let root =
+            self.ranges
+                .iter()
+                .find(|r| {
+                    r.slot == parent
+                        && (!r.alias
+                            || self.feed.as_ref().is_some_and(|f| {
+                                self.base + r.offset == self.storage.size + f.skip
+                            }))
+                })
+                .ok_or("invalid geometry subview parent")?;
         if delta
             .checked_add(bytes)
             .is_none_or(|end| end > u64::from(root.len))

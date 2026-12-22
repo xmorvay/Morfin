@@ -365,15 +365,40 @@ fn render(device: &ID3D12Device, mut items: Vec<Item>) -> Result<(), String> {
     }
     let passes = groups.len();
     for group in &groups {
+        let first = &groups[0][0];
+        let depth = Arc::ptr_eq(&first.tx, &group[0].tx);
+        let shared = first
+            .before
+            .as_ref()
+            .zip(group[0].before.as_ref())
+            .map(|(a, b)| {
+                a.colors
+                    .iter()
+                    .zip(&b.colors)
+                    .enumerate()
+                    .fold(0u8, |mask, (i, (l, r))| {
+                        mask | (u8::from(Arc::ptr_eq(l, r)) << i)
+                    })
+            });
         let n = group.iter().filter(|v| fourth(v) == Some(34)).count();
         tracing::info!(
+            depth,
+            ?shared,
             float = n,
             unorm = group.len() - n,
             "Morfin: Vulkan attachment set"
         );
     }
+    // Inspect the auxiliary group in isolation when targets cannot
+    // share depth. Never count its coverage toward the output image.
+    let aux = match std::env::var("MORFIN_VK_FRAME_SET").as_deref() {
+        Ok("float") => Some(34),
+        Ok("unorm") => Some(28),
+        _ => None,
+    };
     let main = groups
         .into_iter()
+        .filter(|g| aux.is_none() || g.iter().any(|v| fourth(v) == aux))
         .max_by_key(|v| v.len())
         .ok_or("no matching attachments")?;
     let count = main.len();
@@ -686,7 +711,12 @@ pub(super) fn geometry(
     let stream = if private {
         None
     } else {
-        sources.iter().position(feed::candidate)
+        sources
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| feed::candidate(s))
+            .max_by_key(|(_, s)| s.len)
+            .map(|(i, _)| i)
     };
     let plan: Vec<_> = sources
         .iter()
@@ -757,7 +787,11 @@ pub(super) fn geometry(
     }
     let binding = if let Some(i) = stream {
         let source = sources.remove(i);
-        Some((source.slot, feed::record(device, list, &source)?))
+        let generation = feed::record(device, list, &source).inspect_err(|_| {
+            // No private page was allocated. Another stream may still fit.
+            CHARGED.fetch_sub(bytes, Relaxed);
+        })?;
+        Some((source.slot, generation))
     } else {
         None
     };

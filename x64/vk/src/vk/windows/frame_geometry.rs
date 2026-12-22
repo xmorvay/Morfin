@@ -376,7 +376,11 @@ pub(super) fn check(
         .collect::<Vec<_>>();
     fill_frame_buffer(device, input.resource(), &pattern).map_err(VkError::InvalidArgument)?;
     let stream_draw = |last| {
-        let feed = Arc::new(FrameFeed::new(2 * tile));
+        let feed = Arc::new(if last == 2 {
+            FrameFeed::window(2 * tile, 16, 2 * tile - 32).map_err(VkError::InvalidArgument)?
+        } else {
+            FrameFeed::new(2 * tile)
+        });
         let tiles = [0, last].map(|i| FrameTile {
             source: input.clone(),
             offset: i * tile,
@@ -387,8 +391,15 @@ pub(super) fn check(
             .map_err(VkError::InvalidArgument)
     };
     let third = stream_draw(1)?;
-    let fourth = stream_draw(2)?;
-    let extra = [third.region(2).unwrap().0, fourth.region(2).unwrap().0];
+    let mut fourth = stream_draw(2)?;
+    let (at, n) = fourth.region(2).unwrap();
+    assert_eq!(u64::from(n), 2 * tile - 32);
+    assert_eq!(at % tile, 16);
+    fourth.frame_subview(5, 2, 16, 1024).unwrap();
+    assert_eq!(fourth.region(5), Some((at + 16, 1024)));
+    // Read whole tiles to verify the shader's subview did not change
+    // the bytes shared with the full-width range on another list.
+    let extra = [third.region(2).unwrap().0, at - 16];
     let mut draws = [first, second, third, fourth].map(|source| {
         let mut d = test_packet(20, vec![]);
         d.mesh_depth = Some(MeshDepth {

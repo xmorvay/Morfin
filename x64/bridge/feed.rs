@@ -10,6 +10,8 @@ struct Request {
     feed: Arc<FrameFeed>,
     slots: Vec<Option<FrameTile>>,
     start: u64,
+    heap_bytes: u64,
+    first: usize,
 }
 #[derive(Default)]
 struct State {
@@ -130,14 +132,19 @@ fn copy(
     }
 }
 pub(super) fn candidate(s: &MeshSource) -> bool {
-    s.offset == 0
-        && s.buffer_view
-        && s.len >= 128 << 20
-        && s.len <= 256 << 20
+    s.buffer_view
+        && s.offset % 16 == 0
+        && s.len >= 1 << 20
         && s.len % 4 == 0
-        && s.pin
-            .as_ref()
-            .is_some_and(|p| p.fed() && p.fed_mapping().is_none() && p.span().1 == s.len)
+        && s.pin.as_ref().is_some_and(|p| {
+            p.fed()
+                && p.fed_mapping().is_none()
+                && p.offset_in(p.span().0) == Some(0)
+                && (128 << 20..=256 << 20).contains(&p.span().1)
+                && s.offset
+                    .checked_add(s.len)
+                    .is_some_and(|end| end <= p.span().1)
+        })
 }
 pub(super) fn record(
     device: &ID3D12Device,
@@ -145,12 +152,17 @@ pub(super) fn record(
     src: &MeshSource,
 ) -> Result<Arc<FrameFeed>, String> {
     let (_, start, bytes) = crate::heapfeed::card_buffer().ok_or("frame graphics heap")?;
-    if bytes != src.len || !candidate(src) {
+    if !candidate(src) || src.pin.as_ref().map(|p| p.span()) != Some((start, bytes)) {
         return Err("frame graphics heap size".into());
     }
-    let feed = Arc::new(FrameFeed::new(bytes));
-    let mut slots = vec![None; bytes.div_ceil(PAGE) as usize];
-    let indices: Vec<_> = (0..slots.len())
+    // Round copies outwards at both ends. The descriptor sees only the
+    // requested bytes; global page identities survive narrower SRVs.
+    let first = (src.offset / PAGE) as usize;
+    let stop = (src.offset + src.len).next_multiple_of(PAGE).min(bytes);
+    let span = stop - first as u64 * PAGE;
+    let feed = Arc::new(FrameFeed::window(span, src.offset % PAGE, src.len)?);
+    let mut slots = vec![None; span.div_ceil(PAGE) as usize];
+    let indices: Vec<_> = (first..first + slots.len())
         .filter(|&i| {
             let at = i as u64 * PAGE;
             crate::heapfeed::touches_cards_own(start + at, (bytes - at).min(PAGE))
@@ -161,7 +173,9 @@ pub(super) fn record(
         // first generation and dirty replacements before capturing textures.
         let mut s = state();
         if s.reserved.is_none() {
-            let size = (slots.len() - indices.len()) as u64 * PAGE + (32 << 20);
+            // The first draw can name just a slice. Hold enough credit
+            // for subsequent full views, before admitting other pages.
+            let size = bytes.next_multiple_of(PAGE) + (32 << 20);
             if !reserve(size) {
                 return Err("frame input budget".into());
             }
@@ -176,7 +190,7 @@ pub(super) fn record(
         copy(&list.list, &src.src, bytes, &dst, &indices);
         barriers::wait_for_copy(list, Wait::CopyAfter, &src.src, None);
         for (i, &idx) in indices.iter().enumerate() {
-            slots[idx] = Some(FrameTile {
+            slots[idx - first] = Some(FrameTile {
                 source: dst.clone(),
                 offset: i as u64 * PAGE,
             });
@@ -188,6 +202,8 @@ pub(super) fn record(
         feed: feed.clone(),
         slots,
         start,
+        first,
+        heap_bytes: bytes,
     });
     Ok(feed)
 }
@@ -215,11 +231,15 @@ fn publish_inner(
     let count = bytes.div_ceil(PAGE) as usize;
     s.stable.resize(count, None);
     for mut request in sending {
-        if request.start != start || request.feed.bytes != bytes {
+        if request.start != start
+            || request.heap_bytes != bytes
+            || request.first + request.slots.len() > count
+        {
             return Err("frame heap changed".into());
         }
         let mut indices = Vec::new();
-        for (i, tile) in request.slots.iter_mut().enumerate() {
+        for (local, tile) in request.slots.iter_mut().enumerate() {
+            let i = local + request.first;
             let at = i as u64 * PAGE;
             let owned = crate::heapfeed::touches_cards_own(start + at, (bytes - at).min(PAGE));
             if owned != tile.is_some() {
@@ -251,7 +271,7 @@ fn publish_inner(
                     offset: i as u64 * PAGE,
                 };
                 s.stable[idx] = Some(tile.clone());
-                request.slots[idx] = Some(tile);
+                request.slots[idx - request.first] = Some(tile);
             }
         }
         let tiles = request
