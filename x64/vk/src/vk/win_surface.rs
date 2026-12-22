@@ -144,7 +144,10 @@ pub enum Input {
 }
 impl VkContext {
     pub fn pump(&self, events: &mut Vec<Input>) -> bool {
-        self.inst.window.as_ref().is_some_and(|window| window.pump(events))
+        self.inst
+            .window
+            .as_ref()
+            .is_some_and(|window| window.pump(events))
     }
 }
 
@@ -163,6 +166,9 @@ pub struct Presenter<'a> {
 impl Drop for Presenter<'_> {
     fn drop(&mut self) {
         // SAFETY: the presentation queue must release its images before the swapchain goes away.
+        let _lock = super::context::SUBMIT
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         unsafe {
             (self.ctx.dev.queue_wait_idle)(self.ctx.queue);
             (self.destroy)(self.ctx.device, self.chain, null());
@@ -172,6 +178,10 @@ impl Drop for Presenter<'_> {
 
 impl<'a> Presenter<'a> {
     pub fn new(ctx: &'a VkContext) -> Result<Self> {
+        Self::on_surface(ctx, ctx.inst.surface, false)
+    }
+
+    fn on_surface(ctx: &'a VkContext, surface: VkSurfaceKHR, srgb: bool) -> Result<Self> {
         let inst = &ctx.inst;
         let f = &inst.fns;
         let dev = &ctx.dev;
@@ -192,18 +202,22 @@ impl<'a> Presenter<'a> {
         unsafe {
             VkError::check(
                 "vkGetPhysicalDeviceSurfaceCapabilitiesKHR",
-                capabilities(ctx.physical, inst.surface, &mut caps),
+                capabilities(ctx.physical, surface, &mut caps),
             )?;
             let mut count = 0;
             VkError::check(
                 "vkGetPhysicalDeviceSurfaceFormatsKHR",
-                formats(ctx.physical, inst.surface, &mut count, null_mut()),
+                formats(ctx.physical, surface, &mut count, null_mut()),
             )?;
             let mut choices = vec![VkSurfaceFormatKHR::default(); count as usize];
             VkError::check(
                 "vkGetPhysicalDeviceSurfaceFormatsKHR",
-                formats(ctx.physical, inst.surface, &mut count, choices.as_mut_ptr()),
+                formats(ctx.physical, surface, &mut count, choices.as_mut_ptr()),
             )?;
+            choices.truncate(count as usize);
+            if srgb {
+                choices.retain(|f| f.format == VK_FORMAT_B8G8R8A8_SRGB);
+            }
             let format = choices
                 .iter()
                 .find(|c| {
@@ -227,7 +241,7 @@ impl<'a> Presenter<'a> {
             }
             let info = VkSwapchainCreateInfoKHR {
                 sType: VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
-                surface: inst.surface,
+                surface,
                 minImageCount: n,
                 imageFormat: format.format,
                 imageColorSpace: format.colorSpace,
@@ -273,6 +287,64 @@ impl<'a> Presenter<'a> {
         (self.size.width, self.size.height)
     }
 
+    fn acquire_image(&self) -> Result<(u32, VkImage)> {
+        let ctx = self.ctx;
+        let mut index = 0;
+        // SAFETY: the acquisition fence is fresh and not reused. A successful acquisition is
+        // waited to completion before writing to its image.
+        unsafe {
+            let ci = VkFenceCreateInfo {
+                sType: VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
+                pNext: null(),
+                flags: 0,
+            };
+            let mut fence = 0;
+            VkError::check(
+                "vkCreateFence",
+                (ctx.dev.create_fence)(ctx.device, &ci, null(), &mut fence),
+            )?;
+            let res = (self.acquire)(ctx.device, self.chain, 2_000_000_000, 0, fence, &mut index);
+            let waited = if matches!(res, VK_SUCCESS | VK_SUBOPTIMAL_KHR) {
+                VkError::check(
+                    "vkWaitForFences",
+                    (ctx.dev.wait_for_fences)(ctx.device, 1, &fence, 1, u64::MAX),
+                )
+            } else {
+                Err(VkError::Vulkan("vkAcquireNextImageKHR", res))
+            };
+            (ctx.dev.destroy_fence)(ctx.device, fence, null());
+            waited?;
+        }
+        let image = *self
+            .images
+            .get(index as usize)
+            .ok_or_else(|| unsupported("swapchain image index"))?;
+        Ok((index, image))
+    }
+
+    fn present_image(&self, index: u32) -> Result<()> {
+        let ctx = self.ctx;
+        let _lock = super::context::SUBMIT
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        // SAFETY: the copy and final image barrier have already completed on this queue.
+        unsafe {
+            let info = VkPresentInfoKHR {
+                sType: VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
+                swapchainCount: 1,
+                pSwapchains: &self.chain,
+                pImageIndices: &index,
+                ..std::mem::zeroed()
+            };
+            let code = (self.present)(ctx.queue, &info);
+            if code == VK_SUBOPTIMAL_KHR {
+                Ok(())
+            } else {
+                VkError::check("vkQueuePresentKHR", code)
+            }
+        }
+    }
+
     pub fn show_bgra(&mut self, pixels: &[u8]) -> Result<()> {
         let (width, height) = self.size();
         if pixels.len() != width as usize * height as usize * 4 {
@@ -292,37 +364,7 @@ impl<'a> Presenter<'a> {
             unsafe {
                 std::ptr::copy_nonoverlapping(pixels.as_ptr(), staging.mapped, pixels.len());
             }
-            let mut index = 0;
-            // SAFETY: the acquisition fence is fresh and not reused. A successful acquisition is
-            // waited to completion before writing to its image.
-            unsafe {
-                let ci = VkFenceCreateInfo {
-                    sType: VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
-                    pNext: null(),
-                    flags: 0,
-                };
-                let mut fence = 0;
-                VkError::check(
-                    "vkCreateFence",
-                    (ctx.dev.create_fence)(ctx.device, &ci, null(), &mut fence),
-                )?;
-                let res =
-                    (self.acquire)(ctx.device, self.chain, 2_000_000_000, 0, fence, &mut index);
-                let waited = if matches!(res, VK_SUCCESS | VK_SUBOPTIMAL_KHR) {
-                    VkError::check(
-                        "vkWaitForFences",
-                        (ctx.dev.wait_for_fences)(ctx.device, 1, &fence, 1, u64::MAX),
-                    )
-                } else {
-                    Err(VkError::Vulkan("vkAcquireNextImageKHR", res))
-                };
-                (ctx.dev.destroy_fence)(ctx.device, fence, null());
-                waited?;
-            }
-            let image = *self
-                .images
-                .get(index as usize)
-                .ok_or_else(|| unsupported("swapchain image index"))?;
+            let (index, image) = self.acquire_image()?;
             ctx.submit_one_shot(ctx.queue, |cmd| {
                 let barrier =
                     |old, new, src: (VkFlags64, VkFlags64), dst: (VkFlags64, VkFlags64)| {
@@ -384,24 +426,166 @@ impl<'a> Presenter<'a> {
 
                 Ok(())
             })?;
-            // SAFETY: the copy and final image barrier have already completed on this queue.
-            unsafe {
-                let info = VkPresentInfoKHR {
-                    sType: VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
-                    swapchainCount: 1,
-                    pSwapchains: &self.chain,
-                    pImageIndices: &index,
-                    ..std::mem::zeroed()
-                };
-                let code = (self.present)(ctx.queue, &info);
-                if code == VK_SUBOPTIMAL_KHR {
-                    Ok(())
-                } else {
-                    VkError::check("vkQueuePresentKHR", code)
-                }
-            }
+            self.present_image(index)
         })();
         ctx.destroy_buffer_alloc(staging);
         result
+    }
+}
+
+/// A dedicated WSI surface on the same Vulkan device as the translated
+/// programs. Only the owner thread creates, pumps and closes this window.
+struct FrameSurface<'a> {
+    ctx: &'a VkContext,
+    handle: VkSurfaceKHR,
+    window: Window,
+}
+impl Drop for FrameSurface<'_> {
+    fn drop(&mut self) {
+        // SAFETY: FrameDisplay drops its swapchain first, and the window last.
+        unsafe {
+            (self.ctx.inst.fns.destroy_surface_khr.unwrap())(
+                self.ctx.inst.handle,
+                self.handle,
+                null(),
+            )
+        }
+    }
+}
+pub(super) struct FrameDisplay<'a> {
+    swap: Presenter<'a>,
+    surface: FrameSurface<'a>,
+}
+impl<'a> FrameDisplay<'a> {
+    pub(super) fn new(ctx: &'a VkContext, visible: bool) -> Result<Self> {
+        let lib = VulkanLibrary::load().map_err(VkError::Loader)?;
+        let window = Window::new(visible)?;
+        let handle = window.surface(&lib, ctx.inst.handle)?;
+        let surface = FrameSurface {
+            ctx,
+            handle,
+            window,
+        };
+        let supports = ctx
+            .inst
+            .fns
+            .get_physical_device_surface_support_khr
+            .ok_or_else(|| unsupported("surface support query"))?;
+        let mut supported = 0;
+        // SAFETY: query the exact queue family and the new surface on this instance.
+        unsafe {
+            VkError::check(
+                "vkGetPhysicalDeviceSurfaceSupportKHR",
+                supports(ctx.physical, ctx.family, handle, &mut supported),
+            )?;
+        }
+        if supported == 0 {
+            return Err(unsupported("graphics queue cannot present this window"));
+        }
+        // Vulkan 1.0 optimal BLIT_SRC / BLIT_DST format feature bits.
+        for (format, flag) in [
+            (VK_FORMAT_R8G8B8A8_SRGB, 0x400),
+            (VK_FORMAT_B8G8R8A8_SRGB, 0x800),
+        ] {
+            let mut props = VkFormatProperties::default();
+            unsafe {
+                (ctx.inst.fns.get_physical_device_format_properties)(
+                    ctx.physical,
+                    format,
+                    &mut props,
+                );
+            }
+            if props.optimalTilingFeatures & flag == 0 {
+                return Err(unsupported("sRGB frame blit"));
+            }
+        }
+        let swap = Presenter::on_surface(ctx, handle, true)?;
+        Ok(Self { swap, surface })
+    }
+
+    pub(super) fn pump(&self) -> bool {
+        let mut events = Vec::new();
+        self.surface.window.pump(&mut events) && !events.iter().any(|e| matches!(e, Input::Key(27)))
+    }
+
+    // An unsuccessful recording discards this display, including its acquired
+    // image. The caller must not retry on the same chain after an error.
+    pub(super) fn render(
+        &mut self,
+        record: impl FnOnce(VkCommandBuffer) -> Result<(VkImage, [u32; 2])>,
+    ) -> Result<()> {
+        let ctx = self.surface.ctx;
+        let (index, dst) = self.swap.acquire_image()?;
+        let (w, h) = self.swap.size();
+        ctx.submit_one_shot(ctx.queue, |cmd| {
+            let (src, [width, height]) = record(cmd)?;
+            let layers = VkImageSubresourceLayers {
+                aspectMask: VK_IMAGE_ASPECT_COLOR_BIT,
+                mipLevel: 0,
+                baseArrayLayer: 0,
+                layerCount: 1,
+            };
+            let extent = |x, y| {
+                [
+                    VkOffset3D::default(),
+                    VkOffset3D {
+                        x: x as i32,
+                        y: y as i32,
+                        z: 1,
+                    },
+                ]
+            };
+            let region = VkImageBlit2 {
+                sType: VK_STRUCTURE_TYPE_IMAGE_BLIT_2,
+                pNext: null(),
+                srcSubresource: layers,
+                srcOffsets: extent(width, height),
+                dstSubresource: layers,
+                dstOffsets: extent(w, h),
+            };
+            let info = VkBlitImageInfo2 {
+                sType: VK_STRUCTURE_TYPE_BLIT_IMAGE_INFO_2,
+                pNext: null(),
+                srcImage: src,
+                srcImageLayout: VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                dstImage: dst,
+                dstImageLayout: VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                regionCount: 1,
+                pRegions: &region,
+                filter: VK_FILTER_NEAREST,
+            };
+            use super::barriers::cmd_transition_image;
+            // SAFETY: the caller retains the sRGB source and transitions it to
+            // TRANSFER_SRC. The acquisition fence gives exclusive access to dst.
+            unsafe {
+                cmd_transition_image(
+                    ctx,
+                    cmd,
+                    dst,
+                    VK_IMAGE_ASPECT_COLOR_BIT,
+                    VK_IMAGE_LAYOUT_UNDEFINED,
+                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                    0,
+                    0,
+                    VK_PIPELINE_STAGE_2_BLIT_BIT,
+                    VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                );
+                (ctx.dev.cmd_blit_image2)(cmd, &info);
+                cmd_transition_image(
+                    ctx,
+                    cmd,
+                    dst,
+                    VK_IMAGE_ASPECT_COLOR_BIT,
+                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                    VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                    VK_PIPELINE_STAGE_2_BLIT_BIT,
+                    VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                    0,
+                    0,
+                );
+            }
+            Ok(())
+        })?;
+        self.swap.present_image(index)
     }
 }
