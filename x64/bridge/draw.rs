@@ -83,7 +83,7 @@ pub(crate) fn submitted(list: &HostList) {
         });
 }
 
-pub(super) fn observe(s: &State, list: &HostList, call: Call) {
+pub(super) fn observe(s: &mut State, list: &HostList, call: Call) {
     let _ = before_draw(s, list, call);
 }
 pub(crate) struct Probe {
@@ -223,7 +223,7 @@ fn color_probe() -> bool {
     static ACTIVE: OnceLock<bool> = OnceLock::new();
     *ACTIVE.get_or_init(|| std::env::var("MORFIN_COLOR_PROBE").as_deref() == Ok("1"))
 }
-pub(super) fn before_draw(s: &State, list: &HostList, call: Call) -> Option<Box<Probe>> {
+pub(super) fn before_draw(s: &mut State, list: &HostList, call: Call) -> Option<Box<Probe>> {
     static TRACE: OnceLock<bool> = OnceLock::new();
     let trace = *TRACE.get_or_init(|| std::env::var("MORFIN_DRAW_TRACE").as_deref() == Ok("1"));
     if !trace && (!enabled() || !matches!(call, Call::Vertices(_, 1, _, 0) | Call::Mesh(_))) {
@@ -364,6 +364,12 @@ pub(super) fn before_draw(s: &State, list: &HostList, call: Call) -> Option<Box<
         if enabled()
             && let Call::Mesh(n) = call
         {
+            // In handoff mode this is the head of a split, before the
+            // ordinary dispatch path. Do not prepare every candidate twice
+            // while waiting for the requested frame, groups or sample slot.
+            if handoff::active() && (s.masked_out() || s.prepare_for(list, true).is_none()) {
+                return;
+            }
             probe = prepare_mesh(s, list, k, n);
         }
         if enabled()

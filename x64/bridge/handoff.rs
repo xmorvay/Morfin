@@ -295,14 +295,6 @@ pub(crate) fn capture(s: &mut State, head: &HostList, x: u32) -> Option<Box<Prob
     {
         return None;
     }
-    let mut selected = false;
-    morfin_world::with_key(s.pipeline as This, |k| {
-        selected = live_materials().is_some_and(|keys| keys.contains(k));
-    });
-    if !selected || s.masked_out() {
-        return None;
-    }
-    s.prepare_for(head, true)?;
     let probe = before_draw(s, head, Call::Mesh(x))?;
     let mesh = probe.packet.mesh_depth.as_ref()?;
     if !eligible(&probe.name, &mesh.colors)
