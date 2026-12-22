@@ -617,6 +617,7 @@ fn packet(
                 .map(|v| v.0 as u32)
                 .collect(),
             resident: None,
+            planes: None,
             groups,
             previous: Vec::new(),
         }),

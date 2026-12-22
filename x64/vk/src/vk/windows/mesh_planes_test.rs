@@ -136,6 +136,7 @@ impl VkContext {
                         colors: colors.clone(),
                         groups: 1,
                         resident: None,
+                        planes: None,
                         previous,
                     });
                     self.draw_prepared(d, None, None, |_| {

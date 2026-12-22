@@ -177,12 +177,13 @@ pub struct SampledImage {
     pub extent: [u32; 2],
     pub base_mip: u32,
 }
-/// Isolated D16 replay. The initial depth belongs to this very draw, not a
-/// previous frame. No write reaches the shared game target during validation.
+/// Initial depth belongs to this draw. Validation uses packed CPU bytes.
+/// The optional shared G-buffer receives results in a separate output bank.
 pub struct MeshDepth {
     /// D32F, S8 and ordered four-byte render targets or just D16 when empty.
     pub colors: Vec<u32>,
     pub resident: Option<crate::vk::interop::MeshBuffer>,
+    pub planes: Option<crate::vk::interop::MeshPlanes>,
     pub groups: u32,
     pub previous: Vec<u8>,
 }
@@ -833,8 +834,22 @@ impl PassImage {
         extent: VkExtent3D,
         base: u64,
         upload: bool,
+        shared: Option<(&crate::vk::interop::MeshPlanes, usize)>,
     ) {
-        let (regions, count) = self.regions(base, extent);
+        let (packed, count) = self.regions(base, extent);
+        let mut regions = packed;
+        let staging = buffer;
+        let buffer = if let Some((planes, first)) = shared {
+            for (i, region) in regions[..count as usize].iter_mut().enumerate() {
+                // Six attachments and depth/stencil were validated before recording.
+                let (offset, pitch) = planes.plane(first + i, !upload).expect("validated plane");
+                region.bufferOffset = offset;
+                region.bufferRowLength = pitch / if first + i == 1 { 1 } else { 4 };
+            }
+            planes.buffer()
+        } else {
+            buffer
+        };
         // SAFETY: the caller bounds each plane and keeps the images and the
         // staging buffer alive through this single submission.
         unsafe {
@@ -896,6 +911,16 @@ impl PassImage {
                     ..zeroed()
                 };
                 (ctx.dev.cmd_copy_image_to_buffer2)(cmd, &copy);
+                if shared.is_some_and(|(p, _)| p.verify()) {
+                    // Independent tightly packed reference. Both copies read
+                    // the same transfer-source image and write disjoint buffers.
+                    let check = VkCopyImageToBufferInfo2 {
+                        dstBuffer: staging,
+                        pRegions: packed.as_ptr(),
+                        ..copy
+                    };
+                    (ctx.dev.cmd_copy_image_to_buffer2)(cmd, &check);
+                }
             }
         }
     }
@@ -1009,6 +1034,8 @@ impl VkContext {
             .as_ref()
             .map_or(&[][..], |m| m.colors.as_slice());
         let pixels = u64::from(width) * u64::from(height);
+        let planes = d.mesh_depth.as_ref().and_then(|m| m.planes.as_ref());
+        let skip_readback = planes.is_some_and(|p| !p.verify());
         let dispatch = if let Some(depth) = &d.mesh_depth {
             if !self.mesh
                 || shared.is_some()
@@ -1026,11 +1053,23 @@ impl VkContext {
                 || !d.state.depth_test
                 || (!gbuffer && !d.state.depth_write)
                 || !(1..=65535).contains(&depth.groups)
-                || pixels.checked_mul(if gbuffer {
-                    5 + 4 * color_formats.len() as u64
-                } else {
-                    2
-                }) != Some(depth.previous.len() as u64)
+                || match planes {
+                    Some(p) => {
+                        !gbuffer
+                            || color_formats.len() != 6
+                            || !p.matches(self, d.size)
+                            || !depth.previous.is_empty()
+                            || reference.is_some()
+                            || !d.heaps.feedback
+                    }
+                    None => {
+                        pixels.checked_mul(if gbuffer {
+                            5 + 4 * color_formats.len() as u64
+                        } else {
+                            2
+                        }) != Some(depth.previous.len() as u64)
+                    }
+                }
             {
                 return Err(unsupported("mesh depth input"));
             }
@@ -1435,9 +1474,9 @@ impl VkContext {
         let out = (base + arena.bytes.len()).next_multiple_of(256);
         let upload = (out + n).next_multiple_of(256);
         let buffer = res.staging.insert(self.create_shared_buffer(
-            (if shared.is_some() {
+            (if shared.is_some() || skip_readback {
                 out
-            } else if mesh {
+            } else if mesh && planes.is_none() {
                 upload + n
             } else {
                 out + n
@@ -1469,7 +1508,9 @@ impl VkContext {
         };
         // SAFETY: global header, relocated guest data and result never overlap.
         unsafe {
-            if let Some(depth) = &d.mesh_depth {
+            if let Some(depth) = &d.mesh_depth
+                && planes.is_none()
+            {
                 std::ptr::copy_nonoverlapping(
                     depth.previous.as_ptr(),
                     buffer.mapped.add(upload),
@@ -1589,7 +1630,15 @@ impl VkContext {
                         stages: VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
                         access: VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT,
                     };
-                    r.copy(self, cmd, buffer.buffer, one, 128 + i as u64 * 4, false);
+                    r.copy(
+                        self,
+                        cmd,
+                        buffer.buffer,
+                        one,
+                        128 + i as u64 * 4,
+                        false,
+                        None,
+                    );
                     cmd_transition_image(
                         self,
                         cmd,
@@ -1627,7 +1676,15 @@ impl VkContext {
                         stages: VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
                         access: VK_ACCESS_2_SHADER_READ_BIT,
                     };
-                    r.copy(self, cmd, buffer.buffer, one, 128 + i as u64 * 4, true);
+                    r.copy(
+                        self,
+                        cmd,
+                        buffer.buffer,
+                        one,
+                        128 + i as u64 * 4,
+                        true,
+                        None,
+                    );
                 }
             }
             if let Some(existing) = initial {
@@ -1640,8 +1697,19 @@ impl VkContext {
                 );
             }
             if mesh {
-                for t in &transfers {
-                    t.copy(self, cmd, buffer.buffer, extent, upload as u64, true);
+                if let Some(p) = planes {
+                    p.ownership(cmd, true);
+                }
+                for (i, t) in transfers.iter().enumerate() {
+                    t.copy(
+                        self,
+                        cmd,
+                        buffer.buffer,
+                        extent,
+                        upload as u64,
+                        true,
+                        planes.map(|p| (p, if i == 0 { 0 } else { i + 1 })),
+                    );
                 }
             } else {
                 let (previous, src_stage) = if initial.is_some() {
@@ -1744,8 +1812,19 @@ impl VkContext {
                 (dev.cmd_pipeline_barrier2)(cmd, &dep);
                 return Ok(());
             }
-            for t in &transfers {
-                t.copy(self, cmd, buffer.buffer, extent, out as u64, false);
+            for (i, t) in transfers.iter().enumerate() {
+                t.copy(
+                    self,
+                    cmd,
+                    buffer.buffer,
+                    extent,
+                    out as u64,
+                    false,
+                    planes.map(|p| (p, if i == 0 { 0 } else { i + 1 })),
+                );
+            }
+            if let Some(p) = planes {
+                p.ownership(cmd, false);
             }
             let barrier = VkMemoryBarrier2 {
                 sType: VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
@@ -1820,7 +1899,11 @@ impl VkContext {
                 bytes: arena.bytes.len(),
             });
         }
-        let pixels = unsafe { std::slice::from_raw_parts(buffer.mapped.add(out), n) }.to_vec();
+        let pixels = if skip_readback {
+            Vec::new()
+        } else {
+            unsafe { std::slice::from_raw_parts(buffer.mapped.add(out), n) }.to_vec()
+        };
         // Multi-target changes are counted separately for each plane by the caller.
         let changed = if gbuffer {
             0
