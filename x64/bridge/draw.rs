@@ -1639,6 +1639,15 @@ fn prepare_mesh(
     static VRAM: OnceLock<bool> = OnceLock::new();
     let large = *VRAM.get_or_init(|| std::env::var("MORFIN_MESH_VRAM").as_deref() == Ok("1"));
     let mut total_gpu = 0u64;
+    let isolated = color
+        && !handoff::active()
+        && live_materials().is_some()
+        && std::env::var("MORFIN_MESH_WIDE_PROBE").as_deref() == Ok("1");
+    let geometry_budget = if isolated {
+        morfin_vk::vk::interop::MeshBuffer::PROBE_BYTES
+    } else {
+        morfin_vk::vk::interop::MeshBuffer::LIVE_BYTES
+    };
     for input in inputs {
         audit.phase = "descriptor";
         audit.slot = packet.inputs.len();
@@ -1773,7 +1782,7 @@ fn prepare_mesh(
             && (len > 2 * 1024 * 1024 || (color && len >= 32768 && pinned.is_some()))
         {
             total_gpu = total_gpu.checked_add(len)?;
-            if total_gpu > 256 * 1024 * 1024 {
+            if total_gpu > geometry_budget {
                 audit.phase = "geometry budget";
                 audit.count = total_gpu;
                 return None;
@@ -2080,7 +2089,7 @@ fn prepare_mesh(
         let bytes = resident.iter().chain(&sources).try_fold(0u64, |n, s| {
             n.checked_add(s.len.checked_next_multiple_of(256)?)
         });
-        if bytes.is_some_and(|v| v <= 256 * 1024 * 1024) && sources.iter().all(|s| s.len > 0) {
+        if bytes.is_some_and(|v| v <= geometry_budget) && sources.iter().all(|s| s.len > 0) {
             if audit.on {
                 tracing::info!(
                     key = k,
@@ -2098,7 +2107,7 @@ fn prepare_mesh(
             geometry = resident.iter().map(Interval::from_source).collect();
         }
         packet.mesh_depth.as_mut()?.resident = Some(
-            share_geometry(list, resident, leader)
+            share_geometry(list, resident, leader, isolated)
                 .map_err(|error| {
                     tracing::warn!(key=k,%error,"Morfin: shared geometry unavailable");
                 })
@@ -2328,6 +2337,7 @@ fn share_geometry(
     list: &HostList,
     mut sources: Vec<MeshSource>,
     leader: Option<&Probe>,
+    isolated: bool,
 ) -> Result<morfin_vk::vk::interop::MeshBuffer, String> {
     use crate::{barriers::Wait, host::transition};
     let device = &host().ok_or("missing device")?.device;
@@ -2366,7 +2376,11 @@ fn share_geometry(
         view
     } else {
         let plan: Vec<_> = sources.iter().map(|s| (s.slot, s.len)).collect();
-        morfin_vk::vk::interop::MeshBuffer::new(device, &plan)?
+        if isolated {
+            morfin_vk::vk::interop::MeshBuffer::isolated_probe(device, &plan)?
+        } else {
+            morfin_vk::vk::interop::MeshBuffer::new(device, &plan)?
+        }
     };
     let dst = gpu.resource();
     let mut destinations = Vec::new();

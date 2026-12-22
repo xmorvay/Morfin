@@ -18,6 +18,10 @@ struct Range {
     len: u32,
 }
 fn ranges(sources: &[(usize, u64)]) -> Result<(Vec<Range>, u64)> {
+    ranges_with_budget(sources, LIMIT)
+}
+
+fn ranges_with_budget(sources: &[(usize, u64)], budget: u64) -> Result<(Vec<Range>, u64)> {
     let mut cursor = PREFIX;
     let mut ranges = Vec::<Range>::new();
     if sources.is_empty() || sources.len() > MAX_MESH_INPUTS {
@@ -33,7 +37,7 @@ fn ranges(sources: &[(usize, u64)]) -> Result<(Vec<Range>, u64)> {
             len: n as u32,
         });
         cursor = (cursor + n).next_multiple_of(ALIGN);
-        if cursor > PREFIX + LIMIT {
+        if cursor > PREFIX + budget {
             return Err("mesh buffer too large".into());
         }
     }
@@ -122,8 +126,18 @@ impl Drop for Allocation {
     }
 }
 impl MeshBuffer {
+    pub const LIVE_BYTES: u64 = LIMIT;
+    // Several 6-target packets span 275,056,608 bytes across distinct
+    // views. Only isolated comparison draws may use the wider aggregate.
+    pub const PROBE_BYTES: u64 = LIMIT + 16 * 1024 * 1024;
+
     pub fn new(device: &ID3D12Device, sources: &[(usize, u64)]) -> Result<Self> {
-        let (ranges, size) = ranges(sources)?;
+        Self::geometry(device, ranges(sources)?)
+    }
+    pub fn isolated_probe(device: &ID3D12Device, sources: &[(usize, u64)]) -> Result<Self> {
+        Self::geometry(device, ranges_with_budget(sources, Self::PROBE_BYTES)?)
+    }
+    fn geometry(device: &ID3D12Device, (ranges, size): (Vec<Range>, u64)) -> Result<Self> {
         Self::allocate(
             device,
             ranges,
@@ -546,6 +560,16 @@ mod tests {
         ] {
             assert!(member_ranges(&root, 1, &plan).is_none());
         }
+    }
+
+    #[test]
+    fn larger_isolated_probe_keeps_live_and_single_view_limits() {
+        let views = [(0, 182452224), (1, 275056608 - 182452224)];
+        assert!(ranges(&views).is_err());
+        assert!(ranges_with_budget(&views, MeshBuffer::PROBE_BYTES).is_ok());
+        assert!(ranges_with_budget(&[(0, LIMIT + 4)], MeshBuffer::PROBE_BYTES).is_err());
+        let oversize = [(0, LIMIT), (1, 16 * 1024 * 1024 + 1)];
+        assert!(ranges_with_budget(&oversize, MeshBuffer::PROBE_BYTES).is_err());
     }
 
     #[test]
