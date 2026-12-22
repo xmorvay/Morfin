@@ -126,6 +126,9 @@ fn run_inner(
         }
     }
     default(&mut cmd, "LARP_LAZY_PIPELINES", "1");
+    if d3d12 && profile.value("display.frame_pacing") == Some("game") {
+        default(&mut cmd, "LARP_SL_REFLEX_SLEEP", "game");
+    }
     if d3d12 && profile.value("display.colour_filter") == Some("true") {
         default(&mut cmd, "MORFIN_SDR_COLOUR", "1");
     }

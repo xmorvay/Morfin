@@ -388,6 +388,9 @@ enum SlSleep {
     /// without sleep and 3.5-4 with sleep. In the RTX 3070 unlocker VIrage
     /// A/B, skipping sleep improved frame pacing.
     Auto,
+    /// Keep markers but let the game pace native frames. Re-evaluate on each
+    /// tick so toggling frame generation restores its usual policy at once.
+    Game,
     Always,
     Off,
 }
@@ -395,6 +398,7 @@ enum SlSleep {
 fn parse_sl_sleep(value: &str) -> SlSleep {
     match value.trim().to_ascii_lowercase().as_str() {
         "" | "auto" => SlSleep::Auto,
+        "game" => SlSleep::Game,
         "1" | "on" | "true" | "always" => SlSleep::Always,
         "0" | "off" | "false" => SlSleep::Off,
         _ => {
@@ -411,7 +415,7 @@ const fn should_sl_sleep(
     limit_active: bool,
 ) -> bool {
     match policy {
-        SlSleep::Auto => !(dlss_fg_running && dlss_fg_unlocker) || limit_active,
+        SlSleep::Auto | SlSleep::Game => !(dlss_fg_running && dlss_fg_unlocker) || limit_active,
         SlSleep::Always => true,
         SlSleep::Off => false,
     }
@@ -423,6 +427,9 @@ fn sl_sleep_policy() -> SlSleep {
         let policy = parse_sl_sleep(&std::env::var("LARP_SL_REFLEX_SLEEP").unwrap_or_default());
         match policy {
             SlSleep::Auto => {}
+            SlSleep::Game => {
+                tracing::info!("Game pacing for native frames, retaining Reflex markers and automatic pacing for frame generation");
+            }
             SlSleep::Always => {
                 tracing::info!("LARP_SL_REFLEX_SLEEP=1 forces slReflexSleep even while an unlocked DLSS Frame Generation stack is active");
             }
@@ -434,9 +441,16 @@ fn sl_sleep_policy() -> SlSleep {
     })
 }
 
+fn tick_policy(policy: SlSleep, held: impl FnOnce() -> bool) -> SlSleep {
+    match policy {
+        SlSleep::Game if !held() => SlSleep::Off,
+        other => other,
+    }
+}
+
 fn sl_sleep_now() -> bool {
     should_sl_sleep(
-        sl_sleep_policy(),
+        tick_policy(sl_sleep_policy(), sleep_held),
         matches!(crate::dlssfg::running(), Some(crate::dlssfg::Generator::Dlss)),
         crate::streamline::dlss_fg_unlocker_active(),
         GIVEN_LIMIT.load(Relaxed) != 0,
@@ -1580,6 +1594,22 @@ mod tests {
         for value in ["0", "off", "OFF", "false", " False "] {
             assert_eq!(parse_sl_sleep(value), SlSleep::Off, "{value}");
         }
+    }
+
+    #[test]
+    fn game_pacing_preserves_auto_sleep_for_generated_frames_and_driver_caps() {
+        assert_eq!(parse_sl_sleep(" Game "), SlSleep::Game);
+        for held in [false, true, false] {
+            let policy = tick_policy(SlSleep::Game, || held);
+            assert_eq!(should_sl_sleep(policy, false, false, held), held);
+        }
+        for policy in [SlSleep::Off, SlSleep::Auto, SlSleep::Always] {
+            assert_eq!(tick_policy(policy, || unreachable!()), policy);
+        }
+        assert!(should_sl_sleep(SlSleep::Game, true, false, false));
+        assert!(!should_sl_sleep(SlSleep::Game, true, true, false));
+        assert!(should_sl_sleep(SlSleep::Game, false, false, true));
+        assert!(should_sl_sleep(SlSleep::Game, true, true, true));
     }
 
     #[test]
