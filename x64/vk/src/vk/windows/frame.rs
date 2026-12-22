@@ -87,6 +87,7 @@ pub(super) struct Recording<'a> {
 pub struct FrameReport {
     pub size: [u32; 2],
     pub commands: usize,
+    pub rejected: Vec<(usize, String)>,
     pub missing_views: usize,
     pub bad_samplers: usize,
     pub rgba: Option<Vec<u8>>,
@@ -377,10 +378,13 @@ impl VkContext {
         if !display.pump() {
             return Err(unsupported("closed Vulkan display"));
         }
+        let mut rejected = Vec::new();
         display.render(|cmd| {
             recording.cmd = cmd;
-            for d in draws {
-                self.sequence(
+            for (index, d) in draws.into_iter().enumerate() {
+                // sequence validates the complete packet before emitting its
+                // first command. Device failures always abort the submission.
+                match self.sequence(
                     d,
                     vec![],
                     None,
@@ -389,7 +393,19 @@ impl VkContext {
                     Some(&mut recording),
                     &prepare,
                     &|_, _| {},
-                )?;
+                ) {
+                    Ok(_) => (),
+                    Err(e @ (VkError::InvalidArgument(_) | VkError::Unsupported(_))) => {
+                        rejected.push((index, e.to_string()))
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+            if recording.draws.is_empty() {
+                return Err(unsupported(&format!(
+                    "no recordable geometry: {:?}",
+                    rejected.first()
+                )));
             }
             targets.encode(&recording)
         })?;
@@ -412,9 +428,21 @@ impl VkContext {
                 .to_vec()
             }
         });
+        let commands = recording.draws.len();
+        let size = targets.size;
+        drop(recording);
+        drop(targets);
+        drop(heap);
+        if visible {
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(8);
+            while std::time::Instant::now() < until && display.pump() {
+                std::thread::sleep(std::time::Duration::from_millis(16));
+            }
+        }
         Ok(FrameReport {
-            size: targets.size,
-            commands: recording.draws.len(),
+            rejected,
+            size,
+            commands,
             missing_views,
             bad_samplers,
             rgba,

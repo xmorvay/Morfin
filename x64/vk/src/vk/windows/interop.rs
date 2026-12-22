@@ -617,6 +617,31 @@ pub fn render_title(
     Ok(SceneTexture(output))
 }
 
+/// The device only identifies the adapter for shared input buffers.
+/// No host render target is passed in or returned.
+pub fn render_geometry_frame(
+    device: &ID3D12Device,
+    packets: Vec<super::world_pipeline::DirectDraw>,
+    visible: bool,
+    capture: Option<&std::path::Path>,
+) -> Result<super::world_pipeline::FrameReport> {
+    let report = context(device)?
+        .frame_geometry(packets, capture.is_some(), visible)
+        .map_err(err)?;
+    if let (Some(path), Some(data)) = (capture, &report.rgba) {
+        image::save_buffer_with_format(
+            path,
+            data,
+            report.size[0],
+            report.size[1],
+            image::ColorType::Rgba8,
+            image::ImageFormat::Png,
+        )
+        .map_err(err)?;
+    }
+    Ok(report)
+}
+
 /// Render a captured, fully-resolved mesh after the graphics prefix fence.
 /// This does not borrow the presentation thread or the swap chain.
 pub fn render_mesh(
