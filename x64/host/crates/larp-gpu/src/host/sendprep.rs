@@ -49,23 +49,65 @@ fn min_weight() -> u64 {
 static CALLS_THIS_FRAME: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 static PLAN_LIMIT: [AtomicU64; 2] = [const { AtomicU64::new(2) }; 2];
 
-fn use_frame_limit() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| {
-        std::env::var("MORFIN_PREPARE_FRAME").as_deref() == Ok("1")
-            && std::env::var_os("LARP_SEND_AS_PREPARED_MAX_INFLIGHT").is_none()
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum PrepareMode {
+    Fixed,
+    Frame,
+    Trial,
+}
+
+fn prepare_mode() -> PrepareMode {
+    static MODE: OnceLock<PrepareMode> = OnceLock::new();
+    *MODE.get_or_init(|| {
+        if std::env::var_os("LARP_SEND_AS_PREPARED_MAX_INFLIGHT").is_some() {
+            return PrepareMode::Fixed;
+        }
+        match std::env::var("MORFIN_PREPARE_FRAME").as_deref() {
+            Ok("1") => PrepareMode::Frame,
+            Ok("trial") if std::env::var("MORFIN_FRAME_TIMES").as_deref() == Ok("1")
+                && std::env::var_os("LARP_DATA_DIR").is_some() => PrepareMode::Trial,
+            _ => PrepareMode::Fixed,
+        }
     })
+}
+
+// Match the camera intervals in gpu_work. Opposite ordering in the second
+// half balances drift. The default is restored at the last boundary.
+fn trial_frame(frame: u64) -> bool {
+    matches!(frame.saturating_sub(6400) / 600, 1 | 2 | 4 | 7)
+}
+
+#[test]
+fn preparation_trial_balances_order_and_restores_default() {
+    let expected = [false, true, true, false, true, false, false, true, false];
+    for (i, active) in expected.into_iter().enumerate() {
+        let start = 6400 + i as u64 * 600;
+        assert_eq!(trial_frame(start), active);
+        assert_eq!(trial_frame(start + 599), active);
+    }
+    assert!(!trial_frame(6399));
+    assert!(!trial_frame(u64::MAX));
 }
 
 fn frame_limit(calls: u64) -> u64 {
     calls.clamp(2, 8)
 }
 
-pub(crate) fn finish_frame() {
-    if use_frame_limit() {
-        for (calls, limit) in CALLS_THIS_FRAME.iter().zip(&PLAN_LIMIT) {
-            limit.store(frame_limit(calls.swap(0, Relaxed)), Relaxed);
+pub(crate) fn finish_frame(frame: u64) {
+    let adaptive = match prepare_mode() {
+        PrepareMode::Fixed => return,
+        PrepareMode::Frame => true,
+        PrepareMode::Trial => {
+            let active = trial_frame(frame);
+            if (6400..=11200).contains(&frame) && (frame - 6400).is_multiple_of(600) {
+                tracing::info!(frame, active, "D3D12 preparation trial");
+            }
+            active
         }
+    };
+    for (calls, limit) in CALLS_THIS_FRAME.iter().zip(&PLAN_LIMIT) {
+        let count = calls.swap(0, Relaxed);
+        limit.store(if adaptive { frame_limit(count) } else { split_max_inflight() }, Relaxed);
     }
 }
 
@@ -113,7 +155,7 @@ fn mode() -> u8 {
                 parts = parts(),
                 min_weight = min_weight(),
                 max_inflight = split_max_inflight(),
-                frame_limit = use_frame_limit(),
+                frame_limit = ?prepare_mode(),
                 "send as prepared: {}",
                 if m == REPORT {
                     "groups planned and timed, behaviour unchanged"
@@ -633,7 +675,7 @@ pub(crate) fn execute(host: &super::Host, lists: &[This], queue: usize) -> bool 
         return false;
     }
     let sent = host.signalled[queue].load(Acquire);
-    let limit = if use_frame_limit() {
+    let limit = if prepare_mode() != PrepareMode::Fixed {
         CALLS_THIS_FRAME[queue].fetch_add(1, Relaxed);
         PLAN_LIMIT[queue].load(Relaxed)
     } else {
