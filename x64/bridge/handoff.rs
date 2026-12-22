@@ -2,7 +2,7 @@
 //! The continuation starts with a one-command indirect D3D12 fallback.
 //! Only a completed Vulkan draw with valid resources can suppress it.
 use super::*;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use windows::core::Interface;
 
 pub(crate) fn active() -> bool {
@@ -683,18 +683,28 @@ pub(crate) fn arm(probe: Box<Probe>, head: &HostList, tail: &HostList, x: u32) -
 }
 
 fn wait(queue: &ID3D12CommandQueue, fence: &ID3D12Fence, value: u64) -> Option<()> {
-    // SAFETY: a queue-owned signal, checked before any readback access.
+    use windows::Win32::{
+        Foundation::{CloseHandle, WAIT_OBJECT_0},
+        System::Threading::{CreateEventW, WaitForSingleObject},
+    };
+    // SAFETY: the fence belongs to one prefix. The auto-reset event is
+    // private to this wait, and is closed on success, timeout or failure.
     unsafe {
         queue.Signal(fence, value).ok()?;
-    }
-    let start = Instant::now();
-    loop {
-        match unsafe { fence.GetCompletedValue() } {
+        match fence.GetCompletedValue() {
             u64::MAX => return None,
             v if v >= value => return Some(()),
-            _ if start.elapsed() > Duration::from_millis(350) => return None,
-            _ => std::thread::sleep(Duration::from_millis(1)),
+            _ => {}
         }
+        let event = CreateEventW(None, false, false, None).ok()?;
+        let done = fence.SetEventOnCompletion(value, event).is_ok()
+            && WaitForSingleObject(event, 350) == WAIT_OBJECT_0;
+        let _ = CloseHandle(event);
+        if !done {
+            return None;
+        }
+        let completed = fence.GetCompletedValue();
+        (completed != u64::MAX && completed >= value).then_some(())
     }
 }
 
