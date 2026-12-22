@@ -11798,6 +11798,15 @@ void comp_main()
         _37522 = 65535u;
     }
     uint _37526 = min((((_169 + 352u) >> 5u) << 2u), 2147483584u);
+#if MORFIN_WAVE_BINS
+    // Partition live material IDs in one wave. No consumer uses the old
+    // counter value, so independent bins can be incremented in parallel.
+    {
+        uint first_bin = _37522;
+        uint matching_lanes = WaveMatch(first_bin).x;
+        if (first_bin != 65535u && firstbitlow(matching_lanes) == WaveGetLaneIndex())
+        {
+#else
     // Each pass retires the first pending lane's bin, including the no-bin sentinel.
     // A 32-lane wave therefore needs at most 32 passes.
     bool pending_bin = true;
@@ -11812,18 +11821,33 @@ void comp_main()
                 uint matching_lanes = WaveActiveBallot(matches).x;
                 if (firstbitlow(matching_lanes) == WaveGetLaneIndex())
                 {
+#endif
                     uint _37551 = first_bin * 4u;
                     uint _37556 = asuint(asfloat(table_lists.Load<uint>((_37526 >> 2u) * 4 + 0)));
                     uint _37564 = asuint(asfloat(view_shifts.Load<uint>((min((min(_37556, 2097151u) << 2u), 2147483584u) >> 2u) * 4 + 0)));
                     uint _37565 = _37551 + _37564;
                     uint _37573;
                     heap_RWByteAddressBuffer(min(_37556, 999999u)).InterlockedAdd((min(((_37565 < _37564) ? _37551 : _37565), 2147483584u) >> 2u) * 4 + 0, countbits(matching_lanes), _37573);
+#if MORFIN_WAVE_BINS
+        }
+    }
+#else
                 }
             }
             pending_bin = !matches;
         }
     } while (WaveActiveAnyTrue(pending_bin));
+#endif
     uint _37587 = min((((_169 + 480u) >> 5u) << 2u), 2147483584u);
+#if MORFIN_WAVE_BINS
+    // Partition live material IDs in one wave. No consumer uses the old
+    // counter value, so independent bins can be incremented in parallel.
+    {
+        uint first_bin = _37521;
+        uint matching_lanes = WaveMatch(first_bin).x;
+        if (first_bin != 65535u && firstbitlow(matching_lanes) == WaveGetLaneIndex())
+        {
+#else
     // Each pass retires the first pending lane's bin, including the no-bin sentinel.
     // A 32-lane wave therefore needs at most 32 passes.
     bool pending_second_bin = true;
@@ -11838,17 +11862,23 @@ void comp_main()
                 uint matching_lanes = WaveActiveBallot(matches).x;
                 if (firstbitlow(matching_lanes) == WaveGetLaneIndex())
                 {
+#endif
                     uint _37612 = first_bin * 4u;
                     uint _37617 = asuint(asfloat(table_lists.Load<uint>((_37587 >> 2u) * 4 + 0)));
                     uint _37625 = asuint(asfloat(view_shifts.Load<uint>((min((min(_37617, 2097151u) << 2u), 2147483584u) >> 2u) * 4 + 0)));
                     uint _37626 = _37612 + _37625;
                     uint _37634;
                     heap_RWByteAddressBuffer(min(_37617, 999999u)).InterlockedAdd((min(((_37626 < _37625) ? _37612 : _37626), 2147483584u) >> 2u) * 4 + 0, countbits(matching_lanes), _37634);
+#if MORFIN_WAVE_BINS
+        }
+    }
+#else
                 }
             }
             pending_second_bin = !matches;
         }
     } while (WaveActiveAnyTrue(pending_second_bin));
+#endif
 }
 
 [WaveSize(32)]
