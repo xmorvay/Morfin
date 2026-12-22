@@ -1290,10 +1290,24 @@ const PICTURE_TRIAL: &[(u64, &str, &str)] = &[
     (6, "timecycle_quality", "medium"),
 ];
 
+// The same quality controls as the graphics table in x64/loader. Odd
+// phases test a single group. Even phases restore the player's own values.
+// The data is applied through the live queue and never saved to settings.ini.
+const DISTANCE_TRIAL: &[(u64, &str, &str)] = &[
+    (1, "tree_quality", "high"),
+    (1, "imposter_quality", "high"),
+];
+
 fn queue_picture_trial() {
     use std::sync::atomic::AtomicU64;
     static LAST: AtomicU64 = AtomicU64::new(u64::MAX);
-    let Some(phase) = larp_gpu::queue::picture_trial_phase() else { return };
+    let (phase, trial) = if let Some(phase) = larp_gpu::queue::distance_trial_phase() {
+        (phase, DISTANCE_TRIAL)
+    } else if let Some(phase) = larp_gpu::queue::picture_trial_phase() {
+        (phase, PICTURE_TRIAL)
+    } else {
+        return;
+    };
     if LAST.load(Ordering::Relaxed) == phase || QUEUED.load(Ordering::Acquire) {
         return;
     }
@@ -1303,7 +1317,7 @@ fn queue_picture_trial() {
         return;
     }
     let mut changed = 0;
-    for &(group, key, value) in PICTURE_TRIAL {
+    for &(group, key, value) in trial {
         let Some(o) = s.opts.iter_mut().find(|o| o.def.key == key) else { continue };
         if o.env.is_some() || o.title.is_none() || !o.def.target.in_block() || !matches!(o.def.when, When::Now) {
             continue;
@@ -1312,6 +1326,9 @@ fn queue_picture_trial() {
         let wanted = if group == phase { pick } else { o.wanted };
         if wanted != o.running {
             o.queued = Some(wanted);
+            let from = o.written().or(o.title);
+            let to = wanted.map(|i| o.def.choices[i].value).or(o.title);
+            tracing::info!(target: "morfin::benchmark", phase, key, ?from, ?to, "picture setting");
             changed += 1;
         }
     }
@@ -1324,7 +1341,7 @@ fn queue_picture_trial() {
 
 #[test]
 fn picture_trial_only_uses_live_fields_with_valid_choices() {
-    for &(_, key, value) in PICTURE_TRIAL {
+    for &(_, key, value) in PICTURE_TRIAL.iter().chain(DISTANCE_TRIAL) {
         let def = definitions().find(|def| def.key == key).unwrap();
         assert!(matches!(def.when, When::Now) && def.target.in_block(), "{key}");
         assert!(parse(def, value).flatten().is_some(), "{key} = {value}");

@@ -1178,6 +1178,35 @@ pub fn picture_trial_phase() -> Option<u64> {
     presented().checked_sub(6400).map(|f| (f / 1000).min(7))
 }
 
+/// Alternate reference and test windows without moving or reloading the
+/// player. The final window stays on the original settings.
+pub fn distance_trial_phase() -> Option<u64> {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if !*ENABLED.get_or_init(|| {
+        std::env::var("MORFIN_PICTURE_TEST").as_deref() == Ok("distance")
+            && std::env::var("MORFIN_FRAME_TIMES").as_deref() == Ok("1")
+            && std::env::var_os("LARP_DATA_DIR").is_some()
+    }) {
+        return None;
+    }
+    distance_phase(presented())
+}
+
+fn distance_phase(frame: u64) -> Option<u64> {
+    frame.checked_sub(6400).map(|n| (n / 900).min(10))
+}
+
+#[test]
+fn distance_windows_end_on_the_original_settings() {
+    assert_eq!(distance_phase(6399), None);
+    for phase in 0..=10 {
+        let first = 6400 + phase * 900;
+        assert_eq!(distance_phase(first), Some(phase));
+        assert_eq!(distance_phase(first + 899), Some(phase));
+    }
+    assert_eq!(distance_phase(u64::MAX), Some(10));
+}
+
 /// Frames presented so far ([`FRAMES`]).
 pub(crate) fn presented() -> u64 {
     FRAMES.load(Ordering::Relaxed)
