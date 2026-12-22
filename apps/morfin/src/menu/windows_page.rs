@@ -416,6 +416,7 @@ fn rows() -> &'static [Row] {
         add(a,"tex_lod_scale_buildings","Bina dokuları","Bina dokularının ayrıntı mesafesini ayarlar.");
         add(a,"tex_lod_scale_objects","Nesne dokuları","Nesne dokularının ayrıntı mesafesini ayarlar.");
         add(a,"texture_streaming_quality","Doku yükleme","Yüklenen dokuların kalite düzeyini belirler.");
+        add(a,"max_tex_upgrades_per_frame","Kare başına doku yenileme","Bir karede daha ayrıntılı hâle gelebilecek doku sayısını sınırlar. Yüksek değerler yükleme sırasında takılmaya yol açabilir.");
         add(a,"tree_quality","Ağaç kalitesi","Ağaç modellerinin ayrıntı düzeyini ayarlar.");
         add(a,"imposter_quality","Uzak modeller","Uzaktaki modellerin basitleştirilmiş görünümlerini ayarlar.");
         add(a,"lighting_quality","Doğrudan aydınlatma","Lambalar ve farlar gibi ışık kaynaklarının çevreyi nasıl aydınlattığını ayarlar.");
