@@ -2,6 +2,8 @@
 //! until the result has been compared with the same host draw.
 #[path = "frame.rs"]
 mod frame;
+#[path = "frame_geometry.rs"]
+mod frame_geometry;
 pub use frame::FrameReport;
 #[path = "color_probe.rs"]
 mod color_probe;
@@ -1660,14 +1662,22 @@ impl VkContext {
             return Err(unsupported("native draw upload"));
         }
         let resident = d.mesh_depth.as_ref().and_then(|m| m.resident.as_ref());
-        let (arena_gpu_va, space_size) = match resident {
-            Some(buf) => buf
-                .limits(self, arena.bytes.len())
-                .ok_or_else(|| unsupported("shared mesh layout"))?,
-            None => (
-                buffer.device_address + base as u64,
-                arena.bytes.len() as u64,
-            ),
+        let local = recording.as_ref().and_then(|r| r.geometry);
+        let (arena_gpu_va, space_size) = if let Some(gpu) = local {
+            if arena.bytes.len() as u64 > gpu.capacity {
+                return Err(unsupported("frame prefix growth"));
+            }
+            (gpu.address, gpu.size)
+        } else {
+            match resident {
+                Some(buf) => buf
+                    .limits(self, arena.bytes.len())
+                    .ok_or_else(|| unsupported("shared mesh layout"))?,
+                None => (
+                    buffer.device_address + base as u64,
+                    arena.bytes.len() as u64,
+                ),
+            }
         };
         let globals = RuntimeGlobals {
             arena_gpu_va,
@@ -1736,7 +1746,15 @@ impl VkContext {
             }
         };
         let inputs = |cmd, first: bool| unsafe {
-            if first && let Some(gpu) = resident {
+            if first && let Some(page) = local {
+                page.upload(
+                    self,
+                    cmd,
+                    buffer.buffer,
+                    base as u64,
+                    arena.bytes.len() as u64,
+                );
+            } else if first && let Some(gpu) = resident {
                 gpu.acquire(cmd, buffer.buffer, base as u64, arena.bytes.len() as u64);
             }
             for image in defaults.iter().copied() {

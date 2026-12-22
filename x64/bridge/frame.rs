@@ -299,7 +299,7 @@ fn render(device: &ID3D12Device, mut items: Vec<Item>) -> Result<(), String> {
         .rgba
         .as_ref()
         .map(|pixels| pixels.chunks_exact(4).filter(|p| *p != [0; 4]).count());
-    tracing::info!(?covered,size=?report.size,commands=report.commands,rejected=report.rejected.len(),missing_views=report.missing_views,bad_samplers=report.bad_samplers,"Morfin: Vulkan material buffer presented");
+    tracing::info!(?covered,size=?report.size,commands=report.commands,arena_bytes=report.geometry_pages,uploaded_bytes=report.copied_geometry,rejected=report.rejected.len(),missing_views=report.missing_views,bad_samplers=report.bad_samplers,"Morfin: Vulkan material buffer presented");
     Ok(())
 }
 

@@ -251,6 +251,7 @@ impl MeshBuffer {
             ranges,
             size,
             VK_BUFFER_USAGE_TRANSFER_DST_BIT
+                | VK_BUFFER_USAGE_TRANSFER_SRC_BIT
                 | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
                 | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
         )
@@ -444,6 +445,23 @@ impl MeshBuffer {
             .iter()
             .find(|r| r.slot == slot)
             .map(|r| (r.offset, r.len))
+    }
+    pub(in crate::vk) fn frame_source(
+        &self,
+        ctx: &VkContext,
+    ) -> std::result::Result<(VkBuffer, u64, u64), VkError> {
+        if !self.standalone()
+            || !std::ptr::eq(self.storage.ctx, ctx)
+            || self.base >= self.storage.size
+        {
+            return Err(super::super::context::unsupported("foreign frame geometry"));
+        }
+        Ok((self.storage.buffer, self.storage.size, self.base))
+    }
+    pub(in crate::vk) fn frame_intervals(&self) -> impl Iterator<Item = (u64, u64)> + '_ {
+        self.ranges
+            .iter()
+            .map(|s| (self.base + s.offset, u64::from(s.len)))
     }
     pub fn geometry_bytes(&self) -> u64 {
         self.ranges.iter().map(|r| u64::from(r.len)).sum()

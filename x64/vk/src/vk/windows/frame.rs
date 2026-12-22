@@ -80,6 +80,7 @@ pub(super) struct Lease<'a> {
 pub(super) struct Recording<'a> {
     pub(super) cmd: VkCommandBuffer,
     pub(super) draws: Vec<Lease<'a>>,
+    pub(super) geometry: Option<frame_geometry::Address>,
     pub(super) acquired: std::collections::HashSet<VkImage>,
 }
 
@@ -88,6 +89,8 @@ pub(super) struct Recording<'a> {
 pub struct FrameReport {
     pub size: [u32; 2],
     pub commands: usize,
+    pub geometry_pages: u64,
+    pub copied_geometry: u64,
     pub rejected: Vec<(usize, String)>,
     pub missing_views: usize,
     pub bad_samplers: usize,
@@ -362,10 +365,20 @@ impl VkContext {
     ) -> Result<FrameReport, VkError> {
         let heap = DeviceTextureHeap::new(self);
         let targets = Targets::new(self, &heap, &draws, read)?;
+        let mut draws = draws;
+        // Resolve shader-relative offsets while the host ranges are pinned.
+        // Only the packed parameters and SPIR-V survive into recording.
+        let prepared: Vec<_> = draws.iter().map(&prepare).collect();
+        let sizes: Vec<_> = prepared
+            .iter()
+            .map(|r| r.as_ref().map_or(0, |(a, _)| a.bytes.len()))
+            .collect();
+        let geometry = frame_geometry::Geometry::upload(self, &mut draws, &sizes)?;
         let mut display = FrameDisplay::new(self, visible, targets.size)?;
         let mut recording = Recording {
             cmd: Default::default(),
             draws: Vec::with_capacity(draws.len()),
+            geometry: None,
             acquired: Default::default(),
         };
         if !display.pump() {
@@ -374,7 +387,9 @@ impl VkContext {
         let mut rejected = Vec::new();
         display.render(|cmd| {
             recording.cmd = cmd;
-            for (index, d) in draws.into_iter().enumerate() {
+            for (index, (d, program)) in draws.into_iter().zip(prepared).enumerate() {
+                recording.geometry = geometry.addresses[index];
+                let program = std::cell::Cell::new(Some(program));
                 // sequence validates the complete packet before emitting its
                 // first command. Device failures always abort the submission.
                 match self.sequence(
@@ -384,7 +399,11 @@ impl VkContext {
                     None,
                     &heap,
                     Some(&mut recording),
-                    &prepare,
+                    &|_| {
+                        program
+                            .take()
+                            .ok_or_else(|| unsupported("repeated frame preparation"))?
+                    },
                     &|_, _| {},
                 ) {
                     Ok(_) => (),
@@ -423,7 +442,10 @@ impl VkContext {
         });
         let commands = recording.draws.len();
         let size = targets.size;
+        let geometry_pages = geometry.resident;
+        let copied_geometry = geometry.copied;
         drop(recording);
+        drop(geometry);
         drop(targets);
         drop(heap);
         if visible {
@@ -433,6 +455,8 @@ impl VkContext {
             }
         }
         Ok(FrameReport {
+            geometry_pages,
+            copied_geometry,
             rejected,
             size,
             commands,
