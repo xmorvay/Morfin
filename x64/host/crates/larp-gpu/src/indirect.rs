@@ -95,7 +95,11 @@ groupshared uint group_all_fit;
 groupshared uint largest_asked;
 groupshared uint all_asked;
 groupshared uint changed_count;
+#ifdef SINGLE_RECORD
+[numthreads(1, 1, 1)]
+#else
 [numthreads(64, 1, 1)]
+#endif
 void main(uint3 id : SV_DispatchThreadID, uint gi : SV_GroupIndex) {
     uint eff_count = records;
     // Bit 3: the check of one dispatch record executed as made (one group,
@@ -164,12 +168,14 @@ void main(uint3 id : SV_DispatchThreadID, uint gi : SV_GroupIndex) {
     uint2 draw_counts = uint2(0, 0);
     uint3 groups = uint3(0, 0, 0);
     uint3 orig = uint3(0, 0, 0);
+#ifndef SINGLE_RECORD
     if (gi == 0) {
         largest_asked = 0;
         all_asked = 0;
         changed_count = 0;
         group_all_fit = 0;
     }
+#endif
     if (active && rkind <= 1) {
         // Draws: vertex or index count, then instances.
         uint2 want = uint2(src_args[src_at], src_args[src_at + 1u]);
@@ -225,6 +231,34 @@ void main(uint3 id : SV_DispatchThreadID, uint gi : SV_GroupIndex) {
         cost = g.x * g.y * g.z * 128u;
         groups = g;
     }
+#ifdef SINGLE_RECORD
+    // PengVIn mesh_grid.comp lets independent records run without a scan.
+    // For one record the D3D12 budget still needs one saturating charge.
+    // Never use a readback or an unchecked indirect dispatch here.
+    if (!active) return;
+    uint was;
+    bool over = false;
+    if (cost != 0) {
+        uint before;
+        InterlockedOr(budget[0], 0u, before);
+        while (before < BUDGET) {
+            uint next = before + min(cost, BUDGET - before);
+            uint prior;
+            InterlockedCompareExchange(budget[0], before, next, prior);
+            if (prior == before) break;
+            before = prior;
+        }
+        over = before >= BUDGET || cost > BUDGET - before;
+    }
+    if (asked != 0) {
+        InterlockedMax(budget[1], asked, was);
+        InterlockedAdd(budget[2], asked, was);
+    }
+    InterlockedAdd(budget[6], 1u, was);
+    if (any((over ? uint3(0, 0, 0) : groups) != orig)) {
+        InterlockedAdd(budget[5], 1u, was);
+    }
+#else
     costs[gi] = cost;
     GroupMemoryBarrierWithGroupSync();
     if (active && rkind > 2 && asked != 0) {
@@ -326,6 +360,7 @@ void main(uint3 id : SV_DispatchThreadID, uint gi : SV_GroupIndex) {
     if (!active) {
         return;
     }
+#endif
     if (rkind <= 1) {
         if (over) {
             draw_counts = uint2(0, 0);
@@ -361,6 +396,7 @@ void main(uint3 id : SV_DispatchThreadID, uint gi : SV_GroupIndex) {
 "#;
 
 struct Clamp {
+    single: Option<ID3D12PipelineState>,
     root: ID3D12RootSignature,
     pso: ID3D12PipelineState,
 }
@@ -392,7 +428,31 @@ pub(crate) fn own_pipeline() -> Option<&'static ID3D12PipelineState> {
 
 fn make() -> windows::core::Result<Clamp> {
     let device = &host().ok_or_else(windows::core::Error::empty)?.device;
-    make_for(device)
+    let mut clamp = make_for(device)?;
+    if crate::gpu_work::configured() != 0 {
+        match make_from(device, &single_source(SPLIT)) {
+            Ok(c) => clamp.single = Some(c.pso),
+            Err(e) => tracing::warn!(%e, "using the group clamp for single records"),
+        }
+    }
+    Ok(clamp)
+}
+
+fn single_source(parts: u32) -> String {
+    format!("#define SINGLE_RECORD 1\n{}", clamp_source(parts))
+}
+
+// Dispatch and DispatchMesh carry three words. Other signatures, including
+// rectangle expansion and the diagnostics pass, keep the full group.
+fn single_kind(kind: u32, records: u32, flags: u32) -> Option<u8> {
+    if records != 1 || flags & (CHECK | RECT_EXPAND_DRAW | RECT_EXPAND_INDEXED) != 0 {
+        return None;
+    }
+    match kind {
+        10 => Some(crate::gpu_work::MESH),
+        2 => Some(crate::gpu_work::COMPUTE),
+        _ => None,
+    }
 }
 
 fn make_for(device: &ID3D12Device) -> windows::core::Result<Clamp> {
@@ -446,7 +506,7 @@ fn make_from(device: &ID3D12Device, source: &str) -> windows::core::Result<Clamp
             },
             ..Default::default()
         })?;
-        Ok(Clamp { root, pso })
+        Ok(Clamp { root, pso, single: None })
     }
 }
 
@@ -660,7 +720,6 @@ fn split_flags(hash: &str) -> u32 {
 }
 
 /// The check of a record executed as made ([`record_check`]).
-#[cfg(feature = "diagnostics")]
 const CHECK: u32 = 8;
 /// Zero-GS `TOPO(19)` indirect `DRAW` expansion (`3 -> 6` vertices per rect).
 const RECT_EXPAND_DRAW: u32 = 16;
@@ -1052,16 +1111,24 @@ fn record_passes(c: &Clamp, l: &ID3D12GraphicsCommandList, budget: u64, passes: 
     // in `COMMON` / `GENERIC_READ` via implicit buffer promotion, and the
     // scratch destination stays `COMMON`, as the host copies do.
     unsafe {
-        let mut bound = false;
+        let mut bound = None;
         for &(src_gpu, count_gpu, dst_gpu, constants, records) in passes {
             if records == 0 {
                 continue;
             }
-            if !bound {
+            let single = c.single.as_ref().and_then(|pso| {
+                let bit = single_kind(constants[0], records, constants[4])?;
+                if !crate::gpu_work::enabled(bit) { return None; }
+                crate::gpu_work::hit(bit);
+                Some(pso)
+            });
+            if bound.is_none() {
                 l.SetComputeRootSignature(&c.root);
-                l.SetPipelineState(&c.pso);
                 l.SetComputeRootUnorderedAccessView(4, budget);
-                bound = true;
+            }
+            if bound != Some(single.is_some()) {
+                l.SetPipelineState(single.unwrap_or(&c.pso));
+                bound = Some(single.is_some());
             }
             l.SetComputeRoot32BitConstants(0, 6, constants.as_ptr().cast(), 0);
             l.SetComputeRootShaderResourceView(1, src_gpu);
@@ -1374,15 +1441,56 @@ mod tests {
         groups: u32,
         spent: u32,
     ) -> windows::core::Result<([[u32; 3]; N], [u32; 10])> {
+        readback::<N>(device, &make_from(device, &clamp_source(N as u32))?, 2, [groups, 1, 1], spent)
+    }
+
+    #[test]
+    fn single_only_for_unambiguous_dispatches() {
+        assert_eq!(single_kind(2, 1, IN_PARTS), Some(crate::gpu_work::COMPUTE));
+        assert_eq!(single_kind(10, 1, 1), Some(crate::gpu_work::MESH));
+        for args in [(10, 0, 0), (10, 2, 0), (1, 1, 0), (2, 1, CHECK), (0, 1, RECT_EXPAND_DRAW)] {
+            assert_eq!(single_kind(args.0, args.1, args.2), None);
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a D3D12 device"]
+    fn single_record_gpu_parity() -> windows::core::Result<()> {
+        use windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_12_0;
+        let mut device: Option<ID3D12Device> = None;
+        // SAFETY: select the default adapter and write into a fresh device slot.
+        unsafe { D3D12CreateDevice(None, D3D_FEATURE_LEVEL_12_0, &mut device)? };
+        let device = device.unwrap();
+        let group = make_for(&device)?;
+        let single = make_from(&device, &single_source(SPLIT))?;
+        for given in [[0,1,1], [1,1,1], [17,0,1], [128,2,3], [PART,1,1], [PART+1,1,1],
+                      [345600,1,1], [u32::MAX;3]] {
+            for spent in [0, BUDGET-128, BUDGET-1, BUDGET] {
+                for kind in [2,10] {
+                    let run = |c: &Clamp| if kind == 2 {
+                        readback::<{SPLIT as usize}>(&device, c, kind, given, spent).map(|(r,w)| (r.to_vec(),w))
+                    } else {
+                        readback::<1>(&device, c, kind, given, spent).map(|(r,w)| (r.to_vec(),w))
+                    };
+                    assert_eq!(run(&group)?, run(&single)?, "kind={kind} given={given:?} spent={spent}");
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[cfg(windows)]
+    fn readback<const N: usize>(
+        device: &ID3D12Device,
+        clamp: &Clamp,
+        kind: u32,
+        given: [u32; 3],
+        spent: u32,
+    ) -> windows::core::Result<([[u32; 3]; N], [u32; 10])> {
         use crate::host::transition;
         use std::time::{Duration, Instant};
         use windows::core::Interface;
 
-        let clamp = if N == SPLIT as usize {
-            make_for(device)?
-        } else {
-            make_from(device, &clamp_source(N as u32))?
-        };
         let split_bytes = N as u64 * PART_BYTES;
         // Only four tiny committed buffers. No global host, pools, or presentation.
         let buffer = |kind, bytes, state| -> windows::core::Result<ID3D12Resource> {
@@ -1436,7 +1544,7 @@ mod tests {
         unsafe {
             let mut ptr = std::ptr::null_mut();
             upload.Map(0, Some(&D3D12_RANGE::default()), Some(&mut ptr))?;
-            ptr.cast::<[u32; 3]>().write_unaligned([groups, 1, 1]);
+            ptr.cast::<[u32; 3]>().write_unaligned(given);
             let mut initial = [0u32; 10];
             initial[0] = spent;
             ptr.cast::<u8>().add(PART_BYTES as usize).cast::<[u32; 10]>().write_unaligned(initial);
@@ -1454,14 +1562,14 @@ mod tests {
             list.ResourceBarrier(&[transition(&budget, D3D12_RESOURCE_STATE_COPY_DEST, uav)]);
             // One clamp group only. The generated indirect records are never executed.
             assert!(record_clamp_at(
-                &clamp,
+                clamp,
                 &list,
                 (&dst, 0),
                 budget.GetGPUVirtualAddress(),
                 (&upload, 0),
                 None,
-                (2, PART_BYTES as u32, 1),
-                split_flags("2dc364df5d3278b8")
+                (kind, PART_BYTES as u32, 1),
+                if kind == 2 { split_flags("2dc364df5d3278b8") } else { 0 }
             ));
             list.ResourceBarrier(&[
                 transition(&dst, uav, D3D12_RESOURCE_STATE_COPY_SOURCE),
@@ -1476,7 +1584,7 @@ mod tests {
             while fence.GetCompletedValue() < 1 {
                 assert!(
                     start.elapsed() < Duration::from_secs(10),
-                    "AMD clamp fence timed out"
+                    "clamp fence timed out"
                 );
                 std::thread::sleep(Duration::from_millis(1));
             }
@@ -1491,8 +1599,8 @@ mod tests {
                 .cast::<[u32; 10]>()
                 .read_unaligned();
             back.Unmap(0, Some(&D3D12_RANGE::default()));
-            eprintln!("AMD clamp readback parts={N} groups={groups} spent={spent}: {records:?}, budget {words:?}");
-            let probe = cfg!(feature = "diagnostics");
+            let groups = given[0];
+            let probe = cfg!(feature = "diagnostics") && kind == 2 && given[1..] == [1, 1];
             assert_eq!(words[3], if probe { groups } else { 0 });
             assert_eq!(words[4], u32::from(probe && groups > N as u32 * PART));
             assert_eq!(words[6], 1);

@@ -1341,6 +1341,7 @@ extern "system" fn present(
     // Diagnostics: the pass recorder's frame, triggers and saves.
     #[cfg(feature = "diagnostics")]
     crate::passrec::presented(frame);
+    crate::gpu_work::present(frame);
     drop(order);
     if let Some(hook) = ON_PRESENT.get() {
         hook();
