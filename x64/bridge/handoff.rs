@@ -747,6 +747,7 @@ fn run(queue: &ID3D12CommandQueue, work: &mut Work, args: &ID3D12Resource) -> Op
         .map_err(|error| tracing::warn!(frame,%error,"Morfin: mesh handoff draw failed"))
         .ok()?;
     let render_us = render.elapsed().as_micros() as u64;
+    let resolve_us = (render.duration_since(begin).as_micros() as u64).saturating_sub(prefix_us);
     let access = report.access.as_ref()?;
     view_history()
         .lock()
@@ -818,6 +819,7 @@ fn run(queue: &ID3D12CommandQueue, work: &mut Work, args: &ID3D12Resource) -> Op
         shared,
         verify,
         prefix_us,
+        resolve_us,
         render_us,
         total_us = begin.elapsed().as_micros() as u64,
         "Morfin: Vulkan mesh output submitted instead of host dispatch"

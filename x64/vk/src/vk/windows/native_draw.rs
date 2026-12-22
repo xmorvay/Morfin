@@ -1107,6 +1107,7 @@ impl VkContext {
         prepare: &dyn Fn(&DirectDraw) -> Result<(Arena, crate::vk::world::DrawProgram), VkError>,
         later: &dyn Fn(VkCommandBuffer, Step),
     ) -> Result<DrawReport, VkError> {
+        let entered = std::time::Instant::now();
         let (mut d, head) = match rest.pop() {
             Some(last) => (last, Some(leader)),
             None => (leader, None),
@@ -1203,6 +1204,7 @@ impl VkContext {
         }
         let scissor = clip(v, d.size)?;
         let (mut arena, mut program) = prepare(&d)?;
+        let prepared = std::time::Instant::now();
         if let Some(mask) = d.quad_mask {
             // Only single-sample inputs reach this path. The per-draw
             // override supersedes the pipeline's static sample mask.
@@ -1834,6 +1836,20 @@ impl VkContext {
                 (dev.cmd_draw)(cmd, d.vertices, d.instances, d.first, d.first_instance);
             }
         };
+        if planes.is_some() || follower {
+            // Per-packet CPU spans stop before recursion. The inner draw's
+            // queue wait must not be charged against every following member.
+            tracing::info!(
+                follower,
+                remaining = rest.len(),
+                prepare_us = prepared.duration_since(entered).as_micros() as u64,
+                bindings_us = compile_start.duration_since(prepared).as_micros() as u64,
+                pipeline_us,
+                attachments_us =
+                    (compile_start.elapsed().as_micros() as u64).saturating_sub(pipeline_us),
+                "Morfin: Vulkan mesh preparation"
+            );
+        }
         if let Some(leader) = head {
             if default_table || !variants.is_empty() {
                 return Err(unsupported("invalid batch material"));
