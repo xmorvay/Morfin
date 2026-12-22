@@ -697,6 +697,7 @@ struct Resources<'a> {
     views: Vec<VkImageView>,
     pool: VkDescriptorPool,
     pipe: VkPipeline,
+    cached: bool,
     experiments: Vec<VkPipeline>,
     samplers: Vec<VkSampler>,
     staging: Option<VkBufferAlloc>,
@@ -933,7 +934,9 @@ impl Drop for Resources<'_> {
             for pipeline in self.experiments.drain(..) {
                 (c.dev.destroy_pipeline)(c.device, pipeline, null());
             }
-            (c.dev.destroy_pipeline)(c.device, self.pipe, null());
+            if !self.cached {
+                (c.dev.destroy_pipeline)(c.device, self.pipe, null());
+            }
             (c.dev.destroy_descriptor_pool)(c.device, self.pool, null());
             for sampler in self.samplers.drain(..) {
                 (c.dev.destroy_sampler)(c.device, sampler, null());
@@ -1168,6 +1171,7 @@ impl VkContext {
             views: Vec::new(),
             pool: 0,
             pipe: 0,
+            cached: false,
             experiments: Vec::new(),
             samplers: Vec::new(),
             staging: None,
@@ -1405,14 +1409,29 @@ impl VkContext {
             );
         }
         let colors = [d.format];
-        res.pipe = link.build(
-            &program,
-            if mesh { color_formats } else { &colors },
-            if mesh { d.format } else { 0 },
-            1,
-            3,
-            d.state,
-        )?;
+        let compile_start = std::time::Instant::now();
+        let cache_hit;
+        if planes.is_some() {
+            (res.pipe, res.cached, cache_hit) = self.mesh_pipelines.resolve(
+                &link,
+                &program,
+                color_formats
+                    .try_into()
+                    .map_err(|_| unsupported("cached color targets"))?,
+                d.state,
+            )?;
+        } else {
+            cache_hit = false;
+            res.pipe = link.build(
+                &program,
+                if mesh { color_formats } else { &colors },
+                if mesh { d.format } else { 0 },
+                1,
+                3,
+                d.state,
+            )?;
+        }
+        let pipeline_us = compile_start.elapsed().as_micros() as u64;
         let extent = VkExtent3D {
             width,
             height,
@@ -1850,7 +1869,16 @@ impl VkContext {
         // restores all attachments from the original upload. The baseline is
         // always last, with its own cleared heap feedback and original samplers.
         if variants.is_empty() {
+            let start = std::time::Instant::now();
             self.submit_one_shot(self.queue, |cmd| record(cmd, true, true, res.pipe))?;
+            if planes.is_some() {
+                tracing::info!(
+                    cache_hit,
+                    pipeline_us,
+                    submit_us = start.elapsed().as_micros() as u64,
+                    "Morfin: Vulkan mesh timing"
+                );
+            }
         }
         let mut footprints = Vec::new();
         for (i, variant) in variants.iter().enumerate() {

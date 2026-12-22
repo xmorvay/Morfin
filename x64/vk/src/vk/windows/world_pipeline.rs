@@ -1,5 +1,7 @@
 //! Validate real title stage pairs against the adapter's graphics compiler.
 //! The offline checker and live draw path share exactly the same pipeline builder.
+#[path = "mesh_cache.rs"]
+pub(super) mod mesh_cache;
 #[path = "native_draw.rs"]
 mod native_draw;
 use super::indexed_table;
@@ -84,7 +86,8 @@ struct ConservativeRaster {
 
 impl Drop for Linker<'_> {
     fn drop(&mut self) {
-        // SAFETY: all pipelines are temporary and destroyed before returning.
+        // SAFETY: the layout is no longer used for recording. Cached pipelines
+        // are bound only with identically defined layouts on this device.
         unsafe {
             let c = self.ctx;
             (c.dev.destroy_pipeline_layout)(c.device, self.layout, null());

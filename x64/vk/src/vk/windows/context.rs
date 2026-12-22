@@ -133,6 +133,7 @@ pub struct VkContext {
     pub vendor_id: u32,
     pub driver_id: u32,
     pub target: morfin_shader::Target,
+    pub(super) mesh_pipelines: super::world_pipeline::mesh_cache::Cache,
     pub(super) mesh_programs: super::world::MeshPrograms<super::world::DrawProgram>,
     pub pool: PoolPolicy,
     pub mesh: bool,
@@ -147,6 +148,9 @@ impl Drop for VkContext {
         // SAFETY: self owns the device, no swapchain borrows self on drop.
         unsafe {
             (self.dev.device_wait_idle)(self.device);
+            for pipe in self.mesh_pipelines.drain() {
+                (self.dev.destroy_pipeline)(self.device,pipe,null());
+            }
             (self.dev.destroy_device)(self.device, null());
         }
     }
@@ -244,6 +248,7 @@ impl VkContext {
                         vendor_id: info.vendor_id,
                         driver_id: info.driver_id,
                         target: info.target,
+                        mesh_pipelines: Default::default(),
                         mesh_programs: Default::default(),
                         pool: info.pool,
                         mesh: info.mesh,
