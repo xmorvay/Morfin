@@ -223,6 +223,16 @@ fn color_probe() -> bool {
     static ACTIVE: OnceLock<bool> = OnceLock::new();
     *ACTIVE.get_or_init(|| std::env::var("MORFIN_COLOR_PROBE").as_deref() == Ok("1"))
 }
+// A stream can still be transitioning when the first matching mesh is
+// recorded. Only a successfully prepared handoff consumes a sample, with a
+// separate hard cap on retries even if the resource is never available.
+fn attempt_limit(limit: u8, paired: bool, rejected: u8) -> u8 {
+    if paired {
+        limit.saturating_mul(3)
+    } else {
+        limit.saturating_add(rejected.min(limit))
+    }
+}
 pub(super) fn before_draw(s: &mut State, list: &HostList, call: Call) -> Option<Box<Probe>> {
     static TRACE: OnceLock<bool> = OnceLock::new();
     let trace = *TRACE.get_or_init(|| std::env::var("MORFIN_DRAW_TRACE").as_deref() == Ok("1"));
@@ -269,19 +279,20 @@ pub(super) fn before_draw(s: &mut State, list: &HostList, call: Call) -> Option<
         if selected.is_none() && (seen.contains(k) || seen.len() >= 4096) {
             return;
         }
+        #[derive(Default)]
+        struct SampleState {
+            next: u64,
+            count: u8,
+            skip: u8,
+            rejected: u8,
+        }
+        static SAMPLES: OnceLock<Mutex<HashMap<String, SampleState>>> = OnceLock::new();
         if selected.is_some() {
             static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
             let frame = crate::frame::current();
             if frame < NEXT.load(Acquire) {
                 return;
             }
-            #[derive(Default)]
-            struct SampleState {
-                next: u64,
-                count: u8,
-                skip: u8,
-            }
-            static SAMPLES: OnceLock<Mutex<HashMap<String, SampleState>>> = OnceLock::new();
             let mut samples = SAMPLES
                 .get_or_init(Default::default)
                 .lock()
@@ -302,11 +313,7 @@ pub(super) fn before_draw(s: &mut State, list: &HostList, call: Call) -> Option<
             // An occluded draw is useful for checking the depth test, but
             // provides no color sample. Bound retries even if the object never
             // becomes visible. The process-wide budget is still enforced.
-            let attempts = if paired {
-                limit.saturating_mul(3)
-            } else {
-                limit
-            };
+            let attempts = attempt_limit(limit, paired, sample.rejected);
             if sample.count >= attempts || frame < sample.next {
                 return;
             }
@@ -371,6 +378,13 @@ pub(super) fn before_draw(s: &mut State, list: &HostList, call: Call) -> Option<
                 return;
             }
             probe = prepare_mesh(s, list, k, n);
+            if probe.is_none()
+                && handoff::active()
+                && let Some(samples) = SAMPLES.get()
+                && let Some(sample) = samples.lock().unwrap_or_else(|e| e.into_inner()).get_mut(k)
+            {
+                sample.rejected = sample.rejected.saturating_add(1);
+            }
         }
         if enabled()
             && let Call::Vertices(n, 1, first, 0) = call
@@ -1945,9 +1959,19 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
     const HEAP_BUDGET: u64 = 128 * 1024 * 1024;
     let mut heap_budget = HEAP_BUDGET;
     for (input, view) in images {
-        packet
-            .textures
-            .push(snapshot(s, list, &input, &view, Some(&mut heap_budget))?);
+        audit.slot = usize::from(input.slot);
+        let image = snapshot(s, list, &input, &view, Some(&mut heap_budget)).or_else(|| {
+            if audit.on {
+                tracing::info!(
+                    key = k,
+                    ?input,
+                    remaining = heap_budget,
+                    "Morfin: direct material view unavailable"
+                );
+            }
+            None
+        })?;
+        packet.textures.push(image);
     }
     // Only the indexed table sees these views. Keep explicit descriptors
     // first and never let a failed import shift a later shader's lookup.

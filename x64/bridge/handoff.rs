@@ -747,6 +747,13 @@ pub(crate) fn execute(queue: &ID3D12CommandQueue, lists: &[Option<ID3D12CommandL
 mod tests {
     use super::*;
     #[test]
+    fn missed_mesh_input_has_a_bounded_retry_budget() {
+        assert_eq!(attempt_limit(8, false, 0), 8);
+        assert_eq!(attempt_limit(8, false, 2), 10);
+        assert_eq!(attempt_limit(8, false, 255), 16);
+        assert_eq!(attempt_limit(8, true, 255), 24);
+    }
+    #[test]
     fn handoff_requires_a_unique_ordered_boundary() {
         assert_eq!(location(&[1, 2, 3, 4], 2, 3), Some(2));
         for ids in [&[2, 2, 3][..], &[2, 3, 3], &[3, 2], &[2], &[2, 1, 3], &[]] {
