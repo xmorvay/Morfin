@@ -1297,6 +1297,7 @@ const DISTANCE_TRIAL: &[(u64, &str, &str)] = &[
     (1, "tree_quality", "high"),
     (1, "imposter_quality", "high"),
     (3, "lod_scale", "1.125"),
+    (5, "lighting_quality", "high"),
 ];
 
 fn queue_picture_trial() {
