@@ -12,6 +12,8 @@ enum Trial {
     Sharper,
     Softer,
     Isotropic,
+    UnscaledIsotropic(f32),
+    AnisoBias(f32),
     AnisoLimit(u8),
     BaseLevel,
     NearestLevel,
@@ -27,6 +29,10 @@ impl Trial {
             Self::Sharper => "minus_half",
             Self::Softer => "plus_half",
             Self::Isotropic => "isotropic",
+            Self::UnscaledIsotropic(_) => "isotropic_unscaled",
+            Self::AnisoLimit(3) => "cap_3",
+            Self::AnisoBias(x) if x < 0.0 => "aniso_minus_quarter",
+            Self::AnisoBias(_) => "aniso_plus_quarter",
             Self::AnisoLimit(2) => "cap_2",
             Self::AnisoLimit(4) => "cap_4",
             Self::AnisoLimit(_) => "cap_8",
@@ -66,6 +72,12 @@ impl Trial {
                 if (bias + step).abs() <= 2.0 {
                     d.mip_lod_bias_bits = (bias + step).to_bits();
                 }
+            }
+            Self::UnscaledIsotropic(scale) if d.anisotropy_enable => {
+                return Self::Isotropic.change(Self::UndoScale(scale).change(d));
+            }
+            Self::AnisoBias(step) if d.anisotropy_enable && (bias + step).abs() <= 2.0 => {
+                d.mip_lod_bias_bits = (bias + step).to_bits();
             }
             Self::AnisoLimit(level) if d.anisotropy_enable => {
                 let max = f32::from_bits(d.max_anisotropy_bits);
@@ -135,6 +147,10 @@ pub(super) fn prepare(
         Trial::Sharper,
         Trial::Softer,
         Trial::Isotropic,
+        Trial::UnscaledIsotropic(scale.unwrap_or(1.0)),
+        Trial::AnisoLimit(3),
+        Trial::AnisoBias(-0.25),
+        Trial::AnisoBias(0.25),
         Trial::AnisoLimit(2),
         Trial::AnisoLimit(4),
         Trial::AnisoLimit(8),
@@ -268,15 +284,21 @@ pub(super) fn compare_programs(
     for (name, enabled) in [
         ("strict_math", ctx.target.fast_shaders),
         ("fixed_interp", ctx.target.fragment_barycentric),
+        ("manual_half", ctx.target.rounds_halves_toward_zero),
+        ("pack_native", ctx.target.pack_half_not_rtz),
+        ("native_log", !ctx.target.log2),
     ] {
         if !enabled {
             continue;
         }
         let mut target = ctx.target;
-        if name == "strict_math" {
-            target.fast_shaders = false;
-        } else {
-            target.fragment_barycentric = false;
+        match name {
+            "strict_math" => target.fast_shaders = false,
+            "fixed_interp" => target.fragment_barycentric = false,
+            "manual_half" => target.rounds_halves_toward_zero = false,
+            "pack_native" => target.pack_half_not_rtz = false,
+            "native_log" => target.log2 = true,
+            _ => continue,
         }
         let Ok(mut program) = ctx.translate_replay(
             true,
@@ -404,6 +426,14 @@ mod tests {
             0.5f32.to_bits()
         );
         assert!(!Trial::Isotropic.change(base).anisotropy_enable);
+        let unscaled = Trial::UnscaledIsotropic(0.5).change(base);
+        assert_eq!(unscaled.mip_lod_bias_bits, 0.5f32.to_bits());
+        assert!(!unscaled.anisotropy_enable);
+        assert_eq!(Trial::AnisoBias(0.25).change(unscaled), unscaled);
+        assert_eq!(
+            Trial::AnisoBias(0.25).change(base).mip_lod_bias_bits,
+            (-0.25f32).to_bits()
+        );
         assert_eq!(Trial::AnisoLimit(8).change(base), base);
         assert_eq!(
             Trial::AnisoLimit(2).change(base).max_anisotropy_bits,
