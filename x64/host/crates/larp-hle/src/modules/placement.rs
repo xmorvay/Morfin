@@ -429,6 +429,10 @@ fn chosen() -> Placement {
         );
         return selected;
     };
+    // Reserve no processors globally. Offer translators only full cores from
+    // another fast L3 domain, never an SMT sibling of the title pool.
+    let outside = (allowed as u64) & fast & !better & !(wanted as u64);
+    larp_gpu::list::set_translator_topology(&cores, outside);
     BACKGROUND_MASK.store(spare_cores(allowed as u64, fast), Relaxed);
     larp_gpu::list::set_stream_topology(physical, background_ecores_count());
     tracing::info!(

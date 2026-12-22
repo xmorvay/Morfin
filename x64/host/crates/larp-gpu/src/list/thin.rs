@@ -1782,6 +1782,53 @@ fn fast_cores_enabled() -> bool {
 }
 
 static TOPOLOGY: OnceLock<(usize, usize)> = OnceLock::new();
+static OTHER_DOMAIN: OnceLock<(usize, usize)> = OnceLock::new();
+
+fn translator_domain(cores: &[(u8, u64)], available: u64) -> (usize, usize) {
+    let mut mask = 0;
+    let mut physical = 0;
+    for &(_, siblings) in cores {
+        if siblings != 0 && siblings & available == siblings && siblings & mask == 0 {
+            mask |= siblings;
+            physical += 1;
+        }
+    }
+    (mask as usize, physical)
+}
+
+/// Called by placement with same-class processors outside the frame domain.
+/// Partial process masks and efficiency cores must not inflate the pool.
+pub fn set_translator_topology(cores: &[(u8, u64)], available: u64) {
+    let _ = OTHER_DOMAIN.set(translator_domain(cores, available));
+}
+
+fn separate_domain(mode: Option<&str>, workers: usize, pool: (usize, usize)) -> Option<usize> {
+    let (mask, physical) = pool;
+    (mode == Some("separate") && mask != 0 && workers > 0 && workers <= physical).then_some(mask)
+}
+
+#[test]
+fn separate_domain_counts_physical_cores_and_respects_restrictions() {
+    let cores = [(1, 3), (1, 12), (1, 48), (1, 192), (0, 768)];
+    let pool = translator_domain(&cores, 0xf0);
+    assert_eq!(pool, (240, 2));
+    assert_eq!(separate_domain(Some("separate"), 2, pool), Some(240));
+    assert_eq!(separate_domain(Some("separate"), 3, pool), None);
+    assert_eq!(separate_domain(None, 2, pool), None);
+    assert_eq!(separate_domain(Some("fast"), 2, pool), None);
+    assert_eq!(translator_domain(&cores, 0xd0), (192, 1));
+    assert_eq!(translator_domain(&cores, 0), (0, 0));
+    assert_eq!(separate_domain(Some("separate"), 1, (0, 0)), None);
+}
+
+fn bind_translator(mask: usize) {
+    use windows_sys::Win32::System::Threading::{GetCurrentThread, SetThreadAffinityMask};
+    // SAFETY: a current-thread pseudo handle. Windows revalidates the mask if
+    // process affinity changed after discovery. Failure keeps the inherited mask.
+    if unsafe { SetThreadAffinityMask(GetCurrentThread(), mask) } == 0 {
+        tracing::warn!(mask, "translator affinity declined, keeping inherited placement");
+    }
+}
 
 /// Called by thread placement before the first title list.
 pub fn set_stream_topology(physical: usize, background: usize) {
@@ -1821,6 +1868,11 @@ fn start() {
     let n = threads();
     let prio_mode = priority_mode();
     let fast_cores = fast_cores_enabled();
+    let separate = separate_domain(
+        std::env::var("LARP_THIN_CORES").ok().as_deref().map(str::trim),
+        n,
+        OTHER_DOMAIN.get().copied().unwrap_or_default(),
+    );
     let by_size = largest_first();
     for i in 0..n {
         LIVE_WORKERS.fetch_add(1, AcqRel);
@@ -1832,6 +1884,8 @@ fn start() {
             SHARD.set(slot);
             if fast_cores {
                 crate::host::frame_thread();
+            } else if let Some(mask) = separate {
+                bind_translator(mask);
             }
             if prio_mode.disable_throttling() {
                 crate::host::disable_thread_power_throttling();
@@ -1897,7 +1951,8 @@ fn start() {
         largest_first = by_size,
         priority = prio_mode.label(),
         disable_throttling = prio_mode.disable_throttling(),
-        cores = if fast_cores { "fast" } else { "all" },
+        cores = if fast_cores { "fast" } else if separate.is_some() { "separate" } else { "all" },
+        requested_mask = ?separate,
         "deferred lists: list calls are written down and translated by threads of ours (LARP_DEFER_LISTS=1, or auto: as tried)"
     );
 }
