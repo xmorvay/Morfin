@@ -40,19 +40,73 @@ fn ranges(sources: &[(usize, u64)]) -> Result<(Vec<Range>, u64)> {
     Ok((ranges, cursor.next_multiple_of(65536)))
 }
 
+// The first draw owns the allocation and imports it exactly once. Each
+// member in this submission addresses a separate 1 MiB window inside the
+// existing prefix. The upper 256 KiB holds its private D3D12 arguments.
+const WINDOW: u64 = PREFIX / 4;
+const UPLOAD: u64 = WINDOW * 3 / 4;
+
+fn member_ranges(
+    leader: &[Range],
+    member: usize,
+    plan: &[(usize, u64, Option<usize>)],
+) -> Option<Vec<Range>> {
+    if !(1..4).contains(&member) || plan.is_empty() || plan.len() > MAX_MESH_INPUTS {
+        return None;
+    }
+    let base = member as u64 * WINDOW;
+    let mut tail = UPLOAD;
+    let mut output = Vec::<Range>::with_capacity(plan.len());
+    let mut reused = 0;
+    for &(slot, len, mapped) in plan {
+        if slot >= MAX_MESH_INPUTS
+            || len == 0
+            || len > LIMIT
+            || output.iter().any(|r| r.slot == slot)
+        {
+            return None;
+        }
+        let offset = if let Some(parent) = mapped {
+            let r = leader
+                .iter()
+                .find(|r| r.slot == parent && u64::from(r.len) == len)?;
+            reused += len;
+            r.offset.checked_sub(base)?
+        } else {
+            let cursor = tail;
+            tail = (cursor + len).next_multiple_of(ALIGN);
+            if tail > WINDOW {
+                return None;
+            }
+            cursor
+        };
+        output.push(Range {
+            slot,
+            offset,
+            len: len as u32,
+        });
+    }
+    (reused >= WINDOW).then_some(output)
+}
+
 pub struct MeshBuffer {
+    storage: std::sync::Arc<Allocation>,
+    base: u64,
+    ranges: Vec<Range>,
+}
+struct Allocation {
     ctx: &'static VkContext,
     resource: ID3D12Resource,
     buffer: VkBuffer,
     memory: VkDeviceMemory,
     address: u64,
     size: u64,
-    ranges: Vec<Range>,
 }
-// SAFETY: the context is process-lifetime. Only one owner moves from the
-// recording thread to the retirement queue, then to the presentation thread.
-unsafe impl Send for MeshBuffer {}
-impl Drop for MeshBuffer {
+// SAFETY: the context is process-lifetime. Shared storage is immutable
+// after import. The last owner releases it after the synchronous fence.
+unsafe impl Send for Allocation {}
+unsafe impl Sync for Allocation {}
+impl Drop for Allocation {
     fn drop(&mut self) {
         // SAFETY: partial imports use zero handles. The only Vulkan user is a
         // synchronous submission. D3D12 separately pins its own reference.
@@ -116,14 +170,13 @@ impl MeshBuffer {
                     &mut resource,
                 )
                 .map_err(err)?;
-            let mut this = Self {
+            let mut this = Allocation {
                 ctx,
                 resource: resource.ok_or("shared mesh buffer")?,
                 buffer: 0,
                 memory: 0,
                 address: 0,
                 size,
-                ranges,
             };
             let handle = OwnedHandle(
                 device
@@ -206,23 +259,56 @@ impl MeshBuffer {
                 "vkBindBufferMemory(shared mesh)",
                 (dev.bind_buffer_memory)(ctx.device, this.buffer, this.memory, 0),
             )?;
-            if usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT == 0 {
-                return Ok(this);
+            if usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT != 0 {
+                let info = VkBufferDeviceAddressInfo {
+                    sType: VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO,
+                    pNext: null(),
+                    buffer: this.buffer,
+                };
+                this.address = (dev.get_buffer_device_address)(ctx.device, &info);
+                if this.address == 0 {
+                    return Err("no shared mesh address".into());
+                }
             }
-            let info = VkBufferDeviceAddressInfo {
-                sType: VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO,
-                pNext: null(),
-                buffer: this.buffer,
-            };
-            this.address = (dev.get_buffer_device_address)(ctx.device, &info);
-            if this.address == 0 {
-                return Err("no shared mesh address".into());
-            }
-            Ok(this)
+            Ok(Self {
+                storage: std::sync::Arc::new(this),
+                base: 0,
+                ranges,
+            })
         }
     }
+    /// The caller pins every source and matches the exact same read-only
+    /// resource interval on this command list. No reuse across submissions.
+    pub fn batch_member(
+        &self,
+        member: usize,
+        plan: &[(usize, u64, Option<usize>)],
+    ) -> Option<Self> {
+        if self.base != 0 || self.ranges.is_empty() {
+            return None;
+        }
+        Some(Self {
+            storage: self.storage.clone(),
+            base: member as u64 * WINDOW,
+            ranges: member_ranges(&self.ranges, member, plan)?,
+        })
+    }
+    pub(in crate::vk) fn standalone(&self) -> bool {
+        self.base == 0
+    }
+    pub(in crate::vk) fn follows(&self, first: &Self, index: usize) -> bool {
+        self.base == index as u64 * WINDOW && std::sync::Arc::ptr_eq(&self.storage, &first.storage)
+    }
+    pub fn destination(&self, slot: usize) -> Option<(u64, u32)> {
+        let (at, len) = self.region(slot)?;
+        // A follower cannot overwrite the shared read-only portion.
+        if self.base != 0 && (at < UPLOAD || at + u64::from(len) > WINDOW) {
+            return None;
+        }
+        Some((at + self.base, len))
+    }
     pub fn resource(&self) -> &ID3D12Resource {
-        &self.resource
+        &self.storage.resource
     }
     pub fn region(&self, slot: usize) -> Option<(u64, u32)> {
         self.ranges
@@ -234,8 +320,17 @@ impl MeshBuffer {
         self.ranges.iter().map(|r| u64::from(r.len)).sum()
     }
     pub(in crate::vk) fn limits(&self, ctx: &VkContext, n: usize) -> Option<(u64, u64)> {
-        (std::ptr::eq(ctx, self.ctx) && n > 0 && n as u64 <= PREFIX && n % 4 == 0)
-            .then_some((self.address, self.size))
+        let max = if self.base != 0 {
+            UPLOAD
+        } else if std::sync::Arc::strong_count(&self.storage) > 1 {
+            WINDOW
+        } else {
+            PREFIX
+        };
+        (std::ptr::eq(ctx, self.storage.ctx) && n > 0 && n as u64 <= max && n % 4 == 0).then_some((
+            self.storage.address + self.base,
+            self.storage.size - self.base,
+        ))
     }
     pub(in crate::vk) unsafe fn acquire(
         &self,
@@ -244,7 +339,8 @@ impl MeshBuffer {
         offset: u64,
         n: u64,
     ) {
-        let dev = &self.ctx.dev;
+        let storage = &self.storage;
+        let dev = &storage.ctx.dev;
         let wait = |b: VkBufferMemoryBarrier2| {
             // SAFETY: consumed immediately by this command on the owning queue.
             unsafe {
@@ -260,27 +356,30 @@ impl MeshBuffer {
         // SAFETY: producer has retired and returned to COMMON. This buffer
         // is never sent back to D3D12. Only the reserved prefix is overwritten.
         unsafe {
-            wait(VkBufferMemoryBarrier2 {
-                sType: VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2,
-                srcQueueFamilyIndex: EXTERNAL,
-                dstQueueFamilyIndex: self.ctx.family,
-                buffer: self.buffer,
-                size: self.size,
-                dstStageMask: ALL,
-                dstAccessMask: VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_SHADER_READ_BIT,
-                ..zeroed()
-            });
+            if self.base == 0 {
+                wait(VkBufferMemoryBarrier2 {
+                    sType: VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2,
+                    srcQueueFamilyIndex: EXTERNAL,
+                    dstQueueFamilyIndex: storage.ctx.family,
+                    buffer: storage.buffer,
+                    size: storage.size,
+                    dstStageMask: ALL,
+                    dstAccessMask: VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_SHADER_READ_BIT,
+                    ..zeroed()
+                });
+            }
             let region = VkBufferCopy {
                 srcOffset: offset,
-                dstOffset: 0,
+                dstOffset: self.base,
                 size: n,
             };
-            (dev.cmd_copy_buffer)(cmd, upload, self.buffer, 1, &region);
+            (dev.cmd_copy_buffer)(cmd, upload, storage.buffer, 1, &region);
             wait(VkBufferMemoryBarrier2 {
                 sType: VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2,
-                srcQueueFamilyIndex: self.ctx.family,
-                dstQueueFamilyIndex: self.ctx.family,
-                buffer: self.buffer,
+                srcQueueFamilyIndex: storage.ctx.family,
+                dstQueueFamilyIndex: storage.ctx.family,
+                buffer: storage.buffer,
+                offset: self.base,
                 size: n,
                 srcStageMask: VK_PIPELINE_STAGE_2_COPY_BIT,
                 srcAccessMask: VK_ACCESS_2_TRANSFER_WRITE_BIT,
@@ -358,13 +457,13 @@ impl MeshPlanes {
         self.verify
     }
     pub(in crate::vk) fn matches(&self, ctx: &VkContext, size: [u32; 2]) -> bool {
-        std::ptr::eq(ctx, self.memory.ctx) && size == self.layout.size
+        std::ptr::eq(ctx, self.memory.storage.ctx) && size == self.layout.size
     }
     pub(in crate::vk) fn buffer(&self) -> VkBuffer {
-        self.memory.buffer
+        self.memory.storage.buffer
     }
     pub(in crate::vk) unsafe fn ownership(&self, cmd: VkCommandBuffer, acquire: bool) {
-        let m = &self.memory;
+        let m = &self.memory.storage;
         let scope = (
             ALL,
             VK_ACCESS_2_TRANSFER_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT,
@@ -425,6 +524,30 @@ mod tests {
             assert!(PlaneLayout::new(bad).is_none());
         }
     }
+    #[test]
+    fn mesh_members_rebase_shared_geometry_and_isolate_uploads() {
+        let (root, _) = ranges(&[(0, 2 * WINDOW), (5, 32)]).unwrap();
+        for i in 1..4 {
+            let r = member_ranges(&root, i, &[(4, 2 * WINDOW, Some(0)), (5, 32, None)]).unwrap();
+            assert_eq!(r[0].offset + i as u64 * WINDOW, root[0].offset);
+            assert_eq!(r[1].offset, UPLOAD);
+            assert!(r[1].offset + u64::from(r[1].len) <= WINDOW);
+        }
+        for bad in [0, 4, usize::MAX] {
+            assert!(member_ranges(&root, bad, &[(0, 2 * WINDOW, Some(0))]).is_none());
+        }
+        let mapped = (0, 2 * WINDOW, Some(0));
+        for plan in [
+            vec![(0, WINDOW, Some(0))],
+            vec![(5, 32, Some(5))],
+            vec![mapped, (0, 64, None)],
+            vec![mapped, (4, WINDOW - UPLOAD + 1, None)],
+            vec![mapped, (1, 10, Some(15))],
+        ] {
+            assert!(member_ranges(&root, 1, &plan).is_none());
+        }
+    }
+
     #[test]
     fn mesh_regions_are_disjoint_bounded_and_aligned() {
         let (r, n) = ranges(&[(2, 42991392), (7, 182452224)]).unwrap();

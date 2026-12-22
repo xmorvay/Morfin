@@ -1052,6 +1052,18 @@ impl VkContext {
             .as_mut()
             .map(|m| std::mem::take(&mut m.following))
             .unwrap_or_default();
+        fn resident(p: &DirectDraw) -> Option<&crate::vk::interop::MeshBuffer> {
+            p.mesh_depth.as_ref().and_then(|z| z.resident.as_ref())
+        }
+        let first = resident(&d);
+        if first.is_some_and(|b| !b.standalone())
+            || rest.iter().enumerate().any(|(i, p)| {
+                resident(p)
+                    .is_some_and(|b| !b.standalone() && !first.is_some_and(|f| b.follows(f, i + 1)))
+            })
+        {
+            return Err(unsupported("mesh batch input ownership"));
+        }
         if !rest.is_empty() {
             if rest.len() > 3 || shared.is_some() || reference.is_some() || d.format != 20 {
                 return Err(unsupported("mesh batch bounds"));
