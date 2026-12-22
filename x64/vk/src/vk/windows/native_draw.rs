@@ -558,7 +558,9 @@ impl Arena {
             ) || !bytes.is_empty()
                 || len == 0
                 || at == 0
-                || at % 256 != 0
+                // SRV descriptors store byte addresses. Only the frame
+                // subviews can start inside a larger 256-aligned allocation.
+                || at % (if kind == InputKind::Buffer { 16 } else { 256 }) != 0
             {
                 return Err(unsupported("invalid shared mesh input"));
             }

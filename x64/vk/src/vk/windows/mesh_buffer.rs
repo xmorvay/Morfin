@@ -14,6 +14,7 @@ pub const MAX_MESH_INPUTS: usize = 64;
 
 #[derive(Clone)]
 struct Range {
+    alias: bool,
     slot: usize,
     offset: u64,
     len: u32,
@@ -33,6 +34,7 @@ fn ranges_with_budget(sources: &[(usize, u64)], budget: u64) -> Result<(Vec<Rang
             return Err("invalid mesh range".into());
         }
         ranges.push(Range {
+            alias: false,
             slot,
             offset: cursor,
             len: n as u32,
@@ -86,6 +88,7 @@ fn member_ranges(
             cursor
         };
         output.push(Range {
+            alias: false,
             slot,
             offset,
             len: len as u32,
@@ -135,6 +138,7 @@ fn carve(
             pos.checked_sub(start)?
         };
         ranges.push(Range {
+            alias: false,
             slot,
             offset,
             len: len as u32,
@@ -182,6 +186,7 @@ impl FramePage {
 #[test]
 fn frame_page_rebases_shared_ranges_without_private_aliases() {
     let seed = [Range {
+        alias: false,
         slot: 0,
         offset: PAGE_HEAD,
         len: 1048576,
@@ -427,8 +432,45 @@ impl MeshBuffer {
     pub(in crate::vk) fn follows(&self, first: &Self, index: usize) -> bool {
         self.base == index as u64 * WINDOW && std::sync::Arc::ptr_eq(&self.storage, &first.storage)
     }
+    /// Add a descriptor into an existing read-only frame range. This is a
+    /// view, never a destination for a copy on the producing command list.
+    pub fn frame_subview(
+        &mut self,
+        slot: usize,
+        parent: usize,
+        delta: u64,
+        bytes: u64,
+    ) -> Result<()> {
+        if self.page.is_none()
+            || slot >= MAX_MESH_INPUTS
+            || self.region(slot).is_some()
+            || bytes == 0
+            || delta % 16 != 0
+        {
+            return Err("invalid geometry subview".into());
+        }
+        let root = self
+            .ranges
+            .iter()
+            .find(|r| r.slot == parent && !r.alias)
+            .ok_or("invalid geometry subview parent")?;
+        if delta
+            .checked_add(bytes)
+            .is_none_or(|end| end > u64::from(root.len))
+        {
+            return Err("geometry subview out of bounds".into());
+        }
+        self.ranges.push(Range {
+            alias: true,
+            slot,
+            offset: root.offset + delta,
+            len: bytes as u32,
+        });
+        Ok(())
+    }
     pub fn destination(&self, slot: usize) -> Option<(u64, u32)> {
-        let (at, len) = self.region(slot)?;
+        let r = self.ranges.iter().find(|r| r.slot == slot && !r.alias)?;
+        let (at, len) = (r.offset, r.len);
         // A follower cannot overwrite the shared read-only portion.
         if self.page.is_some() {
             // A later draw can only populate its private, non-aliased ranges.

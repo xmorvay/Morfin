@@ -275,11 +275,20 @@ pub(super) fn check(
     const N: u64 = (1 << 20) + 4;
     let (mut page, first) =
         FramePage::new(device, &[(0, N), (1, 260)]).map_err(VkError::InvalidArgument)?;
-    let second = page.next_draw(&[(2, N, Some(0)), (3, 528, None)]).unwrap();
+    let mut second = page.next_draw(&[(2, N, Some(0)), (3, 528, None)]).unwrap();
     let (shared, _) = first.destination(0).unwrap();
     let (one, _) = first.destination(1).unwrap();
     let (two, _) = second.destination(3).unwrap();
     assert!(second.destination(2).is_none());
+    assert!(second.frame_subview(4, 2, 4, 16).is_err());
+    assert!(second.frame_subview(4, 2, 16, N).is_err());
+    second.frame_subview(4, 2, 16, 1024).unwrap();
+    assert!(second.destination(4).is_none());
+    assert_eq!(
+        second.region(4),
+        Some((second.region(2).unwrap().0 + 16, 1024))
+    );
+    assert!(second.frame_subview(4, 2, 16, 1024).is_err());
     let relative = second.region(2).unwrap().0;
     let mut bytes = vec![0u8; (one + 260) as usize];
     let mut expected = Vec::new();
