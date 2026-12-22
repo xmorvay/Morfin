@@ -25,12 +25,12 @@ You need your own copy of game build `1.0.2.1`. <kbd>Esc</kbd> opens settings in
 ## Usage
 
 ```asm
-Morfin.exe  <folder>                  ; open the game directly
-Morfin.exe  --dx12                    ; Direct3D 12 (default)
-Morfin.exe  --vulkan                  ; Vulkan composition, D3D12 scene
-Morfin.exe  --vk-frame 4030 <folder>  ; preview one frame in Vulkan
+Morfin.exe  <folder>                  ; open the game
+Morfin.exe  --dx12                    ; Direct3D 12, default
+Morfin.exe  --vulkan                  ; Vulkan composition
+Morfin.exe  --vk-frame 4030 <folder>  ; preview one frame
 Morfin.exe  --check                   ; check the GPU
-Morfin.exe  --check-compose           ; verify D3D12 and Vulkan sharing
+Morfin.exe  --check-compose           ; check D3D12 sharing
 ```
 
 ## Config
