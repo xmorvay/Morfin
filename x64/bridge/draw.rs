@@ -603,8 +603,10 @@ pub(crate) fn present(stage: &mut Presenter) {
                                 view.visible = view.visible.saturating_add(1);
                             }
                         }
-                        if targets == 6 && color_probe()
-                            && let Some(m) = fidelity::measure(&input, &reference, &out.pixels, plane)
+                        if targets == 6
+                            && color_probe()
+                            && let Some(m) =
+                                fidelity::measure(&input, &reference, &out.pixels, plane)
                         {
                             tracing::info!(frame,key,shared=m.shared,mask_delta=m.mask_delta,invalid=m.invalid,
                                 depth_ppb=(m.depth_peak*1e9).round() as u64,
@@ -2048,7 +2050,18 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
             None
         })?)
     };
-    let reads = read_planes(list, &tx, &colors)?;
+    let mode = handoff::shared_mode();
+    if let Some(verify) = mode {
+        let gpu = morfin_vk::vk::interop::MeshPlanes::new(&host()?.device, packet.size, verify)
+            .map_err(|error| tracing::warn!(key=k,%error,"Morfin: shared G-buffer unavailable"))
+            .ok()?;
+        packet.mesh_depth.as_mut()?.planes = Some(gpu);
+    }
+    let reads = if mode == Some(false) {
+        Vec::new()
+    } else {
+        read_planes(list, &tx, &colors)?
+    };
     let before = Planes { colors, reads };
     reservation.0 = None;
     audit.on = false;

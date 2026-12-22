@@ -26,6 +26,130 @@ fn eligible(key: &str, formats: &[u32]) -> bool {
     ) && matches!(formats, [29, 28, 28, 28, 28 | 34, 28])
 }
 
+use morfin_vk::vk::interop::MeshPlanes;
+
+pub(super) fn shared_mode() -> Option<bool> {
+    static MODE: OnceLock<Option<bool>> = OnceLock::new();
+    *MODE.get_or_init(|| {
+        (active() && std::env::var("MORFIN_MESH_SHARED").as_deref() == Ok("1"))
+            .then(|| std::env::var("MORFIN_MESH_VERIFY").as_deref() != Ok("0"))
+    })
+}
+
+// Validate every footprint before touching the live prefix. A failure
+// leaves the original DispatchMesh and resource states intact.
+fn record_shared(
+    head: &HostList,
+    tail: &HostList,
+    list: &ID3D12GraphicsCommandList,
+    probe: &Probe,
+    gpu: &MeshPlanes,
+) -> Option<()> {
+    use crate::host::transition;
+    let before = probe.before.as_ref()?;
+    let device = &host()?.device;
+    let [w, height] = probe.packet.size;
+    let targets = || std::iter::once(&probe.tx).chain(&before.colors).enumerate();
+    let mut regions = Vec::with_capacity(8);
+    for (i, tx) in targets() {
+        for sub in 0..if i == 0 { 2 } else { 1 } {
+            let index = regions.len();
+            let mut fp = D3D12_PLACED_SUBRESOURCE_FOOTPRINT::default();
+            let mut rows = 0;
+            let mut bytes = 0;
+            // SAFETY: validated single-sample targets, queried one plane at a time.
+            unsafe {
+                device.GetCopyableFootprints(
+                    &tx.texture.GetDesc(),
+                    sub,
+                    1,
+                    0,
+                    Some(&mut fp),
+                    Some(&mut rows),
+                    Some(&mut bytes),
+                    None,
+                );
+            }
+            let (input, pitch) = gpu.plane(index, false)?;
+            let (output, _) = gpu.plane(index, true)?;
+            if fp.Footprint.Width != w
+                || fp.Footprint.Height != height
+                || fp.Footprint.Depth != 1
+                || rows != height
+                || bytes != u64::from(w) * if index == 1 { 1 } else { 4 }
+                || bytes > u64::from(pitch)
+            {
+                return None;
+            }
+            fp.Footprint.RowPitch = pitch;
+            regions.push((fp, input, output));
+        }
+    }
+    if regions.len() != 8 {
+        return None;
+    }
+    let resource = gpu.resource();
+    head.flush_pending_barriers();
+    for (commands, out, owner) in [(&head.list, false, head), (list, true, tail)] {
+        let state = if out {
+            D3D12_RESOURCE_STATE_COPY_SOURCE
+        } else {
+            D3D12_RESOURCE_STATE_COPY_DEST
+        };
+        let access = if out {
+            barriers::ACCESS_COPY_DEST
+        } else {
+            barriers::ACCESS_COPY_SOURCE
+        };
+        owner.hold(Box::new(resource.clone()));
+        // SAFETY: all footprints and barriers were checked above. The head
+        // and tail retain both resources until their own completion fences.
+        unsafe {
+            commands.ResourceBarrier(&[transition(resource, D3D12_RESOURCE_STATE_COMMON, state)]);
+        }
+        let mut index = 0;
+        for (i, tx) in targets() {
+            owner.hold(Box::new(tx.clone()));
+            let layout = barriers::state_layout(if i == 0 { super::super::DEPTH_WRITE } else { 4 });
+            let [enter, exit] = barriers::around(&tx.texture, barriers::WHOLE, layout, access);
+            barriers::record_textures(commands, &[enter]);
+            for sub in 0..if i == 0 { 2 } else { 1 } {
+                let (mut fp, input, output) = regions[index];
+                fp.Offset = if out { output } else { input };
+                index += 1;
+                // SAFETY: borrowed COM references in ManuallyDrop fields.
+                unsafe {
+                    let buffer = D3D12_TEXTURE_COPY_LOCATION {
+                        pResource: std::mem::transmute_copy(resource),
+                        Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
+                        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+                            PlacedFootprint: fp,
+                        },
+                    };
+                    let image = D3D12_TEXTURE_COPY_LOCATION {
+                        pResource: std::mem::transmute_copy(&tx.texture),
+                        Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
+                        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+                            SubresourceIndex: sub,
+                        },
+                    };
+                    let (src, dst) = if out {
+                        (&buffer, &image)
+                    } else {
+                        (&image, &buffer)
+                    };
+                    commands.CopyTextureRegion(dst, 0, 0, 0, src, None);
+                }
+            }
+            barriers::record_textures(commands, &[exit]);
+        }
+        unsafe {
+            commands.ResourceBarrier(&[transition(resource, state, D3D12_RESOURCE_STATE_COMMON)]);
+        }
+    }
+    Some(())
+}
+
 struct Transfers {
     _allocator: ID3D12CommandAllocator,
     command: ID3D12CommandList,
@@ -71,10 +195,11 @@ impl Upload {
 }
 
 impl Transfers {
-    fn record(tail: &HostList, probe: &Probe) -> Option<Self> {
+    fn record(head: &HostList, tail: &HostList, probe: &Probe) -> Option<Self> {
         let h = host()?;
         let before = probe.before.as_ref()?;
-        if before.reads.len() != 8 || before.colors.len() != 6 {
+        let shared = probe.packet.mesh_depth.as_ref()?.planes.as_ref();
+        if before.colors.len() != 6 || (shared.is_none() && before.reads.len() != 8) {
             return None;
         }
         let [w, height] = probe.packet.size;
@@ -85,61 +210,66 @@ impl Transfers {
         let list: ID3D12GraphicsCommandList =
             unsafe { h.device.CreateCommandList(0, ty, &allocator, None).ok()? };
         let mut planes = Vec::with_capacity(8);
-        for (index, tx) in std::iter::once(&probe.tx).chain(&before.colors).enumerate() {
-            let state = if index == 0 {
-                super::super::DEPTH_WRITE
-            } else {
-                4
-            };
-            let [dst, restore] = barriers::around(
-                &tx.texture,
-                barriers::WHOLE,
-                barriers::state_layout(state),
-                barriers::ACCESS_COPY_DEST,
-            );
-            barriers::record_textures(&list, &[dst]);
-            for sub in 0..if index == 0 { 2 } else { 1 } {
-                let plane = planes.len();
-                let mut footprint = before.reads[plane].1;
-                footprint.Offset = 0;
-                let shape = footprint.Footprint;
-                let row = w as usize * if plane == 1 { 1 } else { 4 };
-                if shape.Width != w
-                    || shape.Height != height
-                    || shape.Depth != 1
-                    || (shape.RowPitch as usize) < row
-                {
-                    return None;
+        if let Some(gpu) = shared {
+            record_shared(head, tail, &list, probe, gpu)?;
+        } else {
+            for (index, tx) in std::iter::once(&probe.tx).chain(&before.colors).enumerate() {
+                let state = if index == 0 {
+                    super::super::DEPTH_WRITE
+                } else {
+                    4
+                };
+                let [dst, restore] = barriers::around(
+                    &tx.texture,
+                    barriers::WHOLE,
+                    barriers::state_layout(state),
+                    barriers::ACCESS_COPY_DEST,
+                );
+                barriers::record_textures(&list, &[dst]);
+                for sub in 0..if index == 0 { 2 } else { 1 } {
+                    let plane = planes.len();
+                    let mut footprint = before.reads[plane].1;
+                    footprint.Offset = 0;
+                    let shape = footprint.Footprint;
+                    let row = w as usize * if plane == 1 { 1 } else { 4 };
+                    if shape.Width != w
+                        || shape.Height != height
+                        || shape.Depth != 1
+                        || (shape.RowPitch as usize) < row
+                    {
+                        return None;
+                    }
+                    let (buffer, _) =
+                        tail.upload(h, u64::from(shape.RowPitch) * u64::from(height))?;
+                    // SAFETY: these are borrowed COM references in ManuallyDrop fields.
+                    // The original resources and the uploads live through completion.
+                    // Use the exact GetCopyableFootprints result, including both DS planes.
+                    unsafe {
+                        let from = D3D12_TEXTURE_COPY_LOCATION {
+                            pResource: std::mem::transmute_copy(&buffer),
+                            Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
+                            Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+                                PlacedFootprint: footprint,
+                            },
+                        };
+                        let to = D3D12_TEXTURE_COPY_LOCATION {
+                            pResource: std::mem::transmute_copy(&tx.texture),
+                            Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
+                            Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+                                SubresourceIndex: sub,
+                            },
+                        };
+                        list.CopyTextureRegion(&to, 0, 0, 0, &from, None);
+                    }
+                    planes.push(Upload {
+                        buffer,
+                        pitch: shape.RowPitch as usize,
+                        row,
+                        height: height as usize,
+                    });
                 }
-                let (buffer, _) = tail.upload(h, u64::from(shape.RowPitch) * u64::from(height))?;
-                // SAFETY: these are borrowed COM references in ManuallyDrop fields.
-                // The original resources and the uploads live through completion.
-                // Use the exact GetCopyableFootprints result, including both DS planes.
-                unsafe {
-                    let from = D3D12_TEXTURE_COPY_LOCATION {
-                        pResource: std::mem::transmute_copy(&buffer),
-                        Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
-                        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
-                            PlacedFootprint: footprint,
-                        },
-                    };
-                    let to = D3D12_TEXTURE_COPY_LOCATION {
-                        pResource: std::mem::transmute_copy(&tx.texture),
-                        Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
-                        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
-                            SubresourceIndex: sub,
-                        },
-                    };
-                    list.CopyTextureRegion(&to, 0, 0, 0, &from, None);
-                }
-                planes.push(Upload {
-                    buffer,
-                    pitch: shape.RowPitch as usize,
-                    row,
-                    height: height as usize,
-                });
+                barriers::record_textures(&list, &[restore]);
             }
-            barriers::record_textures(&list, &[restore]);
         }
         // SAFETY: the complete, single-use list has no open pass.
         unsafe {
@@ -259,7 +389,15 @@ impl Fallback {
         let Some(before) = probe.before.as_ref() else {
             return;
         };
-        if let Some(reads) = read_planes(tail, &probe.tx, &before.colors) {
+        if probe
+            .packet
+            .mesh_depth
+            .as_ref()
+            .and_then(|m| m.planes.as_ref())
+            .is_some_and(|p| !p.verify())
+        {
+            work.recorded = true;
+        } else if let Some(reads) = read_planes(tail, &probe.tx, &before.colors) {
             tail.hold(Box::new(Verification {
                 reads,
                 expected: work.expected.clone(),
@@ -308,12 +446,14 @@ pub(crate) fn capture(s: &mut State, head: &HostList, x: u32) -> Option<Box<Prob
 }
 
 pub(crate) fn arm(probe: Box<Probe>, head: &HostList, tail: &HostList, x: u32) -> Option<Fallback> {
-    let copies = Transfers::record(tail, &probe)?;
+    let copies = Transfers::record(head, tail, &probe)?;
     // SAFETY: a private single-use completion fence, initially unsignaled.
     let fence = unsafe { host()?.device.CreateFence(0, D3D12_FENCE_FLAG_NONE).ok()? };
     tracing::info!(
         frame = probe.frame,
         key = probe.name,
+        shared = shared_mode().is_some(),
+        verify = shared_mode().unwrap_or(true),
         "Morfin: mesh handoff armed"
     );
     let work = Arc::new(Mutex::new(Some(Work {
@@ -377,8 +517,17 @@ fn run(queue: &ID3D12CommandQueue, work: &mut Work, args: &ID3D12Resource) -> Op
     if let Some(read) = mesh_read {
         read.resolve(&mut packet)?;
     }
-    let start = pack_planes(&before.reads, size, 6)?;
-    packet.mesh_depth.as_mut()?.previous = start.clone();
+    let depth = packet.mesh_depth.as_mut()?;
+    let shared = depth.planes.is_some();
+    let verify = depth.planes.as_ref().is_none_or(|p| p.verify());
+    let start = if verify {
+        pack_planes(&before.reads, size, 6)?
+    } else {
+        Vec::new()
+    };
+    if !shared {
+        depth.previous = start.clone();
+    }
     let args_key = Arguments::from_draw(&packet);
     let report = morfin_vk::vk::interop::render_mesh(&host()?.device, packet)
         .map_err(|error| tracing::warn!(frame,%error,"Morfin: mesh handoff draw failed"))
@@ -404,17 +553,24 @@ fn run(queue: &ID3D12CommandQueue, work: &mut Work, args: &ID3D12Resource) -> Op
         );
         return None;
     }
-    let main = &report.pixels[5 * n..9 * n];
-    let changed = main
-        .chunks_exact(4)
-        .zip(start[5 * n..9 * n].chunks_exact(4))
-        .filter(|(a, b)| a != b)
-        .count();
-    if changed == 0 {
-        tracing::info!(frame, key = name, "Morfin: no visible color change");
-        return None;
-    }
-    work.copies.fill(&report.pixels)?;
+    let changed = if verify {
+        let main = &report.pixels[5 * n..9 * n];
+        let changed = main
+            .chunks_exact(4)
+            .zip(start[5 * n..9 * n].chunks_exact(4))
+            .filter(|(a, b)| a != b)
+            .count();
+        if changed == 0 {
+            tracing::info!(frame, key = name, "Morfin: no visible color change");
+            return None;
+        }
+        if !shared {
+            work.copies.fill(&report.pixels)?;
+        }
+        Some(changed)
+    } else {
+        None
+    };
     let mut count = std::ptr::null_mut();
     // SAFETY: the fallback argument buffer belongs to the unsubmitted
     // continuation. Prefix and continuation are consecutive, single-use lists.
@@ -429,11 +585,15 @@ fn run(queue: &ID3D12CommandQueue, work: &mut Work, args: &ID3D12Resource) -> Op
         args.Unmap(0, Some(&D3D12_RANGE { Begin: 0, End: 4 }));
         crate::residency::execute(queue, &[Some(work.copies.command.clone())]);
     }
-    *work.expected.lock().unwrap_or_else(|e| e.into_inner()) = Some(report.pixels);
+    if verify {
+        *work.expected.lock().unwrap_or_else(|e| e.into_inner()) = Some(report.pixels);
+    }
     tracing::info!(
         frame,
         key = name,
         changed,
+        shared,
+        verify,
         "Morfin: Vulkan mesh output submitted instead of host dispatch"
     );
     Some(())
