@@ -419,6 +419,7 @@ fn rows() -> &'static [Row] {
         add(a,"tree_quality","Ağaç kalitesi","Ağaç modellerinin ayrıntı düzeyini ayarlar.");
         add(a,"imposter_quality","Uzak modeller","Uzaktaki modellerin basitleştirilmiş görünümlerini ayarlar.");
         add(a,"lighting_quality","Doğrudan aydınlatma","Lambalar ve farlar gibi ışık kaynaklarının çevreyi nasıl aydınlattığını ayarlar.");
+        add(a,"directional_screen_space_shadow_quality","Temas gölgeleri","Güneş altında birbirine yakın yüzeylerin arasındaki ince gölgeleri belirginleştirir. Sıfır değeri efekti kapatır.");
         add(a,"motion_blur","Hareket bulanıklığı","Hızlı kamera hareketinde bulanıklığı ayarlar.");
         add(a,"depth_of_field","Alan derinliği","Odak dışı bulanıklığı ayarlar. Yeniden başlatma gerekebilir.");
         add(a,"heat_haze","Sıcak hava etkisi","Uzakta görülen sıcak hava dalgalanmalarını ayarlar.");
