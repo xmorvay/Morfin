@@ -742,10 +742,13 @@ impl Arena {
             )?;
             let desc = match input.kind {
                 InputKind::Constants => buf::encode_cbv_vsharp(address, len),
-                InputKind::Buffer if *stride == 0 => match d.heaps.float4(slot) {
+                InputKind::Buffer if *stride == 0 => match d.heaps.typed(slot) {
                     None => buf::encode_raw_buffer_vsharp(address, len),
-                    Some(mapping) if len > 0 && len % 16 == 0 => {
+                    Some((2, mapping)) if len > 0 && len % 16 == 0 => {
                         buf::encode_typed_buffer_vsharp(address, len / 16, 16, 2, mapping)
+                    }
+                    Some((62, mapping)) if len > 0 => {
+                        buf::encode_typed_buffer_vsharp(address, len, 1, 62, mapping)
                     }
                     Some(_) => return Err(unsupported("typed buffer extent")),
                 },

@@ -207,9 +207,9 @@ pub struct MaterialHeaps {
     // Alternate hardware LOD bias for paired experiments, in compact slot order.
     pub(super) alternate_bias: Vec<u32>,
     handles: Vec<(u32, [u32; 4])>,
-    // Input ordinal and original D3D component mapping for float4 SRVs.
-    // These are not indexed texture heap entries.
-    float4_views: Vec<(usize, u32)>,
+    // Input ordinal, format and original D3D component mapping.
+    // These are typed buffers, not indexed texture heap entries.
+    typed_views: Vec<(usize, u32, u32)>,
     pub(super) incomplete: bool,
     pub(super) sampler_holes: bool,
     pub feedback: bool,
@@ -221,13 +221,16 @@ pub struct MaterialHeaps {
 }
 
 impl MaterialHeaps {
-    pub fn bind_float4(&mut self, input: usize, mapping: u32) {
-        self.float4_views.push((input, mapping));
+    pub fn bind_typed(&mut self, input: usize, format: u32, mapping: u32) {
+        self.typed_views.push((input, format, mapping));
     }
-    pub(super) fn float4(&self, input: usize) -> Option<u32> {
-        self.float4_views
+    pub(super) fn typed(&self, input: usize) -> Option<(u32, u32)> {
+        self.typed_views
             .iter()
-            .find_map(|&(i, map)| (i == input).then_some(map))
+            .find_map(|&(i, fmt, map)| (i == input).then_some((fmt, map)))
+    }
+    pub fn uses_r8_uint(&self) -> bool {
+        self.typed_views.iter().any(|v| v.1 == 62)
     }
     pub fn has_image(&self, index: u32) -> bool {
         self.images.iter().any(|(i, _)| *i == index)
@@ -479,11 +482,15 @@ mod tests {
         let mut heap = MaterialHeaps::default();
         let xyzw = 0x1688;
         let zyxw = 0x160a;
-        heap.bind_float4(6, xyzw);
-        heap.bind_float4(2, zyxw);
-        assert_eq!(heap.float4(0), None);
-        assert_eq!(heap.float4(2), Some(zyxw));
-        assert_eq!(heap.float4(6), Some(xyzw));
+        heap.bind_typed(6, 2, xyzw);
+        heap.bind_typed(2, 2, zyxw);
+        heap.bind_typed(5, 62, xyzw);
+        assert_eq!(heap.typed(0), None);
+        assert_eq!(heap.typed(2), Some((2, zyxw)));
+        assert_eq!(heap.typed(6), Some((2, xyzw)));
+        assert_eq!(heap.typed(5), Some((62, xyzw)));
+        let r8 = crate::vk::draw_buffer::encode_typed_buffer_vsharp(0x120, 133, 1, 62, xyzw);
+        assert_eq!(r8, [0x120, 1 << 16, 133, 0x1100_5204]);
         let encode = crate::vk::draw_buffer::encode_typed_buffer_vsharp;
         let a = encode(0x100, 12, 16, 2, xyzw);
         let b = encode(0x100, 12, 16, 2, zyxw);

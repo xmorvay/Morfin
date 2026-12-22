@@ -1811,13 +1811,20 @@ fn prepare_mesh(
                         if desc[1] != 1 {
                             return None;
                         }
-                        if desc[0] == 2
+                        let element = match desc[0] {
+                            2 => 16,
+                            62 if frame => 1,
+                            _ => 0,
+                        };
+                        if element > 0
                             && desc[7] == 0
                             && desc[8] == 0
                             && l > 0
-                            && l == u64::from(desc[6]) * 16
+                            && l == u64::from(desc[6]) * element
                         {
-                            packet.heaps.bind_float4(packet.inputs.len(), desc[2]);
+                            packet
+                                .heaps
+                                .bind_typed(packet.inputs.len(), desc[0], desc[2]);
                         } else if !(desc[0] == 39 && desc[8] & 1 != 0
                             || desc[0] == 0 && desc[7] > 0)
                         {

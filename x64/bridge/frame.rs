@@ -99,6 +99,8 @@ struct Capture {
     mesh: u64,
     indexed: u64,
     direct: u64,
+    indexed_six: u64,
+    direct_six: u64,
     six: u64,
     tried: u64,
     recorded: u64,
@@ -183,10 +185,12 @@ pub(super) fn observe(s: &State, list: &HostList, call: Call) {
         match call {
             Call::Vertices(..) => {
                 c.direct += 1;
+                c.direct_six += u64::from(s.targets.len() == 6);
                 return;
             }
             Call::Indexed(..) => {
                 c.indexed += 1;
+                c.indexed_six += u64::from(s.targets.len() == 6);
                 return;
             }
             Call::Mesh(n) => {
@@ -269,6 +273,8 @@ pub(crate) fn present(device: &ID3D12Device, frame: u64) {
         continued = data.continued,
         indexed = data.indexed,
         direct = data.direct,
+        direct_six = data.direct_six,
+        indexed_six = data.indexed_six,
         tried = data.tried,
         recorded = data.recorded,
         retired = data.ready.len(),
@@ -380,6 +386,7 @@ fn render(device: &ID3D12Device, mut items: Vec<Item>) -> Result<(), String> {
         programs = keys.iter().collect::<HashSet<_>>().len(),
         "Morfin: Vulkan frame inputs"
     );
+    let typed: Vec<_> = packets.iter().map(|p| p.heaps.uses_r8_uint()).collect();
     let visible = std::env::var("MORFIN_VK_FRAME_HIDDEN").as_deref() != Ok("1");
     let out = std::env::var_os("MORFIN_VK_FRAME_OUT").map(std::path::PathBuf::from);
     let stats = std::env::var("MORFIN_VK_FRAME_STATS").as_deref() == Ok("1");
@@ -397,6 +404,22 @@ fn render(device: &ID3D12Device, mut items: Vec<Item>) -> Result<(), String> {
         .rgba
         .as_deref()
         .and_then(|rgba| coverage(rgba, report.size));
+    let rejected: HashSet<_> = report.rejected.iter().map(|(i, _)| *i).collect();
+    let mut programs = std::collections::BTreeMap::new();
+    for (i, k) in keys.iter().enumerate() {
+        if !rejected.contains(&i) {
+            *programs.entry(k.get(..8).unwrap_or(k)).or_insert(0usize) += 1;
+        }
+    }
+    tracing::info!(
+        ?programs,
+        r8_draws = typed
+            .iter()
+            .enumerate()
+            .filter(|(i, v)| **v && !rejected.contains(i))
+            .count(),
+        "Morfin: Vulkan mesh programs"
+    );
     let covered = measured.map(|(n, _)| n);
     let coverage_percent =
         measured.map_or_else(|| "unmeasured".into(), |(_, pct)| format!("{pct:.4}"));
