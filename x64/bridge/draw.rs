@@ -188,6 +188,17 @@ fn live_materials() -> Option<&'static HashSet<String>> {
     })
     .as_ref()
 }
+// This six-target mesh pipeline was compared on the same geometry and
+// resident textures with and without LOD_BIAS_SEC. The native Vulkan
+// sampler ignores that field. Other pipelines and user overrides retain
+// the host policy until they pass their own paired comparisons.
+fn primary_lod(key: &str) -> bool {
+    key == "ed21e37f52cc92f3cc824d9b4f46b2e7"
+        && std::env::var("MORFIN_VK_WORLD").as_deref() == Ok("native")
+        && std::env::var_os(crate::mip_bias::SWITCH).is_none()
+        && std::env::var_os("LARP_SECONDARY_MIP_BIAS").is_none()
+}
+
 pub(super) fn before_draw(s: &State, list: &HostList, call: Call) -> Option<Box<Probe>> {
     static TRACE: OnceLock<bool> = OnceLock::new();
     let trace = *TRACE.get_or_init(|| std::env::var("MORFIN_DRAW_TRACE").as_deref() == Ok("1"));
@@ -534,7 +545,12 @@ pub(crate) fn present(stage: &mut Presenter) {
                     if !out.default_table && stats.written[2] != 0 {
                         for (variant, sample) in &out.trials {
                             let channel = &sample.color_channels[0];
-                            tracing::info!(frame,key,variant=*variant,n=channel.total,abs=?channel.abs,peak=?channel.peak,
+                            let variant = match *variant {
+                                "alternate_bias" if primary_lod(&key) => "host_bias",
+                                "alternate_bias" => "primary",
+                                other => other,
+                            };
+                            tracing::info!(frame,key,variant,n=channel.total,abs=?channel.abs,peak=?channel.peak,
                                 bins=?channel.rgb_bins,differences=?sample.differences,"Morfin: paired color trial");
                         }
                     }
@@ -1792,6 +1808,7 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
             return None;
         }
         let count = u32::try_from(heap.end().checked_sub(heap.start)? / 16).ok()?;
+        let primary = primary_lod(k);
         let probe =
             packet.heaps.feedback && std::env::var("MORFIN_COLOR_PROBE").as_deref() == Ok("1");
         packet
@@ -1800,24 +1817,25 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
                 match crate::descriptor::view(heap.handle(index)?)? {
                     View::ConsoleSampler(mut words) => {
                         let host = crate::mip_bias::adjust_console(&words);
-                        // The native GFX10 Vulkan path ignores LOD_BIAS_SEC.
-                        // Test only that difference, retaining the live render scale.
-                        let alt = if probe && f32::from_bits(words[12]) != 0.0 {
-                            words[12] = 0;
-                            crate::mip_bias::adjust_console(&words).MipLODBias
-                        } else {
-                            host.MipLODBias
-                        };
-                        if probe && host.MipLODBias != 0.0 {
-                            tracing::debug!(
-                                key = k,
-                                index,
-                                host = host.MipLODBias,
-                                primary = alt,
-                                "Morfin: sampler bias"
-                            );
+                        if (!primary && !probe) || f32::from_bits(words[12]) == 0.0 {
+                            return Some((host, host.MipLODBias));
                         }
-                        Some((host, alt))
+                        // Modify a private copy only. Reuse the same scale, filtering,
+                        // limits and address modes as the host descriptor.
+                        words[12] = 0;
+                        let native = crate::mip_bias::adjust_console(&words);
+                        if primary {
+                            Some((
+                                native,
+                                if probe {
+                                    host.MipLODBias
+                                } else {
+                                    native.MipLODBias
+                                },
+                            ))
+                        } else {
+                            Some((host, native.MipLODBias))
+                        }
                     }
                     View::Sampler(words) => {
                         // SAFETY: the standard descriptor is exactly thirteen DWORDs.

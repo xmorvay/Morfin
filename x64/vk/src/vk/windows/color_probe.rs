@@ -5,7 +5,7 @@ use crate::vk::descriptors::SamplerDesc;
 
 #[derive(Copy, Clone)]
 enum Trial {
-    Primary,
+    Alternate,
     Unbiased,
     UndoScale(f32),
     Coarser(f32),
@@ -16,7 +16,7 @@ enum Trial {
 impl Trial {
     fn name(self) -> &'static str {
         match self {
-            Self::Primary => "primary",
+            Self::Alternate => "alternate_bias",
             Self::Unbiased => "zero_bias",
             Self::UndoScale(_) => "undo_scale",
             Self::Coarser(v) if v == 1.0 => "plus_one",
@@ -100,8 +100,17 @@ pub(super) fn prepare(
     if originals.is_empty() {
         return Ok(passes);
     }
+    // Query only on opt-in replays. A title's combined bias can exceed
+    // Vulkan's portable minimum after the render-scale correction.
+    // SAFETY: the device is live and the driver fills the properties struct.
+    let max_bias = unsafe {
+        let mut p: VkPhysicalDeviceProperties = zeroed();
+        (res.ctx.inst.fns.get_physical_device_properties)(res.ctx.physical, &mut p);
+        // VkPhysicalDeviceLimits::maxSamplerLodBias, byte 268.
+        f32::from_bits((p.limitsAndSparse[33] >> 32) as u32)
+    };
     for mode in [
-        Trial::Primary,
+        Trial::Alternate,
         Trial::Unbiased,
         Trial::UndoScale(scale.unwrap_or(1.0)),
         Trial::Coarser(1.0),
@@ -110,11 +119,18 @@ pub(super) fn prepare(
         Trial::Softer,
         Trial::Isotropic,
     ] {
+        if matches!(mode, Trial::Alternate)
+            && alternate_bias
+                .iter()
+                .any(|&b| f32::from_bits(b).abs() > max_bias)
+        {
+            continue;
+        }
         let mut bindings = Vec::new();
         let mut changed = false;
         for &(slot, previous, desc) in originals {
             let mut new = mode.change(desc);
-            if matches!(mode, Trial::Primary) && slot >= 2 && slot < COMPACT_SAMPLERS {
+            if matches!(mode, Trial::Alternate) && slot >= 2 && slot < COMPACT_SAMPLERS {
                 if let Some(&bias) = alternate_bias.get((slot - 2) as usize) {
                     new.mip_lod_bias_bits = bias;
                 }

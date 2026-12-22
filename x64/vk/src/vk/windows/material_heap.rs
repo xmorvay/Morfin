@@ -289,7 +289,7 @@ impl MaterialHeaps {
                 captured.incomplete = true;
                 continue;
             };
-            let alt = if alternate.is_finite() && alternate.abs() <= 2.0 {
+            let alt = if alternate.is_finite() {
                 alternate.to_bits()
             } else {
                 desc.mip_lod_bias_bits
