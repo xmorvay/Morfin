@@ -126,8 +126,8 @@ fn run_inner(
         }
     }
     default(&mut cmd, "LARP_LAZY_PIPELINES", "1");
-    if let Some(level) = profile.value("display.tree_lod_distance") {
-        default(&mut cmd, "MORFIN_TREE_LOD", level);
+    if let Some(level) = profile.tree_distance() {
+        default(&mut cmd, "MORFIN_TREE_LOD", level.to_string());
     }
     match profile.value("display.texture_detail") {
         Some("half") => default(&mut cmd, "LARP_TEXTURE_DETAIL", "1 level down"),

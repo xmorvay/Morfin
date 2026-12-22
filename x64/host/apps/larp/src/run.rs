@@ -327,9 +327,10 @@ pub fn run(
     crate::hooks::wcheap_final(&hash, image.base());
     // The PengVIn hook table checked the original image before any title thread starts.
     if let Some(sites)=morfin_tree {
-        let level=std::env::var("MORFIN_TREE_LOD").ok().and_then(|v|v.parse::<u8>().ok())
-            .filter(|n|(1..=10).contains(n)).unwrap_or(1);
-        crate::tree_lod::set(level as f32);
+        let level = std::env::var("MORFIN_TREE_LOD").ok()
+            .and_then(|v| crate::tree_lod::parse_distance(&v))
+            .unwrap_or(crate::tree_lod::DEFAULT);
+        crate::tree_lod::set(level);
         unsafe {crate::tree_lod::place(image.base(),sites)}?;
         println!("Morfin tree LOD multiplier {level}x");
     }

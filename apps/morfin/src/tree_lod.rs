@@ -13,9 +13,11 @@ use morfin_loader::detour::{DetourError, call_site, detour};
 use larp_loader::{DetourError,call_site,detour};
 
 pub const DEFAULT: f32 = 1.0;
-pub const MIN: f32 = DEFAULT;
-pub const MAX: f32 = 10.0;
-pub const STEP: f32 = 1.0;
+#[path = "tree_distance.rs"]
+mod tree_distance;
+pub use tree_distance::{MAX, MIN, STEP};
+#[cfg(windows)]
+pub use tree_distance::parse as parse_distance;
 
 static APPROACH: AtomicUsize = AtomicUsize::new(0);
 static MAP_STORE: AtomicUsize = AtomicUsize::new(0);
@@ -738,7 +740,7 @@ mod tests {
     use super::*;
 
     fn slider_values() -> impl DoubleEndedIterator<Item = f32> {
-        (0..10).map(|i| MIN + i as f32 * STEP)
+        (0..=((MAX - MIN) / STEP) as u32).map(|i| MIN + i as f32 * STEP)
     }
 
     #[test]
