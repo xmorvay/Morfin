@@ -65,7 +65,9 @@ let programs   = native_programs(dxil)?;
 let program    = larp_shader::spill::build(p)?;
 let structured = structure::structure(&program)?;
 let lanes      = Some(&structured);
-let resources  = resource::track(&program, &p.layout, p.stage, lanes)?;
+let resources  = resource::track(
+    &program, &p.layout, p.stage, lanes,
+)?;
 let io         = io::raise(&program, p)?;
 
 let mut shader = emit::emit(
