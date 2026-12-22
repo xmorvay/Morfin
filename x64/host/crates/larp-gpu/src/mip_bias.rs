@@ -1,6 +1,7 @@
 //! `LARP_MIP_BIAS`: an opt-in texture LOD bias added to the samplers the title
 //! makes (`CreateSampler` and `CreateSamplerX`), off by default. Unset or
-//! empty: the title's own bias, the descriptor untouched.
+//! empty: no extra offset. For D3D12 console samplers the default is the
+//! world texture rule below. Set LARP_MIP_BIAS=0 for the title's own bias.
 //!
 //! - `auto`: NVIDIA's advice for DLSS (Programming Guide 3.5, `DlssMipLevelBias
 //!   = NativeBias + log2(render width / display width) - 1.0`): the title's
@@ -208,21 +209,70 @@ fn stats() -> &'static Mutex<Stats> {
     STATS.get_or_init(Mutex::default)
 }
 
-pub(crate) fn adjust_console(words: &[u32; 27]) -> D3D12_SAMPLER_DESC {
-    let mut desc=crate::sampler::console(words);
-    static NATIVE: OnceLock<bool> = OnceLock::new();
-    if !*NATIVE.get_or_init(|| std::env::var("MORFIN_VK_WORLD").as_deref()==Ok("native") && std::env::var_os(SWITCH).is_none()) {
-        return adjust(desc);
+/// Reuse the PengVIn world texture rule. Its input is the primary bias.
+/// Console samplers may also carry a negative upscaling correction in
+/// word 12. Adding the scale to that correction again causes shimmer.
+fn world_sampler(
+    mut desc: D3D12_SAMPLER_DESC,
+    words: &[u32; 27],
+    scale: Option<f32>,
+) -> D3D12_SAMPLER_DESC {
+    let Some(ratio) = scale.filter(|r| *r > 0.0 && *r < 1.0) else { return desc };
+    if desc.Filter != D3D12_FILTER_ANISOTROPIC || desc.MinLOD >= desc.MaxLOD
+        || words[2] < 2 || words[3] < 2
+    {
+        return desc;
     }
-    let scale=render_ratio();
-    let bias=morfin_vk::vk::world_mip_bias(desc.MipLODBias,words[2],words[3],scale)
-        .clamp(D3D12_MIP_LOD_BIAS_MIN,D3D12_MIP_LOD_BIAS_MAX);
-    if bias!=desc.MipLODBias {
-        static LOG: std::sync::Once=std::sync::Once::new();
-        LOG.call_once(||tracing::info!(?scale,old=desc.MipLODBias,bias,"Morfin: PengVIn world mip selection"));
-        desc.MipLODBias=bias;
+    let primary = f32::from_bits(words[11]);
+    if !primary.is_finite() {
+        return desc;
     }
+    let bias = morfin_vk::vk::world_mip_bias(primary, words[2], words[3], Some(ratio));
+    desc.MipLODBias = bias.clamp(D3D12_MIP_LOD_BIAS_MIN, D3D12_MIP_LOD_BIAS_MAX);
     desc
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Policy {
+    Title,
+    World,
+    NativeProbe,
+}
+
+fn policy(overridden: bool, world: Option<&str>, compose: bool) -> Policy {
+    match (overridden, world, compose) {
+        (false, Some("native"), _) => Policy::NativeProbe,
+        (false, None, false) => Policy::World,
+        _ => Policy::Title,
+    }
+}
+
+pub(crate) fn adjust_console(words: &[u32; 27]) -> D3D12_SAMPLER_DESC {
+    let desc = crate::sampler::console(words);
+    static POLICY: OnceLock<Policy> = OnceLock::new();
+    let selected = *POLICY.get_or_init(|| policy(
+        std::env::var_os(SWITCH).is_some(),
+        std::env::var("MORFIN_VK_WORLD").ok().as_deref(),
+        std::env::var("MORFIN_VK_COMPOSE").as_deref() == Ok("1"),
+    ));
+    let scale = render_ratio();
+    let out = match selected {
+        Policy::Title => return adjust(desc),
+        Policy::World => world_sampler(desc, words, scale),
+        Policy::NativeProbe => {
+            let bias = morfin_vk::vk::world_mip_bias(desc.MipLODBias, words[2], words[3], scale);
+            D3D12_SAMPLER_DESC {
+                MipLODBias: bias.clamp(D3D12_MIP_LOD_BIAS_MIN, D3D12_MIP_LOD_BIAS_MAX),
+                ..desc
+            }
+        }
+    };
+    if out.MipLODBias != desc.MipLODBias {
+        static LOG: std::sync::Once = std::sync::Once::new();
+        LOG.call_once(|| tracing::info!(?scale, ?selected, old = desc.MipLODBias,
+            bias = out.MipLODBias, anisotropy = out.MaxAnisotropy, "Morfin: PengVIn world mip selection"));
+    }
+    out
 }
 
 /// The sampler the title made, with the switch's offset on its bias. Off (the
@@ -269,6 +319,57 @@ mod tests {
         w[10] = 1000.0f32.to_bits();
         words(&mut w);
         crate::sampler::console(&w)
+    }
+
+    fn world_words() -> [u32; 27] {
+        let mut w = [0; 27];
+        w[1..=3].copy_from_slice(&[3, 3, 2]);
+        w[10] = 12.0f32.to_bits();
+        w[11] = 0.25f32.to_bits();
+        w[12] = (-1.5f32).to_bits();
+        w[13] = 4;
+        w
+    }
+
+    #[test]
+    fn world_bias_uses_primary_once_at_every_scale() {
+        let mut w = world_words();
+        for ratio in [0.5, 2.0 / 3.0, 0.77] {
+            for secondary in [0.0f32, -1.0, -1.5] {
+                w[12] = secondary.to_bits();
+                let raw = crate::sampler::console(&w);
+                let out = world_sampler(raw, &w, Some(ratio));
+                assert_eq!(out.MipLODBias, 0.25 + ratio.log2());
+                assert_eq!(out.MaxAnisotropy, raw.MaxAnisotropy);
+            }
+        }
+        w[11] = (-15.9f32).to_bits();
+        assert_eq!(world_sampler(crate::sampler::console(&w), &w, Some(0.5)).MipLODBias, D3D12_MIP_LOD_BIAS_MIN);
+    }
+
+    #[test]
+    fn keep_shadows_point_reduction_flat_lod_and_native_resolution() {
+        for (i, value) in [(16, 4), (5, 1), (5, 2), (2, 1), (3, 1), (10, 0), (11, f32::NAN.to_bits())] {
+            let mut w = world_words();
+            w[i] = value;
+            let raw = crate::sampler::console(&w);
+            assert_eq!(world_sampler(raw, &w, Some(0.5)).MipLODBias, raw.MipLODBias);
+        }
+        let w = world_words();
+        let raw = crate::sampler::console(&w);
+        for scale in [None, Some(1.0), Some(1.5), Some(f32::NAN), Some(0.0)] {
+            assert_eq!(world_sampler(raw, &w, scale).MipLODBias, raw.MipLODBias);
+        }
+    }
+
+    #[test]
+    fn manual_bias_and_vulkan_experiments_keep_their_own_policy() {
+        assert_eq!(policy(false, None, false), Policy::World);
+        assert_eq!(policy(true, None, false), Policy::Title);
+        assert_eq!(policy(false, None, true), Policy::Title);
+        assert_eq!(policy(false, Some("frame"), false), Policy::Title);
+        assert_eq!(policy(false, Some("native"), true), Policy::NativeProbe);
+        assert_eq!(policy(true, Some("native"), true), Policy::Title);
     }
 
     #[test]
