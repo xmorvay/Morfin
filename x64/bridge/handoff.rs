@@ -431,7 +431,7 @@ impl Fallback {
         if !same || s.prepare_for(tail, true).is_none() {
             return None;
         }
-        let next = prepare_mesh(s, head, &first.name, x, true)?;
+        let next = prepare_mesh(s, head, &first.name, x, Some(first))?;
         let before = first.before.as_ref()?;
         let colors = &next.before.as_ref()?.colors;
         let base = first.packet.mesh_depth.as_mut()?;

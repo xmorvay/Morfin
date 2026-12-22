@@ -87,6 +87,7 @@ pub(super) fn observe(s: &mut State, list: &HostList, call: Call) {
     let _ = before_draw(s, list, call);
 }
 pub(crate) struct Probe {
+    geometry: Vec<Interval>,
     mesh_read: Option<MeshRead>,
     before: Option<Planes>,
     packet: DirectDraw,
@@ -377,7 +378,7 @@ pub(super) fn before_draw(s: &mut State, list: &HostList, call: Call) -> Option<
             if handoff::active() && (s.masked_out() || s.prepare_for(list, true).is_none()) {
                 return;
             }
-            probe = prepare_mesh(s, list, k, n, false);
+            probe = prepare_mesh(s, list, k, n, None);
             if probe.is_none()
                 && handoff::active()
                 && let Some(samples) = SAMPLES.get()
@@ -475,6 +476,7 @@ fn prepare(s: &State, list: &HostList, k: &str, n: u32, first: u32) -> Option<Bo
         frame,
         name: k.to_owned(),
         before: None,
+        geometry: Vec::new(),
         mesh_read: None,
     }))
 }
@@ -486,6 +488,7 @@ pub(super) fn finish(list: &HostList, probe: Box<Probe>) -> Option<()> {
         name: k,
         before: initial_read,
         mesh_read,
+        ..
     } = *probe;
     let mut extra = Vec::new();
     let (buffer, footprint) = if let Some(set) = &initial_read {
@@ -1493,8 +1496,9 @@ fn prepare_mesh(
     list: &HostList,
     k: &str,
     n: u32,
-    following: bool,
+    leader: Option<&Probe>,
 ) -> Option<Box<Probe>> {
+    let following = leader.is_some();
     use morfin_vk::vk::world_pipeline::{LIVE_SLOTS, mesh_material};
     use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
     static TOTAL: AtomicUsize = AtomicUsize::new(0);
@@ -2063,9 +2067,13 @@ fn prepare_mesh(
             resident.append(&mut sources);
         }
     }
+    let mut geometry = Vec::new();
     if !resident.is_empty() {
+        if !following && handoff::batch_limit() > 1 {
+            geometry = resident.iter().map(Interval::from_source).collect();
+        }
         packet.mesh_depth.as_mut()?.resident = Some(
-            share_geometry(list, resident)
+            share_geometry(list, resident, leader)
                 .map_err(|error| {
                     tracing::warn!(key=k,%error,"Morfin: shared geometry unavailable");
                 })
@@ -2103,9 +2111,49 @@ fn prepare_mesh(
         frame: crate::frame::current(),
         name: k.to_owned(),
         before: Some(before),
+        geometry,
         mesh_read,
     }))
 }
+// Valid only while the original sources are pinned by this exact prefix.
+// Matching a guest address alone would alias recycled shadow allocations.
+#[derive(Clone, Copy)]
+struct Interval {
+    slot: usize,
+    resource: usize,
+    offset: u64,
+    length: u64,
+}
+impl Interval {
+    fn from_source(s: &MeshSource) -> Self {
+        use windows::core::Interface;
+        Self {
+            slot: s.slot,
+            resource: s.src.as_raw() as usize,
+            offset: s.offset,
+            length: s.len,
+        }
+    }
+    fn same_bytes(&self, other: &Self) -> bool {
+        self.resource == other.resource
+            && self.offset == other.offset
+            && self.length == other.length
+    }
+}
+#[test]
+fn morfin_mesh_reuse_requires_an_identical_pinned_interval() {
+    let a = Interval {
+        slot: 1,
+        resource: 42,
+        offset: 0,
+        length: 131072,
+    };
+    assert!(a.same_bytes(&Interval { slot: 2, ..a }));
+    assert!(!a.same_bytes(&Interval { resource: 43, ..a }));
+    assert!(!a.same_bytes(&Interval { offset: 4, ..a }));
+    assert!(!a.same_bytes(&Interval { length: 65536, ..a }));
+}
+
 struct MeshSource {
     slot: usize,
     src: ID3D12Resource,
@@ -2253,18 +2301,54 @@ fn bound_source(
 /// No host mapping is requested for these geometry bytes.
 fn share_geometry(
     list: &HostList,
-    sources: Vec<MeshSource>,
+    mut sources: Vec<MeshSource>,
+    leader: Option<&Probe>,
 ) -> Result<morfin_vk::vk::interop::MeshBuffer, String> {
     use crate::{barriers::Wait, host::transition};
     let device = &host().ok_or("missing device")?.device;
-    let plan: Vec<_> = sources.iter().map(|s| (s.slot, s.len)).collect();
-    let gpu = morfin_vk::vk::interop::MeshBuffer::new(device, &plan)?;
+    // The thin translator admits only read-only state updates between
+    // these draws. All ranges in the first copy stay pinned by list.hold.
+    let reuse = leader.and_then(|p| {
+        let depth = p.packet.mesh_depth.as_ref()?;
+        let plan: Vec<_> = sources
+            .iter()
+            .map(|s| {
+                let request = Interval::from_source(s);
+                let parent = p
+                    .geometry
+                    .iter()
+                    .find(|r| r.same_bytes(&request))
+                    .map(|r| r.slot);
+                (s.slot, s.len, parent)
+            })
+            .collect();
+        let index = depth.following.len() + 1;
+        let member = depth.resident.as_ref()?.batch_member(index, &plan)?;
+        let reused: u64 = plan.iter().filter(|p| p.2.is_some()).map(|p| p.1).sum();
+        sources.retain(|s| !plan.iter().any(|p| p.0 == s.slot && p.2.is_some()));
+        tracing::info!(
+            member = index,
+            reused,
+            private = sources.iter().map(|s| s.len).sum::<u64>(),
+            "Morfin: shared batch geometry"
+        );
+        Some(member)
+    });
+    let gpu = if let Some(view) = reuse {
+        if sources.is_empty() {
+            return Ok(view);
+        }
+        view
+    } else {
+        let plan: Vec<_> = sources.iter().map(|s| (s.slot, s.len)).collect();
+        morfin_vk::vk::interop::MeshBuffer::new(device, &plan)?
+    };
     let dst = gpu.resource();
     let mut destinations = Vec::new();
     for s in &sources {
         // SAFETY: the command list owns a reference to each source allocation.
         let desc = unsafe { s.src.GetDesc() };
-        let (offset, n) = gpu.region(s.slot).ok_or("missing range")?;
+        let (offset, n) = gpu.destination(s.slot).ok_or("missing range")?;
         if desc.Dimension != D3D12_RESOURCE_DIMENSION_BUFFER
             || s.len != u64::from(n)
             || s.offset
