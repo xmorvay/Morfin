@@ -55,7 +55,9 @@ From a source build, pass a title frame number and the game folder to open an ei
 
 The preview draws the largest supported mesh pass into six Vulkan color targets with its own depth and stencil. It shows the first material attachment before lighting. The game continues on DirectX 12 and supplies the input buffers and textures. The preview never reads the game's finished image or writes its results back.
 
-Frame numbers count from startup. Loading times and the camera position affect which objects appear. The log reports admitted commands, missing views, and the input memory budget. Set `MORFIN_VK_FRAME_OUT` to a new PNG path for a full-resolution copy. Leave it unset to skip the readback.
+Vulkan stores geometry in sparse device memory and uploads texture layers and mip levels into its own image heap. The log lists draw commands, missing views, uploaded bytes and bound geometry pages. These figures cover the preview pass only. Loading times and camera position can change the draw list even at the same frame number.
+
+Set `MORFIN_VK_FRAME_STATS=1` to measure the percentage of pixels with a nonzero value in the first material attachment. Set `MORFIN_VK_FRAME_OUT` to a new PNG path to save that attachment and report the same measurement. Leave both unset to skip the readback.
 
 ## Files and logs
 
