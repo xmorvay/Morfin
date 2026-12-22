@@ -634,14 +634,11 @@ pub fn render_mesh(
     let calls = heap.driver_calls();
     let before = calls.allocated();
     let result = ctx.draw_in_heap(packet, None, None, heap).map_err(err);
-    // Release only idle ranges. Keep at most two blocks after a batch,
-    // and no spare on a heap whose driver budget has lost its headroom.
-    let cap = 2 * super::texture_heap::BLOCK;
+    // Preserve the full six-target working set only with budget to spare.
+    // The pool frees idle blocks, never images still owned by a draw.
     for i in 0..ctx.memory_properties.memoryHeapCount {
-        let pressure = ctx
-            .heap_budget(i)
-            .is_some_and(|(budget, used)| used.saturating_add(ctx.heap_headroom(i)) >= budget);
-        while heap.stats().empty_bytes > if pressure { 0 } else { cap } {
+        let cap = mesh_spare_bytes(ctx.heap_budget(i), ctx.heap_headroom(i));
+        while heap.stats().empty_bytes > cap {
             if !heap.trim_one(i, true) {
                 break;
             }
@@ -656,6 +653,29 @@ pub fn render_mesh(
         "Morfin: Vulkan mesh texture heap"
     );
     result
+}
+
+fn mesh_spare_bytes(budget: Option<(u64, u64)>, headroom: u64) -> u64 {
+    use super::texture_heap::BLOCK;
+    let Some((limit, used)) = budget else {
+        return 2 * BLOCK;
+    };
+    match limit.saturating_sub(used.saturating_add(headroom)) {
+        0 => 0,
+        free if free >= BLOCK => 3 * BLOCK,
+        _ => 2 * BLOCK,
+    }
+}
+
+#[test]
+fn mesh_spare_tracks_driver_budget() {
+    use super::texture_heap::BLOCK;
+    assert_eq!(mesh_spare_bytes(None, 0), 2 * BLOCK);
+    let cap = |used| mesh_spare_bytes(Some((10 * BLOCK, used)), 2 * BLOCK);
+    assert_eq!(cap(7 * BLOCK), 3 * BLOCK);
+    assert_eq!(cap(7 * BLOCK + 1), 2 * BLOCK);
+    assert_eq!(cap(8 * BLOCK), 0);
+    assert_eq!(cap(u64::MAX), 0);
 }
 
 struct Admission;
