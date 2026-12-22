@@ -1777,6 +1777,31 @@ fn prepare_mesh(
                 ));
                 continue;
             }
+            (&Root::View(a, 0), InputKind::RootBuffer) if frame => {
+                // A sizeless SRV points to the tail of its original allocation.
+                // Match State::root_srv, never extend it to the containing
+                // D3D upload slab or read an arbitrary range through the CPU.
+                audit.phase = "unsized root";
+                if crate::shadow::in_null_page(a) {
+                    return None;
+                }
+                let src = bound_source(s, packet.inputs.len(), a, 0, input.kind, None)?;
+                let left = if let Some(shadow) = &src.pin {
+                    shadow.left(a)
+                } else {
+                    s.upload_blocks
+                        .iter()
+                        .find_map(|b| root_tail(b.start, b.len, a))?
+                };
+                audit.count = left;
+                total_gpu = total_gpu.checked_add(left)?;
+                if left == 0 || total_gpu > geometry_budget {
+                    return None;
+                }
+                resident.push(MeshSource { len: left, ..src });
+                packet.inputs.push((input, 0, Vec::new()));
+                continue;
+            }
             (&Root::View(a, len), InputKind::RootBuffer) => (a, len, 0),
             (&Root::Table(address), kind) => {
                 let view = crate::descriptor::view(address.checked_add(input.offset as u64 * 4)?)?;
@@ -2432,6 +2457,18 @@ impl MeshRead {
     }
 }
 
+fn root_tail(start: u64, len: u64, at: u64) -> Option<u64> {
+    start.checked_add(len)?;
+    len.checked_sub(at.checked_sub(start)?).filter(|n| *n > 0)
+}
+#[test]
+fn morfin_root_tail_stops_at_the_upload_block_boundary() {
+    assert_eq!(root_tail(256, 32, 256), Some(32));
+    assert_eq!(root_tail(256, 32, 272), Some(16));
+    assert_eq!(root_tail(256, 32, 288), None);
+    assert_eq!(root_tail(256, 32, 255), None);
+    assert_eq!(root_tail(u64::MAX - 1, 32, u64::MAX), None);
+}
 fn bound_source(
     s: &State,
     slot: usize,
