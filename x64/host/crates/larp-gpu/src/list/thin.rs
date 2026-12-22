@@ -2961,7 +2961,7 @@ extern "system" fn copy_texture_region_x(
 /// Both translation and abandonment must skip complete payloads, including
 /// inline data that happens to look like an upload command.
 #[inline]
-fn commands(mut stream: &[u64]) -> impl Iterator<Item = (u64, &[u64])> {
+fn commands(mut stream: &[u64]) -> impl Iterator<Item = (u64, &[u64])> + Clone {
     std::iter::from_fn(move || {
         let (&header, rest) = stream.split_first()?;
         let (args, next) = rest.split_at(((header >> 16) as usize).min(rest.len()));
@@ -3022,12 +3022,13 @@ struct Progress {
 #[inline]
 fn translate_run<'a>(
     back: &mut Recorded,
-    commands: &mut impl Iterator<Item = (u64, &'a [u64])>,
+    commands: &mut (impl Iterator<Item = (u64, &'a [u64])> + Clone),
     recording: &Recording,
     Progress { calls, skip, counts }: &mut Progress,
 ) -> Option<(u64, &'a [u64])> {
     let mut mesh_run=None;
-    for (op, w) in commands {
+    let mut batch = mesh_batch::Run::default();
+    while let Some((op, w)) = commands.next() {
         if mesh_run.is_some() && !mesh_continuation(op) {
             super::finish_mesh_run(back,&mut mesh_run);
         }
@@ -3173,6 +3174,13 @@ fn translate_run<'a>(
             }
             plain_op::EXECUTE_INDIRECT => {
                 counts.draws += 1;
+                if mesh_batch::enabled()
+                    && let Some(extra) = batch.record(back, w, commands, *calls)
+                {
+                    *calls += extra;
+                    counts.draws += extra;
+                    continue;
+                }
                 super::execute_indirect_back(
                     Some(&mut *back),
                     word(w, 0) as This,
@@ -5427,3 +5435,5 @@ mod upload_tests {
         }
     }
 }
+
+mod mesh_batch;

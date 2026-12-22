@@ -13466,6 +13466,15 @@ impl State {
     /// optional count. The GPU reads them
     /// from the buffer's host copy, where earlier dispatches may have
     /// written them. False if it cannot run on the host.
+    pub(crate) fn can_batch_mesh(&self) -> bool {
+        crate::pipeline::peek_host_pipeline(self.pipeline as This).is_some_and(|p| {
+            p.mesh && !p.compute && p.stages.iter().all(|s| {
+                let t = s.translated();
+                !t.stores && !t.replaced
+            })
+        })
+    }
+
     pub(crate) fn execute_indirect(
         &mut self,
         list: &HostList,
