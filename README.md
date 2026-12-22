@@ -45,8 +45,6 @@ Console shaders go in and PC shaders come out
 
 ### Unpack
 
-Open the container and pull out every native program
-
 ```rust
 let container = Container::parse(&bytes)?;
 let dxil      = container.part(FourCC::DXIL)?.data;
@@ -54,8 +52,6 @@ let programs  = native_programs(dxil)?;
 ```
 
 ### Analyze
-
-Lift each program to IR then recover its flow, resources and I/O
 
 ```rust
 let program    = larp_shader::spill::build(p)?;
@@ -71,8 +67,6 @@ let io         = io::raise(&program, p)?;
 ```
 
 ### Emit
-
-Write the host shader and let the validator have the last word
 
 ```rust
 let mut shader = emit::emit(
