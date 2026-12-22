@@ -1410,7 +1410,13 @@ impl VkContext {
         let base = 256usize;
         let out = (base + arena.bytes.len()).next_multiple_of(256);
         let upload = (out + n).next_multiple_of(256);
-        let variants = color_probe::prepare(&mut res, set, &samplers, d.render_scale)?;
+        let variants = color_probe::prepare(
+            &mut res,
+            set,
+            &samplers,
+            d.render_scale,
+            &d.heaps.alternate_bias,
+        )?;
         let buffer = res.staging.insert(self.create_shared_buffer(
             (if shared.is_some() {
                 out

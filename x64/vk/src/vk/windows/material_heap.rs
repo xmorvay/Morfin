@@ -204,6 +204,8 @@ impl HeapPlan {
 #[derive(Default)]
 pub struct MaterialHeaps {
     pub(super) samplers: Vec<SamplerDesc>,
+    // Alternate hardware LOD bias for paired experiments, in compact slot order.
+    pub(super) alternate_bias: Vec<u32>,
     handles: Vec<(u32, [u32; 4])>,
     pub(super) incomplete: bool,
     pub(super) sampler_holes: bool,
@@ -246,6 +248,17 @@ impl MaterialHeaps {
         count: u32,
         mut read: impl FnMut(u32) -> Option<D3D12_SAMPLER_DESC>,
     ) -> Result<(), String> {
+        self.capture_sampler_pairs(plan, count, |slot| read(slot).map(|d| (d, d.MipLODBias)))
+    }
+    /// Keep two different primary/secondary splits distinct even when their
+    /// combined D3D12 bias is equal. Never change shader-visible LOD words
+    /// in the middle of a draw comparison.
+    pub fn capture_sampler_pairs(
+        &mut self,
+        plan: &HeapPlan,
+        count: u32,
+        mut read: impl FnMut(u32) -> Option<(D3D12_SAMPLER_DESC, f32)>,
+    ) -> Result<(), String> {
         if !plan.uses_samplers() {
             return Ok(());
         }
@@ -262,7 +275,7 @@ impl MaterialHeaps {
             if !fixed && !plan.indirect {
                 continue;
             }
-            let Some(raw) = read(i) else {
+            let Some((raw, alternate)) = read(i) else {
                 if fixed {
                     return Err(format!("missing sampler {i}"));
                 }
@@ -276,13 +289,24 @@ impl MaterialHeaps {
                 captured.incomplete = true;
                 continue;
             };
-            let slot = match captured.samplers.iter().position(|s| *s == desc) {
+            let alt = if alternate.is_finite() && alternate.abs() <= 2.0 {
+                alternate.to_bits()
+            } else {
+                desc.mip_lod_bias_bits
+            };
+            let slot = match captured
+                .samplers
+                .iter()
+                .zip(&captured.alternate_bias)
+                .position(|(s, b)| *s == desc && *b == alt)
+            {
                 Some(slot) => slot,
                 None => {
                     if captured.samplers.len() + 2 >= COMPACT_SAMPLERS as usize {
                         return Err("sampler capacity".into());
                     }
                     captured.samplers.push(desc);
+                    captured.alternate_bias.push(alt);
                     captured.samplers.len() - 1
                 }
             };
@@ -519,6 +543,24 @@ mod tests {
         assert!(heaps.capture_samplers(&plan, 128, |_| None).is_err());
         assert!(heaps.write(&mut a, &plan, &[]).is_err());
     }
+    #[test]
+    fn alternate_sampler_states_do_not_alias_the_same_combined_bias() {
+        let plan = HeapPlan {
+            sampler_word: Some(16),
+            fixed: [0, 1, 2].into(),
+            ..Default::default()
+        };
+        let mut h = MaterialHeaps::default();
+        h.capture_sampler_pairs(&plan, 3, |i| {
+            Some((sampler(), if i == 0 { 0.25 } else { -0.5 }))
+        })
+        .unwrap();
+        assert_eq!(h.samplers.len(), 2);
+        assert_eq!(h.alternate_bias, [0.25f32.to_bits(), (-0.5f32).to_bits()]);
+        assert_eq!(h.handles[0].1[3], h.handles[1].1[3]);
+        assert_ne!(h.handles[0].1[1], h.handles[1].1[1]);
+    }
+
     #[test]
     fn table_reads_are_aligned_and_bounded() {
         let read = ViewRead {

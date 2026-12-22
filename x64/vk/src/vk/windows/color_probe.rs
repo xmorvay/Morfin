@@ -5,6 +5,7 @@ use crate::vk::descriptors::SamplerDesc;
 
 #[derive(Copy, Clone)]
 enum Trial {
+    Primary,
     Unbiased,
     UndoScale(f32),
     Coarser(f32),
@@ -15,6 +16,7 @@ enum Trial {
 impl Trial {
     fn name(self) -> &'static str {
         match self {
+            Self::Primary => "primary",
             Self::Unbiased => "zero_bias",
             Self::UndoScale(_) => "undo_scale",
             Self::Coarser(v) if v == 1.0 => "plus_one",
@@ -92,12 +94,14 @@ pub(super) fn prepare(
     set: VkDescriptorSet,
     originals: &[(u32, VkSampler, SamplerDesc)],
     scale: Option<f32>,
+    alternate_bias: &[u32],
 ) -> Result<Vec<Variant>, VkError> {
     let mut passes = Vec::new();
     if originals.is_empty() {
         return Ok(passes);
     }
     for mode in [
+        Trial::Primary,
         Trial::Unbiased,
         Trial::UndoScale(scale.unwrap_or(1.0)),
         Trial::Coarser(1.0),
@@ -109,7 +113,12 @@ pub(super) fn prepare(
         let mut bindings = Vec::new();
         let mut changed = false;
         for &(slot, previous, desc) in originals {
-            let new = mode.change(desc);
+            let mut new = mode.change(desc);
+            if matches!(mode, Trial::Primary) && slot >= 2 && slot < COMPACT_SAMPLERS {
+                if let Some(&bias) = alternate_bias.get((slot - 2) as usize) {
+                    new.mip_lod_bias_bits = bias;
+                }
+            }
             let handle = if new != desc {
                 changed = true;
                 res.bind_sampler(set, slot, &new)?;

@@ -1792,11 +1792,33 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
             return None;
         }
         let count = u32::try_from(heap.end().checked_sub(heap.start)? / 16).ok()?;
+        let probe =
+            packet.heaps.feedback && std::env::var("MORFIN_COLOR_PROBE").as_deref() == Ok("1");
         packet
             .heaps
-            .capture_samplers(&plan, count, |index| {
+            .capture_sampler_pairs(&plan, count, |index| {
                 match crate::descriptor::view(heap.handle(index)?)? {
-                    View::ConsoleSampler(words) => Some(crate::mip_bias::adjust_console(&words)),
+                    View::ConsoleSampler(mut words) => {
+                        let host = crate::mip_bias::adjust_console(&words);
+                        // The native GFX10 Vulkan path ignores LOD_BIAS_SEC.
+                        // Test only that difference, retaining the live render scale.
+                        let alt = if probe && f32::from_bits(words[12]) != 0.0 {
+                            words[12] = 0;
+                            crate::mip_bias::adjust_console(&words).MipLODBias
+                        } else {
+                            host.MipLODBias
+                        };
+                        if probe && host.MipLODBias != 0.0 {
+                            tracing::debug!(
+                                key = k,
+                                index,
+                                host = host.MipLODBias,
+                                primary = alt,
+                                "Morfin: sampler bias"
+                            );
+                        }
+                        Some((host, alt))
+                    }
                     View::Sampler(words) => {
                         // SAFETY: the standard descriptor is exactly thirteen DWORDs.
                         const {
@@ -1804,7 +1826,8 @@ fn prepare_mesh(s: &State, list: &HostList, k: &str, n: u32) -> Option<Box<Probe
                         }
                         let raw =
                             unsafe { words.as_ptr().cast::<D3D12_SAMPLER_DESC>().read_unaligned() };
-                        Some(crate::mip_bias::adjust(raw))
+                        let host = crate::mip_bias::adjust(raw);
+                        Some((host, host.MipLODBias))
                     }
                     _ => None,
                 }
