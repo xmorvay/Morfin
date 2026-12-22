@@ -11484,7 +11484,7 @@ impl Host {
                                             Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: subresource },
                                         };
                                         let from = D3D12_TEXTURE_COPY_LOCATION {
-                                            pResource: std::mem::transmute_copy(buffer),
+                                            pResource: std::mem::transmute_copy(buffer.resource()),
                                             Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
                                             Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { PlacedFootprint: footprint },
                                         };
@@ -11672,7 +11672,7 @@ impl Host {
                             Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: subresource },
                         };
                         let from = D3D12_TEXTURE_COPY_LOCATION {
-                            pResource: std::mem::transmute_copy(&u.buffer),
+                            pResource: std::mem::transmute_copy(u.buffer.resource()),
                             Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
                             Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { PlacedFootprint: footprint },
                         };
@@ -11715,7 +11715,7 @@ impl Host {
         keep_small(number, (lease, list), Vec::new());
         // Until this submission has finished (it is counted started).
         for u in uploads {
-            retire(u.buffer);
+            u.buffer.retire();
             retire(u.host);
         }
     }
@@ -22846,23 +22846,17 @@ fn dedup_buffers_by_key<T>(
     (unique, total_bytes)
 }
 
-/// Retires each distinct upload `ID3D12Resource` once, by raw COM pointer:
-/// uploads share arena buffers, and retiring the same buffer twice would
-/// count its `GetDesc().Width` twice for the reaper budget and drop it
-/// twice. The reaper (`renderopt::reap`) measures every resource it takes, so
-/// one retirement each counts each unique buffer's width once. `retire`
-/// itself is unchanged (larpcity/larp#5399).
-fn retire_unique_upload_buffers(buffers: impl IntoIterator<Item = ID3D12Resource>) {
-    let (unique, _bytes) = dedup_buffers_by_key(
-        buffers,
-        |b| b.as_raw() as usize,
-        |b| {
-            // SAFETY: live D3D12 buffer resource.
-            usize::try_from(unsafe { b.GetDesc() }.Width).unwrap_or(usize::MAX)
-        },
-    );
-    for buffer in unique {
-        retire(buffer);
+/// Keep every distinct upload buffer (and its shared arena lease) alive
+/// until this submission has completed. The drain still owns the buffers
+/// while we compare their resource identities (larpcity/larp#5399).
+fn retire_unique_upload_buffers(buffers: impl IntoIterator<Item = crate::texevents::UploadBuffer>) {
+    let mut seen = FastSet::default();
+    for buffer in buffers {
+        // A single lease covers every slice of this buffer in this
+        // submission. The reaper measures the resource when it is released.
+        if seen.insert(buffer.resource().as_raw() as usize) {
+            buffer.retire();
+        }
     }
 }
 

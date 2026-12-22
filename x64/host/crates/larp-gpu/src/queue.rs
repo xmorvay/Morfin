@@ -1343,6 +1343,7 @@ extern "system" fn present(
     crate::passrec::presented(frame);
     crate::host::sendprep::finish_frame(frame);
     crate::host::report_copy_ranges(frame);
+    crate::texevents::report_staging(frame);
     crate::gpu_work::present(frame);
     drop(order);
     if let Some(hook) = ON_PRESENT.get() {

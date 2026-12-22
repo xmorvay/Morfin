@@ -1602,7 +1602,7 @@ enum Bytes {
     Cancelled,
     /// In upload memory (the buffer and the offset in it; none: they could
     /// not be detiled, no copy), with the bytes counted against [`BOUND`].
-    Read(Option<(ID3D12Resource, u64)>, u64),
+    Read(Option<(UploadBuffer, u64)>, u64),
     /// Their memory was released first: no copy, only the move to the
     /// shader-read state.
     Dropped,
@@ -1857,8 +1857,62 @@ fn texture_shards() -> &'static [Arc<Shard>] {
     })
 }
 
+// Hold a reference through both the CPU readback and GPU retirement paths.
+// All slices in a shared buffer use a single lease. A recycled generation
+// cannot start until the last slice leaves, even if its submission was late.
+#[derive(Clone)]
+pub(crate) enum UploadBuffer {
+    Dedicated(ID3D12Resource),
+    Shared(Arc<ID3D12Resource>),
+}
+
+impl UploadBuffer {
+    pub(crate) fn resource(&self) -> &ID3D12Resource {
+        match self {
+            Self::Dedicated(b) => b,
+            Self::Shared(b) => b,
+        }
+    }
+
+    pub(crate) fn retire(self) {
+        match self {
+            Self::Dedicated(b) => crate::host::retire(b),
+            Self::Shared(b) => crate::host::retire(b),
+        }
+    }
+}
+
+fn reuse_uploads() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("MORFIN_TEXTURE_REUSE").as_deref() == Ok("1")
+        && crate::perf_flags::upload_arena_shared())
+}
+
+fn rewind<T>(owner: &mut Arc<T>, used: &mut u64) -> bool {
+    if Arc::get_mut(owner).is_none() {
+        return false;
+    }
+    *used = 0;
+    true
+}
+
+#[test]
+fn upload_arena_cannot_rewind_until_both_readers_leave() {
+    let mut owner = Arc::new(());
+    let cpu = owner.clone();
+    let gpu = owner.clone();
+    let mut used = ARENA;
+    assert!(!rewind(&mut owner, &mut used));
+    drop(cpu);
+    assert!(!rewind(&mut owner, &mut used));
+    assert_eq!(used, ARENA);
+    drop(gpu);
+    assert!(rewind(&mut owner, &mut used));
+    assert_eq!(used, 0);
+}
+
 struct Arena {
-    buffer: ID3D12Resource,
+    buffer: UploadBuffer,
     data: *mut u8,
     used: u64,
 }
@@ -1877,6 +1931,8 @@ struct Queue {
     /// Upload bytes waiting.
     bytes: u64,
     arena: Option<Arena>,
+    // In reuse mode the second spare slot holds the previous generation.
+    previous: Option<Arena>,
     /// Arenas made and not cut from yet, for the next that is short of room
     /// (`LARP_UPLOAD_ARENA_SHARED`, [`upload_then`]).
     spares: Vec<Arena>,
@@ -1902,7 +1958,7 @@ enum Made {
 }
 
 /// The upload buffer, offset and mapped CPU pointer for a cut.
-type Cut = (ID3D12Resource, u64, *mut u8);
+type Cut = (UploadBuffer, u64, *mut u8);
 
 /// The upload memory `want` asks for. Called with no lock held: a creation
 /// is a driver call.
@@ -1916,6 +1972,12 @@ fn make_upload(want: Want) -> Option<Made> {
         Want::Arena => {
             let (buffer, data) = host.upload_buffer(crate::hostmem::Pool::Upload, ARENA)?;
             crate::host::name(&buffer, || "texture events' upload memory".into());
+            let buffer = if reuse_uploads() {
+                UploadBuffer::Shared(Arc::new(buffer))
+            } else {
+                UploadBuffer::Dedicated(buffer)
+            };
+            ARENAS_MADE.fetch_add(1, Relaxed);
             Made::Arena(Arena { buffer, data, used: 0 })
         }
     })
@@ -1941,11 +2003,20 @@ impl Queue {
     fn cut(&mut self, len: u64, made: Option<Made>) -> Result<(Cut, Option<Made>), Want> {
         if len > OWN_UPLOAD {
             return match made {
-                Some(Made::Own(buffer, data)) => Ok(((buffer, 0, data), None)),
+                Some(Made::Own(buffer, data)) => Ok(((UploadBuffer::Dedicated(buffer), 0, data), None)),
                 _ => Err(Want::Own(len)),
             };
         }
         let len = len.next_multiple_of(PLACEMENT);
+        if self.arena.as_ref().is_some_and(|a| a.used + len > ARENA) && reuse_uploads() {
+            // Never wait for a range. If both generations are still live,
+            // fall through to the existing spare/allocator path.
+            if self.previous.as_mut().is_some_and(Arena::rewind) {
+                std::mem::swap(&mut self.arena, &mut self.previous);
+            } else if let Some(arena) = self.arena.as_mut() {
+                arena.rewind();
+            }
+        }
         let spare = if self.arena.as_ref().is_none_or(|a| a.used + len > ARENA) {
             match made {
                 Some(Made::Arena(a)) => self.arena.replace(a).map(Made::Arena),
@@ -1959,6 +2030,28 @@ impl Queue {
         a.used += len;
         // SAFETY: inside the arena's mapping (`ARENA` bytes).
         Ok(((a.buffer.clone(), at, unsafe { a.data.add(at as usize) }), spare))
+    }
+}
+
+impl Arena {
+    fn rewind(&mut self) -> bool {
+        if let UploadBuffer::Shared(buffer) = &mut self.buffer
+            && rewind(buffer, &mut self.used)
+        {
+            ARENAS_REUSED.fetch_add(1, Relaxed);
+            return true;
+        }
+        false
+    }
+}
+
+static ARENAS_MADE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static ARENAS_REUSED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub(crate) fn report_staging(frame: u64) {
+    if matches!(frame, 6400 | 8800 | 11200) && std::env::var("MORFIN_FRAME_TIMES").as_deref() == Ok("1") {
+        tracing::info!(frame, reuse = reuse_uploads(), made = ARENAS_MADE.load(Relaxed),
+            recycled = ARENAS_REUSED.load(Relaxed), "D3D12 texture staging");
     }
 }
 
@@ -2006,6 +2099,7 @@ fn ahead(used: Option<u64>, spares: usize, making: bool) -> bool {
 impl Queue {
     fn make_ahead(&mut self) -> bool {
         let go = crate::perf_flags::upload_arena_ahead()
+            && (!reuse_uploads() || self.spares.is_empty())
             && ahead(self.arena.as_ref().map(|a| a.used), self.spares.len(), self.making);
         if go {
             self.making = true;
@@ -2016,7 +2110,7 @@ impl Queue {
     /// An arena made ([`make_upload`]) kept as a spare; one past
     /// [`SPARES`] is handed back, to be let go after the lock.
     fn keep_spare(&mut self, arena: Arena) -> Option<Arena> {
-        if self.spares.len() < SPARES {
+        if self.spares.len() < SPARES - usize::from(reuse_uploads()) {
             self.spares.push(arena);
             None
         } else {
@@ -2064,7 +2158,13 @@ fn upload_then<R>(len: u64, may: impl Fn(&Queue) -> bool, then: impl FnOnce(&mut
             ) {
                 Short::Spare => {
                     let spare = q.spares.pop().expect("a spare arena");
-                    gone.extend(q.arena.replace(spare));
+                    if let Some(old) = q.arena.replace(spare) {
+                        if reuse_uploads() {
+                            gone.extend(q.previous.replace(old));
+                        } else {
+                            gone.push(old);
+                        }
+                    }
                 }
                 Short::Wait => {
                     g = ARENA_MADE
@@ -4073,7 +4173,7 @@ pub(crate) fn slots_showing_batch(addresses: &[u64]) -> Vec<u64> {
 
 /// `len` bytes of the upload memory the registry's copies are cut from: the
 /// buffer, the offset in it, where the CPU writes them (`crate::mips`).
-pub(crate) fn upload_memory(len: u64) -> Option<(ID3D12Resource, u64, *mut u8)> {
+pub(crate) fn upload_memory(len: u64) -> Option<Cut> {
     upload_then(len, |_| true, |_, cut| cut)
 }
 
@@ -4195,7 +4295,7 @@ pub(crate) struct ObjectUpload {
     pub(crate) host: Arc<crate::resource::HostTexture>,
     /// The upload memory, and per subresource the footprint of its bytes
     /// in it.
-    pub(crate) buffer: ID3D12Resource,
+    pub(crate) buffer: UploadBuffer,
     pub(crate) copies: Vec<(u32, D3D12_PLACED_SUBRESOURCE_FOOTPRINT)>,
 }
 // SAFETY: D3D12 resources are free-threaded.
@@ -5074,7 +5174,7 @@ pub(crate) struct Upload {
     pub(crate) hosted: Arc<Hosted>,
     /// The upload memory and the offset of its bytes, with the shape that
     /// lays them out; none: no copy.
-    from: Option<(ID3D12Resource, u64, Arc<Shape>)>,
+    from: Option<(UploadBuffer, u64, Arc<Shape>)>,
 }
 // SAFETY: D3D12 resources are free-threaded.
 unsafe impl Send for Upload {}
@@ -5082,7 +5182,7 @@ unsafe impl Send for Upload {}
 impl Upload {
     /// The upload memory it copies from, to hold until its submission
     /// finished.
-    pub(crate) fn buffer(&self) -> Option<ID3D12Resource> {
+    pub(crate) fn buffer(&self) -> Option<UploadBuffer> {
         self.from.as_ref().map(|(buffer, _, _)| buffer.clone())
     }
 
@@ -5100,7 +5200,7 @@ impl Upload {
                 footprint.Offset += offset;
                 (sub, footprint)
             });
-        Some((buffer, copies))
+        Some((buffer.resource(), copies))
     }
 }
 

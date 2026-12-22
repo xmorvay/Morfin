@@ -313,7 +313,7 @@ pub(crate) fn prewarm() {
 /// The source upload and scratch output must live until the mip send finishes.
 #[derive(Clone)]
 pub(crate) struct Prepared {
-    pub raw: ID3D12Resource,
+    pub raw: crate::texevents::UploadBuffer,
     pub raw_at: u64,
     pub output: ID3D12Resource,
     output_end: u64,
@@ -549,7 +549,7 @@ unsafe fn dispatch(list: &ID3D12GraphicsCommandList, prepared: &Prepared) {
         list.SetComputeRoot32BitConstants(0, 24, prepared.params.as_ptr().cast(), 0);
         list.SetComputeRootShaderResourceView(
             1,
-            prepared.raw.GetGPUVirtualAddress() + prepared.raw_at,
+            prepared.raw.resource().GetGPUVirtualAddress() + prepared.raw_at,
         );
         list.SetComputeRootUnorderedAccessView(
             2,
@@ -1177,7 +1177,7 @@ mod tests {
                 std::ptr::copy_nonoverlapping(tiled.as_ptr(), ptr.cast::<u8>(), tiled.len());
                 raw.Unmap(0, None);
                 let prepared = Prepared {
-                    raw,
+                    raw: crate::texevents::UploadBuffer::Dedicated(raw),
                     raw_at: 0,
                     output,
                     output_end: output_at + output_bytes as u64,
@@ -1209,7 +1209,7 @@ mod tests {
                 std::ptr::write_bytes(ptr.cast::<u8>(), 0, tiled.len());
                 zeros.Unmap(0, None);
                 let previous = Prepared {
-                    raw: zeros,
+                    raw: crate::texevents::UploadBuffer::Dedicated(zeros),
                     output: first,
                     output_end: first_at + output_bytes as u64,
                     _scratch: first_scratch,
