@@ -152,6 +152,15 @@ fn valid(ms: f32) -> bool {
     ms.is_finite() && ms > 0.
 }
 
+// Frame generation can pause during loads, HUD transitions and focus changes.
+// Use the observed rate supplied by the sampler, never the requested multiple.
+fn shown_rate(s: &Sample<'_>) -> Option<f32> {
+    let (shown, _, ratio) = s.generated?;
+    let base = s.fps?;
+    (valid(base) && valid(shown) && shown > base && ratio.is_finite() && ratio > 1.)
+        .then_some(shown)
+}
+
 pub(super) fn draw(s: &Sample<'_>, scale: f32, opacity: u32) -> Panel {
     let (width, height, z) = dimensions(scale);
     let a = opacity.min(100) * 128 / 100;
@@ -196,13 +205,14 @@ pub(super) fn draw(s: &Sample<'_>, scale: f32, opacity: u32) -> Panel {
             format!("{:.2}", bytes as f64 / 1_073_741_824.)
         }
     };
-    let fps = s
-        .fps
+    let shown = shown_rate(s);
+    let fps = shown.or(s.fps)
         .filter(|n| valid(*n))
         .map_or_else(|| "--".into(), |n| format!("{n:.0}"));
     let ms =
         s.ms.filter(|n| valid(*n))
             .map_or_else(|| "--".into(), |n| format!("{n:.1}"));
+    let headline_ms = shown.map_or_else(|| ms.clone(), |n| format!("{:.1}", 1000. / n));
     let temperature = s.gpu_celsius.map_or_else(|| "--".into(), |v| v.to_string());
     TEXT.with_borrow_mut(|face| {
         let mut label = |x, y, h, c, t: &str| p.label(face, z, (x, y), h, c, t);
@@ -244,9 +254,17 @@ pub(super) fn draw(s: &Sample<'_>, scale: f32, opacity: u32) -> Panel {
         }
         label(180., 28., 24., WHITE, &format!("{temperature}°C"));
         label(180., 49., 24., WHITE, "--°C");
-        let end = label(180., 112., if ms.len() > 5 { 18. } else { 24. }, WHITE, &ms);
+        let end = label(180., 112., if headline_ms.len() > 5 { 18. } else { 24. }, WHITE, &headline_ms);
         label(end + 2., 104., 13., WHITE, "ms");
-        if s.vulkan_composition {
+        if let (Some(_), Some((_, backend, ratio)), Some(base)) = (shown, s.generated, s.fps) {
+            let source = match backend {
+                "DLSS" | "FSR" | "XeSS" => backend,
+                _ => "FG",
+            };
+            let prefix = if s.vulkan_composition { "D3D12 " } else { "" };
+            label(8., 124., 13., RED, &format!("{prefix}{source} {ratio:.1}x"));
+            label(-277., 124., 13., WHITE, &format!("Render {base:.0} FPS"));
+        } else if s.vulkan_composition {
             label(8., 124., 13., RED, "D3D12");
         }
         label(8., 143., 13., RED, "Frametime");
@@ -259,6 +277,20 @@ pub(super) fn draw(s: &Sample<'_>, scale: f32, opacity: u32) -> Panel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn show_measured_output_only_while_generating() {
+        let mut s = Sample { fps: Some(54.), ..Default::default() };
+        assert_eq!(shown_rate(&s), None);
+        for (fps, ratio) in [(0., 2.), (54., 2.), (108., 1.), (f32::NAN, 2.), (108., f32::NAN)] {
+            s.generated = Some((fps, "DLSS", ratio));
+            assert_eq!(shown_rate(&s), None);
+        }
+        s.generated = Some((101., "DLSS", 1.87));
+        assert_eq!(shown_rate(&s), Some(101.));
+        s.fps = None;
+        assert_eq!(shown_rate(&s), None);
+    }
+
     #[test]
     fn sensor_panel_rasterizes_at_output_resolution() {
         let times: Vec<_> = (0..120)
