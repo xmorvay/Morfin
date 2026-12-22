@@ -2246,6 +2246,12 @@ static SL_SIDE: Mutex<Option<Presenting>> = Mutex::new(None);
 // The presentation thread keeps the last eight valid Streamline counts, one
 // per byte. F10 can read a single snapshot without another SDK call or lock.
 static SL_PRESENTS: AtomicU64 = AtomicU64::new(0);
+// Count only extras reported by Streamline, excluding post-rearm estimates.
+static CONFIRMED_EXTRA: AtomicU64 = AtomicU64::new(0);
+
+pub(crate) fn confirmed_extra() -> u64 {
+    CONFIRMED_EXTRA.load(Relaxed)
+}
 
 // Streamline reports the preceding present. Clear the old history on a
 // reset and discard the reset present itself when its count arrives.
@@ -2267,6 +2273,9 @@ fn note_streamline(active: u32, continuous: bool, state: Option<(u32, u32, u32)>
     let history = recent_presents(SL_PRESENTS.load(Relaxed), continuous, state);
     SL_PRESENTS.store(history, Relaxed);
     let presented = (history & 0xff) as u32;
+    if presented > 1 {
+        CONFIRMED_EXTRA.fetch_add(u64::from((presented - 1).min(active)), Relaxed);
+    }
     OBSERVED.shown(Backend::Dlss, presented.min(active + 1));
 }
 

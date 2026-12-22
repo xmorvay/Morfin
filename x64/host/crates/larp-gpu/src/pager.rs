@@ -2104,6 +2104,29 @@ fn elastic_arm(arena: u64) {
     let own = unsafe { (title().budget as *const u64).read_volatile() };
     ELASTIC_BASE.store(own, Relaxed);
     ELASTIC_MOST.store(own.max(arena), Relaxed);
+    let extra = stream_extra();
+    if extra > 0 {
+        tracing::info!(native_mib = own >> 20, arena_mib = arena >> 20, requested_mib = extra >> 20,
+            "Morfin streaming pool trial");
+    }
+}
+
+// This only raises the shared pager limit. It never preallocates memory,
+// expands the arena, changes category limits or overrides DXGI's budget.
+fn stream_extra() -> u64 {
+    static EXTRA: OnceLock<u64> = OnceLock::new();
+    *EXTRA.get_or_init(|| {
+        let mib = std::env::var("MORFIN_STREAM_EXTRA_MB").ok()
+            .and_then(|s| s.trim().parse::<u64>().ok()).unwrap_or(0);
+        mib.min(1024) / 32 * ELASTIC_STEP
+    })
+}
+
+fn trial_floor(base: u64, most: u64, card: u64, target: u64, extra: u64) -> u64 {
+    // Keep 1.5 GiB spare below the soft target even if the entire increase
+    // were backed by local memory. Step down through the normal pager path.
+    let room = target.saturating_sub(card).saturating_sub(1536 << 20);
+    base.saturating_add(room.min(extra) / ELASTIC_STEP * ELASTIC_STEP).min(most)
 }
 
 /// The elastic budget's next value: `budget` now, `base` and `most` its
@@ -2152,7 +2175,14 @@ pub(crate) fn elastic_tick(card: u64, room: u64, target: u64, refused: u64) -> O
         ELASTIC_CALM_FRAMES.fetch_add(1, Relaxed) + 1
     };
     let most = ELASTIC_MOST.load(Relaxed);
-    let next = |used, budget| elastic_next(budget, base, most, used, refused, calm, card, room, target);
+    let extra = stream_extra();
+    let floor = trial_floor(base, most, card, target, extra);
+    let next = |used, budget: u64| {
+        if budget < floor {
+            return budget.saturating_add(ELASTIC_STEP).min(floor);
+        }
+        elastic_next(budget, floor, most, used, refused, calm, card, room, target)
+    };
     let (used, budget) = title_use();
     if next(used, budget) == budget {
         return None;
@@ -2294,6 +2324,21 @@ mod tests {
             map[4 + 3 * i] = size;
         }
         map
+    }
+
+    #[test]
+    fn optional_pool_trial_respects_arena_and_card_headroom() {
+        let mib = 1 << 20;
+        let base = 3977 * mib;
+        let target = 10878 * mib;
+        let most = 6000 * mib;
+        let card = 6844 * mib;
+        assert_eq!(trial_floor(base, most, card, target, 0), base);
+        assert_eq!(trial_floor(base, most, card, target, 512 * mib), base + 512 * mib);
+        assert_eq!(trial_floor(base, base, card, target, 512 * mib), base);
+        assert_eq!(trial_floor(base, most, target - 1600 * mib, target, 512 * mib), base + 64 * mib);
+        assert_eq!(trial_floor(base, most, target, target, 512 * mib), base);
+        assert_eq!(trial_floor(base, most, u64::MAX, target, u64::MAX), base);
     }
 
     #[test]

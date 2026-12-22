@@ -18271,6 +18271,11 @@ impl Meter {
         if times.len() >= 2 {
             let mut steps: Vec<u32> = times.windows(2).map(|w| w[0].abs_diff(w[1])).collect();
             if std::env::var("MORFIN_FRAME_TIMES").as_deref()==Ok("1") {
+                let (used, budget) = crate::pager::pressure_sample().map(|(_, _, u, b)| (u, b)).unwrap_or_default();
+                tracing::info!(target: "morfin::benchmark",
+                    frame = crate::queue::presented(), dlss_extra = crate::dlssfg::confirmed_extra(),
+                    vram_mib = crate::cardmem::figures().map(|f| f.used >> 20),
+                    pool_mib = used >> 20, limit_mib = budget >> 20, "frame sample");
                 tracing::info!(target:"morfin::benchmark","frame_us={times:?}");
             }
             times.sort_unstable();
