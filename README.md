@@ -10,6 +10,8 @@
 
 ![Morfin launcher](ast/launcher.png)
 
+<br>
+
 ## <samp>Play</samp>
 
 Run `MorfinSetup.exe` once then open `Morfin.exe` and hit **Play**
@@ -24,6 +26,8 @@ Bring your own copy of game build `1.0.2.1`
 
 > vulkan is still in the oven so directX 12 stays the default
 
+<br>
+
 ## <samp>Shaders</samp>
 
 Console shaders go in and PC shaders come out
@@ -37,6 +41,8 @@ let container = Container::parse(&bytes)?;
 let dxil      = container.part(FourCC::DXIL)?.data;
 let programs  = native_programs(dxil)?;
 ```
+
+<br>
 
 ### <samp>IR</samp>
 
@@ -53,6 +59,8 @@ let resources  = resource::track(
 let io         = io::raise(&program, p)?;
 ```
 
+<br>
+
 ### <samp>Rebuild</samp>
 
 ```rust
@@ -66,6 +74,8 @@ validator.validate(&mut shader.dxil)?;
 
 Snippets are trimmed, the full pass lives in [translate.rs](x64/host/apps/larp/src/translate.rs)
 
+<br>
+
 ## <samp>From Src</samp>
 
 You need rustup, the MSVC build tools and a Windows SDK that has `dxc.exe`
@@ -76,5 +86,7 @@ cd Morfin
 cargo xtask build
 cargo xtask runtimes
 ```
+
+<br>
 
 [License](LICENSE) &nbsp; &middot; &nbsp; [Third party notices](THIRD-PARTY.md) &nbsp; &middot; &nbsp; [Key bindings](config/KEYBINDS.txt)
