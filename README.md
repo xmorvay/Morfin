@@ -18,8 +18,8 @@
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="ast/head/speed-dark.svg"><img src="ast/head/speed.svg" height="32" alt="Speed"></picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="ast/speed-dark.svg">
-  <img src="ast/speed.svg" width="100%" alt="Vodka 0.9.0 runs at 51.8 fps and Morfin 0.10.0 at 63.4 fps at 1080p 1696x960, about 22% more frames">
+  <source media="(prefers-color-scheme: dark)" srcset="ast/speed-dark.webp">
+  <img src="ast/speed.webp" width="100%" alt="Vodka 0.9.0 runs at 51.8 fps and Morfin 0.10.0 at 63.4 fps at 1080p 1696x960, about 22% more frames">
 </picture>
 
 <br>
