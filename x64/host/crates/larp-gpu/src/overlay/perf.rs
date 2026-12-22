@@ -829,6 +829,16 @@ mod sampler {
         }
 
         #[test]
+        fn tenth_percent_requires_a_full_thousand_frames() {
+            let mut s = Sampler::new(Size::Simple as u32, Instant::now());
+            s.minute.push_back(100.0);
+            s.minute.extend([10.0; 998]);
+            assert_eq!(s.view().lows.unwrap().tenth_percent_ms, 0.0);
+            s.minute.push_back(10.0);
+            assert_eq!(s.view().lows.unwrap().tenth_percent_ms, 100.0);
+        }
+
+        #[test]
         fn headline_uses_a_second_independently_of_the_graph() {
             let mut s = Sampler::new(Size::Simple as u32, Instant::now());
             let view = s.view();
@@ -843,7 +853,7 @@ mod sampler {
             s.minute.extend([5.0; 120]);
             let view = s.view();
             assert_eq!((view.fps, view.frame_ms), (Some(160.0), Some(6.25)));
-            assert_eq!(view.lows, Some(Lows { one_percent_ms: 55.0, tenth_percent_ms: 100.0, longest_ms: 100.0 }));
+            assert_eq!(view.lows, Some(Lows { one_percent_ms: 55.0, tenth_percent_ms: 0.0, longest_ms: 100.0 }));
             assert!(view.full.is_none());
 
             s.times.extend((1..=120).map(|n| n as f32));
