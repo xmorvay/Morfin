@@ -143,7 +143,14 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
     // Do not mix this with sampling or silently drop an unknown key.
     let requested = std::env::var_os("MORFIN_CHECK_MATERIALS");
     let materials = requested.is_some();
-    if let Some(spec) = requested {
+    let all_materials = requested.as_deref() == Some(std::ffi::OsStr::new("all"));
+    if all_materials {
+        if std::env::var_os("MORFIN_CHECK_SAMPLE").is_some()
+            || std::env::var_os("MORFIN_CHECK_PRIMITIVES").is_some()
+        {
+            return Err("full material audit cannot be sampled or filtered by topology".into());
+        }
+    } else if let Some(spec) = requested {
         if [
             "MORFIN_CHECK_SAMPLE",
             "MORFIN_CHECK_SHARD",
@@ -194,6 +201,21 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
     // Recheck only console-specific topologies after a full link pass.
     let special = std::env::var("MORFIN_CHECK_PRIMITIVES").as_deref() == Ok("1");
     let mut list = list;
+    if all_materials {
+        // Filter after matching the history (including mask variants), but
+        // before sharding. Each base program belongs to exactly one shard.
+        let total = list.len();
+        list.retain(|r| {
+            r.shaders.iter().any(|s| s.0 == "mesh") && r.shaders.iter().any(|s| s.0 == "pixel")
+        });
+        if list.is_empty() {
+            return Err("no recorded mesh and pixel pairs".into());
+        }
+        println!(
+            "Mesh material audit | {} of {total} recorded programs | static resource declarations only | no pixel comparison",
+            list.len()
+        );
+    }
     if special {
         list.retain(|r| {
             r.graphics()
