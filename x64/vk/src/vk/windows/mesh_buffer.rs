@@ -103,7 +103,7 @@ fn member_ranges(
 // A new epoch always allocates a physical D3D staging buffer, even if
 // it contains only one mesh. Keep that cost bounded. Full pages roll
 // over in next_draw and still share their sparse geometry generations.
-const PAGE_HEAD: u64 = 20 * 1024 * 1024;
+const PAGE_HEAD: u64 = 8 * 1024 * 1024;
 const ARGUMENTS: u64 = 256 * 1024;
 /// One shader-visible view of a changing heap. Every tile names the
 /// generation of bytes that was current when the producer ran.
@@ -268,13 +268,16 @@ fn frame_page_rebases_shared_ranges_without_private_aliases() {
     }];
     let plan = [(4, 1048576, Some(0)), (0, 511, None)];
     let mut cursor = ARGUMENTS;
-    for _ in 0..64 {
+    let count = (PAGE_HEAD - ARGUMENTS) / (ARGUMENTS + 512);
+    assert!(count >= 16);
+    for _ in 0..count {
         let (views, next) = carve(&seed, cursor, &plan).unwrap();
         assert_eq!(views[0].offset + cursor, PAGE_HEAD);
         assert_eq!(views[1].offset, ARGUMENTS);
         assert_eq!(next, cursor + ARGUMENTS + 512);
         cursor = next;
     }
+    assert!(carve(&seed, cursor, &plan).is_none());
     assert!(carve(&seed, PAGE_HEAD - ARGUMENTS, &plan).is_none());
     assert!(carve(&seed, 0, &[(1, 1048577, Some(0))]).is_none());
     assert!(carve(&seed, 0, &[(4, 511, None), plan[0]]).is_none());

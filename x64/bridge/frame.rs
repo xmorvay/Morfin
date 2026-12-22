@@ -290,6 +290,7 @@ pub(crate) fn present(device: &ID3D12Device, frame: u64) {
         skipped = ?data.failures,
         bytes = CHARGED.load(Relaxed),
         reused = REUSED.load(Relaxed),
+        rollover_hits=ROLLOVERS.load(Relaxed),
         subview_bytes = SUBVIEWS.load(Relaxed),
         view_hits = HITS.load(Relaxed),
         local_hits = LOCAL_HITS.load(Relaxed),
@@ -638,8 +639,10 @@ fn with_subviews(
 }
 struct Page {
     seed: Vec<Seed>,
+    stream: Option<(usize, Arc<morfin_vk::vk::interop::FrameFeed>)>,
     storage: morfin_vk::vk::interop::FramePage,
 }
+static ROLLOVERS: AtomicU64 = AtomicU64::new(0);
 static REUSED: AtomicU64 = AtomicU64::new(0);
 static INVALID: AtomicBool = AtomicBool::new(false);
 pub(super) fn invalidate() {
@@ -793,17 +796,41 @@ pub(super) fn geometry(
     }
     let binding = if let Some(i) = stream {
         let source = sources.remove(i);
-        let generation = feed::record(device, list, &source).inspect_err(|_| {
-            // No private page was allocated. Another stream may still fit.
-            CHARGED.fetch_sub(bytes, Relaxed);
-        })?;
+        // Running out of argument space does not create a new geometry
+        // generation. Reuse the existing feed only for the same range,
+        // allocation, command list and write epoch (including GPU tiles).
+        let prior = seed
+            .iter()
+            .find(|s| s.span.slot == source.slot)
+            .and_then(|input| {
+                capture().pages.iter().rev().find_map(|p| {
+                    let (slot, feed) = p.stream.as_ref()?;
+                    p.seed
+                        .iter()
+                        .any(|s| s.span.slot == *slot && s.matches(input))
+                        .then(|| feed.clone())
+                })
+            });
+        let generation = if let Some(existing) = prior {
+            ROLLOVERS.fetch_add(1, Relaxed);
+            existing
+        } else {
+            feed::record(device, list, &source).inspect_err(|_| {
+                // No private page was allocated. Another stream may still fit.
+                CHARGED.fetch_sub(bytes, Relaxed);
+            })?
+        };
         Some((source.slot, generation))
     } else {
         None
     };
-    let (storage, first) = FramePage::new_with_feed(device, &plan, binding)?;
+    let (storage, first) = FramePage::new_with_feed(device, &plan, binding.clone())?;
     let first = with_subviews(first, &views)?;
-    capture().pages.push(Page { seed, storage });
+    capture().pages.push(Page {
+        seed,
+        storage,
+        stream: binding,
+    });
     Ok(first)
 }
 
