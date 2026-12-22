@@ -1547,7 +1547,15 @@ void main(uint3 group_id : SV_GroupID, uint gi : SV_GroupIndex)
                             float pv = fmad(fsub(end_v, ev), jitter, ev);
                             float probe_d = tex(e_0_540).SampleLevel(samp_4, float2(pu, pv), 0.0f).x;
                             if (0.0f > probe_d)
-                                InterlockedOr(wave_flags[wave_slot], 1u);
+                            {
+#if MORFIN_WAVE_CASCADES
+                                // Only combine the idempotent OR for one shared slot.
+                                // Hardware waves need not follow the two 64-lane paths.
+                                bool uniform_slot = WaveActiveAllEqual(wave_slot);
+                                if (!uniform_slot || WaveIsFirstLane())
+#endif
+                                    InterlockedOr(wave_flags[wave_slot], 1u);
+                            }
                         }
 
                         // Save state for post-barrier continuation (steps 4..11).
