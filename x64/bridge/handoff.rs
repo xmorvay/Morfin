@@ -778,6 +778,13 @@ fn run(queue: &ID3D12CommandQueue, work: &mut Work, args: &ID3D12Resource) -> Op
         crate::residency::execute(queue, &[Some(work.copies.command.clone())]);
     }
     if verify {
+        crate::capture::mesh_mask(
+            &name,
+            frame,
+            size,
+            &start[5 * n..9 * n],
+            &report.pixels[5 * n..9 * n],
+        );
         *work.expected.lock().unwrap_or_else(|e| e.into_inner()) = Some(report.pixels);
     }
     tracing::info!(

@@ -249,6 +249,67 @@ pub(crate) fn frame_drew(frame: u64, world: bool) {
     }
 }
 
+// Mesh diagnostics request only the next present. Do not turn on target
+// dumps or force the more expensive operation trace via listed().
+static MESH_PRESENT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(u64::MAX);
+
+/// Record where a submitted batch changed the first color target. The
+/// mask describes this pass, before later geometry, lighting and scaling.
+pub(crate) fn mesh_mask(
+    key: &str,
+    source: u64,
+    [width, height]: [u32; 2],
+    before: &[u8],
+    after: &[u8],
+) {
+    if folder().is_none() || std::env::var("MORFIN_MESH_MASK").as_deref() != Ok("1") {
+        return;
+    }
+    if key.len() != 32 || !key.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return;
+    }
+    let Some((pixels, bounds)) = changed_cells(width, height, before, after) else { return };
+    let present = crate::queue::presented() + 1;
+    MESH_PRESENT.store(present, std::sync::atomic::Ordering::Release);
+    let name = format!("mesh-{present}-{source}-{key}");
+    tracing::info!(source, present, key, width, height, ?bounds, "Morfin: mesh coverage");
+    save_as(&name, width, height, width as usize * 4, false, &pixels);
+}
+
+fn changed_cells(w: u32, h: u32, a: &[u8], b: &[u8]) -> Option<(Vec<u8>, [u32; 4])> {
+    let len = (w as usize).checked_mul(h as usize)?.checked_mul(4)?;
+    if len == 0 || a.len() != len || b.len() != len {
+        return None;
+    }
+    let mut mask = vec![0u8; len];
+    let mut rect = [w, h, 0, 0];
+    for (i, (old, new)) in a.chunks_exact(4).zip(b.chunks_exact(4)).enumerate() {
+        if old == new {
+            continue;
+        }
+        let x = (i % w as usize) as u32;
+        let y = (i / w as usize) as u32;
+        rect = [rect[0].min(x), rect[1].min(y), rect[2].max(x + 1), rect[3].max(y + 1)];
+        mask[4 * i..4 * i + 4].fill(255);
+    }
+    (rect[2] != 0).then_some((mask, rect))
+}
+
+#[test]
+fn morfin_mesh_coverage_tracks_rgba_and_exclusive_bounds() {
+    let a = [0u8; 24];
+    let mut b = a;
+    assert!(changed_cells(3, 2, &a, &a).is_none());
+    b[4] = 1;
+    b[23] = 3;
+    let (mask, bounds) = changed_cells(3, 2, &a, &b).unwrap();
+    assert_eq!(bounds, [1, 0, 3, 2]);
+    assert_eq!(mask.chunks_exact(4).map(|p| p[0]).collect::<Vec<_>>(), [0, 255, 0, 0, 0, 255]);
+    assert!(changed_cells(2, 2, &a, &b).is_none());
+    assert!(changed_cells(3, 2, &a[..23], &b).is_none());
+    assert!(changed_cells(u32::MAX, u32::MAX, &a, &b).is_none());
+}
+
 /// Whether frame `n` is saved.
 pub(crate) fn wanted(n: u64) -> bool {
     // Before the world, with `LARP_CAPTURE_WORLD`: every 16th frame too
@@ -266,7 +327,9 @@ pub(crate) fn wanted(n: u64) -> bool {
     });
     let first = WORLD.load(std::sync::atomic::Ordering::Relaxed);
     let in_world = world_on() && first != u64::MAX && n > first && (n - first).is_multiple_of(every);
-    folder().is_some() && (n.is_power_of_two() || listed(n) || before_world || in_world)
+    folder().is_some()
+        && (n.is_power_of_two() || listed(n) || before_world || in_world
+            || MESH_PRESENT.load(std::sync::atomic::Ordering::Acquire) == n)
 }
 
 /// Saves 8-bit RGBA or BGRA rows (`pitch` bytes apart) as frame `n`.
