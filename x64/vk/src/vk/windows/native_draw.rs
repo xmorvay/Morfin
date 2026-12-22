@@ -2293,8 +2293,9 @@ impl VkContext {
 
 impl DirectDraw {
     /// Validate the actual translated shader before reserving geometry VRAM.
-    /// This also lets the sampler move on to the next compatible material.
-    pub fn check_material(&self) -> Result<(), String> {
+    /// Return true when the shader still needs fallback descriptors. A
+    /// discovery draw can gather feedback, but must not join a real batch.
+    pub fn material_needs_defaults(&self) -> Result<bool, String> {
         let ctx = self
             .textures
             .first()
@@ -2315,7 +2316,7 @@ impl DirectDraw {
             false,
             true,
         )?;
-        self.check_bindings(&program).map(|_| ())
+        self.check_bindings(&program)
     }
     fn check_bindings(&self, program: &crate::vk::world::DrawProgram) -> Result<bool, String> {
         let has = |dim| {

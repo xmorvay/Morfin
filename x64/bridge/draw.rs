@@ -2042,10 +2042,16 @@ fn prepare_mesh(
     }
     if color && !packet.textures.is_empty() {
         audit.phase = "material bindings";
-        packet
-            .check_material()
+        let incomplete = packet
+            .material_needs_defaults()
             .map_err(|error| tracing::info!(key=k,%error,"Morfin: material unavailable"))
             .ok()?;
+        if following && incomplete {
+            // Leave the original command on the host. The first draw can
+            // still learn its own accesses without losing a valid prefix.
+            audit.phase = "batch material discovery";
+            return None;
+        }
     }
     audit.phase = "GPU handoff";
     // Small pinned buffers, including root SRVs and CBVs, already belong
