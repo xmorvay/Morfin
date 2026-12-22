@@ -334,8 +334,8 @@ pub(super) fn check(
 ) -> Result<(), VkError> {
     use crate::vk::{composition_test::fill_frame_buffer, interop::FramePage};
     const N: u64 = (1 << 20) + 4;
-    let (mut page, first) =
-        FramePage::new(device, &[(0, N), (1, 260)]).map_err(VkError::InvalidArgument)?;
+    let plan = [(0, N), (1, 260)];
+    let (mut page, first) = FramePage::new(device, &plan).map_err(VkError::InvalidArgument)?;
     let mut second = page.next_draw(&[(2, N, Some(0)), (3, 528, None)]).unwrap();
     let (shared, _) = first.destination(0).unwrap();
     let (one, _) = first.destination(1).unwrap();
@@ -426,7 +426,7 @@ pub(super) fn check(
     expected.extend_from_slice(&pattern[..2 * tile as usize]);
     expected.extend_from_slice(&pattern[..tile as usize]);
     expected.extend_from_slice(&pattern[2 * tile as usize..]);
-    assert!(geometry.resident < FramePage::HEAD);
+    assert!(geometry.resident < FramePage::head(&plan));
     let heap = DeviceTextureHeap::new(ctx);
     let mut storage = Resources::new(ctx, &heap);
     let out = storage.staging.insert(ctx.create_shared_buffer(

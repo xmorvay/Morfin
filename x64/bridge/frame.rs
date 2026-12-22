@@ -776,7 +776,7 @@ pub(super) fn geometry(
     let prefix = if private {
         4 * 1024 * 1024
     } else {
-        FramePage::HEAD
+        FramePage::head(&plan)
     };
     let bytes = plan
         .iter()
