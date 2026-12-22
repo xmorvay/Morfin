@@ -123,7 +123,7 @@ impl VkContext {
                         }
                     }
                 }
-                let draw = |previous, clip, z: f32, tag, planes| {
+                let packet = |previous, clip, z: f32, tag, planes| {
                     let mut d = test_packet(20, code.clone());
                     d.vertex = mesh.clone();
                     d.viewport.clip = clip;
@@ -140,8 +140,12 @@ impl VkContext {
                         groups: 1,
                         resident: None,
                         planes,
+                        following: Vec::new(),
                         previous,
                     });
+                    d
+                };
+                let submit = |d| {
                     self.draw_prepared(d, None, None, |_| {
                         Ok((
                             Arena {
@@ -158,6 +162,8 @@ impl VkContext {
                         ))
                     })
                 };
+                let draw =
+                    |previous, clip, z, tag, planes| submit(packet(previous, clip, z, tag, planes));
                 let render = |previous, clip, z, tag| draw(previous, clip, z, tag, None);
                 if count == 6 {
                     for verify in [true, false] {
@@ -203,7 +209,49 @@ impl VkContext {
                 let front = |prev| render(prev, [0, 0, 5, 7], near, 1);
                 let back = |prev| render(prev, [3, 0, 8, 7], far, 2);
                 let a = front(back(initial.clone())?.pixels)?;
-                let b = back(front(initial)?.pixels)?;
+                let b = back(front(initial.clone())?.pixels)?;
+                if count == 6 {
+                    for order in [false, true] {
+                        for verify in [true, false] {
+                            crate::vk::composition_test::check_shared_planes(
+                                device,
+                                &initial,
+                                &a.pixels,
+                                verify,
+                                |planes| {
+                                    let mut draws = vec![
+                                        packet(Vec::new(), [0, 0, 5, 7], near, 1, None),
+                                        packet(Vec::new(), [3, 0, 8, 7], far, 2, None),
+                                    ];
+                                    if order {
+                                        draws.reverse();
+                                    }
+                                    let mut first = draws.remove(0);
+                                    let depth = first.mesh_depth.as_mut().unwrap();
+                                    depth.planes = Some(planes);
+                                    depth.following = draws;
+                                    submit(first).map(|r| r.pixels).map_err(|e| e.to_string())
+                                },
+                            )
+                            .map_err(VkError::InvalidArgument)?;
+                        }
+                    }
+                    // Equal-depth overlap must retain the first draw's tag.
+                    let mut first = packet(initial.clone(), [0, 0, 5, 7], near, 1, None);
+                    first.mesh_depth.as_mut().unwrap().following = (2..=4)
+                        .map(|tag| packet(Vec::new(), [0, 0, 5, 7], near, tag, None))
+                        .collect();
+                    if submit(first)?.pixels != front(initial.clone())?.pixels {
+                        return Err(unsupported("batch changed draw order"));
+                    }
+                    let mut invalid = packet(initial.clone(), [0, 0, 5, 7], near, 1, None);
+                    let mut extra = packet(Vec::new(), [0, 0, 5, 7], far, 2, None);
+                    extra.size[0] += 1;
+                    invalid.mesh_depth.as_mut().unwrap().following.push(extra);
+                    if submit(invalid).is_ok() {
+                        return Err(unsupported("mixed batch extent accepted"));
+                    }
+                }
                 if a.pixels != b.pixels {
                     return Err(unsupported("order-dependent opaque mesh output"));
                 }

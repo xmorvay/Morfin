@@ -634,6 +634,7 @@ fn packet(
                 .collect(),
             resident: None,
             planes: None,
+            following: Vec::new(),
             groups,
             previous: Vec::new(),
         }),

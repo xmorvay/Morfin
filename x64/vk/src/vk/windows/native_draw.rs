@@ -184,6 +184,8 @@ pub struct MeshDepth {
     pub colors: Vec<u32>,
     pub resident: Option<crate::vk::interop::MeshBuffer>,
     pub planes: Option<crate::vk::interop::MeshPlanes>,
+    /// Contiguous draws on this exact G-buffer, in game order.
+    pub following: Vec<DirectDraw>,
     pub groups: u32,
     pub previous: Vec<u8>,
 }
@@ -985,6 +987,13 @@ fn clip(v: DrawViewport, [w, h]: [u32; 2]) -> Result<VkRect2D, VkError> {
     })
 }
 
+#[derive(Clone, Copy)]
+enum Step {
+    Inputs,
+    Draw,
+    Release,
+}
+
 impl VkContext {
     pub(in crate::vk) fn draw_title(&self, d: DirectDraw) -> Result<DrawReport, VkError> {
         self.draw_title_into(d, None)
@@ -1003,8 +1012,15 @@ impl VkContext {
         shared: Option<&crate::vk::interop::NativeImage>,
         reference: Option<&[u8]>,
     ) -> Result<DrawReport, VkError> {
-        if d.mesh_depth.as_ref().is_some_and(|m| m.planes.is_some()) && !d.heaps.feedback {
-            return Err(unsupported("shared mesh requires descriptor feedback"));
+        if let Some(m) = &d.mesh_depth {
+            if m.planes.is_some() && !d.heaps.feedback {
+                return Err(unsupported("shared mesh requires descriptor feedback"));
+            }
+            if !m.following.is_empty()
+                && (m.planes.is_none() || m.following.iter().any(|p| !p.heaps.feedback))
+            {
+                return Err(unsupported("incomplete mesh batch feedback"));
+            }
         }
         self.draw_prepared(d, shared, reference, |d| {
             let mesh = d.mesh_depth.is_some();
@@ -1029,8 +1045,53 @@ impl VkContext {
         mut d: DirectDraw,
         shared: Option<&crate::vk::interop::NativeImage>,
         reference: Option<&[u8]>,
-        prepare: impl FnOnce(&DirectDraw) -> Result<(Arena, crate::vk::world::DrawProgram), VkError>,
+        prepare: impl Fn(&DirectDraw) -> Result<(Arena, crate::vk::world::DrawProgram), VkError>,
     ) -> Result<DrawReport, VkError> {
+        let rest = d
+            .mesh_depth
+            .as_mut()
+            .map(|m| std::mem::take(&mut m.following))
+            .unwrap_or_default();
+        if !rest.is_empty() {
+            if rest.len() > 3 || shared.is_some() || reference.is_some() || d.format != 20 {
+                return Err(unsupported("mesh batch bounds"));
+            }
+            let colors = &d.mesh_depth.as_ref().unwrap().colors;
+            if colors.len() != 6
+                || rest.iter().any(|p| {
+                    p.format != 20
+                        || p.size != d.size
+                        || p.mesh_depth.as_ref().is_none_or(|m| {
+                            &m.colors != colors
+                                || m.planes.is_some()
+                                || !m.previous.is_empty()
+                                || !m.following.is_empty()
+                        })
+                })
+            {
+                return Err(unsupported("incompatible mesh batch attachments"));
+            }
+        }
+        self.sequence(d, rest, shared, reference, &prepare, &|_, _| {})
+    }
+
+    // Prepare back-to-front so each later draw's descriptors and private
+    // arena stay alive on the stack through the one synchronous submission.
+    // Recording is forward: all inputs, one rendering scope, all releases.
+    fn sequence(
+        &self,
+        leader: DirectDraw,
+        mut rest: Vec<DirectDraw>,
+        shared: Option<&crate::vk::interop::NativeImage>,
+        reference: Option<&[u8]>,
+        prepare: &dyn Fn(&DirectDraw) -> Result<(Arena, crate::vk::world::DrawProgram), VkError>,
+        later: &dyn Fn(VkCommandBuffer, Step),
+    ) -> Result<DrawReport, VkError> {
+        let (mut d, head) = match rest.pop() {
+            Some(last) => (last, Some(leader)),
+            None => (leader, None),
+        };
+        let follower = head.is_some();
         let [width, height] = d.size;
         let v = d.viewport;
         let mesh = d.mesh_depth.is_some();
@@ -1041,7 +1102,7 @@ impl VkContext {
             .map_or(&[][..], |m| m.colors.as_slice());
         let pixels = u64::from(width) * u64::from(height);
         let planes = d.mesh_depth.as_ref().and_then(|m| m.planes.as_ref());
-        let skip_readback = planes.is_some_and(|p| !p.verify());
+        let skip_readback = follower || planes.is_some_and(|p| !p.verify());
         let dispatch = if let Some(depth) = &d.mesh_depth {
             if !self.mesh
                 || shared.is_some()
@@ -1067,6 +1128,7 @@ impl VkContext {
                             || !depth.previous.is_empty()
                             || reference.is_some()
                     }
+                    None if follower => false,
                     None => {
                         pixels.checked_mul(if gbuffer {
                             5 + 4 * color_formats.len() as u64
@@ -1411,7 +1473,7 @@ impl VkContext {
         let colors = [d.format];
         let compile_start = std::time::Instant::now();
         let cache_hit;
-        if planes.is_some() {
+        if planes.is_some() || follower {
             (res.pipe, res.cached, cache_hit) = self.mesh_pipelines.resolve(
                 &link,
                 &program,
@@ -1442,7 +1504,9 @@ impl VkContext {
         if shared.is_some() && initial.is_some() {
             return Err(unsupported("two targets"));
         }
-        let (image, view) = if let Some(output) = shared.or(initial) {
+        let (image, view) = if follower {
+            (0, 0)
+        } else if let Some(output) = shared.or(initial) {
             if !std::ptr::eq(self, output.ctx)
                 || output.format_info.vk_format != format
                 || output.desc.width != width
@@ -1464,6 +1528,9 @@ impl VkContext {
             access: writes | reads,
         }];
         for (i, &dxgi) in color_formats.iter().enumerate() {
+            if follower {
+                break;
+            }
             let fmt = formats::rtv_vk_format_for(dxgi, link.formats)
                 .ok_or_else(|| unsupported("mesh color format"))?;
             let (target, view) = res.attachment(
@@ -1531,6 +1598,7 @@ impl VkContext {
         unsafe {
             if let Some(depth) = &d.mesh_depth
                 && planes.is_none()
+                && !follower
             {
                 std::ptr::copy_nonoverlapping(
                     depth.previous.as_ptr(),
@@ -1575,21 +1643,21 @@ impl VkContext {
         };
         // SAFETY: one-shot, private target and arena. All backing owners stay
         // alive until submission completes. No title addresses reach the device.
-        let record = |cmd, first: bool, last: bool, pipeline: VkPipeline| unsafe {
+        let textures = |cmd, acquire| unsafe {
+            if !d.textures.is_empty() {
+                crate::vk::interop::Presenter::transfer_for(
+                    self,
+                    cmd,
+                    d.textures.iter().map(|t| &t.texture.0),
+                    acquire,
+                    false,
+                );
+            }
+        };
+        let inputs = |cmd, first: bool| unsafe {
             if first && let Some(gpu) = resident {
                 gpu.acquire(cmd, buffer.buffer, base as u64, arena.bytes.len() as u64);
             }
-            let textures = |acquire| {
-                if !d.textures.is_empty() {
-                    crate::vk::interop::Presenter::transfer_for(
-                        self,
-                        cmd,
-                        d.textures.iter().map(|t| &t.texture.0),
-                        acquire,
-                        false,
-                    );
-                }
-            };
             for image in defaults.iter().copied() {
                 let range = VkImageSubresourceRange {
                     aspectMask: VK_IMAGE_ASPECT_COLOR_BIT,
@@ -1632,7 +1700,7 @@ impl VkContext {
                 );
             }
             if first {
-                textures(true);
+                textures(cmd, true);
             }
             if !depth_inputs.is_empty() {
                 // Four bytes per shadow SRV in the unused part of the 256-byte
@@ -1708,6 +1776,53 @@ impl VkContext {
                     );
                 }
             }
+        };
+        let draw = |cmd, pipeline| unsafe {
+            (dev.cmd_bind_pipeline)(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+            table::bind(self, set, cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, link.layout);
+            (dev.cmd_set_viewport)(cmd, 0, 1, &viewport);
+            (dev.cmd_set_scissor)(cmd, 0, 1, &scissor);
+            (dev.cmd_push_constants)(
+                cmd,
+                link.layout,
+                VK_SHADER_STAGE_ALL,
+                0,
+                256,
+                arena.push.as_ptr().cast(),
+            );
+            if let Some((dispatch, groups)) = dispatch {
+                dispatch(cmd, groups, 1, 1);
+            } else {
+                (dev.cmd_draw)(cmd, d.vertices, d.instances, d.first, d.first_instance);
+            }
+        };
+        if let Some(leader) = head {
+            if default_table || !variants.is_empty() {
+                return Err(unsupported("invalid batch material"));
+            }
+            let mut report =
+                self.sequence(leader, rest, shared, reference, prepare, &|cmd, step| {
+                    match step {
+                        Step::Inputs => inputs(cmd, true),
+                        Step::Draw => draw(cmd, res.pipe),
+                        Step::Release => textures(cmd, false),
+                    }
+                    later(cmd, step);
+                })?;
+            // Inspect each member independently. An unbound view in any
+            // draw rejects the entire transfer before the host count changes.
+            if let Some(buf) = res.feedback.as_ref() {
+                let access = feedback_access(buf, &d.heaps);
+                if access.invalid_sampler || !access.missing.is_empty() {
+                    return Err(unsupported("mesh batch missing binding"));
+                }
+            }
+            report.bytes += arena.bytes.len();
+            return Ok(report);
+        }
+        let record = |cmd, first: bool, last: bool, pipeline: VkPipeline| unsafe {
+            inputs(cmd, first);
+            later(cmd, Step::Inputs);
             if let Some(existing) = initial {
                 crate::vk::interop::Presenter::transfer_for(
                     self,
@@ -1784,26 +1899,12 @@ impl VkContext {
                 ..zeroed()
             };
             (dev.cmd_begin_rendering)(cmd, &rendering);
-            (dev.cmd_bind_pipeline)(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
-            table::bind(self, set, cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, link.layout);
-            (dev.cmd_set_viewport)(cmd, 0, 1, &viewport);
-            (dev.cmd_set_scissor)(cmd, 0, 1, &scissor);
-            (dev.cmd_push_constants)(
-                cmd,
-                link.layout,
-                VK_SHADER_STAGE_ALL,
-                0,
-                256,
-                arena.push.as_ptr().cast(),
-            );
-            if let Some((dispatch, groups)) = dispatch {
-                dispatch(cmd, groups, 1, 1);
-            } else {
-                (dev.cmd_draw)(cmd, d.vertices, d.instances, d.first, d.first_instance);
-            }
+            draw(cmd, pipeline);
+            later(cmd, Step::Draw);
             (dev.cmd_end_rendering)(cmd);
             if last {
-                textures(false);
+                textures(cmd, false);
+                later(cmd, Step::Release);
             }
             if shared.is_some() {
                 let release = VkImageMemoryBarrier2 {
@@ -1951,10 +2052,6 @@ impl VkContext {
         };
         let distinct = !gbuffer && pixels.chunks_exact(texel).any(|p| p != &pixels[..texel]);
         let access = res.feedback.as_ref().map(|buf| {
-            // SAFETY: coherent allocation, complete shader-to-host barrier and
-            // submission fence. The bitset has one trailing sampler status word.
-            let len = (COMPACT_VIEW_COUNT / 32) as usize;
-            let words = unsafe { std::slice::from_raw_parts(buf.mapped.cast::<u32>(), len + 1) };
             // A changed sampling branch can touch an unbound view. Compare
             // only replays with the baseline's full validated footprint.
             for (name, stats, bits) in footprints {
@@ -1964,24 +2061,7 @@ impl VkContext {
                     trials.push((name, stats));
                 }
             }
-            let mut stats = HeapAccess {
-                invalid_sampler: words[len] != 0,
-                ..Default::default()
-            };
-            for (word, &bits) in words[..len].iter().enumerate() {
-                let mut mask = bits;
-                while mask != 0 {
-                    let index = word as u32 * 32 + mask.trailing_zeros();
-                    stats.views.push(index);
-                    if d.heaps.is_null_srv(index) {
-                        stats.explicit_nulls += 1;
-                    } else if !d.heaps.has_image(index) {
-                        stats.missing.push(index);
-                    }
-                    mask &= mask - 1;
-                }
-            }
-            stats
+            feedback_access(buf, &d.heaps)
         });
         let default_table = default_table
             || access
@@ -1997,6 +2077,31 @@ impl VkContext {
             bytes: arena.bytes.len(),
         })
     }
+}
+
+fn feedback_access(buf: &VkBufferAlloc, heaps: &MaterialHeaps) -> HeapAccess {
+    // SAFETY: coherent allocation, complete shader-to-host barrier and
+    // submission fence. The bitset has one trailing sampler status word.
+    let len = (COMPACT_VIEW_COUNT / 32) as usize;
+    let words = unsafe { std::slice::from_raw_parts(buf.mapped.cast::<u32>(), len + 1) };
+    let mut stats = HeapAccess {
+        invalid_sampler: words[len] != 0,
+        ..Default::default()
+    };
+    for (word, &bits) in words[..len].iter().enumerate() {
+        let mut mask = bits;
+        while mask != 0 {
+            let index = word as u32 * 32 + mask.trailing_zeros();
+            stats.views.push(index);
+            if heaps.is_null_srv(index) {
+                stats.explicit_nulls += 1;
+            } else if !heaps.has_image(index) {
+                stats.missing.push(index);
+            }
+            mask &= mask - 1;
+        }
+    }
+    stats
 }
 
 /// The first command path supports read-only buffers. Reject any unexpected
