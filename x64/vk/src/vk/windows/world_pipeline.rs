@@ -13,6 +13,7 @@ use std::{mem::zeroed, ptr::null};
 
 /// Captured pipeline state in Vulkan units. Stencil faces use VkStencilOpState
 /// field order. The live command list supplies the per-draw reference.
+#[derive(Clone)]
 pub struct FixedState {
     pub wireframe: bool,
     pub conservative: bool,

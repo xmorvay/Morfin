@@ -87,6 +87,7 @@ impl Trial {
 
 pub(super) struct Variant {
     pub name: &'static str,
+    pub pipeline: Option<VkPipeline>,
     bindings: Vec<(u32, VkSampler)>,
 }
 impl Variant {
@@ -168,6 +169,7 @@ pub(super) fn prepare(
         if changed {
             passes.push(Variant {
                 name: mode.name(),
+                pipeline: None,
                 bindings,
             });
         }
@@ -178,6 +180,7 @@ pub(super) fn prepare(
     // Always restore all descriptors for the unmodified reference render.
     passes.push(Variant {
         name: "baseline",
+        pipeline: None,
         bindings: originals
             .iter()
             .map(|&(slot, handle, _)| (slot, handle))
@@ -186,9 +189,198 @@ pub(super) fn prepare(
     Ok(passes)
 }
 
+// Reuse a literal sampler only when the new shader has the exact same
+// descriptor in the same order. Its SPIR-V word offset may have moved.
+fn relocate(
+    previous: &morfin_shader::CompiledShader,
+    next: &mut morfin_shader::CompiledShader,
+) -> Option<()> {
+    if previous.literal_samplers.len() != next.literal_samplers.len() {
+        return None;
+    }
+    for (old, new) in previous.literal_samplers.iter().zip(&next.literal_samplers) {
+        if old.ssharp != new.ssharp || old.compare != new.compare {
+            return None;
+        }
+        *next.words.get_mut(new.word_offset)? = *previous.words.get(old.word_offset)?;
+    }
+    Some(())
+}
+
+// The reference compiler can fuse adjacent multiply/adds. Probe this
+// independently on each stage, after sampler relocation. Remove only the
+// NoContraction metadata of the translated copy, never an arithmetic op.
+fn permit_contraction(words: &[u32]) -> Option<Vec<u32>> {
+    const DECORATE: u32 = 71;
+    const NO_CONTRACTION: u32 = 42;
+    let mut out = words.get(..5)?.to_vec();
+    let mut rest = &words[5..];
+    while !rest.is_empty() {
+        let len = (rest[0] >> 16) as usize;
+        if len == 0 {
+            return None;
+        }
+        let row = rest.get(..len)?;
+        if !(len == 3 && row[0] & 0xffff == DECORATE && row[2] == NO_CONTRACTION) {
+            out.extend_from_slice(row);
+        }
+        rest = &rest[len..];
+    }
+    (out.len() != words.len()).then_some(out)
+}
+
+// A compiler comparison changes the program only. GPU work and lifetime
+// are bounded by the same isolated submission as the sampler probes.
+pub(super) fn compare_programs(
+    res: &mut Resources<'_>,
+    passes: &mut Vec<Variant>,
+    link: &Linker<'_>,
+    original: &crate::vk::world::DrawProgram,
+    d: &DirectDraw,
+    colors: &[u32],
+    samplers: &[(u32, VkSampler, SamplerDesc)],
+) {
+    let ctx = res.ctx;
+    let bindings = || {
+        samplers
+            .iter()
+            .map(|&(slot, handle, _)| (slot, handle))
+            .collect()
+    };
+    let mut append = |name: &'static str, pipeline| {
+        res.experiments.push(pipeline);
+        if passes.is_empty() {
+            passes.push(Variant {
+                name: "baseline",
+                pipeline: None,
+                bindings: bindings(),
+            });
+        }
+        passes.insert(
+            passes.len() - 1,
+            Variant {
+                name,
+                pipeline: Some(pipeline),
+                bindings: bindings(),
+            },
+        );
+    };
+    for (name, enabled) in [
+        ("strict_math", ctx.target.fast_shaders),
+        ("fixed_interp", ctx.target.fragment_barycentric),
+    ] {
+        if !enabled {
+            continue;
+        }
+        let mut target = ctx.target;
+        if name == "strict_math" {
+            target.fast_shaders = false;
+        } else {
+            target.fragment_barycentric = false;
+        }
+        let Ok(mut program) = ctx.translate_replay(
+            true,
+            &d.vertex,
+            Some(&d.pixel),
+            &d.layout,
+            3,
+            false,
+            true,
+            true,
+            target,
+        ) else {
+            continue;
+        };
+        let (Some(old), Some(new)) = (&original.pixel, program.pixel.as_mut()) else {
+            continue;
+        };
+        if program.written != original.written
+            || program.per_sample != original.per_sample
+            || relocate(&original.geometry, &mut program.geometry).is_none()
+            || relocate(old, new).is_none()
+            || (new.words == old.words && program.geometry.words == original.geometry.words)
+        {
+            continue;
+        }
+        let Ok(pipeline) = link.build(&program, colors, d.format, 1, 3, d.state.clone()) else {
+            continue;
+        };
+        append(name, pipeline);
+    }
+    for (name, mesh) in [("fuse_mesh", true), ("fuse_pixel", false)] {
+        let mut candidate = original.clone();
+        let stage = if mesh {
+            &mut candidate.geometry
+        } else if let Some(ps) = candidate.pixel.as_mut() {
+            ps
+        } else {
+            continue;
+        };
+        let Some(words) = permit_contraction(&stage.words) else {
+            continue;
+        };
+        stage.words = words;
+        // No more relocations are allowed after instruction removal.
+        stage.literal_samplers.clear();
+        if let Ok(pipeline) = link.build(&candidate, colors, d.format, 1, 3, d.state.clone()) {
+            append(name, pipeline);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn contraction_probe_preserves_all_other_instructions_and_rejects_truncation() {
+        let mut input = vec![0x07230203, 0, 0, 100, 0];
+        input.extend([0x30047, 11, 42, 0x30047, 42, 0, 0x50081, 2, 4, 6, 42]);
+        let output = permit_contraction(&input).unwrap();
+        assert_eq!(&output[5..], &input[8..]);
+        assert!(permit_contraction(&output).is_none());
+        assert!(permit_contraction(&input[..10]).is_none());
+        assert!(permit_contraction(&input[..12]).is_none());
+        input.push(0);
+        assert!(permit_contraction(&input).is_none());
+    }
+
+    #[test]
+    fn recompiled_shader_uses_its_own_sampler_offsets_and_matching_descriptors() {
+        use morfin_shader::spirv::{CompiledShader, LiteralSamplerSlot, ShaderStage};
+        let old = CompiledShader {
+            words: vec![0, 77],
+            stage: ShaderStage::Pixel,
+            entry_point: "main".to_owned(),
+            workgroup_size: [1; 3],
+            lds_dwords: 0,
+            uses_raw_desc: false,
+            uses_bvh64: false,
+            uses_demote: false,
+            wave64: false,
+            harness_points: vec![],
+            literal_samplers: vec![LiteralSamplerSlot {
+                ssharp: [1, 2, 3, 4],
+                compare: false,
+                word_offset: 1,
+            }],
+        };
+        let mut new = old.clone();
+        new.literal_samplers[0].word_offset = 0;
+        new.words = vec![0, 99];
+        assert_eq!(relocate(&old, &mut new), Some(()));
+        assert_eq!(new.words, [77, 99]);
+        new.literal_samplers[0].compare = true;
+        assert_eq!(relocate(&old, &mut new), None);
+        new.literal_samplers[0].compare = false;
+        new.literal_samplers[0].ssharp[1] = 82;
+        assert_eq!(relocate(&old, &mut new), None);
+        new.literal_samplers[0] = old.literal_samplers[0];
+        new.literal_samplers[0].word_offset = 2;
+        assert_eq!(relocate(&old, &mut new), None);
+        new.literal_samplers.clear();
+        assert_eq!(relocate(&old, &mut new), None);
+    }
+
     #[test]
     fn sampler_trials_are_independent_and_skip_shadow_and_fixed_lod_reads() {
         let base = SamplerDesc {

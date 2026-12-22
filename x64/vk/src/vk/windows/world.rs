@@ -11,6 +11,7 @@ use morfin_shader::{
     native_programs, selected_native_part, spirv, translate_gfx10_to_spirv,
 };
 
+#[derive(Clone)]
 pub struct DrawProgram {
     pub geometry: CompiledShader,
     pub pixel: Option<CompiledShader>,
@@ -122,6 +123,7 @@ impl VkContext {
             dual_source,
             float_srv_only,
             false,
+            self.target,
         )
     }
     pub(super) fn translate_replay(
@@ -134,10 +136,12 @@ impl VkContext {
         dual_source: bool,
         float_srv_only: bool,
         feedback: bool,
+        target: morfin_shader::Target,
     ) -> Result<DrawProgram, String> {
         let c = Container::parse(geometry).map_err(error)?;
         let g = program(&c, if mesh { HwStage::Ms } else { HwStage::Vs })?;
         let mut opts = self.draw_options(&g);
+        opts.target = target;
         opts.float_srv_only = float_srv_only;
         opts.compact_feedback = feedback;
         let mut code = g.patched_code();
@@ -153,6 +157,7 @@ impl VkContext {
             let cs = Container::parse(bytes).map_err(error)?;
             let ps = program(&cs, HwStage::Ps)?;
             let mut popts = self.draw_options(&ps);
+            popts.target = target;
             popts.float_srv_only = float_srv_only;
             popts.compact_feedback = feedback;
             popts.ps_dual_source = dual_source;

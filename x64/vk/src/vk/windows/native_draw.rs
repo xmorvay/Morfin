@@ -696,6 +696,7 @@ struct Resources<'a> {
     views: Vec<VkImageView>,
     pool: VkDescriptorPool,
     pipe: VkPipeline,
+    experiments: Vec<VkPipeline>,
     samplers: Vec<VkSampler>,
     staging: Option<VkBufferAlloc>,
     feedback: Option<VkBufferAlloc>,
@@ -904,6 +905,9 @@ impl Drop for Resources<'_> {
         let c = self.ctx;
         // SAFETY: submit_one_shot retires the command before this owner drops.
         unsafe {
+            for pipeline in self.experiments.drain(..) {
+                (c.dev.destroy_pipeline)(c.device, pipeline, null());
+            }
             (c.dev.destroy_pipeline)(c.device, self.pipe, null());
             (c.dev.destroy_descriptor_pool)(c.device, self.pool, null());
             for sampler in self.samplers.drain(..) {
@@ -1123,6 +1127,7 @@ impl VkContext {
             views: Vec::new(),
             pool: 0,
             pipe: 0,
+            experiments: Vec::new(),
             samplers: Vec::new(),
             staging: None,
             feedback: None,
@@ -1174,6 +1179,7 @@ impl VkContext {
                     false,
                     true,
                     true,
+                    self.target,
                 )
                 .map_err(VkError::InvalidArgument)?;
         }
@@ -1339,6 +1345,24 @@ impl VkContext {
                     .ok_or_else(|| unsupported("sampler relocation"))? = slot;
             }
         }
+        let mut variants = color_probe::prepare(
+            &mut res,
+            set,
+            &samplers,
+            d.render_scale,
+            &d.heaps.alternate_bias,
+        )?;
+        if probe {
+            color_probe::compare_programs(
+                &mut res,
+                &mut variants,
+                &link,
+                &program,
+                &d,
+                color_formats,
+                &samplers,
+            );
+        }
         let colors = [d.format];
         res.pipe = link.build(
             &program,
@@ -1410,13 +1434,6 @@ impl VkContext {
         let base = 256usize;
         let out = (base + arena.bytes.len()).next_multiple_of(256);
         let upload = (out + n).next_multiple_of(256);
-        let variants = color_probe::prepare(
-            &mut res,
-            set,
-            &samplers,
-            d.render_scale,
-            &d.heaps.alternate_bias,
-        )?;
         let buffer = res.staging.insert(self.create_shared_buffer(
             (if shared.is_some() {
                 out
@@ -1496,7 +1513,7 @@ impl VkContext {
         };
         // SAFETY: one-shot, private target and arena. All backing owners stay
         // alive until submission completes. No title addresses reach the device.
-        let record = |cmd, first: bool, last: bool| unsafe {
+        let record = |cmd, first: bool, last: bool, pipeline: VkPipeline| unsafe {
             if first && let Some(gpu) = resident {
                 gpu.acquire(cmd, buffer.buffer, base as u64, arena.bytes.len() as u64);
             }
@@ -1678,7 +1695,7 @@ impl VkContext {
                 ..zeroed()
             };
             (dev.cmd_begin_rendering)(cmd, &rendering);
-            (dev.cmd_bind_pipeline)(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, res.pipe);
+            (dev.cmd_bind_pipeline)(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
             table::bind(self, set, cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, link.layout);
             (dev.cmd_set_viewport)(cmd, 0, 1, &viewport);
             (dev.cmd_set_scissor)(cmd, 0, 1, &scissor);
@@ -1752,13 +1769,15 @@ impl VkContext {
         // restores all attachments from the original upload. The baseline is
         // always last, with its own cleared heap feedback and original samplers.
         if variants.is_empty() {
-            self.submit_one_shot(self.queue, |cmd| record(cmd, true, true))?;
+            self.submit_one_shot(self.queue, |cmd| record(cmd, true, true, res.pipe))?;
         }
         let mut footprints = Vec::new();
         for (i, variant) in variants.iter().enumerate() {
             let last = i + 1 == variants.len();
             variant.bind(self, set);
-            self.submit_one_shot(self.queue, |cmd| record(cmd, i == 0, last))?;
+            self.submit_one_shot(self.queue, |cmd| {
+                record(cmd, i == 0, last, variant.pipeline.unwrap_or(res.pipe))
+            })?;
             if !last {
                 let depth = d
                     .mesh_depth
