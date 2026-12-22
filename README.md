@@ -43,7 +43,7 @@ Console shaders go in and PC shaders come out
 
 <p align="center"><code>Xbox GFX10</code> &nbsp; → &nbsp; <code>IR</code> &nbsp; → &nbsp; <code>your GPU</code></p>
 
-### Unpack
+### Unbox
 
 ```rust
 let container = Container::parse(&bytes)?;
@@ -51,7 +51,7 @@ let dxil      = container.part(FourCC::DXIL)?.data;
 let programs  = native_programs(dxil)?;
 ```
 
-### Analyze
+### IR
 
 ```rust
 let program    = larp_shader::spill::build(p)?;
@@ -66,7 +66,7 @@ let resources  = resource::track(
 let io         = io::raise(&program, p)?;
 ```
 
-### Emit
+### Rebuild
 
 ```rust
 let mut shader = emit::emit(
