@@ -147,6 +147,13 @@ impl Figures {
         }
     }
 
+    // Larp More Better 82a3657, cardmem::pressure_near_target.
+    // Use DXGI's system limit, not the user's optional lower budget.
+    fn hold_recovery(self) -> bool {
+        self.system != 0 && self.system < 12 << 30
+            && self.used.saturating_add(self.reserve()) >= self.target()
+    }
+
     /// The free space the streamed textures' heaps are held at while the
     /// use is near the target (`crate::mips` `Store::trim`): what the
     /// textures of the next frames take with no heap made. A sixteenth of
@@ -348,6 +355,7 @@ pub(crate) struct Sample {
     pub(crate) pool_milli: u64,
     /// None without a usable budget. Only Some(0) confirms room to recover.
     pub(crate) card_floor: Option<u32>,
+    pub(crate) hold_recovery: bool,
 }
 
 pub(crate) const MOST_PRESSURE: u32 = 4;
@@ -389,7 +397,11 @@ impl Pressure {
             return None;
         }
         self.hot = 0;
-        if self.level == floor || (s.pool_milli >= 900 && s.card_floor != Some(0)) {
+        // Let near detail recover immediately when the overrun is gone.
+        // Only hold distant bands after an actual bounce. This retains
+        // Morfin's quick first recovery after isolated loading spikes.
+        let oscillating = self.bounces > 0 && self.level <= CARD_OVER_MOST && s.hold_recovery;
+        if self.level == floor || oscillating || (s.pool_milli >= 900 && s.card_floor != Some(0)) {
             self.calm = 0;
             return None;
         }
@@ -493,7 +505,8 @@ pub(crate) fn pressure_tick(frame: u64) {
     let card_floor = valid_card.map(|f| f.pressure_floor());
     let pool_milli = if budget == 0 { 0 } else { (u128::from(used) * 1000 / u128::from(budget)) as u64 };
     let shortage = shortage(refused, delta.space, budget, next_budget);
-    if let Some(level) = p.step(Sample { refused: shortage, pool_milli, card_floor }) {
+    let hold_recovery = valid_card.is_some_and(Figures::hold_recovery);
+    if let Some(level) = p.step(Sample { refused: shortage, pool_milli, card_floor, hold_recovery }) {
         PRESSURE_LEVEL.store(u64::from(level), Relaxed);
         tracing::info!(
             level,
@@ -736,11 +749,19 @@ impl Look {
             std::env::var("LARP_COPY_ADMIT_RESERVE_MB").ok()?.trim().parse::<u64>().ok()
                 .map(|mib| mib.saturating_mul(1 << 20))
         });
-        let upscaler = upscaler_on() || (*RESERVE != Some(0) && crate::xefg::presents());
-        let cap = copy_placement_cap(f.budget, upscaler, *RESERVE);
+        let generating = crate::dlssfg::generated_each() > 0 || (*RESERVE != Some(0) && crate::xefg::presents());
+        let upscaler = crate::rr::ready() || generating;
+        let cap = copy_placement_cap(f.budget, upscaler, frame_reserve(f.budget, generating, *RESERVE));
         let slabs = crate::ownedslab::reserved().saturating_sub(self.slabs);
         cap.saturating_sub(f.used).saturating_sub(self.placed).saturating_sub(slabs)
     }
+}
+
+// Adapted from Larp More Better 82a3657 (cardmem::upscaler_room).
+// Reserve 512 MiB for generated frames in the 10–16 GiB budget tier.
+// Keep the larger tight-card allowance and explicit user overrides.
+fn frame_reserve(budget: u64, generating: bool, asked: Option<u64>) -> Option<u64> {
+    asked.or_else(|| (generating && (SHARE_UNDER..16 << 30).contains(&budget)).then_some(UPSCALER_ROOM))
 }
 
 /// Keep the placement reserve separate from texture pressure and compaction.
@@ -1095,6 +1116,35 @@ mod tests {
     }
 
     #[test]
+    fn morfin_fg_room_respects_card_tier_and_manual_limits() {
+        assert_eq!(frame_reserve(8 * GIB, true, None), None);
+        for budget in [SHARE_UNDER, 11229 << 20, 12 * GIB, 16 * GIB - 1] {
+            assert_eq!(frame_reserve(budget, true, None), Some(512 << 20));
+            assert_eq!(frame_reserve(budget, false, None), None);
+            for n in [0, 128 << 20, u64::MAX] {
+                assert_eq!(frame_reserve(budget, true, Some(n)), Some(n));
+            }
+        }
+        assert_eq!(frame_reserve(16 * GIB, true, None), None);
+    }
+
+    #[test]
+    fn morfin_pressure_holds_only_repeated_far_band_reloads() {
+        let card = Figures { used: 10 * GIB + 512 * (1 << 20), system: 11 * GIB, budget: 11 * GIB };
+        assert!(card.hold_recovery());
+        assert!(!Figures { system: 12 * GIB, ..card }.hold_recovery());
+        assert!(!Figures { used: 9 * GIB, ..card }.hold_recovery());
+        let mut p = Pressure { level: 2, ..Pressure::default() };
+        let near = Sample { hold_recovery: true, ..CALM };
+        assert_eq!(run(&mut p, near, LOWER_FRAMES), [1]);
+        assert_eq!(run(&mut p, OVER_TARGET, RAISE_FRAMES), [2]);
+        assert!(run(&mut p, near, 2 * LOWER_FRAMES).is_empty());
+        assert_eq!(run(&mut p, CALM, 2 * LOWER_FRAMES), [1]);
+        p.level = 3;
+        assert_eq!(run(&mut p, near, 2 * LOWER_FRAMES), [2]);
+    }
+
+    #[test]
     fn tight_copy_reserve_does_not_move_pressure_or_compaction() {
         for budget in [5226 << 20, 7064 << 20, SHARE_UNDER, 11500 << 20] {
             let f = Figures { budget, system: budget, used: 0 };
@@ -1147,8 +1197,8 @@ mod tests {
     }
 
     // LarpCity PR #5691: the streaming pressure.
-    const PRESSED: Sample = Sample { refused: 1000, pool_milli: 1000, card_floor: Some(0) };
-    const CALM: Sample = Sample { refused: 0, pool_milli: 700, card_floor: Some(0) };
+    const PRESSED: Sample = Sample { refused: 1000, pool_milli: 1000, ..CALM };
+    const CALM: Sample = Sample { refused: 0, pool_milli: 700, card_floor: Some(0), hold_recovery: false };
     const OVER_TARGET: Sample = Sample { card_floor: Some(CARD_OVER_MOST), ..CALM };
 
     fn run(p: &mut Pressure, s: Sample, frames: u32) -> Vec<u32> {
