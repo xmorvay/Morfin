@@ -1,88 +1,90 @@
 <h1 align="center">
   <img src="ast/morfin.png" width="120" alt="">
   <br>
-  Morfin
+  morfin
 </h1>
 
-<p align="center"><em>x64 recompilation</em> &nbsp; ~ &nbsp; Vulkan and D3D12</p>
+<p align="center"><em>x64 recompilation</em> &nbsp; ~ &nbsp; vulkan and d3d12</p>
 
-<p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64-r6.zip">Download</a> &nbsp; &middot; &nbsp; <a href="#usage">Usage</a> &nbsp; &middot; &nbsp; <a href="#compile">Compile</a> &nbsp; &middot; &nbsp; <a href="docs/GUIDE.md">Guide</a> &nbsp; &middot; &nbsp; <a href="config/KEYBINDS.txt">Key bindings</a></p>
+<p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64-r6.zip">download</a> &nbsp; &middot; &nbsp; <a href="#usage">usage</a> &nbsp; &middot; &nbsp; <a href="#shaders">shaders</a> &nbsp; &middot; &nbsp; <a href="#build">build</a> &nbsp; &middot; &nbsp; <a href="docs/GUIDE.md">guide</a></p>
 
-![Morfin launcher](ast/launcher.png)
+![morfin launcher](ast/launcher.png)
 
-> **Experimental**
->
-> Vulkan is still in development. DirectX 12 is the default.
+## start
 
-## Start
+run `MorfinSetup.exe` once then open `Morfin.exe` and hit **play**
 
-1. Run `MorfinSetup.exe`
-2. Open `Morfin.exe` and click **Play**
-3. Select your game folder
+bring your own copy of game build `1.0.2.1`
 
-You need your own copy of game build `1.0.2.1`. <kbd>Esc</kbd> opens settings in game and <kbd>F9</kbd> cycles the overlays.
+## usage
 
-## Usage
-
-```asm
-Morfin.exe  <folder>                  ; open the game
-Morfin.exe  --dx12                    ; Direct3D 12, default
-Morfin.exe  --vulkan                  ; Vulkan composition
-Morfin.exe  --vk-frame 4030 <folder>  ; preview one frame
-Morfin.exe  --check                   ; check the GPU
-Morfin.exe  --check-compose           ; check D3D12 sharing
+```powershell
+.\Morfin.exe "D:\Games\Game"    # skip the launcher
+.\Morfin.exe --dx12             # default
+.\Morfin.exe --vulkan
+.\Morfin.exe --check
 ```
 
-## Config
-
-Place `config.toml` next to `Morfin.exe`. Start from the [example](config/config.example.toml).
+`config.toml` lives next to the exe ([full example](config/config.example.toml))
 
 ```toml
 [display]
-console_profile   = "series-s"     # "series-s" or "series-x"
-resolution        = "2560x1440"    # DirectX 12 output
-tree_lod_distance = 1.25           # 1 to 10, steps of 0.25
-colour_filter     = true           # natural light in SDR
+console_profile   = "series-s"
+resolution        = "2560x1440"
+tree_lod_distance = 1.25
+colour_filter     = true
 
 [input]
-key_binds         = "tr-q"         # "tr-q" or "built-in"
+key_binds         = "tr-q"
 ```
 
-## Internals
+## shaders
 
-Renderer selection in [main.rs](apps/morfin/src/main.rs)
+xbox series shaders ship as dxbc containers that carry gfx10 machine code<br>
+morfin translates that code back into shaders your gpu can run
+
+```text
+dxbc container
+  └─ gfx10 code
+      └─ ir
+          ├─ control flow
+          ├─ resources
+          └─ stage i/o
+              └─ host shader
+                  └─ validator
+```
+
+the same path in code with error handling trimmed
 
 ```rust
-fn flag(s: &str) -> Option<Renderer> {
-    match s {
-        "--vulkan" => Some(Renderer::Vulkan),
-        "--dx12" => Some(Renderer::Dx12),
-        _ => None,
-    }
-}
+let container  = Container::parse(&bytes)?;
+let programs   = native_programs(dxil)?;
+
+// for each program
+let program    = larp_shader::spill::build(p)?;
+let structured = structure::structure(&program)?;
+let resources  = resource::track(&program, &p.layout, p.stage, Some(&structured))?;
+let io         = io::raise(&program, p)?;
+
+let mut shader = emit::emit(container, p, &program, &structured, &io, &resources)?;
+validator.validate(&mut shader.dxil)?;
 ```
 
-SDR grading in [grade.hlsl](x64/host/crates/larp-gpu/src/planes/grade.hlsl)
+the full pass lives in [translate.rs](x64/host/apps/larp/src/translate.rs) and [larp-shader](x64/host/crates/larp-shader/src/lib.rs)
 
-```hlsl
-float high = max(c.r, max(c.g, c.b));
-float low = min(c.r, min(c.g, c.b));
-float chroma = (high - low) / max(high, 1e-6);
-float factor = SATURATION * (1.0 + VIBRANCE * (1.0 - chroma));
-float y = dot(c, luma);
-c = saturate(y + (c - y) * factor);
-```
+## build
 
-## Compile
-
-Requires rustup, Visual Studio C++ Build Tools and a Windows SDK with `dxc.exe`.
+you need rustup, the msvc build tools and a windows sdk that has `dxc.exe`
 
 ```powershell
 git clone https://github.com/xmorvay/Morfin.git
 cd Morfin
 cargo xtask build
 cargo xtask runtimes
-.\dist\Morfin\Morfin.exe
 ```
 
-[License](LICENSE) &nbsp; &middot; &nbsp; [Third party notices](THIRD-PARTY.md)
+## experimental
+
+> vulkan is still in the oven so dx12 stays the default
+
+[license](LICENSE) &nbsp; &middot; &nbsp; [third party notices](THIRD-PARTY.md) &nbsp; &middot; &nbsp; [key bindings](config/KEYBINDS.txt)
