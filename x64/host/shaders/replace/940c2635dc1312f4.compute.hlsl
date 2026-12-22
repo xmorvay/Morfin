@@ -230,7 +230,13 @@ void main(uint3 gid : SV_GroupID, uint3 gtid : SV_GroupThreadID)
     uint maskAmt  = select(checkerboardMode != 0u, 2u, 6u);
     uint tileIdx  = tilesW * tilesH + (groupId >> shiftAmt);
 
+#if defined(MORFIN_DIRECT_GATHER)
+    // The tile index depends only on group and projection constants.
+    // Like final_gather.comp, read its word directly in every lane.
+    uint tileWord = asuint(tileListBuf[min(tileIdx, BUF_MAX_INDEX)].x);
+#else
     uint tileWord = WaveReadLaneFirst(asuint(tileListBuf[min(tileIdx, BUF_MAX_INDEX)].x));
+#endif
 
     uint localX = ((groupId << 3u) & 8u) + gtid.x;
     uint localY = ((groupId & maskAmt) << 1u) + gtid.y;
@@ -255,7 +261,11 @@ void main(uint3 gid : SV_GroupID, uint3 gtid : SV_GroupThreadID)
     if (!doClear)
     {
         uint2 tileEnable = cbTile_d[157].zw; // +2512 .zw
+#if defined(MORFIN_DIRECT_GATHER)
+        if (min(tileEnable.x, tileEnable.y) != 0u)
+#else
         if ((tileEnable.x != 0u) & (tileEnable.y != 0u))
+#endif
         {
             doClear = (asuint(tileMaskTex.Load(int3(pix >> 4u, 0)).x) != 0u);
         }
