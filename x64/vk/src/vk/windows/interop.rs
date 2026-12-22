@@ -646,9 +646,10 @@ pub fn render_geometry_frame(
     packets: Vec<super::world_pipeline::DirectDraw>,
     visible: bool,
     capture: Option<&std::path::Path>,
+    measure: bool,
 ) -> Result<super::world_pipeline::FrameReport> {
     let report = context(device)?
-        .frame_geometry(packets, capture.is_some(), visible)
+        .frame_geometry(packets, measure || capture.is_some(), visible)
         .map_err(err)?;
     if let (Some(path), Some(data)) = (capture, &report.rgba) {
         image::save_buffer_with_format(

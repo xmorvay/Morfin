@@ -203,6 +203,10 @@ pub(crate) fn present(device: &ID3D12Device, frame: u64) {
         tracing::warn!("Morfin: no eligible Vulkan mesh draws");
         return;
     }
+    // Every producer has retired. Evict the lookup references before the
+    // worker binds device-local pages. Packets own all surviving inputs.
+    drop(data.pages);
+    drop(data.images);
     let device = device.clone();
     if let Err(e) = std::thread::Builder::new()
         .name("morfin-vk-frame".into())
@@ -290,17 +294,63 @@ fn render(device: &ID3D12Device, mut items: Vec<Item>) -> Result<(), String> {
     );
     let visible = std::env::var("MORFIN_VK_FRAME_HIDDEN").as_deref() != Ok("1");
     let out = std::env::var_os("MORFIN_VK_FRAME_OUT").map(std::path::PathBuf::from);
-    let report =
-        morfin_vk::vk::interop::render_geometry_frame(device, packets, visible, out.as_deref())?;
+    let stats = std::env::var("MORFIN_VK_FRAME_STATS").as_deref() == Ok("1");
+    let report = morfin_vk::vk::interop::render_geometry_frame(
+        device,
+        packets,
+        visible,
+        out.as_deref(),
+        stats,
+    )?;
     for (index, error) in report.rejected.iter().take(6) {
         tracing::warn!(program=keys[*index],%error,"Morfin: Vulkan frame packet rejected");
     }
-    let covered = report
+    let measured = report
         .rgba
-        .as_ref()
-        .map(|pixels| pixels.chunks_exact(4).filter(|p| *p != [0; 4]).count());
-    tracing::info!(?covered,size=?report.size,commands=report.commands,arena_bytes=report.geometry_pages,texture_bytes=report.texture_bytes,unique_images=report.texture_count,subresources=report.texture_regions,uploaded_bytes=report.copied_geometry,rejected=report.rejected.len(),missing_views=report.missing_views,bad_samplers=report.bad_samplers,"Morfin: Vulkan material buffer presented");
+        .as_deref()
+        .and_then(|rgba| coverage(rgba, report.size));
+    let covered = measured.map(|(n, _)| n);
+    let coverage_percent =
+        measured.map_or_else(|| "unmeasured".into(), |(_, pct)| format!("{pct:.4}"));
+    tracing::info!(
+        ?covered, %coverage_percent, size = ?report.size,
+        commands = report.commands,
+        arena_bytes = report.geometry_pages,
+        texture_bytes = report.texture_bytes,
+        unique_images = report.texture_count,
+        subresources = report.texture_regions,
+        uploaded_bytes = report.copied_geometry,
+        rejected = report.rejected.len(),
+        missing_views = report.missing_views,
+        bad_samplers = report.bad_samplers,
+        "Morfin: Vulkan material buffer presented"
+    );
     Ok(())
+}
+
+// Compare against the first attachment's transparent black clear value.
+// A material can write that value, so this measures nonzero pixels, not
+// fragment invocations or coverage of the completed game frame.
+fn coverage(rgba: &[u8], [width, height]: [u32; 2]) -> Option<(usize, f64)> {
+    let total = (width as usize).checked_mul(height as usize)?;
+    if total == 0 || total.checked_mul(4)? != rgba.len() {
+        return None;
+    }
+    let nonzero = rgba.chunks_exact(4).filter(|p| *p != [0; 4]).count();
+    Some((nonzero, 100.0 * nonzero as f64 / total as f64))
+}
+
+#[test]
+fn morfin_frame_coverage_checks_extent_and_counts_alpha() {
+    assert_eq!(coverage(&[], [0, 1]), None);
+    assert_eq!(coverage(&[], [u32::MAX; 2]), None);
+    assert_eq!(coverage(&[0; 3], [1, 1]), None);
+    assert_eq!(coverage(&[0; 4], [1, 1]), Some((0, 0.0)));
+    assert_eq!(
+        coverage(&[0, 0, 0, 255, 0, 0, 0, 0], [2, 1]),
+        Some((1, 50.0))
+    );
+    assert_eq!(coverage(&[1, 0, 0, 0], [1, 1]), Some((1, 100.0)));
 }
 
 // Texture keys include the exact SRV, array range and mip window.
@@ -417,7 +467,32 @@ pub(super) fn geometry(
     let private = seed.is_empty();
     static SAMPLES: AtomicU64 = AtomicU64::new(0);
     if SAMPLES.fetch_add(1, Relaxed) < 12 {
+        let layout: Vec<_> = sources
+            .iter()
+            .filter(|s| s.len >= 1024 * 1024)
+            .map(|s| {
+                let kind = s.pin.as_ref().map_or("upload", |p| {
+                    if p.pieces_buffer() {
+                        "stream"
+                    } else if p.fed() {
+                        "fed"
+                    } else if p.owned() {
+                        "gpu"
+                    } else {
+                        "host"
+                    }
+                });
+                (
+                    s.slot,
+                    s.pin.as_ref().map(|p| p.id()).unwrap_or(0),
+                    s.offset,
+                    s.len,
+                    kind,
+                )
+            })
+            .collect();
         tracing::info!(
+            ?layout,
             list = list.id(),
             epoch = list.indirect_epoch(),
             read_only,
