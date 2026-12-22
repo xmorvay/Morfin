@@ -63,8 +63,11 @@ For a sharper picture, select **DLSS** in **Graphics** and change **Quality mode
 | Quality | 1280 × 720 | 1920 × 1080 |
 | Ultra Quality | 1472 × 832 | 1920 × 1080 |
 | Native (DLAA) | 1920 × 1080 | 1920 × 1080 |
+| Quality | 1712 × 960 | 2560 × 1440 |
 
 Native mode is experimental on Series S. Compare the same stretch of road with frame generation off. Check thin branches and roof tiles, then watch frame times as you turn the camera.
+
+The [DLSS Quality profile](config/dlss-quality.ini) raises the texture distance settings for buildings and distant models by 50% over the Series S defaults. It keeps the standard geometry draw distance and turns off motion blur, depth of field and heat haze. Copy the entries you want into `%LOCALAPPDATA%\Morfin\Windows\data\7952987A\settings.ini` while the game is closed. Use the launcher setting above to choose the output resolution.
 
 World textures use up to 16× anisotropic filtering and adjust mip selection to the render resolution. Set `LARP_ANISO_16=0` and `LARP_MIP_BIAS=0` to compare against the game's own filtering.
 

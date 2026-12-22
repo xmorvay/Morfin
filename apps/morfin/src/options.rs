@@ -316,6 +316,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn bundled_quality_profile_uses_supported_ini_values() {
+        let doc = file::File::parse(include_str!("../../../config/dlss-quality.ini"));
+        assert!(doc.strays().next().is_none());
+        let mut keys = std::collections::HashSet::new();
+        for entry in doc.entries() {
+            let key = entry.key;
+            assert!(keys.insert(key), "Duplicate setting {key}");
+            let def = definitions()
+                .find(|d| d.key == key)
+                .unwrap_or_else(|| panic!("{key}"));
+            assert!(!def.at_launch(), "{key} must be set by the launcher");
+            assert!(
+                def.is_default_value(entry.value)
+                    || def.choices.iter().any(|c| c.text == entry.value),
+                "{key} = {}",
+                entry.value
+            );
+        }
+        assert!(keys.contains("tex_lod_scale_buildings"));
+        assert!(keys.contains("upscaler_mode"));
+    }
+
+    #[test]
     fn every_graphics_and_display_choice_round_trips() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let path = dir.path().join("settings.ini");

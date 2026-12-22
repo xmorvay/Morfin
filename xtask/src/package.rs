@@ -6,6 +6,7 @@ const DATA: &[&str] = &[
     "LICENSE",
     "config/KEYBINDS.txt",
     "config/config.example.toml",
+    "config/dlss-quality.ini",
     "config/key-binds.trq.txt",
     "config/bindings-trq.ini",
     "x64/game/text/tr/01_ui_prompts.tsv",
