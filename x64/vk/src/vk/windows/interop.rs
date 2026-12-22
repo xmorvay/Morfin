@@ -172,6 +172,7 @@ pub struct NativeImage {
     pub(super) desc: Surface,
     levels: u32,
     pub(super) layers: u32,
+    pub(super) one_d: bool,
     pub(super) format_info: Format,
 }
 
@@ -184,6 +185,13 @@ fn range(levels: u32, layers: u32) -> VkImageSubresourceRange {
         layerCount: layers,
     }
 }
+// The title uses multi-mip BC7 arrays for world materials. At most
+// 512 x 512 x 64 BC7 texels plus mips (~22 MiB), never a full-size
+// render target. The replay also checks the actual adapter allocation.
+pub fn shared_array_supported(width: u32, height: u32, format: u32) -> bool {
+    let max = if matches!(format, 98 | 99) { 512 } else { 256 };
+    (1..=max).contains(&width) && (1..=max).contains(&height)
+}
 impl NativeImage {
     fn new(
         ctx: &'static VkContext,
@@ -192,7 +200,7 @@ impl NativeImage {
         output: bool,
         render: bool,
     ) -> Result<Self> {
-        Self::with_levels(ctx, device, desc, output, render, 1, 1)
+        Self::with_levels(ctx, device, desc, output, render, 1, 1, false)
     }
     fn with_levels(
         ctx: &'static VkContext,
@@ -202,10 +210,17 @@ impl NativeImage {
         render: bool,
         levels: u32,
         layers: u32,
+        one_d: bool,
     ) -> Result<Self> {
+        if one_d && (layers != 1 || desc.height != 1 || output || render) {
+            return Err("invalid 1D material shape".into());
+        }
         if levels == 0
             || !(1..=64).contains(&layers)
-            || (layers > 1 && (output || render || desc.width > 256 || desc.height > 256))
+            || (layers > 1
+                && (output
+                    || render
+                    || !shared_array_supported(desc.width, desc.height, desc.dxgi_format)))
             || levels > 32 - desc.width.max(desc.height).leading_zeros()
             || (levels != 1 && (output || render))
         {
@@ -230,7 +245,11 @@ impl NativeImage {
                     },
                     D3D12_HEAP_FLAG_SHARED,
                     &D3D12_RESOURCE_DESC {
-                        Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+                        Dimension: if one_d {
+                            D3D12_RESOURCE_DIMENSION_TEXTURE1D
+                        } else {
+                            D3D12_RESOURCE_DIMENSION_TEXTURE2D
+                        },
                         Width: u64::from(desc.width),
                         Height: desc.height,
                         DepthOrArraySize: layers as u16,
@@ -261,6 +280,7 @@ impl NativeImage {
                 desc,
                 levels,
                 layers,
+                one_d,
                 format_info: Format {
                     vk_format: format,
                     is_srgb: matches!(desc.dxgi_format, 29 | 72 | 75 | 78 | 91 | 99),
@@ -279,7 +299,11 @@ impl NativeImage {
             let info = VkImageCreateInfo {
                 sType: VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
                 pNext: (&raw const external).cast(),
-                imageType: VK_IMAGE_TYPE_2D,
+                imageType: if one_d {
+                    VK_IMAGE_TYPE_1D
+                } else {
+                    VK_IMAGE_TYPE_2D
+                },
                 format,
                 extent: VkExtent3D {
                     width: desc.width,
@@ -363,7 +387,9 @@ impl NativeImage {
             let view = VkImageViewCreateInfo {
                 sType: VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
                 image: this.image,
-                viewType: if layers > 1 {
+                viewType: if one_d {
+                    VK_IMAGE_VIEW_TYPE_1D
+                } else if layers > 1 {
                     VK_IMAGE_VIEW_TYPE_2D_ARRAY
                 } else {
                     VK_IMAGE_VIEW_TYPE_2D
@@ -430,7 +456,25 @@ impl SceneTexture {
         layers: u32,
     ) -> Result<Self> {
         let ctx = context(device)?;
-        let image = NativeImage::with_levels(ctx, device, shape, false, render, levels, layers)?;
+        let image =
+            NativeImage::with_levels(ctx, device, shape, false, render, levels, layers, false)?;
+        Self::release_to_host(image)
+    }
+    pub fn sampled_1d(device: &ID3D12Device, shape: Surface, levels: u32) -> Result<Self> {
+        let image = NativeImage::with_levels(
+            context(device)?,
+            device,
+            shape,
+            false,
+            false,
+            levels,
+            1,
+            true,
+        )?;
+        Self::release_to_host(image)
+    }
+    fn release_to_host(image: NativeImage) -> Result<Self> {
+        let ctx = image.ctx;
         ctx.submit_one_shot(ctx.queue, |cmd| {
             Presenter::transfer_for(ctx, cmd, std::iter::once(&image), false, true);
             Ok(())
