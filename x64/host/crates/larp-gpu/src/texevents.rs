@@ -5247,12 +5247,13 @@ pub(crate) fn take() -> Option<Drained> {
 
 /// The host state of the registry's textures after a drain.
 pub(crate) fn shader_read() -> D3D12_RESOURCE_STATES {
-    // Diagnostic replay only. Preserve the combined read state through every
+    // Frame preview and diagnostic replay need a stable, combined read state on every
     // drain so replay never transitions a streamed texture out from under
     // other readers. Both the initial state and re-uploads use this helper.
     static CAPTURE: OnceLock<bool> = OnceLock::new();
     if *CAPTURE.get_or_init(|| {
-        std::env::var("MORFIN_NATIVE_COMPARE").as_deref() == Ok("1")
+        std::env::var("MORFIN_VK_WORLD").as_deref() == Ok("frame")
+            || std::env::var("MORFIN_NATIVE_COMPARE").as_deref() == Ok("1")
             && std::env::var("MORFIN_VK_COMPOSE").as_deref() == Ok("1")
             && matches!(std::env::var("MORFIN_MESH_COLOR").as_deref(), Ok("1" | "only" | "textures"))
     }) {

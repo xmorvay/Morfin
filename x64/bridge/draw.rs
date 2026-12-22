@@ -2,6 +2,8 @@
 //! compares independent Vulkan output after the original host list retires.
 #[path = "fidelity.rs"]
 mod fidelity;
+#[path = "frame.rs"]
+pub(crate) mod frame;
 #[path = "handoff.rs"]
 pub(crate) mod handoff;
 use super::{HostList, Root, State, This, View};
@@ -65,6 +67,9 @@ impl Drop for Retire {
     }
 }
 pub(crate) fn submitted(list: &HostList) {
+    if frame::requested() {
+        return frame::submitted(list);
+    }
     if !enabled() {
         return;
     }
@@ -210,7 +215,7 @@ fn mip_policy(key: &str) -> MipPolicy {
         "7e53b81b2925746d5a5ce9acb60e59e1" => MipPolicy::Title,
         _ => return MipPolicy::Host,
     };
-    if std::env::var("MORFIN_VK_WORLD").as_deref() == Ok("native")
+    if (frame::requested() || std::env::var("MORFIN_VK_WORLD").as_deref() == Ok("native"))
         && std::env::var_os(crate::mip_bias::SWITCH).is_none()
         && std::env::var_os("LARP_SECONDARY_MIP_BIAS").is_none()
     {
@@ -235,6 +240,10 @@ fn attempt_limit(limit: u8, paired: bool, rejected: u8) -> u8 {
     }
 }
 pub(super) fn before_draw(s: &mut State, list: &HostList, call: Call) -> Option<Box<Probe>> {
+    if frame::requested() {
+        frame::observe(s, list, call);
+        return None;
+    }
     static TRACE: OnceLock<bool> = OnceLock::new();
     let trace = *TRACE.get_or_init(|| std::env::var("MORFIN_DRAW_TRACE").as_deref() == Ok("1"));
     if !trace && (!enabled() || !matches!(call, Call::Vertices(_, 1, _, 0) | Call::Mesh(_))) {
@@ -1079,6 +1088,9 @@ fn snapshot(
         if charge == 0 || charge > *budget {
             return None;
         }
+        if frame::requested() && !frame::reserve(charge) {
+            return None;
+        }
         *budget -= charge;
     }
     let material = if volume {
@@ -1504,7 +1516,14 @@ fn prepare_mesh(
     static TOTAL: AtomicUsize = AtomicUsize::new(0);
     static LARGE: AtomicUsize = AtomicUsize::new(0);
     static COLOR: OnceLock<String> = OnceLock::new();
-    let mode = COLOR.get_or_init(|| std::env::var("MORFIN_MESH_COLOR").unwrap_or_default());
+    let frame = frame::requested();
+    let mode = if frame {
+        "only"
+    } else {
+        COLOR
+            .get_or_init(|| std::env::var("MORFIN_MESH_COLOR").unwrap_or_default())
+            .as_str()
+    };
     let color = !s.targets.is_empty();
     // When requested, log only the last completed validation step for a
     // rejected draw, never the descriptor addresses or the actual contents.
@@ -1541,15 +1560,14 @@ fn prepare_mesh(
     if n == 0
         || n > 65535
         || (color
-            && (!matches!(s.targets.len(), 2 | 6)
-                || !matches!(mode.as_str(), "1" | "only" | "textures")))
-        || (!color && matches!(mode.as_str(), "only" | "textures"))
+            && (!matches!(s.targets.len(), 2 | 6) || !matches!(mode, "1" | "only" | "textures")))
+        || (!color && matches!(mode, "only" | "textures"))
         || s.depth == 0
         || s.depth_state != super::DEPTH_WRITE
     {
         return None;
     }
-    if TOTAL.load(Relaxed) >= 32 {
+    if !frame && TOTAL.load(Relaxed) >= 32 {
         audit.phase = "session sample limit";
         return None;
     }
@@ -1628,21 +1646,24 @@ fn prepare_mesh(
         return None;
     }
     packet.heaps.feedback = color
-        && live_materials().is_some()
         && plan.resource_word.is_some()
-        && std::env::var("MORFIN_HEAP_FEEDBACK").as_deref() == Ok("1");
+        && (frame
+            || (live_materials().is_some()
+                && std::env::var("MORFIN_HEAP_FEEDBACK").as_deref() == Ok("1")));
     let mut total = 0;
     let mut sources = Vec::new();
     let mut resident = Vec::new();
     let mut images = Vec::new();
     let mut indirect = Vec::new();
     static VRAM: OnceLock<bool> = OnceLock::new();
-    let large = *VRAM.get_or_init(|| std::env::var("MORFIN_MESH_VRAM").as_deref() == Ok("1"));
+    let large =
+        frame || *VRAM.get_or_init(|| std::env::var("MORFIN_MESH_VRAM").as_deref() == Ok("1"));
     let mut total_gpu = 0u64;
-    let isolated = color
-        && !handoff::active()
-        && live_materials().is_some()
-        && std::env::var("MORFIN_MESH_WIDE_PROBE").as_deref() == Ok("1");
+    let isolated = frame
+        || color
+            && !handoff::active()
+            && live_materials().is_some()
+            && std::env::var("MORFIN_MESH_WIDE_PROBE").as_deref() == Ok("1");
     let geometry_budget = if isolated {
         morfin_vk::vk::interop::MeshBuffer::PROBE_BYTES
     } else {
@@ -1871,7 +1892,7 @@ fn prepare_mesh(
         }
     }
     let mut reservation = Reservation(None);
-    if color {
+    if color && !frame {
         audit.phase = "sample budget";
         static PAIR: AtomicUsize = AtomicUsize::new(0);
         static GBUFFER: AtomicUsize = AtomicUsize::new(0);
@@ -1909,7 +1930,7 @@ fn prepare_mesh(
         {
             return None;
         }
-    } else if desc.Width * u64::from(desc.Height) > 262144 {
+    } else if !frame && desc.Width * u64::from(desc.Height) > 262144 {
         // Bound transient memory even if several command lists retire together.
         static WIDE: AtomicUsize = AtomicUsize::new(0);
         if total_gpu > 64 * 1024 * 1024 {
@@ -1920,7 +1941,7 @@ fn prepare_mesh(
             return None;
         }
     }
-    if TOTAL.fetch_add(1, Relaxed) >= 32 {
+    if !frame && TOTAL.fetch_add(1, Relaxed) >= 32 {
         return None;
     }
     if color && image_count != 0 && plan.uses_samplers() {
@@ -2074,10 +2095,23 @@ fn prepare_mesh(
             .material_needs_defaults()
             .map_err(|error| tracing::info!(key=k,%error,"Morfin: material unavailable"))
             .ok()?;
-        if following && incomplete {
+        if (frame || following) && incomplete {
             // Leave the original command on the host. The first draw can
             // still learn its own accesses without losing a valid prefix.
             audit.phase = "batch material discovery";
+            return None;
+        }
+    }
+    if frame {
+        // Only live geometry incurs this charge. Missing descriptors must not
+        // consume the budget of a buffer whose copy never gets recorded.
+        let bytes = resident
+            .iter()
+            .chain(&sources)
+            .try_fold(4u64 * 1024 * 1024, |sum, s| {
+                sum.checked_add(s.len.checked_next_multiple_of(256)?)
+            })?;
+        if !frame::reserve(bytes) {
             return None;
         }
     }
@@ -2131,7 +2165,7 @@ fn prepare_mesh(
             .ok()?;
         packet.mesh_depth.as_mut()?.planes = Some(gpu);
     }
-    let reads = if following || mode == Some(false) {
+    let reads = if frame || following || mode == Some(false) {
         Vec::new()
     } else {
         read_planes(list, &tx, &colors)?
