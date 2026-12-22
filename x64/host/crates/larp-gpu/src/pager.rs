@@ -2175,7 +2175,12 @@ pub(crate) fn elastic_tick(card: u64, room: u64, target: u64, refused: u64) -> O
         ELASTIC_CALM_FRAMES.fetch_add(1, Relaxed) + 1
     };
     let most = ELASTIC_MOST.load(Relaxed);
-    let extra = stream_extra();
+    static TRIAL: OnceLock<bool> = OnceLock::new();
+    let extra = if *TRIAL.get_or_init(|| std::env::var("MORFIN_PICTURE_TEST").as_deref() == Ok("1")) {
+        if crate::queue::picture_trial_phase() == Some(1) { stream_extra() } else { 0 }
+    } else {
+        stream_extra()
+    };
     let floor = trial_floor(base, most, card, target, extra);
     let next = |used, budget: u64| {
         if budget < floor {

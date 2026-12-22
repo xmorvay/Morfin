@@ -1164,6 +1164,20 @@ pub fn on_present(hook: fn()) {
     let _ = ON_PRESENT.set(hook);
 }
 
+/// Opt-in comparison in a disposable save profile. All phase numbers
+/// refer to the same game presents used by LARP_CAPTURE_FRAMES.
+pub fn picture_trial_phase() -> Option<u64> {
+    static TRIAL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if !*TRIAL.get_or_init(|| {
+        std::env::var("MORFIN_PICTURE_TEST").as_deref() == Ok("1")
+            && std::env::var("MORFIN_FRAME_TIMES").as_deref() == Ok("1")
+            && std::env::var_os("LARP_DATA_DIR").is_some()
+    }) {
+        return None;
+    }
+    presented().checked_sub(6400).map(|f| (f / 1000).min(7))
+}
+
 /// Frames presented so far ([`FRAMES`]).
 pub(crate) fn presented() -> u64 {
     FRAMES.load(Ordering::Relaxed)

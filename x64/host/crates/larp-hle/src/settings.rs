@@ -1272,6 +1272,65 @@ pub unsafe fn updating(manager: usize) {
     unsafe { count::entered(manager) };
 }
 
+// Series X choices from x64/loader/src/graphics_settings.rs. Use only
+// fields supported by the normal live settings path. Reset-only settings
+// (local shadows, volumetric lighting) must be compared at launch.
+const PICTURE_TRIAL: &[(u64, &str, &str)] = &[
+    (3, "tree_quality", "medium"),
+    (3, "terrain_quality", "medium"),
+    (3, "imposter_quality", "medium"),
+    (3, "grass_lod", "1"),
+    (4, "texture_quality", "high"),
+    (4, "texture_streaming_quality", "medium"),
+    (4, "vehicle_max_texture_quality", "ultra"),
+    (5, "shadow_alpha_shadow_quality", "medium"),
+    (5, "shadow_alpha_tinted_shadows", "on"),
+    (5, "shadow_grass_shadows", "medium"),
+    (6, "particle_lighting_quality", "high"),
+    (6, "timecycle_quality", "medium"),
+];
+
+fn queue_picture_trial() {
+    use std::sync::atomic::AtomicU64;
+    static LAST: AtomicU64 = AtomicU64::new(u64::MAX);
+    let Some(phase) = larp_gpu::queue::picture_trial_phase() else { return };
+    if LAST.load(Ordering::Relaxed) == phase || QUEUED.load(Ordering::Acquire) {
+        return;
+    }
+    let mut guard = state();
+    let Some(s) = guard.as_mut().filter(|s| s.applied && s.live && s.manager.is_some()) else { return };
+    if QUEUED.load(Ordering::Acquire) || LAST.swap(phase, Ordering::Relaxed) == phase {
+        return;
+    }
+    let mut changed = 0;
+    for &(group, key, value) in PICTURE_TRIAL {
+        let Some(o) = s.opts.iter_mut().find(|o| o.def.key == key) else { continue };
+        if o.env.is_some() || o.title.is_none() || !o.def.target.in_block() || !matches!(o.def.when, When::Now) {
+            continue;
+        }
+        let Some(pick) = parse(o.def, value) else { continue };
+        let wanted = if group == phase { pick } else { o.wanted };
+        if wanted != o.running {
+            o.queued = Some(wanted);
+            changed += 1;
+        }
+    }
+    // No edits to the file, to wanted, or to the user's saved profile.
+    tracing::info!(target: "morfin::benchmark", phase, changed, "picture trial");
+    if changed != 0 {
+        QUEUED.store(true, Ordering::Release);
+    }
+}
+
+#[test]
+fn picture_trial_only_uses_live_fields_with_valid_choices() {
+    for &(_, key, value) in PICTURE_TRIAL {
+        let def = definitions().find(|def| def.key == key).unwrap();
+        assert!(matches!(def.when, When::Now) && def.target.in_block(), "{key}");
+        assert!(parse(def, value).flatten().is_some(), "{key} = {value}");
+    }
+}
+
 /// At the entry of `frame_settings_mgr_needs_update(manager)`: a change
 /// waiting to take effect in this run goes to the manager's set in a copy
 /// of its current block, unless the manager holds a pending or a
@@ -1292,6 +1351,7 @@ pub unsafe fn updating(manager: usize) {
 /// `manager` must be the title's settings manager, at the entry of its
 /// update's condition.
 pub unsafe fn asking(manager: usize) {
+    queue_picture_trial();
     #[cfg(feature = "diagnostics")]
     count::asked();
     if HDR_STEP.load(Ordering::Acquire) != STEP_DONE {
