@@ -1,7 +1,8 @@
 <h1 align="center">
-  <img src="ast/morfin.png" width="120" alt="">
-  <br>
-  Morfin
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="ast/banner-dark.svg">
+    <img src="ast/banner.svg" width="100%" alt="Morfin">
+  </picture>
 </h1>
 
 <p align="center"><em>x64 recompilation</em> &nbsp; ~ &nbsp; vulkan and directX</p>
