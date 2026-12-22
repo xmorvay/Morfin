@@ -1,5 +1,7 @@
 //! Only observe successfully prepared direct commands. A bounded opt-in test
 //! compares independent Vulkan output after the original host list retires.
+#[path = "fidelity.rs"]
+mod fidelity;
 use super::{HostList, Root, State, This, View};
 use crate::{barriers, host::host, pipeline::morfin_world, resource};
 use morfin_vk::vk::{
@@ -592,6 +594,15 @@ pub(crate) fn present(stage: &mut Presenter) {
                             if let Some(view) = history.get_mut(&key) {
                                 view.visible = view.visible.saturating_add(1);
                             }
+                        }
+                        if targets == 6 && color_probe()
+                            && let Some(m) = fidelity::measure(&input, &reference, &out.pixels, plane)
+                        {
+                            tracing::info!(frame,key,shared=m.shared,mask_delta=m.mask_delta,invalid=m.invalid,
+                                depth_ppb=(m.depth_peak*1e9).round() as u64,
+                                normals=m.normals,normal_sum_mdeg=(m.normal_sum*1e3).round() as u64,
+                                normal_peak_mdeg=(m.normal_peak*1e3).round() as u64,
+                                within_two=m.within_two,signed_rgb=?m.signed_rgb,"Morfin: pixel fidelity");
                         }
                         for (variant, sample) in &out.trials {
                             let channel = &sample.color_channels[0];
