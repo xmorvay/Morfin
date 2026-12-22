@@ -1,10 +1,10 @@
-<h1 align="center">
+<p align="center">
   <img src="ast/morfin.png" width="120" alt="">
-  <br>
-  Morfin
-</h1>
+</p>
 
-<p align="center"><em>x64 Recompilation</em> &nbsp; ~ &nbsp; Vulkan and D3D12</p>
+<h1 align="center">
+  <img src="ast/title.svg" width="480" alt="Morfin, x64 recompilation, vulkan and directX">
+</h1>
 
 <p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.9.0/Morfin-0.9.0-win-x64-r6.zip">Download</a> &nbsp; &middot; &nbsp; <a href="#usage">Usage</a> &nbsp; &middot; &nbsp; <a href="#shaders">Shaders</a> &nbsp; &middot; &nbsp; <a href="#build">Build</a> &nbsp; &middot; &nbsp; <a href="docs/GUIDE.md">Guide</a></p>
 
@@ -19,8 +19,8 @@ Bring your own copy of game build `1.0.2.1`
 ## Usage
 
 ```powershell
-.\Morfin.exe "D:\Games\Game"    # skip the launcher
-.\Morfin.exe --dx12             # default
+.\Morfin.exe "D:\Games\Game"
+.\Morfin.exe --dx12
 .\Morfin.exe --vulkan
 ```
 
@@ -97,6 +97,6 @@ cargo xtask runtimes
 
 ## Experimental
 
-> Vulkan is still in the oven so DX12 stays the default
+> Vulkan is still in the oven so DirectX 12 stays the default
 
 [License](LICENSE) &nbsp; &middot; &nbsp; [Third party notices](THIRD-PARTY.md) &nbsp; &middot; &nbsp; [Key bindings](config/KEYBINDS.txt)
