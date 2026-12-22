@@ -54,7 +54,7 @@ Morfin uses the Series S profile by default. To try the Series X settings for te
 console_profile = "series-x"
 ```
 
-Morfin starts Series X at 1920 × 1080 unless you set `LARP_RESOLUTION`. Keep the output resolution and DLSS mode the same when comparing profiles. Series X can use more memory and GPU time.
+Series X defaults to 1920 × 1080. To run either profile at 1440p, add `resolution = "2560x1440"` under `[display]` in `config.toml` and restart Morfin. Use `"1920x1080"` for 1080p. The launcher reads this setting before the game creates its display buffers. `LARP_RESOLUTION` takes precedence. Keep resolution and DLSS mode fixed when comparing profiles.
 
 For a sharper picture, select **DLSS** in **Graphics** and change **Quality mode**. At 1080p, each step gives the renderer more pixels to work with.
 

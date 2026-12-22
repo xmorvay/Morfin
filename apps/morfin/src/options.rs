@@ -21,6 +21,12 @@ fn definitions() -> impl Iterator<Item = &'static catalog::Setting> {
     catalog::SETTINGS.iter()
 }
 
+pub(crate) fn valid_output_size(size: &str) -> bool {
+    definitions()
+        .find(|def| def.key == "resolution")
+        .is_some_and(|def| def.choices.iter().any(|choice| choice.text == size))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
     General,

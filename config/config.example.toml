@@ -2,6 +2,7 @@
 # Direct3D 12 is the default. Use --vulkan to try the experimental renderer.
 
 [display]
+# resolution = "2560x1440" # DirectX 12 output. Omit to use the profile default.
 console_profile = "series-s" # D3D12 only. Use "series-x" for higher detail at 1080p.
 tree_lod_distance = 1     # 1 to 10. Higher values keep distant trees in 3D longer.
 texture_detail = "full"   # full, half or quarter

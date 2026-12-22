@@ -46,6 +46,23 @@ fn console_profile(requested: Option<&str>, d3d12: bool) -> &'static str {
     }
 }
 
+// Output buffers are allocated before the in-game INI can resize them.
+// Keep explicit overrides scoped to the DirectX path.
+fn output_size<'a>(
+    requested: Option<&'a str>,
+    console: &str,
+    d3d12: bool,
+) -> Result<Option<&'a str>> {
+    if !d3d12 {
+        return Ok(None);
+    }
+    match requested {
+        None | Some("default") => Ok((console == "series-x").then_some("1920x1080")),
+        Some(size) if crate::options::valid_output_size(size) => Ok(Some(size)),
+        Some(size) => anyhow::bail!("Unsupported display.resolution '{size}' in config.toml"),
+    }
+}
+
 fn run_inner(
     folder: &Path,
     play: bool,
@@ -66,13 +83,13 @@ fn run_inner(
     let local = PathBuf::from(env::var_os("LOCALAPPDATA").context("LOCALAPPDATA")?)
         .join("Morfin")
         .join("Windows");
-    let console = console_profile(
-        profile.value("display.console_profile"),
-        !compose && world.is_none() && frame.is_none(),
-    );
+    let d3d12 = !compose && world.is_none() && frame.is_none();
+    let console = console_profile(profile.value("display.console_profile"), d3d12);
     let mut cmd = Command::new(host);
-    if console == "series-x" {
-        default(&mut cmd, "LARP_RESOLUTION", "1920x1080");
+    if env::var_os("LARP_RESOLUTION").is_none() {
+        if let Some(size) = output_size(profile.value("display.resolution"), console, d3d12)? {
+            cmd.env("LARP_RESOLUTION", size);
+        }
     }
     cmd.current_dir(bin)
         .arg("run")
@@ -177,6 +194,23 @@ mod tests {
         for raw in [None, Some("series-s"), Some("invalid")] {
             assert_eq!(console_profile(raw, true), "series-s");
         }
+    }
+
+    #[test]
+    fn output_is_independent_of_the_console_preset() -> Result<()> {
+        for console in ["series-s", "series-x"] {
+            for size in ["1920x1080", "2560x1440", "3840x2160"] {
+                assert_eq!(output_size(Some(size), console, true)?, Some(size));
+                assert_eq!(output_size(Some(size), console, false)?, None);
+            }
+            assert!(output_size(Some("2560x0"), console, true).is_err());
+        }
+        assert_eq!(output_size(None, "series-s", true)?, None);
+        assert_eq!(
+            output_size(Some("default"), "series-x", true)?,
+            Some("1920x1080")
+        );
+        Ok(())
     }
 
     #[test]
