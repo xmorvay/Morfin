@@ -1665,8 +1665,18 @@ impl HostPipeline {
                     ShaderVisibility: visibility,
                 });
             }
-            places.extend(super::samplers::places(&host.device, &t.static_samplers));
-            for (n, s) in t.static_samplers.iter().enumerate() {
+            let original = &t.static_samplers[..];
+            let promoted;
+            let stage_samplers = if super::samplers::aniso16_enabled()
+                && original.iter().any(|s| s.filter == D3D12_FILTER_ANISOTROPIC.0 as u32)
+            {
+                promoted = original.iter().map(|&s| super::samplers::promoted(s, true)).collect::<Vec<_>>();
+                &promoted[..]
+            } else {
+                original
+            };
+            places.extend(super::samplers::places(&host.device, stage_samplers));
+            for (n, s) in stage_samplers.iter().enumerate() {
                 samplers.push(D3D12_STATIC_SAMPLER_DESC {
                     Filter: D3D12_FILTER(s.filter as i32),
                     AddressU: D3D12_TEXTURE_ADDRESS_MODE(s.address[0] as i32),

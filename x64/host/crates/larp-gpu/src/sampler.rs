@@ -26,14 +26,16 @@ struct Fields {
     border: [f32; 4],
 }
 
+// Dynamic filtering and one-tap handling from Larp More Better 82a3657.
 impl Fields {
     fn host(&self) -> D3D12_SAMPLER_DESC {
+        self.host_with_aniso16(crate::pipeline::samplers::aniso16_enabled())
+    }
+
+    fn host_with_aniso16(&self, aniso16: bool) -> D3D12_SAMPLER_DESC {
         let linear = |f: u32| u32::from(f == 1 || f == 3);
-        let aniso = self.mag >= 2 || self.min >= 2;
-        // The console compares when the instruction says so, with the
-        // sampler's function; the host needs a comparison sampler for that.
-        // A sampler given a real test (less ... greater-or-equal) is one;
-        // never, always and none are plain samplers.
+        let point_1x = self.mag == 2 && self.min == 2 && self.anisotropy == 1;
+        let aniso = !point_1x && (self.mag >= 2 || self.min >= 2);
         const LESS: u32 = 2;
         const GREATER_EQUAL: u32 = 7;
         let compares = (LESS..=GREATER_EQUAL).contains(&self.compare);
@@ -52,12 +54,13 @@ impl Fields {
             AddressU: D3D12_TEXTURE_ADDRESS_MODE(self.address[0] as i32),
             AddressV: D3D12_TEXTURE_ADDRESS_MODE(self.address[1] as i32),
             AddressW: D3D12_TEXTURE_ADDRESS_MODE(self.address[2] as i32),
-            // Tequila 94e3ef8: leave LARP_MIP_BIAS to the shared host policy.
             MipLODBias: self.bias,
-            MaxAnisotropy: if aniso {
-                self.anisotropy.clamp(1, 16)
-            } else {
+            MaxAnisotropy: if !aniso {
                 1
+            } else if aniso16 && reduction == 0 {
+                16
+            } else {
+                self.anisotropy.clamp(1, 16)
             },
             ComparisonFunc: D3D12_COMPARISON_FUNC(self.compare.max(1) as i32),
             BorderColor: self.border,
@@ -161,5 +164,88 @@ mod tests {
                 assert_eq!(console(&words).MipLODBias.to_bits(), words[11]);
             }
         }
+    }
+
+    #[test]
+    fn aniso16_promotes_anisotropic_samplers_by_default_and_not_when_opted_out() {
+        assert!(crate::pipeline::samplers::parse_aniso16(None));
+        for off in ["0", "off", "false", "no", "", "  ", "garbage"] {
+            assert!(!crate::pipeline::samplers::parse_aniso16(Some(off)), "{off:?}");
+        }
+        for on in ["1", "on", "true", "yes", " ON ", "True"] {
+            assert!(crate::pipeline::samplers::parse_aniso16(Some(on)), "{on:?}");
+        }
+
+        let aniso4 = super::Fields {
+            mag: 3,
+            min: 3,
+            mip: 2,
+            mode: 0,
+            address: [1, 1, 1],
+            anisotropy: 4,
+            compare: 1,
+            min_lod: 0.0,
+            max_lod: 12.0,
+            bias: 0.0,
+            border: [0.0; 4],
+        };
+        assert_eq!(aniso4.host_with_aniso16(false).MaxAnisotropy, 4);
+        assert_eq!(aniso4.host_with_aniso16(true).MaxAnisotropy, 16);
+
+        let linear = super::Fields { mag: 1, min: 1, anisotropy: 4, ..aniso4 };
+        assert_eq!(linear.host_with_aniso16(true).MaxAnisotropy, 1);
+    }
+
+    fn plain_aniso(anisotropy: u32) -> super::Fields {
+        super::Fields {
+            mag: 3,
+            min: 3,
+            mip: 2,
+            mode: 0,
+            address: [1, 1, 1],
+            anisotropy,
+            compare: 1,
+            min_lod: 0.0,
+            max_lod: 12.0,
+            bias: 0.0,
+            border: [0.0; 4],
+        }
+    }
+
+    #[test]
+    fn one_tap_anisotropic_point_samplers_stay_point_samplers_with_aniso16() {
+        for aniso16 in [false, true] {
+            for mip in [0, 1, 2] {
+                let point = super::Fields { mag: 2, min: 2, mip, ..plain_aniso(1) };
+                let desc = point.host_with_aniso16(aniso16);
+                assert_eq!(desc.MaxAnisotropy, 1, "aniso16={aniso16} mip={mip}");
+                assert_eq!(desc.Filter.0 & 0x7f, i32::from(mip == 2), "aniso16={aniso16} mip={mip}");
+            }
+        }
+    }
+
+    #[test]
+    fn anisotropic_point_samplers_above_one_tap_are_still_anisotropic() {
+        let point = super::Fields { mag: 2, min: 2, ..plain_aniso(4) };
+        assert_eq!(point.host_with_aniso16(false).Filter.0 & 0x7f, 0x55);
+        assert_eq!(point.host_with_aniso16(false).MaxAnisotropy, 4);
+        assert_eq!(point.host_with_aniso16(true).MaxAnisotropy, 16);
+        let mixed = super::Fields { mag: 2, min: 1, ..plain_aniso(1) };
+        assert_eq!(mixed.host_with_aniso16(true).MaxAnisotropy, 16);
+    }
+
+    #[test]
+    fn comparison_and_reduction_samplers_keep_the_titles_ratio_with_aniso16() {
+        let compare = super::Fields { compare: 4, ..plain_aniso(4) };
+        let desc = compare.host_with_aniso16(true);
+        assert_eq!(desc.Filter.0 >> 7, 1);
+        assert_eq!(desc.MaxAnisotropy, 4);
+        for mode in [1, 2] {
+            let reduced = super::Fields { mode, ..plain_aniso(8) };
+            let desc = reduced.host_with_aniso16(true);
+            assert_eq!(desc.Filter.0 >> 7, mode as i32 + 1, "mode {mode}");
+            assert_eq!(desc.MaxAnisotropy, 8, "mode {mode}");
+        }
+        assert_eq!(plain_aniso(8).host_with_aniso16(true).MaxAnisotropy, 16);
     }
 }
