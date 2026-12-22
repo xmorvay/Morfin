@@ -56,6 +56,16 @@ console_profile = "series-x"
 
 Morfin starts Series X at 1920 × 1080 unless you set `LARP_RESOLUTION`. Keep the output resolution and DLSS mode the same when comparing profiles. Series X can use more memory and GPU time.
 
+For a sharper picture, select **DLSS** in **Graphics** and change **Quality mode**. At 1080p, each step gives the renderer more pixels to work with.
+
+| Quality mode | Render resolution | Output |
+| --- | ---: | ---: |
+| Quality | 1280 × 720 | 1920 × 1080 |
+| Ultra Quality | 1472 × 832 | 1920 × 1080 |
+| Native (DLAA) | 1920 × 1080 | 1920 × 1080 |
+
+Native mode is experimental on Series S. Compare the same stretch of road with frame generation off. Check thin branches and roof tiles, then watch frame times as you turn the camera.
+
 World textures use up to 16× anisotropic filtering and adjust mip selection to the render resolution. Set `LARP_ANISO_16=0` and `LARP_MIP_BIAS=0` to compare against the game's own filtering.
 
 With DLSS frame generation active, F9 shows the output rate above the render rate. The low FPS readings use rendered frames.
