@@ -2,12 +2,13 @@
 //! written to the Morfin installation. Keep linked programs in pipeline order.
 use super::VkContext;
 pub use linkage::InputElement;
+use morfin_shader::HwStage;
 use morfin_shader::spirv::{
     ShaderStage,
     rect_gs::{pixel_reads, rect_list_gs},
 };
 use morfin_shader::{
-    CompiledShader, Container, FourCC, HwStage, NativeProgram, ShaderOptions, linkage, native,
+    CompiledShader, Container, FourCC, NativeProgram, ShaderOptions, linkage, native,
     native_programs, selected_native_part, spirv, translate_gfx10_to_spirv,
 };
 
@@ -92,6 +93,72 @@ pub(super) fn program(container: &Container<'_>, wanted: HwStage) -> Result<Nati
         .into_iter()
         .find(|p| p.stage == wanted)
         .ok_or_else(|| format!("missing {wanted:?} stage"))
+}
+
+#[path = "../../../../gpu/src/d3d12x/native/stage_ids.rs"]
+mod stage_ids;
+
+/// Native selectors see the linked pixel instructions, which can depend
+/// on their mesh producer. Neither result implies target compatibility.
+pub fn reference_pair(mesh: &[u8], pixel: &[u8]) -> Result<[Option<&'static str>; 2], String> {
+    let c = Container::parse(mesh).map_err(error)?;
+    let cs = Container::parse(pixel).map_err(error)?;
+    let g = program(&c, HwStage::Ms)?;
+    let ps = program(&cs, HwStage::Ps)?;
+    let code = match linkage::mesh_pixel_link(&c, &g, &cs, &ps).map_err(error)? {
+        Some(link) => link.pixel_code,
+        None => ps.patched_code(),
+    };
+    Ok([
+        stage_label(HwStage::Ms, &g.code),
+        stage_label(HwStage::Ps, &code),
+    ])
+}
+
+fn stage_label(stage: HwStage, code: &[u8]) -> Option<&'static str> {
+    use sha2::{Digest, Sha256};
+    use stage_ids::*;
+    let (id, name) = match (stage, code.len()) {
+        (HwStage::Ms, 5656) => (TRANSFORM_SKIN, "vehicle"),
+        (HwStage::Ms, 6872) => (TRANSFORM_SKIN4, "vehicle_skin4_gfx103"),
+        (HwStage::Ms, 5912) => (TRANSFORM_SKIN_NO_DEFORM, "vehicle_nodeform_gfx103"),
+        (HwStage::Ps, 28_760) => (VEHICLE_LIVERY_OFF_PS, "vehicle_pixel"),
+        (HwStage::Ps, 31_512) => (VEHICLE_LIVERY_OFF_NO_DEFORM_PS, "vehicle_nodeform_pixel"),
+        (HwStage::Ms, 4376) => (
+            DEFERRED_TEXTURED_ALPHA_CLIP_MS,
+            "deferred_textured_alpha_clip_mesh",
+        ),
+        (HwStage::Ps, 4760) => (
+            DEFERRED_TEXTURED_ALPHA_CLIP_PS,
+            "deferred_textured_alpha_clip_pixel",
+        ),
+        (HwStage::Ms, 21_912) => (
+            DEFERRED_TEXTURED_TERRAIN_NORMAL_TINT_MS,
+            "deferred_textured_terrain_normal_tint_mesh",
+        ),
+        (HwStage::Ps, 2072) => (TERRAIN_MATERIAL_PS, "terrain_material"),
+        (HwStage::Ms, 38_616) => (
+            PROP_FOLIAGE_DEFERRED_MS,
+            "prop_foliage_deferred_mesh_gfx103",
+        ),
+        (HwStage::Ps, 8664) if Sha256::digest(code)[..] == FOLIAGE_PS => return Some("foliage"),
+        (HwStage::Ps, 8664) => (ANIMATED_FOLIAGE_PS, "animated_foliage"),
+
+        _ => return None,
+    };
+    (Sha256::digest(code)[..] == id).then_some(name)
+}
+
+#[test]
+fn reference_names_never_match_on_size_alone() {
+    for (kind, n) in [
+        (HwStage::Ms, 5656),
+        (HwStage::Ps, 8664),
+        (HwStage::Ps, 28_760),
+    ] {
+        assert_eq!(stage_label(kind, &vec![0; n]), None);
+        assert!(reference_pair(&[], &[]).is_err());
+    }
 }
 
 /// Report only shader ABI metadata, never title bytes or memory addresses.

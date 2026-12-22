@@ -8,13 +8,13 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+sha2.workspace = true
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp"] }
 morfin-probe.workspace = true
 tracing.workspace = true
 morfin-shader.workspace = true
 
 [target.'cfg(not(windows))'.dependencies]
-sha2.workspace = true
 serde.workspace = true
 smallvec.workspace = true
 zlib-rs.workspace = true

@@ -159,7 +159,8 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
     // Do not mix this with sampling or silently drop an unknown key.
     let requested = std::env::var_os("MORFIN_CHECK_MATERIALS");
     let materials = requested.is_some();
-    let inventory = requested.as_deref() == Some(std::ffi::OsStr::new("inventory"));
+    let all_created = requested.as_deref() == Some(std::ffi::OsStr::new("inventory-created"));
+    let inventory = all_created || requested.as_deref() == Some(std::ffi::OsStr::new("inventory"));
     if inventory && validator.is_some() {
         return Err("inventory reads metadata only, omit the validator".into());
     }
@@ -212,7 +213,7 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
             let base = remaining.remove(&key);
             let quad = remaining.remove(&make::quad_key(&key));
             variants += usize::from(quad);
-            base || quad
+            all_created || base || quad
         })
         .collect();
     if list.is_empty() {
@@ -221,6 +222,9 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
     // Recheck only console-specific topologies after a full link pass.
     let special = std::env::var("MORFIN_CHECK_PRIMITIVES").as_deref() == Ok("1");
     let mut list = list;
+    if all_created {
+        println!("Created pipelines, including unused programs. A match does not imply a draw.");
+    }
     if all_materials {
         // Filter after matching the history (including mask variants), but
         // before sharding. Each base program belongs to exactly one shard.
@@ -293,14 +297,14 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
         // No Vulkan device, pipeline compilation or guest execution. This
         // prefilter makes it cheap to choose the next live comparisons.
         use morfin_vk::vk::world_pipeline::{InputKind, LIVE_SLOTS, mesh_material};
+        use morfin_vk::vk::world::reference_pair;
         let mut counts = BTreeMap::new();
+        let (mut inspected, mut failed, mut recognized) = (0usize, 0usize, 0usize);
         for item in &list {
             let mut inspect = || -> Result<(&'static str, usize, usize, usize), String> {
                 if item.shaders.len() != 2 {
                     return Err("additional stages".into());
                 }
-                let graphics = item.graphics().ok_or("missing graphics state")?;
-                let layout = mesh_layout(&graphics, &fixed_state(&graphics)?, true)?;
                 let mut get = |stage: &str| {
                     let (kind, key) = item
                         .shaders
@@ -312,8 +316,24 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
                         .map(|v| v.resolve(kind))
                         .ok_or("missing shader")
                 };
-                let (inputs, plan) =
-                    mesh_material(&get("mesh")?.container, &get("pixel")?.container)?;
+                let mesh = get("mesh")?;
+                let pixel = get("pixel")?;
+                // Include excluded pairs. A known program can still need an
+                // unsupported render target, resource type or device feature.
+                if let Ok(labels) = reference_pair(&mesh.container, &pixel.container) {
+                    inspected += 1;
+                    recognized += usize::from(labels.iter().any(Option::is_some));
+                    for (kind, name) in ["mesh", "pixel"].into_iter().zip(labels) {
+                        if let Some(name) = name {
+                            println!("Reference {} | {kind} | {name}", item.key());
+                        }
+                    }
+                } else {
+                    failed += 1;
+                }
+                let graphics = item.graphics().ok_or("missing graphics state")?;
+                let layout = mesh_layout(&graphics, &fixed_state(&graphics)?, true)?;
+                let (inputs, plan) = mesh_material(&mesh.container, &pixel.container)?;
                 let textures = inputs
                     .iter()
                     .filter(|i| i.kind == InputKind::Texture)
@@ -342,7 +362,10 @@ pub fn check(dir: PathBuf) -> Result<(), String> {
             }
         }
         println!(
-            "Inventory only | {} pairs | {} unmatched history keys | no shaders linked or drawn",
+            "Reference scan | {inspected} linked pairs | {recognized} recognized | {failed} link failures"
+        );
+        println!(
+            "Inventory only | {} pairs | {} unmatched history keys | no GPU execution",
             list.len(),
             remaining.len()
         );

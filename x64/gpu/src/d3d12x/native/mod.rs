@@ -216,6 +216,7 @@ macro_rules! shaders {
     };
 }
 
+mod stage_ids;
 include!("registry.rs");
 
 pub(super) use temporal_resolve::{fix_low_gi, needs_low_gi_fix};
@@ -368,6 +369,7 @@ pub(super) fn hash() -> Option<blake3::Hash> {
     let mut h = blake3::Hasher::new();
     h.update(include_bytes!("mod.rs"));
     h.update(include_bytes!("registry.rs"));
+    h.update(include_bytes!("stage_ids.rs"));
     for shader in SHADERS {
         h.update(shader.name.as_bytes());
         h.update(&[0]);
