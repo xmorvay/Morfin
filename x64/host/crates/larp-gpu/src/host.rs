@@ -10766,6 +10766,9 @@ impl Host {
         drain: HeapDrain,
     ) {
         crate::heapfeed::send(number, |copies| {
+            if crate::draw::morfin_draw::frame::requested() {
+                crate::draw::morfin_draw::frame::feed::changed(copies);
+            }
             if self.heap_scatter_send(number, copies, prelude.as_deref_mut()) {
                 return;
             }
@@ -14158,6 +14161,10 @@ impl Host {
         copies.reset();
         SUBMIT_COPIES.set(copies);
         let card = self.card_before(&mut submitted, &back, card_copies, flown, tail.as_ref(), prelude_sends.as_mut());
+        if crate::draw::morfin_draw::frame::requested() && crate::draw::morfin_draw::frame::feed::pending() {
+            let snapshot = tail.get_or_insert_with(|| self.open_prelude(queue, &mut Vec::new()));
+            crate::draw::morfin_draw::frame::feed::publish(&self.device, this_submission, snapshot.list());
+        }
         if let Some(tail) = tail {
             tail.close(this_submission, &mut lists);
         }

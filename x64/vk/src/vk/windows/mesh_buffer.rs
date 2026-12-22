@@ -102,6 +102,26 @@ fn member_ranges(
 // above it, addressed relative to the shader's own arena base.
 const PAGE_HEAD: u64 = 48 * 1024 * 1024;
 const ARGUMENTS: u64 = 512 * 1024;
+/// One shader-visible view of a changing heap. Every tile names the
+/// generation of bytes that was current when the producer ran.
+pub struct FrameFeed {
+    pub bytes: u64,
+    pub tiles: std::sync::OnceLock<Vec<FrameTile>>,
+}
+#[derive(Clone)]
+pub struct FrameTile {
+    pub source: std::sync::Arc<MeshBuffer>,
+    pub offset: u64,
+}
+impl FrameFeed {
+    pub const PAGE: u64 = 65536;
+    pub fn new(bytes: u64) -> Self {
+        Self {
+            bytes,
+            tiles: Default::default(),
+        }
+    }
+}
 pub struct FramePage {
     seed: MeshBuffer,
     cursor: u64,
@@ -148,11 +168,32 @@ fn carve(
 }
 impl FramePage {
     pub fn new(device: &ID3D12Device, sources: &[(usize, u64)]) -> Result<(Self, MeshBuffer)> {
+        Self::new_with_feed(device, sources, None)
+    }
+    pub fn new_with_feed(
+        device: &ID3D12Device,
+        sources: &[(usize, u64)],
+        feed: Option<(usize, std::sync::Arc<FrameFeed>)>,
+    ) -> Result<(Self, MeshBuffer)> {
         let (mut ranges, size) = ranges_with_budget(sources, MeshBuffer::PROBE_BYTES)?;
         for r in &mut ranges {
             r.offset += PAGE_HEAD - PREFIX;
         }
         let mut seed = MeshBuffer::geometry(device, (ranges, size + PAGE_HEAD - PREFIX))?;
+        if let Some((slot, stream)) = feed {
+            if stream.bytes == 0 || stream.bytes > LIMIT || stream.bytes % 4 != 0 {
+                return Err("invalid frame heap range".into());
+            }
+            let r = seed
+                .ranges
+                .iter_mut()
+                .find(|r| r.slot == slot && r.len == 256)
+                .ok_or("missing frame heap slot")?;
+            r.offset = seed.storage.size;
+            r.len = stream.bytes as u32;
+            r.alias = true;
+            seed.feed = Some(stream);
+        }
         seed.page = Some(std::sync::Arc::new(std::sync::atomic::AtomicBool::new(
             false,
         )));
@@ -160,6 +201,7 @@ impl FramePage {
             storage: seed.storage.clone(),
             base: 0,
             ranges: seed.ranges.clone(),
+            feed: seed.feed.clone(),
             page: seed.page.clone(),
         };
         Ok((
@@ -177,6 +219,7 @@ impl FramePage {
             storage: self.seed.storage.clone(),
             base,
             ranges,
+            feed: self.seed.feed.clone(),
             page: self.seed.page.clone(),
         })
     }
@@ -206,6 +249,7 @@ fn frame_page_rebases_shared_ranges_without_private_aliases() {
 }
 
 pub struct MeshBuffer {
+    pub(in crate::vk) feed: Option<std::sync::Arc<FrameFeed>>,
     page: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     storage: std::sync::Arc<Allocation>,
     base: u64,
@@ -250,7 +294,7 @@ impl MeshBuffer {
     pub fn isolated_probe(device: &ID3D12Device, sources: &[(usize, u64)]) -> Result<Self> {
         Self::geometry(device, ranges_with_budget(sources, Self::PROBE_BYTES)?)
     }
-    pub(super) fn transfer(device: &ID3D12Device, size: u64) -> Result<Self> {
+    pub fn transfer(device: &ID3D12Device, size: u64) -> Result<Self> {
         Self::allocate(device, Vec::new(), size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT)
     }
     fn geometry(device: &ID3D12Device, (ranges, size): (Vec<Range>, u64)) -> Result<Self> {
@@ -402,6 +446,7 @@ impl MeshBuffer {
                 }
             }
             Ok(Self {
+                feed: None,
                 page: None,
                 storage: std::sync::Arc::new(this),
                 base: 0,
@@ -420,6 +465,7 @@ impl MeshBuffer {
             return None;
         }
         Some(Self {
+            feed: None,
             page: None,
             storage: self.storage.clone(),
             base: member as u64 * WINDOW,
@@ -452,7 +498,7 @@ impl MeshBuffer {
         let root = self
             .ranges
             .iter()
-            .find(|r| r.slot == parent && !r.alias)
+            .find(|r| r.slot == parent && (!r.alias || self.base + r.offset == self.storage.size))
             .ok_or("invalid geometry subview parent")?;
         if delta
             .checked_add(bytes)
@@ -510,6 +556,7 @@ impl MeshBuffer {
         self.ranges
             .iter()
             .map(|s| (self.base + s.offset, u64::from(s.len)))
+            .filter(|&(at, _)| at < self.storage.size)
     }
     pub fn geometry_bytes(&self) -> u64 {
         self.ranges.iter().map(|r| u64::from(r.len)).sum()
@@ -526,7 +573,7 @@ impl MeshBuffer {
         };
         (std::ptr::eq(ctx, self.storage.ctx) && n > 0 && n as u64 <= max && n % 4 == 0).then_some((
             self.storage.address + self.base,
-            self.storage.size - self.base,
+            self.storage.size - self.base + self.feed.as_ref().map_or(0, |s| s.bytes),
         ))
     }
     pub(in crate::vk) unsafe fn acquire(

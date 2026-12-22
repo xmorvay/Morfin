@@ -3,7 +3,10 @@
 //! descriptors and shader arguments, never all of a page's reserved prefix.
 use super::*;
 use crate::vk::{arena, context::SUBMIT, interop::MeshBuffer};
-use std::collections::BTreeMap;
+use std::{
+    collections::{BTreeMap, HashMap, HashSet},
+    sync::Arc,
+};
 
 #[derive(Clone, Copy)]
 pub(super) struct Address {
@@ -99,9 +102,10 @@ impl Geometry {
                 inputs: Vec::new(),
                 arguments: Vec::new(),
             });
+            let logical = size + source.feed.as_ref().map_or(0, |s| s.bytes);
             if block.sources.is_empty() {
                 cursor = cursor
-                    .checked_add(size)
+                    .checked_add(logical)
                     .and_then(|end| end.checked_next_multiple_of(page))
                     .filter(|&end| end <= heap.span())
                     .ok_or_else(|| unsupported("frame geometry virtual extent"))?;
@@ -113,13 +117,18 @@ impl Geometry {
                 buffer: heap.buffer(),
                 offset,
                 address: heap.base() + offset,
-                size: size - base,
+                size: logical - base,
                 capacity: bytes,
             });
             block.sources.push(source);
         }
         let mut copied = 0;
         let mut resident = 0;
+        // Aliased pages use PengVIn's pool identity. Two shader bindings
+        // may have different base addresses but use one physical tile.
+        let mut copied_tiles = HashSet::new();
+        let mut held: BTreeMap<VkBuffer, (Arc<MeshBuffer>, u64, Vec<VkBufferCopy>)> =
+            BTreeMap::new();
         for (buffer, block) in blocks {
             let limit = block.size.next_multiple_of(page);
             let inputs = coalesce(block.inputs, 4, block.size)?;
@@ -133,6 +142,53 @@ impl Geometry {
                 heap.map(block.at + start, n);
                 give.push((block.at + start, n));
                 resident += n;
+            }
+            let mut pools = HashMap::new();
+            if let Some(feed) = block.sources[0].feed.as_ref() {
+                let tiles = feed
+                    .tiles
+                    .get()
+                    .ok_or_else(|| unsupported("unpublished frame heap"))?;
+                if page != crate::vk::interop::FrameFeed::PAGE
+                    || block.size % page != 0
+                    || tiles.len() as u64 != feed.bytes.div_ceil(page)
+                {
+                    return Err(unsupported("frame heap page alignment"));
+                }
+                let start = block.at + block.size;
+                let span = feed.bytes.next_multiple_of(page);
+                heap.map(start, span);
+                give.push((start, span));
+                for (i, tile) in tiles.iter().enumerate() {
+                    let (src, n, _) = tile.source.frame_source(ctx)?;
+                    let offset = tile.offset;
+                    if offset % page != 0 || offset.checked_add(page).is_none_or(|v| v > n) {
+                        return Err(unsupported("frame heap tile extent"));
+                    }
+                    let dest = start + i as u64 * page;
+                    let id = arena::PoolPage { pool: src, offset };
+                    pools.insert(dest / page, id);
+                    if copied_tiles.insert(id) {
+                        resident += page;
+                        let bytes = (feed.bytes - i as u64 * page).min(page);
+                        copied += bytes;
+                        let (_, _, parts) = held
+                            .entry(src)
+                            .or_insert_with(|| (tile.source.clone(), n, Vec::new()));
+                        if let Some(last) = parts.last_mut()
+                            && last.srcOffset + last.size == offset
+                            && last.dstOffset + last.size == dest
+                        {
+                            last.size += bytes;
+                        } else {
+                            parts.push(VkBufferCopy {
+                                srcOffset: offset,
+                                dstOffset: dest,
+                                size: bytes,
+                            });
+                        }
+                    }
+                }
             }
             let copies = inputs
                 .into_iter()
@@ -153,8 +209,7 @@ impl Geometry {
                     send(&[]);
                     Ok(())
                 };
-                let result =
-                    heap.flush_with_commit(&give, &Default::default(), &[], &stopped, |_, _| {});
+                let result = heap.flush_with_commit(&give, &pools, &[], &stopped, |_, _| {});
                 // SAFETY: same queue as Arena::new, serialized above.
                 VkError::check("frame page binding", unsafe {
                     (ctx.dev.queue_wait_idle)(ctx.queue)
@@ -162,42 +217,12 @@ impl Geometry {
                 result.map_err(|v| VkError::Vulkan("frame sparse bind", v))?;
             }
             let dst = heap.buffer();
-            ctx.submit_one_shot(ctx.queue, |cmd| {
-                // SAFETY: sources remain pinned through the upload fence. No
-                // descriptor is allowed to read the imported address afterward.
-                unsafe {
-                    let acquire = VkBufferMemoryBarrier2 {
-                        sType: VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2,
-                        srcQueueFamilyIndex: crate::vk::interop::EXTERNAL,
-                        dstQueueFamilyIndex: ctx.family,
-                        buffer,
-                        size: block.size,
-                        dstStageMask: VK_PIPELINE_STAGE_2_COPY_BIT,
-                        dstAccessMask: VK_ACCESS_2_TRANSFER_READ_BIT,
-                        ..zeroed()
-                    };
-                    let dep = VkDependencyInfo {
-                        sType: VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
-                        bufferMemoryBarrierCount: 1,
-                        pBufferMemoryBarriers: &acquire,
-                        ..zeroed()
-                    };
-                    (ctx.dev.cmd_pipeline_barrier2)(cmd, &dep);
-                    if !copies.is_empty() {
-                        (ctx.dev.cmd_copy_buffer)(
-                            cmd,
-                            buffer,
-                            dst,
-                            copies.len() as u32,
-                            copies.as_ptr(),
-                        );
-                    }
-                    readable(ctx, cmd);
-                }
-                Ok(())
-            })?;
+            copy_batch(ctx, buffer, block.size, dst, &copies)?;
             // Release this entire host allocation before binding the next.
             drop(block.sources);
+        }
+        for (buffer, (_owner, size, parts)) in held {
+            copy_batch(ctx, buffer, size, heap.buffer(), &parts)?;
         }
         Ok(Self {
             _arena: Some(heap),
@@ -206,6 +231,42 @@ impl Geometry {
             copied,
         })
     }
+}
+fn copy_batch(
+    ctx: &VkContext,
+    buffer: VkBuffer,
+    size: u64,
+    dst: VkBuffer,
+    copies: &[VkBufferCopy],
+) -> Result<(), VkError> {
+    ctx.submit_one_shot(ctx.queue, |cmd| {
+        // SAFETY: sources remain pinned through the upload fence. No
+        // descriptor is allowed to read the imported address afterward.
+        unsafe {
+            let acquire = VkBufferMemoryBarrier2 {
+                sType: VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2,
+                srcQueueFamilyIndex: crate::vk::interop::EXTERNAL,
+                dstQueueFamilyIndex: ctx.family,
+                buffer,
+                size,
+                dstStageMask: VK_PIPELINE_STAGE_2_COPY_BIT,
+                dstAccessMask: VK_ACCESS_2_TRANSFER_READ_BIT,
+                ..zeroed()
+            };
+            let dep = VkDependencyInfo {
+                sType: VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+                bufferMemoryBarrierCount: 1,
+                pBufferMemoryBarriers: &acquire,
+                ..zeroed()
+            };
+            (ctx.dev.cmd_pipeline_barrier2)(cmd, &dep);
+            if !copies.is_empty() {
+                (ctx.dev.cmd_copy_buffer)(cmd, buffer, dst, copies.len() as u32, copies.as_ptr());
+            }
+            readable(ctx, cmd);
+        }
+        Ok(())
+    })
 }
 fn readable(ctx: &VkContext, cmd: VkCommandBuffer) {
     // SAFETY: recorded after the last transfer into these device-local pages.
@@ -305,7 +366,30 @@ pub(super) fn check(
     fill_frame_buffer(device, first.resource(), &bytes).map_err(VkError::InvalidArgument)?;
     drop(bytes);
     drop(page);
-    let mut draws = [first, second].map(|source| {
+    // Two independent command lists. The first tile is unchanged, the
+    // second is replaced. Re-read both virtual mappings after all binds.
+    use crate::vk::interop::{FrameFeed, FrameTile};
+    let tile = FrameFeed::PAGE;
+    let input = Arc::new(MeshBuffer::transfer(device, 3 * tile).map_err(VkError::InvalidArgument)?);
+    let pattern = (0..3 * tile)
+        .map(|i| (i / tile * 81 + i % 61) as u8)
+        .collect::<Vec<_>>();
+    fill_frame_buffer(device, input.resource(), &pattern).map_err(VkError::InvalidArgument)?;
+    let stream_draw = |last| {
+        let feed = Arc::new(FrameFeed::new(2 * tile));
+        let tiles = [0, last].map(|i| FrameTile {
+            source: input.clone(),
+            offset: i * tile,
+        });
+        assert!(feed.tiles.set(tiles.into()).is_ok());
+        FramePage::new_with_feed(device, &[(2, 256)], Some((2, feed)))
+            .map(|p| p.1)
+            .map_err(VkError::InvalidArgument)
+    };
+    let third = stream_draw(1)?;
+    let fourth = stream_draw(2)?;
+    let extra = [third.region(2).unwrap().0, fourth.region(2).unwrap().0];
+    let mut draws = [first, second, third, fourth].map(|source| {
         let mut d = test_packet(20, vec![]);
         d.mesh_depth = Some(MeshDepth {
             colors: vec![28; 6],
@@ -317,7 +401,7 @@ pub(super) fn check(
         });
         d
     });
-    let geometry = Geometry::upload(ctx, &mut draws, &[4096, 8192])?;
+    let geometry = Geometry::upload(ctx, &mut draws, &[4096, 8192, 4096, 4096])?;
     assert!(
         draws
             .iter()
@@ -326,7 +410,11 @@ pub(super) fn check(
     let a = geometry.addresses[0].unwrap();
     let b = geometry.addresses[1].unwrap();
     assert_eq!(a.address + shared, b.address + relative);
-    assert_eq!(geometry.copied, expected.len() as u64);
+    let prefix = expected.len() as u64;
+    assert_eq!(geometry.copied, prefix + 3 * tile);
+    expected.extend_from_slice(&pattern[..2 * tile as usize]);
+    expected.extend_from_slice(&pattern[..tile as usize]);
+    expected.extend_from_slice(&pattern[2 * tile as usize..]);
     assert!(geometry.resident < FramePage::HEAD);
     let heap = DeviceTextureHeap::new(ctx);
     let mut storage = Resources::new(ctx, &heap);
@@ -337,18 +425,36 @@ pub(super) fn check(
         false,
     )?);
     ctx.submit_one_shot(ctx.queue, |cmd| {
-        let copies =
-            [(shared, 0, N), (one, N, 260), (two, N + 260, 528)].map(|(src, dst, size)| {
-                VkBufferCopy {
-                    srcOffset: a.offset + src,
-                    dstOffset: dst,
-                    size,
-                }
-            });
-        // SAFETY: all three source spans are backed by bound pages. Both
+        let copies = [
+            (a.offset + shared, 0, N),
+            (a.offset + one, N, 260),
+            (a.offset + two, N + 260, 528),
+            (
+                geometry.addresses[2].unwrap().offset + extra[0],
+                prefix,
+                2 * tile,
+            ),
+            (
+                geometry.addresses[3].unwrap().offset + extra[1],
+                prefix + 2 * tile,
+                2 * tile,
+            ),
+        ]
+        .map(|(src, dst, size)| VkBufferCopy {
+            srcOffset: src,
+            dstOffset: dst,
+            size,
+        });
+        // SAFETY: all source spans are backed by bound pages. Both
         // buffers survive through the fence and the output is host coherent.
         unsafe {
-            (ctx.dev.cmd_copy_buffer)(cmd, a.buffer, out.buffer, 3, copies.as_ptr());
+            (ctx.dev.cmd_copy_buffer)(
+                cmd,
+                a.buffer,
+                out.buffer,
+                copies.len() as u32,
+                copies.as_ptr(),
+            );
             let barrier = VkMemoryBarrier2 {
                 sType: VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
                 srcStageMask: VK_PIPELINE_STAGE_2_COPY_BIT,
@@ -371,8 +477,8 @@ pub(super) fn check(
     let actual = unsafe { std::slice::from_raw_parts(out.mapped, expected.len()) };
     assert_eq!(actual.iter().zip(&expected).position(|(a, b)| a != b), None);
     println!(
-        "Vulkan sparse geometry verified on GPU, 2 draws, {} unique bytes",
-        expected.len()
+        "Vulkan sparse geometry verified on GPU, 4 draws, {} unique bytes",
+        geometry.copied
     );
     Ok(())
 }

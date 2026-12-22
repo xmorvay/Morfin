@@ -1,10 +1,12 @@
 //! Capture one title frame in queue submission order. Only inputs cross
 //! the API boundary. Host colour/depth attachments never enter the renderer.
 use super::*;
+#[path = "feed.rs"]
+pub(crate) mod feed;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering::Relaxed;
 
-pub(super) fn requested() -> bool {
+pub(crate) fn requested() -> bool {
     static RUN: OnceLock<bool> = OnceLock::new();
     *RUN.get_or_init(|| std::env::var("MORFIN_VK_WORLD").as_deref() == Ok("frame"))
 }
@@ -90,6 +92,7 @@ pub(super) fn submitted(list: &HostList) {
         return;
     }
     let mut c = capture();
+    feed::submitted(list);
     c.images.remove(&key(list));
     if let Some(ticket) = c.pending.remove(&key(list)) {
         c.next_list += 1;
@@ -171,13 +174,14 @@ pub(crate) fn present(device: &ID3D12Device, frame: u64) {
         return;
     }
     let mut c = capture();
-    if c.building != 0 || c.ready.len() as u64 + c.discarded != c.recorded {
+    if !feed::ready() || c.building != 0 || c.ready.len() as u64 + c.discarded != c.recorded {
         return;
     }
     if DONE.swap(true, Acquire) {
         return;
     }
     let data = std::mem::take(&mut *c);
+    feed::finish();
     drop(c);
     tracing::info!(
         frame = target(),
@@ -520,8 +524,17 @@ pub(super) fn geometry(
             }
         }
     }
-    let plan: Vec<_> = sources.iter().map(|s| (s.slot, s.len)).collect();
     let private = seed.is_empty();
+    let stream = if private {
+        None
+    } else {
+        sources.iter().position(feed::candidate)
+    };
+    let plan: Vec<_> = sources
+        .iter()
+        .enumerate()
+        .map(|(i, s)| (s.slot, if stream == Some(i) { 256 } else { s.len }))
+        .collect();
     static SAMPLES: AtomicU64 = AtomicU64::new(0);
     if SAMPLES.fetch_add(1, Relaxed) < 12 {
         let layout: Vec<_> = sources
@@ -584,7 +597,13 @@ pub(super) fn geometry(
     if private {
         return MeshBuffer::isolated_probe(device, &plan);
     }
-    let (storage, first) = FramePage::new(device, &plan)?;
+    let binding = if let Some(i) = stream {
+        let source = sources.remove(i);
+        Some((source.slot, feed::record(device, list, &source)?))
+    } else {
+        None
+    };
+    let (storage, first) = FramePage::new_with_feed(device, &plan, binding)?;
     let first = with_subviews(first, &views)?;
     capture().pages.push(Page { seed, storage });
     Ok(first)
