@@ -40,6 +40,8 @@
 //! Disabled automatically when `LARP_GPU_TIMING` is enabled (no late flights).
 //! Logs a periodic summary line alongside the frame line ([`line`]).
 
+pub(crate) mod timing;
+
 use std::cell::Cell;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed, Ordering::SeqCst};
@@ -66,6 +68,7 @@ pub(crate) fn on() -> bool {
             tracing::warn!("submit ahead (LARP_SUBMIT_AHEAD): requires late submission, and LARP_GPU_TIMING is set; off");
             return false;
         }
+        timing::configure();
         tracing::info!(
             "submit ahead (LARP_SUBMIT_AHEAD=1): title queue calls run in order on larp-submit-ahead; \
              ExecuteCommandLists returns once host lists are detached"
@@ -218,6 +221,9 @@ fn wait_all(why: Drain) {
     if line.done >= target {
         return;
     }
+    if matches!(why, Drain::Present) {
+        timing::begin(target);
+    }
     while line.done < target {
         line = RAN.wait(line).unwrap_or_else(|e| e.into_inner());
     }
@@ -269,6 +275,7 @@ fn worker() {
         {
             let mut line = lock();
             line.done += 1;
+            timing::complete(line.done);
             DONE.store(line.done, SeqCst);
         }
         RAN.notify_all();
@@ -280,6 +287,7 @@ pub(crate) fn line(frames: f64) {
     if !on() || frames <= 0.0 {
         return;
     }
+    timing::report(frames);
     let s: [u64; N] = std::array::from_fn(|i| STATS[i].swap(0, Relaxed));
     let per = |v: u64| v as f64 / frames;
     let ms = |us: u64| us as f64 / 1e3 / frames;

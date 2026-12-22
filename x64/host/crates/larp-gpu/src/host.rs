@@ -9405,6 +9405,12 @@ fn late_threads() {
 /// as waiting for the card. The caller may hold the submission lock: the
 /// thread that lands flights never takes it.
 fn relay_wait(why: usize, done: impl Fn(&Line) -> bool) {
+    use crate::submitahead::timing::Phase;
+    let phase = if why == WHY_READ { Phase::Read } else { Phase::Retire };
+    relay_wait_timed(why, phase, done);
+}
+
+fn relay_wait_timed(why: usize, phase: crate::submitahead::timing::Phase, done: impl Fn(&Line) -> bool) {
     let mut line = line();
     if done(&line) {
         return;
@@ -9417,6 +9423,7 @@ fn relay_wait(why: usize, done: impl Fn(&Line) -> bool) {
     let was_working = working(false);
     let zone = crate::submitzones::within(crate::submitzones::Kind::Landings);
     let waiting = std::time::Instant::now();
+    let _wait_phase = crate::submitahead::timing::enter(phase);
     let noted = crate::stall::doing(crate::stall::Doing::LineWait, why as u64);
     while !done(&line) {
         line = LINE_LANDED.wait(line).unwrap_or_else(|e| e.into_inner());
@@ -13510,7 +13517,7 @@ impl Host {
         crate::submitzones::to(crate::submitzones::Place::Most);
         if most {
             // Until there are fewer, not until there are none.
-            relay_wait(WHY_MOST, |line| line.lists < LATE_MOST);
+            relay_wait_timed(WHY_MOST, crate::submitahead::timing::Phase::Capacity, |line| line.lists < LATE_MOST);
         } else {
             LINE_MOVED.notify_one();
         }
@@ -13669,7 +13676,11 @@ impl Host {
         let _phase = crate::vmcalls::enter(crate::vmcalls::Phase::Begin);
         // One submission at a time from preparation to copy-back: snapshots
         // and the ranges shaders write are per host copy, not per submission.
+        use crate::submitahead::timing::{self, Phase};
+        let taking_lock = timing::enter(Phase::Lock);
         let mut submitted = submitted.unwrap_or_else(|| self.submitted.lock().unwrap_or_else(|e| e.into_inner()));
+        drop(taking_lock);
+        let _prepare = timing::enter(Phase::Prepare);
         let locked = std::time::Instant::now();
         crate::cardmem::placeline::mover();
         crate::submitzones::to(crate::submitzones::Place::Plan);
@@ -14225,6 +14236,7 @@ impl Host {
             None
         };
         if late {
+            let issuing = timing::enter(Phase::Driver);
             crate::submitzones::to(crate::submitzones::Place::Execute);
             let mut split_prelude = false;
             let signalled = crate::submitzones::host(|| {
@@ -14270,6 +14282,7 @@ impl Host {
             prelude.clear();
             SUBMIT_PRELUDE.set(prelude);
             ends.clear();
+            drop(issuing);
             SUBMIT_ENDS.set(ends);
             crate::submitzones::to(crate::submitzones::Place::After);
             let (marks, fence) = signal_result(
@@ -18213,11 +18226,36 @@ fn hitch_copy_samples_straddle_the_second_counter_reset() {
     assert_eq!(copies.sample([5, 6]), [5, 6]);
 }
 
+// Submission counters reset on a log line, whereas the caption resets each
+// second. Count actual frames, including partial and delayed intervals.
+#[derive(Default)]
+struct QueueWindow(u32);
+
+impl QueueWindow {
+    fn tick(&mut self, frames: u32, log: bool) -> Option<u32> {
+        self.0 += frames;
+        log.then(|| std::mem::take(&mut self.0))
+    }
+}
+
+#[test]
+fn queue_window_uses_every_caption_interval_once() {
+    let mut w = QueueWindow::default();
+    for n in [49, 51, 47, 53] {
+        assert_eq!(w.tick(n, false), None);
+    }
+    assert_eq!(w.tick(50, true), Some(250));
+    assert_eq!(w.tick(23, false), None);
+    assert_eq!(w.tick(39, true), Some(62));
+    assert_eq!(w.tick(1, true), Some(1));
+}
+
 /// The frame rate, shown in the window's caption every second and logged
 /// every few seconds.
 struct Meter {
     since: std::time::Instant,
     frames: u32,
+    queue_window: QueueWindow,
     #[cfg(feature = "diagnostics")]
     copy_stats_frames: u64,
     drawn: u64,
@@ -18247,6 +18285,7 @@ impl Meter {
         Meter {
             since: now,
             frames: 0,
+            queue_window: QueueWindow::default(),
             #[cfg(feature = "diagnostics")]
             copy_stats_frames: 0,
             drawn: crate::draw::drawn(),
@@ -18584,10 +18623,11 @@ impl Meter {
         // Over the same frames as the counts above.
         #[cfg(feature = "diagnostics")]
         let drops = crate::pipeline::take_drops();
-        if self.logged.elapsed() >= std::time::Duration::from_secs(5) {
+        let log = self.logged.elapsed() >= std::time::Duration::from_secs(5);
+        if let Some(queue_frames) = self.queue_window.tick(interval_frames, log) {
             self.logged = std::time::Instant::now();
             self.intervals_line();
-            crate::submitahead::line(frames);
+            crate::submitahead::line(f64::from(queue_frames));
             crate::reflex::line();
             #[cfg(feature = "diagnostics")]
             crate::descriptor::makings_line();
