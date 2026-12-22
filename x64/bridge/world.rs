@@ -21,6 +21,22 @@ pub(crate) fn with_key(this: super::This, visit: impl FnOnce(&str)) {
     }
 }
 
+/// Identification only. Do not copy containers or translate a program when
+/// enumerating mesh pipeline variants in an opt-in test.
+pub(crate) fn stage_hashes(this: super::This) -> Option<(String, String)> {
+    if this.is_null() {
+        return None;
+    }
+    let p = super::pipeline(this);
+    let hash = |stage| {
+        p.shaders
+            .iter()
+            .find(|s| s.stage == stage)
+            .map(|s| s.hash.clone())
+    };
+    Some((hash("mesh")?, hash("pixel")?))
+}
+
 pub(crate) fn describe(this: super::This) -> Option<String> {
     if this.is_null() {
         return None;

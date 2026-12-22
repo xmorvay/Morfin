@@ -423,10 +423,64 @@ struct Entry {
 }
 static WAITING: Mutex<Vec<Entry>> = Mutex::new(Vec::new());
 
+// Count real six-target mesh calls separately from successful transfers.
+// One event per unique pipeline lets us distinguish a new fixed state with
+// identical shader stages from a material that the camera never encountered.
+fn census(s: &State, groups: u32) {
+    static ON: OnceLock<bool> = OnceLock::new();
+    if !*ON.get_or_init(|| std::env::var("MORFIN_MESH_AUDIT").as_deref() == Ok("1")) {
+        return;
+    }
+    #[derive(Default)]
+    struct Counts {
+        keys: HashSet<String>,
+        calls: u64,
+        selected: u64,
+        next: u64,
+    }
+    static STATS: OnceLock<Mutex<Counts>> = OnceLock::new();
+    let this = s.pipeline as This;
+    morfin_world::with_key(this, |key| {
+        let frame = crate::frame::current();
+        let mut data = STATS
+            .get_or_init(Default::default)
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        data.calls += 1;
+        let selected = live_materials().is_some_and(|keys| keys.contains(key));
+        data.selected += u64::from(selected);
+        if data.keys.len() < 4096 && !data.keys.contains(key) {
+            data.keys.insert(key.to_owned());
+            if let Some((mesh, pixel)) = morfin_world::stage_hashes(this) {
+                tracing::info!(
+                    frame,
+                    key,
+                    mesh,
+                    pixel,
+                    groups,
+                    selected,
+                    "Morfin: mesh pipeline observed"
+                );
+            }
+        }
+        if frame >= data.next {
+            data.next = frame.saturating_add(300);
+            tracing::info!(
+                frame,
+                calls = data.calls,
+                selected = data.selected,
+                distinct = data.keys.len(),
+                "Morfin: six target mesh totals"
+            );
+        }
+    });
+}
+
 pub(crate) fn capture(s: &mut State, head: &HostList, x: u32) -> Option<Box<Probe>> {
     if FAILED.load(Acquire) || head.compute || !(1..=65535).contains(&x) || s.targets.len() != 6 {
         return None;
     }
+    census(s, x);
     // Never split an occlusion query. Log each excluded material just once,
     // so a missed sample can be distinguished from an absent pipeline.
     if head.queries().open() {
