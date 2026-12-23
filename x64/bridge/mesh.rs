@@ -1,5 +1,5 @@
 //! snapshot the completed instance table before the host recycles it. keep
-//! geometry on the GPU. each retained buffer has a recording and a present owner.
+//! geometry on the GPU. each retained buffer has a recording and a present owner
 use super::*;
 use crate::hostmem::Pool;
 
@@ -38,7 +38,7 @@ fn bank() -> std::sync::MutexGuard<'static, Bank> {
         .unwrap_or_else(|p| p.into_inner())
 }
 // a weak recording (separate from the reusable buffer) expires on list
-// reset, including lists discarded without being submitted.
+// reset, including lists discarded without being submitted
 fn reserve(pool: &mut Vec<Buffer>, size: u64) -> Option<Buffer> {
     if let Some(i) = pool.iter().position(|p| Arc::strong_count(p) == 1) {
         if unsafe { pool[i].GetDesc() }.Width >= size {
@@ -105,7 +105,7 @@ struct Stats(ID3D12Resource, u64, u32);
 impl Drop for Stats {
     fn drop(&mut self) {
         let mut ptr = std::ptr::null_mut();
-        // SAFETY: the list has retired and this readback is never reused.
+        // SAFETY: the list has retired and this readback is never reused
         unsafe {
             if self
                 .0
@@ -156,7 +156,7 @@ pub(super) fn capture(l: &HostList, ready: &Ready, count: u32, gpu: u64, offset:
     {
         return;
     }
-    // invalid viewports can be present during loading. skip those frames.
+    // invalid viewports can be present during loading. skip those frames
     let axis = |i: usize| &c.matrix[i][..3];
     let dot = |i, j| axis(i).iter().zip(axis(j)).map(|(x, y)| x * y).sum::<f32>();
     if (0..3).any(|i| (dot(i, i) - 1.).abs() > 0.02 || (0..i).any(|j| dot(i, j).abs() > 0.02)) {
@@ -200,7 +200,7 @@ pub(super) fn capture(l: &HostList, ready: &Ready, count: u32, gpu: u64, offset:
     let i = I.fetch_add(1, Ordering::Relaxed);
     p.bind(l);
     // SAFETY: all three UAVs are alive through list retirement. the original
-    // preparation pass populated both inputs on this list. only u2 is written.
+    // preparation pass populated both inputs on this list. only u2 is written
     unsafe {
         l.list.ResourceBarrier(&[uav_barrier()]);
         l.list
