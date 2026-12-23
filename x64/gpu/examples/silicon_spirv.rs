@@ -23,7 +23,7 @@ fn node_numbers(node: &str) -> Result<(i64, i64), String> {
     Ok((major as i64, minor as i64))
 }
 
-/// `MESA_VK_DEVICE_SELECT=vendor:device!` exposes only that device; two cards of one model share the ids.
+/// `MESA_VK_DEVICE_SELECT=vendor:device!` exposes only that device; two cards of one model share the ids
 fn select_hint(node: &str) -> String {
     let name = std::path::Path::new(node).file_name().and_then(|n| n.to_str()).unwrap_or("");
     let id = |what: &str| {
@@ -60,7 +60,7 @@ fn device_render_node(ctx: &VkContext) -> Option<(i64, i64)> {
     (drm.hasRender != 0).then_some((drm.renderMajor, drm.renderMinor))
 }
 
-/// RADV's `radv_should_use_wgp_mode` (Mesa 26.3.1): CU with LDS, WGP without; a `Workgroup` variable NIR drops reads CU here, WGP there.
+/// RADV's `radv_should_use_wgp_mode` (Mesa 26.3.1): CU with LDS, WGP without; a `Workgroup` variable NIR drops reads CU here, WGP there
 fn radv_mode(words: &[u32]) -> &'static str {
     const OP_VARIABLE: u32 = 59;
     const WORKGROUP: u32 = 4;
@@ -149,7 +149,7 @@ fn main() {
     println!("device={}", ctx.device_name);
     println!("gfx={host:?}");
     println!("node={node}");
-    // from RADV's rule over these words, not read back from the pipeline.
+    // from RADV's rule over these words, not read back from the pipeline
     println!("mode={}", radv_mode(&compiled.words));
     println!("spirv_words={}", compiled.words.len());
     println!("dispatches={warmup}+{iters}");
