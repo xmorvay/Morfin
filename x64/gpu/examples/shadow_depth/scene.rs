@@ -1,8 +1,8 @@
 use super::{Stage, workloads::STRIDE};
 
-/// the scene's title address where the driver maps memory at chosen addresses.
+/// the scene's title address where the driver maps memory at chosen addresses
 pub const BASE: u32 = 0x20000000;
-/// its title address on a rebased host: an offset into the arena, past the page an out-of-window access reads.
+/// its title address on a rebased host: an offset into the arena, past the page an out-of-window access reads
 pub const REBASED_BASE: u32 = 0x10000;
 const MESHLETS: usize = 0x3000;
 const STREAMS: usize = 0x8000;
@@ -100,7 +100,7 @@ impl Slab {
             13 => (1, false, true, false),
             14 => (1, false, true, true),
             15 => (1, false, false, true),
-            // use a valid cell with nonzero deformation so skipping the points check changes depth.
+            // use a valid cell with nonzero deformation so skipping the points check changes depth
             NO_POINTS => (1, false, false, false),
             FIRST.. => (2, false, false, false),
             _ => (probe, false, false, false),
@@ -135,7 +135,7 @@ impl Slab {
             }
         }
         // S17 has no deformation grid. the middle probe moves in depth. in the third,
-        // the camera must undo the world transform exactly to match the first probe.
+        // the camera must undo the world transform exactly to match the first probe
         if stage == Stage::S17 {
             if mode == 1 {
                 self.float(0x2300 + 56, 1. / 16.);
@@ -236,7 +236,7 @@ impl Slab {
         }
         if probe == 0 && stage == Stage::S17 {
             // long indexed draws wrap through the same sixteen tiles. each descriptor starts
-            // one word later in the same cyclic index table, past the vertex streams.
+            // one word later in the same cyclic index table, past the vertex streams
             for i in 0..LARGE_ROW + GROUPS - 1 {
                 self.words(0x1a000 + i * 4, &[(i % GROUPS) as u32]);
             }
@@ -264,7 +264,7 @@ impl Slab {
             let (weights, wide, remap) = SKINS[probe - FIRST];
             self.skin(weights, wide, remap);
             if probe == NO_POINTS {
-                // style zero has no grid. keep the depth shift from remapped joint 4.
+                // style zero has no grid. keep the depth shift from remapped joint 4
                 self.words(0x1e000 + 1540, &[u32::MAX]);
             }
         }
@@ -278,7 +278,7 @@ impl Stage {
         match self {
             Self::S02 => FIRST,
             Self::S11 => FIRST + SKINS.len(),
-            Self::S17 => 13, // four triplets and the primitive clamp probe.
+            Self::S17 => 13, // four triplets and the primitive clamp probe
         }
     }
 }
