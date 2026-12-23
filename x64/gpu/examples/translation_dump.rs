@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use morfin_gpu::d3d12x::precompile::{self, Named};
 
-/// the stage by the execution model of the module's entry point: a graphics pipeline holds several.
+/// the stage by the execution model of the module's entry point: a graphics pipeline holds several
 fn stage_of(words: &[u32]) -> &'static str {
     let mut at = 5;
     while at < words.len() {
@@ -113,7 +113,7 @@ fn main() {
     let mut written = 0usize;
     let mut stage = |named: &Named, key: [u8; 32], translate: &dyn Fn() -> (Duration, Vec<u32>)| {
         let what = named.what;
-        // a pipeline asked for by index gets every stage of its own, also one another pipeline shares.
+        // a pipeline asked for by index gets every stage of its own, also one another pipeline shares
         let owner = if asked { what.to_string() } else { String::new() };
         if !seen.insert((owner, key)) {
             return;
@@ -160,7 +160,7 @@ fn main() {
             return;
         }
         if words.is_empty() {
-            // the translation printed why it refused: there is no module to dump or to tally.
+            // the translation printed why it refused: there is no module to dump or to tally
             eprintln!("{what}: a stage was refused, nothing written for it");
             if asked {
                 failed.insert(what.to_string());
@@ -184,7 +184,7 @@ fn main() {
                 found_graphics.extend(graphics_index.filter(|k| graphics.contains(k)));
             }
             Err(e) => {
-                // whatever picked the stage, by index, by size or by --min-words, a module not written fails the run.
+                // whatever picked the stage, by index, by size or by --min-words, a module not written fails the run
                 eprintln!("{name}: {e}");
                 failed.insert(what.to_string());
             }
@@ -192,14 +192,14 @@ fn main() {
     };
     let walked = if asked {
         // by index, each pipeline under its own name: the catalogue walk keeps one pipeline per source and per
-        // key, so a pipeline asked for could arrive under another's name or not at all.
+        // key, so a pipeline asked for could arrive under another's name or not at all
         let graphics: Vec<usize> = graphics.iter().copied().collect();
         let compute: Vec<usize> = compute.iter().copied().collect();
         precompile::translation_requests_asked(game.as_ref(), &graphics, &compute, |named, key, translate| stage(named, key, translate))
             .map(|unprepared| (None, unprepared))
     } else {
         // the whole catalogue, not the first-uses pass: that pass holds only the journal's
-        // stages, and a stage asked for by size may be outside it.
+        // stages, and a stage asked for by size may be outside it
         precompile::translation_requests_named(game.as_ref(), false, |_, named, key, translate| stage(named, key, translate))
             .map(|jobs| (Some(jobs), Vec::new()))
     };
