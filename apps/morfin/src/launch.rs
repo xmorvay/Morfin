@@ -19,6 +19,13 @@ fn configure_pacing(cmd: &mut Command, profile: &Profile, d3d12: bool) {
     if !d3d12 {
         return;
     }
+    // Match the two-frame policy in x64/vk/src/pacing.rs. Streamline can
+    // keep one image on screen while two copies are in flight. Keep Reflex
+    // and the frame cap independent of the queue depth.
+    if profile.overlap_frames() {
+        default(cmd, "LARP_SL_BUFFERS", "3");
+        default(cmd, "LARP_PRESENT_MAX_INFLIGHT", "2");
+    }
     if profile.value("display.submit_ahead") == Some("true") {
         default(cmd, "LARP_SUBMIT_AHEAD", "1");
     }
@@ -206,6 +213,32 @@ fn configure_frame(cmd: &mut Command, frame: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_the_two_frame_profile_changes_the_d3d12_queue() -> Result<()> {
+        let d = tempfile::tempdir()?;
+        let path = d.path().join("config.toml");
+        for value in ["1", "2", "0", "3", "'2'", "true"] {
+            fs::write(&path, format!("[display]\nframe_latency = {value}"))?;
+            let profile = Profile::load(path.clone())?;
+            for dx in [false, true] {
+                let mut cmd = Command::new("MorfinHost.exe");
+                configure_pacing(&mut cmd, &profile, dx);
+                for (key, expected) in [
+                    ("LARP_SL_BUFFERS", "3"),
+                    ("LARP_PRESENT_MAX_INFLIGHT", "2"),
+                ] {
+                    let set = dx && value == "2" && env::var_os(key).is_none();
+                    assert_eq!(
+                        cmd.get_envs().find(|(k, _)| *k == key),
+                        set.then_some((OsStr::new(key), Some(OsStr::new(expected))))
+                    );
+                }
+                assert!(!cmd.get_envs().any(|(key, _)| key == "LARP_SL_REFLEX_SLEEP"));
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn submit_ahead_respects_renderer_and_environment() -> Result<()> {
         let d = tempfile::tempdir()?;

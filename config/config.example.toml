@@ -9,6 +9,9 @@ console_profile = "series-s" # D3D12 only. Use "series-x" for higher detail at 1
 frame_pacing = "auto"     # auto or game. D3D12 with NVIDIA Streamline only.
 # Submit D3D12 command lists on a worker. This may increase memory use.
 submit_ahead = false
+# Optional two-frame overlap. Allow two D3D12 copies in flight and request
+# three Streamline buffers. This can add input latency. Omit for defaults.
+# frame_latency = 2
 # "immediate" makes read-only textures resident at creation. Try this if
 # paging stalls draws. It can shift work to the loading thread.
 texture_residency = "auto" # auto or immediate. D3D12 only.

@@ -23,6 +23,14 @@ impl Profile {
             _ => None,
         }
     }
+    pub fn overlap_frames(&self) -> bool {
+        self.0
+            .get("display")
+            .and_then(|section| section.get("frame_latency"))
+            .and_then(toml::Value::as_integer)
+            == Some(2)
+    }
+
     pub fn tree_distance(&self) -> Option<f32> {
         let item = self.0.get("display")?.get("tree_lod_distance")?;
         let raw = match item {
