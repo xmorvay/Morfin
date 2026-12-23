@@ -53,7 +53,7 @@ mod config {
         0x00ff_ffff
     }
     pub fn solid_unfocused_icon() -> bool {
-        true
+        false
     }
     pub fn icon_stroke_width() -> f32 {
         3.0
