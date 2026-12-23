@@ -395,9 +395,12 @@ with tempfile.TemporaryDirectory(dir=sys.argv[2]) as tmp:
     assert telemetry.parse(root,dict(payload=p,artifacts=refs))==events[3:5]
 "#;
         use std::io::Write;
+        // Source-only packages can use the original verifier from a separate checkout.
+        let verifier = env::var_os("MORFIN_EVIDENCE_DIR").map(std::path::PathBuf::from)
+            .unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/evidence"));
         let mut python = Command::new("python")
             .args(["-I", "-B", "-c", script])
-            .arg(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/evidence"))
+            .arg(verifier)
             .arg(env::current_exe().unwrap().parent().unwrap())
             .stdin(std::process::Stdio::piped())
             .spawn()
