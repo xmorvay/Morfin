@@ -1,5 +1,5 @@
 //! shared PengVIn projected-size thresholds, relative to the title's own
-//! threshold. keep small-object culling independent of texture residency.
+//! threshold. keep small-object culling independent of texture residency
 pub fn small_object_scale(profile: &str) -> f32 {
     match profile {
         "fewer" => 2.,
