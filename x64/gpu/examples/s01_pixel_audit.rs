@@ -1,4 +1,4 @@
-//! export the current production S01 or S12 pair for a GFX11 pixel-only audit.
+//! export the current production S01 or S12 pair for a GFX11 pixel-only audit
 #[allow(dead_code)]
 #[path = "../src/d3d12x/shipped.rs"]
 mod shipped;
@@ -34,7 +34,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             continue;
         };
         // the code bank may contain bytes beyond this stage. production uses
-        // the exact byte length declared by its metadata.
+        // the exact byte length declared by its metadata
         let code = p.code.as_slice();
         let id = morfin_shader::spirv::program_id(code);
         if id != expected_mesh {
@@ -42,7 +42,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         let dir = out.join(k.to_string());
         fs::create_dir_all(&dir)?;
-        // guest artifacts remain local. publish only owned diagnostics and results.
+        // guest artifacts remain local. publish only owned diagnostics and results
         fs::write(dir.join("guest.mesh.bin"), code)?;
         fs::write(dir.join("guest.header.bin"), g.header)?;
         fs::write(dir.join("guest.meta.bin"), meta)?;
