@@ -1,4 +1,4 @@
-//! export the shipped S35 translation for an offline raw-descriptor replay.
+//! export the shipped S35 translation for an offline raw-descriptor replay
 #[allow(dead_code)]
 #[path = "../src/d3d12x/shipped.rs"]
 mod shipped;
@@ -63,7 +63,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     fs::write(Path::new(&args[2]).join("program.bin"), &prog.code)?;
     // use the same preparation, patched program, compute options and registry
-    // selection as production. the direct translation above is only a cross-check.
+    // selection as production. the direct translation above is only a cross-check
     let precompile = &morfin_gpu::d3d12x::precompile::translate_for;
     precompile(opts.target.clone());
     let mut production = Vec::new();
