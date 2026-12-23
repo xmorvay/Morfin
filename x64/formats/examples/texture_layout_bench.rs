@@ -1,4 +1,4 @@
-//! run with `cargo run --release -p morfin-formats --example texture_layout_bench`.
+//! run with `cargo run --release -p morfin-formats --example texture_layout_bench`
 
 use std::hint::black_box;
 use std::time::Instant;
