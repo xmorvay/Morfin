@@ -13,7 +13,7 @@
 //! `TR_CLASS_WITNESS` relabels the R8_UINT history handle as F32,
 //! `TR_WRONG_VIEW=1|2` points the history or depth input at another view. `TR_HASH` prints
 //! a digest of the stock outputs per case, to count the cases a witness changes;
-//! `TR_DUMP` prints every output at the first mismatching pixel.
+//! `TR_DUMP` prints every output at the first mismatching pixel
 
 #[allow(dead_code)]
 #[path = "../temporal_resolve/fixtures.rs"]
@@ -34,7 +34,7 @@ use sha2::{Digest, Sha256};
 use std::ptr::null;
 use std::time::{Duration, Instant};
 
-/// addresses in the fixtures are offsets in the rebased arena.
+/// addresses in the fixtures are offsets in the rebased arena
 pub const BASE: u64 = 0;
 const ARENA: usize = 65536;
 const SLOTS: u32 = 64;
@@ -47,7 +47,7 @@ fn num_class(dxgi: u32) -> u32 {
     }
 }
 
-/// image slots for one dispatch: handles go into the tables, views into set 0.
+/// image slots for one dispatch: handles go into the tables, views into set 0
 pub struct Slots {
     next: Vec<u32>,
     views: Vec<(u32, u32, VkImageView)>,
@@ -127,10 +127,10 @@ fn sampler(ctx: &VkContext, w: [u32; 4], border: bool) -> VkSampler {
     s
 }
 
-/// set 0 as the runtime lays it out: globals, samplers, sampled and storage arrays.
+/// set 0 as the runtime lays it out: globals, samplers, sampled and storage arrays
 struct Set {
     layout: VkDescriptorSetLayout,
-    /// defined like the runner's layout, so it is compatible for binding and push constants.
+    /// defined like the runner's layout, so it is compatible for binding and push constants
     pipeline_layout: VkPipelineLayout,
     set: VkDescriptorSet,
     _globals: VkBufferAlloc,
@@ -212,7 +212,7 @@ fn create_set(ctx: &VkContext, arena: &VkBufferAlloc) -> Set {
     };
     unsafe { (ctx.dev.update_descriptor_sets)(ctx.device, 1, &w, 0, null()) };
     // TR_SWAP_SAMPLERS puts the linear clamp at slot 2 and the nearest clamp at slot 3.
-    // TR_BORDER_SLOT=N gives slot N the same filter with clamp-to-border addressing.
+    // TR_BORDER_SLOT=N gives slot N the same filter with clamp-to-border addressing
     let border: Option<u32> = std::env::var("TR_BORDER_SLOT").ok().map(|v| v.parse().unwrap());
     for (k, s) in SAMPLERS.iter().enumerate() {
         let slot = if std::env::var_os("TR_SWAP_SAMPLERS").is_some() { 3 - k as u32 } else { k as u32 + 2 };
@@ -337,7 +337,7 @@ fn main() {
     println!("{} cases matched, {compared} bytes, input mip {mip}", cases.len());
 }
 
-/// one input image with five levels, read through views of base level 1 and 2.
+/// one input image with five levels, read through views of base level 1 and 2
 fn mip_witness(rp: &Replay, pipe: VkPipeline, name: &str) -> Vec<(u32, Vec<u8>)> {
     let c = fixtures::mip_witness();
     let incident = images::incident_mips(rp.r);
@@ -381,14 +381,14 @@ fn compare(rp: &Replay, pipelines: [VkPipeline; 2], c: Case, i: usize, mip: u32,
     let mut slots = Slots::new();
     let _inputs = inputs(rp.r, c, &mut d, mip, &mut slots);
     if std::env::var_os("TR_CLASS_WITNESS").is_some() {
-        // relabel the R8_UINT history handle as F32: both modules must read the F32 binding at the same slot.
+        // relabel the R8_UINT history handle as F32: both modules must read the F32 binding at the same slot
         let at = (PASS + 0x80) / 4;
         assert_eq!(d[at] >> 4 & 3, 1);
         d[at] &= !0x30;
     }
     if let Ok(v) = std::env::var("TR_WRONG_VIEW") {
         // point one input at another bound view of the same class: 1 moves the R8_UINT
-        // history (0x80) to 0xc0, 2 moves the depth history (0x20) to the normals (0x1c0).
+        // history (0x80) to 0xc0, 2 moves the depth history (0x20) to the normals (0x1c0)
         let (from, to) = match v.as_str() {
             "1" => (0xc0, 0x80),
             "2" => (0x1c0, 0x20),
@@ -503,7 +503,7 @@ fn check_writes(c: Case, out: &Out, bytes: &[u8], timing: bool) {
     }
 }
 
-/// GPU microseconds per dispatch over `n` dispatches in one submission.
+/// GPU microseconds per dispatch over `n` dispatches in one submission
 fn time_us(rp: &Replay, qpool: VkQueryPool, pipe: VkPipeline, groups: [u32; 3], n: u32) -> f64 {
     let ctx = rp.r.context();
     let mut push = [0u32; 64];
@@ -553,7 +553,7 @@ fn time_us(rp: &Replay, qpool: VkQueryPool, pipe: VkPipeline, groups: [u32; 3], 
     ts[1].wrapping_sub(ts[0]) as f64 * f64::from(ctx.timestamp_period_ns) / 1000.0 / f64::from(n)
 }
 
-// A0 and A1 are separate submissions of the stock pipeline, bracketing B in both orders.
+// A0 and A1 are separate submissions of the stock pipeline, bracketing B in both orders
 fn time(rp: &Replay, pipes: [VkPipeline; 2], groups: [u32; 3], name: &str) {
     let ctx = rp.r.context();
     let qpi = VkQueryPoolCreateInfo {
