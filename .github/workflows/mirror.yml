@@ -31,23 +31,49 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          full="morfin-$TAG-windows-x64-FULL.zip"
-          update="morfin-$TAG-windows-x64-UPDATE.zip"
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
           jq -e '.draft == false' release.json
-          for file in "$full" "$update" SHA256SUMS.txt; do
+          has_asset() {
+            jq -e --arg file "$1" 'any(.assets[]; .name == $file)' release.json >/dev/null
+          }
+
+          # The first single archive release shipped without the installer.
+          if has_asset SHA256.txt; then
+            base="Morfin-${TAG#v}-win-x64"
+            files=("$base.zip")
+            if [[ "$TAG" != v0.10.0 ]] || has_asset "$base.exe"; then
+              files+=("$base.exe")
+            fi
+            sums=SHA256.txt
+          else
+            files=("morfin-$TAG-windows-x64-FULL.zip" "morfin-$TAG-windows-x64-UPDATE.zip")
+            sums=SHA256SUMS.txt
+          fi
+
+          layers=()
+          for file in "${files[@]}" "$sums"; do
+            has_asset "$file" || { echo "::error::Missing $file on $TAG"; exit 1; }
             gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$file"
             digest=$(jq -er --arg file "$file" '.assets[] | select(.name == $file) | .digest' release.json)
             [[ "$digest" == "sha256:$(sha256sum "$file" | cut -d" " -f1)" ]]
+            case "$file" in
+              *.zip) layers+=("$file:application/zip") ;;
+              *.exe) layers+=("$file:application/vnd.microsoft.portable-executable") ;;
+              *.txt) layers+=("$file:text/plain") ;;
+            esac
           done
-          sha256sum --check --ignore-missing SHA256SUMS.txt
+          # Require a checksum for every published layer and ignore unrelated legacy names.
+          for file in "${files[@]}"; do
+            sum=$(awk -v name="$file" '$2 == name || $2 == "*"name {print $1}' "$sums")
+            [[ "${sum,,}" == "$(sha256sum "$file" | cut -d" " -f1)" ]]
+          done
           echo "$GH_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           ref="ghcr.io/${GITHUB_REPOSITORY,,}-windows:$TAG"
           oras push "$ref" --artifact-type application/vnd.morfin.windows.v1 \
             --annotation "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --annotation "org.opencontainers.image.version=$TAG" \
-            "$full:application/zip" "$update:application/zip" SHA256SUMS.txt:text/plain
+            "${layers[@]}"
           oras pull "$ref" -o verified
-          for file in "$full" "$update" SHA256SUMS.txt; do
+          for file in "${files[@]}" "$sums"; do
             cmp "$file" "verified/$file"
           done
