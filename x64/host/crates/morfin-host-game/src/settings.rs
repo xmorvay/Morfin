@@ -213,7 +213,7 @@ pub fn size_of(v: f64) -> (u32, u32) {
 }
 
 /// The output sizes in the title's own fixed mode list (all 16:9). Any
-/// other size of the Resolution option needs `larp-ultrawide`'s
+/// other size of the Resolution option needs `morfin-host-ultrawide`'s
 /// any-resolution patches to be shown at that size.
 pub const TITLE_SIZES: [(u32, u32); 5] = [
     (3840, 2160),
@@ -230,7 +230,7 @@ pub fn title_lists(width: u32, height: u32) -> bool {
 
 /// The largest the title's UI plane (its second set of back buffers) gets
 /// for a `width` x `height` output, for the back-buffer budget: 3840x2160
-/// for the sizes it lists; for any other, the size `larp-ultrawide` lays
+/// for the sizes it lists; for any other, the size `morfin-host-ultrawide` lays
 /// the UI out at with default HUD scale, including the pause map adjustment
 /// at native scale. On Series S the patches set the plane's target to this
 /// size while `morfin_host_hle` keeps `uiResolution` at 3840x2160.
@@ -475,7 +475,7 @@ pub const SETTINGS: &[Setting] = &[
         // setting as it is). rdev_init makes the window and the back
         // buffers at the config's size, once; nothing makes the back
         // buffers again for a changed size. For unlisted sizes (16:10
-        // and 3440x1440), `apps/larp` starts `larp-ultrawide`'s any-resolution
+        // and 3440x1440), `apps/larp` starts `morfin-host-ultrawide`'s any-resolution
         // patches for them, which put the size in the list and give the
         // camera, the UI and the render pools its aspect.
         target: Target::OutputSize { width_at: 0x654, height_at: 0x658 },

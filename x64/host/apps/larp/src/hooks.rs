@@ -423,7 +423,7 @@ pub fn capacities(blake3_hex: &str, base: usize) {
     // Native and oversized ini runs can write these same capacity sites.
     // Settle those before touching any site. A rejected patch falls back
     // to the ordinary title path, a successful one owns all three pools.
-    if target.is_some_and(|t| !t.hosted) && larp_ultrawide::settle() {
+    if target.is_some_and(|t| !t.hosted) && morfin_host_ultrawide::settle() {
         tracing::info!("hook: VI-Ultrawide owns the render pools and back-buffer budget");
         return;
     }
@@ -583,7 +583,7 @@ fn backbuffer_budget(
     // The first settings apply settles any pending resolution. Patch each
     // site once and only certify the actual output for Series S DLAA.
     morfin_host_hle::settings::on_output(move |w, h| {
-        let ((w, h), ui) = backbuffer_target((w, h), target, larp_ultrawide::settle);
+        let ((w, h), ui) = backbuffer_target((w, h), target, morfin_host_ultrawide::settle);
         crate::evidence::startup_output(w, h);
         let ready = match early {
             Some((size, patched)) => patched && size == (w, h),
@@ -3693,7 +3693,7 @@ mod backbuffer_budget_tests {
             (2560, 1080, 0x06C0_0000),
             (2560, 1600, 0x0680_0000),
         ] {
-            let ui = larp_ultrawide::ui_size((w, h));
+            let ui = morfin_host_ultrawide::ui_size((w, h));
             assert_eq!(ui, morfin_host_game::settings::ui_plane(w, h));
             assert_eq!(backbuffer_budget_for(w, h, Some(ui)), Some(expected), "{w}x{h}");
         }
@@ -3702,7 +3702,7 @@ mod backbuffer_budget_tests {
     }
 
     #[test]
-    fn the_ui_plane_is_the_size_larp_ultrawide_lays_the_ui_out_at() {
+    fn the_ui_plane_is_the_size_morfin_host_ultrawide_lays_the_ui_out_at() {
         let def = morfin_host_game::settings::SETTINGS
             .iter()
             .find(|s| s.key == "resolution")
@@ -3712,7 +3712,7 @@ mod backbuffer_budget_tests {
             if !morfin_host_game::settings::title_lists(w, h) {
                 assert_eq!(
                     morfin_host_game::settings::ui_plane(w, h),
-                    larp_ultrawide::ui_size((w, h)),
+                    morfin_host_ultrawide::ui_size((w, h)),
                     "{}",
                     c.text
                 );

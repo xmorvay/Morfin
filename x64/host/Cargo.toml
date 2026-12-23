@@ -21,7 +21,7 @@ morfin-host-formats = { path = "crates/morfin-host-formats" }
 morfin-host-pipeline = { path = "crates/morfin-host-pipeline" }
 morfin-host-game = { path = "crates/morfin-host-game" }
 morfin-host-tracy = { path = "crates/morfin-host-tracy" }
-larp-ultrawide = { path = "crates/larp-ultrawide" }
+morfin-host-ultrawide = { path = "crates/morfin-host-ultrawide" }
 morfin-host-deflate = { path = "crates/morfin-host-deflate" }
 morfin-host-opus = { path = "crates/morfin-host-opus" }
 

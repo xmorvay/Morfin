@@ -1126,7 +1126,7 @@ static RUN_OUTPUT: std::sync::Mutex<RunOutput> = std::sync::Mutex::new(RunOutput
 
 /// The run's output size in `block` (its width and height at `at`): read at
 /// the first apply into `run`. A size the title does not list (16:10: asked
-/// for, or saved from a run that had `larp-ultrawide`'s any-resolution
+/// for, or saved from a run that had `morfin-host-ultrawide`'s any-resolution
 /// patches) without such patches in (`patched`, asked then: none asked
 /// for, or they declined) would leave the title on one of its own modes
 /// while the budget was sized for this one, so the listed size inside it
@@ -1180,7 +1180,7 @@ pub fn on_output(f: impl Fn(u32, u32) + Send + Sync + 'static) {
     let _ = ON_OUTPUT.set(Box::new(f));
 }
 
-/// Whether `larp-ultrawide`'s any-resolution patches are in the title this
+/// Whether `morfin-host-ultrawide`'s any-resolution patches are in the title this
 /// run (`apps/larp` mods, before the title starts, give the question;
 /// [`ui_layout`] asks it once, at the first settings apply): only then does
 /// the title take an output size it does not list.
@@ -1189,7 +1189,7 @@ static ANY_SIZE: std::sync::OnceLock<Box<dyn Fn() -> bool + Send + Sync>> =
 
 /// Gives [`ANY_SIZE`]'s question: `patched` answers whether the
 /// any-resolution patches are in, and from then on that they stay as they
-/// are (`larp_ultrawide::settle`).
+/// are (`morfin_host_ultrawide::settle`).
 pub fn any_size_patches(patched: impl Fn() -> bool + Send + Sync + 'static) {
     let _ = ANY_SIZE.set(Box::new(patched));
 }
@@ -1215,7 +1215,7 @@ fn listed_within(w: u32, h: u32) -> (u32, u32) {
 /// planes over (`morfin_host_gpu` planes stretches each over the window). With an
 /// output other than 4K it is on at 4K, as the back-buffer budget sized for
 /// that output expects (`apps/larp` hooks' `backbuffer_budget`), also for a
-/// size the title does not list (16:10): `larp-ultrawide` reads this layer's
+/// size the title does not list (16:10): `morfin-host-ultrawide` reads this layer's
 /// detour of the settings apply as a fork that forces 3840x2160 here, and
 /// maps its UI from that size; at 4K it is
 /// off, as the stock budget expects (a flag the title saved from a run at

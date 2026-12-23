@@ -446,7 +446,6 @@ dependencies = [
  "anyhow",
  "blake3",
  "clap",
- "larp-ultrawide",
  "memchr",
  "mimalloc",
  "morfin-game",
@@ -458,17 +457,11 @@ dependencies = [
  "morfin-host-pe",
  "morfin-host-shader",
  "morfin-host-tracy",
+ "morfin-host-ultrawide",
  "morfin-text",
  "tracing",
  "walkdir",
  "windows-sys",
-]
-
-[[package]]
-name = "larp-ultrawide"
-version = "0.1.0"
-dependencies = [
- "miniz_oxide 0.8.9",
 ]
 
 [[package]]
@@ -752,6 +745,13 @@ dependencies = [
  "tracy-client",
  "tracy-client-sys",
  "windows-sys",
+]
+
+[[package]]
+name = "morfin-host-ultrawide"
+version = "0.1.0"
+dependencies = [
+ "miniz_oxide 0.8.9",
 ]
 
 [[package]]

@@ -6,7 +6,7 @@
 //!
 //! `LARP_ULTRAWIDE=1` (the launcher's Ultrawide toggle) starts the built-in
 //! VI-Ultrawide by outcome (github.com/outcome/VI-Ultrawide, crate
-//! `larp-ultrawide`), its options in `ultrawide\uw-options.ini`. Choosing 3440x1440
+//! `morfin-host-ultrawide`), its options in `ultrawide\uw-options.ini`. Choosing 3440x1440
 //! or a 16:10 preset through `LARP_RESOLUTION` starts only the resolution,
 //! aspect and UI patches at the requested size.
 //!
@@ -148,7 +148,7 @@ pub fn ultrawide_target() -> Option<UltrawideTarget> {
     ULTRAWIDE_TARGET.get().copied()
 }
 
-/// Starts the built-in VI-Ultrawide ([`larp_ultrawide`]) when
+/// Starts the built-in VI-Ultrawide ([`morfin_host_ultrawide`]) when
 /// `LARP_ULTRAWIDE=1`, its options in `ultrawide\uw-options.ini` beside the
 /// executable; or, for a Resolution the title does not list
 /// ([`unlisted_resolution`], 3440x1440 or 16:10), only its resolution, aspect and UI
@@ -165,7 +165,7 @@ pub fn start_ultrawide(game_dir: Option<&Path>) {
     let Some(dir) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.join("ultrawide"))) else {
         return;
     };
-    let started = larp_ultrawide::start_at(dir, game_dir.map(Path::to_path_buf), custom);
+    let started = morfin_host_ultrawide::start_at(dir, game_dir.map(Path::to_path_buf), custom);
     if started.patching
         && let Some(output) = started.res
     {
@@ -174,7 +174,7 @@ pub fn start_ultrawide(game_dir: Option<&Path>) {
             ui: started.ui.unwrap_or(output),
             hosted: started.hosted,
         });
-        morfin_host_hle::settings::any_size_patches(larp_ultrawide::settle);
+        morfin_host_hle::settings::any_size_patches(morfin_host_ultrawide::settle);
     }
     let res = started.res.map_or("the title's own".to_string(), |(w, h)| format!("{w}x{h}"));
     tracing::info!(res = %res, patching = started.patching, toggled, hosted = started.hosted, "ultrawide on");
@@ -191,7 +191,7 @@ pub fn start_ultrawide(game_dir: Option<&Path>) {
 
 /// The Resolution option's size (`LARP_RESOLUTION`) when the title's own
 /// mode list lacks it (3440x1440 or a 16:10 preset). These sizes need
-/// [`larp_ultrawide`]'s any-resolution patches, which this then starts
+/// [`morfin_host_ultrawide`]'s any-resolution patches, which this then starts
 /// with that size whatever the Ultrawide toggle says.
 fn unlisted_resolution() -> Option<(u32, u32)> {
     let text = std::env::var("LARP_RESOLUTION").ok()?;

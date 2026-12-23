@@ -30,7 +30,7 @@ memchr.workspace = true
 clap.workspace = true
 walkdir.workspace = true
 morfin-host-tracy.workspace = true
-larp-ultrawide.workspace = true
+morfin-host-ultrawide.workspace = true
 tracing.workspace = true
 
 [features]
