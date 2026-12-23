@@ -1,7 +1,7 @@
 //! - `fwuiObjectBase::UpdateColor` passes a `Color32` in **`0xAABBGGRR`** layout (`R` = bits 0..7,
 //!   `G` = bits 8..15, `B` = bits 16..23, `A` = bits 24..31).
 //! - scaleform's `Cxform` at `0xeaa66d` applies RGB as a **SUBTRACTIVE offset**:
-//!   `out_rgb = clamp(pixel_rgb + (byte_rgb / 255.0 - 1.0), 0.0, 1.0)` (with `Rm = Gm = Bm = 1.0`).
+//!   `out_rgb = clamp(pixel_rgb + (byte_rgb / 255.0 - 1.0), 0.0, 1.0)` (with `Rm = Gm = Bm = 1.0`)
 #![allow(unsafe_code, non_snake_case)]
 
 use super::hook::{hook_inline_n, read32, read64, rva_if_image};
@@ -28,7 +28,7 @@ const SETTINGS_APP_HASH: u32 = 0x2e95ba1e;
 const SETTINGS_BG_GRADIENT_ID: u64 = 0x914c47bc_2e95ba1e;
 const SETTINGS_BG_PALMS_ID: u64 = 0xd81638a1_2e95ba1e;
 
-/// the original PengVIn red subtractive transform, confined to Morfin.
+/// the original PengVIn red subtractive transform, confined to Morfin
 const MORFIN_BG_ABGR: u32 = 0xFF_9E_C9_D6;
 const MORFIN_ACCENT_ABGR: u32 = 0xFF_7A_A8_EE;
 
@@ -132,7 +132,7 @@ fn classify_settings_bg_or_palms(base: usize, node: usize) -> Option<(usize, f32
 
 unsafe extern "win64" fn hk_update_color(node: usize, disp: usize) {
     let base = GAME_BASE.load(Ordering::Relaxed);
-    // avoid reading the title's UI tree during gameplay on Windows.
+    // avoid reading the title's UI tree during gameplay on Windows
     #[cfg(windows)]
     let inspect = TINT_ACTIVE.load(Ordering::Acquire) || super::menu::pause_is_open();
     #[cfg(not(windows))]
@@ -168,7 +168,7 @@ unsafe extern "win64" fn hk_update_color(node: usize, disp: usize) {
             return;
         }
 
-        // remaps baked pink toggle pills (`124x60`) and slider fills/thumbs; focus bars (`1874x137`) and dividers (`1874x3`) stay untouched.
+        // remaps baked pink toggle pills (`124x60`) and slider fills/thumbs; focus bars (`1874x137`) and dividers (`1874x3`) stay untouched
         if TINT_ACTIVE.load(Ordering::Acquire) {
             let vt_rva = read64(node).and_then(rva_if_image).unwrap_or(0);
             if vt_rva != VT_FWUI_TEXT_RVA {
@@ -238,7 +238,7 @@ unsafe extern "win64" fn hk_update_color(node: usize, disp: usize) {
                     && w <= 375.0
                     && h <= 64.0
                     && (orig_color & 0x00FF_FFFF) != 0;
-                // restricted to `VT_BG_RECT_RVA`: `vt=0x6310470` (`1368x4` description container) would tint the description text.
+                // restricted to `VT_BG_RECT_RVA`: `vt=0x6310470` (`1368x4` description container) would tint the description text
                 let is_desc_underline = vt_rva == VT_BG_RECT_RVA
                     && (400.0..=1500.0).contains(&w)
                     && (1.0..=12.0).contains(&h)
