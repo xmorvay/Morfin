@@ -6,27 +6,27 @@
 //! 31 such calls and no other reference to it (no jump, no stored address): the one NV05 already
 //! rewrites (`StreamedChunks::place_caller`, the drawable dictionary's) and the 30 here. each call
 //! names its caller by where it returns, as the other developer's caller table does
-//! (`game_events.cpp` `kPlacedCallers`): the same twelve bytes before each return.
+//! (`game_events.cpp` `kPlacedCallers`): the same twelve bytes before each return
 
 use super::{CallSite, Check, Checks};
 
 /// what a caller's placed physical chunks are, after the other developer's measurements
-/// (Gate 1: bytes changed after placement, by caller).
+/// (Gate 1: bytes changed after placement, by caller)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PlaceFamily {
     /// final at placement (0 B changed after it): fragment, drawable, drawable dictionary,
-    /// particle and four unnamed stores.
+    /// particle and four unnamed stores
     Commit,
     /// read from the title's own memory only (texture dictionary; ray-tracing structures, 3,555 B
-    /// changed after placement): never given a card copy.
+    /// changed after placement): never given a card copy
     HostOnly,
     /// map data: pointers inside the chunks are fixed after placement (20,665 B changed), at the
-    /// store's fix-up site, after which the chunks are final.
+    /// store's fix-up site, after which the chunks are final
     MapData,
     /// map types and meta data: placed, then fixed up as map data are (the other developer holds
-    /// them to their fix-up sites too but gives them no card copy).
+    /// them to their fix-up sites too but gives them no card copy)
     PostFixup,
-    /// every other caller (not measured).
+    /// every other caller (not measured)
     Other,
 }
 
@@ -52,25 +52,25 @@ impl PlaceFamily {
 
 #[derive(Debug, Clone, Copy)]
 pub struct PlaceCaller {
-    /// the `call` of the place function; it returns at `call.rva + 5`.
+    /// the `call` of the place function; it returns at `call.rva + 5`
     pub call: CallSite,
     pub family: PlaceFamily,
 }
 
 #[derive(Debug, Clone, Copy)]
 pub struct PlaceCount {
-    /// every direct call of the place function but `StreamedChunks::place_caller`.
+    /// every direct call of the place function but `StreamedChunks::place_caller`
     pub callers: [PlaceCaller; 30],
-    /// the family of `StreamedChunks::place_caller` (the drawable dictionary's).
+    /// the family of `StreamedChunks::place_caller` (the drawable dictionary's)
     pub nv05_caller: PlaceFamily,
     /// the call that follows each fix-up site, `strStreamingModule_MakeHandleIndex(ecx, rdx, r8d)`
     /// (`0x144d9edb0`, a leaf that writes one u32 at rdx): map data (after `0x140465a39`), map
     /// types (after `0x144e8b332`), meta data (after `0x142221646`). the placed chunks are final
-    /// here, on the thread that placed them.
+    /// here, on the thread that placed them
     pub post_fixup_calls: [CallSite; 3],
-    /// the external allocations' store, whose physical chunks no placement names.
+    /// the external allocations' store, whose physical chunks no placement names
     pub external_maps: ExternalMaps,
-    /// the texture dictionary store, whose placed chunks the card never reads at window B.
+    /// the texture dictionary store, whose placed chunks the card never reads at window B
     pub txd_store: TxdStore,
 }
 
@@ -78,24 +78,24 @@ pub struct PlaceCount {
 /// `first_global_index` at `+8` and its `slot_count` at `+0x10` as every module's (the external
 /// store's too). its place slot (vtable `+0x18`) is `fwTxdStore_PlaceResource` (`0x1423c5540`),
 /// whose call of the place function is the `host_only` caller at `0x1423c55c3`: a texture
-/// dictionary's chunks are read from the title's own memory, never given a card copy.
+/// dictionary's chunks are read from the title's own memory, never given a card copy
 #[derive(Debug, Clone, Copy)]
 pub struct TxdStore {
     /// the store's static initializer from its vtable on (`0x145bc3fc9`): `lea rax, [rip +
-    /// vtable]; vxorps xmm0, xmm0, xmm0; mov [rip + store], rax`.
+    /// vtable]; vxorps xmm0, xmm0, xmm0; mov [rip + store], rax`
     pub init: usize,
     pub init_code: &'static [u8],
-    /// the vtable's place slot as the image holds it (`fwTxdStore_PlaceResource`).
+    /// the vtable's place slot as the image holds it (`fwTxdStore_PlaceResource`)
     pub place_slot: &'static [u8; 8],
 }
 
 /// in [`TxdStore::init_code`]: the vtable's `lea` displacement and where it counts from, the
-/// store's `mov` displacement and where it counts from.
+/// store's `mov` displacement and where it counts from
 const TXD_VTABLE_DISP: usize = 3;
 const TXD_VTABLE_NEXT: usize = 7;
 const TXD_STORE_DISP: usize = 14;
 const TXD_STORE_NEXT: usize = 18;
-/// the place slot's offset in a streaming module's vtable.
+/// the place slot's offset in a streaming module's vtable
 pub const MODULE_PLACE_SLOT: usize = 0x18;
 
 impl TxdStore {
@@ -104,12 +104,12 @@ impl TxdStore {
         (self.init + next).wrapping_add_signed(disp as isize)
     }
 
-    /// the store, as the initializer's `mov` names it.
+    /// the store, as the initializer's `mov` names it
     pub fn store(&self) -> usize {
         self.disp(TXD_STORE_DISP, TXD_STORE_NEXT)
     }
 
-    /// its vtable, as the initializer's `lea` names it.
+    /// its vtable, as the initializer's `lea` names it
     pub fn vtable(&self) -> usize {
         self.disp(TXD_VTABLE_DISP, TXD_VTABLE_NEXT)
     }
@@ -140,48 +140,48 @@ impl TxdStore {
 /// (`StreamedChunks::allocate_tiny`); every other one through [`ExternalMaps::chunk_alloc`], which
 /// builds a map of that one chunk in its own frame (counts and size only, no descriptor) and
 /// passes it on to the pager's map allocation. so the pager sees one stack map per chunk, the
-/// same for every store, and a request allocated again (state 7) is swept again.
+/// same for every store, and a request allocated again (state 7) is swept again
 #[derive(Debug, Clone, Copy)]
 pub struct ExternalMaps {
-    /// the branch, from the record lookup's arguments to its jump back (`0x144efc836`).
+    /// the branch, from the record lookup's arguments to its jump back (`0x144efc836`)
     pub branch: usize,
     /// its whole code, checked: `mov edx, [rsp+0x2c]; lea rcx, store; call lookup;
     /// cmp byte [rax+0x10], 1; je virtual; mov ecx, 0x60000000; mov byte [rsi+9], 1;
     /// mov [rsi+0x18], rcx; mov rax, [rax+8]; mov [rsi+0x28], rax; jmp back`, then the virtual
-    /// chunk's `mov byte [r14], 1; mov ecx, 0x50000000; jmp`. `rsi` is the request, `r14` its map.
+    /// chunk's `mov byte [r14], 1; mov ecx, 0x50000000; jmp`. `rsi` is the request, `r14` its map
     pub code: &'static [u8],
-    /// the streaming allocator, `fn(streamer, map, pending: *mut u8) -> bool` (`0x1450141e0`).
+    /// the streaming allocator, `fn(streamer, map, pending: *mut u8) -> bool` (`0x1450141e0`)
     pub allocator: usize,
     /// its code up to the tiny slab's call (`StreamedChunks::allocate_tiny`, checked there):
     /// `mov rsi, rdx` (the map, kept), the return for a map of no chunk, `mov rcx, rsi;
     /// call 0x1400f7bd0` ([`ExternalMaps::allocating_call`]), then the loop with the slab: a
     /// chunk of `0x801` bytes or more to `call chunk_alloc` (`rcx` its size, `dl` whether it is
-    /// physical), a smaller one to the slab with its class byte set.
+    /// physical), a smaller one to the slab with its class byte set
     pub allocator_head: &'static [u8],
     /// its code after that call: the loop without the slab (each chunk to `call chunk_alloc`),
-    /// and the returns. nothing else is called between the first call and a chunk's allocation.
+    /// and the returns. nothing else is called between the first call and a chunk's allocation
     pub allocator_tail: &'static [u8],
     /// the allocator's one call, in the sweep: `mov r12, [r14]` (the request); its first chunk's
     /// size padded for the call (`[r12+0x28] += byte [r12+0x8b]`); `lea rdx, [r12+8]` (its map);
-    /// `call allocator` (`0x1425912f5`).
+    /// `call allocator` (`0x1425912f5`)
     pub request_call: usize,
     pub request_call_code: &'static [u8],
     /// `fn(size, physical) -> address` (`0x145014330`): a map of one chunk in its frame
     /// (`[rsp+0x20]`: byte 0 `!physical`, byte 1 `physical`, `+0x20` the size), passed to the
-    /// budgeted map allocation (`0x145014370`, which no other code calls).
+    /// budgeted map allocation (`0x145014370`, which no other code calls)
     pub chunk_alloc: usize,
     pub chunk_alloc_code: &'static [u8],
 }
 
 /// the `lea rcx, [rip + disp]` of the external allocations' store in [`ExternalMaps::branch`]'s
-/// code, and where its displacement counts from.
+/// code, and where its displacement counts from
 pub const EXTERNAL_STORE_DISP: usize = 7;
 pub const EXTERNAL_STORE_NEXT: usize = 0xB;
 
-/// the allocator's first call (`0x1400f7bd0`), in [`ExternalMaps::allocator_head`].
+/// the allocator's first call (`0x1400f7bd0`), in [`ExternalMaps::allocator_head`]
 pub const EXTERNAL_ALLOCATING_CALL: usize = 0x2B;
 
-/// the tiny slab's call in the allocator, between its head and its tail.
+/// the tiny slab's call in the allocator, between its head and its tail
 pub const EXTERNAL_ALLOCATOR_TINY_CALL: usize = 0xCC;
 
 impl ExternalMaps {
@@ -189,7 +189,7 @@ impl ExternalMaps {
     /// `lea` names it. the loader takes the branch for a request whose streaming index (the
     /// request `+0`) the module ranges classify as this store's
     /// (`strStreamingModuleMgr_ClassifyIndex(index) == 0x10`, `0x144efc793`): an index from the
-    /// store's `first_global_index` (`+8`) for its `slot_count` (`+0x10`).
+    /// store's `first_global_index` (`+8`) for its `slot_count` (`+0x10`)
     pub fn store(&self) -> usize {
         let d = EXTERNAL_STORE_DISP;
         let disp = i32::from_le_bytes(self.code[d..d + 4].try_into().unwrap());
@@ -197,7 +197,7 @@ impl ExternalMaps {
     }
 
     /// the allocator's first call, made once for every request it allocates, with the request's
-    /// map in `rcx` (and kept in `rsi`), before any of the map's chunks is allocated.
+    /// map in `rcx` (and kept in `rsi`), before any of the map's chunks is allocated
     pub fn allocating_call(&self) -> CallSite {
         let at = EXTERNAL_ALLOCATING_CALL;
         CallSite {
@@ -206,7 +206,7 @@ impl ExternalMaps {
         }
     }
 
-    /// where [`ExternalMaps::allocator_tail`] starts: after the tiny slab's call.
+    /// where [`ExternalMaps::allocator_tail`] starts: after the tiny slab's call
     pub fn allocator_tail_rva(&self) -> usize {
         self.allocator + EXTERNAL_ALLOCATOR_TINY_CALL + 5
     }
