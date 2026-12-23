@@ -3,26 +3,26 @@
 //! data entries of the rules by hash and the files only tests compile, each
 //! exactly once.
 //!
-//! Here, not in `src/`: `lib.rs` is among the sources, and a test added to
+//! here, not in `src/`: `lib.rs` is among the sources, and a test added to
 //! it would change the key of every kept translation.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-/// First line of a data-entries file: its hash keys its own programs, not
+/// first line of a data-entries file: its hash keys its own programs, not
 /// the translator's.
 const DATA_ENTRIES: &str = "// The entries of ";
 
-/// Whether `name` (relative to `src`, `/`-separated) is a module its parent
+/// whether `name` (relative to `src`, `/`-separated) is a module its parent
 /// declares only for tests: `#[cfg(test)]` on the line before `mod <stem>;`.
-/// Such a file is never compiled into the translator, so editing it must not
-/// change every kept translation's key. Nothing else is exempt: a file the
+/// such a file is never compiled into the translator, so editing it must not
+/// change every kept translation's key. nothing else is exempt: a file the
 /// translator compiles, `#[cfg(test)]` blocks inside it included, stays listed.
 fn test_only(src: &Path, name: &str) -> bool {
     let path = Path::new(name);
     let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else { return false };
     let dir = path.parent().unwrap_or(Path::new(""));
-    // The parent module: `dir/mod.rs`, or `dir.rs` beside the folder, or
+    // the parent module: `dir/mod.rs`, or `dir.rs` beside the folder, or
     // `lib.rs` for a file at the top.
     let parents = if dir.as_os_str().is_empty() {
         vec![src.join("lib.rs")]
@@ -104,7 +104,7 @@ fn sources_holds_every_source_but_the_data_entries_once() {
     );
 }
 
-/// Only a module its parent declares with `#[cfg(test)]` is exempt: test-only
+/// only a module its parent declares with `#[cfg(test)]` is exempt: test-only
 /// submodules are; a module the translator compiles is not, even one that
 /// holds `#[cfg(test)]` blocks of its own (`emit/lower.rs`).
 #[test]

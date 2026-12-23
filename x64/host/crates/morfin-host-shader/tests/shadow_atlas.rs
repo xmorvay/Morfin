@@ -1,17 +1,17 @@
-//! Issue #2806: the shadow-mask atlas of the constant-cost local shadows is
+//! issue #2806: the shadow-mask atlas of the constant-cost local shadows is
 //! written and read as `round(63 sqrt(v)) << 2 | min(class, 3)` by every
 //! program of it, so that the tiled lighting's byte / 255 reads the
-//! visibility. The translated writers' rules store the value above the class,
+//! visibility. the translated writers' rules store the value above the class,
 //! and no replacement of the atlas keeps the console's `class << 6 | value`.
 //!
-//! Here, not in `src/`: `emit/by_hash.rs` is among `morfin_host_shader::sources`, and
-//! a test added to it would change the key of every kept translation. The rules
+//! here, not in `src/`: `emit/by_hash.rs` is among `morfin_host_shader::sources`, and
+//! a test added to it would change the key of every kept translation. the rules
 //! are read from the text of `emit/by_hash/code.rs`, whose table is the
 //! crate's own.
 
 use std::path::Path;
 
-/// The words of every rule of `code.rs` whose `fnv` is `fnv`, in table order.
+/// the words of every rule of `code.rs` whose `fnv` is `fnv`, in table order.
 fn rule_words(fnv: &str) -> Vec<u32> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/emit/by_hash/code.rs");
     let text = std::fs::read_to_string(path).unwrap();
@@ -21,7 +21,7 @@ fn rule_words(fnv: &str) -> Vec<u32> {
             continue;
         }
         let list = rule.split("words: &[").nth(1).unwrap();
-        // Up to the list's `]`, past the comments (which name registers as `s[36:37]`).
+        // up to the list's `]`, past the comments (which name registers as `s[36:37]`).
         for line in list.lines().map(|l| l.split("//").next().unwrap().trim()) {
             let (line, end) = match line.split_once(']') {
                 Some((line, _)) => (line, true),
@@ -67,7 +67,7 @@ fn translated_writers_keep_the_visibility_in_the_high_bits() {
             "v_lshl_or_b32 v6, v6, 2, v7",
         ]
     );
-    // The Checkerboard rule merges two `s_and_b32`: the title's words it
+    // the Checkerboard rule merges two `s_and_b32`: the title's words it
     // replaces decode as s0 = s80 & exec_lo, s36 = exec_lo, s39 = exec_lo & s0,
     // so s39 (and SCC, s39 != 0) is s80 & exec_lo, what the merged one computes.
     assert_eq!(

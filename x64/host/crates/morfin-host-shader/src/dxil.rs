@@ -1,4 +1,4 @@
-//! The DXIL program inside a container's `DXIL` (or `STAT`) part.
+//! the DXIL program inside a container's `DXIL` (or `STAT`) part.
 //!
 //! ```text
 //! 0x00  program version u32   (kind << 16 | major << 4 | minor)
@@ -67,18 +67,18 @@ pub struct DxilProgram<'a> {
     pub dxil_version: u32,
     /// LLVM bitcode (starts with `BC C0 DE`).
     pub bitcode: &'a [u8],
-    /// Bytes between the bitcode header and the bitcode. Empty on PC.
+    /// bytes between the bitcode header and the bitcode. empty on PC.
     pub prefix: &'a [u8],
-    /// Bytes after the bitcode, up to the program size. Empty on PC.
+    /// bytes after the bitcode, up to the program size. empty on PC.
     pub trailer: &'a [u8],
 }
 
 /// Xbox additions recognised around the bitcode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct XboxExtras {
-    /// The prefix starts with an `XDAT` table.
+    /// the prefix starts with an `XDAT` table.
     pub xdat: bool,
-    /// The trailer contains an `xbop` blob (compiler options).
+    /// the trailer contains an `xbop` blob (compiler options).
     pub xbop: bool,
 }
 
@@ -118,7 +118,7 @@ impl<'a> DxilProgram<'a> {
         })
     }
 
-    /// True for a program laid out exactly like PC DXIL.
+    /// true for a program laid out exactly like PC DXIL.
     pub fn is_standard_layout(&self) -> bool {
         self.prefix.is_empty() && self.trailer.is_empty()
     }

@@ -1,5 +1,5 @@
-//! Ultra GI reflection rules, adapted from MarkPorohnja's VODKA #902 tests.
-//! Exercise the same compiled tables as lowering and cache lookup, without game files.
+//! ultra GI reflection rules, adapted from MarkPorohnja's VODKA #902 tests.
+//! exercise the same compiled tables as lowering and cache lookup, without game files.
 use super::{Feed, LDS_BYTES, code_rules_for, feed_code, lds_bytes, lds_rule};
 use crate::native::ComputeIo;
 
@@ -49,7 +49,7 @@ fn reflection_rules_match_only_the_stored_code_and_key_their_lds() {
         let mut occupied = vec![false; len];
         let mut expected = Feed(blake3::Hasher::new());
         assert_eq!(code_rules_for(len, fnv).count(), count);
-        // The head and the loop have unused words padded with s_nop. Every
+        // the head and the loop have unused words padded with s_nop. every
         // other replacement must fit exactly, without erasing the next instruction.
         for r in code_rules_for(len, fnv) {
             assert!(r.every_host);
@@ -173,7 +173,7 @@ fn the_cache_has_sixteen_entries_a_column() {
     );
 }
 
-/// The positions start behind the colours of entries 0..255 (three dwords each from
+/// the positions start behind the colours of entries 0..255 (three dwords each from
 /// byte 260, which the rules leave where they are) and end inside the program's LDS.
 #[test]
 fn the_cache_fits_its_lds() {
@@ -205,12 +205,12 @@ fn the_cache_fits_its_lds() {
     }
 }
 
-/// Whether a rule is one of the stores': it names `s90`.
+/// whether a rule is one of the stores': it names `s90`.
 fn of_the_stores(words: &[u32]) -> bool {
     text(words).iter().any(|t| t.contains("s90"))
 }
 
-/// The words of the rules of the stores (`s90`), in table order.
+/// the words of the rules of the stores (`s90`), in table order.
 fn rule_words(fnv: u64) -> Vec<u32> {
     code_rules_for(length(fnv), fnv)
         .filter(|r| of_the_stores(r.words))
@@ -218,7 +218,7 @@ fn rule_words(fnv: u64) -> Vec<u32> {
         .collect()
 }
 
-/// The rules of the tiles: where each starts, and its instructions ([`text_at`]).
+/// the rules of the tiles: where each starts, and its instructions ([`text_at`]).
 fn tile_rules(fnv: u64) -> Vec<(usize, Vec<String>)> {
     code_rules_for(length(fnv), fnv)
         .filter(|r| !of_the_stores(r.words))
@@ -237,7 +237,7 @@ fn text(words: &[u32]) -> Vec<String> {
 fn text_at(at: usize, words: &[u32]) -> Vec<String> {
     const S_NOP: u32 = 0xBF80_0000;
     let own = |w: u32| matches!(w >> 16, 0xBF81 | 0xBF82 | 0xBF84 | 0xBF85 | 0xBF87);
-    // None of these rules' words is an instruction's second: each is decoded alone.
+    // none of these rules' words is an instruction's second: each is decoded alone.
     let plain: Vec<u32> = words
         .iter()
         .map(|&w| if own(w) { S_NOP } else { w })
@@ -249,7 +249,7 @@ fn text_at(at: usize, words: &[u32]) -> Vec<String> {
         .iter()
         .map(|i| i.text(true))
         .collect();
-    // A word of the decoder's own text for each word that is an instruction of its own;
+    // a word of the decoder's own text for each word that is an instruction of its own;
     // a two-word instruction (the stores' rules have them) is one line, and none of
     // those rules has a branch.
     if words.iter().any(|&w| own(w)) {
@@ -273,7 +273,7 @@ fn text_at(at: usize, words: &[u32]) -> Vec<String> {
     out
 }
 
-/// What the rules' coordinate instructions give a texel `(v0, v1)` when `s90` is
+/// what the rules' coordinate instructions give a texel `(v0, v1)` when `s90` is
 /// `s`: the destination register and its value, in the rules' order. (The only
 /// instructions of the rules besides the one that makes `s90`.)
 fn coordinates(rule: &[String], s: u32, v0: u32, v1: u32) -> Vec<(String, u32)> {
@@ -346,7 +346,7 @@ fn the_stores_shift_by_s90() {
     );
 }
 
-/// With `s90` = 1 (half resolution: `s6` is 1) the four stores are at the texel's four
+/// with `s90` = 1 (half resolution: `s6` is 1) the four stores are at the texel's four
 /// pixels, as in the title's code; with `s90` = 0 (full: `s6` is 2) all four are at the
 /// texel.
 #[test]
@@ -357,7 +357,7 @@ fn a_texel_is_stored_at_its_pixels() {
             let pairs = |s| -> Vec<(u32, u32)> {
                 let c = coordinates(&rule, s, x, y);
                 assert_eq!(c.len(), 8, "{fnv}: four stores' coordinates");
-                // A store's y, then its x: (x, y).
+                // a store's y, then its x: (x, y).
                 c.chunks(2)
                     .map(|p| {
                         assert!(
@@ -387,7 +387,7 @@ fn a_texel_is_stored_at_its_pixels() {
     }
 }
 
-/// The tiles' rules, as instructions: the head that keeps what a pass needs, the tile
+/// the tiles' rules, as instructions: the head that keeps what a pass needs, the tile
 /// and the passes with what follows a pass, the group in the tile and the corner in
 /// texels, and the program's two ends.
 #[test]
@@ -428,7 +428,7 @@ fn a_group_is_a_tile_and_four_passes() {
             ],
             "{fnv}"
         );
-        // The program's end is the word at 0x94 and what follows a pass starts at 0x70.
+        // the program's end is the word at 0x94 and what follows a pass starts at 0x70.
         assert_eq!(rules[1].0 + 4 * 12, 0x94, "{fnv}");
         assert_eq!(rules[1].0 + 4 * 3, 0x70, "{fnv}");
         assert_eq!(
@@ -446,7 +446,7 @@ fn a_group_is_a_tile_and_four_passes() {
     }
 }
 
-/// The registers of a wave as a pass's scalar code and one thread's `v0`, `v1`, `v3` see
+/// the registers of a wave as a pass's scalar code and one thread's `v0`, `v1`, `v3` see
 /// them, and the few instructions of the rules and of the title's code after them.
 #[derive(Default)]
 struct Lane {
@@ -469,7 +469,7 @@ impl Lane {
         let (name, ops) = text.split_once(' ').unwrap();
         let ops: Vec<&str> = ops.split(", ").collect();
         if name == "s_mov_b64" {
-            // The masks: nothing of a lane's own.
+            // the masks: nothing of a lane's own.
             return;
         }
         let (a, b) = (
@@ -524,9 +524,9 @@ fn water_history_halves_only_the_half_resolution_candidates() {
             "v_lshrrev_b32 v15, 1, v15",
         ]
     );
-    // The width comparison is uniform. For any active lane the full
+    // the width comparison is uniform. for any active lane the full
     // resolution branch takes the converted pair directly to 0x11f48.
-    // Otherwise the reconstruction at 0x11ea8 needs the old texel pair.
+    // otherwise the reconstruction at 0x11ea8 needs the old texel pair.
     for (cx, cy) in [(1u32, 1u32), (1280, 719), (3838, 2158), (16382, 16382)] {
         for x in cx - 1..=cx + 1 {
             for y in cy - 1..=cy + 1 {
@@ -550,8 +550,8 @@ fn water_history_halves_only_the_half_resolution_candidates() {
 #[test]
 fn water_depth_and_normal_tap_inputs_at_adjacent_tiles() {
     // PoolBoyVI #1285 (f9b352b3) documents the original loop head and
-    // offset pairs. Re-encode just those inputs around the production
-    // rules. This characterizes addresses, not which samples contribute.
+    // offset pairs. re-encode just those inputs around the production
+    // rules. this characterizes addresses, not which samples contribute.
     const TABLE: usize = 0x131e0;
     let mut code = vec![0u8; length(WATER)];
     code[0x1d8..0x1dc].copy_from_slice(&0x8F02_814Au32.to_le_bytes());
@@ -559,7 +559,7 @@ fn water_depth_and_normal_tap_inputs_at_adjacent_tiles() {
         let at = TABLE + 4 * i;
         code[at..at + 4].copy_from_slice(&word.to_le_bytes());
     }
-    // Exercise the unmodified tap loop regardless of the process switch.
+    // exercise the unmodified tap loop regardless of the process switch.
     let rules = super::code_rules_with(length(WATER), WATER, || false);
     super::apply_code_rules(&mut code, rules);
     let word = |at: usize| u32::from_le_bytes(code[at..at + 4].try_into().unwrap());
@@ -567,9 +567,9 @@ fn water_depth_and_normal_tap_inputs_at_adjacent_tiles() {
     let coords = text(&[word(0x1d0), word(0x1d4), word(0x1d8)]);
     assert_eq!(coords[2], "s_lshl_b32 s2, s74, 1");
 
-    // Last and first columns across x = 32, at the bottom of the tiles.
-    // Supply trace texels directly, independently of the store test's
-    // group-to-texel arithmetic. At full resolution the left lane's +1
+    // last and first columns across x = 32, at the bottom of the tiles.
+    // supply trace texels directly, independently of the store test's
+    // group-to-texel arithmetic. at full resolution the left lane's +1
     // taps reach the next tile even though its only store is at x = 31.
     for (scale, group, (x, y), (px, py)) in [
         (1u32, 0, (15, 23), (30, 46)),
@@ -676,8 +676,8 @@ fn water_tap_trial_preserves_half_resolution_and_all_four_iterations() {
 fn water_writes_each_pixel_once_at_both_resolutions() {
     let head = text(water_rule(0x88).words);
     let shifts = text(water_rule(0x1d0).words);
-    // The packed path must land on the same instruction as the unpacked
-    // path's fallthrough. Check the store and the branch target separately
+    // the packed path must land on the same instruction as the unpacked
+    // path's fallthrough. check the store and the branch target separately
     // because the image instruction has two words.
     let packed = water_rule(0x12f7c);
     assert_eq!(text_at(packed.from, packed.words), ["s_branch 0x12f8c"]);
@@ -707,7 +707,7 @@ fn water_writes_each_pixel_once_at_both_resolutions() {
                 let tile = lane.get("s6");
                 let quarter = lane.get("s17");
                 assert_eq!((tile, quarter), (group / groups, group % groups));
-                // Adjacent 16x16 output tiles. The title adds the quarter's
+                // adjacent 16x16 output tiles. the title adds the quarter's
                 // 8x8 origin and the lane's coordinates before the shifts.
                 let x = tile * scale * 8 + quarter % scale * 8 + thread % 8;
                 let y = quarter / scale * 8 + thread / 8;
@@ -737,12 +737,12 @@ fn water_writes_each_pixel_once_at_both_resolutions() {
     }
 }
 
-/// A group of the title's dispatch filters its tile, the one the list names at the
+/// a group of the title's dispatch filters its tile, the one the list names at the
 /// group's number: at half resolution in one pass, the 8 x 8 texels at the list's
 /// corner; at full resolution in four, the 16 x 16 texels at twice it, each once.
 #[test]
 fn a_group_filters_its_tile() {
-    // The title's code between the rules and the texel, SpatialFilter_Std's 0x100-0x124
+    // the title's code between the rules and the texel, SpatialFilter_Std's 0x100-0x124
     // without the conversion at 0x120 (SpatialFilter's is the same): `v3` is 1 at full
     // resolution and 0 at half (0xe0-0xe8), `s3, s2` the tile's corner from the list
     // (0xd4, 0xdc).
@@ -812,11 +812,11 @@ fn a_group_filters_its_tile() {
                     texels.push((lane.get("v0"), lane.get("v1")));
                     passes += 1;
                     assert!(passes <= 4, "filter did not terminate");
-                    // The body loads over `s4`, `s5` and the group's number.
+                    // the body loads over `s4`, `s5` and the group's number.
                     for reg in ["s4", "s5", "s10"] {
                         lane.r.insert(reg.to_owned(), 0xDEAD_BEEF);
                     }
-                    // The program's end: 0x70.
+                    // the program's end: 0x70.
                     lane.run(&tile[3]);
                     lane.run(&tile[4]);
                     assert_eq!(tile[5], "s_cbranch_scc0 0x94");

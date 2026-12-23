@@ -1,13 +1,13 @@
-//! Loops in the shape DXC writes them (`MORFIN_LOOP_SHAPE=1`), for
+//! loops in the shape DXC writes them (`MORFIN_LOOP_SHAPE=1`), for
 //! vkd3d-proton's DXIL-to-SPIR-V step on Linux.
 //!
-//! The translation keeps the console program's control flow: any reducible
+//! the translation keeps the console program's control flow: any reducible
 //! graph, which DXIL allows and the Windows drivers take. vkd3d-proton has to
 //! turn it into SPIR-V's nested constructs and gets some shapes wrong
 //! (invalid SPIR-V that NVIDIA's Vulkan compiler stops on, or a crash of its
 //! own): above all loops with several back edges, loops left towards several
 //! places, and loops left only by returning. DXC's loops have none of these.
-//! This pass gives every loop
+//! this pass gives every loop
 //!
 //! - one return block for the whole program, so that a loop left by
 //!   returning has an exit edge (and vkd3d-proton has no early returns to
@@ -16,18 +16,18 @@
 //!   that does, whose phis join what they brought;
 //! - one exit: the edges that left the loop go to a new block whose phi
 //!   (`sel`) says which way each came from, and a chain of branches on it
-//!   goes on to the old targets. Phis of the old targets take their loop
+//!   goes on to the old targets. phis of the old targets take their loop
 //!   values through phis of the exit block, and so do values defined in the
 //!   loop and read after it (the exit block now stands between them).
 //!
-//! The program computes the same values and has the same effects for every
-//! input; it only takes a few more branches. Innermost loops first, one
+//! the program computes the same values and has the same effects for every
+//! input; it only takes a few more branches. innermost loops first, one
 //! change at a time, the graph examined again after each.
 
 use super::opt::map_operands;
 use super::{Module, Op, Term, V, for_each_operand, pred, successors};
 
-/// Whether the pass runs (`MORFIN_LOOP_SHAPE=1`).
+/// whether the pass runs (`MORFIN_LOOP_SHAPE=1`).
 fn on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var("MORFIN_LOOP_SHAPE").is_ok_and(|v| v.trim() == "1"))
@@ -35,8 +35,8 @@ fn on() -> bool {
 
 const NONE: usize = usize::MAX;
 
-/// The blocks reached from the entry, their edges and dominators.
-/// Rules named in `MORFIN_LOOP_SHAPE_OFF` (a comma list of `join`,
+/// the blocks reached from the entry, their edges and dominators.
+/// rules named in `MORFIN_LOOP_SHAPE_OFF` (a comma list of `join`,
 /// `do-while`) are skipped: dxil-spirv's structurizer trips over different
 /// shaders with and without each, so a cache can be made from several runs.
 fn off(rule: &str) -> bool {
@@ -53,15 +53,15 @@ fn off(rule: &str) -> bool {
 }
 
 struct Graph {
-    /// Per block: its successors, each once.
+    /// per block: its successors, each once.
     succ: Vec<Vec<usize>>,
-    /// Per reached block: the reached blocks that branch to it, each once.
+    /// per reached block: the reached blocks that branch to it, each once.
     preds: Vec<Vec<usize>>,
-    /// Reached blocks in reverse postorder.
+    /// reached blocks in reverse postorder.
     order: Vec<usize>,
-    /// Per block: its place in `order` ([`NONE`]: not reached).
+    /// per block: its place in `order` ([`NONE`]: not reached).
     number: Vec<usize>,
-    /// Per reached block: its immediate dominator (the entry's is itself).
+    /// per reached block: its immediate dominator (the entry's is itself).
     idom: Vec<usize>,
 }
 
@@ -110,7 +110,7 @@ impl Graph {
                 preds[s].push(b);
             }
         }
-        // Cooper, Harvey and Kennedy's iteration.
+        // cooper, Harvey and Kennedy's iteration.
         let mut idom = vec![NONE; n];
         idom[0] = 0;
         let mut changed = true;
@@ -156,7 +156,7 @@ impl Graph {
         self.number[b] != NONE
     }
 
-    /// Whether every path from the entry to `b` passes `a`.
+    /// whether every path from the entry to `b` passes `a`.
     fn dominates(&self, a: usize, mut b: usize) -> bool {
         if !self.reached(a) || !self.reached(b) {
             return false;
@@ -173,17 +173,17 @@ impl Graph {
     }
 }
 
-/// A natural loop.
+/// a natural loop.
 struct Loop {
     header: usize,
-    /// The blocks that branch back to the header (it may be one of them).
+    /// the blocks that branch back to the header (it may be one of them).
     latches: Vec<usize>,
-    /// Per block: whether it is in the loop.
+    /// per block: whether it is in the loop.
     body: Vec<bool>,
     size: usize,
 }
 
-/// Every loop of the graph (one per header, its back edges together),
+/// every loop of the graph (one per header, its back edges together),
 /// innermost first.
 fn loops(g: &Graph) -> Vec<Loop> {
     let n = g.succ.len();
@@ -237,12 +237,12 @@ impl Module {
         if self.blocks.is_empty() {
             return 0;
         }
-        // Exit phis can't carry pointers (dxil-spirv can't type a pointer
+        // exit phis can't carry pointers (dxil-spirv can't type a pointer
         // phi), so first give every use of an address its own copy of it.
         self.local_geps();
         let mut changes = 0;
         {
-            // One return block where a loop has no exit edge (it is left by
+            // one return block where a loop has no exit edge (it is left by
             // returning) or where there are several returns: vkd3d-proton
             // wraps a program with early returns in a loop of its own to
             // make them breaks, and that loop can come out without a
@@ -264,13 +264,13 @@ impl Module {
             }
         }
         changes += self.split_exit_tails();
-        // Each change leaves one loop in shape and others as they were, so
+        // each change leaves one loop in shape and others as they were, so
         // this ends; the bound only guards against a mistake here.
         for _ in 0..4 * self.blocks.len() + 16 {
             let g = Graph::of(self);
             let mut changed = false;
             for l in loops(&g) {
-                // A loop whose latch decides whether to go round again (a
+                // a loop whose latch decides whether to go round again (a
                 // do-while, or a loop that also leaves from its latch) gets
                 // a latch block of its own that only goes back, as DXC
                 // writes them: dxil-spirv's structurizer crashes on some of
@@ -307,12 +307,12 @@ impl Module {
         changes
     }
 
-    /// Every scalar phi becomes a per-invocation variable: each block
+    /// every scalar phi becomes a per-invocation variable: each block
     /// that came in stores its value at its end, and the block loads it
-    /// where the phi was. With no phis left, dxil-spirv's structurizer has
+    /// where the phi was. with no phis left, dxil-spirv's structurizer has
     /// none to place (its `insert_phi` asserts on some shaders); drivers
-    /// put the variables back in registers. Booleans are kept as `i32`.
-    /// The number of phis replaced.
+    /// put the variables back in registers. booleans are kept as `i32`.
+    /// the number of phis replaced.
     pub(super) fn demote_phis(&mut self) -> usize {
         let i32t = self.int(32);
         let mut n = 0;
@@ -350,7 +350,7 @@ impl Module {
                     };
                     self.store(from, slot, v);
                 }
-                // The load (and the test, for a boolean) where the phi was.
+                // the load (and the test, for a boolean) where the phi was.
                 let before = self.blocks[b].body.len();
                 let mut value = self.load(b, slot);
                 if boolean {
@@ -388,9 +388,9 @@ impl Module {
         n
     }
 
-    /// Copy each address computation (`getelementptr`, or a handle) into
+    /// copy each address computation (`getelementptr`, or a handle) into
     /// every other block that uses it, so addresses never cross blocks
-    /// and never need a phi. Their operands (indices, the alloca or
+    /// and never need a phi. their operands (indices, the alloca or
     /// global) still may.
     fn local_geps(&mut self) {
         let mut def = vec![usize::MAX; self.insts.len()];
@@ -413,7 +413,7 @@ impl Module {
             self.blocks[b].body = body;
         }
     }
-    /// An address, or a pure call that makes something holding one (a
+    /// an address, or a pure call that makes something holding one (a
     /// `%dx.types.Handle`): free to recompute, impossible to phi.
     fn address_like(&self, i: u32) -> bool {
         match &self.insts[i as usize].op {
@@ -458,7 +458,7 @@ impl Module {
         V::Inst(c)
     }
 
-    /// Every return becomes a branch to one block that returns. 1 if
+    /// every return becomes a branch to one block that returns. 1 if
     /// anything changed.
     fn one_return(&mut self) -> usize {
         let g = Graph::of(self);
@@ -485,15 +485,15 @@ impl Module {
         1
     }
 
-    /// A small block that ends the program (it goes straight to the return
+    /// a small block that ends the program (it goes straight to the return
     /// block), reached from several places, gets a copy per place: a
     /// shared "discard and finish" block reached from inside nested
     /// selections and after loops makes dxil-spirv's structurizer pull the
-    /// code after a loop into the loop (invalid SPIR-V). The copies do the
+    /// code after a loop into the loop (invalid SPIR-V). the copies do the
     /// same; only blocks that do something (an empty one is no help), with
     /// at most four predecessors and no phis, whose values are not read
     /// elsewhere.
-    /// The number of blocks split.
+    /// the number of blocks split.
     fn split_exit_tails(&mut self) -> usize {
         let g = Graph::of(self);
         let mut changes = 0;
@@ -556,7 +556,7 @@ impl Module {
         changes
     }
 
-    /// The loop's back edges go to one new latch.
+    /// the loop's back edges go to one new latch.
     fn one_latch(&mut self, l: &Loop) {
         let h = l.header;
         let latch = self.new_block();
@@ -595,9 +595,9 @@ impl Module {
         self.blocks[latch].term = Some(Term::Br(h));
     }
 
-    /// Blocks that each either leave the loop or go round again (to the
+    /// blocks that each either leave the loop or go round again (to the
     /// latch) decide that in one block they all go to instead; dxil-spirv's
-    /// structurizer trips over two such blocks. Whether anything changed.
+    /// structurizer trips over two such blocks. whether anything changed.
     fn join_latch_exits(&mut self, g: &Graph, l: &Loop) -> bool {
         let latch = l.latches[0];
         let mut exit = None;
@@ -641,7 +641,7 @@ impl Module {
         }
         self.set_phi(leave, incoming);
         self.blocks[j].term = Some(Term::CondBr(leave, x, latch));
-        // Phi entries from the deciders now come through `j`.
+        // phi entries from the deciders now come through `j`.
         let from: Vec<usize> = deciders.iter().map(|d| d.0).collect();
         for target in [x, latch] {
             for p in self.blocks[target].phis.clone() {
@@ -663,8 +663,8 @@ impl Module {
         true
     }
 
-    /// The loop's exit edges go to one new block, if they went to more than
-    /// one place. Whether anything changed.
+    /// the loop's exit edges go to one new block, if they went to more than
+    /// one place. whether anything changed.
     fn one_exit(&mut self, g: &Graph, l: &Loop) -> bool {
         let body = &l.body;
         let (mut exiting, mut targets): (Vec<usize>, Vec<usize>) = (Vec::new(), Vec::new());
@@ -690,7 +690,7 @@ impl Module {
         let i32t = self.int(32);
         let exit = self.new_block();
 
-        // Which way each exiting block left, and its exit edges to `exit`.
+        // which way each exiting block left, and its exit edges to `exit`.
         let sel = self.phi(exit, i32t);
         let mut ways = Vec::new();
         for &u in &exiting {
@@ -723,7 +723,7 @@ impl Module {
         }
         self.set_phi(sel, ways);
 
-        // The chain: `exit` tests way 0, the next block way 1, ...; the
+        // the chain: `exit` tests way 0, the next block way 1, ...; the
         // last test's other side is the last way.
         let m = targets.len();
         let mut chain = vec![exit];
@@ -744,7 +744,7 @@ impl Module {
         }
         reached_from[m - 1] = chain[m - 2];
 
-        // Phis of the targets take their loop values through `exit`.
+        // phis of the targets take their loop values through `exit`.
         for (k, &v) in targets.iter().enumerate() {
             for p in self.blocks[v].phis.clone() {
                 let Op::Phi(incoming) = &self.insts[p as usize].op else {
@@ -768,7 +768,7 @@ impl Module {
             }
         }
 
-        // Values defined in the loop and read outside it.
+        // values defined in the loop and read outside it.
         let mut def = vec![NONE; self.insts.len()];
         for (b, blk) in self.blocks.iter().enumerate() {
             for &i in blk.phis.iter().chain(&blk.body) {

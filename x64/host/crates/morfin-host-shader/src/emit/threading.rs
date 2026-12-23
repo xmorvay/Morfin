@@ -1,5 +1,5 @@
-//! Jump threading for uniform diamonds. One arm can set a flag that fixes
-//! the join's next branch. Registers recycled on that arm then never reach
+//! jump threading for uniform diamonds. one arm can set a flag that fixes
+//! the join's next branch. registers recycled on that arm then never reach
 //! the other successor, even if an ordinary SSA phi joins their values.
 use crate::gfx10::{Fields, Operand, Valu};
 use crate::ir::{Exit, Program, Reg, Value};
@@ -53,8 +53,8 @@ pub(super) fn constant_edges(p: &Program, st: &Structured) -> Vec<(usize, usize,
         if when == Bool::TRUE || when == Bool::FALSE {
             continue;
         }
-        // Keep memory accesses and wave operations at their original
-        // reconvergence point. Only duplicate scalar ALU and comparisons.
+        // keep memory accesses and wave operations at their original
+        // reconvergence point. only duplicate scalar ALU and comparisons.
         if !block.insts.iter().all(|i| match &i.fields {
             Fields::Sop { .. } => true,
             Fields::Sopp { .. } => i.name().starts_with("s_cbranch_"),
@@ -66,7 +66,7 @@ pub(super) fn constant_edges(p: &Program, st: &Structured) -> Vec<(usize, usize,
         let [a, b] = block.preds.as_slice() else {
             continue;
         };
-        // A triangle has a direct edge from the fork to the join. A full
+        // a triangle has a direct edge from the fork to the join. a full
         // diamond has an unconditional jump at the end of each arm.
         let arm_from = |arm: usize| match p.blocks[arm].preds.as_slice() {
             &[fork] if p.blocks[arm].exit == Exit::Jump(join) => Some(fork),
@@ -101,8 +101,8 @@ pub(super) fn constant_edges(p: &Program, st: &Structured) -> Vec<(usize, usize,
                     .map_or(v, |p| p.args[edge]);
                 constants.get(&input).copied()
             };
-            // Restrict the branch's decision diagram to known comparisons.
-            // Unknown tests stop the proof. Keep the original join for the
+            // restrict the branch's decision diagram to known comparisons.
+            // unknown tests stop the proof. keep the original join for the
             // other arm, which may still go either way.
             let mut cond = when;
             while let Some((Atom::Lane(id), lo, hi)) = st.bools.node(cond) {

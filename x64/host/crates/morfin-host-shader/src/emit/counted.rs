@@ -1,20 +1,20 @@
-//! Loops that count to a literal: a loop whose one back edge is taken on a
+//! loops that count to a literal: a loop whose one back edge is taken on a
 //! compare of a counter with a constant, where the counter starts at a
 //! constant and is stepped by a constant once a pass, ends after a number
-//! of passes the code states. The lowering leaves the iteration limit
+//! of passes the code states. the lowering leaves the iteration limit
 //! (`lower::LOOP_LIMIT`) off such a loop: the limit is for a loop whose end
 //! depends on data, and it cut these short where the title counts past it
 //! (three pixel programs that take 1,024 samples a pixel were left after
 //! 128: a run's loop report).
 //!
-//! The shape, on the IR's values: the header has one back edge, from a
+//! the shape, on the IR's values: the header has one back edge, from a
 //! block that ends in `s_cbranch_scc0` or `s_cbranch_scc1`; SCC there is
 //! made by `s_cmp_*` or `s_cmpk_*` (32 bits) of a value with a constant;
 //! that value is one of the header's joins plus a constant (through
 //! `s_add_*`, `s_sub_*`, `s_addk_i32` of constants and plain copies: a
 //! loop the title's compiler unrolled steps its counter several times a
 //! pass), and the join takes a constant from every entry and itself plus a
-//! constant from the back edge. The values are SSA, so each is that
+//! constant from the back edge. the values are SSA, so each is that
 //! function of the join wherever its instruction stands in the loop; a
 //! scalar instruction runs in every thread that reaches it
 //! (`structure::Structured::guards`), so every thread makes the same
@@ -25,7 +25,7 @@ use std::collections::HashMap;
 use crate::gfx10::{Fields, Operand};
 use crate::ir::{Exit, Inst, Program, Reg, Value};
 
-/// The most passes a count is followed for. A loop that counts further is
+/// the most passes a count is followed for. a loop that counts further is
 /// not told from one that does not end, and keeps the limit.
 const FOLLOWED: u32 = 1 << 20;
 
@@ -60,7 +60,7 @@ fn immediate(op: Operand) -> Option<u32> {
     }
 }
 
-/// A 32-bit scalar compare of a register with a constant: the relation,
+/// a 32-bit scalar compare of a register with a constant: the relation,
 /// whether it is signed, the constant, and the register's value.
 fn compare(inst: &Inst) -> Option<(Rel, bool, u32, Value)> {
     let name = inst.name();
@@ -99,7 +99,7 @@ fn compare(inst: &Inst) -> Option<(Rel, bool, u32, Value)> {
     Some((rel, signed, k, *v))
 }
 
-/// A register stepped by a constant: the value stepped and the step.
+/// a register stepped by a constant: the value stepped and the step.
 fn stepped(inst: &Inst) -> Option<(Value, u32)> {
     let Fields::Sop { src, imm, .. } = &inst.fields else { return None };
     let [(Reg::S(_), from)] = inst.reads.as_slice() else { return None };
@@ -113,7 +113,7 @@ fn stepped(inst: &Inst) -> Option<(Value, u32)> {
     (step != 0).then_some((*from, step))
 }
 
-/// A program's values by the instruction that makes each.
+/// a program's values by the instruction that makes each.
 pub(super) struct Counted<'a> {
     p: &'a Program,
     made: HashMap<Value, (usize, usize)>,
@@ -164,7 +164,7 @@ impl<'a> Counted<'a> {
         (v, by)
     }
 
-    /// The constant `v` is, where one instruction says so.
+    /// the constant `v` is, where one instruction says so.
     fn constant(&self, v: Value) -> Option<u32> {
         let inst = self.inst(self.source(v))?;
         let Fields::Sop { src, imm, .. } = &inst.fields else { return None };
@@ -175,7 +175,7 @@ impl<'a> Counted<'a> {
         }
     }
 
-    /// The passes the loop at `header` makes each time it is entered, if it
+    /// the passes the loop at `header` makes each time it is entered, if it
     /// counts to a literal (the module's comment). `back` tells the
     /// header's predecessors that are back edges.
     pub(super) fn passes(&self, header: usize, back: impl Fn(usize) -> bool) -> Option<u32> {
@@ -196,11 +196,11 @@ impl<'a> Counted<'a> {
             "s_cbranch_scc0" => false,
             _ => return None,
         };
-        // The back edge is taken while the compare gives this.
+        // the back edge is taken while the compare gives this.
         let stays = on == (taken == header);
         let scc = branch.reads.iter().find(|r| r.0 == Reg::Scc)?.1;
         let (rel, signed, k, tested) = compare(self.inst(scc)?)?;
-        // The join the test reads, and what the back edge gives it.
+        // the join the test reads, and what the back edge gives it.
         let (join, ahead) = self.plus(tested);
         let join = h.phis.iter().find(|f| f.value == join)?;
         if join.args.len() != h.preds.len() {

@@ -1,7 +1,7 @@
-// The entries of by_hash::LOCAL_WAVE_BODY. Only matching program keys include this data.
+// the entries of by_hash::LOCAL_WAVE_BODY. only matching program keys include this data.
 // motixo PR #1850 via recompdev/tequila 49973e7 (GPL-3.0).
-// Only the shadow sampling body is wave-local. Mirror the uniform spills
-// into lanes 0 and 1 of each half. The reductions and atomics after the
+// only the shadow sampling body is wave-local. mirror the uniform spills
+// into lanes 0 and 1 of each half. the reductions and atomics after the
 // join still need both halves of the console wave.
 &[
     (0x0a5ecfee6b79e13b, 0x1138, 0x7040), // CS_GenerateShadowMasks_HairOnly

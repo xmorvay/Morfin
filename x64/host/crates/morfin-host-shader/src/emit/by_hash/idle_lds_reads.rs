@@ -1,4 +1,4 @@
-// The entries of `by_hash::IDLE_LDS_READS`: data only, read by the code there (which says what
+// the entries of `by_hash::IDLE_LDS_READS`: data only, read by the code there (which says what
 // an entry means); not part of the translator's identity (`crate::sources`): each
 // program's cache key takes what applies to it (`crate::emit::rules_for`).
 &[
@@ -41,7 +41,7 @@
     //   a gathered texel's bits there (`image_gather4_lz v[20:23]`, 0xe8 / 0xf8).
     0x5dc3b25986622949, // CS_TV_Tiled
     0x6f225b641c5b0708, // TV_Tiled_LocalLights
-    // The other programs that read LDS in a form with skips or early-outs left out and have no
+    // the other programs that read LDS in a form with skips or early-outs left out and have no
     // replacement shader: the same holds for each (every `ds_read` behind a branch left out is
     // reached by the lanes the console kept from it), the places not listed one by one.
     0x03e3e26783a5799b, // CS_RayBudgeting_Cull_RayBinning

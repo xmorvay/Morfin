@@ -1,10 +1,10 @@
-//! Requested heap bytes during gfx10::decode, including reallocation requests.
+//! requested heap bytes during gfx10::decode, including reallocation requests.
 use morfin_host_shader::gfx10::decode;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
 thread_local! {
-    // Count only the decode on this thread, excluding the test runner and input buffer.
+    // count only the decode on this thread, excluding the test runner and input buffer.
     static REQUESTED: Cell<Option<usize>> = const { Cell::new(None) };
 }
 
@@ -22,7 +22,7 @@ struct CountingAllocator;
 static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 // SAFETY: every operation delegates to System with the original pointer and layout.
-// Recording uses a const-initialized thread-local integer and never allocates.
+// recording uses a const-initialized thread-local integer and never allocates.
 unsafe impl GlobalAlloc for CountingAllocator {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         record(layout.size());
@@ -68,7 +68,7 @@ fn decode_bytes(words: usize, target: u16) -> usize {
 #[test]
 fn decode_allocations_stay_bounded_across_suffixes_and_forward_jumps() {
     const FAR: u16 = 32_000;
-    // Both inputs exceed the decoder's initial reservations. A far target also
+    // both inputs exceed the decoder's initial reservations. a far target also
     // exercises the cost of the skipped words, independently of the suffix.
     let measurements = [1, FAR].map(|target| {
         let small = decode_bytes(32_768, target);
@@ -84,7 +84,7 @@ fn decode_allocations_stay_bounded_across_suffixes_and_forward_jumps() {
         );
     }
 
-    // Both programs decode two instructions. Allow up to twice the space for
+    // both programs decode two instructions. allow up to twice the space for
     // the far index, but catch a second growth just to insert the target.
     let [(_, near, _), (_, far, _)] = measurements;
     let index_bytes = (usize::from(FAR) + 1) * size_of::<u32>();

@@ -1,24 +1,24 @@
-//! Recover structured fast-skip branches around expensive private lighting,
+//! recover structured fast-skip branches around expensive private lighting,
 //! shadow, and material dependency cones feeding one or more `Select` ops.
 //!
-//! Adapted from @frizzynero (nerofrizzy/Whiskey v0.1.1).
+//! adapted from @frizzynero (nerofrizzy/Whiskey v0.1.1).
 //!
 //! Supports:
-//! - Statically wave-uniform predicates (`CondBr(cond, ...)`), merging via
+//! - statically wave-uniform predicates (`CondBr(cond, ...)`), merging via
 //!   direct `Phi([(taken, arm), (bypass, pre)])`.
-//! - Spatially coherent per-lane predicates (`MORFIN_WAVE_FAST_SKIP`, default on
+//! - spatially coherent per-lane predicates (`MORFIN_WAVE_FAST_SKIP`, default on
 //!   for compute; `MORFIN_PIXEL_WAVE_SKIP=1` opt-in for derivative-free pixel
 //!   regions): emits `dx.op.waveAnyTrue(113, pred)` so an entire Wave32 skips
 //!   heavy texture/buffer/ALU evaluation when no active lane needs it, while
 //!   preserving exact per-lane `Select(cond, t, f)` inside `arm` when mixed
 //!   lanes are active.
-//! - Natural-loop interior blocks (`MORFIN_LOOP_LIGHTING_GATES`, default on),
+//! - natural-loop interior blocks (`MORFIN_LOOP_LIGHTING_GATES`, default on),
 //!   preserving loop headers, backedges, and self-loop PHIs cleanly.
 //!
-//! Safety invariants:
-//! - Only pure ALU/math intrinsics and explicit-LOD read-only resource loads
+//! safety invariants:
+//! - only pure ALU/math intrinsics and explicit-LOD read-only resource loads
 //!   move into the gated arm.
-//! - Implicit-LOD `Sample`/`SampleBias`/`SampleCmp`, derivatives, quad ops,
+//! - implicit-LOD `Sample`/`SampleBias`/`SampleCmp`, derivatives, quad ops,
 //!   wave ops, UAV/memory stores, atomics, barriers, and `discard` are never
 //!   moved and act as hard collection fences.
 
@@ -26,7 +26,7 @@ use super::{
     Attr, Bin, Effect, FxHashMap, Inst, Module, Op, Term, TypeDef, V, for_each_operand, successors,
 };
 
-/// Weighted cost thresholds for hoisting a private dependency cone into a branch.
+/// weighted cost thresholds for hoisting a private dependency cone into a branch.
 const UNIFORM_MIN_COST: u32 = 16;
 const UNIFORM_MIN_PURE_INSTS: usize = 10;
 const WAVE_SKIP_MIN_COST: u32 = 24;
@@ -39,7 +39,7 @@ const MAX_BLOCKS_FOR_GATING: usize = 2048;
 struct Gate {
     condition: V,
     take_true: bool,
-    /// True when `condition` is per-lane and requires `dx.op.waveAnyTrue` + in-arm `Select`.
+    /// true when `condition` is per-lane and requires `dx.op.waveAnyTrue` + in-arm `Select`.
     dynamic_uniform: bool,
     start: usize,
     end: usize,
@@ -57,8 +57,8 @@ struct ConeStats {
 pub(crate) fn lighting_gates_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
-        // Explicit `MORFIN_LIGHTING_GATES=0`/`off`/`false` disables all gating.
-        // Default on when `MORFIN_LIGHTING_GATES` is unset or `1`/`on`, or when
+        // explicit `MORFIN_LIGHTING_GATES=0`/`off`/`false` disables all gating.
+        // default on when `MORFIN_LIGHTING_GATES` is unset or `1`/`on`, or when
         // `MORFIN_WAVE_FAST_SKIP` is enabled.
         match std::env::var("MORFIN_LIGHTING_GATES").ok().as_deref().map(str::trim) {
             Some(v) if v == "0" || v.eq_ignore_ascii_case("off") || v.eq_ignore_ascii_case("false") => {
@@ -213,9 +213,9 @@ impl Module {
         }
     }
 
-    /// Returns `(cost, is_tex, is_mem)` if `id` is a side-effect-free,
+    /// returns `(cost, is_tex, is_mem)` if `id` is a side-effect-free,
     /// derivative-free, wave-independent operation safe to move into a
-    /// guarded branch arm. Returns `None` for any disallowed operation.
+    /// guarded branch arm. returns `None` for any disallowed operation.
     fn safe_speculative_op(&self, id: u32, effects: &[Effect]) -> Option<(u32, bool, bool)> {
         if matches!(self.class(effects, id), Effect::Writes | Effect::Lanes) {
             return None;
@@ -310,7 +310,7 @@ impl Module {
             let Op::Select(_, t, f) = self.insts[id as usize].op else {
                 return None;
             };
-            // All results become parallel PHIs at the join. A later select in this
+            // all results become parallel PHIs at the join. a later select in this
             // group cannot consume an earlier result in the same group.
             if [t, f]
                 .iter()
@@ -332,11 +332,11 @@ impl Module {
         let mut mem_ops = 0u32;
         for &id in body[..start].iter().rev().take(MAX_SCAN_BACK) {
             let Some((op_cost, is_tex, is_mem)) = self.safe_speculative_op(id, effects) else {
-                // Hard fence: never move loads or expressions across stores,
+                // hard fence: never move loads or expressions across stores,
                 // barriers, wave ops, derivatives, or unknown calls.
                 break;
             };
-            // Only move instructions whose EVERY user in the entire function is
+            // only move instructions whose EVERY user in the entire function is
             // already inside this private arm (external uses pin the def in `b`).
             if needed.get(&id) != Some(&uses[id as usize]) {
                 continue;
@@ -384,7 +384,7 @@ impl Module {
         self.blocks[b].body = body;
         self.blocks[arm].body = gate.moved;
 
-        // Retarget outgoing edges of `b` (including self-loops `b -> b`) so PHIs
+        // retarget outgoing edges of `b` (including self-loops `b -> b`) so PHIs
         // in successors receive incoming edges from `join`.
         let term = self.blocks[b].term.take();
         for &succ in successors(term).iter() {
@@ -402,8 +402,8 @@ impl Module {
         self.blocks[arm].term = Some(Term::Br(join));
 
         if gate.dynamic_uniform {
-            // Emit `pred = take_true ? cond : !cond`, `any = waveAnyTrue(pred)`,
-            // `CondBr(any, arm, join)`. Inside `arm`, keep exact per-lane
+            // emit `pred = take_true ? cond : !cond`, `any = waveAnyTrue(pred)`,
+            // `CondBr(any, arm, join)`. inside `arm`, keep exact per-lane
             // `Select(cond, t, f)` so inactive lanes in a mixed wave still
             // produce `bypass` identically.
             let i1_ty = self.int(1);
@@ -484,7 +484,7 @@ mod tests {
         let sum_lane = s.m.bin(b, Bin::Add, c_val, lane);
         let zero_i = s.m.i32(0);
         let cond = s.m.cmp(b, pred::NE, sum_lane, zero_i);
-        // Build an expensive private RGB cone (18 pure ALU + FMad ops) feeding two selects.
+        // build an expensive private RGB cone (18 pure ALU + FMad ops) feeding two selects.
         let one = s.m.f32(1.0f32.to_bits());
         let mut acc = x;
         for _ in 0..16 {
@@ -508,7 +508,7 @@ mod tests {
             .filter(|&&id| s.m.call_args(V::Inst(id), "dx.op.waveAnyTrue").is_some())
             .count();
         assert_eq!(any_calls, 1, "per-lane gate must emit dx.op.waveAnyTrue");
-        // Verify arm still executes per-lane Select(cond, t, f) for both results.
+        // verify arm still executes per-lane Select(cond, t, f) for both results.
         let arm = before_blocks;
         let arm_selects = s.m.blocks[arm]
             .body
@@ -516,7 +516,7 @@ mod tests {
             .filter(|&&id| matches!(s.m.insts[id as usize].op, Op::Select(c, _, _) if c == cond))
             .count();
         assert_eq!(arm_selects, 2, "arm must preserve per-lane selects for mixed waves");
-        // Join block has both PHIs merging arm select and bypass zero.
+        // join block has both PHIs merging arm select and bypass zero.
         let join = before_blocks + 1;
         assert_eq!(s.m.blocks[join].phis.len(), 2);
     }
@@ -537,7 +537,7 @@ mod tests {
             acc = s.op(b, "tertiary.f32", Attr::ReadNone, s.t.f32, 46, &[acc, x, one]);
         }
         let zero_f = s.m.f32(0.0f32.to_bits());
-        // Heavy cone is on the FALSE arm (`take_true == false`).
+        // heavy cone is on the FALSE arm (`take_true == false`).
         let sel = s.m.select(b, cond, zero_f, acc);
         s.m.store(b, ptr_o, sel);
         s.m.terminate(b, Term::Ret);
@@ -592,7 +592,7 @@ mod tests {
         s.m.guard_material_work_with(false, true, true);
         assert_eq!(s.m.blocks.len(), before + 2, "loop block must split when allow_loops=true");
         let join = before + 1;
-        // Self-loop backedge PHI in `loop_b` must now name `join` instead of `loop_b`.
+        // self-loop backedge PHI in `loop_b` must now name `join` instead of `loop_b`.
         let Op::Phi(ref inc) = s.m.insts[iv_id as usize].op else { unreachable!() };
         assert!(inc.contains(&(zero_i, entry)));
         assert!(inc.contains(&(next_iv, join)));
@@ -615,7 +615,7 @@ mod tests {
         for _ in 0..18 {
             acc = s.op(b, "tertiary.f32", Attr::ReadNone, s.t.f32, 46, &[acc, x, one]);
         }
-        // Intervening store acts as a hard fence between `acc` and `sel`.
+        // intervening store acts as a hard fence between `acc` and `sel`.
         s.m.store(b, ptr_side, one);
         let zero_f = s.m.f32(0.0f32.to_bits());
         let sel = s.m.select(b, cond, acc, zero_f);

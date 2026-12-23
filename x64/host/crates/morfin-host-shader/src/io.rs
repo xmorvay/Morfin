@@ -1,34 +1,34 @@
 //! I/O raising (decision 0003): what a program's input registers, its
 //! interpolation and its exports mean.
 //!
-//! Pixel shaders get the VGPRs `SPI_PS_INPUT_ADDR` enables, in a fixed
+//! pixel shaders get the VGPRs `SPI_PS_INPUT_ADDR` enables, in a fixed
 //! order (barycentrics, then position, front face...). `v_interp_p1` and
 //! `v_interp_p2` (and their f16 forms) evaluate an attribute from a pair of
-//! barycentrics; `v_interp_mov` reads one vertex's value. After the 32-bit
+//! barycentrics; `v_interp_mov` reads one vertex's value. after the 32-bit
 //! export patch ([`NativeProgram::patched_code`]) exports carry plain
 //! 32-bit values: `mrt<n>` is color export slot n (which can be compacted
 //! across enabled render targets), `mrtz` depth, stencil and
-//! sample mask, `null` nothing. A lane whose EXEC bit is clear at the
+//! sample mask, `null` nothing. a lane whose EXEC bit is clear at the
 //! export that ends the program (`done`) is discarded: that export's guard
 //! after structurisation.
 //!
-//! Vertex shaders that run as the hardware VS get the vertex id in v0, the
+//! vertex shaders that run as the hardware VS get the vertex id in v0, the
 //! primitive id in v2 and the instance id in v3; the fetch shader loads
 //! channel k of each attribute into its VGPR + k. `exp pos0` is the
 //! position, `exp param<n>` the output with parameter n.
 //!
-//! Attributes and outputs are named by their row: a register of the
+//! attributes and outputs are named by their row: a register of the
 //! container's signature part.
 //!
-//! Compute programs get the thread id in the group in v0-v2 and the group
+//! compute programs get the thread id in the group in v0-v2 and the group
 //! id in the SGPRs after the user data, as `COMPUTE_PGM_RSRC2` enables them.
 //!
-//! Mesh programs run as one NGG stage. The program computes its thread
+//! mesh programs run as one NGG stage. the program computes its thread
 //! index from the wave index (s3 bits 24-27) and the lane (`v_mbcnt`), and
 //! its group id from v5 of the first lane (`v_readfirstlane`: the group
-//! times the group size). Lane n exports vertex n (`exp pos`, `exp param`)
+//! times the group size). lane n exports vertex n (`exp pos`, `exp param`)
 //! and primitive n (`exp prim`: 10-bit vertex indices at bits 0, 10, 20,
-//! bit 31 culls); `param` entries with bit 7 are per-primitive outputs. One
+//! bit 31 culls); `param` entries with bit 7 are per-primitive outputs. one
 //! lane sends the output counts (`s_sendmsg` GS_ALLOC_REQ, m0 = vertices |
 //! primitives << 12).
 
@@ -43,7 +43,7 @@ pub enum Input {
     VertexId,
     PrimitiveId,
     InstanceId,
-    /// A vertex attribute the fetch shader loads.
+    /// a vertex attribute the fetch shader loads.
     Attribute {
         row: u8,
         channel: u8,
@@ -53,10 +53,10 @@ pub enum Input {
         kind: Barycentric,
         index: u8,
     },
-    /// Pixel position channel (0-3: x, y, z, w).
+    /// pixel position channel (0-3: x, y, z, w).
     Position(u8),
     FrontFace,
-    /// Sample id and other bits.
+    /// sample id and other bits.
     Ancillary,
     SampleCoverage,
     FixedPosition,
@@ -84,7 +84,7 @@ pub enum Barycentric {
     LinearCentroid,
 }
 
-/// The pixel input VGPRs in hardware order: one entry per
+/// the pixel input VGPRs in hardware order: one entry per
 /// `SPI_PS_INPUT_ADDR` bit.
 const PS_VGPRS: [(u8, Option<Barycentric>); 16] = [
     (2, Some(Barycentric::PerspectiveSample)),
@@ -116,19 +116,19 @@ fn ps_system(bit: usize) -> Input {
     }
 }
 
-/// An attribute channel of the input signature.
+/// an attribute channel of the input signature.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Attribute {
     pub usage: Usage,
     pub row: u8,
     pub channel: u8,
-    /// The upper f16 half of the channel (packed fp16 inputs).
+    /// the upper f16 half of the channel (packed fp16 inputs).
     pub high: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Interp {
-    /// This site's result (`v_interp_p2*`) is the attribute interpolated
+    /// this site's result (`v_interp_p2*`) is the attribute interpolated
     /// with `barycentric`; `first` are the `v_interp_p1*` halves it
     /// completes (one per path where the compiler shares a first half).
     Interpolated {
@@ -136,10 +136,10 @@ pub enum Interp {
         barycentric: Barycentric,
         first: Vec<Site>,
     },
-    /// One vertex's value (`v_interp_mov_f32`), as encoded: 0 for P10,
+    /// one vertex's value (`v_interp_mov_f32`), as encoded: 0 for P10,
     /// 1 for P20, 2 for P0 (the provoking vertex).
     Vertex { attribute: Attribute, vertex: u8 },
-    /// A half of an interpolation whose i or j is computed rather than
+    /// a half of an interpolation whose i or j is computed rather than
     /// loaded: each half evaluates as the hardware does, from the
     /// attribute's vertex values (`v_interp_p1*`: P0 + i P10, with P10 =
     /// P1 - P0; `v_interp_p2*`: its old dst + j P20, with P20 = P2 - P0).
@@ -149,7 +149,7 @@ pub enum Interp {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Target {
     Color(u8),
-    /// Depth, stencil, sample mask (channels as `DB_SHADER_CONTROL` enables).
+    /// depth, stencil, sample mask (channels as `DB_SHADER_CONTROL` enables).
     Depth,
     Null,
     Position(u8),
@@ -160,9 +160,9 @@ pub enum Target {
     /// `param0` of a vertex shader without outputs: the hardware wants one
     /// parameter export regardless.
     Unread,
-    /// The primitive export of a merged or mesh stage.
+    /// the primitive export of a merged or mesh stage.
     Primitive,
-    /// A mesh program's per-primitive output (a row of `PSG1`).
+    /// a mesh program's per-primitive output (a row of `PSG1`).
     PrimitiveParam {
         usage: Usage,
         row: u8,
@@ -173,17 +173,17 @@ pub enum Target {
 pub struct Export {
     pub site: Site,
     pub target: Target,
-    /// Per channel, as the instruction enables them.
+    /// per channel, as the instruction enables them.
     pub values: [Option<Value>; 4],
-    /// Two f16 values per dword.
+    /// two f16 values per dword.
     pub compressed: bool,
-    /// The program's last export (for pixels: kills the lanes not in EXEC).
+    /// the program's last export (for pixels: kills the lanes not in EXEC).
     pub done: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Io {
-    /// Input values the hardware loads, with their meaning; other VGPRs
+    /// input values the hardware loads, with their meaning; other VGPRs
     /// read before written hold undefined values.
     pub inputs: Vec<(Value, Input)>,
     pub interps: Vec<(Site, Interp)>,
@@ -193,7 +193,7 @@ pub struct Io {
     pub initialized_sgprs: Option<u8>,
 }
 
-/// Raises the I/O of `p`, built from `native`'s patched code. Fails for
+/// raises the I/O of `p`, built from `native`'s patched code. fails for
 /// stages whose stage data is not read and on constructs not covered yet.
 pub fn raise(p: &Program, native: &NativeProgram) -> Result<Io, ShaderError> {
     let _zone = morfin_host_tracy::zone!("shader: I/O");
@@ -205,7 +205,7 @@ pub fn raise(p: &Program, native: &NativeProgram) -> Result<Io, ShaderError> {
             },
             HwStage::Ps,
         ) => {
-            // A pixel shader exports no parameters; `[]` never reaches `Unread`.
+            // a pixel shader exports no parameters; `[]` never reaches `Unread`.
             let loaded = ps_vgprs(*input_addr)
                 .into_iter()
                 .map(|(r, i)| (Reg::V(r), i))
@@ -245,14 +245,14 @@ pub fn raise(p: &Program, native: &NativeProgram) -> Result<Io, ShaderError> {
             (loaded, &[][..], &[][..])
         }
         (StageIo::Ms(ms), HwStage::Ms) => {
-            // The group input, and the phis that may carry it past a join.
+            // the group input, and the phis that may carry it past a join.
             let mut group: Vec<Value> = p
                 .inputs
                 .iter()
                 .filter(|i| i.0 == Reg::V(5))
                 .map(|i| i.1)
                 .collect();
-            // No lane is active over the EXEC-zero edge of s_cbranch_execz or
+            // no lane is active over the EXEC-zero edge of s_cbranch_execz or
             // _execnz, the same case as a partial-EXEC write below.
             let no_lanes = |q: usize, b: usize| match (
                 p.blocks[q].insts.last().map(Inst::name),
@@ -279,8 +279,8 @@ pub fn raise(p: &Program, native: &NativeProgram) -> Result<Io, ShaderError> {
             {
                 group.push(v);
             }
-            // The group input holds the same value in every lane only as the
-            // first lane reads it. A write to v5 reads its old value too, which
+            // the group input holds the same value in every lane only as the
+            // first lane reads it. a write to v5 reads its old value too, which
             // only lanes outside EXEC keep.
             // shortcut: writes that may keep the old v5 in active lanes
             // (v_fmac_f32's accumulator, a 16-bit half or d16 load,
@@ -328,7 +328,7 @@ pub fn raise(p: &Program, native: &NativeProgram) -> Result<Io, ShaderError> {
             )),
         _ => Err(unsupported(inst.machine.offset, "an interpolation operand")),
     };
-    // A VGPR value's barycentric kind and index, if it is one as loaded.
+    // a VGPR value's barycentric kind and index, if it is one as loaded.
     let barycentric = |v: Option<Value>| match v.and_then(input_of) {
         Some(Input::Barycentric { kind, index }) => Some((kind, index)),
         _ => None,
@@ -389,7 +389,7 @@ pub fn raise(p: &Program, native: &NativeProgram) -> Result<Io, ShaderError> {
                             let Operand::Vector { reg: d, .. } = *dst else {
                                 return Err(unsupported(at, "an interpolation operand"));
                             };
-                            // The first half's result is this one's old dst.
+                            // the first half's result is this one's old dst.
                             let interp = halves
                                 .pair(
                                     attr,
@@ -433,7 +433,7 @@ pub fn raise(p: &Program, native: &NativeProgram) -> Result<Io, ShaderError> {
                         20 => Target::Primitive,
                         32 if params.is_empty() => Target::Unread,
                         t @ 32..=63 => {
-                            // Bit 7: a mesh program's per-primitive output.
+                            // bit 7: a mesh program's per-primitive output.
                             let o = params.iter().find(|o| o.param & 0x7F == t - 32).ok_or(
                                 unsupported(at, "a parameter export the stage data does not list"),
                             )?;
@@ -465,7 +465,7 @@ pub fn raise(p: &Program, native: &NativeProgram) -> Result<Io, ShaderError> {
     Ok(io)
 }
 
-/// The pixel input VGPRs that `addr` enables, with their meaning.
+/// the pixel input VGPRs that `addr` enables, with their meaning.
 fn ps_vgprs(addr: u32) -> Vec<(u8, Input)> {
     let mut out = Vec::new();
     let mut next = 0u8;
@@ -485,7 +485,7 @@ fn ps_vgprs(addr: u32) -> Vec<(u8, Input)> {
     out
 }
 
-/// An interpolation before its attribute is known: `barycentric` none
+/// an interpolation before its attribute is known: `barycentric` none
 /// when i or j is computed.
 struct Pair {
     barycentric: Option<Barycentric>,
@@ -505,7 +505,7 @@ impl Pair {
     }
 }
 
-/// Records interpolation `pair` at `site`, and its first halves too when
+/// records interpolation `pair` at `site`, and its first halves too when
 /// they evaluate on their own (computed barycentrics).
 fn push_pair(io: &mut Io, site: Site, pair: Pair, attribute: Attribute) {
     if pair.barycentric.is_none() {
@@ -518,7 +518,7 @@ fn push_pair(io: &mut Io, site: Site, pair: Pair, attribute: Attribute) {
     io.interps.push((site, pair.with(attribute)));
 }
 
-/// Finds the first halves of interpolations.
+/// finds the first halves of interpolations.
 struct Halves<'a> {
     p: &'a Program,
     defs: &'a std::collections::HashMap<Value, Site>,
@@ -526,9 +526,9 @@ struct Halves<'a> {
 }
 
 impl Halves<'_> {
-    /// The interpolation whose second half reads the first half's result
+    /// the interpolation whose second half reads the first half's result
     /// `acc`, the barycentric `j`, and attribute `attr`: every first half
-    /// must read the same attribute channel. With j and every first half's
+    /// must read the same attribute channel. with j and every first half's
     /// i loaded as one kind's, the pair interpolates with that kind;
     /// otherwise each half evaluates on its own (`Interp::Weighted`).
     fn pair(
@@ -575,7 +575,7 @@ impl Halves<'_> {
         })
     }
 
-    /// The instructions `v` comes from, through phis (`seen`: phis on the
+    /// the instructions `v` comes from, through phis (`seen`: phis on the
     /// way; a loop back to one adds nothing).
     fn sites(
         &self,

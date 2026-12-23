@@ -30,7 +30,7 @@ fn v_mov(dst: u32, src: u32) -> u32 {
     0x7E00_0200 | dst << 17 | src
 }
 
-/// A compute program that makes SCC with `make`, picks 1 or 0 by it
+/// a compute program that makes SCC with `make`, picks 1 or 0 by it
 /// (`s_cselect_b32`) and stores the pick through a raw buffer view.
 fn assert_translates(what: &str, make: &[u32]) {
     const S_CSELECT_B32: u32 = 0x0a;
@@ -122,7 +122,7 @@ fn signed_scalar_addk_sets_scc() {
     assert_translates("s_addk_i32", &[s_mov_b32(7, 0), sopk(S_ADDK_I32, 7, 0x8000)]);
 }
 
-/// The emitted test, `((a ^ r) & (b ^ r)) < 0` for an add and
+/// the emitted test, `((a ^ r) & (b ^ r)) < 0` for an add and
 /// `((a ^ b) & (a ^ r)) < 0` for a subtraction (`r` the wrapped result),
 /// against Rust's own overflow on the values around the edges.
 #[test]

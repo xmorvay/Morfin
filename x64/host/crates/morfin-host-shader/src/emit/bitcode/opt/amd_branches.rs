@@ -1,6 +1,6 @@
-//! Radeon driver branch workarounds. Adapted from iceboerg00/larp-amd 5414ec2
+//! radeon driver branch workarounds. adapted from iceboerg00/larp-amd 5414ec2
 //! and LeagueRaINi's larp-amd #1026, via VGLALALA/vodka-rdna 6b35050 and 1d86ea3.
-//! Plain-condition rewriting runs across AMD shaders generally (silverspell03 #3969);
+//! plain-condition rewriting runs across AMD shaders generally (silverspell03 #3969);
 //! `Skinning` keeps its per-program scope and leaves NVIDIA and WARP on their usual
 //! control flow.
 
@@ -28,8 +28,8 @@ impl AmdBranches {
 }
 
 impl Module {
-    /// The shadow classifier loses direct light on an RX 7800 XT when a
-    /// branch consumes `xor i1 c, true`. Keep the edges and phi predecessors
+    /// the shadow classifier loses direct light on an RX 7800 XT when a
+    /// branch consumes `xor i1 c, true`. keep the edges and phi predecessors
     /// identical by exchanging the destinations once per negation.
     pub(super) fn branch_on_plain_conditions(&mut self) -> bool {
         let mut changed = false;
@@ -40,7 +40,7 @@ impl Module {
             if t == f {
                 continue;
             }
-            // Unreachable blocks can contain cyclic definitions.
+            // unreachable blocks can contain cyclic definitions.
             for _ in 0..64 {
                 let Some(inner) = self.bool_not(c) else { break };
                 c = inner;
@@ -52,11 +52,11 @@ impl Module {
         changed
     }
 
-    // Adapted from hodenbaer's #1489 (44b30536). Keep the existing AMD and shader gates.
+    // adapted from hodenbaer's #1489 (44b30536). keep the existing AMD and shader gates.
     /// RDNA 3 can take the wrong side of a repeated count test after a
     /// record search (LeagueRaINi, larp-amd#1026, VGLALALA, vodka#1162).
-    /// A record other than -1 proves the first search ran. Fold only the
-    /// repeated branch. Keeping the skip edge into the join is important:
+    /// a record other than -1 proves the first search ran. fold only the
+    /// repeated branch. keeping the skip edge into the join is important:
     /// otherwise REUSE can share a handle from inside the divergent search
     /// loop with code after it, losing lanes on some compilers.
     pub(super) fn fold_ped_search(&mut self) -> bool {
@@ -111,8 +111,8 @@ impl Module {
             {
                 continue;
             }
-            // Every incoming edge that could give a record must be on the
-            // non-empty side of the same count test. Search its dominators.
+            // every incoming edge that could give a record must be on the
+            // non-empty side of the same count test. search its dominators.
             let Some(mut arm) = incoming
                 .iter()
                 .filter_map(|&(v, from)| (!missing(v)).then_some(from))
@@ -155,10 +155,10 @@ mod tests {
     use super::*;
     use crate::emit::bitcode::{Attr, Bin};
 
-    /// The shape of dd24ff46af3ae6ee's two record searches, cut down: `count == 0` skips
+    /// the shape of dd24ff46af3ae6ee's two record searches, cut down: `count == 0` skips
     /// the first search with "not found" (-1), the join of that with what it found is asked
     /// whether it is -1, and the "found" side tests `count == 0` again (or, without
-    /// `second_on_same_test`, another value). Returns the module and the blocks (skip, body,
+    /// `second_on_same_test`, another value). returns the module and the blocks (skip, body,
     /// work, exit).
     fn searches(second_on_same_test: bool) -> (Module, [usize; 4]) {
         let mut m = Module::default();
@@ -222,7 +222,7 @@ mod tests {
             matches!(m.blocks[skip].term, Some(Term::Br(to)) if to == join),
             "the skip still joins the record search"
         );
-        // simplify_cfg merges single-predecessor work into the body. Check
+        // simplify_cfg merges single-predecessor work into the body. check
         // that only the found path executes the barrier and then exits.
         let reached = m.reached();
         let barriers: Vec<_> = m
@@ -295,7 +295,7 @@ mod tests {
             let Some(Term::CondBr(c, t, f)) = m.term(0) else {
                 unreachable!()
             };
-            // Model the condition left by a merge after the main loop.
+            // model the condition left by a merge after the main loop.
             let yes = m.bool(true);
             let not = m.bin(0, Bin::Xor, c, yes);
             m.blocks[0].term = Some(Term::CondBr(not, t, f));

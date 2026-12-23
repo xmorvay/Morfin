@@ -1,9 +1,9 @@
-//! Issue #271 (larp #2998): CS_GenerateRayCoords (022eb4531da1421b), the
+//! issue #271 (larp #2998): CS_GenerateRayCoords (022eb4531da1421b), the
 //! atmospheric fog's classifier, must not let a padded lane of a partial 2x2
-//! group reserve a tile-list slot. The rule's decoded bounds guard is run on a
+//! group reserve a tile-list slot. the rule's decoded bounds guard is run on a
 //! synthetic fog dispatch.
 //!
-//! Here, not in `src/`: `emit/by_hash.rs` is among `morfin_host_shader::sources`, and
+//! here, not in `src/`: `emit/by_hash.rs` is among `morfin_host_shader::sources`, and
 //! a test added to it would change the key of every kept translation.
 
 use morfin_host_shader::gfx10::{self, Fields, Operand};
@@ -11,7 +11,7 @@ use morfin_host_shader::gfx10::{self, Fields, Operand};
 const GUARD: &[u32] = include!("../src/emit/by_hash/fog_tile_bounds.rs");
 
 fn bounds_compares() -> [(usize, usize); 2] {
-    // Stand in for the append and early-exit paths with distinct s_endpgms.
+    // stand in for the append and early-exit paths with distinct s_endpgms.
     let end = 0x7b4 - 0x750;
     let mut code = vec![0xbf81_0000_u32; end / 4 + 1];
     code[..GUARD.len()].copy_from_slice(GUARD);
@@ -44,7 +44,7 @@ fn bounds_compares() -> [(usize, usize); 2] {
     })
 }
 
-// An empty EXEC branches around the append. Partial groups fall through
+// an empty EXEC branches around the append. partial groups fall through
 // with the surviving lanes still active.
 fn append_lanes(
     compares: [(usize, usize); 2],
@@ -67,12 +67,12 @@ fn partial_fog_groups_only_reserve_visible_tiles() {
     for width in SIZES {
         for height in SIZES {
             let size = [width, height];
-            // Move a synthetic straight class boundary past each edge of the grid.
+            // move a synthetic straight class boundary past each edge of the grid.
             for axis in 0..2 {
                 let n = size[axis];
                 for split in [0, 1, 2, n.saturating_sub(1), n, n + 1] {
                     let mut lists = [Vec::new(), Vec::new()];
-                    // Include one wholly padded group on each axis to hit the early exit.
+                    // include one wholly padded group on each axis to hit the early exit.
                     for y in (0..height + 2).step_by(2) {
                         for x in (0..width + 2).step_by(2) {
                             let tiles = [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]];
@@ -112,7 +112,7 @@ fn partial_fog_groups_only_reserve_visible_tiles() {
 fn fog_guard_checks_unsigned_coordinates_before_append() {
     let compares = bounds_compares();
     for axis in 0..2 {
-        // -1 and INT_MIN as register bits. A high coordinate on one axis
+        // -1 and INT_MIN as register bits. a high coordinate on one axis
         // must not alias a visible tile via packing or slot arithmetic.
         let tiles_at = |values: [u32; 4]| {
             values.map(|value| {
@@ -130,8 +130,8 @@ fn fog_guard_checks_unsigned_coordinates_before_append() {
             Some([true, false, false, false])
         );
 
-        // Predicate-only limits, independent of supported texture extents.
-        // Exercise both sides of the unsigned sign bit and the largest
+        // predicate-only limits, independent of supported texture extents.
+        // exercise both sides of the unsigned sign bit and the largest
         // representable bound without allocating a grid or adding one to MAX.
         for (bound, coords, expected) in [
             (0, [0, 1, 1 << 31, u32::MAX], None),
@@ -155,7 +155,7 @@ fn fog_guard_checks_unsigned_coordinates_before_append() {
 
 #[test]
 fn largest_fog_grid_keeps_both_lists_addressable() {
-    // D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION, in texels. The reconstruction
+    // D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION, in texels. the reconstruction
     // dispatch processes 8x8 texels per tile.
     const D3D12_TEXTURE_AXIS: u32 = 16_384;
     let axis = D3D12_TEXTURE_AXIS.div_ceil(8);
@@ -166,8 +166,8 @@ fn largest_fog_grid_keeps_both_lists_addressable() {
         Some([true, false, false, false])
     );
 
-    // The shader has a signed 32-bit stride and adds the list-local index
-    // to either zero or that stride. Check the last possible entry.
+    // the shader has a signed 32-bit stride and adds the list-local index
+    // to either zero or that stride. check the last possible entry.
     let axis = i32::try_from(axis).unwrap();
     let stride = axis.checked_mul(axis).unwrap();
     assert_eq!(stride, 4_194_304);

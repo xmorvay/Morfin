@@ -1,6 +1,6 @@
-// The entries of by_hash::CUBE_ARRAYS. Only matching program keys include this data.
-// PandaChanMan#1221 (GPL-3.0). Container ID and byte offset of the far lamp
-// profile image_sample_lz. The third coordinate is face + 8 * profile.
+// the entries of by_hash::CUBE_ARRAYS. only matching program keys include this data.
+// PandaChanMan#1221 (GPL-3.0). container ID and byte offset of the far lamp
+// profile image_sample_lz. the third coordinate is face + 8 * profile.
 &[
     // PSPointLight, PSCapsuleLight: on surfaces
     (0x55e5_2a40_b5d7_9b20, 0x1600),

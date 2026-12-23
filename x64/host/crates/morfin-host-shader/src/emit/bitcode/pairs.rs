@@ -1,40 +1,40 @@
-//! Lane pairs: a module written for waves of 64 lanes, rewritten so that every thread carries
+//! lane pairs: a module written for waves of 64 lanes, rewritten so that every thread carries
 //! two of those lanes, for a host whose waves have 32.
 //!
-//! A console wave of 64 lanes then is one host wave: host lane `n` holds console lanes `n`
-//! (the thread's first lane, "A") and `n + 32` (its second, "B"). Nothing has to cross from
+//! a console wave of 64 lanes then is one host wave: host lane `n` holds console lanes `n`
+//! (the thread's first lane, "A") and `n + 32` (its second, "B"). nothing has to cross from
 //! one host wave to another, so the form needs no group barrier and no group memory for the
 //! wave-wide values (a ballot is the first lanes' ballot with the second lanes' above it, a
-//! reduction is the two reductions combined, a lane read picks the half). A thread group of
+//! reduction is the two reductions combined, a lane read picks the half). a thread group of
 //! `g` console threads is declared with `g / 2` host threads.
 //!
-//! What the module must be: the program as the console runs it, every branch on a lane mask
+//! what the module must be: the program as the console runs it, every branch on a lane mask
 //! taken by the whole wave ([`crate::structure::structure_wide`] with every such branch), so
 //! that the only branches a single lane takes are the ones around a guarded instruction (a
-//! store under EXEC). The rewrite then is mechanical:
-//! - A value is *uniform* when every lane of the wave computes the same: constants, what is
-//!   computed from uniform values alone, and the results of the wave's reductions. Everything
+//! store under EXEC). the rewrite then is mechanical:
+//! - a value is *uniform* when every lane of the wave computes the same: constants, what is
+//!   computed from uniform values alone, and the results of the wave's reductions. everything
 //!   else is *varying* and is computed twice, once per lane of the thread, as is every
 //!   instruction with an effect (each lane stores for itself).
-//! - A branch on a uniform condition stays: all 64 lanes go the same way. A branch on a
+//! - a branch on a uniform condition stays: all 64 lanes go the same way. a branch on a
 //!   varying condition must close a region with one way in and one join (the guarded
 //!   instruction's `if`); the region is run twice in a row, once under each lane's condition,
 //!   and the values joined after it are joined once per lane.
-//! - The wave operations are the 64-lane wave's: see [`Pairing::wave_op`].
+//! - the wave operations are the 64-lane wave's: see [`Pairing::wave_op`].
 //!
-//! Group memory is carried only for a group of one console wave (no `counter`): the wave's
-//! host wave is the whole group. Each lane's accesses are done once per lane of the thread, at
-//! the lane's own address, in the order the console's instructions come. Another lane sees a
+//! group memory is carried only for a group of one console wave (no `counter`): the wave's
+//! host wave is the whole group. each lane's accesses are done once per lane of the thread, at
+//! the lane's own address, in the order the console's instructions come. another lane sees a
 //! write as on the console while the host wave runs its lanes together, as a host of 64-lane
-//! waves runs a console wave. A barrier stays as it is: every thread of the group reaches it
-//! together. Refused there: a write to memory other than the group's (one variable of the
+//! waves runs a console wave. a barrier stays as it is: every thread of the group reaches it
+//! together. refused there: a write to memory other than the group's (one variable of the
 //! thread would hold both its lanes'), a barrier that waits inside a per-lane region, and a
 //! per-lane region that reads group memory and writes it in different instructions (the
 //! region runs once for each lane, so the first lane's read would come before the second
-//! lane's write). A group of several console waves shares its memory between host waves that
+//! lane's write). a group of several console waves shares its memory between host waves that
 //! would meet at no barrier: refused.
 //!
-//! Anything else (a wave operation inside a per-lane region, a lane ending the program inside
+//! anything else (a wave operation inside a per-lane region, a lane ending the program inside
 //! one, group memory of several waves, a barrier there) is refused with its reason, and the
 //! program keeps its other forms.
 
@@ -46,9 +46,9 @@ type Why = &'static str;
 
 // `dx.op` codes.
 const BARRIER: i64 = 80;
-/// The bit of a barrier's mode that waits for the group's threads.
+/// the bit of a barrier's mode that waits for the group's threads.
 const WAIT: i64 = 1;
-/// The address space of thread-group shared memory.
+/// the address space of thread-group shared memory.
 const GROUP_SPACE: u32 = 3;
 const THREAD_ID: i64 = 93;
 const THREAD_ID_IN_GROUP: i64 = 95;
@@ -84,7 +84,7 @@ const BALLOT_USE: Why = "lane pairs: a ballot read other than by its dwords";
 const REDUCTION: Why = "lane pairs: a wave reduction the pairing does not combine";
 const MALFORMED: Why = "lane pairs: the paired module is not well formed";
 
-/// Immediate dominators of the graph `succ` from `root` (Cooper, Harvey and Kennedy;
+/// immediate dominators of the graph `succ` from `root` (Cooper, Harvey and Kennedy;
 /// `usize::MAX` for nodes not reached).
 fn idoms(succ: &[Vec<usize>], root: usize) -> Vec<usize> {
     let n = succ.len();
@@ -156,27 +156,27 @@ fn idoms(succ: &[Vec<usize>], root: usize) -> Vec<usize> {
 
 struct Pairing<'m> {
     m: &'m mut Module,
-    /// Per instruction of the module as it came: whether its value differs between lanes.
+    /// per instruction of the module as it came: whether its value differs between lanes.
     var: Vec<bool>,
-    /// Per block: the block whose per-lane branch opens the region holding it.
+    /// per block: the block whose per-lane branch opens the region holding it.
     head: Vec<Option<usize>>,
-    /// Per such opening block: where its region joins.
+    /// per such opening block: where its region joins.
     join: HashMap<usize, usize>,
-    /// The joins.
+    /// the joins.
     joins: HashSet<usize>,
-    /// The two lanes' values of an instruction, where they are not the instruction itself.
+    /// the two lanes' values of an instruction, where they are not the instruction itself.
     map: HashMap<u32, [V; 2]>,
-    /// The ballots of the first and of the second lanes, by the 64-lane ballot.
+    /// the ballots of the first and of the second lanes, by the 64-lane ballot.
     ballots: HashMap<u32, [V; 2]>,
-    /// Phis whose operands are named when every block is done: (phi, lane).
+    /// phis whose operands are named when every block is done: (phi, lane).
     later: Vec<(u32, usize)>,
-    /// The console lane and the console thread index of the thread's two lanes.
+    /// the console lane and the console thread index of the thread's two lanes.
     lane: [V; 2],
     flat: [V; 2],
 }
 
 impl Module {
-    /// The `dx.op` code of instruction `i`, if it is such a call.
+    /// the `dx.op` code of instruction `i`, if it is such a call.
     pub(super) fn dx_code(&self, i: u32) -> Option<i64> {
         match &self.insts[i as usize].op {
             Op::Call(f, args) if self.funcs[*f as usize].name.starts_with("dx.op.") => {
@@ -186,17 +186,17 @@ impl Module {
         }
     }
 
-    /// Rewrites the module (one written for waves of 64 lanes, see the module notes) for
+    /// rewrites the module (one written for waves of 64 lanes, see the module notes) for
     /// host waves of 32 whose threads each run console lanes `n` and `n + 32`.
     ///
     /// `counter`: a dword of group memory (the array and the index) from which the host waves
     /// of a group take their console wave's number, with the mode of the group barrier that
-    /// orders it; none for a group of one console wave. A GPU need not give a host wave
+    /// orders it; none for a group of one console wave. a GPU need not give a host wave
     /// consecutive thread indices, so the waves count themselves: every thread zeroes the
     /// dword, the group meets, each wave's first lane adds 64 and the wave takes what it
-    /// found. In the entry block, which every thread runs.
+    /// found. in the entry block, which every thread runs.
     ///
-    /// With a counter the module may hold no other group memory and no barrier. Without one
+    /// with a counter the module may hold no other group memory and no barrier. without one
     /// the group is a single host wave, and its group memory and barriers are carried (see the
     /// module notes).
     pub fn pair_lanes(&mut self, counter: Option<(V, u32, u32)>) -> Result<(), Why> {
@@ -222,7 +222,7 @@ impl Module {
         }
         let ipdom = idoms(&back, n);
 
-        // What varies between lanes, and the per-lane regions, to a fixpoint: a region's
+        // what varies between lanes, and the per-lane regions, to a fixpoint: a region's
         // values and the values joined behind it vary, which can make more branches per-lane.
         let mut var = vec![false; count];
         let mut head: Vec<Option<usize>> = vec![None; n];
@@ -421,7 +421,7 @@ impl Module {
             }
         }
 
-        // The thread's two lanes and their console thread indices, at the top of the entry
+        // the thread's two lanes and their console thread indices, at the top of the entry
         // block.
         let i32t = self.int(32);
         let mut pro: Vec<u32> = Vec::new();
@@ -506,15 +506,15 @@ impl Module {
         self.well_formed()
     }
 
-    /// Whether the module declares group memory other than `own` (a global with no initial
+    /// whether the module declares group memory other than `own` (a global with no initial
     /// value).
     fn holds_group_memory_besides(&self, own: Option<V>) -> bool {
         (0..self.globals.len())
             .any(|g| self.globals[g].init.is_none() && own != Some(V::Global(g as u32)))
     }
 
-    /// Whether barrier `i` waits for the group's threads (bit 0 of its mode), or may: a mode
-    /// that is not a constant. A wait that some threads of the group never reach is undefined
+    /// whether barrier `i` waits for the group's threads (bit 0 of its mode), or may: a mode
+    /// that is not a constant. a wait that some threads of the group never reach is undefined
     /// on the host.
     fn barrier_waits(&self, i: u32) -> bool {
         let Op::Call(_, args) = &self.insts[i as usize].op else {
@@ -525,7 +525,7 @@ impl Module {
             .is_none_or(|mode| mode & WAIT != 0)
     }
 
-    /// The address space of pointer `ptr`.
+    /// the address space of pointer `ptr`.
     fn space_of(&self, ptr: V) -> Option<u32> {
         match &self.types[self.type_of(ptr).0 as usize] {
             TypeDef::Ptr(_, space) => Some(*space),
@@ -533,7 +533,7 @@ impl Module {
         }
     }
 
-    /// The declaration of `dx.op.<name>` returning `ret` for `params` after the code.
+    /// the declaration of `dx.op.<name>` returning `ret` for `params` after the code.
     fn dx_func(&mut self, name: &str, attr: Attr, ret: Ty, params: &[Ty]) -> u32 {
         let i32t = self.int(32);
         let mut all = vec![i32t];
@@ -546,7 +546,7 @@ impl Module {
         f
     }
 
-    /// A new instruction at the end of `out`.
+    /// a new instruction at the end of `out`.
     fn make(&mut self, out: &mut Vec<u32>, ty: Ty, op: Op) -> V {
         let i = self.insts.len() as u32;
         self.insts.push(Inst { ty, op });
@@ -554,7 +554,7 @@ impl Module {
         V::Inst(i)
     }
 
-    /// Whether instruction `i` does something beyond giving its value (a store, an atomic, a
+    /// whether instruction `i` does something beyond giving its value (a store, an atomic, a
     /// call that writes): every lane then does it for itself.
     fn effect(&self, i: u32) -> bool {
         match &self.insts[i as usize].op {
@@ -564,9 +564,9 @@ impl Module {
         }
     }
 
-    /// Whether every value read is defined where it is read (in a block dominating the
+    /// whether every value read is defined where it is read (in a block dominating the
     /// reader, or its predecessor for a phi), every phi names each predecessor once, and every
-    /// instruction stands in one block. The rewrite's own check: a module that fails it is
+    /// instruction stands in one block. the rewrite's own check: a module that fails it is
     /// not written.
     fn well_formed(&self) -> Result<(), Why> {
         let (rpo, preds, idom) = self.analyze();
@@ -636,7 +636,7 @@ impl Module {
     }
 }
 
-/// The pointer an instruction reads or writes memory through, whether it reads, and whether it
+/// the pointer an instruction reads or writes memory through, whether it reads, and whether it
 /// writes.
 fn access(op: &Op) -> Option<(V, bool, bool)> {
     match *op {
@@ -656,7 +656,7 @@ impl Pairing<'_> {
         }
     }
 
-    /// One block all 64 lanes run together, starting with `out`; and, when its branch is one
+    /// one block all 64 lanes run together, starting with `out`; and, when its branch is one
     /// each lane takes for itself, the region behind it.
     fn block(&mut self, b: usize, mut out: Vec<u32>) -> Result<(), Why> {
         if !self.joins.contains(&b) {
@@ -687,7 +687,7 @@ impl Pairing<'_> {
         Ok(())
     }
 
-    /// The region between the per-lane branch closing `h` and its join `j`, twice: the
+    /// the region between the per-lane branch closing `h` and its join `j`, twice: the
     /// blocks as they are for the first lane, joined in a new block that branches for the
     /// second lane into a copy of them, which joins in `j`.
     fn region(&mut self, h: usize, j: usize, c: V, t: usize, f: usize) {
@@ -771,7 +771,7 @@ impl Pairing<'_> {
         }
     }
 
-    /// One instruction where all 64 lanes are: once if it is uniform and has no effect, else
+    /// one instruction where all 64 lanes are: once if it is uniform and has no effect, else
     /// once per lane of the thread; a wave operation as the 64-lane wave's.
     fn inst(&mut self, i: u32, out: &mut Vec<u32>) -> Result<(), Why> {
         let inst = self.m.insts[i as usize].clone();
@@ -818,7 +818,7 @@ impl Pairing<'_> {
         Ok(())
     }
 
-    /// A wave operation of the 64-lane wave, where all its lanes are (so all 32 host lanes
+    /// a wave operation of the 64-lane wave, where all its lanes are (so all 32 host lanes
     /// are, each with both its lanes):
     /// - a ballot: the first lanes' ballot (dword 0) and the second lanes' (dword 1);
     /// - "some lane" / "every lane": of the thread's two lanes joined;
@@ -941,7 +941,7 @@ mod tests {
 
     const BOTH: u32 = 1 | 8;
 
-    /// A compute shader of `group` console threads whose entry block writes its lane's number
+    /// a compute shader of `group` console threads whose entry block writes its lane's number
     /// to its own dword of group memory, meets the group with a barrier of `mode` and reads
     /// the dword of the lane after it.
     fn through_group_memory(group: u32, mode: u32) -> Shader {
@@ -1008,7 +1008,7 @@ mod tests {
         assert_eq!(loads, 2, "each lane reads its own address");
     }
 
-    /// The group is one host wave, all of whose threads reach a barrier outside a per-lane
+    /// the group is one host wave, all of whose threads reach a barrier outside a per-lane
     /// branch together: the barrier keeps its wait, which orders one thread's group memory
     /// writes before another thread's reads, and its fences.
     #[test]
@@ -1024,7 +1024,7 @@ mod tests {
         }
     }
 
-    /// A module of one console wave whose lanes below 16 run `region` in a per-lane branch
+    /// a module of one console wave whose lanes below 16 run `region` in a per-lane branch
     /// (the block it is given), with 128 dwords of group memory (`lds`) and the lane's number.
     fn per_lane_branch(region: impl FnOnce(&mut Module, usize, V, V)) -> Module {
         let mut m = Module::default();
@@ -1044,7 +1044,7 @@ mod tests {
         m
     }
 
-    /// A group barrier of `mode` in `block`.
+    /// a group barrier of `mode` in `block`.
     fn barrier(m: &mut Module, block: usize, mode: u32) {
         let (i32t, void) = (m.int(32), m.void());
         let f = m.dx_func("barrier", Attr::NoDuplicate, void, &[i32t]);
@@ -1052,8 +1052,8 @@ mod tests {
         m.call(block, V::Func(f), vec![code, mode]);
     }
 
-    /// A per-lane region runs once for each lane of the thread, so a wait there would be
-    /// reached by only the threads whose lanes take the branch. A fence alone waits for
+    /// a per-lane region runs once for each lane of the thread, so a wait there would be
+    /// reached by only the threads whose lanes take the branch. a fence alone waits for
     /// nobody and is carried.
     #[test]
     fn a_barrier_that_waits_inside_a_per_lane_branch_is_refused() {
@@ -1078,9 +1078,9 @@ mod tests {
             .expect("a fence in a per-lane branch pairs");
     }
 
-    /// The region runs for the first lane, then for the second: a read after a write in it
+    /// the region runs for the first lane, then for the second: a read after a write in it
     /// would see the second lane's dword before the second lane wrote it, where the console
-    /// has every lane write before any reads. Writes alone (the two dwords of one
+    /// has every lane write before any reads. writes alone (the two dwords of one
     /// `ds_write2`), or one atomic, keep the console's order.
     #[test]
     fn a_per_lane_branch_that_reads_and_writes_group_memory_is_refused() {
@@ -1128,8 +1128,8 @@ mod tests {
         assert_eq!(m.pair_lanes(None), Err(ORDER_IN_REGION));
     }
 
-    /// Both lanes of a thread would write one variable of memory other than the group's (a
-    /// thread's own). Group memory is the positive control
+    /// both lanes of a thread would write one variable of memory other than the group's (a
+    /// thread's own). group memory is the positive control
     /// ([`a_group_of_one_console_wave_keeps_its_group_memory_for_each_lane_of_the_pair`]).
     #[test]
     fn a_write_to_memory_other_than_the_groups_is_refused() {
@@ -1157,7 +1157,7 @@ mod tests {
         assert_eq!(s.threads, Some([128, 1, 1]), "the shader is left as it was");
     }
 
-    /// A module of a group of several console waves, as [`Module::pair_lanes`] gets it with
+    /// a module of a group of several console waves, as [`Module::pair_lanes`] gets it with
     /// the dword its host waves count themselves with (`counter`), and `body` in its entry
     /// block, given that dword's array.
     fn several_waves(body: impl FnOnce(&mut Module, usize, V)) -> Result<(), Why> {
@@ -1171,7 +1171,7 @@ mod tests {
         m.pair_lanes(Some((counter, 0, BOTH)))
     }
 
-    /// A group of several console waves keeps nothing in group memory but its counter and
+    /// a group of several console waves keeps nothing in group memory but its counter and
     /// waits at no barrier of its own: each refused on its own, with the bare module as the
     /// positive control.
     #[test]

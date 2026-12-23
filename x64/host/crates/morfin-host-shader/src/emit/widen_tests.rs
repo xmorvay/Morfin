@@ -1,4 +1,4 @@
-//! The wave-wide retry ([`super::widen`]) of SCC of a mask operation joined with a scalar test
+//! the wave-wide retry ([`super::widen`]) of SCC of a mask operation joined with a scalar test
 //! behind a per-lane skip (`lower.rs`: "SCC of a mask operation ... joined with a scalar
 //! test"), in thread groups of one console wave and of several, with and without a group
 //! barrier in the skipped region.
@@ -22,7 +22,7 @@ const fn s_load_dwordx4(dst: u32, base: u32) -> [u32; 2] {
     [0x3D << 26 | 0x02 << 18 | dst << 6 | (base >> 1), 125 << 25]
 }
 
-/// The per-lane skip around a mask operation whose SCC ("some lane is left") is read after the
+/// the per-lane skip around a mask operation whose SCC ("some lane is left") is read after the
 /// join, as the compiler writes it: `v_cmp_eq_u32 vcc, 0, v0` (lane 0), `s_and_saveexec` into
 /// `s[20..]` (its SCC, no lane, is what the skip brings), `s_cbranch_execz` over the region,
 /// in the region `s_and` of VCC and EXEC into `s[22..]` (its SCC: some lane), then
@@ -54,9 +54,9 @@ fn scc_after_skip(wave64: bool, barrier: bool) -> Vec<u32> {
     body
 }
 
-/// A console compute program in a group of `threads` (a wave64 one with `wave64`) with a raw
+/// a console compute program in a group of `threads` (a wave64 one with `wave64`) with a raw
 /// buffer view in its table (`s4`, `s0..s3` root constants): `s[8:11]` holds the view, then
-/// `body` runs and every lane stores `v0` at byte 0. Translated as [`super::emit`] does, its
+/// `body` runs and every lane stores `v0` at byte 0. translated as [`super::emit`] does, its
 /// retries included.
 fn emitted(body: &[u32], threads: u32, wave64: bool) -> Result<HostShader, ShaderError> {
     let mut words = vec![s_mov_b32(5, 0x80)];
@@ -99,7 +99,7 @@ fn emitted(body: &[u32], threads: u32, wave64: bool) -> Result<HostShader, Shade
     Ok(shader)
 }
 
-/// The test program is the case the retry is for: SCC of a mask operation
+/// the test program is the case the retry is for: SCC of a mask operation
 /// ([`structure::Structured::scc_some`]) joined behind the per-lane skip.
 #[test]
 fn the_test_program_joins_an_scc_of_a_mask_operation() {
@@ -116,7 +116,7 @@ fn the_test_program_joins_an_scc_of_a_mask_operation() {
     assert!(!st.scc_some.is_empty(), "no SCC of a mask operation in the test program");
 }
 
-/// In a group of one console wave the retry takes the skip wave-wide and the program
+/// in a group of one console wave the retry takes the skip wave-wide and the program
 /// translates, a barrier in the region or not (the whole group is the wave, which enters or
 /// does not).
 #[test]
@@ -129,7 +129,7 @@ fn an_scc_join_in_a_group_of_one_wave_is_taken_wave_wide() {
     }
 }
 
-/// In a group of several console waves without a barrier in the region each wave takes the
+/// in a group of several console waves without a barrier in the region each wave takes the
 /// skip on its own, as on the console: still taken wave-wide, as before.
 #[test]
 fn an_scc_join_in_a_group_of_several_waves_without_a_barrier_is_taken_wave_wide() {
@@ -139,7 +139,7 @@ fn an_scc_join_in_a_group_of_several_waves_without_a_barrier_is_taken_wave_wide(
     }
 }
 
-/// A barrier after the join, outside the region, in a group of several console waves: every
+/// a barrier after the join, outside the region, in a group of several console waves: every
 /// wave reaches it whichever way it went, so the skip is still taken wave-wide.
 #[test]
 fn an_scc_join_before_a_group_barrier_in_several_waves_is_taken_wave_wide() {
@@ -151,8 +151,8 @@ fn an_scc_join_before_a_group_barrier_in_several_waves_is_taken_wave_wide() {
     }
 }
 
-/// With an `s_barrier` in the region, in a group of several console waves: a wave with no lane
-/// in the region would not reach the barrier the others wait at. Not taken wave-wide; the
+/// with an `s_barrier` in the region, in a group of several console waves: a wave with no lane
+/// in the region would not reach the barrier the others wait at. not taken wave-wide; the
 /// per-lane form cannot read the SCC either, so the program is refused, not translated into a
 /// group barrier only some waves reach.
 #[test]
@@ -166,7 +166,7 @@ fn an_scc_join_around_a_group_barrier_in_several_waves_is_refused_not_widened() 
     }
 }
 
-/// The constant-cost classifier uses lane pairs (reversible via `MORFIN_PAIRED_SHADOWS=0`);
+/// the constant-cost classifier uses lane pairs (reversible via `MORFIN_PAIRED_SHADOWS=0`);
 /// the screen-space trace needs the full tile on Wave32 and has the guarded read of LDS[0]
 /// (VODKA #468).
 #[test]

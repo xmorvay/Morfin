@@ -1,4 +1,4 @@
-// Shared manifest framework adapted from ka1qux / Clancy.
+// shared manifest framework adapted from ka1qux / Clancy.
 #[allow(dead_code)]
 mod translation_format;
 use std::{env, fs, path::PathBuf};
@@ -7,8 +7,8 @@ use translation_format as format;
 fn main() {
     let root = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap());
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
-    // Watching a nonexistent path makes Cargo rebuild on every invocation.
-    // Watch its parent until the first table is generated.
+    // watching a nonexistent path makes Cargo rebuild on every invocation.
+    // watch its parent until the first table is generated.
     let tables = if root.join("translation").is_dir() { "translation" } else { "." };
     for input in format::INPUTS.into_iter().chain(["src", tables]) {
         println!("cargo:rerun-if-changed={input}");

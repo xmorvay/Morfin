@@ -1,9 +1,9 @@
-// The entries of `by_hash::STRIPPED_GONE`: data only, read by the code there (which says what
+// the entries of `by_hash::STRIPPED_GONE`: data only, read by the code there (which says what
 // an entry means); not part of the translator's identity (`crate::sources`): each
 // program's cache key takes what applies to it (`crate::emit::rules_for`).
 &[
-    // What in the console code asks for it is the same in each: an `s_cbranch_execz` that the
-    // console takes when no lane of the wave is left, in front of scalar code. The console then
+    // what in the console code asks for it is the same in each: an `s_cbranch_execz` that the
+    // console takes when no lane of the wave is left, in front of scalar code. the console then
     // runs none of it; the stripped form, which needs every lane at the group barriers of its
     // exchanges, walked it with the wave's scalars as they were: scalar loads at offsets taken from
     // registers or from loaded records the console never reads (CS_Tree_BatchCull: 0x58 loads the
@@ -11,7 +11,7 @@
     // s88 + 52 and + 40 and 0x124-0x128 picks a descriptor by a loaded index), and loops on those
     // values to the translation's limit of 4,096 iterations a loop
     // (CS_ProjDecalReduceClassification_Vectorized: the loop 0x14d8-0x1680, left only by the tests
-    // at 0x1624 / 0x1644 behind its body). The offsets are the first branch each program has left
+    // at 0x1624 / 0x1644 behind its body). the offsets are the first branch each program has left
     // out. CS_TV_Tiled (not its first): the skip at 0x2da8, taken when no lane of the march is
     // the tile's max lane, in front of the `v_readfirstlane_b32` at 0x2e1c / 0x2e20 and the loop
     // 0x2e60-0x2eb4, whose exit test at 0x2e8c lies behind the `s_cbranch_execz` at 0x2e6c; a
@@ -45,12 +45,12 @@
     0x03e3e26783a5799b, // CS_RayBudgeting_Cull_RayBinning (without early-outs; 3 branches left out)
     0xd2b169b82f67ec5b, // CS_RayPrePass_Alpha (without skips, scalars followed; 20 branches left out)
     0x7168dd781ca7efb9, // CS_RayPrePass_Opaque_SSR (without skips; 54 branches left out)
-    // The tiled shadow programs that took lane pairs (`Rule::LanePairs`) before: there each
+    // the tiled shadow programs that took lane pairs (`Rule::LanePairs`) before: there each
     // host thread ran two console lanes, and the wave-wide values these programs steer their
     // filtering by ("every lane's three weights are 1.0", "every lane holds the first lane's
     // value", the wave's least and greatest depth ratio, "some lane's sample is below 0") came
     // out tile by tile in dark blocks on foliage, fences and clothes, on an RTX 4080 under
-    // Proton. The stripped form keeps the 64 console lanes of a wave together and leaves them
+    // Proton. the stripped form keeps the 64 console lanes of a wave together and leaves them
     // out of the skips; with it the blocks are gone (seen in game, 2026-12-05).
     0xf133e35efed2a48a, // CS_ShadowRenderTiledCascadesAlphaCBPPPC (without skips, scalars followed)
     0x20b78ee12ecdb57d, // CS_ShadowRenderTiledCascadesCBPPPC (without skips, scalars followed)

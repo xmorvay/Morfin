@@ -1,15 +1,15 @@
 //! `MORFIN_INTERP_HIGH_HALF`: 16-bit pixel interpolation (`v_interp_p2_f16`)
 //! into the HIGH half of its destination register.
 //!
-//! The VOP3 form carries op_sel in bits 11 to 14 of its first dword; bit 14
+//! the VOP3 form carries op_sel in bits 11 to 14 of its first dword; bit 14
 //! (op_sel[3]) is the destination half of a 16-bit result, as for every
-//! other 16-bit VOP3 operation (`write_half`). Distinct from the attribute
+//! other 16-bit VOP3 operation (`write_half`). distinct from the attribute
 //! half the instruction reads (`high`, bit 8 of its first source field,
-//! `Operand::Attr::high`), which the lowering already honours. Until this
+//! `Operand::Attr::high`), which the lowering already honours. until this
 //! switch the lowering wrote the low half whatever op_sel said, and ignored
 //! the instruction's clamp and output modifier.
 //!
-//! Modes (unset, `1`, `on`: live by default; `0`, `off`: legacy behavior):
+//! modes (unset, `1`, `on`: live by default; `0`, `off`: legacy behavior):
 //! - `report`: translation unchanged; each program translated this run is
 //!   scanned once and its `v_interp_p2_f16` counted (with op_sel[3], with
 //!   clamp, with an output modifier, reading the attribute's high half),
@@ -25,7 +25,7 @@ use crate::gfx10::Fields;
 use crate::ir::Program;
 use crate::native::HwStage;
 
-/// The mode of [`interp_high_half`].
+/// the mode of [`interp_high_half`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InterpHigh {
     Off,
@@ -34,7 +34,7 @@ pub enum InterpHigh {
 }
 
 impl InterpHigh {
-    /// The switch's value for this mode.
+    /// the switch's value for this mode.
     pub fn name(self) -> &'static str {
         match self {
             InterpHigh::Off => "0",
@@ -44,7 +44,7 @@ impl InterpHigh {
     }
 }
 
-/// The mode of a switch value (`None`: unset -> ON by default); the second is
+/// the mode of a switch value (`None`: unset -> ON by default); the second is
 /// the value when it is none of the known ones (then off).
 fn parse(v: Option<&str>) -> (InterpHigh, Option<String>) {
     let Some(v) = v else {
@@ -59,7 +59,7 @@ fn parse(v: Option<&str>) -> (InterpHigh, Option<String>) {
     }
 }
 
-/// The switch as set (read once), and the value it was set to when that is
+/// the switch as set (read once), and the value it was set to when that is
 /// none of the known ones (then off).
 pub fn interp_high_half_setting() -> (InterpHigh, Option<&'static str>) {
     static SET: std::sync::OnceLock<(InterpHigh, Option<&'static str>)> = std::sync::OnceLock::new();
@@ -70,13 +70,13 @@ pub fn interp_high_half_setting() -> (InterpHigh, Option<&'static str>) {
     })
 }
 
-/// The mode translations run in (`MORFIN_INTERP_HIGH_HALF`, part of the
+/// the mode translations run in (`MORFIN_INTERP_HIGH_HALF`, part of the
 /// shader cache's key, `crate::SWITCHES`).
 pub fn interp_high_half() -> InterpHigh {
     interp_high_half_setting().0
 }
 
-/// Counts by stage: f16 second halves, with op_sel[3], with clamp, with an
+/// counts by stage: f16 second halves, with op_sel[3], with clamp, with an
 /// output modifier, reading the attribute's high half; programs scanned,
 /// programs with a high-half write.
 #[derive(Default, Clone, Copy)]
@@ -92,14 +92,14 @@ struct Counts {
 
 struct Tally {
     by_stage: BTreeMap<HwStage, Counts>,
-    /// The programs scanned (by hash): a program translated twice (its
+    /// the programs scanned (by hash): a program translated twice (its
     /// quad mask variant, another form) is counted once.
     seen: HashSet<u64>,
 }
 
 static TALLY: Mutex<Option<Tally>> = Mutex::new(None);
 
-/// Scans program `p` (hash `hash`, of `stage`) once, with the switch on.
+/// scans program `p` (hash `hash`, of `stage`) once, with the switch on.
 pub(super) fn scan(hash: u64, stage: HwStage, p: &Program) {
     if interp_high_half() == InterpHigh::Off {
         return;
@@ -132,7 +132,7 @@ pub(super) fn scan(hash: u64, stage: HwStage, p: &Program) {
     s.programs_high += c.programs_high;
 }
 
-/// The tally as one line (`None` with the switch off).
+/// the tally as one line (`None` with the switch off).
 pub fn summary() -> Option<String> {
     let mode = interp_high_half();
     if mode == InterpHigh::Off {

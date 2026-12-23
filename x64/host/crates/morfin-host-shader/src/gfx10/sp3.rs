@@ -1,4 +1,4 @@
-//! Instruction text in AMD's SP3 assembly syntax.
+//! instruction text in AMD's SP3 assembly syntax.
 
 use std::fmt::{self, Display, Write};
 
@@ -6,8 +6,8 @@ use super::fields::{Cache, Dpp, Fields, NULL, Operand, Valu};
 use super::{Encoding, Instruction};
 
 impl Instruction {
-    /// The instruction in SP3 syntax, e.g. `v_add_f32 v1, 0.5, v8`.
-    /// Branch targets are written `label_<byte offset>`.
+    /// the instruction in SP3 syntax, e.g. `v_add_f32 v1, 0.5, v8`.
+    /// branch targets are written `label_<byte offset>`.
     pub fn text(&self, wave64: bool) -> String {
         let name = self.name().unwrap_or("?");
         let ops = operands(self, name, &self.fields(wave64));
@@ -335,7 +335,7 @@ fn operands(inst: &Instruction, name: &str, fields: &Fields) -> String {
     out
 }
 
-/// Cache flags; images write `dlc` first.
+/// cache flags; images write `dlc` first.
 fn flags(out: &mut String, cache: &Cache, dlc_first: bool) {
     let dlc = (cache.dlc, " dlc");
     let (first, last) = if dlc_first {

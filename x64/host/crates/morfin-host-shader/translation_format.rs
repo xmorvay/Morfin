@@ -1,5 +1,5 @@
-//! Translation manifest framework adapted from ka1qux / Clancy.
-//! Shared by the build script, offline checker and runtime. All admission
+//! translation manifest framework adapted from ka1qux / Clancy.
+//! shared by the build script, offline checker and runtime. all admission
 //! checks are independent of the files present in any previous release.
 use std::{fs, path::Path};
 
@@ -16,9 +16,9 @@ pub const INPUTS: [&str; 6] = [
     "../../rust-toolchain.toml",
 ];
 
-/// Canonical package records for the translator, including optional and build
-/// dependencies. Accept only the layout emitted by Cargo v4 lockfile writers.
-/// An unrecognized field must never silently drop a potential build input.
+/// canonical package records for the translator, including optional and build
+/// dependencies. accept only the layout emitted by Cargo v4 lockfile writers.
+/// an unrecognized field must never silently drop a potential build input.
 pub fn translator_lock(text: &str) -> Result<String, String> {
     use std::collections::{BTreeMap, BTreeSet};
     use std::fmt::Write;
@@ -103,8 +103,8 @@ pub fn translator_lock(text: &str) -> Result<String, String> {
         if packages.insert(id, (checksum, dependencies)).is_some() {
             return Err(format!("duplicate Cargo.lock package: {id:?}"));
         }
-        // Cargo adds qualifiers when *other* packages share a name or version.
-        // Resolve every spelling to the same identity, marking collisions ambiguous.
+        // cargo adds qualifiers when *other* packages share a name or version.
+        // resolve every spelling to the same identity, marking collisions ambiguous.
         let mut register = |key| {
             references
                 .entry(key)
@@ -148,7 +148,7 @@ pub fn translator_lock(text: &str) -> Result<String, String> {
         }
     }
 
-    // Include resolved edges as well as package contents. A change can rewire
+    // include resolved edges as well as package contents. a change can rewire
     // two versions of a dependency without changing the set of packages.
     let mut records = String::new();
     for id @ (name, version, source) in closure {
@@ -322,7 +322,7 @@ fn checksum(header: &str, packed: &[u8], ids: &[u8]) -> String {
     h.finalize().to_hex().to_string()
 }
 
-/// Build the canonical text and packed columns together, without a prior manifest.
+/// build the canonical text and packed columns together, without a prior manifest.
 pub fn assemble(header: &str, files: &[String]) -> Result<(String, Vec<u8>, Vec<u8>), String> {
     if files.len() != PROFILES.len() {
         return Err("missing profile".into());

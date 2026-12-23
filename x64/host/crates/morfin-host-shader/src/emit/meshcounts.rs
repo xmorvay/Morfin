@@ -1,11 +1,11 @@
-//! A mesh program's own counts in place of the declared maxima
+//! a mesh program's own counts in place of the declared maxima
 //! (`MORFIN_MESH_EXACT`, `super::super::meshexact`): the lowering's side.
 //!
 //! - [`Lower::mesh_counts_at`] runs at the exit of the plan's block D, which
 //!   every lane runs once before any export: with `1` it makes the count
 //!   call and the culls there; with `report` / `verify` thread 0 of the group
 //!   adds the counts to the report buffer.
-//! - The exports read the counts there ([`Lower::mesh_check_vertex`],
+//! - the exports read the counts there ([`Lower::mesh_check_vertex`],
 //!   [`Lower::mesh_check_primitive`] and the guards in `export` /
 //!   `emit_indices`).
 //! - [`settled`] tallies each program by class and, in verify, lowers the
@@ -17,8 +17,8 @@ use super::super::shader::{MESH_REPORT_BUCKETS, MESH_REPORT_DWORDS, flags, mesh_
 use super::{Lower, Lowered, Parts, Why};
 
 impl Lower<'_> {
-    /// Whether the count call and the culls wait for the plan's block
-    /// (`MORFIN_MESH_EXACT=1` and a plan that holds). First drops a plan whose
+    /// whether the count call and the culls wait for the plan's block
+    /// (`MORFIN_MESH_EXACT=1` and a plan that holds). first drops a plan whose
     /// block lies behind a branch a stripped form left out, or not every
     /// lane runs.
     pub(super) fn mesh_exact_live(&mut self) -> bool {
@@ -38,13 +38,13 @@ impl Lower<'_> {
         self.mesh_mode == MeshExact::Live && self.mesh_plan.is_some()
     }
 
-    /// The count call was made in DXIL block `block`.
+    /// the count call was made in DXIL block `block`.
     pub(super) fn mesh_counted(&mut self, block: usize) {
         self.mesh_call = Some(block);
         self.mesh_shape.count_calls += 1;
     }
 
-    /// An output write was made in the current block: 0 a vertex output, 1 a
+    /// an output write was made in the current block: 0 a vertex output, 1 a
     /// primitive output, 2 indices.
     pub(super) fn mesh_wrote(&mut self, kind: u8) {
         self.mesh_writes.push(self.cur);
@@ -55,7 +55,7 @@ impl Lower<'_> {
         }
     }
 
-    /// At the exit of the plan's block (the current block): the program's
+    /// at the exit of the plan's block (the current block): the program's
     /// own counts, clamped to the declared maxima, and what the mode does
     /// with them.
     pub(super) fn mesh_counts_at(&mut self) -> Result<(), Why> {
@@ -66,7 +66,7 @@ impl Lower<'_> {
             _ => None,
         };
         let Some((vr, pr)) = counts else {
-            // No value to take: the maxima, as without the switch (the call here
+            // no value to take: the maxima, as without the switch (the call here
             // with mode 1, where the entry block has none).
             self.mesh_plan = None;
             self.mesh_class = Some("count value missing");
@@ -137,7 +137,7 @@ impl Lower<'_> {
         Ok(())
     }
 
-    /// Report / verify, a program without a plan: thread 0 counts its group.
+    /// report / verify, a program without a plan: thread 0 counts its group.
     pub(super) fn mesh_fallback_group(&mut self) {
         let flat = self.mesh_thread();
         let z = self.s.m.i32(0);
@@ -145,7 +145,7 @@ impl Lower<'_> {
         self.mesh_add_if(first, cell::FALLBACK_GROUPS);
     }
 
-    /// Verify, at a lane's position export (inside its guard): counted if
+    /// verify, at a lane's position export (inside its guard): counted if
     /// the lane is at or past the vertex count.
     pub(super) fn mesh_check_vertex(&mut self, flat: V) {
         let Some((v, _)) = self.mesh_counts else { return };
@@ -156,11 +156,11 @@ impl Lower<'_> {
         self.mesh_add_if(past, cell::CUT_VERTICES);
     }
 
-    /// At a lane's primitive export (inside its guard), `culled` today's cull
+    /// at a lane's primitive export (inside its guard), `culled` today's cull
     /// and `indices` the corners: with `1` the cull also of a primitive
     /// naming a vertex at or past the vertex count; with verify, counted
     /// where such a primitive or one of a lane at or past the primitive
-    /// count is not culled. The cull to use.
+    /// count is not culled. the cull to use.
     pub(super) fn mesh_check_primitive(&mut self, flat: V, culled: V, indices: [V; 3]) -> V {
         let Some((v, p)) = self.mesh_counts else { return culled };
         if !matches!(self.mesh_mode, MeshExact::Live | MeshExact::Verify) {
@@ -185,7 +185,7 @@ impl Lower<'_> {
         culled
     }
 
-    /// The report buffer's handle and this group's bucket's first byte,
+    /// the report buffer's handle and this group's bucket's first byte,
     /// made once in the entry block.
     fn mesh_report_at(&mut self) -> (V, V) {
         if let Some(r) = self.mesh_report {
@@ -204,7 +204,7 @@ impl Lower<'_> {
         (h, base)
     }
 
-    /// Adds `value` to cell `cell` of this group's bucket, in the current block.
+    /// adds `value` to cell `cell` of this group's bucket, in the current block.
     fn mesh_add(&mut self, cell: u32, value: V) {
         let (h, base) = self.mesh_report_at();
         let c = self.cur;
@@ -215,7 +215,7 @@ impl Lower<'_> {
         self.s.op(c, "atomicBinOp.i32", Attr::NoUnwind, i32t, 78, &[h, add, at, iu, iu, value]);
     }
 
-    /// Adds 1 to cell `cell` where `cond` holds.
+    /// adds 1 to cell `cell` where `cond` holds.
     fn mesh_add_if(&mut self, cond: V, cell: u32) {
         let at = self.begin_guarded(Some(cond));
         let one = self.s.m.i32(1);
@@ -223,7 +223,7 @@ impl Lower<'_> {
         self.end_guarded(at, &[]);
     }
 
-    /// Verify (the switch, whatever mode this lowering runs in): what
+    /// verify (the switch, whatever mode this lowering runs in): what
     /// [`settled`] compares. `None` for every other program or mode.
     pub(super) fn mesh_shape_now(&self) -> Option<Shape> {
         let mesh = self.s.mesh?;
@@ -249,7 +249,7 @@ impl Lower<'_> {
     }
 }
 
-/// A mesh program lowered with the switch set (not verify's second
+/// a mesh program lowered with the switch set (not verify's second
 /// lowering): counted by class; in verify, with a plan, its exact form
 /// lowered too and compared (`shape_mismatch` when they differ: other
 /// outputs, maxima, wave size, a count call other than one, other numbers
@@ -270,7 +270,7 @@ pub(super) fn settled(parts: &Parts, l: &Lowered) {
     meshexact::tally_shape(same, crate::emit::by_hash::current_hash());
 }
 
-/// The maxima form `a` and the exact form `b` of one program agree.
+/// the maxima form `a` and the exact form `b` of one program agree.
 fn alike(a: &Shape, b: &Shape) -> bool {
     a.count_calls == 1
         && b.count_calls == 1
@@ -284,7 +284,7 @@ fn alike(a: &Shape, b: &Shape) -> bool {
         && b.dominated
 }
 
-// Regression coverage for hodenbaer's #1505 at bbc4959765855a2c1938f800e5d4c37eae6aa3af.
+// regression coverage for hodenbaer's #1505 at bbc4959765855a2c1938f800e5d4c37eae6aa3af.
 #[cfg(all(test, panic = "unwind"))]
 mod worker_unwind {
     use super::{MeshExact, meshexact};

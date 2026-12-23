@@ -2,18 +2,18 @@
 //! f32 the lowering computes them in, by a shorter sequence that gives the
 //! same bits as the emulation (`Lower::f16_emulated`) for every input.
 //!
-//! What the emulation costs: 43 operations per narrowing (round to nearest
+//! what the emulation costs: 43 operations per narrowing (round to nearest
 //! even; 27 toward zero), most of them the path of results below the
 //! smallest normal half (a variable shift with a sticky bit and a tie test),
 //! and the infinity, overflow and NaN selects.
 //!
-//! The short form uses only operations whose result D3D fixes exactly:
+//! the short form uses only operations whose result D3D fixes exactly:
 //! integer arithmetic, bit casts, `Round_ne` / `Round_z` (to an integer,
 //! exact by definition) and `fptoui` of an integer-valued float under 2^11.
-//! It needs no device feature beyond SM 6.6. (When VODKA's `FAST_FP` path is
+//! it needs no device feature beyond SM 6.6. (When VODKA's `FAST_FP` path is
 //! active, `Lower::f16_bits` keeps its 1-op `legacyF32ToF16` fast path.)
 //!
-//! Modes (unset, `1`, `on`: short exact form by default; `0`, `off`: 43-op emulation):
+//! modes (unset, `1`, `on`: short exact form by default; `0`, `off`: 43-op emulation):
 //! - `report`: emulation unchanged; every narrowing the lowering emits is
 //!   counted by its producing operation, per program and in total.
 //! - `1` (default): the short exact form (19–24 ops) at every non-`FAST_FP`
@@ -26,7 +26,7 @@ use std::sync::Mutex;
 
 use crate::native::HwStage;
 
-/// The mode of [`f16_native`].
+/// the mode of [`f16_native`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum F16Native {
     Off,
@@ -35,7 +35,7 @@ pub enum F16Native {
 }
 
 impl F16Native {
-    /// The switch's value for this mode.
+    /// the switch's value for this mode.
     pub fn name(self) -> &'static str {
         match self {
             F16Native::Off => "0",
@@ -45,7 +45,7 @@ impl F16Native {
     }
 }
 
-/// The mode of a switch value (`None`: unset -> ON by default); the second is
+/// the mode of a switch value (`None`: unset -> ON by default); the second is
 /// the value when it is none of the known ones (then off).
 fn parse(v: Option<&str>) -> (F16Native, Option<String>) {
     let Some(v) = v else {
@@ -60,7 +60,7 @@ fn parse(v: Option<&str>) -> (F16Native, Option<String>) {
     }
 }
 
-/// The switch as set (read once), and the value it was set to when that is
+/// the switch as set (read once), and the value it was set to when that is
 /// none of the known ones (then off).
 pub fn f16_native_setting() -> (F16Native, Option<&'static str>) {
     static SET: std::sync::OnceLock<(F16Native, Option<&'static str>)> = std::sync::OnceLock::new();
@@ -71,36 +71,36 @@ pub fn f16_native_setting() -> (F16Native, Option<&'static str>) {
     })
 }
 
-/// The mode translations run in (`MORFIN_F16_NATIVE`).
+/// the mode translations run in (`MORFIN_F16_NATIVE`).
 pub fn f16_native() -> F16Native {
     f16_native_setting().0
 }
 
-/// Whether translations take the short form: the only value that changes
+/// whether translations take the short form: the only value that changes
 /// the DXIL, so the only one in the shader cache's key.
 pub fn f16_native_live() -> bool {
     f16_native() == F16Native::Live
 }
 
-/// Operations per narrowing (code count, before the clean-up passes): the
+/// operations per narrowing (code count, before the clean-up passes): the
 /// emulation, and the short form (rounded; exact).
 pub const OPS_EMULATED: [u64; 2] = [43, 27];
 pub const OPS_SHORT: [u64; 2] = [24, 22];
 pub const OPS_SHORT_EXACT: u64 = 19;
 
-/// One kind's narrowings in a lowering.
+/// one kind's narrowings in a lowering.
 #[derive(Default, Clone, Copy, Debug)]
 pub(crate) struct Kind {
     pub sites: u64,
-    /// Of them: results that are already a half (the exact form).
+    /// of them: results that are already a half (the exact form).
     pub exact: u64,
-    /// Of them: rounded toward zero (MODE, or `v_cvt_pkrtz`).
+    /// of them: rounded toward zero (MODE, or `v_cvt_pkrtz`).
     pub rtz: u64,
-    /// Operations emitted at them (counted in the module).
+    /// operations emitted at them (counted in the module).
     pub ops: u64,
-    /// Of them: taken in the short form (`1`), else kept in the emulation.
+    /// of them: taken in the short form (`1`), else kept in the emulation.
     pub short: u64,
-    /// The per-site code counts of the two forms at them: emulation, short form.
+    /// the per-site code counts of the two forms at them: emulation, short form.
     pub code: [u64; 2],
 }
 
@@ -116,7 +116,7 @@ impl Kind {
     }
 }
 
-/// A lowering's narrowings by producing operation.
+/// a lowering's narrowings by producing operation.
 #[derive(Default, Clone, Debug)]
 pub(crate) struct Sites {
     pub by_kind: BTreeMap<String, Kind>,
@@ -147,7 +147,7 @@ impl Sites {
 }
 
 thread_local! {
-    /// The lowerings of the program being emitted on this thread (several forms may be
+    /// the lowerings of the program being emitted on this thread (several forms may be
     /// tried): by a hash of their DXIL, so the one that stands is the one counted.
     static ATTEMPTS: RefCell<Vec<(u64, Sites)>> = const { RefCell::new(Vec::new()) };
 }
@@ -158,14 +158,14 @@ fn dxil_key(dxil: &[u8]) -> u64 {
     h.finish()
 }
 
-/// Before a program's forms are tried.
+/// before a program's forms are tried.
 pub(super) fn begin() {
     if f16_native() != F16Native::Off {
         ATTEMPTS.with_borrow_mut(Vec::clear);
     }
 }
 
-/// A lowering that produced `dxil`, with its narrowings.
+/// a lowering that produced `dxil`, with its narrowings.
 pub(super) fn attempt(dxil: &[u8], sites: Sites) {
     if f16_native() != F16Native::Off {
         let key = dxil_key(dxil);
@@ -185,13 +185,13 @@ struct Tally {
     programs: u64,
     total: Sites,
     with_sites: Vec<Program>,
-    /// Programs whose standing form was not found among the attempts (the last one taken).
+    /// programs whose standing form was not found among the attempts (the last one taken).
     unmatched: u64,
 }
 
 static TALLY: Mutex<Option<Tally>> = Mutex::new(None);
 
-/// The program (hash `hash`, of `stage`) was emitted as `dxil`: its standing
+/// the program (hash `hash`, of `stage`) was emitted as `dxil`: its standing
 /// lowering's narrowings counted, once per program.
 pub(super) fn settle(hash: u64, stage: HwStage, dxil: &[u8]) {
     if f16_native() == F16Native::Off {
@@ -232,7 +232,7 @@ fn kinds_text(s: &Sites) -> String {
         .join(", ")
 }
 
-/// The tally as one line (`None` with the switch off): narrowings by
+/// the tally as one line (`None` with the switch off): narrowings by
 /// producing operation, how many the short form takes, the operations
 /// emitted and the top 20 programs by narrowings.
 pub fn summary() -> Option<String> {
@@ -276,7 +276,7 @@ pub fn summary() -> Option<String> {
     ))
 }
 
-/// One line per program translated this run with a narrowing, most first
+/// one line per program translated this run with a narrowing, most first
 /// (`morfin translate` prints them with the switch set).
 pub fn program_lines() -> Vec<String> {
     if f16_native() == F16Native::Off {
@@ -304,7 +304,7 @@ pub fn program_lines() -> Vec<String> {
         .collect()
 }
 
-/// Producing operations whose f32 result is always a half (or an infinity or
+/// producing operations whose f32 result is always a half (or an infinity or
 /// a NaN) when no output modifier scales it.
 pub(crate) const EXACT_KINDS: &[&str] = &[
     "v_max_f16",
@@ -423,7 +423,7 @@ mod tests {
         assert_eq!(unknown.as_deref(), Some("yes"));
     }
 
-    /// The f32 of half `h`, exactly, built in f64 (independent of both forms).
+    /// the f32 of half `h`, exactly, built in f64 (independent of both forms).
     fn widen(h: u32) -> u32 {
         let sign = (h & 0x8000) << 16;
         let e = (h >> 10) & 0x1F;
@@ -440,7 +440,7 @@ mod tests {
     }
 
     /// IEEE binary16 of the f32 `x`, from its exact value in f64: to nearest
-    /// even, or toward zero (`rtz`: an overflow gives the largest half). As the
+    /// even, or toward zero (`rtz`: an overflow gives the largest half). as the
     /// console narrows: an f32 denormal reads as zero; a NaN keeps the top of
     /// its payload, quieted.
     fn ieee(x: u32, rtz: bool) -> u32 {
@@ -458,7 +458,7 @@ mod tests {
         sign | ieee_magnitude(f64::from(f32::from_bits(a)), rtz)
     }
 
-    /// The binary16 bits of a finite `v >= 0` (no sign), rounded once from `v`.
+    /// the binary16 bits of a finite `v >= 0` (no sign), rounded once from `v`.
     fn ieee_magnitude(v: f64, rtz: bool) -> u32 {
         let sign = 0;
         if v.is_infinite() {
@@ -484,7 +484,7 @@ mod tests {
         sign | ((e + 15) as u32) << 10 | (m - 1024)
     }
 
-    /// Every half, widened, narrows back to itself in every form; NaNs as the console's.
+    /// every half, widened, narrows back to itself in every form; NaNs as the console's.
     #[test]
     fn every_half_round_trips_in_every_form() {
         for h in 0..=0xFFFFu32 {
@@ -500,7 +500,7 @@ mod tests {
         }
     }
 
-    /// A fixed sample of f32 bit patterns: every top 19 bits (sign, exponent,
+    /// a fixed sample of f32 bit patterns: every top 19 bits (sign, exponent,
     /// top 10 mantissa bits) with the low 13 bits at the rounding edges and
     /// two pseudo-random values.
     fn sample() -> impl Iterator<Item = u32> {
@@ -513,7 +513,7 @@ mod tests {
         })
     }
 
-    /// The emulation is IEEE (to nearest even and toward zero) and the short
+    /// the emulation is IEEE (to nearest even and toward zero) and the short
     /// form is the emulation, bit for bit, on the sample.
     #[test]
     fn sampled_f32_short_form_is_the_emulation_is_ieee() {
@@ -526,7 +526,7 @@ mod tests {
         }
     }
 
-    /// The exact form equals the emulation on every NaN payload (sampled) and infinity.
+    /// the exact form equals the emulation on every NaN payload (sampled) and infinity.
     #[test]
     fn exact_form_on_nans_and_infinities() {
         for m in (1..0x80_0000u32).step_by(7).chain([0x40_0000, 0x7F_FFFF, 0x1FFF, 0x2000]) {
@@ -544,7 +544,7 @@ mod tests {
         }
     }
 
-    /// Per producing operation: f32 results made as the lowering makes them
+    /// per producing operation: f32 results made as the lowering makes them
     /// (from halves, in f32), narrowed by both forms; the IEEE half operation
     /// on the exact values for sums, differences and products.
     #[test]
@@ -573,7 +573,7 @@ mod tests {
                 for rtz in [false, true] {
                     assert_eq!(short(x, rtz, false), emulated(x, rtz), "{kind} x={x:#010x} rtz={rtz}");
                 }
-                // Sums, differences and products of halves are exact in f64; f32 holds
+                // sums, differences and products of halves are exact in f64; f32 holds
                 // 2 x 11 + 2 bits, so its rounding then ours is the IEEE half result.
                 if !nan_in && matches!(kind, "v_add_f16" | "v_sub_f16" | "v_mul_f16") {
                     let (a, b) = (f64::from(a), f64::from(b));
@@ -606,7 +606,7 @@ mod tests {
                     assert_eq!(short(x, rtz, false), e, "{kind} x={x:#010x} rtz={rtz}");
                 }
             }
-            // Any f32 (v_cvt_f16_f32, d16 loads, interpolation, v_cvt_pkrtz toward zero).
+            // any f32 (v_cvt_f16_f32, d16 loads, interpolation, v_cvt_pkrtz toward zero).
             let any = next() << 16 | next();
             for rtz in [false, true] {
                 assert_eq!(short(any, rtz, false), emulated(any, rtz), "any x={any:#010x} rtz={rtz}");
@@ -614,7 +614,7 @@ mod tests {
         }
     }
 
-    /// Every f32 bit pattern, both roundings: `cargo test --release -p morfin-host-shader
+    /// every f32 bit pattern, both roundings: `cargo test --release -p morfin-host-shader
     /// -- --ignored f16_every_f32`.
     #[test]
     #[ignore = "2^32 inputs; run with --release"]

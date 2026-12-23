@@ -1,5 +1,5 @@
-// Adapted from lanjak's LarpCity #5459 tests via lucasreis1, vodka-rdna #51.
-//! Regression tests for a masked binary16 wave sum.
+// adapted from lanjak's LarpCity #5459 tests via lucasreis1, vodka-rdna #51.
+//! regression tests for a masked binary16 wave sum.
 
 use super::{HostShader, lower};
 use crate::native::{
@@ -46,7 +46,7 @@ const fn buffer_store_dword(vdata: u32, srsrc: u32) -> [u32; 2] {
 /// go on, the others are elsewhere (a dispatch's bound check).
 const BOUND: u32 = vopc(0xD4, 0, 0);
 
-/// The title's wave sum of 16-bit floats (b22a16a178976e1b at 0x19c-0x1e8): the term in
+/// the title's wave sum of 16-bit floats (b22a16a178976e1b at 0x19c-0x1e8): the term in
 /// `v7`'s low half, +0 from every lane outside EXEC (`s_or_saveexec_b64 s[4:5], -1`,
 /// `v_cndmask_b32 v1, 0, v7, s[4:5]`), four DPP additions, `v_permlanex16_b32`, the halves of
 /// 32 lanes added through `v_readlane_b32` (lanes 32 and 0) into `s7`, and EXEC back from
@@ -74,10 +74,10 @@ const TITLE_HALF_SUM: [u32; 20] = [
     0xBEFE_0404,
 ];
 
-/// A console wave64 compute program in a group of 64 threads: root constants in `s0..s3`,
+/// a console wave64 compute program in a group of 64 threads: root constants in `s0..s3`,
 /// the table of a raw buffer in `s4` (its descriptor loaded to `s[8:11]`), then `body`, then
 /// `v1` stored to the buffer (where the body ends with a wave sum: the sum in `s7`, as the
-/// title reads it, moved to `v1`). Through [`super::emit`] (its retries included), as on a host of
+/// title reads it, moved to `v1`). through [`super::emit`] (its retries included), as on a host of
 /// 64-lane waves.
 fn translated(body: &[u32]) -> Result<HostShader, ShaderError> {
     let mut words = vec![s_mov_b32(5, 0x80)];
@@ -142,7 +142,7 @@ fn translated(body: &[u32]) -> Result<HostShader, ShaderError> {
     r
 }
 
-/// The DXIL operations (`dx.op.*`) a translation calls.
+/// the DXIL operations (`dx.op.*`) a translation calls.
 fn ops(dxil: &[u8]) -> Vec<String> {
     let mut names: Vec<String> = lower::int_image_load_tests::dxil_names(dxil)
         .into_iter()
@@ -153,7 +153,7 @@ fn ops(dxil: &[u8]) -> Vec<String> {
     names
 }
 
-/// A model of the console's tree (`wave::buddies`: lanes 2k and 2k+1, then pairs of those,
+/// a model of the console's tree (`wave::buddies`: lanes 2k and 2k+1, then pairs of those,
 /// ... then the two halves) over 64 terms, the lanes outside `here` +0, and of the lowering:
 /// each lane here adds, step by step, the partial sum of the first lane here of its
 /// partner's run of 2^step lanes, +0 where that run has no lane here. `add` is commutative
@@ -211,7 +211,7 @@ fn a_sum_read_from_the_first_lane_here_of_each_run_is_the_console_tree() {
     }
 }
 
-/// The title's sum where every lane runs is the plain butterfly of lane reads; behind a bound
+/// the title's sum where every lane runs is the plain butterfly of lane reads; behind a bound
 /// check (`v_cmpx_gt_u32`, lanes past the bound elsewhere) it translates too, the lanes here
 /// taken from a ballot.
 #[test]

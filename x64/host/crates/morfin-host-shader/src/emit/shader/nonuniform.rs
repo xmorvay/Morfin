@@ -1,5 +1,5 @@
-//! Adapted from ka1qux/clancy-larp d2050385 (CLANCY_HEAP_NONUNIFORM).
-//! The workaround is program-specific. Forcing every dynamic index can
+//! adapted from ka1qux/clancy-larp d2050385 (CLANCY_HEAP_NONUNIFORM).
+//! the workaround is program-specific. forcing every dynamic index can
 //! crash the driver on other generations of Radeon hardware.
 
 use super::super::{bitcode::V, by_hash, lower};
@@ -34,7 +34,7 @@ impl Policy {
                         }
                     }
                 }
-                // An empty or misspelled override keeps the host's conservative default.
+                // an empty or misspelled override keeps the host's conservative default.
                 include_default |= hashes.is_empty();
             }
         }

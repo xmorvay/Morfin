@@ -1,14 +1,14 @@
 //! `MORFIN_MESH_EXACT`: mesh programs tell the host their own vertex and
 //! primitive counts instead of the declared maxima.
 //!
-//! The console program sends its counts from thread 0 in one allocation
+//! the console program sends its counts from thread 0 in one allocation
 //! request (`s_sendmsg` 9, `m0 = vertices | primitives << 12`), inside a
 //! branch only thread 0 takes; DXIL wants one `setMeshOutputCounts` that
-//! dominates every output write, with the same values in every thread. The
+//! dominates every output write, with the same values in every thread. the
 //! two count values are made in the block before that branch, which every
 //! lane runs ([`plan`]): the call goes at that block's exit.
 //!
-//! Modes (unset, `1`, `on`: live exact counts by default; `0`, `off`: off):
+//! modes (unset, `1`, `on`: live exact counts by default; `0`, `off`: off):
 //! - `report`: the maxima stay live; thread 0 of each group adds its counts
 //!   to the host's report buffer (`shader::mesh_report_slot`), the host
 //!   prints them (`morfin-host-gpu`'s `meshreport`); programs are tallied by class
@@ -17,7 +17,7 @@
 //!   `unequal`), still with the maxima live, and at translation the exact
 //!   form is lowered as well and compared with the live one
 //!   (`shape_mismatch`).
-//! - `1` (default): live exact counts, no report buffer. A program without a
+//! - `1` (default): live exact counts, no report buffer. a program without a
 //!   plan keeps the maxima, counted by reason.
 
 use std::cell::Cell;
@@ -29,7 +29,7 @@ use super::container::SigElement;
 use crate::gfx10::{Fields, Operand};
 use crate::ir::{Exit, M0, Program, Reg, Value};
 
-/// The mode of [`mesh_exact`].
+/// the mode of [`mesh_exact`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MeshExact {
     Off,
@@ -39,7 +39,7 @@ pub enum MeshExact {
 }
 
 impl MeshExact {
-    /// The switch's value for this mode.
+    /// the switch's value for this mode.
     pub fn name(self) -> &'static str {
         match self {
             MeshExact::Off => "0",
@@ -49,13 +49,13 @@ impl MeshExact {
         }
     }
 
-    /// Whether translations add to the report buffer.
+    /// whether translations add to the report buffer.
     pub fn counts(self) -> bool {
         matches!(self, MeshExact::Report | MeshExact::Verify)
     }
 }
 
-/// The mode of a switch value (`None`: unset -> ON by default); the second is
+/// the mode of a switch value (`None`: unset -> ON by default); the second is
 /// the value when it is none of the known ones (then off).
 fn parse(v: Option<&str>) -> (MeshExact, Option<String>) {
     let Some(v) = v else {
@@ -71,7 +71,7 @@ fn parse(v: Option<&str>) -> (MeshExact, Option<String>) {
     }
 }
 
-/// The switch as set (ON by default unless `=0`/`=off`), and the value it was
+/// the switch as set (ON by default unless `=0`/`=off`), and the value it was
 /// set to when that is none of the known ones (then off).
 pub fn mesh_exact_setting() -> (MeshExact, Option<&'static str>) {
     static SET: std::sync::OnceLock<(MeshExact, Option<&'static str>)> = std::sync::OnceLock::new();
@@ -83,28 +83,28 @@ pub fn mesh_exact_setting() -> (MeshExact, Option<&'static str>) {
 }
 
 thread_local! {
-    /// The mode a lowering on this thread runs in, over the switch ([`with_mode`]).
+    /// the mode a lowering on this thread runs in, over the switch ([`with_mode`]).
     static FORCE: Cell<Option<MeshExact>> = const { Cell::new(None) };
 }
 
-/// The mode translations run in: `MORFIN_MESH_EXACT` (part of the shader
+/// the mode translations run in: `MORFIN_MESH_EXACT` (part of the shader
 /// cache's key, `crate::SWITCHES`), or the one [`with_mode`] sets.
 pub fn mesh_exact() -> MeshExact {
     FORCE.get().unwrap_or_else(|| mesh_exact_setting().0)
 }
 
-/// Whether a lowering on this thread runs under [`with_mode`].
+/// whether a lowering on this thread runs under [`with_mode`].
 pub(super) fn forced() -> bool {
     FORCE.get().is_some()
 }
 
-/// Runs `f` with lowerings on this thread in mode `m` (verify's second,
+/// runs `f` with lowerings on this thread in mode `m` (verify's second,
 /// exact lowering).
 pub(super) fn with_mode<R>(m: MeshExact, f: impl FnOnce() -> R) -> R {
     crate::with_translation_setting(&FORCE, Some(m), f)
 }
 
-/// Where the counts are and where the call goes.
+/// where the counts are and where the call goes.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Plan {
     /// IR block D: the request block's immediate dominator; the call goes at its exit.
@@ -115,7 +115,7 @@ pub(super) struct Plan {
 
 const SHAPE: &str = "m0 shape";
 
-/// The count plan of mesh program `p` whose exports lie in `export_blocks`,
+/// the count plan of mesh program `p` whose exports lie in `export_blocks`,
 /// or why there is none.
 pub(super) fn plan(p: &Program, export_blocks: &HashSet<usize>, alloc_req: u16) -> Result<Plan, &'static str> {
     let requests: Vec<(usize, usize)> = p
@@ -177,7 +177,7 @@ pub(super) fn plan(p: &Program, export_blocks: &HashSet<usize>, alloc_req: u16) 
         (Some(pr), None) => (sides[1], pr),
         _ => return Err(SHAPE),
     };
-    // V and P: made outside the request block (not by its instructions, not by its joins)
+    // v and P: made outside the request block (not by its instructions, not by its joins)
     let phis_a: HashSet<Value> = p.blocks[a].phis.iter().map(|phi| phi.value).collect();
     for v in [vertices, primitives] {
         if def.get(&v).is_some_and(|d| d.0 == a) || phis_a.contains(&v) {
@@ -203,7 +203,7 @@ pub(super) fn plan(p: &Program, export_blocks: &HashSet<usize>, alloc_req: u16) 
     if d != 0 && (0..p.blocks.len()).any(|b| without_d[b] && ends(b)) {
         return Err("not every lane");
     }
-    // D again from its own successors: a loop
+    // d again from its own successors: a loop
     let mut again = vec![false; p.blocks.len()];
     let mut stack: Vec<usize> = p.blocks[d].exit.successors().to_vec();
     while let Some(b) = stack.pop() {
@@ -217,7 +217,7 @@ pub(super) fn plan(p: &Program, export_blocks: &HashSet<usize>, alloc_req: u16) 
     Ok(Plan { block: d, vertices, primitives })
 }
 
-/// The blocks reached from `from` without entering `avoid` (`from` itself
+/// the blocks reached from `from` without entering `avoid` (`from` itself
 /// counts unless it is `avoid`).
 fn reached(p: &Program, from: usize, avoid: usize) -> Vec<bool> {
     let mut seen = vec![false; p.blocks.len()];
@@ -237,7 +237,7 @@ fn reached(p: &Program, from: usize, avoid: usize) -> Vec<bool> {
     seen
 }
 
-/// Whether host block `dom` dominates every block of `blocks` in the graph
+/// whether host block `dom` dominates every block of `blocks` in the graph
 /// `succ` from `entry`.
 pub(super) fn dominates_all(succ: &[Vec<usize>], entry: usize, dom: usize, blocks: &[usize]) -> bool {
     if dom == entry {
@@ -257,7 +257,7 @@ pub(super) fn dominates_all(succ: &[Vec<usize>], entry: usize, dom: usize, block
     blocks.iter().all(|&b| b == dom || !seen.get(b).copied().unwrap_or(false))
 }
 
-/// What verify compares between the live (maxima) lowering and the exact
+/// what verify compares between the live (maxima) lowering and the exact
 /// one of a program: the outputs' signatures and declared maxima, the
 /// count calls and output writes, the wave size; and, of the exact one,
 /// whether its count call dominates every output write in the host's own
@@ -272,24 +272,24 @@ pub(crate) struct Shape {
     pub prims: Vec<SigElement>,
     pub max: (u32, u32),
     pub wave: Option<u32>,
-    /// Exact form: the call dominates every write (`true` for the maxima form, whose call is
+    /// exact form: the call dominates every write (`true` for the maxima form, whose call is
     /// in the entry block).
     pub dominated: bool,
 }
 
-/// Mesh programs lowered, by class: `exact` or the reason the plan failed.
+/// mesh programs lowered, by class: `exact` or the reason the plan failed.
 static CLASSES: Mutex<BTreeMap<&'static str, u64>> = Mutex::new(BTreeMap::new());
 /// Verify: programs whose two forms were compared, and those that differed.
 static SHAPES: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
 /// Verify: the first programs that differed (hashes), for the summary.
 static MISMATCHED: Mutex<Vec<u64>> = Mutex::new(Vec::new());
 
-/// Counts one lowered mesh program in `class`.
+/// counts one lowered mesh program in `class`.
 pub(super) fn tally(class: &'static str) {
     *CLASSES.lock().unwrap_or_else(|e| e.into_inner()).entry(class).or_insert(0) += 1;
 }
 
-/// Counts one comparison of verify's two forms.
+/// counts one comparison of verify's two forms.
 pub(super) fn tally_shape(same: bool, hash: u64) {
     SHAPES[0].fetch_add(1, Relaxed);
     if !same {
@@ -301,7 +301,7 @@ pub(super) fn tally_shape(same: bool, hash: u64) {
     }
 }
 
-/// The translation-time tally as one line (`None` with the switch off):
+/// the translation-time tally as one line (`None` with the switch off):
 /// mesh programs lowered this run (a translation served from the shader
 /// cache is not lowered and not counted) by class, and in verify the
 /// comparisons of the two forms.

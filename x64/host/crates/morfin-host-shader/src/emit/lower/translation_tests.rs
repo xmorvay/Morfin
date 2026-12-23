@@ -1,4 +1,4 @@
-//! Instruction lowering checks using the image-load fixture's root constants and UAV sink.
+//! instruction lowering checks using the image-load fixture's root constants and UAV sink.
 
 use super::int_image_load_tests::{
     dxil_names, dxil_records, emit_image_load_cs, emit_program, image_program, s_mov_b32, vop1,
@@ -8,8 +8,8 @@ use crate::emit::validator::Validator;
 use crate::ir;
 use crate::native::{HwStage, StageIo};
 
-// Evaluate the short, straight-line expressions emitted by the helpers
-// below. LLVM operand IDs count back from the next value. Keep raw bits so
+// evaluate the short, straight-line expressions emitted by the helpers
+// below. LLVM operand IDs count back from the next value. keep raw bits so
 // sign, NaN payload and the two zeros are observable without a GPU.
 fn scalar_bits(build: impl FnOnce(&mut super::Shader, usize) -> super::V) -> u32 {
     let mut shader = super::Shader::new(false);
@@ -104,7 +104,7 @@ fn heap_load_kind_guards_raw_and_constant_reads_on_radeon() {
 #[test]
 fn explicit_format_buffer_loads_use_the_raw_heap_guard() {
     use crate::emit::SLOT_STRIDE_CBV;
-    // GFX10 format 1 is R8_UNORM. A four-channel read also synthesizes
+    // GFX10 format 1 is R8_UNORM. a four-channel read also synthesizes
     // alpha, so the guard must cover conversion as well as the raw read.
     assert!(super::raw_buffer_handle(true, Some(1)));
     assert!(super::raw_buffer_handle(false, None));
@@ -190,7 +190,7 @@ fn move_and_select_modifiers_match_integer_masks() {
     let masks = emit_image_load_cs(&[a0, a1, 0x7fff_ffff, x0, x1, 0x8000_0000]);
     assert!(mov == masks, "modified move differs from AND then XOR");
 
-    // v_cndmask_b32 v0, -v1, abs(v2), vcc. The mask is a separate operand.
+    // v_cndmask_b32 v0, -v1, abs(v2), vcc. the mask is a separate operand.
     let cmp = 0x7c00_0000 | 0xc2 << 17 | 3 << 9 | 128;
     let [lo, hi] = vop3(0x101, 0, 257, 258, 106);
     let selected = emit_image_load_cs(&[cmp, lo | 2 << 8, hi | 1 << 29]);
@@ -215,7 +215,7 @@ fn move_and_select_modifiers_match_integer_masks() {
 #[test]
 fn modifiers_follow_sdwa_and_dpp_and_keep_output_clamp() {
     // v_mov_b32 v0, -v1 with either SDWA (high word) or DPP (quad permutation).
-    // The same selection followed by a separate XOR must give the same DXIL.
+    // the same selection followed by a separate XOR must give the same DXIL.
     for (src, ext) in [
         (0xf9, 5 << 16 | 6 << 8 | 1),
         (0xfa, 0xff00_0000 | 0xb1 << 8 | 1),
@@ -235,8 +235,8 @@ fn modifiers_follow_sdwa_and_dpp_and_keep_output_clamp() {
 // hodenbaer's cube-gradient regression from #1498 (8ebc2323).
 #[test]
 fn cube_gradient_sampling_clamps_the_level_only_for_image_sample_d_cl() {
-    // Track the explicit LOD operand of SampleLevel through the generated DXIL.
-    // A maximum of the two gradients already exists in both variants.
+    // track the explicit LOD operand of SampleLevel through the generated DXIL.
+    // a maximum of the two gradients already exists in both variants.
     #[derive(Clone, Copy, Debug, PartialEq)]
     enum Value {
         Other,
@@ -246,7 +246,7 @@ fn cube_gradient_sampling_clamps_the_level_only_for_image_sample_d_cl() {
     }
     let mut validator = Validator::default_path().map(|path| Validator::load(Some(&path)).unwrap());
     for (a16, clamp) in [(false, false), (true, false), (false, true), (true, true)] {
-        // The last address carries a distinctive 2.5 minimum, in v8 or
+        // the last address carries a distinctive 2.5 minimum, in v8 or
         // the upper half of v4 beside face zero for packed coordinates.
         let mut body: Vec<_> = (12..16).map(|s| s_mov_b32(s, 128)).collect();
         let minimum = 2.5f32.to_bits();
@@ -277,7 +277,7 @@ fn cube_gradient_sampling_clamps_the_level_only_for_image_sample_d_cl() {
                 (11, 6) => Value::Bits(ops[0]),
                 (11, 3 | 7) => Value::Other,
                 (12, 1 | 10 | 11) => return,
-                // With constant folding off, the high half is unpacked in DXIL.
+                // with constant folding off, the high half is unpacked in DXIL.
                 (12, 2) => match (ops[2], read(0), read(1)) {
                     (op, Value::Bits(x), Value::Bits(n)) if op == super::Bin::LShr as u64 => {
                         Value::Bits(x >> (n & 31))
@@ -322,7 +322,7 @@ fn array_lod_reads_only_spatial_vgprs() {
 
     let mut validator = Validator::default_path().map(|path| Validator::load(Some(&path)).unwrap());
     for (dim, a16, count) in [(4, false, 1), (5, false, 2), (4, true, 1), (5, true, 1)] {
-        // End exactly at v255. A phantom array slice would make IR
+        // end exactly at v255. a phantom array slice would make IR
         // construction reject the query before the emitter can see it.
         let first = (256_u16 - u16::from(count)) as u8;
         let mut body: Vec<_> = (12..16).map(|s| s_mov_b32(s, 128)).collect();

@@ -1,4 +1,4 @@
-//! The tiled cascade shadow programs' three cases (our VIctory commit 077f9da, Bruno Magalhães),
+//! the tiled cascade shadow programs' three cases (our VIctory commit 077f9da, Bruno Magalhães),
 //! as small programs of GFX10 words: an early-out through a far jump, scalar phis that only pass
 //! one value on, and a scalar pair parked in lanes that hold other scalars elsewhere.
 
@@ -6,7 +6,7 @@ use super::*;
 
 const S_ENDPGM: u32 = 0xBF81_0000;
 
-/// The IR of `words` (a wave64 program that ends with `s_endpgm`).
+/// the IR of `words` (a wave64 program that ends with `s_endpgm`).
 fn built(words: &[u32]) -> Program {
     built_on(words, true)
 }
@@ -25,10 +25,10 @@ fn branches_named(p: &Program, name: &str) -> usize {
         .count()
 }
 
-/// A program that leaves early when no lane is below s0, as the console's compiler does when
+/// a program that leaves early when no lane is below s0, as the console's compiler does when
 /// the end of the program is too far for a branch: `s_cbranch_execnz` over a far jump to the
 /// end. `extra` are words that go into the far jump's block before it, and `work_at_end` puts an
-/// instruction between the jump's target and the end of the program. After it a store that
+/// instruction between the jump's target and the end of the program. after it a store that
 /// every lane that is still running makes.
 fn far_early_out(extra: &[u32], work_at_end: bool) -> Program {
     let rest = [
@@ -321,10 +321,10 @@ fn a_parked_pair_another_save_or_restore_shares_stays_two_scalars() {
     }
 }
 
-/// The pair of `a_pair_parked_in_lanes_that_hold_other_scalars_elsewhere_moves_as_a_pair`
+/// the pair of `a_pair_parked_in_lanes_that_hold_other_scalars_elsewhere_moves_as_a_pair`
 /// (s[20:21] in lanes 4 and 5 of v10, lane 4 reused for s30), then
 /// `fillers` other scalars parked one lane each (s40 into lanes of v11.. and back into s41).
-/// Every parked lane takes a scalar code of its own and the pair two more, from the 240 the
+/// every parked lane takes a scalar code of its own and the pair two more, from the 240 the
 /// program leaves free: 97 user codes it never names, 16 trap temporaries and 127 past the
 /// machine's.
 fn a_pair_among_fillers(fillers: u32) -> Program {
@@ -373,7 +373,7 @@ fn a_pair_too_many_for_the_codes_left_leaves_the_others_moved_one_by_one() {
 /// `pairs` lane pairs that move together on their own (s[40:41] into two lanes of v11.. and
 /// back into s[42:43]), then the web of
 /// `a_pair_parked_in_lanes_that_hold_other_scalars_elsewhere_moves_as_a_pair` in v10 and again
-/// in v14. The program names every even user code, so the user codes it leaves free are odd
+/// in v14. the program names every even user code, so the user codes it leaves free are odd
 /// ones with no neighbour free: the pairs come only from the 8 of the trap temporaries and the
 /// 63 past the machine's.
 fn pairs_and_two_webs(pairs: u32) -> Program {

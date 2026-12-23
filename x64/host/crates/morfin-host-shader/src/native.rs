@@ -1,9 +1,9 @@
-//! Native GFX10 programs that the console compiler stores in a `DXIL` part.
+//! native GFX10 programs that the console compiler stores in a `DXIL` part.
 //!
-//! An `XDAT` index after the program header lists blobs stored around the
+//! an `XDAT` index after the program header lists blobs stored around the
 //! bitcode; one or more of them hold native programs, zlib-packed (a vertex
 //! shader can carry two: compiled for use with and without a geometry
-//! shader). Layout as observed in shipped titles (index offsets are relative
+//! shader). layout as observed in shipped titles (index offsets are relative
 //! to the part data):
 //!
 //! ```text
@@ -28,7 +28,7 @@
 //!               dwords, u8 first user-data dword, u8 root slot, u8 0
 //! ```
 //!
-//! Stage data follows the record; offsets from its end (E = record + 0x54):
+//! stage data follows the record; offsets from its end (E = record + 0x54):
 //!
 //! ```text
 //! PS  E+0x24  32 inputs of 8 B: u8 usage, u8 signature row, u8 channel
@@ -61,13 +61,13 @@
 //! record +0x4c u32 LDS bytes (`lds_byte_size`; mesh programs read it here)
 //! ```
 //!
-//! Rows are registers of the container's signature parts (`ISG1`, `OSG1`).
-//! Merged stages keep their stage data in another layout (not read).
+//! rows are registers of the container's signature parts (`ISG1`, `OSG1`).
+//! merged stages keep their stage data in another layout (not read).
 //!
-//! Other kinds seen: 0x07 program header + bitcode (or a stub when stripped),
+//! other kinds seen: 0x07 program header + bitcode (or a stub when stripped),
 //! 0x0a `xbop` (compiler options), 0x0e a table not decoded yet, 0x10 and
 //! 0x12 16-byte blobs (0x10 is the shader hash).
-//! Unknown versions are rejected so a format change shows up as an error.
+//! unknown versions are rejected so a format change shows up as an error.
 
 use crate::ShaderError::{self, Malformed};
 use crate::dxbc::{u32_at, u64_at};
@@ -80,7 +80,7 @@ const XBCH_HEADER: usize = 0x18;
 const FSSM_VERSION: u32 = 0x101;
 const FSSM_HEADER: usize = 0x10;
 const GRAPHICS_SLOT_COUNT: u64 = 6;
-/// Where each stage's record offset sits in the FSSM payload.
+/// where each stage's record offset sits in the FSSM payload.
 const SLOTS: [(HwStage, usize); 8] = [
     (HwStage::Ls, 0x08),
     (HwStage::Hs, 0x10),
@@ -109,7 +109,7 @@ const PS_CB_SHADER_MASK: usize = 0x13c;
 const PS_PATCH_SIZE: usize = 0x148;
 const PS_PATCHES: usize = 0x14c;
 const PATCH_SLOT_DWORDS: usize = 10;
-/// The variant that exports every channel as a raw 32-bit value.
+/// the variant that exports every channel as a raw 32-bit value.
 const PATCH_FULL: usize = 9;
 const PATCH_BYTES: usize = 4 + 10 * PATCH_SLOT_DWORDS * 4;
 const MRTS: usize = 8;
@@ -122,10 +122,10 @@ const CS_THREADS: usize = 0x28;
 const RECORD_LDS: usize = 0x4c;
 const MS_CLIP_CNTL: usize = 0x194;
 const MS_INFO: usize = 0x448;
-/// Unpacked blobs are a few KiB; refuse to allocate for absurd sizes.
+/// unpacked blobs are a few KiB; refuse to allocate for absurd sizes.
 const MAX_UNPACKED: u64 = 16 << 20;
 
-/// Hardware shader stage a native program runs as.
+/// hardware shader stage a native program runs as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum HwStage {
     Ls,
@@ -134,13 +134,13 @@ pub enum HwStage {
     Gs,
     Vs,
     Ps,
-    /// Mesh shader.
+    /// mesh shader.
     Ms,
     Cs,
 }
 
 impl HwStage {
-    /// The SGPR holding user-data dword `index`: merged stages (and mesh
+    /// the SGPR holding user-data dword `index`: merged stages (and mesh
     /// shaders, which run as one) have 8 system SGPRs first.
     pub fn user_sgpr(self, index: u8) -> u8 {
         match self {
@@ -153,13 +153,13 @@ impl HwStage {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NativeProgram {
     pub stage: HwStage,
-    /// Runs as 64 lanes per wave (else 32); sizes lane masks.
+    /// runs as 64 lanes per wave (else 32); sizes lane masks.
     pub wave64: bool,
     /// VGPRs the program uses (v0 up to this), the bound of indexed access.
     pub vgprs: u16,
-    /// Where the root signature's parameters arrive (user SGPRs).
+    /// where the root signature's parameters arrive (user SGPRs).
     pub layout: Vec<RootParam>,
-    /// The descriptors the program reads, by root parameter.
+    /// the descriptors the program reads, by root parameter.
     pub used: Vec<UsedResource>,
     pub io: StageIo,
     /// GFX10 machine code, as stored.
@@ -167,9 +167,9 @@ pub struct NativeProgram {
 }
 
 impl NativeProgram {
-    /// The code with each render target's export patched for its full
+    /// the code with each render target's export patched for its full
     /// 32-bit format, so exports carry the shader's values unconverted (as
-    /// the console does at pipeline creation for that format). A program
+    /// the console does at pipeline creation for that format). a program
     /// with a rule of its own that replaces code gets that code here too,
     /// on the hosts the rule is for ([`crate::emit::by_hash`]).
     pub fn patched_code(&self) -> Vec<u8> {
@@ -187,7 +187,7 @@ impl NativeProgram {
     }
 }
 
-/// What a semantic is, as the stage data names it.
+/// what a semantic is, as the stage data names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Usage {
     Generic,
@@ -205,23 +205,23 @@ impl Usage {
     }
 }
 
-/// A pixel shader input: what `v_interp` of attribute `attr` reads.
+/// a pixel shader input: what `v_interp` of attribute `attr` reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PsInput {
     pub usage: Usage,
-    /// Register in the input signature.
+    /// register in the input signature.
     pub row: u8,
     pub mask: u8,
     pub attr: u8,
     pub flat: bool,
     pub fp16: bool,
-    /// Two 16-bit values per dword ([`VsOutput::pack2`]); `row2` is the
+    /// two 16-bit values per dword ([`VsOutput::pack2`]); `row2` is the
     /// second element's register.
     pub pack2: bool,
     pub row2: u8,
 }
 
-/// A vertex attribute the fetch shader loads: channel k into VGPR `vgpr + k`.
+/// a vertex attribute the fetch shader loads: channel k into VGPR `vgpr + k`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VsInput {
     pub usage: Usage,
@@ -230,11 +230,11 @@ pub struct VsInput {
     pub vgpr: u8,
 }
 
-/// What `exp param<param>` of a vertex shader writes.
+/// what `exp param<param>` of a vertex shader writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VsOutput {
     pub usage: Usage,
-    /// Register in the output signature.
+    /// register in the output signature.
     pub row: u8,
     pub param: u8,
     /// 16-bit values, one per dword (low half) unless `pack2`: then two per
@@ -245,16 +245,16 @@ pub struct VsOutput {
     pub pack2: bool,
 }
 
-/// The export code of one render target for its full 32-bit format.
+/// the export code of one render target for its full 32-bit format.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExportPatch {
     pub mrt: u8,
-    /// Where it goes in the code, in dwords.
+    /// where it goes in the code, in dwords.
     pub offset: u32,
     pub code: Vec<u32>,
 }
 
-/// Inputs and outputs, for the stages whose stage data is read.
+/// inputs and outputs, for the stages whose stage data is read.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum StageIo {
     #[default]
@@ -277,7 +277,7 @@ pub enum StageIo {
     Ms(MeshIo),
 }
 
-/// A mesh program's outputs and limits. It runs as one hardware NGG stage:
+/// a mesh program's outputs and limits. it runs as one hardware NGG stage:
 /// lane n of the group (`threads` lanes) exports vertex n (`exp pos`,
 /// `exp param`) and primitive n (`exp prim`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -287,7 +287,7 @@ pub struct MeshIo {
     pub outputs: Vec<VsOutput>,
     /// `PA_CL_VS_OUT_CNTL`: which clip and cull distances `pos1+` carry.
     pub clip_cntl: u32,
-    /// Thread-group size in lanes (the HLSL group rounded up to waves).
+    /// thread-group size in lanes (the HLSL group rounded up to waves).
     pub threads: u32,
     pub max_vertices: u32,
     pub max_primitives: u32,
@@ -296,23 +296,23 @@ pub struct MeshIo {
     pub lds_bytes: u32,
 }
 
-/// A compute program's dispatch settings.
+/// a compute program's dispatch settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ComputeIo {
     /// `COMPUTE_PGM_RSRC2`: user SGPRs, which system SGPRs and VGPRs
     /// follow them, LDS size.
     pub rsrc2: u32,
-    /// Thread-group size (`numthreads`).
+    /// thread-group size (`numthreads`).
     pub threads: [u32; 3],
 }
 
 impl ComputeIo {
-    /// User SGPRs before the system ones.
+    /// user SGPRs before the system ones.
     pub fn user_sgprs(&self) -> u8 {
         (self.rsrc2 >> 1 & 0x1F) as u8
     }
 
-    /// The SGPR of each enabled thread-group id component, in order after
+    /// the SGPR of each enabled thread-group id component, in order after
     /// the user SGPRs, then the thread-group info SGPR if enabled.
     pub fn system_sgprs(&self) -> ([Option<u8>; 3], Option<u8>) {
         let mut next = self.user_sgprs();
@@ -328,14 +328,14 @@ impl ComputeIo {
 
     /// SGPRs the hardware initializes: the user SGPRs, the enabled system
     /// ones, then the scratch wave offset when scratch is enabled (bit 0).
-    /// The ones above hold whatever the previous wave left.
+    /// the ones above hold whatever the previous wave left.
     pub fn initialized_sgprs(&self) -> u8 {
         let (ids, info) = self.system_sgprs();
         let end = ids.into_iter().chain([info]).flatten().map(|s| s + 1).max();
         end.unwrap_or(0).max(self.user_sgprs()) + (self.rsrc2 & 1) as u8
     }
 
-    /// Thread id components in v0, v1, v2 (1 to 3).
+    /// thread id components in v0, v1, v2 (1 to 3).
     pub fn thread_id_vgprs(&self) -> u8 {
         (self.rsrc2 >> 11 & 3) as u8 + 1
     }
@@ -349,15 +349,15 @@ impl ComputeIo {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RootType {
     Constants,
-    /// A 64-bit buffer address.
+    /// a 64-bit buffer address.
     Descriptor,
-    /// The 32-bit heap address of a descriptor table range.
+    /// the 32-bit heap address of a descriptor table range.
     Table,
-    /// A sampler the root signature fixes.
+    /// a sampler the root signature fixes.
     ImmediateSampler,
-    /// The 32-bit address of the CBV/SRV/UAV heap (SM 6.6 dynamic resources).
+    /// the 32-bit address of the CBV/SRV/UAV heap (SM 6.6 dynamic resources).
     ResourceHeap,
-    /// The 32-bit address of the sampler heap.
+    /// the 32-bit address of the sampler heap.
     SamplerHeap,
     Other(u32),
 }
@@ -376,19 +376,19 @@ impl RootType {
     }
 }
 
-/// One root parameter (or table range) and the user SGPRs holding it.
+/// one root parameter (or table range) and the user SGPRs holding it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RootParam {
     pub root: RootType,
-    /// Of the range within its table.
+    /// of the range within its table.
     pub table_offset_dwords: u32,
-    /// User SGPRs from `user_data` on.
+    /// user SGPRs from `user_data` on.
     pub sgprs: u32,
-    /// Shader register of the first descriptor (`b`/`t`/`u`/`s` number).
+    /// shader register of the first descriptor (`b`/`t`/`u`/`s` number).
     pub base_register: u32,
-    /// First user-data dword ([`HwStage::user_sgpr`]).
+    /// first user-data dword ([`HwStage::user_sgpr`]).
     pub user_data: u8,
-    /// Index of the parameter in the root signature.
+    /// index of the parameter in the root signature.
     pub slot: u8,
 }
 
@@ -401,22 +401,22 @@ pub enum ResourceType {
     Other(u8),
 }
 
-/// A descriptor range the program reads.
+/// a descriptor range the program reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UsedResource {
     pub kind: ResourceType,
     pub root: RootType,
     pub table_offset_dwords: u32,
-    /// Shader register of the first descriptor read.
+    /// shader register of the first descriptor read.
     pub lower_bound: u32,
     pub stride: u32,
-    /// Size of the descriptor (4 or 8).
+    /// size of the descriptor (4 or 8).
     pub dwords: u8,
     pub user_data: u8,
     pub slot: u8,
 }
 
-/// The native programs in a `DXIL` part's data; empty for the PC layout.
+/// the native programs in a `DXIL` part's data; empty for the PC layout.
 pub fn native_programs(part: &[u8]) -> Result<Vec<NativeProgram>, ShaderError> {
     let _zone = morfin_host_tracy::zone!("shader: decode");
     if part.get(XDAT_OFFSET..XDAT_OFFSET + 4) != Some(b"XDAT") {
@@ -459,7 +459,7 @@ fn unpack(blob: &[u8]) -> Result<Vec<u8>, ShaderError> {
     Ok(out)
 }
 
-/// Inflates a zlib stream incrementally up to `expected` bytes, rejecting
+/// inflates a zlib stream incrementally up to `expected` bytes, rejecting
 /// truncated, corrupt, under-filled, or oversized streams without eagerly
 /// allocating the full declared size up front.
 fn inflate_zlib_exact(source: &[u8], expected: usize) -> Option<Vec<u8>> {
@@ -581,7 +581,7 @@ fn programs(fssm: &[u8]) -> Result<Vec<NativeProgram>, ShaderError> {
                 slot: e[18],
             })
             .collect();
-        // The record is in bounds, so its end is too.
+        // the record is in bounds, so its end is too.
         let stage_data = &payload[(start + RECORD_SIZE) as usize..];
         let io = match stage {
             HwStage::Ps => ps_io(stage_data, code.len())?,
@@ -610,7 +610,7 @@ fn programs(fssm: &[u8]) -> Result<Vec<NativeProgram>, ShaderError> {
     Ok(out)
 }
 
-/// The entries of `size` bytes from `at`, with their count at `count_at`.
+/// the entries of `size` bytes from `at`, with their count at `count_at`.
 fn semantics(data: &[u8], at: usize, size: usize, count_at: usize) -> Result<&[u8], ShaderError> {
     let count = u32_at(data, count_at)?;
     if count > MAX_SEMANTICS {
@@ -715,7 +715,7 @@ fn ms_io(data: &[u8], lds_bytes: u32) -> Result<StageIo, ShaderError> {
     }))
 }
 
-/// For entries already sized by `as_chunks`.
+/// for entries already sized by `as_chunks`.
 fn le32(entry: &[u8], at: usize) -> u32 {
     u32::from_le_bytes(entry[at..at + 4].try_into().unwrap())
 }

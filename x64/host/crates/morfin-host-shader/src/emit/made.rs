@@ -1,24 +1,24 @@
-//! First-lane reads of values made of scalars.
+//! first-lane reads of values made of scalars.
 //!
-//! The console compiler does a wave's scalar float arithmetic in VGPRs: it moves the scalars
+//! the console compiler does a wave's scalar float arithmetic in VGPRs: it moves the scalars
 //! in, computes in every lane of EXEC, and takes the result back with `v_readfirstlane` (a
 //! light's direction normalised, a reciprocal, the bits of a mask still to walk kept across
-//! a loop). Every lane of EXEC holds the same result, a function of the scalars alone.
+//! a loop). every lane of EXEC holds the same result, a function of the scalars alone.
 //!
-//! A console wave64 program in two host waves of 32 cannot ask "the first lane of EXEC" of
+//! a console wave64 program in two host waves of 32 cannot ask "the first lane of EXEC" of
 //! one host wave: the lane may be in the other one, and where EXEC is a guard (the wave took
 //! the branch together, [`crate::structure::structure_wide`]) a host wave may have no lane in
-//! EXEC at all. The lowering then makes the halves meet twice per read (who has a lane, then
+//! EXEC at all. the lowering then makes the halves meet twice per read (who has a lane, then
 //! its value: four group barriers), and such reads stand inside the loops over lights.
 //!
-//! None of that is needed for these values. What the lanes of EXEC hold is what the
+//! none of that is needed for these values. what the lanes of EXEC hold is what the
 //! instructions make of the scalars, so every thread can compute it for itself, whether its
 //! own lane is in EXEC or not: the same instructions on the thread's scalars, without the
 //! guards. [`find`] names the values for which that holds and the reads it serves; the
 //! lowering keeps "what the scalars make" beside the register's value for them
 //! (`Lower::free`) and gives a read that.
 //!
-//! What is proved, per value (nothing is taken from the shape of the code):
+//! what is proved, per value (nothing is taken from the shape of the code):
 //!
 //! - it is written by a plain vector instruction (no DPP, no SDWA, no lane operation, no
 //!   carry) whose operands are scalars that are not lane masks, constants, and such values
@@ -33,7 +33,7 @@
 //!   that is only taken with some lane of that EXEC. (With EXEC empty the console reads lane
 //!   0's old register; the read is left to the exchange then.)
 //!
-//! A condition that must still hold later is only compared with one made earlier where the
+//! a condition that must still hold later is only compared with one made earlier where the
 //! lane bits it is built from cannot have been written again in between: both instructions
 //! are dominated by the writers of those bits, and for a value carried around a loop by a
 //! join the writers must dominate the join.
@@ -44,36 +44,36 @@ use crate::gfx10::{Fields, Operand};
 use crate::ir::{EXEC, Inst, Program, Reg, Value};
 use crate::structure::{Atom, Bool, LaneExit, Meets, Structured};
 
-/// What [`find`] proved.
+/// what [`find`] proved.
 #[derive(Debug, Default)]
 pub(super) struct Made {
-    /// Values for which the lowering keeps what the scalars make beside the register's value.
+    /// values for which the lowering keeps what the scalars make beside the register's value.
     pub needed: HashSet<Value>,
-    /// Compares (block, instruction) of such values that a select among them reads: lowered
+    /// compares (block, instruction) of such values that a select among them reads: lowered
     /// from what the scalars make of their operands, so that every thread has the answer.
     pub compares: HashSet<(usize, usize)>,
-    /// The first-lane reads (block, instruction) that are given it.
+    /// the first-lane reads (block, instruction) that are given it.
     pub reads: HashSet<(usize, usize)>,
 }
 
-/// Under what a lane holds what the scalars make.
+/// under what a lane holds what the scalars make.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Tag {
-    /// Every lane that holds the value at all (that got to where it is written).
+    /// every lane that holds the value at all (that got to where it is written).
     Every,
-    /// The lanes in which this held when the value was written.
+    /// the lanes in which this held when the value was written.
     When(Bool),
 }
 
-/// An instruction that can make a value of scalars.
+/// an instruction that can make a value of scalars.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
-    /// A plain vector instruction and the VGPR dword it writes, lane by lane, from its
+    /// a plain vector instruction and the VGPR dword it writes, lane by lane, from its
     /// operands alone.
     Plain(Value),
-    /// A compare and (the low dword of) the lane mask it writes.
+    /// a compare and (the low dword of) the lane mask it writes.
     Compare(Value),
-    /// A select on the lane mask `1`, writing `0`.
+    /// a select on the lane mask `1`, writing `0`.
     Select(Value, Value),
 }
 
@@ -122,7 +122,7 @@ fn kind(inst: &Inst) -> Option<Kind> {
     Some(Kind::Plain(w))
 }
 
-/// Whether `name` writes 16 bits of its destination and keeps the rest.
+/// whether `name` writes 16 bits of its destination and keeps the rest.
 pub(super) fn partial(name: &str) -> bool {
     if name.starts_with("v_pk_") || name.starts_with("v_cvt_pk") {
         return false;
@@ -136,7 +136,7 @@ pub(super) fn partial(name: &str) -> bool {
         .is_some_and(|t| t.ends_with("16") || t.ends_with('8'))
 }
 
-/// The registers an instruction reads as operands ([`crate::ir::operand_reads`]) and, for
+/// the registers an instruction reads as operands ([`crate::ir::operand_reads`]) and, for
 /// one that adds into its destination (`v_fmac_f32` and the like), the destination: its old
 /// value is an operand there, which the lowering reads as one.
 pub(super) fn operands(p: &Program, inst: &Inst) -> Vec<Reg> {
@@ -149,7 +149,7 @@ pub(super) fn operands(p: &Program, inst: &Inst) -> Vec<Reg> {
     regs
 }
 
-/// The registers of the lane mask a select reads (not operands made of scalars: the compare
+/// the registers of the lane mask a select reads (not operands made of scalars: the compare
 /// that wrote the mask is asked instead).
 fn select_mask(inst: &Inst) -> Option<u8> {
     match &inst.fields {
@@ -161,24 +161,24 @@ fn select_mask(inst: &Inst) -> Option<u8> {
     }
 }
 
-/// Joins [`implied`] takes apart one inside the other, and the steps it takes for one
+/// joins [`implied`] takes apart one inside the other, and the steps it takes for one
 /// question, before the answer is "not known".
 const DEPTH: usize = 6;
 const STEPS: usize = 256;
 
-/// The masks a joined mask's bit can be a copy of: `x` is a lane mask joined at a block's
-/// entry (EXEC put back after a branch's arms or around a loop: an [`Atom::Phi`]). A lane's
-/// bit of it is the bit of the mask that came over the edge the lane arrived by. Where that
+/// the masks a joined mask's bit can be a copy of: `x` is a lane mask joined at a block's
+/// entry (EXEC put back after a branch's arms or around a loop: an [`Atom::Phi`]). a lane's
+/// bit of it is the bit of the mask that came over the edge the lane arrived by. where that
 /// mask is again a joined mask's bare bit (loops that put EXEC back as they found it hand
 /// the same bit round: the inner loop's join, the join behind it, the outer loop's), the
 /// lane's bit is in the end a copy of a mask that came in from outside those joins.
 ///
-/// Returns those masks with the blocks their edges leave, or `None` if there is none or the
-/// copies cannot be followed. A join is only followed into another whose block lies under
+/// returns those masks with the blocks their edges leave, or `None` if there is none or the
+/// copies cannot be followed. a join is only followed into another whose block lies under
 /// `x`'s (dominated by it) and dominates the edge that brings its bit: from the moment the
 /// outside mask came in until the lane stands anywhere under `x`'s block, the lane then
 /// never left the blocks `x`'s block dominates (it would have had to come back in through
-/// that block, by an edge from outside). So an outside mask still says now what it said
+/// that block, by an edge from outside). so an outside mask still says now what it said
 /// then if none of its lane bits is written under `x`'s block: the caller's check.
 fn copied_from(
     p: &Program,
@@ -219,15 +219,15 @@ fn copied_from(
     (!outside.is_empty()).then_some((head, outside, handed_round))
 }
 
-/// Whether `t` holds in every lane that is in block `at` with all of `facts` holding.
+/// whether `t` holds in every lane that is in block `at` with all of `facts` holding.
 ///
-/// Where that does not follow from the conditions as they stand, a joined lane mask is
+/// where that does not follow from the conditions as they stand, a joined lane mask is
 /// taken apart ([`copied_from`]), up to `depth` of them one inside the other:
 /// - `t` itself a joined mask's bit holds if every mask it can be a copy of does;
 /// - with a joined mask's bit among the facts, `t` follows if it does with the bit clear
 ///   and with the bit set together with each mask it can be a copy of.
 ///
-/// That needs the lane to have come through the join's block (it dominates `at`; for a join
+/// that needs the lane to have come through the join's block (it dominates `at`; for a join
 /// found on an edge of another, the block that edge leaves), and the masks to be built from
 /// lane bits that are not written again between the join and where the facts are taken:
 /// none whose writer is dominated by the join's block or by one of `through`, the blocks of
@@ -311,7 +311,7 @@ fn implied(
     })
 }
 
-/// The values made of scalars and the first-lane reads they serve. `all`: per block, whether
+/// the values made of scalars and the first-lane reads they serve. `all`: per block, whether
 /// every lane runs it (`lower::all_lane_blocks`).
 pub(super) fn find(p: &Program, st: &Structured, all: &[bool]) -> Made {
     let order = crate::ir::reverse_postorder(&p.blocks);
@@ -384,7 +384,7 @@ pub(super) fn find(p: &Program, st: &Structured, all: &[bool]) -> Made {
         Some(Tag::Every) => true,
         Some(Tag::When(t)) => implies(facts, at, t),
     };
-    // The largest set that keeps itself: start from every candidate and take out what
+    // the largest set that keeps itself: start from every candidate and take out what
     // fails, until nothing does. (A value carried around a loop is made of scalars if what
     // enters the loop is and what the loop makes of it is.)
     loop {
@@ -395,7 +395,7 @@ pub(super) fn find(p: &Program, st: &Structured, all: &[bool]) -> Made {
                 let Some(&old) = tags.get(&phi.value) else {
                     continue;
                 };
-                // The lanes that hold it over every edge: all of them, or those of one
+                // the lanes that hold it over every edge: all of them, or those of one
                 // condition the edges' own follow from (EXEC inside a loop and the wider
                 // EXEC the loop was entered with).
                 let args: Option<Vec<(Tag, usize)>> = phi
@@ -423,7 +423,7 @@ pub(super) fn find(p: &Program, st: &Structured, all: &[bool]) -> Made {
                     }) {
                         return Some(Tag::When(c));
                     }
-                    // The lanes of EXEC as it is joined at this very block (a loop that
+                    // the lanes of EXEC as it is joined at this very block (a loop that
                     // narrows EXEC once it is entered): on each edge that is the mask the
                     // edge brings, and the join is written together with this one.
                     let exec = block.phis.iter().find(|x| x.reg == Reg::S(EXEC))?.value;
@@ -479,7 +479,7 @@ pub(super) fn find(p: &Program, st: &Structured, all: &[bool]) -> Made {
             break;
         }
     }
-    // The reads.
+    // the reads.
     let mut made = Made::default();
     let Some(regions) = super::lower::lane_regions(st) else {
         return made;
@@ -523,7 +523,7 @@ pub(super) fn find(p: &Program, st: &Structured, all: &[bool]) -> Made {
                     continue;
                 }
             }
-            // What the read is made of, and whether every lane of the console wave that
+            // what the read is made of, and whether every lane of the console wave that
             // holds it holds the same: see [`alike`].
             match alike(p, &def, &regions, w, b) {
                 Ok((needed, compares)) => {
@@ -538,16 +538,16 @@ pub(super) fn find(p: &Program, st: &Structured, all: &[bool]) -> Made {
     made
 }
 
-/// The values a first-lane read of `w` (in block `at`) is made of, and the compares among
+/// the values a first-lane read of `w` (in block `at`) is made of, and the compares among
 /// them a select reads, if every lane of the console wave that gets to the read with `w`
 /// holds the same value; else the block where that fails.
 ///
-/// What a lane holds is what the scalars made along the lane's own path. That is one value
+/// what a lane holds is what the scalars made along the lane's own path. that is one value
 /// for the wave where every choice of path the values depend on is the whole wave's: no
 /// value is made under a per-lane branch (in its region, [`super::lower::lane_regions`]) and
 /// used where lanes that did not take that path, or took it another number of times (a
 /// per-lane loop left at different rounds), stand too; and no join of them takes its value
-/// by an edge that a per-lane branch chose. Each thread of the two host waves then computes
+/// by an edge that a per-lane branch chose. each thread of the two host waves then computes
 /// the value the console's first lane of EXEC holds, whichever lane that is.
 fn alike(
     p: &Program,

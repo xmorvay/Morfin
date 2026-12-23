@@ -1,4 +1,4 @@
-//! Descriptor joins after a per-lane skip (VODKA #455, larp-amd #419).
+//! descriptor joins after a per-lane skip (VODKA #455, larp-amd #419).
 
 use super::int_image_load_tests::{image_load_2d, image_program, s_load_dwordx8};
 use crate::emit::lower::{
@@ -10,8 +10,8 @@ use crate::native::StageIo;
 use crate::resource::Source;
 use crate::{ShaderError, io, ir, resource, structure};
 
-// The two table entries must differ. Lane 0 enters the skip region and replaces
-// s[16:23]. After EXEC is restored all lanes read the image and store to one UAV.
+// the two table entries must differ. lane 0 enters the skip region and replaces
+// s[16:23]. after EXEC is restored all lanes read the image and store to one UAV.
 fn check_phi(wave64: bool, host32: bool, threads: u32, retry: bool) {
     let previous = TEST_HOST_WAVE32.replace(Some(host32));
     let (save, or) = if wave64 { (0x24, 0x11) } else { (0x3c, 0x10) };
@@ -78,7 +78,7 @@ fn check_phi(wave64: bool, host32: bool, threads: u32, retry: bool) {
         assert_eq!(HEAP_HANDLES.take(), expected(true));
     }
 
-    // Check the form actually accepted by the emitter, including its retry.
+    // check the form actually accepted by the emitter, including its retry.
     let c = crate::dxbc::Container {
         digest: [0; 16],
         version: (0, 0),
@@ -91,7 +91,7 @@ fn check_phi(wave64: bool, host32: bool, threads: u32, retry: bool) {
     assert_eq!(WIDENED.get(), usize::from(retry));
     assert_eq!(HEAP_HANDLES.take(), expected(!retry));
 
-    // The fallback must never requeue itself, even on an eligible host.
+    // the fallback must never requeue itself, even on an eligible host.
     with_split_joins(|| lower(&parts)).unwrap();
     assert!(take_needs().is_empty());
     assert_eq!(HEAP_HANDLES.take(), expected(true));
@@ -106,7 +106,7 @@ fn only_a_native_single_wave_retries_the_descriptor_phi() {
     check_phi(false, true, 64, false);
 }
 
-// A Select of two loads can carry a waterfall operand. Unlike a Phi it
+// a Select of two loads can carry a waterfall operand. unlike a Phi it
 // contributes no predecessor to widen, so a retry has no seed in this case.
 fn check_select(wave64: bool, retry: bool) {
     let previous = TEST_HOST_WAVE32.replace(Some(!wave64));
@@ -137,7 +137,7 @@ fn check_select(wave64: bool, retry: bool) {
     let bad = Default::default();
     let empty = Default::default();
     let mut l = Lower::new(&parts, &shared, &bad, &empty, &empty, &empty);
-    // Only the sources participate in split_join, before SCC is materialized.
+    // only the sources participate in split_join, before SCC is materialized.
     let alike = Source::Select {
         scc: ir::Value(0),
         args: vec![b.clone(), b.clone()],

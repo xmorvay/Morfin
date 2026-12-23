@@ -1,26 +1,26 @@
-//! The geometry shader that completes the console's rectangle lists (list
-//! topology 17, pipeline topology type 19). A rectangle comes as three
+//! the geometry shader that completes the console's rectangle lists (list
+//! topology 17, pipeline topology type 19). a rectangle comes as three
 //! vertices, three corners of a screen-aligned rectangle; the hardware
 //! draws the whole rectangle and continues every vertex shader output
-//! linearly into the fourth corner. The host has no such topology: the
+//! linearly into the fourth corner. the host has no such topology: the
 //! draw goes out as a triangle list with this shader behind the translated
 //! vertex shader, so vertex counts, vertex numbers, indices and indirect
 //! arguments stay the title's, and each rectangle arrives here as one
 //! triangle.
 //!
-//! Which vertex is the corner between the other two varies:
+//! which vertex is the corner between the other two varies:
 //! the title's full-screen rectangles come as top left, bottom left, bottom
 //! right (the second), its tiled lighting as top left, bottom left, top
-//! right (the first). The corner is the vertex that shares x with one of
+//! right (the first). the corner is the vertex that shares x with one of
 //! the others and y with the other; the fourth vertex lies opposite it,
-//! `a + b - corner` for the position and every float output. That holds
+//! `a + b - corner` for the position and every float output. that holds
 //! for three vertices with one positive w (then it is the same in clip
 //! space and on the screen, whatever the interpolation mode); three that
 //! differ in w, or are not such corners, stay the triangle they make.
 //!
-//! The strip keeps the diagonal through the first input and the winding
-//! of both halves. Its flat values are copied from the first input.
-//! Pixel shaders using barycentrics or per-vertex inputs keep the two
+//! the strip keeps the diagonal through the first input and the winding
+//! of both halves. its flat values are copied from the first input.
+//! pixel shaders using barycentrics or per-vertex inputs keep the two
 //! separate triangles since those shaders observe the vertex order.
 //!
 //! shortcut: that the console takes a rectangle's flat values from its
@@ -36,15 +36,15 @@ use crate::dxbc::{Container, FourCC};
 const STRIP_VERTICES: u32 = 4;
 const TRIANGLE_VERTICES: u32 = 6;
 
-/// The scalars a geometry shader may emit per invocation (vertices times
+/// the scalars a geometry shader may emit per invocation (vertices times
 /// output components).
 const MAX_SCALARS: u32 = 1024;
 
-/// The geometry shader (a DXIL container) for rectangle lists drawn with
+/// the geometry shader (a DXIL container) for rectangle lists drawn with
 /// the translated vertex shader `vs` and, if the pipeline has one, the
-/// translated pixel shader `ps` (both as [`super::HostShader::dxil`]). Its
+/// translated pixel shader `ps` (both as [`super::HostShader::dxil`]). its
 /// inputs and outputs are the vertex shader's outputs, register for
-/// register, so it links with both. A pixel shader that declares a
+/// register, so it links with both. a pixel shader that declares a
 /// primitive id gets the rectangle's number, which the host leaves to the
 /// geometry stage when there is one.
 pub fn rect_list_gs(vs: &[u8], ps: Option<&[u8]>) -> Result<Vec<u8>, ShaderError> {
@@ -102,7 +102,7 @@ fn build(
         ));
     };
     for e in &mut outputs {
-        // Interpolation as `emit_program` declares a vertex shader's
+        // interpolation as `emit_program` declares a vertex shader's
         // outputs; a geometry shader's inputs carry the same modes.
         e.interp = match (e.kind, e.comp) {
             (3, _) => 4,
@@ -120,14 +120,14 @@ fn build(
     };
     s.geometry = Some(Geometry { max_vertices });
     s.inputs = outputs.clone();
-    // The primitive id the pixel shader declares, as one more output.
+    // the primitive id the pixel shader declares, as one more output.
     let wanted = ps_inputs
         .iter()
         .find(|e| e.kind == 10 && e.row.is_some())
         .filter(|_| !outputs.iter().any(|o| o.kind == 10));
     let primitive = match wanted {
         Some(e) => {
-            // Alone in its columns, and in a row of constant elements.
+            // alone in its columns, and in a row of constant elements.
             let clash = outputs.iter().any(|o| {
                 let overlap = o.col < e.col + e.cols && e.col < o.col + o.cols;
                 o.row == e.row && (o.interp != 1 || overlap)
@@ -155,7 +155,7 @@ fn build(
     s.outputs = outputs;
     let b = s.entry;
 
-    // Every input of the three vertices: [element][column][vertex].
+    // every input of the three vertices: [element][column][vertex].
     let mut corners: Vec<Vec<[V; 3]>> = Vec::new();
     for id in 0..s.inputs.len() {
         let mut columns = Vec::new();
@@ -165,7 +165,7 @@ fn build(
         corners.push(columns);
     }
 
-    // One positive w, and no two vertices in one place.
+    // one positive w, and no two vertices in one place.
     let (x, y, w) = (
         corners[position][0],
         corners[position][1],
@@ -202,7 +202,7 @@ fn build(
     let first_two = either(&mut s, corner[0], corner[1]);
     let is_rect = either(&mut s, first_two, corner[2]);
 
-    // What the emitted vertices carry: [element][column][vertex].
+    // what the emitted vertices carry: [element][column][vertex].
     let mut emitted: Vec<Vec<[V; 6]>> = Vec::new();
     for (id, columns) in corners.iter().enumerate() {
         let input = &s.inputs[id];
@@ -217,7 +217,7 @@ fn build(
                 out.push([p0; 6]);
                 continue;
             }
-            // The fourth vertex: `a + b - corner`. Integers (flat), and
+            // the fourth vertex: `a + b - corner`. integers (flat), and
             // three vertices without a corner, keep the first vertex's
             // value; the second triangle of the latter is then empty.
             let mut fourth = p0;
@@ -232,7 +232,7 @@ fn build(
                 }
             }
             if vertex_order {
-                // Corner first: (v0, v1, v3), (v0, v3, v2). Second: (v0, v1,
+                // corner first: (v0, v1, v3), (v0, v3, v2). Second: (v0, v1,
                 // v2), (v0, v2, v3). Third: (v0, v1, v2), (v0, v3, v1).
                 let third = s.m.select(b, corner[0], fourth, p2);
                 let fifth = s.m.select(b, corner[1], p2, fourth);
@@ -250,7 +250,7 @@ fn build(
         emitted.push(out);
     }
 
-    // The rectangle's number: the triangle's, three vertices a rectangle.
+    // the rectangle's number: the triangle's, three vertices a rectangle.
     let mut number = None;
     if let Some(id) = primitive {
         let n = s.op(b, "primitiveID.i32", Attr::ReadNone, s.t.i32, 108, &[]);
@@ -298,7 +298,7 @@ fn build(
     Ok(s.finish())
 }
 
-/// D3D orders a strip as (0, 1, 2), (1, 3, 2). Keep the same
+/// D3D orders a strip as (0, 1, 2), (1, 3, 2). keep the same
 /// diagonal and oriented triangles as the cut version for each corner.
 fn strip_vertices<T: Copy, C: Copy>(
     [p0, p1, p2, fourth]: [T; 4],
@@ -316,7 +316,7 @@ fn strip_vertices<T: Copy, C: Copy>(
     [first, second, third, select(c0, p2, fourth)]
 }
 
-/// Column `col` of input `id` at vertex `vertex` of the triangle.
+/// column `col` of input `id` at vertex `vertex` of the triangle.
 fn load(s: &mut Shader, id: usize, col: u8, vertex: u32) -> V {
     let (name, ty) = if s.inputs[id].comp == 9 {
         ("loadInput.f32", s.t.f32)
@@ -328,7 +328,7 @@ fn load(s: &mut Shader, id: usize, col: u8, vertex: u32) -> V {
     s.op(entry, name, Attr::ReadNone, ty, 4, &args)
 }
 
-/// Two floats are equal.
+/// two floats are equal.
 fn same(s: &mut Shader, a: V, b: V) -> V {
     let entry = s.entry;
     s.m.cmp(entry, pred::OEQ, a, b)
@@ -387,7 +387,7 @@ mod tests {
                     strip.map(|t| face(points, t)),
                     [if ccw { -1 } else { 1 }; 2]
                 );
-                // Since the same values sit at the same position on both
+                // since the same values sit at the same position on both
                 // faces, interpolated values also agree after the rotation.
                 let values = points.map(|[x, y]| 11 + 3 * x - 5 * y);
                 assert_eq!(

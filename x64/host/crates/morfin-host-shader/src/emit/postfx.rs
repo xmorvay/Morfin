@@ -1,13 +1,13 @@
-//! Ported from Darner (crates/darner-shader/src/emit/postfx.rs, GPL-3.0, TrustNo1,
-//! git.gtahub.st/trustno1/Darner, release v2026.12.04.01). Darner ported it from VIda
+//! ported from Darner (crates/darner-shader/src/emit/postfx.rs, GPL-3.0, TrustNo1,
+//! git.gtahub.st/trustno1/Darner, release v2026.12.04.01). darner ported it from VIda
 //! (`victory-shader`'s `emit`), the vignette from a VIctory-MTrv0-Ultra build (2026-11-29), per
-//! Darner's notes, and the gradient after ZiZc3's VI-Patch "No Dark Edges". The matchers are
-//! Darner's, shape for shape and constant for constant; its whole-screen overlay strip is not
+//! darner's notes, and the gradient after ZiZc3's VI-Patch "No Dark Edges". the matchers are
+//! darner's, shape for shape and constant for constant; its whole-screen overlay strip is not
 //! ported. larp's own additions: a program a code rule by hash applies to ([`super::by_hash`])
 //! is left as it is (the rule is keyed by the code as stored, which a strip would change), and
 //! the strips are put back when the translation unwinds.
 //!
-//! The screen effects left out at the settings' request (each kept unless asked): the
+//! the screen effects left out at the settings' request (each kept unless asked): the
 //! composite's vignette (the `F10` `vignette` row, `MORFIN_VIGNETTE=0`), the screen gradient
 //! behind the dark screen edges (`dark_edges`, `MORFIN_DARK_EDGES=0`; in the composite and in the
 //! local-exposure grid's copy of it together), depth of field (`depth_of_field`,
@@ -17,7 +17,7 @@
 //! while keeping atmospheric in-scattering intact). `morfin-host-gpu`'s `shader_cache` takes them
 //! from the settings and sets them around each translation ([`with_postfx_strips`]).
 //!
-//! The console code is patched before translation, and only where a program has exactly the
+//! the console code is patched before translation, and only where a program has exactly the
 //! shape looked for; any other is left as it is.
 
 use super::Container;
@@ -25,7 +25,7 @@ use crate::dxbc::FourCC;
 use crate::gfx10::{self, Fields, Operand};
 use crate::native::{HwStage, NativeProgram};
 
-/// Which effects a translation leaves out.
+/// which effects a translation leaves out.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Strips {
     pub vignette: bool,
@@ -41,7 +41,7 @@ impl Strips {
 }
 
 thread_local! {
-    /// What this thread's translations leave out.
+    /// what this thread's translations leave out.
     static STRIPS: std::cell::Cell<Strips> = const {
         std::cell::Cell::new(Strips {
             vignette: false,
@@ -56,7 +56,7 @@ thread_local! {
 const GUARD: u32 = 0xbf85_0053;
 const ALWAYS: u32 = 0xbf82_0053;
 
-/// Runs `f` with `strips` left out of what it translates. The strips before
+/// runs `f` with `strips` left out of what it translates. the strips before
 /// are put back when `f` returns or unwinds.
 pub fn with_postfx_strips<R>(strips: Strips, f: impl FnOnce() -> R) -> R {
     struct Restore(Strips);
@@ -69,9 +69,9 @@ pub fn with_postfx_strips<R>(strips: Strips, f: impl FnOnce() -> R) -> R {
     f()
 }
 
-/// The vignette's guard (`PS_Composite*` and `PS_LateComposite` share an
+/// the vignette's guard (`PS_Composite*` and `PS_LateComposite` share an
 /// inline `ApplyVignette` block behind one constant): `s_buffer_load_dwordx4 s[d:d+3], _, 544` ; `s_waitcnt` ;
-/// `s_cmp_eq_u32 s[d+3], 0` ; `s_cbranch_scc1 +83`. The branch's byte offset.
+/// `s_cmp_eq_u32 s[d+3], 0` ; `s_cbranch_scc1 +83`. the branch's byte offset.
 fn vignette_branch(native: &NativeProgram) -> Option<(usize, u32)> {
     if native.stage != HwStage::Ps {
         return None;
@@ -111,10 +111,10 @@ fn vignette_branch(native: &NativeProgram) -> Option<(usize, u32)> {
     })
 }
 
-/// The PostFX composite's screen gradient (the dark screen edges, `MORFIN_DARK_EDGES=0`,
+/// the PostFX composite's screen gradient (the dark screen edges, `MORFIN_DARK_EDGES=0`,
 /// the timecycle's `postfx_grad_*`: at night its top is multiplied by 0.1
 /// and its bottom by 0.3, with a part the card works out from the picture;
-/// the "dark edges" VI-Patch takes away on the PS5). In
+/// the "dark edges" VI-Patch takes away on the PS5). in
 /// `PS_Composite*_97148495` a colour from top to bottom (constants from
 /// 0x290, sixteen dwords; lerps on the pixel's height, `v_fmac_f32 g, x,
 /// v5`) and one from left to right (from 0x2d0; lerps on its width, `...,
@@ -123,10 +123,10 @@ fn vignette_branch(native: &NativeProgram) -> Option<(usize, u32)> {
 /// by both, a channel at a time, in six one-word `v_mul_legacy_f32` (in a
 /// row in some variants, among other instructions in others): `a = gv * c`
 /// (`gv` last written by a lerp on v5, `c` not) and `a' = a * gh` (`a` last
-/// written by one of those, `gh` by a lerp on v4). Returns the six
+/// written by one of those, `gh` by a lerp on v4). returns the six
 /// instructions' byte offsets and their replacements, the same multiplies
 /// by 1.0 (`a = 1.0 * c`, `a' = 1.0 * a`), so the colour goes on unchanged.
-/// Anything else (not three of each, a product taken twice) is left alone.
+/// anything else (not three of each, a product taken twice) is left alone.
 fn find_postfx_gradient_muls(native: &NativeProgram) -> Option<[(usize, u32); 6]> {
     if native.stage != HwStage::Ps {
         return None;
@@ -197,20 +197,20 @@ fn find_postfx_gradient_muls(native: &NativeProgram) -> Option<[(usize, u32); 6]
     Some(out)
 }
 
-/// The local-exposure grid's copy of the screen gradient: the PostFX
+/// the local-exposure grid's copy of the screen gradient: the PostFX
 /// composite picks its local exposure out of a bilateral grid by the
 /// brightness of its colour after the gradient, and
 /// `BilateralGrid:CS_ComputeLuminanceBilateralGrid_fd055897` builds that grid
 /// from the scene multiplied by the same gradient (worked out again from the
-/// same constants and lerped on the pixel's place). With the gradient taken
+/// same constants and lerped on the pixel's place). with the gradient taken
 /// out of the composite alone the brightness looked up is not the one the
 /// grid was built from: blocks of the grid's size, lighter or darker, show
 /// wherever bright and dark meet (the sky at trees, poles, clouds and the
-/// sun; seen 2026-11-30). So it is taken out here too: three
+/// sun; seen 2026-11-30). so it is taken out here too: three
 /// `v_mul_legacy_f32 a = g * c` (`c` last written by an image sample, `g` by
 /// a one-word `v_fmac_f32` lerp on one register) and three `a' = a * h` (`a`
 /// one of those products, `h` a lerp on another register) in the program,
-/// made multiplies by 1.0 as in [`find_postfx_gradient_muls`]. Anything else
+/// made multiplies by 1.0 as in [`find_postfx_gradient_muls`]. anything else
 /// is left alone.
 fn find_grid_gradient_muls(native: &NativeProgram) -> Option<[(usize, u32); 6]> {
     if native.stage != HwStage::Cs {
@@ -218,7 +218,7 @@ fn find_grid_gradient_muls(native: &NativeProgram) -> Option<[(usize, u32); 6]> 
     }
     let insns = gfx10::decode(&native.code).ok()?;
     let last_writer = |k: usize, r: u32| (0..k).rev().find(|&j| writes_vgpr(&insns[j], r));
-    // The register a one-word `v_fmac_f32` that last wrote `r` lerps on.
+    // the register a one-word `v_fmac_f32` that last wrote `r` lerps on.
     let lerp_on = |k: usize, r: u32| {
         last_writer(k, r).and_then(|j| match insns[j].words.as_slice() {
             &[w] if w >> 25 == 0x2b => Some((w >> 9) & 0xff),
@@ -284,7 +284,7 @@ fn find_grid_gradient_muls(native: &NativeProgram) -> Option<[(usize, u32); 6]> 
     Some(out)
 }
 
-/// Whether `i` may write VGPR `r` (by encoding; memory loads counted as
+/// whether `i` may write VGPR `r` (by encoding; memory loads counted as
 /// writing four registers, so that a doubt never makes a match).
 fn writes_vgpr(i: &gfx10::Instruction, r: u32) -> bool {
     let Some(&w) = i.words.first() else {
@@ -311,18 +311,18 @@ fn writes_vgpr(i: &gfx10::Instruction, r: u32) -> bool {
     }
 }
 
-/// The gradient multiplies [`apply`] makes into multiplies by 1.0
+/// the gradient multiplies [`apply`] makes into multiplies by 1.0
 /// in `native`: the composite's or the grid's.
 fn gradient_muls(native: &NativeProgram) -> Option<[(usize, u32); 6]> {
     find_postfx_gradient_muls(native).or_else(|| find_grid_gradient_muls(native))
 }
 
-/// Depth of field (`MORFIN_DEPTH_OF_FIELD=0`): the programs that need a pixel's
+/// depth of field (`MORFIN_DEPTH_OF_FIELD=0`): the programs that need a pixel's
 /// circle of confusion work it out inline and end with a clamp to 23 pixels,
 /// `v_med3_f32 coc, x, low, 23.0`, `low` being -23.0 (`s_mov_b32 low, -23.0`
-/// earlier) or, where one side only is wanted, 0. Each such clamp becomes
+/// earlier) or, where one side only is wanted, 0. each such clamp becomes
 /// `v_mov_b32 coc, 0` and two `s_nop` (the same three dwords): everything is
-/// in focus. The branches that skip the sum already give 0. Seen in
+/// in focus. the branches that skip the sum already give 0. seen in
 /// `PS_CopyColorAndCoC`, `PS_DownsampleColorAndCoC`, the tile
 /// classifications, the `DOFAware` temporal resolves and some composites.
 fn dof_clamps(native: &NativeProgram) -> Vec<(usize, u32)> {
@@ -357,12 +357,12 @@ fn dof_clamps(native: &NativeProgram) -> Vec<(usize, u32)> {
     out
 }
 
-/// Heat haze (`MORFIN_HEAT_HAZE=0`) in `PS_EarlyComposite_HeatHaze_*`: the
+/// heat haze (`MORFIN_HEAT_HAZE=0`) in `PS_EarlyComposite_HeatHaze_*`: the
 /// four early-composite variants (`Simple`, `Double`, and their `Downsample`
 /// counterparts) test the heat-haze intensity constants at CB offset `0x118`,
 /// preload the undistorted `(uv.x, uv.y)` into the export VGPRs, and guard
 /// the entire 8-sample spherical-noise UV distortion block with
-/// `s_cbranch_vccnz +rel16`. Turning that conditional branch into an
+/// `s_cbranch_vccnz +rel16`. turning that conditional branch into an
 /// unconditional `s_branch +rel16` takes the shader's own built-in no-haze
 /// fast path, exporting clean undistorted UVs while leaving the rest of the
 /// early composite intact.
@@ -408,13 +408,13 @@ fn early_composite_heat_haze_branch(native: &NativeProgram) -> Option<(usize, u3
     })
 }
 
-/// Heat haze (`MORFIN_HEAT_HAZE=0`) in `CS_ApplyDiffusionInScattering_HeatHaze`
+/// heat haze (`MORFIN_HEAT_HAZE=0`) in `CS_ApplyDiffusionInScattering_HeatHaze`
 /// and `CS_IndirectApplyDiffusionInScattering_HeatHaze`: both compute shaders
 /// split lanes into a "no heat haze" `if` branch (`v_mov_b32 v<h>, 0;
 /// s_waitcnt vmcnt(0)`) and a heat-haze `else` branch (`s_andn2_b64 exec,
 /// s[save], exec; s_cbranch_execz +rel`) containing the 6-sample spherical
 /// noise distortion guarded by the `1e-5` (`0x3727c5ac`) amplitude threshold,
-/// followed by the atmospheric sky/in-scattering pass. Making every active
+/// followed by the atmospheric sky/in-scattering pass. making every active
 /// lane take the `if` branch (`s_and_saveexec_b64 s[d:d+1], vcc` ->
 /// `s_mov_b64 s[d:d+1], exec`, or `v_cmpx_eq_u32 exec, 0, v<m>` -> `s_nop`)
 /// zeros the haze factor, skips the entire heat-haze distortion & motion
@@ -470,21 +470,21 @@ fn scattering_heat_haze_guard(native: &NativeProgram) -> Option<(usize, u32)> {
     })
 }
 
-/// Heat haze patch for either early-composite pixel shaders or atmospheric
+/// heat haze patch for either early-composite pixel shaders or atmospheric
 /// scattering compute shaders.
 fn heat_haze_patch(native: &NativeProgram) -> Option<(usize, u32)> {
     early_composite_heat_haze_branch(native).or_else(|| scattering_heat_haze_guard(native))
 }
 
-/// Whether a code rule by hash applies to `native` on this host
+/// whether a code rule by hash applies to `native` on this host
 /// ([`super::by_hash`]): such a program is left as it is, as the rule is
 /// keyed by the code as stored, which a strip would change.
 fn ruled(native: &NativeProgram) -> bool {
     super::by_hash::code_rules(&native.code).next().is_some()
 }
 
-/// Every word `strips` changes in `native`: byte offset and replacement.
-/// All are found in the program as it was.
+/// every word `strips` changes in `native`: byte offset and replacement.
+/// all are found in the program as it was.
 fn patches(native: &NativeProgram, strips: Strips) -> Vec<(usize, u32)> {
     let mut out = Vec::new();
     if !strips.any() || ruled(native) {
@@ -505,7 +505,7 @@ fn patches(native: &NativeProgram, strips: Strips) -> Vec<(usize, u32)> {
     out
 }
 
-/// Patches `native` with what [`with_postfx_strips`] asks.
+/// patches `native` with what [`with_postfx_strips`] asks.
 pub(super) fn apply(native: &mut NativeProgram) {
     let found = patches(native, STRIPS.get());
     for &(at, word) in &found {
@@ -513,7 +513,7 @@ pub(super) fn apply(native: &mut NativeProgram) {
     }
 }
 
-/// Which of `asked` change something in the program of `container`: the
+/// which of `asked` change something in the program of `container`: the
 /// composite's, or for the gradient also the local-exposure grid's compute
 /// program that carries a copy of it.
 pub fn postfx_strips_for(container: &[u8], asked: Strips) -> Strips {
@@ -571,7 +571,7 @@ pub fn postfx_strips_for(container: &[u8], asked: Strips) -> Strips {
 mod tests {
     use super::*;
 
-    // Hand-written programs of the shapes looked for.
+    // hand-written programs of the shapes looked for.
     const ENDPGM: u32 = 0xbf81_0000;
     const NOP: u32 = 0xbf80_0000;
     const WAIT: u32 = 0xbf8c_0000;
@@ -658,7 +658,7 @@ mod tests {
         [0xf400_0000 | op << 18 | sdata << 6, 0xfa00_0000 | offset]
     }
 
-    /// A guard: the load, the wait, `s_cmp_eq_u32 s11, 0`, a branch of
+    /// a guard: the load, the wait, `s_cmp_eq_u32 s11, 0`, a branch of
     /// `skip` dwords, and room for it to land in.
     fn guarded(offset: u32, skip: u32) -> NativeProgram {
         let mut words = load(10, 8, offset).to_vec();
@@ -668,12 +668,12 @@ mod tests {
         program(HwStage::Ps, &words)
     }
 
-    /// One-word VOP2 with a VGPR `src0`: `v_mul_legacy_f32` 7, `v_fmac_f32` 43.
+    /// one-word VOP2 with a VGPR `src0`: `v_mul_legacy_f32` 7, `v_fmac_f32` 43.
     fn vop2(op: u32, vdst: u32, src0: u32, vsrc1: u32) -> u32 {
         op << 25 | vdst << 17 | vsrc1 << 9 | (256 + src0)
     }
 
-    /// The composite's gradient: lerps on v5 into v10..13 and on v4 into
+    /// the composite's gradient: lerps on v5 into v10..13 and on v4 into
     /// v13..16, the colour v0..3 multiplied by both.
     fn composite() -> NativeProgram {
         let mut words = load(12, 16, 0x290).to_vec();
@@ -691,7 +691,7 @@ mod tests {
         program(HwStage::Ps, &words)
     }
 
-    /// The grid's copy: the colour sampled into v0..3 (`image_sample`),
+    /// the grid's copy: the colour sampled into v0..3 (`image_sample`),
     /// lerps on v40 and v41.
     fn grid() -> NativeProgram {
         let mut words = vec![0xf080_0708, 0x0000_0008, WAIT];
@@ -759,7 +759,7 @@ mod tests {
     #[test]
     fn a_gradient_short_of_three_channels_is_left_alone() {
         let mut p = grid();
-        // The last multiply becomes `s_nop`.
+        // the last multiply becomes `s_nop`.
         let last = p.code.len() - 8;
         p.code[last..last + 4].copy_from_slice(&NOP.to_le_bytes());
         assert!(patches(&p, GRADIENT).is_empty());
@@ -779,7 +779,7 @@ mod tests {
         for mut p in [guarded(544, 83), composite(), grid(), clamps()] {
             let original = p.code.clone();
             assert!(patches(&p, Strips::default()).is_empty());
-            // Neither outside any scope (this thread's default) nor inside one that asks nothing.
+            // neither outside any scope (this thread's default) nor inside one that asks nothing.
             apply(&mut p);
             with_postfx_strips(Strips::default(), || apply(&mut p));
             assert_eq!(p.code, original);
@@ -825,7 +825,7 @@ mod tests {
             .is_empty()
         );
         assert!(patches(&clamps(), Strips { dof: false, ..ALL }).is_empty());
-        // The same programs, a stage they do not run at: nothing.
+        // the same programs, a stage they do not run at: nothing.
         let mut ps_grid = grid();
         ps_grid.stage = HwStage::Ps;
         let mut cs_composite = composite();
@@ -856,13 +856,13 @@ mod tests {
             6
         );
         assert_eq!(STRIPS.get(), Strips::default());
-        // Put back when the translation unwinds too.
+        // put back when the translation unwinds too.
         let unwound = std::panic::catch_unwind(|| {
             with_postfx_strips(ALL, || -> usize { panic!("a translation that panics") })
         });
         assert!(unwound.is_err());
         assert_eq!(STRIPS.get(), Strips::default());
-        // And nested: the outer strips again after the inner scope.
+        // and nested: the outer strips again after the inner scope.
         with_postfx_strips(DOF, || {
             with_postfx_strips(VIGNETTE, || assert_eq!(STRIPS.get(), VIGNETTE));
             assert_eq!(STRIPS.get(), DOF);

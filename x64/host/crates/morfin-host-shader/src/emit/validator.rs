@@ -1,8 +1,8 @@
-//! The DXIL validator in `dxil.dll` (`IDxcValidator`), for the offline
-//! batch. Translated shaders do not need it: they carry the
+//! the DXIL validator in `dxil.dll` (`IDxcValidator`), for the offline
+//! batch. translated shaders do not need it: they carry the
 //! container hash we compute (`container::hash`).
 //!
-//! The DLL is found at `MORFIN_DXIL` if set, else the newest Windows SDK's
+//! the DLL is found at `MORFIN_DXIL` if set, else the newest Windows SDK's
 //! `bin\<version>\x64\dxil.dll`, else wherever `LoadLibrary` finds it.
 
 use std::ffi::c_void;
@@ -42,14 +42,14 @@ unsafe fn method<F: Copy>(obj: Object, slot: usize) -> F {
     unsafe { std::mem::transmute_copy(&*(*obj).add(slot)) }
 }
 
-/// Own the out parameter even when the callee returns a failing HRESULT.
+/// own the out parameter even when the callee returns a failing HRESULT.
 #[derive(Default)]
 struct ComRef(Object);
 
 impl Drop for ComRef {
     fn drop(&mut self) {
         if !self.0.is_null() {
-            // SAFETY: every non-null output owns one reference. Slot 2 is Release.
+            // SAFETY: every non-null output owns one reference. slot 2 is Release.
             unsafe { method::<unsafe extern "system" fn(Object) -> u32>(self.0, 2)(self.0) };
         }
     }
@@ -74,8 +74,8 @@ impl Drop for Module {
     }
 }
 
-/// An `IDxcBlob` over our bytes: QueryInterface, AddRef, Release,
-/// GetBufferPointer, GetBufferSize. Lives on the caller's stack.
+/// an `IDxcBlob` over our bytes: QueryInterface, AddRef, Release,
+/// GetBufferPointer, GetBufferSize. lives on the caller's stack.
 #[repr(C)]
 struct Blob {
     vtable: *const BlobVtable,
@@ -135,7 +135,7 @@ static BLOB_VTABLE: BlobVtable = BlobVtable {
 };
 
 pub struct Validator {
-    // Fields drop in declaration order. Release calls code in this module.
+    // fields drop in declaration order. release calls code in this module.
     object: ComRef,
     _module: Module,
 }
@@ -145,7 +145,7 @@ pub struct Validator {
 unsafe impl Send for Validator {}
 
 impl Validator {
-    /// Where `dxil.dll` is looked for.
+    /// where `dxil.dll` is looked for.
     pub fn default_path() -> Option<PathBuf> {
         if let Some(p) = std::env::var_os("MORFIN_DXIL") {
             return Some(p.into());
@@ -161,7 +161,7 @@ impl Validator {
         versions.pop()
     }
 
-    /// Loads `path`'s validator (or `dxil.dll` from the DLL search path).
+    /// loads `path`'s validator (or `dxil.dll` from the DLL search path).
     pub fn load(path: Option<&std::path::Path>) -> Result<Self, String> {
         let name: Vec<u16> = path
             .map_or_else(|| "dxil.dll".into(), |p| p.as_os_str().to_owned())
@@ -205,7 +205,7 @@ impl Validator {
         })
     }
 
-    /// Validates `container` and signs it in place; the error text if it
+    /// validates `container` and signs it in place; the error text if it
     /// is rejected.
     pub fn validate(&mut self, container: &mut [u8]) -> Result<(), String> {
         let mut blob = Blob {

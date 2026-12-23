@@ -1,11 +1,11 @@
 //! GFX10 machine code: instruction boundaries, encodings and opcodes.
 //!
-//! Instructions are found by following control flow from offset 0, not by a
+//! instructions are found by following control flow from offset 0, not by a
 //! linear sweep: compilers place data (constant tables) in the code region
 //! after the end of the program. [`Instruction::fields`] decodes the operand
 //! fields and [`Instruction::text`] prints them in AMD's SP3 syntax.
 //!
-//! Encodings by the top bits of the first dword:
+//! encodings by the top bits of the first dword:
 //!
 //! ```text
 //! 0xxxxxxx  VOP2; 0111111 VOP1; 0111110 VOPC
@@ -48,11 +48,11 @@ pub enum Encoding {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Instruction {
-    /// Byte offset in the program.
+    /// byte offset in the program.
     pub offset: usize,
     pub encoding: Encoding,
     pub opcode: u16,
-    /// Every dword of the instruction, including literals and extra dwords.
+    /// every dword of the instruction, including literals and extra dwords.
     pub words: Vec<u32>,
 }
 
@@ -63,13 +63,13 @@ impl Instruction {
     }
 }
 
-/// Decodes every instruction reachable from offset 0, sorted by offset.
+/// decodes every instruction reachable from offset 0, sorted by offset.
 pub fn decode(code: &[u8]) -> Result<Vec<Instruction>, ShaderError> {
     if !code.len().is_multiple_of(4) {
         return Err(isa(code.len(), "code size is not a multiple of 4"));
     }
     let words = code.len() / 4;
-    // Straight-line decoding never revisits an offset. Only a branch needs
+    // straight-line decoding never revisits an offset. only a branch needs
     // the visited index, and unused trailing words need no slots.
     let mut slot = Vec::<u32>::new();
     let mut list: Vec<Instruction> = Vec::with_capacity((words / 2).min(4096));
@@ -80,7 +80,7 @@ pub fn decode(code: &[u8]) -> Result<Vec<Instruction>, ShaderError> {
             let next = offset + 4 * inst.words.len();
             let flow = control(&inst, code.len(), |at| {
                 if slot.is_empty() {
-                    // The first branch can be a compiler-generated far jump.
+                    // the first branch can be a compiler-generated far jump.
                     return list.iter().rev().find(|i| i.offset < at);
                 }
                 let end = at.div_ceil(4).min(slot.len());
@@ -89,7 +89,7 @@ pub fn decode(code: &[u8]) -> Result<Vec<Instruction>, ShaderError> {
                     .find_map(|idx| (slot[idx] != u32::MAX).then(|| &list[slot[idx] as usize]))
             })?;
             if slot.is_empty() && matches!(flow, Flow::Jump(_) | Flow::Branch(_)) {
-                // A back edge can target any instruction in the prefix.
+                // a back edge can target any instruction in the prefix.
                 slot.resize((offset / 4 + 1).max(1024).min(words), u32::MAX);
                 for (i, item) in list.iter().enumerate() {
                     slot[item.offset / 4] = i as u32;
@@ -127,18 +127,18 @@ pub fn decode(code: &[u8]) -> Result<Vec<Instruction>, ShaderError> {
     Ok(list)
 }
 
-/// Where execution goes after an instruction.
+/// where execution goes after an instruction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Flow {
     Next,
-    /// End of the program, or an indirect jump that is not a far jump.
+    /// end of the program, or an indirect jump that is not a far jump.
     Stop,
     Jump(usize),
     /// Conditional: to the target or the next instruction.
     Branch(usize),
 }
 
-/// Control flow after `inst`, resolving far jumps. `before(at)` returns the
+/// control flow after `inst`, resolving far jumps. `before(at)` returns the
 /// decoded instruction with the highest offset below `at`, if any.
 pub(crate) fn control<'a>(
     inst: &Instruction,
@@ -169,16 +169,16 @@ fn flow(inst: &Instruction, next: usize, len: usize) -> Result<Flow, ShaderError
         (Encoding::Sopp, "s_branch") => Flow::Jump(target()?),
         (Encoding::Sopp, name) if name.starts_with("s_cbranch_") => Flow::Branch(target()?),
         (Encoding::Sopk, "s_call_b64") => Flow::Branch(target()?),
-        // Indirect jump; `decode` resolves the compiler's far-jump form.
+        // indirect jump; `decode` resolves the compiler's far-jump form.
         (Encoding::Sop1, "s_setpc_b64") => Flow::Stop,
         _ => Flow::Next,
     })
 }
 
-/// Resolves the far jump compilers emit beyond the reach of a branch offset:
+/// resolves the far jump compilers emit beyond the reach of a branch offset:
 /// `s_getpc_b64 s[n:n+1]`, `s_add_u32|s_sub_u32 sn, sn, literal`, a carry
 /// into s(n+1), `s_setpc_b64 s[n:n+1]`, looking back over the straight-line
-/// run just decoded. Any other `s_setpc_b64` (e.g. a handover to the next
+/// run just decoded. any other `s_setpc_b64` (e.g. a handover to the next
 /// merged stage through registers) gives `None`.
 fn far_jump<'a>(
     before: impl Fn(usize) -> Option<&'a Instruction>,
@@ -201,7 +201,7 @@ fn far_jump<'a>(
             (Encoding::Sop2, Some(op @ ("s_add_u32" | "s_sub_u32")))
                 if sdst == n && ssrc0 == n && ssrc1 == 0xFF && delta.is_none() =>
             {
-                // The low dword of a signed 64-bit offset: a backward jump
+                // the low dword of a signed 64-bit offset: a backward jump
                 // adds a negative one (its high dword is -1).
                 let literal = i64::from(prev.words[1] as i32);
                 delta = Some(if op == "s_add_u32" { literal } else { -literal });
@@ -231,7 +231,7 @@ fn instruction(code: &[u8], offset: usize) -> Result<Instruction, ShaderError> {
     let w = word(0)?;
     let (encoding, opcode, len) = if w >> 31 == 0 {
         let src0 = w & 0x1FF;
-        // Literal constant, SDWA, DPP16, DPP8, DPP8 with fetch-inactive.
+        // literal constant, SDWA, DPP16, DPP8, DPP8 with fetch-inactive.
         let extra = usize::from(matches!(src0, 0xFF | 0xF9 | 0xFA | 0xE9 | 0xEA));
         match w >> 25 {
             0x3F => {
@@ -302,7 +302,7 @@ fn instruction(code: &[u8], offset: usize) -> Result<Instruction, ShaderError> {
                 (w >> 16) & 0x7 | (word(1)? >> 21 & 1) << 3,
                 2,
             ),
-            // Bits 2:1 count extra dwords of non-sequential address registers.
+            // bits 2:1 count extra dwords of non-sequential address registers.
             0x3C => (
                 Encoding::Mimg,
                 (w >> 18) & 0x7F | (w & 1) << 7,
@@ -321,7 +321,7 @@ fn instruction(code: &[u8], offset: usize) -> Result<Instruction, ShaderError> {
     })
 }
 
-/// Builds a direct O(1) opcode lookup table at compile time from a sorted
+/// builds a direct O(1) opcode lookup table at compile time from a sorted
 /// `(opcode, name)` slice.
 const fn lut<const N: usize>(entries: &[(u16, &'static str)]) -> [Option<&'static str>; N] {
     let mut out = [None; N];
@@ -501,7 +501,7 @@ mod tests {
 
     #[test]
     fn decode_handles_branches_and_sorts_by_offset() {
-        // Synthetic GFX10 program: s_cbranch_scc1 +2 -> v_add_f32 -> s_endpgm | v_mul_f32 -> s_endpgm
+        // synthetic GFX10 program: s_cbranch_scc1 +2 -> v_add_f32 -> s_endpgm | v_mul_f32 -> s_endpgm
         let words: [u32; 5] = [
             0xBF85_0002, // offset 0:  s_cbranch_scc1 +2 (target offset 12)
             0x0600_0200, // offset 4:  v_add_f32 v0, v0, v1 (VOP2 op 3)
@@ -520,7 +520,7 @@ mod tests {
 
     #[test]
     fn first_jump_can_look_back_before_the_index_exists() {
-        // The compiler's PC-relative jump skips word 5. The back edge
+        // the compiler's PC-relative jump skips word 5. the back edge
         // targets the prefix decoded before the first jump.
         let words = [
             0xbe80_1f00u32, // s_getpc_b64 s[0:1]
@@ -541,7 +541,7 @@ mod tests {
 
     #[test]
     fn decode_fills_reachable_holes_and_ignores_a_trailing_payload() {
-        // Jump ahead, then branch back into a gap. The back edge to the first
+        // jump ahead, then branch back into a gap. the back edge to the first
         // instruction must terminate, and the unreachable middle stays absent.
         let mut words = vec![0u32; 4099];
         words[0] = 0xbf82_0fff; // s_branch to word 4096

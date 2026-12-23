@@ -1,5 +1,5 @@
-//! Sun tile edits adapted from @frizzynero (nerofrizzy/Whiskey v0.1.1).
-//! Exercise both settings without mutating the environment of other tests.
+//! sun tile edits adapted from @frizzynero (nerofrizzy/Whiskey v0.1.1).
+//! exercise both settings without mutating the environment of other tests.
 use super::{
     Feed, apply_code_rules, code_rules_for, code_rules_with, feed_code, feed_replacements,
     lds_rule, replace_code, sun_tile_requested,
@@ -42,7 +42,7 @@ fn only_an_explicit_zero_disables_the_matching_program() {
 fn both_edits_are_keyed_in_order_without_lds_or_unrelated_changes() {
     let mut expected = blake3::Hasher::new();
     for (at, word) in EDITS {
-        // Code tag, stored key, byte range, word list and every_host.
+        // code tag, stored key, byte range, word list and every_host.
         for n in [
             1,
             LEN as u64,
@@ -64,7 +64,7 @@ fn both_edits_are_keyed_in_order_without_lds_or_unrelated_changes() {
     assert_eq!(f.0.finalize(), expected.finalize());
     assert_eq!(lds_rule(LEN, FNV), None);
 
-    // Check the actual process setting used by both postfx and the shader cache.
+    // check the actual process setting used by both postfx and the shader cache.
     let enabled = std::env::var("MORFIN_SUN_TILE_PACK").ok().as_deref() != Some("0");
     assert_eq!(
         code_rules_for(LEN, FNV).count(),
@@ -79,7 +79,7 @@ fn both_edits_are_keyed_in_order_without_lds_or_unrelated_changes() {
     };
     assert_eq!(active.0.finalize(), want);
 
-    // The existing water program has rules of its own, in either setting.
+    // the existing water program has rules of its own, in either setting.
     let water = |on| {
         let mut f = Feed(blake3::Hasher::new());
         let rules = code_rules_with(78528, 0x50dd_1599_dd20_8467, || on);
@@ -91,7 +91,7 @@ fn both_edits_are_keyed_in_order_without_lds_or_unrelated_changes() {
 
 #[test]
 fn only_the_shift_and_or_are_replaced() {
-    // Re-encode the two original scalar instructions in a synthetic sentinel buffer.
+    // re-encode the two original scalar instructions in a synthetic sentinel buffer.
     let mut code = vec![0xa5; LEN];
     code[0x1330..0x1334].copy_from_slice(&0x8F09_8414u32.to_le_bytes());
     code[0x1354..0x1358].copy_from_slice(&0x882E_0908u32.to_le_bytes());
@@ -128,11 +128,11 @@ fn packed_byte_preserves_both_nibbles_before_any_store_conversion() {
             assert_eq!(packed & 15, s8);
         }
     }
-    // A saturating byte conversion would set bit 1. Truncation already preserves it.
+    // a saturating byte conversion would set bit 1. truncation already preserves it.
     let original = (0x21u32 << 4) | 1;
     assert_eq!(original.min(255), 0xff);
     assert_eq!(pack(0x21, 1), 0x11);
-    // The captured low-field bound matters. With overlapping bits, addition carries.
+    // the captured low-field bound matters. with overlapping bits, addition carries.
     let (s20, s8) = (1, 16);
     assert_eq!(pack(s20, s8), 32);
     assert_ne!(pack(s20, s8), (s20 << 4) | s8);

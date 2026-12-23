@@ -1,7 +1,7 @@
-//! A DXIL module and its LLVM 3.7 bitcode, written with unabbreviated
+//! a DXIL module and its LLVM 3.7 bitcode, written with unabbreviated
 //! records only (the format DXIL fixes; codes from LLVM's `LLVMBitCodes.h`).
 //!
-//! Values are symbolic while the module is built ([`V`]) and numbered when
+//! values are symbolic while the module is built ([`V`]) and numbered when
 //! it is written: functions, then constants (all at module level), then the
 //! instructions of `main` in block order.
 
@@ -12,7 +12,7 @@ pub mod loops;
 pub mod opt;
 mod pairs;
 
-/// Fast, deterministic non-cryptographic hasher (FxHash) for internal lookup
+/// fast, deterministic non-cryptographic hasher (FxHash) for internal lookup
 /// tables that are never iterated (so output ordering never depends on hashes).
 #[derive(Default)]
 pub(super) struct FxHasher {
@@ -93,7 +93,7 @@ enum TypeDef {
     Int(u32),
     Float,
     Double,
-    /// Pointee and address space.
+    /// pointee and address space.
     Ptr(Ty, u32),
     Struct(Option<String>, Vec<Ty>),
     Array(u32, Ty),
@@ -101,7 +101,7 @@ enum TypeDef {
     Func(Ty, Vec<Ty>),
 }
 
-/// A value: a global variable, a function, a module constant, or an
+/// a value: a global variable, a function, a module constant, or an
 /// instruction result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) enum V {
@@ -111,16 +111,16 @@ pub(crate) enum V {
     Inst(u32),
 }
 
-/// A global variable declaration (thread-group shared memory).
+/// a global variable declaration (thread-group shared memory).
 struct Global {
     name: String,
     ty: Ty,
-    /// Its pointer type.
+    /// its pointer type.
     ptr: Ty,
     space: u32,
-    /// An internal constant with this initialiser (a constant table).
+    /// an internal constant with this initialiser (a constant table).
     init: Option<u32>,
-    /// Internal and written: a per-invocation variable (`init` is undef).
+    /// internal and written: a per-invocation variable (`init` is undef).
     private: bool,
 }
 
@@ -147,7 +147,7 @@ pub(crate) enum Bin {
     And = 10,
     Or = 11,
     Xor = 12,
-    /// Never fused or given `fast` flags.
+    /// never fused or given `fast` flags.
     #[allow(dead_code)]
     ExactAdd = 16,
     #[allow(dead_code)]
@@ -191,7 +191,7 @@ pub(crate) enum Cast {
     Bitcast = 11,
 }
 
-/// Compare predicates: floats 0-15, integers 32-41.
+/// compare predicates: floats 0-15, integers 32-41.
 pub(crate) mod pred {
     // FALSE and TRUE are not emitted: WARP removes its device on them (and
     // DXC folds them away), so constant compares lower as constants.
@@ -202,7 +202,7 @@ pub(crate) mod pred {
     pub const OGE: u8 = 3;
     pub const OLT: u8 = 4;
     pub const OLE: u8 = 5;
-    // Not emitted: the AMD D3D12 driver treats it as UNE, so `v_cmp_lg`
+    // not emitted: the AMD D3D12 driver treats it as UNE, so `v_cmp_lg`
     // lowers as OLT | OGT instead.
     #[allow(dead_code)]
     pub const ONE: u8 = 6;
@@ -236,15 +236,15 @@ enum Op {
     Select(V, V, V),
     Extract(V, u32),
     Call(u32, Vec<V>),
-    /// Filled in later: (value, block).
+    /// filled in later: (value, block).
     Phi(Vec<(V, usize)>),
     /// `getelementptr` over the pointee type, from a pointer.
     Gep(Ty, V, Vec<V>),
     Load(V),
-    /// Pointer, value.
+    /// pointer, value.
     Store(V, V),
     AtomicRmw(Rmw, V, V),
-    /// Pointer, expected, new; returns `{i32, i1}`.
+    /// pointer, expected, new; returns `{i32, i1}`.
     CmpXchg(V, V, V),
 }
 
@@ -268,7 +268,7 @@ struct Block {
     term: Option<Term>,
 }
 
-/// One Wave64-on-Wave32 LDS half-wave exchange site, emitted by
+/// one Wave64-on-Wave32 LDS half-wave exchange site, emitted by
 /// `exchange_halves` (`pairs = 1`, 1 store) or `exchange_halves_2` (`pairs = 2`, 2 stores).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct ExchangeSite {
@@ -281,13 +281,13 @@ pub(crate) struct ExchangeSite {
     pub pairs: u8,
 }
 
-/// Function attributes of a `dx.op` declaration.
+/// function attributes of a `dx.op` declaration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Attr {
     ReadNone = 1,
     NoUnwind = 2,
     ReadOnly = 3,
-    /// Barriers.
+    /// barriers.
     NoDuplicate = 4,
 }
 
@@ -298,7 +298,7 @@ struct Func {
     body: bool,
 }
 
-/// A metadata node operand.
+/// a metadata node operand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Md(u32);
 
@@ -312,7 +312,7 @@ enum MdDef {
 pub(crate) struct Module {
     types: Vec<TypeDef>,
     type_ids: FxHashMap<TypeDef, u32>,
-    /// Cached primitive type ids, populated on first insertion so `types` order
+    /// cached primitive type ids, populated on first insertion so `types` order
     /// is unchanged while hot queries (`i32`, `bool`, `void`, `f32`) avoid hashing.
     ty_void: Option<Ty>,
     ty_i1: Option<Ty>,
@@ -329,16 +329,16 @@ pub(crate) struct Module {
     mds: Vec<MdDef>,
     named: Vec<(String, Vec<Md>)>,
     fast_fp: bool,
-    /// Output signature IDs whose arithmetic must stay strictly IEEE-exact
+    /// output signature IDs whose arithmetic must stay strictly IEEE-exact
     /// (`SV_Position`, `SV_Depth*`, `SV_ClipDistance`, `SV_CullDistance`) so
     /// depth prepass and G-buffer passes match bit-for-bit (`DepthFunc = EQUAL`).
     strict_outputs: Vec<u32>,
-    /// Allows contracting single-use same-block non-strict `fmul + fadd` into
+    /// allows contracting single-use same-block non-strict `fmul + fadd` into
     /// `dx.op.tertiary.f32(FMad)` during optimisation (enabled by `Shader::finish`).
     allow_fmad_contract: bool,
-    /// Pixel blocks where the lowerer proved the quad executes together.
+    /// pixel blocks where the lowerer proved the quad executes together.
     whole_quad: HashSet<usize>,
-    /// A pixel program ([`Self::set_pixel_stage`]): what the passes of
+    /// a pixel program ([`Self::set_pixel_stage`]): what the passes of
     /// `MORFIN_GFX_REG_OPT` are for.
     pixel_stage: bool,
     /// `MORFIN_ABI_WIDE_LOADS` and `MORFIN_GFX_REG_OPT` as this module takes
@@ -348,12 +348,12 @@ pub(crate) struct Module {
     /// `MORFIN_WAVE_UNIFORM_OPT` as this module takes it, and whether the
     /// host is NVIDIA's for it (`None`: as the process says).
     wave_uniform: Option<(bool, bool)>,
-    /// Legacy products made in their exact form (`0 x anything = 0`) only
+    /// legacy products made in their exact form (`0 x anything = 0`) only
     /// because the program holds a float class check somewhere: the select
     /// of each ([`Self::note_class_product`], `opt`'s
     /// `relax_class_products`).
     class_products: Vec<u32>,
-    /// The values the program's float class checks test
+    /// the values the program's float class checks test
     /// ([`Self::note_class_input`]): a check on the bits is integer code, which
     /// [`Self::strict_fp_insts`] does not see.
     class_inputs: Vec<V>,
@@ -470,7 +470,7 @@ impl Module {
     pub fn undef(&mut self, ty: Ty) -> V {
         self.constant(ty, Const::Undef)
     }
-    /// A constant struct or array of constants.
+    /// a constant struct or array of constants.
     pub fn aggregate(&mut self, ty: Ty, fields: &[V]) -> V {
         let ids = fields
             .iter()
@@ -482,8 +482,8 @@ impl Module {
         self.constant(ty, Const::Aggregate(ids))
     }
 
-    /// Rewrite pixel signature IDs before metadata and PSV0 are emitted.
-    /// Keep the original row, column and vertex operands of each read.
+    /// rewrite pixel signature IDs before metadata and PSV0 are emitted.
+    /// keep the original row, column and vertex operands of each read.
     pub(super) fn remap_pixel_inputs(&mut self, map: &[(u32, u8)]) -> Option<()> {
         for i in 0..self.insts.len() {
             let Op::Call(f, args) = &self.insts[i].op else { continue };
@@ -505,7 +505,7 @@ impl Module {
         Some(())
     }
 
-    /// The value of an integer constant; `None` for anything else.
+    /// the value of an integer constant; `None` for anything else.
     pub fn int_value(&self, v: V) -> Option<i64> {
         match v {
             V::Const(i) => match self.consts[i as usize].1 {
@@ -516,7 +516,7 @@ impl Module {
         }
     }
 
-    /// The value of an f32 constant; `None` for anything else.
+    /// the value of an f32 constant; `None` for anything else.
     pub fn f32_value(&self, v: V) -> Option<f32> {
         match v {
             V::Const(i) => match self.consts[i as usize].1 {
@@ -527,7 +527,7 @@ impl Module {
         }
     }
 
-    /// The value of an f32 constant (unwrapping `bitcast` from `i32`); `None` for anything else.
+    /// the value of an f32 constant (unwrapping `bitcast` from `i32`); `None` for anything else.
     pub fn float_k(&self, mut v: V) -> Option<f32> {
         loop {
             match v {
@@ -551,13 +551,13 @@ impl Module {
         }
     }
 
-    /// Enables LLVM/DXIL `fast` math flags on non-position/non-depth f32 binary
+    /// enables LLVM/DXIL `fast` math flags on non-position/non-depth f32 binary
     /// instructions and fast-math algebraic folding in [`Module::optimise`].
     pub fn set_fast_fp(&mut self, on: bool) {
         self.fast_fp = on;
     }
 
-    /// Marks output signature IDs whose backward dataflow cone must stay
+    /// marks output signature IDs whose backward dataflow cone must stay
     /// strictly IEEE-exact (no LLVM `fast` flags and no `FMad` contraction).
     pub fn set_strict_outputs(&mut self, ids: Vec<u32>) {
         self.strict_outputs = ids;
@@ -578,7 +578,7 @@ impl Module {
         self.class_inputs.push(v);
     }
 
-    /// Marks in `cone` every instruction `seeds` are computed from, through
+    /// marks in `cone` every instruction `seeds` are computed from, through
     /// joins, and through the program's stores once a load is among them
     /// (as [`Self::strict_fp_insts`] follows its seeds).
     pub(super) fn backward_cone(&self, seeds: &[V], cone: &mut [bool]) {
@@ -612,7 +612,7 @@ impl Module {
         }
     }
 
-    /// Enables safe non-strict `fmul + fadd -> FMad` contraction in
+    /// enables safe non-strict `fmul + fadd -> FMad` contraction in
     /// [`Module::optimise`] (always skipping [`Self::strict_fp_insts`]).
     pub fn set_allow_fmad_contract(&mut self, on: bool) {
         self.allow_fmad_contract = on;
@@ -637,7 +637,7 @@ impl Module {
         self.wave_uniform = Some((on, nvidia));
     }
 
-    /// Proves `v >= 0.0` (possibly `+Inf`, never negative and never `NaN`).
+    /// proves `v >= 0.0` (possibly `+Inf`, never negative and never `NaN`).
     pub(crate) fn is_nonneg_not_nan(&self, v: V, depth: u32) -> bool {
         if let Some(x) = self.f32_value(v) {
             return x.is_finite() && x >= 0.0;
@@ -686,7 +686,7 @@ impl Module {
         }
     }
 
-    /// Proves `v <= 0.0` (possibly `-Inf`, never positive and never `NaN`).
+    /// proves `v <= 0.0` (possibly `-Inf`, never positive and never `NaN`).
     pub(crate) fn is_nonpos_not_nan(&self, v: V, depth: u32) -> bool {
         if let Some(x) = self.f32_value(v) {
             return x.is_finite() && x <= 0.0;
@@ -719,7 +719,7 @@ impl Module {
         }
     }
 
-    /// Conservative guaranteed-finite interval `[lo, hi]` (`lo <= hi`, no NaN,
+    /// conservative guaranteed-finite interval `[lo, hi]` (`lo <= hi`, no NaN,
     /// no ±Inf) for f32 SSA value `v`.
     pub(crate) fn float_bounds(&self, v: V, depth: u32) -> Option<(f32, f32)> {
         if let Some(x) = self.f32_value(v) {
@@ -869,7 +869,7 @@ impl Module {
         }
     }
 
-    /// Proves float `v` is strictly positive (`>= eps > 0.0`,
+    /// proves float `v` is strictly positive (`>= eps > 0.0`,
     /// never `0.0`, negative, or `NaN`) for every possible input.
     pub(crate) fn min_positive_bound(&self, v: V, depth: u32) -> Option<f32> {
         if let Some(x) = self.f32_value(v) {
@@ -943,7 +943,7 @@ impl Module {
         self.float_bounds(v, depth).and_then(|(lo, _)| (lo > 0.0).then_some(lo))
     }
 
-    /// Proves float `v` can never be `±0.0` (so `fcmp oeq v, 0.0` is always false).
+    /// proves float `v` can never be `±0.0` (so `fcmp oeq v, 0.0` is always false).
     pub(crate) fn is_provably_nonzero_float(&self, v: V, depth: u32) -> bool {
         if let Some(x) = self.f32_value(v) {
             return x.is_finite() && x != 0.0;
@@ -983,7 +983,7 @@ impl Module {
         }
     }
 
-    /// Whether `v` may hold a non-finite float (`±Inf` or `NaN`) from a direct
+    /// whether `v` may hold a non-finite float (`±Inf` or `NaN`) from a direct
     /// non-finite-producing op (`fdiv`/`v_rcp_f32`, `log2`, `rsqrt`, `exp2`, or
     /// a non-finite constant), traced up to `depth` hops through selects, phis,
     /// bitcasts, negations, and `fabs`.
@@ -1068,14 +1068,14 @@ impl Module {
         }
     }
 
-    /// Protect both the strict dataflow cone and local operations that can
+    /// protect both the strict dataflow cone and local operations that can
     /// produce or consume non-finite values from `fast` and `FMad` contraction.
     pub(super) fn strict_fp_insts(&self) -> Vec<bool> {
-        // Cone split adapted from Arkenoz's vodka PR #1141 (1dad346e).
-        // The walk uses the strict bit as its visited marker. Setting it for
+        // cone split adapted from Arkenoz's vodka PR #1141 (1dad346e).
+        // the walk uses the strict bit as its visited marker. setting it for
         // local guards first would stop the walk before their operands.
         let mut strict = self.strict_fp_cone();
-        // Even outside the cone, keep expected infinities such as 1.0 / 0.0
+        // even outside the cone, keep expected infinities such as 1.0 / 0.0
         // in ShallowWaterSim and log2(0.0) * 0.25 in PS_FoamIntensity.
         for blk in &self.blocks {
             for &i in &blk.body {
@@ -1096,12 +1096,12 @@ impl Module {
         strict
     }
 
-    /// Instructions contributing to outputs and checks that require strict math:
-    /// - The full backward dataflow cone of every `storeOutput` /
+    /// instructions contributing to outputs and checks that require strict math:
+    /// - the full backward dataflow cone of every `storeOutput` /
     ///   `storeVertexOutput` targeting `self.strict_outputs` (`SV_Position`,
     ///   `SV_Depth*`, `SV_ClipDistance`, `SV_CullDistance`), including through
     ///   LDS loads/stores.
-    /// - The full backward dataflow cone of `dx.op.isSpecialFloat.*` and
+    /// - the full backward dataflow cone of `dx.op.isSpecialFloat.*` and
     ///   `fcmp ord` / `uno` so `nnan`/`ninf` never eliminates NaN/Inf checks
     ///   in iterative simulations (`ShallowWaterSim`, `PS_InteractionFoam`).
     fn strict_fp_cone(&self) -> Vec<bool> {
@@ -1170,14 +1170,14 @@ impl Module {
         self.whole_quad.insert(block);
     }
 
-    /// Gives constant `old` the content of `new` (both stay valid).
+    /// gives constant `old` the content of `new` (both stay valid).
     pub fn replace_const(&mut self, old: V, new: V) {
         if let (V::Const(o), V::Const(n)) = (old, new) {
             self.consts[o as usize] = self.consts[n as usize].clone();
         }
     }
 
-    /// Looks up an already-declared `dx.op.<name>` function without allocating
+    /// looks up an already-declared `dx.op.<name>` function without allocating
     /// a `String` or parameter `Vec<Ty>` on hit, verifying its stored signature
     /// matches `(ret, [opcode_ty, args...])` so no type-table side effect is
     /// ever bypassed on a mismatch.
@@ -1213,7 +1213,7 @@ impl Module {
         Some(V::Func(id))
     }
 
-    /// A function declaration (or `main` with `body`), found by name.
+    /// a function declaration (or `main` with `body`), found by name.
     pub fn function(&mut self, name: &str, ty: Ty, attr: Option<Attr>, body: bool) -> V {
         if let Some(&i) = self.func_ids.get(name) {
             return V::Func(i);
@@ -1229,7 +1229,7 @@ impl Module {
         V::Func(i)
     }
 
-    /// An external global of type `ty` in address space `space` (DXIL
+    /// an external global of type `ty` in address space `space` (DXIL
     /// declares thread-group shared memory this way).
     pub fn global(&mut self, name: &str, ty: Ty, space: u32) -> V {
         let ptr = self.ptr_in(ty, space);
@@ -1244,7 +1244,7 @@ impl Module {
         V::Global(self.globals.len() as u32 - 1)
     }
 
-    /// A per-invocation variable (an internal, written global, `static` in
+    /// a per-invocation variable (an internal, written global, `static` in
     /// HLSL terms), first undefined.
     pub fn private_global(&mut self, name: &str, ty: Ty) -> V {
         let undef = self.undef(ty);
@@ -1257,7 +1257,7 @@ impl Module {
         g
     }
 
-    /// An internal constant global initialised with the constant `init`.
+    /// an internal constant global initialised with the constant `init`.
     pub fn constant_global(&mut self, name: &str, init: V) -> V {
         let V::Const(i) = init else {
             panic!("a global initialised with a non-constant")
@@ -1275,12 +1275,12 @@ impl Module {
         self.blocks.len() - 1
     }
 
-    /// Blocks made so far.
+    /// blocks made so far.
     pub fn block_count(&self) -> usize {
         self.blocks.len()
     }
 
-    /// Instructions made so far (`MORFIN_F16_NATIVE`'s operation counts).
+    /// instructions made so far (`MORFIN_F16_NATIVE`'s operation counts).
     pub fn inst_count(&self) -> usize {
         self.insts.len()
     }
@@ -1305,7 +1305,7 @@ impl Module {
     fn push(&mut self, block: usize, ty: Ty, op: Op) -> V {
         let i = self.insts.len() as u32;
         self.insts.push(Inst { ty, op });
-        // Terminators are kept apart, so a block can still grow at its end.
+        // terminators are kept apart, so a block can still grow at its end.
         self.blocks[block].body.push(i);
         V::Inst(i)
     }
@@ -1342,7 +1342,7 @@ impl Module {
         };
         self.push(block, ret, Op::Call(i, args))
     }
-    /// A phi at the top of `block`; incoming values come with [`Module::set_phi`].
+    /// a phi at the top of `block`; incoming values come with [`Module::set_phi`].
     pub fn phi(&mut self, block: usize, ty: Ty) -> V {
         let i = self.insts.len() as u32;
         self.insts.push(Inst {
@@ -1352,7 +1352,7 @@ impl Module {
         self.blocks[block].phis.push(i);
         V::Inst(i)
     }
-    /// The address of element `index` of the array `ptr` points to.
+    /// the address of element `index` of the array `ptr` points to.
     pub fn element(&mut self, block: usize, ptr: V, index: V) -> V {
         let TypeDef::Ptr(arr, space) = self.types[self.type_of(ptr).0 as usize] else {
             panic!("element of a non-pointer")
@@ -1385,7 +1385,7 @@ impl Module {
         let ty = self.type_of(value);
         self.push(block, ty, Op::AtomicRmw(op, ptr, value))
     }
-    /// The old value of a compare-exchange.
+    /// the old value of a compare-exchange.
     pub fn cmpxchg(&mut self, block: usize, ptr: V, expected: V, new: V) -> V {
         let (i32t, i1) = (self.type_of(new), self.int(1));
         let pair = self.ty(TypeDef::Struct(None, vec![i32t, i1]));
@@ -1401,7 +1401,7 @@ impl Module {
         self.blocks[block].term = Some(t);
     }
 
-    /// How `block` ends, once it does.
+    /// how `block` ends, once it does.
     pub fn term(&self, block: usize) -> Option<Term> {
         self.blocks[block].term
     }
@@ -1423,10 +1423,10 @@ impl Module {
         self.named.push((name.into(), nodes));
     }
 
-    /// The module as bitcode.
-    /// Which instructions are written: every body instruction, the branch
+    /// the module as bitcode.
+    /// which instructions are written: every body instruction, the branch
     /// conditions, and whatever they read, transitively (a phi nothing reads
-    /// is dropped). A worklist visits each instruction once, so a long chain
+    /// is dropped). a worklist visits each instruction once, so a long chain
     /// of merges costs one pass, not one pass per merge.
     fn live(&self) -> Vec<bool> {
         let mut live = vec![false; self.insts.len()];
@@ -1456,7 +1456,7 @@ impl Module {
     }
 
     /// VGLALALA, vodka-rdna #164 (cool_fox): bypass empty join edges
-    /// before repairing latches. A second edge from the same block could
+    /// before repairing latches. a second edge from the same block could
     /// carry a different phi value, so leave that triangle intact.
     pub fn skip_empty_edges(&mut self) {
         if self.blocks.is_empty() {
@@ -1501,12 +1501,12 @@ impl Module {
         }
     }
 
-    /// Gives every loop one latch ([`Self::split_shared_latches`],
+    /// gives every loop one latch ([`Self::split_shared_latches`],
     /// [`Self::unify_latches`]) and changes nothing else: no value is
     /// rerouted or left undefined. dxil-spirv's structurizer (vkd3d-proton
     /// v3.1-83 and later) converts programs with several returns and loops
     /// of several exits as they are, but never finishes on a header with two
-    /// back edges. Its legacy structurizer, in older vkd3d-proton builds, got
+    /// back edges. its legacy structurizer, in older vkd3d-proton builds, got
     /// loops leaving both to a return and to the code after them wrong, and
     /// the NVIDIA Linux driver crashed compiling what it made of them; the
     /// module is not reshaped for those builds.
@@ -1521,11 +1521,11 @@ impl Module {
         }
     }
 
-    /// A block that branches back to two loop headers (the inner loop's,
+    /// a block that branches back to two loop headers (the inner loop's,
     /// and the outer's: "continue the outer loop" from inside the inner one)
     /// gets a latch block of its own for the outer loop, so each loop has
     /// one. dxil-spirv's structurizer never finished on a compute program
-    /// with such a block. Returns whether any latch was split.
+    /// with such a block. returns whether any latch was split.
     fn split_shared_latches(&mut self, rpo: &[usize], idom: &[usize]) -> bool {
         let mut changed = false;
         let dominates = |a: usize, mut b: usize| loop {
@@ -1542,7 +1542,7 @@ impl Module {
             if t == f || !dominates(t, u) || !dominates(f, u) {
                 continue;
             }
-            // The outer header dominates the inner one.
+            // the outer header dominates the inner one.
             let outer_is_t = dominates(t, f);
             let outer = if outer_is_t { t } else { f };
             let latch = self.new_block();
@@ -1564,7 +1564,7 @@ impl Module {
         changed
     }
 
-    /// A loop header reached by two or more back edges ("continue" from
+    /// a loop header reached by two or more back edges ("continue" from
     /// two places) gets one latch block they all go through, as DXC's loops
     /// have (LLVM's loop-simplify). dxil-spirv's structurizer never finished
     /// on compute programs with such a header (the title's
@@ -1647,7 +1647,7 @@ impl Module {
         (rpo, preds)
     }
 
-    /// Reverse postorder from the entry, predecessors, immediate dominators
+    /// reverse postorder from the entry, predecessors, immediate dominators
     /// (Cooper, Harvey and Kennedy; `usize::MAX` for unreachable blocks).
     fn analyze(&self) -> (Vec<usize>, Vec<Vec<usize>>, Vec<usize>) {
         let n = self.blocks.len();
@@ -1691,7 +1691,7 @@ impl Module {
         (rpo, preds, idom)
     }
 
-    /// Coalesces consecutive independent same-block Wave64 half-wave exchanges
+    /// coalesces consecutive independent same-block Wave64 half-wave exchanges
     /// into a single `dx.op.barrier(80, 9)` by placing each merged exchange into
     /// a disjoint 2-dword pair slice (`+2`, `+4`, `+6`) of the anchor's ping-pong
     /// bank and hoisting its independent pure/wave pre-barrier slice above the
@@ -1902,7 +1902,7 @@ impl Module {
         }
     }
 
-    /// Rewrites Wave64-on-Wave32 LDS exchange sites to alternate between two
+    /// rewrites Wave64-on-Wave32 LDS exchange sites to alternate between two
     /// disjoint banks (`0` and `stride`) and drops every trailing WAR barrier.
     pub(crate) fn ping_pong_exchanges(
         &mut self,
@@ -1985,13 +1985,13 @@ impl Module {
             .saturating_add(self.mds.len().saturating_mul(4))
             .saturating_add(256);
         let mut w = Writer::with_capacity(est_words);
-        // Reusable scratch buffer for variable-length records across all blocks.
+        // reusable scratch buffer for variable-length records across all blocks.
         let mut r: Vec<u64> = Vec::with_capacity(16);
         w.bytes(b"BC\xC0\xDE");
         w.enter(MODULE_BLOCK, 3);
         w.record(1, &[1]); // VERSION: relative value ids
 
-        // Attribute groups 1-4 and one list per group.
+        // attribute groups 1-4 and one list per group.
         w.enter(PARAMATTR_GROUP_BLOCK, 3);
         for (id, kinds) in [
             (1, &[18u64, 20][..]),
@@ -2098,7 +2098,7 @@ impl Module {
             );
         }
 
-        // Value ids: globals, functions, constants, instructions.
+        // value ids: globals, functions, constants, instructions.
         let globals = self.globals.len() as u32;
         let funcs = globals + self.funcs.len() as u32;
         let const_id = |i: u32| u64::from(funcs + i);
@@ -2122,10 +2122,10 @@ impl Module {
         }
         w.exit();
 
-        // Phis nothing reads are left out (one register per phi makes many).
+        // phis nothing reads are left out (one register per phi makes many).
         let live = self.live();
 
-        // Blocks are laid out in reverse postorder, so every block follows
+        // blocks are laid out in reverse postorder, so every block follows
         // its forward predecessors (drivers take a branch to an earlier
         // block for a loop's back edge).
         let succs = |b: usize| successors(self.blocks[b].term);
@@ -2153,7 +2153,7 @@ impl Module {
         for (n, &b) in post.iter().enumerate() {
             pos[b] = n as u64;
         }
-        // An empty latch (only a branch back to its loop header) is folded
+        // an empty latch (only a branch back to its loop header) is folded
         // into its one predecessor, so the exiting block is the latch as in
         // DXC's loops; the AMD driver hangs on divergent loops otherwise.
         let mut preds = vec![Vec::new(); self.blocks.len()];
@@ -2171,7 +2171,7 @@ impl Module {
                 &preds[b][..],
             ) && pos[h] < pos[b]
                 && !succs(*p).contains(&h)
-                // Not into the latch of another loop: one block would close
+                // not into the latch of another loop: one block would close
                 // two loops (see `split_shared_latches`).
                 && !succs(*p).iter().any(|&s| s != b && pos[s] <= pos[*p])
             {
@@ -2183,11 +2183,11 @@ impl Module {
         for (n, &b) in layout.iter().enumerate() {
             pos[b] = n as u64;
         }
-        // Branch targets and phi blocks through folded latches.
+        // branch targets and phi blocks through folded latches.
         let target = |t: usize| fold[t].map_or(pos[t], |(_, h)| pos[h]);
         let from = |b: usize| fold[b].map_or(pos[b], |(p, _)| pos[p]);
 
-        // Instruction value ids, in layout order.
+        // instruction value ids, in layout order.
         let base = funcs + self.consts.len() as u32;
         let mut ids = vec![u32::MAX; self.insts.len()];
         let mut next = base;
@@ -2231,7 +2231,7 @@ impl Module {
             w.record(10, &r);
         }
         w.exit();
-        // The metadata kinds an LLVM 3.7 module declares, as DXC writes them.
+        // the metadata kinds an LLVM 3.7 module declares, as DXC writes them.
         w.enter(METADATA_BLOCK, 3);
         for (id, kind) in [
             "dbg",
@@ -2282,7 +2282,7 @@ impl Module {
                 };
                 match &inst.op {
                     Op::Bin(op, a, b) => {
-                        // Emit LLVM 3.7 `fast` (`0x1f`) on non-position/non-depth f32
+                        // emit LLVM 3.7 `fast` (`0x1f`) on non-position/non-depth f32
                         // arithmetic so NVIDIA's DXIL->SASS backend can emit 1-inst
                         // `MUFU.RCP` for `1.0 / x` and fuse `FFMA`, while keeping the
                         // entire `SV_Position` / `SV_Depth*` / clip / cull backward cone,
@@ -2326,10 +2326,10 @@ impl Module {
                         r.extend(idx.iter().map(|&i| rel(i)));
                         w.record(43, &r);
                     }
-                    // Alignment 4 (log2 + 1), not volatile.
+                    // alignment 4 (log2 + 1), not volatile.
                     Op::Load(p) => w.record(20, &[rel(*p), u64::from(inst.ty.0), 3, 0]),
                     Op::Store(p, v) => w.record(44, &[rel(*p), rel(*v), 3, 0]),
-                    // Sequentially consistent, across threads.
+                    // sequentially consistent, across threads.
                     Op::AtomicRmw(op, p, v) => {
                         w.record(38, &[rel(*p), rel(*v), *op as u64, 0, 6, 1])
                     }
@@ -2366,7 +2366,7 @@ const VALUE_SYMTAB_BLOCK: u64 = 14;
 const METADATA_BLOCK: u64 = 15;
 const TYPE_BLOCK: u64 = 17;
 
-/// Calls `f` with every value `op` reads, in operand order.
+/// calls `f` with every value `op` reads, in operand order.
 fn for_each_operand(op: &Op, mut f: impl FnMut(V)) {
     match op {
         Op::Bin(_, a, b) | Op::Cmp(_, a, b) | Op::Store(a, b) | Op::AtomicRmw(_, a, b) => {
@@ -2409,7 +2409,7 @@ fn map_operands(op: &mut Op, mut f: impl FnMut(&mut V)) {
     }
 }
 
-/// A block's successors (at most two), without allocating.
+/// a block's successors (at most two), without allocating.
 struct Succs {
     to: [usize; 2],
     len: usize,
@@ -2439,13 +2439,13 @@ fn signed(v: i64) -> u64 {
     }
 }
 
-/// The bitstream: little-endian 32-bit words filled from bit 0.
+/// the bitstream: little-endian 32-bit words filled from bit 0.
 #[derive(Default)]
 struct Writer {
     words: Vec<u32>,
     cur: u64,
     bits: u32,
-    /// Per open block: abbreviation width, index of its length word.
+    /// per open block: abbreviation width, index of its length word.
     stack: Vec<(u32, usize)>,
 }
 
@@ -2520,7 +2520,7 @@ impl Writer {
         self.words[start - 1] = (self.words.len() - start) as u32;
     }
 
-    /// An unabbreviated record.
+    /// an unabbreviated record.
     fn record(&mut self, code: u64, ops: &[u64]) {
         self.emit(3, self.width());
         self.vbr(code, 6);
@@ -2530,7 +2530,7 @@ impl Writer {
         }
     }
 
-    /// An unabbreviated record with `prefix` operands followed by raw bytes
+    /// an unabbreviated record with `prefix` operands followed by raw bytes
     /// encoded as VBR6 operands (bit-exact with `chars()` without allocating).
     fn record_bytes(&mut self, code: u64, prefix: &[u64], bytes: &[u8]) {
         self.emit(3, self.width());
@@ -2667,7 +2667,7 @@ mod tests {
             assert!(is_strict(&strict, denominator));
             assert!(is_strict(&strict, scale));
 
-            // Ordinary shading keeps the local guards without making their inputs strict.
+            // ordinary shading keeps the local guards without making their inputs strict.
             s.m.set_strict_outputs(vec![]);
             let local = s.m.strict_fp_insts();
             assert!(is_strict(&local, reciprocal));
@@ -2677,8 +2677,8 @@ mod tests {
         }
     }
 
-    // A real compute shader with a skipped lane, a Proceed loop and a UAV
-    // sink for every committed field. No device or acceleration structure needed.
+    // a real compute shader with a skipped lane, a Proceed loop and a UAV
+    // sink for every committed field. no device or acceleration structure needed.
     fn committed_query_fixture(bary: bool, end: f32) -> crate::emit::shader::Shader {
         use crate::emit::shader::Shader;
 
@@ -2699,7 +2699,7 @@ mod tests {
         let more = s.op(walk, "rayQuery_Proceed.i1", Attr::NoUnwind, s.t.i1, 180, &[rq]);
         s.m.terminate(walk, Term::CondBr(more, walk, entry));
         let (join, values) = s.committed_record(entry, run, rq, bary);
-        // Keep every field live, including the unshifted diagnostic geometry index.
+        // keep every field live, including the unshifted diagnostic geometry index.
         let (undef, x, align) = (s.m.undef(s.t.i32), s.m.i8(1), s.m.i32(4));
         for (i, &v) in values.iter().enumerate() {
             let data = match s.m.type_of(v) {
@@ -2731,7 +2731,7 @@ mod tests {
         assert_eq!(m.int_value(args[0]), Some(184));
         assert_eq!(args[1], rq);
 
-        // Neither guarded block may have another way in, even if a pass
+        // neither guarded block may have another way in, even if a pass
         // duplicates or redirects an edge without moving the getter itself.
         for (block, predecessor) in [(test, entry), (read, test)] {
             for (i, b) in m.blocks.iter().enumerate() {
@@ -2784,7 +2784,7 @@ mod tests {
     fn committed_triangle_reads_stay_behind_the_hit_branch() {
         use crate::emit::{self, validator::Validator};
 
-        // The host selectors are process-wide. Exercise the release profiles
+        // the host selectors are process-wide. exercise the release profiles
         // without changing the settings of concurrently running tests.
         const PROFILE: &str = "TEST_COMMITTED_QUERY_PROFILE";
         let Ok(profile) = std::env::var(PROFILE) else {
@@ -2826,7 +2826,7 @@ mod tests {
             m.guard_material_work();
             check_committed_query(m, s.entry, bary);
 
-            // Validate a fresh copy through the normal finish path.
+            // validate a fresh copy through the normal finish path.
             let mut dxil = committed_query_fixture(bary, end).finish();
             if let Some(v) = &mut validator {
                 v.validate(&mut dxil).unwrap();
@@ -2889,7 +2889,7 @@ mod tests {
         assert_eq!(m.int(8), i8t);
         assert_eq!(m.void(), void);
 
-        // Nested loop with shared latch (triggers split_shared_latches + unify_latches).
+        // nested loop with shared latch (triggers split_shared_latches + unify_latches).
         let fty = m.func_ty(void, vec![]);
         m.ptr(fty);
         let _main = m.function("main", fty, None, true);

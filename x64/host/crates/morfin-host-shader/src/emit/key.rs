@@ -1,5 +1,5 @@
-//! Process-wide translation inputs. Per-call strips and promotion scopes
-//! remain in the program key. Manifest framework adapted from ka1qux / Clancy.
+//! process-wide translation inputs. per-call strips and promotion scopes
+//! remain in the program key. manifest framework adapted from ka1qux / Clancy.
 use super::*;
 use std::ffi::OsString;
 use std::sync::{

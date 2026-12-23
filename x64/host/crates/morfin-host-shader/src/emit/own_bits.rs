@@ -1,6 +1,6 @@
-//! Wave ORs that only steer a loop over each lane's own bits.
+//! wave ORs that only steer a loop over each lane's own bits.
 //!
-//! The title's light loops are "scalarised": the lanes' light masks are ORed over the wave and
+//! the title's light loops are "scalarised": the lanes' light masks are ORed over the wave and
 //! the wave walks the set bits of the result together, each lane working only where its own
 //! mask has the bit:
 //!
@@ -13,13 +13,13 @@
 //! }
 //! ```
 //!
-//! A console wave64 program in two host waves of 32 cannot exchange the halves' ORs where not
-//! every lane runs (a group barrier must be reached by every thread). It does not have to: as
+//! a console wave64 program in two host waves of 32 cannot exchange the halves' ORs where not
+//! every lane runs (a group barrier must be reached by every thread). it does not have to: as
 //! one thread runs it, the loop visits the bits of `merged` in rising order and does something
 //! only at the bits of the thread's own mask, so any `merged` that holds the thread's own bits
-//! gives that thread the same run. The host wave's own OR is such a value.
+//! gives that thread the same run. the host wave's own OR is such a value.
 //!
-//! That holds only if the OR is used for nothing else, and if a round of the loop at a bit the
+//! that holds only if the OR is used for nothing else, and if a round of the loop at a bit the
 //! thread does not have leaves nothing behind. [`find`] proves both for each wave OR, with no
 //! instruction sequence taken on trust:
 //!
@@ -34,7 +34,7 @@
 //!   "no bits left";
 //! - no lane mask that depends on the test is used outside the round that made it.
 //!
-//! Anything else is refused there as before ("a wave reduction where not every lane runs") and
+//! anything else is refused there as before ("a wave reduction where not every lane runs") and
 //! left to the forms of the program in which every lane runs that code (`emit`'s retries: the
 //! skips left out, the branches around it taken wave-wide), where the halves do exchange.
 
@@ -58,10 +58,10 @@ const EXIT: Why = "a loop over a wave OR's bits left another way";
 const STALE: Why = "a lane's own-bit test used outside its round";
 const MASK: Why = "a wave OR over a mask a running lane may be outside";
 
-/// What [`find`] proved.
+/// what [`find`] proved.
 #[derive(Debug, Default)]
 pub(super) struct OwnBits {
-    /// Wave ORs (the values their sections leave) a host wave may take over its own lanes.
+    /// wave ORs (the values their sections leave) a host wave may take over its own lanes.
     pub totals: HashSet<Value>,
     /// VGPR values of those loops that every lane of a host wave holds alike (the bits still
     /// to visit): a first-lane read of one is the lane's own value.
@@ -85,15 +85,15 @@ struct Ctx<'a> {
     p: &'a Program,
     st: &'a Structured,
     users: HashMap<Value, Vec<User>>,
-    /// The instruction writing each value.
+    /// the instruction writing each value.
     def: HashMap<Value, (usize, usize)>,
-    /// Values an instruction reads, directly or through joins.
+    /// values an instruction reads, directly or through joins.
     live: HashSet<Value>,
     idom: Vec<usize>,
     sections: Vec<HashMap<usize, wave::Section>>,
 }
 
-/// The values instruction `i` of block `b` uses: what its operands read, without EXEC (lane
+/// the values instruction `i` of block `b` uses: what its operands read, without EXEC (lane
 /// masks are followed as booleans) and without the old value of a VGPR it writes, which only
 /// lanes outside a guard keep.
 fn used(p: &Program, st: &Structured, b: usize, i: usize) -> Vec<Value> {
@@ -119,7 +119,7 @@ fn value(inst: &Inst, op: &Operand) -> Option<Value> {
     }
 }
 
-/// The sources of a scalar or unmodified vector operation.
+/// the sources of a scalar or unmodified vector operation.
 fn args(inst: &Inst) -> Vec<Arg> {
     let src: &[Operand] = match &inst.fields {
         Fields::Sop { src, .. } => src,
@@ -145,7 +145,7 @@ fn args(inst: &Inst) -> Vec<Arg> {
         .collect()
 }
 
-/// The other source of a two-source operation that reads `a`.
+/// the other source of a two-source operation that reads `a`.
 fn other(inst: &Inst, a: Value) -> Option<Arg> {
     match args(inst)[..] {
         [Arg::Val(x), o] if x == a => Some(o),
@@ -154,7 +154,7 @@ fn other(inst: &Inst, a: Value) -> Option<Arg> {
     }
 }
 
-/// The scalar (not SCC) or vector dword an instruction writes, if it writes one.
+/// the scalar (not SCC) or vector dword an instruction writes, if it writes one.
 fn result(inst: &Inst) -> Option<Value> {
     let mut w = inst.writes.iter().filter(|w| w.0 != Reg::Scc);
     match (w.next(), w.next()) {
@@ -163,7 +163,7 @@ fn result(inst: &Inst) -> Option<Value> {
     }
 }
 
-/// The same test as `wave_local`'s and `Lower::inst`'s `effect`, and the messages a program
+/// the same test as `wave_local`'s and `Lower::inst`'s `effect`, and the messages a program
 /// sends.
 fn effect(inst: &Inst) -> bool {
     let name = inst.name();
@@ -237,7 +237,7 @@ impl Ctx<'_> {
         self.inst(u).machine.offset
     }
 
-    /// Whether block `a` dominates block `b`.
+    /// whether block `a` dominates block `b`.
     fn dominates(&self, a: usize, mut b: usize) -> bool {
         loop {
             if a == b {
@@ -267,7 +267,7 @@ impl Ctx<'_> {
         out
     }
 
-    /// The joins reading `v` whose value something reads.
+    /// the joins reading `v` whose value something reads.
     fn joins(&self, v: Value) -> Vec<(usize, usize)> {
         let mut out: Vec<(usize, usize)> = self
             .users
@@ -284,7 +284,7 @@ impl Ctx<'_> {
         out
     }
 
-    /// The loop of header `h`: the blocks that reach one of its back edges without passing it.
+    /// the loop of header `h`: the blocks that reach one of its back edges without passing it.
     fn natural_loop(&self, h: usize) -> Vec<bool> {
         let mut inside = vec![false; self.p.blocks.len()];
         let mut work: Vec<usize> = self.p.blocks[h]
@@ -307,7 +307,7 @@ impl Ctx<'_> {
         inside
     }
 
-    /// Whether `b` holds only in lanes where `a` does.
+    /// whether `b` holds only in lanes where `a` does.
     fn implied(&self, b: Bool, a: Atom, memo: &mut HashMap<Bool, bool>) -> bool {
         if b == Bool::FALSE {
             return true;
@@ -324,7 +324,7 @@ impl Ctx<'_> {
         r
     }
 
-    /// The conditional branch reading `scc`, as (its place, the block it goes to when SCC is
+    /// the conditional branch reading `scc`, as (its place, the block it goes to when SCC is
     /// set, the other one).
     fn branch(&self, scc: Value) -> Option<((usize, usize), usize, usize)> {
         let [u] = self.readers(scc)[..] else {
@@ -343,7 +343,7 @@ impl Ctx<'_> {
         }
     }
 
-    /// One wave OR `t` of `x` over the lanes of `mask`, left by a section of block `sb`: the
+    /// one wave OR `t` of `x` over the lanes of `mask`, left by a section of block `sb`: the
     /// VGPR values its loop keeps alike, or where and why it is not such a loop.
     fn site(&self, sb: usize, t: Value, x: Value, mask: Value) -> Result<Vec<Value>, (usize, Why)> {
         let p = self.p;
@@ -740,7 +740,7 @@ impl Ctx<'_> {
     }
 }
 
-/// The wave ORs of `p` that only steer a loop over each lane's own bits (see the module
+/// the wave ORs of `p` that only steer a loop over each lane's own bits (see the module
 /// notes).
 pub(super) fn find(p: &Program, st: &Structured) -> OwnBits {
     let mut out = OwnBits::default();

@@ -1,13 +1,13 @@
-//! Whole-wave sections (decision 0003): code between `s_or_saveexec -1`
+//! whole-wave sections (decision 0003): code between `s_or_saveexec -1`
 //! (or `s_nand_saveexec 0`) and the restore of the saved mask runs in every lane of the console's
 //! wave, the inactive ones included, which is how the compiler expands
 //! HLSL wave reductions and prefix sums (an identity put into the inactive
 //! lanes with `v_cndmask`, then DPP, `v_permlanex16` and `v_readlane`
-//! steps). A host lane that is elsewhere cannot run that code, so each
+//! steps). a host lane that is elsewhere cannot run that code, so each
 //! section is simulated on the console's lanes with symbolic values, and a
 //! value it leaves is lowered by what it turned out to be: the reduction or
 //! prefix of one operation over the lanes' (masked) inputs, which DXIL's
-//! wave operations compute over the host's active lanes. No instruction
+//! wave operations compute over the host's active lanes. no instruction
 //! sequence is matched; any step the simulation does not model leaves the
 //! values it writes unknown.
 
@@ -16,12 +16,12 @@ use std::collections::HashMap;
 use crate::gfx10::{Dpp, Fields, NULL, Operand};
 use crate::ir::{EXEC, Inst, Program, Reg, Value};
 
-/// An associative operation and its identity.
+/// an associative operation and its identity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Op {
     AddU,
     AddF,
-    /// A sum of 16-bit floats in the low halves (`v_add_f16`), each addition rounded to 16
+    /// a sum of 16-bit floats in the low halves (`v_add_f16`), each addition rounded to 16
     /// bits: not associative, so only the balanced tree over the lanes in their order is
     /// followed (see [`buddies`]), which is how the compiler sums a wave.
     AddH,
@@ -57,7 +57,7 @@ impl Op {
         })
     }
 
-    /// Whether `k` leaves the other operand unchanged.
+    /// whether `k` leaves the other operand unchanged.
     fn identity(self, k: u32) -> bool {
         match self {
             Op::AddU | Op::AddH | Op::Or | Op::Xor | Op::MaxU => k == 0,
@@ -70,15 +70,15 @@ impl Op {
         }
     }
 
-    /// Counting a lane twice changes the result.
+    /// counting a lane twice changes the result.
     fn counts(self) -> bool {
         matches!(self, Op::AddU | Op::AddF | Op::AddH | Op::Xor)
     }
 }
 
-/// Whether the lane sets `a` and `b` are the two halves of one aligned run of lanes: lanes
+/// whether the lane sets `a` and `b` are the two halves of one aligned run of lanes: lanes
 /// 2k and 2k+1, then two such pairs side by side, and so on up to the two halves of the
-/// wave. Sums joined only that way form the balanced tree over the lanes in their order,
+/// wave. sums joined only that way form the balanced tree over the lanes in their order,
 /// whichever of the two a lane adds to the other (the addition is commutative).
 fn buddies(a: u64, b: u64) -> bool {
     let n = a.count_ones();
@@ -95,14 +95,14 @@ fn buddies(a: u64, b: u64) -> bool {
     }
 }
 
-/// A lane's value inside a section.
+/// a lane's value inside a section.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Sym {
     Unknown,
     K(u32),
-    /// The lane's own value of a VGPR value from before the section.
+    /// the lane's own value of a VGPR value from before the section.
     Own(Value),
-    /// A uniform value from before the section.
+    /// a uniform value from before the section.
     Uni(Value),
     /// `op` over `lanes` of `mask ? src : ident` (`op` none: one lane).
     Red {
@@ -112,7 +112,7 @@ pub(crate) enum Sym {
         ident: u32,
         lanes: u64,
     },
-    /// Low (`!high`) or high (`high`) 32 bits of the 64-bit float sum over
+    /// low (`!high`) or high (`high`) 32 bits of the 64-bit float sum over
     /// `lanes` of `mask ? f64(lo, hi) : 0.0`.
     Red64F {
         lo: Value,
@@ -123,29 +123,29 @@ pub(crate) enum Sym {
     },
 }
 
-/// What a value a section leaves holds in every lane.
+/// what a value a section leaves holds in every lane.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Shape {
     K(u32),
     Value(Value),
-    /// The lane's own `mask ? src : ident`.
+    /// the lane's own `mask ? src : ident`.
     Masked(Value, Value, u32),
     /// `op` over every lane.
     Active(Op, Value, Value, u32),
-    /// Low (`!high`) or high (`high`) 32 bits of the 64-bit float sum over every lane.
+    /// low (`!high`) or high (`high`) 32 bits of the 64-bit float sum over every lane.
     ActiveF64(Value, Value, Value, bool),
     /// `op` over the lanes below (`inclusive`: and including) each lane.
     Prefix(Op, Value, Value, u32, bool),
 }
 
-/// The section starting at instruction `start` of a block: its restore
+/// the section starting at instruction `start` of a block: its restore
 /// index and the shapes of the values it writes.
 pub(crate) struct Section {
     pub end: usize,
     pub shapes: HashMap<Value, Shape>,
 }
 
-/// Every whole-wave section of `block`, by start index.
+/// every whole-wave section of `block`, by start index.
 pub(crate) fn sections(p: &Program, block: usize) -> HashMap<usize, Section> {
     let insts = &p.blocks[block].insts;
     let wave: u32 = if p.wave64 { 64 } else { 32 };
@@ -197,7 +197,7 @@ fn saved_code(inst: &Inst) -> u8 {
     }
 }
 
-/// The lane `l` reads with DPP, whether it reads 0 instead, and whether it
+/// the lane `l` reads with DPP, whether it reads 0 instead, and whether it
 /// writes; `None` for patterns not modelled.
 fn dpp_lane(d: Dpp, l: u32) -> Option<(u32, bool, bool)> {
     match d {
@@ -277,12 +277,12 @@ fn simulate(insts: &[Inst], wave: u32, saved: Value) -> HashMap<Value, Shape> {
     let mut exec = all;
     let mut vec: HashMap<Value, Vec<Sym>> = HashMap::new();
     let mut uni: HashMap<Value, Sym> = HashMap::new();
-    // Masks the section derives from the saved EXEC (`s_and` with it).
+    // masks the section derives from the saved EXEC (`s_and` with it).
     let mut masked = vec![saved];
     for inst in insts {
         let name = inst.name();
         if inst.write(Reg::S(EXEC)).is_some() {
-            // Constant lane sets (prefix sums); anything else ends what
+            // constant lane sets (prefix sums); anything else ends what
             // the simulation can follow.
             let lo = name
                 .starts_with("s_mov_b")
@@ -586,7 +586,7 @@ fn simulate(insts: &[Inst], wave: u32, saved: Value) -> HashMap<Value, Shape> {
                     .collect()
             }
             ("v_permlanex16_b32", Some(a)) => {
-                // Lanes of each row read the other row of their half; lane
+                // lanes of each row read the other row of their half; lane
                 // i's pick is nibble i of {src2, src1}.
                 let sel = |k: usize| match v.src.get(k) {
                     Some(&Operand::Const(c)) => crate::resource::inline(c),
@@ -608,7 +608,7 @@ fn simulate(insts: &[Inst], wave: u32, saved: Value) -> HashMap<Value, Shape> {
                 }
             }
             ("v_sub_nc_u32", Some(a)) => {
-                // A prefix sum less the lane's own term: the exclusive one.
+                // a prefix sum less the lane's own term: the exclusive one.
                 let b = src(1).unwrap_or_default();
                 (0..wave as usize)
                     .map(|l| match (a[l], b.get(l).copied()) {
@@ -688,7 +688,7 @@ fn constant(inst: &Inst) -> Option<u64> {
     }
 }
 
-/// The shape of each value, where every lane agrees on one.
+/// the shape of each value, where every lane agrees on one.
 fn shapes(
     vec: HashMap<Value, Vec<Sym>>,
     uni: HashMap<Value, Sym>,
@@ -783,7 +783,7 @@ fn per_lane(lanes: &[Sym], all: u64) -> Option<Shape> {
                 ident,
                 lanes,
             } => (op, src, mask, ident, lanes),
-            // Lane 0 of an exclusive prefix holds the identity.
+            // lane 0 of an exclusive prefix holds the identity.
             Sym::K(_) if l == 0 => continue,
             _ => return None,
         };

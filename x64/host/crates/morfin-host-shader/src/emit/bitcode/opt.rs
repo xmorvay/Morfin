@@ -1,7 +1,7 @@
-//! Clean-up of a finished module before it is written: the lowering emits
+//! clean-up of a finished module before it is written: the lowering emits
 //! one instruction after another as the console code names them, and
-//! nothing stands between it and the driver's compiler. Float algebra and
-//! contraction require fast math. The other transformations are exact.
+//! nothing stands between it and the driver's compiler. float algebra and
+//! contraction require fast math. the other transformations are exact.
 //!
 //! - [`DEAD`]: instructions without an effect whose result nothing reads
 //!   are left out (the lowering computes every dword of every register a
@@ -17,22 +17,22 @@
 //! - [`FACTS`]: in the blocks only one side of a branch leads to, the
 //!   branch's condition is that side's constant, and so is what the
 //!   condition was made of (both terms of an `and` that held, the opposite
-//!   comparison). The lowering branches on a lane's condition and then
+//!   comparison). the lowering branches on a lane's condition and then
 //!   guards each instruction behind the branch with the same condition.
 //! - [`LOADS`]: within a block, a read of the same place as an earlier read
 //!   gives that one's result while no store, atomic, barrier or other call
 //!   with an effect stands between them (another thread's unsynchronised
 //!   store may fall between any two reads or before both: the title's code
-//!   cannot tell which). Adjacent raw dword reads can share one masked load
+//!   cannot tell which). adjacent raw dword reads can share one masked load
 //!   when their byte addresses are provably consecutive.
 //! - [`FIXED`]: a read of a buffer the program cannot change gives the
 //!   result of the same read in a block above it (one every path to it has
 //!   run), as a value without an effect does: in a program that stores to
 //!   no buffer, every buffer read; in any program, the reads of the host's
 //!   own tables (the lists of view slots, the views' shifts and strides).
-//!   The handles and bounds made from a slot so read are then one value
-//!   for [`REUSE`]. Draw-invariant table reads and heap handles can also
-//!   come from a common dominator outside the loop. A program can hold a
+//!   the handles and bounds made from a slot so read are then one value
+//!   for [`REUSE`]. draw-invariant table reads and heap handles can also
+//!   come from a common dominator outside the loop. a program can hold a
 //!   writable view of memory its read-only views lie in (one of the whole
 //!   graphics heap, where its constants are).
 //! - [`INT_RANGE`]: redundant unsigned address clamps and masks are removed
@@ -47,7 +47,7 @@
 //! - [`DOM_LOADS`]: raw SRV loads are reused across dominated blocks while
 //!   every path between them preserves memory.
 //!
-//! Which passes run is `emit::shader_opt()` (`MORFIN_SHADER_OPT`), part of
+//! which passes run is `emit::shader_opt()` (`MORFIN_SHADER_OPT`), part of
 //! the translation and so of the shader cache's key.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -66,39 +66,39 @@ mod amd_branches;
 mod guarded;
 use amd_branches::AmdBranches;
 
-/// Dead-code elimination.
+/// dead-code elimination.
 pub const DEAD: u32 = 1;
-/// Constants folded, identities removed.
+/// constants folded, identities removed.
 pub const FOLD: u32 = 2;
-/// One instruction for one value.
+/// one instruction for one value.
 pub const REUSE: u32 = 4;
-/// What a branch taken says about its condition.
+/// what a branch taken says about its condition.
 pub const FACTS: u32 = 8;
-/// Reuse and coalesce reads within a block, while nothing is stored.
+/// reuse and coalesce reads within a block, while nothing is stored.
 pub const LOADS: u32 = 16;
-/// Reuse immutable reads and place draw-invariant descriptor computations.
+/// reuse immutable reads and place draw-invariant descriptor computations.
 pub const FIXED: u32 = 64;
-/// Not a pass over the module: the lowering of a first-lane read in a
+/// not a pass over the module: the lowering of a first-lane read in a
 /// wave64 program run as two host waves skips the exchange that asks which
 /// half has a lane where every lane is in EXEC (`lower.rs`,
 /// `v_readfirstlane_b32`).
 pub const FIRST: u32 = 32;
-/// Unsigned address bounds and integer cast chains.
+/// unsigned address bounds and integer cast chains.
 pub const INT_RANGE: u32 = 128;
-/// Native bitfield, float classification, register join, lane and quad idioms.
+/// native bitfield, float classification, register join, lane and quad idioms.
 pub const IDIOMS: u32 = 1024;
-/// Eliminate redundant per-lane register selects by tracing guarded uses.
+/// eliminate redundant per-lane register selects by tracing guarded uses.
 pub const GUARDS: u32 = 2048;
-/// Coalesce contiguous raw SRV loads within a block/memory region and
+/// coalesce contiguous raw SRV loads within a block/memory region and
 /// rewrite cooperative interval scans.
 pub const WIDE: u32 = 4096;
-/// Reuse raw SRV loads across blocks dominated by the original load, while
+/// reuse raw SRV loads across blocks dominated by the original load, while
 /// every path preserves its memory.
 pub const DOM_LOADS: u32 = 8192;
-/// The passes over the module.
+/// the passes over the module.
 pub const MODULE: u32 =
     DEAD | FOLD | REUSE | FACTS | LOADS | FIXED | INT_RANGE | IDIOMS | GUARDS | WIDE | DOM_LOADS;
-/// Every pass.
+/// every pass.
 pub const ALL: u32 = MODULE | FIRST;
 
 /// `MORFIN_ABI_WIDE_LOADS` (default on; `0`, `off` or `false` turns it off):
@@ -138,7 +138,7 @@ pub(crate) fn wave32_intrinsics() -> bool {
 }
 
 /// `MORFIN_GFX_REG_OPT` (default on; `0`, `off` or `false` turns it off):
-/// pixel shader register pressure relief. Interpolators are sunk to first use
+/// pixel shader register pressure relief. interpolators are sunk to first use
 /// ([`Module::sink_stage_inputs`]); bound resource handles do not count as
 /// live registers when selecting an optimization profile; and a pixel program
 /// whose pressure chooses `Balanced` automatically rematerializes cheap ops.
@@ -155,26 +155,26 @@ pub(crate) fn wave_uniform_opt() -> bool {
     *ON.get_or_init(|| crate::emit::lower::env_switch_on("MORFIN_WAVE_UNIFORM_OPT"))
 }
 
-/// What [`Module::wave_uniformity`] proved: the values that are one value
+/// what [`Module::wave_uniformity`] proved: the values that are one value
 /// in every lane of a host wave that computes them together, and where
 /// that still holds of the lanes that read them.
 pub(super) struct WaveUniform {
-    /// By instruction: one value in every lane that runs the instruction
+    /// by instruction: one value in every lane that runs the instruction
     /// at the same time.
     pub(super) uni: Vec<bool>,
-    /// By instruction: its block (`usize::MAX`: in none).
+    /// by instruction: its block (`usize::MAX`: in none).
     pub(super) block_of: Vec<usize>,
-    /// By block: the loops (indices of `apart`) it is in.
+    /// by block: the loops (indices of `apart`) it is in.
     pub(super) loops_of: Vec<Vec<u32>>,
-    /// By loop: its blocks.
+    /// by loop: its blocks.
     pub(super) loops: Vec<Vec<bool>>,
-    /// By loop: its lanes may go round it or leave it apart (a branch in
+    /// by loop: its lanes may go round it or leave it apart (a branch in
     /// it is on a condition the lanes do not share).
     pub(super) apart: Vec<bool>,
 }
 
 impl WaveUniform {
-    /// Whether a value made in block `made` is, in block `read`, the value
+    /// whether a value made in block `made` is, in block `read`, the value
     /// each lane there made at the same time: not when `made` is in a loop
     /// that `read` is outside of and that the lanes may go round apart.
     pub(super) fn together(&self, made: usize, read: usize) -> bool {
@@ -186,7 +186,7 @@ impl WaveUniform {
                 .any(|&l| self.apart[l as usize] && !self.loops[l as usize][read])
     }
 
-    /// Whether `v` is one value in every lane of a wave that reads it in
+    /// whether `v` is one value in every lane of a wave that reads it in
     /// block `read`.
     pub(super) fn at(&self, v: V, read: usize) -> bool {
         match v {
@@ -237,31 +237,31 @@ struct OptConfig {
     wide_shifted_loads: bool,
 }
 
-/// What the instructions a module writes use, of the features a shader
+/// what the instructions a module writes use, of the features a shader
 /// declares by flag (the validator's "flags must match usage").
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Usage {
-    /// A wave or quad operation.
+    /// a wave or quad operation.
     pub wave_ops: bool,
-    /// A rasterizer ordered view.
+    /// a rasterizer ordered view.
     pub rovs: bool,
-    /// A 64-bit integer, as a result or an operand.
+    /// a 64-bit integer, as a result or an operand.
     pub int64: bool,
-    /// A typed load of several components from a UAV.
+    /// a typed load of several components from a UAV.
     pub typed_uav_loads: bool,
-    /// A handle from the view heap.
+    /// a handle from the view heap.
     pub heap_views: bool,
-    /// A handle from the sampler heap.
+    /// a handle from the sampler heap.
     pub heap_samplers: bool,
-    /// A 64-bit atomic.
+    /// a 64-bit atomic.
     pub atomic64: bool,
-    /// A `dx.op.discard` call.
+    /// a `dx.op.discard` call.
     pub discard: bool,
-    /// A UAV store, atomic, or counter update.
+    /// a UAV store, atomic, or counter update.
     pub uav_writes: bool,
 }
 
-/// What makes two instructions without an effect the same value.
+/// what makes two instructions without an effect the same value.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum Key {
     BufferRead(usize, u32, Vec<V>),
@@ -277,18 +277,18 @@ enum Key {
 
 const EMPTY_SLOT: u32 = u32::MAX;
 
-/// Result of looking up (and inserting on miss) an instruction in [`InstSet`].
+/// result of looking up (and inserting on miss) an instruction in [`InstSet`].
 #[derive(Debug)]
 enum Lookup {
-    /// Identical earlier instruction already present in the set.
+    /// identical earlier instruction already present in the set.
     Hit(V),
-    /// Newly inserted with this hash (pass `(hash, inst_idx)` to [`InstSet::remove`]).
+    /// newly inserted with this hash (pass `(hash, inst_idx)` to [`InstSet::remove`]).
     Inserted(u64),
-    /// Instruction kind is not value-numbered (Phi, Store, AtomicRmw, CmpXchg).
+    /// instruction kind is not value-numbered (Phi, Store, AtomicRmw, CmpXchg).
     Unkeyable,
 }
 
-/// Read-only view of a [`Module`]'s tables needed for zero-allocation value-numbering
+/// read-only view of a [`Module`]'s tables needed for zero-allocation value-numbering
 /// hashing and equality in [`InstSet`], matching [`Module::key_of`].
 struct KeyCtx<'a> {
     insts: &'a [Inst],
@@ -330,7 +330,7 @@ impl KeyCtx<'_> {
     }
 }
 
-/// Open-addressed hash set of instruction indices (`u32`) keyed by structural
+/// open-addressed hash set of instruction indices (`u32`) keyed by structural
 /// value-numbering equality over `insts` and `types`, with backward-shift
 /// deletion (zero tombstones, zero `Key`/`Vec<V>` heap allocations).
 #[derive(Default)]
@@ -555,7 +555,7 @@ impl InstSet {
     }
 }
 
-/// Precomputed per-function flags for [`Module::merge`]'s [`FIXED`] pass so
+/// precomputed per-function flags for [`Module::merge`]'s [`FIXED`] pass so
 /// instruction loops compare integer IDs instead of matching `dx.op.` strings.
 struct FixedFuncs {
     buf_load: Vec<bool>,
@@ -563,7 +563,7 @@ struct FixedFuncs {
     binding: Option<u32>,
 }
 
-/// Precomputed per-function category for [`Module::usage`].
+/// precomputed per-function category for [`Module::usage`].
 #[derive(Clone, Copy)]
 enum UsageCall {
     Other,
@@ -576,12 +576,12 @@ enum UsageCall {
     TypedLoad,
 }
 
-/// The blocks reached from the entry, each after the blocks that dominate
+/// the blocks reached from the entry, each after the blocks that dominate
 /// it, and each block's children in the dominator tree.
 struct Tree {
     order: Vec<usize>,
     children: Vec<Vec<usize>>,
-    /// Per block: the reached blocks that branch to it, once per edge.
+    /// per block: the reached blocks that branch to it, once per edge.
     preds: Vec<Vec<usize>>,
     idom: Vec<usize>,
     depth: Vec<usize>,
@@ -599,8 +599,8 @@ impl Tree {
         a
     }
 
-    /// The block dominating a natural loop from outside, for each member
-    /// of that loop. If loops nest, use the outermost one.
+    /// the block dominating a natural loop from outside, for each member
+    /// of that loop. if loops nest, use the outermost one.
     fn loop_preheaders(&self) -> Vec<Option<usize>> {
         let mut headers = vec![None::<usize>; self.preds.len()];
         let mut seen = vec![usize::MAX; self.preds.len()];
@@ -645,7 +645,7 @@ struct RawRead {
     width: u32,
 }
 
-/// A value number for a draw-invariant expression.
+/// a value number for a draw-invariant expression.
 struct DescriptorValue {
     inst: u32,
     common: usize,
@@ -653,7 +653,7 @@ struct DescriptorValue {
     across_blocks: bool,
 }
 
-/// The comparison that holds exactly when `p` does not (floats 0-15,
+/// the comparison that holds exactly when `p` does not (floats 0-15,
 /// integers 32-41).
 fn opposite(p: u8) -> u8 {
     match p {
@@ -673,7 +673,7 @@ fn opposite(p: u8) -> u8 {
 
 type FxHashSet<K> = std::collections::HashSet<K, std::hash::BuildHasherDefault<FxHasher>>;
 
-/// What holds in the block being walked: values that are a known bit there
+/// what holds in the block being walked: values that are a known bit there
 /// (direct-indexed by instruction ID: `0 = unknown, 1 = false, 2 = true`), and
 /// comparisons (by their operands) with a known outcome, backed by flat undo
 /// stacks to avoid per-block heap allocations during the dominator-tree walk.
@@ -799,7 +799,7 @@ fn signed(bits: u32, x: u64) -> i64 {
     }
 }
 
-/// Both operands have the same integer width and the predicate is EQ through SLE.
+/// both operands have the same integer width and the predicate is EQ through SLE.
 fn integer_compare(p: u8, x: u64, y: u64, bits: u32) -> bool {
     match p {
         pred::EQ => x == y,
@@ -816,7 +816,7 @@ fn integer_compare(p: u8, x: u64, y: u64, bits: u32) -> bool {
     }
 }
 
-/// What `v` stands for after the replacements so far.
+/// what `v` stands for after the replacements so far.
 fn resolve(repl: &[Option<V>], mut v: V) -> V {
     while let V::Inst(i) = v {
         match repl[i as usize] {
@@ -827,7 +827,7 @@ fn resolve(repl: &[Option<V>], mut v: V) -> V {
     v
 }
 
-/// Replaces every value `op` reads by `f` of it.
+/// replaces every value `op` reads by `f` of it.
 pub(super) fn map_operands(op: &mut Op, mut f: impl FnMut(V) -> V) {
     match op {
         Op::Bin(_, a, b) | Op::Cmp(_, a, b) | Op::Store(a, b) | Op::AtomicRmw(_, a, b) => {
@@ -849,20 +849,20 @@ pub(super) fn map_operands(op: &mut Op, mut f: impl FnMut(V) -> V) {
     }
 }
 
-/// What a call does besides returning its result.
+/// what a call does besides returning its result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Effect {
-    /// Nothing, and the result depends on the arguments alone for the whole
+    /// nothing, and the result depends on the arguments alone for the whole
     /// run of the shader (arithmetic, handles, inputs, constant buffers,
     /// resource sizes).
     Pure,
-    /// Nothing, but the result depends on memory a store may change
+    /// nothing, but the result depends on memory a store may change
     /// (buffer and texture reads).
     Reads,
-    /// Nothing, but the result depends on which lanes run the instruction
+    /// nothing, but the result depends on which lanes run the instruction
     /// (wave and quad operations).
     Lanes,
-    /// Stores, atomics, barriers, outputs, discards: always kept.
+    /// stores, atomics, barriers, outputs, discards: always kept.
     Writes,
 }
 
@@ -870,7 +870,7 @@ pub(super) fn effect(f: &Func) -> Effect {
     let name = f.name.strip_prefix("dx.op.").unwrap_or(&f.name);
     match f.attr {
         Some(Attr::ReadNone) => Effect::Pure,
-        // A shader cannot write a constant buffer or resize a resource.
+        // a shader cannot write a constant buffer or resize a resource.
         Some(Attr::ReadOnly)
             if name.starts_with("cbufferLoadLegacy") || name.starts_with("getDimensions") =>
         {
@@ -878,7 +878,7 @@ pub(super) fn effect(f: &Func) -> Effect {
         }
         Some(Attr::ReadOnly) if name.starts_with("wave") => Effect::Lanes,
         Some(Attr::ReadOnly) => Effect::Reads,
-        // Declared with the attribute of calls that have effects, and have
+        // declared with the attribute of calls that have effects, and have
         // none: they read the other lanes' values.
         _ if name.starts_with("wave") || name.starts_with("quad") => Effect::Lanes,
         _ => Effect::Writes,
@@ -944,7 +944,7 @@ impl AdaObservation {
 }
 
 impl Module {
-    /// Computes natural loop depth for every block in `self.blocks`.
+    /// computes natural loop depth for every block in `self.blocks`.
     fn loop_depths(&self, tree: &Tree) -> Vec<u32> {
         let nb = self.blocks.len();
         let mut depth = vec![0u32; nb];
@@ -985,26 +985,26 @@ impl Module {
         depth
     }
 
-    /// Whether `MORFIN_WAVE_UNIFORM_OPT` is on for this module, and whether
+    /// whether `MORFIN_WAVE_UNIFORM_OPT` is on for this module, and whether
     /// its host is NVIDIA's.
     pub(super) fn wave_uniform_mode(&self) -> (bool, bool) {
         self.wave_uniform
             .unwrap_or_else(|| (wave_uniform_opt(), crate::emit::lower::host_nvidia()))
     }
 
-    /// Whether the passes of `MORFIN_ABI_WIDE_LOADS` run on this module.
+    /// whether the passes of `MORFIN_ABI_WIDE_LOADS` run on this module.
     fn abi_wide(&self) -> bool {
         self.abi_wide.unwrap_or_else(abi_wide_loads)
     }
 
-    /// Whether the passes of `MORFIN_GFX_REG_OPT` run on this module: a pixel
+    /// whether the passes of `MORFIN_GFX_REG_OPT` run on this module: a pixel
     /// program's, with the switch on.
     fn gfx_reg(&self) -> bool {
         self.pixel_stage && self.gfx_reg.unwrap_or_else(gfx_reg_opt)
     }
 
-    /// A handle of a bound resource: `createHandleFromBinding`, or its
-    /// annotation. It names a register of the root signature and holds no
+    /// a handle of a bound resource: `createHandleFromBinding`, or its
+    /// annotation. it names a register of the root signature and holds no
     /// register of the thread.
     fn is_bound_handle(&self, id: u32) -> bool {
         let Op::Call(f, args) = &self.insts[id as usize].op else {
@@ -1019,7 +1019,7 @@ impl Module {
         }
     }
 
-    /// Whether write `i` can change what a buffer view reads.
+    /// whether write `i` can change what a buffer view reads.
     fn may_change_buffers(&self, i: u32) -> bool {
         match &self.insts[i as usize].op {
             Op::Store(..) => false,
@@ -1090,7 +1090,7 @@ impl Module {
         }
     }
 
-    /// Ops that are zero-cost source modifiers, free address offsets, or 1-cycle
+    /// ops that are zero-cost source modifiers, free address offsets, or 1-cycle
     /// ALU/casts: safe to sink/rematerialize into high-pressure loops when their
     /// base operand is already live there.
     fn is_remat_zero_or_one_cycle(&self, effects: &[Effect], id: u32) -> bool {
@@ -1161,7 +1161,7 @@ impl Module {
         }
     }
 
-    /// Computes exact cross-block `live_in`, `live_out`, per-block `peak_in_blk`,
+    /// computes exact cross-block `live_in`, `live_out`, per-block `peak_in_blk`,
     /// and overall peak live scalar/handle count.
     fn compute_liveness_info(
         &self,
@@ -1391,10 +1391,10 @@ impl Module {
         (cross_idx, words, live_in, live_out, peak_in_blk, peak)
     }
 
-    /// Register-lifetime compression:
-    /// 1. Cross-block sinking of pure ops to the LCA of their uses.
-    /// 2. Selective rematerialization of cheap ops across high-pressure blocks.
-    /// 3. Intra-block sink-to-first-use across large blocks.
+    /// register-lifetime compression:
+    /// 1. cross-block sinking of pure ops to the LCA of their uses.
+    /// 2. selective rematerialization of cheap ops across high-pressure blocks.
+    /// 3. intra-block sink-to-first-use across large blocks.
     fn sink_and_rematerialize(&mut self, mode: SinkRematMode) {
         if mode == SinkRematMode::None || self.blocks.is_empty() {
             return;
@@ -1409,7 +1409,7 @@ impl Module {
         let loop_depth = self.loop_depths(&tree);
         let effects = self.effects();
 
-        // Phase 1: Cross-block zero-cost code sinking (up to 4 passes for chains).
+        // phase 1: Cross-block zero-cost code sinking (up to 4 passes for chains).
         for _ in 0..4 {
             let (cross_idx, words, live_in, _, peak_in_blk, _) = self.compute_liveness_info(&tree);
             let nb = self.blocks.len();
@@ -1513,7 +1513,7 @@ impl Module {
             }
         }
 
-        // Phase 2: Selective rematerialization of cheap ops across high-pressure blocks.
+        // phase 2: Selective rematerialization of cheap ops across high-pressure blocks.
         for _ in 0..2 {
             let (cross_idx, words, live_in, _, peak_in_blk, cur_peak) =
                 self.compute_liveness_info(&tree);
@@ -1652,7 +1652,7 @@ impl Module {
             }
         }
 
-        // Phase 3: Zero-cost intra-block sink-to-first-use across large blocks.
+        // phase 3: Zero-cost intra-block sink-to-first-use across large blocks.
         if mode != SinkRematMode::CrossBlockRematAndIntraBlock {
             return;
         }
@@ -1749,7 +1749,7 @@ impl Module {
         }
     }
 
-    /// Estimates exact CFG peak simultaneously live scalar/handle SSA values.
+    /// estimates exact CFG peak simultaneously live scalar/handle SSA values.
     fn peak_live_scalars(&self) -> usize {
         if self.blocks.is_empty() {
             return 0;
@@ -1758,7 +1758,7 @@ impl Module {
         self.compute_liveness_info(&tree).5
     }
 
-    /// Counts distinct descriptor-invariant `createHandleFromHeap` expressions
+    /// counts distinct descriptor-invariant `createHandleFromHeap` expressions
     /// that `place_descriptors()` would hoist into dominators/preheaders.
     fn count_invariant_heap_handles(&self) -> usize {
         if self.blocks.is_empty() {
@@ -1816,7 +1816,7 @@ impl Module {
         }
     }
 
-    /// True when `i` is a `dx.op.cbufferLoadLegacy.*` with a compile-time constant row index.
+    /// true when `i` is a `dx.op.cbufferLoadLegacy.*` with a compile-time constant row index.
     fn is_const_cbuf_load(&self, i: u32) -> bool {
         let Op::Call(f, args) = &self.insts[i as usize].op else {
             return false;
@@ -1892,7 +1892,7 @@ impl Module {
         self.opt_config_of(resolved)
     }
 
-    /// What profile `resolved` runs (`Auto`: as `Standard`).
+    /// what profile `resolved` runs (`Auto`: as `Standard`).
     fn opt_config_of(&self, resolved: crate::emit::by_hash::OptProfile) -> OptConfig {
         use crate::emit::by_hash::OptProfile;
         match resolved {
@@ -2079,7 +2079,7 @@ impl Module {
         }
     }
 
-    /// Runs the clean-up passes named in `passes` ([`ALL`]: every one).
+    /// runs the clean-up passes named in `passes` ([`ALL`]: every one).
     pub(crate) fn optimise(&mut self, passes: u32) {
         let profile = crate::emit::by_hash::current_opt_profile();
         let branches = AmdBranches::for_shader(
@@ -2116,7 +2116,7 @@ impl Module {
         let cfg = self.opt_config_for(passes, profile);
         let mut ped_search = branches == AmdBranches::Skinning && passes & FACTS != 0;
         if passes & (MODULE & !DEAD & !WIDE) != 0 {
-            // Values merged in one round can make two joins the same in
+            // values merged in one round can make two joins the same in
             // the next (a loop's registers that only go round), and a
             // branch that goes one way leaves blocks with one way in.
             for _ in 0..6 {
@@ -2248,7 +2248,7 @@ impl Module {
             }
         }
         if passes & (FOLD | DEAD) == (FOLD | DEAD) {
-            // Run after our explicit DXIL FMad pass. Driver contraction
+            // run after our explicit DXIL FMad pass. driver contraction
             // under fast-math flags is still up to the driver.
             self.fold_scaled_integer_guards();
             self.merge_linear_blocks();
@@ -2274,7 +2274,7 @@ impl Module {
             if passes & (INT_RANGE | REUSE) == (INT_RANGE | REUSE) {
                 self.share_view_shift_bounds();
             }
-            // Retyping and widening can expose matches after the first walk.
+            // retyping and widening can expose matches after the first walk.
             self.merge(passes & (REUSE | FIXED), cfg);
         }
         if passes & (LOADS | DEAD) == (LOADS | DEAD) {
@@ -2308,7 +2308,7 @@ impl Module {
                     self.relieve_pressure(remat, schedule);
                 }
             }
-            // Last, so that no pass after it finds a value moved from
+            // last, so that no pass after it finds a value moved from
             // where it merged or folded it.
             if passes & REUSE != 0 && self.gfx_reg() {
                 self.sink_stage_inputs();
@@ -2318,15 +2318,15 @@ impl Module {
                 }
             }
         } else if passes & (FOLD | INT_RANGE | FIXED | LOADS | IDIOMS | WIDE | DOM_LOADS) != 0 {
-            // Folding can remove the last call to an intrinsic. Its unused
+            // folding can remove the last call to an intrinsic. its unused
             // declaration is invalid even when instruction DCE is disabled.
             self.drop_unused_functions();
         }
     }
 
     fn finish_control_flow(&mut self, passes: u32, branches: AmdBranches) {
-        // Diamond fusion and late merges can expose a fresh negation.
-        // Normalize before dead code removal so it can discard the xor.
+        // diamond fusion and late merges can expose a fresh negation.
+        // normalize before dead code removal so it can discard the xor.
         if branches == AmdBranches::Plain && passes & FOLD != 0 {
             self.branch_on_plain_conditions();
         }
@@ -2389,7 +2389,7 @@ impl Module {
     }
 
     /// #2512: a discard is idempotent for the exact same SSA predicate
-    /// in one block. Keep its first position relative to every side effect.
+    /// in one block. keep its first position relative to every side effect.
     fn dedup_discards(&mut self) {
         if !self.pixel_stage {
             return;
@@ -2419,7 +2419,7 @@ impl Module {
         }
     }
 
-    /// Drops redundant back-to-back `dx.op.barrier` calls within a block when no
+    /// drops redundant back-to-back `dx.op.barrier` calls within a block when no
     /// memory read or write stands between them and one barrier's fence flags cover the other.
     fn dedup_barriers(&mut self) {
         let effects = self.effects();
@@ -2476,7 +2476,7 @@ impl Module {
         }
     }
 
-    /// Strips `UAVFenceGlobal` (`2`) / `UAVFenceThreadGroup` (`4`) from `dx.op.barrier`
+    /// strips `UAVFenceGlobal` (`2`) / `UAVFenceThreadGroup` (`4`) from `dx.op.barrier`
     /// calls that no global UAV write/atomic can reach along any CFG path.
     fn narrow_barrier_modes(&mut self) {
         let nb = self.blocks.len();
@@ -2550,7 +2550,7 @@ impl Module {
         }
     }
 
-    /// Per function: what a call of it does.
+    /// per function: what a call of it does.
     pub(super) fn effects(&self) -> Vec<Effect> {
         self.funcs.iter().map(effect).collect()
     }
@@ -2636,8 +2636,8 @@ impl Module {
         None
     }
 
-    /// Operations whose output depends only on the operands of this lane.
-    /// Memory, handles and operations that observe other lanes end the walk.
+    /// operations whose output depends only on the operands of this lane.
+    /// memory, handles and operations that observe other lanes end the walk.
     fn propagates_demand(&self, op: &Op) -> bool {
         match op {
             Op::Bin(..) | Op::Cast(..) | Op::Cmp(..) | Op::Extract(..) => true,
@@ -2799,7 +2799,7 @@ impl Module {
         }
     }
 
-    /// Trace use conditions back from register selects, including through nested
+    /// trace use conditions back from register selects, including through nested
     /// selects, shared ALU expressions, and acyclic `Op::Phi` joins whenever
     /// every use needs the same or implied lanes.
     fn remove_guarded_selects(&mut self) -> bool {
@@ -2973,7 +2973,7 @@ impl Module {
         changed
     }
 
-    /// The blocks reached from the entry.
+    /// the blocks reached from the entry.
     pub(super) fn reached(&self) -> Vec<bool> {
         let mut seen = vec![false; self.blocks.len()];
         if self.blocks.is_empty() {
@@ -2995,7 +2995,7 @@ impl Module {
     fn dominator_tree(&self) -> Tree {
         let n = self.blocks.len();
         let succs = |b: usize| successors(self.blocks[b].term);
-        // Reverse postorder, as `write` lays the blocks out.
+        // reverse postorder, as `write` lays the blocks out.
         let mut seen = vec![false; n];
         let mut post = Vec::new();
         let mut stack = vec![(0usize, 0usize)];
@@ -3027,7 +3027,7 @@ impl Module {
                 preds[s].push(b);
             }
         }
-        // Immediate dominators (Cooper, Harvey and Kennedy's iteration).
+        // immediate dominators (Cooper, Harvey and Kennedy's iteration).
         let mut idom = vec![usize::MAX; n];
         idom[0] = 0;
         let mut changed = true;
@@ -3089,7 +3089,7 @@ impl Module {
         }
     }
 
-    /// Notes that `v` (an i1) is `holds` in the block being walked, and what
+    /// notes that `v` (an i1) is `holds` in the block being walked, and what
     /// follows from it for the values `v` was made of.
     fn learn(&self, v: V, holds: bool, facts: &mut Facts, depth: u32) {
         let V::Inst(i) = v else { return };
@@ -3102,7 +3102,7 @@ impl Module {
             return;
         }
         match self.insts[i as usize].op {
-            // Both terms of an `and` that holds hold; neither of an `or`
+            // both terms of an `and` that holds hold; neither of an `or`
             // that does not.
             Op::Bin(Bin::And, a, b) if holds => {
                 self.learn(a, true, facts, depth - 1);
@@ -3149,7 +3149,7 @@ impl Module {
                     facts.record_or_pair(c, nf);
                 }
             }
-            // The opposite comparison of the same operands.
+            // the opposite comparison of the same operands.
             Op::Cmp(p, a, b) => {
                 let key = (opposite(p), a, b);
                 if let std::collections::hash_map::Entry::Vacant(e) = facts.compares.entry(key) {
@@ -3161,7 +3161,7 @@ impl Module {
         }
     }
 
-    /// Simplifies boolean/select expressions implied by dominated [`Facts`].
+    /// simplifies boolean/select expressions implied by dominated [`Facts`].
     fn fold_with_facts(&self, facts: &Facts, i: u32, yes: V) -> Option<V> {
         if facts.or_pairs.is_empty() {
             return None;
@@ -3192,7 +3192,7 @@ impl Module {
         }
     }
 
-    /// An integer constant's width and value (the bits of that width).
+    /// an integer constant's width and value (the bits of that width).
     pub(crate) fn int_k(&self, v: V) -> Option<(u32, u64)> {
         let V::Const(i) = v else { return None };
         let (ty, Const::Int(x)) = &self.consts[i as usize] else {
@@ -3202,7 +3202,7 @@ impl Module {
         Some((bits, *x as u64 & mask(bits)))
     }
 
-    /// For a float that is a number and not an infinity whatever the program
+    /// for a float that is a number and not an infinity whatever the program
     /// reads: a power of two its magnitude does not pass.
     pub(crate) fn bounded(&self, v: V, depth: u32) -> Option<f32> {
         if let Some(k) = self.float_k(v) {
@@ -3242,7 +3242,7 @@ impl Module {
                 let (_, code) = self.int_k(*args.first()?)?;
                 let ng = nextgen_codegen();
                 match (code, &args[1..]) {
-                    // Saturated, a fraction, a cosine or sine (of a number).
+                    // saturated, a fraction, a cosine or sine (of a number).
                     (7, [_]) => Some(0.0),
                     (6, [x]) => of(*x),
                     (22 | 12 | 13, [x]) => of(*x).map(|_| 0.0),
@@ -3506,7 +3506,7 @@ impl Module {
         self.funcs[*f as usize].name == "dx.op.waveReadLaneFirst.i32"
     }
 
-    /// The constant `x` of the integer type `ty`, kept sign-extended as
+    /// the constant `x` of the integer type `ty`, kept sign-extended as
     /// [`Module::i32`] and [`Module::bool`] keep theirs.
     fn k(&mut self, ty: Ty, bits: u32, x: u64) -> V {
         self.int_const(ty, signed(bits, x & mask(bits)))
@@ -3553,7 +3553,7 @@ impl Module {
             .then_some((a, b))
     }
 
-    /// The unsigned input and limit of a DXIL UMin with at least one constant operand.
+    /// the unsigned input and limit of a DXIL UMin with at least one constant operand.
     fn umin_limit(&self, op: &Op) -> Option<(V, u64)> {
         let (a, b) = self.binary_i32_operands(op, 40)?;
         self.int_k(b)
@@ -3581,7 +3581,7 @@ impl Module {
         self.unary_arg(v, "dx.op.legacyF32ToF16", 130)
     }
 
-    /// The widening conversion consumes only the low half of its operand.
+    /// the widening conversion consumes only the low half of its operand.
     fn widened_half_source(&self, bits: V) -> Option<V> {
         let bits = self.and_mask(bits, 0xffff).unwrap_or(bits);
         if let Some(&Op::Bin(Bin::LShr, packed, shift)) = self.op_of(bits)
@@ -3621,7 +3621,7 @@ impl Module {
         (self.int_k(one) == Some((32, 1)) && base == one).then_some(n)
     }
 
-    /// The comparison of an unsigned value against 32, with the true side
+    /// the comparison of an unsigned value against 32, with the true side
     /// taken at 32 and above.
     fn at_least_32(&self, test: V) -> Option<V> {
         match *self.op_of(test)? {
@@ -3651,7 +3651,7 @@ impl Module {
         if self.and_mask(n, 31) == Some(x) || (n == x && self.unsigned_max(x, 32, 6) <= 31) {
             return Some(x);
         }
-        // Reuse may have narrowed (x & 63) & 31 to x & 31.
+        // reuse may have narrowed (x & 63) & 31 to x & 31.
         let base = self.and_mask(x, 63)?;
         (self.and_mask(n, 31) == Some(base)).then_some(x)
     }
@@ -3705,8 +3705,8 @@ impl Module {
         None
     }
 
-    /// Recognise the two-instruction forms of a narrow bitfield extract.
-    /// Keep the operation in the same block and preserve its i32 result.
+    /// recognise the two-instruction forms of a narrow bitfield extract.
+    /// keep the operation in the same block and preserve its i32 result.
     fn bitfield_extract(&mut self, i: u32) -> Option<(u32, u32, V, V)> {
         if self.int_bits(self.insts[i as usize].ty) != Some(32) {
             return None;
@@ -3729,7 +3729,7 @@ impl Module {
                 let &Op::Bin(Bin::LShr, value, offset) = self.op_of(x)? else {
                     return None;
                 };
-                // Unlike a plain shift, Ubfe takes its offset modulo 32.
+                // unlike a plain shift, Ubfe takes its offset modulo 32.
                 (self.unsigned_max(offset, 32, 6) <= 31).then_some((52, width, offset, value))
             }
             Op::Bin(right @ (Bin::LShr | Bin::AShr), x, r) => {
@@ -4310,7 +4310,7 @@ impl Module {
                         }
                     });
                     // DXIL coarse derivatives may choose either row or column.
-                    // Compute the fine difference, then take it from the named pair.
+                    // compute the fine difference, then take it from the named pair.
                     let ty = self.func_ty(float, vec![i32t, float]);
                     let f = self.function("dx.op.unary.f32", ty, Some(Attr::ReadNone), false);
                     let code = self.i32(opcode);
@@ -4339,7 +4339,7 @@ impl Module {
     }
 
     /// VGPRs carry float bits through chains of selects and phis, including
-    /// back edges. Retype a connected set of joins together when all of its
+    /// back edges. retype a connected set of joins together when all of its
     /// inputs are float bits and its only external uses cast back to float.
     fn retype_float_joins(&mut self) {
         let (float, i32t) = (self.float(), self.int(32));
@@ -4466,7 +4466,7 @@ impl Module {
         self.rewrite_values(&repl);
     }
 
-    /// A conservative bound for integer address expressions. Stop at unknown
+    /// a conservative bound for integer address expressions. stop at unknown
     /// producers and at arithmetic that could wrap at the operand's width.
     fn unsigned_max(&self, v: V, bits: u32, depth: u32) -> u64 {
         if let Some((_, k)) = self.int_k(v) {
@@ -4486,7 +4486,7 @@ impl Module {
                 if a == 0 { 0 } else { a.min(bound(b)) }
             }
             Op::Bin(Bin::Or | Bin::Xor, a, b) => {
-                // The numeric maximum is not itself a mask of possible bits.
+                // the numeric maximum is not itself a mask of possible bits.
                 let possible = |x| {
                     constant(x).unwrap_or_else(|| {
                         u64::MAX.checked_shr(bound(x).leading_zeros()).unwrap_or(0)
@@ -4527,7 +4527,7 @@ impl Module {
                 }
             }
             Op::Phi(ref incoming) if !incoming.is_empty() => {
-                // A cycle reaches the depth limit and contributes the full
+                // a cycle reaches the depth limit and contributes the full
                 // range, unless a mask or clamp on the back edge bounds it.
                 let mut max = 0;
                 for &(x, _) in incoming {
@@ -4635,9 +4635,9 @@ impl Module {
         }
     }
 
-    /// Splits a 32-bit byte address `v` into `(base, const_offset)` where
+    /// splits a 32-bit byte address `v` into `(base, const_offset)` where
     /// `v == base.wrapping_add(const_offset)` (or `base | const_offset` with
-    /// disjoint low bits). Used to check whether a chunk stays inside one
+    /// disjoint low bits). used to check whether a chunk stays inside one
     /// aligned block without wrapping 2^32.
     fn aligned_const_offset(&self, v: V) -> Option<(V, u32)> {
         let &Op::Bin(op, a, b) = self.op_of(v)? else {
@@ -4662,12 +4662,12 @@ impl Module {
         Some((base, k))
     }
 
-    /// Returns true iff reading `n` consecutive dwords (`n` in 1..=4) starting
+    /// returns true iff reading `n` consecutive dwords (`n` in 1..=4) starting
     /// at 32-bit byte offset `chunk_addr` cannot wrap around 2^32 between lanes
     /// `0..n` (so a single `rawBufferLoad` with `mask = (1 << n) - 1` matches
     /// per-lane 32-bit wrapping scalar loads bit-for-bit).
     ///
-    /// Safe to call during lowering as well as after optimization: empty loop
+    /// safe to call during lowering as well as after optimization: empty loop
     /// PHIs conservatively return `u32::MAX` / `false`.
     pub(crate) fn raw_chunk_cannot_wrap(&self, chunk_addr: V, n: u32) -> bool {
         if n <= 1 {
@@ -4709,11 +4709,11 @@ impl Module {
         uses
     }
 
-    /// Share the remaining address range across reads of the same shifted view.
-    /// For shift <= L <= INT_MAX, min(max(off, off + shift), L) is exactly
-    /// min(off, L - shift) + shift. If off <= L the sum cannot wrap, and
+    /// share the remaining address range across reads of the same shifted view.
+    /// for shift <= L <= INT_MAX, min(max(off, off + shift), L) is exactly
+    /// min(off, L - shift) + shift. if off <= L the sum cannot wrap, and
     /// otherwise both forms return L, even when the original sum wrapped.
-    /// Preserve each lane's own offset arithmetic and the Blackwell clamp.
+    /// preserve each lane's own offset arithmetic and the Blackwell clamp.
     fn share_view_shift_bounds(&mut self) {
         let mut uses = None;
         for blk in &self.blocks {
@@ -4763,7 +4763,7 @@ impl Module {
         }
     }
 
-    /// The sum in UMax(sum, term) is already at least term if it cannot wrap.
+    /// the sum in UMax(sum, term) is already at least term if it cannot wrap.
     fn nonwrapping_max_sum(&self, op: &Op) -> Option<V> {
         let (a, b) = self.binary_i32_operands(op, 39)?;
         for (sum, term) in [(a, b), (b, a)] {
@@ -4777,7 +4777,7 @@ impl Module {
         None
     }
 
-    /// Folds integer address operations and composes casts without changing width or signedness.
+    /// folds integer address operations and composes casts without changing width or signedness.
     fn simplify_integer(&mut self, i: u32, changed: &mut bool) -> Option<V> {
         let inst = &self.insts[i as usize];
         match inst.op {
@@ -4802,7 +4802,7 @@ impl Module {
                 if self.int_k(x).is_some() {
                     return Some(self.k(inst.ty, 32, limit));
                 }
-                // If the outer clamp is tighter, apply it directly to the input.
+                // if the outer clamp is tighter, apply it directly to the input.
                 if let V::Inst(inner) = x
                     && let Some((input, _)) = self.umin_limit(&self.insts[inner as usize].op)
                     && let Op::Call(_, args) = &mut self.insts[i as usize].op
@@ -4855,8 +4855,8 @@ impl Module {
         }
     }
 
-    /// The value instruction `i` is known to have without it, if any: a
-    /// constant or an earlier value. May instead give `i` simpler operands
+    /// the value instruction `i` is known to have without it, if any: a
+    /// constant or an earlier value. may instead give `i` simpler operands
     /// (`changed` says so).
     fn simplify(&mut self, i: u32, changed: &mut bool) -> Option<V> {
         let ty = self.insts[i as usize].ty;
@@ -4924,7 +4924,7 @@ impl Module {
                 let (ka, kb) = (self.int_k(a).map(|k| k.1), self.int_k(b).map(|k| k.1));
                 let all = mask(bits);
                 if let (Some(x), Some(y)) = (ka, kb) {
-                    // A shift by the width or more and a division by zero
+                    // a shift by the width or more and a division by zero
                     // have no defined result: left as they are.
                     let amount = u32::try_from(y).ok().filter(|&y| y < bits);
                     let r = match op {
@@ -5063,7 +5063,7 @@ impl Module {
                         {
                             return Some(self.bool(op == Bin::Or));
                         }
-                        // Idempotent absorption: `a & (a & b) -> a & b`, `a | (a | b) -> a | b`.
+                        // idempotent absorption: `a & (a & b) -> a & b`, `a | (a | b) -> a | b`.
                         if let Some(&Op::Bin(op2, x, y)) = self.op_of(a)
                             && op2 == op
                             && (x == b || y == b)
@@ -5188,7 +5188,7 @@ impl Module {
                     *changed = true;
                     return None;
                 }
-                // Reassociate constant pairs: `(x op k1) op k2 -> x op (k1 op k2)`.
+                // reassociate constant pairs: `(x op k1) op k2 -> x op (k1 op k2)`.
                 if matches!(op, Bin::And | Bin::Or | Bin::Xor) {
                     let (inner_v, k2) = match (ka, kb) {
                         (None, Some(k)) => (a, k),
@@ -5229,7 +5229,7 @@ impl Module {
                 None
             }
             Op::Cmp(p, a, b) if p <= pred::TRUE => {
-                // Two float constants compare one way (`v_mul_legacy` asks
+                // two float constants compare one way (`v_mul_legacy` asks
                 // whether its constant factor is zero).
                 let (V::Const(x), V::Const(y)) = (a, b) else {
                     return None;
@@ -5241,7 +5241,7 @@ impl Module {
                 };
                 let (x, y) = (f32::from_bits(*x), f32::from_bits(*y));
                 let unordered = x.is_nan() || y.is_nan();
-                // Bits 0-2 of a predicate: equal, greater, less; bit 3:
+                // bits 0-2 of a predicate: equal, greater, less; bit 3:
                 // or unordered.
                 let holds = if unordered {
                     p & 8 != 0
@@ -5271,7 +5271,7 @@ impl Module {
                         };
                     }
                 }
-                // A bit widened and tested again is the bit.
+                // a bit widened and tested again is the bit.
                 if p == pred::NE
                     && self.int_k(b).is_some_and(|k| k.1 == 0)
                     && let V::Inst(z) = a
@@ -5366,7 +5366,7 @@ impl Module {
                     std::mem::swap(&mut t, &mut f);
                     inner = true;
                 }
-                // Under the same condition an inner select is one of its
+                // under the same condition an inner select is one of its
                 // operands (two guarded writes of one register in a row).
                 while let V::Inst(x) = t
                     && let Op::Select(c2, t2, _) = self.insts[x as usize].op
@@ -5440,7 +5440,7 @@ impl Module {
                         if let Some(v) = self.fold_bitcast(x, ty) {
                             return Some(v);
                         }
-                        // Retype the select only when both casts cancel or
+                        // retype the select only when both casts cancel or
                         // fold to constants, so this introduces no new casts.
                         if let Some(&Op::Select(c, a, b)) = self.op_of(x)
                             && let Some(a) = self.fold_bitcast(a, ty)
@@ -5461,7 +5461,7 @@ impl Module {
                             };
                             return Some(self.k(ty, to, k));
                         }
-                        // Widened and narrowed again.
+                        // widened and narrowed again.
                         if op == Cast::Trunc
                             && let Some((Cast::ZExt | Cast::SExt, z)) = through
                             && self.type_of(z) == ty
@@ -5726,9 +5726,9 @@ impl Module {
                             }
                         };
                         // `FMin(FMax(x, k1), k2)` / `FMax(FMin(x, k1), k2)`:
-                        // - If `k1 == 0.0, k2 == 1.0` (or `1.0, 0.0`): fold to `Saturate(x)`!
-                        // - If `FMin(FMax(x, k1), k2)` with `k2 <= k1`: always `k2`!
-                        // - If `FMax(FMin(x, k1), k2)` with `k2 >= k1`: always `k2`!
+                        // - if `k1 == 0.0, k2 == 1.0` (or `1.0, 0.0`): fold to `Saturate(x)`!
+                        // - if `FMin(FMax(x, k1), k2)` with `k2 <= k1`: always `k2`!
+                        // - if `FMax(FMin(x, k1), k2)` with `k2 >= k1`: always `k2`!
                         for (inner_v, outer_k_v) in [(a, b), (b, a)] {
                             if let Some(k2) = self.float_k(outer_k_v)
                                 && k2.is_finite()
@@ -5796,7 +5796,7 @@ impl Module {
                                 }
                             }
                         }
-                        // Also catch the post-saturate form of `v_med3_f32(x, 0.0, 1.0)`:
+                        // also catch the post-saturate form of `v_med3_f32(x, 0.0, 1.0)`:
                         // `FMax(FMin(x, k), Saturate(x))` with `k <= 0.0` -> `Saturate(x)`
                         // `FMin(FMax(x, k), Saturate(x))` with `k >= 1.0` -> `Saturate(x)`
                         for (sat_side, inner_side) in [(b, a), (a, b)] {
@@ -5905,7 +5905,7 @@ impl Module {
                             *changed = true;
                             return None;
                         }
-                        // Fold sign negations into constants or cancel double negation:
+                        // fold sign negations into constants or cancel double negation:
                         // `FMad(-a, -b, c) -> FMad(a, b, c)`
                         // `FMad(-a, k, c) -> FMad(a, -k, c)`
                         if let (Some(na), Some(nb)) = (self.negated_float(a), self.negated_float(b))
@@ -6000,7 +6000,7 @@ impl Module {
         (self.int_value(code) == Some(opcode)).then_some(x)
     }
 
-    /// True if `v` is provably in `[0.0, 1.0]` (saturate, unit constant, select/phi of unit values).
+    /// true if `v` is provably in `[0.0, 1.0]` (saturate, unit constant, select/phi of unit values).
     fn is_unit_interval(&self, v: V, depth: u32) -> bool {
         if let Some(k) = self.f32_value(v) {
             return (0.0..=1.0).contains(&k);
@@ -6022,7 +6022,7 @@ impl Module {
         }
     }
 
-    /// What kind of instruction `i` is for merging.
+    /// what kind of instruction `i` is for merging.
     fn class(&self, effects: &[Effect], i: u32) -> Effect {
         match &self.insts[i as usize].op {
             Op::Bin(..)
@@ -6032,7 +6032,7 @@ impl Module {
             | Op::Extract(..)
             | Op::Gep(..) => Effect::Pure,
             Op::Load(p) => {
-                // A constant table reads the same whatever is stored.
+                // a constant table reads the same whatever is stored.
                 let base = match *p {
                     V::Inst(g) => match &self.insts[g as usize].op {
                         Op::Gep(_, base, _) => *base,
@@ -6060,7 +6060,7 @@ impl Module {
         }
     }
 
-    /// Whether the program holds a store to a buffer or an atomic (texture
+    /// whether the program holds a store to a buffer or an atomic (texture
     /// stores change no buffer).
     fn stores_to_buffers(&self) -> bool {
         let is_store: Vec<bool> = self
@@ -6110,8 +6110,8 @@ impl Module {
         (self.funcs[*f as usize].name == name).then_some(&args[..])
     }
 
-    /// First register, last register, space and class of an annotated
-    /// bound handle. A singleton with its literal index cannot alias a
+    /// first register, last register, space and class of an annotated
+    /// bound handle. a singleton with its literal index cannot alias a
     /// different binding.
     fn singleton_binding(&self, handle: V) -> Option<(u64, u64, u64)> {
         let [_, bound, _] = self.call_args(handle, "dx.op.annotateHandle")? else {
@@ -6145,7 +6145,7 @@ impl Module {
             .then_some(reg)
     }
 
-    /// For a raw-buffer SRV `dx.op.rawBufferLoad.*` (`ResourceProperties` kind
+    /// for a raw-buffer SRV `dx.op.rawBufferLoad.*` (`ResourceProperties` kind
     /// `11`), returns `(func, args, source_handle)` from `annotateHandle`.
     fn raw_srv_load(&self, i: u32) -> Option<(u32, &[V], V)> {
         let Op::Call(f, args) = &self.insts[i as usize].op else {
@@ -6178,7 +6178,7 @@ impl Module {
             .then_some((*f, args.as_slice(), src))
     }
 
-    /// Host-populated read-only root SRV tables (`SLOT_TABLES`, `SLOT_SHIFTS`,
+    /// host-populated read-only root SRV tables (`SLOT_TABLES`, `SLOT_SHIFTS`,
     /// `SLOT_MEMORY`, `SLOT_STRIDES`) in [`ROOT_CBV_SPACE`] are never
     /// written or aliased by shaders, so reads from them are pure.
     fn is_host_table_read(&self, i: u32) -> bool {
@@ -6215,10 +6215,10 @@ impl Module {
             )
     }
 
-    // A block inherits its predecessors' last memory definition only when
-    // they all agree. An unvisited back edge starts a new region at the
-    // header. A write anywhere on a branch (including a barrier or atomic)
-    // therefore cuts reuse through the join. Block and instruction IDs use
+    // a block inherits its predecessors' last memory definition only when
+    // they all agree. an unvisited back edge starts a new region at the
+    // header. a write anywhere on a branch (including a barrier or atomic)
+    // therefore cuts reuse through the join. block and instruction IDs use
     // disjoint ranges.
     fn memory_regions(&self, tree: &Tree, effects: &[Effect]) -> Vec<usize> {
         let n = self.blocks.len();
@@ -6245,7 +6245,7 @@ impl Module {
 
     fn raw_srv_key(&self, i: u32, region: usize) -> Option<Key> {
         let (f, args, _) = self.raw_srv_load(i)?;
-        // Handle, offset, mask and alignment must all match the dominating load.
+        // handle, offset, mask and alignment must all match the dominating load.
         Some(Key::BufferRead(region, f, args.to_vec()))
     }
 
@@ -6254,8 +6254,8 @@ impl Module {
         Some(&self.insts[i as usize].op)
     }
 
-    /// The two host tables store dwords, which lowering may read as float
-    /// bits. Check the component was enabled and is not the load status.
+    /// the two host tables store dwords, which lowering may read as float
+    /// bits. check the component was enabled and is not the load status.
     fn host_table_dword(&self, mut v: V) -> Option<u8> {
         if let Some(&Op::Cast(Cast::Bitcast, bits)) = self.op_of(v) {
             v = bits;
@@ -6276,7 +6276,7 @@ impl Module {
     }
 
     /// `lower::in_heap` multiplies a tagged table entry by 16 to use its
-    /// low 28 bits as a byte offset. The host only sets the tag for bytes
+    /// low 28 bits as a byte offset. the host only sets the tag for bytes
     /// inside its heap view, which is capped at CONSTANTS_REACH.
     fn is_heap_view_offset(&self, condition: V, offset: V) -> bool {
         let word = match self.op_of(condition) {
@@ -6361,9 +6361,9 @@ impl Module {
                 && self.int_k(*row).is_some())
     }
 
-    /// A literal slot of a table whose start the host supplied in b0.
-    /// The host populates these slots for the draw, including slots used
-    /// only on one side of a branch. Arbitrary computed indices can rely
+    /// a literal slot of a table whose start the host supplied in b0.
+    /// the host populates these slots for the draw, including slots used
+    /// only on one side of a branch. arbitrary computed indices can rely
     /// on an in-bounds check in the original control flow.
     fn fixed_table_offset(&self, mut at: V) -> bool {
         if let Some((input, limit)) = self.op_of(at).and_then(|op| self.umin_limit(op))
@@ -6371,7 +6371,7 @@ impl Module {
         {
             at = input;
         }
-        // Lowering commonly emits `((userdata >> 5) << 2) + 4 * entry` (addition after shift)
+        // lowering commonly emits `((userdata >> 5) << 2) + 4 * entry` (addition after shift)
         // as well as `((userdata + 32 * entry) >> 5) << 2`.
         if let Some(&Op::Bin(Bin::Add, a, b)) = self.op_of(at) {
             at = if let Some((32, k)) = self.int_k(a)
@@ -6471,8 +6471,8 @@ impl Module {
         }
     }
 
-    /// Track values that agree even when lanes arrive by different paths.
-    /// A join of distinct values, an input, or a lane-dependent call is unknown.
+    /// track values that agree even when lanes arrive by different paths.
+    /// a join of distinct values, an input, or a lane-dependent call is unknown.
     fn uniform_inst(&self, i: u32, uniform: &[bool], read_only: bool, ff: &FixedFuncs) -> bool {
         let same = |v| self.uniform_value(v, uniform);
         match &self.insts[i as usize].op {
@@ -6486,7 +6486,7 @@ impl Module {
                     .unwrap_or("");
                 match name.split_once('.').map_or(name, |(class, _)| class) {
                     "unary" => {
-                        // Derivatives depend on neighbouring lanes even with readnone.
+                        // derivatives depend on neighbouring lanes even with readnone.
                         args.first()
                             .and_then(|&code| self.int_value(code))
                             .is_some_and(|code| matches!(code, 6..=7 | 12..=29))
@@ -6504,7 +6504,7 @@ impl Module {
                     | "annotateHandle"
                     | "cbufferLoadLegacy" => args.iter().copied().all(same),
                     "rawBufferLoad" | "bufferLoad" if self.fixed_read(i, read_only, ff) => {
-                        // Raw loads have an unused element offset, represented by undef.
+                        // raw loads have an unused element offset, represented by undef.
                         args.iter().enumerate().all(|(n, &v)| same(v)
                             || (n == 3 && name.starts_with("rawBufferLoad.")
                                 && matches!(v, V::Const(c) if self.consts[c as usize].1 == Const::Undef)))
@@ -6519,7 +6519,7 @@ impl Module {
     fn key_of(&self, inst: &super::Inst) -> Option<Key> {
         Some(match &inst.op {
             Op::Bin(op, a, b) => {
-                // Integer sums, products and bit operations whichever way
+                // integer sums, products and bit operations whichever way
                 // round; float ones commute when fast_fp is enabled.
                 let commutes = matches!(op, Bin::Add | Bin::Mul | Bin::And | Bin::Or | Bin::Xor)
                     && (self.int_bits(inst.ty).is_some()
@@ -6560,8 +6560,8 @@ impl Module {
         })
     }
 
-    /// Whether this instruction can be used in a speculative, draw-invariant
-    /// computation once its operands are proved invariant. The result marks
+    /// whether this instruction can be used in a speculative, draw-invariant
+    /// computation once its operands are proved invariant. the result marks
     /// instructions worth moving on their own and the unused raw coordinate.
     fn descriptor_op(&self, i: u32) -> Option<(bool, Option<V>)> {
         let inst = &self.insts[i as usize];
@@ -6594,7 +6594,7 @@ impl Module {
                         matches!(self.int_k(*load_mask), Some((8, 1 | 3 | 7 | 15)))
                             && self.fixed_table_offset(*at)
                     } else {
-                        // The full stride/shift SRV is allocated once. The
+                        // the full stride/shift SRV is allocated once. the
                         // translator clamps the heap index to that range.
                         let lanes = self.int_k(*load_mask)?.1.count_ones();
                         lanes > 0
@@ -6630,8 +6630,8 @@ impl Module {
         }
     }
 
-    /// Value-number host table and uniform heap-handle expressions across
-    /// the whole function. Only constants and previously proved operands
+    /// value-number host table and uniform heap-handle expressions across
+    /// the whole function. only constants and previously proved operands
     /// participate, so a loop phi, a lane read or a program buffer read
     /// stops motion through every expression depending on it.
     fn place_descriptors(&mut self, mode: DescMode) {
@@ -6744,7 +6744,7 @@ impl Module {
             }
         }
 
-        // Visit users before their operands. Each operand must dominate
+        // visit users before their operands. each operand must dominate
         // both its original occurrences and the new place of its user.
         for n in (0..values.len()).rev() {
             let value = &values[n];
@@ -6766,8 +6766,8 @@ impl Module {
             return;
         }
 
-        // Emit moved expressions in dependency order before the old body.
-        // Phis stay at block entry. Every operand can now use its canonical
+        // emit moved expressions in dependency order before the old body.
+        // phis stay at block entry. every operand can now use its canonical
         // instruction, including uses from sibling blocks and on phi edges.
         let mut prefix = vec![Vec::new(); self.blocks.len()];
         let mut repl = vec![None; self.insts.len()];
@@ -6794,8 +6794,8 @@ impl Module {
         self.rewrite_values(&repl);
     }
 
-    /// Split an address into shared dynamic terms and a literal displacement.
-    /// Only flatten an addition after proving it cannot wrap, and an OR
+    /// split an address into shared dynamic terms and a literal displacement.
+    /// only flatten an addition after proving it cannot wrap, and an OR
     /// after proving its literal sets only bits that are zero in the base.
     fn split_byte_address(&self, at: V, depth: u32, terms: &mut Vec<V>, offset: &mut u32) {
         if let Some((32, k)) = self.int_k(at) {
@@ -6856,7 +6856,7 @@ impl Module {
         let [_, _, at, element, mask, align] = args[..] else {
             return None;
         };
-        // Raw, byte-addressed loads. Structured accesses have different
+        // raw, byte-addressed loads. structured accesses have different
         // bounds, including the stride of the individual record.
         if !self.undef_value(element)
             || self.undef_value(at)
@@ -6902,8 +6902,8 @@ impl Module {
         })
     }
 
-    /// Keep the original value extracts in place with new lane numbers.
-    /// Status belongs to the whole vector access, so any status or other
+    /// keep the original value extracts in place with new lane numbers.
+    /// status belongs to the whole vector access, so any status or other
     /// aggregate use prevents merging that call.
     fn coalesce_raw_reads(&mut self) {
         let effects = self.effects();
@@ -6953,7 +6953,7 @@ impl Module {
                         }
                     }
                 } else if self.class(&effects, i) == Effect::Writes {
-                    // Even an SRV may alias a writable view. Stop at writes
+                    // even an SRV may alias a writable view. stop at writes
                     // and barriers without needing an alias analysis.
                     self.widen_raw_reads(&mut pending, &mut lanes);
                     width = 0;
@@ -6996,10 +6996,10 @@ impl Module {
         pending.clear();
     }
 
-    /// Per instruction: how the handles `createHandleFromHeap` makes with it as their index
+    /// per instruction: how the handles `createHandleFromHeap` makes with it as their index
     /// take it (`1` = uniform, `2` = non-uniform, `0` = none).
     ///
-    /// Keeps a `getDimensions` non-uniform handle's index separate from a uniform load handle's
+    /// keeps a `getDimensions` non-uniform handle's index separate from a uniform load handle's
     /// index in [`Self::merge`] so AMD's `amdxc64` does not crash (`+0x861b9f`, read `0x8`,
     /// LarpCity `#1723`).
     fn heap_index_kinds(&self) -> Vec<u8> {
@@ -7028,7 +7028,7 @@ impl Module {
         kinds
     }
 
-    /// One walk over the dominator tree. Returns whether anything changed.
+    /// one walk over the dominator tree. returns whether anything changed.
     fn merge(&mut self, passes: u32, cfg: OptConfig) -> bool {
         if self.blocks.is_empty() {
             return false;
@@ -7049,7 +7049,7 @@ impl Module {
         let mut repl: Vec<Option<V>> = vec![None; self.insts.len()];
         let mut uniform = (passes & IDIOMS != 0).then(|| vec![false; self.insts.len()]);
         let mut changed = false;
-        // Joins of one value: until none is left (one gone can leave
+        // joins of one value: until none is left (one gone can leave
         // another with one value).
         if passes & FOLD != 0 {
             let mut again = true;
@@ -7085,14 +7085,14 @@ impl Module {
                 }
             }
         }
-        // The values every path to the block being walked has computed
+        // the values every path to the block being walked has computed
         // (those of the blocks above it in the tree, and its own so far).
         let mut known = InstSet::default();
         let mut known_undo: Vec<(u64, u32)> = Vec::new();
         let mut local_known = InstSet::default();
         let mut known_dom_loads: FxHashMap<Key, V> = FxHashMap::default();
         let mut dom_loads_undo: Vec<Key> = Vec::new();
-        // The reads of the block being walked since its last store.
+        // the reads of the block being walked since its last store.
         let mut read = InstSet::default();
         let mut facts = Facts::new(self.insts.len());
         let mut joins: FxHashMap<Vec<(usize, V)>, V> = FxHashMap::default();
@@ -7129,7 +7129,7 @@ impl Module {
             let bits_mark = facts.bits_undo.len();
             let cmp_mark = facts.compares_undo.len();
             let or_mark = facts.or_pairs_undo.len();
-            // Reached from one block alone, by one side of its branch: the
+            // reached from one block alone, by one side of its branch: the
             // condition is that side's, here and in every block below.
             if passes & FACTS != 0
                 && let [p] = tree.preds[b][..]
@@ -7150,7 +7150,7 @@ impl Module {
             let mut region = regions.as_ref().map_or(0, |r| r[b]);
             local_known.clear();
             read.clear();
-            // Two joins of the same values from the same blocks are one.
+            // two joins of the same values from the same blocks are one.
             if passes & REUSE != 0 && self.blocks[b].phis.len() > 1 {
                 joins.clear();
                 for &p in &self.blocks[b].phis {
@@ -7166,7 +7166,7 @@ impl Module {
                         key.push((from, resolve(&repl, v)));
                     }
                     key.sort_unstable();
-                    // The type too: an undefined value of one type is not
+                    // the type too: an undefined value of one type is not
                     // that of another.
                     key.push((ty.0 as usize, V::Global(u32::MAX)));
                     match joins.get(&key) {
@@ -7301,7 +7301,7 @@ impl Module {
                     known_dom_loads.insert(key.clone(), V::Inst(i));
                     dom_loads_undo.push(key);
                 }
-                // Reads of memory, and wave operations (the same lanes run
+                // reads of memory, and wave operations (the same lanes run
                 // the whole block): the block's own earlier one.
                 if passes & LOADS != 0 && matches!(class, Effect::Reads | Effect::Lanes) {
                     let ctx = KeyCtx {
@@ -7347,7 +7347,7 @@ impl Module {
     }
 
     fn rewrite_values(&mut self, repl: &[Option<V>]) {
-        // Everything that read a replaced value reads its replacement
+        // everything that read a replaced value reads its replacement
         // (joins read values from blocks walked after them).
         for blk in &mut self.blocks {
             blk.phis.retain(|&p| repl[p as usize].is_none());
@@ -7363,9 +7363,9 @@ impl Module {
         }
     }
 
-    /// [`FOLD`]: a branch on a constant goes one way. The side not taken
+    /// [`FOLD`]: a branch on a constant goes one way. the side not taken
     /// loses the branching block's values at its joins, and so do the joins
-    /// of blocks that nothing reaches any more. Returns whether a branch
+    /// of blocks that nothing reaches any more. returns whether a branch
     /// changed.
     fn prune(&mut self) -> bool {
         let mut changed = false;
@@ -7373,7 +7373,7 @@ impl Module {
             let Some(Term::CondBr(c, t, f)) = self.blocks[b].term else {
                 continue;
             };
-            // Both sides one block: two edges into it, left as they are.
+            // both sides one block: two edges into it, left as they are.
             if t == f {
                 continue;
             }
@@ -7919,7 +7919,7 @@ impl Module {
         any_changed
     }
 
-    /// Folds small two-arm diamonds whose memory ops were hoisted out by
+    /// folds small two-arm diamonds whose memory ops were hoisted out by
     /// `place_descriptors` (such as `in_heap` view-shift diamonds leaving
     /// only `extractvalue` or `slt(entry, 0)` joins) into branchless `select`s
     /// (OceanDrive 73a5cfdb78).
@@ -8071,8 +8071,8 @@ impl Module {
         }
     }
 
-    /// A block reached solely by an unconditional branch can continue in
-    /// its predecessor. Calls stay in order and every outgoing phi still
+    /// a block reached solely by an unconditional branch can continue in
+    /// its predecessor. calls stay in order and every outgoing phi still
     /// gets the same value on the renamed edge.
     fn merge_linear_blocks(&mut self) {
         if self.blocks.len() < 2 {
@@ -8123,7 +8123,7 @@ impl Module {
         }
     }
 
-    /// Whether instruction `i` must stay whatever reads it.
+    /// whether instruction `i` must stay whatever reads it.
     fn has_effect(&self, effects: &[Effect], i: u32) -> bool {
         match &self.insts[i as usize].op {
             Op::Store(..) | Op::AtomicRmw(..) | Op::CmpXchg(..) => true,
@@ -8132,7 +8132,7 @@ impl Module {
         }
     }
 
-    /// Simplifies the CFG in place by folding identical-target conditional
+    /// simplifies the CFG in place by folding identical-target conditional
     /// branches (`CondBr(_, t, t)` -> `Br(t)`), threading empty phi-free
     /// trampolines into phi-free targets, and coalescing single-predecessor
     /// unconditional chains (`a: Br(b)` into `a`) (`larpcity/larp#3758`).
@@ -8163,7 +8163,7 @@ impl Module {
         loop {
             let mut round = false;
 
-            // 1. Fold `CondBr(_, t, t)` -> `Br(t)` when every phi in `t`
+            // 1. fold `CondBr(_, t, t)` -> `Br(t)` when every phi in `t`
             // agrees on a single incoming value for `b`.
             for b in 0..n {
                 if !reached[b] {
@@ -8215,7 +8215,7 @@ impl Module {
                 any_changed = true;
             }
 
-            // 2. Coalesce single-predecessor unconditional fallthrough `a -> b`.
+            // 2. coalesce single-predecessor unconditional fallthrough `a -> b`.
             for a in 0..n {
                 if !reached[a] {
                     continue;
@@ -8295,7 +8295,7 @@ impl Module {
                 }
             }
 
-            // 3. Thread jumps through empty phi-free trampolines.
+            // 3. thread jumps through empty phi-free trampolines.
             let mut thread_next = vec![None; n];
             for e in 1..n {
                 if reached[e]
@@ -8523,7 +8523,7 @@ impl Module {
 
     /// [`DEAD`]: keeps the instructions with an effect, the branch
     /// conditions, and what they read, transitively; the rest leave their
-    /// blocks. Blocks no branch reaches are emptied (they are not written).
+    /// blocks. blocks no branch reaches are emptied (they are not written).
     fn drop_dead(&mut self) {
         let effects = self.effects();
         self.drop_dead_insts(&effects);
@@ -8573,7 +8573,7 @@ impl Module {
         reached
     }
 
-    /// Reassociates `add(other, or/add(base, k))` into `or(add(other, base), k)`
+    /// reassociates `add(other, or/add(base, k))` into `or(add(other, base), k)`
     /// when both `other` and `base` have all low bits covering `k` provably zero.
     fn reassociate_aligned_add_or(&mut self) -> bool {
         let mut any_changed = false;
@@ -8653,7 +8653,7 @@ impl Module {
         any_changed
     }
 
-    // Exact SRV reads only. Explicit LOD/texel addressing does not depend
+    // exact SRV reads only. explicit LOD/texel addressing does not depend
     // on derivatives or wave membership.
     pub(super) fn material_read(&self, id: u32) -> Option<(u32, &[V])> {
         let Op::Call(f, args) = &self.insts[id as usize].op else {
@@ -8676,7 +8676,7 @@ impl Module {
         let Const::Aggregate(words) = &self.consts[*props as usize].1 else {
             return None;
         };
-        // Exclude UAV/ROV/coherent properties, raw and structured buffers.
+        // exclude UAV/ROV/coherent properties, raw and structured buffers.
         matches!(self.int_k(V::Const(*words.first()?)), Some((32, 1..=7 | 9 | 10)))
             .then_some((*f, args))
     }
@@ -8732,7 +8732,7 @@ impl Module {
         }
     }
 
-    // Forward overlapping scalar/short reads out of an existing vector
+    // forward overlapping scalar/short reads out of an existing vector
     // without moving or widening either address.
     fn forward_raw_lanes(&mut self) -> bool {
         let effects = self.effects();
@@ -8791,9 +8791,9 @@ impl Module {
         changed
     }
 
-    // A single incoming branch edge fixes its predicate for every
-    // participating lane. A vote on that predicate therefore has the
-    // same answer. Never propagate votes through joins or pixel discards.
+    // a single incoming branch edge fixes its predicate for every
+    // participating lane. a vote on that predicate therefore has the
+    // same answer. never propagate votes through joins or pixel discards.
     fn fold_exec_masks(&mut self) -> bool {
         let tree = self.dominator_tree();
         let mut repl = vec![None; self.insts.len()];
@@ -9193,7 +9193,7 @@ impl Module {
     }
 
     fn local_heap_values(&mut self) {
-        // Preserve AMD's uniform vs non-uniform heap index separation (same rule as `merge()`),
+        // preserve AMD's uniform vs non-uniform heap index separation (same rule as `merge()`),
         // so `local_heap_values` never reunifies a uniform load clamp with a non-uniform
         // `getDimensions` index (`amdxc64` crash, LarpCity #1723).
         let mut index_kinds = self.heap_index_kinds();
@@ -9319,7 +9319,7 @@ impl Module {
         (terms, off, clamp.is_some(), bias, alignment)
     }
 
-    /// Merges contiguous non-overlapping raw-buffer SRV `rawBufferLoad` calls in
+    /// merges contiguous non-overlapping raw-buffer SRV `rawBufferLoad` calls in
     /// the same block and memory region (up to 4 dwords, `mask = 1/3/7`) into a
     /// single wide load placed at the earliest load in the run.
     fn coalesce_raw_loads(&mut self, aggressive_wide: bool) -> bool {
@@ -10040,7 +10040,7 @@ impl Module {
         Some((terms, offset, false, None, None))
     }
 
-    /// Collapses nested `select` chains and factors common outer `select`/`and`/`or`
+    /// collapses nested `select` chains and factors common outer `select`/`and`/`or`
     /// operations out of `select` arms so duplicated per-lane guard trees shrink
     /// exponentially and expose CSE opportunities in `merge()`.
     fn simplify_select_trees(&mut self) -> bool {
@@ -10169,7 +10169,7 @@ impl Module {
                             round_changed = true;
                             continue;
                         }
-                        // 4. Factor identical outer select/and/or out of both arms when at least
+                        // 4. factor identical outer select/and/or out of both arms when at least
                         //    one arm is single-use (net instruction count <= 0 and exposes CSE):
                         //    `select(c, op(k, a), op(k, b))` -> `op(k, select(c, a, b))`
                         if let (V::Inst(ti), V::Inst(fi)) = (t, f)
@@ -10651,10 +10651,10 @@ impl Module {
         any || mutated
     }
 
-    /// Arkenoz #1065 identified costly legacy zero guards in deferred shaders.
-    /// When unpacking an integer channel, the conversion can only yield +0
-    /// or a normal number. At zero, scaling by a positive normal constant
-    /// already gives exactly +0. This proof is local to the two operands.
+    /// arkenoz #1065 identified costly legacy zero guards in deferred shaders.
+    /// when unpacking an integer channel, the conversion can only yield +0
+    /// or a normal number. at zero, scaling by a positive normal constant
+    /// already gives exactly +0. this proof is local to the two operands.
     fn fold_scaled_integer_guards(&mut self) {
         let mut replacements = None;
         for block in &self.blocks {
@@ -10707,7 +10707,7 @@ impl Module {
         }
     }
 
-    /// Contracts single-use, same-block `fmul` + `fadd` (and `fmul` + `fsub` with
+    /// contracts single-use, same-block `fmul` + `fadd` (and `fmul` + `fsub` with
     /// a finite constant) into `dx.op.tertiary.f32(FMad)` ONLY for instructions
     /// outside [`Module::strict_fp_insts`], preserving 100% bit-exact `SV_Position`
     /// and `SV_Depth` invariance.
@@ -10823,11 +10823,11 @@ impl Module {
         }
     }
 
-    /// Trims unused trailing components from wide
+    /// trims unused trailing components from wide
     /// `dx.op.rawBufferLoad.{f32,i32}` calls (`mask` in `{3, 7, 15}`), reducing
     /// VGPR return-tuple pressure and L1 memory bandwidth.
     ///
-    /// Unused leading components stay: a load is never moved forward to its
+    /// unused leading components stay: a load is never moved forward to its
     /// first used component. `LuminanceMinMaxDownsampleInitCS`
     /// (`5e436c09d90ed218`) reads its luminance floor as the third float of a
     /// three-float load at +64 of its constants; read as one float at +72 the
@@ -10836,7 +10836,7 @@ impl Module {
     /// bars leave the floor as the only lower bound (PR #142 by @nuntax).
     fn narrow_raw_loads(&mut self) {
         let reached = self.reached();
-        // Bitmask of extracted lanes 0..=3; `0xFF` means a non-extract or status (lane 4) use.
+        // bitmask of extracted lanes 0..=3; `0xFF` means a non-extract or status (lane 4) use.
         let mut used_lanes = vec![0u8; self.insts.len()];
         for (b, blk) in self.blocks.iter().enumerate() {
             if !reached[b] {
@@ -10907,7 +10907,7 @@ impl Module {
         }
     }
 
-    /// True if `idx` can execute in the loop preheader without altering faults or
+    /// true if `idx` can execute in the loop preheader without altering faults or
     /// wave/quad semantics (`in_header`: block unconditionally executes whenever
     /// the loop header runs).
     fn is_hoistable_pure(&self, effects: &[Effect], idx: u32, in_header: bool) -> bool {
@@ -10934,13 +10934,13 @@ impl Module {
                 if self.is_host_table_read(idx) {
                     return in_header;
                 }
-                // A constant read through a handle the program picks from the
+                // a constant read through a handle the program picks from the
                 // view heap only runs where the slot holds a constant view: the
                 // scalar load reads the host's table of strides first and reads
-                // the slot as raw bytes where it holds a buffer view. Moved out
+                // the slot as raw bytes where it holds a buffer view. moved out
                 // of that branch, the read takes a buffer view's descriptor for
                 // a constant view's, and the card fetches from an address that
-                // no allocation owns. A read of a bound constant view has no
+                // no allocation owns. a read of a bound constant view has no
                 // such guard and may move.
                 if short.starts_with("cbufferLoadLegacy") {
                     return in_header
@@ -10999,7 +10999,7 @@ impl Module {
             }
         }
         let mut any_changed = false;
-        // Innermost headers appear latest in reverse postorder; outer loops may
+        // innermost headers appear latest in reverse postorder; outer loops may
         // still inherit newly hoisted instructions, so iterate while progress holds.
         loop {
             let mut round_changed = false;
@@ -11258,7 +11258,7 @@ impl Module {
         self.call(block, fn_v, call_args)
     }
 
-    /// Computes which SSA values are guaranteed wave-uniform across all active lanes.
+    /// computes which SSA values are guaranteed wave-uniform across all active lanes.
     fn wave_uniform_set(&self) -> Vec<bool> {
         self.wave_uniformity().uni
     }
@@ -11565,13 +11565,13 @@ impl Module {
         state
     }
 
-    /// Eliminates `dx.op.waveReadLaneFirst.*(v)` when `v` is provably wave-uniform,
+    /// eliminates `dx.op.waveReadLaneFirst.*(v)` when `v` is provably wave-uniform,
     /// clears `nonUniformIndex` on uniform handles, and folds uniform wave broadcasts.
     fn fold_uniform_wave_reads(&mut self) -> bool {
         let (strict, nvidia) = self.wave_uniform_mode();
         let facts = self.wave_uniformity_impl(false);
         let active_facts = (strict && self.pixel_stage).then(|| self.wave_uniformity_impl(true));
-        // Keep `nonUniformIndex = true` on handles that feed `dx.op.getDimensions`
+        // keep `nonUniformIndex = true` on handles that feed `dx.op.getDimensions`
         // (directly or via `annotateHandle`) on AMD to prevent driver compiler crashes.
         let mut keep_nu = vec![false; self.insts.len()];
         if !(strict && nvidia) {
@@ -11745,7 +11745,7 @@ impl Module {
         }
     }
 
-    /// Checks that `rlf_v`, after replacing `dx.op.waveReadLaneFirst(118, arg)`
+    /// checks that `rlf_v`, after replacing `dx.op.waveReadLaneFirst(118, arg)`
     /// calls inside `hdr` with `arg`, is structurally equal to loop-invariant `inv_v`.
     fn strip_rlf_eq(&self, in_hdr: &[bool], rlf_v: V, inv_v: V, depth: u8) -> bool {
         if depth > 16 {
@@ -11920,7 +11920,7 @@ impl Module {
                 continue;
             }
 
-            // Ensure no writes or unsupported wave/quad ops inside `hdr`.
+            // ensure no writes or unsupported wave/quad ops inside `hdr`.
             let effects_ok = self.blocks[hdr].body.iter().all(|&id| {
                 match self.class(&effects, id) {
                     Effect::Pure | Effect::Reads => true,
@@ -12231,7 +12231,7 @@ impl Module {
         true
     }
 
-    /// Rewrites linear 176-byte interval scan loops (`[start, start + len)`
+    /// rewrites linear 176-byte interval scan loops (`[start, start + len)`
     /// covering `tid`) into a 32-lane wave-cooperative scan.
     fn rewrite_interval_scan_loops(&mut self) -> bool {
         if self.blocks.len() < 5
@@ -13033,7 +13033,7 @@ impl Module {
         any_changed
     }
 
-    /// See [`Usage`]: over the blocks reached from the entry.
+    /// see [`Usage`]: over the blocks reached from the entry.
     pub(crate) fn usage(&self) -> Usage {
         let mut u = Usage::default();
         let reached = self.reached();
@@ -13070,7 +13070,7 @@ impl Module {
             };
             call_kind.push(kind);
         }
-        // The first field of a handle's annotation: its kind, with the UAV
+        // the first field of a handle's annotation: its kind, with the UAV
         // bit; the second: the component type and count.
         let annotation = |h: V| -> Option<(i64, i64)> {
             let target = annotate_id?;
@@ -13131,7 +13131,7 @@ impl Module {
         u
     }
 
-    /// Computes exact input-to-output scalar dependencies for VS/PS graphics
+    /// computes exact input-to-output scalar dependencies for VS/PS graphics
     /// stages (`MORFIN_EXACT_VIEW_ID`).
     pub(crate) fn view_id_deps(
         &self,
@@ -13500,8 +13500,8 @@ impl Module {
         Some(in_to_out)
     }
 
-    /// A constant table no remaining load reads leaves the module (the
-    /// validator refuses an internal declaration nothing uses). Shared
+    /// a constant table no remaining load reads leaves the module (the
+    /// validator refuses an internal declaration nothing uses). shared
     /// memory stays declared whether it is read or not.
     fn drop_unused_tables(&mut self) {
         let mut used: Vec<bool> = self.globals.iter().map(|g| g.init.is_none()).collect();
@@ -13548,7 +13548,7 @@ impl Module {
         }
     }
 
-    /// Declarations no remaining call names leave the module (the validator
+    /// declarations no remaining call names leave the module (the validator
     /// refuses an external function nothing uses); the others keep their
     /// order, so `main` stays function 0.
     fn drop_unused_functions(&mut self) {
@@ -13583,7 +13583,7 @@ impl Module {
             .enumerate()
             .map(|(i, f)| (f.name.clone(), i as u32))
             .collect();
-        // Instructions that left their block keep a stale number: nothing
+        // instructions that left their block keep a stale number: nothing
         // reads them again; only remap calls still live in blocks so a later
         // drop pass never indexes past the shortened `used` vector.
         for blk in &self.blocks {
@@ -13736,8 +13736,8 @@ mod tests {
         }
     }
 
-    // Evaluate the small integer graphs emitted by the classification and
-    // lane-count tests. A load represents the varying input value.
+    // evaluate the small integer graphs emitted by the classification and
+    // lane-count tests. a load represents the varying input value.
     fn eval_integer(m: &Module, v: V, input: u32) -> u32 {
         if let Some((_, k)) = m.int_k(v) {
             return k as u32;
@@ -14678,8 +14678,8 @@ mod tests {
             };
             args[4] = mask2;
             let value = s.m.extract(first_block, first, 0);
-            // The table stays immutable even with a store through an
-            // arbitrary UAV. An ordinary raw resource may alias it.
+            // the table stays immutable even with a store through an
+            // arbitrary UAV. an ordinary raw resource may alias it.
             let uav = s.root_uav_handle(3);
             let mask1 = s.m.i8(1);
             let undef = s.m.undef(s.t.i32);
@@ -15209,7 +15209,7 @@ mod tests {
         let two = m.f32(2.0f32.to_bits());
         let four = m.f32(4.0f32.to_bits());
 
-        // Identities & constant folding
+        // identities & constant folding
         let add0 = m.bin(b, Bin::Add, x, zero);
         let mul1 = m.bin(b, Bin::Mul, add0, one);
         let div4 = m.bin(b, Bin::SDiv, mul1, four);
@@ -15520,7 +15520,7 @@ mod tests {
 
             m.optimise(FOLD | DEAD);
 
-            // Never contract `fmul` + `fadd` into `FMad`, even under `fast_fp`, so
+            // never contract `fmul` + `fadd` into `FMad`, even under `fast_fp`, so
             // single-use depth pre-pass products match multi-use G-buffer products bit-for-bit.
             for v in [sum, shared_sum, across_sum] {
                 assert!(matches!(instruction(&m, v), Op::Bin(Bin::Add, ..)));
@@ -15747,7 +15747,7 @@ mod pr3145_tests {
         let dead = m.call(b, reads, vec![two, one]);
         let chain = m.bin(b, Bin::Add, dead, one);
         let _unread = m.call(b, pure, vec![chain, two]);
-        // A store's result is unread and stays, with what it reads.
+        // a store's result is unread and stays, with what it reads.
         let kept = m.bin(b, Bin::Add, used, two);
         m.call(b, writes, vec![kept, one]);
         m.terminate(b, Term::Ret);
@@ -15769,7 +15769,7 @@ mod pr3145_tests {
         let (zero, one) = (m.i32(0), m.i32(1));
         let (head, exit) = (m.new_block(), m.new_block());
         m.terminate(b, Term::Br(head));
-        // A counter that decides the branch, and a register that only
+        // a counter that decides the branch, and a register that only
         // feeds itself round the loop.
         let count = m.phi(head, i32t);
         let idle = m.phi(head, i32t);
@@ -15807,7 +15807,7 @@ mod pr3145_tests {
         k.m.terminate(k.b, Term::Ret);
         k.m.optimise(DEAD);
         assert_eq!(body(&k.m, k.b), 1, "the barrier");
-        // The declarations nothing calls any more are gone, and the call
+        // the declarations nothing calls any more are gone, and the call
         // that stayed names its function by the new number.
         let names: Vec<&str> = k.m.funcs.iter().map(|f| f.name.as_str()).collect();
         assert_eq!(names, ["main", "dx.op.barrier"]);
@@ -15818,7 +15818,7 @@ mod pr3145_tests {
         k.m.write();
     }
 
-    /// The operands of each store left in block `b`.
+    /// the operands of each store left in block `b`.
     fn stores(m: &Module, b: usize) -> Vec<Vec<V>> {
         m.blocks[b]
             .body
@@ -15832,13 +15832,13 @@ mod pr3145_tests {
             .collect()
     }
 
-    // Adapted from hodenbaer's ped_searches fixture in skuza-oss/vodka#1489
+    // adapted from hodenbaer's ped_searches fixture in skuza-oss/vodka#1489
     // (44b30536e3cb58bc90af7e2ae3f7816ff3a7c020). AMD skinning issue:
     // LeagueRaINi (larp-amd#1026) and VGLALALA (vodka#1162).
     const PED_VELOCITY: u64 = 0xdd24_ff46_af3a_e6ee;
 
-    // The loop and the later write request identical non-uniform handles.
-    // The second store operand tags the loop (1), work (2) or wrong arm (3).
+    // the loop and the later write request identical non-uniform handles.
+    // the second store operand tags the loop (1), work (2) or wrong arm (3).
     fn ped_searches(inverted: bool, repeat: bool, bypass: bool) -> (Module, [V; 4]) {
         let Kit {
             mut m,
@@ -15905,8 +15905,8 @@ mod pr3145_tests {
         (m, heap_args)
     }
 
-    // Inspect reachable uses after optimisation, independent of block numbering
-    // or join placement. Keep duplicate tags visible.
+    // inspect reachable uses after optimisation, independent of block numbering
+    // or join placement. keep duplicate tags visible.
     fn ped_writes(m: &Module) -> Vec<(u64, V)> {
         let mut writes: Vec<_> = m
             .dominator_tree()
@@ -16001,7 +16001,7 @@ mod pr3145_tests {
         let a = m.bin(b, Bin::LShr, a, zero);
         let a = m.bin(b, Bin::Mul, a, one);
         let a = m.bin(b, Bin::Or, a, a);
-        // There and back.
+        // there and back.
         let f = m.cast(b, Cast::Bitcast, a, f32t);
         let a = m.cast(b, Cast::Bitcast, f, i32t);
         // Constants: (262168 >> 16) & 127 = 4, 7 & 31 = 7, -8 >>s 1 = -4.
@@ -16012,10 +16012,10 @@ mod pr3145_tests {
         let k = m.bin(b, Bin::And, k, k127);
         let minus8 = m.i32(-8i32 as u32);
         let s = m.bin(b, Bin::AShr, minus8, one);
-        // A shift by the width is left alone.
+        // a shift by the width is left alone.
         let k32 = m.i32(32);
         let wide = m.bin(b, Bin::Shl, one, k32);
-        // A select between a value and itself, and on a constant.
+        // a select between a value and itself, and on a constant.
         let c = m.cmp(b, pred::IULT, zero, one);
         let sel = m.select(b, c, a, wide);
         let same = m.select(b, c, sel, sel);
@@ -16044,10 +16044,10 @@ mod pr3145_tests {
         let y = m.call(b, input, vec![one, one]);
         let a = m.bin(b, Bin::Add, x, zero);
         let p = m.bin(b, Bin::Mul, a, one);
-        // The same sum the other way round is another instruction.
+        // the same sum the other way round is another instruction.
         let xy = m.bin(b, Bin::Add, x, y);
         let yx = m.bin(b, Bin::Add, y, x);
-        // Constants compare here: 1 < 2, and nothing equals a NaN.
+        // constants compare here: 1 < 2, and nothing equals a NaN.
         let nan = m.f32(f32::NAN.to_bits());
         let lt = m.cmp(b, pred::OLT, one, two);
         let eq = m.cmp(b, pred::OEQ, nan, nan);
@@ -16058,7 +16058,7 @@ mod pr3145_tests {
         m.call(b, writes, vec![sel, p]);
         m.terminate(b, Term::Ret);
         m.optimise(ALL);
-        // Two inputs, x + 0.0, * 1.0, x + y and the store: y + x and the
+        // two inputs, x + 0.0, * 1.0, x + y and the store: y + x and the
         // selects are gone.
         assert_eq!(body(&m, b), 6);
         assert_eq!(stores(&m, b), [[xy, p]]);
@@ -16116,7 +16116,7 @@ mod pr3145_tests {
             join,
             ..
         } = diamond();
-        // The entry's value again in a branch; a branch's value again in
+        // the entry's value again in a branch; a branch's value again in
         // the other branch and in the join (neither is on every path).
         let top = m.call(b, pure, vec![x, y]);
         m.call(b, writes, vec![top, top]);
@@ -16157,7 +16157,7 @@ mod pr3145_tests {
         let d = m.call(b, reads, vec![three, three]);
         let d = m.cmp(b, pred::NE, d, three);
         let both = m.bin(b, Bin::And, c, d);
-        // Behind the branch: the condition again (a guard), its opposite
+        // behind the branch: the condition again (a guard), its opposite
         // comparison, and a guarded write.
         let guard = m.bin(then, Bin::And, c, d);
         let old = m.select(then, guard, x, y);
@@ -16166,7 +16166,7 @@ mod pr3145_tests {
         m.call(then, writes, vec![new, new]);
         let kept = m.select(other, c, x, y);
         m.call(other, writes, vec![kept, kept]);
-        // After the join nothing is known.
+        // after the join nothing is known.
         let open = m.select(join, c, x, y);
         m.call(join, writes, vec![open, open]);
         m.optimise(FOLD | FACTS);
@@ -16181,7 +16181,7 @@ mod pr3145_tests {
         let _ = both;
         m.write();
 
-        // Both terms of an `and` that held hold behind it.
+        // both terms of an `and` that held hold behind it.
         let Diamond {
             k:
                 Kit {
@@ -16206,7 +16206,7 @@ mod pr3145_tests {
         let z = m.select(inner, d, a, y);
         m.call(inner, writes, vec![z, z]);
         m.terminate(inner, Term::Br(out));
-        // Where the `and` did not hold either term may.
+        // where the `and` did not hold either term may.
         let w = m.select(out, d, x, y);
         m.call(out, writes, vec![w, w]);
         m.terminate(out, Term::Ret);
@@ -16230,7 +16230,7 @@ mod pr3145_tests {
             join,
         } = diamond();
         let i32t = m.int(32);
-        // Behind the branch the same test again: its other side is never
+        // behind the branch the same test again: its other side is never
         // run, and the join behind it has one value.
         let (deep, never, meet) = (m.new_block(), m.new_block(), m.new_block());
         m.terminate(then, Term::CondBr(c, deep, never));
@@ -16276,7 +16276,7 @@ mod pr3145_tests {
             ..
         } = diamond();
         let i32t = m.int(32);
-        // The entry reads (1, 1) for x: again in the entry it is x; in the
+        // the entry reads (1, 1) for x: again in the entry it is x; in the
         // next block it is read again.
         let one = m.i32(1);
         let again = m.call(b, reads, vec![one, one]);
@@ -16287,7 +16287,7 @@ mod pr3145_tests {
         m.call(b, writes, vec![sum, sum]);
         let below = m.call(then, reads, vec![one, one]);
         m.call(then, writes, vec![below, below]);
-        // A constant buffer cannot change: one load for the function.
+        // a constant buffer cannot change: one load for the function.
         let cfty = m.func_ty(i32t, vec![i32t, i32t]);
         let cb = m.function(
             "dx.op.cbufferLoadLegacy.i32",
@@ -16354,7 +16354,7 @@ mod pr3145_tests {
                 let tail = m.new_block();
                 m.terminate(join, Term::CondBr(c, then, tail));
                 m.terminate(tail, Term::Ret);
-                // The next iteration observes this store before reaching join.
+                // the next iteration observes this store before reaching join.
                 m.call(then, writes, vec![y, x]);
             }
             let second = m.call(
@@ -16484,13 +16484,13 @@ mod pr3145_tests {
         let raw_h = m.call(b, create, vec![op_create, bind, zero, non_unif]);
         let h = m.call(b, annotate, vec![op_ann, raw_h, props]);
 
-        // Give the fixture a proven range. An arbitrary u32 could wrap
+        // give the fixture a proven range. an arbitrary u32 could wrap
         // at +4 and must be kept scalar for 32-bit wrap safety.
         let bounded = m.i32(0x00ff_fff0);
         let x = m.bin(b, Bin::And, x, bounded);
         let y = m.bin(b, Bin::And, y, bounded);
 
-        // Out-of-order base offsets (x + 12, x + 0, x + 8, x + 4) coalesce to one mask=15 load.
+        // out-of-order base offsets (x + 12, x + 0, x + 8, x + 4) coalesce to one mask=15 load.
         let o12 = m.i32(12);
         let o8 = m.i32(8);
         let o4 = m.i32(4);
@@ -16512,7 +16512,7 @@ mod pr3145_tests {
         m.call(b, writes, vec![v0, v4]);
         m.call(b, writes, vec![v8, v12]);
 
-        // Constant offsets separated by a write stay two separate loads.
+        // constant offsets separated by a write stay two separate loads.
         let c0 = m.i32(64);
         let c4 = m.i32(68);
         let lc0 = m.call(b, load, vec![op_load, h, c0, undef, mask1, align4]);
@@ -16524,7 +16524,7 @@ mod pr3145_tests {
         let vc4 = m.cast(b, Cast::Bitcast, ec4, i32t);
         m.call(b, writes, vec![vc0, vc4]);
 
-        // Loads separated by a 1-dword gap (y + 16, y + 24) merge into mask=7 (lanes 0 and 2).
+        // loads separated by a 1-dword gap (y + 16, y + 24) merge into mask=7 (lanes 0 and 2).
         let o16 = m.i32(16);
         let o24 = m.i32(24);
         let g16 = m.bin(b, Bin::Add, y, o16);
@@ -16659,7 +16659,7 @@ mod pr3145_tests {
         let raw_heap = m.call(hdr, create_heap, vec![op_heap, inv_read, f_false, f_false]);
         let h_heap = m.call(hdr, annotate, vec![op_ann, raw_heap, props]);
         m.call(hdr, writes, vec![h_heap, var_read]);
-        // Non-uniform heap handle with variant index must stay in the loop.
+        // non-uniform heap handle with variant index must stay in the loop.
         let raw_nu = m.call(hdr, create_heap, vec![op_heap, idx, f_false, f_true]);
         m.call(hdr, writes, vec![raw_nu, var_read]);
         let next_iv = m.bin(hdr, Bin::Add, iv, one);
@@ -16685,7 +16685,7 @@ mod pr3145_tests {
             pre_calls.iter().filter(|&&n| n == "dx.op.annotateHandle").count(),
             2
         );
-        // Only the variant table read and non-uniform handle call remain in hdr.
+        // only the variant table read and non-uniform handle call remain in hdr.
         let hdr_loads = m.blocks[hdr]
             .body
             .iter()
@@ -16834,8 +16834,8 @@ mod pr3145_tests {
 
     // ---- the passes against an interpreter, on random programs ----
 
-    /// Runs `m` on `inputs`: the stores it makes, in order (and how it
-    /// ended). Reads a value before its definition ran: a panic.
+    /// runs `m` on `inputs`: the stores it makes, in order (and how it
+    /// ended). reads a value before its definition ran: a panic.
     fn run(m: &Module, inputs: &[u32]) -> Vec<(String, Vec<u64>)> {
         let mut vals: Vec<Option<u64>> = vec![None; m.insts.len()];
         let mut memory = [0u64; 16];
@@ -16856,7 +16856,7 @@ mod pr3145_tests {
         let (mut b, mut from) = (0usize, usize::MAX);
         for _ in 0..4000 {
             let blk = &m.blocks[b];
-            // Joins take their values together, before any is assigned.
+            // joins take their values together, before any is assigned.
             let joined: Vec<(u32, u64)> = blk
                 .phis
                 .iter()
@@ -17025,7 +17025,7 @@ mod pr3145_tests {
         trace
     }
 
-    /// A random structured program over a few registers, as the lowering
+    /// a random structured program over a few registers, as the lowering
     /// makes them: every register joined at every join, conditions tested
     /// again behind their branch, values computed again.
     struct Gen {
@@ -17037,7 +17037,7 @@ mod pr3145_tests {
         input: V,
         table: V,
         wave: V,
-        /// The operands of the block's last read (to read the place again,
+        /// the operands of the block's last read (to read the place again,
         /// and to store to it).
         last: Option<(V, V)>,
     }
@@ -17055,7 +17055,7 @@ mod pr3145_tests {
             self.regs[n]
         }
 
-        /// A register or a small constant.
+        /// a register or a small constant.
         fn value(&mut self) -> V {
             match self.next(4) {
                 0 => {
@@ -17118,7 +17118,7 @@ mod pr3145_tests {
                     self.k.m.bin(c, op, x, by)
                 }
                 5 | 6 => {
-                    // A guarded write: the old value where the guard fails.
+                    // a guarded write: the old value where the guard fails.
                     let g = self.cond();
                     let x = self.value();
                     self.k.m.select(self.cur, g, x, self.regs[d])
@@ -17138,7 +17138,7 @@ mod pr3145_tests {
                     self.k.m.call(c, self.k.reads, vec![x, y])
                 }
                 10 => {
-                    // A store, half the time to the place read last.
+                    // a store, half the time to the place read last.
                     let (mut x, y) = (self.value(), self.value());
                     let there = self.next(2) == 0;
                     if let Some((a, b)) = self.last
@@ -17150,7 +17150,7 @@ mod pr3145_tests {
                     return;
                 }
                 11 => {
-                    // Float arithmetic, read back as bits.
+                    // float arithmetic, read back as bits.
                     let (x, y) = (self.value(), self.value());
                     let (x, y) = (
                         self.k.m.cast(c, Cast::Bitcast, x, f32t),
@@ -17224,7 +17224,7 @@ mod pr3145_tests {
             self.last = None;
         }
 
-        /// A loop that runs at most a few times, every register joined at
+        /// a loop that runs at most a few times, every register joined at
         /// its head.
         fn repeat(&mut self, depth: u32) {
             let i32t = self.k.m.int(32);
@@ -17302,7 +17302,7 @@ mod pr3145_tests {
         }
         g.code(3);
         g.code(2);
-        // Every register is read at the end.
+        // every register is read at the end.
         for r in 0..g.regs.len() {
             let at = g.k.m.i32(r as u32);
             g.k.m.call(g.cur, g.k.writes, vec![at, g.regs[r]]);
@@ -17394,7 +17394,7 @@ mod pr3145_tests {
                 m.write();
             }
         }
-        // The programs are of the wasteful kind: the passes find work.
+        // the programs are of the wasteful kind: the passes find work.
         assert!(removed > 4000, "{removed} instructions removed");
     }
 
@@ -17421,14 +17421,14 @@ mod pr3145_tests {
 
         let tid = m.call(entry, load_input, vec![k0, k0]);
         let cl = m.bin(entry, Bin::And, tid, k63);
-        // Low half mask < cl
+        // low half mask < cl
         let sh_lo = m.bin(entry, Bin::And, cl, k31);
         let s1_lo = m.bin(entry, Bin::Shl, k1, sh_lo);
         let sub_lo = m.bin(entry, Bin::Sub, s1_lo, k1);
         let uge_lo = m.cmp(entry, pred::IUGE, cl, k32);
         let sel_lo = m.select(entry, uge_lo, km1, sub_lo);
         let cnt_lo = m.call(entry, unary_bits, vec![k_cb, sel_lo]);
-        // High half mask < cl
+        // high half mask < cl
         let ult_cl = m.cmp(entry, pred::IULT, cl, k32);
         let cl_m32 = m.bin(entry, Bin::Sub, cl, k32);
         let below_hi = m.select(entry, ult_cl, k0, cl_m32);
@@ -17577,10 +17577,10 @@ mod pr3145_tests {
 
     #[test]
     fn narrow_guarded_selects_skips_dead_select_sharing_operand_with_live_arm() {
-        // Regression test for red smoke / explosions in 6a17862db2c70793:
-        // When `outer = select(cond, mid, fallback)` narrows `mid = select(cond, op(v), v)`
+        // regression test for red smoke / explosions in 6a17862db2c70793:
+        // when `outer = select(cond, mid, fallback)` narrows `mid = select(cond, op(v), v)`
         // away (`uses[mid] -> 0`), `drop_dead_uses` drops `uses[v]` from 2 to 1 (its only
-        // remaining use is inside the live TRUE arm `op(v)`). Visiting the now-dead `mid`
+        // remaining use is inside the live TRUE arm `op(v)`). visiting the now-dead `mid`
         // used to see `uses[v] == 1` on `mid`'s false arm and mutate `v = bitcast(sel1)`
         // to the false arm of `sel1`, silently corrupting the live true arm.
         let Kit {
@@ -17980,7 +17980,7 @@ mod pr3145_tests {
         let fmin2 = m.emit_dx_op(entry, "binary.f32", Attr::ReadNone, f32t, 36, &[fmin1, fmad_const]);
         let f_bits = m.cast(entry, Cast::Bitcast, fmin2, i32t);
 
-        // Uniform heap handle with nonUniformIndex = true -> cleared to false
+        // uniform heap handle with nonUniformIndex = true -> cleared to false
         let cbuf_h = m.emit_dx_op(
             entry,
             "createHandleFromHeap",
@@ -18277,7 +18277,7 @@ mod pr3145_tests {
         let srv_b = m.emit_dx_op(entry, "createHandleFromBinding", Attr::ReadNone, h_ty, 217, &[bind, k0, bfalse]);
         let srv_h = m.emit_dx_op(entry, "annotateHandle", Attr::ReadNone, h_ty, 216, &[srv_b, props]);
 
-        // Uniform diamond: uniform groupId branch + uniform SRV rawBufferLoad -> Phi -> uniform heap index.
+        // uniform diamond: uniform groupId branch + uniform SRV rawBufferLoad -> Phi -> uniform heap index.
         let uni_c = m.cmp(entry, pred::NE, gid, k0);
         let u_left = m.new_block();
         let u_right = m.new_block();
@@ -18300,7 +18300,7 @@ mod pr3145_tests {
         let use_u = m.emit_dx_op(u_join, "rawBufferLoad.i32", Attr::ReadOnly, r_ty, 139, &[ann_u, k0, u_undef, mask1, k4]);
         let use_u0 = m.extract(u_join, use_u, 0);
 
-        // Divergent diamond: divergent threadId branch joining constant inputs -> Phi must stay non-uniform.
+        // divergent diamond: divergent threadId branch joining constant inputs -> Phi must stay non-uniform.
         let div_c = m.cmp(u_join, pred::NE, tid, k0);
         let d_left = m.new_block();
         let d_right = m.new_block();
@@ -18477,7 +18477,7 @@ mod pr3145_tests {
         let more = m.cmp(hdr, pred::IULT, uni_idx, limit);
         m.terminate(hdr, Term::CondBr(more, body, exit));
 
-        // Divergent if/else diamond inside loop that reconverges cleanly at `latch`.
+        // divergent if/else diamond inside loop that reconverges cleanly at `latch`.
         let lane_val = m.call(body, reads, vec![uni_idx, k0]);
         let div_cond = m.cmp(body, pred::EQ, lane_val, k0);
         m.terminate(body, Term::CondBr(div_cond, arm_t, arm_f));
@@ -18720,7 +18720,7 @@ mod pr3145_tests {
         m.ptr(f_wave_ty);
         let f_wave = m.function("dx.op.waveReadLaneFirst.i32", f_wave_ty, Some(Attr::ReadOnly), false);
 
-        // Unused function + unused constant table to exercise DEAD cleanup.
+        // unused function + unused constant table to exercise DEAD cleanup.
         let f_dead_ty = m.func_ty(i32t, vec![i32t]);
         m.ptr(f_dead_ty);
         let _f_dead = m.function("dx.op.unusedHelper", f_dead_ty, Some(Attr::ReadNone), false);
@@ -18779,7 +18779,7 @@ mod pr3145_tests {
         let cond = m.bin(b_entry, Bin::And, cmp_a, cmp_b);
         m.terminate(b_entry, Term::CondBr(cond, b_then, b_else));
 
-        // Both branches emit redundant ALU, opposite compares, selects, casts, GEPs, loads, waves.
+        // both branches emit redundant ALU, opposite compares, selects, casts, GEPs, loads, waves.
         let mut branch_out = [c0; 2];
         for (bi, &blk) in [b_then, b_else].iter().enumerate() {
             let mut local = pool.clone();
@@ -18823,13 +18823,13 @@ mod pr3145_tests {
             m.terminate(blk, Term::Br(b_join));
         }
 
-        // Duplicate phis in join block -> REUSE deduplicates them.
+        // duplicate phis in join block -> REUSE deduplicates them.
         let p1 = m.phi(b_join, i32t);
         let p2 = m.phi(b_join, i32t);
         m.set_phi(p1, vec![(branch_out[0], b_then), (branch_out[1], b_else)]);
         m.set_phi(p2, vec![(branch_out[1], b_else), (branch_out[0], b_then)]);
         let joined = m.bin(b_join, Bin::Add, p1, p2);
-        // Constant branch on some seeds to exercise prune().
+        // constant branch on some seeds to exercise prune().
         if seed.is_multiple_of(3) {
             let always = m.bool(true);
             m.terminate(b_join, Term::CondBr(always, b_loop, b_exit));
@@ -18837,7 +18837,7 @@ mod pr3145_tests {
             m.terminate(b_join, Term::Br(b_loop));
         }
 
-        // Loop with induction phi + invariant table read.
+        // loop with induction phi + invariant table read.
         let l_phi = m.phi(b_loop, i32t);
         let inv_r = m.call(b_loop, f_load, vec![op_load, h_srv, c0, undef, mask15, four]);
         let inv_v = m.extract(b_loop, inv_r, 0);
@@ -18875,7 +18875,7 @@ mod pr3145_tests {
             let b2 = m2.write();
             assert_eq!(b1, b2, "non-deterministic output on seed {seed}");
             assert!(b1.starts_with(b"BC\xC0\xDE"));
-            // Unused helper function & unused constant table must be dropped.
+            // unused helper function & unused constant table must be dropped.
             assert!(!m1.funcs.iter().any(|f| f.name == "dx.op.unusedHelper"));
             assert!(!m1.globals.iter().any(|g| g.name == "dead_tbl"));
         }
@@ -18986,7 +18986,7 @@ mod pr3145_tests {
         let kimax = s.m.i32(0x7FFF_FFFF);
 
         let res_i32 = s.m.named_struct("dx.types.ResRet.i32", vec![s.t.i32; 5]);
-        // Load a dynamic base x bounded below MAX_BYTE so Shader::op's MAX_BYTE clamp folds too.
+        // load a dynamic base x bounded below MAX_BYTE so Shader::op's MAX_BYTE clamp folds too.
         let r_in = s.op(b, "rawBufferLoad.i32", Attr::ReadOnly, res_i32, 139, &[h_srv, k0, undef, m1, k4]);
         let raw_x = s.m.extract(b, r_in, 0);
         let x = s.m.bin(b, Bin::And, raw_x, kmask);
@@ -18994,7 +18994,7 @@ mod pr3145_tests {
         let umin_max = s.op(b, "binary.i32", Attr::ReadNone, s.t.i32, 40, &[umax0, kmax]);
         let imax_min = s.op(b, "binary.i32", Attr::ReadNone, s.t.i32, 37, &[umin_max, kimin]);
         let imin_max = s.op(b, "binary.i32", Attr::ReadNone, s.t.i32, 38, &[imax_min, kimax]);
-        // Two adjacent loads at imin_max (= x) and x + 4 should coalesce via WIDE!
+        // two adjacent loads at imin_max (= x) and x + 4 should coalesce via WIDE!
         let l0 = s.op(b, "rawBufferLoad.i32", Attr::ReadOnly, res_i32, 139, &[h_srv, imin_max, undef, m1, k4]);
         let x4 = s.m.bin(b, Bin::Add, x, k4);
         let l1 = s.op(b, "rawBufferLoad.i32", Attr::ReadOnly, res_i32, 139, &[h_srv, x4, undef, m1, k4]);
@@ -19065,7 +19065,7 @@ mod pr3145_tests {
         assert!(strict[pa as usize], "SV_Position fadd must be strict");
         assert!(matches!(s.m.insts[pa as usize].op, Op::Bin(Bin::Add, ..)));
 
-        // Non-position TEXCOORD0 must contract to FMad and not be marked strict.
+        // non-position TEXCOORD0 must contract to FMad and not be marked strict.
         assert!(!strict[ta as usize], "TEXCOORD0 must not be strict");
         assert!(matches!(
             &s.m.insts[ta as usize].op,
@@ -19137,7 +19137,7 @@ mod pr3145_tests {
         let [c1, c2, c3, d, x, y] = std::array::from_fn(|_| m.load(b, ptr));
         let fls = m.bool(false);
 
-        // Two branches with duplicated 2-step `select(c2, select(c1, false, v), v)` guards
+        // two branches with duplicated 2-step `select(c2, select(c1, false, v), v)` guards
         let a1 = m.select(b, c1, fls, x);
         let a2 = m.select(b, c2, a1, x);
         let a3 = m.select(b, c3, a2, x);
@@ -19155,7 +19155,7 @@ mod pr3145_tests {
             .iter()
             .filter(|&&id| matches!(m.insts[id as usize].op, Op::Select(..)))
             .count();
-        // Original had 7 selects; collapsing + factoring leaves only 2 selects:
+        // original had 7 selects; collapsing + factoring leaves only 2 selects:
         // `select(c3 & c2 & c1, false, select(d, x, y))`!
         assert_eq!(select_count, 2, "7 nested duplicated selects should collapse to 2");
     }
@@ -19171,11 +19171,11 @@ mod pr3145_tests {
         let k64 = s.m.i32(64);
         let m15 = s.m.i8(15);
 
-        // Load 1: mask=15 at 32, only lane 0 extracted -> narrows to mask=1 at 32.
+        // load 1: mask=15 at 32, only lane 0 extracted -> narrows to mask=1 at 32.
         let l0 = s.op(b, "rawBufferLoad.f32", Attr::ReadOnly, s.t.res_ret, 139, &[h, k32, undef, m15, k4]);
         let e0 = s.m.extract(b, l0, 0);
 
-        // Load 2: mask=15 at 64, only lane 2 extracted -> mask=7, still at 64 and still lane 2:
+        // load 2: mask=15 at 64, only lane 2 extracted -> mask=7, still at 64 and still lane 2:
         // the load is not moved forward to 72.
         let l1 = s.op(b, "rawBufferLoad.f32", Attr::ReadOnly, s.t.res_ret, 139, &[h, k64, undef, m15, k4]);
         let e1 = s.m.extract(b, l1, 2);
@@ -19306,8 +19306,8 @@ mod pr3145_tests {
         let k16 = s.m.i32(16);
         let k20 = s.m.i32(20);
         let tid = s.op(b, "threadIdInGroup.i32", Attr::ReadNone, s.t.i32, 95, &[k0]);
-        // Two byte offsets in the same 16-byte row: (tid << 4) + 16 and (tid << 4) + 20.
-        // Shifting each right by 4 produces two distinct row SSA values that
+        // two byte offsets in the same 16-byte row: (tid << 4) + 16 and (tid << 4) + 20.
+        // shifting each right by 4 produces two distinct row SSA values that
         // `fuse_cbuffer_rows` proves map to the same constant-buffer row.
         let base = s.m.bin(b, Bin::Shl, tid, k4);
         let at0 = s.m.bin(b, Bin::Add, base, k16);

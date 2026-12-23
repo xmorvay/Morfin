@@ -1,78 +1,78 @@
 //! DXIL emission (decision 0003, step 3): a console vertex, pixel, compute
 //! or mesh shader as a PC DXIL container (SM 6.6) that host D3D12 accepts.
-//! Compute shaders keep the console's thread-group size; one that depends
+//! compute shaders keep the console's thread-group size; one that depends
 //! on the lane layout (cross-lane operations) declares the console's wave
 //! size (`WaveSize`), so the host device must support it.
 //!
-//! What the host binds for a translated shader ([`HostShader`]):
+//! what the host binds for a translated shader ([`HostShader`]):
 //!
 //! * **User data** at `b0, space 0` (32-bit root constants or a constant
 //!   buffer, per stage): dword `index` holds a root parameter's value, as
-//!   [`UserData`] lists. A root-constant dword is the constant. A view
+//!   [`UserData`] lists. a root-constant dword is the constant. a view
 //!   table (CBV/SRV/UAV) is the byte offset of its list in
 //!   `t<`[`SLOT_TABLES`]`>` times 8 (below); a sampler table is the byte
 //!   offset of its first descriptor in its heap, the descriptor index times
-//!   16 (the console's descriptor size). The code adds offsets in the
-//!   console's units (32 bytes a view descriptor, 16 a sampler). The heap
+//!   16 (the console's descriptor size). the code adds offsets in the
+//!   console's units (32 bytes a view descriptor, 16 a sampler). the heap
 //!   bases of dynamic resources are 0 and not listed.
 //! * **Descriptors** through SM 6.6 `ResourceDescriptorHeap[]` and
-//!   `SamplerDescriptorHeap[]`. The root signature needs
+//!   `SamplerDescriptorHeap[]`. the root signature needs
 //!   `CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED` and `SAMPLER_HEAP_DIRECTLY_INDEXED`.
-//!   - A view descriptor loaded through a root parameter of type `Table` is
+//!   - a view descriptor loaded through a root parameter of type `Table` is
 //!     the view at the heap slot the host wrote in dword (address / 32) of
 //!     the raw buffer `t<`[`SLOT_TABLES`]`>` in [`ROOT_CBV_SPACE`] (listed
 //!     in [`HostShader::root_srvs`]): the stage's lists of host view slots,
 //!     one per view table.
-//!   - A table's constant view is no descriptor of its own: the dword of
+//!   - a table's constant view is no descriptor of its own: the dword of
 //!     its list says where its constants lie, in the raw view of the title
 //!     memory the card reads in place ([`heap_view_slot`], by offset:
 //!     [`CONSTANTS_IN_HEAP`]) or at the start of a raw view the host made
 //!     for them, and the scalar loads of the console code read raw bytes
 //!     there.
-//!   - A sampler descriptor through a table, and any descriptor through the
+//!   - a sampler descriptor through a table, and any descriptor through the
 //!     heap itself (root types `ResourceHeap`, `SamplerHeap`: an index the
 //!     program computes), is at the index the console address gives: the
-//!     host heaps keep the title's order for the title's own slots. A
+//!     host heaps keep the title's order for the title's own slots. a
 //!     computed view index is clamped to [`view_title_limit`], the null
 //!     slot that ends the title's slots in the host heap.
 //! * **Immediate samplers** as static samplers `s<n>, space 0`, `n` the
 //!   position in [`HostShader::samplers`] (the console sampler words) and
 //!   [`HostShader::static_samplers`] (the same decoded into a D3D12 static
-//!   sampler description). Comparison sampling: an
+//!   sampler description). comparison sampling: an
 //!   immediate sampler it uses has a comparison filter there (bit 0x80);
 //!   a heap sampler it uses must be a comparison sampler on the host.
 //! * **Root CBVs and root SRVs** (raw buffers) as root descriptors
 //!   `b<i>` / `t<i>` in [`ROOT_CBV_SPACE`], `i` the title's root parameter
 //!   index ([`HostShader::root_cbvs`], [`HostShader::root_srvs`]); the
 //!   address the title sets is the buffer's.
-//! * **Vertex fetch**. The title's mesh and
+//! * **Vertex fetch**. the title's mesh and
 //!   vertex programs fetch vertices themselves with typed-format loads
 //!   (`tbuffer_load_format_*`): the format (8_8_8_8 unorm, 16_16 snorm,
 //!   2_10_10_10 unorm, 8_8_8_8 and 16_16_16_16 uint...) is in the
 //!   instruction, so the translation reads raw bytes and converts them
-//!   itself. Their descriptors are built around a root SRV (stride 1, no
+//!   itself. their descriptors are built around a root SRV (stride 1, no
 //!   record limit): the host binds the root SRV `t<slot>` above with the
-//!   address the title sets, nothing more. The vertex index, the stride
+//!   address the title sets, nothing more. the vertex index, the stride
 //!   and the attribute offset are the shader's own arithmetic on data in
 //!   that buffer (per-stream headers), not descriptor fields.
 //! * **Buffer views in the heap** are declared by how the shader reads
 //!   them: raw (ByteAddressBuffer) for dword loads and stores, atomics and
 //!   typed-format loads without an index; structured with the used-resource
 //!   entry's stride when indexed; typed with four 32-bit float channels for
-//!   `buffer_load_format_*` and `buffer_store_format_*`. The host's view at
+//!   `buffer_load_format_*` and `buffer_store_format_*`. the host's view at
 //!   that index must be of that kind and start at the console descriptor's
 //!   base address (raw: `R32_TYPELESS` with the raw flag), whatever kind the
-//!   title's view description says. Typed-format loads from heap
+//!   title's view description says. typed-format loads from heap
 //!   descriptors (1,024 world compute programs, ray-tracing material
 //!   resolves) read raw views this way.
 //!
-//! * **Texture atomics** use a scalar integer UAV. The host binds R32_UINT
-//!   for 32-bit operations and R32G32_UINT for 64-bit operations. The latter
+//! * **Texture atomics** use a scalar integer UAV. the host binds R32_UINT
+//!   for 32-bit operations and R32G32_UINT for 64-bit operations. the latter
 //!   require SM 6.6 atomic support on typed and descriptor-heap resources.
 //!
-//! Entry points: [`translate`] (container bytes as the title passes them
+//! entry points: [`translate`] (container bytes as the title passes them
 //! at pipeline creation → [`HostShader`]), [`emit`] (the same with the
-//! earlier stages already run). The root constants of each stage must
+//! earlier stages already run). the root constants of each stage must
 //! cover [`HostShader::user_data_dwords`]. Stability: these types and the
 //! binding scheme are what pipeline creation builds on; changes are
 //! announced.
@@ -82,24 +82,24 @@
 //! * **Mesh shaders** ([`HwStage::Ms`], `ms_6_6`): user data and
 //!   descriptors as above (the root constants visible to the mesh stage);
 //!   the pipeline is a mesh pipeline (pipeline-state stream, no input
-//!   layout) with the title's pixel shader. The thread group is the
+//!   layout) with the title's pixel shader. the thread group is the
 //!   console's in lanes (`[numthreads]` in the DXIL), the vertex and
-//!   primitive maxima its own, triangles only, no wave size required. The
+//!   primitive maxima its own, triangles only, no wave size required. the
 //!   console numbers groups in x only: the draw path passes the title's
-//!   count as `DispatchMesh(x, 1, 1)`. Per-primitive outputs (`PSG1`) are
+//!   count as `DispatchMesh(x, 1, 1)`. per-primitive outputs (`PSG1`) are
 //!   the console's, without `SV_PrimitiveID` and `SV_CullPrimitive` (the
 //!   console never exports them).
 //! * **Rectangle lists** ([`rect_list_gs`], `gs_6_6`): the console draws a
-//!   rectangle from three vertices; the host has no such topology. A
+//!   rectangle from three vertices; the host has no such topology. a
 //!   pipeline the title makes for rectangles (topology type 19) gets a
 //!   geometry shader of ours between the translated vertex and pixel
 //!   shaders and draws triangle lists with the title's own vertex counts.
-//!   It binds nothing.
+//!   it binds nothing.
 
 mod abi;
 mod alike;
 mod bitcode;
-/// The wave-wide retry of SCC joined behind a per-lane skip, by thread-group size.
+/// the wave-wide retry of SCC joined behind a per-lane skip, by thread-group size.
 #[cfg(test)]
 mod widen_tests;
 #[cfg(test)]
@@ -166,17 +166,17 @@ pub use interphigh::{
 };
 pub use shader::{MESH_REPORT_BUCKETS, MESH_REPORT_DWORDS, mesh_report_cell, mesh_report_slot};
 
-/// The loop limit without an override: 2^20.
+/// the loop limit without an override: 2^20.
 pub const DEFAULT_LOOP_LIMIT: u32 = lower::LOOP_LIMIT;
 
-/// The iteration count after which a translated loop is left, per lane and
+/// the iteration count after which a translated loop is left, per lane and
 /// per entry into the loop: [`DEFAULT_LOOP_LIMIT`].
 ///
-/// With the `diagnostics` feature, `MORFIN_SHADER_LOOP_LIMIT` (decimal or
-/// `0x` hex, at least 1) sets it instead. A loop that hits the limit in
+/// with the `diagnostics` feature, `MORFIN_SHADER_LOOP_LIMIT` (decimal or
+/// `0x` hex, at least 1) sets it instead. a loop that hits the limit in
 /// every lane of a full-screen pass still runs for seconds (2^20 times a
 /// 4K screen is about 10^13 iterations); a much lower limit shows whether
-/// such loops are what makes a frame slow. The value is part of the
+/// such loops are what makes a frame slow. the value is part of the
 /// translation, so the shader cache must key on it (`morfin-host-gpu`'s does).
 pub fn loop_limit() -> u32 {
     static LIMIT: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
@@ -189,15 +189,15 @@ pub fn loop_limit() -> u32 {
     })
 }
 
-/// Whether a lane stopped by the iteration limit ([`loop_limit`]) says so:
+/// whether a lane stopped by the iteration limit ([`loop_limit`]) says so:
 /// with the `diagnostics` feature and `MORFIN_LOOP_REPORT` set (not `0`),
 /// the back edge that stops it stores the program's hash and the loop
 /// header's console offset into the host's report buffer
 /// ([`loop_report_slot`], `shader::Shader::report_loop`), and the host says
-/// each loop once (`morfin-host-gpu`'s `loopreport`). So one run names every
+/// each loop once (`morfin-host-gpu`'s `loopreport`). so one run names every
 /// program whose loop ends at the limit and not by its own test: a
 /// translation that does not end (a value two host waves do not share), or
-/// a count read from data the host has not got. The store changes the
+/// a count read from data the host has not got. the store changes the
 /// translation, so the switch is part of the shader cache's key
 /// ([`crate::SWITCHES`]); a pixel program with it writes a view, which the
 /// card may run without early depth tests.
@@ -208,16 +208,16 @@ pub fn loop_report() -> bool {
     })
 }
 
-/// Use the host's float multiply for the legacy multiply family.
+/// use the host's float multiply for the legacy multiply family.
 const FAST_MUL_LEGACY: u32 = 256;
 
-/// Enable LLVM/DXIL fast-math flags (`fast`) on f32 arithmetic and lower
+/// enable LLVM/DXIL fast-math flags (`fast`) on f32 arithmetic and lower
 /// f32/f16 max/min, med3, fract, f32-to-f16, and mad/mac to direct hardware
 /// DXIL intrinsics instead of multi-instruction NaN/signed-zero/software
 /// emulations.
 pub(crate) const FAST_FP: u32 = 512;
 
-/// In a program with a float class check, keep the exact legacy multiply
+/// in a program with a float class check, keep the exact legacy multiply
 /// only where a class check, an ordered or unordered compare, or a strict
 /// output can read the product (its backward cone), and take the host
 /// multiply elsewhere as programs without a check do.
@@ -225,13 +225,13 @@ pub(crate) const CLASS_CONE_MUL: u32 = 16384;
 
 static RX_9000: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-// VGLALALA, vodka-rdna #76. Keep v0.7.0's default pass mask on the
-// reported RX 9070 and 9060 families. Don't infer it for unknown PCI IDs.
+// VGLALALA, vodka-rdna #76. keep v0.7.0's default pass mask on the
+// reported RX 9070 and 9060 families. don't infer it for unknown PCI IDs.
 fn rx_9000_device(vendor: u32, device: u32) -> bool {
     vendor == 0x1002 && matches!(device, 0x7550 | 0x7590)
 }
 
-/// Record the selected adapter before preparation or gameplay creates a cache key.
+/// record the selected adapter before preparation or gameplay creates a cache key.
 pub fn set_host_rx_9000(vendor: u32, device: u32) -> bool {
     let selected = rx_9000_device(vendor, device);
     RX_9000.store(selected, std::sync::atomic::Ordering::Relaxed);
@@ -243,7 +243,7 @@ pub fn host_rx_9000() -> bool {
     RX_9000.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// The lowering and clean-up passes that run before DXIL is written.
+/// the lowering and clean-up passes that run before DXIL is written.
 /// `MORFIN_SHADER_OPT`:
 /// - unset: every pass except fast floating-point math on AMD devices
 ///   outside the RX 9000 allowlist. `MORFIN_AMD_FAST_FP=0/1` overrides both
@@ -269,10 +269,10 @@ pub fn host_rx_9000() -> bool {
 ///   interval scan loop rewriting.
 ///   8192 raw SRV load reuse across write-free dominated blocks (`DOM_LOADS`).
 ///
-/// Part of the translation: the shader cache keys on it (`morfin-host-gpu`'s
+/// part of the translation: the shader cache keys on it (`morfin-host-gpu`'s
 /// does).
 pub fn shader_opt() -> u32 {
-    // A tool may ask before a device is selected. Cache the parsed options,
+    // a tool may ask before a device is selected. cache the parsed options,
     // then choose the effective mask for both translation and the cache key.
     static PASSES: std::sync::OnceLock<ShaderPasses> = std::sync::OnceLock::new();
     let passes = PASSES.get_or_init(|| {
@@ -299,7 +299,7 @@ impl ShaderPasses {
     fn new(mask: Option<&str>, fast: Option<&str>) -> Self {
         let other = shader_passes(mask, fast, false);
         let radeon = shader_passes(mask, fast, true);
-        // Both masks already honor an explicit MORFIN_SHADER_OPT. Only a
+        // both masks already honor an explicit MORFIN_SHADER_OPT. only a
         // recognized AMD override should replace the family default.
         let rx_9000 = if lighting_override(fast).is_some() { radeon } else { other };
         Self { other, radeon, rx_9000 }
@@ -314,8 +314,8 @@ fn lighting_override(value: Option<&str>) -> Option<bool> {
     }
 }
 
-/// Adapted from VGLALALA/vodka-rdna 91aa79c. Fast math can spread NaN/Inf
-/// through indirect lighting on Radeon. A valid explicit mask still wins.
+/// adapted from VGLALALA/vodka-rdna 91aa79c. fast math can spread NaN/Inf
+/// through indirect lighting on Radeon. a valid explicit mask still wins.
 fn shader_passes(value: Option<&str>, amd_fast: Option<&str>, amd: bool) -> u32 {
     let parsed = value
         .map(str::trim)
@@ -416,116 +416,116 @@ fn parse_loop_limit(value: Option<&str>) -> u32 {
     }
 }
 
-/// The digest D3D12 checks in a DXBC container's header (bytes 4..20): the
+/// the digest D3D12 checks in a DXBC container's header (bytes 4..20): the
 /// hash of the container's bytes from 20 on, as translations carry it
-/// (`container::hash`). For containers made elsewhere (shader replacement).
+/// (`container::hash`). for containers made elsewhere (shader replacement).
 pub fn container_digest(container: &[u8]) -> [u8; 16] {
     container::hash(container.get(20..).unwrap_or_default())
 }
 
-/// A translated shader and what the host binds for it.
+/// a translated shader and what the host binds for it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HostShader {
     pub stage: HwStage,
-    /// The DXIL container, hashed as D3D12 expects.
+    /// the DXIL container, hashed as D3D12 expects.
     pub dxil: Vec<u8>,
-    /// The user-data dwords the shader reads.
+    /// the user-data dwords the shader reads.
     pub user_data: Vec<UserData>,
-    /// Immediate samplers: the four sampler words of `s<n>`.
+    /// immediate samplers: the four sampler words of `s<n>`.
     pub samplers: Vec<[u32; 4]>,
-    /// The same samplers decoded, `s<n>` at position n: the static sampler
+    /// the same samplers decoded, `s<n>` at position n: the static sampler
     /// descriptions the host's root signature declares.
     pub static_samplers: Vec<StaticSampler>,
-    /// Root CBVs the shader reads: root parameter indices, each bound as
+    /// root CBVs the shader reads: root parameter indices, each bound as
     /// `b<index>` in [`ROOT_CBV_SPACE`].
     pub root_cbvs: Vec<u8>,
-    /// Root SRVs (raw buffers) the shader reads: `t<index>` in
+    /// root SRVs (raw buffers) the shader reads: `t<index>` in
     /// [`ROOT_CBV_SPACE`].
     pub root_srvs: Vec<u8>,
-    /// Root UAVs (raw buffers) the shader reads or writes: `u<index>` in
+    /// root UAVs (raw buffers) the shader reads or writes: `u<index>` in
     /// [`ROOT_CBV_SPACE`].
     pub root_uavs: Vec<u8>,
-    /// Heap descriptors that can be selected from root state at bind time.
+    /// heap descriptors that can be selected from root state at bind time.
     pub root_indexed_views: Vec<crate::resource::RootIndexedView>,
-    /// Table descriptors (root parameter, dword in the table), in order,
+    /// table descriptors (root parameter, dword in the table), in order,
     /// whose buffer the shader moves sixteen bits a channel through as
     /// unsigned integers, through an unsigned handle: every access through
     /// the place is a d16
     /// typed access (`buffer_load_format_d16_*`, `buffer_store_format_d16_*`)
     /// or a format load whose result the code reads only as halves, and the
-    /// program picks nothing from that table at run time. On the console
+    /// program picks nothing from that table at run time. on the console
     /// those 16 bits move as they are through a 16-bit integer view (the
     /// title's `R16G16B16A16_UINT` and `R16_UINT` buffers) and a 16-bit
     /// float one alike; an unsigned view carries them unchanged, and the
     /// host shows a 16-bit float or signed buffer view at these places as
     /// the unsigned format of the same layout.
     pub half_views: Vec<(u8, u32)>,
-    /// The accesses lowered so, for the log.
+    /// the accesses lowered so, for the log.
     pub half_accesses: u32,
-    /// A console wave64 compute program run as two host waves of 32 that meet at a group
+    /// a console wave64 compute program run as two host waves of 32 that meet at a group
     /// barrier around its LDS accesses (`lower::Lower::split_lds`): the meetings made, and
     /// those left out where no LDS write can lie since the halves last met
-    /// (`lower::lds_left_out`). Zero for every other program.
+    /// (`lower::lds_left_out`). zero for every other program.
     pub lds_meetings: [u32; 2],
-    /// The tables' constant views the program reads, each one it loads from
+    /// the tables' constant views the program reads, each one it loads from
     /// a fixed place in a table ([`SLOT_TABLES`]): root parameter, dword of
     /// the view in its table, the end of the bytes it reads there at
     /// offsets fixed in its code, and the number of its reads at offsets
-    /// the code computes. For the host's diagnostics: the reads past a
+    /// the code computes. for the host's diagnostics: the reads past a
     /// view's size.
     pub constant_reads: Vec<(u8, u32, u32, u32)>,
-    /// The table entries (root parameter, entry) whose dword the program
+    /// the table entries (root parameter, entry) whose dword the program
     /// takes as a view's heap slot alone: it reads the view's descriptor as
     /// numbers (its size), reads or writes the view through a handle that
     /// is no raw shader view's, or (for the programs
     /// `by_hash::BOUNDED_SCALAR_READS` names) needs its bounds for a scalar
-    /// buffer read at an offset the code computes. With
+    /// buffer read at an offset the code computes. with
     /// [`EVERY_ENTRY`] for the entry: any entry of the table (it reaches
-    /// the table for such a use at a place its code does not fix). At
+    /// the table for such a use at a place its code does not fix). at
     /// every other entry the host may name a buffer view's bytes where they
     /// lie in place of a view ([`BYTES_IN_HEAP`]): the program makes only
     /// raw handles of it, which take the dword either way, or none.
     pub slot_views: Vec<(u8, u32)>,
-    /// Static table-bound constant buffers promoted to native root CBVs
+    /// static table-bound constant buffers promoted to native root CBVs
     /// (`b<b_reg>` in [`ROOT_CBV_SPACE`]): `(b_reg, table_root_slot, table_entry_index)`.
     pub promoted_cbvs: Vec<(u8, u8, u32)>,
-    /// Static read-only constant-offset table buffer SRVs promoted to native root
+    /// static read-only constant-offset table buffer SRVs promoted to native root
     /// SRVs (`t<t_reg>` in [`ROOT_CBV_SPACE`]):
     /// `(t_reg, table_root_slot, table_entry_index, max_bytes)`.
     pub promoted_srvs: Vec<(u8, u8, u32, u32)>,
-    /// Static read-only table SRVs (dynamic-offset raw buffers and textures/typed buffers)
+    /// static read-only table SRVs (dynamic-offset raw buffers and textures/typed buffers)
     /// promoted to 1-DWORD native root descriptor tables (`t<t_reg>` in
     /// [`PROMOTED_TABLE_SRV_SPACE`]):
     /// `(t_reg, table_root_slot, table_entry_index, dxil_shape)` where `dxil_shape` is
     /// `1,2,4,5,6,7,9,10,11` with bit `0x80` set for unsigned-integer typed views.
     pub promoted_table_srvs: Vec<(u8, u8, u32, u8)>,
-    /// How many of [`Self::promoted_table_srvs`], counted from its end, share
+    /// how many of [`Self::promoted_table_srvs`], counted from its end, share
     /// one root descriptor table (a *bundle*, `MORFIN_BUNDLE_TABLE_SRVS`).
     pub promoted_bundle: u8,
-    /// Sampler tables bound as root descriptor tables (`s<s_reg>..` in
+    /// sampler tables bound as root descriptor tables (`s<s_reg>..` in
     /// [`PROMOTED_TABLE_SRV_SPACE`], `MORFIN_PROMOTE_SAMPLERS`):
     /// `(first_s_reg, table_root_slot, first_entry, count)`.
     pub promoted_samplers: Vec<(u8, u8, u32, u8)>,
-    /// Static table UAVs promoted to a 1-DWORD root descriptor table
+    /// static table UAVs promoted to a 1-DWORD root descriptor table
     /// (`u<u_reg>` in [`PROMOTED_TABLE_SRV_SPACE`], `MORFIN_PROMOTE_TABLE_UAVS`):
     /// `(u_reg, table_root_slot, table_entry_index, dxil_shape)`.
     pub promoted_table_uavs: Vec<(u8, u8, u32, u8)>,
-    /// Number of planned raw table SRVs (`t0..t(base-1)`) ahead of any promoted
+    /// number of planned raw table SRVs (`t0..t(base-1)`) ahead of any promoted
     /// raw table UAVs in `USER_PROMOTED_SRV_SHIFTS`.
     pub raw_uav_shift_base: u8,
-    /// True when non-heap [`SLOT_TABLES`] words pack `(shift >> 2)` in bits
+    /// true when non-heap [`SLOT_TABLES`] words pack `(shift >> 2)` in bits
     /// `28..29` (`SHIFT_PACK_SHIFT`).
     pub packed_shifts: bool,
 }
 
-/// The entry of [`HostShader::slot_views`] that stands for every entry of
+/// the entry of [`HostShader::slot_views`] that stands for every entry of
 /// its table.
 pub const EVERY_ENTRY: u32 = u32::MAX;
 
-/// The most DWORDs a D3D12 root signature holds.
+/// the most DWORDs a D3D12 root signature holds.
 pub const ROOT_SIGNATURE_DWORDS: u32 = 64;
 
-/// The most root-signature DWORDs one stage's parameters may take while it
+/// the most root-signature DWORDs one stage's parameters may take while it
 /// carries promoted bindings (`MORFIN_ROOT_BUDGET_GUARD`).
 pub fn stage_root_cap(stage: HwStage) -> u32 {
     match stage {
@@ -535,7 +535,7 @@ pub fn stage_root_cap(stage: HwStage) -> u32 {
     }
 }
 
-/// The root-signature DWORDs of one stage's parameters as `morfin-host-gpu`
+/// the root-signature DWORDs of one stage's parameters as `morfin-host-gpu`
 /// declares them (`pipeline/host.rs`).
 pub fn root_dwords_of(user_dwords: u32, root_cbvs: &[u8], root_srvs: &[u8], root_uavs: &[u8], tables: u32) -> u32 {
     let srvs: u32 = root_srvs.iter().map(|&s| if s == SLOT_TABLES { 1 } else { 2 }).sum();
@@ -544,8 +544,8 @@ pub fn root_dwords_of(user_dwords: u32, root_cbvs: &[u8], root_srvs: &[u8], root
 }
 
 impl HostShader {
-    /// Size of the user-data buffer the shader declares, in dwords (a
-    /// multiple of 4; 0 when it reads none). Root constants must cover it.
+    /// size of the user-data buffer the shader declares, in dwords (a
+    /// multiple of 4; 0 when it reads none). root constants must cover it.
     pub fn user_data_dwords(&self) -> u32 {
         let n = self
             .user_data
@@ -556,7 +556,7 @@ impl HostShader {
         n.next_multiple_of(4)
     }
 
-    /// The root-signature DWORDs this stage's parameters take ([`root_dwords_of`]).
+    /// the root-signature DWORDs this stage's parameters take ([`root_dwords_of`]).
     pub fn root_dwords(&self) -> u32 {
         root_dwords_of(
             self.user_data_dwords(),
@@ -572,7 +572,7 @@ impl HostShader {
         )
     }
 
-    /// The entries of [`Self::promoted_table_srvs`] that have a root
+    /// the entries of [`Self::promoted_table_srvs`] that have a root
     /// descriptor table each, and those of the bundle ([`Self::promoted_bundle`]).
     pub fn table_srv_split(&self) -> (&[(u8, u8, u32, u8)], &[(u8, u8, u32, u8)]) {
         let n = self.promoted_table_srvs.len();
@@ -580,14 +580,14 @@ impl HostShader {
         self.promoted_table_srvs.split_at(n - bundled)
     }
 
-    /// The bundle's range: its first register and its descriptor count.
+    /// the bundle's range: its first register and its descriptor count.
     pub fn bundle_range(&self) -> Option<(u8, u8)> {
         let (_, bundled) = self.table_srv_split();
         let (first, last) = (bundled.first()?.0, bundled.last()?.0);
         Some((first, last.checked_sub(first)?.checked_add(1)?))
     }
 
-    /// Whether any binding of the stage was promoted out of its tables.
+    /// whether any binding of the stage was promoted out of its tables.
     pub fn has_promotions(&self) -> bool {
         !(self.promoted_cbvs.is_empty()
             && self.promoted_srvs.is_empty()
@@ -597,38 +597,38 @@ impl HostShader {
     }
 }
 
-/// How many of `n` promoted table SRVs a bundle of `bundle` holds.
+/// how many of `n` promoted table SRVs a bundle of `bundle` holds.
 pub fn bundle_len(n: usize, bundle: u8) -> usize {
     let b = usize::from(bundle).min(n);
     if b >= 2 { b } else { 0 }
 }
 
-/// The root descriptor tables the promoted bindings take, a DWORD each.
+/// the root descriptor tables the promoted bindings take, a DWORD each.
 pub fn promoted_tables_of(table_srvs: usize, bundle: u8, samplers: usize, table_uavs: usize) -> u32 {
     let bundled = bundle_len(table_srvs, bundle);
     (table_srvs - bundled + usize::from(bundled != 0) + samplers + usize::from(table_uavs != 0)) as u32
 }
 
-/// One dword of user data and the root parameter that fills it.
+/// one dword of user data and the root parameter that fills it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UserData {
-    /// Dword in the user-data buffer (the console's user-data index).
+    /// dword in the user-data buffer (the console's user-data index).
     pub index: u32,
-    /// Root parameter index in the title's root signature.
+    /// root parameter index in the title's root signature.
     pub slot: u8,
     /// `Constants` or `Table` (see the module notes for the value).
     pub root: RootType,
-    /// Dword within the parameter.
+    /// dword within the parameter.
     pub dword: u32,
 }
 
-/// Translates the vertex, pixel, compute or mesh program of a console
+/// translates the vertex, pixel, compute or mesh program of a console
 /// shader container.
 pub fn translate(container: &[u8]) -> Result<HostShader, ShaderError> {
     let first = translate_for_host(container);
-    // A host whose widest waves are 64 lanes (AMD RDNA) runs waves of 32 too: a program that
+    // a host whose widest waves are 64 lanes (AMD RDNA) runs waves of 32 too: a program that
     // does not translate for 64 lanes is translated once more with the forms for 32 lanes,
-    // the ones tested on NVIDIA. Every program that translates stays as it was.
+    // the ones tested on NVIDIA. every program that translates stays as it was.
     if matches!(first, Err(ShaderError::Unsupported { .. })) && host_is_amd() && lower::host_runs_wave64() && !host_uses_wave32() {
         if let Ok(shader) = lower::with_forced_wave32(|| translate_for_host(container)) {
             return Ok(shader);
@@ -643,12 +643,12 @@ fn translate_for_host(container: &[u8]) -> Result<HostShader, ShaderError> {
     let _zone = morfin_host_tracy::zone!("shader: translate");
     let c = Container::parse(container)?;
     let mut native = translated_program(&c)?;
-    // The PostFX effects [`with_postfx_strips`] leaves out, in the console code before anything
+    // the PostFX effects [`with_postfx_strips`] leaves out, in the console code before anything
     // reads it: every form and retry below starts from this program (as Darner's
     // `translate_plain`).
     postfx::apply(&mut native);
     let p = crate::spill::build(&native)?;
-    // Host ray queries in place of listed structure walks ([`sites`]); as before if that
+    // host ray queries in place of listed structure walks ([`sites`]); as before if that
     // form does not translate.
     if let Some(q) = sites::substituted(&c, &native, &p) {
         match translate_built(&c, &native, &q) {
@@ -659,8 +659,8 @@ fn translate_for_host(container: &[u8]) -> Result<HostShader, ShaderError> {
     translate_built(&c, &native, &p)
 }
 
-/// A pixel variant paired only with a reduced mesh output signature.
-/// Preserve the normal and quad variants' original interpolation and ABI.
+/// a pixel variant paired only with a reduced mesh output signature.
+/// preserve the normal and quad variants' original interpolation and ABI.
 pub fn link_pixel(original: &[u8], quad: bool, lean: bool) -> Result<HostShader, ShaderError> {
     lower::with_linked_pixel(|| {
         let emit = || if quad { translate_quad_masked(original) } else { translate(original) };
@@ -668,8 +668,8 @@ pub fn link_pixel(original: &[u8], quad: bool, lean: bool) -> Result<HostShader,
     })
 }
 
-/// Oversized mesh stages cache a depth-only form. A color pipeline must
-/// link these against its actual pixel signature before PSO creation. Keep
+/// oversized mesh stages cache a depth-only form. a color pipeline must
+/// link these against its actual pixel signature before PSO creation. keep
 /// the same root ABI and never infer reachability from a shader hash.
 pub fn link_mesh(
     original: &[u8], cached: &[u8], pixel: &[u8], lean: bool,
@@ -700,12 +700,12 @@ pub fn link_mesh(
 /// [`translate`] of a pixel program's container, as the variant that takes the
 /// quad sample mask: the program begins by killing every pixel whose bit of the
 /// [`USER_QUAD_MASK`] dword is clear, and is depth-tested after it runs
-/// (`lower::with_quad_mask`). Programs of other stages translate as by [`translate`].
+/// (`lower::with_quad_mask`). programs of other stages translate as by [`translate`].
 pub fn translate_quad_masked(container: &[u8]) -> Result<HostShader, ShaderError> {
     lower::with_quad_mask(|| translate(container))
 }
 
-/// The pixel stage of the quad mask variant of a pipeline that has none (depth or
+/// the pixel stage of the quad mask variant of a pipeline that has none (depth or
 /// stencil only): it reads the position the first stage writes (`first`, its
 /// translation's container, at the same row of its signature), kills the pixels
 /// whose bit of the [`USER_QUAD_MASK`] dword is clear and writes no target.
@@ -757,12 +757,12 @@ pub fn quad_mask_ps(first: &[u8]) -> Result<HostShader, ShaderError> {
     })
 }
 
-/// The stage selected by the normal translator, before lowering or substitution.
+/// the stage selected by the normal translator, before lowering or substitution.
 pub fn translation_stage(container: &[u8]) -> Result<HwStage, ShaderError> {
     Ok(translated_program(&Container::parse(container)?)?.stage)
 }
 
-/// The program of `c` that [`translate`] translates: its vertex, pixel, compute or mesh
+/// the program of `c` that [`translate`] translates: its vertex, pixel, compute or mesh
 /// program.
 fn translated_program(c: &Container) -> Result<NativeProgram, ShaderError> {
     let dxil = c
@@ -782,18 +782,18 @@ fn translated_program(c: &Container) -> Result<NativeProgram, ShaderError> {
         })
 }
 
-/// Whether [`translate`] of `container` can differ between builds with and without the
+/// whether [`translate`] of `container` can differ between builds with and without the
 /// `diagnostics` feature: in a diagnostics build, for a program with a site with a candidate body
 /// in [`sites`]' table, which such a build counts ([`sites::counted`], for no other program).
-/// The translation reads the feature nowhere else but in [`loop_limit`], whose value is a setting
-/// of its own. The shader cache keys on it.
+/// the translation reads the feature nowhere else but in [`loop_limit`], whose value is a setting
+/// of its own. the shader cache keys on it.
 pub fn differs_by_diagnostics(container: &[u8]) -> bool {
     sites::counted() && Container::parse(container).is_ok_and(|c| sites::has_bodies(by_hash::hash(&c)))
 }
 
-/// [`translate`] of the program built. A pixel program whose killed lanes go on with their
+/// [`translate`] of the program built. a pixel program whose killed lanes go on with their
 /// quad ([`structure::live_quad_sources`]) and does not translate so is translated with them
-/// leaving at the kill ([`structure::without_live_quads`]), as before they went on. With
+/// leaving at the kill ([`structure::without_live_quads`]), as before they went on. with
 /// [`no_live_quads`] on, the first form is not tried: such a program is translated with every
 /// lane going on past the kill if `MORFIN_KILLS_GO_ON` takes it ([`kills_go_on`]: an AMD
 /// card's default but on RDNA 2, unless turned off), else with the killed lanes leaving at the
@@ -801,14 +801,14 @@ pub fn differs_by_diagnostics(container: &[u8]) -> bool {
 fn translate_built(c: &Container, native: &NativeProgram, p: &ir::Program) -> Result<HostShader, ShaderError> {
     FELL_BACK.with(|f| f.set(None));
     if native.stage != HwStage::Ps {
-        // Whole-quad mode is a pixel program's: no other stage has a kill that goes on.
+        // whole-quad mode is a pixel program's: no other stage has a kill that goes on.
         return structure::without_live_quads(|| translate_structured(c, native, p));
     }
     if no_live_quads() {
         if kills_go_on_takes(kills_go_on(), lower::host_is_amd(), kills_go_on_default(), by_hash::hash(c))
             && !structure::live_quad_sources(p).is_empty()
         {
-            // Every lane goes on past the kills; a program that does not translate so leaves
+            // every lane goes on past the kills; a program that does not translate so leaves
             // at them, as one that does not translate in the first form does.
             return match lower::with_kills_going_on(|| translate_structured(c, native, p)) {
                 Err(e) => {
@@ -829,7 +829,7 @@ fn translate_built(c: &Container, native: &NativeProgram, p: &ir::Program) -> Re
     }
 }
 
-/// Whether killed pixels leave at the kill rather than go on with their quad: on AMD hosts,
+/// whether killed pixels leave at the kill rather than go on with their quad: on AMD hosts,
 /// where the other form lost the device seconds into the world (larp #353, #430; why AMD's
 /// driver faults on it is not known). `MORFIN_NO_LIVE_QUADS`: `1` on, `0` off.
 pub fn no_live_quads() -> bool {
@@ -843,36 +843,36 @@ pub fn no_live_quads() -> bool {
 /// [from larp #3535] `MORFIN_KILLS_GO_ON`: of the pixel programs [`no_live_quads`] takes, those
 /// translated with every lane going on past the kill, the killed ones until the export
 /// ([`lower::with_kills_going_on`]), instead of with the killed lanes leaving at the kill.
-/// `0`, `all`, `rdna-exclusions` or a list of program hashes ([`read_kills_go_on`]). Unset, it takes every such
+/// `0`, `all`, `rdna-exclusions` or a list of program hashes ([`read_kills_go_on`]). unset, it takes every such
 /// program except host exclusions on AMD beyond RDNA 2 ([`kills_go_on_default`]); on another card it
 /// takes none, whatever it says ([`kills_go_on_takes`]). `0` gives the translations from
 /// before this form: the switch to set where the form removes the device.
 ///
-/// With the killed lanes leaving at the kill, the lanes beside them lose their quad partners:
+/// with the killed lanes leaving at the kill, the lanes beside them lose their quad partners:
 /// the level of detail of a texture sampled past the kill is undefined there, which shows as
-/// thin stair-stepped outlines above tree canopies (larp #3027). In this form a lane that goes
+/// thin stair-stepped outlines above tree canopies (larp #3027). in this form a lane that goes
 /// on keeps its partners, and as in the other form no lane reads the live bits of its quad
 /// (`isHelperLane`, quad reads) and none leaves at the kill: the two things the first form
 /// does where AMD's Windows driver removed the device (larp #353).
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum KillsGoOn {
-    /// Not set, or not readable: host default minus its program exclusions.
+    /// not set, or not readable: host default minus its program exclusions.
     ByHost,
-    /// Keep the host policy except on five reported AMD driver hangs.
+    /// keep the host policy except on five reported AMD driver hangs.
     RdnaExclusions,
     /// `0`, `off`, `none`, `false`, `no`.
     None,
     /// `1`, `on`, `all`, `true`, `yes`, also as one entry of a list (`all,<hash>`).
     All,
-    /// A list of program hashes (16 hex digits each, `0x` before them allowed, by commas), in order.
+    /// a list of program hashes (16 hex digits each, `0x` before them allowed, by commas), in order.
     Named(Vec<u64>),
 }
 
-/// The words for every program and for none, as `MORFIN_KILLS_GO_ON` takes them (case aside).
+/// the words for every program and for none, as `MORFIN_KILLS_GO_ON` takes them (case aside).
 const KILLS_GO_ON_ALL: [&str; 5] = ["1", "on", "all", "true", "yes"];
 const KILLS_GO_ON_NONE: [&str; 5] = ["0", "off", "none", "false", "no"];
 
-// VGLALALA, vodka-rdna #63 (v1.3.3, retained in v1.4.0). Keep this
+// VGLALALA, vodka-rdna #63 (v1.3.3, retained in v1.4.0). keep this
 // diagnostic opt-in until the driver and foliage comparisons are complete.
 const RDNA_DISCARD_PROGRAMS: [u64; 5] = [
     0x35df_f737_5942_8365,
@@ -914,10 +914,10 @@ fn read_kills_go_on(value: Option<&str>) -> (KillsGoOn, Vec<String>) {
         }
     }
     let asked = if all {
-        // Every program: the hashes beside it name some of them.
+        // every program: the hashes beside it name some of them.
         KillsGoOn::All
     } else if named.is_empty() || !unread.is_empty() {
-        // An entry that is no hash: as not set, so the host keeps its default.
+        // an entry that is no hash: as not set, so the host keeps its default.
         KillsGoOn::ByHost
     } else {
         named.sort_unstable();
@@ -927,7 +927,7 @@ fn read_kills_go_on(value: Option<&str>) -> (KillsGoOn, Vec<String>) {
     (asked, unread)
 }
 
-// Keep tests of the codegen switches local to the lowering thread.
+// keep tests of the codegen switches local to the lowering thread.
 #[cfg(test)]
 thread_local! {
     static TEST_FACTS: std::cell::Cell<Option<TranslatorFacts>> = const { std::cell::Cell::new(None) };
@@ -954,7 +954,7 @@ fn with_facts<T>(facts: TranslatorFacts, run: impl FnOnce() -> T) -> T {
 }
 
 impl KillsGoOn {
-    /// Whether the pixel program `hash` has every lane go on past its kills, where `default`
+    /// whether the pixel program `hash` has every lane go on past its kills, where `default`
     /// is what unset says ([`kills_go_on_default`]).
     fn takes(&self, default: bool, hash: u64) -> bool {
         match self {
@@ -966,7 +966,7 @@ impl KillsGoOn {
         }
     }
 
-    /// What the translation cache keys: nothing when no program is taken.
+    /// what the translation cache keys: nothing when no program is taken.
     fn key(&self, default: bool) -> Option<String> {
         match self {
             KillsGoOn::ByHost => default.then(|| {
@@ -998,39 +998,39 @@ fn kills_go_on() -> &'static KillsGoOn {
     &kills_go_on_read().0
 }
 
-/// Whether `asked` (`MORFIN_KILLS_GO_ON`) takes the pixel program `hash`: only on an AMD card
-/// (`host`), where unset it says `default` ([`kills_go_on_default`]). The form stands in for
+/// whether `asked` (`MORFIN_KILLS_GO_ON`) takes the pixel program `hash`: only on an AMD card
+/// (`host`), where unset it says `default` ([`kills_go_on_default`]). the form stands in for
 /// the first one, which that host cannot run; another host runs the first form and keeps it,
 /// whatever the switch says.
 fn kills_go_on_takes(asked: &KillsGoOn, host: bool, default: bool, hash: u64) -> bool {
     host && asked.takes(default, hash)
 }
 
-/// Whether `MORFIN_KILLS_GO_ON` unset takes programs on this host ([`kills_go_on_default_for`]).
-/// The host's vendor and family are read at each call (`set_host_amd`, `set_host_rdna2`, when
+/// whether `MORFIN_KILLS_GO_ON` unset takes programs on this host ([`kills_go_on_default_for`]).
+/// the host's vendor and family are read at each call (`set_host_amd`, `set_host_rdna2`, when
 /// the host device is made), not kept.
 fn kills_go_on_default() -> bool {
     kills_go_on_default_for(lower::host_is_amd(), lower::host_is_rdna2())
 }
 
 /// [`kills_go_on_default`] of a host by its vendor and whether it is an RX 6000 card: on for
-/// AMD cards but those. The AMD build that shipped the form (SousaTrashBin's
+/// AMD cards but those. the AMD build that shipped the form (SousaTrashBin's
 /// v1.2.4-amd-full-3) left it off on RDNA 2, where it is not confirmed; there
 /// `MORFIN_KILLS_GO_ON=all` asks for it.
 fn kills_go_on_default_for(is_amd: bool, rdna2: bool) -> bool {
     is_amd && !rdna2
 }
 
-/// Whether the PCI device id `device` of an AMD (`0x1002`) adapter is an RDNA 2 card (RX 6000,
+/// whether the PCI device id `device` of an AMD (`0x1002`) adapter is an RDNA 2 card (RX 6000,
 /// discrete), by the ranges Linux's `amdgpu` lists for its chips: Navi 21 (`0x73A0`-`0x73BF`),
-/// Navi 22 (`0x73C0`-`0x73DF`), Navi 23 (`0x73E0`-`0x73FF`) and Navi 24 (`0x7420`-`0x743F`).
-/// The RX 7600M XT (`0x73F0`, Navi 33) is an RDNA 3 exception inside the Navi 23 range.
-/// The RDNA 2 graphics of APUs (Van Gogh, Rembrandt, Raphael, Mendocino) are not counted.
+/// navi 22 (`0x73C0`-`0x73DF`), Navi 23 (`0x73E0`-`0x73FF`) and Navi 24 (`0x7420`-`0x743F`).
+/// the RX 7600M XT (`0x73F0`, Navi 33) is an RDNA 3 exception inside the Navi 23 range.
+/// the RDNA 2 graphics of APUs (Van Gogh, Rembrandt, Raphael, Mendocino) are not counted.
 pub fn rdna2_device(device: u32) -> bool {
     device != 0x73F0 && matches!(device, 0x73A0..=0x73FF | 0x7420..=0x743F)
 }
 
-/// The entries of `MORFIN_KILLS_GO_ON` that were not read (no program hash, no word for every
+/// the entries of `MORFIN_KILLS_GO_ON` that were not read (no program hash, no word for every
 /// program), as written: for the log, which this crate does not write.
 pub fn kills_go_on_unread() -> &'static [String] {
     &kills_go_on_read().1
@@ -1046,7 +1046,7 @@ pub fn kills_go_on_key() -> Option<String> {
 
 /// [`kills_go_on_key`] of the switches as read (`no_live`: [`no_live_quads`], `asked`:
 /// `MORFIN_KILLS_GO_ON`) on a host (`host`: an AMD card; `default`: [`kills_go_on_default`]).
-/// The form is for programs [`no_live_quads`] takes ([`translate_built`]), so the key has
+/// the form is for programs [`no_live_quads`] takes ([`translate_built`]), so the key has
 /// nothing of the switch where it takes none of them: with `0`, on another card
 /// ([`kills_go_on_elsewhere`]), with `MORFIN_NO_LIVE_QUADS` off, and unset on an RX 6000 card.
 fn kills_go_on_key_of(no_live: bool, asked: &KillsGoOn, host: bool, default: bool) -> Option<String> {
@@ -1063,27 +1063,27 @@ pub fn kills_go_on_elsewhere() -> Option<String> {
 }
 
 thread_local! {
-    /// Why the last [`translate_built`] on this thread left its killed lanes leaving at the
+    /// why the last [`translate_built`] on this thread left its killed lanes leaving at the
     /// kill, if it did ([`live_quads_fell_back`]).
     static FELL_BACK: std::cell::Cell<Option<ShaderError>> = const { std::cell::Cell::new(None) };
 }
 
-/// Whether the last translation on this thread fell back to killed lanes leaving at the kill,
+/// whether the last translation on this thread fell back to killed lanes leaving at the kill,
 /// with the error of the attempt that had them go on; taken once.
 pub fn live_quads_fell_back() -> Option<ShaderError> {
     FELL_BACK.take()
 }
 
-/// The kills of the last emission on this thread ([`emit`]) whose branch a lane takes by its
+/// the kills of the last emission on this thread ([`emit`]) whose branch a lane takes by its
 /// quad ([`structure::live_quad_sources`]): those where a quad with no live lane leaves, and
 /// those where every lane goes on (the kill sits where a quad's lanes may be apart).
 pub fn live_quads_lowered() -> [u32; 2] {
     lower::take_live_quads()
 }
 
-/// The kills of `container`'s pixel program whose killed lanes go on with their quad
+/// the kills of `container`'s pixel program whose killed lanes go on with their quad
 /// ([`structure::live_quad_sources`]): mask operations whose result an `s_wqm` reads and whose
-/// SCC a branch reads. Zero for any other program, and for one that does not build.
+/// SCC a branch reads. zero for any other program, and for one that does not build.
 pub fn live_quad_kills(container: &[u8]) -> usize {
     let Ok(c) = Container::parse(container) else { return 0 };
     let Ok(native) = translated_program(&c) else { return 0 };
@@ -1107,9 +1107,9 @@ pub fn live_quad_kills(container: &[u8]) -> usize {
         .count()
 }
 
-/// The instructions of `container`'s program that read other lanes as the console's lanes:
+/// the instructions of `container`'s program that read other lanes as the console's lanes:
 /// [pixel reads within a quad, compute samples with implicit derivatives, `ds_bpermute_b32` in a
-/// compute wave of 64] ([`lower::lane_reads`]). Zeros for a program that does not build.
+/// compute wave of 64] ([`lower::lane_reads`]). zeros for a program that does not build.
 pub fn lane_reads(container: &[u8]) -> [usize; 3] {
     let Ok(c) = Container::parse(container) else { return [0; 3] };
     let Ok(native) = translated_program(&c) else { return [0; 3] };
@@ -1119,7 +1119,7 @@ pub fn lane_reads(container: &[u8]) -> [usize; 3] {
 
 /// [`translate_built`] of one structurisation.
 fn translate_structured(c: &Container, native: &NativeProgram, p: &ir::Program) -> Result<HostShader, ShaderError> {
-    // Structurisation first: tracing per-lane descriptors needs it (its
+    // structurisation first: tracing per-lane descriptors needs it (its
     // failure is reported after the earlier stages').
     let st = structure::structure(p);
     let res = resource::track(p, &native.layout, native.stage, st.as_ref().ok())?;
@@ -1128,7 +1128,7 @@ fn translate_structured(c: &Container, native: &NativeProgram, p: &ir::Program) 
     emit(c, native, p, &st, &io, &res)
 }
 
-/// Emits a program whose earlier stages already ran.
+/// emits a program whose earlier stages already ran.
 pub fn emit(
     c: &Container,
     native: &NativeProgram,
@@ -1148,7 +1148,7 @@ pub fn emit(
     let loops_open = by_hash::loops_open(c);
     let r = ir::with_gone(gone, || {
         ir::with_loops_open(loops_open, || match emit_forms(c, native, p, st, io, res) {
-            // A descriptor only measured: once more with eight-dword loads taken for 2D
+            // a descriptor only measured: once more with eight-dword loads taken for 2D
             // images ([`lower::with_measured_descriptors`]).
             Err(ShaderError::Unsupported { what, .. }) if what == lower::ONLY_DATA => {
                 lower::with_measured_descriptors(|| emit_forms(c, native, p, st, io, res))
@@ -1183,7 +1183,7 @@ fn emit_forms(
     // and its lowering details by its own hash ([`by_hash::Lowering`])
     let _lowering = by_hash::enter_lowering(by_hash::lowering(c));
     let chosen = choose_form(c, native, p, st, io, res)?;
-    // Only the winning attempt matters. For instance, 2cc4c197ee29e291
+    // only the winning attempt matters. for instance, 2cc4c197ee29e291
     // discards an earlier attempt with a divergent barrier.
     let need_pairs = chosen.loop_barriers || chosen.split_lds_atomics;
     let paired = need_pairs.then(|| lane_pairs(c, native, p));
@@ -1195,8 +1195,8 @@ fn emit_forms(
     paired_or_refused_for(Ok(chosen.shader), paired, hash, lower::host_max_wave() == 32, hazard)
 }
 
-/// Keep the pairing decisions attached to their form through widening and retries.
-/// They need not be serialized or carried across translations on a worker.
+/// keep the pairing decisions attached to their form through widening and retries.
+/// they need not be serialized or carried across translations on a worker.
 struct Form {
     shader: HostShader,
     loop_barriers: bool,
@@ -1218,8 +1218,8 @@ fn one_console_wave(native: &NativeProgram) -> bool {
         && matches!(native.io, crate::native::StageIo::Cs(cs) if cs.threads.iter().product::<u32>() == 64)
 }
 
-/// Adapted from LarpCity #6131 and #6509. Never use a known unsafe split form on a
-/// 32-lane host. Preserve the existing fallback on a 64-lane host trying its 32-lane retry.
+/// adapted from LarpCity #6131 and #6509. never use a known unsafe split form on a
+/// 32-lane host. preserve the existing fallback on a 64-lane host trying its 32-lane retry.
 #[cfg(test)]
 fn paired_or_refused(
     chosen: Result<HostShader, ShaderError>,
@@ -1277,8 +1277,8 @@ fn kept_text(text: String) -> &'static str {
     new
 }
 
-/// A descriptor used only as data is the one refusal that `emit` retries with
-/// measured descriptors. Preserve its original location across unsuccessful forms.
+/// a descriptor used only as data is the one refusal that `emit` retries with
+/// measured descriptors. preserve its original location across unsuccessful forms.
 fn lane_pair_data_refusal(
     paired: &Result<(HostShader, Option<u32>), ShaderError>,
 ) -> Option<(usize, &'static str)> {
@@ -1303,7 +1303,7 @@ fn choose_form(
     io: &io::Io,
     res: &resource::Resources,
 ) -> Result<Form, ShaderError> {
-    // A program named in [`by_hash`]: each host wave as a wave of its own, where its wave-wide
+    // a program named in [`by_hash`]: each host wave as a wave of its own, where its wave-wide
     // values are the allocation idiom's ([`lower::wave_local`]), before the form that has the
     // two host waves exchange them.
     if by_hash::rule(c) == Some(by_hash::Rule::LocalWaves)
@@ -1319,7 +1319,7 @@ fn choose_form(
     }
     let original = emit_program(c, native, p, st, io, res);
     let original_needs = lower::take_needs();
-    // A console wave64 compute program on a host of 32-lane waves that
+    // a console wave64 compute program on a host of 32-lane waves that
     // still needs 64 lanes, or whose cross-lane code sits where not every
     // lane runs: once more with its early-outs left out
     // ([`ir::without_early_outs`]), which is what usually keeps the whole
@@ -1335,7 +1335,7 @@ fn choose_form(
     let mut paired_err = None;
     if stuck && native.stage == HwStage::Cs && native.wave64 && host_uses_wave32() {
         let done = |r: &Result<(Form, Option<u32>), ShaderError>| matches!(r, Ok((_, wave)) if *wave != Some(64));
-        // A program named in [`by_hash`]: as the console runs it, two console lanes to a
+        // a program named in [`by_hash`]: as the console runs it, two console lanes to a
         // host thread ([`lane_pairs`]).
         if by_hash::rule(c) == Some(by_hash::Rule::LanePairs) {
             let paired = lane_pairs(c, native, p);
@@ -1344,17 +1344,17 @@ fn choose_form(
             }
             paired_err = lane_pair_data_refusal(&paired);
         }
-        // Each host wave as a wave of its own (`lower::with_local_waves`),
-        // for programs still stopped where not every lane runs. Where the
+        // each host wave as a wave of its own (`lower::with_local_waves`),
+        // for programs still stopped where not every lane runs. where the
         // wave operations are the allocation idiom ([`lower::wave_local`])
-        // that is exact. Other programs are taken the same way last of all,
+        // that is exact. other programs are taken the same way last of all,
         // each half-wave giving its own results (approximate: a tile-wide
         // result becomes two half-tile ones).
         let idiom = |p: &ir::Program, st: &structure::Structured| match lower::wave_local(p, st) {
             Ok(()) => true,
             Err(_) => false,
         };
-        // The program in two other forms: without its early-outs, and
+        // the program in two other forms: without its early-outs, and
         // without any branch that only skips code no lane is left for.
         let form = |p: Option<ir::Program>| {
             p.and_then(|p| {
@@ -1364,7 +1364,7 @@ fn choose_form(
                 Some((p, st, io, res))
             })
         };
-        // A program named in [`by_hash`]: as the console runs it. No skip is left out (a
+        // a program named in [`by_hash`]: as the console runs it. no skip is left out (a
         // lane the console keeps out of a region stays out of it), the per-lane branches
         // around its cross-lane code are the whole wave's ([`widen`]), and the two host
         // waves exchange there.
@@ -1374,7 +1374,7 @@ fn choose_form(
                 return again.map(|(shader, _)| shader);
             }
         }
-        // A program named in [`by_hash`]: as the console runs it. No skip is left out (a
+        // a program named in [`by_hash`]: as the console runs it. no skip is left out (a
         // lane the console keeps out of a region stays out of it), the per-lane branches
         // around its cross-lane code are the whole wave's ([`widen`]), the two host waves
         // exchange there, and first-lane reads of values made of scalars need no exchange
@@ -1398,8 +1398,8 @@ fn choose_form(
         // form; no barriers), then the other exact forms; then approximate
         for exact in [true, false] {
             if !exact {
-                // Before anything approximate, the exact forms that cost group barriers.
-                // Every skip left out that the code after it cannot see
+                // before anything approximate, the exact forms that cost group barriers.
+                // every skip left out that the code after it cannot see
                 // ([`ir::without_skips`], `deep`): most of the body is then code every
                 // lane runs, where the two host waves can exchange.
                 let deep = form(ir::without_skips(p, true));
@@ -1409,7 +1409,7 @@ fn choose_form(
                         return again.map(|(shader, _)| shader);
                     }
                 }
-                // A program named in [`by_hash`]: as the console runs it. The branches around
+                // a program named in [`by_hash`]: as the console runs it. the branches around
                 // its wave-wide values are taken by the whole console wave ([`widen`], on the
                 // program as it is: no skip is left out, so a wave with no lane left for a
                 // region stays out of it as on the console), and the two host waves exchange
@@ -1424,7 +1424,7 @@ fn choose_form(
             if exact_only {
                 continue;
             }
-            // The program as it is before its other forms: a host wave on
+            // the program as it is before its other forms: a host wave on
             // its own may leave at an early-out as the console's wave does,
             // so nothing is gained by leaving the early-outs out, and
             // without them the lanes and groups the console drops after a
@@ -1463,15 +1463,15 @@ fn choose_form(
                 return local.map(|(shader, _)| shader);
             }
         }
-        // Last of all: the per-lane branches around the places still stopped taken as the
+        // last of all: the per-lane branches around the places still stopped taken as the
         // console takes them, by the whole wave at once ([`widen`]), at two group barriers per
-        // such branch, for a program every other form left at 64 lanes. It comes after every
+        // such branch, for a program every other form left at 64 lanes. it comes after every
         // other form because it puts group barriers inside branches and loops, and four runs
         // lost the card in a submission of two programs that had just moved to it
         // (`ptfx_CS_lightAtlas_Sprite` and `_Trail`); those programs are taken by an earlier
-        // form and never get here. A program left at 64 lanes is refused by a host of 32-lane
+        // form and never get here. a program left at 64 lanes is refused by a host of 32-lane
         // waves (its pipeline fails, E_INVALIDARG on an RTX 5070), so it never runs either
-        // way. On an RTX 5070 this brings `CS_Tiling_Generate_Opaque` and `CS_Visibility` to
+        // way. on an RTX 5070 this brings `CS_Tiling_Generate_Opaque` and `CS_Visibility` to
         // 32 lanes.
         let deep = form(ir::without_skips(p, true));
         let bases = [
@@ -1490,8 +1490,8 @@ fn choose_form(
             if ir::stall_guard_off() {
                 ir::note_still_wide();
             } else {
-                // Decide on lane pairing once, after selecting the winning retry.
-                // Otherwise a refused pairing here can be hidden by the original
+                // decide on lane pairing once, after selecting the winning retry.
+                // otherwise a refused pairing here can be hidden by the original
                 // wave64 form, even when the refusal would trigger a descriptor retry.
                 let (again, wide) = ir::without_stall_guard(|| {
                     lower::take_needs();
@@ -1539,7 +1539,7 @@ fn choose_form(
         other => other,
     };
     let original = original.map(|(shader, _)| shader);
-    // Retry unsupported programs only. Threading can separate an unknown
+    // retry unsupported programs only. threading can separate an unknown
     // register value from its apparent use on a mutually exclusive path.
     if !matches!(original, Err(ShaderError::Unsupported { .. })) {
         return settled(original, paired_err);
@@ -1591,20 +1591,20 @@ fn choose_form(
 
 #[cfg(test)]
 thread_local! {
-    /// How many branches the last [`widen`] on this thread took wave-wide, for tests.
+    /// how many branches the last [`widen`] on this thread took wave-wide, for tests.
     pub(super) static WIDENED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    /// How many widened `emit_program` iterations the last [`widen`] on this thread ran, for tests.
+    /// how many widened `emit_program` iterations the last [`widen`] on this thread ran, for tests.
     pub(super) static WIDEN_PASSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// What [`widen`] stops with for a group barrier in a widened branch's region in a thread group
+/// what [`widen`] stops with for a group barrier in a widened branch's region in a thread group
 /// of several console waves.
 const BARRIER_IN_WIDE: ShaderError = ShaderError::Unsupported {
     offset: 0,
     what: "a group barrier in a wave-wide branch in a thread group of several console waves",
 };
 
-/// Whether a group barrier (`s_barrier`) of `p` stands in the region of one of the branches
+/// whether a group barrier (`s_barrier`) of `p` stands in the region of one of the branches
 /// `wide` names (closing those IR blocks); where the regions are not known (an indirect exit),
 /// whether `p` has a group barrier at all.
 fn barrier_in_wide(
@@ -1631,22 +1631,22 @@ fn barrier_in_wide(
 /// branches around its cross-lane code taken wave-wide ([`structure::structure_wide`]): the
 /// lowering names the blocks where the two host waves must meet and could not
 /// (`lower::take_needs`), the branches whose regions hold them are widened, and so on until
-/// it translates or a branch cannot be widened. Only where a thread group is one console
+/// it translates or a branch cannot be widened. only where a thread group is one console
 /// wave: with several, the waves of a group would decide differently and a barrier inside
 /// such a branch would wait for threads that never come.
 ///
-/// A program whose console waves are the host's (the first arm below) is taken wave-wide in
+/// a program whose console waves are the host's (the first arm below) is taken wave-wide in
 /// a group of several waves too: each wave then takes a widened branch on its own, as the
-/// console's waves do, and nothing has the waves meet. That holds only while no group
+/// console's waves do, and nothing has the waves meet. that holds only while no group
 /// barrier (`s_barrier`) of the program stands in a widened branch's region: a wave that does
-/// not enter would leave the others waiting there. Such a program is not widened
+/// not enter would leave the others waiting there. such a program is not widened
 /// ([`BARRIER_IN_WIDE`]); `emit_forms` then goes on with the program's other forms.
 ///
 /// `per_lane_resources`: the resources are tracked on the per-lane form of the program
-/// instead of the widened one. A waterfall loop is proven on what a lane knows where it
+/// instead of the widened one. a waterfall loop is proven on what a lane knows where it
 /// enters the loop ([`resource::track`]); inside a widened branch a lane knows nothing of
 /// its own EXEC bit, the proof fails, and the loop's first-lane read would be exchanged
-/// between the host waves inside a loop each lane leaves on its own. The loop is the same
+/// between the host waves inside a loop each lane leaves on its own. the loop is the same
 /// console code either way: a lane in EXEC is served on the pass that reads its own value,
 /// and a lane outside EXEC (which the per-lane form does not bring there) has every
 /// instruction of the loop masked off and leaves after one pass.
@@ -1769,7 +1769,7 @@ fn widen_loop(
                 if lower::needs_every_lane(what) || *what == lower::LANE_MASK)
                 || matches!(&r, Ok((_, Some(64)))));
         if !stuck {
-            // The console-wave form ([`lower::with_made`]) gives every thread the console
+            // the console-wave form ([`lower::with_made`]) gives every thread the console
             // wave's scalars only if none written where some lanes run is read where the
             // others run too (a thread that skipped the writer would hold another value):
             // refused otherwise.
@@ -1806,7 +1806,7 @@ fn widen_loop(
     }
 }
 
-/// The bits of a corner's vertex index in a mesh primitive export. The hardware's export
+/// the bits of a corner's vertex index in a mesh primitive export. the hardware's export
 /// gives each corner ten bits: a 9-bit index and above it the corner's edge flag (bits 9,
 /// 19 and 29), which is no part of the index. `MORFIN_MESH_EDGE_FLAGS=1` reads it so;
 /// without it all ten bits are taken as the index, and a primitive with an edge flag set
@@ -1820,21 +1820,21 @@ fn corner_index_mask() -> u32 {
     }
 }
 
-/// A console wave64 compute program for a host of 32-lane waves, exact and without a group
+/// a console wave64 compute program for a host of 32-lane waves, exact and without a group
 /// barrier in its body: the program as the console runs it, each host thread running two
 /// console lanes.
 ///
-/// Every branch on a lane mask is taken by the whole wave ([`structure::structure_wide`]
+/// every branch on a lane mask is taken by the whole wave ([`structure::structure_wide`]
 /// with all of them), so the lanes of a wave stay together from the first instruction to the
 /// last as on the console, EXEC is a guard on each vector instruction, and a scalar register
-/// holds the wave's one value. Lowered as for a host of 64-lane waves, that is the console's
+/// holds the wave's one value. lowered as for a host of 64-lane waves, that is the console's
 /// program lane for lane. [`lower::with_lane_pairs`] then gives each host thread lanes `n` and
 /// `n + 32` of a console wave: a host wave of 32 holds all 64, and a ballot, a reduction, a
 /// first-lane read is the console wave's without anything crossing between host waves.
 ///
-/// For a thread group of whole console waves that uses no group memory (the console waves of
+/// for a thread group of whole console waves that uses no group memory (the console waves of
 /// a group then share nothing; each is a host wave of the group's `threads / 2` host
-/// threads). A single console wave may also use group memory, since both lanes
+/// threads). a single console wave may also use group memory, since both lanes
 /// of each pair access it in console instruction order within one host wave.
 fn lane_pairs(c: &Container, native: &NativeProgram, p: &ir::Program) -> Result<(HostShader, Option<u32>), ShaderError> {
     let per_lane = structure::structure(p)?;
@@ -1849,7 +1849,7 @@ fn lane_pairs(c: &Container, native: &NativeProgram, p: &ir::Program) -> Result<
     r.map(|(form, wave)| (form.shader, wave))
 }
 
-/// The translated program, and the wave size it requires of the host.
+/// the translated program, and the wave size it requires of the host.
 fn emit_program(
     c: &Container,
     native: &NativeProgram,
@@ -1867,7 +1867,7 @@ fn emit_program(
     let pixel = native.stage == HwStage::Ps;
     let mut inputs = sig(FourCC::ISG1)?;
     let mut outputs = sig(FourCC::OSG1)?;
-    // Interpolation as the console container's PSV0 declares it, falling back
+    // interpolation as the console container's PSV0 declares it, falling back
     // to DXC's defaults when no PSV0 is present; pixel inputs that are read
     // also get the mode their barycentrics say.
     let psv_modes = c
@@ -1884,17 +1884,17 @@ fn emit_program(
         });
         e.interp = from_psv.unwrap_or(match (e.kind, e.comp) {
             (3, _) => 4,
-            // Constant, as DXC declares it (the AMD compiler crashed on a
+            // constant, as DXC declares it (the AMD compiler crashed on a
             // front face without a mode).
             (13, _) => 1,
-            // Until a read says which mode (`lower`).
+            // until a read says which mode (`lower`).
             (28, _) => 2,
             (0 | 6 | 7, 9) => 2,
             (0, _) => 1,
             _ => 0,
         });
     }
-    // With a conservative depth output (SV_DepthLessEqual, GreaterEqual) DXIL
+    // with a conservative depth output (SV_DepthLessEqual, GreaterEqual) DXIL
     // wants the position centroid (or per sample), as DXC declares it then.
     if pixel && outputs.iter().any(|e| matches!(e.kind, 18 | 19)) {
         for e in inputs.iter_mut().filter(|e| e.kind == 3) {
@@ -1903,7 +1903,7 @@ fn emit_program(
             }
         }
     }
-    // Per-primitive outputs are constant. The console never exports a
+    // per-primitive outputs are constant. the console never exports a
     // primitive id or cull flag a mesh shader writes (it culls with the
     // primitive export), so those rows are left out.
     let mut prims = sig(FourCC::PSG1)?;
@@ -1911,7 +1911,7 @@ fn emit_program(
     for e in &mut prims {
         e.interp = 1;
     }
-    // A mesh group's id arrives multiplied by max(threads, vertices,
+    // a mesh group's id arrives multiplied by max(threads, vertices,
     // primitives) (the code divides by that); the thread count is in PSV0
     // from runtime info version 2 on.
     // shortcut: older containers fall back to the group's lane count, right
@@ -1987,7 +1987,7 @@ fn emit_program(
     ))
 }
 
-/// Per-element interpolation modes from a console container's `PSV0` part,
+/// per-element interpolation modes from a console container's `PSV0` part,
 /// keyed by `(allocated, row, col, unallocated_kind)`.
 fn psv_interps(
     d: &[u8],
@@ -2038,7 +2038,7 @@ fn psv_interps(
     Some(out)
 }
 
-/// The rows of an `ISG1`/`OSG1` part.
+/// the rows of an `ISG1`/`OSG1` part.
 fn signature(part: &[u8]) -> Result<Vec<container::SigElement>, ShaderError> {
     use crate::dxbc::u32_at;
     let count = u32_at(part, 0)? as usize;
@@ -2185,7 +2185,7 @@ mod kills_go_on_tests {
 
     /// `MORFIN_KILLS_GO_ON` unset takes every program on an AMD host (but an RX 6000 one), and
     /// the cache keys `all` there. `0` and its other words take none and are in no key, so a
-    /// run with them is translated as before the form. A list takes the programs it names.
+    /// run with them is translated as before the form. a list takes the programs it names.
     #[test]
     fn kills_go_on_is_an_amd_hosts_default_and_zero_turns_it_off() {
         for unset in [None, Some(""), Some("  ")] {
@@ -2217,9 +2217,9 @@ mod kills_go_on_tests {
         }
     }
 
-    /// `MORFIN_KILLS_GO_ON` picks among the programs `MORFIN_NO_LIVE_QUADS` takes. Where that takes
+    /// `MORFIN_KILLS_GO_ON` picks among the programs `MORFIN_NO_LIVE_QUADS` takes. where that takes
     /// none (`MORFIN_NO_LIVE_QUADS=0`) no translation changes with it, so the cache's key has
-    /// nothing of it, unset or set: setting it there translates no shader again. Where
+    /// nothing of it, unset or set: setting it there translates no shader again. where
     /// `MORFIN_NO_LIVE_QUADS` is on, the key is the switch as read.
     #[test]
     fn kills_go_on_is_in_no_key_where_no_live_quads_takes_no_program() {
@@ -2238,9 +2238,9 @@ mod kills_go_on_tests {
         }
     }
 
-    /// On an RX 6000 card (RDNA 2) the form is not confirmed: unset takes no program there and
+    /// on an RX 6000 card (RDNA 2) the form is not confirmed: unset takes no program there and
     /// the cache's key has nothing of it, so the translations are the ones from before the form.
-    /// Asked for there (`all`, a list), it is taken as on another AMD card.
+    /// asked for there (`all`, a list), it is taken as on another AMD card.
     #[test]
     fn kills_go_on_is_off_on_rdna2_unless_asked_for() {
         let read = |value: Option<&str>| read_kills_go_on(value).0;
@@ -2256,7 +2256,7 @@ mod kills_go_on_tests {
         assert_eq!(key(Some("all")).as_deref(), Some("all"));
         assert_eq!(key(Some("1")).as_deref(), Some("all"));
         assert_eq!(key(Some("c10e7d95d8266d2a")).as_deref(), Some("c10e7d95d8266d2a"));
-        // What the key says is what is taken.
+        // what the key says is what is taken.
         for (value, takes) in [(None, false), (Some("0"), false), (Some("all"), true), (Some("c10e7d95d8266d2a"), true)] {
             assert_eq!(kills_go_on_takes(&read(value), true, default, A), takes, "{value:?}");
             assert_eq!(key(value).is_some(), takes, "{value:?}");
@@ -2280,7 +2280,7 @@ mod kills_go_on_tests {
         }
     }
 
-    /// A value of `MORFIN_KILLS_GO_ON` with an entry that is no hash (a mistyped `off` too) is
+    /// a value of `MORFIN_KILLS_GO_ON` with an entry that is no hash (a mistyped `off` too) is
     /// read as unset, so an AMD host keeps its default, and the entry is named as written for
     /// the log: the mistake is not passed over in silence.
     #[test]
@@ -2316,7 +2316,7 @@ mod kills_go_on_tests {
 mod paired_retry_tests {
     use super::*;
 
-    /// A minimal translated program: what these decisions weigh is which result the program
+    /// a minimal translated program: what these decisions weigh is which result the program
     /// carries, not what it holds.
     fn host_shader() -> HostShader {
         HostShader {
@@ -2345,9 +2345,9 @@ mod paired_retry_tests {
         }
     }
 
-    /// What the lane-pair capture keeps: a refusal naming a descriptor read only as data
+    /// what the lane-pair capture keeps: a refusal naming a descriptor read only as data
     /// ([`lower::ONLY_DATA`]) -- the one refusal [`emit`] retries with
-    /// [`lower::with_measured_descriptors`] -- at the place it was refused at. Every other
+    /// [`lower::with_measured_descriptors`] -- at the place it was refused at. every other
     /// refusal names nothing that retry acts on, and a success refuses nothing, so neither
     /// is kept.
     #[test]
@@ -2361,7 +2361,7 @@ mod paired_retry_tests {
             Some((0x2F, lower::ONLY_DATA)),
             "the data refusal is kept, at the place it was refused at",
         );
-        // Another refusal names nothing the retry acts on.
+        // another refusal names nothing the retry acts on.
         let other_refused = Err(ShaderError::Unsupported {
             offset: 0x18,
             what: lower::MASK_ELSEWHERE,
@@ -2371,12 +2371,12 @@ mod paired_retry_tests {
             None,
             "a refusal naming anything else is not kept",
         );
-        // A success refuses nothing.
+        // a success refuses nothing.
         let done = Ok((host_shader(), Some(32)));
         assert_eq!(lane_pair_data_refusal(&done), None, "a success refuses nothing");
     }
 
-    /// The final form's own refusal, for the [`settled`] tests.
+    /// the final form's own refusal, for the [`settled`] tests.
     fn own_refusal() -> Result<HostShader, ShaderError> {
         Err(ShaderError::Unsupported {
             offset: 0x18,
@@ -2384,14 +2384,14 @@ mod paired_retry_tests {
         })
     }
 
-    /// The final result with the lane-pair refusal preferred: the [`lower::ONLY_DATA`]
+    /// the final result with the lane-pair refusal preferred: the [`lower::ONLY_DATA`]
     /// refusal stands in for the final form's own refusal -- [`emit`] retries it
     /// alone, and `MEASURED` is set only there -- at the place the lane-pair form was
-    /// refused at. Everything else stands as it is.
+    /// refused at. everything else stands as it is.
     #[test]
     fn settled_prefers_the_lane_pair_data_refusal() {
         let paired = Some((0x2F, lower::ONLY_DATA));
-        // The retry acts on the lane-pair refusal, so it is the one that stands.
+        // the retry acts on the lane-pair refusal, so it is the one that stands.
         assert_eq!(
             settled(own_refusal(), paired),
             Err(ShaderError::Unsupported {
@@ -2400,15 +2400,15 @@ mod paired_retry_tests {
             }),
             "the lane-pair data refusal stands, at its own place",
         );
-        // With no lane-pair refusal, the final form's own refusal stands as it is.
+        // with no lane-pair refusal, the final form's own refusal stands as it is.
         assert_eq!(
             settled(own_refusal(), None),
             own_refusal(),
             "with nothing to prefer, the final form's refusal stands",
         );
-        // A success is never stood in for.
+        // a success is never stood in for.
         assert_eq!(settled(Ok(host_shader()), paired), Ok(host_shader()), "a success stands");
-        // The retry acts on an `Unsupported` refusal alone: any other result stands as it is.
+        // the retry acts on an `Unsupported` refusal alone: any other result stands as it is.
         assert_eq!(
             settled::<HostShader>(
                 Err(ShaderError::Isa {

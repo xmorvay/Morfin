@@ -1,24 +1,24 @@
-// The entries of `sites::TABLE`: data only, read by the code there (which says what
+// the entries of `sites::TABLE`: data only, read by the code there (which says what
 // an entry means); not part of the translator's identity (`crate::sources`): each
 // program's cache key takes what applies to it (`crate::emit::rules_for`).
 &[
-    // IrradianceCache_ShadowTrace_WithFar (wave32, 64-bit node test). Per thread a shadow
+    // IrradianceCache_ShadowTrace_WithFar (wave32, 64-bit node test). per thread a shadow
     // ray from the probe's position towards the light (direction the negated constant
     // vector at +0x110 of the constant buffer, t max the constant at +0x44): a near query,
     // then, when it missed and the far distance is past the near one, a far query against
-    // the second structure from the moved origin with what is left of t max. Each walk
+    // the second structure from the moved origin with what is left of t max. each walk
     // keeps the committed triangle's node pointer in v7 (0 before the walk) and leaves at
     // the first commit; the code after it reads only whether v7 is 0.
     Entry {
         hash: 0xf607_780a_a8e5_02d0,
         sites: &[
             // Near: structure view at table +0x80 (s[20:23], loaded at 0x5c); the root pointer
-            // loaded at 0x384 from header +48. The loop is entered at 0x438 (from 0x428);
+            // loaded at 0x384 from header +48. the loop is entered at 0x438 (from 0x428);
             // 0x430, which puts EXEC back, is reached only by its back edge from 0xb34; the
-            // walk leaves to 0xb38. Instance mask: the instance's bit 30 of +48 (0x7d0), mask
-            // bit 6. The cull multiplier folded at 0x940 is 0: no culling. The triangle path
+            // walk leaves to 0xb38. instance mask: the instance's bit 30 of +48 (0x7d0), mask
+            // bit 6. the cull multiplier folded at 0x940 is 0: no culling. the triangle path
             // commits without an opaque test (force opaque) and a commit ends the lane's walk
-            // (0x9f8, 0xb28: accept the first hit). A triangle is taken at 0 <= t < t max
+            // (0x9f8, 0xb28: accept the first hit). a triangle is taken at 0 <= t < t max
             // (0x9d8, 0x9f0): t min 0.
             Site {
                 entry: 0x438,
@@ -37,10 +37,10 @@
                 pair: None,
             },
             // Far: structure view at table +0x60 (s[0:3], loaded at 0xb58); the root pointer
-            // loaded at 0xbc4. Entered at 0xc30 (from 0xc24); 0xc28 only by the back edge
-            // from 0x133c; leaves to 0x1340. Mask bit 6 (0xfc8). The cull multiplier at
+            // loaded at 0xbc4. entered at 0xc30 (from 0xc24); 0xc28 only by the back edge
+            // from 0x133c; leaves to 0x1340. mask bit 6 (0xfc8). the cull multiplier at
             // 0x1148 is -1: with the instance's flags (no cull disable, clockwise front) a
-            // positive denominator, a front face, is rejected: cull front faces. Force opaque,
+            // positive denominator, a front face, is rejected: cull front faces. force opaque,
             // first hit and t min 0 as the near walk.
             Site {
                 entry: 0xc30,
@@ -60,30 +60,30 @@
             },
         ],
     },
-    // CS_RaytraceShadows_Mixed (wave32, 64-bit node test). Per thread a shadow ray from the
+    // CS_RaytraceShadows_Mixed (wave32, 64-bit node test). per thread a shadow ray from the
     // pixel's position, moved along its normal by a distance h the pixel's record holds,
     // towards the light (direction the negated constant vector at +0x110 of the constant
     // buffer at table +0, the same in every lane; t max a root constant; t min a hundredth
-    // of h, in v7, which no walk writes). By a uniform root constant either the first
+    // of h, in v7, which no walk writes). by a uniform root constant either the first
     // structure's query, then the second structure's for the lanes it missed that the
-    // shadow test before it does not settle; or the second structure's query alone. Each
+    // shadow test before it does not settle; or the second structure's query alone. each
     // walk keeps the committed triangle's node pointer (0 before the walk), leaves at the
     // first commit, and the code after it reads the pointer only to form 0 for none, 1 for
-    // a triangle and 2 for another node type (its bit 2) and to test that against 0. The
+    // a triangle and 2 for another node type (its bit 2) and to test that against 0. the
     // node tests' descriptors are constants made in the walk; the nodes' addresses are the
     // view's base address shifted plus the node pointer.
     Entry {
         hash: 0x0873_f80d_d84a_3c5c,
         sites: &[
-            // First structure: view at table +0x80 (s[0:3], loaded at 0x62c); the root
-            // pointer loaded at 0x6b0 from header +48. Entered at 0x6e0 (from 0x6d4); 0x6d8,
+            // first structure: view at table +0x80 (s[0:3], loaded at 0x62c); the root
+            // pointer loaded at 0x6b0 from header +48. entered at 0x6e0 (from 0x6d4); 0x6d8,
             // which puts EXEC back, only by the back edge from 0xddc; leaves to 0xde0, which
-            // puts back the EXEC saved before the walk. Ray as the node test at 0x930 names
-            // it, copied from the prologue's before E. Instance mask: bit 31 of the
-            // instance's +48 (0xa78), mask bit 7. The cull multiplier at 0xbe8 is 0: no
-            // culling. No opaque test on the triangle path (force opaque); a commit ends the
-            // lane's walk (0xca0: accept the first hit). A triangle is taken at
-            // v7 <= t (0xc80) and t < t max. The committed pointer is v15.
+            // puts back the EXEC saved before the walk. ray as the node test at 0x930 names
+            // it, copied from the prologue's before E. instance mask: bit 31 of the
+            // instance's +48 (0xa78), mask bit 7. the cull multiplier at 0xbe8 is 0: no
+            // culling. no opaque test on the triangle path (force opaque); a commit ends the
+            // lane's walk (0xca0: accept the first hit). a triangle is taken at
+            // v7 <= t (0xc80) and t < t max. the committed pointer is v15.
             Site {
                 entry: 0x6e0,
                 exit: 0xde0,
@@ -100,12 +100,12 @@
                 body: None,
                 pair: None,
             },
-            // Second structure, alone: view at table +0x20 (s[4:7], loaded at 0x5dc); the
-            // root pointer loaded at 0xec0. Entered at 0xf30 (from 0xf24); 0xf28 only by the
-            // back edge from 0x162c; leaves to 0x1630, which puts EXEC back. Node test at
-            // 0x1180. Mask: bit 30 (0x12c8), mask bit 6. The cull multiplier at 0x1438 is 1:
-            // a negative denominator, a back face, is rejected: cull back faces. Force opaque,
-            // first hit as the first walk; t min v7 (0x14d0). The committed pointer is v14.
+            // second structure, alone: view at table +0x20 (s[4:7], loaded at 0x5dc); the
+            // root pointer loaded at 0xec0. entered at 0xf30 (from 0xf24); 0xf28 only by the
+            // back edge from 0x162c; leaves to 0x1630, which puts EXEC back. node test at
+            // 0x1180. Mask: bit 30 (0x12c8), mask bit 6. the cull multiplier at 0x1438 is 1:
+            // a negative denominator, a back face, is rejected: cull back faces. force opaque,
+            // first hit as the first walk; t min v7 (0x14d0). the committed pointer is v14.
             Site {
                 entry: 0xf30,
                 exit: 0x1630,
@@ -122,11 +122,11 @@
                 body: None,
                 pair: None,
             },
-            // Second structure after the first: the same view load as the site before; the
-            // root pointer loaded at 0xe30. Entered at 0x1660 (from 0xe8c); 0x1658 only by
-            // the back edge from 0x1d6c; leaves to 0x1d70, which puts EXEC back. Node test at
-            // 0x18b0. Mask bit 30 (0x19f8); cull multiplier 1 (0x1b78): cull back faces; t min
-            // v7 (0x1c10). The committed pointer is v14. This walk writes registers the first
+            // second structure after the first: the same view load as the site before; the
+            // root pointer loaded at 0xe30. entered at 0x1660 (from 0xe8c); 0x1658 only by
+            // the back edge from 0x1d6c; leaves to 0x1d70, which puts EXEC back. node test at
+            // 0x18b0. mask bit 30 (0x19f8); cull multiplier 1 (0x1b78): cull back faces; t min
+            // v7 (0x1c10). the committed pointer is v14. this walk writes registers the first
             // one writes, among them v15; the lanes that hit at the first site skip this one
             // and read the first site's v15 after it.
             Site {
@@ -148,23 +148,23 @@
         ],
     },
     // LaserLightShadowRaytracing (wave32, 32-bit node tests: the top level walked by the
-    // whole wave together, the bottom level per lane). Per thread a ray from a light's
+    // whole wave together, the bottom level per lane). per thread a ray from a light's
     // origin along its normalised direction with t max from the light's record; the output
-    // is t + 0.04 where a triangle was committed, else the largest float. Closest hit: a
+    // is t + 0.04 where a triangle was committed, else the largest float. closest hit: a
     // commit keeps the triangle's node pointer and shortens t max to its t, and the walk
     // goes on.
     Entry {
         hash: 0x32ed_072b_9f84_5048,
         sites: &[
-            // Structure view at table +0x20 (s[12:15], loaded at 0x74); the root pointer
+            // structure view at table +0x20 (s[12:15], loaded at 0x74); the root pointer
             // loaded at 0xc4 from header +48 into a scalar (a root not above 0 skips the walk
-            // as a miss, 0xec). Entered at 0x170, the loop head, by falling in from the
+            // as a miss, 0xec). entered at 0x170, the loop head, by falling in from the
             // direction's setup (0x16c) and by back edges from inside the walk; leaves to
-            // 0xcc8. The walk keeps EXEC as at E (each narrowing is put back before the walk
-            // goes on or leaves). Top-level node test at 0x1c8 (descriptor base from the
-            // view), bottom-level node test at 0x880. Instance mask: +48 against 0xd5000000
-            // (0x3bc): 0xd5. The cull multiplier at 0x7f0 is 1: cull back faces. No opaque
-            // test on the triangle path: force opaque. A triangle is taken at 0 <= t < t max
+            // 0xcc8. the walk keeps EXEC as at E (each narrowing is put back before the walk
+            // goes on or leaves). top-level node test at 0x1c8 (descriptor base from the
+            // view), bottom-level node test at 0x880. instance mask: +48 against 0xd5000000
+            // (0x3bc): 0xd5. the cull multiplier at 0x7f0 is 1: cull back faces. no opaque
+            // test on the triangle path: force opaque. a triangle is taken at 0 <= t < t max
             // (0xaec, 0xaf8): t min 0; it sets v7 to its node pointer (0 before the walk) and
             // v4 to t. v14 counts iterations from 0 (0x180, 0x894); the code after X takes
             // a count past 0xfffe as a hit.
@@ -186,37 +186,37 @@
             },
         ],
     },
-    // CS_GatherAlphaVBuffer_WithFar (wave32, 64-bit node tests). Per thread a ray from a cell
+    // CS_GatherAlphaVBuffer_WithFar (wave32, 64-bit node tests). per thread a ray from a cell
     // of the view's grid along one of 16 directions, t max a constant (10000 when negative).
-    // Lanes outside a sphere trace the first structure alone (site 1); the others trace the
+    // lanes outside a sphere trace the first structure alone (site 1); the others trace the
     // second (site 2) and, where that commits nothing, the first again from where the ray
     // leaves the sphere with what is left of t max (site 3); then every lane traces the
-    // second structure straight up (site 4). Four copies of one walk, each a closest-hit
+    // second structure straight up (site 4). four copies of one walk, each a closest-hit
     // search with a candidate body: for each candidate the body reads a record of a title
     // buffer at the instance's contribution plus the geometry index and decides by its flag
     // bits and the face whether to commit; it keeps the nearest t of some rejected classes
     // (some with the instance's ID or a record word) in registers of its own, which the code
-    // after X reads. A commit sets the committed registers from the candidate's and shortens
-    // t max; the walk goes on. The node tests' descriptors are constants made in the walk;
-    // nodes are addressed from the view's base address shifted plus the node pointer. After
+    // after X reads. a commit sets the committed registers from the candidate's and shortens
+    // t max; the walk goes on. the node tests' descriptors are constants made in the walk;
+    // nodes are addressed from the view's base address shifted plus the node pointer. after
     // sites 1 to 3 the code reads the committed instance's contribution, its index, the
     // triangle's geometry and primitive (by the pointer's kind) through the committed
     // pointers, each a load whose address is the view's base plus the pointer's offset.
     Entry {
         hash: 0x36f0_4a4e_d0ad_1d9b,
         sites: &[
-            // First structure, alone: view at table +0x20 (s[12:15], loaded at 0x260); the
-            // root pointer loaded at 0x470. Entered at 0x518 (from 0x508); 0x510, which puts
+            // first structure, alone: view at table +0x20 (s[12:15], loaded at 0x260); the
+            // root pointer loaded at 0x470. entered at 0x518 (from 0x508); 0x510, which puts
             // EXEC back, only by the back edge from 0xeec; leaves to 0xef0, which puts back
-            // the EXEC saved before the walk. Node test at 0x780. Instance mask: +48 against
-            // 0x48000000 (0x8c4). The cull multiplier at 0xa38 is 0: no culling. The walk's
+            // the EXEC saved before the walk. node test at 0x780. instance mask: +48 against
+            // 0x48000000 (0x8c4). the cull multiplier at 0xa38 is 0: no culling. the walk's
             // opacity bits are the constant 2 (0xa3c), so every triangle goes to the body:
-            // force non-opaque. A triangle is taken at 0 <= t < t max (0xac4, 0xadc). The
+            // force non-opaque. a triangle is taken at 0 <= t < t max (0xac4, 0xadc). the
             // body runs from 0xb4c to the select at 0xd7c, which commits where v53 is all
             // ones. Committed: triangle pointer v18 and instance pointer v15 (0 before the
             // walk), t max v11, hit kind v16, the barycentrics v6 and v5 (0 before the walk);
-            // v39 is all ones when the iteration cap was reached. The candidate: t v37, hit
-            // kind v48, triangle pointer v19, instance pointer v21. The body reads the
+            // v39 is all ones when the iteration cap was reached. the candidate: t v37, hit
+            // kind v48, triangle pointer v19, instance pointer v21. the body reads the
             // candidate instance's +52 and +60 and its triangle's +48, and for one class
             // the instance's +48; after X the code reads the committed instance's +52, +60
             // (three times) and +112 and the triangle's +48 (twice) and +52 or +56.
@@ -265,16 +265,16 @@
                 }),
                 pair: None,
             },
-            // Second structure: view at table +0x60 (s[28:31], loaded at 0x248); the root
-            // pointer loaded at 0x1360. Entered at 0x1418 (from 0x1408); 0x1410 only by the
-            // back edge from 0x1ee4; leaves to 0x1ee8, which puts EXEC back. Node test at
-            // 0x1670. Mask 0x48 (0x17b4); no culling (0x1928); force non-opaque (0x192c). The
+            // second structure: view at table +0x60 (s[28:31], loaded at 0x248); the root
+            // pointer loaded at 0x1360. entered at 0x1418 (from 0x1408); 0x1410 only by the
+            // back edge from 0x1ee4; leaves to 0x1ee8, which puts EXEC back. node test at
+            // 0x1670. mask 0x48 (0x17b4); no culling (0x1928); force non-opaque (0x192c). the
             // body runs from 0x1a3c to the select at 0x1d74 (v62 all ones commits).
             // Committed: triangle pointer v22, instance pointer v23, t max v28, hit kind v20,
-            // barycentrics v6 and v5, iteration count v25. The candidate: t v45, hit kind v55,
-            // triangle pointer v10, instance pointer v29. The body reads the candidate
+            // barycentrics v6 and v5, iteration count v25. the candidate: t v45, hit kind v55,
+            // triangle pointer v10, instance pointer v29. the body reads the candidate
             // instance's +52, +60 (twice) and +48 (twice), its triangle's +48 and +52 or +56.
-            // With the next site a pair: its loads after X are those after both.
+            // with the next site a pair: its loads after X are those after both.
             Site {
                 entry: 0x1418,
                 exit: 0x1ee8,
@@ -323,15 +323,15 @@
                 }),
                 pair: Some(2),
             },
-            // First structure again, on the lanes the second site committed nothing, from
+            // first structure again, on the lanes the second site committed nothing, from
             // where the ray leaves the sphere: the view load of site 1; the root pointer loaded
-            // at 0x1fb0. Entered at 0x2020 (from 0x2014); 0x2018 only by the back edge from
-            // 0x29dc; leaves to 0x29e0, which puts EXEC back. Node test at 0x2278. Mask 0x48
-            // (0x23bc); no culling (0x2530); force non-opaque (0x2534). The body runs from
+            // at 0x1fb0. entered at 0x2020 (from 0x2014); 0x2018 only by the back edge from
+            // 0x29dc; leaves to 0x29e0, which puts EXEC back. node test at 0x2278. mask 0x48
+            // (0x23bc); no culling (0x2530); force non-opaque (0x2534). the body runs from
             // 0x2644 to the select at 0x286c (v57 all ones commits); it starts from the
-            // registers the previous site's body kept. Committed as the previous site, t max
-            // v27. The candidate: t v45, hit kind v55, triangle pointer v31, instance pointer
-            // v32. The body reads the candidate instance's +52, +60 and +48 and its
+            // registers the previous site's body kept. committed as the previous site, t max
+            // v27. the candidate: t v45, hit kind v55, triangle pointer v31, instance pointer
+            // v32. the body reads the candidate instance's +52, +60 and +48 and its
             // triangle's +48.
             Site {
                 entry: 0x2020,
@@ -369,15 +369,15 @@
                 }),
                 pair: Some(1),
             },
-            // Second structure, straight up from the cell: the view load of site 2; the root
-            // pointer loaded at 0x39cc. Entered at 0x3a58 (from 0x3a48); 0x3a50 only by the
-            // back edge from 0x4344; leaves to 0x4348, which puts EXEC back. Node test at
-            // 0x3cb8. Mask: +48 against 0x58000000 (0x3e04). The cull multiplier at 0x3f58 is
-            // 1: cull back faces. The opacity bits are the instance's flags (0x3f50) and the
+            // second structure, straight up from the cell: the view load of site 2; the root
+            // pointer loaded at 0x39cc. entered at 0x3a58 (from 0x3a48); 0x3a50 only by the
+            // back edge from 0x4344; leaves to 0x4348, which puts EXEC back. node test at
+            // 0x3cb8. Mask: +48 against 0x58000000 (0x3e04). the cull multiplier at 0x3f58 is
+            // 1: cull back faces. the opacity bits are the instance's flags (0x3f50) and the
             // triangle's opaque bit decides with them (0x402c, 0x4038), as D3D12 does: no
-            // opacity flag. The body runs from 0x4040 to the select at 0x41f4 (v48 all ones
-            // commits). Committed: triangle pointer v23, t max v4. The candidate: t v37,
-            // triangle pointer v7, instance pointer v12. The body reads the candidate
+            // opacity flag. the body runs from 0x4040 to the select at 0x41f4 (v48 all ones
+            // commits). Committed: triangle pointer v23, t max v4. the candidate: t v37,
+            // triangle pointer v7, instance pointer v12. the body reads the candidate
             // instance's +52, +60 and +48 and its triangle's +48; nothing after X reads
             // structure memory.
             Site {
@@ -410,38 +410,38 @@
             },
         ],
     },
-    // CS_Primary_GatherVBuffer_WithFar (wave32, 64-bit node tests). A wave is one probe, a lane one
-    // ray from the probe's position along one of the probe's directions. Eight copies of one walk
+    // CS_Primary_GatherVBuffer_WithFar (wave32, 64-bit node tests). a wave is one probe, a lane one
+    // ray from the probe's position along one of the probe's directions. eight copies of one walk
     // against three structure views (table +0x80, the near structure; +0x40, the far one; +0xc0),
     // each a closest-hit search whose opacity bits are the constant 2 (force non-opaque) with no
-    // culling and t min 0. A first phase traces, by a uniform word of the probe and whether the
+    // culling and t min 0. a first phase traces, by a uniform word of the probe and whether the
     // origin lies outside a sphere: the near structure alone (site 1), the far one alone (site 2), or
     // the near one (site 5) and then, where it committed nothing, the far one from where the ray
-    // leaves the sphere with what is left of t max (site 8). A second phase, on the lanes the first
+    // leaves the sphere with what is left of t max (site 8). a second phase, on the lanes the first
     // left with no hit and no back face, traces again from a moved origin: the far structure alone
-    // (site 3), or the near one (site 4) and then the far one (site 6) as before. Last, some lanes
-    // trace the third view (site 7). Sites 1 to 6 and 8 run a candidate body: it reads a record of a
+    // (site 3), or the near one (site 4) and then the far one (site 6) as before. last, some lanes
+    // trace the third view (site 7). sites 1 to 6 and 8 run a candidate body: it reads a record of a
     // title buffer at the candidate instance's contribution plus its geometry index and decides by
     // its flag bits and the face whether to commit; it keeps the nearest t of some rejected classes
     // (some with the instance's ID, or a word of the record index and primitive index) in registers
-    // of its own, which the code after X reads. A commit sets the committed registers from the
-    // candidate's and shortens t max; the walk goes on. After sites 1 to 6 and 8 the code reads
+    // of its own, which the code after X reads. a commit sets the committed registers from the
+    // candidate's and shortens t max; the walk goes on. after sites 1 to 6 and 8 the code reads
     // the committed instance's contribution and index and the triangle's geometry and primitive
     // (by the pointer's kind) through the committed pointers.
     Entry {
         hash: 0x3592_426e_3e91_42d8,
         sites: &[
-            // Near structure, alone: view at table +0x80 (s[56:59], loaded at 0x34c); the root pointer
-            // loaded at 0x8d8 from header +48. Entered at 0xe60 (from 0x97c); 0xe58, which puts EXEC back,
+            // near structure, alone: view at table +0x80 (s[56:59], loaded at 0x34c); the root pointer
+            // loaded at 0x8d8 from header +48. entered at 0xe60 (from 0x97c); 0xe58, which puts EXEC back,
             // only by the back edge from 0x193c; leaves to 0x1940, which puts back the EXEC saved before
-            // the walk. Node test at 0x10c8. Instance mask: +48 against 0x58000000 (0x120c). The cull
-            // multiplier at 0x1380 is 0: no culling. The opacity bits are the constant 2 (0x1384), so
-            // every triangle goes to the body: force non-opaque. A triangle is taken at 0 <= t < t max
-            // (0x1414, 0x1424). The body runs from 0x1494 to the select at 0x17cc, which commits where
+            // the walk. node test at 0x10c8. instance mask: +48 against 0x58000000 (0x120c). the cull
+            // multiplier at 0x1380 is 0: no culling. the opacity bits are the constant 2 (0x1384), so
+            // every triangle goes to the body: force non-opaque. a triangle is taken at 0 <= t < t max
+            // (0x1414, 0x1424). the body runs from 0x1494 to the select at 0x17cc, which commits where
             // v60 is all ones. Committed: triangle pointer v22 and instance pointer v21 (0 before the
             // walk), t max v20, hit kind v12, the barycentrics v13 and v14; v44 is all ones when the
-            // iteration cap was reached. The candidate: t v42, hit kind v53, triangle pointer v10,
-            // instance pointer v27. The body reads the candidate instance's +52, +60 (twice) and +48
+            // iteration cap was reached. the candidate: t v42, hit kind v53, triangle pointer v10,
+            // instance pointer v27. the body reads the candidate instance's +52, +60 (twice) and +48
             // (twice), its triangle's +48 and +52 or +56; after X the code reads the committed
             // instance's +52, +60 (three times) and +112 and the triangle's +48 (twice) and +52 or +56.
             Site {
@@ -497,13 +497,13 @@
                 }),
                 pair: None,
             },
-            // Far structure, alone: view at table +0x40 (s[24:27], loaded at 0x344); the root pointer
-            // loaded at 0xb38. Entered at 0x1c18 (from 0xbd0); 0x1c10 only by the back edge from 0x25ec;
-            // leaves to 0x25f0, which puts EXEC back. Node test at 0x1e80. Mask 0x58 (0x1fc4); no culling
-            // (0x2138); force non-opaque (0x213c). The body runs from 0x224c to the select at 0x247c (v54
+            // far structure, alone: view at table +0x40 (s[24:27], loaded at 0x344); the root pointer
+            // loaded at 0xb38. entered at 0x1c18 (from 0xbd0); 0x1c10 only by the back edge from 0x25ec;
+            // leaves to 0x25f0, which puts EXEC back. node test at 0x1e80. mask 0x58 (0x1fc4); no culling
+            // (0x2138); force non-opaque (0x213c). the body runs from 0x224c to the select at 0x247c (v54
             // all ones commits). Committed: triangle pointer v11, instance pointer v16, t max v20, hit
-            // kind v12, barycentrics v13 and v14, cap flag v40. The candidate: t v38, hit kind v49,
-            // triangle pointer v19, instance pointer v22. The body reads the candidate instance's +52,
+            // kind v12, barycentrics v13 and v14, cap flag v40. the candidate: t v38, hit kind v49,
+            // triangle pointer v19, instance pointer v22. the body reads the candidate instance's +52,
             // +60 and +48 and its triangle's +48; after X the loads are site 1's.
             Site {
                 entry: 0x1c18,
@@ -555,14 +555,14 @@
                 }),
                 pair: None,
             },
-            // Second phase, far structure alone: the view load of site 2; the root pointer loaded at
-            // 0x2ab4. Entered at 0x2b48 (from 0x2b3c); 0x2b40 only by the back edge from 0x351c; leaves
-            // to 0x3520, which puts EXEC back. Node test at 0x2db0. Mask 0x58 (0x2ef4); no culling
-            // (0x3068); force non-opaque (0x306c). The body runs from 0x317c to the select at 0x33ac (v60
+            // second phase, far structure alone: the view load of site 2; the root pointer loaded at
+            // 0x2ab4. entered at 0x2b48 (from 0x2b3c); 0x2b40 only by the back edge from 0x351c; leaves
+            // to 0x3520, which puts EXEC back. node test at 0x2db0. mask 0x58 (0x2ef4); no culling
+            // (0x3068); force non-opaque (0x306c). the body runs from 0x317c to the select at 0x33ac (v60
             // all ones commits). Committed: triangle pointer v20, instance pointer v21, t max v17, hit
             // kind v12, barycentrics v13 and v14 (entering with the values the first phase left, 0 on
-            // its misses), cap flag v46. The candidate: t v44, hit kind v55, triangle pointer v23,
-            // instance pointer v26. The body's loads are site 2's; after X the loads are site 1's.
+            // its misses), cap flag v46. the candidate: t v44, hit kind v55, triangle pointer v23,
+            // instance pointer v26. the body's loads are site 2's; after X the loads are site 1's.
             Site {
                 entry: 0x2b48,
                 exit: 0x3520,
@@ -613,14 +613,14 @@
                 }),
                 pair: None,
             },
-            // Second phase, near structure: the view load of site 1; the root pointer loaded at 0x39a8.
-            // Entered at 0x3a50 (from 0x3a44); 0x3a48 only by the back edge from 0x451c; leaves to
-            // 0x4520, which puts EXEC back. Node test at 0x3ca8. Mask 0x58 (0x3dec); no culling (0x3f60);
-            // force non-opaque (0x3f64). The body runs from 0x4074 to the select at 0x43ac (v70 all ones
+            // second phase, near structure: the view load of site 1; the root pointer loaded at 0x39a8.
+            // entered at 0x3a50 (from 0x3a44); 0x3a48 only by the back edge from 0x451c; leaves to
+            // 0x4520, which puts EXEC back. node test at 0x3ca8. mask 0x58 (0x3dec); no culling (0x3f60);
+            // force non-opaque (0x3f64). the body runs from 0x4074 to the select at 0x43ac (v70 all ones
             // commits). Committed: triangle pointer v20, instance pointer v30, t max v36, hit kind v12,
-            // barycentrics v13 and v14, iteration count v32 (0 before the walk). The candidate: t v53,
-            // hit kind v63, triangle pointer v22, instance pointer v34. The body's loads are site 1's.
-            // With site 6 a pair: its loads after X are those after both.
+            // barycentrics v13 and v14, iteration count v32 (0 before the walk). the candidate: t v53,
+            // hit kind v63, triangle pointer v22, instance pointer v34. the body's loads are site 1's.
+            // with site 6 a pair: its loads after X are those after both.
             Site {
                 entry: 0x3a50,
                 exit: 0x4520,
@@ -674,14 +674,14 @@
                 }),
                 pair: Some(5),
             },
-            // First phase, near structure, before site 8: the view load of site 1; the root pointer
-            // loaded at 0xd48. Entered at 0x4650 (from 0xdf0); 0x4648 only by the back edge from 0x511c
-            // (and from a block nothing reaches); leaves to 0x5120, which puts EXEC back. Node test at
-            // 0x48a8. Mask 0x58 (0x49ec); no culling (0x4b60); force non-opaque (0x4b64). The body runs
+            // first phase, near structure, before site 8: the view load of site 1; the root pointer
+            // loaded at 0xd48. entered at 0x4650 (from 0xdf0); 0x4648 only by the back edge from 0x511c
+            // (and from a block nothing reaches); leaves to 0x5120, which puts EXEC back. node test at
+            // 0x48a8. mask 0x58 (0x49ec); no culling (0x4b60); force non-opaque (0x4b64). the body runs
             // from 0x4c74 to the select at 0x4fac (v63 all ones commits). Committed: triangle pointer
             // v20, instance pointer v25, t max v28, hit kind v12, barycentrics v13 and v14, iteration
-            // count v27. The candidate: t v46, hit kind v56, triangle pointer v10, instance pointer v30.
-            // The body's loads are site 1's. With site 8 a pair: its loads after X are those after both.
+            // count v27. the candidate: t v46, hit kind v56, triangle pointer v10, instance pointer v30.
+            // the body's loads are site 1's. with site 8 a pair: its loads after X are those after both.
             Site {
                 entry: 0x4650,
                 exit: 0x5120,
@@ -735,13 +735,13 @@
                 }),
                 pair: Some(7),
             },
-            // Second phase, far structure after site 4, on the lanes it committed nothing, from where
+            // second phase, far structure after site 4, on the lanes it committed nothing, from where
             // the ray leaves the sphere: the view load of site 2; the root pointer loaded at 0x45d4.
-            // Entered at 0x5258 (from 0x4640); 0x5250 only by the back edge from 0x5c14; leaves to
-            // 0x5c18, which puts EXEC back. Node test at 0x54b0. Mask 0x58 (0x55f4); no culling (0x5768);
-            // force non-opaque (0x576c). The body runs from 0x587c to the select at 0x5aa4 (v61 all ones
-            // commits); it starts from the registers site 4's body kept. Committed as site 4, t max v17.
-            // The candidate: t v49, hit kind v59, triangle pointer v22, instance pointer v35. The body
+            // entered at 0x5258 (from 0x4640); 0x5250 only by the back edge from 0x5c14; leaves to
+            // 0x5c18, which puts EXEC back. node test at 0x54b0. mask 0x58 (0x55f4); no culling (0x5768);
+            // force non-opaque (0x576c). the body runs from 0x587c to the select at 0x5aa4 (v61 all ones
+            // commits); it starts from the registers site 4's body kept. committed as site 4, t max v17.
+            // the candidate: t v49, hit kind v59, triangle pointer v22, instance pointer v35. the body
             // reads the candidate instance's +52, +60 and +48 and its triangle's +48.
             Site {
                 entry: 0x5258,
@@ -784,17 +784,17 @@
                 }),
                 pair: Some(3),
             },
-            // Last, the third view at table +0xc0 (s[0:3], loaded at 0x7724); the root pointer loaded at
-            // 0x779c. Entered at 0x77e8 (from 0x77d8); 0x77e0 only by the back edge from 0x7f64; leaves
-            // to 0x7f68, which puts EXEC back. Node test at 0x7a50. Instance mask: any bit of +48's top
-            // byte (0x7b94): 0xff. No culling (0x7cf8); force non-opaque (0x7cfc). The non-opaque path
+            // last, the third view at table +0xc0 (s[0:3], loaded at 0x7724); the root pointer loaded at
+            // 0x779c. entered at 0x77e8 (from 0x77d8); 0x77e0 only by the back edge from 0x7f64; leaves
+            // to 0x7f68, which puts EXEC back. node test at 0x7a50. instance mask: any bit of +48's top
+            // byte (0x7b94): 0xff. no culling (0x7cf8); force non-opaque (0x7cfc). the non-opaque path
             // is code inside one block: it keeps the nearest front face's t in v17 and commits a back
-            // face. The body runs from 0x7e04 to the select at 0x7e18, which takes the candidate's
-            // triangle pointer where the hit kind v47 is not 0xfe. Before the body the walk has the
+            // face. the body runs from 0x7e04 to the select at 0x7e18, which takes the candidate's
+            // triangle pointer where the hit kind v47 is not 0xfe. before the body the walk has the
             // kind from the denominator's sign in v47 and the instance's counter-clockwise bit in v49,
             // which the body XORs together. Committed: triangle pointer v19, t max v14, cap flag v46.
-            // The candidate: t v43, the kind v47, the bit v49 (0: the query's front face holds the
-            // instance's winding), triangle pointer v18. Nothing reads structure memory outside the
+            // the candidate: t v43, the kind v47, the bit v49 (0: the query's front face holds the
+            // instance's winding), triangle pointer v18. nothing reads structure memory outside the
             // walk but the root.
             Site {
                 entry: 0x77e8,
@@ -824,14 +824,14 @@
                 }),
                 pair: None,
             },
-            // First phase, far structure after site 5, on the lanes it committed nothing, from where the
-            // ray leaves the sphere: the view load of site 2; the root pointer loaded at 0x51d8. Entered
+            // first phase, far structure after site 5, on the lanes it committed nothing, from where the
+            // ray leaves the sphere: the view load of site 2; the root pointer loaded at 0x51d8. entered
             // at 0x8d28 (from 0x524c); 0x8d20 only by the back edge from 0x96e4 (and from a block nothing
-            // reaches); leaves to 0x96e8, which puts EXEC back. Node test at 0x8f80. Mask 0x58 (0x90c4);
-            // no culling (0x9238); force non-opaque (0x923c). The body runs from 0x934c to the select at
-            // 0x9574 (v58 all ones commits); it starts from the registers site 5's body kept. Committed
-            // as site 5, t max v29. The candidate: t v46, hit kind v56, triangle pointer v32, instance
-            // pointer v33. The body reads the candidate instance's +52, +60 and +48 and its triangle's
+            // reaches); leaves to 0x96e8, which puts EXEC back. node test at 0x8f80. mask 0x58 (0x90c4);
+            // no culling (0x9238); force non-opaque (0x923c). the body runs from 0x934c to the select at
+            // 0x9574 (v58 all ones commits); it starts from the registers site 5's body kept. committed
+            // as site 5, t max v29. the candidate: t v46, hit kind v56, triangle pointer v32, instance
+            // pointer v33. the body reads the candidate instance's +52, +60 and +48 and its triangle's
             // +48.
             Site {
                 entry: 0x8d28,
@@ -876,11 +876,11 @@
             },
         ],
     },
-    // A probe gather (wave32, 64-bit node tests), built as 3592 is: a wave is one probe, a lane one
+    // a probe gather (wave32, 64-bit node tests), built as 3592 is: a wave is one probe, a lane one
     // ray from the probe's position along one of its directions; the same eight walks against the
     // same three views (s5-table +0x80, +0x40, +0xc0), in the same two phases and the same pairs
-    // (sites 5 and 8 in the first, 4 and 6 in the second), site 7 last. Each walk is a closest-hit
-    // search with force non-opaque, no culling and t min 0. The candidate bodies (all but site 7)
+    // (sites 5 and 8 in the first, 4 and 6 in the second), site 7 last. each walk is a closest-hit
+    // search with force non-opaque, no culling and t min 0. the candidate bodies (all but site 7)
     // read a material record at the candidate instance's contribution plus its geometry index and
     // decide by its flag bits and the face, keeping the nearest t of some rejected classes (some
     // with the instance's ID or a word of the record index and primitive index) for the code
@@ -889,17 +889,17 @@
     Entry {
         hash: 0xb58e_b3ca_6ee4_6427,
         sites: &[
-            // Near structure, alone: view at table +0x80 (s[56:59], loaded at 0x98); the root pointer
-            // loaded at 0x7f0 from header +48. Entered at 0xd80 (from 0x898); 0xd78, which puts EXEC
+            // near structure, alone: view at table +0x80 (s[56:59], loaded at 0x98); the root pointer
+            // loaded at 0x7f0 from header +48. entered at 0xd80 (from 0x898); 0xd78, which puts EXEC
             // back, only by the back edge from 0x1848 (and from a block nothing reaches); leaves to
-            // 0x1860, which puts back the EXEC saved before the walk. Node test at 0xfe8. Instance mask:
-            // +48 against 0x58000000 (0x112c). The cull multiplier at 0x12a0 is 0: no culling. The
-            // opacity bits are the constant 2 (0x12a4): force non-opaque. A triangle is taken at
-            // 0 <= t < t max (0x1334). The body runs from 0x13b4 to the select at 0x16ec, which commits
+            // 0x1860, which puts back the EXEC saved before the walk. node test at 0xfe8. instance mask:
+            // +48 against 0x58000000 (0x112c). the cull multiplier at 0x12a0 is 0: no culling. the
+            // opacity bits are the constant 2 (0x12a4): force non-opaque. a triangle is taken at
+            // 0 <= t < t max (0x1334). the body runs from 0x13b4 to the select at 0x16ec, which commits
             // where v61 is all ones. Committed: triangle pointer v23 and instance pointer v22 (0 before
             // the walk), t max v21, hit kind v12, barycentrics v13 and v14; v45 is all ones when the
-            // iteration cap was reached. The candidate: t v43, hit kind v54, triangle pointer v15,
-            // instance pointer v28. The body reads the candidate instance's +52, +60 (twice) and +48
+            // iteration cap was reached. the candidate: t v43, hit kind v54, triangle pointer v15,
+            // instance pointer v28. the body reads the candidate instance's +52, +60 (twice) and +48
             // (twice), its triangle's +48 and +52 or +56; after X the code reads the committed
             // instance's +52, +60 (three times) and +112 and the triangle's +48 (twice) and +52 or +56.
             Site {
@@ -955,13 +955,13 @@
                 }),
                 pair: None,
             },
-            // Far structure, alone: view at table +0x40 (s[52:55], loaded at 0x7c); the root pointer
-            // loaded at 0xa54. Entered at 0x1b38 (from 0xaec); 0x1b30 only by the back edge from 0x24f8;
-            // leaves to 0x2510, which puts EXEC back. Node test at 0x1da0. Mask 0x58 (0x1ee4); no culling
-            // (0x2058); force non-opaque (0x205c). The body runs from 0x216c to the select at 0x239c (v55
+            // far structure, alone: view at table +0x40 (s[52:55], loaded at 0x7c); the root pointer
+            // loaded at 0xa54. entered at 0x1b38 (from 0xaec); 0x1b30 only by the back edge from 0x24f8;
+            // leaves to 0x2510, which puts EXEC back. node test at 0x1da0. mask 0x58 (0x1ee4); no culling
+            // (0x2058); force non-opaque (0x205c). the body runs from 0x216c to the select at 0x239c (v55
             // all ones commits). Committed: triangle pointer v15, instance pointer v17, t max v21, hit
-            // kind v12, barycentrics v13 and v14, cap flag v41. The candidate: t v39, hit kind v50,
-            // triangle pointer v20, instance pointer v24. The body reads the candidate instance's +52,
+            // kind v12, barycentrics v13 and v14, cap flag v41. the candidate: t v39, hit kind v50,
+            // triangle pointer v20, instance pointer v24. the body reads the candidate instance's +52,
             // +60 and +48 and its triangle's +48; after X the loads are site 1's.
             Site {
                 entry: 0x1b38,
@@ -1013,13 +1013,13 @@
                 }),
                 pair: None,
             },
-            // Second phase, far structure alone: the view load of site 2; the root pointer loaded at
-            // 0x29d4. Entered at 0x2a68 (from 0x2a5c); 0x2a60 only by the back edge from 0x3428; leaves
-            // to 0x3440, which puts EXEC back. Node test at 0x2cd0. Mask 0x58 (0x2e14); no culling
-            // (0x2f88); force non-opaque (0x2f8c). The body runs from 0x309c to the select at 0x32cc (v61
+            // second phase, far structure alone: the view load of site 2; the root pointer loaded at
+            // 0x29d4. entered at 0x2a68 (from 0x2a5c); 0x2a60 only by the back edge from 0x3428; leaves
+            // to 0x3440, which puts EXEC back. node test at 0x2cd0. mask 0x58 (0x2e14); no culling
+            // (0x2f88); force non-opaque (0x2f8c). the body runs from 0x309c to the select at 0x32cc (v61
             // all ones commits). Committed: triangle pointer v21, instance pointer v22, t max v18, hit
-            // kind v12, barycentrics v13 and v14, cap flag v47. The candidate: t v45, hit kind v56,
-            // triangle pointer v24, instance pointer v27. The body's loads are site 2's; after X the
+            // kind v12, barycentrics v13 and v14, cap flag v47. the candidate: t v45, hit kind v56,
+            // triangle pointer v24, instance pointer v27. the body's loads are site 2's; after X the
             // loads are site 1's.
             Site {
                 entry: 0x2a68,
@@ -1071,13 +1071,13 @@
                 }),
                 pair: None,
             },
-            // Second phase, near structure: the view load of site 1; the root pointer loaded at 0x38c8.
-            // Entered at 0x3970 (from 0x3964); 0x3968 only by the back edge from 0x4428; leaves to
-            // 0x4440, which puts EXEC back. Node test at 0x3bc8. Mask 0x58 (0x3d0c); no culling (0x3e80);
-            // force non-opaque (0x3e84). The body runs from 0x3f94 to the select at 0x42cc (v72 all ones
+            // second phase, near structure: the view load of site 1; the root pointer loaded at 0x38c8.
+            // entered at 0x3970 (from 0x3964); 0x3968 only by the back edge from 0x4428; leaves to
+            // 0x4440, which puts EXEC back. node test at 0x3bc8. mask 0x58 (0x3d0c); no culling (0x3e80);
+            // force non-opaque (0x3e84). the body runs from 0x3f94 to the select at 0x42cc (v72 all ones
             // commits). Committed: triangle pointer v21, instance pointer v31, t max v37, hit kind v12,
-            // barycentrics v13 and v14, iteration count v33. The candidate: t v54, hit kind v64,
-            // triangle pointer v23, instance pointer v38. The body's loads are site 1's. With site 6 a
+            // barycentrics v13 and v14, iteration count v33. the candidate: t v54, hit kind v64,
+            // triangle pointer v23, instance pointer v38. the body's loads are site 1's. with site 6 a
             // pair: its loads after X are those after both.
             Site {
                 entry: 0x3970,
@@ -1132,14 +1132,14 @@
                 }),
                 pair: Some(5),
             },
-            // First phase, near structure, before site 8: the view load of site 1; the root pointer
-            // loaded at 0xc64. Entered at 0x4570 (from 0xd0c); 0x4568 only by the back edge from 0x5028
-            // (and from a block nothing reaches); leaves to 0x5040, which puts EXEC back. Node test at
-            // 0x47c8. Mask 0x58 (0x490c); no culling (0x4a80); force non-opaque (0x4a84). The body runs
+            // first phase, near structure, before site 8: the view load of site 1; the root pointer
+            // loaded at 0xc64. entered at 0x4570 (from 0xd0c); 0x4568 only by the back edge from 0x5028
+            // (and from a block nothing reaches); leaves to 0x5040, which puts EXEC back. node test at
+            // 0x47c8. mask 0x58 (0x490c); no culling (0x4a80); force non-opaque (0x4a84). the body runs
             // from 0x4b94 to the select at 0x4ecc (v64 all ones commits). Committed: triangle pointer
             // v21, instance pointer v26, t max v29, hit kind v12, barycentrics v13 and v14, iteration
-            // count v28. The candidate: t v47, hit kind v57, triangle pointer v11, instance pointer v17.
-            // The body's loads are site 1's. With site 8 a pair: its loads after X are those after both.
+            // count v28. the candidate: t v47, hit kind v57, triangle pointer v11, instance pointer v17.
+            // the body's loads are site 1's. with site 8 a pair: its loads after X are those after both.
             Site {
                 entry: 0x4570,
                 exit: 0x5040,
@@ -1193,13 +1193,13 @@
                 }),
                 pair: Some(7),
             },
-            // Second phase, far structure after site 4, on the lanes it committed nothing, from where
+            // second phase, far structure after site 4, on the lanes it committed nothing, from where
             // the ray leaves the sphere: the view load of site 2; the root pointer loaded at 0x44f4.
-            // Entered at 0x5178 (from 0x4560); 0x5170 only by the back edge from 0x5b20; leaves to
-            // 0x5b38, which puts EXEC back. Node test at 0x53d0. Mask 0x58 (0x5514); no culling (0x5688);
-            // force non-opaque (0x568c). The body runs from 0x579c to the select at 0x59c4 (v62 all ones
-            // commits); it starts from the registers site 4's body kept. Committed as site 4, t max v18.
-            // The candidate: t v50, hit kind v60, triangle pointer v23, instance pointer v36. The body
+            // entered at 0x5178 (from 0x4560); 0x5170 only by the back edge from 0x5b20; leaves to
+            // 0x5b38, which puts EXEC back. node test at 0x53d0. mask 0x58 (0x5514); no culling (0x5688);
+            // force non-opaque (0x568c). the body runs from 0x579c to the select at 0x59c4 (v62 all ones
+            // commits); it starts from the registers site 4's body kept. committed as site 4, t max v18.
+            // the candidate: t v50, hit kind v60, triangle pointer v23, instance pointer v36. the body
             // reads the candidate instance's +52, +60 and +48 and its triangle's +48.
             Site {
                 entry: 0x5178,
@@ -1242,14 +1242,14 @@
                 }),
                 pair: Some(3),
             },
-            // Last, the third view at table +0xc0 (s[0:3], loaded at 0x6f90); the root pointer loaded at
-            // 0x7010. Entered at 0x7050 (from 0x7044); 0x7048 only by the back edge from 0x77b8; leaves
-            // to 0x77d0, which puts EXEC back. Node test at 0x72b8. Instance mask: any bit of +48's top
-            // byte (0x73fc): 0xff. No culling (0x7568); force non-opaque (0x756c). As 3592's site 7: the
+            // last, the third view at table +0xc0 (s[0:3], loaded at 0x6f90); the root pointer loaded at
+            // 0x7010. entered at 0x7050 (from 0x7044); 0x7048 only by the back edge from 0x77b8; leaves
+            // to 0x77d0, which puts EXEC back. node test at 0x72b8. instance mask: any bit of +48's top
+            // byte (0x73fc): 0xff. no culling (0x7568); force non-opaque (0x756c). as 3592's site 7: the
             // body, from 0x766c to the select at 0x7680, keeps the nearest front face's t in v19 and
             // commits where the hit kind v49 is not 0xfe, a back face; it XORs the instance's
             // counter-clockwise bit v51 into the kind from the denominator's sign v49 itself.
-            // Committed: triangle pointer v29, t max v18, cap flag v48. The candidate: t v45, the kind
+            // Committed: triangle pointer v29, t max v18, cap flag v48. the candidate: t v45, the kind
             // v49, the bit v51 (0), triangle pointer v20.
             Site {
                 entry: 0x7050,
@@ -1279,13 +1279,13 @@
                 }),
                 pair: None,
             },
-            // First phase, far structure after site 5, on the lanes it committed nothing, from where the
-            // ray leaves the sphere: the view load of site 2; the root pointer loaded at 0x50f8. Entered
+            // first phase, far structure after site 5, on the lanes it committed nothing, from where the
+            // ray leaves the sphere: the view load of site 2; the root pointer loaded at 0x50f8. entered
             // at 0x84f0 (from 0x516c); 0x84e8 only by the back edge from 0x8e98; leaves to 0x8eb0, which
-            // puts EXEC back. Node test at 0x8748. Mask 0x58 (0x888c); no culling (0x8a00); force
-            // non-opaque (0x8a04). The body runs from 0x8b14 to the select at 0x8d3c (v59 all ones
-            // commits); it starts from the registers site 5's body kept. Committed as site 5, t max v30.
-            // The candidate: t v47, hit kind v57, triangle pointer v33, instance pointer v34. The body
+            // puts EXEC back. node test at 0x8748. mask 0x58 (0x888c); no culling (0x8a00); force
+            // non-opaque (0x8a04). the body runs from 0x8b14 to the select at 0x8d3c (v59 all ones
+            // commits); it starts from the registers site 5's body kept. committed as site 5, t max v30.
+            // the candidate: t v47, hit kind v57, triangle pointer v33, instance pointer v34. the body
             // reads the candidate instance's +52, +60 and +48 and its triangle's +48.
             Site {
                 entry: 0x84f0,
@@ -1331,38 +1331,38 @@
         ],
     },
     // CS_ScreenProbes_TraceRays_RayBinning_BVH_Mixed_ShaderBinning_WithFar (wave32, 64-bit node
-    // tests). A lane is one ray of a screen probe: its origin the probe's position, its direction
-    // decoded from the ray's word, t max from a cascade search (10000 when negative). Lanes outside
+    // tests). a lane is one ray of a screen probe: its origin the probe's position, its direction
+    // decoded from the ray's word, t max from a cascade search (10000 when negative). lanes outside
     // a sphere trace the structure at s5-table +0x20 alone (site 1); the others trace the one at
     // +0x60 (site 2) and, where that commits nothing, the +0x20 one again from where the ray leaves
-    // the sphere with what is left of t max (site 3). Sites 1 to 3 are closest-hit searches that
+    // the sphere with what is left of t max (site 3). sites 1 to 3 are closest-hit searches that
     // cull back faces, with the instance's flags and the triangle's opaque bit deciding opacity as
     // D3D12 does; a non-opaque candidate goes to a body that reads a record of a title buffer at the
     // candidate instance's contribution plus its geometry index and decides by its flag bits whether
     // to commit, keeping the nearest t of some rejected classes (some with the instance's ID or a
     // word of the record index and primitive index) in registers of its own for the code after X.
-    // After sites 1 to 3 the code reads the committed instance's contribution and index and the
-    // triangle's geometry and primitive (by the pointer's kind). Then, on the lanes with no hit, the
+    // after sites 1 to 3 the code reads the committed instance's contribution and index and the
+    // triangle's geometry and primitive (by the pointer's kind). then, on the lanes with no hit, the
     // structure at +0xc0 is traced (site 4), and on the lanes site 2 hit, the same structure again
     // (site 5): both with every triangle non-opaque and no culling, a body inside one block that
     // keeps the nearest front face's t and commits a back face, as 3592's site 7.
     Entry {
         hash: 0xf22a_76fc_b967_ee59,
         sites: &[
-            // Outside the sphere: view at table +0x20 (s[20:23], loaded at 0x600); the root pointer
-            // loaded at 0x7e8 from header +48. Entered at 0x8b0 (from 0x8a0); 0x8a8, which puts EXEC
+            // outside the sphere: view at table +0x20 (s[20:23], loaded at 0x600); the root pointer
+            // loaded at 0x7e8 from header +48. entered at 0x8b0 (from 0x8a0); 0x8a8, which puts EXEC
             // back, only by the back edge from 0x120c (and from a block nothing reaches); leaves to
-            // 0x1210, which puts back the EXEC saved before the walk. Node test at 0xb1c. Instance
-            // mask: +48 against 0xda000000 (0xc5c). The cull multiplier at 0xdd0 is 1: cull back
-            // faces. The opacity bits are the instance's flags (0xdc8) and the triangle's opaque bit
+            // 0x1210, which puts back the EXEC saved before the walk. node test at 0xb1c. instance
+            // mask: +48 against 0xda000000 (0xc5c). the cull multiplier at 0xdd0 is 1: cull back
+            // faces. the opacity bits are the instance's flags (0xdc8) and the triangle's opaque bit
             // decides with them (0xeb4, 0xedc), as D3D12 does: no opacity flag; an opaque triangle
-            // commits without the body. A triangle is taken at 0 <= t < t max (0xe64, 0xe74). The
+            // commits without the body. a triangle is taken at 0 <= t < t max (0xe64, 0xe74). the
             // body runs from 0xee4 to the select at 0x109c, which commits where v59 is all ones.
             // Committed: triangle pointer v30 and instance pointer v31 (0 before the walk), t max
             // v28, hit kind v29, the barycentrics v17 and v27 (0 before the walk); v45 is all ones
-            // when the iteration cap was reached. The candidate: t v44, triangle pointer v20,
+            // when the iteration cap was reached. the candidate: t v44, triangle pointer v20,
             // instance pointer v22 (its hit kind, v55, only the select at J reads: the body
-            // decides by the record alone). The body reads the candidate instance's +52, +60 and
+            // decides by the record alone). the body reads the candidate instance's +52, +60 and
             // +48 and its triangle's +48; after X the code reads the committed instance's +52, +60
             // (three times) and +112 and the triangle's +48 (twice) and +52 or +56.
             Site {
@@ -1414,16 +1414,16 @@
                 }),
                 pair: None,
             },
-            // Inside the sphere: view at table +0x60 (s[24:27], loaded at 0x1620); the root pointer
-            // loaded at 0x16c4. Entered at 0x1738 (from 0x172c); 0x1730 only by the back edge from
-            // 0x21ac; leaves to 0x21b0, which puts EXEC back. Node test at 0x1994. Mask 0xda
-            // (0x1ad4); cull back faces (0x1c50); opacity as site 1 (0x1c48, 0x1d34, 0x1d5c). The
+            // inside the sphere: view at table +0x60 (s[24:27], loaded at 0x1620); the root pointer
+            // loaded at 0x16c4. entered at 0x1738 (from 0x172c); 0x1730 only by the back edge from
+            // 0x21ac; leaves to 0x21b0, which puts EXEC back. node test at 0x1994. mask 0xda
+            // (0x1ad4); cull back faces (0x1c50); opacity as site 1 (0x1c48, 0x1d34, 0x1d5c). the
             // body runs from 0x1d64 to the select at 0x203c (v68 all ones commits). Committed:
             // triangle pointer v35, instance pointer v36, t max v37, hit kind v30, barycentrics v33
-            // and v34, iteration count v25. The candidate: t v52, triangle pointer v17, instance
-            // pointer v26. The body reads the candidate instance's +52, +60 (twice) and +48
-            // (twice), its triangle's +48 and +52 or +56. With the next site a pair: its loads after
-            // X are those after both.
+            // and v34, iteration count v25. the candidate: t v52, triangle pointer v17, instance
+            // pointer v26. the body reads the candidate instance's +52, +60 (twice) and +48
+            // (twice), its triangle's +48 and +52 or +56. with the next site a pair: its loads after
+            // x are those after both.
             Site {
                 entry: 0x1738,
                 exit: 0x21b0,
@@ -1476,15 +1476,15 @@
                 }),
                 pair: Some(2),
             },
-            // The structure of site 1 again, on the lanes the previous site committed nothing, from
+            // the structure of site 1 again, on the lanes the previous site committed nothing, from
             // where the ray leaves the sphere: the view load of site 1; the root pointer loaded at
-            // 0x2280. Entered at 0x22e8 (from 0x22dc); 0x22e0 only by the back edge from 0x2c3c;
-            // leaves to 0x2c40, which puts EXEC back. Node test at 0x2544. Mask 0xda (0x2684); cull
-            // back faces (0x2800); opacity as site 1 (0x27f8, 0x28e4, 0x290c). The body runs from
+            // 0x2280. entered at 0x22e8 (from 0x22dc); 0x22e0 only by the back edge from 0x2c3c;
+            // leaves to 0x2c40, which puts EXEC back. node test at 0x2544. mask 0xda (0x2684); cull
+            // back faces (0x2800); opacity as site 1 (0x27f8, 0x28e4, 0x290c). the body runs from
             // 0x2914 to the select at 0x2acc (v60 all ones commits); it starts from the registers
-            // the previous site's body kept. Committed as the previous site (entering with its
-            // hit kind and barycentrics), t max v26. The candidate: t v49, triangle pointer v27,
-            // instance pointer v28. The body reads the candidate instance's +52, +60
+            // the previous site's body kept. committed as the previous site (entering with its
+            // hit kind and barycentrics), t max v26. the candidate: t v49, triangle pointer v27,
+            // instance pointer v28. the body reads the candidate instance's +52, +60
             // and +48 and its triangle's +48.
             Site {
                 entry: 0x22e8,
@@ -1526,20 +1526,20 @@
                 }),
                 pair: Some(1),
             },
-            // The structure at table +0xc0 (s[20:23], loaded at 0x2ef4) from the probe's position,
-            // on the lanes with no hit; the root pointer loaded at 0x2f6c. Entered at 0x2ff0 (from
+            // the structure at table +0xc0 (s[20:23], loaded at 0x2ef4) from the probe's position,
+            // on the lanes with no hit; the root pointer loaded at 0x2f6c. entered at 0x2ff0 (from
             // 0x2fe4); 0x2fe8 only by the back edge from 0x3814; leaves to 0x3818, which puts EXEC
-            // back. Node test at 0x329c. Instance mask: any bit of +48's top byte (0x3404): 0xff. The
-            // cull multiplier at 0x357c is 0: no culling. The opacity bits are the constant 2
-            // (0x3580): force non-opaque. A triangle is taken at 0 <= t < t max (0x361c, 0x362c).
-            // The non-opaque path is code inside one block: it keeps the nearest front face's t in
-            // v28 and commits a back face. The body runs from 0x3694 to the select at 0x36b0, which
-            // takes the candidate's triangle pointer where the hit kind v50 is not 0xfe. Before the
+            // back. node test at 0x329c. instance mask: any bit of +48's top byte (0x3404): 0xff. the
+            // cull multiplier at 0x357c is 0: no culling. the opacity bits are the constant 2
+            // (0x3580): force non-opaque. a triangle is taken at 0 <= t < t max (0x361c, 0x362c).
+            // the non-opaque path is code inside one block: it keeps the nearest front face's t in
+            // v28 and commits a back face. the body runs from 0x3694 to the select at 0x36b0, which
+            // takes the candidate's triangle pointer where the hit kind v50 is not 0xfe. before the
             // body the walk has the kind from the denominator's sign in v50 and the instance's
             // counter-clockwise bit in v52, which the body XORs together. Committed: triangle
-            // pointer v31, t max v16, cap flag v49. The candidate: t v46, the kind v50, the bit v52
+            // pointer v31, t max v16, cap flag v49. the candidate: t v46, the kind v50, the bit v52
             // (0: the query's front face holds the instance's winding), triangle pointer v29.
-            // Nothing reads structure memory outside the walk but the root.
+            // nothing reads structure memory outside the walk but the root.
             Site {
                 entry: 0x2ff0,
                 exit: 0x3818,
@@ -1568,14 +1568,14 @@
                 }),
                 pair: None,
             },
-            // The structure of site 4 again, on the lanes site 2 hit: the view load of site 4; the
-            // root pointer loaded at 0x3974. Entered at 0x39f8 (from 0x39ec); 0x39f0 only by the back
-            // edge from 0x421c; leaves to 0x4220, which puts EXEC back. Node test at 0x3ca4. Mask
-            // 0xff (0x3e0c); no culling (0x3f88); force non-opaque (0x3f8c). As site 4: the body,
+            // the structure of site 4 again, on the lanes site 2 hit: the view load of site 4; the
+            // root pointer loaded at 0x3974. entered at 0x39f8 (from 0x39ec); 0x39f0 only by the back
+            // edge from 0x421c; leaves to 0x4220, which puts EXEC back. node test at 0x3ca4. mask
+            // 0xff (0x3e0c); no culling (0x3f88); force non-opaque (0x3f8c). as site 4: the body,
             // from 0x409c to the select at 0x40b8, keeps the nearest front face's t in v30 and
             // commits where the hit kind v52 is not 0xfe, a back face; it XORs the instance's
             // counter-clockwise bit v54 into the kind from the denominator's sign v52 itself.
-            // Committed: triangle pointer v33, t max v28, cap flag v51. The candidate: t v48, the
+            // Committed: triangle pointer v33, t max v28, cap flag v51. the candidate: t v48, the
             // kind v52, the bit v54 (0), triangle pointer v31.
             Site {
                 entry: 0x39f8,

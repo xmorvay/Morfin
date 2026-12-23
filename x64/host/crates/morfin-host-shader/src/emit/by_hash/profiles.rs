@@ -1,8 +1,8 @@
-// The entries of `by_hash::PROFILES`: per-shader optimization profiles (`OptProfile`),
-// keyed by the program's 16-hex BLAKE3 hash. This file is not in `crate::sources()`: each
+// the entries of `by_hash::PROFILES`: per-shader optimization profiles (`OptProfile`),
+// keyed by the program's 16-hex BLAKE3 hash. this file is not in `crate::sources()`: each
 // program's cache key takes what applies to it (`crate::emit::rules_for`).
 //
-// Adapted from @frizzynero (nerofrizzy/Whiskey v0.1.1). Every entry selects only
+// adapted from @frizzynero (nerofrizzy/Whiskey v0.1.1). every entry selects only
 // semantics-preserving IR CSE/LICM/descriptor/sinking/rematerialization/wide-load
 // scope without altering floating-point math or Radeon branch workarounds.
 &[

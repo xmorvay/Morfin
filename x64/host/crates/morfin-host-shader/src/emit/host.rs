@@ -1,4 +1,4 @@
-//! Host D3D12 checks for emitted shaders: pipeline creation.
+//! host D3D12 checks for emitted shaders: pipeline creation.
 
 use std::ffi::CString;
 
@@ -12,7 +12,7 @@ use super::HostShader;
 use super::container::SigElement;
 use crate::dxbc::{Container, FourCC};
 
-/// Borrowed inputs to one D3D12 creation call. The GPU layer can protect
+/// borrowed inputs to one D3D12 creation call. the GPU layer can protect
 /// this call during offline checks without wrapping Rust code in SEH.
 pub enum PipelineDesc<'a> {
     Compute(&'a ID3D12Device, &'a D3D12_COMPUTE_PIPELINE_STATE_DESC),
@@ -21,7 +21,7 @@ pub enum PipelineDesc<'a> {
 }
 
 /// # Safety
-/// All pointers in the descriptor must be valid for the D3D12 call.
+/// all pointers in the descriptor must be valid for the D3D12 call.
 pub unsafe fn create_pipeline(desc: PipelineDesc<'_>) -> windows::core::Result<ID3D12PipelineState> {
     // SAFETY: the caller keeps the referenced data alive.
     unsafe {
@@ -33,10 +33,10 @@ pub unsafe fn create_pipeline(desc: PipelineDesc<'_>) -> windows::core::Result<I
     }
 }
 
-/// A host device for the checks. One is shared by every thread of a batch
+/// a host device for the checks. one is shared by every thread of a batch
 /// (`morfin` `translate`): `ID3D12Device` is `Send` and `Sync` in the
 /// `windows` crate and D3D12 devices are free-threaded, pipeline and root
-/// signature creation included. The one thing the threads share beyond
+/// signature creation included. the one thing the threads share beyond
 /// that is the debug layer's message queue, with `MORFIN_D3D12_DEBUG` only:
 /// `Host::explained` reads and clears it, so two compute pipelines
 /// refused at once can carry each other's messages, or none.
@@ -45,7 +45,7 @@ pub struct Host {
     create: unsafe fn(PipelineDesc<'_>) -> windows::core::Result<ID3D12PipelineState>,
 }
 
-/// What the stage declares that a pipeline must match.
+/// what the stage declares that a pipeline must match.
 fn sig(dxil: &[u8], fourcc: FourCC) -> Result<Vec<SigElement>, String> {
     let c = Container::parse(dxil).map_err(|e| e.to_string())?;
     match c.part(fourcc) {
@@ -101,7 +101,7 @@ impl Host {
         Self { device, create }
     }
 
-    /// The default adapter, or WARP with `MORFIN_WARP=1`.
+    /// the default adapter, or WARP with `MORFIN_WARP=1`.
     pub fn new() -> Result<Self, String> {
         let warp = std::env::var("MORFIN_WARP").is_ok_and(|v| v == "1");
         // SAFETY: plain D3D12/DXGI calls with valid out pointers.
@@ -124,7 +124,7 @@ impl Host {
                 D3D12CreateDevice(&adapter, D3D_FEATURE_LEVEL_12_0, &mut device).map_err(err)?;
             } else {
                 D3D12CreateDevice(None, D3D_FEATURE_LEVEL_12_0, &mut device).map_err(err)?;
-                // A machine without a graphics card gives the software
+                // a machine without a graphics card gives the software
                 // adapter as its default device: that is no hardware
                 // device, and is refused as where there is none.
                 if let Some(made) = &device {
@@ -159,7 +159,7 @@ impl Host {
         }
     }
 
-    /// The root signature translated shaders expect: user data per stage
+    /// the root signature translated shaders expect: user data per stage
     /// at `b0`, immediate samplers per stage at `s<n>`, heaps directly
     /// indexed.
     pub fn root_signature(
@@ -173,7 +173,7 @@ impl Host {
         ])
     }
 
-    /// The root signature for these stages: user data of stage k is root
+    /// the root signature for these stages: user data of stage k is root
     /// parameter k, root views follow.
     pub fn root_signature_for(
         &self,
@@ -193,7 +193,7 @@ impl Host {
                 ShaderVisibility: vis,
             })
             .collect();
-        // By slot, then kind: 0 CBV, 1 SRV, 2 UAV.
+        // by slot, then kind: 0 CBV, 1 SRV, 2 UAV.
         let mut views: Vec<(u8, u8)> = stages
             .iter()
             .flat_map(|(s, _)| {
@@ -418,7 +418,7 @@ impl Host {
         }
     }
 
-    /// A compute pipeline; user data is root parameter 0.
+    /// a compute pipeline; user data is root parameter 0.
     pub fn compute_pipeline(
         &self,
         cs: &HostShader,
@@ -448,7 +448,7 @@ impl Host {
             .map_err(|e| self.explained(e))
     }
 
-    /// The error with the debug layer's messages since the last call, if
+    /// the error with the debug layer's messages since the last call, if
     /// the layer is on (`MORFIN_D3D12_DEBUG`).
     fn explained(&self, e: windows::core::Error) -> String {
         let mut text = err(e);
@@ -475,7 +475,7 @@ impl Host {
         text
     }
 
-    /// A graphics pipeline from a vertex and a pixel shader, with float or
+    /// a graphics pipeline from a vertex and a pixel shader, with float or
     /// integer 32-bit targets as the pixel shader writes them.
     pub fn pipeline(
         &self,
@@ -487,7 +487,7 @@ impl Host {
         Ok((root, pso))
     }
 
-    /// A graphics pipeline with the given root signature; vertex inputs
+    /// a graphics pipeline with the given root signature; vertex inputs
     /// packed in register order.
     pub fn pipeline_with(
         &self,
@@ -568,7 +568,7 @@ impl Host {
         pso.map_err(err)
     }
 
-    /// A mesh pipeline from a mesh and a pixel shader (user data of the mesh
+    /// a mesh pipeline from a mesh and a pixel shader (user data of the mesh
     /// stage is root parameter 0, the pixel stage's 1).
     pub fn mesh_pipeline(
         &self,
@@ -583,7 +583,7 @@ impl Host {
         Ok((root, pso))
     }
 
-    /// A mesh pipeline with the given root signature: the pipeline-state
+    /// a mesh pipeline with the given root signature: the pipeline-state
     /// stream form, with the targets [`Host::pipeline_with`] would use.
     pub fn mesh_pipeline_with(
         &self,
@@ -591,7 +591,7 @@ impl Host {
         ms: &[u8],
         ps: &[u8],
     ) -> Result<ID3D12PipelineState, String> {
-        /// A stream subobject: its type, then its description, pointer-aligned.
+        /// a stream subobject: its type, then its description, pointer-aligned.
         #[repr(C, align(8))]
         struct Sub<T>(D3D12_PIPELINE_STATE_SUBOBJECT_TYPE, T);
         #[repr(C)]
@@ -680,7 +680,7 @@ impl Host {
     }
 }
 
-/// A vertex shader that feeds `ps`'s inputs (zeros) and a position.
+/// a vertex shader that feeds `ps`'s inputs (zeros) and a position.
 pub fn stub_vs(ps: &HostShader) -> Result<HostShader, String> {
     let inputs = sig(&ps.dxil, FourCC::ISG1)?;
     let mut outputs: Vec<SigElement> = inputs
@@ -710,7 +710,7 @@ pub fn stub_vs(ps: &HostShader) -> Result<HostShader, String> {
     Ok(stub(false, outputs))
 }
 
-/// A pixel shader that reads nothing and writes target 0.
+/// a pixel shader that reads nothing and writes target 0.
 pub fn stub_ps() -> HostShader {
     let target = SigElement {
         name: "SV_Target".into(),

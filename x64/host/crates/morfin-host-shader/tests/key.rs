@@ -1,4 +1,4 @@
-//! Structural, completeness and determinism gates for the translation key.
+//! structural, completeness and determinism gates for the translation key.
 use morfin_host_shader::emit::{self, key::*};
 use std::{fs, path::Path, process::Command};
 
@@ -88,7 +88,7 @@ fn manifest_damage_holds_for_nothing() {
     for n in 0..packed.len() {
         assert!(Manifest::parse(&text, &packed[..n], &ids).is_err())
     }
-    // Recompute the checksum so every malformed length/index reaches the binary parser.
+    // recompute the checksum so every malformed length/index reaches the binary parser.
     for at in [0, 4, 8, 12, 28, 108, 112, 116] {
         let mut bytes = packed.clone();
         bytes[at..at + 4].fill(0xff);
@@ -218,7 +218,7 @@ fn lock_qualifiers_and_order_do_not_change_resolved_records() {
         original,
         translator_lock(&lock.replace("dep 1.0.0", "dep 2.0.0")).unwrap()
     );
-    // Both versions stay reachable. Only the helper's choice changes.
+    // both versions stay reachable. only the helper's choice changes.
     let both = format!(
         "version = 4\n{dep}{second}{shader}dependencies = [\n \"dep 1.0.0\",\n \"dep 2.0.0\",\n \"helper\",\n]\n"
     );
@@ -402,7 +402,7 @@ fn diagnostics_build_never_matches_a_release_profile() {
 
 #[test]
 fn output_digest_is_deterministic_and_sensitive() {
-    // Synthetic wave32 compute shaders with only s_endpgm, varying numthreads.x.
+    // synthetic wave32 compute shaders with only s_endpgm, varying numthreads.x.
     let a=unhex::<172>("445842430000000000000000000000000000000001000000ac00000001000000240000004458494c800000000000000000000000000000000000000000000000000000005844415401000000240000000d0000003000000050000000584243480300000038000000000000001401000000000000789c730b0ef66564646060616400033608c5f07edfda7ba460a83638c0259e016340ed6341925340574c2300b21a863141e37e00d8763027").unwrap();
     let b=unhex::<174>("445842430000000000000000000000000000000001000000ae00000001000000240000004458494c820000000000000000000000000000000000000000000000000000005844415401000000240000000d000000300000005200000058424348030000003a000000000000001401000000000000789c730b0ef66564646060616400033608c5f07edfda7ba460a83638c0259e016340ed6341925340574c23c004b51eea0434d0b81f00d8963028").unwrap();
     let hash = |c: &[u8]| *blake3::hash(&emit::translate(c).unwrap().dxil).as_bytes();
@@ -425,8 +425,8 @@ enum Class {
 }
 use Class::*;
 
-// Count each declaration, including function-local caches and thread locals.
-// Classify by use, independently of whether a setting happens to be on today.
+// count each declaration, including function-local caches and thread locals.
+// classify by use, independently of whether a setting happens to be on today.
 const GLOBALS: &[(&str, &str, &str, Class)] = &[
     ("emit/abi.rs", "unified", "ON", EnvCache("MORFIN_UNIFIED_ABI_PLANNER")),
     (

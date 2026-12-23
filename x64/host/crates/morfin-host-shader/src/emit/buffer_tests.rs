@@ -1,4 +1,4 @@
-//! Synthetic Wave64 compute programs adapted from LarpCity #6131. These exercise
+//! synthetic Wave64 compute programs adapted from LarpCity #6131. these exercise
 //! translation on a simulated Wave32 host without dispatching a divergent shader.
 
 use super::{HostShader, lane_pairs, lower, paired_or_refused, validator::Validator};
@@ -15,7 +15,7 @@ const EMPTY: Container<'static> = Container {
     raw: &[],
 };
 
-/// One console wave. Load the output UAV from the table in s4, pass s0..s3
+/// one console wave. load the output UAV from the table in s4, pass s0..s3
 /// to the body in v1..v4, and store the result in v0 at byte zero.
 fn compute(body: &[u32], lds_bytes: u32) -> NativeProgram {
     let mut words = vec![
@@ -89,8 +89,8 @@ fn paired(native: &NativeProgram, p: &ir::Program) -> HostShader {
     shader
 }
 
-/// Check the hazard in the original lowering independently of the emitter's
-/// choice. Only the loop cases should switch to the paired form.
+/// check the hazard in the original lowering independently of the emitter's
+/// choice. only the loop cases should switch to the paired form.
 fn check_selection(body: &[u32], lds_bytes: u32, loop_barrier: bool) -> HostShader {
     let native = compute(body, lds_bytes);
     let p = ir::build(&native.code, native.wave64, native.vgprs).expect("IR");
@@ -128,7 +128,7 @@ fn check_selection(body: &[u32], lds_bytes: u32, loop_barrier: bool) -> HostShad
     })
 }
 
-/// Save EXEC and jump past the head on the first iteration. On subsequent
+/// save EXEC and jump past the head on the first iteration. on subsequent
 /// iterations s[12:13] excludes lanes that have already left.
 const HEAD: [u32; 4] = [
     0xBE8E_047E, // s_mov_b64 s[14:15], exec
@@ -137,7 +137,7 @@ const HEAD: [u32; 4] = [
     0x87FE_0C00, // s_and_b64 exec, s[0:1], s[12:13]
 ];
 
-/// Slot ring in ae0deeafe219c15c. Each lane leaves when its read is
+/// slot ring in ae0deeafe219c15c. each lane leaves when its read is
 /// smaller than the value returned by its atomic add.
 #[test]
 fn group_memory_in_a_divergent_loop_takes_lane_pairs() {
@@ -183,8 +183,8 @@ fn straight_line_group_memory_keeps_two_host_waves() {
     check_selection(&straight_line(), 256, false);
 }
 
-/// The lowest remaining lane leaves each round. The two halves run 32
-/// and 64 rounds respectively. The optional barrier has its own block.
+/// the lowest remaining lane leaves each round. the two halves run 32
+/// and 64 rounds respectively. the optional barrier has its own block.
 fn rank_loop(barrier: bool) -> Vec<u32> {
     let mut body = HEAD.to_vec();
     if barrier {
@@ -222,8 +222,8 @@ fn explicit_barrier_in_a_divergent_loop_takes_lane_pairs() {
     assert!(!lower::own_loop_tests(&st).unwrap()[barrier]);
     assert!(lower::own_loop_blocks(&st).unwrap()[barrier]);
 
-    // The EXEC join is in the barrier block. The first split lowering cannot
-    // exchange that mask there. Exercise the emitter's retries, whose local
+    // the EXEC join is in the barrier block. the first split lowering cannot
+    // exchange that mask there. exercise the emitter's retries, whose local
     // lane count still leaves the explicit barrier inside the loop.
     let res = resource::track(&p, &native.layout, native.stage, Some(&st)).expect("resources");
     let io = io::raise(&p, &native).expect("IO");
@@ -236,7 +236,7 @@ fn explicit_barrier_in_a_divergent_loop_takes_lane_pairs() {
 
 #[test]
 fn refused_pairing_fails_on_wave32_but_preserves_the_wave64_retry() {
-    // Supply distinguishable shaders to the selection policy. A real pairing
+    // supply distinguishable shaders to the selection policy. a real pairing
     // refusal need not depend on a particular unsupported instruction.
     let split = check_selection(&straight_line(), 256, false);
     let native = compute(&rank_loop(false), 0);
@@ -271,7 +271,7 @@ fn refused_pairing_fails_on_wave32_but_preserves_the_wave64_retry() {
     }
 }
 
-/// Both of the upstream readback programs must translate. The DXIL checks
+/// both of the upstream readback programs must translate. the DXIL checks
 /// here cover their masked LDS accesses, not device memory ordering.
 #[test]
 fn paired_masked_peer_exchanges_keep_group_memory() {
@@ -309,9 +309,9 @@ fn paired_masked_peer_exchanges_keep_group_memory() {
     }
 }
 
-/// Two returning LDS counter atomics in straight-line code (as in CS_Visibility,
+/// two returning LDS counter atomics in straight-line code (as in CS_Visibility,
 /// 369cbe906ea72764, which assigns emitter sort-key prefixes and sorted-buffer base
-/// offsets on separate LDS dwords). Two 32-lane host waves race independently at each
+/// offsets on separate LDS dwords). two 32-lane host waves race independently at each
 /// atomic and can interleave in different orders, so the single console wave must pair.
 #[test]
 fn multiple_returning_lds_counter_atomics_take_lane_pairs() {

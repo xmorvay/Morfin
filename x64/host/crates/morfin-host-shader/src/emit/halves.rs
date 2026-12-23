@@ -1,14 +1,14 @@
-//! Typed buffer accesses that move 16-bit halves.
+//! typed buffer accesses that move 16-bit halves.
 //!
-//! On the console a typed buffer access converts by its view's format, and
+//! on the console a typed buffer access converts by its view's format, and
 //! `_d16` only packs two 16-bit results a register: through a 16-bit
 //! integer view (the title keeps the face network's tensors in
 //! `R16G16B16A16_UINT` and `R16_UINT` buffers) each channel's 16 bits move
-//! as they are, and the code reads them as halves. A format load of whole
+//! as they are, and the code reads them as halves. a format load of whole
 //! dwords whose result the code reads only as one half float likewise
 //! reads a 16-bit integer view (the head program's reads of the network's
 //! output): through a float view it would get a converted float, which the
-//! code does not take apart. Such accesses are lowered as unsigned integer
+//! code does not take apart. such accesses are lowered as unsigned integer
 //! accesses through an unsigned handle, and the place their descriptor is
 //! loaded from is named for the host ([`super::super::HostShader::half_views`]),
 //! which shows a 16-bit float or signed view there as its unsigned twin.
@@ -67,7 +67,7 @@ pub(super) fn read_only_as_halves_with(p: &Program, readers: &Readers, value: Va
 }
 
 impl<'a> Lower<'a> {
-    /// The table descriptor `src` is, as (root parameter, dword in the
+    /// the table descriptor `src` is, as (root parameter, dword in the
     /// table), when the code loads it from a fixed place in a table: the
     /// load's own place (the traced offset plus the first dword read), not
     /// the start of the range its used-resource entry describes. `None` for
@@ -83,20 +83,20 @@ impl<'a> Lower<'a> {
             .then(|| (rp.slot, a.offset / 4 + u32::from(*first)))
     }
 
-    /// Whether every use of `value`, a typed buffer load's result, reads
+    /// whether every use of `value`, a typed buffer load's result, reads
     /// one 16-bit half of it as a half float: a `v_cvt_f32_f16` source, or
-    /// a `v_fma_mix*` source whose `op_sel_hi` bit is set. A use is a read
+    /// a `v_fma_mix*` source whose `op_sel_hi` bit is set. a use is a read
     /// as an operand ([`crate::ir::operand_reads`]: a later write of the
     /// register under EXEC reads the old value only to keep it in the lanes
     /// it leaves alone); a phi carries the value on, and its own uses
-    /// count. False without a use.
+    /// count. false without a use.
     pub(super) fn read_only_as_halves(&self, value: Value) -> bool {
         read_only_as_halves_with(self.x.p, self.readers, value)
     }
 
-    /// Whether `inst` is a format load of whole dwords (not d16) whose
+    /// whether `inst` is a format load of whole dwords (not d16) whose
     /// every channel is read only as halves ([`Self::read_only_as_halves`]).
-    /// Not a `tbuffer` load: its format is the instruction's, not the
+    /// not a `tbuffer` load: its format is the instruction's, not the
     /// view's, and it is lowered as a raw read with that format's
     /// conversion.
     pub(super) fn format_load_read_as_halves(&self, inst: &Inst) -> bool {
@@ -120,7 +120,7 @@ impl<'a> Lower<'a> {
         })
     }
 
-    /// Whether `inst` moves 16-bit halves through its view: a d16 typed
+    /// whether `inst` moves 16-bit halves through its view: a d16 typed
     /// buffer access, or a format load read only as halves.
     pub(super) fn moves_halves(&self, inst: &Inst) -> bool {
         let name = inst.name();
@@ -128,8 +128,8 @@ impl<'a> Lower<'a> {
             || self.format_load_read_as_halves(inst)
     }
 
-    /// The table places ([`Self::table_place`]) every access through which
-    /// moves halves ([`Self::moves_halves`]). A place the program reaches
+    /// the table places ([`Self::table_place`]) every access through which
+    /// moves halves ([`Self::moves_halves`]). a place the program reaches
     /// otherwise too is left out (a format load of numbers beside one of
     /// halves, a raw or scalar load, a descriptor chosen by control flow),
     /// and so is every place of a table the program also picks from at run
@@ -176,7 +176,7 @@ impl<'a> Lower<'a> {
         halves
     }
 
-    /// The place `src`, read by `inst`, moves halves through, if it is one
+    /// the place `src`, read by `inst`, moves halves through, if it is one
     /// of [`Self::places_read_as_halves`] and `inst` moves halves.
     pub(super) fn half_place(&self, src: &Source, inst: &Inst) -> Option<(u8, u32)> {
         self.table_place(src)
@@ -236,7 +236,7 @@ mod tests {
         for g in 0..groups {
             let r = ((g * 3) % 28) as u32;
             let vr = 256 + r;
-            // Group of 6 insts: (mov -> cvt_f32_f16 [half=true]), (mov -> add_f32 [comp=true]), (mov -> cmp_eq_u32 [comp=false])
+            // group of 6 insts: (mov -> cvt_f32_f16 [half=true]), (mov -> add_f32 [comp=true]), (mov -> cmp_eq_u32 [comp=false])
             words.push((0x3F << 25) | (r << 17) | (0x01 << 9));                  // v_mov_b32 v[r], s0
             words.push((0x3F << 25) | ((r + 1) << 17) | (0x0B << 9) | vr);       // v_cvt_f32_f16 v[r+1], v[r]
             words.push((0x3F << 25) | (r << 17) | (0x01 << 9) | 1);              // v_mov_b32 v[r], s1

@@ -1,4 +1,4 @@
-//! The DXBC container: a header, then a table of FourCC-tagged parts.
+//! the DXBC container: a header, then a table of FourCC-tagged parts.
 //!
 //! ```text
 //! 0x00  "DXBC"
@@ -22,7 +22,7 @@ impl FourCC {
     pub const PSV0: FourCC = FourCC(*b"PSV0");
     pub const ISG1: FourCC = FourCC(*b"ISG1");
     pub const OSG1: FourCC = FourCC(*b"OSG1");
-    /// Per-primitive outputs of a mesh shader.
+    /// per-primitive outputs of a mesh shader.
     pub const PSG1: FourCC = FourCC(*b"PSG1");
     pub const SFI0: FourCC = FourCC(*b"SFI0");
     pub const HASH: FourCC = FourCC(*b"HASH");
@@ -49,7 +49,7 @@ impl std::fmt::Display for FourCC {
 #[derive(Debug, Clone, Copy)]
 pub struct Part<'a> {
     pub fourcc: FourCC,
-    /// Offset of the part header within the container.
+    /// offset of the part header within the container.
     pub offset: usize,
     pub data: &'a [u8],
 }
@@ -58,11 +58,11 @@ pub struct Part<'a> {
 pub struct Container<'a> {
     pub digest: [u8; 16],
     pub version: (u16, u16),
-    /// The header's total size, checked against the data: the container is
+    /// the header's total size, checked against the data: the container is
     /// exactly this many bytes, whatever follows it.
     pub size: usize,
     pub parts: Vec<Part<'a>>,
-    /// The container's bytes (`size` of them): what the hash a program is known by is taken
+    /// the container's bytes (`size` of them): what the hash a program is known by is taken
     /// of.
     pub raw: &'a [u8],
 }
