@@ -1,6 +1,6 @@
 //! a mod's one-off copy of the title's picture (Villain Wear card captures): the planes the title shows, without the
 //! mod overlays laid over them at present, read back as 8-bit RGBA once the frame is done. one request at a time.
-//! supports an optional crop rectangle `[x, y, w, h]` so only the card box is composed and transferred back from GPU.
+//! supports an optional crop rectangle `[x, y, w, h]` so only the card box is composed and transferred back from GPU
 
 use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::*};
@@ -18,9 +18,9 @@ struct Ready {
 }
 
 static WANT: AtomicU32 = AtomicU32::new(0);
-/// packed optional crop `[x, y, w, h]` as 4 x u16 (0 = full frame). written before `WANT` (Release).
+/// packed optional crop `[x, y, w, h]` as 4 x u16 (0 = full frame). written before `WANT` (Release)
 static WANT_CROP: AtomicU64 = AtomicU64::new(0);
-/// last presented primary plane extent `(width << 32) | height` (0 = unknown).
+/// last presented primary plane extent `(width << 32) | height` (0 = unknown)
 static LAST_EXTENT: AtomicU64 = AtomicU64::new(0);
 static HAS_READY: AtomicBool = AtomicBool::new(false);
 static READY: Mutex<Option<Ready>> = Mutex::new(None);
@@ -48,42 +48,42 @@ fn unpack_crop(v: u64) -> Option<[u32; 4]> {
     (w > 0 && h > 0).then_some([x, y, w, h])
 }
 
-/// registers a callback invoked whenever a grab finishes (used to wake the capture worker Condvar immediately).
+/// registers a callback invoked whenever a grab finishes (used to wake the capture worker Condvar immediately)
 pub fn set_notify(cb: fn()) {
     let _ = NOTIFY.set(cb);
 }
 
-/// last presented frame's `(width, height)`, if a frame has been presented yet.
+/// last presented frame's `(width, height)`, if a frame has been presented yet
 pub fn last_extent() -> Option<(u32, u32)> {
     let v = LAST_EXTENT.load(Relaxed);
     let (w, h) = ((v >> 32) as u32, v as u32);
     (w > 0 && h > 0).then_some((w, h))
 }
 
-/// whether a finished grab is waiting in `READY`.
+/// whether a finished grab is waiting in `READY`
 pub fn has_ready() -> bool {
     HAS_READY.load(Acquire)
 }
 
-/// asks for the next shown full frame under `seq` (non-zero); a newer ask replaces an unserved one.
+/// asks for the next shown full frame under `seq` (non-zero); a newer ask replaces an unserved one
 pub fn request(seq: u32) {
     request_cropped(seq, None);
 }
 
-/// asks for the next shown frame under `seq` (non-zero), optionally cropped on the GPU to `rect = [x, y, w, h]`.
+/// asks for the next shown frame under `seq` (non-zero), optionally cropped on the GPU to `rect = [x, y, w, h]`
 pub fn request_cropped(seq: u32, rect: Option<[u32; 4]>) {
     WANT_CROP.store(pack_crop(rect), Relaxed);
     WANT.store(seq, Release);
 }
 
-/// the finished copy, once: `(seq, width, height, rgba)`; an empty `rgba` means the frame could not be read.
+/// the finished copy, once: `(seq, width, height, rgba)`; an empty `rgba` means the frame could not be read
 pub fn take() -> Option<(u32, u32, u32, Vec<u8>)> {
     let r = take_cropped()?;
     Some((r.0, r.1, r.2, r.4))
 }
 
 /// the finished copy, once: `(seq, width, height, gpu_crop_rect, rgba)`.
-/// when `gpu_crop_rect` is `Some([x, y, w, h])`, `rgba` already holds only that cropped region (`w x h`).
+/// when `gpu_crop_rect` is `Some([x, y, w, h])`, `rgba` already holds only that cropped region (`w x h`)
 pub fn take_cropped() -> Option<(u32, u32, u32, Option<[u32; 4]>, Vec<u8>)> {
     let r = READY.lock().ok()?.take()?;
     HAS_READY.store(false, Release);
@@ -131,7 +131,7 @@ fn crop_planes<'a>(planes: &[Plane<'a>], fw: u32, fh: u32, rect: [u32; 4]) -> Op
     Some(out)
 }
 
-/// present thread, after the frame is submitted: serves a pending ask from `planes`.
+/// present thread, after the frame is submitted: serves a pending ask from `planes`
 pub(crate) fn serve(planes: &[Plane<'_>], waits: Option<&[(VkSemaphore, u64)]>) {
     if let Some(first) = planes.first() {
         let packed = (u64::from(first.image.desc.width) << 32) | u64::from(first.image.desc.height);
