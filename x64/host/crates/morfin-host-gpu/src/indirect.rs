@@ -693,7 +693,7 @@ pub(crate) fn active_parts(
 
 /// Records, in `list`, the non-destructive clamp of the record at `src` of
 /// one dispatch that a program with a group base runs
-/// (`larp_shader::emit::USER_GROUP_BASE`), from [`OVER`] or a large
+/// (`morfin_host_shader::emit::USER_GROUP_BASE`), from [`OVER`] or a large
 /// redirected full-resolution water resolve, into a
 /// device-local scratch buffer ([`record_clamp_at`]). Each of the [`SPLIT`]
 /// consecutive records covers up to [`PART`] groups in x, with unused

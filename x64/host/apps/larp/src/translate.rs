@@ -8,13 +8,13 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use anyhow::Result;
-use larp_shader::emit::host::{self, Host};
-use larp_shader::emit::{self, validator::Validator};
-use larp_shader::structure::{self, Atom, LaneExit};
-use larp_shader::{
+use morfin_host_shader::emit::host::{self, Host};
+use morfin_host_shader::emit::{self, validator::Validator};
+use morfin_host_shader::structure::{self, Atom, LaneExit};
+use morfin_host_shader::{
     Container, FourCC, HwStage, NativeProgram, RootType, ShaderError, ir, native_programs,
 };
-use larp_shader::{io, resource};
+use morfin_host_shader::{io, resource};
 
 use crate::shader::{MAX_FILE, Source, sources};
 use morfin_host_hle::modules::d3d12x::shader_replace;
@@ -225,13 +225,13 @@ pub fn run(
     // `LARP_HOST_MAX_WAVE=32`: translate as for a host whose waves have
     // at most 32 lanes (as the runtime does on such a card).
     if let Some(n) = std::env::var("LARP_HOST_MAX_WAVE").ok().and_then(|v| v.parse().ok()) {
-        larp_shader::emit::set_host_max_wave(n);
+        morfin_host_shader::emit::set_host_max_wave(n);
     }
     let nvidia = std::env::var("LARP_HOST_NVIDIA").ok().is_some_and(|v| {
         let s = v.trim();
         s == "1" || s.eq_ignore_ascii_case("on") || s.eq_ignore_ascii_case("true")
     });
-    larp_shader::emit::set_host_nvidia(nvidia);
+    morfin_host_shader::emit::set_host_nvidia(nvidia);
     let dll = validate.then(Validator::default_path).flatten();
     if validate {
         Validator::load(dll.as_deref()).map_err(anyhow::Error::msg)?;
@@ -422,7 +422,7 @@ fn translate_programs(
         let mut first = Tally { list: t.list, ..Tally::default() };
         let emitted = translate_program(container, hash, &p, example, &mut first, checks);
         let quads = || {
-            larp_shader::spill::build(&p).is_ok_and(|q| !structure::live_quad_sources(&q).is_empty())
+            morfin_host_shader::spill::build(&p).is_ok_and(|q| !structure::live_quad_sources(&q).is_empty())
         };
         if emitted || !quads() {
             t.merge(first);
@@ -459,7 +459,7 @@ fn translate_program(
     let _zone = larp_tracy::zone!("translate program", "{:?}", p.stage);
     t.programs += 1;
     let mut emitted = false;
-    match larp_shader::spill::build(p) {
+    match morfin_host_shader::spill::build(p) {
         Ok(program) => {
             // Listed structure walks as host ray queries, as the layer translates them.
             let program = emit::sites::substituted(container, p, &program).unwrap_or(program);
@@ -817,7 +817,7 @@ fn tally_resources(p: &NativeProgram, r: &resource::Resources, t: &mut Tally) {
         .filter(|u| u.root == RootType::ImmediateSampler)
         .count();
     let samplers_match = !values.is_empty() && values.len() <= immediate;
-    let matched = |u: &&larp_shader::UsedResource| {
+    let matched = |u: &&morfin_host_shader::UsedResource| {
         if u.root == RootType::ImmediateSampler {
             samplers_match
         } else {

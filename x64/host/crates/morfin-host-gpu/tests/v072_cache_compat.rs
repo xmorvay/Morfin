@@ -98,11 +98,11 @@ fn translation_inputs() {
     // build() hashes both the translator and shader_cache.rs itself.
     pin(
         "translator",
-        larp_shader::sources().iter().copied().chain([SHADER]),
+        morfin_host_shader::sources().iter().copied().chain([SHADER]),
         "5c0cd71f6f1dfd810718e3a999338cfbc9019624ca56540eb37102d1f2e465a9",
     );
     // Per-program rules are deliberately excluded from sources().
-    let src = repo().join("crates/larp-shader/src/emit");
+    let src = repo().join("crates/morfin-host-shader/src/emit");
     let rules = files(&src.join("by_hash"))
         .into_iter()
         .filter(|path| {

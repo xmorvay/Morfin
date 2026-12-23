@@ -1715,7 +1715,7 @@ const POPS_NOTHING_TO_WAIT_FOR: &[u32] = &[
     // 2048x2048 8x8 tiles, so even two lists of width*height entries fit signed 32-bit indices.
     // Surviving lanes keep the title's list selection, descriptor, index and packed coordinate.
     // The last instruction keeps its original offset: the code is followed by a PC-relative
-    // lookup table read during the preceding texture work. (crates/larp-shader/tests/
+    // lookup table read during the preceding texture work. (crates/morfin-host-shader/tests/
     // fog_tile_bounds.rs decodes the guard and runs it on synthetic grids.)
     Code {
         len: 2240,

@@ -253,7 +253,7 @@ fn said(size: u32, transient: bool) -> bool {
 /// that its stage reads (`place`: the stage, the table's root parameter,
 /// the view's dword in the table) up to byte `end` at offsets fixed in its
 /// code and `computed` times at offsets the code computes
-/// (`larp_shader::emit::HostShader::constant_reads`): counted, and said
+/// (`morfin_host_shader::emit::HostShader::constant_reads`): counted, and said
 /// once per place if a read can pass the size. `program` names the stage.
 pub(crate) fn read_past(
     place: (usize, u8, u32),

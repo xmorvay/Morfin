@@ -9,13 +9,13 @@ use std::ops::Range;
 use std::path::Path;
 
 use morfin_host_game::sgd5;
-use larp_shader::Container;
+use morfin_host_shader::Container;
 use memchr::memmem;
 
 use super::MAX_FILE;
 
 const BLOCK: usize = 1 << 20;
-// Match larp-shader/src/dxbc.rs. Reject impossible tables before a large
+// Match morfin-host-shader/src/dxbc.rs. Reject impossible tables before a large
 // body can coalesce every other valid candidate into a single read.
 const MAX_DXBC_PARTS: usize = 256;
 

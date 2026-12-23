@@ -4,9 +4,9 @@
 #![cfg(windows)]
 
 use morfin_host_gpu::shader_replace;
-use larp_shader::emit::{self, SLOT_SHIFTS, SLOT_STRIDES, SLOT_TABLES, USER_GROUP_BASE};
-use larp_shader::native::{ComputeIo, StageIo};
-use larp_shader::{HwStage, NativeProgram, ResourceType, RootParam, RootType, UsedResource};
+use morfin_host_shader::emit::{self, SLOT_SHIFTS, SLOT_STRIDES, SLOT_TABLES, USER_GROUP_BASE};
+use morfin_host_shader::native::{ComputeIo, StageIo};
+use morfin_host_shader::{HwStage, NativeProgram, ResourceType, RootParam, RootType, UsedResource};
 
 /// `CS_ProjDecalResolve_Scalarized`: on a host of 32-lane waves its translation can be
 /// refused (a group of one console wave whose group barriers sit in a loop each lane leaves on

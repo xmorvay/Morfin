@@ -3,7 +3,7 @@
 use crate::translate::digests::{self, CollectOptions, Inventory, sidecar};
 use anyhow::{Context, Result, ensure};
 use morfin_host_gpu::TranslationProfile;
-use larp_shader::emit::{
+use morfin_host_shader::emit::{
     self,
     key::{self, Covered, Expected, Manifest, hex},
 };
@@ -19,7 +19,7 @@ fn check_environment(release: bool, diagnostics: bool, present: impl Fn(&str) ->
         release && !diagnostics,
         "requires a release host build without diagnostics"
     );
-    for name in larp_shader::SWITCHES
+    for name in morfin_host_shader::SWITCHES
         .iter()
         .chain(key::LATER_SWITCHES)
         .chain(key::EMULATION)
@@ -139,7 +139,7 @@ pub(crate) fn check_profile(
 
 fn require_stage_coverage(inventory: &Inventory) -> Result<()> {
     use digests::{Form, Validation};
-    use larp_shader::HwStage;
+    use morfin_host_shader::HwStage;
     // A targeted measurement may contain one shader. A release table must
     // demonstrate at least one validated base shader in every supported stage.
     for stage in [HwStage::Vs, HwStage::Ps, HwStage::Cs, HwStage::Ms] {
@@ -507,7 +507,7 @@ mod tests {
 
     #[test]
     fn refuses_translator_environment() {
-        for name in larp_shader::SWITCHES
+        for name in morfin_host_shader::SWITCHES
             .iter()
             .chain(key::LATER_SWITCHES)
             .chain(key::EMULATION)
@@ -624,7 +624,7 @@ mod tests {
         const CHILD: &str = "TEST_INVENTORY_WORKER";
         if std::env::var_os(CHILD).is_none() {
             let mut cmd = Command::new(std::env::current_exe().unwrap());
-            for name in larp_shader::SWITCHES
+            for name in morfin_host_shader::SWITCHES
                 .iter()
                 .chain(key::LATER_SWITCHES)
                 .chain(key::EMULATION)

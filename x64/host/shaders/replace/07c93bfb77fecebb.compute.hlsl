@@ -24,7 +24,7 @@
 // round(63 sqrt(v)) << 2 | min(class, 3), where the console's is min(class, 3) << 6 | round(63 sqrt(v)), in every
 // store and read of it here; the tiled lighting reads the byte as a plain visibility (byte / 255), which the
 // console's layout breaks into blocks. The other replacements of the same atlas and its two translated writers
-// (e6ac855a4cddb16d and eb9a057a81d18c42, crates/larp-shader/src/emit/by_hash/code.rs) take the same layout.
+// (e6ac855a4cddb16d and eb9a057a81d18c42, crates/morfin-host-shader/src/emit/by_hash/code.rs) take the same layout.
 static uint _15973;
 
 ByteAddressBuffer _54 : register(t252, space1);

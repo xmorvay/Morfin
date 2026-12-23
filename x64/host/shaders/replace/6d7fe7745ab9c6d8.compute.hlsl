@@ -189,7 +189,7 @@ float4 cbv_row(ByteAddressBuffer b, uint o, uint row)
     return asfloat(b.Load4(o + (row << 4u)));
 }
 // The bytes (0, 4, 8 or 12) by which the raw view at each host view heap slot begins before the
-// console's view (larp_shader::emit::SLOT_SHIFTS, t253 space1): added to every byte offset through a
+// console's view (morfin_host_shader::emit::SLOT_SHIFTS, t253 space1): added to every byte offset through a
 // view from the heap, except where the sum passes 2^32, as the translation does.
 ByteAddressBuffer view_shifts : register(t253, space1);
 // The same with the slot's shift read already (the table views' sh_ in comp_main).

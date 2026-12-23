@@ -1,5 +1,5 @@
 //! Structural, completeness and determinism gates for the translation key.
-use larp_shader::emit::{self, key::*};
+use morfin_host_shader::emit::{self, key::*};
 use std::{fs, path::Path, process::Command};
 
 fn fixture() -> (String, Vec<String>) {
@@ -162,7 +162,7 @@ fn sources_digest_covers_every_file() {
 fn sources_digest_tracks_only_translator_packages() {
     let workspace = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("shader-lock-{}", std::process::id()));
-    let root = workspace.join("crates/larp-shader");
+    let root = workspace.join("crates/morfin-host-shader");
     fs::create_dir_all(root.join("src")).unwrap();
     for input in INPUTS {
         fs::write(root.join(input), "").unwrap();
@@ -201,7 +201,7 @@ fn sources_digest_tracks_only_translator_packages() {
 
 #[test]
 fn lock_qualifiers_and_order_do_not_change_resolved_records() {
-    let shader = "[[package]]\nname = \"larp-shader\"\nversion = \"0.1.0\"\n";
+    let shader = "[[package]]\nname = \"morfin-host-shader\"\nversion = \"0.1.0\"\n";
     let dep = "[[package]]\nname = \"dep\"\nversion = \"1.0.0\"\nsource = \"git+https://a#abc\"\n";
     let edge = |id: &str| format!("{shader}dependencies = [\n \"{id}\",\n]\n");
     let original = translator_lock(&format!("version = 4\n{}{dep}", edge("dep"))).unwrap();
@@ -223,7 +223,7 @@ fn lock_qualifiers_and_order_do_not_change_resolved_records() {
         "version = 4\n{dep}{second}{shader}dependencies = [\n \"dep 1.0.0\",\n \"dep 2.0.0\",\n \"helper\",\n]\n"
     );
     let via_helper = |id| {
-        let helper = edge(id).replace("larp-shader", "helper");
+        let helper = edge(id).replace("morfin-host-shader", "helper");
         translator_lock(&format!("{both}{helper}")).unwrap()
     };
     assert_ne!(via_helper("dep 1.0.0"), via_helper("dep 2.0.0"));
@@ -243,7 +243,7 @@ fn lock_qualifiers_and_order_do_not_change_resolved_records() {
 
 fn child(test: &str, mode: &str, env: Option<(&str, &std::ffi::OsStr)>) -> String {
     let mut cmd = Command::new(std::env::current_exe().unwrap());
-    for name in larp_shader::SWITCHES.iter().chain(LATER_SWITCHES).chain(EMULATION) {
+    for name in morfin_host_shader::SWITCHES.iter().chain(LATER_SWITCHES).chain(EMULATION) {
         cmd.env_remove(name);
     }
     if let Some((name, value)) = env {
@@ -767,7 +767,7 @@ fn production(text: &str) -> Vec<&str> {
         .collect()
 }
 fn classified(path: &str, name: &str) -> bool {
-    larp_shader::SWITCHES.contains(&name)
+    morfin_host_shader::SWITCHES.contains(&name)
         || LATER_SWITCHES.contains(&name)
         || matches!(
             (path, name),
@@ -779,7 +779,7 @@ fn classified(path: &str, name: &str) -> bool {
 
 #[test]
 fn literal_switches_are_classified() {
-    assert!(larp_shader::SWITCHES.windows(2).all(|w| w[0] < w[1]));
+    assert!(morfin_host_shader::SWITCHES.windows(2).all(|w| w[0] < w[1]));
     let mut reads = vec![
         ("emit/validator.rs", "std::fs::read_dir(&kits)"),
         ("emit/by_hash.rs", "std::fs::read_to_string(path)"),

@@ -3,7 +3,7 @@
 use std::env::VarError;
 use std::sync::{LazyLock, OnceLock};
 
-use larp_shader::emit;
+use morfin_host_shader::emit;
 
 pub(crate) const AMD: u32 = 0x1002;
 pub(crate) const NVIDIA: u32 = 0x10de;
@@ -1004,7 +1004,7 @@ mod tests {
         }
         for profile in TranslationProfile::ALL {
             let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
-            for name in larp_shader::SWITCHES
+            for name in morfin_host_shader::SWITCHES
                 .iter()
                 .chain(emit::key::LATER_SWITCHES)
                 .chain(emit::key::EMULATION)
@@ -1227,13 +1227,13 @@ mod tests {
             ),
             (
                 "descriptor/host.rs",
-                "larp_shader::emit::set_view_heap_limit(views - 1);",
+                "morfin_host_shader::emit::set_view_heap_limit(views - 1);",
             ),
-            ("descriptor/host.rs", "larp_shader::emit::set_view_title_limit(end);"),
-            ("descriptor.rs", "larp_shader::emit::set_view_heap_limit(null_slot);"),
+            ("descriptor/host.rs", "morfin_host_shader::emit::set_view_title_limit(end);"),
+            ("descriptor.rs", "morfin_host_shader::emit::set_view_heap_limit(null_slot);"),
             (
                 "descriptor.rs",
-                "larp_shader::emit::set_view_title_limit(host::title_end(null_slot.saturating_add(1)));",
+                "morfin_host_shader::emit::set_view_title_limit(host::title_end(null_slot.saturating_add(1)));",
             ),
             (
                 "dlss/nr/runtime.rs",
@@ -1446,7 +1446,7 @@ mod tests {
             ("shader/emit/shader.rs", "pub fn set_view_heap_limit(null_slot: u32) {"),
             ("shader/emit/shader.rs", "pub fn set_view_title_limit(null_slot: u32) {"),
             ("pipeline/samplers.rs", ".is_ok_and(|d| d.VendorId == 0x10de)"),
-            ("shader_replace.rs", "larp_shader::emit::host_is_amd(),"),
+            ("shader_replace.rs", "morfin_host_shader::emit::host_is_amd(),"),
             // Guest adapter identity, candidate selection and device setup.
             ("dxgi.rs", "vendor: crate::vendor::AMD,"),
             (
@@ -1474,7 +1474,7 @@ mod tests {
             ),
         ];
         let base = Path::new(env!("CARGO_MANIFEST_DIR"));
-        for (root, prefix) in [(base.join("src"), ""), (base.join("../larp-shader/src"), "shader/")] {
+        for (root, prefix) in [(base.join("src"), ""), (base.join("../morfin-host-shader/src"), "shader/")] {
             let mut dirs = vec![root.clone()];
             while let Some(dir) = dirs.pop() {
                 for entry in fs::read_dir(dir).unwrap() {

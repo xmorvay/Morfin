@@ -1,11 +1,11 @@
 //! The loop report (diagnostics builds, `LARP_LOOP_REPORT=1`): which
 //! translated loops end at the translator's iteration limit and not by
-//! their own test (`larp_shader::emit::loop_report`).
+//! their own test (`morfin_host_shader::emit::loop_report`).
 //!
 //! A translation made with the switch stores, where the limit stops a
 //! lane, its program's hash and the loop header's console offset into a
 //! buffer every view heap shows at one slot
-//! (`larp_shader::emit::loop_report_slot`, [`show`]). The buffer lies in
+//! (`morfin_host_shader::emit::loop_report_slot`, [`show`]). The buffer lies in
 //! memory the CPU maps: [`report`], with the diagnostics report, says each
 //! loop the first time its entry is found, and clears what it read, so an
 //! entry two loops share shows both in turn.
@@ -19,7 +19,7 @@ use crate::host::host;
 use crate::hostmem::Pool;
 
 /// The buffer's dwords: four an entry.
-const DWORDS: usize = larp_shader::emit::LOOP_REPORT_ENTRIES as usize * 4;
+const DWORDS: usize = morfin_host_shader::emit::LOOP_REPORT_ENTRIES as usize * 4;
 
 struct Made {
     buffer: ID3D12Resource,
@@ -38,7 +38,7 @@ fn made() -> Option<&'static Made> {
         let (buffer, data) = host()?.shared_buffer(Pool::Diagnostics, DWORDS as u64 * 4)?;
         crate::host::name(&buffer, || "loop report".into());
         tracing::debug!(
-            slot = larp_shader::emit::loop_report_slot(),
+            slot = morfin_host_shader::emit::loop_report_slot(),
             "loop report: translated loops stopped by the iteration limit are named (LARP_LOOP_REPORT)"
         );
         Some(Made { buffer, data: data as usize })
@@ -50,10 +50,10 @@ fn made() -> Option<&'static Made> {
 /// through, if the switch is on and `first_dynamic`, the heap's first
 /// dynamic slot, puts that slot where shaders know it.
 pub(crate) fn show(heap: &crate::descriptor::host::HostHeap, first_dynamic: u32) {
-    if !larp_shader::emit::loop_report() {
+    if !morfin_host_shader::emit::loop_report() {
         return;
     }
-    let slot = larp_shader::emit::loop_report_slot();
+    let slot = morfin_host_shader::emit::loop_report_slot();
     if first_dynamic + 1 != slot {
         tracing::warn!(first_dynamic, slot, "loop report: not shown in a view heap whose slots lie elsewhere");
         return;
@@ -85,7 +85,7 @@ pub(crate) fn report() {
             // SAFETY: as above.
             unsafe { data.add(entry * 4 + i).write_volatile(0) };
         }
-        let Some((hash, offset)) = larp_shader::emit::loop_report_read(d) else {
+        let Some((hash, offset)) = morfin_host_shader::emit::loop_report_read(d) else {
             torn += 1;
             continue;
         };

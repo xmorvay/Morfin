@@ -5,7 +5,7 @@ use crate::{
     hostmem::{Place, Pool},
     shader_cache,
 };
-use larp_shader::emit::{
+use morfin_host_shader::emit::{
     self,
     key::{self, Covered, Expected},
 };

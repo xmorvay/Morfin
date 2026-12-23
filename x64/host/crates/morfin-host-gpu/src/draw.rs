@@ -12,7 +12,7 @@ use std::collections::hash_map::Entry as HashEntry;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use larp_shader::{ResourceType, RootType, UsedResource};
+use morfin_host_shader::{ResourceType, RootType, UsedResource};
 
 use crate::askwhy::{Ask, Who};
 use crate::descriptor::host::{BufferCopy, HeldView, HeldViewKind, KeptResource, Mirrored};
@@ -636,7 +636,7 @@ pub(crate) struct State {
     /// ([`State::quad_class`]), until the title sets a mask or a pipeline.
     quad_classed: Option<(usize, Quad)>,
     /// The pixels of the quad the draw being bound enables, for its pixel
-    /// stage's dword (`larp_shader::emit::USER_QUAD_MASK`).
+    /// stage's dword (`morfin_host_shader::emit::USER_QUAD_MASK`).
     quad_bits: u32,
     /// Diagnostics: a quad sample mask not all enabled was set and no draw has
     /// used it yet.
@@ -3587,7 +3587,7 @@ impl Built {
                     // Only fed bytes and in-place constants. Constants::At may
                     // require a fresh shadow refresh, card snapshot or deferred
                     // fill even within one refresh_key / indirect_epoch.
-                    Own::Place => word & larp_shader::emit::CONSTANTS_IN_HEAP != 0,
+                    Own::Place => word & morfin_host_shader::emit::CONSTANTS_IN_HEAP != 0,
                     Own::View | Own::Refused | Own::Deferred => false,
                 }
             })
@@ -6783,7 +6783,7 @@ impl State {
     }
 
     /// A user-data dword the host computes for a translated shader
-    /// (`larp_shader::emit::USER_MEMORY_BASE`, `USER_VIEW_ADDRESS`).
+    /// (`morfin_host_shader::emit::USER_MEMORY_BASE`, `USER_VIEW_ADDRESS`).
     fn host_word(
         &self,
         compute: bool,
@@ -6792,7 +6792,7 @@ impl State {
         dword: u32,
         memory: Option<&crate::memory::Ready>,
     ) -> u32 {
-        use larp_shader::emit::{
+        use morfin_host_shader::emit::{
             USER_GROUP_BASE, USER_MEMORY_BASE, USER_QUAD_MASK, USER_VIEW_ADDRESS, USER_VIEW_BIAS,
             USER_ZERO,
         };
@@ -6818,7 +6818,7 @@ impl State {
                 Ok(crate::shadow::try_find(a, 1)?.map(|s| (s.offset(a) & 15) as u32))
             }).unwrap_or(0);
         }
-        if kind.wrapping_sub(larp_shader::emit::sites::USER_RTAS) < u32::from(larp_shader::emit::sites::RTAS_VIEWS) {
+        if kind.wrapping_sub(morfin_host_shader::emit::sites::USER_RTAS) < u32::from(morfin_host_shader::emit::sites::RTAS_VIEWS) {
             // The host structure view a ray query traces (`bind` binds it); the shader
             // does not read the dword.
             return 0;
@@ -7718,11 +7718,11 @@ impl State {
                     }
                 };
                 for u in &t.host.user_data {
-                    if u.root == RootType::Other(larp_shader::emit::USER_PROMOTED_SRV_SHIFTS) {
+                    if u.root == RootType::Other(morfin_host_shader::emit::USER_PROMOTED_SRV_SHIFTS) {
                         values[u.index as usize] = promoted_srv_shifts;
                         continue;
                     }
-                    if u.root == RootType::Other(larp_shader::emit::USER_VIEW_BIAS) {
+                    if u.root == RootType::Other(morfin_host_shader::emit::USER_VIEW_BIAS) {
                         let roots = if compute { &self.compute } else { &self.graphics };
                         let Ok(bias) = view_bias(roots, &self.upload_blocks, u.slot, |a| {
                             Ok(self.memo.find_ref(a, 1, Asker::ViewBias)?.map(|s| (s.offset(a) & 15) as u32))
@@ -7759,10 +7759,10 @@ impl State {
             }
             self.scratch.made = made;
             // The instance arrays of the top levels bound to the structure views (`crate::rt`).
-            let mut arrays = [None; larp_shader::emit::sites::RTAS_VIEWS as usize];
+            let mut arrays = [None; morfin_host_shader::emit::sites::RTAS_VIEWS as usize];
             for (views, srv) in [(&stage.root_cbvs, false), (&stage.root_srvs, true)] {
                 for &(slot, param) in views {
-                    if srv && slot == larp_shader::emit::SLOT_MEMORY {
+                    if srv && slot == morfin_host_shader::emit::SLOT_MEMORY {
                         // Ours: the directory of title memory by address.
                         if let Some(m) = &memory {
                             // SAFETY: an open list; the directory lives as
@@ -7771,10 +7771,10 @@ impl State {
                         }
                         continue;
                     }
-                    if srv && larp_shader::emit::sites::is_rtas_slot(slot) {
+                    if srv && morfin_host_shader::emit::sites::is_rtas_slot(slot) {
                         // Ours: the host top level of the structure view the shader's
                         // query traces (`crate::rt`).
-                        let k = u32::from(slot - larp_shader::emit::sites::SLOT_RTAS);
+                        let k = u32::from(slot - morfin_host_shader::emit::sites::SLOT_RTAS);
                         let title = plan.structure_user[k as usize]
                             .and_then(|(slot, dword)| self.structure_view_address(compute, slot, dword));
                         let Some((gpu, array)) = crate::rt::structure(list, title, &stage.shader.hash, k) else {
@@ -7786,7 +7786,7 @@ impl State {
                         unsafe { self.sent.set(list, compute, param, Arg::Srv, gpu) };
                         continue;
                     }
-                    if srv && slot == larp_shader::emit::SLOT_TABLES {
+                    if srv && slot == morfin_host_shader::emit::SLOT_TABLES {
                         // Ours: the stage's table lists, a one-view table of
                         // the scratch chunk that holds them.
                         if let Some(handle) = list_view {
@@ -7796,7 +7796,7 @@ impl State {
                         }
                         continue;
                     }
-                    if srv && slot == larp_shader::emit::SLOT_STRIDES {
+                    if srv && slot == morfin_host_shader::emit::SLOT_STRIDES {
                         // Ours, not the title's: the shader picks buffers
                         // from the view heap by an index it computes.
                         match self.heap_buffers(list) {
@@ -7807,7 +7807,7 @@ impl State {
                         }
                         continue;
                     }
-                    if srv && slot == larp_shader::emit::SLOT_SHIFTS {
+                    if srv && slot == morfin_host_shader::emit::SLOT_SHIFTS {
                         // Ours, not the title's: the bytes each raw buffer
                         // view of the bound view heap begins before the
                         // title's view, which the shader adds to its offsets.
@@ -7946,14 +7946,14 @@ impl State {
                     unsafe { self.sent.set(list, compute, param, Arg::Uav, gpu) };
                     continue;
                 }
-                if slot == larp_shader::emit::sites::SLOT_RT_COUNTS {
+                if slot == morfin_host_shader::emit::sites::SLOT_RT_COUNTS {
                     // Ours: comparison mode's counters (`crate::rt`).
                     let Some(gpu) = crate::rt::counters() else { return false };
                     // SAFETY: an open list; the buffer lives as long as the process.
                     unsafe { self.sent.set(list, compute, param, Arg::Uav, gpu) };
                     continue;
                 }
-                if slot == larp_shader::emit::SLOT_FAULTS {
+                if slot == morfin_host_shader::emit::SLOT_FAULTS {
                     // Ours: where shaders note the pages they found empty.
                     if let Some(m) = &memory {
                         // SAFETY: an open list; the buffer lives as long as
@@ -8034,7 +8034,7 @@ impl State {
                     let offset = s.offset(a);
                     // Raw views start on 16 bytes: from the 16 bytes
                     // below, and the shader adds the rest to its offsets
-                    // (`larp_shader::emit::USER_VIEW_BIAS`).
+                    // (`morfin_host_shader::emit::USER_VIEW_BIAS`).
                     let bias = offset & 15;
                     let len = s.left(a);
                     host.raw_uav_at(index, &s.buffer, offset - bias, len + bias);
@@ -8061,7 +8061,7 @@ impl State {
     /// no copy of title memory, nothing to bring up to date), or in the
     /// title buffer's host copy, brought up to date and held by the list
     /// ([`refresh_root_srv`]); from the 16 bytes below for a shader that
-    /// adds the rest (`larp_shader::emit::USER_VIEW_BIAS`). None, for
+    /// adds the rest (`morfin_host_shader::emit::USER_VIEW_BIAS`). None, for
     /// zeros: a null address, no host copy, or an address not on 16 bytes
     /// of a shader that adds nothing (its every read would be shifted).
     ///
@@ -8116,7 +8116,7 @@ impl State {
 
     /// For a shader that reads buffers through descriptors from tables or
     /// the view heap: the GPU address of the bound view heap's table of raw
-    /// view shifts by host slot (`larp_shader::emit::SLOT_SHIFTS`), held
+    /// view shifts by host slot (`morfin_host_shader::emit::SLOT_SHIFTS`), held
     /// by `list`.
     fn view_shifts(&mut self, list: &HostList) -> Option<u64> {
         let heap = self
@@ -8582,7 +8582,7 @@ impl State {
             let t = stage.translated();
             stores |= t.stores || t.stores_images;
             for &(slot, _) in &stage.root_uavs {
-                if slot >= larp_shader::emit::sites::SLOT_RTAS {
+                if slot >= morfin_host_shader::emit::sites::SLOT_RTAS {
                     continue;
                 }
                 if let Some(&Root::View(address, size)) = roots.get(usize::from(slot)) {
@@ -8855,10 +8855,10 @@ impl State {
         type Host = Result<(ID3D12Resource, u64, String, u64), String>;
         let t = stage.translated();
         let mut notes = Vec::new();
-        if t.host.root_srvs.contains(&larp_shader::emit::SLOT_MEMORY) {
+        if t.host.root_srvs.contains(&morfin_host_shader::emit::SLOT_MEMORY) {
             notes.push("reads title memory by address too: those reads are not listed".to_owned());
         }
-        if t.host.root_srvs.contains(&larp_shader::emit::SLOT_STRIDES) {
+        if t.host.root_srvs.contains(&morfin_host_shader::emit::SLOT_STRIDES) {
             notes.push("picks buffers from the view heap by index too: only those user data names are listed".to_owned());
         }
         // A host copy at a title address: its buffer and the address's
@@ -8883,7 +8883,7 @@ impl State {
         let mut base: Vec<(String, u64, Option<u64>, Host)> = Vec::new();
         for (views, what) in [(&stage.root_cbvs, "cbv"), (&stage.root_srvs, "srv"), (&stage.root_uavs, "uav")] {
             for &(slot, _) in views {
-                if slot >= larp_shader::emit::sites::SLOT_RTAS {
+                if slot >= morfin_host_shader::emit::sites::SLOT_RTAS {
                     continue;
                 }
                 let name = format!("root{slot} {what}");
@@ -9283,7 +9283,7 @@ impl State {
     }
 
     /// The heap of the element stride table of the bound view heap
-    /// ([`larp_shader::emit::SLOT_STRIDES`]; diagnostics).
+    /// ([`morfin_host_shader::emit::SLOT_STRIDES`]; diagnostics).
     #[cfg(feature = "diagnostics")]
     fn strides_heap(&self) -> Option<String> {
         let heap = self
@@ -9340,10 +9340,10 @@ impl State {
         for stage in &p.stages {
             let t = stage.translated();
             let _ = write!(text, " | {}: stores {} stores-by-address {}", stage.shader.hash, t.stores, t.stores_by_address);
-            if t.host.root_srvs.contains(&larp_shader::emit::SLOT_MEMORY) {
+            if t.host.root_srvs.contains(&morfin_host_shader::emit::SLOT_MEMORY) {
                 let _ = write!(text, "; reads title memory by address: {}", crate::memory::where_text());
             }
-            if t.host.root_srvs.contains(&larp_shader::emit::SLOT_STRIDES) {
+            if t.host.root_srvs.contains(&morfin_host_shader::emit::SLOT_STRIDES) {
                 let _ = write!(
                     text,
                     "; picks buffers from the view heap by index (any buffer view of the heap; not listed), stride table {}",
@@ -9352,7 +9352,7 @@ impl State {
             }
             for (views, what) in [(&stage.root_cbvs, "cbv"), (&stage.root_srvs, "srv"), (&stage.root_uavs, "uav (written)")] {
                 for &(slot, _) in views {
-                    if slot >= larp_shader::emit::sites::SLOT_RTAS {
+                    if slot >= morfin_host_shader::emit::sites::SLOT_RTAS {
                         continue;
                     }
                     match self.roots_ref(compute).get(usize::from(slot)) {
@@ -9445,17 +9445,17 @@ impl State {
             // Our own buffers of a program that reads title memory by
             // address or picks buffers from the heap by index.
             let host = &stage.translated().host;
-            if host.root_srvs.contains(&larp_shader::emit::SLOT_MEMORY) {
+            if host.root_srvs.contains(&morfin_host_shader::emit::SLOT_MEMORY) {
                 match crate::memory::directory_in_pc() {
                     Some(true) => add("dir-pc"),
                     Some(false) => add("dir-card"),
                     None => {}
                 }
             }
-            if host.root_uavs.contains(&larp_shader::emit::SLOT_FAULTS) {
+            if host.root_uavs.contains(&morfin_host_shader::emit::SLOT_FAULTS) {
                 add("faults-pc");
             }
-            if host.root_srvs.contains(&larp_shader::emit::SLOT_STRIDES)
+            if host.root_srvs.contains(&morfin_host_shader::emit::SLOT_STRIDES)
                 && self.strides_heap().is_some_and(|h| h.contains("PC memory"))
             {
                 add("strides-pc");
@@ -11558,9 +11558,9 @@ impl State {
                 if t.host.packed_shifts {
                     for &(k, sh2) in &built.shifted {
                         if let Some(w) = words.get_mut(start + k as usize)
-                            && *w & larp_shader::emit::BYTES_IN_HEAP == 0
+                            && *w & morfin_host_shader::emit::BYTES_IN_HEAP == 0
                         {
-                            *w |= u32::from(sh2) << larp_shader::emit::SHIFT_PACK_SHIFT;
+                            *w |= u32::from(sh2) << morfin_host_shader::emit::SHIFT_PACK_SHIFT;
                         }
                     }
                 }
@@ -11611,7 +11611,7 @@ impl State {
                         if t.host.packed_shifts {
                             let sh = host.slot_shift(word);
                             if sh != 0 && sh < 16 {
-                                word |= u32::from(sh >> 2) << larp_shader::emit::SHIFT_PACK_SHIFT;
+                                word |= u32::from(sh >> 2) << morfin_host_shader::emit::SHIFT_PACK_SHIFT;
                             }
                         }
                         if let Some(w) = words.get_mut(start + k as usize) {
@@ -11641,7 +11641,7 @@ impl State {
                         Source::Table(at) => self.built_ref(compute, at).words.get(k).copied(),
                         Source::Own(start) => words[start..start + placed.len].get(k).copied(),
                     };
-                    if !word.is_some_and(|w| w & larp_shader::emit::CONSTANTS_IN_HEAP != 0) {
+                    if !word.is_some_and(|w| w & morfin_host_shader::emit::CONSTANTS_IN_HEAP != 0) {
                         continue;
                     }
                     let view = if persistent {
@@ -11929,7 +11929,7 @@ impl State {
                 // place, the place of constants the card reads in place.
                 let carries = |old: u32| match Own::of(old) {
                     Own::None => true,
-                    Own::Place => was_bytes || built.words[k as usize] & larp_shader::emit::CONSTANTS_IN_HEAP != 0,
+                    Own::Place => was_bytes || built.words[k as usize] & morfin_host_shader::emit::CONSTANTS_IN_HEAP != 0,
                     Own::View | Own::Refused | Own::Deferred => false,
                 };
                 let kept = match before {
@@ -12488,7 +12488,7 @@ impl State {
                         list.heap_constants(address, size, self.pipeline);
                         drawstat::add(drawstat::CONSTANTS_OTHER_KIND, u64::from(kind != ResourceType::Cbv));
                     }
-                    constants(larp_shader::emit::CONSTANTS_IN_HEAP | units)
+                    constants(morfin_host_shader::emit::CONSTANTS_IN_HEAP | units)
                 }
                 Ok(Some(Constants::At(buffer, offset, lease))) => {
                     let len = u64::from(size).next_multiple_of(256);
@@ -12741,7 +12741,7 @@ impl State {
                         list.heap_constants(address, size, self.pipeline);
                         drawstat::add(drawstat::CONSTANTS_OTHER_KIND, u64::from(kind != ResourceType::Cbv));
                     }
-                    constants(larp_shader::emit::CONSTANTS_IN_HEAP | units)
+                    constants(morfin_host_shader::emit::CONSTANTS_IN_HEAP | units)
                 }
                 Ok(Some(Constants::At(buffer, offset, lease))) => {
                     let len = u64::from(size).next_multiple_of(256);
@@ -14139,7 +14139,7 @@ fn entry_kind(entry: u32) -> ResourceType {
 
 /// The word of the table entry at `handle` if its record carries bytes of
 /// the fed heap (`crate::descriptor::stage::carried_bytes`): their place in
-/// the heap view (`larp_shader::emit::BYTES_IN_HEAP`), and the list's
+/// the heap view (`morfin_host_shader::emit::BYTES_IN_HEAP`), and the list's
 /// read of them noted, as for a table's constants ([`table_constants`]):
 /// they are complete before the list is closed, and its submission goes
 /// behind their copies. No view is made and nothing is held; the word
@@ -14163,7 +14163,7 @@ fn bytes_word_from_record(
     let units = host.heap_view(at, len)?;
     let copy = crate::heapfeed::copy_holding(at, u64::from(len))?;
     hold_fed_once(fed_held, list, copy, at, u64::from(len), Who::TableSrv);
-    Some(larp_shader::emit::BYTES_IN_HEAP | units)
+    Some(morfin_host_shader::emit::BYTES_IN_HEAP | units)
 }
 
 /// A list's entry (its index and class) with what a walk found: what its
@@ -14267,7 +14267,7 @@ impl Built {
             return;
         };
         let null = host.title_null();
-        const HEAP_BITS: u32 = larp_shader::emit::BYTES_IN_HEAP | larp_shader::emit::CONSTANTS_IN_HEAP;
+        const HEAP_BITS: u32 = morfin_host_shader::emit::BYTES_IN_HEAP | morfin_host_shader::emit::CONSTANTS_IN_HEAP;
         for &e in &self.entries {
             let k = e & crate::tablefill::INDEX;
             let w = self.words[k as usize];
@@ -15114,7 +15114,7 @@ mod tests {
                 b.words[k as usize] = if i % 3 == 0 {
                     e |= (Own::Place as u32) << OWN_SHIFT;
                     b.bytes.push(k);
-                    larp_shader::emit::CONSTANTS_IN_HEAP | k
+                    morfin_host_shader::emit::CONSTANTS_IN_HEAP | k
                 } else {
                     b.shifted.push((k, (i % 3) as u8));
                     10 + i % 2
@@ -15263,7 +15263,7 @@ mod tests {
             b.entries[0] = (own as u32) << OWN_SHIFT;
             assert!(!eligible(&b, &seen)); // includes Constants::At even before an epoch change
         }
-        b.words[0] = larp_shader::emit::CONSTANTS_IN_HEAP | 42;
+        b.words[0] = morfin_host_shader::emit::CONSTANTS_IN_HEAP | 42;
         assert!(eligible(&b, &seen));
         b.entries[0] = 0;
         b.words[0] = 99;

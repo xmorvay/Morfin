@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 use std::time::Instant;
 
 use super::{GROUP_DIM, Mode, Pass, source};
-use larp_shader::emit::validator::Validator;
+use morfin_host_shader::emit::validator::Validator;
 use windows::core::s;
 
 mod device;

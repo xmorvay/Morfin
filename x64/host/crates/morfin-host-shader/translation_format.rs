@@ -126,9 +126,9 @@ pub fn translator_lock(text: &str) -> Result<String, String> {
             .flatten()
             .ok_or_else(|| format!("missing or ambiguous Cargo.lock package: {key}"))
     };
-    let root = resolve("larp-shader")?;
+    let root = resolve("morfin-host-shader")?;
     if !root.2.is_empty() {
-        return Err("expected local larp-shader package".into());
+        return Err("expected local morfin-host-shader package".into());
     }
     let mut graph = BTreeMap::new();
     for (id, (checksum, dependencies)) in packages {

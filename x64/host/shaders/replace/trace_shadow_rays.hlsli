@@ -43,14 +43,14 @@ float4 table_cbv(uint e, uint row)
     return asfloat(b.Load4((placed ? (e << 4u) : 0u) + (row << 4u)));
 }
 // The bytes (0, 4, 8 or 12) by which the raw view at each host view heap slot begins before the
-// console's view (larp_shader::emit::SLOT_SHIFTS, t253 space1): added to every byte offset through a
+// console's view (morfin_host_shader::emit::SLOT_SHIFTS, t253 space1): added to every byte offset through a
 // view from the heap, except where the sum passes 2^32, as the translation does.
 ByteAddressBuffer view_shifts : register(t253, space1);
 uint shadow_rays_view_shift(uint slot) { return view_shifts.Load<uint>(min(slot, 2097151u) * 4); }
 uint shadow_rays_shift_off(uint s, uint off) { uint b = off + s; return b < s ? off : b; }
 uint shifted(uint slot, uint off) { return shadow_rays_shift_off(shadow_rays_view_shift(slot), off); }
 // Whether view heap slot `slot` (a light record's) shows a host ray-tracing structure: one of the title's
-// slots whose shift is the structure mark (larp_shader::emit::SHIFT_STRUCTURE), which the layer writes with
+// slots whose shift is the structure mark (morfin_host_shader::emit::SHIFT_STRUCTURE), which the layer writes with
 // the slot's structure view and only then. Any other slot is not traced (the ray misses): a texture, buffer
 // or null view read as a structure is undefined, and on AMD RDNA 2 the walk took its bytes as a node
 // address and page-faulted or hung the GPU at the world's first frames.

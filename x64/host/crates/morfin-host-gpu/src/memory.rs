@@ -1,5 +1,5 @@
 //! Title memory by address, for translated shaders that read and write
-//! through raw 40-bit addresses (`larp_shader::emit::SLOT_MEMORY`: the
+//! through raw 40-bit addresses (`morfin_host_shader::emit::SLOT_MEMORY`: the
 //! title's programs that walk the console's ray-tracing structures, the
 //! only ones whose translations do; the structures lie in plain title
 //! memory, in no buffer object, and nothing builds them).
@@ -40,7 +40,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use larp_shader::emit::{MEMORY_FAULTS, MEMORY_PAGES};
+use morfin_host_shader::emit::{MEMORY_FAULTS, MEMORY_PAGES};
 use windows::Win32::Graphics::Direct3D12::*;
 
 use crate::askwhy::{Ask, Who};

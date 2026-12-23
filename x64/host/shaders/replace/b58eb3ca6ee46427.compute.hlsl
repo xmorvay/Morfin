@@ -47,7 +47,7 @@
 // trace's guard (the ray's components come from title memory and are not shown ordered); the conversion to half
 // before a store, written out as the console's v_cvt_f16_f32 at 0x82c0 computes it (round to nearest even, set at
 // 0x82b8).
-// Bounds, by kind of access (the translation's, larp-shader emit/shader.rs heap_handle, op; emit/lower.rs heap_slot):
+// Bounds, by kind of access (the translation's, morfin-host-shader emit/shader.rs heap_handle, op; emit/lower.rs heap_slot):
 // - the reads of the table lists (t252) at ((ud + K) >> 5) << 2: no bound, below 2^29 by their arithmetic (23);
 // - buffer offsets the listing bounds: their clamp (2^31 - 64) gone, and the translation's test that the offset
 //   plus the view's shift (a dword of t253, the layer's 0, 4, 8 or 12: emit/shader.rs SLOT_SHIFTS) wraps gone

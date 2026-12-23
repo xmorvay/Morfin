@@ -3,7 +3,7 @@
 //! Both paths include variant, per-program rules, strips and container.
 //! Manifest framework adapted from ka1qux / Clancy. VSH5 stays key-bound.
 
-use larp_shader::emit::{
+use morfin_host_shader::emit::{
     self,
     key::{self, Covered, Expected, Manifest},
 };
@@ -13,9 +13,9 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::sync::{Once, OnceLock};
 
 use morfin_host_pipeline::{Cache, CacheKey};
-use larp_shader::emit::{HostShader, StaticSampler, Strips, UserData};
-use larp_shader::resource::RootIndexedView;
-use larp_shader::{HwStage, RootType};
+use morfin_host_shader::emit::{HostShader, StaticSampler, Strips, UserData};
+use morfin_host_shader::resource::RootIndexedView;
+use morfin_host_shader::{HwStage, RootType};
 
 static CACHE: ShaderCache = ShaderCache::new();
 
@@ -106,9 +106,9 @@ pub(crate) fn offline_warp() -> bool {
 /// Offline pipeline compilation must use the same adapter and translation
 /// settings as gameplay, including on hybrid laptops. WARP remains an
 /// explicit option for offline validation only.
-pub fn pipeline_host() -> Result<larp_shader::emit::host::Host, String> {
+pub fn pipeline_host() -> Result<morfin_host_shader::emit::host::Host, String> {
     if std::env::var_os("LARP_WARP").is_some_and(|v| v == "1") {
-        let device = larp_shader::emit::host::Host::new()?;
+        let device = morfin_host_shader::emit::host::Host::new()?;
         let _ = OFFLINE_WARP.set(());
         return Ok(device);
     }
@@ -116,7 +116,7 @@ pub fn pipeline_host() -> Result<larp_shader::emit::host::Host, String> {
     // SAFETY: the offline creator synchronously submits the supplied
     // descriptor to its own device, just like the runtime creator.
     Ok(unsafe {
-        larp_shader::emit::host::Host::with_creator(
+        morfin_host_shader::emit::host::Host::with_creator(
             host.device.clone(),
             crate::pipeline::host::compiler_guard::offline,
         )
@@ -141,8 +141,8 @@ pub(crate) fn replacement_abi(container: &[u8], hash: &str, stage: Option<&str>)
         stage,
         |stage| crate::shader_replace::has(hash, stage),
         || {
-            let c = larp_shader::Container::parse(container).ok()?;
-            let programs = larp_shader::native_programs(c.part(larp_shader::FourCC::DXIL)?.data).ok()?;
+            let c = morfin_host_shader::Container::parse(container).ok()?;
+            let programs = morfin_host_shader::native_programs(c.part(morfin_host_shader::FourCC::DXIL)?.data).ok()?;
             programs.iter().find_map(|p| crate::shader_replace::stage_name(p.stage))
         },
         || postfx_strips(container).any(),
@@ -280,8 +280,8 @@ fn source_stamp(settings: &[u8; 32], warp: bool) -> [u8; 32] {
     static NORMALIZED: OnceLock<[u8; 32]> = OnceLock::new();
     let normalized = NORMALIZED.get_or_init(|| {
         let mut hash = blake3::Hasher::new();
-        for file in larp_shader::sources().iter().copied().chain([
-            include_str!("../../larp-shader/translation_format.rs"),
+        for file in morfin_host_shader::sources().iter().copied().chain([
+            include_str!("../../morfin-host-shader/translation_format.rs"),
             include_str!("shader_cache.rs"),
         ]) {
             hash_source_normalized(&mut hash, file);
@@ -663,7 +663,7 @@ fn strips_of(depth_of_field: bool, vignette: bool, dark_edges: bool, heat_haze: 
 /// The screen effects left out, read once at the first translation (the settings ask before
 /// the title runs, [`ask_depth_of_field`]) and said then when any is. Ported from Darner's
 /// `darner-gpu` `shader_cache` (GPL-3.0-or-later, release v2026.12.04.01). The translator reads
-/// none of them, so they are not in `larp_shader::SWITCHES`: only the programs they change get
+/// none of them, so they are not in `morfin_host_shader::SWITCHES`: only the programs they change get
 /// keys of their own ([`postfx_key`]).
 pub(crate) fn postfx_asked() -> Strips {
     *ASKED.get_or_init(|| {
@@ -689,17 +689,17 @@ pub(crate) fn postfx_asked() -> Strips {
 }
 
 /// Which of the screen effects asked to be left out ([`postfx_asked`]) change the program of
-/// `container` (`larp_shader::emit::postfx_strips_for`: only a program of exactly the shape
+/// `container` (`morfin_host_shader::emit::postfx_strips_for`: only a program of exactly the shape
 /// looked for); none when none is asked, without a look at the container.
 pub(crate) fn postfx_strips(container: &[u8]) -> Strips {
     let asked = postfx_asked();
     if !asked.any() {
         return Strips::default();
     }
-    larp_shader::emit::postfx_strips_for(container, asked)
+    morfin_host_shader::emit::postfx_strips_for(container, asked)
 }
 
-/// The key part of a program's rules by hash (`larp_shader::emit::rules_for`), with the screen
+/// The key part of a program's rules by hash (`morfin_host_shader::emit::rules_for`), with the screen
 /// effects left out of it: `rules` unchanged when none is, so every other program keeps its
 /// entry, whatever the options; else a digest of its own for each set of them, so a
 /// translation is never served to a run that leaves out other effects.
@@ -738,10 +738,10 @@ fn stripped(container: &[u8], id: &'static str, strips: Strips, out: &Result<Hos
 
 /// `diagnostics`: whether this build's translation of the container is one a
 /// build without the diagnostics feature does not make
-/// (`larp_shader::emit::differs_by_diagnostics`). Only those entries are
+/// (`morfin_host_shader::emit::differs_by_diagnostics`). Only those entries are
 /// kept apart: every other translation is the same in both builds, which
 /// share them. `rules`: the digest of the rules by hash that apply to the
-/// container's program (`larp_shader::emit::rules_for`).
+/// container's program (`morfin_host_shader::emit::rules_for`).
 fn cache_key(
     id: &'static str,
     build: &[u8; 32],
@@ -1464,7 +1464,7 @@ mod tests {
 
     impl Fixture {
         fn new(name: &str) -> Self {
-            let root = std::env::temp_dir().join(format!("larp-shader-cache-{name}-{}", std::process::id()));
+            let root = std::env::temp_dir().join(format!("morfin-host-shader-cache-{name}-{}", std::process::id()));
             std::fs::create_dir(&root).unwrap();
             let cache = ShaderCache::new();
             cache.open(root.clone());
@@ -1853,7 +1853,7 @@ mod tests {
         assert_eq!(decode(&key, &bytes).as_ref(), Some(&s));
         assert_eq!(s.table_srv_split().0.len(), 2);
         assert_eq!(s.bundle_range(), Some((2, 4)));
-        assert_eq!(larp_shader::emit::promoted_tables_of(5, 3, 2, 2), 6);
+        assert_eq!(morfin_host_shader::emit::promoted_tables_of(5, 3, 2, 2), 6);
 
         let plain = HostShader {
             promoted_cbvs: Vec::new(),
@@ -2206,7 +2206,7 @@ mod tests {
         const CHILD: &str = "TEST_EARLY_SHADER_KEY";
         if std::env::var_os(CHILD).is_none() {
             let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
-            for name in larp_shader::SWITCHES
+            for name in morfin_host_shader::SWITCHES
                 .iter()
                 .chain(key::LATER_SWITCHES)
                 .chain(key::EMULATION)

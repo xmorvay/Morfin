@@ -44,12 +44,12 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
-use larp_shader::emit::sites::{RTAS_VIEWS, SLOT_RT_COUNTS, SLOT_RTAS, USER_RTAS, is_rtas_slot};
-use larp_shader::emit::{
+use morfin_host_shader::emit::sites::{RTAS_VIEWS, SLOT_RT_COUNTS, SLOT_RTAS, USER_RTAS, is_rtas_slot};
+use morfin_host_shader::emit::{
     HostShader, ROOT_CBV_SPACE, SAMPLER_SPACE, SLOT_SHIFTS, SLOT_STRIDES, SLOT_TABLES, StaticSampler, USER_DATA_SPACE,
     USER_GROUP_BASE, UserData,
 };
-use larp_shader::{Container, DxilProgram, FourCC, HwStage, NativeProgram, ResourceType, RootType, ShaderKind};
+use morfin_host_shader::{Container, DxilProgram, FourCC, HwStage, NativeProgram, ResourceType, RootType, ShaderKind};
 
 /// The stages a replacement can be for, as the layer names them.
 const STAGES: [(&str, ShaderKind); 4] = [
@@ -224,7 +224,7 @@ impl File {
     /// Older updaters copied the DXIL but skipped promotion declarations. Check
     /// each register before selecting a replacement or hashing it into the manifest.
     fn missing_promotion(&self) -> Option<&Binding> {
-        use larp_shader::emit::{PROMOTED_CBV_BASE, PROMOTED_SRV_BASE, PROMOTED_TABLE_SRV_SPACE};
+        use morfin_host_shader::emit::{PROMOTED_CBV_BASE, PROMOTED_SRV_BASE, PROMOTED_TABLE_SRV_SPACE};
 
         fn covered(first: u32, last: u32, has: impl Fn(u8) -> bool) -> bool {
             (first..=last).all(|r| u8::try_from(r).is_ok_and(&has))
@@ -259,7 +259,7 @@ impl File {
     /// grow from bit 0 and the table fields from bit 30, indexed by register
     /// even if some registers are unused (pipeline::host and draw).
     fn validate_shifts(&self) -> Result<(), String> {
-        use larp_shader::emit::PROMOTED_SRV_BASE;
+        use morfin_host_shader::emit::PROMOTED_SRV_BASE;
         if let (Some(root), Some(table)) = (self.srv_shift_dword, self.tsrv_shift_dword)
             && root != table
         {
@@ -296,7 +296,7 @@ impl File {
     }
 
     fn validate_sidecars(&self, bundled: bool) -> Result<(), String> {
-        use larp_shader::emit::PROMOTED_TABLE_SRV_SPACE;
+        use morfin_host_shader::emit::PROMOTED_TABLE_SRV_SPACE;
         if let Some(binding) = self.missing_promotion() {
             return Err(format!("missing or incompatible binding sidecar for {binding}"));
         }
@@ -453,15 +453,15 @@ impl Replacements {
     /// must agree. A missing or refused sidecar never falls back to -O3.
     fn active(&self, key: ReplacementKey, use_od: bool) -> Option<&File> {
         let base = self.files.get(&key)?;
-        if base.uses_promoted_bindings() && !larp_shader::emit::promote_bindings_enabled() {
+        if base.uses_promoted_bindings() && !morfin_host_shader::emit::promote_bindings_enabled() {
             return None;
         }
         if key == FACE_RIG && !face_rig_supported(
-            larp_shader::emit::host_is_amd(),
+            morfin_host_shader::emit::host_is_amd(),
             crate::host::on_wine(),
-            larp_shader::emit::host_max_wave(),
-            larp_shader::emit::view_heap_limit(),
-            larp_shader::emit::heap_view_slot(),
+            morfin_host_shader::emit::host_max_wave(),
+            morfin_host_shader::emit::view_heap_limit(),
+            morfin_host_shader::emit::heap_view_slot(),
         ) {
             return None;
         }
@@ -906,7 +906,7 @@ fn cbvs_of(text: &str) -> Result<Vec<(u8, u8, u32)>, String> {
         };
         let b_reg = u8::try_from(b_reg)
             .ok()
-            .filter(|&r| r >= larp_shader::emit::PROMOTED_CBV_BASE)
+            .filter(|&r| r >= morfin_host_shader::emit::PROMOTED_CBV_BASE)
             .ok_or_else(|| bad("b_reg out of promoted CBV range"))?;
         let slot = u8::try_from(slot).map_err(|_| bad("root parameter slot out of range"))?;
         if out.iter().any(|&(r, _, _)| r == b_reg) {
@@ -962,9 +962,9 @@ fn srvs_of(text: &str) -> Result<(u32, Vec<(u8, u8, u32, u32)>), String> {
         let t_reg = u8::try_from(t_reg)
             .ok()
             .filter(|&r| {
-                r >= larp_shader::emit::PROMOTED_SRV_BASE
-                    && r < larp_shader::emit::PROMOTED_SRV_BASE + 16
-                    && r < larp_shader::emit::sites::SLOT_RTAS
+                r >= morfin_host_shader::emit::PROMOTED_SRV_BASE
+                    && r < morfin_host_shader::emit::PROMOTED_SRV_BASE + 16
+                    && r < morfin_host_shader::emit::sites::SLOT_RTAS
             })
             .ok_or_else(|| bad("t_reg out of promoted SRV range"))?;
         let slot = u8::try_from(slot).map_err(|_| bad("root parameter slot out of range"))?;
@@ -1175,7 +1175,7 @@ fn load_file(path: &Path, bundled: bool) -> Result<(ReplacementKey, File), Strin
         return Err("it has a root signature of its own (RTS0); the host's is made from the translation".to_owned());
     }
     let bindings = bindings(&c)?;
-    let digest = larp_shader::emit::container_digest(&bytes);
+    let digest = morfin_host_shader::emit::container_digest(&bytes);
     let digest_set = bytes[4..20] != digest;
     if digest_set {
         if bundled {
@@ -1245,7 +1245,7 @@ fn bindings(c: &Container) -> Result<Vec<Binding>, String> {
 fn declared(host: &HostShader, b: &Binding, register: u32) -> bool {
     let root = |slots: &[u8]| b.space == ROOT_CBV_SPACE && u8::try_from(register).is_ok_and(|r| slots.contains(&r));
     let table = |entries: &[(u8, u8, u32, u8)]| {
-        b.space == larp_shader::emit::PROMOTED_TABLE_SRV_SPACE
+        b.space == morfin_host_shader::emit::PROMOTED_TABLE_SRV_SPACE
             && u8::try_from(register).is_ok_and(|r| {
                 entries.iter().any(|&(tr, _, _, sh)| tr == r && b.matches_shape(sh))
             })
@@ -1386,19 +1386,19 @@ pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static 
         || !with.promoted_table_srvs.is_empty()
         || with.packed_shifts;
     if !with.promoted_cbvs.is_empty() {
-        with.root_cbvs.retain(|&s| s < larp_shader::emit::PROMOTED_CBV_BASE);
-        if !with.root_srvs.contains(&larp_shader::emit::SLOT_TABLES) {
-            with.root_srvs.push(larp_shader::emit::SLOT_TABLES);
+        with.root_cbvs.retain(|&s| s < morfin_host_shader::emit::PROMOTED_CBV_BASE);
+        if !with.root_srvs.contains(&morfin_host_shader::emit::SLOT_TABLES) {
+            with.root_srvs.push(morfin_host_shader::emit::SLOT_TABLES);
         }
         with.promoted_cbvs.clear();
     }
     if !with.promoted_srvs.is_empty() || !with.promoted_table_srvs.is_empty() {
         with.root_srvs.retain(|&s| {
-            !(s >= larp_shader::emit::PROMOTED_SRV_BASE && s < larp_shader::emit::sites::SLOT_RTAS)
+            !(s >= morfin_host_shader::emit::PROMOTED_SRV_BASE && s < morfin_host_shader::emit::sites::SLOT_RTAS)
         });
-        with.user_data.retain(|u| u.root != RootType::Other(larp_shader::emit::USER_PROMOTED_SRV_SHIFTS));
-        if !with.root_srvs.contains(&larp_shader::emit::SLOT_TABLES) {
-            with.root_srvs.push(larp_shader::emit::SLOT_TABLES);
+        with.user_data.retain(|u| u.root != RootType::Other(morfin_host_shader::emit::USER_PROMOTED_SRV_SHIFTS));
+        if !with.root_srvs.contains(&morfin_host_shader::emit::SLOT_TABLES) {
+            with.root_srvs.push(morfin_host_shader::emit::SLOT_TABLES);
         }
         with.promoted_srvs.clear();
         with.promoted_table_srvs.clear();
@@ -1408,27 +1408,27 @@ pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static 
     with.promoted_table_uavs.clear();
     if had_abi_opt {
         with.packed_shifts = false;
-        if with.root_srvs.contains(&larp_shader::emit::SLOT_TABLES)
-            && !with.root_srvs.contains(&larp_shader::emit::SLOT_SHIFTS)
+        if with.root_srvs.contains(&morfin_host_shader::emit::SLOT_TABLES)
+            && !with.root_srvs.contains(&morfin_host_shader::emit::SLOT_SHIFTS)
         {
-            with.root_srvs.push(larp_shader::emit::SLOT_SHIFTS);
+            with.root_srvs.push(morfin_host_shader::emit::SLOT_SHIFTS);
         }
     }
     let binds_shifts = file.bindings.iter().any(|b| {
         b.kind == 4
             && b.space == ROOT_CBV_SPACE
-            && (b.lower..=b.upper).contains(&u32::from(larp_shader::emit::SLOT_SHIFTS))
+            && (b.lower..=b.upper).contains(&u32::from(morfin_host_shader::emit::SLOT_SHIFTS))
     });
     if !binds_shifts {
-        with.root_srvs.retain(|&s| s != larp_shader::emit::SLOT_SHIFTS);
+        with.root_srvs.retain(|&s| s != morfin_host_shader::emit::SLOT_SHIFTS);
     }
     let binds_tables = file.bindings.iter().any(|b| {
         b.kind == 4
             && b.space == ROOT_CBV_SPACE
-            && (b.lower..=b.upper).contains(&u32::from(larp_shader::emit::SLOT_TABLES))
+            && (b.lower..=b.upper).contains(&u32::from(morfin_host_shader::emit::SLOT_TABLES))
     });
     if !binds_tables {
-        with.root_srvs.retain(|&s| s != larp_shader::emit::SLOT_TABLES);
+        with.root_srvs.retain(|&s| s != morfin_host_shader::emit::SLOT_TABLES);
     }
     for &(b_reg, table_slot, entry) in &file.cbvs {
         if !with.root_cbvs.contains(&b_reg) {
@@ -1456,7 +1456,7 @@ pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static 
         with.user_data.push(UserData {
             index: shift_dw,
             slot: 0,
-            root: RootType::Other(larp_shader::emit::USER_PROMOTED_SRV_SHIFTS),
+            root: RootType::Other(morfin_host_shader::emit::USER_PROMOTED_SRV_SHIFTS),
             dword: 0,
         });
     }
@@ -1494,12 +1494,12 @@ pub fn apply(hash: &str, stage: &str, host: &mut HostShader) -> Option<&'static 
     host.half_accesses = 0;
     // And it takes every entry of its tables as a view's slot alone: none
     // is named by its bytes' place for it
-    // (`larp_shader::emit::BYTES_IN_HEAP`).
+    // (`morfin_host_shader::emit::BYTES_IN_HEAP`).
     host.slot_views = host
         .user_data
         .iter()
         .filter(|u| u.root == RootType::Table)
-        .map(|u| (u.slot, larp_shader::emit::EVERY_ENTRY))
+        .map(|u| (u.slot, morfin_host_shader::emit::EVERY_ENTRY))
         .collect::<std::collections::BTreeSet<_>>()
         .into_iter()
         .collect();
@@ -1578,7 +1578,7 @@ pub fn without_translation(hash: &str, stage: &str, native: &NativeProgram) -> O
         tracing::warn!(hash, stage, file = %file.path.display(), "shader replacement refused: {why}");
         None
     };
-    if larp_shader::spill::is_spilled(native) {
+    if morfin_host_shader::spill::is_spilled(native) {
         return refuse("the program does not translate and has a spilled user-data table".to_owned());
     }
     let mut host = HostShader {
@@ -1843,7 +1843,7 @@ mod tests {
     fn promoted_table_dimensions_must_match_psv_even_for_typed_views() {
         let mut file = test_file(1);
         let binding = |kind, dimension| super::Binding {
-            kind, space: larp_shader::emit::PROMOTED_TABLE_SRV_SPACE,
+            kind, space: morfin_host_shader::emit::PROMOTED_TABLE_SRV_SPACE,
             lower: 0, upper: 0, resource_kind: Some(dimension),
         };
         file.bindings = vec![binding(3, 10), binding(6, 2)];
@@ -2020,9 +2020,9 @@ mod tests {
 
     #[test]
     fn a_typed_uav_binds_only_at_a_declared_table_uav() {
-        use larp_shader::emit::{HostShader, PROMOTED_TABLE_SRV_SPACE};
+        use morfin_host_shader::emit::{HostShader, PROMOTED_TABLE_SRV_SPACE};
         let host = HostShader {
-            stage: larp_shader::HwStage::Cs,
+            stage: morfin_host_shader::HwStage::Cs,
             dxil: Vec::new(),
             user_data: Vec::new(),
             samplers: Vec::new(),
@@ -2097,14 +2097,14 @@ mod tests {
         };
         // With promotions disabled on this thread, the promoted replacement is cleanly
         // bypassed (`None`, zero refusals) while non-promoted replacements stay active.
-        larp_shader::emit::with_promote_cbvs_disabled(|| {
+        morfin_host_shader::emit::with_promote_cbvs_disabled(|| {
             assert!(folder.active(promoted_key, false).is_none());
             assert!(folder.active(plain_key, false).is_some());
         });
         // With promotions enabled (unless `LARP_PROMOTE_BINDINGS=0` in process env), active matches flag.
         assert_eq!(
             folder.active(promoted_key, false).is_some(),
-            larp_shader::emit::promote_bindings_enabled()
+            morfin_host_shader::emit::promote_bindings_enabled()
         );
 
         // Validate all 16 sidecar files for the 4 promoted replacements in `shaders/replace/`.

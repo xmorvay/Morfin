@@ -1,5 +1,5 @@
 [package]
-name = "larp-shader"
+name = "morfin-host-shader"
 description = "Xbox shader containers (DXBC/DXIL + precompiled GFX10) to host shaders."
 version.workspace = true
 edition.workspace = true

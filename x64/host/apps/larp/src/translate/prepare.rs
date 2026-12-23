@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use morfin_host_gpu::pipeline::MemoryLimit;
 use morfin_host_hle::modules::d3d12x;
-use larp_shader::HwStage;
-use larp_shader::emit::{self, host};
+use morfin_host_shader::HwStage;
+use morfin_host_shader::emit::{self, host};
 
 use super::{VertexStubs, check_pipeline, lock, open_host, worker_threads};
 
@@ -760,9 +760,9 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
     println!("cache_dir    {}", cache_dir.display());
     println!(
         "host         wave32={} view_heap_limit={} view_title_limit={}",
-        larp_shader::emit::host_uses_wave32(),
-        larp_shader::emit::view_heap_limit(),
-        larp_shader::emit::view_title_limit()
+        morfin_host_shader::emit::host_uses_wave32(),
+        morfin_host_shader::emit::view_heap_limit(),
+        morfin_host_shader::emit::view_title_limit()
     );
     println!("containers   scanning for shaders");
     let _ = std::io::stdout().flush();
@@ -1246,7 +1246,7 @@ mod tests {
             assert!(check_cache_writes(failures).unwrap_err().to_string().contains("write access"));
         }
     }
-    use larp_shader::Container;
+    use morfin_host_shader::Container;
 
     #[test]
     fn completion_reports_batches_and_non_batch_final_without_ticks() {

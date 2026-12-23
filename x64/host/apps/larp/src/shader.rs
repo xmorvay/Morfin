@@ -6,8 +6,8 @@ use std::path::PathBuf;
 
 use anyhow::Result;
 use morfin_host_game::sgd5;
-use larp_shader::gfx10::{self, Instruction};
-use larp_shader::{Container, DxilProgram, FourCC, HwStage, ShaderError, native_programs};
+use morfin_host_shader::gfx10::{self, Instruction};
+use morfin_host_shader::{Container, DxilProgram, FourCC, HwStage, ShaderError, native_programs};
 
 /// Files above this size are skipped (read whole into memory for now).
 pub(crate) const MAX_FILE: u64 = 2 << 30;
@@ -129,7 +129,7 @@ pub fn run(paths: Vec<PathBuf>, verbose: bool, disasm: bool) -> Result<()> {
                                         listing.push(format!(
                                             "    code {} B, FNV-1a {:#018x}",
                                             n.code.len(),
-                                            larp_shader::emit::code_key(&n.code)
+                                            morfin_host_shader::emit::code_key(&n.code)
                                         ));
                                         listing
                                             .extend(n.layout.iter().map(|p| format!("    {p:?}")));

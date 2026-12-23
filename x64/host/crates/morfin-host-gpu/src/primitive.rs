@@ -13,7 +13,7 @@
 //! next one, which the layout allows).
 //!
 //! A pipeline the title makes for rectangles completes them on the GPU
-//! instead, in a geometry stage (`larp_shader::emit::rect_list_gs`):
+//! instead, in a geometry stage (`morfin_host_shader::emit::rect_list_gs`):
 //! from the vertex shader's outputs, whichever vertex the corner is, for
 //! direct, indexed and indirect draws alike. This expansion is what is
 //! left for a pipeline that could not get that stage.

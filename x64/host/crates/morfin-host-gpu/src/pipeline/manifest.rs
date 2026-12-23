@@ -43,7 +43,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, Once, OnceLock};
 
-use larp_shader::emit::Strips;
+use morfin_host_shader::emit::Strips;
 
 const FILE_PREFIX: &str = "warm-manifest-v2-";
 /// Keep a few configurations across upgrades without accumulating a file per executable forever.
@@ -425,7 +425,7 @@ pub(crate) fn load() {
     if crate::host::host().is_none() || !crate::shader_cache::check_warm_index() {
         return;
     }
-    let generation = larp_shader::emit::settings_generation();
+    let generation = morfin_host_shader::emit::settings_generation();
     let Some(identity) = identity_now(dir) else { return };
     let (loaded, found) = load_from(dir, identity, mode);
     if generation != loaded.generation || !crate::shader_cache::check_warm_index() {
@@ -488,7 +488,7 @@ fn load_from(dir: &Path, identity: [u8; IDENTITY], mode: Mode) -> (Loaded, &'sta
     };
     let state = Mutex::new(State { entries, dirty: false });
     let loaded = Loaded {
-        generation: larp_shader::emit::settings_generation(),
+        generation: morfin_host_shader::emit::settings_generation(),
         mode,
         path,
         identity,
@@ -500,7 +500,7 @@ fn load_from(dir: &Path, identity: [u8; IDENTITY], mode: Mode) -> (Loaded, &'sta
 
 fn active() -> Option<&'static Loaded> {
     MANIFEST.get().filter(|loaded| {
-        loaded.generation == larp_shader::emit::settings_generation() && crate::shader_cache::warm_index_allowed()
+        loaded.generation == morfin_host_shader::emit::settings_generation() && crate::shader_cache::warm_index_allowed()
     })
 }
 
@@ -851,8 +851,8 @@ fn translation_settings() -> [u8; 32] {
 }
 
 #[cfg(test)]
-fn translation_settings_for(settings: &larp_shader::emit::EffectiveSettings) -> [u8; 32] {
-    larp_shader::emit::settings_hash(settings)
+fn translation_settings_for(settings: &morfin_host_shader::emit::EffectiveSettings) -> [u8; 32] {
+    morfin_host_shader::emit::settings_hash(settings)
 }
 
 fn exe_hash() -> io::Result<[u8; 32]> {
@@ -970,7 +970,7 @@ mod tests {
 
     #[test]
     fn a_host_float_mode_changes_the_translation_identity() {
-        let settings = larp_shader::emit::effective_settings();
+        let settings = morfin_host_shader::emit::effective_settings();
         let with_bits = |bits| {
             let mut copy = settings.clone();
             copy.float_bits = bits;
@@ -1212,9 +1212,9 @@ mod tests {
 
     #[test]
     fn runtime_knobs_never_name_a_description_input() {
-        let inputs = larp_shader::SWITCHES
+        let inputs = morfin_host_shader::SWITCHES
             .iter()
-            .chain(larp_shader::emit::key::LATER_SWITCHES)
+            .chain(morfin_host_shader::emit::key::LATER_SWITCHES)
             .copied()
             .filter(|&name| name != "LARP_AMD_FAST_FP")
             .chain(["LARP_SHADER_REPLACE", "LARP_PIPELINE_BLOBS"]);

@@ -23,8 +23,8 @@ pub(crate) mod stage;
 /// heap (`host::probe_view_limit`), the heap's null slot and the end of the
 /// title's slots.
 pub fn translate_as_host(null_slot: u32) {
-    larp_shader::emit::set_view_heap_limit(null_slot);
-    larp_shader::emit::set_view_title_limit(host::title_end(null_slot.saturating_add(1)));
+    morfin_host_shader::emit::set_view_heap_limit(null_slot);
+    morfin_host_shader::emit::set_view_title_limit(host::title_end(null_slot.saturating_add(1)));
 }
 
 const HEAP_IIDS: [Iid; 4] = [

@@ -614,7 +614,7 @@ mod tests {
         }
     }
 
-    /// Every f32 bit pattern, both roundings: `cargo test --release -p larp-shader
+    /// Every f32 bit pattern, both roundings: `cargo test --release -p morfin-host-shader
     /// -- --ignored f16_every_f32`.
     #[test]
     #[ignore = "2^32 inputs; run with --release"]

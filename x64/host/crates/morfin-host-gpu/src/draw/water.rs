@@ -1,6 +1,6 @@
 //! Full-resolution water resolve, adapted from Nerr/larp-nerr f73e22b
 //! via aqu1nex (VODKA #533). See the paired tile and coordinate rules in
-//! larp-shader's by_hash/code.rs. The title uses the half-size dispatch
+//! morfin-host-shader's by_hash/code.rs. The title uses the half-size dispatch
 //! record even when only the full-size record has been populated.
 
 use super::*;

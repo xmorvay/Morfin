@@ -238,7 +238,7 @@ mod sources_completeness_tests {
         let abi_src = std::fs::read_to_string(src_root.join("emit/abi.rs")).unwrap();
         assert!(
             listed.iter().any(|&s| s == abi_src),
-            "larp_shader::sources() must include emit/abi.rs"
+            "morfin_host_shader::sources() must include emit/abi.rs"
         );
         for rel in files {
             // Excluded per sources() contract: per-hash rule tables and test-only files.
@@ -252,7 +252,7 @@ mod sources_completeness_tests {
             let content = std::fs::read_to_string(src_root.join(&rel)).unwrap();
             assert!(
                 listed.iter().any(|&s| s == content),
-                "larp_shader::sources() is missing {rel}"
+                "morfin_host_shader::sources() is missing {rel}"
             );
         }
     }

@@ -2,11 +2,11 @@
 //! the signed overflow of the operation (GFX10 ISA), which a later
 //! instruction may read like any other SCC.
 
-use larp_shader::dxbc::Container;
-use larp_shader::native::{
+use morfin_host_shader::dxbc::Container;
+use morfin_host_shader::native::{
     ComputeIo, HwStage, NativeProgram, ResourceType, RootParam, RootType, StageIo, UsedResource,
 };
-use larp_shader::{emit, io, ir, resource, structure};
+use morfin_host_shader::{emit, io, ir, resource, structure};
 
 const S_ENDPGM: u32 = 0xBF81_0000;
 

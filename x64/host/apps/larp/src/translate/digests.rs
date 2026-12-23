@@ -3,7 +3,7 @@
 use super::{Fingerprints, load_fingerprint_set, lock, pool, save_fingerprint_set};
 use crate::shader::{MAX_FILE, Source, sources};
 use anyhow::{Context, Result, ensure};
-use larp_shader::{
+use morfin_host_shader::{
     HwStage, ShaderError,
     emit::{self, validator::Validator},
 };
@@ -399,7 +399,7 @@ pub(crate) fn collect_with(paths: &[PathBuf], options: CollectOptions) -> Result
     }
     let occurrences = counts.values().sum::<u64>();
     let mut environment = blake3::Hasher::new();
-    for name in larp_shader::SWITCHES.iter().chain(emit::key::LATER_SWITCHES) {
+    for name in morfin_host_shader::SWITCHES.iter().chain(emit::key::LATER_SWITCHES) {
         if let Some(value) = std::env::var_os(name) {
             environment.update(name.as_bytes());
             environment.update(&[0]);

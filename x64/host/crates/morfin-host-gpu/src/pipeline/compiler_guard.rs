@@ -4,8 +4,8 @@
 use std::cell::Cell;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use larp_shader::HwStage;
-use larp_shader::emit::host::{PipelineDesc, create_pipeline};
+use morfin_host_shader::HwStage;
+use morfin_host_shader::emit::host::{PipelineDesc, create_pipeline};
 use windows::Win32::Graphics::Direct3D12::ID3D12PipelineState;
 use windows::core::Result;
 

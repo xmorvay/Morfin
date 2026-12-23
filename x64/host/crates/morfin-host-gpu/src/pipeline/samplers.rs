@@ -19,7 +19,7 @@
 
 use std::sync::{Mutex, OnceLock};
 
-use larp_shader::emit::StaticSampler;
+use morfin_host_shader::emit::StaticSampler;
 use windows::Win32::Graphics::Direct3D::ID3DBlob;
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory2, DXGI_CREATE_FACTORY_FLAGS, IDXGIAdapter1, IDXGIFactory4};

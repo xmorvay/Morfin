@@ -72,7 +72,7 @@
 // min 2147483584; the typed element index min 134217727; the code table's index at most 73). Those of the
 // march's reads now run once, at the start.
 //
-// Arithmetic as the translation does it (larp-shader emit/lower.rs): v_mul_legacy_f32 a multiply under a
+// Arithmetic as the translation does it (morfin-host-shader emit/lower.rs): v_mul_legacy_f32 a multiply under a
 // select that gives +0 where an operand is 0; v_max_f32 / v_min_f32 with the select that orders -0 below +0;
 // v_med3_f32 with its NaN test; v_fma_f32 / v_fmac_f32 mad; the clamp modifier saturate; every float value
 // precise. The host's plain form where the form itself shows the two give the same value for every operand:

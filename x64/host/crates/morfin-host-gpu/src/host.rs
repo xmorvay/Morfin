@@ -3190,13 +3190,13 @@ fn create(usage: HostUse) -> Result<Host, DeviceFailure> {
         let event = CreateEventW(None, false, false, None)?;
         let rtv_size = device.GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
         let dsv_size = device.GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
-        if let Some(programs) = larp_shader::emit::kills_go_on_elsewhere() {
+        if let Some(programs) = morfin_host_shader::emit::kills_go_on_elsewhere() {
             tracing::warn!(
                 programs,
                 "LARP_KILLS_GO_ON: not applied: it is for AMD cards, and this host is not one"
             );
         }
-        let unread = larp_shader::emit::kills_go_on_unread();
+        let unread = morfin_host_shader::emit::kills_go_on_unread();
         if !unread.is_empty() {
             tracing::warn!(
                 ?unread,

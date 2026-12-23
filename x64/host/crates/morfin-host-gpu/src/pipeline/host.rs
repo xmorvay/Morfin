@@ -1,7 +1,7 @@
 //! Host pipelines for title pipelines (decision 0007, step 3): the
 //! title's graphics state with the translated shaders, under a root
 //! signature of our own that the translated shaders' bindings define
-//! (`larp_shader::emit`): per stage one block of root constants for the
+//! (`morfin_host_shader::emit`): per stage one block of root constants for the
 //! user data, root views for the title's root views, static samplers for
 //! the immediate samplers, and directly indexed heaps.
 
@@ -11,8 +11,8 @@ use std::ffi::{CStr, CString};
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
 use std::sync::{Arc, OnceLock, RwLock};
 
-use larp_shader::emit::{ROOT_CBV_SPACE, SAMPLER_SPACE, USER_DATA_SPACE};
-use larp_shader::emit::host::PipelineDesc;
+use morfin_host_shader::emit::{ROOT_CBV_SPACE, SAMPLER_SPACE, USER_DATA_SPACE};
+use morfin_host_shader::emit::host::PipelineDesc;
 use windows::Win32::Graphics::Direct3D::ID3DBlob;
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
@@ -439,7 +439,7 @@ const QUADS: i32 = 32;
 pub(crate) enum RectMode {
     /// Not a rectangle pipeline, or falls back to CPU vertex-buffer expansion.
     None,
-    /// Completed in a host geometry stage (`larp_shader::emit::rect_list_gs`):
+    /// Completed in a host geometry stage (`morfin_host_shader::emit::rect_list_gs`):
     /// draws go out as 3 vertices per rectangle.
     GeometryShader,
     /// Completed directly in a zero-GS vertex shader replacement: no GS stage
@@ -505,11 +505,11 @@ fn zero_gs_rect_eligible(vs_hash: &str, vs_replaced: bool, vs_dxil: &[u8], ps_dx
     if !vs_replaced || ZERO_GS_RECT_VS.binary_search(&vs_hash).is_err() {
         return false;
     }
-    let Ok(vs) = larp_shader::Container::parse(vs_dxil) else {
+    let Ok(vs) = morfin_host_shader::Container::parse(vs_dxil) else {
         return false;
     };
     // Confirm the replacement VS reads no IA vertex buffer inputs.
-    if let Some(isg) = vs.part(larp_shader::FourCC::ISG1) {
+    if let Some(isg) = vs.part(morfin_host_shader::FourCC::ISG1) {
         let Some(inputs) = parse_dxbc_sig(isg.data) else {
             return false;
         };
@@ -517,7 +517,7 @@ fn zero_gs_rect_eligible(vs_hash: &str, vs_replaced: bool, vs_dxil: &[u8], ps_dx
             return false;
         }
     }
-    let Some(osg) = vs.part(larp_shader::FourCC::OSG1).and_then(|p| parse_dxbc_sig(p.data)) else {
+    let Some(osg) = vs.part(morfin_host_shader::FourCC::OSG1).and_then(|p| parse_dxbc_sig(p.data)) else {
         return false;
     };
     // D3D_NAME_POSITION == 1.
@@ -527,12 +527,12 @@ fn zero_gs_rect_eligible(vs_hash: &str, vs_replaced: bool, vs_dxil: &[u8], ps_dx
     let Some(ps_bytes) = ps_dxil else {
         return true;
     };
-    let Ok(ps) = larp_shader::Container::parse(ps_bytes) else {
+    let Ok(ps) = morfin_host_shader::Container::parse(ps_bytes) else {
         return false;
     };
     // D3D_SHADER_REQUIRES_BARYCENTRICS (covers SV_Barycentrics and AttributeAtVertex).
     const D3D_SHADER_REQUIRES_BARYCENTRICS: u32 = 0x2_0000;
-    if let Some(sfi) = ps.part(larp_shader::FourCC::SFI0) {
+    if let Some(sfi) = ps.part(morfin_host_shader::FourCC::SFI0) {
         let Some(flags) = sfi.data.get(0..4).and_then(|b| b.try_into().ok()).map(u32::from_le_bytes) else {
             return false;
         };
@@ -540,7 +540,7 @@ fn zero_gs_rect_eligible(vs_hash: &str, vs_replaced: bool, vs_dxil: &[u8], ps_dx
             return false;
         }
     }
-    if let Some(isg) = ps.part(larp_shader::FourCC::ISG1) {
+    if let Some(isg) = ps.part(morfin_host_shader::FourCC::ISG1) {
         let Some(inputs) = parse_dxbc_sig(isg.data) else {
             return false;
         };
@@ -596,7 +596,7 @@ pub(crate) struct Stage {
     /// Root UAVs: one-view tables.
     pub(crate) root_uavs: Vec<(u8, u32)>,
     /// The program walks structures by the sites table
-    /// (`larp_shader::emit::sites::listed`) and binds no host structure
+    /// (`morfin_host_shader::emit::sites::listed`) and binds no host structure
     /// view: what `crate::rt::walks_bound` is told of at each bind.
     pub(crate) walks_listed: bool,
     /// Its replacement picks structures from the view heap
@@ -666,9 +666,9 @@ pub(crate) struct Plan {
     pub(crate) biased: [u64; 4],
     /// The user-data entry that holds structure view k's title address:
     /// (root parameter, dword).
-    pub(crate) structure_user: [Option<(u8, u32)>; larp_shader::emit::sites::RTAS_VIEWS as usize],
+    pub(crate) structure_user: [Option<(u8, u32)>; morfin_host_shader::emit::sites::RTAS_VIEWS as usize],
     /// The used-resource entries read through tables.
-    pub(crate) table_used: Vec<larp_shader::UsedResource>,
+    pub(crate) table_used: Vec<morfin_host_shader::UsedResource>,
     /// The tables whose user-data dword the stage reads or whose entries it
     /// names, by root parameter in order.
     pub(crate) tables: Vec<TablePlan>,
@@ -678,15 +678,15 @@ pub(crate) struct Plan {
 pub(crate) struct TablePlan {
     pub(crate) slot: u8,
     /// Its used-resource entries.
-    pub(crate) used: Vec<larp_shader::UsedResource>,
+    pub(crate) used: Vec<morfin_host_shader::UsedResource>,
     /// The kind the stage names entry k as (its first used-resource entry
     /// there), for k up to the highest entry it names.
-    pub(crate) named: Vec<Option<larp_shader::ResourceType>>,
+    pub(crate) named: Vec<Option<morfin_host_shader::ResourceType>>,
     /// The entries it names, a bit each (entry k: bit k % 64 of word
     /// k / 64): what a bind tests a list's owed entries against.
     pub(crate) named_bits: Vec<u64>,
     /// The views it picks by a root constant (`root_indexed_views`).
-    pub(crate) indexed: Vec<larp_shader::resource::RootIndexedView>,
+    pub(crate) indexed: Vec<morfin_host_shader::resource::RootIndexedView>,
     /// The entries the shader moves halves through (`half_views`), in order,
     /// each once; and their dwords as the shader gives them.
     pub(crate) halves: Vec<u32>,
@@ -706,8 +706,8 @@ pub(crate) struct TablePlan {
 
 impl Plan {
     pub(super) fn of(t: &Translated) -> Plan {
-        use larp_shader::RootType;
-        use larp_shader::emit::{SLOT_MEMORY, SLOT_TABLES, USER_VIEW_BIAS, sites};
+        use morfin_host_shader::RootType;
+        use morfin_host_shader::emit::{SLOT_MEMORY, SLOT_TABLES, USER_VIEW_BIAS, sites};
         let host = &t.host;
         let mut biased = [0u64; 4];
         for u in host.user_data.iter().filter(|u| u.root == RootType::Other(USER_VIEW_BIAS)) {
@@ -761,7 +761,7 @@ impl Plan {
                     half_dwords,
                     slot_bits: {
                         let mut bits = Vec::new();
-                        for v in host.slot_views.iter().filter(|v| v.0 == slot && v.1 != larp_shader::emit::EVERY_ENTRY) {
+                        for v in host.slot_views.iter().filter(|v| v.0 == slot && v.1 != morfin_host_shader::emit::EVERY_ENTRY) {
                             let at = v.1 as usize / 64;
                             if bits.len() <= at {
                                 bits.resize(at + 1, 0u64);
@@ -770,7 +770,7 @@ impl Plan {
                         }
                         bits
                     },
-                    every_slot: host.slot_views.contains(&(slot, larp_shader::emit::EVERY_ENTRY)),
+                    every_slot: host.slot_views.contains(&(slot, morfin_host_shader::emit::EVERY_ENTRY)),
                     #[cfg(feature = "diagnostics")]
                     constant_reads: host
                         .constant_reads
@@ -980,7 +980,7 @@ impl ParamMasks {
     }
 
     fn srv(&mut self, param: u32, slot: u8, stores: bool) {
-        use larp_shader::emit::{SLOT_MEMORY, SLOT_SHIFTS, SLOT_STRIDES, SLOT_TABLES, sites};
+        use morfin_host_shader::emit::{SLOT_MEMORY, SLOT_SHIFTS, SLOT_STRIDES, SLOT_TABLES, sites};
         // SLOT_TABLES is a read-only scratch table even in a writing
         // pipeline. System root descriptors are always data-volatile.
         let rtas = sites::is_rtas_slot(slot);
@@ -1025,7 +1025,7 @@ fn derive_static_param_masks(stages: &[Stage]) -> (u64, u64) {
             masks.srv(param, slot, stores);
         }
         for &(idx, _, _, _, param) in &s.promoted_srvs {
-            masks.srv(param, larp_shader::emit::PROMOTED_SRV_BASE + idx, stores);
+            masks.srv(param, morfin_host_shader::emit::PROMOTED_SRV_BASE + idx, stores);
         }
         for &(_, _, _, shape, param) in &s.promoted_table_srvs {
             masks.table(param, D3D12_DESCRIPTOR_RANGE_TYPE_SRV, table_srv_range_flags([shape], stores));
@@ -1071,7 +1071,7 @@ impl LeanStages {
         promoted: &[bool],
         available: impl Fn(usize) -> bool,
     ) -> Option<Self> {
-        if !guarded || cost <= larp_shader::emit::ROOT_SIGNATURE_DWORDS || !promoted.contains(&true) {
+        if !guarded || cost <= morfin_host_shader::emit::ROOT_SIGNATURE_DWORDS || !promoted.contains(&true) {
             return None;
         }
         // Mesh signatures link together. Compute and single-stage pipelines
@@ -1229,7 +1229,7 @@ impl HostPipeline {
         if let Some(ms) = mesh.filter(|_| dxils.len() == 2) {
             let original = translation(ms, false, fallback, lean.of(0))?;
             if !original.replaced && !ms.container.is_empty() {
-                let linked = larp_shader::emit::link_mesh(
+                let linked = morfin_host_shader::emit::link_mesh(
                     &ms.container, dxils[0].as_deref()?, dxils[1].as_deref()?, lean.of(0),
                 );
                 match linked {
@@ -1243,7 +1243,7 @@ impl HostPipeline {
                         let (ps, _, masked) = stages[1];
                         let pixel = translation(ps, masked, fallback, lean.of(1))?;
                         if !pixel.replaced && !ps.container.is_empty() {
-                            let mut compact = larp_shader::emit::link_pixel(&ps.container, masked, lean.of(1))
+                            let mut compact = morfin_host_shader::emit::link_pixel(&ps.container, masked, lean.of(1))
                                 .map_err(|e| tracing::warn!(?shaders, %e, "pixel signature link failed")).ok()?;
                             let bytes = std::mem::take(&mut compact.dxil);
                             if compact != pixel.host {
@@ -1273,9 +1273,9 @@ impl HostPipeline {
         // parameter (`SHADER_VISIBILITY_ALL`, bounded by the `DENY_*` flags) to
         // shrink the root signature and skip duplicate root-view binds.
         let is_shared_sys_srv = |slot: u8| {
-            slot == larp_shader::emit::SLOT_SHIFTS
-                || slot == larp_shader::emit::SLOT_STRIDES
-                || slot == larp_shader::emit::SLOT_MEMORY
+            slot == morfin_host_shader::emit::SLOT_SHIFTS
+                || slot == morfin_host_shader::emit::SLOT_STRIDES
+                || slot == morfin_host_shader::emit::SLOT_MEMORY
         };
         let both_use_sys_srv = |slot: u8| -> bool {
             compute.is_none()
@@ -1315,8 +1315,8 @@ impl HostPipeline {
                 promoted_uav_bundle: None,
                 root_srvs: Vec::new(),
                 root_uavs: Vec::new(),
-                walks_listed: !t.root_srvs.iter().any(|&s| larp_shader::emit::sites::is_rtas_slot(s))
-                    && u64::from_str_radix(&shader.hash, 16).is_ok_and(larp_shader::emit::sites::listed),
+                walks_listed: !t.root_srvs.iter().any(|&s| morfin_host_shader::emit::sites::is_rtas_slot(s))
+                    && u64::from_str_radix(&shader.hash, 16).is_ok_and(morfin_host_shader::emit::sites::listed),
                 heap_structures: !stage_fallback
                     && !stage_lean
                     && crate::shader_replace::heap_structures(&shader.hash),
@@ -1369,11 +1369,11 @@ impl HostPipeline {
                     // of raw view shifts, the directory of title memory by
                     // address and its fault notes, ray tracing's).
                     let tabled = if uav {
-                        !(slot == larp_shader::emit::SLOT_FAULTS
-                            || slot == larp_shader::emit::sites::SLOT_RT_COUNTS
+                        !(slot == morfin_host_shader::emit::SLOT_FAULTS
+                            || slot == morfin_host_shader::emit::sites::SLOT_RT_COUNTS
                             || crate::rt::is_positions_slot(slot))
                     } else {
-                        kind == D3D12_ROOT_PARAMETER_TYPE_SRV && slot == larp_shader::emit::SLOT_TABLES
+                        kind == D3D12_ROOT_PARAMETER_TYPE_SRV && slot == morfin_host_shader::emit::SLOT_TABLES
                     };
                     if tabled {
                         // Descriptors for both `SLOT_TABLES` and root UAV
@@ -1442,7 +1442,7 @@ impl HostPipeline {
                         if is_shared_sys_srv(slot) {
                             // CPU-written asynchronously while GPU executes.
                             D3D12_ROOT_DESCRIPTOR_FLAG_DATA_VOLATILE
-                        } else if larp_shader::emit::sites::is_rtas_slot(slot) || !any_stage_stores {
+                        } else if morfin_host_shader::emit::sites::is_rtas_slot(slot) || !any_stage_stores {
                             D3D12_ROOT_DESCRIPTOR_FLAG_DATA_STATIC_WHILE_SET_AT_EXECUTE
                         } else {
                             D3D12_ROOT_DESCRIPTOR_FLAG_DATA_VOLATILE
@@ -1452,19 +1452,19 @@ impl HostPipeline {
                     };
                     let param_idx = params.len() as u32;
                     if kind == D3D12_ROOT_PARAMETER_TYPE_CBV
-                        && slot >= larp_shader::emit::PROMOTED_CBV_BASE
+                        && slot >= morfin_host_shader::emit::PROMOTED_CBV_BASE
                         && let Some(&(_, table_slot, entry)) =
                             t.promoted_cbvs.iter().find(|&&(b_reg, _, _)| b_reg == slot)
                     {
                         stage.promoted_cbvs.push((table_slot, entry, param_idx));
                     } else if kind == D3D12_ROOT_PARAMETER_TYPE_SRV
-                        && slot >= larp_shader::emit::PROMOTED_SRV_BASE
-                        && slot < larp_shader::emit::sites::SLOT_RTAS
+                        && slot >= morfin_host_shader::emit::PROMOTED_SRV_BASE
+                        && slot < morfin_host_shader::emit::sites::SLOT_RTAS
                         && let Some(&(_, table_slot, entry, max_bytes)) =
                             t.promoted_srvs.iter().find(|&&(t_reg, _, _, _)| t_reg == slot)
                     {
                         stage.promoted_srvs.push((
-                            slot - larp_shader::emit::PROMOTED_SRV_BASE,
+                            slot - morfin_host_shader::emit::PROMOTED_SRV_BASE,
                             table_slot,
                             entry,
                             max_bytes,
@@ -1495,7 +1495,7 @@ impl HostPipeline {
                     RangeType: D3D12_DESCRIPTOR_RANGE_TYPE_SRV,
                     NumDescriptors: 1,
                     BaseShaderRegister: u32::from(t_reg),
-                    RegisterSpace: larp_shader::emit::PROMOTED_TABLE_SRV_SPACE,
+                    RegisterSpace: morfin_host_shader::emit::PROMOTED_TABLE_SRV_SPACE,
                     Flags: range_flags,
                     OffsetInDescriptorsFromTableStart: 0,
                 }));
@@ -1525,7 +1525,7 @@ impl HostPipeline {
                     RangeType: D3D12_DESCRIPTOR_RANGE_TYPE_SRV,
                     NumDescriptors: u32::from(count),
                     BaseShaderRegister: u32::from(first_reg),
-                    RegisterSpace: larp_shader::emit::PROMOTED_TABLE_SRV_SPACE,
+                    RegisterSpace: morfin_host_shader::emit::PROMOTED_TABLE_SRV_SPACE,
                     Flags: table_srv_range_flags(bundled.iter().map(|e| e.3), any_stage_stores),
                     OffsetInDescriptorsFromTableStart: 0,
                 }));
@@ -1562,7 +1562,7 @@ impl HostPipeline {
                     RangeType: D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER,
                     NumDescriptors: u32::from(count),
                     BaseShaderRegister: u32::from(s_reg),
-                    RegisterSpace: larp_shader::emit::PROMOTED_TABLE_SRV_SPACE,
+                    RegisterSpace: morfin_host_shader::emit::PROMOTED_TABLE_SRV_SPACE,
                     Flags: D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_VOLATILE,
                     OffsetInDescriptorsFromTableStart: 0,
                 }));
@@ -1592,7 +1592,7 @@ impl HostPipeline {
                     RangeType: D3D12_DESCRIPTOR_RANGE_TYPE_UAV,
                     NumDescriptors: 1,
                     BaseShaderRegister: u32::from(u_reg),
-                    RegisterSpace: larp_shader::emit::PROMOTED_TABLE_SRV_SPACE,
+                    RegisterSpace: morfin_host_shader::emit::PROMOTED_TABLE_SRV_SPACE,
                     Flags: flags,
                     OffsetInDescriptorsFromTableStart: 0,
                 }));
@@ -1633,7 +1633,7 @@ impl HostPipeline {
                     RangeType: D3D12_DESCRIPTOR_RANGE_TYPE_UAV,
                     NumDescriptors: u32::from(count),
                     BaseShaderRegister: u32::from(first_u),
-                    RegisterSpace: larp_shader::emit::PROMOTED_TABLE_SRV_SPACE,
+                    RegisterSpace: morfin_host_shader::emit::PROMOTED_TABLE_SRV_SPACE,
                     Flags: flags,
                     OffsetInDescriptorsFromTableStart: 0,
                 }));
@@ -1711,8 +1711,8 @@ impl HostPipeline {
         let flags = root_flags(compute.is_some(), mesh.is_some(), has_pixel, has_inputs, host.mesh_shaders());
         let root_dwords = root_param_dwords(&params);
         let can_reduce = bound.iter().any(|stage| !stage.lean && stage.translated().host.has_promotions());
-        if root_dwords > larp_shader::emit::ROOT_SIGNATURE_DWORDS {
-            if lean != LeanStages::All && larp_shader::emit::root_budget_guard() {
+        if root_dwords > morfin_host_shader::emit::ROOT_SIGNATURE_DWORDS {
+            if lean != LeanStages::All && morfin_host_shader::emit::root_budget_guard() {
                 let pair = mesh.is_none() && compute.is_none() && find("pixel").is_some();
                 let promoted: Vec<_> = stages.iter().map(|&(s, _, masked)| {
                     translation(s, masked, fallback, false).is_some_and(|t| t.host.has_promotions())
@@ -1832,7 +1832,7 @@ impl HostPipeline {
             crate::host::name(&pso, || format!("{shaders:?}"));
             let group_base = bound.first().and_then(|stage| {
                 let (param, _) = stage.user_data?;
-                let base = larp_shader::RootType::Other(larp_shader::emit::USER_GROUP_BASE);
+                let base = morfin_host_shader::RootType::Other(morfin_host_shader::emit::USER_GROUP_BASE);
                 let word = stage.translated().host.user_data.iter().find(|u| u.root == base)?;
                 Some((param, word.index))
             });
@@ -1936,7 +1936,7 @@ impl HostPipeline {
         let mut rect_gs = None;
         if g.topology.0 == RECTANGLES && !zero_gs_rect {
             let vs = dxils[0].as_deref()?;
-            match larp_shader::emit::rect_list_gs(vs, dxils.get(1).and_then(|o| o.as_deref())) {
+            match morfin_host_shader::emit::rect_list_gs(vs, dxils.get(1).and_then(|o| o.as_deref())) {
                 Ok(gs) => rect_gs = Some(gs),
                 Err(e) => tracing::warn!(error = %e, ?shaders, "rectangle geometry stage: not made, the draws fall back"),
             }
@@ -2471,7 +2471,7 @@ fn root_key(
 
 /// The size of a root signature of `params`, in DWORDs: a value of root
 /// constants one, a root descriptor two (a GPU address), a descriptor table
-/// one. D3D12 allows 64 (`larp_shader::emit::ROOT_SIGNATURE_DWORDS`).
+/// one. D3D12 allows 64 (`morfin_host_shader::emit::ROOT_SIGNATURE_DWORDS`).
 pub(crate) fn root_param_dwords(params: &[D3D12_ROOT_PARAMETER1]) -> u32 {
     params
         .iter()
@@ -2555,11 +2555,11 @@ mod tests {
     }
 
     fn binding_stage(stores: bool) -> Stage {
-        use larp_shader::emit::{SLOT_MEMORY, SLOT_SHIFTS, SLOT_STRIDES, SLOT_TABLES, sites::SLOT_RTAS};
+        use morfin_host_shader::emit::{SLOT_MEMORY, SLOT_SHIFTS, SLOT_STRIDES, SLOT_TABLES, sites::SLOT_RTAS};
         let shader = guard_shader("pixel", "0000000000000000");
         let translated = Translated {
-            host: larp_shader::emit::HostShader {
-                stage: larp_shader::HwStage::Ps,
+            host: morfin_host_shader::emit::HostShader {
+                stage: morfin_host_shader::HwStage::Ps,
                 dxil: vec![],
                 user_data: vec![],
                 samplers: vec![],
@@ -2626,7 +2626,7 @@ mod tests {
         assert_eq!(derive_static_param_masks(&[]), (0, 0));
         assert_eq!(derive_static_param_masks(std::slice::from_ref(&read)), (always | read_only, 1 << 4));
         let mut writer = binding_stage(true);
-        writer.root_srvs = vec![(larp_shader::emit::sites::SLOT_RTAS + 1, 16)];
+        writer.root_srvs = vec![(morfin_host_shader::emit::sites::SLOT_RTAS + 1, 16)];
         assert_eq!(derive_static_param_masks(&[read, writer]), (always | (1 << 16), (1 << 4) | (1 << 16)));
     }
 
@@ -2724,7 +2724,7 @@ mod tests {
 
     #[test]
     fn root_budget_retry_stops_at_the_first_stage_set_that_fits() {
-        let max = larp_shader::emit::ROOT_SIGNATURE_DWORDS;
+        let max = morfin_host_shader::emit::ROOT_SIGNATURE_DWORDS;
         let (none, vs, ps, all) = (LeanStages::None, LeanStages::Vertex, LeanStages::Pixel, LeanStages::All);
         // Each lean stage saves 2 DWORDs; the pipeline starts 2 over.
         let cost = |l: LeanStages| max + 2 - 2 * (l.of(0) as u32) - 2 * (l.of(1) as u32);
@@ -2885,7 +2885,7 @@ mod tests {
         let range = D3D12_DESCRIPTOR_RANGE1 {
             RangeType: D3D12_DESCRIPTOR_RANGE_TYPE_SRV,
             NumDescriptors: 1,
-            BaseShaderRegister: u32::from(larp_shader::emit::SLOT_TABLES),
+            BaseShaderRegister: u32::from(morfin_host_shader::emit::SLOT_TABLES),
             RegisterSpace: ROOT_CBV_SPACE,
             Flags: D3D12_DESCRIPTOR_RANGE_FLAG_DATA_STATIC_WHILE_SET_AT_EXECUTE,
             OffsetInDescriptorsFromTableStart: 0,
@@ -2916,7 +2916,7 @@ mod tests {
                 ParameterType: D3D12_ROOT_PARAMETER_TYPE_SRV,
                 Anonymous: D3D12_ROOT_PARAMETER1_0 {
                     Descriptor: D3D12_ROOT_DESCRIPTOR1 {
-                        ShaderRegister: u32::from(larp_shader::emit::SLOT_SHIFTS),
+                        ShaderRegister: u32::from(morfin_host_shader::emit::SLOT_SHIFTS),
                         RegisterSpace: ROOT_CBV_SPACE,
                         Flags: D3D12_ROOT_DESCRIPTOR_FLAG_DATA_VOLATILE,
                     },
@@ -3243,7 +3243,7 @@ mod tests {
             RangeType: D3D12_DESCRIPTOR_RANGE_TYPE_SRV,
             NumDescriptors: 24,
             BaseShaderRegister: 0,
-            RegisterSpace: larp_shader::emit::PROMOTED_TABLE_SRV_SPACE,
+            RegisterSpace: morfin_host_shader::emit::PROMOTED_TABLE_SRV_SPACE,
             Flags: D3D12_DESCRIPTOR_RANGE_FLAG_DESCRIPTORS_STATIC_KEEPING_BUFFER_BOUNDS_CHECKS,
             OffsetInDescriptorsFromTableStart: 0,
         };
@@ -3283,9 +3283,9 @@ mod tests {
         ];
         assert_eq!(root_param_dwords(&params), 20 + 2 + 2 + 2 + 1 + 1);
         let full = [constants(60), descriptor(D3D12_ROOT_PARAMETER_TYPE_SRV), descriptor(D3D12_ROOT_PARAMETER_TYPE_CBV)];
-        assert_eq!(root_param_dwords(&full), larp_shader::emit::ROOT_SIGNATURE_DWORDS);
+        assert_eq!(root_param_dwords(&full), morfin_host_shader::emit::ROOT_SIGNATURE_DWORDS);
         let over = [constants(60), descriptor(D3D12_ROOT_PARAMETER_TYPE_SRV), descriptor(D3D12_ROOT_PARAMETER_TYPE_CBV), table(&range)];
-        assert!(root_param_dwords(&over) > larp_shader::emit::ROOT_SIGNATURE_DWORDS);
+        assert!(root_param_dwords(&over) > morfin_host_shader::emit::ROOT_SIGNATURE_DWORDS);
     }
 
     #[test]
@@ -3294,7 +3294,7 @@ mod tests {
             RangeType: D3D12_DESCRIPTOR_RANGE_TYPE_SRV,
             NumDescriptors: 1,
             BaseShaderRegister: 20,
-            RegisterSpace: larp_shader::emit::PROMOTED_TABLE_SRV_SPACE,
+            RegisterSpace: morfin_host_shader::emit::PROMOTED_TABLE_SRV_SPACE,
             Flags: D3D12_DESCRIPTOR_RANGE_FLAG_DATA_STATIC_WHILE_SET_AT_EXECUTE,
             OffsetInDescriptorsFromTableStart: 0,
         };

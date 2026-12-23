@@ -446,7 +446,6 @@ dependencies = [
  "anyhow",
  "blake3",
  "clap",
- "larp-shader",
  "larp-tracy",
  "larp-ultrawide",
  "memchr",
@@ -458,22 +457,11 @@ dependencies = [
  "morfin-host-hle",
  "morfin-host-loader",
  "morfin-host-pe",
+ "morfin-host-shader",
  "morfin-text",
  "tracing",
  "walkdir",
  "windows-sys",
-]
-
-[[package]]
-name = "larp-shader"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "larp-tracy",
- "thiserror",
- "windows",
- "windows-sys",
- "zlib-rs",
 ]
 
 [[package]]
@@ -666,11 +654,11 @@ dependencies = [
  "anyhow",
  "blake3",
  "cc",
- "larp-shader",
  "larp-tracy",
  "morfin-host-formats",
  "morfin-host-overlay",
  "morfin-host-pipeline",
+ "morfin-host-shader",
  "morfin-vk",
  "serde",
  "serde_json",
@@ -752,6 +740,18 @@ dependencies = [
  "larp-tracy",
  "morfin-host-core",
  "tracing",
+]
+
+[[package]]
+name = "morfin-host-shader"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "larp-tracy",
+ "thiserror",
+ "windows",
+ "windows-sys",
+ "zlib-rs",
 ]
 
 [[package]]

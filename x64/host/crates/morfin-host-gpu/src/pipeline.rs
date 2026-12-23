@@ -246,8 +246,8 @@ fn shared_shader(stage: &'static str, full: blake3::Hash, bytes: Cow<'_, [u8]>) 
 
 /// A translated shader and the console resources its code reads.
 pub(crate) struct Translated {
-    pub(crate) host: larp_shader::emit::HostShader,
-    pub(crate) used: Vec<larp_shader::UsedResource>,
+    pub(crate) host: morfin_host_shader::emit::HostShader,
+    pub(crate) used: Vec<morfin_host_shader::UsedResource>,
     /// Whether the shader's code can store to buffer memory ([`stores`]);
     /// true when its code is not known.
     pub(crate) stores: bool,
@@ -287,7 +287,7 @@ impl Shader {
     /// (console ray-tracing structure builder), caching the result (#1700).
     pub(crate) fn is_builder_spilled(&self) -> bool {
         *self.builder_spilled.get_or_init(|| {
-            use larp_shader::{Container, FourCC};
+            use morfin_host_shader::{Container, FourCC};
             if self.stage != "compute" {
                 return false;
             }
@@ -295,8 +295,8 @@ impl Shader {
                 return false;
             };
             c.part(FourCC::DXIL)
-                .and_then(|part| larp_shader::native_programs(part.data).ok())
-                .is_some_and(|programs| programs.iter().any(larp_shader::spill::is_spilled))
+                .and_then(|part| morfin_host_shader::native_programs(part.data).ok())
+                .is_some_and(|programs| programs.iter().any(morfin_host_shader::spill::is_spilled))
         })
     }
 
@@ -450,7 +450,7 @@ impl Shader {
                         "shader: does not translate, its pipelines' draws are dropped"
                     ),
                 }
-                if let Some(e) = larp_shader::emit::live_quads_fell_back() {
+                if let Some(e) = morfin_host_shader::emit::live_quads_fell_back() {
                     tracing::debug!(
                         hash = %self.hash,
                         error = %e,
@@ -460,7 +460,7 @@ impl Shader {
                 }
                 #[cfg(feature = "diagnostics")]
                 if done.is_ok() && self.stage == "pixel" {
-                    let kills = larp_shader::emit::live_quad_kills(&self.container);
+                    let kills = morfin_host_shader::emit::live_quad_kills(&self.container);
                     if kills > 0 {
                         use std::sync::atomic::Ordering::Relaxed;
                         LIVE_QUADS[0].fetch_add(1, Relaxed);
@@ -471,7 +471,7 @@ impl Shader {
                 #[cfg(feature = "diagnostics")]
                 if done.is_ok() {
                     use std::sync::atomic::Ordering::Relaxed;
-                    for (k, n) in larp_shader::emit::lane_reads(&self.container).into_iter().enumerate() {
+                    for (k, n) in morfin_host_shader::emit::lane_reads(&self.container).into_iter().enumerate() {
                         if n > 0 {
                             LANE_READS[2 * k].fetch_add(1, Relaxed);
                             LANE_READS[2 * k + 1].fetch_add(n as u64, Relaxed);
@@ -521,7 +521,7 @@ impl Shader {
     }
 
     /// The translation with no binding promoted out of its tables
-    /// (`larp_shader::emit::with_promote_cbvs_disabled`) and no replacement:
+    /// (`morfin_host_shader::emit::with_promote_cbvs_disabled`) and no replacement:
     /// the stage's smallest set of root parameters. Stored in a side table so
     /// `struct Shader`'s layout stays unchanged across parallel workers.
     #[inline(always)]
@@ -581,7 +581,7 @@ impl Shader {
     /// A pixel program's quad mask variant, made on first use: its translation
     /// that begins by killing the pixels the draw's quad sample mask leaves out
     /// and is depth-tested after it runs
-    /// (`larp_shader::emit::translate_quad_masked`). None for other stages, for
+    /// (`morfin_host_shader::emit::translate_quad_masked`). None for other stages, for
     /// a program that does not translate, and for one whose code is a
     /// replacement's (a replacement has no variant): its draws with a quad
     /// sample mask are drawn whole. Each is said once.
@@ -694,13 +694,13 @@ fn timed_result(cell: &OnceLock<Option<Translated>>, init: impl FnOnce() -> Opti
 /// runs (its depth control's test-before-the-program bit, 12, with no depth,
 /// stencil or coverage export, bits 0 to 2 and 8). For the diagnostics'
 /// counts: the translation declares such a program early depth and stencil
-/// to the host unless its outputs' kinds forbid it (`larp_shader`
+/// to the host unless its outputs' kinds forbid it (`morfin_host_shader`
 /// `lower::early_depth`), and its quad mask variant does not.
 fn depth_first(container: &[u8]) -> bool {
-    use larp_shader::{Container, FourCC, HwStage, native::StageIo};
+    use morfin_host_shader::{Container, FourCC, HwStage, native::StageIo};
     let Some(programs) = Container::parse(container)
         .ok()
-        .and_then(|c| larp_shader::native_programs(c.part(FourCC::DXIL)?.data).ok())
+        .and_then(|c| morfin_host_shader::native_programs(c.part(FourCC::DXIL)?.data).ok())
     else {
         return false;
     };
@@ -711,11 +711,11 @@ fn depth_first(container: &[u8]) -> bool {
 }
 
 /// The pixel stage of the quad mask variant of a pipeline that has none, for
-/// its first stage `first` (`larp_shader::emit::quad_mask_ps`): it reads
+/// its first stage `first` (`morfin_host_shader::emit::quad_mask_ps`): it reads
 /// nothing of the title's and stores nothing.
 pub(crate) fn quad_mask_stage(first: &Shader) -> Option<Arc<Shader>> {
     let first_dxil = first.dxil_bytes(false, false)?;
-    let mut host = match larp_shader::emit::quad_mask_ps(&first_dxil) {
+    let mut host = match morfin_host_shader::emit::quad_mask_ps(&first_dxil) {
         Ok(host) => host,
         Err(e) => {
             tracing::warn!(first = %first.hash, error = %e, "quad mask variant: no pixel stage made");
@@ -758,7 +758,7 @@ fn replace(
     container: &[u8],
     hash: &str,
     stage: &str,
-    host: &mut larp_shader::emit::HostShader,
+    host: &mut morfin_host_shader::emit::HostShader,
     without: bool,
 ) -> Result<bool, String> {
     let stripped = !without && crate::shader_cache::postfx_strips(container).any();
@@ -805,8 +805,8 @@ fn offline_and_gameplay_share_replacement_and_fallback_rules() {
 pub fn shader_for_preparation(
     container: &[u8],
     hash: &str,
-    translated: Result<larp_shader::emit::HostShader, String>,
-) -> Result<larp_shader::emit::HostShader, String> {
+    translated: Result<morfin_host_shader::emit::HostShader, String>,
+) -> Result<morfin_host_shader::emit::HostShader, String> {
     let (mut host, without) = match translated {
         Ok(host) => (host, false),
         Err(e) => (untranslated(container, hash, None, None).ok_or(e)?.host, true),
@@ -829,13 +829,13 @@ fn untranslated(
     stage: Option<&str>,
     builder_spilled: Option<&OnceLock<bool>>,
 ) -> Option<Translated> {
-    use larp_shader::{Container, FourCC};
+    use morfin_host_shader::{Container, FourCC};
     let c = Container::parse(container).ok()?;
-    let programs = larp_shader::native_programs(c.part(FourCC::DXIL)?.data).ok()?;
+    let programs = morfin_host_shader::native_programs(c.part(FourCC::DXIL)?.data).ok()?;
     if let Some(cell) = builder_spilled {
-        let _ = cell.set(programs.iter().any(larp_shader::spill::is_spilled));
+        let _ = cell.set(programs.iter().any(morfin_host_shader::spill::is_spilled));
     }
-    use larp_shader::HwStage;
+    use morfin_host_shader::HwStage;
     let native = programs.iter().find(|p| matches!(p.stage, HwStage::Vs | HwStage::Ps | HwStage::Ms | HwStage::Cs))?;
     let stage = stage.or_else(|| crate::shader_replace::stage_name(native.stage))?;
     let host = crate::shader_replace::without_translation(hash, stage, native)?;
@@ -843,23 +843,23 @@ fn untranslated(
 }
 
 /// The translation of `container`, or with `quad_masked` its quad mask variant
-/// (`larp_shader::emit::translate_quad_masked`).
+/// (`morfin_host_shader::emit::translate_quad_masked`).
 fn translate(
     container: &[u8],
     quad_masked: bool,
     unpromoted: bool,
     builder_spilled: Option<&OnceLock<bool>>,
 ) -> Result<Translated, String> {
-    use larp_shader::{Container, FourCC};
+    use morfin_host_shader::{Container, FourCC};
     // The translation depends on it (a view index past a capped heap).
     crate::descriptor::host::probe_view_limit();
     let c = Container::parse(container).map_err(|e| e.to_string())?;
     let programs = match c.part(FourCC::DXIL) {
-        Some(part) => larp_shader::native_programs(part.data).map_err(|e| e.to_string())?,
+        Some(part) => morfin_host_shader::native_programs(part.data).map_err(|e| e.to_string())?,
         None => Vec::new(),
     };
     if let Some(cell) = builder_spilled {
-        let _ = cell.set(programs.iter().any(larp_shader::spill::is_spilled));
+        let _ = cell.set(programs.iter().any(morfin_host_shader::spill::is_spilled));
     }
     let host = if quad_masked && unpromoted {
         crate::shader_cache::host_shader_quad_unpromoted(container)?
@@ -874,8 +874,8 @@ fn translate(
 }
 
 /// [`Translated`] of `host` and the console programs of its container.
-fn native_half(host: larp_shader::emit::HostShader, programs: Vec<larp_shader::NativeProgram>) -> Translated {
-    use larp_shader::HwStage;
+fn native_half(host: morfin_host_shader::emit::HostShader, programs: Vec<morfin_host_shader::NativeProgram>) -> Translated {
+    use morfin_host_shader::HwStage;
     let (mut stores, mut stores_by_address, mut stores_images) = if programs.is_empty() {
         (true, true, true)
     } else {
@@ -891,7 +891,7 @@ fn native_half(host: larp_shader::emit::HostShader, programs: Vec<larp_shader::N
         stores_images |= i;
     }
     let threads = programs.iter().find_map(|p| match p.io {
-        larp_shader::native::StageIo::Cs(cs) => Some(cs.threads),
+        morfin_host_shader::native::StageIo::Cs(cs) => Some(cs.threads),
         _ => None,
     });
     let used = programs
@@ -926,8 +926,8 @@ pub(crate) fn is_builder(this: This) -> bool {
 /// Classifies a console program's store capabilities in a single GFX10 decode pass (#1700):
 /// `(stores, stores_by_address, stores_images)`. Unknown/undecodable programs or indirect
 /// jumps fail closed (`true`). Scratch stores never count as buffer or address stores.
-fn store_flags(program: &larp_shader::NativeProgram) -> (bool, bool, bool) {
-    use larp_shader::gfx10::{Encoding, decode};
+fn store_flags(program: &morfin_host_shader::NativeProgram) -> (bool, bool, bool) {
+    use morfin_host_shader::gfx10::{Encoding, decode};
     let Ok(code) = decode(&program.code) else {
         return (true, true, true);
     };
@@ -1647,13 +1647,13 @@ pub(crate) fn blobs_report() {
 }
 
 /// Pixel programs translated (or taken from the cache) whose killed lanes go on with their
-/// quad, and their kills (`larp_shader::emit::live_quad_kills`).
+/// quad, and their kills (`morfin_host_shader::emit::live_quad_kills`).
 #[cfg(feature = "diagnostics")]
 static LIVE_QUADS: [std::sync::atomic::AtomicU64; 2] = [const { std::sync::atomic::AtomicU64::new(0) }; 2];
 
 /// Compute programs translated (or taken from the cache), not replaced, whose console waves run
 /// as two host waves that meet around their LDS accesses, with their meetings made and left out
-/// (`larp_shader::emit::HostShader::lds_meetings`).
+/// (`morfin_host_shader::emit::HostShader::lds_meetings`).
 #[cfg(feature = "diagnostics")]
 static LDS_MEETINGS: [std::sync::atomic::AtomicU64; 3] = [const { std::sync::atomic::AtomicU64::new(0) }; 3];
 
@@ -1672,7 +1672,7 @@ pub(crate) fn lds_meetings_report() {
 }
 
 /// Programs translated (or taken from the cache) that read other lanes as the console's lanes, and
-/// those instructions, by kind (`larp_shader::emit::lane_reads`): pixel reads within a quad,
+/// those instructions, by kind (`morfin_host_shader::emit::lane_reads`): pixel reads within a quad,
 /// compute samples with implicit derivatives, `ds_bpermute_b32` in a compute wave of 64.
 #[cfg(feature = "diagnostics")]
 static LANE_READS: [std::sync::atomic::AtomicU64; 6] = [const { std::sync::atomic::AtomicU64::new(0) }; 6];
@@ -1716,9 +1716,9 @@ mod shed_tests {
     static DXIL_FIXTURES: Mutex<()> = Mutex::new(());
 
     // Ported from DarlingLucia 03ad2d8 (LARP_SHED_DXIL).
-    fn host_shader(dxil: Vec<u8>) -> larp_shader::emit::HostShader {
-        larp_shader::emit::HostShader {
-            stage: larp_shader::HwStage::Ps,
+    fn host_shader(dxil: Vec<u8>) -> morfin_host_shader::emit::HostShader {
+        morfin_host_shader::emit::HostShader {
+            stage: morfin_host_shader::HwStage::Ps,
             dxil,
             user_data: Vec::new(),
             samplers: Vec::new(),

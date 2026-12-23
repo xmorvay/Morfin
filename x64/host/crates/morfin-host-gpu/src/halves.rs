@@ -1,5 +1,5 @@
 //! Buffer views a translated program moves 16-bit halves through as
-//! unsigned integers (`larp_shader::emit::HostShader::half_views`).
+//! unsigned integers (`morfin_host_shader::emit::HostShader::half_views`).
 //! The translation reads and writes such a view
 //! through an unsigned handle, which an unsigned 16-bit view (the title's
 //! `R16G16B16A16_UINT` and `R16_UINT` buffers) carries as it is. A 16-bit
@@ -108,7 +108,7 @@ fn once(format: u32) {
 
 /// A translation that moves halves through table places: said once per
 /// program, and counted.
-pub(crate) fn translated(hash: &str, stage: &str, host: &larp_shader::emit::HostShader) {
+pub(crate) fn translated(hash: &str, stage: &str, host: &morfin_host_shader::emit::HostShader) {
     if host.half_views.is_empty() {
         return;
     }

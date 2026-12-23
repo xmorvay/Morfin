@@ -725,7 +725,7 @@ impl Attempt<'_> {
     /// The descriptor and everything it references must outlive this call.
     pub(super) unsafe fn create(
         &self,
-        desc: larp_shader::emit::host::PipelineDesc<'_>,
+        desc: morfin_host_shader::emit::host::PipelineDesc<'_>,
     ) -> windows::core::Result<ID3D12PipelineState> {
         let mode = if self.cached.is_some() { "load" } else { "make" };
         // SAFETY: the caller supplies a live descriptor for this attempt.

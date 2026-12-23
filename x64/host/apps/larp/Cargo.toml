@@ -19,7 +19,7 @@ morfin-host-core.workspace = true
 morfin-host-pe.workspace = true
 morfin-host-loader.workspace = true
 morfin-host-hle.workspace = true
-larp-shader = { workspace = true, features = ["host"] }
+morfin-host-shader = { workspace = true, features = ["host"] }
 morfin-host-game.workspace = true
 # Only for the diagnostics build's counting allocator (`main.rs` `HEAP`).
 morfin-host-gpu.workspace = true
@@ -42,7 +42,7 @@ diagnostics = [
     "morfin-host-gpu/diagnostics",
     "morfin-host-hle/diagnostics",
     "morfin-host-loader/diagnostics",
-    "larp-shader/diagnostics",
+    "morfin-host-shader/diagnostics",
 ]
 # A Tracy profiler client (`larp-tracy`): zones, frame marks, plots and
 # thread names for `tracy-profiler` or `tracy-capture` to read. Off in the

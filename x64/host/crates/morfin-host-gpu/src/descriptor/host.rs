@@ -128,12 +128,12 @@ pub(crate) struct HostHeap {
     kept_dynamic: Box<[std::sync::atomic::AtomicU64]>,
     /// View heaps: the bytes per element of the buffer view at each title
     /// slot, for shaders that pick a buffer by an index they compute
-    /// (`larp_shader::emit::SLOT_STRIDES`): an upload buffer of
+    /// (`morfin_host_shader::emit::SLOT_STRIDES`): an upload buffer of
     /// `SLOT_STRIDES_COUNT` dwords, its GPU address and its mapping.
     strides: Option<(ID3D12Resource, u64, usize)>,
     /// View heaps: the bytes (0, 4, 8 or 12) by which the raw buffer view
     /// at each host slot begins before the console's view it was made from
-    /// (`larp_shader::emit::SLOT_SHIFTS`; 0 for any other view), written
+    /// (`morfin_host_shader::emit::SLOT_SHIFTS`; 0 for any other view), written
     /// with the slot's descriptor ([`HostHeap::set_shift`]): as the
     /// stride table, `SLOT_STRIDES_COUNT` dwords, its GPU address and its
     /// mapping ([`Shifts`], which owns the backing buffer so clones such as
@@ -561,7 +561,7 @@ struct BufferLayout {
 }
 
 fn buffer_layout(view: &View) -> Option<BufferLayout> {
-    use larp_shader::emit::{VIEW_INTEGER, VIEW_SIGNED};
+    use morfin_host_shader::emit::{VIEW_INTEGER, VIEW_SIGNED};
     let (stride, raw, format) = view_elements(view)?;
     let kind = match (stride, raw, format) {
         (0, false, 3 | 7 | 12 | 17 | 25 | 30 | 36 | 42 | 50 | 57 | 62) => VIEW_INTEGER,
@@ -584,7 +584,7 @@ fn buffer_layout(view: &View) -> Option<BufferLayout> {
 fn stride_word(stride: Option<u32>, kind: u32, constant: bool, amd: bool) -> u32 {
     match stride {
         Some(bytes) => bytes | kind,
-        None if amd && constant => larp_shader::emit::SLOT_STRIDE_CBV,
+        None if amd && constant => morfin_host_shader::emit::SLOT_STRIDE_CBV,
         None => 0,
     }
 }
@@ -691,14 +691,14 @@ pub(crate) fn probe_view_limit() {
             "host view heaps: hold {views} views, view indices are clamped to the null slot at the end from the first \
              shader on"
         );
-        larp_shader::emit::set_view_heap_limit(views - 1);
+        morfin_host_shader::emit::set_view_heap_limit(views - 1);
         let end = title_end(views);
         tracing::debug!(
             title_slots = end,
             "descriptor tables as lists of view slots: the title's slots end at {end}, a null slot; {SINGLES} single \
              slots and {STAGED} staged views follow"
         );
-        larp_shader::emit::set_view_title_limit(end);
+        morfin_host_shader::emit::set_view_title_limit(end);
     });
 }
 
@@ -760,7 +760,7 @@ fn note_singles_peak(used: u32, capacity: u32) {
 /// Where the title's slots end in a host view heap of
 /// `size` slots whose last one is null. The slot there is null too, what
 /// an index a shader computes into the heap past the title's reads
-/// (`larp_shader::emit::set_view_title_limit`); the single slots and
+/// (`morfin_host_shader::emit::set_view_title_limit`); the single slots and
 /// the staged views follow it.
 pub(super) fn title_end(size: u32) -> u32 {
     size.saturating_sub(2 + LIST_SLOTS)
@@ -817,12 +817,12 @@ impl HostHeap {
         let null = if sampler {
             0
         } else {
-            larp_shader::emit::view_heap_limit()
+            morfin_host_shader::emit::view_heap_limit()
         };
         let (heap, count, size) = if sampler {
             // A sampler heap of the most a host takes, whatever the title's
             // count: shaders that pick a sampler by an index they compute
-            // clamp it to 2,047 (`larp_shader::emit::Shader::heap_handle`),
+            // clamp it to 2,047 (`morfin_host_shader::emit::Shader::heap_handle`),
             // and an index past a smaller heap read what the host had after
             // it. Under vkd3d-proton that stopped the card (an MMU fault in
             // the draw of PS_DecorationBlend, whose title heap has 128
@@ -916,7 +916,7 @@ impl HostHeap {
         let table = |what: &'static str| {
             (!sampler)
                 .then(|| {
-                    let bytes = u64::from(larp_shader::emit::SLOT_STRIDES_COUNT) * 4;
+                    let bytes = u64::from(morfin_host_shader::emit::SLOT_STRIDES_COUNT) * 4;
                     // Read by shaders, only written by the CPU: in the card's
                     // memory, as the lists' scratch memory.
                     let made = host.card_mapped_buffer(crate::hostmem::Pool::Bind, bytes);
@@ -952,7 +952,7 @@ impl HostHeap {
         // and never touches `HostHeap::kept`.
         let kept_len = if sampler { count } else { dynamic_base + SINGLES };
         // The dynamic slots that are never handed out.
-        let fixed = if cfg!(feature = "diagnostics") && larp_shader::emit::loop_report() { 2 } else { 1 };
+        let fixed = if cfg!(feature = "diagnostics") && morfin_host_shader::emit::loop_report() { 2 } else { 1 };
         let h = HostHeap {
             heap,
             cpu,
@@ -975,7 +975,7 @@ impl HostHeap {
             },
             mirror: (!sampler).then(|| {
                 let words = if strides.is_some() {
-                    count.min(larp_shader::emit::SLOT_STRIDES_COUNT) as usize
+                    count.min(morfin_host_shader::emit::SLOT_STRIDES_COUNT) as usize
                 } else {
                     0
                 };
@@ -1443,7 +1443,7 @@ pub(crate) mod drawstat {
         tracing::debug!(
             "  title slots device calls wrote, since the start: the highest {} (the host's title slots end at {}), {past} writes at or past that end",
             highest.saturating_sub(1),
-            larp_shader::emit::view_title_limit(),
+            morfin_host_shader::emit::view_title_limit(),
         );
     }
 }
@@ -1731,13 +1731,13 @@ impl HostHeap {
     /// Where the `size` bytes at title address `address` (a table's
     /// constant view's constants, a buffer view's bytes) lie in the heap
     /// view, in units of 16 bytes, if they lie in it on 16 bytes: what a
-    /// list's dword names with `larp_shader::emit::CONSTANTS_IN_HEAP`
+    /// list's dword names with `morfin_host_shader::emit::CONSTANTS_IN_HEAP`
     /// or `BYTES_IN_HEAP`.
     ///
     /// The heap view is a raw view of the title's graphics heap fed in the
     /// card's memory (`crate::heapfeed`: its card buffer, from the heap's
     /// title buffer's start), at the first dynamic slot of a view heap
-    /// (`larp_shader::emit::heap_view_slot`, the same number in every
+    /// (`morfin_host_shader::emit::heap_view_slot`, the same number in every
     /// translated shader). It is made once, at the first ask after the card
     /// buffer is made, and never made again or let go: an offset a list
     /// names stands for the run. Memory outside it has no offset (none),
@@ -1763,14 +1763,14 @@ impl HostHeap {
         if self.sampler || self.dynamic == 0 {
             return None;
         }
-        if self.dynamic_base != larp_shader::emit::heap_view_slot() {
+        if self.dynamic_base != morfin_host_shader::emit::heap_view_slot() {
             static ONCE: std::sync::Once = std::sync::Once::new();
             ONCE.call_once(|| {
                 tracing::warn!(
                     "heap view: none in a view heap whose first dynamic slot {} is not the slot shaders read it at ({}), \
                      its tables' constants are read through views made at each bind",
                     self.dynamic_base,
-                    larp_shader::emit::heap_view_slot()
+                    morfin_host_shader::emit::heap_view_slot()
                 );
             });
             return None;
@@ -1788,7 +1788,7 @@ impl HostHeap {
             return None;
         };
         *tried = true;
-        let len = len.min(larp_shader::emit::CONSTANTS_REACH);
+        let len = len.min(morfin_host_shader::emit::CONSTANTS_REACH);
         self.raw_at(self.dynamic_base, &buffer, 0, len);
         tracing::debug!(
             "heap view: a raw view of {from:#x}+{len:#x} of the title's graphics heap fed in the card's memory at \
@@ -2123,7 +2123,7 @@ impl HostHeap {
         let kind = layout.map_or(0, |v| v.kind);
         let stride_val = stride_word(stride, kind, matches!(view, Some(View::Constant(..))), self.cbv_stride_word);
         if let Some((_, _, data)) = &self.strides
-            && index < larp_shader::emit::SLOT_STRIDES_COUNT
+            && index < morfin_host_shader::emit::SLOT_STRIDES_COUNT
         {
             if self.mirror.as_ref().is_none_or(|m| m.stride_changes(index, stride_val)) {
                 // SAFETY: inside the mapping; shaders read it while we write (a
@@ -3150,7 +3150,7 @@ impl HostHeap {
                 // (`crate::rt`, programs that pick it from the heap), its
                 // shift the mark those programs trace only a slot with.
                 crate::rt::show(handle, title, at)
-                    .map(|k| (Some(k), larp_shader::emit::SHIFT_STRUCTURE, 0u8))
+                    .map(|k| (Some(k), morfin_host_shader::emit::SHIFT_STRUCTURE, 0u8))
             } else if let Some(found) = judged {
                 // A placed texture of the registry (every such record was
                 // judged above): the texture `crate::texevents::hold` found
@@ -3382,7 +3382,7 @@ impl HostHeap {
     /// title's or a sampler heap.
     #[cfg(feature = "diagnostics")]
     pub(crate) fn pick_key(&self, index: u32, handle: Option<u64>) -> (u64, usize, u64, u8) {
-        let end = larp_shader::emit::view_title_limit();
+        let end = morfin_host_shader::emit::view_title_limit();
         if self.sampler || index >= self.count || (end != 0 && index >= end) {
             return (0, 0, 0, 4);
         }
@@ -3414,8 +3414,8 @@ impl HostHeap {
             return "a sampler heap".to_owned();
         }
         // A computed index is clamped to the end of the host's title slots
-        // (`larp_shader::emit::view_title_limit`), a null slot.
-        let end = larp_shader::emit::view_title_limit();
+        // (`morfin_host_shader::emit::view_title_limit`), a null slot.
+        let end = morfin_host_shader::emit::view_title_limit();
         if end != 0 && index >= end {
             return format!(
                 "CLAMPED: past the host's title slots (they end at {end}; the title's heap has {}): the program reads \
@@ -3715,7 +3715,7 @@ impl HeldViewKind {
 /// view begins
 /// on the 16 bytes at or below the view's start, with as many more dwords,
 /// and the shader adds that shift to every byte offset through the slot and
-/// takes it from the sizes it reports (`larp_shader::emit::SLOT_SHIFTS`,
+/// takes it from the sizes it reports (`morfin_host_shader::emit::SLOT_SHIFTS`,
 /// [`HostHeap::set_shift`]): it reads the view's own bytes, and the ones
 /// before them are outside it. `None` where the bytes do not start on 4 or
 /// are not whole dwords. A view of no elements has no dwords (and is
@@ -3782,8 +3782,8 @@ impl<B> Shifts<B> {
     /// Over the table mapped at `card`, kept alive by `buffer`:
     /// `SLOT_STRIDES_COUNT` dwords of zero.
     fn new(buffer: B, card: *mut u32) -> Self {
-        let held = (0..larp_shader::emit::SLOT_STRIDES_COUNT).map(|_| std::sync::atomic::AtomicU8::new(0)).collect();
-        let shape = (0..larp_shader::emit::SLOT_STRIDES_COUNT).map(|_| std::sync::atomic::AtomicU8::new(0)).collect();
+        let held = (0..morfin_host_shader::emit::SLOT_STRIDES_COUNT).map(|_| std::sync::atomic::AtomicU8::new(0)).collect();
+        let shape = (0..morfin_host_shader::emit::SLOT_STRIDES_COUNT).map(|_| std::sync::atomic::AtomicU8::new(0)).collect();
         Self { buffer, card, held, shape }
     }
 }
@@ -4235,7 +4235,7 @@ fn refusal(format: DXGI_FORMAT, first: u64, count: u32, raw: bool, unit: u64, wi
 /// for the typeless formats of 32-bit channels (R32G32B32A32, R32G32B32,
 /// R32G32, R32): its float one. The host takes no typeless typed view;
 /// translated shaders declare every typed buffer they read with float
-/// channels (`larp-shader` `emit/lower.rs`, `buffer_load_format_*`),
+/// channels (`morfin-host-shader` `emit/lower.rs`, `buffer_load_format_*`),
 /// and a load of 32-bit channels converts nothing whatever the number
 /// format, so the float format gives the shader the title's bits as any
 /// of the family would. Narrower typeless formats (whose number format
@@ -4295,7 +4295,7 @@ pub(super) enum NotFed {
 /// buffer, registered over all of it, holds the view's buffer. So the bytes
 /// such a view reads are that copy's, at their place in it, whatever the
 /// title registers or releases meanwhile: a list names them by their place
-/// in the heap view (`larp_shader::emit::BYTES_IN_HEAP`, `crate::draw`)
+/// in the heap view (`morfin_host_shader::emit::BYTES_IN_HEAP`, `crate::draw`)
 /// with no view made and no lookup, and no change can meet them.
 ///
 /// Typed views are left to [`make`]: a shader reads them through a typed
@@ -6390,7 +6390,7 @@ mod tests {
 
     #[test]
     fn buffer_layout_keeps_typed_flags_separate_from_structured_and_raw_strides() {
-        use larp_shader::emit::{VIEW_INTEGER, VIEW_SIGNED};
+        use morfin_host_shader::emit::{VIEW_INTEGER, VIEW_SIGNED};
         let mut resource = [0; 14];
         resource[0] = 1;
         let mut words = [0; 16];
@@ -6411,7 +6411,7 @@ mod tests {
 
     #[test]
     fn stride_word_distinguishes_amd_constants_from_null_without_losing_flags() {
-        use larp_shader::emit::{SLOT_STRIDE_CBV, VIEW_INTEGER, VIEW_SIGNED, VIEW_STRIDE_BITS};
+        use morfin_host_shader::emit::{SLOT_STRIDE_CBV, VIEW_INTEGER, VIEW_SIGNED, VIEW_STRIDE_BITS};
         for amd in [false, true] {
             assert_eq!(stride_word(None, 0, false, amd), 0);
             for bytes in [1, 4, 16, 2048] {
