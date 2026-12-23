@@ -467,7 +467,7 @@ fn record(index: usize, case: &Case) -> [u32; 16] {
 }
 
 /// the 64 records of one dispatch. every lane runs the instruction, so the spare ones repeat the
-/// last ray: a zero record would make them read node 0.
+/// last ray: a zero record would make them read node 0
 fn batch(first: usize, cases: &[Case]) -> Vec<u32> {
     (0..64)
         .flat_map(|lane| {
