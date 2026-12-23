@@ -7,7 +7,7 @@
 //! on, the mode is kept at 2 from the selector's entry ([`selecting`]),
 //! which runs on the title's camera thread; switched off, the value found
 //! there is put back. A short black cut, as when the title changes view.
-//! The hook: `apps/larp` `hooks.rs` `first_person`.
+//! The hook: `apps/morfin-host` `hooks.rs` `first_person`.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 

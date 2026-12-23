@@ -6,7 +6,7 @@
 //! queue. Here the windows are one
 //! arena of ordinary title memory, write-watched like any plain reservation
 //! (`crate::watch`), and nothing is mapped or unmapped in it: the
-//! front end replaces the pager's entry points whole (`apps/larp`
+//! front end replaces the pager's entry points whole (`apps/morfin-host`
 //! `hooks::stream_pager`) and they call this module. `xmem_pager_init`
 //! publishes the arena as both windows, so every address the title derives
 //! from them (window B to A and back) is the arena address itself; the

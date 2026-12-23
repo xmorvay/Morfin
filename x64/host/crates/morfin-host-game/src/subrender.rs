@@ -1,6 +1,6 @@
 //! More recording threads than the build has: what the layer changes in the
 //! title for it, for one exact executable. The mechanism and the order are
-//! in `apps/larp` `subrender.rs`.
+//! in `apps/morfin-host` `subrender.rs`.
 //!
 //! The title records its parallel render phases on five threads. A thread's
 //! TLS block has a flag byte (1 on a recording thread) and an index byte

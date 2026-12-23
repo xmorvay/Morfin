@@ -212,7 +212,7 @@ fn replacement_inputs() {
                 fs::read_to_string(path).unwrap(),
             ]
         });
-    let build = include_str!("../../../apps/larp/build.rs");
+    let build = include_str!("../../../apps/morfin-host/build.rs");
     pin(
         "replacement sources and compiler options",
         sources.chain([
@@ -300,7 +300,7 @@ fn shipped_replacements() {
         ) {
             continue;
         }
-        // apps/larp builds retired shaders too. Only the packager excludes them.
+        // apps/morfin-host builds retired shaders too. Only the packager excludes them.
         if package.is_none() && RETIRED.contains(&stem) {
             continue;
         }

@@ -440,31 +440,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
-name = "larp"
-version = "0.10.2"
-dependencies = [
- "anyhow",
- "blake3",
- "clap",
- "memchr",
- "mimalloc",
- "morfin-game",
- "morfin-host-core",
- "morfin-host-game",
- "morfin-host-gpu",
- "morfin-host-hle",
- "morfin-host-loader",
- "morfin-host-pe",
- "morfin-host-shader",
- "morfin-host-tracy",
- "morfin-host-ultrawide",
- "morfin-text",
- "tracing",
- "walkdir",
- "windows-sys",
-]
-
-[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -591,6 +566,31 @@ dependencies = [
  "toml_edit",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "morfin-host"
+version = "0.10.2"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "clap",
+ "memchr",
+ "mimalloc",
+ "morfin-game",
+ "morfin-host-core",
+ "morfin-host-game",
+ "morfin-host-gpu",
+ "morfin-host-hle",
+ "morfin-host-loader",
+ "morfin-host-pe",
+ "morfin-host-shader",
+ "morfin-host-tracy",
+ "morfin-host-ultrawide",
+ "morfin-text",
+ "tracing",
+ "walkdir",
+ "windows-sys",
 ]
 
 [[package]]

@@ -1,5 +1,5 @@
 //! Streamed textures' functions that name memory, by build: the title
-//! functions `apps/larp` `mips.rs` replaces whole (each with its first
+//! functions `apps/morfin-host` `mips.rs` replaces whole (each with its first
 //! instructions, compared before the replacement's jump is written), the
 //! title functions the replacements call and the title's globals they
 //! read. Offsets are for one exact executable. What each function does

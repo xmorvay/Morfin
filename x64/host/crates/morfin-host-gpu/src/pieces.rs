@@ -12,7 +12,7 @@
 //! at each of its fills.
 //!
 //! **What is done with it.** The front end replaces `gbuf_create_resource`
-//! (`apps/larp` `pieces.rs`): a buffer whose memory lies in the arena
+//! (`apps/morfin-host` `pieces.rs`): a buffer whose memory lies in the arena
 //! gets a piece here ([`make`]), its +0x18 stays the system copy and its
 //! +0x38 is the piece's address, and the title's readers of +0x38 as a GPU
 //! address (the root view setters, the ray-tracing geometry, its views and

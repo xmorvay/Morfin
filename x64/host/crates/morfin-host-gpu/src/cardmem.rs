@@ -253,7 +253,7 @@ pub(crate) fn figures() -> Option<Figures> {
 /// `Target::TextureDetail`): how many levels below the title's choice every
 /// streamed texture is asked for, 0 to 2. The title's own band choice is
 /// replaced whole by one that takes this many bands off its answer
-/// (`apps/larp` `hooks.rs` `stream_band`); the title then drops the
+/// (`apps/morfin-host` `hooks.rs` `stream_band`); the title then drops the
 /// levels through its own jobs and sets its own views. Textures loaded
 /// whole with their resource have no bands and keep every level.
 static TEXTURE_DROP: AtomicU64 = AtomicU64::new(0);

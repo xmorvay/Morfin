@@ -146,7 +146,7 @@ static QUEUE: Mutex<Queue> = Mutex::new(Queue::new());
 /// `QUEUE` when idle.
 static HAS_WAITING: AtomicBool = AtomicBool::new(false);
 
-/// `desc_view_pool_free` as it was (`apps/larp` `hooks`), as an address;
+/// `desc_view_pool_free` as it was (`apps/morfin-host` `hooks`), as an address;
 /// 0 until the detour is placed.
 static PUSH: AtomicUsize = AtomicUsize::new(0);
 

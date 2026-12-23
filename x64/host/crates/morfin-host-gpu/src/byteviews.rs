@@ -16,7 +16,7 @@
 //! byte offset and size (Microsoft's `D3D12RevisedCreateViews.md`), is
 //! taken anywhere in the buffer, and answers a view it refuses with an
 //! error in place of the removal. It needs the Agility SDK's runtime
-//! (`apps/larp` names it to the loader) and a driver that reports
+//! (`apps/morfin-host` names it to the loader) and a driver that reports
 //! `D3D12_OPTIONS22.CreateByteOffsetViewsSupported`. Where the device has
 //! it every buffer view is made that way; where it has not (vkd3d-proton),
 //! by element as before.

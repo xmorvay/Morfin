@@ -202,7 +202,7 @@ fn pool_px(o: &Options) -> Option<u64> {
     (render > 3840 * 2160 || ui > 6450 * 2700).then_some(render.max(ui))
 }
 
-/// VODKA: whether its own capacities (`apps/larp` hooks: a 3840 MB write-combined heap committed on demand, a 2 GB
+/// VODKA: whether its own capacities (`apps/morfin-host` hooks: a 3840 MB write-combined heap committed on demand, a 2 GB
 /// page pool, the back-buffer block sized from the output) cover what this run would grow, so the Ultrawide toggle can
 /// run `hosted` like a 16:10 Resolution. The render-target heap grows with `pool_px` from the stock 2199 MB (fits
 /// 3840 MB up to ~14.4 M pixels). Full native output fits only when neither render nor UI pools need to grow
@@ -283,7 +283,7 @@ fn resolution((rx, ry): (u32, u32), (uw, uh): (u32, u32), pool_px: Option<u64>, 
     p.push((0x1de411f, hex("490f44c7490f44f6"), hex("4c89f8904c89f690")));
     // Series S (eax) also keeps its UI plane's two buffers there (UI size; 5120x2160 at 2560x1080 failed in 82 MB).
     // Targets are padded (a 3440x1440 one takes 3456x1536): 8 bytes/px ran out at 3440x1440, so 12.
-    // VODKA (`hosted`) sizes this block itself (apps/larp hooks' backbuffer_budget).
+    // VODKA (`hosted`) sizes this block itself (apps/morfin-host hooks' backbuffer_budget).
     if !hosted {
         let mut pool_s = (((rx as u64 * ry as u64 + uw as u64 * uh as u64) * 12 + 0x200000 + 0xffff) & !0xffff).max(0x5200000) as u32;
         // Stock Series X has 64 MiB for its output pair. Padding on both axes

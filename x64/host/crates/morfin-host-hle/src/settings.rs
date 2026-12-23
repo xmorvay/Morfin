@@ -391,7 +391,7 @@ fn ours(def: &Setting, value: Option<f64>) {
         Target::TextureDetail => morfin_host_gpu::cardmem::ask_texture_drop(value.unwrap_or(0.0) as u32),
         Target::FirstPerson => crate::firstperson::set(value == Some(1.0)),
         Target::FirstPersonFov => FIRST_PERSON_FOV.store(value.unwrap_or(0.0) as u8, Ordering::Relaxed),
-        // Read once, at the first translation; the aim vignette by `apps/larp` through
+        // Read once, at the first translation; the aim vignette by `apps/morfin-host` through
         // [`screen_effect_kept`].
         Target::ScreenEffect(effect) => {
             let kept = value.is_none_or(|v| v >= 0.5);
@@ -714,7 +714,7 @@ pub fn output_size() -> Option<(u32, u32)> {
 
 /// Whether this run keeps one of the title's screen effects (the variable's value, else the
 /// file's at the start; kept at default and before the settings are loaded): for
-/// `apps/larp`'s patch before the title runs.
+/// `apps/morfin-host`'s patch before the title runs.
 pub fn screen_effect_kept(effect: ScreenEffect) -> bool {
     let guard = state();
     let Some(s) = guard.as_ref() else { return true };
@@ -1174,14 +1174,14 @@ static ON_OUTPUT: std::sync::OnceLock<Box<dyn Fn(u32, u32) + Send + Sync>> = std
 /// `f` is called once with the run's output size, at the title's first
 /// settings apply: the size whichever way it was chosen (the environment,
 /// or the title's own saved one), for what must be sized from it
-/// before the title makes its back buffers (`apps/larp` hooks'
+/// before the title makes its back buffers (`apps/morfin-host` hooks'
 /// `backbuffer_budget`).
 pub fn on_output(f: impl Fn(u32, u32) + Send + Sync + 'static) {
     let _ = ON_OUTPUT.set(Box::new(f));
 }
 
 /// Whether `morfin-host-ultrawide`'s any-resolution patches are in the title this
-/// run (`apps/larp` mods, before the title starts, give the question;
+/// run (`apps/morfin-host` mods, before the title starts, give the question;
 /// [`ui_layout`] asks it once, at the first settings apply): only then does
 /// the title take an output size it does not list.
 static ANY_SIZE: std::sync::OnceLock<Box<dyn Fn() -> bool + Send + Sync>> =
@@ -1214,7 +1214,7 @@ fn listed_within(w: u32, h: u32) -> (u32, u32) {
 /// of back buffers at that size, draws its interface into it and hands both
 /// planes over (`morfin_host_gpu` planes stretches each over the window). With an
 /// output other than 4K it is on at 4K, as the back-buffer budget sized for
-/// that output expects (`apps/larp` hooks' `backbuffer_budget`), also for a
+/// that output expects (`apps/morfin-host` hooks' `backbuffer_budget`), also for a
 /// size the title does not list (16:10): `morfin-host-ultrawide` reads this layer's
 /// detour of the settings apply as a fork that forces 3840x2160 here, and
 /// maps its UI from that size; at 4K it is

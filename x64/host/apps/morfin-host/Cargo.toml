@@ -1,5 +1,5 @@
 [package]
-name = "larp"
+name = "morfin-host"
 description = "Command-line front end: inspect, census, convert, run."
 version = "0.10.2"
 edition.workspace = true

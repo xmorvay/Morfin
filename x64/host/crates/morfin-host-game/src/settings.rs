@@ -28,7 +28,7 @@ pub enum Target {
     /// A field of the title's settings block, at this offset.
     Field { at: usize, kind: Kind },
     /// The render size while an upscaler of ours answers the title's, as
-    /// a part of the output size (`apps/larp` `fsr_render_size`).
+    /// a part of the output size (`apps/morfin-host` `fsr_render_size`).
     UpscalerScale,
     /// The driver's low latency mode (`morfin_host_gpu::reflex`): 0 off, 1 on,
     /// 2 on with boost.
@@ -189,7 +189,7 @@ pub enum ScreenEffect {
     DepthOfField,
     /// The vignette of the final composite (`morfin_host_gpu::shader_cache`).
     Vignette,
-    /// The darker vignette when aiming or moving fast (`apps/larp` `hooks::aim_vignette`).
+    /// The darker vignette when aiming or moving fast (`apps/morfin-host` `hooks::aim_vignette`).
     AimVignette,
     /// The screen gradient behind the dark screen edges, in the composite and the
     /// local-exposure grid (`morfin_host_gpu::shader_cache`).
@@ -475,7 +475,7 @@ pub const SETTINGS: &[Setting] = &[
         // setting as it is). rdev_init makes the window and the back
         // buffers at the config's size, once; nothing makes the back
         // buffers again for a changed size. For unlisted sizes (16:10
-        // and 3440x1440), `apps/larp` starts `morfin-host-ultrawide`'s any-resolution
+        // and 3440x1440), `apps/morfin-host` starts `morfin-host-ultrawide`'s any-resolution
         // patches for them, which put the size in the list and give the
         // camera, the UI and the render pools its aspect.
         target: Target::OutputSize { width_at: 0x654, height_at: 0x658 },

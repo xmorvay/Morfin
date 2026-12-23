@@ -136,7 +136,7 @@ fn compile(target: &Path, host: &Path) -> Result<()> {
             "--locked",
             "--release",
             "-p",
-            "larp",
+            "morfin-host",
             "--target-dir",
         ])
         .arg(host)

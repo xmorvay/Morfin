@@ -4,7 +4,7 @@
 //! that is left of its buffer (`crate::draw`: `root_srv`, `root_uav`,
 //! `root_view`), and all of that is brought up to date for every draw. The
 //! engine knows the size: its setters store it beside the address before
-//! the bind. The front end replaces those setters (`apps/larp`
+//! the bind. The front end replaces those setters (`apps/morfin-host`
 //! `pieces.rs`) and passes on what each stores ([`learned`]): the address
 //! as it will be bound, the size, and whether it is the compute setter or
 //! the graphics one.

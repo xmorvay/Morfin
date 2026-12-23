@@ -25,7 +25,7 @@
 //!   them, in the title's list where the dispatch stands, into textures of
 //!   ours;
 //! - its camera, read from the title's viewport record at the same point
-//!   (through what `apps/larp` set with [`set_camera_source`]);
+//!   (through what `apps/morfin-host` set with [`set_camera_source`]);
 //! - its final picture, which is what the title presents: [`present`].
 //!
 //! The title records a frame's dispatch, submits its lists and presents on

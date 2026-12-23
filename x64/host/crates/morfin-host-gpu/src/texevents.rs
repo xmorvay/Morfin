@@ -4436,7 +4436,7 @@ const READ_LOCK: u8 = 1;
 
 thread_local! {
     /// The mode of the lock `tex_unlock` is closing on this thread (0:
-    /// none): the detour in `apps/larp` `hooks.rs` leaves it for the
+    /// none): the detour in `apps/morfin-host` `hooks.rs` leaves it for the
     /// Unmap the function makes.
     static UNLOCKING: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
 }
@@ -6158,7 +6158,7 @@ pub(crate) fn report(frames: f64) {
 }
 
 /// Diagnostics: mip streaming followed per mip slot, and the title's
-/// stream-memory state, from the detours in `apps/larp` `hooks.rs`
+/// stream-memory state, from the detours in `apps/morfin-host` `hooks.rs`
 /// (`mip_counts`). A mip slot is named by the title's index (the u16 at
 /// texinfo+6, an index into `g_tex_mip_slots`). Read in the title's code.
 /// A level here is a

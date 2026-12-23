@@ -106,7 +106,7 @@ let mut shader = emit::emit(
 validator.validate(&mut shader.dxil)?;
 ```
 
-[View the shader translator](x64/host/apps/larp/src/translate.rs)
+[View the shader translator](x64/host/apps/morfin-host/src/translate.rs)
 
 <br>
 
