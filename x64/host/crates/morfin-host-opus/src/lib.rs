@@ -35,7 +35,7 @@ thread_local! {
 // objects. Rust feature detection includes OS support for saving YMM state.
 #[cfg(target_arch = "x86_64")]
 #[unsafe(no_mangle)]
-extern "C" fn larp_opus_use_avx2() -> c_int {
+extern "C" fn morfin_host_opus_use_avx2() -> c_int {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     #[cfg(test)]
     if let Some(enabled) = TEST_AVX2.get() {

@@ -137,7 +137,7 @@ pub struct Connection {
 }
 
 enum Decoder {
-    Lib(larp_opus::Decoder),
+    Lib(morfin_host_opus::Decoder),
     Pure(OpusDecoder),
 }
 
@@ -160,7 +160,7 @@ fn use_libopus() -> bool {
 impl Decoder {
     fn new(rate: u32, channels: usize) -> Result<Self, String> {
         if use_libopus() {
-            larp_opus::Decoder::new(rate, channels)
+            morfin_host_opus::Decoder::new(rate, channels)
                 .map(Self::Lib)
                 .map_err(|e| format!("libopus {}", e.0))
         } else {

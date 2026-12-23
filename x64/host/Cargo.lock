@@ -465,13 +465,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "larp-opus"
-version = "0.1.0"
-dependencies = [
- "cc",
-]
-
-[[package]]
 name = "larp-overlay"
 version = "0.1.0"
 dependencies = [
@@ -721,7 +714,6 @@ name = "morfin-host-hle"
 version = "0.1.0"
 dependencies = [
  "blake3",
- "larp-opus",
  "larp-overlay",
  "larp-pe",
  "larp-tracy",
@@ -731,6 +723,7 @@ dependencies = [
  "morfin-host-game",
  "morfin-host-gpu",
  "morfin-host-loader",
+ "morfin-host-opus",
  "opus-pure",
  "tracing",
  "windows",
@@ -752,6 +745,13 @@ dependencies = [
  "thiserror",
  "tracing",
  "windows-sys",
+]
+
+[[package]]
+name = "morfin-host-opus"
+version = "0.1.0"
+dependencies = [
+ "cc",
 ]
 
 [[package]]

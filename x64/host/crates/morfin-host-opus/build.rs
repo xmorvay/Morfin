@@ -133,7 +133,7 @@ fn main() {
         if msvc && !b.get_compiler().is_like_clang_cl() {
             common.extend(sse41);
         } else {
-            b.flag("-msse4.1").files(&sse41).compile("larp_opus_sse41");
+            b.flag("-msse4.1").files(&sse41).compile("morfin_host_opus_sse41");
         }
     }
     if !avx2.is_empty() {
@@ -152,11 +152,11 @@ fn main() {
         } else {
             b.flag("-mavx2").flag("-mfma").flag("-mavx").flag("-ffp-contract=off");
         }
-        b.files(&avx2).compile("larp_opus_avx2");
+        b.files(&avx2).compile("morfin_host_opus_avx2");
     }
     let mut b = cc::Build::new();
     setup(&mut b);
-    b.files(&common).compile("larp_opus");
+    b.files(&common).compile("morfin_host_opus");
 }
 
 /// Keep the generated translation units in OUT_DIR, leaving the reference
@@ -251,8 +251,8 @@ fn add_audio_dispatch(root: &Path, common: &mut [PathBuf], avx2: &mut Vec<PathBu
         let symbol = format!("larp_avx2_{name}");
         let declaration = src[start..body - 2].replacen(name, &symbol, 1);
         let dispatch = format!(
-            "{}\n    extern int larp_opus_use_avx2(void);\n    extern {declaration};\n\
-             \x20   if (larp_opus_use_avx2()) {{ {symbol}({args}); return; }}{}",
+            "{}\n    extern int morfin_host_opus_use_avx2(void);\n    extern {declaration};\n\
+             \x20   if (morfin_host_opus_use_avx2()) {{ {symbol}({args}); return; }}{}",
             &src[..body], &src[body..]
         );
         let baseline = out.join(format!("{name}_dispatch.c"));

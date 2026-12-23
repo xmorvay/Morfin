@@ -23,7 +23,7 @@ morfin-host-game = { path = "crates/morfin-host-game" }
 larp-tracy = { path = "crates/larp-tracy" }
 larp-ultrawide = { path = "crates/larp-ultrawide" }
 morfin-host-deflate = { path = "crates/morfin-host-deflate" }
-larp-opus = { path = "crates/larp-opus" }
+morfin-host-opus = { path = "crates/morfin-host-opus" }
 
 # External crates
 # BCPack, AVX2 with scalar fallback (MIT OR Apache-2.0). Verify cache parity before updating.
