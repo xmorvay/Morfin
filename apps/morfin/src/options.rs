@@ -1,5 +1,5 @@
 //! edit only the selected entry. the launcher and the game share a graphics
-//! catalog, an INI reader and the same per-title settings file.
+//! catalog, an INI reader and the same per-title settings file
 use crate::profile::Profile;
 use anyhow::{Context, Result, ensure};
 use std::{
@@ -18,7 +18,7 @@ mod catalog;
 mod file;
 
 /// The same detail settings used by the 1080p profile. Auto selects DLSS
-/// when it is available and keeps the host's device checks in control.
+/// when it is available and keeps the host's device checks in control
 pub fn starter_ini() -> &'static str {
     static INI: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
         let mut doc = file::File::parse(include_str!("../../../config/dlss-detail.ini"));
@@ -74,7 +74,7 @@ const DISPLAY: &[(&str, &str)] = &[
     ("motion_blur", "Motion blur"),
     ("first_person", "First-person camera"),
 ];
-// same steps as the mouse and keyboard menu in the Windows host.
+// same steps as the mouse and keyboard menu in the Windows host
 const CONTROLS: &[(&str, &str, &[&str])] = &[
     (
         "AimSensitivity",
