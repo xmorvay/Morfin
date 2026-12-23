@@ -48,7 +48,7 @@ const STACK_IO: ComputeIo = ComputeIo { rsrc2: 12 << 1 | 8 << 15, threads: [64, 
 const RAY_IO: ComputeIo = ComputeIo { rsrc2: 12 << 1, threads: [64, 1, 1] };
 /// a slab's plane, an inverse direction and their product rounded toward zero, a step below the
 /// product rounded to nearest: with that as `tmax` the lowering hits only where the card's `Fma`
-/// is fused (`ray_nodes.rs`).
+/// is fused (`ray_nodes.rs`)
 const STEPS: [(u32, u32, u32); 2] = [(0x3f80_0001, 0x3fc0_0000, 0x3fc0_0001), (0x3f80_0800, 0x3f80_0c00, 0x3f80_1400)];
 
 struct Rng(u32);
@@ -293,7 +293,7 @@ fn record(group: &Group, ray: &Ray, nodes: u64) -> [u32; 16] {
 }
 
 fn ray_input(group: &Group, rays: &[Ray], nodes: u64, input: &mut [u32]) {
-    // all 64 lanes execute the intersection. padding with zero would make bvh64 read node 0.
+    // all 64 lanes execute the intersection. padding with zero would make bvh64 read node 0
     let last = rays.last().expect("a nonempty ray batch");
     for (lane, words) in input.as_chunks_mut::<16>().0.iter_mut().enumerate() {
         words.copy_from_slice(&record(group, rays.get(lane).unwrap_or(last), nodes));
@@ -471,7 +471,7 @@ fn main() -> ExitCode {
         let program = Program::new(&code, true).expect("the test program decodes");
         let expected = if group.wide { "image_bvh64_intersect_ray" } else { "image_bvh_intersect_ray" };
         assert!(program.insts.iter().any(|i| i.name() == Some(expected)) && program.insts.iter().any(|i| i.name() == Some("global_store_dwordx4")));
-        // GFX11 passes the BVH descriptor through for the native raw control.
+        // GFX11 passes the BVH descriptor through for the native raw control
         let options = shader_options(RAY_IO, Target {
             gfx: if lowered || group.masked { target.gfx } else { HostGfx::Gfx11 },
             ray_nodes: if lowered { RayNodes::Lowered } else { RayNodes::Native },
@@ -542,7 +542,7 @@ fn main() -> ExitCode {
         if stacked(&runner, target, &mut memory) { same += 1 } else { differ += 1 }
     }
     println!("{same} groups agree, {differ} differ");
-    // returned, not exited with, so that the memory's handles are destroyed on a difference too.
+    // returned, not exited with, so that the memory's handles are destroyed on a difference too
     if differ > 0 { ExitCode::FAILURE } else { ExitCode::SUCCESS }
 }
 
@@ -550,13 +550,13 @@ mod walk {
     use super::*;
 
     /// 32 GiB-aligned base inside `(4 MiB, 128 GiB)` so `(WALK_NODES >> 3) as u32 == 0` and
-    /// every 64-bit node pointer is simply `(WALK_NODES >> 35) << 32 | rel_ptr`.
+    /// every 64-bit node pointer is simply `(WALK_NODES >> 35) << 32 | rel_ptr`
     pub const WALK_NODES: u64 = 0x18_0000_0000;
     pub const WALK_RAYS: u64 = 0x18_2000_0000;
     pub const WALK_OUT: u64 = 0x18_4000_0000;
     const _: () = assert!((WALK_NODES >> 3) as u32 == 0);
 
-    /// 14 user SGPRs (`s[0..14]`), `tgid_x` in `s14`, 16 KiB LDS (64 stack slots × 64 lanes × 4 B).
+    /// 14 user SGPRs (`s[0..14]`), `tgid_x` in `s14`, 16 KiB LDS (64 stack slots × 64 lanes × 4 B)
     pub const WALK_IO: ComputeIo = ComputeIo { rsrc2: (14 << 1) | (1 << 7) | (32 << 15), threads: [64, 1, 1] };
     const STACK_SLOTS: usize = 64;
     const TRI_ID_UV: u32 = 0x09; // barycentric weights: (v1, v2) matching Vulkan ray-query (u, v)
@@ -825,7 +825,7 @@ mod walk {
     }
 
     /// 64-byte ray record shared by both the GFX10 walk (`[ox,oy,oz,tmax, dx,dy,dz,0, ix,iy,iz,0, 0,0,0,0]`)
-    /// and the `VK_KHR_ray_query` shader (which reads words 0..7 and ignores `inv_dir`).
+    /// and the `VK_KHR_ray_query` shader (which reads words 0..7 and ignores `inv_dir`)
     pub fn pack_rays(rays: &[Ray]) -> Vec<u32> {
         let mut out = vec![0u32; rays.len() * 16];
         for (k, ray) in rays.iter().enumerate() {
@@ -1880,7 +1880,7 @@ mod walk {
             let diff_bvh_rq = diff_results("bvh64", &bvh_out, "ray_query", &rq_out, &rays, cfg.every);
             print_diff("diff bvh64 vs ray_query", &diff_bvh_rq);
             // report any hit/miss divergence loudly, but only fail exit status if interpreter vs bvh64 disagrees
-            // (ray_query may have known f32 box/edge tie deltas on grazing rays, which are measured here).
+            // (ray_query may have known f32 box/edge tie deltas on grazing rays, which are measured here)
         }
 
         let bvh_hits = bvh_out.iter().filter(|w| w[0] != MISS).count();
