@@ -5,7 +5,7 @@
 //! omit --parity-only for synthetic ABBA/BAAB and A/A timings.
 //! after activation, --expect-selected also verifies the production callback.
 //! --fallback-off and --fallback-software-buffers check translated fallback in
-//! separate processes because the backend translation target is fixed once.
+//! separate processes because the backend translation target is fixed once
 #[allow(dead_code)]
 #[path = "../src/d3d12x/shipped.rs"]
 mod shipped;
