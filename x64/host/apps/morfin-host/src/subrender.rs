@@ -1179,20 +1179,20 @@ mod tests {
         P11_IN_FLIGHT.store(0, Ordering::Release);
     }
 
-    // Stands in for a title function whose `call larp_light_at_5120_target`
+    // Stands in for a title function whose `call morfin_light_at_5120_target`
     // was replaced by a `jmp` to the split stub (`SiteHook::Jump`): the stub
     // must make the call itself, with the arguments and stack of the call
     // site, and come back to the instruction after it with the result.
     std::arch::global_asm!(
         "
-        .globl larp_test_site_5120
-    larp_test_site_5120:
+        .globl morfin_test_site_5120
+    morfin_test_site_5120:
         push rbx
         sub rsp, 0x20
         mov rbx, rsp
-        jmp larp_light_at_5120
-        .globl larp_test_resume_5120
-    larp_test_resume_5120:
+        jmp morfin_light_at_5120
+        .globl morfin_test_resume_5120
+    morfin_test_resume_5120:
         cmp rbx, rsp
         jne 2f
         add rsp, 0x20
@@ -1204,8 +1204,8 @@ mod tests {
     );
 
     unsafe extern "C" {
-        fn larp_test_site_5120(a: u64, b: u64) -> u64;
-        fn larp_test_resume_5120();
+        fn morfin_test_site_5120(a: u64, b: u64) -> u64;
+        fn morfin_test_resume_5120();
     }
 
     extern "C" fn fake_5120_callee(a: u64, b: u64) -> u64 {
@@ -1215,18 +1215,18 @@ mod tests {
     #[test]
     fn jumped_split_stub_makes_the_original_call_and_resumes_after_the_site() {
         LIGHT_5120_TARGET.store(fake_5120_callee as *const () as usize, Ordering::Release);
-        LIGHT_5120_RESUME.store(larp_test_resume_5120 as *const () as usize, Ordering::Release);
+        LIGHT_5120_RESUME.store(morfin_test_resume_5120 as *const () as usize, Ordering::Release);
         assert_eq!(TLS_LIGHT_TIER.with(Cell::get), 0);
         for (a, b) in [(1u64, 2u64), (0xDEAD_BEEF, 0x1234_5678_9ABC), (u64::MAX, 7)] {
             // SAFETY: the stub passes through (no split tier on this thread).
-            assert_eq!(unsafe { larp_test_site_5120(a, b) }, a.wrapping_mul(3) ^ b);
+            assert_eq!(unsafe { morfin_test_site_5120(a, b) }, a.wrapping_mul(3) ^ b);
         }
     }
 
     std::arch::global_asm!(
         "
-        .globl larp_test_site_3f
-    larp_test_site_3f:
+        .globl morfin_test_site_3f
+    morfin_test_site_3f:
         push rbx
         push rdi
         push rbp
@@ -1236,9 +1236,9 @@ mod tests {
         mov rbx, r8
         mov rdi, r9
         mov r12, r9
-        jmp larp_light_at_3f
-        .globl larp_test_resume_3f
-    larp_test_resume_3f:
+        jmp morfin_light_at_3f
+        .globl morfin_test_resume_3f
+    morfin_test_resume_3f:
         cmp rbp, rsp
         jne 2f
         cmp rdi, r12
@@ -1255,33 +1255,33 @@ mod tests {
     );
 
     unsafe extern "C" {
-        fn larp_test_site_3f(a: u64, b: u64, fake_rbx: u64, fake_rdi: u64) -> u64;
-        fn larp_test_resume_3f();
+        fn morfin_test_site_3f(a: u64, b: u64, fake_rbx: u64, fake_rdi: u64) -> u64;
+        fn morfin_test_resume_3f();
     }
 
     #[test]
     fn light_3f_stub_passthrough_preserves_stack_and_rdi() {
         LIGHT_MARKER_TARGET.store(fake_5120_callee as *const () as usize, Ordering::Release);
-        LIGHT_3F_RESUME.store(larp_test_resume_3f as *const () as usize, Ordering::Release);
+        LIGHT_3F_RESUME.store(morfin_test_resume_3f as *const () as usize, Ordering::Release);
         assert_eq!(TLS_LIGHT_ROLE.with(Cell::get), 0);
         for (a, b, rbx_v, rdi_v) in [
             (7u64, 11u64, 0x1000_0100, 0xCAFE_BABE_0000_0001),
             (0xDEAD_BEEF, 42, 0x2000_0000, 0x0),
         ] {
-            // SAFETY: `TLS_LIGHT_ROLE == 0`, so `larp_light_at_3f` takes the passthrough path.
-            assert_eq!(unsafe { larp_test_site_3f(a, b, rbx_v, rdi_v) }, a.wrapping_mul(3) ^ b);
+            // SAFETY: `TLS_LIGHT_ROLE == 0`, so `morfin_light_at_3f` takes the passthrough path.
+            assert_eq!(unsafe { morfin_test_site_3f(a, b, rbx_v, rdi_v) }, a.wrapping_mul(3) ^ b);
         }
     }
 
     std::arch::global_asm!(
         "
-        .globl larp_test_site_vp
-    larp_test_site_vp:
+        .globl morfin_test_site_vp
+    morfin_test_site_vp:
         push rbx
         sub rsp, 0xa0
         mov rbx, rdx
         mov [rsp + 0x98], rcx
-        call larp_light_vp
+        call morfin_light_vp
         mov rdx, [rsp + 0x98]
         mov [rbx], rdx
         add rsp, 0xa0
@@ -1291,7 +1291,7 @@ mod tests {
     );
 
     unsafe extern "C" {
-        fn larp_test_site_vp(original: usize, saved: *mut usize) -> usize;
+        fn morfin_test_site_vp(original: usize, saved: *mut usize) -> usize;
     }
 
     #[test]
@@ -1303,13 +1303,13 @@ mod tests {
         let mut saved = 0;
         // SAFETY: the stub's caller has the checked stack layout and the
         // source covers a full viewport. Role zero must pass through.
-        assert_eq!(unsafe { larp_test_site_vp(source, &mut saved) }, source);
+        assert_eq!(unsafe { morfin_test_site_vp(source, &mut saved) }, source);
         assert_eq!(saved, source);
         let mut copies = [0usize; 4];
         for role in 1..=4u8 {
             TLS_LIGHT_ROLE.with(|r| r.set(role));
             // SAFETY: this test alone invokes the stub with split roles.
-            let vp = unsafe { larp_test_site_vp(source, &mut saved) };
+            let vp = unsafe { morfin_test_site_vp(source, &mut saved) };
             TLS_LIGHT_ROLE.with(|r| r.set(0));
             assert_eq!(vp, saved);
             assert_ne!(vp, source);
@@ -1429,26 +1429,26 @@ mod tests {
 }
 
 unsafe extern "C" {
-    fn larp_shadow_view_r12();
-    fn larp_shadow_view_r15();
-    fn larp_track_load_first();
-    fn larp_track_store_first();
-    fn larp_track_clear_second();
-    fn larp_track_load_second();
-    fn larp_track_store_second();
-    fn larp_track_clear_first();
+    fn morfin_shadow_view_r12();
+    fn morfin_shadow_view_r15();
+    fn morfin_track_load_first();
+    fn morfin_track_store_first();
+    fn morfin_track_clear_second();
+    fn morfin_track_load_second();
+    fn morfin_track_store_second();
+    fn morfin_track_clear_first();
 }
 
 // One routine for each of the six instructions (`track_slots`), called in
 // its place: the instruction itself for a slot below five, else the same
-// on the cell `track_cell` gives. `larp_track_cell` takes the record,
+// on the cell `track_cell` gives. `morfin_track_cell` takes the record,
 // the slot and the kind on the stack, returns the cell in rax and keeps
 // every other register and the flags; the two that clear keep the flags
 // themselves, the others stand before a `test` or a `cmp`.
 std::arch::global_asm!(
     "
-    .globl larp_track_cell
-larp_track_cell:
+    .globl morfin_track_cell
+morfin_track_cell:
     pushfq
     push rbp
     mov rbp, rsp
@@ -1487,8 +1487,8 @@ larp_track_cell:
     popfq
     ret
 
-    .globl larp_shadow_view
-larp_shadow_view:
+    .globl morfin_shadow_view
+morfin_shadow_view:
     pushfq
     push rbp
     mov rbp, rsp
@@ -1527,8 +1527,8 @@ larp_shadow_view:
     popfq
     ret
 
-    .globl larp_shadow_view_r12
-larp_shadow_view_r12:
+    .globl morfin_shadow_view_r12
+morfin_shadow_view_r12:
     pushfq
     cmp eax, 80
     jae 1f
@@ -1539,14 +1539,14 @@ larp_shadow_view_r12:
 1:  push rdx
     push rax
     push rcx
-    call larp_shadow_view
+    call morfin_shadow_view
     lea rsp, [rsp + 24]
     mov r12, rax
     popfq
     ret
 
-    .globl larp_shadow_view_r15
-larp_shadow_view_r15:
+    .globl morfin_shadow_view_r15
+morfin_shadow_view_r15:
     pushfq
     cmp eax, 80
     jae 1f
@@ -1557,14 +1557,14 @@ larp_shadow_view_r15:
 1:  push rdx
     push rax
     push rcx
-    call larp_shadow_view
+    call morfin_shadow_view
     lea rsp, [rsp + 24]
     mov r15, rax
     popfq
     ret
 
-    .globl larp_track_load_first
-larp_track_load_first:
+    .globl morfin_track_load_first
+morfin_track_load_first:
     cmp edi, 5
     jae 1f
     mov r12, [r13 + rdi*8]
@@ -1573,14 +1573,14 @@ larp_track_load_first:
     push r13
     push rdi
     push 0
-    call larp_track_cell
+    call morfin_track_cell
     lea rsp, [rsp + 24]
     mov r12, [rax]
     pop rax
     ret
 
-    .globl larp_track_store_first
-larp_track_store_first:
+    .globl morfin_track_store_first
+morfin_track_store_first:
     cmp edi, 5
     jae 1f
     mov [r13 + rdi*8], r12
@@ -1589,14 +1589,14 @@ larp_track_store_first:
     push r13
     push rdi
     push 0
-    call larp_track_cell
+    call morfin_track_cell
     lea rsp, [rsp + 24]
     mov [rax], r12
     pop rax
     ret
 
-    .globl larp_track_clear_second
-larp_track_clear_second:
+    .globl morfin_track_clear_second
+morfin_track_clear_second:
     pushfq
     cmp edi, 5
     jae 1f
@@ -1607,15 +1607,15 @@ larp_track_clear_second:
     push r13
     push rdi
     push 1
-    call larp_track_cell
+    call morfin_track_cell
     lea rsp, [rsp + 24]
     mov qword ptr [rax], 0
     pop rax
     popfq
     ret
 
-    .globl larp_track_load_second
-larp_track_load_second:
+    .globl morfin_track_load_second
+morfin_track_load_second:
     cmp r12d, 5
     jae 1f
     mov rbx, [r14 + r12*8 + 0x28]
@@ -1624,14 +1624,14 @@ larp_track_load_second:
     push r14
     push r12
     push 1
-    call larp_track_cell
+    call morfin_track_cell
     lea rsp, [rsp + 24]
     mov rbx, [rax]
     pop rax
     ret
 
-    .globl larp_track_store_second
-larp_track_store_second:
+    .globl morfin_track_store_second
+morfin_track_store_second:
     cmp r12d, 5
     jae 1f
     mov [r14 + r12*8 + 0x28], rbx
@@ -1640,14 +1640,14 @@ larp_track_store_second:
     push r14
     push r12
     push 1
-    call larp_track_cell
+    call morfin_track_cell
     lea rsp, [rsp + 24]
     mov [rax], rbx
     pop rax
     ret
 
-    .globl larp_track_clear_first
-larp_track_clear_first:
+    .globl morfin_track_clear_first
+morfin_track_clear_first:
     pushfq
     cmp r12d, 5
     jae 1f
@@ -1658,7 +1658,7 @@ larp_track_clear_first:
     push r14
     push r12
     push 0
-    call larp_track_cell
+    call morfin_track_cell
     lea rsp, [rsp + 24]
     mov qword ptr [rax], 0
     pop rax
@@ -3488,7 +3488,7 @@ static P11_B_CALLS: AtomicU64 = AtomicU64::new(0);
 
 /// Entry point of the injected Part A2 `RagePhase` (4-way lighting): invokes
 /// `0x15b4ab0` directly so Prolog runs on Part A2's worker thread and
-/// `larp_light_at_3f` redirects to `0x15b5120` (after depth copy + `UnlockRT`).
+/// `morfin_light_at_3f` redirects to `0x15b5120` (after depth copy + `UnlockRT`).
 #[inline(never)]
 extern "system" fn lighting_part_a2_entry(this_ptr: usize, arg_u32: u32) -> u64 {
     PART_A2_CALLS.fetch_add(1, Ordering::Relaxed);
@@ -3499,7 +3499,7 @@ extern "system" fn lighting_part_a2_entry(this_ptr: usize, arg_u32: u32) -> u64 
 }
 
 /// Entry point of the injected Part B `RagePhase`: invokes `0x15b4ab0` directly
-/// so Prolog runs on Part B's worker thread and `larp_light_at_3f` redirects to
+/// so Prolog runs on Part B's worker thread and `morfin_light_at_3f` redirects to
 /// `0x15b5c3c` (`Marker 0x49`). Distinct static counter prevents `/OPT:ICF`
 /// folding with `lighting_part_c_entry`.
 #[inline(never)]
@@ -3512,7 +3512,7 @@ extern "system" fn lighting_part_b_entry(this_ptr: usize, arg_u32: u32) -> u64 {
 }
 
 /// Entry point of the injected Part C `RagePhase`: invokes `0x15b4ab0` directly
-/// so Prolog runs on Part C's worker thread and `larp_light_at_3f` redirects to
+/// so Prolog runs on Part C's worker thread and `morfin_light_at_3f` redirects to
 /// `0x15b63ab` (`LockRT(1)` + `Marker 0x4e..0x53`).
 #[inline(never)]
 extern "system" fn lighting_part_c_entry(this_ptr: usize, arg_u32: u32) -> u64 {
@@ -3524,7 +3524,7 @@ extern "system" fn lighting_part_c_entry(this_ptr: usize, arg_u32: u32) -> u64 {
 }
 
 /// Entry point of the injected `phase=11` Part B `RagePhase`: invokes `0x1258ae0`
-/// directly so Prolog runs on Part B's worker thread and `larp_p11_at_58`
+/// directly so Prolog runs on Part B's worker thread and `morfin_p11_at_58`
 /// redirects to `0x12590b2` (`Marker 0x6d..0x6f` + Epilog).
 #[inline(never)]
 extern "system" fn p11_part_b_entry(this_ptr: usize, arg_u32: u32) -> u64 {
@@ -3856,7 +3856,7 @@ unsafe fn clear_p11_rt_active_flag(gctx: usize) {
     }
 }
 
-/// Called by `larp_light_at_3f` (`0x15b4b71`). For Part A2 (`role == 4`),
+/// Called by `morfin_light_at_3f` (`0x15b4b71`). For Part A2 (`role == 4`),
 /// Part B (`role == 2`), or Part C (`role == 3`), binds the pure per-thread
 /// `gctx` deferred lighting globals (zero draws), writes the exact `rdi`
 /// value the target block expects to `out_rdi`, and returns the target jump address.
@@ -3916,7 +3916,7 @@ extern "C" fn on_light_at_3f(this_ptr: usize, out_rdi: *mut usize) -> usize {
     }
 }
 
-/// Called by `larp_light_at_5120` (`0x15b5120: call 0x50ccb70`, right after
+/// Called by `morfin_light_at_5120` (`0x15b5120: call 0x50ccb70`, right after
 /// depth copy + `UnlockRT(0x4fa7ab0)`, at exact RT-depth=0, crossing=0).
 /// In 4-way split mode, Part A1 (`role == 1`) jumps directly to Epilog.
 extern "C" fn on_light_at_5120() -> usize {
@@ -3929,7 +3929,7 @@ extern "C" fn on_light_at_5120() -> usize {
     0
 }
 
-/// Called by `larp_light_at_49` (`0x15b5c66`). For Part A (`role == 1` in 2/3-way)
+/// Called by `morfin_light_at_49` (`0x15b5c66`). For Part A (`role == 1` in 2/3-way)
 /// or Part A2 (`role == 4` in 4-way), signals `PART_A_DONE` and returns Epilog.
 extern "C" fn on_light_at_49() -> usize {
     let role = TLS_LIGHT_ROLE.with(Cell::get);
@@ -3940,7 +3940,7 @@ extern "C" fn on_light_at_49() -> usize {
     LPT_BASE.load(Ordering::Relaxed) + 0x015B_6D84
 }
 
-/// Called by `larp_p11_at_58` (`0x1258b62: call 0x369a50`, Marker `0x58`).
+/// Called by `morfin_p11_at_58` (`0x1258b62: call 0x369a50`, Marker `0x58`).
 /// For P11 Part B (`role == 2`), binds the per-worker viewport (`0x5003ee0`)
 /// and depth/color global (`0x50cc3c0(0)`), then jumps to `0x12590b2` (`0x6d`).
 extern "C" fn on_p11_at_58(this_ptr: usize) -> usize {
@@ -4013,7 +4013,7 @@ unsafe fn p11_track_scene_uav(gctx: usize, view: usize, limit: u16, track: Track
     }
 }
 
-/// Called by `larp_p11_at_6d` (`0x12590ba: call 0x369a50`, Marker `0x6d`).
+/// Called by `morfin_p11_at_6d` (`0x12590ba: call 0x369a50`, Marker `0x6d`).
 /// Mirror EndRenderTargets for A, then resume at the 0x200f610 call
 /// before the epilog. It flushes the worker batch and clears the viewport
 /// and TLS state (0x12b8, 0x972) even when B runs on another worker.
@@ -4030,7 +4030,7 @@ extern "C" fn on_p11_at_6d() -> usize {
     0
 }
 
-/// Called by `larp_light_at_63b4` (`0x15b63b4: call 0x52d22e0`, right before
+/// Called by `morfin_light_at_63b4` (`0x15b63b4: call 0x52d22e0`, right before
 /// `LockRT(1)` + `Marker 0x4e..0x53`, at exact RT-depth=0).
 /// - In 3/4-way split mode, Part B (`role == 2`) signals `PART_B_DONE` and jumps
 ///   directly to Epilog (`0x15b6d84`).
@@ -4182,13 +4182,13 @@ extern "system" fn light_at_4e(ctx: usize, marker_id: u32) -> u64 {
 }
 
 unsafe extern "C" {
-    fn larp_light_vp();
-    fn larp_light_at_3f();
-    fn larp_light_at_5120();
-    fn larp_light_at_49();
-    fn larp_light_at_63b4();
-    fn larp_p11_at_58();
-    fn larp_p11_at_6d();
+    fn morfin_light_vp();
+    fn morfin_light_at_3f();
+    fn morfin_light_at_5120();
+    fn morfin_light_at_49();
+    fn morfin_light_at_63b4();
+    fn morfin_p11_at_58();
+    fn morfin_p11_at_6d();
 }
 
 // The viewport stub replaces a call. Its return address shifts the saved
@@ -4196,8 +4196,8 @@ unsafe extern "C" {
 // and to later reloads. Tail-jump so the original setter returns to the title.
 std::arch::global_asm!(
     "
-    .globl larp_light_vp
-larp_light_vp:
+    .globl morfin_light_vp
+morfin_light_vp:
     push rcx
     sub rsp, 0x20
     call {on_vp}
@@ -4229,8 +4229,8 @@ larp_light_vp:
 // and `sub rsp, 0x60` reserves the 32-byte shadow space plus xmm0..xmm3.
 std::arch::global_asm!(
     "
-    .globl larp_light_at_3f
-larp_light_at_3f:
+    .globl morfin_light_at_3f
+morfin_light_at_3f:
     push rcx
     push rdx
     push r8
@@ -4262,8 +4262,8 @@ larp_light_at_3f:
     mov rdi, r10
     jmp rax
 
-    .globl larp_light_at_5120
-larp_light_at_5120:
+    .globl morfin_light_at_5120
+morfin_light_at_5120:
     push rcx
     push rdx
     push r8
@@ -4290,8 +4290,8 @@ larp_light_at_5120:
 1:
     jmp rax
 
-    .globl larp_light_at_49
-larp_light_at_49:
+    .globl morfin_light_at_49
+morfin_light_at_49:
     push rcx
     push rdx
     push r8
@@ -4318,8 +4318,8 @@ larp_light_at_49:
 1:
     jmp rax
 
-    .globl larp_light_at_63b4
-larp_light_at_63b4:
+    .globl morfin_light_at_63b4
+morfin_light_at_63b4:
     push rcx
     push rdx
     push r8
@@ -4346,8 +4346,8 @@ larp_light_at_63b4:
 1:
     jmp rax
 
-    .globl larp_p11_at_58
-larp_p11_at_58:
+    .globl morfin_p11_at_58
+morfin_p11_at_58:
     push rcx
     push rdx
     push r8
@@ -4375,8 +4375,8 @@ larp_p11_at_58:
 1:
     jmp rax
 
-    .globl larp_p11_at_6d
-larp_p11_at_6d:
+    .globl morfin_p11_at_6d
+morfin_p11_at_6d:
     push rcx
     push rdx
     push r8
@@ -4839,11 +4839,11 @@ fn install_lpt_scheduler(blake3_hex: &str, s: &Subrender, base: usize, threads: 
                     install_sites(
                         base,
                         &[
-                            (SITE_LIGHT_VP, call(larp_light_vp as *const () as usize)),
-                            (SITE_LIGHT_3F, jump(larp_light_at_3f as *const () as usize)),
+                            (SITE_LIGHT_VP, call(morfin_light_vp as *const () as usize)),
+                            (SITE_LIGHT_3F, jump(morfin_light_at_3f as *const () as usize)),
                             (SITE_MIRROR_WEIGHTS, call(light_mirror_weights as *const () as usize)),
                             (SITE_LIGHT_47, call(light_at_47 as *const () as usize)),
-                            (SITE_LIGHT_49, jump(larp_light_at_49 as *const () as usize)),
+                            (SITE_LIGHT_49, jump(morfin_light_at_49 as *const () as usize)),
                             (SITE_LIGHT_49B, call(light_at_49b as *const () as usize)),
                             (SITE_LIGHT_4E, call(light_at_4e as *const () as usize)),
                         ],
@@ -4860,7 +4860,7 @@ fn install_lpt_scheduler(blake3_hex: &str, s: &Subrender, base: usize, threads: 
                                 base,
                                 &[
                                     (SITE_LIGHT_48, call(light_at_48 as *const () as usize)),
-                                    (SITE_LIGHT_63B4, jump(larp_light_at_63b4 as *const () as usize)),
+                                    (SITE_LIGHT_63B4, jump(morfin_light_at_63b4 as *const () as usize)),
                                 ],
                             )
                         });
@@ -4874,7 +4874,7 @@ fn install_lpt_scheduler(blake3_hex: &str, s: &Subrender, base: usize, threads: 
                     }
                     if three_way_ok && lighting_split_4way_enabled() {
                         let four_way = verify_byte_checks(base, &LIGHT_4WAY_TARGET_CHECKS).and_then(|()| {
-                            install_sites(base, &[(SITE_LIGHT_5120, jump(larp_light_at_5120 as *const () as usize))])
+                            install_sites(base, &[(SITE_LIGHT_5120, jump(morfin_light_at_5120 as *const () as usize))])
                         });
                         match four_way {
                             Ok(()) => {
@@ -4899,8 +4899,8 @@ fn install_lpt_scheduler(blake3_hex: &str, s: &Subrender, base: usize, threads: 
                 install_sites(
                     base,
                     &[
-                        (SITE_P11_58, jump(larp_p11_at_58 as *const () as usize)),
-                        (SITE_P11_6D, jump(larp_p11_at_6d as *const () as usize)),
+                        (SITE_P11_58, jump(morfin_p11_at_58 as *const () as usize)),
+                        (SITE_P11_6D, jump(morfin_p11_at_6d as *const () as usize)),
                     ],
                 )
             });
@@ -5362,12 +5362,12 @@ fn place(s: &'static Subrender, base: usize, tls: u32, threads: usize) -> Result
         patch("a rank bound", bound.rva, bound.old, &with_last(bound, &[(BUILT + s.added.len() - 1) as u8]))?;
     }
     let routines: [unsafe extern "C" fn(); 6] = [
-        larp_track_load_first,
-        larp_track_store_first,
-        larp_track_clear_second,
-        larp_track_load_second,
-        larp_track_store_second,
-        larp_track_clear_first,
+        morfin_track_load_first,
+        morfin_track_store_first,
+        morfin_track_clear_second,
+        morfin_track_load_second,
+        morfin_track_store_second,
+        morfin_track_clear_first,
     ];
     for (site, routine) in s.track_slots.iter().zip(routines) {
         // `jmp [rip]` and the routine's address: the title's call of the
@@ -5377,7 +5377,7 @@ fn place(s: &'static Subrender, base: usize, tls: u32, threads: usize) -> Result
         unsafe { morfin_host_loader::call_stub(base + site.rva, site.old, &stub) }
             .map_err(|e| format!("a state record's slot at title+{:#x} not patched: {e}", site.rva))?;
     }
-    let views: [unsafe extern "C" fn(); 2] = [larp_shadow_view_r12, larp_shadow_view_r15];
+    let views: [unsafe extern "C" fn(); 2] = [morfin_shadow_view_r12, morfin_shadow_view_r15];
     for (site, routine) in s.shadow_views.iter().zip(views) {
         let mut stub = vec![0xFF, 0x25, 0, 0, 0, 0];
         stub.extend((routine as usize as u64).to_le_bytes());

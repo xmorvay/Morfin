@@ -155,7 +155,7 @@ fn prepare(caller: Caller) {
         let Some((texture, bytes)) = crate::texheap::relocate(host, old) else {
             COMPACTED[3].fetch_add(1, Relaxed);
             // SAFETY: synchronous result of this thread's relocation.
-            return Err(match unsafe { larp_d3d12ma_last_refusal() } {
+            return Err(match unsafe { morfin_d3d12ma_last_refusal() } {
                 1 => Refusal::NoFit,
                 2 => Refusal::Rejected,
                 _ => Refusal::Driver,
@@ -658,7 +658,7 @@ mod refusal_tests {
             let mut moved = Vec::new();
             for scan in 0..4 {
                 // SAFETY: the allocator's page selector takes only scalar values.
-                let page = unsafe { larp_d3d12ma_sparse_page(scan, ids.len() as u64, COMPACT_HEAPS as u64) } as usize;
+                let page = unsafe { morfin_d3d12ma_sparse_page(scan, ids.len() as u64, COMPACT_HEAPS as u64) } as usize;
                 let start = page * COMPACT_HEAPS;
                 let end = (start + COMPACT_HEAPS).min(ids.len());
                 let mut sparse = snapshot(&ids[start..end]);

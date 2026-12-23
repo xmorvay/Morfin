@@ -171,17 +171,17 @@ fn add_decoder_dispatch(common: &mut Vec<PathBuf>, avx2: &mut Vec<PathBuf>) {
     std::fs::write(
         &dispatch,
         r#"
-#define clt_mdct_backward_c larp_mdct_base
+#define clt_mdct_backward_c morfin_mdct_base
 #include "celt/mdct.c"
 #undef clt_mdct_backward_c
 #define ARGS const mdct_lookup *l, kiss_fft_scalar *in, kiss_fft_scalar *out, \
              const opus_val16 *window, int overlap, int shift, int stride, int arch
-void larp_mdct_avx2(ARGS);
+void morfin_mdct_avx2(ARGS);
 void clt_mdct_backward_c(ARGS) {
     if (arch == 4)
-        larp_mdct_avx2(l, in, out, window, overlap, shift, stride, arch);
+        morfin_mdct_avx2(l, in, out, window, overlap, shift, stride, arch);
     else
-        larp_mdct_base(l, in, out, window, overlap, shift, stride, arch);
+        morfin_mdct_base(l, in, out, window, overlap, shift, stride, arch);
 }
 "#,
     )
@@ -193,11 +193,11 @@ void clt_mdct_backward_c(ARGS) {
     std::fs::write(
         &transform,
         r#"
-#define clt_mdct_backward_c larp_mdct_avx2
-#define clt_mdct_forward_c larp_mdct_forward_avx2
-#define opus_fft_impl larp_fft_impl_avx2
-#define opus_fft_c larp_fft_avx2
-#define opus_ifft_c larp_ifft_avx2
+#define clt_mdct_backward_c morfin_mdct_avx2
+#define clt_mdct_forward_c morfin_mdct_forward_avx2
+#define opus_fft_impl morfin_fft_impl_avx2
+#define opus_fft_c morfin_fft_avx2
+#define opus_ifft_c morfin_ifft_avx2
 #include "celt/kiss_fft.c"
 #include "celt/mdct.c"
 "#,
@@ -211,11 +211,11 @@ void clt_mdct_backward_c(ARGS) {
     std::fs::write(
         &probe,
         r#"
-#define opus_select_arch larp_cpu_arch
+#define opus_select_arch morfin_cpu_arch
 #include "celt/x86/x86cpu.c"
 #undef opus_select_arch
 int opus_select_arch(void) {
-    int arch = larp_cpu_arch();
+    int arch = morfin_cpu_arch();
     if (arch == 4) {
         int regs[4];
         __cpuid(regs, 1);
@@ -248,7 +248,7 @@ fn add_audio_dispatch(root: &Path, common: &mut [PathBuf], avx2: &mut Vec<PathBu
         let body = start + src[start..].find("\n{").unwrap() + 2;
         // Top-level closing braces are at column zero in the reference sources.
         let end = body + src[body..].find("\n}").unwrap() + 2;
-        let symbol = format!("larp_avx2_{name}");
+        let symbol = format!("morfin_avx2_{name}");
         let declaration = src[start..body - 2].replacen(name, &symbol, 1);
         let dispatch = format!(
             "{}\n    extern int morfin_host_opus_use_avx2(void);\n    extern {declaration};\n\
@@ -274,7 +274,7 @@ fn add_audio_dispatch(root: &Path, common: &mut [PathBuf], avx2: &mut Vec<PathBu
                 assert!(src[..start].contains(scalar));
                 let fir = src[..start].replace(scalar, FIR_LOOP);
                 let wideband = include_str!("src/silk_fir_avx2.h");
-                format!("#define silk_resampler_private_up2_HQ larp_avx2_silk_resampler_private_up2_HQ\n{wideband}\n{fir}")
+                format!("#define silk_resampler_private_up2_HQ morfin_avx2_silk_resampler_private_up2_HQ\n{wideband}\n{fir}")
             }
             _ => src[..start].to_owned(),
         };
@@ -298,7 +298,7 @@ const FIR_LOOP: &str = r#"
     // 16 -> 48 kHz and 8 -> 24 kHz, in whole groups of eight input samples.
     if (index_increment_Q16 == 43691 && max_index_Q16 <= (320 << 16)
         && (max_index_Q16 & ((16 << 16) - 1)) == 0)
-        return larp_fir_3x(out, buf, max_index_Q16 >> 16);
+        return morfin_fir_3x(out, buf, max_index_Q16 >> 16);
 
     for (index_Q16 = 0; index_Q16 + 7 * index_increment_Q16 < max_index_Q16;
          index_Q16 += 8 * index_increment_Q16) {

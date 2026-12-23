@@ -44,13 +44,13 @@
 std::arch::global_asm!(
     ".section .text,\"xr\"",
     ".p2align 4",
-    ".globl larp_read_in_place",
-    ".def larp_read_in_place; .scl 2; .type 32; .endef",
-    ".seh_proc larp_read_in_place",
-    "larp_read_in_place:",
+    ".globl morfin_read_in_place",
+    ".def morfin_read_in_place; .scl 2; .type 32; .endef",
+    ".seh_proc morfin_read_in_place",
+    "morfin_read_in_place:",
     ".seh_endprologue",
-    ".globl larp_read_in_place_at",
-    "larp_read_in_place_at:",
+    ".globl morfin_read_in_place_at",
+    "morfin_read_in_place_at:",
     // Only volatile Windows x64 registers. No AVX state on this path.
     "cmp r8, 64",
     "jb 8f",
@@ -121,23 +121,23 @@ std::arch::global_asm!(
     "mov [rcx + r9], r10b",
     "mov [rcx + r8 - 1], r11b",
     "7:",
-    ".globl larp_read_in_place_end",
-    "larp_read_in_place_end:",
+    ".globl morfin_read_in_place_end",
+    "morfin_read_in_place_end:",
     "xor eax, eax",
     "ret",
-    ".globl larp_read_in_place_fault",
-    "larp_read_in_place_fault:",
+    ".globl morfin_read_in_place_fault",
+    "morfin_read_in_place_fault:",
     "mov eax, 1",
     "ret",
     ".seh_endproc",
     ".p2align 4",
-    ".globl larp_read_in_place_avx2",
-    ".def larp_read_in_place_avx2; .scl 2; .type 32; .endef",
-    ".seh_proc larp_read_in_place_avx2",
-    "larp_read_in_place_avx2:",
+    ".globl morfin_read_in_place_avx2",
+    ".def morfin_read_in_place_avx2; .scl 2; .type 32; .endef",
+    ".seh_proc morfin_read_in_place_avx2",
+    "morfin_read_in_place_avx2:",
     ".seh_endprologue",
-    ".globl larp_read_in_place_avx2_at",
-    "larp_read_in_place_avx2_at:",
+    ".globl morfin_read_in_place_avx2_at",
+    "morfin_read_in_place_avx2_at:",
     // Keep the Windows x64 arguments in volatile registers, including on
     // the fault exit. Two cache-line pairs per iteration, in store order.
     "cmp r8, 256",
@@ -209,12 +209,12 @@ std::arch::global_asm!(
     "vmovdqu [rcx + r8 - 32], ymm0",
     "6:",
     "vzeroupper",
-    ".globl larp_read_in_place_avx2_end",
-    "larp_read_in_place_avx2_end:",
+    ".globl morfin_read_in_place_avx2_end",
+    "morfin_read_in_place_avx2_end:",
     "xor eax, eax",
     "ret",
-    ".globl larp_read_in_place_avx2_fault",
-    "larp_read_in_place_avx2_fault:",
+    ".globl morfin_read_in_place_avx2_fault",
+    "morfin_read_in_place_avx2_fault:",
     "vzeroupper",
     "mov eax, 1",
     "ret",
@@ -225,15 +225,15 @@ std::arch::global_asm!(
 unsafe extern "C" {
     /// Copies `len` bytes from `src` to `dst`; 0 if done, 1 if a page
     /// faulted (part of `dst` may be written).
-    fn larp_read_in_place(dst: *mut u8, src: *const u8, len: usize) -> u32;
-    fn larp_read_in_place_avx2(dst: *mut u8, src: *const u8, len: usize) -> u32;
+    fn morfin_read_in_place(dst: *mut u8, src: *const u8, len: usize) -> u32;
+    fn morfin_read_in_place_avx2(dst: *mut u8, src: *const u8, len: usize) -> u32;
     /// The copy instruction range `[at, end)`, and where a fault in it goes on.
-    static larp_read_in_place_at: u8;
-    static larp_read_in_place_end: u8;
-    static larp_read_in_place_fault: u8;
-    static larp_read_in_place_avx2_at: u8;
-    static larp_read_in_place_avx2_end: u8;
-    static larp_read_in_place_avx2_fault: u8;
+    static morfin_read_in_place_at: u8;
+    static morfin_read_in_place_end: u8;
+    static morfin_read_in_place_fault: u8;
+    static morfin_read_in_place_avx2_at: u8;
+    static morfin_read_in_place_avx2_end: u8;
+    static morfin_read_in_place_avx2_fault: u8;
 }
 
 #[cfg(target_arch = "x86_64")]
@@ -256,9 +256,9 @@ unsafe fn read_in_place(dst: *mut u8, src: *const u8, len: usize) -> u32 {
     // SAFETY: caller guarantees a writable destination and an installed VEH.
     // A valid copy cannot span usize::MAX bytes.
     if len >= cutoff {
-        unsafe { larp_read_in_place_avx2(dst, src, len) }
+        unsafe { morfin_read_in_place_avx2(dst, src, len) }
     } else {
-        unsafe { larp_read_in_place(dst, src, len) }
+        unsafe { morfin_read_in_place(dst, src, len) }
     }
 }
 
@@ -279,16 +279,16 @@ fn install() {
             }
             let context = &mut *(*info).ContextRecord;
             let rip = context.Rip as usize;
-            let at = std::ptr::addr_of!(larp_read_in_place_at) as usize;
-            let end = std::ptr::addr_of!(larp_read_in_place_end) as usize;
-            let avx2_at = std::ptr::addr_of!(larp_read_in_place_avx2_at) as usize;
-            let avx2_end = std::ptr::addr_of!(larp_read_in_place_avx2_end) as usize;
+            let at = std::ptr::addr_of!(morfin_read_in_place_at) as usize;
+            let end = std::ptr::addr_of!(morfin_read_in_place_end) as usize;
+            let avx2_at = std::ptr::addr_of!(morfin_read_in_place_avx2_at) as usize;
+            let avx2_end = std::ptr::addr_of!(morfin_read_in_place_avx2_end) as usize;
             if rip >= at && rip < end {
-                context.Rip = std::ptr::addr_of!(larp_read_in_place_fault) as u64;
+                context.Rip = std::ptr::addr_of!(morfin_read_in_place_fault) as u64;
                 return EXCEPTION_CONTINUE_EXECUTION;
             }
             if rip >= avx2_at && rip < avx2_end {
-                context.Rip = std::ptr::addr_of!(larp_read_in_place_avx2_fault) as u64;
+                context.Rip = std::ptr::addr_of!(morfin_read_in_place_avx2_fault) as u64;
                 return EXCEPTION_CONTINUE_EXECUTION;
             }
             EXCEPTION_CONTINUE_SEARCH
@@ -596,7 +596,7 @@ mod tests {
             dst.fill(0xcc);
             // SAFETY: installed VEH, AVX2, at least 64 bytes and both
             // independent buffers have room for the complete range.
-            let result = unsafe { larp_read_in_place_avx2(dst[to..].as_mut_ptr(), src[from..].as_ptr(), len) };
+            let result = unsafe { morfin_read_in_place_avx2(dst[to..].as_mut_ptr(), src[from..].as_ptr(), len) };
             assert_eq!(result, 0);
             assert_eq!(&dst[to..to + len], &src[from..from + len]);
             assert!(dst[..to].iter().chain(&dst[to + len..]).all(|&b| b == 0xcc));
@@ -627,7 +627,7 @@ mod tests {
                         // Cover the long SSE2 fallback even on AVX2 hosts.
                         dst[..span].fill(0xcc);
                         // SAFETY: same disjoint buffers and installed handler as above.
-                        assert_eq!(unsafe { larp_read_in_place(dst[to..].as_mut_ptr(), src[from..].as_ptr(), len) }, 0);
+                        assert_eq!(unsafe { morfin_read_in_place(dst[to..].as_mut_ptr(), src[from..].as_ptr(), len) }, 0);
                         assert_eq!(&dst[..span], &expected[..span], "SSE2 {len} {from} {to}");
                     }
                 }

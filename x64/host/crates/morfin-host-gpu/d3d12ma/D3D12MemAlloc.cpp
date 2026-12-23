@@ -4844,8 +4844,8 @@ void BlockMetadata_TLSF::GetAllocationInfo(AllocHandle allocHandle, VIRTUAL_ALLO
 }
 
 // larp: the worst case of `CreateAllocationRequest` below searches only the lists that can hold
-// the allocation (`larp_d3d12ma_create`, MORFIN_TEXHEAP_FAST_SEARCH); false: every list, as released.
-std::atomic<bool> g_LarpTlsfNarrowSearch{true};
+// the allocation (`morfin_d3d12ma_create`, MORFIN_TEXHEAP_FAST_SEARCH); false: every list, as released.
+std::atomic<bool> g_MorfinTlsfNarrowSearch{true};
 
 bool BlockMetadata_TLSF::CreateAllocationRequest(
     UINT64 allocSize,
@@ -4996,7 +4996,7 @@ bool BlockMetadata_TLSF::CreateAllocationRequest(
     // with the same result. In a pool of many heaps with fragmented free space every heap that could
     // not take a texture walked every free block it has, 15 ms a frame in a trace.
     UINT32 searchEnd = m_ListsCount;
-    if (g_LarpTlsfNarrowSearch.load(std::memory_order_relaxed))
+    if (g_MorfinTlsfNarrowSearch.load(std::memory_order_relaxed))
     {
         const UINT32 lowest = GetListIndex(allocSize);
         if (nextListIndex + 1 < lowest)

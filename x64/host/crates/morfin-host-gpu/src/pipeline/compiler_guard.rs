@@ -161,21 +161,21 @@ mod native {
     }
 
     unsafe extern "C" {
-        fn larp_guard_compute(
+        fn morfin_guard_compute(
             device: *mut c_void,
             desc: *const D3D12_COMPUTE_PIPELINE_STATE_DESC,
             iid: *const GUID,
             out: *mut *mut c_void,
             fault: *mut Fault,
         ) -> HRESULT;
-        fn larp_guard_graphics(
+        fn morfin_guard_graphics(
             device: *mut c_void,
             desc: *const D3D12_GRAPHICS_PIPELINE_STATE_DESC,
             iid: *const GUID,
             out: *mut *mut c_void,
             fault: *mut Fault,
         ) -> HRESULT;
-        fn larp_guard_stream(
+        fn morfin_guard_stream(
             device: *mut c_void,
             desc: *const D3D12_PIPELINE_STATE_STREAM_DESC,
             iid: *const GUID,
@@ -197,13 +197,13 @@ mod native {
         let hr = unsafe {
             match desc {
                 PipelineDesc::Compute(device, d) => {
-                    larp_guard_compute(device.as_raw(), d, iid, &mut out, &mut fault)
+                    morfin_guard_compute(device.as_raw(), d, iid, &mut out, &mut fault)
                 }
                 PipelineDesc::Graphics(device, d) => {
-                    larp_guard_graphics(device.as_raw(), d, iid, &mut out, &mut fault)
+                    morfin_guard_graphics(device.as_raw(), d, iid, &mut out, &mut fault)
                 }
                 PipelineDesc::Stream(device, d) => {
-                    larp_guard_stream(device.as_raw(), d, iid, &mut out, &mut fault)
+                    morfin_guard_stream(device.as_raw(), d, iid, &mut out, &mut fault)
                 }
             }
         };
@@ -250,7 +250,7 @@ mod native {
         #[test]
         fn compiler_guard_only_accepts_near_null_reads_in_the_compiler_image() {
             unsafe extern "C" {
-                fn larp_compiler_filter(
+                fn morfin_compiler_filter(
                     record: *const EXCEPTION_RECORD,
                     compiler: HMODULE,
                     fault: *mut Fault,
@@ -263,7 +263,7 @@ mod native {
             let accepts = |r: &EXCEPTION_RECORD, module| {
                 let mut fault = Fault::default();
                 // SAFETY: the filter inspects a live synthetic record only.
-                unsafe { larp_compiler_filter(r, module, &mut fault) == 1 }
+                unsafe { morfin_compiler_filter(r, module, &mut fault) == 1 }
             };
             // SAFETY: the record contains only integral fields and pointers.
             let mut r: EXCEPTION_RECORD = unsafe { std::mem::zeroed() };

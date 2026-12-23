@@ -62,7 +62,7 @@ const TITLE: [Words; 27] = [
     [0x0, 0x3, 0x3, 0x1, 0x0, 0x1, 0x1, 0x0, 0x0, 0x41400000],
 ];
 
-// Larp More Better 82a3657, pipeline/samplers.rs. Append the four
+// Morfin More Better 82a3657, pipeline/samplers.rs. Append the four
 // promoted variants after all original slots. Never renumber cached roots.
 const TITLE_ANISO16: [Words; 4] = [
     [0x55, 0x1, 0x1, 0x1, 0x0, 0x10, 0x1, 0x0, 0x0, 0x41400000],

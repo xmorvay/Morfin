@@ -1033,12 +1033,12 @@ mod tests {
             "MORFIN_KEEP_WORLD_LOAD", "MORFIN_QUAD_PREWARM", "MORFIN_QUAD_VARIANT_WAIT", "MORFIN_PIPELINE_BLOBS_MEMORY_MB",
             "MORFIN_PIPELINE_WAIT_MS", "MORFIN_PIPELINE_HOLD_PRIORITY", "MORFIN_WORKER_STACK_MB", "MORFIN_LOG",
             "MORFIN_LOG_FILE", "MORFIN_CARD_TIMES", "MORFIN_WARM_MANIFEST", "MORFIN_HIDE_PIPELINE_BANNER",
-            "MORFIN_GAME_LANGUAGE", "MORFIN_WEATHER_FIX", "MORFIN_RAIN_FIX", "MORFIN_VSYNC", "MORFIN_NO_TEARING", "larp_log", "PATH", "LARPX",
-            "MORFIN_SHADER_REPLACE", "VKD3D_CONFIG", "MORFIN_PRELOADX", "Larp_Pipeline_Blobs",
+            "MORFIN_GAME_LANGUAGE", "MORFIN_WEATHER_FIX", "MORFIN_RAIN_FIX", "MORFIN_VSYNC", "MORFIN_NO_TEARING", "morfin_log", "PATH", "LARPX",
+            "MORFIN_SHADER_REPLACE", "VKD3D_CONFIG", "MORFIN_PRELOADX", "Morfin_Pipeline_Blobs",
         ];
         let env = blob_env(vars.iter().rev().map(|k| (OsString::from(k), OsString::from("v"))));
         let names: Vec<&[u8]> = env.iter().map(|(k, _)| k.as_slice()).collect();
-        assert_eq!(names, [&b"MORFIN_PRELOADX"[..], b"MORFIN_SHADER_REPLACE", b"Larp_Pipeline_Blobs", b"VKD3D_CONFIG"]);
+        assert_eq!(names, [&b"MORFIN_PRELOADX"[..], b"MORFIN_SHADER_REPLACE", b"Morfin_Pipeline_Blobs", b"VKD3D_CONFIG"]);
     }
 
     #[test]
@@ -1052,7 +1052,7 @@ mod tests {
         let absent = base.identity();
         assert_eq!(with("MORFIN_VIEW_STRIPES", "0"), absent);
         assert_eq!(with("MORFIN_VIEW_STRIPES", "1"), absent);
-        assert_eq!(with("Larp_View_Stripes", "1"), absent);
+        assert_eq!(with("Morfin_View_Stripes", "1"), absent);
         assert_ne!(with("MORFIN_VIEW_STRIPES_EXTRA", "1"), absent);
     }
 
@@ -1068,7 +1068,7 @@ mod tests {
         for key in [
             "MORFIN_LOADED_DETILE", "MORFIN_SDL", "MORFIN_HDR_PAPER_WHITE", "MORFIN_HDR_MAX_NITS", "MORFIN_HDR_REFRESH",
             "MORFIN_NO_TEARING", "MORFIN_PERF_OVERLAY", "MORFIN_PANEL_SCALE", "MORFIN_OVERLAY_THEME", "MORFIN_DLSS_PRESET",
-            "MORFIN_XESS_FG", "Larp_Input_Script", "MORFIN_PROMPTS", "MORFIN_MNK_BINDINGS", "MORFIN_DS_TRIGGERS",
+            "MORFIN_XESS_FG", "Morfin_Input_Script", "MORFIN_PROMPTS", "MORFIN_MNK_BINDINGS", "MORFIN_DS_TRIGGERS",
             "MORFIN_DS_TRIGGER_STRENGTH", "MORFIN_DS_TRIGGER_RUMBLE", "MORFIN_DS_HAPTICS", "MORFIN_DS_LIGHTBAR",
             "MORFIN_DS_TOUCHPAD", "MORFIN_DS_SDL", "MORFIN_OWNED", "MORFIN_DSTORAGE_CACHE_GB", "MORFIN_DSTORAGE_PRIORITY",
             "MORFIN_SUBRENDER_WORKERS", "MORFIN_ADAPTIVE_MIP_LIMITS",
@@ -1139,7 +1139,7 @@ mod tests {
             "MORFIN_INSTANCE_LIST_GUARD", "MORFIN_RECORD_POOL", "MORFIN_NR_DIRECT_LEGACY",
             "MORFIN_LIGHTING_SPLIT", "MORFIN_P11_SPLIT", "MORFIN_FRAME_CATCH_UP",
         ] {
-            for spelling in [key.to_owned(), key.replace("MORFIN_", "Larp_")] {
+            for spelling in [key.to_owned(), key.replace("MORFIN_", "Morfin_")] {
                 assert!(!affects_blobs(OsStr::new(&spelling)));
                 assert!(affects_blobs(OsStr::new(&format!("{spelling}_EXTRA"))));
                 for value in ["0", "1"] {

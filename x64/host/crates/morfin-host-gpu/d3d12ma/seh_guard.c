@@ -6,16 +6,16 @@
 #include <d3d12.h>
 #include <stdint.h>
 
-typedef struct LarpCompilerFault {
+typedef struct MorfinCompilerFault {
     uintptr_t instruction;
     uintptr_t module_base;
     uintptr_t read_address;
-} LarpCompilerFault;
+} MorfinCompilerFault;
 
 // Also exercised with synthetic records by Rust tests. Only the known
 // amdxc64 near-null read (e.g. 0x8) qualifies. Leave writes, execution,
 // noncontinuable exceptions and faults in application code to Windows.
-int larp_compiler_filter(const EXCEPTION_RECORD *record, HMODULE compiler, LarpCompilerFault *fault) {
+int morfin_compiler_filter(const EXCEPTION_RECORD *record, HMODULE compiler, MorfinCompilerFault *fault) {
     MEMORY_BASIC_INFORMATION region;
     if (!compiler || !record || record->ExceptionCode != EXCEPTION_ACCESS_VIOLATION ||
         record->ExceptionFlags != 0 || record->NumberParameters < 2 ||
@@ -32,17 +32,17 @@ int larp_compiler_filter(const EXCEPTION_RECORD *record, HMODULE compiler, LarpC
 
 // Resolve the DLL only on a fault. The driver may load it lazily inside
 // the first creation. Do not load a DLL or change its reference count.
-static int filter(EXCEPTION_POINTERS *ep, LarpCompilerFault *fault) {
+static int filter(EXCEPTION_POINTERS *ep, MorfinCompilerFault *fault) {
     if (ep->ExceptionRecord->ExceptionCode != EXCEPTION_ACCESS_VIOLATION)
         return EXCEPTION_CONTINUE_SEARCH;
-    return larp_compiler_filter(ep->ExceptionRecord, GetModuleHandleW(L"amdxc64.dll"), fault);
+    return morfin_compiler_filter(ep->ExceptionRecord, GetModuleHandleW(L"amdxc64.dll"), fault);
 }
 
 // Only the COM call is protected. Descriptors, cache and error handling
 // stay in the caller. A fault may leave a partially initialized output.
 #define GUARDED_CREATE(name, device_type, desc_type, method)                     \
     HRESULT name(device_type *device, const desc_type *desc, REFIID iid,        \
-                 void **out, LarpCompilerFault *fault) {                        \
+                 void **out, MorfinCompilerFault *fault) {                        \
         __try {                                                                \
             return method(device, desc, iid, out);                             \
         } __except (filter(GetExceptionInformation(), fault)) {               \
@@ -51,9 +51,9 @@ static int filter(EXCEPTION_POINTERS *ep, LarpCompilerFault *fault) {
         }                                                                      \
     }
 
-GUARDED_CREATE(larp_guard_compute, ID3D12Device, D3D12_COMPUTE_PIPELINE_STATE_DESC,
+GUARDED_CREATE(morfin_guard_compute, ID3D12Device, D3D12_COMPUTE_PIPELINE_STATE_DESC,
                ID3D12Device_CreateComputePipelineState)
-GUARDED_CREATE(larp_guard_graphics, ID3D12Device, D3D12_GRAPHICS_PIPELINE_STATE_DESC,
+GUARDED_CREATE(morfin_guard_graphics, ID3D12Device, D3D12_GRAPHICS_PIPELINE_STATE_DESC,
                ID3D12Device_CreateGraphicsPipelineState)
-GUARDED_CREATE(larp_guard_stream, ID3D12Device2, D3D12_PIPELINE_STATE_STREAM_DESC,
+GUARDED_CREATE(morfin_guard_stream, ID3D12Device2, D3D12_PIPELINE_STATE_STREAM_DESC,
                ID3D12Device2_CreatePipelineState)

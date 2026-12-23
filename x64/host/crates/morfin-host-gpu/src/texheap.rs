@@ -43,8 +43,8 @@ use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory2, DXGI_CREATE_FACTORY_FLA
 use windows::core::{HRESULT, Interface};
 
 unsafe extern "C" {
-    fn larp_d3d12ma_create(device: *mut c_void, adapter: *mut c_void, block: u64, flags: u32, heaps: *mut *mut c_void) -> HRESULT;
-    fn larp_d3d12ma_texture(
+    fn morfin_d3d12ma_create(device: *mut c_void, adapter: *mut c_void, block: u64, flags: u32, heaps: *mut *mut c_void) -> HRESULT;
+    fn morfin_d3d12ma_texture(
         heaps: *mut c_void,
         device: *mut c_void,
         desc: *const D3D12_RESOURCE_DESC,
@@ -55,12 +55,12 @@ unsafe extern "C" {
         how: *mut u32,
         saved: *mut u64,
     ) -> HRESULT;
-    fn larp_d3d12ma_bytes(heaps: *mut c_void, all: *mut u64, taken: *mut u64);
-    fn larp_d3d12ma_blocks(heaps: *mut c_void, count: *mut u64, bytes: *mut u64, pools: *mut [u64; 2]);
+    fn morfin_d3d12ma_bytes(heaps: *mut c_void, all: *mut u64, taken: *mut u64);
+    fn morfin_d3d12ma_blocks(heaps: *mut c_void, count: *mut u64, bytes: *mut u64, pools: *mut [u64; 2]);
     // LarpCity PR #5691: heap compaction.
-    fn larp_d3d12ma_where(heaps: *mut c_void, texture: *mut c_void, heap: *mut u64, taken: *mut u64, size: *mut u64);
-    fn larp_d3d12ma_sparse(heaps: *mut c_void, most: u64, sparse: *mut u64, cap: u64, count: *mut u64, free: *mut u64);
-    fn larp_d3d12ma_relocate(
+    fn morfin_d3d12ma_where(heaps: *mut c_void, texture: *mut c_void, heap: *mut u64, taken: *mut u64, size: *mut u64);
+    fn morfin_d3d12ma_sparse(heaps: *mut c_void, most: u64, sparse: *mut u64, cap: u64, count: *mut u64, free: *mut u64);
+    fn morfin_d3d12ma_relocate(
         heaps: *mut c_void,
         device: *mut c_void,
         old: *mut c_void,
@@ -69,10 +69,10 @@ unsafe extern "C" {
         bytes: *mut u64,
     ) -> HRESULT;
     #[cfg(test)]
-    fn larp_d3d12ma_info_key_equal(a: *const D3D12_RESOURCE_DESC, b: *const D3D12_RESOURCE_DESC) -> i32;
+    fn morfin_d3d12ma_info_key_equal(a: *const D3D12_RESOURCE_DESC, b: *const D3D12_RESOURCE_DESC) -> i32;
 }
 
-/// `larp_d3d12ma_create`'s flags (`d3d12ma/shim.cpp`).
+/// `morfin_d3d12ma_create`'s flags (`d3d12ma/shim.cpp`).
 const INFO_CACHE: u32 = 1;
 const NARROW_SEARCH: u32 = 2;
 
@@ -154,7 +154,7 @@ fn allocator(host: &crate::host::Host) -> Option<&'static Allocator> {
                     let adapter: IDXGIAdapter = CreateDXGIFactory2::<IDXGIFactory4>(DXGI_CREATE_FACTORY_FLAGS(0))?
                         .EnumAdapterByLuid(host.device.GetAdapterLuid())?;
                     let mut allocator = std::ptr::null_mut();
-                    larp_d3d12ma_create(host.device.as_raw(), adapter.as_raw(), block, allocator_flags(), &mut allocator).ok()?;
+                    morfin_d3d12ma_create(host.device.as_raw(), adapter.as_raw(), block, allocator_flags(), &mut allocator).ok()?;
                     Ok(Allocator { raw: allocator, block })
                 })()
             };
@@ -193,7 +193,7 @@ pub(crate) fn texture(
     // SAFETY: the allocator and the device are live; `desc` is a whole
     // description the caller holds; the out pointers are ours.
     let made = unsafe {
-        larp_d3d12ma_texture(
+        morfin_d3d12ma_texture(
             allocator.raw,
             host.device.as_raw(),
             desc,
@@ -241,7 +241,7 @@ pub(crate) fn bytes() -> Option<[u64; 2]> {
     let allocator = ALLOCATOR.get()?.as_ref()?;
     let (mut heaps, mut taken) = (0u64, 0u64);
     // SAFETY: the allocator is live for the run; the out pointers are ours.
-    unsafe { larp_d3d12ma_bytes(allocator.raw, &mut heaps, &mut taken) };
+    unsafe { morfin_d3d12ma_bytes(allocator.raw, &mut heaps, &mut taken) };
     Some([heaps, taken])
 }
 
@@ -253,7 +253,7 @@ pub(crate) fn heap_of(texture: &ID3D12Resource) -> Option<u64> {
     let (mut heap, mut taken, mut size) = (0u64, 0u64, 0u64);
     // SAFETY: the allocator is live for the run, the texture is the caller's
     // live reference; the out pointers are ours.
-    unsafe { larp_d3d12ma_where(allocator.raw, texture.as_raw(), &mut heap, &mut taken, &mut size) };
+    unsafe { morfin_d3d12ma_where(allocator.raw, texture.as_raw(), &mut heap, &mut taken, &mut size) };
     (heap != 0).then_some(heap)
 }
 
@@ -267,7 +267,7 @@ pub(crate) fn sparse(most_milli: u64, cap: usize) -> Option<(Vec<u64>, u64)> {
     let (mut count, mut free) = (0u64, 0u64);
     // SAFETY: the allocator is live for the run; `heaps` has room for `cap`
     // numbers; the out pointers are ours.
-    unsafe { larp_d3d12ma_sparse(allocator.raw, most_milli, heaps.as_mut_ptr(), cap as u64, &mut count, &mut free) };
+    unsafe { morfin_d3d12ma_sparse(allocator.raw, most_milli, heaps.as_mut_ptr(), cap as u64, &mut count, &mut free) };
     heaps.truncate(count as usize);
     Some((heaps, free))
 }
@@ -286,7 +286,7 @@ pub(crate) fn relocate(host: &crate::host::Host, old: &ID3D12Resource) -> Option
     // SAFETY: the allocator, the device and `old` are live; the out pointers
     // are ours.
     let made = unsafe {
-        larp_d3d12ma_relocate(
+        morfin_d3d12ma_relocate(
             allocator.raw,
             host.device.as_raw(),
             old.as_raw(),
@@ -361,8 +361,8 @@ fn sample_blocks(allocator: Option<&Allocator>) -> Option<([u64; 4], PoolBytes)>
     let mut pools = PoolBytes::default();
     // SAFETY: the allocator is live and the shim writes exactly five pairs.
     unsafe {
-        larp_d3d12ma_blocks(allocator.raw, &mut count, &mut pooled, pools.as_mut_ptr());
-        larp_d3d12ma_bytes(allocator.raw, &mut all, &mut taken);
+        morfin_d3d12ma_blocks(allocator.raw, &mut count, &mut pooled, pools.as_mut_ptr());
+        morfin_d3d12ma_bytes(allocator.raw, &mut all, &mut taken);
     }
     Some(([count, pooled, all, taken], pools))
 }
@@ -397,7 +397,7 @@ mod tests {
         };
         let equal = |a: &D3D12_RESOURCE_DESC, b: &D3D12_RESOURCE_DESC| {
             // SAFETY: two whole descriptions.
-            unsafe { larp_d3d12ma_info_key_equal(a, b) == 1 }
+            unsafe { morfin_d3d12ma_info_key_equal(a, b) == 1 }
         };
         assert!(equal(&base, &base.clone()));
         let changes: [fn(&mut D3D12_RESOURCE_DESC); 11] = [
@@ -461,7 +461,7 @@ mod tests {
     }
 
     unsafe extern "C" {
-        fn larp_d3d12ma_fail_growths(count: i32);
+        fn morfin_d3d12ma_fail_growths(count: i32);
     }
 
     /// The shim's counts of its heaps grow a map and a list, which throw where
@@ -490,7 +490,7 @@ mod tests {
             }
             let device = device.expect("device");
             let mut heaps = std::ptr::null_mut();
-            larp_d3d12ma_create(device.as_raw(), adapter.as_raw(), BLOCK_COMPACT, allocator_flags(), &mut heaps).ok().expect("allocator");
+            morfin_d3d12ma_create(device.as_raw(), adapter.as_raw(), BLOCK_COMPACT, allocator_flags(), &mut heaps).ok().expect("allocator");
             let allocator = Allocator { raw: heaps, block: BLOCK_COMPACT };
             let (_, empty) = sample_blocks(Some(&allocator)).unwrap();
             assert_eq!(empty, [[0, 0]; 5]);
@@ -506,23 +506,23 @@ mod tests {
             };
             let place = |texture: &mut *mut c_void| {
                 let (mut bytes, mut how, mut saved) = (0, 0, 0);
-                larp_d3d12ma_texture(heaps, device.as_raw(), &desc, D3D12_RESOURCE_STATE_COMMON.0, 1, texture, &mut bytes, &mut how, &mut saved)
+                morfin_d3d12ma_texture(heaps, device.as_raw(), &desc, D3D12_RESOURCE_STATE_COMMON.0, 1, texture, &mut bytes, &mut how, &mut saved)
             };
             let taken = || {
                 let (mut all, mut taken) = (0, 0);
-                larp_d3d12ma_bytes(heaps, &mut all, &mut taken);
+                morfin_d3d12ma_bytes(heaps, &mut all, &mut taken);
                 taken
             };
 
             // Both tries (on 4 KiB, then at the default alignment) fail to count their piece.
-            larp_d3d12ma_fail_growths(2);
+            morfin_d3d12ma_fail_growths(2);
             let mut texture = std::ptr::null_mut();
             assert_eq!(place(&mut texture), E_OUTOFMEMORY);
             assert!(texture.is_null());
             assert_eq!(taken(), 0, "the allocator's piece is given back");
 
             // And the shim works on: no lock is left taken, nothing is counted twice.
-            larp_d3d12ma_fail_growths(0);
+            morfin_d3d12ma_fail_growths(0);
             place(&mut texture).ok().expect("placed once memory is there");
             let texture = ID3D12Resource::from_raw(texture);
             assert!(taken() > 0);
@@ -532,10 +532,10 @@ mod tests {
 
             // The sparse heaps' list cannot grow: none is found, nothing is free.
             let (mut sparse, mut count, mut free) = ([0u64; 4], 7, 7);
-            larp_d3d12ma_fail_growths(1);
-            larp_d3d12ma_sparse(heaps, 1000, sparse.as_mut_ptr(), 4, &mut count, &mut free);
+            morfin_d3d12ma_fail_growths(1);
+            morfin_d3d12ma_sparse(heaps, 1000, sparse.as_mut_ptr(), 4, &mut count, &mut free);
             assert_eq!((count, free), (0, 0));
-            larp_d3d12ma_sparse(heaps, 1000, sparse.as_mut_ptr(), 4, &mut count, &mut free);
+            morfin_d3d12ma_sparse(heaps, 1000, sparse.as_mut_ptr(), 4, &mut count, &mut free);
             assert_eq!(count, 1, "the heap the texture is in, once the list can grow");
 
             drop(texture);

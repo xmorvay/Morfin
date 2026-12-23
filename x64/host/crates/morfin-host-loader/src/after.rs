@@ -47,14 +47,14 @@ extern "C" fn leave() -> usize {
 }
 
 unsafe extern "C" {
-    fn larp_after_thunk();
+    fn morfin_after_thunk();
 }
 
 std::arch::global_asm!(
     "
-    .globl larp_after_thunk
-    .def larp_after_thunk; .scl 2; .type 32; .endef
-larp_after_thunk:
+    .globl morfin_after_thunk
+    .def morfin_after_thunk; .scl 2; .type 32; .endef
+morfin_after_thunk:
     push rcx
     push rdx
     push r8
@@ -118,7 +118,7 @@ pub unsafe fn call_after(target: usize, old: &[u8; 5], after: fn(usize, usize), 
     code[..2].copy_from_slice(&[0x49, 0xBB]);
     code[2..10].copy_from_slice(&(site as u64).to_le_bytes());
     code[10..12].copy_from_slice(&[0x48, 0xB8]);
-    code[12..20].copy_from_slice(&(larp_after_thunk as *const () as u64).to_le_bytes());
+    code[12..20].copy_from_slice(&(morfin_after_thunk as *const () as u64).to_le_bytes());
     code[20..22].copy_from_slice(&[0xFF, 0xE0]);
     // SAFETY: a fresh allocation of ours, written and then made executable;
     // the call is replaced as `call_site` requires, by contract.

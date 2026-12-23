@@ -26,7 +26,7 @@ struct Fields {
     border: [f32; 4],
 }
 
-// Dynamic filtering and one-tap handling from Larp More Better 82a3657.
+// Dynamic filtering and one-tap handling from Morfin More Better 82a3657.
 impl Fields {
     fn host(&self) -> D3D12_SAMPLER_DESC {
         self.host_with_aniso16(crate::pipeline::samplers::aniso16_enabled())

@@ -3075,7 +3075,7 @@ mod sdl_switch_tests {
     use super::sdl_allowed;
 
     #[test]
-    fn larp_sdl_off_values_skip_sdl_and_anything_else_keeps_it() {
+    fn morfin_sdl_off_values_skip_sdl_and_anything_else_keeps_it() {
         for off in ["0", "off", "OFF", "false", "False", "no", "NO", " 0 ", "off\n"] {
             assert!(!sdl_allowed(Some(off)), "{off:?} keeps SDL");
         }

@@ -195,10 +195,10 @@ macro_rules! recording_jump {
 std::arch::global_asm!(
     concat!(
         "
-        .globl larp_replay_thunk
-        .def larp_replay_thunk; .scl 2; .type 32; .endef
-        .seh_proc larp_replay_thunk
-    larp_replay_thunk:
+        .globl morfin_replay_thunk
+        .def morfin_replay_thunk; .scl 2; .type 32; .endef
+        .seh_proc morfin_replay_thunk
+    morfin_replay_thunk:
         ",
         recording_jump!(),
         "
@@ -274,10 +274,10 @@ std::arch::global_asm!(
 std::arch::global_asm!(
     concat!(
         "
-        .globl larp_replay_dirty_thunk
-        .def larp_replay_dirty_thunk; .scl 2; .type 32; .endef
-        .seh_proc larp_replay_dirty_thunk
-    larp_replay_dirty_thunk:
+        .globl morfin_replay_dirty_thunk
+        .def morfin_replay_dirty_thunk; .scl 2; .type 32; .endef
+        .seh_proc morfin_replay_dirty_thunk
+    morfin_replay_dirty_thunk:
         ",
         recording_jump!(),
         "
@@ -311,8 +311,8 @@ std::arch::global_asm!(
 );
 
 unsafe extern "C" {
-    fn larp_replay_thunk();
-    fn larp_replay_dirty_thunk();
+    fn morfin_replay_thunk();
+    fn morfin_replay_dirty_thunk();
 }
 
 /// The first whole instructions of the function at `target`, five bytes or
@@ -470,7 +470,7 @@ pub unsafe fn replay_install(functions: &[(usize, usize, u32)]) -> Vec<(usize, D
 
 impl Entry {
     fn thunk(&self) -> unsafe extern "C" fn() {
-        if self.dirty == 0 { larp_replay_thunk } else { larp_replay_dirty_thunk }
+        if self.dirty == 0 { morfin_replay_thunk } else { morfin_replay_dirty_thunk }
     }
 }
 

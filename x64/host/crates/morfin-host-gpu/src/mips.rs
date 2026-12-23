@@ -3034,10 +3034,10 @@ fn current_compaction_mode() -> CompactionMode {
 // Read immediately after the respective synchronous call. The shim
 // returns owned values only, never pointers into its heap table.
 unsafe extern "C" {
-    fn larp_d3d12ma_sparse_stats(pooled: *mut u64, taken: *mut u64, page: *mut u64, revisions: *mut u64, count: u64) -> i32;
+    fn morfin_d3d12ma_sparse_stats(pooled: *mut u64, taken: *mut u64, page: *mut u64, revisions: *mut u64, count: u64) -> i32;
     #[cfg(test)]
-    fn larp_d3d12ma_sparse_page(scan: u64, count: u64, cap: u64) -> u64;
-    fn larp_d3d12ma_last_refusal() -> u32;
+    fn morfin_d3d12ma_sparse_page(scan: u64, count: u64, cap: u64) -> u64;
+    fn morfin_d3d12ma_last_refusal() -> u32;
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -3078,7 +3078,7 @@ fn sparse_heaps() -> Option<SparseHeaps> {
     let mut revisions = [0; COMPACT_HEAPS];
     // SAFETY: sparse returns at most COMPACT_HEAPS ids. The shim checks
     // its own capacity before copying one revision per returned id.
-    let ok = unsafe { larp_d3d12ma_sparse_stats(&mut pooled, &mut taken, &mut page, revisions.as_mut_ptr(), ids.len() as u64) };
+    let ok = unsafe { morfin_d3d12ma_sparse_stats(&mut pooled, &mut taken, &mut page, revisions.as_mut_ptr(), ids.len() as u64) };
     if ok == 0 || !movable_pools(pooled, taken, crate::texheap::block(), free, card_over) {
         return None;
     }
