@@ -1,5 +1,5 @@
 //! scale mesh detail independently of the final 3D cutoff. keep the
-//! billboard request early and apply the same fade band in either direction.
+//! billboard request early and apply the same fade band in either direction
 
 use std::cell::RefCell;
 use std::mem::MaybeUninit;
@@ -66,7 +66,7 @@ fn request_scale(stock: f32, multiplier: f32) -> f32 {
 
 // the guest adds 20 m to the fade start. cap only the extension:
 // distant billboards can already have a longer range than the mesh.
-// pulling those in when the slider increases leaves holes in coverage.
+// pulling those in when the slider increases leaves holes in coverage
 const MAX_DISTANCE: u16 = 500;
 const FADE_WIDTH: u16 = 20;
 const FADE_START: u16 = MAX_DISTANCE - FADE_WIDTH;
@@ -87,7 +87,7 @@ fn handoff(stock: f32, multiplier: f32) -> f32 {
 // the cached billboard cutoff is shared by the type, before instance
 // scaling. a 480 m cutoff can suppress the fallback out to 720 m on a
 // 1.5x tree. budget for the largest scale observed on the road and bridge.
-// smaller instances can overlap longer. keep their mesh fade unchanged.
+// smaller instances can overlap longer. keep their mesh fade unchanged
 const BILLBOARD_SCALE_BUDGET: f32 = 1.5;
 
 fn billboard_start(stock: f32, multiplier: f32) -> f32 {
@@ -104,7 +104,7 @@ fn current_multiplier() -> f32 {
 
 extern "win64" fn model(metadata: usize) -> f32 {
     // SAFETY: both verified callers use the same unary getter. preserve
-    // its null-type fallback, and always recompute from the authored range.
+    // its null-type fallback, and always recompute from the authored range
     let original = unsafe {
         std::mem::transmute::<usize, extern "win64" fn(usize) -> f32>(MODEL.load(Ordering::Acquire))
     };
@@ -124,7 +124,7 @@ extern "win64" fn model(metadata: usize) -> f32 {
 // the final CPU visibility lane is an inclusive outer bound. the drawable
 // instead takes the start of the transition and adds FADE_WIDTH itself.
 // keep the mesh eligible throughout that transition, including when a
-// child group has already started replacing its parent billboard.
+// child group has already started replacing its parent billboard
 fn instance_end(stock: f32, multiplier: f32) -> f32 {
     let start = handoff(stock, multiplier);
     if start > stock && stock > 0.0 {
@@ -137,7 +137,7 @@ fn instance_end(stock: f32, multiplier: f32) -> f32 {
 extern "win64" fn instance(index: u32, size: f32) -> f32 {
     // SAFETY: the imposter branch passes the type in ECX and size in XMM1.
     // the title's unmodified getter includes both the view and instance
-    // scales. its caller adds the spatial bounds margin after this call.
+    // scales. its caller adds the spatial bounds margin after this call
     let original = unsafe {
         std::mem::transmute::<usize, extern "win64" fn(u32, f32) -> f32>(
             INSTANCE.load(Ordering::Acquire),
@@ -147,7 +147,7 @@ extern "win64" fn instance(index: u32, size: f32) -> f32 {
 }
 
 extern "win64" fn batches() -> f32 {
-    // SAFETY: the verified batch getter takes no arguments and returns a float.
+    // SAFETY: the verified batch getter takes no arguments and returns a float
     let original =
         unsafe { std::mem::transmute::<usize, Factor>(ORIGINAL.load(Ordering::Acquire)) };
     request_scale(original(), current_multiplier())
@@ -155,11 +155,11 @@ extern "win64" fn batches() -> f32 {
 
 // a tree's mesh and billboard can live in separate maps. a cold approach
 // first tests the camera against a sphere per map (0x1099F54). extending
-// actor visibility alone only helps while the mesh map is still resident.
+// actor visibility alone only helps while the mesh map is still resident
 //
 // for an authored distance d the largest extra reach of the slider is
 // max_d(min(d * scale, 500) - d) = 500 - 500 / scale. preserve the map's
-// spatial margin and the title's load lead. never shrink a stock request.
+// spatial margin and the title's load lead. never shrink a stock request
 fn request_radius2(stock: f32, outer: f32) -> f32 {
     if outer <= DEFAULT || stock <= 0.0 || !stock.is_finite() {
         return stock;
@@ -176,14 +176,14 @@ struct Radii([f32; 8]);
 // the packed low flags and payload pointers change with residency, even
 // when the request spheres do not. invalidate all thread-local copies on
 // bounds edits (including -1 clears) and on map classification. the latter
-// can change the high flag bits without writing a new sphere.
+// can change the high flag bits without writing a new sphere
 static BOUNDS: AtomicUsize = AtomicUsize::new(0);
 static CLASSIFY: AtomicUsize = AtomicUsize::new(0);
 static MAP_REVISION: AtomicUsize = AtomicUsize::new(0);
 
 extern "win64" fn bounds_changed(grid: usize, slot: u32, bounds: usize, sphere: usize) {
     type Update = extern "win64" fn(usize, u32, usize, usize);
-    // SAFETY: the checked bounds writer accepts a grid, handle and two boxes.
+    // SAFETY: the checked bounds writer accepts a grid, handle and two boxes
     let original = unsafe { std::mem::transmute::<usize, Update>(BOUNDS.load(Ordering::Acquire)) };
     original(grid, slot, bounds, sphere);
     if grid == MAP_STORE.load(Ordering::Relaxed) + 0xc8 {
@@ -193,7 +193,7 @@ extern "win64" fn bounds_changed(grid: usize, slot: u32, bounds: usize, sphere: 
 
 extern "win64" fn classify(slot: u32, descriptor: usize) {
     type Classify = extern "win64" fn(u32, usize);
-    // SAFETY: this call assigns the class of a slot in the map store.
+    // SAFETY: this call assigns the class of a slot in the map store
     let original =
         unsafe { std::mem::transmute::<usize, Classify>(CLASSIFY.load(Ordering::Acquire)) };
     original(slot, descriptor);
@@ -226,13 +226,13 @@ thread_local! {
 type Query = extern "win64" fn(usize, usize, u32, usize, u8);
 
 // the checked point query reads the store, flags, counts and four column
-// pointers. its callback retains the real store and the original output.
+// pointers. its callback retains the real store and the original output
 #[repr(C, align(16))]
 struct Spatial([MaybeUninit<usize>; 34]);
 
 // SAFETY: store owns this live query's indexed map pool. the guest checks
 // occupancy at 0x4DA24A0. only inspect the fixed descriptor fields of a
-// populated slot. 0x401 alone also matches unrelated instanced props.
+// populated slot. 0x401 alone also matches unrelated instanced props
 unsafe fn mesh_map(store: usize, i: usize) -> bool {
     unsafe {
         let used = *((store + 0x60) as *const *const u8);
@@ -245,7 +245,7 @@ unsafe fn mesh_map(store: usize, i: usize) -> bool {
 }
 
 // SAFETY: this is the synchronous, radius-only map query. its four
-// SIMD columns have eight-lane padding. never change shared map data.
+// SIMD columns have eight-lane padding. never change shared map data
 unsafe fn approach_input(
     grid: usize,
     store: usize,
@@ -282,7 +282,7 @@ unsafe fn approach_input(
             radii: word(0x80),
         };
         // the live store has one occupancy bit per slot. check the bitmap
-        // itself so swaps with no change in population cannot hide reuse.
+        // itself so swaps with no change in population cannot hide reuse
         let occupied = std::slice::from_raw_parts(key.occupancy as *const u8, count.div_ceil(8));
         if scratch.key.as_ref() != Some(&key) || scratch.occupied != occupied {
             let blocks = count.div_ceil(8);
@@ -295,7 +295,7 @@ unsafe fn approach_input(
             let flags = key.flags as *const u16;
             let mut changed = 0;
             // expand every eligible row, including those outside the current
-            // camera's X range. later queries reuse this column at other points.
+            // camera's X range. later queries reuse this column at other points
             for i in 0..count {
                 if *flags.add(i) >> 9 == 4 && mesh_map(store, i) {
                     let r2 = &mut scratch.expanded[i / 8].0[i % 8];
@@ -325,7 +325,7 @@ unsafe fn approach_input(
 
 extern "win64" fn approach(grid: usize, bounds: usize, mask: u32, visit: usize, point: u8) {
     // SAFETY: the checked call passes the spatial index, query, mask,
-    // collector and flag directly to the synchronous guest traversal.
+    // collector and flag directly to the synchronous guest traversal
     let original = unsafe { std::mem::transmute::<usize, Query>(APPROACH.load(Ordering::Acquire)) };
     let outer = current_multiplier();
     let store = MAP_STORE.load(Ordering::Relaxed);
@@ -336,7 +336,7 @@ extern "win64" fn approach(grid: usize, bounds: usize, mask: u32, visit: usize, 
         let Ok(mut scratch) = storage.try_borrow_mut() else {
             return original(grid, bounds, mask, visit, point);
         };
-        // SAFETY: the title uses these same two bounds to form the query center.
+        // SAFETY: the title uses these same two bounds to form the query center
         let local = unsafe {
             let x = (*(bounds as *const f32) + *((bounds + 16) as *const f32)) * 0.5;
             approach_input(grid, store, x, outer, &mut scratch)
@@ -350,14 +350,14 @@ extern "win64" fn approach(grid: usize, bounds: usize, mask: u32, visit: usize, 
 
 // the guest culls groups before selecting the drawable. the packed low
 // word is the authored activation range, independent of the mesh scale.
-// keep the original spatial margin for groups with widely spaced instances.
+// keep the original spatial margin for groups with widely spaced instances
 fn activation_range(stock: u16, model: u32, outer: f32) -> u16 {
     if stock == u16::MAX || model == 0 || outer <= DEFAULT {
         return stock;
     }
     // the test is against the group center. cap the model component
     // before adding the authored margin for trees near the group's edge.
-    // a group already beyond the cap retains its entire stock range.
+    // a group already beyond the cap retains its entire stock range
     let base = model.min(u32::from(stock)) as u16;
     let reach = (f32::from(base) * outer).ceil() as u16;
     let margin = stock - base;
@@ -374,7 +374,7 @@ thread_local! {
 
 // SAFETY: actor belongs to a live, class-12 lane in this job. the actor
 // class owns the model distance and the index used by 0x4EF3620. use the
-// same imposter test as 0xDE1DC4 even before the drawable is linked.
+// same imposter test as 0xDE1DC4 even before the drawable is linked
 unsafe fn tree_model(actor: usize, class: usize, types: usize) -> Option<u32> {
     unsafe {
         if actor == 0 || (actor as *const usize).read_unaligned() != class {
@@ -393,13 +393,13 @@ unsafe fn tree_model(actor: usize, class: usize, types: usize) -> Option<u32> {
 
 // only the flags and the input directory are consumed from the group.
 // the compact path offsets 18 column pointers at +0x50 (0x4F45F20).
-// the other path unpacks 80-byte rows from +8 (0x4F322A0).
+// the other path unpacks 80-byte rows from +8 (0x4F322A0)
 #[repr(C, align(16))]
 struct Group([MaybeUninit<usize>; 28]);
 
 // SAFETY: start and count describe this synchronous filter's input.
 // scratch storage lives through the original call and is private to this
-// invocation. no actor, streaming slot or shared column is modified.
+// invocation. no actor, streaming slot or shared column is modified
 unsafe fn adjusted_group(
     group: usize,
     start: usize,
@@ -450,12 +450,12 @@ unsafe fn adjusted_group(
                     );
                 }
                 // packed SIMD input includes padding to a full four lanes.
-                // row unpacking clamps each final lane to the last real row.
+                // row unpacking clamps each final lane to the last real row
                 let bytes = (count * stride).next_multiple_of(16);
                 scratch.resize(bytes / 16, MaybeUninit::uninit());
                 let dst = scratch.as_mut_ptr().cast::<MaybeUninit<u8>>();
                 std::ptr::copy_nonoverlapping(data as *const MaybeUninit<u8>, dst, bytes);
-                // the filter adds the job's original start to the column base.
+                // the filter adds the job's original start to the column base
                 header.0[offset / 8].write((dst as usize).wrapping_sub(start * stride));
                 copy = Some(header);
             }
@@ -483,7 +483,7 @@ unsafe fn adjusted_group(
 
 extern "win64" fn activation(ctx: usize, out: usize, group: usize, count: *mut i32) {
     // SAFETY: verified direct call. count is an in/out row count, the job
-    // owns the start index, and the worker returns only compacted values.
+    // owns the start index, and the worker returns only compacted values
     let original =
         unsafe { std::mem::transmute::<usize, Filter>(ACTIVATION.load(Ordering::Acquire)) };
     let outer = scale();
@@ -515,7 +515,7 @@ extern "win64" fn activation(ctx: usize, out: usize, group: usize, count: *mut i
 }
 
 // SAFETY: this must be a live drawable with a readable vtable. only the
-// checked subclass has the imposter type field used here.
+// checked subclass has the imposter type field used here
 unsafe fn is_tree(this: usize) -> bool {
     unsafe {
         (this as *const usize).read_unaligned() == TREE_VTABLE.load(Ordering::Relaxed)
@@ -525,7 +525,7 @@ unsafe fn is_tree(this: usize) -> bool {
 
 // the per-view selector computes near and far levels from the bounds,
 // then intersects that range with the visibility masks. it reads the
-// authored distances independently of the GPU threshold getter.
+// authored distances independently of the GPU threshold getter
 type Selection = extern "win64" fn(usize, usize, usize, f32, usize) -> usize;
 
 extern "win64" fn selection(
@@ -536,7 +536,7 @@ extern "win64" fn selection(
     output: usize,
 ) -> usize {
     // SAFETY: vtable +0x60 forwards a valid drawable and the output pointer
-    // to the verified routine, with the additional scale argument in XMM3.
+    // to the verified routine, with the additional scale argument in XMM3
     let original =
         unsafe { std::mem::transmute::<usize, Selection>(SELECTION.load(Ordering::Acquire)) };
     let multiplier = scale();
@@ -552,7 +552,7 @@ extern "win64" fn selection(
 
 // the shared drawable scale is used for individual mesh levels and for
 // the last distance (+0x2B4) before the fixed 20-unit fade. only the tree
-// subclass whose +0x320 points to an imposter type participates.
+// subclass whose +0x320 points to an imposter type participates
 fn fade_factor(stock: f32, multiplier: f32, distance: u32) -> f32 {
     let factor = scaled(stock, multiplier);
     if multiplier > DEFAULT && distance != 0 && stock.is_finite() && stock > 0.0 {
@@ -563,7 +563,7 @@ fn fade_factor(stock: f32, multiplier: f32, distance: u32) -> f32 {
 }
 
 fn drawable_scale(this: usize, path: &'static str, first: &Once, final_fade: bool) -> f32 {
-    // SAFETY: verified direct calls to the same win64 member function.
+    // SAFETY: verified direct calls to the same win64 member function
     let original = unsafe {
         std::mem::transmute::<usize, extern "win64" fn(usize) -> f32>(
             DRAWABLE.load(Ordering::Acquire),
@@ -574,13 +574,13 @@ fn drawable_scale(this: usize, path: &'static str, first: &Once, final_fade: boo
     if !available() || multiplier == DEFAULT {
         return stock;
     }
-    // SAFETY: the title called a member function on this drawable.
+    // SAFETY: the title called a member function on this drawable
     if !unsafe { is_tree(this) } {
         return stock;
     }
     let result = if final_fade {
         // SAFETY: after the class check, read the same u32 the caller
-        // multiplies by this factor at 0x4E65458 before adding FADE_WIDTH.
+        // multiplies by this factor at 0x4E65458 before adding FADE_WIDTH
         let distance = unsafe { ((this + 0x2b4) as *const u32).read_unaligned() };
         fade_factor(stock, multiplier, distance)
     } else {
@@ -603,7 +603,7 @@ extern "win64" fn fade(this: usize) -> f32 {
 // the CPU visibility test uses [previous end - previous width, end].
 // extending only the end points can disqualify fallback levels. keep their
 // inner edge at the original distance. these widths are local to the CPU
-// mask calculation, never the actual GPU cross-fade.
+// mask calculation, never the actual GPU cross-fade
 fn coverage_width(end: f32, width: f32, multiplier: f32) -> f32 {
     if multiplier <= DEFAULT || end <= 0.0 || width < 0.0 || !end.is_finite() || !width.is_finite()
     {
@@ -626,14 +626,14 @@ extern "win64" fn coverage(
     widths: *const Band,
 ) {
     // SAFETY: this verified call passes aligned stack vectors to a synchronous
-    // consumer. only the two output mask bytes are written by the callee.
+    // consumer. only the two output mask bytes are written by the callee
     let original =
         unsafe { std::mem::transmute::<usize, Coverage>(COVERAGE.load(Ordering::Acquire)) };
     let multiplier = scale();
     if !available() || multiplier <= DEFAULT || !(2..=4).contains(&count) {
         return original(region, masks, count, origin, ends, widths);
     }
-    // SAFETY: the title initializes and passes four lanes for both vectors.
+    // SAFETY: the title initializes and passes four lanes for both vectors
     let mut expanded = Band(unsafe { (*widths).0 });
     for i in 0..(count as usize - 1) {
         expanded.0[i] = coverage_width(unsafe { (*ends).0[i] }, expanded.0[i], multiplier);
@@ -644,7 +644,7 @@ extern "win64" fn coverage(
 }
 
 /// # Safety
-/// the mapped retail image passed the hook table checks and no title thread is running.
+/// the mapped retail image passed the hook table checks and no title thread is running
 pub unsafe fn place(base: usize, sites: TreeLod) -> Result<(), DetourError> {
     if sites.model.target() != sites.refresh.target() {
         return Err(DetourError::OtherCode(base + sites.refresh.rva));
@@ -666,7 +666,7 @@ pub unsafe fn place(base: usize, sites: TreeLod) -> Result<(), DetourError> {
     INSTANCE.store(base + sites.instance.target(), Ordering::Release);
     ORIGINAL.store(base + sites.batches.target(), Ordering::Release);
     // SAFETY: each call site has a build-specific signature and checked
-    // destination. until all bindings are installed each path uses stock.
+    // destination. until all bindings are installed each path uses stock
     unsafe {
         detour(
             base + sites.bounds.rva,
@@ -786,11 +786,11 @@ mod tests {
         grid[10..=14].fill(xs.as_ptr() as usize);
         grid[16] = stock.as_mut_ptr() as usize;
         let mut scratch = Requests::default();
-        // SAFETY: live test fixture with the checked layout and SIMD padding.
+        // SAFETY: live test fixture with the checked layout and SIMD padding
         let input =
             unsafe { approach_input(grid.as_ptr() as usize, grid[1], 0., MAX, &mut scratch) }
                 .unwrap();
-        // SAFETY: the adjusted input initializes the squared-radius pointer.
+        // SAFETY: the adjusted input initializes the squared-radius pointer
         assert_eq!(
             unsafe { input.0[16].assume_init() },
             scratch.expanded.as_ptr() as usize
@@ -802,7 +802,7 @@ mod tests {
             );
             assert_eq!(stock[i / 8].0[i % 8], 41516.45);
         }
-        // SAFETY: the fixture stays allocated across changes to its contents.
+        // SAFETY: the fixture stays allocated across changes to its contents
         let query = |x, outer, scratch: &mut Requests| unsafe {
             approach_input(grid.as_ptr() as usize, grid[1], x, outer, scratch).unwrap()
         };
@@ -814,14 +814,14 @@ mod tests {
         query(1200., MAX, &mut scratch);
         assert_eq!(scratch.expanded[0].0[5], far);
 
-        // swap an occupied slot for a previously vacant one at the same count.
+        // swap an occupied slot for a previously vacant one at the same count
         used[0].set(used[0].get() ^ 0b1001);
         query(0., MAX, &mut scratch);
         assert_eq!(scratch.expanded[0].0[0], stock[0].0[0]);
         assert_eq!(scratch.expanded[0].0[3], far);
 
         // a bounds clear, an unrelated map edit and a new classification
-        // all need to reach every thread even if the storage did not move.
+        // all need to reach every thread even if the storage did not move
         let mut other = Requests::default();
         query(0., MAX, &mut other);
         stock[0].0[3] = -1.;
@@ -834,7 +834,7 @@ mod tests {
             assert_eq!(cache.expanded[0].0[1], 900.);
             assert_eq!(cache.expanded[0].0[5], stock[0].0[5]);
         }
-        // SAFETY: the same fixture remains live.
+        // SAFETY: the same fixture remains live
         assert!(
             unsafe { approach_input(grid.as_ptr() as usize, grid[1], 0., DEFAULT, &mut scratch) }
                 .is_none()
@@ -901,7 +901,7 @@ mod tests {
             header[slot] = rows.as_ptr() as usize;
             let stock = rows.clone();
             for outer in [10.0, 1.25, 1.0, 10.0] {
-                // SAFETY: five rows starting at offset four, padded through row 11.
+                // SAFETY: five rows starting at offset four, padded through row 11
                 let local = unsafe {
                     adjusted_group(
                         header.as_ptr() as usize,
@@ -918,7 +918,7 @@ mod tests {
                     assert!(local.is_none());
                     continue;
                 }
-                // SAFETY: adjusted_group initialized the copied column and offset pointer.
+                // SAFETY: adjusted_group initialized the copied column and offset pointer
                 let input = unsafe { local.unwrap().0[slot].assume_init() };
                 let begin = 4 * stride;
                 let len = if compact { 8 } else { 5 * stride };
@@ -947,7 +947,7 @@ mod tests {
 
     #[test]
     fn increasing_the_slider_never_shortens_distant_coverage() {
-        // paired mesh and billboard rows on the bridge approach.
+        // paired mesh and billboard rows on the bridge approach
         for (mesh, far, margin) in [(190u16, 630u16, 18u16), (128, 550, 115), (130, 550, 28)] {
             for slider in slider_values() {
                 let stock = f32::from(far);
@@ -1015,7 +1015,7 @@ mod tests {
     #[test]
     fn mesh_eligibility_covers_the_extended_fade() {
         // type 1481, scale 1.5. the child was active with no selectable
-        // levels at 497.81 m, while its parent had a 550 m stock range.
+        // levels at 497.81 m, while its parent had a 550 m stock range
         let stock = 135.0 * 1.5;
         assert_eq!(instance_end(stock, 1.), stock);
         assert_eq!(instance_end(stock, 2.), 425.);
@@ -1058,7 +1058,7 @@ mod tests {
         let mut object = [0usize; 0x320 / 8 + 1];
         let vtable = TREE_VTABLE.load(Ordering::Relaxed);
         object[0] = vtable;
-        // SAFETY: this fixture spans the type pointer and remains live throughout.
+        // SAFETY: this fixture spans the type pointer and remains live throughout
         unsafe {
             assert!(!is_tree(object.as_ptr() as usize));
             object[0x320 / 8] = 1;
@@ -1071,7 +1071,7 @@ mod tests {
     #[test]
     fn extended_distance_keeps_the_marina_batch_eligible() {
         // observed batch at the Route 1 sign. at 3x the old near boundary
-        // moved to 307.84, excluding a batch the title requests at 1x.
+        // moved to 307.84, excluding a batch the title requests at 1x
         let eligible = |factor: f32| (110.0 * factor - 22.16).abs() < 112.76;
         assert!(!eligible(scaled(1.0, 3.0)));
         for multiplier in slider_values() {
