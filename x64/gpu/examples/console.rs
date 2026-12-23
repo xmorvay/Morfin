@@ -285,7 +285,7 @@ impl Scene {
             SamplerDesc { address_u: 1, address_v: 1, address_w: 1, mipmap_mode: 0, ..linear }.with_mip_lod_bias(0.75),
             SamplerDesc { address_u: 2, address_v: 2, address_w: 2, compare_enable: true, compare_op: VK_COMPARE_OP_LESS_OR_EQUAL, ..linear },
             // gather ignores min/mag filtering. a separate clamp sampler uses linear coordinate
-            // rounding on RDNA2, where a Vulkan point sampler can set TRUNC_COORD in raw S#.
+            // rounding on RDNA2, where a Vulkan point sampler can set TRUNC_COORD in raw S#
             SamplerDesc { mipmap_mode: 0, address_u: 2, address_v: 2, address_w: 2, ..linear },
         ];
         let samplers = kinds.iter().map(|k| ctx.descriptors().sampler_ssharp(k).expect("a sampler")).collect();
@@ -370,7 +370,7 @@ fn kinds(targets: &[String]) -> [u8; 8] {
     out
 }
 
-/// the SDK serializer splits the fetch program out and leaves a runtime-resolved `s_swappc` in the vertex stage.
+/// the SDK serializer splits the fetch program out and leaves a runtime-resolved `s_swappc` in the vertex stage
 fn link_vertex_fetch(code: &mut Vec<u8>, fetch: &[u8]) -> Result<(), String> {
     let insts = decode(code).map_err(|e| e.to_string())?;
     let calls: Vec<_> = insts.iter().filter(|inst| inst.name() == Some("s_swappc_b64")).collect();
@@ -834,7 +834,7 @@ fn word_taint(bytes: &[u8], word: usize) -> u8 {
 
 fn model_word(model: u32, card: u32, taint: u8) -> ModelWord {
     // the interpreter can leave placeholder bits for an image sample or a
-    // value derived from it. even an exact bit match is not evidence there.
+    // value derived from it. even an exact bit match is not evidence there
     if taint & OPAQUE != 0 {
         ModelWord::Unknown
     } else if model == card || (nan(model) && nan(card)) {
