@@ -1,4 +1,4 @@
-//! discriminating descriptor inputs, compared against the production translator.
+//! discriminating descriptor inputs, compared against the production translator
 use super::{BASE, check_writes, fixtures, images};
 use fixtures::{Case, EXPOSURE, PASS, SCENE};
 use morfin_gpu::vk::{ffi::VkPipeline, harness::Runner};
@@ -11,7 +11,7 @@ fn run(r: &Runner, pipe: VkPipeline, c: Case, words: &mut [u32]) -> Snapshot {
     push[4] = BASE as u32 + SCENE as u32;
     push[5] = BASE as u32 + PASS as u32;
     assert!(std::mem::size_of_val(words) <= 65536);
-    // SAFETY: the runner owns this idle mapped allocation; dispatch/readback synchronize.
+    // SAFETY: the runner owns this idle mapped allocation; dispatch/readback synchronize
     unsafe {
         std::ptr::copy_nonoverlapping(words.as_ptr(), BASE as *mut u32, words.len());
     }
@@ -69,7 +69,7 @@ pub fn descriptors(r: &Runner, pipes: [VkPipeline; 2]) {
     let _inputs = images::inputs(r, c, &mut d, 0);
     let mut snapshots = Vec::new();
     // a 2x2 RG16F motion texture sampled over 8x4 output pixels exposes
-    // point/linear mistakes hidden by sampling only at matching texel centers.
+    // point/linear mistakes hidden by sampling only at matching texel centers
     for values in [[0u32; 4], [0, 0x3400, 0x3400, 0]] {
         let data: Vec<_> = values.into_iter().flat_map(u32::to_le_bytes).collect();
         let motion = images::Input::new(r.context(), 34, 2, 2, &data, false, 0);
@@ -108,7 +108,7 @@ pub fn descriptors(r: &Runner, pipes: [VkPipeline; 2]) {
     d[descriptor..][..4].copy_from_slice(&original);
 
     // scalar constant-buffer normalization discards descriptor format/OOB
-    // mode and high word-1 flags, but retains address, stride and extent.
+    // mode and high word-1 flags, but retains address, stride and extent
     d[descriptor + 1] |= 0xc0000000;
     d[descriptor + 3] = 0;
     assert_eq!(
