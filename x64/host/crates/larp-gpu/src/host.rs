@@ -18315,6 +18315,8 @@ fn queue_window_uses_every_caption_interval_once() {
     assert_eq!(w.tick(1, true), Some(1));
 }
 
+mod bench_window;
+
 /// The frame rate, shown in the window's caption every second and logged
 /// every few seconds.
 struct Meter {
@@ -18332,6 +18334,7 @@ struct Meter {
     intervals: Vec<u32>,
     // Diagnostic CPU wall times can overlap. Keep them aligned with intervals
     // so a benchmark can exclude loading, screenshots and menu transitions.
+    summary: Option<bench_window::Window>,
     waits: Option<Vec<[u64; 6]>>,
     prep_copies: HitchCopies,
     back_copies: HitchCopies,
@@ -18360,6 +18363,7 @@ impl Meter {
             logged: now,
             presented: None,
             intervals: Vec::new(),
+            summary: bench_window::Window::requested(),
             waits: (std::env::var("MORFIN_FRAME_TIMES").as_deref() == Ok("1")).then(Vec::new),
             prep_copies: HitchCopies::default(),
             back_copies: HitchCopies::default(),
@@ -18436,6 +18440,11 @@ impl Meter {
         if let Some(before) = self.presented.replace(now) {
             let dt_us = (now - before).as_micros().min(u128::from(u32::MAX)) as u32;
             self.intervals.push(dt_us);
+            if let Some(summary) = &mut self.summary
+                && summary.observe(crate::queue::presented(), dt_us, crate::dlssfg::confirmed_extra())
+            {
+                self.summary = None;
+            }
             if let Some(waits) = &mut self.waits {
                 waits.push([
                     h_us[HITCH_PRESENT],
