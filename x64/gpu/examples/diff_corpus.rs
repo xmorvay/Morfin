@@ -97,7 +97,7 @@ fn journal_row(line: &str) -> Option<(blake3::Hash, Row)> {
         insts: fields.next()?.parse().ok()?,
         key: parse_field(fields.next()?)?,
         detail: parse_field(fields.next()?)?,
-        // journals from before this counter have eight fields.
+        // journals from before this counter have eight fields
         strays_past_opaque: fields.next().unwrap_or("0").parse().ok()?,
         forms: fields.next().map(|f| parse_field(f).map(|f| f.split(';').filter(|s| !s.is_empty()).map(str::to_owned).collect())).unwrap_or(Some(Vec::new()))?,
     };
@@ -111,7 +111,7 @@ fn append_row(file: &mut File, fingerprint: blake3::Hash, row: &Row) -> io::Resu
 
 fn append_start(file: &mut File, fingerprint: blake3::Hash, name: &str) -> io::Result<()> {
     writeln!(file, "{fingerprint}\t{}\tstarted\t0\t0\t0\t\t\t0", journal_field(name))?;
-    // the marker must survive a reboot before the worker dispatches this program.
+    // the marker must survive a reboot before the worker dispatches this program
     file.sync_data()
 }
 
@@ -147,7 +147,7 @@ fn compatible_header(previous: &str, expected: &str) -> bool {
     if previous == expected {
         return true;
     }
-    // earlier v1 journals recorded a worker count before the host field.
+    // earlier v1 journals recorded a worker count before the host field
     let Some((settings, host)) = previous.split_once(" host=") else { return false };
     let Some((settings, threads)) = settings.rsplit_once(" threads=") else { return false };
     threads.parse::<usize>().is_ok()
