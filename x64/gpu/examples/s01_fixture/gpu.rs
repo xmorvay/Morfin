@@ -1,4 +1,4 @@
-//! Vulkan attachments and pipeline setup shared by the pixel audit examples.
+//! Vulkan attachments and pipeline setup shared by the pixel audit examples
 use morfin_gpu::vk::ffi::*;
 use morfin_gpu::vk::harness::STAGE_MESH;
 use morfin_gpu::vk::{NativeImage, NativeImageDesc, VkContext, VkError, cmd_transition_image};
@@ -65,7 +65,7 @@ impl Targets {
             .collect();
         let depth =
             NativeImage::create(ctx, NativeImageDesc::depth_stencil(20, width, height)).unwrap();
-        // the default image views have sampled-only usage.
+        // the default image views have sampled-only usage
         let views = colours
             .iter()
             .map(|img| {
@@ -117,7 +117,7 @@ impl Targets {
                     VK_ACCESS_2_TRANSFER_READ_BIT,
                 );
             } else {
-                // a previous iteration may still be reading these images.
+                // a previous iteration may still be reading these images
                 cmd_transition_image(
                     ctx,
                     cmd,
