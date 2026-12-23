@@ -1,6 +1,6 @@
 //! snapshot the title's graphics heap by upload generation. CPU-written
 //! tiles only change through heap_send. GPU-writable tiles are recorded on
-//! the exact list that reads them, never taken from CPU memory.
+//! the exact list that reads them, never taken from CPU memory
 use super::*;
 use crate::{barriers::Wait, host::transition};
 use morfin_vk::vk::interop::{FrameFeed, FrameTile, MeshBuffer};
@@ -101,7 +101,7 @@ fn copy(
 ) {
     let dst = dest.resource();
     // SAFETY: each run fits the pinned heap and the packed transfer. both
-    // resources are kept alive through the submission's completion.
+    // resources are kept alive through the submission's completion
     unsafe {
         list.ResourceBarrier(&[transition(
             dst,
@@ -156,7 +156,7 @@ pub(super) fn record(
         return Err("frame graphics heap size".into());
     }
     // round copies outwards at both ends. the descriptor sees only the
-    // requested bytes; global page identities survive narrower SRVs.
+    // requested bytes; global page identities survive narrower SRVs
     let first = (src.offset / PAGE) as usize;
     let stop = (src.offset + src.len).next_multiple_of(PAGE).min(bytes);
     let span = stop - first as u64 * PAGE;
@@ -170,11 +170,11 @@ pub(super) fn record(
         .collect();
     {
         // submission is delayed relative to recording. hold room for the
-        // first generation and dirty replacements before capturing textures.
+        // first generation and dirty replacements before capturing textures
         let mut s = state();
         if s.reserved.is_none() {
             // the first draw can name just a slice. hold enough credit
-            // for subsequent full views, before admitting other pages.
+            // for subsequent full views, before admitting other pages
             let size = bytes.next_multiple_of(PAGE) + (32 << 20);
             if !reserve(size) {
                 return Err("frame input budget".into());
@@ -209,7 +209,7 @@ pub(super) fn record(
 }
 
 // called once at the end of the graphics submission, after its final heap
-// drain. all lists in this submission see exactly this CPU-upload generation.
+// drain. all lists in this submission see exactly this CPU-upload generation
 pub(crate) fn publish(device: &ID3D12Device, number: u64, list: &ID3D12GraphicsCommandList) {
     let mut s = state();
     s.through = number;
