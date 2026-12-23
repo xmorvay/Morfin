@@ -11,17 +11,17 @@ use clap::Parser;
 #[derive(Parser)]
 #[command(name = "cargo xtask", bin_name = "cargo xtask")]
 enum Task {
-    /// verify and repair graphics and controller libraries in an existing installation.
+    /// verify and repair graphics and controller libraries in an existing installation
     Runtimes {
         #[arg(long)]
         destination: Option<PathBuf>,
     },
-    /// build the Windows runtime and launcher, then package a fresh install.
+    /// build the Windows runtime and launcher, then package a fresh install
     Build {
-        /// new output folder (defaults to dist/Morfin).
+        /// new output folder (defaults to dist/Morfin)
         #[arg(long)]
         destination: Option<PathBuf>,
-        /// package existing Release binaries without recompiling.
+        /// package existing Release binaries without recompiling
         #[arg(long)]
         stage_only: bool,
     },
@@ -30,7 +30,7 @@ enum Task {
 #[cfg(windows)]
 fn local_time() -> String {
     let mut time = windows_sys::Win32::Foundation::SYSTEMTIME::default();
-    // SAFETY: GetLocalTime writes one SYSTEMTIME to this valid mutable pointer.
+    // SAFETY: GetLocalTime writes one SYSTEMTIME to this valid mutable pointer
     unsafe { windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut time) };
     format!(
         "{:04}{:02}{:02}{:02}{:02}{:02}",
@@ -75,7 +75,7 @@ fn run(command: &mut Command, id: &str) -> Result<()> {
             if !output.status.success() {
                 anstream::eprintln!("{line}");
             } else if let Some(message) = line.trim().strip_prefix("warning: ") {
-                // MSVC reports successful import-library creation on stdout.
+                // MSVC reports successful import-library creation on stdout
                 let library = message.starts_with("linker stdout:")
                     && message.contains(".lib")
                     && message.contains(".exp");
@@ -97,7 +97,7 @@ fn run(command: &mut Command, id: &str) -> Result<()> {
 }
 
 fn revision() -> Result<String> {
-    // source ZIPs have no Git metadata, even when unpacked inside another repository.
+    // source ZIPs have no Git metadata, even when unpacked inside another repository
     if !Path::new(".git").try_exists()? {
         return Ok("source".into());
     }
