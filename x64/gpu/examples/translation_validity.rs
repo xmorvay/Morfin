@@ -52,7 +52,7 @@ fn invalid(bytes: &[u8]) -> Option<String> {
         Ok(child) => child,
         Err(e) => return Some(format!("spirv-val failed: {e}")),
     };
-    // a module spirv-val rejects early closes its input before all of it is written.
+    // a module spirv-val rejects early closes its input before all of it is written
     let _ = child.stdin.take().expect("piped").write_all(bytes);
     match child.wait_with_output() {
         Ok(out) if out.status.success() => None,
