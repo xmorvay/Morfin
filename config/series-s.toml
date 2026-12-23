@@ -1,0 +1,16 @@
+[display]
+console_profile = "series-s"
+resolution = "1920x1080"
+tree_lod_distance = 1.25
+texture_detail = "full"
+texture_residency = "immediate"
+small_objects = "default"
+colour_filter = true
+frame_pacing = "game"
+load_ray_tracing = true
+
+[input]
+key_binds = "tr-q"
+
+[title]
+turkish_subtitles = true

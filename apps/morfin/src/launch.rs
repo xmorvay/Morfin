@@ -101,11 +101,12 @@ fn run_inner(
         host.is_file(),
         "Morfin.exe eksik. Windows paketini cargo xtask build ile derleyin."
     );
-    let profile = Profile::load(bin.join("config.toml"))?;
     let local = PathBuf::from(env::var_os("LOCALAPPDATA").context("LOCALAPPDATA")?)
         .join("Morfin")
         .join("Windows");
     let d3d12 = !compose && world.is_none() && frame.is_none();
+    let settings = crate::first_run::settings_path(&local, Some(&folder));
+    let profile = crate::first_run::profile(bin, &settings, play && d3d12)?;
     let console = console_profile(profile.value("display.console_profile"), d3d12);
     let mut cmd = Command::new(host);
     if env::var_os("LARP_RESOLUTION").is_none() {

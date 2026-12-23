@@ -12,6 +12,10 @@ impl Profile {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Self::default()),
             Err(e) => return Err(e.into()),
         };
+        Self::parse(&text)
+    }
+
+    pub fn parse(text: &str) -> Result<Self> {
         Ok(Self(text.parse().context("Could not read config.toml")?))
     }
     pub fn value(&self, name: &str) -> Option<&str> {

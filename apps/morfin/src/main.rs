@@ -4,6 +4,8 @@ mod bindings;
 #[cfg(windows)]
 mod console;
 #[cfg(windows)]
+mod first_run;
+#[cfg(windows)]
 mod launch;
 #[cfg(windows)]
 mod library;

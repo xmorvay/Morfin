@@ -17,6 +17,23 @@ mod catalog;
 #[path = "../../../x64/host/crates/larp-hle/src/settings/file.rs"]
 mod file;
 
+/// The same detail settings used by the 1080p profile. Auto selects DLSS
+/// when it is available and keeps the host's device checks in control.
+pub fn starter_ini() -> &'static str {
+    static INI: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        let mut doc = file::File::parse(include_str!("../../../config/dlss-detail.ini"));
+        for (key, value) in [
+            ("upscaler", "default"),
+            ("frame_generator", "default"),
+            ("frame_generation", "2x"),
+        ] {
+            doc.set(key, value, catalog::Page::Picture);
+        }
+        format!("{}\n{}", crate::first_run::HEADER, doc.text())
+    });
+    &INI
+}
+
 fn definitions() -> impl Iterator<Item = &'static catalog::Setting> {
     catalog::SETTINGS.iter()
 }
@@ -166,37 +183,42 @@ fn edit_binding(text: &str, key: &str, value: &str) -> String {
 pub struct Options {
     path: Option<PathBuf>,
     original: Option<String>,
+    initial: &'static str,
     controls: bool,
     pub rows: Vec<Row>,
 }
 impl Options {
-    pub fn current(tab: Tab, folder: Option<&Path>) -> Result<Self> {
-        use morfin_heart::achievements::{DEFAULT_TITLE_ID, detect_title_id};
+    pub fn current(tab: Tab, folder: Option<&Path>, dx12: bool) -> Result<Self> {
         if tab == Tab::General {
             return Ok(Self::default());
         }
         let local = PathBuf::from(env::var_os("LOCALAPPDATA").context("Missing LOCALAPPDATA")?)
             .join("Morfin/Windows");
+        let exe = env::current_exe()?;
+        let bin = exe.parent().context("Missing launcher folder")?;
         let path = if tab == Tab::Controls {
-            let profile = Profile::load(env::current_exe()?.with_file_name("config.toml"))?;
+            let profile = Profile::load(bin.join("config.toml"))?;
             ensure!(
                 profile.tr_q() && env::var_os("LARP_MNK_BINDINGS").is_none(),
                 "Custom input profile"
             );
             local.join("bindings-trq.ini")
         } else {
-            let id = folder.and_then(detect_title_id).unwrap_or(DEFAULT_TITLE_ID);
-            let data = env::var_os("LARP_DATA_DIR")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| local.join("data"));
-            data.join(format!("{id:08X}/settings.ini"))
+            crate::first_run::settings_path(&local, folder)
         };
+        if tab != Tab::Controls && crate::first_run::eligible(bin, &path, dx12)? {
+            return Self::load_initial(tab, Some(path), starter_ini());
+        }
         Self::load(tab, Some(path))
     }
 
     pub fn load(tab: Tab, path: Option<PathBuf>) -> Result<Self> {
+        Self::load_initial(tab, path, "")
+    }
+
+    fn load_initial(tab: Tab, path: Option<PathBuf>, initial: &'static str) -> Result<Self> {
         let original = path.as_deref().map(read).transpose()?.flatten();
-        let text = original.as_deref().unwrap_or("");
+        let text = original.as_deref().unwrap_or(initial);
         let rows =
             match tab {
                 Tab::General => Vec::new(),
@@ -266,6 +288,7 @@ impl Options {
         Ok(Self {
             path,
             original,
+            initial,
             controls: tab == Tab::Controls,
             rows,
         })
@@ -283,7 +306,7 @@ impl Options {
         let next = if self.controls {
             edit_binding(self.original.as_deref().unwrap_or(STOCK), item.key, value)
         } else {
-            let mut doc = file::File::parse(self.original.as_deref().unwrap_or(""));
+            let mut doc = file::File::parse(self.original.as_deref().unwrap_or(self.initial));
             doc.set(item.key, value, catalog::Page::Picture);
             doc.text()
         };
@@ -314,6 +337,63 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn starter_values_match_the_detail_preset_and_allow_other_gpus() {
+        check_profile(starter_ini());
+        let doc = file::File::parse(starter_ini());
+        let values = doc
+            .entries()
+            .map(|e| (e.key, e.value))
+            .collect::<std::collections::HashMap<_, _>>();
+        for (key, value) in [
+            ("frame_rate", "120"),
+            ("frame_generation", "2x"),
+            ("frame_generator", "default"),
+            ("upscaler", "default"),
+            ("upscaler_mode", "fine detail"),
+            ("tree_quality", "medium"),
+            ("imposter_quality", "medium"),
+            ("texture_quality", "high"),
+            ("texture_streaming_quality", "medium"),
+            ("tex_lod_scale_buildings", "1.5"),
+            ("tex_lod_scale_lod", "3"),
+            ("tex_lod_scale_slod1", "6"),
+            ("global_illumination_quality", "high"),
+            ("local_shadow_quality", "high"),
+            ("shadow_grass_shadows", "medium"),
+            ("volumetrics_lighting_quality", "medium"),
+            ("water_simulation_quality", "high"),
+            ("water_surface_wave_sim_quality", "high"),
+        ] {
+            assert_eq!(values.get(key), Some(&value), "{key}");
+        }
+    }
+
+    #[test]
+    fn editing_before_first_play_keeps_all_other_defaults() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("7952987A/settings.ini");
+        let mut opts = Options::load_initial(Tab::Display, Some(path.clone()), starter_ini())?;
+        let i = opts
+            .rows
+            .iter()
+            .position(|r| r.key == "frame_rate")
+            .unwrap();
+        assert_eq!(opts.rows[i].value(), "120 FPS");
+        assert!(!path.exists());
+        opts.rows[i].locked = false;
+        opts.adjust(i, 1)?;
+        let edited = fs::read_to_string(&path)?;
+        assert!(edited.contains("tree_quality = medium"));
+        assert!(!edited.contains("frame_rate = 120"));
+        assert_eq!(
+            crate::first_run::profile(dir.path(), &path, true)?.tree_distance(),
+            Some(1.25)
+        );
+        assert_eq!(fs::read_to_string(path)?, edited);
+        Ok(())
+    }
 
     #[test]
     fn bundled_quality_profile_uses_supported_ini_values() {

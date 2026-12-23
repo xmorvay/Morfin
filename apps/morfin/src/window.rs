@@ -431,7 +431,7 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
                         view.focus = None;
                         hover = None;
                         view.options =
-                            Options::current(tab, folder.as_deref()).unwrap_or_else(|err| {
+                            Options::current(tab, folder.as_deref(), mode == Renderer::Dx12).unwrap_or_else(|err| {
                                 eprintln!("{err:#}");
                                 status = Some(if tab == Tab::Controls {
                                     "Check the input profile."
