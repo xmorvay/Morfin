@@ -30,14 +30,14 @@ float4 texel(float4 at : SV_Position) : SV_Target {
     float4 col = panel.Load(int3(int2(at.xy) - origin, 0));
     // Convert straight display RGB, then premultiply in the target's space.
     float3 straight = saturate(col.rgb / max(col.a, 1e-4));
-    // Distinguish the violet word from neutral text and its dark shadow.
+    // Distinguish the rose word from neutral text and its dark shadow.
     // Whiten in display space before the HDR transform, preserving coverage.
     if (credit_width_inv > 0.0) {
         float u = (at.x - origin.x) * credit_width_inv;
-        float violet = smoothstep(0.01, 0.09, straight.b - straight.g);
-        float shine = violet * (1.0 - smoothstep(0.06, 0.33, abs(u - glint_position)));
+        float rose = smoothstep(0.04, 0.23, straight.r - straight.g);
+        float shine = rose * (1.0 - smoothstep(0.0, 0.36, abs(u - glint_position)));
         straight = lerp(straight, float3(1, 1, 1), shine);
-        col.a *= lerp(0.78 + 0.09 * violet, 1.0, shine);
+        col.a *= lerp(0.78 + 0.09 * rose, 1.0, shine);
         col.rgb = straight * col.a;
     }
     if (paper_white_nits > 0.0) {
@@ -247,7 +247,8 @@ impl Pass {
 // fully outside the texture so crossing the period boundary is invisible.
 fn glint(seconds: f64) -> f32 {
     let phase = seconds.rem_euclid(2.0);
-    (0.18 + 1.24 * (phase / 1.25).min(1.0)) as f32
+    let t = (phase / 1.7).min(1.0);
+    (0.18 + 1.24 * (t * t * (3.0 - 2.0 * t))) as f32
 }
 
 impl View<'_> {

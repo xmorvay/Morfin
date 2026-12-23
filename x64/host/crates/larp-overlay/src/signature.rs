@@ -42,15 +42,15 @@ pub fn draw((width, height): (u32, u32)) -> Option<(u32, u32, Picture)> {
         }
     }
     // Split in the space before Morfin in the source mask, independent of output scale.
-    let violet_start = pad + (780 * ink_w + LETTERS.width() / 2) / LETTERS.width();
+    let rose_start = pad + (780 * ink_w + LETTERS.width() / 2) / LETTERS.width();
     let (pixels, alpha) = mask
         .iter()
         .zip(shadow)
         .enumerate()
         .map(|(i, (c, shade))| {
             let ink = (c * 1.18).min(1.0) * 0.94;
-            let colour = if i as u32 % w >= violet_start {
-                [182.0, 156.0, 255.0]
+            let colour = if i as u32 % w >= rose_start {
+                [255.0, 172.0, 193.0]
             } else {
                 [250.0, 248.0, 244.0]
             };
@@ -86,21 +86,21 @@ mod tests {
             assert_eq!(image.alpha.len(), (image.width * image.height) as usize);
             assert!(image.alpha.contains(&0) && image.alpha.iter().any(|&a| a > 145));
             assert!(image.alpha.iter().all(|&a| a < 250));
-            let mut violet = false;
+            let mut rose = false;
             let mut white = false;
             for (i, &[r, g, b]) in image.pixels.iter().enumerate() {
                 if r < 100 {
                     continue;
                 }
-                if b > r {
+                if b > g {
                     assert!(i as u32 % image.width > image.width / 2);
-                    violet = true;
+                    rose = true;
                 } else {
                     assert!((i as u32 % image.width) < image.width * 2 / 3);
                     white = true;
                 }
             }
-            assert!(white && violet);
+            assert!(white && rose);
             for (&a, rgb) in image.alpha.iter().zip(&image.pixels) {
                 assert!(rgb.iter().all(|&v| v <= a));
             }
