@@ -1,5 +1,5 @@
 //! appended to the pinned host as a child of host.rs. only the game's original
-//! planes go through PengVIn. Morfin overlays stay at physical output size.
+//! planes go through PengVIn. Morfin overlays stay at physical output size
 use super::Host;
 use crate::{barriers, resource::HostTexture};
 use morfin_vk::vk::interop::{Presenter, Surface};
@@ -61,7 +61,7 @@ pub(super) fn scene(
     let shapes = &shapes[..=over.len()];
     let sources = std::iter::once(shown).chain(over.iter().map(|p| p.0));
     for (source, shape) in sources.clone().zip(shapes) {
-        // SAFETY: title references are retained throughout the present.
+        // SAFETY: title references are retained throughout the present
         let desc = unsafe { source.texture.GetDesc() };
         if desc.MipLevels != 1
             || desc.DepthOrArraySize != 1
@@ -126,7 +126,7 @@ pub(super) fn scene(
     }
     // SAFETY: Host::present holds the presentation lock. run_own_over_picture
     // orders the reader behind outstanding compute and graphics writers. the
-    // output copy stays on the same direct queue and the flight owns the COM ref.
+    // output copy stays on the same direct queue and the flight owns the COM ref
     let image = unsafe {
         stage.compose(
             &host.device,
@@ -163,7 +163,7 @@ pub(super) fn scene(
             Some(output)
         }
         Err(error) => {
-            // never reuse a partially submitted timeline after a failure.
+            // never reuse a partially submitted timeline after a failure
             tracing::warn!(%error, frame,"Morfin: Vulkan composition stopped, using D3D12");
             state.failed = true;
             None
