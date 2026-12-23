@@ -541,14 +541,14 @@ dependencies = [
 
 [[package]]
 name = "morfin-formats"
-version = "0.10.2"
+version = "0.10.3"
 dependencies = [
  "fast-bcpack",
 ]
 
 [[package]]
 name = "morfin-game"
-version = "0.10.2"
+version = "0.10.3"
 dependencies = [
  "morfin-pe",
  "rico",
@@ -556,7 +556,7 @@ dependencies = [
 
 [[package]]
 name = "morfin-heart"
-version = "0.10.2"
+version = "0.10.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -570,7 +570,7 @@ dependencies = [
 
 [[package]]
 name = "morfin-host"
-version = "0.10.2"
+version = "0.10.3"
 dependencies = [
  "anyhow",
  "blake3",
@@ -756,7 +756,7 @@ dependencies = [
 
 [[package]]
 name = "morfin-linux"
-version = "0.10.2"
+version = "0.10.3"
 dependencies = [
  "gimli",
  "libc",
@@ -766,7 +766,7 @@ dependencies = [
 
 [[package]]
 name = "morfin-loader"
-version = "0.10.2"
+version = "0.10.3"
 dependencies = [
  "anyhow",
  "blake3",
@@ -791,11 +791,11 @@ dependencies = [
 
 [[package]]
 name = "morfin-mod"
-version = "0.10.2"
+version = "0.10.3"
 
 [[package]]
 name = "morfin-pe"
-version = "0.10.2"
+version = "0.10.3"
 dependencies = [
  "object",
  "thiserror",
@@ -803,11 +803,11 @@ dependencies = [
 
 [[package]]
 name = "morfin-probe"
-version = "0.10.2"
+version = "0.10.3"
 
 [[package]]
 name = "morfin-shader"
-version = "0.10.2"
+version = "0.10.3"
 dependencies = [
  "proc-macro2",
  "sha2",
@@ -818,11 +818,11 @@ dependencies = [
 
 [[package]]
 name = "morfin-text"
-version = "0.10.2"
+version = "0.10.3"
 
 [[package]]
 name = "morfin-vk"
-version = "0.10.2"
+version = "0.10.3"
 dependencies = [
  "ab_glyph",
  "blake3",
@@ -846,7 +846,7 @@ dependencies = [
 
 [[package]]
 name = "morfin-win32"
-version = "0.10.2"
+version = "0.10.3"
 dependencies = [
  "ab_glyph",
  "image",
@@ -997,7 +997,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "rico"
-version = "0.10.2"
+version = "0.10.3"
 dependencies = [
  "morfin-heart",
  "morfin-linux",
