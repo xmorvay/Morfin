@@ -16,7 +16,7 @@ const PLANS: &[&[u32]] = &[
 ];
 
 // seven-row S17 grids sampled on the stress route. these exercise the live size range
-// with synthetic geometry, including long runs in one row and empty rows.
+// with synthetic geometry, including long runs in one row and empty rows
 const RIGID_PLANS: &[&[u32]] = &[
     &[1, 1, 2, 4, 1, 1, 9],
     &[11, 9, 1, 23, 21, 4, 1],
