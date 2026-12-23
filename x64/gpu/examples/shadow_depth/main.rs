@@ -170,7 +170,7 @@ fn main() -> Result<()> {
         .iter()
         .map(|name| candidate(name))
         .collect::<Result<Vec<_>>>()?;
-    // `time` runs the `gpu` parity checks, then times what passed.
+    // `time` runs the `gpu` parity checks, then times what passed
     let ctx = if mode != "offline" {
         Some(VkContext::global()?)
     } else {
@@ -185,7 +185,7 @@ fn main() -> Result<()> {
         }
     };
     // GFX12 runs the title at its own addresses with native 64-lane waves. NVIDIA runs it rebased into an arena,
-    // with indexed descriptors and the translator's 64-lane waves: S02's Rebased module.
+    // with indexed descriptors and the translator's 64-lane waves: S02's Rebased module
     let rebased = target.addresses == Addresses::Rebased;
     let gfx12 =
         target.gfx == HostGfx::Gfx12 && target.native_lanes() && target.declares_f32_flush();
@@ -199,7 +199,7 @@ fn main() -> Result<()> {
         scene::BASE
     };
     let data = scene::build(shader, base);
-    // keep the original synthetic scene and depth digests comparable across runs.
+    // keep the original synthetic scene and depth digests comparable across runs
     let split = (scene::NO_POINTS * workloads::STRIDE as usize).min(data.len());
     println!(
         "{stage} synthetic base={base:#x} bytes={split} sha256={}",
