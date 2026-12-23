@@ -152,7 +152,7 @@ impl Sample<'_> {
     }
 
     pub fn size_at(&self, scale: f32) -> (f32, f32) {
-        if self.monitor { return monitor::size(scale); }
+        if self.monitor { return monitor::size(self, scale); }
         let (rows, ratio) = Self::raster_scale(scale);
         let c = self.layout(rows, false).canvas;
         (

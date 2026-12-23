@@ -44,8 +44,8 @@ pub fn panel_scale() -> u32 {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u32)]
 pub enum PanelPosition {
-    #[default]
     TopLeft,
+    #[default]
     TopRight,
     BottomLeft,
     BottomRight,
@@ -54,15 +54,15 @@ pub enum PanelPosition {
 impl PanelPosition {
     pub fn from_index(index: u32) -> Self {
         match index {
-            1 => Self::TopRight,
+            0 => Self::TopLeft,
             2 => Self::BottomLeft,
             3 => Self::BottomRight,
-            _ => Self::TopLeft,
+            _ => Self::TopRight,
         }
     }
 }
 
-static POSITION: AtomicU32 = AtomicU32::new(0);
+static POSITION: AtomicU32 = AtomicU32::new(PanelPosition::TopRight as u32);
 static MENU_PERCENT: AtomicU32 = AtomicU32::new(100);
 // Match the default used when the settings menu resets panel opacity.
 static OPACITY: AtomicU32 = AtomicU32::new(80);

@@ -250,6 +250,7 @@ pub static VULKAN_COMPOSITE: std::sync::atomic::AtomicBool = std::sync::atomic::
 impl PerfView {
     fn morfin_sample(&self) -> crate::morfin_hud::Sample<'_> {
         let mut sample = crate::morfin_hud::Sample {
+            monitor: true,
             frames_ms: &self.frames_ms,
             fps: self.fps,
             ms: self.frame_ms,
@@ -268,7 +269,6 @@ impl PerfView {
         };
         if let Some(full) = &self.full {
             sample.full = true;
-            sample.monitor = true;
             sample.gpu_celsius = full.gpu_celsius;
             sample.cpu = full.cpu.as_ref().map(|cpu| cpu.pc);
             sample.gpu = full.gpu_percent;

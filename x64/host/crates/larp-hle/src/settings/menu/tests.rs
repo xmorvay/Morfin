@@ -829,16 +829,16 @@ fn panel_edits_preview_before_save_round_trip_and_reset() {
     let text = "[picture]\n; keep\npanel_position = default\nmenu_scale = default\noverlay_opacity = default\n";
     std::fs::write(&s.path, text).unwrap();
     let state = || (overlay::panel_position(), overlay::menu_scale(), overlay::overlay_opacity());
-    let defaults = (TopLeft, 100, 80);
+    let defaults = (TopRight, 100, 80);
     assert_eq!(state(), defaults);
     let now = Instant::now();
     for (key, action, saved, expected) in [
-        ("panel_position", Action::Step(1), "top-right", (TopRight, 100, 80)),
+        ("panel_position", Action::Step(-1), "top-left", (TopLeft, 100, 80)),
         ("panel_position", Action::Fraction(1.0), "bottom-right", (BottomRight, 100, 80)),
-        ("menu_scale", Action::Fraction(0.125), "80%", (TopLeft, 80, 80)),
-        ("menu_scale", Action::Fraction(1.0), "115%", (TopLeft, 115, 80)),
-        ("overlay_opacity", Action::Fraction(0.0), "40%", (TopLeft, 100, 40)),
-        ("overlay_opacity", Action::Step(1), "85%", (TopLeft, 100, 85)),
+        ("menu_scale", Action::Fraction(0.125), "80%", (TopRight, 80, 80)),
+        ("menu_scale", Action::Fraction(1.0), "115%", (TopRight, 115, 80)),
+        ("overlay_opacity", Action::Fraction(0.0), "40%", (TopRight, 100, 40)),
+        ("overlay_opacity", Action::Step(1), "85%", (TopRight, 100, 85)),
     ] {
         assert!(file::default_text().contains(&format!("{key} = default\n")));
         select(&mut s, Tab::Display, Item::Option(key));
