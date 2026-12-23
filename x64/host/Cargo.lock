@@ -465,14 +465,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "larp-overlay"
-version = "0.1.0"
-dependencies = [
- "ab_glyph",
- "image",
-]
-
-[[package]]
 name = "larp-pe"
 version = "0.1.0"
 dependencies = [
@@ -694,11 +686,11 @@ dependencies = [
  "anyhow",
  "blake3",
  "cc",
- "larp-overlay",
  "larp-pipeline",
  "larp-shader",
  "larp-tracy",
  "morfin-host-formats",
+ "morfin-host-overlay",
  "morfin-vk",
  "serde",
  "serde_json",
@@ -714,7 +706,6 @@ name = "morfin-host-hle"
 version = "0.1.0"
 dependencies = [
  "blake3",
- "larp-overlay",
  "larp-pe",
  "larp-tracy",
  "morfin-host-core",
@@ -724,6 +715,7 @@ dependencies = [
  "morfin-host-gpu",
  "morfin-host-loader",
  "morfin-host-opus",
+ "morfin-host-overlay",
  "opus-pure",
  "tracing",
  "windows",
@@ -752,6 +744,14 @@ name = "morfin-host-opus"
 version = "0.1.0"
 dependencies = [
  "cc",
+]
+
+[[package]]
+name = "morfin-host-overlay"
+version = "0.1.0"
+dependencies = [
+ "ab_glyph",
+ "image",
 ]
 
 [[package]]

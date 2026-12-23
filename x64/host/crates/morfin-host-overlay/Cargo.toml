@@ -1,5 +1,5 @@
 [package]
-name = "larp-overlay"
+name = "morfin-host-overlay"
 description = "The in-game overlays' look: theme, text, drawing, panels and hit testing. No D3D12 or Windows."
 version.workspace = true
 edition.workspace = true

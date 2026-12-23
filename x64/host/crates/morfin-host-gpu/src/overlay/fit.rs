@@ -2,7 +2,7 @@
 //! go to the same layout that measured the picture.
 
 use super::PanelPosition;
-use larp_overlay::{Notice, Point, Size, settings::SIZE};
+use morfin_host_overlay::{Notice, Point, Size, settings::SIZE};
 
 // F9 and notices share a type scale. Keep the smallest HUD body text
 // at 11 pixels when possible, including at reduced user zoom.
@@ -135,12 +135,12 @@ mod tests {
         let progress = Notice::Progress {
             headline: "Preparing shaders".into(), detail: None, done: Some((1, 2)), warning: None,
         };
-        let mut view = larp_overlay::PerfView {
+        let mut view = morfin_host_overlay::PerfView {
             fps: Some(60.0), render: Some(([1280, 720], [1920, 1080])), ..Default::default()
         };
         let compact = view.size();
         view.frames_ms = vec![16.7; 120];
-        view.frame_generation = Some(larp_overlay::perf::FrameGeneration {
+        view.frame_generation = Some(morfin_host_overlay::perf::FrameGeneration {
             backend: "DLSS".into(), ratio: 2.0, fps: 120.0,
         });
         let graph = view.size();

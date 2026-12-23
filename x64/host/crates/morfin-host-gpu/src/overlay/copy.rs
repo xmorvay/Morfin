@@ -3,7 +3,7 @@
 use std::mem::MaybeUninit;
 use std::sync::{Arc, Mutex, Weak};
 use std::sync::atomic::{AtomicU8, Ordering};
-use larp_overlay::Picture;
+use morfin_host_overlay::Picture;
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 
@@ -297,7 +297,7 @@ mod tests {
     #[test]
     fn only_overlapping_huds_hide_behind_settings() {
         use crate::overlay::fit;
-        use larp_overlay::{PerfView, Size, settings::SIZE};
+        use morfin_host_overlay::{PerfView, Size, settings::SIZE};
         let screen = (2560, 1440);
         let raster = |size: Size, fit: Fit| {
             prepared(fit, (size.width * fit.scale).round() as u32, (size.height * fit.scale).round() as u32)

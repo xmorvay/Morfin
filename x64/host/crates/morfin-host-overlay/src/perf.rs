@@ -244,7 +244,7 @@ mod tests {
 }
 
 // Adapt the Windows sampler to PengVIn's portable panel. This code is appended
-// to larp-overlay::perf at build time; all drawing stays in the shared HUD.
+// to morfin-host-overlay::perf at build time; all drawing stays in the shared HUD.
 pub static VULKAN_COMPOSITE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 impl PerfView {

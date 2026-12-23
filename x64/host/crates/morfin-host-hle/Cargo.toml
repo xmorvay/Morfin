@@ -17,7 +17,7 @@ morfin-host-game.workspace = true
 morfin-host-deflate.workspace = true
 morfin-host-opus.workspace = true
 # Not in the workspace's Cargo.toml: that file is part of the shader cache's identity.
-larp-overlay = { path = "../larp-overlay" }
+morfin-host-overlay = { path = "../morfin-host-overlay" }
 opus-pure.workspace = true
 zlib-rs.workspace = true
 blake3.workspace = true

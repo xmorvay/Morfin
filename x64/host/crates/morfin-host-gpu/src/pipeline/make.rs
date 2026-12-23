@@ -2570,7 +2570,7 @@ fn progress(baseline: ProgressCounts) {
     }
 }
 
-fn progress_panel(text: ProgressText, made: u64, of: u64, pressure: Option<Pressure>) -> larp_overlay::Notice {
+fn progress_panel(text: ProgressText, made: u64, of: u64, pressure: Option<Pressure>) -> morfin_host_overlay::Notice {
     let warning = pressure.map(|Pressure { resource, slots }| {
         let resource = match resource {
             super::MemoryLimit::Commit => "virtual memory",
@@ -2579,7 +2579,7 @@ fn progress_panel(text: ProgressText, made: u64, of: u64, pressure: Option<Press
         let workers = if slots == 1 { "worker" } else { "workers" };
         format!("Low on {resource}, up to {slots} {workers}")
     });
-    larp_overlay::Notice::Progress {
+    morfin_host_overlay::Notice::Progress {
         headline: text.headline.into(),
         detail: text.detail.map(str::to_owned),
         done: (text.meter && of != 0).then_some((made, of)),
@@ -4276,7 +4276,7 @@ mod tests {
         let checking = ProgressText { headline: "Shader önbelleği denetleniyor", detail: None, meter: false };
         for (of, listing) in [(0, true), (0, false), (10, true)] {
             assert_eq!(window.tick(empty, 0, of, listing), checking);
-            assert!(matches!(progress_panel(checking, of, of, None), larp_overlay::Notice::Progress {
+            assert!(matches!(progress_panel(checking, of, of, None), morfin_host_overlay::Notice::Progress {
                 done: None, detail: None, warning: None, ..
             }));
         }
@@ -4352,7 +4352,7 @@ mod tests {
         };
         for (made, of) in [(0, 0), (123_456, 654_321), (u64::MAX, u64::MAX)] {
             let notice = progress_panel(text, made, of, None);
-            assert_eq!(notice, larp_overlay::Notice::Progress {
+            assert_eq!(notice, morfin_host_overlay::Notice::Progress {
                 headline: text.headline.into(),
                 detail: text.detail.map(str::to_owned),
                 done: (of != 0).then_some((made, of)),
@@ -5121,14 +5121,14 @@ mod tests {
         ] {
             assert!(queue.pause_for_memory(2, || Some((commit << 20, phys << 20))));
             let notice = progress_panel(text, 17, 42, queue.pressure(8));
-            let larp_overlay::Notice::Progress { warning, .. } = notice else { panic!("missing progress") };
+            let morfin_host_overlay::Notice::Progress { warning, .. } = notice else { panic!("missing progress") };
             assert_eq!(warning.as_deref(), Some(message));
             assert_eq!(queue.pressure(1), None);
         }
         assert_eq!(queue.pressure(2), None);
         assert!(!queue.pause_for_memory(2, || Some((3 * GIB, 3 * GIB))));
         let notice = progress_panel(text, 17, 42, queue.pressure(8));
-        assert!(matches!(notice, larp_overlay::Notice::Progress { warning: None, .. }));
+        assert!(matches!(notice, morfin_host_overlay::Notice::Progress { warning: None, .. }));
         assert!(queue.pause_for_memory(2, || Some((GIB, GIB))));
         assert!(queue.pop(0).is_some());
         assert_eq!(queue.pressure(8), None);

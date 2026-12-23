@@ -2,7 +2,7 @@
 //! drag by item, so a new layout cannot give it to a neighbouring setting.
 
 use super::*;
-use larp_overlay::Point;
+use morfin_host_overlay::Point;
 use pointer::Pointer;
 
 #[derive(Clone, Copy)]

@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 
-use larp_overlay::settings::{Row, Target};
-use larp_overlay::{Notice, PerfView, Point, SettingsView, Theme};
+use morfin_host_overlay::settings::{Row, Target};
+use morfin_host_overlay::{Notice, PerfView, Point, SettingsView, Theme};
 use super::copy::{self, Output, Pool, Prepared};
 use super::fit::{self, Room};
 use crate::host::Host;
@@ -182,7 +182,7 @@ impl Job {
         let size = self.output.size;
         let fit = match &*self.scene {
             Scene::Signature => {
-                let Some((x, y, picture)) = larp_overlay::signature::draw(size) else { return Ok(None) };
+                let Some((x, y, picture)) = morfin_host_overlay::signature::draw(size) else { return Ok(None) };
                 let fit = fit::Fit { x, y, scale: 1.0, most: 0.0 };
                 return copy::prepare(host, &self.pool, self.output, &picture, fit).map(Some).ok_or(());
             }
@@ -206,7 +206,7 @@ impl Job {
             Scene::Sight => {
                 let n = sight::side(size.1);
                 let (pixels, alpha) = (0..n*n).map(|p| sight::pixel(n,p%n,p/n)).unzip();
-                larp_overlay::Picture {width:n, height:n, pixels, alpha, corner:0}
+                morfin_host_overlay::Picture {width:n, height:n, pixels, alpha, corner:0}
             }
             Scene::Notice(view) => view.morfin_draw(theme, fit.scale, fit.most, self.output.opacity),
         };
@@ -218,7 +218,7 @@ fn worker() -> Option<&'static SyncSender<()>> {
     static WORKER: OnceLock<Option<SyncSender<()>>> = OnceLock::new();
     WORKER.get_or_init(|| {
         let (wake, requests) = mpsc::sync_channel(1);
-        match std::thread::Builder::new().name("larp-overlay".into()).spawn(move || draw_panels(requests)) {
+        match std::thread::Builder::new().name("morfin-host-overlay".into()).spawn(move || draw_panels(requests)) {
             Ok(_) => Some(wake),
             Err(error) => {
                 tracing::warn!(%error, "overlay: falling back to drawing on present");
@@ -366,7 +366,7 @@ mod tests {
 
     #[test]
     fn points_follow_the_last_recorded_picture_and_notice_replaced_controls() {
-        use larp_overlay::settings::{Control, Setting};
+        use morfin_host_overlay::settings::{Control, Setting};
         let mut view = SettingsView {
             version: String::new(), tabs: vec!["Graphics".into(), "Display".into()], tab: 0,
             limiter: None, fps: None, vram: None, selected: 0, scroll: 0.0,

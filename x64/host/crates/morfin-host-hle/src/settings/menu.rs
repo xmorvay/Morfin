@@ -16,7 +16,7 @@ mod tests;
 use std::time::{Duration, Instant};
 
 use morfin_host_gpu::overlay;
-use larp_overlay::{SettingsView, Vram, settings::{Status, Target}};
+use morfin_host_overlay::{SettingsView, Vram, settings::{Status, Target}};
 
 use super::{Opt, State};
 use catalog::{Item, Tab};

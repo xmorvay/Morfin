@@ -4,7 +4,7 @@
 use super::*;
 use crate::settings::{Pick, QUEUED, draw_scale_value, ours, save_choice, scaled_default};
 use morfin_host_game::settings::{Setting, Target, When};
-use larp_overlay::settings::Control;
+use morfin_host_overlay::settings::Control;
 
 const PAUSE: Duration = Duration::from_millis(400);
 

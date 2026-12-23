@@ -6,7 +6,7 @@
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::time::Instant;
 
-use larp_overlay::perf::{Cpu, Lows};
+use morfin_host_overlay::perf::{Cpu, Lows};
 
 /// The panel's size: off, simple (FPS, frame time, 1% low), or full.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -111,7 +111,7 @@ pub(super) fn gpu_busy() -> Option<f32> {
 
 /// F10 samples on demand, even with F9 off. Count the game's frame starts,
 /// so frames added by the swap chain never inflate this rate.
-pub fn settings_stats() -> (Option<f32>, Option<larp_overlay::Vram>) {
+pub fn settings_stats() -> (Option<f32>, Option<morfin_host_overlay::Vram>) {
     use std::sync::Mutex;
 
     static LAST: Mutex<Option<(Instant, u64)>> = Mutex::new(None);
@@ -141,8 +141,8 @@ fn settings_samples_only_the_intervals_while_open() {
     assert_eq!(sample(8500, 580), Some(40.0));
 }
 
-fn vram([budget, used, ..]: [u64; 4]) -> larp_overlay::Vram {
-    larp_overlay::Vram {
+fn vram([budget, used, ..]: [u64; 4]) -> morfin_host_overlay::Vram {
+    morfin_host_overlay::Vram {
         used,
         target: crate::cardmem::figures().map(|f| f.target()),
         budget,
@@ -152,7 +152,7 @@ fn vram([budget, used, ..]: [u64; 4]) -> larp_overlay::Vram {
 
 /// Keep up to six entries, including all omitted bytes in one share.
 /// DXGI and the allocator are sampled separately, so either total can lead.
-fn pools(account: &crate::hostmem::Account, used: u64) -> Vec<larp_overlay::Pool> {
+fn pools(account: &crate::hostmem::Account, used: u64) -> Vec<morfin_host_overlay::Pool> {
     use crate::hostmem::{Place, Pool};
 
     const LIMIT: usize = 6;
@@ -177,7 +177,7 @@ fn pools(account: &crate::hostmem::Account, used: u64) -> Vec<larp_overlay::Pool
             Pool::ReadBack => "Readback",
             Pool::FedHeap | Pool::Diagnostics | Pool::AliasPool => continue,
         };
-        entries.push(larp_overlay::Pool { name: name.into(), bytes });
+        entries.push(morfin_host_overlay::Pool { name: name.into(), bytes });
         other -= bytes;
     }
     if other > 0 {
@@ -185,7 +185,7 @@ fn pools(account: &crate::hostmem::Account, used: u64) -> Vec<larp_overlay::Pool
             other += entries.pop().unwrap().bytes;
         }
         let at = entries.partition_point(|p| p.bytes >= other);
-        entries.insert(at, larp_overlay::Pool { name: "Other".into(), bytes: other });
+        entries.insert(at, morfin_host_overlay::Pool { name: "Other".into(), bytes: other });
     }
     entries
 }
@@ -421,8 +421,8 @@ mod sampler {
     use std::sync::{Condvar, Mutex, MutexGuard, OnceLock};
     use std::time::{Duration, Instant};
 
-    use larp_overlay::perf::{FrameGeneration, FrameWarp, Full, Pipelines};
-    use larp_overlay::PerfView;
+    use morfin_host_overlay::perf::{FrameGeneration, FrameWarp, Full, Pipelines};
+    use morfin_host_overlay::PerfView;
 
     use crate::overlay::{self, advisor};
     use super::{COPIED, Ordering, PRESENTS, Size, TOGGLES, toggles};
@@ -777,7 +777,7 @@ mod sampler {
         use crate::framewarp::{OverlayStats, WarpState};
         use crate::hostmem::{Account, POOLS, Pool};
         use crate::overlay::advisor::{Diagnosis, VramFix};
-        use larp_overlay::perf::Lows;
+        use morfin_host_overlay::perf::Lows;
 
         #[test]
         fn graph_retains_twelve_seconds_across_rates_and_snapshots() {
@@ -955,7 +955,7 @@ mod sampler {
             account.pools[Pool::FedHeap as usize][0] = 1 << 30;
             let grouped = super::super::pools(&account, 8 << 30);
             assert_eq!(grouped.len(), 6);
-            assert_eq!(grouped[0], larp_overlay::Pool { name: "Other".into(), bytes: 3 << 30 });
+            assert_eq!(grouped[0], morfin_host_overlay::Pool { name: "Other".into(), bytes: 3 << 30 });
             assert_eq!(grouped.iter().map(|p| p.bytes).sum::<u64>(), 8 << 30);
         }
 

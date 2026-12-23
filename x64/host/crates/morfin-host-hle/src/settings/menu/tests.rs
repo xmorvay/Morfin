@@ -4,7 +4,7 @@ use crate::settings::{QUEUED, file, state};
 use change::change;
 use input::{poll, poll_with_pad_ids};
 use morfin_host_game::settings::{Target as OptionTarget, When};
-use larp_overlay::{Point, settings::{Control, Row}};
+use morfin_host_overlay::{Point, settings::{Control, Row}};
 use pointer::Pointer;
 
 // Run tests that touch the camera, GPU settings or live controls in a fresh
@@ -709,9 +709,9 @@ fn settings_mouse_clicks_the_displayed_switch_and_scrolls_both_ways() {
     select(&mut s, Tab::Display, switch);
     let view = s.menu.shown.as_ref().unwrap();
     let row = view.selected;
-    let y = (0..larp_overlay::settings::SIZE.height as i32).step_by(4)
+    let y = (0..morfin_host_overlay::settings::SIZE.height as i32).step_by(4)
         .find(|&y| view.target(Point::new(80.0, y as f32)) == Some(Target::Row(row))).unwrap();
-    let at = (0..larp_overlay::settings::SIZE.width as i32).step_by(8)
+    let at = (0..morfin_host_overlay::settings::SIZE.width as i32).step_by(8)
         .map(|x| Point::new(x as f32, y as f32 + 18.0))
         .find(|&p| view.target(p) == Some(Target::Switch(row))).unwrap();
     let now = Instant::now();

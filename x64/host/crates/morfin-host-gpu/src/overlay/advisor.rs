@@ -41,7 +41,7 @@ use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use larp_overlay::{KeyHint, Limiter, Notice};
+use morfin_host_overlay::{KeyHint, Limiter, Notice};
 
 use crate::console::Console;
 
@@ -582,7 +582,7 @@ impl Diagnosis {
             }
             Self::CompilingShaders { left } => (
                 "Preparing shaders".into(),
-                Some(format!("{} left", larp_overlay::count(left))),
+                Some(format!("{} left", morfin_host_overlay::count(left))),
                 "Stutters should ease when this finishes",
             ),
             Self::FrameCap { cap } => {
@@ -828,7 +828,7 @@ impl Cause {
                 "The game may stutter or crash. Close background apps.".into(),
             ),
             Self::Shaders { left } => (
-                format!("Preparing shaders, {} left", larp_overlay::count(left)),
+                format!("Preparing shaders, {} left", morfin_host_overlay::count(left)),
                 "The game may stutter or show objects late until the shaders are ready.".into(),
             ),
         };

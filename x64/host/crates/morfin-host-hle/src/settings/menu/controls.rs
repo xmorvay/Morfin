@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use larp_overlay::settings::Control;
+use morfin_host_overlay::settings::Control;
 
 use crate::modules::gameinput::mnk;
 use crate::vehicle::AutoCenterMode;

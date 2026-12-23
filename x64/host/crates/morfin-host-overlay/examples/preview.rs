@@ -1,10 +1,10 @@
 //! Render every panel to its own PNG, with the same transparent corners the game leaves out.
-//! Run `cargo run -p larp-overlay --example preview -- ember 1.25 output`.
+//! Run `cargo run -p morfin-host-overlay --example preview -- ember 1.25 output`.
 //! A theme may also be a full launcher theme string. The same scale applies to every view.
 
-use larp_overlay::perf::{Cpu, FrameGeneration, FrameWarp, Full, Lows, Pipelines};
-use larp_overlay::settings::{Control, Info, Row, Setting, Status, Tag};
-use larp_overlay::{KeyHint, Limiter, Notice, PerfView, Picture, Pool, SettingsView, Theme, Vram};
+use morfin_host_overlay::perf::{Cpu, FrameGeneration, FrameWarp, Full, Lows, Pipelines};
+use morfin_host_overlay::settings::{Control, Info, Row, Setting, Status, Tag};
+use morfin_host_overlay::{KeyHint, Limiter, Notice, PerfView, Picture, Pool, SettingsView, Theme, Vram};
 use std::error::Error;
 use std::fs::{self, File};
 use std::io::{self, Write};

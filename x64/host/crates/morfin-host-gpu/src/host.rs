@@ -19030,7 +19030,7 @@ impl Host {
         let dlssfg_presented = !xefg && crate::dlssfg::present(self, &p.swap_chain, shown, &laid, size, size, format, read_now);
         note_hitch_us(HITCH_DLSSFG, dlssfg_t0.elapsed().as_micros() as u64);
         if dlssfg_presented {
-            larp_overlay::perf::VULKAN_COMPOSITE.store(false, Ordering::Relaxed);
+            morfin_host_overlay::perf::VULKAN_COMPOSITE.store(false, Ordering::Relaxed);
             p.meter.frame(p.hwnd);
             return Some(false);
         }
@@ -19112,7 +19112,7 @@ impl Host {
                 morfin_composition::scene(self, shown, &over, size, format, frame)
             } else { None };
             let vulkan = composed.is_some();
-            larp_overlay::perf::VULKAN_COMPOSITE.store(vulkan, Ordering::Relaxed);
+            morfin_host_overlay::perf::VULKAN_COMPOSITE.store(vulkan, Ordering::Relaxed);
             let unread = if let Some(image) = composed {
                 to(&mut state, D3D12_RESOURCE_STATE_COPY_DEST);
                 list.CopyResource(&back, &image);
