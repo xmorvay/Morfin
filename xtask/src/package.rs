@@ -9,6 +9,7 @@ const DATA: &[&str] = &[
     "config/colour.example.toml",
     "config/dlss-quality.ini",
     "config/dlss-detail.ini",
+    "config/dlss-city.ini",
     "config/dlss-distance.ini",
     "config/key-binds.trq.txt",
     "config/bindings-trq.ini",

@@ -326,6 +326,21 @@ mod tests {
     }
 
     #[test]
+    fn city_profile_only_changes_bounced_light_quality() {
+        let city = include_str!("../../../config/dlss-city.ini");
+        let detail = include_str!("../../../config/dlss-detail.ini");
+        check_profile(city);
+        assert!(detail.contains("global_illumination_quality = high"));
+        assert_eq!(
+            city,
+            detail.replace(
+                "global_illumination_quality = high",
+                "global_illumination_quality = medium",
+            )
+        );
+    }
+
+    #[test]
     fn bundled_distance_profile_uses_supported_ini_values() {
         check_profile(include_str!("../../../config/dlss-distance.ini"));
     }
