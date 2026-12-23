@@ -10,14 +10,14 @@ impl morfin_game::hooks::Image for Mapped {
         if rva.checked_add(len)? > self.size {
             return None;
         }
-        // SAFETY: the image of `size` bytes stays mapped for the process.
+        // SAFETY: the image of `size` bytes stays mapped for the process
         Some(unsafe { std::slice::from_raw_parts((self.base + rva) as *const u8, len) })
     }
 }
 
 /// # Safety
 /// the caller checked RETAIL_BLAKE3 and the image remains mapped for this
-/// process. install before the first title thread runs.
+/// process. install before the first title thread runs
 pub(crate) unsafe fn install_turkish_subtitles(image: &Mapped) -> Result<()> {
     #[cfg(windows)]
     use morfin_host_loader::call_site;
@@ -51,13 +51,13 @@ pub(crate) unsafe fn install_turkish_subtitles(image: &Mapped) -> Result<()> {
         dictionary.files,
         dictionary.log_enabled,
     );
-    // SAFETY: the retail lookup entry and its caller were both verified above.
+    // SAFETY: the retail lookup entry and its caller were both verified above
     let lookup = unsafe { std::mem::transmute::<usize, guest::Lookup>(image.base + LOOKUP_RVA) };
     let Some(callback) = (unsafe { guest::prepare(dictionary, lookup) }) else {
         return Ok(());
     };
     // SAFETY: both functions share the guest Win64 ABI. the loader verifies
-    // the call bytes again, and the callback's storage lives for the process.
+    // the call bytes again, and the callback's storage lives for the process
     match unsafe { call_site(image.base + CALL_RVA, &CALL_BYTES, callback as usize) } {
         Ok(()) if log => tracing::info!(entries, files, "subtitles: native Turkish text loaded"),
         Ok(()) => {}
