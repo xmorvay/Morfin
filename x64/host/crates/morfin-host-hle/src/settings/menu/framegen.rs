@@ -1,4 +1,4 @@
-//! What F10 says about frame generation: whether the saved choice can run in
+//! what F10 says about frame generation: whether the saved choice can run in
 //! this session, the rate it is held to, and what the player can do instead.
 
 use super::*;
@@ -7,26 +7,26 @@ use morfin_host_gpu::dlssfg::{Backend, Blocked, Cap, DlssStack, Live};
 pub(super) const MULTIPLIER: &str = "frame_generation";
 pub(super) const GENERATOR: &str = "frame_generator";
 
-/// The two rows as saved, a step still waiting to be saved included.
+/// the two rows as saved, a step still waiting to be saved included.
 #[derive(Clone, Copy, Debug)]
 struct Choice {
     /// 1 is off.
     rate: u32,
     /// `None` is Auto.
     saved: Option<Backend>,
-    /// The generator this session was last told to use.
+    /// the generator this session was last told to use.
     run: Option<Backend>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Report {
-    /// A warning beside the label.
+    /// a warning beside the label.
     pub tag: Option<String>,
-    /// For the information panel, before the description.
+    /// for the information panel, before the description.
     pub notice: Option<String>,
-    /// Instead of "Now", where the choice does not apply now.
+    /// instead of "Now", where the choice does not apply now.
     pub applies: Option<&'static str>,
-    /// The choice has nothing to run on in this session.
+    /// the choice has nothing to run on in this session.
     pub blocked: bool,
 }
 
@@ -59,12 +59,12 @@ pub(super) fn facts(s: &State, key: &str) -> Vec<(String, String)> {
     vec![("Generating now".into(), running), ("Ready now".into(), ready)]
 }
 
-/// Auto with the generator it resolves to in this session.
+/// auto with the generator it resolves to in this session.
 pub(super) fn auto_label(live: &Live) -> String {
     format!("Auto ({})", live.auto.map_or("none", Backend::name))
 }
 
-/// The generator's row stands on Auto.
+/// the generator's row stands on Auto.
 pub(super) fn is_auto(s: &State, opt: &Opt) -> bool {
     opt.def.key == GENERATOR && saved(s, opt).is_none()
 }
@@ -84,13 +84,13 @@ fn choice(s: &State) -> Option<Choice> {
     })
 }
 
-/// The generator this session uses for `c`.
+/// the generator this session uses for `c`.
 fn in_session(live: &Live, c: Choice) -> Option<Backend> {
     if live.xess_presents() {
         return Some(Backend::Xess);
     }
     match c.saved {
-        // XeSS waits for the next start. Until then the one before goes on.
+        // XeSS waits for the next start. until then the one before goes on.
         Some(Backend::Xess) => c.run.or(live.auto),
         saved => saved.or(live.auto),
     }
@@ -110,7 +110,7 @@ fn generator(live: &Live, c: Choice) -> Report {
     }
 }
 
-/// The session has the generator. Every one of them also needs the upscaler.
+/// the session has the generator. every one of them also needs the upscaler.
 fn loaded(live: &Live, c: Choice) -> Report {
     if live.upscaling {
         return limit(live, c);
@@ -135,7 +135,7 @@ fn multiplier(live: &Live, c: Choice) -> Report {
         && report.notice.is_none()
     {
         let then = match live.of(next) {
-            // A restart alone does not bring it, so do not promise it.
+            // a restart alone does not bring it, so do not promise it.
             Err(why) if !why.restart() => reason(next, why),
             _ => format!("{} then takes over.", next.name()),
         };
@@ -144,7 +144,7 @@ fn multiplier(live: &Live, c: Choice) -> Report {
     report
 }
 
-/// The rate asked for against the rate the session's generator runs at.
+/// the rate asked for against the rate the session's generator runs at.
 fn limit(live: &Live, c: Choice) -> Report {
     let Some(backend) = in_session(live, c) else { return Report::default() };
     let Ok(Cap { most, known: true }) = live.of(backend) else { return Report::default() };
@@ -168,7 +168,7 @@ fn limit(live: &Live, c: Choice) -> Report {
     }
 }
 
-/// Auto found nothing: say why for the generator this GPU would use.
+/// auto found nothing: say why for the generator this GPU would use.
 fn none(live: &Live) -> Report {
     let first = match live.of(Backend::Dlss) {
         Err(Blocked::RequiresNvidia) => Backend::Fsr,
@@ -177,7 +177,7 @@ fn none(live: &Live) -> Report {
     live.of(first).err().map_or_else(Report::default, |why| blocked(live, first, why))
 }
 
-/// Why `backend` cannot run, and the remedy.
+/// why `backend` cannot run, and the remedy.
 fn reason(backend: Backend, why: Blocked) -> String {
     let name = backend.name();
     match why {
@@ -206,9 +206,9 @@ fn blocked(live: &Live, backend: Backend, why: Blocked) -> Report {
         _ => "Unavailable",
     };
     let applies = if why.restart() { "After a restart" } else { "Not in this session" };
-    // What still works without leaving the game.
+    // what still works without leaving the game.
     let instead = match live.running {
-        // Only a switch to or from XeSS leaves the generator before it on.
+        // only a switch to or from XeSS leaves the generator before it on.
         Some((running, _)) if running != backend && [running, backend].contains(&Backend::Xess) => format!(" Until then, {} keeps running.", running.name()),
         _ => live.ready().find(|&b| b != backend)
             .map_or_else(String::new, |b| format!(" To use frame generation now, pick {}.", b.name())),
@@ -250,7 +250,7 @@ mod tests {
             }
         }
         assert_eq!(multiplier(&live, pick(1, Some(Backend::Dlss))), Report::default());
-        // Auto has FSR, so it works and says so.
+        // auto has FSR, so it works and says so.
         assert_eq!(auto_label(&live), "Auto (FSR)");
         assert_eq!(multiplier(&live, pick(2, None)), Report::default());
         assert_eq!(generator(&live, pick(2, None)), Report::default());
@@ -338,7 +338,7 @@ mod tests {
         assert_eq!((rate.tag, rate.blocked), (None, false));
         assert_eq!(rate.notice.unwrap(), "FSR is used until you restart the game. XeSS then takes over.");
 
-        // And the other way round, also back to Auto.
+        // and the other way round, also back to Auto.
         let xess = Err(Blocked::XessChosen);
         let live = session(xess, xess, Ok(TWO));
         assert_eq!(auto_label(&live), "Auto (XeSS)");
@@ -362,7 +362,7 @@ mod tests {
             assert!(notice.starts_with("FSR is used until you restart the game.") && notice.contains(part), "{notice}");
             assert!(!notice.contains("takes over"), "{notice}");
         }
-        // The same from XeSS to a generator this PC does not have.
+        // the same from XeSS to a generator this PC does not have.
         let live = session(Err(Blocked::RequiresNvidia), Err(Blocked::XessChosen), Ok(TWO));
         for (saved, part) in [(Backend::Dlss, "needs an NVIDIA RTX GPU"), (Backend::Fsr, "FSR then takes over")] {
             let c = Choice { rate: 2, saved: Some(saved), run: Some(Backend::Xess) };
@@ -389,7 +389,7 @@ mod tests {
             }
         }
         assert_eq!(live.ready().count(), 0);
-        // A generator that is not loaded gives its own reason, and no other
+        // a generator that is not loaded gives its own reason, and no other
         // one is offered as working now.
         let xess = generator(&live, Choice { rate: 2, saved: Some(Backend::Xess), run: Some(Backend::Fsr) });
         assert_eq!(xess.applies, Some("After a restart"));

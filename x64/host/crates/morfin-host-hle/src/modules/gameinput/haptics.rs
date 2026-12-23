@@ -1,29 +1,29 @@
 //! DualSense haptics (`MORFIN_DS_HAPTICS`, default on when a PlayStation
 //! controller is detected; `0` disables): the PS5 build's haptic sounds,
-//! played on the controller's actuators. Ported from lobomfz/VIctory-xmem#273
+//! played on the controller's actuators. ported from lobomfz/VIctory-xmem#273
 //! (`crates/victory-loader/src/haptics.rs`, f9b5585), Windows only.
 //!
-//! Sounds meant for the pad's actuators carry effect route 7, which both
-//! builds' mixers send to the `PadHaptics` mix group. A mix group is one of
+//! sounds meant for the pad's actuators carry effect route 7, which both
+//! builds' mixers send to the `PadHaptics` mix group. a mix group is one of
 //! the title's software submixes: per channel, a buffer of 256 floats each
-//! mixer frame (pointers at group+0x670, channel count at group+0x7d0). The
+//! mixer frame (pointers at group+0x670, channel count at group+0x7d0). the
 //! PS5 build hands that stereo submix to its pad's haptics port; the Xbox
 //! build makes the same group but gives it no output (no sends, nothing at
 //! group+0x7b0), so it reaches no speaker.
 //!
-//! A hook in front of the mixer's per-group output step (`0x144e59960`, run
+//! a hook in front of the mixer's per-group output step (`0x144e59960`, run
 //! on the title's mixer thread once per frame for each live group) copies
 //! that group's two channels into a ring; a thread of ours plays the ring on
 //! channels 3 and 4 (the actuators) of the controller's 4-channel USB audio
 //! endpoint, "Speakers (DualSense Wireless Controller)", through WASAPI in
-//! shared mode. Channels 1 and 2 (the pad's speaker) stay silent. When the
+//! shared mode. channels 1 and 2 (the pad's speaker) stay silent. when the
 //! group has nothing to play the title skips it, and the endpoint plays
 //! silence.
 //!
 //! Gain: the title's audio settings give haptics +14 dB on PC with a PS5
 //! controller (`Haptics_PC_With_PS5_Controller_Gain`, our case: Windows
 //! audio to the controller) and +20 dB on the PS5 (`Haptics_PS5_Gain`); the
-//! Xbox build applies neither. The default is +8 dB: in play the group peaks
+//! Xbox build applies neither. the default is +8 dB: in play the group peaks
 //! around -5 dBFS, so +14 clips the loudest events, and +8 felt right on a
 //! wired pad. `MORFIN_HAPTICS_GAIN_DB` overrides it. `MORFIN_HAPTICS_LOG=1`
 //! logs the group's state once and the levels and frame counts every few
@@ -37,7 +37,7 @@ use std::sync::Mutex;
 #[cfg(all(windows, feature = "diagnostics"))]
 mod cadence;
 
-/// The mixer's per-group output step (title offset) and its first 17 bytes
+/// the mixer's per-group output step (title offset) and its first 17 bytes
 /// (`push rsi; push rdi; push rbx; sub rsp, 0xa0; mov rsi, [rcx+0x7b0]`, all
 /// position independent).
 const OUTPUT_STEP: usize = 0x4e5_9960;
@@ -45,28 +45,28 @@ const OUTPUT_PROLOGUE: [u8; 17] = [
     0x56, 0x57, 0x53, 0x48, 0x81, 0xec, 0xa0, 0x00, 0x00, 0x00, 0x48, 0x8b, 0xb1, 0xb0, 0x07, 0x00,
     0x00,
 ];
-/// The mix group manager (a pointer, title offset) and the `PadHaptics`
+/// the mix group manager (a pointer, title offset) and the `PadHaptics`
 /// group's index (u16, a field of the audio engine object at 0x14aa31d00).
 const MANAGER: usize = 0xa92_4088;
 const PAD_HAPTICS_ID: usize = 0xaa3_6944;
-/// In the manager: group count (u32) and the groups (pointer).
+/// in the manager: group count (u32) and the groups (pointer).
 const GROUP_COUNT: usize = 0x14;
 const GROUPS: usize = 0x18;
 const GROUP_SIZE: usize = 0x820;
-/// In a group: channel buffer pointers, channel count, output object,
+/// in a group: channel buffer pointers, channel count, output object,
 /// output (send) count.
 const GROUP_BUFFERS: usize = 0x670;
 const GROUP_CHANNELS: usize = 0x7d0;
 const GROUP_OUTPUT: usize = 0x7b0;
 const GROUP_SENDS: usize = 0x7cc;
 
-/// Samples per channel in a mixer frame.
+/// samples per channel in a mixer frame.
 const FRAME: usize = 256;
-/// The mixer's and the controller's rate.
+/// the mixer's and the controller's rate.
 const RATE: u32 = 48_000;
-/// Ring capacity in stereo frames (~85 ms); older audio is dropped beyond it.
+/// ring capacity in stereo frames (~85 ms); older audio is dropped beyond it.
 const RING: usize = 4096;
-/// Most frames kept waiting for the player (~43 ms).
+/// most frames kept waiting for the player (~43 ms).
 const BACKLOG: usize = 2048;
 const DEFAULT_GAIN_DB: f32 = 8.0;
 
@@ -79,7 +79,7 @@ static LIVE_DISABLED: AtomicBool = AtomicBool::new(false);
 static STOPPING: AtomicBool = AtomicBool::new(false);
 static LOG: AtomicBool = AtomicBool::new(false);
 static DESCRIBED: AtomicBool = AtomicBool::new(false);
-/// Linear gain, as f32 bits.
+/// linear gain, as f32 bits.
 static GAIN: AtomicU32 = AtomicU32::new(0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,12 +113,12 @@ fn parse_haptics_setting(raw: Option<&str>) -> HapticsSetting {
     HapticsSetting::Auto
 }
 
-/// Stereo frames from the mixer to the player.
+/// stereo frames from the mixer to the player.
 struct Ring {
     data: Box<[[f32; 2]]>,
     start: usize,
     len: usize,
-    /// For the log: mixer frames seen, frames dropped, peak before gain.
+    /// for the log: mixer frames seen, frames dropped, peak before gain.
     frames: u64,
     dropped: u64,
     peak: f32,
@@ -151,7 +151,7 @@ impl Ring {
         self.frames += 1;
     }
 
-    /// Takes up to `out.len()` frames; returns how many.
+    /// takes up to `out.len()` frames; returns how many.
     fn pop_into(&mut self, out: &mut [[f32; 2]]) -> usize {
         let n = out.len().min(self.len);
         let cap = self.data.len();
@@ -163,7 +163,7 @@ impl Ring {
         n
     }
 
-    /// Drops the oldest frames beyond `max`, so latency stays bounded when
+    /// drops the oldest frames beyond `max`, so latency stays bounded when
     /// the mixer runs a little faster than the controller.
     fn trim(&mut self, max: usize) {
         if self.len > max {
@@ -186,7 +186,7 @@ fn lock() -> std::sync::MutexGuard<'static, Option<Ring>> {
     RING_STATE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Writes `frames` (stereo, before gain) into `out`, an interleaved buffer of
+/// writes `frames` (stereo, before gain) into `out`, an interleaved buffer of
 /// `channels` channels, on channels 3 and 4; every other channel is zero.
 fn interleave(frames: &[[f32; 2]], gain: f32, channels: usize, out: &mut [f32]) {
     out.fill(0.0);
@@ -199,16 +199,16 @@ fn interleave(frames: &[[f32; 2]], gain: f32, channels: usize, out: &mut [f32]) 
     }
 }
 
-/// The actuator gain's range in dB, for the variable and the F10 row alike.
+/// the actuator gain's range in dB, for the variable and the F10 row alike.
 const GAIN_DB_RANGE: std::ops::RangeInclusive<f32> = -24.0..=24.0;
 
-/// The linear actuator gain for `db`, clamped to [`GAIN_DB_RANGE`]; `None`
+/// the linear actuator gain for `db`, clamped to [`GAIN_DB_RANGE`]; `None`
 /// for NaN or an infinity.
 fn linear_gain(db: f32) -> Option<f32> {
     db.is_finite().then(|| 10f32.powf(db.clamp(*GAIN_DB_RANGE.start(), *GAIN_DB_RANGE.end()) / 20.0))
 }
 
-/// The start gain from `MORFIN_HAPTICS_GAIN_DB`'s text: [`DEFAULT_GAIN_DB`]
+/// the start gain from `MORFIN_HAPTICS_GAIN_DB`'s text: [`DEFAULT_GAIN_DB`]
 /// when it is unset or not a number, and clamped like the F10 row, so a
 /// value such as `40` cannot turn every effect into a clipped full-strength
 /// buzz.
@@ -224,10 +224,10 @@ fn gain_from_env() -> f32 {
     gain_from_text(std::env::var("MORFIN_HAPTICS_GAIN_DB").ok().as_deref())
 }
 
-/// The `PadHaptics` group, once the title has made it.
+/// the `PadHaptics` group, once the title has made it.
 ///
 /// # Safety
-/// The title's image is mapped at `base`.
+/// the title's image is mapped at `base`.
 unsafe fn pad_haptics_group(base: usize) -> Option<usize> {
     // SAFETY: globals of the mapped image; the manager and its groups are the
     // title's, alive while its mixer runs.
@@ -244,7 +244,7 @@ unsafe fn pad_haptics_group(base: usize) -> Option<usize> {
     }
 }
 
-/// In front of the mixer's per-group output step.
+/// in front of the mixer's per-group output step.
 unsafe extern "system" fn output_step(group: usize) -> usize {
     #[cfg(all(windows, feature = "diagnostics"))]
     // SAFETY: the displaced prologue reads this live group's output object.
@@ -266,7 +266,7 @@ unsafe extern "system" fn output_step(group: usize) -> usize {
     unsafe { std::mem::transmute::<usize, unsafe extern "system" fn(usize) -> usize>(original)(group) }
 }
 
-/// Copies the group's frame into the ring.
+/// copies the group's frame into the ring.
 ///
 /// # Safety
 /// `group` is the title's `PadHaptics` group, during its output step.
@@ -305,7 +305,7 @@ unsafe fn take(group: usize, feedback: super::Feedback) {
     }
 }
 
-/// Starts the WASAPI player thread and enables ring capture once (at startup
+/// starts the WASAPI player thread and enables ring capture once (at startup
 /// when a PlayStation pad is present or `MORFIN_DS_HAPTICS=1`, or later when a
 /// PlayStation pad connects after launch).
 #[cfg(windows)]
@@ -365,7 +365,7 @@ fn wait_for_retry(since_seq: u64, timeout: std::time::Duration) {
     });
 }
 
-/// Called by [`super::playstation`] when a PlayStation pad connects after
+/// called by [`super::playstation`] when a PlayStation pad connects after
 /// launch so USB PadHaptics starts automatically even if the pad was asleep or
 /// unplugged at startup, and wakes an already-running player thread immediately
 /// on USB replug instead of waiting out the 3-second retry sleep.
@@ -380,7 +380,7 @@ pub(super) fn on_playstation_connected() {
     }
 }
 
-/// Updates the USB actuator gain live in dB (clamped to `-24..=24` dB).
+/// updates the USB actuator gain live in dB (clamped to `-24..=24` dB).
 #[allow(dead_code)] // live F10 setting in LarpCity; VODKA sets it at start
 pub(super) fn set_gain_db(db: f32) {
     if let Some(linear) = linear_gain(db) {
@@ -388,15 +388,15 @@ pub(super) fn set_gain_db(db: f32) {
     }
 }
 
-/// Whether the PadHaptics mixer hook is installed (so live toggling is available).
+/// whether the PadHaptics mixer hook is installed (so live toggling is available).
 #[cfg(windows)]
 #[allow(dead_code)] // live F10 setting in LarpCity; VODKA sets it at start
 pub(super) fn is_hooked() -> bool {
     HOOKED.load(Ordering::Acquire)
 }
 
-/// Applies a live USB PadHaptics mode (`"0"`, `"1"`, or `"auto"`) from the F10
-/// menu. Returns `true` if applied immediately, or `false` if the mixer hook
+/// applies a live USB PadHaptics mode (`"0"`, `"1"`, or `"auto"`) from the F10
+/// menu. returns `true` if applied immediately, or `false` if the mixer hook
 /// was disabled at startup (requires restart).
 #[cfg(windows)]
 #[allow(dead_code)] // live F10 setting in LarpCity; VODKA sets it at start
@@ -439,7 +439,7 @@ pub(super) fn set_live_mode(mode: &str) -> bool {
     true
 }
 
-/// Drop mixed audio without tearing down the controller or overriding the
+/// drop mixed audio without tearing down the controller or overriding the
 /// user's choice of haptics backend.
 pub(super) fn clear_pending() {
     if let Some(ring) = lock().as_mut() {
@@ -447,8 +447,8 @@ pub(super) fn clear_pending() {
     }
 }
 
-/// Stops ring capture and signals the WASAPI player thread to stop on exit.
-/// Safe and idempotent when called repeatedly or when haptics was never started.
+/// stops ring capture and signals the WASAPI player thread to stop on exit.
+/// safe and idempotent when called repeatedly or when haptics was never started.
 #[cfg(windows)]
 pub(super) fn stop() {
     STOPPING.store(true, Ordering::Release);
@@ -476,7 +476,7 @@ enum HookDisabledBy {
     DualSense,
 }
 
-// Only Auto consults the HID setting. Explicit haptics can use USB audio
+// only Auto consults the HID setting. explicit haptics can use USB audio
 // independently of HID.
 #[cfg(windows)]
 fn hook_disabled_by(
@@ -492,12 +492,12 @@ fn hook_disabled_by(
     }
 }
 
-/// Puts the hook in front of the mixer's output step and starts the player
+/// puts the hook in front of the mixer's output step and starts the player
 /// when enabled (on by default when a PlayStation controller is detected or
 /// connects later; `MORFIN_DS_HAPTICS=0` disables it).
 ///
 /// # Safety
-/// The image of `size` bytes at `base` stays mapped and nothing of it runs yet.
+/// the image of `size` bytes at `base` stays mapped and nothing of it runs yet.
 #[cfg(windows)]
 pub(super) unsafe fn apply_asked(base: usize, size: usize) {
     use windows_sys::Win32::System::Memory::{
@@ -607,7 +607,7 @@ pub(super) unsafe fn apply_asked(base: usize, size: usize) {
     }
 }
 
-/// Plays the ring on the controller's audio endpoint.
+/// plays the ring on the controller's audio endpoint.
 #[cfg(windows)]
 mod player {
     use super::super::Feedback;
@@ -633,7 +633,7 @@ mod player {
         fmtid: GUID::from_u128(0xa45c254e_df1c_4efd_8020_67d146a850e0),
         pid: 14,
     };
-    /// Buffer asked of WASAPI and how full we keep it (100 ns units / frames).
+    /// buffer asked of WASAPI and how full we keep it (100 ns units / frames).
     const BUFFER_HNS: i64 = 400_000;
     const TARGET_FRAMES: u32 = RATE / 1000 * 25;
     /// `WAVE_FORMAT_IEEE_FLOAT` and `WAVE_FORMAT_EXTENSIBLE`.
@@ -681,12 +681,12 @@ mod player {
         }
     }
 
-    /// Whether an endpoint name is the controller's.
+    /// whether an endpoint name is the controller's.
     pub(super) fn is_dualsense(name: &str) -> bool {
         name.contains("DualSense") || name.contains("Wireless Controller")
     }
 
-    /// Picks the first matching DualSense candidate whose probed channel count
+    /// picks the first matching DualSense candidate whose probed channel count
     /// is 4, skipping non-DualSense endpoints and any candidate whose probe
     /// fails (e.g. a stale or asleep Bluetooth "Wireless Controller" endpoint).
     pub(super) fn select_endpoint<D, E, I, F>(candidates: I, mut probe_channels: F) -> Option<(D, String)>
@@ -712,7 +712,7 @@ mod player {
         None
     }
 
-    /// The controller's endpoint: a render endpoint by its name, with 4 channels.
+    /// the controller's endpoint: a render endpoint by its name, with 4 channels.
     unsafe fn find() -> windows::core::Result<Option<(IMMDevice, String)>> {
         // SAFETY: COM calls with parameters built here; the property and the
         // mix format are read, then freed.
@@ -817,7 +817,7 @@ mod player {
                 if STOPPING.load(Ordering::Acquire) {
                     break;
                 }
-                // Reset the dedicated controller stream to discard samples
+                // reset the dedicated controller stream to discard samples
                 // already submitted to WASAPI, including a fast mute/unmute.
                 let now = Feedback::current();
                 if now != applied {
@@ -853,7 +853,7 @@ mod player {
                     }
                     (got, stats)
                 };
-                // Nothing to play: let the endpoint run dry (it plays silence)
+                // nothing to play: let the endpoint run dry (it plays silence)
                 // rather than add latency ahead of the next haptic sound.
                 if got > 0 && applied.allows() {
                     let data = render.GetBuffer(got as u32)?;
@@ -894,7 +894,7 @@ mod player {
     }
 }
 
-/// Hooks the mixer when `MORFIN_DS_HAPTICS` is on (default on when a PlayStation
+/// hooks the mixer when `MORFIN_DS_HAPTICS` is on (default on when a PlayStation
 /// controller is detected; `0` disables), once, in the main image.
 #[cfg(windows)]
 pub(super) fn install() {
@@ -919,8 +919,8 @@ mod tests {
     fn title_slider_mutes_all_feedback_and_discards_pending_data() {
         use super::super::{Feedback, playstation};
 
-        // Isolate title settings, the audio ring and the live trigger gate
-        // from the other tests. This fixture opens no hardware devices.
+        // isolate title settings, the audio ring and the live trigger gate
+        // from the other tests. this fixture opens no hardware devices.
         const CHILD: &str = "MORFIN_TEST_CONTROLLER_FEEDBACK";
         if std::env::var_os(CHILD).is_none() {
             let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -962,7 +962,7 @@ mod tests {
         assert_eq!(playstation::triggers(), playstation::Triggers::default());
         playstation::set_levels(Feedback::current(), 1.0, 1.0);
         apply(1);
-        // A late event from before the mute must also stay silent.
+        // a late event from before the mute must also stay silent.
         playstation::set_levels(original, 1.0, 1.0);
         assert_eq!(playstation::triggers(), playstation::Triggers::default());
         assert_eq!(motors.speeds(), (0, 0));
@@ -998,7 +998,7 @@ mod tests {
         let mut out = [9.0f32; 8];
         interleave(&[[0.1, -0.2], [0.5, 0.9]], 2.0, 4, &mut out);
         assert_eq!(out, [0.0, 0.0, 0.2, -0.4, 0.0, 0.0, 1.0, 1.0]);
-        // Fewer than 4 channels: nothing is played.
+        // fewer than 4 channels: nothing is played.
         let mut out = [9.0f32; 4];
         interleave(&[[0.1, 0.2], [0.3, 0.4]], 1.0, 2, &mut out);
         assert_eq!(out, [0.0; 4]);
@@ -1034,7 +1034,7 @@ mod tests {
             Some((3u32, "Speakers (DualSense Wireless Controller)".to_owned()))
         );
 
-        // When every matching candidate fails or is non-4-channel, returns None cleanly.
+        // when every matching candidate fails or is non-4-channel, returns None cleanly.
         let none = player::select_endpoint(
             vec![
                 (10u32, "Speakers (Wireless Controller)".to_owned()),

@@ -1,4 +1,4 @@
-//! Dedicated Opus and convolution workers. MORFIN_AUDIO_LOGICAL_CAP limits
+//! dedicated Opus and convolution workers. MORFIN_AUDIO_LOGICAL_CAP limits
 //! only pool sizing. MORFIN_AUDIO_TIMING=1 instruments the two queues without
 //! changing the normal job layout or reading clocks on the normal path.
 
@@ -29,7 +29,7 @@ pub(crate) enum Pool {
 impl Pool {
     fn count(self, config: &Config) -> usize {
         match self {
-            // Keep four Opus workers on 8C/16T. Convolution needs a second
+            // keep four Opus workers on 8C/16T. convolution needs a second
             // queue only when there are at least sixteen physical cores.
             Self::Apu => (config.logical / 4).clamp(1, 4),
             Self::Dsp => (config.physical / 8).clamp(1, 2),
@@ -79,8 +79,8 @@ impl Config {
     }
 }
 
-// Sender is already multi-producer. APU holds its connection lock through
-// dispatch, and DSP has one submitter per stream. Only timed queues need
+// sender is already multi-producer. APU holds its connection lock through
+// dispatch, and DSP has one submitter per stream. only timed queues need
 // an outer lock to exclude producer contention from the measured interval.
 type Queues<J> = Vec<Sender<J>>;
 
@@ -115,7 +115,7 @@ impl<J: Send + 'static> Workers<J> {
         Self::Plain(spawn(name, count, |_| run))
     }
 
-    /// A stream always maps to one FIFO. Timestamp after taking the sender
+    /// a stream always maps to one FIFO. timestamp after taking the sender
     /// lock so producer-side contention is not charged to the worker queue.
     pub(crate) fn send(&self, stream: usize, job: J) -> Result<(), J> {
         match self {
@@ -158,7 +158,7 @@ where
 
 const INTERVAL: Duration = Duration::from_secs(5);
 const REPORTS_PER_WORKER: usize = 60;
-// A comparison threshold, not an inferred mixer deadline or underrun.
+// a comparison threshold, not an inferred mixer deadline or underrun.
 const SLOW: Duration = Duration::from_millis(5);
 
 #[derive(Default)]
@@ -204,7 +204,7 @@ impl Window {
     }
 }
 
-// Keep stderr I/O off the audio workers, even when the launcher is slow.
+// keep stderr I/O off the audio workers, even when the launcher is slow.
 enum Report {
     Worker(&'static str, usize, Stats),
     Producer(std::thread::ThreadId, producer::Sleeps),

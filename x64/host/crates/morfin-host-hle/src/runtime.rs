@@ -1,4 +1,4 @@
-//! Process-wide state the implementations need.
+//! process-wide state the implementations need.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -6,13 +6,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 static MAIN_IMAGE_BASE: AtomicUsize = AtomicUsize::new(0);
 
-/// Records where the title's main image is mapped. The title expects
+/// records where the title's main image is mapped. the title expects
 /// `GetModuleHandle(NULL)` and friends to return this, not our own exe.
 pub fn set_main_image(base: usize) {
     MAIN_IMAGE_BASE.store(base, Ordering::Release);
 }
 
-/// The `SizeOfImage` of the image mapped at `base` (from larpcity/larp#1525).
+/// the `SizeOfImage` of the image mapped at `base` (from larpcity/larp#1525).
 pub(crate) fn image_size(base: usize) -> usize {
     // SAFETY: a mapped image keeps its headers: `e_lfanew` at 0x3c, and the
     // 64-bit optional header's `SizeOfImage` at NT headers + 0x50.
@@ -29,10 +29,10 @@ pub fn main_image() -> Option<usize> {
     }
 }
 
-/// Original file of each title image we mapped, by base address.
+/// original file of each title image we mapped, by base address.
 static IMAGE_PATHS: Mutex<Vec<(usize, PathBuf)>> = Mutex::new(Vec::new());
 
-/// Records the file a title image was mapped from: the title asks for its
+/// records the file a title image was mapped from: the title asks for its
 /// own path (`GetModuleFileName`) to find its data, and must not get our
 /// cache copy.
 pub fn set_image_path(base: usize, path: &Path) {
@@ -42,7 +42,7 @@ pub fn set_image_path(base: usize, path: &Path) {
     paths.push((base, path));
 }
 
-/// Forgets a title image that was unmapped again.
+/// forgets a title image that was unmapped again.
 pub fn forget_image(base: usize) {
     let mut paths = IMAGE_PATHS.lock().unwrap_or_else(|e| e.into_inner());
     paths.retain(|(b, _)| *b != base);
@@ -56,7 +56,7 @@ pub fn image_path(base: usize) -> Option<PathBuf> {
         .map(|(_, p)| p.clone())
 }
 
-/// The title image whose original file is called `file` (any case).
+/// the title image whose original file is called `file` (any case).
 pub fn image_named(file: &str) -> Option<usize> {
     let paths = IMAGE_PATHS.lock().unwrap_or_else(|e| e.into_inner());
     paths
@@ -65,13 +65,13 @@ pub fn image_named(file: &str) -> Option<usize> {
         .map(|(b, _)| *b)
 }
 
-/// Maps a title DLL the title loads itself (`LoadLibrary`) and returns its
+/// maps a title DLL the title loads itself (`LoadLibrary`) and returns its
 /// base; `Ok(None)` if `file` is not one of the title's DLLs.
 pub type TitleDllLoader = Box<dyn Fn(&str) -> Result<Option<usize>, String> + Send + Sync>;
 
 static TITLE_DLL_LOADER: std::sync::OnceLock<TitleDllLoader> = std::sync::OnceLock::new();
 
-/// Set once, by whoever mapped the title (it knows the folders and the
+/// set once, by whoever mapped the title (it knows the folders and the
 /// resolver); later calls are ignored.
 pub fn set_title_dll_loader(loader: TitleDllLoader) {
     let _ = TITLE_DLL_LOADER.set(loader);
@@ -81,21 +81,21 @@ pub fn load_title_dll(file: &str) -> Result<Option<usize>, String> {
     TITLE_DLL_LOADER.get().map_or(Ok(None), |load| load(file))
 }
 
-/// What the title's manifest (`MicrosoftGame.config` beside its executable)
+/// what the title's manifest (`MicrosoftGame.config` beside its executable)
 /// says about it, and where its persistent local storage lives.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Title {
     pub id: u32,
-    /// The store's product id (empty if the manifest has none).
+    /// the store's product id (empty if the manifest has none).
     pub store_id: String,
-    /// Persistent local storage: our folder for it and the title's quota.
-    /// Game saves live beside it ([`Title::saves`]).
+    /// persistent local storage: our folder for it and the title's quota.
+    /// game saves live beside it ([`Title::saves`]).
     pub storage: PathBuf,
     pub storage_bytes: u64,
 }
 
 impl Title {
-    /// Id, store id and storage quota from the manifest (zero or empty
+    /// id, store id and storage quota from the manifest (zero or empty
     /// where it has none); the storage folder is left for the caller.
     pub fn from_manifest(text: &str) -> Title {
         let elements = elements(text);
@@ -115,20 +115,20 @@ impl Title {
         }
     }
 
-    /// Where game saves live: next to persistent local storage, under the
+    /// where game saves live: next to persistent local storage, under the
     /// data directory, never the cache.
     pub fn saves(&self) -> PathBuf {
         self.storage.with_file_name("saves")
     }
 
-    /// The layer's settings file for the title (`crate::settings`): beside
+    /// the layer's settings file for the title (`crate::settings`): beside
     /// the saves.
     pub fn settings_file(&self) -> PathBuf {
         self.storage.with_file_name("settings.ini")
     }
 }
 
-/// Each element of an XML text as its path from the root (`Game/TitleId`)
+/// each element of an XML text as its path from the root (`Game/TitleId`)
 /// and its trimmed text up to the first child, the predefined entities
 /// decoded; comments, CDATA sections, declarations and attributes are
 /// skipped.
@@ -182,7 +182,7 @@ pub fn set_title(title: Title) {
     *TITLE.lock().unwrap_or_else(|e| e.into_inner()) = Some(title);
 }
 
-/// The running title; the default (id 0, no storage) until set.
+/// the running title; the default (id 0, no storage) until set.
 pub fn title() -> Title {
     TITLE
         .lock()
@@ -191,8 +191,8 @@ pub fn title() -> Title {
         .unwrap_or_default()
 }
 
-/// Titles pace themselves with short waits (about 4 ms per 5.3 ms mixer
-/// block). Keep millisecond timers even when the window is occluded.
+/// titles pace themselves with short waits (about 4 ms per 5.3 ms mixer
+/// block). keep millisecond timers even when the window is occluded.
 pub fn use_console_timers() {
     use windows_sys::Win32::Media::timeBeginPeriod;
 
@@ -204,7 +204,7 @@ pub fn use_console_timers() {
 }
 
 /// MORFIN_DISABLE_ECOQOS=0 leaves execution speed to Windows while retaining
-/// the timer request. Supply the entire control mask in one process update.
+/// the timer request. supply the entire control mask in one process update.
 fn disable_ecoqos() {
     let setting = std::env::var("MORFIN_DISABLE_ECOQOS").ok();
     configure_throttling(setting.as_deref(), set_power_throttling);
@@ -218,7 +218,7 @@ fn configure_throttling(setting: Option<&str>, mut apply: impl FnMut(u32) -> boo
     if setting.map(str::trim) == Some("0") {
         apply(TIMER);
     } else if !apply(SPEED | TIMER) {
-        // If the combined update is rejected, apply each opt-out independently
+        // if the combined update is rejected, apply each opt-out independently
         // so the 1 ms mixer timer opt-out is never dropped silently.
         apply(SPEED);
         apply(TIMER);

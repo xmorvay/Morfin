@@ -1,4 +1,4 @@
-//! The rows in F10. The game definitions own the values and how they apply.
+//! the rows in F10. the game definitions own the values and how they apply.
 use std::borrow::Cow;
 
 use morfin_host_game::settings::Setting;
@@ -82,7 +82,7 @@ const CONTROLS: &[Group] = &[
     CONTROLLER,
 ];
 
-// Resolve names at compile time so rearranging mnk::CONTROLS cannot move a binding to the wrong group.
+// resolve names at compile time so rearranging mnk::CONTROLS cannot move a binding to the wrong group.
 const fn bind(key: &str) -> Item {
     let mut i = 0;
     while i < mnk::CONTROLS.len() {
@@ -162,7 +162,7 @@ impl Entry {
     }
 }
 
-// Keep each key in one place, both for the ordered group and for lookup by key.
+// keep each key in one place, both for the ordered group and for lookup by key.
 macro_rules! options {
     ($($group:ident($title:literal) { $($key:literal => $row:expr,)+ })+) => {
         $(const $group: Group = group($title, &[$(Item::Option($key)),+]);)+
@@ -511,7 +511,7 @@ pub(super) fn order(def: &Setting) -> Vec<usize> {
     if entry(def.key).is_some_and(|e| e.descending) {
         indices.reverse();
     }
-    // The game encodes full resolution as zero, before all the fractions.
+    // the game encodes full resolution as zero, before all the fractions.
     if def.key == "scaling_mode" {
         indices.rotate_left(1);
     }

@@ -1,7 +1,7 @@
-//! Accessibility: speech synthesis for the title's narration. No voice is
+//! Accessibility: speech synthesis for the title's narration. no voice is
 //! installed here, and every stream is valid WAVE audio of no length, so
 //! narration is silent.
-// shortcut: silent speech. The host's engine (SAPI through COM, or WinRT
+// shortcut: silent speech. the host's engine (SAPI through COM, or WinRT
 // speech synthesis) needs COM bindings this crate has only in diagnostics
 // builds, plus voice enumeration and SSML the title sends (slot 0xa8); the
 // title then plays the empty stream and goes on.
@@ -13,14 +13,14 @@ use super::xgameruntime::{
     Guid, HRESULT, Interface, Methods, Object, S_OK, add_ref, missing, put, text,
 };
 
-/// Closed captions, high contrast, speech to text and synthesis.
+/// closed captions, high contrast, speech to text and synthesis.
 pub const PROVIDER: Guid = Guid::new(
     0x3e24_1977,
     0x6237,
     0x41e9,
     [0x85, 0x59, 0x10, 0x2c, 0x2d, 0x99, 0x83, 0xf1],
 );
-/// Unchanged since 2020.
+/// unchanged since 2020.
 pub const IID: Guid = Guid::new(
     0xd722_b373,
     0x8c4d,
@@ -31,20 +31,20 @@ pub const IID: Guid = Guid::new(
 pub static OBJECT: Object = Object::new("accessibility", &VTABLE);
 pub const INTERFACES: &[Interface] = &[(PROVIDER, IID, &OBJECT)];
 
-/// A WAVE file of 16 kHz mono 16-bit PCM with no samples: RIFF size 36,
+/// a WAVE file of 16 kHz mono 16-bit PCM with no samples: RIFF size 36,
 /// a 16-byte format chunk (PCM, 1 channel, 16,000 Hz, 32,000 bytes/s,
 /// block 2, 16 bits), an empty data chunk.
 const SILENCE: [u8; 44] =
     *b"RIFF\x24\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x80\x3e\0\0\0\x7d\0\0\x02\0\x10\0data\0\0\0\0";
 
-/// Synthesizers and streams hold nothing, so their handles are fixed
+/// synthesizers and streams hold nothing, so their handles are fixed
 /// addresses and closing them is free.
 static SYNTHESIZER: u8 = 0;
 static STREAM: u8 = 0;
 
 type This = *const Object;
 
-/// No voice is installed, so the callback never runs.
+/// no voice is installed, so the callback never runs.
 extern "system" fn enumerate_voices(
     _: This,
     _context: *mut c_void,

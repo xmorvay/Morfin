@@ -1,14 +1,14 @@
-//! Raw byte offsets of PE32+ header fields, for code that patches images.
+//! raw byte offsets of PE32+ header fields, for code that patches images.
 //!
-//! All offsets are relative to the start of the structure named in the
-//! constant's prefix. They follow the published PE/COFF specification.
+//! all offsets are relative to the start of the structure named in the
+//! constant's prefix. they follow the published PE/COFF specification.
 
-/// Offset of `e_lfanew` (u32) in the DOS header.
+/// offset of `e_lfanew` (u32) in the DOS header.
 pub const DOS_E_LFANEW: usize = 0x3C;
 
-/// Size of the `PE\0\0` signature that precedes the file header.
+/// size of the `PE\0\0` signature that precedes the file header.
 pub const NT_SIGNATURE_SIZE: usize = 4;
-/// Size of `IMAGE_FILE_HEADER`.
+/// size of `IMAGE_FILE_HEADER`.
 pub const FILE_HEADER_SIZE: usize = 20;
 
 /// `IMAGE_FILE_HEADER::Characteristics` (u16).
@@ -22,15 +22,15 @@ pub const OPT_CHECKSUM: usize = 64;
 pub const OPT_DLL_CHARACTERISTICS: usize = 70;
 /// `IMAGE_OPTIONAL_HEADER64::NumberOfRvaAndSizes` (u32).
 pub const OPT_NUMBER_OF_RVA_AND_SIZES: usize = 108;
-/// First `IMAGE_DATA_DIRECTORY` entry (each is `{ rva: u32, size: u32 }`).
+/// first `IMAGE_DATA_DIRECTORY` entry (each is `{ rva: u32, size: u32 }`).
 pub const OPT_DATA_DIRECTORY: usize = 112;
-/// Size of one `IMAGE_DATA_DIRECTORY`.
+/// size of one `IMAGE_DATA_DIRECTORY`.
 pub const DATA_DIRECTORY_SIZE: usize = 8;
 
 /// `IMAGE_TLS_DIRECTORY64::AddressOfCallBacks` (u64 VA).
 pub const TLS64_ADDRESS_OF_CALLBACKS: usize = 24;
 
-/// Data directory indices.
+/// data directory indices.
 pub mod dir {
     pub const IMPORT: usize = 1;
     pub const EXCEPTION: usize = 3;
@@ -64,19 +64,19 @@ pub mod subsystem {
     pub const XBOX_CODE_CATALOG: u16 = 17;
 }
 
-/// Offset of the optional header from the start of the file.
+/// offset of the optional header from the start of the file.
 pub fn optional_header_offset(data: &[u8]) -> Option<usize> {
     let lfanew = read_u32(data, DOS_E_LFANEW)? as usize;
     lfanew.checked_add(NT_SIGNATURE_SIZE + FILE_HEADER_SIZE)
 }
 
-/// Offset of the file header from the start of the file.
+/// offset of the file header from the start of the file.
 pub fn file_header_offset(data: &[u8]) -> Option<usize> {
     let lfanew = read_u32(data, DOS_E_LFANEW)? as usize;
     lfanew.checked_add(NT_SIGNATURE_SIZE)
 }
 
-/// Offset of data directory `index` from the start of the file.
+/// offset of data directory `index` from the start of the file.
 pub fn data_directory_offset(data: &[u8], index: usize) -> Option<usize> {
     let opt = optional_header_offset(data)?;
     let count = read_u32(data, opt.checked_add(OPT_NUMBER_OF_RVA_AND_SIZES)?)? as usize;

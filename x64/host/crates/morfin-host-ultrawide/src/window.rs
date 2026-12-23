@@ -1,4 +1,4 @@
-//! Borderless fullscreen. A watcher finds this process's top-level window and places it on its monitor:
+//! borderless fullscreen. a watcher finds this process's top-level window and places it on its monitor:
 //! `Fit` keeps the picture's shape (centred, black bars from a backdrop window), `Stretch` fills the monitor.
 #![allow(unsafe_code)]
 use crate::options::Borderless;
@@ -17,7 +17,7 @@ unsafe extern "system" fn each(h: Hwnd, l: isize) -> i32 {
     1
 }
 
-/// The largest (w, h) of the aspect `a` inside the monitor `m`, centred.
+/// the largest (w, h) of the aspect `a` inside the monitor `m`, centred.
 fn fit(m: Rect, a: f64) -> Rect {
     let (mw, mh) = ((m.r - m.l) as f64, (m.b - m.t) as f64);
     let (w, h) = if mw / mh > a { (mh * a, mh) } else { (mw, mw / a) };

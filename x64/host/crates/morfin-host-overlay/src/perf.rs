@@ -1,4 +1,4 @@
-//! The F9 performance panel: compact, or with everything.
+//! the F9 performance panel: compact, or with everything.
 
 use crate::canvas::Picture;
 use crate::geometry::Size;
@@ -13,29 +13,29 @@ use layout::Layout;
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct PerfView {
-    /// The version of the `vodka.exe` that runs.
+    /// the version of the `vodka.exe` that runs.
     pub version: String,
     pub frame: u64,
     pub hdr: bool,
     pub adapter: String,
     pub upscaler: String,
-    /// The title's own frames a second, over the last second.
+    /// the title's own frames a second, over the last second.
     pub fps: Option<f32>,
     pub frame_ms: Option<f32>,
-    /// The last frames' times in milliseconds, oldest first.
+    /// the last frames' times in milliseconds, oldest first.
     pub frames_ms: Vec<f32>,
-    /// What reaches the screen while frame generation runs.
+    /// what reaches the screen while frame generation runs.
     pub frame_generation: Option<FrameGeneration>,
-    /// The size rendered at and the size put out.
+    /// the size rendered at and the size put out.
     pub render: Option<([u32; 2], [u32; 2])>,
     pub lows: Option<Lows>,
-    /// In the compact panel only memory problems are handed over.
+    /// in the compact panel only memory problems are handed over.
     pub limiter: Option<Limiter>,
-    /// Everything else; `None` draws the compact panel.
+    /// everything else; `None` draws the compact panel.
     pub full: Option<Box<Full>>,
 }
 
-/// The last minute's slowest frames, as frame times.
+/// the last minute's slowest frames, as frame times.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Lows {
     pub one_percent_ms: f32,
@@ -43,7 +43,7 @@ pub struct Lows {
     pub longest_ms: f32,
 }
 
-/// Estimated from the presents.
+/// estimated from the presents.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FrameGeneration {
     pub backend: String,
@@ -58,10 +58,10 @@ pub struct Full {
     pub copied_mb: Option<f32>,
     pub cpu: Option<Cpu>,
     pub ram: u64,
-    /// Physical memory of the PC, for the RAM bar; 0 if not known.
+    /// physical memory of the PC, for the RAM bar; 0 if not known.
     pub ram_total: u64,
     pub vram: Option<Vram>,
-    /// The PC's memory shared with the card: used and budget.
+    /// the PC's memory shared with the card: used and budget.
     pub shared: Option<(u64, u64)>,
     pub frame_warp: Option<FrameWarp>,
     pub pipelines: Pipelines,
@@ -69,10 +69,10 @@ pub struct Full {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Cpu {
-    /// Of all processors, in percent: this process and the whole PC.
+    /// of all processors, in percent: this process and the whole PC.
     pub own: f32,
     pub pc: f32,
-    /// Of one processor.
+    /// of one processor.
     pub busiest_thread: Option<f32>,
 }
 
@@ -243,7 +243,7 @@ mod tests {
     }
 }
 
-// Adapt the Windows sampler to PengVIn's portable panel. This code is appended
+// adapt the Windows sampler to PengVIn's portable panel. this code is appended
 // to morfin-host-overlay::perf at build time; all drawing stays in the shared HUD.
 pub static VULKAN_COMPOSITE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 

@@ -1,5 +1,5 @@
-//! System dialogs a title opens (XGameUi). A profile card has nothing to
-//! show and closes at once. Text entry opens a small host dialog (title,
+//! system dialogs a title opens (XGameUi). a profile card has nothing to
+//! show and closes at once. text entry opens a small host dialog (title,
 //! description, default text, the length limit) on a thread of its own and
 //! completes the call with what the user typed, or as cancelled (`E_ABORT`)
 //! when the dialog is dismissed or cannot open.
@@ -18,7 +18,7 @@ pub const PROVIDER: Guid = Guid::new(
     0x4043,
     [0xba, 0x07, 0x35, 0xd6, 0x07, 0xdf, 0x98, 0xb0],
 );
-/// As the title (2026) asks for it; the slots it calls (0x38,
+/// as the title (2026) asks for it; the slots it calls (0x38,
 /// 0x40, 0x88-0x98) take the public API's arguments in the 2020 order.
 pub const IID_2026: Guid = Guid::new(
     0xeaf6_69df,
@@ -49,7 +49,7 @@ extern "system" fn profile_card_result(_: This, block: *mut AsyncBlock) -> HRESU
     xasync::XAsyncGetResult(block, (&raw const PROFILE).cast(), 0, none, none.cast())
 }
 
-/// The title treats `E_ABORT` as cancelled and goes on; any
+/// the title treats `E_ABORT` as cancelled and goes on; any
 /// other failure as an error.
 extern "system" fn text_entry_async(
     _: This,
@@ -77,7 +77,7 @@ extern "system" fn text_entry_async(
         }
     })
 }
-/// Bytes of the result, its NUL included.
+/// bytes of the result, its NUL included.
 extern "system" fn text_entry_size(_: This, block: *mut AsyncBlock, out: *mut u32) -> HRESULT {
     let mut size = 0;
     let hr = xasync::XAsyncGetResultSize(block, &mut size);
@@ -102,7 +102,7 @@ extern "system" fn text_entry_result(
     put(used, written as u32)
 }
 
-/// At most `max` characters (0: no limit).
+/// at most `max` characters (0: no limit).
 fn limit(typed: &str, max: u32) -> String {
     match max {
         0 => typed.to_owned(),
@@ -117,17 +117,17 @@ mod dialog {
     use windows_sys::Win32::UI::WindowsAndMessaging::{self as wm, DLGTEMPLATE};
 
     const EDIT: i32 = 100;
-    // Edit control messages (the controls headers).
+    // edit control messages (the controls headers).
     const EM_SETSEL: u32 = 0xb1;
     const EM_LIMITTEXT: u32 = 0xc5;
 
-    /// The dialog's state, behind its user data while it runs.
+    /// the dialog's state, behind its user data while it runs.
     struct Entry {
         max: u32,
         typed: Option<String>,
     }
 
-    /// The description, an edit box with the default text, OK and Cancel,
+    /// the description, an edit box with the default text, OK and Cancel,
     /// from an in-memory template (dialog units, the system font); Enter
     /// accepts, Esc cancels; `None` if dismissed.
     pub(super) fn ask(title: &str, description: &str, default: &str, max: u32) -> Option<String> {
@@ -165,7 +165,7 @@ mod dialog {
         item(ok, [129, 40, 50, 14], wm::IDOK as u16, button, "OK");
         let cancel = wm::BS_PUSHBUTTON as u32 | tab;
         item(cancel, [183, 40, 50, 14], wm::IDCANCEL as u16, button, "Cancel");
-        // The template must start on a DWORD.
+        // the template must start on a DWORD.
         let template: Vec<u32> = t
             .chunks(2)
             .map(|c| u32::from(c[0]) | u32::from(c.get(1).copied().unwrap_or(0)) << 16)

@@ -1,5 +1,5 @@
 //! `d3d12_xs.dll`: virtual memory setup, device creation, root signature
-//! serialization. The device and everything it creates live in
+//! serialization. the device and everything it creates live in
 //! `morfin-host-gpu`.
 
 use std::ffi::c_void;
@@ -9,7 +9,7 @@ use morfin_host_gpu::object::{HRESULT, Iid, Object};
 
 use crate::{HleExport, HleModule};
 
-/// Device creation; first hands the device the title's general allocator
+/// device creation; first hands the device the title's general allocator
 /// (`XMemAlloc`, which honours the title's hooks) for resource memory.
 extern "system" fn create_device(
     adapter: *const c_void,
@@ -23,7 +23,7 @@ extern "system" fn create_device(
     device::create(adapter, parameters, iid, out)
 }
 
-/// A host GPU failure ends the run like a crash: reported to the crash log,
+/// a host GPU failure ends the run like a crash: reported to the crash log,
 /// then the process ends as the console ends a title.
 fn host_gpu_failed(what: &str) -> ! {
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
@@ -35,7 +35,7 @@ fn host_gpu_failed(what: &str) -> ! {
     unreachable!("the process has ended")
 }
 
-/// Keeps the host's translations of the title's shaders in `dir` (a
+/// keeps the host's translations of the title's shaders in `dir` (a
 /// folder of the cache) across runs, and its compiled pipelines beside it
 /// (`pipelines`).
 pub fn use_shader_cache(dir: std::path::PathBuf) {
@@ -44,15 +44,15 @@ pub fn use_shader_cache(dir: std::path::PathBuf) {
 }
 
 pub use morfin_host_gpu::pipeline::{save_pipeline_cache, stacks_at_stall, wait_until_all_made};
-/// Offline shader cache warming helpers (`larp prepare-shaders`).
+/// offline shader cache warming helpers (`larp prepare-shaders`).
 pub use morfin_host_gpu::shader_cache::{
     prepare_host_for_cache, stats as shader_cache_stats, warm_container,
 };
-/// Our own compiled shaders in place of translations, for the run's start and the offline
+/// our own compiled shaders in place of translations, for the run's start and the offline
 /// translator.
 pub use morfin_host_gpu::shader_replace;
 
-/// The title's watchdog heartbeat is at `at`: it is fed while the title's
+/// the title's watchdog heartbeat is at `at`: it is fed while the title's
 /// threads wait for pipelines.
 pub fn feed_watchdog_at(at: usize) {
     morfin_host_gpu::pipeline::feed_watchdog_at(at);
@@ -79,12 +79,12 @@ pub(crate) fn module() -> HleModule {
                 name: "D3D12SerializeVersionedRootSignature",
                 address: morfin_host_gpu::root::serialize_versioned as *const () as usize,
             },
-            // The AMD upscaler's (Series S).
+            // the AMD upscaler's (Series S).
             HleExport {
                 name: "D3D12CreateRootSignatureDeserializer",
                 address: morfin_host_gpu::root::create_deserializer as *const () as usize,
             },
-            // A data import: the title reads the id at this address.
+            // a data import: the title reads the id at this address.
             HleExport {
                 name: "IID_ID3D12Device",
                 address: (&raw const device::IID) as usize,

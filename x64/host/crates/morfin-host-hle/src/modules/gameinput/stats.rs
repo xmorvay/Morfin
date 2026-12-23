@@ -1,4 +1,4 @@
-//! Counts of input's way through the layer, two debug lines per report
+//! counts of input's way through the layer, two debug lines per report
 //! (`morfin_host_gpu::on_every_report`): the title's reading calls per
 //! device and frame, what the gamepad readings it got were (age, how far
 //! behind the newest), the poll thread's interval and its host calls, the
@@ -6,10 +6,10 @@
 //! poll thread reads it, to the title's first read of it and to the
 //! presents after.
 //!
-//! The title reads each pad device's
+//! the title reads each pad device's
 //! current reading once per input update and walks no pad history, so a
 //! pad reading's age is the time since the pad last changed: it measures
-//! staleness only while the pad moves. The time since the poll thread last
+//! staleness only while the pad moves. the time since the poll thread last
 //! finished (`since poll`) is how old the host state behind any current
 //! reading is.
 
@@ -21,20 +21,20 @@ use std::time::Duration;
 
 use super::{DEVICES, PADS, PadState, now};
 
-/// Samples kept per measure and report (the rest are only counted).
+/// samples kept per measure and report (the rest are only counted).
 const CAP: usize = 1 << 14;
-/// Changes followed to their pickup and presents, per device not yet read
+/// changes followed to their pickup and presents, per device not yet read
 /// by the title (a device the title does not read must not push out
 /// another's).
 const UNREAD: usize = 128;
-/// States kept per host slot for matching another slot's (`trails`).
+/// states kept per host slot for matching another slot's (`trails`).
 const KEPT: usize = 128;
-/// How far back another slot's state is matched (microseconds).
+/// how far back another slot's state is matched (microseconds).
 const TRAIL_WINDOW_US: u64 = 10_000_000;
-/// Pad devices of the title's: the one (`super::PAD`).
+/// pad devices of the title's: the one (`super::PAD`).
 const PAD_DEVICES: usize = 1;
 
-/// Values (microseconds or counts) since the last report.
+/// values (microseconds or counts) since the last report.
 #[derive(Default)]
 struct Samples {
     values: Vec<u32>,
@@ -55,7 +55,7 @@ impl Samples {
         self.add(d.as_micros() as u64);
     }
 
-    /// Count, median and worst, and empties it.
+    /// count, median and worst, and empties it.
     fn take(&mut self) -> (u64, u64, u64) {
         let mut values = std::mem::take(&mut self.values);
         let median = if values.is_empty() {
@@ -87,7 +87,7 @@ impl Samples {
     }
 }
 
-/// The reading functions the title may call, by the table's order.
+/// the reading functions the title may call, by the table's order.
 #[derive(Clone, Copy)]
 pub(super) enum Call {
     Current = 0,
@@ -98,16 +98,16 @@ pub(super) enum Call {
 const CALLS: usize = 4;
 const CALL_NAMES: [&str; CALLS] = ["current", "next", "previous", "temporal"];
 
-/// One device's calls (slot `DEVICES`: calls naming no device).
+/// one device's calls (slot `DEVICES`: calls naming no device).
 #[derive(Default, Clone, Copy)]
 struct Calls {
     total: [u64; CALLS],
-    /// The frame the counts below are for.
+    /// the frame the counts below are for.
     frame: u64,
     in_frame: [u32; CALLS],
-    /// The most in one frame.
+    /// the most in one frame.
     most: [u32; CALLS],
-    /// Answers other than a reading: not found, reference too old.
+    /// answers other than a reading: not found, reference too old.
     not_found: u64,
     too_old: u64,
 }
@@ -125,16 +125,16 @@ impl Calls {
     }
 }
 
-/// A change of a pad's state the poll thread read, followed to the title's
+/// a change of a pad's state the poll thread read, followed to the title's
 /// first read of it (or of a newer one) and to the presents after.
 struct Change {
     device: usize,
     sequence: u64,
     at: u64,
     frame: u64,
-    /// Presents since the change.
+    /// presents since the change.
     presents: u32,
-    /// When the title first read it (or a newer reading): time, frame, and
+    /// when the title first read it (or a newer reading): time, frame, and
     /// the presents since.
     picked: Option<(u64, u64, u32)>,
 }
@@ -143,15 +143,15 @@ struct Change {
 struct Stats {
     calls: [Calls; DEVICES + 1],
     timestamps: u64,
-    /// Gamepad readings handed out: now minus their timestamp, and how many
+    /// gamepad readings handed out: now minus their timestamp, and how many
     /// readings the device has had since.
     age: Samples,
     behind: Samples,
-    /// At each current gamepad reading handed out: time since the poll
+    /// at each current gamepad reading handed out: time since the poll
     /// thread last finished.
     since_poll: Samples,
     threads: Vec<ThreadId>,
-    /// The poll thread: start to start; its wait for the host lock; the
+    /// the poll thread: start to start; its wait for the host lock; the
     /// keyboard's query; XInputGetState on a connected slot, and on an
     /// empty one.
     interval: Samples,
@@ -173,15 +173,15 @@ struct Stats {
     to_present_frames: Samples,
     pickup_to_first: Samples,
     pickup_to_second: Samples,
-    /// Pad readings made per pad device, and those no longer followed
+    /// pad readings made per pad device, and those no longer followed
     /// because `UNREAD` newer ones of the device were not read yet.
     made: [u64; PAD_DEVICES],
     dropped: [u64; PAD_DEVICES],
-    /// Per host slot: its state at the last poll; its recent active states
+    /// per host slot: its state at the last poll; its recent active states
     /// (a button held or a stick or trigger past a quarter) and when; and
     /// for each ordered pair of slots, how long after one had a state the
     /// other reached the same: one controller the host lists twice, one
-    /// copy late. Joined into the title's pad, the late copy holds a
+    /// copy late. joined into the title's pad, the late copy holds a
     /// button or a stick that much longer.
     last: [Option<PadState>; PADS],
     recent: [VecDeque<(PadState, u64)>; PADS],
@@ -191,7 +191,7 @@ struct Stats {
 }
 
 static STATS: LazyLock<Mutex<Stats>> = LazyLock::new(Mutex::default);
-/// When the poll thread last finished reading the host, by `now`.
+/// when the poll thread last finished reading the host, by `now`.
 static POLLED: AtomicU64 = AtomicU64::new(0);
 
 fn stats() -> MutexGuard<'static, Stats> {
@@ -202,13 +202,13 @@ fn frame() -> u64 {
     morfin_host_gpu::frame::current()
 }
 
-/// A reading call of the title's on `device` (`None`: none named).
+/// a reading call of the title's on `device` (`None`: none named).
 pub(super) fn call(call: Call, device: Option<usize>) {
     let frame = frame();
     stats().calls[device.unwrap_or(DEVICES).min(DEVICES)].count(call, frame);
 }
 
-/// What a reading call answered instead of a reading.
+/// what a reading call answered instead of a reading.
 pub(super) fn failed(device: Option<usize>, too_old: bool) {
     let mut s = stats();
     let c = &mut s.calls[device.unwrap_or(DEVICES).min(DEVICES)];
@@ -223,7 +223,7 @@ pub(super) fn timestamp() {
     stats().timestamps += 1;
 }
 
-/// A gamepad reading handed out: its device, sequence and timestamp, the
+/// a gamepad reading handed out: its device, sequence and timestamp, the
 /// device's newest sequence, and whether it was the current reading.
 pub(super) fn pad_reading(device: usize, sequence: u64, timestamp: u64, newest: u64, current: bool) {
     let at = now();
@@ -249,7 +249,7 @@ pub(super) fn pad_reading(device: usize, sequence: u64, timestamp: u64, newest: 
     }
 }
 
-/// The poll thread begins a poll.
+/// the poll thread begins a poll.
 pub(super) fn poll_begins() {
     let at = now();
     let mut s = stats();
@@ -260,7 +260,7 @@ pub(super) fn poll_begins() {
     s.last_poll_start = at;
 }
 
-/// The poll thread waited `wait` for the host lock and the keyboard's query
+/// the poll thread waited `wait` for the host lock and the keyboard's query
 /// took `keys`.
 pub(super) fn poll_host(wait: Duration, keys: Duration) {
     let mut s = stats();
@@ -268,12 +268,12 @@ pub(super) fn poll_host(wait: Duration, keys: Duration) {
     s.keys.add_duration(keys);
 }
 
-/// The poll thread has read the host and recorded what changed.
+/// the poll thread has read the host and recorded what changed.
 pub(super) fn polled() {
     POLLED.store(now(), Ordering::Relaxed);
 }
 
-/// One XInputGetState: how long, and whether the slot had a pad.
+/// one XInputGetState: how long, and whether the slot had a pad.
 pub(super) fn get_state(took: Duration, connected: bool) {
     let mut s = stats();
     if connected {
@@ -283,19 +283,19 @@ pub(super) fn get_state(took: Duration, connected: bool) {
     }
 }
 
-/// One XInputSetState.
+/// one XInputSetState.
 pub(super) fn set_state(took: Duration) {
     stats().set_state.add_duration(took);
 }
 
-/// The title's rumble call took `wait` (it leaves the levels for the rumble thread).
+/// the title's rumble call took `wait` (it leaves the levels for the rumble thread).
 pub(super) fn rumble(wait: Duration) {
     let mut s = stats();
     s.rumbles += 1;
     s.rumble_wait.add_duration(wait);
 }
 
-/// A state worth matching across devices: not at rest.
+/// a state worth matching across devices: not at rest.
 fn active(p: &PadState) -> bool {
     p.buttons != 0
         || [p.left_trigger, p.right_trigger, p.left_x, p.left_y, p.right_x, p.right_y]
@@ -303,13 +303,13 @@ fn active(p: &PadState) -> bool {
             .any(|v| v.abs() > 0.25)
 }
 
-/// The same state, to a few hundredths on each axis.
+/// the same state, to a few hundredths on each axis.
 fn same(a: &PadState, b: &PadState) -> bool {
     let axes = |p: &PadState| [p.left_trigger, p.right_trigger, p.left_x, p.left_y, p.right_x, p.right_y];
     a.buttons == b.buttons && axes(a).iter().zip(axes(b)).all(|(x, y)| (x - y).abs() < 0.03)
 }
 
-/// The poll thread read the host's pads: a slot's state that changed and
+/// the poll thread read the host's pads: a slot's state that changed and
 /// is active is matched against the other slots' recent ones (`trails`).
 pub(super) fn host_pads(pads: &[Option<PadState>; PADS], at: u64) {
     let mut s = stats();
@@ -340,7 +340,7 @@ pub(super) fn host_pads(pads: &[Option<PadState>; PADS], at: u64) {
     }
 }
 
-/// The poll thread made a gamepad reading: the pad's state changed.
+/// the poll thread made a gamepad reading: the pad's state changed.
 pub(super) fn changed(device: usize, sequence: u64, at: u64) {
     if device >= PAD_DEVICES {
         return;
@@ -365,7 +365,7 @@ pub(super) fn changed(device: usize, sequence: u64, at: u64) {
     });
 }
 
-/// After each present (`morfin_host_gpu::queue::on_present`).
+/// after each present (`morfin_host_gpu::queue::on_present`).
 pub(super) fn presented() {
     let at = now();
     let frame = frame();
@@ -386,12 +386,12 @@ pub(super) fn presented() {
             }
         }
     }
-    // Done with: read, and its second present after.
+    // done with: read, and its second present after.
     s.followed
         .retain(|c| !matches!(c.picked, Some((_, _, n)) if n >= 2));
 }
 
-/// The report's line (`morfin_host_gpu::on_every_report`).
+/// the report's line (`morfin_host_gpu::on_every_report`).
 pub(super) fn report() {
     let packets: Vec<u64> =
         super::HOST_PACKETS.iter().map(|n| n.swap(0, std::sync::atomic::Ordering::Relaxed)).collect();

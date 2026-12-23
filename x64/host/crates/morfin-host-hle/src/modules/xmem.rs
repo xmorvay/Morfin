@@ -1,9 +1,9 @@
-//! `xmem.dll`: console memory, served from host memory. The GPU side works
+//! `xmem.dll`: console memory, served from host memory. the GPU side works
 //! from CPU addresses (unified memory), so memory types and bandwidth
 //! classes change nothing here; what constrains addresses (alignment,
 //! 2 MiB pages, address-bit limits) is honoured.
 #![allow(non_snake_case)]
-// Title code calls these through its import table, passing pointers the real
+// title code calls these through its import table, passing pointers the real
 // API would trust.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
@@ -35,23 +35,23 @@ use crate::{HleModule, hle_export};
 
 const MIB: usize = 1 << 20;
 
-/// Standard memory the title has handed to the system.
+/// standard memory the title has handed to the system.
 static TRANSFERRED: AtomicUsize = AtomicUsize::new(0);
 
-/// The layout of every live `XMemAllocDefault` block, by the user pointer
+/// the layout of every live `XMemAllocDefault` block, by the user pointer
 /// handed out: the trusted record a free is checked against (the header
 /// below the pointer is the title's to corrupt and proves nothing).
 static REGISTRY: [LazyLock<Mutex<HashMap<usize, Layout>>>; 32] =
     [const { LazyLock::new(|| Mutex::new(HashMap::new())) }; 32];
 
 fn registry_for(user: usize) -> &'static Mutex<HashMap<usize, Layout>> {
-    // Mix in higher bits so page-aligned blocks also spread across shards.
+    // mix in higher bits so page-aligned blocks also spread across shards.
     &REGISTRY[((user >> 6) ^ (user >> 14)) & (REGISTRY.len() - 1)]
 }
 
-/// Records `user`'s layout in `registry`, reserving room for the entry
+/// records `user`'s layout in `registry`, reserving room for the entry
 /// first, under the same lock acquisition: `false` (nothing recorded) when
-/// the reserve fails. Reserving fallibly matters because this runs inside
+/// the reserve fails. reserving fallibly matters because this runs inside
 /// `XMemAllocDefault`, an `extern "system"` allocator: an infallible
 /// `insert` that had to grow the map under memory pressure would abort
 /// across that boundary instead of letting the caller return null.
@@ -65,40 +65,40 @@ fn register_block(
     if reserve(&mut registry).is_err() {
         return false;
     }
-    // Cannot allocate: the reserve above made room for this entry while
+    // cannot allocate: the reserve above made room for this entry while
     // holding this same lock.
     registry.insert(user, layout);
     true
 }
 
-// Console additions to the host's flags.
+// console additions to the host's flags.
 /// 2 MiB pages; the host reads this bit as large pages, which need a
 /// privilege.
 const PAGES_2M: u32 = 0x2000_0000;
-/// With `PAGES_2M`: 64 KiB pages; the host reads it as AWE memory.
+/// with `PAGES_2M`: 64 KiB pages; the host reads it as AWE memory.
 const PAGES_64K_BIT: u32 = 0x40_0000;
 const PAGES_64K: u32 = PAGES_2M | PAGES_64K_BIT;
-/// The host's protection constants and `PAGE_GUARD`. Above them the console
-/// adds GPU access bits (0x800-0x40000). Write-combining and uncached are
+/// the host's protection constants and `PAGE_GUARD`. above them the console
+/// adds GPU access bits (0x800-0x40000). write-combining and uncached are
 /// dropped too: our GPU side reads this memory through the CPU.
 const HOST_PROTECTION: u32 = 0x1ff;
 /// XMem flags of memory both processors reach: all of ours.
 const GRAPHICS: u64 = 3;
 /// XMem flag bit of 32-bit graphics memory.
 const ADDRESS_32BIT: u64 = 4;
-/// The host's write watching (not in windows-sys' memory module).
+/// the host's write watching (not in windows-sys' memory module).
 const MEM_WRITE_WATCH: u32 = 0x20_0000;
-/// With `MEM_RELEASE`: joins placeholders that lie side by side (not in
+/// with `MEM_RELEASE`: joins placeholders that lie side by side (not in
 /// windows-sys' memory module).
 const MEM_COALESCE_PLACEHOLDERS: u32 = 0x1;
 
-/// The addresses XMem `flags` allow, first and last: the low 4 GiB for
+/// the addresses XMem `flags` allow, first and last: the low 4 GiB for
 /// 32-bit memory; else from 4 GiB (kept for 32-bit requests, which the
 /// title's big pools would otherwise crowd out) up to 46 down to 40 bits
 /// from the field at bit 12, or 40 bits without one: the console keeps
 /// title memory there, and its ray-tracing structures must be (
 /// the title's BVH builder refuses one above; the title asks for its GPU heap
-/// with no field). Decision 0001.
+/// with no field). decision 0001.
 fn address_range(flags: u64) -> (usize, usize) {
     let bits = match (flags & ADDRESS_32BIT, flags >> 12 & 7) {
         (0, 0) => 40,
@@ -108,12 +108,12 @@ fn address_range(flags: u64) -> (usize, usize) {
     (1 << 32, (1 << bits) - 1)
 }
 
-/// Keep a contiguous range available for the title's 185 MiB graphics heap
-/// during device creation. Driver cache mappings can otherwise fragment the
+/// keep a contiguous range available for the title's 185 MiB graphics heap
+/// during device creation. driver cache mappings can otherwise fragment the
 /// low 4 GiB even on a machine with ample RAM (DriifterSelf, LarpCity #736).
 static LOW4G_CUSHION: Mutex<Option<usize>> = Mutex::new(None);
 
-/// A private reservation only. It has no commit charge or GPU bookkeeping.
+/// a private reservation only. it has no commit charge or GPU bookkeeping.
 pub fn reserve_low4g_cushion() {
     let mut held = LOW4G_CUSHION.lock().unwrap_or_else(|e| e.into_inner());
     if held.is_some() {
@@ -191,7 +191,7 @@ fn allocate_with_cushion(
     if !base.is_null() || flags & ADDRESS_32BIT == 0 {
         return allocate();
     }
-    // Serialize low-address requests through the retry so another title
+    // serialize low-address requests through the retry so another title
     // allocation cannot take the freed span before this request uses it.
     let mut held = cushion.lock().unwrap_or_else(|e| e.into_inner());
     let first = allocate();
@@ -232,7 +232,7 @@ pub extern "system" fn XMemVirtualAlloc(
         0 => PAGE_NOACCESS,
         p => p,
     };
-    // A reservation of 64 KiB pages takes physical pages later
+    // a reservation of 64 KiB pages takes physical pages later
     // (`XMemMapPhysicalPages`); on the host only a placeholder can.
     // shortcut: committing part of such a reservation later would fail
     // (the title's 23 calls never do); replace that part of the
@@ -240,14 +240,14 @@ pub extern "system" fn XMemVirtualAlloc(
     let placeholder = kind & PAGES_64K == PAGES_64K && kind & MEM_COMMIT == 0;
     if placeholder {
         if kind & MEM_REPLACE_PLACEHOLDER != 0 {
-            // Part of a placeholder the title split: it stays one.
+            // part of a placeholder the title split: it stays one.
             morfin_host_gpu::regions::reserved(base as usize, size, asked_kind, flags, asked_protect, true);
             return base;
         }
         protect = PAGE_NOACCESS;
     }
     let mut kind = kind & !(PAGES_2M | PAGES_64K_BIT);
-    // The write-combined heap is committed as the title allocates from it
+    // the write-combined heap is committed as the title allocates from it
     // (`morfin_host_gpu::wcdemand`), where its allocator's entries are hooked.
     let on_demand = base.is_null() && morfin_host_gpu::wcdemand::on_demand(asked_kind, flags, asked_protect);
     if on_demand {
@@ -256,11 +256,11 @@ pub extern "system" fn XMemVirtualAlloc(
     if placeholder {
         kind |= MEM_RESERVE | MEM_RESERVE_PLACEHOLDER;
     }
-    // Address requirements apply to reservations at an address of our choice.
+    // address requirements apply to reservations at an address of our choice.
     let constrained = base.is_null();
     if constrained {
         kind |= MEM_RESERVE;
-        // The GPU side copies only the pages the title wrote since its last
+        // the GPU side copies only the pages the title wrote since its last
         // copy (`morfin_host_gpu`, decision 0007); placeholders cannot be
         // watched (their physical-page views are copied whole).
         if kind & MEM_RESERVE_PLACEHOLDER == 0 {
@@ -300,7 +300,7 @@ pub extern "system" fn XMemVirtualAlloc(
     if on_demand {
         morfin_host_gpu::wcdemand::reserved(at as usize, size, protect);
     }
-    // What physical pages are mapped into, for their places
+    // what physical pages are mapped into, for their places
     // (`Physical::wanted`).
     if kind & MEM_RESERVE_PLACEHOLDER != 0 {
         physical().reservations.insert(at as usize, size);
@@ -350,12 +350,12 @@ pub extern "system" fn XMemVirtualQuery(
 // from 2), then the memory type, then bit 33: a 32-bit address.
 const ALIGNMENT_SHIFT: u64 = 24;
 const ALLOC_32BIT: u64 = 1 << 33;
-/// Our block header: the block's size and alignment, just below the
+/// our block header: the block's size and alignment, just below the
 /// pointer handed out.
 const HEADER: usize = 2 * size_of::<usize>();
 
 fn layout(size: usize, attributes: u64) -> Option<Layout> {
-    // An alignment of at least 16 leaves room for the header.
+    // an alignment of at least 16 leaves room for the header.
     let align = 1usize << (attributes >> ALIGNMENT_SHIFT & 0x1f).max(4);
     Layout::from_size_align(size.checked_add(align)?, align).ok()
 }
@@ -363,7 +363,7 @@ fn layout(size: usize, attributes: u64) -> Option<Layout> {
 type AllocRoutine = extern "system" fn(usize, u64) -> *mut c_void;
 type FreeRoutine = extern "system" fn(*mut c_void, u64);
 
-/// The allocation and free routines the title's exe exports as
+/// the allocation and free routines the title's exe exports as
 /// `__XMemAllocationHooks__` (the title does): `XMemAlloc` and
 /// `XMemFree` call them, for the title's own calls and its middleware's;
 /// the `…Default` exports do not.
@@ -371,7 +371,7 @@ fn hooks() -> [usize; 2] {
     static AT: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     let at = match AT.get() {
         Some(&at) => at,
-        // Looked up once the title is mapped, which is before it runs.
+        // looked up once the title is mapped, which is before it runs.
         None => match crate::runtime::main_image() {
             Some(base) => *AT.get_or_init(|| {
                 use windows_sys::Win32::System::LibraryLoader::GetProcAddress;
@@ -393,7 +393,7 @@ fn hooks() -> [usize; 2] {
     unsafe { (at as *const [usize; 2]).read() }
 }
 
-/// The title's general allocator, for middleware too: its hook if it has
+/// the title's general allocator, for middleware too: its hook if it has
 /// one, else [`XMemAllocDefault`].
 pub extern "system" fn XMemAlloc(size: usize, attributes: u64) -> *mut c_void {
     match hooks()[0] {
@@ -406,7 +406,7 @@ pub extern "system" fn XMemAlloc(size: usize, attributes: u64) -> *mut c_void {
     }
 }
 
-/// See [`XMemAlloc`].
+/// see [`XMemAlloc`].
 pub extern "system" fn XMemFree(address: *mut c_void, attributes: u64) {
     match hooks()[1] {
         0 => XMemFreeDefault(address, attributes),
@@ -418,7 +418,7 @@ pub extern "system" fn XMemFree(address: *mut c_void, attributes: u64) {
     }
 }
 
-/// The system allocator behind [`XMemAlloc`].
+/// the system allocator behind [`XMemAlloc`].
 pub extern "system" fn XMemAllocDefault(size: usize, attributes: u64) -> *mut c_void {
     if attributes & ALLOC_32BIT != 0 {
         return XMemVirtualAlloc(
@@ -434,9 +434,9 @@ pub extern "system" fn XMemAllocDefault(size: usize, attributes: u64) -> *mut c_
     })
 }
 
-/// Allocates one non-32-bit block and records it through `register`
+/// allocates one non-32-bit block and records it through `register`
 /// (injected so a registration failure is testable without forcing a real
-/// one). When registration fails, the block is given back and null returned.
+/// one). when registration fails, the block is given back and null returned.
 fn alloc_default(
     size: usize,
     attributes: u64,
@@ -447,7 +447,7 @@ fn alloc_default(
     };
     // shortcut: the host heap's addresses lie above 2^40, unlike the
     // console's; nothing seen builds ray-tracing structures in this memory
-    // (the title uses its GPU heap). Sub-allocate from a
+    // (the title uses its GPU heap). sub-allocate from a
     // reservation below 2^40 if one does.
     // SAFETY: the layout has a non-zero size.
     let block = unsafe { alloc(layout) };
@@ -457,7 +457,7 @@ fn alloc_default(
     // SAFETY: the block holds the alignment (at least the header) and then
     // `size` bytes.
     let user = unsafe { block.add(layout.align()) };
-    // SAFETY: the aligned prefix has room for both words. Initialize it
+    // SAFETY: the aligned prefix has room for both words. initialize it
     // before making the block visible to a concurrent free.
     unsafe {
         user.sub(HEADER)
@@ -473,7 +473,7 @@ fn alloc_default(
     user.cast()
 }
 
-/// Frees what [`XMemAllocDefault`] returned, given the same attributes.
+/// frees what [`XMemAllocDefault`] returned, given the same attributes.
 pub extern "system" fn XMemFreeDefault(address: *mut c_void, attributes: u64) {
     if address.is_null() {
         return;
@@ -483,7 +483,7 @@ pub extern "system" fn XMemFreeDefault(address: *mut c_void, attributes: u64) {
         unsafe { VirtualFree(address, 0, MEM_RELEASE) };
         return;
     }
-    // A plausible but altered header could select the wrong base. Only
+    // a plausible but altered header could select the wrong base. only
     // the exact pointer registered at allocation can claim the layout.
     let user = address as usize;
     let layout = registry_for(user).lock().unwrap_or_else(|e| e.into_inner()).remove(&user);
@@ -495,40 +495,40 @@ pub extern "system" fn XMemFreeDefault(address: *mut c_void, attributes: u64) {
     unsafe { dealloc(address.cast::<u8>().sub(layout.align()), layout) };
 }
 
-/// A retail console has no tools memory.
+/// a retail console has no tools memory.
 pub extern "system" fn XMemIsToolsMemAvailable() -> BOOL {
     0
 }
 
-// Physical pages: on the console, 64 KiB frames a title maps into its own
-// reservations, at more than one address if it likes. Here each allocation
+// physical pages: on the console, 64 KiB frames a title maps into its own
+// reservations, at more than one address if it likes. here each allocation
 // is a pagefile-backed section, its pages are 64 KiB slices of it, and a
 // mapping is a view of consecutive slices in place of a host placeholder.
 
 const PAGE: usize = 64 << 10;
 
-/// A section, and which of its pages are committed (a bit each, in order;
+/// a section, and which of its pages are committed (a bit each, in order;
 /// `commit`; all of them from the start in a section committed whole): once
 /// committed through any view, a page is committed for all.
-/// Then its bytes, which of its places hold a page, and whether it is the
+/// then its bytes, which of its places hold a page, and whether it is the
 /// alias pool's ([`alias_pool_pages`]): a view of such a section is not
 /// committed when it is mapped.
 struct Section(HANDLE, Box<[std::sync::atomic::AtomicU64]>, usize, Mutex<Places>, bool);
 
-/// The count of pages the title asks for its alias pool, 0 when not known
+/// the count of pages the title asks for its alias pool, 0 when not known
 /// ([`alias_pool_pages`]).
 static ALIAS_POOL_PAGES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-/// Pages of the alias pool committed for an access of title memory there.
+/// pages of the alias pool committed for an access of title memory there.
 static ALIAS_POOL_TOUCHED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// The title's alias pool is the allocation of `count` physical pages (the
-/// count the build's hooks gave the title in place of the console's). The
+/// the title's alias pool is the allocation of `count` physical pages (the
+/// count the build's hooks gave the title in place of the console's). the
 /// pool's targets and buffers live on the card only and neither the title
 /// nor the layer reads or writes their bytes in title memory
 /// (`morfin_host_gpu::regions`), so its pages are a reserved section whose
 /// views stay uncommitted: addresses for the title to place resources at,
-/// and no memory. An access there all the same commits its page, with a
-/// warning that counts them. Call before the title runs.
+/// and no memory. an access there all the same commits its page, with a
+/// warning that counts them. call before the title runs.
 pub fn alias_pool_pages(count: usize) {
     ALIAS_POOL_PAGES.store(count, std::sync::atomic::Ordering::Relaxed);
     use windows_sys::Win32::Foundation::{EXCEPTION_ACCESS_VIOLATION, NTSTATUS};
@@ -542,11 +542,11 @@ pub fn alias_pool_pages(count: usize) {
             return EXCEPTION_CONTINUE_SEARCH;
         }
         let at = r.ExceptionInformation[1];
-        // Whether the page is the pool's is read from the host's own record
+        // whether the page is the pool's is read from the host's own record
         // of it, with no lock: the mapping table is held across a whole
         // change of mapping, a wait for readers included, and a fault passed
         // on while it is held is one no later handler serves: the process
-        // dies. A reserved page of a mapped view, outside a change of
+        // dies. a reserved page of a mapped view, outside a change of
         // mapping, is a page of the pool:
         // - only this module of the layer makes sections
         //   (`XMemAllocatePhysicalPages`), so a mapped view of ours is a
@@ -561,7 +561,7 @@ pub fn alias_pool_pages(count: usize) {
         //   `morfin_host_gpu::title_memory_remapping`'s handler, which is registered
         //   after this one (at the first change; this one before the title
         //   runs) and so is called first.
-        // The state test also keeps a committed page, whatever protection
+        // the state test also keeps a committed page, whatever protection
         // another part of the layer set on it, from being committed again
         // read-write: its fault is not this handler's.
         use windows_sys::Win32::System::Memory::{MEM_MAPPED, VirtualQuery};
@@ -574,7 +574,7 @@ pub fn alias_pool_pages(count: usize) {
             return EXCEPTION_CONTINUE_SEARCH;
         }
         // SAFETY: a reserved page of a view of the pool's reserved section.
-        // The pool's pages are never marked in `Section`'s committed bits
+        // the pool's pages are never marked in `Section`'s committed bits
         // (`commit` returns at once for the pool), so none is left unset here
         // for a later `commit` to trust.
         if unsafe { VirtualAlloc(page as *const c_void, 0x1000, MEM_COMMIT, PAGE_READWRITE) }.is_null() {
@@ -601,7 +601,7 @@ pub fn alias_pool_pages(count: usize) {
 }
 
 
-/// Which places of a section (64 KiB each, in order) hold a page, a bit
+/// which places of a section (64 KiB each, in order) hold a page, a bit
 /// each, and where the search for a free one starts.
 #[derive(Default)]
 struct Places {
@@ -610,8 +610,8 @@ struct Places {
 }
 
 impl Section {
-    /// Takes a place for a page: `wanted` if it is in the section and
-    /// free, else the first free one. There is one for every page of the
+    /// takes a place for a page: `wanted` if it is in the section and
+    /// free, else the first free one. there is one for every page of the
     /// allocation, and none is given back.
     fn take(&self, wanted: Option<usize>) -> usize {
         let n = self.2 / PAGE;
@@ -646,7 +646,7 @@ impl Drop for Section {
     }
 }
 
-/// Where a page lives, or what a view starts with: a section and a page
+/// where a page lives, or what a view starts with: a section and a page
 /// index in it.
 #[derive(Clone)]
 struct Slice {
@@ -654,7 +654,7 @@ struct Slice {
     index: usize,
 }
 
-/// A page the title holds: its section, and its place in it once it has
+/// a page the title holds: its section, and its place in it once it has
 /// one ([`Physical::slice`]).
 struct Page {
     section: Arc<Section>,
@@ -665,45 +665,45 @@ struct Page {
 struct Physical {
     next_page: usize,
     pages: HashMap<usize, Page>,
-    /// The title's reservations that take physical pages, by base: their
+    /// the title's reservations that take physical pages, by base: their
     /// length ([`Physical::wanted`]).
     reservations: BTreeMap<usize, usize>,
-    /// Mapped views by address: their length and what they show.
+    /// mapped views by address: their length and what they show.
     views: BTreeMap<usize, (usize, Slice)>,
-    /// The placeholders known to cover exactly a range (`map` needs no
+    /// the placeholders known to cover exactly a range (`map` needs no
     /// split there).
     placeholders: Placeholders,
 }
 
-/// Placeholders known to cover exactly `[start, start + len)`, by start:
-/// what our own calls left behind. A view taken away with its placeholder
+/// placeholders known to cover exactly `[start, start + len)`, by start:
+/// what our own calls left behind. a view taken away with its placeholder
 /// kept leaves one of exactly its range, and a split one of exactly the
 /// range split out (and, if the placeholder split was known, one of exactly
-/// each part left over on either side). The system never joins
-/// placeholders on its own, and we never ask it to. A mapping, or anything
+/// each part left over on either side). the system never joins
+/// placeholders on its own, and we never ask it to. a mapping, or anything
 /// that makes a belief doubtful, forgets every placeholder it touches.
-/// Belief is never trusted: a view mapped where a placeholder is believed
+/// belief is never trusted: a view mapped where a placeholder is believed
 /// to be, and failing, is mapped again after the split the belief spared.
 #[derive(Default)]
 struct Placeholders(BTreeMap<usize, usize>);
 
 impl Placeholders {
-    /// Whether `[base, base + len)` is known to be exactly one placeholder.
+    /// whether `[base, base + len)` is known to be exactly one placeholder.
     fn exact(&self, base: usize, len: usize) -> bool {
         self.0.get(&base) == Some(&len)
     }
 
-    /// Whether a placeholder is known to start at `at`.
+    /// whether a placeholder is known to start at `at`.
     fn starts(&self, at: usize) -> bool {
         self.0.contains_key(&at)
     }
 
-    /// Whether a placeholder is known to end at `at`.
+    /// whether a placeholder is known to end at `at`.
     fn ends(&self, at: usize) -> bool {
         self.0.range(..at).next_back().is_some_and(|(&start, &len)| start + len == at)
     }
 
-    /// Forgets the placeholders known to meet `[base, base + len)`.
+    /// forgets the placeholders known to meet `[base, base + len)`.
     fn forget(&mut self, base: usize, len: usize) {
         let end = base + len;
         if let Some((&at, &size)) = self.0.range(..base).next_back()
@@ -746,9 +746,9 @@ impl Placeholders {
 }
 
 impl Physical {
-    /// Where `page` lives. A page gets its place in its section the first
+    /// where `page` lives. a page gets its place in its section the first
     /// time it is asked for: `wanted` if that place is free, else the
-    /// first free one. The title chooses which of an allocation's pages go
+    /// first free one. the title chooses which of an allocation's pages go
     /// where, and maps one allocation over a whole reservation in an order
     /// of its own (its graphics heap: the fourth region first); with the
     /// place taken from the address ([`Physical::wanted`]) the section
@@ -767,13 +767,13 @@ impl Physical {
         Some(Slice { section: p.section.clone(), index })
     }
 
-    /// Where `page` lives, if it has a place yet.
+    /// where `page` lives, if it has a place yet.
     fn placed(&self, page: usize) -> Option<Slice> {
         let p = self.pages.get(&page)?;
         Some(Slice { section: p.section.clone(), index: p.place? })
     }
 
-    /// The place that keeps a page mapped at `address` in the order of
+    /// the place that keeps a page mapped at `address` in the order of
     /// the addresses: its distance in pages from the start of the
     /// reservation it is mapped into.
     fn wanted(&self, address: usize) -> Option<usize> {
@@ -784,7 +784,7 @@ impl Physical {
 
 static PHYSICAL: LazyLock<Mutex<Physical>> = LazyLock::new(|| {
     Mutex::new(Physical {
-        // Page numbers are opaque to titles; 0 stays unused.
+        // page numbers are opaque to titles; 0 stays unused.
         next_page: 0x10_0000,
         ..Default::default()
     })
@@ -808,7 +808,7 @@ pub extern "system" fn XMemAllocatePhysicalPages(
     let Some(size) = n.checked_mul(PAGE).filter(|&s| s > 0) else {
         return 0;
     };
-    // A pagefile-backed section of `size` bytes, committed whole. Under
+    // a pagefile-backed section of `size` bytes, committed whole. under
     // Wine it is a sparse file, free until touched; on Windows it is
     // charged to the commit limit at once, and the title asks for 6.1 GiB
     // at a time, which a busy host may not have (errors 1450, 1455): then a
@@ -851,7 +851,7 @@ pub extern "system" fn XMemAllocatePhysicalPages(
         flags = format_args!("{flags:#x}"),
         "XMemAllocatePhysicalPages: allocated"
     );
-    // Every page of a section committed whole is committed.
+    // every page of a section committed whole is committed.
     let committed = (0..n.div_ceil(64)).map(|_| std::sync::atomic::AtomicU64::new(if whole { u64::MAX } else { 0 })).collect();
     let section = Arc::new(Section(handle, committed, size, Mutex::default(), pool));
     let mut physical = physical();
@@ -866,12 +866,12 @@ pub extern "system" fn XMemAllocatePhysicalPages(
     1
 }
 
-/// Page numbers count 4 KiB frames, so a 64 KiB page's is a multiple of
+/// page numbers count 4 KiB frames, so a 64 KiB page's is a multiple of
 /// 16: the title keeps them as 21-bit `number >> 4` and rebuilds
 /// them with `<< 4` (128 GiB of pages at most).
 const FRAMES: usize = PAGE >> 12;
 
-/// Pages still mapped stay readable through their views until unmapped.
+/// pages still mapped stay readable through their views until unmapped.
 pub extern "system" fn XMemFreePhysicalPages(n: usize, pages: *const usize) -> BOOL {
     if pages.is_null() {
         return 0;
@@ -884,8 +884,8 @@ pub extern "system" fn XMemFreePhysicalPages(n: usize, pages: *const usize) -> B
     1
 }
 
-// Views do not overlap, so only the last start below the exclusive end
-// can reach into a clear from the left. Keep uncertain ranges on the usual path.
+// views do not overlap, so only the last start below the exclusive end
+// can reach into a clear from the left. keep uncertain ranges on the usual path.
 fn empty_clear(physical: &Physical, base: usize, n: usize) -> bool {
     if n == 0 {
         return true;
@@ -902,8 +902,8 @@ fn empty_clear(physical: &Physical, base: usize, n: usize) -> bool {
     })
 }
 
-/// Maps `n` pages at `address`, in place of what is mapped there; null
-/// `pages` unmaps. Returns `address`, or null if a page or the host fails.
+/// maps `n` pages at `address`, in place of what is mapped there; null
+/// `pages` unmaps. returns `address`, or null if a page or the host fails.
 pub extern "system" fn XMemMapPhysicalPages(
     address: *mut c_void,
     n: usize,
@@ -916,11 +916,11 @@ pub extern "system" fn XMemMapPhysicalPages(
     if pages.is_null() && empty_clear(&physical, base, n) {
         return address;
     }
-    // Pages already shown where the title maps them are left as they are.
-    // Each change of mapping takes whole views away and maps them again,
+    // pages already shown where the title maps them are left as they are.
+    // each change of mapping takes whole views away and maps them again,
     // and under Wine each of those holds the lock over the process's memory
     // map across wineserver requests, which every write-watch asking and
-    // protection change of ours waits for. Pages that stay where they are
+    // protection change of ours waits for. pages that stay where they are
     // show the same bytes: nothing is told to the GPU side either.
     if !pages.is_null() && n > 0 {
         // SAFETY: the title passes `n` page numbers.
@@ -930,23 +930,23 @@ pub extern "system" fn XMemMapPhysicalPages(
             return address;
         }
     }
-    // Until the pages are mapped again: `unmap` takes whole views away and
+    // until the pages are mapped again: `unmap` takes whole views away and
     // maps what stays of them again, and a mapped view is a reservation
-    // until it is committed. A read of title memory in place must not fall
+    // until it is committed. a read of title memory in place must not fall
     // into that gap (`morfin_host_gpu::title_memory_remapping`); reads of other
     // bytes go on.
     //
-    // The table is held across that wait, so a change that waits for a
+    // the table is held across that wait, so a change that waits for a
     // reader in place stops every other mapping call (and `mapped_pages`
-    // gives nothing) until the read ends. What that costs is the log's
+    // gives nothing) until the read ends. what that costs is the log's
     // "ms of them waiting for reads in place" on the line of changes of
-    // title memory's mapping. No exception handler needs the table
-    // (`alias_pool_pages`), so a fault never waits on it. When
+    // title memory's mapping. no exception handler needs the table
+    // (`alias_pool_pages`), so a fault never waits on it. when
     // that figure is no longer zero, the steps that lift it: under the table,
     // compute the range and whether it is shown already; let the table go;
     // wait for the readers holding nothing; take the table again and compute
     // the range again; go on if it lies inside the range waited for, else
-    // wait again over the union of the two. The lock order is then the
+    // wait again over the union of the two. the lock order is then the
     // spans' wait before the table, never the table and then the wait.
     let (from, to) = reach(&physical, base, n * PAGE);
     let (from, to) = if pages.is_null() { (from, to) } else { joins(&physical, from, to) };
@@ -957,7 +957,7 @@ pub extern "system" fn XMemMapPhysicalPages(
     }
     // SAFETY: the title passes `n` page numbers.
     let pages = unsafe { std::slice::from_raw_parts(pages, n) };
-    // Pages mapped for the first time take their places by their
+    // pages mapped for the first time take their places by their
     // addresses (`Physical::slice`).
     let wanted = physical.wanted(base);
     for (k, page) in pages.iter().enumerate() {
@@ -969,7 +969,7 @@ pub extern "system" fn XMemMapPhysicalPages(
             tracing::warn!(page = pages[i], "XMemMapPhysicalPages: unknown page");
             return std::ptr::null_mut();
         };
-        // One view per run of consecutive slices of one section.
+        // one view per run of consecutive slices of one section.
         let run = 1 + pages[i + 1..]
             .iter()
             .zip(1..)
@@ -1001,7 +1001,7 @@ pub extern "system" fn XMemMapPhysicalPages(
 
 #[cfg(feature = "diagnostics")]
 thread_local! {
-    /// Whether the thread is in `XMemMapPhysicalPagesScatter`.
+    /// whether the thread is in `XMemMapPhysicalPagesScatter`.
     static IN_SCATTER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
@@ -1027,11 +1027,11 @@ fn count_change(n: usize, map: bool) {
     morfin_host_gpu::mapping_change(origin, map, n as u64);
 }
 
-/// For the alias pool's layout on the host and its diagnostics line
+/// for the alias pool's layout on the host and its diagnostics line
 /// (`morfin_host_gpu::regions::pool_pages`, `log_pool`): each 64 KiB page of `[from, to)` a view shows now, as its address and
 /// the physical page it shows, named by its section and its place there
 /// ([`Physical::slice`]: one place for each page, kept while the page
-/// lives). The views are what is mapped, so nothing more is kept for it.
+/// lives). the views are what is mapped, so nothing more is kept for it.
 /// `false`, with nothing listed, while a mapping call holds the table: the
 /// askers hold locks of `morfin_host_gpu`'s and do not wait for one (a mapping
 /// call waits for the title memory's readers under the table's lock).
@@ -1058,7 +1058,7 @@ fn mapped_pages(from: usize, to: usize, out: &mut Vec<(usize, [usize; 2])>) -> b
     true
 }
 
-/// Whether every page of `pages` is shown at `base` on, page after page, by
+/// whether every page of `pages` is shown at `base` on, page after page, by
 /// the views mapped now: mapping them there again changes nothing.
 fn shown_already(physical: &Physical, base: usize, pages: &[usize]) -> bool {
     pages.iter().enumerate().all(|(k, page)| {
@@ -1077,7 +1077,7 @@ fn shown_already(physical: &Physical, base: usize, pages: &[usize]) -> bool {
     })
 }
 
-/// One page at each address; null `pages`, or a page number 0, unmaps
+/// one page at each address; null `pages`, or a page number 0, unmaps
 /// (the title passes 0 for addresses to clear).
 pub extern "system" fn XMemMapPhysicalPagesScatter(
     addresses: *const *mut c_void,
@@ -1087,10 +1087,10 @@ pub extern "system" fn XMemMapPhysicalPagesScatter(
     if addresses.is_null() {
         return 0;
     }
-    // Addresses that follow one another and are all mapped or all cleared
+    // addresses that follow one another and are all mapped or all cleared
     // go to `XMemMapPhysicalPages` as one run: one view for the pages that
     // also follow one another in their section, one call to take a run
-    // away. A view per page made tens of thousands of views, and under
+    // away. a view per page made tens of thousands of views, and under
     // Wine every view mapped or taken away costs a walk of the server's
     // list of them all, under the lock over the process's memory map (0.3
     // to 0.4 ms each with the world loaded). Windows cannot cut
@@ -1112,7 +1112,7 @@ pub extern "system" fn XMemMapPhysicalPagesScatter(
         morfin_host_gpu::mapping_note(1, n as u64);
         morfin_host_gpu::mapping_note(2, runs as u64);
     }
-    // The runs' calls below are counted as the scattered mapping's.
+    // the runs' calls below are counted as the scattered mapping's.
     #[cfg(feature = "diagnostics")]
     let _scattering = {
         struct Scattering;
@@ -1128,7 +1128,7 @@ pub extern "system" fn XMemMapPhysicalPagesScatter(
     let address = |i: usize| unsafe { *addresses.add(i) };
     // SAFETY: as above.
     let clear = |i: usize| pages.is_null() || unsafe { *pages.add(i) } == 0;
-    // Pages shown already where the title maps them stay out of the runs
+    // pages shown already where the title maps them stay out of the runs
     // (a run with one of them inside would be taken away and mapped again
     // whole, a gap over a page that does not change).
     let shown: Vec<bool> = {
@@ -1165,7 +1165,7 @@ pub extern "system" fn XMemMapPhysicalPagesScatter(
     1
 }
 
-/// The most a view grows to by joining its neighbours ([`map_joined`]). A
+/// the most a view grows to by joining its neighbours ([`map_joined`]). a
 /// view is taken away and mapped again whole for every page that joins it
 /// and for every page of it the title changes, and for that moment none of
 /// it is mapped.
@@ -1175,12 +1175,12 @@ const VIEW_MOST: usize = 64 * PAGE;
 /// ends at `base` shows the places just before `slice`'s in the same
 /// section, or the view that starts at the range's end those just after,
 /// that view is taken away and one view is mapped over both, up to
-/// [`VIEW_MOST`]. So the views follow the places whatever the order the
+/// [`VIEW_MOST`]. so the views follow the places whatever the order the
 /// title maps its pages in: its pool at start-up goes page by page, 47,380
 /// calls, and one view a page left as many views for the system to keep,
 /// which under Wine every later change of mapping walks (the server's list
 /// of a process's views: 0.3 to 0.4 ms a call with 50,000 of them,
-/// in two runs). The caller's change of mapping holds the neighbours
+/// in two runs). the caller's change of mapping holds the neighbours
 /// too ([`joins`]).
 fn map_joined(
     physical: &mut Physical,
@@ -1196,7 +1196,7 @@ fn map_joined(
         && Arc::ptr_eq(&s.section, &slice.section)
         && s.index + size / PAGE == slice.index
     {
-        // Same section. Keep our reference and move its start back.
+        // same section. keep our reference and move its start back.
         (base, len, slice.index) = (at, len + size, s.index);
         lift(physical, at);
         joined += 1;
@@ -1215,16 +1215,16 @@ fn map_joined(
         return map(physical, base, len, slice, fresh);
     }
     morfin_host_gpu::title_memory_view_short(morfin_host_gpu::ViewShort::Joined, joined);
-    // One placeholder under the view to be: `map` then maps at once.
+    // one placeholder under the view to be: `map` then maps at once.
     join(physical, base, len);
     map_lifted(physical, base, len, slice, fresh, map)
 }
 
-/// Neighbour recovery adapted from pLexiiCoGrapher's #1393 (50352ad53a6b).
-/// A failed commit can leave the whole joined range empty. Page fallback
+/// neighbour recovery adapted from pLexiiCoGrapher's #1393 (50352ad53a6b).
+/// a failed commit can leave the whole joined range empty. page fallback
 /// can instead leave any prefix mapped, including part of a neighbour.
-/// Restore only holes outside `fresh`, still under the caller's table lock
-/// and expanded remapping guard. Both neighbours were contiguous with
+/// restore only holes outside `fresh`, still under the caller's table lock
+/// and expanded remapping guard. both neighbours were contiguous with
 /// `slice` in the same section, so their offsets follow from the address.
 fn map_lifted(
     physical: &mut Physical,
@@ -1269,7 +1269,7 @@ fn map_lifted(
     Err(original)
 }
 
-/// The bytes a mapping of `[from, to)` changes with the neighbours
+/// the bytes a mapping of `[from, to)` changes with the neighbours
 /// [`map_joined`] may join: the view ending at `from` and the one starting
 /// at `to`, where they could still grow.
 fn joins(physical: &Physical, from: usize, to: usize) -> (usize, usize) {
@@ -1288,7 +1288,7 @@ fn joins(physical: &Physical, from: usize, to: usize) -> (usize, usize) {
     reach
 }
 
-/// Takes the whole view at `at` away, to be mapped again at once as part
+/// takes the whole view at `at` away, to be mapped again at once as part
 /// of a longer one: what it shows does not change, and the GPU side is
 /// told so (`morfin_host_gpu::title_memory_view_again`: as for what stays of a
 /// view `unmap` cuts).
@@ -1307,18 +1307,18 @@ fn lift(physical: &mut Physical, at: usize) {
     morfin_host_gpu::title_memory_view_call(false, size / PAGE, physical.views.len());
 }
 
-/// Joins the placeholders `[base, base + len)` lies over into one of
+/// joins the placeholders `[base, base + len)` lies over into one of
 /// exactly that range: its first and last page are split out of the
 /// placeholders that hold them, which makes the range's ends placeholder
-/// ends, and those between are joined. Whether it is one now. None of that
+/// ends, and those between are joined. whether it is one now. none of that
 /// asks the server anything under Wine.
 ///
-/// An end of the range known to be a placeholder's end already is not split
-/// out first. A view lifted to be joined leaves a placeholder of exactly its
+/// an end of the range known to be a placeholder's end already is not split
+/// out first. a view lifted to be joined leaves a placeholder of exactly its
 /// range ([`lift`]), so a page that joins the view before it finds the
 /// range's start known: at one frame reset the title mapped 28,700 pages one
 /// by one, each joining the view before it, and each join split a first page
-/// out that the joining put back. If the join fails without a split the
+/// out that the joining put back. if the join fails without a split the
 /// belief was wrong, and the range is joined with both, as it was before.
 fn join(physical: &mut Physical, base: usize, len: usize) -> bool {
     if physical.placeholders.exact(base, len) {
@@ -1360,7 +1360,7 @@ fn join_split(physical: &mut Physical, base: usize, len: usize, spared: [bool; 2
     joined
 }
 
-/// Maps `slice` and the slices after it over `[base, base + len)`, which
+/// maps `slice` and the slices after it over `[base, base + len)`, which
 /// must lie in one placeholder. `fresh` (start, end) is the part of the
 /// range that shows the title something new; the rest showed the same
 /// pages a moment ago in a view taken away for this one (what stays of a
@@ -1392,15 +1392,15 @@ fn map(
             if view.Value as usize == base {
                 Ok(view)
             } else {
-                // Capture the host error before diagnostics or recovery calls.
+                // capture the host error before diagnostics or recovery calls.
                 Err(GetLastError())
             }
         })
     };
-    // Where the range is known to be exactly one placeholder (a page mapped
+    // where the range is known to be exactly one placeholder (a page mapped
     // before and taken away since: every mapping of it after the first), a
     // split would fail and change nothing: the view is mapped without one.
-    // If that fails the belief was wrong; it is forgotten and the mapping
+    // if that fails the belief was wrong; it is forgotten and the mapping
     // goes on as it would have: split, map.
     let mut view = Err(0);
     if physical.placeholders.exact(base, len) {
@@ -1425,20 +1425,20 @@ fn map(
         }
         view = replace();
     }
-    // A range of several pages may lie over several placeholders (pages
+    // a range of several pages may lie over several placeholders (pages
     // taken away one by one leave one each, and the split above only works
     // inside one): they are joined into one, which the view replaces.
     if view.is_err() && len > PAGE && join(physical, base, len) {
         view = replace();
     }
-    // Still not: page by page, each inside the placeholder that holds it.
+    // still not: page by page, each inside the placeholder that holds it.
     if view.is_err() && len > PAGE {
         morfin_host_gpu::title_memory_view_short(morfin_host_gpu::ViewShort::Placeholders, len / PAGE);
         let mut first_error = None;
         for k in 0..len / PAGE {
             let slice = Slice { index: slice.index + k, section: slice.section.clone() };
             if let Err(error) = map(physical, base + k * PAGE, PAGE, slice, fresh) {
-                // Stop the request at its first failure. When putting old pages
+                // stop the request at its first failure. when putting old pages
                 // back, give every remaining page a chance even if one fails.
                 if fresh.0 < fresh.1 {
                     return Err(error);
@@ -1456,9 +1456,9 @@ fn map(
             "physical pages: mapping failed"
         );
     })?;
-    // A view now: no placeholder there.
+    // a view now: no placeholder there.
     physical.placeholders.forget(base, len);
-    // Old pages keep their section commitment (or the pool's lazy policy).
+    // old pages keep their section commitment (or the pool's lazy policy).
     let (from, to) = (fresh.0.clamp(base, base + len), fresh.1.clamp(base, base + len));
     if from < to {
         if let Err(error) = commit(base, len, &slice) {
@@ -1468,10 +1468,10 @@ fn map(
             }
             return Err(error);
         }
-        // New contents, read-write: the GPU side's copies no longer guard it.
+        // new contents, read-write: the GPU side's copies no longer guard it.
         morfin_host_gpu::title_memory_remapped(from, to - from);
     }
-    // What the range shows now: what the GPU side reads in place, and the
+    // what the range shows now: what the GPU side reads in place, and the
     // addresses that show the same bytes (`morfin_host_gpu` `titleviews`).
     morfin_host_gpu::title_memory_view(base, len, slice.section.0 as usize, (slice.index * PAGE) as u64);
     physical.views.insert(base, (len, slice));
@@ -1479,7 +1479,7 @@ fn map(
     Ok(())
 }
 
-/// Commits the section pages a view shows, `slice` and those after it (once
+/// commits the section pages a view shows, `slice` and those after it (once
 /// per page, whichever view: a page committed through one view is committed
 /// in the section, for all).
 fn commit(base: usize, len: usize, slice: &Slice) -> Result<(), u32> {
@@ -1540,7 +1540,7 @@ fn commit_limit_message(
     message
 }
 
-/// Start and end of the bytes whose mapping `unmap(physical, base, len)`
+/// start and end of the bytes whose mapping `unmap(physical, base, len)`
 /// and mapping `[base, base + len)` again change: the range, and the whole
 /// of the views reaching out of it (`unmap` takes them away and maps what
 /// stays of them again).
@@ -1550,7 +1550,7 @@ fn reach(physical: &Physical, base: usize, len: usize) -> (usize, usize) {
         return (base, end); // `unmap` changes nothing
     }
     let mut reach = (base, end);
-    // As `unmap` finds them: the view holding `base`, the last starting
+    // as `unmap` finds them: the view holding `base`, the last starting
     // inside (views do not overlap).
     if let Some((&at, &(size, _))) = physical.views.range(..=base).next_back()
         && at + size > base
@@ -1563,17 +1563,17 @@ fn reach(physical: &Physical, base: usize, len: usize) -> (usize, usize) {
     reach
 }
 
-/// Returns `[base, base + len)` to placeholders; views reaching past it
+/// returns `[base, base + len)` to placeholders; views reaching past it
 /// are mapped again outside it.
 fn unmap(physical: &mut Physical, base: usize, len: usize) {
-    // No bytes: no view to return. The search below would still find the
+    // no bytes: no view to return. the search below would still find the
     // view holding `base` and cut it in two there, and its range of views
     // starting inside would run backwards (which `BTreeMap` panics on).
     if len == 0 {
         return;
     }
     let end = base + len;
-    // Views do not overlap: the one holding `base`, then those starting
+    // views do not overlap: the one holding `base`, then those starting
     // inside.
     let first = physical
         .views
@@ -1589,7 +1589,7 @@ fn unmap(physical: &mut Physical, base: usize, len: usize) {
         let Some((size, slice)) = physical.views.remove(&at) else {
             continue;
         };
-        // The part that goes shows nothing from here on; the rest is mapped
+        // the part that goes shows nothing from here on; the rest is mapped
         // again below at the same addresses and shows what it showed: the
         // GPU side gives up its guards there (the new views are read-write)
         // and is told nothing else, so that no page the title still uses
@@ -1612,7 +1612,7 @@ fn unmap(physical: &mut Physical, base: usize, len: usize) {
                 MEM_PRESERVE_PLACEHOLDER,
             )
         });
-        // A placeholder of exactly the view's range (what is mapped again
+        // a placeholder of exactly the view's range (what is mapped again
         // of it below splits it).
         if unmapped != 0 {
             physical.placeholders.one(at, size);
@@ -1632,7 +1632,7 @@ fn unmap(physical: &mut Physical, base: usize, len: usize) {
     }
 }
 
-/// The oldest layout we know; newer titles pass other flag values (Minecraft
+/// the oldest layout we know; newer titles pass other flag values (Minecraft
 /// 0x20000001) and read the same leading fields.
 #[repr(C)]
 #[derive(Debug, Default)]
@@ -1651,7 +1651,7 @@ pub struct WorkingSet {
     pub kernel_pool_limit: u32,
 }
 
-/// The title's budget and our process's commit as what it uses. No tools
+/// the title's budget and our process's commit as what it uses. no tools
 /// memory: a retail console.
 // shortcut: all fields are filled whatever the flags ask for, and use is
 // not split by bandwidth class (GPU-optimal use reads 0); track
@@ -1673,10 +1673,10 @@ pub extern "system" fn XMemGetWorkingSetStatistics(_which: u32, out: *mut Workin
         gpu_optimal_limit: gpu_optimal,
         ..Default::default()
     };
-    // What the title is told, logged at the first asking and at every
+    // what the title is told, logged at the first asking and at every
     // 1,024th: "used" is all the process has committed, the layer's own
     // memory and the card's included (27 GB in one run's gameplay against a
-    // limit of 13.5 GB). A title that budgets its streaming from these two
+    // limit of 13.5 GB). a title that budgets its streaming from these two
     // figures believes it is far over its limit.
     // shortcut: the figure is not yet the title's own memory alone (its
     // heaps and the pages it mapped); count those if this line shows the
@@ -1697,7 +1697,7 @@ pub extern "system" fn XMemGetWorkingSetStatistics(_which: u32, out: *mut Workin
     1
 }
 
-/// Hands title memory (standard, in 2 MiB pages) to the system. The other
+/// hands title memory (standard, in 2 MiB pages) to the system. the other
 /// transfers involve tools memory, which a retail console has none of.
 pub extern "system" fn XMemTransferMemory(kind: u32, size: usize) -> BOOL {
     const TITLE_TO_SYSTEM: u32 = 0;
@@ -1748,7 +1748,7 @@ mod low4g_tests {
 
     const LOW: u64 = GRAPHICS | ADDRESS_32BIT;
 
-    // One private 64 KiB reservation per test. Never touch the process-wide
+    // one private 64 KiB reservation per test. never touch the process-wide
     // slot or fill the address space to force a failure.
     fn reserve() -> *mut c_void {
         let at = host_alloc(null_mut(), PAGE, MEM_RESERVE, PAGE_NOACCESS, LOW, 0).unwrap();
@@ -1823,7 +1823,7 @@ mod low4g_tests {
 mod joined_mapping_tests {
     use super::*;
 
-    // Only section identity is used. The static retains the inert handle
+    // only section identity is used. the static retains the inert handle
     // for the process lifetime, so even Drop makes no host calls.
     static SECTION: LazyLock<Arc<Section>> = LazyLock::new(|| {
         Arc::new(Section(
@@ -1871,7 +1871,7 @@ mod joined_mapping_tests {
         }
     }
 
-    // Three old pages, two requested pages and three old pages. Simulate
+    // three old pages, two requested pages and three old pages. simulate
     // the views left by the first attempt, then record each repair in pages.
     fn simulate(
         original: Result<(), u32>,
@@ -1941,7 +1941,7 @@ mod joined_mapping_tests {
     fn partial_neighbours_resume_at_the_missing_section_offset() {
         let failed = Err(ERROR_NOT_ENOUGH_MEMORY);
         assert_eq!(simulate(failed, &[(0, 1)], None), [(1, 2), (5, 3)]);
-        // A later failure leaves the requested pages mapped too.
+        // a later failure leaves the requested pages mapped too.
         assert_eq!(simulate(failed, &[(0, 3), (3, 2), (5, 1)], None), [(6, 2)]);
     }
 
@@ -1977,7 +1977,7 @@ mod placeholder_tests {
     #[cfg(all(windows, target_arch = "x86_64"))]
     mod wine_sentinel;
 
-    /// A reservation of `PAGES` placeholder pages cut at `cuts` (pages from
+    /// a reservation of `PAGES` placeholder pages cut at `cuts` (pages from
     /// its start), with the placeholders `known` (start and length in
     /// pages) believed, and a view mapped in place of the placeholder that
     /// starts at page `view`: its base and the beliefs.
@@ -2036,7 +2036,7 @@ mod placeholder_tests {
     }
     const PAGES: usize = 16;
 
-    /// The placeholders (and a view in place of one) the system has over the
+    /// the placeholders (and a view in place of one) the system has over the
     /// reservation at `base` (start and length in pages), which are then
     /// released.
     fn placeholders_there(base: usize) -> Vec<(usize, usize)> {
@@ -2089,14 +2089,14 @@ mod placeholder_tests {
         struct Reservation(usize);
         impl Drop for Reservation {
             fn drop(&mut self) {
-                // Forget all views before another test can reuse any address,
-                // even on assertion failure. Release actual views and holes.
+                // forget all views before another test can reuse any address,
+                // even on assertion failure. release actual views and holes.
                 morfin_host_gpu::title_memory_view_again(self.0, PAGES * PAGE);
                 let _ = placeholders_there(self.0);
             }
         }
 
-        // Two old pages, two requested pages, three old pages. A separate
+        // two old pages, two requested pages, three old pages. a separate
         // view blocks the first request page so fallback maps the left
         // neighbour page by page and stops before reaching the right one.
         let (base, mut physical) = placeholders_cut(&[2, 3, 4, 7], &[], None);
@@ -2195,7 +2195,7 @@ mod placeholder_tests {
         }
     }
 
-    /// What `Placeholders::starts` and `ends` say of the placeholders known.
+    /// what `Placeholders::starts` and `ends` say of the placeholders known.
     #[test]
     fn placeholders_known_to_start_and_end() {
         let mut known = Placeholders::default();
@@ -2212,7 +2212,7 @@ mod placeholder_tests {
 mod default_allocator_tests {
     use super::*;
 
-    // After a free the heap may immediately reuse that address in another test.
+    // after a free the heap may immediately reuse that address in another test.
     static ALLOC_TEST: Mutex<()> = Mutex::new(());
 
     #[test]
@@ -2221,11 +2221,11 @@ mod default_allocator_tests {
         let block = XMemAllocDefault(1000, 0);
         assert!(!block.is_null());
         assert!(registry_for(block as usize).lock().unwrap().contains_key(&(block as usize)));
-        // Interior and foreign pointers free nothing and keep the live entry.
+        // interior and foreign pointers free nothing and keep the live entry.
         XMemFreeDefault((block as *const u8).wrapping_add(8) as *mut _, 0);
         XMemFreeDefault(0x1_0000usize as *mut _, 0);
         assert!(registry_for(block as usize).lock().unwrap().contains_key(&(block as usize)));
-        // The real free removes it; a second free is a no-op.
+        // the real free removes it; a second free is a no-op.
         XMemFreeDefault(block, 0);
         assert!(!registry_for(block as usize).lock().unwrap().contains_key(&(block as usize)));
         XMemFreeDefault(block, 0);
@@ -2254,8 +2254,8 @@ mod default_allocator_tests {
             assert!(std::ptr::eq(registry_for(i << 6), &**shard));
             assert!(std::ptr::eq(registry_for(i << 14), &**shard));
         }
-        // Keep the blocks live until all producers finish, then free each
-        // group on a different thread. No address can be reused during checks.
+        // keep the blocks live until all producers finish, then free each
+        // group on a different thread. no address can be reused during checks.
         let groups = std::thread::scope(|scope| {
             let workers = [(); 4].map(|_| {
                 scope.spawn(|| {

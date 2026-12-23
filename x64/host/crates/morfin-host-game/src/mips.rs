@@ -1,13 +1,13 @@
-//! Streamed textures' functions that name memory, by build: the title
+//! streamed textures' functions that name memory, by build: the title
 //! functions `apps/morfin-host` `mips.rs` replaces whole (each with its first
 //! instructions, compared before the replacement's jump is written), the
 //! title functions the replacements call and the title's globals they
-//! read. Offsets are for one exact executable. What each function does
+//! read. offsets are for one exact executable. what each function does
 //! is said at the replacements.
 
 use crate::hooks::Function;
 
-/// The replaced functions.
+/// the replaced functions.
 #[derive(Debug, Clone, Copy)]
 pub struct Mips {
     /// BLAKE3 of the original executable, hex.
@@ -40,7 +40,7 @@ pub struct Mips {
     pub init_loaded: Function,
     /// `tex_release(texture)`.
     pub release: Function,
-    /// The eight CPU sampler views' fills `tex_cpu_view_fill_*_q()`.
+    /// the eight CPU sampler views' fills `tex_cpu_view_fill_*_q()`.
     pub fills: [ViewFill; 8],
     /// `tex_bc_readback_sync_level0_q(texture) -> block cache`.
     pub bc_level0: Function,
@@ -49,7 +49,7 @@ pub struct Mips {
     /// `tex_rows_u32_read_from_memory_q(object)`: the rows of dwords an
     /// archetype extension object keeps, read from a texture's memory.
     pub rows_from_memory: Function,
-    /// The two calls inside `tex_colour_ramp_sample_cpu_q` 0x140779DA0 that
+    /// the two calls inside `tex_colour_ramp_sample_cpu_q` 0x140779DA0 that
     /// are made to call the layer (the function stands: 4.3 KB of vector
     /// math with these two in it): of `tex_cpu_address_of_q(memory,
     /// resource)` and of `tex_xg_layout_create_q(description block)`.
@@ -59,14 +59,14 @@ pub struct Mips {
     pub globals: Globals,
 }
 
-/// A direct call in title code: where it is and its five bytes.
+/// a direct call in title code: where it is and its five bytes.
 #[derive(Debug, Clone, Copy)]
 pub struct CallSite {
     pub rva: usize,
     pub bytes: [u8; 5],
 }
 
-/// A CPU sampler view's fill: the view (its address: +8 the texels'
+/// a CPU sampler view's fill: the view (its address: +8 the texels'
 /// address, +16 width | height << 32, +24 the layout object), where the fill
 /// finds its texture, and which of `g_tex_cpu_view_layouts_q` it gives the
 /// view.
@@ -78,27 +78,27 @@ pub struct ViewFill {
     pub layout: ViewLayout,
 }
 
-/// Where a fill finds its texture.
+/// where a fill finds its texture.
 #[derive(Debug, Clone, Copy)]
 pub enum ViewTexture {
-    /// The title's global that holds it.
+    /// the title's global that holds it.
     Global(usize),
-    /// A getter of no argument; `thrice`: called to test, then for the
+    /// a getter of no argument; `thrice`: called to test, then for the
     /// texture, then for the texture whose swizzle picks the layout.
     Getter { call: usize, thrice: bool },
 }
 
-/// The fill's entry of `g_tex_cpu_view_layouts_q` (10 more for a texture of
+/// the fill's entry of `g_tex_cpu_view_layouts_q` (10 more for a texture of
 /// swizzle mode 9).
 #[derive(Debug, Clone, Copy)]
 pub enum ViewLayout {
     Fixed(usize),
-    /// Entry `at` for a texture `height` rows high (the view's height then
+    /// entry `at` for a texture `height` rows high (the view's height then
     /// the constant), else `otherwise`.
     ByHeight { height: u16, at: usize, otherwise: usize },
 }
 
-/// Title functions the replacements call, by offset in the image; each
+/// title functions the replacements call, by offset in the image; each
 /// signature as read in the database.
 #[derive(Debug, Clone, Copy)]
 pub struct Calls {
@@ -196,7 +196,7 @@ pub struct Calls {
     pub item_free_source: usize,
     /// `array_ptr_reserve_q(array, count)`: {+0 capacity, +4 count, +8 items}.
     pub array_reserve: usize,
-    /// The plain image's measures at a level: `tex_level_row_pitch_q(width,
+    /// the plain image's measures at a level: `tex_level_row_pitch_q(width,
     /// format, level)`, `tex_level_slice_pitch_q(rage_tex_desc, level)`,
     /// `tex_level_extent_aligned_q(extent, format, level)`,
     /// `tex_level_depth_q(depth, dimension, level)`.
@@ -207,13 +207,13 @@ pub struct Calls {
     /// `archetype_drawable_q(archetype) -> drawable`: by the archetype's
     /// kind (+132) and index (+88), from its store; 0 while not loaded.
     pub archetype_drawable: usize,
-    /// The allocator of the calling thread: `sub_144D9C140(alignment,
+    /// the allocator of the calling thread: `sub_144D9C140(alignment,
     /// bytes) -> memory` and `j_j_xmem_free_any_allocator_0(memory)`.
     pub alloc_aligned: usize,
     pub free: usize,
 }
 
-/// Title globals, by offset in the image.
+/// title globals, by offset in the image.
 #[derive(Debug, Clone, Copy)]
 pub struct Globals {
     /// `g_tex_mip_class_table` (56-byte classes, the array itself) and
@@ -227,7 +227,7 @@ pub struct Globals {
     /// `word_14A943AB8`: a texture is tracked (has a resource object of
     /// its own) when its +0x12 minus 1 is below this u16.
     pub tracked: usize,
-    /// The one mip texture the CPU reads: the done flag (byte), the
+    /// the one mip texture the CPU reads: the done flag (byte), the
     /// dictionary (u32), the texture and the item (pointers), the table of
     /// 16-byte texels.
     pub readback_done: usize,
@@ -235,11 +235,11 @@ pub struct Globals {
     pub readback_texture: usize,
     pub readback_item: usize,
     pub readback_table: usize,
-    /// The name hash the reader finds its texture by (an immediate in its
+    /// the name hash the reader finds its texture by (an immediate in its
     /// code), and `TlsIndex`, the title's static TLS slot (u32).
     pub readback_hash: u64,
     pub tls_index: usize,
-    /// The loaded texture's vtable (`off_1461E0370`), the view parameters'
+    /// the loaded texture's vtable (`off_1461E0370`), the view parameters'
     /// 16 bytes that show every level and slice (`xmmword_14615C120`), the
     /// import slot of `VirtualFree`, `g_tex_cpu_view_layouts_q` (20
     /// pointers) and the XG layout object's vtable (`off_1461ECEF0`).
@@ -448,7 +448,7 @@ const MIPS: &[Mips] = &[Mips {
     },
 }];
 
-/// The table of the build with this BLAKE3 hash, if we have one for it.
+/// the table of the build with this BLAKE3 hash, if we have one for it.
 pub fn mips(blake3_hex: &str) -> Option<&'static Mips> {
     MIPS.iter().find(|m| m.blake3.eq_ignore_ascii_case(blake3_hex))
 }

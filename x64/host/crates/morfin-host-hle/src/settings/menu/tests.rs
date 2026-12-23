@@ -7,8 +7,8 @@ use morfin_host_game::settings::{Target as OptionTarget, When};
 use morfin_host_overlay::{Point, settings::{Control, Row}};
 use pointer::Pointer;
 
-// Run tests that touch the camera, GPU settings or live controls in a fresh
-// process. Never let a test initialize the player's bindings store.
+// run tests that touch the camera, GPU settings or live controls in a fresh
+// process. never let a test initialize the player's bindings store.
 fn isolated(extra: &[(&str, &str)]) -> bool {
     const CHILD: &str = "MORFIN_TEST_MENU_CHILD";
     let current = std::thread::current();
@@ -151,7 +151,7 @@ fn back_handoff_during_overlap_waits_only_for_continuous_closing_presses() {
         assert!(!poll_back(&mut s, second));
         assert!(s.menu.swallow.is_none());
 
-        // Both closed together. Once released, the first button cannot
+        // both closed together. once released, the first button cannot
         // take over again when the second is finally released.
         let mut s = open_menu();
         assert!(poll_back(&mut s, first | second));
@@ -171,7 +171,7 @@ fn a_neutral_poll_releases_immediately_but_drift_and_unrelated_holds_are_bounded
     assert!(!poll(&mut s, 0, false, &[]));
     assert!(!poll(&mut s, 0, true, b"W"));
 
-    // A trigger or mild drift contributes only to "anything". Larger
+    // a trigger or mild drift contributes only to "anything". larger
     // left-stick drift also contributes a menu direction.
     for (held, keys) in [(0, &[][..]), (UP, &[][..]), (0, &b"W"[..]), (BACK, &[0x1b][..])] {
         let mut s = open_menu();
@@ -217,8 +217,8 @@ fn escape_cancels_even_when_confirm_releases_in_the_same_poll() {
 fn escape_beats_a_fresh_key_and_click_on_release_or_during_rebind() {
     use windows_sys::Win32::UI::WindowsAndMessaging::WM_LBUTTONDOWN;
 
-    // The bindings store and mouse queue are process-wide. An empty file
-    // loads built-in defaults. Block the atomic writer even on regression.
+    // the bindings store and mouse queue are process-wide. an empty file
+    // loads built-in defaults. block the atomic writer even on regression.
     const CHILD: &str = "MORFIN_TEST_REBIND_ESCAPE";
     let Some(root) = std::env::var_os(CHILD) else {
         let root = std::env::temp_dir().join(format!("morfin-rebind-{}", std::process::id()));
@@ -265,16 +265,16 @@ fn escape_beats_a_fresh_key_and_click_on_release_or_during_rebind() {
         if click {
             assert_eq!(mnk::window_message(std::ptr::null_mut(), WM_LBUTTONDOWN, 0, 0), Some(0));
         }
-        // K precedes Escape so ordinary first-key selection would try to save.
+        // k precedes Escape so ordinary first-key selection would try to save.
         assert!(poll(&mut s, BACK, true, &[b'W', b'K', 0x1b]));
         assert!(s.menu.open && s.menu.rebind.is_none());
-        // A save attempt, including a failed one, reports a different note.
+        // a save attempt, including a failed one, reports a different note.
         assert_eq!(s.menu.status.as_ref().map(|s| s.text.as_str()), Some("Rebind cancelled."));
         assert_eq!(mnk::take_rebind_mouse_vk(), None);
         assert!(poll(&mut s, BACK, true, &[b'W', b'K', 0x1b]));
         assert!(s.menu.open);
 
-        // Start another edit without releasing W or K. Neither key nor
+        // start another edit without releasing W or K. neither key nor
         // the cancelled click may complete it, even after both keys lift.
         assert!(poll(&mut s, CONFIRM, true, &[0x0d, b'W', b'K']));
         assert!(poll(&mut s, 0, true, b"WK"));
@@ -317,7 +317,7 @@ fn rebind_ignores_preexisting_keys_and_f10_can_always_close() {
     assert_eq!(rb.next_key(&[b'W', 0x10, b'K']), Some(b'K'));
     assert_eq!(rb.next_key(&[]), None);
     assert_eq!(rb.next_key(b"W"), Some(b'W'));
-    // Escape cancels the rebind. A held Escape must not close the menu too.
+    // escape cancels the rebind. a held Escape must not close the menu too.
     assert!(poll(&mut s, BACK, true, &[0x1b]));
     assert!(s.menu.open && s.menu.rebind.is_none());
     assert!(poll(&mut s, BACK, true, &[0x1b]));
@@ -655,7 +655,7 @@ fn mouse_uses_the_displayed_rows_and_drags_outside_until_release_or_focus_loss()
     }
     let item = Item::Option("first_person_fov");
     select(&mut s, Tab::Display, item);
-    // Put just the two controls in a fake view. Discover their actual hit
+    // put just the two controls in a fake view. discover their actual hit
     // boxes from the layout, without copying its row heights or track bounds.
     let mut v = s.menu.shown.take().unwrap();
     let switch = Item::Option("first_person");
@@ -685,7 +685,7 @@ fn mouse_uses_the_displayed_rows_and_drags_outside_until_release_or_focus_loss()
     assert!(s.menu.drag.is_none() && s.menu.pending.is_none());
     assert_eq!(std::fs::read_to_string(&path).unwrap(), text.replace("91", "120"));
 
-    // Saving through a file as its own parent fails. Roll back the preview.
+    // saving through a file as its own parent fails. roll back the preview.
     s.path = path.join("settings.ini");
     assert!(mouse::handle(&mut s, down, slider, now));
     assert_ne!(first_person_fov(), Some(120.0));
@@ -744,7 +744,7 @@ fn a_setting_that_only_appeared_is_not_edited_when_the_change_before_it_is_not_s
     let mut s = menu_with_options();
     let parent = std::env::temp_dir().join(format!("morfin-menu-unsaved-{}", std::process::id()));
     std::fs::write(&parent, "").unwrap();
-    s.path = parent.join("settings.ini"); // A file as its parent: no save succeeds.
+    s.path = parent.join("settings.ini"); // a file as its parent: no save succeeds.
     let (switch, fov) = (Item::Option("first_person"), Item::Option("first_person_fov"));
     select(&mut s, Tab::Display, switch);
     press(&mut s, CONFIRM);
@@ -920,7 +920,7 @@ fn dragging_menu_size_keeps_the_row_captured_through_redraw_and_release() {
     std::fs::remove_file(s.path).unwrap();
 }
 
-/// The reported RTX 3070 session: frame generation off at launch, DLSS not
+/// the reported RTX 3070 session: frame generation off at launch, DLSS not
 /// loaded, then DLSS and 2x to 4x picked while the game runs.
 #[test]
 fn f10_never_shows_unloaded_dlss_frame_generation_as_active() {
@@ -953,7 +953,7 @@ fn f10_never_shows_unloaded_dlss_frame_generation_as_active() {
     let (value, tag, notice, applies, ready, _) = shown(&s);
     assert_eq!((value.as_str(), tag, notice, applies.as_str(), ready.as_str()), ("Off", None, None, "Now", "FSR"));
 
-    // Auto works at once, through the generator that is there.
+    // auto works at once, through the generator that is there.
     assert!(act(&mut s, Action::Step(1), now));
     assert!(act(&mut s, Action::Release, now));
     select(&mut s, Tab::Graphics, kind);
@@ -982,7 +982,7 @@ fn f10_never_shows_unloaded_dlss_frame_generation_as_active() {
         }
     }
 
-    // FSR brings it back at once. Above its rate, the row says what runs.
+    // FSR brings it back at once. above its rate, the row says what runs.
     select(&mut s, Tab::Graphics, kind);
     assert!(act(&mut s, Action::Step(1), now));
     assert!(act(&mut s, Action::Release, now));
@@ -998,7 +998,7 @@ fn f10_never_shows_unloaded_dlss_frame_generation_as_active() {
     let saved = std::fs::read_to_string(&s.path).unwrap();
     assert!(saved.contains("frame_generation = 4x") && saved.contains("frame_generator = fsr"), "{saved}");
 
-    // Back on Auto, with the unlocker loaded at launch, 4x just works.
+    // back on Auto, with the unlocker loaded at launch, 4x just works.
     select(&mut s, Tab::Graphics, kind);
     assert!(act(&mut s, Action::Reset, now));
     s.menu.frame_gen.generators[0] = Ok(Cap { most: 4, known: true });
@@ -1009,7 +1009,7 @@ fn f10_never_shows_unloaded_dlss_frame_generation_as_active() {
         assert_eq!((value.as_str(), tag, notice, applies.as_str(), ready.as_str()), (name, None, None, "Now", "DLSS, FSR"));
     }
 
-    // With upscaling off neither row applies now, and nothing is ready.
+    // with upscaling off neither row applies now, and nothing is ready.
     s.menu.frame_gen.upscaling = false;
     for item in [kind, rate] {
         select(&mut s, Tab::Graphics, item);
@@ -1020,7 +1020,7 @@ fn f10_never_shows_unloaded_dlss_frame_generation_as_active() {
     std::fs::remove_file(s.path).unwrap();
 }
 
-/// An environment pin hides "Applies", but not that nothing runs.
+/// an environment pin hides "Applies", but not that nothing runs.
 #[test]
 fn a_pinned_generator_still_warns_when_it_is_not_loaded() {
     use morfin_host_gpu::dlssfg::{Blocked, Live};

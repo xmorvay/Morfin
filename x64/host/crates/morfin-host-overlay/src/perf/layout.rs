@@ -12,8 +12,8 @@ pub(super) const COLUMN_GAP: f32 = 18.0;
 pub(super) const POOL_LABEL_X: f32 = 15.0;
 pub(super) const POOL_GAP: f32 = 4.0;
 
-// Prefer two columns, but give long names such as "Ray Reconstruction"
-// their own row. Reserve three digits so changing usage won't move rows.
+// prefer two columns, but give long names such as "Ray Reconstruction"
+// their own row. reserve three digits so changing usage won't move rows.
 pub(super) fn pool_rows(mut pools: &[Pool], width: f32) -> impl Iterator<Item = &[Pool]> {
     let column = (width - COLUMN_GAP) / 2.0;
     let available = column - POOL_LABEL_X - POOL_GAP - text::measure("100.0", VALUE);
@@ -69,7 +69,7 @@ impl<'a> Layout<'a> {
         }
         if let Some(limit) = &view.limiter {
             let width = width - 2.0 * PAD;
-            // The compact panel has no memory meters to explain a warning.
+            // the compact panel has no memory meters to explain a warning.
             let headline = limit.figure.as_ref().filter(|_| full.is_none())
                 .map(|figure| format!("{}, {figure}", limit.headline));
             let heading = text::wrap(headline.as_deref().unwrap_or(&limit.headline), TITLE, width, 2);
@@ -179,7 +179,7 @@ impl<'a> Layout<'a> {
     }
 }
 
-// Balance short, two-line advice like the launcher does.
+// balance short, two-line advice like the launcher does.
 fn wrap_tip(tip: &str, width: f32) -> Vec<String> {
     let lines = text::wrap(tip, LABEL, width, 3);
     if lines.len() != 2 {

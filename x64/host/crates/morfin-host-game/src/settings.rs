@@ -1,50 +1,50 @@
-//! The title's graphics settings the layer offers the player (the
+//! the title's graphics settings the layer offers the player (the
 //! settings file and the menu over the game, `morfin_host_hle::settings`):
 //! where each lies in the title's settings block, its type, the values
 //! offered, and when a change reaches the picture.
 //!
-//! The block (0x6F8 bytes) is the one `frame_settings_mgr_apply` takes
+//! the block (0x6F8 bytes) is the one `frame_settings_mgr_apply` takes
 //! and makes current: a profile part at +0x10 and the system part at
 //! +0x450, whose graphics part is at +0x460, its advanced graphics part
-//! at +0x4E0 and its video part at +0x628. Offsets here are of the
+//! at +0x4E0 and its video part at +0x628. offsets here are of the
 //! block, as read in the title's code.
 
-/// The size of a settings block.
+/// the size of a settings block.
 pub const BLOCK_SIZE: usize = 0x6F8;
 
-/// How a field is stored.
+/// how a field is stored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    /// One byte, 0 or 1.
+    /// one byte, 0 or 1.
     Bool,
     U32,
     I32,
     F32,
 }
 
-/// What an option sets.
+/// what an option sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Target {
-    /// A field of the title's settings block, at this offset.
+    /// a field of the title's settings block, at this offset.
     Field { at: usize, kind: Kind },
-    /// The render size while an upscaler of ours answers the title's, as
+    /// the render size while an upscaler of ours answers the title's, as
     /// a part of the output size (`apps/morfin-host` `fsr_render_size`).
     UpscalerScale,
-    /// The driver's low latency mode (`morfin_host_gpu::reflex`): 0 off, 1 on,
+    /// the driver's low latency mode (`morfin_host_gpu::reflex`): 0 off, 1 on,
     /// 2 on with boost.
     Reflex,
-    /// Experimental NVIDIA Reflex 2 Frame Warp: 0 off (default), 1 on.
+    /// experimental NVIDIA Reflex 2 Frame Warp: 0 off (default), 1 on.
     FrameWarp,
-    /// The most Frame Warp turns a frame, in degrees
+    /// the most Frame Warp turns a frame, in degrees
     /// (`morfin_host_gpu::framewarp::set_reach`).
     FrameWarpReach,
-    /// What answers the title's upscaler (`morfin_host_gpu::dlss`): 0 the
+    /// what answers the title's upscaler (`morfin_host_gpu::dlss`): 0 the
     /// title's own, 1 DLSS, 2 FSR.
     Upscaler,
-    /// The upscaled picture's sharpening (`morfin_host_gpu::sharpen`): 0 off
+    /// the upscaled picture's sharpening (`morfin_host_gpu::sharpen`): 0 off
     /// to 1.
     Sharpening,
-    /// Which sharpening filter runs on DLSS output (`morfin_host_gpu::sharpen`):
+    /// which sharpening filter runs on DLSS output (`morfin_host_gpu::sharpen`):
     /// 0 AMD RCAS (default), 1 AMD CAS, 2 NVIDIA NIS.
     Sharpener,
     /// DLSS Ray Reconstruction: 0 off, 1 on.
@@ -52,58 +52,58 @@ pub enum Target {
     /// DLSS 5 neural rendering on the finished picture
     /// (`morfin_host_gpu::dlss::nr`, experimental): 0 off, 1 on.
     NeuralRendering,
-    /// The size its model works at, each side as a part of the picture's
+    /// the size its model works at, each side as a part of the picture's
     /// (`morfin_host_gpu::dlss::nr::ask_scale`): 1, 0.75, 0.5 or 0.25.
     NeuralRenderingScale,
-    /// The pictures frame generation makes to each of the title's frames
+    /// the pictures frame generation makes to each of the title's frames
     /// (`morfin_host_gpu::dlssfg`): 0 none, 1 to 3.
     FrameGeneration,
-    /// What generates them (`morfin_host_gpu::dlssfg`): 1 DLSS, 2 FSR.
+    /// what generates them (`morfin_host_gpu::dlssfg`): 1 DLSS, 2 FSR.
     FrameGenerator,
-    /// The levels below the title's choice every streamed texture is asked
+    /// the levels below the title's choice every streamed texture is asked
     /// for (`morfin_host_gpu::cardmem` `ask_texture_drop`): 0 to 2.
     TextureDetail,
-    /// The title's first-person camera: 0 off, 1 on.
+    /// the title's first-person camera: 0 off, 1 on.
     FirstPerson,
-    /// Horizontal field of view in whole degrees at 16:9. Default leaves the camera alone.
+    /// horizontal field of view in whole degrees at 16:9. default leaves the camera alone.
     FirstPersonFov,
-    /// One of the title's screen effects ([`ScreenEffect`]): 0 left out, 1 kept (the
+    /// one of the title's screen effects ([`ScreenEffect`]): 0 left out, 1 kept (the
     /// title's own look).
     ScreenEffect(ScreenEffect),
-    /// A size, two u32 fields of the title's settings block: the width at
-    /// `width_at`, the height at `height_at`. Its choices' values are
+    /// a size, two u32 fields of the title's settings block: the width at
+    /// `width_at`, the height at `height_at`. its choices' values are
     /// [`size`]'s.
     OutputSize { width_at: usize, height_at: usize },
-    /// How the presentation window is shown (`morfin_host_gpu::ask_display_mode`):
+    /// how the presentation window is shown (`morfin_host_gpu::ask_display_mode`):
     /// 0 windowed, 1 borderless fullscreen (default; Alt+Enter toggles).
     DisplayMode,
     /// HDR10 output (`morfin_host_gpu::hdr::ask_hdr`): 0 off (SDR), 1 on (HDR10).
     Hdr,
-    /// Nits the title's interface planes and the layer's overlays are
+    /// nits the title's interface planes and the layer's overlays are
     /// shown at on an HDR10 output (`morfin_host_gpu::hdr::ask_paper_white`).
     HdrPaperWhite,
-    /// Composite draw distance scale (`lod_scale`, `grass_lod`, and inverse
+    /// composite draw distance scale (`lod_scale`, `grass_lod`, and inverse
     /// `small_cull_threshold` for `< 100%`) applied dynamically to un-overridden fields.
     DrawScale,
-    /// Live ambient & scenario pedestrian crowd density multiplier (`morfin_host_hle::population`).
+    /// live ambient & scenario pedestrian crowd density multiplier (`morfin_host_hle::population`).
     CrowdDensity,
-    /// Live road & parked vehicle traffic density multiplier (`morfin_host_hle::population`).
+    /// live road & parked vehicle traffic density multiplier (`morfin_host_hle::population`).
     TrafficDensity,
     /// F9 performance overlay size relative to the monitor's text scale.
     PanelScale,
-    /// Live override of the launcher rain fix. Default follows MORFIN_RAIN_FIX.
+    /// live override of the launcher rain fix. default follows MORFIN_RAIN_FIX.
     RainFix,
-    /// When the performance advisor shows alerts or its limiter bar
+    /// when the performance advisor shows alerts or its limiter bar
     /// (`morfin_host_gpu::overlay::advisor::Mode`): 0 off, 1 auto (problems only,
     /// default), 2 always.
     PerfAlerts,
-    /// How strong one of the pad's sticks is (`morfin_host_hle` `gameinput::sticks`).
+    /// how strong one of the pad's sticks is (`morfin_host_hle` `gameinput::sticks`).
     StickSensitivity(Stick),
-    /// How one of the pad's sticks answers small moves: 0 linear, 1 quadratic.
+    /// how one of the pad's sticks answers small moves: 0 linear, 1 quadratic.
     StickCurve(Stick),
 }
 
-/// One of the pad's sticks ([`Target::StickSensitivity`], [`Target::StickCurve`]).
+/// one of the pad's sticks ([`Target::StickSensitivity`], [`Target::StickCurve`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stick {
     Left,
@@ -111,8 +111,8 @@ pub enum Stick {
 }
 
 impl Target {
-    /// The text of what the layer does with one of its own options left
-    /// at default. Title fields and profile-dependent options have no
+    /// the text of what the layer does with one of its own options left
+    /// at default. title fields and profile-dependent options have no
     /// single fixed value.
     pub const fn layer_default(self) -> Option<&'static str> {
         match self {
@@ -147,7 +147,7 @@ impl Target {
         }
     }
 
-    /// Whether it sets fields of the title's settings block (else it is one
+    /// whether it sets fields of the title's settings block (else it is one
     /// of the layer's own options).
     pub const fn in_block(self) -> bool {
         match self {
@@ -182,37 +182,37 @@ impl Target {
     }
 }
 
-/// One of the title's screen effects the layer can leave out ([`Target::ScreenEffect`]).
+/// one of the title's screen effects the layer can leave out ([`Target::ScreenEffect`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScreenEffect {
-    /// Depth of field: the circle of confusion made 0 (`morfin_host_gpu::shader_cache`).
+    /// depth of field: the circle of confusion made 0 (`morfin_host_gpu::shader_cache`).
     DepthOfField,
-    /// The vignette of the final composite (`morfin_host_gpu::shader_cache`).
+    /// the vignette of the final composite (`morfin_host_gpu::shader_cache`).
     Vignette,
-    /// The darker vignette when aiming or moving fast (`apps/morfin-host` `hooks::aim_vignette`).
+    /// the darker vignette when aiming or moving fast (`apps/morfin-host` `hooks::aim_vignette`).
     AimVignette,
-    /// The screen gradient behind the dark screen edges, in the composite and the
+    /// the screen gradient behind the dark screen edges, in the composite and the
     /// local-exposure grid (`morfin_host_gpu::shader_cache`).
     DarkEdges,
-    /// Heat-haze shimmer distortion in `PS_EarlyComposite_HeatHaze_*` and
+    /// heat-haze shimmer distortion in `PS_EarlyComposite_HeatHaze_*` and
     /// `CS_*ApplyDiffusionInScattering_HeatHaze` (`morfin_host_gpu::shader_cache`).
     HeatHaze,
 }
 
-/// A size as one number, a [`Choice`]'s value for [`Target::OutputSize`]:
-/// width x 65536 + height. Both sides are below 65536, so the number is
+/// a size as one number, a [`Choice`]'s value for [`Target::OutputSize`]:
+/// width x 65536 + height. both sides are below 65536, so the number is
 /// below 2^32 and an f64 holds it exactly; [`size_of`] gives the two back.
 pub const fn size(width: u32, height: u32) -> f64 {
     (width as u64 * 65536 + height as u64) as f64
 }
 
-/// The width and the height of a number made by [`size`].
+/// the width and the height of a number made by [`size`].
 pub fn size_of(v: f64) -> (u32, u32) {
     let n = v as u64;
     ((n >> 16) as u32, (n & 0xFFFF) as u32)
 }
 
-/// The output sizes in the title's own fixed mode list (all 16:9). Any
+/// the output sizes in the title's own fixed mode list (all 16:9). any
 /// other size of the Resolution option needs `morfin-host-ultrawide`'s
 /// any-resolution patches to be shown at that size.
 pub const TITLE_SIZES: [(u32, u32); 5] = [
@@ -223,16 +223,16 @@ pub const TITLE_SIZES: [(u32, u32); 5] = [
     (1280, 720),
 ];
 
-/// Whether the title lists `(width, height)` itself ([`TITLE_SIZES`]).
+/// whether the title lists `(width, height)` itself ([`TITLE_SIZES`]).
 pub fn title_lists(width: u32, height: u32) -> bool {
     TITLE_SIZES.contains(&(width, height))
 }
 
-/// The largest the title's UI plane (its second set of back buffers) gets
+/// the largest the title's UI plane (its second set of back buffers) gets
 /// for a `width` x `height` output, for the back-buffer budget: 3840x2160
 /// for the sizes it lists; for any other, the size `morfin-host-ultrawide` lays
 /// the UI out at with default HUD scale, including the pause map adjustment
-/// at native scale. On Series S the patches set the plane's target to this
+/// at native scale. on Series S the patches set the plane's target to this
 /// size while `morfin_host_hle` keeps `uiResolution` at 3840x2160.
 pub fn ui_plane(width: u32, height: u32) -> (u32, u32) {
     if width == 0 || height == 0 || title_lists(width, height) {
@@ -252,8 +252,8 @@ pub fn ui_plane(width: u32, height: u32) -> (u32, u32) {
     ((w * k).round() as u32, (h * k).round() as u32)
 }
 
-/// The size a `MORFIN_RESOLUTION`-style text names, if it is one of the
-/// Resolution option's choices (case ignored, e.g. `2560x1600`).
+/// the size a `MORFIN_RESOLUTION`-style text names, if it is one of the
+/// resolution option's choices (case ignored, e.g. `2560x1600`).
 pub fn output_choice(text: &str) -> Option<(u32, u32)> {
     let def = SETTINGS
         .iter()
@@ -264,41 +264,41 @@ pub fn output_choice(text: &str) -> Option<(u32, u32)> {
         .map(|c| size_of(c.value))
 }
 
-/// When a changed value reaches the game.
+/// when a changed value reaches the game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum When {
-    /// While it runs: the title does not list the field among those
+    /// while it runs: the title does not list the field among those
     /// whose change needs a restart (`frame_settings_needs_restart_cmp`),
     /// and the change goes the way the title's own changes go (its
     /// settings manager's set, then its commit at the manager's update).
     Now,
-    /// While it runs, by the title's frame reset: the title lists the
+    /// while it runs, by the title's frame reset: the title lists the
     /// field among those whose change it keeps apart
-    /// (`frame_settings_needs_restart_cmp`). Its settings manager's set
+    /// (`frame_settings_needs_restart_cmp`). its settings manager's set
     /// puts such a change into its restart-pending block and asks for a
     /// frame reset; at the next frame boundary the render thread commits
     /// the block, gives the alias pool back, runs the 48 callbacks that
     /// make the targets, pools and passes again from the current
     /// settings, and builds the pool anew (the frame reset).
-    /// The change goes to the same set as one that takes
+    /// the change goes to the same set as one that takes
     /// effect at once.
     Reset,
-    /// At the next start, for the reason given. Only [`Setting::at_launch`]
+    /// at the next start, for the reason given. only [`Setting::at_launch`]
     /// options are excluded from the file and menu.
     Start(&'static str),
 }
 
-/// The page of the menu and the section of the file.
+/// the page of the menu and the section of the file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
-    /// Fields whose effect was read in the title's code or measured, and
+    /// fields whose effect was read in the title's code or measured, and
     /// the layer's own options.
     Picture,
-    /// Fields the title reads whose effect on this host is not known.
+    /// fields the title reads whose effect on this host is not known.
     Untested,
 }
 
-/// One value offered: its text in the file and the menu, and the number
+/// one value offered: its text in the file and the menu, and the number
 /// stored (as the field's kind; for one of the layer's own options, as its
 /// [`Target`] says).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -307,39 +307,39 @@ pub struct Choice {
     pub value: f64,
 }
 
-/// One option: of the file and the menu, or given at the launch alone
+/// one option: of the file and the menu, or given at the launch alone
 /// ([`Setting::at_launch`]).
 #[derive(Debug, Clone, Copy)]
 pub struct Setting {
-    /// The file's key (ours, not the title's); the option's name in the log.
+    /// the file's key (ours, not the title's); the option's name in the log.
     pub key: &'static str,
     pub page: Page,
     pub label: &'static str,
-    /// What it does, in one line.
+    /// what it does, in one line.
     pub about: &'static str,
     pub target: Target,
     pub choices: &'static [Choice],
     pub when: When,
-    /// An environment variable that sets the same thing and wins over
+    /// an environment variable that sets the same thing and wins over
     /// the file.
     pub env: Option<&'static str>,
 }
 
 impl Setting {
-    /// The launcher calls the profile-dependent upscaler default Auto.
+    /// the launcher calls the profile-dependent upscaler default Auto.
     pub fn is_default_value(&self, value: &str) -> bool {
         value.eq_ignore_ascii_case("default")
             || (self.target == Target::UpscalerScale && value.eq_ignore_ascii_case("auto"))
     }
 
-    /// Omitted from F10 and its generated settings.ini template. The launcher can opt in.
-    /// None is now: Reflex 2 Frame Warp is listed in F10 with its reach.
+    /// omitted from F10 and its generated settings.ini template. the launcher can opt in.
+    /// none is now: Reflex 2 Frame Warp is listed in F10 with its reach.
     pub const fn ini_only(&self) -> bool {
         false
     }
 
 
-    /// Whether the option is given at the launch alone, by its environment
+    /// whether the option is given at the launch alone, by its environment
     /// variable: the output size, which the launcher passes through
     /// `MORFIN_RESOLUTION` instead of writing into `settings.ini`.
     pub const fn at_launch(&self) -> bool {
@@ -347,7 +347,7 @@ impl Setting {
     }
 }
 
-/// An option given at the launch alone has a variable to be given by.
+/// an option given at the launch alone has a variable to be given by.
 const _: () = {
     let mut i = 0;
     while i < SETTINGS.len() {
@@ -360,7 +360,7 @@ const fn c(text: &'static str, value: f64) -> Choice {
     Choice { text, value }
 }
 
-// Keep the INI text and the slider's numeric steps identical.
+// keep the INI text and the slider's numeric steps identical.
 macro_rules! numbers {
     ($($angle:literal),+ $(,)?) => {
         &[$(c(stringify!($angle), $angle as f64)),+]
@@ -368,8 +368,8 @@ macro_rules! numbers {
 }
 
 const SWITCH: &[Choice] = &[c("off", 0.0), c("on", 1.0)];
-/// The title's quality levels (its enum table 0x146D70D18 also has
-/// Custom 4 and Special 5, which are not offered).
+/// the title's quality levels (its enum table 0x146D70D18 also has
+/// custom 4 and Special 5, which are not offered).
 const QUALITY: &[Choice] = &[c("low", 0.0), c("medium", 1.0), c("high", 2.0), c("ultra", 3.0)];
 const DRAW_SCALE: &[Choice] = &[
     c("20%", 0.20),
@@ -426,16 +426,16 @@ const DENSITY_SCALE: &[Choice] = &[
     c("125%", 1.25),
     c("150%", 1.50),
 ];
-/// Nits for the title's HDR peak brightness.
+/// nits for the title's HDR peak brightness.
 const HDR_PEAKS: &[Choice] = numbers![
     400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000,
     2500, 3000, 4000,
 ];
-/// The title's 0 to 100 HDR sliders, in steps of 5.
+/// the title's 0 to 100 HDR sliders, in steps of 5.
 const HDR_LEVELS: &[Choice] = numbers![
     0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100,
 ];
-/// Nits for the interface's white on an HDR10 output (BT.2408 puts it at 203).
+/// nits for the interface's white on an HDR10 output (BT.2408 puts it at 203).
 const HDR_PAPER_WHITES: &[Choice] = numbers![80, 100, 120, 150, 180, 203, 250, 300, 400, 500];
 
 const fn field(at: usize, kind: Kind) -> Target {
@@ -454,8 +454,8 @@ const fn untested(
     Setting { key, page: Page::Untested, label, about, target: field(at, kind), choices, when, env: None }
 }
 
-/// Every option: those of the file and the menu in their order there, and
-/// the one given at the launch alone. Left out of the
+/// every option: those of the file and the menu in their order there, and
+/// the one given at the launch alone. left out of the
 /// title's graphics, advanced graphics and video parts: what the layer's
 /// presentation decides on this host (adapter and output, the other
 /// resolutions, refresh rate, the window, triple buffering) and, of the
@@ -474,7 +474,7 @@ pub const SETTINGS: &[Setting] = &[
         // becomes a listed one there, while the frame resets take the
         // setting as it is). rdev_init makes the window and the back
         // buffers at the config's size, once; nothing makes the back
-        // buffers again for a changed size. For unlisted sizes (16:10
+        // buffers again for a changed size. for unlisted sizes (16:10
         // and 3440x1440), `apps/morfin-host` starts `morfin-host-ultrawide`'s any-resolution
         // patches for them, which put the size in the list and give the
         // camera, the UI and the render pools its aspect.
@@ -515,10 +515,10 @@ pub const SETTINGS: &[Setting] = &[
         when: When::Start("the title queries HDR capability once at startup"),
         env: Some("MORFIN_HDR"),
     },
-    // The title's HDR fields, in its graphics part beside gamma: the
+    // the title's HDR fields, in its graphics part beside gamma: the
     // hdrPeakBrightness, hdrBlackLevels and hdrIntensity of its
-    // settings.xml. Written into a live block they change nothing; the
-    // title takes them at its settings manager's apply. Their effect was
+    // settings.xml. written into a live block they change nothing; the
+    // title takes them at its settings manager's apply. their effect was
     // measured on HDR10 captures (Game Bar, scRGB in nits) of one scene,
     // switching through F10 a few seconds apart, as below.
     Setting {
@@ -1142,7 +1142,7 @@ mod tests {
             let (w, h) = size_of(c.value);
             assert_eq!(c.text, format!("{w}x{h}"));
             assert_eq!(output_choice(&c.text.to_uppercase()), Some((w, h)));
-            // Only offer unlisted sizes covered by the hosted patches.
+            // only offer unlisted sizes covered by the hosted patches.
             if !title_lists(w, h) {
                 assert!(w * 10 == h * 16 || (w, h) == (3440, 1440), "{w}x{h}");
                 assert!((640..=7680).contains(&w) && (360..=4320).contains(&h));
@@ -1259,10 +1259,10 @@ mod tests {
         assert_eq!(texts, ["auto", "always", "off"]);
         let values: Vec<f64> = def.choices.iter().map(|c| c.value).collect();
         assert_eq!(values, [1.0, 2.0, 0.0]);
-        // The copy the in-game alerts point at.
+        // the copy the in-game alerts point at.
         assert_eq!(def.label, "Perf Alerts");
         assert!(def.about.contains("F11") && !def.about.contains('\u{2014}'));
-        // Next to the performance overlay's own option.
+        // next to the performance overlay's own option.
         let at = |key| SETTINGS.iter().position(|s| s.key == key).unwrap();
         assert_eq!(at("perf_alerts"), at("panel_scale") + 1);
     }

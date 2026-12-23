@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 
 use super::*;
 
-// Synthetic streams and GDK BCPackDecompress results from @wish131400
+// synthetic streams and GDK BCPackDecompress results from @wish131400
 // (larpcity/larp#1855), via @SergeAx in skuza-oss/vodka#470, GPL-3.0-or-later.
 // https://github.com/SergeAx/vodka/blob/f099b08011fc508d6c58969e36fb8616b28046ce/crates/larp-formats/src/bcpack.rs#L50-L62
 fn check_gdk_block(bc: u8, packed: &[u8; 72], expected: [u8; 8]) {
@@ -37,8 +37,8 @@ fn check_gdk_block(bc: u8, packed: &[u8; 72], expected: [u8; 8]) {
 #[test]
 fn final_symbols_drain_declared_payload_before_retiring() {
     let t = Tables::parse_with(BUILTIN, false).unwrap();
-    // The first eight lanes reach state 256 at their last symbol. Each
-    // additional declared zero shifts that state by eight. Unlike synthetic
+    // the first eight lanes reach state 256 at their last symbol. each
+    // additional declared zero shifts that state by eight. unlike synthetic
     // interleaving, this fixture does not ask the decoder which byte is next.
     let stream = |declared: u8, zeros: usize| {
         let mut src = Vec::new();
@@ -72,8 +72,8 @@ fn final_symbols_drain_declared_payload_before_retiring() {
 fn split_refills_allow_the_other_lanes_to_read_their_headers() {
     let t = Tables::parse_with(BUILTIN, false).unwrap();
     let payload = [1, 0, 0xff, 0xfe];
-    // Fixed byte order checked against the clocked fast-bcpack 0.2.0
-    // reference. The four later lanes receive their headers while the
+    // fixed byte order checked against the clocked fast-bcpack 0.2.0
+    // reference. the four later lanes receive their headers while the
     // first eight drain a short refill, before the next length byte.
     for cut in 1..=3 {
         let mut src = Vec::new();
@@ -100,9 +100,9 @@ fn split_refills_allow_the_other_lanes_to_read_their_headers() {
 fn sixteen_lanes_drain_after_a_pending_second_symbol() {
     let t = Tables::parse_with(BUILTIN, false).unwrap();
     let (_, widths, per) = bc_params(7);
-    // Exercise the lane scheduler independently of BC7 control decoding.
-    // The first group has its second symbol pending while the other group
-    // still needs its first. Both have two declared zero bytes to drain.
+    // exercise the lane scheduler independently of BC7 control decoding.
+    // the first group has its second symbol pending while the other group
+    // still needs its first. both have two declared zero bytes to drain.
     let mut src = Vec::new();
     for b in [
         0x1f, 3, 1, 0, 0xff, 0xfe, 0x1f, 0x1f, 5, 1, 0, 0xff, 0xfe, 3, 1, 0, 0xff, 0xfe, 0, 0,
@@ -143,8 +143,8 @@ fn sixteen_lanes_drain_after_a_pending_second_symbol() {
 #[test]
 fn short_reset_refill_drains_before_the_next_block() {
     let t = Tables::parse_with(BUILTIN, false).unwrap();
-    // Keep one of the two legal trailing zeroes in the first eight
-    // fragments. Their reset must not steal the remaining four headers.
+    // keep one of the two legal trailing zeroes in the first eight
+    // fragments. their reset must not steal the remaining four headers.
     let mut src = Vec::new();
     for b in [0x1f, 4, 1, 0, 0xff, 0xfe, 0] {
         src.extend([b; 8]);
@@ -193,9 +193,9 @@ fn bc4_matches_gdk_single_block() {
     check_gdk_block(4, &packed, [0x80, 0x80, 0x49, 0x92, 0x24, 0x49, 0x92, 0x24]);
 }
 
-/// The BC7 dictionary as the console's decoder reads it: the word after
+/// the BC7 dictionary as the console's decoder reads it: the word after
 /// the widths is pixel 0's index (the widths again in all entries but the
-/// first), so set 1 holds only the spilled 32nd word. The old reading
+/// first), so set 1 holds only the spilled 32nd word. the old reading
 /// (`MORFIN_BCPACK_OLD_BC7=1`) is the same words one pixel earlier.
 #[test]
 fn bc7_dictionary_indices_line_up() {
@@ -226,7 +226,7 @@ fn decode_reuses_thread_local_scratch() {
     let tables = Tables::parse_with(BUILTIN, false).unwrap();
     let src = [0u8; 4096];
     let mut dst = vec![0u8; 16 * 16];
-    // Valid-sized empty/short calls or error recovery both exercise scratch resize/reuse cleanly.
+    // valid-sized empty/short calls or error recovery both exercise scratch resize/reuse cleanly.
     let _ = decode(7, &src, &mut dst, &tables);
     let cap_first = RECORDS.with(|s| s.borrow().capacity());
     assert!(cap_first >= 16 * 32);
@@ -251,7 +251,7 @@ impl Rng {
     fn range(&mut self, n: usize) -> usize {
         (self.next_u64() as usize) % n
     }
-    /// Geometric-ish small symbol biased toward 0..16, like real residuals.
+    /// geometric-ish small symbol biased toward 0..16, like real residuals.
     fn small_sym(&mut self, max_exclusive: usize) -> u8 {
         let r = self.u32();
         let v = if r & 3 != 0 {
@@ -288,7 +288,7 @@ fn sym_freq_slot(t: &Tables, model: usize, sym: u8) -> (u32, u32) {
     }
 }
 
-/// Encode one fragment for a single lane starting from `x_init == 0`
+/// encode one fragment for a single lane starting from `x_init == 0`
 /// (`reset` controls whether `x` resets at fragment end).
 fn encode_fragment(
     t: &Tables,
@@ -303,7 +303,7 @@ fn encode_fragment(
     assert!(!syms.is_empty());
     let (f_last, _) = sym_freq_slot(t, model, *syms.last().unwrap());
     assert!(f_last >= 1);
-    // Start with a legal terminal state. Only the last symbol's zero
+    // start with a legal terminal state. only the last symbol's zero
     // renormalization bytes may be omitted from the payload.
     let mut x = LOW;
     while u64::from(x) >= u64::from(f_last) << 16 {
@@ -344,7 +344,7 @@ fn encode_fragment(
     out
 }
 
-/// Interleave per-lane byte queues using the exact scalar `lanes()` schedule,
+/// interleave per-lane byte queues using the exact scalar `lanes()` schedule,
 /// optionally checking decoded records against `expected`.
 fn interleave_lanes(
     t: &Tables,
@@ -384,7 +384,7 @@ fn min_group_for_max(max_s: u8) -> u8 {
     }
 }
 
-/// Build a valid BCPack stream for `bc` with `blocks` blocks using either a
+/// build a valid BCPack stream for `bc` with `blocks` blocks using either a
 /// realistic compressible symbol distribution (`realistic == true`) or a
 /// higher-entropy random-shape stress distribution (`realistic == false`).
 fn build_stream(
@@ -440,7 +440,7 @@ fn build_stream(
         }
     }
 
-    // Encode exactly the symbols the destination requests.
+    // encode exactly the symbols the destination requests.
     let total_syms = blocks * per;
     let mut lane_bytes = Vec::with_capacity(n_lanes);
     for j in 0..n_lanes {
@@ -606,7 +606,7 @@ fn simd_matches_scalar_tail_and_truncation() {
         let blocks = 24;
         let (src, _) = build_stream(&t, bc, blocks, 0x7777 + u64::from(bc), 19, false);
 
-        // Trailing extra bytes must be ignored identically.
+        // trailing extra bytes must be ignored identically.
         for extra in [1usize, 3, 7, 8, 9, 64] {
             let mut padded = src.clone();
             padded.extend((0..extra).map(|i| ((i * 37) ^ 0xA5) as u8));
@@ -620,7 +620,7 @@ fn simd_matches_scalar_tail_and_truncation() {
             );
         }
 
-        // Every truncated prefix must fail, even when both backends agree.
+        // every truncated prefix must fail, even when both backends agree.
         let mut replay = vec![0; blocks * widths.len() * per];
         for cut in 0..src.len() {
             assert!(lanes_decode(&t, widths, per, blocks, &src[..cut], &mut replay).is_err());
@@ -640,8 +640,8 @@ fn simd_matches_scalar_tail_and_truncation() {
 fn simd_matches_scalar_renorm_and_fragment_edge_cases() {
     let t = Tables::builtin().unwrap();
 
-    // 1. Models with freq[m][b] == 1 (127 buckets in BUILTIN, e.g. m=11 b=1, m=28 b=1,2).
-    //    Craft payloads exercising every bucket b=0..8, freq==1, and x >= 0x8000_0000.
+    // 1. models with freq[m][b] == 1 (127 buckets in BUILTIN, e.g. m=11 b=1, m=28 b=1,2).
+    //    craft payloads exercising every bucket b=0..8, freq==1, and x >= 0x8000_0000.
     for &bc in &[1u8, 5, 7] {
         let (_, widths, per) = bc_params(bc);
         let n_lanes = widths.len();
@@ -687,7 +687,7 @@ fn simd_matches_scalar_renorm_and_fragment_edge_cases() {
         );
     }
 
-    // 2. Non-reset fragments (reset=false), slot==0 (x=0x0200_0000), x==LOW (0x0100_0000),
+    // 2. non-reset fragments (reset=false), slot==0 (x=0x0200_0000), x==LOW (0x0100_0000),
     //    x >= 0x8000_0000, and end-of-fragment byte-read-does-not-reach-carried-state.
     let crafted_cases: &[(&str, u8, usize, &[u8])] = &[
         ("all_zeros_bc1", 1, 4, &[0u8; 256]),
@@ -735,7 +735,7 @@ fn simd_matches_scalar_renorm_and_fragment_edge_cases() {
         verify_all_backends_lanes(&t, widths, per, blocks, src, name);
     }
 
-    // 3. Long fragment (> 256 payload bytes) with reset=false carried into a second fragment.
+    // 3. long fragment (> 256 payload bytes) with reset=false carried into a second fragment.
     {
         let (_, widths, per) = bc_params(7);
         let blocks = 512;
@@ -751,7 +751,7 @@ fn simd_matches_scalar_renorm_and_fragment_edge_cases() {
             {
                 rec[j * per..(j + 1) * per].copy_from_slice(pair);
             }
-            // Split the encoded bytes of one valid fragment, leaving
+            // split the encoded bytes of one valid fragment, leaving
             // the first header unflushed and the symbol stream intact.
             let f = encode_fragment(&t, width, 0, 7, true, &syms);
             assert_ne!(f[0] & 0x20, 0);
@@ -774,7 +774,7 @@ fn simd_matches_scalar_renorm_and_fragment_edge_cases() {
         verify_all_backends_lanes(&t, widths, per, blocks, &src, "BC7 long+no-reset");
     }
 
-    // 4. Custom synthetic Tables with freq[m][0] == 1 and freq[m][b] == 1.
+    // 4. custom synthetic Tables with freq[m][0] == 1 and freq[m][b] == 1.
     {
         let mut custom_bytes = BUILTIN.to_vec();
         custom_bytes[0..2].copy_from_slice(&1u16.to_le_bytes());
@@ -981,7 +981,7 @@ fn tables_refuse_files_that_are_not_tables() {
             Some(Error("table file has the wrong size"))
         );
     }
-    // Model `m`'s bucket `b` is the u16 at `(m * 9 + b) * 2`.
+    // model `m`'s bucket `b` is the u16 at `(m * 9 + b) * 2`.
     let freq_at = |m: usize, b: usize| (m * BUCKETS + b) * 2;
     for (m, b) in [(0, 0), (0, 1), (127, 8), (64, 3)] {
         let mut bytes = BUILTIN.to_vec();
@@ -1001,13 +1001,13 @@ fn tables_refuse_files_that_are_not_tables() {
             "model {m} bucket {b}"
         );
     }
-    // Buckets past a model's alphabet are not read: model 0 has two.
+    // buckets past a model's alphabet are not read: model 0 has two.
     let mut bytes = BUILTIN.to_vec();
     bytes[freq_at(0, 2)..freq_at(1, 0)].fill(0xa5);
     assert!(Tables::parse_with(&bytes, false).is_ok());
 }
 
-/// The window table and the reciprocals against their definitions: a slot's
+/// the window table and the reciprocals against their definitions: a slot's
 /// bucket is the last that starts at or below it, and the offset inside the
 /// bucket divides exactly.
 #[test]
@@ -1034,7 +1034,7 @@ fn slot_lookup_matches_a_linear_search_and_a_division() {
 
 #[test]
 fn references_reach_history_then_the_dictionary() {
-    // One symbol each: the endpoint reference is a zigzag step from the
+    // one symbol each: the endpoint reference is a zigzag step from the
     // index reference, modulo 256.
     assert_eq!(references(&[0, 0], false), (0, 0));
     assert_eq!(references(&[0, 7], false), (7, 7));
@@ -1042,7 +1042,7 @@ fn references_reach_history_then_the_dictionary() {
     assert_eq!(references(&[2, 7], false), (8, 7));
     assert_eq!(references(&[1, 0], false), (255, 0));
     assert_eq!(references(&[2, 255], false), (0, 255));
-    // Two 4-bit symbols each, the first on the even bits.
+    // two 4-bit symbols each, the first on the even bits.
     assert_eq!(references(&[0, 0, 1, 0], true), (1, 1));
     assert_eq!(references(&[0, 0, 0, 1], true), (2, 2));
     assert_eq!(references(&[0, 0, 15, 15], true), (255, 255));
@@ -1061,7 +1061,7 @@ fn references_reach_history_then_the_dictionary() {
     let at = |i, r| *pick(i, r, &history, &dictionary, &zero);
     assert_eq!(at(0, 0), 0);
     assert_eq!(at(700, 0), 0);
-    // Block 0 has only the dictionary; block 3 three blocks of history.
+    // block 0 has only the dictionary; block 3 three blocks of history.
     assert_eq!(at(0, 1), 2000);
     assert_eq!(at(0, 255), 2254);
     assert_eq!(at(3, 3), 1000);
@@ -1070,7 +1070,7 @@ fn references_reach_history_then_the_dictionary() {
     assert_eq!(at(3, 255), 2251);
     assert_eq!(at(254, 255), 2000);
     assert_eq!(at(255, 255), 1000);
-    // The history is a ring of the last 256 blocks.
+    // the history is a ring of the last 256 blocks.
     assert_eq!(at(256, 1), 1255);
     assert_eq!(at(256, 255), 1001);
     assert_eq!(at(1000, 232), 1000);
@@ -1081,7 +1081,7 @@ fn residuals_unfold_as_zigzag() {
     assert_eq!([0, 1, 2, 3, 4, 31].map(|v| zz(v, 5)), [0, 31, 1, 30, 2, 16]);
     assert_eq!([0, 1, 2, 63].map(|v| zz(v, 6)), [0, 63, 1, 32]);
     assert_eq!([0, 1, 2, 254, 255].map(|v| zz(v, 8)), [0, 255, 1, 127, 128]);
-    // Even bits 0b0011 (zigzag 3 = -2), odd bits 0b0100 (zigzag 4 = 2).
+    // even bits 0b0011 (zigzag 3 = -2), odd bits 0b0100 (zigzag 4 = 2).
     assert_eq!(nibbles(0b0010_0101, false), [-2, 2]);
     assert_eq!(nibbles(0b0010_0101, true), [2, -2]);
     assert_eq!(nibbles(0, false), [0, 0]);
@@ -1096,13 +1096,13 @@ fn index_sums_wrap_at_their_width_and_rescale_the_reference() {
     assert_eq!(add_index(3, 3, 3, 3), -2);
     assert_eq!(add_index(-4, 3, -1, 3), 3);
     assert_eq!(add_index(7, 4, 1, 4), -8);
-    // A 2-bit reference under a 3-bit index counts double, and the reverse
+    // a 2-bit reference under a 3-bit index counts double, and the reverse
     // loses its low bit.
     assert_eq!(add_index(0, 3, 1, 2), 2);
     assert_eq!(add_index(1, 3, -1, 2), -1);
     assert_eq!(add_index(0, 2, 3, 3), 1);
     assert_eq!(add_index(0, 2, -4, 3), -2);
-    // No reference, or one whose width is no width; no index at all.
+    // no reference, or one whose width is no width; no index at all.
     assert_eq!(add_index(-3, 4, 5, 0), -3);
     assert_eq!(add_index(2, 4, 5, 17), 2);
     assert_eq!(add_index(5, 0, 5, 4), 0);
@@ -1118,7 +1118,7 @@ fn block_writer_fills_from_the_low_bit() {
     assert_eq!((w.v, w.at), ((u128::from(u64::MAX) << 5) | 0b01011, 69));
     w.put(0x2a5, 58);
     w.put(1, 1);
-    // The block is full: what follows is dropped.
+    // the block is full: what follows is dropped.
     w.put(1, 1);
     w.put(u64::MAX, 64);
     assert_eq!(w.at, 193);
@@ -1130,7 +1130,7 @@ fn block_writer_fills_from_the_low_bit() {
 
 #[test]
 fn bc7_precisions_follow_the_mode_the_p_bit_and_the_rotation() {
-    // Mode in bits 0-2, rotation in bits 3-4.
+    // mode in bits 0-2, rotation in bits 3-4.
     assert_eq!(bc7_precision(0), [5, 4, 4, 0]);
     assert_eq!(bc7_precision(1), [7, 6, 6, 0]);
     assert_eq!(bc7_precision(2), [5, 5, 5, 0]);
@@ -1140,11 +1140,11 @@ fn bc7_precisions_follow_the_mode_the_p_bit_and_the_rotation() {
     assert_eq!(bc7_precision(4 | 1 << 3), [6, 5, 5, 5]);
     assert_eq!(bc7_precision(4 | 2 << 3), [5, 6, 5, 5]);
     assert_eq!(bc7_precision(5 | 3 << 3), [7, 7, 8, 7]);
-    // The other control bits play no part.
+    // the other control bits play no part.
     assert_eq!(bc7_precision(5 | 0xffe0), [7, 7, 7, 8]);
 }
 
-/// A stream whose lanes decode to `records`: one fragment per lane at the
+/// a stream whose lanes decode to `records`: one fragment per lane at the
 /// lane's full alphabet.
 fn encode_records(t: &Tables, bc: u8, records: &[u8]) -> Vec<u8> {
     let (_, widths, per) = bc_params(bc);
@@ -1174,13 +1174,13 @@ fn encode_records(t: &Tables, bc: u8, records: &[u8]) -> Vec<u8> {
     )
 }
 
-/// Whole streams through [`decode`]: a block that names a dictionary entry,
+/// whole streams through [`decode`]: a block that names a dictionary entry,
 /// the same block one further on (the entry is one more back), a block of
 /// zero residuals on its predecessor, and a block on nothing.
 #[test]
 fn blocks_rebuild_from_the_dictionary_and_from_history() {
     let t = Tables::parse_with(BUILTIN, false).unwrap();
-    // Per rank table, the symbol of index residuals of zero.
+    // per rank table, the symbol of index residuals of zero.
     let still = |rank: &[u8]| rank.iter().position(|&v| v == 0).unwrap() as u8;
     let (still1, still3a, still3c) = (still(&t.rank1), still(&t.rank3a), still(&t.rank3c));
     let (still4, still5) = (still(&t.rank4), still(&t.rank5));
@@ -1191,7 +1191,7 @@ fn blocks_rebuild_from_the_dictionary_and_from_history() {
             let (block, widths, per) = bc_params(bc);
             let stride = widths.len() * per;
             let entry = 1 + rng.range(DICTIONARY - 1);
-            // The reference symbols naming `r` for both endpoints and indices.
+            // the reference symbols naming `r` for both endpoints and indices.
             let refer = |rec: &mut [u8], r: usize| {
                 if per == 2 {
                     let even = (0..4).fold(0, |acc, k| acc | (r >> (2 * k) & 1) << k) as u8;
@@ -1230,7 +1230,7 @@ fn blocks_rebuild_from_the_dictionary_and_from_history() {
                     }
                     4 => rec[4..].fill(still4),
                     5 => rec[8..].fill(still5),
-                    // The mode and the partition are the block's own.
+                    // the mode and the partition are the block's own.
                     _ => rec[30..].copy_from_slice(&first[30..]),
                 }
             }
@@ -1244,7 +1244,7 @@ fn blocks_rebuild_from_the_dictionary_and_from_history() {
             let blocks: Vec<&[u8]> = out.chunks_exact(block).collect();
             assert_eq!(blocks[0], blocks[1], "BC{bc} round {round}");
             assert_eq!(blocks[1], blocks[2], "BC{bc} round {round}");
-            // Endpoints 0 are stored 128 up in BC4 halves; all else is 0.
+            // endpoints 0 are stored 128 up in BC4 halves; all else is 0.
             let nothing: &[u8] = match bc {
                 1 => &[0; 8],
                 3 => &[0x80, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],

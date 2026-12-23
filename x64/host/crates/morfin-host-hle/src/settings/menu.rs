@@ -1,5 +1,5 @@
 //! F10 owns input until the closing press has been handed back to GameInput.
-//! Keyboard, pad and pointer all operate on the same selected catalog item.
+//! keyboard, pad and pointer all operate on the same selected catalog item.
 
 mod catalog;
 mod change;
@@ -24,7 +24,7 @@ use controls::Id;
 pub use input::{input, input_with_keys};
 pub(crate) use input::{input_with_pad_ids, suspend};
 
-/// The menu's actions, as bits of what is held.
+/// the menu's actions, as bits of what is held.
 pub const UP: u32 = 1;
 pub const DOWN: u32 = 2;
 pub const LEFT: u32 = 4;
@@ -36,8 +36,8 @@ pub const NEXT_PAGE: u32 = 0x80;
 pub const TOGGLE: u32 = 0x100;
 /// F7 switches the `first_person` option even when the menu is closed.
 pub const FIRST_PERSON: u32 = 0x200;
-/// Keep each host slot and the selected HID input distinct from Escape
-/// until we compute navigation edges. Only the closing sources get a hold.
+/// keep each host slot and the selected HID input distinct from Escape
+/// until we compute navigation edges. only the closing sources get a hold.
 pub(crate) const PAD_BACK: u32 = 0x400;
 pub(crate) const BACK_PADS: usize = 5;
 pub(crate) const SCRIPT_BACK: u32 = PAD_BACK << BACK_PADS;
@@ -51,39 +51,39 @@ pub(crate) struct BackPads {
 }
 
 const DIRECTIONS: u32 = UP | DOWN | LEFT | RIGHT;
-/// A direction held repeats after this, then this often.
+/// a direction held repeats after this, then this often.
 const REPEAT_AFTER: Duration = Duration::from_millis(350);
 const REPEAT_EVERY: Duration = Duration::from_millis(90);
-/// Bound the wait for neutral input after closing (#1078, @oVolkra's #1118).
+/// bound the wait for neutral input after closing (#1078, @oVolkra's #1118).
 const SWALLOW_MAX: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Default)]
 struct Rebind {
     control_idx: usize,
-    /// Wait for the Enter/A press that started rebinding to be released first.
+    /// wait for the Enter/A press that started rebinding to be released first.
     wait_release: bool,
-    /// A key already down when capture starts is not the player's next press.
+    /// a key already down when capture starts is not the player's next press.
     ignored: Vec<u8>,
-    /// Bind a standalone Alt on release, once we know it wasn't Alt+Enter.
+    /// bind a standalone Alt on release, once we know it wasn't Alt+Enter.
     pending_alt: Option<u8>,
 }
 
 struct CloseHold {
-    /// Only closing buttons held continuously since close can outlast the deadline.
+    /// only closing buttons held continuously since close can outlast the deadline.
     sources: u32,
     deadline: Instant,
 }
 
 #[derive(Clone, Copy, Default)]
 struct Position {
-    // Row indices change when a dependent setting appears or disappears.
+    // row indices change when a dependent setting appears or disappears.
     item: Option<Item>,
     scroll: f32,
 }
 
 struct Pending {
     item: Item,
-    // Always the underlying choice, even if its place in the list changes.
+    // always the underlying choice, even if its place in the list changes.
     index: usize,
     due: Instant,
 }
@@ -103,14 +103,14 @@ pub(super) struct Menu {
     status: Option<Status>,
     hover: Option<Target>,
     drag: Option<mouse::Drag>,
-    // The same rows as the picture under the pointer. Headings have no item.
+    // the same rows as the picture under the pointer. headings have no item.
     items: Vec<Option<Item>>,
     shown: Option<SettingsView>,
     reveal: bool,
     limiter_seen: u64,
     sampled: Option<Instant>,
     stats: (Option<f32>, Option<Vram>),
-    /// How each frame generator stands, sampled with `stats`.
+    /// how each frame generator stands, sampled with `stats`.
     frame_gen: morfin_host_gpu::dlssfg::Live,
 }
 
@@ -172,7 +172,7 @@ fn act(s: &mut State, action: Action, now: Instant) -> bool {
                 return false;
             }
             s.menu.leave();
-            // A setting that only shows with the new choice must not be
+            // a setting that only shows with the new choice must not be
             // edited when that choice was not saved.
             if !change::flush(s) {
                 return true;
@@ -216,8 +216,8 @@ pub(crate) fn first_binding_row() -> usize {
         .position(|&item| item == Item::Control(Id::Bind(0))).unwrap()
 }
 
-// Native SettingsVM and the debug panel share one settings file, option order,
-// write queue and live D3D12 apply path. No synthetic F10 or menu input.
+// native SettingsVM and the debug panel share one settings file, option order,
+// write queue and live D3D12 apply path. no synthetic F10 or menu input.
 pub fn morfin_options(key: &str) -> Option<(Vec<String>, bool)> {
     let guard = super::state();
     let state = guard.as_ref()?;

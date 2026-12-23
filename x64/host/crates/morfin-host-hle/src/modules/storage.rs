@@ -1,4 +1,4 @@
-//! Persistent local storage: a host folder of the title's own
+//! persistent local storage: a host folder of the title's own
 //! (`runtime::Title::storage`, under the data directory, never the cache)
 //! with the quota its manifest declares, seen by the title as a drive
 //! (`files`).
@@ -26,7 +26,7 @@ pub const IID: Guid = Guid::new(
     [0x8b, 0x27, 0x95, 0xfc, 0x02, 0xd0, 0xf7, 0x5d],
 );
 
-/// As the title (2026) asks for it; it calls 0x20 (path) and 0x28
+/// as the title (2026) asks for it; it calls 0x20 (path) and 0x28
 /// (space) with the same arguments.
 pub const IID_2026: Guid = Guid::new(
     0x41a4_e10c,
@@ -42,11 +42,11 @@ const E_FAIL: HRESULT = 0x8000_4005_u32 as i32;
 
 type This = *const Object;
 
-/// The path titles get: the root of a virtual drive over the folder. On the
+/// the path titles get: the root of a virtual drive over the folder. on the
 /// console storage is a drive of its own, and titles rely on it: Minecraft
 /// keeps only what precedes the path's last `:\` and mounts that as a
 /// drive, so a host folder such as `C:\Users\..` would make it write to the
-/// root of `C:`. None (the path calls fail) before the title is set.
+/// root of `C:`. none (the path calls fail) before the title is set.
 fn folder() -> Option<String> {
     let storage = runtime::title().storage;
     if storage.as_os_str().is_empty() {
@@ -62,7 +62,7 @@ extern "system" fn path_size(_: This, out: *mut usize) -> HRESULT {
     }
 }
 
-/// A buffer too small for the path fails with `E_FAIL`, the documented
+/// a buffer too small for the path fails with `E_FAIL`, the documented
 /// Xbox result (a PC gets `ERROR_INSUFFICIENT_BUFFER`).
 extern "system" fn path(_: This, size: usize, buffer: *mut u8, used: *mut usize) -> HRESULT {
     match folder() {
@@ -75,12 +75,12 @@ extern "system" fn path(_: This, size: usize, buffer: *mut u8, used: *mut usize)
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpaceInfo {
-    /// Writable now.
+    /// writable now.
     pub available_free: u64,
-    /// Left in the quota.
+    /// left in the quota.
     pub total_free: u64,
     pub used: u64,
-    /// The quota.
+    /// the quota.
     pub total: u64,
 }
 
@@ -98,7 +98,7 @@ fn used_bytes(dir: &Path) -> u64 {
         .sum()
 }
 
-/// What the host disk under `dir` has free (unlimited if unknown).
+/// what the host disk under `dir` has free (unlimited if unknown).
 pub(crate) fn disk_free(dir: &Path) -> u64 {
     use std::os::windows::ffi::OsStrExt;
     let wide: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect();
@@ -124,7 +124,7 @@ fn space() -> SpaceInfo {
     let used = used_bytes(&title.storage);
     let free = title.storage_bytes.saturating_sub(used);
     SpaceInfo {
-        // Writable now: the quota's rest, as far as the host disk allows.
+        // writable now: the quota's rest, as far as the host disk allows.
         available_free: free.min(disk_free(&title.storage)),
         total_free: free,
         used,
@@ -136,10 +136,10 @@ extern "system" fn space_info(_: This, out: *mut SpaceInfo) -> HRESULT {
     put(out, space())
 }
 
-/// Tells our prompts apart from other calls on the same block.
+/// tells our prompts apart from other calls on the same block.
 static PROMPT: u8 = 0;
 
-/// There is nobody to ask: granted when the quota has room, else declined.
+/// there is nobody to ask: granted when the quota has room, else declined.
 extern "system" fn prompt_for_space(_: This, bytes: u64, block: *mut AsyncBlock) -> HRESULT {
     let hr = if bytes <= space().total_free {
         S_OK

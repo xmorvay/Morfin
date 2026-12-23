@@ -1,6 +1,6 @@
-//! The GTA VI v1.0.2.1 patches. Each group is one function returning (rva, expected bytes, new bytes) edits;
+//! the GTA VI v1.0.2.1 patches. each group is one function returning (rva, expected bytes, new bytes) edits;
 //! `patch_list` collects the groups the options ask for and checks every expected byte first (a different
-//! game build, or an exe that is already patched, changes nothing). To add a fix: write a group function,
+//! game build, or an exe that is already patched, changes nothing). to add a fix: write a group function,
 //! call it from `patch_list` under its option, add the key to options.rs.
 #![allow(unsafe_code)]
 use std::ffi::c_void;
@@ -88,20 +88,20 @@ fn fov_cave(scale: f64, orig: &[u8]) -> Vec<u8> {
     c
 }
 
-/// Pause submenus at console (4K) proportions: hooks Scaleform MovieImpl::SetViewport (rcx movie, rdx viewport,
-/// rsi the game's movie wrapper when called from SETVP_CALLER). Every pause screen is the same generic movie built
+/// pause submenus at console (4K) proportions: hooks Scaleform MovieImpl::SetViewport (rcx movie, rdx viewport,
+/// rsi the game's movie wrapper when called from SETVP_CALLER). every pause screen is the same generic movie built
 /// by one init (0x13cba40 returning to GENERIC_INIT_RET), and which screen it shows is only known later. So: the
-/// pause sidebar is the first one built and stays alive under its submenus. A generic movie built while the
+/// pause sidebar is the first one built and stays alive under its submenus. a generic movie built while the
 /// remembered root is alive and is the sidebar (wrapper +0x70/+0x74 = SIDEBAR_ID by then) is a submenu (Settings,
-/// Help, Photo Studio, Load): it is marked and each full-screen viewport for it gets a canvas of (w*s, h*s) drawn
-/// back at Viewport.Scale s = ui_scale. Any other generic movie (the sidebar, layers built at boot) becomes the root.
+/// help, Photo Studio, Load): it is marked and each full-screen viewport for it gets a canvas of (w*s, h*s) drawn
+/// back at Viewport.Scale s = ui_scale. any other generic movie (the sidebar, layers built at boot) becomes the root.
 /// MENU_STATE: root wrapper, root movie, marked wrapper, marked movie.
 const SETVP: usize = 0x13CBCA0;
 const SETVP_CALLER: usize = 0x13CBB37;
 const GENERIC_INIT_RET: usize = 0x40421B0; // at [rsp+0xb0] on SetViewport entry
 const MENU_CAVE: usize = 0x5F40B00;
 // shortcut: the sidebar is recognised by wrapper fields +0x70/+0x74 (stable over three runs); if an update changes
-// them the submenus simply stay unscaled. A dead root is read from freed heap, which the game's pools keep mapped.
+// them the submenus simply stay unscaled. a dead root is read from freed heap, which the game's pools keep mapped.
 const SIDEBAR_ID: (u32, u32) = (0x10, 0x7b);
 static MENU_STATE: [std::sync::atomic::AtomicUsize; 4] = [const { std::sync::atomic::AtomicUsize::new(0) }; 4];
 
@@ -146,8 +146,8 @@ fn menu_cave(w: u32, h: u32, s: f64, state: usize) -> Vec<u8> {
     c
 }
 
-/// The settings' output size (+0x204/+0x208, from settings.xml, matched against the mode list) handed to the screen
-/// size setter at +0x224352b. The saved size can be stale (e.g. 3440x1440 after switching to 7680x4320: no mode
+/// the settings' output size (+0x204/+0x208, from settings.xml, matched against the mode list) handed to the screen
+/// size setter at +0x224352b. the saved size can be stale (e.g. 3440x1440 after switching to 7680x4320: no mode
 /// matches and the title falls back to 2560x1440), so write the size asked for into the settings and set it, as
 /// VIctory's VICTORY_OUTPUT does (its output_code, but that one only takes the title's own modes).
 fn output_code(rx: u32, ry: u32) -> Vec<u8> {
@@ -177,7 +177,7 @@ fn output(rx: u32, ry: u32) -> Patch {
     (AT, old, c)
 }
 
-/// Accepts either the unpatched title bytes or an existing Dar*** `output_code(w, h)` patch.
+/// accepts either the unpatched title bytes or an existing Dar*** `output_code(w, h)` patch.
 fn resolve_output(rx: u32, ry: u32, cur: Vec<u8>) -> Option<Patch> {
     let (at, orig, new) = output(rx, ry);
     if cur == orig {
@@ -192,7 +192,7 @@ fn resolve_output(rx: u32, ry: u32, cur: Vec<u8>) -> Option<Patch> {
     }
 }
 
-/// Pixels to size the render pools by (as a 4K-equivalent output) when the stock ones are too small, else None. The
+/// pixels to size the render pools by (as a 4K-equivalent output) when the stock ones are too small, else None. the
 /// title renders at 2/3 (4/9 of the pixels), so a native render (disable_upscaling) needs 9/4 as much; the UI target is the
 /// UI size, which hud_scale below 1 grows (fine without growing up to 6450x2700; 12900x5400 failed in the heap).
 fn pool_px(o: &Options) -> Option<u64> {
@@ -204,9 +204,9 @@ fn pool_px(o: &Options) -> Option<u64> {
 
 /// VODKA: whether its own capacities (`apps/morfin-host` hooks: a 3840 MB write-combined heap committed on demand, a 2 GB
 /// page pool, the back-buffer block sized from the output) cover what this run would grow, so the Ultrawide toggle can
-/// run `hosted` like a 16:10 Resolution. The render-target heap grows with `pool_px` from the stock 2199 MB (fits
-/// 3840 MB up to ~14.4 M pixels). Full native output fits only when neither render nor UI pools need to grow
-/// (@hodenbaer #2451). Game mode still owns its capacity hooks.
+/// run `hosted` like a 16:10 Resolution. the render-target heap grows with `pool_px` from the stock 2199 MB (fits
+/// 3840 MB up to ~14.4 M pixels). full native output fits only when neither render nor UI pools need to grow
+/// (@hodenbaer #2451). game mode still owns its capacity hooks.
 pub fn host_covers(o: &Options) -> bool {
     match o.disable_upscaling {
         DisableUpscaling::Off => pool_px(o).is_none_or(|px| px <= 14_400_000),
@@ -215,7 +215,7 @@ pub fn host_covers(o: &Options) -> bool {
     }
 }
 
-/// Resolution and aspect: preset table, pool assert, UI composite projection, default viewport, in-game screen
+/// resolution and aspect: preset table, pool assert, UI composite projection, default viewport, in-game screen
 /// rectangle, camera aspect (3D and cutscenes), FOV aspect factor.
 fn resolution((rx, ry): (u32, u32), (uw, uh): (u32, u32), pool_px: Option<u64>, hosted: bool, read: Read) -> Option<Vec<Patch>> {
     let (w, h) = (rx as f64, ry as f64);
@@ -238,27 +238,27 @@ fn resolution((rx, ry): (u32, u32), (uw, uh): (u32, u32), pool_px: Option<u64>, 
     if let Some(patch) = resolve_output(rx, ry, cur) {
         p.push(patch);
     }
-    // Render-target heap (index 2 of the per-console heap sizes at +0x6186250, Series X row +0x50: 2199 MB) is sized for
+    // render-target heap (index 2 of the per-console heap sizes at +0x6186250, Series X row +0x50: 2199 MB) is sized for
     // 4K output at 2/3; past that grow it with the pixel count (7680x4320: a 59 MB target failed in it, int3 at
     // +0x2219650; 3440x1440 rendered natively failed there too).
     let heap = |row: usize| 0x6186250 + row + 8 + 2 * 8;
     // VODKA (`hosted`): its own capacities patch these heap rows, the page pool's count and the back buffers' block from
     // the output it was given, at sites it checks against the stock bytes; patching them here first would make those
-    // checks fail and leave the smaller sizes. Only the resolution, aspect and UI patches below are made then.
+    // checks fail and leave the smaller sizes. only the resolution, aspect and UI patches below are made then.
     if !hosted {
         let x_cur = read(heap(0x50), 8)?;
         let mut x_size = u64::from_le_bytes(x_cur[..].try_into().unwrap());
         if let Some(px) = pool_px {
-            // Its allocator keeps the size in 32 bits (+0x554f6d3), so stay under 4 GB (8796 MB wrapped to 604 MB).
+            // its allocator keeps the size in 32 bits (+0x554f6d3), so stay under 4 GB (8796 MB wrapped to 604 MB).
             x_size = ((x_size * px / (3840 * 2160) + 0xfffff) & !0xfffff).min(0xfff0_0000);
             p.push((heap(0x50), x_cur, x_size.to_le_bytes().to_vec()));
-            // Even 4 GB is not enough for native 8K (VICTORY_RENDER_SCALE=1). The target allocator (+0x193e1df) can take
+            // even 4 GB is not enough for native 8K (VICTORY_RENDER_SCALE=1). the target allocator (+0x193e1df) can take
             // title memory directly (+0x5f3fcc0) and only falls back to that heap when the call fails; the game picks
             // that path per resource (flag 0x40, [rsi+0x45] bit 4) and frees by the heap bit it sets (+0x193e274), so
             // send every target there first.
             p.push((0x193e1e3, hex("7514"), hex("eb14")));
             p.push((0x193e202, hex("742c"), hex("9090")));
-            // The second pool (in 64 KB pages) grows in memory_only: its page array has to move first.
+            // the second pool (in 64 KB pages) grows in memory_only: its page array has to move first.
         }
         // Series S (row 0: 1277 MB) runs out at any custom output with the 4K-proportion UI (2560x1080: a 2 MB target, int3
         // at +0x2219650); give it what Series X gets.
@@ -266,29 +266,29 @@ fn resolution((rx, ry): (u32, u32), (uw, uh): (u32, u32), pool_px: Option<u64>, 
         if u64::from_le_bytes(s_cur[..].try_into().unwrap()) < x_size {
             p.push((heap(0), s_cur, x_size.to_le_bytes().to_vec()));
         }
-        // Its page pool too (+0x1d488ac `mov eax, 0x1290`: 297 MB; 2560x1080 needed 316 MB, int3 at +0x2473e88): Series X's
-        // count fits the stock page array. Past 4K memory_only rewrites the whole block for both consoles.
+        // its page pool too (+0x1d488ac `mov eax, 0x1290`: 297 MB; 2560x1080 needed 316 MB, int3 at +0x2473e88): Series X's
+        // count fits the stock page array. past 4K memory_only rewrites the whole block for both consoles.
         if pool_px.is_none() && read(0x1d488ac, 5) == Some(hex("b890120000")) {
             p.push((0x1d488ac, hex("b890120000"), hex("b8602c0000")));
         }
     }
     // Series S upscales with FSR4 (type 7, chosen at +0x7e93f0 when capability bit 0x40 is set), which only ships
     // 1920x1080 tables: any other output logs "maxUpscaleSize must be 1920x1080" and divides by zero at +0x28f03e8.
-    // Take the title's own upscaler (type 6, what Series X uses) instead.
+    // take the title's own upscaler (type 6, what Series X uses) instead.
     if (rx, ry) != (1920, 1080) && read(0x7e9426, 3) != Some(hex("909090")) {
         p.push((0x7e9426, hex("0f45c1"), hex("909090")));
     }
     // UI_SIZE is the output size, except on Series S (flag +0xa9438f4) where +0x1de411f takes a fixed 3840x2160 and the
-    // HUD came out 1.5x at 2560x1080. Always take the output size (Series X's branch).
+    // HUD came out 1.5x at 2560x1080. always take the output size (Series X's branch).
     p.push((0x1de411f, hex("490f44c7490f44f6"), hex("4c89f8904c89f690")));
     // Series S (eax) also keeps its UI plane's two buffers there (UI size; 5120x2160 at 2560x1080 failed in 82 MB).
-    // Targets are padded (a 3440x1440 one takes 3456x1536): 8 bytes/px ran out at 3440x1440, so 12.
+    // targets are padded (a 3440x1440 one takes 3456x1536): 8 bytes/px ran out at 3440x1440, so 12.
     // VODKA (`hosted`) sizes this block itself (apps/morfin-host hooks' backbuffer_budget).
     if !hosted {
         let mut pool_s = (((rx as u64 * ry as u64 + uw as u64 * uh as u64) * 12 + 0x200000 + 0xffff) & !0xffff).max(0x5200000) as u32;
-        // Stock Series X has 64 MiB for its output pair. Padding on both axes
+        // stock Series X has 64 MiB for its output pair. padding on both axes
         // can exceed the old 2 MiB allowance (5440x1440 takes 64.5 MiB, #940).
-        // When growing the block, cover the UI pair too, using the same tile
+        // when growing the block, cover the UI pair too, using the same tile
         // and block boundaries as the hosted backbuffer_budget_for.
         let pair = |w: u32, h: u32| u64::from(w.div_ceil(128)) * u64::from(h.div_ceil(128)) * 2 * 0x10000;
         let output = pair(rx, ry);
@@ -299,8 +299,8 @@ fn resolution((rx, ry): (u32, u32), (uw, uh): (u32, u32), pool_px: Option<u64>, 
         } else {
             0x4000000
         };
-        // A fork may have sized these already (Dar***'s Series X 1440 output: 94 MB): take its `mov eax/ecx` as the
-        // expected bytes and never shrink either pool. A grown Series X pool also holds the UI plane's two buffers, as
+        // a fork may have sized these already (Dar***'s Series X 1440 output: 94 MB): take its `mov eax/ecx` as the
+        // expected bytes and never shrink either pool. a grown Series X pool also holds the UI plane's two buffers, as
         // Series S's does (2560x1080 with its 5120x2160 UI: int3 at +0x56a2afd in 94 MB), so size it by the same rule.
         let cur_pool = read(0x247ad45, 10)?;
         let expected_pool = if cur_pool[0] == 0xb8 && cur_pool[5] == 0xb9 {
@@ -328,12 +328,12 @@ fn resolution((rx, ry): (u32, u32), (uw, uh): (u32, u32), pool_px: Option<u64>, 
     let cur_sr = read(SCREEN_RECT, 4)?;
     let expected_sr = if cur_sr == rel(0x0615C100, SCREEN_RECT_END) { cur_sr } else { rel(0xA9438EC, SCREEN_RECT_END).to_vec() };
     p.push((SCREEN_RECT, expected_sr, rel(0xA9438CC, SCREEN_RECT_END).to_vec()));
-    // The pixel size the UI scales by (1/w, 1/h at 0xA9E8890) is also taken from the 4K size when a flag is set.
+    // the pixel size the UI scales by (1/w, 1/h at 0xA9E8890) is also taken from the 4K size when a flag is set.
     p.push((0x1F77FC8, rel(0xA9438CC, 0x1F77FCC).to_vec(), rel(0xA9438EC, 0x1F77FCC).to_vec()));
-    // Past 16:9 this writes a narrowed centered window (0x7659A3C/44) for the UI; always skip it (jbe -> jmp).
+    // past 16:9 this writes a narrowed centered window (0x7659A3C/44) for the UI; always skip it (jbe -> jmp).
     p.push((0x32BE289, hex("762c"), hex("eb2c")));
     p.push((0x1F77FD7, rel(0xA9438D0, 0x1F77FDB).to_vec(), rel(0xA9438F0, 0x1F77FDB).to_vec()));
-    // Series S only (flag +0xa9438f4): the UI plane's target, sized from the 4K slot. The UI draws into it 1:1 at the
+    // Series S only (flag +0xa9438f4): the UI plane's target, sized from the 4K slot. the UI draws into it 1:1 at the
     // UI size (output * K), so it gets that size; the output size here drew the HUD K times larger, minimap cut off.
     let mov = |op: &str, v: u32| [hex(op), v.to_le_bytes().to_vec(), vec![0x90]].concat();
     p.push((0x5EB2614, [hex("448b0d"), rel(0xA9438F0, 0x5EB261B).to_vec()].concat(), mov("41b9", uh)));
@@ -359,9 +359,9 @@ fn resolution((rx, ry): (u32, u32), (uw, uh): (u32, u32), pool_px: Option<u64>, 
 }
 
 /// "LOAD SAVED GAME?" and its like are full-screen 3840x2160 canvases set to stretch, so on a wider screen the text
-/// was drawn stretched. Where the layout fetches such a canvas's design size (+0x12a5002, rbx its owner, rdi the
+/// was drawn stretched. where the layout fetches such a canvas's design size (+0x12a5002, rbx its owner, rdi the
 /// viewport size), first widen the design to the viewport's aspect: the stretch is then uniform and the band still
-/// spans the screen. Any other fit mode, design size, or a screen no wider than 16:9 is left as it was.
+/// spans the screen. any other fit mode, design size, or a screen no wider than 16:9 is left as it was.
 const FIT_HOOK: usize = 0x12a5002;
 const FIT_CAVE: usize = 0x5F40A00; // zero-filled .text tail, before MENU_CAVE
 const DESIGN_GETTER: usize = 0x7bcd50;
@@ -382,14 +382,14 @@ fn fit_cave() -> Vec<u8> {
     a.c
 }
 
-/// Loading screen art: Scaleform movies of the loading screens (2560x1440 stage) are set to NoBorder (scale mode 3),
+/// loading screen art: Scaleform movies of the loading screens (2560x1440 stage) are set to NoBorder (scale mode 3),
 /// which zooms the stage until it covers the viewport, so on a wider screen the top and bottom of the art are cut off.
-/// Where MovieImpl's view update reads the scale mode (+0x13cc16f `mov eax, [rsi+0xf0]`, the jump table over 0..3
-/// next), NoBorder is taken as ShowAll (1): the whole stage, centred. Their layers reach past the stage (made to be
+/// where MovieImpl's view update reads the scale mode (+0x13cc16f `mov eax, [rsi+0xf0]`, the jump table over 0..3
+/// next), NoBorder is taken as ShowAll (1): the whole stage, centred. their layers reach past the stage (made to be
 /// cropped), so at the update's entry (+0x13cc090, rcx the movie) such a movie also gets a scissor rect of the 16:9
 /// stage (viewport at +0xa8: left, top, width, height at +0xb0..+0xbc, scissor +0xc0..+0xcc, flags +0xd0, 4 = use
 /// scissor). SetViewport hands the game's viewport (no scissor) back each time it changes, and the update clips it
-/// again. Only the loading screens were seen using NoBorder (every other movie is NoScale, laid out by the game).
+/// again. only the loading screens were seen using NoBorder (every other movie is NoScale, laid out by the game).
 const VIEW_UPDATE: usize = 0x13CC090;
 const VIEW_ENTRY: &str = "565755534881ecc8000000";
 const SCALE_MODE_READ: usize = 0x13CC16F;
@@ -423,7 +423,7 @@ fn loading_art() -> Vec<Patch> {
     ]
 }
 
-/// Lighting past 4096 render px (tiles.rs), only for a render that wide: the game's D3D12XboxCreateDevice thunk jumps
+/// lighting past 4096 render px (tiles.rs), only for a render that wide: the game's D3D12XboxCreateDevice thunk jumps
 /// through a slot holding the mod's function instead of its import.
 const DEVICE_THUNK: usize = 0x5F3FD80;
 const DEVICE_SLOT: usize = 0x5F40FF0; // zero-filled .text tail, after MENU_CAVE
@@ -435,22 +435,22 @@ fn lighting(o: &Options, native: bool, hook: u64) -> Vec<Patch> {
     vec![(DEVICE_SLOT, vec![0; 8], hook.to_le_bytes().to_vec()), (DEVICE_THUNK, jmp(tiles::CREATE_DEVICE_IAT), jmp(DEVICE_SLOT))]
 }
 
-/// Patches that only exist in memory: the menu cave lives in the zero-filled tail of the last .text page,
+/// patches that only exist in memory: the menu cave lives in the zero-filled tail of the last .text page,
 /// which is not in the exe file, and points at a static of this dll. `hud_at`: RVA of HUD_MEM fresh bytes for
 /// the HUD stubs (None = no HUD scaling).
 fn memory_only(o: &Options, hud_at: Option<usize>, pages_at: Option<usize>) -> Vec<Patch> {
     let Some((rx, ry)) = o.res else { return vec![] };
-    // The submenus are laid out at the HUD's factor (hud_k: 4K proportions, then hud_scale), not at 4K's: with hud_scale 1.2
+    // the submenus are laid out at the HUD's factor (hud_k: 4K proportions, then hud_scale), not at 4K's: with hud_scale 1.2
     // the pause map's cursor ring and blips took the 4K layout while the rest of its UI took the scaled one.
     let menu_k = hud_k(o).filter(|k| *k > 1.001);
     let mut p = vec![];
     if let Some(at) = pages_at {
-        // Page pool, 64 KB pages (+0x1d488b1 `mov esi, 0x2c60`: 710 MB Series X), checked at +0x2473e83 (int3 when the
-        // frame's targets need more: 2.2 GB at 7680x4320). Its page addresses go in a static array of 0x2c60 qwords
+        // page pool, 64 KB pages (+0x1d488b1 `mov esi, 0x2c60`: 710 MB Series X), checked at +0x2473e83 (int3 when the
+        // frame's targets need more: 2.2 GB at 7680x4320). its page addresses go in a static array of 0x2c60 qwords
         // (+0x75eaee0) that a bigger count overran (access violation at +0x5524010), so the array's four users point at
         // PAGES_MEM fresh bytes instead.
-        // Sized for a native render (VICTORY_RENDER_SCALE=1: 2.25x the targets of the title's 2/3; 4.65 GB needed at
-        // 7680x4320). The block +0x1d488ac..c4 (Series S/X page counts, `shl ecx, 16`, call +0x5eb2780) is rewritten
+        // sized for a native render (VICTORY_RENDER_SCALE=1: 2.25x the targets of the title's 2/3; 4.65 GB needed at
+        // 7680x4320). the block +0x1d488ac..c4 (Series S/X page counts, `shl ecx, 16`, call +0x5eb2780) is rewritten
         // with the shift in 64 bits; the reserve call takes a 64-bit size.
         let px = (rx as u64 * ry as u64 * 9 / 4).max(pool_px(o).unwrap_or(0));
         let pages = (0x2c60 * px / (3840 * 2160)).min(PAGES_MEM as u64 / 8) as u32;
@@ -493,32 +493,32 @@ fn memory_only(o: &Options, hud_at: Option<usize>, pages_at: Option<usize>) -> V
 }
 
 // ---- HUD scale ----
-// The HUD lays itself out in the UI size (UI_SIZE, int w/h), read through 3 getters and 58 direct loads. In gameplay
+// the HUD lays itself out in the UI size (UI_SIZE, int w/h), read through 3 getters and 58 direct loads. in gameplay
 // every one of them returns that size times K (a 4K-proportioned UI), so every movie is laid out, rendered and placed
-// (D-pad-down markers included) for a K times larger screen and drawn back over the real one: 1/K the size. Scaling
+// (D-pad-down markers included) for a K times larger screen and drawn back over the real one: 1/K the size. scaling
 // only the HUD lays it out wrong (the UI window is computed elsewhere), and switching sizes per UI mode (pause, D-pad
-// view) left the HUD laid out for the other size, so it is the whole UI, all the time. A 16:9 UI size instead (HUD
+// view) left the HUD laid out for the other size, so it is the whole UI, all the time. a 16:9 UI size instead (HUD
 // in a centered 16:9 box) stretches: the UI target is sized from it but D-pad markers stay in screen pixels.
 // Notes: notes/HUD-SCALE.md (gitignored).
 const UI_SIZE: usize = 0x92D7924;
 const HUD_UPDATE: usize = 0x590C90; // per-wrapper update (rcx = wrapper): viewport re-apply, Advance, display
 const HUD_HASHES: [u32; 2] = [0x944FA9D9, 0x3D88F3F5]; // joaat("hud"), joaat("minimap") at [[wrapper+0xb0]]
 pub const HUD_MEM: usize = 0x2000;
-/// Bytes for the moved page array of the page pool (its qword per 64 KB page; 0x20000 pages = 8 GB).
+/// bytes for the moved page array of the page pool (its qword per 64 KB page; 0x20000 pages = 8 GB).
 pub const PAGES_MEM: usize = 0x100000;
-// Every instruction that loads UI_SIZE (+0 or +4) through a rip-relative operand, with its bytes.
+// every instruction that loads UI_SIZE (+0 or +4) through a rip-relative operand, with its bytes.
 const HUD_SITES: [(usize, &str); 66] = [(0x323910E, "4c8d350fe80906"), (0x323911C, "4c8d2505e80906"), (0x5B6D756, "488d15cba17603"), (0x5B6D7BF, "488d0d5ea17603"),(0x1204CA, "c5fa2a0552741b09"), (0x1204E1, "c5f22a0d3f741b09"), (0x20B464, "c5f96e05bcc40c09"), (0x20B46C, "c4e3792205aec40c0901"), (0x73C7C0, "c5fa2a055cb1b908"), (0x73C7C8, "c5f22a0d58b1b908"), (0x961776, "8b05ac619708"), (0x96177C, "448b0da1619708"), (0xCAB820, "8b05fec06208"), (0xCAB828, "8b05fac06208"), (0x156B7A7, "c5fa2a0575c1d607"), (0x156B7D7, "c5f22a0d49c1d607"), (0x17C0BFA, "3b05246db107"), (0x17C0C08, "3b051a6db107"), (0x1833FE3, "c5f22a0d3d39aa07"), (0x1833FED, "c5fa2a052f39aa07"), (0x1A4B883, "c5f96e0599c08807"), (0x1A4B88F, "c4e37922058fc0880701"), (0x1EDB02D, "8b0df5c83f07"), (0x1EDB046, "8b05d8c83f07"), (0x1EDC2B4, "448b0d6db63f07"), (0x1EDC2BB, "448b0562b63f07"), (0x1FB4E38, "8b35e62a3207"), (0x1FB4E3E, "8b2de42a3207"), (0x23402DD, "c5f96e053f76f906"), (0x23402F3, "c4e37922352b76f90601"), (0x25D3945, "8b05dd3fd006"), (0x25D394B, "448b0dd23fd006"), (0x25EFAD0, "8b054e7ece06"), (0x25EFAE0, "8b05427ece06"), (0x2627EEF, "8b052ffaca06"), (0x2627EF5, "8b0d2dfaca06"), (0x27F6BC7, "8b35570dae06"), (0x27F6BCD, "8b3d550dae06"), (0x28C0794, "c5f22a058871a106"), (0x28C07B1, "c5f22a0d6f71a106"), (0x28EDCBB, "c5f96e05619c9e06"), (0x28EDD00, "c4e37922051e9c9e0601"), (0x28FDE4A, "8b1dd89a9d06"), (0x28FDE50, "8b2dce9a9d06"), (0x32BCF46, "c5fa2a05d6a90106"), (0x32BCF56, "c5f22a0dcaa90106"), (0x32BE26D, "c5f22a05af960106"), (0x32BE275, "c5f22a0dab960106"), (0x3A00051, "c5f96e05cb788d05"), (0x3A00086, "c4e379220598788d0501"), (0x3C2DD60, "c5fa2a05bc9b6a05"), (0x3C2DD68, "c5f22a0db89b6a05"), (0x4F21F00, "8b05225a3b04"), (0x4F21F10, "8b050e5a3b04"), (0x5B67ADC, "448b0d45fe7603"), (0x5B67AE3, "448b053afe7603"), (0x5B67BBA, "448b0d67fd7603"), (0x5B67BC1, "448b055cfd7603"), (0x5B6D9CA, "c5fa2a35529f7603"), (0x5B6D9D2, "c5fa2a3d4e9f7603"), (0x5BC2A2C, "8b1df24e7103"), (0x5BC2A32, "8b2df04e7103"), (0x5BFA640, "8b05ded26d03"), (0x5BFA648, "448b05d9d26d03"), (0x5EFBD20, "8b05febb3d03"), (0x5EFBD28, "8b05fabb3d03")];
 
-/// The menus and HUD are designed for 3840x2160: the factor that lays them out for a screen at least that big in both
-/// directions. Below 16:9 the width decides (by height alone, 4:3 got 2880 wide and menu columns overlapped).
+/// the menus and HUD are designed for 3840x2160: the factor that lays them out for a screen at least that big in both
+/// directions. below 16:9 the width decides (by height alone, 4:3 got 2880 wide and menu columns overlapped).
 fn ui_scale(w: u32, h: u32) -> f64 {
     (2160.0 / h as f64).max(3840.0 / w as f64).max(1.0)
 }
 
-/// K = UI size multiplier (UI drawn 1/K the size); None = leave the UI alone.
+/// k = UI size multiplier (UI drawn 1/K the size); None = leave the UI alone.
 fn hud_k(o: &Options) -> Option<f64> {
     let (rx, ry) = o.res?;
-    // 4K proportions (ui_scale), then hud_scale on top: 0.8 = 20% smaller. The UI target
+    // 4K proportions (ui_scale), then hud_scale on top: 0.8 = 20% smaller. the UI target
     // can't be wider or taller than 16384 (the largest 2D texture), so very wide screens get a slightly larger UI.
     let k = (ui_scale(rx, ry) / o.hud_scale.unwrap_or(1.0)).min(16384.0 / rx.max(ry) as f64);
     if (k - 1.0).abs() > 1e-3 {
@@ -528,7 +528,7 @@ fn hud_k(o: &Options) -> Option<f64> {
     (rx * 9 != ry * 16).then_some(1.01)
 }
 
-/// Tiny assembler: bytes at RVA `at`, rel32 to RVAs or to labels resolved by `done`.
+/// tiny assembler: bytes at RVA `at`, rel32 to RVAs or to labels resolved by `done`.
 struct Asm { at: usize, c: Vec<u8>, labels: Vec<(&'static str, usize)>, fix: Vec<(usize, &'static str)> }
 impl Asm {
     fn b(&mut self, h: &str) -> &mut Self { self.c.extend(hex(h)); self }
@@ -561,9 +561,9 @@ impl Asm {
     }
 }
 
-/// The HUD stub page at RVA `at`: (its bytes, the jumps into it). Page layout: 8 thread ids (threads inside a
+/// the HUD stub page at RVA `at`: (its bytes, the jumps into it). page layout: 8 thread ids (threads inside a
 /// hud/minimap update), the scaled UI size (+0x20), the switch byte (+0x28, 0 unless changed live with
-/// notes/tools/vp.py), then code. Switch 0: every read of the UI size returns the scaled size; the game then sizes
+/// notes/tools/vp.py), then code. switch 0: every read of the UI size returns the scaled size; the game then sizes
 /// every movie's render target and viewport for it and draws it back over the screen. 1: everything native.
 /// 2: like 0, but only threads inside a hud/minimap update.
 fn hud_stubs(w: u32, h: u32, k: f64, at: usize) -> (Vec<u8>, Vec<Patch>) {
@@ -571,13 +571,13 @@ fn hud_stubs(w: u32, h: u32, k: f64, at: usize) -> (Vec<u8>, Vec<Patch>) {
     let r = |v: f64| v.round() as u32;
     let mut a = Asm { at, c: vec![0; 0x20], labels: vec![], fix: vec![] };
     a.d(r(w as f64 * k)).d(r(h as f64 * k)).c.resize(0x80, 0);
-    // chk: ZF = the current thread is in a hud/minimap update. Keeps every register but the flags.
+    // chk: ZF = the current thread is in a hud/minimap update. keeps every register but the flags.
     a.l("chk").b("50").b("658b042548000000"); // push rax; mov eax, gs:[0x48] (thread id)
     for i in 0..8 { a.b("3b05").to(tids + 4 * i).j("0f84", "chk_y"); }
     a.b("58c3").l("chk_y").b("58c3");
     // HUD_UPDATE entry: hud/minimap wrappers run the original with this thread's id in a free slot.
     let upd = "5657534883ec30";
-    // Pause map overlays (see pause_map) were given the target map size ((w, h) on Series X, (3840, 2160) on CNF
+    // pause map overlays (see pause_map) were given the target map size ((w, h) on Series X, (3840, 2160) on CNF
     // Series S) before their movie existed: while the movie viewport (movie +0xa8, ints) is still the scaled size,
     // flag the viewport for re-apply (+0xcc |= 0x40).
     let (sw, sh) = (r(w as f64 * k), r(h as f64 * k));
@@ -599,7 +599,7 @@ fn hud_stubs(w: u32, h: u32, k: f64, at: usize) -> (Vec<u8>, Vec<Patch>) {
         .l("upd_s3").j("e8", "upd_orig").b("4885db").j("0f84", "upd_s4").b("c70300000000") // free the slot
         .l("upd_s4").b("4883c4205bc3");
     let mut p: Vec<Patch> = vec![];
-    // Each load: (flags kept) the scaled copy while the switch is 0 (or 2 on a hud/minimap update thread), else the real one.
+    // each load: (flags kept) the scaled copy while the switch is 0 (or 2 on a hud/minimap update thread), else the real one.
     for (idx, (site, bytes)) in HUD_SITES.into_iter().enumerate() {
         let ins = hex(bytes);
         let n = ins.len();
@@ -646,14 +646,14 @@ fn hud_stubs(w: u32, h: u32, k: f64, at: usize) -> (Vec<u8>, Vec<Patch>) {
 }
 
 // ---- pause map under the scaled UI ----
-// The map is a 3D view plus two overlay movies (blips, player, route), all sized from the UI size, while its cursor
-// ring lives in a 16:9 stage centred in the UI. With the scaled UI the camera drew a UI-sized window into the screen
+// the map is a 3D view plus two overlay movies (blips, player, route), all sized from the UI size, while its cursor
+// ring lives in a 16:9 stage centred in the UI. with the scaled UI the camera drew a UI-sized window into the screen
 // (map zoomed about the top-left, player at K x the centre). Fix: the camera window and the overlay movies get the
 // native size when they were handed the scaled UI size, and the cursor keeps its UI position in 16:9-stage px (+0x140
 // of the cursor, which the ring's UI binding reads) while every game reader of it gets camera (native) px.
-/// Set on Series S, where the UI (pause map included) is drawn into its own plane: UI-sized, scaled to the screen.
+/// set on Series S, where the UI (pause map included) is drawn into its own plane: UI-sized, scaled to the screen.
 const SERIES_S_UI: usize = 0xA9438F4;
-/// `frame_settings_mgr_apply` (stock prologue `41 57`: push r15). Forks like CNF detour it to force `uiResolution` to
+/// `frame_settings_mgr_apply` (stock prologue `41 57`: push r15). forks like CNF detour it to force `uiResolution` to
 /// 3840x2160 on Series S, in which case the pause map overlays project in 3840x2160 instead of the scaled UI size.
 const SETTINGS_APPLY: usize = 0x1D70C40;
 const MAP_CAM: (usize, &str) = (0xACA563, "c4e36921c310"); // vinsertps xmm0, xmm2, xmm3, 0x10: SetWindow (w, h)
@@ -662,7 +662,7 @@ const MAP_WINDOW: (usize, &str) = (0x1833EA0, "5657534883ec50"); // map window f
 const CURSOR_X: (usize, &str) = (0x2324701, "c5fa100b488db740010000"); // vmovss xmm1, [rbx]; lea rsi, [rdi+0x140]
 const CURSOR_Y: (usize, &str) = (0x2324714, "c5fa104b04"); // vmovss xmm1, [rbx+4]
 const CURSOR_DRAW: (usize, &str) = (0x232474A, "c5fb1006488d542440c5f82902"); // px for the map renderer 0x2a7ebe0
-/// Loads of the cursor's +0x140 (site, bytes, xmm, camera px; false = UI px for the normaliser that divides by it).
+/// loads of the cursor's +0x140 (site, bytes, xmm, camera px; false = UI px for the normaliser that divides by it).
 const CURSOR_READS: [(usize, &str, u8, bool); 5] = [
     (0x2324F1D, "c5fb108740010000", 0, true),  // pick 0x2a7eb60
     (0x2322FEC, "c5fb108640010000", 0, true),  // hover / blip hit 0x2324d50
@@ -670,7 +670,7 @@ const CURSOR_READS: [(usize, &str, u8, bool); 5] = [
     (0x232415D, "c5fb10b140010000", 6, true),  // query 0x22da890
     (0x2324356, "c5fb108740010000", 0, false), // normaliser 0x2324330 (px / UI size)
 ];
-// With the render size equal to the output size (disable_upscaling) the game gives the HUD the render-sized 3D depth buffer,
+// with the render size equal to the output size (disable_upscaling) the game gives the HUD the render-sized 3D depth buffer,
 // which cut prompts and the rest of the scaled HUD off outside it. NOP the two `jne`s that choose it, so the game always
 // allocates its own HUD depth (at the UI size) and hands that out, as it already does with FSR on.
 const HUD_DEPTH: [(usize, &str); 2] = [
@@ -678,9 +678,9 @@ const HUD_DEPTH: [(usize, &str); 2] = [
     (0x1EDBA18, "0f85d7130000"), // allocation: native size -> no HUD depth
 ];
 
-/// The renderer converts camera px to and from window units with the map window (renderer +0x19a44), which stays
+/// the renderer converts camera px to and from window units with the map window (renderer +0x19a44), which stays
 /// UI-sized, while its camera (+0x1a4e0, size at +0x1ac00) has the native size: locking stored the anchor at 1/K of the
-/// screen and every 2D/3D toggle while locked threw the view toward the top-left. These read the camera's size instead
+/// screen and every 2D/3D toggle while locked threw the view toward the top-left. these read the camera's size instead
 /// (the same as the window on Series S, where the camera keeps the UI size).
 const MAP_CAM_SIZE: [(usize, &str, &str); 5] = [
     (0x2A7D60B, "c5fb10b1449a0100", "c5fb10b100ac0100"), // project 0x2a7d600: px / size
@@ -698,7 +698,7 @@ fn pause_map(a: &mut Asm, p: &mut Vec<Patch>, (w, h): (u32, u32), (sw, sh): (u32
         j.resize(bytes.len() / 2, 0x90);
         p.push((site, hex(bytes), j));
     };
-    // The original vinsertps, then xmm0 / xmm6 low pair (sw, sh) -> (w, h) on Series X; on Series S keep (sw, sh)
+    // the original vinsertps, then xmm0 / xmm6 low pair (sw, sh) -> (w, h) on Series X; on Series S keep (sw, sh)
     // unless the fork detoured SETTINGS_APPLY to force 3840x2160 (CNF), in which case map to (3840, 2160).
     for (site, x, sx, set, done) in [
         (MAP_CAM, 0, "cam_s", "cam_set", "cam_done"),
@@ -714,13 +714,13 @@ fn pause_map(a: &mut Asm, p: &mut Vec<Patch>, (w, h): (u32, u32), (sw, sh): (u32
             .b("48b8").c.extend(pair(3840, 2160).to_le_bytes());
         a.l(set).b(if x == 0 { "c4e3f922c000" } else { "c4e3c922f000" }).l(done).b("59589d").b("e9").to(site.0 + site.1.len() / 2);
     }
-    // Store: UI px -> 16:9-stage px (3840x2160, shown at scale s and offset o). Map renderer and readers: stage px -> camera px.
+    // Store: UI px -> 16:9-stage px (3840x2160, shown at scale s and offset o). map renderer and readers: stage px -> camera px.
     hook(a, CURSOR_X);
     a.b("c5fa100b").j("c5f25c0d", "map_ox").j("c5f2590d", "map_is").b("488db740010000").b("e9").to(CURSOR_X.0 + 11);
     hook(a, CURSOR_Y);
     a.b("c5fa104b04").j("c5f25c0d", "map_oy").j("c5f2590d", "map_is").b("e9").to(CURSOR_Y.0 + 5);
     hook(a, CURSOR_DRAW);
-    // Camera px = stage px + offset, times (w/sw, h/sh) on Series X; on Series S keep UI px unless CNF forced 3840x2160.
+    // camera px = stage px + offset, times (w/sw, h/sh) on Series X; on Series S keep UI px unless CNF forced 3840x2160.
     a.b("c5fb1006").j("c5f85905", "map_s").j("c5f85805", "map_o").b("9c").cmp0(SERIES_S_UI).j("0f85", "draw_s")
         .j("c5f85905", "map_f").j("e9", "draw_done")
         .l("draw_s").cmp_b(SETTINGS_APPLY, 0x41).j("0f84", "draw_done").j("c5f85905", "map_fs")
@@ -740,7 +740,7 @@ fn pause_map(a: &mut Asm, p: &mut Vec<Patch>, (w, h): (u32, u32), (sw, sh): (u32
         }
         a.b("e9").to(site + 8);
     }
-    // The overlay movies are created UI-sized before the map gets its window and the size setter above runs only on a
+    // the overlay movies are created UI-sized before the map gets its window and the size setter above runs only on a
     // later resize: when MAP_WINDOW (rcx = map) leaves the map with the scaled UI size, its two overlay wrappers
     // (map+0x198f0 +0x38 / +0x90) still at that size get the target map size and their viewport re-applied (+0xcc |= 0x40).
     hook(a, MAP_WINDOW);
@@ -770,14 +770,14 @@ fn pause_map(a: &mut Asm, p: &mut Vec<Patch>, (w, h): (u32, u32), (sw, sh): (u32
     for v in [w as f64 / sw as f64, h as f64 / sh as f64, 1.0, 1.0] { a.c.extend(f32b(v)); }
     a.l("map_fs");
     for v in [3840.0 / sw as f64, 2160.0 / sh as f64, 1.0, 1.0] { a.c.extend(f32b(v)); }
-    // Below 16:9 (or a UI under 2160 high) the stage is shown smaller than 3840x2160: the cursor ring sat at s x its spot.
+    // below 16:9 (or a UI under 2160 high) the stage is shown smaller than 3840x2160: the cursor ring sat at s x its spot.
     let s = (sw as f64).min(sh as f64 * 16.0 / 9.0) / 3840.0;
     a.l("map_s");
     for v in [s, s, 1.0, 1.0] { a.c.extend(f32b(v)); }
     a.l("map_is").c.extend(f32b(1.0 / s));
 }
 
-/// The addresses [`alloc_near`] tries, nearest first on each side and all within rel32 reach of the whole image: above
+/// the addresses [`alloc_near`] tries, nearest first on each side and all within rel32 reach of the whole image: above
 /// it, then below. Windows can load the game so high that nothing fits above it.
 fn near_addresses(base: usize, size: usize, bytes: usize) -> impl Iterator<Item = usize> {
     const GRANULE: usize = 0x10000;
@@ -788,7 +788,7 @@ fn near_addresses(base: usize, size: usize, bytes: usize) -> impl Iterator<Item 
         .chain((0..0x4000).map_while(move |i| below.checked_sub(room + i * GRANULE).filter(|&a| a >= GRANULE)))
 }
 
-/// Fresh executable memory within rel32 reach of the game image.
+/// fresh executable memory within rel32 reach of the game image.
 fn alloc_near(base: usize, read: Read, bytes: usize) -> Option<usize> {
     let pe = u32::from_le_bytes(read(0x3c, 4)?.try_into().ok()?) as usize;
     let size = u32::from_le_bytes(read(pe + 0x50, 4)?.try_into().ok()?) as usize;
@@ -798,7 +798,7 @@ fn alloc_near(base: usize, read: Read, bytes: usize) -> Option<usize> {
     })
 }
 
-/// Camera field of view multiplier.
+/// camera field of view multiplier.
 fn fov(scale: f64, read: Read) -> Option<Vec<Patch>> {
     let orig = read(FOV_HOOK, 8)?;
     let mut j = vec![0xe9];
@@ -808,8 +808,8 @@ fn fov(scale: f64, read: Read) -> Option<Vec<Patch>> {
     Some(vec![(CAVE2, vec![0xcc; cave.len()], cave), (FOV_HOOK, orig, j)])
 }
 
-/// The title's own upscaler renders at 2/3 of the output size (+0x28f1e70 `mov dword [rcx+90h], 2/3`); 1.0 renders
-/// natively. Already 1.0 (a fork's VICTORY_RENDER_SCALE=1): nothing to do. Other bytes: not this game, None.
+/// the title's own upscaler renders at 2/3 of the output size (+0x28f1e70 `mov dword [rcx+90h], 2/3`); 1.0 renders
+/// natively. already 1.0 (a fork's VICTORY_RENDER_SCALE=1): nothing to do. other bytes: not this game, None.
 fn full_render_scale(read: Read) -> Option<Vec<Patch>> {
     const AT: usize = 0x28f1e78;
     let (prefix, one) = (hex("c78190000000"), hex("c781900000000000803f"));
@@ -817,7 +817,7 @@ fn full_render_scale(read: Read) -> Option<Vec<Patch>> {
     if cur == one { Some(vec![]) } else { (cur[..6] == prefix[..]).then(|| vec![(AT, cur, one)]) }
 }
 
-/// The edits the options ask for. Err: not yet (`read` cannot read there yet, or expected bytes differ), with the
+/// the edits the options ask for. Err: not yet (`read` cannot read there yet, or expected bytes differ), with the
 /// offsets of the differing bytes.
 enum Upscaler {
     Fsr,
@@ -830,7 +830,7 @@ fn fsr_renderer_patched(read: Read) -> bool {
         || read(0x028e_f69a, 14).is_some_and(|c| c[0] == 0xb8 && c[5..14] == hex("41898690000000eb0a"))
 }
 
-/// Detect which upscaler (FSR, XeSS placeholder) is present/enabled in the mapped image.
+/// detect which upscaler (FSR, XeSS placeholder) is present/enabled in the mapped image.
 /// `Game` only targets the game's own built-in upscaling (leaving fork-level DLSS/FSR_4K alone); `Full` targets all VIctory/game upscaling.
 fn detect_upscalers(mode: DisableUpscaling, read: Read) -> Vec<Upscaler> {
     if mode == DisableUpscaling::Off {
@@ -844,7 +844,7 @@ fn detect_upscalers(mode: DisableUpscaling, read: Read) -> Vec<Upscaler> {
     if (mode == DisableUpscaling::Full && fsr_renderer_patched(read)) || fsr_scale {
         found.push(Upscaler::Fsr);
     }
-    // Placeholder for future built-in XeSS detection.
+    // placeholder for future built-in XeSS detection.
     let _xess_present = false;
     if _xess_present {
         found.push(Upscaler::Xess);
@@ -852,7 +852,7 @@ fn detect_upscalers(mode: DisableUpscaling, read: Read) -> Vec<Upscaler> {
     found
 }
 
-/// If a fork (e.g. VICTORY_FSR_4K or an upscaler preset) forced renderer 7 (FSR4) in the mapped image, cut it off
+/// if a fork (e.g. VICTORY_FSR_4K or an upscaler preset) forced renderer 7 (FSR4) in the mapped image, cut it off
 /// back to renderer 6 (the title's own temporal pass) and restore the stock upscaler sizing branch.
 fn disable_fsr_4k(read: Read, restore_cmov: bool) -> Vec<Patch> {
     let mut p = Vec::new();
@@ -876,7 +876,7 @@ fn disable_fsr_4k(read: Read, restore_cmov: bool) -> Vec<Patch> {
     p
 }
 
-/// The UI size (the output times hud_k), or None without a resolution.
+/// the UI size (the output times hud_k), or None without a resolution.
 pub fn ui_size(o: &Options) -> Option<(u32, u32)> {
     let res = o.res?;
     Some(hud_k(o).map_or(res, |k| ((res.0 as f64 * k).round() as u32, (res.1 as f64 * k).round() as u32)))
@@ -909,7 +909,7 @@ pub fn patch_list(o: &Options, read: Read) -> Result<Vec<Patch>, Vec<usize>> {
     if bad.is_empty() { Ok(p) } else { Err(bad) }
 }
 
-/// Offsets of the patches whose expected bytes are not there.
+/// offsets of the patches whose expected bytes are not there.
 fn differing(p: &[Patch], read: Read) -> Vec<usize> {
     p.iter().filter(|(at, old, _)| read(*at, old.len()).as_ref() != Some(old)).map(|x| x.0).collect()
 }
@@ -921,9 +921,9 @@ fn offsets(v: &[usize]) -> String {
 }
 
 // ---- game version ----
-/// Game builds the offsets here are for: (PE TimeDateStamp, SizeOfImage) of the mapped game image, version.
+/// game builds the offsets here are for: (PE TimeDateStamp, SizeOfImage) of the mapped game image, version.
 const BUILDS: [(u32, u32, &str); 1] = [(0x6AF783D4, 0xB06D000, "1.0.2.1")];
-/// The game image is far larger than anything else VIctory maps (victory.exe itself is about 17 MB).
+/// the game image is far larger than anything else VIctory maps (victory.exe itself is about 17 MB).
 const GAME_MIN_SIZE: u32 = 0x4000000;
 
 /// (TimeDateStamp, SizeOfImage) from a mapped image's PE header.
@@ -934,7 +934,7 @@ fn image_id(read: Read) -> Option<(u32, u32)> {
     Some((u32_at(pe + 8)?, u32_at(pe + 0x50)?))
 }
 
-/// True if the mapped PE image is a game executable rather than a large host/driver DLL (e.g. nvgpucomp64.dll).
+/// true if the mapped PE image is a game executable rather than a large host/driver DLL (e.g. nvgpucomp64.dll).
 fn is_game_image(id: (u32, u32), read: Read) -> bool {
     if BUILDS.iter().any(|b| (b.0, b.1) == id) {
         return true;
@@ -962,7 +962,7 @@ fn is_game_image(id: (u32, u32), read: Read) -> bool {
     false
 }
 
-/// The version in the game folder's MicrosoftGame.Config (VICTORY_GAME_DIR, else victory.toml's game_dir).
+/// the version in the game folder's MicrosoftGame.Config (VICTORY_GAME_DIR, else victory.toml's game_dir).
 fn config_version() -> Option<String> {
     let dir = std::env::var_os("VICTORY_GAME_DIR").map(PathBuf::from).or_else(|| Some(game_exe()?.parent()?.to_path_buf()))?;
     identity_version(&std::fs::read_to_string(dir.join("MicrosoftGame.Config")).ok()?)
@@ -974,7 +974,7 @@ fn identity_version(t: &str) -> Option<String> {
     Some(v[..v.find('"')?].to_string())
 }
 
-/// Logs the game version; false = leave the game alone (not a supported build and ignore_gamever off).
+/// logs the game version; false = leave the game alone (not a supported build and ignore_gamever off).
 fn version_ok(o: &Options, id: (u32, u32)) -> bool {
     if let Some(b) = BUILDS.iter().find(|b| (b.0, b.1) == id) {
         eprintln!("uw: game version {}", b.2);
@@ -990,7 +990,7 @@ fn version_ok(o: &Options, id: (u32, u32)) -> bool {
     o.ignore_gamever
 }
 
-/// True when the options ask for any patch at all.
+/// true when the options ask for any patch at all.
 pub fn wanted(o: &Options) -> bool {
     o.res.is_some() || o.fov.is_some() || o.disable_upscaling != DisableUpscaling::Off
 }
@@ -1011,14 +1011,14 @@ fn game_exe() -> Option<PathBuf> {
     None
 }
 
-/// Older versions could patch the game exe on disk (patch_mode = exe, with a .bak-uw copy of the original). The game
+/// older versions could patch the game exe on disk (patch_mode = exe, with a .bak-uw copy of the original). the game
 /// is only patched in memory now, so an exe left patched is put back from that copy (which a patched exe would
 /// otherwise make the memory patches refuse).
 pub fn restore_exe() {
     let Some(exe) = game_exe() else { return };
     let bak = exe.with_extension("exe.bak-uw");
     let Ok(orig) = std::fs::read(&bak) else { return };
-    // Nothing to do when the exe is already the original (or the copy doesn't look like an exe).
+    // nothing to do when the exe is already the original (or the copy doesn't look like an exe).
     if orig.len() < 0x100000 || !orig.starts_with(b"MZ") || std::fs::read(&exe).is_ok_and(|e| e == orig) { return }
     match std::fs::rename(&bak, &exe) {
         Ok(()) => eprintln!("uw: restored the original {} from its .bak-uw", exe.display()),
@@ -1032,7 +1032,7 @@ unsafe extern "system" {
     fn VirtualQuery(a: *const c_void, i: *mut Mbi, n: usize) -> usize;
     fn ReadProcessMemory(p: *mut c_void, a: *const c_void, b: *mut c_void, n: usize, read: *mut usize) -> i32;
 }
-/// Copies n bytes, or None if any page is unreadable. Unlike a plain read it cannot fault: the host
+/// copies n bytes, or None if any page is unreadable. unlike a plain read it cannot fault: the host
 /// (Dar***) maps and reprotects memory on other threads, so a page checked readable can be gone a moment later.
 fn peek(addr: usize, n: usize) -> Option<Vec<u8>> {
     let mut v = vec![0u8; n];
@@ -1042,7 +1042,7 @@ fn peek(addr: usize, n: usize) -> Option<Vec<u8>> {
 }
 
 /// VODKA: whether the patcher's writes may still land, for a host that has to size memory from the outcome
-/// ([`settle`]). The patcher claims it before its first write; a host that settles first closes it.
+/// ([`settle`]). the patcher claims it before its first write; a host that settles first closes it.
 pub(crate) struct Gate(std::sync::atomic::AtomicU8);
 
 impl Gate {
@@ -1055,7 +1055,7 @@ impl Gate {
         Self(std::sync::atomic::AtomicU8::new(Self::OPEN))
     }
 
-    /// The patcher, before its first write: false once the gate is closed (write nothing).
+    /// the patcher, before its first write: false once the gate is closed (write nothing).
     pub(crate) fn begin(&self) -> bool {
         use std::sync::atomic::Ordering;
         self.0
@@ -1068,7 +1068,7 @@ impl Gate {
             .is_ok()
     }
 
-    /// The patcher, after its last write.
+    /// the patcher, after its last write.
     pub(crate) fn finish(&self) {
         self.0.store(Self::IN, std::sync::atomic::Ordering::Release);
     }
@@ -1077,7 +1077,7 @@ impl Gate {
         self.0.load(std::sync::atomic::Ordering::Acquire) == Self::CLOSED
     }
 
-    /// The host: true when every patch of the list is in (waiting while they are being written); false, and the
+    /// the host: true when every patch of the list is in (waiting while they are being written); false, and the
     /// gate closed for good, when none is.
     pub(crate) fn settle(&self) -> bool {
         use std::sync::atomic::Ordering;
@@ -1096,7 +1096,7 @@ impl Gate {
     }
 }
 
-/// The gate of this process's patcher.
+/// the gate of this process's patcher.
 pub(crate) static GATE: Gate = Gate::new();
 
 pub fn memory_patcher(o: Options) {
@@ -1135,7 +1135,7 @@ pub fn memory_patcher(o: Options) {
                     hud_mem = alloc_near(base, &read, HUD_MEM).map(|m| (base, m));
                     if hud_mem.is_none() { eprintln!("uw: no memory near the game for the HUD scale"); }
                 }
-                // Memory below the image gets a negative RVA, held wrapped: rel() and the wrapping adds here take it.
+                // memory below the image gets a negative RVA, held wrapped: rel() and the wrapping adds here take it.
                 let hud_at = hud_mem.filter(|h| h.0 == base).map(|h| h.1.wrapping_sub(base));
                 // VODKA (`hosted`) grows the page pool itself.
                 if !pages_tried && !o.hosted && pool_px(&o).is_some() && read(0x1d488b1, 5) == Some(hex("be602c0000")) {
@@ -1195,19 +1195,19 @@ mod tests {
 
     #[test]
     fn the_gate_answers_what_went_in_and_stops_late_patches() {
-        // Settled before the patcher wrote: no patches, and none later.
+        // settled before the patcher wrote: no patches, and none later.
         let g = Gate::new();
         assert!(!g.settle());
         assert!(g.closed());
         assert!(!g.begin());
         assert!(!g.settle());
-        // Settled after every write: in.
+        // settled after every write: in.
         let g = Gate::new();
         assert!(g.begin());
         g.finish();
         assert!(g.settle());
         assert!(!g.closed());
-        // Settled mid-write: waits for the last write, then in.
+        // settled mid-write: waits for the last write, then in.
         let g = std::sync::Arc::new(Gate::new());
         assert!(g.begin());
         let host = std::thread::spawn({
@@ -1234,9 +1234,9 @@ mod tests {
         assert_eq!(super::offsets(&(1..=10).collect::<Vec<_>>()), "0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8 and 2 more");
     }
 
-    /// Where Windows put the game when the HUD scale was lost: 176 MB from the end of the address space.
+    /// where Windows put the game when the HUD scale was lost: 176 MB from the end of the address space.
     const HIGH_BASE: usize = 0x7fff_f4f8_0000;
-    /// The end of what a process can allocate.
+    /// the end of what a process can allocate.
     const USER_END: usize = 0x7fff_ffff_0000;
 
     #[test]
@@ -1258,7 +1258,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn a_game_at_the_top_of_the_address_space_still_gets_its_memory() {
-        // A header with only the image size; alloc_near reads nothing else.
+        // a header with only the image size; alloc_near reads nothing else.
         let size = super::BUILDS[0].1;
         let read = |rva: usize, _: usize| Some(match rva { 0x3c => 0x80u32, 0xd0 => size, _ => 0 }.to_le_bytes().to_vec());
         let at = super::alloc_near(HIGH_BASE, &read, super::HUD_MEM).expect("memory near the game");
@@ -1286,7 +1286,7 @@ mod tests {
             for (site, old, new) in sites.iter().filter(|s| super::HUD_SITES.iter().any(|h| h.0 == s.0)) {
                 let stub = dest(*site, new, 1);
                 assert!((block..block + code.len()).contains(&stub), "{site:#x} jumps to {stub:#x}");
-                // Each stub ends with the game's own load, then the jump back past it.
+                // each stub ends with the game's own load, then the jump back past it.
                 let back = (stub - block..code.len().saturating_sub(4)).find(|&i| code[i] == 0xe9 && dest(at, &code, i + 1) == base + site + old.len());
                 assert!(back.is_some(), "{site:#x} never returns");
                 stubs += 1;
@@ -1411,21 +1411,21 @@ mod tests {
         img[0x80..0x84].copy_from_slice(b"PE\0\0");
         img[0x86..0x88].copy_from_slice(&1u16.to_le_bytes()); // 1 section
         img[0x94..0x96].copy_from_slice(&240u16.to_le_bytes()); // optional header size
-        // Export directory at RVA 0x200, Name RVA 0x240
+        // export directory at RVA 0x200, Name RVA 0x240
         img[0x80 + 24 + 112..0x80 + 24 + 116].copy_from_slice(&0x200u32.to_le_bytes());
         img[0x200 + 12..0x200 + 16].copy_from_slice(&0x240u32.to_le_bytes());
         img[0x240..0x240 + 16].copy_from_slice(b"nvgpucomp64.dll\0");
-        // Section 0 at 0x80 + 24 + 240 = 0x188: .text
+        // section 0 at 0x80 + 24 + 240 = 0x188: .text
         img[0x188..0x188 + 6].copy_from_slice(b".text\0");
         let read = |rva: usize, n: usize| img.get(rva..rva + n).map(|b| b.to_vec());
-        // Unknown build with .dll export and no .xbld must be rejected (e.g. 6ae0fbe3-6e46000)
+        // unknown build with .dll export and no .xbld must be rejected (e.g. 6ae0fbe3-6e46000)
         assert!(!super::is_game_image((0x6ae0fbe3, 0x6e46000), &read));
-        // Known build is accepted even without scanning sections
+        // known build is accepted even without scanning sections
         assert!(super::is_game_image((0x6AF783D4, 0xB06D000), &read));
-        // Unknown build with .exe export name is accepted
+        // unknown build with .exe export name is accepted
         img[0x240..0x240 + 25].copy_from_slice(b"game_scarlett_master.exe\0");
         assert!(super::is_game_image((0x11111111, 0xB06D000), &|rva, n| img.get(rva..rva + n).map(|b| b.to_vec())));
-        // Unknown build with .xbld section is accepted even without export name
+        // unknown build with .xbld section is accepted even without export name
         img[0x240..0x240 + 16].copy_from_slice(b"nvgpucomp64.dll\0");
         img[0x188..0x188 + 6].copy_from_slice(b".xbld\0");
         assert!(super::is_game_image((0x11111111, 0xB06D000), &|rva, n| img.get(rva..rva + n).map(|b| b.to_vec())));
@@ -1490,12 +1490,12 @@ mod pool_tests {
 
     #[test]
     fn a_fork_sized_pool_is_kept_not_shrunk() {
-        // Dar***'s Series X 1440 image: ecx = 94 MB, which also holds the UI plane. Both grow to fit 2560x1080
+        // dar***'s Series X 1440 image: ecx = 94 MB, which also holds the UI plane. both grow to fit 2560x1080
         // with its 5120x2160 UI (two buffers each, 12 bytes/px: about 168 MB), never below what was there.
         let new = pool_after("b800002005b90000e005").unwrap();
         let (s, x) = (u32::from_le_bytes(new[1..5].try_into().unwrap()), u32::from_le_bytes(new[6..10].try_into().unwrap()));
         assert!(s > 0x5e00000 && x == s, "{s:#x} {x:#x}");
-        // Stock Series X (64 MB, UI plane elsewhere) stays as it was.
+        // stock Series X (64 MB, UI plane elsewhere) stays as it was.
         assert_eq!(pool_after("b800002005b900000004").unwrap()[6..], 0x4000000u32.to_le_bytes());
     }
 
@@ -1511,15 +1511,15 @@ mod pool_tests {
         let patches = super::resolution(o.res.unwrap(), ui, super::pool_px(&o), false, &read).unwrap();
         let pool = &patches.iter().find(|p| p.0 == 0x247ad45).unwrap().2;
         let x = u32::from_le_bytes(pool[6..10].try_into().unwrap());
-        // Two 5440x1440 surfaces occupy 43 by 12 tiles apiece (#940).
-        // A grown block can also hold both 8160x2160 UI buffers (64 by 17).
+        // two 5440x1440 surfaces occupy 43 by 12 tiles apiece (#940).
+        // a grown block can also hold both 8160x2160 UI buffers (64 by 17).
         assert_eq!(x, 202 * 1024 * 1024);
         assert!(x >= 2 * (43 * 12 + 64 * 17) * 65536);
     }
 
     #[test]
     fn hosted_leaves_the_capacities_to_vodka() {
-        // Stock bytes at every capacity site, so an unhosted run would patch them all.
+        // stock bytes at every capacity site, so an unhosted run would patch them all.
         let read = |at: usize, n: usize| {
             Some(match at {
                 0x247ad45 => super::hex("b800002005b900000004"),
@@ -1535,7 +1535,7 @@ mod pool_tests {
         assert!(unhosted.iter().any(|p| capacity(p.0)));
         let hosted = super::resolution((3840, 2400), (3840, 2400), px, true, &read).unwrap();
         assert!(!hosted.iter().any(|p| capacity(p.0)), "{:x?}", hosted.iter().map(|p| p.0).collect::<Vec<_>>());
-        // The resolution and aspect patches are still made.
+        // the resolution and aspect patches are still made.
         assert!(hosted.iter().any(|p| p.0 == 0x224352b) && hosted.iter().any(|p| p.0 == super::FALLBACK));
     }
 }

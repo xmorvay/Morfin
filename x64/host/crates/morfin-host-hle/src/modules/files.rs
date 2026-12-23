@@ -1,13 +1,13 @@
-//! Virtual drives over host folders: on the console, title storage is a
+//! virtual drives over host folders: on the console, title storage is a
 //! drive of its own, and titles build paths on that assumption.
 //!
-//! Every title import that takes a path is bound here. A path on a virtual
+//! every title import that takes a path is bound here. a path on a virtual
 //! drive (`X:\..`, `X:/..`, `X:`, `\\?\X:\..`) is rewritten to the host
 //! folder behind it and handed to the host's own function; any other path
-//! goes to the host unchanged. A rewritten narrow path goes to the host's
+//! goes to the host unchanged. a rewritten narrow path goes to the host's
 //! wide twin, so host folders outside the ANSI code page work; never to our
 //! wide wrapper, which would rewrite the host path a second time when its
-//! drive letter is mounted too. Letters are chosen among those the host
+//! drive letter is mounted too. letters are chosen among those the host
 //! does not use, so no host drive is hidden.
 #![allow(non_snake_case)]
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
@@ -23,7 +23,7 @@ use windows_sys::Win32::Storage::FileSystem::GetLogicalDrives;
 
 use crate::{HleExport, HleModule, hle_export};
 
-/// The host's own function: what the import would have been bound to.
+/// the host's own function: what the import would have been bound to.
 macro_rules! host {
     ($dll:literal, $name:literal: $ty:ty) => {{
         static ADDRESS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
@@ -37,7 +37,7 @@ macro_rules! host {
 }
 pub(crate) use host;
 
-/// Mounted drives: upper-case letter and host root (UTF-16, no trailing
+/// mounted drives: upper-case letter and host root (UTF-16, no trailing
 /// separator, no NUL).
 static DRIVES: Mutex<Vec<(u16, Vec<u16>)>> = Mutex::new(Vec::new());
 
@@ -45,7 +45,7 @@ fn drives() -> MutexGuard<'static, Vec<(u16, Vec<u16>)>> {
     DRIVES.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Gives the host folder `root` a drive letter (the same one if it already
+/// gives the host folder `root` a drive letter (the same one if it already
 /// has one): the highest letter neither the host nor another mount uses.
 pub fn mount(root: &Path) -> Option<char> {
     let wide = root_wide(root);
@@ -63,8 +63,8 @@ pub fn mount(root: &Path) -> Option<char> {
     Some(letter.into())
 }
 
-/// Gives the host folder `root` a drive letter the console fixes (titles
-/// open their package as `G:\..` and temporary files as `T:\..`). A host
+/// gives the host folder `root` a drive letter the console fixes (titles
+/// open their package as `G:\..` and temporary files as `T:\..`). a host
 /// drive of that letter is hidden from the title.
 pub fn mount_at(letter: char, root: &Path) {
     let letter = letter.to_ascii_uppercase();
@@ -96,11 +96,11 @@ fn root_wide(root: &Path) -> Vec<u16> {
 const SEPARATORS: [u16; 2] = [b'\\' as u16, b'/' as u16];
 const VERBATIM: [u16; 4] = [b'\\' as u16, b'\\' as u16, b'?' as u16, b'\\' as u16];
 
-/// Host paths from this length on take the `\\?\` form, which lifts the
+/// host paths from this length on take the `\\?\` form, which lifts the
 /// host's MAX_PATH limit (248 characters for a directory, 260 for a file).
 const LONG: usize = 248;
 
-/// `root` and the title's `tail` as a `\\?\` path. That form turns off the
+/// `root` and the title's `tail` as a `\\?\` path. that form turns off the
 /// host's own clean-up, so `/` becomes `\` and `.` and `..` are resolved
 /// here (`..` stops at the root).
 fn verbatim(root: &[u16], tail: &[u16]) -> Vec<u16> {
@@ -135,7 +135,7 @@ fn verbatim(root: &[u16], tail: &[u16]) -> Vec<u16> {
     out
 }
 
-/// The host path, NUL-terminated, for `path` (without its NUL) if it is on
+/// the host path, NUL-terminated, for `path` (without its NUL) if it is on
 /// a virtual drive.
 pub(crate) fn translate(path: &[u16]) -> Option<Vec<u16>> {
     let (prefix, rest) = match path.strip_prefix(&VERBATIM[..]) {
@@ -176,7 +176,7 @@ pub(crate) fn translate(path: &[u16]) -> Option<Vec<u16>> {
     Some(out)
 }
 
-/// A title's wide path: the host path when it is on a virtual drive, else
+/// a title's wide path: the host path when it is on a virtual drive, else
 /// the title's own pointer.
 struct Wide(*const u16, Option<Vec<u16>>);
 
@@ -200,7 +200,7 @@ fn wide(path: *const u16) -> Wide {
     Wide(path, host)
 }
 
-/// Every title path at trace level, with the host path if rewritten.
+/// every title path at trace level, with the host path if rewritten.
 fn trace(path: &[u16], host: Option<&[u16]>) {
     tracing::trace!(
         path = %String::from_utf16_lossy(path),
@@ -209,7 +209,7 @@ fn trace(path: &[u16], host: Option<&[u16]>) {
     );
 }
 
-/// A narrow path (ANSI code page, as the host decodes it) on a virtual
+/// a narrow path (ANSI code page, as the host decodes it) on a virtual
 /// drive, as a wide host path.
 fn narrow(path: *const c_char) -> Option<Vec<u16>> {
     if path.is_null() {
@@ -217,7 +217,7 @@ fn narrow(path: *const c_char) -> Option<Vec<u16>> {
     }
     // SAFETY: the title passes a NUL-terminated path.
     let bytes = unsafe { CStr::from_ptr(path) }.to_bytes();
-    // The drive part is ASCII in every code page; decode only candidates.
+    // the drive part is ASCII in every code page; decode only candidates.
     match bytes.strip_prefix(br"\\?\").unwrap_or(bytes) {
         [letter, b':', ..] if letter.is_ascii_alphabetic() => {}
         _ => {
@@ -238,7 +238,7 @@ fn narrow(path: *const c_char) -> Option<Vec<u16>> {
     host
 }
 
-/// An ASCII mode string (`"rb"`, `"w, ccs=UTF-8"`) for a wide CRT call.
+/// an ASCII mode string (`"rb"`, `"w, ccs=UTF-8"`) for a wide CRT call.
 fn widen(mode: *const c_char) -> Vec<u16> {
     if mode.is_null() {
         return vec![0];
@@ -309,7 +309,7 @@ pub extern "system" fn CreateFileA(
     }
 }
 
-/// Used by Bink.
+/// used by Bink.
 pub extern "system" fn CreateFile2(
     path: *const u16,
     access: u32,
@@ -412,7 +412,7 @@ pub extern "system" fn GetDiskFreeSpaceExW(
     )
 }
 
-/// Wants a volume root: a virtual drive answers for the host volume its
+/// wants a volume root: a virtual drive answers for the host volume its
 /// folder is on.
 pub extern "system" fn GetDiskFreeSpaceW(
     root: *const u16,
@@ -489,7 +489,7 @@ pub extern "system" fn SetCurrentDirectoryA(path: *const c_char) -> i32 {
     }
 }
 
-// The C runtime (ucrtbase, which the title's CRT imports bind to).
+// the C runtime (ucrtbase, which the title's CRT imports bind to).
 
 pub extern "C" fn _wfopen(path: *const u16, mode: *const u16) -> File {
     let p = wide(path);
@@ -514,12 +514,12 @@ pub extern "C" fn _wfsopen(path: *const u16, mode: *const u16, share: i32) -> Fi
     )
 }
 
-// Kernel reads into title memory. The GPU side leaves blocks of title GPU
+// kernel reads into title memory. the GPU side leaves blocks of title GPU
 // buffers read-only to see the title's next write, and the kernel's writes
 // fail there instead of faulting into its handler; the title's
 // synchronous reads (title+0x313fc0) read straight into 4 KiB-aligned
-// destinations and retry a failed `ReadFile` forever. So the destination
-// is opened first. A block guarded again before the kernel writes it (the
+// destinations and retry a failed `ReadFile` forever. so the destination
+// is opened first. a block guarded again before the kernel writes it (the
 // guard over all the views of a page protects other views from other
 // threads) fails that `ReadFile`, and the title's retry opens it again;
 // `fread` has no such retry and reads beside instead (see there).
@@ -532,15 +532,15 @@ pub extern "system" fn ReadFile(
     overlapped: *mut c_void,
 ) -> i32 {
     use windows_sys::Win32::Foundation::{ERROR_IO_PENDING, GetLastError, SetLastError};
-    // Opened before the read; the consumers of the bytes are told once they
+    // opened before the read; the consumers of the bytes are told once they
     // are in, whether the read succeeded or failed (part may be written).
     morfin_host_gpu::kernel_write_begins(buffer as usize, len as usize);
     let (done, error) = {
-        // The kernel's write into a page that is not mapped fails the read
+        // the kernel's write into a page that is not mapped fails the read
         // with no fault a handler could wait out: no change of the runtime's
         // takes a view under these bytes away meanwhile (a view is taken
         // away whole and mapped again to change one page of it, `xmem.rs`).
-        // A read that completes later (overlapped) is not held.
+        // a read that completes later (overlapped) is not held.
         let _held = morfin_host_gpu::title_memory_reading(buffer as usize, len as usize);
         let done = host!("kernel32.dll", "ReadFile": extern "system" fn(*mut c_void, *mut u8, u32, *mut u32, *mut c_void) -> i32)(
             file, buffer, len, read, overlapped,
@@ -548,9 +548,9 @@ pub extern "system" fn ReadFile(
         // SAFETY: plain call.
         (done, unsafe { GetLastError() })
     };
-    // An overlapped read still under way gets its bytes later, and nothing
+    // an overlapped read still under way gets its bytes later, and nothing
     // here sees it end: its consumers are told now, before the bytes are in.
-    // The title's callers read synchronously, so any such read says that
+    // the title's callers read synchronously, so any such read says that
     // premise is wrong (said with their count, at each power of two).
     if done == 0 && error == ERROR_IO_PENDING {
         static PENDING: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -565,24 +565,24 @@ pub extern "system" fn ReadFile(
         }
     }
     morfin_host_gpu::kernel_wrote(buffer as usize, len as usize);
-    // The title reads the read's own error, not one of the telling's.
+    // the title reads the read's own error, not one of the telling's.
     // SAFETY: plain call.
     unsafe { SetLastError(error) };
     done
 }
 
-/// The host CRT reads large requests straight into the caller's buffer
+/// the host CRT reads large requests straight into the caller's buffer
 /// through the kernel, whose write fails on a guarded block instead of
-/// faulting into the guard. So the bytes are read beside, a chunk at a time
+/// faulting into the guard. so the bytes are read beside, a chunk at a time
 /// (a caller may ask for far more than the file holds), and copied in from
 /// user mode, where a guarded block faults into the guard like the title's
-/// own writes. Returns the items read, as the CRT does; the bytes of a
+/// own writes. returns the items read, as the CRT does; the bytes of a
 /// partial last item are copied too, as the CRT leaves them.
 pub extern "C" fn fread(buffer: *mut u8, size: usize, count: usize, stream: File) -> usize {
     let read = host!("ucrtbase.dll", "fread": extern "C" fn(*mut u8, usize, usize, File) -> usize);
     let total = size.saturating_mul(count);
     if buffer.is_null() || total == 0 {
-        // The CRT's own checks and answer (EINVAL, or nothing to read).
+        // the CRT's own checks and answer (EINVAL, or nothing to read).
         return read(buffer, size, count, stream);
     }
     const CHUNK: usize = 1 << 20;
@@ -603,7 +603,7 @@ pub extern "C" fn fread(buffer: *mut u8, size: usize, count: usize, stream: File
             let want = (total - done).min(CHUNK);
             let n = read(beside.as_mut_ptr(), 1, want, stream);
             if n > 0 {
-                // Opened before the copy; the consumers are told once the bytes
+                // opened before the copy; the consumers are told once the bytes
                 // are in.
                 morfin_host_gpu::kernel_write_begins(buffer as usize + done, n);
                 // SAFETY: the caller's buffer holds `size * count` bytes, and
@@ -676,7 +676,7 @@ pub extern "C" fn _open(path: *const c_char, flags: i32, mode: i32) -> i32 {
     }
 }
 
-/// See [`_open`]; used by libHttpClient.
+/// see [`_open`]; used by libHttpClient.
 pub extern "C" fn _wopen(path: *const u16, flags: i32, mode: i32) -> i32 {
     let p = wide(path);
     host!("ucrtbase.dll", "_wopen": extern "C" fn(*const u16, i32, i32) -> i32)(
@@ -727,7 +727,7 @@ pub extern "C" fn _wutime64(path: *const u16, times: *mut c_void) -> i32 {
     )
 }
 
-// The C++ library: `std::basic_filebuf::open` goes through `_Fiopen`.
+// the C++ library: `std::basic_filebuf::open` goes through `_Fiopen`.
 
 const FIOPEN: &str = "?_Fiopen@std@@YAPEAU_iobuf@@PEBDHH@Z";
 const FIOPEN_WIDE: &str = "?_Fiopen@std@@YAPEAU_iobuf@@PEB_WHH@Z";

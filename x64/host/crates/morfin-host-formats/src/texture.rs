@@ -1,13 +1,13 @@
-//! Texture layouts of the console GPU (RDNA2, GFX10.3): a texture's size and
+//! texture layouts of the console GPU (RDNA2, GFX10.3): a texture's size and
 //! alignment, where each mip and array slice starts, the address of each
 //! element, and copies between tiled memory and linear rows.
 //!
 //! Units: an element is a texel, or a 4x4 block of a block-compressed
-//! format. Mips of one array slice (or one depth slab of a thick 3D texture)
+//! format. mips of one array slice (or one depth slab of a thick 3D texture)
 //! are stored together, smallest first: the mip tail (the small mips sharing
 //! one block) at offset 0, mip 0 last.
 //!
-//! The algorithm follows AMD's address library (addrlib), as shipped in Mesa
+//! the algorithm follows AMD's address library (addrlib), as shipped in Mesa
 //! under `src/amd/addrlib`: block dimensions, mip placement and mip tails
 //! from `gfx10addrlib.cpp` and `addrlib2.cpp`
 //! (`ComputeSurfaceInfoMacroTiled`, `ComputeThinBlockDimension`,
@@ -19,7 +19,7 @@
 //! Copyright (C) 2007-2026 Advanced Micro Devices, Inc. All rights reserved.
 //! SPDX-License-Identifier: MIT
 //!
-//! Permission is hereby granted, free of charge, to any person obtaining a
+//! permission is hereby granted, free of charge, to any person obtaining a
 //! copy of this software and associated documentation files (the
 //! "Software"), to deal in the Software without restriction, including
 //! without limitation the rights to use, copy, modify, merge, publish,
@@ -27,13 +27,13 @@
 //! persons to whom the Software is furnished to do so, subject to the
 //! following conditions: the above copyright notice and this permission
 //! notice shall be included in all copies or substantial portions of the
-//! Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+//! software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
 //! EXPRESS OR IMPLIED.
 
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// A swizzle mode, by its hardware number (addrlib's `ADDR_SW_*` order).
+/// a swizzle mode, by its hardware number (addrlib's `ADDR_SW_*` order).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Swizzle(pub u32);
 
@@ -79,7 +79,7 @@ impl Swizzle {
         self.0 == 24
     }
 
-    /// Pipe and bank XOR modes (`_T`, `_X`): their addresses depend on the
+    /// pipe and bank XOR modes (`_T`, `_X`): their addresses depend on the
     /// GPU's pipe configuration.
     pub fn xor(self) -> bool {
         self.0 >= 16
@@ -95,60 +95,60 @@ pub enum Dimension {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
-    /// The description makes no texture (zero size, bad element size, a
+    /// the description makes no texture (zero size, bad element size, a
     /// mode this dimension cannot use, too many mips).
     Invalid,
-    /// A valid layout whose addressing is not implemented here.
+    /// a valid layout whose addressing is not implemented here.
     Unsupported,
-    /// A buffer is smaller than the layout or the rows need.
+    /// a buffer is smaller than the layout or the rows need.
     TooSmall,
 }
 
-/// One plane of a texture.
+/// one plane of a texture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Desc {
     pub dimension: Dimension,
-    /// In texels.
+    /// in texels.
     pub width: u32,
     pub height: u32,
-    /// Depth of a 3D texture, else the array size.
+    /// depth of a 3D texture, else the array size.
     pub depth: u32,
     pub mips: u32,
     /// 1, 2, 4, 8 or 16.
     pub element_bytes: u32,
-    /// Texels per element side: 1, or 4 for block compression.
+    /// texels per element side: 1, or 4 for block compression.
     pub block: u32,
     pub samples: u32,
     pub swizzle: Swizzle,
 }
 
-/// Elements along one side of mip `mip`, as data and copies see it: texels
+/// elements along one side of mip `mip`, as data and copies see it: texels
 /// halve rounding down (to at least 1), then round up to whole elements.
 fn dim(texels: u32, mip: u32, block: u32) -> u32 {
     (texels >> mip).max(1).div_ceil(block)
 }
 
-/// Elements along one side of mip `mip` for placement (padding, tail,
+/// elements along one side of mip `mip` for placement (padding, tail,
 /// offsets): addrlib halves mip 0's elements rounding up, which can be one
 /// more than [`dim`] for odd sizes.
 fn padded_dim(texels: u32, mip: u32, block: u32) -> u32 {
     texels.max(1).div_ceil(block).div_ceil(1 << mip)
 }
 
-/// Where one mip lives inside a slice.
+/// where one mip lives inside a slice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Mip {
-    /// Size in elements (depth 1 unless the texture is 3D).
+    /// size in elements (depth 1 unless the texture is 3D).
     pub width: u32,
     pub height: u32,
     pub depth: u32,
-    /// Padded size in elements: whole blocks, or the tail's share of one.
+    /// padded size in elements: whole blocks, or the tail's share of one.
     pub pitch: u32,
     pub rows: u32,
     pub depth_pitch: u32,
-    /// Byte offset of its first block in the slice (0 in the tail).
+    /// byte offset of its first block in the slice (0 in the tail).
     pub offset: u64,
-    /// In the mip tail: byte offset inside the tail block and the element
+    /// in the mip tail: byte offset inside the tail block and the element
     /// position the mip starts at.
     pub tail: Option<Tail>,
 }
@@ -164,28 +164,28 @@ pub struct Tail {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Layout {
     pub desc: Desc,
-    /// Block dimensions in elements (linear: the pitch alignment, 1, 1).
+    /// block dimensions in elements (linear: the pitch alignment, 1, 1).
     pub block: [u32; 3],
     /// Log2 of each block dimension for coordinate shifts.
     block_log2: [u32; 3],
     /// 3D blocks span `block[2]` depth slices (GFX10 3D `S` and `D` modes).
     pub thick: bool,
-    /// Array slices, depth slices (thin and linear 3D), or depth slabs of
+    /// array slices, depth slices (thin and linear 3D), or depth slabs of
     /// `block[2]` slices (thick 3D), each holding the whole mip chain.
     pub slices: u32,
-    /// Bytes of one slice: its whole mip chain.
+    /// bytes of one slice: its whole mip chain.
     pub slice_size: u64,
     pub size: u64,
     pub alignment: u64,
-    /// The first mip in the tail; `mips.len()` without one.
+    /// the first mip in the tail; `mips.len()` without one.
     pub first_tail_mip: u32,
     pub mips: Vec<Mip>,
-    /// Precomputed block-local byte offsets and strip plan; `None` for linear
+    /// precomputed block-local byte offsets and strip plan; `None` for linear
     /// and unsupported modes.
     table: Option<TableRef>,
 }
 
-/// Coalesced multi-row strip geometry inside a macro-tile.
+/// coalesced multi-row strip geometry inside a macro-tile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum StripKind {
     /// 4 consecutive rows × 16 bytes form one contiguous 64-byte cache line
@@ -197,22 +197,22 @@ enum StripKind {
     /// 2 consecutive rows × 16 bytes form one contiguous 32-byte chunk
     /// (8B Display `_D`).
     Rows2x16,
-    /// One row at a time in `run_bytes` chunks.
+    /// one row at a time in `run_bytes` chunks.
     SingleRow,
 }
 
-/// Precomputed per-axis byte offsets and macro-tile copy plan for one
+/// precomputed per-axis byte offsets and macro-tile copy plan for one
 /// `(kind, element_log2, block_log2)` combination.
 struct SwizzleTable {
-    /// Byte offsets inside a block for coordinates along X, Y, and Z.
+    /// byte offsets inside a block for coordinates along X, Y, and Z.
     axes: [Box<[u32]>; 3],
-    /// Contiguous X run length in bytes (`4`, `8`, `16`, or `32`).
+    /// contiguous X run length in bytes (`4`, `8`, `16`, or `32`).
     run_bytes: usize,
-    /// Elements per contiguous X run.
+    /// elements per contiguous X run.
     run_elems: usize,
-    /// Aligned X run byte offsets inside a macro-tile divided by `run_bytes`.
+    /// aligned X run byte offsets inside a macro-tile divided by `run_bytes`.
     col_runs: Box<[u16]>,
-    /// Aligned X run byte offsets inside a macro-tile divided by 64 (`Rows4x16`,
+    /// aligned X run byte offsets inside a macro-tile divided by 64 (`Rows4x16`,
     /// `Rows2x32`) or 32 (`Rows2x16`); empty for `SingleRow`.
     col_strips: Box<[u16]>,
     strip: StripKind,
@@ -315,7 +315,7 @@ impl SwizzleTable {
     }
 }
 
-/// All 3 kinds × 5 element sizes × 3 block sizes (256 B, 4 KiB, 64 KiB).
+/// all 3 kinds × 5 element sizes × 3 block sizes (256 B, 4 KiB, 64 KiB).
 static SWIZZLE_TABLES: LazyLock<[[[SwizzleTable; 3]; 5]; 3]> = LazyLock::new(|| {
     std::array::from_fn(|kind| {
         std::array::from_fn(|elem_log2| {
@@ -331,10 +331,10 @@ fn swizzle_table(kind: usize, element_log2: u32, block_log2: u32) -> TableRef {
     TableRef(&SWIZZLE_TABLES[kind][element_log2 as usize][block_idx])
 }
 
-/// Micro tile (256 bytes) patterns by log2 of the element size: for each
+/// micro tile (256 bytes) patterns by log2 of the element size: for each
 /// address bit, the element coordinate bit it takes (`x0`, `y1`, `z0`...),
-/// `--` for the bits inside an element. Thin `S`, thin `D`, thick `S`
-/// (also the `D` 3D modes). From addrlib's `GFX10_SW_256_S_RBPLUS`,
+/// `--` for the bits inside an element. thin `S`, thin `D`, thick `S`
+/// (also the `D` 3D modes). from addrlib's `GFX10_SW_256_S_RBPLUS`,
 /// `GFX10_SW_256_D_RBPLUS` and `GFX10_SW_4K_S3_RBPLUS` patterns; the larger
 /// blocks add bits Y, X (thin) or Y, X, Z (thick) in turn.
 const MICRO: [[&[u8; 16]; 5]; 3] = [
@@ -361,7 +361,7 @@ const MICRO: [[&[u8; 16]; 5]; 3] = [
     ],
 ];
 
-/// For each axis, the address bit each coordinate bit lands on.
+/// for each axis, the address bit each coordinate bit lands on.
 fn pattern(kind: usize, element_log2: u32, block_log2: u32) -> [Vec<u32>; 3] {
     let mut axes: [Vec<u32>; 3] = Default::default();
     let micro = MICRO[kind][element_log2 as usize];
@@ -387,7 +387,7 @@ fn pattern(kind: usize, element_log2: u32, block_log2: u32) -> [Vec<u32>; 3] {
     axes
 }
 
-/// Byte offsets inside a block for coordinates 0..2^bits of one axis.
+/// byte offsets inside a block for coordinates 0..2^bits of one axis.
 fn spread(bits: &[u32]) -> Vec<u32> {
     (0..1u32 << bits.len())
         .map(|c| {
@@ -401,9 +401,9 @@ fn spread(bits: &[u32]) -> Vec<u32> {
 
 const MAX_MIPS: u32 = 16;
 
-/// The largest width, height and depth (or array size) accepted, in texels.
+/// the largest width, height and depth (or array size) accepted, in texels.
 /// GFX10's image descriptors hold at most 16384 texels per side, so no
-/// texture the GPU can use is refused. The bound also keeps every size
+/// texture the GPU can use is refused. the bound also keeps every size
 /// computed below within `u64` (and its `u32` steps), which unchecked
 /// values from a title would otherwise overflow.
 const MAX_EXTENT: u32 = 1 << 14;
@@ -500,11 +500,11 @@ impl Layout {
         };
         let padded_depth = d.depth.next_multiple_of(block[2]);
         let slices = padded_depth / block[2];
-        // Each thick slab repeats the whole chain (oVolkra, VODKA #991,
-        // larpcity/larp#4123). Thin layouts have one depth slice per slab.
+        // each thick slab repeats the whole chain (oVolkra, VODKA #991,
+        // larpcity/larp#4123). thin layouts have one depth slice per slab.
         let slab_depth = u64::from(block[2]);
         let three_d = d.dimension == Dimension::Tex3d;
-        // Padded mip depths of a 3D texture (a thin one stores each depth
+        // padded mip depths of a 3D texture (a thin one stores each depth
         // slice as a slice, but its mips still span them).
         let mip_depth = |i: u32| if three_d { padded_dim(d.depth, i, 1) } else { 1 };
         let depth_of = |i: u32| if three_d { dim(d.depth, i, 1) } else { 1 };
@@ -615,7 +615,7 @@ impl Layout {
             for i in first_tail_mip..d.mips {
                 let m = max_in_tail - 1 - (i - first_tail_mip);
                 let offset = if m > 6 { 16 << m } else { m << 8 };
-                // Address bits 8.. of the offset, odd ones x, even ones y.
+                // address bits 8.. of the offset, odd ones x, even ones y.
                 let bits = |from: u32| (0..6).map(|b| ((offset >> (from + 2 * b)) & 1) << b).sum();
                 let (mut x, mut y): (u32, u32) = (bits(9), bits(8));
                 if block_log2 & 1 != 0 {
@@ -676,18 +676,18 @@ impl Layout {
         }
     }
 
-    /// Whether [`Layout::offset`] and the copies work for this layout:
+    /// whether [`Layout::offset`] and the copies work for this layout:
     /// linear and the modes without pipe or bank XOR, single-sampled.
     ///
     /// shortcut: no addressing for the XOR modes (`_X`, `_T`) and MSAA;
     /// they need the GPU's pipe and bank configuration (Series X and S
-    /// differ). Titles use them for render targets and depth, which the
+    /// differ). titles use them for render targets and depth, which the
     /// host renders; add them when a title copies into or out of one.
     pub fn addressable(&self) -> bool {
         self.desc.swizzle == Swizzle::LINEAR || self.table.is_some()
     }
 
-    /// The slice and the depth inside it for `z` (an array slice or a 3D
+    /// the slice and the depth inside it for `z` (an array slice or a 3D
     /// depth slice).
     fn split(&self, z: u32) -> (u32, u32) {
         if self.thick {
@@ -697,8 +697,8 @@ impl Layout {
         }
     }
 
-    /// Byte offset of element (`x`, `y`) of mip `mip` in array slice or
-    /// depth slice `z`. Coordinates must lie inside the mip.
+    /// byte offset of element (`x`, `y`) of mip `mip` in array slice or
+    /// depth slice `z`. coordinates must lie inside the mip.
     pub fn offset(&self, mip: u32, x: u32, y: u32, z: u32) -> Result<u64, Error> {
         let m = self.mips.get(mip as usize).ok_or(Error::Invalid)?;
         let depth = if self.desc.dimension == Dimension::Tex3d {
@@ -723,13 +723,13 @@ impl Layout {
         Ok(base + self.row(m, y, z) + self.column(m, x))
     }
 
-    /// The part of an address that depends on the row (and depth in a
+    /// the part of an address that depends on the row (and depth in a
     /// thick block).
     fn row(&self, m: &Mip, y: u32, z: u32) -> u64 {
         let axes = &self.table.expect("addressable tiled layout").0.axes;
         let [bw_log2, bh_log2, _] = self.block_log2;
         let log2 = self.alignment.trailing_zeros();
-        // In the tail the pattern of the shifted position gives the mip's
+        // in the tail the pattern of the shifted position gives the mip's
         // offset inside the tail block.
         let y = y + m.tail.map_or(0, |t| t.y);
         let z = z + m.tail.map_or(0, |t| t.z);
@@ -737,7 +737,7 @@ impl Layout {
         (blocks << log2) + u64::from(axes[1][(y & (self.block[1] - 1)) as usize] | axes[2][z as usize])
     }
 
-    /// The part of an address that depends on the column.
+    /// the part of an address that depends on the column.
     fn column(&self, m: &Mip, x: u32) -> u64 {
         let axes = &self.table.expect("addressable tiled layout").0.axes;
         let x = x + m.tail.map_or(0, |t| t.x);
@@ -745,16 +745,16 @@ impl Layout {
             + u64::from(axes[0][(x & (self.block[0] - 1)) as usize])
     }
 
-    /// Depth slices a subresource of mip `mip` covers: the mip's depth for
+    /// depth slices a subresource of mip `mip` covers: the mip's depth for
     /// 3D textures, else 1 (one array slice).
     pub fn subresource_depth(&self, mip: u32) -> u32 {
         self.mips.get(mip as usize).map_or(0, |m| m.depth)
     }
 
-    /// The bytes from the texture's start that mip `first` and the smaller
+    /// the bytes from the texture's start that mip `first` and the smaller
     /// ones take: the smaller a mip, the nearer the start it lies, so a
     /// title that streams textures has memory for the smaller mips only and
-    /// another texture right behind them. All of the layout where slices
+    /// another texture right behind them. all of the layout where slices
     /// follow each other (each holds its whole chain).
     pub fn bytes_from(&self, first: u32) -> u64 {
         let whole = first == 0
@@ -777,10 +777,10 @@ impl Layout {
             .min(self.size)
     }
 
-    /// Copies one subresource out of tiled memory (the whole texture,
+    /// copies one subresource out of tiled memory (the whole texture,
     /// [`Layout::size`] bytes, or the [`Layout::bytes_from`] of the mip)
     /// into linear rows: mip `mip` of array slice
-    /// `slice` (3D: every depth slice of the mip, `slice` 0). Rows are
+    /// `slice` (3D: every depth slice of the mip, `slice` 0). rows are
     /// `row_pitch` bytes apart, depth slices `depth_pitch`.
     pub fn detile(
         &self,
@@ -794,7 +794,7 @@ impl Layout {
         self.walk::<true>(tiled, linear, mip, slice, row_pitch, depth_pitch)
     }
 
-    /// The reverse of [`Layout::detile`]: linear rows into tiled memory.
+    /// the reverse of [`Layout::detile`]: linear rows into tiled memory.
     pub fn tile(
         &self,
         tiled: &mut [u8],
@@ -807,7 +807,7 @@ impl Layout {
         self.walk::<false>(linear, tiled, mip, slice, row_pitch, depth_pitch)
     }
 
-    /// Copies contiguous runs in one direction between the two layouts.
+    /// copies contiguous runs in one direction between the two layouts.
     #[allow(clippy::too_many_arguments)]
     fn walk<const DETILE: bool>(
         &self,
@@ -869,7 +869,7 @@ impl Layout {
         }
 
         if m.tail.is_some() {
-            // Use the same coordinates as offset() for mips sharing the tail block.
+            // use the same coordinates as offset() for mips sharing the tail block.
             for z in 0..depth {
                 let (s, inner) = self.split(first + z);
                 let base = u64::from(s) * self.slice_size + m.offset;
@@ -890,7 +890,7 @@ impl Layout {
         let block_log2 = self.alignment.trailing_zeros();
         let block_bytes = self.alignment as usize;
 
-        // Process one macro-tile at a time so each block stays hot in L1/L2
+        // process one macro-tile at a time so each block stays hot in L1/L2
         // cache, bounds are checked once per block, and adjacent rows sharing
         // a 64-byte cache line are copied together in a single pass.
         let bw = self.block[0] as usize;
@@ -899,7 +899,7 @@ impl Layout {
         let tile_rows = (m.height as usize).div_ceil(bh);
         let tile_cols = (m.width as usize).div_ceil(bw);
 
-        // One row of macro-tiles (`by`) of slice `z`, into or out of `dst`,
+        // one row of macro-tiles (`by`) of slice `z`, into or out of `dst`,
         // whose first byte is linear offset `dst_at` (0: all of it).
         let tile_row = |src: &[u8], dst: &mut [u8], dst_at: usize, z: u32, by: usize| {
             let (s, inner) = self.split(first + z);
@@ -927,12 +927,12 @@ impl Layout {
             }
         };
 
-        // Multi-threaded row-band detile for large (>= 16 MiB) mips (`larpcity/larp#3635`).
+        // multi-threaded row-band detile for large (>= 16 MiB) mips (`larpcity/larp#3635`).
         const PARALLEL_MIN_BYTES: usize = 16 << 20;
         let units = depth as usize * tile_rows;
         let unit_at = |u: usize| (u / tile_rows) * depth_pitch + (u % tile_rows) * bh * row_pitch;
         let total = depth as usize * m.height as usize * bytes;
-        // The pitch checks above guarantee that consecutive slices do not overlap.
+        // the pitch checks above guarantee that consecutive slices do not overlap.
         let wanted = if DETILE && units >= 8 && total >= PARALLEL_MIN_BYTES {
             std::thread::available_parallelism()
                 .map_or(1, |n| n.get())
@@ -982,7 +982,7 @@ impl Layout {
     }
 }
 
-/// Process-wide budget of helper threads across concurrent large detiles.
+/// process-wide budget of helper threads across concurrent large detiles.
 const DETILE_HELPERS: usize = 3;
 static DETILE_HELPERS_BUSY: AtomicUsize = AtomicUsize::new(0);
 
@@ -1070,7 +1070,7 @@ fn copy_block<const DETILE: bool>(
             };
         }
 
-        // Remaining rows (bottom edge or SingleRow patterns) in `run_bytes` chunks.
+        // remaining rows (bottom edge or SingleRow patterns) in `run_bytes` chunks.
         let col_runs = &table.col_runs[..full_cols];
         let row_bytes = full_cols * table.run_bytes;
         while ly < tile_h {
@@ -1130,7 +1130,7 @@ fn copy_block<const DETILE: bool>(
         }
     }
 
-    // Trailing partial-run elements on the rightmost column of an unaligned width.
+    // trailing partial-run elements on the rightmost column of an unaligned width.
     if rem_start < tile_w {
         for y in 0..tile_h {
             let yz = (table.axes[1][y] as usize) | block.z_off;
@@ -1393,7 +1393,7 @@ fn copy_row_runs<const N: usize, const DETILE: bool>(
     }
 }
 
-/// What a DXGI format stores per element: bytes, texels per element side
+/// what a DXGI format stores per element: bytes, texels per element side
 /// (4 for block compression), and whether its stencil is a second plane
 /// (the GPU keeps depth and stencil apart).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1403,7 +1403,7 @@ pub struct Format {
     pub stencil: bool,
 }
 
-/// By DXGI format number. `None` for 96-bit, 1-bit, packed 4:2:2 and video
+/// by DXGI format number. `None` for 96-bit, 1-bit, packed 4:2:2 and video
 /// formats.
 ///
 /// shortcut: those formats have no layout here; add them when a title uses
@@ -1428,15 +1428,15 @@ pub fn format(dxgi: u32) -> Option<Format> {
     })
 }
 
-/// A texture as the console allocates it: a D3D12-style description with
+/// a texture as the console allocates it: a D3D12-style description with
 /// a swizzle mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TextureDesc {
     pub dimension: Dimension,
-    /// In texels.
+    /// in texels.
     pub width: u32,
     pub height: u32,
-    /// Depth of a 3D texture, else the array size.
+    /// depth of a 3D texture, else the array size.
     pub depth_or_array: u32,
     /// 0: the full chain.
     pub mips: u32,
@@ -1448,19 +1448,19 @@ pub struct TextureDesc {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Plane {
-    /// From the start of the texture.
+    /// from the start of the texture.
     pub offset: u64,
     pub stencil: bool,
     pub layout: Layout,
 }
 
-/// Every data plane of a texture (depth, then stencil), placed one after
+/// every data plane of a texture (depth, then stencil), placed one after
 /// the other.
 ///
 /// shortcut: no compression metadata planes (HTILE, CMASK, FMASK, DCC);
 /// the console adds them to render targets and depth buffers unless the
 /// description denies them, so those are smaller here than on the console.
-/// The host GPU renders them, so nothing reads that memory; add the planes
+/// the host GPU renders them, so nothing reads that memory; add the planes
 /// if a title sizes a pool from console sizes and runs out.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Texture {
@@ -1551,11 +1551,11 @@ mod tests {
                 );
                 assert_eq!(back, [0xcc; 12]);
             }
-            // The next slice may start immediately after the last active pixel.
+            // the next slice may start immediately after the last active pixel.
             layout.tile(&mut tiled, 0, 0, &pixels, 4, 6).unwrap();
             layout.detile(&tiled, 0, 0, &mut back, 4, 6).unwrap();
             assert_eq!(back, pixels);
-            // Mip 1 has only one slice and needs no depth pitch.
+            // mip 1 has only one slice and needs no depth pitch.
             layout.tile(&mut tiled, 1, 0, &[42], 1, 0).unwrap();
             let mut mip = [0];
             layout.detile(&tiled, 1, 0, &mut mip, 1, 0).unwrap();
@@ -1819,7 +1819,7 @@ mod tests {
                     }
                 }
 
-                // Also verify detile on a truncated buffer of exact `bytes_from(mip)` length.
+                // also verify detile on a truncated buffer of exact `bytes_from(mip)` length.
                 let min_bytes = layout.bytes_from(mip) as usize;
                 if min_bytes < tiled.len() {
                     let mut linear_min = vec![0x55u8; linear_len];
@@ -1858,7 +1858,7 @@ mod tests {
             Swizzle::SW_64KB_S,
             Swizzle::SW_64KB_D,
         ];
-        // Power-of-two, odd, non-block-aligned, partial/multi macro-tiles, and mip tails.
+        // power-of-two, odd, non-block-aligned, partial/multi macro-tiles, and mip tails.
         let shapes: &[(u32, u32, u32, u32)] = &[
             (1, 1, 1, 1),
             (3, 5, 1, 1),
@@ -1918,7 +1918,7 @@ mod tests {
             verify_layout(d, 17);
 
             let layout = Layout::new(&d).unwrap();
-            // Test both a standard mip and the first mip sharing the tail.
+            // test both a standard mip and the first mip sharing the tail.
             for mip in [1, layout.first_tail_mip] {
                 let m = &layout.mips[mip as usize];
                 let row_pitch = m.width as usize * element_bytes as usize + 5;
@@ -1965,8 +1965,8 @@ mod tests {
         verify_layout(d, 0);
     }
 
-    // Seed each copy direction independently at the first texel of slab 1.
-    // A round trip alone also passes when both copies use the wrong stride.
+    // seed each copy direction independently at the first texel of slab 1.
+    // a round trip alone also passes when both copies use the wrong stride.
     fn check_second_slab_rgba8(layout: &Layout, address: usize) {
         assert_eq!(layout.offset(0, 0, 0, 16).unwrap(), address as u64);
         let row = layout.desc.width as usize * 4;
@@ -1989,7 +1989,7 @@ mod tests {
 
     #[test]
     fn thick_3d_full_chain_matches_gfx10_slab_addresses() {
-        // larpcity/larp#3845. Per 16-slice slab, addrlib places one 64 KiB
+        // larpcity/larp#3845. per 16-slice slab, addrlib places one 64 KiB
         // tail block, one block of mip 1 and four blocks of mip 0.
         let tex = Texture::new(&texture(Dimension::Tex3d, [64, 64, 32], 0, 28)).unwrap();
         let layout = &tex.planes[0].layout;
@@ -2052,7 +2052,7 @@ mod tests {
 
     #[test]
     fn thick_3d_bc_blocks_match_gfx10_at_the_far_corner() {
-        // Altroo's compiled addrlib case on larpcity/larp#4123. Coordinates
+        // altroo's compiled addrlib case on larpcity/larp#4123. coordinates
         // are in 16-byte blocks, including the partial blocks at both edges.
         let d = desc(Dimension::Tex3d, [61, 53, 31], 6, 16, 4, Swizzle::SW_64KB_S);
         let layout = Layout::new(&d).unwrap();
@@ -2061,8 +2061,8 @@ mod tests {
 
     #[test]
     fn thin_3d_mips_report_their_padded_depth() {
-        // The XOR render and depth modes keep a 3D texture thin: one depth
-        // slice per slice. Adding mips must not shrink mip 0's padded depth
+        // the XOR render and depth modes keep a 3D texture thin: one depth
+        // slice per slice. adding mips must not shrink mip 0's padded depth
         // (the texture computer reports it and sizes the mip from it).
         for swizzle in [Swizzle::SW_64KB_R_X, Swizzle::SW_64KB_Z_X] {
             let d = desc(Dimension::Tex3d, [256, 256, 17], 1, 4, 1, swizzle);
@@ -2076,7 +2076,7 @@ mod tests {
             assert!(array.mips.iter().all(|m| m.depth_pitch == 1));
             for (i, m) in chain.mips.iter().enumerate() {
                 assert_eq!(m.depth_pitch, [17, 9, 5, 3, 2, 1, 1][i], "{swizzle:?} mip {i}");
-                // XOR pixel addresses need hardware data. Compare placement
+                // XOR pixel addresses need hardware data. compare placement
                 // with an array whose slices have the same physical layout.
                 assert_eq!((m.offset, m.tail), (array.mips[i].offset, array.mips[i].tail));
                 assert_eq!(chain.split(m.depth - 1), (m.depth - 1, 0));
@@ -2234,7 +2234,7 @@ mod tests {
             [(0, false, 4, 2 << 16), (2 << 16, true, 1, 1 << 16)]
         );
         assert_eq!((tiled.size, tiled.alignment), (3 << 16, 1 << 16));
-        // Rows of 256 bytes or a multiple: 200 texels take 1024 and 256.
+        // rows of 256 bytes or a multiple: 200 texels take 1024 and 256.
         assert_eq!(
             planes(&linear),
             [(0, false, 4, 64 * 1024), (64 * 1024, true, 1, 64 * 256)]
@@ -2252,11 +2252,11 @@ mod tests {
         assert_eq!(mips(texture(Dimension::Tex2d, [64, 5, 1], 0, 28)), Ok(7));
         assert_eq!(mips(texture(Dimension::Tex2d, [1, 1, 1], 0, 28)), Ok(1));
         assert_eq!(mips(texture(Dimension::Tex2d, [100, 300, 1], 0, 28)), Ok(9));
-        // An array's size is no side; a 3D texture's depth is.
+        // an array's size is no side; a 3D texture's depth is.
         assert_eq!(mips(texture(Dimension::Tex2d, [4, 4, 64], 0, 28)), Ok(3));
         assert_eq!(mips(texture(Dimension::Tex3d, [4, 4, 64], 0, 28)), Ok(7));
         assert_eq!(mips(texture(Dimension::Tex2d, [64, 64, 1], 3, 28)), Ok(3));
-        // A format without a layout, and no size.
+        // a format without a layout, and no size.
         assert_eq!(
             mips(texture(Dimension::Tex2d, [64, 64, 1], 1, 6)),
             Err(Error::Invalid)
@@ -2297,7 +2297,7 @@ mod tests {
                 samples: 16,
                 ..good
             },
-            // Multisampling is for 2D textures without mips.
+            // multisampling is for 2D textures without mips.
             Desc {
                 samples: 4,
                 mips: 2,
@@ -2312,7 +2312,7 @@ mod tests {
                 dimension: Dimension::Tex1d,
                 ..good
             },
-            // No such mode, and one a 3D texture cannot use.
+            // no such mode, and one a 3D texture cannot use.
             Desc {
                 swizzle: Swizzle(3),
                 ..good
@@ -2369,7 +2369,7 @@ mod tests {
 
         assert_eq!(layout.detile(&tiled, 0, 1, &mut linear, 256, 0), Ok(()));
         assert_eq!(layout.tile(&mut tiled, 0, 1, &linear, 256, 0), Ok(()));
-        // No such mip or slice.
+        // no such mip or slice.
         assert_eq!(
             layout.detile(&tiled, 1, 0, &mut linear, 256, 0),
             Err(Error::Invalid)
@@ -2378,7 +2378,7 @@ mod tests {
             layout.detile(&tiled, 0, 2, &mut linear, 256, 0),
             Err(Error::Invalid)
         );
-        // Rows closer than their bytes, and rows that leave the buffer: the
+        // rows closer than their bytes, and rows that leave the buffer: the
         // last one needs only its own bytes.
         let too_small = Err(Error::TooSmall);
         assert_eq!(layout.detile(&tiled, 0, 0, &mut linear, 255, 0), too_small);
@@ -2396,7 +2396,7 @@ mod tests {
             layout.tile(&mut tiled, 0, 0, &linear[..last], 256, 0),
             too_small
         );
-        // Tiled memory short of the texture.
+        // tiled memory short of the texture.
         let short = layout.size as usize - 1;
         assert_eq!(
             layout.detile(&tiled[..short], 0, 0, &mut linear, 256, 0),

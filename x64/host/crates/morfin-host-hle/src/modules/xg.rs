@@ -1,14 +1,14 @@
-//! `xg_xs.dll`: the console's texture layout library. Titles ask it which
+//! `xg_xs.dll`: the console's texture layout library. titles ask it which
 //! swizzle mode a texture should use, how large it is, where each mip and
-//! slice lies, and to copy linear data into tiled memory and back. Served
+//! slice lies, and to copy linear data into tiled memory and back. served
 //! from `morfin_host_formats::texture`.
 //!
-//! The title imports `XGCreateTextureComputer` and
+//! the title imports `XGCreateTextureComputer` and
 //! `XGSuggestSwizzleMode` and calls these computer methods: Release (0x08),
 //! the layout (0x10), copies into (0x40) and out of (0x48) a subresource,
-//! and the 64 KiB tiling (0x50). The other slots log and fail.
+//! and the 64 KiB tiling (0x50). the other slots log and fail.
 #![allow(non_snake_case)]
-// Title code passes pointers the real library would trust.
+// title code passes pointers the real library would trust.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -47,13 +47,13 @@ const ALLOW_DEPTH_STENCIL: u32 = 2;
 const TEXTURE_1D: u32 = 2;
 const TEXTURE_3D: u32 = 4;
 
-/// The mode the console's library picks for a description: linear for 1D,
+/// the mode the console's library picks for a description: linear for 1D,
 /// the XOR render and depth modes for targets, else 4 KiB standard
 /// (`.ttpf` textures without a mode of their own use it).
 ///
 /// shortcut: the rule of the library's older optimal-mode function (any
 /// size, 2D, 3D and cubes alike); `XGSuggestSwizzleMode` itself is newer
-/// than every copy we could check. Revisit if streamed textures come out
+/// than every copy we could check. revisit if streamed textures come out
 /// scrambled.
 fn suggested(desc: &ResourceDesc) -> Swizzle {
     if desc.dimension == TEXTURE_1D {
@@ -158,13 +158,13 @@ fn texture(desc: &ResourceDesc) -> Option<Texture> {
         swizzle,
     })
     .ok()?;
-    // The layout struct has room for 15 mips.
+    // the layout struct has room for 15 mips.
     (texture.planes[0].layout.mips.len() <= MIPS).then_some(texture)
 }
 
 const MIPS: usize = 15;
 
-/// One mip in the layout the title reads (offsets 0x00, 0x08, 0x10 and
+/// one mip in the layout the title reads (offsets 0x00, 0x08, 0x10 and
 /// 0x1c are read by the title; the rest follow the library's
 /// older public shape).
 #[repr(C)]
@@ -176,7 +176,7 @@ pub struct MipOut {
     pub pitch_texels: u32,
     pub pitch_bytes: u32,
     pub alignment: u32,
-    /// Width, height in elements, depth or array size.
+    /// width, height in elements, depth or array size.
     pub padded: [u32; 3],
     pub elements: [u32; 2],
     pub texels: [u32; 2],
@@ -186,7 +186,7 @@ pub struct MipOut {
     pub bank_rotation: [u64; 2],
     pub slice_depth: u32,
     pub in_tail: u32,
-    /// Where a tail mip starts in elements: x bits 0-10, y 11-21.
+    /// where a tail mip starts in elements: x bits 0-10, y 11-21.
     pub tail_position: u32,
 }
 
@@ -219,7 +219,7 @@ const _: () = assert!(size_of::<MipOut>() == 0x70);
 const _: () = assert!(size_of::<PlaneOut>() == 0x6c8);
 const _: () = assert!(size_of::<LayoutOut>() == 0x1b40);
 
-/// The mode a tail mip is reported in: the 256-byte one of its kind (3 for
+/// the mode a tail mip is reported in: the 256-byte one of its kind (3 for
 /// the render kind, which GFX10 lacks), the depth mode itself.
 fn tail_swizzle(swizzle: Swizzle) -> u32 {
     match swizzle.0 {
@@ -262,7 +262,7 @@ fn mip_out(desc: &ResourceDesc, l: &Layout, i: usize) -> MipOut {
             out.alignment = 256;
             out.swizzle = tail_swizzle(l.desc.swizzle);
             if l.thick {
-                // A 3D tail mip is placed by position, not by offset.
+                // a 3D tail mip is placed by position, not by offset.
                 out.slice_size = l.alignment / u64::from(l.block[2]);
                 out.tail_position = t.x | t.y << 11;
             } else {
@@ -305,7 +305,7 @@ extern "system" fn layout(this: This, out: *mut LayoutOut) -> HRESULT {
     out.mips = c.mips;
     out.planes = c.texture.planes.len() as u32;
     out.dimension = c.desc.dimension;
-    // The library calls a depth plane "depth" only beside stencil or
+    // the library calls a depth plane "depth" only beside stencil or
     // without mips.
     let depth =
         c.desc.flags & ALLOW_DEPTH_STENCIL != 0 && (c.texture.planes.len() > 1 || c.mips == 1);
@@ -330,7 +330,7 @@ extern "system" fn layout(this: This, out: *mut LayoutOut) -> HRESULT {
     S_OK
 }
 
-/// The plane, its mip and array slice for a subresource index, and the
+/// the plane, its mip and array slice for a subresource index, and the
 /// tiled bytes and the linear bytes the copy touches.
 struct CopyArgs<'a> {
     layout: &'a Layout,
@@ -462,9 +462,9 @@ const TILE: u64 = 64 << 10;
 
 /// `(total tiles, packed mips, tile shape in texels, in: room / out:
 /// count, first, subresource tilings)`, in 64 KiB tiles of plane 0, for 2D
-/// 64 KiB modes only (others fail, as on the console). The mip tail is the
+/// 64 KiB modes only (others fail, as on the console). the mip tail is the
 /// packed part, tile 0 of each slice; tilings list the standard mips of
-/// every slice in turn. With a tail the console's library lists two slices
+/// every slice in turn. with a tail the console's library lists two slices
 /// at most and zeroes all but the first; so do we (the title reads slice 0
 /// only).
 extern "system" fn tiling(
@@ -538,8 +538,8 @@ extern "system" fn tiling(
     S_OK
 }
 
-/// Slot 0x30 `(plane, mip, x, y, z or slice, sample, bit position)`: an
-/// element's byte offset from the texture's start. The title reads
+/// slot 0x30 `(plane, mip, x, y, z or slice, sample, bit position)`: an
+/// element's byte offset from the texture's start. the title reads
 /// texels of a 128x4 `4KB_S` texture on the CPU through it (title+0x5151c90);
 /// an error returned as an offset made it read wild memory. 0 if outside.
 extern "system" fn element_offset(
@@ -569,7 +569,7 @@ extern "system" fn element_offset(
     }
 }
 
-/// Slots the title does not call: size, alignment, offsets, coordinates,
+/// slots the title does not call: size, alignment, offsets, coordinates,
 /// view descriptor, tiled-resource query.
 extern "system" fn unused(this: This) -> HRESULT {
     tracing::warn!(desc = ?computer(this).desc, "texture computer: method not implemented");
@@ -614,8 +614,8 @@ mod tests {
 
     #[test]
     fn volume_copies_keep_both_slabs_and_tail_mips_distinct() {
-        // The GFX10 cloud fixture from #991, through the entry points used
-        // by the title. Write every mip before reading back any of them.
+        // the GFX10 cloud fixture from #991, through the entry points used
+        // by the title. write every mip before reading back any of them.
         let desc = ResourceDesc {
             dimension: TEXTURE_3D,
             alignment: 0,

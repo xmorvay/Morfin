@@ -1,26 +1,26 @@
-//! Instructions of the console's processor that the host's may lack, done in
+//! instructions of the console's processor that the host's may lack, done in
 //! software.
 //!
-//! The title was compiled for the console's processor (Zen 2) and uses some
+//! the title was compiled for the console's processor (Zen 2) and uses some
 //! of its instructions that other processors do not have: `clzero`, `rdpru`,
 //! `monitorx` and `mwaitx`, SSE4a's `extrq` and `insertq`, and `rdpid` and
-//! `clwb`, which older processors lack. On a host without one, the
+//! `clwb`, which older processors lack. on a host without one, the
 //! instruction raises an illegal-instruction exception; [`emulate`], called
 //! by the crate's vectored handler on the faulting thread, does its work on
-//! the thread's context and steps over it. Everything else is left to the
+//! the thread's context and steps over it. everything else is left to the
 //! caller (`ud2`, the title's own trap, among it).
 //!
-//! The handler runs very often: the title zeroes memory with a `clzero` loop
-//! all through a frame, one exception per 64-byte line. So that loop is
+//! the handler runs very often: the title zeroes memory with a `clzero` loop
+//! all through a frame, one exception per 64-byte line. so that loop is
 //! recognised and done whole in one exception, and Windows is asked as little
-//! as possible. Whether memory may be written is asked once per region and
+//! as possible. whether memory may be written is asked once per region and
 //! remembered per thread ([`Regions`]): a `VirtualQuery` walks the pages of
 //! the region it answers for and takes milliseconds in the title's large
-//! heaps. Whether the page after the faulting instruction's may be read, once
-//! per instruction address ([`Answers`]). Nothing on the path of every
+//! heaps. whether the page after the faulting instruction's may be read, once
+//! per instruction address ([`Answers`]). nothing on the path of every
 //! exception allocates or blocks.
 //!
-//! The decoding, the bit-field arithmetic and the loop's arithmetic touch no
+//! the decoding, the bit-field arithmetic and the loop's arithmetic touch no
 //! Windows interface; the rest is compiled for Windows only.
 
 use iced_x86::{Code, Decoder, DecoderError, DecoderOptions, OpKind, Register};
@@ -39,29 +39,29 @@ use windows_sys::Win32::System::Performance::QueryPerformanceCounter;
 #[cfg(windows)]
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetCurrentProcessorNumber};
 
-/// The host's page size: the faulting instruction's page is readable, the
+/// the host's page size: the faulting instruction's page is readable, the
 /// next one need not be.
 const PAGE: u64 = 0x1000;
-/// The line `clzero` zeroes.
+/// the line `clzero` zeroes.
 const LINE: u64 = 64;
-/// The bytes decoded at `Rip`: the zeroing loop's four instructions at their
+/// the bytes decoded at `Rip`: the zeroing loop's four instructions at their
 /// longest (15 bytes each).
 const WINDOW: usize = 64;
-/// The most bytes one exception zeroes in a loop; the loop resumes with the
+/// the most bytes one exception zeroes in a loop; the loop resumes with the
 /// next exception.
 const ZERO_BUDGET: u64 = 1 << 30;
-/// The answers a remembered region gives before it is forgotten, so that a
+/// the answers a remembered region gives before it is forgotten, so that a
 /// region freed or protected meanwhile does not stay writable for long.
 const REGION_USES: u32 = 4096;
-/// The lengths a `clwb` with a memory operand can have.
+/// the lengths a `clwb` with a memory operand can have.
 const CLWB_LEN: std::ops::RangeInclusive<u64> = 4..=15;
-/// The bytes left in the faulting instruction's page from which the caller
+/// the bytes left in the faulting instruction's page from which the caller
 /// tells a `clwb` (it reads no further than the page).
 const CALLER_READS: u64 = 15;
-/// The emulated count from which every power of two is reported.
+/// the emulated count from which every power of two is reported.
 const REPORT_FROM: u64 = 1 << 16;
 
-/// The arithmetic flags in RFLAGS.
+/// the arithmetic flags in RFLAGS.
 const CF: u32 = 1 << 0;
 const PF: u32 = 1 << 2;
 const AF: u32 = 1 << 4;
@@ -70,14 +70,14 @@ const SF: u32 = 1 << 7;
 const OF: u32 = 1 << 11;
 const ARITHMETIC: u32 = CF | PF | AF | ZF | SF | OF;
 
-/// The instructions handled, by what they do.
+/// the instructions handled, by what they do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Op {
     /// `clzero`; with an address-size prefix the address is EAX.
     Clzero {
         addr32: bool,
     },
-    /// The title's zeroing loop at `Rip`: `clzero` (64-bit address), `add rax,
+    /// the title's zeroing loop at `Rip`: `clzero` (64-bit address), `add rax,
     /// 40h`, `cmp rax, limit`, `jb` back to the `clzero`. `limit` is a general
     /// register's number.
     ZeroLoop {
@@ -106,25 +106,25 @@ enum Op {
         src: usize,
         field: Field,
     },
-    /// A short jump where an instruction faulted: another thread put it over
+    /// a short jump where an instruction faulted: another thread put it over
     /// a `clwb` ([`jump_over`]) after this one faulted on it, so the thread
-    /// resumes at the same address. Only the jump that function writes
+    /// resumes at the same address. only the jump that function writes
     /// counts: two bytes, to the end of an instruction a `clwb` can be.
     Replaced,
 }
 
-/// Where an `extrq` or `insertq` takes its field's length and index from.
+/// where an `extrq` or `insertq` takes its field's length and index from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Field {
-    /// The two immediates, length first.
+    /// the two immediates, length first.
     Immediate { len: u8, index: u8 },
-    /// The source register: its low quadword for `extrq`, its high one for
+    /// the source register: its low quadword for `extrq`, its high one for
     /// `insertq` (see [`field_of`]).
     Register(usize),
 }
 
 impl Op {
-    /// The name in the log, and the bit that says it was logged once.
+    /// the name in the log, and the bit that says it was logged once.
     fn kind(self) -> (&'static str, u32) {
         match self {
             Op::Clzero { .. } => ("clzero", 1 << 0),
@@ -141,19 +141,19 @@ impl Op {
     }
 }
 
-/// What the bytes at an address are.
+/// what the bytes at an address are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Decoded {
     /// None: nothing of this module's.
     op: Option<Op>,
-    /// The address after the instruction, or after the loop's `jb`.
+    /// the address after the instruction, or after the loop's `jb`.
     next: u64,
-    /// The bytes ended before the answer was certain: the instruction at
+    /// the bytes ended before the answer was certain: the instruction at
     /// the address, or the loop that may follow a `clzero`, runs past them.
     short: bool,
 }
 
-/// What the bytes at `ip` are, decoded in 64-bit mode.
+/// what the bytes at `ip` are, decoded in 64-bit mode.
 fn classify(bytes: &[u8], ip: u64) -> Decoded {
     let mut decoder = Decoder::with_ip(64, bytes, ip, DecoderOptions::NONE);
     let ins = decoder.decode();
@@ -232,24 +232,24 @@ fn classify(bytes: &[u8], ip: u64) -> Decoded {
     Decoded { op, next, short }
 }
 
-/// What follows a `clzero`.
+/// what follows a `clzero`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Tail {
-    /// The zeroing loop, with its limit register's number and the address
+    /// the zeroing loop, with its limit register's number and the address
     /// after its `jb`.
     Loop {
         limit: usize,
         end: u64,
     },
     Not,
-    /// The bytes end before the loop could be told from other code.
+    /// the bytes end before the loop could be told from other code.
     Short,
 }
 
-/// Whether the instructions after the `clzero` at `at` (the decoder is past
+/// whether the instructions after the `clzero` at `at` (the decoder is past
 /// it) are the rest of the zeroing loop.
 fn zero_loop(decoder: &mut Decoder<'_>, at: u64) -> Tail {
-    // Each step decodes one instruction and checks it; the bytes running out
+    // each step decodes one instruction and checks it; the bytes running out
     // at any step leave the answer open.
     let mut next = || {
         let ins = decoder.decode();
@@ -293,17 +293,17 @@ fn zero_loop(decoder: &mut Decoder<'_>, at: u64) -> Tail {
     }
 }
 
-/// A 64-bit general register's number in the encoding (RAX 0 to R15 15).
+/// a 64-bit general register's number in the encoding (RAX 0 to R15 15).
 fn gpr_number(reg: Register) -> Option<usize> {
     reg.is_gpr64().then(|| reg.number())
 }
 
-/// An XMM register's number, for the 16 a context holds.
+/// an XMM register's number, for the 16 a context holds.
 fn xmm_number(reg: Register) -> Option<usize> {
     (reg.is_xmm() && reg.number() < 16).then(|| reg.number())
 }
 
-/// The mask of a field of this length (six bits; 0 means 64).
+/// the mask of a field of this length (six bits; 0 means 64).
 fn field_mask(len: u8) -> u64 {
     match len & 63 {
         0 => u64::MAX,
@@ -312,27 +312,27 @@ fn field_mask(len: u8) -> u64 {
 }
 
 /// `extrq`: the field of `value` at `index`, moved down to bit 0 and
-/// zero-extended. A field that runs past bit 63 gives the bits up to 63.
+/// zero-extended. a field that runs past bit 63 gives the bits up to 63.
 fn extrq(value: u64, len: u8, index: u8) -> u64 {
     (value >> (index & 63)) & field_mask(len)
 }
 
 /// `insertq`: `dst` with its field at `index` replaced by the low bits of
-/// `src`. The bits of a field that would run past bit 63 are dropped.
+/// `src`. the bits of a field that would run past bit 63 are dropped.
 fn insertq(dst: u64, src: u64, len: u8, index: u8) -> u64 {
     let mask = field_mask(len);
     let at = index & 63;
     (dst & !(mask << at)) | ((src & mask) << at)
 }
 
-/// A field's length and index as a register holds them: bits 5:0 and 13:8
+/// a field's length and index as a register holds them: bits 5:0 and 13:8
 /// of the quadword (`extrq`'s source's low one, `insertq`'s source's high
 /// one).
 fn field_of(control: u64) -> (u8, u8) {
     ((control & 63) as u8, ((control >> 8) & 63) as u8)
 }
 
-/// The arithmetic flags of `cmp a, b` (of `a - b`).
+/// the arithmetic flags of `cmp a, b` (of `a - b`).
 fn cmp_flags(a: u64, b: u64) -> u32 {
     let r = a.wrapping_sub(b);
     let mut flags = 0;
@@ -357,27 +357,27 @@ fn cmp_flags(a: u64, b: u64) -> u32 {
     flags
 }
 
-/// A stretch of the zeroing loop's iterations.
+/// a stretch of the zeroing loop's iterations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Run {
-    /// Iterations run, 1 or more.
+    /// iterations run, 1 or more.
     iterations: u64,
     /// RAX after them.
     rax: u64,
-    /// The arithmetic flags of the last one's `cmp`.
+    /// the arithmetic flags of the last one's `cmp`.
     flags: u32,
-    /// That `cmp` found RAX below the limit: the loop goes on.
+    /// that `cmp` found RAX below the limit: the loop goes on.
     more: bool,
 }
 
-/// The loop's next iterations from `rax`, `max` (1 or more) at most, as the
+/// the loop's next iterations from `rax`, `max` (1 or more) at most, as the
 /// processor runs them: iteration k zeroes the line of `rax + 64k`, then
-/// compares `rax + 64(k + 1)` with `limit`, going on while it is below. The
+/// compares `rax + 64(k + 1)` with `limit`, going on while it is below. the
 /// lines zeroed are the `iterations` lines from `rax`'s.
 fn zero_loop_run(rax: u64, limit: u64, max: u64) -> Run {
     let start = u128::from(rax);
     let line = u128::from(LINE);
-    // The iteration whose `cmp` first finds RAX not below, counted without
+    // the iteration whose `cmp` first finds RAX not below, counted without
     // wrapping. RAX cannot wrap before it (a wrap passes every limit), only
     // at it: then the wrapped value is compared, as the processor does, and
     // the loop may go on from there.
@@ -394,12 +394,12 @@ fn zero_loop_run(rax: u64, limit: u64, max: u64) -> Run {
     }
 }
 
-/// Writable regions Windows named, remembered by a thread.
+/// writable regions Windows named, remembered by a thread.
 #[derive(Debug, Clone, Copy)]
 struct Regions {
-    /// Start, end, answers left (0: the slot is empty).
+    /// start, end, answers left (0: the slot is empty).
     slots: [(u64, u64, u32); 4],
-    /// The slot the next region takes.
+    /// the slot the next region takes.
     next: usize,
 }
 
@@ -409,7 +409,7 @@ impl Regions {
         next: 0,
     };
 
-    /// The end of a remembered region that holds `at`; each answer is one of
+    /// the end of a remembered region that holds `at`; each answer is one of
     /// the region's [`REGION_USES`].
     fn find(&mut self, at: u64) -> Option<u64> {
         let slot = self
@@ -433,10 +433,10 @@ impl Regions {
     }
 }
 
-/// How many reads of an `Answers` slot before re-checking Windows (larpcity #4362).
+/// how many reads of an `Answers` slot before re-checking Windows (larpcity #4362).
 const ANSWER_USES: u32 = 4096;
 
-/// Answers Windows gave a thread about the page after an instruction's: the
+/// answers Windows gave a thread about the page after an instruction's: the
 /// instruction's address, whether that page is readable, and remaining uses.
 #[derive(Debug, Clone, Copy)]
 struct Answers {
@@ -478,24 +478,24 @@ thread_local! {
     static ANSWERS: std::cell::Cell<Answers> = const { std::cell::Cell::new(Answers::EMPTY) };
 }
 
-/// Exceptions handled (diagnostics).
+/// exceptions handled (diagnostics).
 #[cfg(windows)]
 static EMULATED: AtomicU64 = AtomicU64::new(0);
-/// Questions to Windows about memory (diagnostics).
+/// questions to Windows about memory (diagnostics).
 #[cfg(windows)]
 static QUERIES: AtomicU64 = AtomicU64::new(0);
-/// Bytes the zeroing loops zeroed (diagnostics).
+/// bytes the zeroing loops zeroed (diagnostics).
 #[cfg(windows)]
 static ZEROED: AtomicU64 = AtomicU64::new(0);
-/// The kinds of [`Op`] logged once, by [`Op::kind`]'s bits.
+/// the kinds of [`Op`] logged once, by [`Op::kind`]'s bits.
 #[cfg(windows)]
 static LOGGED: AtomicU32 = AtomicU32::new(0);
-/// A thread is replacing a `clwb` (see [`jump_over`]).
+/// a thread is replacing a `clwb` (see [`jump_over`]).
 #[cfg(windows)]
 static REPLACING: AtomicBool = AtomicBool::new(false);
 
-/// Does the work of the instruction at `ctx.Rip` if it is one the console's
-/// processor has and this one may lack. Returns -1
+/// does the work of the instruction at `ctx.Rip` if it is one the console's
+/// processor has and this one may lack. returns -1
 /// (`EXCEPTION_CONTINUE_EXECUTION`) when it did, `ctx` then holding the
 /// state the instruction would have left; 0 when it did not, `ctx`
 /// unchanged.
@@ -544,11 +544,11 @@ pub(crate) unsafe fn emulate(ctx: &mut CONTEXT) -> i32 {
     -1
 }
 
-/// Does `op`'s work on `ctx`, `next` the address after it. False when it
+/// does `op`'s work on `ctx`, `next` the address after it. false when it
 /// cannot be done (memory that may not be written), `ctx` then unchanged.
 ///
 /// # Safety
-/// As [`emulate`].
+/// as [`emulate`].
 #[cfg(windows)]
 unsafe fn apply(ctx: &mut CONTEXT, op: Op, next: u64) -> bool {
     match op {
@@ -598,7 +598,7 @@ unsafe fn apply(ctx: &mut CONTEXT, op: Op, next: u64) -> bool {
             let len = next.saturating_sub(ctx.Rip) as usize;
             // SAFETY: the instruction's bytes, which the processor fetched.
             let replaced = unsafe { jump_over(ctx.Rip, len) };
-            // One that stays faults at every execution, and the title
+            // one that stays faults at every execution, and the title
             // writes whole buffers back with a loop of them: the caller
             // does such a loop in one exception, so it is left to the
             // caller wherever the caller knows it: in its plain encoding,
@@ -647,14 +647,14 @@ unsafe fn apply(ctx: &mut CONTEXT, op: Op, next: u64) -> bool {
     true
 }
 
-/// The zeroing loop at `ctx.Rip`, `end` the address after its `jb`: runs
+/// the zeroing loop at `ctx.Rip`, `end` the address after its `jb`: runs
 /// it to its end, region by region, or until a line that may not be written
 /// or [`ZERO_BUDGET`]; then `Rip` stays at the `clzero` and the loop goes on
 /// from there (with a fault of the processor's own at a line it may not
-/// write). False when not even the first line may be written.
+/// write). false when not even the first line may be written.
 ///
 /// # Safety
-/// As [`emulate`].
+/// as [`emulate`].
 #[cfg(windows)]
 unsafe fn zero(ctx: &mut CONTEXT, limit: u64, end: u64) -> bool {
     let mut rax = ctx.Rax;
@@ -690,7 +690,7 @@ unsafe fn zero(ctx: &mut CONTEXT, limit: u64, end: u64) -> bool {
     true
 }
 
-/// The general register of this number in `ctx`.
+/// the general register of this number in `ctx`.
 #[cfg(windows)]
 fn gpr(ctx: &mut CONTEXT, number: usize) -> Option<&mut u64> {
     Some(match number {
@@ -714,7 +714,7 @@ fn gpr(ctx: &mut CONTEXT, number: usize) -> Option<&mut u64> {
     })
 }
 
-/// What Windows says of the region that holds `at`.
+/// what Windows says of the region that holds `at`.
 #[cfg(windows)]
 fn query(at: u64) -> Option<MEMORY_BASIC_INFORMATION> {
     QUERIES.fetch_add(1, Relaxed);
@@ -725,9 +725,9 @@ fn query(at: u64) -> Option<MEMORY_BASIC_INFORMATION> {
     (unsafe { VirtualQuery(at as *const _, &mut info, size) } != 0).then_some(info)
 }
 
-/// The end of the writable region that holds `at`, or None if `at` may not
-/// be written. Writable includes committed copy-on-write views. Ignore
-/// caching modifiers but never a guard page. Asks Windows only when the
+/// the end of the writable region that holds `at`, or None if `at` may not
+/// be written. writable includes committed copy-on-write views. ignore
+/// caching modifiers but never a guard page. asks Windows only when the
 /// thread remembers no such region.
 #[cfg(windows)]
 fn writable_end(at: u64) -> Option<u64> {
@@ -757,7 +757,7 @@ fn writable_end(at: u64) -> Option<u64> {
     Some(end)
 }
 
-/// Whether the page after the one holding `rip` is readable, asked once per
+/// whether the page after the one holding `rip` is readable, asked once per
 /// address and thread.
 #[cfg(windows)]
 fn next_page_readable(rip: u64) -> bool {
@@ -792,14 +792,14 @@ fn next_page_readable(rip: u64) -> bool {
     readable
 }
 
-/// Puts a short jump to the next instruction over the first two bytes of
+/// puts a short jump to the next instruction over the first two bytes of
 /// the `len`-byte instruction at `at`, so that a `clwb` there does not fault
-/// again. Another thread may be running the same code, so the two bytes
+/// again. another thread may be running the same code, so the two bytes
 /// change in one atomic store, which it sees whole or not at all (one that
 /// faulted before it finds the jump and resumes: [`Op::Replaced`]); that
 /// needs them inside one aligned 8-byte word, as they are at seven addresses
-/// of eight. One thread replaces at a time, so that each gives the page back
-/// the protection it found. False where any of this cannot be had: the
+/// of eight. one thread replaces at a time, so that each gives the page back
+/// the protection it found. false where any of this cannot be had: the
 /// instruction is as it was.
 ///
 /// # Safety
@@ -852,7 +852,7 @@ const THUNK_UNALIGNED_FALLBACKS_OFFSET: usize = 64;
 #[cfg(windows)]
 static THUNK_STATS_PAGES: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new());
 
-/// Returns `(aligned_hits, unaligned_fallbacks)` recorded across all patched
+/// returns `(aligned_hits, unaligned_fallbacks)` recorded across all patched
 /// `clzero` zeroing thunks when diagnostic counters are enabled, or `(0, 0)`.
 #[cfg(windows)]
 pub fn clzero_thunk_stats() -> (u64, u64) {
@@ -873,7 +873,7 @@ pub fn clzero_thunk_stats() -> (u64, u64) {
     (aligned, unaligned)
 }
 
-/// Whether the host processor natively implements AMD's `CLZERO` instruction
+/// whether the host processor natively implements AMD's `CLZERO` instruction
 /// (CPUID leaf `0x8000_0008`, EBX bit 0).
 #[cfg(windows)]
 fn host_has_clzero() -> bool {
@@ -892,7 +892,7 @@ fn host_has_clzero() -> bool {
     }
 }
 
-/// Whether load-time `clzero` loop patching is enabled (`MORFIN_PATCH_CLZERO`,
+/// whether load-time `clzero` loop patching is enabled (`MORFIN_PATCH_CLZERO`,
 /// on by default when the host CPU lacks `CLZERO`).
 #[cfg(windows)]
 fn clzero_patch_enabled() -> bool {
@@ -989,7 +989,7 @@ fn emit_lock_inc_rip(code: &mut Vec<u8>, thunk_offset: usize, counter_off: usize
     code.extend_from_slice(&disp.to_le_bytes());
 }
 
-/// Builds a leaf native x86-64 zeroing thunk for `Op::ZeroLoop { limit }`
+/// builds a leaf native x86-64 zeroing thunk for `Op::ZeroLoop { limit }`
 /// (`larpcity/larp#4648`).
 #[cfg(windows)]
 fn build_zero_loop_thunk(
@@ -1120,7 +1120,7 @@ fn patch_zero_loop_sites(
     Ok(sites.len())
 }
 
-/// On hosts without native `CLZERO`, rewrites every `clzero` zeroing loop in
+/// on hosts without native `CLZERO`, rewrites every `clzero` zeroing loop in
 /// executable sections of the freshly mapped image into a `call` to a native
 /// register-preserving zeroing thunk, eliminating `#UD` VEH traps.
 ///
@@ -1206,7 +1206,7 @@ mod clzero_patch_tests {
         };
 
         // SAFETY: one anonymous page, with a shared view and a private copy.
-        // Initialize the backing before the first access to the private view.
+        // initialize the backing before the first access to the private view.
         let (shared, copy) = unsafe {
             let handle = CreateFileMappingW(
                 INVALID_HANDLE_VALUE, std::ptr::null(), PAGE_READWRITE, 0, 4096, std::ptr::null(),
@@ -1224,7 +1224,7 @@ mod clzero_patch_tests {
         struct CodeBytes([u8; 64]);
         let mut code = CodeBytes([0xcc; 64]);
         code.0[..3].copy_from_slice(&[0x0f, 0x01, 0xfc]);
-        // SAFETY: the context is plain data. Both views and the entire
+        // SAFETY: the context is plain data. both views and the entire
         // instruction window remain live until after the emulated write.
         let (result, private, original) = unsafe {
             let mut ctx: CONTEXT = std::mem::zeroed();

@@ -1,13 +1,13 @@
-//! One tracing setup for every binary.
+//! one tracing setup for every binary.
 //!
-//! Filter with `MORFIN_LOG` (falls back to `RUST_LOG`), e.g.
-//! `MORFIN_LOG=morfin_host_loader=trace,info`. A plain release build logs info
+//! filter with `MORFIN_LOG` (falls back to `RUST_LOG`), e.g.
+//! `MORFIN_LOG=morfin_host_loader=trace,info`. a plain release build logs info
 //! and above whatever the filter asks for; a build with the `diagnostics`
 //! feature can log every level and by default logs the layer's own debug
-//! lines too. Set `MORFIN_LOG_FILE` to an absolute path to mirror the same
+//! lines too. set `MORFIN_LOG_FILE` to an absolute path to mirror the same
 //! events to a plain-text file, replacing the previous run's log.
 //!
-//! Set `MORFIN_SYNC_LOG=1` to write each event synchronously for debugging.
+//! set `MORFIN_SYNC_LOG=1` to write each event synchronously for debugging.
 //!
 //! # Levels
 //!
@@ -15,12 +15,12 @@
 //!   cover (the device is removed, a call with no fallback fails).
 //! - `warn`: something went wrong or is not supported and the layer fell
 //!   back in a way that may show (a feature refused, a file missing, a view
-//!   left null). Once per kind, with a count if it repeats; never for an
+//!   left null). once per kind, with a count if it repeats; never for an
 //!   expected event.
 //! - `info`, what a release build shows: what is running (build, console,
 //!   title, device, the settings and switches in effect, the upscaler),
 //!   milestones (the world is running, the title exited), and the periodic
-//!   frame line with the presents' timing. A few dozen lines at the start,
+//!   frame line with the presents' timing. a few dozen lines at the start,
 //!   then a few lines each report.
 //! - `debug`, what a diagnostics build shows: the periodic reports of
 //!   counters, once-per-kind notes, the debugging switches' states, and
@@ -30,17 +30,17 @@
 //!
 //! # Form
 //!
-//! - A message starts with its subject and a colon (`copy queue: ...`,
+//! - a message starts with its subject and a colon (`copy queue: ...`,
 //!   `pipelines: ...`): the thing it is about, in plain words, not the
 //!   module, which the target already names.
-//! - Then what happened, in plain words. A report says what it counts and
+//! - then what happened, in plain words. a report says what it counts and
 //!   over what (`per frame`, `since the last line`).
-//! - Every number has a label and a unit (`sent 12.3 MB/frame`,
+//! - every number has a label and a unit (`sent 12.3 MB/frame`,
 //!   `waited 0.4 ms`); identifiers are fields (`hash=...`).
-//! - No history and no commentary: no "as before", run names, or why the
-//!   code is as it is. That is for comments.
-//! - A count that shows a wrong premise when it is not 0 says `expected 0`.
-//! - A long report continues on lines indented two spaces; no line much
+//! - no history and no commentary: no "as before", run names, or why the
+//!   code is as it is. that is for comments.
+//! - a count that shows a wrong premise when it is not 0 says `expected 0`.
+//! - a long report continues on lines indented two spaces; no line much
 //!   past 200 characters.
 
 use std::fs::File;
@@ -59,14 +59,14 @@ use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
-/// The most verbose level this build can log.
+/// the most verbose level this build can log.
 const CAP: LevelFilter = if cfg!(feature = "diagnostics") {
     LevelFilter::TRACE
 } else {
     LevelFilter::INFO
 };
 
-/// The filter without `MORFIN_LOG`: info, and in a diagnostics build the
+/// the filter without `MORFIN_LOG`: info, and in a diagnostics build the
 /// debug lines of the layer's own crates (every target starting `morfin`).
 const DEFAULT: &str = if cfg!(feature = "diagnostics") {
     "info,morfin=debug"
@@ -103,8 +103,8 @@ const ERROR_TIMEOUT: Duration = Duration::from_millis(250);
 
 static ACTIVE_TX: OnceLock<Arc<Queue>> = OnceLock::new();
 
-/// Drain events submitted before this call. A stalled pipe must not trap a
-/// panic hook or prevent process exit. Never call this in an SEH handler.
+/// drain events submitted before this call. a stalled pipe must not trap a
+/// panic hook or prevent process exit. never call this in an SEH handler.
 pub fn flush() {
     if let Some(queue) = ACTIVE_TX.get()
         && queue.submitted.load(Ordering::Relaxed) & DIRECT_MODE == 0
@@ -113,7 +113,7 @@ pub fn flush() {
     }
 }
 
-/// Stop queueing and give the worker one flush deadline to finish. This may
+/// stop queueing and give the worker one flush deadline to finish. this may
 /// also run on the exit watchdog after a thread holding a lock was killed.
 pub fn shutdown() {
     if let Some(queue) = ACTIVE_TX.get() {
@@ -121,7 +121,7 @@ pub fn shutdown() {
     }
 }
 
-/// Best effort for native crash handlers. Never allocate, lock, or send on
+/// best effort for native crash handlers. never allocate, lock, or send on
 /// the channel: the faulting thread could have interrupted any of those.
 pub fn wait_drained_lockfree(max_ms: u64) {
     if let Some(queue) = ACTIVE_TX.get() {
@@ -129,7 +129,7 @@ pub fn wait_drained_lockfree(max_ms: u64) {
     }
 }
 
-/// The global queue lives until process exit. Let its reader finish any
+/// the global queue lives until process exit. let its reader finish any
 /// in-flight write, even if the pipe was still blocked at shutdown.
 #[cfg(windows)]
 pub fn worker_thread_id() -> Option<u32> {
@@ -145,23 +145,23 @@ pub fn worker_thread_id() -> Option<u32> {
 
 enum LogMsg {
     Line(Vec<u8>),
-    // The caller can reclaim an error still waiting in the queue on timeout.
+    // the caller can reclaim an error still waiting in the queue on timeout.
     Error(Arc<Mutex<Option<Vec<u8>>>>),
     Flush(SyncSender<()>),
 }
 
-// Close admission in the same atomic operation that snapshots the count.
-// No producer can slip a new event in between those two steps.
+// close admission in the same atomic operation that snapshots the count.
+// no producer can slip a new event in between those two steps.
 const DIRECT_MODE: u64 = 1 << 63;
 
 thread_local! {
-    // Only the exiting thread may resume stderr after a successful drain.
-    // Other producers could be terminated while holding the stdio lock.
+    // only the exiting thread may resume stderr after a successful drain.
+    // other producers could be terminated while holding the stdio lock.
     static DIRECT_STDERR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 struct Queue {
-    // Fields drop in order: close the channel before joining its reader.
+    // fields drop in order: close the channel before joining its reader.
     tx: SyncSender<LogMsg>,
     dropped: Arc<AtomicU64>,
     submitted: AtomicU64,
@@ -201,7 +201,7 @@ impl Queue {
     }
 
     fn reserve(&self) -> bool {
-        // Count before publishing to the channel, even if the producer is
+        // count before publishing to the channel, even if the producer is
         // preempted just as the worker starts writing to a blocked pipe.
         self.submitted
             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
@@ -225,7 +225,7 @@ impl Queue {
                 return false;
             }
             thread::yield_now();
-            // A drop or fallback can cancel a reservation during the wait. Never
+            // a drop or fallback can cancel a reservation during the wait. never
             // extend the deadline or chase new producers during a crash.
             target = target.min(self.submitted.load(Ordering::Relaxed) & !DIRECT_MODE);
         }
@@ -233,7 +233,7 @@ impl Queue {
     }
 
     fn shutdown(&self, timeout: Duration) {
-        // Bypass the queue immediately. A repeated call (e.g. the watchdog)
+        // bypass the queue immediately. a repeated call (e.g. the watchdog)
         // must not wait again or touch stderr while the reader is stalled.
         if self.submitted.fetch_or(DIRECT_MODE, Ordering::Relaxed) & DIRECT_MODE == 0 {
             DIRECT_STDERR.set(self.wait_drained(timeout));
@@ -241,7 +241,7 @@ impl Queue {
     }
 
     fn flush(&self, timeout: Duration) -> bool {
-        // Include waiting for a queue slot in the same deadline as the ack.
+        // include waiting for a queue slot in the same deadline as the ack.
         let deadline = Instant::now() + timeout;
         let (ack, done) = mpsc::sync_channel(1);
         let mut msg = LogMsg::Flush(ack);
@@ -264,7 +264,7 @@ impl Queue {
 
 struct AsyncMakeWriter {
     queue: Option<Arc<Queue>>,
-    // Share the open file's cursor with direct writes, even after a disconnect.
+    // share the open file's cursor with direct writes, even after a disconnect.
     file: Option<Arc<File>>,
 }
 
@@ -325,7 +325,7 @@ impl AsyncMakeWriter {
         if !queued || !queue.flush(ERROR_TIMEOUT) {
             let buf = pending.lock().unwrap().take();
             if let Some(buf) = buf {
-                // The worker skips reclaimed errors. Keep the reservation
+                // the worker skips reclaimed errors. keep the reservation
                 // until the fallback write finishes, even on a full queue.
                 self.write_file(&buf);
                 queue.submitted.fetch_sub(1, Ordering::Relaxed);
@@ -375,8 +375,8 @@ impl Drop for LineWriter<'_> {
     }
 }
 
-// Strip only complete SGR sequences. Byte offsets at ASCII escape codes
-// cannot split a UTF-8 character. Reuse the same scratch for each line.
+// strip only complete SGR sequences. byte offsets at ASCII escape codes
+// cannot split a UTF-8 character. reuse the same scratch for each line.
 fn plain_text<'a>(mut line: &'a [u8], scratch: &'a mut Vec<u8>) -> &'a [u8] {
     if !line.contains(&0x1b) {
         return line;
@@ -427,7 +427,7 @@ fn drain(
                         continue;
                     };
                     events += 1;
-                    // Persist the error before a potentially blocked stderr write.
+                    // persist the error before a potentially blocked stderr write.
                     if let Some(file) = &mut file {
                         let _ = file.write_all(plain_text(&buf, &mut scratch));
                         let _ = file.flush();
@@ -472,8 +472,8 @@ fn subscriber(filter: EnvFilter, path: Option<&Path>) -> impl tracing::Subscribe
     with_writer(filter, AsyncMakeWriter::new(path))
 }
 
-// Replace only the formatter's severity field. Keep event metadata, filtering,
-// targets and structured fields intact. The async file sink strips ANSI codes.
+// replace only the formatter's severity field. keep event metadata, filtering,
+// targets and structured fields intact. the async file sink strips ANSI codes.
 struct MorfinEvent;
 impl<S,N> tracing_subscriber::fmt::FormatEvent<S,N> for MorfinEvent
 where S: tracing::Subscriber + for<'a> tracing_subscriber::registry::LookupSpan<'a>,
@@ -600,7 +600,7 @@ mod tests {
         let queue = writer.queue.clone().unwrap();
         let (done, elapsed) = mpsc::channel();
         let producer = thread::spawn(move || {
-            // Time just the producer, independent of the formatter and thread startup.
+            // time just the producer, independent of the formatter and thread startup.
             let start = Instant::now();
             for _ in 0..QUEUE_CAP + 50 {
                 writer.make_writer().write_all(b"info\n").unwrap();
@@ -631,7 +631,7 @@ mod tests {
         let queue = writer.queue.clone().unwrap();
         let sub = with_writer(EnvFilter::new("info"), writer);
         let (done, ready) = mpsc::channel();
-        // A fallback that takes the real stderr lock cannot signal completion.
+        // a fallback that takes the real stderr lock cannot signal completion.
         let stderr = io::stderr().lock();
         let producer = thread::spawn(move || {
             tracing::subscriber::with_default(sub, || {
@@ -756,7 +756,7 @@ mod tests {
 
     #[test]
     fn flush_drains_active_subscriber_before_exit() {
-        // Isolate the process-wide subscriber and its environment from parallel tests.
+        // isolate the process-wide subscriber and its environment from parallel tests.
         const CHILD: &str = "MORFIN_TEST_LOG_FLUSH";
         if let Some(path) = std::env::var_os(CHILD) {
             flush();

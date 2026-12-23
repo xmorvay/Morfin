@@ -1,4 +1,4 @@
-//! The title's `Sleep`, passed to the host with the call's place in the
+//! the title's `Sleep`, passed to the host with the call's place in the
 //! title noted for the frame's waits (`morfin_host_gpu::framewaits`): its
 //! polls sleep where its render thread ends a frame and where one of its
 //! pools has run out, and only the place tells those apart.
@@ -14,7 +14,7 @@ extern "system" fn Sleep(_ms: u32) {
     core::arch::naked_asm!("mov rdx, [rsp]", "jmp {from}", from = sym sleep_from::<false>)
 }
 
-// Choose the entry point when registering imports. Regular Sleep calls
+// choose the entry point when registering imports. regular Sleep calls
 // have no audio bookkeeping, TLS lookups or extra timing checks.
 #[unsafe(naked)]
 extern "system" fn timed_Sleep(_ms: u32) {
@@ -23,7 +23,7 @@ extern "system" fn timed_Sleep(_ms: u32) {
 
 /// `Sleep(ms)` called from `caller`.
 extern "system" fn sleep_from<const TIMED: bool>(ms: u32, caller: usize) {
-    // An offset past the image's end is a caller above the title, and
+    // an offset past the image's end is a caller above the title, and
     // reads as one.
     let place = runtime::main_image()
         .and_then(|base| caller.checked_sub(base))

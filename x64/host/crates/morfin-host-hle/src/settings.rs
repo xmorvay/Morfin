@@ -1,28 +1,28 @@
-//! The layer's settings for the title (`morfin_host_game::settings`): the
+//! the layer's settings for the title (`morfin_host_game::settings`): the
 //! settings file beside the saves, the values it gives put into the
 //! title's settings blocks at the title's own points, and the menu over
 //! the game that changes them (F10, [`input`]).
 //!
-//! How a value reaches the title: at the entry of every
+//! how a value reaches the title: at the entry of every
 //! `frame_settings_mgr_apply` ([`applying`]), the block the title is about
 //! to make current gets every value of ours, so the boot apply has them
-//! before anything reads them. What this run puts in is fixed at the start
-//! for an option that takes effect at the next start. An option that takes
+//! before anything reads them. what this run puts in is fixed at the start
+//! for an option that takes effect at the next start. an option that takes
 //! effect while the title runs is changed the way the title's menu pages
 //! change a setting: at the entry of the condition of the settings
 //! manager's update ([`asking`]), which the title asks every frame, a copy
-//! of the current block with the new value goes to the manager's set. The set keeps it as
+//! of the current block with the new value goes to the manager's set. the set keeps it as
 //! pending, which the update then commits through the apply, or, for a
 //! field of the title's restart list, as restart-pending with a frame
 //! reset asked for, which the render thread commits at its next frame
 //! boundary before it makes the renderer's resources again
 //! (`morfin_host_game::settings::When::Reset`).
 //!
-//! The same way, once the world draws, the HDR black level is given one
+//! the same way, once the world draws, the HDR black level is given one
 //! step off for a frame and then back, so the title's HDR picture takes its
 //! HDR settings at a start where it would not (`hdr_step`).
 //!
-//! An option the title takes only at its start (the output size) is given
+//! an option the title takes only at its start (the output size) is given
 //! at the launch by its environment variable and is in neither the file nor
 //! the menu (`morfin_host_game::settings::Setting::at_launch`).
 
@@ -45,25 +45,25 @@ pub use menu::{
     input_with_keys,
 };
 
-/// An option's value: one of its choices, or `None`, the title's own (the
+/// an option's value: one of its choices, or `None`, the title's own (the
 /// layer's, for one of the layer's options).
 type Pick = Option<usize>;
 
 struct Opt {
     def: &'static Setting,
-    /// The file's value.
+    /// the file's value.
     wanted: Pick,
-    /// What this run puts into the title: the file's value at the start for
+    /// what this run puts into the title: the file's value at the start for
     /// an option that takes effect at the next start, the last one given to
     /// the title for one that takes effect at once.
     running: Pick,
-    /// A change of an option that takes effect at once, waiting for the
+    /// a change of an option that takes effect at once, waiting for the
     /// manager's next update.
     queued: Option<Pick>,
-    /// The title's own value as its blocks carry it where ours is not in
+    /// the title's own value as its blocks carry it where ours is not in
     /// them (read at its first apply for every option).
     title: Option<f64>,
-    /// The environment's value, when a variable fixes the option: its text
+    /// the environment's value, when a variable fixes the option: its text
     /// and the number.
     env: Option<(String, f64)>,
 }
@@ -81,7 +81,7 @@ fn layer_default(def: &Setting) -> Option<&'static str> {
 }
 
 impl Opt {
-    /// The number this run writes, if any.
+    /// the number this run writes, if any.
     fn written(&self) -> Option<f64> {
         self.env
             .as_ref()
@@ -89,7 +89,7 @@ impl Opt {
             .or_else(|| self.running.map(|i| self.def.choices[i].value))
     }
 
-    /// When a change takes effect in this run. One of the layer's own
+    /// when a change takes effect in this run. one of the layer's own
     /// options does not go through the title's settings manager.
     fn when(&self, live: bool) -> When {
         match self.def.when {
@@ -104,7 +104,7 @@ impl Opt {
         }
     }
 
-    /// Intel's swap chain generates, so XeSS comes and goes with a start.
+    /// intel's swap chain generates, so XeSS comes and goes with a start.
     fn waits_for_xess(&self) -> bool {
         use morfin_host_gpu::dlssfg::{xess_asked, xess_presents};
         match self.def.target {
@@ -136,7 +136,7 @@ impl Opt {
         }
     }
 
-    /// A number as its choice's text if one has it.
+    /// a number as its choice's text if one has it.
     fn number(&self, v: f64) -> String {
         if let Some(c) = self.def.choices.iter().find(|c| (c.value - v).abs() < 1e-4) {
             return c.text.to_owned();
@@ -155,34 +155,34 @@ struct State {
     file: file::File,
     opts: Vec<Opt>,
     menu: menu::Menu,
-    /// The title's settings manager as the hooks found it, and whether its
+    /// the title's settings manager as the hooks found it, and whether its
     /// update is hooked (changes at once).
     manager: Option<&'static SettingsManager>,
     live: bool,
-    /// The title's first apply was seen.
+    /// the title's first apply was seen.
     applied: bool,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
-/// A change waits for the manager's update: the one thing the update's
+/// a change waits for the manager's update: the one thing the update's
 /// hook reads while none does.
 static QUEUED: AtomicBool = AtomicBool::new(false);
 
-// Whole degrees, with zero reserved for the game's own camera. The camera
+// whole degrees, with zero reserved for the game's own camera. the camera
 // reads this on its hot path, including during an uncommitted F10 preview.
 static FIRST_PERSON_FOV: AtomicU8 = AtomicU8::new(0);
 
-/// Horizontal first-person FOV at 16:9, or None to leave the game in control.
+/// horizontal first-person FOV at 16:9, or None to leave the game in control.
 pub fn first_person_fov() -> Option<f32> {
     let degrees = FIRST_PERSON_FOV.load(Ordering::Relaxed);
     (degrees != 0).then_some(f32::from(degrees))
 }
 
-// The menu writes only the choice. The weather thread owns all game memory changes.
+// the menu writes only the choice. the weather thread owns all game memory changes.
 static RAIN_FIX: AtomicU8 = AtomicU8::new(0);
 static RAIN_HOOK: AtomicBool = AtomicBool::new(false);
 
-/// None follows the launcher, so its environment value never locks F10.
+/// none follows the launcher, so its environment value never locks F10.
 pub fn rain_fix() -> Option<bool> {
     match RAIN_FIX.load(Ordering::Relaxed) {
         1 => Some(false),
@@ -191,7 +191,7 @@ pub fn rain_fix() -> Option<bool> {
     }
 }
 
-/// Called once during startup, after the weather update hook is ready.
+/// called once during startup, after the weather update hook is ready.
 pub fn set_rain_hook_available() {
     RAIN_HOOK.store(true, Ordering::Relaxed);
 }
@@ -200,7 +200,7 @@ fn state() -> std::sync::MutexGuard<'static, Option<State>> {
     STATE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The choice of `s` whose text is `value` (any case) or whose number it
+/// the choice of `s` whose text is `value` (any case) or whose number it
 /// is; `Some(None)` for `default`, `None` if it is neither.
 fn parse(s: &Setting, value: &str) -> Option<Pick> {
     if s.is_default_value(value) {
@@ -220,7 +220,7 @@ fn parse(s: &Setting, value: &str) -> Option<Pick> {
         .map(Some)
 }
 
-/// Overlay percentages accept 85, 85% and the equivalent factor 0.85.
+/// overlay percentages accept 85, 85% and the equivalent factor 0.85.
 fn parse_panel_scale_env(text: &str, min: u32, max: u32) -> Option<f64> {
     let text = text.trim();
     if let Ok(percent) = text.parse::<f64>()
@@ -249,7 +249,7 @@ fn parse_frame_rate_env(text: &str) -> Option<f64> {
         .map(f64::from)
 }
 
-/// The environment's value for `s`, if a variable fixes it.
+/// the environment's value for `s`, if a variable fixes it.
 fn env(s: &Setting) -> Option<(String, f64)> {
     let var = s.env?;
     let text = std::env::var(var).ok()?;
@@ -260,7 +260,7 @@ fn env(s: &Setting) -> Option<(String, f64)> {
             .ok()
             .filter(|v| (0.33..=1.0).contains(v)),
         Target::Field { .. } => parse_frame_rate_env(&text),
-        // One of the option's own values, by its text, or its number; off
+        // one of the option's own values, by its text, or its number; off
         // also leaves the title's upscaler unhooked
         // (`morfin_host_gpu::dlss::wanted`).
         Target::Upscaler | Target::FrameGenerator => match text.trim() {
@@ -270,25 +270,25 @@ fn env(s: &Setting) -> Option<(String, f64)> {
             "3" if s.target == Target::Upscaler => Some(3.0),
             t => s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(t)).map(|c| c.value),
         },
-        // A strength from 0 to 1, or off.
+        // a strength from 0 to 1, or off.
         Target::Sharpening => match text.trim() {
             t if t.eq_ignore_ascii_case("off") => Some(0.0),
             t => t.parse::<f64>().ok().filter(|v| (0.0..=1.0).contains(v)),
         },
-        // Upscaler sharpening filter: rcas (0), cas (1) or nis (2).
+        // upscaler sharpening filter: rcas (0), cas (1) or nis (2).
         Target::Sharpener => match text.trim().to_ascii_lowercase().as_str() {
             "0" | "rcas" => Some(0.0),
             "1" | "cas" => Some(1.0),
             "2" | "nis" => Some(2.0),
             _ => None,
         },
-        // One of the option's own values, by its text.
+        // one of the option's own values, by its text.
         Target::Reflex => s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(text.trim())).map(|c| c.value),
         // `frame_warp` is intentionally settings-only (`env: None`).
         Target::FrameWarp => None,
-        // Degrees, using the exact same parse + clamp policy as `morfin_host_gpu::framewarp`.
+        // degrees, using the exact same parse + clamp policy as `morfin_host_gpu::framewarp`.
         Target::FrameWarpReach => morfin_host_gpu::framewarp::parse_reach_env(&text).map(f64::from),
-        // The same, or the variable's numbers: 0 none, 1 or 2 one picture
+        // the same, or the variable's numbers: 0 none, 1 or 2 one picture
         // to each frame, 3 two, 4 three.
         Target::FrameGeneration => match text.trim() {
             "0" => Some(0.0),
@@ -297,9 +297,9 @@ fn env(s: &Setting) -> Option<(String, f64)> {
             "4" => Some(3.0),
             t => s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(t)).map(|c| c.value),
         },
-        // One of the title's sizes, by its text (`2560x1440`).
+        // one of the title's sizes, by its text (`2560x1440`).
         Target::OutputSize { .. } => s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(text.trim())).map(|c| c.value),
-        // The levels down, 0 to 2 (0 or 1 for a switch), or one of the
+        // the levels down, 0 to 2 (0 or 1 for a switch), or one of the
         // option's own values.
         Target::TextureDetail | Target::FirstPerson => match text.trim() {
             "0" => Some(0.0),
@@ -356,13 +356,13 @@ fn env(s: &Setting) -> Option<(String, f64)> {
     }
 }
 
-/// The frame cap the title runs at, for the performance advisor's
+/// the frame cap the title runs at, for the performance advisor's
 /// `FPS cap` limiter (`frame_rate`: ours, else the title's own; 0 none).
 fn note_frame_cap(fps: Option<f64>) {
     morfin_host_gpu::overlay::advisor::note_frame_cap(fps.map(|v| v.round() as u32));
 }
 
-/// Gives the layer the value of one of its own options that takes effect
+/// gives the layer the value of one of its own options that takes effect
 /// while the title runs (`None`: its default); nothing for the others.
 fn ours(def: &Setting, value: Option<f64>) {
     use crate::modules::gameinput::sticks;
@@ -391,7 +391,7 @@ fn ours(def: &Setting, value: Option<f64>) {
         Target::TextureDetail => morfin_host_gpu::cardmem::ask_texture_drop(value.unwrap_or(0.0) as u32),
         Target::FirstPerson => crate::firstperson::set(value == Some(1.0)),
         Target::FirstPersonFov => FIRST_PERSON_FOV.store(value.unwrap_or(0.0) as u8, Ordering::Relaxed),
-        // Read once, at the first translation; the aim vignette by `apps/morfin-host` through
+        // read once, at the first translation; the aim vignette by `apps/morfin-host` through
         // [`screen_effect_kept`].
         Target::ScreenEffect(effect) => {
             let kept = value.is_none_or(|v| v >= 0.5);
@@ -403,7 +403,7 @@ fn ours(def: &Setting, value: Option<f64>) {
                 ScreenEffect::AimVignette => {}
             }
         }
-        // Borderless fullscreen by default unless windowed is chosen.
+        // borderless fullscreen by default unless windowed is chosen.
         Target::DisplayMode => morfin_host_gpu::ask_display_mode(value.is_none_or(|v| v >= 0.5)),
         Target::Hdr => morfin_host_gpu::hdr::ask_hdr(value.is_some_and(|v| v >= 0.5)),
         Target::HdrPaperWhite => morfin_host_gpu::hdr::ask_paper_white(value.map(|v| v as f32)),
@@ -421,7 +421,7 @@ fn ours(def: &Setting, value: Option<f64>) {
     }
 }
 
-/// How one of the layer's own options stands, where it can say: a line
+/// how one of the layer's own options stands, where it can say: a line
 /// for the menu, empty with nothing to say.
 fn ours_status(def: &Setting) -> String {
     if matches!(def.key, "hdr_peak_brightness" | "hdr_black_level" | "hdr_brightness" | "hdr_paper_white") {
@@ -482,8 +482,8 @@ fn read_settings(path: &Path) -> std::io::Result<Option<String>> {
     }
 }
 
-/// Flush a private sibling file, then check that the source has not changed
-/// while writing. Never truncate a different writer's pending .ini.new file.
+/// flush a private sibling file, then check that the source has not changed
+/// while writing. never truncate a different writer's pending .ini.new file.
 fn save(path: &Path, previous: Option<&str>, text: &str) -> std::io::Result<()> {
     use std::io::Write as _;
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -505,8 +505,8 @@ fn save(path: &Path, previous: Option<&str>, text: &str) -> std::io::Result<()> 
     result
 }
 
-/// A launcher edit or a temporary sharing violation at startup can make the
-/// in-memory file stale. Apply only the F10 choice to the latest readable text.
+/// a launcher edit or a temporary sharing violation at startup can make the
+/// in-memory file stale. apply only the F10 choice to the latest readable text.
 fn save_choice(
     path: &Path,
     file: &mut file::File,
@@ -524,8 +524,8 @@ fn save_choice(
     Ok(())
 }
 
-/// Offline translation needs the same screen effects as gameplay before
-/// the first cache lookup. Do not create settings, initialize the F10 menu,
+/// offline translation needs the same screen effects as gameplay before
+/// the first cache lookup. do not create settings, initialize the F10 menu,
 /// or apply unrelated options when preparing shaders.
 pub fn prepare_screen_effects(path: &Path) {
     let text = read_settings(path).unwrap_or_else(|e| {
@@ -540,8 +540,8 @@ pub fn prepare_screen_effects(path: &Path) {
     }
 }
 
-/// Reads the settings file at `path`, writing it with its defaults first
-/// if there is none, and says in the log what it changes. Call before the
+/// reads the settings file at `path`, writing it with its defaults first
+/// if there is none, and says in the log what it changes. call before the
 /// title runs.
 pub fn load(path: PathBuf) {
     let text = match read_settings(&path) {
@@ -581,8 +581,8 @@ pub fn load(path: PathBuf) {
     install(path, file, opts);
 }
 
-// Read the running choices, including environment pins and live F10 changes.
-// A saved restart-only choice must not relabel an earlier observation.
+// read the running choices, including environment pins and live F10 changes.
+// a saved restart-only choice must not relabel an earlier observation.
 fn vram_choices() -> Option<std::collections::BTreeMap<&'static str, String>> {
     let lock = STATE.try_lock().ok()?;
     let state = lock.as_ref()?;
@@ -592,7 +592,7 @@ fn vram_choices() -> Option<std::collections::BTreeMap<&'static str, String>> {
     }).collect())
 }
 
-/// The last valid file choice wins, with environment overrides taking
+/// the last valid file choice wins, with environment overrides taking
 /// precedence through `Opt::written` on both startup paths.
 fn options(path: &Path, file: &file::File) -> Vec<Opt> {
     let mut opts: Vec<Opt> = definitions()
@@ -622,7 +622,7 @@ fn options(path: &Path, file: &file::File) -> Vec<Opt> {
             continue;
         };
         if o.def.at_launch() {
-            // Not read from the file; `default` there asks for nothing.
+            // not read from the file; `default` there asks for nothing.
             if !e.value.eq_ignore_ascii_case("default") {
                 tracing::warn!(
                     "settings: {} line {}: {} is given at the launch ({}), not in this file; ignored",
@@ -703,8 +703,8 @@ fn install(path: PathBuf, file: file::File, opts: Vec<Opt>) {
     });
 }
 
-/// The output size this run asks for (the environment's); `None` where the
-/// title keeps its own saved one. Known from [`load`] on.
+/// the output size this run asks for (the environment's); `None` where the
+/// title keeps its own saved one. known from [`load`] on.
 pub fn output_size() -> Option<(u32, u32)> {
     let guard = state();
     let s = guard.as_ref()?;
@@ -712,7 +712,7 @@ pub fn output_size() -> Option<(u32, u32)> {
     o.env.as_ref().map(|(_, v)| size_of(*v))
 }
 
-/// Whether this run keeps one of the title's screen effects (the variable's value, else the
+/// whether this run keeps one of the title's screen effects (the variable's value, else the
 /// file's at the start; kept at default and before the settings are loaded): for
 /// `apps/morfin-host`'s patch before the title runs.
 pub fn screen_effect_kept(effect: ScreenEffect) -> bool {
@@ -725,7 +725,7 @@ pub fn screen_effect_kept(effect: ScreenEffect) -> bool {
         .is_none_or(|v| v >= 0.5)
 }
 
-/// The title's settings manager is hooked: its apply always, its update's
+/// the title's settings manager is hooked: its apply always, its update's
 /// condition if `live` (else every change waits for the next start).
 pub fn hooked(manager: &'static SettingsManager, live: bool) {
     if let Some(s) = state().as_mut() {
@@ -750,26 +750,26 @@ mod count {
 
     use morfin_host_game::hooks::SettingsManager;
 
-    /// The manager's offsets, read at every entry without the state's lock.
+    /// the manager's offsets, read at every entry without the state's lock.
     pub(super) static TABLE: OnceLock<&'static SettingsManager> = OnceLock::new();
-    /// Updates entered, and times the update's condition was asked.
+    /// updates entered, and times the update's condition was asked.
     static CALLS: AtomicU64 = AtomicU64::new(0);
     static ASKED: AtomicU64 = AtomicU64::new(0);
-    /// Of them, with the pending flag set and with the restart flag set at
+    /// of them, with the pending flag set and with the restart flag set at
     /// entry, whether or not a change of ours waited.
     static PENDING: AtomicU64 = AtomicU64::new(0);
     static RESTART: AtomicU64 = AtomicU64::new(0);
-    /// Of them, with a change of ours waiting, and of those held by a flag.
+    /// of them, with a change of ours waiting, and of those held by a flag.
     static WAITING: AtomicU64 = AtomicU64::new(0);
     static HELD: AtomicU64 = AtomicU64::new(0);
-    /// Sets of ours given, and of those the title took as no change.
+    /// sets of ours given, and of those the title took as no change.
     static GIVEN: AtomicU64 = AtomicU64::new(0);
     static UNCHANGED: AtomicU64 = AtomicU64::new(0);
 
-    /// At the update's entry.
+    /// at the update's entry.
     ///
     /// # Safety
-    /// As [`super::updating`].
+    /// as [`super::updating`].
     pub(super) unsafe fn entered(manager: usize) {
         CALLS.fetch_add(1, Relaxed);
         let Some(m) = TABLE.get() else { return };
@@ -801,7 +801,7 @@ mod count {
         UNCHANGED.fetch_add(u64::from(!changed), Relaxed);
     }
 
-    /// The report's line: when the update ran or a change of ours waits.
+    /// the report's line: when the update ran or a change of ours waits.
     pub(super) fn report() {
         let take = |c: &AtomicU64| c.swap(0, Relaxed);
         let (calls, asked) = (take(&CALLS), take(&ASKED));
@@ -822,7 +822,7 @@ mod count {
     }
 }
 
-/// Reads a field of a settings block.
+/// reads a field of a settings block.
 ///
 /// # Safety
 /// `block` must be a settings block of [`BLOCK_SIZE`] bytes.
@@ -839,10 +839,10 @@ unsafe fn read(block: *const u8, at: usize, kind: Kind) -> f64 {
     }
 }
 
-/// Writes a field of a settings block.
+/// writes a field of a settings block.
 ///
 /// # Safety
-/// As [`read`], and the block writable.
+/// as [`read`], and the block writable.
 unsafe fn write(block: *mut u8, at: usize, kind: Kind, v: f64) {
     // SAFETY: inside the block, by the caller and the table.
     unsafe {
@@ -856,11 +856,11 @@ unsafe fn write(block: *mut u8, at: usize, kind: Kind, v: f64) {
     }
 }
 
-/// The value an option has in a settings block; `None` for one of the
+/// the value an option has in a settings block; `None` for one of the
 /// layer's own options.
 ///
 /// # Safety
-/// As [`read`].
+/// as [`read`].
 unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
     // SAFETY: the caller's block; the offsets lie inside it (the table).
     unsafe {
@@ -901,11 +901,11 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
     }
 }
 
-/// Puts an option's value into a settings block; nothing for one of the
+/// puts an option's value into a settings block; nothing for one of the
 /// layer's own options.
 ///
 /// # Safety
-/// As [`write`].
+/// as [`write`].
 unsafe fn put(block: *mut u8, target: Target, v: f64) {
     // SAFETY: the caller's block; the offsets lie inside it (the table).
     unsafe {
@@ -967,7 +967,7 @@ fn draw_scale_value(opts: &[Opt]) -> Option<f64> {
         .and_then(Opt::written)
 }
 
-/// The title's `base` for `key` with the draw distance `scale` in it:
+/// the title's `base` for `key` with the draw distance `scale` in it:
 /// `lod_scale`, `grass_lod` and, inversely and below 1.0, `small_cull_threshold`.
 fn scaled_default(key: &str, base: f64, scale: Option<f64>) -> f64 {
     if key=="small_cull_threshold" && morfin_object_scale()>1. && base.is_finite() && base>0. {
@@ -983,7 +983,7 @@ fn scaled_default(key: &str, base: f64, scale: Option<f64>) -> f64 {
     }
 }
 
-/// Puts [`scaled_default`] into the draw-distance fields without a choice of
+/// puts [`scaled_default`] into the draw-distance fields without a choice of
 /// their own, or their captured base `o.title` when `scale` is `None`.
 ///
 /// # Safety
@@ -1002,7 +1002,7 @@ unsafe fn apply_draw_scale(block: *mut u8, opts: &[Opt], scale: Option<f64>) {
     }
 }
 
-/// At the entry of `frame_settings_mgr_apply(manager, block, flag)`: our
+/// at the entry of `frame_settings_mgr_apply(manager, block, flag)`: our
 /// values into `block`, which the title is about to make current; the
 /// title's own values read from it first where ours are not in it.
 ///
@@ -1010,8 +1010,8 @@ unsafe fn apply_draw_scale(block: *mut u8, opts: &[Opt], scale: Option<f64>) {
 /// `block` must be the title's settings block, [`BLOCK_SIZE`] bytes,
 /// writable, and not read by another thread meanwhile.
 pub unsafe fn applying(block: *mut u8) {
-    // Vibration & Haptics Strength, confirmed at all 11 positions in
-    // 1.0.2.1. The title copies this u32 at +0x1d708fe. Observe it even
+    // vibration & Haptics Strength, confirmed at all 11 positions in
+    // 1.0.2.1. the title copies this u32 at +0x1d708fe. observe it even
     // when no launcher settings override is active.
     // SAFETY: block is BLOCK_SIZE bytes and contains this field at +0x230.
     let strength = unsafe { block.add(0x230).cast::<u32>().read_unaligned() };
@@ -1027,8 +1027,8 @@ pub unsafe fn applying(block: *mut u8) {
         let Some(was) = (unsafe { get(block, o.def.target) }) else {
             continue;
         };
-        // Never remember the one-frame refresh as the title's default.
-        // A genuine change by the title still wins, including during the step.
+        // never remember the one-frame refresh as the title's default.
+        // a genuine change by the title still wins, including during the step.
         let was = if o.def.key == "hdr_black_level" {
             let step = HDR_STEP.load(Ordering::Acquire);
             hdr_title_level(was, step, STEP_FROM.load(Ordering::Relaxed))
@@ -1084,7 +1084,7 @@ pub unsafe fn applying(block: *mut u8) {
             let level = unsafe { read(block, at, Kind::U32) as u32 };
             let from = STEP_FROM.load(Ordering::Relaxed);
             if let Some(to) = keep_hdr_step(level, from) {
-                // The apply of our step: our own black level, if set, would undo it.
+                // the apply of our step: our own black level, if set, would undo it.
                 // SAFETY: the caller's block, writable; a field of the table.
                 unsafe { write(block, at, Kind::U32, f64::from(to)) };
                 HDR_STEP.store(STEP_BACK, Ordering::Release);
@@ -1110,11 +1110,11 @@ pub unsafe fn applying(block: *mut u8) {
     }
 }
 
-/// The output this run's first settings apply made current.
+/// the output this run's first settings apply made current.
 struct RunOutput {
-    /// The size the title makes its targets at, once (`(0, 0)` before it).
+    /// the size the title makes its targets at, once (`(0, 0)` before it).
     size: (u32, u32),
-    /// Whether that is the listed size put in place of one the title does
+    /// whether that is the listed size put in place of one the title does
     /// not list ([`settle_output`]): kept so at every apply.
     fell_back: bool,
 }
@@ -1124,13 +1124,13 @@ static RUN_OUTPUT: std::sync::Mutex<RunOutput> = std::sync::Mutex::new(RunOutput
     fell_back: false,
 });
 
-/// The run's output size in `block` (its width and height at `at`): read at
-/// the first apply into `run`. A size the title does not list (16:10: asked
+/// the run's output size in `block` (its width and height at `at`): read at
+/// the first apply into `run`. a size the title does not list (16:10: asked
 /// for, or saved from a run that had `morfin-host-ultrawide`'s any-resolution
 /// patches) without such patches in (`patched`, asked then: none asked
 /// for, or they declined) would leave the title on one of its own modes
 /// while the budget was sized for this one, so the listed size inside it
-/// takes its place; the budget follows (`ON_OUTPUT`). That stays so at every
+/// takes its place; the budget follows (`ON_OUTPUT`). that stays so at every
 /// later apply, which would otherwise put the environment's size back
 /// (`applying`) for the next frame reset to build its targets at.
 ///
@@ -1167,7 +1167,7 @@ unsafe fn settle_output(
     }
 }
 
-/// Called once with the run's output size at the first settings apply,
+/// called once with the run's output size at the first settings apply,
 /// before the title makes its back buffers ([`on_output`]).
 static ON_OUTPUT: std::sync::OnceLock<Box<dyn Fn(u32, u32) + Send + Sync>> = std::sync::OnceLock::new();
 
@@ -1180,14 +1180,14 @@ pub fn on_output(f: impl Fn(u32, u32) + Send + Sync + 'static) {
     let _ = ON_OUTPUT.set(Box::new(f));
 }
 
-/// Whether `morfin-host-ultrawide`'s any-resolution patches are in the title this
+/// whether `morfin-host-ultrawide`'s any-resolution patches are in the title this
 /// run (`apps/morfin-host` mods, before the title starts, give the question;
 /// [`ui_layout`] asks it once, at the first settings apply): only then does
 /// the title take an output size it does not list.
 static ANY_SIZE: std::sync::OnceLock<Box<dyn Fn() -> bool + Send + Sync>> =
     std::sync::OnceLock::new();
 
-/// Gives [`ANY_SIZE`]'s question: `patched` answers whether the
+/// gives [`ANY_SIZE`]'s question: `patched` answers whether the
 /// any-resolution patches are in, and from then on that they stay as they
 /// are (`morfin_host_ultrawide::settle`).
 pub fn any_size_patches(patched: impl Fn() -> bool + Send + Sync + 'static) {
@@ -1198,7 +1198,7 @@ fn any_size() -> bool {
     ANY_SIZE.get().is_some_and(|patched| patched())
 }
 
-/// The largest of the title's own sizes inside `w` x `h` (the smallest of
+/// the largest of the title's own sizes inside `w` x `h` (the smallest of
 /// them when none fits).
 fn listed_within(w: u32, h: u32) -> (u32, u32) {
     morfin_host_game::settings::TITLE_SIZES
@@ -1209,17 +1209,17 @@ fn listed_within(w: u32, h: u32) -> (u32, u32) {
         .unwrap_or((1280, 720))
 }
 
-/// Retail b99f876b: the UI plane (the video settings' `uiOverlay` +0x638 and
-/// `uiResolution` +0x63C, +0x640). With it on, the title makes a second set
+/// retail b99f876b: the UI plane (the video settings' `uiOverlay` +0x638 and
+/// `uiResolution` +0x63C, +0x640). with it on, the title makes a second set
 /// of back buffers at that size, draws its interface into it and hands both
-/// planes over (`morfin_host_gpu` planes stretches each over the window). With an
+/// planes over (`morfin_host_gpu` planes stretches each over the window). with an
 /// output other than 4K it is on at 4K, as the back-buffer budget sized for
 /// that output expects (`apps/morfin-host` hooks' `backbuffer_budget`), also for a
 /// size the title does not list (16:10): `morfin-host-ultrawide` reads this layer's
 /// detour of the settings apply as a fork that forces 3840x2160 here, and
 /// maps its UI from that size; at 4K it is
 /// off, as the stock budget expects (a flag the title saved from a run at
-/// another size would otherwise stay on). The size is the run's, from its
+/// another size would otherwise stay on). the size is the run's, from its
 /// first apply: the title makes its back buffers once.
 ///
 /// # Safety
@@ -1261,7 +1261,7 @@ unsafe fn ui_layout(block: *mut u8, first: bool) {
     }
 }
 
-/// At the entry of `frame_settings_mgr_update(manager)`, in a diagnostics
+/// at the entry of `frame_settings_mgr_update(manager)`, in a diagnostics
 /// build: counted.
 ///
 /// # Safety
@@ -1272,8 +1272,8 @@ pub unsafe fn updating(manager: usize) {
     unsafe { count::entered(manager) };
 }
 
-// Series X choices from x64/loader/src/graphics_settings.rs. Use only
-// fields supported by the normal live settings path. Reset-only settings
+// Series X choices from x64/loader/src/graphics_settings.rs. use only
+// fields supported by the normal live settings path. reset-only settings
 // (local shadows, volumetric lighting) must be compared at launch.
 const PICTURE_TRIAL: &[(u64, &str, &str)] = &[
     (3, "tree_quality", "medium"),
@@ -1290,9 +1290,9 @@ const PICTURE_TRIAL: &[(u64, &str, &str)] = &[
     (6, "timecycle_quality", "medium"),
 ];
 
-// The same quality controls as the graphics table in x64/loader. Odd
-// phases test a single group. Even phases restore the player's own values.
-// The data is applied through the live queue and never saved to settings.ini.
+// the same quality controls as the graphics table in x64/loader. odd
+// phases test a single group. even phases restore the player's own values.
+// the data is applied through the live queue and never saved to settings.ini.
 const DISTANCE_TRIAL: &[(u64, &str, &str)] = &[
     (1, "tree_quality", "high"),
     (1, "imposter_quality", "high"),
@@ -1303,8 +1303,8 @@ const DISTANCE_TRIAL: &[(u64, &str, &str)] = &[
     (9, "tex_lod_scale_objects", "1.5"),
 ];
 
-// A / B / B / A keeps both profiles centred on the same point in time.
-// Only the controls that differ from dlss-detail.ini may be changed.
+// a / B / B / A keeps both profiles centred on the same point in time.
+// only the controls that differ from dlss-detail.ini may be changed.
 fn distance_profile_enabled(phase: u64, group: u64) -> bool {
     matches!(phase, 1 | 2) && matches!(group, 3 | 7 | 9)
 }
@@ -1362,7 +1362,7 @@ fn queue_picture_trial() {
             changed += 1;
         }
     }
-    // No edits to the file, to wanted, or to the user's saved profile.
+    // no edits to the file, to wanted, or to the user's saved profile.
     tracing::info!(target: "morfin::benchmark", phase, changed, "picture trial");
     if changed != 0 {
         QUEUED.store(true, Ordering::Release);
@@ -1378,20 +1378,20 @@ fn picture_trial_only_uses_live_fields_with_valid_choices() {
     }
 }
 
-/// At the entry of `frame_settings_mgr_needs_update(manager)`: a change
+/// at the entry of `frame_settings_mgr_needs_update(manager)`: a change
 /// waiting to take effect in this run goes to the manager's set in a copy
 /// of its current block, unless the manager holds a pending or a
 /// restart-pending block of its own (then at a later frame).
 ///
-/// The place is the title's: the manager's update is a node of a job
+/// the place is the title's: the manager's update is a node of a job
 /// graph the title begins every frame, and this function is the node's
-/// condition. With the settings file idle and nothing pending it answers
+/// condition. with the settings file idle and nothing pending it answers
 /// no and the update is not entered, which is every frame of the world;
-/// the update itself is no place to hand a change over. The condition is
+/// the update itself is no place to hand a change over. the condition is
 /// asked every frame, after the frame before's run of the graph was waited
 /// for and before this one's update can be queued, so the set races with
 /// no update, and its answer then has the pending flag the set raised:
-/// the update commits the change in the same frame. A change of the
+/// the update commits the change in the same frame. a change of the
 /// restart list needs no update (`morfin_host_game::settings::When::Reset`).
 ///
 /// # Safety
@@ -1423,7 +1423,7 @@ pub unsafe fn asking(manager: usize) {
         count::held();
         return;
     }
-    // Aligned as the title's own blocks; a copy the title only reads.
+    // aligned as the title's own blocks; a copy the title only reads.
     let mut copy = vec![0u128; BLOCK_SIZE.div_ceil(16)];
     let block = copy.as_mut_ptr().cast::<u8>();
     // SAFETY: the manager's current block, BLOCK_SIZE bytes; written only
@@ -1466,7 +1466,7 @@ pub unsafe fn asking(manager: usize) {
     }
     QUEUED.store(false, Ordering::Release);
     drop(guard);
-    // Clearing the cap also clears the clock override when the title has
+    // clearing the cap also clears the clock override when the title has
     // supplied no value to write back to its settings block.
     if let Some((configured, title)) = live_frame_rate {
         note_frame_cap(configured.or(title));
@@ -1492,11 +1492,11 @@ pub unsafe fn asking(manager: usize) {
     drop(copy);
 }
 
-/// Give the manager a settings block. Its set method copies the block
+/// give the manager a settings block. its set method copies the block
 /// into pending storage and returns the change bit.
 ///
 /// # Safety
-/// As [`asking`]. `m` must describe this manager and `block` must point to
+/// as [`asking`]. `m` must describe this manager and `block` must point to
 /// an aligned, readable copy of its current settings with our changes.
 unsafe fn give(manager: usize, m: &SettingsManager, block: *const u8) -> bool {
     // SAFETY: the manager and vtable slot match the caller's build.
@@ -1508,17 +1508,17 @@ unsafe fn give(manager: usize, m: &SettingsManager, block: *const u8) -> bool {
     }
 }
 
-/// Where the one-frame step of the title's HDR black level stands
+/// where the one-frame step of the title's HDR black level stands
 /// ([`hdr_step`]).
 static HDR_STEP: AtomicU8 = AtomicU8::new(STEP_WAITING);
-/// For the world to draw.
+/// for the world to draw.
 const STEP_WAITING: u8 = 0;
-/// Given with the level one step off; [`applying`] keeps the step.
+/// given with the level one step off; [`applying`] keeps the step.
 const STEP_GIVEN: u8 = 1;
-/// Applied; the level goes back at the next frame.
+/// applied; the level goes back at the next frame.
 const STEP_BACK: u8 = 2;
 const STEP_DONE: u8 = 3;
-/// The black level the step went from.
+/// the black level the step went from.
 static STEP_FROM: AtomicU32 = AtomicU32::new(0);
 
 #[derive(Debug, PartialEq, Eq)]
@@ -1586,15 +1586,15 @@ fn hdr_startup(available: bool, active: bool) -> HdrStartup {
     }
 }
 
-/// Startup workaround for intermittent dim HDR. The display query is cached,
-/// but the title sometimes misses its first HDR settings apply. Replace this
+/// startup workaround for intermittent dim HDR. the display query is cached,
+/// but the title sometimes misses its first HDR settings apply. replace this
 /// step once the renderer's initialization or listener ordering is understood.
-/// Setting unchanged values has no effect. After two seconds of world draws,
+/// setting unchanged values has no effect. after two seconds of world draws,
 /// change black level for one frame, then restore it even if HDR goes inactive.
 /// `MORFIN_HDR_REFRESH=0` disables the workaround for diagnosis.
 ///
 /// # Safety
-/// As [`asking`].
+/// as [`asking`].
 unsafe fn hdr_step(manager: usize) {
     let step = HDR_STEP.load(Ordering::Acquire);
     if step == STEP_DONE {
@@ -1602,7 +1602,7 @@ unsafe fn hdr_step(manager: usize) {
     }
     if step == STEP_WAITING {
         // display_info is cached for the run and includes the HDR opt-in.
-        // Swap-chain activity can change on resize or Alt+Enter.
+        // swap-chain activity can change on resize or Alt+Enter.
         let available = hdr_refresh_enabled() && morfin_host_gpu::hdr::display_info().is_some();
         match hdr_startup(available, morfin_host_gpu::hdr::hdr_active()) {
             HdrStartup::Unavailable => {
@@ -1645,8 +1645,8 @@ unsafe fn hdr_step(manager: usize) {
     } else {
         match pending_hdr_step(step, level, from) {
             PendingHdrStep::Applied => {
-                // The apply hook did not run, but the title now holds our
-                // temporary value. Restore it on the next settings pass.
+                // the apply hook did not run, but the title now holds our
+                // temporary value. restore it on the next settings pass.
                 HDR_STEP.store(STEP_BACK, Ordering::Release);
                 println!(
                     "settings       HDR refresh apply was observed; restoring on the next pass"
@@ -1676,7 +1676,7 @@ unsafe fn hdr_step(manager: usize) {
     // SAFETY: the caller's manager and our aligned copy of its block.
     let changed = unsafe { give(manager, m, block) };
     if !changed {
-        // Nothing pending, so no apply comes.
+        // nothing pending, so no apply comes.
         HDR_STEP.store(STEP_DONE, Ordering::Release);
     }
     println!(
@@ -1691,12 +1691,12 @@ unsafe fn hdr_step(manager: usize) {
     drop(copy);
 }
 
-/// The black level one step off, within 0 to 100.
+/// the black level one step off, within 0 to 100.
 fn stepped(level: u32) -> u32 {
     if level < 100 { level + 1 } else { level - 1 }
 }
 
-/// Where the title's settings block holds its HDR black level.
+/// where the title's settings block holds its HDR black level.
 fn black_level_at() -> Option<usize> {
     SETTINGS.iter().find(|s| s.key == "hdr_black_level").and_then(|s| match s.target {
         Target::Field { at, .. } => Some(at),
@@ -1704,12 +1704,12 @@ fn black_level_at() -> Option<usize> {
     })
 }
 
-/// Whether the title has drawn its world for two seconds without a break.
+/// whether the title has drawn its world for two seconds without a break.
 fn world_drawn() -> bool {
     morfin_host_gpu::world_drawn_for().is_some_and(|t| t >= std::time::Duration::from_secs(2))
 }
 
-/// The calling thread, for the log.
+/// the calling thread, for the log.
 fn thread() -> String {
     // SAFETY: a plain query.
     let id = unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() };
@@ -1954,7 +1954,7 @@ mod tests {
         assert_eq!(parse(def, "sometimes"), None);
         assert!(file::default_text().contains("perf_alerts = default\n"));
 
-        // The advisor's mode is global: check it in a child of its own.
+        // the advisor's mode is global: check it in a child of its own.
         const CHILD: &str = "MORFIN_TEST_PERF_ALERTS";
         if std::env::var(CHILD).is_err() {
             let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -1982,7 +1982,7 @@ mod tests {
         };
         press(TOGGLE);
         press(NEXT_PAGE);
-        press(UP); // Wrap to performance alerts at the bottom of Display.
+        press(UP); // wrap to performance alerts at the bottom of Display.
         for (action, label, mode) in [
             (LEFT, "auto", Mode::Auto),
             (LEFT, "off", Mode::Off),
@@ -1990,14 +1990,14 @@ mod tests {
             (RIGHT, "always", Mode::Always),
         ] {
             press(action);
-            press(UP); // Leaving the row commits any pending step.
+            press(UP); // leaving the row commits any pending step.
             press(DOWN);
             assert_eq!(advisor::mode(), mode, "{label}");
             assert_eq!(fs::read_to_string(&path).unwrap(), text.replace("always", label));
             assert!(!QUEUED.load(Ordering::Acquire));
         }
         press(TOGGLE);
-        // A file left at its default is auto.
+        // a file left at its default is auto.
         fs::write(&path, "[picture]\nperf_alerts = off\n").unwrap();
         load(path.clone());
         assert_eq!(advisor::mode(), Mode::Off);
@@ -2012,7 +2012,7 @@ mod tests {
         use morfin_host_gpu::overlay::panel_scale;
         use std::fs;
 
-        // Isolate the menu state and environment from concurrent settings tests.
+        // isolate the menu state and environment from concurrent settings tests.
         const CHILD: &str = "MORFIN_TEST_PANEL_SCALE";
         let Ok(case) = std::env::var(CHILD) else {
             for value in ["50", "1.236"] {
@@ -2043,12 +2043,12 @@ mod tests {
         press(TOGGLE);
         press(NEXT_PAGE);
         press(UP);
-        press(UP); // Overlay opacity
-        press(UP); // Settings menu size
-        press(UP); // Performance overlay position
-        press(UP); // Performance overlay size
+        press(UP); // overlay opacity
+        press(UP); // settings menu size
+        press(UP); // performance overlay position
+        press(UP); // performance overlay size
         if case == "50" {
-            // An invalid override leaves the saved choice editable.
+            // an invalid override leaves the saved choice editable.
             assert_eq!(panel_scale(), 75);
             for (action, label, percent) in [
                 (RIGHT, "100%", 100), (RIGHT, "125%", 125), (RIGHT, "150%", 150),
@@ -2165,7 +2165,7 @@ mod tests {
         };
         assert_eq!((run.size, size(b)), ((2560, 1440), (2560, 1440)));
 
-        // The patches in: 16:10 stays.
+        // the patches in: 16:10 stays.
         let mut run = RunOutput {
             size: (0, 0),
             fell_back: false,
@@ -2177,7 +2177,7 @@ mod tests {
             ((2560, 1600), false, (2560, 1600))
         );
 
-        // A listed size: the patches are not asked about.
+        // a listed size: the patches are not asked about.
         let mut run = RunOutput {
             size: (0, 0),
             fell_back: false,
@@ -2280,7 +2280,7 @@ mod tests {
         };
         press(TOGGLE);
         press(CONFIRM);
-        press(NEXT_PAGE); // Leaving the tab commits the pending step.
+        press(NEXT_PAGE); // leaving the tab commits the pending step.
         assert!(morfin_host_gpu::rr::asked());
         assert_eq!(state().as_ref().unwrap().opts[0].running, on);
         assert!(std::fs::read_to_string(&path).unwrap().contains("ray_reconstruction = on"));

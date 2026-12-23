@@ -1,4 +1,4 @@
-//! Coordinates are in panel units. List rows stay in content coordinates
+//! coordinates are in panel units. list rows stay in content coordinates
 //! until visible_rows translates them for both drawing and pointer input.
 
 use super::{Control, Info, Row, Setting, SettingsView, Target, SIZE};
@@ -75,7 +75,7 @@ impl List {
         let mut rows = Vec::with_capacity(view.rows.len());
         let mut reveal_from = 0;
         for (index, row) in view.rows.iter().enumerate() {
-            // A section heading and its first group can be consecutive.
+            // a section heading and its first group can be consecutive.
             if index > 0 && matches!(view.rows[index - 1], Row::Setting(_)) {
                 reveal_from = index;
             }
@@ -144,7 +144,7 @@ pub(super) fn control_rect(control: &Control, middle: f32) -> Rect {
     let place = |x: f32, width, height| Rect::new(x - width, middle - height / 2.0, width, height);
     match control {
         Control::Switch(_) => place(VALUE_RIGHT, 46.0, 26.0),
-        // Reserve the widest readout so the track stays put during a drag.
+        // reserve the widest readout so the track stays put during a drag.
         Control::Slider { .. } => place(VALUE_RIGHT - measure("4000 nits", VALUE).ceil() - VALUE_GAP, 164.0, 24.0),
         Control::Key { text, .. } => {
             place(RIGHT, (measure(text, VALUE) + 24.0).clamp(120.0, CONTROL_WIDTH), BUTTON_HEIGHT)
@@ -269,7 +269,7 @@ impl InfoCard {
         let notice_y = title_y + title.len() as f32 * TITLE_HEIGHT + 5.0;
         let reset_height = if *reset { BUTTON_HEIGHT } else { 0.0 };
         let available = FOOT.y - 16.0 - BOTTOM - reset_height - notice_y;
-        // Reserve space for the facts and reset before wrapping the description.
+        // reserve space for the facts and reset before wrapping the description.
         let fact_count = facts.len().min(((available - FACT_MARGINS - NOTE_HEIGHT) / FACT_HEIGHT) as usize);
         let facts_height = if fact_count > 0 { FACT_MARGINS + fact_count as f32 * FACT_HEIGHT } else { 0.0 };
         let lines = ((available - facts_height) / NOTE_HEIGHT) as usize;
@@ -277,7 +277,7 @@ impl InfoCard {
         let (about_y, about) = if notice.is_empty() {
             (notice_y, wrap(about, BODY, INNER, lines.min(8)))
         } else {
-            // The notice matters more. Keep the description only where all of it fits.
+            // the notice matters more. keep the description only where all of it fits.
             let end = notice_y + notice.len() as f32 * NOTE_HEIGHT;
             let lines = ((available - facts_height - (end - notice_y) - AFTER_NOTICE) / NOTE_HEIGHT).max(0.0) as usize;
             let whole = wrap(about, BODY, INNER, lines + 1);

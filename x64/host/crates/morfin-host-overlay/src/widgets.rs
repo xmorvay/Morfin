@@ -1,4 +1,4 @@
-//! The pieces the panels share, each drawn into a rectangle it is given.
+//! the pieces the panels share, each drawn into a rectangle it is given.
 
 use crate::canvas::Canvas;
 use crate::geometry::{Point, Rect};
@@ -11,16 +11,16 @@ const BORDER: f32 = 1.0;
 const WHITE: Rgb = Rgb::hex(0xffffff);
 
 fn centered(canvas: &mut Canvas, rect: Rect, label: &str, style: TextStyle, colour: Rgb) {
-    // Allow for rounding when the view adds padding and we subtract it.
+    // allow for rounding when the view adds padding and we subtract it.
     let label = text::fit(label, style, rect.width + 0.001);
     let x = rect.center().x - text::measure(&label, style) / 2.0;
     let y = text::baseline(rect.center().y, style);
     canvas.text(Point::new(x, y), &label, style, colour);
 }
 
-/// The VODKA mark, a rounded square `size` wide.
+/// the VODKA mark, a rounded square `size` wide.
 pub fn logo(canvas: &mut Canvas, theme: &Theme, at: Point, size: f32) {
-    // Keep the two closed paths in the original SVG's coordinates.
+    // keep the two closed paths in the original SVG's coordinates.
     enum Edge {
         Line(i16, i16),
         Quad(i16, i16, i16, i16),
@@ -102,7 +102,7 @@ fn cap_width(key: &str) -> f32 {
     }
 }
 
-/// A key cap, its left and middle at `at`; its width.
+/// a key cap, its left and middle at `at`; its width.
 pub fn key_cap(canvas: &mut Canvas, theme: &Theme, at: Point, key: &str) -> f32 {
     let rect = Rect::new(at.x, at.y - CAP_HEIGHT / 2.0, cap_width(key), CAP_HEIGHT);
     canvas.outline(rect, CAP_RADIUS, BORDER, theme.line_strong);
@@ -122,7 +122,7 @@ pub fn key_cap(canvas: &mut Canvas, theme: &Theme, at: Point, key: &str) -> f32 
     rect.width
 }
 
-/// The caps of `hint` and what they do, from `at` (left, middle); the width.
+/// the caps of `hint` and what they do, from `at` (left, middle); the width.
 pub fn key_hint(canvas: &mut Canvas, theme: &Theme, at: Point, hint: &KeyHint) -> f32 {
     let mut width = 0.0;
     for key in &hint.keys {
@@ -133,7 +133,7 @@ pub fn key_hint(canvas: &mut Canvas, theme: &Theme, at: Point, hint: &KeyHint) -
     width + canvas.text(baseline, &action, HINT_STYLE, theme.muted)
 }
 
-/// The width [`key_hint`] takes.
+/// the width [`key_hint`] takes.
 pub fn key_hint_width(hint: &KeyHint) -> f32 {
     let caps: f32 = hint.keys.iter().map(|key| cap_width(key) + HINT_GAP).sum();
     caps + text::measure(&text::fit(&hint.action, HINT_STYLE, ACTION_MAX), HINT_STYLE)
@@ -142,7 +142,7 @@ pub fn key_hint_width(hint: &KeyHint) -> f32 {
 const SLAB_RADIUS: f32 = 5.0;
 const SLAB_HIGHLIGHT: f32 = 0.24;
 
-/// A leaning accent slab, the mark of what is chosen.
+/// a leaning accent slab, the mark of what is chosen.
 pub fn accent_slab(canvas: &mut Canvas, theme: &Theme, rect: Rect) {
     canvas.slab(rect, SLAB_RADIUS, theme.accent.mix(WHITE, SLAB_HIGHLIGHT), theme.accent);
 }
@@ -156,7 +156,7 @@ const PIP_GAP: f32 = 3.0;
 const PIP_BOTTOM: f32 = 5.0;
 const PIP_LIMIT: usize = 7;
 
-/// The parts of a stepper, shared by drawing and hit testing.
+/// the parts of a stepper, shared by drawing and hit testing.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StepperParts {
     pub previous: Rect,
@@ -175,7 +175,7 @@ pub fn stepper_parts(rect: Rect) -> StepperParts {
     }
 }
 
-/// What a stepper shows. `pips` is the chosen index and the count; up to
+/// what a stepper shows. `pips` is the chosen index and the count; up to
 /// seven choices get a mark each.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Stepper<'a> {
@@ -183,9 +183,9 @@ pub struct Stepper<'a> {
     pub pips: (usize, usize),
     pub previous: bool,
     pub next: bool,
-    /// The arrow under the pointer: -1, 1 or neither.
+    /// the arrow under the pointer: -1, 1 or neither.
     pub hover: i8,
-    /// Drawn on the selected row.
+    /// drawn on the selected row.
     pub selected: bool,
 }
 
@@ -216,7 +216,7 @@ pub fn stepper(canvas: &mut Canvas, theme: &Theme, rect: Rect, stepper: &Stepper
     let (index, count) = stepper.pips;
     let pips = (1..=PIP_LIMIT).contains(&count);
     let mut label = parts.value;
-    // The two line boxes are 27 and 33 units high in the 34-unit control.
+    // the two line boxes are 27 and 33 units high in the 34-unit control.
     label.height = (label.height - if pips { 7.0 } else { 1.0 }).max(0.0);
     centered(canvas, label, stepper.value, STEP_STYLE, theme.fg);
     if pips {
@@ -256,7 +256,7 @@ fn slider_travel(rect: Rect) -> (f32, f32) {
     (rect.x + radius, width - radius * 2.0)
 }
 
-/// A slider's track in `rect`, its knob at `fraction` (0 to 1).
+/// a slider's track in `rect`, its knob at `fraction` (0 to 1).
 pub fn slider(canvas: &mut Canvas, theme: &Theme, rect: Rect, fraction: f32) {
     let (start, travel) = slider_travel(rect);
     let middle = rect.center().y;
@@ -269,19 +269,19 @@ pub fn slider(canvas: &mut Canvas, theme: &Theme, rect: Rect, fraction: f32) {
     canvas.circle(Point::new(x, middle), THUMB_RADIUS.min(rect.width.min(rect.height).max(0.0) / 2.0), theme.fg);
 }
 
-/// The fraction a pointer at `x` means on the slider in `rect`.
+/// the fraction a pointer at `x` means on the slider in `rect`.
 pub fn slider_fraction(rect: Rect, x: f32) -> f32 {
     let (start, travel) = slider_travel(rect);
     if travel > 0.0 { unit((x - start) / travel) } else { 0.0 }
 }
 
-/// How a button looks.
+/// how a button looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ButtonLook {
     Plain,
-    /// A key binding: a button with a line around it.
+    /// a key binding: a button with a line around it.
     Key,
-    /// Waiting for a key.
+    /// waiting for a key.
     Listening,
 }
 
@@ -291,7 +291,7 @@ const KEY_PADDING: f32 = 12.0;
 const SLAB_STOP: f32 = 0.6;
 
 fn listening(canvas: &mut Canvas, theme: &Theme, rect: Rect) {
-    // The listening key has the same highlight as a tab, without the lean.
+    // the listening key has the same highlight as a tab, without the lean.
     let scale = canvas.scale();
     let top = theme.accent.mix(WHITE, SLAB_HIGHLIGHT);
     let first = (rect.y * scale).floor() as i32;
@@ -325,7 +325,7 @@ pub fn button(
 
 const METER_RADIUS: f32 = 2.5;
 
-/// A thin bar filled to `fraction`.
+/// a thin bar filled to `fraction`.
 pub fn meter(canvas: &mut Canvas, theme: &Theme, rect: Rect, fraction: f32, accent: bool) {
     canvas.rounded(rect, METER_RADIUS, theme.line_strong);
     let filled = Rect { width: rect.width * unit(fraction), ..rect };
@@ -339,13 +339,13 @@ const MARK_EXTRA: f32 = 3.0;
 const MARK_GAP: f32 = 2.0;
 const MARK_RADIUS: f32 = 2.0;
 
-/// The card's memory: its pools as segments from bright to dim, and a mark
+/// the card's memory: its pools as segments from bright to dim, and a mark
 /// at the target.
 pub fn vram_bar(canvas: &mut Canvas, theme: &Theme, rect: Rect, vram: &Vram) {
     if !(rect.width >= MARK_WIDTH && rect.height > 0.0) {
         return;
     }
-    // The pools and the driver's figure can come from different samples.
+    // the pools and the driver's figure can come from different samples.
     let total: u128 = vram.pools.iter().map(|pool| u128::from(pool.bytes)).sum();
     let scale = total.max(u128::from(vram.budget.max(vram.used))).max(1);
     let position = |bytes: u128| rect.x + rect.width * (bytes.min(scale) as f32 / scale as f32);
@@ -353,7 +353,7 @@ pub fn vram_bar(canvas: &mut Canvas, theme: &Theme, rect: Rect, vram: &Vram) {
     let warning = limit > 0 && vram.used > limit;
     let mark = position(u128::from(limit)).min(rect.right() - MARK_WIDTH);
 
-    // Leave the marker's ring unpainted so it matches the panel under the bar.
+    // leave the marker's ring unpainted so it matches the panel under the bar.
     let paint = |canvas: &mut Canvas, left: f32, right: f32, colour| {
         if right <= left {
             return;
@@ -380,7 +380,7 @@ pub fn vram_bar(canvas: &mut Canvas, theme: &Theme, rect: Rect, vram: &Vram) {
         span(canvas, x.max(end - SEGMENT_GAP), end, theme.bg);
         x = end;
     }
-    // The driver may report usage even when no pool breakdown is available.
+    // the driver may report usage even when no pool breakdown is available.
     let used = position(u128::from(vram.used));
     span(canvas, x, used, if warning { theme.warn } else { theme.fg });
     span(canvas, x.max(used), rect.right(), theme.line_strong);
@@ -390,7 +390,7 @@ pub fn vram_bar(canvas: &mut Canvas, theme: &Theme, rect: Rect, vram: &Vram) {
     }
 }
 
-/// The colour of segment `index` of `count`, for a legend beside the bar.
+/// the colour of segment `index` of `count`, for a legend beside the bar.
 pub fn segment_colour(theme: &Theme, index: usize, count: usize) -> Rgb {
     const SHADES: [f32; 6] = [1.0, 0.78, 0.60, 0.46, 0.35, 0.26];
     let i = index.min(count.saturating_sub(1)).min(SHADES.len() - 1);

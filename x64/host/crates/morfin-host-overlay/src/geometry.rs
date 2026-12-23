@@ -1,4 +1,4 @@
-//! Points and rectangles in design units.
+//! points and rectangles in design units.
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Point {
@@ -53,7 +53,7 @@ impl Rect {
         (self.x..self.right()).contains(&at.x) && (self.y..self.bottom()).contains(&at.y)
     }
 
-    /// The rectangle `by` smaller on every side.
+    /// the rectangle `by` smaller on every side.
     pub fn inset(&self, by: f32) -> Self {
         Self::new(self.x + by, self.y + by, (self.width - 2.0 * by).max(0.0), (self.height - 2.0 * by).max(0.0))
     }

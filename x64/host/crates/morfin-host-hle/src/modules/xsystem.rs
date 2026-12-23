@@ -1,5 +1,5 @@
 //! XSystem: the console's identity and sandbox, and how analytics describe
-//! the device. Fixed values: one offline retail console, the model the user
+//! the device. fixed values: one offline retail console, the model the user
 //! chose ([`morfin_host_gpu::console`]).
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
@@ -14,7 +14,7 @@ pub const PROVIDER: Guid = Guid::new(
     [0xb9, 0x9c, 0x41, 0x78, 0xcc, 0x6b, 0x40, 0x9f],
 );
 
-/// The interface as Minecraft (2022) asks for it; an older table
+/// the interface as Minecraft (2022) asks for it; an older table
 /// ended before the device id.
 pub const IID: Guid = Guid::new(
     0x6fd7_1f09,
@@ -23,7 +23,7 @@ pub const IID: Guid = Guid::new(
     [0x89, 0xbc, 0xbf, 0xaf, 0x5d, 0xf6, 0xf8, 0x52],
 );
 
-/// Analytics information; its interface id is the provider's.
+/// analytics information; its interface id is the provider's.
 pub const ANALYTICS: Guid = Guid::new(
     0xb884_675d,
     0xb738,
@@ -33,7 +33,7 @@ pub const ANALYTICS: Guid = Guid::new(
 
 /// 38 characters (39 bytes with the NUL).
 const CONSOLE_ID: &str = "00000000000000000000000000000000000001";
-/// The retail sandbox.
+/// the retail sandbox.
 const SANDBOX: &str = "RETAIL";
 /// Base64 of 32 bytes: 44 characters (45 bytes with the NUL).
 const DEVICE_ID: &str = "VkljdG9yeSBvZmZsaW5lIGRldmljZSBpZGVudGl0eSE=";
@@ -41,7 +41,7 @@ const DEVICE_ID: &str = "VkljdG9yeSBvZmZsaW5lIGRldmljZSBpZGVudGl0eSE=";
 pub static OBJECT: Object = Object::new("system", &VTABLE);
 pub static ANALYTICS_OBJECT: Object = Object::new("analytics", &ANALYTICS_VTABLE);
 
-/// The interface as the title (2026) asks for it; it calls the
+/// the interface as the title (2026) asks for it; it calls the
 /// same three slots (0x18, 0x20, 0x28) with the same arguments.
 pub const IID_2026: Guid = Guid::new(
     0x1861_cf2e,
@@ -64,7 +64,7 @@ extern "system" fn console_id(_: This, size: usize, buffer: *mut u8, used: *mut 
 extern "system" fn sandbox_id(_: This, size: usize, buffer: *mut u8, used: *mut usize) -> HRESULT {
     put_string(SANDBOX, size, buffer, used)
 }
-/// The device id this title sees (titles see different ones).
+/// the device id this title sees (titles see different ones).
 extern "system" fn device_id(_: This, size: usize, buffer: *mut u8, used: *mut usize) -> HRESULT {
     put_string(DEVICE_ID, size, buffer, used)
 }
@@ -100,7 +100,7 @@ fn text(s: &str) -> [u8; 64] {
     out
 }
 
-/// A struct this large comes back through the caller's buffer, whose
+/// a struct this large comes back through the caller's buffer, whose
 /// address is also the return value.
 extern "system" fn analytics_info(_: This, out: *mut AnalyticsInfo) -> *mut AnalyticsInfo {
     let info = AnalyticsInfo {
@@ -130,7 +130,7 @@ static ANALYTICS_VTABLE: Methods<4> = Methods([
     analytics_info as *const (), // 0x18
 ]);
 
-/// The device type is not a runtime call: code linked into the title reads
+/// the device type is not a runtime call: code linked into the title reads
 /// `ConsoleMode` from this key (`RegOpenKeyW`, `RegQueryValueExW`) and
 /// takes a missing value for a PC.
 mod device_type {
@@ -153,13 +153,13 @@ mod device_type {
     const MORE_DATA: u32 = 234;
     const DWORD: u32 = 4;
 
-    /// Stands for the key; never a host handle value.
+    /// stands for the key; never a host handle value.
     static OEM: u8 = 0;
     fn oem() -> Key {
         (&raw const OEM).cast_mut().cast()
     }
 
-    /// What the title's code maps to each model's device type.
+    /// what the title's code maps to each model's device type.
     pub(super) fn console_mode(console: Console) -> u32 {
         match console {
             Console::SeriesX => 0x64,
@@ -179,7 +179,7 @@ mod device_type {
         text.eq_ignore_ascii_case(expected)
     }
 
-    /// Opens our key for its path; the key has no subkeys. `None`: not
+    /// opens our key for its path; the key has no subkeys. `None`: not
     /// ours, ask the host.
     fn open(root: Key, sub: *const u16, out: *mut Key) -> Option<u32> {
         if root == oem() {
@@ -193,7 +193,7 @@ mod device_type {
         None
     }
 
-    // Our titles import only these registry functions (and `RegOpenKeyExW`
+    // our titles import only these registry functions (and `RegOpenKeyExW`
     // below), so no other call can reach the host with our key.
     pub extern "system" fn RegOpenKeyW(root: Key, sub: *const u16, out: *mut Key) -> u32 {
         open(root, sub, out).unwrap_or_else(|| {

@@ -1,14 +1,14 @@
-//! Hands the redrawn icon movie to the title.
+//! hands the redrawn icon movie to the title.
 //!
-//! The UI runtime asks one title function, through a pointer, for the address
+//! the UI runtime asks one title function, through a pointer, for the address
 //! of every movie it loads. [`install`] puts [`movie_address`] in that
-//! pointer. The streaming store hands a movie over as an address in memory;
-//! when that movie is the icon movie, a redrawn copy is kept. A movie that
+//! pointer. the streaming store hands a movie over as an address in memory;
+//! when that movie is the icon movie, a redrawn copy is kept. a movie that
 //! later loads the icon movie by name is answered with the copy's address;
 //! one that asks while the copy is still being drawn gets the original.
-//! Nothing else about a request changes.
+//! nothing else about a request changes.
 //!
-//! The copy carries every look, each under its own class names. A second
+//! the copy carries every look, each under its own class names. a second
 //! hook ([`class_lookup`]) answers the title's lookup of an icon class with a
 //! live icon that holds all the looks and shows the one [`Pick`] gives now,
 //! so prompts already on screen follow the last device used.
@@ -27,30 +27,30 @@ use super::{
     font::Fonts, icon_class, icon_number, with_alternates,
 };
 
-/// The size of the buffer a string's text is read into: text of 511 bytes
+/// the size of the buffer a string's text is read into: text of 511 bytes
 /// and its NUL at most.
 const TEXT_BUFFER_BYTES: usize = 512;
-/// The largest movie copied: the icon movie is 28 KB (Series 1.0.2.1), and
+/// the largest movie copied: the icon movie is 28 KB (Series 1.0.2.1), and
 /// a larger one costs a copy and a parse on the loading thread for nothing.
 const LARGEST_MOVIE_BYTES: usize = 256 << 10;
-/// The most distinct icon movies redrawn in one run; the title has one.
+/// the most distinct icon movies redrawn in one run; the title has one.
 const MOST_DRAWN: usize = 8;
-/// The most places in the store remembered at once; the oldest go first.
+/// the most places in the store remembered at once; the oldest go first.
 const MOST_STORED: usize = 64;
-/// A UI runtime string is a pointer to a block, with flags in these bits
+/// a UI runtime string is a pointer to a block, with flags in these bits
 /// (seen in the strings the title passes, Series 1.0.2.1).
 const STRING_FLAG_MASK: usize = 3;
-/// Where the text starts in a string's block, after a size and a count
+/// where the text starts in a string's block, after a size and a count
 /// (seen there too).
 const STRING_TEXT_OFFSET_BYTES: usize = 12;
 
-/// A UI runtime string: a pointer to a block, with flags in its low bits.
+/// a UI runtime string: a pointer to a block, with flags in its low bits.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug)]
 struct UiString(usize);
 
-/// The start of what the UI runtime passes to describe the movie it wants:
-/// the kind of request and the movie's name. The parent's path follows, and
+/// the start of what the UI runtime passes to describe the movie it wants:
+/// the kind of request and the movie's name. the parent's path follows, and
 /// is not read.
 #[repr(C)]
 struct Location {
@@ -60,13 +60,13 @@ struct Location {
 
 const _: () = assert!(offset_of!(Location, kind) == 0 && offset_of!(Location, name) == 8);
 
-/// The requests the hook acts on, by the kind the record names (seen in the
+/// the requests the hook acts on, by the kind the record names (seen in the
 /// title's requests while its first screen loads, Series 1.0.2.1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Request {
-    /// Kind 0: the streaming store has just read the movie into memory.
+    /// kind 0: the streaming store has just read the movie into memory.
     HandedOver,
-    /// Kind 3: a movie loads another movie by name.
+    /// kind 3: a movie loads another movie by name.
     LoadedByAMovie,
 }
 
@@ -85,7 +85,7 @@ impl TryFrom<u32> for Request {
 type BuildAddress = unsafe extern "system" fn(*mut c_void, *mut UiString, *const Location);
 type AssignString = unsafe extern "system" fn(*mut UiString, *const c_char);
 
-/// The title's own functions, set once before the pointer is replaced.
+/// the title's own functions, set once before the pointer is replaced.
 struct Title {
     build_address: BuildAddress,
     assign_string: AssignString,
@@ -93,11 +93,11 @@ struct Title {
 
 static TITLE: OnceLock<Title> = OnceLock::new();
 
-/// Picks what one load of the icon movie shows: `None` for the title's own
+/// picks what one load of the icon movie shows: `None` for the title's own
 /// Xbox pictures.
 pub type Pick = Box<dyn Fn() -> Option<Style> + Send + Sync>;
 
-/// The styles the icon movie is redrawn in when the store hands it over,
+/// the styles the icon movie is redrawn in when the store hands it over,
 /// and what picks among them on each load; set once with the hook.
 struct Choice {
     styles: Vec<Style>,
@@ -106,26 +106,26 @@ struct Choice {
 
 static CHOICE: OnceLock<Choice> = OnceLock::new();
 
-/// The styles drawn; key caps until the hook is placed.
+/// the styles drawn; key caps until the hook is placed.
 fn styles() -> &'static [Style] {
     CHOICE
         .get()
         .map_or(&[Style::KeyCaps], |choice| &choice.styles)
 }
 
-/// What this load shows; key caps until the hook is placed.
+/// what this load shows; key caps until the hook is placed.
 fn pick() -> Option<Style> {
     CHOICE
         .get()
         .map_or(Some(Style::KeyCaps), |choice| (choice.pick)())
 }
 
-/// Use the same device selection as live icons for inline action labels.
+/// use the same device selection as live icons for inline action labels.
 pub fn keyboard_legends() -> bool {
     CHOICE.get().is_some() && pick() == Some(Style::KeyCaps)
 }
 
-/// The choice last logged ([`choice_code`]), so that each change is logged
+/// the choice last logged ([`choice_code`]), so that each change is logged
 /// once.
 static LOGGED: AtomicU8 = AtomicU8::new(u8::MAX);
 
@@ -137,7 +137,7 @@ fn choice_code(style: Option<Style>) -> u8 {
     }
 }
 
-/// Logs what the title loads the icon movie with, when it changed.
+/// logs what the title loads the icon movie with, when it changed.
 fn log_choice(style: Option<Style>) {
     if LOGGED.swap(choice_code(style), Ordering::Relaxed) == choice_code(style) {
         return;
@@ -153,7 +153,7 @@ fn log_choice(style: Option<Style>) {
     }
 }
 
-/// Warnings logged once each, however often their cause comes back.
+/// warnings logged once each, however often their cause comes back.
 #[derive(Clone, Copy, Debug)]
 enum Warning {
     Unreadable,
@@ -174,14 +174,14 @@ fn warn_once(warning: Warning) {
     }
 }
 
-/// A movie the store handed over and our copy of it redrawn in a style.
+/// a movie the store handed over and our copy of it redrawn in a style.
 struct Drawn {
     original: Box<[u8]>,
     style: Style,
     redrawn: &'static [u8],
 }
 
-/// Where the store keeps a movie we serve copies of: one per look its own
+/// where the store keeps a movie we serve copies of: one per look its own
 /// icon classes show (`None`: the title's Xbox pictures), each exporting
 /// every look under its alternate classes ([`with_alternates`]).
 struct Stored {
@@ -191,7 +191,7 @@ struct Stored {
     served: Vec<(Option<Style>, &'static [u8])>,
 }
 
-/// A served copy of an icon movie, made once for each distinct original and
+/// a served copy of an icon movie, made once for each distinct original and
 /// look of its own icon classes.
 struct Combined {
     original: Box<[u8]>,
@@ -199,9 +199,9 @@ struct Combined {
     movie: &'static [u8],
 }
 
-/// The redrawn movies, one per distinct original and style; icon movies
+/// the redrawn movies, one per distinct original and style; icon movies
 /// that could not be redrawn in a style; and where the store keeps each
-/// original. A redrawn movie is never freed: the title may read it for as
+/// original. a redrawn movie is never freed: the title may read it for as
 /// long as it runs.
 struct Kept {
     drawn: Vec<Drawn>,
@@ -210,7 +210,7 @@ struct Kept {
     stored: Vec<Stored>,
 }
 
-/// Held only to look up or change an entry: never across a call into the
+/// held only to look up or change an entry: never across a call into the
 /// title, a redraw or a log line.
 static KEPT: Mutex<Kept> = Mutex::new(Kept {
     drawn: Vec::new(),
@@ -223,7 +223,7 @@ fn kept() -> MutexGuard<'static, Kept> {
     KEPT.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Why the hook was not placed.
+/// why the hook was not placed.
 #[derive(Debug, thiserror::Error)]
 pub enum Refused {
     #[error("the pointer does not lead to code of the image")]
@@ -234,10 +234,10 @@ pub enum Refused {
     Slot(#[from] SlotError),
 }
 
-/// Replaces the title's movie address pointer with [`movie_address`], which
+/// replaces the title's movie address pointer with [`movie_address`], which
 /// answers each load of the icon movie with it redrawn in the style `pick`
 /// gives then, one of `styles`; the title's own movie when `pick` gives
-/// none or a style not in `styles`. The pointer is read and checked, and
+/// none or a style not in `styles`. the pointer is read and checked, and
 /// the title's functions kept, before it is written.
 ///
 /// # Safety
@@ -277,7 +277,7 @@ pub unsafe fn install(
     let hook: BuildAddress = movie_address;
     // SAFETY: no title thread runs, per the caller.
     unsafe { image.write_pointer(slot, hook as usize) }?;
-    // Without the lookup hook, prompts follow the last device used only
+    // without the lookup hook, prompts follow the last device used only
     // from the icon movie's next load.
     let lookup = class_lookup as ClassLookup as usize;
     let placed = image
@@ -299,7 +299,7 @@ pub unsafe fn install(
     Ok(())
 }
 
-/// A movie in memory, as the title's address text names it:
+/// a movie in memory, as the title's address text names it:
 /// `memory:$<address, hex>,<length>,<number>:<tag>`.
 #[derive(Debug, PartialEq, Eq)]
 struct InMemory<'a> {
@@ -324,8 +324,8 @@ impl<'a> InMemory<'a> {
     }
 }
 
-/// The address text for one of our movies, tagged with the name the movie
-/// was asked for by. With the store's own tag in the text instead, the
+/// the address text for one of our movies, tagged with the name the movie
+/// was asked for by. with the store's own tag in the text instead, the
 /// title's screen stayed black (Series 1.0.2.1, measured).
 fn address_text(movie: &[u8], name: &str) -> Option<CString> {
     CString::new(format!(
@@ -336,7 +336,7 @@ fn address_text(movie: &[u8], name: &str) -> Option<CString> {
     .ok()
 }
 
-/// The text of a UI runtime string, read into a buffer of our own.
+/// the text of a UI runtime string, read into a buffer of our own.
 struct UiText {
     bytes: [u8; TEXT_BUFFER_BYTES],
     len: usize,
@@ -350,7 +350,7 @@ impl UiText {
             .unwrap_or_default()
     }
 
-    /// The text of `string`. `None` when it is empty, does not fit the
+    /// the text of `string`. `None` when it is empty, does not fit the
     /// buffer with its NUL, or is not UTF-8.
     ///
     /// # Safety
@@ -380,7 +380,7 @@ impl UiText {
     }
 }
 
-/// A copy of the movie at `memory`; `None` when its header does not name
+/// a copy of the movie at `memory`; `None` when its header does not name
 /// an uncompressed movie of that length.
 ///
 /// # Safety
@@ -404,10 +404,10 @@ unsafe fn copy_of(memory: &InMemory) -> Option<Box<[u8]>> {
     Some(copy.into_boxed_slice())
 }
 
-/// It is not the icon movie.
+/// it is not the icon movie.
 struct NotIconMovie;
 
-/// The copy of `original` redrawn in `style`, drawn once for each distinct
+/// the copy of `original` redrawn in `style`, drawn once for each distinct
 /// original and style. `Ok(None)` when the icon movie cannot be drawn in
 /// it; an icon movie that cannot be drawn in a style is remembered, and not
 /// tried again.
@@ -481,7 +481,7 @@ fn redrawn(
     Ok(None)
 }
 
-/// The copy of `original` served when its own icon classes show `base`:
+/// the copy of `original` served when its own icon classes show `base`:
 /// that look (`base_movie`) with every look of `looks` exported under its
 /// alternate classes; made once for each distinct original and base.
 /// `base_movie` itself when that cannot be made, or the cache is full.
@@ -508,8 +508,8 @@ fn combined(
             return base_movie;
         }
     }
-    // Prepare the five extra driving caps once, shared by the combined
-    // movies. On a cache hit no font is opened and no movie is redrawn.
+    // prepare the five extra driving caps once, shared by the combined
+    // movies. on a cache hit no font is opened and no movie is redrawn.
     let driving = driving.get_or_init(|| {
         let bound = super::DRIVING_KEYS.get()?;
         if !looks
@@ -556,7 +556,7 @@ fn combined(
     movie
 }
 
-/// Keeps the copies served of the movie at `memory` when it is the icon
+/// keeps the copies served of the movie at `memory` when it is the icon
 /// movie (one per look of [`styles`] that could be drawn, and the title's
 /// own), and forgets what the store kept under its tag before.
 ///
@@ -574,7 +574,7 @@ unsafe fn keep(memory: &InMemory) {
             match self::redrawn(original, style, &fonts) {
                 Ok(Some(copy)) => redrawn.push((style, copy)),
                 Ok(None) => {}
-                // No other style makes it the icon movie.
+                // no other style makes it the icon movie.
                 Err(NotIconMovie) => break,
             }
         }
@@ -607,7 +607,7 @@ unsafe fn keep(memory: &InMemory) {
     });
 }
 
-/// The title's own icon movie, kept for as long as it runs: once for each
+/// the title's own icon movie, kept for as long as it runs: once for each
 /// distinct movie.
 fn own_movie(original: &[u8]) -> &'static [u8] {
     static OWN: Mutex<Vec<&'static [u8]>> = Mutex::new(Vec::new());
@@ -622,7 +622,7 @@ fn own_movie(original: &[u8]) -> &'static [u8] {
     movie
 }
 
-/// The copies served of the movie the store keeps at `memory`, one per look
+/// the copies served of the movie the store keeps at `memory`, one per look
 /// of its own icon classes.
 fn served(memory: &InMemory) -> Option<Vec<(Option<Style>, &'static [u8])>> {
     kept()
@@ -634,7 +634,7 @@ fn served(memory: &InMemory) -> Option<Vec<(Option<Style>, &'static [u8])>> {
         .map(|stored| stored.served.clone())
 }
 
-/// Answers a movie that loads the icon movie by name with our copy whose
+/// answers a movie that loads the icon movie by name with our copy whose
 /// own icon classes show the look picked now (the title's Xbox pictures
 /// when the look picked was not drawn).
 fn serve(title: &Title, out: *mut UiString, name: UiString, memory: &InMemory) {
@@ -661,10 +661,10 @@ fn serve(title: &Title, out: *mut UiString, name: UiString, memory: &InMemory) {
     log_choice(style);
 }
 
-/// The title's movie address function, with the icon movie's address
+/// the title's movie address function, with the icon movie's address
 /// replaced by our copy's.
 ///
-/// The UI runtime calls it from any thread that loads a movie. It takes the
+/// the UI runtime calls it from any thread that loads a movie. it takes the
 /// [`KEPT`] lock to look up or change an entry, and redraws a movie the
 /// store hands over outside it.
 extern "system" fn movie_address(this: *mut c_void, out: *mut UiString, location: *const Location) {
@@ -697,7 +697,7 @@ extern "system" fn movie_address(this: *mut c_void, out: *mut UiString, location
     }
 }
 
-/// Which icon numbers each look ([`look_index`]) is exported under in every
+/// which icon numbers each look ([`look_index`]) is exported under in every
 /// icon movie served, as bits; none until one is made.
 static EXPORTED: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
 
@@ -715,7 +715,7 @@ fn note_exported(exported: &[Exported]) {
     }
 }
 
-/// The live class name of each icon number, made once.
+/// the live class name of each icon number, made once.
 fn live_names() -> &'static [Box<[u8]>] {
     static NAMES: OnceLock<Vec<Box<[u8]>>> = OnceLock::new();
     NAMES.get_or_init(|| {
@@ -725,7 +725,7 @@ fn live_names() -> &'static [Box<[u8]>] {
     })
 }
 
-/// The class to look up in place of `name`: an icon class of the title's
+/// the class to look up in place of `name`: an icon class of the title's
 /// becomes that icon's live class, which shows every look, when every icon
 /// movie served exports it; the live icons' probe becomes the marker of the
 /// look picked now.
@@ -788,14 +788,14 @@ static CLASS_LOOKUP: AtomicUsize = AtomicUsize::new(0);
 
 type ClassLookup = unsafe extern "system" fn(usize, usize, *mut u32, *const u8, u32);
 
-/// A UI runtime value, as the lookup answers: its kind in the low 5 bits of
+/// a UI runtime value, as the lookup answers: its kind in the low 5 bits of
 /// the first word, an object's pointer at +0x10.
 const VALUE_KIND_MASK: u32 = 0x1F;
 const VALUE_OBJECT: u32 = 0xC;
 const VALUE_OBJECT_OFFSET_WORDS: usize = 4;
 
-/// Whether the lookup's answer at `out` is a class it found: an object
-/// with a pointer. Anything else (a null object, another kind of value)
+/// whether the lookup's answer at `out` is a class it found: an object
+/// with a pointer. anything else (a null object, another kind of value)
 /// counts as not found.
 ///
 /// # Safety
@@ -810,7 +810,7 @@ unsafe fn holds_object(out: *const u32) -> bool {
         }
 }
 
-/// In place of the UI runtime's `ApplicationDomain.getDefinition(name)`:
+/// in place of the UI runtime's `ApplicationDomain.getDefinition(name)`:
 /// an icon class of the title's is looked up as the look picked now
 /// ([`redirected`]); the title's own name when that lookup does not answer
 /// with a class ([`holds_object`]), as for a movie we did not serve.
@@ -856,7 +856,7 @@ mod tests {
         address_text, class_lookup, holds_object, movie_address, redirected,
     };
 
-    /// A UI runtime string block: twelve bytes of header, then the text and
+    /// a UI runtime string block: twelve bytes of header, then the text and
     /// its NUL, in words so that it is aligned like the title's.
     fn block(text: &[u8]) -> Vec<u64> {
         let mut bytes = vec![0u8; 12];
@@ -958,7 +958,7 @@ mod tests {
         }
     }
 
-    /// A stand-in for the title's function: the answer is the string its
+    /// a stand-in for the title's function: the answer is the string its
     /// first argument names.
     unsafe extern "system" fn build_address(
         this: *mut c_void,
@@ -971,15 +971,15 @@ mod tests {
 
     static ASSIGNED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-    /// A stand-in for the title's string assignment: it records the text.
+    /// a stand-in for the title's string assignment: it records the text.
     unsafe extern "system" fn assign_string(_: *mut UiString, text: *const c_char) {
         // SAFETY: the hook passes NUL-terminated text.
         let text = unsafe { CStr::from_ptr(text) }.to_str().unwrap().to_owned();
         ASSIGNED.lock().unwrap().push(text);
     }
 
-    /// Asks the hook as the UI runtime would: `kind` of request, the name
-    /// `name` names, and the store's answer `answer` names. Returns the
+    /// asks the hook as the UI runtime would: `kind` of request, the name
+    /// `name` names, and the store's answer `answer` names. returns the
     /// texts the hook assigned.
     fn ask(kind: u32, name: &[u64], answer: &[u64]) -> Vec<String> {
         let location = Location {
@@ -1007,7 +1007,7 @@ mod tests {
         )
     }
 
-    /// What the test's pick gives: 0 the title's own, 1 key caps, 2
+    /// what the test's pick gives: 0 the title's own, 1 key caps, 2
     /// PlayStation symbols.
     static WANTED: AtomicU8 = AtomicU8::new(1);
 
@@ -1043,13 +1043,13 @@ mod tests {
                 .is_ok()
         );
         let name = block(b"our.movie");
-        // Drawn like the title's, so that both styles can redraw it.
+        // drawn like the title's, so that both styles can redraw it.
         let icons = title_like();
         let again = icons.clone();
         let other = [&b"GFX\x0b"[..], &13u32.to_le_bytes(), &[0; 5]].concat();
         let (one, two) = (in_memory(&icons, "tag-one"), in_memory(&again, "tag-two"));
 
-        // Nothing is kept yet: the title's answer stands.
+        // nothing is kept yet: the title's answer stands.
         assert_eq!(ask(3, &name, &one), [""; 0]);
 
         assert_eq!(ask(0, &name, &one), [""; 0]);
@@ -1058,24 +1058,24 @@ mod tests {
         let ours = InMemory::parse(&served[0]).unwrap();
         assert_eq!(ours.tag, "darner:our.movie");
         assert_ne!(ours.address, icons.as_ptr().addr());
-        // Only a movie loaded by a movie is answered with the copy.
+        // only a movie loaded by a movie is answered with the copy.
         assert_eq!(ask(2, &name, &one), [""; 0]);
 
-        // The same movie under another tag shares the copy.
+        // the same movie under another tag shares the copy.
         assert_eq!(ask(0, &name, &two), [""; 0]);
         assert_eq!(ask(3, &name, &two), served);
 
-        // The tag at another address is not the movie the copy was made of.
+        // the tag at another address is not the movie the copy was made of.
         let moved = in_memory(&again, "tag-one");
         assert_eq!(ask(3, &name, &moved), [""; 0]);
 
-        // Another movie handed over under the tag ends the copy's use there.
+        // another movie handed over under the tag ends the copy's use there.
         let replaced = in_memory(&other, "tag-one");
         assert_eq!(ask(0, &name, &replaced), [""; 0]);
         assert_eq!(ask(3, &name, &one), [""; 0]);
         assert_eq!(ask(3, &name, &two), served);
 
-        // The style is picked again on every load: the last device used
+        // the style is picked again on every load: the last device used
         // changes what the next load shows.
         want(Some(Style::PlayStation));
         let symbols = ask(3, &name, &two);
@@ -1085,7 +1085,7 @@ mod tests {
             InMemory::parse(&symbols[0]).unwrap().tag,
             "darner:our.movie"
         );
-        // The title's own Xbox pictures are served as our copy too, so that
+        // the title's own Xbox pictures are served as our copy too, so that
         // it carries every look's alternate classes.
         want(None);
         let xbox = ask(3, &name, &two);
@@ -1097,7 +1097,7 @@ mod tests {
         want(Some(Style::PlayStation));
         assert_eq!(ask(3, &name, &two), symbols, "each style is drawn once");
 
-        // Every served copy exports each look's icons, and an icon's class
+        // every served copy exports each look's icons, and an icon's class
         // is looked up as its live class, which shows the look picked now:
         // the probe the live icons ask each frame names that look's marker.
         let exported = EXPORTED.each_ref().map(|look| look.load(Ordering::Relaxed));
@@ -1115,7 +1115,7 @@ mod tests {
         assert_eq!(redirected(LOOK_PROBE), Some(LOOK_MARKERS[1]));
         want(None);
         assert_eq!(redirected(LOOK_PROBE), Some(LOOK_MARKERS[0]));
-        // Other classes, and icons no copy exports, are looked up as asked.
+        // other classes, and icons no copy exports, are looked up as asked.
         assert_eq!(redirected(b"platform_xbsx.input_icons.Main"), None);
         assert_eq!(redirected(b"rockstar.input_icons.InputIconV2"), None);
         let all = exported.iter().fold(0, |all, &look| all | look);
@@ -1126,16 +1126,16 @@ mod tests {
         );
     }
 
-    /// What the stand-in lookup answers for a name of ours.
+    /// what the stand-in lookup answers for a name of ours.
     static ALTERNATE_ANSWER: AtomicU8 = AtomicU8::new(0);
-    /// The names the stand-in lookup was asked, in order.
+    /// the names the stand-in lookup was asked, in order.
     static ASKED: Mutex<Vec<Vec<u8>>> = Mutex::new(Vec::new());
-    /// The object the stand-in answers for the title's own name.
+    /// the object the stand-in answers for the title's own name.
     const TITLES_CLASS: usize = 0x7171;
-    /// The object it answers for a name of ours that is found.
+    /// the object it answers for a name of ours that is found.
     const OUR_CLASS: usize = 0x0042;
 
-    /// A value as the lookup writes it: its kind in the first word, an
+    /// a value as the lookup writes it: its kind in the first word, an
     /// object's pointer at `VALUE_OBJECT_OFFSET_WORDS`.
     fn value(kind: u32, object: usize) -> [u32; 8] {
         let mut words = [0u32; 8];
@@ -1150,7 +1150,7 @@ mod tests {
         words
     }
 
-    /// Stands in for the title's lookup: the title's own names are found;
+    /// stands in for the title's lookup: the title's own names are found;
     /// a name of ours gets [`ALTERNATE_ANSWER`] (0 found, 1 a null object,
     /// 2 a value of another kind).
     unsafe extern "system" fn stand_in(
@@ -1177,7 +1177,7 @@ mod tests {
     #[test]
     fn a_lookup_of_ours_that_finds_no_class_falls_back_to_the_titles_name() {
         CLASS_LOOKUP.store(stand_in as *const () as usize, Ordering::Release);
-        // The live icons' probe is always looked up as a name of ours.
+        // the live icons' probe is always looked up as a name of ours.
         let asked = LOOK_PROBE;
         let object = |out: &[u32; 8]| {
             let mut pointer = [0u8; 8];

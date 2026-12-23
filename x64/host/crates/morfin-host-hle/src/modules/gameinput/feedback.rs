@@ -1,11 +1,11 @@
-//! The title scales its own effects. At zero it can still submit nonzero
-//! GameInput levels, trigger effects and PadHaptics audio. Mute all three,
+//! the title scales its own effects. at zero it can still submit nonzero
+//! GameInput levels, trigger effects and PadHaptics audio. mute all three,
 //! without applying a second gain curve at any other slider position.
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::{haptics, playstation};
 
-// Even generations are audible. Invalidate requests on each edge so even
+// even generations are audible. invalidate requests on each edge so even
 // a mute/unmute between worker ticks cannot replay a held effect.
 static GENERATION: AtomicU32 = AtomicU32::new(0);
 
@@ -37,12 +37,12 @@ impl Feedback {
         if !self.enabled() {
             return Motors::default();
         }
-        // Even generation leaves bit 32 available as a pending flag.
+        // even generation leaves bit 32 available as a pending flag.
         Motors((u64::from(self.0 | 1) << 32) | (u64::from(low) << 16) | u64::from(high))
     }
 }
 
-/// Only the title's settings manager publishes this value. Hardware I/O
+/// only the title's settings manager publishes this value. hardware I/O
 /// stays on the output threads, even when the title stops issuing requests.
 pub(crate) fn set_feedback_strength(strength: u32) {
     let previous = Feedback::current();
@@ -61,8 +61,8 @@ pub(crate) fn set_feedback_strength(strength: u32) {
     }
 }
 
-/// Latest motor request. Zero is an empty mailbox, distinct from an
-/// explicit stop. A stale request resolves to a stop at the output device.
+/// latest motor request. zero is an empty mailbox, distinct from an
+/// explicit stop. a stale request resolves to a stop at the output device.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(super) struct Motors(pub(super) u64);
 

@@ -1,5 +1,5 @@
-//! The F10 settings: what they show, how they are drawn, and what lies
-//! under the pointer. What a setting means and does is the owner's.
+//! the F10 settings: what they show, how they are drawn, and what lies
+//! under the pointer. what a setting means and does is the owner's.
 
 use crate::canvas::Picture;
 use crate::geometry::{Point, Size};
@@ -11,7 +11,7 @@ mod layout;
 #[cfg(test)]
 mod tests;
 
-/// The panel's size; it is always the same.
+/// the panel's size; it is always the same.
 pub const SIZE: Size = Size::new(1060.0, 630.0);
 
 #[derive(Debug, Clone, PartialEq)]
@@ -23,15 +23,15 @@ pub struct SettingsView {
     pub fps: Option<f32>,
     pub vram: Option<Vram>,
     pub rows: Vec<Row>,
-    /// The index in `rows` of the selected setting.
+    /// the index in `rows` of the selected setting.
     pub selected: usize,
-    /// How far the list is scrolled, in design units.
+    /// how far the list is scrolled, in design units.
     pub scroll: f32,
     pub info: Info,
-    /// What just happened: "Upscaling mode: Balanced".
+    /// what just happened: "Upscaling mode: Balanced".
     pub status: Option<Status>,
     pub hints: Vec<KeyHint>,
-    /// What the pointer is on, to light it.
+    /// what the pointer is on, to light it.
     pub hover: Option<Target>,
 }
 
@@ -46,17 +46,17 @@ pub enum Row {
 pub struct Setting {
     pub label: String,
     pub control: Control,
-    /// Differs from its default.
+    /// differs from its default.
     pub changed: bool,
     /// "Next start", "Environment".
     pub tag: Option<Tag>,
 }
 
-/// A short note beside a setting's label.
+/// a short note beside a setting's label.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tag {
     pub text: String,
-    /// The choice does not do what it says, shown in the warning colour.
+    /// the choice does not do what it says, shown in the warning colour.
     pub warn: bool,
 }
 
@@ -73,45 +73,45 @@ pub enum Control {
     Slider { value: String, fraction: f32 },
     Key { text: String, listening: bool },
     Button(String),
-    /// Shown, not changeable here.
+    /// shown, not changeable here.
     Fixed(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Info {
     pub title: String,
-    /// What to do about a choice that does not work, above the description.
+    /// what to do about a choice that does not work, above the description.
     pub notice: Option<String>,
     pub about: String,
     /// "Applies" "Now", "Default" "On".
     pub facts: Vec<(String, String)>,
-    /// Offers "Reset to default".
+    /// offers "Reset to default".
     pub reset: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Status {
     pub text: String,
-    /// Something went wrong.
+    /// something went wrong.
     pub problem: bool,
 }
 
-/// What the pointer is on. Rows are indices in [`SettingsView::rows`].
+/// what the pointer is on. rows are indices in [`SettingsView::rows`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Target {
     Tab(usize),
     Close,
-    /// A setting's row, beside its control.
+    /// a setting's row, beside its control.
     Row(usize),
     Previous(usize),
     Next(usize),
     Switch(usize),
-    /// A slider, and the fraction the pointer means.
+    /// a slider, and the fraction the pointer means.
     Slider(usize, f32),
-    /// A key binding or a button.
+    /// a key binding or a button.
     Press(usize),
     Reset,
-    /// The scroll bar, and the scroll the pointer means.
+    /// the scroll bar, and the scroll the pointer means.
     Scrollbar(f32),
 }
 
@@ -124,12 +124,12 @@ impl SettingsView {
         draw::panel(self, theme, scale, opacity)
     }
 
-    /// What is at `at`, in design units from the panel's top left corner.
+    /// what is at `at`, in design units from the panel's top left corner.
     pub fn target(&self, at: Point) -> Option<Target> {
         layout::target(self, at)
     }
 
-    /// The fraction a pointer at `at` means on the slider of `row`, also
+    /// the fraction a pointer at `at` means on the slider of `row`, also
     /// when it has left the row during a drag.
     pub fn slider_fraction(&self, row: usize, at: Point) -> f32 {
         match self.rows.get(row) {
@@ -140,17 +140,17 @@ impl SettingsView {
         }
     }
 
-    /// The scroll a pointer at `at` means while the scroll bar is dragged.
+    /// the scroll a pointer at `at` means while the scroll bar is dragged.
     pub fn scroll_at(&self, at: Point) -> f32 {
         layout::List::new(self).scroll_at(at)
     }
 
-    /// The furthest the list scrolls.
+    /// the furthest the list scrolls.
     pub fn scroll_most(&self) -> f32 {
         layout::List::new(self).most
     }
 
-    /// The scroll nearest to the present one that shows `row` whole, with
+    /// the scroll nearest to the present one that shows `row` whole, with
     /// its heading when it is the first under one.
     pub fn scroll_to(&self, row: usize) -> f32 {
         layout::List::new(self).scroll_to(row)

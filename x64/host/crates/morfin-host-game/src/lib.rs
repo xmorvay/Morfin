@@ -1,4 +1,4 @@
-//! Everything specific to the title: its container formats, build
+//! everything specific to the title: its container formats, build
 //! identities, and the hooks we place in its code (located by per-build
 //! offsets or byte-pattern signatures).
 
@@ -9,7 +9,7 @@ pub mod settings;
 pub mod sgd5;
 pub mod subrender;
 
-/// A single machine-code patch within a known build image.
+/// a single machine-code patch within a known build image.
 #[derive(Debug, Clone, Copy)]
 pub struct CodePatch {
     pub name: &'static str,
@@ -18,22 +18,22 @@ pub struct CodePatch {
     pub write: &'static [u8],
 }
 
-/// A specific build of the title executable we know how to run.
+/// a specific build of the title executable we know how to run.
 #[derive(Debug, Clone, Copy)]
 pub struct KnownBuild {
-    /// Our own label, e.g. "1.0.0 retail".
+    /// our own label, e.g. "1.0.0 retail".
     pub label: &'static str,
     /// BLAKE3 of the original executable, hex.
     pub blake3: &'static str,
-    /// Checked offsets for the button prompt hook.
+    /// checked offsets for the button prompt hook.
     pub key_prompts: prompts::HookOffsets,
-    /// Spatial reflection and shadow denoisers replaced by DLSS Ray Reconstruction.
+    /// spatial reflection and shadow denoisers replaced by DLSS Ray Reconstruction.
     pub denoiser_filters: &'static [CodePatch],
-    /// Temporal reflection and GI history, disabled only by MORFIN_TITLE_DENOISERS=0.
+    /// temporal reflection and GI history, disabled only by MORFIN_TITLE_DENOISERS=0.
     pub denoiser_histories: &'static [CodePatch],
 }
 
-/// Builds for which we have checked denoiser offsets.
+/// builds for which we have checked denoiser offsets.
 pub const KNOWN_BUILDS: &[KnownBuild] = &[KnownBuild {
     label: "Series X 1.0.2.1",
     blake3: "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93",
@@ -86,7 +86,7 @@ pub const KNOWN_BUILDS: &[KnownBuild] = &[KnownBuild {
     ],
 }];
 
-/// Looks up a build by the BLAKE3 hash of its executable.
+/// looks up a build by the BLAKE3 hash of its executable.
 pub fn identify(blake3_hex: &str) -> Option<&'static KnownBuild> {
     KNOWN_BUILDS
         .iter()

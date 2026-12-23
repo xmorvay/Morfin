@@ -1,16 +1,16 @@
-//! Names the faulting code when title code crashes.
+//! names the faulting code when title code crashes.
 //!
-//! A vectored handler sees every exception first, so it only prints the
+//! a vectored handler sees every exception first, so it only prints the
 //! kinds that end a process (access violations and the like, and
 //! breakpoints: titles assert with `int3`, fatal without a debugger) as
 //! first-chance, since a handler may still take them (ntdll's loader does
-//! with its own probes). What nobody handles, of any kind (an uncaught C++
+//! with its own probes). what nobody handles, of any kind (an uncaught C++
 //! exception too), is reported from the unhandled-exception filter
 //! (`report_unhandled`, which the runtime calls ahead of the title's own)
 //! and appended to the crash log, with the title's last debug output, which
-//! often states the reason. Panics of ours go to the crash log too.
+//! often states the reason. panics of ours go to the crash log too.
 //!
-//! Heap corruption (`0xC0000374`) is the exception: the unhandled filter
+//! heap corruption (`0xC0000374`) is the exception: the unhandled filter
 //! does not run for it, and the damaged heap cannot be used to describe it,
 //! so the vectored handler reports it at once without allocating (see
 //! `heap_report`).
@@ -34,10 +34,10 @@ use windows_sys::Win32::System::LibraryLoader::{
 use windows_sys::Win32::System::Threading::GetCurrentThreadStackLimits;
 
 const EXCEPTION_CONTINUE_SEARCH: i32 = 0;
-/// Frames listed per report.
+/// frames listed per report.
 pub(crate) const MAX_FRAMES: usize = 40;
 
-/// Only plain values cross into the fault handler. Even a fault during
+/// only plain values cross into the fault handler. even a fault during
 /// unwinding must never leave a pointer into a compiler worker's stack.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PsoPhase {
@@ -98,12 +98,12 @@ pub fn with_pso_context<T>(context: PsoContext, call: impl FnOnce() -> T) -> T {
     call()
 }
 
-/// The file crash reports are appended to, besides being printed.
+/// the file crash reports are appended to, besides being printed.
 static LOG: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
-// Opening a path can allocate. Keep an append handle ready for SEH.
+// opening a path can allocate. keep an append handle ready for SEH.
 static SEH_LOG: std::sync::OnceLock<std::fs::File> = std::sync::OnceLock::new();
 
-/// Also appends every unhandled-exception report and panic to `file`, so a
+/// also appends every unhandled-exception report and panic to `file`, so a
 /// crash can be read after the console is gone.
 pub fn log_crashes_to(file: std::path::PathBuf) {
     if LOG.set(file).is_ok() {
@@ -123,7 +123,7 @@ pub fn log_crashes_to(file: std::path::PathBuf) {
     }
 }
 
-/// Prints a trapped import or other non-exception failure and appends it to
+/// prints a trapped import or other non-exception failure and appends it to
 /// the crash log even if the launcher closed its stderr pipe.
 pub fn log_crash(text: &str) {
     morfin_host_core::logging::flush();
@@ -156,12 +156,12 @@ fn write_header(file: &mut impl Write) {
     let _ = file.write_all(header.as_str().as_bytes());
 }
 
-/// The title's last debug messages, kept for crash reports.
+/// the title's last debug messages, kept for crash reports.
 static SAID: std::sync::Mutex<std::collections::VecDeque<String>> =
     std::sync::Mutex::new(std::collections::VecDeque::new());
 const SAID_MESSAGES: usize = 8;
 
-/// Keeps a debug message (possibly multiline) for the next crash report.
+/// keeps a debug message (possibly multiline) for the next crash report.
 pub fn note_title_output(message: &str) {
     if message.is_empty() {
         return;
@@ -173,7 +173,7 @@ pub fn note_title_output(message: &str) {
     said.push_back(message.to_owned());
 }
 
-/// The kept lines, one per report line; nothing if another thread holds
+/// the kept lines, one per report line; nothing if another thread holds
 /// them (it may be the one that faulted).
 fn title_output() -> String {
     let Ok(said) = SAID.try_lock() else {
@@ -182,7 +182,7 @@ fn title_output() -> String {
     format_title_output(said.iter().map(String::as_str))
 }
 
-// The launcher reads stderr and the crash log one line at a time. A continuation
+// the launcher reads stderr and the crash log one line at a time. a continuation
 // of an OutputDebugString message must never look like a new fault header.
 fn title_lines<'a>(messages: impl Iterator<Item = &'a str>) -> impl Iterator<Item = &'a str> {
     messages
@@ -200,8 +200,8 @@ fn format_title_output<'a>(messages: impl Iterator<Item = &'a str>) -> String {
     output
 }
 
-/// Install only the final crash reporter for tools that run the GPU driver
-/// without loading the title. Do not intercept handled exceptions or emulate
+/// install only the final crash reporter for tools that run the GPU driver
+/// without loading the title. do not intercept handled exceptions or emulate
 /// any title instructions during offline shader compilation.
 pub fn report_unhandled_crashes() {
     unsafe extern "system" fn filter(info: *const EXCEPTION_POINTERS) -> i32 {
@@ -214,21 +214,21 @@ pub fn report_unhandled_crashes() {
     unsafe { SetUnhandledExceptionFilter(Some(filter)) };
 }
 
-/// Installs the handlers; call once before running title code.
+/// installs the handlers; call once before running title code.
 pub fn report_crashes() {
     // SAFETY: the handler stays valid for the process lifetime.
     unsafe { AddVectoredExceptionHandler(0, Some(handler)) };
-    // The title later installs its own filter and calls report_unhandled first.
+    // the title later installs its own filter and calls report_unhandled first.
     report_unhandled_crashes();
     #[cfg(feature = "diagnostics")]
     crate::tls_watch::install();
 }
 
 /// `STATUS_HEAP_CORRUPTION`: ntdll found a damaged heap block (a double
-/// free, a write past an allocation). Nothing continues after it.
+/// free, a write past an allocation). nothing continues after it.
 const HEAP_CORRUPTION: i32 = 0xC000_0374_u32 as i32;
 
-/// What the vectored handler reports as it happens.
+/// what the vectored handler reports as it happens.
 const FATAL: [i32; 7] = [
     EXCEPTION_ACCESS_VIOLATION,
     EXCEPTION_ILLEGAL_INSTRUCTION,
@@ -243,11 +243,11 @@ fn is_fatal(code: i32) -> bool {
     FATAL.contains(&code)
 }
 
-/// Fallback for instructions left by `console_insn::emulate`. Leave `clzero`
+/// fallback for instructions left by `console_insn::emulate`. leave `clzero`
 /// to that handler alone: it may have refused an unwritable cache line.
 /// `monitorx`/`mwaitx` are wait hints, so a spin loop works with mwaitx as a yield.
 unsafe fn emulate_amd_only(info: *mut EXCEPTION_POINTERS) -> bool {
-    // SAFETY: the system passes valid exception pointers. The faulting
+    // SAFETY: the system passes valid exception pointers. the faulting
     // instruction's first byte was readable when the CPU fetched it, and
     // with it the rest of its page; that it still is rests on the title
     // not unmapping or protecting code another of its threads is running
@@ -259,7 +259,7 @@ unsafe fn emulate_amd_only(info: *mut EXCEPTION_POINTERS) -> bool {
             return false;
         }
         let code = context.Rip as *const u8;
-        // Only bytes inside the faulting instruction's page are read, by
+        // only bytes inside the faulting instruction's page are read, by
         // every form below: the next page may not be mapped, and an
         // instruction the CPU refused may be one byte long.
         let room = 0x1000 - (context.Rip as usize & 0xfff);
@@ -274,7 +274,7 @@ unsafe fn emulate_amd_only(info: *mut EXCEPTION_POINTERS) -> bool {
                     && let Some(end) =
                         clwb_loop_end(*gpr(context, pass.base), *gpr(context, pass.limit))
                 {
-                    // A whole write-back loop in one exception (see `clwb_loop`).
+                    // a whole write-back loop in one exception (see `clwb_loop`).
                     let limit = *gpr(context, pass.limit);
                     *gpr(context, pass.base) = end;
                     let flags = cmp_flags(end, limit);
@@ -283,7 +283,7 @@ unsafe fn emulate_amd_only(info: *mut EXCEPTION_POINTERS) -> bool {
                     return true;
                 }
                 if let Some(len) = clwb_len(&bytes[..n]) {
-                    // A write-back hint: the PC's memory is coherent, so it has nothing to do.
+                    // a write-back hint: the PC's memory is coherent, so it has nothing to do.
                     context.Rip += len as u64;
                     return true;
                 }
@@ -300,7 +300,7 @@ unsafe fn emulate_amd_only(info: *mut EXCEPTION_POINTERS) -> bool {
 }
 
 /// `clwb m8` (`66 [rex] 0f ae /6`, a memory operand), which Intel CPUs before
-/// Ice Lake lack: its length, or `None` for any other instruction or one
+/// ice Lake lack: its length, or `None` for any other instruction or one
 /// that does not end inside `code` (the bytes read of the faulting page).
 fn clwb_len(code: &[u8]) -> Option<usize> {
     let at = if *code.get(1)? & 0xf0 == 0x40 { 2 } else { 1 };
@@ -327,7 +327,7 @@ fn clwb_len(code: &[u8]) -> Option<usize> {
     (len <= code.len()).then_some(len)
 }
 
-/// A `clwb` write-back loop as the title's compilers build it, one cache line a
+/// a `clwb` write-back loop as the title's compilers build it, one cache line a
 /// pass (`base` and `limit` any registers):
 ///
 /// ```text
@@ -337,17 +337,17 @@ fn clwb_len(code: &[u8]) -> Option<usize> {
 ///      jbe  top
 /// ```
 ///
-/// An exception costs about a microsecond and the title writes back whole
+/// an exception costs about a microsecond and the title writes back whole
 /// buffers this way while it loads, so the loop is done in one: `clwb` has
 /// nothing to do on the PC, `base` ends past `limit` as the last pass leaves it.
 struct ClwbLoop {
     base: u8,
     limit: u8,
-    /// Bytes from `clwb` to the instruction after `jbe`.
+    /// bytes from `clwb` to the instruction after `jbe`.
     len: usize,
 }
 
-/// The `base` a [`clwb_loop`] leaves when it ends without `add base, 0x40`
+/// the `base` a [`clwb_loop`] leaves when it ends without `add base, 0x40`
 /// carrying past `u64::MAX`, or `None` if it would (the loop is then left to
 /// the processor, its `clwb` done alone).
 fn clwb_loop_end(base: u64, limit: u64) -> Option<u64> {
@@ -398,7 +398,7 @@ fn clwb_loop(code: &[u8]) -> Option<ClwbLoop> {
     (limit != base).then_some(ClwbLoop { base, limit, len })
 }
 
-/// The general register numbered `n` as instructions encode it.
+/// the general register numbered `n` as instructions encode it.
 fn gpr(context: &mut CONTEXT, n: u8) -> &mut u64 {
     match n & 15 {
         0 => &mut context.Rax,
@@ -420,7 +420,7 @@ fn gpr(context: &mut CONTEXT, n: u8) -> &mut u64 {
     }
 }
 
-/// The status flags `cmp a, b` leaves (CF, PF, AF, ZF, SF, OF) as `EFLAGS` bits.
+/// the status flags `cmp a, b` leaves (CF, PF, AF, ZF, SF, OF) as `EFLAGS` bits.
 fn cmp_flags(a: u64, b: u64) -> u32 {
     let r = a.wrapping_sub(b);
     u32::from(a < b)
@@ -482,7 +482,7 @@ fn sse4a(code: &[u8], xmm: &mut [M128A; 16]) -> Option<usize> {
 }
 
 pub(crate) unsafe extern "system" fn handler(info: *mut EXCEPTION_POINTERS) -> i32 {
-    // A fault inside the heap-corruption report (its unwind reading a
+    // a fault inside the heap-corruption report (its unwind reading a
     // damaged frame) must not enter recovery, emulation or another report.
     if heap_report::reporting_on_this_thread() {
         return EXCEPTION_CONTINUE_SEARCH;
@@ -514,7 +514,7 @@ pub(crate) unsafe extern "system" fn handler(info: *mut EXCEPTION_POINTERS) -> i
     EXCEPTION_CONTINUE_SEARCH
 }
 
-/// For an unhandled-exception filter: reports the exception that is about
+/// for an unhandled-exception filter: reports the exception that is about
 /// to end the process, and appends it to the crash log.
 ///
 /// # Safety
@@ -524,7 +524,7 @@ pub unsafe fn report_unhandled(info: *const EXCEPTION_POINTERS) {
     unsafe { report("unhandled exception", info, true) };
 }
 
-/// Diagnostic pointers may be stale. Let Windows check the source range and
+/// diagnostic pointers may be stale. let Windows check the source range and
 /// discard partial reads instead of faulting again inside the crash reporter.
 fn diagnostic_read(address: usize, bytes: &mut [u8]) -> bool {
     use windows_sys::Win32::System::Diagnostics::Debug::ReadProcessMemory;
@@ -552,7 +552,7 @@ fn diagnostic_bytes<const N: usize>(address: usize) -> Option<[u8; N]> {
     diagnostic_read(address, &mut bytes).then_some(bytes)
 }
 
-// The faulting thread may hold the allocator lock. Format into fixed
+// the faulting thread may hold the allocator lock. format into fixed
 // storage, keeping a complete UTF-8 prefix if a diagnostic is too long.
 struct Text<const N: usize> {
     bytes: [u8; N],
@@ -610,7 +610,7 @@ macro_rules! fixed {
     }};
 }
 
-/// Up to one x86 instruction, without probing beyond the faulting page.
+/// up to one x86 instruction, without probing beyond the faulting page.
 fn instruction_bytes(at: usize) -> Text<45> {
     let mut buffer = [0; 15];
     let n = (0x1000 - (at & 0xfff)).min(buffer.len());
@@ -625,7 +625,7 @@ fn instruction_bytes(at: usize) -> Text<45> {
     text
 }
 
-/// Look for the NUL terminator in bounded chunks, never probing the next
+/// look for the NUL terminator in bounded chunks, never probing the next
 /// page until we know we need it.
 fn diagnostic_string(mut at: usize) -> Option<Text<1024>> {
     let mut bytes = [0; 1024];
@@ -660,7 +660,7 @@ fn diagnostic_string(mut at: usize) -> Option<Text<1024>> {
 const CPP_EXCEPTION: i32 = 0xE06D_7363_u32 as i32;
 const CPP_MAGIC: usize = 0x1993_0520;
 
-/// MSVC rethrows have no ThrowInfo. Otherwise use the first catchable
+/// MSVC rethrows have no ThrowInfo. otherwise use the first catchable
 /// type for the name, even when the object or an optional base is unreadable.
 fn thrown(p: &[usize]) -> Text<2050> {
     let [CPP_MAGIC, object, info, image, ..] = *p else {
@@ -708,9 +708,9 @@ fn throw_detail(object: usize, info: usize, image: usize) -> Option<Text<2050>> 
         return Some(detail);
     }
 
-    // Bound the search even if the array count was damaged. A derived type
-    // may have another base before std::exception. Its PMD gives the byte
-    // displacement (+8). Skip virtual bases (+12 != -1) and their tables.
+    // bound the search even if the array count was damaged. a derived type
+    // may have another base before std::exception. its PMD gives the byte
+    // displacement (+8). skip virtual bases (+12 != -1) and their tables.
     const STD_EXCEPTION: &str = ".?AVexception@std@@";
     let message = || {
         let base = if first.as_str() == STD_EXCEPTION {
@@ -736,8 +736,8 @@ fn throw_detail(object: usize, info: usize, image: usize) -> Option<Text<2050>> 
     Some(detail)
 }
 
-// Bypass the stdio lock: the interrupted thread or the logger may hold it.
-// Only synchronous kernel32 calls are needed, with no console conversion.
+// bypass the stdio lock: the interrupted thread or the logger may hold it.
+// only synchronous kernel32 calls are needed, with no console conversion.
 struct SehStderr;
 
 impl Write for SehStderr {
@@ -777,8 +777,8 @@ impl Write for SehStderr {
     }
 }
 
-// Walk twice rather than buffering a whole report on a potentially exhausted
-// stack. A blocked pipe must never interrupt the file pass.
+// walk twice rather than buffering a whole report on a potentially exhausted
+// stack. a blocked pipe must never interrupt the file pass.
 fn report_to_sinks(
     file: Option<&mut dyn Write>,
     stderr: &mut dyn Write,
@@ -795,8 +795,8 @@ fn report_line(out: &mut dyn Write, line: &str) {
     let _ = out.write_all(b"\n");
 }
 
-/// At a title assertion the texture-request lists can show how wide a
-/// corrupting write was. Both the slot and the block may already be stale.
+/// at a title assertion the texture-request lists can show how wide a
+/// corrupting write was. both the slot and the block may already be stale.
 fn report_tls(array: usize, index: u32, mut line: impl FnMut(&str)) -> Option<bool> {
     if array == 0 {
         return None;
@@ -806,7 +806,7 @@ fn report_tls(array: usize, index: u32, mut line: impl FnMut(&str)) -> Option<bo
         .and_then(diagnostic_bytes)
         .map(usize::from_le_bytes)
         .filter(|&block| block != 0)?;
-    // Derive the watch evidence from these same checked reads. An
+    // derive the watch evidence from these same checked reads. an
     // unreadable word neither triggers the watch nor requires a retry.
     #[cfg(feature = "diagnostics")]
     let mut small_watched_word = false;
@@ -839,24 +839,24 @@ fn report_tls(array: usize, index: u32, mut line: impl FnMut(&str)) -> Option<bo
 }
 
 /// # Safety
-/// See [`report_unhandled`].
+/// see [`report_unhandled`].
 unsafe fn report(what: &str, info: *const EXCEPTION_POINTERS, to_file: bool) {
     // SAFETY: the system passes valid exception pointers.
     let (record, context) = unsafe { (&*(*info).ExceptionRecord, &*(*info).ContextRecord) };
     if record.ExceptionCode == HEAP_CORRUPTION {
-        // Use the preopened handle directly before attempting any other diagnostics.
+        // use the preopened handle directly before attempting any other diagnostics.
         // SAFETY: forwarded from the caller.
         unsafe { heap_report::report(info) };
         return;
     }
-    // Leave later faults, including a fault in the heap report, to the next handler.
+    // leave later faults, including a fault in the heap report, to the next handler.
     if heap_report::started() {
         return;
     }
     if to_file {
         morfin_host_core::logging::wait_drained_lockfree(150);
     }
-    // Report each line before attempting to unwind the next frame.
+    // report each line before attempting to unwind the next frame.
     let mut file = SEH_LOG.get().filter(|_| to_file);
     if let Some(handle) = &mut file {
         write_header(handle);
@@ -864,7 +864,7 @@ unsafe fn report(what: &str, info: *const EXCEPTION_POINTERS, to_file: bool) {
     let file = file.as_mut().map(|f| f as &mut dyn Write);
     report_to_sinks(file, &mut SehStderr, |out| {
         let mut line = |l: &str| report_line(out, l);
-        // A stack overflow may leave too little space for the detailed report.
+        // a stack overflow may leave too little space for the detailed report.
         if record.ExceptionCode == EXCEPTION_STACK_OVERFLOW {
             line(
                 fixed!(
@@ -964,7 +964,7 @@ fn report_details(
             std::arch::asm!("mov {}, gs:[0x58]", out(reg) array, options(nostack, readonly, preserves_flags))
         };
         let _watch = report_tls(array, index, &mut *line);
-        // The optional watch formatter allocates. It is only used in the
+        // the optional watch formatter allocates. it is only used in the
         // first-chance diagnostics path, never by report_unhandled.
         #[cfg(feature = "diagnostics")]
         if let Some(small) = _watch {
@@ -986,9 +986,9 @@ fn report_details(
     }
 }
 
-/// Return addresses of the faulting thread's frames, from the faulting
+/// return addresses of the faulting thread's frames, from the faulting
 /// instruction up, by the unwind data of each image (the Windows loader
-/// registered it for title images too). Code without unwind data (our
+/// registered it for title images too). code without unwind data (our
 /// thunks, leaf functions) is taken to have its return address at `rsp`.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn unwind(context: CONTEXT) -> Vec<u64> {
@@ -1000,11 +1000,11 @@ pub(crate) fn unwind(context: CONTEXT) -> Vec<u64> {
     frames
 }
 
-/// A `CONTEXT` at the 16-byte alignment the unwind and capture functions need.
+/// a `CONTEXT` at the 16-byte alignment the unwind and capture functions need.
 #[repr(C, align(16))]
 pub(crate) struct Aligned16(pub(crate) CONTEXT);
 
-/// Unwind any thread of the process, its stack being `low..high`;
+/// unwind any thread of the process, its stack being `low..high`;
 /// pushes no more than `MAX_FRAMES`, so it does not allocate when `frames`
 /// has that capacity (another thread may be suspended holding the heap).
 pub(crate) fn unwind_into(context: CONTEXT, low: usize, high: usize, frames: &mut Vec<u64>) {
@@ -1024,7 +1024,7 @@ fn walk_frames(context: CONTEXT, low: usize, high: usize, mut frame_at: impl FnM
     let context = &mut aligned.0;
     frame_at(0, context.Rip);
     for i in 1..MAX_FRAMES {
-        // Stop where reading the stack would fault inside this handler.
+        // stop where reading the stack would fault inside this handler.
         let rsp = context.Rsp as usize;
         let Some(rsp_end) = rsp.checked_add(8) else {
             break;
@@ -1036,7 +1036,7 @@ fn walk_frames(context: CONTEXT, low: usize, high: usize, mut frame_at: impl FnM
         // SAFETY: looks up the function table entry covering `Rip`, if any.
         let entry = unsafe { RtlLookupFunctionEntry(context.Rip, &mut image, null_mut()) };
         if entry.is_null() {
-            // A damaged stack pointer can be unaligned or point into an
+            // a damaged stack pointer can be unaligned or point into an
             // uncommitted page even within the recorded stack bounds.
             let Some(bytes) = diagnostic_bytes(rsp) else {
                 break;
@@ -1100,9 +1100,9 @@ fn module_of(address: usize) -> Option<Text<820>> {
     Some(text)
 }
 
-/// What is at `address`, for an access violation there: nothing, memory
+/// what is at `address`, for an access violation there: nothing, memory
 /// reserved but never committed, a guard page, or the protection the access
-/// broke (with the module, for an image's pages). Each points at a different
+/// broke (with the module, for an image's pages). each points at a different
 /// cause: a wild pointer, an allocation whose commit failed, a stack
 /// overrun, a write to code or constants.
 fn memory_at(address: usize) -> Text<900> {
@@ -1116,7 +1116,7 @@ fn memory_at(address: usize) -> Text<900> {
     // SAFETY: reads the address space's bookkeeping, not `address` itself.
     let n = unsafe { VirtualQuery(address as *const _, &mut info, size_of_val(&info)) };
     if n == 0 {
-        // Above the process's address space: Windows reports a
+        // above the process's address space: Windows reports a
         // non-canonical address as all ones.
         return "outside the address space".into();
     }
@@ -1142,7 +1142,7 @@ fn memory_at(address: usize) -> Text<900> {
     }
 }
 
-/// The report for [`HEAP_CORRUPTION`]. The heap is damaged and its lock may
+/// the report for [`HEAP_CORRUPTION`]. the heap is damaged and its lock may
 /// be held, by this thread or by one waiting on it, so nothing here
 /// allocates, formats through `String` or `Vec`, logs through `tracing`, or
 /// takes the loader lock: lines are formatted into a buffer on the stack,
@@ -1174,24 +1174,24 @@ mod heap_report {
     }
     const STD_ERROR_HANDLE: u32 = -12_i32 as u32;
 
-    /// Raw stack words printed from `rsp`, four to a line.
+    /// raw stack words printed from `rsp`, four to a line.
     const STACK_WORDS: usize = 32;
 
-    /// Set by the first report: heap corruption is reported once (a second
+    /// set by the first report: heap corruption is reported once (a second
     /// one is raised from the same damage, or from inside this report).
     static REPORTED: AtomicBool = AtomicBool::new(false);
 
-    /// The thread making the report, 0 before one starts (no thread has id 0).
+    /// the thread making the report, 0 before one starts (no thread has id 0).
     static REPORTER: AtomicU32 = AtomicU32::new(0);
 
-    /// Whether a heap-corruption report has started, on any thread: the
+    /// whether a heap-corruption report has started, on any thread: the
     /// heap is damaged from then on, so nothing else should be reported
     /// through it.
     pub(super) fn started() -> bool {
         REPORTED.load(Ordering::Acquire)
     }
 
-    /// Whether this thread is making the heap-corruption report (an
+    /// whether this thread is making the heap-corruption report (an
     /// exception now was raised inside it).
     pub(super) fn reporting_on_this_thread() -> bool {
         let reporter = REPORTER.load(Ordering::Acquire);
@@ -1199,7 +1199,7 @@ mod heap_report {
         reporter != 0 && reporter == unsafe { GetCurrentThreadId() }
     }
 
-    /// One report line, cut short rather than grown.
+    /// one report line, cut short rather than grown.
     pub(super) struct Line {
         bytes: [u8; 256],
         len: usize,
@@ -1210,7 +1210,7 @@ mod heap_report {
             Self { bytes: [0; 256], len: 0 }
         }
 
-        /// The line and its newline.
+        /// the line and its newline.
         pub(super) fn finish(&mut self) -> &[u8] {
             self.bytes[self.len] = b'\n';
             &self.bytes[..=self.len]
@@ -1250,7 +1250,7 @@ mod heap_report {
         }
     }
 
-    /// The base of the image `address` is in, from the address space's own
+    /// the base of the image `address` is in, from the address space's own
     /// bookkeeping.
     fn image_base(address: usize) -> Option<usize> {
         // SAFETY: a zeroed MEMORY_BASIC_INFORMATION is valid.
@@ -1261,9 +1261,9 @@ mod heap_report {
             .then_some(info.AllocationBase as usize)
     }
 
-    /// The loader's name for the image at `base`, from its module list, read
+    /// the loader's name for the image at `base`, from its module list, read
     /// without its lock: each read is checked, so a list another thread is
-    /// changing gives no name at worst. Returns the UTF-16 units in `name`.
+    /// changing gives no name at worst. returns the UTF-16 units in `name`.
     fn image_name(base: usize, name: &mut [u16; 128]) -> Option<usize> {
         let word = |at: usize| diagnostic_bytes::<8>(at).map(usize::from_le_bytes);
         let peb: usize;
@@ -1310,8 +1310,8 @@ mod heap_report {
         }
     }
 
-    /// The stack word `index` words above `rsp`, if it lies inside the
-    /// thread's stack `low..high` and reads; else why not. The address is
+    /// the stack word `index` words above `rsp`, if it lies inside the
+    /// thread's stack `low..high` and reads; else why not. the address is
     /// computed with checked arithmetic, so a damaged `rsp` cannot wrap
     /// around into some other mapping.
     pub(super) fn stack_word(rsp: usize, index: usize, low: usize, high: usize) -> Result<u64, &'static str> {
@@ -1325,7 +1325,7 @@ mod heap_report {
         diagnostic_bytes::<8>(at).map(u64::from_le_bytes).ok_or("unreadable")
     }
 
-    /// What can be said from the exception record and context alone, with
+    /// what can be said from the exception record and context alone, with
     /// checked reads of the stack: everything but the frames, whose unwind
     /// may fault on a damaged stack.
     fn write_core(handle: HANDLE, record: &EXCEPTION_RECORD, context: &CONTEXT, low: usize, high: usize) {
@@ -1399,7 +1399,7 @@ mod heap_report {
         {
             return;
         }
-        // From here an exception on this thread goes past the handlers of
+        // from here an exception on this thread goes past the handlers of
         // this module untouched (see `handler` and `report`).
         // SAFETY: no arguments.
         REPORTER.store(unsafe { GetCurrentThreadId() }, Ordering::Release);
@@ -1414,16 +1414,16 @@ mod heap_report {
         // runs on the faulting thread).
         unsafe { GetCurrentThreadStackLimits(&mut low, &mut high) };
 
-        // The crash log comes first and whole: a launcher that stopped
+        // the crash log comes first and whole: a launcher that stopped
         // draining stderr leaves a write to it blocked, which must not keep
-        // the report off disk. And what needs no unwind is written before
+        // the report off disk. and what needs no unwind is written before
         // the unwind, which may fault on a damaged frame: that fault is
         // passed on untouched and ends the process, with this much said.
         let mut line = Line::new();
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
-        // The record header the other crash-log entries start with.
+        // the record header the other crash-log entries start with.
         let _ = write!(line, "unix time {now}, process {}", std::process::id());
         write_all(log, line.finish());
         write_core(log, record, context, low, high);
@@ -1477,7 +1477,7 @@ mod clwb_loop_tests {
         assert_eq!(unsafe { crate::console_insn::emulate(&mut ctx.0) }, 0);
         assert_eq!(ctx.0.Rip, rip);
 
-        // Use a writable sentinel so a regression fails an assertion safely.
+        // use a writable sentinel so a regression fails an assertion safely.
         ctx.0.Rax = target.0.as_mut_ptr() as u64;
         let mut ptrs = EXCEPTION_POINTERS {
             ExceptionRecord: &mut record,
@@ -1520,7 +1520,7 @@ mod clwb_loop_tests {
         (ctx.0.Rip - code.0.as_ptr() as u64, ctx.0.Rax)
     }
 
-    /// A loop whose last `add` would carry past `u64::MAX` is not done in
+    /// a loop whose last `add` would carry past `u64::MAX` is not done in
     /// one (the processor would go round again from a small `base`): its
     /// `clwb` alone is stepped over and the processor runs the rest.
     #[test]
@@ -1532,9 +1532,9 @@ mod clwb_loop_tests {
         assert_eq!(run_loop(u64::MAX - 16, 0x100), (4, u64::MAX - 16));
     }
 
-    /// One exception at the last `code.len()` bytes of a page whose next
+    /// one exception at the last `code.len()` bytes of a page whose next
     /// page is reserved and not committed: whether it was emulated, and the
-    /// bytes stepped over. A read past the page would fault here.
+    /// bytes stepped over. a read past the page would fault here.
     fn at_page_end(code: &[u8]) -> (bool, u64) {
         use windows_sys::Win32::System::Memory::{
             MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_NOACCESS, PAGE_READWRITE, VirtualAlloc, VirtualFree,
@@ -1570,7 +1570,7 @@ mod clwb_loop_tests {
         (done, stepped)
     }
 
-    /// A whole `clwb` in the last four bytes of a page is emulated: the
+    /// a whole `clwb` in the last four bytes of a page is emulated: the
     /// bytes left in the page are what is read, not a fixed count.
     #[test]
     fn a_clwb_at_the_end_of_a_page_is_emulated() {
@@ -1578,7 +1578,7 @@ mod clwb_loop_tests {
         assert_eq!(at_page_end(&[0x66, 0x41, 0x0f, 0xae, 0x31]), (true, 5)); // clwb [r9]
     }
 
-    /// An instruction the CPU refused in the last bytes of a page, with
+    /// an instruction the CPU refused in the last bytes of a page, with
     /// the next page not there, is read no further than the page: no fault
     /// of the handler's own, and nothing emulated.
     #[test]
@@ -1619,7 +1619,7 @@ mod clwb_loop_tests {
         assert_eq!(clwb_len(&[0x66, 0x0f, 0xae, 0x38]), None); // clflushopt, /7
         assert_eq!(clwb_len(&[0x0f, 0xae, 0x30]), None); // xsaveopt, no 66
         assert_eq!(clwb_len(&[0x66, 0x0f, 0xae, 0xf0]), None); // register form
-        // Cut off by the end of the page: no length past the bytes read.
+        // cut off by the end of the page: no length past the bytes read.
         assert_eq!(clwb_len(&[0x66, 0x0f, 0xae, 0xb0, 0, 1]), None);
         assert_eq!(clwb_len(&[0x66, 0x0f, 0xae, 0x34]), None);
         assert_eq!(clwb_len(&[0x66, 0x41, 0x0f]), None);
@@ -1631,8 +1631,8 @@ mod clwb_loop_tests {
 mod report_tests {
     use super::*;
 
-    // Track only the reporting thread. Other tests and the harness may
-    // allocate concurrently. The counter itself uses constant native TLS.
+    // track only the reporting thread. other tests and the harness may
+    // allocate concurrently. the counter itself uses constant native TLS.
     struct CountAllocations;
     thread_local! {
         static ALLOCS: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
@@ -1678,7 +1678,7 @@ mod report_tests {
 
     #[test]
     fn unhandled_report_uses_no_heap_and_preserves_crash_evidence() {
-        // The hook, crash handle and title output are process-wide.
+        // the hook, crash handle and title output are process-wide.
         const CHILD: &str = "MORFIN_TEST_SEH_LOG";
         let Some(path) = std::env::var_os(CHILD) else {
             let path = std::env::temp_dir().join(format!("morfin-seh-{}.log", std::process::id()));
@@ -1695,7 +1695,7 @@ mod report_tests {
             assert!(output.status.success(), "{output:?}");
             assert!(log.contains("morfin: unhandled exception 0xc0000005 at "));
             let evidence = format!("  {}", sample_pso());
-            // The emergency stack and heap branches stay minimal.
+            // the emergency stack and heap branches stay minimal.
             assert_eq!(log.matches(&evidence).count(), 3);
             assert!(log.find("morfin: unhandled exception").unwrap() < log.find(&evidence).unwrap());
             assert!(log.find(&evidence).unwrap() < log.find("  rax ").unwrap());
@@ -1709,7 +1709,7 @@ mod report_tests {
         note_title_output("first\nsecond");
         let image = throw_image(&[(".J", 0)]);
         let value = 0x8007_000e_u32;
-        // SAFETY: zero is valid for these structures. The zero stack pointer
+        // SAFETY: zero is valid for these structures. the zero stack pointer
         // stops the walk at the synthetic faulting frame.
         let mut record: windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_RECORD =
             unsafe { std::mem::zeroed() };
@@ -1767,7 +1767,7 @@ mod report_tests {
     }
 
     fn leaf_frames(rsp: usize, low: usize, high: usize) -> Vec<u64> {
-        // SAFETY: zero is a valid CONTEXT. Low PCs have no unwind entry.
+        // SAFETY: zero is a valid CONTEXT. low PCs have no unwind entry.
         let mut context: CONTEXT = unsafe { std::mem::zeroed() };
         context.Rip = 0x1000;
         context.Rsp = rsp as u64;
@@ -1846,9 +1846,9 @@ mod report_tests {
         assert_eq!(text, b"morfin: unhandled exception\n  #0  module+0x10\n");
     }
 
-    /// A module image as an MSVC throw describes it: `ThrowInfo` at +0x100,
+    /// a module image as an MSVC throw describes it: `ThrowInfo` at +0x100,
     /// its catchable type array at +0x200, the types from +0x300 and their
-    /// descriptors from +0x400 (64 bytes each). Each type: its decorated
+    /// descriptors from +0x400 (64 bytes each). each type: its decorated
     /// name and the displacement of that base in the thrown object.
     fn throw_image(types: &[(&str, i32)]) -> Vec<u8> {
         let mut image = vec![0u8; 0x1000];
@@ -1894,7 +1894,7 @@ mod report_tests {
         assert_eq!(thrown(&p).as_str(), ".?AVruntime_error@std@@: invalid value");
     }
 
-    /// A class whose `std::exception` base is not its first (Boost's
+    /// a class whose `std::exception` base is not its first (Boost's
     /// `wrapexcept<E>` has `clone_base` ahead of `E`): the message pointer
     /// follows the table pointer of that base, not of the object.
     #[test]
@@ -1914,7 +1914,7 @@ mod report_tests {
         assert_eq!(thrown(&parameters(&image, 1)).as_str(), ".?AVwrapped@@");
     }
 
-    /// A virtual `std::exception` base is found through the object's own
+    /// a virtual `std::exception` base is found through the object's own
     /// tables, which the report does not walk.
     #[test]
     fn thrown_virtual_standard_exception_has_no_message() {
@@ -1974,7 +1974,7 @@ mod report_tests {
         assert!(diagnostic_string(end - 2).is_none());
         assert!(diagnostic_bytes::<4>(end - 2).is_none());
 
-        // The final word is readable but the next page is only reserved.
+        // the final word is readable but the next page is only reserved.
         // SAFETY: the last aligned word of the committed page.
         unsafe { pages.cast::<u64>().add(4096 / 8 - 1).write(0x2000) };
         assert_eq!(leaf_frames(end - 8, end - 8, end + 4096), [0x1000, 0x2000]);
@@ -2033,20 +2033,20 @@ mod heap_tests {
         let (low, high) = (base, base + 32);
         assert_eq!(heap_report::stack_word(base, 0, low, high), Ok(0x11));
         assert_eq!(heap_report::stack_word(base, 3, low, high), Ok(0x44));
-        // Readable, but past the top of the stack or below its bottom.
+        // readable, but past the top of the stack or below its bottom.
         assert_eq!(heap_report::stack_word(base, 4, low, high), Err("off-stack"));
         assert_eq!(heap_report::stack_word(base - 8, 0, low, high), Err("off-stack"));
-        // An address that would wrap around the address space.
+        // an address that would wrap around the address space.
         assert_eq!(heap_report::stack_word(usize::MAX - 7, 1, 0, usize::MAX), Err("off-stack"));
         assert_eq!(heap_report::stack_word(8, usize::MAX, 0, usize::MAX), Err("off-stack"));
-        // Inside the bounds given, but not mapped.
+        // inside the bounds given, but not mapped.
         assert_eq!(heap_report::stack_word(0x10, 0, 0, 0x1000), Err("unreadable"));
     }
 
     /// 0 until the other thread tried the lock, then 1 if it holds it.
     static HELD: AtomicU8 = AtomicU8::new(0);
 
-    /// Sets up a child: no fault dialog, the crash log at `log`, and the
+    /// sets up a child: no fault dialog, the crash log at `log`, and the
     /// process heap's lock held by another thread from now on, so a report
     /// that allocated would wait forever.
     fn child_with_heap_locked(log: std::path::PathBuf) {
@@ -2077,7 +2077,7 @@ mod heap_tests {
         }
     }
 
-    /// Ends this process with `code`, without the heap.
+    /// ends this process with `code`, without the heap.
     fn end_process(code: u32) -> ! {
         use windows_sys::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
         // SAFETY: ends this process.
@@ -2085,11 +2085,11 @@ mod heap_tests {
         unreachable!("the process was ended");
     }
 
-    /// The child: raises heap corruption with the process heap locked.
+    /// the child: raises heap corruption with the process heap locked.
     fn raise_heap_corruption(log: std::path::PathBuf) -> ! {
         use windows_sys::Win32::System::Diagnostics::Debug::RaiseException;
 
-        // Ends the process with the exception's code after the loader's
+        // ends the process with the exception's code after the loader's
         // handler, before Windows Error Reporting would see it.
         unsafe extern "system" fn end(info: *mut EXCEPTION_POINTERS) -> i32 {
             // SAFETY: the system passes valid exception pointers.
@@ -2112,11 +2112,11 @@ mod heap_tests {
         unreachable!("heap corruption continued");
     }
 
-    /// Exit code of the second child when both handlers passed the later
+    /// exit code of the second child when both handlers passed the later
     /// access violation on; 98 when the vectored handler did not.
     const PASSED_ON: u32 = 0x2A;
 
-    /// The child: once heap corruption is being reported, an access
+    /// the child: once heap corruption is being reported, an access
     /// violation on the reporting thread (as the unwind reading a damaged
     /// frame would raise) is passed on by the vectored handler and the
     /// unhandled filter alike, with nothing allocated or printed for it.
@@ -2153,9 +2153,9 @@ mod heap_tests {
         end_process(PASSED_ON);
     }
 
-    /// Runs the calling test again in a child with `var` set to a fresh log
-    /// path. Returns whether it ended within a minute, its exit code, its
-    /// stderr and the log. Both pipes are drained while it runs, so a child
+    /// runs the calling test again in a child with `var` set to a fresh log
+    /// path. returns whether it ended within a minute, its exit code, its
+    /// stderr and the log. both pipes are drained while it runs, so a child
     /// that fills one cannot look hung.
     fn run_child(var: &str) -> (bool, Option<i32>, String, String) {
         use std::io::Read as _;
@@ -2222,7 +2222,7 @@ mod heap_tests {
             assert!(lower.contains("\n  stack rsp+0x00: 0x"), "{report}");
         }
         assert!(file.starts_with("unix time "), "{file}");
-        // What needs no unwind is on disk before the unwind starts.
+        // what needs no unwind is on disk before the unwind starts.
         let core = file.find("\n  stack rsp+0xe0:").expect("the last stack line");
         let frame = file.find("\n  #0 ").expect("the first frame");
         assert!(core < frame, "{file}");

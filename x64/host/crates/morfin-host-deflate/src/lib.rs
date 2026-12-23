@@ -18,12 +18,12 @@ unsafe extern "C" {
     ) -> i32;
 }
 
-/// What a decompression ended with (`enum libdeflate_result`): 1 bad data, 2 short output (not given when the
+/// what a decompression ended with (`enum libdeflate_result`): 1 bad data, 2 short output (not given when the
 /// actual size is asked for), 3 insufficient space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Error(pub i32);
 
-/// A decompressor (a few KB of tables); not shared between threads.
+/// a decompressor (a few KB of tables); not shared between threads.
 pub struct Decompressor(*mut c_void);
 
 impl Decompressor {
@@ -33,18 +33,18 @@ impl Decompressor {
         (!d.is_null()).then_some(Decompressor(d))
     }
 
-    /// Decompresses the zlib stream at the start of `input` into `out`: the bytes written (the stream may be
-    /// shorter than `out`; bytes after the stream in `input` are left alone). Its Adler-32 is checked.
+    /// decompresses the zlib stream at the start of `input` into `out`: the bytes written (the stream may be
+    /// shorter than `out`; bytes after the stream in `input` are left alone). its Adler-32 is checked.
     pub fn zlib(&mut self, input: &[u8], out: &mut [u8]) -> Result<usize, Error> {
-        // SAFETY: MaybeUninit<u8> has the same layout as u8. The decoder
+        // SAFETY: MaybeUninit<u8> has the same layout as u8. the decoder
         // only writes bytes, so initialized output stays initialized.
         let out = unsafe { std::slice::from_raw_parts_mut(out.as_mut_ptr().cast(), out.len()) };
         self.zlib_uninit(input, out)
     }
 
-    /// Like [`Self::zlib`], but accepts uninitialized storage. Only an
+    /// like [`Self::zlib`], but accepts uninitialized storage. only an
     /// `Ok(n)` guarantees that the first `n` bytes are initialized and
-    /// verified. A failed decode may have partially written the output.
+    /// verified. a failed decode may have partially written the output.
     pub fn zlib_uninit(&mut self, input: &[u8], out: &mut [MaybeUninit<u8>]) -> Result<usize, Error> {
         let (mut used, mut written) = (0usize, 0usize);
         // SAFETY: a live decompressor, readable input and exclusive writable
@@ -75,7 +75,7 @@ impl Drop for Decompressor {
 mod tests {
     use super::*;
 
-    /// Python's `zlib.compress(b"hello hello hello hello")`, then three bytes that are not the stream's.
+    /// python's `zlib.compress(b"hello hello hello hello")`, then three bytes that are not the stream's.
     const HELLO: [u8; 19] = [
         0x78, 0x9c, 0xcb, 0x48, 0xcd, 0xc9, 0xc9, 0x57, 0xc8, 0x40, 0x27, 0x01, 0x68, 0x03, 0x08,
         0xb1, 0x00, 0x00, 0x00,
@@ -118,13 +118,13 @@ mod tests {
         let mut out = [0xaau8; 32];
         assert_eq!(d.zlib(stream, &mut out), Ok(text.len()));
         assert_eq!(&out[..text.len()], text);
-        // Trailing input is ignored. With an exact fit, guard the end of the output slice.
+        // trailing input is ignored. with an exact fit, guard the end of the output slice.
         out.fill(0xaa);
         assert_eq!(d.zlib(&HELLO, &mut out[..text.len()]), Ok(text.len()));
         assert_eq!(&out[..text.len()], text);
         assert!(out[text.len()..].iter().all(|&b| b == 0xaa));
 
-        // Insufficient space, then bad data: cut short, a wrong checksum, no stream.
+        // insufficient space, then bad data: cut short, a wrong checksum, no stream.
         assert_eq!(d.zlib(stream, &mut out[..text.len() - 1]), Err(Error(3)));
         assert_eq!(d.zlib(stream, &mut []), Err(Error(3)));
         assert_eq!(d.zlib(&stream[..15], &mut out), Err(Error(1)));
@@ -134,7 +134,7 @@ mod tests {
         assert_eq!(d.zlib(&wrong, &mut out), Err(Error(1)));
         assert_eq!(d.zlib(&[], &mut out), Err(Error(1)));
         assert_eq!(d.zlib(&[0; 16], &mut out), Err(Error(1)));
-        // The decompressor is good for the next stream after an error.
+        // the decompressor is good for the next stream after an error.
         out.fill(0xaa);
         assert_eq!(d.zlib(stream, &mut out), Ok(text.len()));
         assert_eq!(&out[..text.len()], text);

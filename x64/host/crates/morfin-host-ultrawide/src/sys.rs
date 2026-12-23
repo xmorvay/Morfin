@@ -46,10 +46,10 @@ pub fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
 }
 
-/// The folder [`crate::start`] was given (where uw-options.ini lives).
+/// the folder [`crate::start`] was given (where uw-options.ini lives).
 pub static DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
-/// The options folder (the upstream DLL's own folder; here the one given to [`crate::start`]).
+/// the options folder (the upstream DLL's own folder; here the one given to [`crate::start`]).
 pub fn dll_dir() -> PathBuf {
     DIR.get().cloned().unwrap_or_default()
 }

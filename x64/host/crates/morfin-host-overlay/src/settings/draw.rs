@@ -95,7 +95,7 @@ fn list(c: &mut Canvas, t: &Theme, view: &SettingsView) {
             match &view.rows[i] {
                 Row::Heading { title, major, .. } => {
                     let style = if *major { TITLE } else { TextStyle::new(Face::Bold, 15.0) };
-                    // Wait until the heading clears the footer, including descenders.
+                    // wait until the heading clears the footer, including descenders.
                     let y = rect.y + line.title_middle;
                     if y + NOTE_HEIGHT / 2.0 > LIST.bottom() {
                         break;

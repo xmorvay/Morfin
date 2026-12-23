@@ -1,6 +1,6 @@
 //! MORFIN_MIXER_CADENCE=1 observes the first live group with an output object
-//! through the existing haptics hook. It never requests a hook or a player.
-//! The title can skip inactive groups. Even a long gap between visits to this
+//! through the existing haptics hook. it never requests a hook or a player.
+//! the title can skip inactive groups. even a long gap between visits to this
 //! group says nothing by itself about spatial render passes or underruns.
 
 use super::{FRAME, GROUP_OUTPUT, RATE};
@@ -9,7 +9,7 @@ use std::sync::{Mutex, OnceLock};
 use windows_sys::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 
-// Five minutes at nominal cadence. Single-use slots keep the callback
+// five minutes at nominal cadence. single-use slots keep the callback
 // independent of slow reports, even if two mixer threads overlap.
 const LIMIT: usize = 300 * RATE as usize / FRAME;
 static PROBE: OnceLock<Probe> = OnceLock::new();
@@ -94,7 +94,7 @@ impl Probe {
         let (qpc, tid) = stamp();
         slot.qpc.store(qpc, Ordering::Relaxed);
         slot.output.store(output, Ordering::Relaxed);
-        // Publish last. The reporter stops at the first unfinished reservation.
+        // publish last. the reporter stops at the first unfinished reservation.
         slot.tid.store(tid, Ordering::Release);
     }
 
@@ -125,7 +125,7 @@ impl Probe {
     }
 }
 
-// install() runs once before the title starts. Report its outcome here, never
+// install() runs once before the title starts. report its outcome here, never
 // from the mixer callback, even if the hook could not be installed.
 pub(super) fn on_hook(hook: Result<(), &'static str>) {
     let requested = super::super::playstation::env_flag("MORFIN_MIXER_CADENCE");
@@ -174,7 +174,7 @@ pub(super) unsafe fn observe(group: usize) {
     probe.record(
         group,
         || {
-            // SAFETY: same field as the original prologue. Never follow it or read samples.
+            // SAFETY: same field as the original prologue. never follow it or read samples.
             unsafe { std::ptr::read_volatile((group + GROUP_OUTPUT) as *const usize) }
         },
         || {
@@ -188,7 +188,7 @@ pub(super) unsafe fn observe(group: usize) {
     );
 }
 
-// Only the GPU diagnostics reporter reads the slots. Keep the preceding visit
+// only the GPU diagnostics reporter reads the slots. keep the preceding visit
 // across report boundaries, but never time across a thread or output change.
 fn report() {
     static CURSOR: Mutex<usize> = Mutex::new(0);

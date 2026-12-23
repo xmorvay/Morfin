@@ -1,7 +1,7 @@
-//! The title's life cycle. A console title is never told it is closing:
+//! the title's life cycle. a console title is never told it is closing:
 //! quitting it or launching a new game first suspends it (its suspend
 //! routines run, and it has a second to save) and then ends the process.
-//! Closing the title's window does the same here; a new launch then starts
+//! closing the title's window does the same here; a new launch then starts
 //! `morfin` again, which waits for this process to be gone.
 #![allow(non_snake_case)]
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
@@ -21,14 +21,14 @@ use crate::{HleModule, hle_export};
 
 type Routine = extern "system" fn(quiesced: u8, context: *mut c_void);
 
-/// Registration id, routine and context of each suspend routine.
+/// registration id, routine and context of each suspend routine.
 static ROUTINES: Mutex<Vec<(usize, Routine, usize)>> = Mutex::new(Vec::new());
 
 fn routines() -> MutexGuard<'static, Vec<(usize, Routine, usize)>> {
     ROUTINES.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// How long the console lets suspend routines run before it ends the title.
+/// how long the console lets suspend routines run before it ends the title.
 const SUSPEND_DEADLINE: Duration = Duration::from_secs(1);
 
 const ERROR_INVALID_PARAMETER: u32 = 87;
@@ -56,7 +56,7 @@ pub extern "system" fn UnregisterAppStateChangeNotification(registration: usize)
     routines().retain(|&(id, ..)| id != registration);
 }
 
-/// The window procedure a title window had before ours.
+/// the window procedure a title window had before ours.
 const TITLE_PROC: PCWSTR = w!("morfin.wndproc");
 
 pub extern "system" fn CreateWindowExW(
@@ -84,7 +84,7 @@ pub extern "system" fn CreateWindowExW(
     hwnd
 }
 
-/// See [`CreateWindowExW`].
+/// see [`CreateWindowExW`].
 pub extern "system" fn CreateWindowExA(
     ex_style: u32,
     class: PCSTR,
@@ -110,9 +110,9 @@ pub extern "system" fn CreateWindowExA(
     hwnd
 }
 
-/// A console title sizes its window to its render target (
+/// a console title sizes its window to its render target (
 /// the title: 3840x2160 on a Series X), which can exceed the host's screen.
-/// A top-level window larger than the work area is shrunk to fit, keeping
+/// a top-level window larger than the work area is shrunk to fit, keeping
 /// its proportions, and centred; what it shows is scaled to it (the swap
 /// chain stretches).
 fn fit(parent: HWND, x: i32, y: i32, width: i32, height: i32) -> (i32, i32, i32, i32) {
@@ -148,12 +148,12 @@ fn fit_into(area: &RECT, width: i32, height: i32) -> (i32, i32) {
     )
 }
 
-/// Puts our procedure in front of the title's.
+/// puts our procedure in front of the title's.
 fn hook(hwnd: HWND) {
     if hwnd.is_null() {
         return;
     }
-    // SAFETY: a window this thread just created. The title's procedure is
+    // SAFETY: a window this thread just created. the title's procedure is
     // stored before ours can run.
     unsafe {
         let title = wm::GetWindowLongPtrW(hwnd, wm::GWLP_WNDPROC);
@@ -162,8 +162,8 @@ fn hook(hwnd: HWND) {
     }
 }
 
-/// A later subclass gets first refusal on cursor and mouse messages.
-/// Never splice it out or install our procedure again above it.
+/// a later subclass gets first refusal on cursor and mouse messages.
+/// never splice it out or install our procedure again above it.
 pub(crate) fn title_subclassed(hwnd: HWND) -> bool {
     // SAFETY: read-only queries on our foreground window.
     unsafe {
@@ -178,31 +178,31 @@ extern "system" fn window_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> LRESULT {
-    // A close: the user's (close button, Alt+F4, window or taskbar menu),
+    // a close: the user's (close button, Alt+F4, window or taskbar menu),
     // or a WM_CLOSE sent to the window from outside (Task Manager's End
-    // task, taskkill without /F, a tool). A console title never sees
+    // task, taskkill without /F, a tool). a console title never sees
     // either; passed on, a WM_CLOSE reaches the title's procedure, which
     // destroys the window under the swap chain and frame generation.
     if morfin_host_gpu::closes_game_window(hwnd, message, wparam) {
         end_title("window closed", Box::new(|| {}));
         return 0;
     }
-    // Alt or F10 puts a window into menu mode: the system runs a modal menu
-    // loop on the thread that owns the window, which is the title's. The
+    // alt or F10 puts a window into menu mode: the system runs a modal menu
+    // loop on the thread that owns the window, which is the title's. the
     // title then stops (no frames, no input) until a key ends the loop, and
     // nothing shows it, since the window has no menu bar;
-    // the title aborts itself about half a minute later. A console has no window
-    // menu. The mouse still opens it from the title bar.
+    // the title aborts itself about half a minute later. a console has no window
+    // menu. the mouse still opens it from the title bar.
     if message == wm::WM_SYSCOMMAND && wparam & 0xFFF0 == wm::SC_KEYMENU as usize {
         return 0;
     }
-    // Alt+Enter is the layer's (a console title has no such key): the
+    // alt+Enter is the layer's (a console title has no such key): the
     // window the picture is shown in becomes a borderless one over its
     // monitor, or goes back.
     if morfin_host_gpu::alt_enter(hwnd, message, wparam, lparam) {
         return 0;
     }
-    // Mouse and keyboard (`gameinput::mnk`): buttons, the wheel, the cursor.
+    // mouse and keyboard (`gameinput::mnk`): buttons, the wheel, the cursor.
     if let Some(handled) = morfin_host_gpu::window_input(hwnd, message, wparam, lparam) {
         return handled;
     }
@@ -217,7 +217,7 @@ extern "system" fn window_proc(
     }
 }
 
-/// The window the picture is shown in is gone (`morfin_host_gpu::on_window_gone`:
+/// the window the picture is shown in is gone (`morfin_host_gpu::on_window_gone`:
 /// destroyed under the swap chain): the title ends as on a close, with no
 /// `std::process::exit`, whose DLL teardown would run under the frame
 /// generation threads.
@@ -225,14 +225,14 @@ pub(crate) fn window_gone() {
     end_title("window gone", Box::new(|| {}));
 }
 
-/// Stop accepting async saves and drain pending commits while the save
-/// workers are still running. Call only when the title is ending.
+/// stop accepting async saves and drain pending commits while the save
+/// workers are still running. call only when the title is ending.
 pub fn drain_saves() {
     super::xgamesave::shutdown();
 }
 
-/// Suspends the title as the console does when it ends it, runs `then`
-/// (once), then ends the process. Returns at once; later calls do nothing.
+/// suspends the title as the console does when it ends it, runs `then`
+/// (once), then ends the process. returns at once; later calls do nothing.
 pub(crate) fn end_title(why: &'static str, then: Box<dyn FnOnce() + Send>) {
     static ENDING: AtomicBool = AtomicBool::new(false);
     if ENDING.swap(true, Ordering::SeqCst) {
@@ -240,14 +240,14 @@ pub(crate) fn end_title(why: &'static str, then: Box<dyn FnOnce() + Send>) {
     }
     let suspend = routines().clone();
     tracing::info!(routines = suspend.len(), "title: suspending ({why})");
-    // Whoever comes first (the routines or the deadline) runs `then`; the
+    // whoever comes first (the routines or the deadline) runs `then`; the
     // other waits for it, so the process never ends halfway through.
     let then = std::sync::Arc::new(Mutex::new(Some(then)));
     let finish = move |how: &str| {
         let mut then = then.lock().unwrap_or_else(|e| e.into_inner());
         tracing::info!("title: ending ({how})");
         if let Some(then) = then.take() {
-            // Suspend routines can submit saves. Drain before relaunch or
+            // suspend routines can submit saves. drain before relaunch or
             // termination even when the suspend deadline won the race.
             drain_saves();
             then();
@@ -255,7 +255,7 @@ pub(crate) fn end_title(why: &'static str, then: Box<dyn FnOnce() + Send>) {
         end();
     };
     let late = finish.clone();
-    // Not on the calling thread: titles hand the suspend to their window
+    // not on the calling thread: titles hand the suspend to their window
     // thread and wait for it inside the routine.
     std::thread::spawn(move || {
         morfin_host_tracy::thread_name("morfin: title suspend routines");
@@ -271,11 +271,11 @@ pub(crate) fn end_title(why: &'static str, then: Box<dyn FnOnce() + Send>) {
     });
 }
 
-/// Set in the environment of a relaunched `morfin`: an inherited handle
+/// set in the environment of a relaunched `morfin`: an inherited handle
 /// of the process it replaces.
 const RELAUNCHED_FROM: &str = "MORFIN_RELAUNCHED_FROM";
 
-/// Starts `morfin` again with `args` (after the title has suspended); the
+/// starts `morfin` again with `args` (after the title has suspended); the
 /// new process waits until this one has ended.
 pub(crate) fn relaunch(args: Vec<std::ffi::OsString>) {
     use windows_sys::Win32::Foundation::{DUPLICATE_SAME_ACCESS, DuplicateHandle, HANDLE};
@@ -306,7 +306,7 @@ pub(crate) fn relaunch(args: Vec<std::ffi::OsString>) {
     }
 }
 
-/// In a relaunched `morfin`: waits (30 s at most) for the process it
+/// in a relaunched `morfin`: waits (30 s at most) for the process it
 /// replaces to be gone, so the two never share the title's files.
 pub fn wait_for_previous() {
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
@@ -328,9 +328,9 @@ pub fn wait_for_previous() {
 }
 
 fn end() {
-    // Release stiff DualSense triggers and stop pad rumble before ending.
+    // release stiff DualSense triggers and stop pad rumble before ending.
     super::gameinput::shutdown();
-    // Compiled host pipelines kept for the next run.
+    // compiled host pipelines kept for the next run.
     morfin_host_gpu::pipeline::save_pipeline_cache();
     morfin_host_gpu::dlss::nr::clean_exit(0);
     morfin_host_core::logging::shutdown();
@@ -354,7 +354,7 @@ pub(crate) fn module() -> HleModule {
     }
 }
 
-// Adapted from rinsrevenge's #385. The real shutdown path terminates
+// adapted from rinsrevenge's #385. the real shutdown path terminates
 // the process, so only exercise it in a separately filtered test binary.
 #[cfg(test)]
 mod close_tests {

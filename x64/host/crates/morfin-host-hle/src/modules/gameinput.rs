@@ -1,20 +1,20 @@
-//! `gameinput.dll`: input devices from the host. The title gets two: one
+//! `gameinput.dll`: input devices from the host. the title gets two: one
 //! gamepad and the keyboard, both connected from the start to the end.
 //!
-//! The host's pads (host slots 0-3) come from SDL3 when its DLL is there
+//! the host's pads (host slots 0-3) come from SDL3 when its DLL is there
 //! and starts (`sdl`: XInput's pads and the DualShock 4 and DualSense
-//! too), else from XInput (`host`). Every poll they are joined into the one
+//! too), else from XInput (`host`). every poll they are joined into the one
 //! gamepad ([`merged`]), with the keyboard's and mouse's stand-in presses
-//! on top (`FALLBACK_BUTTONS`, or `mnk` with a bindings file). The title
+//! on top (`FALLBACK_BUTTONS`, or `mnk` with a bindings file). the title
 //! is one player's: which host slot a pad sits in, what else the host lists
 //! as a pad ahead of it (a keyboard's analog-joystick interface, a virtual
 //! pad), and a pad that sleeps, goes and comes back in another slot are
 //! then nothing the title has to follow: its device never changes.
 //!
-//! A poll thread turns host state into readings (a new one per change).
+//! a poll thread turns host state into readings (a new one per change).
 //! `MORFIN_INPUT_SCRIPT` plays a script of presses on host slot 0 (`script`).
 #![allow(non_snake_case)]
-// Title code calls these through the objects, passing pointers the real API
+// title code calls these through the objects, passing pointers the real API
 // would trust.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
@@ -44,7 +44,7 @@ pub(crate) use feedback::set_feedback_strength;
 use feedback::{Feedback, Motors};
 pub(crate) use mnk::aim_settings;
 
-/// The F10 settings menu has the input.
+/// the F10 settings menu has the input.
 pub(crate) fn f10_open() -> bool {
     mnk::MENU_OPEN.load(Ordering::Relaxed)
 }
@@ -52,21 +52,21 @@ mod script;
 mod sdl;
 mod stats;
 
-/// The documented errors.
+/// the documented errors.
 pub const DEVICE_DISCONNECTED: HRESULT = 0x838A_0001_u32 as i32;
 pub const DEVICE_NOT_FOUND: HRESULT = 0x838A_0002_u32 as i32;
 pub const READING_NOT_FOUND: HRESULT = 0x838A_0003_u32 as i32;
 pub const REFERENCE_TOO_OLD: HRESULT = 0x838A_0004_u32 as i32;
 const E_NOINTERFACE: HRESULT = 0x8000_4002_u32 as i32;
 
-/// Input kinds (bits) our devices have.
+/// input kinds (bits) our devices have.
 const KEYBOARD_KIND: u32 = 0x10;
 const GAMEPAD_KIND: u32 = 0x4_0000;
-/// Device status of a connected device: connected, input enabled.
+/// device status of a connected device: connected, input enabled.
 const STATUS_CONNECTED: u32 = 0x3;
 const ASYNC_ENUMERATION: u32 = 1;
 
-/// Gamepad buttons; the title maps each bit to one of its pad buttons.
+/// gamepad buttons; the title maps each bit to one of its pad buttons.
 const MENU: u32 = 0x1;
 const VIEW: u32 = 0x2;
 const A: u32 = 0x4;
@@ -82,24 +82,24 @@ const RIGHT_SHOULDER: u32 = 0x800;
 const LEFT_STICK: u32 = 0x1000;
 const RIGHT_STICK: u32 = 0x2000;
 
-/// Host pad slots: what the host's source lists, joined into [`PAD`].
+/// host pad slots: what the host's source lists, joined into [`PAD`].
 const PADS: usize = 4;
-/// The title's devices: the gamepad, the keyboard.
+/// the title's devices: the gamepad, the keyboard.
 const PAD: usize = 0;
 const KEYBOARD: usize = 1;
 const DEVICES: usize = 2;
 
-/// Readings kept per device for next/previous lookups.
+/// readings kept per device for next/previous lookups.
 const HISTORY: usize = 32;
 const POLL: Duration = Duration::from_millis(8);
 
-/// The keyboard's stand-in gamepad (virtual key, button); README lists it.
+/// the keyboard's stand-in gamepad (virtual key, button); README lists it.
 /// Sticks: W/A/S/D left, I/J/K/L right; triggers Z and C.
 const FALLBACK_BUTTONS: [(u8, u32); 14] = [
-    (0x1B, MENU), // Esc
-    (0x09, VIEW), // Tab
-    (0x0D, A),    // Enter
-    (0x08, B),    // Backspace
+    (0x1B, MENU), // esc
+    (0x09, VIEW), // tab
+    (0x0D, A),    // enter
+    (0x08, B),    // backspace
     (b'X', X),
     (b'Y', Y),
     (0x26, UP), // arrows
@@ -112,7 +112,7 @@ const FALLBACK_BUTTONS: [(u8, u32); 14] = [
     (b'H', RIGHT_STICK),
 ];
 
-/// A gamepad reading: triggers 0 to 1, sticks -1 to 1 (up positive).
+/// a gamepad reading: triggers 0 to 1, sticks -1 to 1 (up positive).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct PadState {
@@ -126,7 +126,7 @@ struct PadState {
 }
 
 impl PadState {
-    /// Whether anything on the pad is pressed or held off its rest.
+    /// whether anything on the pad is pressed or held off its rest.
     fn pressed(&self) -> bool {
         self.buttons != 0
             || [self.left_trigger, self.right_trigger, self.left_x, self.left_y, self.right_x, self.right_y]
@@ -135,15 +135,15 @@ impl PadState {
     }
 }
 
-/// The kind of device the player used last, for live auto-switching prompts
+/// the kind of device the player used last, for live auto-switching prompts
 /// (`MORFIN_PROMPTS=auto`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LastInput {
-    /// A key, a mouse button/wheel, or deliberate mouse movement.
+    /// a key, a mouse button/wheel, or deliberate mouse movement.
     KeyboardMouse,
-    /// An Xbox / generic host pad read through XInput or SDL.
+    /// an Xbox / generic host pad read through XInput or SDL.
     Pad,
-    /// A DualSense / DualSense Edge / DualShock 4 read over native HID or SDL.
+    /// a DualSense / DualSense Edge / DualShock 4 read over native HID or SDL.
     PlayStationPad,
 }
 
@@ -169,8 +169,8 @@ impl LastInput {
     }
 }
 
-/// Returns `true` if any XInput controller (Xbox / XInput-compatible pad) is
-/// currently connected on slots 0..4. Used at startup so auto-switching prompts
+/// returns `true` if any XInput controller (Xbox / XInput-compatible pad) is
+/// currently connected on slots 0..4. used at startup so auto-switching prompts
 /// pick Xbox icons as the base icon movie instead of keyboard key caps.
 pub fn xinput_connected() -> bool {
     #[cfg(windows)]
@@ -191,9 +191,9 @@ pub fn xinput_connected() -> bool {
     }
 }
 
-/// Installs the DualSense adaptive-trigger, R2 vehicle notch, PS5 rumble curve,
+/// installs the DualSense adaptive-trigger, R2 vehicle notch, PS5 rumble curve,
 /// dynamic light bar and USB PadHaptics hooks (ported from larpcity/larp
-/// #1525/#1380/#1672). Call once the title is mapped, before it runs.
+/// #1525/#1380/#1672). call once the title is mapped, before it runs.
 pub fn install_dualsense_triggers() {
     #[cfg(windows)]
     {
@@ -202,7 +202,7 @@ pub fn install_dualsense_triggers() {
     }
 }
 
-/// Stops rumble and releases DualSense adaptive triggers on all open
+/// stops rumble and releases DualSense adaptive triggers on all open
 /// PlayStation pads (larpcity/larp#875); `true` when a pad was told to.
 pub fn stop_playstation_rumble() -> bool {
     #[cfg(windows)]
@@ -215,8 +215,8 @@ pub fn stop_playstation_rumble() -> bool {
     }
 }
 
-/// Releases DualSense adaptive triggers, stops rumble on PlayStation pads and
-/// stops USB PadHaptics. Safe from any exit path, more than once.
+/// releases DualSense adaptive triggers, stops rumble on PlayStation pads and
+/// stops USB PadHaptics. safe from any exit path, more than once.
 pub fn shutdown() {
     #[cfg(windows)]
     {
@@ -229,35 +229,35 @@ pub(crate) fn note_input(input: LastInput) {
     LAST_INPUT.store(input.code(), Ordering::Relaxed);
 }
 
-/// The kind of device the player used last; `None` until any input is seen.
+/// the kind of device the player used last; `None` until any input is seen.
 pub fn last_input() -> Option<LastInput> {
     LastInput::from_code(LAST_INPUT.load(Ordering::Relaxed))
 }
 
-/// A pad of the host's (not the script, not the keyboard) has pressed
+/// a pad of the host's (not the script, not the keyboard) has pressed
 /// something since the start.
 static HOST_PAD_USED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// Per host slot: the times the host's state for it changed (its packet
+/// per host slot: the times the host's state for it changed (its packet
 /// number), since the last report.
 static HOST_PACKETS: [AtomicU64; PADS] = [const { AtomicU64::new(0) }; PADS];
-/// Per host slot: by how much its packet number rose, since the last
+/// per host slot: by how much its packet number rose, since the last
 /// report (above [`HOST_PACKETS`]: the host's state changed more than once
 /// between two polls).
 static HOST_PACKET_STEPS: [AtomicU64; PADS] = [const { AtomicU64::new(0) }; PADS];
 
-/// Raw host diagnostics for either source. A packet can belong to a pad
+/// raw host diagnostics for either source. a packet can belong to a pad
 /// excluded by input selection, so it must never change the active device.
 #[derive(Default)]
 struct Packets {
-    /// The packet number last seen per slot.
+    /// the packet number last seen per slot.
     packet: [Option<u32>; PADS],
-    /// Per slot, what was down when last read: XInput's button bits, and
+    /// per slot, what was down when last read: XInput's button bits, and
     /// above them the two triggers past half way.
     down: [u32; PADS],
 }
 
 impl Packets {
-    /// A read of `slot`: its packet number (a count of the host state's
+    /// a read of `slot`: its packet number (a count of the host state's
     /// changes) and what is down (in [`Packets::down`]'s layout).
     fn read(&mut self, slot: usize, packet: u32, down: u32) {
         let steps = self.packet[slot].map_or(0, |before| packet.wrapping_sub(before));
@@ -266,7 +266,7 @@ impl Packets {
             HOST_PACKETS[slot].fetch_add(1, Ordering::Relaxed);
             HOST_PACKET_STEPS[slot].fetch_add(u64::from(steps), Ordering::Relaxed);
         }
-        // A line per press and release, with the log's own time: beside
+        // a line per press and release, with the log's own time: beside
         // the kernel's time for the same event (`evtest` on the pad) it
         // gives the delay below this read.
         if down != self.down[slot] {
@@ -288,7 +288,7 @@ impl Packets {
     }
 }
 
-/// One key held down: scan code (0xE0xx when extended), character, key.
+/// one key held down: scan code (0xE0xx when extended), character, key.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct KeyState {
@@ -300,26 +300,26 @@ struct KeyState {
 
 const _: () = assert!(size_of::<KeyState>() == 12 && size_of::<PadState>() == 28);
 
-/// The host's input.
+/// the host's input.
 trait Source: Send {
-    /// State and connection ID from the same sample. XInput only identifies the slot.
+    /// state and connection ID from the same sample. XInput only identifies the slot.
     fn pad(&mut self, slot: usize) -> Option<(PadState, u32)>;
-    /// Whether the pad in host slot `slot` is a PlayStation controller.
+    /// whether the pad in host slot `slot` is a PlayStation controller.
     fn pad_is_playstation(&self, _slot: usize) -> bool {
         false
     }
-    /// Overlay the script after sampling host activity. Report its own B even during overlap.
+    /// overlay the script after sampling host activity. report its own B even during overlap.
     fn apply_script(&mut self, _slot_zero: &mut Option<PadState>) -> bool {
         false
     }
-    /// Keys held down; none while the title's window lacks focus.
+    /// keys held down; none while the title's window lacks focus.
     fn keys(&mut self) -> Vec<KeyState>;
-    /// Whether F10 may listen. A script drives it in a hidden window too.
+    /// whether F10 may listen. a script drives it in a hidden window too.
     fn focused(&self) -> bool {
         true
     }
-    /// What sets a pad's motor speeds on the host (slot; low frequency,
-    /// left; high frequency, right). Apart from the source: the host's call
+    /// what sets a pad's motor speeds on the host (slot; low frequency,
+    /// left; high frequency, right). apart from the source: the host's call
     /// can block, and must not hold up the readings.
     fn rumbler(&self) -> Rumbler;
 }
@@ -348,8 +348,8 @@ fn fallback(keys: &[KeyState]) -> PadState {
     }
 }
 
-/// The host's pads as one: every button held on any of them, each trigger
-/// its furthest press, each stick the one pushed furthest. It is how the
+/// the host's pads as one: every button held on any of them, each trigger
+/// its furthest press, each stick the one pushed furthest. it is how the
 /// title itself joins the devices of one player, so a second pad in the
 /// player's hands, or lying on the desk, acts as it would there.
 fn merged(pads: &[Option<PadState>]) -> PadState {
@@ -369,7 +369,7 @@ fn merged(pads: &[Option<PadState>]) -> PadState {
     all
 }
 
-/// A pad with the keyboard's stand-in state on top: its buttons added, and
+/// a pad with the keyboard's stand-in state on top: its buttons added, and
 /// a trigger or stick the keys drive taking the keys' value while held.
 fn with_keys(pad: PadState, keys: &PadState) -> PadState {
     let or = |pad: f32, key: f32| if key != 0.0 { key } else { pad };
@@ -384,8 +384,8 @@ fn with_keys(pad: PadState, keys: &PadState) -> PadState {
     }
 }
 
-/// The performance panel's key, F9 (`morfin_host_gpu::overlay::perf`): each
-/// press shows or hides the panel. The title is not given the key.
+/// the performance panel's key, F9 (`morfin_host_gpu::overlay::perf`): each
+/// press shows or hides the panel. the title is not given the key.
 fn perf_key(mut keys: Vec<KeyState>) -> Vec<KeyState> {
     const F9: u8 = 0x78;
     static HELD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -397,16 +397,16 @@ fn perf_key(mut keys: Vec<KeyState>) -> Vec<KeyState> {
     keys
 }
 
-/// The performance advisor's key (`morfin_host_gpu::overlay::advisor::hotkey`):
+/// the performance advisor's key (`morfin_host_gpu::overlay::advisor::hotkey`):
 /// a press dismisses the alert shown for the rest of the session, or with
 /// `perf_alerts = always` hides and shows the limiter bar. F11, because F8
 /// cycles the vehicle auto-center (`mnk`, and the pass recorder in
-/// diagnostics builds) and F5, F6, F7, F9 and F10 are taken too. The title
-/// keeps the key when the press did nothing (no alert shown). Only keys the
+/// diagnostics builds) and F5, F6, F7, F9 and F10 are taken too. the title
+/// keeps the key when the press did nothing (no alert shown). only keys the
 /// settings menu left reach it ([`hotkeys_and_menu`]).
 const ALERT_KEY: u8 = 0x7A;
 
-/// The layer's keys, then the settings menu, then the advisor's key: F10's
+/// the layer's keys, then the settings menu, then the advisor's key: F10's
 /// key rebinding hears F11 first (the advisor shows nothing over the menu
 /// anyway), and the advisor only gets it with the menu closed.
 fn hotkeys_and_menu(
@@ -438,7 +438,7 @@ fn the_alert_key_is_the_one_the_alerts_name_and_no_other_hotkey() {
     // F5 to F10 are VODKA's own (on-foot, cursor, first person, vehicle
     // auto-center, performance panel, settings menu).
     assert!(!(0x74..=0x79).contains(&ALERT_KEY));
-    // With no alert shown the title keeps the key.
+    // with no alert shown the title keeps the key.
     let key = |virtual_key| KeyState { virtual_key, ..Default::default() };
     let kept = alert_key(vec![key(ALERT_KEY), key(b'W')]);
     assert_eq!(kept.iter().map(|k| k.virtual_key).collect::<Vec<_>>(), [ALERT_KEY, b'W']);
@@ -449,7 +449,7 @@ fn the_alert_key_is_the_one_the_alerts_name_and_no_other_hotkey() {
 fn alert_key_waits_for_the_settings_menu() {
     use morfin_host_gpu::overlay::advisor;
 
-    // The settings, the menu and the advisor are process-wide: a child of
+    // the settings, the menu and the advisor are process-wide: a child of
     // its own.
     const CHILD: &str = "MORFIN_TEST_ALERT_KEY_MENU";
     if std::env::var(CHILD).is_err() {
@@ -490,12 +490,12 @@ fn alert_key_waits_for_the_settings_menu() {
     // F10 open: F11 is the menu's (its key rebinding hears it), never
     // the advisor's or the title's.
     assert_eq!(press(&[0x79]), Vec::<u8>::new());
-    // Tab three times to Key bindings, then move to the first binding and press Enter.
+    // tab three times to Key bindings, then move to the first binding and press Enter.
     let downs = std::iter::repeat_n(0x28, crate::settings::first_binding_row());
     for vk in [0x09; 3].into_iter().chain(downs).chain([0x0d]) {
         assert!(press(&[vk]).is_empty());
     }
-    // Fullscreen must leave the rebind listening for F11 even if Alt lifts first.
+    // fullscreen must leave the rebind listening for F11 even if Alt lifts first.
     assert!(poll(&[0xA4]).is_empty());
     assert!(poll(&[0xA4, 0x0D]).is_empty());
     assert!(press(&[0x0D]).is_empty());
@@ -511,7 +511,7 @@ fn alert_key_waits_for_the_settings_menu() {
 
 /// Diagnostics: F6 captures the next frame with its targets
 /// (`morfin_host_gpu::capture::key`); F8, while the pass recorder is on
-/// (`morfin_host_gpu::passrec`), starts or stops its continuous recording. The
+/// (`morfin_host_gpu::passrec`), starts or stops its continuous recording. the
 /// title is not given a key taken here.
 #[cfg(feature = "diagnostics")]
 fn record_keys(mut keys: Vec<KeyState>) -> Vec<KeyState> {
@@ -535,8 +535,8 @@ fn record_keys(mut keys: Vec<KeyState>) -> Vec<KeyState> {
     keys
 }
 
-// Adapted from readmet3xt-lab/Beer-by-Foxhound 58ac30e (GPL-3.0-or-later).
-// Require both buttons on one routed pad. Report the held action just like
+// adapted from readmet3xt-lab/Beer-by-Foxhound 58ac30e (GPL-3.0-or-later).
+// require both buttons on one routed pad. report the held action just like
 // F10 so the menu owns the rising edge and the hold after closing.
 fn menu_chord(pads: &[Option<PadState>; PADS], hid: Option<PadState>) -> bool {
     pads.iter().chain([&hid]).flatten().any(|pad| pad.buttons & (VIEW | MENU) == (VIEW | MENU))
@@ -546,10 +546,10 @@ pub(crate) fn is_alt(vk: u8) -> bool {
     matches!(vk, 0x12 | 0xA4 | 0xA5)
 }
 
-/// Menu inputs held on the host's pads (joined) and keyboard.
+/// menu inputs held on the host's pads (joined) and keyboard.
 fn menu_held(pad: &PadState, keys: &[KeyState], back: u32, chord: bool) -> u32 {
     use crate::settings as menu;
-    // Virtual keys: F10, F7, the arrows, Enter, Escape, Delete, Page Up, Page Down.
+    // virtual keys: F10, F7, the arrows, Enter, Escape, Delete, Page Up, Page Down.
     const KEYS: [(u8, u32); 11] = [
         (0x79, menu::TOGGLE),
         (0x76, menu::FIRST_PERSON),
@@ -577,7 +577,7 @@ fn menu_held(pad: &PadState, keys: &[KeyState], back: u32, chord: bool) -> u32 {
         .iter()
         .filter(|(vk, _)| keys.iter().any(|k| k.virtual_key == *vk))
         .fold(0, |all, (_, action)| all | action);
-    // Fullscreen owns Enter until it lifts. Mask only keyboard confirmation,
+    // fullscreen owns Enter until it lifts. mask only keyboard confirmation,
     // before joining the controller buttons below.
     thread_local! { static FULLSCREEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
     let alt = keys.iter().any(|k| is_alt(k.virtual_key));
@@ -585,8 +585,8 @@ fn menu_held(pad: &PadState, keys: &[KeyState], back: u32, chord: bool) -> u32 {
     if FULLSCREEN.get() {
         held &= !menu::CONFIRM;
     }
-    // Latch the direction (or no action for Alt+Tab) until Tab is released.
-    // Releasing Shift or Alt first must not create another page change.
+    // latch the direction (or no action for Alt+Tab) until Tab is released.
+    // releasing Shift or Alt first must not create another page change.
     thread_local! { static TAB: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) }; }
     if !keys.iter().any(|k| k.virtual_key == 0x09) {
         TAB.set(None);
@@ -601,7 +601,7 @@ fn menu_held(pad: &PadState, keys: &[KeyState], back: u32, chord: bool) -> u32 {
         held |= menu::FIRST_PERSON;
     }
     held |= BUTTONS.iter().filter(|(bit, _)| pad.buttons & bit != 0).fold(0, |all, (_, action)| all | action);
-    // The left stick as a d-pad.
+    // the left stick as a d-pad.
     for (on, action) in [(pad.left_y > 0.5, menu::UP), (pad.left_y < -0.5, menu::DOWN), (pad.left_x < -0.5, menu::LEFT), (pad.left_x > 0.5, menu::RIGHT)] {
         if on {
             held |= action;
@@ -678,7 +678,7 @@ fn menu_back_buttons(pads: &[Option<PadState>; PADS], hid: Option<PadState>) -> 
     })
 }
 
-/// Use only sources visible after routing. The script shares slot zero for gameplay.
+/// use only sources visible after routing. the script shares slot zero for gameplay.
 fn menu_back(
     pads: &[Option<PadState>; PADS],
     host_ids: [u32; PADS],
@@ -750,7 +750,7 @@ fn menu_back_sources_remain_distinct() {
     assert_eq!(menu_back_buttons(&pads, None), menu::PAD_BACK << 2);
 }
 
-// B is joined across devices. Leave it down if any visible source is a
+// b is joined across devices. leave it down if any visible source is a
 // fresh press, including a script sharing slot zero with a physical pad.
 fn filter_menu_input(pad: &mut PadState, keys: &mut Vec<KeyState>, back: u32, closing: u32) {
     keys.retain(|key| key.virtual_key != 0x76 && !mnk::closing_key(key.virtual_key, closing));
@@ -759,7 +759,7 @@ fn filter_menu_input(pad: &mut PadState, keys: &mut Vec<KeyState>, back: u32, cl
     }
 }
 
-/// None blocks gameplay input for the entire poll. During startup the
+/// none blocks gameplay input for the entire poll. during startup the
 /// advisor can still receive hotkeys that the settings menu left over.
 fn menu_input(
     mut pad: PadState,
@@ -822,8 +822,8 @@ fn closing_menu_filters_only_continuous_closing_inputs() {
     assert_eq!(filter(PAD_BACK, 0), (A | B, vec![0x79, 0x1b, b'W']));
 }
 
-/// A virtual Xbox pad may translate A to B or to a trigger (#309). Keep
-/// recent host edges even before the first HID report. A steady pedal or
+/// a virtual Xbox pad may translate A to B or to a trigger (#309). keep
+/// recent host edges even before the first HID report. a steady pedal or
 /// stick is not evidence of a remap.
 #[derive(Default)]
 struct HostOverlap {
@@ -835,8 +835,8 @@ struct HostOverlap {
 impl HostOverlap {
     fn sample(&mut self, pad: PadState) -> bool {
         let previous = self.previous.replace(pad);
-        // The first reading establishes the resting level (some pedals
-        // report 1.0 at rest). Ignore jitter below the activity threshold.
+        // the first reading establishes the resting level (some pedals
+        // report 1.0 at rest). ignore jitter below the activity threshold.
         if previous.is_none() {
             self.rest = [pad.left_trigger, pad.right_trigger];
         }
@@ -856,9 +856,9 @@ impl HostOverlap {
     }
 }
 
-/// Wait two polls (normally 16 ms) for a host translation of a new
-/// button or trigger press. A rejected edge cannot reappear until release.
-/// Accepted holds track the live value. Sticks never enter this filter.
+/// wait two polls (normally 16 ms) for a host translation of a new
+/// button or trigger press. a rejected edge cannot reappear until release.
+/// accepted holds track the live value. sticks never enter this filter.
 #[derive(Default)]
 struct HidPresses {
     down: u32,
@@ -870,7 +870,7 @@ struct HidPresses {
 }
 
 impl HidPresses {
-    // The two bits above the GameInput buttons track trigger edges.
+    // the two bits above the GameInput buttons track trigger edges.
     const L2: u32 = 1 << 14;
     const R2: u32 = 1 << 15;
 
@@ -885,9 +885,9 @@ impl HidPresses {
             | if pad.right_trigger > 0.0 { Self::R2 } else { 0 };
         let previous = std::mem::replace(&mut self.down, down);
         let rising = down & !previous;
-        // Slow squeezes can spend several polls below the activity threshold
-        // before a remapper fires. Start the same two-poll check at the first
-        // active sample. Never revive a press already claimed by the host.
+        // slow squeezes can spend several polls below the activity threshold
+        // before a remapper fires. start the same two-poll check at the first
+        // active sample. never revive a press already claimed by the host.
         let mut activated = 0;
         if host {
             for (i, (bit, level)) in [(Self::L2, pad.left_trigger), (Self::R2, pad.right_trigger)].into_iter().enumerate() {
@@ -907,7 +907,7 @@ impl HidPresses {
         self.pending = [waiting, if overlap { 0 } else { rising | activated }];
         self.held = (self.held | (ready & previous)) & down;
         if !host {
-            // Flush on disconnect, except where a second press needs
+            // flush on disconnect, except where a second press needs
             // an intervening up poll after a released tap.
             let flush = !(self.tap | (ready & rising));
             self.held |= down & flush;
@@ -921,15 +921,15 @@ impl HidPresses {
         for (i, (bit, level)) in triggers.into_iter().enumerate() {
             let last = self.peaks[i];
             self.peaks[i] = if rising & bit != 0 { *level } else { last.max(*level) };
-            // Publish the pending peak once even if a fast release is
-            // still partway down. Subsequent held samples stay live.
+            // publish the pending peak once even if a fast release is
+            // still partway down. subsequent held samples stay live.
             if ready & self.held & bit != 0 {
                 *level = self.peaks[i];
             } else if self.held & bit == 0 {
                 *level = if self.tap & bit != 0 {
                     last
                 } else if previous & down & (self.pending[0] | self.pending[1]) & bit != 0 {
-                    // Do not insert a false release while checking a slow squeeze.
+                    // do not insert a false release while checking a slow squeeze.
                     self.output[i]
                 } else {
                     0.0
@@ -945,7 +945,7 @@ struct AutoHid {
     id: Option<u64>,
     presses: HidPresses,
     slots: [HostOverlap; PADS],
-    /// Last active host for rumble, or None for the reporting HID pad.
+    /// last active host for rumble, or None for the reporting HID pad.
     host: Option<usize>,
 }
 
@@ -963,7 +963,7 @@ impl AutoHid {
         reports
     }
 
-    /// Keep sampling beside idle hosts (#862). Never sample a second
+    /// keep sampling beside idle hosts (#862). never sample a second
     /// copy of a PlayStation pad opened by SDL.
     fn sample_into(
         &mut self,
@@ -1006,8 +1006,8 @@ impl AutoHid {
                 moved = Some(index);
             }
             overlap |= slot.recent != 0;
-            // Discovery and recovery can miss the host edge entirely.
-            // Only disqualify controls already down on that first report.
+            // discovery and recovery can miss the host edge entirely.
+            // only disqualify controls already down on that first report.
             if slot.sample(pad) || (changed && id.is_some() && slot.held(pad)) {
                 overlap = true;
                 pressed = Some(index);
@@ -1048,8 +1048,8 @@ fn host_activity(pads: &[Option<PadState>; PADS], ps_slots: &[bool; PADS]) -> Op
     activity
 }
 
-// Select both state and activity. An idle HID pad still owns input in
-// Native mode, so a virtual counterpart cannot take over the menu cursor.
+// select both state and activity. an idle HID pad still owns input in
+// native mode, so a virtual counterpart cannot take over the menu cursor.
 fn select_host_pads(
     mode: playstation::Mode,
     pads: &mut [Option<PadState>; PADS],
@@ -1083,7 +1083,7 @@ impl AutoHid {
         use playstation::Mode;
         targets.clear();
         if mode == Mode::Auto {
-            // The first HID report supplies input. Do not also vibrate
+            // the first HID report supplies input. do not also vibrate
             // a second HID pad, an idle host or the virtual counterpart.
             if let Some(slot) = self.host {
                 targets.push(MotorTarget::Host(slot));
@@ -1101,7 +1101,7 @@ impl AutoHid {
     }
 }
 
-/// The output thread stops every departed target before starting any
+/// the output thread stops every departed target before starting any
 /// replacement, even when the title has not submitted a new request.
 fn motor_updates(
     previous: &[MotorTarget],
@@ -1307,7 +1307,7 @@ mod auto_hid_tests {
             (0.1, 0.6, 0.0, 0.0),
             (0.4, 0.0, 0.0, 0.0),
             (0.7, 0.2, 0.0, 0.6), // LT crossed the activity threshold last poll.
-            (0.3, 0.0, 0.7, 0.0), // First accepted LT sample retains its peak.
+            (0.3, 0.0, 0.7, 0.0), // first accepted LT sample retains its peak.
             (0.0, 0.0, 0.0, 0.2),
         ] {
             let hid = PadState { left_trigger: lt, right_trigger: rt, ..pad(0) };
@@ -1421,7 +1421,7 @@ mod auto_hid_tests {
         }
         assert_eq!(poll(&mut auto, wheel, Some((1, pad(A)))), Some(pad(A)));
         assert_eq!(poll(&mut auto, wheel, Some((1, pad(0)))), idle);
-        assert_eq!(auto.host, None); // A steady pedal cannot take rumble back.
+        assert_eq!(auto.host, None); // a steady pedal cannot take rumble back.
     }
 
     #[test]
@@ -1527,7 +1527,7 @@ mod auto_hid_tests {
         assert_eq!(sample(&pads, pad(0)), [Hid(1)]);
         pads[2] = Some(pad(B));
         assert_eq!(sample(&pads, pad(A)), [Host(2)]);
-        pads[2] = None; // A different idle slot remains.
+        pads[2] = None; // a different idle slot remains.
         assert_eq!(sample(&pads, pad(0)), [Hid(1)]);
     }
 
@@ -1604,7 +1604,7 @@ struct Table<const N: usize>([*const (); N]);
 // SAFETY: function addresses only.
 unsafe impl<const N: usize> Sync for Table<N> {}
 
-/// The input object; one per hub.
+/// the input object; one per hub.
 #[repr(C)]
 pub struct Object {
     vtable: &'static Table<22>,
@@ -1619,7 +1619,7 @@ pub struct Device {
     info: DeviceInfo,
 }
 
-/// What a device says about itself. The title reads `id` (+0x20); the rest
+/// what a device says about itself. the title reads `id` (+0x20); the rest
 /// follows the public layout and is zero where we have nothing to say.
 #[repr(C)]
 #[derive(Default)]
@@ -1639,7 +1639,7 @@ struct DeviceInfo {
     capabilities: u32,
     supported_input: u32,
     rumble_motors: u32,
-    /// Counts and optional detail pointers.
+    /// counts and optional detail pointers.
     rest: [u64; 26],
 }
 
@@ -1663,7 +1663,7 @@ impl Device {
             id,
             root_id: id,
             supported_input: kind(index),
-            // Low and high frequency, plus the trigger motors when the
+            // low and high frequency, plus the trigger motors when the
             // DualSense hooks are on (their levels drive the trigger rumble
             // fallback; larpcity/larp#1525).
             rumble_motors: if index == PAD {
@@ -1712,7 +1712,7 @@ impl Reading {
     }
 }
 
-/// A counted reference to a reading.
+/// a counted reference to a reading.
 struct Ref(NonNull<Reading>);
 
 impl Ref {
@@ -1720,7 +1720,7 @@ impl Ref {
         Ref(NonNull::from(Box::leak(Box::new(reading))))
     }
 
-    /// Another reference, for the title.
+    /// another reference, for the title.
     fn share(&self) -> *const Reading {
         reading_add_ref(self.0.as_ptr());
         self.0.as_ptr()
@@ -1746,7 +1746,7 @@ type DeviceCallback = extern "system" fn(u64, *mut c_void, *const Device, u64, u
 #[derive(Clone, Copy)]
 struct Registration {
     token: u64,
-    /// One device's address, or 0 for any.
+    /// one device's address, or 0 for any.
     device: usize,
     kind: u32,
     status: u32,
@@ -1790,25 +1790,25 @@ struct State {
     slots: [Slot; DEVICES],
     taps: taps::Taps,
     callbacks: Vec<Registration>,
-    /// Asynchronous enumerations, delivered by the next poll.
+    /// asynchronous enumerations, delivered by the next poll.
     pending: Vec<Event>,
-    /// Device callbacks running now: token and thread.
+    /// device callbacks running now: token and thread.
     running: Vec<(u64, ThreadId)>,
 }
 
 pub struct Hub {
     object: Object,
     devices: [Device; DEVICES],
-    /// Apart from the state: XInput can be slow, and the title reads
+    /// apart from the state: XInput can be slow, and the title reads
     /// readings every frame.
     source: Mutex<Box<dyn Source>>,
-    /// Sets motor speeds on the host; taken by the rumble thread alone.
+    /// sets motor speeds on the host; taken by the rumble thread alone.
     rumbler: Mutex<Rumbler>,
     motor_targets: Mutex<Vec<MotorTarget>>,
-    /// Newest pending motor request, packed by [`Feedback::motors`].
+    /// newest pending motor request, packed by [`Feedback::motors`].
     rumble: AtomicU64,
     state: Mutex<State>,
-    /// A device callback returned.
+    /// a device callback returned.
     returned: Condvar,
 }
 
@@ -1824,7 +1824,7 @@ unsafe impl Sync for Hub {}
 
 static START: LazyLock<Instant> = LazyLock::new(Instant::now);
 
-/// Microseconds, the clock of every timestamp we hand out.
+/// microseconds, the clock of every timestamp we hand out.
 fn now() -> u64 {
     START.elapsed().as_micros() as u64
 }
@@ -1860,7 +1860,7 @@ impl Hub {
         }
     }
 
-    /// A hub over the host's input, polled from now on.
+    /// a hub over the host's input, polled from now on.
     fn start(source: Box<dyn Source>) -> &'static Hub {
         let hub = Hub::new(source);
         morfin_host_gpu::on_every_report(stats::report);
@@ -1888,11 +1888,11 @@ impl Hub {
         hub
     }
 
-    /// Route the newest motor levels to the active input source.
+    /// route the newest motor levels to the active input source.
     fn rumble(&self, last: &mut Feedback, previous: &mut Vec<MotorTarget>) {
         let wanted = Motors(self.rumble.swap(0, Ordering::Relaxed));
         let send = wanted.needs_send(last, Feedback::current());
-        // Snapshot changes only. Never hold up a poll on slow host I/O.
+        // snapshot changes only. never hold up a poll on slow host I/O.
         let changed = {
             let targets = lock(&self.motor_targets);
             (*targets != *previous).then(|| targets.clone())
@@ -1915,7 +1915,7 @@ impl Hub {
         lock(&self.state)
     }
 
-    /// Reads the host once; device callbacks run on the calling thread.
+    /// reads the host once; device callbacks run on the calling thread.
     fn poll(&self, auto: &mut AutoHid, reports: &mut Vec<(u64, PadState)>) {
         self.poll_with_gameplay(auto, reports, crate::mouselook::pad_gameplay);
     }
@@ -1985,7 +1985,7 @@ impl Hub {
         } else {
             hotkeys_and_menu(host_pad, keys, back, chord)
         };
-        // A full push at 25% no longer clears pressed()'s threshold. Use
+        // a full push at 25% no longer clears pressed()'s threshold. use
         // the original reading for prompt arbitration even with keys held.
         let aim = focused && (pad.is_some_and(|p| p.left_trigger > 0.25) || mnk::mouse_button_held(0x02, 0));
         let fire = focused && (pad.is_some_and(|p| p.right_trigger > 0.25) || mnk::mouse_button_held(0x01, 0));
@@ -2004,14 +2004,14 @@ impl Hub {
         });
         let events = self.state().poll(&self.devices, pad, pad_pressed, keys);
         if was_open != mnk::menu_open() {
-            // The look has now released or reclaimed the mouse, even if it hasn't moved.
+            // the look has now released or reclaimed the mouse, even if it hasn't moved.
             mnk::refresh_cursor();
         }
         stats::polled();
         self.deliver(events);
     }
 
-    /// Runs callbacks, never under our lock: they call back into us. One
+    /// runs callbacks, never under our lock: they call back into us. one
     /// unregistered since the event was taken does not run, and
     /// `UnregisterCallback` waits for one that runs.
     fn deliver(&self, events: Vec<Event>) {
@@ -2047,7 +2047,7 @@ impl Hub {
 }
 
 impl State {
-    /// A poll's state for the two devices: `pad` the host's pads joined,
+    /// a poll's state for the two devices: `pad` the host's pads joined,
     /// `keys` the keyboard's.
     fn poll(
         &mut self,
@@ -2058,14 +2058,14 @@ impl State {
     ) -> Vec<Event> {
         let now = now();
         let mut events = std::mem::take(&mut self.pending);
-        // One hold decision covers the whole poll. Keep sampling the mouse to
+        // one hold decision covers the whole poll. keep sampling the mouse to
         // track releases, but a menu click must not start the world while
         // the layer compiles pipelines, even on the last poll of the hold.
         let (pad, keys, holding) = match pad {
             Some(pad) if !morfin_host_gpu::pipeline::holding_input() => (pad, keys, false),
             _ => (PadState::default(), Vec::new(), true),
         };
-        // The keyboard's and mouse's presses on the pad: from bindings.ini
+        // the keyboard's and mouse's presses on the pad: from bindings.ini
         // when it is on (`mnk`), with a host pad or without; else the fixed
         // table's keys until a host pad has pressed something (with a pad
         // in the user's hands the keyboard is a keyboard).
@@ -2078,8 +2078,8 @@ impl State {
         if !pad_pressed && (!keys.is_empty() || typed.pressed()) {
             note_input(LastInput::KeyboardMouse);
         }
-        // Compare the title's keys after F10 and pipeline filtering, before
-        // storing this poll. A retained virtual pad tap is not a new key.
+        // compare the title's keys after F10 and pipeline filtering, before
+        // storing this poll. a retained virtual pad tap is not a new key.
         let previous = match self.slots[KEYBOARD].history.back().map(|r| &r.value) {
             Some(Value::Keys(keys)) => keys.as_slice(),
             _ => &[],
@@ -2091,7 +2091,7 @@ impl State {
         events
     }
 
-    /// Records a device's state: a reading when it changed, callbacks when
+    /// records a device's state: a reading when it changed, callbacks when
     /// the device came or went.
     fn update(
         &mut self,
@@ -2140,9 +2140,9 @@ impl State {
     }
 }
 
-/// Whether `MORFIN_SDL` (its value, if set) lets pads come from `SDL3.dll`:
+/// whether `MORFIN_SDL` (its value, if set) lets pads come from `SDL3.dll`:
 /// `0`, `off`, `false` or `no` (any case) keep SDL unloaded, so a pad fault
-/// can be ruled in or out of SDL without deleting files. Unset, empty or any
+/// can be ruled in or out of SDL without deleting files. unset, empty or any
 /// other value keeps SDL.
 fn sdl_allowed(value: Option<&str>) -> bool {
     !value.is_some_and(|value| {
@@ -2150,7 +2150,7 @@ fn sdl_allowed(value: Option<&str>) -> bool {
     })
 }
 
-/// The host's input: pads from SDL when it starts, else from XInput; the
+/// the host's input: pads from SDL when it starts, else from XInput; the
 /// keyboard either way.
 fn host() -> Box<dyn Source> {
     let asked = std::env::var_os("MORFIN_SDL");
@@ -2176,7 +2176,7 @@ static HUB: LazyLock<&'static Hub> = LazyLock::new(|| Hub::start(script::wrap(ho
 type This = *const Object;
 type Out = *mut *const c_void;
 
-/// The DLL's only export (ordinal 1): the input object, static and shared.
+/// the DLL's only export (ordinal 1): the input object, static and shared.
 pub extern "system" fn GameInputCreate(out: *mut This) -> HRESULT {
     tracing::debug!("GameInputCreate: called");
     morfin_host_gpu::on_window_input(mnk::window_message);
@@ -2193,7 +2193,7 @@ fn hub(this: This) -> &'static Hub {
     unsafe { &*(*this).hub }
 }
 
-/// Clears a COM out pointer and returns `hr`.
+/// clears a COM out pointer and returns `hr`.
 fn fail(out: Out, hr: HRESULT) -> HRESULT {
     if !out.is_null() {
         // SAFETY: checked non-null; the title passes room for a pointer.
@@ -2202,7 +2202,7 @@ fn fail(out: Out, hr: HRESULT) -> HRESULT {
     hr
 }
 
-/// Gives the title a reference to `reading`, or fails as with none.
+/// gives the title a reference to `reading`, or fails as with none.
 fn hand(out: Out, reading: Option<&Ref>) -> HRESULT {
     match reading {
         _ if out.is_null() => E_INVALIDARG,
@@ -2219,7 +2219,7 @@ extern "system" fn no_interface(_: *const c_void, _iid: *const c_void, out: Out)
     tracing::warn!("input: QueryInterface not implemented");
     fail(out, E_NOINTERFACE)
 }
-/// The input object and devices live as long as the process.
+/// the input object and devices live as long as the process.
 extern "system" fn add_ref(_: *const c_void) -> u32 {
     1
 }
@@ -2276,7 +2276,7 @@ extern "system" fn current_reading(
 
 #[test]
 fn only_a_successful_current_pad_read_consumes_a_tap() {
-    // Hub::new creates no polling thread. Supply both readings directly.
+    // Hub::new creates no polling thread. supply both readings directly.
     let hub = Hub::new(Box::new(host::Host::default()));
     let rest = PadState::default();
     let pressed = PadState { buttons: A, ..rest };
@@ -2299,7 +2299,7 @@ fn only_a_successful_current_pad_read_consumes_a_tap() {
     assert_eq!(hub.state().taps.poll(rest, true, 24_000), rest);
 }
 
-/// Counts what a reading call on `device` answers (`stats`).
+/// counts what a reading call on `device` answers (`stats`).
 fn counted(state: &State, device: Option<usize>, found: Option<&Ref>, current: bool) {
     match found {
         Some(r) if matches!(r.value, Value::Pad(_)) => {
@@ -2313,7 +2313,7 @@ fn counted(state: &State, device: Option<usize>, found: Option<&Ref>, current: b
     }
 }
 
-/// The reading after (`forward`) or before `reference` on its device.
+/// the reading after (`forward`) or before `reference` on its device.
 fn relative(
     this: This,
     reference: *const Reading,
@@ -2386,7 +2386,7 @@ extern "system" fn previous_reading(
 ) -> HRESULT {
     relative(this, reference, kind, device, out, false)
 }
-/// The device's reading at `time`, among those still kept.
+/// the device's reading at `time`, among those still kept.
 extern "system" fn temporal_reading(
     this: This,
     time: u64,
@@ -2430,8 +2430,8 @@ extern "system" fn register_reading(
     token(out)
 }
 
-/// Device callbacks run on our poll thread when a device comes or goes.
-/// Enumeration reports the devices already there: blocking on the caller's
+/// device callbacks run on our poll thread when a device comes or goes.
+/// enumeration reports the devices already there: blocking on the caller's
 /// thread before we return (the title registers holding a lock its callback
 /// takes again), asynchronous on the next poll.
 extern "system" fn register_device(
@@ -2484,7 +2484,7 @@ extern "system" fn register_device(
     hub.deliver(found);
     S_OK
 }
-/// Guide button and keyboard layout callbacks: neither ever changes here.
+/// guide button and keyboard layout callbacks: neither ever changes here.
 extern "system" fn register_other(
     _: This,
     _device: *const c_void,
@@ -2503,9 +2503,9 @@ fn forget(this: This, token: u64) {
 extern "system" fn stop_callback(this: This, token: u64) {
     forget(this, token);
 }
-/// Stops the callback, then waits up to `timeout` µs for a call of it that
+/// stops the callback, then waits up to `timeout` µs for a call of it that
 /// is running; false on time-out, or from inside that callback (it cannot
-/// wait for itself), as documented. Either way it is never called again.
+/// wait for itself), as documented. either way it is never called again.
 extern "system" fn unregister_callback(this: This, token: u64, timeout: u64) -> bool {
     forget(this, token);
     let hub = hub(this);
@@ -2533,7 +2533,7 @@ extern "system" fn unregister_callback(this: This, token: u64, timeout: u64) -> 
     }
 }
 
-/// Dispatcher and aggregate device: no title of ours asks for them.
+/// dispatcher and aggregate device: no title of ours asks for them.
 extern "system" fn create_dispatcher(_: This, out: Out) -> HRESULT {
     tracing::warn!("input: dispatcher not implemented");
     fail(out, E_NOTIMPL)
@@ -2557,7 +2557,7 @@ extern "system" fn find_by_id(this: This, id: *const [u8; 32], out: Out) -> HRES
         None => fail(out, DEVICE_NOT_FOUND),
     }
 }
-/// Lookup by object, platform handle or platform string: our devices have
+/// lookup by object, platform handle or platform string: our devices have
 /// none of these.
 extern "system" fn find_device(_: This, _value: *const c_void, out: Out) -> HRESULT {
     fail(out, DEVICE_NOT_FOUND)
@@ -2613,7 +2613,7 @@ extern "system" fn device_status(this: *const Device) -> u32 {
 }
 // shortcut: trigger motors are dropped. XInput has none; SDL drives them
 // (`SDL_RumbleGamepadTriggers`) on pads that have them, and is not asked to.
-// The title sends trigger levels in slot 0x50.
+// the title sends trigger levels in slot 0x50.
 extern "system" fn set_rumble(this: *const Device, params: *const [f32; 4]) {
     // SAFETY: one of our devices.
     let device = unsafe { &*this };
@@ -2634,8 +2634,8 @@ extern "system" fn set_rumble(this: *const Device, params: *const [f32; 4]) {
         playstation::set_levels(feedback, left_trigger, right_trigger);
     }
     let speed = |level: f32| (level.clamp(0.0, 1.0) * f32::from(u16::MAX)) as u16;
-    // The call returns at once, as the API's does: the levels are left for
-    // the rumble thread, which sets the newest on the host. The title calls
+    // the call returns at once, as the API's does: the levels are left for
+    // the rumble thread, which sets the newest on the host. the title calls
     // this from its input update; the host's call can block, and under the
     // source's lock it held up the readings as well.
     let asked = Instant::now();
@@ -2739,7 +2739,7 @@ extern "system" fn gamepad_state(this: *const Reading, out: *mut PadState) -> bo
         _ => false,
     }
 }
-/// Kinds our devices do not have: no count, no state.
+/// kinds our devices do not have: no count, no state.
 extern "system" fn nothing(_: *const c_void) -> usize {
     0
 }
@@ -2776,7 +2776,7 @@ pub(crate) fn module() -> HleModule {
     HleModule {
         name: "gameinput",
         dlls: &["gameinput.dll"],
-        // Titles import it by ordinal only.
+        // titles import it by ordinal only.
         exports: vec![HleExport {
             name: "#1",
             address: GameInputCreate as *const () as usize,
@@ -2784,7 +2784,7 @@ pub(crate) fn module() -> HleModule {
     }
 }
 
-/// Host input: XInput pads, the keyboard while our process has focus.
+/// host input: XInput pads, the keyboard while our process has focus.
 mod host {
     use std::time::{Duration, Instant};
 
@@ -2806,16 +2806,16 @@ mod host {
 
     use super::*;
 
-    /// Asking XInput about an empty slot is slow (up to 67 ms),
+    /// asking XInput about an empty slot is slow (up to 67 ms),
     /// so a thread of its own does it, this often
     /// ([`empty_slots`]); the poll thread asks only about slots with a pad.
     const EMPTY_SLOT_RECHECK: Duration = Duration::from_secs(1);
-    /// Per host slot: a pad was there when it was last asked about.
+    /// per host slot: a pad was there when it was last asked about.
     static CONNECTED: [std::sync::atomic::AtomicBool; PADS] = [const { std::sync::atomic::AtomicBool::new(false) }; PADS];
-    /// A trigger pressed past this counts as down in the edge lines.
+    /// a trigger pressed past this counts as down in the edge lines.
     const TRIGGER_DOWN: u8 = 128;
 
-    /// Asks XInput about every slot that had no pad when last asked.
+    /// asks XInput about every slot that had no pad when last asked.
     fn empty_slots() {
         for (slot, connected) in CONNECTED.iter().enumerate() {
             if connected.load(Ordering::Relaxed) {
@@ -2847,7 +2847,7 @@ mod host {
         (XINPUT_GAMEPAD_RIGHT_THUMB, RIGHT_STICK),
     ];
 
-    /// Raw values, no dead zone: titles apply their own.
+    /// raw values, no dead zone: titles apply their own.
     pub(super) fn convert(pad: &XINPUT_GAMEPAD) -> PadState {
         let stick = |v: i16| (f32::from(v) / 32767.0).max(-1.0);
         PadState {
@@ -2864,7 +2864,7 @@ mod host {
         }
     }
 
-    /// Our button bits as XInput's.
+    /// our button bits as XInput's.
     pub(super) fn xinput_buttons(buttons: u32) -> u16 {
         BUTTONS.iter().filter(|(_, bit)| buttons & bit != 0).fold(0, |all, (host, _)| all | host)
     }
@@ -2876,7 +2876,7 @@ mod host {
 
     impl Source for Host {
         fn pad(&mut self, slot: usize) -> Option<(PadState, u32)> {
-            // The slots are asked about once here, so that the first poll
+            // the slots are asked about once here, so that the first poll
             // sees the pads there are, then by a thread of their own.
             static EMPTY: std::sync::Once = std::sync::Once::new();
             EMPTY.call_once(|| {
@@ -2920,7 +2920,7 @@ mod host {
 
         fn rumbler(&self) -> Rumbler {
             Box::new(|slot, request| {
-                // Every slot is asked to rumble; XInput is slow on an empty one.
+                // every slot is asked to rumble; XInput is slow on an empty one.
                 if !CONNECTED[slot].load(Ordering::Relaxed) {
                     return;
                 }
@@ -2937,7 +2937,7 @@ mod host {
         }
     }
 
-    /// Keys held down while our process has focus, none without it.
+    /// keys held down while our process has focus, none without it.
     use std::sync::atomic::{AtomicBool, Ordering};
     static SWITCHING: AtomicBool = AtomicBool::new(false);
 
@@ -2956,13 +2956,13 @@ mod host {
         }
     }
 
-    /// Keys held down while our process has focus, none without it.
+    /// keys held down while our process has focus, none without it.
     pub(super) fn keys() -> Vec<KeyState> {
         if !focused() {
             lost_focus();
             return Vec::new();
         }
-        // Left/right modifier keys only, as devices report them; no mouse buttons (below 0x08).
+        // left/right modifier keys only, as devices report them; no mouse buttons (below 0x08).
         let held = (0x08..=0xFE_u8)
             .filter(|vk| !(0x10..=0x12).contains(vk))
             // SAFETY: plain queries.
@@ -3003,7 +3003,7 @@ mod host {
         .collect()
     }
 
-    /// The foreground window is one of ours (the title's or our fallback).
+    /// the foreground window is one of ours (the title's or our fallback).
     pub(super) fn focused() -> bool {
         let mut process = 0;
         // SAFETY: plain queries; a null window gives process 0.
@@ -3015,7 +3015,7 @@ mod host {
 
 }
 
-/// Applies the `0xE000` extended-key scan-code prefix for navigation, arrow,
+/// applies the `0xE000` extended-key scan-code prefix for navigation, arrow,
 /// numpad-divide, Windows/Apps, and right-side modifier keys.
 pub(super) fn extended_scan_code(vk: u8, raw_scan: u32) -> u32 {
     let extended = matches!(

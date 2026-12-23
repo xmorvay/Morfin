@@ -1,16 +1,16 @@
-//! Pass-through to the host's own implementation of shared APIs.
+//! pass-through to the host's own implementation of shared APIs.
 
 use morfin_host_pe::ImportSymbol;
 
-/// Which DLLs may be satisfied by the host's own implementation.
+/// which DLLs may be satisfied by the host's own implementation.
 ///
-/// Console titles link mostly against Windows API sets that behave the same
-/// on PC. Passing those through lets bring-up focus on what really differs.
-/// Anything whose semantics differ on console (memory, files, threads) is
+/// console titles link mostly against Windows API sets that behave the same
+/// on PC. passing those through lets bring-up focus on what really differs.
+/// anything whose semantics differ on console (memory, files, threads) is
 /// overridden in `modules`, which always wins over the host.
 #[derive(Debug, Clone)]
 pub struct HostPolicy {
-    /// Lower-case patterns; a trailing `*` matches a prefix.
+    /// lower-case patterns; a trailing `*` matches a prefix.
     pub allow: Vec<String>,
 }
 
@@ -27,7 +27,7 @@ impl Default for HostPolicy {
             "ucrtbase.dll",
             "vcruntime140*",
             "msvcp140*",
-            // Off-machine traffic is refused in `modules::net`.
+            // off-machine traffic is refused in `modules::net`.
             "ws2_32.dll",
             "bcrypt.dll",
             "crypt32.dll",
@@ -36,7 +36,7 @@ impl Default for HostPolicy {
             "sspicli.dll",
             "cabinet.dll",
             "avrt.dll",
-            // Window, message and shell APIs: the host's desktop window
+            // window, message and shell APIs: the host's desktop window
             // stands in for the console's single core window.
             "ext-ms-win-rtcore-ntuser-*",
             "api-ms-win-shcore-*",
@@ -44,9 +44,9 @@ impl Default for HostPolicy {
             "ole32.dll",
             "advapi32.dll",
             "iphlpapi.dll",
-            // The title's crash handler writes minidumps with it (loaded by name).
+            // the title's crash handler writes minidumps with it (loaded by name).
             "dbghelp.dll",
-            // Same APIs as the console's (XAudio2 ordinal 1 is XAudio2Create
+            // same APIs as the console's (XAudio2 ordinal 1 is XAudio2Create
             // on both); Media Foundation reads local media files.
             "xaudio2_9.dll",
             "mfplat.dll",
@@ -59,7 +59,7 @@ impl Default for HostPolicy {
 }
 
 impl HostPolicy {
-    /// No pass-through at all: shows the full surface a title needs.
+    /// no pass-through at all: shows the full surface a title needs.
     pub fn none() -> Self {
         HostPolicy { allow: Vec::new() }
     }
@@ -82,7 +82,7 @@ impl HostPolicy {
     }
 }
 
-/// The host's own `name` from the System32 DLL `dll`: what a title import
+/// the host's own `name` from the System32 DLL `dll`: what a title import
 /// of it is bound to when we do not override it.
 pub(crate) fn function(dll: &str, name: &str) -> Option<usize> {
     let name = ImportSymbol::Name {
@@ -102,7 +102,7 @@ mod imp {
         GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExA,
     };
 
-    /// Module handles by lower-case DLL name (stored as usize: Send + Sync).
+    /// module handles by lower-case DLL name (stored as usize: Send + Sync).
     static MODULES: LazyLock<Mutex<HashMap<String, usize>>> = LazyLock::new(Default::default);
 
     pub(super) fn resolve(dll: &str, symbol: &ImportSymbol) -> Option<usize> {

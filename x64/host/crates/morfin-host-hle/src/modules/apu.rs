@@ -1,9 +1,9 @@
-//! The console's audio decoder (`xapu.dll`): Opus packets in, float PCM out.
+//! the console's audio decoder (`xapu.dll`): Opus packets in, float PCM out.
 //!
-//! A title connects once for one kind of processing, gets a block of memory
+//! a title connects once for one kind of processing, gets a block of memory
 //! for its packets and output, and then queues per-stream commands
 //! (activate, process, reset, deactivate) and dequeues one result per
-//! command. Workers decode streams in parallel, but results are dequeued
+//! command. workers decode streams in parallel, but results are dequeued
 //! in submission order.
 #![allow(non_snake_case)]
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
@@ -30,14 +30,14 @@ const E_FAIL: HRESULT = 0x8000_4005_u32 as i32;
 const E_NOTIMPL: HRESULT = 0x8000_4001_u32 as i32;
 const E_OUTOFMEMORY: HRESULT = 0x8007_000E_u32 as i32;
 const QUEUE_FULL: HRESULT = 0x8AC8_1000_u32 as i32;
-/// No result yet, which titles poll for.
+/// no result yet, which titles poll for.
 pub(crate) const PENDING_RESULTS: HRESULT = 0x8AC8_1001_u32 as i32;
 const INVALID_COMMAND: HRESULT = 0x8AC8_1002_u32 as i32;
 const INVALID_STREAM: HRESULT = 0x8AC8_1003_u32 as i32;
 const ALREADY_ACTIVE: HRESULT = 0x8AC8_1005_u32 as i32;
 const BAD_PACKET: HRESULT = 0x8AC8_1008_u32 as i32;
 
-/// Processing kinds; only plain decoding is implemented.
+/// processing kinds; only plain decoding is implemented.
 const DECODE_OPUS: u32 = 1;
 
 const ACTIVATE: u32 = 1;
@@ -46,13 +46,13 @@ const PROCESS: u32 = 3;
 const NOTIFY: u32 = 4;
 const RESET: u32 = 5;
 
-/// Command option: signal the connection's event when the result is ready.
+/// command option: signal the connection's event when the result is ready.
 const SIGNAL: u32 = 1;
-/// Connect options.
+/// connect options.
 const DEINTERLEAVED_OUTPUT: u32 = 4;
 const RESULT_EVENT: u32 = 8;
 
-/// The longest Opus packet duration at 48 kHz (120 ms).
+/// the longest Opus packet duration at 48 kHz (120 ms).
 const MAX_FRAMES: usize = 5760;
 
 #[repr(C)]
@@ -71,7 +71,7 @@ pub struct ConnectOutput {
     result_event: HANDLE,
 }
 
-/// What every command starts with, and what its result echoes.
+/// what every command starts with, and what its result echoes.
 #[repr(C, packed)]
 #[derive(Clone, Copy)]
 pub struct CommandId {
@@ -141,7 +141,7 @@ enum Decoder {
     Pure(OpusDecoder),
 }
 
-/// Whether `libopus 1.5.2` is used for Opus decoding (default ON;
+/// whether `libopus 1.5.2` is used for Opus decoding (default ON;
 /// set `MORFIN_OPUS=pure` to fall back to `opus-pure`).
 fn use_libopus() -> bool {
     static USE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -205,14 +205,14 @@ struct Shared {
     options: u32,
     streams: Vec<Mutex<Option<Decoder>>>,
     spare: Mutex<Vec<Decoder>>,
-    /// Commands queued and not yet run: disconnecting waits for them.
+    /// commands queued and not yet run: disconnecting waits for them.
     in_flight: AtomicU32,
-    /// Signalled results done and not yet dequeued (LarpCity `#3858`).
+    /// signalled results done and not yet dequeued (LarpCity `#3858`).
     owed: AtomicU32,
 }
 
 struct State {
-    /// Results not yet dequeued, per stream.
+    /// results not yet dequeued, per stream.
     queued: Vec<u32>,
     results: VecDeque<Arc<Slot>>,
     commands: u32,
@@ -226,10 +226,10 @@ struct Slot {
 }
 
 // SAFETY: enqueue initializes a fresh slot and gives exactly one non-Clone
-// Job to run (inline fallback only receives an unsent job). Only that job
+// job to run (inline fallback only receives an unsent job). only that job
 // accesses result until it publishes done with Release, including on decode
-// failure or caught panic. The queue reads only after an Acquire of true and
-// pops once under the state lock. Slots are never reset. Counting, dropping
+// failure or caught panic. the queue reads only after an Acquire of true and
+// pops once under the state lock. slots are never reset. counting, dropping
 // a job and disconnecting never read the cell; each owner keeps an Arc alive.
 unsafe impl Sync for Slot {}
 
@@ -549,15 +549,15 @@ fn enqueue(
         command,
         slot,
     };
-    // Keep result reservation and dispatch in the same critical section
-    // (LarpCity #3858). Otherwise another producer can send a packet before
-    // its stream's activation. The FIFO is unbounded and run never locks state.
+    // keep result reservation and dispatch in the same critical section
+    // (LarpCity #3858). otherwise another producer can send a packet before
+    // its stream's activation. the FIFO is unbounded and run never locks state.
     dispatch(state.commands, job);
     drop(state);
     S_OK
 }
 
-/// Decodes one packet into the command's output buffer, keeping the frames
+/// decodes one packet into the command's output buffer, keeping the frames
 /// from `first_frame` on, at most `frame_count` of them.
 fn process(
     decoder: &mut Decoder,
@@ -768,7 +768,7 @@ fn result_reservation_stays_exclusive_through_dispatch() {
             context: 0,
         };
         let status = enqueue(connection, id, Command::Notify, |total, job| {
-            // A second submitter cannot reserve its slot and overtake us,
+            // a second submitter cannot reserve its slot and overtake us,
             // even if we are descheduled immediately before the FIFO send.
             assert!(matches!(
                 connection.state.try_lock(),

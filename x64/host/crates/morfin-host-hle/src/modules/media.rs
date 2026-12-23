@@ -1,6 +1,6 @@
-//! Media Foundation is the host's (`mfplat.dll` passes through), except for
+//! media Foundation is the host's (`mfplat.dll` passes through), except for
 //! the source resolver: the host's would fetch `http`, `rtsp` and other
-//! URLs over the network, past `modules::net`. Titles get a proxy that
+//! URLs over the network, past `modules::net`. titles get a proxy that
 //! opens local files only, with paths on our virtual drives rewritten to
 //! their host folders, and forwards everything else to the host's resolver.
 #![allow(non_snake_case)]
@@ -17,7 +17,7 @@ use crate::{HleModule, hle_export};
 
 const E_NOINTERFACE: HRESULT = 0x8000_4002_u32 as i32;
 const E_POINTER: HRESULT = 0x8000_4003_u32 as i32;
-/// What Media Foundation answers for a URL scheme it has no handler for.
+/// what Media Foundation answers for a URL scheme it has no handler for.
 const UNSUPPORTED_SCHEME: HRESULT = 0xC00D_36C3_u32 as i32;
 
 const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC0, 0, 0, 0, 0, 0, 0, 0x46]);
@@ -36,9 +36,9 @@ const fn guid(a: u32, b: u16, c: u16, d: [u8; 8]) -> [u8; 16] {
     ]
 }
 
-// The URL rule.
+// the URL rule.
 
-/// Where a resolver may read `url` from: `Ok` with the NUL-terminated
+/// where a resolver may read `url` from: `Ok` with the NUL-terminated
 /// string to hand to the host, or `Err((scheme, host))` for anything that
 /// is not a local file.
 fn local(url: &[u16]) -> Result<Vec<u16>, (String, String)> {
@@ -79,12 +79,12 @@ fn local(url: &[u16]) -> Result<Vec<u16>, (String, String)> {
         };
         let path = percent_decode(path.trim_start_matches(['/', '\\'])).replace('/', "\\");
         if !drive(&path) {
-            // A local file without a drive: the host resolves it as is.
+            // a local file without a drive: the host resolves it as is.
             return Ok(with_nul(url));
         }
         path
     } else {
-        // A relative path.
+        // a relative path.
         return Ok(with_nul(url));
     };
     let wide: Vec<u16> = path.encode_utf16().collect();
@@ -117,7 +117,7 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// The URL to give the host, or the refusal (logged once per scheme and
+/// the URL to give the host, or the refusal (logged once per scheme and
 /// host).
 fn checked(url: *const u16) -> Result<Vec<u16>, HRESULT> {
     if url.is_null() {
@@ -146,16 +146,16 @@ fn checked(url: *const u16) -> Result<Vec<u16>, HRESULT> {
     })
 }
 
-// The proxy resolver.
+// the proxy resolver.
 
-/// The host's resolver, called through its method table.
+/// the host's resolver, called through its method table.
 #[repr(C)]
 struct Host {
     vtable: *const usize,
 }
 
 impl Host {
-    /// Method `n` of the host object, typed by the caller.
+    /// method `n` of the host object, typed by the caller.
     unsafe fn method<F: Copy>(this: *mut Host, n: usize) -> F {
         // SAFETY: the caller names the slot's real signature; `this` is the
         // host's live resolver.
@@ -238,7 +238,7 @@ fn host(this: *mut Resolver) -> *mut Host {
     unsafe { (*this).host }
 }
 
-/// Only the resolver's own interfaces: anything else could hand out the
+/// only the resolver's own interfaces: anything else could hand out the
 /// host object unguarded.
 extern "system" fn query_interface(
     this: *mut Resolver,
@@ -426,7 +426,7 @@ extern "system" fn cancel(this: *mut Resolver, cookie: Unknown) -> HRESULT {
     f(host, cookie)
 }
 
-/// The host's resolver behind our proxy.
+/// the host's resolver behind our proxy.
 pub extern "system" fn MFCreateSourceResolver(out: *mut *mut Resolver) -> HRESULT {
     if out.is_null() {
         return E_POINTER;

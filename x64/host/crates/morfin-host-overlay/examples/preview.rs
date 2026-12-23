@@ -1,6 +1,6 @@
-//! Render every panel to its own PNG, with the same transparent corners the game leaves out.
-//! Run `cargo run -p morfin-host-overlay --example preview -- ember 1.25 output`.
-//! A theme may also be a full launcher theme string. The same scale applies to every view.
+//! render every panel to its own PNG, with the same transparent corners the game leaves out.
+//! run `cargo run -p morfin-host-overlay --example preview -- ember 1.25 output`.
+//! a theme may also be a full launcher theme string. the same scale applies to every view.
 
 use morfin_host_overlay::perf::{Cpu, FrameGeneration, FrameWarp, Full, Lows, Pipelines};
 use morfin_host_overlay::settings::{Control, Info, Row, Setting, Status, Tag};
@@ -184,7 +184,7 @@ fn vram() -> Vram {
     Vram { used: pools.iter().map(|p| p.bytes).sum(), target: Some(mb(7373)), budget: mb(8192), pools }
 }
 
-// Eight repeatable seconds of frame pacing, including the time spent in hitches.
+// eight repeatable seconds of frame pacing, including the time spent in hitches.
 fn frames(count: usize, spikes: &[(usize, &[f32])]) -> Vec<f32> {
     let mut frames: Vec<_> = (0..count).map(|i| {
         let t = i as f32;
@@ -418,7 +418,7 @@ fn png(path: &Path, picture: &Picture) -> io::Result<()> {
             data.extend_from_slice(block);
         }
     }
-    data.extend(((b << 16) | a).to_be_bytes()); // Adler-32
+    data.extend(((b << 16) | a).to_be_bytes()); // adler-32
     chunk(&mut file, b"IDAT", &data)?;
     chunk(&mut file, b"IEND", &[])
 }

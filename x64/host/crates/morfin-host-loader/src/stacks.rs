@@ -1,4 +1,4 @@
-//! Where every thread is: `MORFIN_STACKS=<seconds>[,<seconds>...]` prints
+//! where every thread is: `MORFIN_STACKS=<seconds>[,<seconds>...]` prints
 //! each thread's unwound stack as `module+rva` that many seconds after
 //! [`dump_stacks_on_schedule`], to find what a title waits on.
 
@@ -22,7 +22,7 @@ use windows_sys::Win32::System::Threading::{
 
 use crate::crash::{MAX_FRAMES, locate, unwind_into};
 
-/// Reads `MORFIN_STACKS` and, if set, starts a thread that prints every
+/// reads `MORFIN_STACKS` and, if set, starts a thread that prints every
 /// thread's stack at each listed time (seconds from now).
 pub fn dump_stacks_on_schedule() {
     let Ok(list) = std::env::var("MORFIN_STACKS") else {
@@ -58,7 +58,7 @@ struct BasicInfo {
 #[repr(C, align(16))]
 struct Aligned(CONTEXT);
 
-/// Prints every other thread's stack to stderr. Each thread is suspended
+/// prints every other thread's stack to stderr. each thread is suspended
 /// only while its context is read and unwound into a buffer allocated
 /// beforehand (it may hold the heap lock).
 pub fn dump_stacks() {
@@ -117,7 +117,7 @@ pub fn dump_stacks() {
     }
 }
 
-/// The thread's frames and its current and base scheduling priority (0-31).
+/// the thread's frames and its current and base scheduling priority (0-31).
 fn frames_of(thread: HANDLE) -> (Vec<u64>, (i32, i32)) {
     let mut frames = Vec::with_capacity(MAX_FRAMES);
     let mut info: BasicInfo = BasicInfo {

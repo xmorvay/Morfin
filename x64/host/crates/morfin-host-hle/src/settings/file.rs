@@ -1,5 +1,5 @@
-//! The settings file: an ini of `key = value` lines under `[section]`
-//! headers, with `;` or `#` comments. Kept as its lines, so that a value
+//! the settings file: an ini of `key = value` lines under `[section]`
+//! headers, with `;` or `#` comments. kept as its lines, so that a value
 //! changed from the menu replaces its one line and every comment stays.
 
 use super::catalog::{Page, Setting, When};
@@ -10,7 +10,7 @@ pub(super) struct File {
     lines: Vec<String>,
 }
 
-/// One `key = value` line: its number (from 1), the key and the value,
+/// one `key = value` line: its number (from 1), the key and the value,
 /// trimmed, without an inline comment.
 pub(super) struct Entry<'a> {
     pub(super) line: usize,
@@ -18,7 +18,7 @@ pub(super) struct Entry<'a> {
     pub(super) value: &'a str,
 }
 
-/// A line's key and value, if it is a `key = value` line.
+/// a line's key and value, if it is a `key = value` line.
 fn entry(line: &str) -> Option<(&str, &str)> {
     let t = line.trim();
     if t.is_empty() || t.starts_with([';', '#', '[']) {
@@ -29,7 +29,7 @@ fn entry(line: &str) -> Option<(&str, &str)> {
     Some((key.trim(), value.trim()))
 }
 
-/// The section a page's options are in.
+/// the section a page's options are in.
 pub(super) fn section(page: Page) -> &'static str {
     match page {
         Page::Picture => "picture",
@@ -48,7 +48,7 @@ impl File {
         }
     }
 
-    /// Lines that are not entries, comments, blank or a section header.
+    /// lines that are not entries, comments, blank or a section header.
     pub(super) fn strays(&self) -> impl Iterator<Item = usize> + '_ {
         self.lines.iter().enumerate().filter_map(|(i, l)| {
             let t = l.trim();
@@ -85,7 +85,7 @@ impl File {
         let header = format!("[{}]", section(page));
         match self.lines.iter().position(|l| l.trim() == header) {
             Some(start) => {
-                // After the section's last entry, or its header.
+                // after the section's last entry, or its header.
                 let end = self.lines[start + 1..]
                     .iter()
                     .position(|l| l.trim().starts_with('['))
@@ -112,7 +112,7 @@ impl File {
     }
 }
 
-/// The values an option takes, for its comment and for a warning.
+/// the values an option takes, for its comment and for a warning.
 pub(super) fn values(setting: &Setting) -> String {
     let numbers: Vec<Option<i64>> = setting
         .choices
@@ -139,7 +139,7 @@ pub(super) fn values(setting: &Setting) -> String {
     out
 }
 
-/// When a change takes effect, as the file's comments and the menu say it.
+/// when a change takes effect, as the file's comments and the menu say it.
 pub(super) fn when(when: When) -> String {
     match when {
         When::Now => "Takes effect at once.".into(),
@@ -148,7 +148,7 @@ pub(super) fn when(when: When) -> String {
     }
 }
 
-/// The file as it is written when there is none: every option at its
+/// the file as it is written when there is none: every option at its
 /// default, which leaves the title's own values.
 pub(super) fn default_text() -> String {
     let mut out = String::from(

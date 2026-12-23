@@ -1,14 +1,14 @@
-//! The in-game overlays, drawn on the processor: the F9 performance panel
+//! the in-game overlays, drawn on the processor: the F9 performance panel
 //! ([`perf`]), the F10 settings ([`settings`]) and the notices at the top of
 //! the picture ([`notice`]).
 //!
-//! Each panel is a plain value (a *view*) that its owner fills in. A view
+//! each panel is a plain value (a *view*) that its owner fills in. a view
 //! says how large it is, draws itself into a [`Picture`] at any scale, and
-//! the settings also say what lies under the pointer. Nothing here knows
+//! the settings also say what lies under the pointer. nothing here knows
 //! about D3D12, windows, files or the game: `morfin-host-gpu` blends the pictures
 //! into the frame and `morfin-host-hle` fills the settings.
 //!
-//! Lengths are in design units: pixels of a 1280 x 720 picture.
+//! lengths are in design units: pixels of a 1280 x 720 picture.
 
 pub mod canvas;
 pub mod geometry;
@@ -27,7 +27,7 @@ pub use perf::PerfView;
 pub use settings::SettingsView;
 pub use theme::{Rgb, Theme};
 
-/// A number with its thousands separated: "3,798".
+/// a number with its thousands separated: "3,798".
 pub fn count(value: u64) -> String {
     let mut digits = value.to_string();
     let mut end = digits.len();
@@ -38,34 +38,34 @@ pub fn count(value: u64) -> String {
     digits
 }
 
-/// What holds the frame rate back, in words, and what helps.
+/// what holds the frame rate back, in words, and what helps.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Limiter {
     /// "GPU is the limit".
     pub headline: String,
-    /// The figure behind it: "97% busy".
+    /// the figure behind it: "97% busy".
     pub figure: Option<String>,
-    /// What to do: "Turn on frame generation or lower the upscaling mode".
+    /// what to do: "Turn on frame generation or lower the upscaling mode".
     pub tip: Option<String>,
-    /// A problem (memory), not only the current limit.
+    /// a problem (memory), not only the current limit.
     pub urgent: bool,
 }
 
-/// A key and what it does: "F11", "Dismiss".
+/// a key and what it does: "F11", "Dismiss".
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyHint {
     pub keys: Vec<String>,
     pub action: String,
 }
 
-/// The card's memory in use, against the target the layer aims to stay
+/// the card's memory in use, against the target the layer aims to stay
 /// under (or the budget where there is none).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Vram {
     pub used: u64,
     pub target: Option<u64>,
     pub budget: u64,
-    /// What holds it, largest first. Drawn as segments of the bar.
+    /// what holds it, largest first. drawn as segments of the bar.
     pub pools: Vec<Pool>,
 }
 

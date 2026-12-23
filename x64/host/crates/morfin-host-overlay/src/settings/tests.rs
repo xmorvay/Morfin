@@ -132,7 +132,7 @@ fn a_notice_stays_whole_and_never_pushes_the_facts_or_reset_out() {
         assert!(card.rect.bottom() < FOOT.y && card.rect.contains(card.reset.unwrap().center()));
         assert_eq!(view.target(card.reset.unwrap().center()), Some(Target::Reset));
     }
-    // A warning tag uses the warning colour, and only then.
+    // a warning tag uses the warning colour, and only then.
     let theme = Theme::EMBER;
     view.info = Info::default();
     let inked = |view: &SettingsView| {

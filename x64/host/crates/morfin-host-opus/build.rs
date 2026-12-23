@@ -1,17 +1,17 @@
-//! Builds libopus (the reference library of Xiph.Org, BSD-3-Clause; its COPYING beside its sources) from the source
+//! builds libopus (the reference library of Xiph.Org, BSD-3-Clause; its COPYING beside its sources) from the source
 //! folder `MORFIN_OPUS_SRC` names, by default `third-party/opus-1.5.2` of this workspace (the sources this build
-//! compiles, their headers and their licence, as Xiph.Org released them). The float build, as its own CMake makes it, without its DNN parts (no deep PLC, no DRED,
+//! compiles, their headers and their licence, as Xiph.Org released them). the float build, as its own CMake makes it, without its DNN parts (no deep PLC, no DRED,
 //! no OSCE): the CELT, SILK and Opus sources its `*_sources.mk` name, the x86 fast paths with run-time detection
 //! (`OPUS_HAVE_RTCD`, `CPU_INFO_BY_C`): SSE and SSE2 presumed on x86-64 as its CMake does, SSE4.1 and AVX2 asked of
 //! the processor at the decoder's making, the AVX2 files compiled with their own flags (MSVC `/arch:AVX2`, else
-//! `-mavx2 -mfma -mavx`), so one binary suits every x86-64 processor. Other targets: the plain C build.
+//! `-mavx2 -mfma -mavx`), so one binary suits every x86-64 processor. other targets: the plain C build.
 
 use std::path::{Path, PathBuf};
 
-/// A make line's continuation mark.
+/// a make line's continuation mark.
 const BACKSLASH: char = 92 as char;
 
-/// The source names a `*_sources.mk` lists under `var` (`VAR = \ a.c \ b.c`).
+/// the source names a `*_sources.mk` lists under `var` (`VAR = \ a.c \ b.c`).
 fn listed(root: &Path, mk: &str, var: &str) -> Vec<PathBuf> {
     let text = std::fs::read_to_string(root.join(mk)).unwrap_or_else(|e| panic!("libopus: {mk}: {e}"));
     let mut out = Vec::new();
@@ -78,9 +78,9 @@ fn main() {
     }
     let release = std::env::var("PROFILE").as_deref() == Ok("release");
 
-    // Prefer clang-cl for the native Windows release decoder when installed.
-    // Keep cc's explicit CC / CC_PREFER_CLANG_CL_OVER_MSVC choices and the
-    // normal cl.exe fallback. Never change the compiler for cross builds.
+    // prefer clang-cl for the native Windows release decoder when installed.
+    // keep cc's explicit CC / CC_PREFER_CLANG_CL_OVER_MSVC choices and the
+    // normal cl.exe fallback. never change the compiler for cross builds.
     let prefer_clang = release
         && std::env::var("TARGET").as_deref() == Ok("x86_64-pc-windows-msvc")
         && std::env::var("HOST") == std::env::var("TARGET")
@@ -140,8 +140,8 @@ fn main() {
         let mut b = cc::Build::new();
         setup(&mut b);
         if msvc {
-            // Only the dispatched decoder kernels and upstream AVX2 files.
-            // /O2 already enables /Oi and /Ot. Preserve the reference
+            // only the dispatched decoder kernels and upstream AVX2 files.
+            // /O2 already enables /Oi and /Ot. preserve the reference
             // transform's rounding while allowing explicit FMA intrinsics.
             b.flag("/arch:AVX2");
             if b.get_compiler().is_like_clang_cl() {
@@ -159,12 +159,12 @@ fn main() {
     b.files(&common).compile("morfin_host_opus");
 }
 
-/// Keep the generated translation units in OUT_DIR, leaving the reference
-/// sources untouched. Index 4 is the AVX2 + FMA slot in x86_celt_map.c.
+/// keep the generated translation units in OUT_DIR, leaving the reference
+/// sources untouched. index 4 is the AVX2 + FMA slot in x86_celt_map.c.
 fn add_decoder_dispatch(common: &mut Vec<PathBuf>, avx2: &mut Vec<PathBuf>) {
     // libopus 1.5.2 passes its runtime architecture to the inverse MDCT,
-    // but ships no x86 dispatch for it. Build a private transform pair.
-    // Give *all* its external symbols distinct names so no baseline call
+    // but ships no x86 dispatch for it. build a private transform pair.
+    // give *all* its external symbols distinct names so no baseline call
     // can accidentally resolve to the AVX2 object, in either link order.
     let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
     let dispatch = out.join("mdct_dispatch.c");
@@ -205,8 +205,8 @@ void clt_mdct_backward_c(ARGS) {
     .unwrap();
     avx2.push(transform);
 
-    // The upstream probe checks AVX2 and FMA but omits OSXSAVE and
-    // XCR0. Downgrade to SSE4.1 when the OS cannot preserve YMM state.
+    // the upstream probe checks AVX2 and FMA but omits OSXSAVE and
+    // XCR0. downgrade to SSE4.1 when the OS cannot preserve YMM state.
     let probe = out.join("cpu_probe.c");
     std::fs::write(
         &probe,
@@ -231,8 +231,8 @@ int opus_select_arch(void) {
     common.push(probe);
 }
 
-/// Generate guarded entries in the baseline objects. Only private, prefixed
-/// kernels live in the AVX2 archive. Use the reference declarations verbatim
+/// generate guarded entries in the baseline objects. only private, prefixed
+/// kernels live in the AVX2 archive. use the reference declarations verbatim
 /// so the two sides cannot silently disagree about the calling convention.
 fn add_audio_dispatch(root: &Path, common: &mut [PathBuf], avx2: &mut Vec<PathBuf>) {
     let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
@@ -246,7 +246,7 @@ fn add_audio_dispatch(root: &Path, common: &mut [PathBuf], avx2: &mut Vec<PathBu
         let src = std::fs::read_to_string(root.join(file)).unwrap().replace("\r\n", "\n");
         let start = src.find(&format!("void {name}(")).unwrap();
         let body = start + src[start..].find("\n{").unwrap() + 2;
-        // Top-level closing braces are at column zero in the reference sources.
+        // top-level closing braces are at column zero in the reference sources.
         let end = body + src[body..].find("\n}").unwrap() + 2;
         let symbol = format!("morfin_avx2_{name}");
         let declaration = src[start..body - 2].replacen(name, &symbol, 1);
@@ -259,7 +259,7 @@ fn add_audio_dispatch(root: &Path, common: &mut [PathBuf], avx2: &mut Vec<PathBu
         std::fs::write(&baseline, dispatch).unwrap();
         *common.iter_mut().find(|p| p.ends_with(file)).unwrap() = baseline;
 
-        // Include the private helpers used by this kernel, excluding other
+        // include the private helpers used by this kernel, excluding other
         // exported functions and the original kernel's static qualifier.
         let mut prefix = match name {
             "deemphasis" => {
@@ -269,7 +269,7 @@ fn add_audio_dispatch(root: &Path, common: &mut [PathBuf], avx2: &mut Vec<PathBu
                 format!("{includes}\n{}\n", &src[helper..limit])
             }
             "silk_resampler_private_IIR_FIR" => {
-                // Call the equally guarded upsampler directly from this object.
+                // call the equally guarded upsampler directly from this object.
                 let scalar = "for( index_Q16 = 0; index_Q16 < max_index_Q16;";
                 assert!(src[..start].contains(scalar));
                 let fir = src[..start].replace(scalar, FIR_LOOP);
@@ -287,9 +287,9 @@ fn add_audio_dispatch(root: &Path, common: &mut [PathBuf], avx2: &mut Vec<PathBu
     }
 }
 
-// Opus 1.5.2 has twelve phases of eight signed taps. Compute eight outputs
-// in four pairs, with one dot product per 128-bit lane. The upper half of
-// each filter is the reversed complementary phase. Keep the reference tail
+// Opus 1.5.2 has twelve phases of eight signed taps. compute eight outputs
+// in four pairs, with one dot product per 128-bit lane. the upper half of
+// each filter is the reversed complementary phase. keep the reference tail
 // and Q15 rounding, including for negative half steps.
 const FIR_LOOP: &str = r#"
 #if RESAMPLER_ORDER_FIR_12 != 8

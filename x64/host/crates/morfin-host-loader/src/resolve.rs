@@ -1,16 +1,16 @@
-//! How imports get their addresses.
+//! how imports get their addresses.
 
 use morfin_host_pe::ImportSymbol;
 
-/// Who provides a bound import.
+/// who provides a bound import.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Provenance {
-    /// Our implementation of the console API.
+    /// our implementation of the console API.
     Hle,
-    /// The host's own implementation (e.g. Windows API sets that behave the
+    /// the host's own implementation (e.g. Windows API sets that behave the
     /// same on console and PC).
     Host,
-    /// A DLL the title ships, mapped like the executable.
+    /// a DLL the title ships, mapped like the executable.
     Title,
 }
 
@@ -20,11 +20,11 @@ pub enum Resolution {
         address: usize,
         provenance: Provenance,
     },
-    /// Nobody implements it; the loader installs a reporting stub.
+    /// nobody implements it; the loader installs a reporting stub.
     Missing,
 }
 
-/// Supplies an address for each `dll!symbol` the title imports.
+/// supplies an address for each `dll!symbol` the title imports.
 ///
 /// `dll` is passed exactly as written in the image; implementations should
 /// compare case-insensitively.

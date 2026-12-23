@@ -1,16 +1,16 @@
-//! Host pads through SDL3's gamepad API: XInput's pads, and those XInput
+//! host pads through SDL3's gamepad API: XInput's pads, and those XInput
 //! does not see, the DualShock 4 and the DualSense over USB and Bluetooth.
 //! `SDL3.dll` is loaded at run time from the folder `MORFIN_SDL_PATH` names,
 //! else from beside the executable; without it, or when SDL's gamepads do
-//! not start, the pads come from XInput (`super::host`). The keyboard is
+//! not start, the pads come from XInput (`super::host`). the keyboard is
 //! read as with XInput (`host::keys`).
 //!
-//! One thread owns SDL. It starts it, then every [`TICK`] updates the pads,
+//! one thread owns SDL. it starts it, then every [`TICK`] updates the pads,
 //! opens those that came and closes those that went, writes each slot's
 //! state into a snapshot, and applies the motor speeds the title asked for.
-//! [`Sdl::pad`] reads the snapshot and never calls SDL. Pads take the lowest
+//! [`Sdl::pad`] reads the snapshot and never calls SDL. pads take the lowest
 //! free slot in the order SDL lists them (the order they connected); a slot
-//! is free again when its pad goes. A pad beyond the slots gets one when
+//! is free again when its pad goes. a pad beyond the slots gets one when
 //! one is free.
 //!
 //! SDL has no packet number: the thread counts the changes of each pad's
@@ -39,27 +39,27 @@ use super::{
     RIGHT, RIGHT_SHOULDER, RIGHT_STICK, Rumbler, Source, UP, VIEW, X, Y, host, lock,
 };
 
-/// The thread's period. XInput is read at each poll (`super::POLL`, 8 ms);
+/// the thread's period. XInput is read at each poll (`super::POLL`, 8 ms);
 /// a snapshot is at most this much older than SDL's state when a poll
 /// reads it.
 const TICK: Duration = Duration::from_millis(1);
-/// How long the hub's start waits for SDL to start before it gives up on it.
+/// how long the hub's start waits for SDL to start before it gives up on it.
 const START_WAIT: Duration = Duration::from_secs(10);
 /// SDL runs a rumble for a duration; the title, as XInput, sets a speed
-/// that holds until the next. A speed is sent for this long and sent again
+/// that holds until the next. a speed is sent for this long and sent again
 /// after [`RUMBLE_RESEND`] (SDL then only moves its end), so it holds until
 /// the title changes it, and ends by itself should this thread stop.
 const RUMBLE_HOLD_MS: u32 = 2000;
 const RUMBLE_RESEND: Duration = Duration::from_secs(1);
-/// A trigger at least this far down (of 32767) counts as down in the edge
+/// a trigger at least this far down (of 32767) counts as down in the edge
 /// lines: half way, as XInput's 128 of 255.
 const TRIGGER_DOWN: i16 = 16384;
 
 const SDL_INIT_GAMEPAD: u32 = 0x2000;
 
 /// `SDL_GamepadButton` by position (south: Xbox A, PlayStation cross), and
-/// our bit for it. Touchpad click (20) maps to `VIEW` alongside Back (4),
-/// matching native PlayStation HID (`super::playstation`). Not given to the
+/// our bit for it. touchpad click (20) maps to `VIEW` alongside Back (4),
+/// matching native PlayStation HID (`super::playstation`). not given to the
 /// title: guide, paddles, misc.
 const BUTTONS: [(c_int, u32); 15] = [
     (0, A), // south
@@ -90,12 +90,12 @@ const HINTS: [(&CStr, &CStr); 3] = [
     // SDL would turn SIGINT and SIGTERM into a quit event nobody here reads
     // (documented for POSIX; set wherever).
     (c"SDL_NO_SIGNAL_HANDLERS", c"1"),
-    // The pads are read whatever window has focus, as XInput reads them;
+    // the pads are read whatever window has focus, as XInput reads them;
     // focus is the layer's to judge (the keyboard's).
     (c"SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", c"1"),
 ];
 
-/// Hints that keep SDL away from Sony's pads (its HIDAPI drivers and its
+/// hints that keep SDL away from Sony's pads (its HIDAPI drivers and its
 /// gamepad list), so the layer's own HID reader (`playstation.rs`) owns them:
 /// only that reader sends the title's adaptive-trigger effects, light bar and
 /// PS5 rumble. SDL would otherwise read them first and the HID reader would
@@ -109,8 +109,8 @@ const PS_TO_HID_HINTS: [(&CStr, &CStr); 3] = [
     ),
 ];
 
-/// An explicit Native preference takes precedence over an inherited
-/// MORFIN_DS_SDL=1. Otherwise keep SDL and disabled-reader overrides.
+/// an explicit Native preference takes precedence over an inherited
+/// MORFIN_DS_SDL=1. otherwise keep SDL and disabled-reader overrides.
 fn prefer_hid(mode: super::playstation::Mode, sdl_requested: bool) -> bool {
     use super::playstation::Mode;
     match mode {
@@ -130,7 +130,7 @@ fn ps_pads_to_hid() -> bool {
 type Gamepad = *mut c_void;
 type Export = unsafe extern "system" fn() -> isize;
 
-/// The SDL functions used, with their signatures from SDL 3.4's headers.
+/// the SDL functions used, with their signatures from SDL 3.4's headers.
 macro_rules! api {
     ($($field:ident: $name:literal => $ty:ty,)*) => {
         struct Api {
@@ -209,7 +209,7 @@ impl Api {
         unsafe { text((self.get_error)()) }
     }
 
-    /// The pads SDL lists now, in the order they connected; `None` when SDL
+    /// the pads SDL lists now, in the order they connected; `None` when SDL
     /// fails to say.
     fn gamepads(&self) -> Option<Vec<u32>> {
         let mut count = 0;
@@ -226,7 +226,7 @@ impl Api {
     }
 }
 
-/// A C string of SDL's, or "" for none.
+/// a C string of SDL's, or "" for none.
 ///
 /// # Safety
 /// `s` is null or a terminated string.
@@ -249,28 +249,28 @@ fn is_playstation_name(name: &str) -> bool {
         || lower.contains("sony")
 }
 
-/// A slot's pad as the poll reads it.
+/// a slot's pad as the poll reads it.
 #[derive(Clone, Copy)]
 struct Snapshot {
     id: u32,
     state: PadState,
-    /// What is down, in [`Packets`]' layout.
+    /// what is down, in [`Packets`]' layout.
     down: u32,
-    /// The changes of the slot's state the thread has seen.
+    /// the changes of the slot's state the thread has seen.
     changes: u32,
-    /// Whether this pad is a PlayStation controller (DualSense / DualShock 4).
+    /// whether this pad is a PlayStation controller (DualSense / DualShock 4).
     is_playstation: bool,
 }
 
-/// Between the thread and the source.
+/// between the thread and the source.
 struct Shared {
     pads: Mutex<[Option<Snapshot>; PADS]>,
-    /// The motor speeds the title asked for last per slot (low, high) that
+    /// the motor speeds the title asked for last per slot (low, high) that
     /// the thread has not sent yet.
     rumble: Mutex<[Option<Motors>; PADS]>,
 }
 
-/// The source: SDL's pads, the keyboard as with XInput.
+/// the source: SDL's pads, the keyboard as with XInput.
 pub(super) struct Sdl {
     shared: Arc<Shared>,
     packets: Packets,
@@ -298,14 +298,14 @@ impl Source for Sdl {
         host::focused()
     }
 
-    /// Leaves the speeds for the thread, which owns SDL.
+    /// leaves the speeds for the thread, which owns SDL.
     fn rumbler(&self) -> Rumbler {
         let shared = self.shared.clone();
         Box::new(move |slot, request| lock(&shared.rumble)[slot] = Some(request))
     }
 }
 
-/// Starts SDL on a thread of its own and, once its gamepads run and the pads
+/// starts SDL on a thread of its own and, once its gamepads run and the pads
 /// there are open, the source over them; why not, when it does not start.
 pub(super) fn start() -> Result<Box<dyn Source>, String> {
     let shared = Arc::new(Shared {
@@ -359,7 +359,7 @@ fn sdl() -> Result<(Api, String), String> {
             (api.quit)();
             return Err(format!("SDL's gamepads did not start: {why}"));
         }
-        // Nothing reads SDL's events here: the state is read from the pads.
+        // nothing reads SDL's events here: the state is read from the pads.
         (api.set_joystick_events_enabled)(false);
         (api.set_gamepad_events_enabled)(false);
     }
@@ -375,17 +375,17 @@ fn sdl() -> Result<(Api, String), String> {
     Ok((api, what))
 }
 
-/// A pad SDL opened, in a slot.
+/// a pad SDL opened, in a slot.
 struct Pad {
     id: u32,
     gamepad: Gamepad,
     name: String,
     raw: Raw,
-    /// The speeds being held, and when they were last sent.
+    /// the speeds being held, and when they were last sent.
     rumble: Option<(Motors, Instant)>,
 }
 
-/// A pad's state as SDL gives it: our button bits, the axes.
+/// a pad's state as SDL gives it: our button bits, the axes.
 #[derive(Clone, Copy, Default, PartialEq)]
 struct Raw {
     buttons: u32,
@@ -410,7 +410,7 @@ impl Raw {
         }
     }
 
-    /// Raw values, no dead zone, as XInput's (`host::convert`): sticks -1
+    /// raw values, no dead zone, as XInput's (`host::convert`): sticks -1
     /// to 1 with up positive (SDL's y is positive down), triggers 0 to 1.
     fn state(&self) -> PadState {
         let [
@@ -434,7 +434,7 @@ impl Raw {
         }
     }
 
-    /// What is down, in [`Packets`]' layout: XInput's button bits, the
+    /// what is down, in [`Packets`]' layout: XInput's button bits, the
     /// triggers past half way above them.
     fn down(&self) -> u32 {
         u32::from(host::xinput_buttons(self.buttons))
@@ -443,21 +443,21 @@ impl Raw {
     }
 }
 
-/// What the thread keeps across ticks.
+/// what the thread keeps across ticks.
 struct Thread<'a> {
     api: Api,
     shared: &'a Shared,
     pads: [Option<Pad>; PADS],
-    /// Per slot, the changes of its state seen, a pad coming counting as
+    /// per slot, the changes of its state seen, a pad coming counting as
     /// one: it only rises, whichever pad is in the slot.
     changes: [u32; PADS],
-    /// Pads SDL did not open, not tried again while it lists them.
+    /// pads SDL did not open, not tried again while it lists them.
     refused: Vec<u32>,
     /// SDL refused a rumble (said once).
     rumble_refused: bool,
 }
 
-/// The thread that owns SDL: starts it, tells `ready` how it went, then
+/// the thread that owns SDL: starts it, tells `ready` how it went, then
 /// ticks for as long as the process runs.
 fn run(ready: SyncSender<Result<String, String>>, shared: &Shared) {
     let (api, what) = match sdl() {
@@ -475,7 +475,7 @@ fn run(ready: SyncSender<Result<String, String>>, shared: &Shared) {
         refused: Vec::new(),
         rumble_refused: false,
     };
-    // The first poll sees the pads there are.
+    // the first poll sees the pads there are.
     thread.tick();
     if ready.send(Ok(what)).is_err() {
         thread.stop();
@@ -497,7 +497,7 @@ impl Thread<'_> {
         self.rumble();
     }
 
-    /// Closes the pads that went, opens those that came.
+    /// closes the pads that went, opens those that came.
     fn plug(&mut self) {
         let Some(listed) = self.api.gamepads() else {
             return;
@@ -558,7 +558,7 @@ impl Thread<'_> {
         }
     }
 
-    /// The open pads' states into the snapshot.
+    /// the open pads' states into the snapshot.
     fn read(&mut self) {
         let mut changed = [None; PADS];
         for (slot, pad) in self.pads.iter_mut().enumerate() {
@@ -588,7 +588,7 @@ impl Thread<'_> {
         }
     }
 
-    /// Sends the speeds the title asked for, and again those held (a request
+    /// sends the speeds the title asked for, and again those held (a request
     /// for an empty slot is dropped, as XInput's fails); 0, 0 stops.
     fn rumble(&mut self) {
         let asked = std::mem::take(&mut *lock(&self.shared.rumble));
@@ -628,7 +628,7 @@ impl Thread<'_> {
         }
     }
 
-    /// Closes the pads and stops SDL.
+    /// closes the pads and stops SDL.
     fn stop(&mut self) {
         for pad in self.pads.iter_mut().filter_map(Option::take) {
             // SAFETY: an open gamepad, closed once.
@@ -639,7 +639,7 @@ impl Thread<'_> {
     }
 }
 
-/// The messages of this thread's windows: any window SDL made on it gets
+/// the messages of this thread's windows: any window SDL made on it gets
 /// them here, as an app's event loop would give them.
 fn pump() {
     // SAFETY: room for a message; a message taken is handed on as is.
@@ -690,7 +690,7 @@ mod tests {
 
     #[test]
     fn unmapped_sdl_buttons_do_not_leak_bits() {
-        // Guide (5), Misc1 (15), Paddles (16..=19), Misc2+ (21..=25).
+        // guide (5), Misc1 (15), Paddles (16..=19), Misc2+ (21..=25).
         assert_eq!(buttons_from(|b| matches!(b, 5 | 15..=19 | 21..=25)), 0);
         assert_eq!(buttons_from(|b| b == 0 || b == 6 || b == 20), A | MENU | VIEW);
     }

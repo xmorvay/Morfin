@@ -1,5 +1,5 @@
-//! One FIFO for synchronous access and accepted background commits.
-//! The mutex protects admission and turn changes only, never disk I/O.
+//! one FIFO for synchronous access and accepted background commits.
+//! the mutex protects admission and turn changes only, never disk I/O.
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -10,7 +10,7 @@ use super::{HRESULT, S_OK};
 
 struct Job {
     ticket: u64,
-    // Publishes status and returns any work that can run title code.
+    // publishes status and returns any work that can run title code.
     run: Box<dyn FnOnce(Turn<'_>) -> Option<Task> + Send>,
 }
 
@@ -27,7 +27,7 @@ struct State {
 pub(super) struct Order {
     state: Mutex<State>,
     changed: Condvar,
-    // Host dispatch is never inline. Tests can inject launch failures.
+    // host dispatch is never inline. tests can inject launch failures.
     launch: fn(Task) -> Result<(), Task>,
 }
 
@@ -72,9 +72,9 @@ impl Order {
         self.wait(ticket)
     }
 
-    /// Register under the ticket lock. As soon as registration publishes
+    /// register under the ticket lock. as soon as registration publishes
     /// E_PENDING, cancellation may run a callback that reads or deletes.
-    /// It cannot acquire a ticket ahead of this save. Registration itself
+    /// it cannot acquire a ticket ahead of this save. registration itself
     /// must only register the call, never run a completion.
     pub(super) fn schedule<F>(
         self: &Arc<Self>,
@@ -94,7 +94,7 @@ impl Order {
             (self.launch)(Box::new(move || order.drain()))
         };
         if state.deadline.is_some() || (!state.draining && start_drainer().is_err()) {
-            // No ticket was issued. The block is registered, so report
+            // no ticket was issued. the block is registered, so report
             // failure through the exact call, even if it was already canceled.
             drop(state);
             if let Some(deliver) = publish(xasync::E_ABORT) {
@@ -119,7 +119,7 @@ impl Order {
         loop {
             let mut state = self.lock();
             let Some(job) = state.pending.pop_front() else {
-                // Retire atomically with the empty check. The next submission
+                // retire atomically with the empty check. the next submission
                 // will start its own drainer even if a fallback blocks here.
                 state.draining = false;
                 break;
@@ -131,15 +131,15 @@ impl Order {
                 deferred.push(deliver);
             }
         }
-        // Every result is published and the drainer has retired. A refused
+        // every result is published and the drainer has retired. a refused
         // callback can now wait for a later status or reenter the FIFO.
         for deliver in deferred {
             deliver();
         }
     }
 
-    /// A later console handler may consume the signal and keep playing.
-    /// Wait only for the saves accepted so far and leave admission open.
+    /// a later console handler may consume the signal and keep playing.
+    /// wait only for the saves accepted so far and leave admission open.
     pub(super) fn flush(&self, grace: Duration) -> bool {
         let state = self.lock();
         let through = state.last_save;
@@ -149,7 +149,7 @@ impl Order {
         state.finished >= through
     }
 
-    /// Seal admission and wait only through the last accepted commit. Even
+    /// seal admission and wait only through the last accepted commit. even
     /// concurrent or repeated exit paths share one absolute deadline.
     pub(super) fn shutdown(&self, grace: Duration) -> bool {
         let mut state = self.lock();
@@ -192,7 +192,7 @@ mod tests {
         move |hr| -> Option<Task> { Some(Box::new(move || f(hr))) }
     }
 
-    // Admit the real drainer, then refuse every delivery without losing it.
+    // admit the real drainer, then refuse every delivery without losing it.
     fn launch_first(launches: &AtomicUsize, task: Task) -> Result<(), Task> {
         if launches.fetch_add(1, Ordering::Relaxed) == 0 {
             xasync::background(task)
@@ -260,7 +260,7 @@ mod tests {
                             return None;
                         }
                         Some(Box::new(move || {
-                            // The refused callback reenters behind every other save.
+                            // the refused callback reenters behind every other save.
                             let _reader = check.enter();
                             send.send((i, hr)).unwrap();
                         }))
@@ -283,7 +283,7 @@ mod tests {
             assert_eq!(received.recv_timeout(TIMEOUT).unwrap(), (i, S_OK));
         }
         assert_eq!(received.recv_timeout(TIMEOUT).unwrap(), (0, S_OK));
-        // One drainer, one refused callback, no work items for status alone.
+        // one drainer, one refused callback, no work items for status alone.
         assert_eq!(LAUNCHES.load(Ordering::Relaxed), 2);
         assert!(order.shutdown(TIMEOUT));
     }
@@ -293,7 +293,7 @@ mod tests {
         static LAUNCHES: AtomicUsize = AtomicUsize::new(0);
         type Context = (*mut AsyncBlock, mpsc::Sender<(HRESULT, HRESULT)>);
         extern "system" fn completed(block: *mut AsyncBlock) {
-            // SAFETY: each callback owns its context. Both blocks stay live
+            // SAFETY: each callback owns its context. both blocks stay live
             // until termination has waited for the two callbacks to return.
             let (other, send) = *unsafe { Box::from_raw((*block).context.cast::<Context>()) };
             let _ = send.send((XAsyncGetStatus(block, false), XAsyncGetStatus(other, true)));
@@ -478,7 +478,7 @@ mod tests {
         shutdown.join().unwrap();
         assert_eq!(read(&slot, None).unwrap()[0].1, b"saved");
 
-        // A later synchronous operation is outside the shutdown fence.
+        // a later synchronous operation is outside the shutdown fence.
         let _reader = order.enter();
         assert!(order.shutdown(Duration::ZERO));
     }

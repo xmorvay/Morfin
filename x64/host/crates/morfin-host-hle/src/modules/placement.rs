@@ -1,10 +1,10 @@
-//! Which of the host's processors the title runs on.
+//! which of the host's processors the title runs on.
 //!
-//! The console is uniform: eight cores of one kind with two hardware
+//! the console is uniform: eight cores of one kind with two hardware
 //! threads each, seven of them the title's, which are the fourteen
-//! processors its masks count. The title places its threads by those
+//! processors its masks count. the title places its threads by those
 //! numbers with `SetThreadGroupAffinity`, its only placement call (the five
-//! recording threads share 8 to 12). On the console that only keeps groups
+//! recording threads share 8 to 12). on the console that only keeps groups
 //! of threads apart; it says nothing about which of a host's cores are the
 //! better ones, and a host has kinds: cores with a larger shared cache, or
 //! cores of a faster class.
@@ -12,15 +12,15 @@
 //! `MORFIN_CORES` says what is done:
 //! - `fast`, the default: the threads that run the title are bound to the
 //!   host's better cores ([`better`]), with the layer's threads that do a
-//!   frame's work and the audio workers beside them. The host's scheduler
-//!   spreads them over those cores, ignoring the title's masks. Every other
+//!   frame's work and the audio workers beside them. the host's scheduler
+//!   spreads them over those cores, ignoring the title's masks. every other
 //!   thread runs on all the processors the process was started with, so
 //!   that compiles and writes do not take processors from the title's
 //!   threads while the others idle: the layer's pipeline workers, its
 //!   writers and watchers, storage workers, and the host libraries'
 //!   threads (the host D3D12's, the card driver's, the
-//!   host's thread pool). The process itself is not bound: a thread's mask
-//!   must lie inside its process's. A new thread starts with its process's
+//!   host's thread pool). the process itself is not bound: a thread's mask
+//!   must lie inside its process's. a new thread starts with its process's
 //!   mask, not its creator's (on Windows; Wine's server does the same), so
 //!   each thread is bound by itself, before it runs anything of its own:
 //!   - the title's main thread first thing (`spawn_main`'s start, [`title_thread`]);
@@ -31,14 +31,14 @@
 //!     routines) as each starts ([`title_thread`]);
 //!   - the layer's frame threads as each starts (`morfin_host_gpu::on_frame_thread`).
 //!
-//!   A mask a title image gives a thread with `SetThreadAffinityMask` (the
+//!   a mask a title image gives a thread with `SetThreadAffinityMask` (the
 //!   video library's, for its own threads: one console processor) is not
 //!   passed on either ([`SetThreadAffinityMask`]): it would take the thread
 //!   off those cores, or put it on one processor of them.
 //!
-//!   A thread the card driver starts from the host's own side under Proton
+//!   a thread the card driver starts from the host's own side under Proton
 //!   is not a Windows thread: it takes its creator's mask (Linux), which is
-//!   all of the process's processors unless a bound thread created it. A host
+//!   all of the process's processors unless a bound thread created it. a host
 //!   whose cores are all alike to the process binds nothing.
 //! - `primary`: like `fast`, with one allowed hardware thread per selected core.
 //! - `title`: the process is not bound, and a mask of console processors is
@@ -54,12 +54,12 @@
 //!
 //! `MORFIN_AUDIO_CORES` defaults to `fast` (follow the frame pool). `primary`
 //! avoids SMT siblings for audio alone and `all` leaves layer audio workers unbound.
-//! With `MORFIN_CORES=title`, title audio threads keep their translated masks
+//! with `MORFIN_CORES=title`, title audio threads keep their translated masks
 //! even when `MORFIN_AUDIO_CORES=primary` is set.
 //! `MORFIN_AUDIO_MMCSS=1` opts APU, DSP and time-critical title threads into
-//! Pro Audio. XMA decoders retain their separate `MORFIN_AUDIO_PRIORITY` policy.
+//! pro Audio. XMA decoders retain their separate `MORFIN_AUDIO_PRIORITY` policy.
 #![allow(non_snake_case)]
-// Title code calls this through its import table, passing pointers the real
+// title code calls this through its import table, passing pointers the real
 // API would trust.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
@@ -82,23 +82,23 @@ pub struct GroupAffinity {
     reserved: [u16; 3],
 }
 
-/// Processors the console gives a title, numbered from 0.
+/// processors the console gives a title, numbered from 0.
 const CONSOLE_PROCESSORS: usize = 14;
 
-/// Why the host has no core for each console processor.
+/// why the host has no core for each console processor.
 #[derive(Clone, Copy)]
 enum NoCores {
-    /// The host would not describe its cores.
+    /// the host would not describe its cores.
     NotTold,
-    /// Its processors are in more than one group: a thread's mask names
+    /// its processors are in more than one group: a thread's mask names
     /// processors of one group only.
     Groups,
-    /// It has this many cores of its fastest kind, fewer than the console
+    /// it has this many cores of its fastest kind, fewer than the console
     /// has processors.
     Few(usize),
 }
 
-/// The host's cores of its fastest kind in the host's order, as the mask of
+/// the host's cores of its fastest kind in the host's order, as the mask of
 /// each core's processors: the first [`CONSOLE_PROCESSORS`] of them, one
 /// for each console processor.
 fn cores() -> &'static Result<[u64; CONSOLE_PROCESSORS], NoCores> {
@@ -131,7 +131,7 @@ const CORE: u32 = 0;
 /// `RelationCache`.
 const CACHE: u32 = 2;
 
-/// The host's description of itself by `relation`
+/// the host's description of itself by `relation`
 /// (`GetLogicalProcessorInformationEx`): of each entry, its bytes.
 fn described(relation: u32) -> Option<Vec<Vec<u8>>> {
     let describe = host!("kernel32.dll", "GetLogicalProcessorInformationEx": extern "system" fn(u32, *mut u8, *mut u32) -> i32);
@@ -158,14 +158,14 @@ fn described(relation: u32) -> Option<Vec<Vec<u8>>> {
     Some(entries)
 }
 
-/// The `n` bytes of `bytes` at `at` as a number.
+/// the `n` bytes of `bytes` at `at` as a number.
 fn word(bytes: &[u8], at: usize, n: usize) -> u64 {
     bytes[at..at + n].iter().rev().fold(0u64, |v, &b| v << 8 | u64::from(b))
 }
 
-/// The host's cores: of each, its efficiency class and its processors.
+/// the host's cores: of each, its efficiency class and its processors.
 fn classed_cores() -> Result<Vec<(u8, u64)>, NoCores> {
-    /// A `SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX` of a core with one group:
+    /// a `SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX` of a core with one group:
     /// relationship and size, flags, efficiency class, 20 reserved bytes,
     /// the group count at 30, the group's mask at 32 and its number at 40.
     const ENTRY: usize = 48;
@@ -182,10 +182,10 @@ fn classed_cores() -> Result<Vec<(u8, u64)>, NoCores> {
     Ok(found)
 }
 
-/// The processors under the largest L3 cache(s), restricted to the fastest core class.
+/// the processors under the largest L3 cache(s), restricted to the fastest core class.
 ///
-/// On symmetric multi-CCD CPUs, equally sized L3 domains would otherwise be
-/// unioned and disable `fast` placement. Pick the lowest-numbered domain only
+/// on symmetric multi-CCD CPUs, equally sized L3 domains would otherwise be
+/// unioned and disable `fast` placement. pick the lowest-numbered domain only
 /// when it can provide all console processors; otherwise preserve the union.
 fn largest_cache_mask(caches: &[(u64, u64)], fast: u64) -> u64 {
     let largest = caches
@@ -220,13 +220,13 @@ fn fastest_mask(cores: &[(u8, u64)]) -> Option<u64> {
     Some(cores.iter().filter(|core| core.0 == fastest).fold(0, |all, core| all | core.1))
 }
 
-/// The host's better cores, as a mask of their processors: of its cores of
+/// the host's better cores, as a mask of their processors: of its cores of
 /// the fastest class, those under the largest third-level cache where cache
 /// sizes differ, or one sufficiently large domain when equal-sized L3 caches
 /// span multiple CCDs; otherwise all of that class. `None` where the host
 /// does not describe its cores or has several processor groups.
 fn better(cores: &[(u8, u64)]) -> Option<(u64, u64)> {
-    /// A cache's entry: its level at 8, its size at 12, its processors'
+    /// a cache's entry: its level at 8, its size at 12, its processors'
     /// mask at 40 and their group at 48.
     const ENTRY: usize = 56;
     let fast = fastest_mask(cores)?;
@@ -240,11 +240,11 @@ fn better(cores: &[(u8, u64)]) -> Option<(u64, u64)> {
         .collect();
     let under = largest_cache_mask(&caches, fast);
     let preferred = if under & fast != 0 { under & fast } else { fast };
-    // A second equal-class cache domain is not an efficiency core.
+    // a second equal-class cache domain is not an efficiency core.
     Some((preferred, fast))
 }
 
-/// What `MORFIN_CORES` asks for (the module's text).
+/// what `MORFIN_CORES` asks for (the module's text).
 #[derive(Clone, Copy, PartialEq)]
 enum Mode {
     Fast,
@@ -253,7 +253,7 @@ enum Mode {
     Free,
 }
 
-/// The mode, read when first asked ([`start`]).
+/// the mode, read when first asked ([`start`]).
 fn mode() -> Mode {
     static MODE: OnceLock<Mode> = OnceLock::new();
     *MODE.get_or_init(|| {
@@ -274,8 +274,8 @@ fn mode() -> Mode {
     })
 }
 
-/// Reads the mode and, in fast or primary mode, which processors threads are
-/// bound to, and has the layer's frame threads bound as they start. Called
+/// reads the mode and, in fast or primary mode, which processors threads are
+/// bound to, and has the layer's frame threads bound as they start. called
 /// once, before any title code runs.
 pub fn start() {
     if let Some(mask) = bound_to() {
@@ -317,17 +317,17 @@ fn background_ecores_mask() -> Option<usize> {
     }
 }
 
-/// Number of background E-cores available for offload (0 when disabled or non-hybrid).
+/// number of background E-cores available for offload (0 when disabled or non-hybrid).
 pub(crate) fn background_ecores_count() -> usize {
     background_ecores_mask().map_or(0, |m| m.count_ones() as usize)
 }
 
-/// Binds (`ecores_only = true`) or unbinds (`false`) the current background worker
+/// binds (`ecores_only = true`) or unbinds (`false`) the current background worker
 /// thread onto non-frame E-cores so background decompression/compiles never preempt
-/// P-core title/render threads on hybrid CPUs (e.g. i5-14600KF 6P+8E).
+/// p-core title/render threads on hybrid CPUs (e.g. i5-14600KF 6P+8E).
 pub(crate) fn bind_background_ecores(ecores_only: bool) {
     let Some(bg_mask) = background_ecores_mask() else { return };
-    // Restore the worker's original affinity on bulk loads. Its inherited
+    // restore the worker's original affinity on bulk loads. its inherited
     // mask may be narrower than the process-wide mask.
     thread_local! { static OLD: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
     let previous = OLD.get();
@@ -370,12 +370,12 @@ pub(crate) fn physical_fast_cores() -> usize {
 }
 
 fn physical_or_estimate(physical: usize, logical: usize) -> usize {
-    // Without topology, assume two SMT siblings rather than oversizing the DSP pool.
+    // without topology, assume two SMT siblings rather than oversizing the DSP pool.
     if physical == 0 { (logical / 2).max(1) } else { physical }
 }
 
 fn select_cores(cores: &[(u8, u64)], allowed: u64, preferred: u64, fast: u64, mode: Mode) -> Placement {
-    // A process may have only the second sibling, or only a different L3 domain.
+    // a process may have only the second sibling, or only a different L3 domain.
     let mut frame = preferred & allowed;
     if frame == 0 {
         frame = fast & allowed;
@@ -429,7 +429,7 @@ fn chosen() -> Placement {
         );
         return selected;
     };
-    // Reserve no processors globally. Offer translators only full cores from
+    // reserve no processors globally. offer translators only full cores from
     // another fast L3 domain, never an SMT sibling of the title pool.
     let outside = (allowed as u64) & fast & !better & !(wanted as u64);
     morfin_host_gpu::list::set_translator_topology(&cores, outside);
@@ -444,18 +444,18 @@ fn chosen() -> Placement {
     selected
 }
 
-/// Whose a bound thread is.
+/// whose a bound thread is.
 #[derive(Clone, Copy)]
 enum Side {
     Title,
     Layer,
 }
 
-/// Threads bound so far: the title's, the layer's frame threads; and binds
+/// threads bound so far: the title's, the layer's frame threads; and binds
 /// the host refused.
 static BOUND_THREADS: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
 
-/// Binds `thread` to [`bound_to`]'s processors, if any.
+/// binds `thread` to [`bound_to`]'s processors, if any.
 fn bind(thread: *mut c_void, side: Side) {
     let Some(mask) = bound_to() else { return };
     let set = host!("kernel32.dll", "SetThreadAffinityMask": extern "system" fn(*mut c_void, usize) -> usize);
@@ -534,7 +534,7 @@ fn disable_thread_power_throttling(thread: *mut c_void) -> bool {
     }
 }
 
-// The task handle must be reverted by the thread that registered it. Keeping
+// the task handle must be reverted by the thread that registered it. keeping
 // the raw pointer in the guard makes it neither Send nor Sync.
 pub(crate) struct ProAudio {
     handle: *mut c_void,
@@ -552,7 +552,7 @@ impl Drop for ProAudio {
 fn register_pro_audio() -> Option<ProAudio> {
     type Set = unsafe extern "system" fn(*const u16, *mut u32) -> *mut c_void;
     type Revert = unsafe extern "system" fn(*mut c_void) -> i32;
-    // Resolve both exports before acquiring anything. The host caches the DLL.
+    // resolve both exports before acquiring anything. the host caches the DLL.
     static AVRT: OnceLock<Option<(Set, Revert)>> = OnceLock::new();
     let &(set, revert) = AVRT.get_or_init(|| {
         let set = crate::host::function("avrt.dll", "AvSetMmThreadCharacteristicsW")?;
@@ -577,14 +577,14 @@ fn register_pro_audio() -> Option<ProAudio> {
     None
 }
 
-// Keep real-time MMCSS scheduling opt-in on hybrid and small CPUs, where
+// keep real-time MMCSS scheduling opt-in on hybrid and small CPUs, where
 // boosting more workers can starve the threads they depend on.
 pub(crate) fn audio_mmcss() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| priority_opt_in(std::env::var("MORFIN_AUDIO_MMCSS").ok().as_deref()))
 }
 
-/// Keep the returned guard for the whole worker loop. XMA can opt out of
+/// keep the returned guard for the whole worker loop. XMA can opt out of
 /// priority changes while keeping the console float mode and affinity.
 #[must_use]
 pub(crate) fn audio_thread(priority: Option<i32>, role: &'static str, mmcss: bool) -> Option<ProAudio> {
@@ -606,7 +606,7 @@ thread_local! {
 }
 
 fn ensure_title_audio(priority: i32, register: impl FnOnce() -> Option<ProAudio>) {
-    // GetThreadPriority returns i32::MAX on error. Never promote that case,
+    // GetThreadPriority returns i32::MAX on error. never promote that case,
     // or retry a refused registration on subsequent priority requests.
     if priority == THREAD_PRIORITY_TIME_CRITICAL && !TITLE_ATTEMPTED.replace(true) {
         let guard = register();
@@ -616,8 +616,8 @@ fn ensure_title_audio(priority: i32, register: impl FnOnce() -> Option<ProAudio>
     }
 }
 
-/// Binds the calling thread, one that runs title code, where the title's
-/// threads run and sets the console's floating-point mode. Called first by such a thread.
+/// binds the calling thread, one that runs title code, where the title's
+/// threads run and sets the console's floating-point mode. called first by such a thread.
 pub fn title_thread() {
     console_float_mode();
     bind(current_thread(), Side::Title);
@@ -627,7 +627,7 @@ pub fn title_thread() {
 #[cfg(target_arch = "x86_64")]
 const FTZ_DAZ: u32 = 0x8000 | 0x0040;
 
-/// Whether title threads get [`FTZ_DAZ`]: on unless `MORFIN_DENORMALS=keep`.
+/// whether title threads get [`FTZ_DAZ`]: on unless `MORFIN_DENORMALS=keep`.
 fn flush_denormals() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
@@ -640,7 +640,7 @@ fn flush_denormals() -> bool {
     })
 }
 
-/// Enables the console's denormal handling to avoid slow subnormal arithmetic
+/// enables the console's denormal handling to avoid slow subnormal arithmetic
 /// in the title's mixer and the XMA decoder.
 pub(crate) fn console_float_mode() {
     if !flush_denormals() {
@@ -659,21 +659,21 @@ pub(crate) fn console_float_mode() {
     }
 }
 
-/// A title thread's start routine and its parameter, for [`title_start`].
+/// a title thread's start routine and its parameter, for [`title_start`].
 struct Start {
     start: extern "system" fn(*mut c_void) -> u32,
     parameter: *mut c_void,
 }
 
-/// Where a title image's new thread starts: the console's floating point
+/// where a title image's new thread starts: the console's floating point
 /// mode first, then the title's own start routine.
 extern "system" fn title_start(start: *mut c_void) -> u32 {
     // SAFETY: made by `CreateThread` below with `Box::into_raw`, for this
     // thread alone.
     let Start { start, parameter } = *unsafe { Box::from_raw(start.cast::<Start>()) };
     console_float_mode();
-    // The title sets audio priority on suspended threads before ResumeThread.
-    // MMCSS is caller-only. Read our own priority here, avoiding stale thread
+    // the title sets audio priority on suspended threads before ResumeThread.
+    // MMCSS is caller-only. read our own priority here, avoiding stale thread
     // IDs, a cross-thread handshake and checks in the packet or sleep paths.
     if audio_mmcss() {
         // SAFETY: the pseudo-handle refers to this newly started thread.
@@ -687,12 +687,12 @@ extern "system" fn title_start(start: *mut c_void) -> u32 {
     result
 }
 
-/// Binds a thread of the layer's that does a frame's work (`morfin_host_gpu::on_frame_thread`).
+/// binds a thread of the layer's that does a frame's work (`morfin_host_gpu::on_frame_thread`).
 fn frame_thread() {
     bind(current_thread(), Side::Layer);
 }
 
-/// The report's line, when threads were bound since the last one.
+/// the report's line, when threads were bound since the last one.
 #[cfg(feature = "diagnostics")]
 fn report() {
     static SAID: Mutex<[u64; 3]> = Mutex::new([0; 3]);
@@ -714,7 +714,7 @@ fn report() {
 /// `CREATE_SUSPENDED`.
 const CREATE_SUSPENDED: u32 = 4;
 
-/// A title image's new thread, bound where the title's threads run (the
+/// a title image's new thread, bound where the title's threads run (the
 /// module's text) before it runs: created suspended, bound, then let go
 /// unless the title asked for it suspended.
 pub extern "system" fn CreateThread(
@@ -751,7 +751,7 @@ pub extern "system" fn CreateThread(
     thread
 }
 
-/// A title image's mask for a thread: in [`Mode::Fast`] not passed on (the
+/// a title image's mask for a thread: in [`Mode::Fast`] not passed on (the
 /// module's text; the answer is the mask the thread is taken to have, the
 /// better cores); in the other modes the host's call as it is.
 pub extern "system" fn SetThreadAffinityMask(thread: *mut c_void, mask: usize) -> usize {
@@ -773,7 +773,7 @@ pub extern "system" fn SetThreadAffinityMask(thread: *mut c_void, mask: usize) -
 fn host_cores() -> Result<[u64; CONSOLE_PROCESSORS], NoCores> {
     // (efficiency class, the core's processors)
     let found = classed_cores()?;
-    // On a host with two kinds of core, the faster kind (the higher class).
+    // on a host with two kinds of core, the faster kind (the higher class).
     let fastest = found.iter().map(|core| core.0).max().ok_or(NoCores::NotTold)?;
     let mut masks: Vec<u64> = found.iter().filter(|core| core.0 == fastest && core.1 != 0).map(|core| core.1).collect();
     masks.sort_unstable_by_key(|mask| mask.trailing_zeros());
@@ -783,7 +783,7 @@ fn host_cores() -> Result<[u64; CONSOLE_PROCESSORS], NoCores> {
     Ok(std::array::from_fn(|k| masks[k]))
 }
 
-/// The processors of `mask` as text: "8-12", "0-7, 13".
+/// the processors of `mask` as text: "8-12", "0-7, 13".
 fn listed(mask: u64) -> String {
     let mut out: Vec<String> = Vec::new();
     let mut n = 0;
@@ -801,15 +801,15 @@ fn listed(mask: u64) -> String {
     out.join(", ")
 }
 
-/// What the layer does with a mask the title places a thread with, in
+/// what the layer does with a mask the title places a thread with, in
 /// [`Mode::Title`].
 enum Placed {
-    /// A mask of console processors: these host processors.
+    /// a mask of console processors: these host processors.
     Host(u64),
-    /// A mask of console processors on a host with no core for each: the
+    /// a mask of console processors on a host with no core for each: the
     /// thread is not placed.
     Dropped,
-    /// Not console processors (no processor, or one past the console's:
+    /// not console processors (no processor, or one past the console's:
     /// the title's mask of "all", which it makes from the host's own
     /// count): to the host as it is.
     AsItIs,
@@ -827,7 +827,7 @@ fn placed(mask: u64) -> Placed {
     }
 }
 
-/// Says each mask of console processors the title places threads with once,
+/// says each mask of console processors the title places threads with once,
 /// with what became of it.
 fn said(mask: u64, host: Option<u64>, done: bool) {
     static SAID: Mutex<Vec<u64>> = Mutex::new(Vec::new());
@@ -847,7 +847,7 @@ fn said(mask: u64, host: Option<u64>, done: bool) {
     }
 }
 
-/// The title's placement of a thread: not passed on, or translated from the
+/// the title's placement of a thread: not passed on, or translated from the
 /// console's processors to the host's, by the mode (the module's text).
 pub extern "system" fn SetThreadGroupAffinity(
     thread: *mut c_void,
@@ -876,14 +876,14 @@ pub extern "system" fn SetThreadGroupAffinity(
             if previous.is_null() {
                 return 1;
             }
-            // What the thread has, as the call would have told it.
+            // what the thread has, as the call would have told it.
             let get = host!("kernel32.dll", "GetThreadGroupAffinity": extern "system" fn(*mut c_void, *mut GroupAffinity) -> i32);
             get(thread, previous)
         }
     }
 }
 
-/// Effective logical processor count available to title and frame threads
+/// effective logical processor count available to title and frame threads
 /// (the bound P-core / L3-domain pool when fast or primary mode binds, else total
 /// logical processors).
 pub fn effective_frame_threads() -> usize {
@@ -892,7 +892,7 @@ pub fn effective_frame_threads() -> usize {
         .unwrap_or_else(|| std::thread::available_parallelism().map_or(8, |n| n.get()))
 }
 
-/// Caps title thread priority requests on 6-core/12-thread and smaller CPUs
+/// caps title thread priority requests on 6-core/12-thread and smaller CPUs
 /// (`MORFIN_TITLE_PRIORITY_MAX`, default `1` = `THREAD_PRIORITY_ABOVE_NORMAL` on
 /// <=12 logical processors, unclamped on larger CPUs; MiniXS #501).
 fn title_priority_max() -> Option<i32> {
@@ -929,16 +929,16 @@ fn priority_opt_in(value: Option<&str>) -> bool {
     })
 }
 
-/// Opt-in pending timing on this runtime. Adapted from ka1qux/clancy-larp
-/// 9be9ccf (GPL-3.0-or-later). Here list resets can be replayed by helpers,
+/// opt-in pending timing on this runtime. adapted from ka1qux/clancy-larp
+/// 9be9ccf (GPL-3.0-or-later). here list resets can be replayed by helpers,
 /// so the runner scopes the boost to the title's actual render phases.
 pub fn recording_priority_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| priority_opt_in(std::env::var("MORFIN_RECORD_PRIORITY").ok().as_deref()))
 }
 
-/// Preserve the title's priority cap and any priority change during a phase.
-/// In particular, a serial phase can run on a thread with other duties.
+/// preserve the title's priority cap and any priority change during a phase.
+/// in particular, a serial phase can run on a thread with other duties.
 pub fn with_recording_priority<T>(record: impl FnOnce() -> T) -> T {
     use windows_sys::Win32::System::Threading::{GetCurrentThread, GetThreadPriority, SetThreadPriority};
     if !recording_priority_enabled() {
@@ -982,7 +982,7 @@ fn record_at_priority<T>(
     record()
 }
 
-/// Clamps non-realtime title `SetThreadPriority` requests to [`title_priority_max`]
+/// clamps non-realtime title `SetThreadPriority` requests to [`title_priority_max`]
 /// so high-priority Xbox worker threads cannot starve D3D12/submit threads on 6C/12T,
 /// while ALWAYS preserving `THREAD_PRIORITY_TIME_CRITICAL` (`>= 15`) so the title's
 /// real-time audio mixer never drops below audio priority (fixes v0.5.0 audio crackle).
@@ -1019,15 +1019,15 @@ fn set_thread_priority(
             tracing::info!(eco_qos_disabled, mmcss_opt_in = mmcss, "audio: time-critical title thread")
         });
     }
-    // Remote raises after title_start and remote lowerings cannot register or
+    // remote raises after title_start and remote lowerings cannot register or
     // revert MMCSS; both operations must run on the target thread itself.
-    // SAFETY: the host accepted this handle. A failed ID query returns zero.
+    // SAFETY: the host accepted this handle. a failed ID query returns zero.
     if mmcss && unsafe { GetThreadId(thread) == GetCurrentThreadId() } {
         if priority < THREAD_PRIORITY_TIME_CRITICAL {
             if TITLE_ATTEMPTED.replace(false) {
                 if let Some(guard) = TITLE_AUDIO.take() {
                     drop(guard);
-                    // Re-apply the lowered priority in case MMCSS revert restored TIME_CRITICAL.
+                    // re-apply the lowered priority in case MMCSS revert restored TIME_CRITICAL.
                     let _ = host!("kernel32.dll", "SetThreadPriority": extern "system" fn(*mut c_void, i32) -> i32)(
                         thread, clamped,
                     );
@@ -1040,7 +1040,7 @@ fn set_thread_priority(
     result
 }
 
-/// Keeps Windows wake boosts active when the title tries to disable them.
+/// keeps Windows wake boosts active when the title tries to disable them.
 pub extern "system" fn SetProcessPriorityBoost(process: *mut c_void, disable: i32) -> i32 {
     static KEEP: OnceLock<bool> = OnceLock::new();
     let keep = *KEEP.get_or_init(|| {
@@ -1183,7 +1183,7 @@ pub(crate) mod tests {
             1
         }
 
-        // Use real Windows priority changes on a disposable thread. Only the
+        // use real Windows priority changes on a disposable thread. only the
         // AVRT calls are simulated so the test also runs without the service.
         std::thread::spawn(|| {
             let thread = current_thread();
@@ -1217,7 +1217,7 @@ pub(crate) mod tests {
             u32::from(super::TITLE_ATTEMPTED.get())
         }
 
-        // Each process reads the opt-in once. Exercise all settings without
+        // each process reads the opt-in once. exercise all settings without
         // changing the environment under other tests.
         let Ok(expected) = std::env::var("VODKA_TEST_AUDIO_MMCSS") else {
             for value in [None, Some("0"), Some("1")] {
@@ -1245,7 +1245,7 @@ pub(crate) mod tests {
             assert!(!thread.is_null());
             let set = super::SetThreadPriority(thread, priority);
             let mut attempted = 0;
-            // SAFETY: this test owns the handle. The entry uses no borrowed data
+            // SAFETY: this test owns the handle. the entry uses no borrowed data
             // and returns whether it attempted MMCSS, independent of OS support.
             let (resumed, wait, read) = unsafe {
                 let resumed = ResumeThread(thread);

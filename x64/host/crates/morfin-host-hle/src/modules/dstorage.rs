@@ -1,24 +1,24 @@
-//! The console's DirectStorage (`XCRDAPI.dll`): a factory that opens files
-//! and creates request queues and status arrays the title polls. Its
+//! the console's DirectStorage (`XCRDAPI.dll`): a factory that opens files
+//! and creates request queues and status arrays the title polls. its
 //! interfaces have grown since 2020 (new interface ids, new slots); the
 //! slots here are the ones the title calls, read from its call
-//! sites. Slots nobody has needed yet log their offset.
+//! sites. slots nobody has needed yet log their offset.
 //!
-//! Submitted requests of every queue run on one pool of workers, as the
+//! submitted requests of every queue run on one pool of workers, as the
 //! console's hardware runs them: in parallel, started in queue order,
 //! queues served by weighted round robin over their priorities (about 10x
-//! per level, counted in bytes). Decodes and large reads share staging.
-//! One oversized read can run alone. Each request reads its source (a file or
+//! per level, counted in bytes). decodes and large reads share staging.
+//! one oversized read can run alone. each request reads its source (a file or
 //! memory), inflates zlib data and/or unpacks BCPack data, and writes the
 //! destination, an address (a request whose destination is physical pages
-//! fails, [`execute`]). Completion is what stays
+//! fails, [`execute`]). completion is what stays
 //! in order: a status entry is written once every request enqueued before
 //! it on its queue has finished, with the first failure (in queue order)
 //! since the previous status entry, or success.
 //!
-//! File-backed BCPack and large plain zlib requests can reuse decoded bytes
-//! across runs ([`store`]). Plain zlib first checks a working set in RAM.
-//! Diagnostics builds count the requests and their time ([`stats`]).
+//! file-backed BCPack and large plain zlib requests can reuse decoded bytes
+//! across runs ([`store`]). plain zlib first checks a working set in RAM.
+//! diagnostics builds count the requests and their time ([`stats`]).
 #![allow(non_snake_case)]
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
@@ -48,7 +48,7 @@ use super::xasync::{E_INVALIDARG, E_NOTIMPL, E_PENDING};
 use super::xgameruntime::{Guid, HRESULT, Methods, Object, S_OK, add_ref, missing, put};
 use crate::{HleModule, hle_export};
 
-/// The factory interface the title asks for.
+/// the factory interface the title asks for.
 const FACTORY: Guid = Guid::new(
     0x6295_9d11,
     0xd45f,
@@ -79,7 +79,7 @@ pub extern "system" fn DStorageGetFactory(iid: *const Guid, out: Out) -> HRESULT
     }
 }
 
-/// One of our objects with state: the runtime's object header (method
+/// one of our objects with state: the runtime's object header (method
 /// table first), a reference count, then `T`.
 #[repr(C)]
 struct Instance<T> {
@@ -126,11 +126,11 @@ fn from_win32(error: &std::io::Error) -> HRESULT {
         .map_or(E_INVALIDARG, |e| (0x8007_0000 | (e as u32 & 0xffff)) as i32)
 }
 
-// The factory.
+// the factory.
 
 type Factory = *const Object;
 
-/// Opens `path` for reading; the file object owns the handle.
+/// opens `path` for reading; the file object owns the handle.
 extern "system" fn open_file(_: Factory, path: *const u16, iid: *const Guid, out: Out) -> HRESULT {
     const GENERIC_READ: u32 = 0x8000_0000;
     const FILE_SHARE_READ: u32 = 1;
@@ -138,7 +138,7 @@ extern "system" fn open_file(_: Factory, path: *const u16, iid: *const Guid, out
     if path.is_null() {
         return E_INVALIDARG;
     }
-    // Goes through `files`, so paths on our virtual drives work too.
+    // goes through `files`, so paths on our virtual drives work too.
     let handle = super::files::CreateFileW(
         path,
         GENERIC_READ,
@@ -188,7 +188,7 @@ extern "system" fn create_status_array(
     put(out, array)
 }
 
-/// The queue's description: as in 2020 (source type, capacity, priority,
+/// the queue's description: as in 2020 (source type, capacity, priority,
 /// name), plus a field the title sets to 1.
 #[repr(C)]
 struct QueueDesc {
@@ -238,8 +238,8 @@ extern "system" fn create_queue(
     )
 }
 
-/// Adapted from VGLALALA/vodka-rdna#80 (@ddxsuperman) and
-/// VictoryX-dev/Revive#107. Keep the console budget for low or unknown RAM.
+/// adapted from VGLALALA/vodka-rdna#80 (@ddxsuperman) and
+/// VictoryX-dev/Revive#107. keep the console budget for low or unknown RAM.
 fn staging_floor(ram_gib: Option<u64>) -> u64 {
     match ram_gib {
         Some(20..) => 96 << 20,
@@ -248,7 +248,7 @@ fn staging_floor(ram_gib: Option<u64>) -> u64 {
     }
 }
 
-/// The title asks for 32 MiB and stops if this fails.
+/// the title asks for 32 MiB and stops if this fails.
 extern "system" fn set_staging_buffer_size(_: Factory, size: u32) -> HRESULT {
     let effective = u64::from(size).max(staging_floor(total_ram_gib()));
     tracing::debug!(size, effective, "dstorage: staging buffer size");
@@ -287,9 +287,9 @@ static FACTORY_VTABLE: Methods<16> = Methods([
     missing::<15> as *const (),
 ]);
 
-// Files.
+// files.
 
-// A pool slot is unique for the lifetime of each worker. Keeping the
+// a pool slot is unique for the lifetime of each worker. keeping the
 // handles in File lets the last request release Windows sharing restrictions
 // immediately, even when the worker stays parked indefinitely.
 thread_local! {
@@ -299,17 +299,17 @@ thread_local! {
 struct File {
     generation: u64,
     file: std::fs::File,
-    // FILE_SHARE_READ excludes writers for this open. Keep the length off
+    // FILE_SHARE_READ excludes writers for this open. keep the length off
     // the workers' hot path along with the store's file identity.
     length: Option<u64>,
-    /// Per-worker reopened handles so concurrent `seek_read` calls don't
+    /// per-worker reopened handles so concurrent `seek_read` calls don't
     /// serialize on Windows' kernel `FILE_OBJECT` lock (#3951, ~4x faster).
     slots: OnceLock<Box<[OnceLock<Option<std::fs::File>>]>>,
     // inflate_cache tests inject a damaged first read and retry on the original.
     #[cfg(test)]
     readers: Mutex<Vec<std::fs::File>>,
     no_readers: AtomicBool,
-    /// What the decoded-result store knows it by (`None`: its size and
+    /// what the decoded-result store knows it by (`None`: its size and
     /// time could not be read; nothing of it is stored).
     id: Option<store::FileId>,
 }
@@ -376,7 +376,7 @@ static FILE_VTABLE: Methods<8> = Methods([
     missing::<7> as *const (),
 ]);
 
-// Status arrays.
+// status arrays.
 
 struct StatusArray {
     entries: Box<[AtomicI32]>,
@@ -384,7 +384,7 @@ struct StatusArray {
 
 type Array = *mut Instance<StatusArray>;
 
-/// The result of the requests before entry `index`: pending, the first
+/// the result of the requests before entry `index`: pending, the first
 /// failure, or success.
 extern "system" fn status_result(this: Array, index: u32) -> HRESULT {
     // SAFETY: an array we created and the title still holds.
@@ -394,7 +394,7 @@ extern "system" fn status_result(this: Array, index: u32) -> HRESULT {
         .map_or(E_INVALIDARG, |e| e.load(Ordering::Acquire))
 }
 
-/// The title polls this (entry 0, a `Sleep(1)` loop) and never
+/// the title polls this (entry 0, a `Sleep(1)` loop) and never
 /// reads the result itself.
 extern "system" fn is_complete(this: Array, index: u32) -> bool {
     status_result(this, index) != E_PENDING
@@ -408,21 +408,21 @@ static STATUS_VTABLE: Methods<5> = Methods([
     status_result as *const (), // 0x20
 ]);
 
-// Queues.
+// queues.
 
-/// A queue object: its lane in the scheduler.
+/// a queue object: its lane in the scheduler.
 struct Queue {
     id: u64,
     unsubmitted: Arc<Mutex<Batch>>,
 }
 
-/// Enqueue only takes this queue's lock. Submit, close and the pager take
-/// lanes first, then this lock. Never wait for lanes while holding a batch.
+/// enqueue only takes this queue's lock. submit, close and the pager take
+/// lanes first, then this lock. never wait for lanes while holding a batch.
 struct Batch {
     commands: Vec<Command>,
     destinations: Destinations,
-    // Upper bound on the batch size at last submit or capacity check.
-    // Completions only make more room, so workers never need this lock.
+    // upper bound on the batch size at last submit or capacity check.
+    // completions only make more room, so workers never need this lock.
     limit: usize,
     closed: bool,
 }
@@ -449,7 +449,7 @@ struct DestinationGroup {
 struct Destinations {
     groups: VecDeque<DestinationGroup>,
     len: usize,
-    // Never refill popped positions: a steady queue of 32 reads must
+    // never refill popped positions: a steady queue of 32 reads must
     // eventually lose the bounds of every completed read.
     tail_room: usize,
 }
@@ -458,7 +458,7 @@ impl Destinations {
     fn push(&mut self, destination: Option<(usize, usize)>) {
         if self.tail_room == 0 || self.groups.is_empty() {
             self.tail_room = GROUP_SIZE;
-            // The empty bounds exclude groups containing only statuses or pages.
+            // the empty bounds exclude groups containing only statuses or pages.
             self.groups.push_back(DestinationGroup {
                 count: 0,
                 min_start: usize::MAX,
@@ -476,7 +476,7 @@ impl Destinations {
     }
 
     fn pop_front(&mut self) {
-        // Removed prefixes may widen the bounds until this group drains.
+        // removed prefixes may widen the bounds until this group drains.
         let first = self.groups.front_mut().unwrap();
         first.count -= 1;
         self.len -= 1;
@@ -501,7 +501,7 @@ impl Destinations {
         if len < GROUP_SIZE || len != self.len {
             return scan(0..len);
         }
-        // Logical ranges let VecDeque handle wrap in constant time per group.
+        // logical ranges let VecDeque handle wrap in constant time per group.
         let mut start = 0;
         for group in &self.groups {
             let next = start + group.count;
@@ -526,66 +526,66 @@ impl Drop for Queue {
 
 type QueueRef = *const Instance<Queue>;
 
-/// Every queue's requests, run by a pool of workers.
+/// every queue's requests, run by a pool of workers.
 struct Scheduler {
     lanes: Mutex<Lanes>,
-    /// Requests to start, or staging space freed.
+    /// requests to start, or staging space freed.
     work: Condvar,
-    /// A request finished (for full queues and `close`).
+    /// a request finished (for full queues and `close`).
     finished: Condvar,
 }
 
-/// Priority weights per class (low, normal, high and real-time), as the
+/// priority weights per class (low, normal, high and real-time), as the
 /// console's: about 10x per level, counted against request sizes.
 const COST: [u64; 4] = [1000, 100, 10, 1];
-/// The console's default staging buffer.
+/// the console's default staging buffer.
 const STAGING: u64 = 32 << 20;
-/// Maximum smaller requests that may bypass a blocked minimum-virtual-time
+/// maximum smaller requests that may bypass a blocked minimum-virtual-time
 /// winner before `Lanes::start_read` pauses bypasses so in-flight staging drains.
 const MAX_HOL_BYPASS: usize = 4;
 
 struct Lanes {
     lanes: HashMap<u64, Lane>,
     next_id: u64,
-    /// Submission order over all queues.
+    /// submission order over all queues.
     next_seq: u64,
-    /// Bytes of staging held by running requests, and the limit.
+    /// bytes of staging held by running requests, and the limit.
     staged: u64,
     staging: u64,
-    /// A worker waited for staging space since the last wake.
+    /// a worker waited for staging space since the last wake.
     starved: bool,
-    /// Weighted round robin: each class's virtual time (bytes × cost), and
+    /// weighted round robin: each class's virtual time (bytes × cost), and
     /// the time of the last start; within a class, the lane clock of the
     /// last start.
     clock: [u64; 4],
     now: u64,
     lane_now: [u64; 4],
-    /// Only primary jobs count toward urgent-read contention.
+    /// only primary jobs count toward urgent-read contention.
     primary_workers: usize,
     busy_primaries: usize,
-    /// No backlog probes when no burst worker started.
+    /// no backlog probes when no burst worker started.
     burst_threshold: Option<usize>,
-    /// Threads currently waiting on `Scheduler::finished` (`queue` full / `close_lane`).
+    /// threads currently waiting on `Scheduler::finished` (`queue` full / `close_lane`).
     finished_waiters: usize,
 }
 
-/// A queue's requests in the scheduler.
+/// a queue's requests in the scheduler.
 struct Lane {
     class: usize,
     capacity: usize,
-    /// Bytes started, for round robin among the lanes of a class.
+    /// bytes started, for round robin among the lanes of a class.
     clock: u64,
-    /// Later reads admitted while the front read could not fit.
+    /// later reads admitted while the front read could not fit.
     bypasses: usize,
-    /// Enqueued, not yet submitted.
+    /// enqueued, not yet submitted.
     unsubmitted: Arc<Mutex<Batch>>,
-    /// Submitted, by sequence number: reads not started (with when they
+    /// submitted, by sequence number: reads not started (with when they
     /// were submitted, and their destination: [`Command::Read`]), status
     /// entries not written, reads running, and failures not yet reported.
     reads: VecDeque<(u64, QueuedRequest, Submission, Option<Destination>)>,
     destinations: Destinations,
     statuses: VecDeque<(u64, Status)>,
-    /// Reads running, each with its destination range if it names an
+    /// reads running, each with its destination range if it names an
     /// address ([`Request::address_destination`]).
     running: BTreeMap<u64, Option<(usize, usize)>>,
     failures: BTreeMap<u64, HRESULT>,
@@ -596,7 +596,7 @@ struct Lane {
 // references atomically.
 unsafe impl Send for Lane {}
 
-/// The diagnostics stamp is empty in ordinary builds. Keep a real clock
+/// the diagnostics stamp is empty in ordinary builds. keep a real clock
 /// for queue age in both builds, sampled once per batch.
 #[derive(Clone, Copy)]
 struct Submission {
@@ -604,13 +604,13 @@ struct Submission {
     at: Instant,
 }
 
-/// A read a worker runs.
+/// a read a worker runs.
 struct Job {
     lane: u64,
     seq: u64,
     burst: bool,
     request: QueuedRequest,
-    /// Its destination ([`Command::Read`]), taken when it has run.
+    /// its destination ([`Command::Read`]), taken when it has run.
     into: Option<Destination>,
     staging: u64,
     queued: Stamp,
@@ -636,10 +636,10 @@ fn total_ram_gib() -> Option<u64> {
     None
 }
 
-/// Physical-RAM worker tiers matching `morfin_host_gpu::pipeline::make::memory_cap`.
+/// physical-RAM worker tiers matching `morfin_host_gpu::pipeline::make::memory_cap`.
 ///
 /// RAM shared with pipeline compilation, staging and per-worker decode
-/// buffers limits the default worker pool. Explicit worker overrides
+/// buffers limits the default worker pool. explicit worker overrides
 /// still take precedence.
 fn memory_cap(ram_gib: Option<u64>) -> usize {
     match ram_gib {
@@ -656,9 +656,9 @@ fn dstorage_workers_for(ram_gib: Option<u64>, parallelism: usize) -> usize {
     parallelism.max(1).min(memory_cap(ram_gib))
 }
 
-// On smaller CPUs a burst of ordinary reads can occupy every logical
-// processor alongside title recording and list translation. Leave dedicated E-core
-// placement and explicit worker overrides alone. Two workers on a 6C/12T
+// on smaller CPUs a burst of ordinary reads can occupy every logical
+// processor alongside title recording and list translation. leave dedicated E-core
+// placement and explicit worker overrides alone. two workers on a 6C/12T
 // host kept the camera transition smooth even on the initial cache miss.
 fn streaming_workers(base: usize, parallelism: usize, ecores: usize) -> usize {
     if ecores >= 4 {
@@ -670,8 +670,8 @@ fn streaming_workers(base: usize, parallelism: usize, ecores: usize) -> usize {
     }
 }
 
-/// Low-priority overflow workers on smaller non-hybrid CPUs (<=12 threads,
-/// e.g. 6C/12T) where `streaming_workers` caps primary workers to 2. They stay
+/// low-priority overflow workers on smaller non-hybrid CPUs (<=12 threads,
+/// e.g. 6C/12T) where `streaming_workers` caps primary workers to 2. they stay
 /// asleep during light streaming and only assist during
 /// cold-driving bursts or when High/Realtime lanes wait behind busy primaries.
 fn burst_workers_for(base: usize, primary: usize, ecores: usize) -> usize {
@@ -682,8 +682,8 @@ fn burst_workers_for(base: usize, primary: usize, ecores: usize) -> usize {
     }
 }
 
-/// Opt in to matching the list translators on busy CPUs (@marquezinii, #1276).
-/// Unset and unknown values keep normal priority without reading translator settings.
+/// opt in to matching the list translators on busy CPUs (@marquezinii, #1276).
+/// unset and unknown values keep normal priority without reading translator settings.
 #[cfg(any(windows, test))]
 fn worker_priority(asked: Option<&str>, translators: impl FnOnce() -> i32) -> i32 {
     let opt_in = ["match", "above", "1", "on"];
@@ -694,7 +694,7 @@ fn worker_priority(asked: Option<&str>, translators: impl FnOnce() -> i32) -> i3
     }
 }
 
-/// Spend the available spawn attempts on primaries first. A failed attempt
+/// spend the available spawn attempts on primaries first. a failed attempt
 /// must never leave a surviving worker gated on burst demand or priority.
 fn spawn_workers(
     primary: usize,
@@ -710,7 +710,7 @@ fn spawn_workers(
     (started != 0).then_some((started.min(primary), started.saturating_sub(primary)))
 }
 
-/// The scheduler, with its workers started on first use; `None` if not
+/// the scheduler, with its workers started on first use; `None` if not
 /// even one worker could start.
 fn scheduler() -> Option<&'static Scheduler> {
     static SCHEDULER: OnceLock<Scheduler> = OnceLock::new();
@@ -806,13 +806,13 @@ impl Scheduler {
     }
 }
 
-/// Keeps file-backed BCPack and large plain zlib results in the cache
+/// keeps file-backed BCPack and large plain zlib results in the cache
 /// directory across runs ([`store`]).
 pub fn use_cache(dir: std::path::PathBuf) {
     store::open(dir);
 }
 
-/// Requests waiting for a worker and running, over every queue.
+/// requests waiting for a worker and running, over every queue.
 #[cfg(feature = "diagnostics")]
 fn depth_now() -> (usize, usize) {
     let Some(scheduler) = scheduler() else {
@@ -832,14 +832,14 @@ enum ReadBoost {
     Urgent,
 }
 
-// The automatic shared-core pool alone needs a priority escape. Respect
+// the automatic shared-core pool alone needs a priority escape. respect
 // configured worker counts and dedicated background placement.
 fn starvation_guard(value: Option<&str>, threads: usize, ecores: usize, explicit: bool) -> bool {
     !explicit && threads <= 12 && ecores == 0
         && !value.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
 }
 
-// Reader slots count successful spawns, so the first helper always follows
+// reader slots count successful spawns, so the first helper always follows
 // the last primary even if an earlier spawn failed.
 fn guard_reader(burst: bool, reader: usize, primaries: usize) -> bool {
     reader == if burst { primaries } else { 0 }
@@ -847,8 +847,8 @@ fn guard_reader(burst: bool, reader: usize, primaries: usize) -> bool {
 
 impl ReadBoost {
     fn for_read(burst: bool, waiting: usize, class: usize, age: Duration, stream_yield: bool, guard: bool) -> Self {
-        // Preserve the legacy opt-in thresholds and both of its helpers.
-        // Queue depth alone must never put a reader above normal.
+        // preserve the legacy opt-in thresholds and both of its helpers.
+        // queue depth alone must never put a reader above normal.
         let urgent = if stream_yield {
             age >= Duration::from_millis(30) || class >= 2 && age >= Duration::from_millis(10)
         } else {
@@ -864,10 +864,10 @@ impl ReadBoost {
     }
 }
 
-// On shared CPUs only reader zero may match the frame threads, and only
-// for an aged read. Preserve the two leading primaries on larger hosts.
+// on shared CPUs only reader zero may match the frame threads, and only
+// for an aged read. preserve the two leading primaries on larger hosts.
 fn active_priority(base: i32, burst: bool, adaptive: bool, boost: ReadBoost, large: bool, reader: usize) -> i32 {
-    // Shared CPUs keep ordinary burst work below normal. Urgent streaming
+    // shared CPUs keep ordinary burst work below normal. urgent streaming
     // may reach normal, but burst workers never get the primary boost.
     if !adaptive || boost == ReadBoost::None || (burst && !large && boost == ReadBoost::Normal) {
         return base;
@@ -891,7 +891,7 @@ fn set_worker_priority(priority: i32, burst: bool) -> bool {
     }
 }
 
-/// Run the next read of the most deserving queue.
+/// run the next read of the most deserving queue.
 fn work(scheduler: &'static Scheduler, burst: bool, reader: usize, guard: bool) {
     crate::modules::placement::bind_background_ecores(true);
     static PRIORITY: OnceLock<(i32, bool)> = OnceLock::new();
@@ -917,7 +917,7 @@ fn work(scheduler: &'static Scheduler, burst: bool, reader: usize, guard: bool) 
             Some(job) => job,
             None => {
                 if current != base {
-                    // Don't hold lanes across a priority change. Recheck the
+                    // don't hold lanes across a priority change. recheck the
                     // predicate before sleeping so Submit cannot lose a wake.
                     drop(lanes);
                     let restored = set_worker_priority(base, burst);
@@ -926,7 +926,7 @@ fn work(scheduler: &'static Scheduler, burst: bool, reader: usize, guard: bool) 
                         current = base;
                         continue;
                     }
-                    // Avoid spinning when the OS rejects demotion; retry on the
+                    // avoid spinning when the OS rejects demotion; retry on the
                     // next wake/job while keeping `current` accurate.
                     if let Some(next) = lanes.start_for(burst, guard, &scheduler.work) {
                         next
@@ -947,31 +947,31 @@ fn work(scheduler: &'static Scheduler, burst: bool, reader: usize, guard: bool) 
         }
         stats::started(job.queued);
         let result = execute(&job.request, job.into.as_ref());
-        // Only the shared-core starvation escape ends here. On larger hosts
+        // only the shared-core starvation escape ends here. on larger hosts
         // both leading primaries keep their boost through staging and landing.
         if !allow_above_normal && adaptive && current > base && current > THREAD_PRIORITY_NORMAL
             && set_worker_priority(base, burst)
         {
             current = base;
         }
-        // Release source staging budget before synchronous mip landing so another
+        // release source staging budget before synchronous mip landing so another
         // queued read can enter staging without waiting on GPU upload scheduling.
         if matches!(job.into, Some(Destination::Buffer(_))) && job.staging > 0 {
             let mut lanes = scheduler.lock();
             lanes.release_staging(&mut job);
             scheduler.wake_staging(&mut lanes);
         }
-        // A read into a mip handle's transient buffer: its bytes are in
+        // a read into a mip handle's transient buffer: its bytes are in
         // (or failed), and the buffer it completes is detiled and its copy
         // queued here, before the status entry after it is written
         // (`Lanes::finish`): a view the title writes after the status never
-        // names a level whose copy is not queued. Its hold on the buffer's
+        // names a level whose copy is not queued. its hold on the buffer's
         // memory goes with it.
         if let Some(into) = job.into.take() {
             morfin_host_gpu::mips::landed(into, result.is_ok());
         }
         stats::finished(&job.request, *result.as_ref().unwrap_or(&Served::Failed));
-        // Release the file handle before taking the scheduler lock and before
+        // release the file handle before taking the scheduler lock and before
         // `Lanes::finish` publishes status completion (larp #5461).
         job.request.release_file();
         lanes = scheduler.lock();
@@ -984,9 +984,9 @@ fn work(scheduler: &'static Scheduler, burst: bool, reader: usize, guard: bool) 
 }
 
 impl Lanes {
-    /// Burst workers only admit work when queued reads build up past the burst
+    /// burst workers only admit work when queued reads build up past the burst
     /// threshold or a High/Realtime lane (`class >= 2`) is waiting while the
-    /// primary workers are occupied. Declining due to low load must not mark
+    /// primary workers are occupied. declining due to low load must not mark
     /// staging as starved or count a refusal.
     fn start_for(&mut self, burst: bool, guard: bool, work: &Condvar) -> Option<Job> {
         if burst && !self.burst_needed() {
@@ -995,8 +995,8 @@ impl Lanes {
         let job = self.start_read(burst, guard)?;
         if !burst {
             self.busy_primaries += 1;
-            // A helper can wake on submit, see an idle primary, and sleep
-            // again. Taking the last primary changes that predicate too.
+            // a helper can wake on submit, see an idle primary, and sleep
+            // again. taking the last primary changes that predicate too.
             if self.busy_primaries == self.primary_workers && self.burst_needed() {
                 work.notify_all();
             }
@@ -1019,9 +1019,9 @@ impl Lanes {
         self.start_for(false, false, &Condvar::new())
     }
 
-    /// Starts the next read of the class with the least virtual time, from
+    /// starts the next read of the class with the least virtual time, from
     /// its lane that has started the fewest bytes, if the staging buffer
-    /// has room for it (or nothing else holds any). If the winning lane's
+    /// has room for it (or nothing else holds any). if the winning lane's
     /// front request exceeds remaining staging, allows up to `MAX_HOL_BYPASS`
     /// smaller front requests from other lanes to bypass, then pauses bypasses
     /// until in-flight staging drains enough for the blocked winner (or
@@ -1033,8 +1033,8 @@ impl Lanes {
         let key = |l: &Lane, seq: u64| (clock[l.class], l.class, l.clock, seq);
         let fits = |bytes: u64| staged == 0 || staged.saturating_add(bytes) <= staging;
 
-        // A full worker probe must never transfer one request's wait to a
-        // different lane. Serve fronts at the bypass bound first, breaking
+        // a full worker probe must never transfer one request's wait to a
+        // different lane. serve fronts at the bypass bound first, breaking
         // ties by the same weighted order as ordinary work.
         let ((can_bypass, _), winner, bytes) = self
             .lanes
@@ -1070,7 +1070,7 @@ impl Lanes {
                 return None;
             };
 
-            // Every earlier front was skipped for lack of space. Count only
+            // every earlier front was skipped for lack of space. count only
             // actual starts, never failed probes or a priority change.
             for lane in self.lanes.values_mut() {
                 if let Some((seq, ..)) = lane.reads.front()
@@ -1098,7 +1098,7 @@ impl Lanes {
         self.clock[class] += size * COST[class];
         self.lane_now[class] = lane.clock;
         lane.clock += size;
-        // No other lane can change under the scheduler lock. The queue
+        // no other lane can change under the scheduler lock. the queue
         // depth before this pop is exactly one above the published depth.
         let (remaining, stream_yield) = self.publish_pressure();
         Some(Job {
@@ -1132,15 +1132,15 @@ impl Lanes {
         self.publish_pressure();
     }
 
-    /// Moves a queue's enqueued commands to the workers (on the title's
-    /// Submit, or because the queue fills). Returns whether any lane has
-    /// reads waiting, including the ones just added. Status entries are
+    /// moves a queue's enqueued commands to the workers (on the title's
+    /// submit, or because the queue fills). returns whether any lane has
+    /// reads waiting, including the ones just added. status entries are
     /// completed here or by a finishing read.
     fn submit(&mut self, id: u64) -> bool {
         let Some(class) = self.lanes.get(&id).map(|l| l.class) else {
             return self.reads_waiting();
         };
-        // A class that had nothing waiting starts from now, not from the
+        // a class that had nothing waiting starts from now, not from the
         // credit it left behind.
         if !self
             .lanes
@@ -1159,7 +1159,7 @@ impl Lanes {
             stamp: Stamp::now(),
             at: Instant::now(),
         };
-        // Reuse the lane's allocation across batches (larpcity/larp #1984).
+        // reuse the lane's allocation across batches (larpcity/larp #1984).
         let mut batch = lane.unsubmitted.lock().unwrap_or_else(|e| e.into_inner());
         tracing::trace!(commands = batch.commands.len(), "dstorage: submit");
         for command in batch.commands.drain(..) {
@@ -1185,16 +1185,16 @@ impl Lanes {
         waiting != 0
     }
 
-    /// Whether any lane has a submitted read no worker has started: work a
+    /// whether any lane has a submitted read no worker has started: work a
     /// woken worker could take (or, short of staging, record as starved).
     fn reads_waiting(&self) -> bool {
         self.lanes.values().any(|l| !l.reads.is_empty())
     }
 
-    // The scheduler lock already serializes lane fronts. Publish only scalars,
+    // the scheduler lock already serializes lane fronts. publish only scalars,
     // never call into the GPU device or take a second queue lock here.
-    // Always forward pressure. The GPU owns its publication policy and
-    // returns the legacy yield switch. The reader guard never enables shedding.
+    // always forward pressure. the GPU owns its publication policy and
+    // returns the legacy yield switch. the reader guard never enables shedding.
     fn publish_pressure(&self) -> (usize, bool) {
         let mut waiting = 0;
         let mut oldest = None;
@@ -1234,13 +1234,13 @@ impl Lane {
         }
     }
 
-    /// Space for unsubmitted commands, keeping one console slot free.
+    /// space for unsubmitted commands, keeping one console slot free.
     fn room(&self) -> usize {
         self.capacity
             .saturating_sub(self.reads.len() + self.statuses.len() + self.running.len())
     }
 
-    /// Writes the status entries whose earlier reads have all finished.
+    /// writes the status entries whose earlier reads have all finished.
     fn flush(&mut self) {
         while let Some(&(seq, _)) = self.statuses.front() {
             let waiting = self.reads.front().map(|r| r.0);
@@ -1262,8 +1262,8 @@ impl Lane {
     }
 }
 
-/// Memory sources are borrowed. Ordinary plain reads use the worker's
-/// bounded scratch allowance. Larger bounce buffers still need admission
+/// memory sources are borrowed. ordinary plain reads use the worker's
+/// bounded scratch allowance. larger bounce buffers still need admission
 /// control because Scratch's retention cap does not bound allocations.
 fn staging_bytes(request: &Request) -> u64 {
     if request.options & MEMORY_SOURCE != 0
@@ -1276,8 +1276,8 @@ fn staging_bytes(request: &Request) -> u64 {
     }
 }
 
-/// Notifies `morfin_host_gpu::mips` that an unrun read's transient mip buffer failed
-/// so its buffer and open mip-change counter are released. Must be called
+/// notifies `morfin_host_gpu::mips` that an unrun read's transient mip buffer failed
+/// so its buffer and open mip-change counter are released. must be called
 /// without holding the scheduler lock.
 fn drop_unrun(command: Command) {
     if let Command::Read(_, Some(into)) = command {
@@ -1285,7 +1285,7 @@ fn drop_unrun(command: Command) {
     }
 }
 
-/// Ends a queue: what was not started is dropped, and this waits for the
+/// ends a queue: what was not started is dropped, and this waits for the
 /// reads already running (they write title memory).
 fn close_lane(id: u64) {
     let Some(scheduler) = scheduler() else {
@@ -1327,7 +1327,7 @@ impl Scheduler {
         lane.statuses.clear(); // releases their arrays
         if had_reads {
             lanes.publish_pressure();
-            // A removed front may have been holding back other lanes. Wake
+            // a removed front may have been holding back other lanes. wake
             // them before waiting for this lane's own outstanding reads.
             self.wake_staging(&mut lanes);
         }
@@ -1351,37 +1351,37 @@ impl Scheduler {
     }
 }
 
-/// A read request as the title builds it, 0x48 bytes.
+/// a read request as the title builds it, 0x48 bytes.
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct Request {
     options: u64,
-    /// An address, or with `PAGE_DESTINATION` an array of 64 KiB page
+    /// an address, or with `PAGE_DESTINATION` an array of 64 KiB page
     /// numbers (such a request fails, [`execute`]).
     destination: *mut c_void,
-    /// With `PAGE_DESTINATION`, the low 16 bits are where in the first page
+    /// with `PAGE_DESTINATION`, the low 16 bits are where in the first page
     /// the destination starts.
     _page_offset: u64,
     destination_size: u32,
-    /// Our file object, or with `MEMORY_SOURCE` an address.
+    /// our file object, or with `MEMORY_SOURCE` an address.
     source: *const c_void,
     offset: u64,
     source_size: u32,
-    /// Compressed size between two decompression stages; unused here.
+    /// compressed size between two decompression stages; unused here.
     intermediate_size: u32,
-    /// Matched by cancellation; the title leaves it 0.
+    /// matched by cancellation; the title leaves it 0.
     tag: u64,
     name: *const c_char,
 }
 
 impl Request {
-    /// The range of title memory the read writes, if it names it by address
+    /// the range of title memory the read writes, if it names it by address
     /// (not with `PAGE_DESTINATION`).
     fn address_destination(&self) -> Option<(usize, usize)> {
         (self.options & PAGE_DESTINATION == 0).then_some((self.destination as usize, self.destination_size as usize))
     }
 
-    /// Our file object for a file-backed request (`None` for memory sources,
+    /// our file object for a file-backed request (`None` for memory sources,
     /// unsupported options that never dereference `source`, or null; larp #5461).
     fn file_source(&self) -> Option<*mut Instance<File>> {
         (self.options & !(ZLIB | BCPACK) == 0 && !self.source.is_null())
@@ -1389,7 +1389,7 @@ impl Request {
     }
 }
 
-/// A queued read request, holding a reference on its file source (if any) so
+/// a queued read request, holding a reference on its file source (if any) so
 /// releasing an `IDStorageFile` after enqueueing cannot free it while the
 /// request is still queued or running (larp #5461).
 struct QueuedRequest {
@@ -1404,7 +1404,7 @@ impl QueuedRequest {
         Self { request }
     }
 
-    /// Releases the held file reference early (outside the scheduler lock and
+    /// releases the held file reference early (outside the scheduler lock and
     /// before status completion is published).
     fn release_file(&mut self) {
         if let Some(file) = self.request.file_source() {
@@ -1428,7 +1428,7 @@ impl std::ops::Deref for QueuedRequest {
     }
 }
 
-/// Whether a read the layer serves, enqueued and not finished or dropped,
+/// whether a read the layer serves, enqueued and not finished or dropped,
 /// writes title memory in `[at, at + len)` by address: the streaming
 /// allocator's question before it hands a released block out again
 /// (`morfin_host_gpu::pager` `install`).
@@ -1459,22 +1459,22 @@ fn in_flight(lanes: &Lanes, at: usize, len: usize) -> bool {
     })
 }
 
-// Request options.
-/// Inflate zlib (RFC 1950) data.
+// request options.
+/// inflate zlib (RFC 1950) data.
 const ZLIB: u64 = 1;
-/// Bits 1-4: decode BCPack data of this BC format number (0: none).
+/// bits 1-4: decode BCPack data of this BC format number (0: none).
 const BCPACK: u64 = 0xf << 1;
-/// The destination is physical pages: the title's streaming pager's pool
+/// the destination is physical pages: the title's streaming pager's pool
 /// named its pages so, and it does not run (`morfin_host_gpu::pager`), so every
-/// read names its destination by address. A request with it fails, said
+/// read names its destination by address. a request with it fails, said
 /// once ([`execute`]).
 const PAGE_DESTINATION: u64 = 1 << 21;
 const MEMORY_SOURCE: u64 = 1 << 22;
-// Bits 5-20 select a further transform, bit 23 a source in physical pages;
-// The title's packages need neither, so requests with them fail.
+// bits 5-20 select a further transform, bit 23 a source in physical pages;
+// the title's packages need neither, so requests with them fail.
 
 enum Command {
-    /// A read, with where its address destination lies, asked at its
+    /// a read, with where its address destination lies, asked at its
     /// enqueue (`morfin_host_gpu::mips::destination`; none for page
     /// destinations): from then on the request names that memory, and one
     /// in a mip handle's transient buffer holds the buffer's memory until
@@ -1485,11 +1485,11 @@ enum Command {
 }
 
 
-/// A status entry to write, holding a reference on its array.
+/// a status entry to write, holding a reference on its array.
 struct Status {
     array: Array,
     index: u32,
-    /// When the title submitted it.
+    /// when the title submitted it.
     submitted: Stamp,
 }
 
@@ -1538,10 +1538,10 @@ extern "system" fn enqueue_status(this: QueueRef, array: Array, index: u32) {
     );
 }
 
-/// Adds a command to the queue; blocks while the queue is full. A queue's
+/// adds a command to the queue; blocks while the queue is full. a queue's
 /// requests start at the title's Submit and not before.
 ///
-/// The title fills a batch of up to 4,095 requests into a queue of 4,159
+/// the title fills a batch of up to 4,095 requests into a queue of 4,159
 /// (`g_xmem_stream_batch_request_limit` 4095, set by sub_1428CB7D0; the
 /// queue line in the log says its capacity) and only at its own Submit
 /// (`xmem_pager_submit_vfn` 0x1400E88F0) makes their destinations: first
@@ -1550,16 +1550,16 @@ extern "system" fn enqueue_status(this: QueueRef, array: Array, index: u32) {
 /// copies) and writes each mapped page's physical frame into
 /// `g_xmem_pager_page_frames` (`xmem_pager_set_page_frame` 0x1455AA6A0,
 /// called only there), the array a page-destination request names; then
-/// it enqueues the status entry and submits. A request started before
+/// it enqueues the status entry and submits. a request started before
 /// that reads the page array of the last mapping of those pages (no code
 /// clears an entry when a page is unmapped: `xmem_pager_take_page_frame`
 /// 0x14221BA60 leaves it) or zeros (`filled`), and an address destination
 /// in the CPU window is written before its pages are mapped there: the
 /// bytes go to the pages of the range's previous owner, and the pages the
-/// title's resource gets keep what they held. The title sees the request
+/// title's resource gets keep what they held. the title sees the request
 /// complete all the same and places the resource.
 ///
-/// A queue submits on its own only when it is full and the title could
+/// a queue submits on its own only when it is full and the title could
 /// otherwise wait for room forever (never with the title's batches, which
 /// fit).
 fn queue(this: QueueRef, command: Command) {
@@ -1590,8 +1590,8 @@ impl Scheduler {
             if batch.closed {
                 break;
             }
-            // A completion since the last submit may have freed slots.
-            // Never flush a batch early against a stale capacity estimate.
+            // a completion since the last submit may have freed slots.
+            // never flush a batch early against a stale capacity estimate.
             batch.limit = lane.room();
             if batch.commands.len() < batch.limit {
                 batch.push(command);
@@ -1624,22 +1624,22 @@ extern "system" fn submit(this: QueueRef) {
 }
 
 impl Scheduler {
-    /// The title's own Submit: the batch goes to the workers through
+    /// the title's own Submit: the batch goes to the workers through
     /// [`Lanes::submit`] (flush, clocks and pressure as for any submit),
     /// and the workers are woken unless the batch added no read and no
-    /// read waits on any lane. Returns whether it woke them.
+    /// read waits on any lane. returns whether it woke them.
     ///
-    /// Skipping that empty wake is adapted from recompdev/tequila v0.3.0
+    /// skipping that empty wake is adapted from recompdev/tequila v0.3.0
     /// (49973e7, GPL-3.0), after larp-more-better (GPL-3.0-or-later),
     /// narrowed to the explicit Submit: a full queue's automatic submit
-    /// ([`Scheduler::enqueue`]) always wakes. A status-only batch has
+    /// ([`Scheduler::enqueue`]) always wakes. a status-only batch has
     /// nothing for a worker to start: its entries are written by
     /// [`Lane::flush`] here or by the finish of an earlier read, which has
-    /// its own wakes. A backlog keeps the broadcast.
+    /// its own wakes. a backlog keeps the broadcast.
     fn submit_explicit(&self, id: u64) -> bool {
         let mut lanes = self.lock();
         let wake = lanes.submit(id);
-        // Workers recheck the lane predicate under this lock. Release it first
+        // workers recheck the lane predicate under this lock. release it first
         // so a woken worker can start a read without contending with Submit.
         drop(lanes);
         if wake {
@@ -1649,9 +1649,9 @@ impl Scheduler {
     }
 }
 
-/// Ends the queue whatever its reference count: what was not started never
+/// ends the queue whatever its reference count: what was not started never
 /// completes, and this returns once the reads already running have
-/// finished. The title calls this, not `Release`.
+/// finished. the title calls this, not `Release`.
 extern "system" fn close(this: QueueRef) {
     // SAFETY: as above.
     close_lane(unsafe { &*this }.state.id);
@@ -1661,7 +1661,7 @@ fn basename(path: &str) -> &str {
     path.rsplit(['/', '\\', ':']).next().unwrap_or_default()
 }
 
-/// Says why a request failed; its result.
+/// says why a request failed; its result.
 #[cold]
 fn fail(request: &Request, hr: HRESULT, why: &str) -> HRESULT {
     fail_with_read(request, hr, why, None)
@@ -1688,7 +1688,7 @@ fn fail_with_read(request: &Request, hr: HRESULT, why: &str, read: Option<usize>
     hr
 }
 
-/// Reads, inflates and/or unpacks, and writes one request; how it was
+/// reads, inflates and/or unpacks, and writes one request; how it was
 /// served.
 fn execute(request: &Request, into: Option<&Destination>) -> Result<Served, HRESULT> {
     let _zone = morfin_host_tracy::zone!("dstorage: request", "{} B", request.destination_size);
@@ -1723,9 +1723,9 @@ fn execute(request: &Request, into: Option<&Destination>) -> Result<Served, HRES
         if matches!(into, None | Some(Destination::Refused)) {
             return Err(fail(E_INVALIDARG, "copying"));
         }
-        // A mip hold pins private, unguarded memory until landed(). A
+        // a mip hold pins private, unguarded memory until landed(). a
         // failed read may write a prefix, but landed(false) discards the
-        // entire buffer. Keep range validation and the exact-read retries.
+        // entire buffer. keep range validation and the exact-read retries.
         if options & MEMORY_SOURCE == 0 && matches!(into, Some(Destination::Buffer(_))) {
             check_file_range(request)?;
             return stats::timed(Phase::Write, || {
@@ -1738,13 +1738,13 @@ fn execute(request: &Request, into: Option<&Destination>) -> Result<Served, HRES
             })
             .map(|()| Served::Plain);
         }
-        // A file read into a title address is the kernel's write, and the
+        // a file read into a title address is the kernel's write, and the
         // kernel does not fault into the GPU side's guard: a block guarded
         // again between `kernel_write_begins` and the read (the guard over all
         // the views of a page protects other views from other threads) made
         // the read fail with ERROR_INVALID_USER_BUFFER, and the title stops
         // at the failed request (runs amd-C and amd-C2, seconds after the
-        // world's first frame). It is read beside and copied in: our copy
+        // world's first frame). it is read beside and copied in: our copy
         // faults into the guard like the title's own writes.
         let bytes = if options & MEMORY_SOURCE == 0 {
             Some(read_file_bytes(request)?)
@@ -1772,7 +1772,7 @@ fn execute(request: &Request, into: Option<&Destination>) -> Result<Served, HRES
         inflate_cache::Lookup::Direct => None,
     };
     let tables = if bc != 0 { Some(bcpack_tables()?) } else { None };
-    // Probe the store before reading the archive or allocating decode space.
+    // probe the store before reading the archive or allocating decode space.
     let wanted = store::wanted(request, file_id(request));
     let stored = wanted.as_ref().and_then(|w| stats::timed(Phase::Store, || w.get()));
     if let (Some(wanted), Some(stored)) = (&wanted, stored) {
@@ -1800,7 +1800,7 @@ fn execute(request: &Request, into: Option<&Destination>) -> Result<Served, HRES
     if let Some(miss) = miss {
         let entry = miss.serve(request, source)?;
         if let inflate_cache::Entry::Decoded(bytes) = &entry {
-            // The RAM cache already owns the verified prefix. Give the
+            // the RAM cache already owns the verified prefix. give the
             // disk writer a share only after the destination succeeded.
             let result = write_decoded(request, into, None, |out| entry.fill(request, out))?;
             if let Some(store) = wanted
@@ -1844,7 +1844,7 @@ fn write_decoded(
     Ok(Served::Decoded)
 }
 
-/// The store's name for a request's file (none for a memory source).
+/// the store's name for a request's file (none for a memory source).
 fn file_id(request: &Request) -> Option<&store::FileId> {
     if request.options & MEMORY_SOURCE != 0 {
         return None;
@@ -1873,7 +1873,7 @@ impl std::ops::Deref for SourceBytes<'_> {
     }
 }
 
-/// A compressed request's source as the last stage takes it: read, and
+/// a compressed request's source as the last stage takes it: read, and
 /// with zlib before BCPack (the console's order) inflated.
 fn unpacked_source(request: &Request, bc: u8) -> Result<SourceBytes<'_>, HRESULT> {
     let source = read_source(request)?;
@@ -1888,22 +1888,22 @@ fn unpacked_source(request: &Request, bc: u8) -> Result<SourceBytes<'_>, HRESULT
     Ok(source)
 }
 
-/// The last stage into `out` (the destination's size): BCPack with
-/// `tables`, else zlib. Returns the bytes it produced.
+/// the last stage into `out` (the destination's size): BCPack with
+/// `tables`, else zlib. returns the bytes it produced.
 fn unpack(request: &Request, bc: u8, tables: Option<&Tables>, source: &[u8], out: &mut [u8]) -> Result<usize, HRESULT> {
     match tables {
         Some(tables) => stats::timed(Phase::Unpack, || bcpack::decode(bc, source, out, tables))
             .map(|()| out.len())
             .map_err(|e| fail(request, INVALID_DATA, &e.to_string())),
         None => inflate(source, out).or_else(|hr| {
-            // A failed recovery must not replace the original decoder HRESULT.
+            // a failed recovery must not replace the original decoder HRESULT.
             inflate_cache::recover(request, source, out)
                 .map_err(|why| fail_with_read(request, hr, &format!("zlib ({why})"), Some(source.len())))
         }),
     }
 }
 
-/// Inflates a zlib stream into `out`, returning the bytes written. A stream
+/// inflates a zlib stream into `out`, returning the bytes written. a stream
 /// that ends short of `out` passes: the title's chunks fill it exactly, and
 /// nothing says that is required.
 fn inflate(source: &[u8], out: &mut [u8]) -> Result<usize, HRESULT> {
@@ -1911,7 +1911,7 @@ fn inflate(source: &[u8], out: &mut [u8]) -> Result<usize, HRESULT> {
     stats::timed(Phase::Inflate, || inflate_into(source, out))
 }
 
-/// Whether `libdeflate` is used for whole-buffer zlib decompression (default ON;
+/// whether `libdeflate` is used for whole-buffer zlib decompression (default ON;
 /// set `MORFIN_INFLATE=zlib` to fall back to `zlib-rs`).
 fn use_libdeflate() -> bool {
     static USE: OnceLock<bool> = OnceLock::new();
@@ -2006,7 +2006,7 @@ fn inflate_zlib(source: &[u8], out: &mut [u8]) -> Result<usize, &'static str> {
     })
 }
 
-/// The BCPack format's constant tables, parsed once for the process. If
+/// the BCPack format's constant tables, parsed once for the process. if
 /// they do not parse every BCPack request fails: one warning, then debug.
 fn bcpack_tables() -> Result<&'static Tables, HRESULT> {
     static TABLES: OnceLock<Result<Tables, String>> = OnceLock::new();
@@ -2024,12 +2024,12 @@ fn bcpack_tables() -> Result<&'static Tables, HRESULT> {
     }
 }
 
-/// The tables morfin ships with.
+/// the tables morfin ships with.
 fn load_bcpack_tables() -> Result<Tables, String> {
     Tables::builtin().map_err(|e| format!("the built-in BCPack tables: {e}"))
 }
 
-/// Reject past-EOF and overflowing ranges before writing mip memory or
+/// reject past-EOF and overflowing ranges before writing mip memory or
 /// allocating scratch (a title request can be as large as u32::MAX).
 fn check_file_range(request: &Request) -> Result<(), HRESULT> {
     if request.source_size == 0 {
@@ -2055,7 +2055,7 @@ fn check_file_range(request: &Request) -> Result<(), HRESULT> {
     Ok(())
 }
 
-/// Reads `request.source`'s file for `source_size` bytes at `offset`.
+/// reads `request.source`'s file for `source_size` bytes at `offset`.
 fn read_file_bytes(request: &Request) -> Result<Scratch, HRESULT> {
     check_file_range(request)?;
     let size = request.source_size as usize;
@@ -2068,7 +2068,7 @@ fn read_file_bytes(request: &Request) -> Result<Scratch, HRESULT> {
     Ok(bytes)
 }
 
-/// A compressed request's source: borrowed from memory, or read from the
+/// a compressed request's source: borrowed from memory, or read from the
 /// file.
 fn read_source(request: &Request) -> Result<SourceBytes<'_>, HRESULT> {
     let _zone = morfin_host_tracy::zone!("dstorage: read the source");
@@ -2081,7 +2081,7 @@ fn read_source(request: &Request) -> Result<SourceBytes<'_>, HRESULT> {
     Ok(SourceBytes::Buffered(read_file_bytes(request)?))
 }
 
-/// Fills `out` (the source size) from the request's file or memory.
+/// fills `out` (the source size) from the request's file or memory.
 fn read_into(request: &Request, out: &mut [u8]) -> Result<(), HRESULT> {
     let _zone = morfin_host_tracy::zone!("dstorage: read");
     stats::timed(Phase::Read, || read_from(request, out))
@@ -2099,14 +2099,14 @@ fn read_from(request: &Request, out: &mut [u8]) -> Result<(), HRESULT> {
     result.map_err(|(done, hr)| fail_with_read(request, hr, "reading the source", Some(done)))
 }
 
-/// The range has already been checked against the file length. Report the
+/// the range has already been checked against the file length. report the
 /// actual prefix read on error, never the size of the allocated buffer.
 #[inline]
 fn read_exact_at(file: &std::fs::File, out: &mut [u8], offset: u64) -> Result<(), (usize, HRESULT)> {
     read_exact_with(out, offset, |buf, at| file.seek_read(buf, at), inflate_cache::release_decoded)
 }
 
-// Recovery and regression cases adapted from Elijah-J, vodka PR #2619.
+// recovery and regression cases adapted from Elijah-J, vodka PR #2619.
 #[inline]
 fn read_exact_with(
     out: &mut [u8],
@@ -2122,9 +2122,9 @@ fn read_exact_with(
         match read(&mut out[done..], offset + done as u64) {
             Ok(0) => return Err((done, END_OF_FILE)),
             Ok(n) => done += n,
-            // Even sub-KiB archive reads can fail at the Windows commit
-            // limit. Shed the decoded cache once and resume at the first
-            // unread byte. A second failure still completes the request.
+            // even sub-KiB archive reads can fail at the Windows commit
+            // limit. shed the decoded cache once and resume at the first
+            // unread byte. a second failure still completes the request.
             Err(error) if error.raw_os_error() == Some(ERROR_NO_SYSTEM_RESOURCES as i32) => {
                 let Some(release) = reclaim.take() else {
                     return Err((done, from_win32(&error)));
@@ -2137,13 +2137,13 @@ fn read_exact_with(
     Ok(())
 }
 
-/// Runs `fill` on the destination's first `len` bytes; `fill` returns how
+/// runs `fill` on the destination's first `len` bytes; `fill` returns how
 /// many it produced. GPU-visible destinations are host memory like the
 /// rest (GPU address = CPU address), so the address is written in place.
 /// `into` is where the destination lies, asked at the request's enqueue
-/// ([`Command::Read`]). One inside a mip handle's transient buffer
+/// ([`Command::Read`]). one inside a mip handle's transient buffer
 /// (`morfin_host_gpu::mips::read_into`) is the layer's own memory: written
-/// there, with nothing announced. One that is a handle, or that runs past
+/// there, with nothing announced. one that is a handle, or that runs past
 /// such a buffer, is no memory to write: the request fails.
 fn into_destination(
     request: &Request,
@@ -2161,8 +2161,8 @@ fn into_destination(
             let whole = request.destination_size as usize;
             let out = unsafe { std::slice::from_raw_parts_mut(request.destination.cast::<u8>(), whole) };
             let written = fill(&mut out[..len])?;
-            // Every byte of the destination is written: those the request
-            // does not bring are zeros. The buffer's bytes are not zeroed
+            // every byte of the destination is written: those the request
+            // does not bring are zeros. the buffer's bytes are not zeroed
             // when it is made (`morfin_host_gpu::mips`, a pooled buffer holds an
             // earlier read's), and its detiling reads every byte.
             zero_rest(out, written);
@@ -2171,7 +2171,7 @@ fn into_destination(
         // (None: a page destination, which `execute` fails before.)
         Some(Destination::Refused) | None => return Err(E_INVALIDARG),
     }
-    // Opens the guarded blocks. `fill` writes from user mode (a file read is
+    // opens the guarded blocks. `fill` writes from user mode (a file read is
     // read beside first, see `execute`), so a block guarded again meanwhile
     // faults into the guard instead of failing the write.
     morfin_host_gpu::kernel_write_begins(request.destination as usize, len);
@@ -2179,7 +2179,7 @@ fn into_destination(
     // least `len`, and nothing else writes it until completion.
     let out = unsafe { std::slice::from_raw_parts_mut(request.destination.cast::<u8>(), len) };
     let done = fill(out);
-    // The GPU side is told the bytes changed once they are in: `fill` reads
+    // the GPU side is told the bytes changed once they are in: `fill` reads
     // the file and decodes, and told before it a submission or a texture
     // drain that began meanwhile took the destination half written, with
     // nothing to tell it again. (After a failure too: part may be written.)
@@ -2189,14 +2189,14 @@ fn into_destination(
     done.map(drop)
 }
 
-/// Zeroes `out` from `written` on (nothing when the bytes written fill it).
+/// zeroes `out` from `written` on (nothing when the bytes written fill it).
 fn zero_rest(out: &mut [u8], written: usize) {
     if let Some(rest) = out.get_mut(written..) {
         rest.fill(0);
     }
 }
 
-/// Slots by the 2020 order, which the argument shapes at
+/// slots by the 2020 order, which the argument shapes at
 /// the title's call sites match (0x18, 0x20, 0x30 and 0x40 are called).
 static QUEUE_VTABLE: Methods<12> = Methods([
     missing::<0> as *const (),
@@ -2241,7 +2241,7 @@ mod queue_tests {
         }
     }
 
-    /// A mip buffer's destination is written whole: what the request does
+    /// a mip buffer's destination is written whole: what the request does
     /// not bring is zeros, whatever the buffer held before.
     #[test]
     fn the_rest_of_a_buffer_destination_is_zeroed() {
@@ -2366,7 +2366,7 @@ mod queue_tests {
             let helper = scope.spawn(move || {
                 let mut lanes = s.lock();
                 assert!(lanes.start_for(true, false, &s.work).is_none());
-                // The primaries cannot acquire the lock until the helper waits.
+                // the primaries cannot acquire the lock until the helper waits.
                 ready.send(()).unwrap();
                 let deadline = Instant::now() + LIMIT;
                 loop {
@@ -2403,10 +2403,10 @@ mod queue_tests {
         assert_eq!(burst_workers_for(12, 4, 4), 0);
 
         let mut lanes = test_lanes(STAGING);
-        lanes.lanes.insert(1, Lane::new(0, 16)); // Normal
-        lanes.lanes.insert(2, Lane::new(1, 16)); // High
+        lanes.lanes.insert(1, Lane::new(0, 16)); // normal
+        lanes.lanes.insert(2, Lane::new(1, 16)); // high
 
-        // Light normal backlog (< burst_threshold=4): burst worker stays idle
+        // light normal backlog (< burst_threshold=4): burst worker stays idle
         // without marking staging as starved.
         for _ in 0..3 {
             push_read(&mut lanes, 1, 1 << 20);
@@ -2414,18 +2414,18 @@ mod queue_tests {
         assert!(lanes.start_for(true, false, &Condvar::new()).is_none());
         assert!(!lanes.starved);
 
-        // Once backlog hits threshold (4 queued), burst worker assists.
+        // once backlog hits threshold (4 queued), burst worker assists.
         push_read(&mut lanes, 1, 1 << 20);
         let assisted = lanes.start_for(true, false, &Condvar::new()).expect("burst wakes on backlog");
         assert_eq!(assisted.lane, 1);
         lanes.finish(&assisted, Ok(()));
-        // Drain remaining 3 normal reads back to 0.
+        // drain remaining 3 normal reads back to 0.
         for _ in 0..3 {
             let job = lanes.start().unwrap();
             lanes.finish(&job, Ok(()));
         }
 
-        // Two primary workers busy on normal reads + 1 High-priority read waiting:
+        // two primary workers busy on normal reads + 1 High-priority read waiting:
         // burst worker wakes immediately so urgent work is not starved behind
         // slow normal decodes.
         push_read(&mut lanes, 1, 2 << 20);
@@ -2637,7 +2637,7 @@ mod queue_tests {
             };
             Command::Read(QueuedRequest::new(request), None)
         };
-        // Holding lanes must not block an ordinary enqueue.
+        // holding lanes must not block an ordinary enqueue.
         std::thread::scope(|scope| {
             let mut lanes = scheduler.lock();
             let (tx, rx) = std::sync::mpsc::channel();
@@ -2658,7 +2658,7 @@ mod queue_tests {
             lanes.finish(&job, Ok(()));
             assert!(!in_flight(&lanes, 0x1000, 64));
         });
-        // Last submit left a conservative limit of two. Completion made
+        // last submit left a conservative limit of two. completion made
         // room for a third command, so the slow path must not auto-submit.
         for at in [0x2000, 0x3000, 0x4000] {
             scheduler.enqueue(1, &pending, read(at));
@@ -2718,7 +2718,7 @@ mod queue_tests {
                 ..test_req(size, options)
             }), None)
         };
-        // The leading status frees a slot when enqueue auto-submits the full batch.
+        // the leading status frees a slot when enqueue auto-submits the full batch.
         let array = Instance::create(
             Object::new("dstorage status array", &STATUS_VTABLE),
             StatusArray { entries: Box::new([AtomicI32::new(E_PENDING)]) },
@@ -2802,7 +2802,7 @@ mod queue_tests {
     #[test]
     fn full_queue_submits_only_the_previous_batch() {
         let mut lanes = test_lanes(STAGING);
-        let lane = Lane::new(0, 2); // One usable slot.
+        let lane = Lane::new(0, 2); // one usable slot.
         let pending = Arc::clone(&lane.unsubmitted);
         lanes.lanes.insert(1, lane);
         let scheduler = Scheduler {
@@ -2871,7 +2871,7 @@ mod queue_tests {
         lanes.lanes.insert(1, Lane::new(1, 8));
         lanes.lanes.insert(2, Lane::new(0, 8));
 
-        // First large request (> staging) is still allowed when staged == 0.
+        // first large request (> staging) is still allowed when staged == 0.
         push_read(&mut lanes, 1, 20 << 20);
         let mut large = lanes.start().expect("first large request allowed");
         assert_eq!(large.lane, 1);
@@ -2882,7 +2882,7 @@ mod queue_tests {
         lanes.finish(&large, Ok(()));
         assert_eq!(lanes.staged, 0);
 
-        // Hold 10 MiB in flight; high-priority lane 1 wants 12 MiB (doesn't fit),
+        // hold 10 MiB in flight; high-priority lane 1 wants 12 MiB (doesn't fit),
         // normal-priority lane 2 wants 4 MiB (fits) -> lane 2 starts instead of HoL blocking.
         push_read(&mut lanes, 2, 10 << 20);
         let hold = lanes.start().expect("10 MiB request fits");
@@ -2896,7 +2896,7 @@ mod queue_tests {
         assert_eq!(lanes.staged, 14 << 20);
         assert!(!lanes.starved);
 
-        // Now only lane 1's 12 MiB remains and doesn't fit -> starved.
+        // now only lane 1's 12 MiB remains and doesn't fit -> starved.
         assert!(lanes.start().is_none());
         assert!(lanes.starved);
 
@@ -2910,7 +2910,7 @@ mod queue_tests {
 
     #[test]
     fn start_prevents_hol_starvation_under_sustained_small_requests() {
-        // 1. Sustained stream of small requests while a holding job keeps staging > 0.
+        // 1. sustained stream of small requests while a holding job keeps staging > 0.
         let mut lanes = test_lanes(16 << 20);
         lanes.lanes.insert(1, Lane::new(1, 32));
         lanes.lanes.insert(2, Lane::new(0, 64));
@@ -2947,7 +2947,7 @@ mod queue_tests {
         assert_eq!(large.staging, 12 << 20);
         lanes.finish(&large, Ok(()));
 
-        // 2. Partial drain where hold finishes while a 6 MiB bypass stays in flight:
+        // 2. partial drain where hold finishes while a 6 MiB bypass stays in flight:
         //    subsequent 6 MiB requests cannot keep staged >= 6 MiB forever.
         let mut lanes = test_lanes(16 << 20);
         lanes.lanes.insert(1, Lane::new(1, 32));
@@ -2989,7 +2989,7 @@ mod queue_tests {
         assert_eq!(large.lane, 1);
         lanes.finish(&large, Ok(()));
 
-        // 3. Oversized winner (> staging) still starts at staged == 0 even with small stream.
+        // 3. oversized winner (> staging) still starts at staged == 0 even with small stream.
         let mut lanes = test_lanes(16 << 20);
         lanes.lanes.insert(1, Lane::new(1, 32));
         lanes.lanes.insert(2, Lane::new(0, 64));
@@ -3045,7 +3045,7 @@ mod queue_tests {
         lanes.lanes.insert(HIGH_A, Lane::new(1, 32));
         lanes.lanes.insert(HIGH_B, Lane::new(1, 32));
 
-        // Keep both streams queued past the bound so exhaustion cannot rescue A.
+        // keep both streams queued past the bound so exhaustion cannot rescue A.
         for _ in 0..MAX_HOL_BYPASS + 2 {
             push_read(&mut lanes, NORMAL, 6 << 20);
         }
@@ -3056,7 +3056,7 @@ mod queue_tests {
         )
         .cast();
         let status = || Status { array, index: 0, submitted: Stamp::now() };
-        // The observer and queued status each own a reference, including on panic.
+        // the observer and queued status each own a reference, including on panic.
         let observer = status();
         add_ref_instance(array);
         lanes
@@ -3078,20 +3078,20 @@ mod queue_tests {
         let mut normal = lanes.start().expect("normal wins the initial class tie");
         assert_eq!(normal.lane, NORMAL);
         for _ in 0..=MAX_HOL_BYPASS {
-            // Only B fits beside normal. Its 60 MiB output costs as much at high
+            // only B fits beside normal. its 60 MiB output costs as much at high
             // priority as 6 MiB at normal priority, restoring the class tie.
             let bypass = lanes.start();
             if let Some(b) = &bypass {
                 assert_eq!(b.lane, HIGH_B);
                 assert_eq!(lanes.staged, lanes.staging);
                 if probe_full {
-                    // A third worker finding no space must not erase A's wait.
+                    // a third worker finding no space must not erase A's wait.
                     assert!(lanes.start().is_none());
                 }
             }
 
             lanes.finish(&normal, Ok(()));
-            // Give the finishing worker a turn before B releases its 4 MiB.
+            // give the finishing worker a turn before B releases its 4 MiB.
             let mut next = lanes.start();
             if let Some(b) = bypass {
                 lanes.finish(&b, Ok(()));
@@ -3125,8 +3125,8 @@ mod queue_tests {
         let mut high = lanes.start().unwrap();
         push_read(&mut lanes, A, 18 << 20);
 
-        // In weighted MiB, (high, normal) goes from (160, 0) to (160, 200)
-        // after B, then (360, 200) after the next high. Both clocks advance
+        // in weighted MiB, (high, normal) goes from (160, 0) to (160, 200)
+        // after B, then (360, 200) after the next high. both clocks advance
         // by 200 per cycle, so A wins while blocked and loses on every drain.
         for _ in 0..(2 * MAX_HOL_BYPASS + 2) {
             push_read(&mut lanes, HIGH, 20 << 20);
@@ -3134,11 +3134,11 @@ mod queue_tests {
                 push_read(&mut lanes, B, 2 << 20);
             }
 
-            // Only B fits alongside high. Worker two may also wait for A.
+            // only B fits alongside high. worker two may also wait for A.
             if let Some(small) = lanes.start() {
                 assert_eq!(small.lane, B);
                 lanes.finish(&small, Ok(()));
-                // Worker two retries before worker one releases staging.
+                // worker two retries before worker one releases staging.
                 assert!(lanes.start().is_none());
             }
             lanes.finish(&high, Ok(()));
@@ -3167,7 +3167,7 @@ mod queue_tests {
         push_read(&mut lanes, second, 8 << 20);
         push_read(&mut lanes, second, 8 << 20);
 
-        // Both zero-clock fronts precede small. Only actual starts age them.
+        // both zero-clock fronts precede small. only actual starts age them.
         for _ in 0..MAX_HOL_BYPASS {
             for _ in 0..=MAX_HOL_BYPASS {
                 assert!(lanes.start().is_none());
@@ -3190,7 +3190,7 @@ mod queue_tests {
         assert_eq!(aged.lane, second);
         lanes.finish(&aged, Ok(()));
 
-        // Both fit again. The next front must inherit no priority boost.
+        // both fit again. the next front must inherit no priority boost.
         for expected in [high, second] {
             let job = lanes.start().unwrap();
             assert_eq!(job.lane, expected);
@@ -3216,7 +3216,7 @@ mod queue_tests {
         let mut lanes = test_lanes(16 << 20);
         lanes.lanes.insert(1, Lane::new(0, 8));
         if close {
-            // Tie the lane clocks after the hold so the earlier 12 MiB read wins.
+            // tie the lane clocks after the hold so the earlier 12 MiB read wins.
             lanes.lanes.insert(2, Lane::new(0, 8));
             push_read(&mut lanes, 2, 10 << 20);
             let warmup = lanes.start().unwrap();
@@ -3248,7 +3248,7 @@ mod queue_tests {
             let worker = scope.spawn(move || {
                 let mut lanes = s.lock();
                 assert!(lanes.start().is_none());
-                // The mutator cannot acquire lanes until wait atomically unlocks it.
+                // the mutator cannot acquire lanes until wait atomically unlocks it.
                 ready.send(()).unwrap();
                 let deadline = Instant::now() + LIMIT;
                 loop {
@@ -3272,7 +3272,7 @@ mod queue_tests {
                 None
             };
 
-            // Even on timeout or worker panic, let close finish before asserting.
+            // even on timeout or worker panic, let close finish before asserting.
             let progress = worker.join();
             let mut lanes = s.lock();
             let closing = lanes.lanes.get(&1).is_some_and(|lane| {
@@ -3297,7 +3297,7 @@ mod queue_tests {
     fn cold_bcpack_file_requests_match_gdk_and_reject_bad_lane_ends() {
         use std::io::Write;
 
-        // Start with an unopened store and fresh process-wide BCPack tables.
+        // start with an unopened store and fresh process-wide BCPack tables.
         const CHILD: &str = "MORFIN_TEST_DSTORAGE_COLD_BCPACK";
         if std::env::var_os(CHILD).is_none() {
             let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -3314,8 +3314,8 @@ mod queue_tests {
             return;
         }
 
-        // Synthetic GDK vectors from @wish131400 (larpcity/larp#1855) via @SergeAx
-        // (skuza-oss/vodka#470, GPL-3.0-or-later). See larp-formats/src/bcpack/tests.rs.
+        // synthetic GDK vectors from @wish131400 (larpcity/larp#1855) via @SergeAx
+        // (skuza-oss/vodka#470, GPL-3.0-or-later). see larp-formats/src/bcpack/tests.rs.
         const BC1: [u8; 72] = [
             0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03,
             0x03, 0x01, 0x01, 0x20, 0x40, 0x20, 0x20, 0x40, 0x20, 0x01, 0x01, 0x04, 0x10, 0x04, 0x04,
@@ -3359,7 +3359,7 @@ mod queue_tests {
                 destination_size: out.len() as u32,
                 ..test_req(packed.len() as u32, bc << 1)
             });
-            release::<File>(file.cast()); // The queue owns the remaining reference.
+            release::<File>(file.cast()); // the queue owns the remaining reference.
             let result = execute(&request, Some(&Destination::Title));
             drop(request);
             (result, out)
@@ -3372,7 +3372,7 @@ mod queue_tests {
         assert!(matches!(result, Ok(Served::Decoded)));
         assert_eq!(out, [0, 0, 0, 0, 0xaa, 0xaa, 0xaa, 0xaa]);
 
-        // Request exactly the bytes on disk so truncation reaches the decoder.
+        // request exactly the bytes on disk so truncation reaches the decoder.
         let mut damaged = BC4;
         *damaged.last_mut().unwrap() ^= 1;
         for (case, bytes) in [("truncated", &BC4[..BC4.len() - 1]), ("damaged", &damaged[..])] {
@@ -3412,7 +3412,7 @@ mod queue_tests {
         let path = std::env::temp_dir().join(format!("morfin-dstorage-mip-{}.bin", std::process::id()));
         std::fs::write(&path, b"hello").unwrap();
         let mut state = File::new(std::fs::File::open(&path).unwrap(), None);
-        // Simulate a short read after a successful range check.
+        // simulate a short read after a successful range check.
         state.length = Some(8);
         let file = Instance::create(Object::new("dstorage file", &FILE_VTABLE), state);
         for (offset, size, expected) in [
@@ -3421,7 +3421,7 @@ mod queue_tests {
             (u64::MAX, 3, Err(END_OF_FILE)),
             (u64::MAX, 0, Ok(())),
         ] {
-            // A detached read has a real pooled buffer and hold but drops
+            // a detached read has a real pooled buffer and hold but drops
             // the bytes at landing without creating a GPU texture.
             let at = mips::read_into(mips::HANDLE, 0, 8);
             let into = mips::destination(at as usize, 8);
@@ -3461,7 +3461,7 @@ mod queue_tests {
         let path = std::env::temp_dir().join(format!("morfin-dstorage-short-{}.bin", std::process::id()));
         std::fs::write(&path, b"hello").unwrap();
         let mut state = File::new(std::fs::File::open(&path).unwrap(), None);
-        // Simulate an unexpected short read after the original range check.
+        // simulate an unexpected short read after the original range check.
         state.length = Some(8);
         let file = Instance::create(Object::new("dstorage file", &FILE_VTABLE), state);
         let mut out = [0xa5u8; 8];
@@ -3570,7 +3570,7 @@ mod queue_tests {
         std::fs::remove_file(path).unwrap();
     }
 
-    /// A file read whose range runs past the file's end fails with
+    /// a file read whose range runs past the file's end fails with
     /// `END_OF_FILE` before the request's size is allocated.
     #[test]
     fn a_past_eof_file_read_fails_without_allocating_source_size() {
@@ -3597,7 +3597,7 @@ mod queue_tests {
         assert_eq!(out, [0xa5; 4]);
         let empty = Request { source_size: 0, ..overflow };
         assert!(read_file_bytes(&empty).unwrap().is_empty());
-        // A range that fits is still read, and its bytes still come back.
+        // a range that fits is still read, and its bytes still come back.
         let in_range = Request { offset: 1, ..overflow };
         assert!(matches!(execute(&in_range, Some(&Destination::Title)), Ok(Served::Plain)));
         assert_eq!(&out, b"ello");
@@ -3640,16 +3640,16 @@ mod queue_tests {
         let mut lanes = test_lanes(STAGING);
         lanes.lanes.insert(1, Lane::new(0, 8));
         let s = test_scheduler(lanes);
-        // Nothing enqueued, nothing waiting anywhere: no wake.
+        // nothing enqueued, nothing waiting anywhere: no wake.
         assert!(!s.submit_explicit(1));
-        // The lane's batch was still taken through `Lanes::submit`: its room
+        // the lane's batch was still taken through `Lanes::submit`: its room
         // is republished as the batch limit.
         {
             let lanes = s.lock();
             let lane = &lanes.lanes[&1];
             assert_eq!(lane.unsubmitted.lock().unwrap().limit, lane.room());
         }
-        // A batch with a read wakes, and the read is there for a worker.
+        // a batch with a read wakes, and the read is there for a worker.
         s.lock().lanes[&1]
             .unsubmitted
             .lock()
@@ -3657,15 +3657,15 @@ mod queue_tests {
             .push(Command::Read(QueuedRequest::new(test_req(64, 0)), None));
         assert!(s.submit_explicit(1));
         assert!(s.lock().reads_waiting());
-        // While that read waits, even an empty Submit keeps the broadcast.
+        // while that read waits, even an empty Submit keeps the broadcast.
         assert!(s.submit_explicit(1));
         let job = s.lock().start().expect("the submitted read runs");
         assert!(!s.lock().reads_waiting());
-        // Running is not waiting: an empty Submit now wakes nobody.
+        // running is not waiting: an empty Submit now wakes nobody.
         assert!(!s.submit_explicit(1));
         s.lock().finish(&job, Ok(()));
         assert!(!s.submit_explicit(1));
-        // A Submit for a queue already closed adds nothing and wakes nobody.
+        // a Submit for a queue already closed adds nothing and wakes nobody.
         s.close_lane(1);
         assert!(!s.submit_explicit(1));
     }
@@ -3679,13 +3679,13 @@ mod queue_tests {
         let array = test_status_array();
         let status = || Status { array, index: 0, submitted: Stamp::now() };
         let observer = status();
-        // Status alone with nothing before it: written by the flush in Submit.
+        // status alone with nothing before it: written by the flush in Submit.
         add_ref_instance(array);
         s.lock().lanes[&1].unsubmitted.lock().unwrap().push(Command::Status(status()));
         assert!(!s.submit_explicit(1));
         assert_eq!(observer.entry().load(Ordering::Acquire), S_OK);
 
-        // A status behind a running read: no wake, and the read's finish
+        // a status behind a running read: no wake, and the read's finish
         // writes it.
         observer.entry().store(E_PENDING, Ordering::Release);
         s.lock().lanes[&1]
@@ -3702,7 +3702,7 @@ mod queue_tests {
         s.lock().finish(&job, Ok(()));
         assert_eq!(observer.entry().load(Ordering::Acquire), S_OK);
 
-        // A status-only Submit while another lane has a backlog: the
+        // a status-only Submit while another lane has a backlog: the
         // broadcast stays.
         observer.entry().store(E_PENDING, Ordering::Release);
         s.lock().lanes[&2]
@@ -3724,7 +3724,7 @@ mod queue_tests {
 
     #[test]
     fn a_read_blocked_on_staging_keeps_the_explicit_submit_wake() {
-        // Staging for one large read: the second waits, and a worker that
+        // staging for one large read: the second waits, and a worker that
         // found no room recorded the starvation.
         let mut lanes = test_lanes(4 << 20);
         lanes.lanes.insert(1, Lane::new(0, 8));
@@ -3734,7 +3734,7 @@ mod queue_tests {
         let first = s.lock().start().expect("the first read fits");
         assert!(s.lock().start().is_none());
         assert!(s.lock().reads_waiting());
-        // An empty Submit while a read waits for staging still wakes.
+        // an empty Submit while a read waits for staging still wakes.
         assert!(s.submit_explicit(1));
         s.lock().finish(&first, Ok(()));
         let second = s.lock().start().expect("progress once staging returns");
@@ -3771,7 +3771,7 @@ mod queue_tests {
                 }
             });
             waiting.recv_timeout(LIMIT).unwrap();
-            // The worker holds the lock until it waits: an empty Submit now
+            // the worker holds the lock until it waits: an empty Submit now
             // must not be what it depends on.
             assert!(!s.submit_explicit(1));
             s.lock().lanes[&1]

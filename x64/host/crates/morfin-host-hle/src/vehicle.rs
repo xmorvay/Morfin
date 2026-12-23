@@ -1,16 +1,16 @@
-//! Vehicle seat detection, camera auto-center hold (`auto` / `off` / `on`),
+//! vehicle seat detection, camera auto-center hold (`auto` / `off` / `on`),
 //! and Cinematic Camera detection for mouse and keyboard on retail build
 //! 1.0.2.1 (`b99f876b`, RVAs from preferred base `0x140000000`).
 //!
-//! - Seat detection (`Driver` land vehicles, `BoatDriver` boats/watercraft,
+//! - seat detection (`Driver` land vehicles, `BoatDriver` boats/watercraft,
 //!   `AircraftPilot` planes/helicopters/blimps, `Passenger`, `None`): read
 //!   purely from ECS component state so `gameinput::mnk` can apply per-seat
 //!   driving, boat-jump, and aircraft-yaw ergonomics.
-//! - Vehicle camera auto-center (`VehicleAutoCenter = auto | off | on`,
+//! - vehicle camera auto-center (`VehicleAutoCenter = auto | off | on`,
 //!   `F8` cycles live): hooks `0x1407c5ee1 -> 0x140b69900`; `auto` holds the
 //!   camera free for 1.5 s after mouse motion before letting the title center
 //!   behind the vehicle (GTA V PC feel).
-//! - Cinematic Camera detection (`camCinematicDirector` / dominant rendered
+//! - cinematic Camera detection (`camCinematicDirector` / dominant rendered
 //!   director): lets `gameinput::mnk` yield `Space` back to `X` (Auto Drive)
 //!   and keep `LMB`/`RMB` on `RT`/`LT` for `SPEED 1 / 2 / 3` prompts.
 
@@ -29,7 +29,7 @@ const MENU_PAUSE: usize = 0x0abb_e2e1;
 const SYS_PAUSE: usize = 0x0744_6278;
 const LOCAL_PLAYER: usize = 0x0ab5_6e38;
 
-/// Follow camera's call to its auto-center update (`0x1407c5ee1: call 0x140b69900`).
+/// follow camera's call to its auto-center update (`0x1407c5ee1: call 0x140b69900`).
 const AUTO_CENTER_CALL_SITE: usize = 0x007c_5ee1;
 const AUTO_CENTER_UPDATE: usize = 0x00b6_9900;
 
@@ -42,13 +42,13 @@ const CAM_DOMINANT_DIRECTOR: usize = 0x098c_14e8;
 const CAM_DIR_RENDER_STATE_OFF: u64 = 0x258;
 const CAM_DIR_PAUSED_OFF: u64 = 0x25e;
 
-/// Hold the vehicle camera free for 1.5 s after mouse motion in `auto` mode.
+/// hold the vehicle camera free for 1.5 s after mouse motion in `auto` mode.
 const AUTO_CENTER_IDLE_DELAY_US: u64 = 1_500_000;
 
 const ENTITY_TYPE_VEHICLE: u8 = 2;
 const ENTITY_TYPE_PED: u8 = 3;
 const INVALID_HANDLE_IDX: u32 = 0x0001_ffff;
-/// Vehicle model info (`[veh + 0x20]`): `(u8 [+0x99] & 7) == 5` is a vehicle;
+/// vehicle model info (`[veh + 0x20]`): `(u8 [+0x99] & 7) == 5` is a vehicle;
 /// `u32 [+0x1dc]` is `eVehicleType`: `0=car, 1=plane, 2=quad, 5=heli, 6=blimp,
 /// 7=bike, 8=bicycle, 9..=11=boat, 12..=13=train`.
 const MODEL_TYPE_MASK: u8 = 0x07;
@@ -68,7 +68,7 @@ const ENTITY_POOL_PED: usize = 0x0abb_e7d8;
 const GLOBAL_COMP_REGISTRY: usize = 0x0abb_f3b0;
 const GLOBAL_COMP_REG_STRIDE: usize = 0x238;
 const VEH_SEAT_COMP_SLOT_OFF: usize = 0x77;
-/// Vehicle ECS component table (`0x144db6340`) & tag manager (`0x1401a2a90`, `0x144efb330`):
+/// vehicle ECS component table (`0x144db6340`) & tag manager (`0x1401a2a90`, `0x144efb330`):
 /// GTA VI checks `joaat("wheelchair")` (`0xb9c8d333`) in component `0x0d` (`+0x680` bitset)
 /// 21 times in its own vehicle input dispatcher (`0x1412ae4e0`) to suppress driving controls.
 const VEH_COMP_STRIDE: usize = 0x0abb_dfe4;
@@ -82,12 +82,12 @@ const VEH_TAG_WHEELCHAIR: u32 = 0xb9c8_d333;
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AutoCenterMode {
-    /// Never auto-center the vehicle camera.
+    /// never auto-center the vehicle camera.
     Off = 0,
-    /// Hold the vehicle camera free for 1.5 s after mouse motion (GTA V PC feel).
+    /// hold the vehicle camera free for 1.5 s after mouse motion (GTA V PC feel).
     #[default]
     Auto = 1,
-    /// Stock console auto-center behavior.
+    /// stock console auto-center behavior.
     On = 2,
 }
 
@@ -118,7 +118,7 @@ impl AutoCenterMode {
     }
 }
 
-/// Where the local player sits.
+/// where the local player sits.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Seat {
     #[default]
@@ -148,7 +148,7 @@ fn now_us() -> u64 {
     START.elapsed().as_micros() as u64 + 1
 }
 
-/// Records live mouse motion for `VehicleAutoCenter = auto` (1.5 s hold).
+/// records live mouse motion for `VehicleAutoCenter = auto` (1.5 s hold).
 pub fn note_mouse_motion() {
     if AC_HOOKED.load(Ordering::Relaxed)
         && AUTO_CENTER_MODE.load(Ordering::Relaxed) == AutoCenterMode::Auto as u8
@@ -157,7 +157,7 @@ pub fn note_mouse_motion() {
     }
 }
 
-/// Whether the vehicle camera auto-center call hook is installed (`F8` cycling available).
+/// whether the vehicle camera auto-center call hook is installed (`F8` cycling available).
 pub fn auto_center_hook_active() -> bool {
     AC_HOOKED.load(Ordering::Relaxed)
 }
@@ -177,12 +177,12 @@ fn should_bypass_auto_center() -> bool {
     should_bypass_auto_center_at(mode, LAST_MOUSE_MOVE_US.load(Ordering::Relaxed), now_us())
 }
 
-/// Updates the live vehicle camera auto-center mode (`F10 -> Controls`).
+/// updates the live vehicle camera auto-center mode (`F10 -> Controls`).
 pub fn set_auto_center_mode(mode: AutoCenterMode) {
     AUTO_CENTER_MODE.store(mode as u8, Ordering::Release);
 }
 
-/// Cycles vehicle camera auto-center mode live (`F8`: `auto -> off -> on -> auto`).
+/// cycles vehicle camera auto-center mode live (`F8`: `auto -> off -> on -> auto`).
 pub fn cycle_auto_center() -> AutoCenterMode {
     let mut cur = AUTO_CENTER_MODE.load(Ordering::Acquire);
     let next = loop {
@@ -209,7 +209,7 @@ pub fn cycle_auto_center() -> AutoCenterMode {
 }
 
 thread_local! {
-    /// Active bypassed auto-center calls on this thread: `(real_ret, ac, heading, pitch)`.
+    /// active bypassed auto-center calls on this thread: `(real_ret, ac, heading, pitch)`.
     static AC_CALLS: RefCell<Vec<(u64, u64, f32, f32)>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -221,20 +221,20 @@ fn ptr_ok_u16(at: u64) -> bool {
     at >= 0x1_0000 && (at >> 47) == 0 && (at & 1) == 0
 }
 
-/// Keyboard driving / per-seat overrides are enabled (and build matched).
+/// keyboard driving / per-seat overrides are enabled (and build matched).
 pub fn keyboard_driving() -> bool {
     KEYBOARD_DRIVING.load(Ordering::Relaxed)
 }
 
-/// Updates keyboard driving live (`F10 -> Controls`, when build is hooked).
+/// updates keyboard driving live (`F10 -> Controls`, when build is hooked).
 pub fn set_keyboard_driving(on: bool) {
     if BASE.load(Ordering::Acquire) != 0 {
         KEYBOARD_DRIVING.store(on, Ordering::Relaxed);
     }
 }
 
-/// Installs vehicle seat + auto-center support when MnK (`bindings.ini`) is on
-/// and the image is build 1.0.2.1 (`blake3_hex`). Call before the title runs.
+/// installs vehicle seat + auto-center support when MnK (`bindings.ini`) is on
+/// and the image is build 1.0.2.1 (`blake3_hex`). call before the title runs.
 pub fn install_for(blake3_hex: &str, base: usize) {
     let Some(cfg) = crate::modules::gameinput::mnk::vehicle_settings() else {
         return;
@@ -245,7 +245,7 @@ pub fn install_for(blake3_hex: &str, base: usize) {
         );
         return;
     }
-    // Always record `BASE` and install the auto-center hook when `bindings.ini` is
+    // always record `BASE` and install the auto-center hook when `bindings.ini` is
     // active so `KeyboardDriving` and `VehicleAutoCenter` toggle 100% live in F10.
     BASE.store(base, Ordering::Release);
     AUTO_CENTER_MODE.store(cfg.auto_center as u8, Ordering::Release);
@@ -322,7 +322,7 @@ unsafe extern "C" fn ac_returned(_rax: u64, slot: *mut u64) {
     });
 }
 
-/// Reads the current heading and pitch followed by `camFollowAutoCenter` at `ac`
+/// reads the current heading and pitch followed by `camFollowAutoCenter` at `ac`
 /// when auto-centering should be bypassed (`flag == 0` and player seated in a vehicle).
 fn auto_center_state(ac: u64, flag: u64) -> Option<(f32, f32)> {
     if !should_bypass_auto_center() || (flag & 0xff) != 0 || !ptr_ok(ac) || seat() == Seat::None {
@@ -344,7 +344,7 @@ fn auto_center_state(ac: u64, flag: u64) -> Option<(f32, f32)> {
     (h.is_finite() && p.is_finite()).then_some((h, p))
 }
 
-/// Places a 0x1c-byte damped spring at rest at `val`.
+/// places a 0x1c-byte damped spring at rest at `val`.
 ///
 /// # Safety
 /// `spring` points to a valid damped-spring subobject inside `camFollowAutoCenter`.
@@ -358,7 +358,7 @@ unsafe fn reset_spring(spring: *mut u8, val: f32) {
     }
 }
 
-/// Holds `camFollowAutoCenter`'s outputs at `(heading, pitch)` with its springs at rest,
+/// holds `camFollowAutoCenter`'s outputs at `(heading, pitch)` with its springs at rest,
 /// matching `0x140b69900` (`Update`) and `0x140b6a610` (`Reset`) without touching internal pointers.
 ///
 /// # Safety
@@ -395,13 +395,13 @@ fn in_play(base: usize) -> bool {
     }
 }
 
-/// Whether the supported title has a local player and gameplay input is active.
+/// whether the supported title has a local player and gameplay input is active.
 pub(crate) fn in_world() -> bool {
     let base = BASE.load(Ordering::Acquire);
     base != 0 && in_play(base)
 }
 
-/// Where the local player sits (`None` on foot, out of play, or unhooked).
+/// where the local player sits (`None` on foot, out of play, or unhooked).
 pub fn seat() -> Seat {
     static LAST: AtomicU8 = AtomicU8::new(0);
     static LAST_WHEELCHAIR: AtomicBool = AtomicBool::new(false);
@@ -420,7 +420,7 @@ pub fn seat() -> Seat {
                     None => (Seat::None, None, false),
                     Some(veh) if is_driver_of(base, veh, player) => {
                         let vt = vehicle_model_type(veh);
-                        // Wheelchairs keep the player in seat 0 while using on-foot
+                        // wheelchairs keep the player in seat 0 while using on-foot
                         // LT/RT aim & shoot controls (matching `0x144efb330`); report
                         // `Passenger` so driving remaps stay off and auto-center holds.
                         if is_wheelchair_veh(base, veh) {
@@ -487,7 +487,7 @@ unsafe fn cinematic_camera_active_in(base: usize) -> (bool, &'static str) {
     }
 }
 
-/// Whether GTA VI's vehicle Cinematic Camera (`camCinematicDirector`) or a non-gameplay
+/// whether GTA VI's vehicle Cinematic Camera (`camCinematicDirector`) or a non-gameplay
 /// camera director is currently active.
 pub fn is_cinematic_camera_active() -> bool {
     static LAST: AtomicBool = AtomicBool::new(false);
@@ -504,7 +504,7 @@ pub fn is_cinematic_camera_active() -> bool {
     active
 }
 
-/// True only when one of the dedicated `camCinematicDirector` instances (`0x098c_1470`
+/// true only when one of the dedicated `camCinematicDirector` instances (`0x098c_1470`
 /// or `0x098c_1478`) is actively rendering (excludes scripted minigame directors).
 pub fn is_true_cinematic_camera_active() -> bool {
     let base = BASE.load(Ordering::Acquire);
@@ -843,7 +843,7 @@ mod tests {
             unsafe { std::slice::from_raw_parts_mut(ac.as_mut_ptr().cast::<u8>(), ac.len() * 8) };
         let out_ptr = out_vec.as_mut_ptr() as u64;
         write_u64(ac_bytes, 0xe8, out_ptr);
-        // Sentinel pointers in the +0x138..+0x178 range (including +0x150 and +0x158)
+        // sentinel pointers in the +0x138..+0x178 range (including +0x150 and +0x158)
         // must remain completely untouched so camFollowAutoCenter::Update never dereferences null.
         let sentinel_150 = 0x0000_0267_3bef_0150u64;
         let sentinel_158 = 0x0000_0267_3bef_0158u64;
@@ -959,11 +959,11 @@ mod tests {
         let word_off = comp_off + VEH_TAGS_BITSET_OFF as usize + (37 >> 5) * 4;
 
         unsafe {
-            // Bit clear -> not a wheelchair.
+            // bit clear -> not a wheelchair.
             assert!(!veh_has_tag(base, veh_handle, VEH_TAG_WHEELCHAIR));
             assert!(!veh_has_tag(base, ped_handle, VEH_TAG_WHEELCHAIR));
 
-            // Set bit 37 (word 1, bit 5) -> detected as wheelchair.
+            // set bit 37 (word 1, bit 5) -> detected as wheelchair.
             let pool_bytes = std::slice::from_raw_parts_mut(
                 pool_buf.as_mut_ptr().cast::<u8>(),
                 pool_buf.len() * 8,
@@ -971,13 +971,13 @@ mod tests {
             write_u32(pool_bytes, word_off, 1u32 << (37 & 31));
             assert!(veh_has_tag(base, veh_handle, VEH_TAG_WHEELCHAIR));
 
-            // Bit index past manager limit -> rejected.
+            // bit index past manager limit -> rejected.
             write_u32(mgr_bytes, 0x3c, 37);
             assert!(!veh_has_tag(base, veh_handle, VEH_TAG_WHEELCHAIR));
             write_u32(mgr_bytes, 0x3c, 64);
             assert!(veh_has_tag(base, veh_handle, VEH_TAG_WHEELCHAIR));
 
-            // Bitset word past component elem_size -> safely rejected without OOB read.
+            // bitset word past component elem_size -> safely rejected without OOB read.
             pools[VEH_COMP_TAGS * 2 + 1] = VEH_TAGS_BITSET_OFF + 4;
             assert!(!veh_has_tag(base, veh_handle, VEH_TAG_WHEELCHAIR));
         }
@@ -1003,7 +1003,7 @@ unsafe fn equipped_weapon_hash_in(base: usize) -> Option<u32> {
     }
 }
 
-/// Returns the local player's currently equipped weapon hash from ECS component
+/// returns the local player's currently equipped weapon hash from ECS component
 /// `0x4b` (`+0x1714`), or `None` when out of play or on unsupported builds.
 pub fn equipped_weapon_hash() -> Option<u32> {
     let base = BASE.load(Ordering::Acquire);

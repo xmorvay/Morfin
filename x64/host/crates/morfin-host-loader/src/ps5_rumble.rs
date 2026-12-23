@@ -1,11 +1,11 @@
-//! Single-strength rumble with the PS5 build's motor curve.
+//! single-strength rumble with the PS5 build's motor curve.
 //!
-//! The title's pad manager holds two rumble emitters: one with a level per
+//! the title's pad manager holds two rumble emitters: one with a level per
 //! motor and one with a single strength that it splits between the motors.
-//! Both builds keep the first as it is. They split the single strength
+//! both builds keep the first as it is. they split the single strength
 //! differently: the Xbox build (`0x1441c5e30`, with `0x1443a2ba0`) uses a curve
 //! for its own motors, the PS5 build (`sub_8B31570`) one for the DualSense's.
-//! With strength `v` in [0, 1]:
+//! with strength `v` in [0, 1]:
 //!
 //! - PS5: below 0.1 only the small motor runs, at `5.8333 v + 0.41667`; from
 //!   0.1 the large motor runs at `0.925 v + 0.075`, and from 0.9 the small
@@ -13,16 +13,16 @@
 //! - Xbox: the small motor runs at `0.996 v + 0.004` (full from 0.9); from
 //!   0.5 the large motor also runs, at `0.8 v + 0.2`.
 //!
-//! This replaces the Xbox emitter's table entry: it splits the strength as
+//! this replaces the Xbox emitter's table entry: it splits the strength as
 //! the PS5 does and hands the result to the title's two-motor emitter
 //! (`0x140c16170`), as the Xbox emitter does with its own split.
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-/// The single-strength emitter's table entry and the emitter in it.
+/// the single-strength emitter's table entry and the emitter in it.
 const SLOT: usize = 0x619_4e18;
 const SINGLE: usize = 0x41c_5e30;
-/// The two-motor emitter and its object's table (as the Xbox emitter uses).
+/// the two-motor emitter and its object's table (as the Xbox emitter uses).
 const DUAL: usize = 0xc1_6170;
 const DUAL_TABLE: usize = 0x65b_4c68;
 
@@ -30,18 +30,18 @@ type Single = extern "system" fn(*const u8, usize, usize);
 type Dual = extern "system" fn(*mut u8, usize, usize);
 
 static BASE: AtomicUsize = AtomicUsize::new(0);
-/// Whether the PS5 split curve is currently active. When false, [`single`]
+/// whether the PS5 split curve is currently active. when false, [`single`]
 /// delegates to the original Xbox emitter unchanged.
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 
-/// Enables or disables the PS5 rumble curve at runtime (e.g. when a
+/// enables or disables the PS5 rumble curve at runtime (e.g. when a
 /// PlayStation pad connects or disconnects after startup).
 pub fn set_active(on: bool) {
     ACTIVE.store(on, Ordering::Relaxed);
 }
 
-/// The PS5's split of strength `x`: (large motor, target 0; small motor,
-/// target 1). Levels above 1 are full.
+/// the PS5's split of strength `x`: (large motor, target 0; small motor,
+/// target 1). levels above 1 are full.
 pub(crate) fn split(x: f32) -> (f32, f32) {
     let v = if x.is_nan() || x < 0.0 {
         0.0
@@ -86,10 +86,10 @@ extern "system" fn single(this: *const u8, arg: usize, sink: usize) {
     }
 }
 
-/// Points the single-strength emitter's table entry at [`single`].
+/// points the single-strength emitter's table entry at [`single`].
 ///
 /// # Safety
-/// The image of `size` bytes at `base` stays mapped and nothing of it runs yet.
+/// the image of `size` bytes at `base` stays mapped and nothing of it runs yet.
 #[cfg(windows)]
 pub unsafe fn install(base: usize, size: usize, active: bool) {
     use windows_sys::Win32::System::Memory::{PAGE_READWRITE, VirtualProtect};

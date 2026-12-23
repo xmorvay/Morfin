@@ -1,16 +1,16 @@
-//! The R2 throttle notch in vehicles, ported from the title's PS5 build.
+//! the R2 throttle notch in vehicles, ported from the title's PS5 build.
 //!
-//! Both builds keep a per-frame vehicle trigger producer (Xbox `0x140d1b510`)
-//! that drives the trigger-effect sources by name. On the PS5 (`sub_5B32C20`,
+//! both builds keep a per-frame vehicle trigger producer (Xbox `0x140d1b510`)
+//! that drives the trigger-effect sources by name. on the PS5 (`sub_5B32C20`,
 //! 0x5b34543..0x5b35a0e) the source 1937662562 gives R2 the "notch" profile
-//! the chooser picks for cars: one bump at 70% of the pull. The Xbox build has
-//! the same source and data but its producer only turns the source off. This
+//! the chooser picks for cars: one bump at 70% of the pull. the Xbox build has
+//! the same source and data but its producer only turns the source off. this
 //! wraps the producer's call and, after it, does what the PS5 does:
 //!
 //! - only for vehicle classes other than 8 (class 8 is left as the title
 //!   leaves it), with the producer's gate (`0x140d1bab0`) and the vehicle's
 //!   component-12 byte +0x14d (a script-set flag; no component counts as set).
-//!   The PS5 also asks a user setting (+0x27c of its settings object), which
+//!   the PS5 also asks a user setting (+0x27c of its settings object), which
 //!   the Xbox build has no counterpart of; DualSense mode stands for it;
 //! - classes 9 to 11 take the profile as it is;
 //! - otherwise the profile holds while the vehicle's component 17 has both
@@ -18,16 +18,16 @@
 //!   them it holds only while the throttle stays within 0.1 of the recorded
 //!   value, and is dropped (the record reset to -1) once it moves further.
 //!
-//! The PS5 reads the throttle as the control value of the vehicle's
+//! the PS5 reads the throttle as the control value of the vehicle's
 //! accelerate action; here it is the pad's right trigger after its dead zone
 //! (pad +0x4c), the trigger the notch is shown on.
 
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicUsize, Ordering};
 
-/// The producer's call in its caller `0x140d1ab40`, and the producer.
+/// the producer's call in its caller `0x140d1ab40`, and the producer.
 const CALL_SITE: usize = 0xd1_ab6a;
 const PRODUCER: usize = 0xd1_b510;
-/// The title functions the PS5 block calls, as the Xbox build has them.
+/// the title functions the PS5 block calls, as the Xbox build has them.
 const PLAYER_VEHICLE: usize = 0x4dd_7540;
 const CONTROL_MODE: usize = 0x74_f3b0;
 const PROFILE_CHOOSER: usize = 0xd1_bc90;
@@ -37,7 +37,7 @@ const SOURCE_GET: usize = 0xd1_b010;
 const COMPONENT_12: usize = 0x4ec_2d10;
 const COMPONENT_17: usize = 0x4e2_4670;
 
-/// The notch source's name, and the type its object answers to.
+/// the notch source's name, and the type its object answers to.
 const NOTCH_SOURCE: u32 = 1_937_662_562;
 const SOURCE_TYPE: u32 = 3_185_043_843;
 
@@ -53,28 +53,28 @@ type SetKey = extern "system" fn(usize, u32);
 
 static BASE: AtomicUsize = AtomicUsize::new(0);
 static LOG: AtomicUsize = AtomicUsize::new(0);
-/// Whether a PlayStation pad is currently active (or forced on). When false,
+/// whether a PlayStation pad is currently active (or forced on). when false,
 /// [`producer`] leaves the Xbox producer's output untouched.
 static ACTIVE: AtomicBool = AtomicBool::new(false);
-/// The PS5's recorded throttle (its global 0xA97B390), as f32 bits; -1 at start.
+/// the PS5's recorded throttle (its global 0xA97B390), as f32 bits; -1 at start.
 static RECORDED: AtomicU32 = AtomicU32::new(0xbf80_0000);
-/// The pad object (set by the effect hook), for its right trigger.
+/// the pad object (set by the effect hook), for its right trigger.
 static PAD: AtomicUsize = AtomicUsize::new(0);
-/// The last decision logged, to log changes only.
+/// the last decision logged, to log changes only.
 static LAST: AtomicU32 = AtomicU32::new(u32::MAX);
 
-/// Enables or disables the PS5 R2 notch at runtime (e.g. when a PlayStation
+/// enables or disables the PS5 R2 notch at runtime (e.g. when a PlayStation
 /// pad connects or disconnects after startup).
 pub fn set_active(on: bool) {
     ACTIVE.store(on, Ordering::Relaxed);
 }
 
-/// Records the pad object the title hands its effect handler.
+/// records the pad object the title hands its effect handler.
 pub fn set_pad(pad: usize) {
     PAD.store(pad, Ordering::Relaxed);
 }
 
-/// What the PS5 block decides for one frame: whether the notch profile is
+/// what the PS5 block decides for one frame: whether the notch profile is
 /// applied. `recorded` is its stored throttle.
 fn decide(class: u8, gated: bool, geared: bool, throttle: f32, recorded: &mut f32) -> bool {
     if !gated {
@@ -87,7 +87,7 @@ fn decide(class: u8, gated: bool, geared: bool, throttle: f32, recorded: &mut f3
         *recorded = throttle;
         return true;
     }
-    // As compared there: off unless recorded+0.1 > throttle > recorded-0.1.
+    // as compared there: off unless recorded+0.1 > throttle > recorded-0.1.
     if *recorded + 0.1 > throttle && throttle > *recorded - 0.1 {
         return true;
     }
@@ -95,7 +95,7 @@ fn decide(class: u8, gated: bool, geared: bool, throttle: f32, recorded: &mut f3
     false
 }
 
-/// The right trigger, 0..1 after the pad's dead zone, or -1 (the PS5's
+/// the right trigger, 0..1 after the pad's dead zone, or -1 (the PS5's
 /// value when it cannot read the control) without a pad.
 fn throttle() -> f32 {
     let pad = PAD.load(Ordering::Relaxed);
@@ -129,7 +129,7 @@ extern "system" fn producer(owner: usize, player: usize) -> u8 {
     result
 }
 
-/// The PS5 block for source 1937662562, run after the Xbox producer.
+/// the PS5 block for source 1937662562, run after the Xbox producer.
 ///
 /// # Safety
 /// `owner` and `player` are what the title passes its vehicle producer.
@@ -227,17 +227,17 @@ unsafe fn notch(owner: usize, player: usize) {
     }
 }
 
-/// The five bytes of `call PRODUCER` at `CALL_SITE`.
+/// the five bytes of `call PRODUCER` at `CALL_SITE`.
 const EXPECTED_CALL: [u8; 5] = {
     let rel = (PRODUCER as isize - (CALL_SITE + 5) as isize) as i32;
     let b = rel.to_le_bytes();
     [0xE8, b[0], b[1], b[2], b[3]]
 };
 
-/// Wraps the vehicle producer's call so the PS5 notch block runs after it.
+/// wraps the vehicle producer's call so the PS5 notch block runs after it.
 ///
 /// # Safety
-/// The image of `size` bytes at `base` stays mapped and nothing of it runs yet.
+/// the image of `size` bytes at `base` stays mapped and nothing of it runs yet.
 #[cfg(windows)]
 pub unsafe fn install(base: usize, size: usize, log: bool, active: bool) {
     if CALL_SITE + 5 > size {
@@ -283,23 +283,23 @@ mod tests {
     #[test]
     fn decisions() {
         let mut r = -1.0;
-        // Gate off: nothing applied, record kept.
+        // gate off: nothing applied, record kept.
         assert!(!decide(0, false, true, 0.5, &mut r));
         assert_eq!(r, -1.0);
-        // Classes 9..11 take the profile as it is.
+        // classes 9..11 take the profile as it is.
         assert!(decide(10, true, false, 0.9, &mut r));
         assert_eq!(r, -1.0);
         // Geared: applied, throttle recorded.
         assert!(decide(0, true, true, 0.4, &mut r));
         assert_eq!(r, 0.4);
-        // Not geared: holds within 0.1 of the record...
+        // not geared: holds within 0.1 of the record...
         assert!(decide(0, true, false, 0.45, &mut r));
         assert!(decide(0, true, false, 0.35, &mut r));
         // ...and drops (record reset) once further.
         assert!(!decide(0, true, false, 0.55, &mut r));
         assert_eq!(r, -1.0);
         assert!(!decide(0, true, false, 0.0, &mut r));
-        // At rest with a reset record: -1 is within reach only of -1.
+        // at rest with a reset record: -1 is within reach only of -1.
         assert!(decide(0, true, false, -1.0, &mut r));
     }
 

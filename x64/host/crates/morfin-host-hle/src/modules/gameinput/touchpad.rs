@@ -1,14 +1,14 @@
-//! Capacitive touchpad decoding and gesture handling for PlayStation pads
+//! capacitive touchpad decoding and gesture handling for PlayStation pads
 //! (DualSense / DualSense Edge over USB `0x01` and Bluetooth `0x31`, and
 //! DualShock 4 over USB `0x01` and Bluetooth `0x11`).
 //!
-//! Report layouts follow Linux's `drivers/hid/hid-playstation.c`:
+//! report layouts follow Linux's `drivers/hid/hid-playstation.c`:
 //! - DualSense USB `0x01`: 2 touch points at bytes `33..41` (`1920 x 1080`).
 //! - DualSense Bluetooth `0x31`: 2 touch points at bytes `34..42` (`1920 x 1080`).
 //! - DualShock 4 USB `0x01`: count at byte `33` (up to 3), 9-byte packets from `34` (`1920 x 943`).
 //! - DualShock 4 Bluetooth `0x11`: count at byte `35` (up to 4), 9-byte packets from `36` (`1920 x 943`).
 //!
-//! Configured by `MORFIN_DS_TOUCHPAD`:
+//! configured by `MORFIN_DS_TOUCHPAD`:
 //! - `0` / `off`: disable capacitive touchpad features (physical click stays `VIEW`).
 //! - `map`: world-map 1-finger pan and 2-finger pinch-zoom only.
 //! - `on` / `1` / `auto` (default): world-map pan/pinch-zoom plus gameplay 4-direction D-pad swipes.
@@ -21,36 +21,36 @@ use std::time::{Duration, Instant};
 use super::playstation::Sony;
 use super::{DOWN, LEFT, RIGHT, UP};
 
-/// Touchpad surface dimensions in raw HID counts (`hid-playstation.c`).
+/// touchpad surface dimensions in raw HID counts (`hid-playstation.c`).
 pub(super) const DS_WIDTH: u16 = 1920;
 pub(super) const DS_HEIGHT: u16 = 1080;
 pub(super) const DS4_WIDTH: u16 = 1920;
 pub(super) const DS4_HEIGHT: u16 = 943;
 
-/// Virtual D-pad pulse length emitted for a gameplay swipe: long enough to
+/// virtual D-pad pulse length emitted for a gameplay swipe: long enough to
 /// register at 30 fps (33 ms) across 8 ms polls, short enough to stay a tap.
 pub(super) const PULSE_DURATION: Duration = Duration::from_millis(80);
 
-/// Minimum normalized travel before 1-finger map pan starts (~0.6 mm on DualSense).
+/// minimum normalized travel before 1-finger map pan starts (~0.6 mm on DualSense).
 const PAN_DEADZONE: f32 = 0.012;
-/// Scales touchpad normalized travel onto map viewport drag delta.
+/// scales touchpad normalized travel onto map viewport drag delta.
 const MAP_PAN_SCALE: f32 = 1.0;
 
-/// Minimum normalized spread/pinch change before 2-finger map zoom starts (~1.3 mm).
+/// minimum normalized spread/pinch change before 2-finger map zoom starts (~1.3 mm).
 const PINCH_DEADZONE: f32 = 0.025;
 /// `WM_MOUSEWHEEL` units (120 = 1 notch) per full touchpad width of pinch change.
 const PINCH_WHEEL_SCALE: f32 = 1100.0;
-/// Minimum accumulated wheel delta before dispatching a zoom step.
+/// minimum accumulated wheel delta before dispatching a zoom step.
 const PINCH_WHEEL_MIN_STEP: i32 = 15;
 
-/// Gameplay swipe thresholds tuned to reject accidental thumb brushes near sticks.
+/// gameplay swipe thresholds tuned to reject accidental thumb brushes near sticks.
 const SWIPE_MIN_X: f32 = 0.28;
 const SWIPE_MIN_Y: f32 = 0.32;
 const SWIPE_AXIS_RATIO: f32 = 1.6;
 const SWIPE_MAX_DURATION: Duration = Duration::from_millis(450);
 const SWIPE_COOLDOWN: Duration = Duration::from_millis(150);
 
-/// Capacitive touchpad behavior (`MORFIN_DS_TOUCHPAD`).
+/// capacitive touchpad behavior (`MORFIN_DS_TOUCHPAD`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum TouchpadMode {
     Off,
@@ -99,7 +99,7 @@ pub(super) fn mode() -> TouchpadMode {
     *MODE
 }
 
-/// One active capacitive finger contact decoded from a 4-byte Sony touch point.
+/// one active capacitive finger contact decoded from a 4-byte Sony touch point.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct TouchPoint {
     pub id: u8,
@@ -107,7 +107,7 @@ pub(super) struct TouchPoint {
     pub y: u16,
 }
 
-/// One touchpad sample containing up to two simultaneous finger contacts.
+/// one touchpad sample containing up to two simultaneous finger contacts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct TouchFrame {
     pub width: u16,
@@ -129,7 +129,7 @@ impl TouchFrame {
     }
 }
 
-/// Stack-allocated batch of touch frames from a single HID input report
+/// stack-allocated batch of touch frames from a single HID input report
 /// (1 frame on DualSense, up to 3 on DualShock 4 USB, up to 4 on DualShock 4 BT).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct TouchPackets {
@@ -171,8 +171,8 @@ fn decode_pair(raw: &[u8], width: u16, height: u16) -> TouchFrame {
     }
 }
 
-/// Decodes capacitive touchpad frames from a Sony HID input report.
-/// Returns an empty batch for short Bluetooth reports or truncated buffers.
+/// decodes capacitive touchpad frames from a Sony HID input report.
+/// returns an empty batch for short Bluetooth reports or truncated buffers.
 pub(super) fn parse_report(pad: Sony, report: &[u8], bluetooth: bool) -> TouchPackets {
     let mut out = TouchPackets::default();
     let Some(&report_id) = report.first() else {
@@ -188,7 +188,7 @@ pub(super) fn parse_report(pad: Sony, report: &[u8], bluetooth: bool) -> TouchPa
         (Sony::DualShock4, 0x01, _) if report.len() >= 43 => {
             let count = usize::from(report[33]).min(3);
             if count == 0 {
-                // Full DS4 report with zero touch packets: emit an explicit empty
+                // full DS4 report with zero touch packets: emit an explicit empty
                 // frame so `last_frame` and active gesture state reset cleanly.
                 out.push(TouchFrame {
                     width: DS4_WIDTH,
@@ -199,7 +199,7 @@ pub(super) fn parse_report(pad: Sony, report: &[u8], bluetooth: bool) -> TouchPa
                 for i in 0..count {
                     let off = 34 + i * 9;
                     if off + 9 <= report.len() {
-                        // Byte `off` is the DS4 touch packet timestamp; points follow at +1..+9.
+                        // byte `off` is the DS4 touch packet timestamp; points follow at +1..+9.
                         out.push(decode_pair(&report[off + 1..off + 9], DS4_WIDTH, DS4_HEIGHT));
                     }
                 }
@@ -227,18 +227,18 @@ pub(super) fn parse_report(pad: Sony, report: &[u8], bluetooth: bool) -> TouchPa
     out
 }
 
-/// Actions produced by one HID report's touchpad update.
+/// actions produced by one HID report's touchpad update.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct TouchOutput {
-    /// World-map pan delta in normalized screen coordinates (`[dnx, dny]`).
+    /// world-map pan delta in normalized screen coordinates (`[dnx, dny]`).
     pub map_pan: [f32; 2],
-    /// World-map zoom delta in `WM_MOUSEWHEEL` units (120 = 1 notch).
+    /// world-map zoom delta in `WM_MOUSEWHEEL` units (120 = 1 notch).
     pub map_zoom: i32,
-    /// Virtual D-pad button bit triggered by a gameplay swipe, if any.
+    /// virtual D-pad button bit triggered by a gameplay swipe, if any.
     pub pulse_buttons: u32,
-    /// True when the current context invalidated any active swipe pulse.
+    /// true when the current context invalidated any active swipe pulse.
     pub clear_pulse: bool,
-    /// True when `TouchpadMode::Split` maps the current physical touchpad click to `MENU`.
+    /// true when `TouchpadMode::Split` maps the current physical touchpad click to `MENU`.
     pub click_as_menu: bool,
 }
 
@@ -276,7 +276,7 @@ struct SwipeState {
     consumed: bool,
 }
 
-/// Per-controller capacitive touchpad gesture and map-navigation state machine.
+/// per-controller capacitive touchpad gesture and map-navigation state machine.
 #[derive(Debug, Default)]
 pub(super) struct TouchpadTracker {
     last_map_open: bool,
@@ -338,7 +338,7 @@ impl TouchpadTracker {
             self.last_frame = Some(*last);
         }
 
-        // Latch left/right half on physical click press so lifting a finger
+        // latch left/right half on physical click press so lifting a finger
         // slightly before releasing the switch never flips VIEW <-> MENU.
         if mode.split_click() {
             if touchpad_clicked && !self.last_clicked {
@@ -366,7 +366,7 @@ impl TouchpadTracker {
         for &frame in packets.as_slice() {
             let (first, second) = frame.active_pair();
             let Some(p0) = first else {
-                // All fingers lifted: re-arm gestures for the next touch.
+                // all fingers lifted: re-arm gestures for the next touch.
                 self.pan = None;
                 self.pinch = None;
                 self.swipe = None;
@@ -633,7 +633,7 @@ mod tests {
         assert_eq!(packets_bt.as_slice().len(), 1);
         assert_eq!(packets_bt.as_slice()[0].points[0], Some(TouchPoint { id: 5, x: 1919, y: 942 }));
 
-        // Full DS4 reports with count == 0 emit an explicit empty frame so cached
+        // full DS4 reports with count == 0 emit an explicit empty frame so cached
         // touch state resets; short 10-byte BT 0x01 reports still emit nothing.
         usb[33] = 0;
         assert_eq!(
@@ -691,7 +691,7 @@ mod tests {
                 }
             };
 
-            // Touch right half without clicking, then lift via a zero-count report.
+            // touch right half without clicking, then lift via a zero-count report.
             let right_touch = parse(Some((1, 1500, 450)));
             assert!(
                 !tracker
@@ -712,7 +712,7 @@ mod tests {
                     .click_as_menu
             );
 
-            // Subsequent physical click with no finger down must map to VIEW, not stale MENU.
+            // subsequent physical click with no finger down must map to VIEW, not stale MENU.
             assert!(
                 !tracker
                     .update(
@@ -727,7 +727,7 @@ mod tests {
                 "bluetooth={bluetooth}: no-touch click after DS4 zero-count lift must stay VIEW"
             );
 
-            // Releasing and clicking with an active right-half finger still maps to MENU.
+            // releasing and clicking with an active right-half finger still maps to MENU.
             tracker.update(
                 TouchpadMode::Split,
                 &zero_count,
@@ -763,16 +763,16 @@ mod tests {
             tracker.update(TouchpadMode::Full, &packets, false, false, false, now)
         };
 
-        // Small accidental brush (10% width) does not trigger.
+        // small accidental brush (10% width) does not trigger.
         assert_eq!(step(&mut tracker, Some((1, 200, 500)), t0).pulse_buttons, 0);
         assert_eq!(
             step(&mut tracker, Some((1, 390, 510)), t0 + Duration::from_millis(50)).pulse_buttons,
             0
         );
-        // Lift.
+        // lift.
         assert_eq!(step(&mut tracker, None, t0 + Duration::from_millis(60)).pulse_buttons, 0);
 
-        // Crisp swipe right triggers RIGHT once, then stays consumed until finger lifts.
+        // crisp swipe right triggers RIGHT once, then stays consumed until finger lifts.
         let t1 = t0 + Duration::from_millis(100);
         assert_eq!(step(&mut tracker, Some((2, 300, 500)), t1).pulse_buttons, 0);
         assert_eq!(
@@ -785,7 +785,7 @@ mod tests {
         );
         assert_eq!(step(&mut tracker, None, t1 + Duration::from_millis(120)).pulse_buttons, 0);
 
-        // Crisp swipe up after cooldown (Y decreases toward top edge -> UP).
+        // crisp swipe up after cooldown (Y decreases toward top edge -> UP).
         let t2 = t1 + Duration::from_millis(400);
         assert_eq!(step(&mut tracker, Some((3, 960, 800)), t2).pulse_buttons, 0);
         assert_eq!(
@@ -794,7 +794,7 @@ mod tests {
         );
         assert_eq!(step(&mut tracker, None, t2 + Duration::from_millis(90)).pulse_buttons, 0);
 
-        // Slow drag exceeding SWIPE_MAX_DURATION is rejected.
+        // slow drag exceeding SWIPE_MAX_DURATION is rejected.
         let t3 = t2 + Duration::from_millis(400);
         assert_eq!(step(&mut tracker, Some((4, 1500, 500)), t3).pulse_buttons, 0);
         assert_eq!(
@@ -808,7 +808,7 @@ mod tests {
         let mut tracker = TouchpadTracker::new();
         let t0 = Instant::now();
 
-        // Enter map open with no fingers down.
+        // enter map open with no fingers down.
         let empty = parse_report(Sony::DualSense, &ds_usb_report(None, None), false);
         tracker.update(TouchpadMode::MapOnly, &empty, false, true, false, t0);
 
@@ -847,7 +847,7 @@ mod tests {
         let out_out = tracker.update(TouchpadMode::MapOnly, &close, false, true, false, t0);
         assert!(out_out.map_zoom < -200, "pinch should zoom out, got {}", out_out.map_zoom);
 
-        // Closing the map while fingers are still held suppresses accidental gameplay swipe until lift.
+        // closing the map while fingers are still held suppresses accidental gameplay swipe until lift.
         let drag_after_close = parse_report(
             Sony::DualSense,
             &ds_usb_report(Some((1, 1600, 540)), None),
@@ -863,20 +863,20 @@ mod tests {
         let mut tracker = TouchpadTracker::new();
         let t0 = Instant::now();
 
-        // Click on right half -> click_as_menu stays true even if finger slides left while held.
+        // click on right half -> click_as_menu stays true even if finger slides left while held.
         let right = parse_report(Sony::DualSense, &ds_usb_report(Some((1, 1400, 500)), None), false);
         assert!(tracker.update(TouchpadMode::Split, &right, true, false, false, t0).click_as_menu);
 
         let slid_left = parse_report(Sony::DualSense, &ds_usb_report(Some((1, 200, 500)), None), false);
         assert!(tracker.update(TouchpadMode::Split, &slid_left, true, false, false, t0).click_as_menu);
 
-        // Release click -> clears.
+        // release click -> clears.
         assert!(!tracker.update(TouchpadMode::Split, &slid_left, false, false, false, t0).click_as_menu);
 
-        // Click on left half -> stays VIEW (click_as_menu == false).
+        // click on left half -> stays VIEW (click_as_menu == false).
         assert!(!tracker.update(TouchpadMode::Split, &slid_left, true, false, false, t0).click_as_menu);
 
-        // Full mode never redirects click to MENU even on the right half.
+        // full mode never redirects click to MENU even on the right half.
         assert!(!tracker.update(TouchpadMode::Full, &right, true, false, false, t0).click_as_menu);
     }
 
@@ -885,7 +885,7 @@ mod tests {
         let mut tracker = TouchpadTracker::new();
         let t0 = Instant::now();
 
-        // Two fingers down in gameplay -> lifting one finger and moving the
+        // two fingers down in gameplay -> lifting one finger and moving the
         // remaining finger must not fire a single-finger swipe until full lift.
         let two = parse_report(
             Sony::DualSense,
@@ -902,7 +902,7 @@ mod tests {
             0
         );
 
-        // Opening the F10 settings menu clears active pulses and suppresses swipes & split-click.
+        // opening the F10 settings menu clears active pulses and suppresses swipes & split-click.
         let out_menu = tracker.update(TouchpadMode::Split, &one_moved, true, false, true, t0 + Duration::from_millis(60));
         assert!(out_menu.clear_pulse);
         assert!(!out_menu.click_as_menu);

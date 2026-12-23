@@ -1,33 +1,33 @@
-//! A write watch on three words of the title's thread-local block (the
-//! diagnostics build only). A title job frees a pointer it reads from one of
+//! a write watch on three words of the title's thread-local block (the
+//! diagnostics build only). a title job frees a pointer it reads from one of
 //! them and has found a small value there that is no pointer, although the
-//! title's own code only stores allocation results in them. The watch names
-//! the code that writes such a value. It is a diagnostic, to be deleted once
+//! title's own code only stores allocation results in them. the watch names
+//! the code that writes such a value. it is a diagnostic, to be deleted once
 //! that writer is named.
 //!
-//! The words are the pointers of three per-thread lists, at +0x188, +0x198
-//! and +0x1A8 of the block. A thread watches its own block with debug
+//! the words are the pointers of three per-thread lists, at +0x188, +0x198
+//! and +0x1A8 of the block. a thread watches its own block with debug
 //! registers DR0 to DR2 (break on write, 8 bytes, local enable), which it
 //! sets itself before title code runs on it ([`arm_this_thread`]): the
 //! title's main thread before the title's images attach, and every thread
 //! that starts once one is attached, from our TLS callback (`threads`).
-//! Threads that were running before the first attach are not watched. A
+//! threads that were running before the first attach are not watched. a
 //! write to this thread's block by another thread does not fire (the
 //! registers are per thread), nor does one the kernel makes during a system
 //! call (the registers are armed for user mode only).
 //!
-//! Arming is checked twice: the registers are read back, then each word is
+//! arming is checked twice: the registers are read back, then each word is
 //! written with the value it holds, which must fire the watch once per word.
 //!
-//! A data breakpoint traps once the writing instruction is done, as a
-//! single-step exception whose DR6 names the register that fired. The
+//! a data breakpoint traps once the writing instruction is done, as a
+//! single-step exception whose DR6 names the register that fired. the
 //! handler, first in the vectored list, counts each hit; a value that is
 //! not zero and is below 0x10000 is no pointer, and the first 16 such writes
 //! are logged at once (the process may die soon after) with the instruction
 //! pointer and the stack's return addresses.
 //!
 //! Windows sets a thread's own debug registers through `NtSetContextThread`
-//! on the current thread. Wine's ntdll has wineserver write them through
+//! on the current thread. wine's ntdll has wineserver write them through
 //! ptrace (`PTRACE_POKEUSER`), which ntdll permits for the server with
 //! `PR_SET_PTRACER`; that fails when the process is already traced, and the
 //! read-back then shows it.
@@ -46,17 +46,17 @@ use windows_sys::Win32::System::Threading::{
 
 use crate::crash::{Aligned16, locate};
 
-/// The watched words' offsets in the title's thread-local block.
+/// the watched words' offsets in the title's thread-local block.
 const WORDS: [usize; 3] = [0x188, 0x198, 0x1a8];
-/// A word below this (and not zero) holds no pointer.
+/// a word below this (and not zero) holds no pointer.
 const SMALL: u64 = 0x1_0000;
-/// Small-value writes logged in the process.
+/// small-value writes logged in the process.
 const LOGGED_SMALL: u32 = 16;
 
 /// DR7 for DR0 to DR2: local enables L0, L1, L2, and for each R/W = 01
 /// (data write) and LEN = 10 (8 bytes), at bits 16, 20 and 24.
 const DR7_OURS: u64 = 0b01_0101 | (0x999 << 16);
-/// Every DR7 bit of DR0 to DR2 (enables, conditions and lengths).
+/// every DR7 bit of DR0 to DR2 (enables, conditions and lengths).
 const DR7_MASK: u64 = 0b11_1111 | (0xfff << 16);
 /// DR6's BS bit: a single step (trap flag), which is not ours.
 const DR6_STEP: u64 = 1 << 14;
@@ -66,25 +66,25 @@ const CONTEXT_DEBUG: u32 = 0x10;
 const EXCEPTION_CONTINUE_SEARCH: i32 = 0;
 const EXCEPTION_CONTINUE_EXECUTION: i32 = -1;
 
-// A thread's state, in a dynamic TLS slot of its own: the low three bits
+// a thread's state, in a dynamic TLS slot of its own: the low three bits
 // say how far arming got, bit 3 that a small value was written, and the
-// hits on each word are counted in 20 bits from `COUNT_SHIFT`. Not in a
+// hits on each word are counted in 20 bits from `COUNT_SHIFT`. not in a
 // Rust thread-local: our TLS callback puts Rust's static block back as it
 // was after a Rust thread's notices, which would undo what arming wrote.
 const STATE: usize = 0b111;
 const NONE: usize = 0;
-/// Armed; the test writes are running.
+/// armed; the test writes are running.
 const TESTING: usize = 1;
 const ARMED: usize = 2;
-/// The registers did not read back as set.
+/// the registers did not read back as set.
 const NOT_SET: usize = 3;
-/// The registers read back as set, but the test writes did not all fire.
+/// the registers read back as set, but the test writes did not all fire.
 const NOT_FIRING: usize = 4;
 const SMALL_SEEN: usize = 1 << 3;
 const COUNT_SHIFT: [u32; 3] = [4, 24, 44];
 const COUNT_MAX: usize = 0xf_ffff;
 
-/// The dynamic TLS slot holding each thread's state; set when the handler
+/// the dynamic TLS slot holding each thread's state; set when the handler
 /// is installed.
 static SLOT: OnceLock<u32> = OnceLock::new();
 
@@ -95,24 +95,24 @@ static HITS: AtomicU64 = AtomicU64::new(0);
 static SMALL_HITS: AtomicU64 = AtomicU64::new(0);
 static LOGGED: AtomicU32 = AtomicU32::new(0);
 
-/// What the watch has done in this process.
+/// what the watch has done in this process.
 #[derive(Clone, Copy, Debug)]
 pub struct TlsWatchCounts {
-    /// Threads whose registers read back as set and whose test writes fired.
+    /// threads whose registers read back as set and whose test writes fired.
     pub threads_armed: u32,
-    /// Threads whose registers did not read back as set.
+    /// threads whose registers did not read back as set.
     pub threads_not_set: u32,
-    /// Threads whose registers read back as set but whose test writes did
+    /// threads whose registers read back as set but whose test writes did
     /// not all fire.
     pub threads_not_firing: u32,
-    /// Writes to the watched words, test writes left out.
+    /// writes to the watched words, test writes left out.
     pub hits: u64,
-    /// Of those, the writes that left a value that is not zero and is below
+    /// of those, the writes that left a value that is not zero and is below
     /// 0x10000.
     pub small_hits: u64,
 }
 
-/// The watch's counts so far.
+/// the watch's counts so far.
 pub fn tls_watch_counts() -> TlsWatchCounts {
     TlsWatchCounts {
         threads_armed: THREADS_ARMED.load(Ordering::Relaxed),
@@ -123,8 +123,8 @@ pub fn tls_watch_counts() -> TlsWatchCounts {
     }
 }
 
-/// Installs the exception handler, at the head of the vectored list; call
-/// before any thread arms. Without a free TLS slot nothing is watched.
+/// installs the exception handler, at the head of the vectored list; call
+/// before any thread arms. without a free TLS slot nothing is watched.
 pub(crate) fn install() {
     // SAFETY: allocates a TLS index of the process.
     let slot = unsafe { TlsAlloc() };
@@ -139,7 +139,7 @@ pub(crate) fn install() {
     }
 }
 
-/// This thread's state. Leaves the thread's last error as it was: the
+/// this thread's state. leaves the thread's last error as it was: the
 /// handler runs between any two of the title's instructions.
 fn state(slot: u32) -> usize {
     // SAFETY: plain reads and writes of the calling thread's own values.
@@ -152,7 +152,7 @@ fn state(slot: u32) -> usize {
 }
 
 fn set_state(slot: u32, state: usize) {
-    // SAFETY: as in `state`. The slot was set on this thread by arming
+    // SAFETY: as in `state`. the slot was set on this thread by arming
     // before the handler writes it, so no allocation happens here.
     unsafe {
         let error = GetLastError();
@@ -173,7 +173,7 @@ fn bump(state: usize, word: usize) -> usize {
     }
 }
 
-/// The title's thread-local block on this thread, if it has one.
+/// the title's thread-local block on this thread, if it has one.
 fn title_block() -> Option<usize> {
     let index = crate::tls::title_tls_index()?;
     let array: usize;
@@ -189,7 +189,7 @@ fn title_block() -> Option<usize> {
     (block != 0).then_some(block)
 }
 
-/// Reads the calling thread's debug registers; `None` if that fails.
+/// reads the calling thread's debug registers; `None` if that fails.
 fn debug_registers() -> Option<Aligned16> {
     // SAFETY: a zeroed CONTEXT is valid; `GetThreadContext` fills the
     // debug-register part of the calling thread's (16-byte aligned) context.
@@ -200,7 +200,7 @@ fn debug_registers() -> Option<Aligned16> {
     }
 }
 
-/// Watches the three words of this thread's title block, if the title has a
+/// watches the three words of this thread's title block, if the title has a
 /// block on it; reports a thread whose registers do not take.
 pub(crate) fn arm_this_thread() {
     let Some(&slot) = SLOT.get() else { return };
@@ -273,7 +273,7 @@ unsafe extern "system" fn on_exception(info: *mut EXCEPTION_POINTERS) -> i32 {
         return EXCEPTION_CONTINUE_SEARCH;
     };
     if context.ContextFlags & CONTEXT_DEBUG == 0 {
-        // The exception's context lacks the debug registers: they are read
+        // the exception's context lacks the debug registers: they are read
         // and put in it, so that continuing clears DR6 and keeps the rest.
         let Some(registers) = debug_registers() else {
             return EXCEPTION_CONTINUE_SEARCH;
@@ -311,13 +311,13 @@ unsafe extern "system" fn on_exception(info: *mut EXCEPTION_POINTERS) -> i32 {
     set_state(slot, state);
     context.Dr6 &= !ours;
     if context.Dr6 & DR6_STEP != 0 {
-        // A single step of someone else's as well: theirs to handle.
+        // a single step of someone else's as well: theirs to handle.
         return EXCEPTION_CONTINUE_SEARCH;
     }
     EXCEPTION_CONTINUE_EXECUTION
 }
 
-/// Logs a write that left a value that is no pointer in a watched word.
+/// logs a write that left a value that is no pointer in a watched word.
 fn log_small(word: usize, value: u64, context: &CONTEXT) {
     // SAFETY: a plain query of the calling thread.
     let thread = unsafe { GetCurrentThreadId() };
@@ -335,7 +335,7 @@ fn log_small(word: usize, value: u64, context: &CONTEXT) {
     );
 }
 
-/// Check a word that the crash reporter has already read successfully.
+/// check a word that the crash reporter has already read successfully.
 pub(crate) fn watched_small_value(offset: usize, value: u64) -> bool {
     WORDS.contains(&offset) && value != 0 && value < SMALL
 }
@@ -352,7 +352,7 @@ fn only_small_nonzero_values_in_readable_watched_words_trigger_the_report() {
     }
 }
 
-/// Report what the watch saw on the asserting thread, without rereading TLS.
+/// report what the watch saw on the asserting thread, without rereading TLS.
 pub(crate) fn at_assertion(small_now: bool) -> String {
     let Some(&slot) = SLOT.get() else {
         return "  TLS write watch: not installed".into();

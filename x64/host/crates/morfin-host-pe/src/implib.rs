@@ -1,7 +1,7 @@
 //! COFF import libraries (`.lib`).
 //!
-//! An umbrella import library tells us which DLL provides each API that a
-//! console title may link against. That is the map the runtime needs to
+//! an umbrella import library tells us which DLL provides each API that a
+//! console title may link against. that is the map the runtime needs to
 //! decide which of our implementations answers which import.
 
 use object::read::archive::ArchiveFile;
@@ -9,7 +9,7 @@ use object::read::coff::{ImportFile, ImportName, ImportType};
 
 use crate::{ImportSymbol, PeError};
 
-/// One `dll!export` pair described by an import library.
+/// one `dll!export` pair described by an import library.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct LibImport {
     pub dll: String,
@@ -24,12 +24,12 @@ pub enum LibImportKind {
     Const,
 }
 
-/// Result of reading an import library.
+/// result of reading an import library.
 #[derive(Debug, Default)]
 pub struct ImportLibrary {
     pub imports: Vec<LibImport>,
-    /// Members that are not short-format import objects (regular objects,
-    /// long-format import descriptors). Reported so nothing is silently lost.
+    /// members that are not short-format import objects (regular objects,
+    /// long-format import descriptors). reported so nothing is silently lost.
     pub other_members: usize,
 }
 

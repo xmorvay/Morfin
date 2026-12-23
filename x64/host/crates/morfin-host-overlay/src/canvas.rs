@@ -1,27 +1,27 @@
-//! Shapes and text drawn into a premultiplied picture.
+//! shapes and text drawn into a premultiplied picture.
 
 use crate::geometry::{Point, Rect, Size};
 use crate::text::TextStyle;
 use crate::theme::Rgb;
 use std::ops::Range;
 
-/// How far the launcher's slabs lean: `skewX(-12deg)`.
+/// how far the launcher's slabs lean: `skewX(-12deg)`.
 pub const SLANT: f32 = 0.212_556_56;
 
-/// A panel drawn: `width` x `height` pixels, rows top to bottom.
+/// a panel drawn: `width` x `height` pixels, rows top to bottom.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Picture {
     pub width: u32,
     pub height: u32,
-    /// Premultiplied display RGB and its matching eight-bit alpha plane.
+    /// premultiplied display RGB and its matching eight-bit alpha plane.
     pub pixels: Vec<[u8; 3]>,
     pub alpha: Vec<u8>,
-    /// Radius in pixels, also used by previews with a binary clip.
+    /// radius in pixels, also used by previews with a binary clip.
     pub corner: u32,
 }
 
 impl Picture {
-    /// The columns of row `y` that belong to the panel.
+    /// the columns of row `y` that belong to the panel.
     pub fn span(&self, y: u32) -> Range<u32> {
         if y >= self.height {
             return 0..0;
@@ -37,7 +37,7 @@ impl Picture {
     }
 }
 
-/// Draws in design units onto pixels `scale` times as fine. Edges are
+/// draws in design units onto pixels `scale` times as fine. edges are
 /// smoothed by how much of a pixel they cover.
 pub struct Canvas {
     scale: f32,
@@ -54,9 +54,9 @@ fn premultiply(colour: Rgb, alpha: u8) -> [u8; 3] {
     colour.0.map(|v| ((u16::from(v) * u16::from(alpha) + 127) / 255) as u8)
 }
 
-// Coverage interpolates between two premultiplied pixels. A surface
+// coverage interpolates between two premultiplied pixels. a surface
 // replaces the background at the same opacity, so cards never stack up
-// to an opaque fill. Ink and controls use a target alpha of 255.
+// to an opaque fill. ink and controls use a target alpha of 255.
 fn paint(pixel: &mut [u8; 3], alpha: &mut u8, colour: Rgb, target: u8, cover: f32) {
     if cover >= 1.0 {
         *pixel = colour.0;
@@ -98,7 +98,7 @@ impl Canvas {
         let valid = scale.is_finite() && scale > 0.0 && size.width > 0.0 && size.height > 0.0;
         let width = (size.width * scale).round().max(1.0) as u32;
         let height = (size.height * scale).round().max(1.0) as u32;
-        // Bound allocations even if a caller passes an invalid output size.
+        // bound allocations even if a caller passes an invalid output size.
         let valid = valid && width <= 16384 && height <= 16384 && width * height <= 8192 * 4320;
         let (width, height) = if valid { (width, height) } else { (1, 1) };
         Self {
@@ -117,13 +117,13 @@ impl Canvas {
         self.scale
     }
 
-    /// The nearest pixel boundary, in design units.
+    /// the nearest pixel boundary, in design units.
     pub fn snap(&self, v: f32) -> f32 {
         let snapped = (v * self.scale).round() / self.scale;
         if snapped.is_finite() { snapped } else { v }
     }
 
-    /// Lays `colour` over a pixel by `cover` (0 to 1), inside the clip.
+    /// lays `colour` over a pixel by `cover` (0 to 1), inside the clip.
     pub(crate) fn blend(&mut self, x: i32, y: i32, colour: Rgb, cover: f32) {
         if self.columns.contains(&x) && self.rows.contains(&y) && cover.is_finite() {
             let i = y as usize * self.width as usize + x as usize;
@@ -131,9 +131,9 @@ impl Canvas {
         }
     }
 
-    /// Keep one design unit (at least one pixel) of the local surface
-    /// behind glyph edges. A fractional outer ring follows panel zoom.
-    /// Raising alpha without changing straight RGB protects both dark ink
+    /// keep one design unit (at least one pixel) of the local surface
+    /// behind glyph edges. a fractional outer ring follows panel zoom.
+    /// raising alpha without changing straight RGB protects both dark ink
     /// on Paper and light ink on dark panels over a contrasting scene.
     pub(crate) fn back_glyph(&mut self, x: i32, y: i32, coverage: u8) {
         let radius = self.scale.clamp(1.0, 4.0);
@@ -166,7 +166,7 @@ impl Canvas {
         self.opacity < 255
     }
 
-    /// Draws with everything outside `clip` left as it is.
+    /// draws with everything outside `clip` left as it is.
     pub fn clipped(&mut self, clip: Rect, draw: impl FnOnce(&mut Self)) {
         let before = (self.columns.clone(), self.rows.clone());
         let intersect = |range: &Range<i32>, a: f32, b: f32| {
@@ -186,7 +186,7 @@ impl Canvas {
         self.rounded(rect, 0.0, colour);
     }
 
-    /// A card, graph background or selected row, at the panel's opacity.
+    /// a card, graph background or selected row, at the panel's opacity.
     pub fn surface(&mut self, rect: Rect, radius: f32, colour: Rgb) {
         let colour = Rgb(premultiply(colour, self.opacity));
         self.draw_rect(rect, radius, 0.0, 0.0, colour, colour, self.opacity);
@@ -196,14 +196,14 @@ impl Canvas {
         self.draw_rect(rect, radius, 0.0, 0.0, colour, colour, 255);
     }
 
-    /// A line `width` thick just inside the rectangle's edge.
+    /// a line `width` thick just inside the rectangle's edge.
     pub fn outline(&mut self, rect: Rect, radius: f32, width: f32, colour: Rgb) {
         if width.is_finite() && width > 0.0 {
             self.draw_rect(rect, radius, (width * self.scale).max(1.0), 0.0, colour, colour, 255);
         }
     }
 
-    /// The launcher's leaning slab: `rect` skewed by [`SLANT`] about its
+    /// the launcher's leaning slab: `rect` skewed by [`SLANT`] about its
     /// middle, its corners rounded, shaded from `top` to `bottom`.
     pub fn slab(&mut self, rect: Rect, radius: f32, top: Rgb, bottom: Rgb) {
         self.draw_rect(rect, radius, 0.0, SLANT, top, bottom, 255);
@@ -216,7 +216,7 @@ impl Canvas {
         if ![l, r, t, b, radius].iter().all(|v| v.is_finite()) || l >= r || t >= b {
             return;
         }
-        // The outer border follows the same integer dimensions and radius
+        // the outer border follows the same integer dimensions and radius
         // as the final alpha mask, including at fractional scales.
         let panel = stroke > 0.0 && l == 0.0 && t == 0.0
             && r.round() == self.width as f32 && b.round() == self.height as f32;
@@ -246,14 +246,14 @@ impl Canvas {
             let outer = overlap(t, b, py);
             let inner = if hollow { overlap(t + stroke, b - stroke, py) } else { 0.0 };
             let dy = (t + radius - py - 0.5).max(py + 0.5 - (b - radius));
-            // Only the ends of a row need individual distances. Subtract
+            // only the ends of a row need individual distances. subtract
             // the inset shape before blending to keep outlines single-pass.
             let inset = if hollow { stroke } else { 0.0 };
             let solid = radius - inset - 0.5;
             let side = if dy <= 0.0 || radius <= inset {
                 inset
             } else if dy < solid {
-                // The chord at full coverage, including for large discs.
+                // the chord at full coverage, including for large discs.
                 radius - (solid * solid - dy * dy).sqrt()
             } else {
                 radius
@@ -294,7 +294,7 @@ impl Canvas {
         }
     }
 
-    /// A filled shape, even-odd, its edges smoothed.
+    /// a filled shape, even-odd, its edges smoothed.
     pub fn polygon(&mut self, points: &[Point], colour: Rgb) {
         if points.len() < 3 {
             return;
@@ -303,7 +303,7 @@ impl Canvas {
         let bottom = points.iter().map(|p| p.y).fold(f32::NEG_INFINITY, f32::max) * self.scale;
         let mut crossings = Vec::new();
         self.path(points, 0.0, colour, |path, y, row| {
-            // Integrate each horizontal interval exactly. Only the vertical
+            // integrate each horizontal interval exactly. only the vertical
             // axis needs sampling, even for self-intersecting paths.
             const SLICES: usize = 8;
             let step = overlap(top, bottom, y) / SLICES as f32;
@@ -319,7 +319,7 @@ impl Canvas {
                     a = b;
                 }
                 crossings.sort_unstable_by(f32::total_cmp);
-                // Store changes in coverage so long spans cost two updates.
+                // store changes in coverage so long spans cost two updates.
                 for (i, &edge) in crossings.iter().enumerate() {
                     let x = edge.clamp(0.0, row.len() as f32);
                     let k = x as usize;
@@ -340,7 +340,7 @@ impl Canvas {
         });
     }
 
-    /// A line through `points`, `width` thick, with round joins.
+    /// a line through `points`, `width` thick, with round joins.
     pub fn line(&mut self, points: &[Point], width: f32, colour: Rgb) {
         if points.len() < 2 || !width.is_finite() || width <= 0.0 {
             return;
@@ -361,14 +361,14 @@ impl Canvas {
                     let (u, v) = (x as f32 + 0.5 - a.x, py - a.y);
                     let t = if length_sq > 0.0 { ((u * dx + v * dy) / length_sq).clamp(0.0, 1.0) } else { 0.0 };
                     let (rx, ry) = (u - t * dx, v - t * dy);
-                    // Distance to the nearest segment gives round caps and joins.
+                    // distance to the nearest segment gives round caps and joins.
                     row[x] = row[x].max(reach - (rx * rx + ry * ry).sqrt());
                 }
             }
         });
     }
 
-    // Accumulate a whole path before blending. A single row of coverage
+    // accumulate a whole path before blending. a single row of coverage
     // keeps the working set small even on a large panel.
     fn path(&mut self, points: &[Point], pad: f32, colour: Rgb, mut raster: impl FnMut(&[Point], f32, &mut [f32])) {
         let mut left = self.columns.end;
@@ -407,7 +407,7 @@ impl Canvas {
         }
     }
 
-    /// Draws `text` with its baseline's left end at `at`; its width.
+    /// draws `text` with its baseline's left end at `at`; its width.
     pub fn text(&mut self, at: Point, text: &str, style: TextStyle, colour: Rgb) -> f32 {
         crate::text::draw(self, at, text, style, colour)
     }

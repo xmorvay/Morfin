@@ -1,21 +1,21 @@
 //! XGameSave: the user's game saves, kept on the host under the title's
 //! data directory, next to persistent local storage (`runtime::Title::
-//! saves`), never in the cache. A provider is a folder per user and
+//! saves`), never in the cache. a provider is a folder per user and
 //! service configuration, a container a folder in it.
 //!
-//! An update is all or nothing, as documented: each one writes a complete
+//! an update is all or nothing, as documented: each one writes a complete
 //! new version of the container (`v<N>.new/`, unchanged blobs hard-linked
 //! from the previous version), flushed to disk, and one directory rename
 //! commits it (`v<N>`); the highest committed version is the container.
-//! A crash leaves the old version or the new one, never a mix; leftovers
-//! are removed on sight. Deleting a container renames it away first.
+//! a crash leaves the old version or the new one, never a mix; leftovers
+//! are removed on sight. deleting a container renames it away first.
 //!
-//! Names are exact: a version's `manifest` holds the container's name, its
+//! names are exact: a version's `manifest` holds the container's name, its
 //! display name and the blob names (blob `i` is the file `i`), so case,
 //! characters the host forbids, reserved device names and length never
-//! reach a file name. A container's folder is its name made safe (and
+//! reach a file name. a container's folder is its name made safe (and
 //! shortened) plus a hash of the exact name, so names differing only in
-//! case get different folders. Offline there is no cloud copy, so nothing
+//! case get different folders. offline there is no cloud copy, so nothing
 //! ever needs a sync.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
@@ -45,7 +45,7 @@ pub const PROVIDER: Guid = Guid::new(
     0x4cc2,
     [0xb1, 0x97, 0x30, 0x51, 0x1b, 0x99, 0x6f, 0xe2],
 );
-/// As the title (2026) asks for it; every slot it calls takes
+/// as the title (2026) asks for it; every slot it calls takes
 /// the public API's arguments in the same order as under the provider's
 /// own id (older titles).
 pub const IID_2026: Guid = Guid::new(
@@ -59,7 +59,7 @@ pub static OBJECT: Object = Object::new("game save", &VTABLE);
 pub const INTERFACES: &[Interface] =
     &[(PROVIDER, PROVIDER, &OBJECT), (PROVIDER, IID_2026, &OBJECT)];
 
-// The public API's error codes.
+// the public API's error codes.
 pub const INVALID_CONTAINER_NAME: HRESULT = 0x8083_0001_u32 as i32;
 pub const NO_ACCESS: HRESULT = 0x8083_0002_u32 as i32;
 pub const OUT_OF_LOCAL_STORAGE: HRESULT = 0x8083_0003_u32 as i32;
@@ -68,7 +68,7 @@ pub const QUOTA_EXCEEDED: HRESULT = 0x8083_0006_u32 as i32;
 pub const BUFFER_TOO_SMALL: HRESULT = 0x8083_0007_u32 as i32;
 pub const BLOB_NOT_FOUND: HRESULT = 0x8083_0008_u32 as i32;
 
-/// What one update may write in all, as documented.
+/// what one update may write in all, as documented.
 const MAX_UPDATE: usize = 16 << 20;
 static SAVES: LazyLock<Arc<order::Order>> = LazyLock::new(Arc::default);
 
@@ -82,8 +82,8 @@ pub(super) fn flush_on_console_event() {
     }
 }
 
-/// Allow accepted commits a shared grace period across orderly exit paths.
-/// A stalled writer can leave a .new directory. The previous committed
+/// allow accepted commits a shared grace period across orderly exit paths.
+/// a stalled writer can leave a .new directory. the previous committed
 /// version stays readable until the atomic rename publishes its replacement.
 pub(crate) fn shutdown() {
     const GRACE: std::time::Duration = std::time::Duration::from_secs(3);
@@ -96,8 +96,8 @@ pub(crate) fn shutdown() {
     }
 }
 
-// Discovery and quota checks can revisit the same bad slot on every poll.
-// Warn once per failure site. Only log fixed labels, ErrorKind and public codes.
+// discovery and quota checks can revisit the same bad slot on every poll.
+// warn once per failure site. only log fixed labels, ErrorKind and public codes.
 macro_rules! save_warning {
     ($operation:literal, $category:expr $(, $hr:expr)?) => {{
         use std::sync::atomic::{AtomicBool, Ordering};
@@ -130,14 +130,14 @@ fn valid_container(name: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'))
 }
 
-/// A committed version of a container.
+/// a committed version of a container.
 struct Version {
     dir: PathBuf,
-    /// Includes occupied newer numbers whose version could not be read.
+    /// includes occupied newer numbers whose version could not be read.
     highest: u64,
     name: String,
     display: String,
-    /// Blob names; blob `i` is the file `i`.
+    /// blob names; blob `i` is the file `i`.
     blobs: Vec<String>,
     blob_sizes: Vec<u64>,
 }
@@ -165,7 +165,7 @@ impl Version {
     }
 }
 
-// Only the current container's blob list needs to be resident during a scan.
+// only the current container's blob list needs to be resident during a scan.
 struct Summary {
     dir: PathBuf,
     name: String,
@@ -175,7 +175,7 @@ struct Summary {
 }
 
 /// VIctory's recovery rule: establish a readable version before pruning
-/// any older one. A broken newer directory keeps its number, not its priority.
+/// any older one. a broken newer directory keeps its number, not its priority.
 fn current(dir: &Path) -> std::io::Result<Option<Version>> {
     let mut committed = Vec::new();
     let mut highest = 0;
@@ -206,7 +206,7 @@ fn current(dir: &Path) -> std::io::Result<Option<Version>> {
     }
 }
 
-/// The version of container `name` in `dir`; none for a missing container
+/// the version of container `name` in `dir`; none for a missing container
 /// or another name that hashes alike.
 fn current_named(dir: &Path, name: &str) -> std::io::Result<Option<Version>> {
     match current(dir) {
@@ -216,13 +216,13 @@ fn current_named(dir: &Path, name: &str) -> std::io::Result<Option<Version>> {
     }
 }
 
-/// A blob of a new version: new data, or the previous version's file.
+/// a blob of a new version: new data, or the previous version's file.
 enum Source<'a> {
     Data(&'a [u8]),
     Kept(PathBuf),
 }
 
-/// Writes version `number` of the container in `dir` and commits it.
+/// writes version `number` of the container in `dir` and commits it.
 fn commit(
     dir: &Path,
     number: u64,
@@ -244,7 +244,7 @@ fn commit(
         let path = staged.join(i.to_string());
         match source {
             Source::Data(data) => write(path, data)?,
-            // Files are never changed in place, so sharing one is safe.
+            // files are never changed in place, so sharing one is safe.
             Source::Kept(from) => std::fs::hard_link(from, &path)
                 .or_else(|_| copy_flushed(from, &path))?,
         }
@@ -256,7 +256,7 @@ fn commit(
     Ok(())
 }
 
-// As with a new blob, flush an independent copy before committing it: the
+// as with a new blob, flush an independent copy before committing it: the
 // previous version may be removed immediately on a volume without hard links.
 fn copy_flushed(from: &Path, to: &Path) -> std::io::Result<()> {
     let mut source = std::fs::File::open(from)?;
@@ -271,9 +271,9 @@ fn versioned_folder(file: &str) -> bool {
     })
 }
 
-/// The containers under a provider's root, by exact name; containers in
+/// the containers under a provider's root, by exact name; containers in
 /// the old one-file-per-blob layout are converted first.
-/// Keep the validated totals for this locked operation. Reopening every
+/// keep the validated totals for this locked operation. reopening every
 /// manifest and blob for quota calculations can hold up a waiting frame.
 fn summaries(root: &Path) -> Vec<Summary> {
     let mut out = Vec::new();
@@ -320,14 +320,14 @@ fn summaries(root: &Path) -> Vec<Summary> {
             }
         }
     }
-    // A directory created during migration can also appear in read_dir.
+    // a directory created during migration can also appear in read_dir.
     out.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.dir.parent().cmp(&b.dir.parent())));
     out.dedup_by(|a, b| a.name == b.name && a.dir.parent() == b.dir.parent());
     out
 }
 
-/// Convert an old save only if every blob and its optional display name are
-/// readable. An existing committed save is not proof that these are its files.
+/// convert an old save only if every blob and its optional display name are
+/// readable. an existing committed save is not proof that these are its files.
 fn migrate(root: &Path, name: &str, old: &Path) -> std::io::Result<Option<PathBuf>> {
     use std::fs;
     use std::io::{Error, ErrorKind};
@@ -338,7 +338,7 @@ fn migrate(root: &Path, name: &str, old: &Path) -> std::io::Result<Option<PathBu
     }
     let legacy = layout::legacy_contents(old)?;
     if legacy.blobs.is_empty() {
-        return Ok(None); // Leftover files like save.bak must not recreate a deleted slot.
+        return Ok(None); // leftover files like save.bak must not recreate a deleted slot.
     }
     let display = legacy.display;
     let display_path = old.join(".display");
@@ -353,7 +353,7 @@ fn migrate(root: &Path, name: &str, old: &Path) -> std::io::Result<Option<PathBu
     let sources: Vec<_> = blobs.iter().map(|(n, _, data)| (n.as_str(), Source::Data(data))).collect();
     commit(&dir, 1, name, display.as_deref().unwrap_or(""), &sources)?;
 
-    // Never recursively remove a legacy folder. Leave unrelated files and any
+    // never recursively remove a legacy folder. leave unrelated files and any
     // input that changed while writing the new version in the original place.
     for (_, path, data) in blobs {
         if fs::read(&path).is_ok_and(|bytes| bytes == data) {
@@ -380,18 +380,18 @@ struct Container {
     name: String,
     dir: PathBuf,
 }
-// An opaque update handle owns an Arc. Submit retains an immutable snapshot
+// an opaque update handle owns an Arc. submit retains an immutable snapshot
 // in O(1); only changing a still-in-flight update needs a private copy.
 #[derive(Clone)]
 struct Update {
     name: String,
     dir: PathBuf,
     display: Option<String>,
-    /// Blob writes (`Some`) and deletions (`None`), in order.
+    /// blob writes (`Some`) and deletions (`None`), in order.
     changes: Vec<(String, Option<Vec<u8>>)>,
 }
 
-/// A handle we gave out.
+/// a handle we gave out.
 fn get<'a, T>(handle: *const T) -> Option<&'a T> {
     // SAFETY: handles are boxes we created and the title has not closed.
     unsafe { handle.as_ref() }
@@ -407,8 +407,8 @@ fn take<T>(handle: *mut T) {
 }
 
 impl Provider {
-    /// The provider for the only user and `config` (the service
-    /// configuration id), under `saves`. An empty id names no
+    /// the provider for the only user and `config` (the service
+    /// configuration id), under `saves`. an empty id names no
     /// configuration, like none: as a folder name it would be the user's
     /// folder itself, where the other configurations' folders are.
     fn open(saves: &Path, config: Option<&str>) -> Result<Provider, HRESULT> {
@@ -446,14 +446,14 @@ fn disk_free(root: &Path) -> u64 {
     free
 }
 
-/// Quota left under a provider's root, or less if the host disk is fuller.
+/// quota left under a provider's root, or less if the host disk is fuller.
 fn remaining(root: &Path) -> u64 {
     QUOTA
         .saturating_sub(used_bytes(root))
         .min(disk_free(root))
 }
 
-/// Why an update writing `written` bytes, `replaced` of them over blobs it
+/// why an update writing `written` bytes, `replaced` of them over blobs it
 /// replaces, does not fit: past the per-user quota (`used` bytes kept), or
 /// past the host disk's `free` bytes, which is not the user's quota (the
 /// new version is written before the old one goes, so nothing it replaces
@@ -488,7 +488,7 @@ impl Update {
         self.apply(saves_lock())
     }
 
-    /// Apply as one new version. Returning releases the turn before
+    /// apply as one new version. returning releases the turn before
     /// publishing status, which can run title code immediately.
     fn apply(&self, _turn: order::Turn<'_>) -> HRESULT {
         let mut current = match current(&self.dir) {
@@ -496,7 +496,7 @@ impl Update {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
             Err(e) => return io_error!("load_update_base", e),
         };
-        // A temporary failure at provider open must not let a partial update
+        // a temporary failure at provider open must not let a partial update
         // establish a new, empty base that shadows the unresolved legacy save.
         if current.is_none() && let Some(root) = self.dir.parent() {
             let legacy = match legacy_dir(root, &self.name) {
@@ -515,10 +515,10 @@ impl Update {
             }
         }
         if current.as_ref().is_some_and(|v| v.name != self.name) {
-            // Another container's name hashes alike: never mix the two.
+            // another container's name hashes alike: never mix the two.
             return NO_ACCESS;
         }
-        // The blobs after the update: name → new data or the kept file.
+        // the blobs after the update: name → new data or the kept file.
         let mut blobs: Vec<(&str, Source<'_>)> = current
             .iter()
             .flat_map(|v| {
@@ -556,7 +556,7 @@ impl Update {
         if let Err(e) = commit(&self.dir, number, &self.name, display.unwrap_or(""), &blobs) {
             return io_error!("commit_update", e);
         }
-        // The old version is garbage now; a crash here leaves it for later.
+        // the old version is garbage now; a crash here leaves it for later.
         if let Some(old) = &current {
             let _ = std::fs::remove_dir_all(&old.dir);
         }
@@ -647,7 +647,7 @@ mod legacy_tests {
         }
     }
 
-    // Capture the actual fields on this test thread without installing a global logger.
+    // capture the actual fields on this test thread without installing a global logger.
     #[derive(Clone, Default)]
     struct Warnings(std::sync::Arc<Mutex<Vec<String>>>);
 
@@ -852,7 +852,7 @@ mod legacy_tests {
         assert_eq!(fs::read(retained.join("checkpoint")).unwrap(), b"leftover");
         assert_eq!(fs::read(retained.join("save.bak")).unwrap(), b"personal backup");
 
-        // A subsequent update also probes the old name without enumeration.
+        // a subsequent update also probes the old name without enumeration.
         let update = Update { dir: dir.clone(), name: "slot".into(), display: None,
             changes: vec![("save".into(), Some(b"new".to_vec()))] };
         assert_eq!(update.submit(), S_OK);
@@ -893,7 +893,7 @@ mod legacy_tests {
         let old = root.join("Slot");
         fs::create_dir(&old).unwrap();
         fs::write(old.join("save"), b"other case").unwrap();
-        // Keep provider-wide quota accounting from migrating this slot.
+        // keep provider-wide quota accounting from migrating this slot.
         fs::write(old.join(".display"), b"\xff\xfe").unwrap();
         let long = format!("{}x", "a.".repeat(127));
         assert!(valid_container(&long) && file_name(&long).len() > 255);
@@ -936,7 +936,7 @@ mod legacy_tests {
         fs::create_dir(&old).unwrap();
         fs::write(old.join("save"), b"old").unwrap();
         commit(&dir, 1, "slot", "", &[("save", Source::Data(b"active"))]).unwrap();
-        // Open a directory without FILE_SHARE_DELETE to exercise a real rename failure.
+        // open a directory without FILE_SHARE_DELETE to exercise a real rename failure.
         let lock = fs::OpenOptions::new().read(true).share_mode(3)
             .custom_flags(0x0200_0000).open(&old).unwrap();
         assert_eq!(delete(root, "slot"), NO_ACCESS);
@@ -984,9 +984,9 @@ mod legacy_tests {
     }
 }
 
-/// Do not construct root.join(file_name(name)): a valid new name may exceed
+/// do not construct root.join(file_name(name)): a valid new name may exceed
 /// the old filesystem component limit, and a case-insensitive lookup could
-/// consume a different slot. Only a missing provider or no exact match is absent.
+/// consume a different slot. only a missing provider or no exact match is absent.
 fn legacy_dir(root: &Path, name: &str) -> std::io::Result<Option<PathBuf>> {
     use std::io::{Error, ErrorKind};
     let entries = match std::fs::read_dir(root) {
@@ -1009,10 +1009,10 @@ fn legacy_dir(root: &Path, name: &str) -> std::io::Result<Option<PathBuf>> {
     Ok(matched)
 }
 
-/// A conflicting old slot or a blob left after incomplete cleanup must not
-/// become the live save again when the versioned slot is deleted. Keep the
+/// a conflicting old slot or a blob left after incomplete cleanup must not
+/// become the live save again when the versioned slot is deleted. keep the
 /// whole old folder recoverable under a name ignored by both save scanners.
-/// This happens first: a failed rename cannot lose the committed version.
+/// this happens first: a failed rename cannot lose the committed version.
 fn quarantine_legacy(root: &Path, name: &str, dir: &Path) -> std::io::Result<()> {
     use std::fs;
     use std::io::ErrorKind;
@@ -1028,7 +1028,7 @@ fn quarantine_legacy(root: &Path, name: &str, dir: &Path) -> std::io::Result<()>
         }
     }
     if !has_blob {
-        return Ok(()); // Leave a folder with only unrelated files in place.
+        return Ok(()); // leave a folder with only unrelated files in place.
     }
     let mut backup = dir.with_extension("legacy");
     let mut suffix = 0_u64;
@@ -1046,7 +1046,7 @@ fn quarantine_legacy(root: &Path, name: &str, dir: &Path) -> std::io::Result<()>
     Ok(())
 }
 
-/// Deletes a container: renamed away (one step), then removed.
+/// deletes a container: renamed away (one step), then removed.
 fn delete(root: &Path, name: &str) -> HRESULT {
     let _saves = saves_lock();
     let dir = container_dir(root, name);
@@ -1054,7 +1054,7 @@ fn delete(root: &Path, name: &str) -> HRESULT {
         Ok(version) => version.is_some(),
         Err(e) => return io_error!("load_delete_base", e),
     };
-    // A legacy-only slot may have failed to migrate at provider open.
+    // a legacy-only slot may have failed to migrate at provider open.
     if let Err(e) = quarantine_legacy(root, name, &dir) {
         return io_error!("quarantine_legacy", e);
     }
@@ -1070,8 +1070,8 @@ fn delete(root: &Path, name: &str) -> HRESULT {
     S_OK
 }
 
-/// The public blob records have a 32-bit size even on a 64-bit host.
-/// Size and bounded read checks adapted from borxR's PR #1324.
+/// the public blob records have a 32-bit size even on a 64-bit host.
+/// size and bounded read checks adapted from borxR's PR #1324.
 fn blob_size(bytes: u64) -> Result<u32, HRESULT> {
     u32::try_from(bytes).map_err(|_| {
         save_warning!("blob_size", "size_out_of_range", NO_ACCESS);
@@ -1084,8 +1084,8 @@ fn read_payload(path: &Path, expected: u64) -> Result<Vec<u8>, HRESULT> {
 
     let size = blob_size(expected)?;
     let file = std::fs::File::open(path).map_err(|e| io_error!("read_blob", e))?;
-    // Discovery and the read share the save lock, but an external writer
-    // can still change the file. Probe one extra byte to catch growth.
+    // discovery and the read share the save lock, but an external writer
+    // can still change the file. probe one extra byte to catch growth.
     let mut data = Vec::new();
     data.try_reserve_exact(size as usize + 1)
         .map_err(|_| NO_ACCESS)?;
@@ -1099,7 +1099,7 @@ fn read_payload(path: &Path, expected: u64) -> Result<Vec<u8>, HRESULT> {
     Ok(data)
 }
 
-/// Reads the named blobs (all of them for `None`) of a container.
+/// reads the named blobs (all of them for `None`) of a container.
 fn read(c: &Container, names: Option<Vec<String>>) -> Result<Vec<(String, Vec<u8>)>, HRESULT> {
     let _saves = saves_lock();
     let version = current_named(&c.dir, &c.name)
@@ -1117,7 +1117,7 @@ fn read_version(
         Ok((name, data))
     };
     match names {
-        // Like enumeration, read every manifest entry by index even if names repeat.
+        // like enumeration, read every manifest entry by index even if names repeat.
         None => version
             .blobs
             .iter()
@@ -1138,10 +1138,10 @@ fn read_version(
     }
 }
 
-/// One blob as the public API lays it out: name, size, data.
+/// one blob as the public API lays it out: name, size, data.
 const BLOB: usize = 24;
 
-/// Blobs laid out as the title reads them: the blob array, then each name
+/// blobs laid out as the title reads them: the blob array, then each name
 /// (NUL-terminated) and its data, with pointers `base` plus offset.
 fn layout(blobs: &[(String, Vec<u8>)], base: usize) -> Result<Vec<u8>, HRESULT> {
     let headers = blobs.len().checked_mul(BLOB).ok_or(NO_ACCESS)?;
@@ -1169,7 +1169,7 @@ fn layout(blobs: &[(String, Vec<u8>)], base: usize) -> Result<Vec<u8>, HRESULT> 
     Ok(out)
 }
 
-/// The names a title passes (`count` strings, or all blobs if null).
+/// the names a title passes (`count` strings, or all blobs if null).
 fn names(names: *const *const c_char, count: u32) -> Option<Vec<String>> {
     if names.is_null() {
         return None;
@@ -1199,7 +1199,7 @@ pub struct BlobInfo {
     pub size: u32,
 }
 
-/// Calls `callback` with the information of each container that passes
+/// calls `callback` with the information of each container that passes
 /// `keep` until it returns false; never under our lock (it may call us).
 fn report(root: &Path, keep: impl Fn(&str) -> bool, context: *mut c_void, callback: ContainerCallback) {
     let infos: Vec<(CString, CString, u32, u64, i64)> = {
@@ -1301,7 +1301,7 @@ extern "system" fn delete_result(_: This, block: *mut AsyncBlock) -> HRESULT {
     xasync::XAsyncGetResult(block, (&raw const DELETE).cast(), 0, none, none.cast())
 }
 
-/// Reports the container if it exists; a missing one is no error, the
+/// reports the container if it exists; a missing one is no error, the
 /// callback just does not run.
 extern "system" fn container_info(
     _: This,
@@ -1333,7 +1333,7 @@ extern "system" fn enumerate_containers(
     S_OK
 }
 
-/// The container exists once an update to it is submitted.
+/// the container exists once an update to it is submitted.
 extern "system" fn create_container(
     _: This,
     provider: *const Provider,
@@ -1383,7 +1383,7 @@ fn report_blobs(
     context: *mut c_void,
     callback: BlobCallback,
 ) -> HRESULT {
-    // Check the whole selection before invoking any callback. An oversized
+    // check the whole selection before invoking any callback. an oversized
     // match must not look like a successful, incomplete list.
     let matches = version
         .blobs
@@ -1438,7 +1438,7 @@ extern "system" fn read_blobs(
     put(count, blobs.len() as u32)
 }
 
-/// Read at once; the result holds the layout with pointers relative to the
+/// read at once; the result holds the layout with pointers relative to the
 /// title's buffer, fixed up when the title takes it.
 extern "system" fn read_async(
     _: This,
@@ -1462,7 +1462,7 @@ extern "system" fn read_result(
 ) -> HRESULT {
     let mut used = 0;
     let hr = xasync::XAsyncGetResult(block, (&raw const READ).cast(), size, out.cast(), &mut used);
-    // The documented error for a small buffer; the result stays for a
+    // the documented error for a small buffer; the result stays for a
     // retry with a larger one.
     if hr == xasync::E_NOT_SUFFICIENT_BUFFER {
         return BUFFER_TOO_SMALL;
@@ -1470,7 +1470,7 @@ extern "system" fn read_result(
     if hr < 0 {
         return hr;
     }
-    // The first name follows the blob array, so its offset gives the count.
+    // the first name follows the blob array, so its offset gives the count.
     let blobs = if used == 0 {
         0
     } else {
@@ -1560,7 +1560,7 @@ extern "system" fn submit_async(
     let Some(snapshot) = get(update).cloned() else {
         return xasync::finished(block, identity, E_INVALIDARG);
     };
-    // Cancellation ends the wait, not the accepted commit. A callback
+    // cancellation ends the wait, not the accepted commit. a callback
     // entering the FIFO must already be behind this snapshot.
     SAVES.schedule(
         || xasync::pending_status(block, identity),
@@ -1605,8 +1605,8 @@ static VTABLE: Methods<30> = Methods([
     submit_result as *const (),        // 0xe8
 ]);
 
-/// A newer version whose manifest lost its tail (#5210) does not displace
-/// the last complete save. Cut at a string boundary, the manifest still
+/// a newer version whose manifest lost its tail (#5210) does not displace
+/// the last complete save. cut at a string boundary, the manifest still
 /// parses, with fewer blob names (or none) whose files the version holds,
 /// and before the count it was read as the whole save, pruning the older one.
 #[cfg(test)]
@@ -1657,8 +1657,8 @@ fn a_newer_version_with_a_torn_manifest_does_not_displace_the_last_complete_save
     );
 }
 
-/// The count sits beside the manifest, which keeps its bytes, so a build
-/// without the count still reads the saves this one writes. A version from
+/// the count sits beside the manifest, which keeps its bytes, so a build
+/// without the count still reads the saves this one writes. a version from
 /// before the count (no `blobs` file) and an empty save still load; a count
 /// that does not match, or was itself cut short, is skipped.
 #[cfg(test)]
@@ -1685,7 +1685,7 @@ fn the_blob_count_keeps_old_and_empty_saves_readable() {
             .collect::<Vec<_>>()
     };
 
-    // Written before the count.
+    // written before the count.
     let dir = container_dir(&root, "old");
     commit(&dir, 1, "old", "", &[("a", Source::Data(b"kept"))]).unwrap();
     assert_eq!(
@@ -1695,14 +1695,14 @@ fn the_blob_count_keeps_old_and_empty_saves_readable() {
     std::fs::remove_file(dir.join("v1").join(BLOB_COUNT)).unwrap();
     assert_eq!(names(&dir, "old"), [("a".to_owned(), "kept".to_owned())]);
 
-    // An empty save is a whole one.
+    // an empty save is a whole one.
     let dir = container_dir(&root, "empty");
     commit(&dir, 1, "empty", "", &[("a", Source::Data(b"first"))]).unwrap();
     commit(&dir, 2, "empty", "", &[]).unwrap();
     assert!(names(&dir, "empty").is_empty());
     assert!(!dir.join("v1").exists());
 
-    // A count that does not match the manifest, or is cut short.
+    // a count that does not match the manifest, or is cut short.
     for count in [&2_u32.to_le_bytes()[..], &[1, 0][..], &[][..]] {
         let dir = container_dir(&root.join(count.len().to_string()), "bad");
         commit(&dir, 1, "bad", "", &[("a", Source::Data(b"good"))]).unwrap();

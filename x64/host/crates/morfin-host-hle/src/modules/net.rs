@@ -1,19 +1,19 @@
-//! A console without a network cable: the title reaches loopback only.
+//! a console without a network cable: the title reaches loopback only.
 //!
-//! Every way out of Winsock and WinHTTP a title can import or look up by
+//! every way out of Winsock and WinHTTP a title can import or look up by
 //! name is vetted here; the rest of both DLLs is the host's own.
 //!
-//! * Connects (also by name, by list, `ConnectEx` from `WSAIoctl`) and
+//! * connects (also by name, by list, `ConnectEx` from `WSAIoctl`) and
 //!   datagram sends to anything but 127.0.0.0/8 and ::1 fail with
 //!   `WSAENETUNREACH`.
-//! * Forward lookups other than `localhost` and IP literals fail with
+//! * forward lookups other than `localhost` and IP literals fail with
 //!   `WSAHOST_NOT_FOUND`; reverse lookups of other addresses come back
 //!   numeric, or fail if a name is required, as with no network.
 //! * `WinHttpConnect` to a host that is not loopback fails with
 //!   `ERROR_WINHTTP_CANNOT_CONNECT`, so no request (or WebSocket) handle can
-//!   exist for one. Proxies are off and proxy auto-detection (WPAD, PAC
+//!   exist for one. proxies are off and proxy auto-detection (WPAD, PAC
 //!   downloads) fails with `ERROR_WINHTTP_AUTODETECTION_FAILED`.
-//! * A bind to all interfaces is narrowed to loopback, so nothing on the
+//! * a bind to all interfaces is narrowed to loopback, so nothing on the
 //!   network can connect in.
 #![allow(non_snake_case)]
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
@@ -66,7 +66,7 @@ const WSAID_WSASENDMSG: Guid = Guid(
 type Socket = usize;
 type Handle = *mut c_void;
 
-/// Logs `what` for `destination` the first time (no payload, ever).
+/// logs `what` for `destination` the first time (no payload, ever).
 fn once(what: &'static str, destination: String) {
     static SEEN: Mutex<Vec<(&str, String)>> = Mutex::new(Vec::new());
     let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
@@ -97,7 +97,7 @@ fn wide(text: *const u16) -> Option<String> {
     })
 }
 
-/// An IPv4 or IPv6 `sockaddr` of `len` bytes.
+/// an IPv4 or IPv6 `sockaddr` of `len` bytes.
 fn socket_addr(addr: *const u8, len: i32) -> Option<SocketAddr> {
     let len = usize::try_from(len).ok()?;
     if addr.is_null() || len < 4 {
@@ -113,7 +113,7 @@ fn socket_addr(addr: *const u8, len: i32) -> Option<SocketAddr> {
     }
 }
 
-/// A raw address of family `kind` (`gethostbyaddr` style).
+/// a raw address of family `kind` (`gethostbyaddr` style).
 fn raw_ip(addr: *const c_char, len: i32, kind: i32) -> Option<IpAddr> {
     let len = usize::try_from(len).ok()?;
     if addr.is_null() {
@@ -142,8 +142,8 @@ fn shown(addr: Option<impl ToString>) -> String {
     addr.map_or_else(|| "not an IP address".into(), |a| a.to_string())
 }
 
-/// True for a loopback `sockaddr`; otherwise logs it and sets
-/// `WSAENETUNREACH`. Other address families count as off the machine.
+/// true for a loopback `sockaddr`; otherwise logs it and sets
+/// `WSAENETUNREACH`. other address families count as off the machine.
 fn reachable(what: &'static str, addr: *const u8, len: i32) -> bool {
     match socket_addr(addr, len) {
         Some(a) if loopback(a.ip()) => true,
@@ -155,7 +155,7 @@ fn reachable(what: &'static str, addr: *const u8, len: i32) -> bool {
     }
 }
 
-/// Connecting by name: only to loopback. A name would need a lookup
+/// connecting by name: only to loopback. a name would need a lookup
 /// (`WSAHOST_NOT_FOUND`), an address a route (`WSAENETUNREACH`).
 fn reachable_name(name: Option<String>) -> bool {
     match name {
@@ -169,12 +169,12 @@ fn reachable_name(name: Option<String>) -> bool {
             });
             false
         }
-        // No name: the host rejects the call itself.
+        // no name: the host rejects the call itself.
         _ => true,
     }
 }
 
-/// Names answered without asking the network: none, `localhost`, IP
+/// names answered without asking the network: none, `localhost`, IP
 /// literals (connecting to one is vetted separately).
 fn resolvable(name: Option<String>) -> bool {
     match name {
@@ -191,7 +191,7 @@ fn resolvable(name: Option<String>) -> bool {
     }
 }
 
-/// Reverse lookups ask DNS unless the address is loopback.
+/// reverse lookups ask DNS unless the address is loopback.
 fn reverse_resolvable(ip: Option<IpAddr>) -> bool {
     match ip {
         Some(ip) if loopback(ip) => true,
@@ -218,7 +218,7 @@ fn name_info_flags(sa: *const u8, len: i32, host_wanted: bool, flags: i32) -> Op
     }
 }
 
-// Connects.
+// connects.
 
 pub extern "system" fn connect(s: Socket, name: *const u8, len: i32) -> i32 {
     if !reachable("connect blocked", name, len) {
@@ -296,7 +296,7 @@ struct SocketAddress {
     len: i32,
 }
 
-/// Every candidate must be loopback.
+/// every candidate must be loopback.
 pub extern "system" fn WSAConnectByList(
     s: Socket,
     list: *const u8,
@@ -398,9 +398,9 @@ extern "system" fn connect_ex(
     real(s, name, len, send, send_len, sent, overlapped)
 }
 
-/// The `ConnectEx` and `WSASendMsg` pointers it hands out are ours; the
+/// the `ConnectEx` and `WSASendMsg` pointers it hands out are ours; the
 /// multi-pointer query (Registered I/O, whose `RIOSendEx` takes any
-/// address) is refused as by an old system. Other controls pass through.
+/// address) is refused as by an old system. other controls pass through.
 pub extern "system" fn WSAIoctl(
     s: Socket,
     code: u32,
@@ -433,9 +433,9 @@ pub extern "system" fn WSAIoctl(
     result
 }
 
-// Datagram sends.
+// datagram sends.
 
-/// Without an address it sends to the connected peer, which `connect` vetted;
+/// without an address it sends to the connected peer, which `connect` vetted;
 /// so does a stream socket whatever `to` says (Winsock ignores it there).
 pub extern "system" fn sendto(
     s: Socket,
@@ -472,7 +472,7 @@ pub extern "system" fn WSASendTo(
     )
 }
 
-/// A connection-oriented socket, whose sends go to the peer `connect` vetted.
+/// a connection-oriented socket, whose sends go to the peer `connect` vetted.
 fn stream(s: Socket) -> bool {
     const SOL_SOCKET: i32 = 0xffff;
     const SO_TYPE: i32 = 0x1008;
@@ -482,7 +482,7 @@ fn stream(s: Socket) -> bool {
     getsockopt(s, SOL_SOCKET, SO_TYPE, &mut kind, &mut len) == 0 && kind == SOCK_STREAM
 }
 
-/// The start of a `WSAMSG`: the destination.
+/// the start of a `WSAMSG`: the destination.
 #[repr(C)]
 struct MessageName {
     name: *const u8,
@@ -509,7 +509,7 @@ pub extern "system" fn WSASendMsg(
     )
 }
 
-/// All interfaces become loopback, the only one an unplugged console has;
+/// all interfaces become loopback, the only one an unplugged console has;
 /// any other address is not ours (`WSAEADDRNOTAVAIL`).
 // shortcut: `[::]` becomes `[::1]`, so a dual-stack listener no longer hears
 // 127.0.0.1; bind both families if a title relies on that.
@@ -535,7 +535,7 @@ pub extern "system" fn bind(s: Socket, name: *const u8, len: i32) -> i32 {
     }
 }
 
-// Forward lookups.
+// forward lookups.
 
 pub extern "system" fn getaddrinfo(
     node: *const c_char,
@@ -627,7 +627,7 @@ pub extern "system" fn WSAAsyncGetHostByName(
     )
 }
 
-/// Name-space queries (DNS, also network lists and Bluetooth) are refused
+/// name-space queries (DNS, also network lists and Bluetooth) are refused
 /// as a console without a network answers them.
 // shortcut: local name spaces are refused too; pass those through if a title
 // needs one.
@@ -641,7 +641,7 @@ pub extern "system" fn WSALookupServiceBeginA(
     SOCKET_ERROR
 }
 
-/// See [`WSALookupServiceBeginA`].
+/// see [`WSALookupServiceBeginA`].
 pub extern "system" fn WSALookupServiceBeginW(
     restrictions: *const c_void,
     flags: u32,
@@ -650,7 +650,7 @@ pub extern "system" fn WSALookupServiceBeginW(
     WSALookupServiceBeginA(restrictions, flags, lookup)
 }
 
-// Reverse lookups.
+// reverse lookups.
 
 pub extern "system" fn gethostbyaddr(addr: *const c_char, len: i32, kind: i32) -> *mut c_void {
     if !reverse_resolvable(raw_ip(addr, len, kind)) {
@@ -716,7 +716,7 @@ pub extern "system" fn GetNameInfoW(
 
 // WinHTTP.
 
-/// The one door to a server: requests, uploads and WebSockets all hang off
+/// the one door to a server: requests, uploads and WebSockets all hang off
 /// the handle this returns.
 pub extern "system" fn WinHttpConnect(
     session: Handle,
@@ -737,7 +737,7 @@ pub extern "system" fn WinHttpConnect(
     )
 }
 
-/// Sessions never use a proxy: only loopback is reachable, and a proxy
+/// sessions never use a proxy: only loopback is reachable, and a proxy
 /// (named, or found by auto-detection) would carry it off the machine.
 pub extern "system" fn WinHttpOpen(
     agent: *const u16,
@@ -758,7 +758,7 @@ pub extern "system" fn WinHttpOpen(
     )
 }
 
-/// See [`WinHttpOpen`]: a proxy set later is accepted and not used.
+/// see [`WinHttpOpen`]: a proxy set later is accepted and not used.
 pub extern "system" fn WinHttpSetOption(
     handle: Handle,
     option: u32,
@@ -774,7 +774,7 @@ pub extern "system" fn WinHttpSetOption(
     )
 }
 
-/// Proxy auto-detection asks the network (DHCP, DNS, a PAC download).
+/// proxy auto-detection asks the network (DHCP, DNS, a PAC download).
 fn no_auto_proxy() -> u32 {
     once("HTTP proxy auto-detection blocked", "WPAD/PAC".into());
     ERROR_WINHTTP_AUTODETECTION_FAILED
@@ -826,7 +826,7 @@ pub extern "system" fn WinHttpGetProxySettingsEx(
     no_auto_proxy()
 }
 
-/// Winsock imports by ordinal; the Winsock 1.1 numbers are fixed.
+/// winsock imports by ordinal; the Winsock 1.1 numbers are fixed.
 fn ordinal(name: &'static str, f: usize) -> HleExport {
     HleExport { name, address: f }
 }

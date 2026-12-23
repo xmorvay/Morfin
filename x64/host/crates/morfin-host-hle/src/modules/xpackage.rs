@@ -1,6 +1,6 @@
 //! XPackage: the title's own installation, complete and launchable, with
 //! every chunk ready; no other package (content, add-ons) is installed.
-//! The package is the folder of the title's executable (`G:` to the title).
+//! the package is the folder of the title's executable (`G:` to the title).
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
 use std::ffi::{c_char, c_void};
@@ -20,7 +20,7 @@ pub const PROVIDER: Guid = Guid::new(
     [0xa8, 0x8d, 0x2f, 0x3d, 0xcb, 0x9d, 0xac, 0x7e],
 );
 
-/// As the title (2026) asks for it. Its slots up to 0xd0 take the
+/// as the title (2026) asks for it. its slots up to 0xd0 take the
 /// arguments the public API lists in the same order; 0x110 uninstalls a
 /// package, 0x128/0x130 mount one with UI, 0x138 enumerates packages.
 pub const IID_2026: Guid = Guid::new(
@@ -33,10 +33,10 @@ pub const IID_2026: Guid = Guid::new(
 pub static OBJECT: Object = Object::new("package", &VTABLE);
 pub const INTERFACES: &[Interface] = &[(PROVIDER, IID_2026, &OBJECT)];
 
-/// The documented "could not resolve an identifier for the package".
+/// the documented "could not resolve an identifier for the package".
 pub const NO_PACKAGE: HRESULT = 0x8924_5208_u32 as i32;
 
-/// Our installation's identifier: the title id in hex (titles keep it in 33
+/// our installation's identifier: the title id in hex (titles keep it in 33
 /// bytes and hand it back to us).
 pub fn identifier() -> String {
     format!("{:08X}", runtime::title().id)
@@ -46,7 +46,7 @@ fn is_ours(id: *const c_char) -> bool {
     text(id).is_some_and(|id| id == identifier())
 }
 
-/// Bytes in the package folder, counted once.
+/// bytes in the package folder, counted once.
 fn package_bytes() -> u64 {
     fn size(dir: &Path) -> u64 {
         let Ok(entries) = std::fs::read_dir(dir) else {
@@ -78,7 +78,7 @@ extern "system" fn is_packaged(_: This) -> bool {
     true
 }
 
-/// Installation monitors all watch the same finished installation, so the
+/// installation monitors all watch the same finished installation, so the
 /// handle is a fixed address.
 static MONITOR: u8 = 0;
 fn monitor() -> *const c_void {
@@ -125,7 +125,7 @@ extern "system" fn progress(_: This, _: *const c_void, out: *mut Progress) {
     );
 }
 
-/// The installation is complete, so progress never changes.
+/// the installation is complete, so progress never changes.
 extern "system" fn register_progress(
     _: This,
     _monitor: *const c_void,
@@ -165,7 +165,7 @@ extern "system" fn change_order(
 
 static INSTALL: u8 = 0;
 
-/// Everything is installed: done at once, the result is a monitor.
+/// everything is installed: done at once, the result is a monitor.
 extern "system" fn install_chunks_async(
     _: This,
     id: *const c_char,
@@ -190,7 +190,7 @@ extern "system" fn install_chunks_result(
     xasync::result(block, (&raw const INSTALL).cast(), out)
 }
 
-/// Nothing to download.
+/// nothing to download.
 extern "system" fn estimate_download(
     _: This,
     id: *const c_char,
@@ -221,14 +221,14 @@ extern "system" fn uninstall_chunks(
     if is_ours(id) { S_OK } else { NO_PACKAGE }
 }
 
-/// Mount handles only come from mounting another package, and there is
+/// mount handles only come from mounting another package, and there is
 /// none.
 extern "system" fn mount_path(_: This, _: *const c_void, _: usize, _: *mut u8) -> HRESULT {
     xasync::E_INVALIDARG
 }
 extern "system" fn close_mount(_: This, _: *const c_void) {}
 
-/// Only other packages are uninstalled this way, and none is installed.
+/// only other packages are uninstalled this way, and none is installed.
 extern "system" fn uninstall_package(_: This, id: *const c_char) -> bool {
     tracing::debug!(
         id = text(id).unwrap_or_default(),
@@ -254,9 +254,9 @@ extern "system" fn mount_result(
     xasync::result(block, (&raw const MOUNT).cast(), out)
 }
 
-/// Titles enumerate content packages (kind 1); there are none.
+/// titles enumerate content packages (kind 1); there are none.
 // shortcut: the game kind (0) also lists nothing, not this installation;
-// The title enumerates only content (kind 1, title+0x2937bf0).
+// the title enumerates only content (kind 1, title+0x2937bf0).
 extern "system" fn enumerate(
     _: This,
     kind: u32,

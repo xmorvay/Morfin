@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Adapted from jfm1894, larpcity/larp #6330, 5cd31811882b24fa6d38fa0741f84838d44297f3.
-// Upstream base 4998f25be09d3a62ad91848c7ee2d7393e5dab29. Concurrency scenario only.
+// adapted from jfm1894, larpcity/larp #6330, 5cd31811882b24fa6d38fa0741f84838d44297f3.
+// upstream base 4998f25be09d3a62ad91848c7ee2d7393e5dab29. concurrency scenario only.
 // https://github.com/jfm1894/larp/blob/5cd31811882b24fa6d38fa0741f84838d44297f3/crates/larp-hle/src/modules/xmem.rs#L2658-L2740
 
 use std::process::{Command, Stdio};
@@ -13,9 +13,9 @@ use std::time::{Duration, Instant};
 use super::*;
 
 // Win64 leaf functions. RCX holds an aligned address in our private reservation.
-// Use actual guest-like instructions, never a Rust reference into a changing view.
-// The installed gap handler may resume either instruction after a transient fault.
-// Only the writer touches the counter. The marker words are immutable after setup.
+// use actual guest-like instructions, never a Rust reference into a changing view.
+// the installed gap handler may resume either instruction after a transient fault.
+// only the writer touches the counter. the marker words are immutable after setup.
 #[unsafe(naked)]
 unsafe extern "system" fn load_word(_at: usize) -> u64 {
     core::arch::naked_asm!("mov rax, [rcx]", "ret")
@@ -33,10 +33,10 @@ struct Fixture {
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        // The scope has joined all workers, including on unwind. Unmap through
+        // the scope has joined all workers, including on unwind. unmap through
         // XMem first, then discard its placeholder knowledge before releasing VA.
         if self.pages[0] == 0 {
-            // Allocation failed before issuing any page numbers.
+            // allocation failed before issuing any page numbers.
             let _ = placeholders_there(self.base);
             return;
         }
@@ -59,9 +59,9 @@ impl Drop for Stop<'_> {
 }
 
 // XMem's first map registers on_gap first in the process's handler chain,
-// but install_gap discards the registration result. Bracket that map with
-// synthetic, continuable read faults. Our handler must see the first and
-// on_gap must consume the second (the address is now accessible). Remove
+// but install_gap discards the registration result. bracket that map with
+// synthetic, continuable read faults. our handler must see the first and
+// on_gap must consume the second (the address is now accessible). remove
 // the probe before doing any real accesses, including initialization.
 fn map_and_check_handler(base: usize, pages: &[usize; PAGES]) {
     use windows_sys::Win32::Foundation::{EXCEPTION_ACCESS_VIOLATION, NTSTATUS};
@@ -72,7 +72,7 @@ fn map_and_check_handler(base: usize, pages: &[usize; PAGES]) {
 
     static REACHED: AtomicBool = AtomicBool::new(false);
     unsafe extern "system" fn probe(info: *mut EXCEPTION_POINTERS) -> i32 {
-        // SAFETY: Windows supplies a live record for this callback. Only
+        // SAFETY: Windows supplies a live record for this callback. only
         // consume our tagged software exception, never a real access fault.
         let r = unsafe { &*(*info).ExceptionRecord };
         if r.ExceptionCode == EXCEPTION_ACCESS_VIOLATION as NTSTATUS
@@ -90,7 +90,7 @@ fn map_and_check_handler(base: usize, pages: &[usize; PAGES]) {
     assert!(!handler.is_null());
     let raise = || {
         let args = [0, base, (&raw const REACHED) as usize];
-        // SAFETY: args outlives synchronous dispatch. No memory is read at base.
+        // SAFETY: args outlives synchronous dispatch. no memory is read at base.
         unsafe { RaiseException(EXCEPTION_ACCESS_VIOLATION as u32, 0, 3, args.as_ptr()) };
         REACHED.swap(false, Relaxed)
     };
@@ -118,9 +118,9 @@ fn retained_pages_survive_remapping() {
         return;
     }
 
-    // Isolate the global physical table and exception handlers. A native
+    // isolate the global physical table and exception handlers. a native
     // fault or a stuck retry must fail this test without taking down the
-    // suite. Only the small libtest summary and completion marker use stdout.
+    // suite. only the small libtest summary and completion marker use stdout.
     let mut child = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", test, "--ignored", "--nocapture", "--test-threads=1"])
         .env(CHILD, "1")
@@ -141,7 +141,7 @@ fn retained_pages_survive_remapping() {
     assert!(result.status.success() && output.contains(PASS), "{}: {output}", result.status);
 }
 
-// Index from the start of the read-only region, without resetting at page
+// index from the start of the read-only region, without resetting at page
 // boundaries. XOR preserves every index bit, including the page number.
 fn marker(i: usize) -> u64 {
     0x1111_2222_3333_4444 ^ i as u64
@@ -172,7 +172,7 @@ fn exercise_remapping() {
     assert_eq!(count, PAGES);
     let pages = &fixture.pages;
     {
-        // Only a whole SEC_COMMIT allocation starts with every bit set.
+        // only a whole SEC_COMMIT allocation starts with every bit set.
         let table = physical();
         let section = &table.pages[&pages[0]].section;
         assert!(!section.4 && section.1[0].load(Acquire) == u64::MAX, "wrong section path");
@@ -182,7 +182,7 @@ fn exercise_remapping() {
     map_and_check_handler(base, pages);
     check_view(PAGES - 1);
     let marker_at = |i: usize| base + PAGE + i * size_of::<u64>();
-    // SAFETY: one writable view, no workers yet. The last page stays out of the probe.
+    // SAFETY: one writable view, no workers yet. the last page stays out of the probe.
     unsafe {
         store_word(base, 0);
         for i in 0..WORDS {
@@ -194,7 +194,7 @@ fn exercise_remapping() {
     let progress = [const { AtomicU64::new(0) }; 3];
     let mut rounds = 0u64;
     std::thread::scope(|scope| {
-        // Signal before the implicit joins, even if a spawn or a check fails.
+        // signal before the implicit joins, even if a spawn or a check fails.
         let _stop = Stop(&done);
         for (id, samples) in progress[..2].iter().enumerate() {
             let done = &done;
@@ -216,7 +216,7 @@ fn exercise_remapping() {
             loop {
                 let stopping = done.load(Acquire);
                 // SAFETY: sole accessor to page zero until this thread joins.
-                // Check on the next iteration and once more after the final remap.
+                // check on the next iteration and once more after the final remap.
                 let seen = unsafe { load_word(base) };
                 assert_eq!(seen, n, "counter changed across remapping");
                 if stopping {
@@ -228,7 +228,7 @@ fn exercise_remapping() {
                 progress[2].fetch_add(1, Release);
             }
         });
-        // Avoid a fixed barrier that would strand workers if a spawn failed.
+        // avoid a fixed barrier that would strand workers if a spawn failed.
         let deadline = Instant::now() + Duration::from_secs(5);
         while progress.iter().any(|n| n.load(Acquire) == 0) {
             assert!(!done.load(Acquire) && Instant::now() < deadline, "worker failed to start: {progress:?}");
@@ -246,7 +246,7 @@ fn exercise_remapping() {
         for _ in 0..ROUNDS / 2 {
             remap();
         }
-        // Require progress during the second half. This cannot guarantee
+        // require progress during the second half. this cannot guarantee
         // an access lands in a particular gap between views.
         let halfway = progress.each_ref().map(|n| n.load(Acquire));
         for _ in 0..ROUNDS / 2 {
@@ -258,7 +258,7 @@ fn exercise_remapping() {
             remap();
         }
     });
-    // SAFETY: all workers have joined. The fixture still maps every retained
+    // SAFETY: all workers have joined. the fixture still maps every retained
     // word, including any that neither reader sampled after the final cut.
     let words = (0..WORDS).map(|i| unsafe { load_word(marker_at(i)) });
     if let Some((i, word)) = first_mismatch(words) {

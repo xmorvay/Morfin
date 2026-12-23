@@ -1,9 +1,9 @@
-//! Queue monitor lifetime regression reported by pLexiiCoGrapher in VODKA #1391.
+//! queue monitor lifetime regression reported by pLexiiCoGrapher in VODKA #1391.
 use super::*;
 use std::ptr::null_mut;
 use std::sync::mpsc;
 
-// The worker owns every queue and context even if a reentrant call deadlocks.
+// the worker owns every queue and context even if a reentrant call deadlocks.
 fn bounded(check: fn()) {
     let (done, finished) = mpsc::channel();
     std::thread::spawn(move || {
@@ -37,7 +37,7 @@ fn immediate_task_can_start_termination_before_monitor_snapshot() {
         assert_eq!(XTaskQueueRegisterMonitor(handle, context, Some(observe), &mut token), S_OK);
         let task = Task::new(handle.cast_mut().cast(), terminate);
         assert_eq!(q.submit(WORK, 0, task), S_OK);
-        // The immediate task has returned. Only the monitor keeps termination waiting.
+        // the immediate task has returned. only the monitor keeps termination waiting.
         assert!(q.is_terminated());
         assert_eq!(observed.load(Ordering::Relaxed), 1);
         assert_eq!(lock(&q.accounting.term).outstanding, 0);

@@ -22,7 +22,7 @@ pub const PROVIDER: Guid = Guid::new(
     0x448c,
     [0xb9, 0x2b, 0x39, 0x60, 0xfb, 0x5b, 0xd3, 0x0c],
 );
-/// As the title (2026) asks for it; every slot it calls takes
+/// as the title (2026) asks for it; every slot it calls takes
 /// the public API's arguments in the 2020 order.
 pub const IID_2026: Guid = Guid::new(
     0xb09d_803c,
@@ -30,7 +30,7 @@ pub const IID_2026: Guid = Guid::new(
     0x4a05,
     [0x82, 0xc6, 0x66, 0xdf, 0xdc, 0x9e, 0x9a, 0x44],
 );
-/// The same table extended by durables licensing (0x238, 0x240).
+/// the same table extended by durables licensing (0x238, 0x240).
 pub const DURABLES_IID: Guid = Guid::new(
     0x2d42_fea5,
     0xe71d,
@@ -44,14 +44,14 @@ pub const INTERFACES: &[Interface] = &[
     (PROVIDER, DURABLES_IID, &OBJECT),
 ];
 
-/// The documented "failed to communicate with the store network".
+/// the documented "failed to communicate with the store network".
 pub const NETWORK_ERROR: HRESULT = 0x8924_5301_u32 as i32;
 
 type This = *const Object;
 type Handle = *const c_void;
 
-/// Contexts and product queries hold nothing (queries are always empty),
-/// so their handles are fixed addresses. A licence handle says whether it
+/// contexts and product queries hold nothing (queries are always empty),
+/// so their handles are fixed addresses. a licence handle says whether it
 /// is valid by which address it is.
 static CONTEXT: u8 = 0;
 static QUERY: u8 = 0;
@@ -61,7 +61,7 @@ fn handle(of: &'static u8) -> Handle {
     (of as *const u8).cast()
 }
 
-/// Identifies our calls on a block: one per result shape.
+/// identifies our calls on a block: one per result shape.
 static FAILED: u8 = 0;
 static QUERY_CALL: u8 = 0;
 static LICENSE_CALL: u8 = 0;
@@ -71,7 +71,7 @@ fn offline(block: *mut AsyncBlock, what: &str) -> HRESULT {
     tracing::debug!(what, "store call: offline");
     xasync::finished(block, (&raw const FAILED).cast(), NETWORK_ERROR)
 }
-/// The result functions of calls that failed: their status.
+/// the result functions of calls that failed: their status.
 extern "system" fn status(_: This, block: *mut AsyncBlock) -> HRESULT {
     xasync::XAsyncGetStatus(block, false)
 }
@@ -91,7 +91,7 @@ extern "system" fn associated_products_async(
     offline(block, "associated products")
 }
 
-/// The user owns no add-ons: an empty query.
+/// the user owns no add-ons: an empty query.
 extern "system" fn entitled_products_async(
     _: This,
     _: Handle,
@@ -108,7 +108,7 @@ extern "system" fn entitled_products_async(
 extern "system" fn query_result(_: This, block: *mut AsyncBlock, out: *mut Handle) -> HRESULT {
     xasync::result(block, (&raw const QUERY_CALL).cast(), out)
 }
-/// Empty, so the callback never runs.
+/// empty, so the callback never runs.
 extern "system" fn enumerate_products(
     _: This,
     _: Handle,
@@ -120,7 +120,7 @@ extern "system" fn enumerate_products(
 extern "system" fn has_more_pages(_: This, _: Handle) -> bool {
     false
 }
-/// There is no next page to ask for.
+/// there is no next page to ask for.
 extern "system" fn next_page_async(_: This, _: Handle, block: *mut AsyncBlock) -> HRESULT {
     xasync::finished(block, (&raw const QUERY_CALL).cast(), E_ILLEGAL_METHOD_CALL)
 }
@@ -133,7 +133,7 @@ fn license_for(owned: bool, block: *mut AsyncBlock) -> HRESULT {
         Ok(xasync::bytes(license)),
     )
 }
-/// Only the game's own package is installed, so only its licence is valid.
+/// only the game's own package is installed, so only its licence is valid.
 extern "system" fn license_for_package_async(
     _: This,
     _: Handle,
@@ -143,10 +143,10 @@ extern "system" fn license_for_package_async(
     let ours = text(package).is_some_and(|p| p == xpackage::identifier());
     license_for(ours, block)
 }
-/// The store ids of add-ons the user owns on their console account
+/// the store ids of add-ons the user owns on their console account
 /// (`MORFIN_OWNED`: ids separated by commas, as the store names them, such as
-/// `9PN4LLBR8RCH`, the Ultimate Edition Upgrade). Not set: none, as before.
-/// Only durables named here get a valid licence; nothing is granted by
+/// `9PN4LLBR8RCH`, the Ultimate Edition Upgrade). not set: none, as before.
+/// only durables named here get a valid licence; nothing is granted by
 /// pattern or to every id asked.
 fn owned_ids() -> &'static [String] {
     static OWNED: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
@@ -162,7 +162,7 @@ fn owned_ids() -> &'static [String] {
     })
 }
 
-/// A durable's licence is valid if the user owns it ([`owned_ids`]). Every
+/// a durable's licence is valid if the user owns it ([`owned_ids`]). every
 /// id asked is said once, with the answer, so the ids a title asks for can
 /// be read from the log.
 extern "system" fn license_for_durables_async(
@@ -189,7 +189,7 @@ extern "system" fn is_license_valid(_: This, license: Handle) -> bool {
     license == handle(&VALID)
 }
 
-/// The game licence, as the public API lays it out.
+/// the game licence, as the public API lays it out.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
 pub struct GameLicense {
@@ -203,7 +203,7 @@ pub struct GameLicense {
     pub expiration: i64,
 }
 
-/// A full, active licence for the game's SKU (`<store id>/0010`, the
+/// a full, active licence for the game's SKU (`<store id>/0010`, the
 /// store's first SKU), not a trial, without expiry.
 fn game_license() -> GameLicense {
     let mut sku = [0u8; 18];
@@ -252,7 +252,7 @@ extern "system" fn report_fulfillment_async(
 ) -> HRESULT {
     offline(block, "consumable fulfillment")
 }
-/// Collections and purchase ids alike.
+/// collections and purchase ids alike.
 extern "system" fn user_id_async(
     _: This,
     _: Handle,
@@ -317,7 +317,7 @@ extern "system" fn redeem_ui_async(
 extern "system" fn updates_async(_: This, _: Handle, block: *mut AsyncBlock) -> HRESULT {
     offline(block, "update check")
 }
-/// Installing updates or packages by id alike.
+/// installing updates or packages by id alike.
 extern "system" fn install_async(
     _: This,
     _: Handle,
@@ -328,7 +328,7 @@ extern "system" fn install_async(
     offline(block, "package download")
 }
 
-/// The game's own store id maps to its installation; nothing else is
+/// the game's own store id maps to its installation; nothing else is
 /// installed.
 extern "system" fn package_identifier(
     _: This,
@@ -345,7 +345,7 @@ extern "system" fn package_identifier(
     }
 }
 
-/// Licences never change offline, so these callbacks never run.
+/// licences never change offline, so these callbacks never run.
 extern "system" fn register(
     _: This,
     _: Handle,

@@ -1,10 +1,10 @@
-//! Provider overlap reported by pLexiiCoGrapher in VODKA #1391.
+//! provider overlap reported by pLexiiCoGrapher in VODKA #1391.
 use super::*;
 use std::ptr::null;
 use std::sync::mpsc;
 
-// Keep every borrowed block and context on the worker even if a regression
-// wedges a foreign callback. No timeout can unwind across the system ABI.
+// keep every borrowed block and context on the worker even if a regression
+// wedges a foreign callback. no timeout can unwind across the system ABI.
 fn bounded(check: impl FnOnce() + Send + std::panic::UnwindSafe + 'static) {
     let (send, done) = mpsc::channel();
     std::thread::spawn(move || {
@@ -183,7 +183,7 @@ fn immediate_run_publishes_before_work_monitor_waits_inside_begin() {
             let poll = XAsyncGetStatus(block, false);
             let wait = XAsyncGetStatus(block, true);
             if wait == E_FAIL {
-                // Reuse the caller before the failed Run's Begin exits. The
+                // reuse the caller before the failed Run's Begin exits. the
                 // replacement records Begin synchronously and queues no work.
                 let hr = XAsyncBegin(block, context, null(), null(), Some(replacement));
                 lock(probe).reuse = Some(hr);
@@ -408,7 +408,7 @@ fn termination_during_begin(early_success: bool) {
             release.send(()).unwrap();
             assert_eq!(begin.join().unwrap(), S_OK);
             assert_eq!(terminate.join().unwrap(), S_OK);
-            assert_eq!(snapshot, (true, 2)); // Marker plus pending provider cleanup.
+            assert_eq!(snapshot, (true, 2)); // marker plus pending provider cleanup.
             assert_eq!(status, if early_success { S_OK } else { E_PENDING });
         });
         XTaskQueueCloseHandle(block.queue);
@@ -606,7 +606,7 @@ fn immediate_result_can_be_consumed_and_block_reused_before_work_returns() {
             }
             OP_CLEANUP => {
                 lock(&probe.events).push("cleanup");
-                // A reentrant completion from old cleanup must never hit the
+                // a reentrant completion from old cleanup must never hit the
                 // replacement, even if the title already consumed the result.
                 XAsyncComplete(data.block, E_FAIL, 0);
             }

@@ -67,7 +67,7 @@ fn oversized_duplicate_fails_enumeration_and_read_all() {
     )
     .unwrap();
     let mut version = current(&dir).unwrap().unwrap();
-    // Simulate the discovered length without creating a 4 GiB file.
+    // simulate the discovered length without creating a 4 GiB file.
     version.blob_sizes[1] = 1 << 32;
     assert_eq!(read_version(&version, None), Err(NO_ACCESS));
     assert_eq!(

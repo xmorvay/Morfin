@@ -1,5 +1,5 @@
-//! The title's own id (from its manifest), which runtime areas exist, and
-//! game invites and events. Offline no invite arrives and events go
+//! the title's own id (from its manifest), which runtime areas exist, and
+//! game invites and events. offline no invite arrives and events go
 //! nowhere.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
@@ -10,21 +10,21 @@ use super::xgameruntime::{
 };
 use crate::runtime;
 
-/// Title id and launching another title.
+/// title id and launching another title.
 pub const TITLE_PROVIDER: Guid = Guid::new(
     0x973a_344e,
     0x24bf,
     0x4d0f,
     [0x84, 0x57, 0x56, 0xc5, 0x34, 0x89, 0x2b, 0x29],
 );
-/// As Minecraft (2022) asks for it.
+/// as Minecraft (2022) asks for it.
 pub const TITLE_IID: Guid = Guid::new(
     0x2549_f142,
     0x6419,
     0x4a06,
     [0x97, 0xb5, 0x93, 0x1a, 0xab, 0x7c, 0x2f, 0x34],
 );
-/// Feature checks; the interface id is the provider's, as for the next two.
+/// feature checks; the interface id is the provider's, as for the next two.
 pub const FEATURES: Guid = Guid::new(
     0x8836_fe87,
     0xedb9,
@@ -62,10 +62,10 @@ extern "system" fn title_id(_: This, out: *mut u32) -> HRESULT {
     put(out, runtime::title().id)
 }
 
-/// As documented: the title ends (suspended first, as on any end) and the
+/// as documented: the title ends (suspended first, as on any end) and the
 /// game starts again in a new process; this never returns.
-/// The title relaunches itself (its own path from `GetModuleFileNameA`) with
-/// arguments from its configuration. The new `morfin run` gets the same
+/// the title relaunches itself (its own path from `GetModuleFileNameA`) with
+/// arguments from its configuration. the new `morfin run` gets the same
 /// options, the new executable, and the title's arguments after `--`
 /// (the title reads the whole command line).
 extern "system" fn launch_new_game(
@@ -90,7 +90,7 @@ extern "system" fn launch_new_game(
     }
 }
 
-/// Our own arguments for the relaunch: the title's executable replaced by
+/// our own arguments for the relaunch: the title's executable replaced by
 /// `exe`, earlier title arguments dropped, `args` after `--`.
 fn relaunch_args(
     ours: Vec<std::ffi::OsString>,
@@ -111,12 +111,12 @@ fn relaunch_args(
     out
 }
 
-/// Runtime areas by number, in the public feature list's order, that we
+/// runtime areas by number, in the public feature list's order, that we
 /// serve: accessibility (0), app capture (1), async calls and providers
 /// (2, 3), display (4), game (5), invites (6), game saves (7), game UI (8),
 /// launcher (9), networking (10), packages (11), persistent local storage
 /// (12), speech synthesis (13), store (14), system (15), task queues (16),
-/// users (18), error reports (19), game events (20). Not threads (17) or
+/// users (18), error reports (19), game events (20). not threads (17) or
 /// game streaming (21).
 const AVAILABLE: [u32; 20] = [
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20,
@@ -126,7 +126,7 @@ extern "system" fn is_feature_available(_: This, feature: u32) -> bool {
     AVAILABLE.contains(&feature)
 }
 
-/// Nothing raises these events offline, so the callback never runs.
+/// nothing raises these events offline, so the callback never runs.
 extern "system" fn register(
     _: This,
     _queue: *const c_void,
@@ -140,7 +140,7 @@ extern "system" fn unregister(_: This, _token: u64, _wait: bool) -> bool {
     true
 }
 
-/// Accepted and dropped; the name goes to the debug log.
+/// accepted and dropped; the name goes to the debug log.
 extern "system" fn write_event(
     _: This,
     _user: *const c_void,

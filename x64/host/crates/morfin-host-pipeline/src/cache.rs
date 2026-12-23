@@ -5,7 +5,7 @@ use anyhow::{Context, Result};
 
 use crate::Converter;
 
-/// Identifies one conversion result.
+/// identifies one conversion result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CacheKey(blake3::Hash);
 
@@ -14,7 +14,7 @@ impl CacheKey {
         Self::for_version(converter.id(), converter.version(), input)
     }
 
-    /// The same key for callers that consume their conversion in memory.
+    /// the same key for callers that consume their conversion in memory.
     pub fn for_version(id: &str, version: u32, input: &[u8]) -> Self {
         let mut h = blake3::Hasher::new();
         h.update(id.as_bytes());
@@ -24,7 +24,7 @@ impl CacheKey {
         CacheKey(h.finalize())
     }
 
-    /// The raw digest identifying this conversion.
+    /// the raw digest identifying this conversion.
     pub fn as_bytes(&self) -> &[u8; 32] {
         self.0.as_bytes()
     }
@@ -34,14 +34,14 @@ impl CacheKey {
     }
 }
 
-/// Content-addressed store under the user's cache directory.
+/// content-addressed store under the user's cache directory.
 #[derive(Debug, Clone)]
 pub struct Cache {
     root: PathBuf,
 }
 
 impl Cache {
-    /// Opens (creating) a cache at `root`. Refuses locations inside the repo.
+    /// opens (creating) a cache at `root`. refuses locations inside the repo.
     pub fn open(root: impl Into<PathBuf>) -> Result<Self> {
         let root = root.into();
         morfin_host_core::ensure_outside_repo(&root)?;
@@ -54,7 +54,7 @@ impl Cache {
         self.root.join(&hex[..2]).join(&hex[2..])
     }
 
-    /// Returns the cached output for `input`, converting it first if needed.
+    /// returns the cached output for `input`, converting it first if needed.
     pub fn get_or_convert(&self, converter: &dyn Converter, input: &[u8]) -> Result<PathBuf> {
         let looking = morfin_host_tracy::zone!("cache: look up");
         let key = CacheKey::new(converter, input);
@@ -72,15 +72,15 @@ impl Cache {
         Ok(path)
     }
 
-    /// Atomically publish a completed conversion. The caller retains its output
-    /// even on failure. Adapted from Whiskey v0.1.1 by @frizzynero (nerofrizzy),
+    /// atomically publish a completed conversion. the caller retains its output
+    /// even on failure. adapted from Whiskey v0.1.1 by @frizzynero (nerofrizzy),
     /// GPL-3.0-or-later.
     pub fn store(&self, key: &CacheKey, output: &[u8]) -> Result<()> {
         let path = self.path_for(key);
         let _zone = morfin_host_tracy::zone!("cache: write");
         let dir = path.parent().expect("hashed path has a parent");
         std::fs::create_dir_all(dir)?;
-        // Write-then-rename so readers never see partial output.
+        // write-then-rename so readers never see partial output.
         let tmp = tempfile_in(dir);
         let mut file = std::fs::OpenOptions::new()
             .write(true)
@@ -91,7 +91,7 @@ impl Cache {
         if let Err(error) = written.and_then(|()| std::fs::rename(&tmp, &path)) {
             let _ = std::fs::remove_file(&tmp);
             // Windows can refuse replacement while another writer's result
-            // is open for reading. Only identical contents settle that race.
+            // is open for reading. only identical contents settle that race.
             if !std::fs::read(&path).is_ok_and(|bytes| bytes == output) {
                 return Err(error.into());
             }
@@ -114,7 +114,7 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    /// Reverses its input, counting the runs; fails on an empty input.
+    /// reverses its input, counting the runs; fails on an empty input.
     struct Reverse {
         id: &'static str,
         version: u32,
@@ -151,7 +151,7 @@ mod tests {
         }
     }
 
-    /// A fresh cache root outside the source tree, removed when dropped.
+    /// a fresh cache root outside the source tree, removed when dropped.
     struct Scratch(PathBuf);
 
     impl Scratch {
@@ -169,7 +169,7 @@ mod tests {
         }
     }
 
-    /// Every file below `dir`, relative to it.
+    /// every file below `dir`, relative to it.
     fn files(dir: &Path) -> Vec<PathBuf> {
         let mut found = Vec::new();
         let mut pending = vec![dir.to_path_buf()];
@@ -195,7 +195,7 @@ mod tests {
         assert_ne!(key, CacheKey::new(&Reverse::new("b", 1), b"input"));
         assert_ne!(key, CacheKey::new(&Reverse::new("a", 2), b"input"));
         assert_ne!(key, CacheKey::new(&Reverse::new("a", 1), b"inpu"));
-        // The id ends where the input begins.
+        // the id ends where the input begins.
         assert_ne!(
             CacheKey::new(&Reverse::new("ab", 1), b""),
             CacheKey::new(&Reverse::new("a", 1), b"b")
@@ -259,7 +259,7 @@ mod tests {
         let other = cache.get_or_convert(&reverse, b"abd").unwrap();
         assert_ne!(other, path);
         assert_eq!(std::fs::read(&other).unwrap(), b"dba");
-        // A new version converts again and leaves the old output alone.
+        // a new version converts again and leaves the old output alone.
         let newer = Reverse::new("reverse", 2);
         assert_ne!(cache.get_or_convert(&newer, b"abc").unwrap(), path);
         assert_eq!(newer.runs(), 1);

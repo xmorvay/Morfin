@@ -1,4 +1,4 @@
-//! Translate window samples using the very view that was drawn. Capture a
+//! translate window samples using the very view that was drawn. capture a
 //! drag by item, so a new layout cannot give it to a neighbouring setting.
 
 use super::*;
@@ -16,8 +16,8 @@ pub(super) fn poll(s: &mut State, pointer: Option<Pointer>, now: Instant) -> boo
     if !p.pressed && !p.moved && !p.released && p.wheel == 0 && (p.down || s.menu.drag.is_none()) {
         return false;
     }
-    // A slider that resizes its own track must keep the press transform.
-    // Otherwise an unmoved cursor can change the value again on release.
+    // a slider that resizes its own track must keep the press transform.
+    // otherwise an unmoved cursor can change the value again on release.
     let transform = match s.menu.drag {
         Some(Drag::Slider(_, Some(transform))) => transform,
         _ => match overlay::settings_transform() {
@@ -26,7 +26,7 @@ pub(super) fn poll(s: &mut State, pointer: Option<Pointer>, now: Instant) -> boo
         },
     };
     let at = transform.point(p.at);
-    // The wheel and a drag keep their target while the list is redrawn.
+    // the wheel and a drag keep their target while the list is redrawn.
     if s.menu.drag.is_none() && p.wheel == 0 && !overlay::settings_point_is_current(at) {
         return lost(s, now);
     }
@@ -72,7 +72,7 @@ fn handle_at(s: &mut State, p: Pointer, at: Point, now: Instant, transform: Opti
         return false;
     }
     let target = view.target(at);
-    // Hover lights a whole control. Only a press or drag needs its value.
+    // hover lights a whole control. only a press or drag needs its value.
     let hover = match target {
         Some(Target::Slider(i, _)) => Some(Target::Slider(i, 0.0)),
         Some(Target::Scrollbar(_)) => Some(Target::Scrollbar(0.0)),
@@ -89,7 +89,7 @@ fn handle_at(s: &mut State, p: Pointer, at: Point, now: Instant, transform: Opti
     if let Some(i) = row && let Some(item) = s.menu.items[i] {
         dirty |= act(s, Action::Select(item), now);
         if s.menu.selected() != Some(item) {
-            return dirty; // The last change was not saved. Its message stays up.
+            return dirty; // the last change was not saved. its message stays up.
         }
     }
     if !p.pressed {

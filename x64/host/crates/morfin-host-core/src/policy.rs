@@ -1,13 +1,13 @@
-//! Rule #1, enforced at runtime: game-derived data never lands in the repo.
+//! rule #1, enforced at runtime: game-derived data never lands in the repo.
 //!
-//! Everything larp produces from the user's files (converted assets,
+//! everything larp produces from the user's files (converted assets,
 //! prepared images, shader caches, crash dumps) is as much "from the game"
-//! as the files themselves. Every tool that writes such output must call
+//! as the files themselves. every tool that writes such output must call
 //! [`ensure_outside_repo`] on the destination first.
 
 use std::path::{Component, Path, PathBuf};
 
-/// Marker file at the root of the source tree.
+/// marker file at the root of the source tree.
 pub const ROOT_MARKER: &str = ".morfin-host-root";
 
 #[derive(Debug, thiserror::Error)]
@@ -24,7 +24,7 @@ pub enum PolicyError {
     },
 }
 
-/// Check every canonical ancestor, including other checkouts and the
+/// check every canonical ancestor, including other checkouts and the
 /// enclosing Morfin tree, without embedding the build machine's absolute path.
 pub fn ensure_outside_repo(path: &Path) -> Result<(), PolicyError> {
     let resolved = resolve(path)?;
@@ -39,7 +39,7 @@ pub fn ensure_outside_repo(path: &Path) -> Result<(), PolicyError> {
     Ok(())
 }
 
-/// Canonicalizes the longest existing prefix of `path` and re-appends the
+/// canonicalizes the longest existing prefix of `path` and re-appends the
 /// rest, so that paths which do not exist yet can still be compared.
 fn resolve(path: &Path) -> Result<PathBuf, PolicyError> {
     let absolute = if path.is_absolute() {
@@ -58,8 +58,8 @@ fn resolve(path: &Path) -> Result<PathBuf, PolicyError> {
     loop {
         match std::fs::canonicalize(existing) {
             Ok(mut out) => {
-                // A parent step can bring us back to an existing directory.
-                // Follow links there before checking the resulting ancestors.
+                // a parent step can bring us back to an existing directory.
+                // follow links there before checking the resulting ancestors.
                 let mut recheck = false;
                 for component in rest.into_iter().rev() {
                     if component == Component::ParentDir {
@@ -80,7 +80,7 @@ fn resolve(path: &Path) -> Result<PathBuf, PolicyError> {
                 }
                 return Ok(out);
             }
-            // The last component may be `..` (after a directory that does
+            // the last component may be `..` (after a directory that does
             // not exist), which `file_name` does not return.
             Err(source) => match (existing.parent(), existing.components().next_back()) {
                 (Some(parent), Some(last)) => {
@@ -139,7 +139,7 @@ mod tests {
         assert!(inside(&copy.join("crates")));
         assert!(inside(&copy.join("target").join("cache").join("ab")));
         ensure_outside_repo(&scratch.0.join("beside")).unwrap();
-        // A directory named like the marker is not the marker.
+        // a directory named like the marker is not the marker.
         let other = scratch.0.join("other");
         std::fs::create_dir_all(other.join(ROOT_MARKER)).unwrap();
         ensure_outside_repo(&other.join("cache")).unwrap();
@@ -164,10 +164,10 @@ mod tests {
         std::fs::create_dir_all(&copy).unwrap();
         std::fs::write(copy.join(ROOT_MARKER), b"").unwrap();
 
-        // Out of the copy and back to the scratch directory.
+        // out of the copy and back to the scratch directory.
         ensure_outside_repo(&scratch.0.join("missing").join("..").join("cache")).unwrap();
         ensure_outside_repo(&copy.join("missing").join("..").join("..").join("cache")).unwrap();
-        // From outside into the copy.
+        // from outside into the copy.
         let into = scratch
             .0
             .join("missing")

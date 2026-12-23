@@ -1,4 +1,4 @@
-//! Build a picture and its row-to-item map together, only on changes.
+//! build a picture and its row-to-item map together, only on changes.
 
 use super::*;
 use catalog::Kind;

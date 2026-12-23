@@ -1,7 +1,7 @@
-//! The PS5 build's trigger effects as the title builds them, and the
-//! DualSense's 11 bytes for each. The kinds and their values (bytes from the
+//! the PS5 build's trigger effects as the title builds them, and the
+//! DualSense's 11 bytes for each. the kinds and their values (bytes from the
 //! object's +0x10) are the PS5 handler's; the encodings are the pad's own.
-//! Ported from lobomfz/VIctory-xmem#273 (`pad_effects.rs`, `dualsense.rs`).
+//! ported from lobomfz/VIctory-xmem#273 (`pad_effects.rs`, `dualsense.rs`).
 
 /// PS5-style adaptive trigger effect intensity (`MORFIN_DS_TRIGGER_STRENGTH` and
 /// live F10 setting): scales resistance and vibration amplitude while keeping
@@ -56,7 +56,7 @@ impl Intensity {
     }
 }
 
-/// Scales an encoded 11-byte DualSense trigger payload (`0x21` Feedback,
+/// scales an encoded 11-byte DualSense trigger payload (`0x21` Feedback,
 /// `0x25` Weapon, `0x26` Vibration) by `intensity`.
 ///
 /// - `Strong` returns `effect` unchanged.
@@ -93,35 +93,35 @@ pub(super) fn scale_encoded(mut effect: [u8; 11], intensity: Intensity) -> [u8; 
     effect
 }
 
-/// A trigger effect, as the title describes it (the PS5 build's modes).
+/// a trigger effect, as the title describes it (the PS5 build's modes).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Trigger {
     Off,
-    /// Resistance from `position` (0-9) on, `strength` 1-8.
+    /// resistance from `position` (0-9) on, `strength` 1-8.
     Feedback {
         position: u8,
         strength: u8,
     },
-    /// Resistance between `start` (2-7) and `end` (start+1..=8) that gives way.
+    /// resistance between `start` (2-7) and `end` (start+1..=8) that gives way.
     Weapon {
         start: u8,
         end: u8,
         strength: u8,
     },
-    /// Vibration from `position` (0-9) on.
+    /// vibration from `position` (0-9) on.
     Vibration {
         position: u8,
         amplitude: u8,
         frequency: u8,
     },
-    /// Resistance per zone, 0-8 each.
+    /// resistance per zone, 0-8 each.
     MultiFeedback([u8; 10]),
-    /// Vibration per zone, amplitude 0-8 each, at `frequency` Hz.
+    /// vibration per zone, amplitude 0-8 each, at `frequency` Hz.
     MultiVibration {
         frequency: u8,
         amplitudes: [u8; 10],
     },
-    /// Resistance rising (or falling) from `start` to `end`.
+    /// resistance rising (or falling) from `start` to `end`.
     Slope {
         start: u8,
         end: u8,
@@ -130,7 +130,7 @@ pub(super) enum Trigger {
     },
 }
 
-/// The controller's 11 bytes for `effect`.
+/// the controller's 11 bytes for `effect`.
 pub(super) fn encode(effect: Trigger) -> [u8; 11] {
     let mut out = [0u8; 11];
     let zones = |out: &mut [u8; 11], mode: u8, strengths: &[u8; 10]| {
@@ -231,7 +231,7 @@ pub(super) fn encode(effect: Trigger) -> [u8; 11] {
     out
 }
 
-/// The trigger effect of `kind` with the values `v` (the object from +0x10),
+/// the trigger effect of `kind` with the values `v` (the object from +0x10),
 /// `None` for a kind that is not a trigger's.
 pub(super) fn decode(kind: i32, v: &[u8; 16]) -> Option<Trigger> {
     Some(match kind {
@@ -272,7 +272,7 @@ mod tests {
     #[test]
     fn trigger_encodings() {
         assert_eq!(encode(Trigger::Off), [5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-        // Weapon from 2 to 6 at full strength: the bytes tested on a pad.
+        // weapon from 2 to 6 at full strength: the bytes tested on a pad.
         assert_eq!(
             encode(Trigger::Weapon {
                 start: 2,
@@ -281,7 +281,7 @@ mod tests {
             }),
             [0x25, 0x44, 0x00, 0x07, 0, 0, 0, 0, 0, 0, 0]
         );
-        // Vibration from zone 4, amplitude 8, 30 Hz: zones 4-9, 7 in each.
+        // vibration from zone 4, amplitude 8, 30 Hz: zones 4-9, 7 in each.
         let v = encode(Trigger::Vibration {
             position: 4,
             amplitude: 8,
@@ -291,7 +291,7 @@ mod tests {
         assert_eq!(v[..3], [0x26, 0xf0, 0x03]);
         assert_eq!(u32::from_le_bytes(v[3..7].try_into().unwrap()), force);
         assert_eq!(v[9], 30);
-        // Feedback from zone 5 at strength 3.
+        // feedback from zone 5 at strength 3.
         let f = encode(Trigger::Feedback {
             position: 5,
             strength: 3,
@@ -302,11 +302,11 @@ mod tests {
             u32::from_le_bytes(f[3..7].try_into().unwrap()),
             (5..10).map(|z| 2u32 << (3 * z)).sum::<u32>()
         );
-        // Per zone, as the title's multi-position effects send it.
+        // per zone, as the title's multi-position effects send it.
         let m = encode(Trigger::MultiFeedback([0, 0, 0, 0, 0, 0, 2, 3, 2, 2]));
         assert_eq!(u16::from_le_bytes([m[1], m[2]]), 0b11_1100_0000);
         assert_eq!(encode(Trigger::MultiFeedback([0; 10]))[0], 0x05);
-        // Vibration per zone: zones 7 and 8 at amplitudes 2 and 8, 40 Hz.
+        // vibration per zone: zones 7 and 8 at amplitudes 2 and 8, 40 Hz.
         let mv = encode(Trigger::MultiVibration {
             frequency: 40,
             amplitudes: [0, 0, 0, 0, 0, 0, 0, 2, 8, 0],
@@ -324,7 +324,7 @@ mod tests {
             })[0],
             0x05
         );
-        // A slope from 1 to 8 over zones 0-7.
+        // a slope from 1 to 8 over zones 0-7.
         let s = encode(Trigger::Slope {
             start: 0,
             end: 7,
@@ -368,14 +368,14 @@ mod tests {
         assert_eq!(Intensity::parse(Some("off ")), Intensity::Off);
         assert_eq!(Intensity::parse(Some("0 ")), Intensity::Off);
 
-        // Weapon strength 8 (encoded 7): Strong=7, Medium=4 (strength 5), Weak=2 (strength 3), Off=released.
+        // weapon strength 8 (encoded 7): Strong=7, Medium=4 (strength 5), Weak=2 (strength 3), Off=released.
         let weapon = encode(Trigger::Weapon { start: 2, end: 6, strength: 8 });
         assert_eq!(scale_encoded(weapon, Intensity::Strong), weapon);
         assert_eq!(scale_encoded(weapon, Intensity::Medium)[3], 4);
         assert_eq!(scale_encoded(weapon, Intensity::Weak)[3], 2);
         assert_eq!(scale_encoded(weapon, Intensity::Off), [0u8; 11]);
 
-        // Multi-zone vibration preserves active mask and frequency while scaling each zone.
+        // multi-zone vibration preserves active mask and frequency while scaling each zone.
         let vib = encode(Trigger::MultiVibration {
             frequency: 42,
             amplitudes: [0, 0, 0, 0, 0, 0, 0, 2, 8, 0],

@@ -23,8 +23,8 @@ impl Pair {
         }
     }
 
-    // Compare the whole destination even on rejection, including any prefix
-    // written before a bad control. Exercise unaligned slices and guard bytes.
+    // compare the whole destination even on rejection, including any prefix
+    // written before a bad control. exercise unaligned slices and guard bytes.
     fn check(&self, bc: u8, src: &[u8], len: usize) -> bool {
         let mut expected = vec![0xa5; len + 2];
         let mut actual = expected.clone();
@@ -55,7 +55,7 @@ impl Pair {
 
 #[test]
 fn cache_identity_matches_the_reference() {
-    // Both decoders include the same files. Catch accidental edits to either.
+    // both decoders include the same files. catch accidental edits to either.
     assert_eq!(
         IDENTITY.map(fnv),
         [0x8a76_a2c6_6aab_6db1, 0x4808_7033_15ea_e4f0]
@@ -199,7 +199,7 @@ fn gdk_blocks_and_truncated_requests() {
     }
 }
 
-// Fixtures via Sergey Aksenov (@SergeAx), skuza-oss/vodka#470, f408b7d.
+// fixtures via Sergey Aksenov (@SergeAx), skuza-oss/vodka#470, f408b7d.
 fn unhex(s: &str) -> Vec<u8> {
     (0..s.len())
         .step_by(2)
@@ -215,7 +215,7 @@ struct Case {
     packed: &'static str,
 }
 
-/// Synthetic streams from Darner's BCPack regressions (GPL-3.0-or-later,
+/// synthetic streams from Darner's BCPack regressions (GPL-3.0-or-later,
 /// https://git.gtahub.st/TrustNo1/Darner, `docs/bcpack.md`), each with the
 /// length and FNV-1a hash of GDK `BCPackDecompress` output.
 const GDK_CASES: &[Case] = &[

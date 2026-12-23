@@ -1,6 +1,6 @@
-//! Thread notices for title images. The prepared copies have no entry point
+//! thread notices for title images. the prepared copies have no entry point
 //! and no TLS callbacks, so the Windows loader tells them nothing when a
-//! thread starts or ends. Our own TLS callback, which Windows calls on every
+//! thread starts or ends. our own TLS callback, which Windows calls on every
 //! thread of the process whoever created it (title, host CRT or our
 //! runtime), passes each notice on to every attached image: its TLS
 //! callbacks, then a DLL's `DllMain`.
@@ -17,13 +17,13 @@ const DLL_THREAD_DETACH: u32 = 3;
 
 struct Mapped {
     image: Arc<LoadedImage>,
-    /// Its `DLL_PROCESS_ATTACH` is done; only then does it get thread notices.
+    /// its `DLL_PROCESS_ATTACH` is done; only then does it get thread notices.
     attached: bool,
     /// `DisableThreadLibraryCalls`: no more `DllMain` thread notices.
     quiet: bool,
 }
 
-/// Every title image we mapped, in load order.
+/// every title image we mapped, in load order.
 static IMAGES: Mutex<Vec<Mapped>> = Mutex::new(Vec::new());
 
 fn images() -> std::sync::MutexGuard<'static, Vec<Mapped>> {
@@ -43,7 +43,7 @@ pub(crate) fn mapped(image: &LoadedImage) {
     });
 }
 
-/// Its `DLL_PROCESS_ATTACH` is done. The list keeps attach order, which is
+/// its `DLL_PROCESS_ATTACH` is done. the list keeps attach order, which is
 /// the Windows loader's initialisation order.
 pub(crate) fn attached(base: usize) {
     let mut images = images();
@@ -53,7 +53,7 @@ pub(crate) fn attached(base: usize) {
         images.push(m);
     }
     static AT_EXIT: std::sync::Once = std::sync::Once::new();
-    // Registered before the title's own exit functions, so it runs after
+    // registered before the title's own exit functions, so it runs after
     // them, as `ExitProcess` follows `exit`'s functions on Windows.
     // SAFETY: registers a function with the host CRT's exit table.
     AT_EXIT.call_once(|| unsafe {
@@ -71,14 +71,14 @@ unsafe extern "C" {
     fn atexit(f: extern "C" fn()) -> i32;
 }
 
-/// Set once the process is ending: no more thread notices.
+/// set once the process is ending: no more thread notices.
 static EXITING: AtomicBool = AtomicBool::new(false);
 
-/// How long title images may take to detach before the process ends anyway
+/// how long title images may take to detach before the process ends anyway
 /// (a thread ended while holding a lock their detach code wants).
 const DETACH_DEADLINE: Duration = Duration::from_secs(5);
 
-/// Process exit (the CRT's `exit`, which titles call), in `ExitProcess`'s
+/// process exit (the CRT's `exit`, which titles call), in `ExitProcess`'s
 /// order: the title's exit functions have run; every other thread ends
 /// (title threads and ours); every attached image gets
 /// `DLL_PROCESS_DETACH`, DLLs in reverse initialisation order, then the
@@ -99,13 +99,13 @@ extern "C" fn detach_all() {
         "process exit: ending other threads, detaching title images"
     );
     EXITING.store(true, Ordering::SeqCst);
-    // As on Windows, a lock a thread held when it ended stays taken; detach
-    // code that waits for one would hang the exit. The watchdog runs before
+    // as on Windows, a lock a thread held when it ended stays taken; detach
+    // code that waits for one would hang the exit. the watchdog runs before
     // the other threads end: a thread that ends can hold the heap lock or
-    // the loader lock, and a new thread needs both to start. After the
+    // the loader lock, and a new thread needs both to start. after the
     // deadline it only ends the process; it does not log, because logging
     // needs the heap and the log writer's lock.
-    // Its thread id, set when it runs its own code; 0 until then.
+    // its thread id, set when it runs its own code; 0 until then.
     static WATCHDOG: AtomicU32 = AtomicU32::new(0);
     drop(std::thread::spawn(|| {
         // SAFETY: a plain query of the calling thread.
@@ -114,10 +114,10 @@ extern "C" fn detach_all() {
         std::thread::sleep(DETACH_DEADLINE);
         end_process();
     }));
-    // Its start (loader notices, Rust's thread set-up) is done only when
-    // it runs its own code. The loader notices need the loader lock. This
+    // its start (loader notices, Rust's thread set-up) is done only when
+    // it runs its own code. the loader notices need the loader lock. this
     // thread can hold it, or a thread that waits for this thread can hold
-    // it. Then the watchdog does not start, so this wait has the same
+    // it. then the watchdog does not start, so this wait has the same
     // deadline.
     let waiting = Instant::now();
     let watchdog = loop {
@@ -132,7 +132,7 @@ extern "C" fn detach_all() {
     let logger = morfin_host_core::logging::worker_thread_id().unwrap_or(0);
     end_other_threads(&[watchdog, logger]);
     for image in dlls.iter().chain(&exes) {
-        // SAFETY: attached images are bound. A non-null third argument
+        // SAFETY: attached images are bound. a non-null third argument
         // tells the entry points the process is ending.
         unsafe {
             image.notify(
@@ -144,7 +144,7 @@ extern "C" fn detach_all() {
     }
 }
 
-/// Ends this process when the title images do not detach in time. It does
+/// ends this process when the title images do not detach in time. it does
 /// not use the heap or any lock: a thread that ended can hold them.
 fn end_process() {
     morfin_host_core::logging::shutdown();
@@ -157,7 +157,7 @@ fn end_process() {
     };
 }
 
-/// Ends every thread of the process but this one and those in `keep` (and
+/// ends every thread of the process but this one and those in `keep` (and
 /// the ones started while doing so), as `ExitProcess` does first; except
 /// the system's thread-pool workers, which `TerminateThread` refuses (the
 /// process fails fast) and which run no title code (no title image uses
@@ -223,7 +223,7 @@ pub(crate) fn unmapped(base: usize) {
 }
 
 /// `DisableThreadLibraryCalls` for a title image; `None` if `base` is not
-/// one. Fails, as on Windows, for an image with static TLS.
+/// one. fails, as on Windows, for an image with static TLS.
 pub fn disable_thread_calls(base: usize) -> Option<bool> {
     let mut images = images();
     let m = images.iter_mut().find(|m| m.image.base() == base)?;
@@ -248,7 +248,7 @@ unsafe extern "system" fn on_thread(_: *mut c_void, reason: u32, _: *mut c_void)
     if EXITING.load(Ordering::SeqCst) {
         return; // our exit watchdog, or threads ending with the process
     }
-    // A snapshot: title code may map and attach another DLL from here.
+    // a snapshot: title code may map and attach another DLL from here.
     let notify: Vec<_> = images()
         .iter()
         .filter(|m| m.attached)
@@ -257,17 +257,17 @@ unsafe extern "system" fn on_thread(_: *mut c_void, reason: u32, _: *mut c_void)
     if notify.is_empty() {
         return;
     }
-    // Rust's std sets its threads up after this callback and aborts the
+    // rust's std sets its threads up after this callback and aborts the
     // process if their per-thread state was touched first (the current
     // thread's id, which our logging asks for when title code calls us).
-    // That state is put back as the thread started.
+    // that state is put back as the thread started.
     let saved = (reason == DLL_THREAD_ATTACH && started_by_rust()).then(OwnTls::save);
-    // Ahead of the title's notices, which may write the watched words.
+    // ahead of the title's notices, which may write the watched words.
     #[cfg(feature = "diagnostics")]
     if reason == DLL_THREAD_ATTACH {
         crate::tls_watch::arm_this_thread();
     }
-    // Starts in load order, ends in reverse, as the Windows loader does.
+    // starts in load order, ends in reverse, as the Windows loader does.
     let notify_one = |(image, dll_main): &(Arc<LoadedImage>, bool)| {
         // SAFETY: attached images have their imports bound.
         unsafe { image.notify(reason, *dll_main, std::ptr::null_mut()) };
@@ -282,14 +282,14 @@ unsafe extern "system" fn on_thread(_: *mut c_void, reason: u32, _: *mut c_void)
     }
 }
 
-/// Our own image's static TLS block on this thread (Rust's std keeps its
+/// our own image's static TLS block on this thread (Rust's std keeps its
 /// per-thread state there), as copied before title code ran.
 struct OwnTls {
     block: *mut u8,
     saved: Vec<u8>,
 }
 
-/// The TLS directory the linker emits for our image (the CRT's symbol).
+/// the TLS directory the linker emits for our image (the CRT's symbol).
 #[repr(C)]
 struct TlsDirectory {
     start: usize,
@@ -327,7 +327,7 @@ impl OwnTls {
     }
 }
 
-/// Whether Rust's std started this thread (its start routine is in our
+/// whether Rust's std started this thread (its start routine is in our
 /// exe): the title's main thread and our runtime's workers, which run
 /// title callbacks.
 fn started_by_rust() -> bool {
@@ -335,7 +335,7 @@ fn started_by_rust() -> bool {
     starts_in(unsafe { windows_sys::Win32::System::Threading::GetCurrentThread() }, c"")
 }
 
-/// Whether `thread`'s start routine lies in the module named `module`
+/// whether `thread`'s start routine lies in the module named `module`
 /// (empty: our exe).
 fn starts_in(thread: windows_sys::Win32::Foundation::HANDLE, module: &std::ffi::CStr) -> bool {
     use windows_sys::Wdk::System::Threading::{

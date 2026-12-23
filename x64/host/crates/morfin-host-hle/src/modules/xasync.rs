@@ -1,10 +1,10 @@
 //! XTaskQueue and XAsync: the runtime's callback queues and async-call
 //! blocks, served as the task-queue provider's object from `QueryApiImpl`.
 //!
-//! As documented for the public API: a queue has a work port and a
+//! as documented for the public API: a queue has a work port and a
 //! completion port, each dispatched manually (the title calls dispatch),
 //! on a thread pool, serialised on one thread, or immediately on the
-//! submitting thread. A null queue handle means the process queue. An
+//! submitting thread. a null queue handle means the process queue. an
 //! async block's system area holds its status and result size, so both
 //! stay readable after our state for the call is gone.
 #![allow(non_snake_case)]
@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 
 use super::xgameruntime::{Guid, HRESULT, Interface, Methods, Object, S_OK, add_ref, missing};
 
-/// The task-queue provider; it is also the interface id titles ask for.
+/// the task-queue provider; it is also the interface id titles ask for.
 pub const PROVIDER: Guid = Guid {
     data1: 0x073b_7dcb,
     data2: 0x1fcf,
@@ -66,16 +66,16 @@ impl Mode {
     }
 }
 
-/// A queued callback or provider work tied to the call that scheduled it.
+/// a queued callback or provider work tied to the call that scheduled it.
 enum TaskCallback {
     Queue(Callback),
-    Completion(CompletionRoutine), // Captured before status publication (morfin #5490).
-    // Adapted from s3lverd's larp #4913. Dropping a rejected or discarded task releases its call.
+    Completion(CompletionRoutine), // captured before status publication (morfin #5490).
+    // adapted from s3lverd's larp #4913. dropping a rejected or discarded task releases its call.
     AsyncWork(Arc<Call>),
     Background(Background),
 }
 
-/// A callback and its context (addresses, so tasks can cross threads).
+/// a callback and its context (addresses, so tasks can cross threads).
 struct Task {
     context: usize,
     callback: TaskCallback,
@@ -97,7 +97,7 @@ impl Task {
     }
 }
 
-/// A termination callback and its context.
+/// a termination callback and its context.
 struct TermCallback {
     context: usize,
     callback: usize,
@@ -120,7 +120,7 @@ impl TermCallback {
     }
 }
 
-/// Per-queue termination and outstanding-work state owned independently of
+/// per-queue termination and outstanding-work state owned independently of
 /// [`Queue`] and [`Port`] so queued [`ScheduledTask`]s never form a strong
 /// reference cycle back to their `Queue`.
 struct QueueAccounting {
@@ -200,9 +200,9 @@ impl QueueAccounting {
     }
 }
 
-/// Tracks one outstanding piece of work belonging to a [`Queue`].
+/// tracks one outstanding piece of work belonging to a [`Queue`].
 ///
-/// Created atomically while checking `!terminated`, and dropped only after
+/// created atomically while checking `!terminated`, and dropped only after
 /// the callback has returned (or been rejected before `submit` succeeded).
 struct WorkGuard(Option<Arc<QueueAccounting>>);
 
@@ -211,7 +211,7 @@ impl WorkGuard {
         self.0.as_ref().expect("live work guard")
     }
 
-    // A disk worker must be able to release the reservation without running
+    // a disk worker must be able to release the reservation without running
     // title code, even when it makes termination callbacks runnable.
     fn release(&mut self) -> Option<Background> {
         let accounting = self.0.take()?;
@@ -234,7 +234,7 @@ impl Drop for WorkGuard {
     }
 }
 
-/// Tracks one executing termination callback so `XTaskQueueTerminate(wait=true)`
+/// tracks one executing termination callback so `XTaskQueueTerminate(wait=true)`
 /// returns only after termination callbacks have finished.
 struct RunningCallbackGuard(Arc<QueueAccounting>);
 
@@ -248,7 +248,7 @@ impl Drop for RunningCallbackGuard {
     }
 }
 
-/// A task bound to the [`Queue`] it was submitted through via its independent
+/// a task bound to the [`Queue`] it was submitted through via its independent
 /// [`QueueAccounting`] token.
 struct ScheduledTask {
     task: Task,
@@ -308,7 +308,7 @@ impl Port {
             ready: Condvar::new(),
         });
         if mode == Mode::Serialized {
-            // The worker ends once it holds the last reference (every queue
+            // the worker ends once it holds the last reference (every queue
             // using the port is closed) and nothing is left to run.
             let worker = port.clone();
             std::thread::spawn(move || {
@@ -356,14 +356,14 @@ impl Port {
         let mut tasks = lock(&self.tasks);
         let removed = drain_queue_tasks(&mut tasks, accounting);
         drop(tasks);
-        // Dispatches waiting on this queue end: nothing more will come.
+        // dispatches waiting on this queue end: nothing more will come.
         // (Those of other queues on the port see theirs is open and wait
         // on.) After the lock above, so none misses both flag and wake.
         self.ready.notify_all();
         removed
     }
 
-    /// The next queued task, waiting up to `timeout_ms`, or until `ended`
+    /// the next queued task, waiting up to `timeout_ms`, or until `ended`
     /// (checked whenever the port is woken) says no task will come.
     fn take(&self, timeout_ms: u32, ended: impl Fn() -> bool) -> Option<ScheduledTask> {
         let waiting = |t: &mut VecDeque<ScheduledTask>| t.is_empty() && !ended();
@@ -386,11 +386,11 @@ impl Port {
     }
 }
 
-/// The thread pool behind thread-pool ports: idle workers are reused, and a
+/// the thread pool behind thread-pool ports: idle workers are reused, and a
 /// new one starts whenever more tasks wait than workers idle, so a callback
-/// that blocks on another never starves it. Workers stay for reuse.
+/// that blocks on another never starves it. workers stay for reuse.
 struct Pool {
-    /// Queued tasks and the number of idle workers.
+    /// queued tasks and the number of idle workers.
     state: Mutex<(VecDeque<ScheduledTask>, usize)>,
     ready: Condvar,
 }
@@ -407,7 +407,7 @@ impl Pool {
             return Err(task);
         }
         if state.0.len() >= state.1 {
-            // Refuse before enqueueing on launch failure. A completion can
+            // refuse before enqueueing on launch failure. a completion can
             // still use complete_call's inline fallback.
             let worker = std::thread::Builder::new().spawn(move || {
                 morfin_host_tracy::thread_name("xasync: worker");
@@ -456,7 +456,7 @@ struct TermState {
     running_callbacks: usize,
 }
 
-/// A queue handle is `Arc::into_raw` of this; duplicating and closing a
+/// a queue handle is `Arc::into_raw` of this; duplicating and closing a
 /// handle add and drop a reference.
 pub struct Queue {
     ports: [Arc<Port>; 2],
@@ -464,7 +464,7 @@ pub struct Queue {
     accounting: Arc<QueueAccounting>,
 }
 
-// A nested callback can reenter any of its ancestors. Match the queue's
+// a nested callback can reenter any of its ancestors. match the queue's
 // accounting token (ports can be shared) and the call's private generation.
 struct CallbackFrame {
     queue: *const QueueAccounting,
@@ -529,16 +529,16 @@ impl Queue {
         S_OK
     }
 
-    /// Delivers `task` unless the queue was terminated; returns `Err(task)` if terminated.
+    /// delivers `task` unless the queue was terminated; returns `Err(task)` if terminated.
     fn deliver(self: &Arc<Self>, port: u32, task: ScheduledTask) -> Result<(), ScheduledTask> {
-        // Adapted from pLexiiCoGrapher's VODKA #1391. Immediate dispatch or
+        // adapted from pLexiiCoGrapher's VODKA #1391. immediate dispatch or
         // a fast worker can release the task's reservation inside submit.
-        // Keep termination from overtaking even the monitor snapshot.
+        // keep termination from overtaking even the monitor snapshot.
         let Some(_monitor_work) = self.accounting.try_acquire_work() else {
             return Err(task);
         };
         self.ports[port as usize].submit(task)?;
-        // Copied out: a monitor may unregister itself.
+        // copied out: a monitor may unregister itself.
         let monitors = lock(&self.monitors).clone();
         if monitors.is_empty() {
             return Ok(());
@@ -575,7 +575,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 pub(super) type Background = Box<dyn FnOnce() + Send>;
 
-/// Host work bypasses the title's ports. Return the task intact on refusal
+/// host work bypasses the title's ports. return the task intact on refusal
 /// so the caller can choose a safe point for reentrant inline delivery.
 pub(super) fn background(work: Background) -> Result<(), Background> {
     static HOST: LazyLock<Arc<QueueAccounting>> = LazyLock::new(QueueAccounting::new);
@@ -597,7 +597,7 @@ fn background_or_inline(work: Background) {
     }
 }
 
-/// The process queue: `None` until first used (then a thread-pool queue),
+/// the process queue: `None` until first used (then a thread-pool queue),
 /// `Some(None)` once the title clears it.
 static PROCESS_QUEUE: Mutex<Option<Option<Arc<Queue>>>> = Mutex::new(None);
 
@@ -612,7 +612,7 @@ fn process_queue() -> Option<Arc<Queue>> {
         .clone()
 }
 
-/// A new reference to the queue behind `handle` (null: the process queue).
+/// a new reference to the queue behind `handle` (null: the process queue).
 fn queue(handle: *const Queue) -> Option<Arc<Queue>> {
     if handle.is_null() {
         return process_queue();
@@ -637,7 +637,7 @@ pub fn XTaskQueueCreate(work: u32, completion: u32, out: *mut *const Queue) -> H
     S_OK
 }
 
-/// A port handle points at the port, which its queue keeps alive.
+/// a port handle points at the port, which its queue keeps alive.
 pub fn XTaskQueueGetPort(handle: *const Queue, port: u32, out: *mut *const c_void) -> HRESULT {
     let Some(queue) = queue(handle) else {
         return E_INVALIDARG;
@@ -689,7 +689,7 @@ pub fn XTaskQueueCloseHandle(handle: *const Queue) {
     }
 }
 
-/// Runs one queued callback of a manual port; false if none came in time,
+/// runs one queued callback of a manual port; false if none came in time,
 /// or none can come: the queue was terminated (which ends a wait under way,
 /// as a dispatcher thread's loop expects).
 pub fn XTaskQueueDispatch(handle: *const Queue, port: u32, timeout_ms: u32) -> bool {
@@ -725,15 +725,15 @@ pub fn XTaskQueueSubmitDelayedCallback(
     }
 }
 
-/// Cancels what is still queued for this queue (callbacks see `canceled`),
+/// cancels what is still queued for this queue (callbacks see `canceled`),
 /// refuses new work, and invokes `callback` after all outstanding work for
 /// this queue has finished.
 ///
-/// With `wait == true`, blocks until all outstanding work is canceled or
+/// with `wait == true`, blocks until all outstanding work is canceled or
 /// completed and `callback` (plus any previously registered termination
-/// callbacks) has returned. With `wait == false`, cancellation and termination
+/// callbacks) has returned. with `wait == false`, cancellation and termination
 /// run asynchronously unless the pool refuses the work, then inline.
-/// A callback cannot synchronously wait for its own return. Reject that call
+/// a callback cannot synchronously wait for its own return. reject that call
 /// without starting termination so it can retry with `wait == false`.
 pub fn XTaskQueueTerminate(
     handle: *const Queue,
@@ -830,7 +830,7 @@ pub fn XTaskQueueUnregisterMonitor(handle: *const Queue, token: u64) {
     }
 }
 
-/// A new handle to the process queue, if there is one.
+/// a new handle to the process queue, if there is one.
 pub fn XTaskQueueGetCurrentProcessTaskQueue(out: *mut *const Queue) -> bool {
     let found = process_queue();
     if !out.is_null() {
@@ -849,7 +849,7 @@ pub fn XTaskQueueSetCurrentProcessTaskQueue(handle: *const Queue) {
     *lock(&PROCESS_QUEUE) = Some(new);
 }
 
-/// An async block: what the title fills in, then the system area.
+/// an async block: what the title fills in, then the system area.
 #[repr(C)]
 pub struct AsyncBlock {
     pub queue: *const Queue,
@@ -873,12 +873,12 @@ const OP_GET_RESULT: u32 = 2;
 const OP_CANCEL: u32 = 3;
 const OP_CLEANUP: u32 = 4;
 
-// Provider overlap reported by pLexiiCoGrapher in VODKA #1391. As in
+// provider overlap reported by pLexiiCoGrapher in VODKA #1391. as in
 // libHttpClient's AsyncLib, the provider (including XAsyncRun) gets a stable
-// copy. Only the completion routine receives the caller's recyclable block.
+// copy. only the completion routine receives the caller's recyclable block.
 struct ProviderBlock(UnsafeCell<AsyncBlock>);
 
-// SAFETY: Arc<Call> pins the block. Its header is immutable after registration,
+// SAFETY: Arc<Call> pins the block. its header is immutable after registration,
 // the queue is retained through cleanup and the context is opaque to us.
 unsafe impl Send for ProviderBlock {}
 // SAFETY: concurrent status/size accesses use only the atomic words below.
@@ -891,16 +891,16 @@ struct CallState {
     claimed: Option<(HRESULT, usize)>,
     deferred: bool,
     result: Option<HRESULT>,
-    // No unread payload remains. The last provider owns private cleanup.
+    // no unread payload remains. the last provider owns private cleanup.
     consumed: bool,
-    // Take this at cleanup, breaking Queue -> queued work -> Call -> Queue
+    // take this at cleanup, breaking Queue -> queued work -> Call -> Queue
     // even if a canceled task is never dispatched on a manual port.
     queue: Option<Arc<Queue>>,
-    // Host work or a scheduled task handing off to deferred completion.
+    // host work or a scheduled task handing off to deferred completion.
     work: Option<WorkGuard>,
 }
 
-/// One call in flight, until its result is taken or it fails.
+/// one call in flight, until its result is taken or it fails.
 struct Call {
     caller: usize,
     block: ProviderBlock,
@@ -932,8 +932,8 @@ impl Call {
     }
 
     fn run_work(&self, canceled: bool, work: WorkGuard) {
-        // A queued task owns this generation, even if the caller reused its
-        // address. Close admission and count entry under the same lock.
+        // a queued task owns this generation, even if the caller reused its
+        // address. close admission and count entry under the same lock.
         let admitted = {
             let mut state = lock(&self.state);
             let admitted = state.claimed.is_none() && !state.canceling;
@@ -950,9 +950,9 @@ impl Call {
             };
             complete_call(self, hr, 0);
         }
-        // A drain can finish while Begin or Cancel is still inside title
-        // code. Hand one reservation to the winning completion before the
-        // last exit can publish. Never reserve again on a terminated queue.
+        // a drain can finish while Begin or Cancel is still inside title
+        // code. hand one reservation to the winning completion before the
+        // last exit can publish. never reserve again on a terminated queue.
         {
             let mut state = lock(&self.state);
             if (state.claimed.is_some() || state.canceling)
@@ -973,14 +973,14 @@ impl Call {
         if state.active != 0 {
             return;
         }
-        // Both GetResult and reentrant zero-size publication detach the
+        // both GetResult and reentrant zero-size publication detach the
         // caller before their provider can exit.
         if state.consumed {
             drop(state);
             drop(self.cleanup());
-            // A manual port may have drained scheduled work after an
-            // immediate completion. Its reservation spans private cleanup.
-            // Drop it unlocked: this can dispatch termination callbacks.
+            // a manual port may have drained scheduled work after an
+            // immediate completion. its reservation spans private cleanup.
+            // drop it unlocked: this can dispatch termination callbacks.
             let work = lock(&self.state).work.take();
             drop(work);
         } else if state.deferred {
@@ -997,7 +997,7 @@ impl Call {
     }
 }
 
-/// Both addresses identify the same call until consumption. The private
+/// both addresses identify the same call until consumption. the private
 /// address remains registered through the last provider's cleanup.
 static CALLS: LazyLock<Mutex<HashMap<usize, Arc<Call>>>> = LazyLock::new(Default::default);
 
@@ -1005,7 +1005,7 @@ fn call(block: *mut AsyncBlock) -> Option<Arc<Call>> {
     lock(&CALLS).get(&(block as usize)).cloned()
 }
 
-/// The block's status and result-size words.
+/// the block's status and result-size words.
 fn words(block: *mut AsyncBlock) -> (&'static AtomicUsize, &'static AtomicUsize) {
     // SAFETY: the title's block outlives the call; its system area is ours.
     unsafe {
@@ -1032,7 +1032,7 @@ pub fn XAsyncBegin(
         Ok(call) => call,
         Err(hr) => return hr,
     };
-    // A failed begin fails the call, so the completion routine still runs.
+    // a failed begin fails the call, so the completion routine still runs.
     let hr = call.provider(OP_BEGIN, 0, std::ptr::null_mut());
     if hr < 0 {
         complete_call(&call, hr, 0);
@@ -1069,7 +1069,7 @@ fn register(
     };
     let provider = match registration {
         Registration::Provider(provider) => {
-            // Admit Begin before cancellation can observe the new call.
+            // admit Begin before cancellation can observe the new call.
             state.active = 1;
             provider
         }
@@ -1078,8 +1078,8 @@ fn register(
             extern "system" fn noop(_: u32, _: *const ProviderData) -> HRESULT {
                 S_OK
             }
-            // Reserve before publishing the call to cancellation or waiters.
-            // Admission can hold the save order lock: refusal must leave the
+            // reserve before publishing the call to cancellation or waiters.
+            // admission can hold the save order lock: refusal must leave the
             // block untouched and must never call title code inline.
             let queue = state.queue.as_ref().ok_or(E_INVALIDARG)?;
             state.work = Some(queue.accounting.try_acquire_work().ok_or(E_ABORT)?);
@@ -1109,10 +1109,10 @@ fn register(
     Ok(call)
 }
 
-/// Capture the exact call at registration for a status-only host operation.
-/// Cancellation can already have freed or recycled the block by dispatch.
-/// Publish against this call before returning any reentrant delivery work.
-/// A late finish after cancellation does nothing, even after block reuse.
+/// capture the exact call at registration for a status-only host operation.
+/// cancellation can already have freed or recycled the block by dispatch.
+/// publish against this call before returning any reentrant delivery work.
+/// a late finish after cancellation does nothing, even after block reuse.
 pub(super) fn pending_status(
     block: *mut AsyncBlock,
     identity: *const c_void,
@@ -1126,7 +1126,7 @@ pub(super) fn pending_status(
     Ok(move |hr| -> Option<Background> {
         let mut completion = publish_call(&call, hr, 0)?;
         if completion.routine.is_none() {
-            // No completion port to submit to. Only termination might need
+            // no completion port to submit to. only termination might need
             // a worker, so ordinary status-only saves stay allocation-free here.
             return completion.work.as_mut()?.release();
         }
@@ -1134,7 +1134,7 @@ pub(super) fn pending_status(
     })
 }
 
-/// Queues the provider's `DoWork` on the block's work port.
+/// queues the provider's `DoWork` on the block's work port.
 pub fn XAsyncSchedule(block: *mut AsyncBlock, delay_ms: u32) -> HRESULT {
     let Some(call) = call(block) else {
         return E_INVALIDARG;
@@ -1154,7 +1154,7 @@ pub fn XAsyncSchedule(block: *mut AsyncBlock, delay_ms: u32) -> HRESULT {
     queue.submit(WORK, delay_ms, task)
 }
 
-/// Records the result (the first one wins), wakes waiters and queues the
+/// records the result (the first one wins), wakes waiters and queues the
 /// completion routine on the block's completion port.
 pub fn XAsyncComplete(block: *mut AsyncBlock, result: HRESULT, required_size: usize) {
     if let Some(call) = call(block) {
@@ -1180,7 +1180,7 @@ impl Completion {
         if let Some(routine) = self.routine {
             let block = self.address as *mut AsyncBlock;
             let task = Task::completion(block, routine);
-            // Cleanup may have closed the caller's last handle. Keep our
+            // cleanup may have closed the caller's last handle. keep our
             // reference through the inline callback on queue refusal.
             if let Some(queue) = &self.queue {
                 if queue.submit(COMPLETION, 0, task) != S_OK {
@@ -1192,7 +1192,7 @@ impl Completion {
                 routine(block);
             }
         }
-        // A queued callback now has its own WorkGuard. If termination raced
+        // a queued callback now has its own WorkGuard. if termination raced
         // submission, the inline fallback has returned before we unblock it.
         drop(self.work);
     }
@@ -1209,8 +1209,8 @@ fn publish_call(call: &Call, result: HRESULT, required_size: usize) -> Option<Co
     state.claimed = Some((result, required_size));
     let status_only = result < 0 || required_size == 0;
     if status_only && state.active != 0 {
-        // An immediate work monitor or the provider itself can wait before
-        // this frame unwinds. Publish the outcome like a consumable payload,
+        // an immediate work monitor or the provider itself can wait before
+        // this frame unwinds. publish the outcome like a consumable payload,
         // retaining the private generation until the last provider exits.
         if !state.canceling && call.in_provider() {
             state.consumed = true;
@@ -1225,7 +1225,7 @@ fn publish_call(call: &Call, result: HRESULT, required_size: usize) -> Option<Co
 }
 
 impl Call {
-    /// Only the winning completion (or its last provider exit) gets here.
+    /// only the winning completion (or its last provider exit) gets here.
     fn publish(&self, result: HRESULT, required_size: usize, cleanup_now: bool) -> Completion {
         let release_now = result < 0 || required_size == 0;
         let queue = if cleanup_now {
@@ -1233,8 +1233,8 @@ impl Call {
         } else {
             lock(&self.state).queue.clone()
         };
-        // Keep removal and publication atomic to waiters and registration.
-        // Publish the caller's status last: it may immediately free the block.
+        // keep removal and publication atomic to waiters and registration.
+        // publish the caller's status last: it may immediately free the block.
         let mut calls = lock(&CALLS);
         let mut state = lock(&self.state);
         if release_now {
@@ -1262,11 +1262,11 @@ pub fn XAsyncGetStatus(block: *mut AsyncBlock, wait: bool) -> HRESULT {
     }
     if wait && let Some(call) = call(block) {
         let state = lock(&call.state);
-        // Cancellation and cleanup must finish before public status changes.
-        // A provider on this stack cannot wait for its own return.
+        // cancellation and cleanup must finish before public status changes.
+        // a provider on this stack cannot wait for its own return.
         if call.in_provider() {
-            // Only the provider's private block may observe a pending claim.
-            // The caller may free or reuse its block as soon as it sees a
+            // only the provider's private block may observe a pending claim.
+            // the caller may free or reuse its block as soon as it sees a
             // terminal result, so its status words must already be final.
             return if block == call.block.0.get() {
                 state.claimed.map_or(E_ILLEGAL_METHOD_CALL, |(hr, _)| hr)
@@ -1288,7 +1288,7 @@ pub fn XAsyncGetResultSize(block: *mut AsyncBlock, out: *mut usize) -> HRESULT {
         return E_INVALIDARG;
     }
     let hr = status(block);
-    // Any nonnegative completion carries a result, not just S_OK: S_FALSE
+    // any nonnegative completion carries a result, not just S_OK: S_FALSE
     // is a success code too and a provider may return data with it.
     if hr >= 0 {
         // SAFETY: checked non-null.
@@ -1297,7 +1297,7 @@ pub fn XAsyncGetResultSize(block: *mut AsyncBlock, out: *mut usize) -> HRESULT {
     hr
 }
 
-/// Asks the provider to cancel; the call fails with `E_ABORT` unless the
+/// asks the provider to cancel; the call fails with `E_ABORT` unless the
 /// provider completed it first.
 pub fn XAsyncCancel(block: *mut AsyncBlock) {
     if let Some(call) = call(block) {
@@ -1315,7 +1315,7 @@ pub fn XAsyncCancel(block: *mut AsyncBlock) {
     }
 }
 
-/// Has the provider write the result into `buffer`, then ends the call.
+/// has the provider write the result into `buffer`, then ends the call.
 pub fn XAsyncGetResult(
     block: *mut AsyncBlock,
     identity: *const c_void,
@@ -1326,7 +1326,7 @@ pub fn XAsyncGetResult(
     if block.is_null() {
         return E_INVALIDARG;
     }
-    // Read status, size and generation together. A competing GetResult can
+    // read status, size and generation together. a competing GetResult can
     // detach this address and the next call can already have a new size.
     let calls = lock(&CALLS);
     let hr = status(block);
@@ -1361,14 +1361,14 @@ pub fn XAsyncGetResult(
         // SAFETY: checked non-null.
         unsafe { used.write(size) };
     }
-    // Consumption frees the caller for reuse even if an outer DoWork is
-    // still active. Its eventual cleanup knows only the private address.
+    // consumption frees the caller for reuse even if an outer DoWork is
+    // still active. its eventual cleanup knows only the private address.
     lock(&CALLS).remove(&call.caller);
     call.exit_provider();
     hr
 }
 
-/// Starts a call on `block` that is already over: it completes with `hr`
+/// starts a call on `block` that is already over: it completes with `hr`
 /// and no result data, through the block's completion port as usual.
 pub fn finished(block: *mut AsyncBlock, identity: *const c_void, hr: HRESULT) -> HRESULT {
     finished_with(
@@ -1378,7 +1378,7 @@ pub fn finished(block: *mut AsyncBlock, identity: *const c_void, hr: HRESULT) ->
     )
 }
 
-/// Like [`finished`], with the bytes `XAsyncGetResult` hands out for
+/// like [`finished`], with the bytes `XAsyncGetResult` hands out for
 /// `identity` (an error has none).
 pub fn finished_with(
     block: *mut AsyncBlock,
@@ -1395,7 +1395,7 @@ pub fn finished_with(
             // SAFETY: boxed in `finished_with`; nothing runs after cleanup.
             OP_CLEANUP => drop(unsafe { Box::from_raw(result) }),
             OP_BEGIN => {
-                // SAFETY: as above. Copied out: completing may clean up.
+                // SAFETY: as above. copied out: completing may clean up.
                 let (hr, len) = match unsafe { &*result } {
                     Ok(bytes) => (S_OK, bytes.len()),
                     Err(hr) => (*hr, 0),
@@ -1423,14 +1423,14 @@ pub fn finished_with(
         Some(provider),
     );
     if hr < 0 {
-        // Refused before the call existed, so no cleanup will come.
+        // refused before the call existed, so no cleanup will come.
         // SAFETY: still ours.
         drop(unsafe { Box::from_raw(context) });
     }
     hr
 }
 
-/// Like [`finished_with`], but the result comes from `work`, run on a
+/// like [`finished_with`], but the result comes from `work`, run on a
 /// thread of ours; the call stays pending until it returns (a dialog, say).
 pub fn pending_with(
     block: *mut AsyncBlock,
@@ -1442,7 +1442,7 @@ pub fn pending_with(
     })
 }
 
-// Adapted from pLexiiCoGrapher's VODKA #1391. Cancellation can release the
+// adapted from pLexiiCoGrapher's VODKA #1391. cancellation can release the
 // provider's reference and recycle the block while the dialog is still open.
 fn spawn_pending_with(
     block: *mut AsyncBlock,
@@ -1485,7 +1485,7 @@ fn spawn_pending_with(
     let worker_call = Arc::clone(&call);
     let launched = spawn(Box::new(move || {
         morfin_host_tracy::thread_name("xasync: asynchronous work");
-        // Its completion can run the title's callback on this thread.
+        // its completion can run the title's callback on this thread.
         super::placement::title_thread();
         let (hr, len) = match work() {
             Ok(result) => {
@@ -1495,19 +1495,19 @@ fn spawn_pending_with(
             }
             Err(hr) => (hr, 0),
         };
-        // A canceled call rejects this completion before accessing the block.
+        // a canceled call rejects this completion before accessing the block.
         complete_call(&worker_call, hr, len);
     }));
     if let Err(error) = launched {
         tracing::warn!(%error, "could not start async worker");
-        // Registration accepted the call. Only its winning completion may
+        // registration accepted the call. only its winning completion may
         // clean up the provider, even if cancellation already reused the block.
         complete_call(&call, E_FAIL, 0);
     }
     S_OK
 }
 
-/// The result of a call begun with [`finished_with`] for `identity`, as a
+/// the result of a call begun with [`finished_with`] for `identity`, as a
 /// `T` written through `out`.
 pub fn result<T>(block: *mut AsyncBlock, identity: *const c_void, out: *mut T) -> HRESULT {
     XAsyncGetResult(
@@ -1519,7 +1519,7 @@ pub fn result<T>(block: *mut AsyncBlock, identity: *const c_void, out: *mut T) -
     )
 }
 
-/// The bytes of a value, for [`finished_with`].
+/// the bytes of a value, for [`finished_with`].
 pub fn bytes<T: Copy>(value: T) -> Vec<u8> {
     // SAFETY: a `Copy` value is plain data; padding bytes are never read.
     unsafe { std::slice::from_raw_parts((&raw const value).cast::<u8>(), size_of::<T>()) }.to_vec()
@@ -1527,7 +1527,7 @@ pub fn bytes<T: Copy>(value: T) -> Vec<u8> {
 
 type Work = extern "system" fn(*mut AsyncBlock) -> HRESULT;
 
-/// Runs `work` on the block's work port as an async call of its own; its
+/// runs `work` on the block's work port as an async call of its own; its
 /// return value is the call's result.
 pub fn XAsyncRun(block: *mut AsyncBlock, work: Option<Work>) -> HRESULT {
     extern "system" fn provider(op: u32, data: *const ProviderData) -> HRESULT {
@@ -1556,12 +1556,12 @@ pub fn XAsyncRun(block: *mut AsyncBlock, work: Option<Work>) -> HRESULT {
     )
 }
 
-// The object `QueryApiImpl` returns. Each method takes the object first,
+// the object `QueryApiImpl` returns. each method takes the object first,
 // then the API's arguments; slot offsets as titles call them.
 
 pub static OBJECT: Object = Object::new("task queue", &VTABLE);
 
-/// Its interface id is the provider's.
+/// its interface id is the provider's.
 pub const INTERFACES: &[Interface] = &[(PROVIDER, PROVIDER, &OBJECT)];
 
 type This = *const Object;
@@ -1682,7 +1682,7 @@ extern "system" fn m_get_process_queue(_: This, out: *mut *const Queue) -> bool 
 extern "system" fn m_set_process_queue(_: This, q: *const Queue) {
     XTaskQueueSetCurrentProcessTaskQueue(q)
 }
-/// The runtime's debug check that the caller is not a time-critical thread,
+/// the runtime's debug check that the caller is not a time-critical thread,
 /// which every runtime call in a title makes first.
 extern "system" fn m_check_thread(_: This) {}
 
@@ -1783,7 +1783,7 @@ mod tests {
 
     struct StatusProbe {
         queue: std::sync::Weak<Queue>,
-        // Status and whether termination still counts the callback.
+        // status and whether termination still counts the callback.
         completions: Mutex<Vec<(HRESULT, bool)>>,
     }
 
@@ -1822,7 +1822,7 @@ mod tests {
             hr
         });
 
-        // Synchronize on termination itself, before allowing the disk result.
+        // synchronize on termination itself, before allowing the disk result.
         let (term, _) = accounting
             .term_cv
             .wait_timeout_while(lock(&accounting.term), Duration::from_secs(5), |t| {
@@ -2089,7 +2089,7 @@ mod tests {
         });
         let raw_ctx = (&*ctx as *const Ctx).cast_mut().cast();
 
-        // A multi-second delay must be woken promptly on termination rather than
+        // a multi-second delay must be woken promptly on termination rather than
         // blocking for the full delay duration.
         assert_eq!(
             XTaskQueueSubmitDelayedCallback(q, WORK, 5_000, raw_ctx, Some(delayed_cb)),
@@ -2122,7 +2122,7 @@ mod tests {
             let data = unsafe { &*data };
             if op == OP_CLEANUP {
                 let gate = unsafe { &*data.context.cast::<CleanupGate>() };
-                // Re-entrantly querying status and attempting completion inside OP_CLEANUP
+                // re-entrantly querying status and attempting completion inside OP_CLEANUP
                 // must neither deadlock nor observe a prematurely published terminal status.
                 let st = XAsyncGetStatus(data.block, false);
                 gate.saw_status_in_cleanup.store(st as u32 as usize, Ordering::Release);
@@ -2141,7 +2141,7 @@ mod tests {
         }
 
         let q = manual_queue();
-        // Exercise both zero-size success (`S_OK`, 0) and failure (`E_ABORT`, 0) paths.
+        // exercise both zero-size success (`S_OK`, 0) and failure (`E_ABORT`, 0) paths.
         for terminal in [S_OK, E_ABORT] {
             let mut block = Box::new(AsyncBlock {
                 queue: q,
@@ -2191,7 +2191,7 @@ mod tests {
             waiter.join().unwrap();
             completer.join().unwrap();
 
-            // Immediately reusing the same AsyncBlock address after wait=true returns must succeed.
+            // immediately reusing the same AsyncBlock address after wait=true returns must succeed.
             assert_eq!(
                 XAsyncBegin(&mut *block, std::ptr::null_mut(), std::ptr::null(), std::ptr::null(), Some(noop_provider)),
                 S_OK

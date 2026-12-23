@@ -1,22 +1,22 @@
-//! The hooks we place in the title's own code, by build: where each
+//! the hooks we place in the title's own code, by build: where each
 //! function is, what its first instructions are (the signature a detour
 //! checks before it writes, and what it moves), and what the function
-//! means to us. Offsets are for one exact executable.
+//! means to us. offsets are for one exact executable.
 
-/// A title function to detour.
+/// a title function to detour.
 #[derive(Debug, Clone, Copy)]
 pub struct Function {
-    /// Its offset in the image.
+    /// its offset in the image.
     pub rva: usize,
-    /// Its first whole instructions, five bytes or more: what the detour's
-    /// jump displaces. None is a relative branch or a branch's target.
+    /// its first whole instructions, five bytes or more: what the detour's
+    /// jump displaces. none is a relative branch or a branch's target.
     pub entry: &'static [u8],
-    /// Offsets in `entry` of the 32-bit displacements of RIP-relative
+    /// offsets in `entry` of the 32-bit displacements of RIP-relative
     /// operands.
     pub rip_relative: &'static [usize],
 }
 
-/// Streamed buffers on the card as pieces of the layer's buffers
+/// streamed buffers on the card as pieces of the layer's buffers
 /// (`morfin_host_gpu` `pieces`, `apps/morfin-host` `pieces.rs`): the title functions
 /// that give a buffer object its GPU address or read one, replaced whole
 /// (each with its first instructions, compared before the replacement's
@@ -47,14 +47,14 @@ pub struct Pieces {
     /// `gbuf_uav_alias_slot_create_q(slot, key, source) -> byte`: an
     /// unordered-access buffer over the compute graph's constants.
     pub uav_alias: Function,
-    /// The thirteen `mov rdx, [reg+18h]` that load a buffer's memory as the
+    /// the thirteen `mov rdx, [reg+18h]` that load a buffer's memory as the
     /// address given to a root view setter.
     pub loads: &'static [Load],
     pub calls: PiecesCalls,
     pub globals: PiecesGlobals,
-    /// In the graphics context: the root view's address and size, the
+    /// in the graphics context: the root view's address and size, the
     /// dirty byte (bit 0x10), the transient page whose reference the setter
-    /// lets go. In the compute context: the address, the size, the dirty
+    /// lets go. in the compute context: the address, the size, the dirty
     /// byte.
     pub graphics_address_at: usize,
     pub graphics_size_at: usize,
@@ -65,7 +65,7 @@ pub struct Pieces {
     pub compute_dirty_at: usize,
 }
 
-/// A load in title code rewritten in place: its bytes and what they become
+/// a load in title code rewritten in place: its bytes and what they become
 /// (the same length).
 #[derive(Debug, Clone, Copy)]
 pub struct Load {
@@ -74,7 +74,7 @@ pub struct Load {
     pub new: &'static [u8],
 }
 
-/// Title functions the pieces' replacements call, by offset in the image.
+/// title functions the pieces' replacements call, by offset in the image.
 #[derive(Debug, Clone, Copy)]
 pub struct PiecesCalls {
     /// `xmem_alloc_gpu_memory(gpu_kind, cpu_kind, size, align) -> memory`.
@@ -107,7 +107,7 @@ pub struct PiecesCalls {
     pub buffer_release: usize,
 }
 
-/// Title globals the pieces' replacements read, by offset in the image.
+/// title globals the pieces' replacements read, by offset in the image.
 #[derive(Debug, Clone, Copy)]
 pub struct PiecesGlobals {
     /// `g_rdev_device` (its method +0x428 makes a resource at an address)
@@ -115,32 +115,32 @@ pub struct PiecesGlobals {
     /// constant-view record; else the record is written inline).
     pub device: usize,
     pub device_main: usize,
-    /// The resource interface's identifier the creation passes, and the
+    /// the resource interface's identifier the creation passes, and the
     /// qword of the buffer description's format, sample count, quality and
     /// layout (`qword_14615C080`).
     pub resource_iid: usize,
     pub buffer_desc: usize,
-    /// The pager's windows: A's base, their size, B's base.
+    /// the pager's windows: A's base, their size, B's base.
     pub window_a: usize,
     pub window_size: usize,
     pub window_b: usize,
-    /// The vtables a buffer object has at its creation when placed in a
+    /// the vtables a buffer object has at its creation when placed in a
     /// streamed resource (`gbuf_place_from_resource`) and when a vertex
     /// buffer (`gbuf_vertex_buffer_create`, a vertex copy's in the arena).
     pub placed_vtable: usize,
     pub vertex_vtable: usize,
 }
 
-/// The streaming pager's statements about its physical chunks, the bytes
+/// the streaming pager's statements about its physical chunks, the bytes
 /// the GPU reads of a streamed resource.
 #[derive(Debug, Clone, Copy)]
 pub struct StreamedChunks {
     /// `xmem_pager_writeback_ranges_if_unaliased_q(map)`: every store's
     /// place function ends with it, on the resource's map, once the
-    /// resource is built. It walks the map's physical chunks and on the
+    /// resource is built. it walks the map's physical chunks and on the
     /// console writes their cache lines back only when the pager's two
     /// windows are one: the title's own point at which those chunks are
-    /// final. The map: byte +0 the virtual chunks' count, +1 the physical
+    /// final. the map: byte +0 the virtual chunks' count, +1 the physical
     /// chunks', chunks of 24 bytes `{source, destination, size}` from +16,
     /// the physical ones after the virtual ones; a destination is an
     /// address in window A.
@@ -150,33 +150,33 @@ pub struct StreamedChunks {
     /// free at once, for the next hand-out).
     pub release: Function,
     /// `xmem_resource_map_release_q(manager, map)`: releases a resource's
-    /// chunks, the last first. Chunks under 0x801 bytes go back to the tiny
+    /// chunks, the last first. chunks under 0x801 bytes go back to the tiny
     /// slab one by one (`release` sees only a slab block that empties),
     /// and a map with a page count at +2 goes back whole
     /// (`xmem_stream_free_resource_map`), neither through `release`.
     pub release_map: Function,
-    /// Offsets in the image of the title's globals: window A's base (the
+    /// offsets in the image of the title's globals: window A's base (the
     /// CPU's), the windows' size, window B's base (the GPU's).
     pub window_a: usize,
     pub window_size: usize,
     pub window_b: usize,
-    /// The three functions that write the vertices of a vertex-buffer
+    /// the three functions that write the vertices of a vertex-buffer
     /// editor copy, each `fn(owner, ...)` of at most four integer
     /// arguments: `gbuf_vertex_copy_fill_q`,
     /// `gbuf_vertex_copy_fill_from_editor_q`, `gbuf_vertex_copy_fill_b_q`.
-    /// The copy's memory is an allocation in the pager's windows that its
+    /// the copy's memory is an allocation in the pager's windows that its
     /// vertex buffer uses in place (made before any vertex is written); the
     /// bytes are final when the function returns, with the copy at
     /// owner +32 and its memory at copy +24.
     pub vertex_copy_fills: [Function; 3],
 }
 
-/// The write-combined heap's write windows: where a buffer there is
+/// the write-combined heap's write windows: where a buffer there is
 /// written by the CPU and where it stops being written (`morfin_host_gpu`
 /// `wcheap`). `tex_lock` and `gbuf_create_resource`, whose events it hears
-/// too, are replaced whole with them inside ([`Pieces`]). The lock (`rage_tex_lock`, 64 bytes): +0 the pointer, +0x18
+/// too, are replaced whole with them inside ([`Pieces`]). the lock (`rage_tex_lock`, 64 bytes): +0 the pointer, +0x18
 /// the size (four bytes), +0x30 the resource, +0x3C the mode (a byte: 1
-/// read, 2 write, 3 read-write, 4 discard, 5 no-overwrite). The buffer
+/// read, 2 write, 3 read-write, 4 discard, 5 no-overwrite). the buffer
 /// (`rage_gpu_buffer`): +8 the count (four bytes), +0xC the stride (low 12
 /// bits of two bytes), +0x10 mem_flags (two bytes: cpu_kind in bits 0-1,
 /// bit 2 memory it owns, & 0x1F80 is 0x980 for a texture), +0x18 the
@@ -185,7 +185,7 @@ pub struct StreamedChunks {
 pub struct WcHeapWrites {
     /// `gbuf_ring_lock_write(ring, lock) -> bool`: sets the lock's resource
     /// to the ring's member for this frame and mode 2, then jumps to
-    /// `tex_lock`. Detoured in diagnostics builds only, for the watched
+    /// `tex_lock`. detoured in diagnostics builds only, for the watched
     /// rings below.
     pub ring_lock: Function,
     /// `tex_unlock(lock)`: the end of every write window; called even when
@@ -199,11 +199,11 @@ pub struct WcHeapWrites {
     /// on the calling thread; every buffer ring makes its members here,
     /// whatever their bind: ring members are told apart by it.
     pub ring_fill: Function,
-    /// The functions that make rings whose members are the GPU's from their
+    /// the functions that make rings whose members are the GPU's from their
     /// creation (each at most three arguments): the ring members with a
     /// GPU-write bind made while one runs on its thread are taken; a write
     /// lock's close sends the whole member up, and shader writes stay on the
-    /// card. Each makes its rings through `gbuf_ring_create` and so
+    /// card. each makes its rings through `gbuf_ring_create` and so
     /// `gbuf_ring_fill`, synchronously on its thread:
     /// - `sub_145D158A0(sim)`, the shallow-water simulation's two rings
     ///   (`gbuf_ring_create_rw_q`, two members, bind 0x88): no CPU code
@@ -215,31 +215,31 @@ pub struct WcHeapWrites {
     ///   `rt_MakeBvhRecord_Prebuild`, then in the same `rt_scene_fill` the
     ///   top-level build reads them and `instance_rotation_fixup` rewrites
     ///   them in place, which the frame's resolve programs read; no CPU code
-    ///   reads them. It also makes each object's u16 index rings (+120[i],
+    ///   reads them. it also makes each object's u16 index rings (+120[i],
     ///   bind 8), which are not taken;
     /// - `gbuf_ring_create_rw_uav3_q(ring, count, stride)`, one ring of three
     ///   members, bind 0x88, per call; its only callers make ring
     ///   14AB1A5A8+0x10 (`sub_1415E2A60`, 128 records of 1472 B) and the
     ///   per-view record writer's ring (`sub_14577D1E0`, writer+40, 6976
-    ///   records of 164 B). The CPU writes each between a lock and its
+    ///   records of 164 B). the CPU writes each between a lock and its
     ///   unlock in one render-update run (nodes 44 and 103) or one run of
     ///   graph b (nodes 228 and 235), before the frame that dispatches the
     ///   programs reading it is recorded; programs rewrite +180 of each
     ///   record (`BuildProjDecalTrailProjectionBoxInstances`) or whole
     ///   records below the count (`FarScatter`); no CPU code reads them.
     pub taken_rings: [Function; 4],
-    /// The functions that make rings whose members are buffer objects of
+    /// the functions that make rings whose members are buffer objects of
     /// the CPU-written class despite a
     /// copy-destination bind (each at most three arguments): the ring
     /// members made while one runs on its thread are in the class, so the
     /// whole member goes up at each close of a write lock on it and nothing
-    /// asks the write watch for it. Each makes its ring through
+    /// asks the write watch for it. each makes its ring through
     /// `gbuf_ring_create` and so `gbuf_ring_fill`, synchronously on its
     /// thread:
     /// - `gbuf_rec64_ring_create()`, the rec64 ring (`g_gbuf_rec64_ring`,
     ///   two members of 24,000 x 64 B, bind 0x108, so a resource and a
     ///   state-track slot) and nothing else that reaches
-    ///   `gbuf_create_resource`; one caller. The CPU writes a member whole
+    ///   `gbuf_create_resource`; one caller. the CPU writes a member whole
     ///   from its shadow between `gbuf_ring_lock_write` and `tex_unlock` in
     ///   `gbuf_rec64_ring_upload_shadow`; the ring's other users bind the
     ///   current member's SRV, transition it to the SRV state, or release
@@ -250,61 +250,61 @@ pub struct WcHeapWrites {
     /// memory only when the buffer allocated it (mem_flags bit 2), so a
     /// buffer on borrowed memory is named here only.
     pub buffer_release: Function,
-    /// The rings and the thread state of the open-lock diagnostic.
+    /// the rings and the thread state of the open-lock diagnostic.
     pub watched_rings: WatchedRings,
 }
 
-/// The two rings whose write lock stays open while the render side
+/// the two rings whose write lock stays open while the render side
 /// records and submits, and what the ring functions read of the calling
 /// thread to choose a member (`gbuf_ring_lock_write`, `gbuf_ring_current_index`).
 #[derive(Debug, Clone, Copy)]
 pub struct WatchedRings {
-    /// Offsets in the image of the globals that hold them
+    /// offsets in the image of the globals that hold them
     /// (`rage_gpu_buffer_ring *`: members +0, flags +0x18, counter +0x20).
     pub rings: &'static [usize],
-    /// The thread's flags byte in the title's static TLS block, and the
+    /// the thread's flags byte in the title's static TLS block, and the
     /// bits tested: set, the snapshot count is used, else the live one.
     pub thread_flags: usize,
     pub thread_mask: u8,
-    /// Offsets of the live game tick count (a dword) and of the pointer to
+    /// offsets of the live game tick count (a dword) and of the pointer to
     /// the snapshot count.
     pub live_counter: usize,
     pub snapshot_counter: usize,
 }
 
-/// The title's viewport records (`g_frame_viewports_q`), from which its
+/// the title's viewport records (`g_frame_viewports_q`), from which its
 /// post-processing pass takes the planes and the field of view it gives
 /// its upscaler: the camera of the frame being drawn, for frame generation
 /// (`morfin_host_gpu::dlssfg`).
 #[derive(Debug, Clone, Copy)]
 pub struct Viewports {
-    /// Offset in the image of the records, and the size of one.
+    /// offset in the image of the records, and the size of one.
     pub table: usize,
     pub record: usize,
-    /// Offsets in the image of the two indices of the record in use (two
+    /// offsets in the image of the two indices of the record in use (two
     /// dwords): the first for a thread whose flags have none of
     /// `thread_mask`, the second for the others (the threads that draw).
     pub index: [usize; 2],
-    /// The thread's flags in the title's static TLS block.
+    /// the thread's flags in the title's static TLS block.
     pub thread_flags: usize,
     pub thread_mask: u32,
-    /// In a record: the camera matrix (sixteen floats: the rows right, up,
+    /// in a record: the camera matrix (sixteen floats: the rows right, up,
     /// back and position in the world), and the near and far distance, the
     /// vertical field of view in degrees and the aspect (four floats).
     pub camera: usize,
     pub perspective: usize,
 }
 
-/// The title's two stores of render-target memory sized for the console
+/// the title's two stores of render-target memory sized for the console
 /// it sees, each fixed at start and never grown, each ending the title at
-/// a break when a set of targets does not fit. Offsets in the image.
+/// a break when a set of targets does not fit. offsets in the image.
 #[derive(Debug, Clone, Copy)]
 pub struct Capacities {
-    /// The write-combined heap's size (memtype 2) in the two rows of
+    /// the write-combined heap's size (memtype 2) in the two rows of
     /// `g_mem_memtype_size_table`, Series S then Series X: the u64 and its
     /// value. `xmem_init_memtype_heaps` commits that much once and gives
     /// it to the heap's allocator (`xmem_extheap_ctor`), which keeps
-    /// offsets and lengths as u32: under 4 GiB. Every dedicated render
+    /// offsets and lengths as u32: under 4 GiB. every dedicated render
     /// target, and every buffer and texture made with CPU kind 0 or 1,
     /// draws on it; `xmem_allocator_alloc_or_break` breaks when no free
     /// range fits.
@@ -320,10 +320,10 @@ pub struct Capacities {
     /// the alloc returns 0 when no range fits, the free takes no size.
     pub wc_heap_alloc: Function,
     pub wc_heap_free: Function,
-    /// The alias pool's count of 64 KiB pages, Series S then Series X: the
+    /// the alias pool's count of 64 KiB pages, Series S then Series X: the
     /// instruction that loads it (`mov eax, imm32`, `mov esi, imm32`, in
     /// the pool's page allocation called from `rdev_graphics_init_q`), its
-    /// opcode byte and the count. The count goes through a 32-bit `shl 16`
+    /// opcode byte and the count. the count goes through a 32-bit `shl 16`
     /// to bytes: under 0x10000. `xmem_aliaspool_place_resources_q` breaks
     /// when the most bytes of aliased targets and buffers alive at one
     /// render step pass it.
@@ -331,36 +331,36 @@ pub struct Capacities {
     /// `g_mem_aliaspool_pages`, the pool's page numbers: a u64 a page, with
     /// room for 0x4000 before the next global.
     pub alias_page_table: usize,
-    /// The four instructions that address that table, each `lea reg,
+    /// the four instructions that address that table, each `lea reg,
     /// [rip + disp32]` of seven bytes: its offset and its first three
-    /// bytes (three in the placer, one in the page allocation). No other
+    /// bytes (three in the placer, one in the page allocation). no other
     /// code names the table.
     pub alias_page_table_uses: [(usize, [u8; 3]); 4],
-    /// The budget of the block the back buffers are carved from
+    /// the budget of the block the back buffers are carved from
     /// (`tex_backbuffers_create_q`), Series S then Series X: the `mov
     /// eax/ecx, imm32` that loads it, its opcode byte and the stock value.
-    /// The title breaks unless the back buffers leave under 2 MiB of it:
+    /// the title breaks unless the back buffers leave under 2 MiB of it:
     /// Series X's fits only a 4K output with no UI plane.
     pub backbuffer_budget: [(usize, u8, u32); 2],
 }
 
-/// The title's 16-bit range allocator. Two workers can both pass a slot's
-/// size check and overwrite a live node. A stale -1 link can then reach
+/// the title's 16-bit range allocator. two workers can both pass a slot's
+/// size check and overwrite a live node. a stale -1 link can then reach
 /// the merge at `+0x2626911`, which scales the index by 20 bytes (#344).
 #[derive(Debug, Clone, Copy)]
 pub struct RangeAllocator {
-    /// `slot_ensure(this, size: u32, slot) -> usize`. The size reads and
+    /// `slot_ensure(this, size: u32, slot) -> usize`. the size reads and
     /// tail call at `+0xBC0750` must share the helpers' critical section.
     pub slot_ensure: Function,
-    /// The allocator has its own recursive lock object. Its entry points
+    /// the allocator has its own recursive lock object. its entry points
     /// are shared with the stream pager.
     pub lock_object: usize,
     pub lock: Function,
     pub unlock: Function,
-    /// After `cmp word [head_a], cx`, `jbe` rejects every unsigned index
+    /// after `cmp word [head_a], cx`, `jbe` rejects every unsigned index
     /// at or above the first reserved head, including 0xFFFF.
     pub is_free_node_head: Load,
-    /// Capacity (u32), watermark and heads (u16). The initializer at
+    /// capacity (u32), watermark and heads (u16). the initializer at
     /// `+0x5BA9270` reserves the last two nodes as the list heads.
     pub capacity: usize,
     pub watermark: usize,
@@ -368,14 +368,14 @@ pub struct RangeAllocator {
     pub head_b: usize,
 }
 
-/// The title's pick of its upscaler (`MORFIN_UPSCALER`, `morfin_host_gpu::dlss`).
+/// the title's pick of its upscaler (`MORFIN_UPSCALER`, `morfin_host_gpu::dlss`).
 #[derive(Debug, Clone, Copy)]
 pub struct UpscalerMode {
     /// `frame_upscaler_pick_mode() -> u32`: 7 (FidelityFX) when the device
     /// class is 6 (a Series S) and the caps have 0x40, else 6 (the title's
-    /// own temporal upscaler). It fills the caps on first use.
+    /// own temporal upscaler). it fills the caps on first use.
     pub pick: Function,
-    /// Offset in the image of `g_frame_upscaler_caps` (a byte is enough).
+    /// offset in the image of `g_frame_upscaler_caps` (a byte is enough).
     pub caps: usize,
     /// `frame_upscaler_fsr_render_size(fsr, *width, *height, output width,
     /// output height)`, the FidelityFX object's render size: the output
@@ -387,12 +387,12 @@ pub struct UpscalerMode {
     /// (after the one that commits the settings), called only by the
     /// reset.
     pub reset_sizes: Function,
-    /// Offset in the image of `g_frame_reset_request`, the byte the
+    /// offset in the image of `g_frame_reset_request`, the byte the
     /// title's settings set to 1 to have the frame reset run.
     pub reset_request: usize,
 }
 
-/// The textures the card writes and the title's CPU reads by address
+/// the textures the card writes and the title's CPU reads by address
 /// (`morfin_host_gpu` `copyback::buffers`): the title functions
 /// `apps/morfin-host` `copyback.rs` replaces whole (each with its first
 /// instructions, compared before the replacement's jump is written), the
@@ -421,7 +421,7 @@ pub struct CopyBack {
     /// query items, with its target (+0x278 the target object, +0x288 its
     /// texture).
     pub query_item_create: Function,
-    /// The call of `tex_cpu_address_of_q(memory, resource)` in
+    /// the call of `tex_cpu_address_of_q(memory, resource)` in
     /// `tex_water_query_readback_step_q` (state 3): a query target's address,
     /// read right after.
     pub query_read: CallSite,
@@ -431,11 +431,11 @@ pub struct CopyBack {
     pub linear_layout_inits: [CallSite; 3],
     pub calls: CopyBackCalls,
     pub globals: CopyBackGlobals,
-    /// The read points the check judges: `tex_water_region_map_sample_q(query,
+    /// the read points the check judges: `tex_water_region_map_sample_q(query,
     /// out, xy)`, whose query holds the views' count at +12 and their CPU
     /// addresses at +24 and +120, 32 bytes apart.
     pub region_sample: Function,
-    /// The CPU water query's samplers, which the check judges:
+    /// the CPU water query's samplers, which the check judges:
     /// `tex_water_set_b_sample_cpu(kind, cells, count, out)` reads set B's
     /// slot `(slot + 1) % 3` ([`WaterSetB`]); `tex_water_query_sample_set_a_q(entry,
     /// xy, out, out)` reads set A through the CPU pointers in `entry` at
@@ -447,10 +447,10 @@ pub struct CopyBack {
     pub set_a_pointers: &'static [usize],
 }
 
-/// A direct call in title code: where it is and its five bytes.
+/// a direct call in title code: where it is and its five bytes.
 pub use crate::mips::CallSite;
 
-/// The rain collision volume's height range, read by the height map's
+/// the rain collision volume's height range, read by the height map's
 /// build after the next tick may have rewritten it
 /// (`morfin_host_hle::rainrange`): where the layer copies it and the two reads
 /// it points at the copy.
@@ -460,59 +460,59 @@ pub struct RainHeightRange {
     /// vt+0x88, run for every phase at the update/render sync: copies the
     /// phase's view (+32) to the copy its depth draws use (+1984).
     pub prepare: Function,
-    /// The two calls of `pass_rain_collision_phase_get()` in
+    /// the two calls of `pass_rain_collision_phase_get()` in
     /// `pass_weathering_heightmap_build`, each followed by one load from
     /// what it returns: the top (`[rax+range_at]`), then the bottom
-    /// (`[rax+range_at+4]`). The function's other reads are of the render
+    /// (`[rax+range_at+4]`). the function's other reads are of the render
     /// index's viewport.
     pub reads: [CallSite; 2],
-    /// In the phase object: the top, then the bottom (two floats, world
+    /// in the phase object: the top, then the bottom (two floats, world
     /// heights), written only by the phase's update
     /// (`pass_rain_collision_update_view`).
     pub range_at: usize,
 }
 
-/// Fixed instance array and its sole append routine (#2700, @sanleesam #3217).
+/// fixed instance array and its sole append routine (#2700, @sanleesam #3217).
 #[derive(Debug, Clone, Copy)]
 pub struct InstanceList {
     pub add: Function,
-    /// Start of the 32-byte records, relative to the image.
+    /// start of the 32-byte records, relative to the image.
     pub first: usize,
     /// RVA of the next-record pointer immediately after the array.
     pub end_at: usize,
 }
 
-/// The room of the record pool ([`RecordPool`]): where the title keeps its
+/// the room of the record pool ([`RecordPool`]): where the title keeps its
 /// extent, laid out once behind the frame heaps of one memory region.
 #[derive(Debug, Clone, Copy)]
 pub struct RecordRoom {
-    /// The call of the function that lays the frame heaps out; the pool is
+    /// the call of the function that lays the frame heaps out; the pool is
     /// made from the extent after it returns.
     pub laid_out: CallSite,
-    /// Offsets in the image: the records' address (u64) and their size in
+    /// offsets in the image: the records' address (u64) and their size in
     /// bytes (u32).
     pub records: usize,
     pub bytes: usize,
-    /// The region's address and its size in bytes (u64 each). The records
+    /// the region's address and its size in bytes (u64 each). the records
     /// are the last thing the title puts in it.
     pub region: usize,
     pub region_size: usize,
-    /// A record's size, and the most records the title's code is safe with:
+    /// a record's size, and the most records the title's code is safe with:
     /// the list of those given back in a frame (image+0x8F71F50, filled by
-    /// title+0xB4480) has this many places and no check. The pool itself
+    /// title+0xB4480) has this many places and no check. the pool itself
     /// could have 131,071.
     pub record: usize,
     pub most: usize,
-    /// In the pool's allocator, behind its lock: `mov [rsi],eax` (the
-    /// record's index, to the caller) and `mov rax,rdi` (its address). With
+    /// in the pool's allocator, behind its lock: `mov [rsi],eax` (the
+    /// record's index, to the caller) and `mov rax,rdi` (its address). with
     /// no record left rdi is null here, and the record is written next.
     pub taken: Function,
-    /// The index (u32) of the record that stands for none: made first, what
+    /// the index (u32) of the record that stands for none: made first, what
     /// a set is created with, never given back.
     pub none: usize,
 }
 
-/// Title functions the copy-back replacements call, by offset in the image.
+/// title functions the copy-back replacements call, by offset in the image.
 #[derive(Debug, Clone, Copy)]
 pub struct CopyBackCalls {
     /// `d3dx_format_bits_per_element_q(format) -> bits`.
@@ -529,7 +529,7 @@ pub struct CopyBackCalls {
     /// `sub_141FB66C0(buffer, layout)`: one of a query item's two plain
     /// CPU buffers.
     pub query_item_buffer: usize,
-    /// The three CPU sampler view fills the query setup calls first:
+    /// the three CPU sampler view fills the query setup calls first:
     /// `tex_cpu_view_fill_watersystemheightmap_q`,
     /// `tex_cpu_view_fill_heightmap_bc7_q`, `tex_cpu_view_fill_rgba8_256x128_q`.
     pub fill_watersystemheightmap: usize,
@@ -545,12 +545,12 @@ pub struct CopyBackCalls {
     pub linear_layout_init: usize,
 }
 
-/// Title globals and offsets the copy-back replacements read.
+/// title globals and offsets the copy-back replacements read.
 #[derive(Debug, Clone, Copy)]
 pub struct CopyBackGlobals {
     /// `g_tex_region_map_layout_q`: the region views' layout object.
     pub region_map_layout: usize,
-    /// The three sampler views the query setup needs filled (their first
+    /// the three sampler views the query setup needs filled (their first
     /// qword: the view's address field is tested): `xmmword_147ED03D0`,
     /// `qword_147EC8950`, `xmmword_147ED0410`.
     pub views: [usize; 3],
@@ -558,35 +558,35 @@ pub struct CopyBackGlobals {
     /// at `qword_14A91D740` it puts at query+0xD8.
     pub query_sampler: usize,
     pub query_scale: usize,
-    /// In the graphics context: its command list (`+0x127C8`) and what
+    /// in the graphics context: its command list (`+0x127C8`) and what
     /// `gctx_cmdlist_begin` takes (`+0x12780`).
     pub context_list: usize,
     pub context_begin: usize,
-    /// In the calling thread's TLS block 0: the thread id cached (`+0x1438`)
+    /// in the calling thread's TLS block 0: the thread id cached (`+0x1438`)
     /// and its flag (`+0x1440`).
     pub tls_thread_id: usize,
     pub tls_thread_id_set: usize,
 }
 
-/// Water set B as `tex_water_set_b_sample_cpu` reads it: a ring of three
+/// water set B as `tex_water_set_b_sample_cpu` reads it: a ring of three
 /// slots of records `{+0x10 CPU pointer, +0x28 CPU pointer, +0x30 written
 /// flag}`; the GPU writes slot `[slot]`, the CPU reads `(slot + 1) % 3`.
 #[derive(Debug, Clone, Copy)]
 pub struct WaterSetB {
-    /// Offset in the image of `g_tex_water_set_b_slot`.
+    /// offset in the image of `g_tex_water_set_b_slot`.
     pub slot: usize,
-    /// Per kind (0, 1, 2; a kind past 1 reads as 2): offset in the image of
+    /// per kind (0, 1, 2; a kind past 1 reads as 2): offset in the image of
     /// slot 0's first record, the stride of the slots, and the records a
     /// slot has, `record` apart.
     pub kinds: [(usize, usize, usize); 3],
     pub record: usize,
-    /// Offsets in a record of its targets' CPU pointers and of its written
+    /// offsets in a record of its targets' CPU pointers and of its written
     /// flag (1 once the slot's write is recorded).
     pub pointers: [usize; 2],
     pub written: usize,
 }
 
-/// The video player's statement that a decoded frame is complete, which
+/// the video player's statement that a decoded frame is complete, which
 /// the texture events (`morfin_host_gpu` `texevents`) hear for the movie's
 /// planes: the decoder writes them through pointers it keeps, with no
 /// lock.
@@ -595,10 +595,10 @@ pub struct VideoPlanes {
     /// `tex_bink_writeback_frame_planes(player)`: called at the end of
     /// `tex_bink_decode_frame` after the decode was waited for; it covers
     /// every present plane of the set just decoded (CLWB), and does nothing
-    /// unless the player has plane textures of its own and plays. One
+    /// unless the player has plane textures of its own and plays. one
     /// argument in rcx.
     pub writeback: Function,
-    /// Offsets in the player: a byte that is 0 when the player has plane
+    /// offsets in the player: a byte that is 0 when the player has plane
     /// textures of its own (1: none, nothing is decoded), the state byte and
     /// its value while playing (the only state in which frames are decoded),
     /// the set just decoded (a dword, Bink's `FrameNum`), and the sets'
@@ -612,48 +612,48 @@ pub struct VideoPlanes {
     pub sets_at: usize,
     pub set_stride: usize,
     pub plane_stride: usize,
-    /// Sets and planes a set the player has at most.
+    /// sets and planes a set the player has at most.
     pub sets: u32,
     pub planes: u32,
 }
 
-/// Mip streaming's decisions, for the diagnostics counts that follow each
-/// mip slot (`morfin_host_gpu` `texevents` `mips`). Read in the title's code;
+/// mip streaming's decisions, for the diagnostics counts that follow each
+/// mip slot (`morfin_host_gpu` `texevents` `mips`). read in the title's code;
 /// a mip slot is named by the u16 at texinfo+6, the index into the slot array.
 #[derive(Debug, Clone, Copy)]
 pub struct MipCounts {
     /// `tex_mip_job_add_entry_q(job, texinfo, target, prio) -> u32`: adds
     /// one entry to the job, cur = the slot's +13 byte, wanted = r8b
-    /// `target` (a level count; more is a load). Returns 0 added, 1 the
-    /// job's page budget (job+36) passed, 2 its ring full. Four register
+    /// `target` (a level count; more is a load). returns 0 added, 1 the
+    /// job's page budget (job+36) passed, 2 its ring full. four register
     /// arguments, none on the stack; one caller,
     /// `tex_mip_job_fill_from_requests_q` @0x144F9A598, which sets
     /// `starved` on a 1.
     pub add_entry: Function,
     /// `tex_mip_request_eligible_q(class, slot, job, target, force) -> u8`:
     /// ecx the class key (low 12 bits the class), dx the slot, r8 the job,
-    /// r9b the target, the fifth (force) on the stack. Unless force, 0
+    /// r9b the target, the fifth (force) on the stack. unless force, 0
     /// when `(slot+12 == 0 || n >= target) && job+0x90 >= limits[0]`, or
     /// `job+0x70 >= limits[1]`, or `job+0x74 > limits[2]`, in that order
     /// (n = class word +4 bits 24-26); then 0 when the slot's +10 word is
     /// nonzero and the class has n >= 2 (or n == 1 with more than one
-    /// level entry): one job per texture. One caller, the same @0x144F9A4C8.
-    /// This leaf only reads the job at +0x90, +0x70 and +0x74 (u32), never
-    /// retaining it. The comparisons at RVAs 0xFCF7C, 0xFCF89 and 0xFCF96
-    /// read the limits set by 0x3BDD9B0. The adaptive hook depends on this
-    /// exact read set and lifetime. Recheck both for any new build.
+    /// level entry): one job per texture. one caller, the same @0x144F9A4C8.
+    /// this leaf only reads the job at +0x90, +0x70 and +0x74 (u32), never
+    /// retaining it. the comparisons at RVAs 0xFCF7C, 0xFCF89 and 0xFCF96
+    /// read the limits set by 0x3BDD9B0. the adaptive hook depends on this
+    /// exact read set and lifetime. recheck both for any new build.
     pub eligible: Function,
     /// `tex_stream_budget_lower_caps(&saved, shortfall, lo, hi) -> u32`:
     /// lowers the lowest-priority owners' caps one band until the
     /// shortfall (rdx, bytes) is covered, adding what it saves to the i64
-    /// at rcx; does nothing for a shortfall of 0. Four register arguments.
+    /// at rcx; does nothing for a shortfall of 0. four register arguments.
     pub lower_caps: Function,
     /// `tex_stream_records_expire_q(map)`: ages every record and releases
     /// the handle of each whose age reached its timeout, through
-    /// `release`. One argument.
+    /// `release`. one argument.
     pub expire: Function,
     /// `tex_stream_handle_release(&handle)`: a live handle (low 29 bits
-    /// nonzero) leaves its owner's band; the handle := 0x80000000. One
+    /// nonzero) leaves its owner's band; the handle := 0x80000000. one
     /// argument; called from many sites.
     pub release: Function,
     /// `tex_stream_record_init_q(record, handle, band, ...)`: a stream
@@ -661,19 +661,19 @@ pub struct MipCounts {
     pub record_init: Function,
     /// `tex_stream_owner_set_band(owner, band)`: the owner's band (byte
     /// +13 bits 4-6) moves to dl (0..3, 3 the finest; 4 none); returns at
-    /// once when it is already that band. Two arguments.
+    /// once when it is already that band. two arguments.
     pub set_band: Function,
-    /// Offsets in the image: `g_tex_mip_slots` (a pointer to the 16-byte
+    /// offsets in the image: `g_tex_mip_slots` (a pointer to the 16-byte
     /// slots: +0 texture, +10 load / +11 drop counters, +12 requested,
     /// +13 last queued, +14 resident), `g_tex_mip_class_table` (56-byte
     /// classes), the three job limits (u32 each, 4 apart), and
     /// `g_mem_stream_starved` (byte, set when a job's page budget refused
     /// an entry; cleared once a frame by `xmem_stream_pressure_frame_update_q`).
-    /// The texture's `rage_tex_desc` is at +0x38 (u16 width, height, u8
-    /// format at +7, mip levels at +0xA). Then `g_mem_stream_pressure`
+    /// the texture's `rage_tex_desc` is at +0x38 (u16 width, height, u8
+    /// format at +7, mip levels at +0xA). then `g_mem_stream_pressure`
     /// (byte, 1 while frames are starved), `g_mem_stream_pressure_reserve`,
     /// `g_mem_stream_pool_used`, `g_mem_stream_pool_budget` (u64 bytes
-    /// each), `g_frame_step_ms_q` (u32). Then what scales the stream
+    /// each), `g_frame_step_ms_q` (u32). then what scales the stream
     /// distance and the bands (`tex_stream_frame_tick_q`): `view`, the
     /// streaming tick's viewport (f32 field of view, f32 aspect, u32
     /// width); `scales`, four f32 (the projected scale at 3840x2160, the
@@ -697,14 +697,14 @@ pub struct MipCounts {
     pub motion: usize,
 }
 
-/// The title's settings manager, through which the layer's settings
+/// the title's settings manager, through which the layer's settings
 /// (`crate::settings`) reach it: at every apply of a settings block, and
 /// for a change made while the game runs, by the route the title's own
 /// changes take.
 #[derive(Debug, Clone, Copy)]
 pub struct SettingsManager {
     /// `frame_settings_mgr_apply(manager, settings, flag)`: copies a settings
-    /// block (0x6F8 bytes) over the manager's current one and applies it. The
+    /// block (0x6F8 bytes) over the manager's current one and applies it. the
     /// only writer of the current block: the boot preset, the pending and the
     /// restart-pending blocks all go through it, the boot one before the
     /// device's frame interval and the game timer's least step are made from
@@ -712,41 +712,41 @@ pub struct SettingsManager {
     pub apply: Function,
     /// `frame_settings_mgr_update(manager)`, the manager's vt+0x18: commits
     /// the pending block when its flag is set (`frame_settings_mgr_commit_pending`,
-    /// then `apply`) and clears the flag. One argument; `al` returned.
+    /// then `apply`) and clears the flag. one argument; `al` returned.
     pub update: Function,
     /// `frame_settings_mgr_needs_update(manager) -> bool`, the manager's
     /// vt+0x20: the condition of the update's node in a job graph the title
-    /// begins every frame. True while the settings file is being read or
+    /// begins every frame. true while the settings file is being read or
     /// written or a pending block waits; in the world neither holds and
     /// the update is not entered.
     pub needs_update: Function,
-    /// Offsets in the manager: the current block, the pending block's flag
+    /// offsets in the manager: the current block, the pending block's flag
     /// (a byte, 1 while a pending block waits for the update) and the
     /// restart-pending flag (a byte; while it is 1 the update commits
     /// nothing).
     pub current_at: usize,
     pub pending_flag_at: usize,
     pub restart_flag_at: usize,
-    /// The manager's vtable slot of `frame_settings_mgr_set(manager, settings)
+    /// the manager's vtable slot of `frame_settings_mgr_set(manager, settings)
     /// -> bool`: nothing when the block equals the current one; else a copy
     /// of it becomes the restart-pending block when a field of the title's
     /// restart list differs (`frame_settings_needs_restart_cmp`), the pending
-    /// block otherwise. The title's menu pages change a setting so: a copy
+    /// block otherwise. the title's menu pages change a setting so: a copy
     /// of the current block, the field changed, this call.
     pub set_slot: usize,
 }
 
-/// The streaming pager's entry points, which the layer's allocator
+/// the streaming pager's entry points, which the layer's allocator
 /// (`morfin_host_gpu::pager`) replaces whole: every call the rest of the title
 /// makes into the pager for memory, and the readback's destination, which
-/// decides between a copy and a read in place by the pager's windows. Each
+/// decides between a copy and a read in place by the pager's windows. each
 /// `entry` is the function's first whole instructions, compared before the
 /// replacement's jump is written over them.
 #[derive(Debug, Clone, Copy)]
 pub struct StreamPager {
     /// `xmem_pager_init(window_size, pool_size) -> bool`: reserves (or takes
     /// the prereserved) windows, the pool's physical pages, its view and the
-    /// pager's copy queue; 0 if window A is already set. Its one caller is
+    /// pager's copy queue; 0 if window A is already set. its one caller is
     /// `xmem_pager_init_from_budget`, at the graphics init, after the device.
     pub init: Function,
     /// `xmem_pager_alloc_resource_map(cmds, map) -> bool` and
@@ -763,7 +763,7 @@ pub struct StreamPager {
     /// a copy is wanted, `xmem_new16`, the size of a plain texture.
     pub readback_dest: Function,
     pub readback_calls: ReadbackCalls,
-    /// Offsets in the image of `g_xmem_pager_lock` and the functions that
+    /// offsets in the image of `g_xmem_pager_lock` and the functions that
     /// take and give it.
     pub lock: usize,
     pub lock_fn: usize,
@@ -782,13 +782,13 @@ pub struct StreamPager {
     /// (`xmem_init_memtype_heaps`), whose size overrides the init's argument.
     pub prereserved: usize,
     pub prereserved_size: usize,
-    /// The windows' bases and size.
+    /// the windows' bases and size.
     pub window_a: usize,
     pub window_size: usize,
     pub window_b: usize,
 }
 
-/// Title functions `xmem_readback_item_alloc_dest_q` calls, by offset.
+/// title functions `xmem_readback_item_alloc_dest_q` calls, by offset.
 #[derive(Debug, Clone, Copy)]
 pub struct ReadbackCalls {
     /// `fn(format) -> format`, for formats 20, 40, 55 and 118.
@@ -808,14 +808,14 @@ pub struct ReadbackCalls {
     pub plain_size: usize,
 }
 
-/// The title's shared tables of views, one per global shader block and
+/// the title's shared tables of views, one per global shader block and
 /// frame half (`g_desc_global_tables`): the first bind of a block in a
 /// frame runs the block's setter and rewrites every entry of its table,
 /// then sets the block's byte in `g_desc_global_table_written`; a bind
-/// that finds the byte set binds the table's address alone. Nothing orders
+/// that finds the byte set binds the table's address alone. nothing orders
 /// the threads that record: each that binds a block before the first has
 /// set its byte rewrites the same table, while one that has finished may be
-/// recording draws that name it. The console reads the entries when the
+/// recording draws that name it. the console reads the entries when the
 /// card runs the draws; we read them when a draw is recorded.
 #[derive(Debug, Clone, Copy)]
 pub struct GlobalTables {
@@ -823,15 +823,15 @@ pub struct GlobalTables {
     /// `desc_global_table_bind_compute_q(context, block)`, two integer
     /// arguments each.
     pub binds: [Function; 2],
-    /// Offset in the image of `g_desc_global_table_written`, a byte per
+    /// offset in the image of `g_desc_global_table_written`, a byte per
     /// block (bit 0: written this frame), and the number of blocks.
     pub written: usize,
     pub blocks: usize,
 }
 
-/// What describes the title's descriptor tables to the layer
+/// what describes the title's descriptor tables to the layer
 /// (`morfin_host_gpu` `tablefill`).
-/// A transient table is filled whole by one of two functions and
+/// a transient table is filled whole by one of two functions and
 /// bound right after, in the same call on the same thread; the persistent
 /// tables of the global blocks are objects made once at the title's init.
 #[derive(Debug, Clone, Copy)]
@@ -839,11 +839,11 @@ pub struct DescriptorTables {
     /// `descriptor_table_fill(binding block, layout, table)` (graphics, and
     /// dispatches on a graphics context) and
     /// `cctx_descriptor_table_fill_impl` (async compute), the same
-    /// arguments; neither returns a value. Each is reached only through the
+    /// arguments; neither returns a value. each is reached only through the
     /// jump of its thunk, and writes every entry the layout names into the
     /// table, which nothing writes after.
     pub fills: [Function; 2],
-    /// Offset in the image of `g_desc_global_tables`, `count` pointers to
+    /// offset in the image of `g_desc_global_tables`, `count` pointers to
     /// the table objects (null until the title's init makes them, and for
     /// a block whose hash has no layout); of the byte
     /// `desc_global_tables_create_q` sets when it has made them all; in an
@@ -856,7 +856,7 @@ pub struct DescriptorTables {
     pub table_at: usize,
 }
 
-/// The render phases of a frame: the stretches the title's render thread
+/// the render phases of a frame: the stretches the title's render thread
 /// and its recording workers record one after another, each a numbered
 /// kind of work.
 #[derive(Debug, Clone, Copy)]
@@ -866,34 +866,34 @@ pub struct RenderPhases {
     /// contexts; the runner of serial phases and the workers' task
     /// function both go through it, and nothing else does.
     pub invoke: Function,
-    /// The offset of the phase's number (32 bits) in the record it is
+    /// the offset of the phase's number (32 bits) in the record it is
     /// called with.
     pub id: usize,
-    /// Our names for the numbers we know.
+    /// our names for the numbers we know.
     pub names: &'static [(u32, &'static str)],
 }
 
-/// The title's statements that a range of its graphics heap (regions R2 to
+/// the title's statements that a range of its graphics heap (regions R2 to
 /// R4) is written, for the heap as a card buffer (`morfin_host_gpu` `heapfeed`).
-/// Each function is reached only by direct
+/// each function is reached only by direct
 /// calls, a function pointer or a jump to its entry, and none has an
 /// inlined copy, so a detour at the entry sees every call.
 #[derive(Debug, Clone, Copy)]
 pub struct HeapEvents {
     /// `xmem_cache_writeback_range(address, len) -> u64`: the only cache
     /// write-back form for R4; [address, address + len) is final at the
-    /// call (a len of 0 still writes one line back: empty). The frame
+    /// call (a len of 0 still writes one line back: empty). the frame
     /// heaps' write-back job calls it with [base, base + bottom cursor) of
     /// heaps 1 to 3 and the whole gpupool region.
     pub writeback: Function,
     /// `frameheap_flip()`: moves each frame heap to its next buffer (new
-    /// base, cursors reset). Runs on the update thread at the sync with the
+    /// base, cursors reset). runs on the update thread at the sync with the
     /// render thread idle; at its entry base and cursors of the ending
     /// frame still stand.
     pub flip: Function,
     /// `frame_gpuqueue_enqueue_lists(batch, ...) -> u64`: the graphics
-    /// queue's enqueue. At its entry the pages on the freed chains of the
-    /// batch's entries are final. Also the nested enqueue of `kick` and
+    /// queue's enqueue. at its entry the pages on the freed chains of the
+    /// batch's entries are final. also the nested enqueue of `kick` and
     /// `end_phase_submit`, on their thread, after the list close and the
     /// trim of the cursor and before anything is posted.
     pub enqueue_lists: Function,
@@ -904,7 +904,7 @@ pub struct HeapEvents {
     /// that is never executed (an async context that recorded nothing): the
     /// pages on its entries' freed chains go back to the free list through
     /// `transient_pages_release_marked_q`, the one release besides the
-    /// enqueues'. The same chains as the enqueues; nothing is read there.
+    /// enqueues'. the same chains as the enqueues; nothing is read there.
     pub discard_batch: Function,
     /// `gctx_kick_q(cmdbuf, &token, ctx) -> u64`: a graphics context's
     /// mid-frame enqueue that keeps its page; closes the list, trims the
@@ -918,7 +918,7 @@ pub struct HeapEvents {
     /// `submit_flag_at` is 1, closes its lists keeping the page and calls
     /// `enqueue_lists` on the same thread.
     pub end_phase_submit: Function,
-    /// The four writers of material constants in the matcb pool (R3), each
+    /// the four writers of material constants in the matcb pool (R3), each
     /// `fn(material, ...)`, whose bytes are final at their return:
     /// `gbuf_material_cb_instances_create_q(material)` (every block and the
     /// texture-index table), `gbuf_material_set_cb_param_q(material, u8
@@ -928,10 +928,10 @@ pub struct HeapEvents {
     pub material_create: Function,
     pub material_set_param: Function,
     /// `gbuf_material_copy_param_q(material, u8 param, source material, u8
-    /// source param)`: a fifth writer. It copies one parameter from another
+    /// source param)`: a fifth writer. it copies one parameter from another
     /// material; for a constant parameter it writes the parameter's whole
     /// block in place into the pool, whatever the instance's stamp (its
-    /// callers write a material they have just made or cloned). The block
+    /// callers write a material they have just made or cloned). the block
     /// is final at its return. (For a texture parameter it goes on into
     /// `gbuf_material_set_texture_index_q`.)
     pub material_copy_param: Function,
@@ -940,13 +940,13 @@ pub struct HeapEvents {
     /// `gbuf_material_bind_instances_q(material, ctx, descriptor)`: binds
     /// the table and the blocks the descriptor names and stamps each named
     /// handle with the frame counter, bound or not; a handle not stamped
-    /// since it was written is bound for the first time. Once per draw.
+    /// since it was written is bound for the first time. once per draw.
     pub material_bind: Function,
     /// `sub_144EE0570(geometry, record, ..)` (six arguments): writes one
     /// 116-byte ray-tracing hit record at `record`; `*geometry` is the
     /// material, and the record's dword at `hit_table_at` is not 0 when it
     /// names the material's texture-index table (H[n], which it stamps).
-    /// Detoured in diagnostics builds only (`morfin_host_gpu` `tableslots`).
+    /// detoured in diagnostics builds only (`morfin_host_gpu` `tableslots`).
     pub hit_record: Function,
     pub hit_table_at: usize,
     /// `gpupool_record48_rebuild_q(set) -> u64`: writes one 48-byte record
@@ -959,12 +959,12 @@ pub struct HeapEvents {
     /// back.
     pub drawpacket_build: Function,
     /// `frameheap_view_finish_fill_items(vis) -> u64`: the first call of a
-    /// view's finish job, on a job worker. For the view's entities that are
+    /// view's finish job, on a job worker. for the view's entities that are
     /// not culled on the card it stores their instances into the per-LOD
     /// lists of their drawpacket items, which lie in frame heap 5 (R3,
     /// write-combined: no write-back announces them); the view's phases are
     /// recorded only after the job that follows releases the view's
-    /// waiters, so at the function's return those lists are final. It ends
+    /// waiters, so at the function's return those lists are final. it ends
     /// in a jump to another function, whose return is its own.
     pub view_finish: Function,
     pub view_items: ViewItems,
@@ -972,17 +972,17 @@ pub struct HeapEvents {
     pub transient: TransientPages,
     pub materials: MaterialInstances,
     pub record_pool: RecordPool,
-    /// Offset in the drawpacket item of the 92-byte record's address, and
+    /// offset in the drawpacket item of the 92-byte record's address, and
     /// the record's size.
     pub draw_record_at: usize,
     pub draw_record: usize,
 }
 
-/// The instance lists a view's finish job fills on the CPU
+/// the instance lists a view's finish job fills on the CPU
 /// (`HeapEvents::view_finish`), as the title's structures hold them.
 #[derive(Debug, Clone, Copy)]
 pub struct ViewItems {
-    /// Offset in `vis` of the view's id (an i32).
+    /// offset in `vis` of the view's id (an i32).
     pub view_at: usize,
     /// `g_frameheap_view_cpu_instance_lists` (offset in the image): per
     /// view, `list_stride` bytes apart, a u32 count at `count_at` and the
@@ -991,19 +991,19 @@ pub struct ViewItems {
     pub list_stride: usize,
     pub count_at: usize,
     pub entries_at: usize,
-    /// An entry's size, and where it holds its entity.
+    /// an entry's size, and where it holds its entity.
     pub entry: usize,
     pub entry_entity_at: usize,
-    /// An entity is passed over when the byte at `skip_at` has `skip_bit`.
+    /// an entity is passed over when the byte at `skip_at` has `skip_bit`.
     pub skip_at: usize,
     pub skip_bit: u8,
-    /// An entity's drawpacket items: a u32 count at `item_count_at`, their
+    /// an entity's drawpacket items: a u32 count at `item_count_at`, their
     /// addresses from `items_at`, at most `items_most` stored; an address
     /// of 0 is no item.
     pub item_count_at: usize,
     pub items_at: usize,
     pub items_most: usize,
-    /// The u32 of an item that names its view (the bits from `view_shift`
+    /// the u32 of an item that names its view (the bits from `view_shift`
     /// up) and its sub-item (`sub_mask` at `sub_shift`): the finish job
     /// takes the view's item with sub-item 0
     /// (`pass_entity_view_item_find(entity, view, 0)`).
@@ -1011,7 +1011,7 @@ pub struct ViewItems {
     pub view_shift: u32,
     pub sub_shift: u32,
     pub sub_mask: u32,
-    /// An item's per-LOD lists: `lods` addresses from `lod_lists_at` (0: no
+    /// an item's per-LOD lists: `lods` addresses from `lod_lists_at` (0: no
     /// list), each of as many `list_entry`-byte entries as the u32 at
     /// `record_count_at` of the item's draw record
     /// (`HeapEvents::draw_record_at`) says.
@@ -1019,25 +1019,25 @@ pub struct ViewItems {
     pub lods: usize,
     pub list_entry: usize,
     pub record_count_at: usize,
-    /// The frame's instance map, which the finish job asks for the slot of
+    /// the frame's instance map, which the finish job asks for the slot of
     /// each listed object whose entity has an item, and asks without an end:
     /// its probe goes on to the next group until it finds the key, so an
     /// object the map does not hold keeps the job (and with it the frame)
-    /// turning for ever. Offset in the image of the map's u32 count of
+    /// turning for ever. offset in the image of the map's u32 count of
     /// groups (a power of two); its u32 count of entries follows, its
-    /// groups' address at `map + 8`. A group is `map_group` bytes: 16
+    /// groups' address at `map + 8`. a group is `map_group` bytes: 16
     /// control bytes (the hash's low 7 bits, 0x80 empty), then 16 slots of
     /// 8 bytes whose u32 key comes first.
     pub map: usize,
     pub map_group: usize,
-    /// Where an entry holds the object whose key the job asks for (the
+    /// where an entry holds the object whose key the job asks for (the
     /// entity is at `entry_entity_at`).
     pub entry_object_at: usize,
-    /// The object's key: its pool's index is the byte at `pool_at`; the
+    /// the object's key: its pool's index is the byte at `pool_at`; the
     /// pools' descriptors are eight bytes apart from `pools` (offset in the
     /// image), each with the pool's base at 0, its u32 stride at
     /// `pool_stride_at` and the address of its u32 generations at
-    /// `pool_generations_at`. The key is the object's index in the pool (17
+    /// `pool_generations_at`. the key is the object's index in the pool (17
     /// bits), the pool's index (5 bits) above it and the index's
     /// generation shifted left by five in the top ten bits; an entry
     /// without an object has key 0x1FFFF.
@@ -1047,7 +1047,7 @@ pub struct ViewItems {
     pub pool_generations_at: usize,
 }
 
-/// The frame heaps as the title's globals hold them (offsets in the image),
+/// the frame heaps as the title's globals hold them (offsets in the image),
 /// valid once `frameheap_init_layout` has run.
 #[derive(Debug, Clone, Copy)]
 pub struct FrameHeapGlobals {
@@ -1064,62 +1064,62 @@ pub struct FrameHeapGlobals {
     pub buffers: usize,
     pub buffer_stride: usize,
     pub buffer_slots: usize,
-    /// Per heap its size in bytes and its count of buffers (u32 each).
+    /// per heap its size in bytes and its count of buffers (u32 each).
     pub sizes: usize,
     pub counts: usize,
-    /// The heaps the CPU writes bottom up and the write-back job writes
+    /// the heaps the CPU writes bottom up and the write-back job writes
     /// back (1 to 3, in R4), and the one only the card writes (4, in R3).
-    /// Heap 5 (R3) the CPU writes: the instance lists of [`ViewItems`].
+    /// heap 5 (R3) the CPU writes: the instance lists of [`ViewItems`].
     pub written_back: [usize; 3],
     pub cards: [usize; 1],
-    /// The gpupool region (in R4): its address and its size in bytes (u64
+    /// the gpupool region (in R4): its address and its size in bytes (u64
     /// each), which the write-back job writes back whole.
     pub gpupool: usize,
     pub gpupool_size: usize,
 }
 
-/// The transient pool (R2) and what the enqueues read of its pages.
+/// the transient pool (R2) and what the enqueues read of its pages.
 #[derive(Debug, Clone, Copy)]
 pub struct TransientPages {
-    /// Offsets in the image, written once by `transient_pool_init`:
+    /// offsets in the image, written once by `transient_pool_init`:
     /// `g_transient_pool_base` (u64, page 0's address), `g_transient_pool_size`
     /// (u64 bytes), `g_transient_page_count` and `g_transient_page_size`
-    /// (u32 each). Page i is [base + i * size, + size).
+    /// (u32 each). page i is [base + i * size, + size).
     pub pool_base: usize,
     pub pool_size: usize,
     pub page_count: usize,
     pub page_size: usize,
-    /// In a submit batch: its first entry (a pointer). In an entry: the
+    /// in a submit batch: its first entry (a pointer). in an entry: the
     /// next entry and the head of its freed page chain (pointers; both
-    /// chains end at 0). In a page record: the next record and the page's
+    /// chains end at 0). in a page record: the next record and the page's
     /// memory.
     pub batch_entries_at: usize,
     pub entry_next_at: usize,
     pub entry_freed_at: usize,
     pub page_next_at: usize,
     pub page_memory_at: usize,
-    /// In an entry: the head of the chain of pages first taken while it was
+    /// in an entry: the head of the chain of pages first taken while it was
     /// its context's newest entry; in a page record: the next on that chain
     /// (`transient_page_take` links them; the chain ends at 0).
     pub entry_taken_at: usize,
     pub page_next_taken_at: usize,
-    /// In a context's page state (`cmdbuf`): the current page record (0
+    /// in a context's page state (`cmdbuf`): the current page record (0
     /// none), the top-down cursor (a pointer) and the bytes left (u32).
     pub page_at: usize,
     pub cursor_at: usize,
     pub left_at: usize,
-    /// The granule of the trim before a keep-enqueue: the cursor is lowered
+    /// the granule of the trim before a keep-enqueue: the cursor is lowered
     /// by `min(cursor % trim, bytes left)`.
     pub trim: usize,
-    /// In a graphics context: its page state, and the byte
+    /// in a graphics context: its page state, and the byte
     /// `gctx_end_phase_submit` acts on when it is `submit_flag`.
     pub context_cmdbuf_at: usize,
     pub submit_flag_at: usize,
     pub submit_flag: u8,
 }
 
-/// A material's constant instances in the matcb pool. P = *material,
-/// S = *P; the handles H at `handles_at` in the material (16 bytes each,
+/// a material's constant instances in the matcb pool. p = *material,
+/// s = *P; the handles H at `handles_at` in the material (16 bytes each,
 /// `{ptr, stamp}`; 0 none): block i at H[i], the texture-index table at
 /// H[n] when the table has slots.
 #[derive(Debug, Clone, Copy)]
@@ -1127,7 +1127,7 @@ pub struct MaterialInstances {
     pub handles_at: usize,
     pub handle: usize,
     pub stamp_at: usize,
-    /// In S: n, the count of constant blocks (a byte); the pointer to their
+    /// in S: n, the count of constant blocks (a byte); the pointer to their
     /// sizes (u16 each); the pointer to the parameter table, whose entry
     /// for parameter p (from 1) is at `param_stride * (p - 1)` and holds
     /// its block's index (u16) at `param_block_at`.
@@ -1136,19 +1136,19 @@ pub struct MaterialInstances {
     pub params_at: usize,
     pub param_stride: usize,
     pub param_block_at: usize,
-    /// In a parameter's record: its kind (a byte) at `param_kind_at`;
+    /// in a parameter's record: its kind (a byte) at `param_kind_at`;
     /// `param_constant` is a constant parameter, whose bytes lie in a block.
     pub param_kind_at: usize,
     pub param_constant: u8,
-    /// In P: t, the texture-index table's slots (a byte; 4 bytes each).
+    /// in P: t, the texture-index table's slots (a byte; 4 bytes each).
     pub table_slots_at: usize,
     pub table_slot: usize,
-    /// The title's global `g_desc_view_index_base`: the record of view slot
+    /// the title's global `g_desc_view_index_base`: the record of view slot
     /// 0, from which a table's slot numbers count in records.
     pub view_index_base: usize,
-    /// In the bind descriptor (bytes): the table's root constant
+    /// in the bind descriptor (bytes): the table's root constant
     /// (`no_root_constant`: none) and its view flag (non-zero: bound as a
-    /// view); either names the table. Then the count c of texture indices,
+    /// view); either names the table. then the count c of texture indices,
     /// the c indices, the count m of blocks and the m block indices.
     pub bind_root_at: usize,
     pub bind_view_at: usize,
@@ -1156,15 +1156,15 @@ pub struct MaterialInstances {
     pub no_root_constant: u8,
 }
 
-/// The record pool (R3) as `gpupool_record48_rebuild_q` writes it.
+/// the record pool (R3) as `gpupool_record48_rebuild_q` writes it.
 #[derive(Debug, Clone, Copy)]
 pub struct RecordPool {
-    /// In the set: the word that is negative when a record is to be
+    /// in the set: the word that is negative when a record is to be
     /// written (i64).
     pub rebuild_at: usize,
-    /// The bits of the return value that are the record's index.
+    /// the bits of the return value that are the record's index.
     pub index_mask: u64,
-    /// Offset in the image of the pool's descriptor Q (a pointer); in Q the
+    /// offset in the image of the pool's descriptor Q (a pointer); in Q the
     /// records' base (a pointer) and their stride (u32); a record's size.
     pub pool: usize,
     pub records_at: usize,
@@ -1189,31 +1189,31 @@ pub struct Speech {
     pub prepare_with_dsp: Function,
 }
 
-/// The title's fence wait and its default comparison helper (`larpcity/larp#4477`).
+/// the title's fence wait and its default comparison helper (`larpcity/larp#4477`).
 #[derive(Debug, Clone, Copy)]
 pub struct FenceWait {
     pub wait: Function,
     pub default_compare: usize,
 }
 
-/// The title's spatial audio endpoint initializer (`title+0x1E7_F580` on
+/// the title's spatial audio endpoint initializer (`title+0x1E7_F580` on
 /// 1.0.2.1), called from `aud_engine_init_devices_q` (`title+0x43A_EA20`)
-/// with the selected `IMMDevice*`. It runs `IMMDevice::Activate(IID_ISpatialAudioClient)`
+/// with the selected `IMMDevice*`. it runs `IMMDevice::Activate(IID_ISpatialAudioClient)`
 /// through `ActivateSpatialAudioStream` and returns 0 when any step fails,
-/// which leaves the title silent. When `*force_stereo` (`title+0x9AE_A534`,
+/// which leaves the title silent. when `*force_stereo` (`title+0x9AE_A534`,
 /// `u8`) is non-zero the initializer forces stereo format selection.
-/// Detoured by `morfin_host_hle::spatial_fallback` to diagnose COM failures and fall
+/// detoured by `morfin_host_hle::spatial_fallback` to diagnose COM failures and fall
 /// back to a working spatial endpoint (ported from larpcity/larp v1.3.0, #3179).
 #[derive(Debug, Clone, Copy)]
 pub struct SpatialAudioInit {
     /// `aud_spatial_init_q(this, device, headphones, device_changed, config) -> u32`
     /// (`rcx`, `rdx`, `r8d`, `r9d`, `[rsp+0x28]`; returns 1 on success, 0 on failure).
     pub init: Function,
-    /// Offset in the image of the title's `u8` force-stereo flag.
+    /// offset in the image of the title's `u8` force-stereo flag.
     pub force_stereo_rva: usize,
 }
 
-/// The hooks of one build.
+/// the hooks of one build.
 #[derive(Debug, Clone, Copy)]
 pub struct Hooks {
     /// BLAKE3 of the original executable, hex.
@@ -1223,22 +1223,22 @@ pub struct Hooks {
     pub stream_pager: Option<StreamPager>,
     pub render_phases: Option<RenderPhases>,
     /// `frame_render_phases_create()`: builds every render phase once, in
-    /// the session start that follows the start press. Its constructors
+    /// the session start that follows the start press. its constructors
     /// create the title's second batch of pipelines, and it ends by
     /// waiting for all its pipeline jobs (`shd_pso_jobs_wait_all`).
     pub render_phases_create: Option<Function>,
     /// `frame_game_state_ingame_tick_q(state)`: one frame of the game in
     /// play, on the title's update thread, called by its state machine
-    /// with the state object alone. It runs the tick's job graph (the pads
+    /// with the state object alone. it runs the tick's job graph (the pads
     /// are read in it, then the game updates), waits for the render thread
-    /// and builds the frame's draws. The loading screen does not come
+    /// and builds the frame's draws. the loading screen does not come
     /// through it.
     pub ingame_tick: Option<Function>,
     /// `frame_post_frame_token(token)`: the render thread, at the start of
     /// each of its frames (`frame_new_gpu_frame_q`, its one caller), posts
     /// the frame's token item to the submit thread. `token` is 0 for a
     /// frame whose record has none: the submit thread then runs the item as
-    /// `WaitFrameEventX(origin)`. A record that has its token passes it,
+    /// `WaitFrameEventX(origin)`. a record that has its token passes it,
     /// and the item makes no device call.
     pub post_frame_token: Option<Function>,
     pub fence_wait: Option<FenceWait>,
@@ -1248,34 +1248,34 @@ pub struct Hooks {
     pub upscaler_mode: Option<UpscalerMode>,
     pub capacities: Option<Capacities>,
     pub range_allocator: Option<RangeAllocator>,
-    /// More recording threads than the build's five (`crate::subrender`).
+    /// more recording threads than the build's five (`crate::subrender`).
     pub subrender: Option<&'static crate::subrender::Subrender>,
     pub viewports: Option<Viewports>,
     /// `xmem_alloc_wc_256_or_break(size) -> address`: a block of ray-tracing structure memory
     /// from the write-combined heap (it calls `xmem_alloc_bvh_q(size, 1)` and breaks on a null
-    /// return). Its callers: the structure arena's block (`xmem_bvh_arena_create_q`), each top
+    /// return). its callers: the structure arena's block (`xmem_bvh_arena_create_q`), each top
     /// level's block (`gbuf_rtobj_create_instance_rings_q`), the cube's and the quad's
-    /// (`rt_make_single_geometry_bvh_record_q`). Its entry displaces the frame's allocation and
-    /// `mov dl, 1`; the relative call after them cannot be displaced. Detoured with
+    /// (`rt_make_single_geometry_bvh_record_q`). its entry displaces the frame's allocation and
+    /// `mov dl, 1`; the relative call after them cannot be displaced. detoured with
     /// `bvh_free`, or neither is.
     pub bvh_alloc: Option<Function>,
     /// `xmem_free_bvh(memory)`: gives the memory of a ray-tracing structure back (to the
     /// structure arena when the arena's owns entry says it holds it, else to the
-    /// write-combined heap); every caller delays it past the GPU's last use. Its callers are
+    /// write-combined heap); every caller delays it past the GPU's last use. its callers are
     /// reached through a jump to it.
     pub bvh_free: Option<Function>,
-    /// Offset in the image of `g_mem_bvh_arena_q`: the ray-tracing structure arena, an
+    /// offset in the image of `g_mem_bvh_arena_q`: the ray-tracing structure arena, an
     /// allocator object (null before it is made and after the device's end) whose vtable entry
     /// +0x48 takes (this, address) and returns, under a lock of the title's, the size of the
     /// range it handed out there, 0 for an address it did not hand out, and entry +0xC0 (this,
     /// address) whether the address lies in its block (`morfin_host_gpu::bvh`).
     pub bvh_arena: Option<usize>,
-    /// Offset in the image of `g_mem_bvh_alloc_fail_count_q`: two qwords counting the title's
+    /// offset in the image of `g_mem_bvh_alloc_fail_count_q`: two qwords counting the title's
     /// failed allocations of structure memory (read by diagnostics builds).
     pub bvh_alloc_fail: Option<usize>,
     /// `desc_view_pool_free(slot)`: gives a slot of the view heap's pool of
     /// single views back by storing the free list's link into the first
-    /// dword of the slot's 32-byte record; no device call. The only writer
+    /// dword of the slot's 32-byte record; no device call. the only writer
     /// of the free list besides the pool's init and its alloc; its callers
     /// reach it through a jump and a tail call.
     pub view_pool_free: Option<Function>,
@@ -1283,10 +1283,10 @@ pub struct Hooks {
     /// (xmm0, rdx, r8d, xmm3; the band in eax): the first `i` below `n`
     /// with `thresholds[i] > d2 * scale` (an unordered compare is not
     /// above), else `n`, through the byte table {3, 2, 1, 0, 0, 0, 0, 0}.
-    /// A leaf, and the one place every streamed texture's band is chosen:
+    /// a leaf, and the one place every streamed texture's band is chosen:
     /// its five callers are the entity, sized, type-2 and drawable request
     /// paths, which cap the result by the view afterwards.
-    /// Replaced whole (`apps/morfin-host` `hooks.rs`
+    /// replaced whole (`apps/morfin-host` `hooks.rs`
     /// `stream_band`).
     pub stream_band: Option<Function>,
     pub settings: Option<SettingsManager>,
@@ -1299,32 +1299,32 @@ pub struct Hooks {
     pub record_room: Option<RecordRoom>,
     pub speech: Option<Speech>,
     pub spatial_audio_init: Option<SpatialAudioInit>,
-    /// Send the mixer's zero-output branch through the stream manager's lock release.
+    /// send the mixer's zero-output branch through the stream manager's lock release.
     pub audio_mix_unlock: Option<Load>,
     pub first_person: Option<FirstPerson>,
-    /// From SAS CNF LARP LAUNCHER 1.4.2 (SASKOMANDO, GPL-3.0, 3c3ed03; via larpcity/larp #3362):
+    /// from SAS CNF LARP LAUNCHER 1.4.2 (SASKOMANDO, GPL-3.0, 3c3ed03; via larpcity/larp #3362):
     /// the jump to where the title turns the last frame's camera towards
     /// this one when the turn between them is above a rate (~330 deg/s)
-    /// times the frame's time. Motion vectors are derived from that clamped
+    /// times the frame's time. motion vectors are derived from that clamped
     /// camera, so fast turns produce far too short motion vectors and cause
     /// upscaler/FG ghosting and character breakup. NOPed so fast turns keep
     /// accurate motion vectors.
     pub turn_limit: Option<Load>,
     pub weather: Option<Weather>,
-    /// Offsets in the image of `mov r8d, 10h` (`41 B8 10 00 00 00`), the
+    /// offsets in the image of `mov r8d, 10h` (`41 B8 10 00 00 00`), the
     /// alignment each function that uploads a constant buffer passes to
     /// the transient pool's allocator for it: the deferred uploads
     /// (`gctx_upload_cbv_slot_impl`, `cctx_upload_cbv_slot_impl_q`), the
     /// immediate ones (`gctx_upload_cbv_now_impl`,
     /// `cctx_upload_cbv_now_impl`) and the ranges the caller fills
-    /// (`gctx_fill_cbv_now_impl`, `cctx_fill_cbv_now_impl`). The
+    /// (`gctx_fill_cbv_now_impl`, `cctx_fill_cbv_now_impl`). the
     /// allocator aligns from the pool's base, top down, and nothing else
     /// reads the alignment: the view's size is rounded by other code, no
     /// two allocations are taken to be adjacent, and a page that fills
-    /// earlier is followed by a new one. With 100h the constants lie on
+    /// earlier is followed by a new one. with 100h the constants lie on
     /// 256 bytes, which a constant buffer view on the PC must.
     pub constant_alignments: &'static [usize],
-    /// The aim and speed vignette's two blocks (`apps/morfin-host` `hooks.rs` `aim_vignette`).
+    /// the aim and speed vignette's two blocks (`apps/morfin-host` `hooks.rs` `aim_vignette`).
     pub aim_vignette: Option<AimVignette>,
     pub population: Option<Population>,
 }
@@ -1343,37 +1343,37 @@ const HOOKS: &[Hooks] = &[Hooks {
     pieces: Some(Pieces {
         create: Function {
             rva: 0x006_DC20,
-            // Three pushes.
+            // three pushes.
             entry: &[0x41, 0x57, 0x41, 0x56, 0x56],
             rip_relative: &[],
         },
         lock: Function {
             rva: 0x512_1690,
-            // Three pushes.
+            // three pushes.
             entry: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55],
             rip_relative: &[],
         },
         graphics_root_view: Function {
             rva: 0x4F8_0240,
-            // Three pushes and the frame's allocation.
+            // three pushes and the frame's allocation.
             entry: &[0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20],
             rip_relative: &[],
         },
         compute_root_view: Function {
             rva: 0x248_FF90,
-            // The load of window A's base, RIP-relative.
+            // the load of window A's base, RIP-relative.
             entry: &[0x4C, 0x8B, 0x0D, 0x29, 0xDB, 0x98, 0x07],
             rip_relative: &[3],
         },
         bvh_geometry: Function {
             rva: 0x4EE_0430,
-            // Three pushes.
+            // three pushes.
             entry: &[0x41, 0x57, 0x41, 0x56, 0x56],
             rip_relative: &[],
         },
         uav_alias: Function {
             rva: 0x06E_B570,
-            // Four pushes.
+            // four pushes.
             entry: &[0x41, 0x56, 0x56, 0x57, 0x53],
             rip_relative: &[],
         },
@@ -1401,7 +1401,7 @@ const HOOKS: &[Hooks] = &[Hooks {
             Load { rva: 0x4E9_6CBB, old: &[0x48, 0x8B, 0x50, 0x18], new: &[0x48, 0x8B, 0x50, 0x38] },
             // sub_144F80120.
             Load { rva: 0x4F8_01C6, old: &[0x48, 0x8B, 0x50, 0x18], new: &[0x48, 0x8B, 0x50, 0x38] },
-            // The compute setter's one caller.
+            // the compute setter's one caller.
             Load { rva: 0x325_A33B, old: &[0x48, 0x8B, 0x50, 0x18], new: &[0x48, 0x8B, 0x50, 0x38] },
         ],
         calls: PiecesCalls {
@@ -1440,27 +1440,27 @@ const HOOKS: &[Hooks] = &[Hooks {
     streamed: Some(StreamedChunks {
         place: Function {
             rva: 0x50F_75C0,
-            // The load of window A's base, RIP-relative (then the compare
+            // the load of window A's base, RIP-relative (then the compare
             // with window B's, a short branch and a return).
             entry: &[0x48, 0x8B, 0x05, 0xF9, 0x64, 0xD2, 0x04],
             rip_relative: &[3],
         },
         release: Function {
             rva: 0x4F8_EB60,
-            // The frame's allocation.
+            // the frame's allocation.
             entry: &[0x48, 0x81, 0xEC, 0x98, 0x00, 0x00, 0x00],
             rip_relative: &[],
         },
         release_map: Function {
             rva: 0x4F8_EA40,
-            // Five pushes.
+            // five pushes.
             entry: &[0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x53],
             rip_relative: &[],
         },
         window_a: 0x9E1_DAC0,
         window_size: 0x9E1_DAC8,
         window_b: 0x9E1_DAD0,
-        // Each begins with four pushes (r15, r14, r13, r12).
+        // each begins with four pushes (r15, r14, r13, r12).
         vertex_copy_fills: [
             Function { rva: 0x9B_1CC0, entry: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54], rip_relative: &[] },
             Function { rva: 0xF8_33E0, entry: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54], rip_relative: &[] },
@@ -1468,15 +1468,15 @@ const HOOKS: &[Hooks] = &[Hooks {
         ],
     }),
     stream_pager: Some(StreamPager {
-        // Four pushes (r15, r14, r13, r12).
+        // four pushes (r15, r14, r13, r12).
         init: Function { rva: 0x1E6_C110, entry: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54], rip_relative: &[] },
-        // Four pushes (r14, rsi, rdi, rbx).
+        // four pushes (r14, rsi, rdi, rbx).
         alloc_map: Function { rva: 0x14_C640, entry: &[0x41, 0x56, 0x56, 0x57, 0x53], rip_relative: &[] },
-        // Three pushes (r15, r14, r13).
+        // three pushes (r15, r14, r13).
         free_map: Function { rva: 0x4F8_ED40, entry: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55], rip_relative: &[] },
-        // Four pushes (r14, rsi, rdi, rbx).
+        // four pushes (r14, rsi, rdi, rbx).
         span_encode: Function { rva: 0x4FF_D920, entry: &[0x41, 0x56, 0x56, 0x57, 0x53], rip_relative: &[] },
-        // Six pushes (r15, r14, rsi, rdi, rbp, rbx).
+        // six pushes (r15, r14, rsi, rdi, rbp, rbx).
         readback_dest: Function {
             rva: 0x97_99E0,
             entry: &[0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53],
@@ -1518,7 +1518,7 @@ const HOOKS: &[Hooks] = &[Hooks {
         rip_relative: &[7],
     }),
     render_phases: Some(RenderPhases {
-        // Two loads from the record (`mov edx, [rcx+18h]`, `mov rax,
+        // two loads from the record (`mov edx, [rcx+18h]`, `mov rax,
         // [rcx+8]`); a third and a jump follow.
         invoke: Function { rva: 0x43C_3890, entry: &[0x8B, 0x51, 0x18, 0x48, 0x8B, 0x41, 0x08], rip_relative: &[] },
         id: 0x1C,
@@ -1572,7 +1572,7 @@ const HOOKS: &[Hooks] = &[Hooks {
         ],
     }),
     global_tables: Some(GlobalTables {
-        // Each begins with four pushes (r15, r14, r13, r12).
+        // each begins with four pushes (r15, r14, r13, r12).
         binds: [
             Function { rva: 0x4D_5880, entry: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54], rip_relative: &[] },
             Function { rva: 0x10_2830, entry: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54], rip_relative: &[] },
@@ -1581,7 +1581,7 @@ const HOOKS: &[Hooks] = &[Hooks {
         blocks: 62,
     }),
     descriptor_tables: Some(DescriptorTables {
-        // Each begins with eight pushes and the frame's allocation; the
+        // each begins with eight pushes and the frame's allocation; the
         // first four pushes (r15, r14, r13, r12) are displaced.
         fills: [
             Function { rva: 0x4D9_EFD0, entry: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54], rip_relative: &[] },
@@ -1596,54 +1596,54 @@ const HOOKS: &[Hooks] = &[Hooks {
     wcheap: Some(WcHeapWrites {
         ring_lock: Function {
             rva: 0x512_1550,
-            // Three pushes and the frame's allocation.
+            // three pushes and the frame's allocation.
             entry: &[0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20],
             rip_relative: &[],
         },
         unlock: Function {
             rva: 0x4E8_ABE0,
-            // The lock kept in r8, the load of its unmap resource.
+            // the lock kept in r8, the load of its unmap resource.
             entry: &[0x49, 0x89, 0xC8, 0x48, 0x8B, 0x49, 0x10],
             rip_relative: &[],
         },
         release: Function {
             rva: 0x4FA_FE10,
-            // A push and the frame's allocation.
+            // a push and the frame's allocation.
             entry: &[0x56, 0x48, 0x83, 0xEC, 0x20],
             rip_relative: &[],
         },
         ring_fill: Function {
             rva: 0x249_59D0,
-            // Three pushes.
+            // three pushes.
             entry: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x54],
             rip_relative: &[],
         },
         taken_rings: [
             Function {
                 rva: 0x5D1_58A0,
-                // Three pushes and the frame's allocation.
+                // three pushes and the frame's allocation.
                 entry: &[0x56, 0x57, 0x53, 0x48, 0x81, 0xEC, 0x80, 0x00, 0x00, 0x00],
                 rip_relative: &[],
             },
             Function {
                 rva: 0x22_C990,
-                // Four pushes (r15, r14, r13, r12).
+                // four pushes (r15, r14, r13, r12).
                 entry: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54],
                 rip_relative: &[],
             },
             Function {
                 rva: 0x15E_1170,
-                // Three pushes and the frame's allocation.
+                // three pushes and the frame's allocation.
                 entry: &[0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x60],
                 rip_relative: &[],
             },
             // `gbuf_ring_1498FB580_create`: ring 1498FB580's three members
-            // and nothing else; one caller. Its window opens in the game
+            // and nothing else; one caller. its window opens in the game
             // tick and closes before the frame that names the member is
             // recorded.
             Function {
                 rva: 0xCB_C970,
-                // Three pushes and the frame's allocation.
+                // three pushes and the frame's allocation.
                 entry: &[0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x50],
                 rip_relative: &[],
             },
@@ -1652,14 +1652,14 @@ const HOOKS: &[Hooks] = &[Hooks {
             // `gbuf_rec64_ring_create`: the rec64 ring's two members.
             Function {
                 rva: 0xCB_BFE0,
-                // Two pushes and the frame's allocation.
+                // two pushes and the frame's allocation.
                 entry: &[0x56, 0x57, 0x48, 0x83, 0xEC, 0x58],
                 rip_relative: &[],
             },
         ],
         buffer_release: Function {
             rva: 0x4FA_FDB0,
-            // A push and the frame's allocation.
+            // a push and the frame's allocation.
             entry: &[0x56, 0x48, 0x83, 0xEC, 0x40],
             rip_relative: &[],
         },
@@ -1689,13 +1689,13 @@ const HOOKS: &[Hooks] = &[Hooks {
     capacities: Some(Capacities {
         wc_heap: [(0x618_6268, 0x4FD0_0000), (0x618_62B8, 0x8970_0000)],
         wc_heap_allocator: 0x71C_2808,
-        // Four pushes and the frame's allocation.
+        // four pushes and the frame's allocation.
         wc_heap_alloc: Function {
             rva: 0x221_A620,
             entry: &[0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x28],
             rip_relative: &[],
         },
-        // Three pushes and the frame's allocation.
+        // three pushes and the frame's allocation.
         wc_heap_free: Function { rva: 0x53E_A000, entry: &[0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20], rip_relative: &[] },
         alias_pages: [(0x1D4_88AC, 0xB8, 0x1290), (0x1D4_88B1, 0xBE, 0x2C60)],
         backbuffer_budget: [(0x247_AD45, 0xB8, 0x0520_0000), (0x247_AD4A, 0xB9, 0x0400_0000)],
@@ -1715,7 +1715,7 @@ const HOOKS: &[Hooks] = &[Hooks {
             rip_relative: &[],
         },
         lock_object: 0x76B_8E70,
-        // Same signatures as the lock calls in morfin_host_hle::native_actions.
+        // same signatures as the lock calls in morfin_host_hle::native_actions.
         lock: Function { rva: 0x4B40, entry: &[0x41, 0x57, 0x41, 0x56, 0x56, 0x57], rip_relative: &[] },
         unlock: Function { rva: 0x4D9_DAB0, entry: &[0x48, 0x8B, 0x01, 0xFF, 0x49, 0x10], rip_relative: &[] },
         // cmp word [908F030h], cx; je short (the free node's head check).
@@ -1732,7 +1732,7 @@ const HOOKS: &[Hooks] = &[Hooks {
     upscaler_mode: Some(UpscalerMode {
         pick: Function {
             rva: 0x7E_93F0,
-            // The frame's allocation and the compare of the caps' guard
+            // the frame's allocation and the compare of the caps' guard
             // byte, RIP-relative (an 8-bit immediate after it).
             entry: &[0x48, 0x83, 0xEC, 0x28, 0x80, 0x3D, 0x6D, 0xF0, 0x3A, 0x07, 0x00],
             rip_relative: &[6],
@@ -1754,7 +1754,7 @@ const HOOKS: &[Hooks] = &[Hooks {
     }),
     // sub rsp, 28h; mov dl, 1.
     bvh_alloc: Some(Function { rva: 0x56A_BF90, entry: &[0x48, 0x83, 0xEC, 0x28, 0xB2, 0x01], rip_relative: &[] }),
-    // A push and the frame's allocation.
+    // a push and the frame's allocation.
     bvh_free: Some(Function { rva: 0xBF_AFB0, entry: &[0x56, 0x48, 0x83, 0xEC, 0x20], rip_relative: &[] }),
     bvh_arena: Some(0x842_0808),
     bvh_alloc_fail: Some(0x840_DB20),
@@ -2055,7 +2055,7 @@ const HOOKS: &[Hooks] = &[Hooks {
         prepare_sound: Function { rva: 0x2A9_B810, entry: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x54], rip_relative: &[] },
         prepare_with_dsp: Function { rva: 0x2A9_C100, entry: &[0x41, 0x56, 0x56, 0x57, 0x55, 0x53], rip_relative: &[] },
     }),
-    // Ported from larpcity/larp v1.3.0 (#3179), same build.
+    // ported from larpcity/larp v1.3.0 (#3179), same build.
     spatial_audio_init: Some(SpatialAudioInit {
         // push rbp; push r15; push r14; push r13; push r12; push rsi; push rdi; push rbx.
         init: Function {
@@ -2065,9 +2065,9 @@ const HOOKS: &[Hooks] = &[Hooks {
         },
         force_stereo_rva: 0x9AE_A534,
     }),
-    // SlyWater (vodka #930), from larpcity/larp #211. After taking the lock
-    // at +0x4B40, the mixer tests [rdi+0x52C]. The original JE skips the
-    // unlock. The normal exit passes the same manager in RCX to +0x4D9DAB0.
+    // SlyWater (vodka #930), from larpcity/larp #211. after taking the lock
+    // at +0x4B40, the mixer tests [rdi+0x52C]. the original JE skips the
+    // unlock. the normal exit passes the same manager in RCX to +0x4D9DAB0.
     audio_mix_unlock: Some(Load {
         rva: 0x526_7747,
         old: &[0x0F, 0x84, 0xAE, 0x05, 0, 0],
@@ -2199,7 +2199,7 @@ const HOOKS: &[Hooks] = &[Hooks {
             active_cycle_idx: 0xAB4_6548,
             active_season_idx: 0xAB4_654C,
         },
-        // Opaque progression condition hashes -> minimum (cycle_idx, season_idx), checked highest first.
+        // opaque progression condition hashes -> minimum (cycle_idx, season_idx), checked highest first.
         story_stages: [
             (0x9817_5B29, 3, 0),
             (0x47B0_3A5C, 2, 0),
@@ -2250,29 +2250,29 @@ const HOOKS: &[Hooks] = &[Hooks {
     }),
 }];
 
-/// The title's first-person view, which no control of its reaches
-/// (`morfin_host_hle::firstperson`). Seen working in this build on foot and in a
-/// car (2026-12-04, under another layer, from the same hook). What did not
+/// the title's first-person view, which no control of its reaches
+/// (`morfin_host_hle::firstperson`). seen working in this build on foot and in a
+/// car (2026-12-04, under another layer, from the same hook). what did not
 /// work there: asking for the camera's hash at the camera switch
 /// (title+0x1DBBD50) or holding the director's phone flags (+0xBEB to
 /// +0xBEE) leaves the camera at the hips; the class
 /// `camFirstPersonOrFreeCam` (factory title+0x3236360) ships no metadata.
 #[derive(Debug, Clone, Copy)]
 pub struct FirstPerson {
-    /// The camera selector, on the title's camera thread: it picks the
+    /// the camera selector, on the title's camera thread: it picks the
     /// first-person camera (metadata hash 0xE7F48565, the one the phone
     /// uses in a car) when the title's own test (title+0xB79480) finds the
-    /// view mode 2. Its arguments are not known: the hook keeps every
+    /// view mode 2. its arguments are not known: the hook keeps every
     /// register.
     pub select: Function,
-    /// Offset in the image of the accessor (no arguments) of the object
+    /// offset in the image of the accessor (no arguments) of the object
     /// that holds the view mode, a u32 at `view_mode_at` in it.
     pub view_state: usize,
     pub view_mode_at: usize,
 }
 
-/// Dynamic weather progression and seasonal schedule fixes (`apps/morfin-host`
-/// `weather.rs`). Ported from sov87/larp-weather-fix & LarpCity PR #3715
+/// dynamic weather progression and seasonal schedule fixes (`apps/morfin-host`
+/// `weather.rs`). ported from sov87/larp-weather-fix & LarpCity PR #3715
 /// (maxdoorman, GPL-3.0-or-later).
 #[derive(Debug, Clone, Copy)]
 pub struct Weather {
@@ -2292,7 +2292,7 @@ pub struct Weather {
     pub story_stages: [(u32, u32, u32); 5],
 }
 
-/// Title functions called by `apps/morfin-host/src/weather.rs`, by offset in the image.
+/// title functions called by `apps/morfin-host/src/weather.rs`, by offset in the image.
 #[derive(Debug, Clone, Copy)]
 pub struct WeatherCalls {
     pub lock_mutex: usize,
@@ -2314,7 +2314,7 @@ pub struct WeatherCalls {
     pub days_since_year: usize,
 }
 
-/// Title globals read or updated by `apps/morfin-host/src/weather.rs`, by offset in the image.
+/// title globals read or updated by `apps/morfin-host/src/weather.rs`, by offset in the image.
 #[derive(Debug, Clone, Copy)]
 pub struct WeatherGlobals {
     pub story_cond_slots: usize,
@@ -2349,32 +2349,32 @@ pub struct WeatherGlobals {
     pub active_season_idx: usize,
 }
 
-/// The darker vignette when aiming or moving fast (the `aim_vignette` option, `apps/morfin-host`
+/// the darker vignette when aiming or moving fast (the `aim_vignette` option, `apps/morfin-host`
 /// `hooks.rs` `aim_vignette`). title+0x49_6970 applies the exposure spot meter's modifiers by
 /// the camera's state: `SPOTMETER_aiming` when aiming and `SPOTMETER_fast` (or
-/// `_vignettefix`) when moving fast. Each brings a black vignette and moves the spot the
-/// exposure is metered on. With the option off both blocks are skipped: the `jne rel8` ahead
+/// `_vignettefix`) when moving fast. each brings a black vignette and moves the spot the
+/// exposure is metered on. with the option off both blocks are skipped: the `jne rel8` ahead
 /// of each becomes a `jmp rel8` with the same displacement.
 ///
-/// From Darner's vi_patch (crates/darner-loader/src/vi_patch.rs, GPL-3.0, TrustNo1,
+/// from Darner's vi_patch (crates/darner-loader/src/vi_patch.rs, GPL-3.0, TrustNo1,
 /// git.gtahub.st/trustno1/Darner, release v2026.12.04.01), one of ZiZc3's VI-Patch effects
 /// for the PS5 build (github.com/ZiZc3/VI-Patch), by way of VIda, per Darner's notes.
 #[derive(Debug, Clone, Copy)]
 pub struct AimVignette {
-    /// Offsets in the image of the two blocks' guards, with their bytes, each ending in the
+    /// offsets in the image of the two blocks' guards, with their bytes, each ending in the
     /// `jne rel8` (`75 xx`) that skips its block when not taken.
     pub guards: [(usize, &'static [u8]); 2],
 }
 
 impl AimVignette {
-    /// Offsets in the image of the two guards' `jne rel8`.
+    /// offsets in the image of the two guards' `jne rel8`.
     pub const fn jumps(&self) -> [usize; 2] {
         let [(aim, a), (fast, f)] = self.guards;
         [aim + a.len() - 2, fast + f.len() - 2]
     }
 }
 
-/// Population density getter functions in the title executable (`morfin_host_hle::population`),
+/// population density getter functions in the title executable (`morfin_host_hle::population`),
 /// scaled on return to adjust ambient pedestrian crowds and road/parked traffic live.
 #[derive(Debug, Clone, Copy)]
 pub struct Population {
@@ -2390,7 +2390,7 @@ pub struct Population {
     pub vehicle_parked_density: Function,
 }
 
-/// The hooks of the build with this BLAKE3 hash, if we have any for it.
+/// the hooks of the build with this BLAKE3 hash, if we have any for it.
 pub fn hooks(blake3_hex: &str) -> Option<&'static Hooks> {
     HOOKS.iter().find(|h| h.blake3.eq_ignore_ascii_case(blake3_hex))
 }
@@ -2438,9 +2438,9 @@ mod tests {
         let [op, rel @ ..] = room.laid_out.bytes;
         assert_eq!(op, 0xE8);
         assert_eq!((room.laid_out.rva + 5).checked_add_signed(i32::from_le_bytes(rel) as isize), Some(0xCC_8170));
-        // All records given back in one frame fit their list: a count and 40,000 places (0x27108 bytes a frame).
+        // all records given back in one frame fit their list: a count and 40,000 places (0x27108 bytes a frame).
         assert_eq!(8 + room.most * 4, 0x2_7108);
-        // And an index has 17 bits, all of them set is the end of the free list.
+        // and an index has 17 bits, all of them set is the end of the free list.
         assert!(room.most < 0x1_FFFF);
     }
 
@@ -2493,7 +2493,7 @@ mod tests {
         assert_eq!(named, 11, "the table names eleven sites");
     }
 
-    /// Each aim vignette guard ends in the short `jne` that becomes a `jmp`.
+    /// each aim vignette guard ends in the short `jne` that becomes a `jmp`.
     #[test]
     fn the_aim_vignette_guards_end_in_a_short_jne() {
         let p = hooks("b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93")
@@ -2507,7 +2507,7 @@ mod tests {
         }
     }
 
-    /// The turn limit is one `ja rel32` made nops of the same length: the way
+    /// the turn limit is one `ja rel32` made nops of the same length: the way
     /// of a slow turn, with nothing else in the function moved.
     #[test]
     fn the_turn_limit_is_a_ja_made_nops_of_its_length() {

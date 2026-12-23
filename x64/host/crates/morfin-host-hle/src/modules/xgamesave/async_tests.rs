@@ -38,7 +38,7 @@ fn update(slot: &Container, value: &[u8]) -> *mut Arc<Update> {
     handle
 }
 
-// A real earlier operation holds the turn until explicitly released. The
+// a real earlier operation holds the turn until explicitly released. the
 // timeout only bounds a regression to synchronous submit, never orders work.
 fn block_commits() -> mpsc::Sender<()> {
     let (entered, ready) = mpsc::channel();
@@ -90,7 +90,7 @@ fn pending_snapshots_commit_in_order_before_read_and_manual_completion() {
     assert!(!slot.dir.exists());
     release.send(()).unwrap();
 
-    // No status wait or callback dispatch before this read.
+    // no status wait or callback dispatch before this read.
     assert_eq!(
         read(&slot, None).unwrap(),
         [
@@ -130,7 +130,7 @@ fn cancellation_does_not_undo_accepted_work_or_complete_a_reused_block() {
     let replacement = xasync::pending_status(&mut block, null()).unwrap();
     release.send(()).unwrap();
     assert_eq!(read(&slot, None).unwrap()[0].1, b"accepted");
-    // Exercise the same finish path deterministically after reuse, regardless
+    // exercise the same finish path deterministically after reuse, regardless
     // of whether the disk worker has returned from its own finish yet.
     assert!(late(NO_ACCESS).is_none());
     assert_eq!(XAsyncGetStatus(&mut block, false), E_PENDING);
@@ -183,8 +183,8 @@ fn cancellation_during_registration_cannot_read_or_delete_ahead_of_the_save() {
         registered.recv_timeout(TIMEOUT).unwrap();
         XAsyncCancel(address as *mut AsyncBlock);
     });
-    // Stop precisely after publication and before the ticket is issued.
-    // The callback observes cancellation but cannot yet enter the FIFO.
+    // stop precisely after publication and before the ticket is issued.
+    // the callback observes cancellation but cannot yet enter the FIFO.
     assert_eq!(
         SAVES.schedule(
             || {
@@ -199,7 +199,7 @@ fn cancellation_during_registration_cannot_read_or_delete_ahead_of_the_save() {
     );
     assert_eq!(result.recv_timeout(TIMEOUT).unwrap(), (true, S_OK));
     cancel.join().unwrap();
-    // SAFETY: cancellation and its callback have returned. A late finish
+    // SAFETY: cancellation and its callback have returned. a late finish
     // can only observe that the original call has already been claimed.
     drop(unsafe { Box::from_raw(block) });
     XTaskQueueCloseHandle(queue);
@@ -251,8 +251,8 @@ fn immediate_completion_can_wait_for_another_submit_and_delete() {
             changes: Vec::new(),
         });
         let start = submit_async(null(), &next, &mut inner);
-        // Delete must follow the accepted nested save even before its status
-        // is consumed. Otherwise that save can resurrect the deleted slot.
+        // delete must follow the accepted nested save even before its status
+        // is consumed. otherwise that save can resurrect the deleted slot.
         let removed = delete(slot.dir.parent().unwrap(), &slot.name);
         let second = if start < 0 {
             start

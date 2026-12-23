@@ -1,6 +1,6 @@
-//! Ported from Darner (tyr0nsur/Darner, crates/darner-game/src/prompts/font.rs, GPL-3.0-or-later).
+//! ported from Darner (tyr0nsur/Darner, crates/darner-game/src/prompts/font.rs, GPL-3.0-or-later).
 
-//! Glyph outlines from the host's fonts, for the key caps' labels. It reads
+//! glyph outlines from the host's fonts, for the key caps' labels. it reads
 //! outlines through GDI and draws nothing.
 
 use std::ptr;
@@ -15,20 +15,20 @@ use morfin_host_formats::gfx::{Contour, Edge};
 
 use super::{EmPoint, Glyph};
 
-/// A face of the host the labels are drawn with; both ship with Windows.
+/// a face of the host the labels are drawn with; both ship with Windows.
 #[derive(Clone, Copy, Debug)]
 enum Face {
-    /// Segoe UI in bold, for letters and arrows: heavy, like the letters of
+    /// segoe UI in bold, for letters and arrows: heavy, like the letters of
     /// the title's own button pictures.
     Letters,
-    /// Segoe UI Symbol, for the signs of Enter and Backspace, which the
+    /// segoe UI Symbol, for the signs of Enter and Backspace, which the
     /// first face lacks.
     Signs,
 }
 
 impl Face {
-    /// The faces to ask for, in order. Wine has neither Segoe face; it has
-    /// Tahoma, and the Linux fonts it can see often include DejaVu Sans, which
+    /// the faces to ask for, in order. Wine has neither Segoe face; it has
+    /// tahoma, and the Linux fonts it can see often include DejaVu Sans, which
     /// has both signs. MS Gothic, which Proton ships, has the sign of Enter.
     fn names(self) -> &'static [&'static str] {
         match self {
@@ -38,7 +38,7 @@ impl Face {
     }
 }
 
-/// The faces labels are drawn with, each opened when the host has it.
+/// the faces labels are drawn with, each opened when the host has it.
 pub(super) struct Fonts {
     letters: Option<Font>,
     signs: Option<Font>,
@@ -52,29 +52,29 @@ impl Fonts {
         }
     }
 
-    /// The character's outline from the first face that has it.
+    /// the character's outline from the first face that has it.
     pub(super) fn glyph(&self, character: char) -> Option<Glyph> {
         let from = |font: &Option<Font>| font.as_ref()?.glyph(character);
         from(&self.letters).or_else(|| from(&self.signs))
     }
 }
-/// The size outlines are taken at.
+/// the size outlines are taken at.
 const EM_PIXELS: i32 = 1024;
-/// The largest outline taken.
+/// the largest outline taken.
 const LARGEST_OUTLINE_BYTES: u32 = 1 << 20;
-/// The glyph index GDI gives a character the font lacks.
+/// the glyph index GDI gives a character the font lacks.
 const MISSING_GLYPH: u16 = 0xFFFF;
-/// What `GetGlyphOutlineW` returns on failure (`GDI_ERROR`).
+/// what `GetGlyphOutlineW` returns on failure (`GDI_ERROR`).
 const OUTLINE_FAILED: u32 = u32::MAX;
 
-/// A host face, selected into a memory device context.
+/// a host face, selected into a memory device context.
 struct Font {
     dc: HDC,
     font: HFONT,
 }
 
 impl Font {
-    /// The first of the face's names the host has, or the first name, which
+    /// the first of the face's names the host has, or the first name, which
     /// GDI then draws with a face of its own choosing.
     fn open(face: Face) -> Option<Self> {
         let names = face.names();
@@ -84,7 +84,7 @@ impl Font {
             .or_else(|| Self::open_named(names[0]))
     }
 
-    /// Whether GDI gave this font the face `name` asked for.
+    /// whether GDI gave this font the face `name` asked for.
     fn is_named(&self, name: &str) -> bool {
         let mut got = [0u16; 64];
         // SAFETY: the buffer has room for the count given.
@@ -129,7 +129,7 @@ impl Font {
         }
     }
 
-    /// The character's outline; `None` when the font has no glyph for it.
+    /// the character's outline; `None` when the font has no glyph for it.
     fn glyph(&self, character: char) -> Option<Glyph> {
         let mut units = [0u16; 2];
         let [unit] = *character.encode_utf16(&mut units) else {
@@ -206,7 +206,7 @@ impl Drop for Font {
     }
 }
 
-/// The contours of a native glyph outline: polygon records (a size, a type
+/// the contours of a native glyph outline: polygon records (a size, a type
 /// and a start point) of curve records (a kind, a count and that many
 /// points), every point a pair of 16.16 fixed-point pixels.
 fn contours(bytes: &[u8]) -> Option<Vec<Contour<EmPoint>>> {
@@ -239,7 +239,7 @@ fn contours(bytes: &[u8]) -> Option<Vec<Contour<EmPoint>>> {
                 .collect::<Option<Vec<_>>>()?;
             match kind {
                 TT_PRIM_LINE => edges.extend(points.iter().map(|&to| Edge::Line(to))),
-                // A spline's points are controls, each curve ending midway
+                // a spline's points are controls, each curve ending midway
                 // to the next control, and the last point is the last end.
                 TT_PRIM_QSPLINE => edges.extend(points.windows(2).enumerate().map(|(i, pair)| {
                     let (control, next) = (pair[0], pair[1]);
@@ -292,7 +292,7 @@ mod tests {
             let advance = glyph.advance_ems;
             assert!(advance > 0.1 && advance < 1.5, "{character} {advance}");
             assert!(!glyph.contours.is_empty(), "{character}");
-            // Ems, not the font's design units: the outline stays within
+            // ems, not the font's design units: the outline stays within
             // the pen's advance and about an em of height.
             for contour in &glyph.contours {
                 for [x, y] in contour.points() {
@@ -315,7 +315,7 @@ mod tests {
     fn a_polygon_of_a_line_and_a_spline_is_closed_back_to_its_start() {
         let em = EM_PIXELS;
         let mut bytes = Vec::new();
-        // One polygon: 16 header bytes, a line record of one point and a
+        // one polygon: 16 header bytes, a line record of one point and a
         // spline record of three points.
         bytes.extend(56u32.to_le_bytes());
         bytes.extend(24u32.to_le_bytes());
@@ -359,7 +359,7 @@ mod tests {
 
     #[test]
     fn a_curve_count_past_its_polygon_is_refused() {
-        // The first polygon's line names two points and holds one; the
+        // the first polygon's line names two points and holds one; the
         // second point would be the next polygon's header.
         let mut bytes = Vec::new();
         bytes.extend(28u32.to_le_bytes());

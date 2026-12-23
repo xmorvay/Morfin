@@ -1,4 +1,4 @@
-//! Where the user's files live: each from its environment variable, else
+//! where the user's files live: each from its environment variable, else
 //! the default.
 
 use std::ffi::OsString;
@@ -10,19 +10,19 @@ use crate::policy::ensure_outside_repo;
 
 #[derive(Debug, Default, Clone)]
 pub struct Config {
-    /// The user's dump of the title (`MORFIN_GAME_DIR`).
+    /// the user's dump of the title (`MORFIN_GAME_DIR`).
     pub game_dir: Option<PathBuf>,
-    /// Root for all derived data (`MORFIN_CACHE_DIR`). Always outside the
+    /// root for all derived data (`MORFIN_CACHE_DIR`). always outside the
     /// repository.
     pub cache_dir: PathBuf,
-    /// What titles write and must keep, persistent local storage
-    /// (`MORFIN_DATA_DIR`). Never inside the cache, which may be deleted at
+    /// what titles write and must keep, persistent local storage
+    /// (`MORFIN_DATA_DIR`). never inside the cache, which may be deleted at
     /// any time.
     pub data_dir: PathBuf,
 }
 
 impl Config {
-    /// Loads configuration from the environment.
+    /// loads configuration from the environment.
     pub fn load() -> Result<Self> {
         let env_path = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
         let cache_dir = env_path("MORFIN_CACHE_DIR").map_or_else(|| default_dir("cache"), Ok)?;
@@ -30,12 +30,12 @@ impl Config {
         Ok(Config { game_dir: env_path("MORFIN_GAME_DIR"), cache_dir, data_dir })
     }
 
-    /// Returns `<cache>/<sub>`, creating it, after checking that it is outside the source tree.
+    /// returns `<cache>/<sub>`, creating it, after checking that it is outside the source tree.
     pub fn cache_subdir(&self, sub: &str) -> Result<PathBuf> {
         subdir(&self.cache_dir, sub)
     }
 
-    /// Returns `<data>/<sub>`, creating it, after checking that it is outside the source tree.
+    /// returns `<data>/<sub>`, creating it, after checking that it is outside the source tree.
     pub fn data_subdir(&self, sub: &str) -> Result<PathBuf> {
         subdir(&self.data_dir, sub)
     }
@@ -64,7 +64,7 @@ fn default_dir(name: &str) -> Result<PathBuf> {
 }
 
 fn default_dir_from(name: &str, var: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf> {
-    // An empty base would put user data in the current working directory.
+    // an empty base would put user data in the current working directory.
     let var = |key| var(key).filter(|value| !value.is_empty());
     let base = var("LOCALAPPDATA")
         .or_else(|| var("XDG_CACHE_HOME"))
@@ -75,7 +75,7 @@ fn default_dir_from(name: &str, var: impl Fn(&str) -> Option<OsString>) -> Resul
 }
 
 /// `<dir>/<name>` when it is an existing folder outside the source tree.
-/// A build run from the repository never picks up a folder inside it.
+/// a build run from the repository never picks up a folder inside it.
 fn portable_dir(dir: &Path, name: &str) -> Option<PathBuf> {
     let candidate = dir.join(name);
     (candidate.is_dir() && ensure_outside_repo(&candidate).is_ok()).then_some(candidate)
@@ -123,7 +123,7 @@ mod tests {
 
     #[test]
     fn an_empty_base_is_read_as_unset() {
-        // An empty value would otherwise make the directory relative to
+        // an empty value would otherwise make the directory relative to
         // wherever the program was started.
         assert_eq!(
             dir(&[

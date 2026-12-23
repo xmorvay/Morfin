@@ -1,6 +1,6 @@
-//! Opt-in recovery for the Series X 1.0.2.1 parachute stage.
-//! The stage can clear its optional object before one unchecked virtual call.
-//! Other exceptions continue through the ordinary crash diagnostics.
+//! opt-in recovery for the Series X 1.0.2.1 parachute stage.
+//! the stage can clear its optional object before one unchecked virtual call.
+//! other exceptions continue through the ordinary crash diagnostics.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use windows_sys::Win32::Foundation::EXCEPTION_ACCESS_VIOLATION;
@@ -28,8 +28,8 @@ const SLOT_BYTES: usize = size_of::<u64>();
 
 static TITLE_BASE: AtomicUsize = AtomicUsize::new(0);
 
-/// Enables the diagnostic recovery for one mapped Series X 1.0.2.1 image.
-/// Call before running title code, with the original title hash and mapped base.
+/// enables the diagnostic recovery for one mapped Series X 1.0.2.1 image.
+/// call before running title code, with the original title hash and mapped base.
 pub fn enable_parachute_guard(hash: &str, base: usize) -> bool {
     let enabled = hash == TITLE_HASH && matches_image(base);
     TITLE_BASE.store(if enabled { base } else { 0 }, Ordering::Relaxed);
@@ -45,7 +45,7 @@ fn matches_image(base: usize) -> bool {
 fn read<const N: usize>(address: usize) -> Option<[u8; N]> {
     let mut bytes = [0; N];
     let mut copied = 0;
-    // SAFETY: the OS checks the source range. The destination is a live N-byte array.
+    // SAFETY: the OS checks the source range. the destination is a live N-byte array.
     let ok = unsafe {
         ReadProcessMemory(
             GetCurrentProcess(),
@@ -87,7 +87,7 @@ fn matched_call(ctx: &CONTEXT) -> Option<(usize, usize)> {
     {
         return None;
     }
-    // The zero receiver is already the false result consumed by the next branch.
+    // the zero receiver is already the false result consumed by the next branch.
     Some((vm, args + SLOT_BYTES))
 }
 
@@ -120,7 +120,7 @@ fn recover_for(base: usize, fault: &EXCEPTION_RECORD, ctx: &mut CONTEXT) -> bool
 
     let mut copied = 0;
     // SAFETY: the OS checks the destination. matched_call verified that it is the
-    // faulting VM's stack pointer. The write only drops the two remaining args.
+    // faulting VM's stack pointer. the write only drops the two remaining args.
     let ok = unsafe {
         WriteProcessMemory(
             GetCurrentProcess(),
@@ -134,7 +134,7 @@ fn recover_for(base: usize, fault: &EXCEPTION_RECORD, ctx: &mut CONTEXT) -> bool
         return false;
     }
 
-    // Resume the interpreter at its post-call dispatch. The script already
+    // resume the interpreter at its post-call dispatch. the script already
     // defines the false branch, which handles the unavailable optional object.
     ctx.Rbp = vm as u64;
     ctx.Rdi = (ARG_COUNT * SLOT_BYTES) as u64;

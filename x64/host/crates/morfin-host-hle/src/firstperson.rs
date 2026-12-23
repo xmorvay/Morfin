@@ -1,24 +1,24 @@
-//! The title's first-person view, which no control of its reaches
+//! the title's first-person view, which no control of its reaches
 //! (`morfin_host_game::hooks::FirstPerson`): the settings' `first_person`, its
 //! row of the menu, or F7.
 //!
-//! The title's own test for that view is true when its view mode is 2; its
-//! camera selector then picks the first-person camera. While the option is
+//! the title's own test for that view is true when its view mode is 2; its
+//! camera selector then picks the first-person camera. while the option is
 //! on, the mode is kept at 2 from the selector's entry ([`selecting`]),
 //! which runs on the title's camera thread; switched off, the value found
-//! there is put back. A short black cut, as when the title changes view.
-//! The hook: `apps/morfin-host` `hooks.rs` `first_person`.
+//! there is put back. a short black cut, as when the title changes view.
+//! the hook: `apps/morfin-host` `hooks.rs` `first_person`.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 const FIRST_PERSON: u32 = 2;
 
 static ON: AtomicBool = AtomicBool::new(false);
-/// The mode is ours, and what the title's was.
+/// the mode is ours, and what the title's was.
 static HELD: AtomicBool = AtomicBool::new(false);
 static SAVED: AtomicU32 = AtomicU32::new(0);
 
-/// The option's value (`crate::settings`).
+/// the option's value (`crate::settings`).
 pub fn set(on: bool) {
     ON.store(on, Ordering::Release);
     morfin_host_gpu::framewarp::set_first_person(on);
@@ -28,7 +28,7 @@ pub fn on() -> bool {
     ON.load(Ordering::Acquire)
 }
 
-/// At the entry of the title's camera selector: the view mode at `mode`
+/// at the entry of the title's camera selector: the view mode at `mode`
 /// is made first person while the option is on, and the title's own again
 /// once it is off.
 ///

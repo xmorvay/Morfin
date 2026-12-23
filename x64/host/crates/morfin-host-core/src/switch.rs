@@ -1,23 +1,23 @@
-//! On/off switches, and variables that take one of a few words, read from
+//! on/off switches, and variables that take one of a few words, read from
 //! the environment.
 //!
-//! The switch words: `1`, `on`, `true` and `yes` turn a switch on; `0`,
-//! `off`, `false`, `no` and an empty value turn it off. Any other value turns
-//! the switch on, with a warning. A word variable ([`word`]) takes one of the
-//! words its reader lists. Both ignore case, and surrounding whitespace,
+//! the switch words: `1`, `on`, `true` and `yes` turn a switch on; `0`,
+//! `off`, `false`, `no` and an empty value turn it off. any other value turns
+//! the switch on, with a warning. a word variable ([`word`]) takes one of the
+//! words its reader lists. both ignore case, and surrounding whitespace,
 //! which cmd keeps: `set MORFIN_X=0 && ...` stores `"0 "`.
 
 use std::ffi::OsStr;
 
-/// Read the switch `name` from the environment: off when unset or an off
-/// word, on for an on word, and on with a warning for any other value. Each
+/// read the switch `name` from the environment: off when unset or an off
+/// word, on for an on word, and on with a warning for any other value. each
 /// call reads the variable again and warns again, so a caller that needs a
 /// fixed answer caches it.
 pub fn on(name: &str) -> bool {
     value_on(name, std::env::var_os(name).as_deref())
 }
 
-/// Read a switch from a value already read, as [`on`] does; `name` is only
+/// read a switch from a value already read, as [`on`] does; `name` is only
 /// for the warning.
 fn value_on(name: &str, value: Option<&OsStr>) -> bool {
     match said(value) {
@@ -30,16 +30,16 @@ fn value_on(name: &str, value: Option<&OsStr>) -> bool {
     }
 }
 
-/// Read the word variable `name` from the environment: the one of `words`
+/// read the word variable `name` from the environment: the one of `words`
 /// it is set to, `None` when unset or empty, and `None` with a warning for
-/// any other value (the caller decides what `None` means). Each call reads the variable again and warns again, so
+/// any other value (the caller decides what `None` means). each call reads the variable again and warns again, so
 /// a caller that needs a fixed answer caches it.
 pub fn word<'a>(name: &str, words: &[&'a str]) -> Option<&'a str> {
     word_in(name, std::env::var_os(name).as_deref(), words)
 }
 
-/// Read a word variable from a value already read, as [`word`] does; `name`
-/// is only for the warning. For a reader that keeps its own value parser.
+/// read a word variable from a value already read, as [`word`] does; `name`
+/// is only for the warning. for a reader that keeps its own value parser.
 pub fn word_in<'a>(name: &str, value: Option<&OsStr>, words: &[&'a str]) -> Option<&'a str> {
     let raw = value?;
     let lossy = raw.to_string_lossy();
@@ -55,7 +55,7 @@ pub fn word_in<'a>(name: &str, value: Option<&OsStr>, words: &[&'a str]) -> Opti
     found
 }
 
-/// What a switch's raw value says.
+/// what a switch's raw value says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Said<'a> {
     Unset,
@@ -64,7 +64,7 @@ enum Said<'a> {
     Unknown(&'a OsStr),
 }
 
-/// Classify a switch's raw value (see the module docs).
+/// classify a switch's raw value (see the module docs).
 fn said(value: Option<&OsStr>) -> Said<'_> {
     let Some(value) = value else {
         return Said::Unset;

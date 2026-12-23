@@ -1,22 +1,22 @@
-//! The console's audio DSP (`chad.dll`): streams that convolve blocks of
+//! the console's audio DSP (`chad.dll`): streams that convolve blocks of
 //! float samples with an impulse response (reverb), or run other block
 //! transforms, on a coprocessor.
 //!
-//! A title connects once with a memory block for the DSP, activates
+//! a title connects once with a memory block for the DSP, activates
 //! streams, and submits one command per block (gains, an input and an
-//! output buffer). Activation hands back a status block whose second word is
+//! output buffer). activation hands back a status block whose second word is
 //! the ticket of the last completed command and whose fourth is its result;
 //! the title checks it one block later and treats a late command as an
-//! overrun. Supported convolutions run on dedicated workers by default.
+//! overrun. supported convolutions run on dedicated workers by default.
 //!
-//! Mono convolutions of 1024-frame blocks are computed on the CPU ([`conv`]):
+//! mono convolutions of 1024-frame blocks are computed on the CPU ([`conv`]):
 //! the only streams the title activates (one wet-only convolution on each
 //! channel of its two reverb submixes; four 256-frame mixer blocks make one
-//! command, gains 1 and 1). The impulse response is
+//! command, gains 1 and 1). the impulse response is
 //! the title's wave asset as stored, in the coprocessor's own layout:
 //! 2048-float partitions of interleaved complex bins (a last partition
 //! starting with the word 0xFFFFACE1 is a marker, not response), convolved
-//! with a ring of the input blocks' spectra. The title's code computes no
+//! with a ring of the input blocks' spectra. the title's code computes no
 //! transform, so the layout is read off the assets, not off the code.
 // shortcut: stereo and 512-frame convolutions, and the other block
 // transforms, are not computed (the title activates none); their outputs
@@ -40,7 +40,7 @@ const E_POINTER: HRESULT = 0x8000_4003_u32 as i32;
 const E_OUTOFMEMORY: HRESULT = 0x8007_000E_u32 as i32;
 
 const CONVOLUTION: u32 = 1;
-/// Option bits that need a stereo stream, and one convolution refuses.
+/// option bits that need a stereo stream, and one convolution refuses.
 const STEREO_OPTIONS: u32 = 2 | 8;
 const NOT_FOR_CONVOLUTION: u32 = 4;
 
@@ -49,7 +49,7 @@ pub struct Dsp {
     active: Mutex<u32>,
 }
 
-/// What activation describes.
+/// what activation describes.
 #[repr(C, packed)]
 pub struct StreamDesc {
     kind: u32,
@@ -60,7 +60,7 @@ pub struct StreamDesc {
     ir: *const f32,
 }
 
-/// The status block a stream's owner polls.
+/// the status block a stream's owner polls.
 #[repr(C)]
 pub struct Status {
     submitted: u32,
@@ -77,7 +77,7 @@ pub struct Stream {
     id: u32,
     asynchronous: bool,
     blocks: Blocks,
-    /// A mono convolution of 1024-frame blocks, computed here ([`conv`]);
+    /// a mono convolution of 1024-frame blocks, computed here ([`conv`]);
     /// `None` for every other stream, whose output is silence.
     conv: Mutex<Option<conv::Convolver>>,
 }
@@ -86,9 +86,9 @@ const MAX_IN_FLIGHT: u32 = 2;
 static LATE: AtomicU64 = AtomicU64::new(0);
 static FULL: AtomicU64 = AtomicU64::new(0);
 
-/// The mixer must let the worker run when both slots are occupied. Share
+/// the mixer must let the worker run when both slots are occupied. share
 /// the buffer pool's lock so checking capacity and parking cannot miss a
-/// completion. The worker never holds this lock while convolving.
+/// completion. the worker never holds this lock while convolving.
 #[derive(Default)]
 struct Blocks {
     state: Mutex<BlockState>,
@@ -132,7 +132,7 @@ impl Blocks {
         input
     }
 
-    /// Last access to the stream. Notify under the lock so teardown cannot
+    /// last access to the stream. notify under the lock so teardown cannot
     /// free the condition variable before this worker has finished using it.
     fn complete(&self, input: Option<Vec<f32>>) {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -211,12 +211,12 @@ fn workers() -> &'static Workers<Job> {
 pub mod conv {
     use std::sync::OnceLock;
 
-    /// Frames in one block.
+    /// frames in one block.
     pub const BLOCK: usize = 1024;
-    /// The transform's size, and the floats in one impulse response
+    /// the transform's size, and the floats in one impulse response
     /// partition (bins 0..1024, interleaved re/im).
     const N: usize = 2 * BLOCK;
-    /// The first word of a trailing partition that is not response.
+    /// the first word of a trailing partition that is not response.
     const MARKER: u32 = 0xFFFF_ACE1;
 
     const FFT_LOG2: u32 = N.trailing_zeros();
@@ -301,7 +301,7 @@ pub mod conv {
         }
     }
 
-    /// In-place radix-2 DIT FFT over split real/imaginary arrays (unnormalized for
+    /// in-place radix-2 DIT FFT over split real/imaginary arrays (unnormalized for
     /// both forward and inverse) so butterfly stages auto-vectorize cleanly.
     fn fft(re: &mut [f32; N], im: &mut [f32; N], inverse: bool, _kernels: DspKernels) {
         let plan = fft_plan();
@@ -322,7 +322,7 @@ pub mod conv {
                 im.swap(i, j);
             }
         }
-        // Stage 0 (half = 1): twiddle is (1.0, 0.0).
+        // stage 0 (half = 1): twiddle is (1.0, 0.0).
         for (rc, ic) in re.chunks_exact_mut(2).zip(im.chunks_exact_mut(2)) {
             let (ar, br) = (rc[0], rc[1]);
             let (ai, bi) = (ic[0], ic[1]);
@@ -331,7 +331,7 @@ pub mod conv {
             ic[0] = ai + bi;
             ic[1] = ai - bi;
         }
-        // Stage 1 (half = 2): two butterflies per 4-element block.
+        // stage 1 (half = 2): two butterflies per 4-element block.
         let (c0r, c0i, c1r, c1i) = (tw_re[1], tw_im[1], tw_re[2], tw_im[2]);
         for (rc, ic) in re.chunks_exact_mut(4).zip(im.chunks_exact_mut(4)) {
             let (t0r, t0i) = (rc[2] * c0r - ic[2] * c0i, rc[2] * c0i + ic[2] * c0r);
@@ -395,7 +395,7 @@ pub mod conv {
             tw_re: &[f32],
             tw_im: &[f32],
         ) {
-            // Fold bit reversal into the first two radix-2 stages. In
+            // fold bit reversal into the first two radix-2 stages. in
             // bit-reversed groups of four the high bits are 00, 10, 01, 11.
             if inverse {
                 let (xr, xi) = (*re, *im);
@@ -412,7 +412,7 @@ pub mod conv {
                     im[i..i + 4].copy_from_slice(&[i0 + i2, i1 + r3, i0 - i2, i1 - r3]);
                 }
             } else {
-                // Real, zero-padded forward input: each group is [a, 0, b, 0].
+                // real, zero-padded forward input: each group is [a, 0, b, 0].
                 let input: [f32; BLOCK] = re[..BLOCK].try_into().unwrap();
                 for i in (0..N).step_by(4) {
                     let j = plan.bit_rev[i] as usize;
@@ -485,8 +485,8 @@ pub mod conv {
 
         #[target_feature(enable = "avx2,fma")]
         pub(super) unsafe fn accumulate(c: &mut Convolver) {
-            // Walk four contiguous streams together, keeping both sums in
-            // registers. Do not stride across the entire ring for each bin.
+            // walk four contiguous streams together, keeping both sums in
+            // registers. do not stride across the entire ring for each bin.
             let (groups, tail) = c.active.as_chunks::<4>();
             for group_indices in groups {
                 let pairs = group_indices.map(|(r, p)| (&c.ring[r], &c.ir[p]));
@@ -545,7 +545,7 @@ pub mod conv {
     }
 
     impl Convolver {
-        /// From the title's impulse response, excluding its trailing marker.
+        /// from the title's impulse response, excluding its trailing marker.
         pub fn new(ir_slice: &[f32]) -> Option<Self> {
             let mut num_partitions = ir_slice.len() / N;
             if num_partitions > 0 && ir_slice[(num_partitions - 1) * N].to_bits() == MARKER {
@@ -589,7 +589,7 @@ pub mod conv {
         }
 
         pub fn process(&mut self, input: &[f32; BLOCK], gains: [f32; 2], output: &mut [f32]) {
-            // A single NaN or infinity would contaminate every bin and stay
+            // a single NaN or infinity would contaminate every bin and stay
             // in the ring for the entire response (LarpCity #5132).
             let mut nonzero = false;
             for (dst, &sample) in self.fft_re[..BLOCK].iter_mut().zip(input) {
@@ -610,7 +610,7 @@ pub mod conv {
                 slot.im.fill(0.0);
             }
 
-            // Even a silent block advances the ring. Older spectra may
+            // even a silent block advances the ring. older spectra may
             // still contribute a tail, including after silent IR partitions.
             self.active.clear();
             let history = (0..=head).rev().chain((head + 1..self.ring.len()).rev());
@@ -824,7 +824,7 @@ pub mod conv {
     }
 }
 
-/// One block of work.
+/// one block of work.
 #[repr(C)]
 pub struct Command {
     gains: [f32; 2],
@@ -967,7 +967,7 @@ pub extern "system" fn XDspDeactivate(stream: *mut Stream) -> HRESULT {
     if stream.is_null() {
         return E_INVALIDARG;
     }
-    // Wait for any in-flight worker block before freeing the stream.
+    // wait for any in-flight worker block before freeing the stream.
     // SAFETY: made by `XDspActivate`, not yet deactivated.
     unsafe { &(*stream).blocks }.drain();
     // SAFETY: made by `XDspActivate`; deactivated once.
@@ -978,7 +978,7 @@ pub extern "system" fn XDspDeactivate(stream: *mut Stream) -> HRESULT {
     S_OK
 }
 
-/// Submits one block: mono 1024-frame convolution runs asynchronously on
+/// submits one block: mono 1024-frame convolution runs asynchronously on
 /// high-priority DSP workers (`MORFIN_AUDIO_ASYNC`, default on) off the title's
 /// mixer thread; other modes write silence and complete at once.
 pub extern "system" fn XDspSubmitCommand(
@@ -1041,7 +1041,7 @@ fn run(job: Job) {
         let given: Option<&[f32; conv::BLOCK]> = match input.as_deref() {
             Some(copied) => copied.try_into().ok(),
             None if !title_input.is_null() && conv.is_some() => {
-                // The title can convolve in place. Finish reading its input
+                // the title can convolve in place. finish reading its input
                 // before borrowing any of the same samples for output.
                 // SAFETY: synchronous submission keeps the full input block live.
                 inline = unsafe { title_input.cast::<[f32; conv::BLOCK]>().read_unaligned() };
@@ -1117,7 +1117,7 @@ fn full_stream_parks_until_one_completion_and_drains_after_the_last() {
     assert_eq!(third, [0.25]);
     assert_eq!(blocks.state.lock().unwrap().in_flight, 2);
 
-    // A command without a copy still releases its slot. Teardown must wait
+    // a command without a copy still releases its slot. teardown must wait
     // for the remaining command before the owner can reclaim the stream.
     blocks.complete(None);
     let (sent, received) = mpsc::channel();
@@ -1159,7 +1159,7 @@ fn in_place_convolution_silences_only_invalid_samples_across_blocks() {
         XDspActivate(&mut dsp, &desc, &mut status, &mut stream),
         S_OK
     );
-    // Tests submit synchronously. Check the damaged block, its reverb tail
+    // tests submit synchronously. check the damaged block, its reverb tail
     // and the first block after the two-partition ring has wrapped.
     for block in 0..3 {
         let mut samples = [0.0; conv::BLOCK];

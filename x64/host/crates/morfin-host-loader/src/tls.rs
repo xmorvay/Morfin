@@ -1,9 +1,9 @@
-//! Static TLS of an executable mapped as a DLL.
+//! static TLS of an executable mapped as a DLL.
 //!
-//! An exe always gets TLS index 0, so title code reaches its thread-local
+//! an exe always gets TLS index 0, so title code reaches its thread-local
 //! block as `mov r64, gs:[0x58]` (the thread's TLS array) followed by
-//! `[r64]`, without reading `_tls_index`. Mapped as a DLL, the image gets
-//! another index. Every such load is turned into a call to a thunk that
+//! `[r64]`, without reading `_tls_index`. mapped as a DLL, the image gets
+//! another index. every such load is turned into a call to a thunk that
 //! yields `&array[index]` instead, and the image's `_tls_index` (which CRT
 //! code does read, and adds to the array pointer) is set to 0.
 
@@ -24,10 +24,10 @@ const TLS64_ADDRESS_OF_INDEX: usize = 16;
 const LOAD_LEN: usize = 9;
 const THUNK_SIZE: usize = 32;
 
-/// The TLS index the OS gave the title's image (`u32::MAX`: none yet).
+/// the TLS index the OS gave the title's image (`u32::MAX`: none yet).
 static TITLE_INDEX: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
 
-/// The slot of the thread's TLS array that holds the title's static TLS
+/// the slot of the thread's TLS array that holds the title's static TLS
 /// block (`gs:[0x58]` then `[index]`): what the title's `[gs:58h][0]`
 /// reads once its loads are redirected. `None` before the image is mapped,
 /// or if it has no static TLS.
@@ -36,8 +36,8 @@ pub fn title_tls_index() -> Option<u32> {
     (index != u32::MAX).then_some(index)
 }
 
-/// Redirects the image's TLS-array loads if the OS gave it an index other
-/// than 0. Returns the number of loads patched.
+/// redirects the image's TLS-array loads if the OS gave it an index other
+/// than 0. returns the number of loads patched.
 ///
 /// # Safety
 /// `base` is the image `info` describes, mapped and not yet running.
@@ -86,7 +86,7 @@ pub(crate) unsafe fn redirect(base: usize, info: &ImageInfo) -> Result<usize> {
     Ok(patched)
 }
 
-/// Rewrites each `mov r64, gs:[0x58]` in `code` (at address `at`) as
+/// rewrites each `mov r64, gs:[0x58]` in `code` (at address `at`) as
 /// `call thunks[r]; nop4`. `thunks` must be within 2 GiB of `code`.
 fn patch(code: &mut [u8], at: usize, thunks: usize) -> usize {
     let mut count = 0;
@@ -95,7 +95,7 @@ fn patch(code: &mut [u8], at: usize, thunks: usize) -> usize {
         let c = &code[i..i + LOAD_LEN];
         let rex = c[1];
         let reg = usize::from((c[3] >> 3) & 7) | if rex & 4 != 0 { 8 } else { 0 };
-        // shortcut: a byte match, not a decode. In the title all
+        // shortcut: a byte match, not a decode. in the title all
         // 53,246 hits are instruction starts and none is missed (checked
         // against a full disassembly); decode .text if a title shows one.
         if c[0] == 0x65
@@ -118,7 +118,7 @@ fn patch(code: &mut [u8], at: usize, thunks: usize) -> usize {
     count
 }
 
-/// Fills `block` with one thunk per register: `mov r, gs:[0x58];
+/// fills `block` with one thunk per register: `mov r, gs:[0x58];
 /// lea r, [r + index * 8]; ret` (flags untouched, like the load it replaces).
 fn thunks(block: *mut u8, index: u32) -> Result<usize> {
     let disp = (index * 8).to_le_bytes();
@@ -151,7 +151,7 @@ fn thunks(block: *mut u8, index: u32) -> Result<usize> {
     Ok(block as usize)
 }
 
-/// One writable page within `rel32` reach of `[base, base + size)`. Leaked:
+/// one writable page within `rel32` reach of `[base, base + size)`. Leaked:
 /// title code calls into it for the life of the process (these thunks, and
 /// the blocks of `crate::detour`).
 pub(crate) fn near(base: usize, size: usize) -> Result<*mut u8> {
@@ -162,7 +162,7 @@ pub(crate) fn near(base: usize, size: usize) -> Result<*mut u8> {
 /// size)`, leaked like [`near`]'s page.
 pub(crate) fn near_block(base: usize, size: usize, len: usize) -> Result<*mut u8> {
     const GRANULE: usize = 0x1_0000;
-    // The search spans 1 GiB each side, so every call site stays in reach.
+    // the search spans 1 GiB each side, so every call site stays in reach.
     if size >= 1 << 30 {
         bail!("image too large for a page of ours within rel32 reach");
     }

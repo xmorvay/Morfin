@@ -1,6 +1,6 @@
-//! Short-lived working set for ordinary zlib requests. Changing the camera can
+//! short-lived working set for ordinary zlib requests. changing the camera can
 //! repeatedly request the same compressed blocks, even when the file data is
-//! already in the OS cache. Probe this before the persistent store.
+//! already in the OS cache. probe this before the persistent store.
 use super::{HRESULT, MEMORY_SOURCE, Request, Scratch, SourceBytes, ZLIB};
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
@@ -42,8 +42,8 @@ impl Shard {
         Some(value.clone())
     }
 
-    // Second chance for frequently zoomed assets. A scan of unrelated world
-    // data should evict cold entries first. One order entry per live key.
+    // second chance for frequently zoomed assets. a scan of unrelated world
+    // data should evict cold entries first. one order entry per live key.
     fn insert(&mut self, key: Key, value: Arc<Vec<u8>>, budget: usize, retired: &mut Vec<Arc<Vec<u8>>>) {
         let cost = value.capacity();
         if cost > budget || self.data.contains_key(&key) {
@@ -61,7 +61,7 @@ impl Shard {
             }
             if let Some((old, _)) = self.data.remove(&old) {
                 self.used -= old.capacity();
-                // If reserving the retirement list failed, fall back to the
+                // if reserving the retirement list failed, fall back to the
                 // original eviction without growing the list under the lock.
                 if retired.len() < retired.capacity() {
                     retired.push(old);
@@ -78,8 +78,8 @@ thread_local! {
     static RETIRED: RefCell<Vec<Arc<Vec<u8>>>> = const { RefCell::new(Vec::new()) };
 }
 
-// Reserve before locking. At most one full shard can be retired per insert.
-// The caller retains the new value even if a concurrent miss won the race.
+// reserve before locking. at most one full shard can be retired per insert.
+// the caller retains the new value even if a concurrent miss won the race.
 fn insert_and_collect(
     bucket: &Mutex<Shard>,
     key: Key,
@@ -121,11 +121,11 @@ fn inflate_uninit(source: &[u8], data: &mut Vec<u8>, size: usize) -> Result<(), 
             let written = result.map_err(|_| super::INVALID_DATA)?;
             assert!(written <= size);
             // SAFETY: libdeflate verified the stream and initialized this
-            // prefix of the reserved storage. Never expose the unused tail.
+            // prefix of the reserved storage. never expose the unused tail.
             unsafe { data.set_len(written) };
             return Ok(());
         }
-        // zlib-rs requires initialized storage. Also use it if libdeflate
+        // zlib-rs requires initialized storage. also use it if libdeflate
         // couldn't allocate a decompressor on this worker.
         data.resize(size, 0);
         let result = super::inflate_zlib(source, data);
@@ -162,8 +162,8 @@ fn budget() -> usize {
 
 static CACHE: OnceLock<[Mutex<Shard>; SHARDS]> = OnceLock::new();
 
-/// Give back disposable decoded blocks under resource pressure. In-flight
-/// copies own their Arcs. Drop each shard outside its lock, before the next.
+/// give back disposable decoded blocks under resource pressure. in-flight
+/// copies own their Arcs. drop each shard outside its lock, before the next.
 #[cold]
 pub(super) fn release_decoded() {
     if let Some(shards) = CACHE.get() {
@@ -227,9 +227,9 @@ impl Entry<'_> {
             Self::Decoded(bytes) => bytes,
             Self::Uncached(bytes) => bytes,
             Self::Replay(source) => {
-                // A changed reread can succeed with a shorter stream. Replay
+                // a changed reread can succeed with a shorter stream. replay
                 // only on final failure, or the bad stream can taint the tail
-                // of a successful request. Recovery copies only verified bytes.
+                // of a successful request. recovery copies only verified bytes.
                 return recover(request, source, out).or_else(|why| {
                     super::inflate(source, out).map_err(|hr| {
                         super::fail_with_read(request, hr, &format!("zlib ({why})"), Some(source.len()))
@@ -248,12 +248,12 @@ pub(super) enum Lookup {
     Direct,
 }
 
-// None still needs private scratch for replay, but won't populate the cache.
+// none still needs private scratch for replay, but won't populate the cache.
 pub(super) struct Miss(Option<(Key, usize)>);
 
-/// File reads are stable for the life of the open, read-only, FILE_SHARE_READ
-/// handle. A new open always receives a fresh generation, even at the same
-/// path and object address. Memory sources can be overwritten between reads.
+/// file reads are stable for the life of the open, read-only, FILE_SHARE_READ
+/// handle. a new open always receives a fresh generation, even at the same
+/// path and object address. memory sources can be overwritten between reads.
 pub(super) fn lookup(request: &Request) -> Lookup {
     lookup_with_limit(request, budget())
 }
@@ -296,8 +296,8 @@ fn lookup_with_limit(request: &Request, limit: usize) -> Lookup {
 }
 
 impl Miss {
-    /// Promote a verified disk hit using the same key, admission limits and
-    /// retirement path as a fresh inflate. A failed copy is just a cache miss.
+    /// promote a verified disk hit using the same key, admission limits and
+    /// retirement path as a fresh inflate. a failed copy is just a cache miss.
     pub(super) fn remember_stored(self, bytes: &[u8]) {
         let Some((key, limit)) = self.0 else { return };
         let size = key.size as usize;
@@ -309,12 +309,12 @@ impl Miss {
         Self::remember(key, limit, data);
     }
 
-    // No lock held during I/O, decoding or copying to the title. Cache only
+    // no lock held during I/O, decoding or copying to the title. cache only
     // successful results, and never remember uninitialised destination tails.
     pub(super) fn serve<'a>(self, request: &Request, compressed: SourceBytes<'a>) -> Result<Entry<'a>, HRESULT> {
         let size = request.destination_size as usize;
         let Some((key, limit)) = self.0 else {
-            // Keep retryable decodes private even with the cache disabled. A
+            // keep retryable decodes private even with the cache disabled. a
             // decoder can write past its returned prefix on padded input.
             let mut data = Scratch::intermediate(size).map_err(|_| {
                 super::fail(request, super::E_OUTOFMEMORY, "allocating zlib output")
@@ -327,7 +327,7 @@ impl Miss {
         };
         let mut data = allocate_output(request, Vec::try_reserve_exact, release_decoded)?;
         // #820/#827: a decoder may have written part of a block when it
-        // fails, with no reliable byte count. Keep the same source alive
+        // fails, with no reliable byte count. keep the same source alive
         // through recovery and any final replay inside into_destination.
         if inflate_uninit(&compressed, &mut data, size).is_err() {
             return Ok(Entry::Replay(compressed));
@@ -346,7 +346,7 @@ impl Miss {
     }
 }
 
-// A second buffered read can see the same bad file-cache page. Reopen the
+// a second buffered read can see the same bad file-cache page. reopen the
 // same file object for direct I/O only after a failed decode.
 #[cold]
 fn reopen_uncached(file: &std::fs::File) -> Option<std::fs::File> {
@@ -365,8 +365,8 @@ fn reopen_uncached(file: &std::fs::File) -> Option<std::fs::File> {
     Some(unsafe { std::fs::File::from_raw_handle(handle) })
 }
 
-// Align the offset, transfer length and buffer for 512-byte and 4 KiB
-// sectors. Volumes that reject this alignment take the buffered fallback.
+// align the offset, transfer length and buffer for 512-byte and 4 KiB
+// sectors. volumes that reject this alignment take the buffered fallback.
 #[cold]
 fn read_aligned(reader: &std::fs::File, out: &mut [u8], offset: u64) -> Option<()> {
     use std::os::windows::fs::FileExt;
@@ -407,7 +407,7 @@ fn read_retry(file: &std::fs::File, out: &mut [u8], offset: u64) -> Result<(), (
     super::read_exact_at(file, out, offset)
 }
 
-/// Failed plain file reads only. Never extend a borrowed memory span.
+/// failed plain file reads only. never extend a borrowed memory span.
 #[cold]
 pub(super) fn recover(request: &Request, source: &[u8], out: &mut [u8]) -> Result<usize, &'static str> {
     if request.options != ZLIB {
@@ -426,8 +426,8 @@ pub(super) fn recover(request: &Request, source: &[u8], out: &mut [u8]) -> Resul
     )
 }
 
-// A trailer read or size check can fail after the first decode error.
-// Only a terminal decoder error can diagnose the record's contents.
+// a trailer read or size check can fail after the first decode error.
+// only a terminal decoder error can diagnose the record's contents.
 #[derive(Debug, PartialEq, Eq)]
 enum RetryError {
     Decode(&'static str),
@@ -453,7 +453,7 @@ fn finish_record(source: &mut Vec<u8>, out: &mut [u8], tail: &[u8]) -> Result<us
     if source.len() > MAX_RECORD_BYTES - tail.len() {
         return Err(RetryError::Other("record size outside archive retry limits"));
     }
-    // A normal Vec growth here can double the buffer for just four bytes.
+    // a normal Vec growth here can double the buffer for just four bytes.
     source.try_reserve_exact(tail.len()).map_err(|_| "no memory for retry")?;
     source.extend_from_slice(tail);
     let n = super::inflate_zlib(source, out).map_err(RetryError::Decode)?;
@@ -464,7 +464,7 @@ fn finish_record(source: &mut Vec<u8>, out: &mut [u8], tail: &[u8]) -> Result<us
 }
 
 // #820: distinguish transient reads from a reproducibly invalid stream.
-// Bypass the pool of reopened handles. Only a complete, checksum-verified
+// bypass the pool of reopened handles. only a complete, checksum-verified
 // zlib stream can turn a failed request into a successful one.
 #[cold]
 fn retry_archive(
@@ -475,13 +475,13 @@ fn retry_archive(
     length: Option<u64>,
     mut read: impl FnMut(&mut [u8], u64) -> Result<(), (usize, HRESULT)>,
 ) -> Result<usize, &'static str> {
-    // Uncached requests can have much larger destinations. Bound both
+    // uncached requests can have much larger destinations. bound both
     // scratch buffers before rereading, even for a tiny compressed record.
     if source.is_empty() || source.len() > MAX_RECORD_BYTES || output.len() > MAX_RECORD_BYTES {
         return Err("record size outside archive retry limits");
     }
     let mut fresh = vec![0; source.len()];
-    // An I/O error can itself be ERROR_INVALID_DATA. Never interpret it as
+    // an I/O error can itself be ERROR_INVALID_DATA. never interpret it as
     // a decoder failure or try adding a trailer to a partially read buffer.
     let mut read_part = |buf: &mut [u8], at, part| {
         read(buf, at).map_err(|(done, hr)| {
@@ -497,14 +497,14 @@ fn retry_archive(
     let read_len = fresh.len();
     let digest = blake3::hash(&fresh);
     let changed = source != fresh;
-    // Leave the first decoder's partial writes intact if either retry fails.
+    // leave the first decoder's partial writes intact if either retry fails.
     let mut decoded = Vec::new();
     decoded.try_reserve_exact(output.len()).map_err(|_| "no memory for retry")?;
     decoded.resize(output.len(), 0);
     let mut trailer_read = 0;
     let result = super::inflate_zlib(&fresh, &mut decoded).or_else(|why| {
         // #827: some 64 KiB RPF records omit the end of the four-byte
-        // Adler-32 trailer from source_size. Never read beyond EOF.
+        // adler-32 trailer from source_size. never read beyond EOF.
         if output.len() != 65536 || !archive.is_some_and(|name| name.ends_with(".rpf")) {
             return Err(RetryError::Decode(why));
         }
@@ -556,8 +556,8 @@ pub(super) mod tests {
         stream.to_vec()
     }
 
-    // Compare the actual request dispatcher with the cache disabled, on a
-    // miss, and on a second request. Observe the post-fill GPU notification
+    // compare the actual request dispatcher with the cache disabled, on a
+    // miss, and on a second request. observe the post-fill GPU notification
     // on this worker, including when the decoder reports an error.
     fn compare(
         request: Request,
@@ -639,7 +639,7 @@ pub(super) mod tests {
             refs: std::sync::atomic::AtomicU32::new(1),
             state: File::new(handle, id),
         };
-        // Feed the pooled reader a different record. Recovery reads the
+        // feed the pooled reader a different record. recovery reads the
         // original file, so no file needs to change while open.
         let alternate = path.with_extension("first");
         if let Some(bytes) = first_read {
@@ -672,7 +672,7 @@ pub(super) mod tests {
         let path = std::env::temp_dir().join(format!("morfin-aligned-{}.rpf", std::process::id()));
         let bytes: Vec<u8> = (0..4133).map(|i| (i % 251) as u8).collect();
         std::fs::write(&path, &bytes).unwrap();
-        // Exercise the same range calculations even without direct I/O support.
+        // exercise the same range calculations even without direct I/O support.
         let file = std::fs::File::open(&path).unwrap();
         for at in [0, 4093, 4096, 4097] {
             let mut buf = vec![0; bytes.len() - at];
@@ -687,7 +687,7 @@ pub(super) mod tests {
         }
         assert_eq!(read_aligned(&file, &mut [], 0), None);
         assert_eq!(read_aligned(&file, &mut vec![0; MAX_RECORD_BYTES + 1], 4095), None);
-        // A short direct read falls back to the original reader's byte count.
+        // a short direct read falls back to the original reader's byte count.
         let mut buf = [0xa5; 2];
         assert_eq!(read_retry(&file, &mut buf, eof - 1), Err((1, super::super::END_OF_FILE)));
         assert_eq!(buf, [bytes[bytes.len() - 1], 0xa5]);
@@ -752,7 +752,7 @@ pub(super) mod tests {
         assert!(good.len() <= bad.len());
         good.resize(bad.len(), 0);
 
-        // Prove the original decoder writes past the end of the good stream.
+        // prove the original decoder writes past the end of the good stream.
         let mut partial = vec![0xa5; 8192];
         assert_eq!(super::super::inflate(&bad, &mut partial), Err(INVALID_DATA));
         assert_eq!(partial[4096], 0x33);
@@ -764,7 +764,7 @@ pub(super) mod tests {
 
     #[test]
     fn padded_short_stream_publishes_only_the_returned_prefix() {
-        // A fixed-Huffman 'A' followed by enough input padding to exercise
+        // a fixed-Huffman 'A' followed by enough input padding to exercise
         // libdeflate's fast loop, which stores two bytes for one literal.
         let mut stream = vec![0x78, 0x9c, 0x73, 0x04, 0, 0, 0x42, 0, 0x42];
         stream.extend_from_slice(&[0; 64]);
@@ -820,7 +820,7 @@ pub(super) mod tests {
         archive(&full, 1, 131072, Err(INVALID_DATA));
         let (request, key) = memory_request(&full[..full.len() - 1], 65536);
         compare(request, key, Err(INVALID_DATA), false);
-        // Uncacheable output sizes must continue through the ordinary path.
+        // uncacheable output sizes must continue through the ordinary path.
         let (request, key) = memory_request(&full, 4 * MIB + 1);
         let out = compare(request, key, Ok(()), false);
         assert_eq!(out[65536], 0xa5);
@@ -922,7 +922,7 @@ pub(super) mod tests {
         assert_eq!(active.as_slice(), &[3; 8]);
         drop(active);
         assert!(weak.iter().all(|w| w.upgrade().is_none()));
-        // A duplicate cannot evict the winner, even with a full budget.
+        // a duplicate cannot evict the winner, even with a full budget.
         insert_and_collect(&bucket, key(9000), &Arc::new(vec![9; 8]), budget, &mut retired);
         assert!(retired.is_empty());
         assert!(Arc::ptr_eq(&bucket.lock().unwrap().get(&key(9000)).unwrap(), &decoded));
@@ -949,7 +949,7 @@ pub(super) mod tests {
 
     #[test]
     fn pressure_releases_cache_ownership_but_keeps_active_copies() {
-        // Clearing the process-wide cache must not race the cache hit tests.
+        // clearing the process-wide cache must not race the cache hit tests.
         const CHILD: &str = "MORFIN_TEST_DSTORAGE_PRESSURE";
         if std::env::var_os(CHILD).is_none() {
             let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -1113,7 +1113,7 @@ pub(super) mod tests {
             retry_archive(&zeros, &mut out, None, 0, None, |_, _| Err((8, INVALID_DATA))),
             Err("archive retry read failed")
         );
-        // Exercise the dispatcher with caching disabled and enabled.
+        // exercise the dispatcher with caching disabled and enabled.
         archive(&zeros, 0, 4096, Err(INVALID_DATA));
     }
 
@@ -1159,8 +1159,8 @@ pub(super) mod tests {
         assert_eq!(calls, 1);
         assert!(out.iter().all(|&b| b == 0xa5));
 
-        // A different, damaged reread can itself produce all 64 KiB before
-        // failing its checksum. None of those writes should escape.
+        // a different, damaged reread can itself produce all 64 KiB before
+        // failing its checksum. none of those writes should escape.
         *record.last_mut().unwrap() ^= 1;
         let result = retry_archive(
             &vec![0; record.len()],
@@ -1193,8 +1193,8 @@ pub(super) mod tests {
             }
         }
 
-        // Two equal-size compressed streams at the same address, shorter than
-        // the destination. A cache hit must not change either written length.
+        // two equal-size compressed streams at the same address, shorter than
+        // the destination. a cache hit must not change either written length.
         let mut src: [u8; 28] = [
             120, 156, 237, 193, 1, 13, 0, 0, 0, 194, 160, 108, 239, 95, 202, 30, 14, 40, 0, 0, 0,
             160, 115, 3, 255, 173, 16, 61,

@@ -6,8 +6,8 @@ use fast_bcpack::{bc6h, bc7, format::Mode, rans};
 
 const BUILTIN: &[u8] = include_bytes!("bcpack/bcpack-tables.bin");
 
-/// Keep the exact v0.7.2 source and table bytes hashed by the decoded-texture
-/// store. The frozen source doubles as the test oracle. A decoder change that
+/// keep the exact v0.7.2 source and table bytes hashed by the decoded-texture
+/// store. the frozen source doubles as the test oracle. a decoder change that
 /// alters output must change this identity, even if the tables stay the same.
 pub const IDENTITY: [&[u8]; 2] = [include_bytes!("bcpack/bcpack.rs"), BUILTIN];
 
@@ -16,7 +16,7 @@ pub const IDENTITY: [&[u8]; 2] = [include_bytes!("bcpack/bcpack.rs"), BUILTIN];
 #[path = "bcpack/bcpack.rs"]
 mod reference;
 
-/// Retain the dictionary A/B switch and its separate storage identity.
+/// retain the dictionary A/B switch and its separate storage identity.
 pub fn old_bc7_reading() -> bool {
     std::env::var_os("MORFIN_BCPACK_OLD_BC7").is_some_and(|v| v == "1")
 }
@@ -36,8 +36,8 @@ impl Tables {
         if !old_bc7 || bytes.len() != TABLES_SIZE {
             return fast_bcpack::Tables::parse(bytes).map(Self);
         }
-        // The legacy reader skipped the first i16 after the two widths and
-        // zero-filled the last index. Apply this before width normalization.
+        // the legacy reader skipped the first i16 after the two widths and
+        // zero-filled the last index. apply this before width normalization.
         const INDICES: usize = 50 + 2;
         const ENTRY: usize = INDICES + 32 * 2;
         let mut bytes = bytes.to_vec();
@@ -49,7 +49,7 @@ impl Tables {
     }
 }
 
-/// Decode as many blocks as fit in `dst`, ignoring trailing source bytes.
+/// decode as many blocks as fit in `dst`, ignoring trailing source bytes.
 pub fn decode(bc: u8, src: &[u8], dst: &mut [u8], tables: &Tables) -> Result<(), Error> {
     match fast_bcpack::decode(bc, src, dst, &tables.0) {
         Err(error) if matches!(bc, 6 | 7) && !dst.is_empty() && dst.len().is_multiple_of(16) => {
@@ -59,9 +59,9 @@ pub fn decode(bc: u8, src: &[u8], dst: &mut [u8], tables: &Tables) -> Result<(),
     }
 }
 
-/// The reference ignores BC7's reserved control bit. It also writes the
+/// the reference ignores BC7's reserved control bit. it also writes the
 /// valid prefix before reporting an undefined BC6H/BC7 control, but never
-/// writes anything on entropy errors. Only retry these formats on failure.
+/// writes anything on entropy errors. only retry these formats on failure.
 #[cold]
 fn decode_controls(
     bc: u8,
@@ -85,7 +85,7 @@ fn decode_controls(
         if block == 0 {
             return Err(error);
         }
-        // Compact the lane-major symbols to just the preceding blocks.
+        // compact the lane-major symbols to just the preceding blocks.
         let keep = block * 2;
         for lane in 1..lanes.lanes {
             let start = lane * lanes.target;

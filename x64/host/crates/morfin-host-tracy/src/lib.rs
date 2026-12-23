@@ -1,9 +1,9 @@
-//! Instrumentation for the Tracy profiler, in one place.
+//! instrumentation for the Tracy profiler, in one place.
 //!
-//! With the `tracy` feature (`morfin`'s `tracy`, which turns this crate's
+//! with the `tracy` feature (`morfin`'s `tracy`, which turns this crate's
 //! on) the process is a Tracy client: it listens on 127.0.0.1 (port 8086,
 //! `TRACY_PORT` to change it) and gathers nothing until a profiler
-//! (`tracy-profiler`, `tracy-capture -a 127.0.0.1`) connects. Without the
+//! (`tracy-profiler`, `tracy-capture -a 127.0.0.1`) connects. without the
 //! feature every macro and function here compiles to nothing: arguments are
 //! type-checked, never evaluated.
 //!
@@ -28,11 +28,11 @@
 #[doc(hidden)]
 pub use tracy_client as __client;
 
-/// Whether this build is a Tracy client: code that gathers figures only for
+/// whether this build is a Tracy client: code that gathers figures only for
 /// a plot is put under `if morfin_host_tracy::ON`.
 pub const ON: bool = cfg!(feature = "tracy");
 
-/// Whether a profiler is connected now (always false without the feature).
+/// whether a profiler is connected now (always false without the feature).
 #[inline(always)]
 pub fn connected() -> bool {
     #[cfg(feature = "tracy")]
@@ -45,10 +45,10 @@ pub fn connected() -> bool {
     }
 }
 
-/// With `MORFIN_TRACY_WAIT=<seconds>`, waits until a profiler connects or
+/// with `MORFIN_TRACY_WAIT=<seconds>`, waits until a profiler connects or
 /// that long has passed: nothing is gathered before a connection, so a
 /// short program (the offline translator) or the start of a run is
-/// recorded only if the profiler is there first. Says so on stderr.
+/// recorded only if the profiler is there first. says so on stderr.
 pub fn wait_for_profiler() {
     #[cfg(feature = "tracy")]
     {
@@ -68,7 +68,7 @@ pub fn wait_for_profiler() {
     }
 }
 
-/// Whether the zones in the hottest paths are recorded
+/// whether the zones in the hottest paths are recorded
 /// (`MORFIN_TRACY_FINE=1`, read once).
 #[inline(always)]
 pub fn fine() -> bool {
@@ -92,14 +92,14 @@ pub fn fine() -> bool {
     }
 }
 
-/// A zone's name, file and line ([`location!`]).
+/// a zone's name, file and line ([`location!`]).
 #[cfg(feature = "tracy")]
 pub type Location = tracy_client::SpanLocation;
-/// A zone's name, file and line ([`location!`]).
+/// a zone's name, file and line ([`location!`]).
 #[cfg(not(feature = "tracy"))]
 pub struct Location;
 
-/// A timed zone: from its making to its drop, on the thread that made it.
+/// a timed zone: from its making to its drop, on the thread that made it.
 #[must_use = "a zone ends when it is dropped"]
 pub struct Zone {
     #[cfg(feature = "tracy")]
@@ -107,7 +107,7 @@ pub struct Zone {
 }
 
 impl Zone {
-    /// A zone that records nothing.
+    /// a zone that records nothing.
     #[inline(always)]
     pub fn off() -> Zone {
         Zone {
@@ -116,7 +116,7 @@ impl Zone {
         }
     }
 
-    /// A zone at `location` if a profiler is connected.
+    /// a zone at `location` if a profiler is connected.
     #[inline(always)]
     pub fn at(location: &'static Location) -> Zone {
         #[cfg(feature = "tracy")]
@@ -131,8 +131,8 @@ impl Zone {
         Zone::off()
     }
 
-    /// A zone whose name is made at run time, if a profiler is connected:
-    /// for a set of names not known when this is compiled. The profiler
+    /// a zone whose name is made at run time, if a profiler is connected:
+    /// for a set of names not known when this is compiled. the profiler
     /// keeps a copy of the name with every such zone.
     #[inline(always)]
     pub fn named(name: &str) -> Zone {
@@ -154,7 +154,7 @@ impl Zone {
         if fine() { Zone::at(location) } else { Zone::off() }
     }
 
-    /// Whether the zone is being recorded (a text for it is worth making).
+    /// whether the zone is being recorded (a text for it is worth making).
     #[inline(always)]
     pub fn on(&self) -> bool {
         #[cfg(feature = "tracy")]
@@ -167,7 +167,7 @@ impl Zone {
         }
     }
 
-    /// Adds `text` to the zone (formatted only if it is recorded; at most
+    /// adds `text` to the zone (formatted only if it is recorded; at most
     /// 255 bytes are kept).
     #[inline(always)]
     pub fn text(&self, text: std::fmt::Arguments<'_>) {
@@ -181,7 +181,7 @@ impl Zone {
         let _ = text;
     }
 
-    /// Adds a number to the zone.
+    /// adds a number to the zone.
     #[inline(always)]
     pub fn value(&self, value: u64) {
         #[cfg(feature = "tracy")]
@@ -193,7 +193,7 @@ impl Zone {
     }
 }
 
-/// A zone's text, formatted on the stack.
+/// a zone's text, formatted on the stack.
 #[cfg(feature = "tracy")]
 struct Text {
     bytes: [u8; 255],
@@ -210,7 +210,7 @@ impl Default for Text {
 #[cfg(feature = "tracy")]
 impl Text {
     fn as_str(&self) -> &str {
-        // Only whole characters are put in (`write_str`).
+        // only whole characters are put in (`write_str`).
         std::str::from_utf8(&self.bytes[..self.len]).unwrap_or("")
     }
 }
@@ -229,12 +229,12 @@ impl std::fmt::Write for Text {
     }
 }
 
-/// Type-checks format arguments the build does not use.
+/// type-checks format arguments the build does not use.
 #[doc(hidden)]
 #[inline(always)]
 pub fn __unused(_: std::fmt::Arguments<'_>) {}
 
-/// A `&'static Location` for a zone named `$name` (a string literal).
+/// a `&'static Location` for a zone named `$name` (a string literal).
 #[cfg(feature = "tracy")]
 #[macro_export]
 macro_rules! location {
@@ -242,7 +242,7 @@ macro_rules! location {
         $crate::__client::span_location!($name)
     };
 }
-/// A `&'static Location` for a zone named `$name` (a string literal).
+/// a `&'static Location` for a zone named `$name` (a string literal).
 #[cfg(not(feature = "tracy"))]
 #[macro_export]
 macro_rules! location {
@@ -251,7 +251,7 @@ macro_rules! location {
     };
 }
 
-/// A [`Zone`] named `$name`, with an optional text in `format!` form,
+/// a [`Zone`] named `$name`, with an optional text in `format!` form,
 /// recorded while a profiler is connected.
 #[cfg(feature = "tracy")]
 #[macro_export]
@@ -265,7 +265,7 @@ macro_rules! zone {
         zone
     }};
 }
-/// A [`Zone`] named `$name`, with an optional text in `format!` form,
+/// a [`Zone`] named `$name`, with an optional text in `format!` form,
 /// recorded while a profiler is connected.
 #[cfg(not(feature = "tracy"))]
 #[macro_export]
@@ -303,7 +303,7 @@ macro_rules! zone_fine {
     };
 }
 
-/// The end of a frame: the main frame mark (the present).
+/// the end of a frame: the main frame mark (the present).
 #[inline(always)]
 pub fn frame_mark() {
     #[cfg(feature = "tracy")]
@@ -312,7 +312,7 @@ pub fn frame_mark() {
     }
 }
 
-/// The end of one round of other periodic work, a frame set of its own
+/// the end of one round of other periodic work, a frame set of its own
 /// named `$name` (a string literal).
 #[cfg(feature = "tracy")]
 #[macro_export]
@@ -323,7 +323,7 @@ macro_rules! frame_mark_named {
         }
     };
 }
-/// The end of one round of other periodic work, a frame set of its own
+/// the end of one round of other periodic work, a frame set of its own
 /// named `$name` (a string literal).
 #[cfg(not(feature = "tracy"))]
 #[macro_export]
@@ -331,7 +331,7 @@ macro_rules! frame_mark_named {
     ($name:literal) => {};
 }
 
-/// Adds `$value` (any number, taken `as f64`) to the plot named `$name` (a
+/// adds `$value` (any number, taken `as f64`) to the plot named `$name` (a
 /// string literal); evaluated only while a profiler is connected.
 #[cfg(feature = "tracy")]
 #[macro_export]
@@ -342,7 +342,7 @@ macro_rules! plot {
         }
     };
 }
-/// Adds `$value` (any number, taken `as f64`) to the plot named `$name` (a
+/// adds `$value` (any number, taken `as f64`) to the plot named `$name` (a
 /// string literal); evaluated only while a profiler is connected.
 #[cfg(not(feature = "tracy"))]
 #[macro_export]
@@ -354,7 +354,7 @@ macro_rules! plot {
     };
 }
 
-/// A line on the profiler's timeline, in `format!` form; formatted only
+/// a line on the profiler's timeline, in `format!` form; formatted only
 /// while a profiler is connected.
 #[cfg(feature = "tracy")]
 #[macro_export]
@@ -365,7 +365,7 @@ macro_rules! message {
         }
     };
 }
-/// A line on the profiler's timeline, in `format!` form; formatted only
+/// a line on the profiler's timeline, in `format!` form; formatted only
 /// while a profiler is connected.
 #[cfg(not(feature = "tracy"))]
 #[macro_export]
@@ -385,8 +385,8 @@ pub fn __message(text: &str) {
     }
 }
 
-/// Names this thread in the profiler (and, as Tracy does on Windows, in its
-/// description). For threads the layer starts.
+/// names this thread in the profiler (and, as Tracy does on Windows, in its
+/// description). for threads the layer starts.
 #[inline(always)]
 pub fn thread_name(name: &str) {
     #[cfg(feature = "tracy")]
@@ -397,7 +397,7 @@ pub fn thread_name(name: &str) {
     let _ = name;
 }
 
-/// Names this thread in the profiler as [`thread_name`] does, but only the
+/// names this thread in the profiler as [`thread_name`] does, but only the
 /// first time it is asked on the thread and only if the thread has no
 /// description yet: for the title's threads, which the layer's calls run
 /// on, so a name the title gave its thread stays.
@@ -420,7 +420,7 @@ pub fn title_thread_name(name: &str) {
     let _ = name;
 }
 
-/// Whether this thread has a description (a name) already.
+/// whether this thread has a description (a name) already.
 #[cfg(feature = "tracy")]
 fn described() -> bool {
     use windows_sys::Win32::Foundation::LocalFree;
@@ -437,12 +437,12 @@ fn described() -> bool {
     }
 }
 
-/// A row of zones timed by a clock that is not this process's: a queue of
-/// the graphics card. Zones are given whole, with their start and end by
+/// a row of zones timed by a clock that is not this process's: a queue of
+/// the graphics card. zones are given whole, with their start and end by
 /// that clock, once both are known; a zone begun inside another's begin
 /// and end is drawn inside it.
 ///
-/// The profiler keeps the open zones of the thread that gives them, so
+/// the profiler keeps the open zones of the thread that gives them, so
 /// one flight's zones are given by one thread without a break, in the
 /// order the card ran them: it takes a time more than two seconds before
 /// the last one given for a clock that wrapped.
@@ -454,8 +454,8 @@ pub struct CardRow {
 }
 
 impl CardRow {
-    /// A row named `name` for a clock that reads `now` at this call and
-    /// ticks every `tick_ns` nanoseconds. None without the feature or
+    /// a row named `name` for a clock that reads `now` at this call and
+    /// ticks every `tick_ns` nanoseconds. none without the feature or
     /// without a running client.
     pub fn new(name: &str, now: i64, tick_ns: f32) -> Option<CardRow> {
         #[cfg(feature = "tracy")]
@@ -471,7 +471,7 @@ impl CardRow {
         }
     }
 
-    /// Tells the profiler the clock reads `now` at this call: the two
+    /// tells the profiler the clock reads `now` at this call: the two
     /// clocks drift apart otherwise.
     #[inline(always)]
     pub fn sync(&self, now: i64) {
@@ -481,14 +481,14 @@ impl CardRow {
         let _ = now;
     }
 
-    /// The profiler's name for one end of a zone: taken up by the time
+    /// the profiler's name for one end of a zone: taken up by the time
     /// given right after it, so none is ever open.
     #[cfg(feature = "tracy")]
     fn id(&self) -> u16 {
         self.next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     }
 
-    /// A zone named `name` that the card began at `at` by its clock.
+    /// a zone named `name` that the card began at `at` by its clock.
     #[inline(always)]
     pub fn begin(&self, name: &str, at: i64) {
         #[cfg(feature = "tracy")]
@@ -501,7 +501,7 @@ impl CardRow {
         let _ = (name, at);
     }
 
-    /// The zone begun last and not ended ended at `at`.
+    /// the zone begun last and not ended ended at `at`.
     #[inline(always)]
     pub fn end(&self, at: i64) {
         #[cfg(feature = "tracy")]

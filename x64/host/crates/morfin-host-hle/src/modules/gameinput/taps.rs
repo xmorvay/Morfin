@@ -1,31 +1,31 @@
-//! Keep every sampled digital KB/M press for the title, however its reads
+//! keep every sampled digital KB/M press for the title, however its reads
 //! fall: the poll samples every 8 ms, the title reads a pad's current
 //! reading once a frame, and a busy scene stalls it for hundreds of ms.
-//! A press and release between two reads still reaches one read with the
-//! button down; two presses reach three reads as down, up, down. A press
-//! waits [`KEEP`] for a read. Never replay taps on a later device, after
+//! a press and release between two reads still reaches one read with the
+//! button down; two presses reach three reads as down, up, down. a press
+//! waits [`KEEP`] for a read. never replay taps on a later device, after
 //! a long stall, or when another device's hold of the button ends; analog
 //! stick motion follows its own rules.
-// Ported from larpcity/larp, commit a5be5808 (GPL-3.0-or-later).
+// ported from larpcity/larp, commit a5be5808 (GPL-3.0-or-later).
 use super::PadState;
 
-/// How long an unread press waits for the title: longer than the hitches
+/// how long an unread press waits for the title: longer than the hitches
 /// of a busy scene (a frame of 150-800 ms), not a load's.
 const KEEP: u64 = 1_000_000;
-/// The most unread presses kept per button (a quick wheel spin, mashing).
+/// the most unread presses kept per button (a quick wheel spin, mashing).
 const MOST: u8 = 8;
 
 #[derive(Default)]
 pub(super) struct Taps {
-    /// Held at the last poll.
+    /// held at the last poll.
     previous: u16,
-    /// Down in the reading the title read last.
+    /// down in the reading the title read last.
     shown: u16,
-    /// Lifted at the last poll, for an unread press.
+    /// lifted at the last poll, for an unread press.
     lifted: u16,
-    /// Presses per button the title has not read yet.
+    /// presses per button the title has not read yet.
     unread: [u8; 16],
-    /// When they go stale: [`KEEP`] after the newest.
+    /// when they go stale: [`KEEP`] after the newest.
     expires: [u64; 16],
 }
 
@@ -58,7 +58,7 @@ impl Taps {
                 *expires = now.saturating_add(KEEP);
             }
             if *unread != 0 {
-                // The title last saw it down: the next press needs an up first.
+                // the title last saw it down: the next press needs an up first.
                 if self.shown & bit != 0 {
                     lift |= bit
                 } else {
@@ -83,8 +83,8 @@ impl Taps {
         keys
     }
 
-    /// The title read `pad`: a button it now sees down, and did not before,
-    /// was a press read. One seen down while the keys lifted it for a press
+    /// the title read `pad`: a button it now sees down, and did not before,
+    /// was a press read. one seen down while the keys lifted it for a press
     /// is held by another device (a physical pad): the press went into that
     /// hold, and kept it would come after the hold ends, as a press of its own.
     pub(super) fn read(&mut self, pad: PadState) {
@@ -116,7 +116,7 @@ mod tests {
         }
     }
 
-    /// What the title sees reading `t` after a poll with `keys` at `now` ms.
+    /// what the title sees reading `t` after a poll with `keys` at `now` ms.
     fn read(t: &mut Taps, keys: PadState, now: u64) -> PadState {
         let pad = t.poll(keys, true, now * 1000);
         t.read(pad);
@@ -150,13 +150,13 @@ mod tests {
         let jump = PadState { buttons: A, ..rest };
         let mut t = Taps::default();
         t.poll(jump, true, 8_000);
-        // Released 8 ms later; the title's next read comes after an 800 ms frame.
+        // released 8 ms later; the title's next read comes after an 800 ms frame.
         for now in (16..800).step_by(8) {
             t.poll(rest, true, now * 1000);
         }
         assert_eq!(read(&mut t, rest, 808), jump);
         assert_eq!(read(&mut t, rest, 841), rest);
-        // One the title does not read for longer than KEEP is gone.
+        // one the title does not read for longer than KEEP is gone.
         t.poll(jump, true, 900_000);
         t.poll(rest, true, 960_000);
         assert_eq!(t.poll(rest, true, 1_890_000), jump);
@@ -181,7 +181,7 @@ mod tests {
             ..rest
         };
         let mut t = Taps::default();
-        // Three wheel notches, a press each, before the title reads once.
+        // three wheel notches, a press each, before the title reads once.
         for now in [8, 24, 40] {
             t.poll(tap, true, now * 1000);
             t.poll(rest, true, (now + 8) * 1000);
@@ -202,7 +202,7 @@ mod tests {
         };
         let mut t = Taps::default();
         assert_eq!(read(&mut t, crouch, 8), crouch);
-        // Let go and pressed again, held, before the next read.
+        // let go and pressed again, held, before the next read.
         t.poll(rest, true, 16_000);
         assert_eq!(read(&mut t, crouch, 41), rest);
         assert_eq!(read(&mut t, crouch, 74), crouch);
@@ -228,7 +228,7 @@ mod tests {
         assert_eq!(t.poll(rest, true, 2_016_000), rest);
     }
 
-    // From larpcity/larp#3596 (mihalij).
+    // from larpcity/larp#3596 (mihalij).
     #[test]
     fn a_physical_pad_does_not_hide_a_queued_keyboard_release() {
         let neutral = PadState::default();
@@ -241,15 +241,15 @@ mod tests {
         taps.poll(neutral, true, 24_000);
         let release = taps.poll(neutral, true, 32_000);
         assert_eq!(release.buttons & A, 0);
-        taps.read(held); // The physical pad still holds A, so the release was not observed.
+        taps.read(held); // the physical pad still holds A, so the release was not observed.
         let release = taps.poll(neutral, true, 40_000);
         assert_eq!(release.buttons & A, 0);
         taps.read(release);
     }
 
-    // From the review of larpcity/larp#3364 (byburak3525): a keyboard tap at
+    // from the review of larpcity/larp#3364 (byburak3525): a keyboard tap at
     // 200 ms while a pad holds the same button until `pad_release_ms`, the
-    // title reading every 32 ms. No read may go up -> down once the pad let go.
+    // title reading every 32 ms. no read may go up -> down once the pad let go.
     #[test]
     fn a_keyboard_tap_inside_a_pad_hold_does_not_press_after_it() {
         for pad_release_ms in [400, 700, 1100] {

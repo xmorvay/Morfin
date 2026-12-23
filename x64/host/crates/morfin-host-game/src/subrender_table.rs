@@ -1,4 +1,4 @@
-// Written by a script from its scan of the build; the types and what each field
+// written by a script from its scan of the build; the types and what each field
 // means are in `subrender.rs`.
 pub(crate) const TABLES: &[Table] = &[
     Table { rva: 0x75E75A0, len: 0x30, stride: 8, rows: &[0x0], by: By::Slot, fill: Fill::Zero, sites: 7, extra: &[], fields: &[], fix: &[] }, // slot_staging_srvs

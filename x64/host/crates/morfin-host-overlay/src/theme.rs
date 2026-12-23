@@ -1,7 +1,7 @@
-//! The launcher's colours (`launcher/src/theme.css`), handed over at the
+//! the launcher's colours (`launcher/src/theme.css`), handed over at the
 //! game's start in `MORFIN_OVERLAY_THEME`.
 
-/// A display colour, as the launcher's CSS has it.
+/// a display colour, as the launcher's CSS has it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
 pub struct Rgb(pub [u8; 3]);
 
@@ -31,7 +31,7 @@ impl Rgb {
         (a.max(b) + 0.05) / (a.min(b) + 0.05)
     }
 
-    /// Keep the chosen ink when legible. Either black or white always reaches 4.5:1.
+    /// keep the chosen ink when legible. either black or white always reaches 4.5:1.
     fn readable_on(self, fill: Self) -> Self {
         let black = Self::hex(0);
         if self.contrast(fill) >= 4.5 {
@@ -43,7 +43,7 @@ impl Rgb {
         }
     }
 
-    /// This colour moved by `t` (0 to 1) towards `to`.
+    /// this colour moved by `t` (0 to 1) towards `to`.
     pub fn mix(self, to: Rgb, t: f32) -> Self {
         Self(std::array::from_fn(|i| {
             let (a, b) = (f32::from(self.0[i]), f32::from(to.0[i]));
@@ -54,32 +54,32 @@ impl Rgb {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
-    /// A panel's background.
+    /// a panel's background.
     pub bg: Rgb,
-    /// Cards and bars on it.
+    /// cards and bars on it.
     pub panel: Rgb,
-    /// Controls, and the selected row.
+    /// controls, and the selected row.
     pub surface: Rgb,
     pub hover: Rgb,
     pub line: Rgb,
     pub line_strong: Rgb,
     pub fg: Rgb,
     pub muted: Rgb,
-    /// Tertiary captions and inactive glyphs.
+    /// tertiary captions and inactive glyphs.
     pub subtle: Rgb,
     pub accent: Rgb,
-    /// Text on the accent.
+    /// text on the accent.
     pub on_accent: Rgb,
     pub ok: Rgb,
     pub warn: Rgb,
-    /// Text on the warning colour.
+    /// text on the warning colour.
     pub on_warn: Rgb,
     pub danger: Rgb,
 }
 
 impl Theme {
-    /// As more of the scene shows through, move secondary ink towards
-    /// the theme's foreground (darker on Paper). Keep captions distinct.
+    /// as more of the scene shows through, move secondary ink towards
+    /// the theme's foreground (darker on Paper). keep captions distinct.
     pub fn for_opacity(self, percent: u32) -> Self {
         let amount = (80 - percent.clamp(40, 80)) as f32 / 40.0;
         Self {
@@ -251,8 +251,8 @@ impl Theme {
         danger: Rgb::hex(0xffffff),
     };
 
-    /// The launcher sends `ember;accent=#f97316;...`. A named preset resets
-    /// the palette. Apply overrides before choosing text for the coloured fills.
+    /// the launcher sends `ember;accent=#f97316;...`. a named preset resets
+    /// the palette. apply overrides before choosing text for the coloured fills.
     pub fn parse(spec: &str) -> Self {
         let mut theme = Self::EMBER;
         for part in spec.split(';') {
@@ -370,8 +370,8 @@ mod tests {
             let (_, rule) = css.split_once(&selector).unwrap_or_else(|| panic!("missing {name}"));
             let (_, rule) = rule.split_once('{').unwrap();
             let (body, _) = rule.split_once('}').unwrap();
-            // Exercise every override key by starting from a different palette.
-            // The launcher sends Ink as Obsidian plus every token.
+            // exercise every override key by starting from a different palette.
+            // the launcher sends Ink as Obsidian plus every token.
             let mut spec = String::from(if name == "ink" { "obsidian" } else { "ink" });
             for declaration in body.split(';') {
                 if let Some(token) = declaration.trim().strip_prefix("--") {

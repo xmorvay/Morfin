@@ -1,14 +1,14 @@
-//! The mouse on the title's menus and map, ported from Darner's
+//! the mouse on the title's menus and map, ported from Darner's
 //! `gameinput.rs` (v2026.12.04.01): the system cursor shows and points.
 //!
-//! On a menu the item under the cursor is selected (`mouselook`'s screen
+//! on a menu the item under the cursor is selected (`mouselook`'s screen
 //! hook), left click is A, right click B, the wheel the d-pad's up and
-//! down, the side buttons the shoulders. On the map the cursor is the map's
+//! down, the side buttons the shoulders. on the map the cursor is the map's
 //! own: dragging with the left (or middle) button pans it 1:1, the wheel
 //! zooms about the cursor, a left click (no drag) is A (a waypoint), right
 //! click B, a middle click X.
 //!
-//! The window's thread feeds it (`window_message`), the poll takes the pad
+//! the window's thread feeds it (`window_message`), the poll takes the pad
 //! it makes (`pad`), the title's map and menu threads take the cursor, drag
 //! and zoom (`mouselook`).
 
@@ -21,31 +21,31 @@ use windows_sys::Win32::UI::WindowsAndMessaging as wm;
 
 use super::{A, B, DOWN, KeyState, LEFT_SHOULDER, PadState, RIGHT_SHOULDER, UP, X};
 
-/// What the mouse is for now.
+/// what the mouse is for now.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum UiMode {
-    /// The world (or F10, or no hooks): not the menus'.
+    /// the world (or F10, or no hooks): not the menus'.
     #[default]
     None,
     Menu,
     Map,
 }
 
-/// Drag past this (squared pixels) before the map pans.
+/// drag past this (squared pixels) before the map pans.
 const DRAG_THRESHOLD_SQ: i32 = 16;
 // WM_MOUSEMOVE carries the button state at the time of the move.
 const MK_LBUTTON: usize = 0x0001;
 const MK_MBUTTON: usize = 0x0010;
-/// Client-pixel motion squared required on the open map before mouse takes over the map cursor
+/// client-pixel motion squared required on the open map before mouse takes over the map cursor
 /// (ignores stationary/synthetic `WM_MOUSEMOVE` messages when a gamepad user opens the map).
 const MAP_CURSOR_ACTIVATE_SQ: i32 = 4;
-/// How long a click's button is pressed.
+/// how long a click's button is pressed.
 const PULSE: Duration = Duration::from_millis(80);
-/// A wheel notch on a menu: pressed this long, then let go this long.
+/// a wheel notch on a menu: pressed this long, then let go this long.
 const WHEEL_PULSE: Duration = Duration::from_millis(70);
 const WHEEL_GAP: Duration = Duration::from_millis(40);
 
-/// One drag step since the map last took one: where the cursor was and is
+/// one drag step since the map last took one: where the cursor was and is
 /// (normalized to the client area), and by how many pixels it moved.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DragStep {
@@ -67,18 +67,18 @@ fn lock<T>(m: &'static Mutex<T>) -> MutexGuard<'static, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The cursor, normalized to the client area (0..1 each way).
+/// the cursor, normalized to the client area (0..1 each way).
 pub fn cursor_norm() -> [f32; 2] {
     [f32::from_bits(CURSOR_X.load(Ordering::Relaxed)), f32::from_bits(CURSOR_Y.load(Ordering::Relaxed))]
 }
 
-/// The cursor, if it moved since a menu last took it.
+/// the cursor, if it moved since a menu last took it.
 pub fn take_hover_if_moved() -> Option<[f32; 2]> {
     let seq = HOVER_SEQ.load(Ordering::Acquire);
     (HOVER_TAKEN.swap(seq, Ordering::AcqRel) != seq).then(cursor_norm)
 }
 
-/// The map's cursor follows the mouse (it moved, clicked or scrolled on the map).
+/// the map's cursor follows the mouse (it moved, clicked or scrolled on the map).
 pub fn map_cursor_active() -> bool {
     MAP_CURSOR_ACTIVE.load(Ordering::Relaxed)
 }
@@ -87,12 +87,12 @@ pub fn set_map_cursor_active(on: bool) {
     MAP_CURSOR_ACTIVE.store(on, Ordering::Relaxed);
 }
 
-/// The wheel's delta on the map since it was last taken (positive: in).
+/// the wheel's delta on the map since it was last taken (positive: in).
 pub fn take_zoom_wheel() -> i32 {
     ZOOM_WHEEL.swap(0, Ordering::AcqRel)
 }
 
-/// The drag since it was last taken.
+/// the drag since it was last taken.
 pub fn take_drag() -> Option<DragStep> {
     lock(&DRAG).take()
 }
@@ -102,14 +102,14 @@ fn clear_map_inputs() {
     *lock(&DRAG) = None;
 }
 
-/// Discard any gesture interrupted by focus loss or the F10 overlay.
+/// discard any gesture interrupted by focus loss or the F10 overlay.
 pub(super) fn cancel() {
     lock(&UI).sync(UiMode::None);
-    // A hover waiting for the title's next frame belongs to the old menu.
+    // a hover waiting for the title's next frame belongs to the old menu.
     HOVER_TAKEN.store(HOVER_SEQ.load(Ordering::Acquire), Ordering::Release);
 }
 
-/// Real host gamepad input arrived: yield the map cursor back to the controller
+/// real host gamepad input arrived: yield the map cursor back to the controller
 /// immediately so a resting Windows cursor never blocks gamepad map navigation.
 pub(crate) fn on_pad_activity() {
     let was_cursor = MAP_CURSOR_ACTIVE.swap(false, Ordering::Relaxed);
@@ -123,7 +123,7 @@ pub(crate) fn on_pad_activity() {
     *lock(&DRAG) = None;
 }
 
-/// A newly pressed key takes navigation back from the mouse. Check the UI
+/// a newly pressed key takes navigation back from the mouse. check the UI
 /// only on a keyboard edge, never for a held key or a bound mouse button.
 pub(super) fn on_keys(keys: &[KeyState], previous: &[KeyState], mode: impl FnOnce() -> UiMode) {
     let pressed = keys.iter().any(|key| {
@@ -154,7 +154,7 @@ impl Held {
         *self = Held { down: true, origin: at, last: at, origin_norm: norm, last_norm: norm, dragged: false };
     }
 
-    /// The pixels moved and the step's start, `None` short of a drag.
+    /// the pixels moved and the step's start, `None` short of a drag.
     fn moved(&mut self, at: (i32, i32), norm: [f32; 2]) -> Option<((i32, i32), [f32; 2])> {
         if !self.down {
             return None;
@@ -187,7 +187,7 @@ struct Ui {
     pulses: Vec<(u32, Instant)>,
     wheel_steps: i32,
     wheel_rest: i32,
-    /// The wheel's press: up or down, and since when; then a gap until.
+    /// the wheel's press: up or down, and since when; then a gap until.
     wheel_now: Option<(bool, Instant)>,
     wheel_free_at: Option<Instant>,
 }
@@ -210,9 +210,9 @@ static UI: Mutex<Ui> = Mutex::new(Ui {
 impl Ui {
     fn poll_buttons(&mut self, buttons_held: u32) {
         let held = |vk: u32| buttons_held & (1 << vk) != 0;
-        // A map click is emitted on button-up. The physical poll can see
+        // a map click is emitted on button-up. the physical poll can see
         // a release before the window receives that message (#218,
-        // @hodenbaer in #1201). Use the message order for map gestures.
+        // @hodenbaer in #1201). use the message order for map gestures.
         if self.mode != UiMode::Map && !held(1) {
             self.lmb = Held::default();
         }
@@ -228,7 +228,7 @@ impl Ui {
     }
 
     fn map_move_buttons(&mut self, wparam: usize) {
-        // If a release was lost outside the client area, the next move
+        // if a release was lost outside the client area, the next move
         // must not drag the map or finish the old click.
         if wparam & MK_LBUTTON == 0 {
             self.lmb = Held::default();
@@ -261,7 +261,7 @@ impl Ui {
         self.pulses.push((button, Instant::now()));
     }
 
-    /// Follows the mode: a new mode starts clean (a button held across
+    /// follows the mode: a new mode starts clean (a button held across
     /// the change is never a click in it).
     fn sync(&mut self, mode: UiMode) {
         if self.mode != mode {
@@ -285,10 +285,10 @@ fn norm_at(x: i32, y: i32, size: (i32, i32)) -> [f32; 2] {
     [(x as f32 / size.0 as f32).clamp(0.0, 1.0), (y as f32 / size.1 as f32).clamp(0.0, 1.0)]
 }
 
-/// The messages the menus do not take while the title is held for its
+/// the messages the menus do not take while the title is held for its
 /// pipelines (`morfin_host_gpu::pipeline::holding_input`): a press or a wheel turn
 /// then would queue a pulse, or leave a button held, that presses the title's
-/// buttons once the hold ends. A button pressed then is not held after it;
+/// buttons once the hold ends. a button pressed then is not held after it;
 /// its release is still taken.
 fn ignored_while_held(message: u32) -> bool {
     matches!(
@@ -297,8 +297,8 @@ fn ignored_while_held(message: u32) -> bool {
     )
 }
 
-/// A window message while the mouse is the menus' (`mode` not `None`):
-/// the cursor's position, clicks, drags and the wheel. Returns whether it
+/// a window message while the mouse is the menus' (`mode` not `None`):
+/// the cursor's position, clicks, drags and the wheel. returns whether it
 /// was taken (the bindings do not see it).
 pub(super) fn window_message(mode: UiMode, hwnd: *mut std::ffi::c_void, message: u32, wparam: usize, lparam: isize) -> bool {
     let mut ui = lock(&UI);
@@ -411,7 +411,7 @@ pub(super) fn window_message(mode: UiMode, hwnd: *mut std::ffi::c_void, message:
     true
 }
 
-/// The pad the mouse makes on the menus now; `buttons` the mouse buttons
+/// the pad the mouse makes on the menus now; `buttons` the mouse buttons
 /// held now (bits by virtual key, as `GetAsyncKeyState` has them), so a
 /// release the window missed lets go.
 pub(super) fn pad(mode: UiMode, buttons_held: u32) -> PadState {
@@ -436,7 +436,7 @@ pub(super) fn pad(mode: UiMode, buttons_held: u32) -> PadState {
     if ui.xb2 {
         buttons |= RIGHT_SHOULDER;
     }
-    // The wheel: one press per notch, a gap between.
+    // the wheel: one press per notch, a gap between.
     if let Some((_, since)) = ui.wheel_now
         && now.duration_since(since) >= WHEEL_PULSE
     {
@@ -452,7 +452,7 @@ pub(super) fn pad(mode: UiMode, buttons_held: u32) -> PadState {
     if let Some((up, _)) = ui.wheel_now {
         match mode {
             UiMode::Menu => pad.buttons |= if up { UP } else { DOWN },
-            // The map without the zoom hook: the triggers zoom.
+            // the map without the zoom hook: the triggers zoom.
             _ => {
                 if up {
                     pad.right_trigger = 1.0;
@@ -474,7 +474,7 @@ mod tests {
         let mut ui = Ui { mode: UiMode::Map, ..Default::default() };
         ui.lmb.press((100, 100), [0.5; 2]);
         ui.mmb.press((100, 100), [0.5; 2]);
-        // The poll sees the physical release before Windows dispatches either up message.
+        // the poll sees the physical release before Windows dispatches either up message.
         ui.poll_buttons(0);
         assert!(ui.lmb.release());
         assert!(ui.mmb.release());
@@ -518,7 +518,7 @@ mod tests {
         }
     }
 
-    // These tests exercise the shared window and poll state.
+    // these tests exercise the shared window and poll state.
     static CURSOR_TEST: Mutex<()> = Mutex::new(());
 
     #[test]
@@ -553,7 +553,7 @@ mod tests {
         set_map_cursor_active(true);
         on_keys(&[1, 2, 4, 5, 6].map(key), &[], || UiMode::Map);
         assert!(map_cursor_active());
-        // The world and the F10 overlay both report UiMode::None.
+        // the world and the F10 overlay both report UiMode::None.
         on_keys(&[key(0x28)], &[], || UiMode::None);
         assert!(map_cursor_active());
         on_keys(&[key(1), key(0x28)], &[], || UiMode::Menu);

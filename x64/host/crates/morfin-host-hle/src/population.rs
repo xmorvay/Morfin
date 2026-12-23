@@ -1,8 +1,8 @@
-//! Live crowd/traffic population scaling (`morfin_host_game::hooks::Population`) for
+//! live crowd/traffic population scaling (`morfin_host_game::hooks::Population`) for
 //! reducing dense-scene CPU and draw overhead.
 //!
-//! Population density getters in the title return a `f32` multiplier in `xmm0`.
-//! Multiplying those return values live scales ambient pedestrian counts,
+//! population density getters in the title return a `f32` multiplier in `xmm0`.
+//! multiplying those return values live scales ambient pedestrian counts,
 //! scenario peds, active traffic vehicles, and parked vehicles without waiting
 //! for a restart or modifying assets.
 
@@ -151,7 +151,7 @@ impl PopulationState {
     }
 }
 
-/// Registers local hook atomics in the binary crate so naked detours can
+/// registers local hook atomics in the binary crate so naked detours can
 /// load scale factors with a single local RIP-relative `vmulss`.
 pub fn set_hook_targets(
     crowd_cap: &'static AtomicU32,
@@ -161,45 +161,45 @@ pub fn set_hook_targets(
     STATE.set_hook_targets(crowd_cap, crowd, traffic);
 }
 
-/// Marks whether crowd (`ped_desired_scale`, `ped_density`, `ped_scenario_density`)
+/// marks whether crowd (`ped_desired_scale`, `ped_density`, `ped_scenario_density`)
 /// and traffic (`vehicle_density`, `vehicle_parked_density`) hook groups were all
-/// placed cleanly for this executable build. Incomplete groups stay locked at `1.0`.
+/// placed cleanly for this executable build. incomplete groups stay locked at `1.0`.
 pub fn mark_hooked(crowd: bool, traffic: bool) {
     STATE.mark_hooked(crowd, traffic);
 }
 
-/// Sets the live ambient pedestrian & scenario crowd density multiplier (`0.0..=1.5`, `None` -> `1.0`).
-/// Desired active-pool cap scale is clamped to `<= 1.0` so pool capacity is never exceeded.
+/// sets the live ambient pedestrian & scenario crowd density multiplier (`0.0..=1.5`, `None` -> `1.0`).
+/// desired active-pool cap scale is clamped to `<= 1.0` so pool capacity is never exceeded.
 pub fn set_crowd(scale: Option<f32>) {
     STATE.set_crowd(scale);
 }
 
-/// Current requested pedestrian crowd density multiplier.
+/// current requested pedestrian crowd density multiplier.
 pub fn crowd() -> f32 {
     STATE.crowd()
 }
 
-/// Current requested pedestrian desired-cap multiplier (clamped to `<= 1.0`).
+/// current requested pedestrian desired-cap multiplier (clamped to `<= 1.0`).
 pub fn crowd_cap() -> f32 {
     STATE.crowd_cap()
 }
 
-/// Sets the live road & parked traffic density multiplier (`0.0..=1.5`, `None` -> `1.0`).
+/// sets the live road & parked traffic density multiplier (`0.0..=1.5`, `None` -> `1.0`).
 pub fn set_traffic(scale: Option<f32>) {
     STATE.set_traffic(scale);
 }
 
-/// Current requested vehicle traffic density multiplier.
+/// current requested vehicle traffic density multiplier.
 pub fn traffic() -> f32 {
     STATE.traffic()
 }
 
-/// Status string for F10 `crowd_density` diagnostics when crowd hooks are unavailable.
+/// status string for F10 `crowd_density` diagnostics when crowd hooks are unavailable.
 pub fn crowd_status() -> String {
     STATE.crowd_status()
 }
 
-/// Status string for F10 `traffic_density` diagnostics when traffic hooks are unavailable.
+/// status string for F10 `traffic_density` diagnostics when traffic hooks are unavailable.
 pub fn traffic_status() -> String {
     STATE.traffic_status()
 }

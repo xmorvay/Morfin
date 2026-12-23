@@ -1,4 +1,4 @@
-//! Mouse, keyboard and key binding rows stored in bindings.ini.
+//! mouse, keyboard and key binding rows stored in bindings.ini.
 
 use std::path::PathBuf;
 
@@ -230,7 +230,7 @@ pub(super) fn count(id: Id) -> usize {
 pub(super) fn control(id: Id, shown: Option<usize>, listening: bool) -> Control {
     match entry(id).2 {
         Field::Slider { steps, decimals, get, .. } => {
-            // Hotkeys and file edits can land between steps. Snap just the handle until the player edits it.
+            // hotkeys and file edits can land between steps. snap just the handle until the player edits it.
             let value = shown.and_then(|i| steps.get(i).copied()).unwrap_or_else(get);
             let i = nearest(steps, value);
             let fraction = i as f32 / (steps.len() - 1) as f32;
@@ -273,7 +273,7 @@ pub(super) fn default_text(id: Id) -> String {
 }
 
 pub(super) fn is_default(id: Id) -> bool {
-    // An inactive store has no saved choices to mark as changed.
+    // an inactive store has no saved choices to mark as changed.
     if !mnk::enabled() {
         return true;
     }
@@ -290,7 +290,7 @@ pub(super) fn next_start(id: Id) -> bool {
     id == Id::PromptStyle || (id == Id::VehicleAutoCenter && !crate::vehicle::auto_center_hook_active())
 }
 
-/// The step shown differs from the one this run started with.
+/// the step shown differs from the one this run started with.
 pub(super) fn waits_for_start(id: Id, shown: Option<usize>) -> bool {
     let Some((prompts, auto_center)) = mnk::started_with() else { return false };
     let started = if id == Id::PromptStyle { prompts as usize } else { auto_center as usize };
@@ -347,7 +347,7 @@ mod tests {
     use super::*;
     use std::{env, fs, path::Path, process, thread};
 
-    // The live store is initialized once per process. Give each test a fresh one and a private file.
+    // the live store is initialized once per process. give each test a fresh one and a private file.
     fn isolated(initial: Option<&str>, check: impl FnOnce(&Path)) {
         const CHILD: &str = "MORFIN_TEST_MENU_CONTROLS";
         if let Some(root) = env::var_os(CHILD) {

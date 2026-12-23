@@ -1,6 +1,6 @@
-//! Stubs for imports nobody implements yet.
+//! stubs for imports nobody implements yet.
 //!
-//! Each unresolved import gets 32 bytes of generated code:
+//! each unresolved import gets 32 bytes of generated code:
 //!
 //! ```text
 //! mov rcx, <&'static ImportSite>   ; 48 B9 imm64
@@ -8,8 +8,8 @@
 //! jmp rax                          ; FF E0
 //! ```
 //!
-//! The jump keeps the title's return address on the stack, so the handler
-//! returns straight to the caller. Bring-up then shows exactly which API to
+//! the jump keeps the title's return address on the stack, so the handler
+//! returns straight to the caller. bring-up then shows exactly which API to
 //! implement next, rather than failing at load time.
 
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -23,18 +23,18 @@ use windows_sys::Win32::System::Memory::{
 };
 use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
-/// What an unimplemented import does when called.
+/// what an unimplemented import does when called.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum UnimplementedPolicy {
-    /// Log, break into an attached debugger, then abort. The default:
+    /// log, break into an attached debugger, then abort. the default:
     /// silently continuing usually crashes later and further from the cause.
     #[default]
     Trap,
-    /// Log once per import and return 0. Useful to push through bring-up.
+    /// log once per import and return 0. useful to push through bring-up.
     ReturnZero,
 }
 
-/// Identifies one unresolved import. Leaked: lives as long as the process.
+/// identifies one unresolved import. Leaked: lives as long as the process.
 #[derive(Debug)]
 pub struct ImportSite {
     pub dll: String,
@@ -54,7 +54,7 @@ extern "system" fn unimplemented_import(site: &'static ImportSite) -> u64 {
         }
         UnimplementedPolicy::Trap => {
             tracing::error!(dll = %site.dll, symbol = %site.symbol, "unimplemented import: called");
-            // Into the crash log too: `abort` ends the process without
+            // into the crash log too: `abort` ends the process without
             // running the handlers that write it.
             let (dll, symbol) = (&site.dll, &site.symbol);
             let text = format!("morfin: unimplemented import {dll}!{symbol} called");
@@ -72,7 +72,7 @@ extern "system" fn unimplemented_import(site: &'static ImportSite) -> u64 {
 
 const THUNK_SIZE: usize = 32;
 
-/// Executable memory holding one stub per unresolved import.
+/// executable memory holding one stub per unresolved import.
 pub(crate) struct ThunkBlock {
     base: *mut u8,
     len: usize,
@@ -80,7 +80,7 @@ pub(crate) struct ThunkBlock {
 }
 
 impl ThunkBlock {
-    /// Reserves room for `count` stubs (writable until [`Self::seal`]).
+    /// reserves room for `count` stubs (writable until [`Self::seal`]).
     pub(crate) fn new(count: usize) -> Result<Self> {
         let len = (count.max(1) * THUNK_SIZE).next_multiple_of(4096);
         // SAFETY: fresh anonymous allocation; no existing memory is touched.
@@ -101,7 +101,7 @@ impl ThunkBlock {
         Ok(ThunkBlock { base, len, used: 0 })
     }
 
-    /// Emits a stub for `site` and returns its address.
+    /// emits a stub for `site` and returns its address.
     pub(crate) fn emit(&mut self, site: &'static ImportSite) -> Result<usize> {
         if self.used + THUNK_SIZE > self.len {
             bail!("import stub block is full");
@@ -123,7 +123,7 @@ impl ThunkBlock {
         Ok(at as usize)
     }
 
-    /// Makes the block read+execute. The block is intentionally leaked:
+    /// makes the block read+execute. the block is intentionally leaked:
     /// title code may hold these addresses for the life of the process.
     pub(crate) fn seal(self) -> Result<()> {
         let mut old = 0;

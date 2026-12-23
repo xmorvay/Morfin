@@ -1,4 +1,4 @@
-//! The reference Opus decoder (libopus 1.5.2, Xiph.Org, BSD-3-Clause), built from its source folder by `build.rs`,
+//! the reference Opus decoder (libopus 1.5.2, Xiph.Org, BSD-3-Clause), built from its source folder by `build.rs`,
 //! behind a small safe type with the calls `morfin_host_hle`'s audio decoder makes: made for a rate and a channel count,
 //! a packet decoded into interleaved 32-bit floats, its state reset.
 
@@ -53,11 +53,11 @@ extern "C" fn morfin_host_opus_use_avx2() -> c_int {
 /// `OPUS_RESET_STATE`.
 const RESET_STATE: c_int = 4028;
 
-/// A libopus error code.
+/// a libopus error code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Error(pub i32);
 
-/// One stream's decoder.
+/// one stream's decoder.
 pub struct Decoder {
     st: *mut c_void,
     channels: usize,
@@ -67,7 +67,7 @@ pub struct Decoder {
 unsafe impl Send for Decoder {}
 
 impl Decoder {
-    /// A decoder of `channels` (1 or 2) at `rate` (8, 12, 16, 24 or 48 kHz).
+    /// a decoder of `channels` (1 or 2) at `rate` (8, 12, 16, 24 or 48 kHz).
     pub fn new(rate: u32, channels: usize) -> Result<Decoder, Error> {
         let mut error = 0;
         // SAFETY: plain arguments and a place for the error.
@@ -86,7 +86,7 @@ impl Decoder {
         self.channels
     }
 
-    /// Decodes `packet` into `pcm` (interleaved, room for `max_frames` frames of every channel): the frames
+    /// decodes `packet` into `pcm` (interleaved, room for `max_frames` frames of every channel): the frames
     /// decoded per channel.
     pub fn decode(&mut self, packet: &[u8], max_frames: usize, pcm: &mut [f32]) -> Result<usize, Error> {
         let frames = max_frames.min(pcm.len() / self.channels.max(1));
@@ -97,7 +97,7 @@ impl Decoder {
         if n < 0 { Err(Error(n)) } else { Ok(n as usize) }
     }
 
-    /// Back to the state of a decoder just made.
+    /// back to the state of a decoder just made.
     pub fn reset_state(&mut self) -> Result<(), Error> {
         // SAFETY: a live decoder and a request without arguments.
         let r = unsafe { opus_decoder_ctl(self.st, RESET_STATE) };
@@ -142,16 +142,16 @@ mod tests {
 
     #[test]
     fn packets_decode_to_their_frames_or_an_error() {
-        // A table-of-contents byte alone: one empty 20 ms CELT fullband stereo frame, which is silence.
+        // a table-of-contents byte alone: one empty 20 ms CELT fullband stereo frame, which is silence.
         let silence = [0xfc];
         for (rate, frames) in [(48_000, 960), (16_000, 320)] {
             let mut d = Decoder::new(rate, 2).unwrap();
             let mut pcm = vec![1.0f32; 2 * 960 + 2];
             assert_eq!(d.decode(&silence, 960, &mut pcm), Ok(frames));
             assert!(pcm[..2 * frames].iter().all(|&s| s == 0.0));
-            // No more than the frames decoded is written.
+            // no more than the frames decoded is written.
             assert!(pcm[2 * frames..].iter().all(|&s| s == 1.0));
-            // Room for fewer frames than the packet holds, by the count or by the output's length.
+            // room for fewer frames than the packet holds, by the count or by the output's length.
             assert_eq!(
                 d.decode(&silence, frames - 1, &mut pcm),
                 Err(BUFFER_TOO_SMALL)
@@ -161,7 +161,7 @@ mod tests {
                 Err(BUFFER_TOO_SMALL)
             );
             assert_eq!(d.decode(&silence, 960, &mut []), Err(BAD_ARG));
-            // Code 3 (a frame count follows) without its count, then with a count of zero.
+            // code 3 (a frame count follows) without its count, then with a count of zero.
             assert_eq!(d.decode(&[0xff], 960, &mut pcm), Err(INVALID_PACKET));
             assert_eq!(d.decode(&[0xff, 0x00], 960, &mut pcm), Err(INVALID_PACKET));
             assert_eq!(d.reset_state(), Ok(()));
@@ -187,7 +187,7 @@ mod tests {
         );
     }
 
-    // Encode once outside the timer. Use the actual reference encoder so the
+    // encode once outside the timer. use the actual reference encoder so the
     // corpus exercises entropy decoding, prediction and the synthesis filters.
     fn packets(channels: usize) -> Vec<Vec<u8>> {
         encode_packets(channels, None)
@@ -283,7 +283,7 @@ mod tests {
         if !is_x86_feature_detected!("avx2") || !is_x86_feature_detected!("fma") {
             return;
         }
-        // Force both SILK 3x conversions (8 -> 24 and 16 -> 48 kHz)
+        // force both SILK 3x conversions (8 -> 24 and 16 -> 48 kHz)
         // in addition to the encoder's automatic bandwidth selection.
         for (channels, bandwidth) in [(1, None), (2, None), (1, Some(1101)), (1, Some(1103))] {
             let corpus = encode_packets(channels, bandwidth);

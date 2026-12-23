@@ -1,5 +1,5 @@
-//! Host-only F10 settings. Share the existing PanelScale target's live,
-//! out-of-block routing. The key selects the individual panel property.
+//! host-only F10 settings. share the existing PanelScale target's live,
+//! out-of-block routing. the key selects the individual panel property.
 
 use super::{Setting, Target, When, layer_default};
 use morfin_host_game::settings::{Choice, Page};

@@ -1,5 +1,5 @@
-//! Turns a title's image into something the Windows loader maps but does
-//! not run. Pure byte manipulation, so it is testable on any host.
+//! turns a title's image into something the Windows loader maps but does
+//! not run. pure byte manipulation, so it is testable on any host.
 
 use morfin_host_pe::layout::{self, dir, dll_flags, file_flags};
 use morfin_host_pe::{ImageInfo, PeError};
@@ -12,26 +12,26 @@ pub enum PrepareError {
     Patch(&'static str),
 }
 
-/// A patched copy of an image plus everything we need from the original.
+/// a patched copy of an image plus everything we need from the original.
 #[derive(Debug, Clone)]
 pub struct PreparedImage {
-    /// Parsed from the *original* bytes: imports, TLS callbacks and entry
+    /// parsed from the *original* bytes: imports, TLS callbacks and entry
     /// point as the title expects them.
     pub info: ImageInfo,
-    /// The patched bytes to hand to the Windows loader.
+    /// the patched bytes to hand to the Windows loader.
     pub bytes: Vec<u8>,
     /// BLAKE3 of the original bytes: identifies the exact build.
     pub original_hash: blake3::Hash,
 }
 
 impl PreparedImage {
-    /// File name for the patched copy, unique per original build.
+    /// file name for the patched copy, unique per original build.
     pub fn file_name(&self) -> String {
         format!("morfin-image-{}.dll", &self.original_hash.to_hex()[..16])
     }
 }
 
-/// Produces the patched copy. The changes are:
+/// produces the patched copy. the changes are:
 ///
 /// * `IMAGE_FILE_DLL` set, entry point cleared: the OS maps it like a DLL
 ///   and calls nothing;
@@ -65,7 +65,7 @@ pub fn prepare(original: &[u8]) -> Result<PreparedImage, PrepareError> {
     )?;
 
     // Windows 10 assigns static TLS to the prepared DLL when its empty
-    // import table is present. The parser has already walked one descriptor
+    // import table is present. the parser has already walked one descriptor
     // per module up to the null terminator, regardless of the recorded Size.
     if let Some(at) = layout::data_directory_offset(&bytes, dir::IMPORT) {
         let rva = layout::read_u32(&bytes, at).ok_or(PrepareError::Patch("no import RVA"))?;
@@ -94,10 +94,10 @@ pub fn prepare(original: &[u8]) -> Result<PreparedImage, PrepareError> {
             at as usize + layout::TLS64_ADDRESS_OF_CALLBACKS,
             0,
         )?;
-        // The field's base relocation would turn the 0 into `delta` whenever
+        // the field's base relocation would turn the 0 into `delta` whenever
         // the loader maps the copy away from its preferred base (Wine always
         // does for DYNAMIC_BASE images), and the loader then reads callbacks
-        // from there. Make that entry a no-op.
+        // from there. make that entry a no-op.
         let field_rva = tls
             .directory_rva
             .checked_add(layout::TLS64_ADDRESS_OF_CALLBACKS as u32);
@@ -115,11 +115,11 @@ pub fn prepare(original: &[u8]) -> Result<PreparedImage, PrepareError> {
     })
 }
 
-/// Size of an IMAGE_IMPORT_DESCRIPTOR in the PE file.
+/// size of an IMAGE_IMPORT_DESCRIPTOR in the PE file.
 const IMPORT_DESCRIPTOR_SIZE: u32 = 20;
 
-/// Every `IMAGE_REL_BASED_DIR64` base relocation: (file offset of its entry,
-/// RVA it patches). Empty if the image has no readable relocation table.
+/// every `IMAGE_REL_BASED_DIR64` base relocation: (file offset of its entry,
+/// RVA it patches). empty if the image has no readable relocation table.
 fn dir64_relocations(bytes: &[u8], info: &ImageInfo) -> Vec<(usize, u32)> {
     const DIR64: u16 = 10;
     let mut out = Vec::new();
@@ -149,7 +149,7 @@ fn dir64_relocations(bytes: &[u8], info: &ImageInfo) -> Vec<(usize, u32)> {
                 break;
             };
             let e = u16::from_le_bytes([e[0], e[1]]);
-            // A sum past 4 GiB names nothing in an image.
+            // a sum past 4 GiB names nothing in an image.
             if e >> 12 == DIR64
                 && let Some(target) = page.checked_add(u32::from(e & 0xFFF))
             {
@@ -184,7 +184,7 @@ mod tests {
 
     const IMAGE_BASE: u64 = 0x1_4000_0000;
     const OPT: usize = 0x58;
-    /// Relocation section at RVA 0x2000 and file offset 0x600.
+    /// relocation section at RVA 0x2000 and file offset 0x600.
     const DATA: usize = 0x600;
 
     fn put(bytes: &mut [u8], at: usize, v: &[u8]) {
@@ -194,8 +194,8 @@ mod tests {
         u16::from_le_bytes([bytes[at], bytes[at + 1]])
     }
 
-    /// A synthetic PE32+ image with separate TLS and relocation sections.
-    /// The callback array remains in the second section even for a bad TLS RVA.
+    /// a synthetic PE32+ image with separate TLS and relocation sections.
+    /// the callback array remains in the second section even for a bad TLS RVA.
     fn image(tls_rva: u32, page: u32, entries: &[u16]) -> Vec<u8> {
         let mut b = vec![0u8; 0xA00];
         put(&mut b, 0, b"MZ");

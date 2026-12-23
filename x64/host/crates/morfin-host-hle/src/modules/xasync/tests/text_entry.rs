@@ -36,14 +36,14 @@ fn cancel_then_reuse(late: Result<Vec<u8>, HRESULT>) {
     XAsyncCancel(&mut block);
     assert_eq!(XAsyncGetStatus(&mut block, false), E_ABORT);
     assert!(call(&mut block).is_none());
-    assert_eq!(storage.strong_count(), 1); // Only the blocked worker remains.
+    assert_eq!(storage.strong_count(), 1); // only the blocked worker remains.
     assert!(XTaskQueueDispatch(block.queue, COMPLETION, 0));
     assert_eq!(*lock(&probe.completions), [(E_ABORT, true)]);
 
     let replacement = WorkCounts::default();
     replacement.begin(&mut block);
     release.send(()).unwrap();
-    // Join after the old worker has attempted completion, even on error.
+    // join after the old worker has attempted completion, even on error.
     worker.join().unwrap();
     assert!(original.upgrade().is_none());
     assert!(storage.upgrade().is_none());

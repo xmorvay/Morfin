@@ -1,4 +1,4 @@
-//! What shows at the top of the picture: a warning, the limiter bar and the
+//! what shows at the top of the picture: a warning, the limiter bar and the
 //! shaders' progress.
 
 use crate::canvas::{Canvas, Picture, SLANT};
@@ -9,11 +9,11 @@ use crate::{KeyHint, Limiter, count, widgets};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Notice {
-    /// Something hurts the frame rate, and what helps.
+    /// something hurts the frame rate, and what helps.
     Warning { headline: String, detail: String, keys: Vec<KeyHint> },
-    /// What limits the frame rate, on one line.
+    /// what limits the frame rate, on one line.
     Limiter(Limiter),
-    /// Work before or during play, with a bar while its length is known.
+    /// work before or during play, with a bar while its length is known.
     Progress { headline: String, detail: Option<String>, done: Option<(u64, u64)>, warning: Option<String> },
 }
 
@@ -27,7 +27,7 @@ impl Notice {
         };
         self.draw_with_opacity(theme,scale,most,opacity)
     }
-    /// The size with room for a panel at most `most` wide. A warning that
+    /// the size with room for a panel at most `most` wide. a warning that
     /// does not fit on its usual width wraps.
     pub fn size(&self, most: f32) -> Size {
         self.layout(most).size
@@ -112,7 +112,7 @@ const BODY: TextStyle = TextStyle::new(Face::Regular, 14.5);
 
 fn warning_icon(canvas: &mut Canvas, theme: &Theme, height: f32) {
     let middle = height / 2.0;
-    // On taller, wrapped notices keep the tip clear of the headline.
+    // on taller, wrapped notices keep the tip clear of the headline.
     let lean = (middle * SLANT).min(10.0);
     canvas.polygon(&[
         Point::new(0.0, 0.0), Point::new(ICON_WIDTH + lean, 0.0),

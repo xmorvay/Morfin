@@ -1,4 +1,4 @@
-//! Archivo, the launcher's typeface: measuring, wrapping and drawing.
+//! archivo, the launcher's typeface: measuring, wrapping and drawing.
 
 use crate::canvas::Canvas;
 use crate::geometry::Point;
@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::sync::LazyLock;
 
-/// The instances of Archivo the overlays use (weight, width).
+/// the instances of Archivo the overlays use (weight, width).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Face {
     /// 500, 100%: running text.
@@ -19,16 +19,16 @@ pub enum Face {
     Bold,
     /// 800, 108%: headings.
     Heading,
-    /// Italic 800, 112%: tabs and units.
+    /// italic 800, 112%: tabs and units.
     ItalicBold,
-    /// Italic 900, 118%: the mark and the large figures.
+    /// italic 900, 118%: the mark and the large figures.
     ItalicBlack,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TextStyle {
     pub face: Face,
-    /// The em size, in design units.
+    /// the em size, in design units.
     pub size: f32,
 }
 
@@ -38,7 +38,7 @@ impl TextStyle {
     }
 }
 
-// Verified against every instance by make-fonts.py.
+// verified against every instance by make-fonts.py.
 const EM: f32 = 1000.0;
 const CAP_HEIGHT: f32 = 686.0;
 
@@ -64,7 +64,7 @@ enum Mark {
     Arrow { left: bool },
 }
 
-// Accumulate advances in font units. Rounding to output pixels only happens
+// accumulate advances in font units. rounding to output pixels only happens
 // at paint time, so changing the output scale cannot change a line break.
 #[derive(Clone, Copy)]
 struct Pen {
@@ -110,7 +110,7 @@ impl Pen {
     }
 }
 
-/// The width `text` takes, in design units. Digits are all equally wide,
+/// the width `text` takes, in design units. digits are all equally wide,
 /// so a changing figure does not move what stands beside it.
 pub fn measure(text: &str, style: TextStyle) -> f32 {
     let mut pen = Pen::new(style);
@@ -120,7 +120,7 @@ pub fn measure(text: &str, style: TextStyle) -> f32 {
     pen.width()
 }
 
-/// `text` in lines no wider than `width`, broken at spaces. At most
+/// `text` in lines no wider than `width`, broken at spaces. at most
 /// `most` lines; the last ends in an ellipsis when text is left over.
 pub fn wrap(text: &str, style: TextStyle, width: f32, most: usize) -> Vec<String> {
     let mut lines = Vec::new();
@@ -143,7 +143,7 @@ pub fn wrap(text: &str, style: TextStyle, width: f32, most: usize) -> Vec<String
             }
             pen.push(c);
             if pen.width() > width {
-                // A single long word can span lines. Never split a UTF-8 character.
+                // a single long word can span lines. never split a UTF-8 character.
                 end = space.unwrap_or(i);
                 break;
             }
@@ -179,7 +179,7 @@ pub fn fit(text: &str, style: TextStyle, width: f32) -> String {
     cut.map(|end| format!("{}…", text[..end].trim_end())).unwrap_or_default()
 }
 
-/// The baseline that centres capitals and digits of `style` on `middle`.
+/// the baseline that centres capitals and digits of `style` on `middle`.
 pub fn baseline(middle: f32, style: TextStyle) -> f32 {
     middle + style.size * (CAP_HEIGHT / EM * 0.5)
 }
@@ -207,7 +207,7 @@ impl Mask {
         let scale = f32::from_bits(key.size_bits) * font.height_unscaled() / EM;
         let glyph = key.glyph.with_scale_and_position(scale, point(f32::from(key.quarter) * 0.25, 0.0));
         let Some(outline) = font.outline_glyph(glyph) else {
-            return Self::default(); // Spaces.
+            return Self::default(); // spaces.
         };
         let bounds = outline.px_bounds();
         let width = bounds.width() as usize;
@@ -243,7 +243,7 @@ impl Mask {
     }
 }
 
-// The drawing worker reuses masks across panels and colours. Bound both
+// the drawing worker reuses masks across panels and colours. bound both
 // memory at high resolutions and the number of tiny masks after resizes.
 #[derive(Default)]
 struct Cache {
@@ -274,7 +274,7 @@ thread_local! {
     static CACHE: RefCell<Cache> = RefCell::default();
 }
 
-// Archivo Latin has ↑ and ↓ only. Match their shaft and flared tip.
+// archivo Latin has ↑ and ↓ only. match their shaft and flared tip.
 fn arrow(canvas: &mut Canvas, at: Point, size: f32, left: bool, colour: Rgb) {
     let shape = [(0.04, -0.04), (0.77, -0.04), (0.71, -0.18), (0.76, -0.18),
                  (0.96, 0.0), (0.76, 0.18), (0.71, 0.18), (0.77, 0.04), (0.04, 0.04)];
@@ -285,11 +285,11 @@ fn arrow(canvas: &mut Canvas, at: Point, size: f32, left: bool, colour: Rgb) {
     canvas.polygon(&points, colour);
 }
 
-/// Draws `text` with its baseline's left end at `at`; its width.
+/// draws `text` with its baseline's left end at `at`; its width.
 pub(crate) fn draw(canvas: &mut Canvas, at: Point, text: &str, style: TextStyle, colour: Rgb) -> f32 {
     let scale = canvas.scale();
     let pixels = style.size * scale;
-    // Reject invalid sizes before allocating raster buffers.
+    // reject invalid sizes before allocating raster buffers.
     if !(pixels > 0.0 && pixels <= 1024.0 && at.x.is_finite() && at.y.is_finite()) {
         return measure(text, style);
     }

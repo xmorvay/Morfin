@@ -1,7 +1,7 @@
-//! Builds libdeflate's decompression (Eric Biggers, MIT; its COPYING beside its sources) from the source folder
+//! builds libdeflate's decompression (Eric Biggers, MIT; its COPYING beside its sources) from the source folder
 //! `MORFIN_DEFLATE_SRC` names, by default `third-party/libdeflate-1.27` of this workspace: the DEFLATE
 //! and zlib decompressors, Adler-32, its utilities and its processors' feature detection (x86 and ARM; the fast paths
-//! are chosen at run time, so one binary suits every processor). No compression, no gzip, no CRC-32.
+//! are chosen at run time, so one binary suits every processor). no compression, no gzip, no CRC-32.
 
 use std::path::PathBuf;
 

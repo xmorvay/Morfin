@@ -9,7 +9,7 @@ use object::read::pe::{
 use crate::layout::{self, dir};
 use crate::{MACHINE_AMD64, PeError};
 
-/// Everything we need to know about a PE32+ image, extracted in one pass.
+/// everything we need to know about a PE32+ image, extracted in one pass.
 #[derive(Debug, Clone)]
 pub struct ImageInfo {
     pub machine: u16,
@@ -45,7 +45,7 @@ pub struct SectionInfo {
     pub characteristics: u32,
 }
 
-/// One imported DLL and the functions taken from it.
+/// one imported DLL and the functions taken from it.
 #[derive(Debug, Clone)]
 pub struct ImportModule {
     /// DLL name exactly as written in the image (case preserved).
@@ -91,7 +91,7 @@ pub struct TlsInfo {
     pub directory_rva: u32,
     /// VA (at the preferred base) of the callback array, 0 if none.
     pub callbacks_va: u64,
-    /// Callback RVAs, in call order.
+    /// callback RVAs, in call order.
     pub callback_rvas: Vec<u32>,
 }
 
@@ -104,7 +104,7 @@ pub struct CodeViewInfo {
 }
 
 impl CodeViewInfo {
-    /// The key symbol servers use: GUID (Windows byte order) + age.
+    /// the key symbol servers use: GUID (Windows byte order) + age.
     pub fn symbol_key(&self) -> String {
         let g = &self.guid;
         let d1 = u32::from_le_bytes([g[0], g[1], g[2], g[3]]);
@@ -119,11 +119,11 @@ impl CodeViewInfo {
     }
 }
 
-/// Upper bound on TLS callbacks we are willing to walk (defends against garbage).
+/// upper bound on TLS callbacks we are willing to walk (defends against garbage).
 const MAX_TLS_CALLBACKS: usize = 1024;
 
 impl ImageInfo {
-    /// Parses a complete PE32+ x86-64 image from its file bytes.
+    /// parses a complete PE32+ x86-64 image from its file bytes.
     pub fn parse(data: &[u8]) -> Result<Self, PeError> {
         let kind = object::FileKind::parse(data)?;
         if kind != object::FileKind::Pe64 {
@@ -205,17 +205,17 @@ impl ImageInfo {
         has_flag(self.characteristics, layout::file_flags::DLL)
     }
 
-    /// Maps an RVA to an offset in the file, if it is backed by file data.
+    /// maps an RVA to an offset in the file, if it is backed by file data.
     pub fn rva_to_file_offset(&self, rva: u32) -> Option<u32> {
         self.sections.iter().find_map(|s| {
             let delta = rva.checked_sub(s.rva)?;
-            // Raw data may be padded past the virtual size; that padding is
+            // raw data may be padded past the virtual size; that padding is
             // not part of the section in memory.
             let backed = match s.virtual_size {
                 0 => s.file_size,
                 vs => vs.min(s.file_size),
             };
-            // Header values are untrusted: an offset near 4 GiB overflows.
+            // header values are untrusted: an offset near 4 GiB overflows.
             (delta < backed).then(|| s.file_offset.checked_add(delta))?
         })
     }
@@ -262,7 +262,7 @@ fn parse_imports(
     let mut descriptors = table.descriptors()?;
     while let Some(desc) = descriptors.next()? {
         let iat_rva = desc.first_thunk.get(LE);
-        // Prefer the unbound name table; fall back to the IAT for old linkers.
+        // prefer the unbound name table; fall back to the IAT for old linkers.
         let int_rva = match desc.original_first_thunk.get(LE) {
             0 => iat_rva,
             rva => rva,
@@ -300,7 +300,7 @@ fn parse_delay_imports(
     Ok(modules)
 }
 
-/// Pairs each name-table entry with its IAT slot. The IAT RVA is not checked
+/// pairs each name-table entry with its IAT slot. the IAT RVA is not checked
 /// by `object`, so every slot is checked to lie inside the image here.
 fn entries<'data>(
     mut thunks: ImportThunkList<'data>,
@@ -332,7 +332,7 @@ fn parse_exports(file: &PeFile64<'_>) -> Result<Vec<ExportInfo>, PeError> {
     Ok(table
         .exports()?
         .into_iter()
-        // An address of 0 marks an unused slot in the address table (a gap
+        // an address of 0 marks an unused slot in the address table (a gap
         // in the ordinals), not an export at the image base.
         .filter(|e| !matches!(e.target, ExportTarget::Address(0)))
         .map(|e| {

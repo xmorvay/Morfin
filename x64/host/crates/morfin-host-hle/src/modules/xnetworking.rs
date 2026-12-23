@@ -18,7 +18,7 @@ pub const PROVIDER: Guid = Guid::new(
     [0xb7, 0x2f, 0x36, 0xed, 0xb1, 0x85, 0x33, 0x1a],
 );
 
-/// As the title (2026) asks for it; the slots it calls (0x18-0x88)
+/// as the title (2026) asks for it; the slots it calls (0x18-0x88)
 /// take the same arguments as under the provider's own id (older titles).
 pub const IID_2026: Guid = Guid::new(
     0xbf23_46b2,
@@ -34,10 +34,10 @@ pub const INTERFACES: &[Interface] =
 /// `HRESULT_FROM_WIN32(ERROR_NETWORK_UNREACHABLE)`: what needs the service.
 pub const UNREACHABLE: HRESULT = 0x8007_04CF_u32 as i32;
 
-/// The documented default for the preferred local UDP multiplayer port.
+/// the documented default for the preferred local UDP multiplayer port.
 const UDP_PORT: u16 = 3074;
 
-/// The connectivity hint: level, cost, interface type, then four flags.
+/// the connectivity hint: level, cost, interface type, then four flags.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConnectivityHint {
@@ -50,7 +50,7 @@ pub struct ConnectivityHint {
     pub roaming: bool,
 }
 
-/// Initialized, no connectivity (level 1), cost unknown (0).
+/// initialized, no connectivity (level 1), cost unknown (0).
 const OFFLINE: ConnectivityHint = ConnectivityHint {
     level: 1,
     cost: 0,
@@ -67,7 +67,7 @@ extern "system" fn udp_port(_: This, out: *mut u16) -> HRESULT {
     put(out, UDP_PORT)
 }
 
-/// Tells our port queries apart from other calls on the same block.
+/// tells our port queries apart from other calls on the same block.
 static PORT: u8 = 0;
 
 extern "system" fn udp_port_async(_: This, block: *mut AsyncBlock) -> HRESULT {
@@ -79,7 +79,7 @@ extern "system" fn udp_port_result(_: This, block: *mut AsyncBlock, out: *mut u1
 
 static SECURITY: u8 = 0;
 
-/// The allow list comes from the service: unreachable offline.
+/// the allow list comes from the service: unreachable offline.
 extern "system" fn security_info_async(
     _: This,
     url: *const c_char,
@@ -111,7 +111,7 @@ extern "system" fn security_info_result(
     )
 }
 
-/// No security information can exist offline, so no certificate passes.
+/// no security information can exist offline, so no certificate passes.
 extern "system" fn verify_certificate(
     _: This,
     _request: *mut c_void,
@@ -124,7 +124,7 @@ extern "system" fn connectivity_hint(_: This, out: *mut ConnectivityHint) -> HRE
     put(out, OFFLINE)
 }
 
-/// The hint never changes offline, so the callback never runs.
+/// the hint never changes offline, so the callback never runs.
 extern "system" fn register(
     _: This,
     _queue: *const c_void,

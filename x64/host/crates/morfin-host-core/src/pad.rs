@@ -1,38 +1,38 @@
-//! The keyboard's stand-in gamepad: which key drives each gamepad control.
+//! the keyboard's stand-in gamepad: which key drives each gamepad control.
 //!
-//! Input reads the keys through it, and anything that shows a control to
-//! the player names the key from it, so both agree. It knows nothing of
+//! input reads the keys through it, and anything that shows a control to
+//! the player names the key from it, so both agree. it knows nothing of
 //! readings or devices.
 
-/// The Windows virtual key of Backspace.
+/// the Windows virtual key of Backspace.
 pub const VK_BACK: u8 = 0x08;
-/// The Windows virtual key of Tab.
+/// the Windows virtual key of Tab.
 pub const VK_TAB: u8 = 0x09;
-/// The Windows virtual key of Enter.
+/// the Windows virtual key of Enter.
 pub const VK_RETURN: u8 = 0x0D;
-/// The Windows virtual key of Esc.
+/// the Windows virtual key of Esc.
 pub const VK_ESCAPE: u8 = 0x1B;
-/// The Windows virtual key of the left arrow.
+/// the Windows virtual key of the left arrow.
 pub const VK_LEFT: u8 = 0x25;
-/// The Windows virtual key of the up arrow.
+/// the Windows virtual key of the up arrow.
 pub const VK_UP: u8 = 0x26;
-/// The Windows virtual key of the right arrow.
+/// the Windows virtual key of the right arrow.
 pub const VK_RIGHT: u8 = 0x27;
-/// The Windows virtual key of the down arrow.
+/// the Windows virtual key of the down arrow.
 pub const VK_DOWN: u8 = 0x28;
 
-/// Declares the gamepad's controls and the list of all of them from one
+/// declares the gamepad's controls and the list of all of them from one
 /// list, so that the list cannot miss a control.
 macro_rules! pad_controls {
     ($($control:ident),* $(,)?) => {
-        /// A control of a gamepad.
+        /// a control of a gamepad.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub enum PadControl {
             $($control),*
         }
 
         impl PadControl {
-            /// Every control, in the order declared.
+            /// every control, in the order declared.
             pub const ALL: &[Self] = &[$(Self::$control),*];
         }
     };
@@ -65,7 +65,7 @@ pad_controls!(
     RightStickRight,
 );
 
-/// The virtual key that drives `control` on the keyboard's stand-in gamepad;
+/// the virtual key that drives `control` on the keyboard's stand-in gamepad;
 /// README lists them.
 #[must_use]
 pub const fn fallback_key(control: PadControl) -> u8 {
@@ -97,8 +97,8 @@ pub const fn fallback_key(control: PadControl) -> u8 {
     }
 }
 
-/// Where the stand-in pad's letters are on the keyboard: scan code (set 1) and the letter a
-/// US layout prints there. These letters are read by their place, not by what a layout
+/// where the stand-in pad's letters are on the keyboard: scan code (set 1) and the letter a
+/// US layout prints there. these letters are read by their place, not by what a layout
 /// prints on them, so the same keys are under the fingers on every layout (Z/Q/S/D on
 /// AZERTY); other letters are read as the layout prints them.
 pub const LETTER_POSITIONS: [(u32, u8); 17] = [
@@ -121,15 +121,15 @@ pub const LETTER_POSITIONS: [(u32, u8); 17] = [
     (0x2E, b'C'),
 ];
 
-/// The scan code of the stand-in pad's letter `vk` on a US layout.
+/// the scan code of the stand-in pad's letter `vk` on a US layout.
 #[must_use]
 pub fn letter_position(vk: u8) -> Option<u32> {
     LETTER_POSITIONS.iter().find(|(_, letter)| *letter == vk).map(|&(scan, _)| scan)
 }
 
-/// The key a layout has where the US layout has `letter`, for the letters read by their
+/// the key a layout has where the US layout has `letter`, for the letters read by their
 /// place ([`LETTER_POSITIONS`]); `scan_to_vk` is the layout's scan code to virtual key
-/// (`MapVirtualKeyExW`). Any other key, or a place where the layout has no letter: `letter`.
+/// (`MapVirtualKeyExW`). any other key, or a place where the layout has no letter: `letter`.
 #[must_use]
 pub fn letter_in_layout(letter: u8, scan_to_vk: impl Fn(u32) -> u32) -> u8 {
     match letter_position(letter).map(scan_to_vk) {
@@ -142,7 +142,7 @@ pub fn letter_in_layout(letter: u8, scan_to_vk: impl Fn(u32) -> u32) -> u8 {
 mod tests {
     use super::{PadControl, fallback_key, letter_in_layout};
 
-    /// An AZERTY layout's letters at the US letters' places (A and Q, W and Z swapped;
+    /// an AZERTY layout's letters at the US letters' places (A and Q, W and Z swapped;
     /// the US M place holds a comma).
     fn azerty(scan: u32) -> u32 {
         match scan {
@@ -161,12 +161,12 @@ mod tests {
     #[test]
     fn the_letters_read_by_place_are_named_as_the_layout_prints_them() {
         let shown = |letter| letter_in_layout(letter, azerty);
-        // W/A/S/D are Z/Q/S/D on AZERTY; Q (left shoulder) is A there, Z (left trigger) W.
+        // w/A/S/D are Z/Q/S/D on AZERTY; Q (left shoulder) is A there, Z (left trigger) W.
         assert_eq!(b"WASDQZ".map(shown), *b"ZQSDAW");
-        // M is read as the layout prints it, so it keeps its name; so does a place with no letter.
+        // m is read as the layout prints it, so it keeps its name; so does a place with no letter.
         assert_eq!(shown(b'M'), b'M');
         assert_eq!(letter_in_layout(b'E', |_| 0), b'E');
-        // A US layout changes nothing.
+        // a US layout changes nothing.
         let us = |scan| super::LETTER_POSITIONS.iter().find(|(s, _)| *s == scan).map_or(0, |&(_, l)| u32::from(l));
         assert!(super::LETTER_POSITIONS.iter().all(|&(_, l)| letter_in_layout(l, us) == l));
     }

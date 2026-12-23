@@ -1,6 +1,6 @@
-//! Our implementation of the Xbox system API surface.
+//! our implementation of the Xbox system API surface.
 //!
-//! A title imports from three kinds of DLLs, and each gets its own policy:
+//! a title imports from three kinds of DLLs, and each gets its own policy:
 //!
 //! | kind | examples | handled by |
 //! |------|----------|------------|
@@ -8,7 +8,7 @@
 //! | console-only system APIs | `xgameruntime.dll`, `xmem.dll`, `d3d12_xs.dll` | implemented here, in [`modules`] |
 //! | anything else | | an unimplemented-import stub from the loader |
 //!
-//! Resolution order for every import: an implementation in [`modules`],
+//! resolution order for every import: an implementation in [`modules`],
 //! then the host if [`HostPolicy`] allows that DLL, then `Missing`.
 
 pub mod firstperson;
@@ -21,7 +21,7 @@ mod registry;
 pub mod rainrange;
 pub mod runtime;
 pub mod settings;
-// Ported from larpcity/larp v1.3.0 (#3179): rescues the title's spatial audio setup when the
+// ported from larpcity/larp v1.3.0 (#3179): rescues the title's spatial audio setup when the
 // default endpoint refuses it, which otherwise leaves the game silent.
 pub mod spatial_fallback;
 pub mod vehicle;
@@ -67,8 +67,8 @@ pub use morfin_host_gpu::wcheap;
 use morfin_host_loader::{ImportResolver, Provenance, Resolution};
 use morfin_host_pe::ImportSymbol;
 
-// Adapted from readmet3xt-lab/Beer-by-Foxhound 9b40356 (GPL-3.0-or-later).
-// A return hook without a saved address cannot safely resume the caller.
+// adapted from readmet3xt-lab/Beer-by-Foxhound 9b40356 (GPL-3.0-or-later).
+// a return hook without a saved address cannot safely resume the caller.
 #[cold]
 pub(crate) fn abort_lost_return(site: &str) -> ! {
     use std::io::Write;
@@ -81,7 +81,7 @@ pub(crate) fn abort_lost_return(site: &str) -> ! {
     std::process::abort()
 }
 
-/// Resolves a title's imports against our runtime and the host.
+/// resolves a title's imports against our runtime and the host.
 #[derive(Debug, Default)]
 pub struct HleResolver {
     pub host: HostPolicy,
@@ -92,7 +92,7 @@ impl HleResolver {
         HleResolver { host }
     }
 
-    /// Where an import would come from, without binding anything.
+    /// where an import would come from, without binding anything.
     pub fn classify(&self, dll: &str, symbol: &ImportSymbol) -> Option<Provenance> {
         match self.resolve(dll, symbol) {
             Resolution::Found { provenance, .. } => Some(provenance),
@@ -103,7 +103,7 @@ impl HleResolver {
 
 impl ImportResolver for HleResolver {
     fn resolve(&self, dll: &str, symbol: &ImportSymbol) -> Resolution {
-        // Ordinal imports look up `#n`.
+        // ordinal imports look up `#n`.
         if let Some(address) = registry::lookup(dll, &symbol.to_string()) {
             return Resolution::Found {
                 address,

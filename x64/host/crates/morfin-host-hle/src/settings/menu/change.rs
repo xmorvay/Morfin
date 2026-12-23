@@ -1,4 +1,4 @@
-//! Choice order, preview and commit. A pending choice uses the same indices
+//! choice order, preview and commit. a pending choice uses the same indices
 //! as the file, independent of the display order and the currently visible rows.
 
 use super::*;
@@ -38,7 +38,7 @@ pub(super) fn effective(s: &State, opt: &Opt) -> Option<f64> {
     let def = opt.def;
     let pick = s.menu.shown_index(Item::Option(def.key)).or(opt.wanted);
     match pick {
-        // A saved Native may have come from a different profile.
+        // a saved Native may have come from a different profile.
         Some(i) if hidden(def, i) => Some(2.0 / 3.0),
         Some(i) => Some(def.choices[i].value),
         None => default_value(s, opt),
@@ -135,7 +135,7 @@ pub(super) fn edit(s: &mut State, item: Item, action: Action, now: Instant) -> b
     true
 }
 
-/// Saves the step still waiting, if any. False if that failed.
+/// saves the step still waiting, if any. false if that failed.
 pub(super) fn flush(s: &mut State) -> bool {
     let Some(p) = s.menu.pending.take() else { return true };
     commit(s, p.item, Some(p.index));
@@ -161,7 +161,7 @@ pub(super) fn first_person(s: &mut State) {
     }
 }
 
-/// The file's value of option `o` becomes `to`: written to the file at
+/// the file's value of option `o` becomes `to`: written to the file at
 /// once, and given to the title at once or at the next start.
 pub(super) fn change(s: &mut State, o: usize, to: Pick) {
     let opt = &mut s.opts[o];
@@ -178,7 +178,7 @@ pub(super) fn change(s: &mut State, o: usize, to: Pick) {
     let (was, def) = (opt.text(opt.wanted), opt.def);
     let text = to.map_or("default", |i| def.choices[i].text);
     if let Err(e) = save_choice(&s.path, &mut s.file, def, text) {
-        // Roll back any live preview to the last saved choice.
+        // roll back any live preview to the last saved choice.
         if previews(def) {
             ours(def, opt.written());
         }

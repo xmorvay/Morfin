@@ -1,13 +1,13 @@
-//! Something of ours done right after one call in the title's code returns,
+//! something of ours done right after one call in the title's code returns,
 //! whatever the function called takes and returns.
 //!
-//! The call (`E8 rel32`) is aimed at a stub that names the site and jumps
-//! to a thunk. The thunk keeps the return address aside, puts its own
+//! the call (`E8 rel32`) is aimed at a stub that names the site and jumps
+//! to a thunk. the thunk keeps the return address aside, puts its own
 //! second half in its place and jumps to the function the title called,
 //! which so runs with the argument registers (rcx, rdx, r8, r9, r10, xmm0
-//! to xmm3) and the stack exactly as the title set them. When it returns, the thunk calls what was asked for, with the
+//! to xmm3) and the stack exactly as the title set them. when it returns, the thunk calls what was asked for, with the
 //! first argument (rcx) the function was called with, and returns to the
-//! title with the function's rax and xmm0. While the function runs, a walk
+//! title with the function's rax and xmm0. while the function runs, a walk
 //! of the thread's stack is wrong above it: the address it returns to is
 //! no function's.
 
@@ -18,7 +18,7 @@ use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RESERVE, PAGE_EXECUTE_R
 
 use crate::detour::{DetourError, call_site};
 
-/// A site: the function its call named, and what runs after it (with the
+/// a site: the function its call named, and what runs after it (with the
 /// call's rcx and the site's cookie).
 #[derive(Clone, Copy)]
 struct Site {
@@ -30,7 +30,7 @@ struct Site {
 static SITES: Mutex<Vec<Site>> = Mutex::new(Vec::new());
 
 thread_local! {
-    /// The calls under way on this thread: site, return address, rcx.
+    /// the calls under way on this thread: site, return address, rcx.
     static UNDER_WAY: RefCell<Vec<(usize, usize, usize)>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -97,7 +97,7 @@ morfin_after_thunk:
     leave = sym leave,
 );
 
-/// Makes the call at `target` (the bytes `old`, `E8 rel32`) run `after`
+/// makes the call at `target` (the bytes `old`, `E8 rel32`) run `after`
 /// when the function it names has returned, with the rcx that function
 /// was called with and `cookie`.
 ///

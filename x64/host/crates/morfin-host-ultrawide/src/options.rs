@@ -1,4 +1,4 @@
-//! uw-options.ini: created once next to the dll, never overwritten. Empty or missing entries mean "off".
+//! uw-options.ini: created once next to the dll, never overwritten. empty or missing entries mean "off".
 use crate::sys::dll_dir;
 
 const INI_NAME: &str = "uw-options.ini";
@@ -65,7 +65,7 @@ fn has_key(text: &str, key: &str) -> bool {
     text.lines().any(|l| l.split(['/', ';', '#']).next().and_then(|l| l.split_once('=')).is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case(key)))
 }
 
-/// The blocks of `BLOCKS` that `existing` has no line for (all of them, with the header, for a new file).
+/// the blocks of `BLOCKS` that `existing` has no line for (all of them, with the header, for a new file).
 fn missing(existing: Option<&str>) -> String {
     match existing {
         None => HEADER.to_string() + &BLOCKS.iter().map(|b| b.1).collect::<String>(),
@@ -94,7 +94,7 @@ fn top_up(existing: &str) -> String {
     lines.join("\n") + "\n"
 }
 
-/// Replace `disable_fsr` (and its preceding `//` description) with `disable_upscaling` and its description, keeping
+/// replace `disable_fsr` (and its preceding `//` description) with `disable_upscaling` and its description, keeping
 /// whatever value/comment the user had after `=`.
 fn migrate_disable_fsr(existing: &str) -> Option<String> {
     if !has_key(existing, "disable_fsr") || has_key(existing, "disable_upscaling") {
@@ -152,14 +152,14 @@ pub struct Options {
     pub disable_upscaling: DisableUpscaling,
     pub ignore_gamever: bool,
     pub borderless: Borderless,
-    /// Loading screen art zoomed to fill the screen (the game's own way) instead of fitted with bars.
+    /// loading screen art zoomed to fill the screen (the game's own way) instead of fitted with bars.
     pub loading_fill: bool,
     /// VODKA sizes the back-buffer block, render-target heaps and page pool at stock-byte-checked sites.
-    /// Leave those sites alone for its Resolution option and for ini settings its pools cover.
+    /// leave those sites alone for its Resolution option and for ini settings its pools cover.
     pub hosted: bool,
 }
 
-/// `key = value` lines; `//`, `;` and `#` start a comment. Unknown keys are ignored.
+/// `key = value` lines; `//`, `;` and `#` start a comment. unknown keys are ignored.
 fn value(text: &str, key: &str) -> Option<String> {
     text.lines().find_map(|l| {
         let l = l.split("//").next()?.split([';', '#']).next()?;
@@ -209,7 +209,7 @@ pub fn options() -> Options {
     o
 }
 
-/// The primary monitor's size in pixels, if it is inside the range res_x/res_y accept.
+/// the primary monitor's size in pixels, if it is inside the range res_x/res_y accept.
 ///
 /// VODKA: asked per-monitor DPI aware. vodka.exe is not DPI aware at startup, so Windows answered with the size
 /// divided by the display scale (5120x2160 at 150% came back as 3413x1440) and the game was patched to that, then

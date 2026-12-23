@@ -1,4 +1,4 @@
-//! Edges, repeat and capture for a single GameInput poll.
+//! edges, repeat and capture for a single GameInput poll.
 
 use super::*;
 use crate::modules::gameinput::{is_alt, mnk};
@@ -8,7 +8,7 @@ impl Rebind {
     pub(super) fn next_key(&mut self, raw_vks: &[u8]) -> Option<u8> {
         self.ignored.retain(|key| raw_vks.contains(key));
         if raw_vks.contains(&0x0D) && raw_vks.iter().copied().any(is_alt) {
-            // Ignore both halves of the fullscreen shortcut until each lifts.
+            // ignore both halves of the fullscreen shortcut until each lifts.
             self.pending_alt = None;
             for &vk in raw_vks {
                 if (vk == 0x0D || is_alt(vk)) && !self.ignored.contains(&vk) {
@@ -26,19 +26,19 @@ impl Rebind {
     }
 }
 
-/// The menu's share of a poll of the input (without raw keyboard keys).
+/// the menu's share of a poll of the input (without raw keyboard keys).
 pub fn input(held: u32, anything: bool) -> bool {
     input_with_keys(held, anything, &[])
 }
 
-/// The menu's share of a poll of the input: `held` actions, `anything` pressed,
+/// the menu's share of a poll of the input: `held` actions, `anything` pressed,
 /// and `raw_vks` (currently held keyboard virtual keys for live key rebinding).
-/// Returns true if the title is to get no input from this poll.
+/// returns true if the title is to get no input from this poll.
 pub fn input_with_keys(held: u32, anything: bool, raw_vks: &[u8]) -> bool {
     input_with_pad_ids(held, anything, raw_vks, [0; BACK_PADS]).0
 }
 
-/// Return full capture and the individual closing presses still hidden
+/// return full capture and the individual closing presses still hidden
 /// from gameplay together, using the same poll and connection identities.
 pub(crate) fn input_with_pad_ids(held: u32, anything: bool, raw_vks: &[u8], ids: [u64; BACK_PADS]) -> (bool, u32) {
     let mut guard = state();
@@ -49,8 +49,8 @@ pub(crate) fn input_with_pad_ids(held: u32, anything: bool, raw_vks: &[u8], ids:
     (taken, s.menu.swallow.as_ref().map_or(0, |hold| hold.sources))
 }
 
-/// Another window is in front, though pads still report. F10 stays up but
-/// takes no input. False if it is closed.
+/// another window is in front, though pads still report. F10 stays up but
+/// takes no input. false if it is closed.
 pub(crate) fn suspend() -> bool {
     let mut guard = state();
     let Some(s) = guard.as_mut().filter(|s| s.menu.open) else { return false };
@@ -59,7 +59,7 @@ pub(crate) fn suspend() -> bool {
 }
 
 pub(super) fn suspend_at(s: &mut State, now: Instant) {
-    // What is still down on return is not a new press.
+    // what is still down on return is not a new press.
     s.menu.held = !0;
     s.menu.repeat = None;
     pointer::cancel();
@@ -76,8 +76,8 @@ pub(super) fn suspend_at(s: &mut State, now: Instant) {
 pub(super) fn poll_with_pad_ids(
     s: &mut State, held: u32, anything: bool, raw_vks: &[u8], ids: [u64; BACK_PADS],
 ) -> bool {
-    // Retire a replaced connection permanently, even if it returns during grace.
-    // Leave the navigation mask alone so uninterrupted B is still one Back edge.
+    // retire a replaced connection permanently, even if it returns during grace.
+    // leave the navigation mask alone so uninterrupted B is still one Back edge.
     if let Some(hold) = &mut s.menu.swallow {
         for (slot, (&old, &new)) in s.menu.back_ids.iter().zip(&ids).enumerate() {
             if old != new {
@@ -94,8 +94,8 @@ pub(super) fn poll(s: &mut State, held: u32, anything: bool, raw_vks: &[u8]) -> 
 }
 
 pub(super) fn poll_at(s: &mut State, held: u32, anything: bool, raw_vks: &[u8], now: Instant) -> bool {
-    // Switching between Escape and B without releasing both is still one
-    // Back action, but a different button must not prolong the closing press.
+    // switching between Escape and B without releasing both is still one
+    // back action, but a different button must not prolong the closing press.
     let escape_pressed = held & BACK != 0 && s.menu.held & BACK == 0;
     let mut pressed = held & !s.menu.held & !BACK_SOURCES;
     if held & BACK_SOURCES != 0 && s.menu.held & BACK_SOURCES == 0 {
@@ -134,7 +134,7 @@ pub(super) fn poll_at(s: &mut State, held: u32, anything: bool, raw_vks: &[u8], 
             if anything && now < hold.deadline {
                 return true;
             }
-            // The grace period is bounded even if Escape, F10 or a single
+            // the grace period is bounded even if Escape, F10 or a single
             // pad's B never comes up. GameInput filters just those sources.
             if hold.sources == 0 {
                 s.menu.swallow = None;
@@ -212,7 +212,7 @@ fn navigation(menu: &Menu, keys: u32) -> Option<Action> {
 fn capture(s: &mut State, escape: bool, confirming: bool, raw_vks: &[u8]) -> bool {
     let rb = s.menu.rebind.as_mut().unwrap();
     let mouse = mnk::take_rebind_mouse_vk();
-    // A fresh Escape cancels even on the poll that releases Enter/A. Never
+    // a fresh Escape cancels even on the poll that releases Enter/A. never
     // let the click that started a rebind become the binding itself.
     if rb.wait_release && !escape {
         mnk::set_capturing_rebind(false);
@@ -251,7 +251,7 @@ pub(super) fn close(s: &mut State, sources: u32, now: Instant) {
     menu.sampled = None;
     menu.rebind = None;
     menu.repeat = None;
-    // Keep a failed save visible on reopening, including a flush on F10.
+    // keep a failed save visible on reopening, including a flush on F10.
     menu.status = menu.status.take().filter(|s| s.problem);
     menu.swallow = Some(CloseHold {
         sources: menu.held & sources,

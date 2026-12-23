@@ -1,6 +1,6 @@
-//! Radial response for each physical stick during gameplay. Scaling the
+//! radial response for each physical stick during gameplay. scaling the
 //! magnitude preserves direction, including diagonals beyond the unit circle.
-//! Menus and wheels need full travel for selection. Keyboard and mouse
+//! menus and wheels need full travel for selection. keyboard and mouse
 //! emulation is merged after shaping.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
@@ -16,10 +16,10 @@ struct Response {
 }
 
 impl Response {
-    /// The stick as it comes.
+    /// the stick as it comes.
     const PLAIN: Self = Self { sensitivity: 1.0, quadratic: false };
 
-    /// A stick at (`x`, `y`) through this response. Most pads reach past a
+    /// a stick at (`x`, `y`) through this response. most pads reach past a
     /// distance of 1 on the diagonals: that distance is then the full push, so
     /// the plain curve and the quadratic one agree there too.
     fn shape(self, x: f32, y: f32) -> (f32, f32) {
@@ -37,7 +37,7 @@ impl Response {
     }
 }
 
-/// One stick's settings as the menu leaves them.
+/// one stick's settings as the menu leaves them.
 struct Setting {
     percent: AtomicU32,
     quadratic: AtomicBool,
@@ -67,17 +67,17 @@ fn setting(stick: Stick) -> &'static Setting {
     }
 }
 
-/// How strong `stick` is; 1 leaves it as it comes.
+/// how strong `stick` is; 1 leaves it as it comes.
 pub(crate) fn set_sensitivity(stick: Stick, factor: f64) {
     setting(stick).set_sensitivity(factor);
 }
 
-/// Whether `stick` moves less near its rest.
+/// whether `stick` moves less near its rest.
 pub(crate) fn set_quadratic(stick: Stick, on: bool) {
     setting(stick).quadratic.store(on, Relaxed);
 }
 
-/// Shape the selected physical sticks. A script can override either stick
+/// shape the selected physical sticks. a script can override either stick
 /// on slot zero independently, leaving the other one under player control.
 pub(super) fn shaped(
     pad: PadState,
@@ -142,7 +142,7 @@ mod tests {
         near(QUADRATIC.shape(0.5, 0.0), (0.25, 0.0));
         near(QUADRATIC.shape(0.0, -0.1), (0.0, -0.01));
         near(QUADRATIC.shape(-1.0, 0.0), (-1.0, 0.0));
-        // A pad whose diagonals reach past 1 still gets there.
+        // a pad whose diagonals reach past 1 still gets there.
         near(QUADRATIC.shape(0.9, 0.9), (0.9, 0.9));
         assert_eq!(QUADRATIC.shape(0.0, 0.0), (0.0, 0.0));
     }
@@ -164,7 +164,7 @@ mod tests {
                 let r = Response { sensitivity, quadratic };
                 for degrees in (0..360).step_by(15) {
                     let (sin, cos) = (degrees as f32).to_radians().sin_cos();
-                    // As far as the square gate lets the stick go.
+                    // as far as the square gate lets the stick go.
                     let most = 1.0 / sin.abs().max(cos.abs());
                     let mut last = 0.0;
                     for step in 0..=100 {
@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn every_offered_sensitivity_is_kept_to_the_percent() {
-        // The other tests read the live settings: this one keeps its own.
+        // the other tests read the live settings: this one keeps its own.
         let s = Setting::new();
         let offered = morfin_host_game::settings::SETTINGS.iter().find(|d| d.key == "right_stick_sensitivity").unwrap();
         for choice in offered.choices {
@@ -215,7 +215,7 @@ mod tests {
         let pad = PadState { left_y: 1.0, right_x: 0.5, ..Default::default() };
         assert_eq!(with(pad, strong(0.25), QUADRATIC, || false), pad);
         assert_eq!(with(pad, strong(0.25), QUADRATIC, || true), PadState { left_y: 0.25, right_x: 0.25, ..pad });
-        // Nothing is looked up for players who leave the defaults.
+        // nothing is looked up for players who leave the defaults.
         with(pad, Response::PLAIN, Response::PLAIN, || unreachable!());
     }
 
@@ -245,7 +245,7 @@ mod tests {
             }
         }
 
-        // A poll reads live settings and the host's devices: give it a process of
+        // a poll reads live settings and the host's devices: give it a process of
         // its own, with no PlayStation HID reads and no bindings file.
         const CHILD: &str = "MORFIN_TEST_STICK_RESPONSE";
         if std::env::var_os(CHILD).is_none() {
@@ -279,8 +279,8 @@ mod tests {
         std::fs::write(&path, "[picture]\nleft_stick_sensitivity = 25%\nright_stick_curve = quadratic\n").unwrap();
         crate::settings::load(path.clone());
         std::fs::remove_file(path).unwrap();
-        // With MNK disabled the known image publishes screen support only.
-        // Replace it before any lookup, without installing a mouse hook.
+        // with MNK disabled the known image publishes screen support only.
+        // replace it before any lookup, without installing a mouse hook.
         crate::mouselook::install_for(crate::mouselook::BUILD, 0x1_4000_0000);
         assert!(crate::mouselook::pad_screens_supported());
         assert!(!crate::mouselook::installed());

@@ -6,13 +6,13 @@ use crate::{Canvas, Point, Rect, Rgb, Theme};
 
 const STYLE: TextStyle = TextStyle::new(Face::SemiBold, 12.0);
 const AXIS: f32 = 40.0;
-/// Target spacing between pooled graph samples (in virtual pixels).
-/// Averaging ~200 ms of frames per bucket keeps steady gameplay smooth and flat
+/// target spacing between pooled graph samples (in virtual pixels).
+/// averaging ~200 ms of frames per bucket keeps steady gameplay smooth and flat
 /// while genuine spikes still surface above the threshold.
 const BUCKET_PX: f32 = 4.5;
 
 fn spike_color(t: &Theme) -> Rgb {
-    // Similar brightness can still mean distinct hues. Compare RGB distance
+    // similar brightness can still mean distinct hues. compare RGB distance
     // so Vice's pink and red give way to amber, even with palette overrides.
     let distinct = |a: Rgb, b: Rgb| {
         a.0.into_iter().zip(b.0)
@@ -27,7 +27,7 @@ fn trace(frames: &[f32], width: f32) -> (Vec<f32>, f32) {
     if n == 0 {
         return (samples, 30.0);
     }
-    // Pooling maxima biases the median upwards, so use the raw frames first.
+    // pooling maxima biases the median upwards, so use the raw frames first.
     let mut sorted = samples.clone();
     sorted.sort_unstable_by(f32::total_cmp);
     let median = sorted[n / 2] / 2.0 + sorted[(n - 1) / 2] / 2.0;
@@ -71,7 +71,7 @@ fn peaks(samples: &[f32], threshold: f32) -> Vec<Spike> {
 
 fn cap(points: &[Point], spike: &Spike, base: f32) -> Vec<Point> {
     let crossing = |a: Point, b: Point| {
-        // Subpixel differences can round to the same screen coordinate.
+        // subpixel differences can round to the same screen coordinate.
         let fraction = if a.y == b.y { 0.5 } else { (base - a.y) / (b.y - a.y) };
         Point::new(a.x + (b.x - a.x) * fraction, base)
     };
@@ -111,7 +111,7 @@ pub(super) fn draw(c: &mut Canvas, t: &Theme, r: Rect, view: &PerfView) {
     let plot = Rect::new(r.x + axis, r.y + CAPTION, r.width - axis, r.height - CAPTION);
     let (samples, threshold) = trace(&view.frames_ms, plot.width);
     let longest = samples.iter().copied().fold(0.0, f32::max);
-    // Keep ordinary frames readable even when a loading stall hits the ceiling.
+    // keep ordinary frames readable even when a loading stall hits the ceiling.
     let top = (f64::from(longest) * 1.1).clamp(46.0, 100.0);
     let y = |v: f32| (plot.bottom() - (f64::from(v) / top) as f32 * plot.height).clamp(plot.y, plot.bottom());
     if view.full.is_some() {
@@ -134,7 +134,7 @@ pub(super) fn draw(c: &mut Canvas, t: &Theme, r: Rect, view: &PerfView) {
     if samples.len() < 2 {
         return;
     }
-    // Leave room for the panel outline and the half-width of an edge spike.
+    // leave room for the panel outline and the half-width of an edge spike.
     let inset = 2.0;
     let points: Vec<_> = samples.iter().enumerate().map(|(i, &v)| {
         let x = plot.x + inset + i as f32 / (samples.len() - 1) as f32 * (plot.width - 2.0 * inset);
@@ -152,7 +152,7 @@ pub(super) fn draw(c: &mut Canvas, t: &Theme, r: Rect, view: &PerfView) {
         for spike in peaks(&samples, threshold) {
             let mut path = cap(&points, &spike, base);
             let n = path.len();
-            // Close the fill at the threshold even for a spike at either edge.
+            // close the fill at the threshold even for a spike at either edge.
             path.push(Point::new(path[n - 1].x, base));
             path.push(Point::new(path[0].x, base));
             c.polygon(&path, t.panel.mix(color, 0.30));
@@ -213,7 +213,7 @@ mod tests {
         assert_eq!(samples[0], 41.7);
         assert_eq!(samples[expected_buckets - 1], 37.0);
         assert!(samples.contains(&31.0));
-        // Non-spike buckets average the 8/8/8/24 jitter smoothly to ~12 ms instead of 24 ms sawtooth.
+        // non-spike buckets average the 8/8/8/24 jitter smoothly to ~12 ms instead of 24 ms sawtooth.
         assert!((samples[5] - 12.0).abs() < 1.5, "got {}", samples[5]);
         assert_eq!(peaks(&samples, threshold).len(), 3);
         assert_eq!(trace(&[20.0, 30.0, 25.0, 40.0], 4.0).1, 41.25);
@@ -250,7 +250,7 @@ mod tests {
         draw(&mut canvas, theme, rect, &view);
         let picture = canvas.finish(0.0);
         let mut plot = picture.pixels.chunks_exact(281).skip(CAPTION as usize);
-        // Above the 16 ms trace only the narrow spike should disturb the panel.
+        // above the 16 ms trace only the narrow spike should disturb the panel.
         assert!(plot.next().unwrap()[132..149].contains(&theme.danger.0));
         for row in plot.take(81) {
             assert!(row[..130].iter().chain(&row[151..]).all(|&pixel| pixel == theme.panel.0));

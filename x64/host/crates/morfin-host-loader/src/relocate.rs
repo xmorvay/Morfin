@@ -1,25 +1,25 @@
-//! Static data of the title's moved out of its image, with room behind it.
+//! static data of the title's moved out of its image, with room behind it.
 //!
-//! A table the title's code indexes has the size its build gave it, and its
-//! neighbours in `.data` begin where it ends. To give it more elements it
+//! a table the title's code indexes has the size its build gave it, and its
+//! neighbours in `.data` begin where it ends. to give it more elements it
 //! is moved: a block of ours near the image takes its bytes, zeroes follow
 //! them, and every instruction that addresses the table is aimed at the
-//! block. The elements the title knows keep their places relative to each
+//! block. the elements the title knows keep their places relative to each
 //! other, so code that names one of them by its own address (an unrolled
 //! loop over all of them) is as right as it was.
 //!
-//! What addresses a table is found in the code itself, not listed by the
+//! what addresses a table is found in the code itself, not listed by the
 //! caller: x86-64 code reaches static data through a RIP-relative operand,
 //! so every 32-bit field of the code that, read as such a displacement,
 //! lands in a moved range is a candidate, and the instruction around it
 //! (decoded from the start of its function, which the image's function
-//! table gives) says whether it is one. The caller says how many
+//! table gives) says whether it is one. the caller says how many
 //! references each range has in the build it was written for; with another
-//! count nothing is moved. The same holds if anything else could reach a
+//! count nothing is moved. the same holds if anything else could reach a
 //! range: an absolute pointer the image's relocations name, or an operand
 //! that carries the range's offset from the image base as a displacement.
 //!
-//! What this cannot see is a range reached from an address outside it (a
+//! what this cannot see is a range reached from an address outside it (a
 //! member of a larger object, addressed from the object's start), and
 //! pointers the title computes at run time and keeps: the caller answers
 //! for those ([`Moved::extra`] takes the first kind, site by site).
@@ -34,22 +34,22 @@ use windows_sys::Win32::System::Memory::{PAGE_EXECUTE_READWRITE, VirtualProtect}
 #[cfg(windows)]
 use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
-/// A range of the image's data to move.
+/// a range of the image's data to move.
 #[derive(Debug, Clone, Copy)]
 pub struct Moved {
-    /// Where it is in the image, and its length there.
+    /// where it is in the image, and its length there.
     pub rva: u32,
     pub len: u32,
-    /// The bytes it gets in the block of ours, `len` or more: the rest is
+    /// the bytes it gets in the block of ours, `len` or more: the rest is
     /// zeroes behind it.
     pub room: u32,
-    /// How many instructions of the build address it.
+    /// how many instructions of the build address it.
     pub sites: u32,
-    /// Instructions that reach it from an address outside it: the offset in
-    /// the image of each one's RIP-relative operand's instruction. Each
+    /// instructions that reach it from an address outside it: the offset in
+    /// the image of each one's RIP-relative operand's instruction. each
     /// must use the address it forms for this range and nothing else.
     pub extra: &'static [u32],
-    /// Displacements that reach it from a register holding an address
+    /// displacements that reach it from a register holding an address
     /// outside it (`[object + index * n + disp]`, the object staying where
     /// it is): the offset in the image of each 32-bit field, and its value.
     pub fields: &'static [(u32, i32)],
@@ -75,13 +75,13 @@ pub enum MoveError {
     Protect(u32),
 }
 
-/// What the image's headers say that the search needs.
+/// what the image's headers say that the search needs.
 struct Layout {
-    /// Executable sections, as offsets in the image.
+    /// executable sections, as offsets in the image.
     code: Vec<Range<u32>>,
-    /// The function table: (begin, end), sorted.
+    /// the function table: (begin, end), sorted.
     functions: Vec<(u32, u32)>,
-    /// Offsets in the image of its absolute 64-bit pointers.
+    /// offsets in the image of its absolute 64-bit pointers.
     pointers: Vec<u32>,
 }
 
@@ -139,14 +139,14 @@ unsafe fn layout(base: usize) -> Option<Layout> {
     }
 }
 
-/// The range of `ranges` (sorted by offset) that holds `rva`.
+/// the range of `ranges` (sorted by offset) that holds `rva`.
 fn holder(ranges: &[(u32, u32, usize)], rva: u32) -> Option<usize> {
     let i = ranges.partition_point(|&(begin, ..)| begin <= rva);
     let (begin, len, index) = *ranges.get(i.checked_sub(1)?)?;
     (rva - begin < len).then_some(index)
 }
 
-/// A reference found in the code: the displacement field (its offset in
+/// a reference found in the code: the displacement field (its offset in
 /// the image), and the range it lands in.
 #[derive(Debug, Clone, Copy)]
 pub struct Site {
@@ -154,14 +154,14 @@ pub struct Site {
     pub range: usize,
 }
 
-/// Decodes `[begin, end)` of the image and calls `each` with every
-/// instruction. Padding between functions is skipped, and after bytes that
+/// decodes `[begin, end)` of the image and calls `each` with every
+/// instruction. padding between functions is skipped, and after bytes that
 /// are no instruction the decoding goes on one byte further (code outside
 /// the function table lies between its functions with nothing to say where
 /// it starts).
 ///
 /// # Safety
-/// The range is mapped code of the image at `base`.
+/// the range is mapped code of the image at `base`.
 unsafe fn decode(base: usize, begin: u32, end: u32, mut each: impl FnMut(&Instruction, &Decoder<'_>)) {
     // SAFETY: by contract.
     let bytes = unsafe { std::slice::from_raw_parts((base + begin as usize) as *const u8, (end - begin) as usize) };
@@ -186,7 +186,7 @@ unsafe fn decode(base: usize, begin: u32, end: u32, mut each: impl FnMut(&Instru
     }
 }
 
-/// Every reference of the image's code to the ranges of `moved`, checked
+/// every reference of the image's code to the ranges of `moved`, checked
 /// against the counts `moved` gives, with the lowest and highest offset the
 /// ranges span and the image's executable sections.
 ///
@@ -220,7 +220,7 @@ pub unsafe fn search(base: usize, moved: &[Moved]) -> Result<(Vec<Site>, u32, u3
         for (i, w) in code.windows(4).enumerate() {
             let value = u32::from_le_bytes([w[0], w[1], w[2], w[3]]);
             let next = section.start.wrapping_add(i as u32 + 4).wrapping_add(value);
-            // One compare for the common case: nowhere near.
+            // one compare for the common case: nowhere near.
             if next.wrapping_sub(lowest.wrapping_sub(4)) >= highest - lowest + 4 && value.wrapping_sub(lowest) >= highest - lowest {
                 continue;
             }
@@ -232,7 +232,7 @@ pub unsafe fn search(base: usize, moved: &[Moved]) -> Result<(Vec<Site>, u32, u3
         }
     }
 
-    // The instructions around them, function by function.
+    // the instructions around them, function by function.
     let mut sites: Vec<Site> = Vec::new();
     let mut counts = vec![0u32; moved.len()];
     let mut done_until = 0u32;
@@ -295,7 +295,7 @@ pub unsafe fn search(base: usize, moved: &[Moved]) -> Result<(Vec<Site>, u32, u3
         }
     }
 
-    // The instructions that reach a range from outside it, as the caller
+    // the instructions that reach a range from outside it, as the caller
     // names them.
     let mut outside: Vec<Site> = Vec::new();
     for (range, m) in moved.iter().enumerate() {
@@ -325,8 +325,8 @@ pub unsafe fn search(base: usize, moved: &[Moved]) -> Result<(Vec<Site>, u32, u3
     Ok((sites, lowest, highest, layout.code))
 }
 
-/// Moves each range of `moved` to memory of ours near the image and aims
-/// the code that addresses it there. Returns where each range now is. On an
+/// moves each range of `moved` to memory of ours near the image and aims
+/// the code that addresses it there. returns where each range now is. on an
 /// error nothing was changed, but for `Protect`: a code section that cannot
 /// be made writable after others were, which leaves those aimed.
 ///
@@ -342,8 +342,8 @@ pub unsafe fn move_data(base: usize, moved: &[Moved]) -> Result<Vec<usize>, Move
         return Ok(Vec::new());
     }
 
-    // The block: each range's bytes, zeroes behind them.
-    // A range keeps its address modulo 64: the code stores to some of them
+    // the block: each range's bytes, zeroes behind them.
+    // a range keeps its address modulo 64: the code stores to some of them
     // with instructions that fault on an address not aligned.
     let span = |m: &Moved| ((m.rva & 63) as usize + m.room.max(m.len) as usize).next_multiple_of(64);
     let total: usize = moved.iter().map(span).sum();
@@ -389,7 +389,7 @@ pub unsafe fn move_data(base: usize, moved: &[Moved]) -> Result<Vec<usize>, Move
     Ok(homes)
 }
 
-/// The end of each function of `starts` (offsets in the image), from the
+/// the end of each function of `starts` (offsets in the image), from the
 /// image's function table, or for a leaf function (which the table does
 /// not have) from its first `ret`; `None` where neither gives one.
 ///
@@ -403,7 +403,7 @@ pub unsafe fn function_ends(base: usize, starts: &[u32]) -> Vec<Option<u32>> {
         .map(|&start| {
             let i = layout.functions.partition_point(|&(begin, _)| begin < start);
             layout.functions.get(i).filter(|&&(begin, _)| begin == start).map(|&(_, end)| end).or_else(|| {
-                // A leaf function has no entry: it ends with its first
+                // a leaf function has no entry: it ends with its first
                 // `ret`, if no function of the table lies in between.
                 let limit = layout.functions.get(i).map_or(u32::MAX, |&(begin, _)| begin).min(start.saturating_add(256));
                 layout.functions.get(i.wrapping_sub(1)).is_none_or(|&(_, end)| end <= start).then_some(())?;

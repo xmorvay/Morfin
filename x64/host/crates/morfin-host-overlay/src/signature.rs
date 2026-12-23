@@ -1,10 +1,10 @@
-//! Cached, premultiplied top-centre credit. The 8× coverage mask contains
+//! cached, premultiplied top-centre credit. the 8× coverage mask contains
 //! only “Morfin” typeset in Anthropic Serif Display Regular at 160 px.
 use crate::Picture;
 use image::{GrayImage, ImageFormat, imageops};
 use std::sync::LazyLock;
 
-/// The credit needs no installed fonts or external requests. Rasterize only on resize.
+/// the credit needs no installed fonts or external requests. rasterize only on resize.
 pub fn draw((width, height): (u32, u32)) -> Option<(u32, u32, Picture)> {
     static LETTERS: LazyLock<GrayImage> = LazyLock::new(|| {
         image::load_from_memory_with_format(
@@ -29,7 +29,7 @@ pub fn draw((width, height): (u32, u32)) -> Option<(u32, u32, Picture)> {
     for (x, y, c) in ink.enumerate_pixels() {
         mask[((y + pad) * w + x + pad) as usize] = c[0] as f32 / 255.0;
     }
-    // Slightly offset soft edge for bright skies. No plate behind the text.
+    // slightly offset soft edge for bright skies. no plate behind the text.
     let mut shadow = vec![0.0_f32; mask.len()];
     for (i, &coverage) in mask.iter().enumerate().filter(|(_, c)| **c > 0.0) {
         for dy in -radius..=radius {
@@ -41,8 +41,8 @@ pub fn draw((width, height): (u32, u32)) -> Option<(u32, u32, Picture)> {
             }
         }
     }
-    // Bake the original resting opacity into the cached pixels, including
-    // the shadow. Every panel now uses the same time-independent shader.
+    // bake the original resting opacity into the cached pixels, including
+    // the shadow. every panel now uses the same time-independent shader.
     const OPACITY: f32 = 0.56;
     let (pixels, alpha) = mask
         .iter()
@@ -82,7 +82,7 @@ mod tests {
             assert_eq!(image.alpha.len(), (image.width * image.height) as usize);
             assert!(image.width < h / 10);
             assert!(image.alpha.contains(&0) && image.alpha.iter().all(|&a| a <= 143));
-            // At full coverage the visible ink is 68% × 56%, in map pink.
+            // at full coverage the visible ink is 68% × 56%, in map pink.
             assert!(image.pixels.contains(&[97, 65, 73]));
             for &[r, g, b] in &image.pixels {
                 assert!(r >= b && b >= g && r <= 97);

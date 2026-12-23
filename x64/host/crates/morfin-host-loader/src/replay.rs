@@ -1,34 +1,34 @@
-//! A title function run again for threads the title was not built for.
+//! a title function run again for threads the title was not built for.
 //!
-//! The title keeps a copy of its render state per recording thread ("slot")
+//! the title keeps a copy of its render state per recording thread ("slot")
 //! and its state setters have two ways through them: on a recording thread
 //! (a flag byte in the thread's TLS block is 1) a setter changes that
 //! thread's slot, found by an index byte beside the flag; on any other
 //! thread it changes every slot, with code written out for the slots the
-//! build has. Slots added behind the title's back are reached by the first
+//! build has. slots added behind the title's back are reached by the first
 //! way and not by the second.
 //!
-//! So each such function is detoured to a thunk. On a recording thread the
-//! thunk is a jump to the function. Elsewhere it first calls the function
+//! so each such function is detoured to a thunk. on a recording thread the
+//! thunk is a jump to the function. elsewhere it first calls the function
 //! once for every added slot with the thread's TLS bytes saying "recording
 //! thread, that slot", so the function does for the added slot what it is
 //! about to do for the title's own, by its own code; then, with the bytes
 //! as they were, it calls it as the title did, last, so that what the
 //! function leaves in the calling thread's own state is what the title
-//! leaves there. Functions the function calls meanwhile see the same bytes
-//! and follow. A detoured function entered while another one's call is
+//! leaves there. functions the function calls meanwhile see the same bytes
+//! and follow. a detoured function entered while another one's call is
 //! under way on the thread (flag 0) is not run again by itself: the outer
 //! one's added runs went through it, once per slot.
 //!
-//! Some setters store to the calling thread's slot only and mark every
-//! slot dirty. Those are not run again: the thunk sets their dirty bits in
+//! some setters store to the calling thread's slot only and mark every
+//! slot dirty. those are not run again: the thunk sets their dirty bits in
 //! the added slots' words after the call.
 //!
-//! What must hold of a function for this to be the same as a longer loop in
+//! what must hold of a function for this to be the same as a longer loop in
 //! it is the caller's to know: that it does nothing else that a repeat with
 //! the same arguments would change.
 //!
-//! The thunk passes on rcx, rdx, r8, r9, r10, xmm0 to xmm3 and eight
+//! the thunk passes on rcx, rdx, r8, r9, r10, xmm0 to xmm3 and eight
 //! stack arguments, afresh for each run, and returns the last run's rax and
 //! xmm0.
 
@@ -40,44 +40,44 @@ use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RESERVE, PAGE_EXECUTE_R
 
 use crate::detour::{DetourError, detour};
 
-/// The most slots that can be added.
+/// the most slots that can be added.
 pub const MAX_ADDED: usize = 16;
 
-/// Where the thread's TLS array holds the title's block (the index by 8),
+/// where the thread's TLS array holds the title's block (the index by 8),
 /// and the offsets in the block of the flag and the index bytes.
 static TLS_SLOT: AtomicUsize = AtomicUsize::new(0);
 static FLAG_AT: AtomicUsize = AtomicUsize::new(0);
 static INDEX_AT: AtomicUsize = AtomicUsize::new(0);
-/// The index byte of each added slot's thread, and how many there are.
+/// the index byte of each added slot's thread, and how many there are.
 static ADDED: [AtomicU8; MAX_ADDED] = [const { AtomicU8::new(0) }; MAX_ADDED];
 static ADDED_COUNT: AtomicUsize = AtomicUsize::new(0);
-/// Calls that were run again (diagnostics).
+/// calls that were run again (diagnostics).
 #[cfg(feature = "diagnostics")]
 static REPLAYED: AtomicUsize = AtomicUsize::new(0);
 
 thread_local! {
-    /// Detoured functions under way on this thread with the flag 0, and the
+    /// detoured functions under way on this thread with the flag 0, and the
     /// index byte the thread had before its first added run.
     static DEPTH: Cell<u32> = const { Cell::new(0) };
     static INDEX_WAS: Cell<u8> = const { Cell::new(0) };
-    /// The thread's two bytes are an added slot's now.
+    /// the thread's two bytes are an added slot's now.
     static FAKED: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Where the three rows of the slots' dirty words are (a word per slot).
+/// where the three rows of the slots' dirty words are (a word per slot).
 static DIRTY_ROWS: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
 
-/// A detoured function: what runs it as it was. The thunk reads this at +0.
+/// a detoured function: what runs it as it was. the thunk reads this at +0.
 #[repr(C)]
 struct Entry {
     original: AtomicUsize,
-    /// Not 0: the function is not run again; these bits are set in the
+    /// not 0: the function is not run again; these bits are set in the
     /// added slots' dirty words after it instead (off a recording thread it
     /// stores to the first slot only and marks every slot).
     dirty: u32,
 }
 
-/// The calling thread's block of the title's static TLS.
+/// the calling thread's block of the title's static TLS.
 fn block() -> usize {
     let array: usize;
     // SAFETY: reads the TEB's pointer to the calling thread's TLS array.
@@ -86,7 +86,7 @@ fn block() -> usize {
     unsafe { ((array + TLS_SLOT.load(Ordering::Relaxed)) as *const usize).read() }
 }
 
-/// Called by the thunk with the flag 0, before the function's first run:
+/// called by the thunk with the flag 0, before the function's first run:
 /// how many more runs follow it.
 extern "C" fn begin() -> u32 {
     let depth = DEPTH.get();
@@ -97,7 +97,7 @@ extern "C" fn begin() -> u32 {
     ADDED_COUNT.load(Ordering::Relaxed) as u32
 }
 
-/// Before each added run (`left` of them still to make, this one counted):
+/// before each added run (`left` of them still to make, this one counted):
 /// the thread's bytes say it records for that slot.
 extern "C" fn pass(left: u32) {
     let count = ADDED_COUNT.load(Ordering::Relaxed);
@@ -118,7 +118,7 @@ extern "C" fn pass(left: u32) {
     }
 }
 
-/// After the added runs, before the function runs as the title called it
+/// after the added runs, before the function runs as the title called it
 /// (last, so what it leaves in the calling thread's own state is what the
 /// title left there): the thread's two bytes as they were.
 extern "C" fn restore() {
@@ -151,7 +151,7 @@ extern "C" fn end_dirty(entry: *const Entry) {
     }
 }
 
-/// One run of the function at [rbx] with the arguments the thunk saved.
+/// one run of the function at [rbx] with the arguments the thunk saved.
 macro_rules! run {
     () => {
         "
@@ -173,7 +173,7 @@ macro_rules! run {
     };
 }
 
-// Recording threads run the original function directly in both thunks.
+// recording threads run the original function directly in both thunks.
 macro_rules! recording_jump {
     () => {
         "
@@ -267,10 +267,10 @@ std::arch::global_asm!(
     end = sym end,
 );
 
-// A dirty setter runs just once, without changing DEPTH or the TLS bytes.
-// Its nested setters can still replay. Keep the register arguments live and
+// a dirty setter runs just once, without changing DEPTH or the TLS bytes.
+// its nested setters can still replay. keep the register arguments live and
 // forward the eight stack arguments into the new Win64 call frame using
-// volatile xmm4/5. The entry sits above those arguments, outside shadow space.
+// volatile xmm4/5. the entry sits above those arguments, outside shadow space.
 std::arch::global_asm!(
     concat!(
         "
@@ -315,7 +315,7 @@ unsafe extern "C" {
     fn morfin_replay_dirty_thunk();
 }
 
-/// The first whole instructions of the function at `target`, five bytes or
+/// the first whole instructions of the function at `target`, five bytes or
 /// more, with the offsets of the 32-bit fields that are relative to the
 /// instruction's end (RIP-relative operands, direct calls): what a detour
 /// displaces. `None` if they hold a branch, or if code of the function up
@@ -370,7 +370,7 @@ unsafe fn displaced(target: usize, end: usize) -> Option<(Vec<u8>, Vec<usize>)> 
 /// branched into.
 ///
 /// # Safety
-/// As [`detour`]; `[target, end)` is a whole function of mapped code.
+/// as [`detour`]; `[target, end)` is a whole function of mapped code.
 pub unsafe fn detour_found(target: usize, end: usize, hook: usize, original: &AtomicUsize) -> Result<(), DetourError> {
     // SAFETY: by contract.
     unsafe {
@@ -381,7 +381,7 @@ pub unsafe fn detour_found(target: usize, end: usize, hook: usize, original: &At
     }
 }
 
-/// Says which TLS bytes the thunk and its helpers read: the title's TLS
+/// says which TLS bytes the thunk and its helpers read: the title's TLS
 /// index, and the offsets of the flag and the index bytes in its block.
 pub fn replay_bytes(tls_index: u32, flag_at: usize, index_at: usize) {
     TLS_SLOT.store(tls_index as usize * 8, Ordering::Relaxed);
@@ -389,7 +389,7 @@ pub fn replay_bytes(tls_index: u32, flag_at: usize, index_at: usize) {
     INDEX_AT.store(index_at, Ordering::Relaxed);
 }
 
-/// The index bytes of the added slots' threads: from now on a detoured
+/// the index bytes of the added slots' threads: from now on a detoured
 /// function called off the recording threads runs once more for each.
 pub fn replay_for(index_bytes: &[u8]) {
     let count = index_bytes.len().min(MAX_ADDED);
@@ -399,14 +399,14 @@ pub fn replay_for(index_bytes: &[u8]) {
     ADDED_COUNT.store(count, Ordering::Release);
 }
 
-/// Says where the three rows of the slots' dirty words are.
+/// says where the three rows of the slots' dirty words are.
 pub fn replay_dirty(rows: [usize; 3]) {
     for (to, row) in DIRTY_ROWS.iter().zip(rows) {
         to.store(row, Ordering::Relaxed);
     }
 }
 
-/// Calls run again since the process started, or zero without diagnostics.
+/// calls run again since the process started, or zero without diagnostics.
 pub fn replayed() -> usize {
     #[cfg(feature = "diagnostics")]
     {
@@ -418,16 +418,16 @@ pub fn replayed() -> usize {
     }
 }
 
-/// Detours each function of `functions` (its start, its end, and the dirty
+/// detours each function of `functions` (its start, its end, and the dirty
 /// bits it sets in the added slots instead of running again, or 0) to the
-/// replay thunk. Returns the ones that could not be detoured, with why.
+/// replay thunk. returns the ones that could not be detoured, with why.
 /// [`replay_bytes`] is called first.
 ///
 /// # Safety
-/// Each range is a whole function of mapped title code; no title code runs
+/// each range is a whole function of mapped title code; no title code runs
 /// yet.
 pub unsafe fn replay_install(functions: &[(usize, usize, u32)]) -> Vec<(usize, DetourError)> {
-    // One stub per function: `mov r11, entry; mov rax, thunk; jmp rax`.
+    // one stub per function: `mov r11, entry; mov rax, thunk; jmp rax`.
     const STUB: usize = 24;
     let entries: &'static [Entry] = Vec::leak(functions.iter().map(|&(.., dirty)| Entry { original: AtomicUsize::new(0), dirty }).collect());
     let bytes = (functions.len() * STUB).max(1);
@@ -486,7 +486,7 @@ mod tests {
         static CALLS: RefCell<Vec<(u8, u8, u32)>> = const { RefCell::new(Vec::new()) };
     }
 
-    // Stand in for an installed stub. Let the compiler lay out a real Win64
+    // stand in for an installed stub. let the compiler lay out a real Win64
     // call, including a floating point argument and all eight stack words.
     #[unsafe(naked)]
     unsafe extern "C" fn invoke(
@@ -506,7 +506,7 @@ mod tests {
 
     #[test]
     fn dirty_and_full_thunks_forward_arguments_and_respect_recording_slots() {
-        // Use the test executable's own static TLS block (slot zero).
+        // use the test executable's own static TLS block (slot zero).
         let base = block();
         replay_bytes(0, FLAG.with(|v| v.as_ptr() as usize - base), INDEX.with(|v| v.as_ptr() as usize - base));
         let rows = [const { [const { AtomicU32::new(1) }; 9] }; 3];

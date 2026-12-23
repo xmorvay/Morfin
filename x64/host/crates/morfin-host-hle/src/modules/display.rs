@@ -1,4 +1,4 @@
-//! The display and what the system shell does for a title: HDR mode, screen
+//! the display and what the system shell does for a title: HDR mode, screen
 //! timeout deferrals, launching URIs, screenshots.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
@@ -23,7 +23,7 @@ pub const HDR_IID: Guid = Guid::new(
     0x4bfb,
     [0x94, 0x76, 0x09, 0x07, 0x98, 0xc5, 0xeb, 0xf3],
 );
-/// Launching URIs and screen timeout deferrals; the interface id is the
+/// launching URIs and screen timeout deferrals; the interface id is the
 /// provider's.
 pub const SHELL: Guid = Guid::new(
     0x1b33_9674,
@@ -31,14 +31,14 @@ pub const SHELL: Guid = Guid::new(
     0x4283,
     [0xa2, 0x00, 0x31, 0x71, 0xf1, 0x8d, 0x36, 0x39],
 );
-/// Screenshots and clips.
+/// screenshots and clips.
 pub const CAPTURE_PROVIDER: Guid = Guid::new(
     0xa4f1_aee2,
     0x4bf1,
     0x4485,
     [0xb0, 0x08, 0xa7, 0xc2, 0x6d, 0x52, 0xac, 0x27],
 );
-/// As the title (2026) asks for it; it calls 0x28 (take a
+/// as the title (2026) asks for it; it calls 0x28 (take a
 /// screenshot) with the public API's arguments.
 pub const CAPTURE_IID_2026: Guid = Guid::new(
     0x22e6_72d7,
@@ -77,14 +77,14 @@ extern "system" fn try_enable_hdr(_: This, preference: u32, info: *mut c_void) -
     2
 }
 
-/// Nothing launches URIs for the title: no store, browser or console app
+/// nothing launches URIs for the title: no store, browser or console app
 /// exists here, and the console's are online services.
 extern "system" fn launch_uri(_: This, _user: *const c_void, uri: *const c_char) -> HRESULT {
     tracing::debug!(uri = text(uri).unwrap_or_default(), "URI: not launched");
     NOT_SUPPORTED
 }
 
-/// A deferral keeps the host display on, as on the console, through a
+/// a deferral keeps the host display on, as on the console, through a
 /// power request; the handle is that request.
 extern "system" fn acquire_deferral(_: This, out: *mut *mut c_void) -> HRESULT {
     use windows_sys::Win32::System::Power::{

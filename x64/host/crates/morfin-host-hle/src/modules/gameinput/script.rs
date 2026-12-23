@@ -1,11 +1,11 @@
-//! Scripted gamepad input, `MORFIN_INPUT_SCRIPT=<path>`: timed steps that
+//! scripted gamepad input, `MORFIN_INPUT_SCRIPT=<path>`: timed steps that
 //! press host pad slot 0's buttons, sticks and triggers, for runs nobody
-//! plays. Slot 0 is then always connected: the script's state on top of the
+//! plays. slot 0 is then always connected: the script's state on top of the
 //! host pad there (buttons added, a stick or trigger the script sets taking
-//! its value), or the script's alone with none there. The steps run in the
+//! its value), or the script's alone with none there. the steps run in the
 //! poll thread, so a reading is made per change of the merged state.
 //!
-//! One step a line, `#` starts a comment:
+//! one step a line, `#` starts a comment:
 //!
 //! ```text
 //! <when> <what>
@@ -18,9 +18,9 @@
 //! ```
 //!
 //! Buttons: A, B, X, Y, MENU, VIEW, UP, DOWN, LEFT, RIGHT, LEFT_SHOULDER,
-//! RIGHT_SHOULDER, LEFT_STICK, RIGHT_STICK (any case). Each step happens
+//! RIGHT_SHOULDER, LEFT_STICK, RIGHT_STICK (any case). each step happens
 //! once, at the first poll at or after its moment; steps due at the same
-//! poll happen in file order. A bad line refuses the whole script.
+//! poll happen in file order. a bad line refuses the whole script.
 
 use std::fmt;
 use std::time::{Duration, Instant};
@@ -60,7 +60,7 @@ enum What {
     Press(u32, Duration),
     Down(u32),
     Up(u32),
-    /// Left (0) or right (1), x, y.
+    /// left (0) or right (1), x, y.
     Stick(usize, f32, f32),
     Trigger(usize, f32),
 }
@@ -152,7 +152,7 @@ fn what(words: &[&str]) -> Result<What, String> {
     })
 }
 
-/// The steps of a script, or the first bad line (from 1) and what is wrong.
+/// the steps of a script, or the first bad line (from 1) and what is wrong.
 fn parse(text: &str) -> Result<Vec<Step>, (usize, String)> {
     let mut steps = Vec::new();
     for (i, line) in text.lines().enumerate() {
@@ -167,21 +167,21 @@ fn parse(text: &str) -> Result<Vec<Step>, (usize, String)> {
     Ok(steps)
 }
 
-/// The host's input with the script's pad on host slot 0.
+/// the host's input with the script's pad on host slot 0.
 struct Scripted {
     host: Box<dyn Source>,
     started: Instant,
-    /// Steps still to happen, in file order.
+    /// steps still to happen, in file order.
     pending: Vec<Step>,
     buttons: u32,
-    /// A press's release: when, and the button.
+    /// a press's release: when, and the button.
     releases: Vec<(Instant, u32)>,
     sticks: [Option<(f32, f32)>; 2],
     triggers: [Option<f32>; 2],
 }
 
 impl Scripted {
-    /// Brings the script up to now: releases first, so a press made in this
+    /// brings the script up to now: releases first, so a press made in this
     /// poll is seen down by at least one reading.
     fn advance(&mut self) {
         let now = Instant::now();
@@ -224,7 +224,7 @@ impl Scripted {
         }
     }
 
-    /// The host pad with the script's state on top.
+    /// the host pad with the script's state on top.
     fn over(&self, pad: PadState) -> PadState {
         let [(left_x, left_y), (right_x, right_y)] = [
             self.sticks[0].unwrap_or((pad.left_x, pad.left_y)),
@@ -262,7 +262,7 @@ impl Source for Scripted {
     }
 }
 
-/// When the process was created; the script's seconds count from it.
+/// when the process was created; the script's seconds count from it.
 fn process_start() -> Instant {
     use std::time::{SystemTime, UNIX_EPOCH};
     use windows_sys::Win32::Foundation::FILETIME;
@@ -303,7 +303,7 @@ fn process_start() -> Instant {
     }
 }
 
-/// The host's input, with the script `MORFIN_INPUT_SCRIPT` names played on
+/// the host's input, with the script `MORFIN_INPUT_SCRIPT` names played on
 /// slot 0; the host's alone when it is unset, unreadable or has a bad line.
 pub(super) fn wrap(host: Box<dyn Source>) -> Box<dyn Source> {
     let Some(path) = std::env::var_os("MORFIN_INPUT_SCRIPT").filter(|p| !p.is_empty()) else {

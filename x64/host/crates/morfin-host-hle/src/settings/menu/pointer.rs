@@ -1,4 +1,4 @@
-//! The settings menu's share of the window's mouse messages.
+//! the settings menu's share of the window's mouse messages.
 
 use std::collections::VecDeque;
 use std::sync::{Mutex, MutexGuard};
@@ -24,11 +24,11 @@ struct Input {
     next: Pointer,
     edges: VecDeque<Pointer>,
     wheel_rest: i32,
-    // Respect each channel independently: a subclass may pass motion but eat buttons.
+    // respect each channel independently: a subclass may pass motion but eat buttons.
     position_message: bool,
     button_message: bool,
     wait_up: bool,
-    // The game may pump an entire click after polling already handled it.
+    // the game may pump an entire click after polling already handled it.
     sampled_release: Option<u32>,
 }
 
@@ -39,7 +39,7 @@ impl Input {
 
     fn message(&mut self, message: u32, at: [f32; 2], time: u32) {
         if let Some(release) = self.sampled_release {
-            // Both clocks are milliseconds since boot and wrap together.
+            // both clocks are milliseconds since boot and wrap together.
             if time.wrapping_sub(release) as i32 <= 0 {
                 return;
             }
@@ -79,7 +79,7 @@ impl Input {
             self.event(wm::WM_MOUSEMOVE, at);
         }
         if !button_message {
-            // Never turn a held button, a press outside the window, a click on
+            // never turn a held button, a press outside the window, a click on
             // a covering window (toast/taskbar), or a focus click into a press.
             if !down {
                 self.wait_up = false;
@@ -125,7 +125,7 @@ impl Input {
     }
 
     fn scroll(&mut self, delta: i16) {
-        // The menu handles one action per poll. Keep a click and a turn
+        // the menu handles one action per poll. keep a click and a turn
         // in order, even if they both arrived during the same frame.
         if self.next.pressed || self.next.released {
             self.queue();
@@ -138,7 +138,7 @@ impl Input {
     fn event(&mut self, message: u32, at: [f32; 2]) {
         let at = at.map(|v| v.clamp(0.0, 1.0));
         let press = matches!(message, wm::WM_LBUTTONDOWN | wm::WM_LBUTTONDBLCLK);
-        // Coalesce motion, but never move a press onto a different control
+        // coalesce motion, but never move a press onto a different control
         // or merge the end of one drag with the start of the next.
         let moved = at != self.next.at;
         if (moved && (self.next.pressed || self.next.released))
@@ -208,7 +208,7 @@ pub(crate) fn window_message(hwnd: HWND, message: u32, wparam: usize, lparam: is
     if foreground() != Some(hwnd) {
         return;
     }
-    // Move and button coordinates are already client-relative. The wheel
+    // move and button coordinates are already client-relative. the wheel
     // carries screen coordinates and scrolls the list regardless of hover.
     if message == wm::WM_MOUSEWHEEL {
         if let Some(state) = input().as_mut() {
@@ -228,7 +228,7 @@ pub(crate) fn take() -> Option<Pointer> {
     };
     let mut guard = input();
     let state = guard.as_mut()?;
-    // A later subclass need not forward mouse messages. Poll in the
+    // a later subclass need not forward mouse messages. poll in the
     // same client coordinates without requiring bindings or desktop capture.
     let (at, over) = match cursor(hwnd) {
         Some((at, over)) => (Some(at), over),
@@ -271,7 +271,7 @@ mod tests {
         let here = [0.25, 0.5];
         let there = [0.75, 0.5];
         input.message(wm::WM_MOUSEMOVE, here, 1);
-        // The button message was swallowed, but the move was delivered.
+        // the button message was swallowed, but the move was delivered.
         let press = input.sample(Some(there), true);
         assert_eq!(press.at, here);
         assert!(press.pressed);

@@ -1,11 +1,11 @@
-//! A late return from Sleep on an audio producer can predate every job
-//! in a worker queue. Observe short waits only on the thread that actually
-//! submitted work recently. This does not identify an endpoint underrun.
+//! a late return from Sleep on an audio producer can predate every job
+//! in a worker queue. observe short waits only on the thread that actually
+//! submitted work recently. this does not identify an endpoint underrun.
 use super::{INTERVAL, REPORTS_PER_WORKER, Report, reporter};
 use std::cell::Cell;
 use std::time::{Duration, Instant};
 
-// Several four-block convolution periods, short enough to expire when a
+// several four-block convolution periods, short enough to expire when a
 // thread stops feeding the queues or goes back to unrelated work.
 const RECENT: Duration = Duration::from_millis(100);
 
@@ -23,7 +23,7 @@ impl Sleeps {
         self.calls += 1;
         let excess = actual.saturating_sub(Duration::from_millis(ms.into()));
         self.over_one_ms += u64::from(excess >= Duration::from_millis(1));
-        // One 256-sample period at 48 kHz. A comparison scale only.
+        // one 256-sample period at 48 kHz. a comparison scale only.
         self.over_block += u64::from(actual.as_nanos() * 48_000 >= 256_000_000_000);
         if self.worst.is_none_or(|(previous, _, _)| excess > previous) {
             self.worst = Some((excess, ms, u32::try_from(place).unwrap_or(0)));
@@ -144,7 +144,7 @@ mod tests {
         let stale = Instant::now() - 2 * RECENT;
         submitted(stale);
         timed_sleep(2, 4, || calls += 1);
-        // Keep this independent of test-runner descheduling between calls.
+        // keep this independent of test-runner descheduling between calls.
         submitted(Instant::now() + Duration::from_secs(60));
         for ms in [0, 1, 4, 5, 6, u32::MAX] {
             timed_sleep(3, ms, || calls += 1);

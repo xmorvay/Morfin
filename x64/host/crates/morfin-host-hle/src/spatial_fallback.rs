@@ -1,23 +1,23 @@
-//! Diagnostic and fallback detour for the title's spatial audio endpoint
+//! diagnostic and fallback detour for the title's spatial audio endpoint
 //! initializer (`morfin_host_game::hooks::SpatialAudioInit`, `0x1E7_F580` on 1.0.2.1).
 //!
-//! On setups where the default playback device is a virtual audio router (such
+//! on setups where the default playback device is a virtual audio router (such
 //! as SteelSeries GG Sonar, #2451) or rejects `ISpatialAudioClient` (#3044),
 //! the title's initializer returns 0, leaving `manager+0x52C == 0` and running
 //! completely silent.
 //!
-//! Try the original initializer first. On failure, check which endpoints can
+//! try the original initializer first. on failure, check which endpoints can
 //! enumerate spatial formats and let the title select the actual format.
-//! Retry the selected endpoint in stereo, then try other active outputs in
-//! form-factor order. A failed stereo retry restores the original flag.
+//! retry the selected endpoint in stereo, then try other active outputs in
+//! form-factor order. a failed stereo retry restores the original flag.
 //!
-//! The title calls the initializer again every 100 ms for as long as no
+//! the title calls the initializer again every 100 ms for as long as no
 //! output starts (a playback device being removed, such as a controller's
-//! headset jack). A pass that recovers nothing is not repeated for
+//! headset jack). a pass that recovers nothing is not repeated for
 //! [`RECOVERY_BACKOFF`], and the initializer is called again only on a
 //! manager its cleanup left empty (see [`may_reenter`]).
 //!
-//! Adapted from larpcity/larp v1.3.0 (#3179 and #3794).
+//! adapted from larpcity/larp v1.3.0 (#3179 and #3794).
 
 use std::cmp::Reverse;
 use std::ffi::c_void;
@@ -25,9 +25,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-/// Signature of the title's spatial audio initializer (`0x1E7_F580` on 1.0.2.1).
+/// signature of the title's spatial audio initializer (`0x1E7_F580` on 1.0.2.1).
 ///
-/// Register layout verified from disassembly:
+/// register layout verified from disassembly:
 /// - `rcx`: `this`
 /// - `rdx`: `IMMDevice*`
 /// - `r8d`: `headphones` flag (`0` or `1`)
@@ -40,7 +40,7 @@ type SpatialInitFn =
 static ORIGINAL: AtomicUsize = AtomicUsize::new(0);
 static FORCE_STEREO_ADDR: AtomicUsize = AtomicUsize::new(0);
 
-/// Installs the detour for [`morfin_host_game::hooks::SpatialAudioInit`] before any
+/// installs the detour for [`morfin_host_game::hooks::SpatialAudioInit`] before any
 /// title thread runs.
 ///
 /// # Safety
@@ -63,26 +63,26 @@ pub unsafe fn install(
     }
 }
 
-/// Summary of an active render endpoint used by the pure candidate selector.
+/// summary of an active render endpoint used by the pure candidate selector.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct CandidateInfo {
-    /// Index in the list of successfully retrieved devices.
+    /// index in the list of successfully retrieved devices.
     index: usize,
-    /// Endpoint ID (`IMMDevice::GetId`), if readable.
+    /// endpoint ID (`IMMDevice::GetId`), if readable.
     id: Option<String>,
-    /// Friendly name (`PKEY_Device_FriendlyName`), if readable.
+    /// friendly name (`PKEY_Device_FriendlyName`), if readable.
     friendly_name: Option<String>,
     /// `EndpointFormFactor` (`PKEY_AudioEndpoint_FormFactor`), if readable.
     form_factor: Option<u32>,
-    /// Whether `Activate(ISpatialAudioClient)` and format enumeration succeeded.
+    /// whether `Activate(ISpatialAudioClient)` and format enumeration succeeded.
     spatial_ok: bool,
-    /// Number of formats returned by `IAudioFormatEnumerator::GetCount`.
+    /// number of formats returned by `IAudioFormatEnumerator::GetCount`.
     format_count: u32,
 }
 
-/// Priority tier for Windows `EndpointFormFactor` values.
+/// priority tier for Windows `EndpointFormFactor` values.
 ///
-/// Lower values are preferred:
+/// lower values are preferred:
 /// - `0`: `Headphones` (3), `Headset` (5)
 /// - `1`: `Speakers` (1)
 /// - `2`: Other known physical outputs (`LineLevel` 2, `Handset` 6,
@@ -98,7 +98,7 @@ fn form_factor_rank(form_factor: Option<u32>) -> u8 {
     }
 }
 
-/// Maps `EndpointFormFactor` to the title's `headphones` argument (`r8d`),
+/// maps `EndpointFormFactor` to the title's `headphones` argument (`r8d`),
 /// preserving `original_headphones` when the form factor is unknown/unreadable.
 fn headphones_flag_for_form_factor(form_factor: Option<u32>, original_headphones: u32) -> u32 {
     match form_factor {
@@ -108,18 +108,18 @@ fn headphones_flag_for_form_factor(form_factor: Option<u32>, original_headphones
     }
 }
 
-/// Filters and orders active render endpoint candidates for spatial fallback.
+/// filters and orders active render endpoint candidates for spatial fallback.
 ///
 /// Skips:
 /// - the already-failed selected endpoint ID (if known)
 /// - any endpoint that failed `ISpatialAudioClient` activation or reported 0
 ///   supported audio object formats
 ///
-/// Orders viable endpoints by:
-/// 1. Physical form factor tier (`Headphones`/`Headset` -> `Speakers` ->
+/// orders viable endpoints by:
+/// 1. physical form factor tier (`Headphones`/`Headset` -> `Speakers` ->
 ///    other physical outputs -> `UnknownFormFactor`/virtual)
-/// 2. Higher supported spatial format count first
-/// 3. Original enumeration index as a deterministic tie-breaker
+/// 2. higher supported spatial format count first
+/// 3. original enumeration index as a deterministic tie-breaker
 fn rank_fallback_candidates(candidates: &[CandidateInfo], failed_id: Option<&str>) -> Vec<usize> {
     let mut viable: Vec<&CandidateInfo> = candidates
         .iter()
@@ -139,14 +139,14 @@ fn rank_fallback_candidates(candidates: &[CandidateInfo], failed_id: Option<&str
     viable.into_iter().map(|c| c.index).collect()
 }
 
-/// Temporarily sets `*force_stereo_ptr = 1` when it is currently `0`, runs
+/// temporarily sets `*force_stereo_ptr = 1` when it is currently `0`, runs
 /// `call`, and restores the previous byte if `call` fails (`ret & 0xFF == 0`).
 ///
-/// Returns `0` without calling `call` if `force_stereo_ptr` is null or already
+/// returns `0` without calling `call` if `force_stereo_ptr` is null or already
 /// non-zero.
 ///
 /// # Safety
-/// If non-null, `force_stereo_ptr` must point to a valid, writable `u8`.
+/// if non-null, `force_stereo_ptr` must point to a valid, writable `u8`.
 unsafe fn retry_with_force_stereo<F>(force_stereo_ptr: *mut u8, call: F) -> u32
 where
     F: FnOnce() -> u32,
@@ -169,20 +169,20 @@ where
     ret
 }
 
-// Only the low byte of each flag is meaningful to diagnostics. Leave the
+// only the low byte of each flag is meaningful to diagnostics. leave the
 // full register values untouched when forwarding calls to the title.
 fn logged_flag(raw: u32) -> u8 {
     raw as u8
 }
 
-/// The manager's count of spatial streams, and of audio rings.
+/// the manager's count of spatial streams, and of audio rings.
 const STREAM_COUNT: usize = 0x4FC;
 const RING_COUNT: usize = 0x52C;
 
-/// The manager's stream and ring counts, or `None` for a null manager.
+/// the manager's stream and ring counts, or `None` for a null manager.
 ///
 /// # Safety
-/// A non-null `this` is the title's audio manager (readable through
+/// a non-null `this` is the title's audio manager (readable through
 /// `RING_COUNT + 4`), as the initializer is given it.
 unsafe fn manager_counts(this: *const c_void) -> Option<(u32, u32)> {
     if this.is_null() {
@@ -196,14 +196,14 @@ unsafe fn manager_counts(this: *const c_void) -> Option<(u32, u32)> {
     Some((at(STREAM_COUNT), at(RING_COUNT)))
 }
 
-/// Whether the initializer may be called again on `this`. Every failure exit
-/// of the title's initializer runs its cleanup, which zeroes both counts. A
+/// whether the initializer may be called again on `this`. every failure exit
+/// of the title's initializer runs its cleanup, which zeroes both counts. a
 /// manager entered with rings left over runs into the title's ring teardown,
 /// which frees the same buffer again and again: so the fallback calls it only
 /// on a manager its cleanup left empty, and says why when it does not.
 ///
 /// # Safety
-/// As [`manager_counts`].
+/// as [`manager_counts`].
 unsafe fn may_reenter(this: *const c_void) -> bool {
     // SAFETY: forwarded from the caller.
     match unsafe { manager_counts(this) } {
@@ -223,16 +223,16 @@ unsafe fn may_reenter(this: *const c_void) -> bool {
     }
 }
 
-/// How long the fallback leaves a failing initializer to the title alone
+/// how long the fallback leaves a failing initializer to the title alone
 /// after a pass that recovered nothing.
 const RECOVERY_BACKOFF: Duration = Duration::from_secs(2);
 
-/// When the last recovery pass that recovered nothing ended, and whether a
+/// when the last recovery pass that recovered nothing ended, and whether a
 /// pass is running now.
 #[derive(Default)]
 struct Backoff {
     failed_at: Option<Instant>,
-    /// Set while a pass runs, so a second caller (another thread, or the
+    /// set while a pass runs, so a second caller (another thread, or the
     /// title re-entering) neither enumerates endpoints nor calls the title's
     /// initializer alongside it.
     in_progress: bool,
@@ -247,7 +247,7 @@ impl Backoff {
 
 static BACKOFF: Mutex<Backoff> = Mutex::new(Backoff { failed_at: None, in_progress: false });
 
-/// Clears [`Backoff::in_progress`] when the pass that set it ends, by return
+/// clears [`Backoff::in_progress`] when the pass that set it ends, by return
 /// or by panic.
 struct PassRunning<'a>(&'a Mutex<Backoff>);
 
@@ -257,7 +257,7 @@ impl Drop for PassRunning<'_> {
     }
 }
 
-/// Runs a recovery `pass`, unless one is already running or one that
+/// runs a recovery `pass`, unless one is already running or one that
 /// recovered nothing ended less than [`RECOVERY_BACKOFF`] before; then
 /// returns `failure`, the title's own result. `clock` is read before and
 /// after the pass.
@@ -310,7 +310,7 @@ unsafe extern "system" fn hook_spatial_init(
     let orig: SpatialInitFn = unsafe { std::mem::transmute(orig_addr) };
 
     if logged_flag(device_changed) != 0 {
-        // Said before the title opens the new endpoint, so a fault inside
+        // said before the title opens the new endpoint, so a fault inside
         // that call still names the device it was given.
         // SAFETY: the title's `IMMDevice*` (or null), live for this call.
         let id = unsafe { endpoint_id(device) };
@@ -325,7 +325,7 @@ unsafe extern "system" fn hook_spatial_init(
     let ret = unsafe { orig(this, device, headphones, device_changed, config) };
     if ret & 0xFF != 0 {
         BACKOFF.lock().unwrap_or_else(PoisonError::into_inner).failed_at = None;
-        // Said each time (the start, and each change of playback device): a
+        // said each time (the start, and each change of playback device): a
         // report of missing sounds otherwise cannot tell this path from the
         // fallback below (#3794).
         tracing::info!(
@@ -337,7 +337,7 @@ unsafe extern "system" fn hook_spatial_init(
         return ret;
     }
 
-    // Failure path: guard against any panic unwinding across the FFI boundary.
+    // failure path: guard against any panic unwinding across the FFI boundary.
     #[cfg(windows)]
     {
         with_backoff(&BACKOFF, Instant::now, ret, || {
@@ -361,7 +361,7 @@ unsafe extern "system" fn hook_spatial_init(
     }
 }
 
-/// Outcome of the read-only `ISpatialAudioClient` diagnostic probe.
+/// outcome of the read-only `ISpatialAudioClient` diagnostic probe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SpatialStep {
     ActivateFailed(u32),
@@ -372,8 +372,8 @@ enum SpatialStep {
 }
 
 impl SpatialStep {
-    /// Returns `(failing_step, optional_hresult, spatial_format_count)`.
-    /// A successful probe cannot identify which later step failed in the title.
+    /// returns `(failing_step, optional_hresult, spatial_format_count)`.
+    /// a successful probe cannot identify which later step failed in the title.
     fn summary(&self) -> (&'static str, Option<u32>, u32) {
         match *self {
             Self::ActivateFailed(hr) => ("Activate(ISpatialAudioClient)", Some(hr), 0),
@@ -440,7 +440,7 @@ mod win_probe {
         spatial: SpatialStep,
     }
 
-    /// The endpoint id (`IMMDevice::GetId`), if readable.
+    /// the endpoint id (`IMMDevice::GetId`), if readable.
     ///
     /// # Safety
     /// `device` must be a valid COM `IMMDevice` interface pointer.
@@ -458,7 +458,7 @@ mod win_probe {
         }
     }
 
-    /// The endpoint id of the title's `IMMDevice*`, if it is not null and
+    /// the endpoint id of the title's `IMMDevice*`, if it is not null and
     /// says one.
     ///
     /// # Safety
@@ -470,7 +470,7 @@ mod win_probe {
         unsafe { device_id(borrowed) }
     }
 
-    /// Probes an `IMMDevice` for diagnostics and spatial capability.
+    /// probes an `IMMDevice` for diagnostics and spatial capability.
     ///
     /// # Safety
     /// `device` must be a valid COM `IMMDevice` interface pointer.
@@ -504,7 +504,7 @@ mod win_probe {
             }
         }
 
-        // Only check that at least one format exists. The first format need
+        // only check that at least one format exists. the first format need
         // not be the one the title selects, especially on a stereo retry.
         // SAFETY: probing ISpatialAudioClient on the endpoint.
         let spatial = unsafe {
@@ -529,11 +529,11 @@ mod win_probe {
         }
     }
 
-    /// Diagnoses the failed selected endpoint and attempts recovery via
+    /// diagnoses the failed selected endpoint and attempts recovery via
     /// force-stereo retry and active physical endpoint fallback.
     ///
     /// # Safety
-    /// Called from `hook_spatial_init` with the title's live arguments.
+    /// called from `hook_spatial_init` with the title's live arguments.
     pub(super) unsafe fn recover_spatial_init(
         orig: SpatialInitFn,
         this: *mut c_void,
@@ -569,7 +569,7 @@ mod win_probe {
                 "audio: spatial init failed on selected endpoint"
             );
 
-            // Same-device stereo retry if ISpatialAudioClient itself works.
+            // same-device stereo retry if ISpatialAudioClient itself works.
             if probe.spatial.ready() {
                 if !unsafe { may_reenter(this) } {
                     return 0;
@@ -596,7 +596,7 @@ mod win_probe {
             tracing::warn!("audio: spatial init failed with null IMMDevice");
         }
 
-        // Enumerate active render endpoints and try viable spatial fallbacks.
+        // enumerate active render endpoints and try viable spatial fallbacks.
         let Ok(enumerator) = (unsafe {
             CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_ALL)
         }) else {
@@ -738,10 +738,10 @@ mod tests {
         assert_eq!(calls, 1);
     }
 
-    /// Tests that put their own initializer behind the hook.
+    /// tests that put their own initializer behind the hook.
     static HOOK: Mutex<()> = Mutex::new(());
 
-    /// A stand-in for the title's audio manager with the two counts set.
+    /// a stand-in for the title's audio manager with the two counts set.
     #[repr(C, align(16))]
     struct Manager([u8; 0x540]);
 
@@ -767,7 +767,7 @@ mod tests {
         }
     }
 
-    /// A manager the failed init left with streams or rings makes the
+    /// a manager the failed init left with streams or rings makes the
     /// fallback stop before it probes, enumerates or calls the title again,
     /// both when entered directly and behind the hook.
     #[cfg(windows)]
@@ -816,7 +816,7 @@ mod tests {
         }
         BACKOFF.lock().unwrap_or_else(PoisonError::into_inner).failed_at = None;
         ORIGINAL.store(saved, Ordering::Release);
-        // Only the title's own two calls.
+        // only the title's own two calls.
         assert_eq!(CALLS.load(Ordering::SeqCst), 2);
     }
 
@@ -835,23 +835,23 @@ mod tests {
         };
         let ms = Duration::from_millis;
 
-        // Two failures 100 ms apart: one enumeration, then the title's own
+        // two failures 100 ms apart: one enumeration, then the title's own
         // failure is returned as it is.
         assert_eq!(attempt(t0, 0), 0);
         assert_eq!(attempt(t0 + ms(100), 0), 0x100);
         assert_eq!(attempt(t0 + ms(1_999), 1), 0x100);
         assert_eq!(passes.get(), 1);
-        // Tried again from two seconds on.
+        // tried again from two seconds on.
         assert_eq!(attempt(t0 + RECOVERY_BACKOFF, 0), 0);
         assert_eq!(passes.get(), 2);
         assert_eq!(attempt(t0 + ms(4_000), 1), 1);
         assert_eq!(passes.get(), 3);
-        // A recovery clears the wait: the next failure is tried at once.
+        // a recovery clears the wait: the next failure is tried at once.
         assert_eq!(attempt(t0 + ms(4_100), 0), 0);
         assert_eq!(passes.get(), 4);
     }
 
-    /// While a pass runs, a second call (from another thread, or re-entered
+    /// while a pass runs, a second call (from another thread, or re-entered
     /// from inside the pass) returns the title's failure without its own
     /// pass; the flag is released when the pass returns or panics.
     #[test]
@@ -862,14 +862,14 @@ mod tests {
         let t0 = Instant::now();
         let ms = Duration::from_millis;
 
-        // Re-entered from inside the pass.
+        // re-entered from inside the pass.
         let nested = with_backoff(&backoff, || t0, 0x100, || {
             with_backoff(&backoff, || t0, 0x200, || unreachable!("a nested pass ran"))
         });
         assert_eq!(nested, 0x200);
         assert!(!backoff.lock().unwrap().in_progress);
 
-        // From another thread while the first pass is held open.
+        // from another thread while the first pass is held open.
         let (entered_tx, entered_rx) = mpsc::channel();
         let (release_tx, release_rx) = mpsc::channel::<()>();
         let shared = &backoff;
@@ -890,7 +890,7 @@ mod tests {
         assert_eq!(other, 0x300);
         assert!(!backoff.lock().unwrap().in_progress);
 
-        // A panicking pass releases the flag too; the next call runs.
+        // a panicking pass releases the flag too; the next call runs.
         let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             with_backoff(&backoff, || t0 + ms(20_000), 0x100, || panic!("pass failed"))
         }));
@@ -920,7 +920,7 @@ mod tests {
     #[test]
     fn skips_failed_virtual_sonar_and_ranks_physical_endpoints_first() {
         let candidates = vec![
-            // Default virtual Sonar endpoint that failed.
+            // default virtual Sonar endpoint that failed.
             cand(
                 0,
                 "{sonar-game}",
@@ -929,7 +929,7 @@ mod tests {
                 true,
                 4,
             ),
-            // Broken virtual cable (no spatial support).
+            // broken virtual cable (no spatial support).
             cand(
                 1,
                 "{vb-cable}",
@@ -938,7 +938,7 @@ mod tests {
                 false,
                 0,
             ),
-            // Unknown virtual endpoint that supports spatial.
+            // unknown virtual endpoint that supports spatial.
             cand(
                 2,
                 "{sonar-chat}",
@@ -956,7 +956,7 @@ mod tests {
                 true,
                 4,
             ),
-            // Desktop speakers.
+            // desktop speakers.
             cand(
                 4,
                 "{speakers}",
@@ -965,7 +965,7 @@ mod tests {
                 true,
                 2,
             ),
-            // Physical headset (highest priority).
+            // physical headset (highest priority).
             cand(
                 5,
                 "{headset}",
@@ -974,7 +974,7 @@ mod tests {
                 true,
                 2,
             ),
-            // Endpoint with 0 formats must be excluded.
+            // endpoint with 0 formats must be excluded.
             cand(6, "{empty}", "Empty Spatial", Some(5), true, 0),
         ];
 
@@ -1012,7 +1012,7 @@ mod tests {
     fn force_stereo_retry_restores_on_failure_and_keeps_on_success() {
         let mut flag: u8 = 0;
 
-        // Failed retry must restore flag back to 0.
+        // failed retry must restore flag back to 0.
         let r_fail = unsafe {
             retry_with_force_stereo(&raw mut flag, || {
                 assert_eq!(flag, 1);
@@ -1022,7 +1022,7 @@ mod tests {
         assert_eq!(r_fail, 0x100);
         assert_eq!(flag, 0);
 
-        // Successful retry returns non-zero and keeps flag at 1.
+        // successful retry returns non-zero and keeps flag at 1.
         let r_ok = unsafe {
             retry_with_force_stereo(&raw mut flag, || {
                 assert_eq!(flag, 1);
@@ -1032,7 +1032,7 @@ mod tests {
         assert_eq!(r_ok, 1);
         assert_eq!(flag, 1);
 
-        // When flag is already non-zero, retry is skipped.
+        // when flag is already non-zero, retry is skipped.
         let mut called = false;
         let r_skip = unsafe {
             retry_with_force_stereo(&mut flag, || {
@@ -1044,7 +1044,7 @@ mod tests {
         assert!(!called);
         assert_eq!(flag, 1);
 
-        // Null pointer is a safe no-op.
+        // null pointer is a safe no-op.
         let r_null = unsafe { retry_with_force_stereo(std::ptr::null_mut(), || 1) };
         assert_eq!(r_null, 0);
     }

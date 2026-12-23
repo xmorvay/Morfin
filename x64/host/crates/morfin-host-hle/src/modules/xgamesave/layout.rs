@@ -1,15 +1,15 @@
-//! On-disk save names and read-only version checks shared with the launcher's
-//! import picker. Recovery, migration and cleanup stay in the runtime.
+//! on-disk save names and read-only version checks shared with the launcher's
+//! import picker. recovery, migration and cleanup stay in the runtime.
 
 use std::path::{Path, PathBuf};
 
 pub(super) const BLOB_COUNT: &str = "blobs";
 pub(super) const MANIFEST: &str = "manifest";
-/// Readable part of a container's folder name, at most.
+/// readable part of a container's folder name, at most.
 const READABLE: usize = 100;
 
 /// `name` as a file name: letters, digits, `-` and `_` stay, every other
-/// byte becomes `%XX`. The result never contains a dot.
+/// byte becomes `%XX`. the result never contains a dot.
 pub(super) fn file_name(name: &str) -> String {
     name.bytes()
         .map(|b| match b {
@@ -19,7 +19,7 @@ pub(super) fn file_name(name: &str) -> String {
         .collect()
 }
 
-/// The name behind a file name from [`file_name`]; `None` for other files.
+/// the name behind a file name from [`file_name`]; `None` for other files.
 pub(super) fn decode(file: &str) -> Option<String> {
     if file.contains('.') {
         return None;
@@ -48,14 +48,14 @@ pub(super) fn linked(meta: &std::fs::Metadata) -> bool {
     meta.is_symlink()
 }
 
-// decode() alone accepts unrelated names such as "my notes". Only the
+// decode() alone accepts unrelated names such as "my notes". only the
 // reversible encoding emitted by the legacy writer denotes a save or blob.
 pub(crate) fn legacy_name(file: &str) -> Option<String> {
     let name = decode(file)?;
     file_name(&name).eq_ignore_ascii_case(file).then_some(name)
 }
 
-/// Per user and title, as documented.
+/// per user and title, as documented.
 pub(super) const QUOTA: u64 = 256 << 20;
 
 pub(crate) struct Legacy {
@@ -63,8 +63,8 @@ pub(crate) struct Legacy {
     pub(crate) blobs: Vec<(String, PathBuf, u64)>,
 }
 
-/// Read-only structural checks shared by the import picker and migration.
-/// One malformed blob or unreadable display name invalidates the whole slot.
+/// read-only structural checks shared by the import picker and migration.
+/// one malformed blob or unreadable display name invalidates the whole slot.
 pub(crate) fn legacy_contents(old: &Path) -> std::io::Result<Legacy> {
     use std::fs;
     use std::io::{Error, ErrorKind};
@@ -98,7 +98,7 @@ pub(crate) fn legacy_contents(old: &Path) -> std::io::Result<Legacy> {
     Ok(Legacy { display, blobs })
 }
 
-/// The container's folder: its name made safe, cut short, then `~` and a
+/// the container's folder: its name made safe, cut short, then `~` and a
 /// hash of the exact name (64-bit FNV-1a, stable across builds).
 pub(crate) fn container_dir(root: &Path, name: &str) -> PathBuf {
     let hash = name.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
@@ -109,7 +109,7 @@ pub(crate) fn container_dir(root: &Path, name: &str) -> PathBuf {
     root.join(format!("{readable}~{hash:016x}"))
 }
 
-/// The manifest: length-prefixed strings (u32 LE): container name, display
+/// the manifest: length-prefixed strings (u32 LE): container name, display
 /// name, then each blob name.
 pub(crate) fn manifest(name: &str, display: &str, blobs: &[&str]) -> Vec<u8> {
     let mut out = Vec::new();
@@ -124,7 +124,7 @@ pub(super) struct Manifest {
     pub name: String,
     pub display: String,
     pub blobs: Vec<String>,
-    /// Captured during validation, in manifest order. Never reused across operations.
+    /// captured during validation, in manifest order. never reused across operations.
     pub blob_sizes: Vec<u64>,
 }
 
@@ -154,7 +154,7 @@ pub(super) fn version_number(name: &str) -> Option<u64> {
     digits.parse().ok()
 }
 
-// Both discovery and runtime recovery must stop at linked records. Treating
+// both discovery and runtime recovery must stop at linked records. treating
 // one as a valid new version could cause an older real save to be pruned.
 fn record_metadata(path: &Path) -> std::io::Result<std::fs::Metadata> {
     let meta = std::fs::symlink_metadata(path)?;
@@ -171,7 +171,7 @@ fn read_record(path: &Path) -> std::io::Result<Vec<u8>> {
     std::fs::read(path)
 }
 
-/// The name, display name and blob names of a complete version. A torn
+/// the name, display name and blob names of a complete version. a torn
 /// manifest, a different container or a missing blob permits an older version.
 pub(super) fn complete_manifest(path: &Path) -> std::io::Result<Option<Manifest>> {
     if !record_metadata(path)?.is_dir() {
@@ -185,9 +185,9 @@ pub(super) fn complete_manifest(path: &Path) -> std::io::Result<Option<Manifest>
     let Some(mut names) = parse_manifest(&manifest) else {
         return Ok(None);
     };
-    // New versions commit the blob count before the manifest. A truncated
+    // new versions commit the blob count before the manifest. a truncated
     // manifest may end exactly at a field boundary and still parse (#528).
-    // Older versions have no count and retain their existing format.
+    // older versions have no count and retain their existing format.
     match read_record(&path.join(BLOB_COUNT)) {
         Ok(count) if count == (names.blobs.len() as u32).to_le_bytes() => {}
         Ok(_) => return Ok(None),

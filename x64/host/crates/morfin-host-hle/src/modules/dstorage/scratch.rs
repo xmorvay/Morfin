@@ -1,6 +1,6 @@
-//! Reuse initialized file and inflate buffers (adapted from eyyun's
-//! larpcity/larp #1544). Archive reads and decoded store hits use the same
-//! slot. Both slots together retain at most the old store reader's allowance.
+//! reuse initialized file and inflate buffers (adapted from eyyun's
+//! larpcity/larp #1544). archive reads and decoded store hits use the same
+//! slot. both slots together retain at most the old store reader's allowance.
 
 use std::cell::RefCell;
 use std::collections::TryReserveError;
@@ -30,14 +30,14 @@ thread_local! {
     }) };
 }
 
-/// A request owns its bytes until its last use, including on decoder replay.
-/// The vector keeps its initialized high-water mark. Only the current prefix
+/// a request owns its bytes until its last use, including on decoder replay.
+/// the vector keeps its initialized high-water mark. only the current prefix
 /// is visible, and file reads must fill it completely before it can be used.
 pub(super) struct Scratch {
     bytes: Vec<u8>,
     len: usize,
     slot: Slot,
-    // The live-borrow count belongs to the thread that issued this buffer.
+    // the live-borrow count belongs to the thread that issued this buffer.
     _local: std::marker::PhantomData<*mut ()>,
 }
 
@@ -70,11 +70,11 @@ impl Scratch {
             if len + pool.idle[other].capacity() <= RETAIN_CAP {
                 return std::mem::take(&mut pool.idle[index]);
             }
-            // A previous two-stage decode may occupy the entire allowance.
+            // a previous two-stage decode may occupy the entire allowance.
             if slot == Slot::Read && pool.idle[other].len() >= len {
                 return std::mem::take(&mut pool.idle[other]);
             }
-            // Nested stages interrupt the streak, even if dropped out of order.
+            // nested stages interrupt the streak, even if dropped out of order.
             if pool.live == 1 {
                 let mib = len.div_ceil(MIB);
                 let count = match previous {
@@ -133,7 +133,7 @@ impl Drop for Scratch {
             let slot = self.slot as usize;
             if pool.live == 0 && matches!(pool.streak, Some((_, _, 3))) {
                 pool.streak = None;
-                // A conflict always allocated a fresh vector. Its initialized
+                // a conflict always allocated a fresh vector. its initialized
                 // length still holds the original request after truncate().
                 if pool.idle[slot].capacity() < self.bytes.len() {
                     pool.idle[1 - slot] = Vec::new();
@@ -223,7 +223,7 @@ mod tests {
         twice();
         assert!(Scratch::take_with(Slot::Read, 5 * MIB, |v, _| v.try_reserve_exact(usize::MAX)).is_err());
         twice();
-        // Even a retainable request may receive an over-cap allocation.
+        // even a retainable request may receive an over-cap allocation.
         let oversized = Scratch::take_with(Slot::Read, 5 * MIB, |v, _| {
             v.try_reserve_exact(RETAIN_CAP + 1)
         }).unwrap();

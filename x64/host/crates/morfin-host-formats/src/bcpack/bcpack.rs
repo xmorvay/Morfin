@@ -1,14 +1,14 @@
 //! BCPack: lossless packing of BC1-BC7 block streams, as the console's
-//! DirectStorage hardware unpacks them. Decode only; BC2 is left out (no
+//! DirectStorage hardware unpacks them. decode only; BC2 is left out (no
 //! title data uses it).
 //!
-//! A packed stream has no header. It is 12 or 16 interleaved rANS *lanes*;
+//! a packed stream has no header. it is 12 or 16 interleaved rANS *lanes*;
 //! each lane is a run of fragments (header byte, length, payload) coded with
 //! one of 128 static models, and a fixed schedule decides which lane takes
-//! the next input byte. The lanes' symbols form one record per block: two
+//! the next input byte. the lanes' symbols form one record per block: two
 //! back references (to one of the last 256 blocks, or to a per-format
 //! dictionary that stands in for blocks -1 to -255) and the residuals of the
-//! endpoints and indices against them. The models, the index rank tables,
+//! endpoints and indices against them. the models, the index rank tables,
 //! the BC7 control codes and the dictionaries are constants of the format,
 //! kept in `bcpack-tables.bin` beside this file ([`Tables::builtin`]).
 
@@ -32,18 +32,18 @@ const HISTORY: usize = 256;
 const DICTIONARY: usize = 255;
 /// rANS: decode while the state is above this, read while below.
 const LOW: u32 = 1 << 24;
-/// Input bytes per schedule round.
+/// input bytes per schedule round.
 const ROUND_BYTES: usize = 8;
 
-/// The tables morfin ships with (see [`Tables::parse`]).
+/// the tables morfin ships with (see [`Tables::parse`]).
 const BUILTIN: &[u8] = include_bytes!("bcpack-tables.bin");
 
-/// What decides this decoder's output: its source and its tables. The
+/// what decides this decoder's output: its source and its tables. the
 /// storage module's store of decoded results is valid only for the decoder
 /// that filled it, and is emptied when either changes.
 pub const IDENTITY: [&[u8]; 2] = [include_bytes!("bcpack.rs"), BUILTIN];
 
-/// Bytes of the table file (see [`Tables::parse`]).
+/// bytes of the table file (see [`Tables::parse`]).
 pub const TABLES_SIZE: usize = MODELS * BUCKETS * 2
     + 256
     + 64
@@ -53,7 +53,7 @@ pub const TABLES_SIZE: usize = MODELS * BUCKETS * 2
     + 512 * 2
     + DICTIONARY * (6 + 16 + 8 + 32 + 2 + 16 + 4 + 32 + 25 + 33 + 50 + 66);
 
-/// Endpoints and indices of BC1, BC3, BC4 and BC5: small unsigned values,
+/// endpoints and indices of BC1, BC3, BC4 and BC5: small unsigned values,
 /// summed per element modulo the element's width.
 #[derive(Clone, Copy, Default)]
 struct Plain {
@@ -63,7 +63,7 @@ struct Plain {
 
 #[derive(Clone, Copy, Default)]
 struct Bc6Ep {
-    /// Endpoint 0 R G B, then endpoints 1-3, left-aligned and biased.
+    /// endpoint 0 R G B, then endpoints 1-3, left-aligned and biased.
     e: [[u16; 3]; 4],
 }
 
@@ -76,7 +76,7 @@ struct Bc6Ix {
 #[derive(Clone, Copy, Default)]
 struct Bc7Ep {
     ctrl: u16,
-    /// Per subset: R0 R1 G0 G1 B0 B1 A0 A1, left-aligned.
+    /// per subset: R0 R1 G0 G1 B0 B1 A0 A1, left-aligned.
     rows: [[u16; 8]; 3],
 }
 
@@ -86,27 +86,27 @@ struct Bc7Ix {
     ix: [[i16; 16]; 2],
 }
 
-/// The format's constant tables.
+/// the format's constant tables.
 pub struct Tables {
     freq: [[u32; BUCKETS]; MODELS],
-    /// Each bucket's first slot; 65536 past the model's last, and one more
+    /// each bucket's first slot; 65536 past the model's last, and one more
     /// 65536 at the end so a bucket always has a next start.
     start: [[u32; BUCKETS + 1]; MODELS],
-    /// Per model, the bucket of the first slot of each 256-slot window: the
+    /// per model, the bucket of the first slot of each 256-slot window: the
     /// search for a slot's bucket starts there and seldom moves on.
     bucket: Box<[[u8; 256]; MODELS]>,
     /// ceil(2^32 / freq): exact division for the offsets inside a bucket.
     recip: [[u64; BUCKETS]; MODELS],
-    /// Per model, `(start[m][1..9] - 1) ^ 0x8000` for signed 16-bit SIMD
+    /// per model, `(start[m][1..9] - 1) ^ 0x8000` for signed 16-bit SIMD
     /// bucket comparisons across all 16 lanes at once.
     #[cfg(target_arch = "x86_64")]
     simd_start_m1_bias: [[u16; 8]; MODELS],
-    /// Indexed by `(model << 4) | bucket`: low 16 bits = effective start
+    /// indexed by `(model << 4) | bucket`: low 16 bits = effective start
     /// (`1` for bucket 0, `start[m][b]` for `b > 0`), high 16 bits = effective
     /// frequency (`freq[m][0] - 1` for bucket 0, `freq[m][b]` for `b > 0`).
     #[cfg(target_arch = "x86_64")]
     simd_start_freq: Box<[u32; MODELS * 16]>,
-    /// Indexed by `(model << 4) | bucket`: `0` for bucket 0, `1` sentinel when
+    /// indexed by `(model << 4) | bucket`: `0` for bucket 0, `1` sentinel when
     /// `b > 0 && freq[m][b] == 1` (since `ceil(2^32 / freq) >= 65538` for all
     /// `freq >= 2`), otherwise `recip[m][b] as u32`.
     #[cfg(target_arch = "x86_64")]
@@ -142,18 +142,18 @@ impl Reader<'_> {
 }
 
 impl Tables {
-    /// The tables morfin ships with.
+    /// the tables morfin ships with.
     pub fn builtin() -> Result<Tables, Error> {
         Tables::parse(BUILTIN)
     }
 
-    /// Reads the table file: 128 x 9 u16 model frequencies (per bucket, the
+    /// reads the table file: 128 x 9 u16 model frequencies (per bucket, the
     /// frequency of each of its symbols), the rank tables (BC1 256 B, BC3
     /// alpha 64 B and colour 256 B, BC4 64 B, BC5 64 B), 512 u16 BC7 control
     /// words, then 255 dictionary entries per format in format order: BC1
     /// 6 + 16 B, BC3 8 + 32 B, BC4 2 + 16 B, BC5 4 + 32 B, BC6H (u8 mode,
     /// 12 u16, u8 mode, 16 i16), BC7 (u16 control, 24 u16, 2 u8, 32 i16).
-    /// Little-endian, no padding. Every model must tile 65536.
+    /// little-endian, no padding. every model must tile 65536.
     pub fn parse(bytes: &[u8]) -> Result<Tables, Error> {
         Tables::parse_with(bytes, old_bc7_reading())
     }
@@ -179,7 +179,7 @@ impl Tables {
             for f in &mut freq[m] {
                 *f = u32::from(r.u16());
             }
-            // Model 16 g + shape has g + 2 buckets; bucket b > 0 holds 2^(b-1) symbols.
+            // model 16 g + shape has g + 2 buckets; bucket b > 0 holds 2^(b-1) symbols.
             let used = m / 16 + 2;
             let mut at = 0u32;
             for b in 0..used {
@@ -204,7 +204,7 @@ impl Tables {
                     simd_start_m1_bias[m][k] = ((start[m][k + 1] - 1) as u16) ^ 0x8000;
                 }
                 let base = m << 4;
-                // Bucket 0: effective start = 1, effective freq = freq[0] - 1, recip = 0.
+                // bucket 0: effective start = 1, effective freq = freq[0] - 1, recip = 0.
                 simd_start_freq[base] = 1 | ((freq[m][0] - 1) << 16);
                 simd_recip[base] = 0;
                 for b in 1..used {
@@ -246,7 +246,7 @@ impl Tables {
         let bc5 = plain(4, 32);
         let bc6 = (0..DICTIONARY)
             .map(|_| {
-                // The endpoint entry's mode byte plays no part in decoding.
+                // the endpoint entry's mode byte plays no part in decoding.
                 r.u8();
                 let mut ep = Bc6Ep::default();
                 for v in ep.e.as_flattened_mut() {
@@ -275,15 +275,15 @@ impl Tables {
                     bits: [r.u8(), r.u8()],
                     ..Default::default()
                 };
-                // The 32 index slots follow the widths. The first word holds
+                // the 32 index slots follow the widths. the first word holds
                 // the widths again in all entries but the first, yet the
                 // console's decoder (GDK BCPack.dll, compared byte for byte on
                 // the title's streams) takes it as pixel 0's index: read the
                 // old way, the stored indices land one pixel early and BC7
-                // blocks built from the dictionary come out wrong. The last
+                // blocks built from the dictionary come out wrong. the last
                 // word spills into set 1, which no entry uses (0 bits).
                 if old_bc7 {
-                    // The reading before the fix: skip the word, 31 indices.
+                    // the reading before the fix: skip the word, 31 indices.
                     r.u16();
                     for v in &mut ix.ix.as_flattened_mut()[..31] {
                         *v = r.u16() as i16;
@@ -324,7 +324,7 @@ impl Tables {
 }
 
 /// `MORFIN_BCPACK_OLD_BC7=1`: read the BC7 dictionary's indices as before the
-/// fix (skip the word after the widths, 31 indices), for an A/B. Off by
+/// fix (skip the word after the widths, 31 indices), for an A/B. off by
 /// default: that reading differs from the console's decoder.
 pub fn old_bc7_reading() -> bool {
     std::env::var_os("MORFIN_BCPACK_OLD_BC7").is_some_and(|v| v == "1")
@@ -336,8 +336,8 @@ thread_local! {
     static RECORDS: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Unpacks `src` (BC number `bc`, 1 and 3-7) into `dst`, whose length gives
-/// the block count. The stream carries no size: bytes after the last one the
+/// unpacks `src` (BC number `bc`, 1 and 3-7) into `dst`, whose length gives
+/// the block count. the stream carries no size: bytes after the last one the
 /// lanes need are ignored, a stream that runs out is an error.
 pub fn decode(bc: u8, src: &[u8], dst: &mut [u8], tables: &Tables) -> Result<(), Error> {
     decode_impl(bc, src, dst, tables, true)
@@ -399,10 +399,10 @@ fn decode_impl(
     })
 }
 
-// Lanes.
+// lanes.
 
-// The encoder can omit one or two trailing zero bytes from the normalized
-// state. See @wish131400's single-block streams (larpcity/larp#1855) and
+// the encoder can omit one or two trailing zero bytes from the normalized
+// state. see @wish131400's single-block streams (larpcity/larp#1855) and
 // @SergeAx's fast-bcpack decoder (skuza-oss/vodka#470).
 fn legal_end(x: u32) -> bool {
     x == LOW || x == LOW >> 8 || x == LOW >> 16
@@ -412,7 +412,7 @@ const BAD_END: Error = Error("invalid BCPack lane end state");
 
 #[derive(Clone, Copy, Default)]
 struct Lane {
-    /// Symbol bits - 1 at the full alphabet.
+    /// symbol bits - 1 at the full alphabet.
     width: u8,
     /// 0 header, 1 length (low byte), 2 length high byte, 3 payload.
     phase: u8,
@@ -428,7 +428,7 @@ struct Lane {
 }
 
 impl Lane {
-    /// One step: take the latched byte (header, length or payload) and
+    /// one step: take the latched byte (header, length or payload) and
     /// decode at most one symbol.
     fn step(&mut self, t: &Tables, draining: bool) -> Result<(), Error> {
         if self.phase != 3 {
@@ -438,7 +438,7 @@ impl Lane {
             self.need = true;
             match self.phase {
                 0 => {
-                    // The top two bits shrink the alphabet; width >= 3.
+                    // the top two bits shrink the alphabet; width >= 3.
                     let group = self.width - (b >> 6);
                     self.model = group * 16 + (b & 15);
                     self.reset = b & 0x10 != 0;
@@ -471,7 +471,7 @@ impl Lane {
         };
         self.need = self.left != 0 && self.latch.is_none();
         if draining {
-            // The last symbol has been handed off. Finish the declared
+            // the last symbol has been handed off. finish the declared
             // payload in feeder order, without starting another fragment.
             if x > LOW {
                 return Err(BAD_END);
@@ -481,10 +481,10 @@ impl Lane {
             let freq = &t.freq[usize::from(self.model)];
             let start = &t.start[usize::from(self.model)];
             let slot = x & 0xffff;
-            // The bucket: starts are ascending, and 65536 past the model's last.
+            // the bucket: starts are ascending, and 65536 past the model's last.
             let b = bucket_of(t, self.model, slot);
-            // Bucket 0 holds symbol 0, which owns slots 1 .. f[0] - 1 (slot 0
-            // is never used). Bucket b > 0 holds 2^(b-1) symbols of frequency
+            // bucket 0 holds symbol 0, which owns slots 1 .. f[0] - 1 (slot 0
+            // is never used). bucket b > 0 holds 2^(b-1) symbols of frequency
             // f[b] from start[b] on; offset and frequency are below 2^16, where
             // the reciprocal divides exactly.
             let (sym, f, rem) = if b == 0 {
@@ -497,8 +497,8 @@ impl Lane {
             self.x = (x >> 16).wrapping_mul(f).wrapping_add(rem);
             self.out = Some(sym as u8);
         } else if self.left != 0 || (consumed && x < LOW) {
-            // A short final refill spends one more cycle draining before
-            // requesting a header. Otherwise it takes another lane's byte.
+            // a short final refill spends one more cycle draining before
+            // requesting a header. otherwise it takes another lane's byte.
             self.x = x;
         } else {
             self.phase = 0;
@@ -516,8 +516,8 @@ impl Lane {
     }
 }
 
-/// The bucket holding `slot` (below 65536): the last whose start is at or
-/// below it. The window table gives the bucket of the window's first slot;
+/// the bucket holding `slot` (below 65536): the last whose start is at or
+/// below it. the window table gives the bucket of the window's first slot;
 /// later buckets that start inside the window are stepped over.
 #[inline]
 fn bucket_of(t: &Tables, model: u8, slot: u32) -> usize {
@@ -529,7 +529,7 @@ fn bucket_of(t: &Tables, model: u8, slot: u32) -> usize {
     b
 }
 
-/// Decodes `per` symbols per block on every lane into `records` (one record
+/// decodes `per` symbols per block on every lane into `records` (one record
 /// of `widths.len() * per` symbols per block), taking input from `fetch`
 /// (given the lane that takes the byte) in the order of the schedule: each
 /// round the lanes step in order and take at most 8 bytes between them.
@@ -553,7 +553,7 @@ fn lanes(
     let stride = widths.len() * per;
     let full = (1u32 << widths.len()) - 1;
     let (mut pos, mut done, mut idle) = (0, 0u32, 0);
-    // Where symbol `pos` of lane 0 goes; lane j's is `per * j` further on.
+    // where symbol `pos` of lane 0 goes; lane j's is `per * j` further on.
     let mut at = 0;
     while pos < blocks * per {
         let last = pos + 1 == blocks * per;
@@ -572,7 +572,7 @@ fn lanes(
                 lane.latch = Some(b);
                 taken += 1;
             }
-            // Neither a full round nor EOF grants a missing byte.
+            // neither a full round nor EOF grants a missing byte.
             lane.stalled = waiting || (lane.need && lane.latch.is_none());
             if !lane.stalled
                 && let Some(sym) = lane.out.take()
@@ -595,7 +595,7 @@ fn lanes(
             done = 0;
             moved = true;
         }
-        // Nothing read and nothing delivered for a few rounds: no lane can go on.
+        // nothing read and nothing delivered for a few rounds: no lane can go on.
         idle = if taken > 0 || moved { 0 } else { idle + 1 };
         if idle > 3 {
             return Err(Error("the stream ends early or is corrupt"));
@@ -604,7 +604,7 @@ fn lanes(
     Ok(())
 }
 
-/// Decodes `src` into `records` using runtime-dispatched AVX2 SIMD when
+/// decodes `src` into `records` using runtime-dispatched AVX2 SIMD when
 /// available, falling back to [`lanes`] on other CPUs.
 fn lanes_decode(
     t: &Tables,
@@ -632,10 +632,10 @@ mod simd {
     #[repr(C, align(64))]
     struct Align64<T>(T);
 
-    /// Base symbol of each bucket: `[0, 1, 2, 4, 8, 16, 32, 64, 128, ...]`.
+    /// base symbol of each bucket: `[0, 1, 2, 4, 8, 16, 32, 64, 128, ...]`.
     const BASE_SYM_LUT: [u8; 16] = [0, 1, 2, 4, 8, 16, 32, 64, 128, 0, 0, 0, 0, 0, 0, 0];
 
-    /// For each 8-bit mask `m`, `EXPAND_SHUF[m][i]` gives the contiguous source
+    /// for each 8-bit mask `m`, `EXPAND_SHUF[m][i]` gives the contiguous source
     /// byte index `popcnt(m & ((1 << i) - 1))` when bit `i` is set, else `0x80`.
     const EXPAND_SHUF: [[u8; 8]; 256] = {
         let mut table = [[0x80u8; 8]; 256];
@@ -655,7 +655,7 @@ mod simd {
         table
     };
 
-    /// For each 8-bit mask `m`, `EXPAND_BLEND[m][i]` is `0xFF` when bit `i` is
+    /// for each 8-bit mask `m`, `EXPAND_BLEND[m][i]` is `0xFF` when bit `i` is
     /// set and `0x00` when clear (for `vblendvb` / byte masking).
     const EXPAND_BLEND: [[u8; 8]; 256] = {
         let mut table = [[0u8; 8]; 256];
@@ -690,7 +690,7 @@ mod simd {
         (can_take, take, want ^ take)
     }
 
-    // Only needed at fragment boundaries, including the final row.
+    // only needed at fragment boundaries, including the final row.
     #[target_feature(enable = "avx2")]
     fn check_ends(mut mask: u16, lo: __m256i, hi: __m256i) -> Result<(), Error> {
         let mut states = [0u32; 16];
@@ -811,7 +811,7 @@ mod simd {
         let unit_m = _mm256_cmpeq_epi32(rc, v_one);
         let q = _mm256_blendv_epi8(q_mul, offset, unit_m);
 
-        // Algebraic identity mod 2^32:
+        // algebraic identity mod 2^32:
         // `(x >> 16) * f + (offset - q * f) == ((x >> 16) - q) * f + offset`.
         let x_dec = _mm256_add_epi32(
             _mm256_mullo_epi32(_mm256_sub_epi32(_mm256_srli_epi32(x_cur, 16), q), eff_freq),
@@ -883,7 +883,7 @@ mod simd {
             let p3_mask = step_mask & in_phase3;
             let non_p3 = step_mask & !in_phase3;
 
-            // 1. Header / length transitions (rare).
+            // 1. header / length transitions (rare).
             if non_p3 != 0 {
                 let mut m = non_p3 & has_latch;
                 if m != 0 {
@@ -951,7 +951,7 @@ mod simd {
                 }
             }
 
-            // 2. Hot rANS step across all active phase-3 lanes in parallel (2 x 8-wide AVX2).
+            // 2. hot rANS step across all active phase-3 lanes in parallel (2 x 8-wide AVX2).
             if p3_mask != 0 {
                 unsafe {
                     let lt_lo = _mm256_cmpgt_epi32(v_low_bias, _mm256_xor_si256(x_lo, v_sign));
@@ -988,16 +988,16 @@ mod simd {
                     let gt_low = (_mm256_movemask_ps(_mm256_castsi256_ps(gt_lo)) as u16)
                         | ((_mm256_movemask_ps(_mm256_castsi256_ps(gt_hi)) as u16) << 8);
 
-                    // Like Lane::step, a lane that delivered its last symbol
-                    // drains only its own remaining bytes. It cannot restart.
+                    // like Lane::step, a lane that delivered its last symbol
+                    // drains only its own remaining bytes. it cannot restart.
                     let draining = if last { done } else { 0 };
                     let decode_mask = p3_mask & gt_low;
                     if decode_mask & draining != 0 {
                         return Err(super::BAD_END);
                     }
                     let mut end_frag = p3_mask & !gt_low & left_zero & !draining;
-                    // A refill below LOW must drain for one cycle, just
-                    // like Lane::step. An exact LOW can request a header now.
+                    // a refill below LOW must drain for one cycle, just
+                    // like Lane::step. an exact LOW can request a header now.
                     if end_frag & consume != 0 {
                         let low = _mm256_set1_epi32(LOW as i32);
                         let eq_lo = _mm256_cmpeq_epi32(x_cur_lo, low);
@@ -1006,13 +1006,13 @@ mod simd {
                             | ((_mm256_movemask_ps(_mm256_castsi256_ps(eq_hi)) as u16) << 8);
                         end_frag &= !consume | at_low;
                     }
-                    // Commit every refill. A reset clears its state below.
+                    // commit every refill. a reset clears its state below.
                     let carry_mask = consume & !gt_low;
 
                     need = (need & !p3_mask) | (p3_mask & (left_nz | end_frag) & !has_latch);
 
                     if decode_mask != 0 {
-                        // Pack all 16 slots into one __m256i (16 x u16) for single-pass bucket search.
+                        // pack all 16 slots into one __m256i (16 x u16) for single-pass bucket search.
                         let sl_lo = _mm256_and_si256(x_cur_lo, v_0xffff);
                         let sl_hi = _mm256_and_si256(x_cur_hi, v_0xffff);
                         let slot16 =
@@ -1070,7 +1070,7 @@ mod simd {
                             x_cur_hi, b32_hi, model_hi, sf_ptr, rc_ptr, v_0xffff, v_one,
                         );
 
-                        // Pack 16 q values (0..128) and 16 b values (0..8) to bytes.
+                        // pack 16 q values (0..128) and 16 b values (0..8) to bytes.
                         let q16 = _mm256_permute4x64_epi64::<0xD8>(_mm256_packus_epi32(q_lo, q_hi));
                         let q_bytes = _mm_packus_epi16(
                             _mm256_castsi256_si128(q16),
@@ -1126,7 +1126,7 @@ mod simd {
                 }
             }
 
-            // 3. Round-robin byte schedule with branchless vpshufb scatter.
+            // 3. round-robin byte schedule with branchless vpshufb scatter.
             let waiting = out_valid & done;
             let want = need & !waiting;
             let (can_take, take_mask, overflow) = schedule_take(want, src.len() - src_pos);
@@ -1152,7 +1152,7 @@ mod simd {
 
             stalled = waiting | overflow;
 
-            // 4. Deliver decoded symbols into current row; flush when all lanes finish `pos`.
+            // 4. deliver decoded symbols into current row; flush when all lanes finish `pos`.
             let deliver = out_valid & !stalled;
             if deliver != 0 {
                 unsafe {
@@ -1170,8 +1170,8 @@ mod simd {
                     return Err(Error("the stream ends early or is corrupt"));
                 }
             }
-            // Once all symbols have been delivered, each pending byte is
-            // either latched or awaiting a grant. A drain can finish on a
+            // once all symbols have been delivered, each pending byte is
+            // either latched or awaiting a grant. a drain can finish on a
             // round with no deliveries.
             if done == active_mask && (!last || (has_latch | stalled) == 0) {
                 if last {
@@ -1188,9 +1188,9 @@ mod simd {
     }
 }
 
-// Blocks.
+// blocks.
 
-/// The record's endpoint and index references.
+/// the record's endpoint and index references.
 fn references(s: &[u8], paired: bool) -> (usize, usize) {
     let (d, ix) = if paired {
         (interleave(s[0], s[1]), interleave(s[2], s[3]))
@@ -1201,7 +1201,7 @@ fn references(s: &[u8], paired: bool) -> (usize, usize) {
     (usize::from(ix.wrapping_add(delta)), usize::from(ix))
 }
 
-/// Two 4-bit symbols, the first on the even bits.
+/// two 4-bit symbols, the first on the even bits.
 #[inline]
 fn interleave(a: u8, b: u8) -> u8 {
     const SPREAD4: [u8; 16] = [
@@ -1211,7 +1211,7 @@ fn interleave(a: u8, b: u8) -> u8 {
     SPREAD4[usize::from(a & 15)] | (SPREAD4[usize::from(b & 15)] << 1)
 }
 
-/// Block `i`'s reference `r`: 0 none, else `r` blocks back, before the first
+/// block `i`'s reference `r`: 0 none, else `r` blocks back, before the first
 /// block into the dictionary.
 fn pick<'a, T>(i: usize, r: usize, history: &'a [T], dictionary: &'a [T], zero: &'a T) -> &'a T {
     match r {
@@ -1221,13 +1221,13 @@ fn pick<'a, T>(i: usize, r: usize, history: &'a [T], dictionary: &'a [T], zero: 
     }
 }
 
-/// Zigzag residual (0, -1, 1, -2, ...) modulo 2^bits.
+/// zigzag residual (0, -1, 1, -2, ...) modulo 2^bits.
 fn zz(v: u8, bits: u32) -> u8 {
     let mask = ((1u32 << bits) - 1) as u8;
     ((v >> 1) ^ if v & 1 != 0 { mask } else { 0 }) & mask
 }
 
-/// Element widths of the plain formats' endpoints and indices.
+/// element widths of the plain formats' endpoints and indices.
 struct Widths {
     ep: [u8; 8],
     ix: [u8; 32],
@@ -1306,7 +1306,7 @@ fn bc1_residual(t: &Tables, s: &[u8]) -> Plain {
 }
 
 fn bc3_residual(t: &Tables, s: &[u8]) -> Plain {
-    // Colour lanes carry each channel's two endpoints together.
+    // colour lanes carry each channel's two endpoints together.
     let mut v = Plain {
         ep: [
             zz(s[14], 5),
@@ -1341,7 +1341,7 @@ fn bc5_residual(t: &Tables, s: &[u8]) -> Plain {
     v
 }
 
-/// Indices along the endpoint line -> BC1 and BC4 codes.
+/// indices along the endpoint line -> BC1 and BC4 codes.
 const BC1_CODE: [u32; 4] = [0, 2, 3, 1];
 const BC4_CODE: [u64; 8] = [0, 2, 3, 4, 5, 6, 7, 1];
 
@@ -1383,7 +1383,7 @@ fn bc5_pack(v: &Plain, out: &mut [u8]) {
     bc4_alpha(v.ep[2], v.ep[3], &v.ix[16..], &mut out[8..]);
 }
 
-/// A byte's even and odd bits as two zigzag-coded 4-bit residuals.
+/// a byte's even and odd bits as two zigzag-coded 4-bit residuals.
 #[inline]
 fn nibbles(b: u8, odd_first: bool) -> [i16; 2] {
     const LUT: [[i16; 2]; 256] = {
@@ -1409,7 +1409,7 @@ fn nibbles(b: u8, odd_first: bool) -> [i16; 2] {
     if odd_first { [odd, even] } else { [even, odd] }
 }
 
-/// Index residual plus reference, both left-aligned to 16 bits at their own
+/// index residual plus reference, both left-aligned to 16 bits at their own
 /// widths, back to `bits` bits (signed).
 fn add_index(cur: i16, bits: u8, refv: i16, ref_bits: u8) -> i16 {
     let up = |v: i16, b: u8| {
@@ -1423,7 +1423,7 @@ fn add_index(cur: i16, bits: u8, refv: i16, ref_bits: u8) -> i16 {
     if bits == 0 { 0 } else { sum >> (16 - bits) }
 }
 
-/// Little-endian bit writer for one 128-bit block.
+/// little-endian bit writer for one 128-bit block.
 #[derive(Default)]
 struct Bits {
     v: u128,
@@ -1441,7 +1441,7 @@ impl Bits {
 
 // BC7.
 
-/// Public BC7 anchor indices: second subset of two; second and third of three.
+/// public BC7 anchor indices: second subset of two; second and third of three.
 const ANCHOR2: [u8; 64] = [
     15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 2, 8, 2, 2, 8, 8, 15, 2, 8,
     2, 2, 8, 8, 2, 2, 15, 15, 6, 8, 2, 8, 15, 15, 2, 8, 2, 2, 2, 15, 15, 6, 6, 2, 6, 8, 15, 15, 2,
@@ -1458,7 +1458,7 @@ const ANCHOR3B: [u8; 64] = [
     15, 15, 15, 15, 15, 15, 15, 3, 15, 15, 8,
 ];
 
-/// Endpoint bits of R G B A per mode (public), before p-bits and rotation.
+/// endpoint bits of R G B A per mode (public), before p-bits and rotation.
 const BC7_BITS: [[u8; 4]; 8] = [
     [4, 4, 4, 0],
     [6, 6, 6, 0],
@@ -1469,7 +1469,7 @@ const BC7_BITS: [[u8; 4]; 8] = [
     [7, 7, 7, 7],
     [5, 5, 5, 5],
 ];
-/// Index bits of the primary and secondary sets per mode.
+/// index bits of the primary and secondary sets per mode.
 const BC7_INDEX: [[u8; 2]; 8] = [
     [3, 0],
     [3, 0],
@@ -1485,7 +1485,7 @@ fn pbits(mode: u16) -> bool {
     matches!(mode, 0 | 1 | 3 | 6 | 7)
 }
 
-/// Channel precisions: the p-bit is red's lowest bit; rotation swaps alpha
+/// channel precisions: the p-bit is red's lowest bit; rotation swaps alpha
 /// with the rotated channel.
 fn bc7_precision(ctrl: u16) -> [u8; 4] {
     let (mode, rot) = (ctrl & 7, usize::from(ctrl >> 3 & 3));
@@ -1545,7 +1545,7 @@ fn bc7<'a>(
             ctrl,
             ..Default::default()
         };
-        // Rows the reference lacks build on its first row.
+        // rows the reference lacks build on its first row.
         let common = subsets.min(usize::from((r.ctrl & 0xff) >> 6));
         let columns = if prec[3] > 0 { 8 } else { 6 };
         for c in 0..columns {
@@ -1655,7 +1655,7 @@ fn bc7_pack(ep: &Bc7Ep, ix: &Bc7Ix, prec: [u8; 4], out: &mut [u8]) {
 
 // BC6H.
 
-/// Bits of endpoint 0, then of the other endpoints' R, G, B, per mode 1-14.
+/// bits of endpoint 0, then of the other endpoints' R, G, B, per mode 1-14.
 const BC6_BITS: [[u8; 4]; 15] = [
     [0; 4],
     [10, 5, 5, 5],
@@ -1673,7 +1673,7 @@ const BC6_BITS: [[u8; 4]; 15] = [
     [12, 8, 8, 8],
     [16, 4, 4, 4],
 ];
-/// Mode code and its width, modes 1-14.
+/// mode code and its width, modes 1-14.
 const BC6_CODE: [(u64, u32); 15] = [
     (0, 0),
     (0, 2),
@@ -1692,7 +1692,7 @@ const BC6_CODE: [(u64, u32); 15] = [
     (15, 5),
 ];
 
-/// A run of the public BC6H layout: `len` bits of channel `ch` (0-2; 3 is
+/// a run of the public BC6H layout: `len` bits of channel `ch` (0-2; 3 is
 /// the partition) of endpoint `ep`, from bit `first` up.
 #[derive(Clone, Copy)]
 struct Run {
@@ -1711,7 +1711,7 @@ const G: u8 = 1;
 const B: u8 = 2;
 const D: Run = r(3, 0, 0, 5);
 
-/// The header after the mode bits, per mode 1-14. Modes 13 and 14 write the
+/// the header after the mode bits, per mode 1-14. modes 13 and 14 write the
 /// high base bits in ascending order (what the console's packer does).
 #[rustfmt::skip]
 const BC6_LAYOUT: [&[Run]; 15] = [
@@ -1837,7 +1837,7 @@ fn bc6<'a>(
         };
         let r = &pick(i, ep_ref, &history, dictionary, &zero).0;
         let mut ep = Bc6Ep::default();
-        // Endpoint 0 at the base precision, the others per channel; the
+        // endpoint 0 at the base precision, the others per channel; the
         // reference is cut by the mask after the sum.
         let mask = |sh: u32| 0xffffu16 << sh;
         for ((e, &r), res) in ep.e[0].iter_mut().zip(&r.e[0]).zip(e0) {

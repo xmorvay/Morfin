@@ -1,7 +1,7 @@
-//! Lighting past 4096 px. The title's lighting tile list packs a 16 px screen tile as `x | y << 8 | flags << 16`, so
-//! x stops at 255 and everything right of 4096 render px is left unlit (a hard dark strip). Bit 8 of x moves into
+//! lighting past 4096 px. the title's lighting tile list packs a 16 px screen tile as `x | y << 8 | flags << 16`, so
+//! x stops at 255 and everything right of 4096 render px is left unlit (a hard dark strip). bit 8 of x moves into
 //! bit 30 (flags bit 14, which the title neither sets nor tests): entries with x < 256 stay exactly as they were, so a
-//! program not recognised here behaves as it did before. The one program writing the list and the ones reading it are
+//! program not recognised here behaves as it did before. the one program writing the list and the ones reading it are
 //! found by their instructions and rewritten as the title hands them to the device.
 use std::ffi::c_void;
 use std::sync::OnceLock;
@@ -37,7 +37,7 @@ enum Site {
 }
 
 impl Site {
-    /// The instructions that take the two words' place.
+    /// the instructions that take the two words' place.
     fn stub(&self, old: [u32; 2]) -> Vec<u32> {
         let v = |r: u32| 256 + r;
         match *self {
@@ -52,9 +52,9 @@ impl Site {
     }
 }
 
-/// The instructions (word index) to rewrite in a program that reads or writes the tile list.
+/// the instructions (word index) to rewrite in a program that reads or writes the tile list.
 fn sites(w: &[u32]) -> Vec<(usize, Site)> {
-    // Per (vector, source register): which of x, y, flags are extracted, and where x is.
+    // per (vector, source register): which of x, y, flags are extracted, and where x is.
     let mut seen: Vec<((bool, u32), u8, Vec<(usize, u32)>)> = vec![];
     for i in 1..w.len() {
         let (op, a) = (w[i - 1], w[i]);
@@ -97,7 +97,7 @@ fn sites(w: &[u32]) -> Vec<(usize, Site)> {
     out
 }
 
-/// Rewrites the program's tile reads and writes, with the added instructions in the padding after it. None: not a
+/// rewrites the program's tile reads and writes, with the added instructions in the padding after it. None: not a
 /// tile list program (or no room).
 fn patch_code(code: &[u32]) -> Option<Vec<u32>> {
     let sites = sites(code);
@@ -115,7 +115,7 @@ fn patch_code(code: &[u32]) -> Option<Vec<u32>> {
         if free > w.len() {
             return None;
         }
-        // Where to jump from `a` to get to `b`: b, or a relay. A jump reaches 32767 words and the largest programs
+        // where to jump from `a` to get to `b`: b, or a relay. a jump reaches 32767 words and the largest programs
         // are longer: a two-word bit extract about halfway moves to the padding and its place holds both jumps.
         let mut hop = |w: &mut Vec<u32>, a: usize, b: usize| -> Option<usize> {
             if near(a, b) {
@@ -157,7 +157,7 @@ fn put(b: &mut [u8], at: usize, v: usize) {
     b[at..at + 4].copy_from_slice(&(v as u32).to_le_bytes());
 }
 
-/// The container with its compute program rewritten; None: not a tile list program, hand over the title's own.
+/// the container with its compute program rewritten; None: not a tile list program, hand over the title's own.
 pub fn widen(container: &[u8]) -> Option<Vec<u8>> {
     if container.get(..4)? != b"DXBC" {
         return None;
@@ -192,7 +192,7 @@ pub fn widen(container: &[u8]) -> Option<Vec<u8>> {
     for (to, w) in code.chunks_exact_mut(4).zip(patch_code(&words)?) {
         to.copy_from_slice(&w.to_le_bytes());
     }
-    // The new blob goes at the end of the part (it may pack larger than the old one).
+    // the new blob goes at the end of the part (it may pack larger than the old one).
     let new = miniz_oxide::deflate::compress_to_vec_zlib(&raw, 6);
     data.resize(data.len().next_multiple_of(4), 0);
     let off = data.len();
@@ -219,7 +219,7 @@ pub fn widen(container: &[u8]) -> Option<Vec<u8>> {
 }
 
 // ---- handing the title's compute programs over ----
-/// The game image, for its import slot of D3D12XboxCreateDevice.
+/// the game image, for its import slot of D3D12XboxCreateDevice.
 pub static GAME: AtomicUsize = AtomicUsize::new(0);
 pub const CREATE_DEVICE_IAT: usize = 0x6793C18;
 
@@ -227,12 +227,12 @@ type CreateDevice = unsafe extern "system" fn(usize, usize, usize, *mut *const *
 type CreateCompute = unsafe extern "system" fn(usize, *const [usize; 7], usize, usize) -> i32;
 type CreateComputeX = unsafe extern "system" fn(usize, *const [usize; 7], u32, usize, usize, usize) -> i32;
 type CreateStream = unsafe extern "system" fn(usize, *const [usize; 2], usize, usize) -> i32;
-/// Device vtable slots: CreateComputePipelineState, CreateComputePipelineStateX, CreatePipelineState.
+/// device vtable slots: CreateComputePipelineState, CreateComputePipelineStateX, CreatePipelineState.
 const SLOTS: [usize; 3] = [11, 62, 86];
 static ORIGINAL: OnceLock<[usize; 3]> = OnceLock::new();
 static DONE: AtomicUsize = AtomicUsize::new(0);
 
-/// The new container for the (pointer, length) the title is about to compile.
+/// the new container for the (pointer, length) the title is about to compile.
 unsafe fn widened(code: usize, len: usize) -> Option<Vec<u8>> {
     if code == 0 || len == 0 {
         return None;
@@ -268,7 +268,7 @@ unsafe extern "system" fn compute_x(this: usize, desc: *const [usize; 7], n: u32
     unsafe { with_desc(desc, |d| f(this, d, n, ext, iid, out)) }
 }
 
-/// A stream is (size, subobjects); each is a u32 type and its data, 8-byte aligned. Compute is type 6.
+/// a stream is (size, subobjects); each is a u32 type and its data, 8-byte aligned. compute is type 6.
 unsafe extern "system" fn stream(this: usize, desc: *const [usize; 2], iid: usize, out: usize) -> i32 {
     let f: CreateStream = unsafe { std::mem::transmute(ORIGINAL.get().unwrap()[2]) };
     let Some(&[size, data]) = (unsafe { desc.as_ref() }) else { return unsafe { f(this, desc, iid, out) } };
@@ -295,7 +295,7 @@ unsafe extern "system" fn stream(this: usize, desc: *const [usize; 2], iid: usiz
     unsafe { f(this, desc, iid, out) }
 }
 
-/// Stands in for the game's D3D12XboxCreateDevice: creates the device, then takes over its compute pipeline methods.
+/// stands in for the game's D3D12XboxCreateDevice: creates the device, then takes over its compute pipeline methods.
 pub unsafe extern "system" fn create_device(adapter: usize, params: usize, iid: usize, out: *mut *const *const usize) -> i32 {
     let real: CreateDevice = unsafe { std::mem::transmute(*((GAME.load(Relaxed) + CREATE_DEVICE_IAT) as *const usize)) };
     let hr = unsafe { real(adapter, params, iid, out) };
@@ -334,7 +334,7 @@ mod tests {
     fn reader() -> Vec<u32> {
         padded([bfe(8, 7, KEEP_BFE_X), bfe(10, 7, BFE_Y), bfe(9, 7, BFE_FLAGS)].concat())
     }
-    /// Where the branch at `at` goes.
+    /// where the branch at `at` goes.
     fn target(w: &[u32], at: usize) -> usize {
         assert_eq!(w[at] & 0xffff_0000, 0xbf82_0000, "branch at {at}");
         (at as i64 + 1 + w[at] as u16 as i16 as i64) as usize

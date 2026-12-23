@@ -1,13 +1,13 @@
-//! Keyboard key caps or PlayStation symbols in place of the title's Xbox
+//! keyboard key caps or PlayStation symbols in place of the title's Xbox
 //! button pictures.
 //!
-//! The title draws a control's prompt as an icon of one UI movie, picked by
+//! the title draws a control's prompt as an icon of one UI movie, picked by
 //! an icon number, and has icons for gamepad controls only. [`key_caps`]
 //! redraws that movie: each icon becomes the key that the keyboard's stand-in
 //! gamepad binds to the icon's control. [`playstation`] redraws the letters
 //! of the buttons as a PlayStation pad's symbols. [`hook`] hands the redrawn
-//! movie to the title. The movie is recognised by its structure, and nothing
-//! of it is kept here. Prompts do not follow rebinding; they follow a device
+//! movie to the title. the movie is recognised by its structure, and nothing
+//! of it is kept here. prompts do not follow rebinding; they follow a device
 //! change only from the next load of the icon movie (`hook::Pick`), and the
 //! title's animated prompts keep their own pictures.
 
@@ -30,12 +30,12 @@ mod font;
 pub mod hook;
 mod playstation;
 
-/// What the icon movie's button pictures become.
+/// what the icon movie's button pictures become.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Style {
-    /// Key caps of the keys the keyboard's stand-in gamepad binds.
+    /// key caps of the keys the keyboard's stand-in gamepad binds.
     KeyCaps,
-    /// A PlayStation pad's symbols, in the title's own button frames.
+    /// a PlayStation pad's symbols, in the title's own button frames.
     PlayStation,
 }
 
@@ -57,30 +57,30 @@ impl Style {
     }
 }
 
-/// An offset from an image's base to an 8-byte pointer.
+/// an offset from an image's base to an 8-byte pointer.
 #[derive(Debug, Clone, Copy)]
 pub struct PointerOffset(pub u32);
 
-/// An offset from an image's base to a function's first instruction.
+/// an offset from an image's base to a function's first instruction.
 #[derive(Debug, Clone, Copy)]
 pub struct CodeOffset(pub u32);
 
-/// Where a build keeps what the hook needs.
+/// where a build keeps what the hook needs.
 #[derive(Debug, Clone, Copy)]
 pub struct HookOffsets {
-    /// The pointer through which the UI runtime calls the function that
+    /// the pointer through which the UI runtime calls the function that
     /// builds a movie's address from a request.
     pub movie_address_builder: PointerOffset,
-    /// The function that assigns C text to a UI runtime string.
+    /// the function that assigns C text to a UI runtime string.
     pub string_assign: CodeOffset,
-    /// The UI runtime's `ApplicationDomain.getDefinition(name)`, through
+    /// the UI runtime's `ApplicationDomain.getDefinition(name)`, through
     /// which the title's movies look up each icon's class as they show it.
     pub class_lookup: CodeOffset,
-    /// Its first instructions, whole, with no relative operand.
+    /// its first instructions, whole, with no relative operand.
     pub class_lookup_entry: &'static [u8],
 }
 
-/// The icon numbers and the gamepad controls each one pictures: the
+/// the icon numbers and the gamepad controls each one pictures: the
 /// numbers in the class names of the icon movie's sprites (Series 1.0.2.1),
 /// matched to the pictures the title's own icons show.
 const ICONS: &[(u32, &[PadControl])] = {
@@ -140,33 +140,33 @@ const ICONS: &[(u32, &[PadControl])] = {
     ]
 };
 
-/// A movie with fewer icons than this is not the icon movie.
+/// a movie with fewer icons than this is not the icon movie.
 const FEWEST_ICONS: usize = 20;
-/// Controls whose icons the icon movie has besides.
+/// controls whose icons the icon movie has besides.
 const FACE_BUTTONS: [PadControl; 4] = [PadControl::A, PadControl::B, PadControl::X, PadControl::Y];
 
-/// One icon cell: 64 pixels of 20 twips, the size of the title's own icon
+/// one icon cell: 64 pixels of 20 twips, the size of the title's own icon
 /// pictures (Series 1.0.2.1).
 const CELL_TWIPS: i32 = 1280;
-/// The cap's distance from the cell's edge and its corner radius.
+/// the cap's distance from the cell's edge and its corner radius.
 const CAP_MARGIN_TWIPS: i32 = 50;
 const CAP_RADIUS_TWIPS: i32 = 220;
-/// The label's distance from the cell's edge.
+/// the label's distance from the cell's edge.
 const LABEL_MARGIN_TWIPS: i32 = 250;
-/// The tallest a row of a label is drawn: half the cell, so that a letter
+/// the tallest a row of a label is drawn: half the cell, so that a letter
 /// and a sign of one key are drawn the same height.
 const TALLEST_ROW_TWIPS: f64 = 640.0;
-/// The distance between a label's two rows, in ems.
+/// the distance between a label's two rows, in ems.
 const ROW_EMS: f64 = 1.05;
 
 const WHITE: [u8; 4] = [0xFF; 4];
 const BLACK: [u8; 4] = [0, 0, 0, 0xFF];
 
-/// A position in ems, x right; y up from the baseline in a glyph, down from
+/// a position in ems, x right; y up from the baseline in a glyph, down from
 /// the first row's baseline once placed in a label.
 pub(crate) type EmPoint = [f64; 2];
 
-/// A character's outline, outer contours clockwise, and how far the pen
+/// a character's outline, outer contours clockwise, and how far the pen
 /// moves after it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Glyph {
@@ -174,8 +174,8 @@ pub(crate) struct Glyph {
     pub(crate) advance_ems: f64,
 }
 
-/// What a key cap shows for a virtual key; `None` for a key without one.
-/// Mouse buttons (virtual keys 1, 2, 4, 5 and 6) and the modifiers are there
+/// what a key cap shows for a virtual key; `None` for a key without one.
+/// mouse buttons (virtual keys 1, 2, 4, 5 and 6) and the modifiers are there
 /// for the mouse and keyboard bindings ([`use_bound_keys`]); the stand-in
 /// pad binds none of them.
 fn key_label(virtual_key: u8) -> Option<&'static str> {
@@ -226,7 +226,7 @@ fn key_label(virtual_key: u8) -> Option<&'static str> {
             DIGITS.get(at..=at)?
         }
         b'A'..=b'Z' => {
-            // As the player's keyboard prints it ([`use_printed_letters`]).
+            // as the player's keyboard prints it ([`use_printed_letters`]).
             let letter = PRINTED
                 .get()
                 .map_or(virtual_key, |p| p[usize::from(virtual_key - b'A')]);
@@ -237,45 +237,45 @@ fn key_label(virtual_key: u8) -> Option<&'static str> {
     })
 }
 
-/// The letter the player's keyboard prints where the US layout has each of A to Z, for
+/// the letter the player's keyboard prints where the US layout has each of A to Z, for
 /// the letters read by their place (`morfin_host_core::pad::LETTER_POSITIONS`): on AZERTY the
 /// prompt for forward shows Z, the key pressed, not W. Unset: the US letters.
 static PRINTED: OnceLock<[u8; 26]> = OnceLock::new();
 
-/// Has the prompts name letters as `printed` gives them (`gameinput::printed_letters`).
-/// Called before the hook is placed; `false` when given already.
+/// has the prompts name letters as `printed` gives them (`gameinput::printed_letters`).
+/// called before the hook is placed; `false` when given already.
 pub fn use_printed_letters(printed: [u8; 26]) -> bool {
     PRINTED.set(printed).is_ok()
 }
 
-/// The keys F1's MOUSE AND KEYBOARD binds to each control (`bindings.ini`),
+/// the keys F1's MOUSE AND KEYBOARD binds to each control (`bindings.ini`),
 /// when it is on: the prompts show those in place of the stand-in pad's.
 static BOUND_KEYS: OnceLock<Vec<(PadControl, Vec<u8>)>> = OnceLock::new();
 
-/// Has the prompts show `keys` (each control's keys, first choice first)
-/// instead of the stand-in pad's. Called before the hook is placed; `false`
-/// when keys were given already. A control that none of its keys can name
+/// has the prompts show `keys` (each control's keys, first choice first)
+/// instead of the stand-in pad's. called before the hook is placed; `false`
+/// when keys were given already. a control that none of its keys can name
 /// (bound to the mouse wheel, or not at all: the right stick is the mouse)
 /// keeps its gamepad picture.
 pub fn use_bound_keys(keys: Vec<(PadControl, Vec<u8>)>) -> bool {
     BOUND_KEYS.set(keys).is_ok()
 }
 
-// Keep controller pictures and menu bindings independent of gameplay. The
+// keep controller pictures and menu bindings independent of gameplay. the
 // title caches icons, so swap the *keyboard child* of a live icon, never the
-// icon class itself. One nibble per physical pad source holds the inverse
-// mapping into the movie's prebuilt labels. Zero selects the usual key cap.
+// icon class itself. one nibble per physical pad source holds the inverse
+// mapping into the movie's prebuilt labels. zero selects the usual key cap.
 static DRIVING_KEYS: OnceLock<Vec<(PadControl, Vec<u8>)>> = OnceLock::new();
 static KEY_CAPS: AtomicU64 = AtomicU64::new(0);
-// Title icon numbers in 0x3000..0x300f source order.
+// title icon numbers in 0x3000..0x300f source order.
 const PAD_ICONS: [u32; 16] = [4, 7, 5, 6, 33, 31, 30, 32, 34, 35, 16, 36, 37, 25, 39, 38];
-// The nine classic action sources in native_actions::FOOT. The runtime
+// the nine classic action sources in native_actions::FOOT. the runtime
 // supplies their actual destinations, not a hard-coded layout permutation.
 const FOOT_SOURCES: [u8; 9] = [6, 5, 7, 10, 11, 9, 12, 13, 4];
-// Exit, horn, handbrake, brake, fire, accelerate. Enter and exit use the
+// exit, horn, handbrake, brake, fire, accelerate. enter and exit use the
 // same Y binding, leaving one nibble value for each button's own driving cap.
 const DRIVE_SOURCES: [u8; 6] = [4, 10, 6, 9, 11, 12];
-/// Exit uses the normal keyboard Y cap. In the driving movie alone, its
+/// exit uses the normal keyboard Y cap. in the driving movie alone, its
 /// unused sprite can therefore carry literal A while A holds the handbrake.
 pub const LITERAL_A_SLOT: PadControl = PadControl::Y;
 const LITERAL_A_ICON: u32 = PAD_ICONS[4];
@@ -303,13 +303,13 @@ impl KeyCapLayout {
         )
     }
 
-    /// The input path supplies each *effective* destination, including
+    /// the input path supplies each *effective* destination, including
     /// handbrake suppression on boats and manual stick overrides.
     pub fn driving(destination: impl FnMut(u8) -> Option<u8>) -> Self {
         Self::driving_with_literals(destination, &[])
     }
 
-    /// Use the button's filtered driving keys for otherwise unclaimed destinations.
+    /// use the button's filtered driving keys for otherwise unclaimed destinations.
     pub fn driving_with_literals(
         destination: impl FnMut(u8) -> Option<u8>,
         literal: &[u8],
@@ -330,8 +330,8 @@ impl KeyCapLayout {
                 continue;
             };
             let shift = to * 4;
-            // Zero means the original label, including any ambiguous
-            // destination. Codes 1..=15 select looks 3..=17.
+            // zero means the original label, including any ambiguous
+            // destination. codes 1..=15 select looks 3..=17.
             if seen & (1 << to) != 0 {
                 result &= !(15 << shift);
             } else {
@@ -339,7 +339,7 @@ impl KeyCapLayout {
                 result |= ((first_look + i - 2) as u64) << shift;
             }
         }
-        // An explicit action wins, even when multiple actions share a button
+        // an explicit action wins, even when multiple actions share a button
         // and the inverse deliberately keeps its original label.
         for &to in literal {
             if to < 16 && seen & (1 << to) == 0 {
@@ -364,9 +364,9 @@ impl KeyCapLayout {
         if code != 0 {
             return code + 2;
         }
-        // A partial layout can route X to A with no replacement for X
-        // (#1147, #1171). Don't also show Space on X when that key now
-        // presses A. Keep the title's button picture until a route exists.
+        // a partial layout can route X to A with no replacement for X
+        // (#1147, #1171). don't also show Space on X when that key now
+        // presses A. keep the title's button picture until a route exists.
         if self.0 != 0
             && let Some(i) = FOOT_SOURCES.iter().position(|&from| from == source)
             && (0..16).any(|to| self.code(to) == FOOT_LOOK + i - 2)
@@ -376,13 +376,13 @@ impl KeyCapLayout {
         1
     }
 
-    /// The original on-foot binding shown for this physical button.
+    /// the original on-foot binding shown for this physical button.
     pub fn foot_label(self, source: u8) -> Option<u8> {
         let index = self.marker(source).checked_sub(FOOT_LOOK)?;
         FOOT_SOURCES.get(index).copied()
     }
 
-    /// The source of the driving key cap assigned to this physical button.
+    /// the source of the driving key cap assigned to this physical button.
     pub fn driving_label(self, source: u8) -> Option<u8> {
         let marker = self.marker(source);
         if marker == LITERAL_LOOK {
@@ -399,7 +399,7 @@ fn input_labels(controls: &[PadControl]) -> Option<Vec<&'static str>> {
 
 /// [`input_labels`] with the bound keys given: with them, a control shows
 /// the first of its keys that has a label; without, the stand-in pad's key.
-/// When KBM bindings are active and the right stick axes have no keyboard key
+/// when KBM bindings are active and the right stick axes have no keyboard key
 /// (the mouse drives the right stick), right-stick prompts show `Mouse` / `M↑`
 /// instead of the controller `(R)` stick icon.
 fn labels_for(
@@ -428,7 +428,7 @@ fn labels_for(
         .collect()
 }
 
-/// Mouse key-cap labels for unbound right-stick icons in KBM mode.
+/// mouse key-cap labels for unbound right-stick icons in KBM mode.
 fn right_stick_mouse_labels(controls: &[PadControl]) -> Option<Vec<&'static str>> {
     if controls.is_empty()
         || !controls.iter().all(|c| {
@@ -452,7 +452,7 @@ fn right_stick_mouse_labels(controls: &[PadControl]) -> Option<Vec<&'static str>
     }
 }
 
-/// The key cap: a rounded square, clockwise.
+/// the key cap: a rounded square, clockwise.
 fn cap() -> Contour {
     let (low, high) = (CAP_MARGIN_TWIPS, CELL_TWIPS - CAP_MARGIN_TWIPS);
     let (near, far) = (low + CAP_RADIUS_TWIPS, high - CAP_RADIUS_TWIPS);
@@ -476,11 +476,11 @@ fn cap() -> Contour {
     }
 }
 
-/// The labels of `keys` placed in the cell, from `glyphs`: in one row, or
+/// the labels of `keys` placed in the cell, from `glyphs`: in one row, or
 /// in two rows of two keys for four. `None` when a character has no glyph.
 fn label(keys: &[&str], glyphs: &HashMap<char, Glyph>) -> Option<Vec<Contour>> {
-    // The contextual Enter and Space caps must remain legible at HUD size.
-    // Draw their silhouettes in the icon cell without relying on font coverage.
+    // the contextual Enter and Space caps must remain legible at HUD size.
+    // draw their silhouettes in the icon cell without relying on font coverage.
     let symbol: &[(i32, i32)] = match keys {
         ["Enter"] => &[
             (220, 700),
@@ -521,7 +521,7 @@ fn label(keys: &[&str], glyphs: &HashMap<char, Glyph>) -> Option<Vec<Contour>> {
     } else {
         vec![keys.concat()]
     };
-    // Each row's contours, x from the row's start, y down from the first
+    // each row's contours, x from the row's start, y down from the first
     // row's baseline.
     let mut placed: Vec<Vec<Contour<EmPoint>>> = Vec::new();
     let mut down = 0.0;
@@ -570,7 +570,7 @@ fn label(keys: &[&str], glyphs: &HashMap<char, Glyph>) -> Option<Vec<Contour>> {
     let middle = f64::from(CELL_TWIPS) / 2.0;
     let mut contours = Vec::new();
     for (row, (low, high)) in placed.iter().zip(&widths) {
-        // Inside the cell by construction, so the conversion keeps the value.
+        // inside the cell by construction, so the conversion keeps the value.
         #[expect(
             clippy::cast_possible_truncation,
             reason = "a position inside one icon cell"
@@ -584,7 +584,7 @@ fn label(keys: &[&str], glyphs: &HashMap<char, Glyph>) -> Option<Vec<Contour>> {
     Some(contours)
 }
 
-/// The icon number a class name ends in, after its last `_`.
+/// the icon number a class name ends in, after its last `_`.
 fn icon_number(name: &[u8]) -> Option<u32> {
     let digits = name.get(name.iter().rposition(|&byte| byte == b'_')? + 1..)?;
     if digits.is_empty() || !digits.iter().all(u8::is_ascii_digit) {
@@ -593,7 +593,7 @@ fn icon_number(name: &[u8]) -> Option<u32> {
     std::str::from_utf8(digits).ok()?.parse().ok()
 }
 
-/// The shapes a sprite places, back to front, when it is one still frame of
+/// the shapes a sprite places, back to front, when it is one still frame of
 /// placements; `None` when it changes over time or masks.
 fn still_shapes(sprite: &Sprite) -> Option<Vec<u16>> {
     let mut placed: Vec<(Depth, u16)> = sprite
@@ -616,7 +616,7 @@ fn still_shapes(sprite: &Sprite) -> Option<Vec<u16>> {
     Some(placed.into_iter().map(|(_, shape)| shape).collect())
 }
 
-/// The controls an icon number pictures.
+/// the controls an icon number pictures.
 fn controls(number: u32) -> Option<&'static [PadControl]> {
     ICONS
         .iter()
@@ -624,7 +624,7 @@ fn controls(number: u32) -> Option<&'static [PadControl]> {
         .map(|(_, controls)| *controls)
 }
 
-/// How many times each character is placed, anywhere in a movie. `None`
+/// how many times each character is placed, anywhere in a movie. `None`
 /// when a placement does not say what it places.
 fn uses(sprites: &[Sprite], timeline: &[Placement]) -> Option<HashMap<u16, u32>> {
     let mut uses = HashMap::new();
@@ -644,20 +644,20 @@ fn uses(sprites: &[Sprite], timeline: &[Placement]) -> Option<HashMap<u16, u32>>
     Some(uses)
 }
 
-/// Why a movie was not redrawn.
+/// why a movie was not redrawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Refusal {
-    /// It is not the icon movie.
+    /// it is not the icon movie.
     NotIconMovie,
-    /// It is the icon movie, but it places something this module cannot read.
+    /// it is the icon movie, but it places something this module cannot read.
     Unreadable,
-    /// It is the icon movie, but no icon of it could be drawn: a glyph is
+    /// it is the icon movie, but no icon of it could be drawn: a glyph is
     /// missing, or a shape is drawn elsewhere too.
     NothingDrawn,
 }
 
-/// The icon movie, read: the movie, and each icon that may be drawn anew,
-/// as its number and its shapes back to front. An icon is left out when a
+/// the icon movie, read: the movie, and each icon that may be drawn anew,
+/// as its number and its shapes back to front. an icon is left out when a
 /// shape of it is drawn elsewhere too, or is not one shape this module
 /// writes.
 struct Icons<'a> {
@@ -665,10 +665,10 @@ struct Icons<'a> {
     icons: Vec<(u32, Vec<u16>)>,
 }
 
-/// Reads `movie` as the icon movie.
+/// reads `movie` as the icon movie.
 fn read_icons(movie: &[u8]) -> Result<Icons<'_>, Refusal> {
     let movie = Movie::parse(movie).ok_or(Refusal::NotIconMovie)?;
-    // The class table first: it alone tells most movies apart. The first
+    // the class table first: it alone tells most movies apart. the first
     // class of each known number names that icon's sprite.
     let mut numbers = HashSet::new();
     let mut wanted: HashMap<u16, u32> = HashMap::new();
@@ -758,7 +758,7 @@ pub enum Flight {
     Rotor,
 }
 
-/// Publish the keyboard legends together so a held prompt can change in place.
+/// publish the keyboard legends together so a held prompt can change in place.
 pub fn set_prompt_context(
     confirm: bool,
     back: bool,
@@ -815,7 +815,7 @@ fn draw_caps(
     labels: impl Fn(u32) -> Option<Vec<&'static str>>,
 ) -> Result<Vec<u8>, Refusal> {
     let Icons { movie, icons } = read_icons(movie)?;
-    // The font is asked for each character once.
+    // the font is asked for each character once.
     let mut asked = HashSet::new();
     let mut glyphs: HashMap<char, Glyph> = HashMap::new();
     for character in icons
@@ -832,7 +832,7 @@ fn draw_caps(
     }
     let mut bodies: Vec<ShapeBody> = Vec::new();
     for (number, shapes) in &icons {
-        // The back shape becomes the cap, the next one the label, and any
+        // the back shape becomes the cap, the next one the label, and any
         // further ones nothing.
         let [back, front, rest @ ..] = shapes.as_slice() else {
             continue;
@@ -844,7 +844,7 @@ fn draw_caps(
         else {
             continue;
         };
-        // Fill style 0, as the title's own shapes have it: with the cap's
+        // fill style 0, as the title's own shapes have it: with the cap's
         // colour as style 1, the first screen stayed black in one run.
         bodies.push(gfx::shape(*back, WHITE, &[cap()]).ok_or(Refusal::Unreadable)?);
         bodies.push(label);
@@ -866,11 +866,11 @@ fn draw_key_caps(
     draw_caps(movie, glyph, |number| labels(controls(number)?))
 }
 
-/// The start of the class name of each icon of the title's icon movie; the
+/// the start of the class name of each icon of the title's icon movie; the
 /// icon number follows it.
 pub(crate) const ICON_CLASS: &[u8] = b"platform_xbsx.input_icons.Main_Button_";
 
-/// The package prefix the icon classes of a look are copied under, in
+/// the package prefix the icon classes of a look are copied under, in
 /// place of `platform_xbsx`: `None` for the title's own Xbox pictures.
 pub(crate) fn alternate_platform(style: Option<Style>) -> &'static [u8] {
     match style {
@@ -880,18 +880,18 @@ pub(crate) fn alternate_platform(style: Option<Style>) -> &'static [u8] {
     }
 }
 
-/// The looks in the order of [`LOOK_MARKERS`].
+/// the looks in the order of [`LOOK_MARKERS`].
 pub(crate) const LOOKS: [Option<Style>; 3] = [None, Some(Style::KeyCaps), Some(Style::PlayStation)];
 
-/// The package prefix of the live icon classes, which show every look and
+/// the package prefix of the live icon classes, which show every look and
 /// keep showing the one picked now.
 pub(crate) const LIVE_PLATFORM: &[u8] = b"platform_live";
 
-/// The class a live icon looks up each frame; the lookup hook answers it
+/// the class a live icon looks up each frame; the lookup hook answers it
 /// with the marker of the look picked now ([`LOOK_MARKERS`]).
 pub(crate) const LOOK_PROBE: &[u8] = b"morfin_look.Current";
 
-/// Three standard looks plus the current on-foot and driving key caps.
+/// three standard looks plus the current on-foot and driving key caps.
 pub(crate) const LOOK_MARKERS: [&[u8]; LITERAL_LOOK + 3] = [
     b"morfin_look.L0",
     b"morfin_look.L1",
@@ -918,7 +918,7 @@ pub(crate) const LOOK_MARKERS: [&[u8]; LITERAL_LOOK + 3] = [
 const CAP_PROBE: &[u8] = b"morfin_look.Cap";
 const DRIVE_PLATFORM: &[u8] = b"platform_drive";
 
-// One ASCII suffix per input keeps the lookup on the UI thread constant time.
+// one ASCII suffix per input keeps the lookup on the UI thread constant time.
 fn cap_probe(number: u32) -> Option<Vec<u8>> {
     if let Some(key) = CONTEXT_KEYS.iter().find(|key| key.0 == number) {
         return Some(key.1.to_vec());
@@ -939,10 +939,10 @@ fn cap_number(probe: &[u8]) -> Option<u8> {
     (b'A'..=b'P').contains(&source).then(|| source - b'A')
 }
 
-/// The base of the live icon classes.
+/// the base of the live icon classes.
 const LIVE_BASE: &[u8] = b"morfin_live.LiveIcon";
 
-/// The class name of icon `number` under `platform`.
+/// the class name of icon `number` under `platform`.
 pub(crate) fn icon_class(platform: &[u8], number: u32) -> Vec<u8> {
     let mut class = platform.to_vec();
     class.extend(ICON_CLASS.get(b"platform_xbsx".len()..).unwrap_or_default());
@@ -950,7 +950,7 @@ pub(crate) fn icon_class(platform: &[u8], number: u32) -> Vec<u8> {
     class
 }
 
-/// The icon numbers of one look that a movie made by [`with_alternates`]
+/// the icon numbers of one look that a movie made by [`with_alternates`]
 /// exports, as bits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Exported {
@@ -958,7 +958,7 @@ pub(crate) struct Exported {
     pub(crate) numbers: u64,
 }
 
-/// Defines the live icon classes in `abc`: the markers, the base, and for
+/// defines the live icon classes in `abc`: the markers, the base, and for
 /// each number of `numbers` a live class whose instances hold an instance
 /// of that icon in each look (`classes`: the class of each look of
 /// [`LOOKS`]) and show the one whose marker the probe answers with, frame
@@ -984,8 +984,8 @@ fn live_classes(abc: &mut Abc, numbers: &[(u32, Vec<Vec<u8>>)]) -> Option<()> {
         };
         abc.class(marker, &object, constructor, &[], Vec::new())?;
     }
-    // Most icons retain their original three children. Only the small
-    // group with alternate key caps needs the rest. No glyph work per frame.
+    // most icons retain their original three children. only the small
+    // group with alternate key caps needs the rest. no glyph work per frame.
     for (count, base_name) in [
         (3, LIVE_BASE),
         (LOOK_MARKERS.len(), &b"morfin_live.GameplayIcon"[..]),
@@ -1083,7 +1083,7 @@ fn live_base(
         .getproperty(current_slot)
         .strictequals();
     // AVM2 iffalse +1 (relative signed 24-bit offset): skip the one-byte
-    // returnvoid only when the marker has changed. Stable icons do a single
+    // returnvoid only when the marker has changed. stable icons do a single
     // probe and comparison, with no repeated child visibility writes.
     code.0.extend([0x12, 1, 0, 0]);
     code = code
@@ -1163,7 +1163,7 @@ fn add_gameplay_caps(classes: &mut Vec<Vec<u8>>, number: u32, key_icons: u64, dr
         };
         classes.push(icon_class(keyboard, shown));
     }
-    // Exit already has the last on-foot look (Y).
+    // exit already has the last on-foot look (Y).
     let driving = |icon| {
         if driving_icons & (1u64 << icon) != 0 {
             icon_class(DRIVE_PLATFORM, icon)
@@ -1185,7 +1185,7 @@ fn add_gameplay_caps(classes: &mut Vec<Vec<u8>>, number: u32, key_icons: u64, dr
 /// icon of every movie of `looks` (the title's icon movie and its redrawn
 /// copies) exported again under that look's [`alternate_platform`], and a
 /// live class for each icon ([`LIVE_PLATFORM`]) that shows the look picked
-/// now, frame by frame. An icon is copied when it is one still frame of
+/// now, frame by frame. an icon is copied when it is one still frame of
 /// shapes of its own; which were is returned, per look.
 #[cfg_attr(
     not(any(windows, test)),
@@ -1289,8 +1289,8 @@ pub(crate) fn with_alternates(
             let Some((_, shapes)) = icons.icons.iter().find(|&&(n, _)| n == number) else {
                 continue;
             };
-            // A missing key or glyph leaves the original Y picture in this
-            // slot. Only copy it for A when the cap was actually drawn.
+            // a missing key or glyph leaves the original Y picture in this
+            // slot. only copy it for A when the cap was actually drawn.
             if number == LITERAL_A_ICON {
                 let Some((_, original)) = read.iter().find(|(style, _)| style.is_none()) else {
                     continue;
@@ -1315,7 +1315,7 @@ pub(crate) fn with_alternates(
     for copy in &copies {
         abc.sprite_asset(&copy.class).ok_or(Refusal::Unreadable)?;
     }
-    // A live class for each icon some look has; a look without it shows the
+    // a live class for each icon some look has; a look without it shows the
     // first look that has it.
     let any = exported.iter().fold(0, |all, look| all | look.numbers);
     let key_icons = exported
@@ -1359,7 +1359,7 @@ pub(crate) fn with_alternates(
     Ok((combined, exported))
 }
 
-/// Hand-built movies for the tests of this module and of [`hook`].
+/// hand-built movies for the tests of this module and of [`hook`].
 #[cfg(test)]
 pub(crate) mod fixtures {
     use super::ICONS;
@@ -1372,7 +1372,7 @@ pub(crate) mod fixtures {
     pub(crate) const PLACE_OBJECT_3: u16 = 70;
     pub(crate) const SYMBOL_CLASS: u16 = 76;
 
-    /// The first sprite id the fixtures give.
+    /// the first sprite id the fixtures give.
     pub(crate) const FIRST_SPRITE: u16 = 60_000;
 
     pub(crate) fn tag(code: u16, body: &[u8]) -> Vec<u8> {
@@ -1382,7 +1382,7 @@ pub(crate) mod fixtures {
         bytes
     }
 
-    /// A placement of `shape` at `depth`, with a matrix.
+    /// a placement of `shape` at `depth`, with a matrix.
     pub(crate) fn place(depth: u16, shape: u16) -> Vec<u8> {
         let mut body = vec![0b110];
         body.extend(depth.to_le_bytes());
@@ -1390,7 +1390,7 @@ pub(crate) mod fixtures {
         tag(PLACE_OBJECT_2, &body)
     }
 
-    /// A placement of `shape` at `depth` as a mask over deeper ones.
+    /// a placement of `shape` at `depth` as a mask over deeper ones.
     pub(crate) fn mask(depth: u16, shape: u16) -> Vec<u8> {
         let mut body = vec![0x46];
         body.extend(depth.to_le_bytes());
@@ -1398,12 +1398,12 @@ pub(crate) mod fixtures {
         tag(PLACE_OBJECT_2, &body)
     }
 
-    /// The body a hand-built movie gives the shape `id`.
+    /// the body a hand-built movie gives the shape `id`.
     pub(crate) fn picture(id: u16) -> Vec<u8> {
         [id.to_le_bytes(), [0xAB, 0xCD]].concat()
     }
 
-    /// A movie of `shapes`, then sprites of their own tags, then a class
+    /// a movie of `shapes`, then sprites of their own tags, then a class
     /// table naming characters.
     pub(crate) fn movie(
         shapes: &[u16],
@@ -1433,7 +1433,7 @@ pub(crate) mod fixtures {
         bytes
     }
 
-    /// Every known icon with three shapes of its own, placed back to
+    /// every known icon with three shapes of its own, placed back to
     /// front: 100 times its number, and the two after it.
     pub(crate) fn known_icons() -> Vec<(u32, Vec<u16>)> {
         ICONS
@@ -1445,7 +1445,7 @@ pub(crate) mod fixtures {
             .collect()
     }
 
-    /// The parts of a movie, for a test to change before it is built.
+    /// the parts of a movie, for a test to change before it is built.
     pub(crate) struct Parts {
         pub(crate) shapes: Vec<u16>,
         pub(crate) sprites: Vec<(u16, Vec<Vec<u8>>)>,
@@ -1458,7 +1458,7 @@ pub(crate) mod fixtures {
         }
     }
 
-    /// The parts of a movie of `icons`, each a sprite placing its shapes at
+    /// the parts of a movie of `icons`, each a sprite placing its shapes at
     /// depths 1, 2 and so on, with a class named for its number.
     pub(crate) fn parts(icons: &[(u32, Vec<u16>)]) -> Parts {
         let mut shapes: Vec<u16> = icons
@@ -1583,10 +1583,10 @@ mod tests {
             })
         };
         let partial = layout(5);
-        assert_eq!(partial.foot_label(6), Some(7)); // A gets Space
-        assert_eq!(partial.marker(7), 0); // X has no keyboard route
-        assert_eq!(partial.marker(5), 1); // B still works despite the collision
-        assert_eq!(layout(7).foot_label(7), Some(5)); // R once the cycle is complete
+        assert_eq!(partial.foot_label(6), Some(7)); // a gets Space
+        assert_eq!(partial.marker(7), 0); // x has no keyboard route
+        assert_eq!(partial.marker(5), 1); // b still works despite the collision
+        assert_eq!(layout(7).foot_label(7), Some(5)); // r once the cycle is complete
         assert_eq!(KeyCapLayout::default().marker(7), 1); // menu X stays literal
     }
 
@@ -1650,7 +1650,7 @@ mod tests {
         assert_eq!(input_labels(&[C::RightStick]), Some(vec!["H"]));
     }
 
-    /// A square half an em wide on the baseline, clockwise with y up.
+    /// a square half an em wide on the baseline, clockwise with y up.
     fn square(_: char) -> Option<Glyph> {
         Some(Glyph {
             contours: vec![Contour {
@@ -1663,7 +1663,7 @@ mod tests {
         })
     }
 
-    /// A square glyph for each character of `text`.
+    /// a square glyph for each character of `text`.
     fn squares(text: &str) -> HashMap<char, Glyph> {
         text.chars()
             .filter_map(|character| Some((character, square(character)?)))
@@ -1678,7 +1678,7 @@ mod tests {
         bytes
     }
 
-    /// The tags of a fixture movie (all with long headers) after its
+    /// the tags of a fixture movie (all with long headers) after its
     /// 13-byte header: code and body.
     fn fixture_tags(movie: &[u8]) -> Vec<(u16, &[u8])> {
         let mut found = Vec::new();
@@ -1693,7 +1693,7 @@ mod tests {
         found
     }
 
-    /// The body of each shape tag of a fixture movie, by the shape's id.
+    /// the body of each shape tag of a fixture movie, by the shape's id.
     fn shape_bodies(movie: &[u8]) -> Vec<(u16, &[u8])> {
         fixture_tags(movie)
             .into_iter()
@@ -1702,7 +1702,7 @@ mod tests {
             .collect()
     }
 
-    /// The fill a written shape has, after its id and 7 bytes of bounds.
+    /// the fill a written shape has, after its id and 7 bytes of bounds.
     fn fill(body: &[u8]) -> &[u8] {
         &body[9..17]
     }
@@ -1710,7 +1710,7 @@ mod tests {
     const WHITE_FILL: [u8; 8] = [1, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0, 0x10];
     const BLACK_FILL: [u8; 8] = [1, 0, 0, 0, 0, 0xFF, 0, 0x10];
 
-    /// Checks that the shapes `redrawn` names were drawn anew and every
+    /// checks that the shapes `redrawn` names were drawn anew and every
     /// other shape kept the fixtures' picture.
     fn redrawn_only(movie: &[u8], redrawn: impl Fn(u16) -> bool) {
         for (id, body) in shape_bodies(movie) {
@@ -1737,7 +1737,7 @@ mod tests {
     #[test]
     fn every_known_icon_becomes_a_white_cap_under_a_black_label() {
         let mut icons = known_icons();
-        // An icon whose number is not a gamepad control keeps its picture.
+        // an icon whose number is not a gamepad control keeps its picture.
         icons.push((3, vec![1, 2]));
         let original = icon_movie(&icons);
 
@@ -1762,7 +1762,7 @@ mod tests {
             redrawn[4..8],
             u32::try_from(redrawn.len()).unwrap().to_le_bytes()
         );
-        // Sprites, classes and the end tag are as they were.
+        // sprites, classes and the end tag are as they were.
         let others = |movie| {
             fixture_tags(movie)
                 .into_iter()
@@ -1790,7 +1790,7 @@ mod tests {
 
     #[test]
     fn a_movie_with_few_icons_of_two_shapes_is_not_the_icon_movie() {
-        // Every number is known, but each icon is a single shape.
+        // every number is known, but each icon is a single shape.
         let icons: Vec<(u32, Vec<u16>)> = known_icons()
             .into_iter()
             .map(|(number, shapes)| (number, shapes[..1].to_vec()))
@@ -1804,7 +1804,7 @@ mod tests {
 
     #[test]
     fn a_movie_with_a_button_leaves_its_icons_alone() {
-        // A button's records name characters too.
+        // a button's records name characters too.
         let button = tag(34, &[1, 0, 0, 0, 0, 0]);
         let movie = with_first_tag(&icon_movie(&known_icons()), &button);
 
@@ -1832,7 +1832,7 @@ mod tests {
 
     #[test]
     fn many_classes_and_sprites_are_looked_up_once_each() {
-        // Classes that each named every sprite would take minutes here.
+        // classes that each named every sprite would take minutes here.
         let mut parts = parts(&known_icons());
         for id in 1..=59_999u16 {
             parts.classes.push((id, "extra_4".to_owned()));
@@ -1855,7 +1855,7 @@ mod tests {
     #[test]
     fn an_icon_that_shares_a_shape_with_any_sprite_keeps_its_picture() {
         let mut parts = parts(&known_icons());
-        // A sprite with no class draws icon 4's back shape too.
+        // a sprite with no class draws icon 4's back shape too.
         parts.sprites.push((100, vec![place(1, 400)]));
 
         let redrawn = key_caps(&parts.movie(), &square).unwrap();
@@ -1866,7 +1866,7 @@ mod tests {
     #[test]
     fn an_icon_placing_something_other_than_a_shape_keeps_its_picture() {
         let mut parts = parts(&known_icons());
-        // Icon 4's label is no shape of the movie.
+        // icon 4's label is no shape of the movie.
         parts.shapes.retain(|&shape| shape != 401);
 
         let redrawn = key_caps(&parts.movie(), &square).unwrap();
@@ -1898,7 +1898,7 @@ mod tests {
     fn the_back_shape_is_found_by_depth_not_by_tag_order_or_id() {
         let icons = known_icons();
         let mut parts = parts(&icons);
-        // Every icon places its shapes in id order, at depths 3, 2 and 1.
+        // every icon places its shapes in id order, at depths 3, 2 and 1.
         for ((_, own), (_, shapes)) in parts.sprites.iter_mut().zip(&icons) {
             *own = (1..=3)
                 .rev()
@@ -1921,7 +1921,7 @@ mod tests {
     #[test]
     fn an_icon_that_changes_over_frames_keeps_its_picture() {
         let mut parts = parts(&known_icons());
-        // Icon 4 places its last shape in a second frame.
+        // icon 4 places its last shape in a second frame.
         parts.sprites[0].1.insert(2, tag(SHOW_FRAME, &[]));
 
         let redrawn = key_caps(&parts.movie(), &square).unwrap();
@@ -1961,7 +1961,7 @@ mod tests {
 
         let redrawn = key_caps(&icon_movie(&known_icons()), &no_arrows).unwrap();
 
-        // Icons 4 to 11 are the direction pad's, on the arrow keys.
+        // icons 4 to 11 are the direction pad's, on the arrow keys.
         redrawn_only(&redrawn, |id| !(4..=11).contains(&(id / 100)));
     }
 
@@ -1998,7 +1998,7 @@ mod tests {
 
         key_caps(&icon_movie(&known_icons()), &counting).unwrap();
 
-        // Arrows 4, letters 16, "Esc" and "Tab" 5 more, Enter and Backspace 2.
+        // arrows 4, letters 16, "Esc" and "Tab" 5 more, Enter and Backspace 2.
         assert_eq!(asked.get(), 27);
     }
 
@@ -2034,7 +2034,7 @@ mod tests {
             labels_for(Some(&bound), &[PadControl::X, PadControl::Y]),
             Some(vec!["Space", "5"])
         );
-        // Not bound to keyboard keys (the right stick is the mouse): show Mouse key caps
+        // not bound to keyboard keys (the right stick is the mouse): show Mouse key caps
         // instead of leaving the controller (R) stick icon.
         assert_eq!(
             labels_for(Some(&bound), &[PadControl::RightStickUp]),
@@ -2052,9 +2052,9 @@ mod tests {
             ),
             Some(vec!["Mouse"])
         );
-        // Unbound non-stick control still keeps its gamepad picture.
+        // unbound non-stick control still keeps its gamepad picture.
         assert_eq!(labels_for(Some(&bound), &[PadControl::View]), None);
-        // Without bindings, the stand-in pad's keys.
+        // without bindings, the stand-in pad's keys.
         assert_eq!(labels_for(None, &[PadControl::A]), Some(vec!["\u{21B5}"]));
     }
 
@@ -2064,7 +2064,7 @@ mod tests {
 
     #[test]
     fn one_character_is_centred_at_the_tallest_size() {
-        // Half an em drawn 640 twips tall, around the middle of a 1280-twip
+        // half an em drawn 640 twips tall, around the middle of a 1280-twip
         // cell.
         assert_eq!(
             label(&["A"], &squares("A")),
@@ -2205,7 +2205,7 @@ mod tests {
         );
         let (literal, enter) = selected(moved, 30);
         assert_eq!(literal, super::icon_class(super::DRIVE_PLATFORM, 33));
-        // The title draws its hold indicator separately. The same X icon
+        // the title draws its hold indicator separately. the same X icon
         // switches from Space to X while riding, unless handbrake owns X.
         let (riding_x, x_label) = selected(land, 32);
         assert_eq!(riding_x, super::icon_class(super::DRIVE_PLATFORM, 32));
@@ -2225,7 +2225,7 @@ mod tests {
         assert_eq!(selected(moved, 33), selected(normal, 33));
         assert_ne!(enter, selected(normal, 30).1);
         assert_ne!(enter, selected(moved, 32).1);
-        // The one square Enter glyph fills the row height. Shift and Space are wider.
+        // the one square Enter glyph fills the row height. shift and Space are wider.
         assert_eq!(enter.high.y - enter.low.y, super::TALLEST_ROW_TWIPS as i32);
         let missing = draw(&|ch| if ch == '\u{21B5}' { None } else { square(ch) });
         let missing = Movie::parse(&missing).unwrap();
@@ -2273,7 +2273,7 @@ mod tests {
                     .iter()
                     .find(|(_, class)| *class == name.as_slice())
                     .unwrap();
-                // A sprite of its own, placing shapes of its own.
+                // a sprite of its own, placing shapes of its own.
                 let sprite = sprites.iter().find(|s| s.id == *sprite).unwrap();
                 for placement in &sprite.placements {
                     if let Change::Place(shape) = placement.change {
@@ -2282,7 +2282,7 @@ mod tests {
                 }
             }
         }
-        // The title's own classes are kept, showing the base look.
+        // the title's own classes are kept, showing the base look.
         let base = Movie::parse(&keys).unwrap();
         for (id, class) in base.classes().unwrap() {
             assert!(classes.contains(&(id, class)));
