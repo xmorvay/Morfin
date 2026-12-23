@@ -75,7 +75,7 @@ fn incomplete_promoted_replacement_falls_back_to_translation() {
     let shader = dir.join(name);
     fs::copy(source.join(name), &shader).unwrap();
 
-    // The loader reads its folder once per process. Exercise the same compiled
+    // the loader reads its folder once per process. exercise the same compiled
     // shader with an old updater's file set, then each partial and complete set.
     let check = |complete: bool| {
         let result = Command::new(env!("CARGO_BIN_EXE_vodka"))

@@ -1,5 +1,5 @@
-//! Independent observations of original, unstripped translations. The manifest
-//! framework is adapted from ka1qux / Clancy. No translation cache, device or replacements.
+//! independent observations of original, unstripped translations. the manifest
+//! framework is adapted from ka1qux / Clancy. no translation cache, device or replacements.
 use super::{Fingerprints, load_fingerprint_set, lock, pool, save_fingerprint_set};
 use crate::shader::{MAX_FILE, Source, sources};
 use anyhow::{Context, Result, ensure};
@@ -101,7 +101,7 @@ pub(crate) struct Metadata {
 pub(crate) struct Inventory {
     pub rows: Vec<Observation>,
     pub meta: Metadata,
-    // Never serialized into inventory facts or passed to the reversed child.
+    // never serialized into inventory facts or passed to the reversed child.
     prior_validation: Fingerprints,
 }
 
@@ -127,8 +127,8 @@ fn validation_header(validator_hash: &str) -> Result<[u8; 40]> {
 }
 
 impl Inventory {
-    // Only publish after the DLL recheck and independent child comparison.
-    // Count calls and hits per row, including duplicate outputs within a profile.
+    // only publish after the DLL recheck and independent child comparison.
+    // count calls and hits per row, including duplicate outputs within a profile.
     pub fn finish_validation(&mut self, path: Option<&Path>) -> Result<(usize, usize)> {
         let mut prior = std::mem::take(&mut self.prior_validation);
         let mut new = Vec::new();
@@ -147,7 +147,7 @@ impl Inventory {
         if let Some(path) = path {
             let dll = &self.meta.facts["validator"];
             prior.extend(new);
-            // Across builds, obsolete outputs can fill the bounded file. Start
+            // across builds, obsolete outputs can fill the bounded file. start
             // a fresh generation with this profile's checked outputs then.
             if prior.len() > super::MAX_FINGERPRINTS {
                 prior.clear();
@@ -250,7 +250,7 @@ fn observe(
                     row.abi = Some(morfin_host_gpu::shader_cache::abi_digest(&shader));
                     row.body = Some(morfin_host_gpu::shader_cache::body_digest(&shader));
                     row.validation = match validator {
-                        // The manifest child reports no validation result. Keep the
+                        // the manifest child reports no validation result. keep the
                         // ordinary unvalidated inventory's "off" marker unchanged.
                         None if promoted_only => Validation::Na,
                         None => Validation::Off,
@@ -300,7 +300,7 @@ pub(crate) fn collect_with(paths: &[PathBuf], options: CollectOptions) -> Result
     let dll = validate
         .then(|| Validator::default_path().context("set MORFIN_DXIL to the validator DLL"))
         .transpose()?;
-    // Fingerprint before loading the validator. Refuse a changed DLL after measurement.
+    // fingerprint before loading the validator. refuse a changed DLL after measurement.
     let validator_hash = dll.as_deref().map(file_hash).transpose()?.unwrap_or_default();
     let prior_validation = if let Some(path) = validated_cache {
         let prior = load_fingerprint_set(path, &validation_header(&validator_hash)?);
@@ -547,7 +547,7 @@ mod tests {
             fs::write(&path, damaged).unwrap();
             assert!(load().is_empty());
         }
-        // A failed rename onto a directory must also clean up its temporary file.
+        // a failed rename onto a directory must also clean up its temporary file.
         fs::remove_file(&path).unwrap();
         fs::create_dir(&path).unwrap();
         assert!(inventory.finish_validation(Some(&path)).is_err());

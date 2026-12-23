@@ -1,4 +1,4 @@
-//! Which imports do titles need, and which do we cover?
+//! which imports do titles need, and which do we cover?
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
@@ -63,7 +63,7 @@ pub fn run(paths: Vec<PathBuf>, strict: bool, list_missing: bool) -> Result<()> 
                             .or_default()
                             .insert(path.to_path_buf());
                     }
-                    // Count each dll!function once across all images.
+                    // count each dll!function once across all images.
                     if stats.functions.insert(e.symbol.clone()) {
                         match class {
                             Some(Provenance::Hle) => stats.hle += 1,
@@ -113,7 +113,7 @@ pub fn run(paths: Vec<PathBuf>, strict: bool, list_missing: bool) -> Result<()> 
     Ok(())
 }
 
-/// Cheap pre-filter: an `MZ` header, regardless of extension (console
+/// cheap pre-filter: an `MZ` header, regardless of extension (console
 /// packages do not always use .exe/.dll).
 fn looks_like_pe(path: &Path) -> bool {
     let mut magic = [0u8; 2];

@@ -1,4 +1,4 @@
-//! Opt-in process-bound evidence for Full and Play. This stream is separate
+//! opt-in process-bound evidence for Full and Play. this stream is separate
 //! from tracing (filtered, asynchronous and potentially lossy).
 mod inventory;
 mod settings;
@@ -150,8 +150,8 @@ pub(crate) fn begin(path: &Path, full: bool) -> Result<Option<Launch>> {
 
 impl Launch {
     fn install(&self, full: bool) -> Result<()> {
-        // Registration can synchronously deliver checkpoints before the
-        // gameplay device is available. Full has no Play event stream.
+        // registration can synchronously deliver checkpoints before the
+        // gameplay device is available. full has no Play event stream.
         if !full {
             let play = Play {
                 force: self.force,
@@ -220,7 +220,7 @@ struct Play {
     ended: bool,
 }
 
-// Forward the existing interval snapshot, never take/reset host counters here.
+// forward the existing interval snapshot, never take/reset host counters here.
 const SAMPLE: &str = "dropped_count indirect_count pending making late_work order_violations shader_misses \
 shader_store_failures made_without no_entry damaged blob_refused write_failed no_blob_from_host \
 not_kept_no_room pending_writes replacement_refused listing waiting present frames draws RayTracing \
@@ -237,8 +237,8 @@ fn counter(fields: &[(&str, u64)], key: &str) -> Result<u64> {
 }
 
 impl Play {
-    // Device selection, startup output and the two fences can arrive in
-    // any order. Publish the identity before replaying either snapshot.
+    // device selection, startup output and the two fences can arrive in
+    // any order. publish the identity before replaying either snapshot.
     fn flush_ready(&mut self, out: &mut impl Write) -> Result<()> {
         let (Some((_, settings, _)), Some((hit, reuse))) = (&self.pending, &self.reuse) else {
             return Ok(());
@@ -278,7 +278,7 @@ impl Play {
                 if self.checkpoints.len() < 2 {
                     return Ok(());
                 }
-                // Only the second fence has observed all startup reuse. Keep
+                // only the second fence has observed all startup reuse. keep
                 // both snapshots, in arrival order, behind the identity line.
                 let hit = get("profile_hit")?;
                 let fallback = get("source_fallback_verified")?;
@@ -385,7 +385,7 @@ mod tests {
         options(ini, &env, Console::SeriesX).unwrap()
     }
 
-    // Generated with proof.canonical and proof.digest on the closed settings object.
+    // generated with proof.canonical and proof.digest on the closed settings object.
     const CANONICAL: &str = r#"{"adapter":"RTX 4080","driver":"32.0.15.7216","fg":true,"frameCap":60,"hdr":true,"height":1080,"internalScale":67,"lazy":false,"overrides":["display_mode=borderless","texture_detail=1 level down","vignette=off"],"preset":"3","profile":"series-x","quality":"quality","rr":true,"sync":true,"time":"track","upscaler":"dlss","vramMB":16384,"weather":"rain","width":1920}"#;
     const DIGEST: &str = "702204e4ba261b426f2a88d9bd4333cb1240b1f78a1e07fb830fa9713dad6f58";
 
@@ -642,7 +642,7 @@ mod tests {
 
     #[test]
     fn observer_preserves_early_checkpoints_and_ends_once() {
-        // Isolate the process-wide observer and inspect its flushed stdout.
+        // isolate the process-wide observer and inspect its flushed stdout.
         if env::var_os("VODKA_TEST_OBSERVER_CHILD").is_some() {
             let launch = Launch {
                 bridge: Bridge {

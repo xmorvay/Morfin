@@ -1,5 +1,5 @@
-//! Offline shader preparation. Scan large files in windows and send distinct
-//! containers to workers as they are decoded. Only the scanner owns container deduplication.
+//! offline shader preparation. scan large files in windows and send distinct
+//! containers to workers as they are decoded. only the scanner owns container deduplication.
 use std::collections::{HashSet, VecDeque};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -19,11 +19,11 @@ mod working_set;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
 pub enum PrepareMode {
-    /// Translate shaders without the additional D3D12 pipeline checks.
+    /// translate shaders without the additional D3D12 pipeline checks.
     Fast,
-    /// Also warm compute and shaders from previously drawn graphics pipelines.
+    /// also warm compute and shaders from previously drawn graphics pipelines.
     Balanced,
-    /// Warm a host pipeline for every successfully translated shader.
+    /// warm a host pipeline for every successfully translated shader.
     Full,
 }
 
@@ -36,7 +36,7 @@ impl PrepareMode {
         }
     }
 
-    // Adapted from hodenbaer (6d68f383, #1430). A replacement can supply
+    // adapted from hodenbaer (6d68f383, #1430). a replacement can supply
     // the stage, and only a definitive negative should bypass the driver.
     fn check_resolved(
         self,
@@ -75,8 +75,8 @@ struct AdapterIdentity {
     umd: u64,
 }
 
-// The journal already resolves the selected device's LUID. Query that exact
-// adapter, including on hybrid systems. The GPU evidence bridge only publishes
+// the journal already resolves the selected device's LUID. query that exact
+// adapter, including on hybrid systems. the GPU evidence bridge only publishes
 // driver information for opt-in evidence sessions.
 fn adapter_identity(luid: u64) -> Option<AdapterIdentity> {
     // d3dkmthk.h: D3DKMT_OPENADAPTERFROMLUID and D3DKMT_QUERYADAPTERINFO.
@@ -110,7 +110,7 @@ fn adapter_identity(luid: u64) -> Option<AdapterIdentity> {
     let mut pci = [0u32; 3];
     let mut version = 0u64;
     // SAFETY: all buffers match the WDK structures and live through each
-    // synchronous query. Close the handle once, including on query failure.
+    // synchronous query. close the handle once, including on query failure.
     unsafe {
         if D3DKMTOpenAdapterFromLuid(&mut open) != 0 {
             return None;
@@ -149,8 +149,8 @@ fn adapter_identity(luid: u64) -> Option<AdapterIdentity> {
     })
 }
 
-// The LUID selects the device for this boot only. Persist PCI location to
-// distinguish identical cards. Bump the version for pipeline layout changes.
+// the LUID selects the device for this boot only. persist PCI location to
+// distinguish identical cards. bump the version for pipeline layout changes.
 fn warm_bucket(id: AdapterIdentity, console: &str, wave32: bool, stub_ps: &[u8]) -> blake3::Hash {
     let mut hash = blake3::Hasher::new();
     hash.update(b"offline-pipelines-v1");
@@ -222,7 +222,7 @@ impl WarmedPipelines {
         }
     }
 
-    // Always let recovery veto the exact container/stage/output before reuse.
+    // always let recovery veto the exact container/stage/output before reuse.
     fn journaled_check(
         cache: Option<&Self>,
         journal: &super::journal::Journal,
@@ -253,7 +253,7 @@ impl WarmedPipelines {
             HwStage::Cs => b"cs",
         });
         let key = *hash.update(dxil).finalize().as_bytes();
-        // Reserve the first distinct hits before entering the driver. Other
+        // reserve the first distinct hits before entering the driver. other
         // workers keep checking until ALL probes finish, without holding a
         // lock across driver calls or biasing the sample toward fast returns.
         let probe = cache.prior.contains(&key) && match &mut *lock(&cache.driver) {
@@ -284,12 +284,12 @@ impl WarmedPipelines {
             tracing::warn!(%error, "could not save offline pipeline fingerprints");
             return;
         }
-        // The offline journal still holds exclusive ownership. Retire older
+        // the offline journal still holds exclusive ownership. retire older
         // buckets and abandoned atomic writes only after publishing this one.
         let Some(dir) = self.path.parent() else { return };
         let Some(current) = self.path.file_name().and_then(|n| n.to_str()) else { return };
         let Ok(entries) = std::fs::read_dir(dir) else { return };
-        // Keep the newest other bucket for machines that switch GPUs.
+        // keep the newest other bucket for machines that switch GPUs.
         let mut previous = Vec::new();
         for entry in entries.flatten() {
             let name = entry.file_name();
@@ -320,7 +320,7 @@ const SCAN_REPORT_INTERVAL: Duration = Duration::from_secs(2);
 const PROGRESS_INTERVAL: Duration = Duration::from_secs(2);
 
 fn byte_budget(slots: usize) -> usize {
-    // Keep the queue small when pressure has throttled workers.
+    // keep the queue small when pressure has throttled workers.
     if slots <= 2 {
         MAX_BYTES / 8
     } else {
@@ -331,7 +331,7 @@ fn byte_budget(slots: usize) -> usize {
 #[derive(Default)]
 struct State {
     waiting: VecDeque<(Vec<u8>, blake3::Hash)>,
-    // Includes containers being processed. Admit a single oversized item alone.
+    // includes containers being processed. admit a single oversized item alone.
     bytes: usize,
     active: usize,
     limit: Option<(MemoryLimit, usize)>,
@@ -418,8 +418,8 @@ impl Queue {
             if q.active < slots.max(1) {
                 break;
             }
-            // Adapted from hodenbaer #1201. Discovery can be blocked on
-            // bytes while active workers are in the driver. Memory can
+            // adapted from hodenbaer #1201. discovery can be blocked on
+            // bytes while active workers are in the driver. memory can
             // recover without a queue event, even after discovery ends.
             q = self
                 .ready
@@ -432,9 +432,9 @@ impl Queue {
         Some(bytes)
     }
 
-    // A stalled driver can keep every active worker from reporting progress.
-    // Share the limit listener, but keep a separate deadline so limit changes
-    // cannot starve slow batches. Never call a callback under the queue lock.
+    // a stalled driver can keep every active worker from reporting progress.
+    // share the limit listener, but keep a separate deadline so limit changes
+    // cannot starve slow batches. never call a callback under the queue lock.
     fn report_status(
         &self,
         interval: Duration,
@@ -463,14 +463,14 @@ impl Queue {
                 q = lock(&self.state);
                 continue;
             }
-            // Admission ends before the last driver calls return. A panicking
+            // admission ends before the last driver calls return. a panicking
             // worker can skip finish(), leaving an outstanding active count.
             if q.aborted || (drained && q.active == 0) {
                 return;
             }
-            // The scanner and the compiler run together. Check at EOF and
+            // the scanner and the compiler run together. check at EOF and
             // on the existing timer, including while discovery is blocked
-            // on queue space. Never trim under the admission lock.
+            // on queue space. never trim under the admission lock.
             let tick = now >= next_progress;
             if tick || (q.closed && !scan_finished) {
                 scan_finished = q.closed;
@@ -508,12 +508,12 @@ impl Queue {
             self.limit_changed.notify_one();
         }
         self.space.notify_one();
-        // Another worker may have been held back by a low commit limit.
+        // another worker may have been held back by a low commit limit.
         self.ready.notify_one();
     }
 }
 
-// Close on EOF and on unwinding either side. A failed worker must not leave
+// close on EOF and on unwinding either side. a failed worker must not leave
 // discovery blocked on the byte budget, or peers waiting for an active slot.
 struct Close<'a>(&'a Queue);
 
@@ -548,8 +548,8 @@ struct Stats {
 }
 
 impl Stats {
-    // Fast mode, policy exclusions and failed translations never attempt a
-    // pipeline. A driver rejection does not undo a successful translation.
+    // fast mode, policy exclusions and failed translations never attempt a
+    // pipeline. a driver rejection does not undo a successful translation.
     fn record(&mut self, failure: Option<(&str, blake3::Hash)>, check: PipelineCheck) {
         self.done += 1;
         if let Some((error, hash)) = failure {
@@ -575,7 +575,7 @@ impl Stats {
         }
     }
 
-    // The total is exact only at EOF. Serialize progress with completions so
+    // the total is exact only at EOF. serialize progress with completions so
     // delayed workers cannot move the launcher's counter backwards.
     fn report(&mut self, emit: impl FnOnce(String)) {
         if let Some(total) = self.total
@@ -614,7 +614,7 @@ impl<F: FnMut(String)> ScanReporter<F> {
     }
 }
 
-// An inaccessible game file is skippable. Running out of memory means
+// an inaccessible game file is skippable. running out of memory means
 // preparation is incomplete and must surface to the launcher.
 fn check_read(path: &std::path::Path, result: std::io::Result<()>) -> Result<()> {
     if let Err(error) = result
@@ -653,7 +653,7 @@ fn scan_with_interval(
                 last = Instant::now();
             }
         };
-        // Keep skipping unreadable files. A stopped worker queue, however,
+        // keep skipping unreadable files. a stopped worker queue, however,
         // must interrupt this file and propagate its original error.
         let mut submitted = Ok(());
         let read = super::discovery::visit(entry.path(), |bytes| {
@@ -679,8 +679,8 @@ fn scan_with_interval(
     Ok((seen.len(), hashing))
 }
 
-/// Resolve the same profile as run.rs without mounting the title, creating
-/// storage or touching saves. Standalone archive scans use the configured title.
+/// resolve the same profile as run.rs without mounting the title, creating
+/// storage or touching saves. standalone archive scans use the configured title.
 fn settings_path(cfg: &morfin_host_core::Config, paths: &[PathBuf]) -> PathBuf {
     let dir = match paths {
         [path] if path.is_dir() => Some(path),
@@ -701,7 +701,7 @@ fn preparation_device<H>(
 ) -> Result<Option<H>> {
     let pipelines = mode != PrepareMode::Fast;
     if !pipelines {
-        // Only pipeline validation supports WARP. Never warm Fast's cache
+        // only pipeline validation supports WARP. never warm Fast's cache
         // with fallback settings after an unsuccessful hardware probe.
         prepare_cache().map_err(anyhow::Error::msg)?;
     }
@@ -768,15 +768,15 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
     let _ = std::io::stdout().flush();
 
     let logical = std::thread::available_parallelism().map_or(4, |n| n.get());
-    // This pool starts before discovery, so unlike a batch it cannot cap
+    // this pool starts before discovery, so unlike a batch it cannot cap
     // an excessive --jobs value by the number of containers in advance.
     let amd = emit::host_is_amd();
     let threads = worker_threads(jobs, logical, pipelines, amd, |n| n).min(logical.max(24));
     let slots = || morfin_host_gpu::pipeline::compile_budget(threads);
     let queue = Queue::default();
     let stats = Mutex::new(Stats::default());
-    // A failed stub pair does not identify a failing gameplay pipeline.
-    // Keep a small sample of actual check errors, even on software devices
+    // a failed stub pair does not identify a failing gameplay pipeline.
+    // keep a small sample of actual check errors, even on software devices
     // that bypass the native compiler guard.
     #[cfg(feature = "diagnostics")]
     let rejection_samples = std::sync::atomic::AtomicUsize::new(0);
@@ -798,7 +798,7 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
                 print_status,
                 || lock(&stats).report(print_status),
                 || {
-                    // The last admission sample may be stale after a long driver call.
+                    // the last admission sample may be stale after a long driver call.
                     #[cfg(windows)]
                     if pipelines && recovery.try_trim(|| slots().1) {
                         queue.ready.notify_all();
@@ -821,8 +821,8 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
                     let hex = hash.to_hex();
                     let name = &hex[..16];
                     let used = !drawn.is_empty() && drawn.contains(name);
-                    // An untranslated program can still have a replacement with
-                    // its own interface. Only then do we learn its stage here.
+                    // an untranslated program can still have a replacement with
+                    // its own interface. only then do we learn its stage here.
                     if (!amd || !morfin_host_gpu::pipeline::left_out_on_amd(name))
                         && shader.as_ref().map_or(true, |s| mode.wants_pipeline(s.stage, used))
                     {
@@ -937,8 +937,8 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
     for line in s.skipped_reasons.lines() {
         println!("{line}");
     }
-    // A usable shader in this process is not a warm entry for the next
-    // launch. Finish all work and preserve the summary before failing.
+    // a usable shader in this process is not a warm entry for the next
+    // launch. finish all work and preserve the summary before failing.
     let cache_result = check_cache_writes(failures);
     if let Some(journal) = &journal {
         journal.finish()?;
@@ -1008,7 +1008,7 @@ mod tests {
 
     #[test]
     fn bucket_survives_reboot_but_tracks_pci_driver_settings_and_stub() {
-        // The boot-specific handle is only used to look up the stable identity.
+        // the boot-specific handle is only used to look up the stable identity.
         let resolve = |_luid: u64| GPU;
         let key = |gpu| warm_bucket(gpu, "X", true, b"stub");
         let bucket = key(resolve(1));
@@ -1276,7 +1276,7 @@ mod tests {
         let (job, _) = queue.take(&|| (1, None)).unwrap();
         queue.finish(job.capacity());
 
-        // The listener can exit before the last worker acquires the stats lock.
+        // the listener can exit before the last worker acquires the stats lock.
         stats.total = Some(1);
         stats.report(&mut emit);
         drop(Close(&queue));
@@ -1363,7 +1363,7 @@ mod tests {
                 q.report_status(Duration::from_millis(10), |_| unreachable!(), || {
                     ticks += 1;
                     if ticks == 3 {
-                        // Let the worker publish 128 before this late tick reads stats.
+                        // let the worker publish 128 before this late tick reads stats.
                         let _ = tx.send(());
                         let _ = resume.recv_timeout(timeout);
                     }
@@ -1372,7 +1372,7 @@ mod tests {
             });
             let observed = rx.recv_timeout(timeout);
             let snapshot = lock(&lines).clone();
-            // Drain even on timeout, before asserting on the listener.
+            // drain even on timeout, before asserting on the listener.
             complete(last.capacity());
             drop(Close(&queue));
             let _ = release.send(());
@@ -1410,7 +1410,7 @@ mod tests {
             let panicked = worker.join().is_err();
             let result = done_rx.recv_timeout(timeout);
             if result.is_err() {
-                // Rescue a listener that incorrectly waits for active to reach zero.
+                // rescue a listener that incorrectly waits for active to reach zero.
                 queue.finish(job.capacity());
                 drop(Close(&queue));
             }
@@ -1433,7 +1433,7 @@ mod tests {
             if at_eof {
                 drop(Close(&queue));
             }
-            // At EOF recovery must not wait for the next progress tick.
+            // at EOF recovery must not wait for the next progress tick.
             let interval = if at_eof { Duration::from_secs(60) } else { Duration::from_millis(10) };
             let (tx, rx) = channel();
             std::thread::scope(|scope| {
@@ -1461,7 +1461,7 @@ mod tests {
         for n in [1, 2, 3] {
             queue.push(vec![n], blake3::hash(&[n]), || 3, || {}).unwrap();
         }
-        // Two calls stuck in the driver, one waiting for a slot after EOF.
+        // two calls stuck in the driver, one waiting for a slot after EOF.
         let first = queue.take(&|| (3, None)).unwrap();
         let second = queue.take(&|| (3, None)).unwrap();
         drop(Close(&queue));
@@ -1483,7 +1483,7 @@ mod tests {
                 messages.push(rx.recv_timeout(Duration::from_secs(3)));
                 phase.store(next, Ordering::Release);
             }
-            // Always release blocked workers before checking the result.
+            // always release blocked workers before checking the result.
             queue.finish(first.0.capacity());
             queue.finish(second.0.capacity());
             let job = last.join().unwrap();
@@ -1684,7 +1684,7 @@ mod tests {
         let dir = root.join("nested");
         std::fs::create_dir_all(&dir)?;
         let path = dir.join("archive");
-        // A raw deflate stream containing a 32-byte DXBC header with no parts.
+        // a raw deflate stream containing a 32-byte DXBC header with no parts.
         let archive = b"SGD5\x00\x32\x17\0\0\0\xe7\xdc\x0d\0\x17\0\0\0\x20\0\0\0\x73\x89\x70\x72\x66\xc0\x02\x14\xa0\x34\x00";
         std::fs::write(&path, archive)?;
         let paths = [root.clone()];
@@ -1804,7 +1804,7 @@ mod tests {
             queue.push(vec![n], blake3::hash(&[n]), || 2, || {}).unwrap();
         }
         let first = queue.take(&|| (1, Some(MemoryLimit::Commit))).unwrap();
-        drop(Close(&queue)); // No more pushes or EOF notifications.
+        drop(Close(&queue)); // no more pushes or EOF notifications.
         let slots = AtomicUsize::new(1);
         let (checked_tx, checked_rx) = channel();
         let (taken_tx, taken_rx) = channel();
@@ -1827,7 +1827,7 @@ mod tests {
             let checked = checked_rx.recv_timeout(Duration::from_secs(5));
             slots.store(2, Ordering::Release);
             let result = taken_rx.recv_timeout(Duration::from_secs(3));
-            // Release even an indefinitely parked worker before asserting.
+            // release even an indefinitely parked worker before asserting.
             queue.finish(first.0.capacity());
             checked.unwrap();
             assert_eq!(result.unwrap(), [2]);
@@ -1912,7 +1912,7 @@ mod tests {
             });
             let waited = waited_rx.recv_timeout(Duration::from_secs(3));
             let still_blocked = pushed_rx.try_recv().is_err();
-            // Recover byte budget without completing any job or notifying space.
+            // recover byte budget without completing any job or notifying space.
             limit.store(128, Ordering::Release);
             let pushed = pushed_rx.recv_timeout(Duration::from_secs(3));
             if waited.is_err() || pushed.is_err() {
@@ -1931,7 +1931,7 @@ mod tests {
         }
         assert_eq!(lock(&queue.state).bytes, 0);
 
-        // An empty queue admits a single oversized item immediately without polling.
+        // an empty queue admits a single oversized item immediately without polling.
         let limit_calls = AtomicUsize::new(0);
         let wait_calls = AtomicUsize::new(0);
         queue
@@ -2048,7 +2048,7 @@ mod tests {
                 let mut saw_second = false;
                 let mut total_before_eof = None;
                 if blocked.is_ok() {
-                    // Finish two jobs while the fourth stays blocked on the 32-byte cap.
+                    // finish two jobs while the fourth stays blocked on the 32-byte cap.
                     let first = queue.take(&|| (4, None)).unwrap();
                     queue.finish(first.0.capacity());
                     lock(stats).done += 1;
@@ -2060,7 +2060,7 @@ mod tests {
                     saw_second = wait_for_processed(2, &mut lines);
                     total_before_eof = lock(stats).total;
 
-                    // Draining the third item lets the fourth enter and scan reach EOF.
+                    // draining the third item lets the fourth enter and scan reach EOF.
                     while let Some(job) = queue.take(&|| (4, None)) {
                         queue.finish(job.0.capacity());
                         lock(stats).done += 1;
@@ -2155,7 +2155,7 @@ mod tests {
 
             let blocked = blocked_rx.recv_timeout(Duration::from_secs(3));
             let before_abort = lock(reports).len();
-            // Simulate a failed worker closing the queue while the producer is blocked.
+            // simulate a failed worker closing the queue while the producer is blocked.
             drop(Close(queue));
             let scan_result = scanner.join().unwrap();
             (blocked, before_abort, scan_result)

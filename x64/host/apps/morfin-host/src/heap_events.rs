@@ -1,8 +1,8 @@
-//! The title's statements that a range of its graphics heap is written,
+//! the title's statements that a range of its graphics heap is written,
 //! heard for the heap as a card buffer (`morfin_host_gpu::heapfeed`):
 //! each detour turns its function's
-//! arguments into byte ranges of title memory and tells the feed. The table
-//! for the build is `morfin_host_game::hooks::HeapEvents`. What the feed does
+//! arguments into byte ranges of title memory and tells the feed. the table
+//! for the build is `morfin_host_game::hooks::HeapEvents`. what the feed does
 //! with a range is its own.
 
 use std::cell::{Cell, RefCell};
@@ -13,16 +13,16 @@ use std::sync::{Condvar, Mutex, OnceLock, PoisonError};
 use morfin_host_game::hooks::{Function, HeapEvents, ViewItems};
 use morfin_host_hle::heapfeed::{self, Event};
 
-/// The build's table and the image's base, set before the first detour is
+/// the build's table and the image's base, set before the first detour is
 /// placed.
 static TABLE: OnceLock<(HeapEvents, usize)> = OnceLock::new();
 
 thread_local! {
-    /// Reused on the update thread: the card-owned frame-heap ranges at each flip.
+    /// reused on the update thread: the card-owned frame-heap ranges at each flip.
     static CARD_RANGES: RefCell<Vec<(usize, usize)>> = RefCell::new(Vec::with_capacity(3));
 }
 
-/// The functions as they were, one per hook, by the indices below.
+/// the functions as they were, one per hook, by the indices below.
 static ORIGINALS: [AtomicUsize; 18] = [const { AtomicUsize::new(0) }; 18];
 const WRITEBACK: usize = 0;
 const FLIP: usize = 1;
@@ -45,7 +45,7 @@ const MATERIAL_COPY_PARAM: usize = 16;
 const HIT_RECORD: usize = 17;
 
 /// # Safety
-/// Slot `row` of [`ORIGINALS`] holds the function as it was, of type `F`
+/// slot `row` of [`ORIGINALS`] holds the function as it was, of type `F`
 /// (stored by the detour before the hook could be reached).
 unsafe fn original<F: Copy>(row: usize) -> F {
     let at = ORIGINALS[row].load(Ordering::Acquire);
@@ -53,7 +53,7 @@ unsafe fn original<F: Copy>(row: usize) -> F {
     unsafe { std::mem::transmute_copy(&at) }
 }
 
-/// A field of a title structure.
+/// a field of a title structure.
 ///
 /// # Safety
 /// `address` is readable for a `T`.
@@ -62,7 +62,7 @@ unsafe fn load<T: Copy>(address: usize) -> T {
     unsafe { (address as *const T).read_unaligned() }
 }
 
-/// A title global, which other threads may store meanwhile (a single
+/// a title global, which other threads may store meanwhile (a single
 /// aligned load).
 ///
 /// # Safety
@@ -72,14 +72,14 @@ unsafe fn global<T: Copy>(address: usize) -> T {
     unsafe { (address as *const T).read_volatile() }
 }
 
-/// What the detours saw that the reading of the title's code says does not
+/// what the detours saw that the reading of the title's code says does not
 /// happen, since the start, by the indices below: a walk of a page chain longer than the
 /// pool has pages (stopped there); a page or a kept cursor outside the
 /// transient pool or its page (not marked); a page's mark below its
 /// cursor, so of an earlier lifetime of the page (ignored); the bytes by
 /// which a context's cursor at the nested enqueue of a kick and of an end
 /// of phase stood below its cursor at the outer entry less the trim; the
-/// transient bytes allocated inside an async kick. And how often a
+/// transient bytes allocated inside an async kick. and how often a
 /// material's bind ended while a setter of material instances ran on
 /// another thread, and of those how often the setter was of the bound
 /// material, so that the bind waited for it ([`setters_done`]).
@@ -97,16 +97,16 @@ fn seen(what: usize, n: u64) {
     SEEN[what].fetch_add(n, Ordering::Relaxed);
 }
 
-/// The flips between two lines of [`SEEN`].
+/// the flips between two lines of [`SEEN`].
 const FLIPS_PER_LINE: u64 = 300;
 static FLIPS: AtomicU64 = AtomicU64::new(0);
 
-/// A walk's bound where the title gives none (the entries of a batch, and
+/// a walk's bound where the title gives none (the entries of a batch, and
 /// the pages before the pool is known): a guard against a wrong offset on a
 /// title thread, far above what a batch holds.
 const WALK_GUARD: usize = 1 << 16;
 
-/// The transient pool as `transient_pool_init` made it, and per page the
+/// the transient pool as `transient_pool_init` made it, and per page the
 /// cursor its holder had at its last kick (0: none since its last release).
 struct Pool {
     base: usize,
@@ -115,7 +115,7 @@ struct Pool {
 }
 
 impl Pool {
-    /// The mark of the page at `memory`, if it is a page of the pool.
+    /// the mark of the page at `memory`, if it is a page of the pool.
     fn mark(&self, memory: usize) -> Option<&AtomicUsize> {
         let offset = memory.wrapping_sub(self.base);
         if offset % self.page != 0 {
@@ -125,13 +125,13 @@ impl Pool {
     }
 }
 
-/// The detours' own state: how far each frame heap's write-back job went
+/// the detours' own state: how far each frame heap's write-back job went
 /// (per heap of `FrameHeapGlobals::written_back`, the base it wrote back
 /// from and the end of its range; (0, 0) none since the last flip), and the
-/// transient pages' marks. The job writes on its thread and the flip reads
+/// transient pages' marks. the job writes on its thread and the flip reads
 /// on the update thread; a page's mark is set by its context's thread at a
 /// kick and taken by the enqueuing or discarding thread at its release,
-/// which follows the page's retirement. The enqueues and the discard are
+/// which follows the page's retirement. the enqueues and the discard are
 /// the only releases of a page to the free list.
 struct Marks {
     heaps: Mutex<[(usize, usize); 3]>,
@@ -141,19 +141,19 @@ struct Marks {
 static MARKS: Marks = Marks { heaps: Mutex::new([(0, 0); 3]), pool: OnceLock::new() };
 
 impl Marks {
-    /// The write-back job wrote heap `i` back from its base to `end`.
+    /// the write-back job wrote heap `i` back from its base to `end`.
     fn job_wrote(&self, i: usize, base: usize, end: usize) {
         self.heaps.lock().unwrap_or_else(PoisonError::into_inner)[i] = (base, end);
     }
 
-    /// Where the job's range of heap `i` ended, if it was of the buffer at
+    /// where the job's range of heap `i` ended, if it was of the buffer at
     /// `base`; forgotten either way (the flip moves the heap on).
     fn job_end(&self, i: usize, base: usize) -> Option<usize> {
         let (of, end) = std::mem::take(&mut self.heaps.lock().unwrap_or_else(PoisonError::into_inner)[i]);
         (of == base && base != 0).then_some(end)
     }
 
-    /// The transient pool, once the title has made it.
+    /// the transient pool, once the title has made it.
     fn pool(&self, t: &HeapEvents, image: usize) -> Option<&Pool> {
         if let Some(pool) = self.pool.get() {
             return Some(pool);
@@ -177,10 +177,10 @@ impl Marks {
     }
 }
 
-/// In place of `xmem_cache_writeback_range(address, len)`: the range is
+/// in place of `xmem_cache_writeback_range(address, len)`: the range is
 /// final; a range from the current base of a heap the job writes back is
 /// the job's (no other writer starts there), and its end is that heap's
-/// mark. Then the function.
+/// mark. then the function.
 extern "system" fn written_back(address: usize, len: usize) -> u64 {
     // SAFETY: the function as it was.
     let original: extern "system" fn(usize, usize) -> u64 = unsafe { original(WRITEBACK) };
@@ -203,14 +203,14 @@ extern "system" fn written_back(address: usize, len: usize) -> u64 {
     original(address, len)
 }
 
-/// In place of `frameheap_flip()`: before the function, the bottom-up
+/// in place of `frameheap_flip()`: before the function, the bottom-up
 /// ranges of heaps 1 to 3 that the job did not write back (from its mark,
 /// or from the base without one, to the bottom cursor), the buffers of
 /// heaps 4 and 5 as the card's own, the transient pool, and the flip.
 extern "system" fn flipping() -> u64 {
     // SAFETY: the function as it was.
     let original: extern "system" fn() -> u64 = unsafe { original(FLIP) };
-    // The tick's frame is built: its number goes to the render thread.
+    // the tick's frame is built: its number goes to the render thread.
     morfin_host_hle::reflex::frame_built();
     if !heapfeed::on() {
         return original();
@@ -228,7 +228,7 @@ extern "system" fn flipping() -> u64 {
     original()
 }
 
-/// The names of the frame heaps' buffers, by heap and buffer slot, for the
+/// the names of the frame heaps' buffers, by heap and buffer slot, for the
 /// check's report.
 #[cfg(feature = "diagnostics")]
 const FRAME_HEAP_BUFFERS: [[&str; 3]; 6] = [
@@ -240,7 +240,7 @@ const FRAME_HEAP_BUFFERS: [[&str; 3]; 6] = [
     ["frame heap 5, buffer 0", "frame heap 5, buffer 1", "frame heap 5, buffer 2"],
 ];
 
-/// Adds one live card-owned frame-heap range to the reusable scratch list.
+/// adds one live card-owned frame-heap range to the reusable scratch list.
 #[inline]
 fn push_card_range(cards: &mut Vec<(usize, usize)>, buffer: usize, size: usize) {
     if buffer != 0 && size != 0 {
@@ -288,7 +288,7 @@ unsafe fn flip_ranges(t: &HeapEvents, image: usize) {
         }
         heapfeed::cards_own(&cards);
     });
-    // These names are consumed only by the diagnostic heap comparison. Do
+    // these names are consumed only by the diagnostic heap comparison. do
     // not build and drop this per-frame vector in ordinary release builds.
     #[cfg(feature = "diagnostics")]
     {
@@ -336,7 +336,7 @@ unsafe fn flip_ranges(t: &HeapEvents, image: usize) {
     heapfeed::flipped();
 }
 
-/// The line of what the detours saw ([`SEEN`]).
+/// the line of what the detours saw ([`SEEN`]).
 fn print_seen() {
     let n = |i: usize| SEEN[i].load(Ordering::Relaxed);
     tracing::debug!(
@@ -355,7 +355,7 @@ fn print_seen() {
     );
 }
 
-/// Each page on the freed chains of a batch's entries, the pages the title
+/// each page on the freed chains of a batch's entries, the pages the title
 /// releases with the batch: `each(pool, memory, page size)`.
 ///
 /// # Safety
@@ -368,11 +368,11 @@ unsafe fn walk_freed(t: &HeapEvents, image: usize, batch: usize, each: impl FnMu
     unsafe { walk_pages(t, image, batch, tp.entry_freed_at, tp.page_next_at, each) };
 }
 
-/// Each page on one chain of a batch's entries: the chain whose head is at
+/// each page on one chain of a batch's entries: the chain whose head is at
 /// `head_at` of an entry and whose link is at `next_at` of a page record.
 ///
 /// # Safety
-/// As [`walk_freed`]; the two offsets are those of one of an entry's page
+/// as [`walk_freed`]; the two offsets are those of one of an entry's page
 /// chains.
 unsafe fn walk_pages(
     t: &HeapEvents,
@@ -389,7 +389,7 @@ unsafe fn walk_pages(
     if batch == 0 || page == 0 {
         return;
     }
-    // A page is on one chain at a time.
+    // a page is on one chain at a time.
     let most = pool.map_or(WALK_GUARD, |p| p.marks.len());
     let (mut entries, mut pages) = (0, 0);
     // SAFETY: by the contract: the batch's entries and their freed page
@@ -417,18 +417,18 @@ unsafe fn walk_pages(
     }
 }
 
-/// The pages on the freed chains of a batch's entries are final: each goes
+/// the pages on the freed chains of a batch's entries are final: each goes
 /// up whole, or below its mark if it was kicked (the bytes above went up
 /// at the kicks), and its mark is forgotten.
 ///
 /// # Safety
-/// As [`walk_freed`].
+/// as [`walk_freed`].
 unsafe fn release_freed(t: &HeapEvents, image: usize, batch: usize) {
     // SAFETY: by the contract.
     unsafe { walk_freed(t, image, batch, release_page) };
 }
 
-/// What a keep-enqueue's context holds at its nested enqueue: its kept
+/// what a keep-enqueue's context holds at its nested enqueue: its kept
 /// page's memory (0: none), and the page it kept at its keep-enqueue
 /// before with the cursor it had there, if it has left that page since.
 #[derive(Clone, Copy, Default)]
@@ -437,35 +437,35 @@ struct Held {
     left: Option<(usize, usize)>,
 }
 
-/// Per context (its page state's address): the page it kept at its last
+/// per context (its page state's address): the page it kept at its last
 /// keep-enqueue of the graphics queue and its cursor there, which is that
 /// page's mark until the page is released.
 static LAST_KEPT: Mutex<BTreeMap<usize, (usize, usize)>> = Mutex::new(BTreeMap::new());
 
-/// The pages a batch of the graphics queue names, at its enqueue. Its freed
-/// pages are final ([`release_freed`]). So are the pages its context
+/// the pages a batch of the graphics queue names, at its enqueue. its freed
+/// pages are final ([`release_freed`]). so are the pages its context
 /// retired and still holds: a context changes page when the current one is
 /// full and drops only its own reference to the old one
 /// (`transient_alloc_new_page`), while every constants block bound from it
 /// keeps one until its slot is bound again or the context closes
-/// (`gctx_release_slot_page_refs`, which no kick calls). Such a page is on
+/// (`gctx_release_slot_page_refs`, which no kick calls). such a page is on
 /// no freed chain and is not the kept page, and the lists a kick enqueues
 /// read it: with the map on screen the post-processing chain's constants
 /// lie at the top of a task's first page, the map's draws fill the pages
 /// after it, and the kick that follows posts the chain's lists, whose
 /// constants the card then read as the page's earlier lifetime had left
 /// them (one run: in 174 of 299 map frames, the title's bytes right at
-/// the bind and at the submission). The title names those pages at the
+/// the bind and at the submission). the title names those pages at the
 /// enqueue: every page first taken since the context's enqueue before is
 /// on a chain of the batch's entries (`transient_page_take`), and the one
 /// other page written since then is the page kept there, which the layer
-/// knows by its mark. Each that is neither freed nor kept goes up, whole,
+/// knows by its mark. each that is neither freed nor kept goes up, whole,
 /// or below its mark: nothing but the CPU writes a page of the pool, and
 /// below a retired page's last cursor lie bytes no list of this lifetime
-/// reads. Its release later sends it again.
+/// reads. its release later sends it again.
 ///
 /// # Safety
-/// As [`walk_freed`].
+/// as [`walk_freed`].
 unsafe fn enqueue_pages(t: &HeapEvents, image: usize, batch: usize, held: Held) {
     let tp = &t.transient;
     let mut freed = Vec::new();
@@ -481,7 +481,7 @@ unsafe fn enqueue_pages(t: &HeapEvents, image: usize, batch: usize, held: Held) 
             }
         });
     }
-    // The page kept at the keep-enqueue before, left since and not released
+    // the page kept at the keep-enqueue before, left since and not released
     // with this batch (its mark is still that cursor).
     if let Some((memory, cursor)) = held.left
         && cursor > memory
@@ -492,7 +492,7 @@ unsafe fn enqueue_pages(t: &HeapEvents, image: usize, batch: usize, held: Held) 
     }
 }
 
-/// One released page at `memory`, `page` bytes.
+/// one released page at `memory`, `page` bytes.
 fn release_page(pool: Option<&Pool>, memory: usize, page: usize) {
     if memory == 0 {
         seen(OUTSIDE, 1);
@@ -519,14 +519,14 @@ fn release_page(pool: Option<&Pool>, memory: usize, page: usize) {
     }
 }
 
-/// A context's page state as it stands.
+/// a context's page state as it stands.
 #[derive(Clone, Copy)]
 struct PageState {
-    /// The page record (0: no page), the page's memory and the cursor.
+    /// the page record (0: no page), the page's memory and the cursor.
     record: usize,
     memory: usize,
     cursor: usize,
-    /// The bytes left below the cursor.
+    /// the bytes left below the cursor.
     left: usize,
 }
 
@@ -547,17 +547,17 @@ unsafe fn page_state(t: &HeapEvents, cmdbuf: usize) -> PageState {
     }
 }
 
-/// Where a cursor stands after the trim before a keep-enqueue.
+/// where a cursor stands after the trim before a keep-enqueue.
 fn trimmed(t: &HeapEvents, state: PageState) -> usize {
     state.cursor - (state.cursor % t.transient.trim).min(state.left)
 }
 
-/// The kept page of `cmdbuf` as it stands: from its cursor up to its mark,
+/// the kept page of `cmdbuf` as it stands: from its cursor up to its mark,
 /// or to its end without one, is final, and the mark moves to the cursor.
-/// The state read, if the context has a page in the pool.
+/// the state read, if the context has a page in the pool.
 ///
 /// # Safety
-/// As [`page_state`]; `t` is the table of the image at `image`.
+/// as [`page_state`]; `t` is the table of the image at `image`.
 unsafe fn kept(t: &HeapEvents, image: usize, cmdbuf: usize) -> Option<PageState> {
     // SAFETY: by the contract.
     let state = unsafe { page_state(t, cmdbuf) };
@@ -570,7 +570,7 @@ unsafe fn kept(t: &HeapEvents, image: usize, cmdbuf: usize) -> Option<PageState>
         seen(OUTSIDE, 1);
         return None;
     }
-    // A page outside the pool has no mark: its kicks and its release each
+    // a page outside the pool has no mark: its kicks and its release each
     // tell it whole.
     let previous = match pool.mark(state.memory) {
         Some(mark) => mark.swap(state.cursor, Ordering::AcqRel),
@@ -593,7 +593,7 @@ unsafe fn kept(t: &HeapEvents, image: usize, cmdbuf: usize) -> Option<PageState>
     Some(state)
 }
 
-/// A keep-enqueue of the graphics queue running on this thread: its
+/// a keep-enqueue of the graphics queue running on this thread: its
 /// context's page state, that state at the outer function's entry, and the
 /// count of [`SEEN`] for the cursor's fall beyond the trim.
 #[derive(Clone, Copy)]
@@ -604,12 +604,12 @@ struct Keeping {
 }
 
 thread_local! {
-    /// The keep-enqueue this thread is in, until the nested enqueue takes
+    /// the keep-enqueue this thread is in, until the nested enqueue takes
     /// it or the outer function returns.
     static KEEPING: Cell<Option<Keeping>> = const { Cell::new(None) };
 }
 
-/// The note of a keep-enqueue, cleared when the outer function returns.
+/// the note of a keep-enqueue, cleared when the outer function returns.
 struct KeepNote(Option<Keeping>);
 
 impl KeepNote {
@@ -624,23 +624,23 @@ impl Drop for KeepNote {
     }
 }
 
-/// The note for a keep-enqueue of `cmdbuf` at the outer function's entry.
+/// the note for a keep-enqueue of `cmdbuf` at the outer function's entry.
 ///
 /// # Safety
-/// As [`page_state`].
+/// as [`page_state`].
 unsafe fn keep_note(t: &HeapEvents, cmdbuf: usize, below_trim: usize) -> KeepNote {
     // SAFETY: by the contract.
     KeepNote::new(Keeping { cmdbuf, entry: unsafe { page_state(t, cmdbuf) }, below_trim })
 }
 
-/// At the nested enqueue of a keep-enqueue on this thread (after the list
+/// at the nested enqueue of a keep-enqueue on this thread (after the list
 /// close and the trim, before anything is posted): the kept page from the
 /// cursor as it stands now, and how far the cursor fell beyond the trim
-/// since the outer entry, on the same page. What the context holds, for
+/// since the outer entry, on the same page. what the context holds, for
 /// [`enqueue_pages`].
 ///
 /// # Safety
-/// As [`kept`]; the note's page state is the title's, alive while the
+/// as [`kept`]; the note's page state is the title's, alive while the
 /// outer function runs.
 unsafe fn kept_at_enqueue(t: &HeapEvents, image: usize, keeping: Keeping) -> Held {
     // SAFETY: by the contract.
@@ -661,7 +661,7 @@ unsafe fn kept_at_enqueue(t: &HeapEvents, image: usize, keeping: Keeping) -> Hel
     Held { kept: now.memory, left: before.filter(|b| b.0 != now.memory) }
 }
 
-/// In place of `frame_gpuqueue_enqueue_lists(batch, ...)`: a keep-enqueue
+/// in place of `frame_gpuqueue_enqueue_lists(batch, ...)`: a keep-enqueue
 /// this thread is in reports its context's kept page; the batch's freed
 /// pages are final, and the pages its context retired and still holds
 /// ([`enqueue_pages`]); then the function.
@@ -681,7 +681,7 @@ extern "system" fn enqueueing_lists(batch: usize, b: usize, c: usize) -> u64 {
     original(batch, b, c)
 }
 
-/// In place of `frame_gpuqueue_enqueue_batch(queue, batch, ...)`: the
+/// in place of `frame_gpuqueue_enqueue_batch(queue, batch, ...)`: the
 /// batch's freed pages are final; then the function.
 extern "system" fn enqueueing_batch(queue: usize, batch: usize, c: usize) -> u64 {
     // SAFETY: the function as it was.
@@ -696,10 +696,10 @@ extern "system" fn enqueueing_batch(queue: usize, batch: usize, c: usize) -> u64
     original(queue, batch, c)
 }
 
-/// In place of `frame_gpuqueue_discard_batch_items_q(queue, batch)`: the
+/// in place of `frame_gpuqueue_discard_batch_items_q(queue, batch)`: the
 /// pages on the batch's freed chains go back to the free list unexecuted;
 /// nothing goes up (no list reads them), and their marks are forgotten so
-/// that none outlives the release. Then the function.
+/// that none outlives the release. then the function.
 extern "system" fn discarding(queue: usize, batch: usize) -> u64 {
     // SAFETY: the function as it was.
     let original: extern "system" fn(usize, usize) -> u64 = unsafe { original(DISCARD_BATCH) };
@@ -719,7 +719,7 @@ extern "system" fn discarding(queue: usize, batch: usize) -> u64 {
     original(queue, batch)
 }
 
-/// In place of `gctx_kick_q(cmdbuf, &token, ctx)`: the kick is noted on
+/// in place of `gctx_kick_q(cmdbuf, &token, ctx)`: the kick is noted on
 /// this thread for the nested `frame_gpuqueue_enqueue_lists`, which
 /// reports the kept page after the close and the trim; then the function.
 extern "system" fn kicking(cmdbuf: usize, token: usize, ctx: usize) -> u64 {
@@ -734,7 +734,7 @@ extern "system" fn kicking(cmdbuf: usize, token: usize, ctx: usize) -> u64 {
     original(cmdbuf, token, ctx)
 }
 
-/// In place of `gctx_end_phase_submit(ctx)`: when the context's flag says
+/// in place of `gctx_end_phase_submit(ctx)`: when the context's flag says
 /// it enqueues, as [`kicking`] for its page state; then the function.
 extern "system" fn phase_submitting(ctx: usize) -> u64 {
     // SAFETY: the function as it was.
@@ -754,7 +754,7 @@ extern "system" fn phase_submitting(ctx: usize) -> u64 {
     original(ctx)
 }
 
-/// In place of `cctx_kick_async_q(cmdbuf, &token, cctx)`: the kept page
+/// in place of `cctx_kick_async_q(cmdbuf, &token, cctx)`: the kept page
 /// from its cursor at entry is final (the batch may be enqueued on another
 /// thread before the function returns); then the function, and if the
 /// cursor fell beyond the trim meanwhile on the same page, those bytes too,
@@ -787,9 +787,9 @@ extern "system" fn kicking_async(cmdbuf: usize, token: usize, cctx: usize) -> u6
     result
 }
 
-/// A material's instances as its structures hold them now.
+/// a material's instances as its structures hold them now.
 struct Instances {
-    /// S, the handles H (0: none), the blocks n and the table's slots t.
+    /// s, the handles H (0: none), the blocks n and the table's slots t.
     shader: usize,
     handles: usize,
     blocks: usize,
@@ -823,7 +823,7 @@ unsafe fn instances(t: &HeapEvents, material: usize) -> Option<Instances> {
     }
 }
 
-/// Handle `i` of the instances (its pointer at +0).
+/// handle `i` of the instances (its pointer at +0).
 fn handle(t: &HeapEvents, of: &Instances, i: usize) -> usize {
     of.handles + t.materials.handle * i
 }
@@ -835,7 +835,7 @@ unsafe fn stamp(t: &HeapEvents, of: &Instances, i: usize) -> u64 {
     unsafe { load(handle(t, of, i) + t.materials.stamp_at) }
 }
 
-/// Block `k`'s instance is final.
+/// block `k`'s instance is final.
 ///
 /// # Safety
 /// `of` was read by [`instances`] with handles.
@@ -858,7 +858,7 @@ unsafe fn block_written(t: &HeapEvents, of: &Instances, k: usize) {
     }
 }
 
-/// The texture-index table's instance is final.
+/// the texture-index table's instance is final.
 ///
 /// # Safety
 /// `of` was read by [`instances`] with handles.
@@ -874,31 +874,31 @@ unsafe fn table_written(t: &HeapEvents, of: &Instances) {
     }
 }
 
-/// The setters of a material's instances in flight, which can be inside
+/// the setters of a material's instances in flight, which can be inside
 /// their function while another thread binds that material
 /// (`gbuf_material_set_cb_param_q`, `gbuf_material_set_texture_index_q`,
 /// `gbuf_material_rebuild_texture_indices_q`), by the material each was
-/// passed, one entry per setter. A setter that replaces a stamped instance
+/// passed, one entry per setter. a setter that replaces a stamped instance
 /// stores the new handle before it fills the new instance
 /// (set_texture_index: handle @0x144F66A7D, copy of the old table
 /// @0x144F66A8E, the slot @0x144F66A2D; rebuild: handle @0x14249A909, the
 /// table @0x14249A929; set_cb_param: handle @0x144F969E6, the block
 /// @0x144F96A0A), and one that finds the instance unstamped writes it in
-/// place; neither holds anything against a bind. A bind in between binds
+/// place; neither holds anything against a bind. a bind in between binds
 /// and stamps the handle as it then stands, and the bytes the bind's detour
-/// took are of an instance still being written. The card reads them when
+/// took are of an instance still being written. the card reads them when
 /// the list that bound them executes, which can come before the setter's
 /// own announcement at its return; on the console the card reads memory at
-/// that moment, long after the setter is done. So a bind whose material has
+/// that moment, long after the setter is done. so a bind whose material has
 /// a setter in flight ends only when that setter's announcement is queued
 /// ([`setters_done`]): what was queued for the bind is then complete, the
-/// setter's copy taken after the bind's and applied after it. The setters
+/// setter's copy taken after the bind's and applied after it. the setters
 /// take only the pool's free-list lock (`xmem_matcb_pool_free_deferred`,
 /// held by it and the deferred-free tick for a few stores, never across a
 /// wait) and the current thread's allocator, and their detours the feed's
 /// lock (never held across a wait); none of them waits for a recording
 /// thread, and none calls a bind, so a waiting bind cannot hold up what it
-/// waits for. The other two writers of the pool are not among them: every
+/// waits for. the other two writers of the pool are not among them: every
 /// caller found of the instances' creation
 /// (`gbuf_material_cb_instances_create_q`) and of the copy of a parameter
 /// (`gbuf_material_copy_param_q`, which takes texture slot references
@@ -911,16 +911,16 @@ struct Setters {
 
 static SETTERS: Setters = Setters { materials: Mutex::new(Vec::new()), done: Condvar::new() };
 
-/// How many entries [`SETTERS`] holds: read by every bind with no lock, so
+/// how many entries [`SETTERS`] holds: read by every bind with no lock, so
 /// that binds take the lock only while some setter is in flight.
 static SETTING: AtomicUsize = AtomicUsize::new(0);
 
-/// A setter of the material's instances in flight on this thread, from
+/// a setter of the material's instances in flight on this thread, from
 /// before its function to after its announcement.
 struct Setting(usize);
 
 impl Setting {
-    /// Entered before the title's function: the count's increment is a
+    /// entered before the title's function: the count's increment is a
     /// locked instruction, so it is visible before any store or load of
     /// the function (the handle's store, the stamp's test).
     fn new(material: usize) -> Self {
@@ -932,7 +932,7 @@ impl Setting {
 }
 
 impl Drop for Setting {
-    /// Left after the setter's announcement is queued.
+    /// left after the setter's announcement is queued.
     fn drop(&mut self) {
         let mut materials = SETTERS.materials.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(i) = materials.iter().position(|&m| m == self.0) {
@@ -944,7 +944,7 @@ impl Drop for Setting {
     }
 }
 
-/// At the end of a bind of `material`, with a setter in flight somewhere:
+/// at the end of a bind of `material`, with a setter in flight somewhere:
 /// waits until no setter of `material` is (its announcement is queued).
 fn setters_done(material: usize) {
     seen(BIND_WHILE_SETTING, 1);
@@ -958,7 +958,7 @@ fn setters_done(material: usize) {
     }
 }
 
-/// The instances of the material at `material`, as its writer left them.
+/// the instances of the material at `material`, as its writer left them.
 fn material_written(material: usize, blocks: bool, table: bool) {
     let Some((t, _)) = TABLE.get() else {
         return;
@@ -980,7 +980,7 @@ fn material_written(material: usize, blocks: bool, table: bool) {
     }
 }
 
-/// In place of `gbuf_material_cb_instances_create_q(material)`: the
+/// in place of `gbuf_material_cb_instances_create_q(material)`: the
 /// function, then every block and the table.
 extern "system" fn material_created(material: usize) -> u64 {
     // SAFETY: the function as it was.
@@ -993,10 +993,10 @@ extern "system" fn material_created(material: usize) -> u64 {
     result
 }
 
-/// In place of `gbuf_material_set_cb_param_q(material, param, source,
+/// in place of `gbuf_material_set_cb_param_q(material, param, source,
 /// size)`: the function, then the parameter's block (its handle read after
 /// the function, which may have replaced it); parameter 0 writes nothing.
-/// A setter in flight ([`Setting`]) from before the function to after the
+/// a setter in flight ([`Setting`]) from before the function to after the
 /// block.
 extern "system" fn material_param_set(material: usize, param: usize, source: usize, size: usize) -> u64 {
     // SAFETY: the function as it was.
@@ -1006,7 +1006,7 @@ extern "system" fn material_param_set(material: usize, param: usize, source: usi
     }
     let _setting = Setting::new(material);
     let result = original(material, param, source, size);
-    // A byte, in the low byte of its register.
+    // a byte, in the low byte of its register.
     let param = param & 0xff;
     if param != 0
         && let Some((t, _)) = TABLE.get()
@@ -1028,7 +1028,7 @@ extern "system" fn material_param_set(material: usize, param: usize, source: usi
     result
 }
 
-/// In place of `gbuf_material_copy_param_q(material, param, source, source
+/// in place of `gbuf_material_copy_param_q(material, param, source, source
 /// param)`: the function, then, for a constant parameter, its block, which
 /// the function wrote whole in place whatever the instance's stamp.
 extern "system" fn material_param_copied(material: usize, param: usize, source: usize, source_param: usize) -> u64 {
@@ -1038,7 +1038,7 @@ extern "system" fn material_param_copied(material: usize, param: usize, source: 
         return original(material, param, source, source_param);
     }
     let result = original(material, param, source, source_param);
-    // A byte, in the low byte of its register.
+    // a byte, in the low byte of its register.
     let param = param & 0xff;
     if param != 0
         && let Some((t, _)) = TABLE.get()
@@ -1062,8 +1062,8 @@ extern "system" fn material_param_copied(material: usize, param: usize, source: 
     result
 }
 
-/// In place of `gbuf_material_set_texture_index_q(material, slot)`: the
-/// function, then the table; its value passed back. A setter in flight
+/// in place of `gbuf_material_set_texture_index_q(material, slot)`: the
+/// function, then the table; its value passed back. a setter in flight
 /// ([`Setting`]) from before the function to after the table.
 extern "system" fn material_texture_set(material: usize, slot: usize) -> u64 {
     // SAFETY: the function as it was.
@@ -1078,8 +1078,8 @@ extern "system" fn material_texture_set(material: usize, slot: usize) -> u64 {
     result
 }
 
-/// In place of `gbuf_material_rebuild_texture_indices_q(material)`: the
-/// function, then the table. A setter in flight ([`Setting`]) from before
+/// in place of `gbuf_material_rebuild_texture_indices_q(material)`: the
+/// function, then the table. a setter in flight ([`Setting`]) from before
 /// the function to after the table.
 extern "system" fn material_textures_rebuilt(material: usize) -> u64 {
     // SAFETY: the function as it was.
@@ -1094,18 +1094,18 @@ extern "system" fn material_textures_rebuilt(material: usize) -> u64 {
     result
 }
 
-/// In place of `gbuf_material_bind_instances_q(material, ctx, descriptor)`:
+/// in place of `gbuf_material_bind_instances_q(material, ctx, descriptor)`:
 /// each handle the descriptor names whose stamp is 0 (bound for the first
 /// time since it was written; a later writer of a stamped handle replaces
 /// it) is final; then the function, which reads the handles again, binds
 /// and stamps them all; then, while a setter of the material is in flight,
-/// the wait for its announcement ([`setters_done`]). The function's stamps
+/// the wait for its announcement ([`setters_done`]). the function's stamps
 /// and the load of [`SETTING`] are kept in order by a full fence: a setter
 /// that the load does not see had not entered when the stamps were stored,
 /// so its stamp test finds them and it writes a new instance this bind did
 /// not name; one that published a handle this bind read had entered before
 /// (the title's stores and loads keep their order on x86-64, and the entry
-/// is a locked instruction). Once per draw: a load per named handle when
+/// is a locked instruction). once per draw: a load per named handle when
 /// there is nothing to copy, the fence, and a load of the count.
 extern "system" fn material_binding(material: usize, ctx: usize, descriptor: usize) -> u64 {
     // SAFETY: the function as it was.
@@ -1179,7 +1179,7 @@ unsafe fn table_looked(place: usize, material: usize, of: &Instances) {
     }
 }
 
-/// Diagnostics, in place of the hit records' builder `sub_144EE0570`: the
+/// diagnostics, in place of the hit records' builder `sub_144EE0570`: the
 /// function, then the material's table when the record names it.
 #[cfg(feature = "diagnostics")]
 extern "system" fn hit_record_built(geometry: usize, record: usize, a3: usize, a4: usize, a5: usize, a6: usize) -> u64 {
@@ -1205,7 +1205,7 @@ extern "system" fn hit_record_built(geometry: usize, record: usize, a3: usize, a
     result
 }
 
-/// In place of `gpupool_record48_rebuild_q(set)`: whether it writes a
+/// in place of `gpupool_record48_rebuild_q(set)`: whether it writes a
 /// record is read at entry; then the function, and the record it wrote, by
 /// the index it returns (passed back).
 extern "system" fn record_rebuilt(set: usize) -> u64 {
@@ -1239,7 +1239,7 @@ extern "system" fn record_rebuilt(set: usize) -> u64 {
     result
 }
 
-/// In place of `drawpacket_build(item, model, a, b, e)` (the fifth on the
+/// in place of `drawpacket_build(item, model, a, b, e)` (the fifth on the
 /// stack, passed on there): the function, then the item's 92-byte draw
 /// record, which it writes on every path after its write-backs.
 extern "system" fn drawpacket_built(item: usize, model: usize, a: u64, b: u64, e: u64) -> u64 {
@@ -1262,7 +1262,7 @@ extern "system" fn drawpacket_built(item: usize, model: usize, a: u64, b: u64, e
     result
 }
 
-/// The drawpacket item of `entity` for `view` with sub-item 0, as the
+/// the drawpacket item of `entity` for `view` with sub-item 0, as the
 /// title's `pass_entity_view_item_find(entity, view, 0)` finds it; 0 if it
 /// has none.
 ///
@@ -1289,7 +1289,7 @@ unsafe fn view_item(t: &HeapEvents, entity: usize, view: u32) -> usize {
     0
 }
 
-/// The key of `object` in the frame's instance map as the finish job forms
+/// the key of `object` in the frame's instance map as the finish job forms
 /// it, with the pool index `pool` (the object's own, or another for the
 /// test below); `None` when the pool has no descriptor (the job would fault
 /// there, it does not turn).
@@ -1320,11 +1320,11 @@ unsafe fn instance_key(v: &ViewItems, image: usize, object: usize, pool: usize) 
     }
 }
 
-/// Whether the frame's instance map holds `key`, probed as its inserter
+/// whether the frame's instance map holds `key`, probed as its inserter
 /// probes it (a group with an empty control byte ends the search).
 ///
 /// # Safety
-/// The map's globals are the title's, as `v` says, in an image at `image`.
+/// the map's globals are the title's, as `v` says, in an image at `image`.
 unsafe fn map_holds(v: &ViewItems, image: usize, key: u32) -> bool {
     // SAFETY: by the contract: the map's count and groups, each group read
     // only inside the count.
@@ -1360,17 +1360,17 @@ unsafe fn map_holds(v: &ViewItems, image: usize, key: u32) -> bool {
     }
 }
 
-/// How often the finish job was spared an object its map does not hold.
+/// how often the finish job was spared an object its map does not hold.
 static UNHELD: AtomicU64 = AtomicU64::new(0);
 
-/// Calls the finish job `original` for `vis`, but first asks the frame's
+/// calls the finish job `original` for `vis`, but first asks the frame's
 /// instance map for every object of the view's list as the job will: the
 /// job's own probe has no end, so one object the map does not hold keeps it
 /// turning and the frame never begins (the stall reporter's "no frame
-/// begun", then the title's watchdog). Such entries are left out of the
+/// begun", then the title's watchdog). such entries are left out of the
 /// list the job reads (a list of our own, the title's put back at the
 /// return), so their objects are not drawn in this view this frame, and
-/// each case is told with what the map and the object say. Costs a hash
+/// each case is told with what the map and the object say. costs a hash
 /// probe per entry; the list is untouched when every object is held.
 ///
 /// # Safety
@@ -1411,7 +1411,7 @@ unsafe fn without_unheld(vis: usize, original: extern "system" fn(usize) -> u64)
         let Some(first) = (0..count).find(|&i| unheld(i).is_some()) else {
             return original(vis);
         };
-        // Eight-byte words, as aligned as the title's entries.
+        // eight-byte words, as aligned as the title's entries.
         let words = v.entry / size_of::<u64>();
         let mut kept: Vec<u64> = Vec::with_capacity(count * words);
         let mut left = 0;
@@ -1424,7 +1424,7 @@ unsafe fn without_unheld(vis: usize, original: extern "system" fn(usize) -> u64)
                 let n = UNHELD.fetch_add(1, Ordering::Relaxed);
                 if n < 32 || n.is_power_of_two() {
                     let entity: usize = load(entry + v.entry_entity_at);
-                    // The test of the bulk inserter, which takes the pool's
+                    // the test of the bulk inserter, which takes the pool's
                     // index from a 4-bit field: does the map hold the object
                     // under the index's low four bits?
                     let low = instance_key(v, image, object, pool & 0xF).is_some_and(|k| map_holds(v, image, k));
@@ -1455,7 +1455,7 @@ unsafe fn without_unheld(vis: usize, original: extern "system" fn(usize) -> u64)
     }
 }
 
-/// In place of `frameheap_view_finish_fill_items(vis)`: the function, then
+/// in place of `frameheap_view_finish_fill_items(vis)`: the function, then
 /// the per-LOD instance lists of the items it filled, final now: the items
 /// of the view's CPU-path entities, each list whole (as many entries as the
 /// item's draw record says; the function fills a part).
@@ -1489,7 +1489,7 @@ extern "system" fn view_finished(vis: usize) -> u64 {
         if entries == 0 {
             return result;
         }
-        // Consecutive entries of one entity are the rule: its item is told
+        // consecutive entries of one entity are the rule: its item is told
         // once.
         let (mut last, mut told) = (0, 0);
         for i in 0..count.min(WALK_GUARD) {
@@ -1522,11 +1522,11 @@ extern "system" fn view_finished(vis: usize) -> u64 {
     result
 }
 
-/// Detours the title's statements that a range of its graphics heap is
+/// detours the title's statements that a range of its graphics heap is
 /// written, in the image at `base`, if it is a build we have them for, and
 /// tells the feed when all are in (`morfin_host_gpu::heapfeed::hooked`):
 /// without all of them the heap is not fed (its buffers have host copies
-/// of their own). Call before the title runs.
+/// of their own). call before the title runs.
 pub fn heap_events(blake3_hex: &str, base: usize) {
     let Some(events) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.heap_events) else {
         tracing::warn!("hook: none for this build (heap events); the graphics heap is not fed");
@@ -1534,8 +1534,8 @@ pub fn heap_events(blake3_hex: &str, base: usize) {
     };
     let _ = TABLE.set((events, base));
     let e = &events;
-    // The enqueues and the discard first, which take what the kicks note
-    // and mark; the flip before the write-back, whose marks it takes. Until
+    // the enqueues and the discard first, which take what the kicks note
+    // and mark; the flip before the write-back, whose marks it takes. until
     // the feed is told the hooks are in, each placed hook only calls the
     // function.
     let detours: [(&str, &Function, usize, usize); 17] = [
@@ -1593,7 +1593,7 @@ pub fn heap_events(blake3_hex: &str, base: usize) {
         }
     }
     // Diagnostics: the hit records' builder, for the slots their material
-    // tables name (`morfin_host_gpu` `tableslots`). Nothing rests on it.
+    // tables name (`morfin_host_gpu` `tableslots`). nothing rests on it.
     #[cfg(feature = "diagnostics")]
     {
         let f = &e.hit_record;

@@ -1,55 +1,55 @@
-//! More recording threads than the title's build has: six to eight, or what
+//! more recording threads than the title's build has: six to eight, or what
 //! `MORFIN_SUBRENDER_WORKERS` asks (6 to 8; 5 leaves the title as it is), plus
 //! a Dynamic LPT render-phase scheduler, 4-way Lighting phase split, phase 11
 //! split, and critical-path thread priority boost (Lighting & RT phase 78) on
 //! byte-verified retail `1.0.2.1`.
 //!
-//! Dynamic LPT scheduling, ready-aware worker pop, 4-way Lighting split,
+//! dynamic LPT scheduling, ready-aware worker pop, 4-way Lighting split,
 //! phase 11 split, and RT phase 78 boost are adapted from `larp-more-better` /
 //! `cuddlyblanket/larp-frontier` (GPL-3.0-or-later).
-//! Lighting viewport isolation and Phase 11 cleanup adapt @uttogg's #3051.
-//! Phase 11 scene colour tracking adapts @iPixzl's #3186.
+//! lighting viewport isolation and Phase 11 cleanup adapt @uttogg's #3051.
+//! phase 11 scene colour tracking adapts @iPixzl's #3186.
 //!
-//! The title records its parallel render phases on five threads, a count
+//! the title records its parallel render phases on five threads, a count
 //! compiled into it: its per-thread data are static arrays of five (by the
 //! index byte in the thread's TLS block) or six (by index + flag, the
 //! render thread first), addressed from some four thousand instructions,
 //! and a setter called off those threads changes all six elements with
-//! code written out six times. What is done about each, before the title
+//! code written out six times. what is done about each, before the title
 //! runs (the arrays first, the count last):
 //!
-//! 1. Every such array is moved to memory near the image with room behind
+//! 1. every such array is moved to memory near the image with room behind
 //!    it, and every instruction that addresses it is aimed there
 //!    (`morfin_host_loader::move_data`, which finds them itself and refuses on
-//!    a count the build's table does not give). The first elements stay as
+//!    a count the build's table does not give). the first elements stay as
 //!    they are laid out, so the title's code for its own five is unchanged.
-//! 2. An added thread gets an index byte the build never used
+//! 2. an added thread gets an index byte the build never used
 //!    (`morfin_host_game::subrender`, `added`), so its elements lie in that
 //!    room, and the title's indexed code serves it as written.
-//! 3. The setters that change "all six" are detoured to a thunk that runs
+//! 3. the setters that change "all six" are detoured to a thunk that runs
 //!    each again for every added element (`morfin_host_loader`, `replay`), from
 //!    the first start of the recording threads on.
-//! 4. What the title counts or encodes by thread: the count itself, the
+//! 4. what the title counts or encodes by thread: the count itself, the
 //!    index byte a thread is given, the waiter's tag in a task's budget
 //!    word (the thread's number, so it stays in four bits), the ranks that
 //!    have a page reservation, and the mask of slots its contexts take in
-//!    the textures' state records (a byte: eight threads at most). A record
+//!    the textures' state records (a byte: eight threads at most). a record
 //!    has two pointers for each of five such slots; an added thread's are
 //!    kept here, by the record's address (`track_cell`).
-//! 5. Arrays inside objects (the particle manager's, the async queue's
+//! 5. arrays inside objects (the particle manager's, the async queue's
 //!    events, the render-phase objects' viewports): the object is made
 //!    longer and the added elements lie behind its end, or the array is
-//!    used at its end. Where the title builds or rewrites an array element
+//!    used at its end. where the title builds or rewrites an array element
 //!    by element, with code written out for five, the added elements are
 //!    done right after its last (`morfin_host_loader::call_after`): the same
 //!    call, or a copy of the last element where the title makes them alike.
 //!
-//! Async compute is turned off by the title's own switch: each recording
+//! async compute is turned off by the title's own switch: each recording
 //! thread would have a second context for it, and the title has twelve
 //! track slots for all its contexts (the render thread's and five threads'
 //! two each are eleven).
 //!
-//! After the arrays are moved, a step that fails leaves the title's count
+//! after the arrays are moved, a step that fails leaves the title's count
 //! at five: the moved arrays alone change nothing it does.
 
 use std::cell::{Cell, UnsafeCell};
@@ -60,21 +60,21 @@ use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, AtomicU8, A
 
 use morfin_host_game::subrender::{Act, By, Fill, Subrender, Table};
 
-/// The build's recording threads, and the elements it has by slot.
+/// the build's recording threads, and the elements it has by slot.
 const BUILT: usize = 5;
 
 struct Live {
     table: &'static Subrender,
     base: usize,
-    /// Where each of the table's arrays is now.
+    /// where each of the table's arrays is now.
     homes: Vec<usize>,
-    /// The index bytes of the threads added.
+    /// the index bytes of the threads added.
     added: &'static [u8],
 }
 
 static LIVE: OnceLock<Live> = OnceLock::new();
 
-/// The element of an added thread (its number among the added ones, its
+/// the element of an added thread (its number among the added ones, its
 /// index byte) in an array addressed by `by`.
 fn element(by: By, k: usize, index: u8) -> usize {
     match by {
@@ -84,7 +84,7 @@ fn element(by: By, k: usize, index: u8) -> usize {
     }
 }
 
-/// The elements the build has in an array, and the elements it gets.
+/// the elements the build has in an array, and the elements it gets.
 fn elements(by: By, highest: u8) -> (usize, usize) {
     match by {
         By::Slot => (BUILT + 1, highest as usize + 2),
@@ -93,7 +93,7 @@ fn elements(by: By, highest: u8) -> (usize, usize) {
     }
 }
 
-/// The bytes a moved array gets: every row where it is, and the last one
+/// the bytes a moved array gets: every row where it is, and the last one
 /// as long as the highest element needs.
 fn room(t: &Table, highest: u8) -> usize {
     let (built, all) = elements(t.by, highest);
@@ -101,7 +101,7 @@ fn room(t: &Table, highest: u8) -> usize {
 }
 
 impl Live {
-    /// Calls `each` with the address of every added thread's element in
+    /// calls `each` with the address of every added thread's element in
     /// every row of array `i`, and of the build's last element in that row.
     fn added_elements(&self, i: usize, mut each: impl FnMut(usize, usize)) {
         let t = &self.table.tables[i];
@@ -161,7 +161,7 @@ impl<K: Copy + Eq + Hash, V: Copy> Shard<K, V> {
 }
 
 fn cache_slot(hash: u64, len: usize) -> usize {
-    // Take high bits so regularly spaced records don't all hit one slot.
+    // take high bits so regularly spaced records don't all hit one slot.
     (hash.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> (64 - len.ilog2())) as usize
 }
 
@@ -175,13 +175,13 @@ thread_local! {
         const { [const { Cell::new(((0, 0, 0), 0)) }; VIEW_CACHE_LEN] };
 }
 
-/// The pointers a texture's state record would hold for the queue slots
+/// the pointers a texture's state record would hold for the queue slots
 /// behind the build's five (two for each: `first_use_rec`, `worker_xrec`),
-/// by the record's address. A record's cells are never taken away: the
+/// by the record's address. a record's cells are never taken away: the
 /// title clears a record it allocates, and so are they then.
 static TRACK: [Shard<usize, &'static TrackCells>; SHARDS] = [const { Shard::EMPTY }; SHARDS];
 
-/// Where record `entry` keeps pointer `kind` (0, 1) of queue slot `slot`
+/// where record `entry` keeps pointer `kind` (0, 1) of queue slot `slot`
 /// (5 to 7).
 extern "C" fn track_cell(entry: usize, slot: usize, kind: usize) -> *const AtomicU64 {
     let at = ((slot - BUILT) * 2 + kind).min(5);
@@ -199,7 +199,7 @@ extern "C" fn track_cell(entry: usize, slot: usize, kind: usize) -> *const Atomi
     &cells[at]
 }
 
-/// After the title cleared a record it just allocated (`entry`).
+/// after the title cleared a record it just allocated (`entry`).
 fn track_made(entry: usize, _: usize) {
     if let Some(cells) = TRACK[(entry >> 6) & (SHARDS - 1)].get(entry) {
         for cell in cells {
@@ -208,17 +208,17 @@ fn track_made(entry: usize, _: usize) {
     }
 }
 
-/// A view as the title keeps it (`rage_tex_view`): the texture at +8, the
+/// a view as the title keeps it (`rage_tex_view`): the texture at +8, the
 /// range of its last transition at +0x12, its descriptor at +0x18.
 #[repr(C, align(16))]
 struct View([u8; 32]);
 
-/// An added thread's views of the shadow maps' depth targets, by the row,
+/// an added thread's views of the shadow maps' depth targets, by the row,
 /// the thread and the target.
 static SHADOW_VIEWS: [Shard<ViewKey, usize>; SHARDS] = [const { Shard::EMPTY }; SHARDS];
 
-/// The view of target `index` of the row at `row` for the thread whose
-/// index byte is `scaled / 16`. The title's five views of a target differ
+/// the view of target `index` of the row at `row` for the thread whose
+/// index byte is `scaled / 16`. the title's five views of a target differ
 /// in nothing but the range each thread writes before it uses its own
 /// (they have one descriptor), and a use begins and ends within one call
 /// on one thread: an added thread's is a copy of the first thread's, taken
@@ -310,7 +310,7 @@ mod tests {
         assert_eq!(default_workers(8, 32), Some(8));
         assert_eq!(default_workers(5, 16), None);
 
-        // Explicit MORFIN_SUBRENDER_WORKERS always overrides the default scaling.
+        // explicit MORFIN_SUBRENDER_WORKERS always overrides the default scaling.
         assert_eq!(resolve_workers(Some("8"), 8, 12), Some(8));
         assert_eq!(resolve_workers(Some("7"), 8, 12), Some(7));
         assert_eq!(resolve_workers(Some("5"), 8, 16), None);
@@ -380,14 +380,14 @@ mod tests {
         ];
         let mut out = [0usize; 8];
 
-        // Dynamic with limit=4 (e.g. 6 workers -> hoist_room=4, keeping 2 FIFO workers):
-        // Hoists 103 (9000), 105 (7500), 102 (5000, fifo 2), 104 (5000, fifo 4).
-        // Remainder preserves exact FIFO order: 100, 101 (unready), 106, 107.
+        // dynamic with limit=4 (e.g. 6 workers -> hoist_room=4, keeping 2 FIFO workers):
+        // hoists 103 (9000), 105 (7500), 102 (5000, fifo 2), 104 (5000, fifo 4).
+        // remainder preserves exact FIFO order: 100, 101 (unready), 106, 107.
         let hoisted = lpt_schedule_wave(&tasks, LptMode::Dynamic, 4, &mut out);
         assert_eq!(hoisted, 4);
         assert_eq!(out, [103, 105, 102, 104, 100, 101, 106, 107]);
 
-        // Dynamic with cap6 (limit=6, e.g. 8 workers): only 5 tasks meet >= 1200 us.
+        // dynamic with cap6 (limit=6, e.g. 8 workers): only 5 tasks meet >= 1200 us.
         let hoisted = lpt_schedule_wave(&tasks, LptMode::Dynamic, 6, &mut out);
         assert_eq!(hoisted, 5);
         assert_eq!(out, [103, 105, 102, 104, 106, 100, 101, 107]);
@@ -426,11 +426,11 @@ mod tests {
 
     #[test]
     fn ema_timing_update_and_cold_start_weight_fallback() {
-        // Cold start seeds directly with clamped sample.
+        // cold start seeds directly with clamped sample.
         assert_eq!(ema_blend(0, 6_400), 6_400);
         assert_eq!(ema_blend(0, 120_000), LPT_EMA_CLAMP_US);
 
-        // Steady-state 7/8 smoothing converges monotonically without overshoot.
+        // steady-state 7/8 smoothing converges monotonically without overshoot.
         let mut ema = ema_blend(0, 8_000);
         assert_eq!(ema, 8_000);
         ema = ema_blend(ema, 4_000);
@@ -440,15 +440,15 @@ mod tests {
         }
         assert!(ema <= 4_050 && ema >= 4_000);
 
-        // Extreme spike is clamped to 50 ms before blending.
+        // extreme spike is clamped to 50 ms before blending.
         assert_eq!(ema_blend(8_000, u32::MAX), ((8_000u64 * 7 + 50_000) >> 3) as u32);
 
-        // Cold-start fallback weights (ema == 0).
+        // cold-start fallback weights (ema == 0).
         assert_eq!(lpt_resolve_weight(0, PhaseSeedKind::Normal, false, false, false, 1, 0x015b_4aa0), 23_000);
         assert_eq!(lpt_resolve_weight(0, PhaseSeedKind::LightA, false, false, false, 1, 0x015b_4aa0), 23_000);
         assert_eq!(lpt_resolve_weight(0, PhaseSeedKind::LightA, true, false, false, 1, 0x015b_4aa0), 11_000);
         assert_eq!(lpt_resolve_weight(0, PhaseSeedKind::LightA, true, true, false, 1, 0x015b_4aa0), 5_000);
-        // A duplicate instance of the lighting function is weighed unsplit.
+        // a duplicate instance of the lighting function is weighed unsplit.
         assert_eq!(lpt_resolve_weight(0, PhaseSeedKind::Normal, true, true, false, 1, 0x015b_4aa0), 23_000);
         assert_eq!(lpt_resolve_weight(0, PhaseSeedKind::LightA2, true, true, false, 1, 0), 6_000);
         assert_eq!(lpt_resolve_weight(0, PhaseSeedKind::LightB, false, false, false, 1, 0), 22_500);
@@ -462,7 +462,7 @@ mod tests {
         assert_eq!(lpt_resolve_weight(0, PhaseSeedKind::Normal, false, false, false, 78, 0x0093_cd10), 7_900);
         assert_eq!(lpt_resolve_weight(0, PhaseSeedKind::Normal, false, false, false, 99, 0xDEAD_BEEF), 0);
 
-        // Live non-zero EMA overrides cold-start seed weights.
+        // live non-zero EMA overrides cold-start seed weights.
         assert_eq!(lpt_resolve_weight(3_456, PhaseSeedKind::LightB, true, true, false, 1, 0), 3_456);
         assert_eq!(lpt_resolve_weight(9_876, PhaseSeedKind::Normal, false, false, false, 78, 0x0093_cd10), 9_876);
     }
@@ -474,7 +474,7 @@ mod tests {
         assert!(!is_retail_1_0_2_1("0000000000000000000000000000000000000000000000000000000000000000", RETAIL_RUN_PHASES_RVA));
         assert!(!is_retail_1_0_2_1(RETAIL_1_0_2_1_BLAKE3, RETAIL_RUN_PHASES_RVA + 0x10));
 
-        // Synthetic image buffer exercising `verify_call_sites` and `verify_byte_checks`.
+        // synthetic image buffer exercising `verify_call_sites` and `verify_byte_checks`.
         let mut image = vec![0x90u8; 0x100];
         let site_a = CallSitePatch { name: "site_a", rva: 0x10, expected: [0xE8, 0x11, 0x22, 0x33, 0x44] };
         let site_b = CallSitePatch { name: "site_b", rva: 0x30, expected: [0xE8, 0xAA, 0xBB, 0xCC, 0xDD] };
@@ -490,13 +490,13 @@ mod tests {
             assert!(verify_byte_checks(base, &[check]).is_ok());
         }
 
-        // Flip a single byte in the second call site: group check must fail closed cleanly.
+        // flip a single byte in the second call site: group check must fail closed cleanly.
         image[0x34] ^= 0x01;
         let err = unsafe { verify_call_sites(base, &[site_a, site_b]) }.unwrap_err();
         assert!(err.contains("site_b"), "unexpected error: {err}");
         assert!(err.contains("0x30"), "unexpected error: {err}");
 
-        // Flip a single byte in the prologue check: must fail closed cleanly.
+        // flip a single byte in the prologue check: must fail closed cleanly.
         image[0x53] ^= 0xFF;
         let err = unsafe { verify_byte_checks(base, &[check]) }.unwrap_err();
         assert!(err.contains("free_entry"), "unexpected error: {err}");
@@ -507,7 +507,7 @@ mod tests {
     fn mirror_checks_reject_changed_helpers_and_caller_bytes() {
         let before = LIGHT_2WAY_TARGET_CHECKS.iter().find(|c| c.rva == 0x025E_851B).unwrap();
         let after = LIGHT_2WAY_TARGET_CHECKS.iter().find(|c| c.rva == 0x025E_8533).unwrap();
-        // Together with the call itself, the checks cover the whole block.
+        // together with the call itself, the checks cover the whole block.
         assert_eq!(before.rva + before.expected.len(), SITE_MIRROR_WEIGHTS.rva);
         assert_eq!(SITE_MIRROR_WEIGHTS.rva + 5, after.rva);
         assert_eq!(after.rva + after.expected.len(), 0x025E_854A);
@@ -545,7 +545,7 @@ mod tests {
             assert_eq!(weights.bytes, original);
             assert!(MirrorWeights::take_for(&mut pending, 23).is_none());
 
-            // B skipped the mirror block last frame. Never reuse the old taps.
+            // b skipped the mirror block last frame. never reuse the old taps.
             let mut skipped = Some(weights);
             assert!(MirrorWeights::take_for(&mut skipped, 24).is_none());
         }
@@ -558,7 +558,7 @@ mod tests {
         assert!(MirrorWeights::capture(1, 23, 9, &data[..47]).is_none());
     }
 
-    // Both this test and the lighting injection fixture reset LIGHT_SYNC.
+    // both this test and the lighting injection fixture reset LIGHT_SYNC.
     static LIGHT_SPLIT_TEST: Mutex<()> = Mutex::new(());
 
     #[test]
@@ -577,7 +577,7 @@ mod tests {
             assert!(take_mirror_weights().is_none(), "only B may consume the weights");
             release_split_part(&in_flight, mask & !LIGHT_PART_B);
 
-            // Delay B until the next frame has tried to split and uploaded
+            // delay B until the next frame has tried to split and uploaded
             // different weights on the unsplit path (role 0).
             assert!(!claim_split_set(&in_flight, mask));
             TLS_LIGHT_ROLE.set(0);
@@ -753,7 +753,7 @@ mod tests {
         assert_eq!(c.pop(29), PopCredit::Fifo);
         assert_eq!(c.active(), 6);
 
-        // Unpopped initial hoists keep their credits across wave boundaries.
+        // unpopped initial hoists keep their credits across wave boundaries.
         let mut u = Credits::new();
         u.start_wave(LptMode::Dynamic, 6, 8, true);
         for _ in 0..4 {
@@ -802,7 +802,7 @@ mod tests {
         assert_eq!(initial_hoist_limit(LptMode::Off, 128, 6), 0);
         assert_eq!(initial_hoist_limit(LptMode::All, 128, 6), 6);
 
-        // Release and wave boundary never underflow.
+        // release and wave boundary never underflow.
         let d = Credits::new();
         d.finish_hoisted();
         assert_eq!(d.active(), 0);
@@ -905,14 +905,14 @@ mod tests {
 
     #[test]
     fn lighting_49_target_accepts_original_and_tls_relocated_load_and_fails_closed_otherwise() {
-        // The old 8-byte check began with the same strict 6-byte `mov eax, [rip + ..]`.
+        // the old 8-byte check began with the same strict 6-byte `mov eax, [rip + ..]`.
         assert_eq!(LIGHT_49_TARGET_CHECK.prefix, &[0x8B, 0x05, 0xEA, 0x2E, 0x85, 0x05]);
         let check = TlsLoadCheck { name: "light_49", rva: 0x10, prefix: LIGHT_49_TARGET_CHECK.prefix };
         let original = TLS_RCX_LOAD;
         let mut image = vec![0xCCu8; 0x80];
         image[0x10..0x16].copy_from_slice(check.prefix);
         image[0x16..0x1F].copy_from_slice(&original);
-        // Valid `morfin_host_loader::tls::thunks` entry for `rcx` (index = 2 -> disp = 16) at offset 0x40.
+        // valid `morfin_host_loader::tls::thunks` entry for `rcx` (index = 2 -> disp = 16) at offset 0x40.
         let mut rcx_thunk = [0u8; TLS_RCX_THUNK_LEN];
         rcx_thunk[..TLS_LOAD_LEN].copy_from_slice(&TLS_RCX_LOAD);
         rcx_thunk[TLS_LOAD_LEN..TLS_LOAD_LEN + 3].copy_from_slice(&TLS_RCX_THUNK_LEA);
@@ -921,22 +921,22 @@ mod tests {
         image[0x40..0x40 + TLS_RCX_THUNK_LEN].copy_from_slice(&rcx_thunk);
         let at = |image: &Vec<u8>| image.as_ptr() as usize;
 
-        // Unrelocated (TLS index 0): the retail `mov rcx, gs:[0x58]`.
+        // unrelocated (TLS index 0): the retail `mov rcx, gs:[0x58]`.
         // SAFETY: `image` covers offsets 0..0x80 in every call below.
         assert!(unsafe { verify_tls_load_check(at(&image), &check) }.is_ok());
 
-        // Relocated exactly as `morfin_host_loader::tls::patch` rewrites it: `call thunks[rcx]; nop4`.
+        // relocated exactly as `morfin_host_loader::tls::patch` rewrites it: `call thunks[rcx]; nop4`.
         let rel = ((0x40isize - (0x16isize + 5)) as i32).to_le_bytes();
         image[0x16] = 0xE8;
         image[0x17..0x1B].copy_from_slice(&rel);
         image[0x1B..0x1F].copy_from_slice(&TLS_LOAD_RELOCATED_TAIL);
         assert!(unsafe { verify_tls_load_check(at(&image), &check) }.is_ok());
 
-        // Zero displacement must fail closed even with a valid tail.
+        // zero displacement must fail closed even with a valid tail.
         image[0x17..0x1B].copy_from_slice(&0i32.to_le_bytes());
         assert!(unsafe { verify_tls_load_check(at(&image), &check) }.is_err());
 
-        // Relocated call targeting a wrong-register or zero-disp thunk must fail closed.
+        // relocated call targeting a wrong-register or zero-disp thunk must fail closed.
         image[0x17..0x1B].copy_from_slice(&rel);
         image[0x40 + 3] = 0x04; // `mov rax, gs:[0x58]` instead of `rcx`
         assert!(unsafe { verify_tls_load_check(at(&image), &check) }.is_err());
@@ -946,19 +946,19 @@ mod tests {
         image[0x40 + 12..0x40 + 16].copy_from_slice(&16u32.to_le_bytes());
         assert!(unsafe { verify_tls_load_check(at(&image), &check) }.is_ok());
 
-        // Corrupted relocation tail.
+        // corrupted relocation tail.
         image[0x1E] = 0x01;
         let err = unsafe { verify_tls_load_check(at(&image), &check) }.unwrap_err();
         assert!(err.contains("light_49") && err.contains("0x10"), "unexpected error: {err}");
         image[0x16..0x1F].copy_from_slice(&original);
         assert!(unsafe { verify_tls_load_check(at(&image), &check) }.is_ok());
 
-        // Corrupted strict prefix.
+        // corrupted strict prefix.
         image[0x12] ^= 0x01;
         assert!(unsafe { verify_tls_load_check(at(&image), &check) }.is_err());
         image[0x12] ^= 0x01;
 
-        // Wrong register (`mov rax, gs:[0x58]`) and other corrupt forms must fail closed.
+        // wrong register (`mov rax, gs:[0x58]`) and other corrupt forms must fail closed.
         for bad in [
             [0x90; 9],
             [0x65, 0x48, 0x8B, 0x04, 0x25, 0x58, 0x00, 0x00, 0x00],
@@ -990,15 +990,15 @@ mod tests {
 
         // SAFETY: both phases are live `RagePhase`s; `dep_sem` is 0 or `sem`.
         unsafe {
-            // Ready dependent phase: runs normally, never hoisted with `off`.
+            // ready dependent phase: runs normally, never hoisted with `off`.
             let (ready, hoistable, _) = lpt_eval_phase(dep_at, 0, false, false, allow_off);
             assert!(ready && !hoistable);
             let (ready, hoistable, _) = lpt_eval_phase(dep_at, 0, false, true, allow_off);
             assert!(ready && !hoistable);
-            // Default cap mode may hoist it.
+            // default cap mode may hoist it.
             let (ready, hoistable, _) = lpt_eval_phase(dep_at, 0, false, false, allow_default);
             assert!(ready && hoistable);
-            // No dependency: hoistable either way.
+            // no dependency: hoistable either way.
             assert!(lpt_eval_phase(free_at, 0, false, false, allow_off).1);
             // Unready: neither.
             sem.store(0, Ordering::Release);
@@ -1031,7 +1031,7 @@ mod tests {
         assert_eq!(boost_from(THREAD_PRIORITY_TIME_CRITICAL, THREAD_PRIORITY_HIGHEST), None);
         assert_eq!(boost_from(THREAD_PRIORITY_ERROR_RETURN, THREAD_PRIORITY_ABOVE_NORMAL), None);
 
-        // A real boost on this thread restores exactly the old priority.
+        // a real boost on this thread restores exactly the old priority.
         #[cfg(windows)]
         {
             // SAFETY: pseudo-handle of the calling thread.
@@ -1057,7 +1057,7 @@ mod tests {
         assert!(claim_split_set(&in_flight, LIGHT_PART_A | LIGHT_PART_B));
     }
 
-    /// A fake `run_phases` list: the 128-entry ring at `+0x50`, its indices
+    /// a fake `run_phases` list: the 128-entry ring at `+0x50`, its indices
     /// at `+0x450..`, and the per-phase parallel flags at `[+0x530]`.
     struct FakeList {
         words: Vec<u64>,
@@ -1119,18 +1119,18 @@ mod tests {
         assert_eq!(phase_seed_kind(at(&first)), PhaseSeedKind::LightA);
         assert_eq!(phase_seed_kind(at(&dup)), PhaseSeedKind::Normal);
 
-        // The duplicate instance is not Part A: it runs unsplit.
+        // the duplicate instance is not Part A: it runs unsplit.
         let kind = classify_exec_phase(at(&dup), 0x015B_4AA0, 1);
         assert_eq!(kind, ExecKind { light: 4, p11: 0, rt_bvh: false });
         assert_eq!(split_part_bits(kind), (0, 0));
-        // The injected instance is Part A exactly once.
+        // the injected instance is Part A exactly once.
         let kind = classify_exec_phase(at(&first), 0x015B_4AA0, 1);
         assert_eq!(kind.light, 1);
         assert_eq!(split_part_bits(kind), (LIGHT_PART_A, 0));
         assert_eq!(classify_exec_phase(at(&first), 0x015B_4AA0, 1).light, 4);
         assert_eq!(classify_exec_phase(PART_B_PHASE.addr(), 0, 1).light, 2);
 
-        // Part A finished, Part B still in flight: the next frame stays unsplit
+        // part A finished, Part B still in flight: the next frame stays unsplit
         // and its ring is left alone.
         release_split_part(&LIGHT_IN_FLIGHT, LIGHT_PART_A);
         let next = FakeList::new(&ring);
@@ -1179,7 +1179,7 @@ mod tests {
         P11_IN_FLIGHT.store(0, Ordering::Release);
     }
 
-    // Stands in for a title function whose `call morfin_light_at_5120_target`
+    // stands in for a title function whose `call morfin_light_at_5120_target`
     // was replaced by a `jmp` to the split stub (`SiteHook::Jump`): the stub
     // must make the call itself, with the arguments and stack of the call
     // site, and come back to the instruction after it with the result.
@@ -1302,7 +1302,7 @@ mod tests {
         let source = original.as_ptr() as usize;
         let mut saved = 0;
         // SAFETY: the stub's caller has the checked stack layout and the
-        // source covers a full viewport. Role zero must pass through.
+        // source covers a full viewport. role zero must pass through.
         assert_eq!(unsafe { morfin_test_site_vp(source, &mut saved) }, source);
         assert_eq!(saved, source);
         let mut copies = [0usize; 4];
@@ -1420,7 +1420,7 @@ mod tests {
             gctx[0x1237C] = 1;
             clear_p11_rt_active_flag(base);
             assert_eq!(gctx[0x1237C], 0);
-            // Non-1 sentinel values must stay untouched, matching `cmp byte [rcx+0x1237c], 1; jne`.
+            // non-1 sentinel values must stay untouched, matching `cmp byte [rcx+0x1237c], 1; jne`.
             gctx[0x1237C] = 2;
             clear_p11_rt_active_flag(base);
             assert_eq!(gctx[0x1237C], 2);
@@ -1439,7 +1439,7 @@ unsafe extern "C" {
     fn morfin_track_clear_first();
 }
 
-// One routine for each of the six instructions (`track_slots`), called in
+// one routine for each of the six instructions (`track_slots`), called in
 // its place: the instruction itself for a slot below five, else the same
 // on the cell `track_cell` gives. `morfin_track_cell` takes the record,
 // the slot and the kind on the stack, returns the cell in rax and keeps
@@ -1672,7 +1672,7 @@ morfin_track_clear_first:
 /// `frame_run_render_phases` as it was.
 static RUN_PHASES: AtomicUsize = AtomicUsize::new(0);
 
-/// In place of `frame_run_render_phases(list)`, whose first call makes the
+/// in place of `frame_run_render_phases(list)`, whose first call makes the
 /// recording threads: before that call, the added threads' elements of the
 /// arrays marked so become copies of the build's last one (which no thread
 /// has had for its own yet), their wait semaphores are made, and the
@@ -1721,8 +1721,8 @@ extern "system" fn run_phases(list: usize, b: usize, c: usize, d: usize) -> u64 
     SPLIT_4WAY_ACTIVE_THIS_FRAME.store(split_4way, Ordering::Release);
     P11_SPLIT_ACTIVE_THIS_FRAME.store(p11_split, Ordering::Release);
     let result = original(list, b, c, d);
-    // Wake any worker whose start was still deferred before the frame's
-    // flags go. Split roles do not depend on these flags (a part is known by
+    // wake any worker whose start was still deferred before the frame's
+    // flags go. split roles do not depend on these flags (a part is known by
     // its address or exact source instance, its tier fixed at injection),
     // and the next frame splits only once every part has finished
     // (`LIGHT_IN_FLIGHT` / `P11_IN_FLIGHT`); the flags only weigh the
@@ -1736,12 +1736,12 @@ extern "system" fn run_phases(list: usize, b: usize, c: usize, d: usize) -> u64 
 }
 
 // ============================================================================
-// Dynamic LPT Scheduler, 4-Way Lighting Split, P11 Split & RT P78 Boost
-// Adapted from `larp-more-better` / `cuddlyblanket/larp-frontier`
+// dynamic LPT Scheduler, 4-Way Lighting Split, P11 Split & RT P78 Boost
+// adapted from `larp-more-better` / `cuddlyblanket/larp-frontier`
 // (GPL-3.0-or-later), strictly gated and byte-verified against retail 1.0.2.1.
 // ============================================================================
 
-/// Retail `1.0.2.1` executable BLAKE3 digest (`morfin_host_game::hooks`).
+/// retail `1.0.2.1` executable BLAKE3 digest (`morfin_host_game::hooks`).
 const RETAIL_1_0_2_1_BLAKE3: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
 const RETAIL_RUN_PHASES_RVA: usize = 0x43C_38A0;
 
@@ -1776,7 +1776,7 @@ unsafe extern "system" {
     ) -> usize;
 }
 
-/// Returns true only for the exact byte-verified retail `1.0.2.1` executable.
+/// returns true only for the exact byte-verified retail `1.0.2.1` executable.
 fn is_retail_1_0_2_1(blake3_hex: &str, run_phases_rva: usize) -> bool {
     blake3_hex.eq_ignore_ascii_case(RETAIL_1_0_2_1_BLAKE3) && run_phases_rva == RETAIL_RUN_PHASES_RVA
 }
@@ -1795,7 +1795,7 @@ struct CallSitePatch {
     expected: [u8; 5],
 }
 
-/// Formats bytes as lowercase hex for mismatch diagnostics.
+/// formats bytes as lowercase hex for mismatch diagnostics.
 fn hex_bytes(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len() * 2);
     for &b in bytes {
@@ -1805,11 +1805,11 @@ fn hex_bytes(bytes: &[u8]) -> String {
     out
 }
 
-/// Verifies every expected byte signature at `base + rva` before any patch is
-/// written. Fails closed with a descriptive error on the first mismatch.
+/// verifies every expected byte signature at `base + rva` before any patch is
+/// written. fails closed with a descriptive error on the first mismatch.
 ///
 /// # Safety
-/// Every `[base + check.rva .. base + check.rva + check.expected.len()]` range
+/// every `[base + check.rva .. base + check.rva + check.expected.len()]` range
 /// must point to readable mapped memory.
 unsafe fn verify_byte_checks(base: usize, checks: &[ByteCheck]) -> Result<(), String> {
     for check in checks {
@@ -1828,11 +1828,11 @@ unsafe fn verify_byte_checks(base: usize, checks: &[ByteCheck]) -> Result<(), St
     Ok(())
 }
 
-/// Verifies every 5-byte `E8 rel32` call site at `base + rva` before any hook
+/// verifies every 5-byte `E8 rel32` call site at `base + rva` before any hook
 /// in the group is installed.
 ///
 /// # Safety
-/// Every `[base + site.rva .. base + site.rva + 5]` range must point to
+/// every `[base + site.rva .. base + site.rva + 5]` range must point to
 /// readable mapped memory.
 unsafe fn verify_call_sites(base: usize, sites: &[CallSitePatch]) -> Result<(), String> {
     for site in sites {
@@ -1854,7 +1854,7 @@ unsafe fn verify_call_sites(base: usize, sites: &[CallSitePatch]) -> Result<(), 
     Ok(())
 }
 
-// Retail 1.0.2.1 byte-verified call sites and target prologues.
+// retail 1.0.2.1 byte-verified call sites and target prologues.
 const SITE_LOCK: CallSitePatch = CallSitePatch { name: "lpt_lock_and_wake", rva: 0x43C_3B41, expected: [0xE8, 0xFA, 0x7A, 0xAD, 0x00] };
 const SITE_WAKE: CallSitePatch = CallSitePatch { name: "lpt_defer_wake", rva: 0x43C_407A, expected: [0xE8, 0xB1, 0x18, 0xC4, 0xFB] };
 const SITE_POP_LOCK: CallSitePatch = CallSitePatch { name: "lpt_worker_lock_and_pick", rva: 0x43C_42AC, expected: [0xE8, 0x8F, 0x73, 0xAD, 0x00] };
@@ -1884,7 +1884,7 @@ const SITE_LIGHT_49B: CallSitePatch = CallSitePatch { name: "light_at_49b", rva:
 const SITE_LIGHT_63B4: CallSitePatch = CallSitePatch { name: "light_at_63b4", rva: 0x015B_63B4, expected: [0xE8, 0x27, 0xBF, 0xD1, 0x03] };
 const SITE_LIGHT_4E: CallSitePatch = CallSitePatch { name: "light_at_4e", rva: 0x015B_644A, expected: [0xE8, 0x01, 0x36, 0xDB, 0xFE] };
 
-// Both mirror helpers are short wrappers. Check each entire entry, including
+// both mirror helpers are short wrappers. check each entire entry, including
 // the final jump, before installing any part of the lighting split.
 const MIRROR_UPLOAD: ByteCheck = ByteCheck {
     name: "mirror weights upload",
@@ -1899,7 +1899,7 @@ const MIRROR_NOTIFY: ByteCheck = ByteCheck {
 const LIGHT_2WAY_TARGET_CHECKS: [ByteCheck; 7] = [
     MIRROR_UPLOAD,
     MIRROR_NOTIFY,
-    // The title uploads the 48-byte mirror constants from the stack, then
+    // the title uploads the 48-byte mirror constants from the stack, then
     // notifies the context with the returned pointer and clears its slot flag.
     ByteCheck {
         name: "mirror weights upload arguments",
@@ -1932,7 +1932,7 @@ const LIGHT_2WAY_TARGET_CHECKS: [ByteCheck; 7] = [
 const LIGHT_49_TARGET_CHECK: TlsLoadCheck =
     TlsLoadCheck { name: "lighting 0x49 target", rva: 0x015B_5C3C, prefix: &[0x8B, 0x05, 0xEA, 0x2E, 0x85, 0x05] };
 
-/// A strict byte prefix followed by one 9-byte `mov r64, gs:[0x58]`.
+/// a strict byte prefix followed by one 9-byte `mov r64, gs:[0x58]`.
 #[derive(Clone, Copy)]
 struct TlsLoadCheck {
     name: &'static str,
@@ -1940,18 +1940,18 @@ struct TlsLoadCheck {
     prefix: &'static [u8],
 }
 
-/// Length of `mov rcx, gs:[0x58]` (`65 48 8B 0C 25 58 00 00 00`).
+/// length of `mov rcx, gs:[0x58]` (`65 48 8B 0C 25 58 00 00 00`).
 const TLS_LOAD_LEN: usize = 9;
-/// Exact retail `mov rcx, gs:[0x58]` at `0x15b5c42`.
+/// exact retail `mov rcx, gs:[0x58]` at `0x15b5c42`.
 const TLS_RCX_LOAD: [u8; TLS_LOAD_LEN] = [0x65, 0x48, 0x8B, 0x0C, 0x25, 0x58, 0x00, 0x00, 0x00];
-/// What `morfin_host_loader::tls::patch` leaves after its `call thunks[1]` (`nop4`).
+/// what `morfin_host_loader::tls::patch` leaves after its `call thunks[1]` (`nop4`).
 const TLS_LOAD_RELOCATED_TAIL: [u8; 4] = [0x0F, 0x1F, 0x40, 0x00];
 /// `lea rcx, [rcx + disp32]` emitted by `morfin_host_loader::tls::thunks` for `rcx` (`reg = 1`).
 const TLS_RCX_THUNK_LEA: [u8; 3] = [0x48, 0x8D, 0x89];
-/// Exact length of the `rcx` thunk: `mov rcx, gs:[0x58]` (9) + `lea rcx, [rcx + disp32]` (7) + `ret` (1).
+/// exact length of the `rcx` thunk: `mov rcx, gs:[0x58]` (9) + `lea rcx, [rcx + disp32]` (7) + `ret` (1).
 const TLS_RCX_THUNK_LEN: usize = 17;
 
-/// True when `[addr .. addr + len]` lies inside one committed, readable page range.
+/// true when `[addr .. addr + len]` lies inside one committed, readable page range.
 #[cfg(windows)]
 fn is_readable_range(addr: usize, len: usize) -> bool {
     const MEM_COMMIT: u32 = 0x1000;
@@ -1990,7 +1990,7 @@ fn is_readable_range(_addr: usize, _len: usize) -> bool {
     false
 }
 
-/// True when `bytes` is the exact `rcx` thunk generated by `morfin_host_loader::tls::thunks`:
+/// true when `bytes` is the exact `rcx` thunk generated by `morfin_host_loader::tls::thunks`:
 /// `mov rcx, gs:[0x58]; lea rcx, [rcx + index*8]; ret` (`index >= 1`).
 fn is_tls_rcx_thunk(bytes: &[u8]) -> bool {
     let Ok(bytes) = <&[u8; TLS_RCX_THUNK_LEN]>::try_from(bytes) else {
@@ -2004,7 +2004,7 @@ fn is_tls_rcx_thunk(bytes: &[u8]) -> bool {
         && bytes[16] == 0xC3
 }
 
-/// True for the exact retail `mov rcx, gs:[0x58]` or for `morfin_host_loader::tls::patch`'s
+/// true for the exact retail `mov rcx, gs:[0x58]` or for `morfin_host_loader::tls::patch`'s
 /// `call thunks[rcx]; nop4` pointing to a validated `rcx` TLS thunk.
 fn is_tls_rcx_load_at(load_addr: usize, bytes: &[u8]) -> bool {
     let Ok(bytes) = <&[u8; TLS_LOAD_LEN]>::try_from(bytes) else {
@@ -2032,7 +2032,7 @@ fn is_tls_rcx_load_at(load_addr: usize, bytes: &[u8]) -> bool {
     is_tls_rcx_thunk(thunk)
 }
 
-/// Verifies `check.prefix` byte for byte and the `rcx` TLS array load after it in
+/// verifies `check.prefix` byte for byte and the `rcx` TLS array load after it in
 /// either of its two forms (see [`is_tls_rcx_load_at`]).
 ///
 /// # Safety
@@ -2058,7 +2058,7 @@ const LIGHT_3WAY_TARGET_CHECKS: [ByteCheck; 1] = [
     ByteCheck { name: "lighting 0x63ab target", rva: 0x015B_63AB, expected: &[0x49, 0x8B, 0x4D, 0x00, 0xBA, 0x01, 0x00, 0x00, 0x00] },
 ];
 /// `0x15b4dd8`: `mov rax, [rip + 0x7a27791]` (`0x08fd_c570`), `cmp qword ptr [rax + 0x248], 0`,
-/// `setne dil`, `cmp dword ptr [rax + 0x8], 0`, `setne sil`. Check the final AND
+/// `setne dil`, `cmp dword ptr [rax + 0x8], 0`, `setne sil`. check the final AND
 /// and all three uses of the predicate replicated for Part A2 in `on_light_at_3f`.
 const LIGHT_4WAY_TARGET_CHECKS: [ByteCheck; 5] = [
     ByteCheck {
@@ -2082,7 +2082,7 @@ const SITE_P11_58: CallSitePatch = CallSitePatch { name: "p11_at_58", rva: 0x012
 const SITE_P11_6D: CallSitePatch = CallSitePatch { name: "p11_at_6d", rva: 0x0125_90BA, expected: [0xE8, 0x91, 0x09, 0x11, 0xFF] };
 const P11_CLEANUP: usize = 0x0125_9370;
 const P11_TARGET_CHECKS: [ByteCheck; 7] = [
-    // Part B's scene colour UAV request (`p11_track_scene_uav`): the UAV
+    // part B's scene colour UAV request (`p11_track_scene_uav`): the UAV
     // getter, the tracker, and the title's own request in B
     // (0x1259248..0x1259295) whose arguments it copies.
     ByteCheck { name: "p11 scene UAV getter", rva: 0x0542_5710, expected: &[0x48, 0x8B, 0x05, 0x41, 0x04, 0x24, 0x02, 0xC3] },
@@ -2112,7 +2112,7 @@ const P11_TARGET_CHECKS: [ByteCheck; 7] = [
     },
 ];
 
-/// Subrender worker-queue scheduling mode (`MORFIN_SUBRENDER_LPT`):
+/// subrender worker-queue scheduling mode (`MORFIN_SUBRENDER_LPT`):
 /// - `Off`: passthrough FIFO (baseline).
 /// - `TopN(n)`: hoist the `n` heaviest ready phases to the front of the
 ///   parallel batch while keeping remaining tasks in original FIFO order.
@@ -2153,7 +2153,7 @@ fn lpt_mode() -> LptMode {
     *MODE.get_or_init(|| parse_lpt_mode(std::env::var("MORFIN_SUBRENDER_LPT").ok().as_deref()))
 }
 
-/// Parses `MORFIN_LPT_HOIST_DEP`:
+/// parses `MORFIN_LPT_HOIST_DEP`:
 /// - `"0"` / `"off"` -> never hoist `dep_sem != 0` phases
 /// - `"cap5"` / `"cap6"` (default) / `"cap7"` -> hoist ready `dep_sem != 0`
 ///   phases up to the hoist cap (further bounded by `workers - 2` so at least
@@ -2178,7 +2178,7 @@ fn hoist_dep_cfg() -> (bool, usize, &'static str) {
     *DEP_CFG.get_or_init(|| parse_hoist_dep_mode(std::env::var("MORFIN_LPT_HOIST_DEP").ok().as_deref()))
 }
 
-/// Whether a ready phase may be moved ahead of FIFO order: a phase with a
+/// whether a ready phase may be moved ahead of FIFO order: a phase with a
 /// dependency semaphore only when dependency hoisting is allowed.
 #[inline]
 fn dep_hoistable(ready: bool, has_dep_sem: bool, allow_dep: bool) -> bool {
@@ -2189,8 +2189,8 @@ static LPT_BASE: AtomicUsize = AtomicUsize::new(0);
 static LPT_PENDING_LEN: AtomicUsize = AtomicUsize::new(0);
 static LPT_PENDING_EVENTS: [AtomicUsize; 16] = [const { AtomicUsize::new(0) }; 16];
 
-/// Lock-free EMA duration table (microseconds) for dynamic full-wave LPT.
-/// Slots `0..499` = mixed `(pid, fn_rva)` (or `pid & 0x7F` when `MORFIN_LPT_DYNAMIC_POP=0`);
+/// lock-free EMA duration table (microseconds) for dynamic full-wave LPT.
+/// slots `0..499` = mixed `(pid, fn_rva)` (or `pid & 0x7F` when `MORFIN_LPT_DYNAMIC_POP=0`);
 /// `500..506` = split sub-phases.
 const EMA_LIGHT_A: usize = 500;
 const EMA_LIGHT_A2: usize = 501;
@@ -2228,8 +2228,8 @@ fn a2_first_enabled() -> bool {
     *ENABLED.get_or_init(|| std::env::var("MORFIN_SUBRENDER_A2_FIRST").as_deref() == Ok("1"))
 }
 
-/// The three-way producer is the exact Part A instance, until a worker takes it.
-/// In four-way frames A2 owns the same signal and optionally precedes B too.
+/// the three-way producer is the exact Part A instance, until a worker takes it.
+/// in four-way frames A2 owns the same signal and optionally precedes B too.
 struct LightingOrder {
     producer: usize,
     before_b: bool,
@@ -2238,7 +2238,7 @@ struct LightingOrder {
 
 impl LightingOrder {
     fn current(split_3way: bool, split_4way: bool) -> Option<Self> {
-        // A2's address is static. Once it has exited it cannot be in the
+        // A2's address is static. once it has exited it cannot be in the
         // queue, so subsequent waves can use the normal fast-pop bound.
         if !split_3way || (split_4way && LIGHT_IN_FLIGHT.load(Ordering::Acquire) & LIGHT_PART_A2 == 0) {
             return None;
@@ -2281,7 +2281,7 @@ impl LightingOrder {
         }
     }
 
-    // Called only with a hoist credit. A consumer's weight can justify a
+    // called only with a hoist credit. a consumer's weight can justify a
     // hoist, but its ready producer gets that slot, even if it weighs less.
     fn worker_pick(&self, ready_head: Option<usize>, best_phase: usize, pick: usize, producer_j: Option<usize>) -> usize {
         if let Some(j) = producer_j
@@ -2378,9 +2378,9 @@ fn pop_credit(pop_idx: u32, initial: u32, workers: u32, active: u32, count: usiz
     }
 }
 
-// The low 16 bits count concurrent EMA writers. The packed bound has
+// the low 16 bits count concurrent EMA writers. the packed bound has
 // room for 27 bits of completed updates and the 7-bit queue tail.
-// Each wave clears SEGMENT_BOUND, so a wrapped stamp cannot reuse an old bound.
+// each wave clears SEGMENT_BOUND, so a wrapped stamp cannot reuse an old bound.
 fn segment_stamp(revision: u64, write_idx: u32) -> Option<u64> {
     let completed = (revision / EMA_WRITE_DONE) & ((1 << 27) - 1);
     let stamp = completed << 7 | u64::from(write_idx & 127);
@@ -2397,19 +2397,19 @@ fn segment_prefix_bound(cached: u64, wave: u64, head: usize) -> Option<u32> {
     (distance(head) < distance(end)).then_some((cached & 0xffff) as u32)
 }
 
-/// Orders a wave slice of `(task_ptr, weight_us)` into `out`
+/// orders a wave slice of `(task_ptr, weight_us)` into `out`
 /// according to `mode` and hoist `limit`, returning the number of hoisted tasks
 /// placed ahead of the FIFO remainder.
 ///
-/// Unready/dependent phases must be passed with `weight_us == 0` so they are
-/// never hoisted ahead of their producers. Equal weights always break ties by
+/// unready/dependent phases must be passed with `weight_us == 0` so they are
+/// never hoisted ahead of their producers. equal weights always break ties by
 /// original FIFO index.
 fn lpt_schedule_wave(tasks: &[(usize, u32)], mode: LptMode, limit: usize, out: &mut [usize]) -> usize {
     let count = tasks.len();
     debug_assert!(count <= 128 && out.len() >= count);
-    // At most six credits in a wave. Keep just the winning FIFO indices
+    // at most six credits in a wave. keep just the winning FIFO indices
     // in the output prefix while scanning, instead of sorting up to 128
-    // heavy tasks under the queue mutex. Insert after ties.
+    // heavy tasks under the queue mutex. insert after ties.
     let threshold = match mode {
         LptMode::Off => {
             for (dst, task) in out.iter_mut().zip(tasks) {
@@ -2468,8 +2468,8 @@ fn lpt_dynamic_pop_enabled() -> bool {
     })
 }
 
-/// Computes the next 7/8-smoothed EMA duration (microseconds), clamped to 50 ms.
-/// Cold start (`old == 0`) seeds directly with the clamped sample.
+/// computes the next 7/8-smoothed EMA duration (microseconds), clamped to 50 ms.
+/// cold start (`old == 0`) seeds directly with the clamped sample.
 #[inline]
 fn ema_blend(old: u32, dt_us: u32) -> u32 {
     let clamped = dt_us.min(LPT_EMA_CLAMP_US);
@@ -2520,7 +2520,7 @@ fn lpt_ema_slot(phase: usize, base: usize, fn_ptr: usize, pid: u32) -> usize {
     }
 }
 
-/// Empirical open-world CPU weights (units of ~0.1 ms, used as frame-0 seed
+/// empirical open-world CPU weights (units of ~0.1 ms, used as frame-0 seed
 /// before live EMA populates) for ready parallel phases.
 #[inline]
 fn lpt_phase_weight(pid: u32, fn_rva: usize) -> u16 {
@@ -2554,18 +2554,18 @@ fn lpt_phase_weight(pid: u32, fn_rva: usize) -> u16 {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum PhaseSeedKind {
-    /// The exact `phase=1` instance split this frame (Part A / A1).
+    /// the exact `phase=1` instance split this frame (Part A / A1).
     LightA,
     LightA2,
     LightB,
     LightC,
-    /// The exact `phase=11` instance split this frame (P11 Part A).
+    /// the exact `phase=11` instance split this frame (P11 Part A).
     P11A,
     P11B,
     Normal,
 }
 
-/// Resolves a phase's scheduling weight in microseconds: prefers live EMA when
+/// resolves a phase's scheduling weight in microseconds: prefers live EMA when
 /// non-zero, otherwise falls back to cold-start empirical seed weights.
 #[inline]
 fn lpt_resolve_weight(
@@ -2588,7 +2588,7 @@ fn lpt_resolve_weight(
         PhaseSeedKind::LightC => 5_500,
         PhaseSeedKind::P11A if p11_split => 4_800,
         PhaseSeedKind::P11B => 5_200,
-        // A duplicate instance of a split phase's function is weighed unsplit.
+        // a duplicate instance of a split phase's function is weighed unsplit.
         PhaseSeedKind::LightA | PhaseSeedKind::P11A | PhaseSeedKind::Normal => {
             u32::from(lpt_phase_weight(pid, fn_rva)) * 100
         }
@@ -2629,7 +2629,7 @@ fn lpt_flush_pending_wakes() {
     unsafe {
         let set_event: extern "system" fn(usize) -> usize = std::mem::transmute(base + 0x5930);
         for slot in &LPT_PENDING_EVENTS[..n.min(16)] {
-            // Only Render consumes this prefix. Resetting the length
+            // only Render consumes this prefix. resetting the length
             // already retired it, and the next push overwrites the slot.
             let ev = slot.load(Ordering::Relaxed);
             if ev != 0 {
@@ -2639,8 +2639,8 @@ fn lpt_flush_pending_wakes() {
     }
 }
 
-/// Replaces `0x43c407a: call 0x5930` (`SetEvent(worker[i].start_event)` on the
-/// first parallel task of a batch). Defers worker wakeups until all parallel
+/// replaces `0x43c407a: call 0x5930` (`SetEvent(worker[i].start_event)` on the
+/// first parallel task of a batch). defers worker wakeups until all parallel
 /// tasks of the batch have been pushed into the ring queue.
 extern "system" fn lpt_defer_wake(event: usize) -> usize {
     let base = LPT_BASE.load(Ordering::Relaxed);
@@ -2661,8 +2661,8 @@ extern "system" fn lpt_defer_wake(event: usize) -> usize {
     }
 }
 
-/// Replaces `0x43c3b41: call 0x4e9b640` (`lock(queue_mutex)` at the start of
-/// the NULL-sentinel flush loop). While holding the queue mutex (before any
+/// replaces `0x43c3b41: call 0x4e9b640` (`lock(queue_mutex)` at the start of
+/// the NULL-sentinel flush loop). while holding the queue mutex (before any
 /// worker has popped a task), reorders the queued parallel batch in-place
 /// (without changing the GPU submission array order) and wakes the deferred
 /// worker `start_event`s.
@@ -2676,8 +2676,8 @@ extern "system" fn lpt_lock_and_wake(mutex: usize) -> usize {
     if pending == 0 || base == 0 {
         return res;
     }
-    // Both the reset and every pop run inside the same title queue
-    // mutex. The active-credit counter also has out-of-lock completions
+    // both the reset and every pop run inside the same title queue
+    // mutex. the active-credit counter also has out-of-lock completions
     // and still requires atomic read-modify-write.
     let previous_pops = LPT_WAVE_POPS.load(Ordering::Relaxed);
     LPT_WAVE_POPS.store(0, Ordering::Relaxed);
@@ -2696,7 +2696,7 @@ extern "system" fn lpt_lock_and_wake(mutex: usize) -> usize {
         SEGMENT_BOUND.store(0, Ordering::Relaxed);
     }
 
-    // Injection already queues the producer before its consumers. Without
+    // injection already queues the producer before its consumers. without
     // any hoist credits the unpinned suffix stays FIFO, so avoid scanning
     // every semaphore and rewriting the same ring under the queue lock.
     if room == 0 {
@@ -2823,7 +2823,7 @@ extern "system" fn lpt_lock_and_wake(mutex: usize) -> usize {
     res
 }
 
-/// Computes the ready status, whether it may be hoisted (`MORFIN_LPT_HOIST_DEP`
+/// computes the ready status, whether it may be hoisted (`MORFIN_LPT_HOIST_DEP`
 /// honored: with `off` a phase with a dependency semaphore is never hoisted),
 /// and the EMA/seed weight (microseconds) for a queued phase object.
 ///
@@ -2853,7 +2853,7 @@ unsafe fn lpt_eval_phase(phase: usize, base: usize, use_ema: bool, weigh_blocked
         } else {
             0
         };
-        // Most phases already have a weight. Skip the second split-source
+        // most phases already have a weight. skip the second split-source
         // lookup and three frame flag loads while holding the queue lock.
         if ema != 0 {
             return (ready, hoistable, ema);
@@ -2872,11 +2872,11 @@ unsafe fn lpt_eval_phase(phase: usize, base: usize, use_ema: bool, weigh_blocked
     }
 }
 
-/// Replaces `0x43c42ac: call 0x4e9b640` (`lock(queue_mutex)` in the subrender worker pop loop).
-/// While holding `queue_mutex`, if a heavy phase whose `dep_sem` was still unready at wave start
+/// replaces `0x43c42ac: call 0x4e9b640` (`lock(queue_mutex)` in the subrender worker pop loop).
+/// while holding `queue_mutex`, if a heavy phase whose `dep_sem` was still unready at wave start
 /// (e.g. RT BVH `phase=78`, `phase=67/69/76`, `phase=11`) has now become ready (`*dep_sem < 0`),
 /// rotates it to the ring head so this worker pops it immediately instead of leaving it stranded
-/// at the tail of FIFO. Keeps at least 2 workers draining strict FIFO (`hoist_room > 0`)
+/// at the tail of FIFO. keeps at least 2 workers draining strict FIFO (`hoist_room > 0`)
 /// and never swaps across a NULL wave sentinel.
 extern "system" fn lpt_worker_lock_and_pick(mutex: usize) -> usize {
     let base = LPT_BASE.load(Ordering::Relaxed);
@@ -2928,8 +2928,8 @@ extern "system" fn lpt_worker_lock_and_pick(mutex: usize) -> usize {
             SPLIT_3WAY_ACTIVE_THIS_FRAME.load(Ordering::Acquire),
             SPLIT_4WAY_ACTIVE_THIS_FRAME.load(Ordering::Acquire),
         );
-        // While a producer can override a weight-based pick, a bound alone
-        // cannot skip the scan. Avoid the extra reads and blocked weights.
+        // while a producer can override a weight-based pick, a bound alone
+        // cannot skip the scan. avoid the extra reads and blocked weights.
         let cache = if order.is_none() && fast_pop_enabled() {
             let revision = WEIGHT_REVISION.load(Ordering::Acquire);
             let write_idx = ((base + 0x9C3_BE48) as *const u32).read_volatile();
@@ -2937,7 +2937,7 @@ extern "system" fn lpt_worker_lock_and_pick(mutex: usize) -> usize {
         } else {
             None
         };
-        // The head's weight only matters when it is ready. A cached bound
+        // the head's weight only matters when it is ready. a cached bound
         // covers the tail, including tasks that may become ready later.
         let (head_ready, _, head_w) = lpt_eval_phase(head_phase, base, use_ema, false, allow_dep);
         if let Some((revision, stamp)) = cache
@@ -2979,7 +2979,7 @@ extern "system" fn lpt_worker_lock_and_pick(mutex: usize) -> usize {
             && revision == WEIGHT_REVISION.load(Ordering::Acquire)
             && let Ok(bound) = u16::try_from(bound)
         {
-            // A later pop must still be inside the same scanned segment.
+            // a later pop must still be inside the same scanned segment.
             let packed = stamp << 30 | (slot0 as u64) << 23 | (segment_end as u64) << 16 | u64::from(bound);
             SEGMENT_BOUND.store(packed, Ordering::Relaxed);
         }
@@ -2992,7 +2992,7 @@ extern "system" fn lpt_worker_lock_and_pick(mutex: usize) -> usize {
         }
         if best_j > 0 {
             let best_ptr = ring.add((read_idx + 1 + best_j) & 127).read();
-            // Rotate ring[0..=best_j] right by 1 so all remaining tasks preserve exact FIFO order.
+            // rotate ring[0..=best_j] right by 1 so all remaining tasks preserve exact FIFO order.
             for k in (1..=best_j).rev() {
                 let src = (read_idx + 1 + k - 1) & 127;
                 let dst = (read_idx + 1 + k) & 127;
@@ -3031,7 +3031,7 @@ fn lighting_split_enabled() -> bool {
 }
 
 fn allow_three_way(sync: ThreeWaySync, toggle: Option<&str>) -> bool {
-    // A request for no wait disables the dependent split. Running C
+    // a request for no wait disables the dependent split. running C
     // concurrently with the pre-0x47 writes is never safe.
     sync != ThreeWaySync::None && !matches!(toggle.map(str::trim), Some("0" | "false" | "off" | "no"))
 }
@@ -3086,10 +3086,10 @@ fn parse_three_way_sync(val: Option<&str>) -> ThreeWaySync {
         Some("past46" | "46") => ThreeWaySync::Past46,
         Some("past47" | "47") => ThreeWaySync::Past47,
         Some("full" | "all") => ThreeWaySync::Full,
-        // Before Marker 0x47, Part A (A2 in four-way) calls 0x16c8250 at
-        // 0x15b57e3. That thunk jumps to 0x16c8260, which writes 0x8769dc0,
-        // 0x8769dc4 and 0x8769d2c. The call at 0x15b57f2 reads 0x8d422a0
-        // and 0x8d422b0 before Part C writes them. Waiting for PAST_46
+        // before Marker 0x47, Part A (A2 in four-way) calls 0x16c8250 at
+        // 0x15b57e3. that thunk jumps to 0x16c8260, which writes 0x8769dc0,
+        // 0x8769dc4 and 0x8769d2c. the call at 0x15b57f2 reads 0x8d422a0
+        // and 0x8d422b0 before Part C writes them. waiting for PAST_46
         // preserves that order while C can still overlap the rest of A and B.
         _ => ThreeWaySync::Past46,
     }
@@ -3111,20 +3111,20 @@ fn lighting_prof_enabled() -> bool {
 }
 
 // ============================================================================
-// Parallel Split of Lighting Phase (`phase=1`, `0x15b4aa0`/`0x15b4ab0`) &
-// Phase 11 (`phase=11`, `0x1258ad0`/`0x1258ae0`)
+// parallel Split of Lighting Phase (`phase=1`, `0x15b4aa0`/`0x15b4ab0`) &
+// phase 11 (`phase=11`, `0x1258ad0`/`0x1258ae0`)
 // ============================================================================
-// Splits `0x15b4ab0` at exact RT-depth=0, crossing-branches=0 boundaries:
-//   - Part A1 (`0x3e..0x15b511b`): depth copy + `UnlockRT`, jumps to Epilog.
-//   - Part A2 (`0x15b5120..0x48`): binds per-thread `gctx` globals, signals
+// splits `0x15b4ab0` at exact RT-depth=0, crossing-branches=0 boundaries:
+//   - part A1 (`0x3e..0x15b511b`): depth copy + `UnlockRT`, jumps to Epilog.
+//   - part A2 (`0x15b5120..0x48`): binds per-thread `gctx` globals, signals
 //     `PAST_46` at `0x47`, `PAST_47` at `0x48`, `PART_A_DONE` at `0x49`, then
 //     jumps to Epilog (`0x15b6d84`).
-//   - Part B (`0x49..0x4b`): injected right after Part A/A2 in `run_phases`'s
+//   - part B (`0x49..0x4b`): injected right after Part A/A2 in `run_phases`'s
 //     ring so RAGE 9 allocates adjacent GPU command lists in exact submission
-//     order with native `rage_tex_track` cross-list barrier resolution. Waits
+//     order with native `rage_tex_track` cross-list barrier resolution. waits
 //     for `PAST_46` before `49b` (`0x15b6207`), signals `PART_B_DONE` at
 //     `0x15b63b4`, and jumps to Epilog (or finishes `0x4e..0x53` in 2-way mode).
-//   - Part C (`0x15b63ab..0x53`): runs `LockRT(1)` + `0x4e..0x53` + Epilog.
+//   - part C (`0x15b63ab..0x53`): runs `LockRT(1)` + `0x4e..0x53` + Epilog.
 
 #[repr(C, align(64))]
 struct RagePhase {
@@ -3163,7 +3163,7 @@ impl StaticPhase {
     }
 
     /// # Safety
-    /// Must only be called on the Render thread after `claim_split_set`
+    /// must only be called on the Render thread after `claim_split_set`
     /// succeeded for this phase's group (no worker is executing it and it is
     /// not queued).
     #[inline]
@@ -3183,17 +3183,17 @@ static PART_B_PHASE: StaticPhase = StaticPhase::new(1);
 static PART_C_PHASE: StaticPhase = StaticPhase::new(1);
 static P11_B_PHASE: StaticPhase = StaticPhase::new(0x0B);
 
-/// The exact title `RagePhase` split this frame (Part A / A1 of lighting, Part
-/// A of `phase=11`); 0 when none is pending. Set at injection, taken by the
+/// the exact title `RagePhase` split this frame (Part A / A1 of lighting, Part
+/// a of `phase=11`); 0 when none is pending. set at injection, taken by the
 /// worker that starts it (`take_split_source`), so a second instance of the
 /// same phase function runs unsplit.
 static LIGHT_SRC_PHASE: AtomicUsize = AtomicUsize::new(0);
 static P11_SRC_PHASE: AtomicUsize = AtomicUsize::new(0);
-/// Tier of the lighting split set now in flight (2, 3 or 4 ways), set with it.
+/// tier of the lighting split set now in flight (2, 3 or 4 ways), set with it.
 static LIGHT_TIER: AtomicU8 = AtomicU8::new(0);
 
-/// Parts of the current split set not yet finished (`lpt_exec_task` clears
-/// each part's bit after its last signal). A new frame splits only once the
+/// parts of the current split set not yet finished (`lpt_exec_task` clears
+/// each part's bit after its last signal). a new frame splits only once the
 /// previous set has fully drained, so the static phases and the sync state
 /// are never reused under a running part.
 static LIGHT_IN_FLIGHT: AtomicU32 = AtomicU32::new(0);
@@ -3207,14 +3207,14 @@ const P11_PART_B: u32 = 1 << 1;
 static LIGHT_UNDRAINED_SKIPS: AtomicU64 = AtomicU64::new(0);
 static P11_UNDRAINED_SKIPS: AtomicU64 = AtomicU64::new(0);
 
-/// Marks the parts in `mask` in flight if the previous set has drained;
+/// marks the parts in `mask` in flight if the previous set has drained;
 /// false (and nothing changed) while any part of it still runs or is queued.
 #[inline]
 fn claim_split_set(in_flight: &AtomicU32, mask: u32) -> bool {
     in_flight.compare_exchange(0, mask, Ordering::AcqRel, Ordering::Acquire).is_ok()
 }
 
-/// Marks one part finished. Idempotent.
+/// marks one part finished. idempotent.
 #[inline]
 fn release_split_part(in_flight: &AtomicU32, part: u32) {
     in_flight.fetch_and(!part, Ordering::Release);
@@ -3225,16 +3225,16 @@ fn is_split_source(src: &AtomicUsize, phase: usize) -> bool {
     phase != 0 && src.load(Ordering::Acquire) == phase
 }
 
-/// Takes the frame's split source if `phase` is that exact instance: true at
+/// takes the frame's split source if `phase` is that exact instance: true at
 /// most once per injection, never for another instance of the same function.
 #[inline]
 fn take_split_source(src: &AtomicUsize, phase: usize) -> bool {
-    // Most tasks are unrelated. Avoid two locked compare-exchanges on
-    // every such task. Only the exact source still needs an atomic claim.
+    // most tasks are unrelated. avoid two locked compare-exchanges on
+    // every such task. only the exact source still needs an atomic claim.
     is_split_source(src, phase) && src.compare_exchange(phase, 0, Ordering::AcqRel, Ordering::Acquire).is_ok()
 }
 
-/// Logs (rate-limited) a frame that stayed unsplit because the previous
+/// logs (rate-limited) a frame that stayed unsplit because the previous
 /// split set had not drained.
 fn note_undrained(group: &str, skips: &AtomicU64, in_flight: &AtomicU32) {
     let n = skips.fetch_add(1, Ordering::Relaxed) + 1;
@@ -3279,7 +3279,7 @@ static LIGHT_SET_VP_TARGET: AtomicUsize = AtomicUsize::new(0);
 static LIGHT_5120_TARGET: AtomicUsize = AtomicUsize::new(0);
 #[unsafe(no_mangle)]
 static LIGHT_63B4_TARGET: AtomicUsize = AtomicUsize::new(0);
-// Where each jumped-to split stub resumes the title after it has made the
+// where each jumped-to split stub resumes the title after it has made the
 // call it stands in for (the patched call site + 5).
 #[unsafe(no_mangle)]
 static LIGHT_3F_RESUME: AtomicUsize = AtomicUsize::new(0);
@@ -3294,7 +3294,7 @@ static P11_58_RESUME: AtomicUsize = AtomicUsize::new(0);
 #[unsafe(no_mangle)]
 static P11_6D_RESUME: AtomicUsize = AtomicUsize::new(0);
 
-// Lightweight optional profiler counters (`MORFIN_LIGHTING_PROF=1`)
+// lightweight optional profiler counters (`MORFIN_LIGHTING_PROF=1`)
 static LIGHT_PROF_FRAMES: AtomicU64 = AtomicU64::new(0);
 static LIGHT_PROF_A_US: AtomicU64 = AtomicU64::new(0);
 static LIGHT_PROF_A2_US: AtomicU64 = AtomicU64::new(0);
@@ -3307,7 +3307,7 @@ thread_local! {
     /// 0 = normal/unsplit, 1 = Part A / A1, 2 = Part B, 3 = Part C, 4 = Part A2 (4-way)
     static TLS_LIGHT_ROLE: Cell<u8> = const { Cell::new(0) };
     static TLS_LIGHT_EPOCH: Cell<u64> = const { Cell::new(0) };
-    /// Tier (2, 3 or 4 ways) of the split set this worker's part belongs to,
+    /// tier (2, 3 or 4 ways) of the split set this worker's part belongs to,
     /// fixed when the part starts so it never depends on frame-global flags.
     static TLS_LIGHT_TIER: Cell<u8> = const { Cell::new(0) };
     /// 0 = normal/unsplit, 1 = P11 Part A (0x58..0x6c), 2 = P11 Part B (0x6d..0x6f)
@@ -3353,7 +3353,7 @@ fn light_sync_reset() -> u64 {
     PAST_47_FAST.store(false, Ordering::Release);
     PART_A_DONE_FAST.store(false, Ordering::Release);
     PART_B_DONE_FAST.store(false, Ordering::Release);
-    // A waiter of an older epoch (none once the set has drained) must see it.
+    // a waiter of an older epoch (none once the set has drained) must see it.
     drop(g);
     LIGHT_SYNC.1.notify_all();
     epoch
@@ -3376,7 +3376,7 @@ fn light_signal_past_47() {
     }
     let mut g = LIGHT_SYNC.0.lock().unwrap_or_else(|e| e.into_inner());
     // Past46 waiters only need this fallback if the earlier marker was
-    // skipped. Full waits require both completions.
+    // skipped. full waits require both completions.
     let missed_46 = !g.1;
     g.1 = true;
     g.2 = true;
@@ -3486,7 +3486,7 @@ static PART_B_CALLS: AtomicU64 = AtomicU64::new(0);
 static PART_C_CALLS: AtomicU64 = AtomicU64::new(0);
 static P11_B_CALLS: AtomicU64 = AtomicU64::new(0);
 
-/// Entry point of the injected Part A2 `RagePhase` (4-way lighting): invokes
+/// entry point of the injected Part A2 `RagePhase` (4-way lighting): invokes
 /// `0x15b4ab0` directly so Prolog runs on Part A2's worker thread and
 /// `morfin_light_at_3f` redirects to `0x15b5120` (after depth copy + `UnlockRT`).
 #[inline(never)]
@@ -3498,9 +3498,9 @@ extern "system" fn lighting_part_a2_entry(this_ptr: usize, arg_u32: u32) -> u64 
     body(this_ptr, arg_u32)
 }
 
-/// Entry point of the injected Part B `RagePhase`: invokes `0x15b4ab0` directly
+/// entry point of the injected Part B `RagePhase`: invokes `0x15b4ab0` directly
 /// so Prolog runs on Part B's worker thread and `morfin_light_at_3f` redirects to
-/// `0x15b5c3c` (`Marker 0x49`). Distinct static counter prevents `/OPT:ICF`
+/// `0x15b5c3c` (`Marker 0x49`). distinct static counter prevents `/OPT:ICF`
 /// folding with `lighting_part_c_entry`.
 #[inline(never)]
 extern "system" fn lighting_part_b_entry(this_ptr: usize, arg_u32: u32) -> u64 {
@@ -3511,7 +3511,7 @@ extern "system" fn lighting_part_b_entry(this_ptr: usize, arg_u32: u32) -> u64 {
     body(this_ptr, arg_u32)
 }
 
-/// Entry point of the injected Part C `RagePhase`: invokes `0x15b4ab0` directly
+/// entry point of the injected Part C `RagePhase`: invokes `0x15b4ab0` directly
 /// so Prolog runs on Part C's worker thread and `morfin_light_at_3f` redirects to
 /// `0x15b63ab` (`LockRT(1)` + `Marker 0x4e..0x53`).
 #[inline(never)]
@@ -3523,7 +3523,7 @@ extern "system" fn lighting_part_c_entry(this_ptr: usize, arg_u32: u32) -> u64 {
     body(this_ptr, arg_u32)
 }
 
-/// Entry point of the injected `phase=11` Part B `RagePhase`: invokes `0x1258ae0`
+/// entry point of the injected `phase=11` Part B `RagePhase`: invokes `0x1258ae0`
 /// directly so Prolog runs on Part B's worker thread and `morfin_p11_at_58`
 /// redirects to `0x12590b2` (`Marker 0x6d..0x6f` + Epilog).
 #[inline(never)]
@@ -3535,8 +3535,8 @@ extern "system" fn p11_part_b_entry(this_ptr: usize, arg_u32: u32) -> u64 {
     body(this_ptr, arg_u32)
 }
 
-/// Detour of `0x4ea5b20(mgr, phase)` (returns a completed `RagePhase` to the
-/// title's intrusive free list). Prevents our static injected phases from ever
+/// detour of `0x4ea5b20(mgr, phase)` (returns a completed `RagePhase` to the
+/// title's intrusive free list). prevents our static injected phases from ever
 /// entering the title's pool while still clearing `tls[0x10e8] = 0`.
 extern "system" fn safe_free_phase(mgr: usize, phase: usize) -> u64 {
     if phase == PART_A2_PHASE.addr()
@@ -3556,10 +3556,10 @@ extern "system" fn safe_free_phase(mgr: usize, phase: usize) -> u64 {
     orig(mgr, phase)
 }
 
-/// Scans `run_phases(list)`'s 128-entry ring buffer and inserts Lighting split
+/// scans `run_phases(list)`'s 128-entry ring buffer and inserts Lighting split
 /// phases (`PART_A2_PHASE`, `PART_B_PHASE`, `PART_C_PHASE`) immediately after
 /// `phase=1` (`0x15b4aa0`, `dep_sem == 0`, parallel flag set).
-/// Returns `(split_active, three_way_active, four_way_active)`.
+/// returns `(split_active, three_way_active, four_way_active)`.
 fn inject_lighting_split(list: usize, base: usize) -> (bool, bool, bool) {
     if list == 0 || !lighting_split_enabled() {
         return (false, false, false);
@@ -3608,7 +3608,7 @@ fn inject_lighting_split(list: usize, base: usize) -> (bool, bool, bool) {
             return (false, false, false);
         };
 
-        // The previous frame's parts must have finished before the static
+        // the previous frame's parts must have finished before the static
         // phases and the sync state are reused; otherwise this frame runs unsplit.
         let mask = LIGHT_PART_A
             | LIGHT_PART_B
@@ -3625,7 +3625,7 @@ fn inject_lighting_split(list: usize, base: usize) -> (bool, bool, bool) {
 
         LIGHT_TIER.store(if want_4way { 4 } else if want_3way { 3 } else { 2 }, Ordering::Relaxed);
         light_sync_reset();
-        // Only this exact instance becomes Part A (`lpt_exec_task`).
+        // only this exact instance becomes Part A (`lpt_exec_task`).
         LIGHT_SRC_PHASE.store(src_phase, Ordering::Release);
 
         if want_4way {
@@ -3664,7 +3664,7 @@ fn p11_sync_reset(already_ready: bool) {
     g.1 = already_ready;
     P11_EPOCH.store(g.0, Ordering::Release);
     P11_READY_FAST.store(already_ready, Ordering::Release);
-    // A waiter of an older epoch (none once the set has drained) must see it.
+    // a waiter of an older epoch (none once the set has drained) must see it.
     drop(g);
     P11_SYNC.1.notify_all();
 }
@@ -3690,10 +3690,10 @@ fn p11_wait_ready() {
     }
 }
 
-/// Scans `run_phases(list)`'s 128-entry ring buffer and inserts `P11_B_PHASE`
+/// scans `run_phases(list)`'s 128-entry ring buffer and inserts `P11_B_PHASE`
 /// immediately after `phase=11` (`0x1258ad0`, parallel flag set) so RAGE 9
 /// submits `P11-A` (`0x58..0x6c`) and `P11-B` (`0x6d..0x6f`) as adjacent GPU
-/// command lists with native `rage_tex_track` barriers. When `phase=11` has a
+/// command lists with native `rage_tex_track` barriers. when `phase=11` has a
 /// non-null `dep_sem`, `P11-A` keeps it and signals `P11_READY` immediately
 /// upon passing the semaphore wait (`lpt_exec_task` entry), while `P11-B`
 /// waits on `P11_READY` if `dep_sem` wasn't already signaled.
@@ -3738,7 +3738,7 @@ fn inject_p11_split(list: usize, base: usize) -> bool {
             return false;
         };
 
-        // The previous frame's P11 parts must have finished before
+        // the previous frame's P11 parts must have finished before
         // `P11_B_PHASE` and `P11_SYNC` are reused; otherwise run unsplit.
         if !claim_split_set(&P11_IN_FLIGHT, P11_PART_A | P11_PART_B) {
             note_undrained("phase=11", &P11_UNDRAINED_SKIPS, &P11_IN_FLIGHT);
@@ -3756,7 +3756,7 @@ fn inject_p11_split(list: usize, base: usize) -> bool {
         };
 
         p11_sync_reset(already_ready);
-        // Only this exact instance becomes P11 Part A (`lpt_exec_task`).
+        // only this exact instance becomes P11 Part A (`lpt_exec_task`).
         P11_SRC_PHASE.store(src_phase, Ordering::Release);
         P11_B_PHASE.write(p11_part_b_entry as *const () as usize, src_this, src_arg, 0x0B);
 
@@ -3772,7 +3772,7 @@ fn inject_p11_split(list: usize, base: usize) -> bool {
     }
 }
 
-/// Binds a static global CBV (`base + cbv_rva`) into `gctx + 0x5540` under the
+/// binds a static global CBV (`base + cbv_rva`) into `gctx + 0x5540` under the
 /// engine's global var ID at `base + id_rva`, matching `0x3574440` / `0x1d9c50`.
 #[inline]
 unsafe fn bind_static_cbv(base: usize, gctx: usize, id_rva: usize, cbv_rva: usize) {
@@ -3797,8 +3797,8 @@ unsafe fn bind_static_cbv(base: usize, gctx: usize, id_rva: usize, cbv_rva: usiz
     }
 }
 
-// Unlike Phase 11, lighting uses one mutable grcViewport at this + 0x780.
-// Matrix updates (0x4e3d5c0) and jitter changes (0x4fa0510) can overlap
+// unlike Phase 11, lighting uses one mutable grcViewport at this + 0x780.
+// matrix updates (0x4e3d5c0) and jitter changes (0x4fa0510) can overlap
 // another part's upload (0x4fa2d00), even with a Full wait at 0x15b63b4.
 const LIGHT_VIEWPORT_SIZE: usize = 0x730;
 #[repr(align(64))]
@@ -3817,12 +3817,12 @@ extern "C" fn on_light_vp(original: usize) -> usize {
     }
     let dst = LIGHT_VIEWPORTS[usize::from(role - 1)].0.get().cast::<u8>();
     // SAFETY: every split part redirects before installing the viewport.
-    // The source stays read-only and the role owns its aligned copy.
+    // the source stays read-only and the role owns its aligned copy.
     unsafe { std::ptr::copy_nonoverlapping(original as *const u8, dst, LIGHT_VIEWPORT_SIZE) };
     dst as usize
 }
 
-/// Evaluates retail `1.0.2.1` (`0x15b4dd8..0x15b4e09`) Part A2 live boolean
+/// evaluates retail `1.0.2.1` (`0x15b4dd8..0x15b4e09`) Part A2 live boolean
 /// `dil = (*(u64*)(p + 0x248) != 0) && (*(u32*)(p + 0x8) != 0)`.
 #[inline]
 unsafe fn read_light_a2_dil(ptr_slot: *const usize) -> usize {
@@ -3839,7 +3839,7 @@ unsafe fn read_light_a2_dil(ptr_slot: *const usize) -> usize {
     }
 }
 
-/// Matches retail `0x4addf0` (`EndRenderTargets`): clears `gctx + 0x1237c`
+/// matches retail `0x4addf0` (`EndRenderTargets`): clears `gctx + 0x1237c`
 /// from 1 to 0 when active so P11 Part A does not leak an open render-target
 /// state flag on its worker context when jumping to epilog at Marker `0x6d`.
 #[inline]
@@ -3856,8 +3856,8 @@ unsafe fn clear_p11_rt_active_flag(gctx: usize) {
     }
 }
 
-/// Called by `morfin_light_at_3f` (`0x15b4b71`). For Part A2 (`role == 4`),
-/// Part B (`role == 2`), or Part C (`role == 3`), binds the pure per-thread
+/// called by `morfin_light_at_3f` (`0x15b4b71`). for Part A2 (`role == 4`),
+/// part B (`role == 2`), or Part C (`role == 3`), binds the pure per-thread
 /// `gctx` deferred lighting globals (zero draws), writes the exact `rdi`
 /// value the target block expects to `out_rdi`, and returns the target jump address.
 extern "C" fn on_light_at_3f(this_ptr: usize, out_rdi: *mut usize) -> usize {
@@ -3872,11 +3872,11 @@ extern "C" fn on_light_at_3f(this_ptr: usize, out_rdi: *mut usize) -> usize {
     unsafe {
         let tls = read_tls_base();
         let gctx = *((tls + 0x12A8) as *const usize);
-        // Depth copy (`0x11018c0`) is executed by Part A1 on GPU before Part A2/B/C submits.
+        // depth copy (`0x11018c0`) is executed by Part A1 on GPU before Part A2/B/C submits.
         *((tls + 0x973) as *mut u8) = 1;
         *((tls + 0x974) as *mut u32) = 0;
         if role != 4 {
-            // Stochastic RT Reflections per-thread TLS state set by Part A2 (`0x15b5723` ->
+            // stochastic RT Reflections per-thread TLS state set by Part A2 (`0x15b5723` ->
             // `0x358f5a0(0)` and `0x15b5728` -> `0x3598ef0`) and read by Part B & C.
             *((tls + 0x9A0) as *mut u32) = 0;
             *((tls + 0x9A4) as *mut u8) = 1;
@@ -3899,9 +3899,9 @@ extern "C" fn on_light_at_3f(this_ptr: usize, out_rdi: *mut usize) -> usize {
             bind_cbv_2();
             bind_gi_cbv();
         }
-        // Part A2 (`0x15b5120..0x15b59ea`) tests `dil` computed in Part A1
+        // part A2 (`0x15b5120..0x15b59ea`) tests `dil` computed in Part A1
         // (`0x15b4dd8..0x15b4e09`) three times before `0x15b59ed: mov rdi, rbx`.
-        // Part B and Part C sit after `0x15b59ed` and expect `rdi == rbx` (`this_ptr`).
+        // part B and Part C sit after `0x15b59ed` and expect `rdi == rbx` (`this_ptr`).
         let target_rdi = if role == 4 {
             read_light_a2_dil((base + 0x08FD_C570) as *const usize)
         } else {
@@ -3916,9 +3916,9 @@ extern "C" fn on_light_at_3f(this_ptr: usize, out_rdi: *mut usize) -> usize {
     }
 }
 
-/// Called by `morfin_light_at_5120` (`0x15b5120: call 0x50ccb70`, right after
+/// called by `morfin_light_at_5120` (`0x15b5120: call 0x50ccb70`, right after
 /// depth copy + `UnlockRT(0x4fa7ab0)`, at exact RT-depth=0, crossing=0).
-/// In 4-way split mode, Part A1 (`role == 1`) jumps directly to Epilog.
+/// in 4-way split mode, Part A1 (`role == 1`) jumps directly to Epilog.
 extern "C" fn on_light_at_5120() -> usize {
     if TLS_LIGHT_TIER.with(Cell::get) != 4 {
         return 0;
@@ -3929,7 +3929,7 @@ extern "C" fn on_light_at_5120() -> usize {
     0
 }
 
-/// Called by `morfin_light_at_49` (`0x15b5c66`). For Part A (`role == 1` in 2/3-way)
+/// called by `morfin_light_at_49` (`0x15b5c66`). for Part A (`role == 1` in 2/3-way)
 /// or Part A2 (`role == 4` in 4-way), signals `PART_A_DONE` and returns Epilog.
 extern "C" fn on_light_at_49() -> usize {
     let role = TLS_LIGHT_ROLE.with(Cell::get);
@@ -3940,8 +3940,8 @@ extern "C" fn on_light_at_49() -> usize {
     LPT_BASE.load(Ordering::Relaxed) + 0x015B_6D84
 }
 
-/// Called by `morfin_p11_at_58` (`0x1258b62: call 0x369a50`, Marker `0x58`).
-/// For P11 Part B (`role == 2`), binds the per-worker viewport (`0x5003ee0`)
+/// called by `morfin_p11_at_58` (`0x1258b62: call 0x369a50`, Marker `0x58`).
+/// for P11 Part B (`role == 2`), binds the per-worker viewport (`0x5003ee0`)
 /// and depth/color global (`0x50cc3c0(0)`), then jumps to `0x12590b2` (`0x6d`).
 extern "C" fn on_p11_at_58(this_ptr: usize) -> usize {
     if TLS_P11_ROLE.with(Cell::get) != 2 {
@@ -3949,7 +3949,7 @@ extern "C" fn on_p11_at_58(this_ptr: usize) -> usize {
     }
     let base = LPT_BASE.load(Ordering::Relaxed);
     // SAFETY: called on P11 Part B's worker after Prolog set `r15 = tls+0x12a8`,
-    // `rsi = gctx`, `rdi = this_ptr`. Replays the exact per-worker viewport and
+    // `rsi = gctx`, `rdi = this_ptr`. replays the exact per-worker viewport and
     // global binding active at `0x12590b2`.
     unsafe {
         let tls = read_tls_base();
@@ -3986,14 +3986,14 @@ extern "C" fn on_p11_at_58(this_ptr: usize) -> usize {
 
 type TrackScene = extern "system" fn(usize, u8, usize, *const u8, u16);
 
-/// The sky dispatch at 0x1185f13 writes scene colour without tracking it.
-/// Its preceding UAV request (0x93d998) ends up on A's list. Repeat the
+/// the sky dispatch at 0x1185f13 writes scene colour without tracking it.
+/// its preceding UAV request (0x93d998) ends up on A's list. repeat the
 /// title's request at 0x1259248 on B so the list fixup cannot move the
 /// later UAV-to-RT transition ahead of the sky.
 ///
 /// # Safety
-/// B's list is open, gctx is its context, and view is null or the live
-/// scene UAV. The byte-checked tracker consumes the range during this call.
+/// b's list is open, gctx is its context, and view is null or the live
+/// scene UAV. the byte-checked tracker consumes the range during this call.
 unsafe fn p11_track_scene_uav(gctx: usize, view: usize, limit: u16, track: TrackScene) {
     if view == 0 {
         return;
@@ -4013,9 +4013,9 @@ unsafe fn p11_track_scene_uav(gctx: usize, view: usize, limit: u16, track: Track
     }
 }
 
-/// Called by `morfin_p11_at_6d` (`0x12590ba: call 0x369a50`, Marker `0x6d`).
-/// Mirror EndRenderTargets for A, then resume at the 0x200f610 call
-/// before the epilog. It flushes the worker batch and clears the viewport
+/// called by `morfin_p11_at_6d` (`0x12590ba: call 0x369a50`, Marker `0x6d`).
+/// mirror EndRenderTargets for A, then resume at the 0x200f610 call
+/// before the epilog. it flushes the worker batch and clears the viewport
 /// and TLS state (0x12b8, 0x972) even when B runs on another worker.
 extern "C" fn on_p11_at_6d() -> usize {
     if TLS_P11_ROLE.with(Cell::get) == 1 {
@@ -4030,11 +4030,11 @@ extern "C" fn on_p11_at_6d() -> usize {
     0
 }
 
-/// Called by `morfin_light_at_63b4` (`0x15b63b4: call 0x52d22e0`, right before
+/// called by `morfin_light_at_63b4` (`0x15b63b4: call 0x52d22e0`, right before
 /// `LockRT(1)` + `Marker 0x4e..0x53`, at exact RT-depth=0).
-/// - In 3/4-way split mode, Part B (`role == 2`) signals `PART_B_DONE` and jumps
+/// - in 3/4-way split mode, Part B (`role == 2`) signals `PART_B_DONE` and jumps
 ///   directly to Epilog (`0x15b6d84`).
-/// - Part C (`role == 3`) waits for the configured sync point before calling
+/// - part C (`role == 3`) waits for the configured sync point before calling
 ///   `0x52d22e0` (`LockRT(1)`) and executing `0x4e..0x53`.
 extern "C" fn on_light_at_63b4() -> usize {
     if TLS_LIGHT_TIER.with(Cell::get) < 3 {
@@ -4051,9 +4051,9 @@ extern "C" fn on_light_at_63b4() -> usize {
     0
 }
 
-// The mirror setup at 0x15b5532 uploads the temporal filter weights to
-// A's (four-way: A2's) context. The resolve at 0x15b621b runs on B.
-// Carry just the constants across the existing past-46 handoff. The upload
+// the mirror setup at 0x15b5532 uploads the temporal filter weights to
+// a's (four-way: A2's) context. the resolve at 0x15b621b runs on B.
+// carry just the constants across the existing past-46 handoff. the upload
 // allocation and descriptor belong to their worker and cannot be shared.
 const MIRROR_BYTES: usize = 48;
 type UploadConstants = extern "system" fn(usize, u32, *const u8, usize) -> usize;
@@ -4070,7 +4070,7 @@ static MIRROR_WEIGHTS: Mutex<Option<MirrorWeights>> = Mutex::new(None);
 
 impl MirrorWeights {
     fn capture(role: u8, epoch: u64, id: u32, data: &[u8]) -> Option<Self> {
-        // Same global CBV array as bind_static_cbv. Only A/A2 run this setup.
+        // same global CBV array as bind_static_cbv. only A/A2 run this setup.
         if !matches!(role, 1 | 4) || id == 0 || (id >> 2) >= (0x70C0 - 0x5540) / 8 {
             return None;
         }
@@ -4081,7 +4081,7 @@ impl MirrorWeights {
         pending.take().filter(|w| w.epoch == epoch)
     }
 
-    /// SAFETY: gctx is B's active context. The two functions must implement
+    /// SAFETY: gctx is B's active context. the two functions must implement
     /// the title's upload and notification ABI checked at 0x25e851b..0x25e854a.
     unsafe fn bind(&self, gctx: usize, upload: UploadConstants, notify: NotifyConstants) {
         let slot = (self.id >> 2) as usize;
@@ -4133,7 +4133,7 @@ fn bind_mirror_weights(weights: MirrorWeights) {
     }
 }
 
-/// Replaces `0x15b58ae: call 0x369a50` (`Marker 0x47`). Part A / A2 signals `PAST_46`.
+/// replaces `0x15b58ae: call 0x369a50` (`Marker 0x47`). part A / A2 signals `PAST_46`.
 extern "system" fn light_at_47(ctx: usize, marker_id: u32) -> u64 {
     let role = TLS_LIGHT_ROLE.with(Cell::get);
     if role == 1 || role == 4 {
@@ -4144,7 +4144,7 @@ extern "system" fn light_at_47(ctx: usize, marker_id: u32) -> u64 {
     f(ctx, marker_id)
 }
 
-/// Replaces `0x15b5c14: call 0x369a50` (`Marker 0x48`). Part A / A2 signals `PAST_47`.
+/// replaces `0x15b5c14: call 0x369a50` (`Marker 0x48`). part A / A2 signals `PAST_47`.
 extern "system" fn light_at_48(ctx: usize, marker_id: u32) -> u64 {
     let role = TLS_LIGHT_ROLE.with(Cell::get);
     if role == 1 || role == 4 {
@@ -4155,7 +4155,7 @@ extern "system" fn light_at_48(ctx: usize, marker_id: u32) -> u64 {
     f(ctx, marker_id)
 }
 
-/// Replaces `0x15b6207: call 0x3298510` (`49b`). Part B waits for `PAST_46`
+/// replaces `0x15b6207: call 0x3298510` (`49b`). part B waits for `PAST_46`
 /// before `0x25eed00` could touch ping-pong history `0x076b9000`, then binds
 /// the mirror filter weights A / A2 uploaded to its own context.
 extern "system" fn light_at_49b(a: usize, b: usize, c: usize, d: usize) -> u64 {
@@ -4168,7 +4168,7 @@ extern "system" fn light_at_49b(a: usize, b: usize, c: usize, d: usize) -> u64 {
     f(a, b, c, d)
 }
 
-/// Replaces `0x15b644a: call 0x369a50` (`Marker 0x4e`). In 2-way mode, Part B
+/// replaces `0x15b644a: call 0x369a50` (`Marker 0x4e`). in 2-way mode, Part B
 /// waits for `PART_A_DONE`; in 3/4-way mode, Part C syncs at `0x15b63b4` via
 /// `MORFIN_LIGHTING_3WAY_SYNC` (default `past46`).
 extern "system" fn light_at_4e(ctx: usize, marker_id: u32) -> u64 {
@@ -4191,9 +4191,9 @@ unsafe extern "C" {
     fn morfin_p11_at_6d();
 }
 
-// The viewport stub replaces a call. Its return address shifts the saved
-// viewport from [rsp+0x98] to [rsp+0xa0]. Pass the same copy to the setter
-// and to later reloads. Tail-jump so the original setter returns to the title.
+// the viewport stub replaces a call. its return address shifts the saved
+// viewport from [rsp+0x98] to [rsp+0xa0]. pass the same copy to the setter
+// and to later reloads. tail-jump so the original setter returns to the title.
 std::arch::global_asm!(
     "
     .globl morfin_light_vp
@@ -4214,15 +4214,15 @@ morfin_light_vp:
     set_vp_target = sym LIGHT_SET_VP_TARGET,
 );
 
-// The six remaining stubs are entered by a `jmp` written over a title `call`
+// the six remaining stubs are entered by a `jmp` written over a title `call`
 // (`install_sites`, `SiteHook::Jump`), so no return address is pushed on
-// either the stack or a CET shadow stack. Each stub keeps the call's
+// either the stack or a CET shadow stack. each stub keeps the call's
 // integer and float argument registers, asks its Rust helper (a normal
 // `call` that returns with `ret`) where to go, and then either jumps into
 // the title (a split part's redirect: the stack is exactly as it was at the
 // call site) or makes the original call itself, at the call site's stack
 // pointer so the callee sees the same frame, and jumps back to the
-// instruction after the patched call. Every `call` here is matched by its
+// instruction after the patched call. every `call` here is matched by its
 // `ret`, so a shadow stack stays balanced on every path.
 //
 // Stack: the title's call site has rsp 16-aligned; four pushes keep it so,
@@ -4420,12 +4420,12 @@ morfin_p11_at_6d:
     resume_p11_6d = sym P11_6D_RESUME,
 );
 
-/// Parses `MORFIN_SUBRENDER_BOOST_PRIORITY`, the priority critical-path phases
-/// (lighting parts, RT `phase=78`) run at. Defaults to `above` (+1) so
+/// parses `MORFIN_SUBRENDER_BOOST_PRIORITY`, the priority critical-path phases
+/// (lighting parts, RT `phase=78`) run at. defaults to `above` (+1) so
 /// critical recording stays ahead of background work while staying strictly
 /// below Opus/DSP audio workers (`HIGHEST`, +2) and XMA/mixer (`TIME_CRITICAL`,
 /// +15), and without preempting `Host::submit` / `thin` on <=16T CPUs.
-/// Set `0`/`off` to disable, or `highest` (+2) / `critical` (+15) on request.
+/// set `0`/`off` to disable, or `highest` (+2) / `critical` (+15) on request.
 fn parse_boost_priority(val: Option<&str>) -> Option<i32> {
     match val.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
         Some("0" | "off" | "false" | "none" | "normal") => None,
@@ -4445,14 +4445,14 @@ fn boost_priority() -> Option<i32> {
     })
 }
 
-/// The priority to restore after a boost to `target`, or `None` when no
+/// the priority to restore after a boost to `target`, or `None` when no
 /// boost is due: the old priority is unknown (`GetThreadPriority` failed) or
 /// already at least `target` (never lowered).
 fn boost_from(old: i32, target: i32) -> Option<i32> {
     (old != THREAD_PRIORITY_ERROR_RETURN && old < target).then_some(old)
 }
 
-/// Boosts the current thread to [`boost_priority`] if it runs lower, returning
+/// boosts the current thread to [`boost_priority`] if it runs lower, returning
 /// its previous priority only when the boost took effect, so the caller
 /// restores exactly what it changed.
 #[inline]
@@ -4502,7 +4502,7 @@ fn restore_current_thread_priority(old: Option<i32>) {
     let _ = old;
 }
 
-/// What a worker is about to run.
+/// what a worker is about to run.
 /// `light`: 0 = other, 1 = Part A / A1, 2 = Part B, 3 = Part C, 4 = lighting unsplit, 5 = Part A2 (4-way).
 /// `p11`:   0 = other, 1 = P11 Part A, 2 = P11 Part B, 3 = P11 unsplit.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -4512,9 +4512,9 @@ struct ExecKind {
     rt_bvh: bool,
 }
 
-/// Classifies the phase a worker is about to run: the injected parts by
+/// classifies the phase a worker is about to run: the injected parts by
 /// their static address, and Part A of either split only for the exact
-/// instance injected this frame (taken here, so at most once). Any other
+/// instance injected this frame (taken here, so at most once). any other
 /// instance of the same phase function runs unsplit: it neither skips its
 /// second half nor signals the split's waiters.
 fn classify_exec_phase(phase: usize, fn_rva: usize, pid: u32) -> ExecKind {
@@ -4541,7 +4541,7 @@ fn classify_exec_phase(phase: usize, fn_rva: usize, pid: u32) -> ExecKind {
     kind
 }
 
-/// The `LIGHT_IN_FLIGHT` / `P11_IN_FLIGHT` bit of a split part (0 if none).
+/// the `LIGHT_IN_FLIGHT` / `P11_IN_FLIGHT` bit of a split part (0 if none).
 fn split_part_bits(kind: ExecKind) -> (u32, u32) {
     let light = match kind.light {
         1 => LIGHT_PART_A,
@@ -4558,7 +4558,7 @@ fn split_part_bits(kind: ExecKind) -> (u32, u32) {
     (light, p11)
 }
 
-/// Replaces `0x43c430f: call 0x43c4370` in the subrender worker loop so the
+/// replaces `0x43c430f: call 0x43c4370` in the subrender worker loop so the
 /// critical-path lighting phase (`Part A1/A2/B`) and RT BVH phase (`phase=78`)
 /// run at the boost priority (`THREAD_PRIORITY_ABOVE_NORMAL` by default), track
 /// split roles / profiling cleanly, release each split part's in-flight bit
@@ -4587,7 +4587,7 @@ extern "system" fn lpt_exec_task(task: usize, gctx: usize, async_ctx: usize) -> 
     let (light_part, p11_part) = split_part_bits(kind);
     let is_lighting = light_kind != 0;
     let rt_boost = is_rt_bvh && rt_phase_boost_enabled();
-    // The tier of the set this part belongs to, fixed when the set was injected.
+    // the tier of the set this part belongs to, fixed when the set was injected.
     let tier = if light_part != 0 { LIGHT_TIER.load(Ordering::Acquire) } else { 0 };
     let is_4way = tier == 4;
     let prev_prio = if rt_boost || (is_lighting && lighting_boost_enabled() && light_kind != 3) {
@@ -4639,7 +4639,7 @@ extern "system" fn lpt_exec_task(task: usize, gctx: usize, async_ctx: usize) -> 
     if track_ema
         && let Some(slot) = ema_slot
     {
-        // Exclude condvar sync wait from LPT's work-duration EMA; otherwise a
+        // exclude condvar sync wait from LPT's work-duration EMA; otherwise a
         // waiting Part B or Part C looks heavier than Part A2 and gets hoisted
         // ahead of its producer in a self-reinforcing convoy.
         let blocked = match light_kind {
@@ -4652,7 +4652,7 @@ extern "system" fn lpt_exec_task(task: usize, gctx: usize, async_ctx: usize) -> 
     }
 
     if is_lighting {
-        // Deadlock-proof safety net: if Part A/A2 or Part B exits by any path, always unblock waiters.
+        // deadlock-proof safety net: if Part A/A2 or Part B exits by any path, always unblock waiters.
         if (light_kind == 1 && !is_4way) || light_kind == 5 {
             light_signal_part_a_done();
         } else if light_kind == 2 {
@@ -4718,8 +4718,8 @@ extern "system" fn lpt_exec_task(task: usize, gctx: usize, async_ctx: usize) -> 
     res
 }
 
-/// Installs the Dynamic LPT scheduler, 4-way Lighting split, P11 split, and
-/// RT P78 / Lighting priority boost on retail `1.0.2.1`. Every feature group
+/// installs the Dynamic LPT scheduler, 4-way Lighting split, P11 split, and
+/// RT P78 / Lighting priority boost on retail `1.0.2.1`. every feature group
 /// pre-verifies all its byte signatures before patching any site and fails
 /// closed cleanly on any mismatch.
 fn install_lpt_scheduler(blake3_hex: &str, s: &Subrender, base: usize, threads: usize) {
@@ -4763,10 +4763,10 @@ fn install_lpt_scheduler(blake3_hex: &str, s: &Subrender, base: usize, threads: 
     let jump = |f: usize| SiteHook::Jump(f);
 
     // SAFETY: image is retail `1.0.2.1` mapped at `base`, before any title thread runs.
-    // Every group pre-verifies all expected bytes before patching any site and
+    // every group pre-verifies all expected bytes before patching any site and
     // is placed whole or not at all (`install_sites`).
     unsafe {
-        // 1. Exec wrapper (feeds live EMA, thread priority boosts, and split TLS roles).
+        // 1. exec wrapper (feeds live EMA, thread priority boosts, and split TLS roles).
         let exec_ok = match install_sites(base, &[(SITE_EXEC, call(lpt_exec_task as *const () as usize))]) {
             Ok(()) => true,
             Err(e) => {
@@ -4775,7 +4775,7 @@ fn install_lpt_scheduler(blake3_hex: &str, s: &Subrender, base: usize, threads: 
             }
         };
 
-        // 2. Wave-level LPT reordering + dynamic ready-aware worker pop. The
+        // 2. wave-level LPT reordering + dynamic ready-aware worker pop. the
         //    credits hoisted tasks take are released by the exec wrapper, so
         //    without it no wave hook goes in.
         let mut lpt_wave_ok = false;
@@ -4801,7 +4801,7 @@ fn install_lpt_scheduler(blake3_hex: &str, s: &Subrender, base: usize, threads: 
             }
         }
 
-        // 3. Phase splitting prerequisites: `run_phases` detour, `lpt_exec_task`
+        // 3. phase splitting prerequisites: `run_phases` detour, `lpt_exec_task`
         //    hook, known title TLS index, and byte-verified `safe_free_phase`.
         let splits_eligible = exec_ok && tls_ok && RUN_PHASES.load(Ordering::Acquire) != 0;
         let free_ok = if splits_eligible && (want_light_split || want_p11_split) {
@@ -4828,9 +4828,9 @@ fn install_lpt_scheduler(blake3_hex: &str, s: &Subrender, base: usize, threads: 
             false
         };
 
-        // 4. Lighting split (2-way -> 3-way -> 4-way). Each tier is verified
+        // 4. lighting split (2-way -> 3-way -> 4-way). each tier is verified
         //    and placed whole or not at all; a later tier failing leaves the
-        //    earlier, complete tiers in use. The split stubs are entered by
+        //    earlier, complete tiers in use. the split stubs are entered by
         //    `jmp` (CET shadow-stack balanced, see the stubs' comment).
         if free_ok && want_light_split {
             let two_way = verify_byte_checks(base, &LIGHT_2WAY_TARGET_CHECKS)
@@ -4893,7 +4893,7 @@ fn install_lpt_scheduler(blake3_hex: &str, s: &Subrender, base: usize, threads: 
             }
         }
 
-        // 5. Phase 11 split (verified and placed whole or not at all).
+        // 5. phase 11 split (verified and placed whole or not at all).
         if free_ok && want_p11_split {
             let p11 = verify_byte_checks(base, &P11_TARGET_CHECKS).and_then(|()| {
                 install_sites(
@@ -4920,23 +4920,23 @@ fn install_lpt_scheduler(blake3_hex: &str, s: &Subrender, base: usize, threads: 
     }
 }
 
-/// How a verified 5-byte `E8 rel32` call site is hooked.
+/// how a verified 5-byte `E8 rel32` call site is hooked.
 #[derive(Clone, Copy, Debug)]
 enum SiteHook {
-    /// Still a call, now to this function, which stands in for the callee
+    /// still a call, now to this function, which stands in for the callee
     /// at this site (same signature) and returns with `ret`.
     Call(usize),
-    /// A `jmp` to this stub in place of the call: no return address is
-    /// pushed (nor a shadow-stack entry). The stub makes the original call
+    /// a `jmp` to this stub in place of the call: no return address is
+    /// pushed (nor a shadow-stack entry). the stub makes the original call
     /// itself and jumps back to the site + 5, or jumps elsewhere in the
     /// title as a split part's redirect.
     Jump(usize),
 }
 
-/// Writes one hook over a verified call site.
+/// writes one hook over a verified call site.
 ///
 /// # Safety
-/// As [`install_sites`].
+/// as [`install_sites`].
 unsafe fn place_site(base: usize, site: &CallSitePatch, hook: SiteHook) -> Result<(), morfin_host_loader::DetourError> {
     let at = base + site.rva;
     match hook {
@@ -4945,17 +4945,17 @@ unsafe fn place_site(base: usize, site: &CallSitePatch, hook: SiteHook) -> Resul
         // `replace` writes `jmp rel32` (through a relay of its own when the
         // stub is out of reach) over exactly these five bytes after
         // comparing them: one whole instruction that no branch enters but at
-        // its first byte, never run again, which is all it needs. The
+        // its first byte, never run again, which is all it needs. the
         // jumped-to stub replays the call.
         // SAFETY: as this function's contract.
         SiteHook::Jump(f) => unsafe { morfin_host_loader::replace(at, &site.expected, f) },
     }
 }
 
-/// Puts the original call back over a site placed by [`place_site`].
+/// puts the original call back over a site placed by [`place_site`].
 ///
 /// # Safety
-/// As [`install_sites`]; the site holds what `place_site` wrote.
+/// as [`install_sites`]; the site holds what `place_site` wrote.
 unsafe fn restore_site(base: usize, site: &CallSitePatch) -> Result<(), morfin_host_loader::DetourError> {
     let at = base + site.rva;
     // SAFETY: the five bytes `place_site` wrote, in mapped code.
@@ -4964,10 +4964,10 @@ unsafe fn restore_site(base: usize, site: &CallSitePatch) -> Result<(), morfin_h
     unsafe { morfin_host_loader::patch(at, &now, &site.expected) }
 }
 
-/// Places every hook of one feature tier, or none: all its call sites are
+/// places every hook of one feature tier, or none: all its call sites are
 /// verified before the first write, and if one cannot be placed (no relay
 /// room in reach, protection) those already placed are restored to the
-/// title's call. A restore that itself fails is logged: those hooks then
+/// title's call. a restore that itself fails is logged: those hooks then
 /// stay and pass straight through, as no split role or tier flag of a tier
 /// that was not installed is ever set.
 ///
@@ -4997,10 +4997,10 @@ unsafe fn install_sites(base: usize, sites: &[(CallSitePatch, SiteHook)]) -> Res
     Ok(())
 }
 
-/// The function of `reset` as it was.
+/// the function of `reset` as it was.
 static RESET: AtomicUsize = AtomicUsize::new(0);
 
-/// In place of the function that sets every element of an array to -1: the
+/// in place of the function that sets every element of an array to -1: the
 /// function, then the same for the added threads' elements.
 extern "system" fn reset(a: usize, b: usize, c: usize, d: usize) -> u64 {
     // SAFETY: the address the detour stored, of the function's moved start.
@@ -5015,7 +5015,7 @@ extern "system" fn reset(a: usize, b: usize, c: usize, d: usize) -> u64 {
     result
 }
 
-/// After call `k` of `built`, whose rcx was `first`: the same for each
+/// after call `k` of `built`, whose rcx was `first`: the same for each
 /// added thread's element, which lies as far behind the build's last as
 /// its index says.
 fn built(first: usize, k: usize) {
@@ -5047,12 +5047,12 @@ fn built(first: usize, k: usize) {
     }
 }
 
-/// The functions that make and that refresh the slots' viewports, as they
+/// the functions that make and that refresh the slots' viewports, as they
 /// were.
 static VIEWPORTS_CREATE: AtomicUsize = AtomicUsize::new(0);
 static VIEWPORTS_REFRESH: AtomicUsize = AtomicUsize::new(0);
 
-/// The added threads' viewports of the table of seven: allocated if the
+/// the added threads' viewports of the table of seven: allocated if the
 /// build's last is and they are not, and its bytes.
 fn slot_viewports() {
     let Some(live) = LIVE.get() else { return };
@@ -5067,7 +5067,7 @@ fn slot_viewports() {
         }
         let allocate: extern "system" fn(usize) -> usize = std::mem::transmute(live.base + v.allocate);
         for &index in live.added {
-            // A thread's slot, and the one after it.
+            // a thread's slot, and the one after it.
             for entry in [index as usize + 1, index as usize + 2] {
                 let mut viewport = table.add(entry).read();
                 if viewport == 0 {
@@ -5099,7 +5099,7 @@ extern "system" fn viewports_refresh(a: usize, b: usize, c: usize, d: usize) -> 
     result
 }
 
-/// The particle manager's three arrays at its end: (offset, bytes, fill).
+/// the particle manager's three arrays at its end: (offset, bytes, fill).
 fn particle_arrays(s: &Subrender) -> ([(usize, usize, u8); 3], usize) {
     let all = *s.added.iter().max().unwrap_or(&0) as usize + 1;
     let mut at = s.particles.size;
@@ -5111,10 +5111,10 @@ fn particle_arrays(s: &Subrender) -> ([(usize, usize, u8); 3], usize) {
     (arrays, at.next_multiple_of(16))
 }
 
-/// The particle manager's constructor as it was.
+/// the particle manager's constructor as it was.
 static PARTICLES: AtomicUsize = AtomicUsize::new(0);
 
-/// In place of the particle manager's constructor: the constructor, then
+/// in place of the particle manager's constructor: the constructor, then
 /// the arrays at the object's end filled as it fills the build's.
 extern "system" fn particles(this: usize, b: usize, c: usize, d: usize) -> usize {
     // SAFETY: the address the detour stored, of the function's moved start.
@@ -5129,12 +5129,12 @@ extern "system" fn particles(this: usize, b: usize, c: usize, d: usize) -> usize
     result
 }
 
-/// The async queue's length with an event for every slot.
+/// the async queue's length with an event for every slot.
 fn async_queue_size(s: &Subrender) -> usize {
     (s.async_queue.events_at + (*s.added.iter().max().unwrap_or(&0) as usize + 2) * 8).next_multiple_of(16)
 }
 
-/// In place of the call of the async queue's constructor: the call, then
+/// in place of the call of the async queue's constructor: the call, then
 /// an event for every slot behind the build's six.
 extern "system" fn async_queue(this: usize, b: usize, c: usize, d: usize) -> usize {
     let Some(live) = LIVE.get() else { return 0 };
@@ -5177,9 +5177,9 @@ fn tag_stub(s: &Subrender) -> Vec<u8> {
     stub
 }
 
-/// Default recording-thread count when `MORFIN_SUBRENDER_WORKERS` is unset.
+/// default recording-thread count when `MORFIN_SUBRENDER_WORKERS` is unset.
 ///
-/// Scales with half the effective title/frame logical processors (`6` on 6C/12T
+/// scales with half the effective title/frame logical processors (`6` on 6C/12T
 /// or 6P+8E bound pools, `7` on 14T, `8` on 8C/16T+): avoids oversubscribing
 /// 6 physical cores with 8 recording threads alongside 6 deferred-list
 /// translators and trims added-slot thunk/setter-replay work from 3 threads
@@ -5192,7 +5192,7 @@ fn default_workers(most: usize, logical_frame_threads: usize) -> Option<usize> {
     Some((logical_frame_threads / 2).clamp(BUILT + 1, most))
 }
 
-/// Parses `MORFIN_SUBRENDER_WORKERS` if set, otherwise returns [`default_workers`].
+/// parses `MORFIN_SUBRENDER_WORKERS` if set, otherwise returns [`default_workers`].
 fn resolve_workers(asked: Option<&str>, most: usize, logical_frame_threads: usize) -> Option<usize> {
     let Some(text) = asked else {
         return default_workers(most, logical_frame_threads);
@@ -5218,7 +5218,7 @@ fn resolve_workers(asked: Option<&str>, most: usize, logical_frame_threads: usiz
     }
 }
 
-/// The recording threads to run, if more than the build's: what
+/// the recording threads to run, if more than the build's: what
 /// `MORFIN_SUBRENDER_WORKERS` asks for, else [`default_workers`] for the
 /// effective title/frame processor pool.
 fn asked(most: usize) -> Option<usize> {
@@ -5226,9 +5226,9 @@ fn asked(most: usize) -> Option<usize> {
     resolve_workers(std::env::var("MORFIN_SUBRENDER_WORKERS").ok().as_deref(), most, logical)
 }
 
-/// Gives the title in the image at `base` the recording threads
+/// gives the title in the image at `base` the recording threads
 /// [`asked`] says, if it is a build we have the table
-/// for. Call before any other hook is placed (a detour's moved
+/// for. call before any other hook is placed (a detour's moved
 /// instructions would keep an address this aims elsewhere) and before the
 /// title runs.
 pub fn recording_threads(blake3_hex: &str, base: usize) {
@@ -5236,7 +5236,7 @@ pub fn recording_threads(blake3_hex: &str, base: usize) {
         tracing::warn!("hook: none for this build (recording threads); the title keeps its {BUILT}");
         return;
     };
-    // Eight at most: a recording thread's context takes a bit of a byte.
+    // eight at most: a recording thread's context takes a bit of a byte.
     let Some(threads) = asked((BUILT + s.added.len().min(morfin_host_loader::MAX_ADDED)).min(8)) else {
         install_lpt_scheduler(blake3_hex, s, base, BUILT);
         return;
@@ -5248,7 +5248,7 @@ pub fn recording_threads(blake3_hex: &str, base: usize) {
     };
     let highest = *s.added.iter().max().unwrap_or(&0);
 
-    // 1. The arrays.
+    // 1. the arrays.
     let moved: Vec<morfin_host_loader::Moved> = s
         .tables
         .iter()
@@ -5284,7 +5284,7 @@ pub fn recording_threads(blake3_hex: &str, base: usize) {
     }
 }
 
-/// Steps 3 to 5, the count last: with any of them missing the title keeps
+/// steps 3 to 5, the count last: with any of them missing the title keeps
 /// its five threads.
 fn place(s: &'static Subrender, base: usize, tls: u32, threads: usize) -> Result<usize, String> {
     // SAFETY (every call below): the table is for this exact image (its
@@ -5313,7 +5313,7 @@ fn place(s: &'static Subrender, base: usize, tls: u32, threads: usize) -> Result
         new
     };
 
-    // 3. The setters.
+    // 3. the setters.
     morfin_host_loader::replay_bytes(tls, s.flag_at, s.index_at);
     let dirty = LIVE.get().map_or(0, |live| live.homes[s.dirty_words]);
     morfin_host_loader::replay_dirty(std::array::from_fn(|row| dirty + s.tables[s.dirty_words].rows[row]));
@@ -5324,7 +5324,7 @@ fn place(s: &'static Subrender, base: usize, tls: u32, threads: usize) -> Result
         return Err(format!("{} of {} setters not detoured, the first at {at:#x}: {e}", failed.len(), s.replay.len()));
     }
 
-    // 5. Arrays inside objects, and elements the title constructs.
+    // 5. arrays inside objects, and elements the title constructs.
     let p = &s.particles;
     let (arrays, size) = particle_arrays(s);
     patch("the particle manager's size", p.alloc.rva, p.alloc.old, &with_last(&p.alloc, &(size as u32).to_le_bytes()))?;
@@ -5350,12 +5350,12 @@ fn place(s: &'static Subrender, base: usize, tls: u32, threads: usize) -> Result
     detour("the slot viewports' refresh", s.slot_viewports.refresh, viewports_refresh as *const () as usize, &VIEWPORTS_REFRESH)?;
     detour("the reset of an array", s.reset.0, reset as *const () as usize, &RESET)?;
 
-    // 4. Counted or encoded by thread.
+    // 4. counted or encoded by thread.
     unsafe { morfin_host_loader::call_stub(base + s.tag_index.rva, s.tag_index.old, &tag_stub(s)) }
         .map_err(|e| format!("the waiter's tag at title+{:#x} not patched: {e}", s.tag_index.rva))?;
     unsafe { morfin_host_loader::call_stub(base + s.index_store.rva, s.index_store.old, &index_store_stub(s)) }
         .map_err(|e| format!("the index byte's store at title+{:#x} not patched: {e}", s.index_store.rva))?;
-    // Every rank the table of ours has an entry for; the title fills as
+    // every rank the table of ours has an entry for; the title fills as
     // many as it has threads and the rest stay 0, which is what a rank
     // without an entry gets.
     for bound in &s.rank_bounds {

@@ -1,14 +1,14 @@
-//! Mip streaming's functions that name memory, replaced whole.
+//! mip streaming's functions that name memory, replaced whole.
 //!
-//! The title kept the address of a range of its memory where a texture's
+//! the title kept the address of a range of its memory where a texture's
 //! levels lived: in the texture's memory field (+0x18) and in a job entry's
 //! memory field (+8); it read the levels' bytes into the range, made its
 //! views at the address, mapped and unmapped the range's pages and gave it
-//! back to its allocator. The functions that did so are replaced whole here
+//! back to its allocator. the functions that did so are replaced whole here
 //! (`morfin_host_loader::replace`, no original kept, no byte edited): each is the
 //! title's function transcribed branch for branch from its decompilation and
 //! its disassembly, its slot, entry and texture writes and its calls as the
-//! title's, and only the lines that named memory changed. Where the title
+//! title's, and only the lines that named memory changed. where the title
 //! asked its allocator for a range, the layer hands out a handle
 //! (`morfin_host_gpu::mips`); a read's destination is the layer's buffer for the
 //! handle's open change, and no read is made for a change the layer
@@ -16,22 +16,22 @@
 //! handle's range names its content, [`At::content`]); a mapping command is
 //! a change of the handle's level set or nothing; a free is the handle's
 //! release; a view at a handle is the
-//! layer's view. The functions run where the title's did: the mip functions
+//! layer's view. the functions run where the title's did: the mip functions
 //! on the stream tick's thread under `g_tex_mip_lock`, the address getter and
 //! the view writers on whatever thread makes or views a texture, the reader
 //! where the title calls it.
 //!
-//! The count of the stream pool (`xmem_stream_pool_release`) is the title's,
+//! the count of the stream pool (`xmem_stream_pool_release`) is the title's,
 //! except that a small range (one whose rounded size is not a multiple of
 //! 64 KiB: the title's own test at its release) is counted at its size where
 //! the console counted the bucket blocks the range lay in: added to the
 //! residency update's counter when it is handed out, taken from it (or
-//! released) when it is given back. The size each small handle was counted
+//! released) when it is given back. the size each small handle was counted
 //! at is kept until its release.
 //!
-//! A loaded texture (a resource's, placed by `tex_init_loaded_q`) is held
+//! a loaded texture (a resource's, placed by `tex_init_loaded_q`) is held
 //! under the third kind of handle (`morfin_host_gpu::mips::hand_out_loaded`),
-//! handed out with the texture's bytes at its place. Replaced whole for
+//! handed out with the texture's bytes at its place. replaced whole for
 //! it: `tex_init_loaded_q`, which hands out the handle where the title
 //! passed the texture's memory to `tex_create_d3d_resource` and tells the
 //! layer whether the memory field names it once that call has returned;
@@ -45,16 +45,16 @@
 //! `tex_wind_entry_level_readbacks_create_q`), which make their readback
 //! items as the title does with no copy out and give each a plain image of
 //! its level in the title's own allocation, as the title's copy out does,
-//! so that the item owns it and frees it with itself. The images come from
+//! so that the item owns it and frees it with itself. the images come from
 //! the layer (`level_image`), on the reader's thread, which waits for the
-//! card if it must. A reader's texture with no handle (the title's own
-//! fallback textures) goes the title's way. The colour ramp's sampler
+//! card if it must. a reader's texture with no handle (the title's own
+//! fallback textures) goes the title's way. the colour ramp's sampler
 //! (`tex_colour_ramp_sample_cpu_q`) stands, and the two calls in it that
 //! name texture memory call this module ([`ramp_address`], [`ramp_layout`]).
-//! One reader takes no plain image: `tex_rows_u32_read_from_memory_q` reads
+//! one reader takes no plain image: `tex_rows_u32_read_from_memory_q` reads
 //! the texture's memory itself, linearly, and is given the memory's start
-//! as it was placed ([`rows_from_memory`]). If neither the saved bytes nor
-//! a reconstruction is available, the object keeps no rows. A view of
+//! as it was placed ([`rows_from_memory`]). if neither the saved bytes nor
+//! a reconstruction is available, the object keeps no rows. a view of
 //! any texture whose address is a handle is the layer's view of the handle,
 //! with a resource object or without one ([`placed_view`]).
 //!
@@ -62,7 +62,7 @@
 //! levels it wants (bits 61-63), `n` the class's count of levels that reload
 //! whole (class dword +4 bits 24-26), `E` the class's level entries (dword +4
 //! bits 0-2, one more when the class key is 0x10000000 or above); a count of
-//! `k` levels starts at entry `E - k`. Branch labels are the title's addresses.
+//! `k` levels starts at entry `E - k`. branch labels are the title's addresses.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
@@ -71,7 +71,7 @@ use std::sync::{LazyLock, Mutex, OnceLock};
 use morfin_host_game::hooks::Function;
 use morfin_host_hle::mips::{self as layer, Kind, Range};
 
-/// The table of the build and where the image is.
+/// the table of the build and where the image is.
 struct At {
     m: &'static morfin_host_game::mips::Mips,
     base: usize,
@@ -83,10 +83,10 @@ fn at() -> &'static At {
     AT.get().expect("set before the replacements are placed")
 }
 
-/// The job entry's texinfo bits.
+/// the job entry's texinfo bits.
 const TEXINFO: u64 = 0x1FFF_FFFF_FFFF_FFF8;
 
-/// A value of `T` at `at` (title memory, any alignment).
+/// a value of `T` at `at` (title memory, any alignment).
 ///
 /// # Safety
 /// `at` is readable for `T`.
@@ -100,7 +100,7 @@ unsafe fn put<T>(at: usize, value: T) {
     unsafe { (at as *mut T).write_unaligned(value) }
 }
 
-/// A block handed to title code by address, as the title's own stack
+/// a block handed to title code by address, as the title's own stack
 /// blocks: 16-byte aligned, zeroed.
 #[repr(C, align(16))]
 struct Block<const N: usize>([u8; N]);
@@ -112,7 +112,7 @@ impl<const N: usize> Block<N> {
     fn at(&self) -> usize {
         self.0.as_ptr() as usize
     }
-    /// The address for title code that writes the block.
+    /// the address for title code that writes the block.
     fn at_mut(&mut self) -> usize {
         self.0.as_mut_ptr() as usize
     }
@@ -148,7 +148,7 @@ impl<const N: usize> Block<N> {
     }
 }
 
-/// The title's calls. Every argument goes as a full register or stack slot.
+/// the title's calls. every argument goes as a full register or stack slot.
 impl At {
     fn f(&self, rva: usize) -> usize {
         self.base + rva
@@ -171,21 +171,21 @@ impl At {
         f(a)
     }
     /// # Safety
-    /// As [`At::call1`].
+    /// as [`At::call1`].
     unsafe fn call2(&self, rva: usize, a: u64, b: u64) -> u64 {
         // SAFETY: by the caller.
         let f: extern "system" fn(u64, u64) -> u64 = unsafe { std::mem::transmute(self.f(rva)) };
         f(a, b)
     }
     /// # Safety
-    /// As [`At::call1`].
+    /// as [`At::call1`].
     unsafe fn call3(&self, rva: usize, a: u64, b: u64, c: u64) -> u64 {
         // SAFETY: by the caller.
         let f: extern "system" fn(u64, u64, u64) -> u64 = unsafe { std::mem::transmute(self.f(rva)) };
         f(a, b, c)
     }
     /// # Safety
-    /// As [`At::call1`].
+    /// as [`At::call1`].
     unsafe fn call4(&self, rva: usize, a: u64, b: u64, c: u64, d: u64) -> u64 {
         // SAFETY: by the caller.
         let f: extern "system" fn(u64, u64, u64, u64) -> u64 = unsafe { std::mem::transmute(self.f(rva)) };
@@ -276,10 +276,10 @@ impl At {
         let key = unsafe { get::<u32>(texinfo) };
         Class(self.g(self.m.globals.classes) + 56 * (key as usize & 0xFFF))
     }
-    /// What names the texinfo's content but its first level
+    /// what names the texinfo's content but its first level
     /// (`morfin_host_gpu::mips::Content`): the hash of its file's path (the
     /// file record's +36) and its index in the file's texinfos, as
-    /// `tex_mip_texinfo_name_hash` 0x1450E2130 computes it. None with no
+    /// `tex_mip_texinfo_name_hash` 0x1450E2130 computes it. none with no
     /// record, or a texinfo before the record's texinfos.
     fn content(&self, texinfo: usize) -> Option<layer::Content> {
         // SAFETY: the title's texinfo and its array of file records.
@@ -299,7 +299,7 @@ impl At {
     }
 }
 
-/// A class table entry (56 bytes).
+/// a class table entry (56 bytes).
 #[derive(Clone, Copy)]
 struct Class(usize);
 
@@ -319,7 +319,7 @@ impl Class {
     fn n(self) -> u32 {
         (self.d1() >> 24) & 7
     }
-    /// Description flag 0x8000000: the view of a whole swap moves at the
+    /// description flag 0x8000000: the view of a whole swap moves at the
     /// release, not at the swap-in.
     fn late_view(self) -> bool {
         self.d1() & 0x800_0000 != 0
@@ -328,11 +328,11 @@ impl Class {
     fn entries(self) -> u32 {
         (self.d1() & 7) + u32::from(self.key() >= 0x1000_0000)
     }
-    /// The entry where a count of `k` levels starts.
+    /// the entry where a count of `k` levels starts.
     fn first(self, k: u32) -> u32 {
         self.entries().wrapping_sub(k)
     }
-    /// The level entry's offset and pages in the full layout (4 KiB units).
+    /// the level entry's offset and pages in the full layout (4 KiB units).
     fn offset(self, entry: u32) -> u16 {
         self.word(24 + 2 * entry as usize)
     }
@@ -345,7 +345,7 @@ impl Class {
     fn stride(self) -> u16 {
         self.word(42)
     }
-    /// The full texture's bytes (+44) and the in-place base (+48).
+    /// the full texture's bytes (+44) and the in-place base (+48).
     fn size(self) -> u32 {
         // SAFETY: inside the class entry.
         unsafe { get(self.0 + 44) }
@@ -358,7 +358,7 @@ impl Class {
     }
 }
 
-/// A mip slot (16 bytes): +0 the texture, +8 a dword, +11 the loads
+/// a mip slot (16 bytes): +0 the texture, +8 a dword, +11 the loads
 /// pending, +12 the levels requested, +14 the levels resident.
 #[derive(Clone, Copy)]
 struct Slot(usize);
@@ -397,7 +397,7 @@ impl Slot {
         // SAFETY: as above.
         unsafe { put(self.0 + 14, levels as u8) }
     }
-    /// The first level the view shows: of min(requested, resident) levels,
+    /// the first level the view shows: of min(requested, resident) levels,
     /// 15 (the coarsest only) for none.
     fn shown(self, class: Class) -> u32 {
         let levels = self.requested().min(self.resident());
@@ -405,7 +405,7 @@ impl Slot {
     }
 }
 
-/// A job entry (16 bytes): the levels and the texinfo, then the memory.
+/// a job entry (16 bytes): the levels and the texinfo, then the memory.
 #[derive(Clone, Copy)]
 struct Entry(usize);
 
@@ -433,7 +433,7 @@ impl Entry {
     }
 }
 
-/// A texture's memory field.
+/// a texture's memory field.
 fn memory(texture: u64) -> u64 {
     // SAFETY: the title's texture.
     unsafe { get(texture as usize + 0x18) }
@@ -444,38 +444,38 @@ fn set_memory(texture: u64, value: u64) {
     unsafe { put(texture as usize + 0x18, value) }
 }
 
-/// What a premise of these replacements that turns out wrong looks like;
+/// what a premise of these replacements that turns out wrong looks like;
 /// each said once (a release build prints them).
 #[derive(Clone, Copy)]
 enum Warn {
-    /// A value the title gives back, or asks about, as a handle is not one.
+    /// a value the title gives back, or asks about, as a handle is not one.
     NotHandle,
-    /// A small handle given back with no size counted for it, or at another
+    /// a small handle given back with no size counted for it, or at another
     /// size than it was counted at.
     SmallCount,
     /// `tex_get_gpu_address` asked of a texture whose memory is a mip
     /// handle.
     AddressOfHandle,
-    /// A view at a handle through the alias-format path.
+    /// a view at a handle through the alias-format path.
     ViewOfHandle,
-    /// The CPU reader's texture: none, its memory no handle, or a handle
+    /// the CPU reader's texture: none, its memory no handle, or a handle
     /// not handed out for a CPU reader.
     Reader,
-    /// The reader's plain image does not fit the item.
+    /// the reader's plain image does not fit the item.
     ReaderImage,
-    /// A loaded texture placed with no memory, or with a handle already in
+    /// a loaded texture placed with no memory, or with a handle already in
     /// its memory field: no handle is handed out for it.
     LoadedMemory,
-    /// A level's plain image from the layer does not have the measures of
+    /// a level's plain image from the layer does not have the measures of
     /// the layout it is laid out by.
     LoadedImage,
-    /// A readback item of a loaded texture with a GPU copy destination
+    /// a readback item of a loaded texture with a GPU copy destination
     /// (+0x50): the title recorded a copy from the handle.
     LoadedCopy,
-    /// A CPU sampler view's layout from the title (`g_tex_cpu_view_layouts_q`)
+    /// a CPU sampler view's layout from the title (`g_tex_cpu_view_layouts_q`)
     /// missing, or for other measures than its texture's level.
     ViewLayout,
-    /// The colour ramp's texture is no loaded handle's, or has no plain
+    /// the colour ramp's texture is no loaded handle's, or has no plain
     /// image (a resource object).
     RampTexture,
 }
@@ -488,36 +488,36 @@ fn warn(kind: Warn, what: impl FnOnce() -> String) {
     }
 }
 
-/// A branch of the title's function that is not transcribed (each named
+/// a branch of the title's function that is not transcribed (each named
 /// where it stands): one its callers cannot reach, or one where the title
-/// itself stops at a breakpoint. Said, then the process stops.
+/// itself stops at a breakpoint. said, then the process stops.
 fn unreached(address: u64, what: &str) -> ! {
     tracing::error!("mips: the title's branch at {address:#x} was reached ({what}), which is not transcribed; stopping");
     std::process::abort()
 }
 
-/// The size each small whole handle was counted at.
+/// the size each small whole handle was counted at.
 static SMALL: LazyLock<Mutex<HashMap<u64, u32>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
-/// The handles handed out for the title's CPU reader.
+/// the handles handed out for the title's CPU reader.
 static CPU_READ: LazyLock<Mutex<HashSet<u64>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
 
-/// The title's test at a release: a rounded size that is not a multiple
+/// the title's test at a release: a rounded size that is not a multiple
 /// of 64 KiB is a small range (`(u16)size != 0`).
 fn small(size: u32) -> bool {
     size as u16 != 0
 }
 
-/// A handle for the class's texture at `texinfo`: `kind`, from level entry
+/// a handle for the class's texture at `texinfo`: `kind`, from level entry
 /// `first`, of `size` bytes asked; `hash` the texinfo's name hash.
 fn hand_out(t: &At, kind: Kind, texinfo: usize, class: Class, first: u32, size: u32, hash: u64) -> u64 {
     let mut desc = Block::<56>::new();
     t.d3d_desc(&mut desc, class.desc(), 8);
     let cpu_read = hash == t.m.globals.readback_hash;
-    // The title's view of a cube in a whole range names level 0 of the
+    // the title's view of a cube in a whole range names level 0 of the
     // description shifted to the range's first level
     // (`desc_rewrite_texture_srv_mip_range` 0x144ECC67F, 0x144ECC6C6): the
-    // range's bytes are that image. The description's array size (+4), kind
+    // range's bytes are that image. the description's array size (+4), kind
     // (+6, 2 a cube), levels (+0xA) and flags (+0xC, +0xD), as the view
     // writer reads them from the texture's copy.
     let d = class.desc();
@@ -549,7 +549,7 @@ fn hand_out(t: &At, kind: Kind, texinfo: usize, class: Class, first: u32, size: 
     handle
 }
 
-/// A whole handle of `size` (rounded) bytes, counted: a small one at its
+/// a whole handle of `size` (rounded) bytes, counted: a small one at its
 /// size into `counter`.
 fn hand_out_whole(t: &At, texinfo: usize, class: Class, first: u32, size: u32, hash: u64, counter: &mut i32) -> u64 {
     let handle = hand_out(t, Kind::Whole, texinfo, class, first, size, hash);
@@ -560,7 +560,7 @@ fn hand_out_whole(t: &At, texinfo: usize, class: Class, first: u32, size: u32, h
     handle
 }
 
-/// Releases `handle`, a whole range the title gives back at `size`
+/// releases `handle`, a whole range the title gives back at `size`
 /// (rounded) bytes: the bytes it was counted at if it is small, None if
 /// not.
 fn release_whole(handle: u64, size: u32) -> Option<u32> {
@@ -585,7 +585,7 @@ fn release_whole(handle: u64, size: u32) -> Option<u32> {
     }
 }
 
-/// Releases an in-place handle.
+/// releases an in-place handle.
 fn release_in_place(handle: u64) {
     if !layer::is_handle(handle) {
         warn(Warn::NotHandle, || format!("an in-place range given back is no handle ({handle:#x})"));
@@ -595,7 +595,7 @@ fn release_in_place(handle: u64) {
     layer::release(handle);
 }
 
-/// The in-place handle `handle` holds the levels from entry `first` on.
+/// the in-place handle `handle` holds the levels from entry `first` on.
 fn set_levels(handle: u64, first: u32) {
     if layer::is_handle(handle) {
         layer::set_levels(handle, first);
@@ -604,7 +604,7 @@ fn set_levels(handle: u64, first: u32) {
     }
 }
 
-/// In place of `tex_mip_residency_update_q(job) -> issued seq` 0x140122CE0,
+/// in place of `tex_mip_residency_update_q(job) -> issued seq` 0x140122CE0,
 /// with `tex_mip_drop_levels_q`, `tex_mip_commit_levels_q` and
 /// `tex_mip_create_texture_fresh_range_q`, which only it calls: the job's
 /// drops, then its loads, then the count and the job moved to the reading
@@ -677,7 +677,7 @@ extern "system" fn residency_update(job: u64) -> u64 {
                             let size = t.round_size(u32::from(class.pages(class.first(w))) << 12);
                             fresh_range(t, texinfo, class.first(w), size, class.size(), &mut counter)
                         } else {
-                            // 0x140122F52: the first residency, in place. The
+                            // 0x140122F52: the first residency, in place. the
                             // title placed the texture at its range plus
                             // class+48; nothing is added to a handle.
                             let hash = t.name_hash(texinfo);
@@ -735,7 +735,7 @@ extern "system" fn residency_update(job: u64) -> u64 {
 /// &counter)` 0x145204D60: a whole handle of `size` bytes holding the levels
 /// from entry `first` (the residency update's wanted count; the title's
 /// function had no use for it), and the texture placed at it with a view of
-/// `view` bytes (`size` when 0). The title's allocation could fail and give
+/// `view` bytes (`size` when 0). the title's allocation could fail and give
 /// no texture; a handle is never 0.
 fn fresh_range(t: &At, texinfo: usize, first: u32, size: u32, view: u32, counter: &mut i32) -> u64 {
     let class = t.class(texinfo);
@@ -746,7 +746,7 @@ fn fresh_range(t: &At, texinfo: usize, first: u32, size: u32, view: u32, counter
     t.create_texture(hash, class, handle, u64::from(view))
 }
 
-/// The slot takes the job's new texture (the residency update's, at
+/// the slot takes the job's new texture (the residency update's, at
 /// `memory`): its storage moves into the slot's texture if it has one,
 /// else it becomes the slot's texture.
 fn slot_takes(t: &At, slot: Slot, memory: u64) {
@@ -759,11 +759,11 @@ fn slot_takes(t: &At, slot: Slot, memory: u64) {
 }
 
 /// `tex_mip_commit_levels_q(texinfo, entry)` 0x1443C4850: the reads of the
-/// job's new levels. A whole set: one read of it into the whole handle. In
+/// job's new levels. a whole set: one read of it into the whole handle. in
 /// place: per new level entry (one read of them all for a single slice).
-/// The title's mapping of the new levels' pages (pager op 2, per slice) is
+/// the title's mapping of the new levels' pages (pager op 2, per slice) is
 /// the handle's level set: set at its hand-out, or here for a growth of the
-/// slot texture's handle. Every read asked, the change is issued. A change
+/// slot texture's handle. every read asked, the change is issued. a change
 /// the layer answered from a texture on the card (`layer::wants_reads`)
 /// makes none of the reads; the rest is as the title's (the job's stamp,
 /// lists and the pool's count are the residency update's, unchanged).
@@ -787,7 +787,7 @@ fn commit_levels(t: &At, texinfo: usize, entry: Entry) {
         } else if cur != 0 {
             memory
         } else {
-            // The first residency: the handle is the new texture's memory.
+            // the first residency: the handle is the new texture's memory.
             let handle = self::memory(memory);
             slot_takes(t, slot, memory);
             handle
@@ -812,7 +812,7 @@ fn commit_levels(t: &At, texinfo: usize, entry: Entry) {
         // 0x1443C48C1: whole -> in place, every level into the new handle.
         (entry.memory(), 0)
     };
-    // The layer may have the new level set on the card: then no read.
+    // the layer may have the new level set on the card: then no read.
     let wants = layer::wants_reads(handle);
     // 0x1443C4962
     let next = class.first(held + 1);
@@ -874,7 +874,7 @@ fn drop_levels(t: &At, texinfo: usize, entry: Entry, counter: &mut i32) {
     let class = t.class(texinfo);
     let n = class.n();
     let keep = if n >= cur {
-        // 0x1443C4F1E: a whole set dropped. The residency update calls the
+        // 0x1443C4F1E: a whole set dropped. the residency update calls the
         // drop only for w == 0 or n < w, so with n >= cur > w, w is 0.
         if w != 0 {
             unreached(0x1_443C_4F4E, "a whole set dropped to some levels");
@@ -925,7 +925,7 @@ fn free_texture_va(texture: u64) {
     }
 }
 
-/// In place of `tex_mip_release_levels_q(texinfo, entry)` 0x140121C70: a
+/// in place of `tex_mip_release_levels_q(texinfo, entry)` 0x140121C70: a
 /// job whose memory changed gives the old memory back (entry +8) after its
 /// swap-in; the slot's counters and view as the title's.
 extern "system" fn release_levels(texinfo: u64, entry: u64) -> u64 {
@@ -980,7 +980,7 @@ extern "system" fn release_levels(texinfo: u64, entry: u64) -> u64 {
     0
 }
 
-/// In place of `tex_mip_release_ready_q(class key, levels, old memory)`
+/// in place of `tex_mip_release_ready_q(class key, levels, old memory)`
 /// 0x144FD2620: whether the old memory of a releasing job has no read
 /// still to land (the title asked whether its pages were I/O-pinned).
 extern "system" fn release_ready(key: u64, levels: u64, old: u64) -> u64 {
@@ -1002,7 +1002,7 @@ extern "system" fn release_ready(key: u64, levels: u64, old: u64) -> u64 {
     u64::from(!layer::reads_pending(old))
 }
 
-/// In place of `tex_mip_drop_ready_q(texinfo, levels)` 0x144FD26E0:
+/// in place of `tex_mip_drop_ready_q(texinfo, levels)` 0x144FD26E0:
 /// whether the slot texture's handle has no read still to land (the title
 /// asked whether the dropped levels' pages were I/O-pinned).
 extern "system" fn drop_ready(texinfo: u64, levels: u64) -> u64 {
@@ -1031,11 +1031,11 @@ extern "system" fn drop_ready(texinfo: u64, levels: u64) -> u64 {
     u64::from(!layer::reads_pending(handle))
 }
 
-/// In place of `tex_mip_swap_in_levels(texinfo, entry)` 0x1443C4BF0: the
-/// slot texture takes the job's levels. A whole set or a switch to a whole
+/// in place of `tex_mip_swap_in_levels(texinfo, entry)` 0x1443C4BF0: the
+/// slot texture takes the job's levels. a whole set or a switch to a whole
 /// set: the texture's memory becomes the job's handle and the job keeps the
 /// old one for its release (the title rounded an old in-place address down
-/// to 64 KiB; a handle is kept as it is). The view as the title's.
+/// to 64 KiB; a handle is kept as it is). the view as the title's.
 extern "system" fn swap_in(texinfo: u64, entry: u64) -> u64 {
     let (texinfo, entry) = (texinfo as usize, Entry(entry as usize));
     #[cfg(feature = "diagnostics")]
@@ -1048,7 +1048,7 @@ extern "system" fn swap_in(texinfo: u64, entry: u64) -> u64 {
     0
 }
 
-/// The body of `tex_mip_swap_in_levels`.
+/// the body of `tex_mip_swap_in_levels`.
 fn swap_levels(t: &At, texinfo: usize, entry: Entry) {
     let slot = t.slot(texinfo);
     let texture = slot.texture();
@@ -1096,7 +1096,7 @@ fn swap_levels(t: &At, texinfo: usize, entry: Entry) {
     }
 }
 
-/// In place of `tex_mip_slot_free_memory_q(texinfo, &slot.texture) ->
+/// in place of `tex_mip_slot_free_memory_q(texinfo, &slot.texture) ->
 /// texture` 0x14516B5D0, with `tex_mip_free_fresh_range_q`: the slot
 /// texture's handle released and the count given back (a small range at
 /// its size), the slot returned to the free list.
@@ -1141,8 +1141,8 @@ extern "system" fn slot_free_memory(texinfo: u64, at_texture: u64) -> u64 {
     texture
 }
 
-/// A texture's address: its resource object's GPU address (vt+0x58), or
-/// its memory field; a handle as it is. The title converted an address in
+/// a texture's address: its resource object's GPU address (vt+0x58), or
+/// its memory field; a handle as it is. the title converted an address in
 /// its CPU window to the GPU window; the two are published at one base.
 fn texture_address(texture: usize) -> u64 {
     // SAFETY: the title's texture and, if it has one, its resource object.
@@ -1157,10 +1157,10 @@ fn texture_address(texture: usize) -> u64 {
     }
 }
 
-/// In place of `tex_get_gpu_address(texture) -> address` 0x144ECC8F0. Its
+/// in place of `tex_get_gpu_address(texture) -> address` 0x144ECC8F0. its
 /// callers left are not mip textures' (the copies, `tex_release`,
 /// `tex_take_storage_or_release_deferred_q` with a resource object, the
-/// aliased targets): a mip handle here is said. A loaded handle is asked
+/// aliased targets): a mip handle here is said. a loaded handle is asked
 /// for by the title's promotion of a dictionary texture
 /// (`tex_ensure_d3d_resource_at_address`, which makes a resource object at
 /// it) and is given as it is.
@@ -1174,11 +1174,11 @@ extern "system" fn gpu_address(texture: u64) -> u64 {
     address
 }
 
-/// The placed view of `texture` into `slot`: device method 0x230 through
+/// the placed view of `texture` into `slot`: device method 0x230 through
 /// `desc_create_placed_srv`, or, for a texture whose address
 /// ([`texture_address`]: its resource object's, else its memory field) is
 /// a handle, with a resource object or without one, the layer's view of
-/// the handle, then the title's publication of the slot's record. No view
+/// the handle, then the title's publication of the slot's record. no view
 /// call carries a handle to the device.
 fn placed_view(t: &At, texture: usize, resource: &Block<56>, view: &Block<64>, slot: u64) -> u64 {
     if layer::is_handle(texture_address(texture)) {
@@ -1194,7 +1194,7 @@ fn placed_view(t: &At, texture: usize, resource: &Block<56>, view: &Block<64>, s
     }
 }
 
-/// The view description's 16 dwords of device method 0x230 for `srv`, at
+/// the view description's 16 dwords of device method 0x230 for `srv`, at
 /// the texture's address: `sub_144ECC890`, then the address (dwords
 /// 10/11) and dword 15 (-4 for description flag 0x40 of byte +0x45, else 3).
 fn view_words(t: &At, texture: usize, srv: &Block<40>) -> Block<64> {
@@ -1208,7 +1208,7 @@ fn view_words(t: &At, texture: usize, srv: &Block<40>) -> Block<64> {
     view
 }
 
-/// In place of `desc_write_texture_srv(view, texture, params) -> bool`
+/// in place of `desc_write_texture_srv(view, texture, params) -> bool`
 /// 0x14501F530: the title's choice of view kind, format and range; the
 /// placed view at a handle is the layer's.
 extern "system" fn write_view(view: u64, texture: u64, params: u64) -> u64 {
@@ -1377,9 +1377,9 @@ extern "system" fn write_view(view: u64, texture: u64, params: u64) -> u64 {
     1
 }
 
-/// In place of `desc_rewrite_texture_srv_mip_range(view, first level,
+/// in place of `desc_rewrite_texture_srv_mip_range(view, first level,
 /// mode)` 0x144ECC510: the view of the texture's levels from `first` on
-/// (15: its coarsest only). For a texture whose memory is a handle the cube
+/// (15: its coarsest only). for a texture whose memory is a handle the cube
 /// view keeps the full description and names its first level, as every
 /// other kind, where the title shifted the description to start at the
 /// level (a range laid out coarsest first, cut at its address).
@@ -1460,10 +1460,10 @@ extern "system" fn rewrite_view(view: u64, first: u64, mode: u64) -> u64 {
     placed_view(t, tex, &resource, &words, slot)
 }
 
-/// Calls of the reader that found no plain image of its texture yet.
+/// calls of the reader that found no plain image of its texture yet.
 static NO_IMAGE: AtomicU64 = AtomicU64::new(0);
 
-/// The calling thread's static TLS block exists: as the title tests it
+/// the calling thread's static TLS block exists: as the title tests it
 /// (byte +8 of the block) before it uses a readback item, and makes it.
 fn tls_ready(t: &At) {
     let array: usize;
@@ -1479,14 +1479,14 @@ fn tls_ready(t: &At) {
     }
 }
 
-/// In place of `tex_hashed_texture_readback_once_q()` 0x140123730: the one
+/// in place of `tex_hashed_texture_readback_once_q()` 0x140123730: the one
 /// mip texture the title's CPU reads, read once into the title's table of
-/// 16-byte texels. The title copied the texture's memory to the readback
+/// 16-byte texels. the title copied the texture's memory to the readback
 /// item's buffer on the card and read it three frames later; the layer
 /// keeps a plain image of the texture's finest level when it detiles it,
 /// and the item is pointed at that image in its plain-image mode (+0x4A),
 /// which the title's own texel reader (`tex_readback_item_texel_address_q`)
-/// reads in rows. While the layer has no image the reader returns and the
+/// reads in rows. while the layer has no image the reader returns and the
 /// title calls it again (counted).
 extern "system" fn readback_once() -> u64 {
     let t = at();
@@ -1534,7 +1534,7 @@ extern "system" fn readback_once() -> u64 {
         let format = get::<u8>(item + 0xF);
         let blocks =
             format.wrapping_sub(70) < 15 || format.wrapping_sub(94) < 6 || format.wrapping_sub(121) < 4;
-        // The image as the item's plain-image mode reads it: rows (of 4x4
+        // the image as the item's plain-image mode reads it: rows (of 4x4
         // blocks for a block-compressed format) at a pitch, slices at a pitch.
         let layout: Option<(u32, u32, u64, u64)> = if blocks {
             let block = (2 * t.call1(t.m.calls.bits_per_element, u64::from(format)) as u32) & 0x1FFF_FFFE;
@@ -1612,7 +1612,7 @@ extern "system" fn readback_once() -> u64 {
     0
 }
 
-/// The reader's item freed (its copy destination +0x50, then the item) and
+/// the reader's item freed (its copy destination +0x50, then the item) and
 /// the done flag set: 0x140123876.
 fn finish_readback(t: &At, item: usize) {
     let g = &t.m.globals;
@@ -1626,12 +1626,12 @@ fn finish_readback(t: &At, item: usize) {
     }
 }
 
-/// In place of `tex_init_loaded_q(texture, &map) -> texture` 0x140325090: a
+/// in place of `tex_init_loaded_q(texture, &map) -> texture` 0x140325090: a
 /// loaded texture's place, the title's lines in the title's order; where
 /// the title passed the texture's memory to `tex_create_d3d_resource`, a
 /// loaded handle for the description as it then stands, with the bytes at
 /// that memory (whole there: a resource's chunks are read before its place).
-/// What `tex_create_d3d_resource` does with the handle is the title's own;
+/// what `tex_create_d3d_resource` does with the handle is the title's own;
 /// once it has returned the layer is told whether the memory field names
 /// the handle (a handle nothing names is released there by the layer).
 extern "system" fn init_loaded(texture: u64, map: u64) -> u64 {
@@ -1744,7 +1744,7 @@ extern "system" fn init_loaded(texture: u64, map: u64) -> u64 {
     texture
 }
 
-/// In place of `tex_release(texture)` 0x144FB0460, for every texture: its
+/// in place of `tex_release(texture)` 0x144FB0460, for every texture: its
 /// resource object and owned memory given up now, the title's lines; and
 /// the layer told that the memory field no longer names a loaded handle
 /// (+0x18 is left as the title leaves it).
@@ -1778,7 +1778,7 @@ extern "system" fn release(texture: u64) -> u64 {
         parts.0[0x14] = (flags & 3) as u8;
         parts.0[0x15] = ((flags >> 6) & 1) as u8;
         if get::<u8>(tex + 0xE) & 0x40 != 0 {
-            // 0x144FB04DD: a depth texture. Not owned: its attribute of kind
+            // 0x144FB04DD: a depth texture. not owned: its attribute of kind
             // 2 decides (0xFF at +0x11, or none: a private reservation).
             let private = flags & 4 != 0 || {
                 // 0x144FB050E
@@ -1816,7 +1816,7 @@ extern "system" fn release(texture: u64) -> u64 {
     0
 }
 
-/// The texture's loaded handle: its address ([`texture_address`]) when
+/// the texture's loaded handle: its address ([`texture_address`]) when
 /// that is one.
 fn loaded_handle(texture: usize) -> Option<u64> {
     if texture == 0 {
@@ -1826,13 +1826,13 @@ fn loaded_handle(texture: usize) -> Option<u64> {
     layer::is_loaded(address).then_some(address)
 }
 
-/// The block formats, as the title tests a format byte (70..84, 94..99,
+/// the block formats, as the title tests a format byte (70..84, 94..99,
 /// 121..124).
 fn block_format(format: u8) -> bool {
     format.wrapping_sub(70) < 15 || format.wrapping_sub(94) < 6 || format.wrapping_sub(121) < 4
 }
 
-/// The plain image of a texture's level, as the title lays one out
+/// the plain image of a texture's level, as the title lays one out
 /// (`tex_cpu_detile_copy_q`): rows of `row` bytes (of blocks for a block
 /// format) at a pitch of `row`, `rows` of them, `depth` slices at a pitch of
 /// `slice`.
@@ -1844,8 +1844,8 @@ struct Measures {
     depth: u32,
 }
 
-/// Copies `image` into `len` bytes at `to` laid out by `m`; `what` names the
-/// reader. Measures that differ from the image's are said; what lies in
+/// copies `image` into `len` bytes at `to` laid out by `m`; `what` names the
+/// reader. measures that differ from the image's are said; what lies in
 /// both is copied.
 ///
 /// # Safety
@@ -1877,14 +1877,14 @@ unsafe fn lay_out(image: &layer::CpuImage, m: Measures, to: *mut u8, len: usize,
     }
 }
 
-/// A layout object of this module's: 72 bytes in the shape of the title's
+/// a layout object of this module's: 72 bytes in the shape of the title's
 /// XG layout object (`tex_xg_layout_create_q`, `tex_xg_layout_init_q`;
 /// vtable `off_1461ECEF0`), its fields what the title's would hold for a
 /// plain image of the level, and a vtable whose eight entries answer for
-/// that plain image. No XG texture computer (+8 is 0): the title's readers
+/// that plain image. no XG texture computer (+8 is 0): the title's readers
 /// call the vtable's entries, or devirtualise the texel offset only when the
 /// slot is the title's own function, which this vtable's is not.
-// The fields the layer does not read are the title's to read.
+// the fields the layer does not read are the title's to read.
 #[allow(dead_code)]
 #[repr(C)]
 pub struct PlainLayout {
@@ -1911,7 +1911,7 @@ pub struct PlainLayout {
     /// image's.
     size: u64,
     slice_size: u64,
-    /// The layer's, past the title's 72 bytes: the bytes of an element, of
+    /// the layer's, past the title's 72 bytes: the bytes of an element, of
     /// a block for a block format (the readers of a block format pass block
     /// coordinates).
     element: u32,
@@ -1928,8 +1928,8 @@ impl PlainLayout {
     }
 }
 
-/// The title's eight layout entries, in its order.
-// Called by title code only.
+/// the title's eight layout entries, in its order.
+// called by title code only.
 #[allow(dead_code)]
 #[repr(C)]
 struct LayoutVtable {
@@ -1962,7 +1962,7 @@ static LAYOUT_VTABLE: LayoutVtable = LayoutVtable {
     plain_size: layout_plain_size,
 };
 
-/// The layer's layout objects live for the process: one asked to be
+/// the layer's layout objects live for the process: one asked to be
 /// destroyed is left as it is.
 extern "system" fn layout_destroy(layout: *mut PlainLayout, _delete: u32) -> *mut PlainLayout {
     layout
@@ -1973,7 +1973,7 @@ extern "system" fn layout_bytes_per_element(layout: *const PlainLayout) -> u32 {
     unsafe { (*layout).bytes_per_element }
 }
 
-/// The offset of element (x, y, z) in the plain image: blocks for a block
+/// the offset of element (x, y, z) in the plain image: blocks for a block
 /// format, as the views' readers pass them (`tex_cpu_view_bc1_fetch_vfn_q`,
 /// `tex_cpu_view_bc7_fetch_vfn_q`: x >> 2, y >> 2). z is +28 when that is
 /// set, as the title's `tex_xg_layout_texel_offset_vfn_q` takes it.
@@ -1990,7 +1990,7 @@ extern "system" fn layout_linear_offset(layout: *const PlainLayout, x: u32, y: u
     l.bytes_per_element.wrapping_mul(x).wrapping_add(l.row.wrapping_mul(y)).wrapping_add(l.slice.wrapping_mul(z))
 }
 
-/// Rows in or out: the image and the plain image are laid out alike.
+/// rows in or out: the image and the plain image are laid out alike.
 extern "system" fn layout_copy(layout: *const PlainLayout, to: *mut u8, from: *const u8) -> u8 {
     // SAFETY: as above; the title's caller passes images of the plain size.
     unsafe {
@@ -2012,15 +2012,15 @@ extern "system" fn layout_plain_size(layout: *const PlainLayout) -> u32 {
     unsafe { (*layout).slice.wrapping_mul((*layout).depth) }
 }
 
-/// A layout object of the layer's for a plain image, from a description
+/// a layout object of the layer's for a plain image, from a description
 /// block of the kind the title's `tex_xg_layout_create_q` takes: +0 the
 /// texture's `rage_tex_desc` (+0 width, +2 height, +4 depth or array, +6
 /// dimension, +7 format, +0xA levels), +16 the level, +20 the slice (+24 the
-/// bind and +28 the kind, which a plain image does not need). Its measures
+/// bind and +28 the kind, which a plain image does not need). its measures
 /// are the title's for the level's plain image (`tex_xg_layout_init_q`: the
 /// title's own row, slice, extent and depth functions), so an image laid
-/// out by them is what the title's detile would have written. The object
-/// lives for the process; its address is never 0. For a reader that, like
+/// out by them is what the title's detile would have written. the object
+/// lives for the process; its address is never 0. for a reader that, like
 /// `tex_colour_ramp_sample_cpu_q`, makes its own layout object and reads a
 /// plain image of a loaded texture's level (`level_image`) through it.
 ///
@@ -2063,15 +2063,15 @@ pub unsafe fn plain_layout(block: usize) -> usize {
     Box::leak(Box::new(layout)) as *mut PlainLayout as usize
 }
 
-/// The plain images given to the views, kept for the process's life (as
+/// the plain images given to the views, kept for the process's life (as
 /// the title keeps the address it put in a view; a fill after the title's
 /// teardown cleared a view adds one).
 static VIEW_IMAGES: Mutex<Vec<Box<[u8]>>> = Mutex::new(Vec::new());
 
-/// The fill of view `index` (`morfin_host_game::mips::Mips::fills`), the
+/// the fill of view `index` (`morfin_host_game::mips::Mips::fills`), the
 /// title's lines: once (the view's address 0 until then), the texture
 /// found as the fill finds it, then the layout (+24), the size (+16) and the
-/// texels' address (+8, last). A texture whose address is a loaded handle
+/// texels' address (+8, last). a texture whose address is a loaded handle
 /// gets a plain image of the level the title's layout names and a layout
 /// object of the layer's for it; another (the title's fallback textures)
 /// the title's layout and its memory's address.
@@ -2113,7 +2113,7 @@ fn fill(index: usize) {
                 (texture, texture)
             }
         };
-        // The layout's entry: 10 more for swizzle mode 9 (+0x40).
+        // the layout's entry: 10 more for swizzle mode 9 (+0x40).
         let swizzled = usize::from(get::<u8>(swizzle_of + 0x40) == 9);
         let (width, height) = (get::<u16>(texture + 0x38), get::<u16>(texture + 0x3A));
         let (entry, high) = match f.layout {
@@ -2134,13 +2134,13 @@ fn fill(index: usize) {
     }
 }
 
-/// A view's layout object and texels for a loaded texture: the level the
+/// a view's layout object and texels for a loaded texture: the level the
 /// title's layout names (+20; the title makes them all for level 0), the
 /// layer's layout of the texture's own description at that level, and the
 /// level's plain image laid out by it.
 ///
 /// # Safety
-/// The title's texture and its layout object (or 0).
+/// the title's texture and its layout object (or 0).
 unsafe fn loaded_view(texture: usize, handle: u64, title_layout: usize, function: u64) -> (usize, u64) {
     // SAFETY: by the caller.
     unsafe {
@@ -2150,7 +2150,7 @@ unsafe fn loaded_view(texture: usize, handle: u64, title_layout: usize, function
             warn(Warn::ViewLayout, || format!("the view filled at {function:#x} has no layout of the title's: level 0 is read"));
             0
         };
-        // The description block as `xmem_readback_item_alloc_dest_q` makes
+        // the description block as `xmem_readback_item_alloc_dest_q` makes
         // one: 14 bytes of the description, the CPU kind, level, slice 0,
         // the bind.
         let mut block = Block::<32>::new();
@@ -2182,20 +2182,20 @@ unsafe fn loaded_view(texture: usize, handle: u64, title_layout: usize, function
     }
 }
 
-/// The colour ramp's plain images, by handle, from the first sample of a
+/// the colour ramp's plain images, by handle, from the first sample of a
 /// texture to its release ([`release`]).
 static RAMP_IMAGES: LazyLock<std::sync::RwLock<HashMap<u64, Box<[u8]>>>> = LazyLock::new(Default::default);
 
-/// The format the colour ramp reads (it leaves any other alone,
+/// the format the colour ramp reads (it leaves any other alone,
 /// 0x14077A770): four bytes a texel.
 const RAMP_FORMAT: u64 = 0x1C;
 
-/// At the call of `tex_cpu_address_of_q(memory, resource)` in
+/// at the call of `tex_cpu_address_of_q(memory, resource)` in
 /// `tex_colour_ramp_sample_cpu_q` (0x14077A75D), every sample: the address
-/// the ramp adds its layout's offsets to. For a loaded handle, level 0's
+/// the ramp adds its layout's offsets to. for a loaded handle, level 0's
 /// plain image at the title's row pitch for the format the ramp reads, kept
 /// until the texture's release; 0 (the ramp skips the sample, 0x14077A76A)
-/// when the layer has none. The ramp's layout objects are all
+/// when the layer has none. the ramp's layout objects are all
 /// [`ramp_layout`]'s, kept by the texture's size, so a texture with no
 /// handle, read at its memory through one of them, is said.
 extern "system" fn ramp_address(memory: u64, resource: u64) -> u64 {
@@ -2233,7 +2233,7 @@ extern "system" fn ramp_address(memory: u64, resource: u64) -> u64 {
     images.entry(handle).or_insert(plain).as_ptr() as u64
 }
 
-/// At the call of `tex_xg_layout_create_q(description block)` in
+/// at the call of `tex_xg_layout_create_q(description block)` in
 /// `tex_colour_ramp_sample_cpu_q` (0x14077A876), once per texture size: a
 /// layout object for a plain image.
 extern "system" fn ramp_layout(block: u64) -> u64 {
@@ -2241,24 +2241,24 @@ extern "system" fn ramp_layout(block: u64) -> u64 {
     unsafe { plain_layout(block as usize) as u64 }
 }
 
-/// The value that ends a row before its length (0x14404D959).
+/// the value that ends a row before its length (0x14404D959).
 const ROW_END: u32 = 0xFFFF_BBFF;
 
-/// The number of rows and words per row encoded in the title's width.
+/// the number of rows and words per row encoded in the title's width.
 fn row_dimensions(width: u16) -> (u32, u32) {
     let shift = 8 - (width & 7);
     (u32::from(width) >> shift, 1 << shift)
 }
 
-/// In place of `tex_rows_u32_read_from_memory_q(object)` 0x14404D770: the
+/// in place of `tex_rows_u32_read_from_memory_q(object)` 0x14404D770: the
 /// rows of dwords an archetype extension object keeps ({+0x20 capacity,
 /// +0x24 count, +0x28 rows of {count, count, values}}), read once per
 /// object from the first texture of its archetype's drawable that has
-/// memory and a view of its own. The title reads them at the address in
+/// memory and a view of its own. the title reads them at the address in
 /// the texture's memory field (+0x18), linearly, with no layout object:
 /// `width >> (8 - (width & 7))` rows of `0x100 >> (width & 7)` dwords, each
-/// up to the first [`ROW_END`]. For a loaded handle, [`rows_memory`] supplies
-/// the saved bytes or rebuilds them. Other textures are read in place. A
+/// up to the first [`ROW_END`]. for a loaded handle, [`rows_memory`] supplies
+/// the saved bytes or rebuilds them. other textures are read in place. a
 /// tracked texture's field is 0 on the console too, and is passed over.
 extern "system" fn rows_from_memory(object: u64) {
     let t = at();
@@ -2311,7 +2311,7 @@ extern "system" fn rows_from_memory(object: u64) {
             }
         };
         // 0x14404D87B: fetch the bytes before allocating or publishing rows.
-        // If unavailable, keep the count cleared at 0x14404D7BD, just as
+        // if unavailable, keep the count cleared at 0x14404D7BD, just as
         // when no texture qualifies.
         let memory = get::<u64>(tex + 0x18);
         let placed = if layer::is_loaded(memory) {
@@ -2389,7 +2389,7 @@ extern "system" fn rows_from_memory(object: u64) {
     }
 }
 
-/// Warn once per handle until [`release`], but retry on each object.
+/// warn once per handle until [`release`], but retry on each object.
 static ROWS_MISSING: LazyLock<Mutex<HashSet<u64>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
 
 fn rows_memory(handle: u64, len: usize) -> Option<std::sync::Arc<[u8]>> {
@@ -2440,7 +2440,7 @@ extern "system" fn fill7() -> u64 {
     0
 }
 
-/// The fills in the table's order, and the title's names for them.
+/// the fills in the table's order, and the title's names for them.
 const FILLS: [(&str, extern "system" fn() -> u64); 8] = [
     ("tex_cpu_view_fill_rgba8_256x128_q", fill0),
     ("tex_cpu_view_fill_heightmap_bc7_q", fill1),
@@ -2459,7 +2459,7 @@ fn readback_item(t: &At, texture: u64, level: u32, copy_out: bool) -> usize {
     unsafe { t.call3(t.m.calls.readback_sync_level, texture, u64::from(level), u64::from(copy_out)) as usize }
 }
 
-/// What the title's copy out (`tex_readback_item_copy_out_q` 0x1456E1930,
+/// what the title's copy out (`tex_readback_item_copy_out_q` 0x1456E1930,
 /// `tex_readback_item_copy_to_q` 0x140979D80) leaves in `item`, with the
 /// layer's plain image of the item's level (+0x40) of loaded `handle` in
 /// place of the title's detile of the texture's memory: the image in the
@@ -2520,9 +2520,9 @@ unsafe fn give_image(t: &At, item: usize, handle: u64, site: u64) {
     }
 }
 
-/// In place of `tex_bc_readback_sync_level0_q(texture) -> cache`
+/// in place of `tex_bc_readback_sync_level0_q(texture) -> cache`
 /// 0x1456E1990: the wind's block cache over level 0 of a block-format
-/// texture. A loaded texture's item is made with no copy out and given the
+/// texture. a loaded texture's item is made with no copy out and given the
 /// layer's image of level 0 ([`give_image`]); another's as the title makes
 /// it, copied out.
 extern "system" fn bc_level0(texture: u64) -> u64 {
@@ -2552,9 +2552,9 @@ extern "system" fn bc_level0(texture: u64) -> u64 {
     }
 }
 
-/// In place of `tex_wind_entry_level_readbacks_create_q(entry)`
+/// in place of `tex_wind_entry_level_readbacks_create_q(entry)`
 /// 0x1409782F0: an entry's level caches (every level for entry +0xB9 == 1,
-/// else level 0), each with its readback item. A loaded texture's items are
+/// else level 0), each with its readback item. a loaded texture's items are
 /// made with no copy out and given the layer's image of their level
 /// ([`give_image`]), where the title's read the texture's memory in place;
 /// another's as the title makes them.
@@ -2621,12 +2621,12 @@ extern "system" fn wind_levels(entry: u64) -> u64 {
     }
 }
 
-/// Replaces streamed textures' functions that name memory (mip streaming's
-/// and loaded textures') in the image at `base` (`morfin_host_game::mips`). All
-/// or none: every entry is compared before the first is written. The layer
+/// replaces streamed textures' functions that name memory (mip streaming's
+/// and loaded textures') in the image at `base` (`morfin_host_game::mips`). all
+/// or none: every entry is compared before the first is written. the layer
 /// serves mip levels and loaded textures only under handles, so a build
 /// with no table, or an image whose entries are not the code the table
-/// names, is an error that stops the run. Call before the title runs, after
+/// names, is an error that stops the run. call before the title runs, after
 /// [`crate::hooks::stream_pager`].
 pub fn install(blake3_hex: &str, base: usize) -> Result<(), String> {
     let Some(m) = morfin_host_game::mips::mips(blake3_hex) else {
@@ -2693,7 +2693,7 @@ pub fn install(blake3_hex: &str, base: usize) -> Result<(), String> {
         // `base`, its entries compared above, and no title code runs yet.
         match unsafe { morfin_host_loader::replace(base + f.rva, f.entry, hook) } {
             Ok(()) => tracing::debug!("hook: {name} at title+{:#x} replaced (mips)", f.rva),
-            // With some replaced and not all, a handle would reach title
+            // with some replaced and not all, a handle would reach title
             // code that takes it for an address.
             Err(e) => panic!("{name} at title+{:#x} not replaced after its entry was compared: {e}; mip streaming \
                               would be half replaced", f.rva),
@@ -2707,7 +2707,7 @@ mod row_tests {
     use super::*;
 
     fn loaded(bytes: &[u8], row_prefix_len: usize) -> u64 {
-        // This synthetic description deliberately has no host layout.
+        // this synthetic description deliberately has no host layout.
         let handle = layer::hand_out_loaded(&layer::Loaded {
             texture: 0,
             desc: [0; 14],
@@ -2750,7 +2750,7 @@ mod row_tests {
     #[test]
     fn a_missing_readback_does_not_disable_later_row_reads() {
         let handle = loaded(&[1; 36], 32);
-        // More than the saved prefix needs a host image, which is missing.
+        // more than the saved prefix needs a host image, which is missing.
         assert!(rows_memory(handle, 36).is_none());
         assert_eq!(&*rows_memory(handle, 32).unwrap(), &[1; 32]);
         assert!(ROWS_MISSING.lock().unwrap().remove(&handle));

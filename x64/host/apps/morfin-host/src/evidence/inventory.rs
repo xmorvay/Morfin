@@ -1,5 +1,5 @@
-//! Only the closed package and reference schemas in proof.py are accepted.
-//! Parse records directly, without a general recursive JSON value parser.
+//! only the closed package and reference schemas in proof.py are accepted.
+//! parse records directly, without a general recursive JSON value parser.
 use super::windows::sha256;
 use anyhow::{Context, Result, bail, ensure};
 use std::{collections::BTreeSet, fs, os::windows::fs::MetadataExt, path::Path};
@@ -224,7 +224,7 @@ pub(super) fn verify(root: &Path, text: &str) -> Result<String> {
         );
     }
     ensure!(!sides.is_empty(), "no packaged replacements");
-    // Walk only the replacement subtree. Local logs, saves and caches are not package inputs.
+    // walk only the replacement subtree. local logs, saves and caches are not package inputs.
     for entry in walkdir::WalkDir::new(root.join("shader-replace")).follow_root_links(false) {
         let entry = entry?;
         let meta = plain(entry.path())?;

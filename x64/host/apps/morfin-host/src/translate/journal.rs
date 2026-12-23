@@ -1,7 +1,7 @@
-//! Interrupted pipeline work, scoped to one build, device and preparation mode.
-//! A recovery snapshot commits the next run nonce before any slot is reused.
-//! Old slots therefore cannot resurrect a consumed or uncorrelated deferral,
-//! even when the process exits in the middle of recovery. Flushes protect
+//! interrupted pipeline work, scoped to one build, device and preparation mode.
+//! a recovery snapshot commits the next run nonce before any slot is reused.
+//! old slots therefore cannot resurrect a consumed or uncorrelated deferral,
+//! even when the process exits in the middle of recovery. flushes protect
 //! against process exit, not loss of power.
 
 use std::collections::BTreeSet;
@@ -58,7 +58,7 @@ fn bytes<const N: usize>(data: &[u8], offset: usize) -> [u8; N] {
     data[offset..offset + N].try_into().unwrap()
 }
 
-// Explicit, versioned wire codes. Never persist a Rust enum discriminant.
+// explicit, versioned wire codes. never persist a Rust enum discriminant.
 const STAGES: [PsoStage; 9] = [
     PsoStage::Ls,
     PsoStage::Hs,
@@ -163,7 +163,7 @@ impl Work {
         data
     }
 
-    // Reconstruct and compare the canonical encoding, including the derived
+    // reconstruct and compare the canonical encoding, including the derived
     // ID, stage/kind relationship, zero padding and checksum.
     fn decode(data: &[u8; SLOT_SIZE], worker: u32, ns: Namespace) -> Option<PsoContext> {
         let seq = u64::from_le_bytes(bytes(data, 16));
@@ -196,7 +196,7 @@ fn checksum(data: &mut [u8]) {
     sum.copy_from_slice(blake3::hash(body).as_bytes());
 }
 
-// Follow configured directory junctions normally. Only the final file is
+// follow configured directory junctions normally. only the final file is
 // opened without following a reparse point, and checked through its handle.
 fn exclusive(path: &Path, create: bool) -> io::Result<File> {
     const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
@@ -440,7 +440,7 @@ impl Journal {
         Ok(())
     }
 
-    // Keep the original set immutable for duplicate suppression. Only
+    // keep the original set immutable for duplicate suppression. only
     // encountered work leaves the next launch's durable snapshot.
     pub(super) fn consume(&self, id: u128) {
         let mut recovery = lock(&self.recovery);
@@ -453,7 +453,7 @@ impl Journal {
         }
     }
 
-    // A failed flush may have written an entire, valid active record. If
+    // a failed flush may have written an entire, valid active record. if
     // truncation also fails, retire this run in the recovery snapshot so
     // that a returned call cannot become a suspect on the next launch.
     fn invalidate(&self, slot: &Slot) {
@@ -487,8 +487,8 @@ impl Journal {
         })
     }
 
-    // A normal rejection or a compiler fault caught by the guard has a
-    // result. Preserve it even if clearing the journal itself failed.
+    // a normal rejection or a compiler fault caught by the guard has a
+    // result. preserve it even if clearing the journal itself failed.
     fn attempt<T>(&self, work: Work, call: impl FnOnce() -> T) -> Option<T> {
         if lock(&self.failure).is_some() {
             return None;
@@ -608,7 +608,7 @@ pub(crate) fn activate_startup_journal(log: PathBuf) -> Result<()> {
 }
 
 fn drain_startup() {
-    // In-flight attempts keep an Arc until their slot has been cleared.
+    // in-flight attempts keep an Arc until their slot has been cleared.
     let journal = lock(&STARTUP).take();
     if let Some(journal) = journal {
         let remaining = lock(&journal.recovery).pending.len();
@@ -699,7 +699,7 @@ mod tests {
         Work::offline(&journal.scope, [n; 32], PsoStage::Ps, [2; 32])
     }
 
-    // Drop only the handle. A killed process never executes Active::drop.
+    // drop only the handle. a killed process never executes Active::drop.
     fn leave_active(mut active: Active<'_>) -> PsoContext {
         drop(active.slot.take());
         active.ctx
@@ -725,7 +725,7 @@ mod tests {
             .output()
             .unwrap();
         assert_eq!(result.status.code(), Some(37), "{result:?}");
-        // An intervening Balanced pass never encounters this Full-only shader.
+        // an intervening Balanced pass never encounters this Full-only shader.
         let balanced = dir.open();
         assert_eq!(balanced.suspects.len(), 1);
         drop(balanced);
@@ -971,7 +971,7 @@ mod tests {
         let mut active = journal.arm(work(&journal, 1)).unwrap();
         let Slot { worker, file } = active.slot.take().unwrap();
         drop(file);
-        // Preserve the complete active record but force write and truncate
+        // preserve the complete active record but force write and truncate
         // to fail, as if the volume stopped accepting writes on this handle.
         let file = File::open(journal.dir.join(format!("worker-{worker:03}"))).unwrap();
         active.slot = Some(Slot { worker, file });

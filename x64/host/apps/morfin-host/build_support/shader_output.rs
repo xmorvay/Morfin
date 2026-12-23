@@ -2,7 +2,7 @@ use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
-/// Only update a folder created by this build. The loader scans regular
+/// only update a folder created by this build. the loader scans regular
 /// files, so keep temporary files inside the marker directory.
 pub fn stage(dir: &Path, built: &[PathBuf]) -> io::Result<bool> {
     let marker = dir.join(".vodka-build");

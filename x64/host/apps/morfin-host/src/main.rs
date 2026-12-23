@@ -1,6 +1,6 @@
 //! `morfin`: the command-line front end.
 //!
-//! Every command reads the user's own files and writes only to stdout or to
+//! every command reads the user's own files and writes only to stdout or to
 //! the user's cache directory (outside the repository).
 
 mod agility;
@@ -34,9 +34,9 @@ use std::path::PathBuf;
 use anyhow::Result;
 use clap::{Parser, Subcommand, ValueEnum};
 
-/// The process's allocator: mimalloc v3 (3.3.2), whose per-thread heaps
+/// the process's allocator: mimalloc v3 (3.3.2), whose per-thread heaps
 /// keep the translation workers and the recording threads from queueing on
-/// the system heap's locks. Only Rust's global allocator goes through
+/// the system heap's locks. only Rust's global allocator goes through
 /// mimalloc; the title's CRT `malloc`, `XMemVirtualAlloc`, D3D12 and the
 /// driver keep the system's heaps and `VirtualAlloc`.
 #[cfg(not(feature = "diagnostics"))]
@@ -50,11 +50,11 @@ static HEAP: morfin_host_gpu::Counting<mimalloc::MiMalloc> = morfin_host_gpu::Co
 /// mimalloc commit tuning, from DarlingLucia `03ad2d8` (on the MiniXS
 /// v2.1 base): purge freed pages after 200 ms instead of v3's 1000 ms and
 /// commit page memory on demand, part of the lower commit charge of
-/// DarlingLucia's v2.1.1 low-spec preset. Enum ids of `mi_option_e` in the mimalloc v3 the
+/// DarlingLucia's v2.1.1 low-spec preset. enum ids of `mi_option_e` in the mimalloc v3 the
 /// `mimalloc` 0.1.52 / `libmimalloc-sys` 0.1.49 crates build (their default;
 /// no `v2` feature here), checked against `c_src/mimalloc/v3/include/mimalloc.h`:
 /// `mi_option_purge_delay` = 15, `mi_option_page_commit_on_demand` = 40.
-/// Recheck both when bumping `libmimalloc-sys` (v2 has no
+/// recheck both when bumping `libmimalloc-sys` (v2 has no
 /// `page_commit_on_demand`; its option list ends at 38).
 #[cfg(windows)]
 const MI_OPTION_PURGE_DELAY: i32 = 15;
@@ -63,12 +63,12 @@ const MI_OPTION_PAGE_COMMIT_ON_DEMAND: i32 = 40;
 
 #[cfg(windows)]
 unsafe extern "C" {
-    // Exported by the mimalloc library the `mimalloc` crate links (without
+    // exported by the mimalloc library the `mimalloc` crate links (without
     // its `extended` feature the binding is not re-exported).
     fn mi_option_set_default(option: i32, value: std::ffi::c_long);
 }
 
-/// Sets mimalloc's defaults (DarlingLucia / MiniXS tuning above). Defaults
+/// sets mimalloc's defaults (DarlingLucia / MiniXS tuning above). defaults
 /// only: a `MIMALLOC_PURGE_DELAY` / `MIMALLOC_PAGE_COMMIT_ON_DEMAND`
 /// environment variable marks its option initialised and still wins.
 #[cfg(windows)]
@@ -80,7 +80,7 @@ fn tune_allocator() {
     }
 }
 
-/// The build's identity (`build.rs` `build_id`), kept in the executable as
+/// the build's identity (`build.rs` `build_id`), kept in the executable as
 /// `VODKA-BUILD-ID:<id>;` for the release script to check and logged at start.
 #[used]
 static BUILD_ID: &str = concat!("VODKA-BUILD-ID:", env!("VODKA_BUILD_ID"), ";");
@@ -98,81 +98,81 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Replay a private descriptor table trace on the CPU with the title closed.
+    /// replay a private descriptor table trace on the CPU with the title closed.
     #[cfg(feature = "replay")]
     ReplayTables {
-        /// Complete .vkt captured with MORFIN_TABLE_REPLAY_CAPTURE.
+        /// complete .vkt captured with MORFIN_TABLE_REPLAY_CAPTURE.
         capture: PathBuf,
-        /// New directory for the verification report and timing samples.
+        /// new directory for the verification report and timing samples.
         #[arg(long)]
         out: PathBuf,
-        /// Even number of four-slot control blocks, from 2 through 64.
+        /// even number of four-slot control blocks, from 2 through 64.
         #[arg(long, default_value_t = 12)]
         iterations: u32,
-        /// Number of worker threads across independent recorded lanes.
+        /// number of worker threads across independent recorded lanes.
         #[arg(long, default_value_t = 1)]
         workers: usize,
     },
-    /// Replay one private HDR sharpening capture without starting the title.
+    /// replay one private HDR sharpening capture without starting the title.
     #[cfg(feature = "replay")]
     Replay {
-        /// A complete .vkr captured with MORFIN_REPLAY_CAPTURE.
+        /// a complete .vkr captured with MORFIN_REPLAY_CAPTURE.
         capture: PathBuf,
-        /// New directory for raw samples, metadata and HLSL.
+        /// new directory for raw samples, metadata and HLSL.
         #[arg(long)]
         out: PathBuf,
-        /// Trusted local compute DXIL. Defaults to the tiled version of the same shader.
+        /// trusted local compute DXIL. defaults to the tiled version of the same shader.
         #[arg(long)]
         candidate: Option<PathBuf>,
-        /// Even number of ABBA/BAAB blocks in each of A/A and A/B.
+        /// even number of ABBA/BAAB blocks in each of A/A and A/B.
         #[arg(long, default_value_t = 24)]
         blocks: u32,
     },
-    /// Summarise one PE image: headers, sections, imports, TLS, build id.
+    /// summarise one PE image: headers, sections, imports, TLS, build id.
     Inspect {
         file: PathBuf,
-        /// List every imported function.
+        /// list every imported function.
         #[arg(long)]
         imports: bool,
-        /// List every exported function.
+        /// list every exported function.
         #[arg(long)]
         exports: bool,
     },
-    /// Aggregate the imports of every PE image under the given paths and
-    /// show which ones our runtime covers. Defaults to the game directory
+    /// aggregate the imports of every PE image under the given paths and
+    /// show which ones our runtime covers. defaults to the game directory
     /// (`MORFIN_GAME_DIR`).
     Census {
         paths: Vec<PathBuf>,
-        /// Do not count host pass-through as covered.
+        /// do not count host pass-through as covered.
         #[arg(long)]
         strict: bool,
-        /// List every missing `dll!function`, most used first.
+        /// list every missing `dll!function`, most used first.
         #[arg(long)]
         missing: bool,
     },
-    /// List the `dll!export` pairs an import library describes.
+    /// list the `dll!export` pairs an import library describes.
     LibExports {
         lib: PathBuf,
-        /// List every export, not just per-DLL counts.
+        /// list every export, not just per-DLL counts.
         #[arg(long)]
         list: bool,
     },
-    /// Find shader containers in files or directories (also inside engine
+    /// find shader containers in files or directories (also inside engine
     /// archives, if uncompressed) and report their layout.
     ShaderInfo {
         paths: Vec<PathBuf>,
-        /// Print one line per container found.
+        /// print one line per container found.
         #[arg(long)]
         verbose: bool,
-        /// Also list the decoded native instructions (implies --verbose).
+        /// also list the decoded native instructions (implies --verbose).
         #[arg(long)]
         disasm: bool,
     },
-    /// Run every shader found (containers, SGD5 files) through the
+    /// run every shader found (containers, SGD5 files) through the
     /// translator and report what it cannot handle yet.
     Translate {
         paths: Vec<PathBuf>,
-        /// Measure original translations without loading replacements or a device.
+        /// measure original translations without loading replacements or a device.
         #[arg(long, requires = "profile", conflicts_with_all = ["pipelines", "list"])]
         digests: Option<PathBuf>,
         #[arg(long, requires = "digests", conflicts_with_all = ["pipelines", "list"])]
@@ -181,22 +181,22 @@ enum Command {
         promoted_only: bool,
         #[arg(long, hide = true, requires = "digests")]
         reverse: bool,
-        /// Check emitted DXIL with dxil.dll's validator (`MORFIN_DXIL`,
+        /// check emitted DXIL with dxil.dll's validator (`MORFIN_DXIL`,
         /// else the newest Windows SDK's).
         #[arg(long)]
         validate: bool,
-        /// Also create a host D3D12 pipeline for each emitted shader.
+        /// also create a host D3D12 pipeline for each emitted shader.
         #[arg(long)]
         pipelines: bool,
-        /// Print one line per program and outcome.
+        /// print one line per program and outcome.
         #[arg(long)]
         list: bool,
-        /// Worker threads (default: every logical core; with --pipelines
+        /// worker threads (default: every logical core; with --pipelines
         /// 3/4 of them, 2 to 24, fewer on low commit headroom).
         #[arg(long)]
         jobs: Option<usize>,
     },
-    /// Generate and check all release translation profiles in isolated workers.
+    /// generate and check all release translation profiles in isolated workers.
     ShaderManifest {
         paths: Vec<PathBuf>,
         #[arg(long)]
@@ -205,7 +205,7 @@ enum Command {
         check: bool,
         #[arg(long)]
         jobs: Option<usize>,
-        /// Reuse successful DXIL checks across runs in a trusted local file
+        /// reuse successful DXIL checks across runs in a trusted local file
         /// (defaults to MORFIN_DXIL_VALIDATE_CACHE, otherwise this run only).
         #[arg(long, value_name = "PATH", conflicts_with = "worker")]
         validation_cache: Option<PathBuf>,
@@ -214,67 +214,67 @@ enum Command {
         #[arg(long, hide = true, requires = "worker")]
         validated_cache: Option<PathBuf>,
     },
-    /// Verify the embedded translation manifest and optionally compare a prior set.
+    /// verify the embedded translation manifest and optionally compare a prior set.
     ShaderKey {
         #[arg(long)]
         diff: Option<PathBuf>,
         #[arg(long, requires = "diff")]
         require_equal: bool,
     },
-    /// Pre-warm the gameplay disk shader cache (`MORFIN_CACHE_DIR/shaders`)
+    /// pre-warm the gameplay disk shader cache (`MORFIN_CACHE_DIR/shaders`)
     /// using the exact same host device limits and cache key as `vodka run`.
     PrepareShaders {
         paths: Vec<PathBuf>,
-        /// Match the console selected for gameplay.
+        /// match the console selected for gameplay.
         #[arg(long, value_enum, default_value_t = Console::SeriesX)]
         console: Console,
-        /// Also warm host D3D12 pipelines for each translated shader (alias for full).
+        /// also warm host D3D12 pipelines for each translated shader (alias for full).
         #[arg(long, conflicts_with = "prepare_mode")]
         pipelines: bool,
-        /// Choose offline preparation. Without either flag, only translate shaders.
+        /// choose offline preparation. without either flag, only translate shaders.
         #[arg(long, value_enum)]
         prepare_mode: Option<translate::PrepareMode>,
-        /// Worker threads. Pipeline checks default to 3/4 of logical CPUs,
-        /// capped at 24 (8 on AMD). Low memory can reduce concurrency.
+        /// worker threads. pipeline checks default to 3/4 of logical CPUs,
+        /// capped at 24 (8 on AMD). low memory can reduce concurrency.
         #[arg(long)]
         jobs: Option<usize>,
     },
-    /// Prepare, map and bind a title executable; with --execute, run it.
+    /// prepare, map and bind a title executable; with --execute, run it.
     Run {
         exe: PathBuf,
-        /// What unimplemented imports do when called.
+        /// what unimplemented imports do when called.
         #[arg(long, value_enum, default_value_t = Unimplemented::Trap)]
         unimplemented: Unimplemented,
-        /// Disable host pass-through (everything must be implemented by us).
+        /// disable host pass-through (everything must be implemented by us).
         #[arg(long)]
         strict: bool,
-        /// Actually start the title. Without it, stop after binding.
+        /// actually start the title. without it, stop after binding.
         #[arg(long)]
         execute: bool,
-        /// The console model the title sees (device type, memory).
+        /// the console model the title sees (device type, memory).
         #[arg(long, value_enum, default_value_t = Console::SeriesX)]
         console: Console,
-        /// Target in MB for lowering texture and geometry category budgets,
-        /// relative to the console's streaming pool. The native total pool
-        /// stays available for required loads. The title drops levels to fit
+        /// target in MB for lowering texture and geometry category budgets,
+        /// relative to the console's streaming pool. the native total pool
+        /// stays available for required loads. the title drops levels to fit
         /// the category targets.
         #[arg(long, value_name = "MB")]
         stream_budget: Option<u64>,
-        /// The budget of the card's memory the layer goes by, in MB, in
+        /// the budget of the card's memory the layer goes by, in MB, in
         /// place of the system's where it is lower: for a card other
         /// programs share, or to run as a smaller card.
         #[arg(long, value_name = "MB")]
         card_budget: Option<u64>,
-        /// Arguments for the title, after `--` (it reads the whole command
+        /// arguments for the title, after `--` (it reads the whole command
         /// line; a title that relaunches itself passes some).
         #[arg(last = true)]
         title_args: Vec<String>,
     },
-    /// Show the paths the environment gives (`MORFIN_GAME_DIR`,
+    /// show the paths the environment gives (`MORFIN_GAME_DIR`,
     /// `MORFIN_CACHE_DIR`, `MORFIN_DATA_DIR`) and check them.
     Config,
-    /// Configure the NVIDIA shader heap for Morfin
-    /// Returns 0 on success, 1 on failure, 2 if administrator rights are
+    /// configure the NVIDIA shader heap for Morfin
+    /// returns 0 on success, 1 on failure, 2 if administrator rights are
     /// required, or 3 if no NVIDIA driver settings are available.
     // VILauncher reports the hyphenated spelling (#668).
     #[command(visible_alias = "nv-profile")]
@@ -293,8 +293,8 @@ enum Console {
     SeriesS,
 }
 
-// Preserve the public launcher commands when opening Morfin.exe directly.
-// Internal subcommands such as run and --check-world must stay in this process.
+// preserve the public launcher commands when opening Morfin.exe directly.
+// internal subcommands such as run and --check-world must stay in this process.
 fn launcher_request(first: Option<&std::ffi::OsStr>) -> bool {
     let Some(arg) = first else { return true };
     let name = arg.to_string_lossy();
@@ -333,8 +333,8 @@ fn main() -> Result<()> {
         }
     }
     let _log_flush = LogFlushGuard;
-    // The baseline launcher inspects this marker before starting a v3 binary
-    // on older CPUs. Leave custom builds targeting a lower baseline alone.
+    // the baseline launcher inspects this marker before starting a v3 binary
+    // on older CPUs. leave custom builds targeting a lower baseline alone.
     #[cfg(all(
         target_arch = "x86_64",
         target_feature = "avx2",
@@ -349,7 +349,7 @@ fn main() -> Result<()> {
         target_feature = "cmpxchg16b",
     ))]
     std::hint::black_box("VODKA-CPU:x86-64-v3;");
-    // Logs the whole marker so link-time optimisation cannot drop its text.
+    // logs the whole marker so link-time optimisation cannot drop its text.
     tracing::info!(
         version = env!("CARGO_PKG_VERSION"),
         build = std::hint::black_box(BUILD_ID),
@@ -449,7 +449,7 @@ fn main() -> Result<()> {
             jobs,
         } => {
             use translate::PrepareMode;
-            // Include the faulting module in the launcher's current-run diagnostics.
+            // include the faulting module in the launcher's current-run diagnostics.
             morfin_host_loader::report_unhandled_crashes();
             let mode = prepare_mode.unwrap_or(if pipelines { PrepareMode::Full } else { PrepareMode::Fast });
             if matches!(console, Console::SeriesS) {
@@ -467,7 +467,7 @@ fn main() -> Result<()> {
             card_budget,
             title_args,
         } => {
-            // Mods load before the title is mapped and started, as LarpCity's do.
+            // mods load before the title is mapped and started, as LarpCity's do.
             if execute {
                 mods::start_ultrawide(exe.parent());
                 mods::load_mods();
@@ -501,7 +501,7 @@ fn show_config() -> Result<()> {
     Ok(())
 }
 
-/// Paths given on the command line, or the game directory (`MORFIN_GAME_DIR`).
+/// paths given on the command line, or the game directory (`MORFIN_GAME_DIR`).
 pub(crate) fn default_paths(paths: Vec<PathBuf>) -> Result<Vec<PathBuf>> {
     if !paths.is_empty() {
         return Ok(paths);

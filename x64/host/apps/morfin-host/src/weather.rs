@@ -1,17 +1,17 @@
-//! Dynamic weather progression and seasonal schedule fixes, installed before
+//! dynamic weather progression and seasonal schedule fixes, installed before
 //! the title runs (`morfin_host_game::hooks::Weather`).
 //!
-//! Ported from the community fix by sov87
+//! ported from the community fix by sov87
 //! (<https://github.com/sov87/larp-weather-fix>, commit 4a675df,
 //! GPL-3.0-or-later), whose own patch targets `larp-dilih` `rel/1.2.2`; the
 //! hooks here are rebased onto this tree's build table.
 //!
-//! All seasonal weather equivalences and cycle/subseason hashes are discovered
+//! all seasonal weather equivalences and cycle/subseason hashes are discovered
 //! at runtime from the title's own loaded in-memory `SetEntry` / `CycleEntry` /
 //! `DayPattern` tables — no title data tables or asset strings are embedded.
 //!
-//! Opt-in: the fixes are installed only when `MORFIN_WEATHER_FIX=1` and this
-//! build has a weather hook table (`morfin_host_game::hooks::Hooks::weather`). They
+//! opt-in: the fixes are installed only when `MORFIN_WEATHER_FIX=1` and this
+//! build has a weather hook table (`morfin_host_game::hooks::Hooks::weather`). they
 //! are not installed, and no state of theirs is armed, otherwise.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
@@ -44,7 +44,7 @@ fn at() -> &'static At {
     AT.get().expect("weather hooks installed before title runs")
 }
 
-// Original trampolines populated by `morfin_host_loader::detour`.
+// original trampolines populated by `morfin_host_loader::detour`.
 static ORIG_CLEAR_WEATHER_PERSIST: AtomicUsize = AtomicUsize::new(0);
 static ORIG_RESET_WEATHER_OVERRIDES: AtomicUsize = AtomicUsize::new(0);
 static ORIG_FIND_WEATHER_IN_SEASON: AtomicUsize = AtomicUsize::new(0);
@@ -56,20 +56,20 @@ static ORIG_UPDATE_OVERTIME: AtomicUsize = AtomicUsize::new(0);
 static ORIG_WEATHER_CLOCK_SAVE: AtomicUsize = AtomicUsize::new(0);
 static ORIG_WEATHER_CLOCK_LOAD: AtomicUsize = AtomicUsize::new(0);
 
-// Runtime equivalence map built once from the title's loaded `DayPattern` tables.
+// runtime equivalence map built once from the title's loaded `DayPattern` tables.
 struct RuntimeSeasonMap {
-    /// Generic (`arr_a`) index for a given seasonal (`arr_b`) index, or `-1`.
+    /// generic (`arr_a`) index for a given seasonal (`arr_b`) index, or `-1`.
     b_to_a: [i16; MAX_WEATHER_TYPES],
-    /// Seasonal (`arr_b`) index for `(generic_idx, subseason_rank)`, or `-1`.
+    /// seasonal (`arr_b`) index for `(generic_idx, subseason_rank)`, or `-1`.
     a_to_b: [[i16; MAX_SUBSEASONS]; MAX_WEATHER_TYPES],
 }
 
 static SEASON_MAP: OnceLock<RuntimeSeasonMap> = OnceLock::new();
 
-// Diagnostic counters (logged at powers of two / milestones).
+// diagnostic counters (logged at powers of two / milestones).
 static DAY0_WRAPS_FIXED: AtomicU32 = AtomicU32::new(0);
 
-// Game-thread state.
+// game-thread state.
 static PENDING_SEASON_SYNC: AtomicBool = AtomicBool::new(true);
 
 struct WatchdogState {
@@ -111,7 +111,7 @@ fn watchdog() -> &'static Mutex<WatchdogState> {
 }
 
 // ---------------------------------------------------------------------------
-// Title binary layouts (verified against build b99f876b)
+// title binary layouts (verified against build b99f876b)
 // ---------------------------------------------------------------------------
 
 #[repr(C)]
@@ -190,7 +190,7 @@ const _: () = assert!(std::mem::size_of::<SetEntry>() == 24);
 const _: () = assert!(std::mem::size_of::<DayPattern>() == 80);
 
 // ---------------------------------------------------------------------------
-// Memory & title call helpers
+// memory & title call helpers
 // ---------------------------------------------------------------------------
 
 /// # Safety
@@ -361,7 +361,7 @@ unsafe fn get_active_preset_count(t: &At) -> u32 {
     unsafe { get::<u32>(mgr + 4) }
 }
 
-/// Builds the generic <-> seasonal weather equivalence map once from the
+/// builds the generic <-> seasonal weather equivalence map once from the
 /// title's loaded in-memory `DayPattern` `arr_a` / `arr_b` pairs.
 unsafe fn ensure_season_map(t: &At) -> &'static RuntimeSeasonMap {
     SEASON_MAP.get_or_init(|| {
@@ -421,7 +421,7 @@ unsafe fn ensure_season_map(t: &At) -> &'static RuntimeSeasonMap {
     })
 }
 
-/// Scans the active subseason's generic `arr_a` slots directly for `type_idx`.
+/// scans the active subseason's generic `arr_a` slots directly for `type_idx`.
 unsafe fn find_in_season_array_a(t: &At, type_idx: i32, out_day_off: *mut i32, out_time_off: *mut f32) -> bool {
     if type_idx < 0 || out_day_off.is_null() || out_time_off.is_null() || !unsafe { weather_tables_ready(t) } {
         return false;
@@ -501,10 +501,10 @@ unsafe fn query_story_min_rank(t: &At) -> i32 {
 }
 
 // ---------------------------------------------------------------------------
-// Detour implementations
+// detour implementations
 // ---------------------------------------------------------------------------
 
-/// Fix 2a: Season-suffix / runtime `DayPattern` lookup + non-negative `day_offset`.
+/// fix 2a: Season-suffix / runtime `DayPattern` lookup + non-negative `day_offset`.
 extern "system" fn hook_find_weather_in_season(type_idx: i32, out_day_off: *mut i32, out_time_off: *mut f32) -> u8 {
     let t = at();
     let orig: extern "system" fn(i32, *mut i32, *mut f32) -> u8 =
@@ -524,7 +524,7 @@ extern "system" fn hook_find_weather_in_season(type_idx: i32, out_day_off: *mut 
                 tracing::debug!("weather: matched type #{type_idx} via active subseason arr_a (cycle={ci}, sub={si})");
             }
 
-            // 2. Runtime equivalence graph across loaded `DayPattern` tables.
+            // 2. runtime equivalence graph across loaded `DayPattern` tables.
             if ok == 0 && type_idx >= 0 && (type_idx as usize) < MAX_WEATHER_TYPES && rank < MAX_SUBSEASONS {
                 let map = ensure_season_map(t);
                 let mut candidate = i32::from(map.a_to_b[type_idx as usize][rank]);
@@ -551,7 +551,7 @@ extern "system" fn hook_find_weather_in_season(type_idx: i32, out_day_off: *mut 
             }
         }
 
-        // Keep `*out_day_off >= 0` so negative offsets never push 1970-01-XX
+        // keep `*out_day_off >= 0` so negative offsets never push 1970-01-XX
         // into 1969 inside `days_since_year(..., 1970)`.
         if ok != 0 && !out_day_off.is_null() && !out_time_off.is_null() && weather_tables_ready(t) {
             let g = &t.w.globals;
@@ -576,7 +576,7 @@ extern "system" fn hook_find_weather_in_season(type_idx: i32, out_day_off: *mut 
     ok
 }
 
-/// Fix 2b: Never leave `force_type_idx` stuck when `allow_fallback == 0` fails lookup.
+/// fix 2b: Never leave `force_type_idx` stuck when `allow_fallback == 0` fails lookup.
 extern "system" fn hook_handoff_to_dynamic(type_idx: i32, allow_fallback: u8) {
     let t = at();
     let orig: extern "system" fn(i32, u8) =
@@ -597,7 +597,7 @@ extern "system" fn hook_handoff_to_dynamic(type_idx: i32, allow_fallback: u8) {
     }
 }
 
-/// Fix 2c: Also clear `persist_after_over` when `CLEAR_WEATHER_TYPE_PERSIST`
+/// fix 2c: Also clear `persist_after_over` when `CLEAR_WEATHER_TYPE_PERSIST`
 /// runs mid-overtime transition.
 extern "system" fn hook_clear_weather_persist() {
     let t = at();
@@ -616,7 +616,7 @@ extern "system" fn hook_clear_weather_persist() {
     orig();
 }
 
-/// Fix 5: Implement `_RESET_WEATHER_OVERRIDES` (empty lock/unlock stub in this build).
+/// fix 5: Implement `_RESET_WEATHER_OVERRIDES` (empty lock/unlock stub in this build).
 extern "system" fn hook_reset_weather_overrides(ctx: usize) -> i64 {
     let t = at();
     let orig: extern "system" fn(usize) -> i64 =
@@ -627,7 +627,7 @@ extern "system" fn hook_reset_weather_overrides(ctx: usize) -> i64 {
     }
 
     unsafe {
-        // Negative arg count at ctx+16 is a native-ID discovery query, not a script call.
+        // negative arg count at ctx+16 is a native-ID discovery query, not a script call.
         let arg_count = get::<i32>(ctx + 16);
         if arg_count < 0 {
             return ret;
@@ -654,7 +654,7 @@ extern "system" fn hook_reset_weather_overrides(ctx: usize) -> i64 {
     ret
 }
 
-/// Fix 4: Fix unsigned `(day_idx - 1) % num_days` wraparound on day 0.
+/// fix 4: Fix unsigned `(day_idx - 1) % num_days` wraparound on day 0.
 extern "system" fn hook_get_prev_day_pattern(state: *const SeasonDayState) -> usize {
     let t = at();
     let orig: extern "system" fn(*const SeasonDayState) -> usize =
@@ -698,7 +698,7 @@ extern "system" fn hook_get_prev_day_pattern(state: *const SeasonDayState) -> us
     }
 }
 
-/// Fix 3c: Align forecast/check queries with `time_offset`.
+/// fix 3c: Align forecast/check queries with `time_offset`.
 extern "system" fn hook_eval_offset_hours(hours_ahead: f32, out: *mut WeatherEvalOut) {
     let t = at();
     let time_off_hours = unsafe { get::<f32>(t.g(t.w.globals.time_offset)) } * 24.0;
@@ -707,7 +707,7 @@ extern "system" fn hook_eval_offset_hours(hours_ahead: f32, out: *mut WeatherEva
     orig(hours_ahead + time_off_hours, out);
 }
 
-/// Fix 3a: Align Stage-2 overtime release probe and `hold_until_epoch_sec` to
+/// fix 3a: Align Stage-2 overtime release probe and `hold_until_epoch_sec` to
 /// the shifted `(clock + day_offset + time_offset)` domain.
 extern "system" fn hook_update_overtime(allow_complete: u8) -> u8 {
     let t = at();
@@ -721,7 +721,7 @@ extern "system" fn hook_update_overtime(allow_complete: u8) -> u8 {
             return 0;
         }
 
-        // Guard against 0/0 NaN if duration <= 0 or NaN.
+        // guard against 0/0 NaN if duration <= 0 or NaN.
         let mut dur_ms = get::<f32>(t.g(g.over_dur_ms));
         if !(dur_ms > 0.0) {
             dur_ms = 1.0;
@@ -734,7 +734,7 @@ extern "system" fn hook_update_overtime(allow_complete: u8) -> u8 {
 
         if allow_complete == 0 || rel_pending_before != 1 {
             let done = orig(allow_complete);
-            // Fix 2b (overtime completion path): if Stage 1 finished with
+            // fix 2b (overtime completion path): if Stage 1 finished with
             // persist_after_over == 0 and HandoffToDynamic(over_before, 0)
             // left force_type_idx set, release smoothly now that over_type_idx is -1.
             if done != 0
@@ -757,12 +757,12 @@ extern "system" fn hook_update_overtime(allow_complete: u8) -> u8 {
 
         let dt = get::<f32>(t.g(g.frame_dt));
         let next_rem = get::<f32>(t.g(g.over_rem_ms)) - 1000.0 * dt;
-        // Match the title's exact completion threshold (`1.0 - min(1.0, next_rem / dur_ms) >= 1.0`).
+        // match the title's exact completion threshold (`1.0 - min(1.0, next_rem / dur_ms) >= 1.0`).
         if (1.0f32 - (next_rem / dur_ms).min(1.0f32)) < 1.0f32 {
             return orig(allow_complete);
         }
 
-        // Let the title finish Stage 1 cleanly without running its mismatched Stage-2 block.
+        // let the title finish Stage 1 cleanly without running its mismatched Stage-2 block.
         let rel_dur = get::<f32>(t.g(g.release_dur));
         put::<u8>(t.g(g.release_pending), 0);
         let done = orig(allow_complete);
@@ -798,7 +798,7 @@ extern "system" fn hook_update_overtime(allow_complete: u8) -> u8 {
             t.add_seconds(&mut probe, (future_scale * base_game_sec) as i32);
         }
 
-        // Include `time_offset` before probing dynamic weather.
+        // include `time_offset` before probing dynamic weather.
         t.add_seconds(&mut probe, time_off_sec);
         let mut probe_copy = probe;
         let mut sd_state = SeasonDayState::default();
@@ -819,7 +819,7 @@ extern "system" fn hook_update_overtime(allow_complete: u8) -> u8 {
             let (mut h, mut m, mut s) = (0u32, 0u32, 0u32);
             t.frac_day_to_hms(hold_frac, &mut h, &mut m, &mut s);
 
-            // Compute `hold_until` in the same shifted clock domain as expiry checks.
+            // compute `hold_until` in the same shifted clock domain as expiry checks.
             let mut shifted_now = cur_clock;
             t.add_days(&mut shifted_now, day_off);
             t.add_seconds(&mut shifted_now, time_off_sec);
@@ -922,12 +922,12 @@ unsafe fn sync_season_on_game_thread(t: &At, target_rank: i32) {
     }
 }
 
-/// Fix 3b (stale hold timer), Fix 6 (monotonic season sync), and Fix 7
+/// fix 3b (stale hold timer), Fix 6 (monotonic season sync), and Fix 7
 /// (free-roam orphaned-lock watchdog).
 extern "system" fn hook_update_dynamic() {
     let t = at();
 
-    // Fix 3b: Clear expired or mismatched hold timer before dynamic evaluation.
+    // fix 3b: Clear expired or mismatched hold timer before dynamic evaluation.
     unsafe {
         let g = &t.w.globals;
         let hold = get::<i32>(t.g(g.hold_until_epoch_sec));
@@ -965,7 +965,7 @@ extern "system" fn hook_update_dynamic() {
             return;
         }
 
-        // Prime the runtime `DayPattern` map once tables are populated.
+        // prime the runtime `DayPattern` map once tables are populated.
         let _ = ensure_season_map(t);
 
         let now = Instant::now();
@@ -1023,7 +1023,7 @@ extern "system" fn hook_update_dynamic() {
                 wd.last_story_rank = story_min_rank;
             }
 
-            // Fix 6: Monotonic season reconciliation (never demotes subseasons).
+            // fix 6: Monotonic season reconciliation (never demotes subseasons).
             if PENDING_SEASON_SYNC.load(Ordering::Acquire) {
                 if story_min_rank <= cur_rank {
                     PENDING_SEASON_SYNC.store(false, Ordering::Release);
@@ -1039,7 +1039,7 @@ extern "system" fn hook_update_dynamic() {
                 }
             }
 
-            // Fix 7: Free-roam orphaned-lock / freeze watchdog.
+            // fix 7: Free-roam orphaned-lock / freeze watchdog.
             let has_lock = force_type >= 0 || frozen != 0;
             let in_freeroam =
                 on_mission == 0 && active_presets == 0 && !release_in_flight && !script_trans_active;
@@ -1089,12 +1089,12 @@ extern "system" fn hook_update_dynamic() {
 }
 
 // ---------------------------------------------------------------------------
-// Installation
+// installation
 // ---------------------------------------------------------------------------
 
-/// Whether `MORFIN_WEATHER_FIX` asks for the fixes: opt-in, only when it is `1`.
+/// whether `MORFIN_WEATHER_FIX` asks for the fixes: opt-in, only when it is `1`.
 ///
-/// The fixes patch a module of the title in memory and arm a season sync and a
+/// the fixes patch a module of the title in memory and arm a season sync and a
 /// watchdog of their own, so they stay off until the user asks for them.
 fn parse_enabled(value: Option<&str>) -> bool {
     value.is_some_and(|v| v.trim() == "1")
@@ -1105,7 +1105,7 @@ fn env_enabled() -> bool {
     *ON.get_or_init(|| parse_enabled(std::env::var("MORFIN_WEATHER_FIX").ok().as_deref()))
 }
 
-/// Atomically places the 1 byte patch + 10 detours; if ANY site fails to patch
+/// atomically places the 1 byte patch + 10 detours; if ANY site fails to patch
 /// or detour, rolls back every previously placed site and clears its original
 /// trampoline pointer so the title is never left half-patched (review fix on
 /// LarpCity PR #3715).
@@ -1122,7 +1122,7 @@ where
     FDetour: FnMut(usize, &[u8], &[usize], usize, &AtomicUsize) -> Result<(), String>,
     FRestore: FnMut(usize, &[u8]),
 {
-    // Fix 1: 3-byte surgical patch (`mov r8b, 1` -> `mov r8b, bl`).
+    // fix 1: 3-byte surgical patch (`mov r8b, 1` -> `mov r8b, bl`).
     let p = w.overtime_persist_patch;
     apply_patch(base + p.rva, p.old, p.new)
         .map_err(|e| format!("overtime persist patch at title+{:#x} failed: {e}", p.rva))?;
@@ -1130,7 +1130,7 @@ where
     let mut placed_detours: Vec<(usize, &'static [u8], &AtomicUsize)> = Vec::with_capacity(detours.len());
     for &(name, f, hook, original) in detours {
         if let Err(e) = apply_detour(base + f.rva, f.entry, f.rip_relative, hook, original) {
-            // Roll back in reverse order so the mapped image is restored verbatim.
+            // roll back in reverse order so the mapped image is restored verbatim.
             for (addr, orig_bytes, orig_tramp) in placed_detours.into_iter().rev() {
                 restore_bytes(addr, orig_bytes);
                 orig_tramp.store(0, Ordering::Release);
@@ -1144,7 +1144,7 @@ where
     Ok(1 + placed_detours.len())
 }
 
-/// Restores original instructions over a patched/detoured site during rollback.
+/// restores original instructions over a patched/detoured site during rollback.
 unsafe fn restore_code_bytes(target: usize, orig: &[u8]) {
     let mut current = vec![0u8; orig.len()];
     // SAFETY: mapped code verified readable at `target`; reading current bytes
@@ -1157,9 +1157,9 @@ unsafe fn restore_code_bytes(target: usize, orig: &[u8]) {
     }
 }
 
-/// Installs the dynamic weather and season fixes in the mapped image at `base`
+/// installs the dynamic weather and season fixes in the mapped image at `base`
 /// if this build has a weather hook table (`morfin_host_game::hooks::Hooks::weather`).
-/// Call before the title runs.
+/// call before the title runs.
 pub fn install(blake3_hex: &str, base: usize) {
     if !env_enabled() {
         tracing::debug!("weather: not installed (MORFIN_WEATHER_FIX=1 installs the fixes)");
@@ -1170,8 +1170,8 @@ pub fn install(blake3_hex: &str, base: usize) {
         return;
     };
 
-    // Nothing is placed unless every one of the eleven sites is this build's
-    // shape. A partial install leaves the title half-patched, and the fixes
+    // nothing is placed unless every one of the eleven sites is this build's
+    // shape. a partial install leaves the title half-patched, and the fixes
     // that arm state (the season sync, whose `PENDING_SEASON_SYNC` starts set,
     // and the watchdog) would then drive a schedule the missing site was
     // supposed to feed.
@@ -1276,7 +1276,7 @@ pub fn install(blake3_hex: &str, base: usize) {
         |addr, orig| unsafe { restore_code_bytes(addr, orig) },
     ) {
         Ok(placed) => {
-            // Publish `AT` ONLY after all 11 hooks succeed atomically.
+            // publish `AT` ONLY after all 11 hooks succeed atomically.
             let _ = AT.set(At { w, base });
             tracing::info!("weather: dynamic weather & season fixes installed ({placed}/11 hooks)");
         }
@@ -1290,7 +1290,7 @@ pub fn install(blake3_hex: &str, base: usize) {
 mod tests {
     use super::{AT, AtomicUsize, Ordering, install_all_atomic, parse_enabled};
 
-    /// The fixes are opt-in: unset, and everything but `1`, leaves the title
+    /// the fixes are opt-in: unset, and everything but `1`, leaves the title
     /// exactly as it is.
     #[test]
     fn weather_fix_is_opt_in() {
@@ -1303,7 +1303,7 @@ mod tests {
         assert!(parse_enabled(Some(" 1 ")));
     }
 
-    /// If any detour fails mid-install, every previously placed patch/detour
+    /// if any detour fails mid-install, every previously placed patch/detour
     /// must be rolled back verbatim, every trampoline pointer cleared, and `AT`
     /// left unset.
     #[test]
@@ -1353,7 +1353,7 @@ mod tests {
         assert!(result.is_err(), "injected failure must fail installation");
         assert!(AT.get().is_none(), "AT must stay unset on failed install");
         let patched = patched.borrow();
-        // Byte patch and detours #1..#3 must all have been restored to original bytes.
+        // byte patch and detours #1..#3 must all have been restored to original bytes.
         assert_eq!(patched.get(&(0x1000_0000 + w.overtime_persist_patch.rva)).map(Vec::as_slice), Some(w.overtime_persist_patch.old));
         assert_eq!(patched.get(&(0x1000_0000 + w.clear_weather_persist.rva)).map(Vec::as_slice), Some(w.clear_weather_persist.entry));
         assert_eq!(patched.get(&(0x1000_0000 + w.reset_weather_overrides.rva)).map(Vec::as_slice), Some(w.reset_weather_overrides.entry));

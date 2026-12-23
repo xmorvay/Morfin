@@ -1,25 +1,25 @@
-//! Exports the two data symbols the D3D12 loader reads to pick the Agility
+//! exports the two data symbols the D3D12 loader reads to pick the Agility
 //! SDK's runtime (`src/agility.rs`), and compiles the replacement shaders.
 //!
-//! The replacement shaders (`shaders/replace/`, its `README.md`) are loaded
-//! by the layer from `target/shader-replace/`, compiled. They are compiled
+//! the replacement shaders (`shaders/replace/`, its `README.md`) are loaded
+//! by the layer from `target/shader-replace/`, compiled. they are compiled
 //! here so that no build of the program leaves them out or behind their
 //! sources: each `<16 hex>.<stage>.hlsl` into `<16 hex>.<stage>.dxil` when
 //! that is missing or older than the source or than any include (`*.hlsli`,
 //! `*.h` under `shaders/`); and a `.views` or `.interface` file beside a
-//! source is copied beside the output. A file that fails, or is misnamed,
+//! source is copied beside the output. a file that fails, or is misnamed,
 //! fails the build.
 //!
-//! The compiler is dxc: the one `DXC` names, else on a Windows host the
+//! the compiler is dxc: the one `DXC` names, else on a Windows host the
 //! newest of the Windows Kits, else `dxc` on the path. Flags: `-O3` (dxc's
 //! default, stated), plus a separate -Od tiled-shadow variant for affected
-//! Blackwell drivers. Validation is on and also writes the container's hash
+//! blackwell drivers. validation is on and also writes the container's hash
 //! (native D3D12 refuses a container without one outside developer mode);
 //! `-Qstrip_reflect` drops the reflection part, which no runtime reads.
 //!
-//! The script runs again when anything under `shaders/` changes, and when
+//! the script runs again when anything under `shaders/` changes, and when
 //! the output folder does: a compiled file taken out of it (to see a fault
-//! go with a replacement) is put back by the next build. A build that
+//! go with a replacement) is put back by the next build. a build that
 //! wrote into that folder is therefore followed by one more run of the
 //! script, which writes nothing.
 
@@ -41,8 +41,8 @@ fn main() {
     build_id();
 }
 
-/// Embeds `VODKA_BUILD_ID` (set by `scripts/build-release.ps1` to the commit
-/// and a per-build nonce; `dev` otherwise) as `BUILD_ID` in `main.rs`. The
+/// embeds `VODKA_BUILD_ID` (set by `scripts/build-release.ps1` to the commit
+/// and a per-build nonce; `dev` otherwise) as `BUILD_ID` in `main.rs`. the
 /// release script looks for that exact text in the executable it packages,
 /// so it cannot ship an executable left over from an earlier build.
 fn build_id() {
@@ -51,10 +51,10 @@ fn build_id() {
     println!("cargo:rustc-env=VODKA_BUILD_ID={}", id.as_deref().unwrap_or("dev"));
 }
 
-/// A replacement's stage names and dxc's target profiles.
+/// a replacement's stage names and dxc's target profiles.
 const STAGES: [(&str, &str); 4] = [("compute", "cs_6_6"), ("pixel", "ps_6_6"), ("vertex", "vs_6_6"), ("mesh", "ms_6_6")];
 
-/// The target profile of a file named `<16 hex>.<stage>` (without its
+/// the target profile of a file named `<16 hex>.<stage>` (without its
 /// extension); `None` for any other name.
 fn profile(name: &str) -> Option<&'static str> {
     let (hash, stage) = name.split_once('.')?;
@@ -68,7 +68,7 @@ fn modified(path: &Path) -> Option<SystemTime> {
     std::fs::metadata(path).and_then(|m| m.modified()).ok()
 }
 
-/// The newest include under `dir`, by modification time.
+/// the newest include under `dir`, by modification time.
 fn newest_include(dir: &Path, newest: &mut Option<SystemTime>) {
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let path = entry.path();
@@ -102,7 +102,7 @@ fn dxc() -> PathBuf {
     "dxc".into()
 }
 
-/// One file compiled; written beside the output and renamed, so a reader
+/// one file compiled; written beside the output and renamed, so a reader
 /// never sees half a file, and on failure the old output stays.
 fn compile(dxc: &Path, from: &Path, to: &Path, profile: &str, opt: &str) -> Result<(), String> {
     let part = to.with_extension("dxil.part");
@@ -119,9 +119,9 @@ fn compile(dxc: &Path, from: &Path, to: &Path, profile: &str, opt: &str) -> Resu
     std::fs::rename(&part, to).map_err(|e| format!("{}: {e}", to.display()))
 }
 
-/// The loader checks beside the executable and two directories above it.
-/// Only the usual `target/<triple>/<profile>` layout reaches the packager's
-/// shader folder that way. Stage the same files beside other Cargo builds.
+/// the loader checks beside the executable and two directories above it.
+/// only the usual `target/<triple>/<profile>` layout reaches the packager's
+/// shader folder that way. stage the same files beside other Cargo builds.
 fn stage_replacements(out: &Path, built: &[PathBuf]) {
     let cargo_out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
     // <profile>/build/morfin-<hash>/out
@@ -150,8 +150,8 @@ fn stage_replacements(out: &Path, built: &[PathBuf]) {
     }
 }
 
-// The output directory is locked across builds. Within a build every job
-// owns a distinct destination (and staging file). Limit parallel DXC memory
+// the output directory is locked across builds. within a build every job
+// owns a distinct destination (and staging file). limit parallel DXC memory
 // use even on large machines, and keep cargo -j1 serial.
 fn compile_pending(jobs: Vec<(&Path, PathBuf, &str, &str)>, failed: &mut Vec<String>) {
     if jobs.is_empty() {
@@ -194,8 +194,8 @@ fn replacements() {
     let mut files: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
     files.sort();
     std::fs::create_dir_all(&out).unwrap_or_else(|e| panic!("{}: {e}", out.display()));
-    // Debug, release and cross-target builds share this output, even with
-    // separate Cargo target directories. Serialize the freshness check and
+    // debug, release and cross-target builds share this output, even with
+    // separate Cargo target directories. serialize the freshness check and
     // publication so another build cannot rename the same DXC staging file.
     let guard = std::fs::File::options().create(true).truncate(false).read(true).write(true)
         .open(repo.join("target").join("shader-replace.lock"))

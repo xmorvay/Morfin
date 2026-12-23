@@ -1,4 +1,4 @@
-//! The offline batch: every shader found goes through the translator, and
+//! the offline batch: every shader found goes through the translator, and
 //! what it cannot handle yet is tallied (decision 0003).
 
 use std::borrow::Cow;
@@ -29,7 +29,7 @@ struct Tally {
     structured: usize,
     vector: usize,
     guarded: usize,
-    /// Guards that read a mask the pass cannot see into.
+    /// guards that read a mask the pass cannot see into.
     opaque: usize,
     lane_branches: usize,
     uniform_branches: usize,
@@ -37,55 +37,55 @@ struct Tally {
     loaded: usize,
     built: usize,
     constant: usize,
-    /// Descriptors and scalar accesses with a computed address term.
+    /// descriptors and scalar accesses with a computed address term.
     dynamic: usize,
     scalar: usize,
     used: usize,
-    /// Used-resource entries whose root parameter no descriptor traces
+    /// used-resource entries whose root parameter no descriptor traces
     /// to, by resource and root type.
     untraced_used: BTreeMap<String, usize>,
-    /// Root parameters descriptors trace to that no used entry names.
+    /// root parameters descriptors trace to that no used entry names.
     unlisted: usize,
-    /// Vertex and pixel programs, and those whose I/O was raised.
+    /// vertex and pixel programs, and those whose I/O was raised.
     io_programs: usize,
     io_raised: usize,
     interpolated: usize,
     vertex_values: usize,
-    /// Exports by target kind.
+    /// exports by target kind.
     exports: BTreeMap<&'static str, usize>,
-    /// Exports still packed as f16 pairs after the export patch.
+    /// exports still packed as f16 pairs after the export patch.
     compressed: usize,
-    /// Vertex and pixel programs every earlier stage handled, and how far
+    /// vertex and pixel programs every earlier stage handled, and how far
     /// emission got with them.
     emit_programs: usize,
     emitted: usize,
     validated: usize,
     pipelines: usize,
-    /// The same for compute programs.
+    /// the same for compute programs.
     cs_programs: usize,
     cs_emitted: usize,
     cs_validated: usize,
     cs_pipelines: usize,
-    /// The same for mesh programs.
+    /// the same for mesh programs.
     ms_programs: usize,
     ms_emitted: usize,
     ms_validated: usize,
     ms_pipelines: usize,
-    /// Programs whose code was replaced by our own (`shader_replace`).
+    /// programs whose code was replaced by our own (`shader_replace`).
     replaced: usize,
-    /// Pixel programs emitted whose killed lanes go on with their quad, their kills (a quad
+    /// pixel programs emitted whose killed lanes go on with their quad, their kills (a quad
     /// without a live lane leaves there; every lane goes on), and those translated with
     /// killed lanes leaving at the kill, as before (`structure::without_live_quads`).
     live_quads: usize,
     live_quad_kills: [usize; 2],
     live_quads_before: usize,
-    /// Compute programs emitted as console waves in two host waves that meet around their LDS
+    /// compute programs emitted as console waves in two host waves that meet around their LDS
     /// accesses (`emit::HostShader::lds_meetings`), and their meetings made and left out.
     lds_split: usize,
     lds_meetings: [usize; 2],
-    /// Reason, number of programs stopped by it, and the first one.
+    /// reason, number of programs stopped by it, and the first one.
     failed: BTreeMap<String, (usize, String)>,
-    /// With `--list`: one line per program and outcome.
+    /// with `--list`: one line per program and outcome.
     list: bool,
     lines: Vec<String>,
 }
@@ -162,7 +162,7 @@ impl Tally {
     }
 }
 
-/// The optional checks after emission, one set per thread: a validator of
+/// the optional checks after emission, one set per thread: a validator of
 /// its own, and the one host device the threads share ([`open_host`]).
 struct Checks<'a> {
     validator: Option<Validator>,
@@ -176,7 +176,7 @@ struct VertexStubs(VecDeque<(Box<[u8]>, emit::HostShader)>);
 impl VertexStubs {
     const LIMIT: usize = 16;
 
-    // stub_vs reads only the pixel shader's ISG1. Keep the last few signatures
+    // stub_vs reads only the pixel shader's ISG1. keep the last few signatures
     // on each worker, without retaining the pixel shaders themselves.
     fn vertex(&mut self, ps: &emit::HostShader) -> Result<Cow<'_, emit::HostShader>, String> {
         let container = Container::parse(&ps.dxil).map_err(|e| e.to_string())?;
@@ -220,7 +220,7 @@ pub fn run(
     jobs: Option<usize>,
 ) -> Result<()> {
     let paths = crate::default_paths(paths)?;
-    // As the layer does, with our replacements (`shader_replace`).
+    // as the layer does, with our replacements (`shader_replace`).
     shader_replace::open().map_err(anyhow::Error::msg)?;
     // `MORFIN_HOST_MAX_WAVE=32`: translate as for a host whose waves have
     // at most 32 lanes (as the runtime does on such a card).
@@ -376,7 +376,7 @@ fn translate(
     let Some(bytes) = source.bytes() else {
         return t.fail("corrupt record".into(), example);
     };
-    // The hash a run's log names the shader by (`hash=` in "first bind",
+    // the hash a run's log names the shader by (`hash=` in "first bind",
     // "shader does not translate", "host pipeline refused").
     let hash = blake3::hash(&bytes).to_hex()[..16].to_owned();
     let _zone = morfin_host_tracy::zone!("translate (offline)", "{hash}");
@@ -416,7 +416,7 @@ fn translate_programs(
     checks: &mut Checks,
 ) {
     for p in programs {
-        // A pixel program whose killed lanes go on with their quad and does not translate so:
+        // a pixel program whose killed lanes go on with their quad and does not translate so:
         // once more with them leaving at the kill, as `emit::translate` does
         // (`structure::without_live_quads`).
         let mut first = Tally { list: t.list, ..Tally::default() };
@@ -461,11 +461,11 @@ fn translate_program(
     let mut emitted = false;
     match morfin_host_shader::spill::build(p) {
         Ok(program) => {
-            // Listed structure walks as host ray queries, as the layer translates them.
+            // listed structure walks as host ray queries, as the layer translates them.
             let program = emit::sites::substituted(container, p, &program).unwrap_or(program);
             t.translated += 1;
             t.instructions += program.blocks.iter().map(|b| b.insts.len()).sum::<usize>();
-            // Per-lane descriptors are traced on the per-lane form; its
+            // per-lane descriptors are traced on the per-lane form; its
             // failure is listed after the resources' and I/O's.
             let structured = structure::structure(&program);
             let lanes = structured.as_ref().ok();
@@ -526,7 +526,7 @@ fn translate_program(
                     Ok(mut shader) => {
                         *counter(t, p.stage, 1) += 1;
                         emitted = true;
-                        // Kills whose killed lanes go on with their quad.
+                        // kills whose killed lanes go on with their quad.
                         let [by_quad, on] = emit::live_quads_lowered();
                         if by_quad + on > 0 {
                             t.live_quads += 1;
@@ -548,7 +548,7 @@ fn translate_program(
                                 t.lines.push(format!("{}  LDS meetings: {made} made, {left} left out", label()));
                             }
                         }
-                        // As the layer does, our own code in place of
+                        // as the layer does, our own code in place of
                         // the translation's; the checks below are then of it.
                         let replaced = shader_replace::stage_name(shader.stage)
                             .and_then(|stage| shader_replace::apply(hash, stage, &mut shader));
@@ -577,7 +577,7 @@ fn translate_program(
         }
     }
     if !emitted && let Some(stage) = shader_replace::stage_name(p.stage) {
-        // As the layer does: a replacement with an interface of its own made from the layout.
+        // as the layer does: a replacement with an interface of its own made from the layout.
         let replaced = shader_replace::without_translation(hash, stage, p).and_then(|mut shader| {
             shader_replace::apply(hash, stage, &mut shader).map(|file| (shader, file))
         });
@@ -596,7 +596,7 @@ fn translate_program(
     emitted
 }
 
-/// Validates an emitted shader if asked to.
+/// validates an emitted shader if asked to.
 fn check(
     mut shader: emit::HostShader,
     hash: &str,
@@ -687,7 +687,7 @@ fn check(
     }
 }
 
-/// Emission counts of `stage`'s kind: 0 programs, 1 emitted, 2 validated,
+/// emission counts of `stage`'s kind: 0 programs, 1 emitted, 2 validated,
 /// 3 pipelines.
 fn counter(t: &mut Tally, stage: HwStage, k: usize) -> &mut usize {
     let [a, b, c, d] = match stage {
@@ -766,7 +766,7 @@ fn tally_resources(p: &NativeProgram, r: &resource::Resources, t: &mut Tally) {
                 unreachable!("leaves are no phis, selects or per-lane choices")
             }
         };
-        // Heaps hold dynamic resources, which no used entry lists; code
+        // heaps hold dynamic resources, which no used entry lists; code
         // tables are no root parameter.
         if let Some(a) = a
             && a.param != resource::CODE
@@ -778,7 +778,7 @@ fn tally_resources(p: &NativeProgram, r: &resource::Resources, t: &mut Tally) {
             traced.insert(p.layout[a.param].user_data);
         }
     }
-    // Root constants are listed as a CBV, read straight from the SGPRs.
+    // root constants are listed as a CBV, read straight from the SGPRs.
     traced.extend(
         r.params
             .iter()
@@ -788,7 +788,7 @@ fn tally_resources(p: &NativeProgram, r: &resource::Resources, t: &mut Tally) {
     );
     let listed: HashSet<u8> = p.used.iter().map(|u| u.user_data).collect();
     t.used += p.used.len();
-    // Immediate samplers are literals in the code: the distinct sampler
+    // immediate samplers are literals in the code: the distinct sampler
     // values (decoded) are matched against the listed entries, which do not
     // say which value is whose.
     let mut values: Vec<emit::StaticSampler> = Vec::new();
@@ -808,7 +808,7 @@ fn tally_resources(p: &NativeProgram, r: &resource::Resources, t: &mut Tally) {
             }
         }
     }
-    // Engines often declare equal samplers at several registers, so equal
+    // engines often declare equal samplers at several registers, so equal
     // values may stand for several entries, but never more values than
     // entries.
     let immediate = p
@@ -865,18 +865,18 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The host device pipelines are made on, with `--pipelines`: one for the
+/// the host device pipelines are made on, with `--pipelines`: one for the
 /// whole batch, made by `make`, whose error ends the batch.
 ///
-/// Each worker made a device of its own before, up to one per logical
-/// processor at once (issue #129). One is enough: `Host` holds only an
+/// each worker made a device of its own before, up to one per logical
+/// processor at once (issue #129). one is enough: `Host` holds only an
 /// `ID3D12Device`, which the `windows` crate declares `Send` and `Sync`,
 /// and D3D12 devices are free-threaded, pipeline creation included.
 fn open_host<H>(pipelines: bool, make: impl FnOnce() -> Result<H, String>) -> Result<Option<H>> {
     pipelines.then(make).transpose().map_err(anyhow::Error::msg)
 }
 
-/// Runs `work` on `threads` threads at once, each given the one `host`.
+/// runs `work` on `threads` threads at once, each given the one `host`.
 fn pool<H: Sync>(threads: usize, host: Option<&H>, work: impl Fn(Option<&H>) -> Result<()> + Sync) -> Result<()> {
     let failure = std::sync::OnceLock::new();
     std::thread::scope(|scope| {
@@ -889,7 +889,7 @@ fn pool<H: Sync>(threads: usize, host: Option<&H>, work: impl Fn(Option<&H>) -> 
     failure.into_inner().map_or(Ok(()), Err)
 }
 
-/// Fast preparation and translation-only jobs still translate shader cache misses.
+/// fast preparation and translation-only jobs still translate shader cache misses.
 fn spawn_workers<'scope, 'env: 'scope>(
     scope: &'scope std::thread::Scope<'scope, 'env>,
     threads: usize,
@@ -901,13 +901,13 @@ fn spawn_workers<'scope, 'env: 'scope>(
     Ok(())
 }
 
-/// How many threads translate (`jobs`, else every one of `logical`
-/// processors). With `pipelines` each also has the host driver compile,
+/// how many threads translate (`jobs`, else every one of `logical`
+/// processors). with `pipelines` each also has the host driver compile,
 /// which commits memory of its own: at most as many as a run's workers
 /// (three quarters of the processors, 2 to 24, at most 8 on an AMD card
 /// (`amd`), `morfin_host_gpu::pipeline`; an explicit `jobs` 1 to 24, as
 /// `MORFIN_PIPELINE_WORKERS` is), and of those what the commit headroom
-/// allows (`slots`, `morfin_host_gpu::pipeline::compile_slots`). At least one.
+/// allows (`slots`, `morfin_host_gpu::pipeline::compile_slots`). at least one.
 fn worker_threads(
     jobs: Option<usize>,
     logical: usize,
@@ -929,8 +929,8 @@ fn worker_threads(
     slots(wanted).clamp(1, wanted)
 }
 
-// Both offline caches store a scope header, fixed-width fingerprints and a
-// trailing BLAKE3 checksum. Treat missing, oversized or corrupt data as cold.
+// both offline caches store a scope header, fixed-width fingerprints and a
+// trailing BLAKE3 checksum. treat missing, oversized or corrupt data as cold.
 const MAX_FINGERPRINTS: usize = 1 << 20;
 type Fingerprints = HashSet<[u8; 32]>;
 
@@ -1005,7 +1005,7 @@ mod prepare;
 pub(crate) use journal::{activate_startup_journal, install_startup_journal};
 pub use prepare::{PrepareMode, prepare_shaders};
 
-// Adapted from readmet3xt-lab/Beer-by-Foxhound 3a862ed (GPL-3.0-or-later).
+// adapted from readmet3xt-lab/Beer-by-Foxhound 3a862ed (GPL-3.0-or-later).
 #[derive(Default)]
 struct Skipped(BTreeMap<String, (usize, Vec<String>)>);
 
@@ -1024,7 +1024,7 @@ impl Skipped {
             .collect();
         let (count, examples) = self.0.entry(reason).or_default();
         *count += 1;
-        // Keep the smallest hashes regardless of worker completion order.
+        // keep the smallest hashes regardless of worker completion order.
         let hex = hash.to_hex();
         let name = &hex[..16];
         if let Err(at) = examples.binary_search_by(|s| s.as_str().cmp(name))
@@ -1037,7 +1037,7 @@ impl Skipped {
 
     fn lines(&self) -> Vec<String> {
         let mut reasons: Vec<_> = self.0.iter().collect();
-        // Stable sort preserves the map's alphabetical order for ties.
+        // stable sort preserves the map's alphabetical order for ties.
         reasons.sort_by_key(|(_, (count, _))| std::cmp::Reverse(*count));
         let mut lines: Vec<_> = reasons
             .iter()
@@ -1054,7 +1054,7 @@ impl Skipped {
     }
 }
 
-// Adapted from @fantastic-candy (#3028). Resolve only the explicit roots.
+// adapted from @fantastic-candy (#3028). resolve only the explicit roots.
 // WalkDir still owns link traversal and reports entries in the original spelling.
 fn input_files<'a>(paths: &'a [PathBuf], cache: Option<&Path>) -> impl Iterator<Item = walkdir::DirEntry> + 'a {
     let cache = cache.and_then(|dir| dir.canonicalize().ok());
@@ -1112,7 +1112,7 @@ mod tests {
     #[test]
     fn canonical_output_maps_back_to_the_walks_junction_spelling() {
         use std::os::windows::fs::MetadataExt;
-        // Use existing junctions read-only. Creating reparse points may be
+        // use existing junctions read-only. creating reparse points may be
         // unavailable on Wine or forbidden by the volume hosting TEMP.
         for (base, link, child) in [
             ("USERPROFILE", ".cargo", "bin"),
@@ -1163,7 +1163,7 @@ mod tests {
         assert_eq!(lines[40], "skipped      and 13 more reasons");
     }
 
-    /// Stands in for the host device: counts how many are made.
+    /// stands in for the host device: counts how many are made.
     struct Device(u32);
 
     #[test]
@@ -1175,7 +1175,7 @@ mod tests {
         })
         .unwrap();
         let seen = Mutex::new(Vec::new());
-        // Two batches of eight workers, as two files or batches are.
+        // two batches of eight workers, as two files or batches are.
         for _ in 0..2 {
             pool(8, host.as_ref(), |h| {
                 lock(&seen).push(h.map(|d| (std::ptr::from_ref(d) as usize, d.0)));
@@ -1220,7 +1220,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn offline_workers_use_the_requested_stack_without_a_device() {
-        // Use a child so other tests never see a changed environment.
+        // use a child so other tests never see a changed environment.
         const CHILD: &str = "VODKA_TEST_OFFLINE_STACK";
         if std::env::var_os(CHILD).is_none() {
             let test = std::thread::current();
@@ -1262,10 +1262,10 @@ mod tests {
         let mut stubs = VertexStubs::default();
         let mut ps = host::stub_ps();
         let first = stubs.vertex(&ps).unwrap().dxil.as_ptr();
-        ps.dxil[4] ^= 1; // A different digest with the same input signature.
+        ps.dxil[4] ^= 1; // a different digest with the same input signature.
         assert_eq!(first, stubs.vertex(&ps).unwrap().dxil.as_ptr());
 
-        // One ISG1 part with a float4 TEXCOORD. Vary only the semantic index.
+        // one ISG1 part with a float4 TEXCOORD. vary only the semantic index.
         ps.dxil = vec![0; 32];
         ps.dxil[..4].copy_from_slice(b"DXBC");
         ps.dxil[28] = 1;
@@ -1295,7 +1295,7 @@ mod tests {
         ps.dxil[input..input + 4].copy_from_slice(b"NONE");
         assert_eq!(*stubs.vertex(&ps).unwrap(), host::stub_vs(&ps).unwrap());
 
-        // The empty signature still decodes with trailing padding.
+        // the empty signature still decodes with trailing padding.
         ps.dxil[input..input + 4].copy_from_slice(b"ISG1");
         ps.dxil.resize(input + 8 + 16384, 0);
         let len = ps.dxil.len() as u32;
@@ -1307,21 +1307,21 @@ mod tests {
 
     #[test]
     fn workers_making_pipelines_are_bounded_by_commit_headroom() {
-        // Translation alone: every logical processor, or as asked.
+        // translation alone: every logical processor, or as asked.
         assert_eq!(worker_threads(None, 32, false, false, |_| 1), 32);
         assert_eq!(worker_threads(Some(5), 32, false, false, |_| 1), 5);
-        // With pipelines: the runtime's worker count at most, then the
+        // with pipelines: the runtime's worker count at most, then the
         // commit headroom's slots.
         assert_eq!(worker_threads(None, 32, true, false, |n| n), 24);
         assert_eq!(worker_threads(None, 8, true, false, |n| n), 6);
         assert_eq!(worker_threads(None, 32, true, false, |n| n.min(3)), 3);
         assert_eq!(worker_threads(Some(64), 32, true, false, |n| n.min(4)), 4);
-        // An explicit --jobs is held to the runtime's 24 workers at most too.
+        // an explicit --jobs is held to the runtime's 24 workers at most too.
         assert_eq!(worker_threads(Some(64), 32, true, false, |n| n), 24);
         assert_eq!(worker_threads(Some(3), 32, true, false, |n| n), 3);
         assert_eq!(worker_threads(Some(0), 32, true, false, |_| 0), 1);
         assert_eq!(worker_threads(None, 1, false, false, |n| n), 1);
-        // On an AMD card, 8 at most unless --jobs asks, as a run's workers.
+        // on an AMD card, 8 at most unless --jobs asks, as a run's workers.
         assert_eq!(worker_threads(None, 16, true, true, |n| n), 8);
         assert_eq!(worker_threads(None, 32, true, true, |n| n), 8);
         assert_eq!(worker_threads(None, 8, true, true, |n| n), 6);

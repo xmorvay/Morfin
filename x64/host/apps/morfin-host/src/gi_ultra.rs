@@ -1,7 +1,7 @@
-//! Ultra GI reflection ranges, adapted from aqu1nex (VODKA #533),
-//! Nerr/larp-nerr f73e22b and sov87's larp-rt-ultra.
-//! Each frame reset computes reciprocals of the three range lengths.
-//! The unused Ultra preset ships with three zero denominators.
+//! ultra GI reflection ranges, adapted from aqu1nex (VODKA #533),
+//! nerr/larp-nerr f73e22b and sov87's larp-rt-ultra.
+//! each frame reset computes reciprocals of the three range lengths.
+//! the unused Ultra preset ships with three zero denominators.
 
 pub(super) const BUILD: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
 pub(super) const TABLE: u32 = 0x06b4_d760;
@@ -15,7 +15,7 @@ const SHIPPED: [[f32; 4]; 4] = [
     [1.0; 4],
 ];
 
-/// Validate all twelve entries before changing the prepared copy. Use the
+/// validate all twelve entries before changing the prepared copy. use the
 /// console's Medium ranges without touching Ultra's resolution or ray count.
 pub(super) fn repair(table: &mut [u8]) -> bool {
     if table.len() != SIZE {

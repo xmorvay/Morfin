@@ -1,4 +1,4 @@
-//! Freeze launch options before title code or live menu edits can change them.
+//! freeze launch options before title code or live menu edits can change them.
 use super::{Device, quote};
 use anyhow::{Context, Result, bail, ensure};
 use morfin_host_game::settings::{self, SETTINGS, Setting, Target};
@@ -22,7 +22,7 @@ fn ini_value(s: &Setting, t: &str) -> Option<f64> {
     })
 }
 
-// Mirror the private morfin_host_hle::settings::env numeric policies. The choice
+// mirror the private morfin_host_hle::settings::env numeric policies. the choice
 // tables, aliases for defaults, resolution, reach and HDR parsers are shared.
 fn override_value(s: &Setting, text: &str) -> Option<f64> {
     let t = text.trim();
@@ -189,7 +189,7 @@ impl Settings {
             .iter()
             .find(|s| s.target == Target::UpscalerScale)
             .context("missing scale choices")?;
-        // The default is f32. Recover the table's exact ratio only for that
+        // the default is f32. recover the table's exact ratio only for that
         // default, never for an explicit f64 near a named mode.
         let scale = values.get("upscaler_mode").copied().unwrap_or_else(|| {
             let default = dlss::default_scale(console);

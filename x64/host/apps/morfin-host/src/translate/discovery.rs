@@ -1,4 +1,4 @@
-//! Locate possible shader containers before reading their bodies. An archive can
+//! locate possible shader containers before reading their bodies. an archive can
 //! carry its SGD5 signature after the records, and packed shaders precede raw
 //! ones in the preparation order regardless of their offsets.
 
@@ -15,7 +15,7 @@ use memchr::memmem;
 use super::MAX_FILE;
 
 const BLOCK: usize = 1 << 20;
-// Match morfin-host-shader/src/dxbc.rs. Reject impossible tables before a large
+// match morfin-host-shader/src/dxbc.rs. reject impossible tables before a large
 // body can coalesce every other valid candidate into a single read.
 const MAX_DXBC_PARTS: usize = 256;
 
@@ -24,12 +24,12 @@ fn reserve(buf: &mut Vec<u8>, size: usize) -> io::Result<()> {
         .map_err(|_| io::Error::from(io::ErrorKind::OutOfMemory))
 }
 
-// Cover a marker at the last byte of a block, including the preceding
+// cover a marker at the last byte of a block, including the preceding
 // kind and size in an SGD5 record or the rest of a raw DXBC header.
 const BEFORE: usize = 6;
 const AFTER: usize = 31;
 
-// Nearby candidates share a read. Never split an overlapping pair:
+// nearby candidates share a read. never split an overlapping pair:
 // a nested marker must be visited only once, in its original order.
 fn cover(spans: &mut Vec<Range<usize>>, bytes: Range<usize>) {
     if let Some(last) = spans.last_mut()
@@ -41,7 +41,7 @@ fn cover(spans: &mut Vec<Range<usize>>, bytes: Range<usize>) {
     }
 }
 
-// A small file and a candidate window use the same streaming paths. Stop
+// a small file and a candidate window use the same streaming paths. stop
 // before parsing the next container if the queue closes.
 fn visit_slice(data: &[u8], packed: bool, emit: &mut impl FnMut(Cow<'_, [u8]>) -> bool) -> bool {
     if packed {
@@ -57,7 +57,7 @@ fn visit_slice(data: &[u8], packed: bool, emit: &mut impl FnMut(Cow<'_, [u8]>) -
     true
 }
 
-/// Stop reading candidates as soon as the downstream queue declines a record.
+/// stop reading candidates as soon as the downstream queue declines a record.
 pub(super) fn visit(path: &Path, mut emit: impl FnMut(Cow<'_, [u8]>) -> bool) -> io::Result<()> {
     let mut file = File::open(path)?;
     let len = file.metadata()?.len();
@@ -95,7 +95,7 @@ fn scan(
         let right = (start + BLOCK + AFTER).min(len);
         buf.drain(..left - previous);
         previous = left;
-        // A file can shrink between metadata and either read. Only inspect
+        // a file can shrink between metadata and either read. only inspect
         // the bytes we received, including any complete records before EOF.
         let need = right - left - buf.len();
         if input.by_ref().take(need as u64).read_to_end(&mut buf)? < need {
@@ -107,7 +107,7 @@ fn scan(
         let from = start - left;
         let markers = &data[from..(until - left + 3).min(data.len())];
         for pos in memmem::find_iter(markers, b"DXBC") {
-            // Size is only a read hint. Container::parse still validates
+            // size is only a read hint. Container::parse still validates
             // the complete header, offsets and parts below.
             let at = start + pos;
             if len - at >= 32 {
@@ -172,7 +172,7 @@ mod tests {
         })
     }
 
-    // Raw deflate containing the same empty DXBC as the small-file scan fixture.
+    // raw deflate containing the same empty DXBC as the small-file scan fixture.
     const PACKED: &[u8] = b"\x00\x32\x17\0\0\0\xe7\xdc\x0d\0\x17\0\0\0\x20\0\0\0\x73\x89\x70\x72\x66\xc0\x02\x14\xa0\x34\x00";
 
     fn raw(id: u8, size: usize) -> Vec<u8> {

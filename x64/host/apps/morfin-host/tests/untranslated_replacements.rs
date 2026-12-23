@@ -1,4 +1,4 @@
-//! Replacements for programs that do not translate: the build's folder serves one only where
+//! replacements for programs that do not translate: the build's folder serves one only where
 //! its `.interface` file declares what the console layout leaves out
 //! (`morfin_host_gpu::shader_replace::without_translation`).
 #![cfg(windows)]
@@ -13,10 +13,10 @@ use morfin_host_shader::{HwStage, NativeProgram, ResourceType, RootParam, RootTy
 /// its own, and whose lanes do not pair), so its replacement runs without one.
 const DECAL_RESOLVE: &str = "e4a9f58e3acfcf7b";
 
-/// A built compute replacement with no `.interface` file: it replaces a translation only.
+/// a built compute replacement with no `.interface` file: it replaces a translation only.
 const NO_INTERFACE: &str = "1250dc0656b3c091";
 
-/// The console layout the replacement's header names: user data 4 the table at root parameter
+/// the console layout the replacement's header names: user data 4 the table at root parameter
 /// 0, 5 the table at root parameter 1, each holding views.
 fn decal_resolve_layout() -> NativeProgram {
     let table = |slot: u8, user_data: u8| RootParam {
@@ -51,7 +51,7 @@ fn decal_resolve_layout() -> NativeProgram {
     }
 }
 
-// The loader reads its folder once per process: run in a child that names the build's folder,
+// the loader reads its folder once per process: run in a child that names the build's folder,
 // so an override in the environment cannot change what is read.
 #[test]
 fn a_program_that_does_not_translate_takes_its_replacement_only_with_an_interface() {
@@ -77,14 +77,14 @@ fn a_program_that_does_not_translate_takes_its_replacement_only_with_an_interfac
     shader_replace::open().unwrap();
     assert!(shader_replace::has(NO_INTERFACE, "compute"));
     let native = decal_resolve_layout();
-    // The same replacement directory serves both view heap capacities on this branch.
+    // the same replacement directory serves both view heap capacities on this branch.
     for limit in [999_999, 2_097_151] {
         emit::set_view_heap_limit(limit);
         let mut host = shader_replace::without_translation(DECAL_RESOLVE, "compute", &native)
             .unwrap_or_else(|| {
                 panic!("{DECAL_RESOLVE}: no interface without a translation, heap limit {limit}")
             });
-        // The layout's: the two tables at user-data dwords 4 and 5.
+        // the layout's: the two tables at user-data dwords 4 and 5.
         for (index, slot) in [(4, 0), (5, 1)] {
             let table = host.user_data.iter().find(|u| u.index == index);
             assert_eq!(
@@ -93,7 +93,7 @@ fn a_program_that_does_not_translate_takes_its_replacement_only_with_an_interfac
                 "user-data dword {index}"
             );
         }
-        // What the `.interface` file adds to the layout's: the group base at user-data dword
+        // what the `.interface` file adds to the layout's: the group base at user-data dword
         // 8, the stride table, and the immediate sampler s0 of the console's words.
         let group_base = host
             .user_data

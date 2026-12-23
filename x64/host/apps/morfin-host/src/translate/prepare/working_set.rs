@@ -1,5 +1,5 @@
-//! Offline pipeline checks enter the driver during discovery, without the
-//! gameplay driver-cache worker. Discovery itself uses buffered file reads
+//! offline pipeline checks enter the driver during discovery, without the
+//! gameplay driver-cache worker. discovery itself uses buffered file reads
 //! and owns no mapped views that we could safely unmap here.
 
 use super::MemoryLimit;
@@ -33,7 +33,7 @@ fn sample() -> Option<Counters> {
         size,
         ..Default::default()
     };
-    // SAFETY: the current-process pseudo-handle needs no close. The buffer
+    // SAFETY: the current-process pseudo-handle needs no close. the buffer
     // matches the extended structure and lives through the synchronous call.
     let ok = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut counters, size) };
     (ok != 0).then_some(counters)
@@ -63,9 +63,9 @@ impl Recovery {
             return false;
         }
         let Some(before) = sample() else { return false };
-        // The OS can evict hot private pages too. Require at least 2 GiB
+        // the OS can evict hot private pages too. require at least 2 GiB
         // of non-private residency and at least a 3:1 advantage over private
-        // commit. Never repeat the trim if pages fault back in or it fails.
+        // commit. never repeat the trim if pages fault back in or it fails.
         if before.private == 0
             || before.private > before.working_set / 4
             || before.working_set.saturating_sub(before.private) < 2 << 30

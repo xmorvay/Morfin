@@ -1,12 +1,12 @@
-//! The title's functions that make its CPU's view of a texture the card
+//! the title's functions that make its CPU's view of a texture the card
 //! writes, replaced whole at their boundary, the title's lines in the
 //! title's order, with the texture's readback buffer of the layer's where
 //! the title took the texture's own memory (`morfin_host_gpu::copyback::buffers`,
 //! whose comment says what a buffer is, when it is filled and released).
 //!
-//! On the console the card and the CPU share the texture's memory, and the
+//! on the console the card and the CPU share the texture's memory, and the
 //! title's readers read it in place two frames or more after the card
-//! wrote it. Here the card writes a host texture: what reaches the CPU is
+//! wrote it. here the card writes a host texture: what reaches the CPU is
 //! a copy into a readback buffer, so where the title asked for the
 //! texture's memory (`tex_cpu_address_of_q`) the functions below ask for
 //! the buffer, and the readers stand as they are:
@@ -24,15 +24,15 @@
 //! - the query step's one call of `tex_cpu_address_of_q`
 //!   (`tex_water_query_readback_step_q`, state 3), retargeted.
 //!
-//! A readback item over a texture the card writes gets a block of the
+//! a readback item over a texture the card writes gets a block of the
 //! layer's (`hooks.rs` `readback_dest`), which these replace around:
 //! - `gctx_copy_from_texture_memory_q`: the copy into the item's block is
 //!   recorded in the title's list where the title records its copy;
 //! - `tex_readback_item_free_copy_dest_q`: the block is given back.
 //!
-//! A buffer the layer cannot make is said and stops the process: there is
+//! a buffer the layer cannot make is said and stops the process: there is
 //! no memory of the title's behind these addresses to fall back on.
-//! In diagnostics builds the water's samplers and the query step judge the
+//! in diagnostics builds the water's samplers and the query step judge the
 //! buffers they read (`morfin_host_gpu::copyback` `check`); in a release build
 //! only the optional photo layout correction hooks CPU readers.
 
@@ -44,7 +44,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use morfin_host_game::hooks::{CallSite, CopyBack, Function};
 use morfin_host_hle::copyback::buffers::{self, Case};
 
-/// The table of the build and where the image is.
+/// the table of the build and where the image is.
 struct At {
     c: CopyBack,
     base: usize,
@@ -56,7 +56,7 @@ fn at() -> &'static At {
     AT.get().expect("set before the replacements are placed")
 }
 
-/// A value of `T` at `at` (title memory, any alignment).
+/// a value of `T` at `at` (title memory, any alignment).
 ///
 /// # Safety
 /// `at` is readable for `T`.
@@ -70,7 +70,7 @@ unsafe fn put<T>(at: usize, value: T) {
     unsafe { (at as *mut T).write_unaligned(value) }
 }
 
-/// The layer could not give a texture or an item what the title reads:
+/// the layer could not give a texture or an item what the title reads:
 /// said, then the process stops.
 fn stop(what: &str, why: &str) -> ! {
     tracing::error!("copies back: {what}: {why}; stopping");
@@ -103,7 +103,7 @@ impl At {
         // SAFETY: the title's function of one argument.
         unsafe { self.call1(self.c.calls.bits_per_element, u64::from(format)) as u32 }
     }
-    /// The calling thread's id as the title keeps it in its thread-local
+    /// the calling thread's id as the title keeps it in its thread-local
     /// block (`+0x1438`, set when `+0x1440` is 1), made at the first ask as
     /// the title makes it: the flag set, then `sub_1400063F0` (the thread
     /// id).
@@ -123,7 +123,7 @@ impl At {
     }
 }
 
-/// The readback buffer of the texture whose resource object is
+/// the readback buffer of the texture whose resource object is
 /// `resource`, where the title asked `tex_cpu_address_of_q` for the
 /// texture's memory.
 fn buffer_of(resource: usize, case: Case) -> u64 {
@@ -133,10 +133,10 @@ fn buffer_of(resource: usize, case: Case) -> u64 {
     }
 }
 
-/// In place of `tex_rtgt_cpu_view_init_q(view, rtgt, _)` 0x141FE2E30: the
+/// in place of `tex_rtgt_cpu_view_init_q(view, rtgt, _)` 0x141FE2E30: the
 /// view of an ocean region map (rtgt +8 the texture, +0x12 its level << 1)
 /// is +0 the rtgt, +8 the texture's readback buffer, +0x10 bytes per texel,
-/// +0x14 and +0x18 the level's width and height. Only caller
+/// +0x14 and +0x18 the level's width and height. only caller
 /// `tex_water_region_map_create_q`.
 extern "system" fn view_init(view: u64, rtgt: u64, _c: u64) -> u64 {
     let t = at();
@@ -159,12 +159,12 @@ extern "system" fn view_init(view: u64, rtgt: u64, _c: u64) -> u64 {
     }
 }
 
-/// In place of `tex_water_query_cpu_views_setup_q(query, slots, a, b, c)`
+/// in place of `tex_water_query_cpu_views_setup_q(query, slots, a, b, c)`
 /// 0x144F41850: the three sampler views filled, then for each of the
 /// query's three views the current (slots +0x50) and previous (+0x68)
 /// region map views' addresses, sizes and layout, while every view has an
-/// address. A view with no address takes its texture's readback buffer,
-/// where the title took the texture's memory. Its one caller
+/// address. a view with no address takes its texture's readback buffer,
+/// where the title took the texture's memory. its one caller
 /// (`tex_water_query_cpu_views_pick_slots`) drops the result.
 extern "system" fn views_setup(query: u64, slots: u64, a: f32, b: f32, c: f32) -> u64 {
     let t = at();
@@ -231,11 +231,11 @@ extern "system" fn views_setup(query: u64, slots: u64, a: f32, b: f32, c: f32) -
     }
 }
 
-/// In place of `tex_water_uav_target_create_cpu_view_q(object, format,
+/// in place of `tex_water_uav_target_create_cpu_view_q(object, format,
 /// width, height, cpu)` 0x142913410: the target made
 /// (`tex_water_uav_target_create_q(object, format, width, height, 0, cpu,
 /// 0)`), then, unless it has one, its CPU pointer (+0x10) is the texture's
-/// readback buffer. Callers `tex_water_targets_a_create_q` (set A) and
+/// readback buffer. callers `tex_water_targets_a_create_q` (set A) and
 /// `tex_water_targets_b_create_q` (set B); the result is dropped.
 extern "system" fn target_create(object: u64, format: u64, width: u64, height: u64, cpu: u64) -> u64 {
     let t = at();
@@ -262,22 +262,22 @@ extern "system" fn target_create(object: u64, format: u64, width: u64, height: u
     0
 }
 
-/// In place of `tex_water_targets_a_clear_cpu_q()` 0x145EBEA10: nothing.
-/// The title zeroes set A's ten targets through their CPU pointers once,
+/// in place of `tex_water_targets_a_clear_cpu_q()` 0x145EBEA10: nothing.
+/// the title zeroes set A's ten targets through their CPU pointers once,
 /// when it has made them; those pointers are readback buffers, zeros
-/// until their first copy. Its one caller tail-jumps to it.
+/// until their first copy. its one caller tail-jumps to it.
 extern "system" fn targets_a_clear() -> u64 {
     0
 }
 
-/// In place of `tex_water_query_item_create(item, layout)` 0x1429260E0:
+/// in place of `tex_water_query_item_create(item, layout)` 0x1429260E0:
 /// the item's two fields and two plain buffers (+0, +0x18), its target
 /// (`tex_water_uav_target_create_square_q(item + 0x278, 0x32, 64, 0, 0)`)
 /// and the target's texture at +0x288, as the title makes them; and the
 /// texture's readback buffer, made here so that every dispatch into the
 /// target is followed by its copy: made at the step's first read, the
 /// buffer would hold zeros for that read, the dispatch it reads sent before
-/// the ask. Only caller `tex_water_query_items_init_q` (32 items).
+/// the ask. only caller `tex_water_query_items_init_q` (32 items).
 extern "system" fn query_item_create(item: u64, layout: u64) -> u64 {
     let t = at();
     let at = item as usize;
@@ -299,7 +299,7 @@ extern "system" fn query_item_create(item: u64, layout: u64) -> u64 {
     }
 }
 
-/// In place of the call of `tex_cpu_address_of_q(memory, resource)` at
+/// in place of the call of `tex_cpu_address_of_q(memory, resource)` at
 /// 0x141491356 in `tex_water_query_readback_step_q` (state 3): the query
 /// target's readback buffer, which the step reads right after.
 extern "system" fn query_target(_memory: u64, resource: u64) -> u64 {
@@ -309,10 +309,10 @@ extern "system" fn query_target(_memory: u64, resource: u64) -> u64 {
     address
 }
 
-/// In place of `gctx_copy_from_texture_memory_q(context, item)` 0x140979650:
+/// in place of `gctx_copy_from_texture_memory_q(context, item)` 0x140979650:
 /// nothing when the item has no copy destination (+0x50); else the
 /// context's list (begun if it has none), and in it the copy into the
-/// destination. A block of the layer's (an item over a texture the card
+/// destination. a block of the layer's (an item over a texture the card
 /// writes) gets the copy of the item's level, rows in order at the item's
 /// pitch (`buffers::item_copy`); any other destination, the title's copy of
 /// the texture's memory (`CopyMemoryToMemoryX`, list vt+0x1F0, of the
@@ -346,7 +346,7 @@ extern "system" fn copy_from_texture(context: u64, item: u64) -> u64 {
     0
 }
 
-/// In place of `tex_readback_item_free_copy_dest_q(item)` 0x141F79130: the
+/// in place of `tex_readback_item_free_copy_dest_q(item)` 0x141F79130: the
 /// item's copy destination (+0x50), if any, freed and cleared; a block of
 /// the layer's goes back to it (`buffers::item_free`), any other to the
 /// title's allocator (`j_j_xmem_free_any_allocator_0`).
@@ -366,7 +366,7 @@ extern "system" fn free_copy_dest(item: u64) -> u64 {
     0
 }
 
-// All three readers must agree. A partially installed group keeps calling
+// all three readers must agree. a partially installed group keeps calling
 // the original initializer without changing any fields.
 static PHOTO_LAYOUTS: AtomicBool = AtomicBool::new(false);
 
@@ -410,9 +410,9 @@ extern "system" fn linear_layout_init(layout: u64, desc: u64) -> u64 {
 }
 
 /// # Safety
-/// The original must accept these arguments. At the photo export, JPEG
+/// the original must accept these arguments. at the photo export, JPEG
 /// and thumbnail sites the caller owns the item through its last pixel
-/// read. The lookup only snapshots metadata, it cannot extend that lifetime.
+/// read. the lookup only snapshots metadata, it cannot extend that lifetime.
 unsafe fn init_photo_layout(
     layout: u64,
     desc: u64,
@@ -430,7 +430,7 @@ unsafe fn init_photo_layout(
     {
         return result;
     }
-    // SAFETY: desc = item + 8. The block at item + 0x18 must still match
+    // SAFETY: desc = item + 8. the block at item + 0x18 must still match
     // the destination at +0x50, cleared by free_copy_dest even if a stale
     // descriptor's address has since been reused for a different block.
     unsafe {
@@ -451,25 +451,25 @@ unsafe fn init_photo_layout(
     result
 }
 
-/// Whether an item of a card-written texture was said.
+/// whether an item of a card-written texture was said.
 static ITEM_SAID: AtomicBool = AtomicBool::new(false);
 
-/// For `hooks.rs` `readback_dest`: whether the item's texture (its
+/// for `hooks.rs` `readback_dest`: whether the item's texture (its
 /// resource object) is one the card writes, which gets a block.
 pub(crate) fn card_written(resource: usize) -> bool {
     buffers::card_written(resource)
 }
 
-/// For `hooks.rs` `readback_dest`: an item over a texture the card writes
+/// for `hooks.rs` `readback_dest`: an item over a texture the card writes
 /// (its resource object `resource`), the title's `layout` object (the
-/// getter) made for the item's description in the plain layout. Its block
+/// getter) made for the item's description in the plain layout. its block
 /// (`buffers::item_block`) of the item's level at the item's row pitch
 /// (+0x58), as large as the layout says the item is (layout vt+56, what
 /// `tex_readback_item_copy_out_q` reads), is the copy's destination
-/// (+0x50) and the CPU's source (+0x18); +0x24 the layout's size. The
+/// (+0x50) and the CPU's source (+0x18); +0x24 the layout's size. the
 /// layout's offset of the element at (0, 1, 0) (vt+16, what
 /// `tex_readback_item_texel_address_q` asks) must be the pitch: said once
-/// if not. Returns the size.
+/// if not. returns the size.
 ///
 /// # Safety
 /// `item` is the title's readback item in its making, `layout` the
@@ -521,7 +521,7 @@ pub(crate) unsafe fn item_block(item: usize, resource: usize, layout: usize) -> 
 
 // ----- The check's read points (diagnostics) -----
 
-/// The read points as they were.
+/// the read points as they were.
 #[cfg(feature = "diagnostics")]
 static REGION_SAMPLE: AtomicUsize = AtomicUsize::new(0);
 #[cfg(feature = "diagnostics")]
@@ -529,7 +529,7 @@ static SET_B_SAMPLE: AtomicUsize = AtomicUsize::new(0);
 #[cfg(feature = "diagnostics")]
 static SET_A_SAMPLE: AtomicUsize = AtomicUsize::new(0);
 
-/// In place of `tex_water_region_map_sample_q(query, out, xy)`: the check
+/// in place of `tex_water_region_map_sample_q(query, out, xy)`: the check
 /// judges the read of the views' buffers.
 #[cfg(feature = "diagnostics")]
 extern "system" fn region_sampled(query: u64, out: u64, xy: u64, d: u64) -> u64 {
@@ -540,7 +540,7 @@ extern "system" fn region_sampled(query: u64, out: u64, xy: u64, d: u64) -> u64 
     original(query, out, xy, d)
 }
 
-/// In place of `tex_water_set_b_sample_cpu(kind, cells, count, out)`: the
+/// in place of `tex_water_set_b_sample_cpu(kind, cells, count, out)`: the
 /// check judges the ring slot it reads, `(slot + 1) % 3`, as the function
 /// picks it (kind 1, both records of the slot; a kind past 1 reads as 2).
 #[cfg(feature = "diagnostics")]
@@ -568,7 +568,7 @@ extern "system" fn set_b_sampled(kind: u64, cells: u64, count: u64, out: u64) ->
     original(kind, cells, count, out)
 }
 
-/// In place of `tex_water_query_sample_set_a_q(entry, xy, out, out)`: the
+/// in place of `tex_water_query_sample_set_a_q(entry, xy, out, out)`: the
 /// check judges the set A targets whose CPU pointers the entry holds.
 #[cfg(feature = "diagnostics")]
 extern "system" fn set_a_sampled(entry: u64, xy: u64, a: u64, b: u64) -> u64 {
@@ -591,12 +591,12 @@ extern "system" fn set_a_sampled(entry: u64, xy: u64, a: u64, b: u64) -> u64 {
     original(entry, xy, a, b)
 }
 
-/// Replaces the functions above in the image at `base`. All or none: every
-/// entry and the call site are compared before the first is written. The
+/// replaces the functions above in the image at `base`. all or none: every
+/// entry and the call site are compared before the first is written. the
 /// textures the card writes and the CPU reads by address are served only
 /// through their readback buffers, so a build with no table, or an image
 /// whose entries are not the code the table names, is an error that stops
-/// the run. In diagnostics builds the check's read points are detoured. Call before the title runs, after
+/// the run. in diagnostics builds the check's read points are detoured. call before the title runs, after
 /// [`crate::mips::install`].
 pub fn install(blake3_hex: &str, base: usize) -> Result<(), String> {
     let Some(c) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.copy_back) else {
@@ -655,7 +655,7 @@ pub fn install(blake3_hex: &str, base: usize) -> Result<(), String> {
             ),
         }
     }
-    // Diagnostics builds: the check's read points.
+    // diagnostics builds: the check's read points.
     #[cfg(feature = "diagnostics")]
     {
         let detours = [

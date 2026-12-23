@@ -1,4 +1,4 @@
-//! Process identity and clocks use the same Windows time bases as the collector.
+//! process identity and clocks use the same Windows time bases as the collector.
 use anyhow::{Result, ensure};
 use std::{
     ffi::c_void,
@@ -71,7 +71,7 @@ impl Clock {
         })
     }
 
-    // The output lock covers both sampling and flushing, including tied ticks.
+    // the output lock covers both sampling and flushing, including tied ticks.
     pub fn stamp(&mut self) -> Result<(u64, String)> {
         let (mut tick, mut now) = (0, 0);
         // SAFETY: writable LARGE_INTEGER and FILETIME outputs.
@@ -118,12 +118,12 @@ impl Drop for Hash {
     }
 }
 
-// Use the Windows CNG SHA-256 pseudo-handle as in the NR runtime verifier.
-// Stream even large packaged models without retaining their contents.
+// use the Windows CNG SHA-256 pseudo-handle as in the NR runtime verifier.
+// stream even large packaged models without retaining their contents.
 pub(super) fn sha256(mut input: impl Read) -> Result<String> {
     const SHA256: *mut c_void = 65 as _;
     let mut raw = null_mut();
-    // SAFETY: CNG owns its object buffer. No secret or caller storage.
+    // SAFETY: CNG owns its object buffer. no secret or caller storage.
     ensure!(
         unsafe { BCryptCreateHash(SHA256, &mut raw, null_mut(), 0, null(), 0, 0) } >= 0,
         "SHA-256 unavailable"

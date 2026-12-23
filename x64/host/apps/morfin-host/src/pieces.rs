@@ -1,25 +1,25 @@
-//! The title's functions that give a buffer object its GPU address or read
+//! the title's functions that give a buffer object its GPU address or read
 //! one, replaced whole at their boundary, the title's lines in the title's
 //! order, with a piece of the layer's buffers where the title had the
 //! buffer's memory (`morfin_host_gpu::pieces`, whose comment says what a piece
 //! is, when it is made, filled and released).
 //!
-//! On the console a buffer's memory is the GPU's too, and the title gives
+//! on the console a buffer's memory is the GPU's too, and the title gives
 //! the GPU a buffer's memory address moved from its CPU window to its GPU
-//! window. Here a buffer whose memory lies in the streaming arena is read
+//! window. here a buffer whose memory lies in the streaming arena is read
 //! by the card in a piece, at the piece's address:
 //! - `gbuf_create_resource` (the one writer of +0x18 and +0x38 for created
 //!   and placed buffers): +0x38 is the piece's address for memory in the
 //!   arena, the memory's own otherwise; given a piece's address as the
 //!   memory (the compute graph's constants, below), +0x18 is the piece's
-//!   system copy. The resource object, a constant-view record (bind & 4)
-//!   and every view the title's callers make are made from +0x38. The
+//!   system copy. the resource object, a constant-view record (bind & 4)
+//!   and every view the title's callers make are made from +0x38. the
 //!   write-combined heap's events of a creation (`morfin_host_gpu::wcheap`)
 //!   are told inside, as its detour told them.
 //! - `gctx_set_root_srv`, `cctx_set_root_srv`: the address stored as given
 //!   (no window move), and passed on with its size
 //!   (`morfin_host_gpu::rootsize`).
-//! - The thirteen loads of +0x18 that feed the two setters read +0x38
+//! - the thirteen loads of +0x18 that feed the two setters read +0x38
 //!   (`morfin_host_game::hooks::Load`): each is followed by a compare with the
 //!   context's stored address through the same register, and the size the
 //!   site passes is the buffer's count x stride.
@@ -28,11 +28,11 @@
 //! - `gbuf_uav_alias_slot_create_q`: the new buffer's memory is the source
 //!   object's piece (found by object), in place of its +0x18.
 //! - `tex_lock`: a buffer with no resource object is pointed at +0x18 (with
-//!   the offset the title adds), not at +0x38 moved back. Its texture and
+//!   the offset the title adds), not at +0x38 moved back. its texture and
 //!   format-44 paths keep the title's window tests; the write-combined
 //!   heap's event of a lock that succeeded is told inside.
 //!
-//! The table's entries are compared first, and any that differs stops the
+//! the table's entries are compared first, and any that differs stops the
 //! run before anything is written: half of these would bind a piece's
 //! address where the title reads memory, or memory where a piece is.
 
@@ -41,7 +41,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use morfin_host_game::hooks::{Function, Pieces};
 
-/// The table of the build and where the image is.
+/// the table of the build and where the image is.
 struct At {
     p: Pieces,
     base: usize,
@@ -53,19 +53,19 @@ fn at() -> &'static At {
     AT.get().expect("set before the replacements are placed")
 }
 
-/// Whether the write-combined heap's events of a lock and of a creation
+/// whether the write-combined heap's events of a lock and of a creation
 /// are told (`crate::hooks::wcheap_final` placed the detours they go with).
 static WCHEAP_LOCKS: AtomicBool = AtomicBool::new(false);
 static WCHEAP_CREATES: AtomicBool = AtomicBool::new(false);
 
-/// The write-combined heap's release and unlock are hooked: the lock's
+/// the write-combined heap's release and unlock are hooked: the lock's
 /// event is told; with the ring fill hooked too, the creation's.
 pub fn wcheap_hooked(creates: bool) {
     WCHEAP_LOCKS.store(true, Ordering::Relaxed);
     WCHEAP_CREATES.store(creates, Ordering::Relaxed);
 }
 
-/// A value of `T` at `at` (title memory, any alignment).
+/// a value of `T` at `at` (title memory, any alignment).
 ///
 /// # Safety
 /// `at` is readable for `T`.
@@ -83,12 +83,12 @@ impl At {
     fn f(&self, rva: usize) -> usize {
         self.base + rva
     }
-    /// A title global's value.
+    /// a title global's value.
     fn global(&self, rva: usize) -> u64 {
         // SAFETY: a global of the title's image, eight bytes.
         unsafe { get::<u64>(self.base + rva) }
     }
-    /// The pager's windows: A's base, their size, B's base.
+    /// the pager's windows: A's base, their size, B's base.
     fn windows(&self) -> (u64, u64, u64) {
         let g = &self.p.globals;
         (self.global(g.window_a), self.global(g.window_size), self.global(g.window_b))
@@ -107,9 +107,9 @@ impl At {
     }
 }
 
-/// In place of `gbuf_create_resource(buf, init) -> byte`.
+/// in place of `gbuf_create_resource(buf, init) -> byte`.
 ///
-/// The buffer (`rage_gpu_buffer`): +8 the count (dword), +0xC the stride
+/// the buffer (`rage_gpu_buffer`): +8 the count (dword), +0xC the stride
 /// (low 12 bits), +0xE the bind, +0x10 mem_flags (cpu_kind bits 0-1, owned
 /// bit 2, gpu_kind bits 3-4), +0x18 the memory, +0x20 the resource object,
 /// +0x38 the GPU address or record. `init` (`rage_buffer_init_data`): +0 a
@@ -142,7 +142,7 @@ extern "system" fn create(buf: usize, init: usize) -> u64 {
     u64::from(ok)
 }
 
-/// The title's `gbuf_create_resource`, with the GPU address taken from
+/// the title's `gbuf_create_resource`, with the GPU address taken from
 /// where it is (a piece's for memory in the arena).
 ///
 /// # Safety
@@ -155,7 +155,7 @@ unsafe fn create_buffer(buf: usize, init: usize) -> bool {
         let bind = get::<u16>(buf + 0xE);
         let size = get::<u32>(buf + 8).wrapping_mul(u32::from(get::<u16>(buf + 0xC) & 0xFFF));
         let rounded = if bind & 4 != 0 || bind & 3 != 0 { size.wrapping_add(15) & !15 } else { size };
-        // The description (64 bytes, as the title lays it out): a buffer of
+        // the description (64 bytes, as the title lays it out): a buffer of
         // `rounded` bytes, one high, deep and mip; the format, samples and
         // layout from the title's qword (twice); its flags from the bind
         // (0x80 unordered access, 0x10 the console's 0x20000).
@@ -184,7 +184,7 @@ unsafe fn create_buffer(buf: usize, init: usize) -> bool {
         } else {
             get::<u64>(init + 0x10)
         };
-        // Where the GPU reads the bytes, and where the CPU has them.
+        // where the GPU reads the bytes, and where the CPU has them.
         let mut piece = None;
         let (gpu, system) = if morfin_host_hle::pieces::holds(memory, 1) {
             (memory, morfin_host_hle::pieces::system(memory).unwrap_or(memory))
@@ -244,7 +244,7 @@ unsafe fn create_buffer(buf: usize, init: usize) -> bool {
     }
 }
 
-/// In place of `gctx_set_root_srv(context, address, size) -> size`: the
+/// in place of `gctx_set_root_srv(context, address, size) -> size`: the
 /// context's transient page reference let go, then the address stored as
 /// given and its size (a dword), the view marked dirty.
 extern "system" fn graphics_root_view(context: usize, address: u64, size: u64) -> u64 {
@@ -269,7 +269,7 @@ extern "system" fn graphics_root_view(context: usize, address: u64, size: u64) -
     }
 }
 
-/// In place of `cctx_set_root_srv(context, address, size) -> size`.
+/// in place of `cctx_set_root_srv(context, address, size) -> size`.
 extern "system" fn compute_root_view(context: usize, address: u64, size: u64) -> u64 {
     let p = &at().p;
     // SAFETY: the title's recording context, alive for this call.
@@ -283,7 +283,7 @@ extern "system" fn compute_root_view(context: usize, address: u64, size: u64) ->
     }
 }
 
-/// In place of `xmem_bvh_title_geometry_from_drawable_q(out, geometry,
+/// in place of `xmem_bvh_title_geometry_from_drawable_q(out, geometry,
 /// opaque, own_format)`: the 48-byte geometry `out` from the drawable's
 /// `geometry` (+8 the vertex buffer, whose +0x40 is its format; +0x10 the
 /// index buffer; +0x40 the packed index object, if any, whose +0 is a
@@ -326,7 +326,7 @@ extern "system" fn bvh_geometry(out: usize, geometry: usize, opaque: u64, own_fo
     0
 }
 
-/// In place of `gbuf_uav_alias_slot_create_q(slot, key, source) -> byte`:
+/// in place of `gbuf_uav_alias_slot_create_q(slot, key, source) -> byte`:
 /// an unordered-access buffer of `source+0x28` bytes (format 57, two bytes
 /// an element, bind 0x88) over the source's buffer (`source+0x10`), at its
 /// piece's address, or over a copy of `source+0x18`; its two views in the
@@ -384,7 +384,7 @@ extern "system" fn uav_alias(slot: usize, key: u64, source: usize) -> u64 {
     }
 }
 
-/// In place of `tex_lock(lock) -> byte`: the title's four paths (a texture,
+/// in place of `tex_lock(lock) -> byte`: the title's four paths (a texture,
 /// a format-44 buffer with memory, a buffer with no resource object, a
 /// buffer with one), the third pointed at +0x18; a lock that succeeded is
 /// told to the write-combined heap.
@@ -399,7 +399,7 @@ extern "system" fn lock(lock: usize) -> u64 {
     u64::from(ok)
 }
 
-/// The title's `tex_lock`.
+/// the title's `tex_lock`.
 ///
 /// # Safety
 /// `lock` is a live lock whose resource (+0x30) is live.
@@ -412,7 +412,7 @@ unsafe fn lock_resource(lock: usize) -> bool {
         let kind = mem_flags & 0x1F80;
         let bytes = get::<u32>(r + 8).wrapping_mul(u32::from(get::<u16>(r + 0xC) & 0xFFF));
         let added = if mem_flags & 0x2040 != 0 { u64::from(get::<u32>(r + 0x14)) } else { 0 };
-        // A texture: the subresource's range of its plane's layout, mapped.
+        // a texture: the subresource's range of its plane's layout, mapped.
         if kind == 0x980 {
             let sub = get::<u32>(lock + 0x38);
             let mips = u32::from(get::<u8>(r + 0x42));
@@ -449,7 +449,7 @@ unsafe fn lock_resource(lock: usize) -> bool {
             put::<u64>(lock, a.b_to_a(u64::from(offset as u32).wrapping_add(get::<u64>(lock))));
             return true;
         }
-        // Format 44 with memory: its memory and the subresource's offset.
+        // format 44 with memory: its memory and the subresource's offset.
         if kind == 0x1600 && get::<u64>(r + 0x18) != 0 {
             let memory = a.b_to_a(get::<u64>(r + 0x18));
             put::<u64>(lock, memory.wrapping_add(u64::from(get::<u32>(lock + 0x38))));
@@ -459,7 +459,7 @@ unsafe fn lock_resource(lock: usize) -> bool {
             return true;
         }
         let resource = get::<usize>(r + 0x20);
-        // No resource object: its memory, where the CPU has the bytes.
+        // no resource object: its memory, where the CPU has the bytes.
         if resource == 0 {
             put::<u64>(lock, get::<u64>(r + 0x18).wrapping_add(added));
             put::<u64>(lock + 8, 0);
@@ -467,7 +467,7 @@ unsafe fn lock_resource(lock: usize) -> bool {
             put::<u64>(lock + 0x10, 0);
             return true;
         }
-        // A resource object: the whole buffer mapped.
+        // a resource object: the whole buffer mapped.
         let range: [u64; 2] = [0, u64::from(bytes)];
         let map: extern "system" fn(usize, u32, *const u64, usize) -> i32 =
             std::mem::transmute(get::<usize>(get::<usize>(resource) + 0x40));
@@ -484,10 +484,10 @@ unsafe fn lock_resource(lock: usize) -> bool {
     }
 }
 
-/// Replaces the functions and rewrites the loads of the table for the build
+/// replaces the functions and rewrites the loads of the table for the build
 /// in the image at `base`, all or none: an entry that differs, or no table,
-/// stops the run. Reserves nothing (the range is reserved with the arena,
-/// `crate::hooks` `pager_init`). Call before the title runs.
+/// stops the run. reserves nothing (the range is reserved with the arena,
+/// `crate::hooks` `pager_init`). call before the title runs.
 pub fn install(blake3_hex: &str, base: usize) -> Result<(), String> {
     let Some(p) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.pieces) else {
         return Err("no table of the pieces' functions for this build (pieces): streamed buffers cannot be bound".into());

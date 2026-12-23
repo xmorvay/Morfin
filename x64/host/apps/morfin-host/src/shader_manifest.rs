@@ -1,5 +1,5 @@
-//! Checked release manifest generation, adapted from ka1qux / Clancy.
-//! Each fixture is isolated from device selection and from every other fixture.
+//! checked release manifest generation, adapted from ka1qux / Clancy.
+//! each fixture is isolated from device selection and from every other fixture.
 use crate::translate::digests::{self, CollectOptions, Inventory, sidecar};
 use anyhow::{Context, Result, ensure};
 use morfin_host_gpu::TranslationProfile;
@@ -51,7 +51,7 @@ fn checked_equal(rows: &str, facts: &str, other: &str, other_facts: &str) -> Res
     }
     ensure!(child.next().is_none(), "extra child translation");
 
-    // Only the primary loads and fingerprints the validator DLL.
+    // only the primary loads and fingerprints the validator DLL.
     fn comparable(facts: &str) -> impl Iterator<Item = &str> {
         facts.split_inclusive('\n').filter(|line| !line.starts_with("validator="))
     }
@@ -140,7 +140,7 @@ pub(crate) fn check_profile(
 fn require_stage_coverage(inventory: &Inventory) -> Result<()> {
     use digests::{Form, Validation};
     use morfin_host_shader::HwStage;
-    // A targeted measurement may contain one shader. A release table must
+    // a targeted measurement may contain one shader. a release table must
     // demonstrate at least one validated base shader in every supported stage.
     for stage in [HwStage::Vs, HwStage::Ps, HwStage::Cs, HwStage::Ms] {
         ensure!(
@@ -155,14 +155,14 @@ fn require_stage_coverage(inventory: &Inventory) -> Result<()> {
 
 type Population = Vec<([u8; 32], String)>;
 
-// Parse the checked inventory independently. Only the full VSH5 body words
+// parse the checked inventory independently. only the full VSH5 body words
 // of promoted translations belong in the release table.
 fn pack_rows(tsv: &str) -> Result<(Population, String)> {
     ensure!(
         tsv.ends_with('\n') && tsv.is_ascii() && !tsv.contains('\r'),
         "noncanonical inventory"
     );
-    // Require one consistent inventory format across the entire population.
+    // require one consistent inventory format across the entire population.
     let full_inventory = tsv.contains("\tbase-lean\t");
     let mut lines = tsv.lines();
     let mut programs = Vec::<([u8; 32], String)>::new();
@@ -259,7 +259,7 @@ fn publish_set(out: &Path, header: &str, files: &[String]) -> Result<()> {
     Ok(())
 }
 
-// Expand only complete game roots, once, before launching either pass. Keep
+// expand only complete game roots, once, before launching either pass. keep
 // explicit inputs in argument order and let the inventory walk other directories.
 fn manifest_inputs(paths: Vec<PathBuf>) -> Vec<PathBuf> {
     let mut inputs = Vec::new();
@@ -326,7 +326,7 @@ pub(crate) fn run(
     let mut population = None;
     let mut files = Vec::new();
     let exe = std::env::current_exe()?;
-    // Keep the process-global fixture isolated and give each profile the full budget.
+    // keep the process-global fixture isolated and give each profile the full budget.
     for profile in TranslationProfile::ALL {
         let name = profile.name();
         let status = Command::new(&exe)

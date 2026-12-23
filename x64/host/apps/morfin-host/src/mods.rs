@@ -1,33 +1,33 @@
-//! Native mods: every `.dll` and `.asi` in the `mods` folder beside
+//! native mods: every `.dll` and `.asi` in the `mods` folder beside
 //! `vodka.exe` (and in `MORFIN_MODS_DIR`, when set) is loaded before the title
-//! starts. Ported from LarpCity's `apps/morfin-host/src/mods.rs` (the `mods\`
+//! starts. ported from LarpCity's `apps/morfin-host/src/mods.rs` (the `mods\`
 //! loader; its MFG Unlocker, `winmm.dll` and host-name parts are not part of
 //! this port). `MORFIN_NO_MODS=1` turns it off.
 //!
 //! `MORFIN_ULTRAWIDE=1` (the launcher's Ultrawide toggle) starts the built-in
 //! VI-Ultrawide by outcome (github.com/outcome/VI-Ultrawide, crate
-//! `morfin-host-ultrawide`), its options in `ultrawide\uw-options.ini`. Choosing 3440x1440
+//! `morfin-host-ultrawide`), its options in `ultrawide\uw-options.ini`. choosing 3440x1440
 //! or a 16:10 preset through `MORFIN_RESOLUTION` starts only the resolution,
 //! aspect and UI patches at the requested size.
 //!
-//! The `.asi` files beside a plugin host ([`ASI_HOSTS`], ViceHook) are left
+//! the `.asi` files beside a plugin host ([`ASI_HOSTS`], ViceHook) are left
 //! to that host, which loads them itself once it has loaded; if it fails to
 //! load, they are loaded here as without it.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-/// Plugin hosts that load the `.asi` files beside them themselves.
+/// plugin hosts that load the `.asi` files beside them themselves.
 const ASI_HOSTS: &[&str] = &["vicehook.dll"];
 
-/// What happened to one mod file in [`load_folders`].
+/// what happened to one mod file in [`load_folders`].
 #[derive(Debug, PartialEq, Eq)]
 enum ModEvent {
-    /// Loaded.
+    /// loaded.
     Loaded(PathBuf),
     /// `LoadLibraryW` failed with this Windows error.
     Failed(PathBuf, u32),
-    /// An `.asi` beside a plugin host that loaded: the host loads it. Loaded
+    /// an `.asi` beside a plugin host that loaded: the host loads it. loaded
     /// here as well, it would run twice, or fail with error 126 when it sorts
     /// before the host DLL it imports.
     LeftToHost { asi: PathBuf, host: PathBuf },
@@ -65,10 +65,10 @@ fn file_stem(path: &Path) -> String {
     path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
-/// Loads the mods of `folders` (each one's `.dll` and `.asi` files, the
+/// loads the mods of `folders` (each one's `.dll` and `.asi` files, the
 /// folders in search order) with `load`, by file name within a folder, a file
 /// name already seen in an earlier folder skipped, and tells `event` what
-/// happened to each. In a folder with a plugin host, the `.asi` files wait
+/// happened to each. in a folder with a plugin host, the `.asi` files wait
 /// for the host's result: left to the host once it has loaded, else loaded
 /// after it, as without a host.
 fn load_folders(folders: Vec<Vec<PathBuf>>, mut load: impl FnMut(&Path) -> Result<(), u32>, mut event: impl FnMut(ModEvent)) {
@@ -118,7 +118,7 @@ fn load_folders(folders: Vec<Vec<PathBuf>>, mut load: impl FnMut(&Path) -> Resul
     }
 }
 
-/// The folders mods are read from, in order: `MORFIN_MODS_DIR` when set, then
+/// the folders mods are read from, in order: `MORFIN_MODS_DIR` when set, then
 /// `mods` beside the executable.
 fn mod_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
@@ -133,7 +133,7 @@ fn mod_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-/// Pending resolution patches. The title can still report a listed size
+/// pending resolution patches. the title can still report a listed size
 /// when the mod renders to a different output and UI target.
 #[derive(Clone, Copy)]
 pub struct UltrawideTarget {
@@ -148,7 +148,7 @@ pub fn ultrawide_target() -> Option<UltrawideTarget> {
     ULTRAWIDE_TARGET.get().copied()
 }
 
-/// Starts the built-in VI-Ultrawide ([`morfin_host_ultrawide`]) when
+/// starts the built-in VI-Ultrawide ([`morfin_host_ultrawide`]) when
 /// `MORFIN_ULTRAWIDE=1`, its options in `ultrawide\uw-options.ini` beside the
 /// executable; or, for a Resolution the title does not list
 /// ([`unlisted_resolution`], 3440x1440 or 16:10), only its resolution, aspect and UI
@@ -189,8 +189,8 @@ pub fn start_ultrawide(game_dir: Option<&Path>) {
     }
 }
 
-/// The Resolution option's size (`MORFIN_RESOLUTION`) when the title's own
-/// mode list lacks it (3440x1440 or a 16:10 preset). These sizes need
+/// the Resolution option's size (`MORFIN_RESOLUTION`) when the title's own
+/// mode list lacks it (3440x1440 or a 16:10 preset). these sizes need
 /// [`morfin_host_ultrawide`]'s any-resolution patches, which this then starts
 /// with that size whatever the Ultrawide toggle says.
 fn unlisted_resolution() -> Option<(u32, u32)> {
@@ -199,7 +199,7 @@ fn unlisted_resolution() -> Option<(u32, u32)> {
     (!morfin_host_game::settings::title_lists(w, h)).then_some((w, h))
 }
 
-/// Loads the `.dll` and `.asi` mods ([`mod_dirs`], [`load_folders`]), unless
+/// loads the `.dll` and `.asi` mods ([`mod_dirs`], [`load_folders`]), unless
 /// `MORFIN_NO_MODS=1`.
 pub fn load_mods() {
     if std::env::var("MORFIN_NO_MODS").is_ok_and(|v| v.trim() == "1") {

@@ -1,10 +1,10 @@
-//! First-person base FOV at the title's final camera handoff, build 1.0.2.1.
+//! first-person base FOV at the title's final camera handoff, build 1.0.2.1.
 //!
-//! References (MIT, no code imported): ChuangHoward902/gta6-fov-wheel,
+//! references (MIT, no code imported): ChuangHoward902/gta6-fov-wheel,
 //! 83a740dc, README (nominal vertical FOV and lens scaling), and
 //! erfet/VI-FirstPerson, 03f6642e, src/main.cpp (final frame vs feedback).
-//! The director selection and stack call site below come from the local build.
-//! See also larpcity/larp#490 for the horizontal 16:9 convention.
+//! the director selection and stack call site below come from the local build.
+//! see also larpcity/larp#490 for the horizontal 16:9 convention.
 
 use morfin_host_loader::callhook::{self, Regs};
 use std::sync::OnceLock;
@@ -32,9 +32,9 @@ fn trace_lens() -> bool {
     *TRACE.get_or_init(|| std::env::var("MORFIN_TRACE_FOV").as_deref() == Ok("1"))
 }
 
-/// The reference is approximate. Apply a constant magnification change to
+/// the reference is approximate. apply a constant magnification change to
 /// the actual lens so a zoom, including its easing, keeps the same ratio.
-/// The frame copy at 0x53afaa0 accepts 1..=130 vertical degrees.
+/// the frame copy at 0x53afaa0 accepts 1..=130 vertical degrees.
 fn adjusted(native: f32, horizontal: f32) -> Option<f32> {
     if !(70.0..=120.0).contains(&horizontal) || !(1.0..=130.0).contains(&native) {
         return None;
@@ -56,9 +56,9 @@ struct Selection {
 }
 
 impl Selection {
-    // The title's exclusive gameplay check (0x34fbb0), plus the camera
-    // list built at 0xc6c7d9. Only accept the two gameplay classes tested
-    // at 0xc6c67c and 0xc6c699. Skip blends and separate optical cameras.
+    // the title's exclusive gameplay check (0x34fbb0), plus the camera
+    // list built at 0xc6c7d9. only accept the two gameplay classes tested
+    // at 0xc6c67c and 0xc6c699. skip blends and separate optical cameras.
     fn gameplay_only(self) -> bool {
         self.directors == 1
             && self.gameplay != 0
@@ -69,7 +69,7 @@ impl Selection {
     }
 
     /// # Safety
-    /// A live gameplay selection with its director and a live or null view.
+    /// a live gameplay selection with its director and a live or null view.
     unsafe fn lens(self, base: usize, view: usize) -> Option<f32> {
         let director = self.director;
         // SAFETY: the live gameplay director's vtable, render state (0x5406d30),
@@ -85,8 +85,8 @@ impl Selection {
             }
         }
 
-        // Require actual mode 2, never the requested mode or its fallback.
-        // SAFETY: the accessor returns a live view component or null. The
+        // require actual mode 2, never the requested mode or its fallback.
+        // SAFETY: the accessor returns a live view component or null. the
         // director's independent output frame was copied at 0x53af717.
         unsafe {
             if view == 0
@@ -101,11 +101,11 @@ impl Selection {
 }
 
 // SAFETY: called synchronously by the camera thread between selection
-// and publication, with the verified image mapped. The title holds both
-// winning objects alive here. No object pointer survives this call.
+// and publication, with the verified image mapped. the title holds both
+// winning objects alive here. no object pointer survives this call.
 unsafe fn gameplay_lens(base: usize) -> Option<f32> {
     // SAFETY: the list counts, winners and class have just been committed
-    // by 0xc6c9a7..0xc6caf5. All globals are in this build's mapped data.
+    // by 0xc6c9a7..0xc6caf5. all globals are in this build's mapped data.
     let selected = unsafe {
         Selection {
             gameplay: ((base + GAMEPLAY) as *const usize).read(),
@@ -144,8 +144,8 @@ unsafe fn gameplay_lens(base: usize) -> Option<f32> {
 }
 
 fn apply(lens: &mut f32, native: f32, horizontal: f32) {
-    // A different value is a later override or a reused, already adjusted
-    // frame. Never derive a new angle from our previous output.
+    // a different value is a later override or a reused, already adjusted
+    // frame. never derive a new angle from our previous output.
     if lens.to_bits() == native.to_bits()
         && let Some(value) = adjusted(native, horizontal)
     {
@@ -173,7 +173,7 @@ unsafe extern "C" fn before_publish(regs: *mut Regs) {
     // SAFETY: checked publisher call, during the camera update.
     if let Some(native) = unsafe { gameplay_lens(base) } {
         // SAFETY: RCX points at the caller's aligned, private stack frame.
-        // Only this field changes. The title publishes it at 0xf5202a.
+        // only this field changes. the title publishes it at 0xf5202a.
         let lens = unsafe { &mut *((regs.rcx as usize + FOV) as *mut f32) };
         let before = *lens;
         apply(lens, native, horizontal);
@@ -193,7 +193,7 @@ fn supported(hash: &str) -> bool {
     hash.eq_ignore_ascii_case(BUILD)
 }
 
-/// Called only after the selector hook succeeds, before title startup.
+/// called only after the selector hook succeeds, before title startup.
 ///
 /// # Safety
 /// `base` is the mapped title image identified by `hash`, still idle.
@@ -202,7 +202,7 @@ pub(super) unsafe fn install(hash: &str, base: usize) {
         return;
     }
     // lea rcx,[rsp+1d0h] immediately before the sole call to the publisher.
-    // Check the stack argument, the publisher's copy and the FOV store.
+    // check the stack argument, the publisher's copy and the FOV store.
     const CHECKS: &[(usize, &[u8])] = &[
         (PUBLISH_CALL - 8, &[0x48, 0x8d, 0x8c, 0x24, 0xd0, 1, 0, 0]),
         (0x00f5_202a, &[0xe8, 0x81, 0xd8, 0x45, 0x04]),

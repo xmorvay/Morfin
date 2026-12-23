@@ -38,7 +38,7 @@ pub fn run(
     use morfin_host_hle::{HleResolver, HostPolicy};
     use morfin_host_loader::{BindReport, UnimplementedPolicy, WithTitleDlls};
 
-    // A title that relaunched itself: the old process must be gone first.
+    // a title that relaunched itself: the old process must be gone first.
     morfin_host_hle::modules::lifecycle::wait_for_previous();
     let cfg = morfin_host_core::Config::load()?;
     let original = std::fs::read(exe).with_context(|| format!("reading {}", exe.display()))?;
@@ -60,7 +60,7 @@ pub fn run(
         None => println!("build          unknown ({hash})"),
     }
 
-    // Patch only the loader's private copy. The original hash selects the
+    // patch only the loader's private copy. the original hash selects the
     // supported image, and both ends of the table must be file-backed.
     if hash.as_str() == gi_ultra::BUILD {
         let start = prepared.info.rva_to_file_offset(gi_ultra::TABLE);
@@ -76,17 +76,17 @@ pub fn run(
     let shaders = cfg.cache_subdir("shaders")?;
     morfin_host_hle::modules::d3d12x::use_shader_cache(shaders.clone());
     crate::translate::install_startup_journal(shaders, crate::BUILD_ID);
-    // Our replacement shaders, before the title starts.
+    // our replacement shaders, before the title starts.
     morfin_host_hle::modules::d3d12x::shader_replace::open().map_err(anyhow::Error::msg)?;
     // DirectStorage's decoded results, beside the translations.
     morfin_host_hle::modules::dstorage::use_cache(cfg.cache_subdir("dstorage")?);
     let image = morfin_host_loader::load(&prepared, &images)?;
-    // The title's watchdog is fed while a draw or dispatch waits for its
+    // the title's watchdog is fed while a draw or dispatch waits for its
     // pipeline (`morfin_host_gpu::pipeline`, "wait for every pipeline").
     if let Some(heartbeat) = morfin_host_loader::watchdog_heartbeat(image.base(), &prepared.original_hash) {
         morfin_host_hle::modules::d3d12x::feed_watchdog_at(heartbeat);
     }
-    // The program is mapped from the copy `load` wrote: the file's bytes
+    // the program is mapped from the copy `load` wrote: the file's bytes
     // and their patched copy are not read again, and were held for the
     // whole run (two blocks of 114.7 MB each for the title, in
     // physical memory: one run's memory map).
@@ -107,7 +107,7 @@ pub fn run(
     });
     let wanted = |dll: &str| title_dll(&resolver.host, dll);
     let title_dir = exe.parent().unwrap_or(Path::new("."));
-    // A missing manifest leaves id 0 and no storage quota.
+    // a missing manifest leaves id 0 and no storage quota.
     let manifest =
         std::fs::read_to_string(title_dir.join("MicrosoftGame.config")).unwrap_or_default();
     let title = morfin_host_hle::runtime::Title::from_manifest(&manifest);
@@ -118,7 +118,7 @@ pub fn run(
         storage.display(),
         title.storage_bytes >> 20
     );
-    // The console's fixed drives: the package as `G:`, temporary files `T:`.
+    // the console's fixed drives: the package as `G:`, temporary files `T:`.
     morfin_host_hle::modules::files::mount_at('G', title_dir);
     let temp = cfg.data_subdir(&format!("{:08X}/temp", title.id))?;
     morfin_host_hle::modules::files::mount_at('T', &temp);
@@ -165,10 +165,10 @@ pub fn run(
         return Ok(());
     }
     morfin_host_gpu::dlss::nr::begin_run(temp.with_file_name("nr-session.lock"), crate::BUILD_ID);
-    // Host device creation (including upscaler setup) can map driver caches
+    // host device creation (including upscaler setup) can map driver caches
     // before the title has a chance to reserve its 32-bit graphics heap.
     morfin_host_hle::modules::xmem::reserve_low4g_cushion();
-    // Issue #121 / #96: prevent Windows display sleep and screensavers while playing
+    // issue #121 / #96: prevent Windows display sleep and screensavers while playing
     // (especially on gamepad / cutscenes where no mouse/keyboard events arrive).
     struct SleepInhibitGuard;
     impl Drop for SleepInhibitGuard {
@@ -196,7 +196,7 @@ pub fn run(
         }
         SleepInhibitGuard
     };
-    // On-screen button prompts (PC keyboard key caps, PlayStation, or stock Xbox):
+    // on-screen button prompts (PC keyboard key caps, PlayStation, or stock Xbox):
     //   MORFIN_PROMPTS env var overrides; otherwise `Prompts` in `bindings.ini`
     //   (`auto` selects PC keyboard key caps whenever `bindings.ini` is active).
     {
@@ -279,9 +279,9 @@ pub fn run(
         }
     }
     let _pad_release = PadReleaseGuard;
-    // Which processors title threads run on, before anything starts one.
+    // which processors title threads run on, before anything starts one.
     morfin_host_hle::modules::placement::start();
-    // The settings file before the hooks that read it.
+    // the settings file before the hooks that read it.
     let settings = morfin_host_hle::runtime::title().settings_file();
     let evidence = crate::evidence::begin(&settings, false)?;
     morfin_host_hle::settings::load(settings);
@@ -297,11 +297,11 @@ pub fn run(
     morfin_host_hle::modules::kernel::report_host_aborts();
     morfin_host_hle::modules::kernel::save_pipelines_on_console_close();
     morfin_host_hle::runtime::use_console_timers();
-    // Every thread's stack when the title stops for good (the stall observer).
+    // every thread's stack when the title stops for good (the stall observer).
     morfin_host_hle::modules::d3d12x::stacks_at_stall(morfin_host_loader::dump_stacks);
     #[cfg(feature = "diagnostics")]
     diagnostics();
-    // Before any hook: it aims the title's instructions at moved arrays, and a detour's copy of some would not follow.
+    // before any hook: it aims the title's instructions at moved arrays, and a detour's copy of some would not follow.
     crate::subrender::recording_threads(&hash, image.base());
     bvh_builder(&image, &hash)?;
     crate::hooks::constant_uploads(&hash, image.base());
@@ -325,7 +325,7 @@ pub fn run(
     crate::hooks::global_tables(&hash, image.base());
     crate::hooks::descriptor_tables(&hash, image.base());
     crate::hooks::wcheap_final(&hash, image.base());
-    // The PengVIn hook table checked the original image before any title thread starts.
+    // the PengVIn hook table checked the original image before any title thread starts.
     if let Some(sites)=morfin_tree {
         let level = std::env::var("MORFIN_TREE_LOD").ok()
             .and_then(|v| crate::tree_lod::parse_distance(&v))
@@ -339,8 +339,8 @@ pub fn run(
     })}?;
     crate::morfin_pause::install(image.base());
     let rr_at_start = dlss(&hash, &image)?;
-    // The upscaler is optional. The GPU is required for CPU-addressed
-    // textures, including the first water readback. Stop before spawn_main
+    // the upscaler is optional. the GPU is required for CPU-addressed
+    // textures, including the first water readback. stop before spawn_main
     // with the original initialization error instead of aborting there.
     morfin_host_gpu::require_gameplay_device().map_err(anyhow::Error::msg)?;
     if let Some(launch) = evidence {
@@ -382,7 +382,7 @@ pub fn run(
     let code = main
         .join()
         .map_err(|_| anyhow::anyhow!("title main thread panicked"))??;
-    // A direct entry-point return bypasses the CRT exit hook. Drain before
+    // a direct entry-point return bypasses the CRT exit hook. drain before
     // the loader's atexit handler ends the other threads.
     morfin_host_hle::modules::lifecycle::drain_saves();
     morfin_host_gpu::dlss::nr::clean_exit(code);
@@ -393,11 +393,11 @@ pub fn run(
     Ok(())
 }
 
-/// The title's calls into the console's ray-tracing structure builder
+/// the title's calls into the console's ray-tracing structure builder
 /// (`XboxBvhBuilder.dll`) go to `morfin_host_gpu::bvh`, which answers the prebuild with the host's
 /// sizes and the build, rehydrate and copy calls with host structures alone (the prebuild with
 /// the DLL's own when the host has no ray tracing), and the title's structure memory is the
-/// layer's buffers (`crate::hooks::bvh_memory`). Only if all four imports are there and both
+/// layer's buffers (`crate::hooks::bvh_memory`). only if all four imports are there and both
 /// memory functions are detoured; else no import is touched (a detour placed runs the function
 /// as it was), and nothing builds the title's structures.
 fn bvh_builder(image: &morfin_host_loader::LoadedImage, hash: &str) -> Result<()> {
@@ -410,7 +410,7 @@ fn bvh_builder(image: &morfin_host_loader::LoadedImage, hash: &str) -> Result<()
         ("?RehydrateRaytracingAccelerationStructureBatched2X@XboxBvhBuilder@@", bvh::rehydrate as *const () as usize),
         ("?CopyRaytracingAccelerationStructure@XboxBvhBuilder@@", bvh::copy as *const () as usize),
     ];
-    // All four first: one missing, or bound to nothing (the prebuild's is called without host
+    // all four first: one missing, or bound to nothing (the prebuild's is called without host
     // ray tracing), leaves every slot as it was.
     let bound = |symbol: &str| image.bound_import(DLL, symbol).is_some_and(|(_, at)| at != 0);
     if let Some((missing, _)) = imports.iter().find(|(symbol, _)| !bound(symbol)) {
@@ -433,10 +433,10 @@ fn bvh_builder(image: &morfin_host_loader::LoadedImage, hash: &str) -> Result<()
     Ok(())
 }
 
-/// Unless `MORFIN_UPSCALER=off`: the title's FidelityFX upscaler is answered
+/// unless `MORFIN_UPSCALER=off`: the title's FidelityFX upscaler is answered
 /// by DLSS or FSR (`morfin_host_gpu::dlss`, `morfin_host_gpu::fsr`): the four
 /// FidelityFX imports go to the layer and the title's upscaler pick is
-/// detoured to the FidelityFX path. Everything is checked first (the build's
+/// detoured to the FidelityFX path. everything is checked first (the build's
 /// hooks, the imports, NGX and AMD's runtime on the host device); each of
 /// the two missing is said, and with neither the title is left as it is.
 fn dlss(hash: &str, image: &morfin_host_loader::LoadedImage) -> Result<bool> {
@@ -467,7 +467,7 @@ fn dlss(hash: &str, image: &morfin_host_loader::LoadedImage) -> Result<bool> {
         not_used(&format!("no import {missing}"));
         return Ok(false);
     }
-    // Each upscaler readied by itself: one missing leaves the other.
+    // each upscaler readied by itself: one missing leaves the other.
     let mut ready = false;
     for (upscaler, name, prepared) in [
         (dlss::DLSS, "DLSS", dlss::prepare()),
@@ -490,8 +490,8 @@ fn dlss(hash: &str, image: &morfin_host_loader::LoadedImage) -> Result<bool> {
         not_used("none of DLSS, FSR and XeSS is there");
         return Ok(false);
     }
-    // The imports first: only the FidelityFX path calls them, and it is not
-    // taken until the pick is detoured. The console's FidelityFX code is
+    // the imports first: only the FidelityFX path calls them, and it is not
+    // taken until the pick is detoured. the console's FidelityFX code is
     // never called.
     for (symbol, entry) in imports {
         image.hook_import(DLL, symbol, entry)?;
@@ -499,9 +499,9 @@ fn dlss(hash: &str, image: &morfin_host_loader::LoadedImage) -> Result<bool> {
     }
     let hooked = crate::hooks::upscaler_mode(image.base(), &mode);
     if hooked {
-        // Frame generation goes by the upscaler dispatch's inputs.
+        // frame generation goes by the upscaler dispatch's inputs.
         crate::hooks::camera_source(hash, image.base());
-        // Each generator's answer: DLSS's where Streamline is set up,
+        // each generator's answer: DLSS's where Streamline is set up,
         // AMD's where its runtime loads (`morfin_host_hle::ffx::prepare`).
         for line in morfin_host_hle::dlssfg::prepare() {
             println!("dlss           {line}");
@@ -516,10 +516,10 @@ fn apply_denoiser_patches(hash: &str, base: usize, _rr_active: bool) {
     };
     let setting = std::env::var("MORFIN_TITLE_DENOISERS").unwrap_or_default();
     let setting = setting.trim();
-    // Keep the title's reflection & shadow denoisers intact by default even
+    // keep the title's reflection & shadow denoisers intact by default even
     // when Ray Reconstruction is active: disabling the reflection spatial
     // filters causes car-window red/salmon reflection artifacts and up to
-    // 16-34% reflective-scene GPU regressions (PR #930 A/B). Explicit opt-in
+    // 16-34% reflective-scene GPU regressions (PR #930 A/B). explicit opt-in
     // remains available via `MORFIN_TITLE_DENOISERS=0` or `=reflections`.
     let (why, lists): (&str, &[&[morfin_host_game::CodePatch]]) = if setting == "0" {
         ("MORFIN_TITLE_DENOISERS=0", &[build.denoiser_filters, build.denoiser_histories])
@@ -543,7 +543,7 @@ fn apply_denoiser_patches(hash: &str, base: usize, _rr_active: bool) {
     }
 }
 
-/// The debugging aids (README): scheduled stack dumps.
+/// the debugging aids (README): scheduled stack dumps.
 #[cfg(feature = "diagnostics")]
 fn diagnostics() {
     morfin_host_loader::dump_stacks_on_schedule();
@@ -555,20 +555,20 @@ fn title_dll(host: &morfin_host_hle::HostPolicy, dll: &str) -> bool {
     !host.allows(dll) && !morfin_host_hle::registry().iter().any(|m| m.serves(dll))
 }
 
-/// Title DLLs the title loads itself (`LoadLibrary`) that nothing imports,
+/// title DLLs the title loads itself (`LoadLibrary`) that nothing imports,
 /// e.g. The title's upscaler behind its FidelityFX loader.
 struct LateDlls {
     host: morfin_host_hle::HostPolicy,
     title_dir: std::path::PathBuf,
     cache_dir: std::path::PathBuf,
     policy: morfin_host_loader::UnimplementedPolicy,
-    /// Every title DLL mapped so far, to bind new ones against.
+    /// every title DLL mapped so far, to bind new ones against.
     mapped: std::sync::Mutex<Vec<(String, morfin_host_loader::LoadedImage)>>,
     lock: LoaderLock,
 }
 
 impl LateDlls {
-    /// Every `LoadLibrary` of the title comes here first. Returns a title
+    /// every `LoadLibrary` of the title comes here first. returns a title
     /// image called `file`, mapping it and the title DLLs it needs first,
     /// binding them and running their `DllMain` on the calling thread, as
     /// the Windows loader would; `None` if `file` is no title image.
@@ -578,7 +578,7 @@ impl LateDlls {
         show: impl Fn(&str, morfin_host_loader::BindReport),
     ) -> Result<Option<usize>> {
         use morfin_host_hle::runtime::{forget_image, image_named, set_image_path};
-        // Waits while another thread initialises a DLL; a `DllMain` that
+        // waits while another thread initialises a DLL; a `DllMain` that
         // loads another DLL re-enters.
         self.lock.hold(|| {
             if let Some(base) = image_named(file) {
@@ -610,7 +610,7 @@ impl LateDlls {
                     show(name, dll.bind_imports(&resolver, self.policy)?);
                     set_image_path(dll.base(), &self.title_dir.join(name));
                 }
-                // Visible before their `DllMain`s run, which may load more.
+                // visible before their `DllMain`s run, which may load more.
                 mapped.extend(new.iter().cloned());
                 new
             };
@@ -624,7 +624,7 @@ impl LateDlls {
             let Some((i, error)) = failed else {
                 return Ok(new.last().map(|(_, dll)| dll.base()));
             };
-            // As `LoadLibrary` does when a `DllMain` fails: detach what this
+            // as `LoadLibrary` does when a `DllMain` fails: detach what this
             // load attached (the failed one too) and unmap all of it.
             let bases: Vec<_> = new.iter().map(|(_, d)| d.base()).collect();
             self.mapped
@@ -645,7 +645,7 @@ impl LateDlls {
     }
 }
 
-/// The Windows loader lock's shape: one thread at a time, re-entered by
+/// the Windows loader lock's shape: one thread at a time, re-entered by
 /// the thread that holds it.
 #[derive(Default)]
 struct LoaderLock {

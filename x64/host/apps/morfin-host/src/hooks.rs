@@ -1,4 +1,4 @@
-//! Hooks in the title's own code, placed before it runs: the table for
+//! hooks in the title's own code, placed before it runs: the table for
 //! the build is `morfin_host_game::hooks`, the detours are the loader's, and
 //! what a hook learns goes to the graphics side.
 
@@ -21,12 +21,12 @@ fn opt_fence_wait_enabled() -> bool {
     }
 }
 
-/// Installs the native WaitOnAddress fence wait on the supported retail build
+/// installs the native WaitOnAddress fence wait on the supported retail build
 /// unless disabled via `MORFIN_OPT_FENCE_WAIT=0` (`larpcity/larp#4477`).
 pub fn fence_wait(blake3_hex: &str, base: usize) {
-    // The title's recursive locks also wait when GPU fence detours are off.
+    // the title's recursive locks also wait when GPU fence detours are off.
     watchdog_lock::install(blake3_hex, base);
-    // Cache the switch before title threads run, even with the detour off.
+    // cache the switch before title threads run, even with the detour off.
     #[cfg(feature = "diagnostics")]
     morfin_host_gpu::fence::waits::enabled();
     if !opt_fence_wait_enabled() {
@@ -54,12 +54,12 @@ pub fn fence_wait(blake3_hex: &str, base: usize) {
     }
 }
 
-/// #1889: the worker at +0x27efac enters the title's recursive lock. Its
+/// #1889: the worker at +0x27efac enters the title's recursive lock. its
 /// contended path at +0xa7c3ee loops immediately when +0x6180 cannot retain
-/// a semaphore slot. A failed compare normally updates the caller's snapshot
-/// and the loop makes progress. An unchanged, unavailable slot can burn a
-/// whole processor until the watchdog fires. Back off only in that case.
-/// This cannot repair a stale object or replace a missing unlock.
+/// a semaphore slot. a failed compare normally updates the caller's snapshot
+/// and the loop makes progress. an unchanged, unavailable slot can burn a
+/// whole processor until the watchdog fires. back off only in that case.
+/// this cannot repair a stale object or replace a missing unlock.
 mod watchdog_lock {
     use std::cell::Cell;
     use std::sync::OnceLock;
@@ -81,14 +81,14 @@ mod watchdog_lock {
             tracing::warn!("hook: lock retry unavailable for this build");
             return;
         }
-        // SAFETY: this exact image is mapped before title execution. The
+        // SAFETY: this exact image is mapped before title execution. the
         // caller passes the semaphore, a count of one and a stack snapshot.
         let original = unsafe { std::mem::transmute::<usize, Wait>(base + WAIT) };
         if WAIT_FN.set(original).is_err() {
             return;
         }
         // SAFETY: the loader verifies the direct call and its destination.
-        // No other call to the semaphore helper is redirected.
+        // no other call to the semaphore helper is redirected.
         match unsafe { morfin_host_loader::call_site(base + CALL, &ORIGINAL, wait as *const () as usize) } {
             Ok(()) => tracing::info!("hook: recursive lock retry backoff enabled"),
             Err(error) => tracing::warn!(%error, "hook: lock retry not installed"),
@@ -106,7 +106,7 @@ mod watchdog_lock {
 
     impl Retries {
         fn pause(&mut self, semaphore: usize, before: u64, after: u64, result: u8) -> bool {
-            // The low seven bits are the slot, 127 requests a new one.
+            // the low seven bits are the slot, 127 requests a new one.
             if result != 0 || before != after || after & 127 == 127 {
                 self.repeats = 0;
                 return false;
@@ -126,7 +126,7 @@ mod watchdog_lock {
     unsafe extern "system" fn wait(semaphore: usize, count: u32, snapshot: *mut u64) -> u8 {
         thread_local! { static RETRIES: Cell<Retries> = Cell::default(); }
         let original = WAIT_FN.get().expect("published before the call site");
-        // SAFETY: the snapshot belongs to this caller's stack. Only the
+        // SAFETY: the snapshot belongs to this caller's stack. only the
         // original function reads or modifies the shared semaphore.
         let (before, result, after) = unsafe {
             let before = snapshot.read();
@@ -186,10 +186,10 @@ mod watchdog_lock {
     }
 }
 
-/// Detours the title's spatial audio endpoint initializer
+/// detours the title's spatial audio endpoint initializer
 /// (`morfin_host_game::hooks::SpatialAudioInit`) to diagnose COM failures on the
 /// default endpoint and fall back to a working spatial render endpoint.
-/// Call before the title runs. Ported from larpcity/larp v1.3.0 (#3179).
+/// call before the title runs. ported from larpcity/larp v1.3.0 (#3179).
 pub fn spatial_audio_init(blake3_hex: &str, base: usize) {
     let Some(spec) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.spatial_audio_init.as_ref()) else {
         tracing::debug!("hook: none for this build (spatial audio fallback)");
@@ -209,8 +209,8 @@ pub fn spatial_audio_init(blake3_hex: &str, base: usize) {
     }
 }
 
-/// Release the stream manager's lock even when the mixer has no output.
-/// This leaves endpoint selection and the nonzero-output path unchanged.
+/// release the stream manager's lock even when the mixer has no output.
+/// this leaves endpoint selection and the nonzero-output path unchanged.
 ///
 /// # Safety
 /// `base` must map the image identified by `blake3_hex` before the title runs.
@@ -219,7 +219,7 @@ pub unsafe fn audio_mix_unlock(blake3_hex: &str, base: usize) {
         tracing::debug!("hook: none for this build (audio mix unlock)");
         return;
     };
-    // SAFETY: the caller supplies the idle image for this table. The loader
+    // SAFETY: the caller supplies the idle image for this table. the loader
     // checks the original branch bytes before changing its displacement.
     match unsafe { morfin_host_loader::patch(base + p.rva, p.old, p.new) } {
         Ok(()) => tracing::info!("hook: audio mix unlocks when it has no output (title+{:#x})", p.rva),
@@ -233,7 +233,7 @@ struct FenceDesc {
     compare: usize,
 }
 
-/// Safety-net `WaitOnAddress` timeout in `fence_wait_detour` (LarpCity #5602).
+/// safety-net `WaitOnAddress` timeout in `fence_wait_detour` (LarpCity #5602).
 /// `fence::set()` wakes waiters immediately via `WakeByAddressAll`, so 25 ms
 /// avoids 1 ms OS timer wakeups on every 16–35 ms GPU-bound frame.
 const FENCE_WAIT_TIMEOUT_MS: u32 = 25;
@@ -289,7 +289,7 @@ extern "system" fn fence_wait_detour(obj: *const c_void, expected: u64, desc: *c
             return;
         }
     }
-    // One sample across wakes and retries, excluding spins and the original call.
+    // one sample across wakes and retries, excluding spins and the original call.
     #[cfg(feature = "diagnostics")]
     let finish_wait = morfin_host_gpu::fence::waits::start_title();
     loop {
@@ -327,14 +327,14 @@ extern "system" fn fence_wait_detour(obj: *const c_void, expected: u64, desc: *c
     }
 }
 
-/// Patches the title's constant buffer uploads in the image at `base` to
+/// patches the title's constant buffer uploads in the image at `base` to
 /// allocate on 256 bytes of the transient pool, if it is a build we have
 /// them for (`morfin_host_game::hooks::Hooks::constant_alignments`): a table's
 /// constant view in the fed graphics heap is then on 256 bytes of its card
 /// buffer, and bound where it is with no copy where no heap view reads it
-/// (`morfin_host_gpu`'s `draw::table_constants`). Without them such a view is
+/// (`morfin_host_gpu`'s `draw::table_constants`). without them such a view is
 /// copied into the list's scratch memory there, as any view off 256 bytes
-/// is. Call before the title runs.
+/// is. call before the title runs.
 pub fn constant_uploads(blake3_hex: &str, base: usize) {
     let Some(hooks) = morfin_host_game::hooks::hooks(blake3_hex).filter(|h| !h.constant_alignments.is_empty()) else {
         tracing::warn!("hook: none for this build (constant buffer uploads): tables' constant views are copied");
@@ -362,11 +362,11 @@ pub fn constant_uploads(blake3_hex: &str, base: usize) {
     );
 }
 
-/// The write-combined heap's size given to the title in place of the
+/// the write-combined heap's size given to the title in place of the
 /// console's: the most its allocator's u32 offsets hold, on the heap's
 /// 2 MiB pages.
 const WC_HEAP: u64 = 0xF000_0000;
-/// The alias pool's pages given to the title in place of the console's
+/// the alias pool's pages given to the title in place of the console's
 /// (2 GiB): the title turns the count into bytes in 32 bits.
 const ALIAS_PAGES: u32 = 0x8000;
 
@@ -374,7 +374,7 @@ const ALIAS_PAGES: u32 = 0x8000;
 static WC_HEAP_ALLOC: AtomicUsize = AtomicUsize::new(0);
 static WC_HEAP_FREE: AtomicUsize = AtomicUsize::new(0);
 
-/// In place of `xmem_extheap_alloc_vfn(allocator, size, align)`: the
+/// in place of `xmem_extheap_alloc_vfn(allocator, size, align)`: the
 /// function as it was, then the pages of what it handed out are committed
 /// if the allocator is the write-combined heap's (`morfin_host_gpu::wcdemand`).
 extern "system" fn wc_heap_alloc(allocator: u64, size: u64, align: u64) -> u64 {
@@ -386,7 +386,7 @@ extern "system" fn wc_heap_alloc(allocator: u64, size: u64, align: u64) -> u64 {
     at
 }
 
-/// In place of `xmem_extheap_free_vfn(allocator, address)`: the pages only
+/// in place of `xmem_extheap_free_vfn(allocator, address)`: the pages only
 /// this allocation holds are given back, then the function as it was.
 extern "system" fn wc_heap_free(allocator: u64, at: u64) -> u64 {
     morfin_host_hle::wcdemand::freeing(allocator as usize, at as usize);
@@ -396,22 +396,22 @@ extern "system" fn wc_heap_free(allocator: u64, at: u64) -> u64 {
     original(allocator, at)
 }
 
-/// Gives the title's write-combined heap and its alias pool room past the
+/// gives the title's write-combined heap and its alias pool room past the
 /// console's (`morfin_host_game::hooks::Capacities`), in the image at `base`,
-/// if it is a build we have them for. Both are sized for the console's
+/// if it is a build we have them for. both are sized for the console's
 /// memory, by the model the title sees, and the title stops at a break
 /// when its render targets do not fit: at the render sizes and quality
 /// options this host is given they do not (the pool's placer wanted 811
 /// and 1293 MiB of its 710; the heap had no range for a target of the
-/// output's size). Here neither size is memory: the heap is a reservation
+/// output's size). here neither size is memory: the heap is a reservation
 /// committed as the title allocates from it (`morfin_host_gpu::wcdemand`), and
 /// the pool's pages are a section never committed, its targets and buffers
 /// on the card only (`morfin_host_gpu::regions`).
 ///
-/// The pool's page numbers lie in a table in the image with room for 1 GiB
+/// the pool's page numbers lie in a table in the image with room for 1 GiB
 /// of pages, so the table moves to memory of ours near the image and the
 /// four instructions that address it are aimed there; without that the
-/// pool keeps the console's size. Call before the title runs.
+/// pool keeps the console's size. call before the title runs.
 pub fn capacities(blake3_hex: &str, base: usize) {
     let Some(c) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.capacities.as_ref()) else {
         tracing::warn!("hook: none for this build (capacities): the write-combined heap and the alias pool are the console's");
@@ -420,8 +420,8 @@ pub fn capacities(blake3_hex: &str, base: usize) {
     morfin_host_hle::title_wc_heap(base + c.wc_heap_allocator);
     install_wc_demand(c, base);
     let target = crate::mods::ultrawide_target();
-    // Native and oversized ini runs can write these same capacity sites.
-    // Settle those before touching any site. A rejected patch falls back
+    // native and oversized ini runs can write these same capacity sites.
+    // settle those before touching any site. a rejected patch falls back
     // to the ordinary title path, a successful one owns all three pools.
     if target.is_some_and(|t| !t.hosted) && morfin_host_ultrawide::settle() {
         tracing::info!("hook: VI-Ultrawide owns the render pools and back-buffer budget");
@@ -432,7 +432,7 @@ pub fn capacities(blake3_hex: &str, base: usize) {
 }
 
 fn install_wc_demand(c: &morfin_host_game::hooks::Capacities, base: usize) {
-    // The heap committed as it is used: both entries hooked, or the heap
+    // the heap committed as it is used: both entries hooked, or the heap
     // stays the title's own commit (at the size patched below).
     let entries = [
         ("xmem_extheap_alloc_vfn", c.wc_heap_alloc, wc_heap_alloc as *const () as usize, &WC_HEAP_ALLOC),
@@ -446,7 +446,7 @@ fn install_wc_demand(c: &morfin_host_game::hooks::Capacities, base: usize) {
         Some((name, f, ..)) => tracing::warn!("hook: {name} at title+{:#x} is not the code the table names", f.rva),
         None => {
             // SAFETY: the table is for this exact image (its hash), mapped at `base`, its
-            // entries compared above, and no title code runs yet. The alloc's detour goes
+            // entries compared above, and no title code runs yet. the alloc's detour goes
             // first: alone it commits pages that are committed already.
             let placed = entries.iter().all(|&(name, f, hook, original)| {
                 match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
@@ -465,8 +465,8 @@ fn install_wc_demand(c: &morfin_host_game::hooks::Capacities, base: usize) {
     }
 }
 
-/// Only a complete set of checked patches qualifies for Series S DLAA.
-/// Back buffers still need their own budget if any of these steps fail.
+/// only a complete set of checked patches qualifies for Series S DLAA.
+/// back buffers still need their own budget if any of these steps fail.
 fn enlarge_render_pools(c: &morfin_host_game::hooks::Capacities, base: usize) -> bool {
     // SAFETY (every patch below): the table is for this exact image (its
     // hash), mapped at `base`; each patch replaces bytes it compares
@@ -496,7 +496,7 @@ fn enlarge_render_pools(c: &morfin_host_game::hooks::Capacities, base: usize) ->
             return false;
         }
     };
-    // An instruction that addresses the table, aimed at `to`.
+    // an instruction that addresses the table, aimed at `to`.
     let lea = |rva: usize, head: [u8; 3], to: usize| -> Option<[u8; 7]> {
         let disp = i32::try_from(to as i64 - (base + rva + 7) as i64).ok()?;
         let mut code = [0u8; 7];
@@ -518,7 +518,7 @@ fn enlarge_render_pools(c: &morfin_host_game::hooks::Capacities, base: usize) ->
         moved += 1;
     }
     if moved < c.alias_page_table_uses.len() {
-        // All four or none: the page allocation fills the table the placer reads.
+        // all four or none: the page allocation fills the table the placer reads.
         for &(rva, head) in &c.alias_page_table_uses[..moved] {
             if let (Some(old), Some(new)) = (lea(rva, head, image), lea(rva, head, table)) {
                 // SAFETY: as above; the bytes written a moment ago.
@@ -556,20 +556,20 @@ fn enlarge_render_pools(c: &morfin_host_game::hooks::Capacities, base: usize) ->
     heap == c.wc_heap.len() && pages == c.alias_pages.len()
 }
 
-/// The budget of the block the title's back buffers are carved from, sized
+/// the budget of the block the title's back buffers are carved from, sized
 /// for this run's output. `tex_backbuffers_create_q`
 /// (title+0x247AD10; once, from the render thread's device init) hands a
 /// budget by console class to an allocation hook, which takes one block of
 /// that size and carves every back buffer from it; the title then breaks
-/// unless under 2 MiB of the block is left. So the budget is the use
+/// unless under 2 MiB of the block is left. so the budget is the use
 /// rounded up to 2 MiB, not a most: the stock Series X one (two 4K
 /// buffers) starts at no other output, and the stock Series S one (a
 /// 1080p set and the UI plane's 4K set) not at 4K, where the UI plane is
 /// off (issue: Series S with the 4K output a Series X run saved asserted
 /// at title+0x247AF2D).
 ///
-/// Each set has two RGBA8 buffers in 128x128 tiles of 64 KiB. The title
-/// uses a 4K UI plane below 4K and none at 4K. With VI-Ultrawide applied
+/// each set has two RGBA8 buffers in 128x128 tiles of 64 KiB. the title
+/// uses a 4K UI plane below 4K and none at 4K. with VI-Ultrawide applied
 /// the UI can have its own scale, and the leftover check is disabled.
 fn backbuffer_budget(
     c: &morfin_host_game::hooks::Capacities,
@@ -580,7 +580,7 @@ fn backbuffer_budget(
     let sites = c.backbuffer_budget;
     let early = budget_now(morfin_host_hle::settings::output_size(), target.is_some())
         .map(|(w, h)| ((w, h), patch_backbuffer_budget(&sites, base, w, h, None)));
-    // The first settings apply settles any pending resolution. Patch each
+    // the first settings apply settles any pending resolution. patch each
     // site once and only certify the actual output for Series S DLAA.
     morfin_host_hle::settings::on_output(move |w, h| {
         let ((w, h), ui) = backbuffer_target((w, h), target, morfin_host_ultrawide::settle);
@@ -595,7 +595,7 @@ fn backbuffer_budget(
     });
 }
 
-/// Even a listed mode can be superseded by the Ultrawide toggle.
+/// even a listed mode can be superseded by the Ultrawide toggle.
 fn budget_now(output: Option<(u32, u32)>, pending: bool) -> Option<(u32, u32)> {
     output.filter(|&(w, h)| !pending && morfin_host_game::settings::title_lists(w, h))
 }
@@ -625,7 +625,7 @@ fn backbuffer_budget_for(w: u32, h: u32, ui: Option<(u32, u32)>) -> Option<u32> 
     u32::try_from((ui_plane + 2 * surface(w, h)).next_multiple_of(0x20_0000)).ok()
 }
 
-/// The back-buffer block's budget patched for a `w` x `h` output, once a run.
+/// the back-buffer block's budget patched for a `w` x `h` output, once a run.
 fn patch_backbuffer_budget(
     sites: &[(usize, u8, u32); 2],
     base: usize,
@@ -671,13 +671,13 @@ struct RangeAllocatorHook {
 }
 
 impl RangeAllocatorHook {
-    /// The four free/alloc helpers take this same owner-counted lock. Holding
+    /// the four free/alloc helpers take this same owner-counted lock. holding
     /// it across the original call also covers the initial size reads and the
-    /// tail call that consumes the slot. As in the helpers, the title must
+    /// tail call that consumes the slot. as in the helpers, the title must
     /// return normally for the matching unlock to run.
     unsafe fn ensure(&self, original: SlotEnsureFn, this: usize, size: u32, slot: usize) -> usize {
         // SAFETY: the caller supplies the original arguments and the mapped
-        // allocator's functions, lock object and aligned globals. Snapshot
+        // allocator's functions, lock object and aligned globals. snapshot
         // under the lock, but leave all logging until after the unlock.
         let (out, geometry) = unsafe {
             (self.lock)(self.object);
@@ -710,7 +710,7 @@ impl RangeAllocatorHook {
 unsafe extern "system" fn slot_ensure_locked(this: usize, size: u32, slot: usize) -> usize {
     let hook = RANGE_ALLOCATOR.get().expect("set before placing the slot detour");
     // SAFETY: the loader publishes the displaced entry before enabling the
-    // detour. The caller is the title's slot ensure caller on this build.
+    // detour. the caller is the title's slot ensure caller on this build.
     unsafe {
         let original = std::mem::transmute::<usize, SlotEnsureFn>(
             SLOT_ENSURE_ORIGINAL.load(Ordering::Acquire),
@@ -719,13 +719,13 @@ unsafe extern "system" fn slot_ensure_locked(this: usize, size: u32, slot: usize
     }
 }
 
-/// Serialize slot changes and reject the -1 link in the free-node test (#344).
-/// Ported from larpcity/larp#709 by deebsy, based on lobomfz/VIctory-xmem#466
+/// serialize slot changes and reject the -1 link in the free-node test (#344).
+/// ported from larpcity/larp#709 by deebsy, based on lobomfz/VIctory-xmem#466
 /// by vMohammad24 (GPL-3.0-or-later). VODKA ports by Kal0s-design and rinsrevenge.
 ///
 /// # Safety
 /// `base` must map the image identified by `blake3_hex` for the lifetime
-/// of the title. Install before any thread can execute the patched code.
+/// of the title. install before any thread can execute the patched code.
 pub unsafe fn range_allocator(blake3_hex: &str, base: usize) {
     let Some(r) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.range_allocator) else {
         tracing::debug!("hook: range allocator unavailable for this build");
@@ -733,8 +733,8 @@ pub unsafe fn range_allocator(blake3_hex: &str, base: usize) {
     };
     let f = r.slot_ensure;
     let p = r.is_free_node_head;
-    // Check both sites and the native lock functions before enabling either
-    // change. The loader also compares the displaced bytes at each write.
+    // check both sites and the native lock functions before enabling either
+    // change. the loader also compares the displaced bytes at each write.
     for (rva, expected) in [
         (f.rva, f.entry),
         (p.rva, p.old),
@@ -771,7 +771,7 @@ pub unsafe fn range_allocator(blake3_hex: &str, base: usize) {
         return;
     }
     // SAFETY: whole instructions with no relative operands or branch targets.
-    // No title thread runs until after the detour and patch are installed.
+    // no title thread runs until after the detour and patch are installed.
     if let Err(error) = unsafe {
         morfin_host_loader::detour(
             base + f.rva,
@@ -791,14 +791,14 @@ pub unsafe fn range_allocator(blake3_hex: &str, base: usize) {
     }
 }
 
-/// The title's functions as they were, for the detours below, and where
+/// the title's functions as they were, for the detours below, and where
 /// its globals for the pager's windows are.
 static RELEASE: AtomicUsize = AtomicUsize::new(0);
 static RELEASE_MAP: AtomicUsize = AtomicUsize::new(0);
 static VERTEX_FILLS: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
 static WINDOW_GLOBALS: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
 
-/// The pager's windows as the title's globals hold them now.
+/// the pager's windows as the title's globals hold them now.
 fn pager_windows() -> morfin_host_hle::streamed::Windows {
     // SAFETY: the title's globals, eight bytes each, in its mapped image
     // (their addresses were stored before any detour could run).
@@ -806,7 +806,7 @@ fn pager_windows() -> morfin_host_hle::streamed::Windows {
     morfin_host_hle::streamed::Windows { cpu: read(0), size: read(1), gpu: read(2) }
 }
 
-/// The physical chunks of a resource map as the title lays it out: counts
+/// the physical chunks of a resource map as the title lays it out: counts
 /// of virtual and physical chunks at +0 and +1, chunks of 24 bytes
 /// `{source, destination, size}` from +16, the physical ones after the
 /// virtual ones; (destination, size) of each.
@@ -827,12 +827,12 @@ unsafe fn physical_chunks(map: *const u8) -> Vec<(usize, usize)> {
     }
 }
 
-/// In place of `xmem_pager_writeback_ranges_if_unaliased_q(map)`, with the
+/// in place of `xmem_pager_writeback_ranges_if_unaliased_q(map)`, with the
 /// layer's allocator in the pager's place (`morfin_host_gpu::pager`): the map's
-/// physical chunks are final. The title's function does nothing else on a
+/// physical chunks are final. the title's function does nothing else on a
 /// console with a GPU, and with the pager's windows one it writes the
 /// chunks' cache lines back, which is the console's concern and not the
-/// host's. It has no result (what it leaves in the register is the window's
+/// host's. it has no result (what it leaves in the register is the window's
 /// address or its loop's counter).
 extern "system" fn chunks_placed(map: *const u8) {
     // SAFETY: the map the title passed, alive for this call.
@@ -840,14 +840,14 @@ extern "system" fn chunks_placed(map: *const u8) {
     morfin_host_hle::streamed::placed(pager_windows(), &chunks);
 }
 
-/// In place of `xmem_stream_free_single_chunk_q(address, size,
+/// in place of `xmem_stream_free_single_chunk_q(address, size,
 /// is_physical)`: a physical chunk stops being final, then the function
 /// gives it back (from then on it can be handed out again).
 extern "system" fn chunk_released(address: u64, size: u64, is_physical: u64) -> u64 {
     // SAFETY: as above, three arguments.
     let original: extern "system" fn(u64, u64, u64) -> u64 =
         unsafe { std::mem::transmute(RELEASE.load(Ordering::Acquire)) };
-    // A byte, in the low byte of its register.
+    // a byte, in the low byte of its register.
     if is_physical & 0xff != 0 {
         morfin_host_hle::streamed::released(
             pager_windows(),
@@ -859,7 +859,7 @@ extern "system" fn chunk_released(address: u64, size: u64, is_physical: u64) -> 
     original(address, size, is_physical)
 }
 
-/// In place of `xmem_resource_map_release_q(manager, map)`: the map's
+/// in place of `xmem_resource_map_release_q(manager, map)`: the map's
 /// physical chunks that go back other than through
 /// `xmem_stream_free_single_chunk_q` (under 0x801 bytes, to the tiny slab;
 /// all of a map with a page count at +2) stop being final, then the
@@ -879,10 +879,10 @@ extern "system" fn map_released(manager: usize, map: *const u8) -> u64 {
     original(manager, map)
 }
 
-/// In place of one of the three functions that write the vertices of a
+/// in place of one of the three functions that write the vertices of a
 /// vertex-buffer editor copy (`fn(owner, ...)`): the function itself, then
 /// the bytes of the vertex buffer of the copy the owner now shows are final
-/// (`morfin_host_gpu::streamed::filled`). The buffer has no resource of the API
+/// (`morfin_host_gpu::streamed::filled`). the buffer has no resource of the API
 /// (bind 9: `gbuf_wants_d3d_resource` is false), so its range is read from
 /// the title's buffer object.
 fn vertex_copy_filled<const N: usize>(owner: u64, b: u64, c: u64, d: u64) -> u64 {
@@ -920,10 +920,10 @@ extern "system" fn vertex_copy_filled_2(owner: u64, b: u64, c: u64, d: u64) -> u
     vertex_copy_filled::<2>(owner, b, c, d)
 }
 
-/// Detours the streaming pager's placement and releases of chunks in the
+/// detours the streaming pager's placement and releases of chunks in the
 /// image at `base`, if it is a build we have them for: what they say makes
 /// physical chunks final for the host copies (`morfin_host_gpu::streamed`).
-/// Call before the title runs.
+/// call before the title runs.
 pub fn streamed_final(blake3_hex: &str, base: usize) {
     let Some(chunks) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.streamed) else {
         tracing::warn!("hook: none for this build (streamed chunks): no streamed chunk is final");
@@ -932,7 +932,7 @@ pub fn streamed_final(blake3_hex: &str, base: usize) {
     for (slot, rva) in WINDOW_GLOBALS.iter().zip([chunks.window_a, chunks.window_size, chunks.window_b]) {
         slot.store(base + rva, Ordering::Relaxed);
     }
-    // The vertex copies' fills: without them a vertex copy's piece keeps
+    // the vertex copies' fills: without them a vertex copy's piece keeps
     // the bytes it had when it was made (`morfin_host_gpu::pieces::filled`).
     let fills = [
         ("gbuf_vertex_copy_fill_q", vertex_copy_filled_0 as *const () as usize),
@@ -951,7 +951,7 @@ pub fn streamed_final(blake3_hex: &str, base: usize) {
             ),
         }
     }
-    // The releases first: a placement detoured without them would leave
+    // the releases first: a placement detoured without them would leave
     // ranges final after their release.
     let detours = [
         ("xmem_stream_free_single_chunk_q", &chunks.release, chunk_released as *const () as usize, &RELEASE),
@@ -991,7 +991,7 @@ pub fn streamed_final(blake3_hex: &str, base: usize) {
     }
 }
 
-/// Where the title keeps what the replacements of its pager read: the
+/// where the title keeps what the replacements of its pager read: the
 /// windows' bases and size, the prereserved window and its size (offsets
 /// resolved to addresses), and the functions the readback's destination
 /// calls.
@@ -1011,11 +1011,11 @@ fn pager_globals() -> &'static PagerGlobals {
     PAGER_GLOBALS.get().expect("set before the replacements are placed")
 }
 
-/// In place of `xmem_pager_init(window_size, pool_size)`: the arena of the
+/// in place of `xmem_pager_init(window_size, pool_size)`: the arena of the
 /// layer's allocator, of the window's size (the prereserved window's, which
 /// overrides the argument as in the title's code), in the title's window's
 /// address range (XMem flags 0x21: from 4 GiB to 2^40), published as both
-/// windows; no pool, no pool view, no queue. Beside it, by the same call,
+/// windows; no pool, no pool view, no queue. beside it, by the same call,
 /// the range of the pieces' addresses (`morfin_host_gpu::pieces`), of the
 /// same size: reserved, never backed. 0 if the windows are set already, or
 /// the arena cannot be reserved (said).
@@ -1054,27 +1054,27 @@ extern "system" fn pager_init(window_size: u64, _pool_size: u64) -> u64 {
     1
 }
 
-/// In place of `xmem_pager_alloc_resource_map(cmds, map)`.
+/// in place of `xmem_pager_alloc_resource_map(cmds, map)`.
 extern "system" fn pager_alloc_map(_cmds: usize, map: *mut u8) -> u64 {
     // SAFETY: the title's resource map, alive for the call.
     u64::from(unsafe { morfin_host_hle::pager::alloc_map(map) })
 }
 
-/// In place of `xmem_pager_free_resource_map(cmds, map)`.
+/// in place of `xmem_pager_free_resource_map(cmds, map)`.
 extern "system" fn pager_free_map(_cmds: usize, map: *mut u8) {
     // SAFETY: as above.
     unsafe { morfin_host_hle::pager::free_map(map) }
 }
 
-/// In place of `xmem_pager_span_encode(address, size)`: no span of pool
+/// in place of `xmem_pager_span_encode(address, size)`: no span of pool
 /// pages, so every read names its destination by address.
 extern "system" fn pager_span_encode(_address: u64, _size: u64) -> u64 {
     0
 }
 
-/// In place of `xmem_readback_item_alloc_dest_q(item)` (0x1409799E0, read
+/// in place of `xmem_readback_item_alloc_dest_q(item)` (0x1409799E0, read
 /// in its disassembly): it sizes the item and says where the CPU reads the
-/// texture, as the title's does with three differences. The copy into a
+/// texture, as the title's does with three differences. the copy into a
 /// block of the general heap is made whenever `tex_readback_copy_wanted_q`
 /// says so (the title's test that window A is not window B is gone: the
 /// card's memory is apart from the processor's here, always); the
@@ -1082,11 +1082,11 @@ extern "system" fn pager_span_encode(_address: u64, _size: u64) -> u64 {
 /// into window A; the allocator's arena is both windows); and an item over
 /// a texture the card writes reads a block of the layer's (below).
 ///
-/// The item (`rage_tex_readback_item`): +8 its descriptor (width +8, height
+/// the item (`rage_tex_readback_item`): +8 its descriptor (width +8, height
 /// +0xA, depth +0xC, dimension +0xE, format +0xF), +0x18 the CPU's source,
 /// +0x24 the size, +0x30 the texture, +0x38 the getter, +0x40 the mip
 /// (eight bytes copied), +0x48 the kind, +0x50 the copy's destination,
-/// +0x58 the row pitch. The texture (`rage_gpu_resource`): +8 the count,
+/// +0x58 the row pitch. the texture (`rage_gpu_resource`): +8 the count,
 /// +0xC the stride (low 12 bits), +0xE the bind flags, +0x10 the memory
 /// flags, +0x18 the memory, +0x20 the resource, +0x30 the attribute list,
 /// +0x38 its descriptor, whose byte +0xC (+0x44) holds the flags.
@@ -1117,7 +1117,7 @@ extern "system" fn readback_dest(item: *mut u8) -> u64 {
             item.add(0xF).write(format as u8);
         }
         let texture = item.add(0x30).cast::<*mut u8>().read_unaligned();
-        // Block-compressed formats (BC1 to BC5, BC6H and BC7, and 121 to 124):
+        // block-compressed formats (BC1 to BC5, BC6H and BC7, and 121 to 124):
         // a row of blocks is four rows of pixels.
         let bc = (format.wrapping_sub(0x46) as u8) < 0xF
             || (format.wrapping_sub(0x5E) as u8) < 6
@@ -1125,7 +1125,7 @@ extern "system" fn readback_dest(item: *mut u8) -> u64 {
         let shift = u32::from(bc) * 2;
         let width = blocks(u32::from(item.add(8).cast::<u16>().read_unaligned()), format, 0);
         let height = blocks(u32::from(item.add(0xA).cast::<u16>().read_unaligned()), format, 0);
-        // Bits times width, in bytes (per row of blocks for a compressed
+        // bits times width, in bytes (per row of blocks for a compressed
         // format), on 256 bytes, at least 256.
         let row = (bits(format).wrapping_mul(width) >> ((shift ^ 3) & 31)).wrapping_add(0xFF) & 0xFFFF_FF00;
         let pitch = if row >= 0x101 { row } else { 0x100 };
@@ -1134,8 +1134,8 @@ extern "system" fn readback_dest(item: *mut u8) -> u64 {
             if item.add(0xE).read() == 3 { u32::from(item.add(0xC).cast::<u16>().read_unaligned()) } else { 1 };
         item.add(0x24).cast::<u32>().write_unaligned(depth.wrapping_mul(height).wrapping_mul(pitch >> shift));
         item.add(0x50).cast::<u64>().write_unaligned(0);
-        // A texture the card writes: the console's reader read its memory
-        // in place, through a layout of the texture's. Here the item reads
+        // a texture the card writes: the console's reader read its memory
+        // in place, through a layout of the texture's. here the item reads
         // a block of the layer's holding the item's level, rows in order at
         // the item's pitch (`crate::copyback::item_block`), through the
         // layout of the item's description (its level the first) in the
@@ -1155,9 +1155,9 @@ extern "system" fn readback_dest(item: *mut u8) -> u64 {
             set_getter(item, layout);
             return crate::copyback::item_block(item as usize, resource, layout);
         }
-        // The getter's block: the texture's descriptor (its first 14
+        // the getter's block: the texture's descriptor (its first 14
         // bytes), the memory flags' low two bits, the item's mip (eight
-        // bytes), the bind flags, the kind. The title leaves byte 15 and
+        // bytes), the bind flags, the kind. the title leaves byte 15 and
         // the last three as its stack held them; here they are 0.
         let mut block = [0u64; 4];
         let b = block.as_mut_ptr().cast::<u8>();
@@ -1170,7 +1170,7 @@ extern "system" fn readback_dest(item: *mut u8) -> u64 {
         set_getter(item, getter(b));
         let mut memory = texture.add(0x18).cast::<u64>().read_unaligned();
         if memory == 0 {
-            // The resource's GPU address (its vtable's +88).
+            // the resource's GPU address (its vtable's +88).
             let resource = texture.add(0x20).cast::<*mut usize>().read_unaligned();
             let vtable = resource.read() as *const usize;
             let gpu_address: extern "system" fn(*mut usize) -> u64 = std::mem::transmute(vtable.add(11).read());
@@ -1189,15 +1189,15 @@ extern "system" fn readback_dest(item: *mut u8) -> u64 {
     }
 }
 
-/// Replaces the streaming pager's entry points in the image at `base` with
-/// the layer's allocator (`morfin_host_gpu::pager`). All or none: every entry
-/// is compared before the first is written. The layer serves streamed
+/// replaces the streaming pager's entry points in the image at `base` with
+/// the layer's allocator (`morfin_host_gpu::pager`). all or none: every entry
+/// is compared before the first is written. the layer serves streamed
 /// memory only through the allocator, so a build with no table, or an
 /// image whose entries are not the code the table names, is an error that
-/// stops the run. Call before the title runs, and before
+/// stops the run. call before the title runs, and before
 /// [`streamed_final`], which follows it.
 /// `budget`: the category-scaling target the launch asked for, in bytes
-/// (`morfin_host_gpu::pager`). The native total pool is preserved for required loads.
+/// (`morfin_host_gpu::pager`). the native total pool is preserved for required loads.
 pub fn stream_pager(blake3_hex: &str, base: usize, budget: Option<u64>) -> Result<(), String> {
     let Some(p) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.stream_pager) else {
         return Err("no table of the streaming pager's entry points for this build (stream pager): the layer serves \
@@ -1250,7 +1250,7 @@ pub fn stream_pager(blake3_hex: &str, base: usize, budget: Option<u64>) -> Resul
         // `base`, its entries compared above, and no title code runs yet.
         match unsafe { morfin_host_loader::replace(base + f.rva, f.entry, hook) } {
             Ok(()) => tracing::debug!("hook: {name} at title+{:#x} replaced (stream pager)", f.rva),
-            // With some replaced and not all, hand-outs and releases would
+            // with some replaced and not all, hand-outs and releases would
             // go to two allocators.
             Err(e) => panic!("{name} at title+{:#x} not replaced after its entry was compared: {e}; the pager would be \
                               half replaced", f.rva),
@@ -1259,14 +1259,14 @@ pub fn stream_pager(blake3_hex: &str, base: usize, budget: Option<u64>) -> Resul
     Ok(())
 }
 
-/// The title's function that calls a render phase, as it was; the offset
+/// the title's function that calls a render phase, as it was; the offset
 /// of the phase's number in its record; and for each number the names of
 /// its zone on the card's rows and of its zone on the recording thread.
 static PHASE_INVOKE: AtomicUsize = AtomicUsize::new(0);
 static PHASE_ID: AtomicUsize = AtomicUsize::new(0);
 static PHASE_NAMES: std::sync::OnceLock<Vec<(&'static str, &'static str)>> = std::sync::OnceLock::new();
 
-/// Both serial and parallel recording go through here. Raise priority only
+/// both serial and parallel recording go through here. raise priority only
 /// for the call itself when requested, leaving deferred replay workers alone.
 extern "system" fn phase_invoke(phase: usize) -> u64 {
     // SAFETY: the address the detour stored, of the function's moved start.
@@ -1285,8 +1285,8 @@ extern "system" fn phase_invoke(phase: usize) -> u64 {
     result
 }
 
-/// Install the phase hook for profiling or opt-in recording priority.
-/// Call before the title runs.
+/// install the phase hook for profiling or opt-in recording priority.
+/// call before the title runs.
 pub fn render_phases(blake3_hex: &str, base: usize) {
     let priority = morfin_host_hle::modules::placement::recording_priority_enabled();
     if !morfin_host_tracy::ON && !priority {
@@ -1308,7 +1308,7 @@ pub fn render_phases(blake3_hex: &str, base: usize) {
     }
 }
 
-/// Group profiler zones by the title's render phase.
+/// group profiler zones by the title's render phase.
 fn name_phases(phases: morfin_host_game::hooks::RenderPhases) {
     PHASE_ID.store(phases.id, Ordering::Relaxed);
     let _ = PHASE_NAMES.set(
@@ -1328,7 +1328,7 @@ fn name_phases(phases: morfin_host_game::hooks::RenderPhases) {
 /// `frame_render_phases_create` as it was.
 static PHASES_CREATE: AtomicUsize = AtomicUsize::new(0);
 
-/// In place of `frame_render_phases_create()`: the function, which ends
+/// in place of `frame_render_phases_create()`: the function, which ends
 /// with the title's own wait for all its pipeline jobs, then the layer's
 /// wait for the host pipelines of what it created
 /// (`morfin_host_gpu::pipeline`, `make::wait_until_all_made`).
@@ -1342,10 +1342,10 @@ extern "system" fn phases_created() -> u64 {
     })
 }
 
-/// Detours the routine that builds the title's render phases in the image
+/// detours the routine that builds the title's render phases in the image
 /// at `base`, if it is a build we have it for: the title then waits there
 /// for the host pipelines too, and its world does not start before they
-/// are made. Call before the title runs.
+/// are made. call before the title runs.
 pub fn render_phases_create(blake3_hex: &str, base: usize) {
     const WITHOUT: &str = "a first run's world starts while its pipelines are still being made";
     let Some(f) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.render_phases_create) else {
@@ -1356,7 +1356,7 @@ pub fn render_phases_create(blake3_hex: &str, base: usize) {
     // `base`, and no title code runs yet.
     match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, phases_created as *const () as usize, &PHASES_CREATE) } {
         Ok(()) => {
-            // Only a successfully installed loading barrier can replace the menu input hold.
+            // only a successfully installed loading barrier can replace the menu input hold.
             morfin_host_gpu::pipeline::render_phase_wait_installed();
             tracing::info!("pipelines: menu input enabled during startup, waiting at render phases");
         }
@@ -1367,7 +1367,7 @@ pub fn render_phases_create(blake3_hex: &str, base: usize) {
 /// `frame_game_state_ingame_tick_q` as it was.
 static INGAME_TICK: AtomicUsize = AtomicUsize::new(0);
 
-/// In place of `frame_game_state_ingame_tick_q(state)`: the function,
+/// in place of `frame_game_state_ingame_tick_q(state)`: the function,
 /// between the driver's sleep with the start of a frame's simulation and
 /// that simulation's end (`morfin_host_gpu::reflex`).
 extern "system" fn ingame_ticking(state: usize) -> usize {
@@ -1388,7 +1388,7 @@ extern "system" fn ingame_ticking(state: usize) -> usize {
 /// `frame_post_frame_token` as it was.
 static POST_FRAME_TOKEN: AtomicUsize = AtomicUsize::new(0);
 
-/// In place of `frame_post_frame_token(token)`, which the render thread
+/// in place of `frame_post_frame_token(token)`, which the render thread
 /// calls as it begins a frame: the frame takes its number
 /// (`morfin_host_gpu::reflex`), a change of upscaler not yet taken asks for the
 /// title's frame reset (`morfin_host_gpu::dlss` `render_frame_begins`), then
@@ -1401,12 +1401,12 @@ extern "system" fn frame_token_posting(token: u64) -> u64 {
     original(token)
 }
 
-/// Detours the title's in-game tick and its render thread's posting of a
+/// detours the title's in-game tick and its render thread's posting of a
 /// frame's token item in the image at `base`, if it is a build we have them
 /// for: the driver's low latency mode then decides when a frame's
 /// simulation starts, the frame's number goes with it to its present, and
 /// the render thread's frame begin is where the upscaler asks for a frame reset
-/// (the third place, the frame heaps' flip, is a heap event's hook). Call
+/// (the third place, the frame heaps' flip, is a heap event's hook). call
 /// before the title runs.
 pub fn reflex(blake3_hex: &str, base: usize) {
     let hooks = morfin_host_game::hooks::hooks(blake3_hex);
@@ -1439,7 +1439,7 @@ pub fn reflex(blake3_hex: &str, base: usize) {
     }
 }
 
-/// Graphics and compute share one written byte per block, cleared by the
+/// graphics and compute share one written byte per block, cleared by the
 /// title between frames when recording is quiescent (GlobalTables).
 static GLOBAL_TABLE_BINDS: [AtomicUsize; 2] = [const { AtomicUsize::new(0) }; 2];
 static GLOBAL_TABLE_WRITTEN: [AtomicUsize; 2] = [const { AtomicUsize::new(0) }; 2];
@@ -1448,15 +1448,15 @@ static GLOBAL_TABLE_WRITTEN: [AtomicUsize; 2] = [const { AtomicUsize::new(0) }; 
 struct BlockGate(std::sync::RwLock<()>);
 
 struct GlobalTableGate {
-    // A setter can bind other blocks and acquire several thin-list table
-    // locks in arbitrary order. Only one outer rewrite may do that at once.
+    // a setter can bind other blocks and acquire several thin-list table
+    // locks in arbitrary order. only one outer rewrite may do that at once.
     writer: std::sync::Mutex<()>,
     blocks: [BlockGate; 64],
 }
 
 static GLOBAL_TABLE_GATE: GlobalTableGate = GlobalTableGate::new();
 thread_local! {
-    /// Stripes this setter already holds exclusively, including its parents.
+    /// stripes this setter already holds exclusively, including its parents.
     static GLOBAL_TABLE_INSIDE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
@@ -1483,10 +1483,10 @@ impl GlobalTableGate {
         if inside & bit != 0 {
             return bind();
         }
-        // A setter can set the byte before returning. Its write unlock
-        // publishes the table to this read lock. Never cache a
+        // a setter can set the byte before returning. its write unlock
+        // publishes the table to this read lock. never cache a
         // positive result across calls: the same byte is reused every frame.
-        // Once set it stays set until the title drains recording, so the
+        // once set it stays set until the title drains recording, so the
         // address-only bind itself needs neither lock.
         let probe = gate.read().unwrap_or_else(|e| e.into_inner());
         let ready = written();
@@ -1495,8 +1495,8 @@ impl GlobalTableGate {
             return bind();
         }
 
-        // Never wait for the writer while holding a stripe: the current
-        // setter may need that stripe recursively. Recheck under the writer
+        // never wait for the writer while holding a stripe: the current
+        // setter may need that stripe recursively. recheck under the writer
         // before draining, and release it before a losing caller binds.
         let writer = (inside == 0).then(|| self.writer.lock().unwrap_or_else(|e| e.into_inner()));
         if written() {
@@ -1515,7 +1515,7 @@ impl GlobalTableGate {
     }
 }
 
-/// First bind rewrites the shared table. A concurrent rewrite can briefly
+/// first bind rewrites the shared table. a concurrent rewrite can briefly
 /// expose a null view to a draw being translated on another thread.
 fn global_table_bound<const N: usize>(context: u64, block: u64) -> u64 {
     // SAFETY: the function as it was, two integer arguments.
@@ -1528,7 +1528,7 @@ fn global_table_bound<const N: usize>(context: u64, block: u64) -> u64 {
             index < GLOBAL_TABLE_WRITTEN[1].load(Ordering::Acquire)
                 // SAFETY: this build's byte per block, protected against
                 // both bind functions by the stripe or the writer lock.
-                // The title clears the byte between frames, so read it anew on each check.
+                // the title clears the byte between frames, so read it anew on each check.
                 && unsafe {
                     let address = GLOBAL_TABLE_WRITTEN[0].load(Ordering::Relaxed) + index;
                     (address as *const u8).read_volatile()
@@ -1630,10 +1630,10 @@ extern "system" fn global_table_bound_compute(context: u64, block: u64) -> u64 {
     global_table_bound::<1>(context, block)
 }
 
-/// Detours the two functions that bind a global block's shared table in
+/// detours the two functions that bind a global block's shared table in
 /// the image at `base`, if it is a build we have them for, so that one
 /// thread rewrites a block's table in a frame and no other thread records
-/// from it meanwhile. Call before the title runs.
+/// from it meanwhile. call before the title runs.
 pub fn global_tables(blake3_hex: &str, base: usize) {
     const WITHOUT: &str = "threads that record may rewrite a shared table of views while another reads it";
     let Some(tables) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.global_tables) else {
@@ -1657,16 +1657,16 @@ pub fn global_tables(blake3_hex: &str, base: usize) {
             }
         }
     }
-    // An unhooked setter does not participate in the stripe protocol.
-    // On partial installation keep the hooked path conservative and
+    // an unhooked setter does not participate in the stripe protocol.
+    // on partial installation keep the hooked path conservative and
     // never sample a byte that the other function could write unsynchronized.
     GLOBAL_TABLE_WRITTEN[1].store(if complete { tables.blocks } else { 0 }, Ordering::Release);
 }
 
-/// The two fill functions as they were (graphics, async compute).
+/// the two fill functions as they were (graphics, async compute).
 static TABLE_FILLS: [AtomicUsize; 2] = [const { AtomicUsize::new(0) }; 2];
 
-/// In place of a descriptor table fill `fn(binding block, layout, table)`:
+/// in place of a descriptor table fill `fn(binding block, layout, table)`:
 /// the function fills the table, then the layer is told the table and its
 /// layout, for the bind that follows on this thread
 /// (`morfin_host_gpu::tablefill`).
@@ -1688,12 +1688,12 @@ extern "system" fn table_filled_compute(block: u64, layout: u64, table: u64) -> 
     table_filled::<1>(block, layout, table)
 }
 
-/// Detours the two functions that fill a transient descriptor table in the
+/// detours the two functions that fill a transient descriptor table in the
 /// image at `base`, and places the title's array of persistent tables, so
-/// that the layer is told what each table a draw binds holds. Without them
+/// that the layer is told what each table a draw binds holds. without them
 /// (another build, or a detour not placed) no transient table is described
 /// and every draw or dispatch that reads one is dropped: the layer has no
-/// other way to a table's contents. Call before the title runs.
+/// other way to a table's contents. call before the title runs.
 pub fn descriptor_tables(blake3_hex: &str, base: usize) {
     const WITHOUT: &str = "every draw or dispatch that reads a transient descriptor table is dropped";
     let Some(tables) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.descriptor_tables) else {
@@ -1721,7 +1721,7 @@ pub fn descriptor_tables(blake3_hex: &str, base: usize) {
     }
 }
 
-/// The title's functions as they were, for the write-combined heap's
+/// the title's functions as they were, for the write-combined heap's
 /// detours below.
 #[cfg(feature = "diagnostics")]
 static RING_LOCK: AtomicUsize = AtomicUsize::new(0);
@@ -1729,17 +1729,17 @@ static TEX_UNLOCK: AtomicUsize = AtomicUsize::new(0);
 static RELEASE_PARTS: AtomicUsize = AtomicUsize::new(0);
 static RING_FILL: AtomicUsize = AtomicUsize::new(0);
 static BUFFER_RELEASE: AtomicUsize = AtomicUsize::new(0);
-/// The functions that make rings whose members are taken, as they were.
+/// the functions that make rings whose members are taken, as they were.
 static TAKEN_RINGS: [AtomicUsize; 4] = [const { AtomicUsize::new(0) }; 4];
-/// The functions that make rings whose members are buffer objects, as they
+/// the functions that make rings whose members are buffer objects, as they
 /// were.
 static OBJECT_RINGS: [AtomicUsize; 1] = [const { AtomicUsize::new(0) }; 1];
-/// The open-lock diagnostic's rings: where their globals are, and their
+/// the open-lock diagnostic's rings: where their globals are, and their
 /// offsets in the image (their names).
 #[cfg(feature = "diagnostics")]
 static WATCHED_RINGS: [(AtomicUsize, AtomicUsize); 2] = [const { (AtomicUsize::new(0), AtomicUsize::new(0)) }; 2];
 
-/// A title buffer's fields the write-combined heap's events need, as
+/// a title buffer's fields the write-combined heap's events need, as
 /// `morfin_host_game::hooks::WcHeapWrites` lays them out, and its bind flags
 /// (+0xE, two bytes) for the diagnostics.
 ///
@@ -1760,7 +1760,7 @@ pub(crate) unsafe fn resource_at(resource: *const u8) -> morfin_host_hle::wcheap
     }
 }
 
-/// A title lock as it is now (`rage_tex_lock`).
+/// a title lock as it is now (`rage_tex_lock`).
 ///
 /// # Safety
 /// `lock` is a lock the title passed to one of its functions, alive for
@@ -1778,7 +1778,7 @@ pub(crate) unsafe fn lock_at(lock: *const u8) -> morfin_host_hle::wcheap::Lock {
     }
 }
 
-/// In place of `gbuf_ring_lock_write(ring, lock) -> bool` (diagnostics
+/// in place of `gbuf_ring_lock_write(ring, lock) -> bool` (diagnostics
 /// builds): the function (which ends in `tex_lock`, told above), then a
 /// lock of a watched ring is told to the open-lock diagnostic.
 #[cfg(feature = "diagnostics")]
@@ -1793,7 +1793,7 @@ extern "system" fn ring_locked(ring: usize, lock: *mut u8) -> u64 {
     result
 }
 
-/// A ring lock that succeeded, if the ring is one the open-lock
+/// a ring lock that succeeded, if the ring is one the open-lock
 /// diagnostic watches: its member locked, its members and its counter.
 #[cfg(feature = "diagnostics")]
 fn watched_ring_locked(ring: usize, lock: *const u8) {
@@ -1829,7 +1829,7 @@ fn watched_ring_locked(ring: usize, lock: *const u8) {
     }
 }
 
-/// In place of `tex_unlock(lock)`: the end of the write window is told,
+/// in place of `tex_unlock(lock)`: the end of the write window is told,
 /// then the function runs with the lock's mode left for the Unmap it makes
 /// (the texture events take it there: `tex_lock` never passes the mode to
 /// the API), and the mode is taken back after it.
@@ -1846,7 +1846,7 @@ extern "system" fn tex_unlocking(lock: *mut u8) -> u64 {
     result
 }
 
-/// In place of `gbuf_release(buffer)`: a buffer on borrowed memory is told
+/// in place of `gbuf_release(buffer)`: a buffer on borrowed memory is told
 /// released (one that owns its memory is told by `gbuf_release_parts`,
 /// which this calls) and a buffer over streamed memory ended, its piece
 /// with it (`morfin_host_gpu::pieces`: this is where the title ends a buffer
@@ -1863,7 +1863,7 @@ extern "system" fn buffer_released(buffer: *const u8) -> u64 {
     original(buffer)
 }
 
-/// In place of `gbuf_ring_fill(ring, flags, factory) -> bool`: the buffers
+/// in place of `gbuf_ring_fill(ring, flags, factory) -> bool`: the buffers
 /// created while it runs on this thread are ring members.
 extern "system" fn ring_filled(ring: *mut u8, flags: u32, factory: *const u8) -> u64 {
     // SAFETY: as above, three arguments; `rax` passed back.
@@ -1875,7 +1875,7 @@ extern "system" fn ring_filled(ring: *mut u8, flags: u32, factory: *const u8) ->
     result
 }
 
-/// In place of function `N` of those that make rings whose members are
+/// in place of function `N` of those that make rings whose members are
 /// taken (at most three arguments; the four argument registers are passed
 /// as found): the ring members made while it runs on this thread are the
 /// GPU's.
@@ -1889,7 +1889,7 @@ extern "system" fn taken_rings_made<const N: usize>(a: u64, b: u64, c: u64, d: u
     result
 }
 
-/// In place of function `N` of those that make rings whose members are
+/// in place of function `N` of those that make rings whose members are
 /// buffer objects despite their bind (at most three arguments; the four
 /// argument registers are passed as found): the ring members made while it
 /// runs on this thread are in the CPU-written class.
@@ -1903,7 +1903,7 @@ extern "system" fn object_rings_made<const N: usize>(a: u64, b: u64, c: u64, d: 
     result
 }
 
-/// In place of `gbuf_release_parts(parts)`: the buffer's memory is told
+/// in place of `gbuf_release_parts(parts)`: the buffer's memory is told
 /// released, then the function gives it back.
 extern "system" fn buffer_parts_released(parts: *const u8) -> u64 {
     // SAFETY: as above, one argument; `rax` passed back.
@@ -1916,22 +1916,22 @@ extern "system" fn buffer_parts_released(parts: *const u8) -> u64 {
     original(parts)
 }
 
-/// Detours the write-combined heap's write windows (`gbuf_ring_lock_write`,
+/// detours the write-combined heap's write windows (`gbuf_ring_lock_write`,
 /// `tex_unlock`) and its buffers' release in the image at `base`, if it is
 /// a build we have them for, and has the replacements of `tex_lock` and
 /// `gbuf_create_resource` tell their events (`crate::pieces`): what they
 /// say makes buffers there final for the host copies
-/// (`morfin_host_gpu::wcheap`). Call before the title runs.
+/// (`morfin_host_gpu::wcheap`). call before the title runs.
 pub fn wcheap_final(blake3_hex: &str, base: usize) {
     let Some(writes) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.wcheap) else {
         tracing::warn!("hook: none for this build (write-combined heap): nothing in the write-combined heap is final");
         return;
     };
-    // The ends first: the release (without it a range would stay final
+    // the ends first: the release (without it a range would stay final
     // over memory handed to another owner), the unlock, then the lock's
-    // event and the ring fill, then the creation's event. A failure leaves
+    // event and the ring fill, then the creation's event. a failure leaves
     // the rest unplaced, and what is placed makes nothing final without
-    // what follows it. The ring fill goes before the creation's event:
+    // what follows it. the ring fill goes before the creation's event:
     // without it a ring member could not be told apart from a buffer the GPU
     // is given, and no creation is seen.
     let detours = [
@@ -1958,7 +1958,7 @@ pub fn wcheap_final(blake3_hex: &str, base: usize) {
         }
     }
     crate::pieces::wcheap_hooked(true);
-    // The rings whose members are taken: without a hook its rings'
+    // the rings whose members are taken: without a hook its rings'
     // members are mirrored ring members, as every other ring's.
     let hooks = [
         taken_rings_made::<0> as *const () as usize,
@@ -1977,7 +1977,7 @@ pub fn wcheap_final(blake3_hex: &str, base: usize) {
             ),
         }
     }
-    // The rings whose members are buffer objects: without a hook its rings'
+    // the rings whose members are buffer objects: without a hook its rings'
     // members are mirrored ring members, as every other ring's with a
     // copy-destination bind.
     let hooks = [object_rings_made::<0> as *const () as usize];
@@ -1992,7 +1992,7 @@ pub fn wcheap_final(blake3_hex: &str, base: usize) {
             ),
         }
     }
-    // The open-lock diagnostic's rings and its detour of the ring lock.
+    // the open-lock diagnostic's rings and its detour of the ring lock.
     #[cfg(feature = "diagnostics")]
     {
         let watched = &writes.watched_rings;
@@ -2019,7 +2019,7 @@ pub fn wcheap_final(blake3_hex: &str, base: usize) {
             ),
         }
     }
-    // The release of a buffer on borrowed memory: without it no such
+    // the release of a buffer on borrowed memory: without it no such
     // buffer is registered (`morfin_host_gpu::wcheap::created_borrowed`), and
     // a piece ends only when its object is made again or the allocator
     // takes its memory back (so too where a failure above left this
@@ -2040,17 +2040,17 @@ pub fn wcheap_final(blake3_hex: &str, base: usize) {
     }
 }
 
-/// The title's upscaler pick as it was, and where its caps are.
+/// the title's upscaler pick as it was, and where its caps are.
 static PICK_MODE: AtomicUsize = AtomicUsize::new(0);
 static UPSCALER_CAPS: AtomicUsize = AtomicUsize::new(0);
 
-/// In place of `frame_upscaler_pick_mode() -> u32`: the function itself,
+/// in place of `frame_upscaler_pick_mode() -> u32`: the function itself,
 /// then where it picked the title's own upscaler (6) on a device that is
 /// not a Series S, FidelityFX (7) under the same condition on the caps as
 /// its Series S branch (0x40), read after the call (it fills them on first
 /// use), while the settings have DLSS or FSR as the title last took them
 /// (`morfin_host_gpu::dlss` `answers`). FidelityFX is then answered by that.
-/// Conversely, when the title picks 7 (Series S's `FFX_FSR4`) while neither
+/// conversely, when the title picks 7 (Series S's `FFX_FSR4`) while neither
 /// DLSS nor FSR is answering, fall back to 6 (native TAAU) so unsupported
 /// Xbox FSR4 ACO shaders do not fail or stall pipeline compilation.
 extern "system" fn upscaler_mode_picked() -> u32 {
@@ -2071,15 +2071,15 @@ extern "system" fn upscaler_mode_picked() -> u32 {
     answered
 }
 
-/// The title's viewport records, as addresses ([`camera_source`]).
+/// the title's viewport records, as addresses ([`camera_source`]).
 static VIEWPORTS: std::sync::OnceLock<(morfin_host_game::hooks::Viewports, usize, u32)> = std::sync::OnceLock::new();
 
-/// The calling thread's block of the title's static thread-local data.
-/// The title's code reads it as slot 0 of the thread's TLS array (it was
+/// the calling thread's block of the title's static thread-local data.
+/// the title's code reads it as slot 0 of the thread's TLS array (it was
 /// built as the process's executable); the loader maps the title as a
 /// library with a TLS index of its own and redirects those loads
 /// (`morfin_host_loader::title_tls_index`), so code of ours that does what a
-/// title function does takes the block from that index. Slot 0 is another
+/// title function does takes the block from that index. slot 0 is another
 /// module's block: a write at a title offset there lands past its end, in
 /// whatever the heap put behind it.
 pub(crate) fn title_tls_block() -> usize {
@@ -2091,10 +2091,10 @@ pub(crate) fn title_tls_block() -> usize {
     unsafe { ((array + index * 8) as *const usize).read() }
 }
 
-/// The camera of the frame the calling thread draws, from the title's
+/// the camera of the frame the calling thread draws, from the title's
 /// viewport record: the one `pass_postfx_chain_q` takes its upscaler's
 /// planes and field of view from, picked as it picks it (by the thread's
-/// flags). For frame generation (`morfin_host_gpu::dlssfg`), which checks it
+/// flags). for frame generation (`morfin_host_gpu::dlssfg`), which checks it
 /// against the dispatch.
 fn camera() -> Option<morfin_host_hle::dlssfg::Camera> {
     let (v, base, tls_index) = VIEWPORTS.get()?;
@@ -2125,8 +2125,8 @@ fn camera() -> Option<morfin_host_hle::dlssfg::Camera> {
     }
 }
 
-/// Gives frame generation the title's camera, if this build's viewport
-/// records are known; false if not. Call before the title runs.
+/// gives frame generation the title's camera, if this build's viewport
+/// records are known; false if not. call before the title runs.
 pub fn camera_source(blake3_hex: &str, base: usize) -> bool {
     let Some(viewports) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.viewports) else {
         return false;
@@ -2139,13 +2139,13 @@ pub fn camera_source(blake3_hex: &str, base: usize) -> bool {
     true
 }
 
-/// The FidelityFX object's render size as it was.
+/// the FidelityFX object's render size as it was.
 static FSR_RENDER_SIZE: AtomicUsize = AtomicUsize::new(0);
 
-/// The frame reset's callback that sets the sizes, as it was.
+/// the frame reset's callback that sets the sizes, as it was.
 static RESET_SIZES: AtomicUsize = AtomicUsize::new(0);
 
-/// In place of `frame_reset_cb_output_render_size()`: what the settings ask
+/// in place of `frame_reset_cb_output_render_size()`: what the settings ask
 /// of the upscaler is taken (`morfin_host_gpu::dlss` `resetting`), then the function
 /// itself, which asks the upscaler's pick and render size, as does every
 /// callback of the reset after it.
@@ -2157,15 +2157,15 @@ extern "system" fn reset_sizes() {
     original()
 }
 
-/// In place of `frame_upscaler_fsr_render_size`: the function itself, then
-/// a render size of ours over its results. On a device that is not a
+/// in place of `frame_upscaler_fsr_render_size`: the function itself, then
+/// a render size of ours over its results. on a device that is not a
 /// Series S the function gives the output size, which no state of the
 /// title's own renders at (its own upscaler renders at 0.6667 of the output
 /// on both consoles, its Series S branch here too).
-/// Host sizes follow `morfin_host_gpu::dlss::render_size`. Leave both results and
+/// host sizes follow `morfin_host_gpu::dlss::render_size`. leave both results and
 /// the return value alone when the title handles upscaling.
 /// Series S DLAA is gated on the confirmed render pools and output above.
-/// A break at +0x2219650 can also happen at lower scales (issue #485).
+/// a break at +0x2219650 can also happen at lower scales (issue #485).
 extern "system" fn fsr_render_size(fsr: usize, width: *mut i32, height: *mut i32, out_width: i32, out_height: i32) -> i32 {
     type Original = extern "system" fn(usize, *mut i32, *mut i32, i32, i32) -> i32;
     // SAFETY: what the detour stored before this could be reached: the
@@ -2205,13 +2205,13 @@ fn taau_keeps_the_original_render_size_and_return_value() {
     assert_eq!((result, w, h), (42, 1280, 720));
 }
 
-/// Detours the title's upscaler pick in the image at `base` so that the
+/// detours the title's upscaler pick in the image at `base` so that the
 /// FidelityFX path is taken (`MORFIN_UPSCALER`), and that path's render size;
-/// false if not placed, which leaves the pick as it was. Call before the
+/// false if not placed, which leaves the pick as it was. call before the
 /// title runs.
 pub fn upscaler_mode(base: usize, mode: &morfin_host_game::hooks::UpscalerMode) -> bool {
     UPSCALER_CAPS.store(base + mode.caps, Ordering::Relaxed);
-    // The render size first: the path is not taken without it.
+    // the render size first: the path is not taken without it.
     let f = &mode.render_size;
     let entry = fsr_render_size as *const () as usize;
     // SAFETY: the table is for this exact image (its hash), mapped at
@@ -2237,7 +2237,7 @@ pub fn upscaler_mode(base: usize, mode: &morfin_host_game::hooks::UpscalerMode) 
                 "hook: frame_upscaler_pick_mode at title+{:#x} (MORFIN_UPSCALER): the FidelityFX path, answered by DLSS or FSR",
                 f.rva
             );
-            // The frame reset last: a change of the settings while the
+            // the frame reset last: a change of the settings while the
             // title runs needs it, the start does not.
             let f = &mode.reset_sizes;
             let entry = reset_sizes as *const () as usize;
@@ -2267,7 +2267,7 @@ pub fn upscaler_mode(base: usize, mode: &morfin_host_game::hooks::UpscalerMode) 
     }
 }
 
-/// Detours `frame_upscaler_pick_mode` alone when neither DLSS nor FSR is
+/// detours `frame_upscaler_pick_mode` alone when neither DLSS nor FSR is
 /// active, so Series S (`FFX_FSR4`) falls back cleanly to the title's native
 /// TAAU (6).
 pub fn upscaler_fallback(base: usize, mode: &morfin_host_game::hooks::UpscalerMode) {
@@ -2292,7 +2292,7 @@ pub fn upscaler_fallback(base: usize, mode: &morfin_host_game::hooks::UpscalerMo
 static BVH_ALLOC: AtomicUsize = AtomicUsize::new(0);
 static BVH_FREE: AtomicUsize = AtomicUsize::new(0);
 
-/// In place of `xmem_alloc_wc_256_or_break(size)`: a host buffer's card address
+/// in place of `xmem_alloc_wc_256_or_break(size)`: a host buffer's card address
 /// (`morfin_host_gpu::bvh::structure_block`), or what the function as it was makes, a block of the
 /// write-combined heap.
 extern "system" fn bvh_alloc(size: u64) -> u64 {
@@ -2304,9 +2304,9 @@ extern "system" fn bvh_alloc(size: u64) -> u64 {
     })
 }
 
-/// In place of `xmem_free_bvh(memory)`: the layer ends what it holds at the address
+/// in place of `xmem_free_bvh(memory)`: the layer ends what it holds at the address
 /// (`morfin_host_gpu::bvh::structure_freed`), then the function as it was gives the memory back
-/// unless it was a buffer of the layer's. The function returns nothing (it ends in jumps to
+/// unless it was a buffer of the layer's. the function returns nothing (it ends in jumps to
 /// the two frees, or returns what a test left in `rax`; the callers read in the database call
 /// it for nothing back), so 0 stands for it when it does not run.
 extern "system" fn bvh_freed(memory: u64) -> u64 {
@@ -2318,12 +2318,12 @@ extern "system" fn bvh_freed(memory: u64) -> u64 {
     original(memory)
 }
 
-/// Detours `xmem_alloc_wc_256_or_break` and `xmem_free_bvh` in the image at `base`, both or
+/// detours `xmem_alloc_wc_256_or_break` and `xmem_free_bvh` in the image at `base`, both or
 /// neither (both entries compared first), and gives `morfin_host_gpu::bvh` the structure arena's
-/// global and the allocation-failure counts. True when both are in place: only then may the
+/// global and the allocation-failure counts. true when both are in place: only then may the
 /// builder's imports be hooked (`run.rs` `bvh_builder`), so that the title's structure memory
-/// is the layer's buffers exactly when the layer builds the title's structures. Until the
-/// imports are hooked the detours run the functions as they were. Call before the title runs.
+/// is the layer's buffers exactly when the layer builds the title's structures. until the
+/// imports are hooked the detours run the functions as they were. call before the title runs.
 pub fn bvh_memory(blake3_hex: &str, base: usize) -> bool {
     let hooks = morfin_host_game::hooks::hooks(blake3_hex);
     let (Some(alloc), Some(free), Some(arena)) =
@@ -2347,7 +2347,7 @@ pub fn bvh_memory(blake3_hex: &str, base: usize) -> bool {
     ];
     for (name, f, hook, original) in placed {
         // SAFETY: the table is for this exact image (its hash), mapped at `base`, its entry
-        // compared above, and no title code runs yet. A detour placed before the other fails
+        // compared above, and no title code runs yet. a detour placed before the other fails
         // runs the function as it was until the imports are hooked, which they then are not.
         match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, original) } {
             Ok(()) => tracing::debug!("hook: {name} at title+{:#x} (host ray tracing)", f.rva),
@@ -2363,12 +2363,12 @@ pub fn bvh_memory(blake3_hex: &str, base: usize) -> bool {
 /// `desc_view_pool_free` as it was.
 static VIEW_POOL_FREE: AtomicUsize = AtomicUsize::new(0);
 
-/// In place of `desc_view_pool_free(slot)`: the layer is told that the
+/// in place of `desc_view_pool_free(slot)`: the layer is told that the
 /// slot is no texture's any more; the slot's record is made to read as no
 /// view and the slot is held back from the title's pool until no list in
 /// flight can name it, when the function as it was pushes it
 /// (`morfin_host_gpu::slotfree`); then the layer is told that the slot holds no
-/// view (`morfin_host_gpu::descriptor`). The function's `rax` was its
+/// view (`morfin_host_gpu::descriptor`). the function's `rax` was its
 /// compare-and-exchange's leftover, which no caller reads:
 /// `desc_view_free_slot` and `gbuf_release_parts` return nothing, and
 /// `desc_view_free_slot_nocheck` leaves `rax` as it came when the view has
@@ -2380,9 +2380,9 @@ extern "system" fn view_pool_freed(slot: u64) -> u64 {
     0
 }
 
-/// Detours `desc_view_pool_free` in the image at `base`, if it is a build
+/// detours `desc_view_pool_free` in the image at `base`, if it is a build
 /// we have it for: a view slot the title frees is told to the layer, which
-/// no device call does. Call before the title runs.
+/// no device call does. call before the title runs.
 pub fn view_pool_free(blake3_hex: &str, base: usize) {
     const WITHOUT: &str = "a freed view slot is found by the sweep of the buffer views picked by index";
     let Some(f) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.view_pool_free) else {
@@ -2400,25 +2400,25 @@ pub fn view_pool_free(blake3_hex: &str, base: usize) {
     }
 }
 
-/// In place of `tex_stream_band_from_thresholds(d2, thresholds, n, scale)`:
+/// in place of `tex_stream_band_from_thresholds(d2, thresholds, n, scale)`:
 /// the title's band (`morfin_host_game::hooks` `Hooks::stream_band` has its
 /// rule), less the levels the texture detail or the streaming pressure asks
 /// for (`morfin_host_hle::cardmem::band_drop`), at least 0.
 ///
-/// The title asks for a texture's levels by band, one mip level a band, 3
+/// the title asks for a texture's levels by band, one mip level a band, 3
 /// the finest, from its distance against thresholds four times apart (two
-/// times in distance). So every band less k is every streamed texture asked
+/// times in distance). so every band less k is every streamed texture asked
 /// for k levels coarser at every distance: the finest k levels of those
-/// near the camera, and as far out as their bands reach. Scaling the
+/// near the camera, and as far out as their bands reach. scaling the
 /// thresholds instead (the title's free-memory scale, the view's scale
 /// terms) moves the bands outward but leaves the nearest textures whole, and
 /// misses paths that build thresholds without that term or shrinks the
-/// range of entities streamed at all. The title drops the
+/// range of entities streamed at all. the title drops the
 /// levels through its own jobs and sets its own views; a texture whose
 /// class has fewer levels is capped by the title after this, as before.
 extern "system" fn stream_band(d2: f32, thresholds: *const f32, n: u32, scale: f32) -> u32 {
     let x = d2 * scale;
-    // With none the title reads nothing (the pointer need not be one).
+    // with none the title reads nothing (the pointer need not be one).
     let i = if n == 0 {
         0
     } else {
@@ -2428,14 +2428,14 @@ extern "system" fn stream_band(d2: f32, thresholds: *const f32, n: u32, scale: f
         thresholds.iter().position(|&t| t > x).unwrap_or(n as usize)
     };
     let band = 3u32.saturating_sub(i as u32);
-    // The player's texture detail, or the streaming pressure's thinning by
+    // the player's texture detail, or the streaming pressure's thinning by
     // distance where that asks for more (`morfin_host_hle::cardmem::band_drop`).
     band.saturating_sub(morfin_host_hle::cardmem::band_drop(band))
 }
 
-/// Replaces the title's band choice of streamed textures in the image at
+/// replaces the title's band choice of streamed textures in the image at
 /// `base` ([`stream_band`]), if it is a build we have it for: the texture
-/// detail of the menu then takes effect. Call before the title runs.
+/// detail of the menu then takes effect. call before the title runs.
 pub fn stream_band_choice(blake3_hex: &str, base: usize) {
     const WITHOUT: &str = "the texture detail option does nothing";
     let Some(f) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.stream_band) else {
@@ -2460,9 +2460,9 @@ static SETTINGS_UPDATE: AtomicUsize = AtomicUsize::new(0);
 /// `frame_settings_mgr_needs_update` as it was.
 static SETTINGS_ASK: AtomicUsize = AtomicUsize::new(0);
 
-/// In place of `frame_settings_mgr_apply(manager, settings, flag)`: the
+/// in place of `frame_settings_mgr_apply(manager, settings, flag)`: the
 /// layer's settings go into the block (`morfin_host_hle::settings`), then the
-/// function applies it. Every reader of the settings reads them from the
+/// function applies it. every reader of the settings reads them from the
 /// block this makes current.
 extern "system" fn settings_applied(manager: usize, settings: usize, flag: u32) -> u64 {
     // SAFETY: the title's settings block, 0x6F8 bytes, which it is about to
@@ -2474,8 +2474,8 @@ extern "system" fn settings_applied(manager: usize, settings: usize, flag: u32) 
     original(manager, settings, flag)
 }
 
-/// In place of `frame_settings_mgr_update(manager)`, in a diagnostics
-/// build: counted (`morfin_host_hle::settings`). The function takes its one
+/// in place of `frame_settings_mgr_update(manager)`, in a diagnostics
+/// build: counted (`morfin_host_hle::settings`). the function takes its one
 /// argument in rcx and returns in al.
 #[cfg(feature = "diagnostics")]
 extern "system" fn settings_updated(manager: usize) -> u64 {
@@ -2486,11 +2486,11 @@ extern "system" fn settings_updated(manager: usize) -> u64 {
     original(manager)
 }
 
-/// In place of `frame_settings_mgr_needs_update(manager)`, the condition
+/// in place of `frame_settings_mgr_needs_update(manager)`, the condition
 /// of the update's node: a change of the layer's settings that takes
 /// effect in this run goes to the manager's set first
 /// (`morfin_host_hle::settings::asking`), then the condition answers with what
-/// the set left pending. One argument in rcx; `al` returned.
+/// the set left pending. one argument in rcx; `al` returned.
 extern "system" fn settings_asked(manager: usize) -> u64 {
     // SAFETY: the title's settings manager, at the entry of its update's
     // condition.
@@ -2500,10 +2500,10 @@ extern "system" fn settings_asked(manager: usize) -> u64 {
     original(manager)
 }
 
-// @0-afk620 #2700, adapted from @sanleesam #3217. Opt-in only. The
+// @0-afk620 #2700, adapted from @sanleesam #3217. opt-in only. the
 // reserve assumes this is the sole grower and resets do not race appends.
-// Skipping also omits the flag at +0x33 and processing at +0x4f2ab60.
-// Both known callers ignore the return. This cannot repair prior damage.
+// skipping also omits the flag at +0x33 and processing at +0x4f2ab60.
+// both known callers ignore the return. this cannot repair prior damage.
 pub fn install_instance_list_guard(hash: &str, base: usize, size_of_image: usize) {
     if std::env::var_os("MORFIN_INSTANCE_LIST_GUARD").is_some_and(|v| v == "1") {
         instance_list::install(hash, base, size_of_image);
@@ -2636,7 +2636,7 @@ mod instance_list {
         // SAFETY: the loader published the displaced entry with this ABI.
         let original: extern "system" fn(usize) -> usize = unsafe { std::mem::transmute(trampoline) };
         forward(layout, &ACTIVE, || {
-            // SAFETY: exact image, checked bounds and alignment. The cursor
+            // SAFETY: exact image, checked bounds and alignment. the cursor
             // is a pointer-sized atomic, sampled only while holding a permit.
             unsafe { AtomicUsize::from_ptr(layout.end_at as *mut usize) }.load(Ordering::Acquire)
         }, |arg| original(arg), instance).unwrap_or_else(refused)
@@ -2658,7 +2658,7 @@ mod instance_list {
             return;
         }
         // SAFETY: before title threads start, with the layout published before
-        // the loader's release store. The loader compares the bytes again.
+        // the loader's release store. the loader compares the bytes again.
         match unsafe {
             morfin_host_loader::detour(layout.add, list.add.entry, list.add.rip_relative, add as *const () as usize, &ORIGINAL)
         } {
@@ -2777,7 +2777,7 @@ mod instance_list {
 /// `pass_rain_collision_render_prepare_q` as it was.
 static RAIN_PREPARE: AtomicUsize = AtomicUsize::new(0);
 
-/// In place of `pass_rain_collision_render_prepare_q(phase)`: the function
+/// in place of `pass_rain_collision_render_prepare_q(phase)`: the function
 /// copies the phase's view for its depth draws, then the layer copies the
 /// height range that goes with that view (`morfin_host_hle::rainrange`).
 extern "system" fn rain_collision_prepared(phase: usize) -> u64 {
@@ -2789,18 +2789,18 @@ extern "system" fn rain_collision_prepared(phase: usize) -> u64 {
     result
 }
 
-/// In place of `pass_rain_collision_phase_get()` at the height map build's
+/// in place of `pass_rain_collision_phase_get()` at the height map build's
 /// two calls: the load after each reads the copy's top or bottom.
 extern "system" fn rain_height_range_read() -> usize {
     morfin_host_hle::rainrange::read()
 }
 
-/// Detours the rain collision phase's prepare and retargets the height
+/// detours the rain collision phase's prepare and retargets the height
 /// map build's two reads of the phase's height range in the image at
 /// `base`, if it is a build we have them for: the build then turns a
 /// frame's depth into heights with the range that depth was drawn with,
 /// not with what the next tick has made of it (`morfin_host_hle::rainrange`).
-/// Call before the title runs.
+/// call before the title runs.
 pub fn rain_height_range(blake3_hex: &str, base: usize) {
     const WITHOUT: &str = "the height map's build reads the range as the tick leaves it (heights off for a frame when it changes)";
     let Some(r) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.rain_height_range.as_ref()) else {
@@ -2841,11 +2841,11 @@ pub fn rain_height_range(blake3_hex: &str, base: usize) {
     }
 }
 
-/// Detours the title's settings apply and its settings manager's update
+/// detours the title's settings apply and its settings manager's update
 /// in the image at `base`, if it is a build we have them for: the layer's
 /// settings (the settings file and the menu, `morfin_host_hle::settings`,
 /// among them the frame-rate cap of `MORFIN_FRAME_RATE`) reach the title
-/// at its own points. Call before the title runs, after the settings are
+/// at its own points. call before the title runs, after the settings are
 /// loaded.
 pub fn settings(blake3_hex: &str, base: usize) {
     let Some(m) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.settings.as_ref()) else {
@@ -2892,12 +2892,12 @@ pub fn settings(blake3_hex: &str, base: usize) {
     morfin_host_hle::settings::hooked(m, live);
 }
 
-/// Leaves out the darker vignette when aiming or moving fast in the image at `base` when the
+/// leaves out the darker vignette when aiming or moving fast in the image at `base` when the
 /// `aim_vignette` option asks (`morfin_host_game::hooks::AimVignette`), if it is a build we have it
 /// for: the `jne rel8` ahead of each of the exposure spot meter's two blocks becomes a
-/// `jmp rel8`. Both guards are compared before either is written. Call before the title runs.
+/// `jmp rel8`. both guards are compared before either is written. call before the title runs.
 ///
-/// From Darner's vi_patch (crates/darner-loader/src/vi_patch.rs, GPL-3.0, TrustNo1,
+/// from Darner's vi_patch (crates/darner-loader/src/vi_patch.rs, GPL-3.0, TrustNo1,
 /// git.gtahub.st/trustno1/Darner, release v2026.12.04.01), one of ZiZc3's VI-Patch effects.
 pub fn aim_vignette(blake3_hex: &str, base: usize) {
     use morfin_host_game::settings::ScreenEffect;
@@ -2941,14 +2941,14 @@ pub fn aim_vignette(blake3_hex: &str, base: usize) {
     }
 }
 
-/// The title's camera selector as it was, the accessor of the object that
+/// the title's camera selector as it was, the accessor of the object that
 /// holds the view mode, and the mode's offset in it
 /// (`morfin_host_game::hooks::FirstPerson`).
 static FIRST_PERSON_SELECT: AtomicUsize = AtomicUsize::new(0);
 static FIRST_PERSON_STATE: AtomicUsize = AtomicUsize::new(0);
 static FIRST_PERSON_MODE_AT: AtomicUsize = AtomicUsize::new(0);
 
-/// At the entry of the title's camera selector, on its camera thread: the
+/// at the entry of the title's camera selector, on its camera thread: the
 /// view mode is held at first person or given back
 /// (`morfin_host_hle::firstperson`).
 extern "C" fn first_person_selecting() {
@@ -2961,7 +2961,7 @@ extern "C" fn first_person_selecting() {
     }
 }
 
-/// In place of the camera selector, whose arguments are not known: the
+/// in place of the camera selector, whose arguments are not known: the
 /// flags and every register a caller may pass something in are kept over
 /// [`first_person_selecting`] (called with its shadow space, the stack on
 /// 16 bytes), then the selector as it was runs with them.
@@ -3005,9 +3005,9 @@ extern "C" fn first_person_select() {
     )
 }
 
-/// Detours the title's camera selector in the image at `base`, if it is a
+/// detours the title's camera selector in the image at `base`, if it is a
 /// build we have it for: the `first_person` option (the settings file, the
-/// menu's row, F7) then switches the title's first-person view. Call
+/// menu's row, F7) then switches the title's first-person view. call
 /// before the title runs.
 pub fn first_person(blake3_hex: &str, base: usize) {
     let Some(p) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.first_person.as_ref()) else {
@@ -3031,10 +3031,10 @@ pub fn first_person(blake3_hex: &str, base: usize) {
     }
 }
 
-/// From SAS CNF LARP LAUNCHER 1.4.2 (SASKOMANDO, GPL-3.0, 3c3ed03; via larpcity/larp #3362):
+/// from SAS CNF LARP LAUNCHER 1.4.2 (SASKOMANDO, GPL-3.0, 3c3ed03; via larpcity/larp #3362):
 /// removes the title's limit on the camera's turn between two frames, which
 /// made the motion vectors of fast turns far too short (`MORFIN_TURN_LIMIT=1`
-/// leaves the clamp in place). Call before the title runs.
+/// leaves the clamp in place). call before the title runs.
 pub fn turn_limit(blake3_hex: &str, base: usize) {
     let Some(l) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.turn_limit) else {
         tracing::warn!("hook: none for this build (turn limit): the motion vectors of fast turns stay short");
@@ -3055,21 +3055,21 @@ pub fn turn_limit(blake3_hex: &str, base: usize) {
     }
 }
 
-/// Mip streaming's decisions as they were. Eligibility is shared with the
-/// adaptive limits hook. Diagnostics also follow add entry, lower caps,
+/// mip streaming's decisions as they were. eligibility is shared with the
+/// adaptive limits hook. diagnostics also follow add entry, lower caps,
 /// records' expiry, handle release, record init, owner band (the swap-in's
 /// count is taken by its replacement, `crate::mips`).
 static MIP_COUNTS: [AtomicUsize; 7] = [const { AtomicUsize::new(0) }; 7];
 
 /// # Safety
-/// Slot `i` of [`MIP_COUNTS`] holds the function as it was, of type `F`.
+/// slot `i` of [`MIP_COUNTS`] holds the function as it was, of type `F`.
 unsafe fn mip_original<F: Copy>(i: usize) -> F {
     let at = MIP_COUNTS[i].load(Ordering::Acquire);
     // SAFETY: by the contract, a function pointer of type `F`.
     unsafe { std::mem::transmute_copy(&at) }
 }
 
-/// In place of `tex_mip_job_add_entry_q(job, texinfo, target, prio)`:
+/// in place of `tex_mip_job_add_entry_q(job, texinfo, target, prio)`:
 /// four register arguments, nothing read above its return address; `rax`
 /// (0 added, 1 the job's pages, 2 its ring) passed back.
 #[cfg(feature = "diagnostics")]
@@ -3083,7 +3083,7 @@ extern "system" fn mip_add_entry(job: u64, texinfo: u64, target: u64, prio: u64)
     outcome
 }
 
-/// In place of `tex_mip_request_eligible_q(class, slot, job, target,
+/// in place of `tex_mip_request_eligible_q(class, slot, job, target,
 /// force)`: the fifth argument is on the stack and is passed on there;
 /// the result is al.
 extern "system" fn mip_eligible(class: u32, slot: u16, job: *const u32, target: u8, force: u8) -> u8 {
@@ -3092,12 +3092,12 @@ extern "system" fn mip_eligible(class: u32, slot: u16, job: *const u32, target: 
     let local;
     let job = if force == 0 && let Some(scale) = morfin_host_gpu::frame::mip_limits::scale() {
         // SAFETY: 0x20CF700 takes one job off the free list and zeros
-        // these counters. Its owner fills it synchronously (0x1B2C36..
-        // 0x1B2C7B) before submission at 0x1B2C83. The only eligibility
+        // these counters. its owner fills it synchronously (0x1B2C36..
+        // 0x1B2C7B) before submission at 0x1B2C83. the only eligibility
         // call (0x4F9A4C8) precedes the add-entry call (0x4F9A598) that
-        // updates the counters. The verified leaf reads just these
+        // updates the counters. the verified leaf reads just these
         // three words and never stores the pointer (MipCounts::eligible).
-        // Only this invocation's stack copy changes. The original code
+        // only this invocation's stack copy changes. the original code
         // still reads its own limits, and add-entry gets the real job.
         local = unsafe { eligibility_job(job, |n| scale.count(n)) };
         local.as_ptr()
@@ -3111,8 +3111,8 @@ extern "system" fn mip_eligible(class: u32, slot: u16, job: *const u32, target: 
 }
 
 /// # Safety
-/// The three counters of the job being filled are initialized and readable
-/// by the calling thread. No other job bytes need to be initialized.
+/// the three counters of the job being filled are initialized and readable
+/// by the calling thread. no other job bytes need to be initialized.
 unsafe fn eligibility_job(job: *const u32, count: impl Fn(u32) -> u32) -> [u32; 0x94 / 4] {
     const ENTRIES: usize = 0x70 / 4;
     const PAGES: usize = 0x74 / 4;
@@ -3144,7 +3144,7 @@ fn eligibility_job_only_transforms_the_two_request_counts() {
     assert_eq!(local, expected);
 }
 
-/// In place of `tex_stream_budget_lower_caps(&saved, shortfall, lo, hi)`.
+/// in place of `tex_stream_budget_lower_caps(&saved, shortfall, lo, hi)`.
 #[cfg(feature = "diagnostics")]
 extern "system" fn mip_lower_caps(saved: u64, shortfall: u64, lo: u64, hi: u64) -> u64 {
     // SAFETY: the function as it was (`mip_counts`).
@@ -3162,7 +3162,7 @@ extern "system" fn mip_lower_caps(saved: u64, shortfall: u64, lo: u64, hi: u64) 
     result
 }
 
-/// In place of `tex_stream_records_expire_q(map)`: the thread marked while
+/// in place of `tex_stream_records_expire_q(map)`: the thread marked while
 /// it runs.
 #[cfg(feature = "diagnostics")]
 extern "system" fn mip_expire(map: u64) -> u64 {
@@ -3174,7 +3174,7 @@ extern "system" fn mip_expire(map: u64) -> u64 {
     result
 }
 
-/// In place of `tex_stream_handle_release(&handle)`: a live handle counted
+/// in place of `tex_stream_handle_release(&handle)`: a live handle counted
 /// before the call (which clears it).
 #[cfg(feature = "diagnostics")]
 extern "system" fn mip_release(handle: u64) -> u64 {
@@ -3187,7 +3187,7 @@ extern "system" fn mip_release(handle: u64) -> u64 {
     original(handle)
 }
 
-/// In place of `tex_stream_record_init_q`: seven arguments, the last three
+/// in place of `tex_stream_record_init_q`: seven arguments, the last three
 /// on the stack (the sixth a float, passed on by its bits).
 #[cfg(feature = "diagnostics")]
 extern "system" fn mip_record_init(a: u64, b: u64, c: u64, d: u64, e: u64, f: u64, g: u64) -> u64 {
@@ -3197,7 +3197,7 @@ extern "system" fn mip_record_init(a: u64, b: u64, c: u64, d: u64, e: u64, f: u6
     original(a, b, c, d, e, f, g)
 }
 
-/// In place of `tex_stream_owner_set_band(owner, band)`: the owner's band
+/// in place of `tex_stream_owner_set_band(owner, band)`: the owner's band
 /// (+13 bits 4-6) read before the call.
 #[cfg(feature = "diagnostics")]
 extern "system" fn mip_set_band(owner: u64, band: u64) -> u64 {
@@ -3209,8 +3209,8 @@ extern "system" fn mip_set_band(owner: u64, band: u64) -> u64 {
     original(owner, band)
 }
 
-/// Install one eligibility detour for adaptive limits and/or diagnostics.
-/// Only diagnostics follow the other decisions. Call before the title runs.
+/// install one eligibility detour for adaptive limits and/or diagnostics.
+/// only diagnostics follow the other decisions. call before the title runs.
 pub fn mip_counts(blake3_hex: &str, base: usize) {
     let adaptive = std::env::var("MORFIN_ADAPTIVE_MIP_LIMITS").as_deref() == Ok("1");
     if !adaptive && !cfg!(feature = "diagnostics") {
@@ -3271,7 +3271,7 @@ pub fn mip_counts(blake3_hex: &str, base: usize) {
 static WRITEBACK: AtomicUsize = AtomicUsize::new(0);
 static VIDEO_FIELDS: [AtomicUsize; 9] = [const { AtomicUsize::new(0) }; 9];
 
-/// In place of `tex_bink_writeback_frame_planes(player)`: the function
+/// in place of `tex_bink_writeback_frame_planes(player)`: the function
 /// itself (it only writes cache lines back), then, as it decides, the
 /// present planes of the set just decoded are told to the texture events
 /// (`morfin_host_gpu::texevents::video_written`) with their window-A pointers,
@@ -3323,12 +3323,12 @@ extern "system" fn planes_written_back(player: u64, b: u64, c: u64, d: u64) -> u
     result
 }
 
-/// Detours the video player's write-back of a decoded frame's planes in
+/// detours the video player's write-back of a decoded frame's planes in
 /// the image at `base`, if it is a build we have it for and the pager's
 /// windows are known (`streamed_final` placed its detours: the plane
 /// pointers are window-A addresses): each plane of the set just decoded
 /// goes up whole into the host textures at its window-B address
-/// (`morfin_host_gpu::texevents`). Call after `streamed_final`, before the
+/// (`morfin_host_gpu::texevents`). call after `streamed_final`, before the
 /// title runs.
 pub fn video_planes(blake3_hex: &str, base: usize) {
     let Some(v) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.video_planes) else {
@@ -3380,7 +3380,7 @@ static PREPARE_SOUND: AtomicUsize = AtomicUsize::new(0);
 #[cfg(feature = "diagnostics")]
 static PREPARE_WITH_DSP: AtomicUsize = AtomicUsize::new(0);
 
-/// A title string of at most 96 bytes, or `-` for a null pointer.
+/// a title string of at most 96 bytes, or `-` for a null pointer.
 #[cfg(feature = "diagnostics")]
 fn title_str(at: usize) -> String {
     if at == 0 {
@@ -3391,7 +3391,7 @@ fn title_str(at: usize) -> String {
     String::from_utf8_lossy(&bytes.collect::<Vec<_>>()).into_owned()
 }
 
-/// In place of `aud_speech_line_play_q(line, params)`: the function, and a
+/// in place of `aud_speech_line_play_q(line, params)`: the function, and a
 /// line naming the line, its volume type and route, the player index the
 /// route set, the result and the speech sound and owner it made, which the
 /// prepare lines name.
@@ -3434,7 +3434,7 @@ extern "system" fn speech_line_play(line: usize, params: usize) -> u64 {
     result
 }
 
-/// The last result each speech owner's prepare gave, by function.
+/// the last result each speech owner's prepare gave, by function.
 #[cfg(feature = "diagnostics")]
 fn speech_prepared(which: &'static str, owner: usize, slot: usize, result: u32) {
     static LAST: std::sync::Mutex<Option<std::collections::HashMap<(&'static str, usize), u32>>> = std::sync::Mutex::new(None);
@@ -3471,7 +3471,7 @@ extern "system" fn speech_prepare_with_dsp(owner: usize, slot: usize, a3: usize)
 
 /// TEMPORARY (phone audio): detours the title's speech line play and its
 /// speech prepares, in a diagnostics build, to log what each line does.
-/// Call before the title runs.
+/// call before the title runs.
 #[cfg(feature = "diagnostics")]
 pub fn speech(blake3_hex: &str, base: usize) {
     let Some(s) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.speech) else {
@@ -3538,7 +3538,7 @@ fn install_population_group(
         .count()
 }
 
-/// Detours the title's population density getters in the image at `base` so
+/// detours the title's population density getters in the image at `base` so
 /// the crowd and traffic density sliders adjust ambient spawns live (larpcity #2563).
 pub fn population(blake3_hex: &str, base: usize) {
     let Some(p) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.population.as_ref()) else {
@@ -3667,7 +3667,7 @@ mod backbuffer_budget_tests {
 
     #[test]
     fn budgets_at_16_10_hold_the_larger_ui_plane() {
-        // The output's two buffers and the UI plane's two at 3840x2400, or
+        // the output's two buffers and the UI plane's two at 3840x2400, or
         // 3878x2424 (31x19 tiles) with the native-scale pause map adjustment.
         assert_eq!(backbuffer_budget_for(2560, 1600, None), Some(0x0680_0000));
         assert_eq!(backbuffer_budget_for(1920, 1200, None), Some(0x05A0_0000));

@@ -1,4 +1,4 @@
-//! Survey shader containers: bitcode, console additions and native code.
+//! survey shader containers: bitcode, console additions and native code.
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -9,17 +9,17 @@ use morfin_host_game::sgd5;
 use morfin_host_shader::gfx10::{self, Instruction};
 use morfin_host_shader::{Container, DxilProgram, FourCC, HwStage, ShaderError, native_programs};
 
-/// Files above this size are skipped (read whole into memory for now).
+/// files above this size are skipped (read whole into memory for now).
 pub(crate) const MAX_FILE: u64 = 2 << 30;
 
-/// A shader container in a file: as is, or packed in an SGD5 record.
+/// a shader container in a file: as is, or packed in an SGD5 record.
 pub(crate) enum Source<'a> {
     Raw { offset: usize, data: &'a [u8] },
     Packed(sgd5::Record<'a>),
 }
 
 impl Source<'_> {
-    /// The container bytes; `None` if a packed record is corrupt.
+    /// the container bytes; `None` if a packed record is corrupt.
     pub(crate) fn bytes(&self) -> Option<Cow<'_, [u8]>> {
         match self {
             Source::Raw { data, .. } => Some(Cow::Borrowed(data)),
@@ -35,14 +35,14 @@ impl Source<'_> {
     }
 }
 
-/// The packed records of SGD5 data, and every container stored as is (the
+/// the packed records of SGD5 data, and every container stored as is (the
 /// executable keeps some records uncompressed), found by its magic.
 pub(crate) fn sources(data: &[u8]) -> Vec<Source<'_>> {
     let mut out: Vec<Source<'_>> = Vec::new();
     if sgd5::is_sgd5(data) {
         out.extend(sgd5::records(data).map(Source::Packed));
     }
-    // Exactly the bytes the parser checked: what follows a container is not
+    // exactly the bytes the parser checked: what follows a container is not
     // part of it (nor of its hash).
     let raw = memchr::memmem::find_iter(data, b"DXBC").filter_map(|offset| {
         let size = Container::parse(&data[offset..]).ok()?.size;
@@ -108,7 +108,7 @@ pub fn run(paths: Vec<PathBuf>, verbose: bool, disasm: bool) -> Result<()> {
                 t.with_dxil_part += usize::from(dxil.is_some());
                 let program = dxil.and_then(|p| DxilProgram::parse(p.data).ok());
                 let mut listing = Vec::new();
-                // Independent of the bitcode: titles may strip it.
+                // independent of the bitcode: titles may strip it.
                 let native = match dxil.map(|p| native_programs(p.data)) {
                     Some(Ok(programs)) if !programs.is_empty() => {
                         t.with_native += 1;
@@ -125,7 +125,7 @@ pub fn run(paths: Vec<PathBuf>, verbose: bool, disasm: bool) -> Result<()> {
                                         *t.unnamed.entry(key).or_default() += 1;
                                     }
                                     if disasm {
-                                        // What a rule that replaces code is keyed by.
+                                        // what a rule that replaces code is keyed by.
                                         listing.push(format!(
                                             "    code {} B, FNV-1a {:#018x}",
                                             n.code.len(),

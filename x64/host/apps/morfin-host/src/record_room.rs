@@ -1,17 +1,17 @@
-//! Draw-record pool expansion and exhaustion guard for Series 1.0.2.1, from @sanleesam (PR #3802).
+//! draw-record pool expansion and exhaustion guard for Series 1.0.2.1, from @sanleesam (PR #3802).
 //!
-//! The title keeps a 48-byte record for each set of resources a draw names (`gpupool_record48_rebuild_q`), in a
-//! pool of 20,000 made once at start. When all are in use, its allocator (title+0x4f3fad0) looks once more under a
+//! the title keeps a 48-byte record for each set of resources a draw names (`gpupool_record48_rebuild_q`), in a
+//! pool of 20,000 made once at start. when all are in use, its allocator (title+0x4f3fad0) looks once more under a
 //! lock, returns null and writes the record there: an access violation writing 0x10 at title+0x4f3fc13, on every
 //! thread that wants a record at that moment (skuza-oss/vodka #3166, #3594).
 //!
-//! The pool lies behind the frame heaps in a memory region the title reserves and commits whole, and the rest of
-//! that region stays unused. Right after the title lays the region out, the pool's size is raised into that rest.
-//! The title makes the pool, its free list and the cards' view of it from this size. No memory is added. Twice the
+//! the pool lies behind the frame heaps in a memory region the title reserves and commits whole, and the rest of
+//! that region stays unused. right after the title lays the region out, the pool's size is raised into that rest.
+//! the title makes the pool, its free list and the cards' view of it from this size. no memory is added. twice the
 //! title's records is the most: those given back in a frame go into a list of 40,000 places that nothing checks.
 //!
-//! When even that is full, the allocator gives the title's own record for none: what each set is created with, and
-//! what the title never gives back. The caller writes to thread-local scratch space. The affected draw may lack
+//! when even that is full, the allocator gives the title's own record for none: what each set is created with, and
+//! what the title never gives back. the caller writes to thread-local scratch space. the affected draw may lack
 //! textures until the title rebuilds its record.
 
 use morfin_host_game::hooks::RecordRoom;
@@ -19,7 +19,7 @@ use std::cell::UnsafeCell;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Records the pool is made for: twice the title's, and the most ([`RecordRoom::most`]).
+/// records the pool is made for: twice the title's, and the most ([`RecordRoom::most`]).
 const RECORDS: usize = 40_000;
 
 struct Room {
@@ -30,8 +30,8 @@ struct Room {
 
 static ROOM: OnceLock<Room> = OnceLock::new();
 
-// The allocator releases its lock before the 48-byte write. Each worker needs its
-// own destination until that write finishes. No scratch pointer enters the pool.
+// the allocator releases its lock before the 48-byte write. each worker needs its
+// own destination until that write finishes. no scratch pointer enters the pool.
 #[repr(align(64))]
 struct Scratch {
     cell: UnsafeCell<[u8; 64]>,
@@ -41,10 +41,10 @@ thread_local! {
     static SCRATCH: Scratch = const { Scratch { cell: UnsafeCell::new([0; 64]) } };
 }
 
-/// Records asked for with none left.
+/// records asked for with none left.
 static REFUSED: AtomicU64 = AtomicU64::new(0);
 
-/// The pool is full: where to write the record instead.
+/// the pool is full: where to write the record instead.
 extern "system" fn full() -> *mut u8 {
     let n = REFUSED.fetch_add(1, Ordering::Relaxed) + 1;
     if n.is_power_of_two() {
@@ -53,7 +53,7 @@ extern "system" fn full() -> *mut u8 {
     SCRATCH.with(|scratch| scratch.cell.get().cast())
 }
 
-/// In place of [`RecordRoom::taken`]: the same, after a null record is turned into [`full`]'s memory and the index of
+/// in place of [`RecordRoom::taken`]: the same, after a null record is turned into [`full`]'s memory and the index of
 /// the record for none (at `none`).
 fn taken_stub(full: usize, none: usize) -> Vec<u8> {
     let mut stub = vec![0x48, 0x85, 0xFF, 0x75, 0]; // test rdi,rdi; jnz behind
@@ -82,9 +82,9 @@ fn asked(value: Option<&str>) -> Option<usize> {
     }
 }
 
-/// The pool's size in bytes for `records`, from its extent as the title laid it out (address, bytes) and the region
+/// the pool's size in bytes for `records`, from its extent as the title laid it out (address, bytes) and the region
 /// it lies in (address, bytes): as much of the region's rest as that takes, and none where the extent is not what
-/// the title's code makes of it. Never under what the title gave it.
+/// the title's code makes of it. never under what the title gave it.
 fn bytes(room: &RecordRoom, records: usize, pool: (usize, usize), region: (usize, usize)) -> Option<usize> {
     let end = region.0.checked_add(region.1)?;
     if pool.0 < region.0 || pool.1 == 0 || !pool.1.is_multiple_of(room.record) || pool.0.checked_add(pool.1)? > end {
@@ -95,7 +95,7 @@ fn bytes(room: &RecordRoom, records: usize, pool: (usize, usize), region: (usize
     (wanted > pool.1).then_some(wanted)
 }
 
-/// Right after the title's frame heaps are laid out.
+/// right after the title's frame heaps are laid out.
 fn laid_out(_: usize, _: usize) {
     let Some(Room { base, room, records }) = ROOM.get() else {
         return;
@@ -116,7 +116,7 @@ fn laid_out(_: usize, _: usize) {
     }
 }
 
-/// Raises the pool of the image at `base` and catches its end, if it is a build there is a table for. Call before
+/// raises the pool of the image at `base` and catches its end, if it is a build there is a table for. call before
 /// the title runs.
 pub fn install(hash: &str, base: usize) {
     let Some(records) = asked(std::env::var("MORFIN_RECORD_POOL").ok().as_deref()) else {
@@ -150,7 +150,7 @@ mod tests {
         morfin_host_game::hooks::hooks("b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93").unwrap().record_room.unwrap()
     }
 
-    // As the title lays it out on the Series X profile.
+    // as the title lays it out on the Series X profile.
     const REGION: (usize, usize) = (0x4EBD_0000, 49_283_072);
     const POOL: (usize, usize) = (0x50FD_0000, 20_000 * 48);
 
@@ -159,12 +159,12 @@ mod tests {
         let r = room();
         assert_eq!(bytes(&r, RECORDS, POOL, REGION), Some(40_000 * 48));
         assert_eq!(bytes(&r, 25_000, POOL, REGION), Some(25_000 * 48));
-        // Not past what the title's code is safe with, nor the region.
+        // not past what the title's code is safe with, nor the region.
         for records in [40_001, 60_000, usize::MAX] {
             assert_eq!(bytes(&r, records, POOL, REGION), Some(40_000 * 48));
         }
         assert_eq!(bytes(&r, RECORDS, POOL, (REGION.0, POOL.0 - REGION.0 + 30_000 * 48 + 7)), Some(30_000 * 48));
-        // Never smaller, and nothing to do without room.
+        // never smaller, and nothing to do without room.
         assert_eq!(bytes(&r, 20_000, POOL, REGION), None);
         assert_eq!(bytes(&r, 5_000, POOL, REGION), None);
         assert_eq!(bytes(&r, RECORDS, POOL, (REGION.0, POOL.0 - REGION.0 + POOL.1)), None);
@@ -183,7 +183,7 @@ mod tests {
     static NONE: u32 = 77;
     type Allocator = extern "system" fn(&mut u32, *mut u8, u32) -> *mut u8;
 
-    /// Run the stub as the title does: rsi points at the caller's index, rdi is the record or null, eax its index.
+    /// run the stub as the title does: rsi points at the caller's index, rdi is the record or null, eax its index.
     fn with_stub(test: impl FnOnce(Allocator)) {
         #[link(name = "kernel32")]
         unsafe extern "system" {
@@ -193,7 +193,7 @@ mod tests {
         let stub = taken_stub(full as *const () as usize, &raw const NONE as usize);
         assert_eq!(room().taken.entry, &stub[stub.len() - 6..stub.len() - 1]);
         // push rsi; push rdi; sub rsp,28h; mov rsi,rcx; mov rdi,rdx; mov eax,r8d; call behind; add rsp,28h; pop rdi;
-        // pop rsi; ret. The call leaves the stack as the title's own does.
+        // pop rsi; ret. the call leaves the stack as the title's own does.
         let mut code = vec![0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x48, 0x89, 0xCE, 0x48, 0x89, 0xD7, 0x44, 0x89, 0xC0];
         code.extend([0xE8, 7, 0, 0, 0, 0x48, 0x83, 0xC4, 0x28, 0x5F, 0x5E, 0xC3]);
         code.extend(&stub);
@@ -233,7 +233,7 @@ mod tests {
                 workers.push(scope.spawn(move || {
                     let mut index = 0;
                     let ptr = run(&mut index, std::ptr::null_mut(), 0xDEAD);
-                    ready.wait(); // Keep every TLS allocation live before comparing addresses.
+                    ready.wait(); // keep every TLS allocation live before comparing addresses.
                     assert_eq!(index, NONE);
                     assert_eq!(ptr, SCRATCH.with(|scratch| scratch.cell.get().cast()));
                     assert_eq!(ptr.addr() % 64, 0);
