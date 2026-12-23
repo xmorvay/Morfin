@@ -18330,6 +18330,9 @@ struct Meter {
     /// ([`Meter::intervals_line`]).
     presented: Option<std::time::Instant>,
     intervals: Vec<u32>,
+    // Diagnostic CPU wall times can overlap. Keep them aligned with intervals
+    // so a benchmark can exclude loading, screenshots and menu transitions.
+    waits: Option<Vec<[u64; 6]>>,
     prep_copies: HitchCopies,
     back_copies: HitchCopies,
     /// The caption the window had, once read.
@@ -18357,6 +18360,7 @@ impl Meter {
             logged: now,
             presented: None,
             intervals: Vec::new(),
+            waits: (std::env::var("MORFIN_FRAME_TIMES").as_deref() == Ok("1")).then(Vec::new),
             prep_copies: HitchCopies::default(),
             back_copies: HitchCopies::default(),
             caption: None,
@@ -18374,13 +18378,15 @@ impl Meter {
         let mut times = std::mem::take(&mut self.intervals);
         if times.len() >= 2 {
             let mut steps: Vec<u32> = times.windows(2).map(|w| w[0].abs_diff(w[1])).collect();
-            if std::env::var("MORFIN_FRAME_TIMES").as_deref()==Ok("1") {
+            if let Some(waits) = &self.waits {
                 let (used, budget) = crate::pager::pressure_sample().map(|(_, _, u, b)| (u, b)).unwrap_or_default();
                 tracing::info!(target: "morfin::benchmark",
                     frame = crate::queue::presented(), dlss_extra = crate::dlssfg::confirmed_extra(),
                     vram_mib = crate::cardmem::figures().map(|f| f.used >> 20),
                     pool_mib = used >> 20, limit_mib = budget >> 20, "frame sample");
                 tracing::info!(target:"morfin::benchmark","frame_us={times:?}");
+                debug_assert_eq!(waits.len(), times.len());
+                tracing::info!(target: "morfin::benchmark", "wait_us={waits:?}");
             }
             times.sort_unstable();
             steps.sort_unstable();
@@ -18405,6 +18411,9 @@ impl Meter {
         }
         times.clear();
         self.intervals = times;
+        if let Some(waits) = &mut self.waits {
+            waits.clear();
+        }
     }
 
     /// Counts a presented frame.
@@ -18427,6 +18436,16 @@ impl Meter {
         if let Some(before) = self.presented.replace(now) {
             let dt_us = (now - before).as_micros().min(u128::from(u32::MAX)) as u32;
             self.intervals.push(dt_us);
+            if let Some(waits) = &mut self.waits {
+                waits.push([
+                    h_us[HITCH_PRESENT],
+                    h_us[HITCH_GPU_WAIT],
+                    h_us[HITCH_REFLEX],
+                    h_us[HITCH_FRAME_WAIT],
+                    h_us[HITCH_PREP],
+                    crate::dlssfg::confirmed_extra(),
+                ]);
+            }
             crate::reflex::frame_load(crate::reflex::Load {
                 gpu_wait_us: h_us[HITCH_GPU_WAIT],
                 present_us: h_us[HITCH_PRESENT],
@@ -19377,6 +19396,7 @@ impl Host {
                 tearing = TEARING.load(Ordering::Relaxed),
                 vsync = vsync_requested(),
                 sync_interval = present_params().0,
+                buffers = desc.BufferCount,
                 "swap chain: presenting to a window"
             );
             self.log_video_memory("right after the swap chain is made");
