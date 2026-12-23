@@ -4,7 +4,7 @@
 //! `cargo run --release -p morfin-gpu --example texture_override_preview -- <file.dds> <item hex>
 //!  <out.ppm> [z0|-] [z1|-] [z2|-] [eye|-] [raw_out]` (colours as rrggbb; an eye takes only `eye`). writes
 //! level 0 before and after, side by side, and prints the time of decode + recolour + encode for
-//! the whole chain. passing an 8th argument `raw_out` also writes level 0 decoded, RGBA, as is.
+//! the whole chain. passing an 8th argument `raw_out` also writes level 0 decoded, RGBA, as is
 
 use morfin_gpu::d3d12x::texture_override::{
     Colours, EYES, Kind, MASKS, bc1, bc7, recolour_blocks,
@@ -42,7 +42,7 @@ fn main() {
     let mut chain = data.clone();
     let mut sides = None;
     let threads = std::thread::available_parallelism().map_or(2, |n| n.get() / 2).clamp(1, 8);
-    // the solid-colour tables are built once per process; not part of a recolour's time.
+    // the solid-colour tables are built once per process; not part of a recolour's time
     let _ = bc1::encode_block(&[[1, 2, 3, 255]; 16]);
     let mut took = std::time::Duration::ZERO;
     for level in 0..mips {
