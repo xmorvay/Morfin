@@ -1459,7 +1459,7 @@ mod tests {
 
     #[test]
     fn scan_uses_metadata_and_load_validates_payload() -> std::io::Result<()> {
-        let root = std::env::temp_dir().join(format!("larp-blob-scan-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("morfin-blob-scan-{}", std::process::id()));
         std::fs::create_dir(&root)?;
         let name = "01000000000000000000000000000000";
         let key = parse_hex(name).unwrap();
@@ -1500,7 +1500,7 @@ mod tests {
 
     #[test]
     fn flush_waits_for_writes_on_every_shard() -> std::io::Result<()> {
-        let root = std::env::temp_dir().join(format!("larp-blob-writers-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("morfin-blob-writers-{}", std::process::id()));
         std::fs::create_dir(&root)?;
         use_pipeline_cache(root.clone());
         let dir = entries().expect("pipeline cache has an entries directory");

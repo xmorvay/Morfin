@@ -70,7 +70,7 @@ pub(super) fn submit(frame: u64) {
     if mode == CompactionMode::Worker {
         let worker = WORKER.get_or_init(|| {
             let lowered = std::sync::Once::new();
-            Ahead::start("larp-mip-compaction", 1, move |()| {
+            Ahead::start("morfin-mip-compaction", 1, move |()| {
                 lowered.call_once(|| {
                     // SAFETY: lowers only this background compaction worker's
                     // priority so relocation never preempts title or list threads.

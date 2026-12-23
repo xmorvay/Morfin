@@ -786,10 +786,10 @@ fn probe(allocate: GetParams, destroy: DestroyParams) -> Option<Layout> {
             return None;
         }
         let map = Map { params, layout };
-        map.set_u32(c"larp.probe.u32", 0x1234_5678);
-        map.set_f32(c"larp.probe.f32", 2.5);
-        let whole = map.get_u32(c"larp.probe.u32") == Some(0x1234_5678)
-            && map.get(layout.get_f32, c"larp.probe.f32").map(|v| v as u32) == Some(2.5f32.to_bits());
+        map.set_u32(c"morfin.probe.u32", 0x1234_5678);
+        map.set_f32(c"morfin.probe.f32", 2.5);
+        let whole = map.get_u32(c"morfin.probe.u32") == Some(0x1234_5678)
+            && map.get(layout.get_f32, c"morfin.probe.f32").map(|v| v as u32) == Some(2.5f32.to_bits());
         // SAFETY: a map from `allocate`.
         unsafe { destroy(params) };
         if whole {

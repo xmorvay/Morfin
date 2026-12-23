@@ -1078,10 +1078,10 @@ struct Structure {
     /// Built with `ALLOW_UPDATE`.
     updatable: bool,
     /// Host build flags (without `PERFORM_UPDATE`) used when this structure was built,
-    /// checked before permitting an in-place `PERFORM_UPDATE` (larp #5464).
+    /// checked before permitting an in-place `PERFORM_UPDATE` (morfin #5464).
     build_flags: u32,
     /// Stable signature of the geometry/instance layout used when this structure was built,
-    /// checked before permitting an in-place `PERFORM_UPDATE` (larp #5464).
+    /// checked before permitting an in-place `PERFORM_UPDATE` (morfin #5464).
     geom_sig: u64,
     /// A top level: the bottom levels alive when it was built (what its instances may name).
     holds: Option<Arc<Holds>>,
@@ -8321,7 +8321,7 @@ pub(crate) fn report(frames: f64) {
 }
 
 /// Checks whether an existing structure `(top, updatable, build_flags, geom_sig)` can legally be
-/// updated in place with `PERFORM_UPDATE` (`flags` and `geom_sig`; larp #5464).
+/// updated in place with `PERFORM_UPDATE` (`flags` and `geom_sig`; morfin #5464).
 #[inline]
 fn update_compatible(existing: (bool, bool, u32, u64), top: bool, flags: u32, geom_sig: u64) -> bool {
     // The host-specific compaction rule is applied in `resolved_build_flags`.
@@ -8330,7 +8330,7 @@ fn update_compatible(existing: (bool, bool, u32, u64), top: bool, flags: u32, ge
 }
 
 /// Stable signature of an RT structure's geometry/instance layout for validating in-place
-/// `PERFORM_UPDATE` compatibility (larp #5464).
+/// `PERFORM_UPDATE` compatibility (morfin #5464).
 fn geom_signature(top: bool, count: u32, geometries: &[D3D12_RAYTRACING_GEOMETRY_DESC]) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();

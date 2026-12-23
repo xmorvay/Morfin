@@ -3,8 +3,8 @@
 //!
 //! Why: the title's render workers spend most of their time inside our
 //! translation of its list calls. An xperf at a heavy spot (12/07,
-//! larp-r4-720p): six recording threads about 55% busy each, 72% of their
-//! time inside larp and the driver below it, 28% in the title's own code;
+//! morfin-r4-720p): six recording threads about 55% busy each, 72% of their
+//! time inside morfin and the driver below it, 28% in the title's own code;
 //! the title's submitting thread hands them a phase of work and waits for
 //! all of them (66% of its time), so the frame is that loop, while the rest
 //! of a 36-thread processor sits idle. On the console such a call writes a
@@ -18,7 +18,7 @@
 //! (`crate::queue` takes the lists of ours in their place).
 //!
 //! The design is ReVictory's thin lists (`victory_gpu::list::thin`), made
-//! for larp's lists without its line of submissions: the title's submitting
+//! for morfin's lists without its line of submissions: the title's submitting
 //! thread waits at its submission, and translates the list itself if no
 //! thread of ours has begun it.
 //!
@@ -263,7 +263,7 @@ impl Drop for Front {
 impl Front {
     /// Pins a COM object pointer (`Pipeline`, `Resource`, `Heap`, `Signature`, ...)
     /// until this recording finishes translating or drops, preventing UAF on
-    /// `larp-list-*` translator threads if the title frees the object early.
+    /// `morfin-list-*` translator threads if the title frees the object early.
     #[inline]
     fn retain(&mut self, ptr: This) {
         if self.closed || self.recording.is_none() || ptr.is_null() {
@@ -1940,7 +1940,7 @@ fn start() {
             }
         };
         // A draw can make the pipeline it needs on this thread (make_here).
-        let thread = crate::pipeline::worker_builder().name(format!("larp-list-{i}"));
+        let thread = crate::pipeline::worker_builder().name(format!("morfin-list-{i}"));
         if let Err(e) = thread.spawn(worker) {
             tracing::warn!(error = %e, "deferred lists: a thread less to translate them");
         }

@@ -2,7 +2,7 @@
 //! quitting it or launching a new game first suspends it (its suspend
 //! routines run, and it has a second to save) and then ends the process.
 //! Closing the title's window does the same here; a new launch then starts
-//! `larp` again, which waits for this process to be gone.
+//! `morfin` again, which waits for this process to be gone.
 #![allow(non_snake_case)]
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 #![allow(clippy::too_many_arguments)]
@@ -57,7 +57,7 @@ pub extern "system" fn UnregisterAppStateChangeNotification(registration: usize)
 }
 
 /// The window procedure a title window had before ours.
-const TITLE_PROC: PCWSTR = w!("larp.wndproc");
+const TITLE_PROC: PCWSTR = w!("morfin.wndproc");
 
 pub extern "system" fn CreateWindowExW(
     ex_style: u32,
@@ -258,7 +258,7 @@ pub(crate) fn end_title(why: &'static str, then: Box<dyn FnOnce() + Send>) {
     // Not on the calling thread: titles hand the suspend to their window
     // thread and wait for it inside the routine.
     std::thread::spawn(move || {
-        morfin_host_tracy::thread_name("larp: title suspend routines");
+        morfin_host_tracy::thread_name("morfin: title suspend routines");
         super::placement::title_thread();
         for (_, routine, context) in suspend {
             routine(1, context as *mut c_void);
@@ -271,11 +271,11 @@ pub(crate) fn end_title(why: &'static str, then: Box<dyn FnOnce() + Send>) {
     });
 }
 
-/// Set in the environment of a relaunched `larp`: an inherited handle
+/// Set in the environment of a relaunched `morfin`: an inherited handle
 /// of the process it replaces.
 const RELAUNCHED_FROM: &str = "MORFIN_RELAUNCHED_FROM";
 
-/// Starts `larp` again with `args` (after the title has suspended); the
+/// Starts `morfin` again with `args` (after the title has suspended); the
 /// new process waits until this one has ended.
 pub(crate) fn relaunch(args: Vec<std::ffi::OsString>) {
     use windows_sys::Win32::Foundation::{DUPLICATE_SAME_ACCESS, DuplicateHandle, HANDLE};
@@ -306,7 +306,7 @@ pub(crate) fn relaunch(args: Vec<std::ffi::OsString>) {
     }
 }
 
-/// In a relaunched `larp`: waits (30 s at most) for the process it
+/// In a relaunched `morfin`: waits (30 s at most) for the process it
 /// replaces to be gone, so the two never share the title's files.
 pub fn wait_for_previous() {
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};

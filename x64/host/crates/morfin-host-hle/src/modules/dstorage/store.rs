@@ -48,7 +48,7 @@ pub(crate) fn check() -> bool {
         && *CHECK.get_or_init(|| std::env::var_os("MORFIN_DSTORAGE_CACHE_CHECK").is_some_and(|v| v == "1"))
 }
 
-const MAGIC: &[u8; 16] = b"larp dstorage\0\0\0";
+const MAGIC: &[u8; 16] = b"morfin dstorage\0\0\0";
 /// The layout of the two files.
 const FORMAT: u32 = 1;
 /// Magic and identity.
@@ -1158,7 +1158,7 @@ mod tests {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.as_nanos());
             let dir = std::env::temp_dir().join(format!(
-                "larp-dstorage-store-{label}-{}-{stamp}-{n}",
+                "morfin-dstorage-store-{label}-{}-{stamp}-{n}",
                 std::process::id()
             ));
             std::fs::create_dir_all(&dir).expect("create temp dir");
@@ -1764,7 +1764,7 @@ mod tests {
         let dir = TempDir::new("legacy");
         let file = fake_file("v1.rpf");
         let key = fake_key(&file, 0x1000, 4);
-        let mut header = b"larp dstorage\0\0\0".to_vec();
+        let mut header = b"morfin dstorage\0\0\0".to_vec();
         header.extend_from_slice(decoder.as_bytes());
         let mut data = header.clone();
         data.extend_from_slice(b"LDSR");
@@ -1861,7 +1861,7 @@ mod tests {
     // Encode the original single-record v1 layout independently of append_batch,
     // append_entry (which calls it), Loc and the writer's size constants.
     fn legacy_files(batch: &[Entry]) -> (Vec<u8>, Vec<u8>) {
-        let mut data = b"larp dstorage\0\0\0".to_vec();
+        let mut data = b"morfin dstorage\0\0\0".to_vec();
         data.extend_from_slice(&identity());
         let mut index = data.clone();
         for entry in batch {

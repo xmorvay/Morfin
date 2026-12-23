@@ -1278,7 +1278,7 @@ pub(crate) struct Barrier {
     last: u64,
 }
 
-// Based on mynzjerko's larp f93a07e9 via ByBogdy.
+// Based on mynzjerko's morfin f93a07e9 via ByBogdy.
 // Legacy barriers borrow native pointers until execution. Keep the owner
 // of the resource actually named, including on deferred thin-list replay.
 enum LegacyOperand {
@@ -2816,7 +2816,7 @@ impl Drop for ChunkCounts {
 }
 
 /// Cache-line-padded per-thread counter shards so concurrent recording and
-/// `larp-list-*` translator threads never ping-pong a shared cache line on
+/// `morfin-list-*` translator threads never ping-pong a shared cache line on
 /// every draw or dispatch (`larpcity/larp#6453`).
 const LIST_COUNTER_SHARDS: usize = 16;
 

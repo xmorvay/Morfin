@@ -316,7 +316,7 @@ fn start_player() {
     *lock() = Some(Ring::new(RING));
     ACTIVE.store(true, Ordering::Release);
     if let Err(e) = std::thread::Builder::new()
-        .name("larp-haptics".into())
+        .name("morfin-haptics".into())
         .spawn(player::run)
     {
         ACTIVE.store(false, Ordering::Release);

@@ -1,4 +1,4 @@
-//! Release guard for v0.7.2 (eeb86ae). Run after building larp with the release DXC.
+//! Release guard for v0.7.2 (eeb86ae). Run after building morfin with the release DXC.
 //! Set VODKA_SHADER_REPLACE_DIR to check a staged package instead of the build tree.
 //! Before building, use `-- --skip shipped_replacements` to check just the source invariants.
 //! A new executable still changes the manifest identity. These checks guard the
@@ -272,7 +272,7 @@ fn shipped_replacements() {
         .unwrap_or_else(|| repo().join("target/shader-replace"));
     assert!(
         dir.is_dir(),
-        "missing {}: build larp first or set VODKA_SHADER_REPLACE_DIR to a staged shader-replace folder",
+        "missing {}: build morfin first or set VODKA_SHADER_REPLACE_DIR to a staged shader-replace folder",
         dir.display()
     );
     let expected: BTreeMap<_, _> = SHA256SUMS

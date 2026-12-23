@@ -568,7 +568,7 @@ impl Update {
 #[test]
 fn a_bad_newer_version_does_not_displace_the_last_complete_save() {
     let unique = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-    let root = std::env::temp_dir().join(format!("larp-recover-{}-{unique}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("morfin-recover-{}-{unique}", std::process::id()));
     let dir = container_dir(&root, "test");
     commit(&dir, 1, "test", "", &[("checkpoint", Source::Data(b"last good"))]).unwrap();
     std::fs::create_dir(dir.join("v2")).unwrap();
@@ -635,7 +635,7 @@ mod legacy_tests {
             let id = NEXT.fetch_add(1, Ordering::Relaxed);
             let unique = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-            let path = std::env::temp_dir().join(format!("larp-legacy-{}-{unique}-{id}", std::process::id()));
+            let path = std::env::temp_dir().join(format!("morfin-legacy-{}-{unique}-{id}", std::process::id()));
             fs::create_dir(&path).unwrap();
             Self(path)
         }
@@ -712,7 +712,7 @@ mod legacy_tests {
         assert_eq!(lines.len(), 2, "{lines:?}");
         for (line, op) in lines.iter().zip(["discover_container", "enumerate_blobs"]) {
             assert!(line.starts_with("WARN") && line.contains(op) && line.contains("category="));
-            assert!(!line.contains("private") && !line.contains("larp-legacy-"));
+            assert!(!line.contains("private") && !line.contains("morfin-legacy-"));
             assert!(!line.contains("no complete committed") && !line.contains("hresult"));
         }
     }
@@ -757,7 +757,7 @@ mod legacy_tests {
         ]) {
             assert!(line.starts_with("WARN") && line.contains("operation=") && line.contains("category="));
             assert!(line.contains(label) && line.contains(&format!("hresult=0x{:08X}", hr as u32)));
-            assert!(!line.contains("private") && !line.contains("larp-legacy-"));
+            assert!(!line.contains("private") && !line.contains("morfin-legacy-"));
         }
     }
 
@@ -1616,7 +1616,7 @@ fn a_newer_version_with_a_torn_manifest_does_not_displace_the_last_complete_save
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let base = std::env::temp_dir().join(format!("larp-torn-{}-{unique}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("morfin-torn-{}-{unique}", std::process::id()));
     let full = manifest("slot", "Slot", &["a", "b", "c"]);
     let mut displaced = Vec::new();
     for cut in 0..full.len() {
@@ -1672,7 +1672,7 @@ fn the_blob_count_keeps_old_and_empty_saves_readable() {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let root = std::env::temp_dir().join(format!("larp-count-{}-{unique}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("morfin-count-{}-{unique}", std::process::id()));
     let names = |dir: &Path, name: &str| {
         let c = Container {
             dir: dir.to_owned(),

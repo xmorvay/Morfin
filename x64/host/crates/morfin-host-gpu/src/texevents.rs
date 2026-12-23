@@ -1842,7 +1842,7 @@ fn texture_shards() -> &'static [Arc<Shard>] {
         for i in 0..count {
             let shard = Arc::new(Shard::default());
             let reader = shard.clone();
-            let name = format!("larp-textures-{i}");
+            let name = format!("morfin-textures-{i}");
             let builder = std::thread::Builder::new().name(name.clone());
             let run = move || {
                 start_texture_worker(&name);
@@ -2267,7 +2267,7 @@ fn make_ahead() {
                 drop(extra);
             }
         };
-        match std::thread::Builder::new().name("larp-upload-arenas".into()).spawn(work) {
+        match std::thread::Builder::new().name("morfin-upload-arenas".into()).spawn(work) {
             Ok(_) => Some(send),
             Err(e) => {
                 tracing::warn!("texture events: no arena thread, arenas are made when one runs out: {e}");

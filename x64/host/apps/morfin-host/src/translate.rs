@@ -265,7 +265,7 @@ pub fn run(
             pool(threads.min(jobs.len()), device.as_ref(), |device| {
                 if morfin_host_tracy::ON {
                     let n = named.fetch_add(1, Ordering::Relaxed);
-                    morfin_host_tracy::thread_name(&format!("larp-translate-{n}"));
+                    morfin_host_tracy::thread_name(&format!("morfin-translate-{n}"));
                 }
                 let mut t = Tally {
                     list,
@@ -920,7 +920,7 @@ fn worker_threads(
     }
     let wanted = jobs.map_or_else(
         || {
-            // AMD's compiler (`amdxc64`) crashed with more at once (larp #208).
+            // AMD's compiler (`amdxc64`) crashed with more at once (morfin #208).
             let n = (logical * 3 / 4).clamp(2, 24);
             if amd { n.min(8) } else { n }
         },

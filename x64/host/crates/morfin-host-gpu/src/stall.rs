@@ -255,7 +255,7 @@ pub(crate) fn start() {
     }
     ONCE.call_once(|| {
         COARSE.store(now_ms(), Relaxed);
-        let _ = std::thread::Builder::new().name("larp-stall".into()).spawn(|| {
+        let _ = std::thread::Builder::new().name("morfin-stall".into()).spawn(|| {
             let mut frame = crate::frame::current();
             let mut since = std::time::Instant::now();
             #[cfg(feature = "diagnostics")]

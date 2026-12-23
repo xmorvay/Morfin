@@ -790,7 +790,7 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
     let mut blocked = Duration::ZERO;
     let ((total, hashing), discovery) = std::thread::scope(|scope| -> Result<_> {
         let _producer = Close(&queue);
-        std::thread::Builder::new().name("larp-prepare-limits".into()).spawn_scoped(scope, || {
+        std::thread::Builder::new().name("morfin-prepare-limits".into()).spawn_scoped(scope, || {
             #[cfg(windows)]
             let mut recovery = working_set::Recovery::default();
             queue.report_status(

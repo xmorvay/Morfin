@@ -6,7 +6,7 @@
 //! folder (a distribution's layout) and `..\..\shader-replace` from it (the
 //! build tree: the executable is `target\<target>\<profile>\vodka.exe`,
 //! and the build compiles the replacements into `target\shader-replace`).
-//! `larp run` and `translate` stop at their start, with the folders
+//! `morfin run` and `translate` stop at their start, with the folders
 //! they looked for, when none is found or it cannot be read ([`open`]):
 //! the programs the layer runs are those with their replacements.
 //!
@@ -409,7 +409,7 @@ fn file(hash: &str, stage: &str) -> Option<&'static File> {
     files().active(key, crate::host::shadow_od())
 }
 
-/// Reads the folder, once. Called at the start of `larp run` and
+/// Reads the folder, once. Called at the start of `morfin run` and
 /// `translate`, before any program is translated; each stops on the error,
 /// which names the folders looked for.
 pub fn open() -> Result<(), String> {
@@ -1799,7 +1799,7 @@ mod tests {
     }
 
     fn check_rejected_shadow_variants(legacy: &[u8], name: &str) {
-        let dir = std::env::temp_dir().join(format!("larp-shadow-{}-{}", std::process::id(),
+        let dir = std::env::temp_dir().join(format!("morfin-shadow-{}-{}", std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
         std::fs::create_dir(&dir).unwrap();
         std::fs::create_dir(dir.join("nvidia-od")).unwrap();

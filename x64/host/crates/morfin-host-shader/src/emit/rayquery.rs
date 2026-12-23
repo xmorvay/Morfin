@@ -210,7 +210,7 @@ impl<'a> Lower<'a> {
     /// Whether the ray is valid: every input ordered, t min <= t max (in `self.cur`).
     /// t min <= t max is compared on the endpoints' bits (as ordered integers, -0 taken as +0),
     /// so the guard agrees with the range the host traces even where the GPU's float compare
-    /// flushes subnormals to zero (SousaTrashBin/larp 188da6b, larp #4550).
+    /// flushes subnormals to zero (SousaTrashBin/morfin 188da6b, morfin #4550).
     fn ray_valid(&mut self, tmin: V, tmax: V, origin: [V; 3], direction: [V; 3]) -> V {
         let c = self.cur;
         let lo = self.order_key(tmin);

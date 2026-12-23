@@ -4349,7 +4349,7 @@ fn program_of(pipeline: usize, t: &crate::pipeline::Translated) -> String {
         .map_or_else(|| "?".to_owned(), |s| s.shader.hash.to_string())
 }
 
-/// Cache-line-padded per-thread counter shards so concurrent `larp-list-*`
+/// Cache-line-padded per-thread counter shards so concurrent `morfin-list-*`
 /// worker threads never ping-pong a shared cache line on every draw/dispatch.
 const DRAW_COUNTER_SHARDS: usize = 16;
 
@@ -8198,7 +8198,7 @@ impl State {
     }
 
     /// Settle while this part is still open. A previous owner may have
-    /// unwound, or finished only an earlier frame's pass (larp #5504).
+    /// unwound, or finished only an earlier frame's pass (morfin #5504).
     pub(crate) fn settle_before_close(&mut self, list: &HostList) {
         self.flush_kept(list);
         let owed = std::mem::take(&mut self.heap_pass_owed);

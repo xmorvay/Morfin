@@ -11,7 +11,7 @@ fn failed_publication_survives_preparation_and_live_shader_use() {
     let fixture = std::env::var_os("MORFIN_TEST_COMPUTE_CONTAINER").expect("compute fixture path");
     let bytes = fs::read(fixture).unwrap();
     let hash = blake3::hash(&bytes).to_hex();
-    let root = std::env::temp_dir().join(format!("larp-pso-cache-test-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("morfin-pso-cache-test-{}", std::process::id()));
     fs::create_dir(&root).unwrap();
     let dir = root.join("shaders");
     cache::use_shader_cache(dir.clone());

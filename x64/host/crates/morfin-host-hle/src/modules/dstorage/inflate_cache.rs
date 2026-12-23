@@ -630,7 +630,7 @@ pub(super) mod tests {
     ) -> Vec<u8> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let id = NEXT.fetch_add(1, Relaxed);
-        let path = std::env::temp_dir().join(format!("larp-zlib-{}-{id}.rpf", std::process::id()));
+        let path = std::env::temp_dir().join(format!("morfin-zlib-{}-{id}.rpf", std::process::id()));
         std::fs::write(&path, source).unwrap();
         let handle = std::fs::File::open(&path).unwrap();
         let id = store::FileId::of(path.to_str().unwrap(), &handle);
@@ -669,7 +669,7 @@ pub(super) mod tests {
 
     #[test]
     fn aligned_retry_requires_the_record_but_not_sector_padding_at_eof() {
-        let path = std::env::temp_dir().join(format!("larp-aligned-{}.rpf", std::process::id()));
+        let path = std::env::temp_dir().join(format!("morfin-aligned-{}.rpf", std::process::id()));
         let bytes: Vec<u8> = (0..4133).map(|i| (i % 251) as u8).collect();
         std::fs::write(&path, &bytes).unwrap();
         // Exercise the same range calculations even without direct I/O support.
@@ -699,7 +699,7 @@ pub(super) mod tests {
     fn denied_direct_reopen_retries_on_the_original_handle() {
         use std::os::windows::fs::OpenOptionsExt;
 
-        let path = std::env::temp_dir().join(format!("larp-buffered-{}.rpf", std::process::id()));
+        let path = std::env::temp_dir().join(format!("morfin-buffered-{}.rpf", std::process::id()));
         std::fs::write(&path, b"prefix-record").unwrap();
         let file = std::fs::OpenOptions::new().read(true).share_mode(0).open(&path).unwrap();
         assert!(reopen_uncached(&file).is_none());
@@ -720,7 +720,7 @@ pub(super) mod tests {
         assert!(super::super::inflate_zlib(&bad, &mut out).is_err());
         out.fill(0xa5);
 
-        let path = std::env::temp_dir().join(format!("larp-direct-{}.rpf", std::process::id()));
+        let path = std::env::temp_dir().join(format!("morfin-direct-{}.rpf", std::process::id()));
         let mut bytes = vec![0x42; 4093];
         bytes.extend_from_slice(&record);
         std::fs::write(&path, &bytes).unwrap();

@@ -448,7 +448,7 @@ fn auto_category_target(asked: u64, process_budget: u64, physical: u64, nvidia_w
 /// [`auto_category_target`]'s most on a discrete NVIDIA card under Wine.
 const NVIDIA_WINE_MOST: u64 = 3000 << 20;
 
-/// The target the launch asked for (`larp run --stream-budget`) lowers
+/// The target the launch asked for (`morfin run --stream-budget`) lowers
 /// the larger category budgets relative to the console pool. Without an
 /// explicit target, use the card policy in [`auto_category_target`].
 ///

@@ -157,7 +157,7 @@ mod tests {
     impl Scratch {
         fn new(name: &str) -> Self {
             let dir =
-                std::env::temp_dir().join(format!("larp-cache-{name}-{}", std::process::id()));
+                std::env::temp_dir().join(format!("morfin-cache-{name}-{}", std::process::id()));
             std::fs::create_dir(&dir).unwrap();
             Scratch(dir)
         }
@@ -333,7 +333,7 @@ mod tests {
 
     #[test]
     fn a_cache_inside_the_source_tree_is_refused_and_not_created() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("larp-cache-test-refused");
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("morfin-cache-test-refused");
         assert!(Cache::open(&root).is_err());
         assert!(!root.exists());
     }

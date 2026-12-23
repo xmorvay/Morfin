@@ -456,7 +456,7 @@ fn big_blocks() -> String {
 }
 
 /// An allocator with every block counted in [`OWN`] (two atomic additions
-/// per allocation and per release: diagnostics builds only). The `larp`
+/// per allocation and per release: diagnostics builds only). The `morfin`
 /// binary makes it its global allocator around mimalloc; a library never
 /// does, so the binary alone picks what stands behind it.
 pub struct Counting<A>(pub A);
@@ -744,7 +744,7 @@ fn log_memory() {
     static LINES: AtomicU64 = AtomicU64::new(0);
     static WALKING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if LINES.fetch_add(1, Relaxed) % 6 == 5 && !WALKING.swap(true, Relaxed) {
-        let walk = std::thread::Builder::new().name("larp-memory-map".into()).spawn(|| {
+        let walk = std::thread::Builder::new().name("morfin-memory-map".into()).spawn(|| {
             log_memory_map();
             WALKING.store(false, Relaxed);
         });

@@ -450,7 +450,7 @@ mod tests {
         assert!(stamp_allowed(false, || panic!("idle path never needs TLS")));
         assert!(stamp_allowed(true, || true));
         assert!(!stamp_allowed(true, || false));
-        let impostor = std::thread::Builder::new().name("larp-submit-ahead".into())
+        let impostor = std::thread::Builder::new().name("morfin-submit-ahead".into())
             .spawn(|| stamp_allowed(true, crate::submitahead::on_worker)).unwrap();
         assert!(!impostor.join().unwrap());
     }

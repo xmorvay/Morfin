@@ -143,7 +143,7 @@ where
             let (tx, rx) = channel();
             let mut run = init(i);
             std::thread::Builder::new()
-                .name(format!("larp-{name}-{i}"))
+                .name(format!("morfin-{name}-{i}"))
                 .spawn(move || {
                     let _audio = placement::audio_thread(Some(THREAD_PRIORITY_HIGHEST), name, placement::audio_mmcss());
                     while let Ok(job) = rx.recv() {
@@ -216,7 +216,7 @@ fn reporter() -> Option<&'static SyncSender<Report>> {
         .get_or_init(|| {
             let (tx, rx) = sync_channel::<Report>(6 * REPORTS_PER_WORKER);
             let started = std::thread::Builder::new()
-                .name("larp-audio-timing".into())
+                .name("morfin-audio-timing".into())
                 .spawn(move || {
                     while let Ok(report) = rx.recv() {
                         let (pool, worker, s) = match report {

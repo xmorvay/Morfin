@@ -524,7 +524,7 @@ mod sampler {
     fn start_worker() -> bool {
         static WORKER: OnceLock<bool> = OnceLock::new();
         *WORKER.get_or_init(|| {
-            match std::thread::Builder::new().name("larp-perf-overlay".into()).spawn(sample_panels) {
+            match std::thread::Builder::new().name("morfin-perf-overlay".into()).spawn(sample_panels) {
                 Ok(_) => true,
                 Err(error) => {
                     tracing::warn!(%error, "performance overlay: falling back to sampling on present");

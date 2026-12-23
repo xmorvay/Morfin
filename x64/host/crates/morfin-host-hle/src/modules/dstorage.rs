@@ -972,7 +972,7 @@ fn work(scheduler: &'static Scheduler, burst: bool, reader: usize, guard: bool) 
         }
         stats::finished(&job.request, *result.as_ref().unwrap_or(&Served::Failed));
         // Release the file handle before taking the scheduler lock and before
-        // `Lanes::finish` publishes status completion (larp #5461).
+        // `Lanes::finish` publishes status completion (morfin #5461).
         job.request.release_file();
         lanes = scheduler.lock();
         lanes.finish(&job, result.map(drop));
@@ -1382,7 +1382,7 @@ impl Request {
     }
 
     /// Our file object for a file-backed request (`None` for memory sources,
-    /// unsupported options that never dereference `source`, or null; larp #5461).
+    /// unsupported options that never dereference `source`, or null; morfin #5461).
     fn file_source(&self) -> Option<*mut Instance<File>> {
         (self.options & !(ZLIB | BCPACK) == 0 && !self.source.is_null())
             .then(|| self.source.cast_mut().cast())
@@ -1391,7 +1391,7 @@ impl Request {
 
 /// A queued read request, holding a reference on its file source (if any) so
 /// releasing an `IDStorageFile` after enqueueing cannot free it while the
-/// request is still queued or running (larp #5461).
+/// request is still queued or running (morfin #5461).
 struct QueuedRequest {
     request: Request,
 }
@@ -2024,7 +2024,7 @@ fn bcpack_tables() -> Result<&'static Tables, HRESULT> {
     }
 }
 
-/// The tables larp ships with.
+/// The tables morfin ships with.
 fn load_bcpack_tables() -> Result<Tables, String> {
     Tables::builtin().map_err(|e| format!("the built-in BCPack tables: {e}"))
 }
@@ -3342,7 +3342,7 @@ mod queue_tests {
         }
 
         let run = |case: &str, bc: u64, packed: &[u8]| {
-            let path = std::env::temp_dir().join(format!("larp-bcpack-{}-{case}.bin", std::process::id()));
+            let path = std::env::temp_dir().join(format!("morfin-bcpack-{}-{case}.bin", std::process::id()));
             let mut writer = std::fs::File::create_new(&path).unwrap();
             let fixture = Fixture(path);
             let written = writer.write_all(packed);
@@ -3386,7 +3386,7 @@ mod queue_tests {
     fn archive_readers_are_reused_per_worker_and_released_with_the_file() {
         use std::os::windows::io::AsRawHandle;
         let path =
-            std::env::temp_dir().join(format!("larp-dstorage-pool-{}.bin", std::process::id()));
+            std::env::temp_dir().join(format!("morfin-dstorage-pool-{}.bin", std::process::id()));
         std::fs::write(&path, b"hello").unwrap();
         let file = File::new(std::fs::File::open(&path).unwrap(), None);
         std::thread::scope(|scope| {
@@ -3409,7 +3409,7 @@ mod queue_tests {
     fn plain_file_reads_use_the_mip_hold_directly_and_clear_the_tail() {
         use morfin_host_gpu::mips;
 
-        let path = std::env::temp_dir().join(format!("larp-dstorage-mip-{}.bin", std::process::id()));
+        let path = std::env::temp_dir().join(format!("morfin-dstorage-mip-{}.bin", std::process::id()));
         std::fs::write(&path, b"hello").unwrap();
         let mut state = File::new(std::fs::File::open(&path).unwrap(), None);
         // Simulate a short read after a successful range check.
@@ -3458,7 +3458,7 @@ mod queue_tests {
 
     #[test]
     fn a_short_file_read_cannot_publish_an_earlier_requests_bytes() {
-        let path = std::env::temp_dir().join(format!("larp-dstorage-short-{}.bin", std::process::id()));
+        let path = std::env::temp_dir().join(format!("morfin-dstorage-short-{}.bin", std::process::id()));
         std::fs::write(&path, b"hello").unwrap();
         let mut state = File::new(std::fs::File::open(&path).unwrap(), None);
         // Simulate an unexpected short read after the original range check.
@@ -3546,7 +3546,7 @@ mod queue_tests {
 
     #[test]
     fn short_reread_counts_only_the_prefix_and_preserves_the_decode_error() {
-        let path = std::env::temp_dir().join(format!("larp-dstorage-retry-{}.rpf", std::process::id()));
+        let path = std::env::temp_dir().join(format!("morfin-dstorage-retry-{}.rpf", std::process::id()));
         std::fs::write(&path, b"hello").unwrap();
         let handle = std::fs::File::open(&path).unwrap();
         let mut bytes = [0xa5; 4];
@@ -3574,7 +3574,7 @@ mod queue_tests {
     /// `END_OF_FILE` before the request's size is allocated.
     #[test]
     fn a_past_eof_file_read_fails_without_allocating_source_size() {
-        let path = std::env::temp_dir().join(format!("larp-dstorage-eof-{}.bin", std::process::id()));
+        let path = std::env::temp_dir().join(format!("morfin-dstorage-eof-{}.bin", std::process::id()));
         std::fs::write(&path, b"hello").unwrap();
         let state = File::new(std::fs::File::open(&path).unwrap(), None);
         let file = Instance::create(Object::new("dstorage file", &FILE_VTABLE), state);

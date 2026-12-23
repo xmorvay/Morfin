@@ -124,7 +124,7 @@ pub fn pipeline_host() -> Result<morfin_host_shader::emit::host::Host, String> {
 }
 
 /// Translates `container` through the disk shader cache using the exact same
-/// cache key as `larp run`.
+/// cache key as `morfin run`.
 pub fn warm_container(container: &[u8]) -> Result<HostShader, String> {
     let hex = blake3::hash(container).to_hex();
     if replacement_abi(container, &hex[..16], None) {

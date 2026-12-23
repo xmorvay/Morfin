@@ -66,12 +66,12 @@ pub fn status() -> String {
 /// `DARNER_HDR_PAPER_WHITE`, else 150. Read at every use, so a change from
 /// the F10 menu shows from the next frame.
 pub fn paper_white() -> f32 {
-    let (larp, darner) = paper_white_env();
+    let (morfin, darner) = paper_white_env();
     let asked = match PAPER_WHITE_ASKED.load(Ordering::Relaxed) {
         0 => None,
         bits => Some(f32::from_bits(bits)),
     };
-    larp.or(asked).or(darner).unwrap_or(150.0)
+    morfin.or(asked).or(darner).unwrap_or(150.0)
 }
 
 fn paper_white_env() -> (Option<f32>, Option<f32>) {
@@ -85,8 +85,8 @@ fn paper_white_env() -> (Option<f32>, Option<f32>) {
 /// Preserve the model's pre-slider exposure for the whole run. A live HUD
 /// adjustment must not change the neural renderer's input or its history.
 pub(crate) fn scene_paper_white() -> f32 {
-    let (larp, darner) = paper_white_env();
-    larp.or(darner).unwrap_or(150.0)
+    let (morfin, darner) = paper_white_env();
+    morfin.or(darner).unwrap_or(150.0)
 }
 
 /// The paper white asked for by `settings.ini` or the F10 menu, as `f32`

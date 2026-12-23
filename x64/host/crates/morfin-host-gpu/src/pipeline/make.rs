@@ -1395,7 +1395,7 @@ fn tell_episode() {
 fn feeder() {
     static STARTED: std::sync::Once = std::sync::Once::new();
     STARTED.call_once(|| {
-        let spawned = std::thread::Builder::new().name("larp-watchdog-feed".into()).spawn(|| {
+        let spawned = std::thread::Builder::new().name("morfin-watchdog-feed".into()).spawn(|| {
             let mut fed = false;
             loop {
                 std::thread::sleep(Duration::from_millis(500));
@@ -1968,7 +1968,7 @@ fn select_lazy(
 fn listed(lazy: bool, replay_drawn: bool, plan: Predictions, baseline: ProgressCounts) {
     let listing = Listing::begin(&LISTING);
     set_worker_phase(&HOLD, true);
-    let spawned = std::thread::Builder::new().name("larp-pipelines-listed".into()).spawn(move || {
+    let spawned = std::thread::Builder::new().name("morfin-pipelines-listed".into()).spawn(move || {
         let _listing = listing;
         let began = Instant::now();
         // Before any listed pipeline is queued: those it names with a blob on
@@ -2500,7 +2500,7 @@ impl ProgressWindow {
 fn progress(baseline: ProgressCounts) {
     let banner = std::env::var("MORFIN_PIPELINE_BANNER").unwrap_or_default().trim().to_ascii_lowercase();
     let hide_banner = hide_pipeline_banner();
-    let spawned = std::thread::Builder::new().name("larp-pipelines-progress".into()).spawn(move || {
+    let spawned = std::thread::Builder::new().name("morfin-pipelines-progress".into()).spawn(move || {
         // What was finished when the batch began, and since when the queue is empty.
         let mut batch_from = FINISHED.load(Ordering::Relaxed);
         let mut empty_since: Option<Instant> = None;
@@ -3272,7 +3272,7 @@ fn hold_workers_for(logical: usize, ram_gib: Option<u64>) -> usize {
 }
 
 // AMD's driver compiler can crash with more than eight jobs in flight
-// (larp #208). Keep explicit overrides and the lower memory caps.
+// (morfin #208). Keep explicit overrides and the lower memory caps.
 fn worker_limits(logical: usize, ram_gib: Option<u64>, asked: Option<usize>, cap: Option<usize>) -> (usize, usize) {
     if let Some(n) = asked {
         return (n, n);
@@ -3373,7 +3373,7 @@ const WARM_UNCACHED_LIMIT: u64 = 8;
 
 /// The most workers a warm start may run: one per logical processor, at
 /// most 24. `None` keeps the pool as planned: the count was asked for, the
-/// vendor policy caps it (larp #208), or the opt-in recovery grows it.
+/// vendor policy caps it (morfin #208), or the opt-in recovery grows it.
 fn warm_ceiling(logical: usize, asked: Option<usize>, cap: Option<usize>, recover: bool) -> Option<usize> {
     (asked.is_none() && cap.is_none() && !recover).then(|| logical.clamp(2, 24))
 }
@@ -3621,7 +3621,7 @@ pub(super) fn sync_worker_priority(bulk: bool, current_bulk: &mut Option<bool>) 
 
 /// Opt-in driver shader compiler thread throttling (`MORFIN_THROTTLE_NV_COMPILER=1`).
 /// Disabled by default: lowering `"D3D Background Thread 0..N"` below `NORMAL`
-/// causes multi-second priority-inversion stalls whenever `larp-list-*` waits
+/// causes multi-second priority-inversion stalls whenever `morfin-list-*` waits
 /// synchronously inside `CreateGraphicsPipelineState`.
 fn sync_driver_compiler_priority(bulk: bool) {
     static ENABLED: OnceLock<bool> = OnceLock::new();
@@ -3874,7 +3874,7 @@ fn spawn_worker(
 ) -> Option<std::thread::JoinHandle<()>> {
     WORKERS.fetch_add(1, Ordering::Relaxed);
     let spawned = super::worker_builder()
-        .name(format!("larp-pipelines-{i}"))
+        .name(format!("morfin-pipelines-{i}"))
         .spawn(move || {
             crate::host::disable_thread_power_throttling();
             // Its blobs wait for room in the writers' queue; a

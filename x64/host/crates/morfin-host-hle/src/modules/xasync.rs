@@ -69,7 +69,7 @@ impl Mode {
 /// A queued callback or provider work tied to the call that scheduled it.
 enum TaskCallback {
     Queue(Callback),
-    Completion(CompletionRoutine), // Captured before status publication (larp #5490).
+    Completion(CompletionRoutine), // Captured before status publication (morfin #5490).
     // Adapted from s3lverd's larp #4913. Dropping a rejected or discarded task releases its call.
     AsyncWork(Arc<Call>),
     Background(Background),

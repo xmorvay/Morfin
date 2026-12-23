@@ -418,7 +418,7 @@ fn request_growth(device: &ID3D12Device) {
                 }
             }
         };
-        std::thread::Builder::new().name("larp-upload-heaps".into()).spawn(work).ok().map(|_| tx)
+        std::thread::Builder::new().name("morfin-upload-heaps".into()).spawn(work).ok().map(|_| tx)
     });
     if let Some(tx) = worker {
         let _ = tx.try_send(());
@@ -536,7 +536,7 @@ fn retire_heaps(heaps: Vec<(Kind, Heap)>) {
     }
     let worker = REAPER.get_or_init(|| {
         let (tx, rx) = mpsc::sync_channel(REAPER_QUEUE);
-        std::thread::Builder::new().name("larp-heap-release".into()).spawn(move || {
+        std::thread::Builder::new().name("morfin-heap-release".into()).spawn(move || {
             // SAFETY: lowers only this background reaper thread's priority so
             // WDDM teardown never preempts title or list-translator threads.
             unsafe {

@@ -1065,7 +1065,7 @@ mod stream_tests {
         use crate::shader_cache as cache;
         assert_eq!(std::env::var("MORFIN_WARP").as_deref(), Ok("1"));
         let bytes = std::fs::read(std::env::var_os("MORFIN_TEST_COMPUTE_CONTAINER").unwrap()).unwrap();
-        let root = std::env::temp_dir().join(format!("larp-warp-history-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("morfin-warp-history-{}", std::process::id()));
         std::fs::create_dir(&root).unwrap();
         let mut file = TAG.to_vec();
         push(&mut file, 1, Some(&[]));
@@ -1242,7 +1242,7 @@ mod tests {
     #[test]
     fn malformed_pipeline_hints_cannot_hide_later_drawn_or_quad_keys() -> io::Result<()> {
         let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
-        let path = std::env::temp_dir().join(format!("larp-hints-{}-{nonce}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("morfin-hints-{}-{nonce}", std::process::id()));
         let a = "0123456789abcdef0123456789abcdef";
         let b = "fedcba9876543210fedcba9876543210";
         let mut bytes = format!("{a}\r\n{a}\nshort\n{}\n", a.to_uppercase()).into_bytes();
@@ -1280,7 +1280,7 @@ mod tests {
     #[test]
     fn text_keys_append_once_per_line_and_read_as_a_set() -> io::Result<()> {
         let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
-        let path = std::env::temp_dir().join(format!("larp-keys-{}-{nonce}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("morfin-keys-{}-{nonce}", std::process::id()));
         let one = format!("{:032x}", 1);
         let two = format!("{:032x}", 2);
         append_keys(&path, &[one.clone(), two.clone()])?;
@@ -1293,7 +1293,7 @@ mod tests {
     #[test]
     fn a_key_appended_after_a_torn_last_line_is_read_back() -> io::Result<()> {
         let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
-        let path = std::env::temp_dir().join(format!("larp-keys-torn-{}-{nonce}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("morfin-keys-torn-{}-{nonce}", std::process::id()));
         let whole = "0123456789abcdef0123456789abcdef";
         let last = "00112233445566778899aabbccddeeff";
         let next = "fedcba9876543210fedcba9876543210".to_owned();
@@ -1322,7 +1322,7 @@ mod tests {
         use std::os::windows::fs::OpenOptionsExt;
 
         let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("larp-locked-{}-{nonce}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("morfin-locked-{}-{nonce}", std::process::id()));
         std::fs::create_dir(&dir)?;
         assert_eq!(load_disk(&dir)?.shaders_whole, 0);
         let shader = dir.join(SHADERS_FILE);
@@ -1346,7 +1346,7 @@ mod tests {
     #[test]
     fn append_replaces_an_incomplete_tail_and_writes_the_tag_once() -> std::io::Result<()> {
         let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("larp-created-{}-{nonce}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("morfin-created-{}-{nonce}", std::process::id()));
         std::fs::create_dir(&dir)?;
         let path = dir.join(SHADERS_FILE);
         let large = vec![3; 2 * 1024 * 1024];

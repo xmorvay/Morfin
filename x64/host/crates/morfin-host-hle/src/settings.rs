@@ -1971,7 +1971,7 @@ mod tests {
             return;
         }
 
-        let path = std::env::temp_dir().join(format!("larp-perf-alerts-{}.ini", std::process::id()));
+        let path = std::env::temp_dir().join(format!("morfin-perf-alerts-{}.ini", std::process::id()));
         let text = "[picture]\nperf_alerts = always\n; keep\n";
         fs::write(&path, text).unwrap();
         load(path.clone());
@@ -2032,7 +2032,7 @@ mod tests {
             return;
         };
 
-        let path = std::env::temp_dir().join(format!("larp-panel-{}.ini", std::process::id()));
+        let path = std::env::temp_dir().join(format!("morfin-panel-{}.ini", std::process::id()));
         let text = "[picture]\nfirst_person_fov = 91\npanel_scale = 75%\n";
         fs::write(&path, text).unwrap();
         load(path.clone());
@@ -2224,7 +2224,7 @@ mod tests {
         use std::fs;
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let root = std::env::temp_dir().join(format!("larp-ini-{}-{unique}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("morfin-ini-{}-{unique}", std::process::id()));
         fs::create_dir(&root).unwrap();
         let path = root.join("settings.ini");
         let def = SETTINGS.iter().find(|s| s.target == Target::FirstPersonFov).unwrap();
@@ -2259,7 +2259,7 @@ mod tests {
     #[test]
     fn ray_reconstruction_changes_live_and_saves_from_picture_menu() {
         let def = SETTINGS.iter().find(|setting| setting.target == Target::RayReconstruction).unwrap();
-        let path = std::env::temp_dir().join(format!("larp-rr-menu-{}.ini", std::process::id()));
+        let path = std::env::temp_dir().join(format!("morfin-rr-menu-{}.ini", std::process::id()));
         let contents = "[picture]\nray_reconstruction = off\n";
         let off = parse(def, "off").unwrap();
         let on = parse(def, "on").unwrap();

@@ -67,9 +67,9 @@ const CAP: LevelFilter = if cfg!(feature = "diagnostics") {
 };
 
 /// The filter without `MORFIN_LOG`: info, and in a diagnostics build the
-/// debug lines of the layer's own crates (every target starting `larp`).
+/// debug lines of the layer's own crates (every target starting `morfin`).
 const DEFAULT: &str = if cfg!(feature = "diagnostics") {
-    "info,larp=debug"
+    "info,morfin=debug"
 } else {
     "info"
 };
@@ -187,7 +187,7 @@ impl Queue {
         let written = Arc::new(AtomicU64::new(0));
         let completed = written.clone();
         let worker = thread::Builder::new()
-            .name("larp-log".into())
+            .name("morfin-log".into())
             .spawn(move || {
                 drain(rx, &count, &completed, stderr, file.as_deref());
             })?;

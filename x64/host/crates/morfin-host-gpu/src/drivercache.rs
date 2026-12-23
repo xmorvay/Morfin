@@ -277,7 +277,7 @@ pub(crate) fn start() {
         let adaptive = schedule.adaptive(crate::vendor::policy().adaptive_driver_cache);
         PRESSURE_CHECK.store(adaptive, Ordering::Relaxed);
         match std::thread::Builder::new()
-            .name("larp-driver-cache".into())
+            .name("morfin-driver-cache".into())
             .spawn(move || run(schedule, adaptive))
         {
             Ok(handle) if adaptive => {
@@ -366,7 +366,7 @@ fn compile_probe() -> windows::core::Result<()> {
 fn probe() -> &'static str {
     use std::sync::mpsc::{RecvTimeoutError, channel};
     let (send, recv) = channel();
-    let worker = std::thread::Builder::new().name("larp-cache-probe".into()).spawn(move || {
+    let worker = std::thread::Builder::new().name("morfin-cache-probe".into()).spawn(move || {
         let _ = send.send(compile_probe().is_ok());
     });
     if worker.is_err() {
@@ -1200,7 +1200,7 @@ mod tests {
                 let _ = std::fs::remove_dir_all(&self.base);
             }
         }
-        let base = std::env::temp_dir().join(format!("larp-dxcache-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("morfin-dxcache-{}", std::process::id()));
         let target = base.join("Target").join("DXCache");
         let link = base.join("Link");
         let _cleanup = Cleanup { base: base.clone(), link: link.clone() };

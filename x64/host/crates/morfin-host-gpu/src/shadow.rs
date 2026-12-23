@@ -870,7 +870,7 @@ fn store_runs(start: usize, bytes: &[u8], runs: &[(usize, usize)], failed: &mut 
 /// (`now`), except where a run of the merge could not be stored (`failed`,
 /// offsets in the merged stretch, in order): there it keeps what it held,
 /// so the card's bytes still differ from it and the next merge stores them
-/// again (larp #5122).
+/// again (morfin #5122).
 fn take_stored(held: &mut [u8], now: &[u8], from: usize, failed: &[(usize, usize)]) {
     let end = from + held.len();
     let mut at = from;
@@ -1501,7 +1501,7 @@ fn workers() -> &'static Workers {
     STARTED.call_once(|| {
         let n = (crate::host::effective_frame_threads() / 4).clamp(2, 6);
         for i in 0..n {
-            let _ = std::thread::Builder::new().name(format!("larp-wide-{i}")).spawn(move || {
+            let _ = std::thread::Builder::new().name(format!("morfin-wide-{i}")).spawn(move || {
                 crate::host::frame_thread();
                 let workers = WORKERS.get().expect("made above");
                 loop {
@@ -5057,7 +5057,7 @@ fn unregister_from<'a, S: 'a>(
 }
 
 /// The title released it; lists that still hold its copy keep it alive, and
-/// any copy still stored in the table is retired outside `BUFFERS.write()` (larp #5470).
+/// any copy still stored in the table is retired outside `BUFFERS.write()` (morfin #5470).
 pub(crate) fn unregister(resource: usize, start: u64) {
     unregister_from(
         buffers_mut,

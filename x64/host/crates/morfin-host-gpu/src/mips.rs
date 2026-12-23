@@ -786,7 +786,7 @@ fn open_change(store: &mut Store, r: &mut Record, first: u32, new: (u32, u32)) {
         Some((hosted, hashes)) => (Some(hosted), true, hashes),
         None => {
             let h = shape.as_deref().and_then(Hosted::for_handle);
-            // Pre-create the D3D12 host texture on `larp-mips-textures` immediately
+            // Pre-create the D3D12 host texture on `morfin-mips-textures` immediately
             // while dstorage reads + detiles (5-20 ms head start) so Host::mips_send
             // does not stall on D3D12MA::CreateResource (larpcity #3092).
             // A drop has no reads to overlap. Queue only its mandatory
@@ -1572,7 +1572,7 @@ pub(crate) fn prepare_burst(ops: &[Op]) {
     let helpers = HELPERS.get_or_init(|| {
         let cpus = std::thread::available_parallelism().map_or(1, |n| n.get());
         (0..burst_workers(cpus))
-            .filter_map(|_| Ahead::start("larp-mips-burst", 1, |batch: Vec<Arc<Hosted>>| {
+            .filter_map(|_| Ahead::start("morfin-mips-burst", 1, |batch: Vec<Arc<Hosted>>| {
                 for h in batch {
                     let _ = h.texture(crate::texevents::Maker::Drain);
                 }
@@ -1625,7 +1625,7 @@ impl WorkQueue<TextureJob> {
 fn texture_maker() -> Option<&'static WorkQueue<TextureJob>> {
     static MAKER: OnceLock<Option<Workers<TextureJob>>> = OnceLock::new();
     MAKER.get_or_init(|| {
-        Workers::start("larp-mips-textures", EARLY_MOST as usize, |job| {
+        Workers::start("morfin-mips-textures", EARLY_MOST as usize, |job| {
             #[cfg(test)]
             {
                 let mut hold = CREATION_HOLD.lock().unwrap_or_else(|e| e.into_inner());
@@ -3577,7 +3577,7 @@ fn send_loaded_detile(job: Arc<LoadedJob>) -> Result<(), Arc<LoadedJob>> {
     // returns the original snapshot and Landing for immediate inline work.
     static WORKERS: OnceLock<Option<Workers<Arc<LoadedJob>>>> = OnceLock::new();
     let workers = WORKERS.get_or_init(|| {
-        Workers::start("larp-detile", EARLY_MOST as usize, |job: Arc<LoadedJob>| job.run())
+        Workers::start("morfin-detile", EARLY_MOST as usize, |job: Arc<LoadedJob>| job.run())
     });
     match workers {
         Some(workers) => workers.queue.try_push(job).map_err(|(_, job)| job),
@@ -3950,7 +3950,7 @@ pub(crate) fn sent(handles: &[u64]) {
     // prefix), or schedules another, even if the worker is still busy.
     static DRAIN: OnceLock<Option<Ahead<()>>> = OnceLock::new();
     static WAKING: AtomicBool = AtomicBool::new(false);
-    let worker = DRAIN.get_or_init(|| Ahead::start("larp-mip-sent", 1, |()| {
+    let worker = DRAIN.get_or_init(|| Ahead::start("morfin-mip-sent", 1, |()| {
         WAKING.swap(false, Acquire);
         with_mips(|_| ());
     }));

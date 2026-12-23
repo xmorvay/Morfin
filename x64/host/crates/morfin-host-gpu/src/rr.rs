@@ -356,8 +356,8 @@ pub(crate) fn note_hit_distance(resource: usize) {
 
 /// Whether `MORFIN_RR_<name>` (or `DARNER_RR_<name>`) turns a part of the
 /// guides off: read once, as the environment is the launch's.
-fn turned_off(cell: &OnceLock<bool>, larp: &str, darner: Option<&str>) -> bool {
-    *cell.get_or_init(|| env_flag(larp).or_else(|| darner.and_then(env_flag)) == Some(false))
+fn turned_off(cell: &OnceLock<bool>, morfin: &str, darner: Option<&str>) -> bool {
+    *cell.get_or_init(|| env_flag(morfin).or_else(|| darner.and_then(env_flag)) == Some(false))
 }
 
 fn camera_off() -> bool {

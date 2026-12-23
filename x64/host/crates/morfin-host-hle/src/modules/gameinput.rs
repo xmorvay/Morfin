@@ -453,7 +453,7 @@ fn alert_key_waits_for_the_settings_menu() {
     // its own.
     const CHILD: &str = "MORFIN_TEST_ALERT_KEY_MENU";
     if std::env::var(CHILD).is_err() {
-        let path = std::env::temp_dir().join(format!("larp-alert-bindings-{}.ini", std::process::id()));
+        let path = std::env::temp_dir().join(format!("morfin-alert-bindings-{}.ini", std::process::id()));
         std::fs::File::create_new(&path).unwrap();
         let output = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", std::thread::current().name().unwrap(), "--nocapture"])
@@ -472,7 +472,7 @@ fn alert_key_waits_for_the_settings_menu() {
         return;
     }
     // `always`: every press the advisor hears hides or shows its bar.
-    let path = std::env::temp_dir().join(format!("larp-alert-key-{}.ini", std::process::id()));
+    let path = std::env::temp_dir().join(format!("morfin-alert-key-{}.ini", std::process::id()));
     std::fs::write(&path, "[picture]\nperf_alerts = always\n").unwrap();
     crate::settings::load(path.clone());
     assert_eq!(advisor::mode(), advisor::Mode::Always);
@@ -1656,7 +1656,7 @@ fn kind(index: usize) -> u32 {
 impl Device {
     fn new(index: usize) -> Device {
         let mut id = [0; 32];
-        id[..4].copy_from_slice(b"larp");
+        id[..4].copy_from_slice(b"morfin");
         id[31] = index as u8 + 1;
         let info = DeviceInfo {
             size: size_of::<DeviceInfo>() as u32,

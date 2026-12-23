@@ -589,7 +589,7 @@ enum Stop {
 /// subset of its enabled rows (e.g. the mask enables rows 0 and 2 but only
 /// `mrt0` is written) deliberately keeps the direct mapping: such slots fit
 /// either numbering, and the direct one is what every program used before,
-/// so an ambiguous program translates as it always did. (larp #3260, #3259)
+/// so an ambiguous program translates as it always did. (morfin #3260, #3259)
 fn color_outputs(stage: &StageIo, outputs: &[SigElement], exports: &[Export]) -> [Option<usize>; 8] {
     let mut direct = [None; 8];
     let StageIo::Ps { cb_shader_mask, .. } = stage else {
@@ -3215,14 +3215,14 @@ fn amd_switch(name: &str) -> bool {
 }
 
 /// `MORFIN_PLAIN_INTS`: bit fields, 24-bit multiply-adds and high products as shifts, masks and
-/// 64-bit multiplies (as larp writes them), not as `Ubfe`, `Ibfe`, `UMad`, `IMad`, `UMul`
+/// 64-bit multiplies (as morfin writes them), not as `Ubfe`, `Ibfe`, `UMad`, `IMad`, `UMul`
 /// and `IMul`: with those, `amdxc64` crashed compiling the ray tracing resolve programs
 /// (`+0xe8f875`, a write to `0x2000000c`; RX 7900 XTX).
 pub fn plain_ints_enabled() -> bool {
     amd_switch("MORFIN_PLAIN_INTS")
 }
 
-/// `MORFIN_COHERENT_VIEWS` (larp #1119): the UAVs of a compute program that hands data between
+/// `MORFIN_COHERENT_VIEWS` (morfin #1119): the UAVs of a compute program that hands data between
 /// its threads over group barriers are globally coherent. The console runs a group on one
 /// CU; an AMD host runs it on a WGP, two CUs with separate vector caches.
 pub fn coherent_views_enabled() -> bool {
@@ -3236,7 +3236,7 @@ pub fn bvh_fences_enabled() -> bool {
 }
 
 /// `MORFIN_HEAP_FIRST_LANE`: a pixel shader's uniform descriptor index that is not a constant is
-/// read from the first lane before its clamp. On Windows `amdxc64.dll` (RDNA 2 to 4, larp
+/// read from the first lane before its clamp. On Windows `amdxc64.dll` (RDNA 2 to 4, morfin
 /// #151, #636) can otherwise make an address outside the view heap of it and lose the device
 /// (`0x887A0006`). From iceboerg00/larp-amd `5d7f95f`.
 pub fn heap_first_lane_enabled() -> bool {
@@ -3445,7 +3445,7 @@ thread_local! {
     static KILLS_GO_ON: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// [from larp #3535] Runs `f` with every lane of a pixel program going on past its kills
+/// [from morfin #3535] Runs `f` with every lane of a pixel program going on past its kills
 /// ([`Lower::quad_live`] taken as true everywhere): no lane asks its quad and none leaves at
 /// the kill, the killed ones run on until the export, which discards them. The lanes that go
 /// on keep their quad partners, so what they sample past the kill has its derivatives; the
@@ -8574,7 +8574,7 @@ impl<'a> Lower<'a> {
         Ok(q)
     }
 
-    /// [from larp/main 9d5ce7a8] `v_readfirstlane_b32`'s result `first` of `own` in a pixel
+    /// [from morfin/main 9d5ce7a8] `v_readfirstlane_b32`'s result `first` of `own` in a pixel
     /// shader: a helper lane takes its own value instead.
     ///
     /// On the console, whole-quad mode puts helper lanes in EXEC, so a waterfall loop (read the
@@ -11071,7 +11071,7 @@ impl<'a> Lower<'a> {
         props: (u32, u32),
         buffer: bool,
     ) -> Result<V, Why> {
-        // As larp has it: a buffer's size query only, and not one of a waterfall loop's
+        // As morfin has it: a buffer's size query only, and not one of a waterfall loop's
         // loads. With every loaded view's size query on a handle of its own, `amdxc64`
         // crashed compiling the ray tracing resolve programs (`+0xe8f875`, RX 7900 XTX).
         if !buffer || self.x.res.waterfall.loads.contains(&site) {

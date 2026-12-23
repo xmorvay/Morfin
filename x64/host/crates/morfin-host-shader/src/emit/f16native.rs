@@ -277,7 +277,7 @@ pub fn summary() -> Option<String> {
 }
 
 /// One line per program translated this run with a narrowing, most first
-/// (`larp translate` prints them with the switch set).
+/// (`morfin translate` prints them with the switch set).
 pub fn program_lines() -> Vec<String> {
     if f16_native() == F16Native::Off {
         return Vec::new();

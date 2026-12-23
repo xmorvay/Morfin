@@ -3798,7 +3798,7 @@ pub(crate) struct HostList {
     /// Whether this list recorded ray-tracing traversal reads (`rt::structure`
     /// or `rt::heap_structures`) or acceleration-structure/positions writes
     /// (`rt::record_jobs` or `rt::copied`), for cross-queue ordering in [`Touch`]
-    /// (larp #5507).
+    /// (morfin #5507).
     rt_read: std::sync::atomic::AtomicBool,
     rt_write: std::sync::atomic::AtomicBool,
     rt_write_epoch: AtomicU64,
@@ -4113,7 +4113,7 @@ mod closing {
             }
             let closer = Arc::new(Closer::new());
             let worker = closer.clone();
-            std::thread::Builder::new().name("larp-close".into()).spawn(move || worker.worker(native)).ok()?;
+            std::thread::Builder::new().name("morfin-close".into()).spawn(move || worker.worker(native)).ok()?;
             Some(closer)
         }).as_deref()
     }
@@ -4479,7 +4479,7 @@ pub(crate) fn compile(
         D3DCompile(
             source.as_ptr().cast(),
             source.len(),
-            windows::core::s!("larp"),
+            windows::core::s!("morfin"),
             None,
             None,
             entry,
@@ -5465,7 +5465,7 @@ fn trim_idle_bind_spares() {
 fn bind_trim_worker(mut trim: impl FnMut(TrimPressure) + Send + 'static) -> Option<std::sync::mpsc::SyncSender<TrimPressure>> {
     let (tx, rx) = std::sync::mpsc::sync_channel(1);
     std::thread::Builder::new()
-        .name("larp-bind-trim".into())
+        .name("morfin-bind-trim".into())
         .spawn(move || {
             while let Ok(pressure) = rx.recv() {
                 trim(pressure);
@@ -7756,7 +7756,7 @@ struct Touch {
     /// The host copies the fills of [`fill_late`] read in the preludes.
     fills: FastSet<usize>,
     /// Whether any list in this submission read or wrote host ray-tracing
-    /// acceleration structures / positions pools (larp #5507).
+    /// acceleration structures / positions pools (morfin #5507).
     rt_read: bool,
     rt_write: bool,
     /// The value of its host queue's fence signalled last before its
@@ -7927,7 +7927,7 @@ fn meet(a: &Touch, b: &Touch) -> Shared {
     }
     // Order cross-queue ray-tracing structure/positions writes against any RT
     // read or write on the other queue (non-RT compute still overlaps freely;
-    // larp #5507).
+    // morfin #5507).
     if (a.rt_write && (b.rt_read || b.rt_write)) || (b.rt_write && a.rt_read) {
         s.order = true;
     }
@@ -9356,7 +9356,7 @@ impl Drop for MmcssGuard {
     }
 }
 
-/// Elevates the current worker thread (`larp-relay` / `larp-land`): defaults
+/// Elevates the current worker thread (`morfin-relay` / `morfin-land`): defaults
 /// to `THREAD_PRIORITY_ABOVE_NORMAL` on all CPUs to avoid Windows MMCSS
 /// real-time priority inversions (especially on hybrid P+E CPUs; credit:
 /// Xmarc / @recompdev). Set `MORFIN_MMCSS_RELAY=1` to opt into `avrt.dll`
@@ -9450,16 +9450,16 @@ fn late_helper() {
 fn late_threads() {
     static HELPER: std::sync::Once = std::sync::Once::new();
     HELPER.call_once(|| {
-        if let Err(e) = std::thread::Builder::new().name("larp-late-wait".into()).spawn(late_helper) {
+        if let Err(e) = std::thread::Builder::new().name("morfin-late-wait".into()).spawn(late_helper) {
             tracing::warn!(error = %e, "submissions: no thread to look at what queues hold once flights land");
         }
         // Without it landed lists would never come back for reuse.
-        if let Err(e) = std::thread::Builder::new().name("larp-land".into()).spawn(lander) {
+        if let Err(e) = std::thread::Builder::new().name("morfin-land".into()).spawn(lander) {
             fail(format_args!("no thread to reset the lists of landed submissions: {e}"));
         }
         tracing::debug!("submissions: sent to the card without a wait for each, landed by a thread of their own");
         // Without it nothing would ever land.
-        if let Err(e) = std::thread::Builder::new().name("larp-relay".into()).spawn(relay_worker) {
+        if let Err(e) = std::thread::Builder::new().name("morfin-relay".into()).spawn(relay_worker) {
             fail(format_args!("no thread to land submissions sent ahead: {e}"));
         }
     });
@@ -10529,11 +10529,11 @@ impl Host {
         });
         WATCH.call_once(|| {
             for queue in [crate::queues::GRAPHICS, crate::queues::COMPUTE] {
-                let name = format!("larp-card-clock-{}", crate::queues::name(queue));
+                let name = format!("morfin-card-clock-{}", crate::queues::name(queue));
                 if let Err(e) = std::thread::Builder::new().name(name).spawn(move || card_clock_watch(clock, queue)) {
                     tracing::warn!(error = %e, "card's clock: no thread; its idle times stay 0");
                 }
-                let name = format!("larp-card-clock-{}-held", crate::queues::name(queue));
+                let name = format!("morfin-card-clock-{}-held", crate::queues::name(queue));
                 if let Err(e) = std::thread::Builder::new().name(name).spawn(move || card_clock_held(clock, queue)) {
                     tracing::warn!(error = %e, "card's clock: no thread; its held times stay 0");
                 }
@@ -18869,7 +18869,7 @@ impl Meter {
         *PENDING.lock().unwrap_or_else(|e| e.into_inner()) = Some((hwnd.0 as usize, text));
         SETTER.call_once(|| {
             let _ = std::thread::Builder::new()
-                .name("larp-caption".into())
+                .name("morfin-caption".into())
                 .spawn(|| {
                     loop {
                         let next = PENDING.lock().unwrap_or_else(|e| e.into_inner()).take();
@@ -19429,7 +19429,7 @@ impl Host {
 /// Native mods run in this process too and may make their own top-level
 /// windows (a trainer's 1x1 menu or ESP overlay, #3989). The title's windows
 /// carry the property the HLE `CreateWindowEx` hook leaves on them
-/// (`larp.wndproc`), so those win; a window without it is only taken if it
+/// (`morfin.wndproc`), so those win; a window without it is only taken if it
 /// is plausibly a game window (not a tool window, not tiny), and only while
 /// the title has made no window at all: if its window exists but is not
 /// shown yet, a large mod window must not win the race, so the layer makes
@@ -19450,7 +19450,7 @@ fn title_window() -> Option<HWND> {
                 return true.into();
             }
             let found = &mut *(found.0 as *mut Found);
-            let hooked = !GetPropW(hwnd, w!("larp.wndproc")).0.is_null();
+            let hooked = !GetPropW(hwnd, w!("morfin.wndproc")).0.is_null();
             if !IsWindowVisible(hwnd).as_bool() {
                 found.title_hidden |= hooked;
                 return true.into();
@@ -20846,7 +20846,7 @@ pub fn window_input(hwnd: *mut std::ffi::c_void, message: u32, wparam: usize, lp
 fn window(width: u32, height: u32) -> windows::core::Result<HWND> {
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::Builder::new()
-        .name("larp-window".into())
+        .name("morfin-window".into())
         .spawn(move || {
             let made = make_window(width, height);
             let ok = made.is_ok();
@@ -21182,7 +21182,7 @@ fn ensure_backdrop() -> Option<HWND> {
         return Some(HWND(existing as *mut std::ffi::c_void));
     }
     use windows::Win32::Graphics::Gdi::{BLACK_BRUSH, GetStockObject, HBRUSH};
-    const CLASS: PCWSTR = w!("larp-backdrop");
+    const CLASS: PCWSTR = w!("morfin-backdrop");
     // SAFETY: creates a plain black non-activating popup window on the window's thread.
     unsafe {
         let instance = GetModuleHandleW(None).ok()?;
@@ -21470,7 +21470,7 @@ fn fit_borderless(hwnd: HWND) -> Option<Fit> {
 }
 
 fn make_window(width: u32, height: u32) -> windows::core::Result<HWND> {
-    const CLASS: PCWSTR = w!("larp");
+    const CLASS: PCWSTR = w!("morfin");
     // SAFETY: registers our class once and creates a window of it.
     unsafe {
         let instance = GetModuleHandleW(None)?;

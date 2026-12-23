@@ -1233,7 +1233,7 @@ mod tests {
 
     fn fixture(label: &str) -> io::Result<PathBuf> {
         let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("larp-manifest-{label}-{}-{nonce}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("morfin-manifest-{label}-{}-{nonce}", std::process::id()));
         std::fs::create_dir(&dir)?;
         Ok(dir)
     }
@@ -1381,7 +1381,7 @@ mod tests {
     #[test]
     fn manifest_only_checkpoint_retries_after_a_write_error() -> io::Result<()> {
         let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("larp-checkpoint-{}-{nonce}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("morfin-checkpoint-{}-{nonce}", std::process::id()));
         let entries = Entries::from([(name(1), name(2))]);
         let (loaded, _) = load_from(&dir, [7; IDENTITY], Mode::On);
         *state(&loaded) = State { entries: entries.clone(), dirty: true };

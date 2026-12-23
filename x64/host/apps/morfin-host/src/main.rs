@@ -1,4 +1,4 @@
-//! `larp`: the command-line front end.
+//! `morfin`: the command-line front end.
 //!
 //! Every command reads the user's own files and writes only to stdout or to
 //! the user's cache directory (outside the repository).
@@ -355,7 +355,7 @@ fn main() -> Result<()> {
         build = std::hint::black_box(BUILD_ID),
         "Morfin build"
     );
-    morfin_host_tracy::thread_name("larp-main");
+    morfin_host_tracy::thread_name("morfin-main");
     morfin_host_tracy::wait_for_profiler();
     let cli = Cli::try_parse().unwrap_or_else(|error| {
         morfin_host_core::logging::flush();

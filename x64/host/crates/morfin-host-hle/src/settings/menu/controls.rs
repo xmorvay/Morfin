@@ -361,7 +361,7 @@ mod tests {
         let current = thread::current();
         let test = current.name().unwrap();
         let name = test.rsplit("::").next().unwrap();
-        let root = env::temp_dir().join(format!("larp-controls-{}-{name}", process::id()));
+        let root = env::temp_dir().join(format!("morfin-controls-{}-{name}", process::id()));
         fs::create_dir(&root).unwrap();
         let path = root.join("bindings.ini");
         if let Some(text) = initial {

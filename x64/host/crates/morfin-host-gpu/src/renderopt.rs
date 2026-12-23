@@ -302,7 +302,7 @@ pub(crate) fn reap(items: Vec<Reaped>) {
     static STARTED: OnceLock<bool> = OnceLock::new();
     if !*STARTED.get_or_init(|| {
         std::thread::Builder::new()
-            .name("larp-reaper".into())
+            .name("morfin-reaper".into())
             .spawn(reaper)
             .inspect_err(
                 |e| tracing::warn!(error = %e, "could not start the D3D12 resource reaper"),

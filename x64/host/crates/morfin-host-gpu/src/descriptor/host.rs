@@ -137,7 +137,7 @@ pub(crate) struct HostHeap {
     /// with the slot's descriptor ([`HostHeap::set_shift`]): as the
     /// stride table, `SLOT_STRIDES_COUNT` dwords, its GPU address and its
     /// mapping ([`Shifts`], which owns the backing buffer so clones such as
-    /// `stage::REGION` never outlive its mapping; larp #5488). Every slot of
+    /// `stage::REGION` never outlive its mapping; morfin #5488). Every slot of
     /// the heap lies below that count.
     shifts: Option<(u64, std::sync::Arc<Shifts>)>,
     /// Title slots holding buffer views (lock-free atomic bitset, `larpcity/larp#888`).
@@ -3747,7 +3747,7 @@ fn raw_window(offset: u64, first: u64, count: u32, element: u32) -> Option<(u64,
 /// never read back.
 pub(crate) struct Shifts<B = ID3D12Resource> {
     /// Backing resource owning the mapped memory at `card`, kept alive for as
-    /// long as any `Arc<Shifts>` (including `stage::REGION`) exists (larp #5488).
+    /// long as any `Arc<Shifts>` (including `stage::REGION`) exists (morfin #5488).
     buffer: B,
     card: *mut u32,
     /// The shift each dword holds (0, 4, 8 or 12: `raw_window`).
@@ -4090,7 +4090,7 @@ fn buffer_view_ok(
 /// view with no element inside keeps its count (and is refused).
 /// Bytes a typed buffer view reaches past the last element the title gave
 /// it, bounded by the copy's allocation including any direct slab padding.
-/// larp #5522 fixes stale fog/cloud tiles in open sky.
+/// morfin #5522 fixes stale fog/cloud tiles in open sky.
 pub(crate) const VIEW_SLACK: u64 = 4096;
 
 /// `count` elements of `element` bytes, and [`VIEW_SLACK`] bytes more.

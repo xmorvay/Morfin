@@ -3,7 +3,7 @@
 //!
 //! Ported from the community fix by sov87
 //! (<https://github.com/sov87/larp-weather-fix>, commit 4a675df,
-//! GPL-3.0-or-later), whose own patch targets `larp-dilih` `rel/1.2.2`; the
+//! GPL-3.0-or-later), whose own patch targets `morfin-dilih` `rel/1.2.2`; the
 //! hooks here are rebased onto this tree's build table.
 //!
 //! All seasonal weather equivalences and cycle/subseason hashes are discovered

@@ -275,7 +275,7 @@ mod tests {
             }
         };
         assert_eq!(read(|| unreachable!()), PUSHED, "the defaults change nothing");
-        let path = std::env::temp_dir().join(format!("larp-sticks-{}.ini", std::process::id()));
+        let path = std::env::temp_dir().join(format!("morfin-sticks-{}.ini", std::process::id()));
         std::fs::write(&path, "[picture]\nleft_stick_sensitivity = 25%\nright_stick_curve = quadratic\n").unwrap();
         crate::settings::load(path.clone());
         std::fs::remove_file(path).unwrap();

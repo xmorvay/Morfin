@@ -926,7 +926,7 @@ pub(crate) fn start() {
     if STARTED.swap(true, Ordering::AcqRel) {
         return;
     }
-    if let Err(error) = std::thread::Builder::new().name("larp-perf-advisor".into()).spawn(run) {
+    if let Err(error) = std::thread::Builder::new().name("morfin-perf-advisor".into()).spawn(run) {
         STARTED.store(false, Ordering::Release);
         if !WARNED.swap(true, Ordering::Relaxed) {
             tracing::warn!(%error, "performance advisor: no thread yet, no alerts or limiter; trying again");

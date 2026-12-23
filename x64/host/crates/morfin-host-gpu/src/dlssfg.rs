@@ -1920,7 +1920,7 @@ fn switch(
             static PACER: OnceLock<Result<(), String>> = OnceLock::new();
             if let Err(reason) = start_worker(&PACER, || {
                 let host = crate::host::host().ok_or("no gameplay host")?;
-                std::thread::Builder::new().name("larp-frame-pacer".into())
+                std::thread::Builder::new().name("morfin-frame-pacer".into())
                     .spawn(move || pacer(host)).map(|_| ()).map_err(|e| e.to_string())
             }) {
                 give_up(generator, format_args!("pacer startup failed: {reason}"));

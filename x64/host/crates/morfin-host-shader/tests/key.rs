@@ -172,9 +172,9 @@ fn sources_digest_tracks_only_translator_packages() {
         sources_digest(&root)
     };
     let lock = include_str!("../../../Cargo.lock").replace("\r\n", "\n");
-    let (prefix, app) = lock.split_once("name = \"larp\"\nversion = \"").unwrap();
+    let (prefix, app) = lock.split_once("name = \"morfin\"\nversion = \"").unwrap();
     let (_, tail) = app.split_once('"').unwrap();
-    let with_version = |v: &str| format!("{prefix}name = \"larp\"\nversion = \"{v}\"{tail}");
+    let with_version = |v: &str| format!("{prefix}name = \"morfin\"\nversion = \"{v}\"{tail}");
     let beta = digest(&with_version("0.7.8-beta.1")).unwrap();
     assert_eq!(beta, digest(&with_version("0.7.8")).unwrap());
     let mut changed = lock.clone();

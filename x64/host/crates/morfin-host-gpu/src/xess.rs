@@ -214,7 +214,7 @@ pub fn prepare() -> Result<String, String> {
 }
 
 /// XeSS can answer: [`prepare`] found the runtime and the card takes it.
-/// The first call loads it (larp loads XeSS only once it is asked for, so
+/// The first call loads it (morfin loads XeSS only once it is asked for, so
 /// a run that never picks it never touches Intel's runtime).
 pub fn ready() -> bool {
     prepare().is_ok()

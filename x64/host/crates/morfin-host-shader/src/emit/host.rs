@@ -34,7 +34,7 @@ pub unsafe fn create_pipeline(desc: PipelineDesc<'_>) -> windows::core::Result<I
 }
 
 /// A host device for the checks. One is shared by every thread of a batch
-/// (`larp` `translate`): `ID3D12Device` is `Send` and `Sync` in the
+/// (`morfin` `translate`): `ID3D12Device` is `Send` and `Sync` in the
 /// `windows` crate and D3D12 devices are free-threaded, pipeline and root
 /// signature creation included. The one thing the threads share beyond
 /// that is the debug layer's message queue, with `MORFIN_D3D12_DEBUG` only:

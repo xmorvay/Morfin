@@ -36,7 +36,7 @@ pub fn timing_probe() {
     if !tracing::enabled!(tracing::Level::TRACE) {
         return;
     }
-    let _ = std::thread::Builder::new().name("larp timing probe".into()).spawn(|| {
+    let _ = std::thread::Builder::new().name("morfin timing probe".into()).spawn(|| {
         loop {
             std::thread::sleep(std::time::Duration::from_secs(1));
             let at = Instant::now();
@@ -1277,7 +1277,7 @@ fn wake_decoder_slot(index: u32) {
             // every context even if the first spawn fails.
             let worker = threads.len();
             let spawned = std::thread::Builder::new()
-                .name(format!("larp XMA decoder {worker}"))
+                .name(format!("morfin XMA decoder {worker}"))
                 .spawn(move || {
                     let workers = DECODERS.wait().len();
                     use windows_sys::Win32::System::Threading::THREAD_PRIORITY_TIME_CRITICAL;
