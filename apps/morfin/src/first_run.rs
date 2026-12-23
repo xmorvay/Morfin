@@ -1,4 +1,4 @@
-//! Seed the selected title once. Never merge a preset into a player's saved settings.
+//! Seed the selected title once. Never merge a preset into a player's saved settings
 use crate::{options::starter_ini, profile::Profile};
 use anyhow::{Context, Result};
 use morfin_heart::achievements::{DEFAULT_TITLE_ID, detect_title_id};
@@ -28,7 +28,7 @@ pub fn eligible(bin: &Path, settings: &Path, dx12: bool) -> Result<bool> {
 }
 
 // Persist in the same directory so an interrupted first launch cannot leave a
-// partial INI. A concurrent settings edit always wins.
+// partial INI. A concurrent settings edit always wins
 fn seed(path: &Path, text: &str) -> Result<()> {
     if path.try_exists()? {
         return Ok(());
@@ -52,7 +52,7 @@ pub fn profile(bin: &Path, settings: &Path, dx12: bool) -> Result<Profile> {
     }
     seed(settings, starter_ini())?;
     // Existing installations without a portable override keep their original
-    // display defaults. The INI editor preserves comments across edits.
+    // display defaults. The INI editor preserves comments across edits
     let saved = fs::read_to_string(settings)?;
     if saved.trim_start_matches('\u{feff}').lines().next() != Some(HEADER) {
         return Profile::load(custom);
