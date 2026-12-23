@@ -44,7 +44,7 @@ mod x86 {
 
     #[target_feature(enable = "avx2")]
     fn load(a: &[u32; 16]) -> V {
-        // SAFETY: 16 u32 in bounds; unaligned loads.
+        // SAFETY: 16 u32 in bounds; unaligned loads
         unsafe {
             V(
                 _mm256_loadu_si256(a.as_ptr().cast()),
@@ -55,7 +55,7 @@ mod x86 {
 
     #[target_feature(enable = "avx2")]
     fn store(a: &mut [u32; 16], v: V) {
-        // SAFETY: as above.
+        // SAFETY: as above
         unsafe {
             _mm256_storeu_si256(a.as_mut_ptr().cast(), v.0);
             _mm256_storeu_si256(a.as_mut_ptr().add(8).cast(), v.1);
@@ -101,7 +101,7 @@ mod x86 {
     }
 
     /// per 8 lane bits, each set lane's rank among them, 0x80 for the others
-    /// (a shuffle control that sends consecutive bytes to the set lanes).
+    /// (a shuffle control that sends consecutive bytes to the set lanes)
     static RANKS: [[u8; 8]; 256] = {
         let mut t = [[0x80; 8]; 256];
         let mut m = 0;
@@ -162,7 +162,7 @@ mod x86 {
 
     #[target_feature(enable = "avx2")]
     fn load16(a: &[u16; 16]) -> __m256i {
-        // SAFETY: 16 u16 in bounds; an unaligned load.
+        // SAFETY: 16 u16 in bounds; an unaligned load
         unsafe { _mm256_loadu_si256(a.as_ptr().cast()) }
     }
 
@@ -181,7 +181,7 @@ mod x86 {
         // the bucket: the last whose start is at or below the slot (starts
         // ascend; unused ones are 65536). the bounds (starts - 1, the top bit
         // flipped for a signed compare) and frequencies fit 16 bits, so all
-        // 16 lanes search in one register.
+        // 16 lanes search in one register
         let slot = each!(_mm256_and_si256, x, splat(0xffff));
         let flip = _mm256_set1_epi16(i16::MIN);
         let slot16 = _mm256_xor_si256(
@@ -204,7 +204,7 @@ mod x86 {
         // bucket b > 0 holds 2^(b-1) symbols of `freq` slots each from
         // `start` on, so the quotient is below 128, where a float division
         // rounds it right. bucket 0 holds symbol 0 alone (from slot 1; slot 0
-        // is never used).
+        // is never used)
         let offset = each!(_mm256_sub_epi32, slot, start);
         let quotient = V(
             _mm256_cvttps_epi32(_mm256_div_ps(
@@ -239,13 +239,13 @@ mod x86 {
     }
 
     /// # Safety
-    /// the processor has AVX2.
+    /// the processor has AVX2
     #[cfg(test)]
     #[target_feature(enable = "avx2")]
     pub(in crate::bcpack) unsafe fn rans_all(t: &Tables, model: u8, x: &[u32]) -> Vec<(u32, u32)> {
         let mut l = Lanes::new(&[3; 16], 1, &[]);
         for j in 0..16 {
-            // a header that keeps the full alphabet, of a lane whose width is the model's group.
+            // a header that keeps the full alphabet, of a lane whose width is the model's group
             l.width[j] = model / 16;
             l.latch[j] = u32::from(model & 15);
             l.latched |= 1 << j;
@@ -264,7 +264,7 @@ mod x86 {
     }
 
     /// # Safety
-    /// the processor has AVX2 and POPCNT ([`usable`]).
+    /// the processor has AVX2 and POPCNT ([`usable`])
     #[cfg_attr(target_feature = "bmi2", target_feature(enable = "bmi2"))]
     #[target_feature(enable = "avx2,popcnt")]
     pub(in crate::bcpack) unsafe fn run(
@@ -322,7 +322,7 @@ mod x86 {
             let active = !stalled & live;
             let pl = active & payload;
             // header steps take their byte in scalar code (the lanes' models
-            // change, which the bucket tables follow).
+            // change, which the bucket tables follow)
             let headers = active & !payload & latched;
             if headers != 0 {
                 store(&mut l.latch, latch);
@@ -360,10 +360,10 @@ mod x86 {
             holding |= decoded;
             need = (need & !pl) | (pl & !drained & !latched);
             // at exactly 2^24 the lane neither reads nor decodes again; only a
-            // lane that has delivered its symbols may end up there.
+            // lane that has delivered its symbols may end up there
             let ends = pl & !decoded & drained;
             if ends != 0 {
-                // the fragment ends; a byte read in this step does not reach the carried state.
+                // the fragment ends; a byte read in this step does not reach the carried state
                 store(&mut l.x, x0);
                 scalar!({
                     let mut e = ends;
@@ -393,16 +393,16 @@ mod x86 {
                 let mut bytes = [0u8; 16];
                 let ahead = &src[next..];
                 let input = if ahead.len() >= 16 {
-                    // SAFETY: 16 bytes in bounds.
+                    // SAFETY: 16 bytes in bounds
                     unsafe { _mm_loadu_si128(ahead.as_ptr().cast()) }
                 } else {
                     bytes[..ahead.len()].copy_from_slice(ahead);
-                    // SAFETY: as above.
+                    // SAFETY: as above
                     unsafe { _mm_loadu_si128(bytes.as_ptr().cast()) }
                 };
                 let ranks_lo = u64::from_le_bytes(RANKS[(fetch & 0xff) as usize]);
                 // the upper lanes' ranks follow the lower lanes' bytes (0x80
-                // plus a count keeps its top bit).
+                // plus a count keeps its top bit)
                 let ranks_hi = u64::from_le_bytes(RANKS[(fetch >> 8) as usize])
                     + 0x0101_0101_0101_0101 * u64::from((fetch & 0xff).count_ones());
                 let spread =
@@ -432,12 +432,12 @@ mod x86 {
                 );
                 let first = pos / PER * stride;
                 if PER == 1 {
-                    // SAFETY: 16 bytes from `first`, within the records and their slack.
+                    // SAFETY: 16 bytes from `first`, within the records and their slack
                     unsafe { _mm_storeu_si128(records.as_mut_ptr().add(first).cast(), row) };
                 } else if pos % 2 == 0 {
                     even = row;
                 } else {
-                    // SAFETY: 32 bytes from `first`, as above.
+                    // SAFETY: 32 bytes from `first`, as above
                     unsafe {
                         _mm_storeu_si128(
                             records.as_mut_ptr().add(first).cast(),
