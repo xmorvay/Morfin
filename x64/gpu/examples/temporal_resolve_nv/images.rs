@@ -54,7 +54,7 @@ impl Input {
                 false,
             )
             .unwrap();
-        // SAFETY: the coherent allocation holds the whole plane and is idle until submission.
+        // SAFETY: the coherent allocation holds the whole plane and is idle until submission
         unsafe { std::ptr::copy_nonoverlapping(data.as_ptr(), buf.mapped, data.len()) };
         ctx.submit_one_shot(ctx.compute_queue(), |cmd| {
             cmd_transition_image(
@@ -115,7 +115,7 @@ impl Input {
         .unwrap();
         ctx.destroy_buffer_alloc(buf);
         // depth and stencil use different aspects of D32S8. keep the
-        // integer green swizzle for both stencil and R8_UINT mask.
+        // integer green swizzle for both stencil and R8_UINT mask
         let view = if green || ds || mip > 0 {
             let r = VK_COMPONENT_SWIZZLE_R;
             let z = VK_COMPONENT_SWIZZLE_ZERO;
@@ -175,7 +175,7 @@ pub fn incident_mips(r: &Runner) -> NativeImage {
     let mut texels = Vec::new();
     for mip in 0..5 {
         let width = 32usize >> mip;
-        // RGB9E5: R=1 at mip one; every other level is black.
+        // RGB9E5: R=1 at mip one; every other level is black
         let value = if mip == 1 { 0x80000100u32 } else { 0 };
         for _ in 0..width * width {
             texels.extend_from_slice(&value.to_le_bytes());
@@ -204,7 +204,7 @@ pub fn incident_mips(r: &Runner) -> NativeImage {
     image
 }
 
-// descriptor offsets and DXGI view formats.
+// descriptor offsets and DXGI view formats
 const READS: [(u32, u32); 20] = [
     (0x700, 62),
     (0x740, 22),
@@ -266,7 +266,7 @@ pub fn outputs(r: &Runner, c: Case, d: &mut [u32], guard: bool, slots: &mut Slot
     for (off, mut fmt) in WRITES {
         let loc = (PASS + off as usize) / 4;
         // three pairs refer to the same storage in the measured pass.
-        // leave them separate in the unpacked and extra sentinel cases.
+        // leave them separate in the unpacked and extra sentinel cases
         let key = if c.alias {
             match off {
                 0x2a0 => 0x280,
@@ -298,7 +298,7 @@ pub fn outputs(r: &Runner, c: Case, d: &mut [u32], guard: bool, slots: &mut Slot
         let img = r
             .written(desc, &vec![fill; ww as usize * hh as usize * bytes])
             .unwrap();
-        // the default view is sampled only; the runtime binds a typed storage view of the level.
+        // the default view is sampled only; the runtime binds a typed storage view of the level
         let range = VkImageSubresourceRange { aspectMask: VK_IMAGE_ASPECT_COLOR_BIT, baseMipLevel: 0, levelCount: 1, baseArrayLayer: 0, layerCount: 1 };
         let view = img.create_custom_view(VK_IMAGE_VIEW_TYPE_2D, img.format_info.vk_format, VkComponentMapping::default(), range).unwrap();
         let desc = slots.storage(view, fmt);
