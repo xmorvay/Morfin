@@ -16,14 +16,14 @@ const WRAPPER_VT_RVA: usize = 0x6568900;
 const HASH_HUD: u32 = 0x944FA9D9;
 const HASH_MINIMAP: u32 = 0x3D88F3F5;
 
-// VI-Ultrawide DisableUpscaling::Full sites + title upscaler vtable slot (`0x7e9440`).
+// VI-Ultrawide DisableUpscaling::Full sites + title upscaler vtable slot (`0x7e9440`)
 const OWN_SCALE_RVA: usize = 0x28F1E78;
-/// the set-up's `vmaxss xmm0, xmm0, [rsi+0x90]`: the largest render scale (`+0x94`) is `max(2/3, scale)`.
+/// the set-up's `vmaxss xmm0, xmm0, [rsi+0x90]`: the largest render scale (`+0x94`) is `max(2/3, scale)`
 const LARGEST_SCALE_RVA: usize = 0x28F1E87;
 const LARGEST_SCALE_MAX: [u8; 8] = [0xc5, 0xfa, 0x5f, 0x86, 0x90, 0x00, 0x00, 0x00];
-/// `vmovss xmm0, [rsi+0x90]`: the largest render scale is the render scale.
+/// `vmovss xmm0, [rsi+0x90]`: the largest render scale is the render scale
 const LARGEST_SCALE_COPY: [u8; 8] = [0xc5, 0xfa, 0x10, 0x86, 0x90, 0x00, 0x00, 0x00];
-/// the title's own scale, and the floor its set-up puts under the largest render scale.
+/// the title's own scale, and the floor its set-up puts under the largest render scale
 const TITLE_SCALE: f32 = 2.0 / 3.0;
 const RENDERER_PICK_RVA: usize = 0x007E9421;
 const FSR_MODE_RVA: usize = 0x028EF69A;
@@ -31,7 +31,7 @@ const FSR_NATIVE_LOAD_RVA: usize = 0x028EF6A8;
 const FSR_SCALED_LOAD_RVA: usize = 0x028EF6B2;
 const VT_UPSCALER_GET_RENDER_SIZE_SLOT_RVA: usize = 0x6300C40;
 const FN_UPSCALER_GET_RENDER_SIZE_RVA: usize = 0x007E9440;
-/// the built-in upscaler's largest render size (`vtable 0x6300bf0 + 0x58`), output times `+0x94`, truncated.
+/// the built-in upscaler's largest render size (`vtable 0x6300bf0 + 0x58`), output times `+0x94`, truncated
 const VT_UPSCALER_GET_MAX_RENDER_SIZE_SLOT_RVA: usize = 0x6300C48;
 const FN_UPSCALER_GET_MAX_RENDER_SIZE_RVA: usize = 0x007E9380;
 const VT_FSR_GET_RENDER_SIZE_SLOT_RVA: usize = 0x6300BA0;
@@ -46,12 +46,12 @@ static LOGGED_MAX: LoggedOnce = LoggedOnce::new();
 static LOGGED_RENDER: LoggedOnce = LoggedOnce::new();
 static LOGGED_FSR_RENDER: LoggedOnce = LoggedOnce::new();
 
-/// how many different answers one hook's log remembers.
+/// how many different answers one hook's log remembers
 const LOGGED_SLOTS: usize = 8;
 
 /// the answers one render-size hook has already logged. the title asks for more than one output in a
 /// frame (3840x2160 and the window's own size), so remembering only the last answer logs every call.
-/// the hooks run on the title's threads every frame: no lock, no allocation.
+/// the hooks run on the title's threads every frame: no lock, no allocation
 struct LoggedOnce {
     slots: [AtomicU64; LOGGED_SLOTS],
 }
@@ -63,7 +63,7 @@ impl LoggedOnce {
 
     /// true when `sig` has not been given before, and it is then remembered. 0 marks a free slot: a
     /// real answer is never 0 (an output's width is in its top bits), and 0 is never new. with every
-    /// slot taken a further answer is not new either, so the log cannot grow with the frame count.
+    /// slot taken a further answer is not new either, so the log cannot grow with the frame count
     fn first_time(&self, sig: u64) -> bool {
         if sig == 0 {
             return false;
@@ -181,7 +181,7 @@ fn write_code_bytes(addr: usize, bytes: &[u8]) -> bool {
     true
 }
 
-/// renderer 6 scale: `Off (Native)` is always `1.0`; `Rockstar TAAU` follows `Upscaler Quality`, clamped `0.5..=1.0` (its engine floor).
+/// renderer 6 scale: `Off (Native)` is always `1.0`; `Rockstar TAAU` follows `Upscaler Quality`, clamped `0.5..=1.0` (its engine floor)
 fn desired_internal_scale() -> f32 {
     internal_scale(config::upscaler_backend(), config::upscaler_quality())
 }
@@ -195,10 +195,10 @@ pub(super) fn internal_scale(backend: i32, quality: i32) -> f32 {
     raw.clamp(0.5, 1.0)
 }
 
-/// the scale the title's upscaler was set to at boot (`f32` bits; 0 before the boot patch).
+/// the scale the title's upscaler was set to at boot (`f32` bits; 0 before the boot patch)
 static BOOT_SCALE_BITS: AtomicU32 = AtomicU32::new(0);
 
-/// boot render scale written to (or left at) `OWN_SCALE` (`+0x28f1e78`) during `install`.
+/// boot render scale written to (or left at) `OWN_SCALE` (`+0x28f1e78`) during `install`
 pub fn boot_render_scale() -> Option<f32> {
     let bits = BOOT_SCALE_BITS.load(Ordering::Acquire);
     (bits != 0).then(|| f32::from_bits(bits))
@@ -260,18 +260,18 @@ fn remember(backend: i32, quality: i32) {
 /// whether the title can switch to `picked` at `quality` while it runs. every upscaler is rebuilt by the title's
 /// reset, but FSR needs AMD's DLL served from boot, and an ultrawide boot that sized its pools for a scaled FSR
 /// render (`small_pool`) has no room for a full-size one: Off, the title's own (it allocates 1.0x targets) or
-/// FSR's Native AA.
+/// FSR's Native AA
 pub fn upscaler_swaps_live(fsr_served: bool, small_pool: bool, picked: i32, quality: i32) -> bool {
     let fsr = external(picked);
     (fsr_served || !fsr) && (!small_pool || (fsr && quality != 0))
 }
 
 /// the upscaler running now as `(backend, quality)`: the boot's until a live switch (`backend + 1` in the high
-/// half; 0 before any).
+/// half; 0 before any)
 static RUNNING_UPSCALER: AtomicU64 = AtomicU64::new(0);
-/// a menu upscaler waiting for settings to close (or the last switch to settle).
+/// a menu upscaler waiting for settings to close (or the last switch to settle)
 static UPSCALER_ASKED: AtomicBool = AtomicBool::new(false);
-/// when the last live switch was asked, in ms since start (`SWITCH_SETTLE_MS` before start: none yet).
+/// when the last live switch was asked, in ms since start (`SWITCH_SETTLE_MS` before start: none yet)
 static LAST_SWITCH_MS: AtomicU64 = AtomicU64::new(0);
 const SWITCH_SETTLE_MS: u64 = 5000;
 
@@ -279,7 +279,7 @@ pub fn ask_upscaler() {
     UPSCALER_ASKED.store(true, Ordering::Release);
 }
 
-/// switches to the menu's upscaler once settings have closed: called on the title's settings poll.
+/// switches to the menu's upscaler once settings have closed: called on the title's settings poll
 pub fn flush_upscaler() {
     if UPSCALER_ASKED.load(Ordering::Acquire) && !super::page::is_active() && UPSCALER_ASKED.swap(false, Ordering::AcqRel) {
         sync_upscaler_scale();
@@ -294,7 +294,7 @@ pub fn running_upscaler() -> Option<(i32, i32)> {
     super::boot_state().map(|st| (st.upscaler, st.quality))
 }
 
-/// whether the boot pool is smaller than a native render at `(st.rx, st.ry)` requires.
+/// whether the boot pool is smaller than a native render at `(st.rx, st.ry)` requires
 fn boot_small_pool(st: super::BootAppliedState, heavy_graphics: bool) -> bool {
     if st.native_pool {
         return false;
@@ -314,7 +314,7 @@ fn boot_small_pool(st: super::BootAppliedState, heavy_graphics: bool) -> bool {
 }
 
 /// whether switching live on Series S from the boot upscaler to `(picked, quality)` would outgrow
-/// the Series S stock Pool 2 (1,277 MiB) that stayed unpatched at boot.
+/// the Series S stock Pool 2 (1,277 MiB) that stayed unpatched at boot
 fn series_s_live_outgrows_pool(
     st: super::BootAppliedState,
     series_s_heavy_graphics: bool,
@@ -341,7 +341,7 @@ fn series_s_live_outgrows_pool(
     morfin_loader::pool_sizes::outgrows_series_s(output, Some(picked_render), series_s_heavy_graphics)
 }
 
-/// whether a pick of `picked` at `quality` would switch the running title now.
+/// whether a pick of `picked` at `quality` would switch the running title now
 pub fn picked_upscaler_swaps_live(picked: i32, quality: i32) -> bool {
     let Some(st) = super::boot_state() else { return false };
     if !fidelityfx::switching() && (matches!(UpscalerBackend::from_i32(picked), UpscalerBackend::Dlss | UpscalerBackend::XeSS)
@@ -359,7 +359,7 @@ pub fn picked_upscaler_swaps_live(picked: i32, quality: i32) -> bool {
     let small_pool = boot_small_pool(st, heavy_graphics);
     GAME_BASE.load(Ordering::Relaxed) != 0
         // a `display.render_scale` the user gave wins over the menu (not the 1.0 the loader takes for Off), and a
-        // mismatched OWN_SCALE left it at 0.
+        // mismatched OWN_SCALE left it at 0
         && BOOT_SCALE_BITS.load(Ordering::Acquire) != 0
         && settings.display.render_scale.is_none()
         && upscaler_swaps_live(pengvin_hle::modules::fidelityfx::serving(), small_pool, picked, quality)
@@ -370,10 +370,10 @@ pub fn picked_upscaler_swaps_live(picked: i32, quality: i32) -> bool {
 /// rebuilds the upscaler of the renderer `+0x7e93f0` picks (`+0x290b2a0`: a new renderer is made, the same one is
 /// destroyed and made again, so FidelityFX's context and its FSR 3 or 4 come anew), and another (`+0x26192a0`)
 /// re-runs the size routine (`+0x7e92f0`) and with it the render size and the largest render size the targets
-/// follow (writing `+0x90` alone left those behind, #1990).
+/// follow (writing `+0x90` alone left those behind, #1990)
 fn sync_upscaler_scale() {
     let picked = config::upscaler_backend();
-    // off renders at 1.0 whatever the quality row says: a change there switches nothing.
+    // off renders at 1.0 whatever the quality row says: a change there switches nothing
     let quality = if picked == UpscalerBackend::Native as i32 { 0 } else { config::upscaler_quality() };
     if fidelityfx::switching() && external(picked) && running_upscaler().is_some_and(|(backend, _)| external(backend)) {
         UPSCALER_ASKED.store(false, Ordering::Release);
@@ -392,9 +392,9 @@ fn sync_upscaler_scale() {
     }
     let base = GAME_BASE.load(Ordering::Relaxed);
     // one switch per settings visit, and never into a reset still under way: a second switch 1.2 s after the
-    // first (TAAU then FSR, paused) faulted the title's workers at +0x5387616.
+    // first (TAAU then FSR, paused) faulted the title's workers at +0x5387616
     let now_ms = (super::elapsed_s() * 1000.0) as u64;
-    // SAFETY: a byte of the image's data, read as `sync_upscaler_scale`'s write below stores it.
+    // SAFETY: a byte of the image's data, read as `sync_upscaler_scale`'s write below stores it
     let resetting = unsafe { std::ptr::read_volatile((base + DEVICE_RESET_RVA) as *const u8) } != 0;
     if super::page::is_active() || resetting || now_ms < LAST_SWITCH_MS.load(Ordering::Acquire) + SWITCH_SETTLE_MS {
         UPSCALER_ASKED.store(true, Ordering::Release);
@@ -429,7 +429,7 @@ fn sync_upscaler_scale() {
         super::engine::mark_engine_dirty(config::TAA);
     }
     LAST_SWITCH_MS.store(now_ms, Ordering::Release);
-    // SAFETY: a byte of the image's data; the title's own setter (`+0x2473670`) stores the same.
+    // SAFETY: a byte of the image's data; the title's own setter (`+0x2473670`) stores the same
     unsafe { std::ptr::write_volatile((base + DEVICE_RESET_RVA) as *mut u8, 1) };
     super::log(&format!("ultrawide: upscaler switched live to {} (scale {scale:.4}); title reset asked", names()));
 }
@@ -453,7 +453,7 @@ fn publishes_scene_sizes(boot: Option<super::BootAppliedState>, render: (u32, u3
     (backend == UpscalerBackend::BuiltIn as i32 || native_aa) && scene_output(boot) == output
 }
 
-/// the bytes of the title's `mov dword [rcx+0x90], imm32` at `OWN_SCALE_RVA` with `scale` as its immediate.
+/// the bytes of the title's `mov dword [rcx+0x90], imm32` at `OWN_SCALE_RVA` with `scale` as its immediate
 fn own_scale_code(scale: f32) -> [u8; 10] {
     const PREFIX: [u8; 6] = [0xc7, 0x81, 0x90, 0x00, 0x00, 0x00];
     let mut code = [0u8; 10];
@@ -462,17 +462,17 @@ fn own_scale_code(scale: f32) -> [u8; 10] {
     code
 }
 
-/// what the boot patch does at `OWN_SCALE_RVA`.
+/// what the boot patch does at `OWN_SCALE_RVA`
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum ScaleStep {
-    /// the bytes there are not the title's set-up.
+    /// the bytes there are not the title's set-up
     Mismatch,
-    /// the loader already wrote the scale `display.render_scale` asks for (or `display.upscaler = "off"`'s 1.0).
+    /// the loader already wrote the scale `display.render_scale` asks for (or `display.upscaler = "off"`'s 1.0)
     LoaderSet,
-    /// the menu's own scale is there already.
+    /// the menu's own scale is there already
     Already(f32),
     /// the scale to write: the asked one when the loader did not write it (an ultrawide output skips the loader's
-    /// size patches), the menu's own otherwise.
+    /// size patches), the menu's own otherwise
     Write(f32),
 }
 
@@ -498,7 +498,7 @@ fn write_own_scale(base: usize, own_addr: usize, old_s: f32, want: f32) {
     }
 }
 
-/// whether the set-up must take its largest render scale from `scale` instead of `max(2/3, scale)`.
+/// whether the set-up must take its largest render scale from `scale` instead of `max(2/3, scale)`
 fn needs_largest_scale_copy(scale: f32) -> bool {
     scale < TITLE_SCALE
 }
@@ -507,7 +507,7 @@ fn needs_largest_scale_copy(scale: f32) -> bool {
 /// (`+0x28ef700` -> `+0x28f0d70`) draws the render-size mask up to the largest render size. so under the
 /// built-in upscaler the grade reads the mask the resolve writes only when both sizes agree, as they do at the
 /// title's own 2/3. below 2/3 the set-up would keep the largest size at 2/3 and lose the arc and focus
-/// highlights (#1990); there the largest scale follows the render scale. at 2/3 and above the bytes stay stock.
+/// highlights (#1990); there the largest scale follows the render scale. at 2/3 and above the bytes stay stock
 fn keep_largest_scale_at_render_scale(base: usize, scale: f32) {
     if !needs_largest_scale_copy(scale) {
         return;
@@ -553,7 +553,7 @@ unsafe extern "win64" fn hk_get_render_size(
     }
 }
 
-/// the title's answer held within the output; it publishes nothing, so the largest-size query can ask too.
+/// the title's answer held within the output; it publishes nothing, so the largest-size query can ask too
 unsafe fn render_size_within(
     this: usize,
     out_w: *mut u32,
@@ -597,7 +597,7 @@ unsafe fn render_size_within(
 /// (`+0x7e92f0`) takes the two from vtable `+0x50` and `+0x58`, and its post path (`+0x575a620`) tests them for
 /// equality in pixels: the render size is rounded down (to even, or a multiple of 16 for a wide output, by the
 /// loader) while `+0x58` only truncates, so equal scales can still differ by a pixel and lose the entity mask
-/// (#1990). the title's own sizes at 2/3 already agree, so on the console's sizes this returns what it did.
+/// (#1990). the title's own sizes at 2/3 already agree, so on the console's sizes this returns what it did
 unsafe extern "win64" fn hk_get_max_render_size(
     this: usize,
     out_w: *mut u32,
@@ -672,7 +672,7 @@ fn install_upscaler_disable_patches(base: usize) {
     // 1. the title's upscaler set-up stores its scale at OWN_SCALE (+0x28f1e78); its render size and its
     //    largest render size (+0x94, which sizes the post path) both come from it. the chosen scale goes there,
     //    as `display.render_scale` does in the loader, and below 2/3 the largest scale follows it, so both sizes
-    //    agree as on the console (#1990).
+    //    agree as on the console (#1990)
     let own_addr = base + OWN_SCALE_RVA;
     if let Some(cur) = sys::peek(own_addr, 10) {
         let asked = morfin_loader::settings::settings().render_scale.map(|scale| scale.get());
@@ -695,7 +695,7 @@ fn install_upscaler_disable_patches(base: usize) {
         }
     }
 
-    // disable forced FSR 4K renderer 7 unless `display.upscaler` asks for FidelityFX.
+    // disable forced FSR 4K renderer 7 unless `display.upscaler` asks for FidelityFX
     let explicit_fsr4 = crate::settings::get().display.fidelityfx().preset().is_some();
     if !explicit_fsr4 && config::upscaler_backend() != UpscalerBackend::BuiltIn as i32 {
         let pick_addr = base + RENDERER_PICK_RVA;
@@ -777,7 +777,7 @@ mod tests {
 
     type SizeQuery = unsafe extern "win64" fn(usize, *mut u32, *mut u32, u32, u32);
 
-    /// stands in for the title's size query; `this` divides the output into the render size.
+    /// stands in for the title's size query; `this` divides the output into the render size
     unsafe extern "win64" fn title_size(this: usize, w: *mut u32, h: *mut u32, output_w: u32, output_h: u32) {
         unsafe {
             *w = output_w / this as u32;
@@ -793,7 +793,7 @@ mod tests {
         settings.display.upscaler = morfin_loader::resolution::Upscaler::Off;
         crate::settings::install(&settings, &crate::settings::Decided::outside_a_run(&settings.experiments));
 
-        // only the two vtable slots hold what the boot patch expects; the zeroed rest matches no code site.
+        // only the two vtable slots hold what the boot patch expects; the zeroed rest matches no code site
         let mut image = vec![0u64; VT_UPSCALER_GET_MAX_RENDER_SIZE_SLOT_RVA / 8 + 1];
         let base = image.as_mut_ptr() as usize;
         let largest = VT_UPSCALER_GET_MAX_RENDER_SIZE_SLOT_RVA;
@@ -829,9 +829,9 @@ mod tests {
     fn native_rendering_names_the_discard_tables_sizes_through_the_titles_size_query() {
         const NAME: &str = "pengvin_menu::ultrawide::tests::native_rendering_names_the_discard_tables_sizes_through_the_titles_size_query";
         const CHILD: &str = "own-process";
-        // a child that ran no test also exits 0.
+        // a child that ran no test also exits 0
         const RAN: i32 = 42;
-        // settings and the discard sizes are process-wide, so the queries run in a process of their own.
+        // settings and the discard sizes are process-wide, so the queries run in a process of their own
         if std::env::args().any(|a| a == CHILD) {
             query_the_patched_slots_at_native();
             std::process::exit(RAN);
@@ -943,11 +943,11 @@ mod tests {
     #[test]
     fn only_qualities_below_the_titles_two_thirds_change_its_largest_scale() {
         let builtin = UpscalerBackend::BuiltIn as i32;
-        // native, Ultra Quality and Quality (the title's own 2/3) keep the stock `max`.
+        // native, Ultra Quality and Quality (the title's own 2/3) keep the stock `max`
         for quality in [0, 1, 2] {
             assert!(!needs_largest_scale_copy(internal_scale(builtin, quality)), "quality {quality}");
         }
-        // balanced, Performance and Ultra Performance render below 2/3: the largest scale must follow.
+        // balanced, Performance and Ultra Performance render below 2/3: the largest scale must follow
         for quality in [3, 4, 5] {
             assert!(needs_largest_scale_copy(internal_scale(builtin, quality)), "quality {quality}");
         }
@@ -994,16 +994,16 @@ mod tests {
             }
         };
         // 4K + Built-in TAAU Performance (0.5x -> 1080p) + Ultra overrides: boot pool is 3,840 MiB,
-        // native needs 5,888 MiB, so live switch to Off/Native must be deferred to restart.
+        // native needs 5,888 MiB, so live switch to Off/Native must be deferred to restart
         let st = mk(UpscalerBackend::BuiltIn, 4, (3840, 2160), false);
         assert!(boot_small_pool(st, true));
         assert!(!upscaler_swaps_live(false, boot_small_pool(st, true), UpscalerBackend::Native as i32, 0));
 
-        // same at 1440p: both boot and native need 3,840 MiB, so live switch is still safe.
+        // same at 1440p: both boot and native need 3,840 MiB, so live switch is still safe
         let qhd = mk(UpscalerBackend::BuiltIn, 4, (2560, 1440), false);
         assert!(!boot_small_pool(qhd, true));
 
-        // 4K + Built-in TAAU Native: booted with native_pool=true.
+        // 4K + Built-in TAAU Native: booted with native_pool=true
         let native_boot = mk(UpscalerBackend::BuiltIn, 0, (3840, 2160), true);
         assert!(!boot_small_pool(native_boot, true));
     }
@@ -1031,11 +1031,11 @@ mod tests {
             ("1080p_quality_to_ultra_quality", mk(UpscalerBackend::Fsr4, 2, (1920, 1080)), false, UpscalerBackend::Fsr4, 1, true),
             ("1080p_quality_to_native", mk(UpscalerBackend::Fsr4, 2, (1920, 1080)), false, UpscalerBackend::Fsr4, 0, true),
             ("1080p_quality_to_off", mk(UpscalerBackend::Fsr4, 2, (1920, 1080)), false, UpscalerBackend::Native, 0, true),
-            // booted 1080p FSR4 Ultra Quality (1476x830 -> 2,199 MiB pool 2): live switch to Native is safe.
+            // booted 1080p FSR4 Ultra Quality (1476x830 -> 2,199 MiB pool 2): live switch to Native is safe
             ("1080p_ultra_quality_to_native", mk(UpscalerBackend::Fsr4, 1, (1920, 1080)), false, UpscalerBackend::Fsr4, 0, false),
-            // booted 1080p Quality with graphics above Series S (2,199 MiB pool 2): live switch is safe.
+            // booted 1080p Quality with graphics above Series S (2,199 MiB pool 2): live switch is safe
             ("1080p_quality_heavy_to_native", mk(UpscalerBackend::Fsr4, 2, (1920, 1080)), true, UpscalerBackend::Fsr4, 0, false),
-            // booted 1440p Performance (output > 1080p -> 2,199 MiB pool 2): live switch is safe.
+            // booted 1440p Performance (output > 1080p -> 2,199 MiB pool 2): live switch is safe
             ("1440p_perf_to_native", mk(UpscalerBackend::Fsr4, 4, (2560, 1440)), false, UpscalerBackend::Fsr4, 0, false),
         ];
         for (name, st, s_heavy, picked, quality, want) in cases {
