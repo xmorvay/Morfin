@@ -73,7 +73,7 @@ pub fn peek(addr: usize, n: usize) -> Option<Vec<u8>> {
         return None;
     }
     // a self-pipe (`write` + `read`), not `process_vm_readv`: that returns `EFAULT` on `VM_PFNMAP` (`um-layer`) title heap pages,
-    // whereas `copy_from_user` reads every readable VMA and returns `EFAULT` on unmapped pages.
+    // whereas `copy_from_user` reads every readable VMA and returns `EFAULT` on unmapped pages
     static PIPE: OnceLock<Mutex<(i32, i32)>> = OnceLock::new();
     let mu = PIPE.get_or_init(|| {
         let mut fds = [-1i32; 2];
