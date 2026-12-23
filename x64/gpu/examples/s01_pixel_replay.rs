@@ -3,7 +3,7 @@
 //! all geometry, material and texture inputs are procedural. no title route claim.
 //! Usage: s01_pixel_replay --stock-dir DIR --candidate-dir DIR [--parity-only]
 //!        [--coverage high|mixed|small] [--reverse] [--skinned]
-//! four arms are two independently created copies each of stock and candidate.
+//! four arms are two independently created copies each of stock and candidate
 
 #[path = "s01_fixture/gpu.rs"]
 mod gpu;
@@ -136,7 +136,7 @@ fn prepare_indices(shape: Geometry) {
         return;
     }
     // for this permutation root[15] names the shared heap. word 13 uses
-    // bits 0..9 for the slot and 10..26 for the start in units of 16.
+    // bits 0..9 for the slot and 10..26 for the start in units of 16
     let slot = shape.mode & 1023;
     let first = (shape.mode >> 6) & 0x1f_fff0;
     let buf = buf_addr(B_INDEX_BUF);
@@ -161,7 +161,7 @@ fn prepare_indices(shape: Geometry) {
 }
 
 // one 8 by 8 tile per meshlet. spread the triangles evenly over groups.
-// use separate descriptors, triangles, indices and vertex data for each.
+// use separate descriptors, triangles, indices and vertex data for each
 fn build_meshlet_grid(
     shape: Geometry,
     bounds: [f32; 4],
@@ -194,7 +194,7 @@ fn build_meshlet_grid(
     let mesh = buf_addr(B_MESHLET);
     write_u32(ARGUMENTS, 0, groups);
     // keep the first half degenerate for indexed cases. either using
-    // the group directly or ignoring the index offset must draw nothing.
+    // the group directly or ignoring the index offset must draw nothing
     let count = if mode == 0 { groups } else { 2 * groups };
     for i in 0..4 * (count - groups) as usize {
         write_u32(mesh, 12 + i * 4, 0);
@@ -309,7 +309,7 @@ fn build_meshlet_grid(
                 Layout::Slivers(step, phase) => {
                     // in these cases the bounds span half a pixel. every
                     // vertex is between two neighboring diagonals of sample
-                    // centers. a triangle's bounding box can still cover one.
+                    // centers. a triangle's bounding box can still cover one
                     let x = c * step + phase;
                     let y = x + 500 + 40 * r;
                     (
@@ -411,7 +411,7 @@ fn build_meshlet_grid(
 }
 
 // exercise one through four influences with the handoff's normalized weights.
-// the separate one-bone control must change GPU output before any timing.
+// the separate one-bone control must change GPU output before any timing
 fn patch_skin_weights(shape: Geometry, one_bone: bool) {
     let st = buf_addr(B_STREAMS);
     let descriptor = unsafe { std::ptr::read((st + 24) as *const u32) };
@@ -662,7 +662,7 @@ fn populate_scene_buffers(
 }
 
 // the three indirect group counts live in identity-mapped memory.
-// use the same indirect call as d3d12x/list/deferred.rs, never a multi-draw.
+// use the same indirect call as d3d12x/list/deferred.rs, never a multi-draw
 const ARGUMENTS: u64 = SPACE_BASE + 0x30000;
 const MARK: u8 = 0xa5;
 
@@ -806,7 +806,7 @@ fn plane(data: &[u8], i: usize) -> &[u8] {
 }
 
 // use the same pipeline, mask, single indirect command and attachments for
-// readback and timing. a passing depth test writes MARK to stencil.
+// readback and timing. a passing depth test writes MARK to stencil
 fn verify(
     cmds: &Commands,
     targets: &Targets,
@@ -950,7 +950,7 @@ fn verify(
 }
 
 // ABBA and BAAB have distinct opening arms. within one round, every pair
-// gets both orders. rotate the first pair and the first order across rounds.
+// gets both orders. rotate the first pair and the first order across rounds
 const PAIRS: [(usize, usize); 9] = [
     (0, 0),
     (0, 1),
@@ -1045,7 +1045,7 @@ fn times(
             )
         })
         .unwrap();
-        // discard the first full block. keep each consecutive quartet intact.
+        // discard the first full block. keep each consecutive quartet intact
         for (&(a, b, ba, _), row) in order.iter().zip(ticks.as_chunks::<8>().0) {
             let delta: [u64; 4] =
                 std::array::from_fn(|i| row[2 * i + 1].wrapping_sub(row[2 * i]) & valid);
@@ -1085,7 +1085,7 @@ struct Work {
     draws: u32,
 }
 
-// statistics queries stay outside the timestamp command buffers.
+// statistics queries stay outside the timestamp command buffers
 fn stats(
     cmds: &Commands,
     targets: &Targets,
@@ -1100,7 +1100,7 @@ fn stats(
     let begin: Begin = unsafe { load_device_fn(get, ctx.device, c"vkCmdBeginQuery") }.unwrap();
     let end: End = unsafe { load_device_fn(get, ctx.device, c"vkCmdEndQuery") }.unwrap();
     // in bit order: clipper inputs, clipper outputs, fragment invocations
-    // and mesh shader invocations.
+    // and mesh shader invocations
     const PIPELINE_STATISTICS: u32 = 1;
     const CLIP_IN: u32 = 0x20;
     const CLIP_OUT: u32 = 0x40;
@@ -1168,7 +1168,7 @@ fn census(cmds: &Commands, targets: &Targets, arms: &[Pipeline; 4], push: &[u32;
         // on GFX11 the tiny1 stock draw reaches the clipper (8 primitives)
         // while invoking no pixels. GFX12's zero clipper
         // count is not a portable expectation. the full counter tuple must
-        // match the shipping arm below, including this clipper count.
+        // match the shipping arm below, including this clipper count
         if matches!(work.shape.layout, Layout::OneTile) {
             assert_eq!(pixels, 48, "unmatched pixel work");
         }
@@ -1203,7 +1203,7 @@ fn census(cmds: &Commands, targets: &Targets, arms: &[Pipeline; 4], push: &[u32;
 // Slivers(step, phase) varies the diagonal strip to approximate the
 // observed clipper counts without hitting any pixel centers. tiny also
 // shades no pixels; its clipper count is compared with the shipping arm.
-// both keep the full quad mask enabled.
+// both keep the full quad mask enabled
 fn multi_meshlet() -> Vec<Work> {
     use Layout::*;
     [
@@ -1219,7 +1219,7 @@ fn multi_meshlet() -> Vec<Work> {
         ("sub5", 5, 467, 0x1005_d496, Slivers(625, 1250), 0.5, 64),
         ("sub34", 34, 3813, 0x1008_3496, Slivers(800, 0), 0.5, 64),
         ("tiny1", 1, 8, 0x100a_d096, Tiny, 0.5, 128),
-        // two-pixel cells cover both quad rows for the partial-mask witness.
+        // two-pixel cells cover both quad rows for the partial-mask witness
         ("tiny1_covered", 1, 8, 0x100a_d096, Spread, 16., 128),
         ("tiny5", 5, 467, 0x1009_8896, Tiny, 0.5, 64),
         ("tiny5_covered", 5, 467, 0x1009_8896, Spread, 16., 64),
@@ -1311,7 +1311,7 @@ fn main() {
     );
 
     // build both arms from the runtime's staged programs. a dump contains
-    // raw blobs, before user layout, target formats and output liveness.
+    // raw blobs, before user layout, target formats and output liveness
     morfin_gpu::host_rt::probe();
     let target = morfin_gpu::d3d12x::precompile::translation_target();
     println!("Translation target {target:?}");
@@ -1375,7 +1375,7 @@ fn main() {
     created.sort_unstable_by_key(|&(index, _)| index);
     let arms = created.map(|(_, pipeline)| pipeline);
     println!("CREATION reverse={reverse} arms={ARM:?}");
-    // include the device counters used by the translator in the identity map.
+    // include the device counters used by the translator in the identity map
     let mut placements: Vec<(u64, Vec<u8>)> = vec![
         (ARGUMENTS, vec![0u8; 0x4000]),
         (SCENE_TABLE, vec![0u8; 0x4000]),
@@ -1387,7 +1387,7 @@ fn main() {
     for slot in 0..NUM_BUFS {
         placements.push((buf_addr(slot), vec![0u8; BUF_STRIDE as usize]));
     }
-    // GFX11 exports do not enable the GFX12-only card-miss counters.
+    // GFX11 exports do not enable the GFX12-only card-miss counters
     runner.place(&placements).expect("place identity memory");
 
     for i in 0..3 {
@@ -1827,7 +1827,7 @@ fn main() {
         println!("PARITY {} scenes x 16 masks", cases.len());
     }
     // keep material, geometry and meshlet count fixed while changing coverage.
-    // always pass depth so every repeated indirect draw runs the pixel work.
+    // always pass depth so every repeated indirect draw runs the pixel work
     let mut work = if multi {
         multi_meshlet()
     } else {
