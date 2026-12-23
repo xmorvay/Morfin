@@ -7,7 +7,7 @@
 
 <p align="center"><em>Windows x64</em> &nbsp; &nbsp; &nbsp; DirectX 12 &nbsp; &nbsp; &nbsp; Vulkan</p>
 
-<p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.10.2/Morfin-0.10.2-win-x64.exe">Windows installer</a> &nbsp; &nbsp; &nbsp; <a href="https://github.com/xmorvay/Morfin/releases/download/v0.10.2/Morfin-0.10.2-win-x64.zip">portable zip</a> &nbsp; &nbsp; &nbsp; <a href="#speed">speed</a> &nbsp; &nbsp; &nbsp; <a href="#play">play</a> &nbsp; &nbsp; &nbsp; <a href="#shaders">shaders</a> &nbsp; &nbsp; &nbsp; <a href="#from-src">build from source</a></p>
+<p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.10.3/Morfin-0.10.3-win-x64.exe">Windows installer</a> &nbsp; &nbsp; &nbsp; <a href="https://github.com/xmorvay/Morfin/releases/download/v0.10.3/Morfin-0.10.3-win-x64.zip">portable zip</a> &nbsp; &nbsp; &nbsp; <a href="#speed">speed</a> &nbsp; &nbsp; &nbsp; <a href="#play">play</a> &nbsp; &nbsp; &nbsp; <a href="#shaders">shaders</a> &nbsp; &nbsp; &nbsp; <a href="#from-src">build from source</a></p>
 
 ![Morfin launcher](ast/launcher.png)
 
@@ -48,7 +48,11 @@ Press **Esc → Morfin** for graphics and controls
 .\Morfin.exe --vulkan "D:\Games\GTAVI"
 ```
 
-DirectX 12 is the default renderer
+New DirectX 12 installs use the [Morfin Series S profile](config/series-s.toml) at 1080p with high resolution textures and 1.25× tree distance
+
+Frame generation runs at 2× on supported hardware with a 120 FPS cap
+
+Existing settings stay in place
 
 The experimental Vulkan mode uses DirectX 12 to draw the scene and Vulkan to compose the final frame
 
