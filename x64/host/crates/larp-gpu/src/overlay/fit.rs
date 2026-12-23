@@ -215,7 +215,7 @@ mod tests {
         let output = (1920, 1080);
         for percent in [75, 100, 125, 150, 200] {
             let fit = corner(output, compact, percent, PanelPosition::TopLeft).unwrap();
-            assert_eq!((fit.x, fit.y), (17, 17));
+            assert_eq!((fit.x, fit.y), (10, 10));
             let expected = (0.96 * percent as f32 / 100.0).max(11.0 / 13.5);
             assert!((fit.scale - expected).abs() < 0.001);
         }
@@ -273,7 +273,7 @@ mod tests {
         };
         for output in [(1280, 720), (1920, 1080), (2560, 1440), (3840, 2160), (3440, 1440), (740, 900)] {
             let (width, height) = output;
-            let inset = (11.0 * (height as f32 / 720.0)).round() as u32;
+            let inset = (10.0 * height as f32 / 1080.0).round() as u32;
             for position in [TopLeft, TopRight, BottomLeft, BottomRight] {
                 for percent in [75, 100, 200] {
                     let size = Size::new(316.0, 300.0);

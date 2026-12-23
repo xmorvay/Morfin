@@ -29,6 +29,12 @@ impl From<u32> for Vendor {
 }
 
 impl Vendor {
+    /// DXGI adapters eligible for the NVML temperature probe. Check each
+    /// enumerated adapter independently of the device selected for rendering.
+    pub(crate) fn nvml_candidate(self) -> bool {
+        matches!(self, Self::Nvidia)
+    }
+
     fn id(self) -> u32 {
         match self {
             Self::Nvidia => NVIDIA,
