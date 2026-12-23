@@ -131,7 +131,7 @@ fn tree_lod_matches_the_configured_retail_image() {
     assert_eq!(sites.coverage.target(), 0x517_3F60);
     assert_eq!(sites.selection.target(), 0x6_DFE0);
     // the drawable guard in tree_lod.rs must identify the class whose
-    // mesh and fade methods call the two verified scale sites.
+    // mesh and fade methods call the two verified scale sites
     for (slot, method) in [
         (0x60, 0x4EC_70C0),
         (0x178, 0x4E6_5350),
@@ -199,7 +199,7 @@ fn the_slot2_vtable_names_the_functions_replaced_and_its_calls_reach_theirs() {
     assert_eq!(s.vtable.slots.map(|(slot, _)| slot), [0, 2, 9, 16, 39]);
     assert_eq!(s.heap_call.target(), 0x5F3_FCC0, "XMemVirtualAlloc's import jump");
     assert_eq!(s.pipeline_cache_call.target(), 0x221_AD20, "grcGpuHeap_AllocPool2");
-    // the lock every replaced function takes, through its RIP-relative lea.
+    // the lock every replaced function takes, through its RIP-relative lea
     let lock = |f: Function, at: usize| {
         let d = i32::from_le_bytes(f.entry[at..at + 4].try_into().unwrap());
         (f.rva + at + 4).wrapping_add_signed(d as isize)
@@ -222,7 +222,7 @@ fn every_place_caller_calls_the_place_function_and_returns_where_the_other_table
     calls.dedup();
     assert_eq!(calls.len(), 31, "31 distinct calls, NV05's among them once");
     // the return addresses the other developer's caller table classifies (game_events.cpp
-    // kPlacedCallers) and its post-fix-up patches bind (map types, meta data).
+    // kPlacedCallers) and its post-fix-up patches bind (map types, meta data)
     let family_of = |ret: usize| {
         if ret == s.place_caller.rva + 5 {
             return Some(p.nv05_caller);
@@ -242,23 +242,23 @@ fn every_place_caller_calls_the_place_function_and_returns_where_the_other_table
     let counted = |f| p.callers.iter().filter(|c| c.family == f).count();
     assert_eq!(counted(PlaceFamily::Other), 18);
     // the fix-up sites' calls each reach strStreamingModule_MakeHandleIndex, 14 bytes past the
-    // site the other developer's patch names.
+    // site the other developer's patch names
     for (c, site) in p.post_fixup_calls.iter().zip([0x46_5A39, 0x4E8_B332, 0x222_1646]) {
         assert_eq!(c.target(), 0x4D9_EDB0);
         assert_eq!(c.rva, site + 14);
     }
     // the external allocations' branch looks the record up in the external allocations' store
     // (`lea rcx, [rip + disp]` before the call) with the store's lookup, which the store's
-    // resource getter (`0x140f83cb0`) calls too.
+    // resource getter (`0x140f83cb0`) calls too
     let e = p.external_maps;
     assert_eq!(&e.code[4..7], [0x48, 0x8D, 0x0D], "lea rcx, [rip + disp]");
     assert_eq!(e.store(), 0x764_A920, "the store");
-    // the record lookup the branch calls next.
+    // the record lookup the branch calls next
     let disp = i32::from_le_bytes(e.code[12..16].try_into().unwrap());
     assert_eq!((e.branch + 16).wrapping_add_signed(disp as isize), 0xF8_3CD0);
     // the streaming allocator: its first call is the slab test, made with the map; the sweep's
     // call reaches the allocator; each of its two loops allocates a chunk through the one-chunk
-    // helper, and its slab call is the one NV05 replaces, right between the two checked parts.
+    // helper, and its slab call is the one NV05 replaces, right between the two checked parts
     let rel32 = |from: usize, code: &[u8], at: usize| {
         assert_eq!(code[at], 0xE8, "a call at {:#x}", from + at);
         let disp = i32::from_le_bytes(code[at + 1..at + 5].try_into().unwrap());
@@ -274,7 +274,7 @@ fn every_place_caller_calls_the_place_function_and_returns_where_the_other_table
     assert_eq!(e.allocator_tail_rva(), s.allocate_tiny.rva + 5);
     assert_eq!(rel32(e.chunk_alloc, e.chunk_alloc_code, 0x26), 0x501_4370, "the budgeted map allocation");
     // the texture dictionary store: the initializer installs the vtable whose place slot holds
-    // fwTxdStore_PlaceResource, the function of the texture dictionary's host_only place call.
+    // fwTxdStore_PlaceResource, the function of the texture dictionary's host_only place call
     let t = p.txd_store;
     assert_eq!((t.vtable(), t.store()), (0x61C_F7C0, 0xAB4_2E88));
     let place_fn = (u64::from_le_bytes(*t.place_slot) - 0x1_4000_0000) as usize;
@@ -290,7 +290,7 @@ fn the_pager_groups_overlap_no_other_check() {
     // the group, and its checks: place_count's 30 callers, 3 fix-up calls and the external
     // allocations' branch, allocator (two parts), sweep call and one-chunk helper, the texture
     // dictionary store's initializer and place slot; title_writes' 10 sites and the Bink plane
-    // setup's 5 unmap calls.
+    // setup's 5 unmap calls
     for (group, count) in [("place_count", 30 + 3 + 5 + 2), ("title_writes", 10 + 5)] {
         let ours: Vec<&Check> = checks.iter().filter(|c| c.group == group).collect();
         assert_eq!(ours.len(), count, "{group}");
@@ -303,7 +303,7 @@ fn the_pager_groups_overlap_no_other_check() {
     }
 }
 
-/// the target of the relative branch whose displacement ends `code[..end]`, `width` bytes wide.
+/// the target of the relative branch whose displacement ends `code[..end]`, `width` bytes wide
 fn branch(site: &WriteSite, end: usize, width: usize) -> usize {
     let field = &site.code[end - width..end];
     let d = match width {
@@ -337,23 +337,23 @@ fn the_title_write_sites_are_the_other_developers_and_the_instructions_named() {
         assert!(s.before <= s.len, "{name}");
         match s.resume {
             Resume::Behind => assert_ne!(s.displaced().last(), Some(&0xC3), "{name}"),
-            // the epilogue whole: its ret last, nothing behind it to come back to.
+            // the epilogue whole: its ret last, nothing behind it to come back to
             Resume::Returns => assert_eq!(s.displaced().last(), Some(&0xC3), "{name}"),
-            // the jmp to the callee last; the moves before the release.
+            // the jmp to the callee last; the moves before the release
             Resume::TailCall => {
                 assert_eq!(s.displaced()[s.len - 5], 0xE9, "{name}");
                 assert_eq!(&s.displaced()[s.before..s.len - 5], &[0x48, 0x83, 0xC4, 0x28, 0x5F, 0x5E], "{name}: add rsp, 0x28; pop rdi; pop rsi");
             }
         }
     }
-    // what each site tells, and whether before or after the instructions it moves.
+    // what each site tells, and whether before or after the instructions it moves
     assert_eq!(w.explicit_writeback.span, Span::RcxCount);
     assert_eq!(w.entity_transform.before, 0, "rcx is the record before the moves replace it");
     assert_eq!(w.entity_z.before, 5, "told after the store");
     assert_eq!(w.entity_z.span, Span::RcxIfStored { offset: 0xC, len: 4 });
     assert_eq!(w.entity_distance.before, 8, "told after the store");
     assert_eq!(w.entity_distance.span, Span::RdxRax { offset: 0x3C, len: 2 });
-    // the branches of each run land outside its site.
+    // the branches of each run land outside its site
     let wb = w.explicit_writeback;
     assert_eq!(branch(&wb, 29, 1), wb.rva + 0x10, "the writeback loop");
     let t = w.entity_transform;
@@ -366,7 +366,7 @@ fn the_title_write_sites_are_the_other_developers_and_the_instructions_named() {
     assert!(z.rva + 0xE < z.site());
     let d = w.entity_distance;
     assert_eq!(branch(&d, 33, 1), 0x55C_76F9, "the function's ret");
-    // the glass sites: the wrapper's load then its store to the draw's field; the two epilogues.
+    // the glass sites: the wrapper's load then its store to the draw's field; the two epilogues
     let gi = w.glass_initial;
     assert_eq!(gi.before, 4, "told with the wrapper in rax, before the draw can see it");
     assert_eq!(gi.span, Span::GlassVertices(Wrapper::Rax));
@@ -379,21 +379,21 @@ fn the_title_write_sites_are_the_other_developers_and_the_instructions_named() {
     assert_eq!(gt.span, Span::GlassVertices(Wrapper::ComponentInRsi));
     assert_eq!(branch(&gt, 10, 1), 0x336_1CD5, "the shared exit's xmm restore");
     // both epilogues pop the same eight registers the prologues of 0x1409b1cc0 and 0x143361680
-    // push, and only they and the ret follow the stack's release.
+    // push, and only they and the ret follow the stack's release
     assert_eq!(gr.displaced()[7..], gt.displaced()[7..]);
     // the unmap: told before its first instruction, the record still in rcx; its null-resource
-    // early out behind the site.
+    // early out behind the site
     let u = w.cpu_unmap;
     assert_eq!(u.before, 0);
     assert_eq!(branch(&u, 12, 1), u.rva + 13, "jne over the early ret");
-    // the Bink plane setup's unmaps are calls of the unmap, and the span leaves out their returns.
+    // the Bink plane setup's unmaps are calls of the unmap, and the span leaves out their returns
     let Span::CpuUnmap { bink_returns } = u.span else { panic!("{:?}", u.span) };
     for (call, ret) in w.bink_plane_unmaps.iter().zip(bink_returns) {
         assert_eq!(call.target(), u.site(), "{:#x}", call.rva);
         assert_eq!(call.rva + 5, ret);
         assert!((0x442_F760..=0x442_F9D8).contains(&call.rva), "inside Bink_RegisterTexturePlanes");
     }
-    // the decoders' tail calls: their callees, and the moves that hand them the stream.
+    // the decoders' tail calls: their callees, and the moves that hand them the stream
     let (dm, ds) = (w.decode_multi, w.decode_single);
     assert_eq!(dm.tail_callee(dm.site()), 0x133_0CD0, "the multi-chunk decoder");
     assert_eq!(ds.tail_callee(ds.site()), 0x133_1380, "the single-chunk decoder");
@@ -402,7 +402,7 @@ fn the_title_write_sites_are_the_other_developers_and_the_instructions_named() {
         assert_eq!(s.span, Span::DecodeAdvance { cursor: 0x18 });
     }
     // no branch of a run is among the bytes its stub moves (a tail call's own jmp aside, which
-    // its stub makes an absolute call).
+    // its stub makes an absolute call)
     for (s, ends) in [
         (wb, &[29][..]),
         (t, &[23, 39]),
@@ -422,7 +422,7 @@ fn the_title_write_sites_are_the_other_developers_and_the_instructions_named() {
 }
 
 /// every relative branch an executable section's bytes could hold, decoded at every byte offset
-/// (so more than the code holds): `(source rva, target rva)`.
+/// (so more than the code holds): `(source rva, target rva)`
 fn branches(data: &[u8], rva: usize) -> impl Iterator<Item = (usize, usize)> + '_ {
     (0..data.len()).filter_map(move |i| {
         let b = &data[i..];
@@ -440,16 +440,16 @@ fn branches(data: &[u8], rva: usize) -> impl Iterator<Item = (usize, usize)> + '
 
 /// the branch forms the scan finds inside the sites that are no branch: a byte in the middle of
 /// another instruction, `(its rva, that instruction's rva and bytes)`. each `0x78` reads as
-/// `js rel8`, `0x7a` as `jp rel8`, `0xe0` as `loopne rel8`.
+/// `js rel8`, `0x7a` as `jp rel8`, `0xe0` as `loopne rel8`
 const NOT_BRANCHES: [(usize, usize, &[u8]); 5] = [
-    // `sub rsp, 0x78` in grcVertexBuffer_WritePackedVertex's prologue: its immediate.
+    // `sub rsp, 0x78` in grcVertexBuffer_WritePackedVertex's prologue: its immediate
     (0x9B_23CF, 0x9B_23CC, &[0x48, 0x83, 0xEC, 0x78]),
     // `movabs rdi, 0xe0c12d7a5d4884c5` in sub_141330a50 (0x141330a70), the hash both its
-    // vtable calls take: two bytes of its immediate.
+    // vtable calls take: two bytes of its immediate
     (0x133_0A76, 0x133_0A70, &[0x48, 0xBF, 0xC5, 0x84, 0x48, 0x5D, 0x7A, 0x2D, 0xC1, 0xE0]),
     (0x133_0A79, 0x133_0A70, &[0x48, 0xBF, 0xC5, 0x84, 0x48, 0x5D, 0x7A, 0x2D, 0xC1, 0xE0]),
     // `vmovaps xmm12, [rsp+0x140]` and `vmovaps xmm13, [rsp+0x150]` of the tracked build's
-    // exit: their VEX prefix's second byte.
+    // exit: their VEX prefix's second byte
     (0x336_1D0C, 0x336_1D0B, &[0xC5, 0x78, 0x28, 0xA4, 0x24, 0x40, 0x01, 0x00, 0x00]),
     (0x336_1D15, 0x336_1D14, &[0xC5, 0x78, 0x28, 0xAC, 0x24, 0x50, 0x01, 0x00, 0x00]),
 ];
@@ -457,7 +457,7 @@ const NOT_BRANCHES: [(usize, usize, &[u8]); 5] = [
 /// no relative branch of the retail executable lands inside a title-write site past its first
 /// byte, where the call or jump over it would be cut in two: every branch form found there is a
 /// byte inside one of [`NOT_BRANCHES`]. ignored by default, so a run that did not scan is not
-/// counted as a pass; `cargo test -- --ignored` runs it and fails when config.toml names no game.
+/// counted as a pass; `cargo test -- --ignored` runs it and fails when config.toml names no game
 #[test]
 #[ignore = "scans the title's executable in config.toml's game"]
 fn the_title_write_sites_are_no_branch_target_in_the_retail_executable() {
