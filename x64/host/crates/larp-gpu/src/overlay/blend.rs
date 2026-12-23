@@ -15,6 +15,8 @@ cbuffer Params : register(b0) {
     int2 origin;
     float paper_white_nits;
     uint linear_output;
+    float credit_width_inv;
+    float glint_position;
 };
 float4 corner(uint i : SV_VertexID) : SV_Position {
     return float4((i & 1) * 4.0 - 1.0, 1.0 - (i >> 1) * 4.0, 0.0, 1.0);
@@ -39,6 +41,13 @@ float4 texel(float4 at : SV_Position) : SV_Target {
     } else if (linear_output != 0) {
         float3 linear709 = (straight <= 0.04045) ? straight / 12.92 : pow((straight + 0.055) / 1.055, 2.4);
         col.rgb = linear709 * col.a;
+    }
+    // A softly feathered glint crosses the cached credit. Scale both alpha
+    // and premultiplied colour in the target space, including HDR.
+    if (credit_width_inv > 0.0) {
+        float u = (at.x - origin.x) * credit_width_inv;
+        float shine = 1.0 - smoothstep(0.0, 0.26, abs(u - glint_position));
+        col *= lerp(0.56, 1.0, shine);
     }
     return col;
 }
@@ -101,7 +110,7 @@ impl Pass {
                     Constants: D3D12_ROOT_CONSTANTS {
                         ShaderRegister: 0,
                         RegisterSpace: 0,
-                        Num32BitValues: 4,
+                        Num32BitValues: 6,
                     },
                 },
                 ShaderVisibility: D3D12_SHADER_VISIBILITY_PIXEL,
@@ -231,11 +240,26 @@ impl Pass {
     }
 }
 
+// Seconds, independent of frame rate and frame generation. Enter and leave
+// fully outside the texture so crossing the period boundary is invisible.
+fn glint(seconds: f64) -> f32 {
+    let phase = seconds.rem_euclid(12.0);
+    if phase < 2.4 { (phase / 2.4 * 1.6 - 0.3) as f32 } else { -1.0 }
+}
+
 impl View<'_> {
-    pub fn draw(&self, list: &ID3D12GraphicsCommandList, fit: Fit, size: (u32, u32), format: DXGI_FORMAT, white: f32) {
+    pub fn draw(&self, list: &ID3D12GraphicsCommandList, fit: Fit, size: (u32, u32), format: DXGI_FORMAT, white: f32, credit: bool) {
         let (x, y) = (fit.x, fit.y);
         let (w, h) = size;
-        let constants = [x, y, white.to_bits(), u32::from(format == DXGI_FORMAT_R16G16B16A16_FLOAT)];
+        let (inv, centre) = if credit {
+            static START: OnceLock<std::time::Instant> = OnceLock::new();
+            let elapsed = START.get_or_init(std::time::Instant::now).elapsed();
+            (1.0 / w.max(1) as f32, glint(elapsed.as_secs_f64()))
+        } else {
+            (0.0, 0.0)
+        };
+        let constants = [x, y, white.to_bits(), u32::from(format == DXGI_FORMAT_R16G16B16A16_FLOAT),
+            inv.to_bits(), centre.to_bits()];
         // SAFETY: begin bound the heap and target. The panel's texture is
         // shader-readable and the caller retains its view through retirement.
         unsafe {

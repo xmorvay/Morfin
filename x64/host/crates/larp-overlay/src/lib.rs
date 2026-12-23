@@ -15,6 +15,7 @@ pub mod geometry;
 pub mod notice;
 pub mod perf;
 pub mod settings;
+pub mod signature;
 pub mod text;
 pub mod theme;
 pub mod widgets;

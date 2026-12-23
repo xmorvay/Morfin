@@ -247,7 +247,7 @@ pub(crate) fn record(
         None
     };
     for place in PLACES {
-        if menu && matches!(place, Place::Top | Place::Alert | Place::Sight) {
+        if menu && matches!(place, Place::Top | Place::Alert | Place::Sight | Place::Signature) {
             continue;
         }
         let output = Output::new(place, (width, height));
@@ -256,6 +256,10 @@ pub(crate) fn record(
             _ => place.panel(host, output, room),
         };
         let Some((panel, job)) = prepared else { continue };
+        // Give progress cards, alerts and the user's F9 panel priority at any scale.
+        if place == Place::Signature && batch.panels.iter().any(|(other, _)| panel.intersects(other)) {
+            continue;
+        }
         if place == Place::Corner && middle.as_ref().is_some_and(|(menu, _)| panel.intersects(menu)) {
             continue;
         }
@@ -267,12 +271,12 @@ pub(crate) fn record(
             panel.copy(list);
         }
         let f = panel.footprint.Footprint;
-        panel.buffer.as_ref().unwrap().view.draw(list, panel.fit, (f.Width, f.Height), format, white);
+        panel.buffer.as_ref().unwrap().view.draw(list, panel.fit, (f.Width, f.Height), format, white, place == Place::Signature);
         match place {
             Place::Corner => room.reserve(output.position, panel.fit, f.Width, f.Height),
             Place::Top => room.top_bottom = panel.fit.y + f.Height,
             Place::Middle => batch.menu = Some(job),
-            Place::Alert | Place::Sight => {}
+            Place::Alert | Place::Sight | Place::Signature => {}
         }
         batch.panels.push((panel, first));
     }
@@ -366,10 +370,12 @@ mod tests {
     #[test]
     fn settings_change_only_the_affected_outputs() {
         use crate::overlay::*;
-        let snapshot = || PLACES.map(|p| Output::new(p, (1920, 1080)));
+        // Panel settings must remain independent of presentation order.
+        let snapshot = || [Place::Corner, Place::Sight, Place::Top, Place::Alert, Place::Signature, Place::Middle]
+            .map(|p| Output::new(p, (1920, 1080)));
         let initial = snapshot();
-        assert_eq!(initial[0].position, PanelPosition::TopLeft);
-        assert_eq!(initial[3].percent, 100);
+        assert_eq!(initial[0].position, PanelPosition::TopRight);
+        assert_eq!(initial[5].percent, 100);
         assert_eq!(initial[0].opacity, 80);
         ask_panel_scale(500);
         assert_eq!(snapshot()[0].percent, 200);
@@ -378,11 +384,11 @@ mod tests {
         ask_panel_position(PanelPosition::BottomRight);
         assert_ne!(snapshot()[0], initial[0]);
         assert_eq!(&snapshot()[1..], &initial[1..]);
-        ask_panel_position(PanelPosition::TopLeft);
+        ask_panel_position(initial[0].position);
         for percent in [0, 75, 115, 500, 100] {
             ask_menu_scale(percent);
-            assert_eq!(snapshot()[3].percent, percent.clamp(75, 115));
-            assert_eq!(&snapshot()[..3], &initial[..3]);
+            assert_eq!(snapshot()[5].percent, percent.clamp(75, 115));
+            assert_eq!(&snapshot()[..5], &initial[..5]);
         }
         for percent in [0, 40, 100, 500, 80] {
             ask_overlay_opacity(percent);

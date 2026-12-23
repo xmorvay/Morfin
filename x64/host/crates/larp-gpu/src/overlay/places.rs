@@ -19,17 +19,21 @@ pub(super) enum Place {
     Top,
     Alert,
     Sight,
+    Signature,
 }
 
 // Notices avoid the panels recorded before them. F10 has the advisor's
 // information already and must stay above the non-interactive F9 panel.
-pub(super) const PLACES: [Place; 5] = [Place::Sight, Place::Corner, Place::Top, Place::Alert, Place::Middle];
+pub(super) const PLACES: [Place; 6] = [
+    Place::Sight, Place::Corner, Place::Top, Place::Alert, Place::Signature, Place::Middle,
+];
 
 enum Scene {
     Settings(SettingsView),
     Perf(PerfView),
     Notice(Notice),
     Sight,
+    Signature,
 }
 
 struct Slot {
@@ -177,6 +181,11 @@ impl Job {
     fn draw(&self, host: &Host) -> Result<Option<Arc<Prepared>>, ()> {
         let size = self.output.size;
         let fit = match &*self.scene {
+            Scene::Signature => {
+                let Some((x, y, picture)) = larp_overlay::signature::draw(size) else { return Ok(None) };
+                let fit = fit::Fit { x, y, scale: 1.0, most: 0.0 };
+                return copy::prepare(host, &self.pool, self.output, &picture, fit).map(Some).ok_or(());
+            }
             Scene::Settings(_) => fit::settings(size, self.output.percent),
             Scene::Perf(view) => fit::corner(size, view.morfin_size(fit::panel_zoom(size.1, self.output.percent)), self.output.percent, self.output.position),
             Scene::Sight => {
@@ -191,6 +200,7 @@ impl Job {
         let theme = THEME.get_or_init(|| Theme::parse(&std::env::var("LARP_OVERLAY_THEME").unwrap_or_default()));
         let theme = &theme.for_opacity(self.output.opacity);
         let picture = match &*self.scene {
+            Scene::Signature => unreachable!("prepared at native size"),
             Scene::Settings(view) => view.draw_with_opacity(theme, fit.scale, self.output.opacity),
             Scene::Perf(view) => view.draw_with_opacity(theme, fit.scale, self.output.opacity),
             Scene::Sight => {
@@ -338,6 +348,15 @@ pub(crate) fn menu_shown() -> bool {
 
 pub(crate) fn shown() -> bool {
     SHOWN.load(Ordering::Acquire) != 0
+}
+
+pub(super) fn show_signature() {
+    Place::Signature.show(Scene::Signature);
+}
+
+// The static credit never needs to start the card utilization sampler.
+pub(crate) fn panels_shown() -> bool {
+    SHOWN.load(Ordering::Acquire) & !(1 << Place::Signature as u32) != 0
 }
 
 #[cfg(test)]

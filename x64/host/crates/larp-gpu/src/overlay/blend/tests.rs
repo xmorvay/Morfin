@@ -5,6 +5,15 @@ use windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_11_0;
 use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIAdapter, IDXGIFactory4};
 
 #[test]
+fn credit_glint_is_invisible_at_both_ends_and_repeats_in_real_time() {
+    assert!(glint(0.0) < -0.26 && glint(2.399) > 1.26);
+    assert!((glint(1.2) - 0.5).abs() < 1e-5);
+    assert_eq!(glint(1.2), glint(13.2));
+    assert_eq!(glint(2.4), -1.0);
+    assert_eq!(glint(11.99), -1.0);
+}
+
+#[test]
 fn overlay_shaders_compile_for_the_present_pass() {
     crate::host::compile(SOURCE, s!("corner"), s!("vs_5_1")).unwrap();
     crate::host::compile(SOURCE, s!("texel"), s!("ps_5_1")).unwrap();
@@ -64,7 +73,7 @@ fn translucent_ink_over_blue_preserves_eight_bit_coverage() -> windows::core::Re
             let pipeline = pass.make(&device, format)?;
             pass.begin(&list, rtv, &pipeline);
             let white = if format == DXGI_FORMAT_R10G10B10A2_UNORM { 203.0 } else { 0.0 };
-            view.draw(&list, Fit { x: 1, y: 1, scale: 1.0, most: 1.0 }, (1, 1), format, white);
+            view.draw(&list, Fit { x: 1, y: 1, scale: 1.0, most: 1.0 }, (1, 1), format, white, false);
             list.ResourceBarrier(&[transition(&back, rt, D3D12_RESOURCE_STATE_COPY_SOURCE)]);
             let mut footprint = D3D12_PLACED_SUBRESOURCE_FOOTPRINT::default();
             let mut bytes = 0;

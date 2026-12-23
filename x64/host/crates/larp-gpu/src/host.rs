@@ -2058,7 +2058,7 @@ fn card_clock_enabled() -> bool {
                 || std::env::var("LARP_CARD_CLOCK").is_ok_and(|v| v.trim() == "1")
         })
         || crate::overlay::advisor::mode() != crate::overlay::advisor::Mode::Off
-        || crate::overlay::shown()
+        || crate::overlay::panels_shown()
 }
 
 /// For the frame-rate line: [`CARD_CLOCK_US`] per frame, `ms` being the
