@@ -13,7 +13,7 @@ pub(super) const FIXED: Regions = Regions {
     rays: RAYS,
     out: OUT,
 };
-// offset zero is the shader's fallback for an out-of-window access.
+// offset zero is the shader's fallback for an out-of-window access
 pub(super) const COMPACT: Regions = Regions {
     nodes: PAGE as u64,
     rays: (PAGE + BYTES) as u64,
@@ -22,7 +22,7 @@ pub(super) const COMPACT: Regions = Regions {
 
 pub(super) struct Memory(Option<Rebased>);
 
-// holds what `new` has made so far, so that dropping it after a failed step frees exactly that.
+// holds what `new` has made so far, so that dropping it after a failed step frees exactly that
 struct Rebased {
     ctx: &'static VkContext,
     arena: Option<VkBufferAlloc>,
@@ -216,7 +216,7 @@ impl Rebased {
 impl Drop for Rebased {
     fn drop(&mut self) {
         let ctx = self.ctx;
-        // Vulkan ignores a null pool or layout, what a failed `new` leaves; the pool frees its set.
+        // Vulkan ignores a null pool or layout, what a failed `new` leaves; the pool frees its set
         unsafe {
             (ctx.dev.destroy_descriptor_pool)(ctx.device, self.pool, std::ptr::null());
             (ctx.dev.destroy_descriptor_set_layout)(ctx.device, self.layout, std::ptr::null());
