@@ -1,8 +1,8 @@
 //! configuration (`tr_yama.ini`), static offline `.tsv` dictionary loader,
-//! jenkins one-at-a-time (`joaat`) label hashing, and EFIGS safe-font mapping.
+//! jenkins one-at-a-time (`joaat`) label hashing, and EFIGS safe-font mapping
 
 //! adapted from Morfin c1027cc and gta6-tr-yama (MIT, see LICENSE).
-//! RICO renders action tokens in the translated strings using its active bindings.
+//! RICO renders action tokens in the translated strings using its active bindings
 
 #[cfg(target_arch = "x86_64")]
 pub mod guest;
@@ -72,7 +72,7 @@ impl Config {
     }
 }
 
-/// RAGE Jenkins one-at-a-time hash (ASCII lowercased), matching the title’s labels.
+/// RAGE Jenkins one-at-a-time hash (ASCII lowercased), matching the title’s labels
 fn joaat(key: &str) -> u32 {
     let mut hash: u32 = 0;
     for b in key.bytes() {
@@ -87,7 +87,7 @@ fn joaat(key: &str) -> u32 {
     hash
 }
 
-/// parses a hex hash (`1a2b3c4d` or `0x1a2b3c4d`), or hashes a text label via `joaat`.
+/// parses a hex hash (`1a2b3c4d` or `0x1a2b3c4d`), or hashes a text label via `joaat`
 fn parse_hash_or_label(raw: &str) -> Option<u32> {
     let s = raw.trim().trim_start_matches('\u{FEFF}');
     if s.is_empty() {
@@ -103,7 +103,7 @@ fn parse_hash_or_label(raw: &str) -> Option<u32> {
 }
 
 /// maps Turkish characters absent from standard EFIGS (`font_lib_efigs.swf`) fonts
-/// to safe ASCII equivalents while keeping `ç, Ç, ö, Ö, ü, Ü` (present in EFIGS).
+/// to safe ASCII equivalents while keeping `ç, Ç, ö, Ö, ü, Ü` (present in EFIGS)
 fn to_efigs_safe(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for ch in s.chars() {
@@ -142,7 +142,7 @@ fn unescape_tsv(s: &str) -> String {
     out
 }
 
-/// only ship these versioned files, never dumps or additional user tables.
+/// only ship these versioned files, never dumps or additional user tables
 const BUNDLE: &[&str] = &[
     "LICENSE",
     "01_ui_prompts.tsv",
@@ -157,14 +157,14 @@ const BUNDLE: &[&str] = &[
 ];
 
 /// bundle beside the runtime, falling back to the checkout for a development build.
-/// never look relative to the game's working directory.
+/// never look relative to the game's working directory
 pub fn bundled_dir(exe: &Path) -> Option<PathBuf> {
     let bin = exe.parent()?;
     let bundled = bin.join("game/tr");
     if bundled.is_dir() {
         return Some(bundled);
     }
-    // keep the data folder from 0.9.0 usable when only the executable is updated.
+    // keep the data folder from 0.9.0 usable when only the executable is updated
     let legacy = bin.join("subtitles/native");
     if legacy.is_dir() {
         return Some(legacy);
@@ -177,7 +177,7 @@ pub fn bundled_dir(exe: &Path) -> Option<PathBuf> {
 }
 
 /// MORFIN_NATIVE_SUBTITLES retains its local Morfin meaning as the dictionary
-/// folder. "0" and "off" opt out, including when the runtime ships a bundle.
+/// folder. "0" and "off" opt out, including when the runtime ships a bundle
 pub fn resolve_dir(exe: Option<&Path>, override_dir: Option<&OsStr>) -> Option<PathBuf> {
     if let Some(path) = override_dir.filter(|p| !p.is_empty()) {
         return (path != "0" && !path.eq_ignore_ascii_case("off")).then(|| PathBuf::from(path));
@@ -186,7 +186,7 @@ pub fn resolve_dir(exe: Option<&Path>, override_dir: Option<&OsStr>) -> Option<P
 }
 
 /// copy only the declared table set into a new version. preserve a user's
-/// existing settings when installing the same version a second time.
+/// existing settings when installing the same version a second time
 pub fn install_bundle(source: &Path, version: &Path) -> io::Result<()> {
     let dest = version.join("subtitles/native");
     fs::create_dir_all(&dest)?;
@@ -210,7 +210,7 @@ pub fn install_bundle(source: &Path, version: &Path) -> io::Result<()> {
 }
 
 /// the offset index and a stable NUL-terminated arena. a successful lookup
-/// never allocates, and no pointer can be invalidated by another lookup.
+/// never allocates, and no pointer can be invalidated by another lookup
 #[derive(Default)]
 pub struct Dictionary {
     arena: Vec<u8>,
@@ -221,7 +221,7 @@ pub struct Dictionary {
 
 impl Dictionary {
     /// read every TSV in deterministic order, excluding old English dumps.
-    /// a late local correction overrides an earlier translation of the same key.
+    /// a late local correction overrides an earlier translation of the same key
     pub fn load(dir: &Path) -> io::Result<Option<Self>> {
         let cfg = Config::load(dir)?;
         if !cfg.enabled {
@@ -268,7 +268,7 @@ impl Dictionary {
     }
 
     /// HASH + TURKISH or HASH + ENGLISH + TURKISH. preserve unmodified
-    /// controller/input markup so RICO can change legends when the device changes.
+    /// controller/input markup so RICO can change legends when the device changes
     fn append(&mut self, text: &str, safe_font: bool) -> io::Result<()> {
         let before = self.arena.len();
         for raw in text.lines() {
