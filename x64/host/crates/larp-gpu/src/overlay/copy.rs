@@ -271,7 +271,7 @@ pub(crate) fn record(
             panel.copy(list);
         }
         let f = panel.footprint.Footprint;
-        panel.buffer.as_ref().unwrap().view.draw(list, panel.fit, (f.Width, f.Height), format, white, place == Place::Signature);
+        panel.buffer.as_ref().unwrap().view.draw(list, panel.fit, (f.Width, f.Height), format, white);
         match place {
             Place::Corner => room.reserve(output.position, panel.fit, f.Width, f.Height),
             Place::Top => room.top_bottom = panel.fit.y + f.Height,

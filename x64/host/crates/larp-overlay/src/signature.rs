@@ -1,5 +1,5 @@
 //! Cached, premultiplied top-centre credit. The 8× coverage mask contains
-//! only “Morvay or Morfin” typeset in Anthropic Serif Display Regular at 160 px.
+//! only “Morfin” typeset in Anthropic Serif Display Regular at 160 px.
 use crate::Picture;
 use image::{GrayImage, ImageFormat, imageops};
 use std::sync::LazyLock;
@@ -37,25 +37,21 @@ pub fn draw((width, height): (u32, u32)) -> Option<(u32, u32, Picture)> {
                 let offset = (radius + dy) * w as i32 + dx;
                 let px = &mut shadow[(i as i32 + offset) as usize];
                 let d = (dx * dx + dy * dy) as f32 / (radius * radius) as f32;
-                *px = px.max(coverage * (0.58 - 0.18 * d));
+                *px = px.max(coverage * (0.46 - 0.15 * d));
             }
         }
     }
-    // Split in the space before Morfin in the source mask, independent of output scale.
-    let rose_start = pad + (780 * ink_w + LETTERS.width() / 2) / LETTERS.width();
+    // Bake the original resting opacity into the cached pixels, including
+    // the shadow. Every panel now uses the same time-independent shader.
+    const OPACITY: f32 = 0.56;
     let (pixels, alpha) = mask
         .iter()
         .zip(shadow)
-        .enumerate()
-        .map(|(i, (c, shade))| {
-            let ink = (c * 1.18).min(1.0) * 0.94;
-            let colour = if i as u32 % w >= rose_start {
-                [255.0, 172.0, 193.0]
-            } else {
-                [250.0, 248.0, 244.0]
-            };
-            let rgb = colour.map(|v| (v * ink).round() as u8);
-            (rgb, ((ink + shade * (1.0 - ink)) * 255.0).round() as u8)
+        .map(|(c, shade)| {
+            let ink = c * 0.68;
+            let rgb = [255.0, 172.0, 193.0].map(|v| (v * ink * OPACITY).round() as u8);
+            let alpha = (ink + shade * (1.0 - ink)) * OPACITY;
+            (rgb, (alpha * 255.0).round() as u8)
         })
         .unzip();
     Some((
@@ -84,28 +80,18 @@ mod tests {
             assert!(image.width > previous);
             previous = image.width;
             assert_eq!(image.alpha.len(), (image.width * image.height) as usize);
-            assert!(image.alpha.contains(&0) && image.alpha.iter().any(|&a| a > 145));
-            assert!(image.alpha.iter().all(|&a| a < 250));
-            let mut rose = false;
-            let mut white = false;
-            for (i, &[r, g, b]) in image.pixels.iter().enumerate() {
-                if r < 100 {
-                    continue;
-                }
-                if b > g {
-                    assert!(i as u32 % image.width > image.width / 2);
-                    rose = true;
-                } else {
-                    assert!((i as u32 % image.width) < image.width * 2 / 3);
-                    white = true;
-                }
+            assert!(image.width < h / 10);
+            assert!(image.alpha.contains(&0) && image.alpha.iter().all(|&a| a <= 143));
+            // At full coverage the visible ink is 68% × 56%, in map pink.
+            assert!(image.pixels.contains(&[97, 65, 73]));
+            for &[r, g, b] in &image.pixels {
+                assert!(r >= b && b >= g && r <= 97);
             }
-            assert!(white && rose);
             for (&a, rgb) in image.alpha.iter().zip(&image.pixels) {
                 assert!(rgb.iter().all(|&v| v <= a));
             }
         }
         assert!(draw((0, 0)).is_none());
-        assert!(draw((100, 720)).is_none());
+        assert!(draw((32, 720)).is_none());
     }
 }
