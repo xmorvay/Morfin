@@ -37,7 +37,7 @@ fn read_compute() -> Result<Vec<u32>, String> {
         .collect();
     let mut instructions = &words[5..];
     while let Some(&op) = instructions.first() {
-        // spirv-val already checked every instruction's word count is non-zero.
+        // spirv-val already checked every instruction's word count is non-zero
         let (instruction, rest) = instructions.split_at((op >> 16) as usize);
         // OpEntryPoint GLCompute %id "main"
         if op & 0xffff == 15
@@ -54,7 +54,7 @@ fn read_compute() -> Result<Vec<u32>, String> {
 
 fn run() -> Result<(), String> {
     let words = read_compute()?;
-    // the indexed descriptor backend opens its literal sampler file during initialization.
+    // the indexed descriptor backend opens its literal sampler file during initialization
     let private = tempfile::tempdir().map_err(|e| format!("temporary cache: {e}"))?;
     settings::install(Settings {
         cache: Place::new(private.path()),
