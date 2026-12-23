@@ -1,5 +1,5 @@
 [package]
-name = "larp-core"
+name = "morfin-host-core"
 description = "Shared plumbing: paths, the guard that keeps game data out of the source tree, logging."
 version.workspace = true
 edition.workspace = true

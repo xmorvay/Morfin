@@ -112,7 +112,7 @@ pub fn log_crashes_to(file: std::path::PathBuf) {
         }
         let print = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
-            larp_core::logging::flush();
+            morfin_host_core::logging::flush();
             append_to_log(&format!(
                 "larp: panic on thread {:?}: {info}\n{}",
                 std::thread::current().name().unwrap_or("?"),
@@ -126,7 +126,7 @@ pub fn log_crashes_to(file: std::path::PathBuf) {
 /// Prints a trapped import or other non-exception failure and appends it to
 /// the crash log even if the launcher closed its stderr pipe.
 pub fn log_crash(text: &str) {
-    larp_core::logging::flush();
+    morfin_host_core::logging::flush();
     let text = format!("{text}\n{}", title_output());
     append_to_log(&text);
     let _ = std::io::stderr().write_all(text.as_bytes());
@@ -854,7 +854,7 @@ unsafe fn report(what: &str, info: *const EXCEPTION_POINTERS, to_file: bool) {
         return;
     }
     if to_file {
-        larp_core::logging::wait_drained_lockfree(150);
+        morfin_host_core::logging::wait_drained_lockfree(150);
     }
     // Report each line before attempting to unwind the next frame.
     let mut file = SEH_LOG.get().filter(|_| to_file);
@@ -1704,7 +1704,7 @@ mod report_tests {
             assert!(log.contains("(C++ .J = 0x8007000e thrown)"));
             return;
         };
-        larp_core::logging::init();
+        morfin_host_core::logging::init();
         log_crashes_to(path.into());
         note_title_output("first\nsecond");
         let image = throw_image(&[(".J", 0)]);

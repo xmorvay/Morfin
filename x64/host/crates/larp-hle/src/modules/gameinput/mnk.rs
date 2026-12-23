@@ -2252,7 +2252,7 @@ pub(crate) fn set_prompt_mode(mode: PromptMode) -> Result<PathBuf, String> {
 /// Maps `bindings.ini` bindings to `PadControl` (first choice first) for
 /// `larp_game::prompts::use_bound_keys`. Right-stick directions are omitted
 /// so camera-look prompts keep the stick/mouse picture.
-pub fn bound_keys() -> Vec<(larp_core::pad::PadControl, Vec<u8>)> {
+pub fn bound_keys() -> Vec<(morfin_host_core::pad::PadControl, Vec<u8>)> {
     let Some(b) = load_bindings() else {
         return Vec::new();
     };
@@ -2337,8 +2337,8 @@ fn literal_keys(b: &Bindings, bit: u32) -> impl Iterator<Item = u8> + '_ {
     })
 }
 
-fn driving_keys_of(b: &Bindings) -> Vec<(larp_core::pad::PadControl, Vec<u8>)> {
-    use larp_core::pad::PadControl as C;
+fn driving_keys_of(b: &Bindings) -> Vec<(morfin_host_core::pad::PadControl, Vec<u8>)> {
+    use morfin_host_core::pad::PadControl as C;
     let key = |vk| if vk == 0 { Vec::new() } else { vec![vk] };
     let mut horn = key(b.horn);
     if horn.is_empty() {
@@ -2367,8 +2367,8 @@ fn driving_keys_of(b: &Bindings) -> Vec<(larp_core::pad::PadControl, Vec<u8>)> {
     ]
 }
 
-fn bound_keys_of(b: &Bindings) -> Vec<(larp_core::pad::PadControl, Vec<u8>)> {
-    use larp_core::pad::PadControl as C;
+fn bound_keys_of(b: &Bindings) -> Vec<(morfin_host_core::pad::PadControl, Vec<u8>)> {
+    use morfin_host_core::pad::PadControl as C;
     let dedup = |iter: Vec<u8>| -> Vec<u8> {
         let mut out = Vec::new();
         for vk in iter {
@@ -5939,7 +5939,7 @@ mod tests {
 
     #[test]
     fn trq_physical_modifiers_and_prompts() {
-        use larp_core::pad::PadControl as C;
+        use morfin_host_core::pad::PadControl as C;
         let b = parse(TRQ_DEFAULTS).unwrap();
         let bound = bound_keys_of(&b);
         let keys_of = |control| bound.iter().find(|(k, _)| *k == control).unwrap().1.clone();
@@ -7637,7 +7637,7 @@ mod tests {
 
     #[test]
     fn scripted_mouse_release_decays_and_hands_back_each_trigger() {
-        use larp_core::pad::PadControl;
+        use morfin_host_core::pad::PadControl;
         for (lt, binding) in [(2, "Mouse2"), (5, "Mouse4")] {
             let b = parse(&format!(
                 "NativeAim = 1\nNativeActions = 1\nKeyboardDriving = 1\nLT = {binding}\nRT = Mouse1"
@@ -7789,7 +7789,7 @@ mod tests {
         let a_keys = |b: &Bindings| {
             bound_keys_of(b)
                 .into_iter()
-                .find(|(control, _)| *control == larp_core::pad::PadControl::A)
+                .find(|(control, _)| *control == morfin_host_core::pad::PadControl::A)
                 .unwrap()
                 .1
         };
@@ -8258,7 +8258,7 @@ mod tests {
 
     #[test]
     fn driving_partner_prompts_send_distinct_dpad_right_chords() {
-        use larp_core::pad::PadControl as C;
+        use morfin_host_core::pad::PadControl as C;
         let b = parse(DEFAULT_BINDINGS_INI).unwrap();
         let normal = bound_keys_of(&b);
         let driving = driving_keys_of(&b);
@@ -8308,7 +8308,7 @@ mod tests {
 
     #[test]
     fn driving_radial_wheel_uses_literal_buttons_without_lean_or_fire() {
-        use larp_core::pad::PadControl as C;
+        use morfin_host_core::pad::PadControl as C;
         let b = parse(DEFAULT_BINDINGS_INI).unwrap();
         let normal = bound_keys_of(&b);
         let sample = |seat, wheel, ui, held: &[u8]| {
@@ -8349,7 +8349,7 @@ mod tests {
 
     #[test]
     fn motorcycle_x_prompt_holds_through_throttle_and_releases_independently() {
-        use larp_core::pad::PadControl as C;
+        use morfin_host_core::pad::PadControl as C;
         // Motorcycles use the land driver seat. The hold ring doesn't
         // change the button, and W must keep driving throughout the hold.
         for (text, expected) in [
@@ -8436,7 +8436,7 @@ mod tests {
 
     #[test]
     fn moving_the_handbrake_frees_a_for_its_literal_key() {
-        use larp_core::pad::{PadControl as C, VK_RETURN};
+        use morfin_host_core::pad::{PadControl as C, VK_RETURN};
         use larp_game::prompts::LITERAL_A_SLOT;
         let b = parse(DEFAULT_BINDINGS_INI).unwrap();
         let layout = PadLayout::with_routes(&[(6, 7)]);
@@ -8526,7 +8526,7 @@ mod tests {
 
     #[test]
     fn literal_driving_prompts_skip_lean_and_horn_even_without_a_handbrake() {
-        use larp_core::pad::{PadControl as C, VK_RETURN};
+        use morfin_host_core::pad::{PadControl as C, VK_RETURN};
         for (seat, text) in [
             (Seat::BoatDriver, DEFAULT_BINDINGS_INI),
             (
@@ -8568,7 +8568,7 @@ mod tests {
 
     #[test]
     fn land_handbrake_fallbacks_respect_custom_bindings_and_explicit_routes() {
-        use larp_core::pad::PadControl as C;
+        use morfin_host_core::pad::PadControl as C;
         let b =
             parse("Handbrake = J\nHorn = H\nX = J, Shift, H, WheelUp, K, L\nB = J, R\n").unwrap();
         let keys = driving_keys_of(&b);
@@ -8606,7 +8606,7 @@ mod tests {
 
     #[test]
     fn driving_caps_are_sourced_from_the_players_bindings() {
-        use larp_core::pad::PadControl as C;
+        use morfin_host_core::pad::PadControl as C;
         let b = parse("Horn = none\nLS = Ctrl, Num2\nHandbrake = Z\nMoveUp = I\nMoveDown = K\nRT = P, Mouse5\n").unwrap();
         let caps = driving_keys_of(&b);
         let keys = |control| caps.iter().find(|(c, _)| *c == control).unwrap().1.clone();
@@ -8644,7 +8644,7 @@ mod tests {
 
     #[test]
     fn boat_fire_can_use_the_land_handbrake_key_and_its_cap() {
-        use larp_core::pad::PadControl as C;
+        use morfin_host_core::pad::PadControl as C;
         let b = parse("RT = P\nRB = Space\nHandbrake = Space\n").unwrap();
         let drive = |seat, layout| {
             let pad = eval_pad(
@@ -9275,7 +9275,7 @@ mod tests {
 
     #[test]
     fn pilot_yaw_and_fire_prompts_match_the_keys_during_throttle() {
-        use larp_core::pad::PadControl as C;
+        use morfin_host_core::pad::PadControl as C;
         let b = parse(DEFAULT_BINDINGS_INI).unwrap();
         let normal = bound_keys_of(&b);
         let key = |control| normal.iter().find(|(c, _)| *c == control).unwrap().1[0];
@@ -9448,7 +9448,7 @@ mod tests {
         assert!(!cleared.buttons.iter().any(|&(_, bit)| bit == X));
         assert!(cleared.axes[1].is_empty());
 
-        use larp_core::pad::PadControl as C;
+        use morfin_host_core::pad::PadControl as C;
         let bound = bound_keys_of(&parsed);
         let keys_of = |c: C| {
             bound

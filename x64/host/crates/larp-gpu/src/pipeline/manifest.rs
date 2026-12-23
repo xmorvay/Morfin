@@ -30,7 +30,7 @@
 //! refer to a usable blob for a different pipeline. When entries change,
 //! `super::blobs::save_created` publishes the whole file by atomic rename.
 //!
-//! `LARP_WARM_MANIFEST` (read as `larp_core::switch::word_in` reads a word):
+//! `LARP_WARM_MANIFEST` (read as `morfin_host_core::switch::word_in` reads a word):
 //! unset, empty, `1`, `on`, `true` or `yes` on; `0`, `off`, `false` or `no`
 //! off; `verify` makes each pipeline the manifest would pass over anyway and
 //! warns of an entry whose name differs. Any other value warns and is on.

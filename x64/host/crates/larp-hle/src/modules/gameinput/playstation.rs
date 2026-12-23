@@ -370,7 +370,7 @@ static LIVE_TRIGGER_INTENSITY: std::sync::atomic::AtomicU8 =
 fn configured_trigger_intensity() -> super::ps5_trigger::Intensity {
     static INTENSITY: std::sync::LazyLock<super::ps5_trigger::Intensity> =
         std::sync::LazyLock::new(|| {
-            let word = larp_core::switch::word(
+            let word = morfin_host_core::switch::word(
                 "LARP_DS_TRIGGER_STRENGTH",
                 &["strong", "medium", "weak", "off"],
             );
@@ -471,10 +471,10 @@ pub(super) fn set_levels(feedback: super::Feedback, left: f32, right: f32) {
     };
 }
 
-/// `LARP_DS_TRIGGER_RUMBLE=wall`, as [`larp_core::switch::word`] reads it.
+/// `LARP_DS_TRIGGER_RUMBLE=wall`, as [`morfin_host_core::switch::word`] reads it.
 fn parse_wall_mode(raw: Option<&str>) -> bool {
     let raw = raw.map(std::ffi::OsStr::new);
-    larp_core::switch::word_in("LARP_DS_TRIGGER_RUMBLE", raw, &["wall"]).is_some()
+    morfin_host_core::switch::word_in("LARP_DS_TRIGGER_RUMBLE", raw, &["wall"]).is_some()
 }
 
 fn trigger_rumble_wall() -> bool {

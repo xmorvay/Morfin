@@ -15,7 +15,7 @@ path = "src/main.rs"
 morfin-game = {path="../../../../x64/game"}
 morfin-text = {path="../../../../x64/game/text"}
 windows-sys = {workspace=true,features=["Win32_Foundation","Win32_System_Diagnostics_Debug","Win32_System_Memory","Win32_System_Threading"]}
-larp-core.workspace = true
+morfin-host-core.workspace = true
 larp-pe.workspace = true
 larp-loader.workspace = true
 larp-hle.workspace = true
@@ -38,7 +38,7 @@ replay = ["larp-gpu/replay"]
 # Debug-level logs and the debugging switches (frame capture, stack dumps,
 # the host debug layer, scripted keys). Off in a plain release build.
 diagnostics = [
-    "larp-core/diagnostics",
+    "morfin-host-core/diagnostics",
     "larp-gpu/diagnostics",
     "larp-hle/diagnostics",
     "larp-loader/diagnostics",

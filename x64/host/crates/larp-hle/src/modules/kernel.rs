@@ -354,7 +354,7 @@ pub extern "system" fn TerminateProcess(process: *mut c_void, code: u32) -> i32 
         super::lifecycle::drain_saves();
         super::gameinput::shutdown();
         larp_gpu::dlss::nr::clean_exit(code);
-        larp_core::logging::shutdown();
+        morfin_host_core::logging::shutdown();
     }
     host::terminate_process(process, code)
 }

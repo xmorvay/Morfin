@@ -3040,7 +3040,7 @@ pub fn turn_limit(blake3_hex: &str, base: usize) {
         tracing::warn!("hook: none for this build (turn limit): the motion vectors of fast turns stay short");
         return;
     };
-    if larp_core::switch::on("LARP_TURN_LIMIT") {
+    if morfin_host_core::switch::on("LARP_TURN_LIMIT") {
         tracing::info!("hook: the title's limit on the camera's turn between frames is left (LARP_TURN_LIMIT)");
         return;
     }

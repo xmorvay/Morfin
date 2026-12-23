@@ -11,7 +11,7 @@ publish = false
 
 [workspace.dependencies]
 # Internal crates
-larp-core = { path = "crates/larp-core" }
+morfin-host-core = { path = "crates/morfin-host-core" }
 larp-pe = { path = "crates/larp-pe" }
 larp-loader = { path = "crates/larp-loader" }
 larp-hle = { path = "crates/larp-hle" }

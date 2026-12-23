@@ -419,7 +419,7 @@ mod tests {
             assert_eq!(control(Id::Bind(i), None, true), Control::Key { text: "Press a key".into(), listening: true });
             assert!(!is_default(Id::Bind(i)));
             let confirm = || mnk::bound_keys().into_iter()
-                .find(|(button, _)| *button == larp_core::pad::PadControl::A)
+                .find(|(button, _)| *button == morfin_host_core::pad::PadControl::A)
                 .map(|(_, keys)| keys).unwrap_or_default();
             assert_eq!(confirm(), [6]);
             bind(i, None).unwrap();

@@ -40,7 +40,7 @@ pub fn run(
 
     // A title that relaunched itself: the old process must be gone first.
     larp_hle::modules::lifecycle::wait_for_previous();
-    let cfg = larp_core::Config::load()?;
+    let cfg = morfin_host_core::Config::load()?;
     let original = std::fs::read(exe).with_context(|| format!("reading {}", exe.display()))?;
     let mut prepared = larp_loader::prepare_title(&original)?;
     let morfin_tree=morfin_game::hooks::for_build(prepared.original_hash.to_hex().as_str(),

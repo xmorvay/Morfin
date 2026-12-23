@@ -193,7 +193,7 @@ fn screenshot_with(
 }
 
 fn save_screenshot() -> Screenshot {
-    let folder = larp_core::config::Config::load()?.data_subdir("screenshots")?;
+    let folder = morfin_host_core::config::Config::load()?.data_subdir("screenshots")?;
     let (id, png) = larp_gpu::capture::photo::capture_png()?;
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -202,7 +202,7 @@ fn save_screenshot() -> Screenshot {
     let local_id = format!("photo-{timestamp}-{}-{id}", std::process::id());
     let result = XAppCaptureTakeScreenshotResult::sdr(&local_id).ok_or("screenshot ID too long")?;
     let path = folder.join(format!("{local_id}.png"));
-    larp_core::policy::ensure_outside_repo(&path)?;
+    morfin_host_core::policy::ensure_outside_repo(&path)?;
     write_new(&path, |file| file.write_all(&png))?;
     tracing::info!(%local_id, "screenshot: saved PNG in the data directory's screenshots folder");
     Ok(result)

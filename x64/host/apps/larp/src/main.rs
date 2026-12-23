@@ -325,11 +325,11 @@ fn main() -> Result<()> {
     #[cfg(windows)]
     tune_allocator();
     larp_gpu::overlay::set_version(env!("CARGO_PKG_VERSION"));
-    larp_core::logging::init();
+    morfin_host_core::logging::init();
     struct LogFlushGuard;
     impl Drop for LogFlushGuard {
         fn drop(&mut self) {
-            larp_core::logging::flush();
+            morfin_host_core::logging::flush();
         }
     }
     let _log_flush = LogFlushGuard;
@@ -358,7 +358,7 @@ fn main() -> Result<()> {
     larp_tracy::thread_name("larp-main");
     larp_tracy::wait_for_profiler();
     let cli = Cli::try_parse().unwrap_or_else(|error| {
-        larp_core::logging::flush();
+        morfin_host_core::logging::flush();
         error.exit()
     });
     match cli.command {
@@ -477,14 +477,14 @@ fn main() -> Result<()> {
         Command::Config => show_config(),
         Command::Nvprofile => {
             let status = larp_hle::nvprofile::command();
-            larp_core::logging::flush();
+            morfin_host_core::logging::flush();
             std::process::exit(status)
         }
     }
 }
 
 fn show_config() -> Result<()> {
-    let cfg = larp_core::Config::load()?;
+    let cfg = morfin_host_core::Config::load()?;
     let game = match &cfg.game_dir {
         Some(p) if p.exists() => format!("{}", p.display()),
         Some(p) => format!("{}  (does not exist)", p.display()),
@@ -494,7 +494,7 @@ fn show_config() -> Result<()> {
     println!("cache_dir   : {}", cfg.cache_dir.display());
     println!("data_dir    : {}", cfg.data_dir.display());
     for p in cfg.game_dir.iter().chain([&cfg.cache_dir, &cfg.data_dir]) {
-        if let Err(e) = larp_core::ensure_outside_repo(p) {
+        if let Err(e) = morfin_host_core::ensure_outside_repo(p) {
             println!("POLICY VIOLATION: {e}");
         }
     }
@@ -506,7 +506,7 @@ pub(crate) fn default_paths(paths: Vec<PathBuf>) -> Result<Vec<PathBuf>> {
     if !paths.is_empty() {
         return Ok(paths);
     }
-    let game = larp_core::Config::load()?.game_dir;
+    let game = morfin_host_core::Config::load()?.game_dir;
     anyhow::ensure!(game.is_some(), "no paths given and LARP_GAME_DIR is not set");
     Ok(game.into_iter().collect())
 }

@@ -9,7 +9,7 @@ publish.workspace = true
 
 [dependencies]
 memchr.workspace = true
-larp-core.workspace = true
+morfin-host-core.workspace = true
 larp-formats.workspace = true
 zlib-rs.workspace = true
 

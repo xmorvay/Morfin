@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use larp_core::pad::{
+use morfin_host_core::pad::{
     PadControl, VK_BACK, VK_DOWN, VK_ESCAPE, VK_LEFT, VK_RETURN, VK_RIGHT, VK_TAB, VK_UP,
     fallback_key,
 };
@@ -238,7 +238,7 @@ fn key_label(virtual_key: u8) -> Option<&'static str> {
 }
 
 /// The letter the player's keyboard prints where the US layout has each of A to Z, for
-/// the letters read by their place (`larp_core::pad::LETTER_POSITIONS`): on AZERTY the
+/// the letters read by their place (`morfin_host_core::pad::LETTER_POSITIONS`): on AZERTY the
 /// prompt for forward shows Z, the key pressed, not W. Unset: the US letters.
 static PRINTED: OnceLock<[u8; 26]> = OnceLock::new();
 
@@ -1504,7 +1504,7 @@ mod tests {
     use std::collections::HashMap;
     use std::time::{Duration, Instant};
 
-    use larp_core::pad::{PadControl, VK_BACK, VK_RETURN, fallback_key};
+    use morfin_host_core::pad::{PadControl, VK_BACK, VK_RETURN, fallback_key};
     use larp_formats::gfx::{Contour, Edge, Point};
 
     use super::fixtures::{

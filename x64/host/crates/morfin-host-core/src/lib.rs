@@ -21,7 +21,7 @@ struct Scratch(std::path::PathBuf);
 #[cfg(test)]
 impl Scratch {
     fn new(name: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("larp-core-{name}-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("morfin-host-core-{name}-{}", std::process::id()));
         std::fs::create_dir(&path).unwrap();
         Self(path)
     }

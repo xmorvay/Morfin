@@ -681,7 +681,7 @@ fn scan_with_interval(
 
 /// Resolve the same profile as run.rs without mounting the title, creating
 /// storage or touching saves. Standalone archive scans use the configured title.
-fn settings_path(cfg: &larp_core::Config, paths: &[PathBuf]) -> PathBuf {
+fn settings_path(cfg: &morfin_host_core::Config, paths: &[PathBuf]) -> PathBuf {
     let dir = match paths {
         [path] if path.is_dir() => Some(path),
         _ => cfg.game_dir.as_ref(),
@@ -712,7 +712,7 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
     let failures_before = larp_gpu::shader_cache::store_failures();
     let pipelines = mode != PrepareMode::Fast;
     let paths = crate::default_paths(paths)?;
-    let cfg = larp_core::Config::load()?;
+    let cfg = morfin_host_core::Config::load()?;
     let settings = settings_path(&cfg, &paths);
     let evidence = if mode == PrepareMode::Full {
         crate::evidence::begin(&settings, true)?
@@ -1503,7 +1503,7 @@ mod tests {
         let nonce = std::time::UNIX_EPOCH.elapsed().unwrap().as_nanos();
         let dir = std::env::temp_dir().join(format!("vodka-prep-{}-{nonce}", std::process::id()));
         std::fs::create_dir(&dir)?;
-        let cfg = larp_core::Config {
+        let cfg = morfin_host_core::Config {
             game_dir: Some(dir.clone()),
             data_dir: dir.join("data"),
             ..Default::default()
