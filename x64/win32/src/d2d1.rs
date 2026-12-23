@@ -1,7 +1,7 @@
-//! Minimal Direct2D slice: factory + DC render target (the only target
+//! minimal Direct2D slice: factory + DC render target (the only target
 //! shape ViceHook-class overlays use), solid brushes, and bitmaps, all
 //! painting premultiplied BGRA into an owned surface that `EndDraw`
-//! blits into the bound GDI DIB. Unimplemented slots return E_NOTIMPL.
+//! blits into the bound GDI DIB. unimplemented slots return E_NOTIMPL.
 
 #![allow(non_snake_case)]
 
@@ -245,7 +245,7 @@ unsafe extern "win64" fn factory_create_dc_target(
 }
 
 /// # Safety
-/// Standard `D2D1CreateFactory` contract (ordinal #1).
+/// standard `D2D1CreateFactory` contract (ordinal #1).
 pub unsafe extern "win64" fn D2D1CreateFactory(
     _factory_type: u32,
     riid: *const Guid,
@@ -1288,7 +1288,7 @@ unsafe extern "win64" fn dcrt_clear(this: *mut DcRenderTarget, color: *const [f3
     } else {
         premult(unsafe { *color }, 1.0)
     };
-    // Clear replaces the retained surface; it does not composite over it.
+    // clear replaces the retained surface; it does not composite over it.
     for pixel in target.surface.as_chunks_mut::<4>().0 {
         *pixel = src;
     }
@@ -1563,7 +1563,7 @@ mod tests {
 
     #[test]
     fn interface_guids_match_the_spec() {
-        // Field-wise against the mingw-w64 headers: a from_fields() swap
+        // field-wise against the mingw-w64 headers: a from_fields() swap
         // would corrupt both sides of a whole-value compare equally.
         fn fields(guid: &Guid) -> (u32, u16, u16, [u8; 8]) {
             (guid.data1, guid.data2, guid.data3, guid.data4)
@@ -1634,7 +1634,7 @@ mod tests {
         let png = png.into_inner();
 
         unsafe {
-            // Decode PNG through WIC into a 32bppPBGRA format converter.
+            // decode PNG through WIC into a 32bppPBGRA format converter.
             let mut wic_ptr: *mut c_void = std::ptr::null_mut();
             assert_eq!(
                 crate::com::CoCreateInstance(
@@ -1689,7 +1689,7 @@ mod tests {
                 S_OK
             );
 
-            // Create D2D1 factory + DC render target bound to an 8x8 top-down 32bpp DIB.
+            // create D2D1 factory + DC render target bound to an 8x8 top-down 32bpp DIB.
             let dc = CreateCompatibleDC(std::ptr::null_mut());
             assert!(!dc.is_null());
             let mut bmi = [0u8; 40];
@@ -1742,7 +1742,7 @@ mod tests {
             (bvtbl.GetDpi)(bmp, &mut dx, &mut dy);
             assert_eq!((dx, dy), (96.0, 96.0));
 
-            // Pass 1: Clear to opaque blue (B=200,G=0,R=0,A=255), draw 2x2 bitmap scaled to
+            // pass 1: Clear to opaque blue (B=200,G=0,R=0,A=255), draw 2x2 bitmap scaled to
             // [0, 0, 4, 4] at opacity 0.5 with nearest-neighbor sampling.
             (rvtbl.BeginDraw)(rt);
             let clear_blue = [0.0f32, 0.0, 200.0 / 255.0, 1.0];
@@ -1757,7 +1757,7 @@ mod tests {
                 std::ptr::null(),
             );
 
-            // Pass 2: Draw ONLY the green source pixel [1,0,2,1] into [4,4,8,8] via a
+            // pass 2: Draw ONLY the green source pixel [1,0,2,1] into [4,4,8,8] via a
             // translation transform (4,4) + clip [5,5,7,7] at full opacity.
             let xlate = [1.0f32, 0.0, 0.0, 1.0, 4.0, 4.0];
             (rvtbl.SetTransform)(rt, xlate.as_ptr().cast());
@@ -1780,7 +1780,7 @@ mod tests {
             (rvtbl.PopAxisAlignedClip)(rt);
             (rvtbl.SetTransform)(rt, IDENTITY_TRANSFORM.as_ptr().cast());
 
-            // Pass 3: CreateBitmap + CopyFromMemory (1x1 straight RGBA) drawn at (7, 0).
+            // pass 3: CreateBitmap + CopyFromMemory (1x1 straight RGBA) drawn at (7, 0).
             let props = BitmapProperties {
                 dxgi_format: DXGI_FORMAT_R8G8B8A8_UNORM,
                 alpha_mode: D2D1_ALPHA_MODE_STRAIGHT,
@@ -1816,7 +1816,7 @@ mod tests {
 
             assert_eq!((rvtbl.EndDraw)(rt, std::ptr::null_mut(), std::ptr::null_mut()), S_OK);
 
-            // Inspect bound DIB pixels.
+            // inspect bound DIB pixels.
             let (px, w, h) = dc_pixels(dc as usize).expect("dib pixels");
             assert_eq!((w, h), (8, 8));
             let at = |x: usize, y: usize| -> [u8; 4] {
@@ -1824,17 +1824,17 @@ mod tests {
                 [px[i], px[i + 1], px[i + 2], px[i + 3]]
             };
 
-            // Scaled 2x2 -> 4x4 top-left quadrant (red [0,0,200,255] @ 0.5 over blue [200,0,0,255]):
+            // scaled 2x2 -> 4x4 top-left quadrant (red [0,0,200,255] @ 0.5 over blue [200,0,0,255]):
             // src = [0, 0, 100, 128], inv = 127/255 -> B = round(200*127/255)=100, R = 100, A = 255.
             assert_eq!(at(0, 0), [100, 0, 100, 255]);
             assert_eq!(at(1, 1), [100, 0, 100, 255]);
-            // Top-right quadrant (green [0,200,0,255] @ 0.5 over blue [200,0,0,255]):
+            // top-right quadrant (green [0,200,0,255] @ 0.5 over blue [200,0,0,255]):
             assert_eq!(at(2, 0), [100, 100, 0, 255]);
             assert_eq!(at(3, 1), [100, 100, 0, 255]);
-            // Bottom-right quadrant (white [200,200,200,255] @ 0.5 over blue [200,0,0,255]):
+            // bottom-right quadrant (white [200,200,200,255] @ 0.5 over blue [200,0,0,255]):
             assert_eq!(at(2, 2), [200, 100, 100, 255]);
 
-            // Clipped + translated green sub-rect: inside [5,5,7,7] is opaque green; (4,4) & (7,7) stay clear blue.
+            // clipped + translated green sub-rect: inside [5,5,7,7] is opaque green; (4,4) & (7,7) stay clear blue.
             assert_eq!(at(5, 5), [0, 200, 0, 255]);
             assert_eq!(at(6, 6), [0, 200, 0, 255]);
             assert_eq!(at(4, 4), [200, 0, 0, 255]);
@@ -1843,7 +1843,7 @@ mod tests {
             // CreateBitmap + CopyFromMemory RGBA (10,20,30,255) -> BGRA (30,20,10,255) at (7,0).
             assert_eq!(at(7, 0), [30, 20, 10, 255]);
 
-            // Clean release of every COM and GDI object.
+            // clean release of every COM and GDI object.
             assert_eq!(((*(*mem_bmp).vtbl).Release)(mem_bmp), 0);
             assert_eq!((bvtbl.Release)(bmp), 0);
             assert_eq!((rvtbl.Release)(rt), 0);
@@ -1940,7 +1940,7 @@ mod tests {
                 S_OK
             );
 
-            // Dirty subrect [0,16..64,48): the paint translates absolute menu
+            // dirty subrect [0,16..64,48): the paint translates absolute menu
             // coordinates by its origin before drawing.
             let bind = [0i32, 16, 64, 48];
             assert_eq!((rvtbl.BindDC)(rt, dc, &bind), S_OK);

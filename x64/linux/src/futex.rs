@@ -16,12 +16,12 @@ pub(crate) const MAX_WORDS: usize = 128;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Woke {
-    /// A wake came.
+    /// a wake came.
     Woken,
-    /// The word no longer held what was expected.
+    /// the word no longer held what was expected.
     Again,
     TimedOut,
-    /// A signal ended the wait.
+    /// a signal ended the wait.
     Interrupted,
 }
 
@@ -56,7 +56,7 @@ fn result(rc: libc::c_long) -> Woke {
     }
 }
 
-/// Sleeps while `word` holds `expected`, until a [`wake`] or `deadline`.
+/// sleeps while `word` holds `expected`, until a [`wake`] or `deadline`.
 pub fn wait(word: &AtomicU32, expected: u32, deadline: Deadline) -> Woke {
     let (on, at) = match deadline {
         Deadline::Never => (0, None),
@@ -110,7 +110,7 @@ pub(crate) fn wait_any<'a>(
     })
 }
 
-/// Wakes at most `n` waiters on `word`; how many it woke.
+/// wakes at most `n` waiters on `word`; how many it woke.
 pub fn wake(word: &AtomicU32, n: u32) -> u32 {
     // SAFETY: `word` is a live aligned u32.
     let woke = unsafe {
@@ -127,7 +127,7 @@ pub fn wake(word: &AtomicU32, n: u32) -> u32 {
     u32::try_from(woke).unwrap_or(0)
 }
 
-/// Whether this kernel has `futex_waitv` (Linux 5.16), asked with no words: a kernel that has it
+/// whether this kernel has `futex_waitv` (Linux 5.16), asked with no words: a kernel that has it
 /// refuses that as invalid, one that does not as unknown.
 pub(crate) fn has_waitv() -> bool {
     // SAFETY: no words and no timeout: nothing is read or written.

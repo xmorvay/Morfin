@@ -285,7 +285,7 @@ const fn ctype(c: u8) -> u16 {
     f
 }
 
-/// The "C" locale's `_pctype` table: index -1 (EOF) to 255; past 0x7F nothing is classed.
+/// the "C" locale's `_pctype` table: index -1 (EOF) to 255; past 0x7F nothing is classed.
 static PCTYPE: [u16; 257] = {
     let mut t = [0u16; 257];
     let mut c = 0;
@@ -559,7 +559,7 @@ pub(crate) unsafe extern "win64" fn _mkgmtime64(tm: *mut WinTm) -> i64 {
     r as i64
 }
 
-/// The format with MSVC's `#` flag (alternate forms) dropped: glibc's alternate forms differ.
+/// the format with MSVC's `#` flag (alternate forms) dropped: glibc's alternate forms differ.
 fn c_time_format(format: &[u8]) -> std::ffi::CString {
     let mut out = Vec::with_capacity(format.len());
     let mut i = 0;

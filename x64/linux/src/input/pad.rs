@@ -14,7 +14,7 @@ const SONY: u16 = 0x054c;
 const DUALSENSE: u16 = 0x0ce6;
 const DUALSENSE_EDGE: u16 = 0x0df2;
 const DUALSHOCK4: [u16; 2] = [0x05c4, 0x09cc];
-/// 8BitDo's vendor id. The Ultimate 2 Wireless / Bluetooth controller and its 2.4G receiver speak
+/// 8BitDo's vendor id. the Ultimate 2 Wireless / Bluetooth controller and its 2.4G receiver speak
 /// 8BitDo's D-Input HID protocol: rumble is Output Report ID 0x05 written to hidraw.
 const EIGHTBITDO: u16 = 0x2dc8;
 const ULTIMATE2: [u16; 2] = [0x6011, 0x6012];
@@ -24,14 +24,14 @@ const BUS_BLUETOOTH: u16 = 0x0005;
 
 const BTN_JOYSTICK: u16 = 0x120;
 const BTN_GAMEPAD: u16 = 0x130;
-/// A touchpad's click (hid-playstation's touchpad node reports it as a left button).
+/// a touchpad's click (hid-playstation's touchpad node reports it as a left button).
 const BTN_LEFT: u16 = 0x110;
-/// A, Z and Space: keys every keyboard has and no pad reports.
+/// a, Z and Space: keys every keyboard has and no pad reports.
 const KEYBOARD_KEYS: [u16; 3] = [30, 44, 57];
 const EV_FF: u16 = 0x15;
 const FF_RUMBLE: u16 = 0x50;
 
-/// Bitmap sizes for evdev `EVIOCGBIT` / `EVIOCGKEY`: `KEY_MAX` 0x2ff, `ABS_MAX` 0x3f, `EV_MAX` 0x1f.
+/// bitmap sizes for evdev `EVIOCGBIT` / `EVIOCGKEY`: `KEY_MAX` 0x2ff, `ABS_MAX` 0x3f, `EV_MAX` 0x1f.
 pub const KEY_BYTES: usize = 0x300 / 8;
 pub const ABS_BYTES: usize = 0x40 / 8;
 pub const EV_BYTES: usize = 0x20 / 8;
@@ -119,7 +119,7 @@ impl Kind {
         )
     }
 
-    /// Whether the pad takes rumble as a raw HID output report written to its hidraw node when its
+    /// whether the pad takes rumble as a raw HID output report written to its hidraw node when its
     /// evdev interface exposes no `EV_FF`.
     pub fn has_hid_rumble(self) -> bool {
         matches!(self, Kind::Ultimate2)
@@ -134,15 +134,15 @@ pub struct Found {
     pub bus: u16,
     pub vendor: u16,
     pub product: u16,
-    /// The input device's version (its firmware, for some pads).
+    /// the input device's version (its firmware, for some pads).
     pub version: u16,
     pub driver: String,
     pub hidraw: Option<PathBuf>,
-    /// A Sony pad's touchpad: hid-playstation puts it on an input node of its own under the same HID device.
+    /// a Sony pad's touchpad: hid-playstation puts it on an input node of its own under the same HID device.
     pub touchpad: Option<PathBuf>,
     pub rumble: bool,
-    /// A joystick, not a gamepad, on a device that is also a keyboard: the analog joystick interface of a
-    /// Hall-effect keyboard (a Keychron Q1 HE, or its Link receiver) is one, with every axis at rest in the middle.
+    /// a joystick, not a gamepad, on a device that is also a keyboard: the analog joystick interface of a
+    /// hall-effect keyboard (a Keychron Q1 HE, or its Link receiver) is one, with every axis at rest in the middle.
     pub keyboard_joystick: bool,
 }
 
@@ -173,7 +173,7 @@ pub fn scan(dev: &Path, sys: &Path) -> Vec<Found> {
             (name, fs::read_to_string(caps).unwrap_or_default())
         })
         .collect();
-    // Only a plain joystick is ever left out, so keyboards are looked for only when one is there.
+    // only a plain joystick is ever left out, so keyboards are looked for only when one is there.
     let keyboards: Vec<PathBuf> = if nodes.iter().any(|(_, keys)| joystick_only(keys)) {
         nodes
             .iter()
@@ -210,7 +210,7 @@ fn event_nodes(sys: &Path) -> Vec<String> {
     nodes.into_iter().map(|(_, name)| name).collect()
 }
 
-/// The device an input node belongs to: for USB HID the USB device, which all its interfaces share;
+/// the device an input node belongs to: for USB HID the USB device, which all its interfaces share;
 /// for other HID the HID device itself, since every Bluetooth device hangs under its adapter's USB device.
 fn physical_device(device: &Path) -> Option<PathBuf> {
     let hid = hid_device(device);
@@ -308,7 +308,7 @@ fn hid_id(hid: &Path) -> Option<(u16, u16, u16)> {
     Some((bus as u16, vendor as u16, product as u16))
 }
 
-/// The event node of the input under HID device `hid` that clicks like a touchpad: a left button and
+/// the event node of the input under HID device `hid` that clicks like a touchpad: a left button and
 /// no pad buttons.
 fn touchpad_node(hid: &Path, dev: &Path) -> Option<PathBuf> {
     fs::read_dir(hid.join("input")).ok()?.flatten().find_map(|input| {
@@ -346,10 +346,10 @@ fn steam_client(hid: &Path, dev: &Path) -> Option<PathBuf> {
     clients.next().is_none().then_some(node)
 }
 
-/// The touchpad click in a Sony pad's input report (as hid-playstation reads them): the second bit of the
+/// the touchpad click in a Sony pad's input report (as hid-playstation reads them): the second bit of the
 /// third button byte, which follows the four stick bytes on a DualShock 4 and on a DualSense's short report,
-/// and the sticks, triggers and a sequence byte on a DualSense's full report. Bluetooth reports carry one
-/// (DualSense 0x31) or two (DualShock 4 0x11) bytes more before them. None for any other report.
+/// and the sticks, triggers and a sequence byte on a DualSense's full report. bluetooth reports carry one
+/// (DualSense 0x31) or two (DualShock 4 0x11) bytes more before them. none for any other report.
 fn touchpad_click(kind: Kind, report: &[u8]) -> Option<bool> {
     let at = match (kind, report.first()?) {
         (Kind::DualSense | Kind::DualSenseEdge, 0x01) if report.len() >= 64 => 10,
@@ -371,7 +371,7 @@ fn hidraw_node(hid: &Path, dev: &Path) -> Option<PathBuf> {
         .map(|n| dev.join(n))
 }
 
-/// Whether bit `code` is set in a sysfs capability bitmap: space-separated hex words, the
+/// whether bit `code` is set in a sysfs capability bitmap: space-separated hex words, the
 /// most significant first.
 fn has_bit(bits: &str, code: u16) -> bool {
     const WORD: usize = usize::BITS as usize;
@@ -420,50 +420,50 @@ pub fn access_problem(found: &Found) -> Option<String> {
     }
 }
 
-/// How long rumble waits after a timed-out upload, on a pad that took uploads before, before trying
+/// how long rumble waits after a timed-out upload, on a pad that took uploads before, before trying
 /// again.
 const RUMBLE_RETRY: std::time::Duration = std::time::Duration::from_secs(2);
 
-/// Motor levels on their way to a pad, handed from the caller to the pad's rumble thread.
+/// motor levels on their way to a pad, handed from the caller to the pad's rumble thread.
 #[derive(Debug, Default)]
 struct Wanted {
-    /// The newest levels asked and not yet taken; older ones still waiting are dropped for it.
+    /// the newest levels asked and not yet taken; older ones still waiting are dropped for it.
     levels: Option<(u16, u16)>,
-    /// The levels the motors are known to hold (`None`: unknown, or an upload is under way).
+    /// the levels the motors are known to hold (`None`: unknown, or an upload is under way).
     held: Option<(u16, u16)>,
-    /// An upload is under way. It holds the pad's evdev lock, which every ioctl on the pad waits
+    /// an upload is under way. it holds the pad's evdev lock, which every ioctl on the pad waits
     /// for: up to the kernel's 30 s on a uinput pad whose maker does not answer.
     uploading: bool,
-    /// The pad was let go: the thread ends.
+    /// the pad was let go: the thread ends.
     closed: bool,
 }
 
 #[derive(Debug, Default)]
 struct RumbleShared {
     wanted: std::sync::Mutex<Wanted>,
-    /// Woken for new levels, for the pad let go, and for the rumble thread's end.
+    /// woken for new levels, for the pad let go, and for the rumble thread's end.
     ready: std::sync::Condvar,
-    /// The rumble thread has ended (the pad has no usable force feedback, is gone, or was let go):
+    /// the rumble thread has ended (the pad has no usable force feedback, is gone, or was let go):
     /// nothing more is sent to it.
     dead: std::sync::atomic::AtomicBool,
 }
 
-/// Marks the rumble thread's end however it ends, a panic included, and wakes whoever waits for it.
+/// marks the rumble thread's end however it ends, a panic included, and wakes whoever waits for it.
 struct Ended<'a>(&'a RumbleShared);
 
 impl Drop for Ended<'_> {
     fn drop(&mut self) {
         self.0.dead.store(true, std::sync::atomic::Ordering::Relaxed);
-        // Notified under the lock: a waiter that saw the thread still running is already waiting.
+        // notified under the lock: a waiter that saw the thread still running is already waiting.
         let _wanted = self.0.wanted.lock().unwrap_or_else(|e| e.into_inner());
         self.0.ready.notify_all();
     }
 }
 
-/// A pad's rumble, uploaded on a thread of its own. An upload can block for as long as the pad's
+/// a pad's rumble, uploaded on a thread of its own. an upload can block for as long as the pad's
 /// driver takes to answer: a virtual pad (uinput) whose maker never answers force feedback holds
 /// `EVIOCSFF` for the kernel's 30 s, and the caller is a title thread whose stall the title's hang
-/// watchdog ends the process for. The upload also holds the pad's evdev lock, so the pad's state is
+/// watchdog ends the process for. the upload also holds the pad's evdev lock, so the pad's state is
 /// not read by ioctl while one is under way (`Rumbler::quiet`).
 #[derive(Debug)]
 struct Rumbler {
@@ -495,11 +495,11 @@ impl Rumbler {
         Ok(Rumbler { shared })
     }
 
-    /// Asks for these levels without waiting for the pad.
+    /// asks for these levels without waiting for the pad.
     fn post(&self, levels: (u16, u16)) {
         let mut wanted = self.shared.wanted.lock().unwrap_or_else(|e| e.into_inner());
         if wanted.held == Some(levels) {
-            // The motors hold them already: nothing to send, and older levels still waiting are
+            // the motors hold them already: nothing to send, and older levels still waiting are
             // dropped for them.
             wanted.levels = None;
             return;
@@ -508,7 +508,7 @@ impl Rumbler {
         self.shared.ready.notify_all();
     }
 
-    /// Keeps uploads from starting while held, so an ioctl on the pad does not wait for one; `None`
+    /// keeps uploads from starting while held, so an ioctl on the pad does not wait for one; `None`
     /// while an upload is under way.
     fn quiet(&self) -> Option<std::sync::MutexGuard<'_, Wanted>> {
         let wanted = self.shared.wanted.lock().unwrap_or_else(|e| e.into_inner());
@@ -528,11 +528,11 @@ impl Drop for Rumbler {
     }
 }
 
-/// The rumble thread: sends the newest levels asked, one upload at a time, until the pad is let go,
+/// the rumble thread: sends the newest levels asked, one upload at a time, until the pad is let go,
 /// is gone, or shows it has no force feedback.
 fn run_rumble(shared: &RumbleShared, path: &Path, mut upload: impl FnMut(u16, u16) -> io::Result<()>) {
     let mut retry: Option<(u16, u16)> = None;
-    // After a timed-out upload: until then only a stop is sent, which takes no upload.
+    // after a timed-out upload: until then only a stop is sent, which takes no upload.
     let mut pause: Option<std::time::Instant> = None;
     let mut answered = false;
     let mut last_error: Option<i32> = None;
@@ -546,7 +546,7 @@ fn run_rumble(shared: &RumbleShared, path: &Path, mut upload: impl FnMut(u16, u1
                 let now = std::time::Instant::now();
                 pause = pause.filter(|&until| now < until);
                 let Some(until) = pause else {
-                    // Newer levels asked replace the ones a timed-out upload left to try again.
+                    // newer levels asked replace the ones a timed-out upload left to try again.
                     if let Some(levels) = wanted.levels.take() {
                         retry = None;
                         break levels;
@@ -557,14 +557,14 @@ fn run_rumble(shared: &RumbleShared, path: &Path, mut upload: impl FnMut(u16, u1
                     wanted = shared.ready.wait(wanted).unwrap_or_else(|e| e.into_inner());
                     continue;
                 };
-                // The effect the timed-out upload meant to replace is still playing: a stop asked
+                // the effect the timed-out upload meant to replace is still playing: a stop asked
                 // during the pause reaches it at once.
                 if wanted.levels == Some((0, 0)) {
                     wanted.levels = None;
                     retry = None;
                     break (0, 0);
                 }
-                // Woken early by a stop asked or the pad let go.
+                // woken early by a stop asked or the pad let go.
                 wanted = shared
                     .ready
                     .wait_timeout(wanted, until - now)
@@ -579,7 +579,7 @@ fn run_rumble(shared: &RumbleShared, path: &Path, mut upload: impl FnMut(u16, u1
         {
             let mut wanted = shared.wanted.lock().unwrap_or_else(|e| e.into_inner());
             wanted.uploading = false;
-            // Only levels the pad took count as held: a failed upload is sent again when asked again.
+            // only levels the pad took count as held: a failed upload is sent again when asked again.
             if result.is_ok() {
                 wanted.held = Some(levels);
                 if wanted.levels == Some(levels) {
@@ -599,14 +599,14 @@ fn run_rumble(shared: &RumbleShared, path: &Path, mut upload: impl FnMut(u16, u1
             last_error = code;
         }
         match code {
-            // The pad has no usable force feedback, or is gone: never asked again (the thread's end
+            // the pad has no usable force feedback, or is gone: never asked again (the thread's end
             // marks the pad dead).
             Some(libc::EINVAL | libc::ENOSYS | libc::ENODEV) => return,
-            // A uinput pad whose maker never answers force feedback (a remapper's virtual pad) times
+            // a uinput pad whose maker never answers force feedback (a remapper's virtual pad) times
             // out every upload after the kernel's 30 s, holding the pad's evdev lock throughout: a
             // pad that never took an upload is not asked again.
             Some(libc::ETIMEDOUT) if !answered => return,
-            // One that did is asked again with the newest levels after a pause, which the pad let
+            // one that did is asked again with the newest levels after a pause, which the pad let
             // go ends early.
             Some(libc::ETIMEDOUT) => {
                 retry = Some(levels);
@@ -622,8 +622,8 @@ fn ultimate2_rumble_report(strong: u16, weak: u16) -> [u8; 5] {
     [0x05, (strong >> 8) as u8, (weak >> 8) as u8, 0, 0]
 }
 
-/// Open hidraw rumble descriptors with motors currently running.
-/// Cleared before closing the file in `HidRumble::drop`, and stopped from `sys::flush_before_exit()`
+/// open hidraw rumble descriptors with motors currently running.
+/// cleared before closing the file in `HidRumble::drop`, and stopped from `sys::flush_before_exit()`
 /// because the live `Controllers` sits in a leaked static `Hub` and `end_title` exits via
 /// `exit_now()` without running destructors.
 static ACTIVE_HID_RUMBLE: Mutex<Vec<RawFd>> = Mutex::new(Vec::new());
@@ -648,7 +648,7 @@ fn take_tracked_hid_rumble(fd: RawFd) -> bool {
     fds.len() != before
 }
 
-/// Sends a zero rumble report to every hidraw-rumble pad whose motors are still running.
+/// sends a zero rumble report to every hidraw-rumble pad whose motors are still running.
 pub(crate) fn stop_active_hid_rumble() {
     let mut fds = ACTIVE_HID_RUMBLE.lock().unwrap_or_else(|e| e.into_inner());
     let stop = ultimate2_rumble_report(0, 0);
@@ -712,8 +712,8 @@ fn open_hid_rumble(found: &Found) -> Option<File> {
         })
 }
 
-/// Sends `strong`/`weak` to the pad's one rumble effect and plays it. Levels above rest are
-/// uploaded (the effect is made on the first upload, changed after). Rest stops the effect by its
+/// sends `strong`/`weak` to the pad's one rumble effect and plays it. levels above rest are
+/// uploaded (the effect is made on the first upload, changed after). rest stops the effect by its
 /// id, which takes no upload; before the first upload there is nothing to stop.
 fn upload_rumble(event: &File, effect_id: &mut Option<i16>, strong: u16, weak: u16) -> io::Result<()> {
     if (strong, weak) == (0, 0) {
@@ -725,7 +725,7 @@ fn upload_rumble(event: &File, effect_id: &mut Option<i16>, strong: u16, weak: u
     let mut effect = FfEffect {
         kind: FF_RUMBLE,
         id: effect_id.unwrap_or(-1),
-        // Until changed: a length-0 effect never stops on its own.
+        // until changed: a length-0 effect never stops on its own.
         replay_length: 0,
         strong_magnitude: strong,
         weak_magnitude: weak,
@@ -736,12 +736,12 @@ fn upload_rumble(event: &File, effect_id: &mut Option<i16>, strong: u16, weak: u
         return Err(io::Error::last_os_error());
     }
     *effect_id = Some(effect.id);
-    // Played after each upload: the kernel copies a new effect in only after the driver's
+    // played after each upload: the kernel copies a new effect in only after the driver's
     // upload returns, so a playing effect could keep its old levels.
     play_effect(event, effect.id, true)
 }
 
-/// Starts or stops the effect `id` with an `EV_FF` event.
+/// starts or stops the effect `id` with an `EV_FF` event.
 fn play_effect(mut event: &File, id: i16, start: bool) -> io::Result<()> {
     let mut play = [0u8; 24];
     play[16..18].copy_from_slice(&EV_FF.to_ne_bytes());
@@ -759,16 +759,16 @@ const ABS_COUNT: usize = ABS_BYTES * 8;
 /// `struct input_event` on a 64-bit kernel: a `timeval`, then type, code and value.
 const EVENT_BYTES: usize = 24;
 
-/// A pad's buttons and axes as last read: by ioctl, or from its event stream while an upload holds
+/// a pad's buttons and axes as last read: by ioctl, or from its event stream while an upload holds
 /// the pad's evdev lock (reading events does not take it).
 #[derive(Debug)]
 struct Input {
     keys: [u8; KEY_BYTES],
-    /// Each axis the pad has, with its range.
+    /// each axis the pad has, with its range.
     abs: [Option<AbsInfo>; ABS_COUNT],
-    /// Events since the last `SYN_REPORT`, applied together at the next.
+    /// events since the last `SYN_REPORT`, applied together at the next.
     packet: Vec<(u16, u16, i32)>,
-    /// Events were lost (`SYN_DROPPED`): the stream is not followed again until the next ioctl read.
+    /// events were lost (`SYN_DROPPED`): the stream is not followed again until the next ioctl read.
     dropped: bool,
 }
 
@@ -824,7 +824,7 @@ impl Input {
         }
     }
 
-    /// Reads the pad's whole state by ioctl, the authority the event stream is followed from.
+    /// reads the pad's whole state by ioctl, the authority the event stream is followed from.
     fn read(&mut self, event: &File) -> io::Result<()> {
         let fd = event.as_raw_fd();
         // SAFETY: `keys` has room for `KEY_BYTES`, matching `EVIOCGKEY`.
@@ -854,7 +854,7 @@ impl Input {
     }
 }
 
-/// Reads every event waiting on a pad's non-blocking event node, handing each to `each`.
+/// reads every event waiting on a pad's non-blocking event node, handing each to `each`.
 fn drain_events(event: &File, mut each: impl FnMut(u16, u16, i32)) -> io::Result<()> {
     let mut buffer = [0u8; EVENT_BYTES * 64];
     loop {
@@ -882,16 +882,16 @@ pub struct Pad {
     hid: Option<File>,
     hid_rumble: Option<File>,
     touchpad: Option<File>,
-    /// The pad's hidraw node, read for the touchpad click when the touchpad's own node cannot be opened.
+    /// the pad's hidraw node, read for the touchpad click when the touchpad's own node cannot be opened.
     raw_touchpad: Option<File>,
     raw_clicked: Cell<Option<bool>>,
     sent: Option<Output>,
     seq: u8,
-    /// The levels the motors are known to hold before the first rumble (`None`: unknown).
+    /// the levels the motors are known to hold before the first rumble (`None`: unknown).
     motors: Option<(u16, u16)>,
-    /// Started on the first rumble asked.
+    /// started on the first rumble asked.
     rumbler: Option<Rumbler>,
-    /// The buttons and axes `refresh` last read.
+    /// the buttons and axes `refresh` last read.
     input: Input,
 }
 
@@ -945,7 +945,7 @@ impl Pad {
                 .open(node)
                 .ok()
         });
-        // Without read access to the touchpad's node, the hidraw node (the one the pad's outputs go to,
+        // without read access to the touchpad's node, the hidraw node (the one the pad's outputs go to,
         // which udev rules for these pads commonly open to the user) carries the click in its reports.
         let raw_touchpad = found
             .hidraw
@@ -1001,13 +1001,13 @@ impl Pad {
         Ok(bits)
     }
 
-    /// Whether the touchpad's click can be read, from its own node or from the pad's hidraw reports, so it
+    /// whether the touchpad's click can be read, from its own node or from the pad's hidraw reports, so it
     /// can stand for View beside Create.
     pub fn has_touchpad(&self) -> bool {
         self.touchpad.is_some() || self.raw_touchpad.is_some()
     }
 
-    /// Whether the touchpad is clicked down now; `None` without one, or when this read failed (a failed
+    /// whether the touchpad is clicked down now; `None` without one, or when this read failed (a failed
     /// read is not a released button).
     pub fn touchpad_state(&self) -> Option<bool> {
         let Some(touchpad) = &self.touchpad else {
@@ -1021,7 +1021,7 @@ impl Pad {
         Some(keys.get(usize::from(BTN_LEFT / 8)).is_some_and(|b| b & (1 << (BTN_LEFT % 8)) != 0))
     }
 
-    /// Keep Create available until a recognised report arrives. A quiet node keeps
+    /// keep Create available until a recognised report arrives. a quiet node keeps
     /// the last sample, but a failed read invalidates it until the next report.
     fn raw_touchpad_state(&self) -> Option<bool> {
         let mut raw = self.raw_touchpad.as_ref()?;
@@ -1043,27 +1043,27 @@ impl Pad {
         None
     }
 
-    /// Reads the pad's buttons and axes (a pad from `open_input`) without waiting for its rumble: by
+    /// reads the pad's buttons and axes (a pad from `open_input`) without waiting for its rumble: by
     /// ioctl, or, while a rumble upload holds the pad's evdev lock that every ioctl waits for, from
     /// the events since the last read.
     pub fn refresh(&mut self) -> io::Result<()> {
-        // Held through the ioctls, so no upload starts under them.
+        // held through the ioctls, so no upload starts under them.
         let quiet = self.rumbler.as_ref().map(Rumbler::quiet);
         if let Some(None) = quiet {
             let input = &mut self.input;
             return drain_events(&self.event, |kind, code, value| input.event(kind, code, value));
         }
-        // Events up to now are in the ioctl read; replaying them later would step back.
+        // events up to now are in the ioctl read; replaying them later would step back.
         drain_events(&self.event, |_, _, _| {})?;
         self.input.read(&self.event)
     }
 
-    /// The pad's buttons as `refresh` last read them (`EVIOCGKEY`'s bitmap).
+    /// the pad's buttons as `refresh` last read them (`EVIOCGKEY`'s bitmap).
     pub fn keys(&self) -> &[u8; KEY_BYTES] {
         &self.input.keys
     }
 
-    /// An axis as `refresh` last read it; `None` for one the pad lacks.
+    /// an axis as `refresh` last read it; `None` for one the pad lacks.
     pub fn abs(&self, code: u16) -> Option<AbsInfo> {
         self.input.abs.get(usize::from(code)).copied().flatten()
     }
@@ -1100,7 +1100,7 @@ impl Pad {
         Ok(true)
     }
 
-    /// Asks the pad for these motor levels and returns at once: the upload runs on the pad's rumble
+    /// asks the pad for these motor levels and returns at once: the upload runs on the pad's rumble
     /// thread, which also logs what the pad refuses.
     pub fn rumble(&mut self, strong: u16, weak: u16) -> io::Result<()> {
         if !self.can_rumble() {
@@ -1110,11 +1110,11 @@ impl Pad {
             ));
         }
         if self.rumbler.is_none() {
-            // Nothing is playing before the first upload, so rest needs no stop.
+            // nothing is playing before the first upload, so rest needs no stop.
             if (strong, weak) == (0, 0) {
                 self.motors = Some((0, 0));
             }
-            // The levels the motors already hold need no thread (a pad that is only ever asked to
+            // the levels the motors already hold need no thread (a pad that is only ever asked to
             // stay at rest).
             if self.motors == Some((strong, weak)) {
                 return Ok(());
@@ -1168,7 +1168,7 @@ mod tests {
         fs::create_dir_all(device.join("hidraw/hidraw3")).unwrap();
         fs::create_dir(root.join("input")).unwrap();
         File::create(root.join("input/event8")).unwrap();
-        // The touchpad is listed but cannot be opened. Feed the hidraw fallback one
+        // the touchpad is listed but cannot be opened. feed the hidraw fallback one
         // report per poll, keeping the pipe open for quiet reads between reports.
         let raw = root.join("hidraw3");
         let name = CString::new(raw.as_os_str().as_bytes()).unwrap();
@@ -1214,7 +1214,7 @@ mod tests {
         assert_eq!(touchpad_click(Kind::DualShock4, &report(0x01, 64, 7, 0x02)), Some(true));
         assert_eq!(touchpad_click(Kind::DualShock4, &report(0x11, 78, 9, 0x02)), Some(true));
         assert_eq!(touchpad_click(Kind::DualShock4, &report(0x11, 78, 9, 0x00)), Some(false));
-        // Reports with no buttons in them, and pads that are not Sony's.
+        // reports with no buttons in them, and pads that are not Sony's.
         assert_eq!(touchpad_click(Kind::DualSense, &report(0x05, 41, 10, 0x02)), None);
         assert_eq!(touchpad_click(Kind::DualSense, &[0x01]), None);
         assert_eq!(touchpad_click(Kind::Other, &report(0x01, 64, 10, 0x02)), None);
@@ -1222,7 +1222,7 @@ mod tests {
 
     const WITHIN: std::time::Duration = std::time::Duration::from_secs(5);
 
-    /// A rumble thread whose uploads report each levels asked on the returned channel, then wait for
+    /// a rumble thread whose uploads report each levels asked on the returned channel, then wait for
     /// the gate: a pad whose driver answers only when the test lets it.
     fn held_rumbler(
         motors: Option<(u16, u16)>,
@@ -1238,14 +1238,14 @@ mod tests {
         (rumbler, seen_rx, gate_tx)
     }
 
-    /// Whether `done` holds within `within`, woken by the rumble thread rather than polled.
+    /// whether `done` holds within `within`, woken by the rumble thread rather than polled.
     fn waited_for(shared: &RumbleShared, within: std::time::Duration, done: impl Fn(&Wanted) -> bool) -> bool {
         let wanted = shared.wanted.lock().unwrap();
         let (_wanted, waited) = shared.ready.wait_timeout_while(wanted, within, |w| !done(w)).unwrap();
         !waited.timed_out()
     }
 
-    /// Whether the rumble thread ends within `within`.
+    /// whether the rumble thread ends within `within`.
     fn ended_within(shared: &RumbleShared, within: std::time::Duration) -> bool {
         waited_for(shared, within, |_| shared.dead.load(std::sync::atomic::Ordering::Relaxed))
     }
@@ -1255,7 +1255,7 @@ mod tests {
         let (rumbler, seen_rx, gate_tx) = held_rumbler(Some((0, 0)));
         rumbler.post((1, 1));
         assert_eq!(seen_rx.recv_timeout(WITHIN), Ok((1, 1)));
-        // Asked from another thread, so asking that waited for the held upload shows as no answer
+        // asked from another thread, so asking that waited for the held upload shows as no answer
         // rather than as this test hanging.
         let (posted_tx, posted_rx) = std::sync::mpsc::channel();
         std::thread::scope(|scope| {
@@ -1278,15 +1278,15 @@ mod tests {
     #[test]
     fn levels_the_motors_hold_are_not_sent_again() {
         let (rumbler, seen_rx, gate_tx) = held_rumbler(Some((0, 0)));
-        // Known before any upload: a pad opened at rest.
+        // known before any upload: a pad opened at rest.
         rumbler.post((0, 0));
         assert_eq!(rumbler.shared.wanted.lock().unwrap().levels, None, "asked again at rest");
-        // Taken by the pad while asked again.
+        // taken by the pad while asked again.
         rumbler.post((1, 1));
         assert_eq!(seen_rx.recv_timeout(WITHIN), Ok((1, 1)));
         rumbler.post((1, 1));
         gate_tx.send(()).unwrap();
-        // A thread that sent (1, 1) again would be uploading it, held at the gate, and never get here.
+        // a thread that sent (1, 1) again would be uploading it, held at the gate, and never get here.
         assert!(
             waited_for(&rumbler.shared, WITHIN, |w| !w.uploading && w.held == Some((1, 1))),
             "the levels the pad took were sent again"
@@ -1308,7 +1308,7 @@ mod tests {
 
     #[test]
     fn a_pad_whose_rumble_cannot_work_stops_rumbling() {
-        // No usable force feedback (EINVAL, ENOSYS), a pad gone (ENODEV), and a pad that never took
+        // no usable force feedback (EINVAL, ENOSYS), a pad gone (ENODEV), and a pad that never took
         // an upload timing out (ETIMEDOUT: a uinput pad whose maker never answers).
         for code in [libc::EINVAL, libc::ENOSYS, libc::ENODEV, libc::ETIMEDOUT] {
             let rumbler = Rumbler::spawn(PathBuf::from("/dev/input/event99"), None, move |_, _| {
@@ -1325,7 +1325,7 @@ mod tests {
     #[test]
     fn letting_go_of_a_pad_ends_its_wait_after_a_timed_out_upload() {
         let (seen_tx, seen_rx) = std::sync::mpsc::channel();
-        // A pad that took an upload, then timed out: it is asked again after a pause.
+        // a pad that took an upload, then timed out: it is asked again after a pause.
         let mut answered = false;
         let rumbler = Rumbler::spawn(PathBuf::from("/dev/input/event99"), None, move |_, _| {
             seen_tx.send(()).ok();
@@ -1354,7 +1354,7 @@ mod tests {
         input.abs[0] = Some(AbsInfo { maximum: 255, ..AbsInfo::default() });
         input.event(EV_KEY, BTN_GAMEPAD, 1);
         input.event(EV_ABS, 0, 200);
-        // An axis the pad lacks.
+        // an axis the pad lacks.
         input.event(EV_ABS, 1, 7);
         assert!(!bit(&input.keys, BTN_GAMEPAD), "applied before the packet ended");
         input.event(EV_SYN, SYN_REPORT, 0);
@@ -1364,7 +1364,7 @@ mod tests {
         input.event(EV_KEY, BTN_GAMEPAD, 0);
         input.event(EV_SYN, SYN_REPORT, 0);
         assert!(!bit(&input.keys, BTN_GAMEPAD), "a release");
-        // Lost events: what follows is not a full account until the pad is read again.
+        // lost events: what follows is not a full account until the pad is read again.
         input.event(EV_KEY, BTN_GAMEPAD, 1);
         input.event(EV_SYN, SYN_DROPPED, 0);
         input.event(EV_SYN, SYN_REPORT, 0);
@@ -1378,7 +1378,7 @@ mod tests {
         bits[usize::from(code / 8)] & (1 << (code % 8)) != 0
     }
 
-    /// A pad opened on `/dev/null`: no ioctl works on it.
+    /// a pad opened on `/dev/null`: no ioctl works on it.
     fn null_pad() -> Pad {
         Pad::open_input(Found {
             event: PathBuf::from("/dev/null"),
@@ -1406,7 +1406,7 @@ mod tests {
         assert_eq!(unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_NONBLOCK | libc::O_CLOEXEC) }, 0);
         // SAFETY: both descriptors were just made and are owned by nothing else.
         let (read_end, mut write_end) = unsafe { (File::from_raw_fd(fds[0]), File::from_raw_fd(fds[1])) };
-        // The pipe stands for the pad's event node: it carries events, and every ioctl fails on it.
+        // the pipe stands for the pad's event node: it carries events, and every ioctl fails on it.
         pad.event = read_end;
         let (rumbler, seen_rx, gate_tx) = held_rumbler(Some((0, 0)));
         pad.rumbler = Some(rumbler);
@@ -1420,7 +1420,7 @@ mod tests {
             events.extend_from_slice(&i32::to_ne_bytes(value));
         }
         write_end.write_all(&events).unwrap();
-        // An ioctl here would fail on the pipe, as on the pad it would wait for the upload.
+        // an ioctl here would fail on the pipe, as on the pad it would wait for the upload.
         pad.refresh().unwrap();
         assert!(bit(pad.keys(), BTN_GAMEPAD), "the press in the pad's events");
         gate_tx.send(()).unwrap();
@@ -1441,7 +1441,7 @@ mod tests {
     #[test]
     fn a_rumble_stop_reaches_the_playing_effect_during_upload_backoff() {
         let (seen_tx, seen_rx) = std::sync::mpsc::channel();
-        // A pad that took an upload, then timed out on the next: an effect is playing through the
+        // a pad that took an upload, then timed out on the next: an effect is playing through the
         // pause before it is asked again.
         let mut uploads = 0;
         let rumbler = Rumbler::spawn(PathBuf::from("/dev/input/event99"), None, move |strong, weak| {
@@ -1456,7 +1456,7 @@ mod tests {
         .unwrap();
         rumbler.post((1, 1));
         assert_eq!(seen_rx.recv_timeout(WITHIN), Ok((1, 1)));
-        // The pause starts after this, when the upload has timed out.
+        // the pause starts after this, when the upload has timed out.
         let before_pause = std::time::Instant::now();
         rumbler.post((2, 2));
         assert_eq!(seen_rx.recv_timeout(WITHIN), Ok((2, 2)));
@@ -1466,7 +1466,7 @@ mod tests {
             Ok((0, 0)),
             "the stop waited out the pause"
         );
-        // Levels above rest still wait for the pause's end, and the levels that timed out are not
+        // levels above rest still wait for the pause's end, and the levels that timed out are not
         // sent again after the stop.
         rumbler.post((3, 3));
         assert_eq!(seen_rx.recv_timeout(WITHIN), Ok((3, 3)));
@@ -1477,15 +1477,15 @@ mod tests {
     fn a_rumble_stop_takes_no_upload() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("event1");
-        // A regular file refuses the upload's ioctl, so a stop that succeeds on it made none.
+        // a regular file refuses the upload's ioctl, so a stop that succeeds on it made none.
         let event = OpenOptions::new().read(true).write(true).create_new(true).open(&path).unwrap();
         let mut effect = None;
         assert_eq!(upload_rumble(&event, &mut effect, 1, 2).unwrap_err().raw_os_error(), Some(libc::ENOTTY));
-        // Nothing is playing before the first upload.
+        // nothing is playing before the first upload.
         upload_rumble(&event, &mut effect, 0, 0).unwrap();
         assert_eq!(event.metadata().unwrap().len(), 0);
         let mut effect = Some(7);
-        // A stop the pad does not take is an error, so it is not counted as held.
+        // a stop the pad does not take is an error, so it is not counted as held.
         assert!(upload_rumble(&File::open(&path).unwrap(), &mut effect, 0, 0).is_err());
         upload_rumble(&event, &mut effect, 0, 0).unwrap();
         assert_eq!(effect, Some(7));
@@ -1509,7 +1509,7 @@ mod tests {
         assert_eq!(EVIOCSFF, 0x4030_4580);
     }
 
-    /// One input node in a fake sysfs: `usb` is its USB device's directory, `interface` the interface under it.
+    /// one input node in a fake sysfs: `usb` is its USB device's directory, `interface` the interface under it.
     fn node(sys: &Path, event: &str, usb: &str, interface: &str, hid: &str, keys: &str) {
         let usb_dir = sys.join("devices").join(usb);
         let hid_dir = usb_dir.join(interface).join(hid);
@@ -1532,14 +1532,14 @@ mod tests {
 
     #[test]
     fn only_a_joystick_beside_a_keyboard_on_one_usb_device_is_marked() {
-        // Bits 30, 44 and 57 (A, Z, Space) in the lowest word; BTN_JOYSTICK (0x120) and
+        // bits 30, 44 and 57 (A, Z, Space) in the lowest word; BTN_JOYSTICK (0x120) and
         // BTN_GAMEPAD (0x130) in the fifth.
         const KEYBOARD: &str = "200100040000000";
         const JOYSTICK: &str = "100000000 0 0 0 0";
         const GAMEPAD: &str = "1000000000000 0 0 0 0";
         // (node, USB device, interface, HID device, keys, marked)
         let cases = [
-            // A Q1 HE on its cable: keyboard and joystick on one interface.
+            // a Q1 HE on its cable: keyboard and joystick on one interface.
             (
                 "event1",
                 "usb1/1-1",
@@ -1556,7 +1556,7 @@ mod tests {
                 JOYSTICK,
                 Some(true),
             ),
-            // The Link receiver: keyboard and joystick on two interfaces of one device.
+            // the Link receiver: keyboard and joystick on two interfaces of one device.
             (
                 "event3",
                 "usb1/1-2",
@@ -1573,7 +1573,7 @@ mod tests {
                 JOYSTICK,
                 Some(true),
             ),
-            // A flight stick and a gamepad on their own.
+            // a flight stick and a gamepad on their own.
             (
                 "event5",
                 "usb1/1-3",
@@ -1590,7 +1590,7 @@ mod tests {
                 GAMEPAD,
                 Some(false),
             ),
-            // A gamepad beside a keyboard on one device stays a pad.
+            // a gamepad beside a keyboard on one device stays a pad.
             (
                 "event7",
                 "usb1/1-5",
@@ -1607,7 +1607,7 @@ mod tests {
                 "1000100000000 0 0 0 0",
                 Some(false),
             ),
-            // A Bluetooth keyboard and joystick behind one adapter are two devices.
+            // a Bluetooth keyboard and joystick behind one adapter are two devices.
             (
                 "event9",
                 "usb2/2-1",
@@ -1645,7 +1645,7 @@ mod tests {
 
     #[test]
     fn a_sony_pad_finds_the_touchpad_beside_it_and_other_pads_do_not() {
-        // Keys as a DualSense reports them: the pad's buttons from BTN_SOUTH (0x130) up; its
+        // keys as a DualSense reports them: the pad's buttons from BTN_SOUTH (0x130) up; its
         // touchpad node's BTN_LEFT (0x110), BTN_TOOL_FINGER, BTN_TOUCH and BTN_TOOL_DOUBLETAP.
         const PAD: &str = "7fdb000000000000 0 0 0 0";
         const TOUCHPAD: &str = "2420 10000 0 0 0 0";
@@ -1655,7 +1655,7 @@ mod tests {
             ("event8", "usb1/1-1", "0003:054C:0CE6.0001", PAD),
             ("event9", "usb1/1-1", "0003:054C:0CE6.0001", "0"),
             ("event10", "usb1/1-1", "0003:054C:0CE6.0001", TOUCHPAD),
-            // A pad not of Sony's with a touchpad-like node beside it.
+            // a pad not of Sony's with a touchpad-like node beside it.
             ("event20", "usb1/1-2", "0003:1234:5678.0002", PAD),
             ("event21", "usb1/1-2", "0003:1234:5678.0002", TOUCHPAD),
         ];
@@ -1753,7 +1753,7 @@ mod tests {
             keyboard_joystick: false,
         };
 
-        // Report encoding, lower-byte deduplication, and exit-flush cleanup while the Pad is
+        // report encoding, lower-byte deduplication, and exit-flush cleanup while the Pad is
         // still live (as inside the leaked static GameInput Hub).
         {
             let mut pad = Pad::open_input(make_found(hidraw.clone())).unwrap();
@@ -1762,21 +1762,21 @@ mod tests {
             pad.rumble(0xff00, 0x7f00).unwrap();
             let shared = pad.rumbler.as_ref().unwrap().shared.clone();
             assert!(waited_for(&shared, WITHIN, |w| !w.uploading && w.held == Some((0xff00, 0x7f00))));
-            // Lower-byte changes map to the same 8-bit report and are skipped.
+            // lower-byte changes map to the same 8-bit report and are skipped.
             pad.rumble(0xff80, 0x7f10).unwrap();
             assert!(waited_for(&shared, WITHIN, |w| !w.uploading && w.held == Some((0xff80, 0x7f10))));
             pad.rumble(0, 0).unwrap();
             assert!(waited_for(&shared, WITHIN, |w| !w.uploading && w.held == Some((0, 0))));
             pad.rumble(0x6000, 0x3000).unwrap();
             assert!(waited_for(&shared, WITHIN, |w| !w.uploading && w.held == Some((0x6000, 0x3000))));
-            // Process exit path (`end_title` / `exit_now` / `atexit`) stops motors without Drop.
+            // process exit path (`end_title` / `exit_now` / `atexit`) stops motors without Drop.
             crate::sys::flush_before_exit();
-            // Dropping afterwards must not emit a duplicate stop packet.
+            // dropping afterwards must not emit a duplicate stop packet.
             drop(pad);
             assert!(ended_within(&shared, WITHIN));
         }
 
-        // Dropping a rumbling Pad without a prior exit flush also stops the motors.
+        // dropping a rumbling Pad without a prior exit flush also stops the motors.
         {
             let mut pad = Pad::open_input(make_found(hidraw_drop.clone())).unwrap();
             pad.rumble(0x4000, 0x2000).unwrap();

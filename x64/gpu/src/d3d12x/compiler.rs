@@ -312,7 +312,7 @@ pub(crate) fn classify_spirv(words: &[u32]) -> JobWeight {
     StageSize::of(words).weight()
 }
 
-/// What a stage's translation came to, kept in place of its SPIR-V.
+/// what a stage's translation came to, kept in place of its SPIR-V.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct StageSize {
     pub words: usize,
@@ -343,7 +343,7 @@ impl StageSize {
     }
 }
 
-/// Scans aligned 32-bit GFX10 machine code words for `s_barrier` (`0xBF8A0000`).
+/// scans aligned 32-bit GFX10 machine code words for `s_barrier` (`0xBF8A0000`).
 pub(crate) fn gfx10_has_barrier(code: &[u8]) -> bool {
     code.as_chunks::<4>()
         .0
@@ -379,7 +379,7 @@ pub(crate) fn host_memory_bytes() -> Option<u64> {
     }
 }
 
-/// Tiers by host RAM:
+/// tiers by host RAM:
 /// - `<= 24 GiB` (or unknown): `2` permits
 /// - `<= 40 GiB`: `4` permits
 /// - `> 40 GiB`: `8` permits
@@ -406,7 +406,7 @@ fn heavy_permits_for_budget(budget: u64, build_bytes: u64, max_workers: usize) -
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum HeavyAdmission {
     Fixed(usize),
-    /// Admitted up to the RSS checkpoint `limit`, not the budget: past it the step would restart
+    /// admitted up to the RSS checkpoint `limit`, not the budget: past it the step would restart
     /// again and again; the room above is for what is in flight when it fires (#1562).
     ByRss {
         charge: HeavyCharge,
@@ -477,7 +477,7 @@ impl std::fmt::Display for HeavyAdmission {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum HeavyRoom {
-    /// None is held: one of any charge.
+    /// none is held: one of any charge.
     Any,
     Bytes(u64),
     Full,
@@ -493,9 +493,9 @@ impl HeavyRoom {
     }
 }
 
-/// A charge `c` fits where `base + held_bytes + c <= limit`, `base` the RSS read with nothing
+/// a charge `c` fits where `base + held_bytes + c <= limit`, `base` the RSS read with nothing
 /// held so a running compile is counted once; `rss + c <= limit`; and `rss + held_bytes + c <=
-/// budget`, which bounds a burst the first two miss while `base` is stale. One always may start.
+/// budget`, which bounds a burst the first two miss while `base` is stale. one always may start.
 pub(crate) fn heavy_room(
     rss: u64,
     base: Option<u64>,
@@ -521,9 +521,9 @@ pub(crate) fn heavy_room(
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct HeavyLines {
-    /// The step's RSS checkpoint.
+    /// the step's RSS checkpoint.
     pub limit: u64,
-    /// The step's `--memory` budget.
+    /// the step's `--memory` budget.
     pub budget: u64,
 }
 
@@ -550,7 +550,7 @@ pub(crate) fn precompile_heavy_permits(
     heavy_permits_for_step(budget, policy, max_workers)
 }
 
-/// Builds finishing lower the RSS without a permit being released.
+/// builds finishing lower the RSS without a permit being released.
 const HEAVY_RSS_RECHECK: Duration = Duration::from_millis(100);
 
 #[derive(Clone, Copy)]
@@ -558,7 +558,7 @@ struct ByRss {
     charge: HeavyCharge,
     lines: HeavyLines,
     rss: fn() -> Option<u64>,
-    /// The RSS read when no permit was out.
+    /// the RSS read when no permit was out.
     base: Option<u64>,
 }
 
@@ -566,25 +566,25 @@ struct ByRss {
 struct Held {
     count: usize,
     bytes: u64,
-    /// Taken outside a heavy job: a stage heavy by its own words in a job the scheduler ran light.
+    /// taken outside a heavy job: a stage heavy by its own words in a job the scheduler ran light.
     outside: usize,
     outside_bytes: u64,
-    /// The ticket the next compile to wait for a permit takes.
+    /// the ticket the next compile to wait for a permit takes.
     next_ticket: u64,
 }
 
-/// Bounded counting semaphore that caps simultaneous heavy shader compiles so
+/// bounded counting semaphore that caps simultaneous heavy shader compiles so
 /// high-memory driver backends do not OOM 16-32 GiB hosts while lightweight
 /// shaders continue running at full worker concurrency (#755 P71d).
 pub(crate) struct HeavySemaphore {
     limit: AtomicUsize,
     in_use: Mutex<Held>,
     released: Condvar,
-    /// Read while `in_use` is held.
+    /// read while `in_use` is held.
     by_rss: Mutex<Option<ByRss>>,
-    /// Tickets of the compiles waiting, in order; read while `in_use` is held.
+    /// tickets of the compiles waiting, in order; read while `in_use` is held.
     line: Mutex<VecDeque<u64>>,
-    /// Woken under `in_use` whenever the permits out or the line change.
+    /// woken under `in_use` whenever the permits out or the line change.
     #[cfg(test)]
     changed: Condvar,
 }
@@ -688,7 +688,7 @@ impl HeavySemaphore {
         self.released.notify_all();
     }
 
-    /// The room beside `held`, and whether it depends on the RSS. An unknown RSS lets one in alone.
+    /// the room beside `held`, and whether it depends on the RSS. an unknown RSS lets one in alone.
     fn room(&self, held: Held) -> (HeavyRoom, bool) {
         let limit = self.limit.load(Ordering::Relaxed);
         let count_only = if held.count < limit {
@@ -698,7 +698,7 @@ impl HeavySemaphore {
         };
         match *self.by_rss.lock().unwrap_or_else(|e| e.into_inner()) {
             None => (count_only, false),
-            // One compile always runs and none past the cap: the RSS is not read for either.
+            // one compile always runs and none past the cap: the RSS is not read for either.
             Some(_) if held.count == 0 || held.count >= limit => (count_only, true),
             Some(r) => {
                 let rss = (r.rss)().unwrap_or(u64::MAX);
@@ -713,9 +713,9 @@ impl HeavySemaphore {
         by_rss.map_or(0, |r| r.charge.of(words))
     }
 
-    /// The room beside a caller's `count` jobs charged `bytes`, which count before they ask, plus
+    /// the room beside a caller's `count` jobs charged `bytes`, which count before they ask, plus
     /// the permits taken outside them; the max with all held, as the caller's own are among them.
-    /// None while a compile waits: more let in would keep it waiting.
+    /// none while a compile waits: more let in would keep it waiting.
     pub(crate) fn room_beside(&self, count: usize, bytes: u64) -> HeavyRoom {
         let guard = self.in_use.lock().unwrap_or_else(|e| e.into_inner());
         if !self.line().is_empty() {
@@ -734,12 +734,12 @@ impl HeavySemaphore {
         self.room_beside(count, bytes).fits(charge)
     }
 
-    /// Whether a compile is charged by its size; a fixed count charges nothing.
+    /// whether a compile is charged by its size; a fixed count charges nothing.
     pub(crate) fn charges(&self) -> bool {
         self.by_rss.lock().unwrap_or_else(|e| e.into_inner()).is_some()
     }
 
-    /// Whether one more permit of the least charge would be granted now.
+    /// whether one more permit of the least charge would be granted now.
     pub(crate) fn would_admit_one(&self) -> bool {
         if !self.charges() {
             return self.in_use() < self.limit();
@@ -751,10 +751,10 @@ impl HeavySemaphore {
         self.in_use.lock().unwrap_or_else(|e| e.into_inner()).count
     }
 
-    /// By the RSS, first come first served, so small compiles cannot starve a large one waiting.
+    /// by the RSS, first come first served, so small compiles cannot starve a large one waiting.
     pub(crate) fn acquire_as(&self, charge: u64, outside: bool) -> HeavyPermit<'_> {
         let mut held = self.in_use.lock().unwrap_or_else(|e| e.into_inner());
-        // Declared after `held`, so an unwind leaves the line while the lock is still held.
+        // declared after `held`, so an unwind leaves the line while the lock is still held.
         let mut place = InLine {
             sem: self,
             ticket: None,
@@ -784,7 +784,7 @@ impl HeavySemaphore {
                 self.released.wait(held).unwrap_or_else(|e| e.into_inner())
             };
         };
-        // By the RSS the next in line may fit too; a fixed count wakes one per release.
+        // by the RSS the next in line may fit too; a fixed count wakes one per release.
         place.notify = by_rss;
         drop(place);
         self.take(&mut held, charge, outside)
@@ -816,7 +816,7 @@ impl HeavySemaphore {
     }
 }
 
-/// A compile's place among those waiting for a permit, given up on drop, an unwind included.
+/// a compile's place among those waiting for a permit, given up on drop, an unwind included.
 struct InLine<'a> {
     sem: &'a HeavySemaphore,
     ticket: Option<u64>,
@@ -838,7 +838,7 @@ impl Drop for InLine<'_> {
 
 struct TrimGate {
     trimming: std::sync::atomic::AtomicBool,
-    /// Stores `elapsed_ms + 1` after the last completed trim (`0` = never trimmed).
+    /// stores `elapsed_ms + 1` after the last completed trim (`0` = never trimmed).
     last_ms: std::sync::atomic::AtomicU64,
 }
 
@@ -915,7 +915,7 @@ impl Drop for HeavyPermit<'_> {
             if held.count == 0
                 && let Some(r) = by_rss.as_mut()
             {
-                // Refresh `base` before releasing the locks so a concurrent arrival while
+                // refresh `base` before releasing the locks so a concurrent arrival while
                 // `trim_glibc_heaps` runs still sees a fresh baseline.
                 r.base = (r.rss)();
             }
@@ -926,7 +926,7 @@ impl Drop for HeavyPermit<'_> {
             (has_by_rss, held.count == 0)
         };
         if has_by_rss {
-            // Return freed glibc per-thread arena pages from finished driver compiles outside the
+            // return freed glibc per-thread arena pages from finished driver compiles outside the
             // semaphore locks, then refresh `base` again if still idle so it reflects post-trim RSS.
             trim_glibc_heaps(drained_all);
             let held = self.sem.in_use.lock().unwrap_or_else(|e| e.into_inner());
@@ -937,7 +937,7 @@ impl Drop for HeavyPermit<'_> {
                 }
             }
             drop(held);
-            // Smaller compiles may fit where this one was, more than one of them.
+            // smaller compiles may fit where this one was, more than one of them.
             self.sem.released.notify_all();
         }
     }
@@ -983,9 +983,9 @@ fn lock(p: &Pool) -> MutexGuard<'_, Queues> {
     p.queue.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// A compile worker's place beside the title (#1627 N23d): on the workers' processors where the
+/// a compile worker's place beside the title (#1627 N23d): on the workers' processors where the
 /// host partitions them, and at the lowest nice, so a burst of compiles takes only what the
-/// title's threads leave. Full width (the title waits on the pool) keeps both.
+/// title's threads leave. full width (the title waits on the pool) keeps both.
 fn beside_the_title() {
     if FULL_WIDTH.load(Ordering::Relaxed) {
         return;
@@ -1164,7 +1164,7 @@ mod trim_tests {
         assert!(run(false), "non-forced trim runs once cooldown elapses");
         assert_eq!(calls.load(Ordering::Relaxed), 3);
 
-        // A concurrent caller arriving while a trim is in flight must bail out immediately.
+        // a concurrent caller arriving while a trim is in flight must bail out immediately.
         now.store(2000, Ordering::Relaxed);
         let mut inner_ran = true;
         assert!(gate.try_run(
@@ -1211,13 +1211,13 @@ mod trim_tests {
         );
         assert_eq!(sem.by_rss.lock().unwrap().unwrap().base, Some(500));
 
-        // While a second permit remains held, dropping the first must not overwrite `base`.
+        // while a second permit remains held, dropping the first must not overwrite `base`.
         let p1 = sem.acquire_as(10, false);
         let p2 = sem.acquire_as(10, false);
         drop(p1);
         assert_eq!(sem.by_rss.lock().unwrap().unwrap().base, Some(500));
 
-        // Dropping the last permit refreshes `base` pre-trim under the locks and again post-trim
+        // dropping the last permit refreshes `base` pre-trim under the locks and again post-trim
         // while still idle, consuming two RSS readings (300 -> 200).
         let calls_before = STEP.load(Ordering::SeqCst);
         drop(p2);
@@ -1236,12 +1236,12 @@ mod trim_tests {
         let charge_of = HeavyCharge::of_policy(policy);
         let base = 700u64 << 20;
         let cases = [
-            // Rising-RSS cases exercise the live-RSS + held-charge budget guard.
+            // rising-RSS cases exercise the live-RSS + held-charge budget guard.
             ("16gib_1m_words", 10_240u64 << 20, 993_295usize, 1_129u64 << 20, 3usize),
             ("16gib_1.56m_words", 10_240u64 << 20, 1_561_232usize, 2_189u64 << 20, 2usize),
             ("32gib_1m_words", 21_019u64 << 20, 993_295usize, 1_129u64 << 20, 7usize),
             ("32gib_1.56m_words", 21_019u64 << 20, 1_561_232usize, 2_189u64 << 20, 4usize),
-            // Flat-RSS burst cases (before driver allocations materialize) exercise the
+            // flat-RSS burst cases (before driver allocations materialize) exercise the
             // `base + held_bytes <= limit` checkpoint guard; without it, 16 GiB admits 6 / 3.
             ("16gib_1m_words_flat_rss", 10_240u64 << 20, 993_295usize, 0u64, 3usize),
             ("16gib_1.56m_words_flat_rss", 10_240u64 << 20, 1_561_232usize, 0u64, 2usize),

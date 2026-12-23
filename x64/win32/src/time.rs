@@ -63,7 +63,7 @@ pub struct SYSTEMTIME {
     pub wMilliseconds: u16,
 }
 
-/// A wait of `ms` milliseconds from now; [`INFINITE`] never ends.
+/// a wait of `ms` milliseconds from now; [`INFINITE`] never ends.
 pub(crate) fn monotonic_deadline_ms(ms: u32) -> Deadline {
     if ms == INFINITE {
         return Deadline::Never;
@@ -185,7 +185,7 @@ thread_local! {
     static PUMP_THREAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// The wait that replaces the audio pump's sleep, registered by the audio backend. It returns
+/// the wait that replaces the audio pump's sleep, registered by the audio backend. it returns
 /// `false` when it did not wait (no active consumer), and the sleep then runs normally.
 static PUMP_WAIT: std::sync::OnceLock<fn(u32) -> bool> = std::sync::OnceLock::new();
 
@@ -198,7 +198,7 @@ pub fn mark_pump_thread() {
 }
 
 pub extern "win64" fn SleepEx(dwMilliseconds: u32, bAlertable: BOOL) -> u32 {
-    // Only the pump's plain finite sleeps go to the pump wait. Alertable sleeps still deliver APCs,
+    // only the pump's plain finite sleeps go to the pump wait. alertable sleeps still deliver APCs,
     // and `Sleep(0)` still yields.
     if dwMilliseconds != INFINITE
         && dwMilliseconds != 0
@@ -265,7 +265,7 @@ fn delay(alertable: bool, until: Option<Deadline>) -> bool {
     }
 }
 
-/// An absolute NT time as time since the Unix epoch, zero (long past) before it.
+/// an absolute NT time as time since the Unix epoch, zero (long past) before it.
 fn realtime_deadline(interval: i64) -> Duration {
     let unix_ticks = (interval as u64).saturating_sub((WINDOWS_TO_UNIX_EPOCH_SECS as u64) * TICKS_PER_SEC);
     Duration::from_nanos(unix_ticks.saturating_mul(100))
@@ -465,7 +465,7 @@ pub unsafe extern "win64" fn GetLocalTime(lpSystemTime: *mut SYSTEMTIME) {
     // SAFETY: valid pointers to stack `time_t` and `tm`.
     let res = unsafe { libc::localtime_r(&secs, &mut tm) };
     if res.is_null() {
-        // Fallback to UTC if localtime_r ever fails.
+        // fallback to UTC if localtime_r ever fails.
         // SAFETY: `lpSystemTime` is caller's writable pointer.
         unsafe { GetSystemTime(lpSystemTime) };
         return;
@@ -484,7 +484,7 @@ pub unsafe extern "win64" fn GetLocalTime(lpSystemTime: *mut SYSTEMTIME) {
     unsafe { lpSystemTime.write_unaligned(st) };
 }
 
-/// Seconds local time is ahead of UTC now (`tm_gmtoff` of `localtime_r` of
+/// seconds local time is ahead of UTC now (`tm_gmtoff` of `localtime_r` of
 /// the current time): the offset [`GetLocalTime`] applies, so the conversions
 /// below agree with it. `0` if `localtime_r` fails, as [`GetLocalTime`] falls
 /// back to UTC.
@@ -549,7 +549,7 @@ pub unsafe extern "win64" fn LocalFileTimeToFileTime(
 
 /// # Safety
 ///
-/// Non-null output pointers must be writable.
+/// non-null output pointers must be writable.
 pub unsafe extern "win64" fn GetSystemTimeAdjustment(
     lpTimeAdjustment: *mut u32,
     lpTimeIncrement: *mut u32,
@@ -589,7 +589,7 @@ unsafe fn write_utf16_output(s: &str, out: *mut u16, cap: i32) -> i32 {
 
 /// # Safety
 ///
-/// Non-null input pointers must be readable; `lpDateStr` must hold `cchDate`
+/// non-null input pointers must be readable; `lpDateStr` must hold `cchDate`
 /// writable `u16`s when `cchDate > 0`.
 pub unsafe extern "win64" fn GetDateFormatEx(
     _lpLocaleName: *const u16,
@@ -644,7 +644,7 @@ pub unsafe extern "win64" fn CompareFileTime(a: *const FILETIME, b: *const FILET
 /// LCID form of [`GetTimeFormatEx`]; the locale is ignored, as in the Ex form.
 ///
 /// # Safety
-/// As [`GetTimeFormatEx`].
+/// as [`GetTimeFormatEx`].
 pub unsafe extern "win64" fn GetTimeFormatW(
     _locale: u32,
     dwflags: u32,
@@ -666,7 +666,7 @@ pub unsafe extern "win64" fn GetTimeFormatW(
     }
 }
 
-/// Zeroed zone information (bias 0, no names): `TIME_ZONE_ID_UNKNOWN`.
+/// zeroed zone information (bias 0, no names): `TIME_ZONE_ID_UNKNOWN`.
 ///
 /// # Safety
 /// `lptimezone` is null or holds 156 writable bytes.
@@ -683,7 +683,7 @@ pub unsafe extern "win64" fn GetTimeZoneInformation(lptimezone: *mut u8) -> u32 
 static PROCESS_START: std::sync::OnceLock<std::time::SystemTime> = std::sync::OnceLock::new();
 
 /// # Safety
-/// Output pointers are null or writable `FILETIME`s.
+/// output pointers are null or writable `FILETIME`s.
 pub unsafe extern "win64" fn GetProcessTimes(
     process: *mut c_void,
     creation: *mut FILETIME,
@@ -730,7 +730,7 @@ pub unsafe extern "win64" fn GetProcessTimes(
 
 /// # Safety
 ///
-/// Non-null input pointers must be readable; `lpTimeStr` must hold `cchTime`
+/// non-null input pointers must be readable; `lpTimeStr` must hold `cchTime`
 /// writable `u16`s when `cchTime > 0`.
 pub unsafe extern "win64" fn GetTimeFormatEx(
     _lpLocaleName: *const u16,

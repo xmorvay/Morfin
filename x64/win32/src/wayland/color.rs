@@ -1,9 +1,9 @@
-//! What the compositor says the display can show, from `wp_color_manager_v1` (color-management-v1): the image
-//! description of the output the title is shown on. An output's description, unlike a surface's preferred one, needs
+//! what the compositor says the display can show, from `wp_color_manager_v1` (color-management-v1): the image
+//! description of the output the title is shown on. an output's description, unlike a surface's preferred one, needs
 //! no window: the title asks before its window is made, and a surface on no output gets the compositor's SDR default.
-//! Before the window is on an output there may be several it can open on; each is then described.
+//! before the window is on an output there may be several it can open on; each is then described.
 //!
-//! The query runs on its own event queue and its own registry, dispatched by the thread that asks, so it neither
+//! the query runs on its own event queue and its own registry, dispatched by the thread that asks, so it neither
 //! waits on nor disturbs the event thread.
 
 use std::cell::Cell;
@@ -35,10 +35,10 @@ const INFO_TARGET_LUMINANCE: u32 = 8;
 const INFO_TARGET_MAX_CLL: u32 = 9;
 const INFO_TARGET_MAX_FALL: u32 = 10;
 
-/// Roundtrips allowed for each answer; a compositor answers in one.
+/// roundtrips allowed for each answer; a compositor answers in one.
 const ROUNDTRIPS: usize = 4;
 
-/// The luminances of an output's image description, in cd/m² (nits). An event the compositor did not send is None.
+/// the luminances of an output's image description, in cd/m² (nits). an event the compositor did not send is None.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Luminance {
     /// `luminances`: the primary colour volume's range and its reference white.
@@ -83,7 +83,7 @@ fn build(wl_surface: *const WlInterface, wl_output: *const WlInterface) -> Inter
     let output = alloc_interface();
     let description = alloc_interface();
     let info = alloc_interface();
-    // SAFETY: each pointer is uniquely owned here until published immutably in `Interfaces`. Messages are in the
+    // SAFETY: each pointer is uniquely owned here until published immutably in `Interfaces`. messages are in the
     // protocol's order (color-management-v1, version 1); a signature's leading digit is the version it came in.
     unsafe {
         *manager = WlInterface {
@@ -165,7 +165,7 @@ fn build(wl_surface: *const WlInterface, wl_output: *const WlInterface) -> Inter
     }
 }
 
-/// What the dispatchers fill in: touched only by the asking thread, the one that dispatches the query's queue.
+/// what the dispatchers fill in: touched only by the asking thread, the one that dispatches the query's queue.
 struct Query {
     wl: &'static Wayland,
     interfaces: &'static Interfaces,
@@ -270,7 +270,7 @@ unsafe extern "C" fn dispatch_info(
     0
 }
 
-/// The proxies a query makes, destroyed in reverse on every path out.
+/// the proxies a query makes, destroyed in reverse on every path out.
 struct Made<'a> {
     display: &'a Display,
     queue: *mut c_void,
@@ -283,7 +283,7 @@ struct Made<'a> {
 }
 
 impl Made<'_> {
-    /// Sends `proxy`'s destructor request, which frees it.
+    /// sends `proxy`'s destructor request, which frees it.
     fn request(&self, proxy: *mut WlProxy, opcode: u32) {
         if proxy.is_null() {
             return;
@@ -296,7 +296,7 @@ impl Made<'_> {
         }
     }
 
-    /// Destroys what was made for one output, the newest first: the next output's take their place.
+    /// destroys what was made for one output, the newest first: the next output's take their place.
     fn release_output(&mut self) {
         if !self.info.is_null() {
             // SAFETY: live and this query's own; `done` ended the info object on the compositor's side.
@@ -330,8 +330,8 @@ impl Drop for Made<'_> {
 }
 
 impl Display {
-    /// The image description's luminances of each output the title's window may be shown on
-    /// (`WindowState::possible_outputs`), with the output as the log names it. One where the window is on an output
+    /// the image description's luminances of each output the title's window may be shown on
+    /// (`WindowState::possible_outputs`), with the output as the log names it. one where the window is on an output
     /// or is certain to open on one; else every output the compositor may place it on, for the asker to tell
     /// whether they agree: the answer is told to the title once, and one output's values taken for another's would
     /// be a guess.
@@ -404,9 +404,9 @@ impl Display {
                 q.done.set(false);
                 q.luminance.set(Luminance::default());
                 made.output = {
-                    // Held until the request is sent, so the wl_output cannot be released under it.
+                    // held until the request is sent, so the wl_output cannot be released under it.
                     let p = self.inner.proxies.lock().unwrap_or_else(|e| e.into_inner());
-                    // An output's id is its proxy's address (`dispatch_output`).
+                    // an output's id is its proxy's address (`dispatch_output`).
                     let wl_output = p.outputs.iter().copied().find(|&o| o as usize == id).ok_or("the output is gone")?;
                     let mut a = [WlArgument { o: ptr::null_mut() }, WlArgument { o: wl_output }];
                     (wl.proxy_marshal_array_flags)(
@@ -494,7 +494,7 @@ mod tests {
             .collect()
     }
 
-    /// Opcodes are positions: the ones this file sends and reads must sit where color-management-v1 puts them.
+    /// opcodes are positions: the ones this file sends and reads must sit where color-management-v1 puts them.
     #[test]
     fn opcodes_match_the_protocol() {
         let i = build(ptr::null(), ptr::null());

@@ -1,5 +1,5 @@
-//! Not seen, so a frame's lines are a lower bound: heap-indexed slots, spill-table tables, tables of vertex, geometry and amplification programs, indirect argument buffers, and pipelines not parsed yet.
-//! Recording threads only gather addresses and never parse a pipeline's programs; sizes and placement are looked up on a thread of this module's, in pieces so unified memory's lock is never held long.
+//! not seen, so a frame's lines are a lower bound: heap-indexed slots, spill-table tables, tables of vertex, geometry and amplification programs, indirect argument buffers, and pipelines not parsed yet.
+//! recording threads only gather addresses and never parse a pipeline's programs; sizes and placement are looked up on a thread of this module's, in pieces so unified memory's lock is never held long.
 
 use std::collections::HashSet;
 use std::hash::BuildHasherDefault;

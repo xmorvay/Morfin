@@ -23,7 +23,7 @@ pub(crate) enum ConsoleOnly {
     Rdpid(u8),
     /// SSE4a `extrq xmm, imm8 (length), imm8 (index)` / `extrq xmm1, xmm2` (`src` Some: the
     /// length and index in xmm2's bits 5:0 and 13:8): a bit field of the low quadword, moved
-    /// down and zero-extended (the high quadword zeroed). Registers are XMM numbers 0..15.
+    /// down and zero-extended (the high quadword zeroed). registers are XMM numbers 0..15.
     Extrq {
         dst: u8,
         src: Option<u8>,
@@ -43,7 +43,7 @@ pub(crate) enum ConsoleOnly {
     Ud2,
 }
 
-/// Second compiler form of a `clzero` loop (15 bytes total, with `clzero` at offset +7):
+/// second compiler form of a `clzero` loop (15 bytes total, with `clzero` at offset +7):
 ///
 /// ```text
 /// top: mov rax, a          ; [48|4C] 89 modrm        (3 bytes)
@@ -60,7 +60,7 @@ pub(crate) struct ClzeroLoop2 {
 
 pub(crate) const CMP_FLAGS: u32 = 0x8d5;
 
-/// The status flags `cmp a, b` leaves (CF, PF, AF, ZF, SF, OF) as `EFLAGS` bits.
+/// the status flags `cmp a, b` leaves (CF, PF, AF, ZF, SF, OF) as `EFLAGS` bits.
 pub(crate) fn cmp_flags(a: u64, b: u64) -> u32 {
     let r = a.wrapping_sub(b);
     u32::from(a < b)
@@ -81,7 +81,7 @@ pub(crate) fn compare_registers(code: &[u8]) -> Option<(u8, u8)> {
     ))
 }
 
-/// The `base` value left after a `clwb` loop finishes without wrapping past
+/// the `base` value left after a `clwb` loop finishes without wrapping past
 /// `u64::MAX`, or `None` if `add base, 0x40` would overflow or wrap (in which
 /// case we fall through to single-instruction `clwb` emulation).
 pub(crate) fn clwb_loop_end(base: u64, limit: u64) -> Option<u64> {
@@ -246,7 +246,7 @@ pub(crate) fn decode(code: &[u8]) -> Option<(ConsoleOnly, usize)> {
     match (*code.get(i + 1)?, code.get(i + 2).copied()) {
         (0x01, Some(0xFC)) => {
             // clzero (0F 01 FC); add rax, 0x40 (48 83 C0 40); cmp rax, <reg> ([48|4C] 39 modrm); jb -12 (72 F4)
-            // Only without prefixes (`i == 0`), comparing `rax` against a distinct register (`end_reg != 0`),
+            // only without prefixes (`i == 0`), comparing `rax` against a distinct register (`end_reg != 0`),
             // so `jb -12` lands on byte 0 and the limit does not move with `rax`.
             if i == 0
                 && code.len() >= 12
@@ -352,9 +352,9 @@ impl MissingFeatures {
 pub(crate) enum StaticSite {
     Nop { offset: usize, len: usize },
     Replace3 { offset: usize, bytes: [u8; 3] },
-    /// Replace the 12-byte `clzero; add rax, 0x40; cmp rax, reg; jb -12` loop at `offset`.
+    /// replace the 12-byte `clzero; add rax, 0x40; cmp rax, reg; jb -12` loop at `offset`.
     ClzeroLoop1 { offset: usize, cmp: [u8; 3] },
-    /// Replace the 15-byte `mov rax, a; add a, 0x40; clzero; cmp a, b; jb -15` loop at `offset`.
+    /// replace the 15-byte `mov rax, a; add a, 0x40; clzero; cmp a, b; jb -15` loop at `offset`.
     ClzeroLoop2 {
         offset: usize,
         mov_add: [u8; 7],
@@ -510,7 +510,7 @@ pub(crate) fn x86_64_insn_len(code: &[u8]) -> Option<usize> {
         }
         0x6B | 0x80 | 0x83 | 0xC0 | 0xC1 | 0xC6 => i + 1 + modrm_len(code.get(i + 1..)?)? + 1,
         0x69 | 0x81 | 0xC7 => i + 1 + modrm_len(code.get(i + 1..)?)? + immz(),
-        // Group 3 (F6/F7): /0 and /1 (TEST) take an immediate; /2..7 do not
+        // group 3 (F6/F7): /0 and /1 (TEST) take an immediate; /2..7 do not
         0xF6 => {
             let modrm = *code.get(i + 1)?;
             let imm = usize::from((modrm >> 3) & 7 <= 1);
@@ -559,7 +559,7 @@ pub(crate) fn x86_64_insn_len(code: &[u8]) -> Option<usize> {
     (len <= 15 && len <= code.len()).then_some(len)
 }
 
-/// If the instruction at `insn` is a direct relative branch (`jmp`/`jcc`/`loop*`),
+/// if the instruction at `insn` is a direct relative branch (`jmp`/`jcc`/`loop*`),
 /// returns its target offset relative to the start of the function containing `offset`.
 fn relative_branch_target(insn: &[u8], offset: usize, func_len: usize) -> Option<usize> {
     let mut i = 0;
@@ -590,7 +590,7 @@ fn relative_branch_target(insn: &[u8], offset: usize, func_len: usize) -> Option
 ///
 /// Conservative: if any byte in the function fails x86-64 length decoding (e.g. inline
 /// data or an unsupported encoding), returns an empty list rather than risking a false
-/// positive inside an immediate or displacement. Multi-instruction `clzero` loops are
+/// positive inside an immediate or displacement. multi-instruction `clzero` loops are
 /// only emitted if no branch within the function targets their interior.
 pub(crate) fn scan_function(code: &[u8], missing: MissingFeatures) -> Vec<StaticSite> {
     if !missing.any() || code.is_empty() {
@@ -989,7 +989,7 @@ mod tests {
             clzero: true,
         };
         // `mov eax, 0x00fa010f` contains the bytes `0f 01 fa` (monitorx) inside its immediate!
-        // Followed by real `monitorx`, `mwaitx`, `clwb [rax]`, `clzero` loop 1, `clzero` loop 2, `ret`.
+        // followed by real `monitorx`, `mwaitx`, `clwb [rax]`, `clzero` loop 1, `clzero` loop 2, `ret`.
         let mut func = Vec::new();
         func.extend([0xb8, 0x0f, 0x01, 0xfa, 0x00]); // mov eax, 0x00fa010f (5 bytes; must NOT match!)
         let off_monitorx = func.len();

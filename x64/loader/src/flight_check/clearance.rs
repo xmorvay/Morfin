@@ -309,7 +309,7 @@ impl Volume {
         let finish = self.end_xyz.map(f64::from);
         let axis = difference(finish, start);
         let length_squared = dot(axis, axis);
-        // Distance to the chord is convex, so its maximum over the control hull bounds the curve.
+        // distance to the chord is convex, so its maximum over the control hull bounds the curve.
         let deviation = bezier.into_iter().fold(0.0_f64, |bound, point| {
             let u = if length_squared == 0.0 {
                 0.0
@@ -392,7 +392,7 @@ impl Curve {
             std::array::from_fn(|axis| finish[axis] - end_tangent[axis] / 3.0),
             finish,
         ];
-        // Bound the runtime f32 Hermite basis, products and sums over 0 <= u <= 1.
+        // bound the runtime f32 Hermite basis, products and sums over 0 <= u <= 1.
         let roundoff_m = 64.0
             * f64::from(f32::EPSILON)
             * (norm(start) + norm(finish) + norm(start_tangent) + norm(end_tangent));
@@ -409,7 +409,7 @@ impl Curve {
 }
 
 fn knot_velocity(route: &[Waypoint], knot: usize) -> [f32; 3] {
-    // Mirrors flight::rates: the first knot rests only when the route starts with a hold, otherwise it starts at the first leg's speed.
+    // mirrors flight::rates: the first knot rests only when the route starts with a hold, otherwise it starts at the first leg's speed.
     if knot == 0 {
         if route[0].seconds > 0.0 {
             return [0.0; 3];
@@ -421,7 +421,7 @@ fn knot_velocity(route: &[Waypoint], knot: usize) -> [f32; 3] {
     if knot + 1 == route.len() {
         return [0.0; 3];
     }
-    // Local time lands exactly at u = 0 of the outgoing leg and keeps both tangent neighbors.
+    // local time lands exactly at u = 0 of the outgoing leg and keeps both tangent neighbors.
     let mut neighbors = [
         route[knot - 1].clone(),
         route[knot].clone(),
@@ -784,7 +784,7 @@ mod tests {
 
     #[test]
     fn knot_velocity_starts_the_first_leg_like_the_flown_curve() {
-        // A zero-hold route starts at the first leg's speed; a held route and the last knot rest.
+        // a zero-hold route starts at the first leg's speed; a held route and the last knot rest.
         let cases = [
             ("no hold", 0.0, 0, [1.0, 0.0, 0.0]),
             ("hold", 3.0, 0, [0.0; 3]),
@@ -797,7 +797,7 @@ mod tests {
             assert_eq!(route.len(), 2, "{name}");
             assert_eq!(route[0].at, [0.0; 3], "{name}");
             assert_eq!(route[1].at, [20.0, 0.0, 0.0], "{name}");
-            // The rule keys on the first waypoint's hold, so pin the parsed value too.
+            // the rule keys on the first waypoint's hold, so pin the parsed value too.
             assert_eq!(route[0].seconds, first_seconds, "{name}");
 
             let got = knot_velocity(route, knot);

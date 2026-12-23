@@ -1,4 +1,4 @@
-//! Discriminating descriptor inputs, compared against the production translator.
+//! discriminating descriptor inputs, compared against the production translator.
 use super::{BASE, check_writes, fixtures, images};
 use fixtures::{Case, EXPOSURE, PASS, SCENE};
 use morfin_gpu::vk::{ffi::VkPipeline, harness::Runner};
@@ -68,7 +68,7 @@ pub fn descriptors(r: &Runner, pipes: [VkPipeline; 2]) {
     fixtures::unit_exposure(&mut d);
     let _inputs = images::inputs(r, c, &mut d, 0);
     let mut snapshots = Vec::new();
-    // A 2x2 RG16F motion texture sampled over 8x4 output pixels exposes
+    // a 2x2 RG16F motion texture sampled over 8x4 output pixels exposes
     // point/linear mistakes hidden by sampling only at matching texel centers.
     for values in [[0u32; 4], [0, 0x3400, 0x3400, 0]] {
         let data: Vec<_> = values.into_iter().flat_map(u32::to_le_bytes).collect();
@@ -107,7 +107,7 @@ pub fn descriptors(r: &Runner, pipes: [VkPipeline; 2]) {
     );
     d[descriptor..][..4].copy_from_slice(&original);
 
-    // Scalar constant-buffer normalization discards descriptor format/OOB
+    // scalar constant-buffer normalization discards descriptor format/OOB
     // mode and high word-1 flags, but retains address, stride and extent.
     d[descriptor + 1] |= 0xc0000000;
     d[descriptor + 3] = 0;

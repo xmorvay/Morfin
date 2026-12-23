@@ -122,7 +122,7 @@ impl std::error::Error for PatchError {
 }
 
 /// # Safety
-/// No other reference to those bytes may be in use while `f` runs, other than the code that
+/// no other reference to those bytes may be in use while `f` runs, other than the code that
 /// executes from them; what `f` writes is what the program will find there.
 pub unsafe fn patch<R>(at: usize, len: usize, f: impl FnOnce(&mut [u8]) -> R) -> io::Result<R> {
     // SAFETY: as this function's contract.
@@ -130,7 +130,7 @@ pub unsafe fn patch<R>(at: usize, len: usize, f: impl FnOnce(&mut [u8]) -> R) ->
 }
 
 /// # Safety
-/// As [`patch`].
+/// as [`patch`].
 pub unsafe fn patch_reporting<R>(
     at: usize,
     len: usize,
@@ -195,7 +195,7 @@ pub fn code_with_data(bytes: &[u8], data: usize) -> io::Result<(NonNull<u8>, Non
     let mut mapping = Mapping::anonymous(total, Access::ReadWrite)?;
     mapping.as_mut_slice().ok_or_else(invalid)?[..bytes.len()].copy_from_slice(bytes);
     mapping.protect(0..code_len, Access::ReadExecute)?;
-    // The code lives for the process: never unmapped.
+    // the code lives for the process: never unmapped.
     let code = std::mem::ManuallyDrop::new(mapping).addr();
     Ok((
         NonNull::new(code as *mut u8).ok_or_else(invalid)?,
@@ -230,7 +230,7 @@ pub fn near(range: Range<usize>, len: usize) -> io::Result<NonNull<u8>> {
     NonNull::new(base as *mut u8).ok_or_else(invalid)
 }
 
-/// Closes `len` bytes of a [`near`] mapping from `at` (whole pages) as code: read and execute from
+/// closes `len` bytes of a [`near`] mapping from `at` (whole pages) as code: read and execute from
 /// here on, and written again only through [`patch`].
 pub fn seal(at: NonNull<u8>, len: usize) -> io::Result<()> {
     protect(at.as_ptr() as usize, len, Access::ReadExecute)
@@ -238,8 +238,8 @@ pub fn seal(at: NonNull<u8>, len: usize) -> io::Result<()> {
         .map_err(|refused| io::Error::from_raw_os_error(refused.errno()))
 }
 
-/// Gives a [`near`] mapping back, for one whose code was never built or that nothing jumps to any
-/// more. Nothing may refer to it.
+/// gives a [`near`] mapping back, for one whose code was never built or that nothing jumps to any
+/// more. nothing may refer to it.
 pub fn unmap_near(at: NonNull<u8>) {
     let _ = release(at.as_ptr() as usize);
 }
@@ -342,7 +342,7 @@ mod tests {
         let r = unsafe {
             patch_reporting(at + page - 1, page + 2, |b| {
                 b.fill(7);
-                // While the bytes are in, the middle page becomes one that is never writable: its
+                // while the bytes are in, the middle page becomes one that is never writable: its
                 // read and write cannot be put back.
                 never_writable(at + page);
             })
@@ -370,7 +370,7 @@ mod tests {
 
     #[test]
     fn an_unmapped_address_is_refused_and_nothing_is_called() {
-        // The first pages are below `vm.mmap_min_addr`: never mapped, whatever other tests map.
+        // the first pages are below `vm.mmap_min_addr`: never mapped, whatever other tests map.
         let at = page_size();
         let mut called = false;
         // SAFETY: the range is not mapped; `patch` must refuse before touching it.

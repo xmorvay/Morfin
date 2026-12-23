@@ -1,4 +1,4 @@
-//! Deterministic synthetic inputs. Slots are byte offsets in the two tables.
+//! deterministic synthetic inputs. slots are byte offsets in the two tables.
 use super::BASE;
 
 pub const SCENE: usize = 0;
@@ -49,7 +49,7 @@ impl Case {
             "clear" | "clear-mask" | "simple" | "no-history" | "mixed" | "noise" | "edges"
         )
     }
-    // Use signed zeros, negative previous depths and values next to
+    // use signed zeros, negative previous depths and values next to
     // the motion and shared-exponent thresholds.
     fn edge_value(self, slot: u32, x: u32, y: u32, v: u32, k: u32) -> Option<u32> {
         Some(match slot {
@@ -109,14 +109,14 @@ impl Case {
                     _ => t,
                 }
             }
-            // Leave an unset exponent bit in each R11G11B10 component.
+            // leave an unset exponent bit in each R11G11B10 component.
             0x60 | 0x160 => k & 0xf79c_e79e,
             0x100 => [0, 4, 8, 12][((k >> 4) & 3) as usize],
             _ => return None,
         })
     }
 
-    // Stencil and the material mask are integer green reads. Motion is RG16F.
+    // stencil and the material mask are integer green reads. motion is RG16F.
     // 0x20 is R16F. 0x80 packs material, roughness and age into one byte.
     fn value(self, slot: u32, x: u32, y: u32) -> u32 {
         let v = self.at(x, y);
@@ -131,9 +131,9 @@ impl Case {
                         0x3800b800
                     }
                 }
-                // Previous depth 4.5 against 4.0. With 1/8 relative error, the
+                // previous depth 4.5 against 4.0. with 1/8 relative error, the
                 // stationary threshold (12) kills a tap and the moving one (4)
-                // keeps it. Alternate columns and swap the first lane.
+                // keeps it. alternate columns and swap the first lane.
                 (0x820, "mixed-slow" | "mixed-fast") => {
                     if (x % 2 == 1) == (self.name == "mixed-slow") {
                         0x3400
@@ -313,7 +313,7 @@ impl Case {
         }
         data
     }
-    // Two descriptor tables followed by seven constant buffers. All
+    // two descriptor tables followed by seven constant buffers. all
     // addresses point inside the replay allocation.
     pub fn words(self) -> Vec<u32> {
         let mut d = vec![0u32; 16384];
@@ -390,7 +390,7 @@ impl Case {
         d[(CONTROLS + 0x2c) / 4] = self.packed as u32;
         d[(CONTROLS + 0x84) / 4] = 16;
         d[(CONTROLS + 0x88) / 4] = 16;
-        // Low GI omits the normal check. Matching history must survive even
+        // low GI omits the normal check. matching history must survive even
         // with zero previous normals, while the other rejection gates still apply.
         if matches!(
             self.name,
@@ -410,7 +410,7 @@ impl Case {
             d[EXPOSURE / 4] = [1f32, 1.235, 0.01, 100., 0.063][(k % 5) as usize].to_bits();
             d[(EXPOSURE + 4) / 4] = (1.0 / f32::from_bits(d[EXPOSURE / 4])).to_bits();
             if self.name == "edges" {
-                // Vary rejection and confidence alongside camera jitter,
+                // vary rejection and confidence alongside camera jitter,
                 // history strength and both exposure scales.
                 d[PREV_EXPOSURE / 4] =
                     [1.125f32, 0.0625, 1., 0.25, 16., 0.001][(k % 6) as usize].to_bits();

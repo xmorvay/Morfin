@@ -1,13 +1,13 @@
-//! Which action a prompt is for.
+//! which action a prompt is for.
 //!
-//! The title makes a prompt's icons from one binding of its action: +0x1b4e4a0 (Series 1.0.2.1)
+//! the title makes a prompt's icons from one binding of its action: +0x1b4e4a0 (Series 1.0.2.1)
 //! takes that binding's descriptor (rcx: record count at +4, records at +8; its callers +0x1b4e450
 //! and +0x22d9ce0 pass `[[x+8]+0x10]`, a binding's +0x10) and, through +0x1b4e590, asks the icon
-//! function (+0x1b4e7c0, [`super::icon_number_for`]) for each record's source. A descriptor belongs
+//! function (+0x1b4e7c0, [`super::icon_number_for`]) for each record's source. a descriptor belongs
 //! to one binding of one action, so with +0x1b4e4a0 wrapped the icon function knows the action of
 //! every picture it is asked for ([`crate::keyboard_events::action_of_descriptor`]).
 //!
-//! A prompt made while the keyboard is in use asks for its key's cap and is never asked again. When
+//! a prompt made while the keyboard is in use asks for its key's cap and is never asked again. when
 //! a controller is then used, the cap's live icon shows the button of **this prompt's action**
 //! ([`cap_action`]); a key with actions on several buttons does not say which one it is.
 
@@ -15,8 +15,8 @@ use std::cell::Cell;
 use morfin_probe::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// The icon-list maker and its first 16 bytes (`push r15; push r14; push r13; push r12; push rsi;
-/// push rdi; push rbp; push rbx; sub rsp, 0x38`, all position independent). It reads no stack
+/// the icon-list maker and its first 16 bytes (`push r15; push r14; push r13; push r12; push rsi;
+/// push rdi; push rbp; push rbx; sub rsp, 0x38`, all position independent). it reads no stack
 /// argument and no vector register.
 const MAKER: usize = 0x1b4_e4a0;
 const MAKER_HEAD: [u8; 16] = [
@@ -28,7 +28,7 @@ static ORIGINAL: AtomicUsize = AtomicUsize::new(0);
 type Maker = unsafe extern "win64" fn(usize, usize, usize, usize) -> usize;
 
 thread_local! {
-    /// The descriptor the icon-list maker works on, on this thread (0: none).
+    /// the descriptor the icon-list maker works on, on this thread (0: none).
     static MAKING: Cell<usize> = const { Cell::new(0) };
 }
 
@@ -42,7 +42,7 @@ unsafe extern "win64" fn maker(desc: usize, out: usize, r8: usize, r9: usize) ->
 }
 
 /// # Safety
-/// Before any title thread runs; `base` is the mapped image.
+/// before any title thread runs; `base` is the mapped image.
 pub(super) unsafe fn install(base: usize) -> bool {
     // SAFETY: per the caller.
     let placed = unsafe { crate::hooks::trampoline(base + MAKER, &MAKER_HEAD, maker as Maker as usize) };
@@ -52,17 +52,17 @@ pub(super) unsafe fn install(base: usize) -> bool {
     placed.is_some()
 }
 
-/// The action (id, object) whose binding the icon function is being asked about now, on this
+/// the action (id, object) whose binding the icon function is being asked about now, on this
 /// thread: none outside the icon-list maker.
 pub(crate) fn asking() -> Option<(u32, usize)> {
     let desc = MAKING.with(Cell::get);
     crate::keyboard_events::action_of_descriptor(desc)
 }
 
-/// Each key cap a prompt was made with, and the action of the last prompt made with it.
+/// each key cap a prompt was made with, and the action of the last prompt made with it.
 static CAP_ACTIONS: Mutex<Vec<(u32, u32, usize)>> = Mutex::new(Vec::new());
 
-/// A prompt of action `(id, object)` was made with key cap `cap` (the keyboard in use).
+/// a prompt of action `(id, object)` was made with key cap `cap` (the keyboard in use).
 pub(crate) fn note_cap(cap: u32, id: u32, action: usize) {
     let mut caps = CAP_ACTIONS.lock().unwrap_or_else(|p| p.into_inner());
     match caps.iter_mut().find(|c| c.0 == cap) {
@@ -98,7 +98,7 @@ fn log_cap_changed(cap: u32, was: u32, was_action: usize, id: u32, action: usize
     }
 }
 
-/// The action of the last prompt made with key cap `cap`, if its object still has that id.
+/// the action of the last prompt made with key cap `cap`, if its object still has that id.
 pub(crate) fn cap_action(cap: u32) -> Option<usize> {
     let caps = CAP_ACTIONS.lock().unwrap_or_else(|p| p.into_inner());
     let &(_, id, action) = caps.iter().find(|c| c.0 == cap)?;
@@ -106,7 +106,7 @@ pub(crate) fn cap_action(cap: u32) -> Option<usize> {
     (action != 0 && unsafe { std::ptr::read_volatile((action + 0x128) as *const u32) } == id).then_some(action)
 }
 
-/// Each distinct (source asked, action) once: what the icon function's asks were for.
+/// each distinct (source asked, action) once: what the icon function's asks were for.
 pub(crate) fn log_asked(code: u32, a: u8, b: u8, number: i32, asked: Option<(u32, usize)>) {
     static SEEN: Mutex<Vec<(u32, u8, u8, u32)>> = Mutex::new(Vec::new());
     let id = asked.map_or(0, |(id, _)| id);
@@ -138,11 +138,11 @@ fn pictured(code: u32, a: u8, b: u8) -> (u32, u8, u8) {
     }
 }
 
-/// Each pad source a prompt asked for while the keyboard was in use, and the action of the last
+/// each pad source a prompt asked for while the keyboard was in use, and the action of the last
 /// prompt made with it: (code, a, b, id, object).
 static SOURCE_ACTIONS: Mutex<Vec<(u32, u8, u8, u32, usize)>> = Mutex::new(Vec::new());
 
-/// A prompt of action `(id, object)` asked for pad source (code, a, b) with the keyboard in use:
+/// a prompt of action `(id, object)` asked for pad source (code, a, b) with the keyboard in use:
 /// its action's first binding is the pad's, though it may have a key of its own.
 pub(crate) fn note_source(code: u32, a: u8, b: u8, id: u32, action: usize) {
     let (code, a, b) = pictured(code, a, b);
@@ -154,7 +154,7 @@ pub(crate) fn note_source(code: u32, a: u8, b: u8, id: u32, action: usize) {
     }
 }
 
-/// The action of the last prompt made with pad source (code, a, b), while it is active and its
+/// the action of the last prompt made with pad source (code, a, b), while it is active and its
 /// object still has that id.
 pub(crate) fn source_action(code: u32, a: u8, b: u8) -> Option<u32> {
     let (code, a, b) = pictured(code, a, b);

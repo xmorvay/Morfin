@@ -42,7 +42,7 @@ fn fd(s: usize) -> Option<c_int> {
     fd
 }
 
-/// Winsock's error for a host `errno`: the BSD number plus 10000, as Winsock numbers them, except
+/// winsock's error for a host `errno`: the BSD number plus 10000, as Winsock numbers them, except
 /// where Linux numbers differ.
 fn wsa_error(errno: c_int) -> u32 {
     let bsd = match errno {
@@ -53,7 +53,7 @@ fn wsa_error(errno: c_int) -> u32 {
         libc::EINVAL => 22,
         libc::EMFILE | libc::ENFILE => 24,
         libc::EAGAIN => 35,
-        // A connect that goes on in the background: Winsock says it would block.
+        // a connect that goes on in the background: Winsock says it would block.
         libc::EINPROGRESS => 35,
         libc::EALREADY => 37,
         libc::ENOTSOCK => 38,
@@ -185,7 +185,7 @@ fn win_addr(a: SocketAddr) -> Vec<u8> {
     b
 }
 
-/// Writes `a` to the caller's `addr` of `*len` bytes, truncated to it, and the whole length to
+/// writes `a` to the caller's `addr` of `*len` bytes, truncated to it, and the whole length to
 /// `*len`, as Winsock does; a buffer too small for any address is `WSAEFAULT`.
 unsafe fn write_addr(a: Option<SocketAddr>, addr: *mut u8, len: *mut c_int) -> bool {
     if addr.is_null() || len.is_null() {
@@ -206,7 +206,7 @@ unsafe fn write_addr(a: Option<SocketAddr>, addr: *mut u8, len: *mut c_int) -> b
     true
 }
 
-/// Outside a loopback-only network namespace with `lo` up, `socket()` refuses with `WSAENETDOWN`
+/// outside a loopback-only network namespace with `lo` up, `socket()` refuses with `WSAENETDOWN`
 /// rather than leak traffic onto the host network.
 fn ensure_isolated() -> Result<(), ()> {
     static ISOLATED: AtomicBool = AtomicBool::new(false);
@@ -256,7 +256,7 @@ pub(crate) unsafe extern "win64" fn WSASetLastError(err: c_int) {
     set_last_error(err as u32);
 }
 
-/// An IPv6 socket is IPv6 only until `IPV6_V6ONLY` says otherwise, as Windows makes it.
+/// an IPv6 socket is IPv6 only until `IPV6_V6ONLY` says otherwise, as Windows makes it.
 pub(crate) unsafe extern "win64" fn socket(af: c_int, kind: c_int, protocol: c_int) -> usize {
     let family = match u16::try_from(af) {
         Ok(WIN_AF_INET) => libc::AF_INET,
@@ -302,7 +302,7 @@ pub(crate) unsafe extern "win64" fn bind(s: usize, addr: *const u8, len: c_int) 
     };
     // SAFETY: the caller's address.
     let Some(a) = (unsafe { read_addr(addr, len) }) else {
-        // No address at all is the caller's fault; one that is not IP is no address here, as
+        // no address at all is the caller's fault; one that is not IP is no address here, as
         // the Wine path's guard has it.
         set_last_error(if addr.is_null() || len < 2 { WSAEFAULT } else { WSAEADDRNOTAVAIL });
         return SOCKET_ERROR;
@@ -335,7 +335,7 @@ pub(crate) unsafe extern "win64" fn listen(s: usize, backlog: c_int) -> c_int {
         Err(failed) => return failed,
     };
     if local.is_none_or(|a| a.port() == 0) {
-        // Winsock requires `bind` before `listen` (`WSAEINVAL`); Linux would auto-bind.
+        // winsock requires `bind` before `listen` (`WSAEINVAL`); Linux would auto-bind.
         once("network listen on an unbound socket refused", fd.to_string());
         set_last_error(WSAEINVAL);
         return SOCKET_ERROR;
@@ -384,7 +384,7 @@ pub(crate) unsafe extern "win64" fn connect(s: usize, addr: *const u8, len: c_in
         if errno() != libc::EINTR {
             return host_failed();
         }
-        // Interrupted, the connect goes on in the kernel (see `through_signals`): it is done when
+        // interrupted, the connect goes on in the kernel (see `through_signals`): it is done when
         // the socket is writable, within the socket's send timeout, and says how in `SO_ERROR`.
         if !ready_within_timeout(fd, true, std::time::Instant::now()) {
             set_errno(libc::ETIMEDOUT);
@@ -525,7 +525,7 @@ pub(crate) unsafe extern "win64" fn recv(s: usize, buf: *mut c_char, len: c_int,
     let (Some(fd), Some(flags)) = (fd(s), msg_flags(flags)) else {
         return SOCKET_ERROR;
     };
-    // The kernel writes into the caller's buffer: write-watched card pages are opened for it.
+    // the kernel writes into the caller's buffer: write-watched card pages are opened for it.
     let _opened = morfin_linux::mem::dirty::open(buf as usize, len.max(0) as usize);
     // SAFETY: the caller's `len` bytes.
     sent(fd, through_signals(fd, false, || unsafe { libc::recv(fd, buf.cast(), len.max(0) as usize, flags) }))
@@ -573,7 +573,7 @@ pub(crate) unsafe extern "win64" fn recvfrom(
     // SAFETY: all-zero is a valid `sockaddr_storage`.
     let mut storage: libc::sockaddr_storage = unsafe { std::mem::zeroed() };
     let mut size = size_of::<libc::sockaddr_storage>() as libc::socklen_t;
-    // The kernel writes into the caller's buffer: write-watched card pages are opened for it.
+    // the kernel writes into the caller's buffer: write-watched card pages are opened for it.
     let opened = morfin_linux::mem::dirty::open(buf as usize, len.max(0) as usize);
     // SAFETY: the caller's `len` bytes; room for any address.
     let n = through_signals(fd, false, || unsafe {
@@ -616,7 +616,7 @@ enum Opt {
     Linger,
     DontLinger,
     Error,
-    /// Accepted and nothing to do: `SO_EXCLUSIVEADDRUSE` (Linux never lets another socket
+    /// accepted and nothing to do: `SO_EXCLUSIVEADDRUSE` (Linux never lets another socket
     /// take a bound port).
     Nothing,
 }
@@ -644,7 +644,7 @@ fn option(level: c_int, name: c_int) -> Option<Opt> {
     })
 }
 
-/// An `int` option value the caller passes in `len` bytes (Winsock takes a `BOOL` in 1 byte too).
+/// an `int` option value the caller passes in `len` bytes (Winsock takes a `BOOL` in 1 byte too).
 unsafe fn int_value(value: *const c_char, len: c_int) -> Option<c_int> {
     if value.is_null() || len < 1 {
         return None;
@@ -908,7 +908,7 @@ pub(crate) unsafe extern "win64" fn select(
             .iter()
             .filter(|&&(w, _)| w == which)
             .map(|&(_, i)| &polls[i])
-            // A hang-up or an error makes a socket readable; a failed connect shows in the except
+            // a hang-up or an error makes a socket readable; a failed connect shows in the except
             // set, not the write set, as Winsock reports it.
             .filter(|p| match events {
                 libc::POLLIN => p.revents & (libc::POLLIN | libc::POLLERR | libc::POLLHUP) != 0,
@@ -953,7 +953,7 @@ pub(crate) unsafe extern "win64" fn gethostname(name: *mut c_char, len: c_int) -
     0
 }
 
-/// The addresses a name has without asking the network: `localhost` and the empty name (this
+/// the addresses a name has without asking the network: `localhost` and the empty name (this
 /// machine's addresses on Windows, its loopback ones here; IPv6 first, as Windows orders them),
 /// an IP literal, or none (logged) for any other name.
 fn addresses(name: &str) -> Option<Vec<IpAddr>> {
@@ -1209,7 +1209,7 @@ pub fn resolve(dll: &str, name: &str) -> Option<usize> {
 
 const _: () = assert!(size_of::<AddrInfo>() == 48 && size_of::<FdSet>() == 520);
 
-/// Held by every test that makes sockets: a descriptor one closes may be the next one another
+/// held by every test that makes sockets: a descriptor one closes may be the next one another
 /// test is given, and a close checked twice would close that one.
 #[cfg(test)]
 pub(crate) static TEST_SOCKETS: Mutex<()> = Mutex::new(());
@@ -1224,7 +1224,7 @@ const NAMESPACE_TESTS: &[&str] = &[
     "winsock::tests::recv_and_recvfrom_read_into_the_card_driver_s_watched_pages",
 ];
 
-// One `unshare -rn` child runs all of these, and each caller reads its own line of the result.
+// one `unshare -rn` child runs all of these, and each caller reads its own line of the result.
 #[cfg(test)]
 fn in_loopback_namespace(test_name: &str, body: impl FnOnce()) {
     if morfin_linux::net::is_loopback_only().unwrap_or(false) {

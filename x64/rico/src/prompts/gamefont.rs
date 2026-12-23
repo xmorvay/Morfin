@@ -1,4 +1,4 @@
-//! The title's font library (a movie of `DefineFont3` tags) is handed over first, before the icon movie (Series 1.0.2.1); only the two key-cap faces are kept, in memory.
+//! the title's font library (a movie of `DefineFont3` tags) is handed over first, before the icon movie (Series 1.0.2.1); only the two key-cap faces are kept, in memory.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;

@@ -1,12 +1,12 @@
 //! Units: an element is a texel, or a 4x4 block of a block-compressed
-//! format. Mips of one array slice (or one depth slab of a thick 3D texture)
+//! format. mips of one array slice (or one depth slab of a thick 3D texture)
 //! are stored together, smallest first: the mip tail (the small mips sharing
 //! one block) at offset 0, mip 0 last.
 //!
 //! Copyright (C) 2007-2026 Advanced Micro Devices, Inc. All rights reserved.
 //! SPDX-License-Identifier: MIT
 //!
-//! Permission is hereby granted, free of charge, to any person obtaining a
+//! permission is hereby granted, free of charge, to any person obtaining a
 //! copy of this software and associated documentation files (the
 //! "Software"), to deal in the Software without restriction, including
 //! without limitation the rights to use, copy, modify, merge, publish,
@@ -14,10 +14,10 @@
 //! persons to whom the Software is furnished to do so, subject to the
 //! following conditions: the above copyright notice and this permission
 //! notice shall be included in all copies or substantial portions of the
-//! Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+//! software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
 //! EXPRESS OR IMPLIED.
 
-/// A swizzle mode, by its hardware number (addrlib's `ADDR_SW_*` order).
+/// a swizzle mode, by its hardware number (addrlib's `ADDR_SW_*` order).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Swizzle(pub u32);
 
@@ -67,16 +67,16 @@ impl Swizzle {
         self.0 == 24
     }
 
-    /// Pipe and bank XOR modes (`_T`, `_X`): their addresses depend on the
+    /// pipe and bank XOR modes (`_T`, `_X`): their addresses depend on the
     /// GPU's pipe configuration.
     pub fn xor(self) -> bool {
         self.0 >= 16
     }
 }
 
-/// The GPU's pipe and packer counts (log2), from its address configuration
+/// the GPU's pipe and packer counts (log2), from its address configuration
 /// (`GB_ADDR_CONFIG`): the addresses of the XOR modes depend on them, the
-/// others' do not. Pipe interleave is 256 bytes on every console.
+/// others' do not. pipe interleave is 256 bytes on every console.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Pipes {
     pub pipes_log2: u32,
@@ -106,23 +106,23 @@ pub use resource::{
     USAGE_CHROMA, USAGE_DATA, USAGE_DEPTH, USAGE_LUMA, USAGE_STENCIL,
 };
 
-/// A block's swizzle pattern (generated in `patterns.rs`): for each address
+/// a block's swizzle pattern (generated in `patterns.rs`): for each address
 /// bit inside the block, low to high, the element coordinate bits whose
 /// parity it takes ([`x`], [`y`] and [`z`] bits; 0 for the bytes inside an
-/// element). Coordinates above the block take part in the XOR modes.
+/// element). coordinates above the block take part in the XOR modes.
 struct Pattern {
     swizzle: Swizzle,
-    /// The 3D pattern of a thick block; else z is the array or depth slice.
+    /// the 3D pattern of a thick block; else z is the array or depth slice.
     thick: bool,
     gfx11: bool,
-    /// The configuration an XOR mode's pattern is for; `None` for the modes
+    /// the configuration an XOR mode's pattern is for; `None` for the modes
     /// without XOR, whose patterns hold for every one.
     pipes: Option<Pipes>,
     element_log2: u32,
     bits: &'static [u64],
 }
 
-/// Coordinate bits of a pattern's address bit: x in bits 0-15, y 16-31, z
+/// coordinate bits of a pattern's address bit: x in bits 0-15, y 16-31, z
 /// 32-47.
 const fn x(bit: u32) -> u64 {
     1 << bit
@@ -136,14 +136,14 @@ const fn z(bit: u32) -> u64 {
     1 << (32 + bit)
 }
 
-/// Bits of a coordinate: every extent is below 2^14 ([`MAX_EXTENT`]).
+/// bits of a coordinate: every extent is below 2^14 ([`MAX_EXTENT`]).
 const COORD_BITS: usize = 14;
 
-/// For each axis and coordinate bit, the address bits inside a block it
+/// for each axis and coordinate bit, the address bits inside a block it
 /// flips: a pattern's address bits read the other way round.
 type Flips = [[u32; COORD_BITS]; 3];
 
-/// The pattern of a mode, if this module has it: every mode the console
+/// the pattern of a mode, if this module has it: every mode the console
 /// lays out but the variable-block ones, single-sampled.
 fn flips(
     swizzle: Swizzle,
@@ -200,23 +200,23 @@ pub struct Desc {
     pub dimension: Dimension,
     pub width: u32,
     pub height: u32,
-    /// Depth of a 3D texture, else the array size.
+    /// depth of a 3D texture, else the array size.
     pub depth: u32,
     pub mips: u32,
     pub element_bytes: u32,
-    /// Texels per element side: 1, or 4 for block compression.
+    /// texels per element side: 1, or 4 for block compression.
     pub block: u32,
     pub samples: u32,
     pub swizzle: Swizzle,
 }
 
-/// Elements along one side of mip `mip`, as data and copies see it: texels
+/// elements along one side of mip `mip`, as data and copies see it: texels
 /// halve rounding down (to at least 1), then round up to whole elements.
 fn dim(texels: u32, mip: u32, block: u32) -> u32 {
     (texels >> mip).max(1).div_ceil(block)
 }
 
-/// Elements along one side of mip `mip` for placement (padding, tail,
+/// elements along one side of mip `mip` for placement (padding, tail,
 /// offsets): addrlib halves mip 0's elements rounding up, which can be one
 /// more than [`dim`] for odd sizes.
 fn padded_dim(texels: u32, mip: u32, block: u32) -> u32 {
@@ -232,7 +232,7 @@ pub struct Mip {
     pub rows: u32,
     pub depth_pitch: u32,
     pub offset: u64,
-    /// In the mip tail: byte offset inside the tail block and the element
+    /// in the mip tail: byte offset inside the tail block and the element
     /// position the mip starts at.
     pub tail: Option<Tail>,
 }
@@ -247,11 +247,11 @@ pub struct Tail {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Layout {
     pub desc: Desc,
-    /// Block dimensions in elements (linear: the pitch alignment, 1, 1).
+    /// block dimensions in elements (linear: the pitch alignment, 1, 1).
     pub block: [u32; 3],
     /// 3D blocks span `block[2]` depth slices (GFX10 3D `S` and `D` modes).
     pub thick: bool,
-    /// Array slices, depth slabs of `block[2]` slices (thick), or depth
+    /// array slices, depth slabs of `block[2]` slices (thick), or depth
     /// slices (thin and linear 3D).
     pub slices: u32,
     pub slice_size: u64,
@@ -259,13 +259,13 @@ pub struct Layout {
     pub alignment: u64,
     pub first_tail_mip: u32,
     pub mips: Vec<Mip>,
-    /// The pipe configuration the XOR modes' addresses follow.
+    /// the pipe configuration the XOR modes' addresses follow.
     pub pipes: Pipes,
-    /// The base swizzle (addrlib's `pipeBankXor`) of an XOR mode, 0 for the
+    /// the base swizzle (addrlib's `pipeBankXor`) of an XOR mode, 0 for the
     /// others: pipe bits, then bank bits, XORed into every block from
     /// address bit 8.
     pub pipe_bank_xor: u32,
-    /// The pattern, read by coordinate bit; `None` for linear and the
+    /// the pattern, read by coordinate bit; `None` for linear and the
     /// layouts without addressing.
     flips: Option<Flips>,
     xor: u32,
@@ -273,9 +273,9 @@ pub struct Layout {
 
 const MAX_MIPS: u32 = 16;
 
-/// The largest width, height and depth (or array size) accepted, in texels.
+/// the largest width, height and depth (or array size) accepted, in texels.
 /// GFX10's image descriptors hold at most 16384 texels per side, so no
-/// texture the GPU can use is refused. The bound also keeps every size
+/// texture the GPU can use is refused. the bound also keeps every size
 /// computed below within `u64` (and its `u32` steps), which unchecked
 /// values from a title would otherwise overflow.
 const MAX_EXTENT: u32 = 1 << 14;
@@ -289,7 +289,7 @@ impl Layout {
         Layout::for_gpu(desc, Pipes::SERIES_X, 0)
     }
 
-    /// The layout on a GPU of `pipes`, whose XOR modes take base swizzle
+    /// the layout on a GPU of `pipes`, whose XOR modes take base swizzle
     /// `pipe_bank_xor` (its bits past the configuration's pipe and bank bits
     /// are ignored, as the GPU does).
     pub fn for_gpu(desc: &Desc, pipes: Pipes, pipe_bank_xor: u32) -> Result<Layout, Error> {
@@ -502,7 +502,7 @@ impl Layout {
             for i in first_tail_mip..d.mips {
                 let m = max_in_tail - 1 - (i - first_tail_mip);
                 let offset = if m > 6 { 16 << m } else { m << 8 };
-                // Address bits 8.. of the offset, odd ones x, even ones y.
+                // address bits 8.. of the offset, odd ones x, even ones y.
                 let bits = |from: u32| (0..6).map(|b| ((offset >> (from + 2 * b)) & 1) << b).sum();
                 let (mut x, mut y): (u32, u32) = (bits(9), bits(8));
                 if block_log2 & 1 != 0 {
@@ -571,7 +571,7 @@ impl Layout {
     }
 
     /// shortcut: no addressing for MSAA; titles render those on the host
-    /// GPU. Add the sample patterns (`*_2xaa` to `*_8xaa`) when a title
+    /// GPU. add the sample patterns (`*_2xaa` to `*_8xaa`) when a title
     /// copies one through the CPU.
     pub(crate) fn addressable(&self) -> bool {
         self.desc.swizzle == Swizzle::LINEAR || self.flips.is_some()
@@ -610,14 +610,14 @@ impl Layout {
         Ok(base + row + (self.column(flips, m, x) ^ u64::from(xor)))
     }
 
-    /// The part of an address that depends on the row and the slice: whole
+    /// the part of an address that depends on the row and the slice: whole
     /// blocks, and the bits it XORs into the block offset (y, slice and the
     /// base swizzle). `z` is the array slice or depth slice: thick blocks
     /// take its bits inside the block, the XOR modes its bits above too.
     fn row(&self, flips: &Flips, m: &Mip, y: u32, z: u32) -> (u64, u32) {
         let [bw, bh, _] = self.block;
         let log2 = self.alignment.trailing_zeros();
-        // In the tail the pattern of the shifted position gives the mip's
+        // in the tail the pattern of the shifted position gives the mip's
         // offset inside the tail block.
         let y = y + m.tail.map_or(0, |t| t.y);
         let blocks = u64::from(y / bh) * u64::from(m.pitch / bw);
@@ -625,8 +625,8 @@ impl Layout {
         (blocks << log2, xor)
     }
 
-    /// The part of an address that depends on the column: whole blocks plus
-    /// the bits the column flips inside the block. A row's XOR applies to
+    /// the part of an address that depends on the column: whole blocks plus
+    /// the bits the column flips inside the block. a row's XOR applies to
     /// the low bits alone, so it combines with this by XOR.
     fn column(&self, flips: &Flips, m: &Mip, x: u32) -> u64 {
         let bw = self.block[0];
@@ -638,10 +638,10 @@ impl Layout {
         self.mips.get(mip as usize).map_or(0, |m| m.depth)
     }
 
-    /// The bytes from the texture's start that mip `first` and the smaller
+    /// the bytes from the texture's start that mip `first` and the smaller
     /// ones take: the smaller a mip, the nearer the start it lies, so a
     /// title that streams textures has memory for the smaller mips only and
-    /// another texture right behind them. All of the layout where slices
+    /// another texture right behind them. all of the layout where slices
     /// follow each other (each holds its whole chain).
     pub fn bytes_from(&self, first: u32) -> u64 {
         let whole = first == 0
@@ -747,7 +747,7 @@ impl Layout {
         if tiled_len < tiled_need as usize || linear_len < need || row_pitch < bytes {
             return Err(Error::TooSmall);
         }
-        // The row and slice add whole blocks to every column and XOR the same
+        // the row and slice add whole blocks to every column and XOR the same
         // bits into each block offset, so the same runs repeat on every row,
         // including mip tails: no run reaches the lowest bit a row may flip,
         // since that bit is the row's own, which no column sets (checked for
@@ -767,7 +767,7 @@ impl Layout {
             }
             runs.push((first_tiled, first_linear, bytes - first_linear));
         }
-        // A mip can end partway through the last run. Check the other runs
+        // a mip can end partway through the last run. check the other runs
         // once so each row can copy them as fixed-size chunks.
         let (body, last) = runs.split_at(runs.len().saturating_sub(1));
         let chunk_size = body.first().map(|run| run.2).filter(|&size| {
@@ -788,7 +788,7 @@ impl Layout {
                 let mut tiled_row = (base + row) as usize;
                 let columns = flips[0].iter().fold(0, |a, &f| a | f);
                 if xor & columns == 0 {
-                    // No column sets the bits the row flips: they add.
+                    // no column sets the bits the row flips: they add.
                     tiled_row += xor as usize;
                 }
                 if xor & columns != 0 {
@@ -864,7 +864,7 @@ fn copy_runs<const N: usize, const DETILE: bool>(
     }
 }
 
-/// What a DXGI format stores per element: bytes, texels per element side
+/// what a DXGI format stores per element: bytes, texels per element side
 /// (4 for block compression), and whether its stencil is a second plane
 /// (the GPU keeps depth and stencil apart).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -874,7 +874,7 @@ pub(crate) struct Format {
     pub stencil: bool,
 }
 
-/// By DXGI format number. `None` for 96-bit, 1-bit, packed 4:2:2 and video
+/// by DXGI format number. `None` for 96-bit, 1-bit, packed 4:2:2 and video
 /// formats.
 ///
 /// shortcut: those formats have no layout here; add them when a title uses
@@ -904,7 +904,7 @@ pub struct TextureDesc {
     pub dimension: Dimension,
     pub width: u32,
     pub height: u32,
-    /// Depth of a 3D texture, else the array size.
+    /// depth of a 3D texture, else the array size.
     pub depth_or_array: u32,
     /// 0: the full chain.
     pub mips: u32,
@@ -916,21 +916,21 @@ pub struct TextureDesc {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Plane {
     pub offset: u64,
-    /// The second plane of a pair (stencil beside depth, chroma beside luma).
+    /// the second plane of a pair (stencil beside depth, chroma beside luma).
     pub stencil: bool,
-    /// What the console's library calls the plane.
+    /// what the console's library calls the plane.
     pub usage: u32,
     pub layout: Layout,
 }
 
-/// Every data plane of a texture (depth then stencil, luma then chroma),
+/// every data plane of a texture (depth then stencil, luma then chroma),
 /// placed one after the other, as the console's layout library places them
 /// (the GDK's `xg_xs.dll`).
 ///
 /// shortcut: no compression metadata planes (HTILE before the depth of a
 /// one-mip depth target, CMASK and FMASK after a render target, DCC where
 /// asked): such textures are smaller here than on the console and their
-/// depth plane starts earlier. The host GPU renders them, so nothing reads
+/// depth plane starts earlier. the host GPU renders them, so nothing reads
 /// that memory; add the planes if a title sizes a pool from console sizes
 /// and runs out.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -946,8 +946,8 @@ impl Texture {
         Texture::for_gpu(desc, Pipes::SERIES_X, 0)
     }
 
-    /// The texture on a GPU of `pipes`; every plane takes base swizzle
-    /// `pipe_bank_xor` (see [`Layout::for_gpu`]). A description without the
+    /// the texture on a GPU of `pipes`; every plane takes base swizzle
+    /// `pipe_bank_xor` (see [`Layout::for_gpu`]). a description without the
     /// title's layout and flags: a depth mode stands for a depth target.
     /// [`Texture::of`] takes the title's own description.
     pub fn for_gpu(desc: &TextureDesc, pipes: Pipes, pipe_bank_xor: u32) -> Result<Texture, Error> {
@@ -1198,7 +1198,7 @@ mod tests {
         }
     }
 
-    /// Hand-checked: in a 64 KiB `D` block of 4-byte elements, x bits go to
+    /// hand-checked: in a 64 KiB `D` block of 4-byte elements, x bits go to
     /// address bits 2, 3, 6, 9, 11, 13, 15 and y bits to 4, 5, 7, 8, 10, 12,
     /// 14; a 4 KiB `S` block of 16-byte elements is 16x16 with y first.
     #[test]
@@ -1217,7 +1217,7 @@ mod tests {
         assert_eq!(l.offset(0, 0, 16, 0), Ok(8192));
     }
 
-    /// A 256x256 BC7 chain in 64 KiB `D`: one tail block holding mips 1-8,
+    /// a 256x256 BC7 chain in 64 KiB `D`: one tail block holding mips 1-8,
     /// then mip 0; mip 1 sits at x = 32 elements, 32 KiB into the tail.
     #[test]
     fn mip_tail_comes_first() {
@@ -1242,11 +1242,11 @@ mod tests {
         assert_eq!(l.mips[0].offset, 8192 + 16384);
     }
 
-    /// A volume deeper than its block keeps its whole chain in the tail when
+    /// a volume deeper than its block keeps its whole chain in the tail when
     /// every mip's width and height fit it (addrlib's `mipChainInTail`): each
     /// depth slab has its own tail block, holding that slab's slices of
     /// every mip. 16x16x64 in 64 KiB `S` blocks of 32x32x16 is four slabs
-    /// of one block; mip 1's 32 slices span the first two. Addresses from
+    /// of one block; mip 1's 32 slices span the first two. addresses from
     /// addrlib, as in [`layouts_match_addrlib`].
     #[test]
     fn deep_volumes_keep_their_chain_in_each_slabs_tail() {
@@ -1274,12 +1274,12 @@ mod tests {
         }
     }
 
-    /// Layouts as AMD's addrlib computes them (Mesa `src/amd/addrlib` at ed09d38,
+    /// layouts as AMD's addrlib computes them (Mesa `src/amd/addrlib` at ed09d38,
     /// `Addr2ComputeSurfaceInfo` and `Addr2ComputeSurfaceAddrFromCoord`,
-    /// Navi 21 settings, no pipe-bank XOR): its surface size, its first mip
+    /// navi 21 settings, no pipe-bank XOR): its surface size, its first mip
     /// in the tail (`mipChainInTail` is 0; linear has no tail) and an
     /// FNV-1a hash of the address of every element (mips in order, then
-    /// slices, rows and columns; 8 little-endian bytes each). Element sizes
+    /// slices, rows and columns; 8 little-endian bytes each). element sizes
     /// 1-16 bytes, block compression, arrays, mip tails and deep volumes, in
     /// every mode [`Layout::offset`] addresses.
     #[test]
@@ -1418,7 +1418,7 @@ mod tests {
                 ..desc(1, 1, 1, 1 << p.element_log2, p.swizzle)
             };
             let made = Layout::for_gpu(&d, p.pipes.unwrap_or(Pipes::SERIES_X), 0);
-            // Z order is for depth, which has no 16-byte elements.
+            // z order is for depth, which has no 16-byte elements.
             if p.swizzle == Swizzle::SW_64KB_Z_X && p.element_log2 == 4 {
                 assert_eq!(made.err(), Some(Error::Invalid), "{d:?} {:?}", p.pipes);
                 continue;
@@ -1530,10 +1530,10 @@ mod tests {
         }
     }
 
-    /// Hand-checked from addrlib's `GFX10_SW_64K_R_X_1xaa_RBPLUS_PATINFO`
+    /// hand-checked from addrlib's `GFX10_SW_64K_R_X_1xaa_RBPLUS_PATINFO`
     /// row for 32 pipes, 8 packers, 4-byte elements (nibbles 39, 307, 674):
     /// address bits 8-15 are y4^x7^y7, z2^x4^y4, z1^y5^x6, z0^x5^y6,
-    /// x6^x8^y8, x3, y3, y6^x7. Blocks are 128 x 128.
+    /// x6^x8^y8, x3, y3, y6^x7. blocks are 128 x 128.
     #[test]
     fn hand_checked_xor_addresses() {
         let l = Layout::new(&Desc {
@@ -1548,9 +1548,9 @@ mod tests {
         assert_eq!(l.offset(0, 128, 0, 0), Ok(65536 | (1 << 8) | (1 << 15)));
         // y = 128: the row of blocks below (4 blocks a row); y7 flips bit 8.
         assert_eq!(l.offset(0, 0, 128, 0), Ok((4 * 65536) | (1 << 8)));
-        // The array slice flips bit 11 (z0).
+        // the array slice flips bit 11 (z0).
         assert_eq!(l.offset(0, 0, 0, 1), Ok(l.slice_size | (1 << 11)));
-        // A base swizzle of pipe 1 flips bit 8 of every element.
+        // a base swizzle of pipe 1 flips bit 8 of every element.
         let l2 = Layout::for_gpu(&l.desc, Pipes::SERIES_X, 1).unwrap();
         assert_eq!(l2.offset(0, 0, 16, 0), Ok(1 << 9));
         // 64 KiB blocks of 32 pipes have one bank bit: base swizzle bit 7

@@ -1,4 +1,4 @@
-//! Each block is [`GUARD`] bytes longer than its ranges: the retiler can read past the last range's end by up to a 64 KiB tile.
+//! each block is [`GUARD`] bytes longer than its ranges: the retiler can read past the last range's end by up to a 64 KiB tile.
 
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::PoisonError;
@@ -13,7 +13,7 @@ pub(super) const BLOCK: u64 = 16 << 20;
 pub(super) const GUARD: u64 = 64 << 10;
 pub(super) const SPARE: usize = 4;
 pub(super) const HELD_FOR: Duration = Duration::from_secs(300);
-/// Where a range starts: the staging buffer's start keeps the alignment the retiler's reads have at
+/// where a range starts: the staging buffer's start keeps the alignment the retiler's reads have at
 /// a title address (`staged::ALIGN`).
 pub(super) const ALIGN: u64 = 256;
 
@@ -47,15 +47,15 @@ impl Backing for VkBacking {
     type Memory = VkBufferAlloc;
 
     fn prefers_card(&self) -> bool {
-        // If ordinary staging is already local there is no PCIe read to avoid.
+        // if ordinary staging is already local there is no PCIe read to avoid.
         let ordinary = self.0.find_memory_type(u32::MAX, HOST, 0);
         self.0.extensions.memory_budget
             && self.0.find_memory_type(u32::MAX, LOCAL, 0).is_some_and(|kind| Some(kind) != ordinary)
     }
 
     fn allocate(&self, size: u64, card: bool) -> Option<VkBufferAlloc> {
-        // A retiler reads in tile order. A sequential CPU write to the BAR avoids
-        // many small reads over PCIe. Only use the heap whose budget we checked.
+        // a retiler reads in tile order. a sequential CPU write to the BAR avoids
+        // many small reads over PCIe. only use the heap whose budget we checked.
         if card
             && let Some(kind) = self.0.find_memory_type(u32::MAX, LOCAL, 0)
             && self.fits(kind, size)
@@ -117,7 +117,7 @@ pub(super) struct Pool<B: Backing> {
     prefers_card: bool,
     backing: B,
     state: Mutex<State<B::Memory>>,
-    // Two host size classes and one shared card block.
+    // two host size classes and one shared card block.
     growth: [Mutex<()>; 3],
     allocs: AtomicU64,
     frees: AtomicU64,
@@ -162,7 +162,7 @@ impl Most {
 impl<M> State<M> {
     fn fit(&mut self, size: u64, card: bool) -> Option<Fit> {
         if card && let Some(block) = self.card_block {
-            // Fragmentation or a different size class must not grow the card pool.
+            // fragmentation or a different size class must not grow the card pool.
             return self.ranges.take_in(block, size, ALIGN).map(Fit::Placed);
         }
         Some(self.ranges.fit(u32::from(card), size, ALIGN))
@@ -259,9 +259,9 @@ impl<B: Backing> Pool<B> {
 
     pub(super) fn take(&self, size: u64, pending: u64) -> Option<Range<B::Memory>> {
         let size = size.max(1);
-        // Sequential writes through the BAR suit normal traffic. A burst can hold up
-        // all the storage workers. Once a block's worth is in flight, write to RAM
-        // instead. Keep the two kinds of range distinct even when both have room.
+        // sequential writes through the BAR suit normal traffic. a burst can hold up
+        // all the storage workers. once a block's worth is in flight, write to RAM
+        // instead. keep the two kinds of range distinct even when both have room.
         if self.prefers_card
             && pending.saturating_add(size) <= BLOCK
             && let Some(range) = self.take_from(size, true)
@@ -435,7 +435,7 @@ mod tests {
         assert_eq!(a.address, tiny.address + ALIGN);
         assert_eq!(host.allocated.load(Relaxed), 1);
 
-        // Plenty of free bytes in total, but the live middle range splits them.
+        // plenty of free bytes in total, but the live middle range splits them.
         pool.give(a);
         pool.give(c);
         let big = pool.take(2 * quarter, ALIGN + quarter).unwrap();
@@ -444,7 +444,7 @@ mod tests {
         pool.give(b);
         pool.give(big);
 
-        // Coalescing returns that space to the next small batch, without another allocation.
+        // coalescing returns that space to the next small batch, without another allocation.
         host.refuse.store(true, Relaxed);
         let next = pool.take(2 * quarter, ALIGN).unwrap();
         assert_eq!(next.address, tiny.address + ALIGN);
@@ -463,7 +463,7 @@ mod tests {
         assert_eq!(host.allocated.load(Relaxed), 2);
         assert_eq!(host.on_card.load(Relaxed), 1);
 
-        // A second spill and a quiet upload must still land in their respective blocks.
+        // a second spill and a quiet upload must still land in their respective blocks.
         host.refuse.store(true, Relaxed);
         let next_spill = pool.take(size, BLOCK - size + 1).unwrap();
         let quiet = pool.take(size, 0).unwrap();

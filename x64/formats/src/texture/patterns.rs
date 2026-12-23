@@ -1,13 +1,13 @@
-//! Swizzle patterns of the console GPU (RB+, GFX10.3) for each mode and
+//! swizzle patterns of the console GPU (RB+, GFX10.3) for each mode and
 //! element size, and for the pipe and bank XOR modes each pipe
-//! configuration. Generated from Mesa's addrlib
+//! configuration. generated from Mesa's addrlib
 //! (`src/amd/addrlib/src/gfx10/gfx10SwizzlePattern.h`) by
 //! `texture/generate.rs`: do not edit. addrlib carries this notice:
 //!
 //! Copyright (C) 2007-2026 Advanced Micro Devices, Inc. All rights reserved.
 //! SPDX-License-Identifier: MIT
 //!
-//! Permission is hereby granted, free of charge, to any person obtaining a
+//! permission is hereby granted, free of charge, to any person obtaining a
 //! copy of this software and associated documentation files (the
 //! "Software"), to deal in the Software without restriction, including
 //! without limitation the rights to use, copy, modify, merge, publish,
@@ -15,7 +15,7 @@
 //! persons to whom the Software is furnished to do so, subject to the
 //! following conditions: the above copyright notice and this permission
 //! notice shall be included in all copies or substantial portions of the
-//! Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+//! software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
 //! EXPRESS OR IMPLIED.
 
 use super::{Pattern, Pipes, Swizzle, x, y, z};

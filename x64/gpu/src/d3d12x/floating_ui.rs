@@ -8,8 +8,8 @@ use crate::vk::compose::{
 use morfin_linux::title::read;
 use morfin_probe::Mutex;
 
-// The title draws into the next UI image while the previous one is being
-// presented. Keep the draw constants with their render target until PresentX.
+// the title draws into the next UI image while the previous one is being
+// presented. keep the draw constants with their render target until PresentX.
 struct Batch {
     image: u64,
     frame: u64,
@@ -58,8 +58,8 @@ pub(super) fn draw(
     let Some((_, shader, _)) = pso.graphics_programs().and_then(|p| p.first()) else {
         return;
     };
-    // Scaleform's packed shapes use a colour transform followed by two
-    // clip-space rows. The texture descriptors precede the constant buffer.
+    // scaleform's packed shapes use a colour transform followed by two
+    // clip-space rows. the texture descriptors precede the constant buffer.
     let program = shader.program_id();
     let textures = match (program, vertex[1] >> 16) {
         (0xe58f_701e, 12) => 3, // depth-tested world markers
@@ -84,8 +84,8 @@ pub(super) fn draw(
     let Some(rows) = read::<[f32; 8]>(address as usize + 32) else {
         return;
     };
-    // The leading texture identifies the sprite. Solid shapes instead
-    // use their index count. Repeated shapes also have to match spatially.
+    // the leading texture identifies the sprite. solid shapes instead
+    // use their index count. repeated shapes also have to match spatially.
     let texture = if textures == 0 {
         count
     } else {
@@ -121,7 +121,7 @@ pub(super) fn draw(
 }
 
 fn bounds(v: VkViewport, m: [f32; 8]) -> ([f32; 2], [f32; 2]) {
-    // The local shape spans -32765..32764. Include the filtered edge.
+    // the local shape spans -32765..32764. include the filtered edge.
     let axis = |start: f32, span: f32, a: f32, b: f32, translation: f32| {
         let center = start + (1.0 + translation) * span * 0.5;
         let size = (a.abs() + b.abs()) * span.abs() * 32765.0 + 2.0;
@@ -161,7 +161,7 @@ mod tests {
             height: -2160.0,
             ..Default::default()
         };
-        // One marker from a 4K camera pan, before rasterisation.
+        // one marker from a 4K camera pan, before rasterisation.
         let rows = [
             4.145017e-7,
             -1.4043938e-14,

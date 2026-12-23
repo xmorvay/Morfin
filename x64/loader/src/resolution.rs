@@ -13,16 +13,16 @@ pub(crate) const MODES: [(u32, u32); 5] = [
 
 static LISTED_WIDE: OnceLock<(u32, u32)> = OnceLock::new();
 
-/// The render size over the output size FidelityFX was last patched to, as f32 bits; 0 while it is not.
+/// the render size over the output size FidelityFX was last patched to, as f32 bits; 0 while it is not.
 static RENDER_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-/// The render size over the output size the upscaler renders at, once one is patched in.
+/// the render size over the output size the upscaler renders at, once one is patched in.
 pub fn render_scale() -> Option<f32> {
     let bits = RENDER_SCALE.load(std::sync::atomic::Ordering::Relaxed);
     (bits != 0).then(|| f32::from_bits(bits))
 }
 
-/// The wide output listed in place of the title's 4K mode, once it is.
+/// the wide output listed in place of the title's 4K mode, once it is.
 pub fn listed_wide() -> Option<(u32, u32)> {
     LISTED_WIDE.get().copied()
 }
@@ -102,7 +102,7 @@ morfin_heart::bounded!(
     "a scale from 0.5 to 1.0"
 );
 
-/// The size asked for: a set size, else the monitor's (an older "monitor" value is the same).
+/// the size asked for: a set size, else the monitor's (an older "monitor" value is the same).
 pub fn asked_output() -> Option<(u32, u32)> {
     match crate::settings::settings().output {
         Some(Output::Size(width, height)) => Some((width, height)),
@@ -110,7 +110,7 @@ pub fn asked_output() -> Option<(u32, u32)> {
     }
 }
 
-/// The monitor's size when the title can run at it, else the largest of the title's modes that fits on it.
+/// the monitor's size when the title can run at it, else the largest of the title's modes that fits on it.
 pub fn automatic_output() -> Option<(u32, u32)> {
     let (width, height) = morfin_win32::window::screen_size()?;
     if native_tall((width, height)) || wide((width, height)) {
@@ -123,12 +123,12 @@ pub fn output() -> (u32, u32) {
     asked_output().unwrap_or(FOUR_K)
 }
 
-/// The size the title runs at when nothing was asked for and nothing applied.
+/// the size the title runs at when nothing was asked for and nothing applied.
 pub fn default_output() -> (u32, u32) {
     FOUR_K
 }
 
-/// The common sizes of each aspect, largest first: the ones monitors and games use, not exact multiples (a
+/// the common sizes of each aspect, largest first: the ones monitors and games use, not exact multiples (a
 /// "21:9" monitor is 2560x1080 or 3440x1440, neither of them 21/9).
 const COMMON_SIZES: [(f32, &[(u32, u32)]); 6] = [
     (3.0 / 2.0, &[(3840, 2560), (3000, 2000), (2880, 1920), (2400, 1600), (2160, 1440), (1920, 1280), (1440, 960)]),
@@ -139,7 +139,7 @@ const COMMON_SIZES: [(f32, &[(u32, u32)]); 6] = [
     (4.0 / 3.0, &[(1600, 1200), (1440, 1080), (1280, 960), (1024, 768), (800, 600), (640, 480)]),
 ];
 
-/// The common sizes of the aspect nearest `aspect`.
+/// the common sizes of the aspect nearest `aspect`.
 pub fn common_sizes(aspect: f32) -> &'static [(u32, u32)] {
     COMMON_SIZES
         .iter()
@@ -162,7 +162,7 @@ pub fn three_by_two((width, height): (u32, u32)) -> bool {
     (1280..=3840).contains(&width) && width.is_multiple_of(2) && u64::from(width) * 2 == u64::from(height) * 3
 }
 
-/// Wider than 16:9 by more than 1% (21:9, 32:9); the title lays its UI out at 3840x2160 for it and the host keeps the UI at 16:9, centred.
+/// wider than 16:9 by more than 1% (21:9, 32:9); the title lays its UI out at 3840x2160 for it and the host keeps the UI at 16:9, centred.
 pub(crate) fn wide((width, height): (u32, u32)) -> bool {
     width % 2 == 0
         && height % 2 == 0
@@ -171,7 +171,7 @@ pub(crate) fn wide((width, height): (u32, u32)) -> bool {
         && f64::from(width) / f64::from(height) > 16.0 / 9.0 * 1.01
 }
 
-/// Below 2/3 the title's largest render size (+0x94, max(2/3, scale)) stays at 2/3.
+/// below 2/3 the title's largest render size (+0x94, max(2/3, scale)) stays at 2/3.
 pub(crate) fn asked_render_scale() -> Option<f32> {
     crate::settings::settings().render_scale.map(RenderScale::get)
 }
@@ -243,7 +243,7 @@ pub(crate) fn back_buffer_pool(width: u32, height: u32) -> u32 {
     let four_k = u64::from(FOUR_K.0 * FOUR_K.1);
     let output = (64 * MIB * u64::from(width) * u64::from(height)).div_ceil(four_k);
     let bytes = 64 * MIB + output + 2 * MIB;
-    // At least two output and two 3840x2160 UI RGBA8 buffers in 64 KiB tiles of 128x128, rounded up to 2 MiB; the share above falls short of it for a wide output.
+    // at least two output and two 3840x2160 UI RGBA8 buffers in 64 KiB tiles of 128x128, rounded up to 2 MiB; the share above falls short of it for a wide output.
     let laid_out = tiled_pool((width, height), FOUR_K);
     (bytes.max(laid_out).next_multiple_of(0x10000)) as u32
 }
@@ -259,7 +259,7 @@ pub(crate) fn pool_code(series_s: u32, series_x: u32) -> Vec<u8> {
     code
 }
 
-/// The title's own upscaler, its method +0x28f1e70: `mov dword [rcx+90h],
+/// the title's own upscaler, its method +0x28f1e70: `mov dword [rcx+90h],
 /// 2/3` (the scale +0x7e9440 renders at).
 pub(crate) const OWN_SCALE: Site = Site {
     at: 0x28f1e78,
@@ -267,9 +267,9 @@ pub(crate) const OWN_SCALE: Site = Site {
     bytes: &[0xc7, 0x81, 0x90, 0x00, 0x00, 0x00, 0xab, 0xaa, 0x2a, 0x3f],
 };
 
-/// Even in both directions: an odd render width puts purple speckles on the right half in the title's ray traced diffuse lighting.
-/// For a wide output the width rounds down to a multiple of 16 ([`WHOLE_TILES`]): its lighting works in 8 pixel tiles at half size, and a partial last column of tiles goes untraced.
-/// The title's own upscaler (+0x7e9440): width through rdx, height through r8.
+/// even in both directions: an odd render width puts purple speckles on the right half in the title's ray traced diffuse lighting.
+/// for a wide output the width rounds down to a multiple of 16 ([`WHOLE_TILES`]): its lighting works in 8 pixel tiles at half size, and a partial last column of tiles goes untraced.
+/// the title's own upscaler (+0x7e9440): width through rdx, height through r8.
 pub(crate) const OWN_SIZE: Site = Site {
     at: 0x7e947b,
     what: "the title's own upscaler's render size",
@@ -302,20 +302,20 @@ pub(crate) const FSR_SIZE: Site = Site {
 pub(crate) const EVEN: u8 = 0xfe;
 pub(crate) const WHOLE_TILES: u8 = 0xf0;
 
-/// The title's own upscaler and Native AA use even dimensions and whole tile
-/// columns on wide outputs. Trim a lone row in the last half-resolution tile.
+/// the title's own upscaler and Native AA use even dimensions and whole tile
+/// columns on wide outputs. trim a lone row in the last half-resolution tile.
 pub fn render_size((width, height): (u32, u32), scale: f32) -> (u32, u32) {
     let first = if wide((width, height)) { WHOLE_TILES } else { EVEN };
-    // The title's stub masks the low byte (`and al, mask`), so the higher bits of the size stay.
+    // the title's stub masks the low byte (`and al, mask`), so the higher bits of the size stay.
     let rounded = |length: u32, mask: u8| ((length as f32 * scale) as u32) & (u32::from(mask) | 0xFFFF_FF00);
     let height = rounded(height, EVEN);
     let height = if height % 16 == 2 { height - 2 } else { height };
     (rounded(width, first), height)
 }
 
-/// Partial 16x16 tiles leave dark steps on skin at silhouettes and clothing.
-/// At 4K Balanced, trimming 2258x1270 to 2256x1270 still leaves steps along
-/// horizontal edges. Align both axes when upscaling. Keep Native AA unchanged.
+/// partial 16x16 tiles leave dark steps on skin at silhouettes and clothing.
+/// at 4K Balanced, trimming 2258x1270 to 2256x1270 still leaves steps along
+/// horizontal edges. align both axes when upscaling. keep Native AA unchanged.
 pub fn fidelityfx_render_size(output: (u32, u32), scale: f32) -> (u32, u32) {
     if scale >= 1.0 {
         return render_size(output, scale);
@@ -333,7 +333,7 @@ fn size_tail(site: &Site, width: u8, height: u8) -> Vec<u8> {
             let is_height = site.bytes[i + 3] == 0xc0; // xmm0 holds height, xmm1 width
             stub.extend([0x24, if is_height { height } else { width }]); // and al, mask
             if is_height && height == EVEN {
-                // After rounding to even, only remainders 0 and 2 have bits 2 and 3 clear.
+                // after rounding to even, only remainders 0 and 2 have bits 2 and 3 clear.
                 stub.extend([0xa8, 0x0c]); // test al, 0x0c
                 stub.extend([0x75, 0x02]); // jnz past the last mask
                 stub.extend([0x24, WHOLE_TILES]); // and al, 0xf0
@@ -347,8 +347,8 @@ fn size_tail(site: &Site, width: u8, height: u8) -> Vec<u8> {
     stub
 }
 
-/// At entry xmm0 still holds the scale, xmm1 the scaled width and xmm2 the
-/// output height. Select the rounding here so live preset changes work too.
+/// at entry xmm0 still holds the scale, xmm1 the scaled width and xmm2 the
+/// output height. select the rounding here so live preset changes work too.
 pub(crate) fn render_size_stub(site: &Site, width: u8) -> Vec<u8> {
     let original = size_tail(site, width, EVEN);
     if site.at != FSR_SIZE.at {
@@ -365,7 +365,7 @@ pub(crate) fn render_size_stub(site: &Site, width: u8) -> Vec<u8> {
 }
 
 /// # Safety
-/// The image of `size` bytes at `base` stays mapped and no thread runs its code yet.
+/// the image of `size` bytes at `base` stays mapped and no thread runs its code yet.
 pub unsafe fn apply_even_render_size(base: usize, size: usize, output: Option<(u32, u32)>) -> bool {
     let sites = [&OWN_SIZE, &FSR_SIZE];
     let width = if output.is_some_and(wide) { WHOLE_TILES } else { EVEN };
@@ -534,11 +534,11 @@ impl morfin_heart::config::Setting for Fsr4Preset {
     }
 }
 
-/// Which upscaler makes the output picture from the render size.
+/// which upscaler makes the output picture from the render size.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Upscaler {
-    /// The title's own temporal upscaler.
+    /// the title's own temporal upscaler.
     #[default]
     Title,
     /// AMD FSR 4 through FidelityFX on Vulkan.
@@ -547,7 +547,7 @@ pub enum Upscaler {
     Fsr3,
     Dlss,
     Xess,
-    /// No upscaler: the title renders at the output size.
+    /// no upscaler: the title renders at the output size.
     Off,
 }
 
@@ -598,7 +598,7 @@ pub(crate) const FSR_SCALED_LOAD: Site = Site {
     bytes: &[0xc5, 0xfa, 0x10, 0x05, 0xa2, 0xe2, 0x86, 0x03],
 };
 
-/// The upscaler's byte at +0x98 is cleared by its constructor (+0x56d9c20) and set by nothing; each of the three `cmp byte ptr [reg+98h], 1` that test it compares with 0 instead, so the masks' branch is taken.
+/// the upscaler's byte at +0x98 is cleared by its constructor (+0x56d9c20) and set by nothing; each of the three `cmp byte ptr [reg+98h], 1` that test it compares with 0 instead, so the masks' branch is taken.
 pub(crate) const FSR_MASKS: [Site; 3] = [
     Site { at: 0x28f094e, what: "FidelityFX makes its masks", bytes: &[0x80, 0xbe, 0x98, 0x00, 0x00, 0x00, 0x01] },
     Site { at: 0x28ef77f, what: "FidelityFX fills its masks", bytes: &[0x80, 0xbf, 0x98, 0x00, 0x00, 0x00, 0x01] },
@@ -609,7 +609,7 @@ pub(crate) fn fsr4_mask_code() -> Vec<(&'static Site, Vec<u8>)> {
     FSR_MASKS.iter().map(|site| (site, [&site.bytes[..6], &[0x00]].concat())).collect()
 }
 
-/// The constructor's store at +0x144 sets +0x146 (auto exposure) to 1; writing 0 there makes FidelityFX take the title's own exposure texture (flags 0x09 instead of 0x29).
+/// the constructor's store at +0x144 sets +0x146 (auto exposure) to 1; writing 0 there makes FidelityFX take the title's own exposure texture (flags 0x09 instead of 0x29).
 pub(crate) const FSR_AUTO_EXPOSURE: Site = Site {
     at: 0x56d9cdc,
     what: "FidelityFX's auto exposure",
@@ -640,7 +640,7 @@ pub(crate) fn fsr4_code(preset: Fsr4Preset) -> Vec<(&'static Site, Vec<u8>)> {
 }
 
 /// # Safety
-/// The image of `size` bytes at `base` stays mapped and no thread runs its code yet.
+/// the image of `size` bytes at `base` stays mapped and no thread runs its code yet.
 pub unsafe fn apply_upscaler(base: usize, size: usize, preset: Fsr4Preset, upscaler: Upscaler, switching: bool) -> bool {
     let mut sites = fsr4_code(preset);
     if switching || upscaler != Upscaler::Xess {
@@ -669,16 +669,16 @@ pub unsafe fn apply_upscaler(base: usize, size: usize, preset: Fsr4Preset, upsca
     true
 }
 
-/// Renderer 6 kept whatever the title's own pick says (the ultrawide patch's form of `RENDERER`).
+/// renderer 6 kept whatever the title's own pick says (the ultrawide patch's form of `RENDERER`).
 const RENDERER_6: [u8; 8] = [0xb8, 0x06, 0x00, 0x00, 0x00, 0x90, 0x90, 0x90];
 
-/// What a running title is switched to: renderer 7 with FidelityFX at `fsr`, or renderer 6. The renderer comes
+/// what a running title is switched to: renderer 7 with FidelityFX at `fsr`, or renderer 6. the renderer comes
 /// last, so FidelityFX's code is in place before the title can pick it.
 pub(crate) fn live_upscaler_code(fsr: Option<Fsr4Preset>) -> Vec<(&'static Site, Vec<u8>)> {
     let Some(preset) = fsr else { return vec![(&RENDERER, RENDERER_6.to_vec())] };
     let mut sites = fsr4_code(preset);
     if preset == Fsr4Preset::Quality {
-        // The title's own 2/3, where another preset may have left its literal.
+        // the title's own 2/3, where another preset may have left its literal.
         sites.push((&FSR_NATIVE_LOAD, FSR_NATIVE_LOAD.bytes[..8].to_vec()));
         sites.push((&FSR_SCALED_LOAD, FSR_SCALED_LOAD.bytes.to_vec()));
     }
@@ -688,7 +688,7 @@ pub(crate) fn live_upscaler_code(fsr: Option<Fsr4Preset>) -> Vec<(&'static Site,
     sites
 }
 
-/// Switches the running title's upscaler (see `live_upscaler_code`); the title takes it at its next reset, which
+/// switches the running title's upscaler (see `live_upscaler_code`); the title takes it at its next reset, which
 /// re-picks the renderer and rebuilds the upscaler. FidelityFX's sites are rewritten whole only while renderer 6
 /// runs, as nothing runs them then; under renderer 7 only their values change.
 pub fn apply_live_upscaler(base: usize, fsr: Option<Fsr4Preset>) -> bool {
@@ -785,7 +785,7 @@ pub(crate) fn own_scale_code(scale: f32) -> Vec<u8> {
 }
 
 /// # Safety
-/// The image is mapped.
+/// the image is mapped.
 pub(crate) unsafe fn matches(base: usize, size: usize, site: &Site) -> Patched {
     if site
         .at
@@ -805,7 +805,7 @@ pub(crate) unsafe fn matches(base: usize, size: usize, site: &Site) -> Patched {
 }
 
 /// # Safety
-/// The image stays mapped and no thread runs its code yet.
+/// the image stays mapped and no thread runs its code yet.
 pub(crate) unsafe fn write(base: usize, size: usize, site: &Site, code: &[u8]) -> Patched {
     use morfin_linux::mem;
     if code.len() > site.bytes.len() {
@@ -825,7 +825,7 @@ pub(crate) unsafe fn write(base: usize, size: usize, site: &Site, code: &[u8]) -
 }
 
 /// # Safety
-/// As [`apply_asked`]'s.
+/// as [`apply_asked`]'s.
 unsafe fn list_wide(base: usize, size: usize, w: u32, h: u32) -> Option<usize> {
     let copy = crate::near::place_near("the output modes", base + OUTPUT.at, FOUR_K_MODE.bytes)?;
     let mut mode = w.to_le_bytes().to_vec();
@@ -842,10 +842,10 @@ unsafe fn list_wide(base: usize, size: usize, w: u32, h: u32) -> Option<usize> {
     Some(copy.wrapping_sub(base))
 }
 
-/// The output size boot wrote at `OUTPUT`, and its form: with the UI overlay's size address, or plain.
+/// the output size boot wrote at `OUTPUT`, and its form: with the UI overlay's size address, or plain.
 static BOOT_OUTPUT: std::sync::Mutex<Option<((u32, u32), Option<usize>)>> = std::sync::Mutex::new(None);
 
-/// Whether the output boot wrote can move to `w`x`h` while the title runs: no more pixels than boot sized the
+/// whether the output boot wrote can move to `w`x`h` while the title runs: no more pixels than boot sized the
 /// back-buffer pool for.
 pub fn live_output_fits(w: u32, h: u32) -> bool {
     if native_tall((w, h)) {
@@ -857,7 +857,7 @@ pub fn live_output_fits(w: u32, h: u32) -> bool {
         .is_some_and(|((bw, bh), _)| u64::from(w) * u64::from(h) <= u64::from(bw) * u64::from(bh))
 }
 
-/// Moves the output boot wrote to `w`x`h` while the title runs: the code keeps its layout, so only its size
+/// moves the output boot wrote to `w`x`h` while the title runs: the code keeps its layout, so only its size
 /// values change (`ultrawide::changed_runs`).
 pub fn apply_live_output(base: usize, w: u32, h: u32) -> bool {
     let Some((_, ui)) = *BOOT_OUTPUT.lock().unwrap_or_else(|e| e.into_inner()) else { return false };
@@ -886,10 +886,10 @@ pub fn apply_live_output(base: usize, w: u32, h: u32) -> bool {
 }
 
 /// # Safety
-/// The image of `size` bytes at `base` stays mapped and no thread runs its
+/// the image of `size` bytes at `base` stays mapped and no thread runs its
 /// code yet.
 ///
-/// Returns the output size the patches applied, `Some` only when the output site was written: a
+/// returns the output size the patches applied, `Some` only when the output site was written: a
 /// refused patch writes no output, so the title keeps its own default. `None` when the caller asked
 /// for no output (or only a render scale) or the title's bytes refused it.
 pub unsafe fn apply_asked(
@@ -909,7 +909,7 @@ pub unsafe fn apply_asked(
         } else {
             // SAFETY: the caller keeps the image of `size` bytes at `base` mapped, as `matches` asks.
             let mode = unsafe { matches(base, size, &FOUR_K_MODE) };
-            // Every site a wide output needs is compared before any is written, so another build of the title gets none of them rather than a listed mode without its output.
+            // every site a wide output needs is compared before any is written, so another build of the title gets none of them rather than a listed mode without its output.
             let differs = [&OUTPUT, &BACK_BUFFER_POOLS, &POOL_CHECK]
                 .into_iter()
                 // SAFETY: as above, the caller keeps the image mapped.
@@ -1026,14 +1026,14 @@ mod tests {
     fn fidelityfx_size_stub_matches_live_resizing_across_preset_changes() {
         use morfin_linux::mem::{Access, Mapping};
 
-        // Supply the saved registers and stack space consumed by FSR_SIZE's epilogue.
+        // supply the saved registers and stack space consumed by FSR_SIZE's epilogue.
         let mut code = vec![0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xec, 0x28];
         code.extend(render_size_stub(&FSR_SIZE, EVEN));
         let mut page = Mapping::anonymous(code.len(), Access::ReadWrite).unwrap();
         page.as_mut_slice().unwrap()[..code.len()].copy_from_slice(&code);
         page.protect(0..code.len(), Access::ReadExecute).unwrap();
         // SAFETY: SysV passes the outputs in rdi/rsi and the floats in xmm0..2,
-        // as at the patch site. The mapping stays executable through the calls.
+        // as at the patch site. the mapping stays executable through the calls.
         let run: extern "C" fn(&mut u32, &mut u32, f32, f32, f32) =
             unsafe { std::mem::transmute(page.addr()) };
         for output in [FOUR_K, (1920, 1080), (2560, 1440)] {
@@ -1099,7 +1099,7 @@ mod tests {
                 write(place as usize, 0x1000, &far, &own_scale_code(0.5)),
                 Patched::Failed(_)
             ));
-            // A refused output patch (the wide sites here are out of the image) applies nothing, so
+            // a refused output patch (the wide sites here are out of the image) applies nothing, so
             // the caller reports the title's own default instead of the requested size.
             assert_eq!(apply_asked(place as usize, 0x1000, Some((3440, 1440))), None);
         }

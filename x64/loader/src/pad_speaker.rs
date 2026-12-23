@@ -129,8 +129,8 @@ extern "win64" fn voice_mix(
     if route != SPEAKER_ROUTE || sends == 0 {
         return;
     }
-    // The title's send builder uses two fixed arrays of 15 entries, with
-    // counts at +4 and +0x54. Only append when both have room.
+    // the title's send builder uses two fixed arrays of 15 entries, with
+    // counts at +4 and +0x54. only append when both have room.
     // SAFETY: `sends` is the non-null send builder the title just gave its own voice mix, on its
     // thread; `ADD_SEND` is the title's function that appends to it, called only with room left.
     unsafe {
@@ -219,7 +219,7 @@ extern "win64" fn route(engine: usize, route: i32, flag: u8) -> i32 {
 }
 
 /// # Safety
-/// The image of `size` bytes at `base` stays mapped and nothing of it runs yet.
+/// the image of `size` bytes at `base` stays mapped and nothing of it runs yet.
 pub(crate) unsafe fn install(base: usize, size: usize) -> bool {
     let calls = [
         (MAKER_CALL, PAD_HAPTICS_MAKER, makers as *const () as usize),

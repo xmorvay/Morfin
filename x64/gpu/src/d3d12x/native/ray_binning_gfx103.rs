@@ -4,7 +4,7 @@ use morfin_shader::{
 };
 use sha2::{Digest, Sha256};
 
-// Shipped compute:2082 — CS_RaytraceVBuffer_RayBinning_ShaderBinning_Mixed_WithFar (f5ac780e).
+// shipped compute:2082 — CS_RaytraceVBuffer_RayBinning_ShaderBinning_Mixed_WithFar (f5ac780e).
 const MIXED_WITH_FAR_LEN: usize = 53_184;
 const MIXED_WITH_FAR_SHA256: [u8; 32] = [
     0xb0, 0x32, 0x41, 0xd4, 0xe9, 0x67, 0xb8, 0x90, 0xad, 0x75, 0x9c, 0xde, 0x21, 0x3e, 0x04, 0x3a,

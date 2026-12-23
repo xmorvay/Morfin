@@ -161,7 +161,7 @@ pub struct Cpu {
     pub l3: Option<usize>,
     pub kind: Kind,
     pub base_khz: Option<u64>,
-    /// `acpi_cppc/highest_perf`. Kept for the log only: AMD's preferred-core ranking gives it a
+    /// `acpi_cppc/highest_perf`. kept for the log only: AMD's preferred-core ranking gives it a
     /// different value per core on parts whose cores are all alike, so it does not decide a kind.
     pub highest_perf: Option<u64>,
 }

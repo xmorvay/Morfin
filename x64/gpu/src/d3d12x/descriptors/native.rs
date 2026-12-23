@@ -14,9 +14,9 @@ const SPACE_END: u64 = 1 << 37;
 
 const SSHARP_TRUNC_COORD: u32 = 1 << 27;
 const SSHARP_DISABLE_CUBE_WRAP: u32 = 1 << 28;
-/// Bits 29..30 of GFX10 `S#` word 0 (`FILTER_MODE`: weighted / min / max).
+/// bits 29..30 of GFX10 `S#` word 0 (`FILTER_MODE`: weighted / min / max).
 const SSHARP_FILTER_MODE: u32 = 3 << 29;
-/// Bits 26..27 of GFX10 `S#` word 2 (`MIP_FILTER`: none / point / linear).
+/// bits 26..27 of GFX10 `S#` word 2 (`MIP_FILTER`: none / point / linear).
 const SSHARP_MIP_FILTER: u32 = 3 << 26;
 
 pub(crate) struct NativeDescriptors {
@@ -135,8 +135,8 @@ pub use buffer::{encode_typed_buffer_vsharp, encode_vertex_buffer_vsharp};
 enum Reach {
     Inside,
     Above,
-    /// Below the title's space (`start`), with a length: nothing is bound there, so a read through
-    /// it faults instead of reading zero (#1733). A view at 0 with no length reads nothing and is not
+    /// below the title's space (`start`), with a length: nothing is bound there, so a read through
+    /// it faults instead of reading zero (#1733). a view at 0 with no length reads nothing and is not
     /// counted.
     Below,
 }

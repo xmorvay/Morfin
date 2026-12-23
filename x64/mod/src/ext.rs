@@ -3,24 +3,24 @@
 
 use crate::Utf8;
 
-/// Entry point of a fiber started with [`FibersApi::spawn`].
+/// entry point of a fiber started with [`FibersApi::spawn`].
 pub type FiberFn = unsafe extern "C" fn(user: usize);
 
-/// Cooperative fibers resumed on the title's script thread, once per tick.
+/// cooperative fibers resumed on the title's script thread, once per tick.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct FibersApi {
     pub ctx: usize,
-    /// Starts `entry(user)` on its own stack; returns 0 when refused.
+    /// starts `entry(user)` on its own stack; returns 0 when refused.
     pub spawn: unsafe extern "C" fn(ctx: usize, entry: FiberFn, user: usize) -> u64,
-    /// Stops a fiber at its next wait; false when unknown or already done.
+    /// stops a fiber at its next wait; false when unknown or already done.
     pub cancel: unsafe extern "C" fn(ctx: usize, handle: u64) -> bool,
-    /// From inside a fiber: yield for at least `ms` (0 = until the next tick). False outside a fiber.
+    /// from inside a fiber: yield for at least `ms` (0 = until the next tick). false outside a fiber.
     pub wait: unsafe extern "C" fn(ctx: usize, ms: f64) -> bool,
 }
 
-/// Drawing recorded from the tick or a fiber and shown on the next overlay frames, in output
-/// pixels. Each tick replaces what the previous tick drew.
+/// drawing recorded from the tick or a fiber and shown on the next overlay frames, in output
+/// pixels. each tick replaces what the previous tick drew.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Draw2dApi {
@@ -30,51 +30,51 @@ pub struct Draw2dApi {
     pub circle: unsafe extern "C" fn(ctx: usize, cx: f32, cy: f32, radius: f32, rgba: u32),
     /// `align`: 0 left, 1 centre, 2 right.
     pub text: unsafe extern "C" fn(ctx: usize, text: Utf8, x: f32, y: f32, scale: f32, rgba: u32, align: i32),
-    /// Image file under the mod or data folder (PNG, JPEG, BMP, GIF, WebP); returns an id or -1.
+    /// image file under the mod or data folder (PNG, JPEG, BMP, GIF, WebP); returns an id or -1.
     pub create_texture: unsafe extern "C" fn(ctx: usize, path: Utf8) -> i32,
-    /// Encoded image bytes; returns an id or -1.
+    /// encoded image bytes; returns an id or -1.
     pub create_texture_memory: unsafe extern "C" fn(ctx: usize, data: *const u8, len: usize) -> i32,
     pub release_texture: unsafe extern "C" fn(ctx: usize, id: i32) -> bool,
     pub draw_image: unsafe extern "C" fn(ctx: usize, id: i32, x: f32, y: f32, w: f32, h: f32, alpha: f32),
-    /// Additive blend, `rgba` tints.
+    /// additive blend, `rgba` tints.
     pub draw_image_add: unsafe extern "C" fn(ctx: usize, id: i32, x: f32, y: f32, w: f32, h: f32, rgba: u32),
 }
 
-/// Input beyond [`crate::input::InputApi`].
+/// input beyond [`crate::input::InputApi`].
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct InputExtApi {
     pub ctx: usize,
-    /// Keeps virtual key `vk` from the title for this frame (call every frame to hold it).
+    /// keeps virtual key `vk` from the title for this frame (call every frame to hold it).
     pub block_key: unsafe extern "C" fn(ctx: usize, vk: u8),
-    /// Sends a key edge to the title as if typed; false when the queue is full.
+    /// sends a key edge to the title as if typed; false when the queue is full.
     pub inject_key: unsafe extern "C" fn(ctx: usize, vk: u8, down: bool) -> bool,
-    /// While on, typed characters are queued for [`InputExtApi::drain_typed`].
+    /// while on, typed characters are queued for [`InputExtApi::drain_typed`].
     pub set_want_text: unsafe extern "C" fn(ctx: usize, want: bool),
-    /// Moves up to `cap` queued Unicode scalar values into `out`; returns how many.
+    /// moves up to `cap` queued Unicode scalar values into `out`; returns how many.
     pub drain_typed: unsafe extern "C" fn(ctx: usize, out: *mut u32, cap: usize) -> usize,
-    /// True while any mod holds input focus.
+    /// true while any mod holds input focus.
     pub focus_held: unsafe extern "C" fn(ctx: usize) -> bool,
-    /// While on, pad buttons and triggers also reach `on_key` as `VK_GAMEPAD_*` edges with repeats.
+    /// while on, pad buttons and triggers also reach `on_key` as `VK_GAMEPAD_*` edges with repeats.
     pub set_pad_keys: unsafe extern "C" fn(ctx: usize, on: bool),
 }
 
-/// Native table and memory extras.
+/// native table and memory extras.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct NativesExtApi {
     pub ctx: usize,
-    /// Number of natives the title registers.
+    /// number of natives the title registers.
     pub count: unsafe extern "C" fn(ctx: usize) -> usize,
-    /// Writes the name of native `hash` into `out` (not NUL-terminated); returns its full length, 0 when unknown.
+    /// writes the name of native `hash` into `out` (not NUL-terminated); returns its full length, 0 when unknown.
     pub name_of: unsafe extern "C" fn(ctx: usize, hash: u64, out: *mut u8, cap: usize) -> usize,
-    /// Like `memory.find_pattern`, but writes up to `cap` match addresses into `out` and returns
+    /// like `memory.find_pattern`, but writes up to `cap` match addresses into `out` and returns
     /// how many matches there are in total.
     pub find_pattern_all:
         unsafe extern "C" fn(ctx: usize, start: usize, len: usize, pattern: Utf8, out: *mut usize, cap: usize) -> usize,
 }
 
-/// Safe handle over [`FibersApi`].
+/// safe handle over [`FibersApi`].
 #[derive(Clone, Copy)]
 pub struct Fibers<'a> {
     pub(crate) api: &'a FibersApi,
@@ -98,7 +98,7 @@ impl Fibers<'_> {
     }
 }
 
-/// Safe handle over [`Draw2dApi`].
+/// safe handle over [`Draw2dApi`].
 #[derive(Clone, Copy)]
 pub struct Draw2d<'a> {
     pub(crate) api: &'a Draw2dApi,
@@ -153,7 +153,7 @@ impl Draw2d<'_> {
     }
 }
 
-/// Safe handle over [`InputExtApi`].
+/// safe handle over [`InputExtApi`].
 #[derive(Clone, Copy)]
 pub struct InputExt<'a> {
     pub(crate) api: &'a InputExtApi,
@@ -175,7 +175,7 @@ impl InputExt<'_> {
         unsafe { (self.api.set_want_text)(self.api.ctx, want) }
     }
 
-    /// Appends the typed characters to `out`.
+    /// appends the typed characters to `out`.
     pub fn drain_typed(&self, out: &mut String) {
         let mut buf = [0u32; 64];
         loop {
@@ -199,7 +199,7 @@ impl InputExt<'_> {
     }
 }
 
-/// Safe handle over [`NativesExtApi`].
+/// safe handle over [`NativesExtApi`].
 #[derive(Clone, Copy)]
 pub struct NativesExt<'a> {
     pub(crate) api: &'a NativesExtApi,
@@ -227,7 +227,7 @@ impl NativesExt<'_> {
         }
     }
 
-    /// Every match of `pattern` in `[start, start + len)`, up to `cap` addresses, and the total count.
+    /// every match of `pattern` in `[start, start + len)`, up to `cap` addresses, and the total count.
     pub fn find_pattern_all(&self, start: usize, len: usize, pattern: &str, cap: usize) -> (Vec<usize>, usize) {
         let mut out = vec![0usize; cap];
         // SAFETY: `out` is writable for `cap` entries.
@@ -289,14 +289,14 @@ mod unsupported {
 }
 
 impl FibersApi {
-    /// A table whose calls all refuse; hosts fill the real one.
+    /// a table whose calls all refuse; hosts fill the real one.
     pub fn unsupported(ctx: usize) -> Self {
         Self { ctx, spawn: unsupported::spawn, cancel: unsupported::ctx_u64_false, wait: unsupported::wait }
     }
 }
 
 impl Draw2dApi {
-    /// A table whose calls all refuse; hosts fill the real one.
+    /// a table whose calls all refuse; hosts fill the real one.
     pub fn unsupported(ctx: usize) -> Self {
         Self {
             ctx,
@@ -314,7 +314,7 @@ impl Draw2dApi {
 }
 
 impl InputExtApi {
-    /// A table whose calls all refuse; hosts fill the real one.
+    /// a table whose calls all refuse; hosts fill the real one.
     pub fn unsupported(ctx: usize) -> Self {
         Self {
             ctx,
@@ -329,7 +329,7 @@ impl InputExtApi {
 }
 
 impl NativesExtApi {
-    /// A table whose calls all refuse; hosts fill the real one.
+    /// a table whose calls all refuse; hosts fill the real one.
     pub fn unsupported(ctx: usize) -> Self {
         Self { ctx, count: unsupported::count, name_of: unsupported::name_of, find_pattern_all: unsupported::find_all }
     }

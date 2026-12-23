@@ -20,8 +20,8 @@ pub(crate) struct HeldSlot {
 
 pub(crate) type HeldSlots = SmallVec<[HeldSlot; 2]>;
 
-/// Different mip ranges can clamp to the same words. Follow the published
-/// view when they separate. A table write with no known source has only words.
+/// different mip ranges can clamp to the same words. follow the published
+/// view when they separate. a table write with no known source has only words.
 pub(crate) fn take_view(slots: &mut HeldSlots, words: &Tsharp, view: VkImageView) -> HeldSlots {
     let mut matched = SmallVec::new();
     slots.retain(|slot| {
@@ -41,7 +41,7 @@ const SHARDS: usize = 64;
 const PEEK_SLOTS: usize = 2048;
 const ZEROED_PER_SHARD_CAP: usize = (1 << 20) / SHARDS;
 static READER: AtomicBool = AtomicBool::new(false);
-/// Epoch bumped with `SeqCst` at the start of every compact ring drain BEFORE reading shard counters; each write of ours stamps its 2 KiB block with it after `bump_view_gen`,
+/// epoch bumped with `SeqCst` at the start of every compact ring drain BEFORE reading shard counters; each write of ours stamps its 2 KiB block with it after `bump_view_gen`,
 /// so a block with no stamp `>= prev_epoch` is exact in the ring's CPU-cached `(dst, words)` and needs no PCIe WC readback.
 static DRAIN_EPOCH: AtomicU64 = AtomicU64::new(1);
 
@@ -56,7 +56,7 @@ type FastSet<K> = HashSet<K, BuildHasherDefault<FastHasher>>;
 #[repr(align(128))]
 struct Padded<T>(T);
 
-/// Maps a 32-byte slot address to one of `SHARDS` buckets: all 64 slots in an aligned 2 KiB block share a shard, so contiguous descriptor writes lock one shard per block.
+/// maps a 32-byte slot address to one of `SHARDS` buckets: all 64 slots in an aligned 2 KiB block share a shard, so contiguous descriptor writes lock one shard per block.
 #[inline]
 fn shard_for(at: u64, region_shift: u32) -> usize {
     let region = at >> region_shift;
@@ -99,7 +99,7 @@ pub(crate) fn start() {
     });
 }
 
-/// Whether the map's sources (the title's descriptor frees and its six table writers) are all hooked, set once before the title runs: with either missing every rule that judges by slots is off. False until the loader says otherwise.
+/// whether the map's sources (the title's descriptor frees and its six table writers) are all hooked, set once before the title runs: with either missing every rule that judges by slots is off. false until the loader says otherwise.
 static SOURCES_SEEN: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn set_sources_seen(frees: bool, tables: bool) {
@@ -125,12 +125,12 @@ pub(super) fn tracks_slots() -> bool {
     rules() && MAP.get().is_some_and(|m| m.claims_complete())
 }
 
-/// The card reads MiB 0..9 of the split bindless heap from a copy that trails the CPU heap until the next prologue commits the dirty blocks, so a rewritten slot still names its old image on the card until then.
-/// Every release goes through `sync::retire_since(_, born)`, which waits for every submission already sent and pins every list open since the image was born, so neither the grace nor the trims need the card heap's epoch;
+/// the card reads MiB 0..9 of the split bindless heap from a copy that trails the CPU heap until the next prologue commits the dirty blocks, so a rewritten slot still names its old image on the card until then.
+/// every release goes through `sync::retire_since(_, born)`, which waits for every submission already sent and pins every list open since the image was born, so neither the grace nor the trims need the card heap's epoch;
 /// that holds while every title submission waits on the last pending prologue point (`sync::submit_inner`) and the urgent lane is one `retire_submitted` waits for.
 pub(crate) const GRACE: Duration = Duration::from_secs(1);
 
-/// What drains the title's table, and how many drains it has issued.
+/// what drains the title's table, and how many drains it has issued.
 type TableDrain = (fn(), fn() -> u64);
 
 static TABLE_DRAIN: OnceLock<TableDrain> = OnceLock::new();
@@ -160,7 +160,7 @@ pub(crate) fn heaps_hold_indexed() -> bool {
     INDEXED.load(Ordering::Relaxed)
 }
 
-/// Drains the title's table-write log now, residency rule on or not: the split bindless heap's prologue must see every slot the title wrote before the submission.
+/// drains the title's table-write log now, residency rule on or not: the split bindless heap's prologue must see every slot the title wrote before the submission.
 pub(crate) fn drain_table_log() {
     if let Some((drain, _)) = TABLE_DRAIN.get() {
         drain();
@@ -182,7 +182,7 @@ pub(crate) enum Verdict {
     Behind,
 }
 
-/// The count shards some images lie in, locked in shard order: `guards[i]` holds `shards[i]`.
+/// the count shards some images lie in, locked in shard order: `guards[i]` holds `shards[i]`.
 struct LockedCounts<'a> {
     shards: Vec<usize>,
     guards: Vec<morfin_probe::MutexGuard<'a, CountShard>>,
@@ -236,7 +236,7 @@ const CAP_MAX_STEP_UP: u64 = 512 * MIB;
 const CAP_MAX_STEP_DOWN_CALM: u64 = 256 * MIB;
 const CAP_MAX_STEP_DOWN_PRESSURED: u64 = 1024 * MIB;
 
-/// Feedback uses `non_pool_vram = vram_used - pools_resident`, invariant to eviction and piece-return lag, so the steady-state cap is `(vram_total - vram_reserve - non_pool_vram) - POOL_SLACK_RESERVE`.
+/// feedback uses `non_pool_vram = vram_used - pools_resident`, invariant to eviction and piece-return lag, so the steady-state cap is `(vram_total - vram_reserve - non_pool_vram) - POOL_SLACK_RESERVE`.
 #[derive(Debug, Clone, Copy)]
 struct DynamicCacheBudget {
     cap: u64,
@@ -351,7 +351,7 @@ fn update_dynamic_cache_cap(pools_used: u64, pools_resident: u64) -> u64 {
 
 pub(crate) use crate::d3d12x::accounts::refresh_budget;
 
-/// What the image pools may hold before count-0 images are let go: it tracks physical VRAM and GTT headroom and falls back to 4096 MiB when sysfs reports `vram_total == 0`.
+/// what the image pools may hold before count-0 images are let go: it tracks physical VRAM and GTT headroom and falls back to 4096 MiB when sysfs reports `vram_total == 0`.
 pub(crate) fn cache_cap() -> u64 {
     DYNAMIC_CACHE_CAP.load(Ordering::Relaxed)
 }
@@ -886,7 +886,7 @@ struct SlotShard {
     slots: FastMap<u64, Slot>,
     keyed_slots: usize,
     index: Arc<BlockIndex>,
-    /// Count of keys in `slots` the block index does not cover (not on 32-byte bounds: none in
+    /// count of keys in `slots` the block index does not cover (not on 32-byte bounds: none in
     /// the title's heaps, only synthetic test addresses).
     unaligned_slots: usize,
     all_written_epoch: u64,
@@ -894,8 +894,8 @@ struct SlotShard {
     unknown_slots: FastSet<u64>,
     /// NV06's reverse index: for each streamed handle the slots, in heaps or outside, that name it, as a set so an entry going is O(1).
     holders: FastMap<u64, HolderSlots>,
-    /// Native views at streamed slots, including copies with a known source.
-    /// Forget the view with the holder. Aligned addresses have five low zeroes.
+    /// native views at streamed slots, including copies with a known source.
+    /// forget the view with the holder. aligned addresses have five low zeroes.
     slot_views: HashMap<u64, VkImageView, BuildHasherDefault<FastHasher<5>>>,
     held: FastMap<usize, u32>,
     holder_shards: Arc<HolderShards>,
@@ -1188,7 +1188,7 @@ impl SlotShard {
     }
 }
 
-/// Our writes to one 2 KiB block: a superset of the slots written at or after any later `prev_epoch`; bits only leave when their epoch is older than the one asked for.
+/// our writes to one 2 KiB block: a superset of the slots written at or after any later `prev_epoch`; bits only leave when their epoch is older than the one asked for.
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 struct Written {
     ep: u64,
@@ -1219,7 +1219,7 @@ impl Written {
 }
 
 struct SlotShardSlot {
-    /// Sequence counter bumped (Release) after every store / slot mutation in this shard so
+    /// sequence counter bumped (Release) after every store / slot mutation in this shard so
     /// `table_copied` and `title_freed` can peek and resolve outside all locks and detect any
     /// concurrent mutation in the same 2 KiB block.
     view_gen: AtomicU64,
@@ -1264,7 +1264,7 @@ impl CountShard {
     fn inc(&mut self, id: u64, first: u32, outside: bool) {
         let e = self.entries.entry(id).or_default();
         if first < e.watch {
-            // Under this shard's lock, as `watch_floor` reads the floor and sets the watch: every
+            // under this shard's lock, as `watch_floor` reads the floor and sets the watch: every
             // slot counted after a floor was read is told.
             e.watch = first;
             self.lowered.push((e.watch_va, e.handle, first));
@@ -1356,7 +1356,7 @@ impl CountShard {
 
 }
 
-/// Strict lock hierarchy (outer -> inner):
+/// strict lock hierarchy (outer -> inner):
 /// 1. `meta` (`Mutex<Meta>`)
 /// 2. `slots[0..64]` (`Mutex<SlotShard>`, at most one locked at a time)
 /// 3. `handles[0..64]` (`RwLock<HandleShard>`, at most one locked at a time)
@@ -1855,7 +1855,7 @@ impl SlotMap {
     }
 
     fn for_device(generation: Option<morfin_shader::HostGfx>, enabled: bool) -> Box<Self> {
-        // Keep ownership fixed for the lifetime of the map. One pair of shards per
+        // keep ownership fixed for the lifetime of the map. one pair of shards per
         // 4 KiB on RDNA1 keeps nearby command lists off the same pair of locks.
         let spread = enabled && generation == Some(morfin_shader::HostGfx::Gfx10_1);
         let empty_heaps = Arc::new(Vec::new());
@@ -1993,7 +1993,7 @@ impl SlotMap {
         }
     }
 
-    /// Increments run before decrements, so an image moving between slots never transiently drops to 0.
+    /// increments run before decrements, so an image moving between slots never transiently drops to 0.
     fn apply_count_deltas(&self, deltas: &mut Vec<(Option<Slot>, Option<Slot>, bool)>) {
         if deltas.is_empty() {
             return;
@@ -2048,7 +2048,7 @@ impl SlotMap {
         deltas.clear();
     }
 
-    /// Run before writing copied T# bytes into the heap, so `trim_floor` never observes count 0 while the heap already holds the T#.
+    /// run before writing copied T# bytes into the heap, so `trim_floor` never observes count 0 while the heap already holds the T#.
     fn apply_count_incs(
         &self,
         deltas: &[(Option<Slot>, Option<Slot>, bool)],
@@ -2086,7 +2086,7 @@ impl SlotMap {
         }
     }
 
-    /// Run after writing, so overwritten targets stay counted until their bytes leave the heap.
+    /// run after writing, so overwritten targets stay counted until their bytes leave the heap.
     fn apply_count_decs(
         &self,
         deltas: &[(Option<Slot>, Option<Slot>, bool)],
@@ -2336,15 +2336,15 @@ impl SlotMap {
         let at = old.at;
         let s_idx = self.slot_shard(at);
         let mut shard = self.lock_slot(s_idx);
-        // A slot no longer recorded for the handle (written over, freed, its heap gone since the
+        // a slot no longer recorded for the handle (written over, freed, its heap gone since the
         // holders were taken) is not read: its memory may be gone.
         if !shard.holders.get(&id).is_some_and(|v| v.contains(at)) {
             return false;
         }
-        // Read as every recorded slot is (`crumbs::peek`), under the shard's lock our writes of it
+        // read as every recorded slot is (`crumbs::peek`), under the shard's lock our writes of it
         // take: a holder outside the heaps (a table write or view call into the title's own
         // memory) stays recorded after that memory is unmapped or protected, since only a heap
-        // going drops holders. A slot that cannot be read is marked unknown and not written.
+        // going drops holders. a slot that cannot be read is marked unknown and not written.
         let mut bytes = [0u8; SLOT as usize];
         if !crate::d3d12x::crumbs::peek(at, &mut bytes) {
             self.note_unknown(&mut shard, at);
@@ -2354,7 +2354,7 @@ impl SlotMap {
         if held != old.words || shard.slot_views.get(&at).copied().unwrap_or(0) != old.view {
             return false;
         }
-        // A page readable but no longer writable (the title protects its own) refuses the store;
+        // a page readable but no longer writable (the title protects its own) refuses the store;
         // the slot keeps its words and the map records nothing, as for a slot it cannot read.
         if !store() {
             self.note_unknown(&mut shard, at);
@@ -2451,7 +2451,7 @@ impl SlotMap {
         visible
     }
 
-    // Resolve every source before locking any destination. Streamed views with
+    // resolve every source before locking any destination. streamed views with
     // equal words can only be distinguished while we still know the source slot.
     fn copied_slot(&self, src: u64, words: &Tsharp) -> Option<(Slot, VkImageView)> {
         let slot = resolve(words)?;
@@ -2577,7 +2577,7 @@ impl SlotMap {
                 let idx = k + offset;
                 let at = dst + idx as u64 * SLOT;
                 shard.stats.copied();
-                // Checked for every copied slot: counting a copy that leaves the slot naming the same image and level again cost a third of this function's CPU.
+                // checked for every copied slot: counting a copy that leaves the slot naming the same image and level again cost a third of this function's CPU.
                 let mut dead_check = |shard: &mut SlotShard, now: Option<Slot>| {
                     if cfg!(feature = "diagnostics")
                         && let Some(n) = now
@@ -2597,7 +2597,7 @@ impl SlotMap {
                 }
                 self.clear_unknown(&mut shard, at);
             }
-            // Increment before writing bytes into the heap and decrement overwritten T#s after, so `trim_floor` (CountShard without SlotShard) never sees count 0 while live T# bytes sit in the heap.
+            // increment before writing bytes into the heap and decrement overwritten T#s after, so `trim_floor` (CountShard without SlotShard) never sees count 0 while live T# bytes sit in the heap.
             self.apply_count_incs(&deltas, &mut count_ops);
             store();
             self.bump_view_gen(s_idx);
@@ -2668,9 +2668,9 @@ impl SlotMap {
                     continue;
                 };
                 for (at, _) in v.entries() {
-                    // Read as every recorded slot is (`crumbs::peek`), under the lock our writes of it
+                    // read as every recorded slot is (`crumbs::peek`), under the lock our writes of it
                     // take: a holder outside the heaps can outlive its memory (only a heap going drops
-                    // holders). One that cannot be read is marked unknown and is no holder here, so
+                    // holders). one that cannot be read is marked unknown and is no holder here, so
                     // no show or release writes it.
                     let mut bytes = [0u8; SLOT as usize];
                     if crate::d3d12x::crumbs::peek(at, &mut bytes) {
@@ -2857,7 +2857,7 @@ impl SlotMap {
             e.watch_va = va;
             floor
         };
-        // An image that came to share a descriptor since the first look: `shared_descriptor_impl`
+        // an image that came to share a descriptor since the first look: `shared_descriptor_impl`
         // tells the watches it finds set, and one set after it looked is refused here.
         (!aliased()).then_some(floor)
     }
@@ -2873,7 +2873,7 @@ impl SlotMap {
         out
     }
 
-    /// The images of a group that now share a descriptor: a slot counted for one may sample
+    /// the images of a group that now share a descriptor: a slot counted for one may sample
     /// another, so every watch among them is told as a slot naming level 0.
     fn tell_watched(&self, images: impl IntoIterator<Item = u64>) {
         for id in images {
@@ -3189,7 +3189,7 @@ impl SlotMap {
                     .filter(|&at| at >= start && at < end)
                     .collect();
                 for at in inside {
-                    // Registration moves the slot into the heap without changing its view.
+                    // registration moves the slot into the heap without changing its view.
                     let view = shard.slot_views.get(&at).copied();
                     if let Some(slot) = shard.remove_outside(at) {
                         let displaced = shard.insert_slot(at, slot);
@@ -3356,7 +3356,7 @@ impl SlotMap {
         raced_dsts.clear();
         acc_of.clear();
         outcomes.clear();
-        // Sync ResolveCache once after `drain_batch` observed every lane's publication;
+        // sync ResolveCache once after `drain_batch` observed every lane's publication;
         // any `view_written` that happened-before the title copied a T# is already visible here.
         resolve_cache.sync(crate::d3d12x::release_slots::view_gens());
 
@@ -3387,7 +3387,7 @@ impl SlotMap {
             }) as usize;
             accs[a].record_run(&mut remaining, resolve_cache, indexed, outcomes);
         }
-        // A stalled lane's record for this slot may be older than one already taken:
+        // a stalled lane's record for this slot may be older than one already taken:
         // the slot is read back from the heap, with every record of the batch for it.
         for &dst in stragglers {
             if keyed(dst)
@@ -3415,8 +3415,8 @@ impl SlotMap {
                     let acc = &accs[a as usize];
                     let blk = acc.blk;
                     let base = blk << 11;
-                    // Only the slots a write of ours touched since `prev_epoch` are read back; the
-                    // block's other records hold what the heap holds. A whole-shard write reads the
+                    // only the slots a write of ours touched since `prev_epoch` are read back; the
+                    // block's other records hold what the heap holds. a whole-shard write reads the
                     // batch's whole block back; slots not on 32-byte bounds are always read back.
                     let block = self.blocks.block(blk);
                     let raced = shard.raced(block, prev_epoch);
@@ -3587,7 +3587,7 @@ impl SlotMap {
                 scratch.buf.resize(run_bytes, 0);
             }
 
-            // Snapshot `view_gen` for each 2 KiB block spanned by this run BEFORE peeking live
+            // snapshot `view_gen` for each 2 KiB block spanned by this run BEFORE peeking live
             // memory outside all locks.
             scratch.blocks.clear();
             let mut b = 0usize;
@@ -3606,7 +3606,7 @@ impl SlotMap {
 
             let peeked = crate::d3d12x::crumbs::peek(base_addr, &mut scratch.buf[..run_bytes]);
             if peeked {
-                // Sync generations AFTER peeking memory so any `view_written` that happened-before
+                // sync generations AFTER peeking memory so any `view_written` that happened-before
                 // a descriptor store we just read invalidates stale negative/positive cache lines.
                 scratch
                     .resolve_cache
@@ -3676,8 +3676,8 @@ impl SlotMap {
                             }
                         }
                     } else {
-                        // Rare race: a view/copy/free mutated this 2 KiB block while we peeked.
-                        // Re-peek just this block (<= 2 KiB) while holding only this 1 shard.
+                        // rare race: a view/copy/free mutated this 2 KiB block while we peeked.
+                        // re-peek just this block (<= 2 KiB) while holding only this 1 shard.
                         let blk_len = b_end - b_start;
                         let blk_bytes = (last_dst - first_dst + SLOT) as usize;
                         let mut re_buf = [0u8; 64 * SLOT as usize];
@@ -3764,7 +3764,7 @@ impl SlotMap {
     fn rescan_impl(&self) -> bool {
         const RESCAN_CHUNK: usize = PEEK_SLOTS * SLOT as usize;
         let start = Instant::now();
-        // Drain any in-flight `table_copied` batch through the loss point before snapshotting
+        // drain any in-flight `table_copied` batch through the loss point before snapshotting
         // `table_lost` and scanning `heaps`, so no pre-loss copy applies after reconciliation.
         drain_tables();
         let (loss, topology, heaps) = self.with_meta(|m| {
@@ -3809,7 +3809,7 @@ impl SlotMap {
                 let chunk_end = end.min(next_chunk).min(at + RESCAN_CHUNK as u64);
                 let chunk_len = (chunk_end - at) as usize;
 
-                // Snapshot each 2 KiB block's `view_gen` BEFORE reading live memory outside locks.
+                // snapshot each 2 KiB block's `view_gen` BEFORE reading live memory outside locks.
                 block_meta.clear();
                 let mut blk_at = at;
                 while blk_at < chunk_end {
@@ -4020,19 +4020,19 @@ impl SlotMap {
     }
 }
 
-/// A view call of ours stores `words` at `handle`; `store` does the store, under the shard's lock.
-/// Refused (false, nothing stored) when `words` name an image already let go ([`claim_all`]): the
+/// a view call of ours stores `words` at `handle`; `store` does the store, under the shard's lock.
+/// refused (false, nothing stored) when `words` name an image already let go ([`claim_all`]): the
 /// caller makes the view again.
 pub(crate) fn written(handle: u64, words: &Tsharp, store: impl FnOnce()) -> bool {
     map().written_impl(handle, words, store)
 }
 
-/// Fast path for descriptors known never to name a tracked texture image (CBV, buffer, null).
+/// fast path for descriptors known never to name a tracked texture image (CBV, buffer, null).
 pub(crate) fn written_non_image(handle: u64, store: impl FnOnce()) -> bool {
     map().written_non_image_impl(handle, store)
 }
 
-/// Stores at `at` words the map follows under no image (a streamed texture handle's set-0 index, NV06 g): what the map recorded there goes with its image's count, and the words are not resolved, since a Store view may have held the same index.
+/// stores at `at` words the map follows under no image (a streamed texture handle's set-0 index, NV06 g): what the map recorded there goes with its image's count, and the words are not resolved, since a Store view may have held the same index.
 pub(crate) fn cleared(at: u64, store: impl FnOnce()) {
     map().cleared_impl(at, store)
 }
@@ -4047,10 +4047,10 @@ pub(crate) fn publish_view(
     map().publish_view_impl(handle, va, first, image, store)
 }
 
-/// The bit that marks a map key as a streamed handle (NV06): the reverse index ([`holders_of`]) is kept for these keys only; ids of [`image_born`] count up from 1 and never reach it.
+/// the bit that marks a map key as a streamed handle (NV06): the reverse index ([`holders_of`]) is kept for these keys only; ids of [`image_born`] count up from 1 and never reach it.
 pub(crate) const HANDLE_IMAGE: u64 = crate::d3d12x::streamed_textures::handles::HANDLE;
 
-/// The map key of streamed handle `handle` is the handle itself: one key per handle, not per host texture, so a slot written before its first show is found at that show.
+/// the map key of streamed handle `handle` is the handle itself: one key per handle, not per host texture, so a slot written before its first show is found at that show.
 #[inline]
 pub(crate) fn handle_image(handle: u64) -> u64 {
     debug_assert!(crate::d3d12x::streamed_textures::handles::is_handle(handle));
@@ -4072,7 +4072,7 @@ impl HandleSlot {
     }
 }
 
-/// The title can copy the words without telling us the view. Keep the handle as
+/// the title can copy the words without telling us the view. keep the handle as
 /// the image key for those copies, and the exact view for the slot we write here.
 pub(crate) fn publish_handle_view(
     at: u64,
@@ -4083,9 +4083,9 @@ pub(crate) fn publish_handle_view(
     map().publish_slot(at, slot.record(handle), slot.view, store)
 }
 
-/// Under the shard lock check both the words and the view we read. The title
-/// can have copied a different view there since. A refused store marks it unknown.
-/// The title's table writers store without our lock, so a store of theirs between the compare and `store` is overwritten (not seen in any run; the bound checker reports such a slot).
+/// under the shard lock check both the words and the view we read. the title
+/// can have copied a different view there since. a refused store marks it unknown.
+/// the title's table writers store without our lock, so a store of theirs between the compare and `store` is overwritten (not seen in any run; the bound checker reports such a slot).
 pub(crate) fn rewrite_handle_slot(
     old: &HeldSlot,
     now: Option<HandleSlot>,
@@ -4145,7 +4145,7 @@ pub(crate) fn trim_floor(handle: u64) -> Option<u32> {
     map().trim_floor_impl(handle)
 }
 
-/// The floor and the watch are set under one hold of the image's counts, so no slot is counted between the two. `None` when the image is not tracked, table writes are not all applied, a holder is not known, or it shares a descriptor.
+/// the floor and the watch are set under one hold of the image's counts, so no slot is counted between the two. `None` when the image is not tracked, table writes are not all applied, a holder is not known, or it shares a descriptor.
 pub(crate) fn watch_floor(handle: u64, va: u64) -> Option<u32> {
     map().watch_floor_impl(handle, va)
 }
@@ -4164,7 +4164,7 @@ pub(crate) fn claim_all(images: &[u64], seq_then: u64, seq_now: u64) -> Verdict 
     map().claim_all_impl(images, seq_then, seq_now)
 }
 
-/// A free slot names nothing. Called on the title's thread after its free-list publication.
+/// a free slot names nothing. called on the title's thread after its free-list publication.
 pub(crate) fn title_freed(at: u64) {
     crate::d3d12x::bindless_split::mark_dirty_slot(at);
     map().title_freed_impl(at);
@@ -4353,7 +4353,7 @@ fn rescan() -> bool {
     if m.rescan_impl() {
         return true;
     }
-    // If reconciliation failed only because a ring drop landed mid-scan (not unreadable pages),
+    // if reconciliation failed only because a ring drop landed mid-scan (not unreadable pages),
     // try one immediate follow-up pass while the heap is already mostly reconciled.
     if m.incomplete_heaps.load(Ordering::Acquire)
         || m.unknown_slots_count.load(Ordering::Acquire) != 0
@@ -4655,7 +4655,7 @@ mod tests {
         assert!(!m.publish_view_impl(at, 0x8_0000, 0, tex, store));
         assert_eq!(m.held_by_impl(tex).as_slice(), [held_slot(at, w, 0)], "readable: a holder with its words");
 
-        // Revoked, not unmapped: a parallel test's mmap could reuse the address and make it readable again.
+        // revoked, not unmapped: a parallel test's mmap could reuse the address and make it readable again.
         // SAFETY: the page mapped above; nothing reads it but the slot map's peeks.
         assert_eq!(unsafe { libc::mprotect(page, 4096, libc::PROT_NONE) }, 0);
         assert!(m.held_by_impl(tex).is_empty(), "an unreadable slot is no holder");
@@ -4759,18 +4759,18 @@ mod tests {
         let fine = [0x4e06_0025, 0, 0, 0x91a6_0fac, 0, 0, 0, 0];
         let slot = Slot { va: handle, first: 1, image: handle };
         let (tail, full, promoted) = (11, 12, 13);
-        // While mip 0 is missing, requesting the full chain in b writes the
+        // while mip 0 is missing, requesting the full chain in b writes the
         // same words as the tail already in both slots.
         for (i, view) in [(0, tail), (1, tail), (1, full)] {
             map.publish_slot(a + i * 32, slot, view, || heap[i as usize] = AlignedSlot(old));
         }
-        // The heap can be registered after the title has filled its slots.
+        // the heap can be registered after the title has filled its slots.
         map.heap_made_impl(a, Heap { bytes: 64, visible: true, placed: false });
         let mut holders = map.held_by_impl(handle);
 
         assert_eq!(super::take_view(&mut holders, &old, tail).as_slice(), [held_slot(a, old, tail)]);
         assert_eq!(super::take_view(&mut holders, &old, full).as_slice(), [held_slot(b, old, full)]);
-        // Even a failed remake of the tail can only clear a.
+        // even a failed remake of the tail can only clear a.
         let (cleared, _) = map.clear_handle_view_impl(handle, &old, tail, |at| {
             heap[((at - a) / 32) as usize] = AlignedSlot([0; 8]);
             true
@@ -5245,7 +5245,7 @@ mod tests {
         );
         assert_eq!(cache.resolve(&t_existing), Some((0xd_0000, id1, 0)));
 
-        // The epoch is process-wide: a parallel test can move it, but not during all 64 inserts.
+        // the epoch is process-wide: a parallel test can move it, but not during all 64 inserts.
         let kept = (0..64u32).any(|i| {
             let fresh = [0x4411_1000 + i, 0x5522_0003, 0x6633_0003, 0x9000_0021, 5, 6, 7, 8];
             let before = crate::d3d12x::release_slots::view_gens().0;
@@ -6040,12 +6040,12 @@ mod tests {
                 placed: false,
             },
         );
-        // Advance drain epoch past `heap_made_impl` so `all_written_epoch` is strictly older.
+        // advance drain epoch past `heap_made_impl` so `all_written_epoch` is strictly older.
         let ep_after_heap = super::begin_table_drain();
         let ep_before_rescan = super::begin_table_drain();
         assert!(ep_before_rescan > ep_after_heap);
 
-        // Simulate a lost write only in block 0, slot 7; blocks 1..3 remain unchanged/empty.
+        // simulate a lost write only in block 0, slot 7; blocks 1..3 remain unchanged/empty.
         heap_mem[7] = AlignedSlot(tsharp);
         m.table_copied_compact_impl(&[], 42, 10, false, false, 0);
         assert!(m.rescan_impl());
@@ -6067,7 +6067,7 @@ mod tests {
                 "only the repaired slot bit should be marked raced"
             );
         }
-        // Unchanged blocks in other shards must have zero raced slots.
+        // unchanged blocks in other shards must have zero raced slots.
         for blk_idx in 1..4u64 {
             let addr = base + blk_idx * 2048;
             let s_idx = slot_shard_index(addr);
@@ -6081,7 +6081,7 @@ mod tests {
             }
         }
 
-        // Clearing the slot in heap memory and rescanning again drops the count back to 0.
+        // clearing the slot in heap memory and rescanning again drops the count back to 0.
         heap_mem[7] = AlignedSlot([0u32; 8]);
         m.table_copied_compact_impl(&[], 1, 11, false, false, 0);
         assert!(m.rescan_impl());

@@ -109,7 +109,7 @@ core::arch::global_asm!(
     "mov [rdx + 56], rax",
     "stmxcsr dword ptr [rdx + 64]",
     "fnstcw word ptr [rdx + 68]",
-    // Entry rsp % 16 == 8; subtract 40 -> 16-byte aligned + 32-byte Win64 shadow space.
+    // entry rsp % 16 == 8; subtract 40 -> 16-byte aligned + 32-byte Win64 shadow space.
     "sub rsp, 40",
     ".cfi_adjust_cfa_offset 40",
     "mov rcx, rsi",
@@ -167,7 +167,7 @@ unsafe fn run_start_catching_exit(
         fcw: 0,
         _pad: 0,
     };
-    // A landing pad inside another (title code that runs a closure through
+    // a landing pad inside another (title code that runs a closure through
     // [`run_catching_exit`]) gives the outer one back when it is done.
     let outer = EXIT_FRAME_CTX.with(|c| c.replace(&mut frame as *mut ExitFrame));
     // SAFETY: `frame` lives on this stack frame for the entire call; the
@@ -178,7 +178,7 @@ unsafe fn run_start_catching_exit(
     code
 }
 
-/// What `ExitThread` jumps over is not dropped: `f`'s captures and the frames between leak.
+/// what `ExitThread` jumps over is not dropped: `f`'s captures and the frames between leak.
 pub fn run_catching_exit<F, T>(f: F) -> Result<T, u32>
 where
     F: FnOnce() -> T,
@@ -321,7 +321,7 @@ fn invoke_on_thread_exit(tid: u32, exit_code: u32) {
 const MAX_SUSPEND_SLOTS: usize = 4096;
 const SLOT_PENDING_TID: u32 = u32::MAX;
 const SLOT_EXITED_TID: u32 = u32::MAX - 1;
-/// Tag placed in `siginfo_t.si_value` via `SYS_rt_tgsigqueueinfo` so our
+/// tag placed in `siginfo_t.si_value` via `SYS_rt_tgsigqueueinfo` so our
 /// `SIGUSR2` handler distinguishes our suspend signal from any foreign
 /// `SIGUSR2` (preventing a fast `SuspendThread`+`ResumeThread` race from
 /// chaining our signal to a previous handler).
@@ -385,7 +385,7 @@ fn free_suspend_slot(idx: usize) {
     slot.tid.store(0, Ordering::Release);
 }
 
-/// Async-signal-safe `SIGUSR2` handler: saves/restores `errno`, parks the
+/// async-signal-safe `SIGUSR2` handler: saves/restores `errno`, parks the
 /// signaled thread in raw `SYS_futex(FUTEX_WAIT_PRIVATE)` while its suspend
 /// count is > 0 when tagged with [`SUSPEND_SIG_TAG`], and chains only foreign
 /// `SIGUSR2` signals to any previously installed handler.
@@ -475,7 +475,7 @@ fn ensure_suspend_signal_handler() {
 
 pub(crate) struct ThreadObj {
     pub(crate) tid: AtomicU32,
-    /// The thread's registration in the thread registry, taken on the thread itself
+    /// the thread's registration in the thread registry, taken on the thread itself
     /// ([`morfin_linux::thread::current_registration`]): `SetThreadPriority` reaches the registry
     /// only while it is the tid's, so a handle to an exited thread never reaches a later one the
     /// kernel gave its tid.
@@ -639,7 +639,7 @@ thread_local! {
     static STACK_GUARANTEE: Cell<u32> = const { Cell::new(0) };
 }
 
-/// Remembers the size for the next call to answer and reserves nothing: an exception is given to
+/// remembers the size for the next call to answer and reserves nothing: an exception is given to
 /// its handlers on the stack it was raised on, and one raised for want of stack ends the process
 /// without reaching them.
 ///
@@ -669,8 +669,8 @@ pub unsafe extern "win64" fn SetThreadStackGuarantee(StackSizeInBytes: *mut u32)
 const STACK_RESERVE_GRANULARITY: usize = 64 * 1024;
 const STACK_COMMIT_RESERVE_ROUNDING: usize = 1024 * 1024;
 const UNSET_DEFAULT_STACK_RESERVE: usize = 2 * 1024 * 1024;
-/// No thread gets less than this, whatever it asks for: Wine's floor
-/// (`virtual_alloc_thread_stack`, dlls/ntdll/unix/virtual.c). See
+/// no thread gets less than this, whatever it asks for: Wine's floor
+/// (`virtual_alloc_thread_stack`, dlls/ntdll/unix/virtual.c). see
 /// [`stack_reserve_for`].
 const STACK_RESERVE_FLOOR: usize = 1024 * 1024;
 
@@ -762,7 +762,7 @@ const STARTUP_FAILED: u32 = 2;
 
 /// # Safety
 ///
-/// Same requirements as [`CreateThread`].
+/// same requirements as [`CreateThread`].
 unsafe fn create_thread_with(
     _lpThreadAttributes: *const c_void,
     dwStackSize: usize,
@@ -868,7 +868,7 @@ unsafe fn create_thread_with(
             invoke_on_thread_exit(tid, exit_code);
 
             child_obj.running.store(false, Ordering::Release);
-            // Mark exited (not free!) so no signal handler matches this TID and
+            // mark exited (not free!) so no signal handler matches this TID and
             // the slot is not reused until `ThreadObj::drop` releases it.
             SUSPEND_SLOTS[child_obj.suspend_slot]
                 .tid
@@ -909,7 +909,7 @@ unsafe fn create_thread_with(
 
 /// # Safety
 ///
-/// Same requirements as [`CreateThread`]; `lpAttributeList` must be null or a
+/// same requirements as [`CreateThread`]; `lpAttributeList` must be null or a
 /// list built by [`InitializeProcThreadAttributeList`] /
 /// [`UpdateProcThreadAttribute`] whose values are still readable.
 pub unsafe extern "win64" fn CreateRemoteThreadEx(
@@ -948,7 +948,7 @@ pub unsafe extern "win64" fn CreateRemoteThreadEx(
     }
 }
 
-/// Jumping back to the trampoline skips intermediate Rust frames without dropping them: HLE code
+/// jumping back to the trampoline skips intermediate Rust frames without dropping them: HLE code
 /// must not hold lock guards or other `Drop` resources across a path that calls `ExitThread`.
 pub extern "win64" fn ExitThread(dwExitCode: u32) -> ! {
     let frame = EXIT_FRAME_CTX.with(Cell::get);
@@ -1259,7 +1259,7 @@ fn is_valid_windows_priority(priority: i32) -> bool {
     matches!(priority, -15..=15)
 }
 
-/// Not levels: the calling thread enters or leaves background processing and
+/// not levels: the calling thread enters or leaves background processing and
 /// keeps its level.
 const THREAD_MODE_BACKGROUND_BEGIN: i32 = 0x0001_0000;
 const THREAD_MODE_BACKGROUND_END: i32 = 0x0002_0000;
@@ -1365,7 +1365,7 @@ pub fn thread_description(hThread: HANDLE) -> Option<String> {
     )
 }
 
-/// The description the title set on the live thread `tid`, or `None` when it set none.
+/// the description the title set on the live thread `tid`, or `None` when it set none.
 pub fn description_for_tid(tid: u32) -> Option<String> {
     let obj = THREADS_BY_TID
         .read()
@@ -1407,7 +1407,7 @@ impl LocalSlot {
     };
 }
 
-/// Odd generation = allocated; even generation = free.
+/// odd generation = allocated; even generation = free.
 static TLS_GENERATIONS: [AtomicU32; MAX_TLS_SLOTS] = [const { AtomicU32::new(0) }; MAX_TLS_SLOTS];
 static TLS_ALLOC_LOCK: Mutex<()> = Mutex::new(());
 
@@ -1441,7 +1441,7 @@ pub extern "win64" fn TlsFree(dwTlsIndex: u32) -> BOOL {
         set_last_error(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
-    // Advance to the next even generation so any thread holding a cached value
+    // advance to the next even generation so any thread holding a cached value
     // from this allocation will observe a mismatch if the slot is reused.
     TLS_GENERATIONS[idx].store(generation.wrapping_add(1), Ordering::Release);
     TRUE
@@ -1892,7 +1892,7 @@ pub const PROC_THREAD_ATTRIBUTE_NUMBER: usize = 0x0000_FFFF;
 pub const PROC_THREAD_ATTRIBUTE_GROUP_AFFINITY: usize = 0x0003_0003;
 pub const PROC_THREAD_ATTRIBUTE_IDEAL_PROCESSOR: usize = 0x0003_0005;
 
-/// Header of a `PROC_THREAD_ATTRIBUTE_LIST`, laid out as Wine's
+/// header of a `PROC_THREAD_ATTRIBUTE_LIST`, laid out as Wine's
 /// `struct _PROC_THREAD_ATTRIBUTE_LIST` (24 bytes, then `size` entries).
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -2371,7 +2371,7 @@ pub unsafe extern "win64" fn GetLogicalProcessorInformationEx(
     let mut bytes: Vec<u8> = Vec::new();
 
     let push_processor_rel = |buf: &mut Vec<u8>, rel: i32, flags: u8, mask: usize| {
-        // Header (8 bytes) + PROCESSOR_RELATIONSHIP (40 bytes with 1 GROUP_AFFINITY) = 48 bytes.
+        // header (8 bytes) + PROCESSOR_RELATIONSHIP (40 bytes with 1 GROUP_AFFINITY) = 48 bytes.
         let start = buf.len();
         buf.resize(start + 48, 0);
         buf[start..start + 4].copy_from_slice(&rel.to_le_bytes());
@@ -2390,7 +2390,7 @@ pub unsafe extern "win64" fn GetLogicalProcessorInformationEx(
         }
     }
     if RelationshipType == RELATION_CACHE || RelationshipType == RELATION_ALL {
-        // Header (8) + CACHE_RELATIONSHIP (48) = 56 bytes.
+        // header (8) + CACHE_RELATIONSHIP (48) = 56 bytes.
         for cache in &topo.caches {
             let start = bytes.len();
             bytes.resize(start + 56, 0);
@@ -2413,7 +2413,7 @@ pub unsafe extern "win64" fn GetLogicalProcessorInformationEx(
         }
     }
     if RelationshipType == RELATION_NUMA_NODE || RelationshipType == RELATION_ALL {
-        // Header (8) + NUMA_NODE_RELATIONSHIP (40) = 48 bytes.
+        // header (8) + NUMA_NODE_RELATIONSHIP (40) = 48 bytes.
         let start = bytes.len();
         bytes.resize(start + 48, 0);
         bytes[start..start + 4].copy_from_slice(&RELATION_NUMA_NODE.to_le_bytes());
@@ -2422,7 +2422,7 @@ pub unsafe extern "win64" fn GetLogicalProcessorInformationEx(
         bytes[start + 32..start + 40].copy_from_slice(&(topo.all_mask as u64).to_le_bytes());
     }
     if RelationshipType == RELATION_GROUP || RelationshipType == RELATION_ALL {
-        // Header (8) + GROUP_RELATIONSHIP (24 header + 48 PROCESSOR_GROUP_INFO) = 80 bytes.
+        // header (8) + GROUP_RELATIONSHIP (24 header + 48 PROCESSOR_GROUP_INFO) = 80 bytes.
         let start = bytes.len();
         bytes.resize(start + 80, 0);
         bytes[start..start + 4].copy_from_slice(&RELATION_GROUP.to_le_bytes());
@@ -2502,7 +2502,7 @@ impl WorkerPool {
         let start_worker = {
             let mut st = self.lock_state();
             st.queue.push_back(job);
-            // Every idle worker will take one queued job; start another worker
+            // every idle worker will take one queued job; start another worker
             // only for jobs no idle worker is left for.
             let start = st.queue.len() > st.idle && st.workers < self.max_workers;
             if start {
@@ -2777,11 +2777,11 @@ pub struct TP_TIMER {
     done_cv: Condvar,
 }
 
-/// What [`TimerService`] serves. An arm is named by its due time and the timer's generation then.
+/// what [`TimerService`] serves. an arm is named by its due time and the timer's generation then.
 pub(crate) trait Armed: Send + Sync {
-    /// Whether that arm still stands. Called with the service's queue locked.
+    /// whether that arm still stands. called with the service's queue locked.
     fn is_current(&self, due: Instant, generation: u64) -> bool;
-    /// Its time has come. Called on the service's thread, with nothing locked.
+    /// its time has come. called on the service's thread, with nothing locked.
     fn fire(self: Arc<Self>, due: Instant, generation: u64);
 }
 
@@ -2797,7 +2797,7 @@ impl TimerEntry {
     }
 }
 
-/// Must not be called with a lock held that [`Armed::is_current`] takes.
+/// must not be called with a lock held that [`Armed::is_current`] takes.
 pub(crate) fn schedule_timer(due: Instant, generation: u64, timer: Arc<dyn Armed>) {
     TIMERS.schedule(TimerEntry {
         due,
@@ -2832,8 +2832,8 @@ struct TimerQueue {
     thread_started: bool,
 }
 
-/// The single OS thread that serves every timer from a deadline heap.
-/// Lock order: `TIMERS.queue` before any timer's state.
+/// the single OS thread that serves every timer from a deadline heap.
+/// lock order: `TIMERS.queue` before any timer's state.
 struct TimerService {
     queue: Mutex<TimerQueue>,
     cv: Condvar,
@@ -2853,7 +2853,7 @@ static TIMERS: LazyLock<Arc<TimerService>> = LazyLock::new(|| {
 });
 
 impl TimerService {
-    /// Adds an arm. Must not be called with a timer's state locked.
+    /// adds an arm. must not be called with a timer's state locked.
     fn schedule(self: &Arc<Self>, entry: TimerEntry) {
         let mut q = self.queue.lock().unwrap_or_else(|e| e.into_inner());
         q.heap.push(entry);
@@ -3168,7 +3168,7 @@ pub unsafe extern "win64" fn SetThreadpoolWait(
         Some(filetime_to_due_instant(ft))
     };
 
-    // The wait thread waits on its own duplicate, as the kernel holds its own
+    // the wait thread waits on its own duplicate, as the kernel holds its own
     // reference to the object for a pending wait.
     let mut dup: HANDLE = ptr::null_mut();
     // SAFETY: `dup` is on our stack.
@@ -3215,10 +3215,10 @@ impl WaitEntry {
     }
 }
 
-/// A wait thread: one `WaitForMultipleObjects` wait-any over its control event
-/// and up to [`WAIT_GROUP_CAPACITY`] armed handles. Setting the control event
+/// a wait thread: one `WaitForMultipleObjects` wait-any over its control event
+/// and up to [`WAIT_GROUP_CAPACITY`] armed handles. setting the control event
 /// makes it rebuild its handle list (new, re-armed or cancelled waits).
-/// Lock order: `WAIT_GROUPS`, then `WaitGroup::entries`, then `TP_WAIT::state`.
+/// lock order: `WAIT_GROUPS`, then `WaitGroup::entries`, then `TP_WAIT::state`.
 struct WaitGroup {
     control: usize,
     entries: Mutex<Vec<WaitEntry>>,
@@ -3379,7 +3379,7 @@ fn wait_group_main(group: &WaitGroup) {
 
         let timeout_ms = next_deadline.map_or(crate::time::INFINITE, |d| {
             let rem = d.saturating_duration_since(Instant::now());
-            // Round up so the wait never ends just short of the deadline.
+            // round up so the wait never ends just short of the deadline.
             let ms = rem.as_nanos().div_ceil(1_000_000);
             ms.min(u128::from(crate::time::INFINITE - 1)) as u32
         });
@@ -3402,7 +3402,7 @@ fn wait_group_main(group: &WaitGroup) {
                 Some((handles[(r - WAIT_ABANDONED_0) as usize], WAIT_ABANDONED_0))
             }
             _ => {
-                // A handle that cannot be waited on: find it (and any that are
+                // a handle that cannot be waited on: find it (and any that are
                 // signaled) one by one; the callback gets the failure.
                 let mut fired = Vec::new();
                 {
@@ -3578,14 +3578,14 @@ struct Fiber {
     started: bool,
     stack_lo: usize,
     stack_hi: usize,
-    // Registry ownership (1) plus one per in-flight switch.
+    // registry ownership (1) plus one per in-flight switch.
     refs: AtomicU32,
 }
 
 fn teb_base() -> usize {
     let mut gs = 0usize;
     // SAFETY: arch_prctl writes the current GS base through the pointer.
-    // Read fresh every call: a cached base would lie forever if this OS
+    // read fresh every call: a cached base would lie forever if this OS
     // thread's GS ever changed after the first fiber operation.
     unsafe {
         libc::syscall(
@@ -3597,21 +3597,21 @@ fn teb_base() -> usize {
     gs
 }
 
-/// The GS base only counts as this thread's TEB when the stack fields read
+/// the GS base only counts as this thread's TEB when the stack fields read
 /// back through it look like a stack (ordered, bounded, inside one mapped
-/// region). Stale GS values inherited from earlier work on this OS thread
+/// region). stale GS values inherited from earlier work on this OS thread
 /// (test harnesses reuse threads) must never be dereferenced or written.
 fn teb_usable(teb: usize) -> bool {
     if teb == 0 {
         return false;
     }
-    // Validated once per OS thread: production writers set GS once at
+    // validated once per OS thread: production writers set GS once at
     // thread start and the TEB mapping outlives the thread, so a changed
     // GS base simply misses this cache and revalidates fully.
     if TEB_VALIDATED_BASE.with(|base| base.get()) == teb {
         return true;
     }
-    // One 16-byte probe covers StackBase/StackLimit; a same-bytes writev
+    // one 16-byte probe covers StackBase/StackLimit; a same-bytes writev
     // then proves the page writable before any direct write is trusted.
     let mut fields = [0usize; 2];
     let local = libc::iovec {
@@ -3641,7 +3641,7 @@ fn teb_usable(teb: usize) -> bool {
 }
 
 thread_local! {
-    /// (teb, lo, hi) triples this thread's maps check already passed. A
+    /// (teb, lo, hi) triples this thread's maps check already passed. a
     /// thread's GS base and a fiber's stack bounds never move once set, so
     /// revalidating on every switch would reparse /proc/self/maps (tens of
     /// thousands of lines once the title streams in) per switch.
@@ -3663,7 +3663,7 @@ fn teb_range_ok(teb: usize, lo: usize, hi: usize) -> bool {
     if ok {
         TEB_VALIDATED.with(|ranges| {
             let mut ranges = ranges.borrow_mut();
-            // Evict one, never clear-all: a clear would make every known
+            // evict one, never clear-all: a clear would make every known
             // fiber reparse /proc/self/maps on its next switch.
             if ranges.len() >= 1024 {
                 ranges.remove(0);
@@ -3674,7 +3674,7 @@ fn teb_range_ok(teb: usize, lo: usize, hi: usize) -> bool {
     ok
 }
 
-/// Point the thread's TEB NtTib at a fiber, as Windows does on fiber switch
+/// point the thread's TEB NtTib at a fiber, as Windows does on fiber switch
 /// and thread conversion: StackBase/StackLimit (+0x08/+0x10) so __chkstk
 /// probes the fiber's stack, and FiberData (+0x20) so the SDK-inline
 /// GetCurrentFiber (`mov rax, gs:[0x20]`) — which has no import to resolve —
@@ -3709,7 +3709,7 @@ fn teb_stack() -> (usize, usize) {
     }
 }
 
-/// Drop one reference; reclaim the allocation at zero (removing it from the
+/// drop one reference; reclaim the allocation at zero (removing it from the
 /// registry first when it is still there).
 fn fiber_release_ref(handle: usize) {
     let fiber = unsafe { &*(handle as *const Fiber) };
@@ -3720,7 +3720,7 @@ fn fiber_release_ref(handle: usize) {
             .remove(&handle);
         match taken {
             Some(boxed) => drop(boxed),
-            // Orphaned by DeleteFiber: reclaim the leaked allocation.
+            // orphaned by DeleteFiber: reclaim the leaked allocation.
             None => drop(unsafe { Box::from_raw(handle as *mut Fiber) }),
         }
     }
@@ -3747,7 +3747,7 @@ extern "C" fn fiber_trampoline() {
         let entry_fn: unsafe extern "win64" fn(*mut c_void) = unsafe { std::mem::transmute(entry) };
         unsafe { entry_fn(param as *mut c_void) };
     }
-    // The entry returned: bounce back to whoever switched to us. A later
+    // the entry returned: bounce back to whoever switched to us. a later
     // switch into this finished fiber resumes here; bounce again rather
     // than falling through (return_to is refreshed by each switch).
     loop {
@@ -3891,7 +3891,7 @@ pub unsafe extern "win64" fn DeleteFiber(fiber: HANDLE) {
     let is_current =
         FIBER_STACK.with(|stack| stack.borrow().last().is_some_and(|top| *top == handle));
     if is_current {
-        // Deleting the running fiber is undefined on Windows; refuse it.
+        // deleting the running fiber is undefined on Windows; refuse it.
         set_last_error(ERROR_INVALID_PARAMETER);
         return;
     }
@@ -3906,7 +3906,7 @@ pub unsafe extern "win64" fn DeleteFiber(fiber: HANDLE) {
         if fiber_ref.refs.fetch_sub(1, Ordering::AcqRel) == 1 {
             drop(unsafe { Box::from_raw(ptr) });
         }
-        // Otherwise orphaned: the last in-flight switch release reclaims it.
+        // otherwise orphaned: the last in-flight switch release reclaims it.
     }
 }
 
@@ -3919,7 +3919,7 @@ pub unsafe extern "win64" fn SwitchToFiber(fiber: HANDLE) {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn ConvertThreadToFiber(param: *mut c_void) -> HANDLE {
     let current = FIBER_STACK
         .with(|stack| stack.borrow().last().copied())
@@ -3933,7 +3933,7 @@ pub unsafe extern "win64" fn ConvertThreadToFiber(param: *mut c_void) -> HANDLE 
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn GetCurrentFiber() -> HANDLE {
     FIBER_STACK.with(|stack| {
         stack
@@ -3944,7 +3944,7 @@ pub unsafe extern "win64" fn GetCurrentFiber() -> HANDLE {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn IsThreadAFiber() -> BOOL {
     BOOL::from(FIBER_STACK.with(|stack| !stack.borrow().is_empty()))
 }
@@ -3975,7 +3975,7 @@ static SNAPSHOTS: LazyLock<std::sync::Mutex<HashMap<usize, SnapshotData>>> =
     LazyLock::new(|| std::sync::Mutex::new(HashMap::new()));
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn CreateToolhelp32Snapshot(flags: u32, pid: u32) -> HANDLE {
     if pid != 0 && pid != std::process::id() {
         set_last_error(ERROR_INVALID_PARAMETER);
@@ -4000,9 +4000,9 @@ pub unsafe extern "win64" fn CreateToolhelp32Snapshot(flags: u32, pid: u32) -> H
     let handle = Box::leak(Box::new(0u64)) as *mut u64 as usize;
     let mut snapshots = SNAPSHOTS.lock().unwrap_or_else(|e| e.into_inner());
     snapshots.insert(handle, data);
-    // Bound the table: snapshot handles cannot be closed through CloseHandle
+    // bound the table: snapshot handles cannot be closed through CloseHandle
     // (they are not sync-table handles), so evict old snapshots instead of
-    // leaking without limit. An evicted handle then reads as invalid.
+    // leaking without limit. an evicted handle then reads as invalid.
     while snapshots.len() > 8 {
         let victim = *snapshots.keys().next().expect("non-empty above 8");
         if victim == handle {
@@ -4117,7 +4117,7 @@ pub unsafe extern "win64" fn SetThreadContext(thread: HANDLE, context: *const c_
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn OpenProcess(_access: u32, _inherit: BOOL, pid: u32) -> HANDLE {
     if pid == std::process::id() {
         return GetCurrentProcess();
@@ -4193,9 +4193,9 @@ fn memory_regions() -> Vec<(usize, usize, String)> {
     regions
 }
 
-/// Whether `len` bytes from `addr` lie inside one region. `regions` is sorted by start and does
+/// whether `len` bytes from `addr` lie inside one region. `regions` is sorted by start and does
 /// not overlap, as `memory_regions` leaves it, so only the last region that starts at or before
-/// `addr` can hold them. A module scan asks this for every region, so searching the whole list
+/// `addr` can hold them. a module scan asks this for every region, so searching the whole list
 /// each time made the scan quadratic.
 fn region_holds(regions: &[(usize, usize, String)], addr: usize, len: usize) -> bool {
     let after = regions.partition_point(|&(start, _, _)| start <= addr);
@@ -4371,7 +4371,7 @@ fn module_name(base: usize) -> Option<String> {
 }
 
 /// # Safety
-/// Buffer pointers follow the `K32EnumProcessModules` contract.
+/// buffer pointers follow the `K32EnumProcessModules` contract.
 pub unsafe extern "win64" fn K32EnumProcessModules(
     process: HANDLE,
     modules: *mut usize,
@@ -4459,7 +4459,7 @@ fn module_display_name(base: usize, regions: &[(usize, usize, String)]) -> (Stri
         .find(|(start, end, path)| !path.is_empty() && base >= *start && base < *end)
         .map(|(_, _, path)| path.clone())
         .unwrap_or_default();
-    // The registered module path's real file name wins: it is the name the
+    // the registered module path's real file name wins: it is the name the
     // guest loaded the image by, unlike the PDB stem (a title DLL would
     // otherwise present as `<stem>.exe`).
     let registered = crate::loader::module_path(base)
@@ -4758,7 +4758,7 @@ pub unsafe extern "win64" fn WriteProcessMemory(
 }
 
 fn write_self(at: usize, from: *const c_void, len: usize) -> usize {
-    // The kernel and the guard write there: write-watched card pages are opened for them.
+    // the kernel and the guard write there: write-watched card pages are opened for them.
     let _opened = morfin_linux::mem::dirty::open(at, len);
     // SAFETY: the caller of `WriteProcessMemory` promised `len` bytes at `from`, and that the
     // memory at `at` is its own to write.
@@ -4791,7 +4791,7 @@ fn write_self_piece(at: usize, from: *const c_void, len: usize) -> usize {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn CreateProcessW(
     _application_name: *const u16,
     _command_line: *mut u16,
@@ -4804,7 +4804,7 @@ pub unsafe extern "win64" fn CreateProcessW(
     _startup_info: *const c_void,
     _process_information: *mut c_void,
 ) -> BOOL {
-    // A mod spawning an arbitrary host process is not part of this runtime's
+    // a mod spawning an arbitrary host process is not part of this runtime's
     // guest contract; refuse explicitly rather than reporting success.
     tracing::warn!("CreateProcessW refused: the host does not spawn guest processes");
     set_last_error(120); // ERROR_CALL_NOT_IMPLEMENTED
@@ -4853,14 +4853,14 @@ pub unsafe extern "win64" fn ReadProcessMemory(
         }
         return 1;
     }
-    // Probing unmapped or `PROT_NONE` pages returns `FALSE` (`ERROR_PARTIAL_COPY`) instead of
+    // probing unmapped or `PROT_NONE` pages returns `FALSE` (`ERROR_PARTIAL_COPY`) instead of
     // raising `SIGSEGV`, matching Windows `ReadProcessMemory` semantics.
     let copied = if size > isize::MAX as usize {
         0
     } else {
         // SAFETY: the caller's `buffer` holds `size` bytes.
         let into = unsafe { std::slice::from_raw_parts_mut(buffer.cast::<u8>(), size) };
-        // As in `write_self`.
+        // as in `write_self`.
         let _opened = morfin_linux::mem::dirty::open(buffer as usize, size);
         morfin_linux::mem::copy_from(base_address as usize, into)
     };
@@ -4904,7 +4904,7 @@ pub fn resolve(_dll: &str, name: &str) -> Option<usize> {
         "K32GetModuleBaseNameA" => K32GetModuleBaseNameA as *const () as usize,
         "K32GetModuleFileNameExW" => K32GetModuleFileNameExW as *const () as usize,
         "K32GetModuleFileNameExA" => K32GetModuleFileNameExA as *const () as usize,
-        // The extra filter-flag argument sits past the four the K32 form
+        // the extra filter-flag argument sits past the four the K32 form
         // reads, so the Ex entry-point aliases safely.
         "K32EnumProcessModulesEx" => K32EnumProcessModules as *const () as usize,
         "GetCurrentProcess" => GetCurrentProcess as *const () as usize,
@@ -4942,7 +4942,7 @@ pub fn resolve(_dll: &str, name: &str) -> Option<usize> {
         "FlsSetValue" => FlsSetValue as *const () as usize,
         "GetNativeSystemInfo" => GetNativeSystemInfo as *const () as usize,
         // api-ms-win-core-sysinfo routes to this slice (N04); the winmem
-        // arm serves kernel32's mixed-DLL route (N03). Both delegate here.
+        // arm serves kernel32's mixed-DLL route (N03). both delegate here.
         "GlobalMemoryStatusEx" => GlobalMemoryStatusEx as *const () as usize,
         "IsProcessorFeaturePresent" => IsProcessorFeaturePresent as *const () as usize,
         "FlushProcessWriteBuffers" => FlushProcessWriteBuffers as *const () as usize,
@@ -5091,7 +5091,7 @@ mod tests {
             let idx = FLS_IDX.load(Ordering::Acquire);
             assert_eq!(FlsSetValue(idx, 0xCAFE_BABEusize as *mut c_void), TRUE);
             assert_eq!(FlsGetValue(idx), 0xCAFE_BABEusize as *mut c_void);
-            // Set FTZ (bit 15) + DAZ (bit 6) in MXCSR; ExitThread trampoline must restore it.
+            // set FTZ (bit 15) + DAZ (bit 6) in MXCSR; ExitThread trampoline must restore it.
             let mut mxcsr = 0u32;
             unsafe {
                 core::arch::asm!("stmxcsr [{}]", in(reg) &mut mxcsr, options(nostack));
@@ -5666,7 +5666,7 @@ mod tests {
                 *((base + 0x80 + 24 + 56) as *mut u32) = 0x2000;
             }
         }
-        // A region of its own at each start, as the loader's per-section protections leave them.
+        // a region of its own at each start, as the loader's per-section protections leave them.
         for base in [aligned, off_boundary] {
             unsafe { libc::mprotect(base as *mut c_void, 0x1000, libc::PROT_READ) };
         }
@@ -5782,7 +5782,7 @@ mod tests {
         });
 
         assert_eq!(SuspendThread(th), 0);
-        // The spinner makes no futex call of its own: this is the suspend handler holding it.
+        // the spinner makes no futex call of its own: this is the suspend handler holding it.
         parked::on_futex(tid);
         let frozen = shared.ticks.load(Ordering::Relaxed);
         for _ in 0..100 {
@@ -5826,7 +5826,7 @@ mod tests {
             (3 * M, 0, 4 * M, 4 * M),
             (M + 1, FLAG, 2 * M, M + 64 * K),
             (3 * M, FLAG, M, 3 * M),
-            // A default that is not a multiple of 64 KiB is rounded too.
+            // a default that is not a multiple of 64 KiB is rounded too.
             (0, 0, M + 1, M + 64 * K),
             (256 * K, FLAG, M, M),
             (256 * K + 1, FLAG, 2 * M, M),
@@ -5960,7 +5960,7 @@ mod tests {
         // glibc hands a new thread the smallest cached stack of an exited
         // thread that is at least the size asked for and at most 4 times it,
         // and the test harness and the other tests leave 2 MiB stacks there,
-        // so a 1 MiB request can come back as 2 MiB. Every size asked for
+        // so a 1 MiB request can come back as 2 MiB. every size asked for
         // below is over 2 MiB, and they run in ascending order so none of our
         // own earlier stacks fits a later one.
         const DEFAULT: usize = 2 * M + 256 * K;
@@ -5972,7 +5972,7 @@ mod tests {
             (5 * M / 2, 0, 3 * M),
         ]
         .map(|(size, flags, want)| (size, flags, want, stack_of(size, flags)));
-        // The floor, last: a 256 KiB reservation must get at least 1 MiB. The
+        // the floor, last: a 256 KiB reservation must get at least 1 MiB. the
         // glibc cache may hand it a larger stack, so only the lower bound is
         // exact here; `stack_reserve_follows_the_windows_rule` pins the value.
         let floored = stack_of(256 * K, STACK_SIZE_PARAM_IS_A_RESERVATION);
@@ -6340,7 +6340,7 @@ mod tests {
         assert!(wait_until(Duration::from_secs(5), three_ticks));
         unsafe { WaitForThreadpoolTimerCallbacks(periodic, TRUE) };
         let after_cancel = ticks.load(Ordering::SeqCst);
-        // A later timer fires only after the service is past every earlier deadline, cancelled ones too.
+        // a later timer fires only after the service is past every earlier deadline, cancelled ones too.
         let passed = AtomicU32::new(0);
         let later = FILETIME::from_ticks((-200_000i64) as u64); // 20 ms
         unsafe {
@@ -6395,7 +6395,7 @@ mod tests {
         let tpw = unsafe { CreateThreadpoolWait(Some(logging_wait_cb), ctx, ptr::null()) };
         assert!(!tpw.is_null());
         let auto_event = || unsafe { CreateEventW(ptr::null(), FALSE, FALSE, ptr::null()) };
-        // Once the wait thread drops a stale arm's reference, that arm's handle is off its list.
+        // once the wait thread drops a stale arm's reference, that arm's handle is off its list.
         let live_arms = |n: usize| {
             let dropped = || tp_wait_strong_count(tpw) == 1 + n;
             assert!(wait_until(Duration::from_secs(5), dropped), "{n} arms left");
@@ -6541,7 +6541,7 @@ mod tests {
             started: started_tx,
             release: Mutex::new(release_rx),
         });
-        // The callback's reference is leaked on purpose: nothing waits for the
+        // the callback's reference is leaked on purpose: nothing waits for the
         // callback to return once it is disassociated.
         let gate_ctx = Arc::into_raw(Arc::clone(&gate)) as *mut c_void;
         let work = unsafe { CreateThreadpoolWork(Some(detached), gate_ctx, ptr::null()) };
@@ -6623,7 +6623,7 @@ mod tests {
                     .expect("a worker per job")
             })
             .collect();
-        // A retiring worker signals its thread object after its hooks and its registry removal.
+        // a retiring worker signals its thread object after its hooks and its registry removal.
         let retired = workers
             .iter()
             .all(|&(_, h)| WaitForSingleObject(h as HANDLE, 5_000) == WAIT_OBJECT_0);
@@ -6679,9 +6679,9 @@ mod tests {
 
     #[test]
     fn fiber_data_published_in_teb() {
-        // The SDK-inline GetCurrentFiber reads TEB+0x20 (FiberData) directly
+        // the SDK-inline GetCurrentFiber reads TEB+0x20 (FiberData) directly
         // — no import resolves it — so conversion and every switch must
-        // publish the running fiber there, not only host-side. The stack
+        // publish the running fiber there, not only host-side. the stack
         // fields (+0x08/+0x10) follow the running fiber's stack likewise.
         static SEEN: AtomicUsize = AtomicUsize::new(0);
         static SEEN_LO: AtomicUsize = AtomicUsize::new(0);
@@ -6699,7 +6699,7 @@ mod tests {
             unsafe { SwitchToFiber(host as HANDLE) };
         }
 
-        // Restores this thread's GS on drop (including panic paths), so a
+        // restores this thread's GS on drop (including panic paths), so a
         // failed assert cannot leave the harness thread with a dangling GS.
         struct GsRestore(usize);
         impl Drop for GsRestore {
@@ -6719,7 +6719,7 @@ mod tests {
         let base = page.as_ptr() as usize;
         let mut saved_gs = 0usize;
         // SAFETY: get/set GS on this per-test thread; the guard restores it.
-        // The stand-in TEB's stack fields point inside the page mapping.
+        // the stand-in TEB's stack fields point inside the page mapping.
         unsafe {
             (base as *mut usize).add(1).write(base + 0x3_0000);
             (base as *mut usize).add(2).write(base + 0x1000);
@@ -6782,7 +6782,7 @@ mod tests {
         assert_eq!(written as usize, buffer.len() - 1);
         assert_eq!(&buffer[..buffer.len() - 1], &expected[..buffer.len() - 1]);
         assert_eq!(buffer[buffer.len() - 1], 0);
-        // An unregistered, unmapped base is an invalid handle, not a path.
+        // an unregistered, unmapped base is an invalid handle, not a path.
         let mut narrow = [0u8; 16];
         let missing = unsafe {
             K32GetModuleFileNameExA(
@@ -6978,7 +6978,7 @@ mod tests {
         assert!(stack_hi >= stack_lo + 64 * 1024);
         let mut byte = [0u8; 1];
         let mut read = 0usize;
-        // Guard page is PROT_NONE so ReadProcessMemory must fail cleanly.
+        // guard page is PROT_NONE so ReadProcessMemory must fail cleanly.
         let guard_ok = unsafe {
             ReadProcessMemory(
                 GetCurrentProcess(),
@@ -6989,7 +6989,7 @@ mod tests {
             )
         };
         assert_eq!(guard_ok, 0, "guard page must not be readable");
-        // Usable stack right above guard page is readable.
+        // usable stack right above guard page is readable.
         let stack_ok = unsafe {
             ReadProcessMemory(
                 GetCurrentProcess(),
@@ -7004,7 +7004,7 @@ mod tests {
         let mut byte = 0u8;
         let one = 1u8;
         let mut written = 0usize;
-        // Usable stack is writable; the PROT_NONE guard refuses cleanly.
+        // usable stack is writable; the PROT_NONE guard refuses cleanly.
         let write_ok = unsafe {
             WriteProcessMemory(
                 GetCurrentProcess(),

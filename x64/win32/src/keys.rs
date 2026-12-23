@@ -1,13 +1,13 @@
 pub fn virtual_key_evdev(evdev: u32) -> Option<u8> {
     let evdev = u8::try_from(evdev).ok()?;
     Some(match evdev {
-        1 => 0x1B,                    // Esc
+        1 => 0x1B,                    // esc
         2..=10 => b'1' + (evdev - 2), // 1-9
         11 => b'0',
         12 => 0xBD, // -
         13 => 0xBB, // =
-        14 => 0x08, // Backspace
-        15 => 0x09, // Tab
+        14 => 0x08, // backspace
+        15 => 0x09, // tab
         16 => b'Q',
         17 => b'W',
         18 => b'E',
@@ -20,8 +20,8 @@ pub fn virtual_key_evdev(evdev: u32) -> Option<u8> {
         25 => b'P',
         26 => 0xDB, // [
         27 => 0xDD, // ]
-        28 => 0x0D, // Enter
-        29 => 0xA2, // Left Ctrl
+        28 => 0x0D, // enter
+        29 => 0xA2, // left Ctrl
         30 => b'A',
         31 => b'S',
         32 => b'D',
@@ -34,7 +34,7 @@ pub fn virtual_key_evdev(evdev: u32) -> Option<u8> {
         39 => 0xBA, // ;
         40 => 0xDE, // '
         41 => 0xC0, // `
-        42 => 0xA0, // Left Shift
+        42 => 0xA0, // left Shift
         43 => 0xDC, // \
         44 => b'Z',
         45 => b'X',
@@ -46,49 +46,49 @@ pub fn virtual_key_evdev(evdev: u32) -> Option<u8> {
         51 => 0xBC,                     // ,
         52 => 0xBE,                     // .
         53 => 0xBF,                     // /
-        54 => 0xA1,                     // Right Shift
-        55 => 0x6A,                     // Num *
-        56 => 0xA4,                     // Left Alt
-        57 => 0x20,                     // Space
-        58 => 0x14,                     // Caps Lock
+        54 => 0xA1,                     // right Shift
+        55 => 0x6A,                     // num *
+        56 => 0xA4,                     // left Alt
+        57 => 0x20,                     // space
+        58 => 0x14,                     // caps Lock
         59..=68 => 0x70 + (evdev - 59), // F1-F10
-        69 => 0x90,                     // Num Lock
-        70 => 0x91,                     // Scroll Lock
-        71 => 0x67,                     // Num 7
-        72 => 0x68,                     // Num 8
-        73 => 0x69,                     // Num 9
-        74 => 0x6D,                     // Num -
-        75 => 0x64,                     // Num 4
-        76 => 0x65,                     // Num 5
-        77 => 0x66,                     // Num 6
-        78 => 0x6B,                     // Num +
-        79 => 0x61,                     // Num 1
-        80 => 0x62,                     // Num 2
-        81 => 0x63,                     // Num 3
-        82 => 0x60,                     // Num 0
-        83 => 0x6E,                     // Num .
+        69 => 0x90,                     // num Lock
+        70 => 0x91,                     // scroll Lock
+        71 => 0x67,                     // num 7
+        72 => 0x68,                     // num 8
+        73 => 0x69,                     // num 9
+        74 => 0x6D,                     // num -
+        75 => 0x64,                     // num 4
+        76 => 0x65,                     // num 5
+        77 => 0x66,                     // num 6
+        78 => 0x6B,                     // num +
+        79 => 0x61,                     // num 1
+        80 => 0x62,                     // num 2
+        81 => 0x63,                     // num 3
+        82 => 0x60,                     // num 0
+        83 => 0x6E,                     // num .
         86 => 0xE2,                     // the key left of Z on ISO boards
         87 => 0x7A,                     // F11
         88 => 0x7B,                     // F12
-        96 => 0x0D,                     // Num Enter
-        97 => 0xA3,                     // Right Ctrl
-        98 => 0x6F,                     // Num /
-        99 => 0x2C,                     // Print Screen
-        100 => 0xA5,                    // Right Alt
-        102 => 0x24,                    // Home
-        103 => 0x26,                    // Up
-        104 => 0x21,                    // Page Up
-        105 => 0x25,                    // Left
-        106 => 0x27,                    // Right
-        107 => 0x23,                    // End
-        108 => 0x28,                    // Down
-        109 => 0x22,                    // Page Down
-        110 => 0x2D,                    // Insert
-        111 => 0x2E,                    // Delete
-        119 => 0x13,                    // Pause
-        125 => 0x5B,                    // Left Windows
-        126 => 0x5C,                    // Right Windows
-        127 => 0x5D,                    // Menu
+        96 => 0x0D,                     // num Enter
+        97 => 0xA3,                     // right Ctrl
+        98 => 0x6F,                     // num /
+        99 => 0x2C,                     // print Screen
+        100 => 0xA5,                    // right Alt
+        102 => 0x24,                    // home
+        103 => 0x26,                    // up
+        104 => 0x21,                    // page Up
+        105 => 0x25,                    // left
+        106 => 0x27,                    // right
+        107 => 0x23,                    // end
+        108 => 0x28,                    // down
+        109 => 0x22,                    // page Down
+        110 => 0x2D,                    // insert
+        111 => 0x2E,                    // delete
+        119 => 0x13,                    // pause
+        125 => 0x5B,                    // left Windows
+        126 => 0x5C,                    // right Windows
+        127 => 0x5D,                    // menu
         _ => return None,
     })
 }
@@ -97,7 +97,7 @@ pub fn virtual_key(code: u8) -> Option<u8> {
     virtual_key_evdev(u32::from(code.checked_sub(8)?))
 }
 
-/// The scan code of virtual key `vk` (0xE0xx for extended keys), as the
+/// the scan code of virtual key `vk` (0xE0xx for extended keys), as the
 /// Windows host reports it: `MapVirtualKeyW(vk, MAPVK_VK_TO_VSC_EX)`, with
 /// the 0xE0 prefix on the navigation keys (`gameinput`'s host adds it there).
 /// 0 for a key without one.
@@ -214,7 +214,7 @@ pub fn held_evdev(evdev_codes: impl IntoIterator<Item = u32>) -> Vec<u8> {
     down
 }
 
-/// Whether `vk` is in the held set `held` would return, without building it.
+/// whether `vk` is in the held set `held` would return, without building it.
 pub fn held_contains(keymap: &[u8; 32], vk: u8) -> bool {
     (0..=255u8).any(|code| {
         keymap[usize::from(code / 8)] & (1 << (code % 8)) != 0 && virtual_key(code) == Some(vk)

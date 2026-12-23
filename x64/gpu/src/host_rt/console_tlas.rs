@@ -6,7 +6,7 @@ pub const CONSOLE_BVH_HEADER_SIZE: usize = 64;
 
 pub const CONSOLE_INSTANCE_LEAF_SIZE: usize = 128;
 
-/// Alignment of `first_node_offset` for console TLAS buffers (`0x18000cc00`).
+/// alignment of `first_node_offset` for console TLAS buffers (`0x18000cc00`).
 pub const CONSOLE_TLAS_NODE_ALIGNMENT: usize = 128;
 
 pub const BVH_HEADER_VERSION: u32 = 6;
@@ -33,10 +33,10 @@ pub const IDENTITY_TRANSFORM_3X4: [[f32; 4]; 3] = [
     [0.0, 0.0, 1.0, 0.0],
 ];
 
-/// Mask retaining the 24-bit `instanceCustomIndex` while clearing the 8-bit `mask` (bits `[31:24]`).
+/// mask retaining the 24-bit `instanceCustomIndex` while clearing the 8-bit `mask` (bits `[31:24]`).
 pub const INSTANCE_CUSTOM_INDEX_MASK: u32 = 0x00ff_ffff;
 
-/// Mask retaining the 24-bit SBT record offset while clearing the 8-bit flags (bits `[31:24]`).
+/// mask retaining the 24-bit SBT record offset while clearing the 8-bit flags (bits `[31:24]`).
 pub const INSTANCE_SBT_OFFSET_MASK: u32 = 0x00ff_ffff;
 
 pub const VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR: u8 = 0x01;

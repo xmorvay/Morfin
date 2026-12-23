@@ -7,8 +7,8 @@ pub(crate) struct Held {
     pub code: &'static [u8],
 }
 
-/// The thread at +0x2215a60 counts down 30 s without a frame; at 0 each of its two loops jumps to a store to address 0 (+0x2215c35), and a heartbeat older than 300 s ends the title too.
-/// The handler at +0x23cf620 (reached only from those end paths, via its pointer at +0x71b6348) is a second layer once the jumps are out.
+/// the thread at +0x2215a60 counts down 30 s without a frame; at 0 each of its two loops jumps to a store to address 0 (+0x2215c35), and a heartbeat older than 300 s ends the title too.
+/// the handler at +0x23cf620 (reached only from those end paths, via its pointer at +0x71b6348) is a second layer once the jumps are out.
 pub(crate) const HELD: [Held; 4] = [
     Held {
         site: Site {
@@ -50,7 +50,7 @@ pub(crate) const HELD: [Held; 4] = [
 ];
 
 /// # Safety
-/// The image of `size` bytes at `base` stays mapped and no thread runs its
+/// the image of `size` bytes at `base` stays mapped and no thread runs its
 /// code yet.
 pub unsafe fn apply_asked(base: usize, size: usize) {
     use crate::frame_rate::Patched;

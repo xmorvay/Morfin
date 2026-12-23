@@ -1,4 +1,4 @@
-//! Backwards-compatibility shims for published legacy PengVIn native Linux mods:
+//! backwards-compatibility shims for published legacy PengVIn native Linux mods:
 //!
 //! 1. `villain_wear_addon_v1` add-ons (e.g. `Villain-GH/NSFWear`): bridged automatically onto
 //!    the ABI v1 cross-mod event bus (`"villain_wear:register_addon"` + `"villain_wear:ready"`).
@@ -6,7 +6,7 @@
 //!    `Kerosene`, `Villain-FPS`): shims the full 848-byte ABI 2.6 `Session`, `Install`, and
 //!    `Listeners` tables onto the native ABI v1.2 `HostApi` and `ModCallbacks`.
 //! 3. `pengvin_mod_v1` native mods: the same `Host`, `Install` and input `Callbacks`, with the
-//!    host passed by value. Both legacy hosts draw the panel given to `Host::show`.
+//!    host passed by value. both legacy hosts draw the panel given to `Host::show`.
 
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
@@ -29,15 +29,15 @@ pub(super) const V2_SYMBOL: &[u8] = b"pengvin_mod_v2\0";
 pub(super) const V1_SYMBOL: &[u8] = b"pengvin_mod_v1\0";
 pub(super) const WEAR_ADDON_SYMBOL: &[u8] = b"villain_wear_addon_v1\0";
 
-/// Legacy Villain Wear add-on initializer signature (`villain_wear_addon_v1`).
+/// legacy Villain Wear add-on initializer signature (`villain_wear_addon_v1`).
 pub(super) type WearAddonInitFn =
     unsafe extern "C" fn(host: *const c_void, addon_dir: *const c_char) -> bool;
 
-/// Legacy ABI 2.x entry point (`pengvin_mod_v2`).
+/// legacy ABI 2.x entry point (`pengvin_mod_v2`).
 pub(super) type V2Init =
     unsafe extern "C" fn(&V2Session, *const c_char, &mut V2Install, &mut V2Listeners) -> bool;
 
-/// Legacy ABI 1.x entry point (`pengvin_mod_v1`). Its `Host` comes by value.
+/// legacy ABI 1.x entry point (`pengvin_mod_v1`). its `Host` comes by value.
 pub(super) type V1Init =
     unsafe extern "C" fn(V2Host, *const c_char, &mut V2Install, &mut V2Callbacks) -> bool;
 
@@ -68,7 +68,7 @@ impl LegacyInit {
     }
 }
 
-/// Legacy ABI v1 Win64 register tail (`r11..ret`, starting at `Regs + 0x148`).
+/// legacy ABI v1 Win64 register tail (`r11..ret`, starting at `Regs + 0x148`).
 #[repr(C)]
 struct V1Regs {
     r11: u64,
@@ -341,7 +341,7 @@ struct V2FileHooks {
     unwatch: extern "C" fn(usize, u64) -> bool,
 }
 
-/// Full ABI 2.6 `Session` (848 bytes), bridged onto the native ABI v1.2 host.
+/// full ABI 2.6 `Session` (848 bytes), bridged onto the native ABI v1.2 host.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub(super) struct V2Session {
@@ -394,12 +394,12 @@ pub(super) struct V2Listeners {
     gamepad_mut: Option<extern "C" fn(u32, bool, &mut Pad) -> u32>,
 }
 
-/// Legacy `hud::Colour`.
+/// legacy `hud::Colour`.
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct V1Colour(u8, u8, u8, u8);
 
-/// Legacy `hud::Panel`: placed in 1080p pixels, opaque `ground`, painted by `draw`.
+/// legacy `hud::Panel`: placed in 1080p pixels, opaque `ground`, painted by `draw`.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub(super) struct V1Panel {
@@ -411,7 +411,7 @@ pub(super) struct V1Panel {
     draw: extern "C" fn(&mut V1Canvas),
 }
 
-/// Legacy `hud::Text`. `font` (Label, Value, Heading) and `align` (Left, Center, Right) are read
+/// legacy `hud::Text`. `font` (Label, Value, Heading) and `align` (Left, Center, Right) are read
 /// as bytes.
 #[repr(C)]
 struct V1Text {
@@ -420,11 +420,11 @@ struct V1Text {
     font: u8,
     align: u8,
     colour: V1Colour,
-    /// Zero measures only; positive fits the line to this many pixels.
+    /// zero measures only; positive fits the line to this many pixels.
     width: i32,
 }
 
-/// Legacy `hud::Canvas`, in panel pixels.
+/// legacy `hud::Canvas`, in panel pixels.
 #[repr(C)]
 struct V1Canvas {
     scale: f32,
@@ -435,7 +435,7 @@ struct V1Canvas {
     text: unsafe extern "C" fn(*mut c_void, *const u8, usize, V1Text) -> i32,
 }
 
-// Pinned against the published ABI 2.6 crate (`morfin-mod` 0.2.3) that legacy mods were built with.
+// pinned against the published ABI 2.6 crate (`morfin-mod` 0.2.3) that legacy mods were built with.
 const _: () = {
     assert!(offset_of!(V2Session, size) == 0);
     assert!(offset_of!(V2Session, major) == 4);
@@ -518,7 +518,7 @@ const _: () = {
     assert!(offset_of!(V2Listeners, overlay) == 80);
     assert!(offset_of!(V2Listeners, gamepad_mut) == 88);
     assert!(size_of::<V2Listeners>() == 96);
-    // Pinned against the ABI 1.x `morfin-mod` crate (`hud.rs`) that `pengvin_mod_v1` mods were built with.
+    // pinned against the ABI 1.x `morfin-mod` crate (`hud.rs`) that `pengvin_mod_v1` mods were built with.
     assert!(size_of::<V1Colour>() == 4 && align_of::<V1Colour>() == 1);
     assert!(offset_of!(V1Panel, x) == 0);
     assert!(offset_of!(V1Panel, y) == 4);
@@ -560,7 +560,7 @@ const _: () = {
     assert!(offset_of!(Pad, left_x) == 12);
     assert!(offset_of!(Pad, right_y) == 24);
     assert!(size_of::<Pad>() == 28);
-    // The legacy `hud::Overlay` is passed through unchanged, so the current one must keep its layout.
+    // the legacy `hud::Overlay` is passed through unchanged, so the current one must keep its layout.
     assert!(offset_of!(Overlay, size) == 0);
     assert!(offset_of!(Overlay, ctx) == 8);
     assert!(offset_of!(Overlay, width) == 16);
@@ -676,14 +676,14 @@ struct CompatState {
     reload_thread: std::sync::Mutex<Option<JoinHandle<()>>>,
     wear_addon_payload: Option<String>,
     wear_ready_handle: u64,
-    /// The last panel given to `Host::show`.
+    /// the last panel given to `Host::show`.
     panel: Mutex<Option<V1Panel>>,
-    /// Load order: the first mod showing a panel is drawn.
+    /// load order: the first mod showing a panel is drawn.
     order: u64,
     closed: AtomicBool,
 }
 
-/// Orders of the mods with a panel shown.
+/// orders of the mods with a panel shown.
 static SHOWN: Mutex<BTreeSet<u64>> = Mutex::new(BTreeSet::new());
 static NEXT_ORDER: AtomicU64 = AtomicU64::new(0);
 
@@ -692,7 +692,7 @@ static NEXT_ORDER: AtomicU64 = AtomicU64::new(0);
 unsafe impl Send for CompatState {}
 unsafe impl Sync for CompatState {}
 
-/// Owned handle stored inside `Loaded` to keep `CompatState` pinned for the mod's lifetime.
+/// owned handle stored inside `Loaded` to keep `CompatState` pinned for the mod's lifetime.
 pub(super) struct CompatHandle {
     state: Box<CompatState>,
 }
@@ -925,10 +925,10 @@ unsafe extern "C" fn compat_host_show(ctx: usize, panel: *const V1Panel) {
     state.set_panel(unsafe { panel.as_ref() }.copied());
 }
 
-/// Overlay text scales of the legacy Label, Value and Heading fonts. Label is the largest scale
+/// overlay text scales of the legacy Label, Value and Heading fonts. label is the largest scale
 /// the overlay still sets in its label face.
 const FONT_SCALES: [f32; 3] = [0.94, 1.0, 2.0];
-/// Shares of the overlay's line height above the baseline, and of its capital letters.
+/// shares of the overlay's line height above the baseline, and of its capital letters.
 const ASCENT_SHARE: f32 = 0.78;
 const CAP_SHARE: f32 = 0.7;
 
@@ -977,7 +977,7 @@ unsafe extern "C" fn painter_line(
     );
 }
 
-/// The longest prefix of `s` that fits `width` with an ellipsis, as the ABI 1.x host cut lines.
+/// the longest prefix of `s` that fits `width` with an ellipsis, as the ABI 1.x host cut lines.
 fn fit_text<'s>(surface: &Overlay, s: &'s str, scale: f32, width: f32) -> Cow<'s, str> {
     if surface.measure(s, scale).0 <= width {
         return Cow::Borrowed(s);
@@ -1030,7 +1030,7 @@ unsafe extern "C" fn painter_text(
     p.surface.measure(&s, scale).0.round() as i32
 }
 
-/// Places the panel as the ABI 1.x host did: 1080p units scaled to the output, kept on screen.
+/// places the panel as the ABI 1.x host did: 1080p units scaled to the output, kept on screen.
 fn draw_panel(panel: &V1Panel, surface: &Overlay) {
     let (out_w, out_h) = (surface.width.max(1.0), surface.height.max(1.0));
     let scale = out_h / 1080.0;
@@ -2125,7 +2125,7 @@ unsafe extern "C" fn compat_overlay(user: usize, surface: *const Overlay) {
     if let Some(cb) = state.listeners.overlay {
         cb(surface);
     }
-    // Copied out: `draw` may show a new panel.
+    // copied out: `draw` may show a new panel.
     let panel = *state.panel.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(panel) = panel
         && SHOWN.lock().unwrap_or_else(|e| e.into_inner()).first() == Some(&state.order)
@@ -2196,7 +2196,7 @@ fn ini_path_for(lib_path: &Path) -> CString {
     CString::new(s.as_bytes()).unwrap_or_else(|_| CString::new("mod.ini").unwrap())
 }
 
-/// Initializes a legacy `pengvin_mod_v2` or `pengvin_mod_v1` mod and/or a `villain_wear_addon_v1`
+/// initializes a legacy `pengvin_mod_v2` or `pengvin_mod_v1` mod and/or a `villain_wear_addon_v1`
 /// add-on on top of the ABI v1 `HostApi`, populating `callbacks` and returning a pinned
 /// [`CompatHandle`].
 pub(super) unsafe fn init_compat(
@@ -2415,7 +2415,7 @@ pub(super) unsafe fn init_compat(
         };
         state.hooks = install_ctx.hooks;
         if !accepted {
-            // The mod may keep its `Host` (whose context is `state`) on threads it started.
+            // the mod may keep its `Host` (whose context is `state`) on threads it started.
             state.close();
             Box::leak(state);
             let symbol = entry.symbol();
@@ -2630,7 +2630,7 @@ mod tests {
         std::fs::create_dir_all(&addon_dir).unwrap();
         let fps_lib = tmp.path().join("villain_fps.so");
 
-        // Load compat mod BEFORE villain-wear so the ready-event re-emit path is exercised too.
+        // load compat mod BEFORE villain-wear so the ready-event re-emit path is exercised too.
         let m1 = env
             .init_with_compat(
                 "villain_fps",
@@ -2689,7 +2689,7 @@ mod tests {
         unsafe { &*(ctx as *const Recorder) }.0.lock().unwrap()
     }
 
-    /// Records shapes and text; measures 10 pixels a character and 20 a line at scale 1.
+    /// records shapes and text; measures 10 pixels a character and 20 a line at scale 1.
     #[allow(clippy::too_many_arguments)]
     fn recording_overlay(recorder: &Recorder) -> Overlay {
         unsafe extern "C" fn rect(ctx: usize, x: f32, y: f32, w: f32, h: f32, r: f32, g: f32, b: f32, a: f32, _: f32) {
@@ -2911,7 +2911,7 @@ mod tests {
         };
         unsafe { (host.show)(host.context, &panel) };
         runtime.render_overlay(&surface);
-        // Kept on screen at 1920 - 120. Text tops are baselines less the ascent (0.78 of a line).
+        // kept on screen at 1920 - 120. text tops are baselines less the ascent (0.78 of a line).
         assert_eq!(
             *recorder.0.lock().unwrap(),
             [
@@ -3098,7 +3098,7 @@ mod tests {
 
         assert_eq!(*EVENTS_SEEN.lock().unwrap(), [("compat:ping".into(), "\"pong\"".into())]);
 
-        // Tick 1: fiber draws normalized rect + text, posts toast, yields via wait(0).
+        // tick 1: fiber draws normalized rect + text, posts toast, yields via wait(0).
         runtime.run_tick(1, true);
         assert_eq!(FIBER_STEPS.load(Ordering::Relaxed), 1);
         assert!(runtime.toasts.has_active());
@@ -3117,7 +3117,7 @@ mod tests {
         );
         drop(ops);
 
-        // Tick 2: fiber resumes, draws normalized line, completes.
+        // tick 2: fiber resumes, draws normalized line, completes.
         runtime.run_tick(2, true);
         assert_eq!(FIBER_STEPS.load(Ordering::Relaxed), 2);
         recorder.0.lock().unwrap().clear();
@@ -3129,11 +3129,11 @@ mod tests {
         );
         drop(ops);
 
-        // Tick 3: fiber finished, draw2d clears.
+        // tick 3: fiber finished, draw2d clears.
         runtime.run_tick(3, true);
         assert!(!runtime.loaded[0].ctx.draw2d.has_content());
 
-        // Key edges: Shift+A maps to V2_MOD_SHIFT (bit 0), not V1 MOD_SHIFT (bit 1).
+        // key edges: Shift+A maps to V2_MOD_SHIFT (bit 0), not V1 MOD_SHIFT (bit 1).
         let t0 = Instant::now();
         runtime.process_keys(&[0xA0, 0x41], t0, false);
         assert!(

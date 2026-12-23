@@ -21,7 +21,7 @@ pub struct Room {
     pub reserve: u64,
     pub heaps: u64,
     pub taken: u64,
-    /// True when the card has room for another texture-heap block under the spill headroom.
+    /// true when the card has room for another texture-heap block under the spill headroom.
     pub card_block_fits: bool,
 }
 
@@ -534,14 +534,14 @@ mod tests {
         let card = Arc::new(Tex(Some(Keep::Card(2 * MB))));
 
         s.enter(name(1, 0), D, &sp1, &mut gone);
-        // Live sharing must hit without bumping `unwritten`.
+        // live sharing must hit without bumping `unwritten`.
         let shared = s
             .find(name(1, 0), &D, &mut gone)
             .expect("live share of spilled");
         assert!(Arc::ptr_eq(&shared, &sp1));
         assert_eq!((s.stats().from_shown, s.stats().unwritten), (1, 0));
 
-        // Releasing spilled textures enters the separate spilled LRU without charging card bytes.
+        // releasing spilled textures enters the separate spilled LRU without charging card bytes.
         s.release(name(1, 0), &sp1, &mut gone);
         s.release(name(1, 0), &shared, &mut gone);
         s.enter(name(2, 0), D, &card, &mut gone);
@@ -557,7 +557,7 @@ mod tests {
             (1, 2 * MB, 1, MB, 0)
         );
 
-        // Kept reuse must return the spilled texture without re-reading from disk.
+        // kept reuse must return the spilled texture without re-reading from disk.
         let reused = s
             .find(name(1, 0), &D, &mut gone)
             .expect("kept reuse of spilled");
@@ -573,7 +573,7 @@ mod tests {
         );
         s.release(name(1, 0), &reused, &mut gone);
 
-        // Adding more spilled textures past the cap evicts oldest spilled textures without touching card kept.
+        // adding more spilled textures past the cap evicts oldest spilled textures without touching card kept.
         s.enter(name(3, 0), D, &sp2, &mut gone);
         s.release(name(3, 0), &sp2, &mut gone);
         assert_eq!(
@@ -600,7 +600,7 @@ mod tests {
             "oldest spilled texture evicted at cap"
         );
 
-        // Card VRAM pressure evicts card kept without wasting evictions on spilled textures.
+        // card VRAM pressure evicts card kept without wasting evictions on spilled textures.
         s.look(room(0, MB), &mut gone);
         assert_eq!(
             (s.stats().kept, s.stats().kept_spilled, gone.len()),
@@ -608,7 +608,7 @@ mod tests {
         );
         assert!(Arc::ptr_eq(&gone[1], &card));
 
-        // Unknown budget drops all kept spilled textures too.
+        // unknown budget drops all kept spilled textures too.
         s.look(None, &mut gone);
         assert_eq!(
             (
@@ -622,7 +622,7 @@ mod tests {
 
     #[test]
     fn look_drops_kept_spilled_when_card_has_room_so_reuse_reloads_to_card() {
-        // Arrange
+        // arrange
         let mut s = store(4 * MB);
         let mut gone = Vec::new();
         let tight = Some(Room {
@@ -659,7 +659,7 @@ mod tests {
         // Act: card now has room for a new card block -> drop kept_spilled, keep card entry.
         s.look(roomy, &mut gone);
 
-        // Assert
+        // assert
         assert_eq!(
             (
                 s.stats().kept,

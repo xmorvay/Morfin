@@ -1,21 +1,21 @@
 //! CPU recolour of diffuse textures by texture name: the fur masks' zones and painted eyes
 //! ([`MASKS`], BC1) and the leads' own eyes ([`EYES`], BC7, iris only by the alpha mask).
 //!
-//! Off unless [`set_enabled`] turns it on (villain-wear: `texture_override = on`). A streamed
+//! off unless [`set_enabled`] turns it on (villain-wear: `texture_override = on`). a streamed
 //! texture whose name [`tracks_name`] accepts (every mask; an eye texture only when the
 //! [`EyeScope`] draws into it) is tracked per handle (never shared through the kept store): its
 //! console-tiled bytes are cached as they land, and while colours are set for its name each
 //! landing is recoloured on the landing thread before it is staged, so the GPU work (one retile
 //! upload) is what it would be anyway.
 //!
-//! A colour change re-stages a texture already shown from the cached bytes, on this module's own
+//! a colour change re-stages a texture already shown from the cached bytes, on this module's own
 //! worker thread: a NEW host texture is made and staged, and the model queues its Upload and
-//! Shows the way a loaded texture's are (`Streamed::restage`). A texture on screen is never
-//! written; nothing here reads back from the card or waits on a submission. A handle with a
+//! shows the way a loaded texture's are (`Streamed::restage`). a texture on screen is never
+//! written; nothing here reads back from the card or waits on a submission. a handle with a
 //! change open is left for a later pass, and a handle is re-staged at most once per
 //! [`RESTAGE_EVERY`].
 //!
-//! Refused, and never touched: a mask in a format other than BC1 (70 typeless, 71, 72), an eye
+//! refused, and never touched: a mask in a format other than BC1 (70 typeless, 71, 72), an eye
 //! in one other than BC7 (97 typeless, 98, 99), an out-of-range shift (`shift + mips > 16`),
 //! several slices or not 2D, malformed mip bounds, or a layout the CPU cannot address.
 
@@ -32,15 +32,15 @@ use morfin_formats::texture::{Dimension, Layout};
 
 pub use recolour::{Colours, EYES, EyeStyle, Kind, MASKS, Mask, mask_of_item, mask_of_name, target_of_name};
 
-/// The least time between two re-stages of one handle.
+/// the least time between two re-stages of one handle.
 pub const RESTAGE_EVERY: Duration = Duration::from_millis(100);
-/// Handles tracked at once; past it a mask texture is left as the title has it.
+/// handles tracked at once; past it a mask texture is left as the title has it.
 const MAX_TRACKED: usize = 128;
-/// The largest image tracked (a 1024x1024 BC1 chain is 0xAAAB0 bytes).
+/// the largest image tracked (a 1024x1024 BC1 chain is 0xAAAB0 bytes).
 const MAX_BYTES: u64 = 4 << 20;
-/// Maximum total mip chain length (`shift + layout.desc.mips`) accepted for a 2D texture.
+/// maximum total mip chain length (`shift + layout.desc.mips`) accepted for a 2D texture.
 const MAX_MIPS: u32 = 16;
-/// Threads one level's recolour may spread over: half the CPUs, at most 8.
+/// threads one level's recolour may spread over: half the CPUs, at most 8.
 fn threads() -> usize {
     std::thread::available_parallelism().map_or(2, |n| n.get() / 2).clamp(1, 8)
 }
@@ -51,7 +51,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The kill switch: off (the default) tracks nothing new and sets no colours.
+/// the kill switch: off (the default) tracks nothing new and sets no colours.
 pub fn set_enabled(on: bool) {
     ENABLED.store(on, Relaxed);
     tracing::info!(on, "texture override: {}", if on { "on" } else { "off" });
@@ -61,7 +61,7 @@ pub fn enabled() -> bool {
     ENABLED.load(Relaxed)
 }
 
-/// The colours wanted per mask name, each with the generation it was set at.
+/// the colours wanted per mask name, each with the generation it was set at.
 #[derive(Default)]
 pub struct Wanted {
     by_name: HashMap<u64, (Colours, u64)>,
@@ -69,7 +69,7 @@ pub struct Wanted {
 }
 
 impl Wanted {
-    /// Sets a mask's colours; gives whether they changed. All `None` clears them.
+    /// sets a mask's colours; gives whether they changed. all `None` clears them.
     pub fn set(&mut self, name_hash: u64, colours: Colours) -> bool {
         if target_of_name(name_hash).is_none() && custom_bc7_of(name_hash).is_none() {
             return false;
@@ -83,7 +83,7 @@ impl Wanted {
         true
     }
 
-    /// Increments the custom patch generation for a registered custom BC7 texture.
+    /// increments the custom patch generation for a registered custom BC7 texture.
     pub fn bump_custom(&mut self, name_hash: u64) -> bool {
         if custom_bc7_of(name_hash).is_none() {
             return false;
@@ -95,7 +95,7 @@ impl Wanted {
         true
     }
 
-    /// The colours for a name and their generation (0: never set).
+    /// the colours for a name and their generation (0: never set).
     pub fn get(&self, name_hash: u64) -> (Colours, u64) {
         self.by_name.get(&name_hash).copied().unwrap_or_default()
     }
@@ -110,15 +110,15 @@ pub fn wanted_of(name_hash: u64) -> (Colours, u64) {
     lock(wanted()).get(name_hash)
 }
 
-/// Sets the colours of a mask by its texture name hash: zone colours Main, Accent, Trim and the
-/// eye colour (`None` keeps the paint). Gives false for a name not in [`MASKS`], with the switch
-/// off, or when nothing changed. A change re-stages the mask's shown textures off the frame
+/// sets the colours of a mask by its texture name hash: zone colours Main, Accent, Trim and the
+/// eye colour (`None` keeps the paint). gives false for a name not in [`MASKS`], with the switch
+/// off, or when nothing changed. a change re-stages the mask's shown textures off the frame
 /// thread.
 pub fn set_mask_colours(name_hash: u64, zones: [Option<[u8; 3]>; 3], eye: Option<[u8; 3]>) -> bool {
     set_mask_colours_styled(name_hash, zones, eye, EyeStyle::Default)
 }
 
-/// Sets zone colours, eye colour, and optional eye-style stamp (`Star` / `Heart` / `Round`) for a mask.
+/// sets zone colours, eye colour, and optional eye-style stamp (`Star` / `Heart` / `Round`) for a mask.
 pub fn set_mask_colours_styled(
     name_hash: u64,
     zones: [Option<[u8; 3]>; 3],
@@ -140,41 +140,41 @@ pub fn set_item_colours(item: u32, zones: [Option<[u8; 3]>; 3], eye: Option<[u8;
     mask_of_item(item).is_some_and(|m| set_mask_colours(m.name_hash, zones, eye))
 }
 
-/// Puts a mask's paint back.
+/// puts a mask's paint back.
 pub fn clear_mask_colours(name_hash: u64) -> bool {
     set_mask_colours(name_hash, [None; 3], None)
 }
 
-/// A lead whose own eyes take a colour.
+/// a lead whose own eyes take a colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lead {
     Lucia,
     Jason,
 }
 
-/// Which eye textures a lead's eye colour is drawn into.
+/// which eye textures a lead's eye colour is drawn into.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum EyeScope {
-    /// Only the private eye texture (1_3:4821, no NPC head uses it), in the player's colour
+    /// only the private eye texture (1_3:4821, no NPC head uses it), in the player's colour
     /// ([`set_player_eye`]). villain-wear dresses the player in a child of their eye item whose
     /// element names that texture, so only the player's eyes change.
     #[default]
     Lead,
-    /// The leads' own textures (0_3:1766, 1_3:884), which about 700 NPC heads share.
+    /// the leads' own textures (0_3:1766, 1_3:884), which about 700 NPC heads share.
     Global,
 }
 
-/// The eye colours per lead and where they are drawn.
+/// the eye colours per lead and where they are drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct EyeState {
     pub colour: [Option<[u8; 3]>; 2],
     pub scope: EyeScope,
-    /// The colour of the private eye texture: the player's eyes.
+    /// the colour of the private eye texture: the player's eyes.
     pub player: Option<[u8; 3]>,
 }
 
 impl EyeState {
-    /// The colour each of [`EYES`] is to have.
+    /// the colour each of [`EYES`] is to have.
     pub fn targets(&self) -> [(u64, Option<[u8; 3]>); 3] {
         let of = |l: Lead| self.colour[l as usize];
         let [lucia, jason, lead_only] = EYES.map(|m| m.name_hash);
@@ -184,7 +184,7 @@ impl EyeState {
         }
     }
 
-    /// Whether texture `name_hash` is one this scope may draw into (and so is worth tracking).
+    /// whether texture `name_hash` is one this scope may draw into (and so is worth tracking).
     pub fn draws_into(&self, name_hash: u64) -> bool {
         let [lucia, jason, lead_only] = EYES.map(|m| m.name_hash);
         match self.scope {
@@ -199,7 +199,7 @@ fn eye_state() -> &'static Mutex<EyeState> {
     EYE.get_or_init(Mutex::default)
 }
 
-/// Changes the eye state and hands the resulting colours to the wanted table.
+/// changes the eye state and hands the resulting colours to the wanted table.
 fn update_eyes(change: impl FnOnce(&mut EyeState)) -> bool {
     let targets = {
         let mut e = lock(eye_state());
@@ -221,31 +221,31 @@ fn update_eyes(change: impl FnOnce(&mut EyeState)) -> bool {
     changed
 }
 
-/// Sets (or with `None` clears) a lead's own eye colour; drawn where [`EyeScope`] says. Gives
+/// sets (or with `None` clears) a lead's own eye colour; drawn where [`EyeScope`] says. gives
 /// whether any texture's wanted colour changed.
 pub fn set_eye_colour(lead: Lead, rgb: Option<[u8; 3]>) -> bool {
     update_eyes(|e| e.colour[lead as usize] = rgb)
 }
 
-/// Sets where eye colours are drawn (villain-wear `eye_tint_scope = lead|global`). Set it before
+/// sets where eye colours are drawn (villain-wear `eye_tint_scope = lead|global`). set it before
 /// the title streams textures: a texture handed out before is not tracked.
 pub fn set_eye_scope(scope: EyeScope) -> bool {
     tracing::info!(?scope, "texture override: eye colour scope");
     update_eyes(|e| e.scope = scope)
 }
 
-/// Sets (or with `None` clears) the colour of the private eye texture the player's eye child
-/// names ([`EyeScope::Lead`]). Gives whether a texture's wanted colour changed.
+/// sets (or with `None` clears) the colour of the private eye texture the player's eye child
+/// names ([`EyeScope::Lead`]). gives whether a texture's wanted colour changed.
 pub fn set_player_eye(rgb: Option<[u8; 3]>) -> bool {
     update_eyes(|e| e.player = rgb)
 }
 
-/// The ttdb name hash of the private eye texture (1_3:4821).
+/// the ttdb name hash of the private eye texture (1_3:4821).
 pub fn private_eye_texture() -> u64 {
     EYES[2].name_hash
 }
 
-/// Callback invoked on the decoded RGBA8 band `[v_min, v_max]` of a runtime-registered custom BC7 texture.
+/// callback invoked on the decoded RGBA8 band `[v_min, v_max]` of a runtime-registered custom BC7 texture.
 pub type CustomBc7PatchFn = extern "C" fn(
     rgba: *mut u8,
     w: usize,
@@ -275,12 +275,12 @@ fn custom_bc7_of(name_hash: u64) -> Option<CustomBc7Entry> {
     lock(custom_bc7_table()).get(&name_hash).copied()
 }
 
-/// Returns the static [`Mask`] descriptor for a registered custom BC7 texture, if any.
+/// returns the static [`Mask`] descriptor for a registered custom BC7 texture, if any.
 pub fn custom_bc7_mask(name_hash: u64) -> Option<&'static Mask> {
     custom_bc7_of(name_hash).map(|e| e.mask)
 }
 
-/// Registers (or updates) a custom BC7 texture patch callback for `name_hash`, decoding only the vertical
+/// registers (or updates) a custom BC7 texture patch callback for `name_hash`, decoding only the vertical
 /// UV band `[v_min, v_max]` when patching.
 pub fn register_custom_bc7(
     name_hash: u64,
@@ -312,8 +312,8 @@ pub fn register_custom_bc7(
     }
 }
 
-/// Increments the wanted generation for a registered custom BC7 texture and wakes the worker to restage it.
-/// Returns `false` when overrides are disabled or `name_hash` is not registered.
+/// increments the wanted generation for a registered custom BC7 texture and wakes the worker to restage it.
+/// returns `false` when overrides are disabled or `name_hash` is not registered.
 pub fn bump_custom_bc7(name_hash: u64) -> bool {
     if !enabled() {
         return false;
@@ -325,7 +325,7 @@ pub fn bump_custom_bc7(name_hash: u64) -> bool {
     changed
 }
 
-/// Whether a streamed texture named `name_hash` is to be tracked: fur masks and registered custom BC7
+/// whether a streamed texture named `name_hash` is to be tracked: fur masks and registered custom BC7
 /// textures always (when enabled), an eye texture only when the eye scope draws into it.
 pub fn tracks_name(name_hash: u64) -> bool {
     match target_of_name(name_hash) {
@@ -390,7 +390,7 @@ fn worker() {
     }
 }
 
-/// Counters, for the log.
+/// counters, for the log.
 #[derive(Default)]
 pub struct Counts {
     pub tracked: AtomicU64,
@@ -400,7 +400,7 @@ pub struct Counts {
     pub deferred: AtomicU64,
 }
 
-/// One tracked handle: its mask, its layout, its mip shift, and its bytes as the title gave them.
+/// one tracked handle: its mask, its layout, its mip shift, and its bytes as the title gave them.
 pub struct Tracked {
     pub mask: &'static Mask,
     pub layout: Arc<Layout>,
@@ -413,7 +413,7 @@ pub struct Tracked {
 }
 
 impl Tracked {
-    /// Maps a logical (title) mip level to its index inside `self.layout`, or `None` if out of
+    /// maps a logical (title) mip level to its index inside `self.layout`, or `None` if out of
     /// range.
     fn layout_level(&self, level: u32) -> Option<u32> {
         let local = level.checked_sub(self.shift)?;
@@ -428,7 +428,7 @@ impl Tracked {
     }
 }
 
-/// Byte range `[start, end)` of layout-local mip `level` (slice 0) inside `layout`, or `None` if
+/// byte range `[start, end)` of layout-local mip `level` (slice 0) inside `layout`, or `None` if
 /// the level is out of bounds, empty, overflows, or runs past `layout.size`.
 fn mip_range(layout: &Layout, level: u32) -> Option<(u64, u64)> {
     let m = layout.mips.get(level as usize)?;
@@ -448,7 +448,7 @@ fn mip_range(layout: &Layout, level: u32) -> Option<(u64, u64)> {
     (end <= layout.size).then_some((m.offset, end))
 }
 
-/// Why a texture is not tracked.
+/// why a texture is not tracked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
     NotAMask,
@@ -458,9 +458,9 @@ pub enum Refusal {
     Full,
 }
 
-/// Whether a texture of this shape is one the recolour handles.
+/// whether a texture of this shape is one the recolour handles.
 pub fn accepts(mask: &Mask, layout: &Layout, shift: u32, dxgi: u32) -> Result<(), Refusal> {
-    // Typeless, UNORM and UNORM_SRGB of one BC format share its block layout.
+    // typeless, UNORM and UNORM_SRGB of one BC format share its block layout.
     if !mask.kind.takes(dxgi) {
         return Err(Refusal::Format);
     }
@@ -485,9 +485,9 @@ pub fn accepts(mask: &Mask, layout: &Layout, shift: u32, dxgi: u32) -> Result<()
     Ok(())
 }
 
-/// Encodes into `blocks` (`B` bytes each, row by row) the blocks whose texels differ between
+/// encodes into `blocks` (`B` bytes each, row by row) the blocks whose texels differ between
 /// `before` and `after` (both `4 * bw` x `4 * bh`), in bands of block rows over up to `threads`
-/// threads; the rest keep their bytes. Gives the number written.
+/// threads; the rest keep their bytes. gives the number written.
 fn encode_changed_by<const B: usize>(
     before: &[bc1::Rgba],
     after: &[bc1::Rgba],
@@ -536,9 +536,9 @@ fn encode_changed_by<const B: usize>(
     Some(written)
 }
 
-/// Decodes, recolours and re-encodes one level's blocks (`bw` x `bh`, row by row) in place, in
-/// bands of block rows over up to `threads` threads. Blocks nothing changed keep their bytes.
-/// Gives the blocks written.
+/// decodes, recolours and re-encodes one level's blocks (`bw` x `bh`, row by row) in place, in
+/// bands of block rows over up to `threads` threads. blocks nothing changed keep their bytes.
+/// gives the blocks written.
 #[allow(clippy::too_many_arguments)]
 pub fn recolour_blocks(
     mask: &Mask,
@@ -555,7 +555,7 @@ pub fn recolour_blocks(
         return 0;
     }
     if mask.kind == Kind::OwnEye {
-        // About an eighth of an eye's blocks hold iris; a 512x512 level is 16k blocks.
+        // about an eighth of an eye's blocks hold iris; a 512x512 level is 16k blocks.
         let Some(rgb) = colours.eye else { return 0 };
         let Some(before) = bc7::decode_alpha_only_where_clear(blocks, bw, bh) else { return 0 };
         let mut after = before.clone();
@@ -595,7 +595,7 @@ pub fn recolour_blocks(
         recolour::recolour(mask, colours, &mut after, bw * 4, rows * 4, by0 * 4, uv_w, uv_h);
         bc1::encode_changed(&before, &after, bw, rows, part, 1).unwrap_or(0)
     };
-    // Only the block rows the colours can reach: every row for zones, the eye's rows for an
+    // only the block rows the colours can reach: every row for zones, the eye's rows for an
     // eye alone.
     let stamp_on = mask.eye.is_some()
         && (colours.eye_style != recolour::EyeStyle::Default || mask.default_stamp.is_some());
@@ -629,9 +629,9 @@ pub fn recolour_blocks(
     })
 }
 
-/// Recolours levels `levels` of `source` (a whole tiled image of `layout`) into `out` (the same
-/// size, holding `source`'s bytes or earlier output). Blocks nothing changed keep their bytes.
-/// Gives the blocks written.
+/// recolours levels `levels` of `source` (a whole tiled image of `layout`) into `out` (the same
+/// size, holding `source`'s bytes or earlier output). blocks nothing changed keep their bytes.
+/// gives the blocks written.
 pub fn recolour_tiled(
     mask: &Mask,
     colours: &Colours,
@@ -667,7 +667,7 @@ pub fn recolour_tiled(
     Ok(written)
 }
 
-/// The handles of mask textures: what landed for them and the colours their shown texture has.
+/// the handles of mask textures: what landed for them and the colours their shown texture has.
 pub struct Tracker {
     handles: Mutex<HashMap<u64, Arc<Mutex<Tracked>>>>,
     wanted: fn(u64) -> (Colours, u64),
@@ -680,7 +680,7 @@ impl Default for Tracker {
     }
 }
 
-/// A whole recoloured image to re-stage from logical level `first`.
+/// a whole recoloured image to re-stage from logical level `first`.
 pub struct Restage {
     pub bytes: Vec<u8>,
     pub layout: Arc<Layout>,
@@ -689,7 +689,7 @@ pub struct Restage {
 }
 
 impl Restage {
-    /// Logical `(level, slice)` pieces from `first` through the end of this layout, or `None` if
+    /// logical `(level, slice)` pieces from `first` through the end of this layout, or `None` if
     /// `first` lies outside `shift .. shift + layout.desc.mips`.
     pub fn pieces(&self, first: u32) -> Option<Vec<(u32, u32)>> {
         let local = first.checked_sub(self.shift)?;
@@ -702,12 +702,12 @@ impl Restage {
 }
 
 impl Tracker {
-    /// A tracker reading the wanted colours from `wanted` (the process's: [`wanted_of`]).
+    /// a tracker reading the wanted colours from `wanted` (the process's: [`wanted_of`]).
     pub fn with_wanted(wanted: fn(u64) -> (Colours, u64)) -> Self {
         Self { handles: Mutex::default(), wanted, counts: Counts::default() }
     }
 
-    /// Tracks `handle` when its name is a mask's and its shape is accepted.
+    /// tracks `handle` when its name is a mask's and its shape is accepted.
     pub fn track(
         &self,
         handle: u64,
@@ -766,7 +766,7 @@ impl Tracker {
         lock(&self.handles).get(&handle).cloned()
     }
 
-    /// A read of `bytes` at `offset` landed for `handle`, holding whole logical levels `pieces`:
+    /// a read of `bytes` at `offset` landed for `handle`, holding whole logical levels `pieces`:
     /// caches them and, when the mask has colours, gives the read's bytes recoloured.
     pub fn landing(
         &self,
@@ -808,7 +808,7 @@ impl Tracker {
         }
         let mut out = t.original.clone();
         match recolour_tiled(t.mask, &colours, &t.layout, &t.original, &mut out, local_levels, threads()) {
-            // A change of fewer levels keeps the rest from the texture shown: the worker
+            // a change of fewer levels keeps the rest from the texture shown: the worker
             // re-stages when that texture's colours are older.
             Ok(written) => {
                 if t.mask.kind == Kind::FurMask && written > 0 {
@@ -824,7 +824,7 @@ impl Tracker {
         }
     }
 
-    /// The handles whose shown colours are older than wanted and not re-staged within
+    /// the handles whose shown colours are older than wanted and not re-staged within
     /// [`RESTAGE_EVERY`] of `now`, and whether any waits on the rate limit.
     pub fn due(&self, now: Instant) -> (Vec<u64>, bool) {
         let handles: Vec<(u64, Arc<Mutex<Tracked>>)> =
@@ -845,7 +845,7 @@ impl Tracker {
         (due, later)
     }
 
-    /// The whole image recoloured from logical level `first`, when every level from it has landed.
+    /// the whole image recoloured from logical level `first`, when every level from it has landed.
     pub fn build(&self, handle: u64, first: u32) -> Option<Restage> {
         let tracked = self.get(handle)?;
         let (mask, layout, shift, local_first, source) = {
@@ -882,7 +882,7 @@ impl Tracker {
         }
     }
 
-    /// The shown texture of `handle` now has the colours of `generation`.
+    /// the shown texture of `handle` now has the colours of `generation`.
     pub fn applied(&self, handle: u64, generation: u64, at: Instant) {
         if let Some(tracked) = self.get(handle) {
             let mut t = lock(&tracked);
@@ -892,7 +892,7 @@ impl Tracker {
         self.counts.restaged.fetch_add(1, Relaxed);
     }
 
-    /// A re-stage was put off (a change open, levels missing): tried again on a later pass.
+    /// a re-stage was put off (a change open, levels missing): tried again on a later pass.
     pub fn deferred(&self, handle: u64, at: Instant) {
         if let Some(tracked) = self.get(handle) {
             lock(&tracked).last = Some(at);
@@ -960,12 +960,12 @@ mod custom_bc7_and_capacity_tests {
 
         let decoded = bc7::decode(&blocks, bw, bh).expect("decoded blocks");
         let w = bw * 4;
-        // Row 0 (v ~ 0.0) untouched
+        // row 0 (v ~ 0.0) untouched
         assert!(decoded[0][1] > decoded[0][0], "top row untouched: {:?}", decoded[0]);
-        // Row 12 (v ~ 0.375, inside [0.25, 0.50]) painted red
+        // row 12 (v ~ 0.375, inside [0.25, 0.50]) painted red
         let mid = decoded[12 * w + 4];
         assert!(mid[0] > 180 && mid[1] < 20, "band row patched red: {mid:?}");
-        // Row 28 (v ~ 0.875, outside [0.25, 0.50]) untouched
+        // row 28 (v ~ 0.875, outside [0.25, 0.50]) untouched
         let bot = decoded[28 * w + 4];
         assert!(bot[1] > bot[0], "bottom row untouched: {bot:?}");
 

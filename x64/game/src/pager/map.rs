@@ -1,9 +1,9 @@
-//! The pager's two entry points over a resource map: every chunk of it gets its memory or
+//! the pager's two entry points over a resource map: every chunk of it gets its memory or
 //! none does, and its chunks go back.
 
 use super::{BIG, Counters, Host, Kind, PAGE, Pager, SLOT, round64k, slots_for};
 
-/// A resource map's chunks as the hand-out sees them: the sizes of the virtual chunks (the
+/// a resource map's chunks as the hand-out sees them: the sizes of the virtual chunks (the
 /// CPU's) and of the physical ones (the GPU's), in the map's order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MapShape {
@@ -11,7 +11,7 @@ pub struct MapShape {
     pub physicals: Vec<u64>,
 }
 
-/// A resource map's chunks as the release sees them: `(address, size)` of each, virtual
+/// a resource map's chunks as the release sees them: `(address, size)` of each, virtual
 /// ones then physical ones, and the map's page count (`kept`, 0 for none).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FreedMap {
@@ -21,9 +21,9 @@ pub struct FreedMap {
 }
 
 impl<H: Host> Pager<H> {
-    /// In place of `xmem_pager_alloc_resource_map(cmds, map)`: every chunk of the map gets
-    /// its memory, or none does. The addresses, in the map's order (virtual chunks then
-    /// physical ones), or `None` if the map is refused. The caller holds the title's lock.
+    /// in place of `xmem_pager_alloc_resource_map(cmds, map)`: every chunk of the map gets
+    /// its memory, or none does. the addresses, in the map's order (virtual chunks then
+    /// physical ones), or `None` if the map is refused. the caller holds the title's lock.
     pub fn alloc_map(&mut self, t: &mut impl Counters, shape: &MapShape) -> Option<Vec<usize>> {
         self.alloc_map_as(t, shape, Kind::Gpu)
     }
@@ -44,7 +44,7 @@ impl<H: Host> Pager<H> {
             .chain(&shape.physicals)
             .copied()
             .collect();
-        // The title's estimate before any hand-out: blocks by their 64 KiB, the slots of
+        // the title's estimate before any hand-out: blocks by their 64 KiB, the slots of
         // the small chunks (4 KiB each, summed in 32 bits) by the 64 KiB pages they would
         // fill together.
         let (mut slots, mut blocks) = (0u32, 0u64);
@@ -73,7 +73,7 @@ impl<H: Host> Pager<H> {
             at.push(got);
         }
         if at.len() < sizes.len() {
-            // What was handed out goes back, the last first; the title's count keeps only
+            // what was handed out goes back, the last first; the title's count keeps only
             // what its small pages did.
             for i in (0..at.len()).rev() {
                 let s = sizes[i];
@@ -112,9 +112,9 @@ impl<H: Host> Pager<H> {
         Some(at)
     }
 
-    /// In place of `xmem_pager_free_resource_map(cmds, map)`: the map's chunks go back, but
+    /// in place of `xmem_pager_free_resource_map(cmds, map)`: the map's chunks go back, but
     /// with a page count (`kept`) the last virtual chunk keeps its first `kept` slots (as a
-    /// small page), and the title's loop then walks one chunk fewer from the first. The
+    /// small page), and the title's loop then walks one chunk fewer from the first. the
     /// caller holds the title's lock.
     pub fn free_map(&mut self, t: &mut impl Counters, map: &FreedMap) {
         self.free_map_as(t, map, Kind::Gpu);
@@ -171,7 +171,7 @@ impl<H: Host> Pager<H> {
         }
     }
 
-    /// The trim of the chunk at `at`, `size` bytes, to its first `kept` slots (the title's
+    /// the trim of the chunk at `at`, `size` bytes, to its first `kept` slots (the title's
     /// release of a map with a page count): the 64 KiB pages past the kept slots' go back
     /// (and leave the title's count), and the kept slots' last page becomes a small page
     /// whose slots past them go back.
@@ -191,7 +191,7 @@ impl<H: Host> Pager<H> {
                 return;
             };
             if b.committed != 1 || gone != 0 {
-                // The title's trim writer trims chunks of at most 64 KiB, which are one
+                // the title's trim writer trims chunks of at most 64 KiB, which are one
                 // page.
                 self.breach(format_args!(
                     "a trim of {at:#x}+{size:#x} to {kept} slots, a block of {} pages: not a shape the title makes; \
@@ -210,7 +210,7 @@ impl<H: Host> Pager<H> {
             }
             return;
         }
-        // A chunk of slots: the slots past the kept ones go back. Under 61441 bytes the
+        // a chunk of slots: the slots past the kept ones go back. under 61441 bytes the
         // title's own arithmetic would also give back a range of pages that is not there
         // (its 64 KiB rounding of the size is 0 and of the kept slots is not).
         if gone != 0 {

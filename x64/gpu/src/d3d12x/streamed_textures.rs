@@ -1,7 +1,7 @@
-//! Lock order: handle shard -> kept; handle shard -> ops; buffer shard -> graves; shelf unrun is a leaf. What is let go under a handle shard or kept lock is dropped after it.
-//! The uploads, card copies and exchanges are one queue in queued order ([`Streamed::take`]): a change's uploads precede its completion, which follows the previous change's.
+//! lock order: handle shard -> kept; handle shard -> ops; buffer shard -> graves; shelf unrun is a leaf. what is let go under a handle shard or kept lock is dropped after it.
+//! the uploads, card copies and exchanges are one queue in queued order ([`Streamed::take`]): a change's uploads precede its completion, which follows the previous change's.
 //!
-//! Adapted from Vesuvite's `larp-gpu` `mips.rs` and `mips/` at `21bddfb`
+//! adapted from Vesuvite's `larp-gpu` `mips.rs` and `mips/` at `21bddfb`
 //! (GPL-3.0-or-later; see `THIRD-PARTY.md`).
 
 mod buffers;
@@ -555,7 +555,7 @@ impl<T, U> Streamed<T, U> {
             content: None,
             born: cfg!(feature = "diagnostics").then(std::time::Instant::now),
         };
-        // An upload or texture not queued goes after the handles' lock.
+        // an upload or texture not queued goes after the handles' lock.
         let mut texture = texture;
         let mut upload = upload;
         let handle = match self.insert_with(record, |handle, _| {
@@ -697,9 +697,9 @@ impl<T, U> Streamed<T, U> {
         }
     }
 
-    /// Shows `texture`, a copy of what `handle` shows from level `first` made again whole, once
-    /// `upload` has written it: the Upload and Shows a loaded texture is shown by. The texture
-    /// shown is never written. Refused (false; texture and upload dropped after the lock) unless
+    /// shows `texture`, a copy of what `handle` shows from level `first` made again whole, once
+    /// `upload` has written it: the Upload and Shows a loaded texture is shown by. the texture
+    /// shown is never written. refused (false; texture and upload dropped after the lock) unless
     /// the handle is a mip range that shows a texture from `first` and has no change.
     pub fn restage(&self, handle: u64, first: u32, texture: Arc<T>, upload: U) -> bool {
         let mut texture = Some(texture);
@@ -1002,7 +1002,7 @@ impl<T, U> Streamed<T, U> {
             ..
         } = whole;
         let id = change?;
-        // The bytes, when not handed out, go after the handles' lock.
+        // the bytes, when not handed out, go after the handles' lock.
         let mut memory = Some(memory);
         let landed = self.with_shard(handle, |h| {
             let r = h.slots.get(handle).ok()?;
@@ -1040,7 +1040,7 @@ impl<T, U> Streamed<T, U> {
             memory,
             ..
         } = landed;
-        // The buffer's bytes go here, before the handles' lock; an upload
+        // the buffer's bytes go here, before the handles' lock; an upload
         // not queued (a handle released, a change gone) goes after it.
         drop(memory);
         let mut upload = upload;
@@ -1225,7 +1225,7 @@ impl<T, U> Streamed<T, U> {
         if let (Some(name), true) = (r.name(c.first), whole)
             && self.kept_enabled.load(Acquire)
         {
-            // Flush Upload/Copy/Shows before publishing into `kept` so another handle handed
+            // flush Upload/Copy/Shows before publishing into `kept` so another handle handed
             // out from `kept` can never queue `Op::Shows` ahead of this texture's writes.
             self.flush_ops(std::mem::take(pending));
             self.with_kept(|store| {

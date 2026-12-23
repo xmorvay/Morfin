@@ -1,34 +1,34 @@
-//! The phone put away in first person eases the view back as it eased in.
+//! the phone put away in first person eases the view back as it eased in.
 //!
-//! What the title does (retail build, image offsets): the first-person camera's settings (the lens
+//! what the title does (retail build, image offsets): the first-person camera's settings (the lens
 //! of its view, how far it pitches, its near clip among them) are bindings, each the top of
-//! a stack of layers (`+0x24` counts them, `+0x28` holds them; +0x4f58e00 reads the top). A layer
+//! a stack of layers (`+0x24` counts them, `+0x28` holds them; +0x4f58e00 reads the top). a layer
 //! entry blends its value over the one below by the weight of a blend node (the entry's `+8`), and
 //! the binding's update (+0x4f58e40, from the camera's +0x420c2aa) drops an entry whose node is off
-//! (`+0x50` bit 0 clear) at a weight of 0. The phone taken out in first person pushes a layer of its
+//! (`+0x50` bit 0 clear) at a weight of 0. the phone taken out in first person pushes a layer of its
 //! own on those bindings: a narrower view (vertical 54 to 51 degrees, the lens `+0x3640` from 23.5 to
 //! 25.2), pitch held within ±1.2 in place of ±1.57, all by one node.
 //!
-//! That node is a pair (vtable +0x65b6a90, made by +0xc70a80, which only the factory's call at
+//! that node is a pair (vtable +0x65b6a90, made by +0xc70a80, which only the factory's call at
 //! +0xc70a5f calls): on, its weight is its way in's (`+0x98`), off its way out's (`+0xa0`), two timed
 //! nodes (vtable +0x65b72e0) made from the definitions at its definition's `+0x50` and `+0x58` (the
-//! pair's definition `+8`, of the class +0x66415e0). A timed node's definition (class +0x6641680)
+//! pair's definition `+8`, of the class +0x66415e0). a timed node's definition (class +0x6641680)
 //! has its time on `+0x34`, its time off `+0x38` (milliseconds) and its curve `+0x3c`; on, its
-//! weight goes to 1 over the time on along the curve; off, to 0 over the time off (+0x5210c70). The
+//! weight goes to 1 over the time on along the curve; off, to 0 over the time off (+0x5210c70). the
 //! phone's pair (its definition's `+8` 0x0d02c77e) has a way in of 800 ms on curve 0x15 and a way
 //! out of 0 and 0: put away, the weight is 0 at the next update, the layer is dropped and the view
 //! is back in one frame (54.0 degrees from 51.0, seen in play), where it took 0.8 s to narrow.
 //!
-//! So the factory's call goes to [`built`]: the title's constructor as it was, then, for the
+//! so the factory's call goes to [`built`]: the title's constructor as it was, then, for the
 //! phone's pair whose way out is still none (both times 0, the timed class), its way out's
-//! definition gets the way in's time on as its time off and the way in's curve. The definitions are
+//! definition gets the way in's time on as its time off and the way in's curve. the definitions are
 //! the title's data, kept for the session: the first pair made writes it, the later ones find it
-//! done. The way out then takes the weight to 0 over the time and along the curve that took it to
+//! done. the way out then takes the weight to 0 over the time and along the curve that took it to
 //! 1, and every setting of the layer goes back with it.
 //!
-//! Before anything is written: the factory around the call, the constructor's start and its reads
+//! before anything is written: the factory around the call, the constructor's start and its reads
 //! of the two definitions, the timed node's update (its reads of the three fields) and the pair's
-//! way out (the child it takes off). The definitions' classes and fields are read before their
+//! way out (the child it takes off). the definitions' classes and fields are read before their
 //! write, which is of the two fields only, where they are still 0.
 
 use std::sync::atomic::AtomicUsize;
@@ -36,33 +36,33 @@ use std::sync::atomic::Ordering::Relaxed;
 
 use super::{DetourError, Patched, failed, fnv};
 
-/// The factory's call of the pair's constructor (image offset, bytes).
+/// the factory's call of the pair's constructor (image offset, bytes).
 pub(super) const SITE: usize = 0xc7_0a5f;
 const CALL: [u8; 5] = [0xe8, 0x1c, 0x00, 0x00, 0x00];
-/// The constructor: (node, what it is made from).
+/// the constructor: (node, what it is made from).
 const BUILD: usize = 0xc7_0a80;
 type Build = unsafe extern "win64" fn(usize, usize) -> usize;
 
-/// Classes (image offsets): the pair node, the pair's definition, a timed node's definition.
+/// classes (image offsets): the pair node, the pair's definition, a timed node's definition.
 const PAIR: usize = 0x65b_6a90;
 const PAIR_DEF: usize = 0x664_15e0;
 const TIMED_DEF: usize = 0x664_1680;
-/// The phone's pair: its definition's `+8`.
+/// the phone's pair: its definition's `+8`.
 const PHONE: u32 = 0x0d02_c77e;
 
-/// A node's definition; a pair definition's ways in and out.
+/// a node's definition; a pair definition's ways in and out.
 const DEF: usize = 0x8;
 const NAME: usize = 0x8;
 const WAY_IN: usize = 0x50;
 const WAY_OUT: usize = 0x58;
-/// A timed definition's time on and time off (milliseconds), its curve after them.
+/// a timed definition's time on and time off (milliseconds), its curve after them.
 const ON: usize = 0x34;
 const OFF: usize = 0x38;
 
 static TITLE_BUILD: AtomicUsize = AtomicUsize::new(0);
 static BASE: AtomicUsize = AtomicUsize::new(0);
 
-/// A timed definition's fields: time on, time off, curve.
+/// a timed definition's fields: time on, time off, curve.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Timed {
     on: u32,
@@ -82,7 +82,7 @@ impl Timed {
     }
 }
 
-/// The time off and curve the way out gets: the way in's, where the way out is none (0 and 0) and
+/// the time off and curve the way out gets: the way in's, where the way out is none (0 and 0) and
 /// the way in takes time.
 fn way_back(way_in: Timed, way_out: Timed) -> Option<[u32; 2]> {
     (way_out.on == 0 && way_out.off == 0 && way_in.on > 0).then_some([way_in.on, way_in.curve])
@@ -97,8 +97,8 @@ fn qword(at: usize) -> Option<usize> {
     read(at).map(usize::from_le_bytes)
 }
 
-/// Where `node` is the phone's pair whose way out is none: gives its way out the way in's time and
-/// curve. The written time, else none (another node, done before, or a field not as expected).
+/// where `node` is the phone's pair whose way out is none: gives its way out the way in's time and
+/// curve. the written time, else none (another node, done before, or a field not as expected).
 fn ease(base: usize, node: usize) -> Option<u32> {
     if qword(node)? != base + PAIR {
         return None;
@@ -136,7 +136,7 @@ unsafe extern "win64" fn built(node: usize, from: usize) -> usize {
 }
 
 /// # Safety
-/// As [`super::apply_asked`].
+/// as [`super::apply_asked`].
 pub(super) unsafe fn apply(base: usize, size: usize) -> Result<Patched, DetourError> {
     let regions = [
         (0xc7_0a39, 0x35, 0x92d3_0b26_fcb5_0ddc), // the factory, its call of the constructor
@@ -171,7 +171,7 @@ mod tests {
 
     const BASE_AT: usize = 0x1_4000_0000;
 
-    /// A pair node, its definition and its two timed definitions, laid out as the title's.
+    /// a pair node, its definition and its two timed definitions, laid out as the title's.
     struct Pair {
         node: Box<[usize; 4]>,
         def: Box<[usize; 12]>,
@@ -200,7 +200,7 @@ mod tests {
         Pair { node, def, way_in, way_out }
     }
 
-    /// Time on, time off, curve.
+    /// time on, time off, curve.
     fn fields(def: &[u32; 32]) -> [u32; 3] {
         [def[ON / 4], def[ON / 4 + 1], def[ON / 4 + 2]]
     }

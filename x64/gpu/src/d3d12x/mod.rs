@@ -201,11 +201,11 @@ static LOST_REASON: AtomicI32 = AtomicI32::new(0);
 static GUARDED: AtomicBool = AtomicBool::new(false);
 static SHADOW_BATCH: AtomicBool = AtomicBool::new(false);
 
-// Shared vertical depth atlas for the enhanced sun shadow presets.
+// shared vertical depth atlas for the enhanced sun shadow presets.
 pub const SHADOW_TILE: u32 = 4096;
-/// The resolve must undo this projection stretch on normalized depth offsets.
+/// the resolve must undo this projection stretch on normalized depth offsets.
 pub const LONG_SHADOW_DEPTH_FACTOR: f32 = 6.;
-// Publish the two decisions together so each resolve sees a consistent pair.
+// publish the two decisions together so each resolve sees a consistent pair.
 static SUN_FIT: AtomicU8 = AtomicU8::new(0);
 const OUTER: u8 = 1;
 const MIDDLE: u8 = 2;
@@ -215,8 +215,8 @@ pub fn set_sun_fit(middle: bool, outer: bool) {
 }
 
 fn sun_resolve_words(fit: u8) -> [u32; 2] {
-    // At low sun the last few metres of enlarged C2 can lack blockers.
-    // Reserve 1% of the tile (1.55 m on a 155 m fit) for the extended C3.
+    // at low sun the last few metres of enlarged C2 can lack blockers.
+    // reserve 1% of the tile (1.55 m on a 155 m fit) for the extended C3.
     let scale = if fit & OUTER != 0 { LONG_SHADOW_DEPTH_FACTOR.recip() } else { 1.0 };
     let inset = if fit == (OUTER | MIDDLE) {
         morfin_shader::spirv::SUN_INSET
@@ -232,8 +232,8 @@ fn mixed_tiles_handoff_needs_both_fits() {
         let [scale, inset] = sun_resolve_words(flags).map(f32::from_bits);
         assert_eq!(scale, if flags & OUTER != 0 { 1. / 6. } else { 1. });
         if flags == (MIDDLE | OUTER) {
-            // At maximum jitter a bridge blocker is still exclusive to C2.
-            // At minimum jitter the last strip must already be using C3.
+            // at maximum jitter a bridge blocker is still exclusive to C2.
+            // at minimum jitter the last strip must already be using C3.
             assert!(0.476 < 0.4903 - inset);
             assert!(0.490 >= 0.4991 - inset);
         } else {
@@ -296,10 +296,10 @@ pub(crate) fn report_failure(why: &'static str, device_lost: bool) {
     tracing::error!(why = told, "d3d12x device failure");
 }
 
-/// The words a device loss carries when the kernel's RAM side for the card was full; the launcher looks for them.
+/// the words a device loss carries when the kernel's RAM side for the card was full; the launcher looks for them.
 pub const RAM_SIDE_FULL: &str = "the GPU ran out of system RAM it may use";
 
-/// What a device loss says when the kernel's RAM side for the card was full: amdgpu then refuses command
+/// what a device loss says when the kernel's RAM side for the card was full: amdgpu then refuses command
 /// submissions ("Not enough memory for command submission") and the driver reports the device lost.
 fn ram_side_full(why: &str, used: u64, cap: u64, card_unreached: bool) -> Option<String> {
     const FULL_WITHIN: u64 = 256 << 20;

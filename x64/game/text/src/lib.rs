@@ -1,7 +1,7 @@
-//! Configuration (`tr_yama.ini`), static offline `.tsv` dictionary loader,
-//! Jenkins one-at-a-time (`joaat`) label hashing, and EFIGS safe-font mapping.
+//! configuration (`tr_yama.ini`), static offline `.tsv` dictionary loader,
+//! jenkins one-at-a-time (`joaat`) label hashing, and EFIGS safe-font mapping.
 
-//! Adapted from Morfin c1027cc and gta6-tr-yama (MIT, see LICENSE).
+//! adapted from Morfin c1027cc and gta6-tr-yama (MIT, see LICENSE).
 //! RICO renders action tokens in the translated strings using its active bindings.
 
 #[cfg(target_arch = "x86_64")]
@@ -87,7 +87,7 @@ fn joaat(key: &str) -> u32 {
     hash
 }
 
-/// Parses a hex hash (`1a2b3c4d` or `0x1a2b3c4d`), or hashes a text label via `joaat`.
+/// parses a hex hash (`1a2b3c4d` or `0x1a2b3c4d`), or hashes a text label via `joaat`.
 fn parse_hash_or_label(raw: &str) -> Option<u32> {
     let s = raw.trim().trim_start_matches('\u{FEFF}');
     if s.is_empty() {
@@ -102,7 +102,7 @@ fn parse_hash_or_label(raw: &str) -> Option<u32> {
     Some(joaat(s))
 }
 
-/// Maps Turkish characters absent from standard EFIGS (`font_lib_efigs.swf`) fonts
+/// maps Turkish characters absent from standard EFIGS (`font_lib_efigs.swf`) fonts
 /// to safe ASCII equivalents while keeping `ç, Ç, ö, Ö, ü, Ü` (present in EFIGS).
 fn to_efigs_safe(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
@@ -142,7 +142,7 @@ fn unescape_tsv(s: &str) -> String {
     out
 }
 
-/// Only ship these versioned files, never dumps or additional user tables.
+/// only ship these versioned files, never dumps or additional user tables.
 const BUNDLE: &[&str] = &[
     "LICENSE",
     "01_ui_prompts.tsv",
@@ -156,15 +156,15 @@ const BUNDLE: &[&str] = &[
     "tr_yama.ini",
 ];
 
-/// Bundle beside the runtime, falling back to the checkout for a development build.
-/// Never look relative to the game's working directory.
+/// bundle beside the runtime, falling back to the checkout for a development build.
+/// never look relative to the game's working directory.
 pub fn bundled_dir(exe: &Path) -> Option<PathBuf> {
     let bin = exe.parent()?;
     let bundled = bin.join("game/tr");
     if bundled.is_dir() {
         return Some(bundled);
     }
-    // Keep the data folder from 0.9.0 usable when only the executable is updated.
+    // keep the data folder from 0.9.0 usable when only the executable is updated.
     let legacy = bin.join("subtitles/native");
     if legacy.is_dir() {
         return Some(legacy);
@@ -185,7 +185,7 @@ pub fn resolve_dir(exe: Option<&Path>, override_dir: Option<&OsStr>) -> Option<P
     bundled_dir(exe?)
 }
 
-/// Copy only the declared table set into a new version. Preserve a user's
+/// copy only the declared table set into a new version. preserve a user's
 /// existing settings when installing the same version a second time.
 pub fn install_bundle(source: &Path, version: &Path) -> io::Result<()> {
     let dest = version.join("subtitles/native");
@@ -209,7 +209,7 @@ pub fn install_bundle(source: &Path, version: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// The offset index and a stable NUL-terminated arena. A successful lookup
+/// the offset index and a stable NUL-terminated arena. a successful lookup
 /// never allocates, and no pointer can be invalidated by another lookup.
 #[derive(Default)]
 pub struct Dictionary {
@@ -220,8 +220,8 @@ pub struct Dictionary {
 }
 
 impl Dictionary {
-    /// Read every TSV in deterministic order, excluding old English dumps.
-    /// A late local correction overrides an earlier translation of the same key.
+    /// read every TSV in deterministic order, excluding old English dumps.
+    /// a late local correction overrides an earlier translation of the same key.
     pub fn load(dir: &Path) -> io::Result<Option<Self>> {
         let cfg = Config::load(dir)?;
         if !cfg.enabled {
@@ -267,7 +267,7 @@ impl Dictionary {
         Ok(Some(dictionary))
     }
 
-    /// HASH + TURKISH or HASH + ENGLISH + TURKISH. Preserve unmodified
+    /// HASH + TURKISH or HASH + ENGLISH + TURKISH. preserve unmodified
     /// controller/input markup so RICO can change legends when the device changes.
     fn append(&mut self, text: &str, safe_font: bool) -> io::Result<()> {
         let before = self.arena.len();

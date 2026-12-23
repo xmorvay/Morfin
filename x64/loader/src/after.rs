@@ -1,6 +1,6 @@
-//! Preserves standard Win64 x64 / vectorcall 128-bit registers (`rcx`, `rdx`,
+//! preserves standard Win64 x64 / vectorcall 128-bit registers (`rcx`, `rdx`,
 //! `r8`, `r9`, `r10`, `xmm0`–`xmm5` on entry; `rax`, `xmm0`–`xmm3` on return).
-//! Upper YMM/ZMM lanes are not preserved across the Rust callback, the entry
+//! upper YMM/ZMM lanes are not preserved across the Rust callback, the entry
 //! stub clobbers `rax` and `r11` (so callees taking `rax` as an input cannot be
 //! hooked), and **no SEH/C++ exception may unwind across a hooked call at any
 //! depth** (the thunk replaces the return address with an ELF label outside the
@@ -21,7 +21,7 @@ struct Site {
 static SITES: Mutex<Vec<Site>> = Mutex::new(Vec::new());
 
 thread_local! {
-    /// Active hooked calls on this thread: (site index, original return address, call's rcx).
+    /// active hooked calls on this thread: (site index, original return address, call's rcx).
     static UNDER_WAY: RefCell<Vec<(usize, usize, usize)>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -103,9 +103,9 @@ pengvin_after_thunk:
 /// # Safety
 /// - `target` is a direct `call rel32` in mapped title code matching `old`, and no title code
 ///   runs yet.
-/// - The callee follows the standard Win64 x64 / vectorcall 128-bit XMM convention (does not take
+/// - the callee follows the standard Win64 x64 / vectorcall 128-bit XMM convention (does not take
 ///   `rax` as an input and does not rely on upper YMM/ZMM lanes surviving `after`).
-/// - The callee returns normally to its caller and **no SEH/C++ exception unwinds across the
+/// - the callee returns normally to its caller and **no SEH/C++ exception unwinds across the
 ///   hooked call at any depth** (unwinding past the thunk's ELF return label aborts as unhandled).
 pub unsafe fn call_after(
     target: usize,
@@ -294,7 +294,7 @@ mod tests {
         // it recurses 6 deep.
         let sum = unsafe { rec(6) };
         assert_eq!(sum, 21);
-        // Calls entered with rcx = 5, 4, 3, 2, 1, 0 -> callbacks fire in LIFO order: 0, 1, 2, 3, 4, 5.
+        // calls entered with rcx = 5, 4, 3, 2, 1, 0 -> callbacks fire in LIFO order: 0, 1, 2, 3, 4, 5.
         assert_eq!(*REC_LOG.lock().unwrap(), vec![0, 1, 2, 3, 4, 5]);
     }
 }

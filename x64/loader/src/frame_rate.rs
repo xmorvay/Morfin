@@ -152,7 +152,7 @@ pub enum Patched {
 }
 
 /// # Safety
-/// The image stays mapped and no thread runs its code yet.
+/// the image stays mapped and no thread runs its code yet.
 pub unsafe fn apply(
     base: usize,
     size: usize,

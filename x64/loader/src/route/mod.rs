@@ -14,7 +14,7 @@ pub use rush_hour::driver_pad;
 pub mod scene;
 pub(crate) mod tour;
 
-// A scripted heading alone leaves the player idle. Brief right-stick input
+// a scripted heading alone leaves the player idle. brief right-stick input
 // keeps the title from taking the camera for a cinematic shot.
 fn camera_nudge_due(elapsed_ms: u128) -> bool {
     elapsed_ms % 10_000 < 200
@@ -226,7 +226,7 @@ fn marker() {
 static LISTENER: OnceLock<fn(&End)> = OnceLock::new();
 static ENDED: AtomicBool = AtomicBool::new(false);
 
-/// The aim presses the running route has made so far (0 without one).
+/// the aim presses the running route has made so far (0 without one).
 pub fn aim_presses() -> u64 {
     tour::AIM_PRESSES.load(std::sync::atomic::Ordering::Relaxed)
 }
@@ -244,7 +244,7 @@ pub fn ended(end: End) {
     }
 }
 
-/// Whether the route has ended, done or lost.
+/// whether the route has ended, done or lost.
 pub(crate) fn over() -> bool {
     ENDED.load(Ordering::SeqCst)
 }

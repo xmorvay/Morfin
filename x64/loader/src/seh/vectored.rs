@@ -13,7 +13,7 @@ static HOST: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 
 pub type HostHandler = unsafe extern "win64" fn(pointers: *mut c_void) -> i32;
 
-/// Sees every exception of the title's natively before the title's own vectored handlers, in the order added.
+/// sees every exception of the title's natively before the title's own vectored handlers, in the order added.
 pub fn add_host_exception_handler(handler: HostHandler) {
     HOST.lock().unwrap_or_else(|e| e.into_inner()).push(handler as usize);
 }

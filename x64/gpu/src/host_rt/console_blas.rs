@@ -20,11 +20,11 @@ pub const NODE_UNIT: usize = 64;
 pub const HEADER_VERSION: u32 = 6;
 pub const HEADER_VERSION_MASK: u32 = 0xff;
 pub const HEADER_FLAG_IS_BLAS: u32 = 0x8000_0000;
-/// Header word 0 bit 24: compressed (`04_DecompressHeader` clears it).
+/// header word 0 bit 24: compressed (`04_DecompressHeader` clears it).
 pub const HEADER_FLAG_COMPRESSED: u32 = 0x0100_0000;
 pub const QUANTIZATION_FLAGS: u32 = 0xc000_0000;
 pub const NODE_PTR_INVALID: u32 = u32::MAX;
-/// Pointer bits that address a node; bits 29-31 are the walks' stack bits.
+/// pointer bits that address a node; bits 29-31 are the walks' stack bits.
 pub const NODE_PTR_MASK: u32 = 0x1fff_ffff;
 pub const LEAF_HAS_SECOND_TRIANGLE: u32 = 0x80;
 pub const LEAF_FLAG_OPAQUE: u32 = 0x01;
@@ -258,9 +258,9 @@ impl ConsoleTriangleLeaf {
     }
 }
 
-/// A triangle's stored corners, turned so a host ray query's barycentrics (the weights of corners
-/// 1 and 2) are the two the console reports. The leaf's `TRIANGLE_ID` selects them (bits 0-1 and 2-3, from `[u, v, w, u]`) as
-/// `gfx10/exec/bvh.rs` reads it. Only a winding-preserving turn is applied; a repeated or reversing selector keeps the stored order.
+/// a triangle's stored corners, turned so a host ray query's barycentrics (the weights of corners
+/// 1 and 2) are the two the console reports. the leaf's `TRIANGLE_ID` selects them (bits 0-1 and 2-3, from `[u, v, w, u]`) as
+/// `gfx10/exec/bvh.rs` reads it. only a winding-preserving turn is applied; a repeated or reversing selector keeps the stored order.
 fn reported_order(corners: [[f32; 3]; 3], selector: u32) -> [[f32; 3]; 3] {
     let corner = |bits: u32| match bits & 3 {
         3 => 0,
@@ -279,7 +279,7 @@ pub struct GeometryTriangles {
     pub flags_mismatched: usize,
     pub vertices: Vec<[f32; 3]>,
     pub indices: Vec<u32>,
-    /// The title's `PrimitiveIndex` of each triangle, in build order: the card reports a hit's
+    /// the title's `PrimitiveIndex` of each triangle, in build order: the card reports a hit's
     /// position here as its primitive index, and this gives back the title's.
     pub primitive_indices: Vec<u32>,
 }
@@ -416,7 +416,7 @@ pub fn extract_triangles(bytes: &[u8]) -> Result<ExtractedConsoleBlas, ConsoleBl
                 } else {
                     stats.box32_nodes += 1;
                 }
-                // Pushed in reverse, so children come off the stack in slot order.
+                // pushed in reverse, so children come off the stack in slot order.
                 stack.extend((0..4).rev().map(|k| word(bytes, at + 4 * k)));
             }
             NodeKind::Triangle0 | NodeKind::Triangle1 => {

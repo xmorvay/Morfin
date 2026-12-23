@@ -72,7 +72,7 @@ pub(crate) fn absolute_jump(to: usize) -> [u8; 14] {
 }
 
 /// # Safety
-/// The image is mapped at `base` for `size` bytes and can be written before it runs.
+/// the image is mapped at `base` for `size` bytes and can be written before it runs.
 pub(crate) unsafe fn redirect_calls(
     base: usize,
     size: usize,

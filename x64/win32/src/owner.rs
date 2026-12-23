@@ -52,7 +52,7 @@ const DLLS: &[(&str, Slice)] = &[
     ("ws2_32.dll", Slice::N08),
     ("winhttp.dll", Slice::N08),
     ("crypt32.dll", Slice::N08),
-    // Loaded by name: libHttpClient and the title look up `RegGetValueW`, the crash handler
+    // loaded by name: libHttpClient and the title look up `RegGetValueW`, the crash handler
     // `MiniDumpWriteDump`.
     ("advapi32.dll", Slice::N08),
     ("bcrypt.dll", Slice::N08),
@@ -64,7 +64,7 @@ const DLLS: &[(&str, Slice)] = &[
     ("avrt.dll", Slice::N07),
     ("mmdevapi.dll", Slice::N07),
     ("oleaut32.dll", Slice::N07),
-    // Imported by AMD's FidelityFX DLLs; claimed, `LoadLibrary("vulkan-1.dll")` also gets a handle.
+    // imported by AMD's FidelityFX DLLs; claimed, `LoadLibrary("vulkan-1.dll")` also gets a handle.
     ("vulkan-1.dll", Slice::N08),
     ("windowscodecs.dll", Slice::N08),
     ("xinput1_4.dll", Slice::N08),

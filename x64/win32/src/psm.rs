@@ -99,7 +99,7 @@ pub extern "win64" fn UnregisterAppConstrainedChangeNotification(registration: u
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Then {
     Exit,
-    /// Ended for signal `n` (`SIGTERM`, `SIGINT`): exit `128 + n` either way, the status a
+    /// ended for signal `n` (`SIGTERM`, `SIGINT`): exit `128 + n` either way, the status a
     /// process ended by that signal has, so whoever sent it still reads it as theirs.
     Signal(libc::c_int),
     Exec(Vec<std::ffi::OsString>),
@@ -115,7 +115,7 @@ impl Then {
     }
 }
 
-/// How the process ends, set by the first [`end_title_then`]. Its lock is held while the process
+/// how the process ends, set by the first [`end_title_then`]. its lock is held while the process
 /// ends, so whoever comes second (the routines or the deadline) waits and never ends it halfway.
 static THEN: Mutex<Option<Then>> = Mutex::new(None);
 
@@ -143,7 +143,7 @@ pub fn end_title_then(why: &'static str, then: Then) {
         routines = suspend.len(),
         "{why}: suspending the title"
     );
-    // Not on the calling thread: titles hand the suspend to another thread
+    // not on the calling thread: titles hand the suspend to another thread
     // and wait for it inside the routine.
     let suspending = crate::thread::spawn_title_thread(
         "title suspend",
@@ -195,7 +195,7 @@ fn finish(how: &str, done: bool, exit_by: Instant) {
             .map(|exe| {
                 let mut command = std::process::Command::new(exe);
                 command.args(args);
-                // The relaunched title keeps the instance lock: no moment where another
+                // the relaunched title keeps the instance lock: no moment where another
                 // `pengvin` could take it.
                 pass_instance_lock();
                 morfin_linux::sys::flush_before_exit();
@@ -215,7 +215,7 @@ static SIGNALLED: AtomicBool = AtomicBool::new(false);
 const END_SIGNALS: [libc::c_int; 2] = [libc::SIGTERM, libc::SIGINT];
 
 /// `SIGTERM` or `SIGINT`: the first one wakes the thread; a second one is fatal at once, so a
-/// title that does not end can still be stopped. Only async-signal-safe calls.
+/// title that does not end can still be stopped. only async-signal-safe calls.
 extern "C" fn on_end_signal(sig: libc::c_int) {
     if SIGNALLED.swap(true, Ordering::SeqCst) {
         // SAFETY: async-signal-safe; the signal is blocked in this handler, so the raised one
@@ -368,7 +368,7 @@ fn lock_instance(path: &std::path::Path) -> Result<std::fs::File, Refused> {
     Ok(file)
 }
 
-/// console does when it suspends a title. The title's suspend routine waits
+/// console does when it suspends a title. the title's suspend routine waits
 /// for a state that only its constrained routine brings about; called alone
 /// it never returns.
 fn constrain_then_suspend(constrain: &[Registration], suspend: &[Registration]) {
@@ -419,7 +419,7 @@ mod tests {
 
     #[test]
     fn a_second_instance_on_one_data_folder_is_refused_until_the_first_is_gone() {
-        // A child forked while the lock is held holds it on after `drop(first)`.
+        // a child forked while the lock is held holds it on after `drop(first)`.
         let _alone = crate::forks::alone();
         let dir = TempDir::new("psm-lock");
         let path = dir.0.join("instance.lock");
@@ -432,7 +432,7 @@ mod tests {
 
     #[test]
     fn a_relaunch_adopts_the_lock_it_inherits_and_no_other_file() {
-        // A child forked while the lock is held holds it on after `drop(adopted)`.
+        // a child forked while the lock is held holds it on after `drop(adopted)`.
         let _alone = crate::forks::alone();
         use std::os::fd::{AsRawFd, IntoRawFd};
         let dir = TempDir::new("psm-adopt");
@@ -472,7 +472,7 @@ mod tests {
 
     const SIGNAL_CHILD: &str = "PSM_SIGNAL_CHILD";
 
-    // The handlers are process-wide and a second signal is fatal, so each test raises in its own process.
+    // the handlers are process-wide and a second signal is fatal, so each test raises in its own process.
     fn in_own_process(name: &str) -> std::process::Output {
         let _forking = crate::forks::starting();
         std::process::Command::new(std::env::current_exe().unwrap())

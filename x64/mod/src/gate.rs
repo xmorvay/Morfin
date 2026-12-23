@@ -1,7 +1,7 @@
-//! Work a mod does inside a native it hooks.
+//! work a mod does inside a native it hooks.
 //!
-//! The title's scripts call a hooked native, but so do the host and other mods, under a guard that
-//! leaves a faulting call without unwinding. Work cut off there keeps its locks, and the next call
+//! the title's scripts call a hooked native, but so do the host and other mods, under a guard that
+//! leaves a faulting call without unwinding. work cut off there keeps its locks, and the next call
 //! waits for them forever. [`Gate`] lets the work run for the title's own calls only, and never
 //! again once one is cut off; [`native_hook!`](crate::native_hook) tells the hook who called.
 
@@ -9,13 +9,13 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicPtr, AtomicU64, Ordering};
 use std::time::Instant;
 
-/// Whether `addr` is in the title's code: its image, or its script modules on its heap. The host
+/// whether `addr` is in the title's code: its image, or its script modules on its heap. the host
 /// and the mods are loaded above both.
 pub fn is_title_code(addr: usize) -> bool {
     (0x1_0000..0x5000_0000_0000).contains(&addr)
 }
 
-/// Defines `$name`, the detour for a one-argument Win64 function such as a native's handler. It
+/// defines `$name`, the detour for a one-argument Win64 function such as a native's handler. it
 /// passes that argument and the address the call returns to on to
 /// `$body: extern "win64" fn(*mut T, usize)`.
 #[macro_export]
@@ -29,28 +29,28 @@ macro_rules! native_hook {
     };
 }
 
-/// How long work may take before it counts as stuck.
+/// how long work may take before it counts as stuck.
 const STUCK_MS: u64 = 5000;
 
-/// What [`Gate::run`] did with the work.
+/// what [`Gate::run`] did with the work.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pass {
     Done,
-    /// The host or a mod called, not the title.
+    /// the host or a mod called, not the title.
     NotTitle,
-    /// Earlier work has not finished.
+    /// earlier work has not finished.
     Busy,
-    /// Earlier work has not finished for seconds, most likely cut off in the step named here. Told
+    /// earlier work has not finished for seconds, most likely cut off in the step named here. told
     /// once for each such work.
     Stuck(&'static str),
 }
 
-/// Runs a hook's work for the title's own calls, one at a time, without ever waiting.
+/// runs a hook's work for the title's own calls, one at a time, without ever waiting.
 #[derive(Default)]
 pub struct Gate {
-    /// When the work under way started, in milliseconds from 1; `0` when there is none.
+    /// when the work under way started, in milliseconds from 1; `0` when there is none.
     started: AtomicU64,
-    /// The start of the stuck work already told.
+    /// the start of the stuck work already told.
     told: AtomicU64,
     step: AtomicPtr<&'static str>,
 }
@@ -64,14 +64,14 @@ impl Gate {
         }
     }
 
-    /// Does `work` if `caller` is the title's code and no other work is under way.
+    /// does `work` if `caller` is the title's code and no other work is under way.
     pub fn run(&self, caller: usize, work: impl FnOnce()) -> Pass {
         static EPOCH: OnceLock<Instant> = OnceLock::new();
         let now = EPOCH.get_or_init(Instant::now).elapsed().as_millis() as u64 + 1;
         self.run_at(now, caller, work)
     }
 
-    /// Names the part of the work that starts here: `gate.step(&"doors")`.
+    /// names the part of the work that starts here: `gate.step(&"doors")`.
     pub fn step(&self, name: &'static &'static str) {
         self.step
             .store(std::ptr::from_ref(name).cast_mut(), Ordering::Relaxed);
@@ -131,10 +131,10 @@ mod tests {
     fn work_that_never_returns_is_told_once_and_never_waited_for() {
         let gate = Gate::new();
         let never = || panic!("behind stuck work");
-        // Slow work that does finish is not a later call's business.
+        // slow work that does finish is not a later call's business.
         assert_eq!(gate.run_at(1, TITLE, || {}), Pass::Done);
         gate.step(&"doors");
-        // The host's guard leaves the work without dropping anything.
+        // the host's guard leaves the work without dropping anything.
         let cut_off = 10_000;
         gate.started.store(cut_off, Ordering::Relaxed);
         for (late, want) in [

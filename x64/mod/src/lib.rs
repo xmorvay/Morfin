@@ -1,8 +1,8 @@
-//! Native Linux Mod ABI v1 and safe Rust SDK for PengVIn.
+//! native Linux Mod ABI v1 and safe Rust SDK for PengVIn.
 //!
-//! A native mod is a Linux x86-64 `cdylib` exporting [`pengvin_mod_entry`](EntryFn).
+//! a native mod is a Linux x86-64 `cdylib` exporting [`pengvin_mod_entry`](EntryFn).
 //! Rust mods implement [`NativeMod`] and invoke [`declare_mod!`] to export the entry point with
-//! automatic panic guards across every `extern "C"` boundary. C/C++ mods include
+//! automatic panic guards across every `extern "C"` boundary. c/C++ mods include
 //! `include/pengvin_mod.h`.
 
 use std::any::Any;
@@ -33,26 +33,26 @@ use input::{Input, InputApi, Pad};
 use layers::{TextureLayers, TextureLayersApi};
 use overlay::Overlay;
 
-/// Frozen major ABI version checked by both host and mod during [`EntryFn`].
+/// frozen major ABI version checked by both host and mod during [`EntryFn`].
 pub const ABI_VERSION: u32 = 1;
 
-/// Newest minor ABI version this crate describes: its [`HostApi`] is the 1.`ABI_MINOR` table. A mod
+/// newest minor ABI version this crate describes: its [`HostApi`] is the 1.`ABI_MINOR` table. a mod
 /// names the interface it needs as `abi = "1.4"` in `mod.toml`; a host refuses one newer than this.
-/// Raise it with the `// ABI v1.N` fields appended to [`HostApi`].
+/// raise it with the `// ABI v1.N` fields appended to [`HostApi`].
 pub const ABI_MINOR: u32 = 4;
 
 /// NUL-terminated dynamic symbol name exported by native Linux mods.
 pub const ENTRY_SYMBOL: &[u8] = b"pengvin_mod_entry\0";
 
-/// Mod initialization entry point exported as `pengvin_mod_entry`.
+/// mod initialization entry point exported as `pengvin_mod_entry`.
 ///
-/// The host passes a pinned [`HostApi`] valid until after [`ModCallbacks::shutdown`] returns and a
-/// zeroed [`ModCallbacks`] with `callbacks.size = size_of::<ModCallbacks>() as u32`. Return `true`
+/// the host passes a pinned [`HostApi`] valid until after [`ModCallbacks::shutdown`] returns and a
+/// zeroed [`ModCallbacks`] with `callbacks.size = size_of::<ModCallbacks>() as u32`. return `true`
 /// to accept loading, or `false` to reject loading and discard any staged patches.
 pub type EntryFn =
     unsafe extern "C" fn(host: *const HostApi, callbacks: *mut ModCallbacks) -> bool;
 
-/// Borrowed UTF-8 byte view across the C ABI. No trailing NUL is required.
+/// borrowed UTF-8 byte view across the C ABI. no trailing NUL is required.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Utf8 {
@@ -90,10 +90,10 @@ impl Utf8 {
         }
     }
 
-    /// Validates and borrows this view as `&str` if `len <= limit` and the bytes are valid UTF-8.
+    /// validates and borrows this view as `&str` if `len <= limit` and the bytes are valid UTF-8.
     ///
     /// # Safety
-    /// The backing storage must remain readable for the lifetime of the returned reference whenever
+    /// the backing storage must remain readable for the lifetime of the returned reference whenever
     /// `self.len > 0` and `!self.data.is_null()`.
     pub unsafe fn text(&self, limit: usize) -> Option<&str> {
         if self.len == 0 {
@@ -113,7 +113,7 @@ impl From<&str> for Utf8 {
     }
 }
 
-/// Severity level for host-managed per-mod logging.
+/// severity level for host-managed per-mod logging.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LogLevel {
@@ -136,33 +136,33 @@ impl LogLevel {
     }
 }
 
-/// Root C-ABI host table passed to `pengvin_mod_entry`.
+/// root C-ABI host table passed to `pengvin_mod_entry`.
 ///
-/// The host pins this table and all embedded sub-table contexts until after
-/// [`ModCallbacks::shutdown`] returns. Future minor extensions append fields after `world` and
+/// the host pins this table and all embedded sub-table contexts until after
+/// [`ModCallbacks::shutdown`] returns. future minor extensions append fields after `world` and
 /// gate reads by `size`.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct HostApi {
-    /// Must equal [`ABI_VERSION`].
+    /// must equal [`ABI_VERSION`].
     pub abi_version: u32,
     /// `size_of::<HostApi>() as u32` of the host.
     pub size: u32,
-    /// Base virtual address of the loaded title executable image.
+    /// base virtual address of the loaded title executable image.
     pub title_base: usize,
-    /// Size of the loaded title executable image in bytes.
+    /// size of the loaded title executable image in bytes.
     pub title_image_size: u32,
     /// PE `TimeDateStamp` of the title executable.
     pub title_timestamp: u32,
-    /// Stable mod identifier (directory name or loose `.so` stem).
+    /// stable mod identifier (directory name or loose `.so` stem).
     pub mod_id: Utf8,
-    /// Persistent mod-owned data directory under `<title.mods>/.pengvin/data/<mod-id>/`.
+    /// persistent mod-owned data directory under `<title.mods>/.pengvin/data/<mod-id>/`.
     pub data_dir: Utf8,
-    /// Opaque host context for `log` and `toast`.
+    /// opaque host context for `log` and `toast`.
     pub ctx: usize,
-    /// Writes one line to the per-mod log (`level` is a [`LogLevel`] discriminant).
+    /// writes one line to the per-mod log (`level` is a [`LogLevel`] discriminant).
     pub log: unsafe extern "C" fn(ctx: usize, level: u8, msg: Utf8),
-    /// Displays a corner toast notification for `duration_ms` milliseconds (clamped by the host).
+    /// displays a corner toast notification for `duration_ms` milliseconds (clamped by the host).
     pub toast: unsafe extern "C" fn(ctx: usize, msg: Utf8, duration_ms: u32),
     pub actions: ActionsApi,
     pub config: ConfigApi,
@@ -173,7 +173,7 @@ pub struct HostApi {
     pub audio: AudioApi,
     pub events: EventsApi,
     pub world: WorldApi,
-    /// Package directory `<title.mods>/<mod-id>/` (or mods root for a loose `.so`).
+    /// package directory `<title.mods>/<mod-id>/` (or mods root for a loose `.so`).
     pub mod_dir: Utf8,
     pub actions_ext: ActionsExtApi,
     pub memory_ext: MemoryExtApi,
@@ -190,29 +190,29 @@ pub struct HostApi {
     pub programs: programs::ProgramsApi,
 }
 
-/// Callback table populated by a mod inside `pengvin_mod_entry`.
+/// callback table populated by a mod inside `pengvin_mod_entry`.
 ///
-/// Every callback is optional (`None` disables it). Mods must never unwind across these functions.
+/// every callback is optional (`None` disables it). mods must never unwind across these functions.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ModCallbacks {
     /// `size_of::<ModCallbacks>() as u32` set by the host before calling `pengvin_mod_entry`.
     pub size: u32,
-    /// Opaque mod-owned pointer passed as the first argument to every callback below.
+    /// opaque mod-owned pointer passed as the first argument to every callback below.
     pub user: usize,
-    /// Called once per eligible title frame on the script thread (where `natives.invoke` is valid).
+    /// called once per eligible title frame on the script thread (where `natives.invoke` is valid).
     pub tick: Option<unsafe extern "C" fn(user: usize, frame: u32, dt: f64, player_ready: bool)>,
-    /// Called on the HUD compositing thread when drawing overlays.
+    /// called on the HUD compositing thread when drawing overlays.
     pub overlay: Option<unsafe extern "C" fn(user: usize, surface: *const Overlay)>,
-    /// Low-level keyboard edge listener; return `true` to consume the key from the title.
+    /// low-level keyboard edge listener; return `true` to consume the key from the title.
     pub on_key:
         Option<unsafe extern "C" fn(user: usize, vk: u8, down: bool, repeats: u16, modifiers: u8) -> bool>,
-    /// Low-level mouse filter; return `true` to consume motion/buttons/wheel from the title.
+    /// low-level mouse filter; return `true` to consume motion/buttons/wheel from the title.
     pub on_mouse:
         Option<unsafe extern "C" fn(user: usize, buttons: u8, dx: i32, dy: i32, wheel: i32) -> bool>,
-    /// Mutable gamepad filter; return consumed `PAD_*` mask (`u32::MAX` consumes the whole device).
+    /// mutable gamepad filter; return consumed `PAD_*` mask (`u32::MAX` consumes the whole device).
     pub on_gamepad: Option<unsafe extern "C" fn(user: usize, slot: u32, connected: bool, pad: *mut Pad) -> u32>,
-    /// Called when the session ends; flush state and stop worker threads.
+    /// called when the session ends; flush state and stop worker threads.
     pub shutdown: Option<unsafe extern "C" fn(user: usize)>,
 }
 
@@ -231,9 +231,9 @@ impl Default for ModCallbacks {
     }
 }
 
-/// Safe Rust handle wrapping the host-pinned [`HostApi`].
+/// safe Rust handle wrapping the host-pinned [`HostApi`].
 ///
-/// May be stored in a mod struct and copied across threads; all host services remain valid until
+/// may be stored in a mod struct and copied across threads; all host services remain valid until
 /// after [`ModCallbacks::shutdown`] returns (note that [`Natives::invoke`] still requires the
 /// title's script thread).
 #[derive(Clone, Copy)]
@@ -248,10 +248,10 @@ unsafe impl Send for Host {}
 unsafe impl Sync for Host {}
 
 impl Host {
-    /// Validates and wraps a raw [`HostApi`] pointer received in `pengvin_mod_entry`.
+    /// validates and wraps a raw [`HostApi`] pointer received in `pengvin_mod_entry`.
     ///
     /// # Safety
-    /// If non-null, `api` must be properly aligned and readable for at least its leading
+    /// if non-null, `api` must be properly aligned and readable for at least its leading
     /// `abi_version` and `size` fields (8 bytes), and when those match [`ABI_VERSION`] and at least
     /// the ABI v1.2 table, must point to `size` bytes of a valid host-pinned [`HostApi`] that stays
     /// live until after [`ModCallbacks::shutdown`] returns.
@@ -406,26 +406,26 @@ impl Host {
     }
 }
 
-/// Ergonomic Rust trait for implementing a native Linux mod via [`declare_mod!`].
+/// ergonomic Rust trait for implementing a native Linux mod via [`declare_mod!`].
 ///
-/// Callbacks can run on different threads (`tick` on the script thread, `overlay` on the HUD
+/// callbacks can run on different threads (`tick` on the script thread, `overlay` on the HUD
 /// compositing thread, input listeners on the input thread), so `NativeMod` requires `Send + Sync`
 /// and passes `&self` to runtime callbacks.
 pub trait NativeMod: Sized + Send + Sync + 'static {
-    /// Set to `true` when implementing [`Self::overlay`]. Leaving this `false` avoids waking the
+    /// set to `true` when implementing [`Self::overlay`]. leaving this `false` avoids waking the
     /// overlay compositor when nothing else is drawing.
     const HAS_OVERLAY: bool = false;
-    /// Set to `true` when implementing [`Self::on_key`].
+    /// set to `true` when implementing [`Self::on_key`].
     const HAS_KEY_LISTENER: bool = false;
-    /// Set to `true` when implementing [`Self::on_mouse`].
+    /// set to `true` when implementing [`Self::on_mouse`].
     const HAS_MOUSE_LISTENER: bool = false;
-    /// Set to `true` when implementing [`Self::on_gamepad`].
+    /// set to `true` when implementing [`Self::on_gamepad`].
     const HAS_GAMEPAD_LISTENER: bool = false;
 
-    /// Constructs the mod instance during `pengvin_mod_entry`.
+    /// constructs the mod instance during `pengvin_mod_entry`.
     fn init(host: Host) -> Result<Self, String>;
 
-    /// Optional hook invoked immediately after [`Self::init`] once `self` has a stable heap
+    /// optional hook invoked immediately after [`Self::init`] once `self` has a stable heap
     /// address (valid until [`Self::shutdown`] completes), making `self as *const Self as usize`
     /// safe to pass as `user` to action, config, or event callbacks.
     fn register(&self, _host: Host) -> Result<(), String> {
@@ -599,10 +599,10 @@ unsafe extern "C" fn trampoline_shutdown<T: NativeMod>(user: usize) {
     }
 }
 
-/// Entry-point implementation invoked by [`declare_mod!`].
+/// entry-point implementation invoked by [`declare_mod!`].
 ///
 /// # Safety
-/// Must be called by the host with valid ABI v1 `host` and `callbacks` pointers.
+/// must be called by the host with valid ABI v1 `host` and `callbacks` pointers.
 pub unsafe fn run_entry<T: NativeMod>(
     host_ptr: *const HostApi,
     callbacks_ptr: *mut ModCallbacks,
@@ -634,7 +634,7 @@ pub unsafe fn run_entry<T: NativeMod>(
         }
     };
 
-    // Convert to a raw pointer before `register` so any raw pointers derived from `&self`
+    // convert to a raw pointer before `register` so any raw pointers derived from `&self`
     // inside `register` are never invalidated by a subsequent `Box` move.
     let raw = Box::into_raw(Box::new(ModInstance { host, state }));
     let reg_result = catch_unwind(AssertUnwindSafe(|| {
@@ -671,7 +671,7 @@ pub unsafe fn run_entry<T: NativeMod>(
     true
 }
 
-/// Exports the ABI v1 `pengvin_mod_entry` symbol for a [`NativeMod`] implementation.
+/// exports the ABI v1 `pengvin_mod_entry` symbol for a [`NativeMod`] implementation.
 #[macro_export]
 macro_rules! declare_mod {
     ($ty:ty) => {
@@ -720,7 +720,7 @@ mod tests {
     #[test]
     fn abi_v1_struct_sizes_and_key_offsets() {
         assert_eq!(ABI_VERSION, 1);
-        // Appending to HostApi changes the size pinned below and means raising ABI_MINOR with it.
+        // appending to HostApi changes the size pinned below and means raising ABI_MINOR with it.
         assert_eq!((ABI_MINOR, size_of::<HostApi>()), (4, 1216));
         assert_eq!(ENTRY_SYMBOL, b"pengvin_mod_entry\0");
 
@@ -930,7 +930,7 @@ mod tests {
             assert_eq!(got, want, "{name}");
         }
 
-        // Pin external ABI constants (GameInput buttons, Win32 VKs, ABI v1 masks).
+        // pin external ABI constants (GameInput buttons, Win32 VKs, ABI v1 masks).
         assert_eq!(
             [BLOCK_KEYBOARD, BLOCK_PAD_NAV, BLOCK_ALL_PAD, BLOCK_MOUSE],
             [1, 2, 4, 8]
@@ -1682,7 +1682,7 @@ mod tests {
         let log = MockLog::new();
         let host = mock_host_api(&log);
 
-        // 1. Panic inside `init` returns `false` and logs an Error without unwinding.
+        // 1. panic inside `init` returns `false` and logs an Error without unwinding.
         let mut cb_init = ModCallbacks::default();
         let ok = unsafe { exported_init_panic::pengvin_mod_entry(&host, &mut cb_init) };
         assert!(!ok);
@@ -1692,7 +1692,7 @@ mod tests {
         assert_eq!(init_logs[0].0, LogLevel::Error);
         assert!(init_logs[0].1.contains("boom during init"));
 
-        // 2. Panics inside every runtime callback are caught, logged, and return safe defaults.
+        // 2. panics inside every runtime callback are caught, logged, and return safe defaults.
         let cb_log = MockLog::new();
         let cb_host = mock_host_api(&cb_log);
         let mut cb = ModCallbacks::default();
@@ -1716,7 +1716,7 @@ mod tests {
         assert_eq!(entries.len(), 6);
         assert!(entries.iter().all(|(lvl, _)| *lvl == LogLevel::Error));
 
-        // 3. Panic inside `register` returns `false`, logs Error, and leaves callbacks unset.
+        // 3. panic inside `register` returns `false`, logs Error, and leaves callbacks unset.
         let reg_log = MockLog::new();
         let reg_host = mock_host_api(&reg_log);
         let mut cb_reg = ModCallbacks::default();
@@ -1725,7 +1725,7 @@ mod tests {
         assert_eq!(reg_log.entries().len(), 1);
         assert!(reg_log.entries()[0].1.contains("boom during register"));
 
-        // 4. Default `HAS_*` flags leave optional callbacks None so the host skips idle passes.
+        // 4. default `HAS_*` flags leave optional callbacks None so the host skips idle passes.
         let min_log = MockLog::new();
         let min_host = mock_host_api(&min_log);
         let mut cb_min = ModCallbacks::default();
@@ -1738,7 +1738,7 @@ mod tests {
         assert!(cb_min.on_gamepad.is_none());
         unsafe { (cb_min.shutdown.unwrap())(cb_min.user) };
 
-        // 5. Version mismatch, undersized HostApi/ModCallbacks, and null pointers are rejected.
+        // 5. version mismatch, undersized HostApi/ModCallbacks, and null pointers are rejected.
         let mut bad_ver = mock_host_api(&log);
         bad_ver.abi_version = ABI_VERSION + 1;
         let mut cb_bad = ModCallbacks::default();
@@ -1749,7 +1749,7 @@ mod tests {
         let mut cb_small_host = ModCallbacks::default();
         assert!(!unsafe { run_entry::<CallbackPanicMod>(&small_host, &mut cb_small_host) });
 
-        // A host from before ABI v1.3 or v1.4 runs the mod; what it has is kept, what it lacks
+        // a host from before ABI v1.3 or v1.4 runs the mod; what it has is kept, what it lacks
         // refuses.
         unsafe extern "C" fn laid_seven(_: usize, _: u32, _: u32) -> u64 {
             7

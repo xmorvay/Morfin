@@ -1,4 +1,4 @@
-//! Does not read compressed (`CFX`) movies, and does not interpret scripts, fonts, bitmaps or placement matrices.
+//! does not read compressed (`CFX`) movies, and does not interpret scripts, fonts, bitmaps or placement matrices.
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -372,7 +372,7 @@ pub struct NewIcon {
     pub live: bool,
 }
 
-/// A class-table entry alone draws nothing (seen in the title), so each added icon gets an ActionScript class in its own script block.
+/// a class-table entry alone draws nothing (seen in the title), so each added icon gets an ActionScript class in its own script block.
 #[must_use]
 pub fn with_icons(
     bytes: &[u8],
@@ -470,7 +470,7 @@ pub fn with_icons(
     Some(out)
 }
 
-/// An ABC 46.16 block defining `classes` as the title's icon movie defines its `Main_Button_N` ones (Series 1.0.2.1); a live class wraps `RicoLive.tick`.
+/// an ABC 46.16 block defining `classes` as the title's icon movie defines its `Main_Button_N` ones (Series 1.0.2.1); a live class wraps `RicoLive.tick`.
 #[must_use]
 pub fn icon_classes_abc(classes: &[(&str, bool)]) -> Option<Vec<u8>> {
     fn u30(out: &mut Vec<u8>, mut v: u32) {
@@ -791,7 +791,7 @@ struct TickNames {
 
 /// `RicoLive.tick`'s locals: 1 the event, 2 the icon, 3 the class for now, 4 its new picture, 5 the query's name.
 fn tick_code(u30: &dyn Fn(&mut Vec<u8>, u32), names: TickNames) -> Vec<u8> {
-    // A branch's offset counts from the end of its three bytes.
+    // a branch's offset counts from the end of its three bytes.
     fn patch(code: &mut [u8], at: usize, target: usize) {
         let offset = target as i64 - (at as i64 + 3);
         let bytes = (offset as i32).to_le_bytes();

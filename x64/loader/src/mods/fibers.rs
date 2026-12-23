@@ -1,5 +1,5 @@
 //! ABI v1.2 `fibers` table: cooperative x86-64 System V fibers resumed on the title's script
-//! thread once per tick. Each fiber runs on its own anonymous stack with a low guard page and
+//! thread once per tick. each fiber runs on its own anonymous stack with a low guard page and
 //! yields back to the scheduler through `wait`, so thread-local native dispatch state stays intact.
 
 use std::cell::Cell;
@@ -90,7 +90,7 @@ impl Stack {
         let base = NonNull::new(raw.cast::<u8>())?;
         let top = base.as_ptr() as usize + total;
         debug_assert_eq!(top % 16, 0);
-        // Popped by `switch_context`: r15, r14, r13, r12, rbx, rbp, then `ret` into `fiber_start`
+        // popped by `switch_context`: r15, r14, r13, r12, rbx, rbp, then `ret` into `fiber_start`
         // with `rsp == top` (16-byte aligned); its `call fiber_run` enters with `rsp % 16 == 8`.
         let frame: [usize; 7] = [
             0,
@@ -191,7 +191,7 @@ unsafe extern "C" fn fiber_run(entry: FiberFn, user: usize) -> ! {
     morfin_linux::sys::abort_now();
 }
 
-/// Yields the currently running fiber for at least `ms` without requiring the caller to pass its
+/// yields the currently running fiber for at least `ms` without requiring the caller to pass its
 /// `ctx` pointer (used by the ABI 2.x `Fibers::wait(f64)` compatibility shim).
 pub(super) fn wait_current(ms: f64) -> bool {
     let active = ACTIVE.get();
@@ -203,7 +203,7 @@ pub(super) fn wait_current(ms: f64) -> bool {
     wait(ctx, ms)
 }
 
-/// Yields the running fiber for at least `ms`. False outside a fiber, from another mod's fiber,
+/// yields the running fiber for at least `ms`. false outside a fiber, from another mod's fiber,
 /// or for a negative or non-finite `ms`.
 fn wait(ctx: usize, ms: f64) -> bool {
     let active = ACTIVE.get();
@@ -298,7 +298,7 @@ impl State {
             .filter(|s| s.generation == h.generation)
     }
 
-    /// Drops a suspended fiber, or marks a running one to be reclaimed at its next yield. False
+    /// drops a suspended fiber, or marks a running one to be reclaimed at its next yield. false
     /// when there was nothing left to cancel.
     fn cancel(&mut self, h: Handle) -> (bool, Option<Box<Fiber>>) {
         let Some(slot) = self.slot_mut(h) else {
@@ -320,7 +320,7 @@ impl State {
     }
 }
 
-/// Fibers of every mod in one runtime, owned by the `ctx` that spawned them.
+/// fibers of every mod in one runtime, owned by the `ctx` that spawned them.
 #[derive(Default)]
 pub(super) struct Scheduler {
     state: Mutex<State>,
@@ -349,7 +349,7 @@ impl Scheduler {
         Some(state.insert(owner, fiber))
     }
 
-    /// False when `handle` is unknown, finished, already cancelled, or not `owner`'s.
+    /// false when `handle` is unknown, finished, already cancelled, or not `owner`'s.
     fn unregister(&self, owner: usize, handle: Handle) -> bool {
         let (cancelled, dropped) = {
             let mut state = self.lock();
@@ -362,7 +362,7 @@ impl Scheduler {
         cancelled
     }
 
-    /// Cancels every fiber `owner` spawned.
+    /// cancels every fiber `owner` spawned.
     pub(super) fn cancel_owner(&self, owner: usize) {
         let dropped: Vec<Box<Fiber>> = {
             let mut state = self.lock();
@@ -377,7 +377,7 @@ impl Scheduler {
         drop(dropped);
     }
 
-    /// Resumes every fiber whose wait has run out. Call on the script thread, once per tick.
+    /// resumes every fiber whose wait has run out. call on the script thread, once per tick.
     pub(super) fn tick(&self, dt: f64) {
         if !ACTIVE.get().is_null() {
             return;
@@ -486,7 +486,7 @@ impl Scheduler {
         }
     }
 
-    /// Drops every fiber and refuses new ones.
+    /// drops every fiber and refuses new ones.
     pub(super) fn shutdown(&self) {
         let mut dropped = Vec::new();
         {

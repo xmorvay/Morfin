@@ -1374,9 +1374,9 @@ fn holding_one_buffer_shard_does_not_block_another_shard_or_title_destination() 
     {
         let m = m.clone();
         within(Duration::from_secs(5), move || {
-            // An address outside the shelf's span never touches any buffer shard.
+            // an address outside the shelf's span never touches any buffer shard.
             assert!(matches!(m.destination(0x1000, 4096), Destination::Title));
-            // Exact-start lookup and completion on another buffer shard proceed unblocked.
+            // exact-start lookup and completion on another buffer shard proceed unblocked.
             let d = m.destination(b, 4096);
             assert!(matches!(d, Destination::Buffer(_)));
             land(&m, d, true);
@@ -1403,14 +1403,14 @@ fn kept_entry_is_published_only_after_its_copy_and_show_ops_are_queued() {
     read_whole(&m, a, 4096);
     m.take();
 
-    // Grow handle A from level 3 to level 2: completing queues Copy(t1->t2) + Shows(A, t2)
+    // grow handle A from level 3 to level 2: completing queues Copy(t1->t2) + Shows(A, t2)
     // and enters t2 into `kept` under (CONTENT, first=2).
     m.set_levels(a, 2, Some(t2.clone()));
     let at = m.read_into(a, 0, 4096) as usize;
     land(&m, m.destination(at, 4096), true);
     assert_eq!(names(&m.take()), ["U2:2"]);
 
-    // Hold `kept` while A completes: Copy + Shows must reach `ops` before `complete` blocks
+    // hold `kept` while A completes: Copy + Shows must reach `ops` before `complete` blocks
     // waiting to enter t2 into `kept`, so no concurrent `hand_out_kept` can observe t2 first.
     let kept_guard = locked(&m.kept);
     let completer = {
@@ -1434,7 +1434,7 @@ fn kept_entry_is_published_only_after_its_copy_and_show_ops_are_queued() {
     drop(kept_guard);
     completer.join().expect("completer finished");
 
-    // A second handle reusing t2 from `kept` can now only queue its Shows after Copy.
+    // a second handle reusing t2 from `kept` can now only queue its Shows after Copy.
     let b = m
         .hand_out_kept(&range(Kind::InPlace, 2, 4096, 2), CONTENT)
         .expect("t2 entered into kept");
@@ -1469,7 +1469,7 @@ fn title_destination_inside_global_span_skips_buffer_shards_whose_span_excludes_
             break (lo, hi, probe);
         }
     };
-    // Release every buffer except `lo` and `hi` so `lo`'s shard span shrinks to `[lo, lo+4096)`.
+    // release every buffer except `lo` and `hi` so `lo`'s shard span shrinks to `[lo, lo+4096)`.
     for p in ptrs {
         if p != lo && p != hi {
             land(&m, m.destination(p, 4096), true);

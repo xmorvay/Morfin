@@ -1,4 +1,4 @@
-//! Export the shipped V08-UV translation for an offline raw-descriptor replay.
+//! export the shipped V08-UV translation for an offline raw-descriptor replay.
 #[allow(dead_code)]
 #[path = "../src/d3d12x/shipped.rs"]
 mod shipped;
@@ -47,7 +47,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let opts = ShaderOptions {
         target,
-        // Match backend::shader_options for this reflection program.
+        // match backend::shader_options for this reflection program.
         rq_null_tlas_counter: Some((1 << 37) - (20 << 20)),
         rq_part_off: Some(((1 << 37) - (20 << 20) + 64, 1)),
         table_cbvs: morfin_shader::spirv::table_cbv_resources(&prog.used).into(),
@@ -78,8 +78,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     fs::write(Path::new(&args[2]).join("program-isa.txt"), disassembly)?;
 
-    // Use the same preparation, patched program, compute options and registry
-    // selection as production. The direct translation above is only a cross-check.
+    // use the same preparation, patched program, compute options and registry
+    // selection as production. the direct translation above is only a cross-check.
     let mut production = Vec::new();
     let skipped = morfin_gpu::d3d12x::precompile::translation_requests_asked(
         Path::new(&args[0]),
@@ -100,8 +100,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         production == compiled.words
     );
     fs::write(Path::new(&args[2]).join("production.spv"), bytes)?;
-    // Diagnostic only: observe the stock program's first scaled SNORM UV pair.
-    // The connected replay reserves this unused arena region for the probe ring.
+    // diagnostic only: observe the stock program's first scaled SNORM UV pair.
+    // the connected replay reserves this unused arena region for the probe ring.
     use morfin_shader::spirv::{ComputeProbe, Probe, ProbeGroup, ProbeReg};
     let probe_opts = ShaderOptions {
         probe: Some(Probe::Compute(ComputeProbe {

@@ -97,7 +97,7 @@ core::arch::global_asm!(
     sink = sym SINK,
 );
 
-// The init store's stub, called from its relay in the middle of a title function: the stack's
+// the init store's stub, called from its relay in the middle of a title function: the stack's
 // alignment there is not known, so it is aligned here. rax holds the word's address and rcx the
 // value just stored.
 core::arch::global_asm!(
@@ -212,7 +212,7 @@ fn relay(lea: usize, back: usize) -> Vec<u8> {
 }
 
 /// # Safety
-/// The image of `size` bytes at `base` stays mapped and none of its code runs yet; no branch
+/// the image of `size` bytes at `base` stays mapped and none of its code runs yet; no branch
 /// enters `store` but at its start, and no branch lands on `init`'s last 7 bytes.
 pub unsafe fn install(base: usize, size: usize, store: Code, init: Code, pointer: usize, counter: usize, sink: Sink) -> bool {
     // SAFETY: `try_install` asks what this function's caller promises, passed on unchanged.
@@ -238,7 +238,7 @@ pub unsafe fn install(base: usize, size: usize, store: Code, init: Code, pointer
 }
 
 /// # Safety
-/// As [`install`]'s.
+/// as [`install`]'s.
 unsafe fn try_install(base: usize, size: usize, store: Code, init: Code, pointer: usize, counter: usize, sink: Sink) -> Result<(), &'static str> {
     let Plan { site, lea } = plan(size, &store, &init, pointer, counter)?;
     for (code, what) in [(&store, "the counter store"), (&init, "the init store")] {
@@ -280,7 +280,7 @@ unsafe fn try_install(base: usize, size: usize, store: Code, init: Code, pointer
     };
     if let Err(error) = detoured {
         tracing::warn!(%error, "gate store: the counter store could not be detoured");
-        // SAFETY: as above; the bytes the site had. The relay's stub memory stays (it cannot be
+        // SAFETY: as above; the bytes the site had. the relay's stub memory stays (it cannot be
         // freed) but nothing jumps to it.
         if unsafe { morfin_linux::mem::patch(at, LEA_LEN, |bytes| bytes.copy_from_slice(&displaced)) }.is_err() {
             tracing::error!("gate store: the init store's code could not be put back");

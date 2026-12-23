@@ -85,8 +85,8 @@ pub(crate) fn is_device(iid: *const Iid) -> bool {
     object::is(iid, &[IID]) || object::is(iid, &LEVEL_IIDS)
 }
 
-/// The interface version these layouts were checked against (2.4). Both
-/// Minecraft (March 2022) and the title (April 2026) pass it.
+/// the interface version these layouts were checked against (2.4). both
+/// minecraft (March 2022) and the title (April 2026) pass it.
 pub const CHECKED_VERSION: u32 = 0x0002_0004;
 
 #[repr(C)]
@@ -118,8 +118,8 @@ const HIGHEST_FEATURE_LEVEL: u32 = 0xc200;
 pub(crate) struct Device {
     object: Object,
     null_constant_buffer: u64,
-    /// Byte 0 non-zero: calls the title would otherwise inline come to the
-    /// table. The rest is reserved.
+    /// byte 0 non-zero: calls the title would otherwise inline come to the
+    /// table. the rest is reserved.
     out_of_line: [u32; 16],
     event_resolver: OnceLock<Arc<dyn EventResolver>>,
 }
@@ -256,7 +256,7 @@ pub struct VirtualMemory {
 }
 const _: () = assert!(size_of::<VirtualMemory>() == 0x20);
 
-/// allocation. The inputs size console structures we do not have; the
+/// allocation. the inputs size console structures we do not have; the
 /// range out is all of user space, since GPU addresses are CPU addresses.
 ///
 /// # Safety
@@ -293,7 +293,7 @@ struct FeatureLevels {
     highest: u32,
 }
 
-/// Feature query 0, what an RDNA 2 GPU reports. The console's layout has
+/// feature query 0, what an RDNA 2 GPU reports. the console's layout has
 /// one field more than PC's (index 11).
 const OPTIONS: [u32; 16] = [
     1,  // double-precision shader operations
@@ -455,7 +455,7 @@ mod tests {
         let (hr, device) = create_as(&IID);
         assert_eq!(hr, S_OK);
         assert_eq!(device, super::device());
-        // The title tests byte 0x18 before inlining a device call.
+        // the title tests byte 0x18 before inlining a device call.
         // SAFETY: the device is 0x58 bytes.
         assert_ne!(unsafe { device.cast::<u8>().add(0x18).read() }, 0);
         assert_eq!(create_as(&[0; 16]).0, E_NOINTERFACE);

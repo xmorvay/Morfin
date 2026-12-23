@@ -1,4 +1,4 @@
-//! The programs helper, run as this test program again: `harness = false` lets `main` be the
+//! the programs helper, run as this test program again: `harness = false` lets `main` be the
 //! helper when it is started as one.
 
 use std::ffi::OsStr;
@@ -13,8 +13,8 @@ fn read(mut file: std::fs::File) -> String {
     text
 }
 
-/// Whether this host lets an unprivileged process cut its network the way the helper does for every
-/// program without the network. Tried in a forked child so this process keeps its own; it is still
+/// whether this host lets an unprivileged process cut its network the way the helper does for every
+/// program without the network. tried in a forked child so this process keeps its own; it is still
 /// single-threaded here, so the fork is sound.
 fn can_cut_network() -> bool {
     // SAFETY: fork in a single-threaded process; the child cuts its network and exits.
@@ -57,7 +57,7 @@ fn main() {
         args.iter().map(|a| OsStr::new(*a)).collect()
     };
 
-    // Output, errors and an extra output each come back on their own pipe, and nothing else
+    // output, errors and an extra output each come back on their own pipe, and nothing else
     // reaches the program past them.
     let script = "printf out; printf err >&2; printf three >&3; ls /proc/self/fd | wc -l >&3";
     let started = helper
@@ -73,7 +73,7 @@ fn main() {
         "the program holds only its own descriptors"
     );
 
-    // With no extra outputs, nothing past its errors reaches it: not the helper's socket either.
+    // with no extra outputs, nothing past its errors reaches it: not the helper's socket either.
     let count = helper
         .run(
             &os(&["sh", "-c", "ls /proc/self/fd | wc -l"]),
@@ -88,7 +88,7 @@ fn main() {
         "0, 1, 2 and the one `ls` reads with"
     );
 
-    // A pipeline: one program's output is the next one's input, and words come as given.
+    // a pipeline: one program's output is the next one's input, and words come as given.
     let first = helper
         .run(&os(&["printf", "%s|", "a b", "'c'"]), None, 0, false)
         .expect("run printf");
@@ -98,7 +98,7 @@ fn main() {
     drop(first.output);
     assert_eq!(read(second.output), "a b|'c'|");
 
-    // A program given input from a pipe the caller writes.
+    // a program given input from a pipe the caller writes.
     let source = helper.run(&os(&["cat"]), None, 0, false).expect("run cat");
     let (reader, mut writer) = std::io::pipe().expect("a pipe");
     let sink = helper
@@ -110,7 +110,7 @@ fn main() {
     drop(source);
     assert_eq!(read(sink.output), "typed");
 
-    // A program has the network only when it asks: its interfaces, as /proc/net/dev lists them.
+    // a program has the network only when it asks: its interfaces, as /proc/net/dev lists them.
     let names = |text: &str| -> Vec<String> {
         text.lines()
             .skip(2)
@@ -130,7 +130,7 @@ fn main() {
         assert_eq!(names(&read(seen.output)), expected, "{name}");
     }
 
-    // A helper started offline has no network to give, and its programs still run cut off.
+    // a helper started offline has no network to give, and its programs still run cut off.
     let offline = Helper::start(&exe, &[HELPER, OFFLINE]).expect("start an offline helper");
     let asked = offline.run(&os(&["cat", "/proc/net/dev"]), None, 0, true);
     assert_eq!(

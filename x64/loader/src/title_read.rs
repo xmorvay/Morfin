@@ -1,6 +1,6 @@
-//! Guarded title memory access, pattern scanning, Win64 fault-recovered calls, and thread context helpers.
+//! guarded title memory access, pattern scanning, Win64 fault-recovered calls, and thread context helpers.
 //!
-//! Not `process_vm_readv`: it refuses `VM_PFNMAP | VM_IO` mappings, which the card driver's mappings of title memory are.
+//! not `process_vm_readv`: it refuses `VM_PFNMAP | VM_IO` mappings, which the card driver's mappings of title memory are.
 
 use std::cell::Cell;
 use std::mem::offset_of;
@@ -10,7 +10,7 @@ use libc::{SIGBUS, SIGFPE, SIGILL, SIGSEGV, c_int, ucontext_t};
 
 const MIN_VALID_ADDR: usize = 0x1_0000;
 
-/// Suspends active guarded-call recovery while an intentional guarded memory probe runs so
+/// suspends active guarded-call recovery while an intentional guarded memory probe runs so
 /// expected read/write faults return `false` via `morfin_linux::fault` instead of aborting
 /// an enclosing [`call_win64_guarded`].
 struct SuspendCallRecovery(*mut CallRecovery);
@@ -42,7 +42,7 @@ pub fn read(at: u64, out: &mut [u8]) -> bool {
     read
 }
 
-/// Safely writes `data` into `address` using guarded memory access, returning `false` on
+/// safely writes `data` into `address` using guarded memory access, returning `false` on
 /// unmapped or read-only pages without terminating the process.
 pub fn write(address: usize, data: &[u8]) -> bool {
     if address < MIN_VALID_ADDR || address.checked_add(data.len()).is_none() {
@@ -57,7 +57,7 @@ pub fn write(address: usize, data: &[u8]) -> bool {
     unsafe { morfin_linux::title::write_unchecked(address, data).is_ok() }
 }
 
-/// Probes whether `[address, address + len)` is readable across all spanned pages without
+/// probes whether `[address, address + len)` is readable across all spanned pages without
 /// copying the entire range.
 pub fn is_readable(address: usize, len: usize) -> bool {
     if address < MIN_VALID_ADDR {
@@ -85,7 +85,7 @@ pub fn is_readable(address: usize, len: usize) -> bool {
     true
 }
 
-/// Reads the emulated Win32 thread ID from the current thread's TEB (`gs:[0x48]`),
+/// reads the emulated Win32 thread ID from the current thread's TEB (`gs:[0x48]`),
 /// returning `0` when no title TEB is active on this thread.
 pub fn win32_tid() -> u32 {
     if crate::teb_peb::teb_stack().is_none() {
@@ -104,7 +104,7 @@ pub fn win32_tid() -> u32 {
     tid as u32
 }
 
-/// Returns the current thread's title static TLS block address, or `0` if unavailable.
+/// returns the current thread's title static TLS block address, or `0` if unavailable.
 pub fn title_tls_block() -> usize {
     if crate::teb_peb::teb_stack().is_none() {
         return 0;
@@ -127,7 +127,7 @@ fn parse_ida_pattern(pattern: &str) -> Option<Vec<Option<u8>>> {
     (!out.is_empty()).then_some(out)
 }
 
-/// Scans `[start, start + len)` for an IDA-style hex pattern (e.g. `"48 8B 05 ? ? ? ? 48 85 C0"`
+/// scans `[start, start + len)` for an IDA-style hex pattern (e.g. `"48 8B 05 ? ? ? ? 48 85 C0"`
 /// or `"48 8B ?? 10"`) using chunked guarded reads across page boundaries.
 pub fn find_pattern(start: usize, len: usize, pattern: &str) -> Option<usize> {
     let mut first = None;
@@ -138,8 +138,8 @@ pub fn find_pattern(start: usize, len: usize, pattern: &str) -> Option<usize> {
     first
 }
 
-/// Like [`find_pattern`], but hands every match, in address order, to `on_match` until it
-/// returns `false`. Returns `false` for an invalid range or pattern.
+/// like [`find_pattern`], but hands every match, in address order, to `on_match` until it
+/// returns `false`. returns `false` for an invalid range or pattern.
 pub fn for_each_pattern_match(
     start: usize,
     len: usize,
@@ -216,7 +216,7 @@ pub fn for_each_pattern_match(
 }
 
 // ---------------------------------------------------------------------------
-// Fault-guarded Win64 call recovery
+// fault-guarded Win64 call recovery
 // ---------------------------------------------------------------------------
 
 #[repr(C)]
@@ -276,12 +276,12 @@ core::arch::global_asm!(
     ".globl pengvin_title_guarded_call",
     ".hidden pengvin_title_guarded_call",
     ".type pengvin_title_guarded_call, @function",
-    // System V ABI:
+    // system V ABI:
     //   rdi = target (Win64 fn(u64 x 8) -> u64)
     //   rsi = args (*const [u64; 8])
     //   rdx = recovery (*mut CallRecovery)
     //   rcx = out_ret (*mut u64)
-    // Returns 0 on success (*out_ret = win64 rax), or non-zero Unix signal on fault.
+    // returns 0 on success (*out_ret = win64 rax), or non-zero Unix signal on fault.
     "pengvin_title_guarded_call:",
     "push rbp",
     "push rbx",
@@ -299,7 +299,7 @@ core::arch::global_asm!(
     "mov [r13 + 0x28], r14",
     "mov [r13 + 0x30], r15",
     "stmxcsr dword ptr [r13 + 0x38]",
-    // Stack is 8 mod 16 after 6 pushes; sub 0x48 aligns to 16 bytes for Win64 call:
+    // stack is 8 mod 16 after 6 pushes; sub 0x48 aligns to 16 bytes for Win64 call:
     //   [rsp + 0x00..0x20] = 32-byte Win64 shadow space
     //   [rsp + 0x20..0x40] = stack args 4..7
     "sub rsp, 0x48",
@@ -334,7 +334,7 @@ core::arch::global_asm!(
     ".globl pengvin_title_guarded_call_abort",
     ".hidden pengvin_title_guarded_call_abort",
     ".type pengvin_title_guarded_call_abort, @function",
-    // Entered via ucontext/SEH redirect with rsp, rbp, rbx, r12..r15 restored to the saved
+    // entered via ucontext/SEH redirect with rsp, rbp, rbx, r12..r15 restored to the saved
     // frame and eax = fault signal.
     "pengvin_title_guarded_call_abort:",
     "mov dword ptr [r13 + 0x3C], 0",
@@ -380,9 +380,9 @@ fn hardware_seh_code_to_signal(code: u32) -> Option<u32> {
     }
 }
 
-/// Last-chance recovery for unhandled hardware faults in title code during [`call_win64_guarded`].
-/// Invoked from `seh::dispatch` only after title vectored and frame SEH handlers have declined.
-/// Software/C++ exceptions return `false` so title exception handling is untouched.
+/// last-chance recovery for unhandled hardware faults in title code during [`call_win64_guarded`].
+/// invoked from `seh::dispatch` only after title vectored and frame SEH handlers have declined.
+/// software/C++ exceptions return `false` so title exception handling is untouched.
 ///
 /// Note: recovery unwinds back to the [`call_win64_guarded`] boundary without running intermediate
 /// title destructors; callers quarantine repeatedly faulting targets.
@@ -420,8 +420,8 @@ pub(crate) unsafe fn try_recover_guarded_seh(
     true
 }
 
-/// Signal-level recovery for non-title-SEH hardware faults during [`call_win64_guarded`].
-/// Invoked from `seh::fault::on_fault` (`Order::Title`), after `Order::Dirty`,
+/// signal-level recovery for non-title-SEH hardware faults during [`call_win64_guarded`].
+/// invoked from `seh::fault::on_fault` (`Order::Title`), after `Order::Dirty`,
 /// `Order::Instructions`, and `Order::Watches` have already run.
 pub(crate) unsafe fn try_recover_guarded_signal(sig: c_int, uc: &mut ucontext_t) -> bool {
     if !matches!(sig, SIGSEGV | SIGBUS | SIGILL | SIGFPE) {
@@ -460,8 +460,8 @@ fn ensure_call_guard_installed() {
     });
 }
 
-/// Invokes a Win64 function pointer `extern "win64" fn(u64 x 8) -> u64` inside a fault recovery
-/// scope. If `SIGSEGV`, `SIGBUS`, `SIGILL`, or `SIGFPE` is raised during execution, unwinds the
+/// invokes a Win64 function pointer `extern "win64" fn(u64 x 8) -> u64` inside a fault recovery
+/// scope. if `SIGSEGV`, `SIGBUS`, `SIGILL`, or `SIGFPE` is raised during execution, unwinds the
 /// call safely and returns `Err(signal)` instead of terminating the process.
 ///
 /// # Safety
@@ -668,7 +668,7 @@ mod tests {
             assert_eq!(res, Err(want_sig), "case {name}");
         }
 
-        // Intentional guarded `read` inside `call_win64_guarded` must return false, not abort the call.
+        // intentional guarded `read` inside `call_win64_guarded` must return false, not abort the call.
         let value = 0x1234_5678u32;
         let probe_args = [&raw const value as u64, 0x1_0000, 0, 0, 0, 0, 0, 0];
         // SAFETY: `probe_inside_guarded` is a valid Win64 function.
@@ -684,10 +684,10 @@ mod tests {
         let mut mapping = Mapping::anonymous(3 * page, Access::ReadWrite).unwrap();
         let slice = mapping.as_mut_slice().unwrap();
         slice.fill(0x90);
-        // Pattern crossing page 0 -> page 1 boundary.
+        // pattern crossing page 0 -> page 1 boundary.
         let cross_off = page - 2;
         slice[cross_off..cross_off + 6].copy_from_slice(&[0x48, 0x8B, 0x05, 0xAA, 0xBB, 0xCC]);
-        // Pattern in page 2 after a PROT_NONE hole we'll create on page 1.
+        // pattern in page 2 after a PROT_NONE hole we'll create on page 1.
         let tail_off = 2 * page + 0x40;
         slice[tail_off..tail_off + 5].copy_from_slice(&[0xE8, 0x11, 0x22, 0x33, 0x44]);
         let base = mapping.addr();
@@ -704,7 +704,7 @@ mod tests {
             assert_eq!(find_pattern(base, 3 * page, pat), want, "case {name}");
         }
 
-        // Punch a PROT_NONE hole in page 1: cross-page match disappears, page 2 match still found.
+        // punch a PROT_NONE hole in page 1: cross-page match disappears, page 2 match still found.
         mapping.protect(page..2 * page, Access::None).unwrap();
         assert_eq!(find_pattern(base, 3 * page, "48 8B 05 ? ? CC"), None);
         assert_eq!(

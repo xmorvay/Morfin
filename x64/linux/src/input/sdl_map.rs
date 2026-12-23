@@ -1,17 +1,17 @@
 //! SDL game controller mappings for evdev pads.
 //!
-//! A mapping line is `GUID,name,output:input,...,platform:Linux,`. The GUID is the pad's bus, vendor, product and
+//! a mapping line is `GUID,name,output:input,...,platform:Linux,`. the GUID is the pad's bus, vendor, product and
 //! version (little endian, 16 bits each, every other one followed by two zero bytes); an input is `bN` (the pad's
-//! Nth button), `aN` (its Nth axis, `+aN` / `-aN` one half of it, `aN~` inverted) or `hN.M` (hat N, direction bits M:
+//! nth button), `aN` (its Nth axis, `+aN` / `-aN` one half of it, `aN~` inverted) or `hN.M` (hat N, direction bits M:
 //! 1 up, 2 right, 4 down, 8 left); an output is a gamepad button or axis (`+leftx` / `-leftx` one half of an axis).
 //!
-//! The numbering is SDL's Linux joystick's (`src/joystick/linux/SDL_sysjoystick.c`): buttons are the key codes the
+//! the numbering is SDL's Linux joystick's (`src/joystick/linux/SDL_sysjoystick.c`): buttons are the key codes the
 //! device declares from `BTN_JOYSTICK` up, then those below it, in code order; hat N is the Nth of `ABS_HAT0X`..
 //! `ABS_HAT3Y`'s pairs that reads as a digital hat (both axes -1..1, or neither with fuzz, flat or resolution); axes
 //! are the absolute axes it declares in code order, less those digital hats' (an analog hat axis, as some pads'
 //! triggers on `ABS_HAT2X` / `ABS_HAT2Y`, is an axis).
 //!
-//! Mappings come from `SDL_GAMECONTROLLERCONFIG` (one per line, as Steam and players set it) and then from the
+//! mappings come from `SDL_GAMECONTROLLERCONFIG` (one per line, as Steam and players set it) and then from the
 //! community database's Linux lines (`config/gamecontrollerdb.txt`, zlib licence, as SDL).
 
 use std::sync::LazyLock;
@@ -66,14 +66,14 @@ pub(super) struct Mapping {
     binds: Vec<(Output, Input)>,
 }
 
-/// Where a pad's mapping came from.
+/// where a pad's mapping came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Source {
     Environment,
     Database,
 }
 
-/// The GUID SDL gives an evdev device (its CRC field left 0, as the database's lines have it).
+/// the GUID SDL gives an evdev device (its CRC field left 0, as the database's lines have it).
 pub(super) fn guid(bus: u16, vendor: u16, product: u16, version: u16) -> [u8; 16] {
     let mut g = [0u8; 16];
     for (at, v) in [(0, bus), (4, vendor), (8, product), (12, version)] {
@@ -128,7 +128,7 @@ fn parse_output(text: &str) -> Option<Output> {
         "y" => button(Y),
         "back" => button(VIEW),
         "start" => button(MENU),
-        // A PlayStation pad's touchpad press is its map, as View is on an Xbox pad.
+        // a PlayStation pad's touchpad press is its map, as View is on an Xbox pad.
         "touchpad" => button(VIEW),
         "leftshoulder" => button(LEFT_SHOULDER),
         "rightshoulder" => button(RIGHT_SHOULDER),
@@ -148,7 +148,7 @@ fn parse_output(text: &str) -> Option<Output> {
     }
 }
 
-/// A mapping line for Linux (or for no platform): its GUID and mapping.
+/// a mapping line for Linux (or for no platform): its GUID and mapping.
 pub(super) fn parse_line(line: &str) -> Option<([u8; 16], Mapping)> {
     let line = line.trim();
     if line.is_empty() || line.starts_with('#') {
@@ -177,7 +177,7 @@ fn parse_all(text: &str) -> Vec<([u8; 16], Mapping)> {
     text.lines().filter_map(parse_line).collect()
 }
 
-/// The mapping for `wanted` in `lines`: the same GUID, else the same one without its version (SDL's order), the
+/// the mapping for `wanted` in `lines`: the same GUID, else the same one without its version (SDL's order), the
 /// CRC field never compared.
 fn find(lines: &[([u8; 16], Mapping)], wanted: [u8; 16]) -> Option<&Mapping> {
     let key = |g: &[u8; 16], version: bool| {
@@ -209,14 +209,14 @@ static ENVIRONMENT: LazyLock<Vec<([u8; 16], Mapping)>> = LazyLock::new(|| {
 });
 static BUILT_IN: LazyLock<Vec<([u8; 16], Mapping)>> = LazyLock::new(|| parse_all(DATABASE));
 
-/// The mapping for a pad: `SDL_GAMECONTROLLERCONFIG`'s, else (when `database` allows it) the database's.
+/// the mapping for a pad: `SDL_GAMECONTROLLERCONFIG`'s, else (when `database` allows it) the database's.
 pub(super) fn lookup(guid: [u8; 16], database: bool) -> Option<(&'static Mapping, Source)> {
     find(&ENVIRONMENT, guid)
         .map(|m| (m, Source::Environment))
         .or_else(|| database.then(|| find(&BUILT_IN, guid)).flatten().map(|m| (m, Source::Database)))
 }
 
-/// A device's buttons, hats and axes in SDL's numbering: evdev codes by index (a hat by its X axis's code).
+/// a device's buttons, hats and axes in SDL's numbering: evdev codes by index (a hat by its X axis's code).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Numbering {
     buttons: Vec<u16>,
@@ -248,7 +248,7 @@ pub(super) fn numbering(key: impl Fn(u16) -> bool, abs: impl Fn(u16) -> Option<A
     Numbering { buttons, hats, axes }
 }
 
-/// Evdev axis codes that `mapping` binds as whole stick axes (not triggers, hats, buttons, or split halves).
+/// evdev axis codes that `mapping` binds as whole stick axes (not triggers, hats, buttons, or split halves).
 pub(super) fn stick_axes<'a>(
     mapping: &'a Mapping,
     numbering: &'a Numbering,
@@ -262,10 +262,10 @@ pub(super) fn stick_axes<'a>(
     })
 }
 
-/// Whether `mapping`'s full-axis stick pairs (`leftx`/`lefty`, `rightx`/`righty`) and trigger pair
+/// whether `mapping`'s full-axis stick pairs (`leftx`/`lefty`, `rightx`/`righty`) and trigger pair
 /// (`lefttrigger`/`righttrigger`) each bind two evdev axes with the same declared `(minimum, maximum)` range.
 ///
-/// Virtual HID pads that spoof a physical pad's `(bus, vendor, product, version)` GUID with a different HID
+/// virtual HID pads that spoof a physical pad's `(bus, vendor, product, version)` GUID with a different HID
 /// report descriptor (such as Sunshine's `libvirtualhid` Xbox One pad `045e:0b20`, which exposes `0..1023`
 /// triggers on `ABS_Z`/`ABS_RZ` and `0..65535` right stick on `ABS_RX`/`ABS_RY`, unlike the Bluetooth pad's
 /// `Z`/`Rz` right stick + `Gas`/`Brake` triggers) collide with the physical pad's `gamecontrollerdb.txt` line
@@ -300,7 +300,7 @@ pub(super) fn axes_consistent(
     )
 }
 
-/// The pad's state through `mapping`: `held` reads a key code, `axis` an absolute axis from -1 to 1.
+/// the pad's state through `mapping`: `held` reads a key code, `axis` an absolute axis from -1 to 1.
 pub(super) fn apply(
     mapping: &Mapping,
     numbering: &Numbering,
@@ -310,7 +310,7 @@ pub(super) fn apply(
     let mut pad = ControllerState::default();
     let mut sticks = [0.0f32; 4];
     for &(output, input) in &mapping.binds {
-        // The input as 0..1 (a button, a hat direction, an axis's half) or -1..1 (a whole axis).
+        // the input as 0..1 (a button, a hat direction, an axis's half) or -1..1 (a whole axis).
         let (value, whole) = match input {
             Input::Button(i) => (f32::from(u8::from(numbering.buttons.get(i).is_some_and(|&c| held(c)))), false),
             Input::Hat { index, mask } => {
@@ -332,7 +332,7 @@ pub(super) fn apply(
                 }
             }
         };
-        // A whole axis read as 0..1 where the output takes a press (a button or a trigger).
+        // a whole axis read as 0..1 where the output takes a press (a button or a trigger).
         let level = if whole { (value + 1.0) / 2.0 } else { value };
         match output {
             Output::Button(bit) => {
@@ -344,7 +344,7 @@ pub(super) fn apply(
                 let t = if right { &mut pad.right_trigger } else { &mut pad.left_trigger };
                 *t = t.max(level);
             }
-            // As SDL scales an input's range onto the output's: a half output takes the input's 0..1, a whole one
+            // as SDL scales an input's range onto the output's: a half output takes the input's 0..1, a whole one
             // its -1..1 (a button or a half input stretched from 0..1).
             Output::Axis { stick, half } => {
                 let s = &mut sticks[stick as usize];
@@ -366,9 +366,9 @@ pub(super) fn apply(
     pad
 }
 
-/// The pads SDL's controller list (`src/joystick/controller_list.h`, Valve, zlib) types as PlayStation controllers
+/// the pads SDL's controller list (`src/joystick/controller_list.h`, Valve, zlib) types as PlayStation controllers
 /// (PS3, PS4, PS5, PS5 Edge, and PS4-style pads that speak the Xbox 360 protocol): `vendor << 16 | product`, sorted.
-/// Their buttons are labelled as a PlayStation pad's, so their prompts are too.
+/// their buttons are labelled as a PlayStation pad's, so their prompts are too.
 const PLAYSTATION_PADS: [u32; 163] = [
     0x0079181A, 0x0079181B, 0x044FB315, 0x044FD007, 0x044FD00E, 0x046DCAD1,
     0x054C0268, 0x054C05C4, 0x054C05C5, 0x054C09CC, 0x054C0BA0, 0x054C0CE6,
@@ -400,8 +400,8 @@ const PLAYSTATION_PADS: [u32; 163] = [
     0x98860025,
 ];
 
-/// The pads SDL's controller list types as Nintendo Switch controllers (Pro Controller, Joy-Cons, the input-only and
-/// Xbox-360-protocol Switch pads): `vendor << 16 | product`, sorted. Their buttons are labelled as a Switch pad's.
+/// the pads SDL's controller list types as Nintendo Switch controllers (Pro Controller, Joy-Cons, the input-only and
+/// Xbox-360-protocol Switch pads): `vendor << 16 | product`, sorted. their buttons are labelled as a Switch pad's.
 const NINTENDO_PADS: [u32; 34] = [
     0x057E2006, 0x057E2007, 0x057E2008, 0x057E2009, 0x057E2066, 0x057E2067,
     0x057E2068, 0x057E2069, 0x0E6F0180, 0x0E6F0181, 0x0E6F0184, 0x0E6F0185,
@@ -411,16 +411,16 @@ const NINTENDO_PADS: [u32; 34] = [
     0x33DD0001, 0x33DD0002, 0x33DD0003, 0x33DD0018,
 ];
 
-/// Nintendo's vendor id: every pad of theirs is labelled as a Switch pad is.
+/// nintendo's vendor id: every pad of theirs is labelled as a Switch pad is.
 const NINTENDO: u16 = 0x057E;
 
-/// Whether (vendor, product) is a Nintendo-labelled pad: Nintendo's own, or one SDL's controller list types as a
-/// Switch controller.
+/// whether (vendor, product) is a Nintendo-labelled pad: Nintendo's own, or one SDL's controller list types as a
+/// switch controller.
 pub(super) fn nintendo(vendor: u16, product: u16) -> bool {
     vendor == NINTENDO || NINTENDO_PADS.binary_search(&(u32::from(vendor) << 16 | u32::from(product))).is_ok()
 }
 
-/// Whether SDL's controller list has (vendor, product) as a PlayStation-labelled pad.
+/// whether SDL's controller list has (vendor, product) as a PlayStation-labelled pad.
 pub(super) fn playstation(vendor: u16, product: u16) -> bool {
     PLAYSTATION_PADS.binary_search(&(u32::from(vendor) << 16 | u32::from(product))).is_ok()
 }
@@ -431,7 +431,7 @@ mod tests {
 
     const XBOX_ONE_S_BT: &str = "050000005e040000e002000003090000,Xbox One Controller,a:b0,b:b1,back:b6,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b10,leftshoulder:b4,leftstick:b8,lefttrigger:a2,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b9,righttrigger:a5,rightx:a3,righty:a4,start:b7,x:b2,y:b3,platform:Linux,";
 
-    /// A device's axes: `sticks` -32768..32767 with fuzz and flat, `hats` -1..1, `analog` 0..255 with fuzz.
+    /// a device's axes: `sticks` -32768..32767 with fuzz and flat, `hats` -1..1, `analog` 0..255 with fuzz.
     fn pad_axes<'a>(sticks: &'a [u16], hats: &'a [u16], analog: &'a [u16]) -> impl Fn(u16) -> Option<AbsInfo> + 'a {
         move |c| {
             let info = |minimum, maximum, fuzz, flat| Some(AbsInfo { value: 0, minimum, maximum, fuzz, flat, resolution: 0 });
@@ -460,13 +460,13 @@ mod tests {
 
     #[test]
     fn sdls_numbering_counts_buttons_from_btn_joystick_and_axes_without_the_hats() {
-        // A 16-button hid-generic pad (0x130..=0x13f) with sticks, Z / Rz triggers and a hat.
+        // a 16-button hid-generic pad (0x130..=0x13f) with sticks, Z / Rz triggers and a hat.
         let n = numbering(|c| (0x130..=0x13f).contains(&c), pad_axes(&[0x00, 0x01, 0x02, 0x03, 0x04, 0x05], &[0x10, 0x11], &[]));
         assert_eq!(n.buttons[0], 0x130);
         assert_eq!(n.buttons[4], 0x134, "b4 is BTN_WEST, the pad's LB");
         assert_eq!(n.hats, vec![0x10]);
         assert_eq!(n.axes, vec![0x00, 0x01, 0x02, 0x03, 0x04, 0x05], "the digital hat is no axis");
-        // Triggers on an analog Hat2 (0..255, with fuzz) stay axes, after the sticks, and a hat on Hat1 alone is h0.
+        // triggers on an analog Hat2 (0..255, with fuzz) stay axes, after the sticks, and a hat on Hat1 alone is h0.
         let n = numbering(|c| c == 0x130, pad_axes(&[0x00, 0x01], &[0x12, 0x13], &[0x14, 0x15]));
         assert_eq!(n.hats, vec![0x12], "the only digital hat is h0");
         assert_eq!(n.axes, vec![0x00, 0x01, 0x14, 0x15]);
@@ -541,7 +541,7 @@ mod tests {
         let mapping = find(&BUILT_IN, guid(0x0005, 0x045E, 0x0B20, 0x0513))
             .expect("Xbox One BT 045e:0b20 v0513 is in gamecontrollerdb.txt");
         let range = |max: i32| AbsInfo { minimum: 0, maximum: max, ..Default::default() };
-        // Real Bluetooth Xbox One pad on hid-generic: X/Y/Z/Rz sticks (0..65535), Gas/Brake triggers (0..1023).
+        // real Bluetooth Xbox One pad on hid-generic: X/Y/Z/Rz sticks (0..65535), Gas/Brake triggers (0..1023).
         let real_bt = |code: u16| match code {
             0x00 | 0x01 | 0x02 | 0x05 => Some(range(65535)),
             0x09 | 0x0a => Some(range(1023)),
@@ -549,7 +549,7 @@ mod tests {
         };
         let real_num = numbering(|_| false, real_bt);
         assert!(axes_consistent(mapping, &real_num, real_bt));
-        // Sunshine (libvirtualhid) virtual Xbox One pad: same GUID, but X/Y/Rx/Ry sticks (0..65535) and Z/Rz triggers (0..1023).
+        // sunshine (libvirtualhid) virtual Xbox One pad: same GUID, but X/Y/Rx/Ry sticks (0..65535) and Z/Rz triggers (0..1023).
         let sunshine = |code: u16| match code {
             0x00 | 0x01 | 0x03 | 0x04 => Some(range(65535)),
             0x02 | 0x05 => Some(range(1023)),

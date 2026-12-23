@@ -1,4 +1,4 @@
-//! Console-only flags (bits 24..31) are serialized as given: they decide where a stage finds its
+//! console-only flags (bits 24..31) are serialized as given: they decide where a stage finds its
 //! root arguments (`d3d12x::root_layout`).
 
 use std::ffi::c_void;
@@ -876,7 +876,7 @@ fn write_error_blob(error: *mut *mut c_void, message: &str) {
 /// `desc` is null or a readable [`Desc`] whose parameter and sampler arrays, and every range
 /// array they name, hold the counts it states. `blob` and `error` are each null or valid to write
 /// a pointer.
-/// Each parameter's `payload` must have the initialized union variant selected by `param_type`.
+/// each parameter's `payload` must have the initialized union variant selected by `param_type`.
 pub unsafe extern "win64" fn serialize(
     desc: *const Desc,
     version: u32,
@@ -917,7 +917,7 @@ pub unsafe extern "win64" fn serialize(
 ///
 /// `desc` is null or a readable [`VersionedDesc`] whose arrays, of the layout its version
 /// names, hold the counts it states. `blob` and `error` are each null or valid to write a pointer.
-/// Each parameter's `payload` must have the initialized union variant selected by `param_type`.
+/// each parameter's `payload` must have the initialized union variant selected by `param_type`.
 pub unsafe extern "win64" fn serialize_versioned(
     desc: *const VersionedDesc,
     blob: *mut *mut c_void,
@@ -1163,7 +1163,7 @@ mod tests {
         slot::<extern "win64" fn(This) -> u32>(obj, 0x10)(obj)
     }
 
-    /// The host's structures, field for field (64-bit layout).
+    /// the host's structures, field for field (64-bit layout).
     #[cfg(target_pointer_width = "64")]
     #[test]
     fn descriptions_keep_the_pc_layout() {

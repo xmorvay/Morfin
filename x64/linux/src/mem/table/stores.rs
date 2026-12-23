@@ -199,7 +199,7 @@ impl Stored {
 static STORE_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 impl Table {
-    /// Changes after each store mapping is installed, replaced or removed.
+    /// changes after each store mapping is installed, replaced or removed.
     pub fn store_generation() -> u64 {
         STORE_GENERATION.load(Ordering::Acquire)
     }

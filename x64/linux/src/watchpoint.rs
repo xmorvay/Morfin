@@ -114,18 +114,18 @@ pub struct Hit {
     pub kind: Kind,
     pub width: Width,
     pub tid: i32,
-    /// Thread registers at the trap (`rip` is the instruction after a data store, or the
+    /// thread registers at the trap (`rip` is the instruction after a data store, or the
     /// instruction itself for an execute breakpoint).
     pub regs: Regs,
-    /// Up to 16 instruction bytes immediately before `regs.rip`, read through [`fault::read`].
+    /// up to 16 instruction bytes immediately before `regs.rip`, read through [`fault::read`].
     pub prev_bytes: [u8; 16],
-    /// Number of valid bytes at the end of `prev_bytes` (`prev_bytes[..prev_len]` ends at `rip`).
+    /// number of valid bytes at the end of `prev_bytes` (`prev_bytes[..prev_len]` ends at `rip`).
     pub prev_len: u8,
     /// 8-byte value at `address` after a data trap, read through [`fault::read`].
     pub watched_value: Option<u64>,
 }
 
-/// Must take no locks and allocate nothing.
+/// must take no locks and allocate nothing.
 pub type OnHit = fn(&Hit);
 
 pub struct WatchGuard {
@@ -152,7 +152,7 @@ impl WatchGuard {
 
 impl Drop for WatchGuard {
     fn drop(&mut self) {
-        // Close the perf fds first so the kernel removes the hardware breakpoint before clearing
+        // close the perf fds first so the kernel removes the hardware breakpoint before clearing
         // the callback slot; any late in-flight TRAP_PERF still carries WATCHPOINT_MAGIC and is
         // swallowed safely in `on_trap`.
         self.fds.clear();
@@ -170,7 +170,7 @@ const PERF_TYPE_BREAKPOINT: u32 = 5;
 const PERF_ATTR_SIZE_VER7: u32 = 128;
 const PERF_FLAG_FD_CLOEXEC: libc::c_ulong = 1 << 3;
 
-// Bit positions inside `perf_event_attr` bitfield word (offset 40):
+// bit positions inside `perf_event_attr` bitfield word (offset 40):
 const ATTR_INHERIT: u64 = 1 << 1;
 const ATTR_EXCLUDE_KERNEL: u64 = 1 << 5;
 const ATTR_EXCLUDE_HV: u64 = 1 << 6;
@@ -182,11 +182,11 @@ const TRAP_PERF: c_int = 6;
 /// `EFLAGS.RF` (Resume Flag): lets a code breakpoint resume past the trapped instruction.
 const EFLAGS_RF: i64 = 1 << 16;
 
-/// High 32 bits of `sig_data` identifying our own `perf_event_open` watchpoints (`"WPNT"`).
+/// high 32 bits of `sig_data` identifying our own `perf_event_open` watchpoints (`"WPNT"`).
 const WATCHPOINT_MAGIC: u64 = 0x5750_4e54_0000_0000;
 const WATCHPOINT_MAGIC_MASK: u64 = 0xffff_ffff_0000_0000;
 
-/// Exact layout of `struct perf_event_attr` up to `PERF_ATTR_SIZE_VER7` (128 bytes).
+/// exact layout of `struct perf_event_attr` up to `PERF_ATTR_SIZE_VER7` (128 bytes).
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct PerfEventAttr {
@@ -498,7 +498,7 @@ fn capture_regs(uc: &ucontext_t, regs: &mut Regs) {
 #[cfg(not(target_arch = "x86_64"))]
 fn capture_regs(_uc: &ucontext_t, _regs: &mut Regs) {}
 
-/// Async-signal-safe: no locks, no heap allocations.
+/// async-signal-safe: no locks, no heap allocations.
 unsafe fn on_trap(sig: c_int, info: &siginfo_t, uc: &mut ucontext_t) -> bool {
     if sig != SIGTRAP || info.si_code != TRAP_PERF {
         return false;
@@ -543,11 +543,11 @@ unsafe fn on_trap(sig: c_int, info: &siginfo_t, uc: &mut ucontext_t) -> bool {
 
     #[cfg(target_arch = "x86_64")]
     if matches!(kind, Kind::Execute) {
-        // Set EFLAGS.RF so the instruction at `rip` executes once without re-triggering.
+        // set EFLAGS.RF so the instruction at `rip` executes once without re-triggering.
         uc.uc_mcontext.gregs[libc::REG_EFL as usize] |= EFLAGS_RF;
     }
 
-    // Read up to 16 bytes immediately preceding `rip`, clamped to the same 4 KiB page if a
+    // read up to 16 bytes immediately preceding `rip`, clamped to the same 4 KiB page if a
     // preceding page is unmapped.
     for len in [16usize, 15, 12, 8, 4, 2, 1] {
         if let Some(start) = (hit.regs.rip as usize).checked_sub(len)

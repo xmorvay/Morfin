@@ -1,4 +1,4 @@
-//! As Wine lays it out: `GetFileVersionInfoSizeA` asks for twice the resource and 4 bytes, the
+//! as Wine lays it out: `GetFileVersionInfoSizeA` asks for twice the resource and 4 bytes, the
 //! resource is copied to the front with `FE2X` after it, and `VerQueryValueA` converts a text
 //! value into the second half (at the resource's length, 4 and the value's own offset).
 #![allow(non_snake_case)]
@@ -139,7 +139,7 @@ pub unsafe extern "win64" fn GetFileVersionInfoSizeA(file: *const c_char, handle
 }
 
 /// # Safety
-/// As [`GetFileVersionInfoSizeA`]; `data` holds `len` bytes.
+/// as [`GetFileVersionInfoSizeA`]; `data` holds `len` bytes.
 pub unsafe extern "win64" fn GetFileVersionInfoA(file: *const c_char, _handle: u32, len: u32, data: *mut c_void) -> i32 {
     if data.is_null() {
         set_last_error(ERROR_INVALID_PARAMETER);

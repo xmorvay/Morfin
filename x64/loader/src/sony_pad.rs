@@ -92,7 +92,7 @@ fn run() {
             device = None;
         }
 
-        // Release the lock during the wait, and never hold it across device I/O.
+        // release the lock during the wait, and never hold it across device I/O.
         let wanted = WANTED.lock().unwrap_or_else(|e| e.into_inner());
         let _wait = CHANGED
             .wait_timeout_while(

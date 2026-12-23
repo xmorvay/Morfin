@@ -1,4 +1,4 @@
-//! Appended to the pinned host as a child of host.rs. Only the game's original
+//! appended to the pinned host as a child of host.rs. only the game's original
 //! planes go through PengVIn. Morfin overlays stay at physical output size.
 use super::Host;
 use crate::{barriers, resource::HostTexture};
@@ -125,7 +125,7 @@ pub(super) fn scene(
         restore.extend(back);
     }
     // SAFETY: Host::present holds the presentation lock. run_own_over_picture
-    // orders the reader behind outstanding compute and graphics writers. The
+    // orders the reader behind outstanding compute and graphics writers. the
     // output copy stays on the same direct queue and the flight owns the COM ref.
     let image = unsafe {
         stage.compose(
@@ -163,7 +163,7 @@ pub(super) fn scene(
             Some(output)
         }
         Err(error) => {
-            // Never reuse a partially submitted timeline after a failure.
+            // never reuse a partially submitted timeline after a failure.
             tracing::warn!(%error, frame,"Morfin: Vulkan composition stopped, using D3D12");
             state.failed = true;
             None

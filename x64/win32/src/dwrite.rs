@@ -1,7 +1,7 @@
-//! Minimal DirectWrite slice: factory, text formats/layouts, and software
+//! minimal DirectWrite slice: factory, text formats/layouts, and software
 //! text rasterization (embedded Inter SemiBold + JetBrains Mono Regular via
 //! `ab_glyph`) for the Direct2D path in `crate::d2d1` and GDI `TextOutW` in
-//! `crate::stubs`. Monospace families select JetBrains Mono; all other
+//! `crate::stubs`. monospace families select JetBrains Mono; all other
 //! families select Inter. CJK falls back to .notdef.
 
 #![allow(non_snake_case)]
@@ -39,7 +39,7 @@ pub const IID_IDWRITE_TEXT_LAYOUT: Guid = Guid::from_fields(
     [0x9b, 0xfe, 0x0b, 0x18, 0x2b, 0xb7, 0x09, 0x61],
 );
 
-// Reuse the Inter SemiBold and JetBrains Mono fonts already shipped by pengvin-gui
+// reuse the Inter SemiBold and JetBrains Mono fonts already shipped by pengvin-gui
 // instead of duplicating the binaries.
 static INTER_FONT_BYTES: &[u8] =
     include_bytes!("../../../ast/fonts/inter/Inter-SemiBold.ttf");
@@ -116,7 +116,7 @@ fn read_utf16_z(ptr: *const u16) -> Option<String> {
     }
 }
 
-/// The text state both D2D `DrawText` and GDI `TextOutW` rasterize with.
+/// the text state both D2D `DrawText` and GDI `TextOutW` rasterize with.
 #[derive(Clone, Copy)]
 pub(crate) struct TextState {
     pub size_px: f32,
@@ -146,7 +146,7 @@ fn blend_over(dst: &mut [u8], at: usize, src: [u8; 4], coverage: f32) {
     }
 }
 
-/// Lay out one line by advances (no kerning) at `origin`, baseline y=0.
+/// lay out one line by advances (no kerning) at `origin`, baseline y=0.
 fn laid_out(text: &str, scale: PxScale, choice: FontChoice) -> Vec<Glyph> {
     let font = font_for(choice);
     let scaled = font.as_scaled(scale);
@@ -164,7 +164,7 @@ fn laid_out(text: &str, scale: PxScale, choice: FontChoice) -> Vec<Glyph> {
     glyphs
 }
 
-/// Rasterize one line into a fresh premultiplied BGRA cell whose top row is
+/// rasterize one line into a fresh premultiplied BGRA cell whose top row is
 /// `ascent` above the baseline. `brush_bgra` is premultiplied.
 pub(crate) fn rasterize_with_font(
     text: &str,
@@ -213,12 +213,12 @@ pub(crate) fn rasterize_with_font(
     }
 }
 
-/// Rasterize one line using the default proportional UI font (Inter).
+/// rasterize one line using the default proportional UI font (Inter).
 pub(crate) fn rasterize(text: &str, size_px: f32, brush_bgra: [u8; 4]) -> Rasterized {
     rasterize_with_font(text, size_px, brush_bgra, FontChoice::Inter)
 }
 
-/// Advance width of one line at `size_px` using the selected font.
+/// advance width of one line at `size_px` using the selected font.
 pub(crate) fn measure_with_font(text: &str, size_px: f32, choice: FontChoice) -> f32 {
     let font = font_for(choice);
     let scale = PxScale::from(size_px.max(1.0));
@@ -229,7 +229,7 @@ pub(crate) fn measure_with_font(text: &str, size_px: f32, choice: FontChoice) ->
         .unwrap_or(0.0)
 }
 
-/// Draw one line into a top-down premultiplied BGRA surface.
+/// draw one line into a top-down premultiplied BGRA surface.
 #[allow(
     clippy::too_many_arguments,
     reason = "flat list mirrors the COM-style call sites; grouping would churn every caller"
@@ -536,7 +536,7 @@ fn text_format_of(this: *mut c_void) -> TextState {
     }
 }
 
-/// The state a render target reads back from a format/layout pointer.
+/// the state a render target reads back from a format/layout pointer.
 pub(crate) fn state_of(this: *mut c_void) -> TextState {
     text_format_of(this)
 }
@@ -882,7 +882,7 @@ static TEXT_LAYOUT_VTBL: TextLayoutVtbl = TextLayoutVtbl {
     HitTestTextRange: layout_stub,
 };
 
-/// The live text and box of a layout, for the render target's DrawTextLayout.
+/// the live text and box of a layout, for the render target's DrawTextLayout.
 pub(crate) fn layout_text(this: *mut c_void) -> (Vec<u16>, f32, f32) {
     let layout = unsafe { &*(this.cast::<TextLayout>()) };
     (layout.text.clone(), layout.max_width, layout.max_height)
@@ -958,7 +958,7 @@ unsafe extern "win64" fn create_text_layout(
 }
 
 /// # Safety
-/// Standard `DWriteCreateFactory` contract.
+/// standard `DWriteCreateFactory` contract.
 pub unsafe extern "win64" fn DWriteCreateFactory(
     _factory_type: u32,
     riid: *const Guid,
@@ -992,7 +992,7 @@ mod tests {
 
     #[test]
     fn interface_guids_match_the_spec() {
-        // Field-wise against the mingw-w64 headers (see d2d1's twin test).
+        // field-wise against the mingw-w64 headers (see d2d1's twin test).
         fn fields(guid: &Guid) -> (u32, u16, u16, [u8; 8]) {
             (guid.data1, guid.data2, guid.data3, guid.data4)
         }
@@ -1040,7 +1040,7 @@ mod tests {
             (lo, hi)
         }
 
-        // "L": narrow stem at the top, wide foot on the baseline. A vertical
+        // "L": narrow stem at the top, wide foot on the baseline. a vertical
         // flip swaps the spans; placing from bounds.max.y instead of min.y
         // pushed the foot past the cell bottom, leaving only the stem top.
         let l = rasterize("L", 40.0, [255, 255, 255, 255]);
@@ -1068,7 +1068,7 @@ mod tests {
         );
         assert!(foot_span > stem_span * 2, "foot {foot_span} vs stem {stem_span}");
 
-        // The descender crosses the same baseline but stays inside the cell.
+        // the descender crosses the same baseline but stays inside the cell.
         let g = rasterize("g", 40.0, [255, 255, 255, 255]);
         let (g_top, g_bottom) = ink_rows(&g);
         assert!(g_top < g.ascent as i32, "g top {g_top} vs ascent {}", g.ascent);
@@ -1210,7 +1210,7 @@ mod tests {
                 "Inter must give distinct proportional advances for 'i' ({prop_i}) vs 'W' ({prop_w})"
             );
 
-            // Rasterization also honors the chosen font face.
+            // rasterization also honors the chosen font face.
             let mono_raster_i = rasterize_with_font("i", 24.0, [255; 4], FontChoice::Mono);
             let mono_raster_w = rasterize_with_font("W", 24.0, [255; 4], FontChoice::Mono);
             assert_eq!(mono_raster_i.width, mono_raster_w.width);

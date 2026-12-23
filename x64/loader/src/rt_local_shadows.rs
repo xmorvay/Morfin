@@ -1,7 +1,7 @@
-//! The lighting shaders read the RT local shadow atlas unpacked.
+//! the lighting shaders read the RT local shadow atlas unpacked.
 //!
-//! Port of graphics.rt-local-shadows-unpack / -bind / -resolve of Hufflez's Linux build (host/app/src/rt_local_shadows_*).
-//! With RT local shadows on (`g_CRtShadows_Enabled` != 0, `g_CShadowMask_TracePairingEnabled` == 0; the PS5 Pro preset
+//! port of graphics.rt-local-shadows-unpack / -bind / -resolve of Hufflez's Linux build (host/app/src/rt_local_shadows_*).
+//! with RT local shadows on (`g_CRtShadows_Enabled` != 0, `g_CShadowMask_TracePairingEnabled` == 0; the PS5 Pro preset
 //! turns them on), `CShadowMask_Denoise(0)` (+0x142a430) leaves `g_CShadowMask_BankedFormat3ETargets[idx]` packed
 //! (6-bit sqrt shadow, 2-bit penumbra) and `CShadowMask_BindGlobalResources` (+0x50d0960) binds it to t232, which the
 //! 240 `TL_PS_*` shaders read as `byte / 255`: blocky penumbras.
@@ -9,13 +9,13 @@
 //! - Unpack: the epilogue of `CShadowMask_Denoise` (+0x142bf50) jumps to a stub of ours; on the last pass of the
 //!   frame (bpl == `g_CRtShadows_SecondaryPassEnabled & 1`) with RT local shadows on it calls [`denoised`] with the
 //!   gfx context (rsi), which records a pass of morfin-gpu's into the context's open list: Banked[idx] ->
-//!   `g_CShadowMask_TraceResolveFormat3ETarget`, `round(((b & 63) / 63)^2 * 255)`. The stub then runs the title's
+//!   `g_CShadowMask_TraceResolveFormat3ETarget`, `round(((b & 63) / 63)^2 * 255)`. the stub then runs the title's
 //!   epilogue.
 //! - Composite: with the secondary (hair / non-BVH) pass on (the Pro preset turns it on with RT local shadows) the
 //!   pass instead composites `min(primary, secondary)` per tile (graphics.rt-local-shadows-resolve):
 //!   the secondary tile map `g_CShadowMask_DenoiseFormat2ATarget` is overwritten with the composite tile map and the
 //!   tiles that need texels are resolved from Banked[idx] and `g_CShadowMask_RtResolveTarget` into TraceResolve.
-//!   Without it the lighting reads the primary tile map alone: no hair and non-BVH shadows, and the primary
+//!   without it the lighting reads the primary tile map alone: no hair and non-BVH shadows, and the primary
 //!   tile map's uniform tiles where the secondary pass has per-texel shadow (blocks).
 //! - Bind: at +0x50d09ad the `cmovne r8, &Banked[idx]` that picks t232 is called into a stub that keeps
 //!   r8 = &TraceResolve when RT local shadows are on **and our pass has recorded**, else does exactly the title's;
@@ -43,7 +43,7 @@ const DENOISE_END: Site = Site {
         0x41, 0x5f, 0xc3,
     ],
 };
-/// The epilogue the jump replaces: `nop; add rsp,0x78; pop rbx,rbp,rdi,rsi,r12,r13,r14,r15; ret`.
+/// the epilogue the jump replaces: `nop; add rsp,0x78; pop rbx,rbp,rdi,rsi,r12,r13,r14,r15; ret`.
 const EPILOGUE_AT: usize = 0x142_bf50;
 const EPILOGUE: [u8; 18] =
     [0x90, 0x48, 0x83, 0xc4, 0x78, 0x5b, 0x5d, 0x5f, 0x5e, 0x41, 0x5c, 0x41, 0x5d, 0x41, 0x5e, 0x41, 0x5f, 0xc3];
@@ -88,7 +88,7 @@ const BIND_SECONDARY: Site = Site {
     ],
 };
 
-/// The writers of `g_CRtShadows_Enabled` in `CRtBvhBuilder_ApplySystemSettings` (`mov [+0x8d59c29], cl` = rtLocalShadows
+/// the writers of `g_CRtShadows_Enabled` in `CRtBvhBuilder_ApplySystemSettings` (`mov [+0x8d59c29], cl` = rtLocalShadows
 /// != Low) and a reader of `g_CShadowMask_TracePairingEnabled` (`movzx eax, byte [+0x6b53208]`).
 const ENABLED_WRITE: Site =
     Site { at: 0x5b2_8134, what: "the write of g_CRtShadows_Enabled", bytes: &[0x88, 0x0d, 0xef, 0x1a, 0x23, 0x03] };
@@ -121,7 +121,7 @@ const BANKED_FORMAT2A: usize = 0x8d4_20b0;
 const DENOISE_FORMAT2A: usize = 0x8d4_20d0;
 const RT_RESOLVE: usize = 0x8d4_2080;
 
-/// The composite's inputs (`ID3D12Resource`s): the primary tile map `BankedFormat2ATargets[idx]` (R32_UINT, read),
+/// the composite's inputs (`ID3D12Resource`s): the primary tile map `BankedFormat2ATargets[idx]` (R32_UINT, read),
 /// the secondary tile map `DenoiseFormat2ATarget` (R32_UINT, overwritten with the composite) and the secondary
 /// atlas `RtResolveTarget` (R8_UINT 8-bit linear).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -131,7 +131,7 @@ pub struct Secondary {
     pub secondary_atlas: usize,
 }
 
-/// What the hook asks recorded: the title's open list, the packed atlas, the target (`ID3D12Resource`s), and with
+/// what the hook asks recorded: the title's open list, the packed atlas, the target (`ID3D12Resource`s), and with
 /// the secondary pass on its outputs for the composite.
 #[derive(Clone, Copy, Debug)]
 pub struct Ask {
@@ -144,9 +144,9 @@ pub struct Ask {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Recorded {
     Nothing,
-    /// The target holds the unpacked primary atlas; t231 stays the primary tile map.
+    /// the target holds the unpacked primary atlas; t231 stays the primary tile map.
     Unpacked,
-    /// The target holds the composite's texels and the secondary tile map the composite tile map.
+    /// the target holds the composite's texels and the secondary tile map the composite tile map.
     Composited,
 }
 
@@ -161,7 +161,7 @@ static COMPOSITED: AtomicU8 = AtomicU8::new(0);
 static SEEN_COMPOSITE: OnceLock<()> = OnceLock::new();
 static SEEN: OnceLock<()> = OnceLock::new();
 
-/// A `grcRenderTarget*` to its `ID3D12Resource*` (target +8: texture, texture +0x20: resource).
+/// a `grcRenderTarget*` to its `ID3D12Resource*` (target +8: texture, texture +0x20: resource).
 ///
 /// # Safety
 /// `target` is null or one of the title's render targets.
@@ -176,7 +176,7 @@ unsafe fn resource(target: usize) -> usize {
     }
 }
 
-/// Called by the epilogue stub after the frame's last denoise pass (the secondary one when it is on), RT local
+/// called by the epilogue stub after the frame's last denoise pass (the secondary one when it is on), RT local
 /// shadows on; `context` is the gfx context.
 extern "win64" fn denoised(context: usize) {
     let base = BASE.load(Ordering::Acquire);
@@ -217,7 +217,7 @@ extern "win64" fn denoised(context: usize) {
     }
 }
 
-/// A little assembler: bytes, and forward `rel8` jumps patched at their label.
+/// a little assembler: bytes, and forward `rel8` jumps patched at their label.
 #[derive(Default)]
 struct Code {
     bytes: Vec<u8>,
@@ -258,7 +258,7 @@ impl Code {
 const JE: u8 = 0x74;
 const JNE: u8 = 0x75;
 
-/// Entered by `call` from the t232 pick with the title's ZF (DenoiseHistoryState != 0) live; returns behind it.
+/// entered by `call` from the t232 pick with the title's ZF (DenoiseHistoryState != 0) live; returns behind it.
 /// r15 holds `BankedFormat2ATargets[idx]` for t231; with the composite recorded it becomes `*denoise_format2a`.
 pub(crate) fn bind_stub(
     enabled: u64,
@@ -298,8 +298,8 @@ pub(crate) fn bind_stub(
     c.finish()
 }
 
-/// Entered by `jmp` at the denoise epilogue (rsp 16-aligned, bpl = pass, rsi = gfx context); ends in the epilogue.
-/// Calls `hook` after the frame's last pass: bpl == `*secondary & 1`.
+/// entered by `jmp` at the denoise epilogue (rsp 16-aligned, bpl = pass, rsi = gfx context); ends in the epilogue.
+/// calls `hook` after the frame's last pass: bpl == `*secondary & 1`.
 pub(crate) fn epilogue_stub(secondary: u64, enabled: u64, pairing: u64, hook: u64) -> Vec<u8> {
     let mut c = Code::default();
     c.put(&[0x50]) // push rax
@@ -325,7 +325,7 @@ pub(crate) fn epilogue_stub(secondary: u64, enabled: u64, pairing: u64, hook: u6
     c.finish()
 }
 
-/// Installs both hooks; nothing when any site differs.
+/// installs both hooks; nothing when any site differs.
 ///
 /// # Safety
 /// `base..base + size` is the title's mapped image and no thread runs its code yet.
@@ -367,7 +367,7 @@ pub unsafe fn apply(base: usize, size: usize, record: Record) {
             tracing::info!("{text}");
             println!("{text}");
         }
-        // The epilogue hook alone only fills a target nothing reads.
+        // the epilogue hook alone only fills a target nothing reads.
         Err(e) => say(format!("RT local shadow unpack: t232 hook NOT installed: {e}")),
     }
 }
@@ -384,7 +384,7 @@ mod tests {
         };
         at(&DENOISE_END, EPILOGUE_AT, &EPILOGUE);
         at(&BIND, PICK_AT, &PICK);
-        // The RIP-relative fields of the checked runs aim at the globals the hooks read.
+        // the RIP-relative fields of the checked runs aim at the globals the hooks read.
         let aim = |site: &Site, insn: usize, field: usize, len: usize| {
             let disp = i32::from_le_bytes(site.bytes[insn + field..insn + field + 4].try_into().unwrap());
             (site.at + insn + len) as i64 + disp as i64
@@ -406,10 +406,10 @@ mod tests {
     #[test]
     fn the_bind_stub_does_what_the_title_did_and_then_some() {
         let code = bind_stub(0x1111, 0x2222, 0x3333, 0x5555, 0x6666, 0x4444);
-        // Starts with the title's pick (after saving TraceResolve) and ends with the title's three loads and a ret.
+        // starts with the title's pick (after saving TraceResolve) and ends with the title's three loads and a ret.
         assert_eq!(&code[..7], &[0x4d, 0x89, 0xc6, 0x4c, 0x0f, 0x45, 0xc0]);
         assert_eq!(&code[code.len() - 10..], &[0x8b, 0x00, 0x4d, 0x8b, 0x30, 0x48, 0x8b, 0x04, 0xc2, 0xc3]);
-        // Every gate jumps to the loads, which begin with `mov rax, tls_index`.
+        // every gate jumps to the loads, which begin with `mov rax, tls_index`.
         let load = code.len() - 20;
         assert_eq!(&code[load..load + 10], &[0x48, 0xb8, 0x44, 0x44, 0, 0, 0, 0, 0, 0]);
         let gates = code
@@ -422,7 +422,7 @@ mod tests {
             .inspect(|&(i, w)| assert_eq!(i + 2 + w[1] as usize, load, "jump at {i}"))
             .count();
         assert_eq!(gates, 5);
-        // The t231 swap sits right before the loads: `mov rax, [denoise_format2a]; test; je; mov r15, rax`.
+        // the t231 swap sits right before the loads: `mov rax, [denoise_format2a]; test; je; mov r15, rax`.
         assert_eq!(&code[load - 3..load], &[0x49, 0x89, 0xc7]);
         assert_eq!(&code[load - 21..load - 3], &[0x48, 0xb8, 0x66, 0x66, 0, 0, 0, 0, 0, 0, 0x48, 0x8b, 0x00, 0x48, 0x85, 0xc0, JE, 3]);
         assert!(code.len() <= 256);

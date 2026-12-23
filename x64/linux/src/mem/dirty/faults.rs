@@ -74,7 +74,7 @@ impl OpenSlot {
         }
         let at = self.at.load(Ordering::SeqCst);
         let end = self.end.load(Ordering::SeqCst);
-        // An odd sequence publishes a range and any change invalidates this pair of reads.
+        // an odd sequence publishes a range and any change invalidates this pair of reads.
         (self.sequence.load(Ordering::SeqCst) == sequence).then_some((at, end))
     }
 }
@@ -192,7 +192,7 @@ fn state(at: usize) -> Option<&'static AtomicU64> {
     Some(unsafe { &*leaf.add((at >> 12) & (LEAF - 1)) })
 }
 
-/// The word of the page holding `at`, its leaf made if it is not yet. Only transactions make
+/// the word of the page holding `at`, its leaf made if it is not yet. only transactions make
 /// leaves.
 fn state_made(at: usize) -> Option<&'static AtomicU64> {
     if let Some(word) = state(at) {
@@ -208,13 +208,13 @@ fn state_made(at: usize) -> Option<&'static AtomicU64> {
         Ordering::Acquire,
     );
     if published.is_ok() {
-        // Published: it lives for the process. One that lost the race is dropped, unmapped.
+        // Published: it lives for the process. one that lost the race is dropped, unmapped.
         let _published = std::mem::ManuallyDrop::new(leaf);
     }
     state(at)
 }
 
-/// Each mark word holds 32 written bits below 32 cleanup-in-progress bits.
+/// each mark word holds 32 written bits below 32 cleanup-in-progress bits.
 fn marks(at: usize) -> Option<(&'static AtomicU64, u64)> {
     let leaf = TOP.get(at >> 30)?.load(Ordering::Acquire);
     if leaf.is_null() {
@@ -237,7 +237,7 @@ fn mark(at: usize) {
     }
 }
 
-/// Whether any page of `[at, end)` is marked written. No lock and no system call: false only
+/// whether any page of `[at, end)` is marked written. no lock and no system call: false only
 /// where a leaf's marks say no page of the range was written; no leaf answers true.
 pub(super) fn any_marked(at: usize, end: usize) -> bool {
     let mut page = at;
@@ -261,7 +261,7 @@ pub(super) fn any_marked(at: usize, end: usize) -> bool {
 #[cfg(test)]
 static TAKEN: AtomicU64 = AtomicU64::new(0);
 
-/// Faults the router took for this watch since the process began.
+/// faults the router took for this watch since the process began.
 #[cfg(test)]
 pub(super) fn taken() -> u64 {
     TAKEN.load(Ordering::Relaxed)
@@ -354,14 +354,14 @@ pub(super) fn install() -> Result<(), String> {
     fault::register(Order::Dirty, &[SIGSEGV, SIGBUS], on_fault)
 }
 
-/// Pages `[at, end)` just mapped with `access` (the driver mapped them, or the watch began over
-/// them): written until the next reset, as the model's `a_remap_reads_as_written` asks. In a
+/// pages `[at, end)` just mapped with `access` (the driver mapped them, or the watch began over
+/// them): written until the next reset, as the model's `a_remap_reads_as_written` asks. in a
 /// transaction.
 pub(super) fn mapped(at: usize, end: usize, access: Access) {
     mapped_with(at, end, access, 0);
 }
 
-/// Fault-watched pages a watch begins over, maybe again: a reset page regains access before it reads as written.
+/// fault-watched pages a watch begins over, maybe again: a reset page regains access before it reads as written.
 pub(super) fn watch_begun(at: usize, end: usize, access: Access) {
     let given = protect(at, end, (access.bits() as u64 & PROT) as c_int);
     mapped_with(at, end, access, if given { 0 } else { GIVE_FAILED });
@@ -396,7 +396,7 @@ fn mapped_with(at: usize, end: usize, access: Access, kind: u64) {
     }
 }
 
-/// The protection of `[at, end)` changed: signalled pages take the access the table gives them.
+/// the protection of `[at, end)` changed: signalled pages take the access the table gives them.
 pub(super) fn reaccessed(at: usize, end: usize, access: Access) {
     let prot = access.bits() as u64 & PROT;
     let mut page = at;
@@ -413,7 +413,7 @@ pub(super) fn reaccessed(at: usize, end: usize, access: Access) {
     }
 }
 
-/// Whether any page of `[at, end)` is under this watch. No lock and no system call: one atomic
+/// whether any page of `[at, end)` is under this watch. no lock and no system call: one atomic
 /// read while no page is watched anywhere, a walk of the range's words otherwise.
 pub(super) fn any_armed(at: usize, end: usize) -> bool {
     if ACTIVITY.0.load(Ordering::SeqCst) & ARMED == 0 {
@@ -433,7 +433,7 @@ pub(super) fn any_armed(at: usize, end: usize) -> bool {
     false
 }
 
-/// The words of `[at, end)` that hold any state, skipping each GiB that has no leaf.
+/// the words of `[at, end)` that hold any state, skipping each GiB that has no leaf.
 fn live_words(at: usize, end: usize) -> impl Iterator<Item = &'static AtomicU64> {
     let mut page = at;
     std::iter::from_fn(move || {
@@ -451,7 +451,7 @@ fn live_words(at: usize, end: usize) -> impl Iterator<Item = &'static AtomicU64>
     })
 }
 
-/// Replaces the mappings of `[at, end)`: `replace` returns the end of the prefix it replaced.
+/// replaces the mappings of `[at, end)`: `replace` returns the end of the prefix it replaced.
 pub(super) fn replace(
     at: usize,
     end: usize,
@@ -459,7 +459,7 @@ pub(super) fn replace(
     replace: impl FnOnce() -> usize,
 ) -> usize {
     if mprotect {
-        // Drain in address order since open() can hold earlier pages while acquiring later ones.
+        // drain in address order since open() can hold earlier pages while acquiring later ones.
         for word in live_words(at, end) {
             if word.load(Ordering::SeqCst) & (WRITE | SIGNALLED) == WRITE {
                 word.fetch_or(REPLACING, Ordering::SeqCst);
@@ -468,7 +468,7 @@ pub(super) fn replace(
         }
     }
     let done = replace();
-    // The pages left in place let go first: an open() holding a replaced page may wait on one.
+    // the pages left in place let go first: an open() holding a replaced page may wait on one.
     if mprotect {
         for word in live_words(done, end) {
             if word.load(Ordering::SeqCst) & REPLACING != 0 {
@@ -481,7 +481,7 @@ pub(super) fn replace(
 }
 
 pub(super) fn gone(at: usize, end: usize) {
-    // All pages leave before any drain, so an open() waiting on a later REPLACING page lets go.
+    // all pages leave before any drain, so an open() waiting on a later REPLACING page lets go.
     for word in live_words(at, end) {
         update(word, |s| s & !(MEMBERSHIP | DIRTY | GIVE_FAILED | REPLACING));
     }
@@ -562,7 +562,7 @@ pub(super) fn listed(
     into: &mut Vec<usize>,
     blind: &mut usize,
 ) {
-    // New opens outside the snapshot still synchronize with RESETTING via their page holds.
+    // new opens outside the snapshot still synchronize with RESETTING via their page holds.
     let open = (reset && every).then(|| OpenRanges::snapshot(at, end));
     let mut seen: Vec<(usize, u64)> = Vec::new();
     let mut groups: Vec<usize> = Vec::new();
@@ -610,7 +610,7 @@ pub(super) fn listed(
                 (s & HELD == 0).then_some(s | RESETTING)
             });
             if let Ok(before) = marked {
-                // A signalled fault already in flight must finish before this reset can rearm WP.
+                // a signalled fault already in flight must finish before this reset can rearm WP.
                 if before & SIGNALLED != 0 {
                     quiet(word);
                 }
@@ -649,7 +649,7 @@ fn clean_mark(marked: &AtomicU64, bit: u64, mut dirty: impl FnMut() -> bool) {
         .ok();
 }
 
-// Bound work under TABLE when only the ends of a large row were written.
+// bound work under TABLE when only the ends of a large row were written.
 const MAX_BRIDGE_GAP: usize = 64;
 
 fn bridge(at: usize, end: usize, before: u64, open: &OpenRanges) -> bool {
@@ -658,7 +658,7 @@ fn bridge(at: usize, end: usize, before: u64, open: &OpenRanges) -> bool {
         return false;
     }
     for page in pages(at, end) {
-        // A fault or open that wins the race makes the page dirty. Otherwise it waits
+        // a fault or open that wins the race makes the page dirty. otherwise it waits
         // for RESETTING to clear before it can give write access.
         if !open.contains(page)
             && let Some(word) = state(page)
@@ -712,7 +712,7 @@ fn taken_away(
             k = j;
             continue;
         }
-        // A failed take may still have protected a prefix of its run, so open() must unprotect.
+        // a failed take may still have protected a prefix of its run, so open() must unprotect.
         let (clear, set) = if protected {
             (RESETTING | DIRTY | GIVE_FAILED, 0)
         } else {
@@ -825,7 +825,7 @@ pub(super) fn open(at: usize, end: usize) -> (Vec<usize>, usize, bool) {
             if s & WRITE == 0 {
                 break;
             }
-            // A fault marks the page before its unprotect finishes: only once the handler is out
+            // a fault marks the page before its unprotect finishes: only once the handler is out
             // (`IN_FLIGHT` clear) does `DIRTY` say the page is writable.
             if s & (RESETTING | IN_FLIGHT | REPLACING) != 0 {
                 std::hint::spin_loop();
@@ -891,7 +891,7 @@ fn gave(word: &AtomicU64, done: bool) {
 
 /// [`Order::Dirty`]: a write fault on a page this watch protects for writing: `SIGSEGV` with
 /// `SEGV_ACCERR` where `mprotect` took the access, `SIGBUS` with `BUS_ADRERR` where the signalled
-/// userfaultfd did. Async-signal-safe: atomics, `mprotect` or the userfaultfd's `ioctl`, and
+/// userfaultfd did. async-signal-safe: atomics, `mprotect` or the userfaultfd's `ioctl`, and
 /// `write` on failure.
 unsafe fn on_fault(sig: c_int, info: &siginfo_t, uc: &mut ucontext_t) -> bool {
     const WRITE_FAULT: i64 = 2;
@@ -925,7 +925,7 @@ unsafe fn on_fault(sig: c_int, info: &siginfo_t, uc: &mut ucontext_t) -> bool {
     gave(word, given);
     count_out(word, signalled);
     if given && signalled {
-        // Another thread may have cleared WP before this thread received its SIGBUS.
+        // another thread may have cleared WP before this thread received its SIGBUS.
         SIGNALLED_RETRY.set(Some(Retry {
             address,
             instruction,

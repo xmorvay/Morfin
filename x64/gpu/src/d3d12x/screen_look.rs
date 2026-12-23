@@ -1,4 +1,4 @@
-//! Screens (mod ABI v1.4): the compute pass that lays a paint which has to look at the picture: one
+//! screens (mod ABI v1.4): the compute pass that lays a paint which has to look at the picture: one
 //! blended over it, or one shown only on frames where points of the picture have given colours.
 //! `screens::record` copies the region and the points into a work buffer, this pass lays the paint
 //! there, and `screens::record` copies the region back.
@@ -10,7 +10,7 @@ use crate::vk::ffi::*;
 const GROUP: u32 = 64;
 const SPV: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/screen_look.raw.spv"));
 
-/// The shader's push constants.
+/// the shader's push constants.
 #[repr(C)]
 pub(super) struct Look {
     pub pixels: u32,
@@ -149,9 +149,9 @@ fn build() -> Result<Pipeline, String> {
     Ok(Pipeline { layout, pipeline })
 }
 
-/// Records the pass into `cmd`, outside a render pass: `paint` holds the paint's pixels and its
+/// records the pass into `cmd`, outside a render pass: `paint` holds the paint's pixels and its
 /// points' colours, `work` the region and the points' pixels, and the region gets the paint.
-/// Barriers around it are the caller's.
+/// barriers around it are the caller's.
 pub(super) fn record(
     cmd: VkCommandBuffer,
     paint: VkBuffer,

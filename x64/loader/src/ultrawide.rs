@@ -129,7 +129,7 @@ pub const STOCK_POOL_PAGES: usize = 0x2c60;
 static MENU_STATE: [AtomicUsize; 4] = [const { AtomicUsize::new(0) }; 4];
 static LIVE_ASPECT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-/// The applied output can differ from both the saved preset and the window.
+/// the applied output can differ from both the saved preset and the window.
 pub fn live_output_aspect() -> Option<f32> {
     let aspect = f32::from_bits(LIVE_ASPECT.load(std::sync::atomic::Ordering::Acquire));
     (aspect > 0.0).then_some(aspect)
@@ -143,7 +143,7 @@ fn publish_layout(rx: u32, ry: u32, uh: u32) {
     LIVE_UI_HEIGHT.store(uh, Release);
 }
 
-/// Live scaled UI height in layout pixels (e.g. `2160` at `hud_scale=1.0`, `1600` at `hud_scale=1.35`).
+/// live scaled UI height in layout pixels (e.g. `2160` at `hud_scale=1.0`, `1600` at `hud_scale=1.35`).
 pub fn live_ui_height() -> Option<f32> {
     let h = LIVE_UI_HEIGHT.load(std::sync::atomic::Ordering::Acquire);
     (h >= 360).then_some(h as f32)
@@ -151,7 +151,7 @@ pub fn live_ui_height() -> Option<f32> {
 
 type Patch = (usize, Vec<u8>, Vec<u8>);
 
-/// What the boot patches were built with: a live size change rebuilds them for the new size, within what boot
+/// what the boot patches were built with: a live size change rebuilds them for the new size, within what boot
 /// allocated (the title's back-buffer pools, page pool and render heaps are sized once, at boot).
 #[derive(Clone, Copy)]
 struct Boot {
@@ -165,14 +165,14 @@ struct Boot {
 
 static BOOT: std::sync::Mutex<Option<Boot>> = std::sync::Mutex::new(None);
 
-/// The UI size the HUD scaling draws at for `rx`x`ry` (the output size when the HUD isn't scaled).
+/// the UI size the HUD scaling draws at for `rx`x`ry` (the output size when the HUD isn't scaled).
 fn ui_size(rx: u32, ry: u32, hud_scale: f64) -> (Option<f64>, u32, u32) {
     let k = compute_hud_k(rx, ry, hud_scale);
     let (uw, uh) = k.map_or((rx, ry), |k| ((rx as f64 * k).round() as u32, (ry as f64 * k).round() as u32));
     (k, uw, uh)
 }
 
-/// Whether the boot patches can move to `rx`x`ry` while the title runs: no more pixels than boot sized the pools
+/// whether the boot patches can move to `rx`x`ry` while the title runs: no more pixels than boot sized the pools
 /// for, and the same HUD scaling shape (its stubs and the menu cave are there or not from boot on).
 pub fn live_size_fits(rx: u32, ry: u32, hud_scale: f64) -> bool {
     let Some(boot) = *BOOT.lock().unwrap_or_else(|e| e.into_inner()) else { return false };
@@ -187,7 +187,7 @@ fn fits(boot: &Boot, rx: u32, ry: u32, hud_scale: f64) -> bool {
         && k.is_some_and(|k| k > 1.001) == boot.menu_cave
 }
 
-/// Moves the boot patches to `rx`x`ry` while the title runs. Every size the patches take is a fixed-width
+/// moves the boot patches to `rx`x`ry` while the title runs. every size the patches take is a fixed-width
 /// immediate in code of the same layout, so only those bytes are written: no jump or instruction changes.
 pub fn apply_live_size(base: usize, rx: u32, ry: u32, aspect_override: Option<f32>, hud_scale: f64) -> bool {
     let Some(boot) = *BOOT.lock().unwrap_or_else(|e| e.into_inner()) else { return false };
@@ -800,7 +800,7 @@ pub fn apply_boot_patches(
     patch_for_size(base, rx, ry, aspect_override, hud_scale, native_render, fsr_active, pool_min, None)
 }
 
-/// The patches that size the title's render heaps, 64K page pool and back-buffer pools: boot only, since the
+/// the patches that size the title's render heaps, 64K page pool and back-buffer pools: boot only, since the
 /// title allocates them once.
 #[allow(clippy::too_many_arguments)]
 fn boot_pools(
@@ -826,7 +826,7 @@ fn boot_pools(
             raw_size = mb << 20;
         }
         x_size = raw_size.min(POOL_LIMIT);
-        // Only redirect RT allocator directly to title memory when > 4 GB (e.g. native 8K)
+        // only redirect RT allocator directly to title memory when > 4 GB (e.g. native 8K)
         if raw_size >= POOL_LIMIT {
             patches.push((rva::RT_ALLOC_BRANCH1, hex("7514"), hex("eb14")));
             patches.push((rva::RT_ALLOC_BRANCH2, hex("742c"), hex("9090")));
@@ -907,8 +907,8 @@ fn boot_pools(
     true
 }
 
-/// The live half of `patch_for_size`: only the bytes that differ from what is there are written, run by run.
-/// Refuses (writing nothing) when a run is more than an immediate's 8 bytes: then the code itself differs.
+/// the live half of `patch_for_size`: only the bytes that differ from what is there are written, run by run.
+/// refuses (writing nothing) when a run is more than an immediate's 8 bytes: then the code itself differs.
 fn write_changed_bytes(base: usize, patches: &[Patch], rx: u32, ry: u32, uh: u32) -> bool {
     let mut runs = Vec::new();
     for (site, _, new) in patches {
@@ -932,7 +932,7 @@ fn write_changed_bytes(base: usize, patches: &[Patch], rx: u32, ry: u32, uh: u32
     true
 }
 
-/// The runs of bytes where `new` differs from `cur`, as (offset, length).
+/// the runs of bytes where `new` differs from `cur`, as (offset, length).
 pub(crate) fn changed_runs(cur: &[u8], new: &[u8]) -> Vec<(usize, usize)> {
     let mut runs: Vec<(usize, usize)> = Vec::new();
     for i in (0..new.len()).filter(|&i| cur[i] != new[i]) {
@@ -944,7 +944,7 @@ pub(crate) fn changed_runs(cur: &[u8], new: &[u8]) -> Vec<(usize, usize)> {
     runs
 }
 
-/// Builds the patches for `rx`x`ry` and writes them. At boot (`live` None) every site must hold the title's own
+/// builds the patches for `rx`x`ry` and writes them. at boot (`live` None) every site must hold the title's own
 /// bytes and the pools are sized here; live, the sites hold what boot wrote and the pools stay as boot made them.
 #[allow(clippy::too_many_arguments)]
 fn patch_for_size(
@@ -1102,7 +1102,7 @@ fn patch_for_size(
         jmp(rva::SCALE_MODE_READ, rva::SHOWALL_CAVE + mode_at, 6),
     ));
 
-    // 11. Always allocate dedicated clean HUD depth/stencil buffer (NEVER reuse 3D scene depth
+    // 11. always allocate dedicated clean HUD depth/stencil buffer (NEVER reuse 3D scene depth
     //     when render_size == output_size on a 1-plane ultrawide output — prevents Scaleform
     //     stencil/depth masks from rejecting UI backgrounds & prompts!).
     if native_render || hud_k.is_some() {
@@ -1205,7 +1205,7 @@ fn patch_for_size(
 mod tests {
     use super::*;
 
-    /// A live size change writes only the values in the code: for any two sizes the generated code has the same
+    /// a live size change writes only the values in the code: for any two sizes the generated code has the same
     /// length and differs in runs no longer than an 8-byte immediate.
     #[test]
     fn the_generated_code_of_two_sizes_differs_only_in_values() {
@@ -1249,11 +1249,11 @@ mod tests {
         for (name, at_boot, live, want) in cases {
             assert_eq!(fits(&boot(at_boot), live.0, live.1, 1.0), want, "case {name}");
         }
-        // The pools bound it even where the UI's own size would fit.
+        // the pools bound it even where the UI's own size would fit.
         let roomy_ui = Boot { ui_px: u64::MAX, ..boot((2560, 1080)) };
         assert!(!fits(&roomy_ui, 3440, 1440, 1.0), "output bigger than the boot pools");
 
-        // The HUD's shape is set at boot: a scaled HUD's stubs, and the menu cave of a HUD drawn above 1x.
+        // the HUD's shape is set at boot: a scaled HUD's stubs, and the menu cave of a HUD drawn above 1x.
         // 3440x1440 draws its UI at 1.5x of 1x HUD; 3840x2160 at 1x, so a HUD of 1.5 shrinks it.
         let hud_boot = |(w, h): (u32, u32), hud: f64| {
             let (k, uw, uh) = ui_size(w, h, hud);
@@ -1272,13 +1272,13 @@ mod tests {
         }
     }
 
-    /// When the page array could not be moved, the stock array holds fewer pages than the high-graphics minimum:
+    /// when the page array could not be moved, the stock array holds fewer pages than the high-graphics minimum:
     /// boot refuses to size the page pool past it instead of queueing a pool the array cannot index.
     #[test]
     fn a_high_graphics_page_pool_beyond_the_stock_array_is_refused() {
         let (_, transient_mb) = crate::pool_sizes::high_graphics_minimum();
         assert!(transient_mb * 16 > crate::transient_pages::room(), "the stock array must be too small");
-        // Zeroed pages up to the last site `boot_pools` reads, with the title's page pool code in place.
+        // zeroed pages up to the last site `boot_pools` reads, with the title's page pool code in place.
         let mut image = vec![0u8; rva::RT_HEAP_TABLE + 0x100];
         let init = crate::pool_sizes::TRANSIENT.bytes;
         image[rva::PAGE_POOL_INIT..rva::PAGE_POOL_INIT + init.len()].copy_from_slice(init);

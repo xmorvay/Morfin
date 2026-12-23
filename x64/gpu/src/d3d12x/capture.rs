@@ -8,7 +8,7 @@ use crate::vk::{Composer, Plane, VkBufferAlloc, VkContext, VkError};
 
 const PATIENCE: Duration = Duration::from_secs(20);
 
-/// Takes the width, the height and the pixels read back.
+/// takes the width, the height and the pixels read back.
 pub(crate) type Done = Box<dyn FnOnce(u32, u32, &[u8]) + Send>;
 
 pub(crate) fn read_region(plane: Plane<'_>, rect: [i32; 4], waits: &[(VkSemaphore, u64)], done: Done) -> bool {
@@ -32,7 +32,7 @@ pub(crate) fn read_region(plane: Plane<'_>, rect: [i32; 4], waits: &[(VkSemaphor
     }
 }
 
-/// The planes composed as presented, `extent` in size, read back as RGBA8 to `done` on a thread of its own.
+/// the planes composed as presented, `extent` in size, read back as RGBA8 to `done` on a thread of its own.
 pub(crate) fn read_planes(planes: &[Plane<'_>], extent: VkExtent2D, waits: &[(VkSemaphore, u64)], done: Done) -> Result<(), VkError> {
     let vk = backend::get().ok_or_else(|| VkError::Unsupported("no backend".into()))?;
     if planes.is_empty() || extent.width == 0 || extent.height == 0 {

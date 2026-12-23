@@ -5,7 +5,7 @@ pub use crate::Utf8;
 pub type Shape = unsafe extern "C" fn(usize, f32, f32, f32, f32, f32, f32, f32, f32, f32);
 pub type Outline = unsafe extern "C" fn(usize, f32, f32, f32, f32, f32, f32, f32, f32, f32, f32);
 
-/// Indexed 2D triangle-mesh vertex in output pixels with normalized UV and straight RGBA color.
+/// indexed 2D triangle-mesh vertex in output pixels with normalized UV and straight RGBA color.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct MeshVertex {
@@ -19,7 +19,7 @@ pub struct MeshVertex {
     pub a: f32,
 }
 
-/// Borrowed only during `ModCallbacks::overlay`. All coordinates are in output pixels and colors
+/// borrowed only during `ModCallbacks::overlay`. all coordinates are in output pixels and colors
 /// are straight RGBA in `0.0..=1.0`.
 #[repr(C)]
 pub struct Overlay {
@@ -36,12 +36,12 @@ pub struct Overlay {
     /// `x, y, text, scale, r, g, b, a, alignment (0 left, 1 center, 2 right)`
     pub text: unsafe extern "C" fn(usize, f32, f32, Utf8, f32, f32, f32, f32, f32, i32),
     pub measure: unsafe extern "C" fn(usize, Utf8, f32, *mut f32, *mut f32),
-    /// Absolute path, `x, y, width, height`, and RGBA tint.
+    /// absolute path, `x, y, width, height`, and RGBA tint.
     pub image: unsafe extern "C" fn(usize, Utf8, f32, f32, f32, f32, f32, f32, f32, f32) -> i32,
-    /// Intersected screen-space clip rectangle: `x, y, width, height`.
+    /// intersected screen-space clip rectangle: `x, y, width, height`.
     pub push_clip: unsafe extern "C" fn(usize, f32, f32, f32, f32),
     pub pop_clip: unsafe extern "C" fn(usize),
-    /// Streaming RGBA8 canvas: `width, height` -> nonzero handle on success, `0` on failure.
+    /// streaming RGBA8 canvas: `width, height` -> nonzero handle on success, `0` on failure.
     pub canvas_create: unsafe extern "C" fn(usize, u32, u32) -> u32,
     /// `id, rgba, byte_len, stride_bytes` -> `1` on success, `0` on failure.
     pub canvas_update: unsafe extern "C" fn(usize, u32, *const u8, usize, u32) -> i32,
@@ -49,32 +49,32 @@ pub struct Overlay {
     pub canvas_draw:
         unsafe extern "C" fn(usize, u32, f32, f32, f32, f32, f32, f32, f32, f32) -> i32,
     pub canvas_destroy: unsafe extern "C" fn(usize, u32),
-    /// Additive-blended image (RGB overdrive `0..=2`, alpha `0..=1`).
+    /// additive-blended image (RGB overdrive `0..=2`, alpha `0..=1`).
     pub image_add:
         unsafe extern "C" fn(usize, Utf8, f32, f32, f32, f32, f32, f32, f32, f32) -> i32,
-    /// Evict a cached image path so subsequent loads re-read disk.
+    /// evict a cached image path so subsequent loads re-read disk.
     pub image_release: unsafe extern "C" fn(usize, Utf8) -> i32,
-    /// Decode PNG/JPEG/BMP/GIF/WebP bytes under an arbitrary `u64` key.
+    /// decode PNG/JPEG/BMP/GIF/WebP bytes under an arbitrary `u64` key.
     pub image_load_memory:
         unsafe extern "C" fn(usize, u64, *const u8, usize, *mut u32, *mut u32) -> i32,
-    /// Draw an in-memory image (`additive != 0` enables RGB overdrive blending).
+    /// draw an in-memory image (`additive != 0` enables RGB overdrive blending).
     pub image_draw_memory:
         unsafe extern "C" fn(usize, u64, f32, f32, f32, f32, f32, f32, f32, f32, i32) -> i32,
-    /// Evict an in-memory decoded image by key.
+    /// evict an in-memory decoded image by key.
     pub image_release_memory: unsafe extern "C" fn(usize, u64) -> i32,
-    /// Update a sub-rectangle `[x..x+w, y..y+h]` of a streaming RGBA8 canvas.
+    /// update a sub-rectangle `[x..x+w, y..y+h]` of a streaming RGBA8 canvas.
     pub canvas_update_rect:
         unsafe extern "C" fn(usize, u32, u32, u32, u32, u32, *const u8, usize, u32) -> i32,
-    /// Additive-blended canvas draw (RGB overdrive `0..=2`, alpha `0..=1`).
+    /// additive-blended canvas draw (RGB overdrive `0..=2`, alpha `0..=1`).
     pub canvas_draw_add:
         unsafe extern "C" fn(usize, u32, f32, f32, f32, f32, f32, f32, f32, f32) -> i32,
-    /// Filled (`thickness <= 0`) or stroked circle: `cx, cy, radius, RGBA, thickness`.
+    /// filled (`thickness <= 0`) or stroked circle: `cx, cy, radius, RGBA, thickness`.
     pub circle: unsafe extern "C" fn(usize, f32, f32, f32, f32, f32, f32, f32, f32),
-    /// Filled triangle: `x0, y0, x1, y1, x2, y2, RGBA`.
+    /// filled triangle: `x0, y0, x1, y1, x2, y2, RGBA`.
     pub triangle: unsafe extern "C" fn(usize, f32, f32, f32, f32, f32, f32, f32, f32, f32, f32),
     /// 4-corner gradient rect: `x, y, w, h, corners` (`[tl, tr, br, bl]` straight RGBA).
     pub rect_gradient: unsafe extern "C" fn(usize, f32, f32, f32, f32, *const [f32; 4]),
-    /// Indexed 2D triangle mesh (`canvas_id == 0` for untextured vertex colors).
+    /// indexed 2D triangle mesh (`canvas_id == 0` for untextured vertex colors).
     pub draw_mesh:
         unsafe extern "C" fn(usize, u32, *const MeshVertex, usize, *const u32, usize),
 }

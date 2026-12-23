@@ -8,7 +8,7 @@ pub enum Held {
 }
 
 impl Held {
-    /// A structure follows its memory, never its resource: only owned memory ends it with the resource.
+    /// a structure follows its memory, never its resource: only owned memory ends it with the resource.
     pub const fn owns(self) -> bool {
         matches!(self, Held::Committed)
     }
@@ -156,7 +156,7 @@ impl Gones {
         self.order.push_back((self.notes, va));
         while self.order.len() > KEPT {
             let Some((note, va)) = self.order.pop_front() else { break };
-            // A newer note of the same address is not this one's to take.
+            // a newer note of the same address is not this one's to take.
             if self.by.get(&va).is_some_and(|&(kept, _)| kept == note) {
                 self.by.remove(&va);
             }

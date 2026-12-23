@@ -44,7 +44,7 @@ pub(crate) fn find(name: &str) -> Option<&'static Art> {
     super::art_data::ARTS.iter().find(|art| art.name == name)
 }
 
-// Two rows in the original icon cell. Draw the arrows as shapes so
+// two rows in the original icon cell. draw the arrows as shapes so
 // they do not depend on the title font containing arrow glyphs.
 static LIFT: Art = Art {
     name: "Lift",
@@ -237,7 +237,7 @@ fn reversed(contour: &Contour) -> Contour {
     }
 }
 
-/// Every contour clockwise on screen (positive area, y down) when it lies inside an even number
+/// every contour clockwise on screen (positive area, y down) when it lies inside an even number
 /// of the others, counter-clockwise otherwise: outer shapes and holes the way the icon movie's
 /// fills take them (see `drawn` in prompts.rs), whichever fill rule the runtime applies.
 pub(crate) fn orient(contours: Vec<Contour>) -> Vec<Contour> {

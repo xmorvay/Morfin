@@ -1,6 +1,6 @@
-//! All Wayland proxies live on a dedicated `wl_event_queue` (via a `wl_display`
+//! all Wayland proxies live on a dedicated `wl_event_queue` (via a `wl_display`
 //! wrapper), keeping our event thread isolated from Vulkan WSI's own queue.
-//! Once the event loop starts, all proxy mutations are marshalled on that single
+//! once the event loop starts, all proxy mutations are marshalled on that single
 //! thread via an `eventfd`-woken command queue, while input queries (`focused`,
 //! `keys_down`, `pointer`, `take_pointer_delta`, `client_size`) read local state
 //! without blocking on the compositor.
@@ -793,7 +793,7 @@ pub enum Event {
     ToggleFullscreen,
 }
 
-/// Commands queued from other threads and executed on the Wayland event thread
+/// commands queued from other threads and executed on the Wayland event thread
 /// so all Wayland proxies stay owned by one thread.
 enum PendingOp {
     Map,
@@ -826,7 +826,7 @@ struct Output {
 }
 
 impl Output {
-    /// The output's size in pixels as the desktop shows it: the mode, turned for 90 and 270
+    /// the output's size in pixels as the desktop shows it: the mode, turned for 90 and 270
     /// degrees (a portrait monitor is driven at 1920x1080 and shows 1080x1920).
     fn pixels(&self) -> Option<(u32, u32)> {
         self.mode.map(|(w, h)| {
@@ -984,7 +984,7 @@ impl WindowState {
         self.outputs.iter().find(|o| o.id == id)
     }
 
-    /// The output the title is sized for: the one `display.monitor` names, else the output the
+    /// the output the title is sized for: the one `display.monitor` names, else the output the
     /// surface has entered (for Automatic / compositor-placed fullscreen), else the first output.
     fn screen_output(&self) -> Option<&Output> {
         self.named_output()
@@ -999,8 +999,8 @@ impl WindowState {
             .find(|o| o.name.as_deref() == Some(wanted))
     }
 
-    /// The outputs the title's window may be shown on: the one its surface has entered; before that, the one
-    /// `display.monitor` names if the window opens fullscreen (the compositor is asked for that one). Otherwise all
+    /// the outputs the title's window may be shown on: the one its surface has entered; before that, the one
+    /// `display.monitor` names if the window opens fullscreen (the compositor is asked for that one). otherwise all
     /// of them: the compositor places the window, and which output it takes is not known until the surface enters
     /// one.
     fn possible_outputs(&self, opens_fullscreen: bool) -> Vec<usize> {
@@ -1259,15 +1259,15 @@ impl WindowState {
     fn on_pointer_axis(&mut self, axis: u32, value: i32, framed: bool) {
         if axis == WL_POINTER_AXIS_VERTICAL_SCROLL {
             self.frame_distance += fixed_to_f64(value);
-            // Pointers before version 5 have no frame event.
+            // pointers before version 5 have no frame event.
             if !framed {
                 self.on_pointer_frame();
             }
         }
     }
 
-    // Hyprland can send distance before the matching discrete count.
-    // Wait for both before publishing any scroll to the input poller.
+    // hyprland can send distance before the matching discrete count.
+    // wait for both before publishing any scroll to the input poller.
     fn on_pointer_frame(&mut self) {
         let distance = std::mem::take(&mut self.frame_distance);
         if let Some(ticks) = self.frame_discrete.take() {
@@ -1310,7 +1310,7 @@ impl WindowState {
         if self.client_width == 0 || self.client_height == 0 {
             return None;
         }
-        // The pointer is in surface coordinates: with a viewport destination, the surface is that
+        // the pointer is in surface coordinates: with a viewport destination, the surface is that
         // size, not the client's.
         let (width, height) = self
             .destination_sent
@@ -1327,7 +1327,7 @@ impl WindowState {
     }
 }
 
-/// Wayland proxies owned by the connection (mutated only during `open`/
+/// wayland proxies owned by the connection (mutated only during `open`/
 /// `create_window` before the event thread starts, and solely by the event
 /// thread afterwards).
 struct Proxies {
@@ -1394,8 +1394,8 @@ impl Proxies {
     }
 }
 
-/// Heap-pinned shared data whose address is passed as `dispatcher_data` to
-/// `libwayland-client`. Never moved while `Display` is alive.
+/// heap-pinned shared data whose address is passed as `dispatcher_data` to
+/// `libwayland-client`. never moved while `Display` is alive.
 struct Inner {
     wl: &'static Wayland,
     proxies: Mutex<Proxies>,
@@ -1434,7 +1434,7 @@ impl Inner {
         let _ = unsafe { libc::write(self.wake_fd, (&raw const one).cast(), size_of::<u64>()) };
     }
 
-    /// Destroys a proxy via a destructor request (`opcode`) if its version is
+    /// destroys a proxy via a destructor request (`opcode`) if its version is
     /// at least `since`, otherwise via `wl_proxy_destroy`.
     unsafe fn destroy_proxy(&self, proxy: *mut WlProxy, release_opcode: Option<(u32, u32)>) {
         if proxy.is_null() {
@@ -1571,7 +1571,7 @@ impl Inner {
     }
 
     /// (`zwp_locked_pointer_v1.set_cursor_position_hint`): double-buffered, it takes effect at the
-    /// surface's next commit (the next present), so a release must come after one. Nothing
+    /// surface's next commit (the next present), so a release must come after one. nothing
     /// without a lock.
     unsafe fn apply_cursor_hint(&self, x: i32, y: i32) {
         let proxies = self.proxies.lock().unwrap_or_else(|e| e.into_inner());
@@ -1593,8 +1593,8 @@ impl Inner {
         }
     }
 
-    /// the whole surface), or ends that. A pointer takes one constraint at a time: a lock is let go
-    /// first. On the event thread.
+    /// the whole surface), or ends that. a pointer takes one constraint at a time: a lock is let go
+    /// first. on the event thread.
     unsafe fn apply_pointer_confine(&self, confined: bool) {
         let self_ptr = ptr::from_ref(self).cast::<c_void>();
         // SAFETY: proxies are mutated only on the event thread.
@@ -1647,7 +1647,7 @@ impl Inner {
         }
     }
 
-    /// visibility on the event thread. A confinement is ended first (one constraint at a time).
+    /// visibility on the event thread. a confinement is ended first (one constraint at a time).
     unsafe fn apply_pointer_lock(&self, locked: bool) {
         let self_ptr = ptr::from_ref(self).cast::<c_void>();
         // SAFETY: proxies are mutated only on the event thread.
@@ -1701,7 +1701,7 @@ impl Inner {
     }
 
     /// # Safety
-    /// On the event thread (or the standalone map), with the viewport live.
+    /// on the event thread (or the standalone map), with the viewport live.
     unsafe fn commit_configure(&self) {
         let (w, h, destination) = {
             let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -1716,7 +1716,7 @@ impl Inner {
         self.store_client_size(w, h);
     }
 
-    /// Sets the surface's `wp_viewport` destination, or unsets it (-1, -1): the compositor scales
+    /// sets the surface's `wp_viewport` destination, or unsets it (-1, -1): the compositor scales
     /// the client-size buffer to it from the next commit (the next present).
     unsafe fn set_destination(&self, destination: Option<(u32, u32)>) {
         let viewport = self
@@ -2315,7 +2315,7 @@ unsafe extern "C" fn dispatch_keyboard(
 ) -> c_int {
     let inner = unsafe { inner_from_data(user_data) };
     match opcode {
-        // keymap(format: u, fd: h, size: u). Keep physical gameplay keys,
+        // keymap(format: u, fd: h, size: u). keep physical gameplay keys,
         // and retain the compositor's layout separately for typing.
         0 => {
             use std::os::fd::FromRawFd;
@@ -2524,7 +2524,7 @@ pub struct Display {
 }
 
 // SAFETY: `Display` synchronizes shared state through `Mutex`/`Atomic*`, and
-// Wayland proxy operations after `wait_event` starts are funneled onto the
+// wayland proxy operations after `wait_event` starts are funneled onto the
 // event thread via `pending_ops` + `wake_fd`.
 unsafe impl Send for Display {}
 // SAFETY: as above.
@@ -2657,8 +2657,8 @@ impl Display {
             .screen_size()
     }
 
-    /// Runs `f` on a bare `wl_surface *` of this connection: no role, never committed, so the
-    /// compositor shows nothing; destroyed when `f` returns. A Vulkan surface made on it asks
+    /// runs `f` on a bare `wl_surface *` of this connection: no role, never committed, so the
+    /// compositor shows nothing; destroyed when `f` returns. a Vulkan surface made on it asks
     /// what any surface here would offer, before the title's window exists.
     pub fn with_bare_surface<R>(&self, f: impl FnOnce(*mut c_void) -> R) -> Result<R, String> {
         let wl = self.wl;
@@ -3180,7 +3180,7 @@ impl Display {
             .take_pointer_delta()
     }
 
-    /// Adds motion Steam Input sent through XTest while the title has the pointer locked.
+    /// adds motion Steam Input sent through XTest while the title has the pointer locked.
     pub(crate) fn inject_pointer_motion(&self, dx: f64, dy: f64) {
         let mut state = self.inner.state.lock().unwrap_or_else(|e| e.into_inner());
         if state.keyboard_focus && state.pointer_locked {
@@ -3211,7 +3211,7 @@ impl Display {
             }
 
             // SAFETY: canonical libwayland-client thread-safe read sequence on
-            // our private `wl_event_queue`. Every `prepare_read_queue == 0` is
+            // our private `wl_event_queue`. every `prepare_read_queue == 0` is
             // paired with either `read_events` or `cancel_read`.
             unsafe {
                 if (wl.display_get_error)(self.display) != 0 {
@@ -3285,7 +3285,7 @@ impl Display {
 
 impl Drop for Display {
     fn drop(&mut self) {
-        // Destroy all proxies, wrapper, queue, and display BEFORE `self.inner`
+        // destroy all proxies, wrapper, queue, and display BEFORE `self.inner`
         // drops so no dispatcher callback can fire after `Inner` is freed.
         let mut p = self.inner.proxies.lock().unwrap_or_else(|e| e.into_inner());
         unsafe {
@@ -3428,7 +3428,7 @@ mod tests {
         assert_eq!(state.take_wheel(), 1);
     }
 
-    /// What the title is told of the display is told once, so an output is the answer only if the window cannot be
+    /// what the title is told of the display is told once, so an output is the answer only if the window cannot be
     /// shown on another.
     #[test]
     fn the_window_may_be_on_any_output_until_one_is_entered_or_asked_for() {
@@ -3462,7 +3462,7 @@ mod tests {
         assert_eq!(size_of::<WlArgument>(), 8);
     }
 
-    /// The idle-inhibit tables are `idle-inhibit-unstable-v1` as
+    /// the idle-inhibit tables are `idle-inhibit-unstable-v1` as
     /// `wayland-scanner` prints them: the manager's `create_inhibitor`
     /// (opcode 1) takes the new inhibitor and the title's surface, the inhibitor only
     /// destroys, and neither has events.
@@ -3534,7 +3534,7 @@ mod tests {
         }
     }
 
-    /// The content-type tables are `content-type-v1` as `wayland-scanner`
+    /// the content-type tables are `content-type-v1` as `wayland-scanner`
     /// prints them: the manager's `get_surface_content_type` (opcode 1) takes
     /// the new `wp_content_type_v1` and the title's surface, the content-type
     /// proxy exposes `destroy` (0) and `set_content_type(u)` (1) with `game` = 3,

@@ -6,7 +6,7 @@ use morfin_linux::mem::{self, PAGE, State};
 
 use crate::winmem::NOTE_WATCHED;
 
-/// If the watch is refused, the reservation is still marked: Windows does not fail the
+/// if the watch is refused, the reservation is still marked: Windows does not fail the
 /// allocation, and [`listed`] then reports its committed pages as written, which is wasteful but
 /// true.
 pub(crate) fn reserved(base: usize, end: usize) {

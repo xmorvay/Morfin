@@ -1,6 +1,6 @@
-//! Native Linux mod loader, ABI v1 host runtime, and native Settings bridge.
+//! native Linux mod loader, ABI v1 host runtime, and native Settings bridge.
 //!
-//! Libraries stay loaded for the lifetime of the process (`dlclose` is intentionally avoided
+//! libraries stay loaded for the lifetime of the process (`dlclose` is intentionally avoided
 //! because mods may spawn threads, install hooks, or register callbacks).
 
 pub mod audio;
@@ -50,13 +50,13 @@ pub use morfin_mod::input::{Pad, PadVendor};
 pub use morfin_mod::overlay::{MeshVertex, Overlay, Utf8};
 
 const MAX_TEXT_SCALE: f32 = 16.0;
-/// A mod's text size is the em of ViceHook's Segoe UI Semibold as a fraction of the picture's
-/// height, and mods lay out their rows by that font's widths. In it, `TEXT_SAMPLE` is this many em wide.
+/// a mod's text size is the em of ViceHook's Segoe UI Semibold as a fraction of the picture's
+/// height, and mods lay out their rows by that font's widths. in it, `TEXT_SAMPLE` is this many em wide.
 const TEXT_SAMPLE: &str = "The quick brown fox jumps over the lazy dog";
 const TEXT_SAMPLE_EM: f32 = 20.764;
 
-/// The overlay's scale for text of a mod's `size`: the one that draws `TEXT_SAMPLE` as wide as
-/// ViceHook does. The overlay changes fonts with the scale and the picture's height, so every step
+/// the overlay's scale for text of a mod's `size`: the one that draws `TEXT_SAMPLE` as wide as
+/// ViceHook does. the overlay changes fonts with the scale and the picture's height, so every step
 /// measures at the scale it would draw.
 pub fn text_scale(surface: &Overlay, size: f32) -> f32 {
     let want = TEXT_SAMPLE_EM * size * surface.height;
@@ -84,7 +84,7 @@ pub fn text_scale(surface: &Overlay, size: f32) -> f32 {
     }
     best.1
 }
-/// One mod config item projected for the native Settings → PengVIn → Mods tab.
+/// one mod config item projected for the native Settings → PengVIn → Mods tab.
 #[derive(Clone, Debug)]
 pub struct ModConfigRow {
     pub id: u32,
@@ -94,7 +94,7 @@ pub struct ModConfigRow {
     pub kind: ConfigKind,
 }
 
-/// One mod hotkey binding projected for the native Settings → PengVIn → Mods tab.
+/// one mod hotkey binding projected for the native Settings → PengVIn → Mods tab.
 #[derive(Clone, Debug)]
 pub struct ModHotkeyRow {
     pub id: u32,
@@ -108,7 +108,7 @@ pub struct ModHotkeyRow {
     pub capturing: bool,
 }
 
-/// Per-mod section of settings and hotkeys for the native Settings → PengVIn → Mods tab.
+/// per-mod section of settings and hotkeys for the native Settings → PengVIn → Mods tab.
 #[derive(Clone, Debug)]
 pub struct ModSettingsSection {
     pub mod_id: String,
@@ -147,7 +147,7 @@ const MAX_VFS_DATA_BYTES: usize = 64 << 20;
 const KEY_REPEAT_DELAY: Duration = Duration::from_millis(400);
 const KEY_REPEAT_INTERVAL: Duration = Duration::from_millis(60);
 
-/// Host-supplied GPU overlay, card-grab, and texture-override callbacks for ABI v1.1 `GpuExtApi`.
+/// host-supplied GPU overlay, card-grab, and texture-override callbacks for ABI v1.1 `GpuExtApi`.
 #[derive(Clone, Copy)]
 pub struct GpuServices {
     pub set_external_overlay: fn(Option<ExternalOverlayProviderFn>, usize),
@@ -171,7 +171,7 @@ pub struct GpuServices {
     pub layer_clear: fn(usize, u32, u32) -> bool,
     pub layer_clear_owner: fn(usize),
     pub layer_laid: fn(usize, u32, u32) -> u64,
-    /// Memory the card reads, for the pixels mods paint on screens.
+    /// memory the card reads, for the pixels mods paint on screens.
     pub screen_memory: crate::screens::MakeMemory,
 }
 
@@ -247,7 +247,7 @@ impl GpuServices {
     }
 }
 
-/// Host-supplied audio, VFS, VRAM, and GPU callbacks passed into [`load`].
+/// host-supplied audio, VFS, VRAM, and GPU callbacks passed into [`load`].
 #[derive(Clone, Copy)]
 pub struct HostServices {
     pub play_clip: audio::Play,
@@ -407,9 +407,9 @@ struct LogWorkerState {
     thread: Option<JoinHandle<()>>,
 }
 
-/// Asynchronous per-mod log writer backed by `<root>/.pengvin/logs/<mod-id>.log`.
+/// asynchronous per-mod log writer backed by `<root>/.pengvin/logs/<mod-id>.log`.
 ///
-/// Spawns its background writer thread lazily on the first log line so silent sessions and
+/// spawns its background writer thread lazily on the first log line so silent sessions and
 /// tests incur zero thread overhead.
 struct LogWorker {
     root: PathBuf,
@@ -527,7 +527,7 @@ struct ModContext {
     events: events::Client,
     watchers: file_hooks::Watchers,
     screens: screens::Watchers,
-    /// Its programs may have the network: see [`DiscoveredMod::network`].
+    /// its programs may have the network: see [`DiscoveredMod::network`].
     network: bool,
     services: HostServices,
     vfs_overrides: Mutex<Vec<u64>>,
@@ -1746,7 +1746,7 @@ extern "C" fn world_unregister_pre_upscale_ffi(ctx: usize, handle: u64) -> bool 
 
 // --- Loaded mod & runtime state ---
 
-/// Process-resident `dlopen` handle that intentionally never invokes `dlclose` on drop,
+/// process-resident `dlopen` handle that intentionally never invokes `dlclose` on drop,
 /// because native mods may spawn threads, install hooks, or register callbacks.
 #[derive(Debug)]
 struct ResidentLibrary(ManuallyDrop<Library>);
@@ -1759,7 +1759,7 @@ impl ResidentLibrary {
 
 struct Loaded {
     callbacks: ModCallbacks,
-    // Dropped first: its reload worker calls into the mod, which logs through `_host_api`.
+    // dropped first: its reload worker calls into the mod, which logs through `_host_api`.
     _compat: Option<compat::CompatHandle>,
     _host_api: PinnedHostApi,
     ctx: Box<ModContext>,
@@ -1824,7 +1824,7 @@ struct InitEnv {
     input_state: input::InputState,
     log_worker: Arc<LogWorker>,
     next_owner_id: usize,
-    /// The mods whose programs may have the network.
+    /// the mods whose programs may have the network.
     network: BTreeSet<String>,
 }
 
@@ -1982,7 +1982,7 @@ impl InitEnv {
         loaded: &[Loaded],
     ) {
         for m in loaded.iter().rev() {
-            // Its screens go first: their reads come on a thread of their own and would reach
+            // its screens go first: their reads come on a thread of their own and would reach
             // the mod after it shut down.
             m.ctx.screens.close();
             if let Some(stop) = m.callbacks.shutdown {
@@ -2049,7 +2049,7 @@ impl InitEnv {
             return Err(why);
         }
 
-        // Complete init-time cross-mod event handshakes (e.g. add-on discovery) before the title boots.
+        // complete init-time cross-mod event handshakes (e.g. add-on discovery) before the title boots.
         self.events_bus.drain_init();
 
         let has_discovered_mods = !catalog.is_empty();
@@ -2511,7 +2511,7 @@ impl ModRuntime {
             }
             let _guard = self.dispatch.write().unwrap_or_else(|e| e.into_inner());
             for m in self.loaded.iter().rev() {
-                // As in `abort_initialized`: no read reaches a mod once it shut down.
+                // as in `abort_initialized`: no read reaches a mod once it shut down.
                 m.ctx.screens.close();
                 if let Some(stop) = m.callbacks.shutdown {
                     // SAFETY: `user` is mod-owned and valid until after `shutdown` returns.
@@ -2656,9 +2656,9 @@ fn load_from_folder(
     env.finish(plan.all, loaded, retained_libraries, apply_patches, before_apply)
 }
 
-/// Starts the helper that starts programs for mods, if `folder` holds any to load. Called before
+/// starts the helper that starts programs for mods, if `folder` holds any to load. called before
 /// the title cuts its network, so programs of a mod that asks for it in its package can have it;
-/// [`load`] calls it otherwise. Once.
+/// [`load`] calls it otherwise. once.
 pub fn start_programs(folder: &Path) {
     let plan = packages::discover(folder);
     let loaded = || plan.load_order.iter().map(|&i| &plan.all[i]);
@@ -2667,12 +2667,12 @@ pub fn start_programs(folder: &Path) {
     }
 }
 
-/// Discovers native Linux mods in `folder`, loads valid mods in dependency order with per-mod
+/// discovers native Linux mods in `folder`, loads valid mods in dependency order with per-mod
 /// fault isolation, seals registration, and applies staged title patches.
 ///
 /// # Safety
-/// The main image is mapped at `base`, all built-in hooks are installed, and no title thread
-/// can run until this returns. Called once, serially, before the title starts.
+/// the main image is mapped at `base`, all built-in hooks are installed, and no title thread
+/// can run until this returns. called once, serially, before the title starts.
 pub unsafe fn load(
     folder: &Path,
     base: usize,
@@ -2681,14 +2681,14 @@ pub unsafe fn load(
 ) -> Result<()> {
     ensure!(MODS.get().is_none(), "native mods already loaded");
     crate::screens::set_memory(services.gpu.screen_memory);
-    // Before any mod starts, and so before the card opens: see `programs`.
+    // before any mod starts, and so before the card opens: see `programs`.
     start_programs(folder);
     TITLE_BASE.store(base, Ordering::Release);
     TITLE_IMAGE_SIZE.store(info.size_of_image as usize, Ordering::Release);
     NOTIFY_VRAM_WRITE.store(services.notify_vram_write as usize, Ordering::Release);
 
-    // Prepare verified title script natives before calling mod entry points so mods can resolve
-    // native hashes during initialization. Failures are non-fatal for mods not using natives.
+    // prepare verified title script natives before calling mod entry points so mods can resolve
+    // native hashes during initialization. failures are non-fatal for mods not using natives.
     if let Err(why) = unsafe { natives::prepare(folder, base, info) } {
         tracing::warn!(%why, "mods: script native discovery unavailable for this build");
     }
@@ -2716,14 +2716,14 @@ pub unsafe fn load(
     Ok(())
 }
 
-/// Isolated offline mod runtime for end-to-end `.so` integration tests without a live title image.
+/// isolated offline mod runtime for end-to-end `.so` integration tests without a live title image.
 #[doc(hidden)]
 pub struct OfflineRuntime(ModRuntime);
 
-/// Loads native mods from `folder` into an isolated runtime without patching a live title image.
+/// loads native mods from `folder` into an isolated runtime without patching a live title image.
 ///
 /// # Safety
-/// Any `.so` libraries discovered under `folder` are opened with `dlopen` and their
+/// any `.so` libraries discovered under `folder` are opened with `dlopen` and their
 /// `pengvin_mod_entry` entry points are executed as trusted ABI v1 native mods.
 #[doc(hidden)]
 pub unsafe fn load_offline(folder: &Path, services: HostServices) -> Result<OfflineRuntime> {
@@ -2850,7 +2850,7 @@ impl OfflineRuntime {
     }
 }
 
-/// Publishes a host-originated event to all subscribed mods (no-op when mods are inactive).
+/// publishes a host-originated event to all subscribed mods (no-op when mods are inactive).
 pub fn emit_host_event(topic: &str, payload: &[u8]) {
     if !is_active() {
         return;
@@ -2893,8 +2893,8 @@ fn parse_spawn_vehicle(payload: &str) -> Option<(u64, [f32; 3], f32)> {
     Some((model_key, [x, y, z], heading))
 }
 
-/// Intercepts host bridge topics emitted by mods via `events.emit(topic, payload)`.
-/// Returns `None` for normal mod-to-mod topics, `Some(true)` if handled, `Some(false)` on bad payload.
+/// intercepts host bridge topics emitted by mods via `events.emit(topic, payload)`.
+/// returns `None` for normal mod-to-mod topics, `Some(true)` if handled, `Some(false)` on bad payload.
 fn try_handle_host_event(bus: &events::Bus, topic: &str, payload: &str) -> Option<bool> {
     match topic {
         "pengvin:hud.step" => {
@@ -2926,20 +2926,20 @@ fn try_handle_host_event(bus: &events::Bus, topic: &str, payload: &str) -> Optio
     }
 }
 
-/// Shuts down all loaded mods in reverse load order and cleans up host resources.
+/// shuts down all loaded mods in reverse load order and cleans up host resources.
 pub fn shutdown() {
     if let Some(mods) = MODS.get() {
         mods.shutdown(true);
     }
 }
 
-/// Fast lock-free check used by input, DirectStorage, and HUD hot paths to skip mod work
+/// fast lock-free check used by input, DirectStorage, and HUD hot paths to skip mod work
 /// when `title.mods` is not configured or empty.
 pub fn is_active() -> bool {
     ACTIVE_MODS.load(Ordering::Relaxed)
 }
 
-/// Returns whether at least one native mod is actively loaded and running.
+/// returns whether at least one native mod is actively loaded and running.
 pub fn has_loaded_mods() -> bool {
     is_active()
         && MODS
@@ -2947,7 +2947,7 @@ pub fn has_loaded_mods() -> bool {
             .is_some_and(|m| !m.stopped.load(Ordering::Acquire) && !m.loaded.is_empty())
 }
 
-/// Returns whether the native Settings → PengVIn → Mods tab should be shown (`title.mods`
+/// returns whether the native Settings → PengVIn → Mods tab should be shown (`title.mods`
 /// configured and at least one mod active or discovered).
 pub fn has_settings_tab() -> bool {
     is_active()
@@ -3022,12 +3022,12 @@ pub fn capturing_hotkey() -> Option<u32> {
         .and_then(|m| m.capture.target())
 }
 
-/// Returns whether a live hotkey rebind capture is currently active in Settings → PengVIn → Mods.
+/// returns whether a live hotkey rebind capture is currently active in Settings → PengVIn → Mods.
 pub fn hotkey_capture_active() -> bool {
     CAPTURE_ACTIVE.load(Ordering::Acquire)
 }
 
-/// Alias for [`hotkey_capture_active`].
+/// alias for [`hotkey_capture_active`].
 pub fn menu_open() -> bool {
     hotkey_capture_active()
 }
@@ -3050,7 +3050,7 @@ pub fn reset_all_hotkeys() {
     }
 }
 
-/// Fast lock-free check returning `true` iff any mod overlay or active toast needs to be rendered
+/// fast lock-free check returning `true` iff any mod overlay or active toast needs to be rendered
 /// on this frame.
 pub fn has_overlay() -> bool {
     if !is_active() {
@@ -3059,7 +3059,7 @@ pub fn has_overlay() -> bool {
     MODS.get().is_some_and(ModRuntime::has_overlay)
 }
 
-/// Renders active mod overlays in load order, followed by corner toasts.
+/// renders active mod overlays in load order, followed by corner toasts.
 pub fn overlay(surface: &Overlay) {
     if let Some(mods) = MODS.get() {
         mods.render_overlay(surface);
@@ -3161,7 +3161,7 @@ pub fn pad(buttons: u32, left: f32, right: f32) -> u32 {
         .map_or(0, |mods| mods.process_pad(buttons, (left, right), true))
 }
 
-/// Key edges mods asked to send to the title since the last call.
+/// key edges mods asked to send to the title since the last call.
 pub fn drain_injected_keys() -> Vec<(u8, bool)> {
     input::state().drain_injected_keys()
 }
@@ -3203,7 +3203,7 @@ mod tests {
     #[test]
     fn failed_mod_entry_rolls_back_staged_actions_configs_and_patches() {
         let dir = tempfile::tempdir().unwrap();
-        // Heap-backed fake "title image" so `stage_patch` reads real mapped memory.
+        // heap-backed fake "title image" so `stage_patch` reads real mapped memory.
         let image = vec![0x90u8; 256];
         let base = image.as_ptr() as usize;
         let image_size = image.len() as u32;
@@ -3271,7 +3271,7 @@ mod tests {
                 },
                 0
             );
-            // Stage a valid patch at offset 32 (no collision) and a colliding patch at offset 16.
+            // stage a valid patch at offset 32 (no collision) and a colliding patch at offset 16.
             let exp = [0x90u8; 4];
             let new = [0x90u8, 0x90, 0x90, 0xCC];
             assert!(unsafe {
@@ -3280,7 +3280,7 @@ mod tests {
             assert!(!unsafe {
                 (api.hooks.stage_patch)(api.hooks.ctx, api.title_base + 16, exp.as_ptr(), new.as_ptr(), 4)
             });
-            // Acquire focus before refusing initialization; rollback must release it.
+            // acquire focus before refusing initialization; rollback must release it.
             assert!((api.input.focus)(api.input.ctx, true));
             false
         }
@@ -3290,13 +3290,13 @@ mod tests {
             _callbacks: *mut ModCallbacks,
         ) -> bool {
             let api = unsafe { &*host };
-            // Offset 32 must be free again because `failing_mod` was rolled back.
+            // offset 32 must be free again because `failing_mod` was rolled back.
             let exp = [0x90u8; 4];
             let new = [0xC3u8; 4];
             assert!(unsafe {
                 (api.hooks.stage_patch)(api.hooks.ctx, api.title_base + 32, exp.as_ptr(), new.as_ptr(), 4)
             });
-            // Offset 16 must still belong to `good_mod` and collide.
+            // offset 16 must still belong to `good_mod` and collide.
             assert!(!unsafe {
                 (api.hooks.stage_patch)(api.hooks.ctx, api.title_base + 16, exp.as_ptr(), new.as_ptr(), 4)
             });
@@ -3339,7 +3339,7 @@ mod tests {
                 None,
             )
             .unwrap();
-        // While `third-mod` is the current mod in staging, `good-mod`'s context cannot stage.
+        // while `third-mod` is the current mod in staging, `good-mod`'s context cannot stage.
         let exp = [0x90u8; 4];
         let new = [0xCCu8; 4];
         assert!(
@@ -3356,7 +3356,7 @@ mod tests {
         );
         loaded.push(third);
 
-        // Only `good-mod`'s actions and configs remain; `bad-mod`'s were completely rolled back.
+        // only `good-mod`'s actions and configs remain; `bad-mod`'s were completely rolled back.
         let actions = env.actions.snapshot();
         assert_eq!(actions.len(), 1);
         assert_eq!(actions[0].mod_id, "good-mod");
@@ -3419,7 +3419,7 @@ mod tests {
         unsafe extern "C" fn entry(host: *const HostApi, callbacks: *mut ModCallbacks) -> bool {
             let api = unsafe { &*host };
             let cb = unsafe { &mut *callbacks };
-            // A size no other test uses: the registry is process-wide.
+            // a size no other test uses: the registry is process-wide.
             let watcher = morfin_mod::screens::ScreenWatcher {
                 size: morfin_mod::screens::ScreenWatcher::SIZE_V1_4,
                 width: 207,
@@ -3437,7 +3437,7 @@ mod tests {
             handle != 0
         }
 
-        // The title stops; or loading fails after the mod started.
+        // the title stops; or loading fails after the mod started.
         for fails in [false, true] {
             WATCHED_AT_SHUTDOWN.lock().unwrap().clear();
             let dir = tempfile::tempdir().unwrap();
@@ -3512,7 +3512,7 @@ mod tests {
             input::InputState::new(),
         );
         env.network.insert("asked".to_owned());
-        // No helper runs in these tests: a request it would see is answered `ENOSYS`.
+        // no helper runs in these tests: a request it would see is answered `ENOSYS`.
         let cases = [("asked", libc::ENOSYS), ("did-not-ask", libc::EACCES)];
         let mut loaded = Vec::new();
         for (id, want) in cases {
@@ -3771,7 +3771,7 @@ mod tests {
         let action_id = sections[0].hotkeys[0].id;
         assert_eq!(sections[0].hotkeys[0].combined_display, "G / A");
 
-        // While not capturing, focused mod receives keys and gamepad normally.
+        // while not capturing, focused mod receives keys and gamepad normally.
         runtime.process_keys(&[VK_A], t0, false);
         runtime.process_keys(&[], t0, false);
         assert_eq!(counters.key_hits.load(Ordering::Relaxed), 1);
@@ -3779,7 +3779,7 @@ mod tests {
         assert_eq!(runtime.process_gamepad_mut(0, &mut p), 0);
         assert_eq!(counters.pad_hits.load(Ordering::Relaxed), 1);
 
-        // Start hotkey capture even though `focused-mod` owns exclusive focus.
+        // start hotkey capture even though `focused-mod` owns exclusive focus.
         assert!(!runtime.start_hotkey_capture(9999, false));
         assert!(runtime.start_hotkey_capture(action_id, false));
         assert!(runtime.hotkey_capture_active());
@@ -3787,13 +3787,13 @@ mod tests {
         assert!(runtime.settings_sections()[0].hotkeys[0].capturing);
         assert!(runtime.captures(VK_A), "active capture must suppress all keys");
 
-        // While capturing, focused mod callbacks are completely suppressed.
+        // while capturing, focused mod callbacks are completely suppressed.
         let before_k = counters.key_hits.load(Ordering::Relaxed);
         let before_p = counters.pad_hits.load(Ordering::Relaxed);
         assert_eq!(runtime.process_gamepad_mut(0, &mut p), u32::MAX);
         assert_eq!(counters.pad_hits.load(Ordering::Relaxed), before_p);
 
-        // Binding F8 finishes capture, keeps F8 suppressed until release, and sets dirty.
+        // binding F8 finishes capture, keeps F8 suppressed until release, and sets dirty.
         runtime.process_keys(&[VK_F8], t0, false);
         assert!(!runtime.hotkey_capture_active());
         assert!(runtime.capture.take_dirty());
@@ -3811,7 +3811,7 @@ mod tests {
             "F8 / A"
         );
 
-        // Gamepad chord capture (LB+RB+View) commits on release while preserving key chord.
+        // gamepad chord capture (LB+RB+View) commits on release while preserving key chord.
         assert!(runtime.start_hotkey_capture(action_id, false));
         let pad_chord = PAD_LEFT_SHOULDER | PAD_RIGHT_SHOULDER | PAD_VIEW;
         assert_eq!(runtime.process_pad(pad_chord, (0.0, 0.0), false), u32::MAX);
@@ -3821,7 +3821,7 @@ mod tests {
         assert_eq!(runtime.actions.snapshot()[0].pad, PadChord::new(pad_chord));
         assert_eq!(runtime.actions.snapshot()[0].key, KeyChord::key(VK_F8));
 
-        // Cancelling via Esc suppresses Esc until release so Pause Settings never closes.
+        // cancelling via Esc suppresses Esc until release so Pause Settings never closes.
         assert!(runtime.start_hotkey_capture(action_id, false));
         runtime.process_keys(&[VK_ESCAPE], t0, false);
         assert!(!runtime.hotkey_capture_active());
@@ -3833,13 +3833,13 @@ mod tests {
         runtime.process_keys(&[], t0, false);
         assert!(!runtime.captures(VK_ESCAPE));
 
-        // Focused mod receives keys again once capture has ended.
+        // focused mod receives keys again once capture has ended.
         runtime.process_keys(&[VK_A], t0, false);
         runtime.process_keys(&[], t0, false);
         assert_eq!(counters.key_hits.load(Ordering::Relaxed), before_k + 1);
 
-        // Regression check for `sync_key_held` during rebind capture:
-        // Bind action to VK_RETURN, then press VK_RETURN, start capture while VK_RETURN is held,
+        // regression check for `sync_key_held` during rebind capture:
+        // bind action to VK_RETURN, then press VK_RETURN, start capture while VK_RETURN is held,
         // release VK_RETURN while capturing, and cancel via VK_ESCAPE so only `sync_key_held`
         // clears `ActionRegistry::held_keys[VK_RETURN]`.
         assert!(runtime.start_hotkey_capture(action_id, false));
@@ -3848,7 +3848,7 @@ mod tests {
         assert_eq!(runtime.actions.snapshot()[0].key, KeyChord::key(VK_RETURN));
 
         runtime.process_keys(&[VK_RETURN], t0, false);
-        // Self-focus allows `focused-mod`'s own hotkey to fire once here; drain so the
+        // self-focus allows `focused-mod`'s own hotkey to fire once here; drain so the
         // `sync_key_held` check below measures only the post-capture press.
         runtime.actions.drain_pending();
         let hits_before_capture_release = counters.action_hits.load(Ordering::Relaxed);
@@ -3863,7 +3863,7 @@ mod tests {
         runtime.process_keys(&[], t0, false);
         assert!(!runtime.hotkey_capture_active());
 
-        // Release exclusive mod focus, then press Enter once.
+        // release exclusive mod focus, then press Enter once.
         runtime.loaded[0].ctx.input.focus(false);
         runtime.process_keys(&[VK_RETURN], t0, false);
         runtime.process_keys(&[], t0, false);
@@ -3874,7 +3874,7 @@ mod tests {
             "VK_RETURN released during capture must not stay stuck in ActionRegistry::held_keys"
         );
 
-        // Regression check: holding a consumed hotkey past repeat delay must NOT leak repeat edges
+        // regression check: holding a consumed hotkey past repeat delay must NOT leak repeat edges
         // (`repeats >= 1`) to `ModCallbacks::on_key` and must not re-fire the action.
         let key_hits_before_repeat = counters.key_hits.load(Ordering::Relaxed);
         let t_press = t0 + Duration::from_secs(1);
@@ -4303,7 +4303,7 @@ mod tests {
         runtime.render_overlay(&surface);
         assert_eq!(rect_hits.load(Ordering::Relaxed), 1);
 
-        // Fire Ctrl+F7 hotkey -> hides overlay, pushes toast, persists config.
+        // fire Ctrl+F7 hotkey -> hides overlay, pushes toast, persists config.
         let t0 = Instant::now();
         runtime.process_keys(&[VK_CONTROL, VK_F7], t0, false);
         runtime.process_keys(&[], t0, false);
@@ -4312,7 +4312,7 @@ mod tests {
         let saved = std::fs::read_to_string(dir.path().join(".pengvin/config/sdk-mod.toml")).unwrap();
         assert!(saved.contains("enabled = false"), "got:\n{saved}");
 
-        // Exercise the native Settings bridge: read sections, mutate configs, trigger Ping, reset.
+        // exercise the native Settings bridge: read sections, mutate configs, trigger Ping, reset.
         let sections = runtime.settings_sections();
         assert_eq!(sections.len(), 1);
         assert_eq!(sections[0].mod_id, "sdk-mod");
@@ -4330,12 +4330,12 @@ mod tests {
         runtime.run_tick(4, true);
         assert_eq!(counters.pings.load(Ordering::Relaxed), 1);
 
-        // Reset scale item and verify only scale returned to default.
+        // reset scale item and verify only scale returned to default.
         assert!(runtime.config.reset_item(scale_id));
         assert_eq!(runtime.config.get_float(scale_id), 1.0);
         assert_eq!(runtime.config.get_choice(corner_id), 1);
 
-        // Reset all settings restores corner as well.
+        // reset all settings restores corner as well.
         runtime.config.reset_all();
         assert_eq!(runtime.config.get_choice(corner_id), 0);
 
@@ -4447,7 +4447,7 @@ mod tests {
             unsafe { morfin_mod::run_entry::<V11Mod>(host, callbacks) }
         }
 
-        // Verify `patch_live` on an RX mapping.
+        // verify `patch_live` on an RX mapping.
         let page = morfin_linux::mem::page_size();
         let mut mapping = morfin_linux::mem::Mapping::anonymous(page, morfin_linux::mem::Access::ReadWrite).unwrap();
         let rx_addr = mapping.addr();
@@ -4504,7 +4504,7 @@ mod tests {
         assert_eq!(hud.len(), 3, "expected query + step(+1) + step(-1): {hud:?}");
         assert_eq!(hud[0], hud[2]);
 
-        // Shutdown automatically clears observers, external overlay, and card-grab notify.
+        // shutdown automatically clears observers, external overlay, and card-grab notify.
         runtime.shutdown(false);
         assert!(!runtime.script_observers.has_any());
         assert_eq!(EXT_OVERLAY_CLEARS.load(Ordering::Relaxed), 1);

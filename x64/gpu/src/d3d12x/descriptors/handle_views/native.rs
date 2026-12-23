@@ -1,6 +1,6 @@
-//! A table write with no known source identifies a handle only by its words.
-//! Placeholders therefore get distinct `MIN_LOD` clamps ([`Placeholders`]).
-//! Within one handle, several views can clamp to the same words. Follow the
+//! a table write with no known source identifies a handle only by its words.
+//! placeholders therefore get distinct `MIN_LOD` clamps ([`Placeholders`]).
+//! within one handle, several views can clamp to the same words. follow the
 //! view at each slot we publish or copy so they can separate on the next show.
 
 use std::collections::{HashMap, HashSet};
@@ -128,7 +128,7 @@ impl NativeViews {
         self.counts[what].fetch_add(n, Relaxed);
     }
 
-    /// Drains the title's table-write log before the holders are read, so a slot its writers filled since the last drain is a holder too.
+    /// drains the title's table-write log before the holders are read, so a slot its writers filled since the last drain is a holder too.
     fn drain(&self) {
         slot_map::drain_table_log();
     }
@@ -228,8 +228,8 @@ impl NativeViews {
             let found: SmallVec<[(HeldSlot, &Moved); 2]> = holders
                 .into_iter()
                 .filter_map(|held| {
-                    // A late table copy can replace a direct store with different words.
-                    // Prefer its recorded view when both still agree.
+                    // a late table copy can replace a direct store with different words.
+                    // prefer its recorded view when both still agree.
                     let target = targets
                         .iter()
                         .find(|m| m.words == held.words && m.view == held.view)
@@ -379,7 +379,7 @@ impl Card for NativeViews {
         Some(ImageSlotWords { slot: host.words? })
     }
 
-    /// The words are entered in the slot map under the handle's key, under its shard lock, with
+    /// the words are entered in the slot map under the handle's key, under its shard lock, with
     /// the write.
     fn store(
         &self,
@@ -611,8 +611,8 @@ impl Drop for NativeViews {
 }
 
 impl HandleViews<NativeViews> {
-    /// Retired only after every command buffer open then, or closed since its views began to be made ([`Gone::since`]), has retired.
-    /// Not since 0: a list the title closed once and keeps would hold every view and texture let go after it was opened.
+    /// retired only after every command buffer open then, or closed since its views began to be made ([`Gone::since`]), has retired.
+    /// not since 0: a list the title closed once and keeps would hold every view and texture let go after it was opened.
     pub(crate) fn native_after_lists(card: NativeViews) -> Self {
         Self::new(card, |gone: Gone<NativeViews>| {
             let since = gone.since();
@@ -626,7 +626,7 @@ const SIDE_2D: u32 = 64;
 const SIDE_1D: u32 = 4096;
 const SIDE_3D: u32 = 32;
 
-/// The clamp of a placeholder, in 1/256 of a level: the `T#`'s `MIN_LOD` is 8 fractional bits.
+/// the clamp of a placeholder, in 1/256 of a level: the `T#`'s `MIN_LOD` is 8 fractional bits.
 const STEPS: u32 = 256;
 
 struct Clamps {
@@ -695,7 +695,7 @@ struct Placeholders {
     shared: HashSet<VkImageView>,
 }
 
-/// The kind of image a view kind is of: its D3D12 dimension (2: 1D, 3: 2D, 4: 3D).
+/// the kind of image a view kind is of: its D3D12 dimension (2: 1D, 3: 2D, 4: 3D).
 fn pool_shape(view_type: u32) -> u32 {
     match view_type {
         VK_IMAGE_VIEW_TYPE_1D | VK_IMAGE_VIEW_TYPE_1D_ARRAY => 2,

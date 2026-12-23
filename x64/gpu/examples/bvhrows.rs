@@ -466,7 +466,7 @@ fn record(index: usize, case: &Case) -> [u32; 16] {
     words.try_into().unwrap()
 }
 
-/// The 64 records of one dispatch. Every lane runs the instruction, so the spare ones repeat the
+/// the 64 records of one dispatch. every lane runs the instruction, so the spare ones repeat the
 /// last ray: a zero record would make them read node 0.
 fn batch(first: usize, cases: &[Case]) -> Vec<u32> {
     (0..64)

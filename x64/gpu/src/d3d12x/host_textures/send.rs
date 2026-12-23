@@ -54,7 +54,7 @@ impl Shows {
         self.shows.is_empty()
     }
 
-    /// The shows `now` takes, then the rest.
+    /// the shows `now` takes, then the rest.
     pub fn split(self, now: impl Fn(u64) -> bool) -> (Shows, Shows) {
         let mut taken = self.shows;
         let rest = taken.extract_if(.., |s| !now(s.handle)).collect();

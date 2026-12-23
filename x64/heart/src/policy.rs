@@ -24,8 +24,8 @@ pub enum PolicyError {
     },
 }
 
-/// Every tool that writes title-derived output must validate its destination with this first.
-/// Returns `Ok` only if `path` is outside every PengVIn source tree, or under [`LOCAL_DIR`].
+/// every tool that writes title-derived output must validate its destination with this first.
+/// returns `Ok` only if `path` is outside every PengVIn source tree, or under [`LOCAL_DIR`].
 pub fn ensure_outside_repo(path: &Path) -> Result<(), PolicyError> {
     let resolved = resolve(path)?;
 

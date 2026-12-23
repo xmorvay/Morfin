@@ -1,4 +1,4 @@
-//! The screens table (ABI v1.4): one mod's watchers and paints, served by [`crate::screens`].
+//! the screens table (ABI v1.4): one mod's watchers and paints, served by [`crate::screens`].
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -7,13 +7,13 @@ use morfin_mod::screens::{ScreenPaint, ScreenPoint, ScreenReadFn, ScreenWatcher,
 
 use crate::screens::{self, Paint, Point, Rect, ScreenWatch, Style, Wanted};
 
-/// A mod's read callback, copied out of its watcher at `watch`.
+/// a mod's read callback, copied out of its watcher at `watch`.
 struct Ffi {
     on_read: Option<ScreenReadFn>,
     user: usize,
 }
 
-// The callback's thread safety and its not unwinding are the mod's side of the table's contract.
+// the callback's thread safety and its not unwinding are the mod's side of the table's contract.
 impl ScreenWatch for Ffi {
     fn read(&self, screen: u64, rgba: &[u8]) {
         if let Some(on_read) = self.on_read {
@@ -23,11 +23,11 @@ impl ScreenWatch for Ffi {
     }
 }
 
-// A grown struct needs a read of only the fields a mod's `size` covers.
+// a grown struct needs a read of only the fields a mod's `size` covers.
 const _: () = assert!(size_of::<ScreenWatcher>() == ScreenWatcher::SIZE_V1_4 as usize);
 const _: () = assert!(size_of::<ScreenPaint>() == ScreenPaint::SIZE_V1_4 as usize);
 
-/// One mod's watchers: the only handles it may use, all removed when it closes.
+/// one mod's watchers: the only handles it may use, all removed when it closes.
 #[derive(Default)]
 pub(super) struct Watchers {
     /// `None` once the mod has closed.
@@ -41,7 +41,7 @@ impl Watchers {
         }
     }
 
-    /// The table, its `ctx` this owner, which must stay where it is while the table is in use.
+    /// the table, its `ctx` this owner, which must stay where it is while the table is in use.
     pub(super) fn api(&self) -> ScreensApi {
         ScreensApi {
             ctx: std::ptr::from_ref(self) as usize,
@@ -51,7 +51,7 @@ impl Watchers {
         }
     }
 
-    /// Removes every watcher the mod has, and refuses it new ones.
+    /// removes every watcher the mod has, and refuses it new ones.
     pub(super) fn close(&self) {
         let handles = self
             .handles
@@ -69,7 +69,7 @@ impl Watchers {
     }
 }
 
-/// The owner a table's `ctx` names.
+/// the owner a table's `ctx` names.
 ///
 /// # Safety
 /// `ctx` is 0 or a `Watchers` that [`Watchers::api`] made the table from, still in place.
@@ -78,7 +78,7 @@ unsafe fn owner<'a>(ctx: usize) -> Option<&'a Watchers> {
     (ctx != 0).then(|| unsafe { &*(ctx as *const Watchers) })
 }
 
-/// Registers a copy of the mod's watcher. 0 if it is null, its `size` is below v1.4's, the mod has
+/// registers a copy of the mod's watcher. 0 if it is null, its `size` is below v1.4's, the mod has
 /// closed, or the registry refuses it; a larger `size` from a newer mod is accepted and only the
 /// v1.4 fields read.
 unsafe extern "C" fn watch(ctx: usize, watcher: *const ScreenWatcher, user: usize) -> u64 {
@@ -108,7 +108,7 @@ unsafe extern "C" fn watch(ctx: usize, watcher: *const ScreenWatcher, user: usiz
         read: (w.read_width != 0).then_some(read),
         every: Duration::from_millis(u64::from(w.read_every_ms)),
     };
-    // Held across the registration, so a mod closing now cannot miss the new watcher.
+    // held across the registration, so a mod closing now cannot miss the new watcher.
     let mut handles = owner.handles.lock().unwrap_or_else(|e| e.into_inner());
     let Some(handles) = handles.as_mut() else {
         return 0;
@@ -124,7 +124,7 @@ unsafe extern "C" fn watch(ctx: usize, watcher: *const ScreenWatcher, user: usiz
     handle
 }
 
-/// Removes one of the mod's own watchers. The mod's list is let go before the registry waits for
+/// removes one of the mod's own watchers. the mod's list is let go before the registry waits for
 /// the watcher's reads in flight, so a read callback can still use the mod's other watchers.
 unsafe extern "C" fn unwatch(ctx: usize, handle: u64) -> bool {
     // SAFETY: the table's `ctx`.
@@ -144,7 +144,7 @@ unsafe extern "C" fn unwatch(ctx: usize, handle: u64) -> bool {
     screens::unwatch(handle)
 }
 
-/// Copies the mod's pixels into memory the card reads and hands them to the registry. False if
+/// copies the mod's pixels into memory the card reads and hands them to the registry. false if
 /// the handle is not the mod's, `paint` is null, its `size` is below v1.4's or its `stride` short
 /// of a row, or the registry refuses it, which it is asked before anything is copied.
 unsafe extern "C" fn paint(ctx: usize, handle: u64, paint: *const ScreenPaint) -> bool {
@@ -222,7 +222,7 @@ mod tests {
     use super::*;
     use std::time::Instant;
 
-    /// A watcher of `width` x 9. The registry is process-wide, so each test watches a width no
+    /// a watcher of `width` x 9. the registry is process-wide, so each test watches a width no
     /// other test uses.
     fn watcher(size: u32, width: u32) -> ScreenWatcher {
         ScreenWatcher {
@@ -306,7 +306,7 @@ mod tests {
         );
     }
 
-    /// What a read callback of the test below needs: the mod's table, its other watcher, and
+    /// what a read callback of the test below needs: the mod's table, its other watcher, and
     /// where to say how its paint went.
     struct Reading {
         ctx: usize,
@@ -316,7 +316,7 @@ mod tests {
         painted: std::sync::mpsc::SyncSender<bool>,
     }
 
-    /// Once its watcher is being removed, paints with the mod's other watcher.
+    /// once its watcher is being removed, paints with the mod's other watcher.
     unsafe extern "C" fn paint_while_removed(user: usize, _: u64, _: *const u8, _: usize) {
         // SAFETY: the test lends its `Reading` for as long as reads can come.
         let reading = unsafe { &*(user as *const Reading) };
@@ -381,7 +381,7 @@ mod tests {
             .store(other, std::sync::atomic::Ordering::Release);
         screens::deliver(first, 1, screens::memory(4));
         on_start.recv().expect("the read reaches the mod");
-        // SAFETY: a live owner. It returns once the read callback has.
+        // SAFETY: a live owner. it returns once the read callback has.
         let removing = std::thread::spawn(move || unsafe { unwatch(ctx, first) });
         let got = on_paint.recv_timeout(std::time::Duration::from_secs(10));
         assert_eq!(
@@ -399,7 +399,7 @@ mod tests {
         let ctx = mine.api().ctx;
         // SAFETY: a live watcher and owner.
         let handle = unsafe { watch(ctx, &watcher(ScreenWatcher::SIZE_V1_4, 217), 0) };
-        // Two rows of one pixel, 8 bytes apart; the bytes between them are not part of the paint.
+        // two rows of one pixel, 8 bytes apart; the bytes between them are not part of the paint.
         let pixels = [1u8, 2, 3, 4, 9, 9, 9, 9, 5, 6, 7, 8];
         let mut p = ScreenPaint {
             size: ScreenPaint::SIZE_V1_4,

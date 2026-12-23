@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Condvar, LazyLock, Mutex};
 
-/// Maximum number of threads (caller + background workers) participating in a shared feed/scan
+/// maximum number of threads (caller + background workers) participating in a shared feed/scan
 /// parallel dispatch.
 pub const MAX_THREADS: usize = 8;
 
@@ -62,7 +62,7 @@ impl WorkPool {
             state.task = Some(task);
             self.shared.wake.notify_all();
         }
-        // Calling thread participates as `tid = 0`.
+        // calling thread participates as `tid = 0`.
         work(0);
         for _ in 0..512 {
             if self.shared.remaining.load(Ordering::Acquire) == 0 {
@@ -79,7 +79,7 @@ impl WorkPool {
 }
 
 static POOL: LazyLock<WorkPool> = LazyLock::new(|| {
-    // Use at most half the host's hardware threads (capped at MAX_THREADS) so feed diffing and
+    // use at most half the host's hardware threads (capped at MAX_THREADS) so feed diffing and
     // page-table scanning share one worker pool and leave headroom for the title and compile pool.
     let max_workers = (std::thread::available_parallelism()
         .map(|n| n.get())
@@ -96,7 +96,7 @@ static POOL: LazyLock<WorkPool> = LazyLock::new(|| {
         done: Condvar::new(),
         remaining: AtomicUsize::new(0),
     }));
-    // Count only workers that actually spawned so `dispatch` never waits on a missing thread.
+    // count only workers that actually spawned so `dispatch` never waits on a missing thread.
     let mut threads = 1usize;
     for wid in 0..max_workers {
         let tid = threads;
@@ -141,12 +141,12 @@ static POOL: LazyLock<WorkPool> = LazyLock::new(|| {
     }
 });
 
-/// Total threads available in the shared feed/scan pool (caller + spawned background workers).
+/// total threads available in the shared feed/scan pool (caller + spawned background workers).
 pub fn threads() -> usize {
     POOL.threads
 }
 
-/// Runs `work(tid)` across `active.clamp(1, threads())` threads (`tid = 0` on the caller,
+/// runs `work(tid)` across `active.clamp(1, threads())` threads (`tid = 0` on the caller,
 /// `1..active` on the shared background workers), blocking until every active thread finishes.
 pub fn run<F: Fn(usize) + Sync>(active: usize, work: F) {
     POOL.dispatch(active, &work);

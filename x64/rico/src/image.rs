@@ -111,7 +111,7 @@ impl Image {
     }
 
     /// # Safety
-    /// The slot's page is readable and no title thread writes it.
+    /// the slot's page is readable and no title thread writes it.
     pub unsafe fn read_pointer(&self, rva: u32) -> Result<usize, SlotError> {
         let slot = self.pointer_slot(rva)?;
         // SAFETY: an aligned slot inside the image, per `pointer_slot` and the caller.
@@ -119,7 +119,7 @@ impl Image {
     }
 
     /// # Safety
-    /// No title thread uses the slot while it is written.
+    /// no title thread uses the slot while it is written.
     pub unsafe fn write_pointer(&self, rva: u32, pointer: usize) -> Result<(), SlotError> {
         let slot = self.pointer_slot(rva)?;
         let bytes = pointer.to_ne_bytes();

@@ -15,7 +15,7 @@ fn never_over() -> bool {
     false
 }
 
-/// A world where a teleport lands where it was asked and every place is loaded.
+/// a world where a teleport lands where it was asked and every place is loaded.
 #[derive(Default)]
 struct Fake {
     at: Cell<[f32; 3]>,
@@ -45,8 +45,8 @@ impl World for Fake {
     }
 }
 
-/// Ticks at 100 ms a frame until the scene ends, the presenter taking each shot `take` frames after it is
-/// asked with what `shoot` gives. Gives the end, the steps the world saw and the shots asked, in order.
+/// ticks at 100 ms a frame until the scene ends, the presenter taking each shot `take` frames after it is
+/// asked with what `shoot` gives. gives the end, the steps the world saw and the shots asked, in order.
 type Shoot = fn(&Path) -> Result<PathBuf, String>;
 
 fn run(text: &str, take: u32, shoot: Shoot) -> (End, Vec<String>, Vec<PathBuf>) {
@@ -146,7 +146,7 @@ fn the_scene_waits_for_the_world_and_holds_while_the_ped_is_gone() {
     for frame in 0..up - 2 {
         assert_eq!(scene.tick(frame, true, &world), None);
     }
-    // The ped going away restarts its readiness, not the scene.
+    // the ped going away restarts its readiness, not the scene.
     assert_eq!(scene.tick(0, false, &world), None);
     for frame in 0..READY_TICKS - 1 {
         assert_eq!(scene.tick(frame, true, &world), None);
@@ -209,7 +209,7 @@ fn each_built_in_scene_parses_and_takes_a_shot() {
     }
 }
 
-/// The presenter's side of a shot on another thread: takes what is asked and answers `with`.
+/// the presenter's side of a shot on another thread: takes what is asked and answers `with`.
 fn present(asks: &'static Shots, with: Result<PathBuf, String>) -> std::thread::JoinHandle<PathBuf> {
     std::thread::spawn(move || {
         let (turn, path) = loop {
@@ -238,7 +238,7 @@ fn an_asker_that_waits_is_answered_with_what_the_presenter_made_of_its_shot() {
 #[test]
 fn a_shot_given_up_answers_nobody_when_it_ends_late() {
     let asks: &'static Shots = Box::leak(Box::new(Shots::new()));
-    // Nothing presents: the wait runs out with the shot still wanted.
+    // nothing presents: the wait runs out with the shot still wanted.
     assert!(asks.ask_and_wait(PathBuf::from("/photos/late.png"), Duration::ZERO).is_err());
     assert_eq!(asks.wanted(), None, "a shot given up is not taken later");
     asks.taken(0, Ok(PathBuf::from("/photos/late.png")));
@@ -251,7 +251,7 @@ fn a_shot_given_up_answers_nobody_when_it_ends_late() {
 #[test]
 fn a_shot_given_up_while_it_is_taken_does_not_answer_the_next_one() {
     let asks: &'static Shots = Box::leak(Box::new(Shots::new()));
-    // The presenter takes the first shot and is slow to write it; its asker gives up meanwhile.
+    // the presenter takes the first shot and is slow to write it; its asker gives up meanwhile.
     let gives_up = std::thread::spawn(move || asks.ask_and_wait(PathBuf::from("/photos/first.png"), Duration::from_millis(200)));
     let (first, _) = loop {
         match asks.wanted() {
@@ -263,7 +263,7 @@ fn a_shot_given_up_while_it_is_taken_does_not_answer_the_next_one() {
         }
     };
     assert!(gives_up.join().unwrap().is_err());
-    // The second shot is in the presenter's hands when the first one ends.
+    // the second shot is in the presenter's hands when the first one ends.
     let asker = std::thread::spawn(move || asks.ask_and_wait(PathBuf::from("/photos/second.png"), Duration::from_secs(60)));
     let (second, path) = loop {
         match asks.wanted() {

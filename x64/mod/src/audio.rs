@@ -1,12 +1,12 @@
-//! Host audio services: 8-slot clips, streaming PCM, 3D spatial voices, and APU PCM taps.
+//! host audio services: 8-slot clips, streaming PCM, 3D spatial voices, and APU PCM taps.
 
 use crate::Utf8;
 
-/// Callback invoked on decoded title APU PCM buffers (`samples` is interleaved f32, editable in place).
+/// callback invoked on decoded title APU PCM buffers (`samples` is interleaved f32, editable in place).
 pub type PcmTapFn =
     unsafe extern "C" fn(user: usize, rate: u32, channels: u16, samples: *mut f32, sample_count: usize);
 
-/// Raw C-ABI table for mod audio playback and APU taps.
+/// raw C-ABI table for mod audio playback and APU taps.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct AudioApi {
@@ -26,7 +26,7 @@ pub struct AudioApi {
     pub clip_stop: unsafe extern "C" fn(ctx: usize, slot: u32),
     pub clip_is_playing: unsafe extern "C" fn(ctx: usize, slot: u32) -> bool,
 
-    // Multi-voice streaming PCM
+    // multi-voice streaming PCM
     pub stream_open: unsafe extern "C" fn(ctx: usize, rate: u32, channels: u16, gain: f32) -> u32,
     pub stream_write:
         unsafe extern "C" fn(ctx: usize, handle: u32, samples: *const f32, sample_count: usize) -> usize,
@@ -62,7 +62,7 @@ pub struct AudioApi {
     pub unregister_apu_tap: unsafe extern "C" fn(ctx: usize, handle: u64) -> bool,
 }
 
-/// Safe Rust wrapper around [`AudioApi`].
+/// safe Rust wrapper around [`AudioApi`].
 #[derive(Clone, Copy)]
 pub struct Audio {
     api: AudioApi,

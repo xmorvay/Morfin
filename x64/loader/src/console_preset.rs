@@ -1,10 +1,10 @@
-//! The console graphics preset the title loads at start.
+//! the console graphics preset the title loads at start.
 //!
 //! `CSystemSettings_SelectConsolePreset` (+0x5b56bc0) picks the Xbox Series X preset key
 //! (0xBEEFBABE) or the Series S one (0xDEADBEEF) and applies that named preset from presets.zmt.
-//! Its `mov eax, 0xbeefbabe` at +0x5b56bd4 and `mov edx, 0xdeadbeef` at +0x5b56bd9 take any key the
-//! file holds; both get the asked key, so the console does not matter. The file's presets: Series S
-//! 0xDEADBEEF, Series X 0xBEEFBABE, PS5 0xCAFED00D, PS5 Pro 0xCAFEBABE and SafeMode 0x7C3F7B63. The
+//! its `mov eax, 0xbeefbabe` at +0x5b56bd4 and `mov edx, 0xdeadbeef` at +0x5b56bd9 take any key the
+//! file holds; both get the asked key, so the console does not matter. the file's presets: Series S
+//! 0xDEADBEEF, Series X 0xBEEFBABE, PS5 0xCAFED00D, PS5 Pro 0xCAFEBABE and SafeMode 0x7C3F7B63. the
 //! PS5 Pro key was found by Hufflez's Linux build of the title (patches/graphics.preset-select.toml),
 //! which binds the same bytes in game_scarlett_master.exe.
 
@@ -22,13 +22,13 @@ const SELECT: Site = Site {
     ],
 };
 
-/// The console presets' keys in presets.zmt.
+/// the console presets' keys in presets.zmt.
 pub const SERIES_S: u32 = 0xDEAD_BEEF;
 pub const SERIES_X: u32 = 0xBEEF_BABE;
 pub const PS5: u32 = 0xCAFE_D00D;
 pub const PS5_PRO: u32 = 0xCAFE_BABE;
 
-/// Makes the title select the preset `key` on either console.
+/// makes the title select the preset `key` on either console.
 ///
 /// # Safety
 /// `base..base + size` is the title's mapped image.
@@ -41,7 +41,7 @@ pub unsafe fn apply(base: usize, size: usize, key: u32) {
         println!("{text}");
         return;
     }
-    // Pool 2 and the transient (RT pool) pages are sized for the preset by pool_sizes::apply.
+    // pool 2 and the transient (RT pool) pages are sized for the preset by pool_sizes::apply.
     let mut code = SELECT.bytes.to_vec();
     code[4..8].copy_from_slice(&key.to_le_bytes());
     code[9..13].copy_from_slice(&key.to_le_bytes());

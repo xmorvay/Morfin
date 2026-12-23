@@ -117,7 +117,7 @@ fn open() -> Result<Fds, i32> {
     Ok(Fds { uffd, pagemap })
 }
 
-/// The userfaultfd (kept open for the life of the process: closing it would drop every
+/// the userfaultfd (kept open for the life of the process: closing it would drop every
 /// registration) and `/proc/self/pagemap`.
 fn fds() -> io::Result<&'static Fds> {
     static FDS: OnceLock<Result<Fds, i32>> = OnceLock::new();
@@ -156,8 +156,8 @@ pub fn register(at: usize, len: usize) -> io::Result<()> {
 
 static SIGNALLED: AtomicI32 = AtomicI32::new(-1);
 
-/// The userfaultfd whose write protection the kernel does not resolve: the first write to a
-/// protected page is a `SIGBUS` at the writing thread. Kept open for the life of the process.
+/// the userfaultfd whose write protection the kernel does not resolve: the first write to a
+/// protected page is a `SIGBUS` at the writing thread. kept open for the life of the process.
 pub fn signalled() -> io::Result<()> {
     static OPENED: OnceLock<Result<(), i32>> = OnceLock::new();
     OPENED
@@ -185,7 +185,7 @@ pub fn register_signalled(at: usize, len: usize) -> io::Result<()> {
     Ok(())
 }
 
-/// Takes (`away`) or gives back the write access of `[at, end)` through the signalled userfaultfd.
+/// takes (`away`) or gives back the write access of `[at, end)` through the signalled userfaultfd.
 pub fn signalled_write(at: usize, end: usize, away: bool) -> bool {
     let mut arg = UffdioWriteprotect {
         start: at as u64,
@@ -264,7 +264,7 @@ fn scan_with(
     Ok(end)
 }
 
-// Before 6.8.10 (and in early 6.9 release candidates), the IS_WRITTEN-only scan could skip
+// before 6.8.10 (and in early 6.9 release candidates), the IS_WRITTEN-only scan could skip
 // written, non-present pages (upstream 2c7ad9a590d1 / stable 754a1b3e6590).
 pub(super) fn fast_drain_release(release: &str) -> bool {
     let end = release
@@ -447,7 +447,7 @@ fn drain_parallel(at: usize, end: usize, threads: usize, pages: &mut Vec<usize>)
     Ok(end)
 }
 
-// The kernel has a fast path for IS_WRITTEN alone. Reject a lost registration
+// the kernel has a fast path for IS_WRITTEN alone. reject a lost registration
 // instead of silently omitting writes from a replacement mapping.
 pub(super) fn drain(at: usize, end: usize, pages: &mut Vec<usize>) -> io::Result<usize> {
     let _draining = morfin_probe::span!("dirty: kernel::drain");
@@ -505,7 +505,7 @@ pub fn unprotect(at: usize, len: usize) -> io::Result<()> {
     Ok(())
 }
 
-/// The stretches of `[at, at + len)` not under a registration: never registered, replaced since
+/// the stretches of `[at, at + len)` not under a registration: never registered, replaced since
 /// (`MAP_FIXED`, `mremap`), refused (the card driver's mappings), or not mapped at all.
 pub fn unwatched(at: usize, len: usize) -> io::Result<Vec<(usize, usize)>> {
     let (at, end) = span(at, len)?;
@@ -632,7 +632,7 @@ pub(crate) mod tests {
         let got = unsafe { libc::mmap(mid as *mut c_void, 4 * PAGE, prot, flags, -1, 0) };
         assert_eq!(got as usize, mid);
         pages.write(&[1, 9]);
-        // The kernel skips the new mapping: page 9's write is not listed...
+        // the kernel skips the new mapping: page 9's write is not listed...
         assert_eq!(pages.written(false), [1]);
         assert_eq!(
             unwatched(pages.at(), N * PAGE).unwrap(),

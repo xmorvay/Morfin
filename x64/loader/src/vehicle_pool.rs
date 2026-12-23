@@ -1,10 +1,10 @@
-//! The fix holds the nodes lock across the per-object update `+0xbc0380` (called at `+0x82cd41`); the lock is the title's recursive one, so the update's four acquires nest.
+//! the fix holds the nodes lock across the per-object update `+0xbc0380` (called at `+0x82cd41`); the lock is the title's recursive one, so the update's four acquires nest.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
-/// Indices `0..first_free` belong to allocated slots (`slot i` owns `i` and `i + num_slots`).
-/// Indices `first_free..head` are free-block descriptors. `head` (`4*N+1`) and `tail` (`4*N+2`)
+/// indices `0..first_free` belong to allocated slots (`slot i` owns `i` and `i + num_slots`).
+/// indices `first_free..head` are free-block descriptors. `head` (`4*N+1`) and `tail` (`4*N+2`)
 /// are permanent sentinels.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -383,7 +383,7 @@ pub fn audit_pool(hdr: &PoolHeader, nodes: &[Node], slots: &[SlotSummary]) -> Ve
                     ));
                 }
             } else {
-                // Active slot: `slot.size` and `node.size` (and `offset` when sized) should match
+                // active slot: `slot.size` and `node.size` (and `offset` when sized) should match
                 // outside the brief unlocked window between `+0xbc04d0`/`+0xbc0530` or
                 // `+0xbc05b0`/`+0xbc0670`.
                 if slot_size != nd.size {
@@ -557,8 +557,8 @@ fn format_node(idx: usize, nd: Node) -> String {
 }
 
 impl Node {
-    /// False only for the state `free_node` (`+0xad5100`) returns early on: size 0 and all
-    /// four links -1. An allocated-range node is in that state between a free and its next alloc.
+    /// false only for the state `free_node` (`+0xad5100`) returns early on: size 0 and all
+    /// four links -1. an allocated-range node is in that state between a free and its next alloc.
     pub fn live(self) -> bool {
         self.size != 0
             || self.next_phys != -1
@@ -676,7 +676,7 @@ mod runtime {
     static LAST: Mutex<Option<(usize, usize, Vec<String>)>> = Mutex::new(None);
 
     /// # Safety
-    /// The image of `size` bytes at `base` stays mapped and none of its code has run yet.
+    /// the image of `size` bytes at `base` stays mapped and none of its code has run yet.
     pub unsafe fn watch(base: usize, size: usize, off_limits: fn() -> Option<String>) {
         let mut matched = 0;
         let mut first_off = None;
@@ -719,7 +719,7 @@ mod runtime {
         }
     }
 
-    /// The nodes lock held across the title's per-object update: the update's own acquires nest
+    /// the nodes lock held across the title's per-object update: the update's own acquires nest
     /// in the title's recursive lock.
     mod hooks {
         use std::sync::atomic::{AtomicUsize, Ordering};
@@ -727,13 +727,13 @@ mod runtime {
         use super::LOCK_NODES;
         use crate::detour::{DetourError, call_site};
 
-        /// The title's `sysCriticalSectionToken` acquire.
+        /// the title's `sysCriticalSectionToken` acquire.
         const ACQUIRE: usize = 0x0000_4b40;
-        /// The per-object update (`(object in rcx, size in edx, object + 0x50 in r8) -> rax`;
+        /// the per-object update (`(object in rcx, size in edx, object + 0x50 in r8) -> rax`;
         /// its caller passes nothing on the stack and tests `rax`) and its one call.
         const UPDATE: usize = 0x00bc_0380;
         const UPDATE_CALL: usize = 0x0082_cd41;
-        /// The title's `sysCriticalSectionToken` release, `(lock in rcx)`: `mov rax, [rcx];
+        /// the title's `sysCriticalSectionToken` release, `(lock in rcx)`: `mov rax, [rcx];
         /// dec dword [rcx+0x10]` (the recursion count) at its start.
         const RELEASE: usize = 0x04d9_dab0;
         const RELEASE_HEAD: [u8; 6] = [0x48, 0x8b, 0x01, 0xff, 0x49, 0x10];
@@ -751,7 +751,7 @@ mod runtime {
         }
 
         /// # Safety
-        /// As [`super::watch`]: the image of `size` bytes at `base` stays mapped.
+        /// as [`super::watch`]: the image of `size` bytes at `base` stays mapped.
         unsafe fn expect(
             base: usize,
             size: usize,
@@ -770,7 +770,7 @@ mod runtime {
         }
 
         /// # Safety
-        /// As [`super::watch`]: the image of `size` bytes at `base` stays mapped and none of
+        /// as [`super::watch`]: the image of `size` bytes at `base` stays mapped and none of
         /// its code has run yet.
         pub(super) unsafe fn lock_updates(base: usize, size: usize) -> Result<(), DetourError> {
             // SAFETY: caller's promise on `base..base + size`.

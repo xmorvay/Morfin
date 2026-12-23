@@ -1,8 +1,8 @@
-//! Unified pre-boot code patches/hooks and runtime detours for ABI v1 native mods.
+//! unified pre-boot code patches/hooks and runtime detours for ABI v1 native mods.
 //!
-//! All hook callbacks use the Linux System V ABI (`morfin_mod::hooks::HookCallback`),
+//! all hook callbacks use the Linux System V ABI (`morfin_mod::hooks::HookCallback`),
 //! bridged internally from the Win64 title trampoline frame (`0x190`-byte [`Regs`]).
-//! Every staged edit and runtime detour tracks its owning `mod_id` so cross-mod address
+//! every staged edit and runtime detour tracks its owning `mod_id` so cross-mod address
 //! collisions are recorded cleanly and failed mods can be rolled back without affecting
 //! earlier mods.
 
@@ -46,7 +46,7 @@ fn runtime_hooks() -> &'static RuntimeHooks {
     RUNTIME_HOOKS.get_or_init(RuntimeHooks::new)
 }
 
-/// Returns the callable original-prologue trampoline address for `addr`, if either a staged
+/// returns the callable original-prologue trampoline address for `addr`, if either a staged
 /// entry hook (post-[`Changes::apply`]) or an active runtime detour is installed there.
 pub(crate) fn trampoline_for(addr: usize) -> Option<usize> {
     if let Some(trampoline) = runtime_hooks().trampoline(addr) {
@@ -59,7 +59,7 @@ pub(crate) fn trampoline_for(addr: usize) -> Option<usize> {
         .copied()
 }
 
-/// Allocates a read-execute Win64 stub within ±2 GiB of `[base, base + size)`.
+/// allocates a read-execute Win64 stub within ±2 GiB of `[base, base + size)`.
 pub(crate) fn alloc_near_stub(base: usize, size: usize, code: &[u8]) -> Option<usize> {
     if code.is_empty() {
         return None;
@@ -88,7 +88,7 @@ impl HookEntry {
 
 #[derive(Clone, PartialEq, Eq)]
 enum PrologueInsn {
-    /// Non-RIP-relative sequential instruction copied verbatim.
+    /// non-RIP-relative sequential instruction copied verbatim.
     Raw(Vec<u8>),
     /// RIP-relative sequential instruction with a 4-byte displacement at `disp_offset`.
     RipRel {
@@ -96,9 +96,9 @@ enum PrologueInsn {
         disp_offset: usize,
         aimed: usize,
     },
-    /// Relative unconditional jump (`eb rel8` or `e9 rel32`) targeting outside the prologue.
+    /// relative unconditional jump (`eb rel8` or `e9 rel32`) targeting outside the prologue.
     Jmp { aimed: usize },
-    /// Relative conditional jump (`70..7f rel8` or `0f 80..8f rel32`) targeting outside the prologue.
+    /// relative conditional jump (`70..7f rel8` or `0f 80..8f rel32`) targeting outside the prologue.
     Jcc { cc: u8, aimed: usize },
     /// Direct relative call (`e8 rel32`) targeting outside the prologue.
     Call { aimed: usize },
@@ -140,7 +140,7 @@ impl Edit {
     }
 }
 
-/// Pre-boot batch of staged patches and entry/call hooks with per-mod ownership, rollback,
+/// pre-boot batch of staged patches and entry/call hooks with per-mod ownership, rollback,
 /// and cross-mod collision recording.
 pub(crate) struct Changes {
     image: Range<usize>,
@@ -159,18 +159,18 @@ impl Changes {
         }
     }
 
-    /// Sets the active mod identifier that will own subsequent staged patches and hooks.
+    /// sets the active mod identifier that will own subsequent staged patches and hooks.
     pub(crate) fn begin_mod(&mut self, mod_id: &str) {
         self.current_mod.clear();
         self.current_mod.push_str(mod_id);
     }
 
-    /// Returns whether `mod_id` is the mod currently executing `pengvin_mod_entry`.
+    /// returns whether `mod_id` is the mod currently executing `pengvin_mod_entry`.
     pub(crate) fn is_current_mod(&self, mod_id: &str) -> bool {
         !mod_id.is_empty() && self.current_mod == mod_id
     }
 
-    /// Removes every staged patch, hook entry, and recorded collision belonging to `mod_id`,
+    /// removes every staged patch, hook entry, and recorded collision belonging to `mod_id`,
     /// preserving earlier mods' edits (including hooks chained at shared sites).
     pub(crate) fn rollback_mod(&mut self, mod_id: &str) {
         self.edits.retain_mut(|edit| match &mut edit.kind {
@@ -184,12 +184,12 @@ impl Changes {
             .retain(|c| c.requester != mod_id && c.owner != mod_id);
     }
 
-    /// Returns all cross-mod hook/patch collisions recorded during staging.
+    /// returns all cross-mod hook/patch collisions recorded during staging.
     pub(crate) fn collisions(&self) -> &[HookCollision] {
         &self.collisions
     }
 
-    /// Stages a raw byte patch at `addr` verifying that the idle title image currently holds `expected`.
+    /// stages a raw byte patch at `addr` verifying that the idle title image currently holds `expected`.
     pub(crate) fn stage_patch(&mut self, addr: usize, expected: &[u8], new: &[u8]) -> bool {
         if expected.is_empty() || expected.len() != new.len() {
             return false;
@@ -223,7 +223,7 @@ impl Changes {
         true
     }
 
-    /// Stages a pre-boot entry hook at `addr` with a relocatable `expected` prologue.
+    /// stages a pre-boot entry hook at `addr` with a relocatable `expected` prologue.
     pub(crate) fn stage_entry(
         &mut self,
         addr: usize,
@@ -250,7 +250,7 @@ impl Changes {
         self.stage_hook(addr, expected, SiteKind::Entry { prologue }, entry)
     }
 
-    /// Stages a pre-boot direct-call hook at `site` targeting `target`.
+    /// stages a pre-boot direct-call hook at `site` targeting `target`.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn stage_call(
         &mut self,
@@ -369,7 +369,7 @@ impl Changes {
     }
 
     /// # Safety
-    /// The title image is still idle. Stop the launch if even one write fails.
+    /// the title image is still idle. stop the launch if even one write fails.
     pub(crate) unsafe fn apply(self) -> Result<()> {
         let mut prepared = Vec::with_capacity(self.edits.len());
         let mut allocated_sites = Vec::new();
@@ -559,7 +559,7 @@ fn emit_relocated_prologue(
                     c.extend_from_slice(&[0x0F, 0x80 | (*cc & 0x0F)]);
                     c.extend_from_slice(&rel.to_le_bytes());
                 } else {
-                    // Inverted short jcc over 14-byte absolute jump:
+                    // inverted short jcc over 14-byte absolute jump:
                     //   j!cc +14; jmp qword ptr [rip+0]; dq aimed
                     c.extend_from_slice(&[0x70 | ((*cc ^ 1) & 0x0F), 14]);
                     c.extend_from_slice(&near::absolute_jump(*aimed));
@@ -868,10 +868,10 @@ fn emit_thunk(
 }
 
 // ---------------------------------------------------------------------------
-// Runtime dynamic detours
+// runtime dynamic detours
 // ---------------------------------------------------------------------------
 
-/// Error returned when [`install_runtime_detour`] rejects a detour request.
+/// error returned when [`install_runtime_detour`] rejects a detour request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum RuntimeDetourError {
     Collision(HookCollision),
@@ -901,7 +901,7 @@ struct RuntimeDetour {
     original_bytes: Vec<u8>,
 }
 
-/// Thread-safe registry of dynamically installed runtime function detours with per-mod
+/// thread-safe registry of dynamically installed runtime function detours with per-mod
 /// ownership and cross-mod collision tracking.
 pub(crate) struct RuntimeHooks {
     active: Mutex<HashMap<usize, RuntimeDetour>>,
@@ -956,7 +956,7 @@ impl RuntimeHooks {
     }
 
     /// `original`, if given, holds the trampoline before the jump at `target` goes live, so that
-    /// a thread entering `detour` at once can call it. It is `0` again if the jump is not placed.
+    /// a thread entering `detour` at once can call it. it is `0` again if the jump is not placed.
     pub(crate) fn install(
         &self,
         mod_id: &str,
@@ -979,7 +979,7 @@ impl RuntimeHooks {
 
         let mut active = self.active.lock().unwrap_or_else(|e| e.into_inner());
 
-        // Check for an existing detour before comparing expected bytes, because an active
+        // check for an existing detour before comparing expected bytes, because an active
         // detour has already overwritten the leading bytes at `target`.
         let probe_len = expected.map_or(5, <[u8]>::len);
         let probe_end = target
@@ -1011,7 +1011,7 @@ impl RuntimeHooks {
         let trampoline = Cell::new(0usize);
         let jump = near::emit_near_stub_reaching("runtime detour", target, reach, |stub_base| {
             let mut c = Vec::with_capacity(128);
-            // Relay at stub_base + 0: jmp [rip+0]; dq detour (14 bytes)
+            // relay at stub_base + 0: jmp [rip+0]; dq detour (14 bytes)
             c.extend_from_slice(&near::absolute_jump(detour));
             let tramp_addr = stub_base.checked_add(c.len())?;
             emit_relocated_prologue(stub_base, &prologue, &mut c)?;
@@ -1119,10 +1119,10 @@ impl Default for RuntimeHooks {
     }
 }
 
-/// Installs a runtime detour owned by `mod_id` at `target` jumping to `detour`.
+/// installs a runtime detour owned by `mod_id` at `target` jumping to `detour`.
 ///
-/// Passing `None` or `Some(&[])` for `expected` auto-decodes the leading >= 5 instruction bytes.
-/// Returns the callable original-prologue trampoline on success, or a structured collision/error;
+/// passing `None` or `Some(&[])` for `expected` auto-decodes the leading >= 5 instruction bytes.
+/// returns the callable original-prologue trampoline on success, or a structured collision/error;
 /// `original` is as in [`RuntimeHooks::install`].
 pub(crate) fn install_runtime_detour(
     mod_id: &str,
@@ -1134,22 +1134,22 @@ pub(crate) fn install_runtime_detour(
     runtime_hooks().install(mod_id, target, expected, detour, original)
 }
 
-/// Removes a runtime detour at `target` if and only if it is owned by `mod_id`.
+/// removes a runtime detour at `target` if and only if it is owned by `mod_id`.
 pub(crate) fn remove_runtime_detour(mod_id: &str, target: usize) -> bool {
     runtime_hooks().remove(mod_id, target)
 }
 
-/// Removes every runtime detour owned by `mod_id`, restoring original bytes.
+/// removes every runtime detour owned by `mod_id`, restoring original bytes.
 pub(crate) fn remove_all_for_mod(mod_id: &str) -> usize {
     runtime_hooks().remove_all_for_mod(mod_id)
 }
 
-/// Returns a snapshot of all cross-mod collisions recorded by runtime detour installs.
+/// returns a snapshot of all cross-mod collisions recorded by runtime detour installs.
 pub(crate) fn runtime_collisions() -> Vec<HookCollision> {
     runtime_hooks().collisions()
 }
 
-/// Clears recorded runtime detour collisions (called on session reset).
+/// clears recorded runtime detour collisions (called on session reset).
 #[allow(dead_code)]
 pub(crate) fn clear_runtime_collisions() {
     runtime_hooks().clear_collisions();
@@ -1185,7 +1185,7 @@ fn read_auto_prologue(target: usize) -> std::result::Result<Vec<u8>, &'static st
     Ok(probe[..offset].to_vec())
 }
 
-/// Temporarily switches the page protection to RWX via `morfin_linux::mem::patch_reporting`,
+/// temporarily switches the page protection to RWX via `morfin_linux::mem::patch_reporting`,
 /// writes `new_bytes` with an atomic 8-byte store for the leading jump bytes, serializes
 /// instruction fetch, and restores the original RX protection.
 ///
@@ -1206,7 +1206,7 @@ unsafe fn patch_code_atomic(target: usize, new_bytes: &[u8]) -> std::io::Result<
             let can_write_qword = (target & (page - 1)) + 8 <= page;
             if len >= 8 {
                 let word = u64::from_le_bytes(new_bytes[..8].try_into().expect("8 bytes"));
-                // Single 8-byte store updates the 5-byte jmp + trailing bytes together.
+                // single 8-byte store updates the 5-byte jmp + trailing bytes together.
                 ptr.cast::<u64>().write_unaligned(word);
             } else if can_write_qword {
                 let mut merged = ptr.cast::<u64>().read_unaligned().to_le_bytes();
@@ -1234,7 +1234,7 @@ mod tests {
         batch.begin_mod("alpha");
         assert!(batch.stage_patch(base + 2, &[0x90; 2], &[0xCC; 2]));
 
-        // Out-of-bounds, overflow, wrong expected bytes, and same-mod overlap are rejected without
+        // out-of-bounds, overflow, wrong expected bytes, and same-mod overlap are rejected without
         // recording a cross-mod collision.
         for (at, bytes) in [
             (base - 1, [0x90; 2]),
@@ -1248,7 +1248,7 @@ mod tests {
         }
         assert!(batch.collisions().is_empty());
 
-        // Another mod overlapping `alpha`'s staged bytes records a structured collision.
+        // another mod overlapping `alpha`'s staged bytes records a structured collision.
         batch.begin_mod("beta");
         assert!(!batch.stage_patch(base + 1, &[0x90; 2], &[0xCC; 2]));
         assert_eq!(
@@ -1261,7 +1261,7 @@ mod tests {
             }]
         );
 
-        // Non-overlapping bytes succeed and remain deferred until `apply`.
+        // non-overlapping bytes succeed and remain deferred until `apply`.
         assert!(batch.stage_patch(base + 4, &[0x90; 2], &[0xCC; 2]));
         // SAFETY: private, idle test code page.
         unsafe {
@@ -1709,13 +1709,13 @@ mod tests {
         ));
 
         batch.begin_mod("beta");
-        // Mixing raw patches and hooks across mods records collisions.
+        // mixing raw patches and hooks across mods records collisions.
         assert!(!batch.stage_entry(base + 23, &[0x90; 5], Some(noop), None, 0, std::ptr::null()));
         assert!(!batch.stage_entry(base + 24, &[0x90; 5], Some(noop), None, 0, std::ptr::null()));
         assert!(!batch.stage_patch(base + 14, &image[14..19], &[0x90; 5]));
         assert!(!batch.stage_patch(base + 4, &image[4..9], &[0x90; 5]));
 
-        // Entry hook partial overlap and length mismatch record hook collisions.
+        // entry hook partial overlap and length mismatch record hook collisions.
         assert!(!batch.stage_entry(
             base + 17,
             &image[17..22],
@@ -1733,7 +1733,7 @@ mod tests {
             std::ptr::null()
         ));
 
-        // Invalid callbacks/args rejected cleanly.
+        // invalid callbacks/args rejected cleanly.
         assert!(!batch.stage_call(
             base + 4,
             base + 14,
@@ -1796,7 +1796,7 @@ mod tests {
         assert!(batch.stage_patch(base + 6, &[0x90; 2], &[0xCC; 2]));
 
         batch.begin_mod("failing-mod");
-        // Chained hook at same site, non-overlapping patch, and a collision against good-mod.
+        // chained hook at same site, non-overlapping patch, and a collision against good-mod.
         assert!(batch.stage_entry(
             base,
             &image[..5],
@@ -1809,7 +1809,7 @@ mod tests {
         assert!(!batch.stage_patch(base + 6, &[0x90; 2], &[0xEE; 2]));
         assert_eq!(batch.collisions().len(), 1);
 
-        // Rolling back `failing-mod` strips all of its staged work and collisions while keeping `good-mod`.
+        // rolling back `failing-mod` strips all of its staged work and collisions while keeping `good-mod`.
         batch.rollback_mod("failing-mod");
         assert!(batch.collisions().is_empty());
 
@@ -1818,9 +1818,9 @@ mod tests {
             batch.apply().unwrap();
             std::mem::transmute::<usize, extern "win64" fn(u32, u32) -> u32>(base)
         };
-        // Only `good-mod`'s +10 hook runs (not `failing-mod`'s +1000).
+        // only `good-mod`'s +10 hook runs (not `failing-mod`'s +1000).
         assert_eq!(func(3, 4), 17);
-        // Only `good-mod`'s patch at 6..8 was written; 8..10 stays untouched NOPs.
+        // only `good-mod`'s patch at 6..8 was written; 8..10 stays untouched NOPs.
         let tail = unsafe { std::slice::from_raw_parts((base + 6) as *const u8, 4) };
         assert_eq!(tail, &[0xCC, 0xCC, 0x90, 0x90]);
     }
@@ -1873,7 +1873,7 @@ mod tests {
     #[test]
     fn prologue_relocates_short_jcc_jmp_call_and_prologues_longer_than_19_bytes() {
         let mut code = vec![0x90u8; 80];
-        // Func A
+        // func A
         code[0..4].copy_from_slice(&[0x48, 0x83, 0xEC, 0x28]);
         code[4..6].copy_from_slice(&[0x85, 0xC9]);
         code[6..8].copy_from_slice(&[0x74, (32 - 8) as u8]); // jz -> 32
@@ -1885,7 +1885,7 @@ mod tests {
         code[32..42].copy_from_slice(&[0xB8, 0x09, 0x03, 0x00, 0x00, 0x48, 0x83, 0xC4, 0x28, 0xC3]);
         // helper at 48
         code[48..53].copy_from_slice(&[0x8D, 0x44, 0x09, 0x01, 0xC3]);
-        // Func B at 64
+        // func B at 64
         code[64..69].copy_from_slice(&[0xEB, 0x05, 0x90, 0x90, 0x90]);
         code[69..71].copy_from_slice(&[0x0F, 0x0B]);
         code[71..77].copy_from_slice(&[0x89, 0xC8, 0x83, 0xC0, 0x05, 0xC3]);
@@ -1945,7 +1945,7 @@ mod tests {
             unsafe { std::mem::transmute::<usize, extern "win64" fn(u32, u32) -> u32>(target) };
         assert_eq!(call(2, 5), 7);
 
-        // Wrong expected bytes are rejected before patching.
+        // wrong expected bytes are rejected before patching.
         assert_eq!(
             install_runtime_detour(
                 "mod-a",
@@ -1961,7 +1961,7 @@ mod tests {
         assert_eq!(TRAMP.load(Ordering::Acquire), 0);
         assert_eq!(call(2, 5), 7);
 
-        // Matching expected bytes install cleanly and expose trampoline.
+        // matching expected bytes install cleanly and expose trampoline.
         let trampoline = install_runtime_detour(
             "mod-a",
             target,
@@ -1974,11 +1974,11 @@ mod tests {
         assert_eq!(trampoline_for(target), Some(trampoline));
         assert_eq!(call(2, 5), 73);
 
-        // Non-owner cannot remove `mod-a`'s detour.
+        // non-owner cannot remove `mod-a`'s detour.
         assert!(!remove_runtime_detour("mod-b", target));
         assert_eq!(call(2, 5), 73);
 
-        // Owner removal restores original bytes and behavior.
+        // owner removal restores original bytes and behavior.
         assert!(remove_runtime_detour("mod-a", target));
         assert!(!remove_runtime_detour("mod-a", target));
         assert_eq!(call(2, 5), 7);
@@ -1988,7 +1988,7 @@ mod tests {
             original_code
         );
 
-        // Empty `expected` slice skips verification just like `None`.
+        // empty `expected` slice skips verification just like `None`.
         let tramp2 =
             install_runtime_detour("mod-a", target, Some(&[]), detour_fn as *const () as usize, None)
                 .unwrap();
@@ -2019,7 +2019,7 @@ mod tests {
             .install("gamma", target2, None, detour_b as *const () as usize, None)
             .unwrap();
 
-        // Cross-mod collision at `target1` (even when passing original expected bytes) records a collision.
+        // cross-mod collision at `target1` (even when passing original expected bytes) records a collision.
         let want_collision = HookCollision {
             address: target1,
             owner: "alpha".to_owned(),
@@ -2038,13 +2038,13 @@ mod tests {
         );
         assert_eq!(hooks.collisions(), vec![want_collision]);
 
-        // Bulk removal for `alpha` restores only `target1` and leaves `gamma`'s `target2` active.
+        // bulk removal for `alpha` restores only `target1` and leaves `gamma`'s `target2` active.
         assert!(!hooks.remove("beta", target1));
         assert_eq!(hooks.remove_all_for_mod("alpha"), 1);
         assert_eq!(hooks.trampoline(target1), None);
         assert!(hooks.trampoline(target2).is_some());
 
-        // Cleanup `gamma`.
+        // cleanup `gamma`.
         assert_eq!(hooks.remove_all_for_mod("gamma"), 1);
         assert_eq!(hooks.trampoline(target2), None);
     }

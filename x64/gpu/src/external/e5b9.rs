@@ -1,6 +1,6 @@
 //! FidelityFX's FSR 3.1 fallback output is FP16, while the title's after image is RGB9E5. Vulkan lists
 //! `E5B9G9R9_UFLOAT_PACK32` without `BLIT_DST` (and without storage or color-attachment support), so the
-//! `vkCmdBlitImage2` cannot legally write it. Pack the values in a compute pass into an owned R32_UINT
+//! `vkCmdBlitImage2` cannot legally write it. pack the values in a compute pass into an owned R32_UINT
 //! image and copy the packed words into the title's image, whose format supports transfer destinations.
 
 use std::sync::{Arc, OnceLock};

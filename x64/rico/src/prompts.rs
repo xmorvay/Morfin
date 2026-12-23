@@ -187,7 +187,7 @@ fn token_for_vk(vk: u32) -> Option<&'static str> {
 }
 
 fn token_for_pad(code: u32) -> Option<&'static str> {
-    // Generic controller-shaped prompts still need the active profile's keys.
+    // generic controller-shaped prompts still need the active profile's keys.
     if let Some(token) = crate::keyboard_events::pad_home(code).and_then(cap_token_for_vk) {
         return Some(token);
     }
@@ -222,7 +222,7 @@ const _: () = assert!(CAP_ART_BASE + KEY_CAP_BASE + KEY_CAPS.len() as u32 <= LIV
 const _: () = assert!(KEY_CAP_BASE + KEY_CAPS.len() as u32 <= KEY_ART_BASE);
 static KEY_ART: std::sync::RwLock<Vec<u32>> = std::sync::RwLock::new(Vec::new());
 
-/// A live icon must build the drawing, since placing its own class would
+/// a live icon must build the drawing, since placing its own class would
 /// create another live icon inside it.
 fn drawing(number: i32, redrawn: &[u32]) -> i32 {
     match u32::try_from(number) {
@@ -239,12 +239,12 @@ pub(crate) fn built_as(number: i32) -> i32 {
 
 const PLAYSTATION_BASE: u32 = 400;
 static PLAYSTATION_DRAWN: std::sync::RwLock<Vec<u32>> = std::sync::RwLock::new(Vec::new());
-/// The Nintendo Switch pictures of the title's pad pictures: their letters at the buttons' places.
+/// the Nintendo Switch pictures of the title's pad pictures: their letters at the buttons' places.
 const NINTENDO_BASE: u32 = 500;
 static NINTENDO_DRAWN: std::sync::RwLock<Vec<u32>> = std::sync::RwLock::new(Vec::new());
 pub(crate) const LIVE_BASE: u32 = 1000;
 
-/// What a trigger's prompt shows while the typing test is on: the key to press next, as any key
+/// what a trigger's prompt shows while the typing test is on: the key to press next, as any key
 /// prompt does (the word itself is on the HUD's panel).
 pub(crate) fn typing_picture() -> Option<i32> {
     let left = crate::keyboard_events::typing_left()?;
@@ -267,7 +267,7 @@ fn remember_cap_key(cap: u32, vk: u32) {
     }
 }
 
-// Whole-axis caps have no single key in CAP_KEYS. Recover the original
+// whole-axis caps have no single key in CAP_KEYS. recover the original
 // stick picture on a device switch or the controller diagram.
 fn axis_pad_picture(cap: u32) -> Option<i32> {
     match *KEY_CAPS.get(cap.checked_sub(KEY_CAP_BASE)? as usize)? {
@@ -287,7 +287,7 @@ pub(crate) fn controller_picture_for_cap(cap: u32) -> Option<i32> {
         .iter()
         .find(|(c, _)| *c == cap)
         .map(|&(_, vk)| vk)?;
-    // The button of the action the prompt was made for, when its maker was seen
+    // the button of the action the prompt was made for, when its maker was seen
     // (`action::cap_action`); else the button of the key's first active action, a guess when the
     // key has actions on several buttons.
     let source = action::cap_action(cap)
@@ -327,7 +327,7 @@ pub(crate) fn is_key_cap(number: u32) -> bool {
     (KEY_CAP_BASE..KEY_CAP_BASE + KEY_CAPS.len() as u32).contains(&number)
 }
 
-/// The title's icon number for each pad source `0x3000..=0x3013` (its table at title
+/// the title's icon number for each pad source `0x3000..=0x3013` (its table at title
 /// +0x619d170, read by its icon function +0x1b4e7c0, Series 1.0.2.1): the d-pad up / right / down
 const TITLE_PAD_ICONS: [i32; 20] = [
     4, 7, 5, 6, 33, 31, 30, 32, 34, 35, 16, 36, 37, 25, 39, 38, 19, 18, 28, 27,
@@ -350,19 +350,19 @@ pub(crate) fn live_key_cap(code: u32, a: u8, b: u8) -> Option<i32> {
         0x3010..=0x3013 if (a | b) & 1 != 0 => Some(a & 1 == 0),
         _ => return None,
     };
-    // In a vehicle the left stick's axes are the keys whose stick lines hold them (the forklift's
+    // in a vehicle the left stick's axes are the keys whose stick lines hold them (the forklift's
     // MOVE FORKS showed W/S, which drive: the forks are Shift / Ctrl).
     if let Some(cap) = vehicle_stick_cap(code, negative, crate::keyboard_events::vehicle_stick_keys(code)) {
         return Some(cap);
     }
-    // The prompt's own action's key, when its maker named an action with one; else the key of
+    // the prompt's own action's key, when its maker named an action with one; else the key of
     // the source's first active action that has one, which may drive another action.
     let vk = action::source_action(code, a, b)
         .and_then(|id| crate::keyboard_events::key_of_action(id, code, negative))
         .or_else(|| crate::keyboard_events::key_for_pad_source(code, negative));
     let vk = vk.map(|vk| movement_key_for_left_stick(code, negative, vk));
     if let Some(None) = vk {
-        // A left-stick prompt with no direction: the movement keys' art (WASD).
+        // a left-stick prompt with no direction: the movement keys' art (WASD).
         return token_for_pad(code).and_then(number_for_token).map(|n| n as i32);
     }
     let vk = vk.flatten();
@@ -373,21 +373,21 @@ pub(crate) fn live_key_cap(code: u32, a: u8, b: u8) -> Option<i32> {
         return Some(cap);
     }
     let Some(vk) = vk.filter(|&vk| !numpad_on_right_stick(code, vk)) else {
-        // The mouse is the right stick: a right-stick prompt no key drives shows the mouse.
+        // the mouse is the right stick: a right-stick prompt no key drives shows the mouse.
         return mouse_cap_for(code);
     };
     let cap = cap_token_for_vk(vk).map(key_cap_number)?;
     (cap >= 0).then_some(cap)
 }
 
-/// A numpad key found for a right-stick prompt: the numpad is only the right stick's spare (its
-/// native lines end on the scripts' right axes), the mouse is the stick. A lock-picking ring
+/// a numpad key found for a right-stick prompt: the numpad is only the right stick's spare (its
+/// native lines end on the scripts' right axes), the mouse is the stick. a lock-picking ring
 /// showed "Num 5" (INPUT_SCRIPT_RIGHT_AXIS_Y's key) where the mouse turns it.
 fn numpad_on_right_stick(code: u32, vk: u32) -> bool {
     matches!(code, 0x3012 | 0x3013) && (0x60..=0x69).contains(&vk)
 }
 
-/// The cap for a vehicle's left-stick prompt from the keys holding its axis (`keys`: negative,
+/// the cap for a vehicle's left-stick prompt from the keys holding its axis (`keys`: negative,
 /// positive): a direction's key, or for the whole axis both keys in one cap ("Shift/Ctrl").
 fn vehicle_stick_cap(code: u32, negative: Option<bool>, keys: (Option<u32>, Option<u32>)) -> Option<i32> {
     let cap = key_cap_number(&vehicle_stick_token(code, negative, keys)?);
@@ -401,16 +401,16 @@ fn vehicle_stick_token(code: u32, negative: Option<bool>, keys: (Option<u32>, Op
     let token = |vk: u32| cap_token_for_vk(vk).map(str::to_string);
     match (negative, keys) {
         (Some(true), (Some(vk), _)) | (Some(false), (_, Some(vk))) => token(vk),
-        // The generic pair lists the positive half first.
+        // the generic pair lists the positive half first.
         (None, (Some(neg), Some(pos))) => Some(format!("{}/{}", token(pos)?, token(neg)?)),
         _ => None,
     }
 }
 
-/// A scroll-wheel key found for a left-stick prompt gives the movement key instead (W / S on the
-/// stick's Y, A / D on its X; `None`: no direction, the WASD art). Wheel lines on a stick half
+/// a scroll-wheel key found for a left-stick prompt gives the movement key instead (W / S on the
+/// stick's Y, A / D on its X; `None`: no direction, the WASD art). wheel lines on a stick half
 /// (document scrolling, the menus' wheel lines) came first: carrying a TV, MOVE showed the scroll
-/// wheel where W moves. Other keys and other sources are kept.
+/// wheel where W moves. other keys and other sources are kept.
 fn movement_key_for_left_stick(code: u32, negative: Option<bool>, vk: u32) -> Option<u32> {
     if !matches!(code, 0x3010 | 0x3011) || !matches!(vk, 0x81 | 0x82) {
         return Some(vk);
@@ -424,9 +424,9 @@ fn movement_key_for_left_stick(code: u32, negative: Option<bool>, vk: u32) -> Op
     }])
 }
 
-/// The mouse's cap for a right-stick source (0x3012, 0x3013), when it is drawn. With the radio menu
+/// the mouse's cap for a right-stick source (0x3012, 0x3013), when it is drawn. with the radio menu
 /// open (held open by a key, or opened by X) the scroll wheel is the stick's up / down (its tabs): the
-/// wheel's cap (the mouse with its wheel lit; the title draws the arrows). Asked only while held, a
+/// wheel's cap (the mouse with its wheel lit; the title draws the arrows). asked only while held, a
 /// radio opened by X showed the plain mouse, as if the mouse moved the tabs.
 fn mouse_cap_for(code: u32) -> Option<i32> {
     let token = match code {
@@ -449,20 +449,20 @@ pub(crate) fn pad_source_of_picture(number: i32) -> Option<(u32, u8, u8)> {
     Some((0x3010 + (i / 2) as u32, (i % 2) as u8, 1))
 }
 
-/// The settings' CONTROL SCHEME page is up: its controller diagram asks the plain pad pictures
+/// the settings' CONTROL SCHEME page is up: its controller diagram asks the plain pad pictures
 /// (L3 = 16, …) outside any prompt, and a key cap for one is a guess (the first active action of
-/// that button with a key: on foot L3 read L Shift, sprint, where nitrous is G). Set by the menu's
+/// that button with a key: on foot L3 read L Shift, sprint, where nitrous is G). set by the menu's
 /// page hooks.
 static CONTROL_SCHEME_UP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// The settings page (opened on its CONTROL SCHEME tab, the controller diagram) attaching or
+/// the settings page (opened on its CONTROL SCHEME tab, the controller diagram) attaching or
 /// detaching.
 pub fn set_control_scheme_page(up: bool) {
     CONTROL_SCHEME_UP.store(up, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// On the CONTROL SCHEME page a pad picture is the controller's own: the diagram is a reference for
-/// the pad, the keys are on the Key Bindings page. Key caps (100 up: the legends' keys) are kept.
+/// on the CONTROL SCHEME page a pad picture is the controller's own: the diagram is a reference for
+/// the pad, the keys are on the Key Bindings page. key caps (100 up: the legends' keys) are kept.
 pub(crate) fn control_scheme_picture(number: i32) -> Option<i32> {
     diagram_picture(number, CONTROL_SCHEME_UP.load(std::sync::atomic::Ordering::Relaxed))
 }
@@ -476,7 +476,7 @@ fn diagram_picture(number: i32, up: bool) -> Option<i32> {
     Some(if drawn { controller_art(n) } else { number })
 }
 
-/// A title pad picture (below the key caps' numbers), not one of RICO's.
+/// a title pad picture (below the key caps' numbers), not one of RICO's.
 fn is_pad_picture(n: u32) -> bool {
     n < KEY_CAP_BASE
 }
@@ -611,7 +611,7 @@ pub(crate) const KEY_CAPS: &[&str] = &[
     "Num /",
     "?",
     "<WHEELUD>",
-    // A vehicle's left-stick axis on two keys (the forklift's forks, a plane's pitch).
+    // a vehicle's left-stick axis on two keys (the forklift's forks, a plane's pitch).
     "Shift/Ctrl",
     "<LIFT>",
 ];
@@ -758,7 +758,7 @@ fn meaning(number: u32) -> Option<Meaning> {
 static ART_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static ART_KEYS: std::sync::RwLock<Vec<u32>> = std::sync::RwLock::new(Vec::new());
 
-/// The cap picture key `vk` is shown with, when one is drawn.
+/// the cap picture key `vk` is shown with, when one is drawn.
 pub(crate) fn key_cap_for_vk(vk: u32) -> Option<i32> {
     cap_token_for_vk(vk).map(key_cap_number).filter(|&n| n >= 0)
 }
@@ -783,7 +783,7 @@ pub(crate) fn icon_number_for(code: u32, a: u8, b: u8) -> i32 {
     number
 }
 
-/// The action a picture is asked for ([`action::asking`]): logged, and kept for a key cap made
+/// the action a picture is asked for ([`action::asking`]): logged, and kept for a key cap made
 /// with the keyboard in use, so the cap shows that action's button on a controller.
 fn note_asked_action(code: u32, a: u8, b: u8, number: i32, asked: Option<(u32, usize)>) {
     if cfg!(feature = "diagnostics") {
@@ -825,13 +825,13 @@ fn log_prompt_picture(code: u32, a: u8, b: u8, number: i32) {
     );
 }
 
-// Choose while the maker still names the action. Picture 18 alone
+// choose while the maker still names the action. picture 18 alone
 // also appears on unrelated axes, including aircraft pitch.
 fn lift_prompt(code: u32, a: u8, b: u8, action: Option<u32>) -> bool {
     code == 0x3011 && (a | b) & 1 == 0 && action == Some(0x8a81_c00c)
 }
 
-// The excavator arm and forklift forks rise on negative Y. Only draw
+// the excavator arm and forklift forks rise on negative Y. only draw
 // these named keys when the active bindings drive the matching halves.
 fn lift_keys(keys: (Option<u32>, Option<u32>)) -> bool {
     let (negative, positive) = keys;
@@ -851,8 +851,8 @@ fn icon_number_inner(code: u32, a: u8, b: u8, action: Option<u32>) -> i32 {
             return cap;
         }
     }
-    // The right stick's up / down as a whole (the title's own picture 27, the mouse moved up / down)
-    // scrolls lists: the radio menu's tabs (asked as it opens), the phone's messages. Its cap is the
+    // the right stick's up / down as a whole (the title's own picture 27, the mouse moved up / down)
+    // scrolls lists: the radio menu's tabs (asked as it opens), the phone's messages. its cap is the
     // scroll wheel, except in a minigame, where the mouse moved is the stick.
     let minigame = crate::keyboard_events::IN_MINIGAME.load(std::sync::atomic::Ordering::Relaxed);
     if code == 0x3013 && (a | b) & 1 == 0 && (crate::keyboard_events::vehicle_wheel_up() || !minigame) {
@@ -863,7 +863,7 @@ fn icon_number_inner(code: u32, a: u8, b: u8, action: Option<u32>) -> i32 {
     }
     let vk = code >> 16;
     if vk != 0 && code & 0xffff == 0x30ff {
-        // On a weapon wheel a hat's WEAR STYLE shows the keys that change it (1 / 2). That cap is
+        // on a weapon wheel a hat's WEAR STYLE shows the keys that change it (1 / 2). that cap is
         // not remembered against this stand-in: on a controller it would resolve to the menu
         // up / down's pad source (review of #1724).
         if let Some(style) = crate::keyboard_events::wheel_style_prompt_key(vk) {
@@ -908,8 +908,8 @@ fn icon_number_inner(code: u32, a: u8, b: u8, action: Option<u32>) -> i32 {
     }
 }
 
-/// Logs a prompt that fell back to the unbound cap ("?"), once per source, picture and action,
-/// while `dev.rico.listen` (or the diagnostics feature) is on. The action and the source's
+/// logs a prompt that fell back to the unbound cap ("?"), once per source, picture and action,
+/// while `dev.rico.listen` (or the diagnostics feature) is on. the action and the source's
 /// active actions name the binding the prompt is missing.
 pub(crate) fn log_unbound(at: &'static str, number: i32, code: u32, a: u8, b: u8) {
     if !crate::settings::settings().rico.listen && !cfg!(feature = "diagnostics") {
@@ -1453,7 +1453,7 @@ fn icon_art(bytes: &[u8], text: &dyn art::TextFonts) -> Result<Vec<u8>, &'static
         };
         match draw(art, label, &mut alloc)? {
             Some(ids) => {
-                // Some lists place the class directly. Give it the same live child
+                // some lists place the class directly. give it the same live child
                 // as the title's button classes and keep the drawing separate.
                 let wrapper = alloc()?;
                 wrappers.insert(number, wrapper);
@@ -1609,7 +1609,7 @@ mod tests {
         ] {
             assert!(!lift_prompt(code, a, b, action), "{code:x} {a} {b} {action:?}");
         }
-        // The forklift: Ctrl pushes the stick's Y negative, Shift positive.
+        // the forklift: Ctrl pushes the stick's Y negative, Shift positive.
         let keys = (Some(0xa2), Some(0xa0));
         assert!(lift_keys(keys));
         assert!(!lift_keys((keys.1, keys.0)), "swapped bindings");

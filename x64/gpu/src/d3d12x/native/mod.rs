@@ -487,7 +487,7 @@ mod tests {
     fn pair_prefilter_rejects_unrelated_lengths_stages_and_architectures() {
         let rdna2 = rdna2_target();
         assert!(could_match_pair(&rdna2, ShaderStage::Mesh, 4376, 4760));
-        // Opaque sibling 42dc (8b014792 + 7982bf49: 4376 B + 4376 B) ruled out before shader_options.
+        // opaque sibling 42dc (8b014792 + 7982bf49: 4376 B + 4376 B) ruled out before shader_options.
         assert!(!could_match_pair(&rdna2, ShaderStage::Mesh, 4376, 4376));
         assert!(!could_match_pair(&rdna2, ShaderStage::Vertex, 4376, 4760));
         assert!(!could_match_pair(&rdna2, ShaderStage::Mesh, 4380, 4760));
@@ -516,7 +516,7 @@ mod tests {
 
     #[test]
     fn pair_gating_requires_both_validated_stages_and_rejects_unmatched_partners() {
-        // Substitute only the program digests. Keep the real pair table, compiled
+        // substitute only the program digests. keep the real pair table, compiled
         // variants, ABI checks and architecture gates for these synthetic inputs.
         fn match_synthetic_ms(code: &[u8], opts: &ShaderOptions) -> bool {
             code.len() == 4376
@@ -571,7 +571,7 @@ mod tests {
             assert!(select_in(&FIXTURE, &mesh, &ms).is_none());
             assert!(select_in(&FIXTURE, &pixel, &ps).is_none());
 
-            // A different producer or the opaque 42dc sibling must disable both stages.
+            // a different producer or the opaque 42dc sibling must disable both stages.
             let mut other_mesh = mesh.clone();
             other_mesh[0] = 0x11;
             assert!(select(&other_mesh, &ms, &pixel, &ps).is_none());
@@ -582,7 +582,7 @@ mod tests {
             opaque.db_shader_control = 0x10;
             assert!(select(&mesh, &ms, &pixel, &opaque).is_none());
 
-            // Neither pixel module implements masking via push word 63.
+            // neither pixel module implements masking via push word 63.
             let word = Target {
                 quad_mask_word: true,
                 ..target

@@ -1,6 +1,6 @@
-//! Structures built into the title's structure memory live in place in the identity-mapped host buffers, named by their card address;
+//! structures built into the title's structure memory live in place in the identity-mapped host buffers, named by their card address;
 //! only prebuilt/rehydrated ones live in `AsSlabPool` and resolve on the TLAS build's own list via `PrepKernel::RemapInstances`.
-//! A structure follows its memory, never a resource: a buffer resource going away ends it only when it owned the memory (`buffer_destroyed`).
+//! a structure follows its memory, never a resource: a buffer resource going away ends it only when it owned the memory (`buffer_destroyed`).
 
 pub(crate) mod blocks;
 pub use blocks::{note_backing, note_free};
@@ -61,12 +61,12 @@ const MAX_REHYDRATE_BATCH: usize = 256;
 const SCRATCH_BATCH_BUDGET: u64 = 16 << 20;
 const STATS_LOG_INTERVAL: Duration = Duration::from_secs(10);
 
-/// A lifted walk reads nothing in the console's nodes and the console's walk nothing in the host's structures: the two never mix.
+/// a lifted walk reads nothing in the console's nodes and the console's walk nothing in the host's structures: the two never mix.
 pub(crate) fn ray_nodes(stands_in: bool, had: morfin_shader::RayNodes) -> morfin_shader::RayNodes {
     if stands_in { morfin_shader::RayNodes::Structures } else { had }
 }
 
-/// One answer per process, read by the builder boundary, [`ray_nodes`] and the barriers' access bits; made by whoever asks first.
+/// one answer per process, read by the builder boundary, [`ray_nodes`] and the barriers' access bits; made by whoever asks first.
 pub(crate) struct Decision(OnceLock<bool>);
 
 impl Decision {
@@ -78,7 +78,7 @@ impl Decision {
         *self.0.get_or_init(decide)
     }
 
-    /// Made "the console's" if none was yet, for whoever binds the title's imports before the host was asked.
+    /// made "the console's" if none was yet, for whoever binds the title's imports before the host was asked.
     pub(crate) fn settle_on_the_console(&self) -> bool {
         self.settle(|| false)
     }
@@ -107,7 +107,7 @@ pub fn active() -> bool {
     STANDS_IN.get().unwrap_or(false)
 }
 
-/// Settles an unasked process on the console's builder: a later [`probe`] must not move the programs to the host's structures.
+/// settles an unasked process on the console's builder: a later [`probe`] must not move the programs to the host's structures.
 pub fn settled_for_the_registry() -> bool {
     STANDS_IN.settle_on_the_console()
 }
@@ -340,7 +340,7 @@ impl PrebuildKey {
     fn blas(geometries: &[VkAccelerationStructureGeometryKHR], counts: &[u32], vk_flags: VkFlags) -> Self {
         let mut transformed = Vec::new();
         for (i, g) in geometries.iter().enumerate() {
-            // Only triangles initialise this union member.
+            // only triangles initialise this union member.
             if g.geometryType == VK_GEOMETRY_TYPE_TRIANGLES_KHR
                 && unsafe { g.geometry.triangles.transformData.deviceAddress != 0 }
             {
@@ -398,7 +398,7 @@ impl PrebuildBudgetTracker {
             return Some(info);
         }
         if key.is_tlas {
-            // The title typically queries prebuild for a TLAS's max instance count and
+            // the title typically queries prebuild for a TLAS's max instance count and
             // builds with `num_inst <= max_instances`.
             return self
                 .prebuilds
@@ -500,7 +500,7 @@ pub(crate) fn validate_update_placement(
     Ok(false)
 }
 
-/// Verifies an `UPDATE` request has a known, updatable source; never silently falls back to `BUILD`.
+/// verifies an `UPDATE` request has a known, updatable source; never silently falls back to `BUILD`.
 pub(crate) fn check_update_source(
     is_tlas: bool,
     wants_update: bool,
@@ -526,7 +526,7 @@ pub(crate) fn check_update_source(
 static RAY_TRACING: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(UNSET);
 const UNSET: u8 = 2;
 
-/// Rays see the whole scene (on) or what stands near the camera (off) from the next TLAS build.
+/// rays see the whole scene (on) or what stands near the camera (off) from the next TLAS build.
 pub fn set_ray_tracing(on: bool) {
     RAY_TRACING.store(u8::from(on), Ordering::Relaxed);
 }
@@ -550,16 +550,16 @@ fn skips_refit(rays: bool, wants_update: bool, source_va: u64, dest_va: u64, upd
     !rays && wants_update && updatable && (source_va == 0 || source_va == dest_va)
 }
 
-/// An update keeps the source's instance count, so only a source built with the same `ray_tracing()` (or not yet seen) can be updated.
+/// an update keeps the source's instance count, so only a source built with the same `ray_tracing()` (or not yet seen) can be updated.
 fn tlas_updates_from(built: Option<bool>, rays: bool) -> bool {
     built.is_none_or(|was| was == rays)
 }
 
-/// How much of the pooled structures one TLAS build moves between the card and system memory.
+/// how much of the pooled structures one TLAS build moves between the card and system memory.
 const MOVE_STEP: u64 = 64 << 20;
 
-/// The pooled structures `(va, bytes, in_ram, on_card)` to move next, each toward the card or system memory as `on_card` wants.
-/// At least one moves, so one larger than `step` still goes.
+/// the pooled structures `(va, bytes, in_ram, on_card)` to move next, each toward the card or system memory as `on_card` wants.
+/// at least one moves, so one larger than `step` still goes.
 fn to_move(pooled: impl IntoIterator<Item = (u64, u64, bool, bool)>, step: u64) -> Vec<u64> {
     let (mut picked, mut bytes) = (Vec::new(), 0);
     for (va, size, in_ram, on_card) in pooled {
@@ -617,7 +617,7 @@ pub struct HostRtEngine {
     position_fetch: bool,
     pipelines: HostRtPipelines,
     as_pool: AsSlabPool,
-    /// Where pooled structures wait while ray tracing is off.
+    /// where pooled structures wait while ray tracing is off.
     as_pool_ram: AsSlabPool,
     settled: Option<(bool, u64)>,
     near: near::Near,
@@ -629,11 +629,11 @@ pub struct HostRtEngine {
     bounds_one: Option<CompactedSizeSlot>,
     query_pools: QueryPoolRing,
     blases: BTreeMap<u64, BlasEntry>,
-    /// Disjoint live in-place BLAS ranges (`va -> size`), in sync with `blases`, for O(log N) overlap checks.
+    /// disjoint live in-place BLAS ranges (`va -> size`), in sync with `blases`, for O(log N) overlap checks.
     in_place_blases: BTreeMap<u64, u64>,
-    /// Structures whose host BDA differs from their title VA, in order: a build in place asks which start inside it.
+    /// structures whose host BDA differs from their title VA, in order: a build in place asks which start inside it.
     redirects: BTreeMap<u64, u64>,
-    /// By title address.
+    /// by title address.
     tlases: BTreeMap<u64, Tlas>,
     prebuild: Arc<PrebuildContext>,
     compact_sources: HashMap<usize, Weak<OwnedAs>>,
@@ -797,7 +797,7 @@ impl HostRtEngine {
         }
     }
 
-    /// Logs the first missing structure from finished TLAS builds' stats tails.
+    /// logs the first missing structure from finished TLAS builds' stats tails.
     pub fn collect_remap_stats(&mut self) {
         let mut ledger = self.remap.lock();
         let unplaced = ledger.unplaced();
@@ -829,7 +829,7 @@ impl HostRtEngine {
         self.sub
     }
 
-    /// Runs on the record thread, so the title's thread only ever writes the queue.
+    /// runs on the record thread, so the title's thread only ever writes the queue.
     fn take_block_notes(&mut self) {
         self.apply_block_notes();
         if !self.in_place_mode {
@@ -857,7 +857,7 @@ impl HostRtEngine {
         }
     }
 
-    /// Drains the note queue with no Vulkan call; call it before anything that reads or ends blocks by address so no older note applies after.
+    /// drains the note queue with no Vulkan call; call it before anything that reads or ends blocks by address so no older note applies after.
     fn apply_block_notes(&mut self) {
         let drain = blocks::take_notes();
         for note in &drain.notes {
@@ -874,7 +874,7 @@ impl HostRtEngine {
         self.retire_blocks(applied.dropped);
     }
 
-    /// A block's memory is heap that stays mapped, so only the engine's own records end here; the rest of [`release_range`] has nothing to do.
+    /// a block's memory is heap that stays mapped, so only the engine's own records end here; the rest of [`release_range`] has nothing to do.
     fn end_blocks(&mut self, ended: Vec<blocks::Block<Arc<blocks::BlockBuf>>>) {
         for block in &ended {
             self.end_structures(block.va, block.len, Freed::Span, &mut Vec::new());
@@ -882,7 +882,7 @@ impl HostRtEngine {
         self.retire_blocks(ended);
     }
 
-    /// A buffer waits out the retire lag, since command lists in flight may name it.
+    /// a buffer waits out the retire lag, since command lists in flight may name it.
     fn retire_blocks(&mut self, ended: Vec<blocks::Block<Arc<blocks::BlockBuf>>>) {
         for block in ended {
             self.stats.blocks_retired.add(1);
@@ -892,7 +892,7 @@ impl HostRtEngine {
         }
     }
 
-    /// In live runtime (`in_place_mode`) non-rehydrated structures MUST live in place in the identity-mapped host memory; there is no fallback.
+    /// in live runtime (`in_place_mode`) non-rehydrated structures MUST live in place in the identity-mapped host memory; there is no fallback.
     fn create_as_for_va(
         &self,
         dest_va: u64,
@@ -1017,7 +1017,7 @@ impl HostRtEngine {
         if let near::Bounds::Known(b) = bounds {
             as_obj.reach.store(near::reach_code(b), Ordering::Relaxed);
         }
-        // Fast path for in-place updates reusing the same live `OwnedAs`: range already registered, BDA unchanged.
+        // fast path for in-place updates reusing the same live `OwnedAs`: range already registered, BDA unchanged.
         if as_obj.is_in_place()
             && let Some(existing) = self.blases.get_mut(&console_va)
             && Arc::ptr_eq(&existing.as_obj, &as_obj)
@@ -1031,7 +1031,7 @@ impl HostRtEngine {
         }
         hidden_built(console_va);
         let left = self.blases.get(&console_va).is_some_and(|e| e.left && Arc::ptr_eq(&e.as_obj, &as_obj));
-        // A build or rehydration landing over a structure ends it; this keeps standing structures disjoint.
+        // a build or rehydration landing over a structure ends it; this keeps standing structures disjoint.
         let landing = Extent::of(console_va, known_bytes(&as_obj));
         let mut overwritten = landing.lands_on(&self.in_place_blases, |&bytes| bytes);
         overwritten.extend(landing.lands_on(&self.redirects, |_| 0));
@@ -1060,7 +1060,7 @@ impl HostRtEngine {
         } else {
             self.redirects.remove(&console_va);
         }
-        // Command lists still referencing the replaced `OwnedAs` hold their own `Arc`, so no retire lag is needed.
+        // command lists still referencing the replaced `OwnedAs` hold their own `Arc`, so no retire lag is needed.
         if !left && let Some(in_ram) = as_obj.in_ram() && self.settled.is_some_and(|(rays, _)| in_ram == self.on_card(rays, console_va)) {
             self.settled = None;
         }
@@ -1081,7 +1081,7 @@ impl HostRtEngine {
         }
     }
 
-    /// Only a resource that owned the memory takes its structures with it; one in a heap or over an address it only named ends nothing.
+    /// only a resource that owned the memory takes its structures with it; one in a heap or over an address it only named ends nothing.
     pub fn buffer_destroyed(&mut self, start: u64, len: u64, held: Held) -> usize {
         if held.owns() {
             return self.release_range(start, len, Freed::Buffer);
@@ -1120,9 +1120,9 @@ impl HostRtEngine {
     }
 
     fn release_structures(&mut self, start: u64, len: u64, by: Freed, ended: &mut Vec<u64>) -> usize {
-        // Drain first: an older note applied after this release would bring back a block it ended.
+        // drain first: an older note applied after this release would bring back a block it ended.
         self.apply_block_notes();
-        // A block this release covers whole retires, whoever let go; its structures end below with the range.
+        // a block this release covers whole retires, whoever let go; its structures end below with the range.
         let ended_blocks = self.blocks.release(start, len);
         self.retire_blocks(ended_blocks);
         self.end_structures(start, len, by, ended)
@@ -1565,7 +1565,7 @@ impl HostRtEngine {
         Ok(recorded)
     }
 
-    /// Makes `RemapForTlas` compute shader writes to the remap stats tail visible to host reads
+    /// makes `RemapForTlas` compute shader writes to the remap stats tail visible to host reads
     /// (`collect_remap_stats` / `read_stats`) once per batch rather than on every TLAS build.
     fn barrier_remap_stats_to_host(&self, cmd: VkCommandBuffer) {
         barrier2(
@@ -1668,7 +1668,7 @@ impl HostRtEngine {
             };
             steps::reach_copy(placed(&src_as), placed(&dst_as));
             unsafe { cmd_copy(cmd, &info) };
-            // Orders only subsequent AS build/copy/query work; the title's own barriers order compute shader readers.
+            // orders only subsequent AS build/copy/query work; the title's own barriers order compute shader readers.
             barrier2(
                 self.ctx,
                 cmd,
@@ -1678,7 +1678,7 @@ impl HostRtEngine {
                 VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR
                     | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
             );
-            // Preserve the source's build flags across copies so a later UPDATE matches the original build (VUID-03667).
+            // preserve the source's build flags across copies so a later UPDATE matches the original build (VUID-03667).
             let dst_flags = src_flags;
             self.stats.copies.add(1);
             if vk_mode == VK_COPY_ACCELERATION_STRUCTURE_MODE_COMPACT_KHR {
@@ -1765,7 +1765,7 @@ impl HostRtEngine {
                 compacted_slot,
                 rays,
             });
-            // Readers of the copied TLAS are ordered by the title's barriers.
+            // readers of the copied TLAS are ordered by the title's barriers.
             self.stats.copies.add(1);
             if vk_mode == VK_COPY_ACCELERATION_STRUCTURE_MODE_COMPACT_KHR {
                 self.stats
@@ -2395,7 +2395,7 @@ impl HostRtEngine {
             steps::reach(p.build, placed(&p.dst_as), p.src_as_opt.as_deref().map(placed), (p.scratch_va, p.scratch_size));
         }
 
-        // Refuse overlapping in-place structures before submit: within a batch, and an UPDATE over another live one.
+        // refuse overlapping in-place structures before submit: within a batch, and an UPDATE over another live one.
         {
             let batch_in_place: Vec<(usize, u64, u64, bool)> = prepared
                 .iter()
@@ -2462,7 +2462,7 @@ impl HostRtEngine {
             }
         }
 
-        // Orders only post-build queries and same-batch TLAS builds; the title's own barriers order compute readers.
+        // orders only post-build queries and same-batch TLAS builds; the title's own barriers order compute readers.
         barrier2(
             self.ctx,
             cmd,
@@ -2767,7 +2767,7 @@ impl HostRtEngine {
         }
     }
 
-    /// Clones the next `MOVE_STEP` of pooled structures to where `on_card` wants them; `insert_blas` repoints the TLAS remap at each clone.
+    /// clones the next `MOVE_STEP` of pooled structures to where `on_card` wants them; `insert_blas` repoints the TLAS remap at each clone.
     fn move_pooled(&mut self, cmd: VkCommandBuffer, rays: bool, pinned: &mut PinnedResources) {
         let placed = (rays, self.near.generation());
         if self.settled == Some(placed) {
@@ -2850,7 +2850,7 @@ impl HostRtEngine {
         rays || self.near.has(blas)
     }
 
-    /// Everything that can fail comes first and records nothing, so a failed build leaves no instance pass or table.
+    /// everything that can fail comes first and records nothing, so a failed build leaves no instance pass or table.
     fn record_tlas(
         &mut self,
         cmd: VkCommandBuffer,
@@ -2893,7 +2893,7 @@ impl HostRtEngine {
             self.near.clear();
         }
         let num_inst = if rays || near { build.num_descs } else { 0 };
-        // An update can read the previous result. A pool move changes the BLASes the remap sees.
+        // an update can read the previous result. a pool move changes the BLASes the remap sees.
         let single = wants_update || !build.postbuild.is_empty() || self.settled != Some((rays, self.near.generation()));
         if single {
             self.flush_tlases(cmd, pending);
@@ -2914,7 +2914,7 @@ impl HostRtEngine {
             source,
             |old| matches!(old, UpdateLayout::Tlas(n) if *n == num_inst),
         )?
-            // A source built before the last switch has the other instance count: built in full instead.
+            // a source built before the last switch has the other instance count: built in full instead.
             && tlas_updates_from(src_slot.map(|s| s.rays), rays)
             && !near;
         let scratch = if wants_update && !can_update { 0 } else { build.scratch_va };
@@ -2927,7 +2927,7 @@ impl HostRtEngine {
             VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR
         };
 
-        // The instances' address is set once the instance pass's output is allocated; build sizes do not read it.
+        // the instances' address is set once the instance pass's output is allocated; build sizes do not read it.
         let mut tlas_geom = VkAccelerationStructureGeometryKHR {
             sType: VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR,
             pNext: std::ptr::null(),
@@ -3019,7 +3019,7 @@ impl HostRtEngine {
             let pipe = self.pipelines.pipeline(PrepKernel::RemapForTlas)?;
             let remapped_bytes = u64::from(num_inst).saturating_mul(64);
             let dst_va = self.staging.alloc_pinned(remapped_bytes, pinned)?;
-            // Made even when no BLAS is live, so the instance pass always has a stats tail to count into.
+            // made even when no BLAS is live, so the instance pass always has a stats tail to count into.
             let turn = sync::turn(cmd);
             let clocked = turn != 0 && sync::last_point(sync::GRAPHICS).is_some();
             let (room, shared) = {
@@ -3069,10 +3069,10 @@ impl HostRtEngine {
             self.flush_tlases(cmd, pending);
         }
 
-        // Nothing below can fail but the publication, which `reserve` made sure of.
+        // nothing below can fail but the publication, which `reserve` made sure of.
         let instances_gpu_va = if let Some((pipe, dst_va, table, _)) = &instance_pass {
             pinned.push_buf(Arc::clone(&table.buf));
-            // Never pass unbuilt/failed/freed addresses to RADV: only ledger-filled BLASes resolve, anything else is neutralized.
+            // never pass unbuilt/failed/freed addresses to RADV: only ledger-filled BLASes resolve, anything else is neutralized.
             let args = RemapInstancesArgs {
                 src_va: build.instance_descs_va,
                 dst_va: *dst_va,
@@ -3139,18 +3139,18 @@ impl HostRtEngine {
         }
         .or(src_compacted_slot);
 
-        // Readers of the built TLAS are ordered by the title's barriers.
+        // readers of the built TLAS are ordered by the title's barriers.
         self.tlases.insert(build.dest_va, Tlas { as_obj: Arc::clone(&tlas), vk_flags, compacted_slot, rays });
         self.stats.tlas_builds.add(1);
         pinned.push_as(Arc::clone(&tlas));
-        // The table holds the structures it resolves until the pass ran, so a freed slab is not reused under it.
+        // the table holds the structures it resolves until the pass ran, so a freed slab is not reused under it.
         if let Some((_, _, table, turn)) = instance_pass {
             self.remap.lock().tlas(cmd, turn, build.dest_va, table);
         }
         Ok(tlas)
     }
 
-    /// The remap dispatches write separate staging slices. Make them visible together and
+    /// the remap dispatches write separate staging slices. make them visible together and
     /// let the driver schedule independent builds from this title call in one command.
     fn flush_tlases(&self, cmd: VkCommandBuffer, pending: &mut Vec<PreparedTlas>) {
         if pending.is_empty() {
@@ -3167,7 +3167,7 @@ impl HostRtEngine {
                     | VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR,
             );
         }
-        // Only take pointers once the backing vector has stopped growing.
+        // only take pointers once the backing vector has stopped growing.
         let mut infos = Vec::with_capacity(pending.len());
         let mut ranges = Vec::with_capacity(pending.len());
         for p in pending.iter() {
@@ -3282,7 +3282,7 @@ fn log_missing(m: &MissingStructure) {
     );
 }
 
-/// Written with the stats line and when the run ends, never from a show.
+/// written with the stats line and when the run ends, never from a show.
 fn log_hidden(said: &hidden::Said) {
     match *said {
         hidden::Said::Back { va, pages, after } => tracing::warn!(
@@ -3321,12 +3321,12 @@ fn became(m: &MissingStructure) -> String {
     text
 }
 
-/// The console header that says how far the title's bytes reach is not memory the process can read when the title asks for a rehydration.
+/// the console header that says how far the title's bytes reach is not memory the process can read when the title asks for a rehydration.
 fn known_bytes(structure: &OwnedAs) -> u64 {
     if structure.is_in_place() { structure.size } else { 0 }
 }
 
-/// Where the extent is unknown the structure is its first byte: only a build starting on or covering it lands over it.
+/// where the extent is unknown the structure is its first byte: only a build starting on or covering it lands over it.
 #[derive(Clone, Copy, Debug)]
 struct Extent {
     at: u64,
@@ -3342,12 +3342,12 @@ impl Extent {
         self.at.saturating_add(self.bytes)
     }
 
-    /// What stands at the same address is replaced by the build itself, not ended here.
+    /// what stands at the same address is replaced by the build itself, not ended here.
     fn lands_over(self, standing: Extent) -> bool {
         standing.at != self.at && self.at < standing.end() && standing.at < self.end()
     }
 
-    /// Standing structures never overlap, so at most one that starts before this build reaches into it (the nearest); the others start inside.
+    /// standing structures never overlap, so at most one that starts before this build reaches into it (the nearest); the others start inside.
     fn lands_on<T>(self, standing: &BTreeMap<u64, T>, known_bytes: impl Fn(&T) -> u64) -> Vec<u64> {
         let before = standing.range(..self.at).next_back();
         let inside = standing.range(self.at..self.end());
@@ -3368,7 +3368,7 @@ fn buffer_over(va: u64) -> bool {
     BUDGETS.get().is_some_and(|m| covers(&m.lock().unwrap_or_else(|e| e.into_inner()).buffers, va))
 }
 
-/// One buffer can lie inside another, so every buffer starting at or below the address is looked at.
+/// one buffer can lie inside another, so every buffer starting at or below the address is looked at.
 fn covers(buffers: &BTreeMap<u64, u64>, va: u64) -> bool {
     buffers.range(..=va).rev().any(|(&start, &len)| range_contains(start, len, va))
 }
@@ -3524,7 +3524,7 @@ pub fn partition_blas_batches(builds: &[OwnedBuild]) -> Vec<Range<usize>> {
     runs
 }
 
-/// Never falls back to `src_size` on `COMPACT` when no compacted size was recorded.
+/// never falls back to `src_size` on `COMPACT` when no compacted size was recorded.
 fn compacted_dest_size(
     can_compact: bool,
     src_size: u64,
@@ -3671,7 +3671,7 @@ type Remap = remap::Shared<Arc<OwnedAs>, RemapTableBuf>;
 
 static SUBMITS: OnceLock<Arc<Remap>> = OnceLock::new();
 
-/// Called with the lane's clock held, before they are sent; returns at once, without a lock, when no recording waits.
+/// called with the lane's clock held, before they are sent; returns at once, without a lock, when no recording waits.
 pub(crate) fn submitting(lane: usize, cmds: &[VkCommandBuffer], point: u64) {
     let Some(remap) = SUBMITS.get() else { return };
     if cmds.is_empty() || !remap.waiting() {
@@ -3680,7 +3680,7 @@ pub(crate) fn submitting(lane: usize, cmds: &[VkCommandBuffer], point: u64) {
     remap.lock().submitting(lane, cmds, point, &RunCard);
 }
 
-/// Returns at once, without a lock, when no recording with host structure work waits.
+/// returns at once, without a lock, when no recording with host structure work waits.
 pub(crate) fn lists_given(cmds: &[VkCommandBuffer]) -> bool {
     let Some(remap) = SUBMITS.get() else { return false };
     if cmds.is_empty() || !remap.waiting() {
@@ -3689,7 +3689,7 @@ pub(crate) fn lists_given(cmds: &[VkCommandBuffer]) -> bool {
     remap.lock().given(cmds, &RunCard)
 }
 
-/// Returns at once, without a lock, when no recording with host structure work waits.
+/// returns at once, without a lock, when no recording with host structure work waits.
 pub(crate) fn held(cmds: &[VkCommandBuffer], by: Holds) {
     let Some(remap) = SUBMITS.get() else { return };
     if cmds.is_empty() || !remap.waiting() {
@@ -3710,7 +3710,7 @@ fn budgets() -> &'static Arc<Mutex<PrebuildBudgetTracker>> {
     BUDGETS.get_or_init(|| Arc::new(Mutex::new(PrebuildBudgetTracker::default())))
 }
 
-/// Unified memory's show path reaches it under that module's lock and the builder under its own: take nothing else while held.
+/// unified memory's show path reaches it under that module's lock and the builder under its own: take nothing else while held.
 static HIDDEN: Mutex<hidden::Hidden> = Mutex::new(hidden::Hidden::new());
 static HIDDEN_KEPT: AtomicUsize = AtomicUsize::new(0);
 static HIDDEN_OPEN: AtomicUsize = AtomicUsize::new(0);
@@ -3741,7 +3741,7 @@ fn hidden_now() -> hidden::Now {
     }
 }
 
-/// Called on every show: one load unless a hide ended a structure and nothing was built there since.
+/// called on every show: one load unless a hide ended a structure and nothing was built there since.
 pub fn pages_shown(at: u64, len: u64, pool: u32, offset: u64) {
     if HIDDEN_KEPT.load(Ordering::Relaxed) != 0 {
         let mut hidden = hidden();
@@ -3750,7 +3750,7 @@ pub fn pages_shown(at: u64, len: u64, pool: u32, offset: u64) {
     }
 }
 
-/// Asks unified memory, so not under the builder's lock.
+/// asks unified memory, so not under the builder's lock.
 fn hidden_under(ended: &[u64]) {
     let under = crate::um::pages_at_each(ended);
     let now = hidden_now();
@@ -3827,7 +3827,7 @@ pub(crate) fn hidden_seen(va: u64) -> Option<hidden::Seen> {
     hidden().of(va)
 }
 
-/// bounds enforcement. Zero-cost no-op when host RT is inactive.
+/// bounds enforcement. zero-cost no-op when host RT is inactive.
 pub fn note_buffer_allocation(start: u64, len: u64) {
     if start == 0 || len == 0 || !active() {
         return;
@@ -3868,7 +3868,7 @@ fn runtime() -> Option<&'static Runtime> {
         .as_ref()
 }
 
-/// Called once a present; skipped while a build holds the engine.
+/// called once a present; skipped while a build holds the engine.
 pub fn report() {
     let Some(Some(m)) = RUNTIME.get() else {
         return;
@@ -3888,7 +3888,7 @@ pub fn report() {
     engine.decode_tables.trim(pressed);
 }
 
-/// `held` says: see [`HostRtEngine::buffer_destroyed`]. The buffer's own record goes either way.
+/// `held` says: see [`HostRtEngine::buffer_destroyed`]. the buffer's own record goes either way.
 pub fn buffer_destroyed(start: u64, len: u64, held: Held) {
     if held.owns() {
         return release_range(start, len, Freed::Buffer);
@@ -3906,12 +3906,12 @@ pub fn buffer_destroyed(start: u64, len: u64, held: Held) {
     hidden_let_go(start, len, hidden::Ended::Destroyed);
 }
 
-/// Zero-cost no-op if `HostRtEngine` has not been initialized.
+/// zero-cost no-op if `HostRtEngine` has not been initialized.
 pub fn release_range(start: u64, len: u64, by: Freed) {
     if len == 0 {
         return;
     }
-    // The queue's marks and published words over this memory no longer describe it.
+    // the queue's marks and published words over this memory no longer describe it.
     crate::d3d12x::queue::released(start, len);
     if let Some(m) = BUDGETS.get() {
         m.lock().unwrap_or_else(|e| e.into_inner()).release_range(start, len);
@@ -3951,7 +3951,7 @@ pub fn record_builds_runtime(list_ptr: *mut c_void, builds: &[OwnedBuild]) -> bo
         let fails_before = engine.stats.failures.load(Ordering::Relaxed);
         let mut pinned = PinnedResources::default();
         let recorded = engine.record_build_batch_into(cmd, builds, &mut pinned);
-        // What was recorded before an error stays in `cmd`, and so does what it reads.
+        // what was recorded before an error stays in `cmd`, and so does what it reads.
         sync::hold(cmd, pinned);
         match recorded {
             Ok(_) => engine.stats.failures.load(Ordering::Relaxed) == fails_before,
@@ -4328,7 +4328,7 @@ mod tests {
             (0x30_0000, false, true),
         ];
         for (src, rays, want) in cases {
-            // Act + Assert
+            // act + Assert
             assert_eq!(tlas_updates_from(built.get(&src).copied(), rays), want, "source {src:#x} rays {rays}");
         }
     }
@@ -4345,7 +4345,7 @@ mod tests {
             (false, true, 0x10, 0x10, false, false),
         ];
         for (rays, update, src, dest, updatable, want) in cases {
-            // Act + Assert
+            // act + Assert
             assert_eq!(skips_refit(rays, update, src, dest, updatable), want, "rays {rays} update {update} {src:#x}->{dest:#x} updatable {updatable}");
         }
     }

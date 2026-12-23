@@ -1,18 +1,18 @@
-//! Cross-mod event bus, file read watchers, VFS overrides, and pre-upscaler Vulkan hooks.
+//! cross-mod event bus, file read watchers, VFS overrides, and pre-upscaler Vulkan hooks.
 
 use std::ffi::c_char;
 
 use crate::Utf8;
 
-/// Defer event delivery until the next script tick instead of dispatching synchronously.
+/// defer event delivery until the next script tick instead of dispatching synchronously.
 pub const EVENT_DEFERRED: u32 = 1 << 0;
-/// Do not deliver the emitted event to subscribers registered by the emitting mod.
+/// do not deliver the emitted event to subscribers registered by the emitting mod.
 pub const EVENT_EXCLUDE_SELF: u32 = 1 << 1;
 
-/// Callback invoked when a subscribed event is emitted.
+/// callback invoked when a subscribed event is emitted.
 pub type EventFn = unsafe extern "C" fn(user: usize, name: Utf8, payload: Utf8);
 
-/// Raw C-ABI table for the cross-mod pub/sub event bus.
+/// raw C-ABI table for the cross-mod pub/sub event bus.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct EventsApi {
@@ -22,7 +22,7 @@ pub struct EventsApi {
     pub emit: unsafe extern "C" fn(ctx: usize, name: Utf8, payload: Utf8, flags: u32) -> bool,
 }
 
-/// Safe Rust wrapper around [`EventsApi`].
+/// safe Rust wrapper around [`EventsApi`].
 #[derive(Clone, Copy)]
 pub struct Events {
     api: EventsApi,
@@ -62,10 +62,10 @@ pub const COMPRESSION_NONE: u32 = 0;
 pub const COMPRESSION_ZLIB: u32 = 1;
 pub const COMPRESSION_BCPACK: u32 = 2;
 
-/// One watcher's callbacks for title file opens and reads.
+/// one watcher's callbacks for title file opens and reads.
 ///
-/// The first argument of each callback is the `user` value passed to [`WorldApi::watch_files`].
-/// Absent callbacks default to: never claim (`on_open`), read as usual with cookie 0
+/// the first argument of each callback is the `user` value passed to [`WorldApi::watch_files`].
+/// absent callbacks default to: never claim (`on_open`), read as usual with cookie 0
 /// (`before_read`), and serve `filled` bytes unchanged (`after_read`).
 #[derive(Clone, Copy)]
 #[repr(C)]
@@ -85,7 +85,7 @@ pub struct FileWatcher {
 }
 
 impl FileWatcher {
-    /// Minimum `size` accepted by an ABI v1 host.
+    /// minimum `size` accepted by an ABI v1 host.
     pub const SIZE_V1: u32 = 40;
 }
 
@@ -101,7 +101,7 @@ impl Default for FileWatcher {
     }
 }
 
-/// Read descriptor lent to `FileWatcher::before_read` and `FileWatcher::after_read`.
+/// read descriptor lent to `FileWatcher::before_read` and `FileWatcher::after_read`.
 #[derive(Clone, Copy)]
 #[repr(C)]
 pub struct ReadInfo {
@@ -111,24 +111,24 @@ pub struct ReadInfo {
     pub path_kind: u32,
     /// [`COMPRESSION_NONE`], bit 0 [`COMPRESSION_ZLIB`], bit 1 [`COMPRESSION_BCPACK`] (mode in bits 8..).
     pub compression: u32,
-    /// File offset of the source bytes.
+    /// file offset of the source bytes.
     pub offset: u64,
-    /// Bytes requested from the file (`ReadFile`: bytes asked for).
+    /// bytes requested from the file (`ReadFile`: bytes asked for).
     pub source_size: u64,
-    /// Bytes the title receives (`ReadFile`: equal to `source_size`).
+    /// bytes the title receives (`ReadFile`: equal to `source_size`).
     pub destination_size: u64,
-    /// Title memory destination address when contiguous, or `0` for page lists / host buffers.
+    /// title memory destination address when contiguous, or `0` for page lists / host buffers.
     pub destination: u64,
-    /// Title's DirectStorage request name (UTF-8, borrowed for the call only); empty for `ReadFile`.
+    /// title's DirectStorage request name (UTF-8, borrowed for the call only); empty for `ReadFile`.
     pub name: *const u8,
     pub name_len: usize,
 }
 
 impl ReadInfo {
-    /// Returns the borrowed DirectStorage request name as `&str` if valid UTF-8.
+    /// returns the borrowed DirectStorage request name as `&str` if valid UTF-8.
     ///
     /// # Safety
-    /// Must only be called while `self` is borrowed inside a `FileWatcher` callback.
+    /// must only be called while `self` is borrowed inside a `FileWatcher` callback.
     pub unsafe fn name_str(&self) -> Option<&str> {
         if self.name_len == 0 {
             return Some("");
@@ -141,15 +141,15 @@ impl ReadInfo {
     }
 }
 
-/// Host read strategy returned from `FileWatcher::before_read`.
+/// host read strategy returned from `FileWatcher::before_read`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(C)]
 pub struct ReadPlan {
     /// [`PLAN_AS_USUAL`], [`PLAN_PREFIX`], or [`PLAN_SKIP`].
     pub kind: u32,
-    /// Prefix byte count when `kind == PLAN_PREFIX`.
+    /// prefix byte count when `kind == PLAN_PREFIX`.
     pub len: u64,
-    /// Opaque cookie forwarded unchanged to `after_read` for the same read.
+    /// opaque cookie forwarded unchanged to `after_read` for the same read.
     pub cookie: u64,
 }
 
@@ -183,7 +183,7 @@ impl ReadPlan {
 pub type VkGetDeviceProcAddr =
     unsafe extern "system" fn(usize, *const c_char) -> Option<unsafe extern "system" fn()>;
 
-/// C-ABI frame descriptor handed to registered pre-upscaler Vulkan render hooks.
+/// c-ABI frame descriptor handed to registered pre-upscaler Vulkan render hooks.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct PreUpscaleFrame {
@@ -200,19 +200,19 @@ pub struct PreUpscaleFrame {
     pub output_image: u64,
 }
 
-/// Callback invoked right before the external upscaler pass on a recording command buffer.
+/// callback invoked right before the external upscaler pass on a recording command buffer.
 pub type PreUpscaleHookFn = unsafe extern "C" fn(user: usize, frame: *const PreUpscaleFrame);
 
-/// Raw C-ABI table for title file watchers, DirectStorage VFS overrides, and pre-upscale hooks.
+/// raw C-ABI table for title file watchers, DirectStorage VFS overrides, and pre-upscale hooks.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct WorldApi {
     pub ctx: usize,
-    /// Registers a file watcher; returns a nonzero handle or `0` on failure.
+    /// registers a file watcher; returns a nonzero handle or `0` on failure.
     pub watch_files: unsafe extern "C" fn(ctx: usize, watcher: *const FileWatcher, user: usize) -> u64,
-    /// Unregisters a previously registered file watcher.
+    /// unregisters a previously registered file watcher.
     pub unwatch_files: extern "C" fn(ctx: usize, handle: u64) -> bool,
-    /// Registers a DirectStorage file-read override `(path_suffix, file_offset, bytes) -> handle`.
+    /// registers a DirectStorage file-read override `(path_suffix, file_offset, bytes) -> handle`.
     pub register_vfs_override: unsafe extern "C" fn(
         ctx: usize,
         path_suffix: Utf8,
@@ -220,15 +220,15 @@ pub struct WorldApi {
         data: *const u8,
         len: usize,
     ) -> u64,
-    /// Unregisters a previously registered VFS override.
+    /// unregisters a previously registered VFS override.
     pub unregister_vfs_override: extern "C" fn(ctx: usize, handle: u64) -> bool,
-    /// Registers a pre-upscaler Vulkan render hook; returns a nonzero handle or `0` on failure.
+    /// registers a pre-upscaler Vulkan render hook; returns a nonzero handle or `0` on failure.
     pub register_pre_upscale: extern "C" fn(ctx: usize, callback: PreUpscaleHookFn, user: usize) -> u64,
-    /// Unregisters a previously registered pre-upscaler render hook.
+    /// unregisters a previously registered pre-upscaler render hook.
     pub unregister_pre_upscale: extern "C" fn(ctx: usize, handle: u64) -> bool,
 }
 
-/// Safe Rust wrapper around [`WorldApi`].
+/// safe Rust wrapper around [`WorldApi`].
 #[derive(Clone, Copy)]
 pub struct World {
     api: WorldApi,

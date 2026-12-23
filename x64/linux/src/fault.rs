@@ -1,5 +1,5 @@
 
-//! Runs on the thread's alternate stack with `SIGUSR2` and `collect_signal()` blocked during dispatch.
+//! runs on the thread's alternate stack with `SIGUSR2` and `collect_signal()` blocked during dispatch.
 
 use std::cell::Cell;
 use std::ffi::c_void;
@@ -31,15 +31,15 @@ pub enum Order {
 
 const PLACES: usize = 7;
 
-/// Runs in a synchronous signal handler: must be async-signal-safe, lock-free, and allocation-free.
+/// runs in a synchronous signal handler: must be async-signal-safe, lock-free, and allocation-free.
 pub type Consumer = unsafe fn(sig: c_int, info: &siginfo_t, uc: &mut ucontext_t) -> bool;
 
 static CONSUMERS: [AtomicUsize; PLACES] = [const { AtomicUsize::new(0) }; PLACES];
 
-/// The signals each place asked for, one bit per signal number; written before its consumer.
+/// the signals each place asked for, one bit per signal number; written before its consumer.
 static ASKED: [AtomicU64; PLACES] = [const { AtomicU64::new(0) }; PLACES];
 
-/// Registration is never in the handler: registrants take this lock, the handler reads the
+/// registration is never in the handler: registrants take this lock, the handler reads the
 /// tables without it.
 static REGISTERING: Mutex<()> = Mutex::new(());
 
@@ -91,7 +91,7 @@ fn install_once() -> Result<(), String> {
                 "fault router: signal {sig} had a handler before ours ({:#x}); it is called last\n",
                 slot.sa_sigaction
             );
-            // Straight to the descriptor, not std's stderr: a thread holding its lock may be
+            // straight to the descriptor, not std's stderr: a thread holding its lock may be
             // waiting on this one-time install.
             // SAFETY: a plain write of our own bytes.
             unsafe { libc::write(libc::STDERR_FILENO, msg.as_ptr().cast(), msg.len()) };
@@ -146,7 +146,7 @@ extern "C" fn on_signal(sig: c_int, info: *mut siginfo_t, uc: *mut c_void) {
         let (info, uc_ref) = (&*info, &mut *(uc as *mut ucontext_t));
         let running = RUNNING.with(Cell::get);
         if running != 0 {
-            // A fault inside a consumer: guarded regions take it; when `Instructions` writes
+            // a fault inside a consumer: guarded regions take it; when `Instructions` writes
             // through `zero_lines` into a write-watched page, `Dirty` may open the page first
             // (`SIGSEGV` from `mprotect`, `SIGBUS` from the signalled userfaultfd).
             if running == Order::Instructions as usize + 1
@@ -177,7 +177,7 @@ extern "C" fn on_signal(sig: c_int, info: *mut siginfo_t, uc: *mut c_void) {
 }
 
 /// # Safety
-/// The kernel's arguments to a `SA_SIGINFO` handler.
+/// the kernel's arguments to a `SA_SIGINFO` handler.
 unsafe fn offer_at(place: usize, sig: c_int, info: &siginfo_t, uc: &mut ucontext_t) -> bool {
     let at = CONSUMERS[place].load(Ordering::Acquire);
     if at == 0 || ASKED[place].load(Ordering::Acquire) & bits(&[sig]) == 0 {
@@ -193,7 +193,7 @@ unsafe fn offer_at(place: usize, sig: c_int, info: &siginfo_t, uc: &mut ucontext
 }
 
 /// # Safety
-/// The kernel's arguments to a `SA_SIGINFO` handler.
+/// the kernel's arguments to a `SA_SIGINFO` handler.
 unsafe fn offer(sig: c_int, info: &siginfo_t, uc: &mut ucontext_t) -> bool {
     // SAFETY: the caller's contract, passed on.
     (0..PLACES).any(|place| unsafe { offer_at(place, sig, info, uc) })
@@ -212,7 +212,7 @@ fn default_action(sig: c_int, raise: bool) {
 }
 
 /// # Safety
-/// The kernel's arguments to a `SA_SIGINFO` handler.
+/// the kernel's arguments to a `SA_SIGINFO` handler.
 unsafe fn chain(sig: c_int, info: *mut siginfo_t, uc: *mut c_void) {
     let index = SIGNALS.iter().position(|&s| s == sig);
     let previous = PREVIOUS.get().zip(index).map(|(p, i)| p.0[i]);
@@ -237,7 +237,7 @@ unsafe fn chain(sig: c_int, info: *mut siginfo_t, uc: *mut c_void) {
     }
 }
 
-/// The alternate signal stack [`alternate_stack`] gives a thread: room for a fault, a consumer
+/// the alternate signal stack [`alternate_stack`] gives a thread: room for a fault, a consumer
 /// and a fault inside it, each with the CPU's extended state saved.
 pub const ALTERNATE_STACK: usize = 64 * 1024;
 
@@ -387,10 +387,10 @@ fn regions() -> impl Iterator<Item = Region> {
 }
 
 /// # Safety
-/// The kernel's arguments to a `SA_SIGINFO` handler.
+/// the kernel's arguments to a `SA_SIGINFO` handler.
 unsafe fn guarded(sig: c_int, info: &siginfo_t, uc: &mut ucontext_t) -> bool {
     if sig == SIGTRAP {
-        // A breakpoint, not a single step or hardware breakpoint (`TRAP_TRACE` 2, `TRAP_HWBKPT` 4).
+        // a breakpoint, not a single step or hardware breakpoint (`TRAP_TRACE` 2, `TRAP_HWBKPT` 4).
         let at = uc.uc_mcontext.gregs[libc::REG_RIP as usize] as usize;
         let [start, end, _] = OWN.get();
         let ours = start != 0 && info.si_code != 2 && info.si_code != 4 && (start..end).contains(&at.wrapping_sub(1));
@@ -413,7 +413,7 @@ unsafe fn guarded(sig: c_int, info: &siginfo_t, uc: &mut ucontext_t) -> bool {
     }
     match regions().find(|r| (r.start..r.end).contains(&at)) {
         Some(region) => {
-            // A write fault on a watched page: `SEGV_ACCERR` (`SEGV`, mprotect) or `BUS_ADRERR`
+            // a write fault on a watched page: `SEGV_ACCERR` (`SEGV`, mprotect) or `BUS_ADRERR`
             // (`SIGBUS`, the signalled userfaultfd), write bit set in `REG_ERR`.
             const SEGV_ACCERR: c_int = 2;
             const BUS_ADRERR: c_int = 2;
@@ -440,7 +440,7 @@ core::arch::global_asm!(
     ".globl pengvin_linux_guarded_copy",
     ".hidden pengvin_linux_guarded_copy",
     ".type pengvin_linux_guarded_copy, @function",
-    // rdi: to, rsi: from, rdx: 16-byte blocks. Returns 1, or 0 from the exit after a fault.
+    // rdi: to, rsi: from, rdx: 16-byte blocks. returns 1, or 0 from the exit after a fault.
     "pengvin_linux_guarded_copy:",
     "mfence",
     "test rdx, rdx",
@@ -490,7 +490,7 @@ core::arch::global_asm!(
     ".hidden pengvin_linux_guarded_zero_lines",
     ".type pengvin_linux_guarded_zero_lines, @function",
     // rdi: 64-byte aligned start, rsi: count of 64-byte lines.
-    // Returns in rax how many 64-byte lines were zeroed before a fault (or `rsi`).
+    // returns in rax how many 64-byte lines were zeroed before a fault (or `rsi`).
     "pengvin_linux_guarded_zero_lines:",
     "xor eax, eax",
     "test rsi, rsi",
@@ -521,7 +521,7 @@ core::arch::global_asm!(
     ".globl pengvin_linux_guarded_write",
     ".hidden pengvin_linux_guarded_write",
     ".type pengvin_linux_guarded_write, @function",
-    // rdi: to, rsi: from, rdx: byte count. Returns 1, or 0 from the exit after a fault.
+    // rdi: to, rsi: from, rdx: byte count. returns 1, or 0 from the exit after a fault.
     "pengvin_linux_guarded_write:",
     "test rdx, rdx",
     "jz 3f",
@@ -604,7 +604,7 @@ fn register_guarded_regions() {
     CONSUMERS[Order::Guarded as usize].store(guarded as Consumer as usize, Ordering::Release);
 }
 
-/// The bounce buffer of an unaligned read, on the stack: small, since a consumer may read on the
+/// the bounce buffer of an unaligned read, on the stack: small, since a consumer may read on the
 /// alternate signal stack.
 const CHUNK: usize = 256;
 
@@ -665,8 +665,8 @@ pub(crate) fn read_slots32(at: usize, offsets: &[u32], out: &mut [u8]) -> bool {
 }
 
 /// # Safety
-/// The lines may hold no Rust object, nor bytes any live reference covers: a guard stops a fault,
-/// not a write into memory Rust owns. The title's own memory, zeroed for an instruction of its own,
+/// the lines may hold no Rust object, nor bytes any live reference covers: a guard stops a fault,
+/// not a write into memory Rust owns. the title's own memory, zeroed for an instruction of its own,
 /// is.
 pub unsafe fn zero_lines(at: usize, lines: usize) -> usize {
     if lines == 0 || at & 63 != 0 || install().is_err() {

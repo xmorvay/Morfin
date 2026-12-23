@@ -1,5 +1,5 @@
-//! What each library did the last time the title started with mods, for the launcher's
-//! Mods page. The title writes the record; the launcher only reads it.
+//! what each library did the last time the title started with mods, for the launcher's
+//! mods page. the title writes the record; the launcher only reads it.
 //!
 //! `<folder>/.last-load` holds one line per library, with its path relative to the folder:
 //!
@@ -8,22 +8,22 @@
 //! failed<TAB>1765749600<TAB>plugins/Menu.asi<TAB>why the host skipped it
 //! ```
 //!
-//! The file sits beside `.data/` and `.shadow/`. Inside `.data/` any name can be a mod's
-//! data folder. Neither loader picks it up: it is hidden and has no library extension.
+//! the file sits beside `.data/` and `.shadow/`. inside `.data/` any name can be a mod's
+//! data folder. neither loader picks it up: it is hidden and has no library extension.
 use std::fs;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const FILE: &str = ".last-load";
 
-/// One library's outcome the last time the title started with mods.
+/// one library's outcome the last time the title started with mods.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LastLoad {
-    /// Relative to the mods folder, as the launcher lists it.
+    /// relative to the mods folder, as the launcher lists it.
     pub file: String,
-    /// Seconds since the Unix epoch.
+    /// seconds since the Unix epoch.
     pub at: u64,
-    /// Why the host skipped the library, or `None` when it loaded.
+    /// why the host skipped the library, or `None` when it loaded.
     pub error: Option<String>,
 }
 
@@ -77,14 +77,14 @@ fn parse(text: &str) -> Vec<LastLoad> {
         .collect()
 }
 
-/// The record of the last start with mods. Empty before the first one.
+/// the record of the last start with mods. empty before the first one.
 pub fn last_loads(folder: &Path) -> Vec<LastLoad> {
     fs::read(folder.join(FILE))
         .map(|bytes| parse(&String::from_utf8_lossy(&bytes)))
         .unwrap_or_default()
 }
 
-/// What the native mods did at this start. Each is taken as loaded until it fails.
+/// what the native mods did at this start. each is taken as loaded until it fails.
 pub(super) struct Record<'a> {
     folder: &'a Path,
     entries: Vec<LastLoad>,
@@ -108,24 +108,24 @@ impl<'a> Record<'a> {
         put(&mut self.entries, failed);
     }
 
-    /// Replaces the last start's record.
+    /// replaces the last start's record.
     pub(super) fn write(&self) {
         write(self.folder, &self.entries);
     }
 }
 
-/// Puts one library's outcome in place of the one it had.
+/// puts one library's outcome in place of the one it had.
 fn put(entries: &mut Vec<LastLoad>, entry: Option<LastLoad>) {
     let Some(entry) = entry else { return };
     entries.retain(|old| old.file != entry.file);
     entries.push(entry);
 }
 
-/// Replace the record. Best effort: a failure is traced and never changes what loads.
+/// replace the record. best effort: a failure is traced and never changes what loads.
 fn write(folder: &Path, entries: &[LastLoad]) {
     let text: String = entries.iter().filter_map(LastLoad::line).collect();
     let file = folder.join(FILE);
-    // Two titles sharing a folder never write into the same temporary file.
+    // two titles sharing a folder never write into the same temporary file.
     let temporary = folder.join(format!("{FILE}.{}", std::process::id()));
     if let Err(why) = fs::write(&temporary, text).and_then(|()| fs::rename(&temporary, &file)) {
         let _ = fs::remove_file(&temporary);
@@ -160,7 +160,7 @@ mod tests {
                 record("pkg/lib.so", 0, Some("")),
                 Some(record("pkg/lib.so", 0, Some(""))),
             ),
-            // One line per library, whatever the error holds.
+            // one line per library, whatever the error holds.
             (
                 record("Hud.so", 9, Some("first\nsecond\tthird")),
                 Some(record("Hud.so", 9, Some("first second third"))),

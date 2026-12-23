@@ -199,7 +199,7 @@ fn main() -> Result<()> {
         scene::BASE
     };
     let data = scene::build(shader, base);
-    // Keep the original synthetic scene and depth digests comparable across runs.
+    // keep the original synthetic scene and depth digests comparable across runs.
     let split = (scene::NO_POINTS * workloads::STRIDE as usize).min(data.len());
     println!(
         "{stage} synthetic base={base:#x} bytes={split} sha256={}",

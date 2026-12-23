@@ -66,7 +66,7 @@ static WINDOW: Mutex<Option<Window>> = Mutex::new(None);
 static SHOWN: AtomicBool = AtomicBool::new(false);
 static FULLSCREEN: Mutex<FullscreenMode> = Mutex::new(FullscreenMode { now: None });
 
-/// The mode last sent to the compositor; None before the window opens.
+/// the mode last sent to the compositor; None before the window opens.
 struct FullscreenMode {
     now: Option<bool>,
 }
@@ -77,7 +77,7 @@ enum ModeChange {
     Toggle,
 }
 
-/// Records the new mode and sends it in one step, so the last request sent is always the one recorded.
+/// records the new mode and sends it in one step, so the last request sent is always the one recorded.
 fn change_mode(mode: &Mutex<FullscreenMode>, change: ModeChange, send: impl FnOnce(bool)) -> Option<bool> {
     let mut mode = mode.lock().unwrap_or_else(|e| e.into_inner());
     let fullscreen = match change {
@@ -129,9 +129,9 @@ enum Server {
     X11,
 }
 
-/// The display server to open first, from `display.window_system` and the environment (`var` reads a variable,
-/// empty counting as unset). Under gamescope (`GAMESCOPE_WAYLAND_DISPLAY`) with its Xwayland there, `auto` takes X11:
-/// gamescope offers HDR10 to X11 windows only, so a Wayland window there is held to SDR. A `WAYLAND_SOCKET` a parent
+/// the display server to open first, from `display.window_system` and the environment (`var` reads a variable,
+/// empty counting as unset). under gamescope (`GAMESCOPE_WAYLAND_DISPLAY`) with its Xwayland there, `auto` takes X11:
+/// gamescope offers HDR10 to X11 windows only, so a Wayland window there is held to SDR. a `WAYLAND_SOCKET` a parent
 /// handed over stays Wayland.
 fn server(system: WindowSystem, var: impl Fn(&str) -> Option<OsString>) -> Server {
     let set = |name: &str| var(name).is_some_and(|v| !v.is_empty());
@@ -238,7 +238,7 @@ pub fn title_window() -> Option<NativeWindow> {
     }
 }
 
-/// A window or surface of the display, not the title's, for `f` to ask a Vulkan surface of it what it offers.
+/// a window or surface of the display, not the title's, for `f` to ask a Vulkan surface of it what it offers.
 pub fn with_probe_surface<R>(f: impl FnOnce(NativeWindow) -> R) -> Option<R> {
     let made = match display().ok()? {
         DisplayServer::Wayland(d) => d.with_bare_surface(|surface| {
@@ -251,8 +251,8 @@ pub fn with_probe_surface<R>(f: impl FnOnce(NativeWindow) -> R) -> Option<R> {
     made.map_err(|error| tracing::warn!(%error, "no probe surface")).ok()
 }
 
-/// The luminances of each output the title may be shown on, with that output: one once its window is on an output
-/// or certain to open on one, else every output there is. Wayland only: X11 (gamescope's included) reports none.
+/// the luminances of each output the title may be shown on, with that output: one once its window is on an output
+/// or certain to open on one, else every output there is. wayland only: X11 (gamescope's included) reports none.
 pub fn display_luminances() -> Result<Vec<(crate::wayland::Luminance, String)>, String> {
     match display()? {
         DisplayServer::Wayland(d) => d.output_luminances(),
@@ -266,7 +266,7 @@ pub fn screen_size() -> Option<(u32, u32)> {
 }
 
 pub fn set_fullscreen(fullscreen: bool) {
-    // Read before the mode's lock: window creation records the mode under the window's lock.
+    // read before the mode's lock: window creation records the mode under the window's lock.
     let handle = title_handle();
     let Ok(display) = display() else { return };
     change_mode(&FULLSCREEN, ModeChange::Set(fullscreen), |fullscreen| match (display, handle) {
@@ -329,16 +329,16 @@ pub fn keys_down() -> Vec<u8> {
     down
 }
 
-/// The letter at a physical gameplay key in the desktop's active layout.
-/// Only unavailable layout data falls back to the existing QWERTY mapping.
+/// the letter at a physical gameplay key in the desktop's active layout.
+/// only unavailable layout data falls back to the existing QWERTY mapping.
 pub fn key_letter(vk: u8) -> Option<u8> {
     crate::keyboard_layout::letter(layout_character(vk).unwrap_or_else(|| {
         if vk.is_ascii_uppercase() { u32::from(vk) } else { 0 }
     }))
 }
 
-/// The character `vk` types in the desktop's layout with the modifiers held now.
-/// Without layout data, US QWERTY with `shift`.
+/// the character `vk` types in the desktop's layout with the modifiers held now.
+/// without layout data, US QWERTY with `shift`.
 pub fn key_text(vk: u8, shift: bool) -> Option<char> {
     match layout_character(vk) {
         Some(c) => char::from_u32(c).filter(|&c| c != '\0'),
@@ -354,7 +354,7 @@ fn layout_character(vk: u8) -> Option<u32> {
     }
 }
 
-/// Whether `vk` is currently down — `keys_down().contains(vk)` without
+/// whether `vk` is currently down — `keys_down().contains(vk)` without
 /// building, sorting and deduping the set per call (plugin input polls call
 /// GetAsyncKeyState hundreds of times per frame).
 pub fn key_down(vk: u8) -> bool {
@@ -412,7 +412,7 @@ pub fn hide_cursor(hidden: bool) {
     }
 }
 
-/// Engages or releases pointer lock (on Wayland, `zwp_pointer_constraints_v1`
+/// engages or releases pointer lock (on Wayland, `zwp_pointer_constraints_v1`
 /// + hidden cursor; on X11, hidden cursor so Xwayland locks warps).
 pub fn set_pointer_locked(locked: bool) {
     match (display().ok(), title_handle()) {
@@ -424,9 +424,9 @@ pub fn set_pointer_locked(locked: bool) {
     }
 }
 
-/// On Wayland, where the locked pointer appears once released, in the title window's surface
+/// on Wayland, where the locked pointer appears once released, in the title window's surface
 /// coordinates (it takes effect at the next present; Wayland lets no client place the pointer
-/// otherwise). False elsewhere: X11 places a pointer with [`warp_pointer`].
+/// otherwise). false elsewhere: X11 places a pointer with [`warp_pointer`].
 pub fn set_cursor_position_hint(x: f64, y: f64) -> bool {
     match (display().ok(), title_handle()) {
         (Some(DisplayServer::Wayland(d)), Some(WindowHandle::Wayland(_))) => {
@@ -484,7 +484,7 @@ fn register(name: String, procedure: usize) -> u16 {
         crate::thread::set_last_error(1410); // ERROR_CLASS_ALREADY_EXISTS
         return 0;
     }
-    // Registered classes take atoms from 0xC000 up, as on Windows.
+    // registered classes take atoms from 0xC000 up, as on Windows.
     let atom = 0xC000 + classes.len() as u16;
     tracing::info!(
         name,
@@ -578,7 +578,7 @@ pub(crate) fn fullscreen_output() -> Option<String> {
     crate::settings::settings().monitor.as_ref().map(|monitor| monitor.as_str().to_owned())
 }
 
-/// The handle the title's window gets; any nonzero value works, since the
+/// the handle the title's window gets; any nonzero value works, since the
 /// title only passes it back to [`ShowWindow`].
 const TITLE_HWND: usize = 0x10010;
 
@@ -645,7 +645,7 @@ pub unsafe extern "win64" fn CreateWindowExA(
         WindowHandle::Wayland(surface) => ("wayland", surface),
         WindowHandle::X11(xid) => ("x11", xid as usize),
     };
-    // The title's size is its outer size on Windows; here it is the client size.
+    // the title's size is its outer size on Windows; here it is the client size.
     tracing::info!(
         backend,
         width,
@@ -769,7 +769,7 @@ pub extern "win64" fn ShowWindow(hwnd: usize, show: i32) -> i32 {
             was
         })
         .unwrap_or(false);
-        // Only activating commands take the foreground; SW_SHOWNOACTIVATE (4)
+        // only activating commands take the foreground; SW_SHOWNOACTIVATE (4)
         // and SW_SHOWNA (8) display without activating — layered overlays
         // rely on staying non-foreground while shown.
         if matches!(show, 1 | 2 | 3 | 5 | 9 | 10) {
@@ -813,7 +813,7 @@ pub unsafe extern "win64" fn DispatchMessageA(msg: *const c_void) -> isize {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn DefWindowProcA(
     hwnd: usize,
     msg: u32,
@@ -1047,7 +1047,7 @@ pub unsafe extern "win64" fn GetMonitorInfoW(monitor: usize, info: *mut MONITORI
         return 0;
     }
     if monitor & 0xffff_ffff == 0 {
-        // The one virtual primary monitor (virtual windows, Wayland).
+        // the one virtual primary monitor (virtual windows, Wayland).
         let (w, h) = client_size().map_or((1920, 1080), |(w, h)| (w as i32, h as i32));
         info.rcMonitor = RECT {
             left: 0,
@@ -1070,7 +1070,7 @@ pub unsafe extern "win64" fn GetMonitorInfoW(monitor: usize, info: *mut MONITORI
         }
         return 1;
     }
-    // The real-monitor path only fills MONITORINFO; keep the pre-extension
+    // the real-monitor path only fills MONITORINFO; keep the pre-extension
     // refusal for a 104-byte MONITORINFOEXW instead of returning success
     // without writing szDevice.
     if info.cbSize != size_of::<MONITORINFO>() as u32 {
@@ -1117,8 +1117,8 @@ pub unsafe extern "win64" fn EqualRect(a: *const RECT, b: *const RECT) -> i32 {
     unsafe { i32::from(a.as_ref().zip(b.as_ref()).is_some_and(|(a, b)| a == b)) }
 }
 
-/// A presented layered-window surface (BGRA pixels), captured for the
-/// host compositor. Produced by `UpdateLayeredWindow`.
+/// a presented layered-window surface (BGRA pixels), captured for the
+/// host compositor. produced by `UpdateLayeredWindow`.
 #[derive(Clone)]
 pub struct LayeredFrame {
     pub x: i32,
@@ -1131,7 +1131,7 @@ pub struct LayeredFrame {
 
 static LAYERED_GENERATION: AtomicU64 = AtomicU64::new(1);
 
-/// Whether any layered surface has ever been published. Monotonic on
+/// whether any layered surface has ever been published. monotonic on
 /// purpose: the present path polls it to skip the layered scan entirely
 /// in the overwhelmingly common case (no overlay mod loaded), and once
 /// an overlay exists the scan cost is already paid for by the overlay.
@@ -1141,15 +1141,15 @@ pub fn layered_ever_published() -> bool {
     LAYERED_EVER_PUBLISHED.load(Ordering::Relaxed)
 }
 
-/// Publication generation counter bumped on every layered publish so the
+/// publication generation counter bumped on every layered publish so the
 /// presenter skips per-present scans while nothing new was published.
 pub fn layered_generation() -> u64 {
     LAYERED_GENERATION.load(Ordering::Relaxed)
 }
 
-/// Every visible virtual window's latest layered surface, with the offset
+/// every visible virtual window's latest layered surface, with the offset
 /// that rebases it into title-client coordinates (negative parent origin
-/// for owned overlays). Cheap to poll: frames are `Arc`s.
+/// for owned overlays). cheap to poll: frames are `Arc`s.
 pub fn layered_surfaces() -> Vec<(Arc<LayeredFrame>, i32, i32)> {
     let order = VIRTUAL_ORDER
         .lock()
@@ -1463,7 +1463,7 @@ fn state_rect(hwnd: usize, index: usize) -> i32 {
 }
 
 fn destroy_virtual(hwnd: usize) -> bool {
-    // Claim the entry first so a concurrent or reentrant destroy cannot
+    // claim the entry first so a concurrent or reentrant destroy cannot
     // fire WM_DESTROY twice; the state allocation outlives the callbacks.
     let claimed = VIRTUAL_WINDOWS
         .lock()
@@ -1502,7 +1502,7 @@ fn destroy_virtual(hwnd: usize) -> bool {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn DestroyWindow(hwnd: usize) -> i32 {
     if destroy_virtual(hwnd) {
         1
@@ -1513,7 +1513,7 @@ pub unsafe extern "win64" fn DestroyWindow(hwnd: usize) -> i32 {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn DefWindowProcW(
     hwnd: usize,
     message: u32,
@@ -1530,14 +1530,14 @@ pub unsafe extern "win64" fn DefWindowProcW(
     }
 }
 
-/// The latest layered surface presented for a virtual window, for the host
+/// the latest layered surface presented for a virtual window, for the host
 /// compositor. `None` when nothing was presented.
 pub fn layered_surface(hwnd: usize) -> Option<Arc<LayeredFrame>> {
     with_virtual(hwnd, |window| window.layered.clone()).flatten()
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn IsIconic(_hwnd: usize) -> i32 {
     0
 }
@@ -1601,7 +1601,7 @@ pub unsafe extern "win64" fn GetWindowRect(hwnd: usize, rect: *mut RECT) -> i32 
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn IsWindow(hwnd: usize) -> i32 {
     i32::from(virtual_present(hwnd) || title(hwnd).is_some())
 }
@@ -1621,7 +1621,7 @@ fn ordered_virtual() -> Vec<usize> {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn GetTopWindow(parent: usize) -> usize {
     if parent != 0 {
         return ordered_virtual()
@@ -1640,7 +1640,7 @@ pub unsafe extern "win64" fn GetTopWindow(parent: usize) -> usize {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn GetWindow(hwnd: usize, command: u32) -> usize {
     let exists = virtual_present(hwnd) || title(hwnd).is_some();
     if !exists {
@@ -1678,7 +1678,7 @@ const GWL_EXSTYLE: i32 = -20;
 const GWLP_ID: i32 = -12;
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn GetWindowLongPtrW(hwnd: usize, index: i32) -> isize {
     if let Some(value) = with_virtual(hwnd, |window| match index {
         GWLP_USERDATA => window.user_data,
@@ -1698,7 +1698,7 @@ pub unsafe extern "win64" fn GetWindowLongPtrW(hwnd: usize, index: i32) -> isize
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn SetWindowLongPtrW(hwnd: usize, index: i32, value: isize) -> isize {
     let Some(previous) = with_virtual(hwnd, |window| {
         let previous = match index {
@@ -1725,13 +1725,13 @@ pub unsafe extern "win64" fn SetWindowLongPtrW(hwnd: usize, index: i32, value: i
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn GetWindowLongW(hwnd: usize, index: i32) -> i32 {
     (unsafe { GetWindowLongPtrW(hwnd, index) }) as i32
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn SetWindowLongW(hwnd: usize, index: i32, value: i32) -> i32 {
     (unsafe { SetWindowLongPtrW(hwnd, index, value as isize) }) as i32
 }
@@ -1756,13 +1756,13 @@ pub unsafe extern "win64" fn GetClassNameW(hwnd: usize, buffer: *mut u16, max_co
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn GetForegroundWindow() -> usize {
     let hwnd = FOREGROUND_WINDOW.load(Ordering::Relaxed);
     if hwnd != 0 && with_virtual(hwnd, |window| window.visible).unwrap_or(false) {
         return hwnd;
     }
-    // The title window is the foreground window while shown; overlay and
+    // the title window is the foreground window while shown; overlay and
     // focus gates key off this comparison.
     if title(TITLE_HWND).is_some() && SHOWN.load(Ordering::Relaxed) {
         return TITLE_HWND;
@@ -1771,7 +1771,7 @@ pub unsafe extern "win64" fn GetForegroundWindow() -> usize {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "win64" fn SetWindowPos(
     hwnd: usize,
@@ -2035,7 +2035,7 @@ impl VirtualMessage {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn PostMessageW(
     hwnd: usize,
     message: u32,
@@ -2073,7 +2073,7 @@ pub unsafe extern "win64" fn PostMessageW(
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn PostMessageA(
     hwnd: usize,
     message: u32,
@@ -2085,7 +2085,7 @@ pub unsafe extern "win64" fn PostMessageA(
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn SendMessageW(
     hwnd: usize,
     message: u32,
@@ -2096,7 +2096,7 @@ pub unsafe extern "win64" fn SendMessageW(
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn SendMessageA(
     hwnd: usize,
     message: u32,
@@ -2107,7 +2107,7 @@ pub unsafe extern "win64" fn SendMessageA(
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn PostQuitMessage(exit_code: i32) {
     let mut queue = MESSAGE_QUEUE.lock().unwrap_or_else(|e| e.into_inner());
     queue.push_back(VirtualMessage {
@@ -2137,7 +2137,7 @@ pub unsafe extern "win64" fn TranslateMessageW(_msg: *const c_void) -> i32 {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn GetAsyncKeyState(vkey: i32) -> i16 {
     if !(0..=0xFF).contains(&vkey) {
         return 0;
@@ -2158,7 +2158,7 @@ pub unsafe extern "win64" fn GetAsyncKeyState(vkey: i32) -> i16 {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn GetKeyState(vkey: i32) -> i16 {
     if !(0..=0xFF).contains(&vkey) {
         return 0;
@@ -2253,7 +2253,7 @@ pub unsafe extern "win64" fn GetClipCursor(rect: *mut RECT) -> i32 {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn MapVirtualKeyW(code: u32, map_type: u32) -> u32 {
     match map_type {
         0 => {
@@ -2365,7 +2365,7 @@ pub unsafe extern "win64" fn ToUnicode(
 const CF_UNICODETEXT: u32 = 13;
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn OpenClipboard(window: usize) -> i32 {
     let token = window | 1;
     if CLIPBOARD_OPEN
@@ -2379,13 +2379,13 @@ pub unsafe extern "win64" fn OpenClipboard(window: usize) -> i32 {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn CloseClipboard() -> i32 {
     i32::from(CLIPBOARD_OPEN.swap(0, Ordering::AcqRel) != 0)
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn EmptyClipboard() -> i32 {
     CLIPBOARD_TEXT
         .lock()
@@ -2395,7 +2395,7 @@ pub unsafe extern "win64" fn EmptyClipboard() -> i32 {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn IsClipboardFormatAvailable(format: u32) -> i32 {
     i32::from(
         format == CF_UNICODETEXT
@@ -2407,7 +2407,7 @@ pub unsafe extern "win64" fn IsClipboardFormatAvailable(format: u32) -> i32 {
 }
 
 /// # Safety
-/// The returned handle's wide buffer lives until the next clipboard write.
+/// the returned handle's wide buffer lives until the next clipboard write.
 pub unsafe extern "win64" fn GetClipboardData(format: u32) -> *mut c_void {
     if format != CF_UNICODETEXT {
         crate::thread::set_last_error(ERROR_INVALID_PARAMETER);
@@ -2420,7 +2420,7 @@ pub unsafe extern "win64" fn GetClipboardData(format: u32) -> *mut c_void {
     if text.is_empty() {
         return std::ptr::null_mut();
     }
-    // A leaked copy: the caller may hold this across clipboard writes from
+    // a leaked copy: the caller may hold this across clipboard writes from
     // other threads, which must not invalidate it.
     Box::leak(text.into_boxed_slice()).as_mut_ptr() as *mut c_void
 }
@@ -2495,7 +2495,7 @@ pub unsafe extern "win64" fn SendInput(count: u32, inputs: *const u8, size: i32)
                 (base.add(12) as *const u32).read_unaligned(),
             )
         };
-        // Only keyboard input is synthesized; mouse/unicode records are
+        // only keyboard input is synthesized; mouse/unicode records are
         // counted as not inserted (the real API reports inserted count).
         if kind == 1 && vk <= 0xFF {
             if flags & 0x0002 != 0 {
@@ -2526,7 +2526,7 @@ pub unsafe extern "win64" fn GetWindowDisplayAffinity(hwnd: usize, affinity: *mu
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn SetWindowDisplayAffinity(hwnd: usize, _affinity: u32) -> i32 {
     if virtual_present(hwnd) || title(hwnd).is_some() {
         1
@@ -2711,7 +2711,7 @@ pub unsafe extern "win64" fn UpdateLayeredWindowIndirect(
     stored.unwrap_or(0)
 }
 
-/// There is no sound scheme here, so every kind of beep is the silent one.
+/// there is no sound scheme here, so every kind of beep is the silent one.
 pub extern "win64" fn MessageBeep(_uType: u32) -> i32 {
     1
 }
@@ -2830,13 +2830,13 @@ mod tests {
         let cases: &[(WindowSystem, &[(&str, &str)], Server)] = &[
             (WindowSystem::Auto, &[("WAYLAND_DISPLAY", "wayland-0"), ("DISPLAY", ":0")], Server::Wayland),
             (WindowSystem::Auto, &[("WAYLAND_SOCKET", "5")], Server::Wayland),
-            // A socket a parent handed over is Wayland, gamescope's variables or not.
+            // a socket a parent handed over is Wayland, gamescope's variables or not.
             (WindowSystem::Auto, &[("WAYLAND_SOCKET", "5"), ("GAMESCOPE_WAYLAND_DISPLAY", "gamescope-0"), ("DISPLAY", ":1")], Server::Wayland),
             (WindowSystem::Auto, &[("WAYLAND_DISPLAY", ""), ("DISPLAY", ":0")], Server::X11),
             (WindowSystem::Auto, &[("DISPLAY", ":0")], Server::X11),
             // gamescope --expose-wayland: its Wayland socket, its Xwayland, and the WSI layer's variable.
             (WindowSystem::Auto, &gamescope, Server::X11),
-            // No X server to go to: Wayland is the only window there is.
+            // no X server to go to: Wayland is the only window there is.
             (WindowSystem::Auto, &gamescope[..2], Server::Wayland),
             (WindowSystem::Auto, &[gamescope[0], ("GAMESCOPE_WAYLAND_DISPLAY", ""), gamescope[2]], Server::Wayland),
             (WindowSystem::Wayland, &gamescope, Server::Wayland),
@@ -2860,7 +2860,7 @@ mod tests {
         let mode = opened(true);
         change_mode(&mode, ModeChange::Set(false), |_| {});
 
-        // Act
+        // act
         let mut sent = None;
         change_mode(&mode, ModeChange::Toggle, |fullscreen| {
             sent = Some(fullscreen)
@@ -2905,7 +2905,7 @@ mod tests {
                 .collect();
             assert_eq!(String::from_utf16_lossy(&name), "DISPLAY1");
 
-            // A real-monitor request for MONITORINFOEXW is refused before the
+            // a real-monitor request for MONITORINFOEXW is refused before the
             // X11 lookup and leaves the caller's buffer untouched.
             let mut real_ex = [0u8; 104];
             real_ex[0..4].copy_from_slice(&104u32.to_ne_bytes());
@@ -2913,7 +2913,7 @@ mod tests {
             assert_eq!(GetMonitorInfoW(MONITOR_TAG | 1, real_info), 0);
             assert!(real_ex[4..].iter().all(|&b| b == 0));
 
-            // The 40-byte MONITORINFO call still works and leaves the EX
+            // the 40-byte MONITORINFO call still works and leaves the EX
             // device-name area untouched.
             let mut plain = [0u8; 104];
             plain[0..4].copy_from_slice(&40u32.to_ne_bytes());
@@ -3026,7 +3026,7 @@ mod tests {
         assert_eq!(units, ['h' as u16, 'i' as u16]);
         assert_eq!(unsafe { CloseClipboard() }, 1);
 
-        // A no-activate show must not steal the foreground (layered overlays
+        // a no-activate show must not steal the foreground (layered overlays
         // are shown this way and test GetForegroundWindow against their owner).
         let other = unsafe {
             CreateWindowExW(
@@ -3057,7 +3057,7 @@ mod tests {
         );
         assert_eq!(unsafe { DestroyWindow(other) }, 1);
 
-        // Publishing a layered surface flips the present path's skip flag
+        // publishing a layered surface flips the present path's skip flag
         // and makes the frame visible to the compositor scan.
         let src_dc = unsafe { crate::stubs::CreateCompatibleDC(std::ptr::null_mut()) };
         assert!(!src_dc.is_null());
@@ -3195,7 +3195,7 @@ mod tests {
         assert!(!bmp.is_null() && !bits.is_null());
         unsafe {
             crate::stubs::SelectObject(src_dc, bmp);
-            // A bottom-up DIB stores the bottom row first.
+            // a bottom-up DIB stores the bottom row first.
             std::ptr::copy_nonoverlapping(
                 [10u8, 11, 12, 13, 10, 11, 12, 13].as_ptr(),
                 bits.cast::<u8>(),
@@ -3469,7 +3469,7 @@ mod tests {
             assert_eq!(unsafe { PostMessageW(hwnd, 0x8020, 1, 2) }, 1);
             unsafe { PostQuitMessage(42) };
 
-            // Worker sees its own messages.
+            // worker sees its own messages.
             let mut buf = [0u8; 48];
             assert_eq!(unsafe { PeekMessageW(buf.as_mut_ptr().cast(), 0, 0, 0, 0) }, 1);
             hwnd
@@ -3477,7 +3477,7 @@ mod tests {
         .join()
         .unwrap();
 
-        // Main thread's PeekMessageA(hwnd=0) must NOT dequeue worker's window message or WM_QUIT.
+        // main thread's PeekMessageA(hwnd=0) must NOT dequeue worker's window message or WM_QUIT.
         let mut msg_buf = [0u8; 48];
         assert_eq!(
             unsafe { PeekMessageA(msg_buf.as_mut_ptr().cast(), 0, 0, 0, 1) },

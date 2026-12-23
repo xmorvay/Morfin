@@ -1,7 +1,7 @@
 use morfin_gpu::vk::{VkContext, harness::Runner};
 use morfin_shader::{ShaderOptions, translate_gfx10_to_spirv};
 
-// Synthetic GFX1030 fixture, assembled with llvm-mc -mcpu=gfx1030 -mattr=+wavefrontsize64.
+// synthetic GFX1030 fixture, assembled with llvm-mc -mcpu=gfx1030 -mattr=+wavefrontsize64.
 const CODE: &[u32] = &[
     0x34180283, 0x38181900, 0xd51a000d, 0x02000e86, 0x38181b0c, 0xbe8c0400, 0xbe8e0402, 0x900a8207,
     0x7e04020a, 0xe0002000, 0x80030202, 0x8f0b8307, 0x870b880b, 0x8f148207, 0x4a00000b, 0x87148814,
@@ -11,7 +11,7 @@ const CODE: &[u32] = &[
 ];
 /*
 .text
-// Save an independent group/lane witness before the title modifies v0/v1.
+// save an independent group/lane witness before the title modifies v0/v1.
 v_lshlrev_b32 v12, 3, v1
 v_or_b32 v12, v0, v12
 v_lshlrev_b32 v13, 6, s7
@@ -37,7 +37,7 @@ v_cmp_le_u32 vcc, v6, v4
 v_cmp_le_u32 s[10:11], v3, v5
 s_nor_b64 exec, vcc, s[10:11]
 s_cbranch_execz .Lend
-// Each surviving lane writes its packed coordinate to its own output slot.
+// each surviving lane writes its packed coordinate to its own output slot.
 v_lshlrev_b32 v5, 16, v5
 v_or_b32 v4, v4, v5
 v_lshlrev_b32 v12, 2, v12

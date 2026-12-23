@@ -8,7 +8,7 @@ const F9: u8 = 0x78;
 #[serde(rename_all = "snake_case")]
 pub enum Level {
     Off,
-    /// One line of small figures with no panel behind them: the frame rate, the frames shown with
+    /// one line of small figures with no panel behind them: the frame rate, the frames shown with
     /// frame generation and the frame time.
     Mini,
     Fps,
@@ -41,7 +41,7 @@ crate::choices!(Level {
     Level::Ultra => "Ultra",
 });
 
-/// The corner of the picture the performance HUD sits in.
+/// the corner of the picture the performance HUD sits in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Corner {
@@ -87,13 +87,13 @@ pub fn start(at: Level) {
     set(at);
 }
 
-/// Shows `at`. True when it is the player's level to keep: false during a benchmark flight, whose level is its own
+/// shows `at`. true when it is the player's level to keep: false during a benchmark flight, whose level is its own
 /// and gives way to the one before it after the report.
 pub fn set(at: Level) -> bool {
     change(|_| at).1
 }
 
-/// Steps to `next(level)`, and tells the level it is at and whether that is the player's (no flight), both read
+/// steps to `next(level)`, and tells the level it is at and whether that is the player's (no flight), both read
 /// under the flight lock so a flight starting at the same moment can't come between them.
 fn change(next: impl FnOnce(Level) -> Level) -> (Level, bool) {
     let mut flight = FLIGHT.lock().unwrap_or_else(|error| error.into_inner());
@@ -134,7 +134,7 @@ pub fn level() -> Level {
     Level::ALL[usize::from(LEVEL.load(Ordering::Relaxed)) % Level::ALL.len()]
 }
 
-/// Told each level F3 steps to outside a benchmark flight, to save it (`display.perf_hud`).
+/// told each level F3 steps to outside a benchmark flight, to save it (`display.perf_hud`).
 static ON_PRESS: OnceLock<fn(Level)> = OnceLock::new();
 static ON_CAPTURE: OnceLock<fn()> = OnceLock::new();
 
@@ -154,7 +154,7 @@ pub fn poll_keys(down: &[u8]) {
     poll(down, ON_PRESS.get().copied());
 }
 
-/// Steps the performance HUD by `delta` (wrapping through [`Level::ALL`]) and saves the choice
+/// steps the performance HUD by `delta` (wrapping through [`Level::ALL`]) and saves the choice
 /// outside a benchmark flight, as F3 does.
 pub fn step(delta: i32) -> Level {
     step_with(delta, ON_PRESS.get().copied())

@@ -10,7 +10,7 @@ use super::unwind::{Memory, UnwindError, function_at};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Owner {
     Title,
-    /// Our frames: a fault inside them is a bug of ours, never the title's to handle.
+    /// our frames: a fault inside them is a bug of ours, never the title's to handle.
     Ours,
 }
 
@@ -39,7 +39,7 @@ impl Table {
         unsafe { std::slice::from_raw_parts(self.functions as *const RuntimeFunction, self.count) }
     }
 
-    /// Whether a callback of the title's answers this table's entries: a stack dump never calls it.
+    /// whether a callback of the title's answers this table's entries: a stack dump never calls it.
     pub(crate) fn has_callback(&self) -> bool {
         self.callback.is_some()
     }
@@ -72,7 +72,7 @@ impl Table {
 
     /// [`Self::function`] for a stack dump, whose pc can be any word of a stack: the entries are
     /// read through `memory` (`process_vm_readv`), so unreadable ones end the walk instead of
-    /// faulting. Never a callback table's: the dump checks [`Self::has_callback`] first.
+    /// faulting. never a callback table's: the dump checks [`Self::has_callback`] first.
     pub(crate) fn function_read(&self, pc: usize, memory: &impl Memory) -> Result<Option<RuntimeFunction>, UnwindError> {
         let Some(rva) = pc.checked_sub(self.base).and_then(|r| u32::try_from(r).ok()) else {
             return Ok(None);
@@ -82,7 +82,7 @@ impl Table {
         let holds = |f: &RuntimeFunction| f.begin <= rva && rva < f.end;
         let mut found = None;
         if self.sorted {
-            // The first entry beginning past `rva`; the one before it may hold it.
+            // the first entry beginning past `rva`; the one before it may hold it.
             let (mut low, mut high) = (0, self.count);
             while low < high {
                 let mid = low + (high - low) / 2;
@@ -114,7 +114,7 @@ impl Table {
     }
 }
 
-// Sized for a title plus a folder of mods: every mapped image registers
+// sized for a title plus a folder of mods: every mapped image registers
 // one table, and exhaustion leaves that image's code unable to unwind.
 const SLOTS: usize = 1024;
 
@@ -144,7 +144,7 @@ fn add(mut table: Table) -> Option<usize> {
         return None;
     };
     table.order = NEXT_ORDER.fetch_add(1, Ordering::AcqRel);
-    // Leaked, never freed: a lock-free find() that loaded this pointer just
+    // leaked, never freed: a lock-free find() that loaded this pointer just
     // before removal must keep reading valid memory (rejected by the
     // generation/REMOVED checks in find()).
     let leaked: *mut Table = Box::leak(Box::new(table));
@@ -163,7 +163,7 @@ fn remove(slot: usize) -> bool {
     true
 }
 
-/// The table covering `pc`. Lock-free, so a signal handler may ask.
+/// the table covering `pc`. lock-free, so a signal handler may ask.
 pub(crate) fn find(pc: u64) -> Option<&'static Table> {
     let pc = pc as usize;
     let used = USED.load(Ordering::Acquire);
@@ -229,12 +229,12 @@ pub(crate) fn remove_image(slot: usize) {
     remove(slot);
 }
 
-/// Deregister every table covering `base` (unload path: the NativeLoadedImage
+/// deregister every table covering `base` (unload path: the NativeLoadedImage
 /// handle was forgotten at load, so the slot is not reachable from there).
 pub(crate) fn remove_base(base: usize) {
     let used = USED.load(Ordering::Acquire);
     let _adding = ADDING.lock().unwrap_or_else(|e| e.into_inner());
-    // Lock order: ADDING -> ADDED -> FREE (matching add and delete_function_table).
+    // lock order: ADDING -> ADDED -> FREE (matching add and delete_function_table).
     let mut added = ADDED.lock().unwrap_or_else(|e| e.into_inner());
     let mut removed = Vec::new();
     for (slot, entry) in TABLES.iter().enumerate().take(used) {
@@ -252,7 +252,7 @@ pub(crate) fn remove_base(base: usize) {
 }
 
 /// # Safety
-/// The entries, and the unwind data they name, stay where they are while registered.
+/// the entries, and the unwind data they name, stay where they are while registered.
 pub(crate) unsafe fn add_functions(
     functions: *const RuntimeFunction,
     count: usize,
@@ -282,7 +282,7 @@ pub(crate) unsafe fn add_functions(
 }
 
 /// # Safety
-/// The callback answers entries that stay valid while registered.
+/// the callback answers entries that stay valid while registered.
 pub(crate) unsafe fn add_callback(
     base: usize,
     length: usize,
@@ -316,7 +316,7 @@ fn pdata(image: &[u8]) -> Option<(usize, usize)> {
 }
 
 /// `RtlLookupFunctionEntry`: the `RUNTIME_FUNCTION` holding `pc`, its table's base in `*base`.
-/// Null with a zero base outside every table; null with the table's base in a function without
+/// null with a zero base outside every table; null with the table's base in a function without
 /// unwind data (a leaf).
 pub(crate) fn lookup(pc: u64, base: &mut u64) -> *const RuntimeFunction {
     let Some(table) = find(pc) else {
@@ -348,7 +348,7 @@ fn added(key: usize, slot: Option<usize>) -> bool {
 }
 
 /// # Safety
-/// The entries, and the `UNWIND_INFO` they name, stay where they are until deleted.
+/// the entries, and the `UNWIND_INFO` they name, stay where they are until deleted.
 pub unsafe fn add_function_table(functions: *const RuntimeFunction, count: u32, base: u64) -> bool {
     // SAFETY: the caller's contract.
     let slot = unsafe { add_functions(functions, count as usize, base as usize, "a function table added at run time", Owner::Title) };
@@ -356,7 +356,7 @@ pub unsafe fn add_function_table(functions: *const RuntimeFunction, count: u32, 
 }
 
 /// # Safety
-/// The callback answers entries that stay valid until deleted.
+/// the callback answers entries that stay valid until deleted.
 pub unsafe fn install_function_table_callback(
     identifier: u64,
     base: u64,
@@ -420,7 +420,7 @@ mod tests {
     use std::process::Output;
     use std::sync::Barrier;
 
-    /// Runs `body` alone in a child process, so the process-global slot table is not shared with
+    /// runs `body` alone in a child process, so the process-global slot table is not shared with
     /// the other tests in this binary.
     fn isolated(test: &str, body: fn()) -> Option<Output> {
         const CHILD: &str = "table-test-child";

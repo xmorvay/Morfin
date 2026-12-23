@@ -1,4 +1,4 @@
-/// The 1% and 0.1% lows use the slowest `ceil(N / 100)` or `ceil(N / 1000)` positive intervals in ascending nanosecond order, with at least 100 or 1,000 samples respectively.
+/// the 1% and 0.1% lows use the slowest `ceil(N / 100)` or `ceil(N / 1000)` positive intervals in ascending nanosecond order, with at least 100 or 1,000 samples respectively.
 pub fn lows_from_sorted_intervals(sorted: &[u64]) -> (Option<f64>, Option<f64>) {
     (low_fps(sorted, 100), low_fps(sorted, 1_000))
 }

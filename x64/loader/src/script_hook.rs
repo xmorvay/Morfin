@@ -1,6 +1,6 @@
-//! The title 1.0.2.1 only (PE timestamp 1794606036); every address is an offset in that image.
-//! The hook replaces `script_call`'s first 14 bytes with `jmp [rip+0]; dq stub`; the stub ticks only on a new frame, and an outermost call, so no frame of ours is on the stack while title code runs.
-//! A native that faults ends the run: only natives whose handlers were read are called.
+//! the title 1.0.2.1 only (PE timestamp 1794606036); every address is an offset in that image.
+//! the hook replaces `script_call`'s first 14 bytes with `jmp [rip+0]; dq stub`; the stub ticks only on a new frame, and an outermost call, so no frame of ours is on the stack while title code runs.
+//! a native that faults ends the run: only natives whose handlers were read are called.
 
 use std::cell::Cell;
 use std::sync::OnceLock;
@@ -27,11 +27,11 @@ const TLS_SCRIPT_ID: usize = 0xf38;
 const TLS_VM_READY: usize = 0xf48;
 /// `thread+8` is its instance; the instance's id at +0x348 (`script_call` +0x3de1f1e, +0x3de1f37).
 const THREAD_INSTANCE: usize = 0x8;
-/// The thread's calls under way: `script_call` adds one before the interpreter (+0x3de1fe2) and
+/// the thread's calls under way: `script_call` adds one before the interpreter (+0x3de1fe2) and
 /// takes it off after (+0x3de20a0).
 const THREAD_CALLS: usize = 0x60;
 const INSTANCE_ID: usize = 0x348;
-/// Writes the id of the script whose thread is current, or 0 if the title does not find it.
+/// writes the id of the script whose thread is current, or 0 if the title does not find it.
 const THIS_SCRIPT: usize = 0x4f6_1e80;
 const THIS_SCRIPT_HEAD: [u8; 15] = [
     0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8D, 0x7C, 0x24, 0x2C, 0x48, 0x89, 0xCE,
@@ -185,7 +185,7 @@ pub(crate) enum Native {
     IsThisModelAPlane,
 }
 
-/// The last four are the engine's own teleport; their ids were read in their handlers, which have the usual shape.
+/// the last four are the engine's own teleport; their ids were read in their handlers, which have the usual shape.
 pub(crate) const NATIVES: [(Native, &str, u64, usize); 16] = [
     (
         Native::PlayerPedId,
@@ -433,7 +433,7 @@ const MENU_NATIVES: [(Native, &str, u64, usize); 39] = [
         0xBC956B2BF73179A5,
         0x4A83900,
     ),
-    // Noclip and Player/Vehicle submenus: ids and handlers verified in 1.0.2.1.
+    // noclip and Player/Vehicle submenus: ids and handlers verified in 1.0.2.1.
     (Native::SetEntityVelocity, "SET_ENTITY_VELOCITY", 0x9169_2E90_E366_4484, 0x3C1_4F10),
     (Native::SetEntityHasGravity, "SET_ENTITY_HAS_GRAVITY", 0x5EF7_C058_F312_48D7, 0x3C1_3B20),
     (Native::SetEntityRotation, "SET_ENTITY_ROTATION", 0x0121_BBE1_6337_CEB2, 0x3C1_4D00),
@@ -458,7 +458,7 @@ const MENU_NATIVES: [(Native, &str, u64, usize); 39] = [
     (Native::SetVehicleForwardSpeed, "SET_VEHICLE_FORWARD_SPEED", 0x60ED_0918_0606_D50B, 0x4A9_33C0),
     (Native::GetEntitySpeed, "GET_ENTITY_SPEED", 0x5ACC_207E_0494_5AEF, 0x3C0_A900),
     // +0x3c16530 -> +0x3c23680 resolves the hash, installs its index immediately,
-    // and clears the pending transition. The transition native only queues it.
+    // and clears the pending transition. the transition native only queues it.
     (Native::SetTimecycleModifier, "SET_TIMECYCLE_MODIFIER", 0xDF6B_189F_EBC2_F881, 0x3C1_6530),
     (Native::SetTimecycleModifierStrength, "SET_TIMECYCLE_MODIFIER_STRENGTH", 0x3AB3_C0C8_0248_B363, 0x3C1_6580),
     (Native::GetTimecycleModifierIndex, "GET_TIMECYCLE_MODIFIER_INDEX", 0x6C1D_4C2C_58FA_C6BD, 0x3C0_C9D0),
@@ -481,13 +481,13 @@ const STARTUP_NATIVES: [(Native, &str, u64, usize); 3] = [
     (Native::IsCutscenePlaying, "_IS_CUTSCENE_PLAYING", 0x5729_0336_25ED_A6F2, 0x4BF_56C0),
     (Native::IsPlayerSwitchInProgress, "IS_PLAYER_SWITCH_IN_PROGRESS", 0xAD68_86E2_12DF_34E0, 0x445_FE00),
 ];
-// The camera frame generation is given (`display.frame_generation`): ids and handlers as ScriptHook VI's NativeDB has
+// the camera frame generation is given (`display.frame_generation`): ids and handlers as ScriptHook VI's NativeDB has
 // them for 1.0.2.1 ("corroborated"), each `mov rcx, id` found once in the executable, in its handler.
 const CAMERA_NATIVES: [(Native, &str, u64, usize); 2] = [
     (Native::GetFinalRenderedCamCoord, "GET_FINAL_RENDERED_CAM_COORD", 0x13D4_BE90_ACAD_1FDA, 0x3CD_2F10),
     (Native::GetFinalRenderedCamRot, "GET_FINAL_RENDERED_CAM_ROT", 0x7A22_D935_9FD9_7A42, 0x3CD_3090),
 ];
-// The world hold (`route/hold.rs`): ids and handlers as ScriptHook VI's NativeDB has them for 1.0.2.1, all
+// the world hold (`route/hold.rs`): ids and handlers as ScriptHook VI's NativeDB has them for 1.0.2.1, all
 // "corroborated" but SET_PED_DENSITY_MULTIPLIER_THIS_FRAME ("inferred-medium"); CLEAR_AREA's flag is the one
 // the NativeDB saw remove vehicles in game. SET_WIND_SPEED's handler (+0x3e950c0) drops the override for a
 // negative speed.
@@ -573,7 +573,7 @@ const DRIVING_NATIVES: [(Native, &str, u64, usize); 53] = [
     (Native::NearbyVehicles, "GET_PED_NEARBY_VEHICLES", 0x05DE_F27D_3007_9634, 0x4BC_B6A0),
     (Native::DoesEntityExist, "DOES_ENTITY_EXIST", 0xD1F0_E988_2BD4_2914, 0x3C0_7510),
 ];
-// The player tick uses this whole group whenever keyboard and mouse are enabled.
+// the player tick uses this whole group whenever keyboard and mouse are enabled.
 const RICO_NATIVES: [(Native, &str, u64, usize); 2] = [
     (Native::IsThisModelAHeli, "IS_THIS_MODEL_A_HELI", 0x6241_EB3F_464A_92E9, 0x4A8_98A0),
     (Native::IsThisModelAPlane, "IS_THIS_MODEL_A_PLANE", 0x5350_7852_9427_C5E3, 0x4A8_9960),
@@ -613,15 +613,15 @@ fn native_name(index: usize) -> &'static str {
         .unwrap_or("?")
 }
 
-/// The offsets `i` in `code` where `48 B9 <8-byte id>` (`mov rcx, id`) starts, in order, with the id inside `code`.
+/// the offsets `i` in `code` where `48 B9 <8-byte id>` (`mov rcx, id`) starts, in order, with the id inside `code`.
 fn mov_rcx_id_sites(code: &[u8]) -> impl Iterator<Item = usize> + '_ {
-    // A candidate at `i` needs 8 more bytes: `i + 10 <= code.len()`, so the search ends 8 bytes
+    // a candidate at `i` needs 8 more bytes: `i + 10 <= code.len()`, so the search ends 8 bytes
     // before the end of `code`.
     let searched = &code[..code.len().saturating_sub(8)];
     memchr::memmem::find_iter(searched, &[0x48, 0xB9])
 }
 
-/// An id counts when `48 B9 <id>` (`mov rcx, id`) is in `.text` exactly once, in a function that starts with the handlers' shape.
+/// an id counts when `48 B9 <id>` (`mov rcx, id`) is in `.text` exactly once, in a function that starts with the handlers' shape.
 pub(crate) fn find_handlers(
     image: &[u8],
     text: std::ops::Range<usize>,
@@ -659,7 +659,7 @@ pub(crate) fn find_handlers(
         .collect()
 }
 
-/// Every verified `(id, handler_rva)` in `.text` whose `48 B9 <id>` (`mov rcx, id`)
+/// every verified `(id, handler_rva)` in `.text` whose `48 B9 <id>` (`mov rcx, id`)
 /// appears once and sits inside a `.pdata` function with the native handler prologue.
 pub(crate) fn discover_all_handlers(
     image: &[u8],
@@ -769,7 +769,7 @@ impl Stub {
         if !(14..=C_SLOW - C_TRAMPOLINE - 14).contains(&head_len) {
             bail!("script hook prologue does not fit the trampoline");
         }
-        // The stub is assembled for its code at offset 0 and its data page at `PAGE`: every jump and
+        // the stub is assembled for its code at offset 0 and its data page at `PAGE`: every jump and
         // load in it is relative to itself, so the kernel may put the mapping where it likes.
         let (code, data) = (0usize, PAGE);
         // SAFETY: the caller checked this exact prologue and its mapped bounds.
@@ -812,7 +812,7 @@ impl Stub {
         c.push(0xE9);
         c.extend(rip_to(&c, 4, code + C_TRAMPOLINE).to_le_bytes());
         let slow_end = c.len();
-        // The slow part's unwind data: version 1, no handler, the prologue's codes from the last.
+        // the slow part's unwind data: version 1, no handler, the prologue's codes from the last.
         let mut unwind = vec![1u8, SLOW_PROLOGUE, 8, 0];
         unwind.extend([SLOW_PROLOGUE, 0x01, 0x88 / 8, 0]);
         for (end, reg) in [(10u8, 11u8), (8, 10), (6, 9), (4, 8), (2, 2), (1, 1)] {
@@ -855,7 +855,7 @@ impl Stub {
         unsafe { AtomicU32::from_ptr((self.code + PAGE + D_LAST_FRAME) as *mut u32) }
     }
 
-    /// Ticks again on each new value of the `u32` at `frame_at` after a [`Stub::hold`].
+    /// ticks again on each new value of the `u32` at `frame_at` after a [`Stub::hold`].
     pub(crate) fn release(&self, frame_at: usize) {
         // SAFETY: our data page; an aligned 8-byte store, which the stub reads whole.
         unsafe {
@@ -863,7 +863,7 @@ impl Stub {
         };
     }
 
-    /// No more ticks: the stub compares a cell that stays 0 with the last frame, set to 0.
+    /// no more ticks: the stub compares a cell that stays 0 with the last frame, set to 0.
     pub(crate) fn hold(&self) {
         let data = self.code + PAGE;
         self.last_frame().store(0, Ordering::Relaxed);
@@ -875,7 +875,7 @@ impl Stub {
     }
 
     /// # Safety
-    /// No thread runs the target's first 14 bytes meanwhile (no title thread runs yet).
+    /// no thread runs the target's first 14 bytes meanwhile (no title thread runs yet).
     pub(crate) unsafe fn patch(&self) -> Result<()> {
         let mut jump = [0xFF, 0x25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
         jump[6..].copy_from_slice(&(self.code as u64).to_le_bytes());
@@ -894,7 +894,7 @@ struct Hook {
     presence: bool,
     asi: bool,
     flight: bool,
-    /// The camera natives are bound: each tick gives frame generation the rendered camera.
+    /// the camera natives are bound: each tick gives frame generation the rendered camera.
     camera: bool,
     holdable: bool,
     probe: Option<std::sync::Mutex<Probe>>,
@@ -903,7 +903,7 @@ struct Hook {
 static HOOK: OnceLock<Hook> = OnceLock::new();
 static HELD: AtomicBool = AtomicBool::new(false);
 
-/// Lets a hook installed held start ticking: a benchmark was asked for.
+/// lets a hook installed held start ticking: a benchmark was asked for.
 pub(crate) fn release_held() {
     if HELD.swap(false, Ordering::SeqCst)
         && let Some(hook) = HOOK.get()
@@ -985,7 +985,7 @@ impl Moment {
     }
 }
 
-/// Reads atomics only and takes no lock, as it runs inside the report.
+/// reads atomics only and takes no lock, as it runs inside the report.
 pub(crate) fn at_fault() -> Option<String> {
     HOOK.get()?;
     let moment = Moment {
@@ -999,7 +999,7 @@ pub(crate) fn at_fault() -> Option<String> {
     Some(moment.line(process_us() as u64, morfin_linux::thread::tid()))
 }
 
-/// A tick or native call that has not returned for 5 s, or the title's frame number standing for 5 s, is a stall (the title's own watchdog ends the process 30 s into a freeze).
+/// a tick or native call that has not returned for 5 s, or the title's frame number standing for 5 s, is a stall (the title's own watchdog ends the process 30 s into a freeze).
 fn watch(base: usize) {
     let spawned = morfin_linux::thread::spawn(morfin_linux::thread::Class::Background, "pengvin-script-watch", 0, move || {
         let (mut frame_was, mut same_since, mut told) = (0u32, process_ms(), false);
@@ -1110,7 +1110,7 @@ extern "win64" fn script_tick(thread: usize) {
     }
 }
 
-/// Whether the title finds the script whose thread is current. While a save loads it may not, and
+/// whether the title finds the script whose thread is current. while a save loads it may not, and
 /// natives that need that script, as `GET_HASH_OF_THIS_SCRIPT_NAME`, then read through null.
 ///
 /// # Safety
@@ -1166,7 +1166,7 @@ pub fn observe_landing_gameplay(armed: fn() -> bool, pending: fn() -> bool, obse
 pub const MOD_ELECT_FRAMES: u32 = 60;
 pub const MOD_LOST_FRAMES: u32 = 90;
 
-/// Single-thread election for `mods::tick`, mirroring `route::downtown`'s election rules:
+/// single-thread election for `mods::tick`, mirroring `route::downtown`'s election rules:
 /// observe candidate script threads for [`MOD_ELECT_FRAMES`] frames to pick the most consistent
 /// thread, stick to it across frames, and fail over to a fresh election if it goes idle for
 /// [`MOD_LOST_FRAMES`] frames.
@@ -1188,7 +1188,7 @@ impl ModThreadElection {
         self.chosen.map(|(id, _)| id)
     }
 
-    /// Observes `thread_id` running on `frame`. Returns `true` iff `thread_id` is the elected
+    /// observes `thread_id` running on `frame`. returns `true` iff `thread_id` is the elected
     /// script thread that owns mod ticking.
     pub fn observe(&mut self, frame: u32, thread_id: u32) -> bool {
         if let Some((chosen_id, last_seen)) = self.chosen {
@@ -1466,7 +1466,7 @@ fn tick(hook: &Hook, thread: usize) -> Option<crate::route::flight::BenchmarkExi
         let eligible = if thread == 0 || ((block + TLS_VM_READY) as *const u8).read() == 0 {
             false
         } else if hook.downtown || hook.presence || hook.asi || hook.flight {
-            // Do not enter from recursive interpreter calls.
+            // do not enter from recursive interpreter calls.
             was == thread && ((thread + THREAD_CALLS) as *const u32).read() == 1
         } else {
             !running(thread) && !running(was)
@@ -1540,7 +1540,7 @@ fn tick(hook: &Hook, thread: usize) -> Option<crate::route::flight::BenchmarkExi
             });
         }
         let mod_spawn_active = poll_mod_vehicle_spawn(ped != 0, &natives);
-        // The first script of the frame may have no current script id. Leave the frame open
+        // the first script of the frame may have no current script id. leave the frame open
         // for a later script while a player read is due, without repeating the world tick.
         let seat_due = hook.presence && crate::vehicle_seat::due(frame);
         let presence_due = hook.presence && crate::presence::due(frame, ped != 0);
@@ -1640,20 +1640,20 @@ pub struct Script {
     pub aim: crate::route::Aim,
     pub weapon_wheel: Option<crate::route::Wheel>,
     pub clock: Option<crate::route::Clock>,
-    /// The folder a scene's shots are written to.
+    /// the folder a scene's shots are written to.
     pub shots: std::path::PathBuf,
 }
 
-/// The title's rendered camera as of the last tick: position, up, right, forward, in world metres (z up).
+/// the title's rendered camera as of the last tick: position, up, right, forward, in world metres (z up).
 static CAMERA: std::sync::Mutex<Option<[[f32; 3]; 4]>> = std::sync::Mutex::new(None);
 
-/// The title's rendered camera as of the last script tick (position, up, right, forward), for frame
+/// the title's rendered camera as of the last script tick (position, up, right, forward), for frame
 /// generation; `None` before the first tick, or without `display.frame_generation` or the hook.
 pub fn camera() -> Option<[[f32; 3]; 4]> {
     *CAMERA.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The rendered camera: its coordinates, and its rotation in rotation order 2 (pitch, roll, heading; radians, as
+/// the rendered camera: its coordinates, and its rotation in rotation order 2 (pitch, roll, heading; radians, as
 /// SET_CAM_ROT takes them in this title), turned into its axes. `None` when a value is not finite.
 pub(crate) fn rendered_camera(n: &Natives<'_>) -> Option<[[f32; 3]; 4]> {
     let v3 = |c: Cells| {
@@ -1674,7 +1674,7 @@ fn once_rot(rot: [f32; 3]) {
     });
 }
 
-/// Up, right and forward of a camera turned by (pitch, roll, heading) in rotation order 2: heading about z, then
+/// up, right and forward of a camera turned by (pitch, roll, heading) in rotation order 2: heading about z, then
 /// pitch about x, then roll about y, applied to the camera's own right x, forward y and up z.
 fn axes([pitch, roll, heading]: [f32; 3]) -> [[f32; 3]; 3] {
     let ((sp, cp), (sr, cr), (sh, ch)) = (pitch.sin_cos(), roll.sin_cos(), heading.sin_cos());
@@ -1718,13 +1718,13 @@ pub unsafe fn install_asked(base: usize, info: &morfin_pe::ImageInfo, sample: fn
         }
         None => None,
     };
-    // The Discord status reads the player through these natives when mission or location is on, and
+    // the Discord status reads the player through these natives when mission or location is on, and
     // keyboard and mouse the player's seat (`vehicle_seat.rs`).
     let seat = !downtown && flight.is_none() && crate::rico_enabled();
     let presence_natives = presence_for_hook.is_some() || seat;
     let session = !downtown && settings.benchmark_session.is_some();
     let camera = settings.frame_generation;
-    // With nothing else ticking, the hook goes in held: the stub never calls in until a run is asked for.
+    // with nothing else ticking, the hook goes in held: the stub never calls in until a run is asked for.
     let held = session && flight.is_none() && tour.is_none() && scene.is_none() && !presence_natives && asi.is_none()
         && !camera;
     if !downtown && flight.is_none() && tour.is_none() && scene.is_none() && !presence_natives && asi.is_none()
@@ -1737,7 +1737,7 @@ pub unsafe fn install_asked(base: usize, info: &morfin_pe::ImageInfo, sample: fn
             || presence_natives
             || asi.is_some()
             || tour.as_ref().is_some_and(crate::route::tour::Switches::sets_camera)
-            // A scene's weather step calls SET_WEATHER_TYPE, one of these.
+            // a scene's weather step calls SET_WEATHER_TYPE, one of these.
             || scene.is_some()
     };
     // SAFETY: the caller's promise.
@@ -1842,7 +1842,7 @@ enum InstallLoss {
     Camera,
 }
 
-/// Which failure a refused install reports, and for a flight or tour marks the run lost. A tour
+/// which failure a refused install reports, and for a flight or tour marks the run lost. a tour
 /// comes before Discord presence and the benchmark session, both of which can be on at the same
 /// time: a tour that lost its hook is lost whatever else was asked for.
 fn install_loss(downtown: bool, flight: bool, tour: bool, session: bool, presence: bool,
@@ -1864,7 +1864,7 @@ fn install_loss(downtown: bool, flight: bool, tour: bool, session: bool, presenc
     }
 }
 
-/// Which route features the one script-hook install arms.
+/// which route features the one script-hook install arms.
 struct Modes {
     downtown: bool,
     route_natives: bool,
@@ -1896,7 +1896,7 @@ unsafe fn install(
             info.timestamp
         );
     }
-    // The mapped header, too.
+    // the mapped header, too.
     // SAFETY: the headers are mapped.
     let mapped = unsafe {
         let nt = ((base + 0x3c) as *const u32).read_unaligned() as usize;
@@ -2070,10 +2070,10 @@ unsafe fn install(
     Ok(())
 }
 
-/// Reuse the benchmark/menu hook if present, including one parked between runs.
+/// reuse the benchmark/menu hook if present, including one parked between runs.
 ///
 /// # Safety
-/// The title image is mapped and no title thread has started.
+/// the title image is mapped and no title thread has started.
 pub(crate) unsafe fn ensure_mod_tick(base: usize, info: &morfin_pe::ImageInfo) -> Result<()> {
     if HOOK.get().is_none() {
         // SAFETY: caller's contract.
@@ -2115,18 +2115,18 @@ pub(crate) fn known_natives() -> impl Iterator<Item = (&'static str, u64, usize)
         ])
 }
 
-/// Faults allowed on the same native hash before it is automatically quarantined.
+/// faults allowed on the same native hash before it is automatically quarantined.
 pub const NATIVE_FAULT_CUTOFF: u32 = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NativeFault {
-    /// The native handler raised a synchronous fault signal (`SIGSEGV`/`SIGBUS`/`SIGILL`/`SIGFPE`).
+    /// the native handler raised a synchronous fault signal (`SIGSEGV`/`SIGBUS`/`SIGILL`/`SIGFPE`).
     Signal(u32),
-    /// The native hash reached [`NATIVE_FAULT_CUTOFF`] faults and is quarantined for the session.
+    /// the native hash reached [`NATIVE_FAULT_CUTOFF`] faults and is quarantined for the session.
     Quarantined,
 }
 
-/// Tracks per-native fault counts and quarantines hashes that repeatedly fault.
+/// tracks per-native fault counts and quarantines hashes that repeatedly fault.
 #[derive(Default)]
 pub struct NativeFaultTracker {
     counts: std::sync::Mutex<std::collections::HashMap<u64, u32>>,
@@ -2150,7 +2150,7 @@ impl NativeFaultTracker {
         hash != 0 && self.fault_count(hash) >= NATIVE_FAULT_CUTOFF
     }
 
-    /// Records a fault on `hash`, returning `(new_count, newly_quarantined)`.
+    /// records a fault on `hash`, returning `(new_count, newly_quarantined)`.
     pub fn record_fault(&self, hash: u64) -> (u32, bool) {
         if hash == 0 {
             return (0, false);
@@ -2181,7 +2181,7 @@ unsafe fn invoke_native_16_guarded(
     struct Scratch<const N: usize>([u64; N]);
     let mut args = Scratch([0; 32]);
     args.0[..arguments.len()].copy_from_slice(arguments);
-    // Some handlers write full vector or structure results past the four ABI cells.
+    // some handlers write full vector or structure results past the four ABI cells.
     let mut ret = Scratch([0; 16]);
     let mut context = Context {
         args: args.0.as_mut_ptr(),
@@ -2230,7 +2230,7 @@ unsafe fn mod_call_16_guarded_with(
     }
 }
 
-/// Fault-guarded 16-cell native call with per-hash quarantine after [`NATIVE_FAULT_CUTOFF`] faults.
+/// fault-guarded 16-cell native call with per-hash quarantine after [`NATIVE_FAULT_CUTOFF`] faults.
 ///
 /// # Safety
 /// `address` is a verified native handler matching `arguments`, invoked with a live script context.
@@ -2243,7 +2243,7 @@ pub unsafe fn mod_call_16_guarded(
     unsafe { mod_call_16_guarded_with(native_faults(), hash, address, arguments) }
 }
 
-/// Fault-guarded 4-cell native call with per-hash quarantine after [`NATIVE_FAULT_CUTOFF`] faults.
+/// fault-guarded 4-cell native call with per-hash quarantine after [`NATIVE_FAULT_CUTOFF`] faults.
 ///
 /// # Safety
 /// `address` is a verified native handler matching `arguments`, invoked with a live script context.
@@ -2293,7 +2293,7 @@ mod tests {
         assert_eq!(native_name(TOTAL_NATIVES), "?");
     }
 
-    /// A camera's axes are orthonormal and right-handed (right × forward = up), and level at heading 0 it looks
+    /// a camera's axes are orthonormal and right-handed (right × forward = up), and level at heading 0 it looks
     /// along +y with up +z.
     #[test]
     fn camera_axes() {
@@ -2658,7 +2658,7 @@ mod tests {
         );
         assert_eq!(found[6], Ok(c));
     }
-    /// The `48 B9 <id>` count and site at the edges of the code (no `.pdata` here: an id found once
+    /// the `48 B9 <id>` count and site at the edges of the code (no `.pdata` here: an id found once
     /// ends in "in no function" at its site).
     #[test]
     fn find_handlers_counts_each_id_at_the_edges_of_the_code() {
@@ -2713,14 +2713,14 @@ mod tests {
             }
         }
     }
-    /// The ids `discover_all_handlers` takes from the code: each once, none zero, none that the text
-    /// range cuts off. The first function sits at `0x40`; the text range may start later or end earlier.
+    /// the ids `discover_all_handlers` takes from the code: each once, none zero, none that the text
+    /// range cuts off. the first function sits at `0x40`; the text range may start later or end earlier.
     #[test]
     fn discover_all_handlers_takes_each_id_once_at_the_edges_of_the_code() {
         const PAD: usize = 0x40;
         let (a, b) = (0x0102_0304_0506_0708u64, 0x1112_1314_1516_1718u64);
         let mov = |id: u64| [&[0x48u8, 0xB9][..], &id.to_le_bytes()].concat();
-        // A handler whose last byte is the last byte of its `mov rcx, id`.
+        // a handler whose last byte is the last byte of its `mov rcx, id`.
         let ending = |id: u64| {
             let mut f = handler(id, true);
             f.truncate(f.len() - 8);
@@ -2730,7 +2730,7 @@ mod tests {
         // `48 48 B9`: the byte before the `mov` is a `48` (the ModRM byte of the `mov rax, [rsi]` before it).
         let mut doubled = ending(a);
         doubled[len - 11] = 0x48;
-        // The `83 79 10 00` of the handler's shape is gone.
+        // the `83 79 10 00` of the handler's shape is gone.
         let mut headless = ending(a);
         headless[6] = 0x90;
         // (name, functions, bytes after them, text start skipped after the first function's start,
@@ -2845,7 +2845,7 @@ mod tests {
     static IN_STUB: [AtomicUsize; 2] = [AtomicUsize::new(0), AtomicUsize::new(0)];
     static UNWOUND: [AtomicUsize; 2] = [AtomicUsize::new(0), AtomicUsize::new(0)];
 
-    /// Rust's frames have no Windows unwind data, so the walk starts at the stub's.
+    /// rust's frames have no Windows unwind data, so the walk starts at the stub's.
     #[unsafe(naked)]
     extern "win64" fn noting_tick(_thread: usize) {
         std::arch::naked_asm!(

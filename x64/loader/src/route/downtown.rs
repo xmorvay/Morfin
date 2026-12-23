@@ -14,7 +14,7 @@ const SPAWN_WAIT: Duration = Duration::from_secs(30);
 
 const ELECT_FRAMES: i64 = 60;
 const LOST_FRAMES: i64 = 90;
-// While the title streams, its frame counter can run hundreds of frames in a tenth of a second
+// while the title streams, its frame counter can run hundreds of frames in a tenth of a second
 // between two ticks of a live script thread (#1861): a lost thread is one that is also quiet this long.
 const LOST_TIME: Duration = Duration::from_secs(2);
 const COLLISION_QUERY_Z: f32 = 100.0;
@@ -23,8 +23,8 @@ const TELEPORT_WAIT: Duration = Duration::from_secs(60);
 const CORNER_WAIT: Duration = Duration::from_secs(120);
 const TELEPORT_RETRY_DELAY: Duration = Duration::from_secs(3);
 const GROUND_REASSERT: Duration = Duration::from_secs(12);
-/// The engine teleport can finish before collision streaming at the corner
-/// settles. Count wall time here, not presents, so FPS cannot shorten it.
+/// the engine teleport can finish before collision streaming at the corner
+/// settles. count wall time here, not presents, so FPS cannot shorten it.
 const POST_TELEPORT_SETTLE: Duration = Duration::from_millis(2500);
 
 fn corner_reached(valid: bool, pos: (f32, f32, f32), corner: (f32, f32)) -> bool {
@@ -283,7 +283,7 @@ fn waiting_for(n: &Natives<'_>, me: Entity) -> Step<Option<&'static str>> {
 
 fn teleport(n: &Natives<'_>, e: Entity, x: f32, y: f32, z: f32) -> Step<()> {
     let v = vector(x, y, z);
-    // The no-offset form is the one the flight moves with; `SET_ENTITY_COORDS`
+    // the no-offset form is the one the flight moves with; `SET_ENTITY_COORDS`
     // could leave the player at its spawn point in xmem.
     call(
         n,
@@ -307,7 +307,7 @@ fn seat(n: &Natives<'_>, ped: Entity, vehicle: Entity) -> Step<()> {
     .map(drop)
 }
 
-/// Keep the weather and wanted level fixed for the benchmark.
+/// keep the weather and wanted level fixed for the benchmark.
 fn weather_and_wanted(n: &Natives<'_>) -> Step<()> {
     // instant, and held until CLEAR_WEATHER_TYPE_PERSIST
     call(
@@ -323,7 +323,7 @@ fn weather_and_wanted(n: &Natives<'_>) -> Step<()> {
             flag(false),
         ],
     )?;
-    // No police: a chase (the flight and the spawned car can draw one) would
+    // no police: a chase (the flight and the spawned car can draw one) would
     // make every run different.
     call(n, Native::SetMaxWantedLevel, &[int(0)])?;
     tracing::info!("bench route: weather sunny (held), no wanted level");
@@ -344,9 +344,9 @@ fn read_bytes(at: u64, out: &mut [u8]) -> bool {
     crate::title_read::read(at, out)
 }
 
-/// The title's live VM frame. At +3de23a8h the frame builder writes the
+/// the title's live VM frame. at +3de23a8h the frame builder writes the
 /// current frame into thread+48h; +3de23c5h stores its program at frame+8h.
-/// These fields are populated before this hook at the outermost interpreter entry.
+/// these fields are populated before this hook at the outermost interpreter entry.
 pub(crate) fn current_program(n: &Natives<'_>) -> Step<u64> {
     let at = n.script_thread() as u64 + 0x48;
     let frame = read::<u64>(at).ok_or_else(|| {
@@ -369,7 +369,7 @@ pub(crate) fn current_program(n: &Natives<'_>) -> Step<u64> {
     Ok(program)
 }
 
-/// The calling program's token for a task type: its type ranges are 24-byte
+/// the calling program's token for a task type: its type ranges are 24-byte
 /// entries {module, ?, first token, end} at program +0x148 (count at
 /// +0x144); a module's 136-byte type records are at [module + 0x30], the
 /// type's hash at +0x10 of each.
@@ -422,7 +422,7 @@ fn find_token(program: u64, type_hash: u64) -> Step<u32> {
     Err(none())
 }
 
-/// Where a strong handle points now (the GC moves objects): [block +
+/// where a strong handle points now (the GC moves objects): [block +
 /// 0x1470] -> [+0x1610] + slot * [+0x161C], each slot `object | 1 << 56`.
 fn resolve_strong(handle: u32) -> Option<u64> {
     let context = read::<u64>(crate::title_tls::title_block()? as u64 + 0x1470)?;
@@ -432,7 +432,7 @@ fn resolve_strong(handle: u32) -> Option<u64> {
     Some(v & 0x00ff_ffff_ffff_ffff)
 }
 
-/// The elected thread can enter a different program after setup. A type token
+/// the elected thread can enter a different program after setup. a type token
 /// is local to its program, so look it up on the tick that calls CreateVehicle.
 struct SpawnTokenWait {
     since: Instant,
@@ -468,7 +468,7 @@ impl SpawnTokenWait {
                 if self.next_probe == self.since {
                     tracing::info!(%error, "bench route: waiting for a live vehicle task type");
                 }
-                // A missing type otherwise scans the entire table every tick.
+                // a missing type otherwise scans the entire table every tick.
                 self.next_probe = now + Duration::from_millis(250);
                 Ok(None)
             }
@@ -505,7 +505,7 @@ pub(crate) struct Spawning {
 impl Drop for Spawning {
     fn drop(&mut self) {
         if !self.released {
-            // A task still running stays held: releasing it corrupts the
+            // a task still running stays held: releasing it corrupts the
             // heap, and the helper may still refer to the holder, so keep
             // both alive (a small leak) rather than free the box.
             if let Some(holder) = self.holder.take() {
@@ -522,7 +522,7 @@ pub(crate) fn spawn_vehicle(
     heading: f32,
     token: u32,
 ) -> Step<Spawning> {
-    // The 96-byte block as the title's own calls fill it: model at +0x00, no
+    // the 96-byte block as the title's own calls fill it: model at +0x00, no
     // setup (-1) at +0x1C, position at +0x20, heading at +0x30, flags
     // 0x10100 at +0x38, -1.0f at +0x54; then the cancel token (0) and the
     // type token.
@@ -558,7 +558,7 @@ pub(crate) fn spawn_vehicle(
 }
 
 impl Spawning {
-    /// The vehicle, once made. Task layout: status byte +0x12 (5 done),
+    /// the vehicle, once made. task layout: status byte +0x12 (5 done),
     /// +0x20 error (0 when none), +0x28 the entity reference.
     pub(crate) fn poll(&mut self, n: &Natives<'_>) -> Step<Option<Entity>> {
         let mut q = [0u64; 8];
@@ -1007,7 +1007,7 @@ fn start_flight(n: &Natives<'_>, mover: Entity) -> Step<Flight> {
         ],
     )?;
     freeze(n, mover, true)?;
-    // Same one-shot noon setting as the script tour. PAUSE_CLOCK hangs the title.
+    // same one-shot noon setting as the script tour. PAUSE_CLOCK hangs the title.
     call(n, Native::SetClockTime, &[12, 0, 0, 0])?;
     tracing::info!("bench route: downtown: clock set to noon");
     let (x, y) = DOWNTOWN_CORNER;
@@ -1029,7 +1029,7 @@ fn start_flight(n: &Natives<'_>, mover: Entity) -> Step<Flight> {
 
 impl Flight {
     fn step(&mut self, n: &Natives<'_>) -> Step<bool> {
-        // The lap's time is the title's own (GET_GAME_TIMER, whole ms), not the wall clock: the
+        // the lap's time is the title's own (GET_GAME_TIMER, whole ms), not the wall clock: the
         // title's chase camera follows the vehicle on the title's time, and a tick on which the two
         // clocks differ put the vehicle ahead of where the camera expected it and the next one back
         // (at 1000 m and 42 fps more than 20 ms, 0.6 m, every 13 s: #1692).
@@ -1046,8 +1046,8 @@ impl Flight {
             &cells_of(&[&e.0, &p, &[0, 0, 0, f(0.0)]]),
         )?;
         call(n, Native::SetEntityHeading, &[e.0[0], e.0[1], f(heading)])?;
-        // Rate 0 (what 0x19A22EB794602C16 always asks) makes the title take each new heading as a camera cut and tell the
-        // upscaler to reset: 75 % of upscalings on this route. Rate 1 turns the camera the same way without a cut (#2122).
+        // rate 0 (what 0x19A22EB794602C16 always asks) makes the title take each new heading as a camera cut and tell the
+        // upscaler to reset: 75 % of upscalings on this route. rate 1 turns the camera the same way without a cut (#2122).
         call(n, Native::SetCamRelative, &[f(downtown_sweep(t)), f(-0.15), f(1.0)])?;
         if let Some(report) = super::PROGRESS.get() {
             let second = t as u32;
@@ -1163,7 +1163,7 @@ pub(crate) fn owns_tick(n: &Natives<'_>, frame: u32, thread_id: u32) -> bool {
         return false;
     }
     if driver.thread_lost {
-        // We cannot release script-owned state from a replacement thread. The
+        // we cannot release script-owned state from a replacement thread. the
         // harness ends this private title process after the failure.
         driver.phase = Phase::Stopped;
         DONE.store(true, Ordering::Release);
@@ -1203,12 +1203,12 @@ fn cleanup(n: &Natives<'_>) {
     }
 }
 
-/// One lap's time on the title's game timer: the speed follows from the path's length. The timer runs behind the wall clock where frames are long (296 s of it in
+/// one lap's time on the title's game timer: the speed follows from the path's length. the timer runs behind the wall clock where frames are long (296 s of it in
 /// 318 s at 21 fps), so a lap takes longer than this on the wall clock, 332 s there.
 const LAP_SECONDS: f32 = 320.0;
 const DOWNTOWN_CORNER: (f32, f32) = (-2600.0, -1000.0);
 const DOWNTOWN_HEIGHT: f32 = 45.0;
-/// The lap's path, (x, y) in metres: a closed curve through these points, about 150 m apart.
+/// the lap's path, (x, y) in metres: a closed curve through these points, about 150 m apart.
 const DOWNTOWN_PATH: [(f32, f32); 68] = [
     (-2540.0, -975.0),
     (-2450.0, -998.0),
@@ -1316,8 +1316,8 @@ fn downtown_speed() -> f32 {
     path_lengths()[DOWNTOWN_PATH.len() * PATH_STEPS] / LAP_SECONDS
 }
 
-/// Where the `downtown` flight is `seconds` after it started: (x, y), the heading (the title's:
-/// radians, 0 north, counter-clockwise) and the laps completed. The same distance of the path
+/// where the `downtown` flight is `seconds` after it started: (x, y), the heading (the title's:
+/// radians, 0 north, counter-clockwise) and the laps completed. the same distance of the path
 /// in every second.
 fn downtown_at(seconds: f32) -> ((f32, f32), f32, u32) {
     let lengths = path_lengths();
@@ -1334,7 +1334,7 @@ fn downtown_at(seconds: f32) -> ((f32, f32), f32, u32) {
     (at, (-dx).atan2(dy), (travelled / lap) as u32)
 }
 
-/// The camera's sweep (radians, relative to the heading) `seconds` into the
+/// the camera's sweep (radians, relative to the heading) `seconds` into the
 /// flight: +-60 degrees over a 6 s period.
 fn downtown_sweep(seconds: f32) -> f32 {
     (seconds * std::f32::consts::TAU / 6.0).sin() * 60f32.to_radians()

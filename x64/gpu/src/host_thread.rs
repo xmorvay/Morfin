@@ -1,7 +1,7 @@
 use std::io;
 use std::thread::JoinHandle;
 
-/// Own TEB with its own `StackBase`/`StackLimit`: a thread on the parent's GS base would make MSVC's `__chkstk`
+/// own TEB with its own `StackBase`/`StackLimit`: a thread on the parent's GS base would make MSVC's `__chkstk`
 /// in a PE image probe the parent's stack limit down into its guard page.
 pub(crate) fn spawn<F, T>(
     class: morfin_linux::thread::Class,
@@ -122,7 +122,7 @@ mod tests {
     fn a_host_thread_runs_a_pe_functions_stack_probe_on_its_own_stack() {
         const CHILD: &str = "own-process";
         const NAME: &str = "host_thread::tests::a_host_thread_runs_a_pe_functions_stack_probe_on_its_own_stack";
-        // A child that ran no test also exits 0.
+        // a child that ran no test also exits 0.
         const RAN: i32 = 42;
         if std::env::args().any(|a| a == CHILD) {
             a_big_frame_on_a_host_thread_probes_its_own_stack();

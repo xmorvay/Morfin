@@ -1,31 +1,31 @@
-//! The body plays in first person what it plays in third where the title's clips refer to a
+//! the body plays in first person what it plays in third where the title's clips refer to a
 //! first-person variant by condition: dancing at a radio, the variant a standing idle.
 //!
-//! What the title does (retail build, image offsets): each update of a ped (+0x889250) builds a
+//! what the title does (retail build, image offsets): each update of a ped (+0x889250) builds a
 //! word of conditions for it (+0x52eac0): whether it is the player (bits 0 and 1), two models
 //! (2 and 3), a state of its own (4) and, for the player, first person (`0x20`, from the title's
-//! query of its view, +0x527f5c0). The word goes into nine selectors of the ped's (+0x52f2760).
-//! A selector walks a tree of clip nodes (+0x31c8120): among them groups that hold their children
+//! query of its view, +0x527f5c0). the word goes into nine selectors of the ped's (+0x52f2760).
+//! a selector walks a tree of clip nodes (+0x31c8120): among them groups that hold their children
 //! under a condition (type 4, the mask at `+0x28`) and references to another tree by two hashes
-//! that hold under one (type 2, the mask at `+0x20`). Either is taken if its mask is 0 or shares
+//! that hold under one (type 2, the mask at `+0x20`). either is taken if its mask is 0 or shares
 //! a bit with the selector's word (+0x4e6e4d0).
 //!
-//! The tree the player's first selector (at the ped's `+0xf68`) walks at the radio has, among the
+//! the tree the player's first selector (at the ped's `+0xf68`) walks at the radio has, among the
 //! references of the dance, one for other peds (`2`), one for the player (`1`) and one for the
-//! player in first person (`0x20`). In first person the player takes that one: within a second the
+//! player in first person (`0x20`). in first person the player takes that one: within a second the
 //! body blends into a standing idle, head still and hands at the sides or arms crossed, while in
-//! third person it dances. The shadow, and the body looking down, stand still (seen in play: the
+//! third person it dances. the shadow, and the body looking down, stand still (seen in play: the
 //! head's and the hands' bones read while dancing in both views, and the nodes tested for the
-//! player's selector). Of the title's loaded trees only those two references, both the radio's,
+//! player's selector). of the title's loaded trees only those two references, both the radio's,
 //! hold under first person; its two groups that do (`FirstPerson`, in two other trees) are left
 //! as they are.
 //!
-//! So the walk's test of a reference (the call at +0x31c8390) goes to [`taken`]: the title's test
-//! with the word's first-person bit left out. A reference held by first person alone is not
+//! so the walk's test of a reference (the call at +0x31c8390) goes to [`taken`]: the title's test
+//! with the word's first-person bit left out. a reference held by first person alone is not
 //! taken, one held by anything else is taken or not as in third person; groups, and every other
 //! use of the word, are the title's.
 //!
-//! Before anything is written: the walk's dispatch of a node by its type, the type's entry in
+//! before anything is written: the walk's dispatch of a node by its type, the type's entry in
 //! its table, the reference's case to its end, and the test.
 
 use std::sync::OnceLock;
@@ -34,28 +34,28 @@ use std::sync::atomic::Ordering::Relaxed;
 
 use super::{DetourError, Patched, failed, fnv};
 
-/// The walk's call of the test for a reference (image offset) and its bytes.
+/// the walk's call of the test for a reference (image offset) and its bytes.
 pub(super) const SITE: usize = 0x31c_8390;
 const CALL: [u8; 5] = [0xe8, 0x3b, 0x61, 0xca, 0x01];
-/// The test: (the selector's word, the node's mask) taken.
+/// the test: (the selector's word, the node's mask) taken.
 const TEST: usize = 0x4e6_e4d0;
 type Test = unsafe extern "win64" fn(u32, u32) -> u8;
 
-/// The first-person bit of the word.
+/// the first-person bit of the word.
 const FIRST_PERSON: u32 = 0x20;
 
-/// The image's base, set before the call is patched.
+/// the image's base, set before the call is patched.
 static BASE: OnceLock<usize> = OnceLock::new();
-/// How many references left out are logged.
+/// how many references left out are logged.
 const LOGGED: u64 = 4;
 static LEFT_OUT: AtomicU64 = AtomicU64::new(0);
 
-/// The word a reference is tested against: the selector's without the first-person bit.
+/// the word a reference is tested against: the selector's without the first-person bit.
 fn third_person(word: u32) -> u32 {
     word & !FIRST_PERSON
 }
 
-/// The walk's test of a reference.
+/// the walk's test of a reference.
 unsafe extern "win64" fn taken(word: u32, mask: u32) -> u8 {
     let Some(&base) = BASE.get() else {
         return 0;
@@ -71,7 +71,7 @@ unsafe extern "win64" fn taken(word: u32, mask: u32) -> u8 {
 }
 
 /// # Safety
-/// As [`super::apply_asked`].
+/// as [`super::apply_asked`].
 pub(super) unsafe fn apply(base: usize, size: usize) -> Result<Patched, DetourError> {
     let regions = [
         (0x31c_81a1, 0x46, 0x3e12_33c5_a783_0165), // the walk's dispatch by a node's type
@@ -101,7 +101,7 @@ pub(super) unsafe fn apply(base: usize, size: usize) -> Result<Patched, DetourEr
 mod tests {
     use super::*;
 
-    /// The title's test (+0x4e6e4d0): a mask of 0, or one sharing a bit with the word.
+    /// the title's test (+0x4e6e4d0): a mask of 0, or one sharing a bit with the word.
     fn title_test(word: u32, mask: u32) -> bool {
         mask == 0 || word & mask != 0
     }

@@ -1,9 +1,9 @@
-//! A slot goes FREE, ASKED, WRITING, DONE by compare-and-swap on a word that carries the
-//! generation, so a late or stale signal writes nothing. After [`WAIT`] a slot still ASKED is
+//! a slot goes FREE, ASKED, WRITING, DONE by compare-and-swap on a word that carries the
+//! generation, so a late or stale signal writes nothing. after [`WAIT`] a slot still ASKED is
 //! ABANDONED; one still WRITING after [`GRACE`] keeps its buffer mapped (leaked), since the kernel
-//! may still be writing it. Every thread is asked, even one whose `SigBlk` holds the signal: a thread
+//! may still be writing it. every thread is asked, even one whose `SigBlk` holds the signal: a thread
 //! still in the handler of the last collection blocks it until its sigreturn, and the signal waits
-//! pending. One that has not answered by [`WAIT`] and still masks it is named as masking it.
+//! pending. one that has not answered by [`WAIT`] and still masks it is named as masking it.
 
 use std::ffi::c_void;
 use std::fmt::Write;
@@ -19,7 +19,7 @@ use crate::{clock, fault, futex};
 
 const SLOTS: usize = 1024;
 pub const CAP: usize = 512 * 1024;
-/// One remote iovec per page of stack, so a copy stops at the first unmapped page.
+/// one remote iovec per page of stack, so a copy stops at the first unmapped page.
 const STEP: usize = 4096;
 const AREA: usize = CAP + STEP;
 pub const WAIT: Duration = Duration::from_millis(100);
@@ -35,7 +35,7 @@ const fn word(generation: u64, state: u64) -> u64 {
     generation << 8 | state
 }
 
-/// A thread's integer registers in machine order (rax, rcx, rdx, rbx, rsp, rbp, rsi, rdi,
+/// a thread's integer registers in machine order (rax, rcx, rdx, rbx, rsp, rbp, rsi, rdi,
 /// r8..r15), and rip.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Registers {
@@ -103,7 +103,7 @@ static GENERATION: AtomicU64 = AtomicU64::new(0);
 static COLLECTING: Mutex<()> = Mutex::new(());
 static INSTALLED: OnceLock<Result<(), String>> = OnceLock::new();
 
-/// Installs the handler for [`fault::collect_signal`], once per process. The signal must have the
+/// installs the handler for [`fault::collect_signal`], once per process. the signal must have the
 /// default disposition: one somebody else handles is refused, naming its handler.
 pub fn install() -> Result<(), String> {
     INSTALLED
@@ -171,7 +171,7 @@ extern "C" fn on_collect(_: c_int, info: *mut siginfo_t, uc: *mut c_void) {
 }
 
 /// # Safety
-/// The kernel's arguments to a `SA_SIGINFO` handler.
+/// the kernel's arguments to a `SA_SIGINFO` handler.
 unsafe fn answer(info: &siginfo_t, uc: &ucontext_t) {
     // SAFETY: an `SI_QUEUE` siginfo carries a pid and a value.
     let (pid, value) = unsafe {
@@ -260,7 +260,7 @@ pub struct Thread {
     pub registers: Registers,
     pub stack: Vec<u8>,
     pub cpus: Vec<usize>,
-    /// What `/proc/self/task/<tid>/syscall` said once the collection ended, for a thread that did
+    /// what `/proc/self/task/<tid>/syscall` said once the collection ended, for a thread that did
     /// not answer: where a masked or silent thread is blocked. `None` for one that answered, or
     /// whose file could not be read or parsed.
     pub syscall: Option<Syscall>,
@@ -270,7 +270,7 @@ pub struct Thread {
 pub enum Syscall {
     Running,
     Blocked {
-        /// The system call number, `None` when the thread is blocked but not in a system call
+        /// the system call number, `None` when the thread is blocked but not in a system call
         /// (the file says `-1`).
         nr: Option<u64>,
         sp: u64,
@@ -278,7 +278,7 @@ pub enum Syscall {
     },
 }
 
-/// Parses the text of `/proc/<pid>/task/<tid>/syscall`: `running`; `-1 SP PC`; or
+/// parses the text of `/proc/<pid>/task/<tid>/syscall`: `running`; `-1 SP PC`; or
 /// `NR ARG0 .. ARG5 SP PC`, every number but `NR` in `0x` hex. `None` for anything else.
 pub fn parse_syscall(text: &str) -> Option<Syscall> {
     let fields: Vec<&str> = text.split_whitespace().collect();
@@ -534,20 +534,20 @@ fn collect_within(wait: Duration) -> Result<Vec<Thread>, String> {
             }
             thread.state = State::Answered;
         } else if now != FREE {
-            // One still WRITING is in the handler, whose mask holds every signal: only a silent one masks.
+            // one still WRITING is in the handler, whose mask holds every signal: only a silent one masks.
             thread.state = match masks(thread.tid, sig) {
                 None => State::Exited,
                 Some(true) if now == word(generation, ABANDONED) => State::Masks,
                 Some(_) => State::Late,
             };
-            // Read here, by the collector: the handler never could for a thread that masks it. One
+            // read here, by the collector: the handler never could for a thread that masks it. one
             // still WRITING is inside our handler, so where it is says nothing about it.
             if thread.state != State::Exited && now != word(generation, WRITING) {
                 thread.syscall = task(thread.tid, "syscall").and_then(|t| parse_syscall(&t));
             }
         }
         if now != word(generation, WRITING) {
-            // SAFETY: our area, which no handler writes any more. A WRITING one is leaked: the
+            // SAFETY: our area, which no handler writes any more. a WRITING one is leaked: the
             // kernel may still be copying into it.
             unsafe { libc::munmap(area(k) as *mut c_void, AREA) };
         }

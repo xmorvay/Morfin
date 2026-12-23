@@ -1,4 +1,4 @@
-//! Inputs and outputs of the S22 replay, adapted from `temporal_resolve/images.rs` for indexed handles.
+//! inputs and outputs of the S22 replay, adapted from `temporal_resolve/images.rs` for indexed handles.
 use super::Slots;
 use super::fixtures::{Case, PASS, SCENE};
 use morfin_gpu::vk::harness::Runner;
@@ -114,7 +114,7 @@ impl Input {
         })
         .unwrap();
         ctx.destroy_buffer_alloc(buf);
-        // Depth and stencil use different aspects of D32S8. Keep the
+        // depth and stencil use different aspects of D32S8. keep the
         // integer green swizzle for both stencil and R8_UINT mask.
         let view = if green || ds || mip > 0 {
             let r = VK_COMPONENT_SWIZZLE_R;
@@ -204,7 +204,7 @@ pub fn incident_mips(r: &Runner) -> NativeImage {
     image
 }
 
-// Descriptor offsets and DXGI view formats.
+// descriptor offsets and DXGI view formats.
 const READS: [(u32, u32); 20] = [
     (0x700, 62),
     (0x740, 22),
@@ -265,8 +265,8 @@ pub fn outputs(r: &Runner, c: Case, d: &mut [u32], guard: bool, slots: &mut Slot
     let mut images = vec![];
     for (off, mut fmt) in WRITES {
         let loc = (PASS + off as usize) / 4;
-        // Three pairs refer to the same storage in the measured pass.
-        // Leave them separate in the unpacked and extra sentinel cases.
+        // three pairs refer to the same storage in the measured pass.
+        // leave them separate in the unpacked and extra sentinel cases.
         let key = if c.alias {
             match off {
                 0x2a0 => 0x280,
@@ -298,7 +298,7 @@ pub fn outputs(r: &Runner, c: Case, d: &mut [u32], guard: bool, slots: &mut Slot
         let img = r
             .written(desc, &vec![fill; ww as usize * hh as usize * bytes])
             .unwrap();
-        // The default view is sampled only; the runtime binds a typed storage view of the level.
+        // the default view is sampled only; the runtime binds a typed storage view of the level.
         let range = VkImageSubresourceRange { aspectMask: VK_IMAGE_ASPECT_COLOR_BIT, baseMipLevel: 0, levelCount: 1, baseArrayLayer: 0, layerCount: 1 };
         let view = img.create_custom_view(VK_IMAGE_VIEW_TYPE_2D, img.format_info.vk_format, VkComponentMapping::default(), range).unwrap();
         let desc = slots.storage(view, fmt);

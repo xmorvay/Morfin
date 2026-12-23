@@ -324,8 +324,8 @@ mod retile_reach_stats {
     }
 }
 
-// Readback moves a whole 2 MiB page to RAM. For R32 float targets this costs GPU
-// time even when restricted to the 256×256 grid. Keep the two smaller simulation
+// readback moves a whole 2 MiB page to RAM. for R32 float targets this costs GPU
+// time even when restricted to the 256×256 grid. keep the two smaller simulation
 // grids CPU-local when they allow both render-target and unordered access.
 fn linear_2d_keep(format: crate::vk::ffi::VkFormat, width: u64, height: u32, flags: u32) -> crate::um::Keep {
     use crate::um::Keep;
@@ -401,7 +401,7 @@ pub(crate) struct TrackedTexture {
 }
 
 impl TrackedTexture {
-    /// The title let go of the texture (`on`) or took it up again: its card-only memory is on its way back.
+    /// the title let go of the texture (`on`) or took it up again: its card-only memory is on its way back.
     fn set_returning(&self, on: bool) {
         let twins = self.twin.iter().chain(&self.stencil_twin).map(|(_, image)| image);
         for image in self.vk_image.iter().chain(twins) {
@@ -1088,7 +1088,7 @@ pub(crate) struct RetileHold {
     _sources: Vec<SourceCopy>,
 }
 
-/// A retile's source copied by the CPU into a buffer the card reads, held until the submission that reads it retires.
+/// a retile's source copied by the CPU into a buffer the card reads, held until the submission that reads it retires.
 struct SourceCopy {
     ctx: &'static crate::vk::VkContext,
     buffer: Option<crate::vk::VkBufferAlloc>,
@@ -1102,7 +1102,7 @@ impl Drop for SourceCopy {
     }
 }
 
-/// Title memory asked for without GPU access is left out of the card's page table (`cpu_only`), and committed title
+/// title memory asked for without GPU access is left out of the card's page table (`cpu_only`), and committed title
 /// memory no store backs has no page on the card, yet the title makes textures in both (the phone's photos, the HUD's
 /// tint ramps): the CPU copies such a source into a buffer the card reads.
 fn source_from_cpu(
@@ -1925,7 +1925,7 @@ fn note_alias_parted(va: u64, entry_desc: &ResourceDesc, want_desc: &ResourceDes
         want_desc.flags,
         want_desc.sample_count,
     );
-    /// The two descriptions' dimension, format, flags and sample count.
+    /// the two descriptions' dimension, format, flags and sample count.
     type AliasShape = (u32, u32, u32, u32, u32, u32, u32, u32);
     static SEEN: std::sync::LazyLock<Mutex<std::collections::HashSet<AliasShape>>> =
         std::sync::LazyLock::new(Mutex::default);
@@ -2232,7 +2232,7 @@ fn stencil_twin_desc(desc: &ResourceDesc) -> Option<ResourceDesc> {
 }
 
 fn shadow_storage(desc: &ResourceDesc, siblings: &[ResourceDesc]) -> Option<ResourceDesc> {
-    // The pair has no allocation a later owned sibling can inherit. Keep the
+    // the pair has no allocation a later owned sibling can inherit. keep the
     // whole group on the alias path if any of its shapes needs a separate twin.
     let eligible = |d: &ResourceDesc| {
         d.flags & 0x6 == 0x6
@@ -2716,7 +2716,7 @@ fn ensure_reaching_urgent(
         }
         (id, image_desc, place, by_level, alias_primary, alias_twin, sib_descs, sib_twin_descs)
     };
-    // Several array shapes can name this address. An existing allocation wins:
+    // several array shapes can name this address. an existing allocation wins:
     // neither member of a pair may silently leave an owned alias group.
     let pair = if alias_primary.is_none()
         && alias_twin.is_none()
@@ -3197,7 +3197,7 @@ fn make_view(
 ) -> Option<(VkImageView, VkFormat)> {
     let vk = backend::get()?;
     let (vk_format, aspect_mask) = crate::vk::image::view_format(&image.format_info, key.dxgi_format, attachment, stencil);
-    // A1R5G5B5 can be sampled even when the driver lacks storage support for it. Keep the
+    // A1R5G5B5 can be sampled even when the driver lacks storage support for it. keep the
     // same texel bytes and let the indexed shader pack and unpack the storage view.
     let vk_format = if vk_format == crate::vk::ffi::VK_FORMAT_A1R5G5B5_UNORM_PACK16
         && key.usage == crate::vk::ffi::VK_IMAGE_USAGE_STORAGE_BIT
@@ -3305,7 +3305,7 @@ struct Zero {
     views: HashMap<ImageViewKey, View>,
 }
 
-/// By format, dimension and whether it is depth.
+/// by format, dimension and whether it is depth.
 type Zeros = HashMap<(u32, u32, bool), Option<Zero>>;
 
 static ZEROS: std::sync::LazyLock<Mutex<Zeros>> = std::sync::LazyLock::new(Mutex::default);
@@ -5160,7 +5160,7 @@ fn compact_worker() -> &'static CompactWorkerQueue {
                         crate::vk::memory::set_compact_in_flight(left as u64);
                         continue;
                     }
-                    // Strict lock order: `STORE` (write) -> `paged.held()` -> `um.state()`.
+                    // strict lock order: `STORE` (write) -> `paged.held()` -> `um.state()`.
                     let (valid, committed) = {
                         let store = write_store();
                         let valid = store.entries.get(&job.id).is_some_and(|e| {
@@ -5485,7 +5485,7 @@ fn let_go() -> &'static LetGo {
     queue
 }
 
-/// Tells our images that `[at, at + len)` of title memory stopped being shown or handed out: a
+/// tells our images that `[at, at + len)` of title memory stopped being shown or handed out: a
 /// paged image there gives its levels back, and one whole in memory of its own whose range shows no
 /// page is judged by the death rule (applied at the next settle).
 pub fn notify_unmapped(at: u64, len: u64) {
@@ -5614,8 +5614,8 @@ pub fn write(at: u64, src: &[u8]) -> bool {
     .is_some()
 }
 
-/// Has `produce` write `len` bytes of title memory in place, a system call's writes included. `None` where the memory
-/// is not the title's to write, with nothing run. The memory stays mapped until `produce` returns, and what watches it
+/// has `produce` write `len` bytes of title memory in place, a system call's writes included. `None` where the memory
+/// is not the title's to write, with nothing run. the memory stays mapped until `produce` returns, and what watches it
 /// is told whether or not it failed, as a failed one may have written some.
 pub fn fill<E>(at: u64, len: usize, produce: impl FnOnce(&mut [u8]) -> Result<(), E>) -> Option<Result<(), E>> {
     use morfin_linux::mem::{Access, Refused, SPACE, dirty, pin};

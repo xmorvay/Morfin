@@ -1,6 +1,6 @@
-//! Build 1.0.2.1 native catalog: (name, hash, handler RVA), sorted by name.
+//! build 1.0.2.1 native catalog: (name, hash, handler RVA), sorted by name.
 //! Source: VISE `profiles/natives.1.0.2.1.json` (letilav0/VISE, MIT), upstream
-//! ragetools/vi-natives sync with 1.0.2.1 handler-RVA verification. Regenerate with
+//! ragetools/vi-natives sync with 1.0.2.1 handler-RVA verification. regenerate with
 //! `scripts/gen-asi-natives.py` in this repo (see mods/mods.md).
 
 pub(crate) static NATIVES: &[(&str, u64, u32)] = &[
@@ -6835,8 +6835,8 @@ pub(crate) static NATIVES: &[(&str, u64, u32)] = &[
     ("WEAPON::_WEAPON_GET_OBJECT_FROM_INVENTORY_ITEM", 0x6C2584EC05513F56, 0x03E93070),
 ];
 
-/// Name lookup (the table is name-sorted): exact match first, then a
-/// case-insensitive scan. The reference registry is keyed by the
+/// name lookup (the table is name-sorted): exact match first, then a
+/// case-insensitive scan. the reference registry is keyed by the
 /// case-insensitive name hash, so `player::player_ped_id` resolves there.
 #[cfg(test)]
 pub(crate) fn by_name(name: &str) -> Option<(&'static str, u64, u32)> {
@@ -6849,7 +6849,7 @@ pub(crate) fn by_name(name: &str) -> Option<(&'static str, u64, u32)> {
         .copied()
 }
 
-/// Hash lookup for the expected handler RVA cross-check.
+/// hash lookup for the expected handler RVA cross-check.
 #[cfg(test)]
 pub(crate) fn by_hash(hash: u64) -> Option<(&'static str, u64, u32)> {
     NATIVES.iter().find(|entry| entry.1 == hash).copied()

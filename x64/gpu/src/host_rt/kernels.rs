@@ -36,7 +36,7 @@ pub struct RemapInstancesArgs {
     pub stats_va: u64,
     pub num_instances: u32,
     pub table_mask: u32,
-    /// Non-zero: unmapped valid BLAS VAs pass through (in-place host structure); zero: they are zeroed as misses.
+    /// non-zero: unmapped valid BLAS VAs pass through (in-place host structure); zero: they are zeroed as misses.
     pub passthrough_unmapped: u32,
     pub near_radius: u32,
 }
@@ -45,14 +45,14 @@ const _: () = assert!(size_of::<RemapInstancesArgs>() == 48);
 pub const REMAP_STAT_RESOLVED: usize = 0;
 pub const REMAP_STAT_MISSES: usize = 1;
 pub const REMAP_STAT_SANITIZED: usize = 2;
-/// Misses whose mask is non-zero: a structure the title names for its rays that is not built (never built, failed, or freed).
+/// misses whose mask is non-zero: a structure the title names for its rays that is not built (never built, failed, or freed).
 pub const REMAP_STAT_MISSING: usize = 3;
 pub const REMAP_STAT_FIRST_INDEX: usize = 4;
 pub const REMAP_STAT_FIRST_BLAS_LO: usize = 5;
 pub const REMAP_STAT_FIRST_BLAS_HI: usize = 6;
 pub const REMAP_STAT_LEFT_NAMED: usize = 7;
 pub const REMAP_STATS_WORDS: usize = 8;
-/// Bit 0 of a row's host address marks a structure left behind; host addresses are 256-byte aligned and the pass clears it.
+/// bit 0 of a row's host address marks a structure left behind; host addresses are 256-byte aligned and the pass clears it.
 pub const REMAP_ROW_LEFT: u64 = 1;
 pub const REMAP_ROW_RAM: u64 = 2;
 pub const REMAP_ROW_REACH_SHIFT: u32 = 2;
@@ -571,8 +571,8 @@ impl K {
     }
 }
 
-/// Header at `src_vb - 0x20`: `[bias.x, bias.y, bias.z, swizzle, scale.x, scale.y, scale.z, _]`.
-/// Each vertex is 2 dwords `(w0, w1)` at `src_vb + i * src_stride`:
+/// header at `src_vb - 0x20`: `[bias.x, bias.y, bias.z, swizzle, scale.x, scale.y, scale.z, _]`.
+/// each vertex is 2 dwords `(w0, w1)` at `src_vb + i * src_stride`:
 ///   `q0 = w0 >> 8`, `q1 = ((w1 & 0xFFFF) << 8) | (w0 & 0xFF)`, `q2 = w1 >> 16`.
 ///   `f[k] = float(q[k]) * scale[k] + bias[k]`.
 ///   swizzle 0: `(f2, f1, f0)`; swizzle 1: `(f1, f2, f0)`; else: `(f0, f1, f2)`.
@@ -1030,7 +1030,7 @@ fn remap_instances(count_resolved: bool) -> Vec<u32> {
     k.select_if(should_probe, do_probe, after_probe);
 
     k.label(do_probe);
-    // Exact Murmur-style hash matching `types::hash_u64`.
+    // exact Murmur-style hash matching `types::hash_u64`.
     let k1 = k.u32c(0x9e37_79b9);
     let k2 = k.u32c(0x85eb_ca6b);
     let k3 = k.u32c(0xc2b2_ae35);
@@ -1140,7 +1140,7 @@ fn remap_instances(count_resolved: bool) -> Vec<u32> {
     k.b.inst(OP_SELECTION_MERGE, &[after_not_found, 0]);
     k.b.inst(OP_BRANCH_CONDITIONAL, &[do_pt, on_passthrough, on_miss]);
 
-    // In-place structure memory: title VA is already the host AS device address.
+    // in-place structure memory: title VA is already the host AS device address.
     k.label(on_passthrough);
     k.store32(d48, d12);
     k.store32(d52, d13);
@@ -1166,8 +1166,8 @@ fn remap_instances(count_resolved: bool) -> Vec<u32> {
     k.label(on_miss_stat);
     let miss_addr = k.add64(stats_va, c4_64);
     let _ = k.atomic_add32(miss_addr, one32);
-    // A miss the title can reach (mask != 0) is a missing structure; the first one counted
-    // leaves its index and address. What the instance becomes is decided above, not here.
+    // a miss the title can reach (mask != 0) is a missing structure; the first one counted
+    // leaves its index and address. what the instance becomes is decided above, not here.
     let mask_bits = k.u32c(0xFF00_0000);
     let inst_mask = k.op(OP_BITWISE_AND, k.t_u32, &[d12, mask_bits]);
     let masked_in = k.op(OP_INOT_EQUAL, k.t_bool, &[inst_mask, zero32]);

@@ -1,6 +1,6 @@
-//! Resolve native handlers once at launch by live `.text` discovery.
+//! resolve native handlers once at launch by live `.text` discovery.
 //!
-//! Every callable handler must be located by the install-time scan (unique `mov rcx, id` in a
+//! every callable handler must be located by the install-time scan (unique `mov rcx, id` in a
 //! `.pdata` function of handler shape); on the pinned 1.0.2.1 build, catalog and profile entries
 //! act as a cross-check (disagreements and scan misses are refused fail-closed).
 pub(crate) use crate::native_catalog as catalog;
@@ -20,9 +20,9 @@ use crate::script_hook;
 /// PE `TimeDateStamp` of the title build 1.0.2.1 (`1794606036`).
 const BUILD_1_0_2_1_TIMESTAMP: u32 = 0x6af7_83d4;
 
-/// Maximum argument cells accepted by [`invoke`].
+/// maximum argument cells accepted by [`invoke`].
 pub(super) const MAX_NATIVE_ARGS: usize = 32;
-/// Maximum return cells accepted by [`invoke`].
+/// maximum return cells accepted by [`invoke`].
 pub(super) const MAX_NATIVE_RESULTS: usize = 16;
 
 #[derive(Deserialize)]
@@ -110,7 +110,7 @@ impl Registry {
         hash != 0 && self.handlers.contains_key(&hash)
     }
 
-    /// The name `lookup` maps to callable `hash`; the smallest when several alias it.
+    /// the name `lookup` maps to callable `hash`; the smallest when several alias it.
     fn name_of(&self, hash: u64) -> Option<&str> {
         if !self.contains(hash) {
             return None;
@@ -162,14 +162,14 @@ impl Registry {
                 true
             }
             Some(_) => {
-                // On the pinned catalog build, a catalog/scan RVA disagreement
+                // on the pinned catalog build, a catalog/scan RVA disagreement
                 // refuses the handler fail-closed rather than guessing.
                 if layout.cross_check_catalog {
                     self.handlers.remove(&hash);
                 }
                 false
             }
-            // Fail closed on scan miss: never call a catalog RVA without a live scan hit.
+            // fail closed on scan miss: never call a catalog RVA without a live scan hit.
             None => false,
         }
     }
@@ -245,7 +245,7 @@ fn find_profile_path(root: &Path) -> Result<Option<PathBuf>> {
 }
 
 /// # Safety
-/// Called serially while the title image and its section headers are mapped.
+/// called serially while the title image and its section headers are mapped.
 unsafe fn build_registry(
     root: &Path,
     base: usize,
@@ -256,7 +256,7 @@ unsafe fn build_registry(
 }
 
 /// # Safety
-/// Called serially while the title image and its section headers are mapped.
+/// called serially while the title image and its section headers are mapped.
 unsafe fn build_registry_with_catalog(
     root: &Path,
     base: usize,
@@ -304,7 +304,7 @@ unsafe fn build_registry_with_catalog(
 }
 
 /// # Safety
-/// Called serially while the title image and its section headers are mapped.
+/// called serially while the title image and its section headers are mapped.
 pub(super) unsafe fn prepare(root: &Path, base: usize, info: &morfin_pe::ImageInfo) -> Result<()> {
     if REGISTRY.get().is_some() {
         return Ok(());
@@ -388,10 +388,10 @@ unsafe fn invoke_in(
     true
 }
 
-/// Invokes a verified title script native on the script thread (up to 32 args, up to 16 results).
+/// invokes a verified title script native on the script thread (up to 32 args, up to 16 results).
 ///
 /// # Safety
-/// Must be called on the script thread with valid readable `args` (when `arg_count > 0`) and
+/// must be called on the script thread with valid readable `args` (when `arg_count > 0`) and
 /// writable `results` (when `result_cap > 0`).
 pub(super) unsafe fn invoke(
     hash: u64,
@@ -600,10 +600,10 @@ mod tests {
         assert!(registry.names.is_empty());
         assert_eq!(registry.handlers, HashMap::from([(hash, base + 0x40)]));
 
-        // Out-of-bounds `.pdata` is rejected.
+        // out-of-bounds `.pdata` is rejected.
         assert!(unsafe { build_registry(dir.path(), base, &make_info(0x100)) }.is_err());
 
-        // An image with zero verified handlers fails cleanly.
+        // an image with zero verified handlers fails cleanly.
         words[0x41] = 0x40;
         let base = words.as_ptr() as usize;
         assert!(unsafe { build_registry(dir.path(), base, &make_info(0x400)) }.is_err());
@@ -635,7 +635,7 @@ mod tests {
         let args33 = [7u64; 33];
         let mut out = [0xFFFFu64; 16];
 
-        // Off script thread: rejected without mutating output.
+        // off script thread: rejected without mutating output.
         assert!(!unsafe {
             invoke_in(
                 Some(&registry),
@@ -661,7 +661,7 @@ mod tests {
             let unaligned_results: *mut u64 = unaligned_ptr;
             assert!(!unaligned_args.is_aligned() && !unaligned_results.is_aligned());
 
-            // Invalid argument / result bounds, null pointers, and unaligned pointers rejected.
+            // invalid argument / result bounds, null pointers, and unaligned pointers rejected.
             let invalid_cases: &[(&str, u64, *const u64, usize, *mut u64, usize)] = &[
                 (
                     "arg_count > 32",
@@ -729,7 +729,7 @@ mod tests {
             }
             assert_eq!(out, [0xFFFF; 16]);
 
-            // Void call: null results with result_cap == 0 succeeds.
+            // void call: null results with result_cap == 0 succeeds.
             assert!(unsafe {
                 invoke_in(
                     Some(&registry),
@@ -741,7 +741,7 @@ mod tests {
                 )
             });
 
-            // Partial result slice (cap == 4): only cells 0..4 are written; 4..16 remain untouched.
+            // partial result slice (cap == 4): only cells 0..4 are written; 4..16 remain untouched.
             assert!(unsafe {
                 invoke_in(
                     Some(&registry),
@@ -755,7 +755,7 @@ mod tests {
             assert_eq!(&out[..4], &[0xA000, 0xA001, 0xA002, 0xA003]);
             assert_eq!(&out[4..], &[0xFFFF; 12]);
 
-            // Full 32 args + 16 result cells.
+            // full 32 args + 16 result cells.
             let args32: [u64; 32] = std::array::from_fn(|i| (i as u64) + 1);
             assert!(unsafe {
                 invoke_in(
@@ -953,7 +953,7 @@ mod tests {
         }
         assert_eq!(registry.handlers.get(&0x1099).copied(), Some(base + 0x00A0));
 
-        // End-to-end through `build_registry_with_catalog` with a build 1.0.2.1 PE image.
+        // end-to-end through `build_registry_with_catalog` with a build 1.0.2.1 PE image.
         let scanned_hash = 0xAA00_0000_0000_0001u64;
         let scan_miss_hash = 0xAA00_0000_0000_0002u64;
         let scanned_bytes = make_scanned_handler_bytes(scanned_hash);

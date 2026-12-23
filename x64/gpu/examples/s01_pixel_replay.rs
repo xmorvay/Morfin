@@ -1,9 +1,9 @@
 //! S01 pixel replay on RX 7900 XTX with the translated mesh fixed.
-//! Adapted from s01_vehicle_replay.rs at ace5d284358623e82e81d94b10910447ece901c5.
-//! All geometry, material and texture inputs are procedural. No title route claim.
+//! adapted from s01_vehicle_replay.rs at ace5d284358623e82e81d94b10910447ece901c5.
+//! all geometry, material and texture inputs are procedural. no title route claim.
 //! Usage: s01_pixel_replay --stock-dir DIR --candidate-dir DIR [--parity-only]
 //!        [--coverage high|mixed|small] [--reverse] [--skinned]
-//! Four arms are two independently created copies each of stock and candidate.
+//! four arms are two independently created copies each of stock and candidate.
 
 #[path = "s01_fixture/gpu.rs"]
 mod gpu;
@@ -19,7 +19,7 @@ use sha2::{Digest, Sha256};
 
 const SPACE_BASE: u64 = 0x1000_0000;
 
-// Sub-regions inside identity-mapped 32-bit GPU space:
+// sub-regions inside identity-mapped 32-bit GPU space:
 const SCENE_TABLE: u64 = SPACE_BASE; // 16 KiB descriptor table
 const MODEL_TABLE: u64 = SPACE_BASE + 0x0000_4000; // 16 KiB descriptor table
 const UNIFORM_TABLE: u64 = SPACE_BASE + 0x0000_8000; // 16 KiB descriptor table
@@ -29,7 +29,7 @@ const SSHARP_HEAP: u64 = SPACE_BASE + 0x0002_0000; // 16 KiB (1024 S#)
 const BUF_BASE: u64 = SPACE_BASE + 0x0010_0000;
 const BUF_STRIDE: u64 = 0x0020_0000;
 
-// Buffer slots (each 2 MiB):
+// buffer slots (each 2 MiB):
 const B_GEOMETRY: usize = 0; // scene +0x0a0 (bones)
 const B_S1C0: usize = 1; // scene +0x1c0
 const B_S520: usize = 2; // scene +0x520
@@ -88,7 +88,7 @@ fn texel_bytes(seed: u32, count_rgba: usize) -> Vec<u8> {
         s ^= s << 13;
         s ^= s >> 17;
         s ^= s << 5;
-        // Ensure nice varied non-zero/non-saturating colors + gradients
+        // ensure nice varied non-zero/non-saturating colors + gradients
         let r = (((s) & 0xff) as u8).wrapping_add((i & 0x3f) as u8);
         let g = (((s >> 8) & 0xff) as u8).wrapping_add(((i >> 5) & 0x3f) as u8);
         let b = ((s >> 16) & 0xff) as u8;
@@ -135,7 +135,7 @@ fn prepare_indices(shape: Geometry) {
     if shape.mode == 0 {
         return;
     }
-    // For this permutation root[15] names the shared heap. Word 13 uses
+    // for this permutation root[15] names the shared heap. word 13 uses
     // bits 0..9 for the slot and 10..26 for the start in units of 16.
     let slot = shape.mode & 1023;
     let first = (shape.mode >> 6) & 0x1f_fff0;
@@ -160,8 +160,8 @@ fn prepare_indices(shape: Geometry) {
     }
 }
 
-// One 8 by 8 tile per meshlet. Spread the triangles evenly over groups.
-// Use separate descriptors, triangles, indices and vertex data for each.
+// one 8 by 8 tile per meshlet. spread the triangles evenly over groups.
+// use separate descriptors, triangles, indices and vertex data for each.
 fn build_meshlet_grid(
     shape: Geometry,
     bounds: [f32; 4],
@@ -193,7 +193,7 @@ fn build_meshlet_grid(
     let total_vertices = per_group * groups;
     let mesh = buf_addr(B_MESHLET);
     write_u32(ARGUMENTS, 0, groups);
-    // Keep the first half degenerate for indexed cases. Either using
+    // keep the first half degenerate for indexed cases. either using
     // the group directly or ignoring the index offset must draw nothing.
     let count = if mode == 0 { groups } else { 2 * groups };
     for i in 0..4 * (count - groups) as usize {
@@ -246,8 +246,8 @@ fn build_meshlet_grid(
         write_u32(mesh, indices + 2 * v as usize, v | (next << 16));
     }
 
-    // Populate vertex streams buffer (B_STREAMS):
-    // Stream header dwords at offsets 0..128:
+    // populate vertex streams buffer (B_STREAMS):
+    // stream header dwords at offsets 0..128:
     //   stream(v, at, idx): ((d >> 7) & 0x1fffffc) + idx * ((d >> 3) & 60)
     //   encode_stream(byte_off, stride_bytes, fmt_low4): (byte_off << 7) | ((stride_bytes << 3) & (60 << 3)) | fmt_low4
     let st = buf_addr(B_STREAMS);
@@ -287,7 +287,7 @@ fn build_meshlet_grid(
     write_u32(st, 56, enc_stream(uv2_off, uv_stride, uv_fmt));
     write_u32(st, 60, enc_stream(uv3_off, uv_stride, uv_fmt));
 
-    // Quantization bias (at +96) and scale (at +112):
+    // quantization bias (at +96) and scale (at +112):
     // pos = quantized * scale + bias; bias.w = axis (2 = xyz)
     write_f32(st, 96, x0);
     write_f32(st, 100, y0);
@@ -307,9 +307,9 @@ fn build_meshlet_grid(
             let v_norm = r as f32 / rows as f32;
             let (qx, qy) = match layout {
                 Layout::Slivers(step, phase) => {
-                    // In these cases the bounds span half a pixel. Every
+                    // in these cases the bounds span half a pixel. every
                     // vertex is between two neighboring diagonals of sample
-                    // centers. A triangle's bounding box can still cover one.
+                    // centers. a triangle's bounding box can still cover one.
                     let x = c * step + phase;
                     let y = x + 500 + 40 * r;
                     (
@@ -327,7 +327,7 @@ fn build_meshlet_grid(
                 ),
             };
             let qz = (r * 13 + c * 7) % 100;
-            // Pack quantized pos: qx = a >> 8, qy = ((b & 0xffff) << 8) | (a & 0xff), qz = b >> 16
+            // pack quantized pos: qx = a >> 8, qy = ((b & 0xffff) << 8) | (a & 0xff), qz = b >> 16
             let a = (qx << 8) | (qy & 0xff);
             let b = ((qy >> 8) & 0xffff) | (qz << 16);
             write_u32(st, pos_off as usize + v * 8, a);
@@ -361,7 +361,7 @@ fn build_meshlet_grid(
                     | (0xff << 24),
             );
 
-            // Frame (normal + tangent): vary smoothly across surface
+            // frame (normal + tangent): vary smoothly across surface
             let code = if rotated_frame {
                 let nx = (350 + (c * 40)) & 1023;
                 let ny = (400 + (r * 35)) & 1023;
@@ -378,7 +378,7 @@ fn build_meshlet_grid(
             };
             write_u32(st, frame_off as usize + v * 4, code);
 
-            // Direction (unorm1010102)
+            // direction (unorm1010102)
             let dx = (600 + (c * 30)) & 1023;
             let dy = (500 + (r * 25)) & 1023;
             let dz = 800u32.wrapping_sub(v as u32 * 3) & 1023;
@@ -410,8 +410,8 @@ fn build_meshlet_grid(
     }
 }
 
-// Exercise one through four influences with the handoff's normalized weights.
-// The separate one-bone control must change GPU output before any timing.
+// exercise one through four influences with the handoff's normalized weights.
+// the separate one-bone control must change GPU output before any timing.
 fn patch_skin_weights(shape: Geometry, one_bone: bool) {
     let st = buf_addr(B_STREAMS);
     let descriptor = unsafe { std::ptr::read((st + 24) as *const u32) };
@@ -445,7 +445,7 @@ fn populate_scene_buffers(
     height: u32,
     use_uv_xform: bool,
 ) {
-    // 1. Fill all buffers with deterministic gentle floats/indices first so no uninitialized reads happen
+    // 1. fill all buffers with deterministic gentle floats/indices first so no uninitialized reads happen
     let mut rng = 0x1234_5678u32;
     let mut next_u32 = || -> u32 {
         rng ^= rng << 13;
@@ -458,17 +458,17 @@ fn populate_scene_buffers(
             continue;
         }
         let base = buf_addr(slot);
-        // Zero first 16 KiB, then populate structured data
+        // zero first 16 KiB, then populate structured data
         unsafe { std::ptr::write_bytes(base as *mut u8, 0, 32768) };
         for i in 0..4096 {
             let r = next_u32();
-            // Gentle float in [0.1, 0.9]
+            // gentle float in [0.1, 0.9]
             let f = 0.1 + ((r & 0xffff) as f32 / 65535.0) * 0.8;
             write_f32(base, i * 4, f);
         }
     }
 
-    // 2. Identity bones at B_GEOMETRY (bone 0 and bone 1, 48 bytes each)
+    // 2. identity bones at B_GEOMETRY (bone 0 and bone 1, 48 bytes each)
     let geo = buf_addr(B_GEOMETRY);
     for bone in 0..16 {
         let o = bone * 48;
@@ -485,13 +485,13 @@ fn populate_scene_buffers(
         }
     }
 
-    // 3. Instance at B_INSTANCE: bone base 0 (off 48), prev bone base 1 (off 52), map = 0xffffffff (off 116)
+    // 3. instance at B_INSTANCE: bone base 0 (off 48), prev bone base 1 (off 52), map = 0xffffffff (off 116)
     let inst = buf_addr(B_INSTANCE);
     write_u32(inst, 48, 0);
     write_u32(inst, 52, 1);
     write_u32(inst, 116, 0xffff_ffff);
 
-    // 4. Model object index at B_M040 (+20 = 0), detail table at B_M060
+    // 4. model object index at B_M040 (+20 = 0), detail table at B_M060
     let m040 = buf_addr(B_M040);
     write_u32(m040, 20, 0); // object index 0
 
@@ -502,12 +502,12 @@ fn populate_scene_buffers(
         write_u32(m060, (sec * 16 + 12) as usize, d);
     }
 
-    // 5. Screen dims at B_M0C0 (+68 = width, +72 = height)
+    // 5. screen dims at B_M0C0 (+68 = width, +72 = height)
     let m0c0 = buf_addr(B_M0C0);
     write_f32(m0c0, 68, width as f32);
     write_f32(m0c0, 72, height as f32);
 
-    // 6. World matrix (at B_WORLD +0) and prev world matrix (+64): identity + small motion
+    // 6. world matrix (at B_WORLD +0) and prev world matrix (+64): identity + small motion
     let world = buf_addr(B_WORLD);
     let write_mat4 = |base: u64, off: usize, m: [[f32; 4]; 4]| {
         for (c, col) in m.iter().enumerate() {
@@ -560,19 +560,19 @@ fn populate_scene_buffers(
         ],
     );
 
-    // 8. Parts table at B_PARTS: layer -> part index (0..7), +1024 = part base 0
+    // 8. parts table at B_PARTS: layer -> part index (0..7), +1024 = part base 0
     let parts = buf_addr(B_PARTS);
     for layer in 0..256u32 {
         write_u32(parts, (layer * 4) as usize, layer % 8);
     }
     write_u32(parts, 1024, 0);
 
-    // 9. Objects at B_OBJECTS (48 bytes per object): style=0 (off 36 >> 16), transform=0 (off 4 >> 16)
+    // 9. objects at B_OBJECTS (48 bytes per object): style=0 (off 36 >> 16), transform=0 (off 4 >> 16)
     let objs = buf_addr(B_OBJECTS);
     write_u32(objs, 4, 0);
     write_u32(objs, 36, 0);
 
-    // 10. Variants at B_VARIANTS (style 0): +876..908 hidden mask = 0, +944 mode = 3, +712/+720 array slice indices
+    // 10. variants at B_VARIANTS (style 0): +876..908 hidden mask = 0, +944 mode = 3, +712/+720 array slice indices
     let vars = buf_addr(B_VARIANTS);
     for w in 0..8 {
         write_u32(vars, 876 + w * 4, 0);
@@ -591,7 +591,7 @@ fn populate_scene_buffers(
     write_f32(uvx, 52, 1.0);
     write_f32(uvx, 56, 0.02);
 
-    // 12. Uniforms at B_UNIFORMS:
+    // 12. uniforms at B_UNIFORMS:
     // +8..+20 = s60..s63 (s63 == 1.0 selects UV0 vs UV1)
     let unif = buf_addr(B_UNIFORMS);
     write_f32(unif, 8, 0.5);
@@ -605,12 +605,12 @@ fn populate_scene_buffers(
     write_f32(unif, 188, 1.0);
     write_f32(unif, 0x154, 1.0); // slice override
 
-    // 13. Feature flags at B_FLAGS (+0 = s49)
+    // 13. feature flags at B_FLAGS (+0 = s49)
     let flags = buf_addr(B_FLAGS);
     write_u32(flags, 0, s49_flags);
 
-    // 14. Material table at B_MATERIAL (offset 0..256):
-    // Set exact 2D (0..t_2d_count-1) vs 2D_ARRAY (t_arr_base..t_arr_base+t_arr_count-1) indices!
+    // 14. material table at B_MATERIAL (offset 0..256):
+    // set exact 2D (0..t_2d_count-1) vs 2D_ARRAY (t_arr_base..t_arr_base+t_arr_count-1) indices!
     let mat = buf_addr(B_MATERIAL);
     for d in 0..64u32 {
         write_u32(mat, (d * 4) as usize, d % t_2d_count);
@@ -621,15 +621,15 @@ fn populate_scene_buffers(
     write_u32(mat, 24, t_arr_base + (2 % t_arr_count)); // s67 / +24u
     write_u32(mat, 32, t_arr_base + (3 % t_arr_count)); // s69
 
-    // 15. Bindless per-part / detail tables (B_PART_BIAS, B_S1C0, B_S520, B_S540, B_S5C0, B_S640, B_S6E0):
-    // Make every entry contain valid small 2D texture indices (1..t_2d_count-1) varying per entry
+    // 15. bindless per-part / detail tables (B_PART_BIAS, B_S1C0, B_S520, B_S540, B_S5C0, B_S640, B_S6E0):
+    // make every entry contain valid small 2D texture indices (1..t_2d_count-1) varying per entry
     // so divergent waterfall loops load MULTIPLE distinct valid 2D T#s within a single wave!
     for &slot in &[B_PART_BIAS, B_S1C0, B_S520, B_S540, B_S5C0, B_S640, B_S6E0] {
         let base = buf_addr(slot);
         for d in 0..1024u32 {
-            // Mix small valid texture indices (1..t_2d_count-1) and small packed halves
+            // mix small valid texture indices (1..t_2d_count-1) and small packed halves
             let idx = 1 + (d % (t_2d_count - 1));
-            // Keep lower 16 bits and upper 16 bits valid small indices where bitfieldExtract is used
+            // keep lower 16 bits and upper 16 bits valid small indices where bitfieldExtract is used
             if slot == B_S5C0 || slot == B_S520 || slot == B_S540 {
                 write_u32(
                     base,
@@ -639,13 +639,13 @@ fn populate_scene_buffers(
             }
         }
     }
-    // In B_PART_BIAS (stride 100 bytes per part) and B_S6E0 / B_S640: keep texture index fields in 1..t_2d_count-1!
+    // in B_PART_BIAS (stride 100 bytes per part) and B_S6E0 / B_S640: keep texture index fields in 1..t_2d_count-1!
     for part in 0..32usize {
         let p = buf_addr(B_PART_BIAS);
         let o = part * 100;
         for f in 0..25usize {
             let idx = 1 + ((part * 3 + f) as u32 % (t_2d_count - 1));
-            // Offsets 4, 8, 12, 40, 48, 56 often carry texture indices or packed masks
+            // offsets 4, 8, 12, 40, 48, 56 often carry texture indices or packed masks
             if matches!(f, 0 | 1 | 2 | 3 | 10 | 12 | 14) {
                 write_u32(p, o + f * 4, idx | (((idx + 2) % t_2d_count) << 16));
             }
@@ -661,8 +661,8 @@ fn populate_scene_buffers(
     }
 }
 
-// The three indirect group counts live in identity-mapped memory.
-// Use the same indirect call as d3d12x/list/deferred.rs, never a multi-draw.
+// the three indirect group counts live in identity-mapped memory.
+// use the same indirect call as d3d12x/list/deferred.rs, never a multi-draw.
 const ARGUMENTS: u64 = SPACE_BASE + 0x30000;
 const MARK: u8 = 0xa5;
 
@@ -805,8 +805,8 @@ fn plane(data: &[u8], i: usize) -> &[u8] {
     &data[i * 4 * pixels..((i + 1) * 4).min(29) * pixels]
 }
 
-// Use the same pipeline, mask, single indirect command and attachments for
-// readback and timing. A passing depth test writes MARK to stencil.
+// use the same pipeline, mask, single indirect command and attachments for
+// readback and timing. a passing depth test writes MARK to stencil.
 fn verify(
     cmds: &Commands,
     targets: &Targets,
@@ -949,8 +949,8 @@ fn verify(
     digest.finalize().into()
 }
 
-// ABBA and BAAB have distinct opening arms. Within one round, every pair
-// gets both orders. Rotate the first pair and the first order across rounds.
+// ABBA and BAAB have distinct opening arms. within one round, every pair
+// gets both orders. rotate the first pair and the first order across rounds.
 const PAIRS: [(usize, usize); 9] = [
     (0, 0),
     (0, 1),
@@ -1045,7 +1045,7 @@ fn times(
             )
         })
         .unwrap();
-        // Discard the first full block. Keep each consecutive quartet intact.
+        // discard the first full block. keep each consecutive quartet intact.
         for (&(a, b, ba, _), row) in order.iter().zip(ticks.as_chunks::<8>().0) {
             let delta: [u64; 4] =
                 std::array::from_fn(|i| row[2 * i + 1].wrapping_sub(row[2 * i]) & valid);
@@ -1085,7 +1085,7 @@ struct Work {
     draws: u32,
 }
 
-// Statistics queries stay outside the timestamp command buffers.
+// statistics queries stay outside the timestamp command buffers.
 fn stats(
     cmds: &Commands,
     targets: &Targets,
@@ -1099,7 +1099,7 @@ fn stats(
     let get = ctx.inst.get_device_proc_addr;
     let begin: Begin = unsafe { load_device_fn(get, ctx.device, c"vkCmdBeginQuery") }.unwrap();
     let end: End = unsafe { load_device_fn(get, ctx.device, c"vkCmdEndQuery") }.unwrap();
-    // In bit order: clipper inputs, clipper outputs, fragment invocations
+    // in bit order: clipper inputs, clipper outputs, fragment invocations
     // and mesh shader invocations.
     const PIPELINE_STATISTICS: u32 = 1;
     const CLIP_IN: u32 = 0x20;
@@ -1165,9 +1165,9 @@ fn census(cmds: &Commands, targets: &Targets, arms: &[Pipeline; 4], push: &[u32;
         if matches!(work.shape.layout, Layout::Slivers(..)) {
             assert_ne!(clipped, 0, "slivers must reach the clipper");
         }
-        // On GFX11 the tiny1 stock draw reaches the clipper (8 primitives)
+        // on GFX11 the tiny1 stock draw reaches the clipper (8 primitives)
         // while invoking no pixels. GFX12's zero clipper
-        // count is not a portable expectation. The full counter tuple must
+        // count is not a portable expectation. the full counter tuple must
         // match the shipping arm below, including this clipper count.
         if matches!(work.shape.layout, Layout::OneTile) {
             assert_eq!(pixels, 48, "unmatched pixel work");
@@ -1197,13 +1197,13 @@ fn census(cmds: &Commands, targets: &Targets, arms: &[Pipeline; 4], push: &[u32;
     }
 }
 
-// Each group count, primitive total and push word comes from the same
-// S01 draw in a downtown spin. The index values, geometry and footprint
-// are synthetic. In the tile cases only group zero is inside the viewport.
+// each group count, primitive total and push word comes from the same
+// S01 draw in a downtown spin. the index values, geometry and footprint
+// are synthetic. in the tile cases only group zero is inside the viewport.
 // Slivers(step, phase) varies the diagonal strip to approximate the
-// observed clipper counts without hitting any pixel centers. Tiny also
+// observed clipper counts without hitting any pixel centers. tiny also
 // shades no pixels; its clipper count is compared with the shipping arm.
-// Both keep the full quad mask enabled.
+// both keep the full quad mask enabled.
 fn multi_meshlet() -> Vec<Work> {
     use Layout::*;
     [
@@ -1219,7 +1219,7 @@ fn multi_meshlet() -> Vec<Work> {
         ("sub5", 5, 467, 0x1005_d496, Slivers(625, 1250), 0.5, 64),
         ("sub34", 34, 3813, 0x1008_3496, Slivers(800, 0), 0.5, 64),
         ("tiny1", 1, 8, 0x100a_d096, Tiny, 0.5, 128),
-        // Two-pixel cells cover both quad rows for the partial-mask witness.
+        // two-pixel cells cover both quad rows for the partial-mask witness.
         ("tiny1_covered", 1, 8, 0x100a_d096, Spread, 16., 128),
         ("tiny5", 5, 467, 0x1009_8896, Tiny, 0.5, 64),
         ("tiny5_covered", 5, 467, 0x1009_8896, Spread, 16., 64),
@@ -1310,7 +1310,7 @@ fn main() {
         ctx.device_name, host.native_mix_f16
     );
 
-    // Build both arms from the runtime's staged programs. A dump contains
+    // build both arms from the runtime's staged programs. a dump contains
     // raw blobs, before user layout, target formats and output liveness.
     morfin_gpu::host_rt::probe();
     let target = morfin_gpu::d3d12x::precompile::translation_target();
@@ -1375,7 +1375,7 @@ fn main() {
     created.sort_unstable_by_key(|&(index, _)| index);
     let arms = created.map(|(_, pipeline)| pipeline);
     println!("CREATION reverse={reverse} arms={ARM:?}");
-    // Include the device counters used by the translator in the identity map.
+    // include the device counters used by the translator in the identity map.
     let mut placements: Vec<(u64, Vec<u8>)> = vec![
         (ARGUMENTS, vec![0u8; 0x4000]),
         (SCENE_TABLE, vec![0u8; 0x4000]),
@@ -1393,7 +1393,7 @@ fn main() {
     for i in 0..3 {
         write_u32(ARGUMENTS, 4 * i, 1);
     }
-    // Wire V# descriptors into sceneTable, modelTable, uniformTable
+    // wire V# descriptors into sceneTable, modelTable, uniformTable
     let sz = BUF_STRIDE as u32;
     write_vsharp(SCENE_TABLE, 0x0a0, buf_addr(B_GEOMETRY), sz / 4, 4);
     write_vsharp(SCENE_TABLE, 0x1c0, buf_addr(B_S1C0), sz / 4, 4);
@@ -1419,7 +1419,7 @@ fn main() {
     write_vsharp(MODEL_TABLE, 0x140, buf_addr(B_FLAGS), sz / 4, 4);
 
     write_vsharp(UNIFORM_TABLE, 0x000, buf_addr(B_UNIFORMS), sz / 4, 4);
-    // Create 16 2D textures (indices 0..16) and 8 2D_ARRAY textures (indices 16..24)
+    // create 16 2D textures (indices 0..16) and 8 2D_ARRAY textures (indices 16..24)
     let mut textures: Vec<NativeImage> = Vec::new();
     let t_2d_count = 16u32;
     let t_arr_base = 16u32;
@@ -1452,7 +1452,7 @@ fn main() {
         }
         textures.push(img);
     }
-    // Mirror valid 2D T#s into indices 24..512 just in case any random table lookup hits higher index
+    // mirror valid 2D T#s into indices 24..512 just in case any random table lookup hits higher index
     for idx in 24..512usize {
         let src_off = (idx % t_2d_count as usize) * 32;
         for w_i in 0..8 {
@@ -1461,7 +1461,7 @@ fn main() {
         }
     }
 
-    // Create 4 real RADV samplers at +0x400, +0x430, +0x470, +0x4b0
+    // create 4 real RADV samplers at +0x400, +0x430, +0x470, +0x4b0
     let linear = SamplerDesc::default();
     let s_descs = [
         (0x400usize, linear),
@@ -1826,8 +1826,8 @@ fn main() {
         }
         println!("PARITY {} scenes x 16 masks", cases.len());
     }
-    // Keep material, geometry and meshlet count fixed while changing coverage.
-    // Always pass depth so every repeated indirect draw runs the pixel work.
+    // keep material, geometry and meshlet count fixed while changing coverage.
+    // always pass depth so every repeated indirect draw runs the pixel work.
     let mut work = if multi {
         multi_meshlet()
     } else {

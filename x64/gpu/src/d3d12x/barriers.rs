@@ -1,4 +1,4 @@
-//! Every image stays in `GENERAL`: barriers become Synchronization2 memory dependencies.
+//! every image stays in `GENERAL`: barriers become Synchronization2 memory dependencies.
 
 use crate::d3d12x::backend::{
     self, QueueKind, VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
@@ -244,7 +244,7 @@ fn emit_dependency(
     unsafe { (vk.fns.cmd_pipeline_barrier2)(cmd, &dep) };
 }
 
-/// Stage groups with work recorded since the last flushing barrier; starts `ALL` per command buffer since earlier work on the queue may be in flight.
+/// stage groups with work recorded since the last flushing barrier; starts `ALL` per command buffer since earlier work on the queue may be in flight.
 /// `SHADER_WRITE` clears only via a global `VkMemoryBarrier2` carrying a shader write access (RADV `l2_wb_pending`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct DirtyStages(u8);
@@ -298,7 +298,7 @@ impl DirtyStages {
         self.prune_inner(src_stage, src_access, dst_stage, dst_access, true)
     }
 
-    /// Per-image barriers do not set RADV's `l2_wb_pending`, so shader stages are pruned by `GFX_EXEC`/`CS_EXEC` only.
+    /// per-image barriers do not set RADV's `l2_wb_pending`, so shader stages are pruned by `GFX_EXEC`/`CS_EXEC` only.
     pub(crate) fn prune_image(
         self,
         src_stage: VkPipelineStageFlags2,
@@ -338,7 +338,7 @@ impl DirtyStages {
         let cs_exec = self.0 & Self::CS_EXEC != 0;
         let gfx_exec = self.0 & Self::GFX_EXEC != 0;
 
-        // If a global `VkMemoryBarrier2` is still needed to arm RADV's `l2_wb_pending`, keep COMPUTE_SHADER_BIT rather than re-emit PS_PARTIAL_FLUSH.
+        // if a global `VkMemoryBarrier2` is still needed to arm RADV's `l2_wb_pending`, keep COMPUTE_SHADER_BIT rather than re-emit PS_PARTIAL_FLUSH.
         let cs_needed = cs_exec || (need_l2_wb_mark && !gfx_exec && has_cs_stage);
         let gfx_needed = gfx_exec || (need_l2_wb_mark && !cs_needed);
 
@@ -462,7 +462,7 @@ impl DirtyStages {
         }
     }
 
-    /// Per-image barriers do not set `l2_wb_pending` or flush other non-coherent images, so write bits stay dirty until a global barrier.
+    /// per-image barriers do not set `l2_wb_pending` or flush other non-coherent images, so write bits stay dirty until a global barrier.
     pub(crate) fn update_after_image_emit(&mut self, src_stage: VkPipelineStageFlags2) {
         if src_stage & VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT != 0 {
             self.0 &= !(Self::GFX_EXEC | Self::CS_EXEC);
@@ -506,8 +506,8 @@ const RECORD_SRC_WRITES: VkAccessFlags2 = VK_ACCESS_2_SHADER_WRITE_BIT
     | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT
     | VK_ACCESS_2_TRANSFER_WRITE_BIT;
 
-/// Computes the narrowed barrier before internal indirect-record packing compute dispatches.
-/// Indirect argument buffers are written by shader UAVs or transfers, never by color/depth
+/// computes the narrowed barrier before internal indirect-record packing compute dispatches.
+/// indirect argument buffers are written by shader UAVs or transfers, never by color/depth
 /// attachments, so CB/DB/metadata flushes are skipped and `COLOR_ATT`/`DEPTH_ATT` stay dirty.
 fn before_records_masks(dirty: &mut DirtyStages) -> Option<Masks> {
     let masks = dirty.prune_and_update(
@@ -612,7 +612,7 @@ pub(crate) fn uav_clear_barrier(cmd: VkCommandBuffer, queue: QueueKind, dirty: &
     }
 }
 
-/// Per-image barrier so RADV uses per-image L2 coherency (avoids `AC_BARRIER_INV_L2`/`INV_SMEM` on GFX12).
+/// per-image barrier so RADV uses per-image L2 coherency (avoids `AC_BARRIER_INV_L2`/`INV_SMEM` on GFX12).
 pub(crate) fn uav_clear_image_barrier(
     cmd: VkCommandBuffer,
     queue: QueueKind,
@@ -628,7 +628,7 @@ pub(crate) fn uav_clear_image_barrier(
     }
 }
 
-/// Offsets within `D3D12_TEXTURE_BARRIER`: the words are sync/access/layout, then the resource at 24 and flags at 56.
+/// offsets within `D3D12_TEXTURE_BARRIER`: the words are sync/access/layout, then the resource at 24 and flags at 56.
 const TEXTURE_BARRIER_RESOURCE: usize = 24;
 const TEXTURE_BARRIER_FLAGS: usize = 56;
 const TEXTURE_BARRIER_LAYOUT_AFTER: usize = 20;
@@ -726,7 +726,7 @@ fn uav_state_for(host_rt: bool) -> (VkPipelineStageFlags2, VkAccessFlags2, VkIma
     uav
 }
 
-/// Destination accesses coherent through GL2 on GFX10+ (RADV's `through_l2`); others (CP indirect/index/transfer/host) must stay visible so deferred L2 writebacks flush first.
+/// destination accesses coherent through GL2 on GFX10+ (RADV's `through_l2`); others (CP indirect/index/transfer/host) must stay visible so deferred L2 writebacks flush first.
 const THROUGH_L2_ACCESS: VkAccessFlags2 = VK_ACCESS_2_SHADER_READ_BIT
     | VK_ACCESS_2_SHADER_WRITE_BIT
     | VK_ACCESS_2_UNIFORM_READ_BIT
@@ -743,7 +743,7 @@ const PFP_DST_STAGES: VkPipelineStageFlags2 = VK_PIPELINE_STAGE_2_DRAW_INDIRECT_
     | VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT
     | VK_PIPELINE_STAGE_2_CONDITIONAL_RENDERING_BIT_EXT;
 
-/// Widens to `ALL_COMMANDS_BIT` when all stages mask away; adds `MEMORY_WRITE_BIT` (src) when a write is stripped, `MEMORY_READ_BIT` (dst) when stages widen or accesses are stripped.
+/// widens to `ALL_COMMANDS_BIT` when all stages mask away; adds `MEMORY_WRITE_BIT` (src) when a write is stripped, `MEMORY_READ_BIT` (dst) when stages widen or accesses are stripped.
 pub(crate) fn mask_for_queue(
     queue: QueueKind,
     stage: VkPipelineStageFlags2,
@@ -864,7 +864,7 @@ const TEXTURE_BARRIER_LAYOUT_BEFORE: usize = 16;
 const LAYOUT_RENDER_TARGET: u32 = 2;
 const LAYOUT_COPY_DEST: u32 = 8;
 
-/// Each texture these transitions take out of being drawn or copied into.
+/// each texture these transitions take out of being drawn or copied into.
 pub(crate) fn left_by_states(barriers: &[D3d12ResourceBarrier], mut left: impl FnMut(This)) {
     for b in barriers {
         let t = &b.transition;
@@ -901,7 +901,7 @@ pub(crate) struct PausedPass<'a> {
     pub images: &'a [(u64, VkImageSubresourceRange, bool)],
 }
 
-/// Giving RADV the `VkImage` lets `radv_image_is_l2_coherent` skip full-L2 writeback+invalidate (all images on GFX12, pipe-aligned on GFX10/11).
+/// giving RADV the `VkImage` lets `radv_image_is_l2_coherent` skip full-L2 writeback+invalidate (all images on GFX12, pipe-aligned on GFX10/11).
 fn texture_image_barrier_eligible(
     before_access: VkAccessFlags2,
     after_access: VkAccessFlags2,
@@ -909,8 +909,8 @@ fn texture_image_barrier_eligible(
     allow_uav: bool,
     shared_shadow: bool,
 ) -> bool {
-    // A copy to D16 can be followed by a storage read on R16 with no depth pass
-    // between them. An image barrier on the D16 alone cannot cover the alias.
+    // a copy to D16 can be followed by a storage read on R16 with no depth pass
+    // between them. an image barrier on the D16 alone cannot cover the alias.
     if shared_shadow && before_access & (VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT) != 0 {
         return false;
     }
@@ -918,13 +918,13 @@ fn texture_image_barrier_eligible(
         VK_ACCESS_2_SHADER_WRITE_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
     const ATT_READS: VkAccessFlags2 =
         VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
-    // If a shader wrote a texture (possibly through a depth/stencil twin) and the destination reads
+    // if a shader wrote a texture (possibly through a depth/stencil twin) and the destination reads
     // it as an attachment, keep it on VkMemoryBarrier2 so RADV's dst CB/DB flush stays active even
     // when the attachment image lacks VK_IMAGE_USAGE_STORAGE_BIT.
     if before_access & SHADER_WRITES != 0 && after_access & ATT_READS != 0 {
         return false;
     }
-    // Only pass images that actually have VK_IMAGE_USAGE_STORAGE_BIT for SHADER_WRITE barriers:
+    // only pass images that actually have VK_IMAGE_USAGE_STORAGE_BIT for SHADER_WRITE barriers:
     // otherwise RADV treats a non-storage image with SHADER_WRITE as a meta op and emits an extra
     // CB/DB flush.
     if before_access & SHADER_WRITES != 0 && (aspect != VK_IMAGE_ASPECT_COLOR_BIT || !allow_uav) {
@@ -1098,7 +1098,7 @@ impl Gather<'_> {
         Some(self.images.len() - 1)
     }
 
-    /// A reset discard's `UNDEFINED -> GENERAL` barrier, in the title's own scopes and never pruned: RADV resets the
+    /// a reset discard's `UNDEFINED -> GENERAL` barrier, in the title's own scopes and never pruned: RADV resets the
     /// image's DCC keys in the transition, which must happen whatever is dirty.
     fn reset(&mut self, (ss, sa, ds, da): Masks, image: u64, range: VkImageSubresourceRange) {
         self.buffer_scope = None;
@@ -1185,15 +1185,15 @@ fn barrier_subresources(words: [u32; 6], mips: u32, layers: u32) -> Option<(u32,
 }
 
 struct Discard {
-    /// The title's `D3D12_TEXTURE_BARRIER` it came from.
+    /// the title's `D3D12_TEXTURE_BARRIER` it came from.
     entry: usize,
     image: u64,
     range: VkImageSubresourceRange,
     native: std::sync::Arc<crate::vk::NativeImage>,
-    /// The range is every mip and layer of the image.
+    /// the range is every mip and layer of the image.
     whole: bool,
     layout_after: u32,
-    /// What `dev.discard_zero` does with it, and the class table's row for its class.
+    /// what `dev.discard_zero` does with it, and the class table's row for its class.
     act: super::discard_zero::Act,
     row: Option<(u32, bool)>,
 }
@@ -1205,7 +1205,7 @@ impl Discard {
     }
 }
 
-/// The mode discards are zeroed in, and whether the ones it skips still reset their DCC keys (`Act::Reset`).
+/// the mode discards are zeroed in, and whether the ones it skips still reset their DCC keys (`Act::Reset`).
 fn effective_discard_mode() -> (DiscardZero, bool) {
     let discard = &crate::settings::settings().discard;
     let amd = backend::get().and_then(|vk| vk.ctx.host().generation());
@@ -1260,7 +1260,7 @@ fn discard_target(entry: *const u8, discard_mode: DiscardZero, reset: bool) -> O
     })
 }
 
-/// The discards the call zeroes (or poisons), and under `dev.discard_tally` those `need` leaves alone too.
+/// the discards the call zeroes (or poisons), and under `dev.discard_tally` those `need` leaves alone too.
 fn discards(groups: &[D3d12BarrierGroup], queue: QueueKind, discard_mode: DiscardZero, reset: bool) -> (Vec<Discard>, Vec<Discard>) {
     let mut out = Vec::new();
     let mut skipped = Vec::new();
@@ -1318,7 +1318,7 @@ fn clear_discards(cmd: VkCommandBuffer, discards: &[Discard], dirty: &mut DirtyS
     close_zeroing(cmd, dirty);
 }
 
-/// What every zeroing ends with: the writes of its clears and fills are done before anything recorded after it.
+/// what every zeroing ends with: the writes of its clears and fills are done before anything recorded after it.
 fn close_zeroing(cmd: VkCommandBuffer, dirty: &mut DirtyStages) {
     dirty.mark(DirtyStages::TRANSFER);
     if let Some((ss, sa, ds, da)) = dirty.prune_and_update(
@@ -1347,7 +1347,7 @@ pub(crate) fn record_barrier_groups(
     if discards.is_empty() && !skipped.is_empty() {
         tally(&[], &skipped, &[], (0, 0));
     }
-    // A call whose discards only reset keeps its precise barriers: each reset texture's goes from UNDEFINED.
+    // a call whose discards only reset keeps its precise barriers: each reset texture's goes from UNDEFINED.
     if discards.iter().all(|d| d.act == super::discard_zero::Act::Reset) {
         let mask_queue = |stages: VkPipelineStageFlags2, access: VkAccessFlags2| match queue {
             QueueKind::Graphics => (stages, access),
@@ -1465,7 +1465,7 @@ pub(crate) fn record_barrier_groups(
         return;
     }
     let gfx12 = backend::get().is_some_and(|vk| vk.host_gfx == morfin_shader::HostGfx::Gfx12);
-    // A poisoned range goes by a clear: its value is then right in every format.
+    // a poisoned range goes by a clear: its value is then right in every format.
     let spans: Vec<Option<(u64, u64)>> = discards.iter().map(|d| if d.act == super::discard_zero::Act::Poison { None } else { fill_span(d, gfx12) }).collect();
     let filled = zero_discards_filled(cmd, &discards, &spans, dirty, cleared);
     if super::discard_zero::tally_on() {
@@ -1486,7 +1486,7 @@ fn tally(discards: &[Discard], skipped: &[Discard], spans: &[Option<(u64, u64)>]
     super::discard_zero::seen(&seen, fills, fill_bytes, clears);
 }
 
-/// The bytes at title addresses `fill` and `need` zero `d` through, `None` where it is cleared. Only on a GFX12 host:
+/// the bytes at title addresses `fill` and `need` zero `d` through, `None` where it is cleared. only on a GFX12 host:
 /// there the driver keeps nothing but texels in a colour image's binding (no DCC keys, CMASK or FMASK), so zero bytes
 /// are zero texels in every mip and layer whatever the tiling.
 fn fill_span(d: &Discard, gfx12: bool) -> Option<(u64, u64)> {
@@ -1501,12 +1501,12 @@ fn fill_span(d: &Discard, gfx12: bool) -> Option<(u64, u64)> {
 
 /// `fill` and `need`: every range `fill_span` takes is zeroed through its bytes at the title address: the spans
 /// sorted, touching and overlapping ones made one, one `vkCmdFillBuffer` of zero each, behind the call's full barrier
-/// and with no barrier between them (they write one value). The other ranges are cleared (to zero, or to the poison),
+/// and with no barrier between them (they write one value). the other ranges are cleared (to zero, or to the poison),
 /// in runs: a run is ranges whose bindings are known and share no byte with each other, and the first run also shares
 /// none with a fill, so its `UNDEFINED -> GENERAL` barriers ride on the full barrier and its clears follow the fills
 /// with nothing between; a range whose binding is unknown, or meets a fill or a range of the run so far, starts the
-/// next run behind a dependency on every fill and clear before it. The same closing dependency as `each` follows.
-/// Returns the fills made and their bytes.
+/// next run behind a dependency on every fill and clear before it. the same closing dependency as `each` follows.
+/// returns the fills made and their bytes.
 fn zero_discards_filled(cmd: VkCommandBuffer, discards: &[Discard], spans: &[Option<(u64, u64)>], dirty: &mut DirtyStages, cleared: &mut Vec<u64>) -> (u64, u64) {
     let Some(vk) = backend::get() else {
         full_barrier(cmd);
@@ -1527,7 +1527,7 @@ fn zero_discards_filled(cmd: VkCommandBuffer, discards: &[Discard], spans: &[Opt
         return (0, 0);
     };
     let rest: Vec<&Discard> = discards.iter().zip(spans).filter(|(_, span)| span.is_none()).map(|(d, _)| d).collect();
-    // A binding that meets a fill is as good as unknown: its range waits for the fills in a run of its own.
+    // a binding that meets a fill is as good as unknown: its range waits for the fills in a run of its own.
     let bindings: Vec<Option<(u64, u64, u64)>> = rest
         .iter()
         .map(|d| super::discard_zero::host_span(&d.native).filter(|&b| !fills.iter().any(|&(start, end)| super::discard_zero::meet(Some(b), Some((0, start, end))))))
@@ -1576,7 +1576,7 @@ fn zero_discards_filled(cmd: VkCommandBuffer, discards: &[Discard], spans: &[Opt
                 rest[run.clone()].iter().map(|d| to_general(d, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT)).collect();
             emit_dependency(cmd, Some(after), &images);
         }
-        // A reset range is done by its barrier above: the title writes every texel before it reads one.
+        // a reset range is done by its barrier above: the title writes every texel before it reads one.
         for d in rest[run].iter().filter(|d| d.act != super::discard_zero::Act::Reset) {
             let value = if d.act == super::discard_zero::Act::Poison { &poison } else { &zero };
             // SAFETY: `cmd` is open outside a render pass; the image is live and in GENERAL after the barrier above.
@@ -1812,7 +1812,7 @@ pub(crate) fn enhanced_dependency(
         dst_access |= after_access;
     }
 
-    // Pure read-only sources (WAR / RAR) dirty no cache: drop `src_access` and L2-coherent destination accesses so RADV emits only the execution dependency;
+    // pure read-only sources (WAR / RAR) dirty no cache: drop `src_access` and L2-coherent destination accesses so RADV emits only the execution dependency;
     // keep non-through-L2 destinations (indirect, index, transfer) so deferred GL2 writebacks still flush.
     if !had_no_access_before && src_access != VK_ACCESS_2_NONE && (src_access & write_access_bits()) == 0 {
         src_access = VK_ACCESS_2_NONE;
@@ -2096,7 +2096,7 @@ mod tests {
             d.prune_and_update(SHADING, VK_ACCESS_2_NONE, SHADING, VK_ACCESS_2_NONE),
             None
         );
-        // A buffer UAV -> ExecuteIndirect after this must still emit COMPUTE + UAV so RADV sets `l2_wb_pending` and flushes GL2 before CP PFP reads.
+        // a buffer UAV -> ExecuteIndirect after this must still emit COMPUTE + UAV so RADV sets `l2_wb_pending` and flushes GL2 before CP PFP reads.
         let ind = d
             .prune_and_update(
                 SHADING,
@@ -2422,7 +2422,7 @@ mod tests {
             | STATE_COPY_SOURCE;
         let (gr_stage, gr_access, _) = state_to_vk_for(generic_read, false);
         assert_eq!(gr_stage & VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0);
-        // With no dirty stages, a transition out of GENERIC_READ drops src_stage to NONE
+        // with no dirty stages, a transition out of GENERIC_READ drops src_stage to NONE
         // (and drops the barrier completely when dst_access is NONE, e.g. read-to-through-L2).
         assert_eq!(
             DirtyStages::NONE.prune(
@@ -2447,7 +2447,7 @@ mod tests {
                 VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
             ))
         );
-        // With only COMPUTE dirty, graphics/vertex/copy stages are pruned, leaving COMPUTE_SHADER_BIT.
+        // with only COMPUTE dirty, graphics/vertex/copy stages are pruned, leaving COMPUTE_SHADER_BIT.
         let mut only_cs = DirtyStages::NONE;
         only_cs.mark(DirtyStages::COMPUTE);
         let (ss, sa, _, _) = only_cs
@@ -2575,12 +2575,12 @@ mod tests {
         assert_eq!(sa & (VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT), 0);
         assert_eq!(ds, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT);
         assert_eq!(da, VK_ACCESS_2_SHADER_STORAGE_READ_BIT);
-        // Color and depth dirty bits must remain set for later attachment barriers.
+        // color and depth dirty bits must remain set for later attachment barriers.
         assert_ne!(dirty.0 & DirtyStages::COLOR_ATT, 0);
         assert_ne!(dirty.0 & DirtyStages::DEPTH_ATT, 0);
         assert_eq!(dirty.0 & (DirtyStages::GFX_SHADERS | DirtyStages::COMPUTE | DirtyStages::TRANSFER), 0);
 
-        // A color-only dirty state requires no buffer barrier before record packing.
+        // a color-only dirty state requires no buffer barrier before record packing.
         let mut color_only = DirtyStages::NONE;
         color_only.mark(DirtyStages::COLOR_ATT | DirtyStages::DEPTH_ATT);
         assert!(before_records_masks(&mut color_only).is_none());

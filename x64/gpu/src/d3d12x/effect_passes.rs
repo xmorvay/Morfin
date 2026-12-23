@@ -1,18 +1,18 @@
-//! The archive stores banks of shader files followed by effects. A pass selects
-//! one-based indices into the effect's six local lists. Each list in turn
+//! the archive stores banks of shader files followed by effects. a pass selects
+//! one-based indices into the effect's six local lists. each list in turn
 //! contains zero-based indices into that bank's files for the corresponding stage.
 use super::Pass;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// What the archive's effects hold.
+/// what the archive's effects hold.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Effects {
     pub passes: BTreeSet<Pass>,
-    /// The vertex files a technique's passes name, by the hash the title looks techniques up with.
+    /// the vertex files a technique's passes name, by the hash the title looks techniques up with.
     pub techniques: BTreeMap<u32, BTreeSet<[u8; 16]>>,
 }
 
-/// The title's hash of a technique name: one-at-a-time over the lower-case name.
+/// the title's hash of a technique name: one-at-a-time over the lower-case name.
 fn technique_hash(name: &[u8]) -> u32 {
     let mut h = name.iter().fold(0u32, |h, b| {
         let h = h.wrapping_add(u32::from(b.to_ascii_lowercase()));
@@ -56,9 +56,9 @@ fn name(data: &[u8]) -> Option<usize> {
     .then_some(len + 1)
 }
 
-// The variable-sized binding data after the passes is opaque here. Locate its
+// the variable-sized binding data after the passes is opaque here. locate its
 // trailing counted string pool by checking technique name offsets and the
-// next effect header (or bank terminator). Never scan outside this bank.
+// next effect header (or bank terminator). never scan outside this bank.
 fn after_pool<'a>(tail: &'a [u8], techniques: &[u8], last: bool) -> Option<(&'a [u8], &'a [u8])> {
     for (i, size) in tail.windows(4).enumerate() {
         let n = word(size)?;
@@ -127,7 +127,7 @@ fn effect<'a>(
                 hashes[slot] = Some(stages[slot].get(index)?.hash);
             }
         }
-        // Do not silently turn a geometry pass into a two-stage pipeline.
+        // do not silently turn a geometry pass into a two-stage pipeline.
         match hashes {
             [Some(v), p, None, None, None, None] => {
                 out.passes.insert((v, p));
@@ -158,7 +158,7 @@ pub(super) fn graphics(archive: &[u8], mut files: &[File]) -> Option<Effects> {
     while !files.is_empty() {
         let mut stages = [&[][..]; 6];
         // VS/MS and PS are followed by optional GS, two empty lists and CS.
-        // Empty lists contribute a zero count preceding the next file count.
+        // empty lists contribute a zero count preceding the next file count.
         for slot in [0, 1, 2, 5] {
             let start = files.first()?.start;
             let count = word(archive.get(start.checked_sub(4)?..)?)?;
@@ -175,7 +175,7 @@ pub(super) fn graphics(archive: &[u8], mut files: &[File]) -> Option<Effects> {
         }
         let end = files.first().map_or(archive.len(), |f| f.start);
         let tail = archive.get(stages[5].last()?.end..end)?;
-        // The last file's reflection data has variable length. Require a
+        // the last file's reflection data has variable length. require a
         // counted effect list and validate every record before accepting it.
         let mut bank = None;
         for i in 4..tail.len().min(4096) {
@@ -212,8 +212,8 @@ pub(super) fn graphics(archive: &[u8], mut files: &[File]) -> Option<Effects> {
 mod tests {
     use super::*;
 
-    // Two VS and two PS records, no geometry, one compute. The second
-    // vertex file is first in the local list. Only one of four links exists.
+    // two VS and two PS records, no geometry, one compute. the second
+    // vertex file is first in the local list. only one of four links exists.
     fn bank() -> (Vec<u8>, Vec<File>, usize) {
         let mut data = Vec::new();
         let mut files = Vec::new();
@@ -253,7 +253,7 @@ mod tests {
             graphics(&data, &files),
             Some(Effects {
                 passes: BTreeSet::from([([1; 16], Some([3; 16])), ([0; 16], None)]),
-                // One-at-a-time of "t".
+                // one-at-a-time of "t".
                 techniques: BTreeMap::from([(0x4978_12cf, BTreeSet::from([[0; 16], [1; 16]]))]),
             })
         );

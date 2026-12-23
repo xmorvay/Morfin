@@ -31,7 +31,7 @@ struct Title {
 static TITLE: OnceLock<Title> = OnceLock::new();
 
 /// # Safety
-/// The image of `size` bytes at `base` stays mapped.
+/// the image of `size` bytes at `base` stays mapped.
 pub unsafe fn explain_faults(
     base: usize,
     size: usize,

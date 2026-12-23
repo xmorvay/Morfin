@@ -1,21 +1,21 @@
-//! Holding the world still for comparisons: the simulation stopped (pedestrians, traffic, physics, the clock and
+//! holding the world still for comparisons: the simulation stopped (pedestrians, traffic, physics, the clock and
 //! the wind in the trees) while the frame keeps being drawn, the streets kept empty so a scene matches across
 //! relaunches, and the player hidden, whose idle pose differs run to run.
-//! The scene's `freeze`, `empty` and `player` steps and the mod menu's rows all go through here, once per
+//! the scene's `freeze`, `empty` and `player` steps and the mod menu's rows all go through here, once per
 //! script tick.
 //!
-//! The stop is the time scale at 0, asked again every tick since the title's own scripts set it too. The
+//! the stop is the time scale at 0, asked again every tick since the title's own scripts set it too. the
 //! engine's pause (SET_GAME_PAUSED) is not used: it stops the script tick this runs on, so nothing could end it
-//! (a title run, 14 Dec 2026). The foliage sways by its own clock, not the time scale, so the wind is set to 0
+//! (a title run, 14 Dec 2026). the foliage sways by its own clock, not the time scale, so the wind is set to 0
 //! for the freeze and handed back to the title (a negative speed) after.
 
 use super::tour::World;
 
-/// How far from the player the title's own pedestrians and traffic go when the streets are emptied.
+/// how far from the player the title's own pedestrians and traffic go when the streets are emptied.
 pub(crate) const CLEAR_RADIUS: f32 = 300.0;
-/// A hidden player is looked at this often and hidden again if the title showed it.
+/// a hidden player is looked at this often and hidden again if the title showed it.
 const HIDE_TICKS: u32 = 60;
-/// How long the player is asked to show again, once a tick, before the hold gives up. The title keeps one
+/// how long the player is asked to show again, once a tick, before the hold gives up. the title keeps one
 /// hiding per script that asked and the tick runs on whichever script calls first in a frame, so a show
 /// clears only the hiding of the script it runs on: it is asked until the player is seen (a title run, 14 Dec
 /// 2026: one show after hides from several ticks left the player hidden).
@@ -29,7 +29,7 @@ pub(crate) struct Hold {
     cleared: bool,
     hidden: bool,
     hidden_applied: bool,
-    /// Ticks left to ask the player to show again.
+    /// ticks left to ask the player to show again.
     showing: u32,
     ticks: u32,
 }
@@ -44,7 +44,7 @@ impl Hold {
         self.frozen = on;
     }
 
-    /// Turning it on clears the area around the player again on the next tick.
+    /// turning it on clears the area around the player again on the next tick.
     pub(crate) fn set_empty(&mut self, on: bool) {
         self.empty = on;
         self.cleared = false;
@@ -54,7 +54,7 @@ impl Hold {
         self.hidden = on;
     }
 
-    /// Lets the world run again, as it was before the hold.
+    /// lets the world run again, as it was before the hold.
     pub(crate) fn release(&mut self, world: &dyn World) {
         self.frozen = false;
         self.empty = false;
@@ -62,7 +62,7 @@ impl Hold {
         self.tick(world);
     }
 
-    /// One script tick with the player's ped up.
+    /// one script tick with the player's ped up.
     pub(crate) fn tick(&mut self, world: &dyn World) {
         self.ticks = self.ticks.wrapping_add(1);
         if self.frozen != self.frozen_applied {
@@ -123,7 +123,7 @@ mod tests {
     use super::*;
     use crate::route::tour::Ped;
 
-    /// The player's hidings, one per call that hid it (the title keeps one per script).
+    /// the player's hidings, one per call that hid it (the title keeps one per script).
     #[derive(Default)]
     struct Calls(RefCell<Vec<String>>, std::cell::Cell<u32>);
 
@@ -198,7 +198,7 @@ mod tests {
             hold.tick(&world);
         }
         assert_eq!(world.1.get(), 1, "a player still hidden is not hidden again");
-        // Something else (another script's hiding left over) keeps it hidden twice over.
+        // something else (another script's hiding left over) keeps it hidden twice over.
         world.1.set(2);
         world.0.take();
         hold.set_frozen(true);

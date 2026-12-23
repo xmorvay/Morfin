@@ -14,29 +14,29 @@ pub(crate) const TRANSIENT: Site = Site {
     bytes: &[0xb8, 0x90, 0x12, 0x00, 0x00, 0xbe, 0x60, 0x2c, 0x00, 0x00],
 };
 
-/// Pool 2's built-in allocator hands out 32-bit offsets (0xffffffff for none): without `slot2_demand`,
+/// pool 2's built-in allocator hands out 32-bit offsets (0xffffffff for none): without `slot2_demand`,
 /// it takes less than 4 GiB.
 pub const POOL_2_LARGEST_MB: u64 = 4095;
 
-/// With `slot2_demand` replacing Pool 2's vtable with PengVIn's 64-bit demand-committed chunk
+/// with `slot2_demand` replacing Pool 2's vtable with PengVIn's 64-bit demand-committed chunk
 /// allocator, the heap can reserve more than 4 GiB (only committing 64 MiB chunks as used).
 const POOL_2_DEMAND_LARGEST_MB: u64 = 8192;
 
-/// Extra Pool 2 headroom when high graphics settings combine with renders above 1440p: the
+/// extra Pool 2 headroom when high graphics settings combine with renders above 1440p: the
 /// `slot2_demand` allocator uses 64 MiB chunks, and 4K Native + full Ultra overrides exceeds
-/// 4,095 MiB. Rounding up to 64 MiB multiples keeps the whole reservation chunk-aligned.
+/// 4,095 MiB. rounding up to 64 MiB multiples keeps the whole reservation chunk-aligned.
 const POOL_2_CHUNK_MB: u64 = 64;
 
 /// `graphics.preset = "ps5_pro"`: the PS5 Pro preset (Ultra BVH, RT sun and local shadows) needs pool 2 above the
 /// Series X 2,199 MiB (its allocator asserts at +0x2219650) and about 835 MiB of transient (RT pool) pages at
-/// 1440p, above Series X's 710; Hufflez's Linux build gives it 896 MiB of those (rt_pool_frames 0x3800). Its
+/// 1440p, above Series X's 710; Hufflez's Linux build gives it 896 MiB of those (rt_pool_frames 0x3800). its
 /// graphics.gpu_heap writes 2,816 MiB for pool 2 by default, but its demand_slot2 mode (on by default) reserves
 /// 3,840: with the Ultra overlay at a 2560x1440 render 2,816 was full 13 s into the boot (crash context "Game
 /// Physical: 2841000192/2952790016", the assert above on a 2.6 MiB request).
 const PS5_PRO_POOL_2_MB: u64 = 3840;
 const PS5_PRO_TRANSIENT_MB: u64 = 896;
 
-/// Minimum `(pool_2_mb, transient_mb)` needed when high graphics settings exceed Series X defaults.
+/// minimum `(pool_2_mb, transient_mb)` needed when high graphics settings exceed Series X defaults.
 pub fn high_graphics_minimum() -> (u64, u64) {
     (PS5_PRO_POOL_2_MB, PS5_PRO_TRANSIENT_MB)
 }
@@ -49,15 +49,15 @@ const SERIES_X_POOL_2_MB: u64 = 2199;
 const POOL_2_HELD_MB: u64 = 3223;
 const SERIES_X_TRANSIENT_MB: u64 = 710;
 
-/// A Series S pool 2 (1,277 MiB) holds the console's stock 1920x1080 output rendered at 2/3 scale
-/// (1280x720) with the Series S graphics preset. Above 1920x1080 output (with the 3840x2160 UI
+/// a Series S pool 2 (1,277 MiB) holds the console's stock 1920x1080 output rendered at 2/3 scale
+/// (1280x720) with the Series S graphics preset. above 1920x1080 output (with the 3840x2160 UI
 /// overlay), above 1280x720 internal render (e.g. Ultra Quality ~1476x830 or Native 1920x1080),
 /// or with graphics settings above Series S, it refuses allocations during Game Init (int3 at
 /// +0x2219650).
 const SERIES_S_OUTPUT_PIXELS: u64 = 1920 * 1080;
 const SERIES_S_RENDER_PIXELS: u64 = 1280 * 720;
 
-/// Why a boot's Series S pool 2 (1,277 MiB) needs to grow to the Series X stock (2,199 MiB), or
+/// why a boot's Series S pool 2 (1,277 MiB) needs to grow to the Series X stock (2,199 MiB), or
 /// `None` when the Series S stock size already holds it.
 pub fn series_s_growth_reason(
     output: (u32, u32),
@@ -121,7 +121,7 @@ pub(crate) fn transient_code(mb: u64) -> Vec<u8> {
 }
 
 /// # Safety
-/// As [`apply`]'s.
+/// as [`apply`]'s.
 unsafe fn write_all(base: usize, size: usize, name: &str, asked: &[(&Site, Vec<u8>)]) -> bool {
     for (site, _) in asked {
         // SAFETY: the caller's promise.
@@ -143,7 +143,7 @@ unsafe fn write_all(base: usize, size: usize, name: &str, asked: &[(&Site, Vec<u
     true
 }
 
-/// Computes the uncapped Pool 2 size (MiB) and transient page size (MiB) needed for `render` and
+/// computes the uncapped Pool 2 size (MiB) and transient page size (MiB) needed for `render` and
 /// `heavy_graphics`, before clamping to the allocator's limit (`POOL_2_LARGEST_MB` for the title's
 /// 32-bit allocator, or `POOL_2_DEMAND_LARGEST_MB` when `slot2_demand` replaces it).
 pub fn desired_pool_2_mb(render: Option<(u32, u32)>, heavy_graphics: bool) -> Option<u64> {
@@ -187,14 +187,14 @@ pub(crate) fn target_sizes(
     }
 }
 
-/// Boot display and graphics sizing inputs for [`apply`].
+/// boot display and graphics sizing inputs for [`apply`].
 #[derive(Debug, Clone, Copy)]
 pub struct BootSizing {
     pub output: (u32, u32),
-    /// Render size used for >1440p / Series X pool growth (may be `Some(output)` when live
+    /// render size used for >1440p / Series X pool growth (may be `Some(output)` when live
     /// FidelityFX quality switching is active).
     pub render: Option<(u32, u32)>,
-    /// Actual internal render size at boot, used so Series S keeps its stock 1,277 MiB pool 2 at
+    /// actual internal render size at boot, used so Series S keeps its stock 1,277 MiB pool 2 at
     /// 1080p Quality (1280x720) and below.
     pub boot_render: Option<(u32, u32)>,
     pub heavy_graphics: bool,
@@ -203,7 +203,7 @@ pub struct BootSizing {
 }
 
 /// # Safety
-/// The image of `size` bytes at `base` stays mapped and no thread runs its code yet.
+/// the image of `size` bytes at `base` stays mapped and no thread runs its code yet.
 pub unsafe fn apply(base: usize, size: usize, sizing: BootSizing) {
     let Some((pool_2_mb, transient_mb, why)) =
         target_sizes(sizing.render, sizing.heavy_graphics, sizing.slot2_demand)
@@ -279,12 +279,12 @@ mod tests {
         assert_eq!(p_4k_stock, POOL_2_HELD_MB);
         assert!(t_4k_stock > PS5_PRO_TRANSIENT_MB);
 
-        // Without slot2_demand, Pool 2 must stay under 4 GiB for the title's 32-bit allocator.
+        // without slot2_demand, Pool 2 must stay under 4 GiB for the title's 32-bit allocator.
         let (p_4k_heavy_32, t_4k_heavy_32, _) = target_sizes(Some((3840, 2160)), true, false).unwrap();
         assert_eq!(p_4k_heavy_32, POOL_2_LARGEST_MB);
         assert_eq!(t_4k_heavy_32, t_4k_stock);
 
-        // With slot2_demand, 4K + high graphics gets a 64 MiB-aligned reservation above 4 GiB.
+        // with slot2_demand, 4K + high graphics gets a 64 MiB-aligned reservation above 4 GiB.
         let (p_4k_heavy_64, t_4k_heavy_64, _) = target_sizes(Some((3840, 2160)), true, true).unwrap();
         assert!(p_4k_heavy_64 > POOL_2_LARGEST_MB);
         assert_eq!(p_4k_heavy_64 % POOL_2_CHUNK_MB, 0);

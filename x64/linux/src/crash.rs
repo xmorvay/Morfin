@@ -18,26 +18,26 @@ static mut LOG_PATH_BUF: [u8; MAX_PATH] = [0; MAX_PATH];
 
 static LOG_PATH_LEN: AtomicUsize = AtomicUsize::new(0);
 
-/// Serialises [`install`] path publication outside signal context.
+/// serialises [`install`] path publication outside signal context.
 static INSTALL_LOCK: morfin_probe::Mutex<()> = morfin_probe::Mutex::new(());
 
-/// Ensures concurrent or nested crashes do not interleave or recurse in the signal handler.
+/// ensures concurrent or nested crashes do not interleave or recurse in the signal handler.
 static REPORTING: AtomicBool = AtomicBool::new(false);
 
 /// `/proc/self/maps`, opened at [`install`]: a dump does not depend on an `open` in the signal handler,
 /// which came back empty in the dumps of #2172 (no errno was written then).
 static MAPS_FD: AtomicI32 = AtomicI32::new(-1);
 
-/// Optional async-signal-safe flag indicating that queued async log lines are still draining.
+/// optional async-signal-safe flag indicating that queued async log lines are still draining.
 static LOG_PENDING: AtomicPtr<AtomicBool> = AtomicPtr::new(std::ptr::null_mut());
 
-/// Optional async-signal-safe byte count of log lines currently queued or in-flight.
+/// optional async-signal-safe byte count of log lines currently queued or in-flight.
 static LOG_QUEUED_BYTES: AtomicPtr<AtomicUsize> = AtomicPtr::new(std::ptr::null_mut());
 
-/// Ensures the `SIGABRT` drain handler is installed at most once.
+/// ensures the `SIGABRT` drain handler is installed at most once.
 static ABORT_HANDLER_INSTALLED: AtomicBool = AtomicBool::new(false);
 
-/// Registers the async logger's pending-work flag and byte count so [`on_crash`] (and a one-shot
+/// registers the async logger's pending-work flag and byte count so [`on_crash`] (and a one-shot
 /// `SIGABRT` handler) can let the background log thread finish flushing pre-crash lines before
 /// emitting the crash dump or terminating on abort.
 pub fn register_log_pending(flag: &'static AtomicBool, queued_bytes: &'static AtomicUsize) {
@@ -72,11 +72,11 @@ extern "C" fn on_abort(_sig: c_int) {
     }
 }
 
-/// Async-signal-safe bounded wait (<= 50 ms) for the background log writer thread to finish
+/// async-signal-safe bounded wait (<= 50 ms) for the background log writer thread to finish
 /// flushing queued lines to stderr before the crash dump is written.
 ///
-/// Loops on `EINTR` with `nanosleep`'s remaining time so signal interrupts cannot shorten the wait.
-/// Returns `(still_pending, queued_bytes)`.
+/// loops on `EINTR` with `nanosleep`'s remaining time so signal interrupts cannot shorten the wait.
+/// returns `(still_pending, queued_bytes)`.
 unsafe fn drain_async_log() -> (bool, usize) {
     let ptr = LOG_PENDING.load(Ordering::Acquire);
     if ptr.is_null() {
@@ -151,7 +151,7 @@ fn store_log_path(path: &OsStr) -> Result<(), String> {
     Ok(())
 }
 
-/// Copies up to 15 instruction bytes starting at `at` without crossing `at`'s 4 KiB page
+/// copies up to 15 instruction bytes starting at `at` without crossing `at`'s 4 KiB page
 /// boundary, using [`fault::read`] so an unreadable page returns empty safely.
 pub fn instruction_bytes_in_page(at: usize) -> Vec<u8> {
     let mut buf = [0u8; 15];
@@ -247,7 +247,7 @@ pub fn describe_address(address: usize) -> String {
     }
 }
 
-/// Async-signal-safe writer targeting stderr and (optionally) the opened crash log file.
+/// async-signal-safe writer targeting stderr and (optionally) the opened crash log file.
 struct RawSink {
     log_fd: c_int,
     buf: [u8; 512],
@@ -338,7 +338,7 @@ fn errno() -> i64 {
     unsafe { *libc::__errno_location() as i64 }
 }
 
-/// Streams `/proc/self/maps` from a stack buffer (async-signal-safe): from the descriptor opened at
+/// streams `/proc/self/maps` from a stack buffer (async-signal-safe): from the descriptor opened at
 /// [`install`] when it rewinds, else from a fresh `open`; a failure is written as its errno.
 fn stream_maps(sink: &mut RawSink, kept: c_int) {
     // SAFETY: `lseek` is async-signal-safe; `kept` is ours and never closed.
@@ -558,13 +558,13 @@ const CORE_FILTER: &str = "/proc/self/coredump_filter";
 
 const DUMP_ANON_SHARED: u32 = 0x2;
 
-/// Keeps anonymous-shared and memfd mappings out of this process's core dumps.
+/// keeps anonymous-shared and memfd mappings out of this process's core dumps.
 pub fn leave_shared_memory_out_of_cores() -> Result<(), String> {
     let text =
         std::fs::read_to_string(CORE_FILTER).map_err(|e| format!("read {CORE_FILTER}: {e}"))?;
     let filter = u32::from_str_radix(text.trim(), 16)
         .map_err(|e| format!("parse {CORE_FILTER} {text:?}: {e}"))?;
-    // The kernel parses the write with base 0, so the 0x prefix keeps it hex.
+    // the kernel parses the write with base 0, so the 0x prefix keeps it hex.
     std::fs::write(CORE_FILTER, format!("0x{:x}", filter & !DUMP_ANON_SHARED))
         .map_err(|e| format!("write {CORE_FILTER}: {e}"))
 }
@@ -596,7 +596,7 @@ mod tests {
 
     #[test]
     fn the_core_filter_loses_only_the_shared_memory_bit() {
-        // The filter belongs to the process, so the change happens in a child.
+        // the filter belongs to the process, so the change happens in a child.
         const CHILD: &str = "own-process";
         if std::env::args().any(|a| a == CHILD) {
             std::fs::write(CORE_FILTER, "0x33").unwrap();

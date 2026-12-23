@@ -1,4 +1,4 @@
-//! Adapted from RePengVIn commit 89a8e2b2d19b32b345511c9e8bead4b2d79cdae2, by Zeex64 (GPL-3.0-or-later).
+//! adapted from RePengVIn commit 89a8e2b2d19b32b345511c9e8bead4b2d79cdae2, by Zeex64 (GPL-3.0-or-later).
 
 use super::{Error, LOW, Lanes, RECORD_SLACK, ROUND_BYTES, STUCK, Tables};
 
@@ -100,7 +100,7 @@ mod x86 {
         )
     }
 
-    /// Per 8 lane bits, each set lane's rank among them, 0x80 for the others
+    /// per 8 lane bits, each set lane's rank among them, 0x80 for the others
     /// (a shuffle control that sends consecutive bytes to the set lanes).
     static RANKS: [[u8; 8]; 256] = {
         let mut t = [[0x80; 8]; 256];
@@ -178,8 +178,8 @@ mod x86 {
     #[inline]
     fn rans(bounds: &[[u16; 16]; 8], freqs: &[[u16; 16]; 9], x: V) -> (V, V) {
         let (zero, one) = (splat(0), splat(1));
-        // The bucket: the last whose start is at or below the slot (starts
-        // ascend; unused ones are 65536). The bounds (starts - 1, the top bit
+        // the bucket: the last whose start is at or below the slot (starts
+        // ascend; unused ones are 65536). the bounds (starts - 1, the top bit
         // flipped for a signed compare) and frequencies fit 16 bits, so all
         // 16 lanes search in one register.
         let slot = each!(_mm256_and_si256, x, splat(0xffff));
@@ -201,9 +201,9 @@ mod x86 {
             _mm256_set1_epi16(1),
         ));
         let (freq, bucket) = (widen(freq), widen(count));
-        // Bucket b > 0 holds 2^(b-1) symbols of `freq` slots each from
+        // bucket b > 0 holds 2^(b-1) symbols of `freq` slots each from
         // `start` on, so the quotient is below 128, where a float division
-        // rounds it right. Bucket 0 holds symbol 0 alone (from slot 1; slot 0
+        // rounds it right. bucket 0 holds symbol 0 alone (from slot 1; slot 0
         // is never used).
         let offset = each!(_mm256_sub_epi32, slot, start);
         let quotient = V(
@@ -239,13 +239,13 @@ mod x86 {
     }
 
     /// # Safety
-    /// The processor has AVX2.
+    /// the processor has AVX2.
     #[cfg(test)]
     #[target_feature(enable = "avx2")]
     pub(in crate::bcpack) unsafe fn rans_all(t: &Tables, model: u8, x: &[u32]) -> Vec<(u32, u32)> {
         let mut l = Lanes::new(&[3; 16], 1, &[]);
         for j in 0..16 {
-            // A header that keeps the full alphabet, of a lane whose width is the model's group.
+            // a header that keeps the full alphabet, of a lane whose width is the model's group.
             l.width[j] = model / 16;
             l.latch[j] = u32::from(model & 15);
             l.latched |= 1 << j;
@@ -264,7 +264,7 @@ mod x86 {
     }
 
     /// # Safety
-    /// The processor has AVX2 and POPCNT ([`usable`]).
+    /// the processor has AVX2 and POPCNT ([`usable`]).
     #[cfg_attr(target_feature = "bmi2", target_feature(enable = "bmi2"))]
     #[target_feature(enable = "avx2,popcnt")]
     pub(in crate::bcpack) unsafe fn run(
@@ -321,7 +321,7 @@ mod x86 {
         while pos < positions {
             let active = !stalled & live;
             let pl = active & payload;
-            // Header steps take their byte in scalar code (the lanes' models
+            // header steps take their byte in scalar code (the lanes' models
             // change, which the bucket tables follow).
             let headers = active & !payload & latched;
             if headers != 0 {
@@ -359,11 +359,11 @@ mod x86 {
             out = select(out, sym, decoded_v);
             holding |= decoded;
             need = (need & !pl) | (pl & !drained & !latched);
-            // At exactly 2^24 the lane neither reads nor decodes again; only a
+            // at exactly 2^24 the lane neither reads nor decodes again; only a
             // lane that has delivered its symbols may end up there.
             let ends = pl & !decoded & drained;
             if ends != 0 {
-                // The fragment ends; a byte read in this step does not reach the carried state.
+                // the fragment ends; a byte read in this step does not reach the carried state.
                 store(&mut l.x, x0);
                 scalar!({
                     let mut e = ends;
@@ -401,7 +401,7 @@ mod x86 {
                     unsafe { _mm_loadu_si128(bytes.as_ptr().cast()) }
                 };
                 let ranks_lo = u64::from_le_bytes(RANKS[(fetch & 0xff) as usize]);
-                // The upper lanes' ranks follow the lower lanes' bytes (0x80
+                // the upper lanes' ranks follow the lower lanes' bytes (0x80
                 // plus a count keeps its top bit).
                 let ranks_hi = u64::from_le_bytes(RANKS[(fetch >> 8) as usize])
                     + 0x0101_0101_0101_0101 * u64::from((fetch & 0xff).count_ones());

@@ -24,7 +24,7 @@ pub(super) fn handle_of(index: u32, generation: u16) -> u64 {
     HANDLE | u64::from(generation) << INDEX_BITS | u64::from(index)
 }
 
-/// The index and generation of `value`, if it has a handle's shape: bit 62,
+/// the index and generation of `value`, if it has a handle's shape: bit 62,
 /// the generation in bits 24-39, the index in bits 0-23, every other bit 0.
 pub fn parts(value: u64) -> Option<(u32, u16)> {
     if !is_handle(value) || value & !(HANDLE | RECORD_MASK) != 0 {
@@ -54,7 +54,7 @@ struct Slot<R> {
     record: Option<R>,
 }
 
-/// An index goes to the back of a queue at its release and its generation moves on (never to 0); one released at its last generation is retired.
+/// an index goes to the back of a queue at its release and its generation moves on (never to 0); one released at its last generation is retired.
 pub(super) struct Slots<R> {
     slots: Vec<Slot<R>>,
     free: VecDeque<u32>,

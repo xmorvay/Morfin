@@ -1,32 +1,32 @@
-//! Card memory for the NV05 pager's blocks of placed chunks.
+//! card memory for the NV05 pager's blocks of placed chunks.
 //!
-//! A block of placed chunks (2 MiB, the pager backing's block) has its window-B view moved to card
+//! a block of placed chunks (2 MiB, the pager backing's block) has its window-B view moved to card
 //! memory once, when the block is made or first holds placed chunks ([`bind`]), and kept so for as
 //! long as it holds them: the card reads its own memory at the title's B addresses, the title's
-//! CPU keeps its RAM at window A (`um::map_gpu_only_keep_cpu`). The card memory comes in slabs of
+//! CPU keeps its RAM at window A (`um::map_gpu_only_keep_cpu`). the card memory comes in slabs of
 //! up to [`SLAB`] bytes of resizable-BAR memory with a CPU mapping (`um::pager_memory`) and a
 //! buffer over it for copies; a block takes one [`BLOCK`] of a slab, aligned. [`unbind`] shows the
 //! card the RAM again and gives the block's card memory back once the submissions active then have
 //! finished, and the uploads staged before then are done.
 //!
-//! The bytes reach card memory by the card's copies at the next prologue, before the next
+//! the bytes reach card memory by the card's copies at the next prologue, before the next
 //! submission's work and after the earlier work of the prologue's lane ([`record`]); every
 //! submission with work waits for the prologue before it.
-//! - At a placement ([`place`]) the card copies the chunk from window A, which it reads through
+//! - at a placement ([`place`]) the card copies the chunk from window A, which it reads through
 //!   the identity buffers (the app shows it A, which the title asked for without GPU access), as
 //!   it is when the copy runs: nothing of the card reads a chunk's extent before its placement
 //!   (the pager hands an extent out again only after the submissions active at its release
-//!   finish and the uploads taken by then are done). The title's threads copy nothing. Some pieces
+//!   finish and the uploads taken by then are done). the title's threads copy nothing. some pieces
 //!   are copied on the CPU through the slab's mapping at once instead ([`copy_fenced`]): a piece
 //!   the card cannot read at A (CPU-only, or under no identity buffer, or whose show at A the
 //!   driver refused); and every piece placed while a list with a memory wait the card runs was
 //!   sent and the card has not passed it (`d3d12x::queue::card_waits_running`), since a memory
 //!   write the title makes after the placement may let that list run with no prologue between.
-//!   The title may reset or drop such a list while the card still holds it, so the queue counts it
-//!   until the card reaches its point. Every other list goes with a prologue recorded at its send,
+//!   the title may reset or drop such a list while the card still holds it, so the queue counts it
+//!   until the card reaches its point. every other list goes with a prologue recorded at its send,
 //!   after the placements before it.
-//! - A write of the title's after placement is [`stage`]d (its bytes snapshotted), so earlier work
-//!   of the lane reads the old bytes and later work the new ones. While a list with a memory wait
+//! - a write of the title's after placement is [`stage`]d (its bytes snapshotted), so earlier work
+//!   of the lane reads the old bytes and later work the new ones. while a list with a memory wait
 //!   the card runs is out, the bytes also go to card memory at once, as a placement's do.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -37,19 +37,19 @@ use std::time::{Duration, Instant};
 use crate::d3d12x::accounts::BudgetSample;
 use crate::um::PagerHeap;
 
-/// A block of the pager's backing, moved whole.
+/// a block of the pager's backing, moved whole.
 pub const BLOCK: usize = 2 << 20;
-/// Card memory made at once.
+/// card memory made at once.
 pub const SLAB: usize = 64 << 20;
 const BLOCKS_PER_SLAB: u32 = (SLAB / BLOCK) as u32;
 const GROWTH: u64 = SLAB as u64;
 const GTT_BIND_FLOOR: u64 = 512 << 20;
 const REUSE_HEADROOM: u64 = 1 << 30;
 const REUSE_LIMIT: u64 = 2 << 30;
-/// Minimum evicted VRAM before `Pressure::Drain` evicts slabs (matches `slot_map`'s threshold).
+/// minimum evicted VRAM before `Pressure::Drain` evicts slabs (matches `slot_map`'s threshold).
 const EVICTED_DRAIN: u64 = SLAB as u64;
 pub const SPARE_BLOCKS: usize = GROWTH as usize / BLOCK;
-/// The smallest staging buffer made for an upload.
+/// the smallest staging buffer made for an upload.
 const STAGING_MIN: u64 = 4 << 20;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -120,8 +120,8 @@ impl Budget {
             self.above_floor = free >= floor;
             let urgent = free < floor
                 && (free < heap.headroom || !recently_above || sample.evicted_vram != 0 || gtt_tight);
-            // Evicted bytes can stay charged long after a slab is freed. Leave room to page
-            // them back in, then stay Tight. Chasing the growth reserve evicts live chunks
+            // evicted bytes can stay charged long after a slab is freed. leave room to page
+            // them back in, then stay Tight. chasing the growth reserve evicts live chunks
             // that cannot move back to the card until the title releases them.
             let evicting = sample.evicted_vram >= EVICTED_DRAIN
                 && free < heap.reserve
@@ -160,7 +160,7 @@ impl Budget {
     }
 }
 
-/// One block of a slab.
+/// one block of a slab.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Grant {
     slab: u32,
@@ -172,23 +172,23 @@ struct Slab {
     memory: u64,
     cpu: usize,
     buffer: u64,
-    /// Its blocks whose CPU mapping was faulted in ([`prefault`]), a bit each: a block's before the
+    /// its blocks whose CPU mapping was faulted in ([`prefault`]), a bit each: a block's before the
     /// CPU's first copy into it, not when the slab is made, since the card makes most copies and
     /// the CPU may make none, and only that block, since a copy never crosses a block's end.
     faulted: u32,
-    /// Given back to the driver ([`release_free_slabs`]): its memory and buffer are gone and none
+    /// given back to the driver ([`release_free_slabs`]): its memory and buffer are gone and none
     /// of its blocks is free, bound or retiring.
     gone: bool,
-    /// A bind or unbind in this slab was refused by the driver, so its card memory can never be freed.
+    /// a bind or unbind in this slab was refused by the driver, so its card memory can never be freed.
     stuck: bool,
 }
 
 const _: () = assert!(BLOCKS_PER_SLAB <= u32::BITS, "a bit of `Slab::faulted` per block");
 
-/// A page of the CPU mapping: the unit of its first-touch faults.
+/// a page of the CPU mapping: the unit of its first-touch faults.
 const PAGE: usize = 4 << 10;
 
-/// This thread's minor page faults so far (`getrusage(RUSAGE_THREAD)`); 0 if the call fails.
+/// this thread's minor page faults so far (`getrusage(RUSAGE_THREAD)`); 0 if the call fails.
 fn minor_faults() -> u64 {
     // SAFETY: an all-zero `rusage` is valid, and `getrusage` only writes it.
     let mut u: libc::rusage = unsafe { std::mem::zeroed() };
@@ -199,10 +199,10 @@ fn minor_faults() -> u64 {
     u.ru_minflt as u64
 }
 
-/// Reads one byte of each page of `[at, at + len)`, lowest first, so the whole CPU mapping is
-/// faulted in before any copy. The kernel maps card memory a page per fault and maps ahead only
+/// reads one byte of each page of `[at, at + len)`, lowest first, so the whole CPU mapping is
+/// faulted in before any copy. the kernel maps card memory a page per fault and maps ahead only
 /// upward (TTM's fault-around), while glibc's copy for some offsets walks downward: unfaulted,
-/// such a copy takes a fault per 4 KiB. Returns the faults taken.
+/// such a copy takes a fault per 4 KiB. returns the faults taken.
 ///
 /// # Safety
 /// `[at, at + len)` is readable.
@@ -217,23 +217,23 @@ unsafe fn prefault(at: usize, len: usize) -> u64 {
     minor_faults().saturating_sub(before)
 }
 
-/// A copy waiting for the card: what it copies and where it goes.
+/// a copy waiting for the card: what it copies and where it goes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Write {
-    /// Window-B address of its first byte.
+    /// window-B address of its first byte.
     b: usize,
     slab: u32,
-    /// Offset in the slab.
+    /// offset in the slab.
     offset: u64,
     data: Data,
 }
 
-/// What a waiting copy copies.
+/// what a waiting copy copies.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Data {
-    /// A title write's bytes as they were when staged, copied from a staging buffer.
+    /// a title write's bytes as they were when staged, copied from a staging buffer.
     Bytes(Vec<u8>),
-    /// A placed chunk's piece: the bytes at window-A address `a` as they are when the copy runs,
+    /// a placed chunk's piece: the bytes at window-A address `a` as they are when the copy runs,
     /// read through the identity buffer `buffer` at `offset`.
     Title { a: usize, buffer: u64, offset: u64, len: usize },
 }
@@ -251,21 +251,21 @@ impl Write {
     }
 }
 
-/// Where [`place`] sent a placed chunk's bytes.
+/// where [`place`] sent a placed chunk's bytes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Placed {
-    /// Bytes the card will copy from window A at the next prologue.
+    /// bytes the card will copy from window A at the next prologue.
     pub card: u64,
-    /// Bytes copied on the CPU at once: the card cannot read them at window A.
+    /// bytes copied on the CPU at once: the card cannot read them at window A.
     pub cpu: u64,
-    /// Bytes in no bound block: the card reads RAM there.
+    /// bytes in no bound block: the card reads RAM there.
     pub outside: u64,
 }
 
-/// What the card memory did and holds.
+/// what the card memory did and holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
-    /// Slabs made (total) and the bytes of those held now; slabs given back to the driver
+    /// slabs made (total) and the bytes of those held now; slabs given back to the driver
     /// (total), and slabs made inside [`bind`] (on the binding thread: the reserve ran out).
     pub slabs: u64,
     pub slab_bytes: u64,
@@ -273,35 +273,35 @@ pub struct Counts {
     pub slabs_made_in_bind: u64,
     pub pressure: Pressure,
     pub budget_skips: u64,
-    /// The blocks' prefaults, made before the CPU's first copy into each: first-touch faults taken
+    /// the blocks' prefaults, made before the CPU's first copy into each: first-touch faults taken
     /// (one per 64 KiB expected: the kernel maps ahead 16 pages) and the time they took, in all.
     pub prefault_faults: u64,
     pub prefault_us: u64,
-    /// Blocks bound now, and free in the slabs, and waiting for the card before reuse.
+    /// blocks bound now, and free in the slabs, and waiting for the card before reuse.
     pub bound: u64,
     pub free: u64,
     pub retiring: u64,
-    /// Binds and unbinds made (totals), binds the driver refused, slabs that could not be made,
-    /// and unbinds the driver refused. The card memory of each refused bind and refused unbind is
+    /// binds and unbinds made (totals), binds the driver refused, slabs that could not be made,
+    /// and unbinds the driver refused. the card memory of each refused bind and refused unbind is
     /// kept out of use for good, a block each.
     pub binds: u64,
     pub unbinds: u64,
     pub refused: u64,
     pub no_memory: u64,
     pub stuck: u64,
-    /// Writes staged and their bytes (totals), dropped by a release before they were sent, and
+    /// writes staged and their bytes (totals), dropped by a release before they were sent, and
     /// staged now.
     pub staged: u64,
     pub staged_bytes: u64,
     pub cancelled: u64,
     pub pending: u64,
-    /// Uploads recorded (prologues carrying waiting copies) and the bytes they copy, title writes'
+    /// uploads recorded (prologues carrying waiting copies) and the bytes they copy, title writes'
     /// and placed chunks' (totals), and uploads whose staging buffer could not be made (their
     /// copies wait for the next).
     pub uploads: u64,
     pub uploaded_bytes: u64,
     pub upload_failed: u64,
-    /// Placed chunks' pieces (totals) and their bytes: waiting for the card's copy, and copied on
+    /// placed chunks' pieces (totals) and their bytes: waiting for the card's copy, and copied on
     /// the CPU at once (the card cannot read them at A, or a card memory wait was out).
     pub placed_card: u64,
     pub placed_card_bytes: u64,
@@ -315,22 +315,22 @@ struct Store {
     issued: u64,
     allocating: u64,
     slabs: Vec<Slab>,
-    /// Free blocks, by slab and index.
+    /// free blocks, by slab and index.
     free: BTreeSet<(u32, u32)>,
-    /// Bound blocks by window-B address.
+    /// bound blocks by window-B address.
     bound: BTreeMap<usize, Grant>,
     pending: Vec<Write>,
-    /// Uploads taken and not done yet, by id; the next id.
+    /// uploads taken and not done yet, by id; the next id.
     outstanding: BTreeSet<u64>,
-    /// The window-B ranges released while each upload not done yet was out: a recording that
+    /// the window-B ranges released while each upload not done yet was out: a recording that
     /// fails puts back only the writes none of them covers.
     cut: BTreeMap<u64, Vec<(usize, usize)>>,
     next_upload: u64,
-    /// Blocks unbound whose submissions finished, waiting for uploads up to an id.
+    /// blocks unbound whose submissions finished, waiting for uploads up to an id.
     parked: Vec<(Grant, u64)>,
-    /// Staging buffers free for the next upload.
+    /// staging buffers free for the next upload.
     staging: Vec<crate::vk::VkBufferAlloc>,
-    /// Slab currently being evacuated under `Pressure::Drain`, one slab at a time so we wait for
+    /// slab currently being evacuated under `Pressure::Drain`, one slab at a time so we wait for
     /// it to retire and free before touching another.
     draining_slab: Option<u32>,
     counts: Counts,
@@ -416,7 +416,7 @@ impl Store {
         Some(Grant { slab, index })
     }
 
-    /// After the driver bound block `g` under window-B `b`, or refused to. Refused, `g` is kept
+    /// after the driver bound block `g` under window-B `b`, or refused to. refused, `g` is kept
     /// out of use for good: the redirect waits for a later flush of the card's binds, which may
     /// still put it under `b`, so `g` must back nothing else and its slab must stay.
     fn after_bind(&mut self, b: usize, g: Grant, bound: bool) {
@@ -429,8 +429,8 @@ impl Store {
         }
     }
 
-    /// Window-B addresses of bound blocks in the one slab currently chosen for evacuation under
-    /// `Pressure::Drain`. Picks the sparsest cleanly-drainable slab (fewest bound blocks, no stuck
+    /// window-B addresses of bound blocks in the one slab currently chosen for evacuation under
+    /// `Pressure::Drain`. picks the sparsest cleanly-drainable slab (fewest bound blocks, no stuck
     /// blocks, preferring slabs with no pending title writes) and holds onto it until its blocks
     /// have all been unbound, then waits while it retires and is freed before picking another.
     fn drain_slab_blocks(&mut self) -> Vec<usize> {
@@ -444,14 +444,14 @@ impl Store {
                 self.draining_slab = None;
             } else {
                 let bound: Vec<usize> = self.bound.iter().filter(|&(_, g)| g.slab == id).map(|(&b, _)| b).collect();
-                // Still draining this slab, or waiting for its unbound blocks to finish retiring and free.
+                // still draining this slab, or waiting for its unbound blocks to finish retiring and free.
                 return bound;
             }
         }
         if self.counts.retiring != 0 {
             return Vec::new();
         }
-        // If any slab is already completely free, `release_free_slabs` can return it with zero live evictions.
+        // if any slab is already completely free, `release_free_slabs` can return it with zero live evictions.
         if self.slabs.iter().enumerate().any(|(id, slab)| {
             !slab.gone && self.free.range((id as u32, 0)..(id as u32 + 1, 0)).count() == slab.blocks as usize
         }) {
@@ -493,7 +493,7 @@ impl Store {
         self.bound.range(..=b).next_back().filter(|&(&at, _)| b < at + BLOCK).map(|(&at, &g)| (at, g))
     }
 
-    /// The pieces of `[b, b + len)` that bound blocks hold, split at block ends, as `(window-B
+    /// the pieces of `[b, b + len)` that bound blocks hold, split at block ends, as `(window-B
     /// address, length, slab, offset in the slab)`; bytes in no bound block are left out.
     fn held_pieces(&self, b: usize, len: usize) -> Vec<(usize, usize, u32, u64)> {
         let mut pieces = Vec::new();
@@ -511,8 +511,8 @@ impl Store {
         pieces
     }
 
-    /// Splits `[b, b + bytes.len())` into the pieces bound blocks hold and stages them; bytes in
-    /// no bound block are left. Returns the bytes staged.
+    /// splits `[b, b + bytes.len())` into the pieces bound blocks hold and stages them; bytes in
+    /// no bound block are left. returns the bytes staged.
     fn stage(&mut self, b: usize, bytes: &[u8]) -> u64 {
         let mut staged = 0;
         for (at, len, slab, offset) in self.held_pieces(b, bytes.len()) {
@@ -527,7 +527,7 @@ impl Store {
         staged
     }
 
-    /// The placed chunk at window-B `[b, b + len)`, window-A `a`: each piece a bound block holds
+    /// the placed chunk at window-B `[b, b + len)`, window-A `a`: each piece a bound block holds
     /// waits for the card's copy from A, read through the identity buffer `source` gives for the
     /// piece's A range; a piece without one is copied on the CPU now.
     ///
@@ -561,7 +561,7 @@ impl Store {
         placed
     }
 
-    /// Copies `len` bytes from `from` into slab `slab` at `offset` through its CPU mapping,
+    /// copies `len` bytes from `from` into slab `slab` at `offset` through its CPU mapping,
     /// faulting the block's mapping in first if the CPU never copied into that block.
     ///
     /// # Safety
@@ -581,15 +581,15 @@ impl Store {
         unsafe { copy_fenced(from, to, len) };
     }
 
-    /// Before an upload takes the waiting placed pieces: a block's first commit stages the card's
+    /// before an upload takes the waiting placed pieces: a block's first commit stages the card's
     /// half of its show at A for the next queue point, and a placement can come after that queue
     /// point's flush and before the upload, so each piece's A range is bound for the card first
-    /// (`reveal`, true when the card maps all of it). A piece the driver would not show the card
-    /// is copied on the CPU now instead, since the card's copy would read nothing there. Returns
+    /// (`reveal`, true when the card maps all of it). a piece the driver would not show the card
+    /// is copied on the CPU now instead, since the card's copy would read nothing there. returns
     /// those pieces.
     ///
     /// # Safety
-    /// Each waiting piece's window-A range is readable (a release drops it first), and each slab's
+    /// each waiting piece's window-A range is readable (a release drops it first), and each slab's
     /// CPU mapping writable.
     unsafe fn reveal_sources(&mut self, reveal: impl Fn(usize, usize) -> bool) -> u64 {
         let mut refused = 0;
@@ -626,7 +626,7 @@ impl Store {
         gone
     }
 
-    /// Upload `id`'s recording failed: its `writes` wait again, in front of any staged since (the
+    /// upload `id`'s recording failed: its `writes` wait again, in front of any staged since (the
     /// order of the copies holds), less those over a range released meanwhile.
     fn requeue(&mut self, id: u64, writes: Vec<Write>) {
         let cut = self.cut.remove(&id).unwrap_or_default();
@@ -638,12 +638,12 @@ impl Store {
         self.pending.extend(later);
     }
 
-    /// Whether every upload taken before id `upto` is done.
+    /// whether every upload taken before id `upto` is done.
     fn done_through(&self, upto: u64) -> bool {
         self.outstanding.first().is_none_or(|&first| first >= upto)
     }
 
-    /// Frees the parked blocks whose uploads are done.
+    /// frees the parked blocks whose uploads are done.
     fn unpark(&mut self) {
         let mut i = 0;
         while i < self.parked.len() {
@@ -660,14 +660,14 @@ impl Store {
 }
 
 static STORE: Mutex<Option<Store>> = Mutex::new(None);
-/// Whether writes are staged (a prologue has work).
+/// whether writes are staged (a prologue has work).
 static STAGED: AtomicBool = AtomicBool::new(false);
 
 fn store<T>(f: impl FnOnce(&mut Store) -> T) -> T {
     f(STORE.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Store::default))
 }
 
-/// Makes a slab: card memory with a CPU mapping and a copy buffer over it.
+/// makes a slab: card memory with a CPU mapping and a copy buffer over it.
 fn make_slab(bytes: usize) -> Option<Slab> {
     let (memory, cpu) = crate::um::pager_memory(bytes)?;
     let blocks = (bytes / BLOCK) as u32;
@@ -680,16 +680,16 @@ fn make_slab(bytes: usize) -> Option<Slab> {
     }
 }
 
-/// What [`bind`] did.
+/// what [`bind`] did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bind {
-    /// The card reads a block of card memory there.
+    /// the card reads a block of card memory there.
     Bound,
     Budget,
-    /// No free block and no card memory for a slab: nothing was asked of the driver, and the card
+    /// no free block and no card memory for a slab: nothing was asked of the driver, and the card
     /// reads the RAM there.
     NoMemory,
-    /// The driver refused the redirect, which may still land at a later flush of the card's binds:
+    /// the driver refused the redirect, which may still land at a later flush of the card's binds:
     /// what the card reads there is not known until the RAM is shown again, and that card memory
     /// is kept out of use.
     Refused,
@@ -759,7 +759,7 @@ pub fn bind(b: usize) -> Bind {
         Err(why) => return why,
     };
     let memory = store(|s| s.slabs[g.slab as usize].memory);
-    // Card binds staged over the block (its show at B, staged for the queue point) go first, so
+    // card binds staged over the block (its show at B, staged for the queue point) go first, so
     // none lands after the redirect and undoes it.
     crate::um::flush_pending_reveals_overlapping(b, BLOCK);
     let bound = crate::um::map_gpu_only_keep_cpu(memory, Store::offset(g), BLOCK, b);
@@ -780,8 +780,8 @@ pub fn bind(b: usize) -> Bind {
     Bind::Refused
 }
 
-/// Makes slabs until at least `blocks` blocks are free, off the threads that bind: a bind then
-/// takes a free block and makes no slab ([`bind`] makes one only when none is free). Returns the
+/// makes slabs until at least `blocks` blocks are free, off the threads that bind: a bind then
+/// takes a free block and makes no slab ([`bind`] makes one only when none is free). returns the
 /// slabs made; stops at the first that could not be made.
 pub fn keep_free(blocks: usize) -> u64 {
     let mut made = 0;
@@ -798,8 +798,8 @@ pub fn keep_free(blocks: usize) -> u64 {
     made
 }
 
-/// The slabs to give back: those every block of which is free (none bound, none retiring), from
-/// the last slot, while at least `keep` free blocks stay. Taken out of the free list and marked
+/// the slabs to give back: those every block of which is free (none bound, none retiring), from
+/// the last slot, while at least `keep` free blocks stay. taken out of the free list and marked
 /// gone; their memory and buffer are returned for the caller to free.
 fn take_free_slabs(s: &mut Store, keep: usize, most: usize) -> Vec<(u64, u64)> {
     let mut out = Vec::new();
@@ -830,10 +830,10 @@ fn take_free_slabs(s: &mut Store, keep: usize, most: usize) -> Vec<(u64, u64)> {
     out
 }
 
-/// Gives back to the driver up to `most` slabs whose blocks are all free, keeping at least `keep`
-/// free blocks for binds. A block reaches the free list only once the submissions active at its
+/// gives back to the driver up to `most` slabs whose blocks are all free, keeping at least `keep`
+/// free blocks for binds. a block reaches the free list only once the submissions active at its
 /// unbind have finished and the uploads taken by then are done ([`unbind`]), so nothing of the
-/// card reads or writes a slab given back. Returns the slabs given back.
+/// card reads or writes a slab given back. returns the slabs given back.
 pub fn release_free_slabs(keep: usize, most: usize) -> usize {
     let gone = store(|s| take_free_slabs(s, keep, most));
     for &(memory, buffer) in &gone {
@@ -843,7 +843,7 @@ pub fn release_free_slabs(keep: usize, most: usize) -> usize {
     gone.len()
 }
 
-/// Card memory of a block unbound, given back once the card is done with it.
+/// card memory of a block unbound, given back once the card is done with it.
 struct Retired(Grant, u64);
 
 impl Drop for Retired {
@@ -856,22 +856,22 @@ impl Drop for Retired {
     }
 }
 
-/// What [`unbind`] did.
+/// what [`unbind`] did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unbound {
-    /// The card reads the RAM there again.
+    /// the card reads the RAM there again.
     Restored,
-    /// No block was bound there.
+    /// no block was bound there.
     NotBound,
-    /// The driver refused: the card still reads the card memory, kept out of use for good.
+    /// the driver refused: the card still reads the card memory, kept out of use for good.
     Refused,
 }
 
-/// Shows the card the RAM again at the block at `b` ([`bind`]'s), its staged writes dropped; the
+/// shows the card the RAM again at the block at `b` ([`bind`]'s), its staged writes dropped; the
 /// card memory is reused once the submissions active now have finished and the uploads taken by
-/// now are done. A refused unbind is counted and logged.
+/// now are done. a refused unbind is counted and logged.
 pub fn unbind(b: usize) -> Unbound {
-    // Keep `b` in `bound` until `restore_gpu_identity` finishes so concurrent `place()` / `stage()`
+    // keep `b` in `bound` until `restore_gpu_identity` finishes so concurrent `place()` / `stage()`
     // on a live block continues mirroring to VRAM while window B still points there.
     if !store(|s| s.bound.contains_key(&b)) {
         return Unbound::NotBound;
@@ -904,7 +904,7 @@ pub fn unbind(b: usize) -> Unbound {
     }
 }
 
-/// The CPU address (write-combined) of window-B byte `b` in its bound block, if one holds it.
+/// the CPU address (write-combined) of window-B byte `b` in its bound block, if one holds it.
 pub fn cpu_of(b: usize) -> Option<usize> {
     store(|s| {
         let (start, g) = s.holding(b)?;
@@ -912,16 +912,16 @@ pub fn cpu_of(b: usize) -> Option<usize> {
     })
 }
 
-/// Whether a bound block holds window-B address `va`.
+/// whether a bound block holds window-B address `va`.
 pub fn covers(va: usize) -> bool {
     store(|s| s.holding(va).is_some())
 }
 
-/// Copies `len` bytes from `from` into write-combined memory at `to`, then fences the stores so
+/// copies `len` bytes from `from` into write-combined memory at `to`, then fences the stores so
 /// they are seen before whatever follows (a submission).
 ///
 /// # Safety
-/// Both ranges are mapped, readable and writable respectively, and do not overlap.
+/// both ranges are mapped, readable and writable respectively, and do not overlap.
 unsafe fn copy_fenced(from: usize, to: usize, len: usize) {
     // SAFETY: the caller's.
     unsafe { std::ptr::copy_nonoverlapping(from as *const u8, to as *mut u8, len) };
@@ -929,17 +929,17 @@ unsafe fn copy_fenced(from: usize, to: usize, len: usize) {
     unsafe { std::arch::x86_64::_mm_sfence() };
 }
 
-/// The title placed the chunk at window-A `[a, a + len)`, whose window-B twin starts at `b`: the
-/// card copies each piece a bound block holds from A at the next prologue. A piece is copied on
+/// the title placed the chunk at window-A `[a, a + len)`, whose window-B twin starts at `b`: the
+/// card copies each piece a bound block holds from A at the next prologue. a piece is copied on
 /// the CPU now instead when the card cannot read it at A (CPU-only, or under no identity buffer),
 /// or while a list with a memory wait the card runs is out: the title may release that wait by a
-/// memory write after this placement, and the list's prologue went before it. The title's writes
+/// memory write after this placement, and the list's prologue went before it. the title's writes
 /// into it from now on must be [`stage`]d, after this.
 ///
 /// # Safety
 /// `[a, a + len)` is the live chunk, readable until a release [`cancel`]s it.
 pub unsafe fn place(a: usize, b: usize, len: usize) -> Placed {
-    // A CPU-only range is in no page table of the card's: an identity buffer over it reads nothing.
+    // a CPU-only range is in no page table of the card's: an identity buffer over it reads nothing.
     let source = |at: usize, len: usize| {
         if crate::um::cpu_only_touches(at, len) {
             return None;
@@ -972,7 +972,7 @@ unsafe fn place_in(
     staged.store(true, Ordering::SeqCst);
     let card = !card_waits();
     if !card {
-        // The CPU copies below stage nothing: a submission from now on records a prologue, which
+        // the CPU copies below stage nothing: a submission from now on records a prologue, which
         // waits for this lock, only for writes staged before.
         staged.store(!s.pending.is_empty(), Ordering::Release);
     }
@@ -982,10 +982,10 @@ unsafe fn place_in(
     placed
 }
 
-/// Stages `bytes`, the title's bytes of window-B range `[b, b + bytes.len())` now, for the card's
-/// copy at the next prologue. While a list with a memory wait the card runs is out, they also go
+/// stages `bytes`, the title's bytes of window-B range `[b, b + bytes.len())` now, for the card's
+/// copy at the next prologue. while a list with a memory wait the card runs is out, they also go
 /// to card memory now: the title may release that wait by a later memory write, with no prologue
-/// between. Bytes in no bound block are left. Returns the bytes staged.
+/// between. bytes in no bound block are left. returns the bytes staged.
 pub fn stage(b: usize, bytes: &[u8]) -> u64 {
     store(|s| {
         // SAFETY: slabs' CPU mappings are writable for the process.
@@ -998,7 +998,7 @@ pub fn stage(b: usize, bytes: &[u8]) -> u64 {
 /// or the list's submission sees the write staged and records its copy before its work.
 ///
 /// # Safety
-/// Each slab's CPU mapping in `s` is writable.
+/// each slab's CPU mapping in `s` is writable.
 unsafe fn stage_in(
     s: &mut Store,
     staged: &AtomicBool,
@@ -1010,7 +1010,7 @@ unsafe fn stage_in(
     let card_waits = card_waits();
     let n = s.stage(b, bytes);
     if card_waits {
-        // The write stays staged too, so card memory still ends at the latest bytes once copies
+        // the write stays staged too, so card memory still ends at the latest bytes once copies
         // of the range taken earlier have landed.
         for (at, len, slab, offset) in s.held_pieces(b, bytes.len()) {
             // SAFETY: the piece lies in `bytes`; the caller's for the slab.
@@ -1021,7 +1021,7 @@ unsafe fn stage_in(
     n
 }
 
-/// Drops the staged writes not sent yet over `[b, b + len)` (a release); returns how many.
+/// drops the staged writes not sent yet over `[b, b + len)` (a release); returns how many.
 pub fn cancel(b: usize, len: usize) -> u64 {
     store(|s| {
         let gone = s.cancel(b, len);
@@ -1030,17 +1030,17 @@ pub fn cancel(b: usize, len: usize) -> u64 {
     })
 }
 
-/// The id the next upload will take: every upload taken before a release has an id under it.
+/// the id the next upload will take: every upload taken before a release has an id under it.
 pub fn uploads_taken() -> u64 {
     store(|s| s.next_upload)
 }
 
-/// Whether every upload with an id under `upto` is done (its prologue finished on the card).
+/// whether every upload with an id under `upto` is done (its prologue finished on the card).
 pub fn uploads_done_through(upto: u64) -> bool {
     store(|s| s.done_through(upto))
 }
 
-/// Keeps `thing` until the submissions active now have finished, then drops it (on whichever
+/// keeps `thing` until the submissions active now have finished, then drops it (on whichever
 /// thread retires them: its drop must be quick).
 pub fn after_active_submits<T: Send + 'static>(thing: T) {
     crate::d3d12x::sync::retire_after_active_submits(thing);
@@ -1056,12 +1056,12 @@ pub fn counts() -> Counts {
     })
 }
 
-/// Whether writes wait for a prologue. SeqCst: see [`place_in`].
+/// whether writes wait for a prologue. SeqCst: see [`place_in`].
 pub(crate) fn staged() -> bool {
     STAGED.load(Ordering::SeqCst)
 }
 
-/// A recorded upload: its staging buffer and id, kept until its prologue finished on the card.
+/// a recorded upload: its staging buffer and id, kept until its prologue finished on the card.
 pub(crate) struct Upload {
     id: u64,
     staging: Option<crate::vk::VkBufferAlloc>,
@@ -1087,31 +1087,31 @@ impl std::fmt::Debug for Upload {
     }
 }
 
-/// One step of an upload's recording.
+/// one step of an upload's recording.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
-    /// A full memory barrier: every earlier command's reads/writes before copies (leading), or
+    /// a full memory barrier: every earlier command's reads/writes before copies (leading), or
     /// copies before every later command's reads/writes (trailing).
     FullBarrier,
-    /// A copy-to-copy barrier between overlapping writes into the same slab range.
+    /// a copy-to-copy barrier between overlapping writes into the same slab range.
     CopyBarrier,
-    /// A copy of `len` bytes from `src` into slab `slab` at `to`.
+    /// a copy of `len` bytes from `src` into slab `slab` at `to`.
     Copy { src: Src, slab: u32, to: u64, len: u64 },
 }
 
-/// Where a copy reads.
+/// where a copy reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Src {
-    /// The upload's staging buffer at this offset: a title write's snapshot.
+    /// the upload's staging buffer at this offset: a title write's snapshot.
     Staging(u64),
-    /// An identity buffer at this offset: a placed chunk's bytes at window A.
+    /// an identity buffer at this offset: a placed chunk's bytes at window A.
     Title { buffer: u64, offset: u64 },
 }
 
-/// The steps of an upload of `writes`, in order: a barrier first (the lane's earlier work, which
+/// the steps of an upload of `writes`, in order: a barrier first (the lane's earlier work, which
 /// may read the old bytes, before the copies), a barrier between a copy and an earlier one it
 /// overlaps (one copy's regions must not overlap, and the later write wins), and one last (the
-/// copies before the work after). The staging buffer holds the title writes' bytes back to back;
+/// copies before the work after). the staging buffer holds the title writes' bytes back to back;
 /// the second number is their total, the third every byte copied.
 fn plan(writes: &[Write]) -> (Vec<Step>, u64, u64) {
     let mut steps = vec![Step::FullBarrier];
@@ -1139,7 +1139,7 @@ fn plan(writes: &[Write]) -> (Vec<Step>, u64, u64) {
     (steps, from, all)
 }
 
-/// Records the waiting copies into `cmd` (a prologue's, recorded before the submission it goes
+/// records the waiting copies into `cmd` (a prologue's, recorded before the submission it goes
 /// with): `None` when none wait, or when the title writes' staging buffer could not be made (they
 /// all stay waiting).
 pub(crate) fn record(vk: &crate::d3d12x::backend::VkBackend, cmd: crate::vk::ffi::VkCommandBuffer) -> Option<Upload> {
@@ -1285,7 +1285,7 @@ mod tests {
             s.add_slab(slab(m, m + 100));
         }
         let per = BLOCKS_PER_SLAB;
-        // Slab 1 with 2 blocks left, slab 2 with 1, slab 0 all free.
+        // slab 1 with 2 blocks left, slab 2 with 1, slab 0 all free.
         for i in 0..per - 2 {
             s.free.remove(&(1, i));
         }
@@ -1308,7 +1308,7 @@ mod tests {
             s.add_slab(slab(m, m + 100));
         }
         let per = BLOCKS_PER_SLAB as usize;
-        // A block of slab 0 bound, one of slab 2 retiring (out of the free list): only slab 1 is
+        // a block of slab 0 bound, one of slab 2 retiring (out of the free list): only slab 1 is
         // all free.
         let g = s.take(Pressure::Open).unwrap();
         assert_eq!(g.slab, 0);
@@ -1319,11 +1319,11 @@ mod tests {
         assert!(s.slabs[1].gone && !s.slabs[2].gone);
         assert_eq!((s.counts.slabs_freed, s.counts.slab_bytes), (1, 2 * SLAB as u64));
         assert!(take_free_slabs(&mut s, 0, 8).is_empty(), "a slab goes once");
-        // Slab 2 all free again: kept while the free blocks would fall under `keep`.
+        // slab 2 all free again: kept while the free blocks would fall under `keep`.
         s.free.insert((2, 5));
         assert!(take_free_slabs(&mut s, per, 8).is_empty());
         assert_eq!(take_free_slabs(&mut s, 0, 8), [(3, 103)]);
-        // A bind never takes a block of a slab gone.
+        // a bind never takes a block of a slab gone.
         while let Some(g) = s.take(Pressure::Open) {
             assert_eq!(g.slab, 0);
         }
@@ -1336,21 +1336,21 @@ mod tests {
         s.after_bind(B, g, false);
         assert!(s.bound.is_empty());
         assert_eq!((s.counts.binds, s.counts.refused), (0, 1));
-        // A second slab with a block bound: free blocks are then plenty to give a slab back, so only
-        // the rule that a slab goes with every block free decides. Slab 0 lacks only the refused
+        // a second slab with a block bound: free blocks are then plenty to give a slab back, so only
+        // the rule that a slab goes with every block free decides. slab 0 lacks only the refused
         // block, whose redirect may still land under B, and stays.
         s.add_slab(Slab { blocks: BLOCKS_PER_SLAB, memory: 2, cpu: 0x7400_0000, buffer: 10, faulted: 0, gone: false, stuck: false });
         assert!(s.free.remove(&(1, 0)));
         s.after_bind(B + BLOCK, Grant { slab: 1, index: 0 }, true);
         assert!(take_free_slabs(&mut s, 0, 8).is_empty());
-        // No bind takes the refused block.
+        // no bind takes the refused block.
         let mut taken = Vec::new();
         while let Some(other) = s.take(Pressure::Open) {
             taken.push(other);
         }
         assert_eq!(taken.len(), 2 * (BLOCKS_PER_SLAB as usize - 1));
         assert!(!taken.contains(&g));
-        // A bound block is held under its address.
+        // a bound block is held under its address.
         assert_eq!(s.holding(B + BLOCK + 64), Some((B + BLOCK, Grant { slab: 1, index: 0 })));
     }
 
@@ -1375,7 +1375,7 @@ mod tests {
         let second = unsafe { prefault(at as usize, PAGES * PAGE) };
         // SAFETY: the mapping made above.
         unsafe { libc::munmap(at, PAGES * PAGE) };
-        // A private anonymous page faults on first read (the zero page); a stray fault of the
+        // a private anonymous page faults on first read (the zero page); a stray fault of the
         // thread's own (its stack) may add one.
         assert!(first >= PAGES as u64, "the first pass faults every page in: {first}");
         assert_eq!(second, 0, "every page was mapped by the first pass");
@@ -1383,7 +1383,7 @@ mod tests {
 
     #[test]
     fn a_write_is_staged_only_where_a_bound_block_holds_it_and_split_at_block_ends() {
-        // Blocks at B and B + 2 blocks: the block between is RAM.
+        // blocks at B and B + 2 blocks: the block between is RAM.
         let mut s = store_with(&[B, B + 2 * BLOCK]);
         let bytes: Vec<u8> = (0..=255u8).cycle().take(3 * BLOCK).collect();
         let staged = s.stage(B + BLOCK - 16, &bytes[..2 * BLOCK]);
@@ -1435,10 +1435,10 @@ mod tests {
     fn a_placed_piece_waits_for_the_card_only_under_an_identity_buffer_and_with_no_card_memory_wait() {
         let a: Vec<u8> = (0..=255u8).cycle().take(3 * BLOCK).collect();
         let a0 = a.as_ptr() as usize;
-        // An identity buffer (7) covers A's first block only.
+        // an identity buffer (7) covers A's first block only.
         let source = |at: usize, len: usize| (at + len <= a0 + BLOCK).then_some((7, (at - a0) as u64));
-        // Blocks at B and B + 2 blocks in card memory (slab blocks 0 and 1); the block between is
-        // RAM. The chunk runs from block 0's last 16 bytes, across the RAM block, to block 2's
+        // blocks at B and B + 2 blocks in card memory (slab blocks 0 and 1); the block between is
+        // RAM. the chunk runs from block 0's last 16 bytes, across the RAM block, to block 2's
         // first 16. `card_waits` is what the queue's count says.
         let place = |card_waits: bool| {
             let mut card = vec![0u8; 2 * BLOCK];
@@ -1472,7 +1472,7 @@ mod tests {
         assert_eq!(s.cancel(B + BLOCK - 1, 1), 1, "a release drops the waiting piece");
         assert!(s.pending.is_empty());
 
-        // A list waiting on memory on the card may run: nothing waits for a prologue.
+        // a list waiting on memory on the card may run: nothing waits for a prologue.
         let (s, card, placed, staged) = place(true);
         assert_eq!(placed, Placed { card: 0, cpu: 32, outside: BLOCK as u64 });
         assert!(s.pending.is_empty(), "no piece waits for the card");
@@ -1510,10 +1510,10 @@ mod tests {
         // SAFETY: the card copies nothing here: every piece waits for the card.
         unsafe { s.place(0x1000, B + 64, 16, identity) };
         s.stage(B + 128, &[2; 4]);
-        // Taken by upload 1, as `record` takes them before making its staging buffer.
+        // taken by upload 1, as `record` takes them before making its staging buffer.
         let writes = std::mem::take(&mut s.pending);
         s.outstanding.insert(1);
-        // Released while out: nothing waits there, so only the cut keeps it from coming back.
+        // released while out: nothing waits there, so only the cut keeps it from coming back.
         assert_eq!(s.cancel(B + 64, 16), 0);
         s.stage(B + 256, &[3; 4]);
         s.requeue(1, writes);
@@ -1523,7 +1523,7 @@ mod tests {
 
     #[test]
     fn a_cpu_copy_faults_in_the_pages_of_its_block_alone_and_only_before_its_first_copy() {
-        // A slab's span of fresh memory stands in for its CPU mapping: a page of it is mapped only
+        // a slab's span of fresh memory stands in for its CPU mapping: a page of it is mapped only
         // once touched, and alone (no huge pages).
         // SAFETY: a fresh private anonymous mapping; unmapped below.
         let at = unsafe {
@@ -1553,7 +1553,7 @@ mod tests {
         unsafe { s.copy_on_cpu(bytes.as_ptr() as usize, 0, BLOCK as u64 + 128, 64) };
         assert!(mapped(2 * pages - 1), "block 1's last page, which the copy does not write, is faulted in");
         assert!(!mapped(pages - 1) && !mapped(2 * pages), "blocks 0 and 2 are not");
-        // Block 1's pages dropped: a later copy into it faults nothing in first.
+        // block 1's pages dropped: a later copy into it faults nothing in first.
         // SAFETY: the mapping's block 1.
         assert_eq!(unsafe { libc::madvise(at.cast::<u8>().add(BLOCK).cast(), BLOCK, libc::MADV_DONTNEED) }, 0);
         // SAFETY: as above.
@@ -1647,7 +1647,7 @@ mod tests {
             assert_eq!(b.pressure, want, "case: {name}");
         }
 
-        // A slab came back, but the kernel still reports the same 128 MiB evicted.
+        // a slab came back, but the kernel still reports the same 128 MiB evicted.
         let mut b = Budget::default();
         b.update(now, sample(128), heap(640), 0, false);
         assert_eq!(b.pressure, Pressure::Drain);
@@ -1664,9 +1664,9 @@ mod tests {
         }
         s.budget.pressure = Pressure::Drain;
 
-        // Slab 0: 1 bound + 1 stuck (cannot ever be freed).
-        // Slab 1: 3 bound blocks.
-        // Slab 2: 2 bound blocks (sparsest cleanly-drainable slab).
+        // slab 0: 1 bound + 1 stuck (cannot ever be freed).
+        // slab 1: 3 bound blocks.
+        // slab 2: 2 bound blocks (sparsest cleanly-drainable slab).
         let bind_from = |s: &mut Store, slab_id: u32, idx: u32, addr: usize| {
             assert!(s.free.remove(&(slab_id, idx)));
             s.after_bind(addr, Grant { slab: slab_id, index: idx }, true);
@@ -1681,33 +1681,33 @@ mod tests {
             bind_from(&mut s, 2, i, B + (10 + i as usize) * BLOCK);
         }
 
-        // Picks slab 2 (2 bound), skipping stuck slab 0 (1 bound) and fuller slab 1 (3 bound).
+        // picks slab 2 (2 bound), skipping stuck slab 0 (1 bound) and fuller slab 1 (3 bound).
         let first = s.drain_slab_blocks();
         assert_eq!(first, vec![B + 10 * BLOCK, B + 11 * BLOCK]);
         assert_eq!(s.draining_slab, Some(2));
 
-        // Unbind one block of slab 2 (chunked reclaim): still returns the remaining block of slab 2.
+        // unbind one block of slab 2 (chunked reclaim): still returns the remaining block of slab 2.
         let g0 = s.bound.remove(&(B + 10 * BLOCK)).unwrap();
         s.counts.retiring += 1;
         assert_eq!(s.drain_slab_blocks(), vec![B + 11 * BLOCK]);
 
-        // Unbind the second block of slab 2: now slab 2 has 0 bound blocks and is retiring.
-        // Must wait rather than starting slab 1.
+        // unbind the second block of slab 2: now slab 2 has 0 bound blocks and is retiring.
+        // must wait rather than starting slab 1.
         let g1 = s.bound.remove(&(B + 11 * BLOCK)).unwrap();
         s.counts.retiring += 1;
         assert!(s.drain_slab_blocks().is_empty(), "waits while slab 2 retires");
 
-        // Both blocks retire to free: slab 2 is 100% free, still waits for `take_free_slabs`.
+        // both blocks retire to free: slab 2 is 100% free, still waits for `take_free_slabs`.
         s.counts.retiring = 0;
         s.give(g0);
         s.give(g1);
         assert!(s.drain_slab_blocks().is_empty(), "waits for free slab 2 to be released");
 
-        // Release slab 2: frees 64 MiB and clears `draining_slab`.
+        // release slab 2: frees 64 MiB and clears `draining_slab`.
         assert_eq!(take_free_slabs(&mut s, 0, 8), [(3, 103)]);
         assert_eq!(s.draining_slab, None);
 
-        // If still in Drain after budget refresh, now picks slab 1 (never stuck slab 0).
+        // if still in Drain after budget refresh, now picks slab 1 (never stuck slab 0).
         let next = s.drain_slab_blocks();
         assert_eq!(next, vec![B + 2 * BLOCK, B + 3 * BLOCK, B + 4 * BLOCK]);
         assert_eq!(s.draining_slab, Some(1));

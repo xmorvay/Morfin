@@ -10,7 +10,7 @@ use morfin_linux::futex::{self, Woke};
 use crate::sync::HANDLE;
 
 pub type PAPCFUNC = Option<unsafe extern "win64" fn(usize)>;
-/// Called with the caller's context, the status block's address and 0.
+/// called with the caller's context, the status block's address and 0.
 pub type IoApcRoutine = Option<unsafe extern "win64" fn(usize, usize, usize)>;
 
 enum Apc {
@@ -33,7 +33,7 @@ pub(crate) struct ApcQueue {
     queue: Mutex<VecDeque<Apc>>,
 }
 
-/// An alertable wait's alert: ready while APCs are queued, never taken by the wait (they run
+/// an alertable wait's alert: ready while APCs are queued, never taken by the wait (they run
 /// after it ends), its word `seq`.
 impl morfin_linux::wait::Waitable for ApcQueue {
     fn word(&self) -> &AtomicU32 {
@@ -68,7 +68,7 @@ impl ApcQueue {
     fn push(&self, apc: Apc) {
         self.lock().push_back(apc);
         self.seq.fetch_add(1, Ordering::SeqCst);
-        // Only the owning thread sleeps on `seq`.
+        // only the owning thread sleeps on `seq`.
         futex::wake(&self.seq, 1);
     }
 
@@ -103,7 +103,7 @@ impl ApcQueue {
     }
 }
 
-/// Sleeps until `until` or an APC queued to this thread; whether one ran.
+/// sleeps until `until` or an APC queued to this thread; whether one ran.
 pub(crate) fn alertable_sleep(until: Deadline) -> bool {
     let me = crate::thread::current_thread_object();
     let apc = &me.apc;
@@ -135,7 +135,7 @@ pub extern "win64" fn QueueUserAPC(pfnAPC: PAPCFUNC, hThread: HANDLE, dwData: us
     1
 }
 
-/// A thread that ends while this queues runs nothing more.
+/// a thread that ends while this queues runs nothing more.
 fn queue(thread: &crate::thread::ThreadObj, apc: Apc) {
     thread.apc.push(apc);
     if thread.waitable.thread_exit_code().is_some() {
@@ -143,7 +143,7 @@ fn queue(thread: &crate::thread::ThreadObj, apc: Apc) {
     }
 }
 
-/// Queues a file call's completion routine to the calling thread.
+/// queues a file call's completion routine to the calling thread.
 pub(crate) fn queue_io(routine: IoApcRoutine, context: usize, status: usize) {
     queue(
         &crate::thread::current_thread_object(),
@@ -159,7 +159,7 @@ pub(crate) fn queue_timer(thread: &crate::thread::ThreadObj, timer: crate::sync:
     queue(thread, Apc::Timer(timer));
 }
 
-/// Takes what `timer` queued out of `thread`'s queue.
+/// takes what `timer` queued out of `thread`'s queue.
 pub(crate) fn remove_timer(
     thread: &crate::thread::ThreadObj,
     timer: *const crate::sync::WaitableTimer,

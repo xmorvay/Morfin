@@ -50,8 +50,8 @@ pub(crate) unsafe extern "win64" fn __acrt_iob_func(n: u32) -> File {
     }
 }
 
-/// The pointers `_get_stream_buffer_pointers` hands out for one stream: msvcp140's `filebuf`
-/// keeps them as its get and put areas. This CRT shares no buffer with it, so they describe an
+/// the pointers `_get_stream_buffer_pointers` hands out for one stream: msvcp140's `filebuf`
+/// keeps them as its get and put areas. this CRT shares no buffer with it, so they describe an
 /// empty one and every read and write goes through the `FILE` functions.
 #[repr(C)]
 struct StreamPointers {
@@ -66,7 +66,7 @@ unsafe impl Send for Shared {}
 
 static STREAM_POINTERS: Mutex<Option<HashMap<usize, Shared>>> = Mutex::new(None);
 
-/// Host buffers (by capacity) for title `setvbuf` streams: glibc's unguarded refills fault on watched pages.
+/// host buffers (by capacity) for title `setvbuf` streams: glibc's unguarded refills fault on watched pages.
 static STREAM_BUFFERS: Mutex<Option<HashMap<usize, Vec<u8>>>> = Mutex::new(None);
 
 pub(crate) unsafe extern "win64" fn _get_stream_buffer_pointers(
@@ -302,8 +302,8 @@ pub(crate) unsafe extern "win64" fn win_ferror(file: File) -> c_int {
     c_int::from(unsafe { ferror(file) } != 0)
 }
 
-// Low-level I/O: a CRT file descriptor is the host's (`_open`/`_wopen` return the host's), so
-// 0, 1 and 2 are the process's stdin, stdout and stderr. Every descriptor is binary: nothing
+// low-level I/O: a CRT file descriptor is the host's (`_open`/`_wopen` return the host's), so
+// 0, 1 and 2 are the process's stdin, stdout and stderr. every descriptor is binary: nothing
 // opens one in text mode here, so no CR/LF or Ctrl-Z translation is done.
 
 fn host_errno() -> c_int {
@@ -334,7 +334,7 @@ pub(crate) unsafe extern "win64" fn _read(fd: c_int, buf: *mut c_void, count: u3
         invalid_parameter();
         return -1;
     }
-    // The kernel writes into the caller's buffer: write-watched card pages are opened for it.
+    // the kernel writes into the caller's buffer: write-watched card pages are opened for it.
     let _opened = morfin_linux::mem::dirty::open(buf as usize, count as usize);
     loop {
         // SAFETY: the caller's buffer of `count` bytes.
@@ -387,7 +387,7 @@ pub(crate) unsafe extern "win64" fn _write(fd: c_int, buf: *const c_void, count:
     done as c_int
 }
 
-/// `_close`. Descriptors 0 to 2 are the runtime's own output too: they stay open on the host,
+/// `_close`. descriptors 0 to 2 are the runtime's own output too: they stay open on the host,
 /// and the call succeeds.
 pub(crate) unsafe extern "win64" fn _close(fd: c_int) -> c_int {
     if !open_fd(fd) {
@@ -437,7 +437,7 @@ pub(crate) unsafe extern "win64" fn __p__commode() -> *mut c_int {
     COMMODE.as_ptr()
 }
 
-/// `_fmode`: the default translation mode of new streams. Streams here are opened as glibc's,
+/// `_fmode`: the default translation mode of new streams. streams here are opened as glibc's,
 /// which never translate, so binary (0x8000) is what every stream does.
 static FMODE: Mutex<c_int> = Mutex::new(0x8000);
 

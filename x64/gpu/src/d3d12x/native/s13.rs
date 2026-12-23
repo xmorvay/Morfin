@@ -84,7 +84,7 @@ mod tests {
         assert!(super::super::select(&fake, &opts).is_none());
         opts.wave64 = true;
         assert!(super::super::select(&fake, &opts).is_none());
-        // Counted dispatches (dispatch_threads == true) must stay on the translator so lanes
+        // counted dispatches (dispatch_threads == true) must stay on the translator so lanes
         // past the dispatch thread count are masked by dispatch_threads_live.
         let mut counted = s13_options(nv_target);
         counted.dispatch_threads = true;

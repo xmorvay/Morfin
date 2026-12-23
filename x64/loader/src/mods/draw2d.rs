@@ -23,7 +23,7 @@ const MAX_TEXTURE_DIM: u32 = 4096;
 const MAX_MEMORY_TEXTURE_BYTES: usize = 16 << 20;
 const MAX_JPEG_SCAN_BYTES: u64 = 4 << 20;
 const MAX_PENDING_EVICTIONS: usize = 1024;
-/// The overlay's in-memory image cache is shared with mods that pick their own keys.
+/// the overlay's in-memory image cache is shared with mods that pick their own keys.
 const MEMORY_KEY_TAG: u64 = 0xD2D0 << 48;
 
 static NEXT_MEMORY_KEY: AtomicU64 = AtomicU64::new(0);
@@ -267,7 +267,7 @@ impl Textures {
     }
 }
 
-/// One mod's recorded primitives and textures.
+/// one mod's recorded primitives and textures.
 pub(super) struct Client {
     mod_dir: PathBuf,
     data_dir: PathBuf,
@@ -278,7 +278,7 @@ pub(super) struct Client {
 }
 
 impl Client {
-    /// Texture paths resolve against `mod_dir` and must stay inside it or `data_dir`.
+    /// texture paths resolve against `mod_dir` and must stay inside it or `data_dir`.
     pub(super) fn new(mod_dir: PathBuf, data_dir: PathBuf) -> Self {
         Self {
             mod_dir,
@@ -290,7 +290,7 @@ impl Client {
         }
     }
 
-    /// Switches coordinates to ABI 2.x normalized view fractions (`0..1`) instead of output pixels.
+    /// switches coordinates to ABI 2.x normalized view fractions (`0..1`) instead of output pixels.
     pub(super) fn set_normalized(&self, on: bool) {
         self.normalized.store(on, Ordering::Release);
     }
@@ -314,7 +314,7 @@ impl Client {
         self.commands().staging.clear();
     }
 
-    /// Publishes what this tick recorded, replacing the previous tick's list.
+    /// publishes what this tick recorded, replacing the previous tick's list.
     pub(super) fn commit_tick(&self) {
         let mut cmds = self.commands();
         let list = std::mem::take(&mut cmds.staging);
@@ -327,7 +327,7 @@ impl Client {
         self.has_committed.load(Ordering::Acquire)
     }
 
-    /// Drops the lists and every texture; the overlay forgets them on its next frame.
+    /// drops the lists and every texture; the overlay forgets them on its next frame.
     pub(super) fn close(&self) {
         {
             let mut cmds = self.commands();
@@ -484,7 +484,7 @@ impl Client {
         self.textures().remove(id)
     }
 
-    /// Draws the committed list onto `surface`, after evicting released textures from its cache.
+    /// draws the committed list onto `surface`, after evicting released textures from its cache.
     pub(super) fn render(&self, surface: &Overlay) {
         let evictions = std::mem::take(&mut self.textures().evictions);
         for eviction in evictions {
@@ -634,7 +634,7 @@ fn draw_texture(
             surface.image(path, x, y, w, h, tint);
         }
         Source::Memory { key, bytes } => {
-            // The overlay's cache may have dropped it; decode again and retry once.
+            // the overlay's cache may have dropped it; decode again and retry once.
             if !surface.image_draw_memory(*key, x, y, w, h, tint, additive)
                 && surface.image_load_memory(*key, bytes).is_some()
             {
@@ -663,7 +663,7 @@ fn truncate_utf8(s: &str, max_bytes: usize) -> &str {
     &s[..end]
 }
 
-/// Width and height from a PNG, JPEG, BMP, GIF or WebP header.
+/// width and height from a PNG, JPEG, BMP, GIF or WebP header.
 fn dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     let (width, height) = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         png_dimensions(bytes)?

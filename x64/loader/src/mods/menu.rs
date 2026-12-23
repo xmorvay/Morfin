@@ -1,4 +1,4 @@
-//! Corner toast notification queue and live hotkey rebind capture state machine for native mods.
+//! corner toast notification queue and live hotkey rebind capture state machine for native mods.
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
@@ -33,10 +33,10 @@ struct ToastEntry {
     expires_at: Instant,
 }
 
-/// Host-managed corner toast notification queue rendered via [`Overlay`].
+/// host-managed corner toast notification queue rendered via [`Overlay`].
 ///
-/// Holds up to five active entries with smooth fade-out over the final 500 ms.
-/// Calling [`Self::has_active`] when empty is a single relaxed atomic load with zero allocations.
+/// holds up to five active entries with smooth fade-out over the final 500 ms.
+/// calling [`Self::has_active`] when empty is a single relaxed atomic load with zero allocations.
 pub(crate) struct ToastQueue {
     active_count: AtomicUsize,
     entries: Mutex<VecDeque<ToastEntry>>,
@@ -56,12 +56,12 @@ impl ToastQueue {
         }
     }
 
-    /// Pushes a toast with duration clamped to 250 ms–30 s (default 5 s when `duration_ms == 0`).
+    /// pushes a toast with duration clamped to 250 ms–30 s (default 5 s when `duration_ms == 0`).
     pub(crate) fn push(&self, text: &str, duration_ms: u32) {
         self.push_at(text, duration_ms, Instant::now());
     }
 
-    /// Deterministic variant of [`Self::push`] accepting an explicit timestamp.
+    /// deterministic variant of [`Self::push`] accepting an explicit timestamp.
     pub(crate) fn push_at(&self, text: &str, duration_ms: u32, now: Instant) {
         let trimmed = text.trim();
         if trimmed.is_empty() {
@@ -89,7 +89,7 @@ impl ToastQueue {
         self.active_count.store(entries.len(), Ordering::Release);
     }
 
-    /// Returns whether any toast is currently active, pruning expired entries when non-empty.
+    /// returns whether any toast is currently active, pruning expired entries when non-empty.
     pub(crate) fn has_active(&self) -> bool {
         if self.active_count.load(Ordering::Relaxed) == 0 {
             return false;
@@ -97,7 +97,7 @@ impl ToastQueue {
         self.has_active_at(Instant::now())
     }
 
-    /// Deterministic variant of [`Self::has_active`] accepting an explicit timestamp.
+    /// deterministic variant of [`Self::has_active`] accepting an explicit timestamp.
     pub(crate) fn has_active_at(&self, now: Instant) -> bool {
         if self.active_count.load(Ordering::Acquire) == 0 {
             return false;
@@ -109,7 +109,7 @@ impl ToastQueue {
         len > 0
     }
 
-    /// Removes expired entries at `now` without rendering.
+    /// removes expired entries at `now` without rendering.
     #[cfg(test)]
     pub(crate) fn prune_at(&self, now: Instant) {
         let mut entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
@@ -117,7 +117,7 @@ impl ToastQueue {
         self.active_count.store(entries.len(), Ordering::Release);
     }
 
-    /// Renders active toasts in the top-right corner of `surface`.
+    /// renders active toasts in the top-right corner of `surface`.
     pub(crate) fn render(&self, surface: &Overlay) {
         if self.active_count.load(Ordering::Relaxed) == 0 {
             return;
@@ -125,7 +125,7 @@ impl ToastQueue {
         self.render_at(surface, Instant::now());
     }
 
-    /// Deterministic variant of [`Self::render`] accepting an explicit timestamp.
+    /// deterministic variant of [`Self::render`] accepting an explicit timestamp.
     pub(crate) fn render_at(&self, surface: &Overlay, now: Instant) {
         if self.active_count.load(Ordering::Acquire) == 0
             || surface.width <= 0.0
@@ -254,10 +254,10 @@ impl Default for CaptureInner {
     }
 }
 
-/// Live hotkey rebind capture state machine shared between the input thread and the native
-/// Settings → PengVIn → Mods UI.
+/// live hotkey rebind capture state machine shared between the input thread and the native
+/// settings → PengVIn → Mods UI.
 ///
-/// Tracks currently held keyboard keys and gamepad buttons across polls so the activating
+/// tracks currently held keyboard keys and gamepad buttons across polls so the activating
 /// `Enter`/`Space`/`A` press never self-binds, and keeps cancelling/binding keys and buttons
 /// suppressed until release so they never leak into the Pause Settings menu.
 pub(crate) struct HotkeyCapture {
@@ -283,12 +283,12 @@ impl HotkeyCapture {
         }
     }
 
-    /// Lock-free check for whether a hotkey rebind capture is currently active.
+    /// lock-free check for whether a hotkey rebind capture is currently active.
     pub(crate) fn is_active(&self) -> bool {
         self.active_flag.load(Ordering::Acquire)
     }
 
-    /// Returns the `ActionId` currently being captured, if any.
+    /// returns the `ActionId` currently being captured, if any.
     pub(crate) fn target(&self) -> Option<ActionId> {
         if !self.is_active() {
             return None;
@@ -300,15 +300,15 @@ impl HotkeyCapture {
             .map(|c| c.action_id)
     }
 
-    /// Returns `true` once after a capture finishes or cancels so the native Settings UI can
+    /// returns `true` once after a capture finishes or cancels so the native Settings UI can
     /// immediately refresh the hotkey row.
     pub(crate) fn take_dirty(&self) -> bool {
         self.dirty.swap(false, Ordering::AcqRel)
     }
 
-    /// Starts capturing a replacement binding for `action_id`.
+    /// starts capturing a replacement binding for `action_id`.
     ///
-    /// Any currently held keyboard keys (`Enter`/`Space`/etc.) are already marked in `held_keys`
+    /// any currently held keyboard keys (`Enter`/`Space`/etc.) are already marked in `held_keys`
     /// so their repeats and release edges cannot self-bind; any currently held gamepad buttons
     /// (`A`/etc.) set `wait_pad_release` until all buttons are released.
     pub(crate) fn start(&self, action_id: ActionId) {
@@ -322,7 +322,7 @@ impl HotkeyCapture {
         self.active_flag.store(true, Ordering::Release);
     }
 
-    /// Cancels an active capture, suppressing any currently held keys/buttons until released and
+    /// cancels an active capture, suppressing any currently held keys/buttons until released and
     /// flagging the Settings UI as dirty.
     pub(crate) fn cancel(&self) -> bool {
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
@@ -334,7 +334,7 @@ impl HotkeyCapture {
         true
     }
 
-    /// Clears all active and held state on runtime shutdown.
+    /// clears all active and held state on runtime shutdown.
     pub(crate) fn reset(&self) {
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         *inner = CaptureInner::default();
@@ -343,7 +343,7 @@ impl HotkeyCapture {
         self.dirty.store(false, Ordering::Release);
     }
 
-    /// Returns whether `vk` must be withheld from the title and Pause Settings (either because
+    /// returns whether `vk` must be withheld from the title and Pause Settings (either because
     /// capture is active or because `vk` ended/cancelled capture and has not been released yet).
     pub(crate) fn captures_key(&self, vk: u8) -> bool {
         if self.active_flag.load(Ordering::Acquire) {
@@ -358,9 +358,9 @@ impl HotkeyCapture {
             .suppressed_keys[vk as usize]
     }
 
-    /// Processes a keyboard edge from the input layer.
+    /// processes a keyboard edge from the input layer.
     ///
-    /// Returns `(consumed, now_active)`. When `consumed` is `true`, the caller must withhold `vk`
+    /// returns `(consumed, now_active)`. when `consumed` is `true`, the caller must withhold `vk`
     /// from the title, Pause Settings, `ActionRegistry`, and mod callbacks.
     pub(crate) fn handle_key(
         &self,
@@ -424,9 +424,9 @@ impl HotkeyCapture {
         (inner.suppressed_keys[idx], false)
     }
 
-    /// Processes a polled gamepad button mask.
+    /// processes a polled gamepad button mask.
     ///
-    /// Returns `(suppressed_mask, handled_during_capture, now_active)`.
+    /// returns `(suppressed_mask, handled_during_capture, now_active)`.
     pub(crate) fn handle_pad(&self, buttons: u32, actions: &ActionRegistry) -> (u32, bool, bool) {
         let buttons = buttons & PAD_ALL_BUTTONS;
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
@@ -490,7 +490,7 @@ fn ui_scale(surface: &Overlay) -> f32 {
     by_h.min(by_w).clamp(0.65, 2.5)
 }
 
-/// Computes `Overlay::text` scale relative to PengVIn's resolution-aware HUD atlas.
+/// computes `Overlay::text` scale relative to PengVIn's resolution-aware HUD atlas.
 fn body_text_scale(surface: &Overlay, logical: f32) -> f32 {
     let shrink = (surface.height / 1080.0).clamp(0.70, 1.0);
     logical * shrink
@@ -919,7 +919,7 @@ mod tests {
         assert_eq!(cap.target(), None);
         assert!(!cap.take_dirty());
 
-        // Enter held when activating row -> repeat and release must NOT self-bind.
+        // enter held when activating row -> repeat and release must NOT self-bind.
         assert_eq!(cap.handle_key(VK_RETURN, true, 0, &actions), (false, false));
         cap.start(id);
         assert!(cap.is_active());
@@ -928,7 +928,7 @@ mod tests {
         assert_eq!(cap.handle_key(VK_RETURN, false, 0, &actions), (true, true));
         assert!(cap.is_active());
 
-        // Esc cancels capture without changing bindings, sets dirty once, and stays suppressed until release.
+        // esc cancels capture without changing bindings, sets dirty once, and stays suppressed until release.
         assert_eq!(cap.handle_key(VK_ESCAPE, true, 0, &actions), (true, false));
         assert!(!cap.is_active());
         assert!(cap.take_dirty());
@@ -940,7 +940,7 @@ mod tests {
         assert_eq!(actions.snapshot()[0].key, KeyChord::key(VK_F7));
         assert_eq!(actions.snapshot()[0].pad, PadChord::new(PAD_X));
 
-        // Space held when activating row -> ignored until release; Ctrl+G binds key and keeps pad.
+        // space held when activating row -> ignored until release; Ctrl+G binds key and keeps pad.
         assert_eq!(cap.handle_key(VK_SPACE, true, 0, &actions), (false, false));
         cap.start(id);
         assert_eq!(cap.handle_key(VK_SPACE, true, 0, &actions), (true, true));
@@ -965,7 +965,7 @@ mod tests {
         assert!(!cap.captures_key(VK_G));
         assert!(!cap.captures_key(VK_CONTROL));
 
-        // Backspace and Delete both clear key and pad chords to Unbound and stay suppressed until release.
+        // backspace and Delete both clear key and pad chords to Unbound and stay suppressed until release.
         for clear_vk in [VK_BACK, VK_DELETE] {
             actions.rebind(id, KeyChord::key(VK_F7), PadChord::new(PAD_X));
             cap.start(id);
@@ -996,18 +996,18 @@ mod tests {
 
         let cap = HotkeyCapture::new();
 
-        // Pad A is currently held when activating the row.
+        // pad A is currently held when activating the row.
         assert_eq!(cap.handle_pad(PAD_A, &actions), (0, false, false));
         cap.start(id);
         assert!(cap.is_active());
 
-        // Held A must not self-bind.
+        // held A must not self-bind.
         assert_eq!(cap.handle_pad(PAD_A, &actions), (PAD_A, true, true));
         assert!(cap.is_active());
         assert_eq!(cap.handle_pad(0, &actions), (0, true, true));
         assert!(cap.is_active());
 
-        // Build peak chord LB + RB + View, then release View while LB + RB stay held.
+        // build peak chord LB + RB + View, then release View while LB + RB stay held.
         assert_eq!(
             cap.handle_pad(PAD_LEFT_SHOULDER, &actions),
             (PAD_LEFT_SHOULDER, true, true)
@@ -1020,7 +1020,7 @@ mod tests {
         assert_eq!(cap.handle_pad(peak, &actions), (peak, true, true));
         assert!(cap.is_active());
 
-        // Releasing View commits the peak chord and suppresses still-held LB + RB until released.
+        // releasing View commits the peak chord and suppresses still-held LB + RB until released.
         let remaining = PAD_LEFT_SHOULDER | PAD_RIGHT_SHOULDER;
         assert_eq!(cap.handle_pad(remaining, &actions), (remaining, true, false));
         assert!(!cap.is_active());
@@ -1028,7 +1028,7 @@ mod tests {
         assert_eq!(actions.snapshot()[0].key, KeyChord::key(VK_F7));
         assert_eq!(actions.snapshot()[0].pad, PadChord::new(peak));
 
-        // Remaining held buttons stay suppressed until released.
+        // remaining held buttons stay suppressed until released.
         assert_eq!(cap.handle_pad(remaining, &actions), (remaining, false, false));
         assert_eq!(
             cap.handle_pad(PAD_LEFT_SHOULDER, &actions),

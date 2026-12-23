@@ -4,7 +4,7 @@ use morfin_shader::{
 };
 use sha2::{Digest, Sha256};
 
-// Shipped compute:125 — CSComputeSkinningRigidVelocity_1c34db0a_Wrapped (940b142d).
+// shipped compute:125 — CSComputeSkinningRigidVelocity_1c34db0a_Wrapped (940b142d).
 const RIGID_SKINNING_VELOCITY_LEN: usize = 10_624;
 const RIGID_SKINNING_VELOCITY_SHA256: [u8; 32] = [
     0x92, 0x86, 0x12, 0x24, 0x14, 0x96, 0xf6, 0x9f, 0x29, 0x19, 0xd9, 0x8d, 0x42, 0xab, 0xd6, 0xe3,

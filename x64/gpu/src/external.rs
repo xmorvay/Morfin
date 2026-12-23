@@ -67,7 +67,7 @@ pub fn device() -> Option<Device> {
     let vk = backend::get()?;
     let ctx = vk.ctx;
     let e = &ctx.extensions;
-    // The title's auto exposure (FidelityFX's SPD pass) needs compute derivatives.
+    // the title's auto exposure (FidelityFX's SPD pass) needs compute derivatives.
     let needs = [(e.compute_derivative_groups.iter().any(|&on| on), "VK_KHR_compute_shader_derivatives")];
     let missing = needs.iter().filter_map(|&(on, name)| (!on).then_some(name)).collect();
     Some(Device {
@@ -310,7 +310,7 @@ pub fn upscale(
         &[
             (VK_R32_SFLOAT, FFX_R32_FLOAT),
             (VK_R32G32_SFLOAT, FFX_R32G32_FLOAT),
-            // The title's (seen in a run): the library reads its first texel's red.
+            // the title's (seen in a run): the library reads its first texel's red.
             (VK_R32G32B32A32_SFLOAT, FFX_R32G32B32A32_FLOAT),
             (VK_R16_SFLOAT, FFX_R16_FLOAT),
             (VK_R16G16_SFLOAT, FFX_R16G16_FLOAT),

@@ -58,7 +58,7 @@ pub(crate) struct ImageSlotWords {
     pub slot: [u32; 8],
 }
 
-/// The title's bias, plus `log2(render / output)` on its anisotropic mipmapped samplers (its textures'), which it
+/// the title's bias, plus `log2(render / output)` on its anisotropic mipmapped samplers (its textures'), which it
 /// leaves at 0 at every render size: a texture is then sampled for the output's pixels, as the upscaler rebuilds them.
 /// shortcut: samplers the title made before a live upscaler change keep the old scale, until it remakes them.
 pub(crate) fn lod_bias(desc: &SamplerDesc) -> f32 {

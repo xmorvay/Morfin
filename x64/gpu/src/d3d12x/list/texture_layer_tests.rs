@@ -25,7 +25,7 @@ fn release(object: This) {
     slot::<extern "win64" fn(This) -> u32>(object, 0x10)(object);
 }
 
-/// One texture barrier in D3D12's layout.
+/// one texture barrier in D3D12's layout.
 #[repr(C)]
 struct Moved {
     sync: [u32; 2],

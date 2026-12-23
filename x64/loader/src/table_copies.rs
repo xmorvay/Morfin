@@ -481,7 +481,7 @@ fn pin_worker() {
 struct CompactDrain<'a> {
     lanes: &'a Lanes,
     advanced: Box<[(usize, u64); MAX_LANES]>,
-    /// Each lane's `claimed` as the previous drain read it once it had read every lane's
+    /// each lane's `claimed` as the previous drain read it once it had read every lane's
     /// `published`: a record below it was claimed before then, and is a straggler when it comes
     /// only now.
     prev_claimed: Box<[u64; MAX_LANES]>,
@@ -596,7 +596,7 @@ fn scan_lanes_for_pool(
         if lost {
             mark_all();
         }
-        // Release store after all `mark_slot` / `mark_all` calls so the lock-free fast path never
+        // release store after all `mark_slot` / `mark_all` calls so the lock-free fast path never
         // returns before every scanned record's dirty bit is visible.
         cursor.store(next, Ordering::Release);
     }
@@ -639,7 +639,7 @@ impl<'a> CompactDrain<'a> {
                 self.taken[l] = taken;
             }
         }
-        // Claims read once all lanes were: a record claimed below this second reading may predate one this drain takes, so the next drain hands it over as a straggler.
+        // claims read once all lanes were: a record claimed below this second reading may predate one this drain takes, so the next drain hands it over as a straggler.
         let made = self.lanes.made();
         let mut pending = false;
         for l in 0..made {
@@ -680,11 +680,11 @@ impl<'a> CompactDrain<'a> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum DrainPace {
-    /// A lane overflowed or saw a heavy burst: drain again without waiting.
+    /// a lane overflowed or saw a heavy burst: drain again without waiting.
     Immediate,
-    /// Records came, or a claim was still in flight: re-check soon without spinning.
+    /// records came, or a claim was still in flight: re-check soon without spinning.
     Short,
-    /// Normal cadence (1 ms).
+    /// normal cadence (1 ms).
     Idle,
 }
 
@@ -803,7 +803,7 @@ mod tests {
         entry.extend(jmp_rel.to_le_bytes());
         assert!(entry.len() <= stub_off);
 
-        // Return epilogue at ret_off: restore non-volatile regs and return.
+        // return epilogue at ret_off: restore non-volatile regs and return.
         let epilogue = [
             0x41, 0x5f, 0x41, 0x5e, 0x41, 0x5d, 0x41, 0x5c, 0x5f, 0x5e, 0x5d, 0x5b, 0xc3,
         ];

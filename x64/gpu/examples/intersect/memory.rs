@@ -13,7 +13,7 @@ pub(super) const FIXED: Regions = Regions {
     rays: RAYS,
     out: OUT,
 };
-// Offset zero is the shader's fallback for an out-of-window access.
+// offset zero is the shader's fallback for an out-of-window access.
 pub(super) const COMPACT: Regions = Regions {
     nodes: PAGE as u64,
     rays: (PAGE + BYTES) as u64,
@@ -22,7 +22,7 @@ pub(super) const COMPACT: Regions = Regions {
 
 pub(super) struct Memory(Option<Rebased>);
 
-// Holds what `new` has made so far, so that dropping it after a failed step frees exactly that.
+// holds what `new` has made so far, so that dropping it after a failed step frees exactly that.
 struct Rebased {
     ctx: &'static VkContext,
     arena: Option<VkBufferAlloc>,

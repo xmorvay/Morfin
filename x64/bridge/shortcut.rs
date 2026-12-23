@@ -1,6 +1,6 @@
-//! F10 and the settings chord use the game's own pause flow. Do not attach the
+//! F10 and the settings chord use the game's own pause flow. do not attach the
 //! standalone settings overlay to the input loop, including during startup.
-//! Only the title UI thread can dispatch a navigation event. GameInput can ask
+//! only the title UI thread can dispatch a navigation event. GameInput can ask
 //! it to do so, but never owns a title context or a UI pointer.
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};

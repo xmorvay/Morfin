@@ -1,7 +1,7 @@
-//! The splash's version line font: generated data whose generator has been removed; edit by hand. Cal Sans SemiBold,
+//! the splash's version line font: generated data whose generator has been removed; edit by hand. cal Sans SemiBold,
 //! SIL Open Font License 1.1 (https://github.com/calcom/sans).
 
-/// One glyph: its character, how far the pen moves after it, where its bitmap sits from the pen on
+/// one glyph: its character, how far the pen moves after it, where its bitmap sits from the pen on
 /// the baseline (left, and top: negative is above it), its size, and its coverage bytes in hex.
 pub(crate) struct Glyph {
     pub ch: char,
@@ -13,7 +13,7 @@ pub(crate) struct Glyph {
     pub hex: &'static str,
 }
 
-/// The height of a digit above the baseline, and the most any glyph has above and below it.
+/// the height of a digit above the baseline, and the most any glyph has above and below it.
 pub(crate) const CAP: u32 = 36;
 pub(crate) const ASCENT: u32 = 36;
 pub(crate) const DESCENT: u32 = 1;

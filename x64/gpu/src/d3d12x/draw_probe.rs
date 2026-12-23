@@ -1,15 +1,15 @@
 //! `dev.draw_probe`: finds which shaders draw a part of the picture, while the title runs.
 //!
-//! The setting names a folder. A thread looks at it five times a second:
-//! - `skip`: program ids in hex (`3648eefc`), one a line, `#` starts a comment. Every draw whose pipeline holds one of
-//!   them is not recorded, from the next list on. Writing the file again changes the set; an empty or removed file
-//!   skips nothing. Halving the set and looking at the screen finds the shader that draws a pixel.
+//! the setting names a folder. a thread looks at it five times a second:
+//! - `skip`: program ids in hex (`3648eefc`), one a line, `#` starts a comment. every draw whose pipeline holds one of
+//!   them is not recorded, from the next list on. writing the file again changes the set; an empty or removed file
+//!   skips nothing. halving the set and looking at the screen finds the shader that draws a pixel.
 //! - `census` (any content, a number of milliseconds or empty for 100): for that long, every draw is counted by its
 //!   pipeline's programs and targets, then `census-N.txt` lists them in the order first drawn, and `census` is removed.
-//! - `dump`: program ids as in `skip`. The next draw that uses one writes its code as the card's machine code,
+//! - `dump`: program ids as in `skip`. the next draw that uses one writes its code as the card's machine code,
 //!   `program-ID-STAGE-wave32|wave64.bin`, once each; then `dump` is removed.
 //!
-//! Off (no folder), a draw reads one atomic.
+//! off (no folder), a draw reads one atomic.
 
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
@@ -44,7 +44,7 @@ struct Key {
 
 static COUNTS: Mutex<BTreeMap<Key, (u64, u64)>> = Mutex::new(BTreeMap::new());
 
-/// Starts the folder's watcher: once, from the settings.
+/// starts the folder's watcher: once, from the settings.
 pub fn start(dir: Option<PathBuf>) {
     static STARTED: OnceLock<()> = OnceLock::new();
     let Some(dir) = dir else { return };

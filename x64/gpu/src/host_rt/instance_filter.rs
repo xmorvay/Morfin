@@ -1,4 +1,4 @@
-//! The title emits placeholder TLAS instances with all-zero `3×4` transforms; invalid ones become inactive (identity, `mask = 0`,
+//! the title emits placeholder TLAS instances with all-zero `3×4` transforms; invalid ones become inactive (identity, `mask = 0`,
 //! reference 0) to satisfy `VUID-VkTransformMatrixKHR-matrix-03799`, matching the guest software traversal on RDNA4.
 
 use crate::host_rt::kernels::{REMAP_ROW_FLAGS, REMAP_ROW_LEFT};
@@ -11,7 +11,7 @@ pub const IDENTITY_TRANSFORM_3X4: [[f32; 4]; 3] = [
     [0.0, 0.0, 1.0, 0.0],
 ];
 
-/// Keeps `instanceCustomIndex` and clears the 8-bit `mask` (bits `[31:24]`) of `instanceCustomIndexAndMask`.
+/// keeps `instanceCustomIndex` and clears the 8-bit `mask` (bits `[31:24]`) of `instanceCustomIndexAndMask`.
 pub const INSTANCE_CUSTOM_INDEX_MASK: u32 = 0x00FF_FFFF;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -37,7 +37,7 @@ impl FilterStats {
     }
 }
 
-/// Computed in `f64` to avoid spurious `f32` underflow (uniform `1e-15` scale) or intermediate overflow on mixed-scale axes.
+/// computed in `f64` to avoid spurious `f32` underflow (uniform `1e-15` scale) or intermediate overflow on mixed-scale axes.
 #[inline]
 pub fn determinant_3x3_f64(matrix: &[[f32; 4]; 3]) -> f64 {
     let a = f64::from(matrix[0][0]);

@@ -1,4 +1,4 @@
-//! Only observe successfully prepared direct commands. A bounded opt-in test
+//! only observe successfully prepared direct commands. a bounded opt-in test
 //! compares independent Vulkan output after the original host list retires.
 #[path = "fidelity.rs"]
 mod fidelity;
@@ -101,9 +101,9 @@ pub(crate) struct Probe {
     name: String,
 }
 
-// Remember only numeric slot hints between probes. Every descriptor and
+// remember only numeric slot hints between probes. every descriptor and
 // resource has to be resolved and pinned again on the current command list.
-// A pipeline can serve many unrelated materials. Match the inline argument
+// a pipeline can serve many unrelated materials. match the inline argument
 // blocks actually consumed by that specific shader, not the draw order.
 #[derive(Clone, Default, PartialEq, Eq)]
 struct Arguments(Vec<(u8, Vec<u32>)>);
@@ -133,7 +133,7 @@ impl Arguments {
 }
 #[derive(Default)]
 struct Viewed {
-    // Numbers only. No retained heap pointer, owner, or GPU allocation.
+    // numbers only. no retained heap pointer, owner, or GPU allocation.
     entries: std::collections::VecDeque<(Arguments, Vec<u32>)>,
     retry: Option<(Arguments, u64)>,
     visible: u8,
@@ -145,8 +145,8 @@ impl Viewed {
         } else {
             None
         };
-        // Dynamic indices can alternate across objects with identical roots.
-        // Prefer new misses and retain previous misses within the slot limit.
+        // dynamic indices can alternate across objects with identical roots.
+        // prefer new misses and retain previous misses within the slot limit.
         // Direct and statically resolved views need no history.
         let prior = self
             .entries
@@ -176,7 +176,7 @@ fn view_history() -> &'static Mutex<ViewHistory> {
     HISTORY.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-// Bounded isolated comparisons per selected PSO. Keep the normal sampler
+// bounded isolated comparisons per selected PSO. keep the normal sampler
 // unchanged when no explicit selection is present.
 fn live_materials() -> Option<&'static HashSet<String>> {
     static KEYS: OnceLock<Option<HashSet<String>>> = OnceLock::new();
@@ -199,7 +199,7 @@ fn live_materials() -> Option<&'static HashSet<String>> {
     })
     .as_ref()
 }
-// Keep the title state for unmeasured materials. Keys include the
+// keep the title state for unmeasured materials. keys include the
 // unmodified shaders and fixed state, never a transient texture index.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum MipPolicy {
@@ -229,8 +229,8 @@ fn color_probe() -> bool {
     static ACTIVE: OnceLock<bool> = OnceLock::new();
     *ACTIVE.get_or_init(|| std::env::var("MORFIN_COLOR_PROBE").as_deref() == Ok("1"))
 }
-// A stream can still be transitioning when the first matching mesh is
-// recorded. Only a successfully prepared handoff consumes a sample, with a
+// a stream can still be transitioning when the first matching mesh is
+// recorded. only a successfully prepared handoff consumes a sample, with a
 // separate hard cap on retries even if the resource is never available.
 fn attempt_limit(limit: u8, paired: bool, rejected: u8) -> u8 {
     if paired {
@@ -260,7 +260,7 @@ pub(super) fn before_draw(s: &mut State, list: &HostList, call: Call) -> Option<
     {
         return None;
     }
-    // Do not consume a pipeline's single validation sample with an early
+    // do not consume a pipeline's single validation sample with an early
     // offscreen meshlet if the caller requested large world draws.
     if let Call::Mesh(groups) = call {
         static MIN: OnceLock<u32> = OnceLock::new();
@@ -320,15 +320,15 @@ pub(super) fn before_draw(s: &mut State, list: &HostList, call: Call) -> Option<
                     .clamp(1, 8)
             });
             let paired = color_probe();
-            // An occluded draw is useful for checking the depth test, but
-            // provides no color sample. Bound retries even if the object never
-            // becomes visible. The process-wide budget is still enforced.
+            // an occluded draw is useful for checking the depth test, but
+            // provides no color sample. bound retries even if the object never
+            // becomes visible. the process-wide budget is still enforced.
             let attempts = attempt_limit(limit, paired, sample.rejected);
             if sample.count >= attempts || frame < sample.next {
                 return;
             }
-            // Retry the material that actually missed, if it is still visible.
-            // Do not starve other materials when that object leaves the frame.
+            // retry the material that actually missed, if it is still visible.
+            // do not starve other materials when that object leaves the frame.
             {
                 let history = view_history().lock().unwrap_or_else(|e| e.into_inner());
                 if let Some(v) = history.get(k) {
@@ -343,8 +343,8 @@ pub(super) fn before_draw(s: &mut State, list: &HostList, call: Call) -> Option<
                     }
                 }
             }
-            // Rotate through repeated commands: the first meshlet of a PSO
-            // can remain occluded forever. Sparse keys wait a few frames.
+            // rotate through repeated commands: the first meshlet of a PSO
+            // can remain occluded forever. sparse keys wait a few frames.
             if sample.skip > 0 {
                 sample.skip -= 1;
                 return;
@@ -359,8 +359,8 @@ pub(super) fn before_draw(s: &mut State, list: &HostList, call: Call) -> Option<
                     _ => 0,
                 }
             };
-            // Consume more of the camera sweep while a rare material is
-            // still visible. Standard replay cadence is unchanged.
+            // consume more of the camera sweep while a rare material is
+            // still visible. standard replay cadence is unchanged.
             let (repeat, gap) = if color_probe() { (40, 14) } else { (96, 34) };
             sample.next = frame.saturating_add(repeat);
             NEXT.store(frame.saturating_add(gap), Release);
@@ -381,8 +381,8 @@ pub(super) fn before_draw(s: &mut State, list: &HostList, call: Call) -> Option<
         if enabled()
             && let Call::Mesh(n) = call
         {
-            // In handoff mode this is the head of a split, before the
-            // ordinary dispatch path. Do not prepare every candidate twice
+            // in handoff mode this is the head of a split, before the
+            // ordinary dispatch path. do not prepare every candidate twice
             // while waiting for the requested frame, groups or sample slot.
             if handoff::active() && (s.masked_out() || s.prepare_for(list, true).is_none()) {
                 return;
@@ -410,7 +410,7 @@ pub(super) fn before_draw(s: &mut State, list: &HostList, call: Call) -> Option<
     probe
 }
 
-// Only use title-backed, bound ranges. Do not substitute zeros or another
+// only use title-backed, bound ranges. do not substitute zeros or another
 // buffer when the most recent write belongs to a GPU queue.
 fn bytes(addr: u64, len: u64) -> Option<Vec<u8>> {
     if addr == 0
@@ -435,8 +435,8 @@ fn prepare(s: &State, list: &HostList, k: &str, n: u32, first: u32) -> Option<Bo
     if TOTAL.fetch_add(1, Relaxed) >= 16 {
         return None;
     }
-    // Preserve masked channels from the target before either renderer has
-    // performed this draw. Never import the reference result as the initial state.
+    // preserve masked channels from the target before either renderer has
+    // performed this draw. never import the reference result as the initial state.
     if packet.format == 24 && packet.state.attachments[0].colorWriteMask != 15 {
         let [width, height] = packet.size;
         if unsafe { tx.texture.GetDesc() }.Format.0 != 24 {
@@ -461,7 +461,7 @@ fn prepare(s: &State, list: &HostList, k: &str, n: u32, first: u32) -> Option<Bo
         );
         barriers::record_textures(&list.list, &[before]);
         // SAFETY: both are same-format, single-sample 2D images of exactly
-        // the target size. The list keeps the source and destination alive.
+        // the target size. the list keeps the source and destination alive.
         unsafe {
             use crate::host::transition;
             list.list.ResourceBarrier(&[transition(
@@ -507,7 +507,7 @@ pub(super) fn finish(list: &HostList, probe: Box<Probe>) -> Option<()> {
         primary
     } else {
         let h = host()?;
-        // This list just drew to the single-subresource RT. Restore its layout on
+        // this list just drew to the single-subresource RT. restore its layout on
         // success and allocation failure before any more host draws can be added.
         let [before, after] = barriers::around(
             &tx.texture,
@@ -585,7 +585,7 @@ pub(crate) fn present(stage: &mut Presenter) {
         let groups = mesh.groups;
         let pixel_stage = !packet.pixel.is_empty();
         let args = Arguments::from_draw(&packet);
-        // D3D12 did not change RT0 for occluded draws. Keep the full
+        // D3D12 did not change RT0 for occluded draws. keep the full
         // validation draw and view feedback but skip redundant color trials.
         let plane = (w as usize) * (h as usize);
         let result = if targets == 6
@@ -740,7 +740,7 @@ pub(crate) fn present(stage: &mut Presenter) {
     let mut rgb_within_one = 0usize;
     let mut written_equal = 0usize;
     let mut alpha = [[0usize; 4]; 2];
-    // SAFETY: only submitted and retired lists reach READY. Check the actual
+    // SAFETY: only submitted and retired lists reach READY. check the actual
     // allocation and row stride before inspecting a single readback byte.
     let (equal, host_nonzero) = unsafe {
         if pitch < row
@@ -821,9 +821,9 @@ pub(crate) fn present(stage: &mut Presenter) {
     );
 }
 
-// Snapshot only the texture actually named by this draw. Copy on its own
+// snapshot only the texture actually named by this draw. copy on its own
 // host command list so preceding rendering and resource barriers are respected.
-// The Vulkan consumer runs only after the corresponding D3D12 fence retires.
+// the Vulkan consumer runs only after the corresponding D3D12 fence retires.
 fn snapshot(
     s: &State,
     list: &HostList,
@@ -842,7 +842,7 @@ fn snapshot(
         tracing::info!(?input, "Morfin: native image unbound");
         return None;
     }
-    // Use the host's cast/alias registry. Never treat a placed address as a
+    // use the host's cast/alias registry. never treat a placed address as a
     // resource pointer or guess which allocation is bound there.
     let resolved = crate::descriptor::host::placed_texture(view);
     let (object, streamed, view) = match resolved.as_ref().unwrap_or(view) {
@@ -852,8 +852,8 @@ fn snapshot(
             (Some((pin, tx)), None, view)
         }
         view if crate::texevents::takes(view) => {
-            // Lookup returns adjusted first mip and count for the resident range.
-            // Never initiate a drain or promote a still-streaming level here.
+            // lookup returns adjusted first mip and count for the resident range.
+            // never initiate a drain or promote a still-streaming level here.
             let (owner, mut words) = crate::texevents::lookup(view).ok()?;
             if !owner.ready()
                 || owner.unlanded()
@@ -878,12 +878,12 @@ fn snapshot(
     } else {
         streamed.as_ref()?.made()?
     };
-    // Streamed mip intervals stay read-only for this recording. The host
-    // retains the stream owner through retirement. Never cache render targets.
+    // streamed mip intervals stay read-only for this recording. the host
+    // retains the stream owner through retirement. never cache render targets.
     let cached = if frame::requested() {
         use windows::core::Interface;
-        // The same resource and SRV may be referenced by hundreds of
-        // materials. Never reuse a renderable view or span a write epoch.
+        // the same resource and SRV may be referenced by hundreds of
+        // materials. never reuse a renderable view or span a write epoch.
         let writes =
             D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET.0 | D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL.0;
         let read_only = p.stages.iter().all(|s| {
@@ -922,14 +922,14 @@ fn snapshot(
         "Morfin: native image input"
     );
     let volume = d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D;
-    // A volume has one subresource per mip, not one per Z slice.
+    // a volume has one subresource per mip, not one per Z slice.
     let layers = if volume {
         1
     } else {
         u32::from(d.DepthOrArraySize)
     };
     let one_d = d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE1D;
-    // A single scanline can be a long color lookup table. Keep the tighter
+    // a single scanline can be a long color lookup table. keep the tighter
     // snapshot cap for surfaces and the allocation budget for all dimensions.
     let max_width = if one_d {
         u64::from(D3D12_REQ_TEXTURE1D_U_DIMENSION)
@@ -1032,7 +1032,7 @@ fn snapshot(
     if levels == 0 || levels > 15 {
         return None;
     }
-    // D3D12 numbers mips within each array layer. The destination may have
+    // D3D12 numbers mips within each array layer. the destination may have
     // fewer levels than the source, so calculate both strides independently.
     let subresources = || {
         (0..layers).flat_map(|layer| {
@@ -1063,8 +1063,8 @@ fn snapshot(
             for (_, mip) in subresources() {
                 let layout = list.layout_of_now(tx, mip)?;
                 let shader = barriers::holds(layout, barriers::ACCESS_SHADER_RESOURCE);
-                // The title can leave a resource in UAV or COPY_DEST between
-                // command lists. Follow the host's block-read path, bracket
+                // the title can leave a resource in UAV or COPY_DEST between
+                // command lists. follow the host's block-read path, bracket
                 // each mip and restore its exact incoming scope.
                 if !shader
                     && !(frame::requested()
@@ -1122,7 +1122,7 @@ fn snapshot(
         layers
     };
     let device = &host()?.device;
-    // The frame path stages a packed linear upload. Only the legacy
+    // the frame path stages a packed linear upload. only the legacy
     // comparison and handoff paths require importable D3D images.
     let requested = D3D12_RESOURCE_DESC {
         Dimension: d.Dimension,
@@ -1183,7 +1183,7 @@ fn snapshot(
         Input::Linear(u) => u.resource(),
         Input::Image(t) => t.resource(),
     };
-    // Retain the COM resources even if a later descriptor fails validation.
+    // retain the COM resources even if a later descriptor fails validation.
     list.hold(Box::new(dst.clone()));
     if let Some((pin, tx)) = &object {
         list.hold(Box::new(tx.clone()));
@@ -1195,7 +1195,7 @@ fn snapshot(
     if !prepare.is_empty() {
         barriers::record_textures(&list.list, &prepare);
     }
-    // SAFETY: the validated view covers complete subresources with one sample. Its
+    // SAFETY: the validated view covers complete subresources with one sample. its
     // first mip becomes level zero and every following level halves in lockstep.
     unsafe {
         list.list.ResourceBarrier(&[transition(
@@ -1340,9 +1340,9 @@ fn packet(
     Some((packet, tx))
 }
 
-// Pipeline identities include the unmodified title shaders and the fixed
-// graphics state. Only these full-coverage, no-depth, no-blend procedural
-// targets have been compared against the original host output. Never replace
+// pipeline identities include the unmodified title shaders and the fixed
+// graphics state. only these full-coverage, no-depth, no-blend procedural
+// targets have been compared against the original host output. never replace
 // arbitrary three-vertex draws or draws whose coverage depends on a mask.
 fn verified_target(key: &str) -> Option<([u32; 2], u32)> {
     match key {
@@ -1417,7 +1417,7 @@ fn route(s: &State, list: &HostList, k: &str, size: [u32; 2], format: u32) -> Op
         barriers::ACCESS_COPY_DEST,
     );
     barriers::record_textures(&list.list, &[before]);
-    // SAFETY: the imported image has completed and is in COMMON. The list
+    // SAFETY: the imported image has completed and is in COMMON. the list
     // retains both resources and restores the title's single RT subresource.
     unsafe {
         let src = shared.resource();
@@ -1446,8 +1446,8 @@ fn route(s: &State, list: &HostList, k: &str, size: [u32; 2], format: u32) -> Op
     Some(())
 }
 
-/// Read on the presentation thread, only after this exact command list has
-/// retired. Drop padding between rows. Never seed a draw from its own output.
+/// read on the presentation thread, only after this exact command list has
+/// retired. drop padding between rows. never seed a draw from its own output.
 type Readback = (ID3D12Resource, D3D12_PLACED_SUBRESOURCE_FOOTPRINT);
 struct Planes {
     colors: Vec<Arc<resource::HostTexture>>,
@@ -1512,7 +1512,7 @@ fn plane_bytes((buffer, footprint): &Readback, [w, h]: [u32; 2], stride: usize) 
     (result.len() == row * rows).then_some(result)
 }
 
-// A D32_FLOAT_S8X24 texture has two separate copy planes. Preserve both
+// a D32_FLOAT_S8X24 texture has two separate copy planes. preserve both
 // across the draw, along with every bound color channel (including masked ones).
 fn read_planes(
     list: &HostList,
@@ -1539,7 +1539,7 @@ fn read_planes(
                 ok = false;
                 break;
             };
-            // Keep earlier copies live even if a subsequent allocation fails.
+            // keep earlier copies live even if a subsequent allocation fails.
             list.hold(Box::new((copy.0.clone(), tx.clone())));
             reads.push(copy);
         }
@@ -1615,7 +1615,7 @@ fn prepare_mesh(
             .as_str()
     };
     let color = !s.targets.is_empty();
-    // When requested, log only the last completed validation step for a
+    // when requested, log only the last completed validation step for a
     // rejected draw, never the descriptor addresses or the actual contents.
     struct Audit<'a> {
         key: &'a str,
@@ -1778,8 +1778,8 @@ fn prepare_mesh(
                 continue;
             }
             (&Root::View(a, 0), InputKind::RootBuffer) if frame => {
-                // A sizeless SRV points to the tail of its original allocation.
-                // Match State::root_srv, never extend it to the containing
+                // a sizeless SRV points to the tail of its original allocation.
+                // match State::root_srv, never extend it to the containing
                 // D3D upload slab or read an arbitrary range through the CPU.
                 audit.phase = "unsized root";
                 if crate::shadow::in_null_page(a) {
@@ -1870,8 +1870,8 @@ fn prepare_mesh(
             }
             _ => return None,
         };
-        // Candidate slots come exclusively from the draw's bound, CPU-current
-        // index SRV. Never read an owned GPU buffer through its CPU shadow.
+        // candidate slots come exclusively from the draw's bound, CPU-current
+        // index SRV. never read an owned GPU buffer through its CPU shadow.
         if color && input.kind == InputKind::Buffer && plan.resource_word.is_some() {
             for read in plan.views.iter().filter(|r| {
                 r.table_slot == input.slot
@@ -1921,8 +1921,8 @@ fn prepare_mesh(
         }
         audit.phase = "buffer source";
         audit.count = len;
-        // Material commands can name several sub-2 MiB views in one packet.
-        // Keep their GPU-owned ranges resident too, preserving the small CPU limit.
+        // material commands can name several sub-2 MiB views in one packet.
+        // keep their GPU-owned ranges resident too, preserving the small CPU limit.
         if large
             && input.kind == InputKind::Buffer
             && (len > 2 * 1024 * 1024 || (color && len >= 32768 && pinned.is_some()))
@@ -2006,7 +2006,7 @@ fn prepare_mesh(
         audit.phase = "material image capacity";
         return None;
     }
-    // An unimportable view must not claim the only textured sample. Limit
+    // an unimportable view must not claim the only textured sample. limit
     // attempts separately so partial copies cannot consume unbounded memory.
     struct Reservation(Option<&'static AtomicUsize>);
     impl Drop for Reservation {
@@ -2056,7 +2056,7 @@ fn prepare_mesh(
             return None;
         }
     } else if !frame && desc.Width * u64::from(desc.Height) > 262144 {
-        // Bound transient memory even if several command lists retire together.
+        // bound transient memory even if several command lists retire together.
         static WIDE: AtomicUsize = AtomicUsize::new(0);
         if total_gpu > 64 * 1024 * 1024 {
             if WIDE.fetch_add(1, Relaxed) >= 1 {
@@ -2088,7 +2088,7 @@ fn prepare_mesh(
                     View::ConsoleSampler(mut words) => {
                         let host = crate::mip_bias::adjust_console(&words);
                         if policy == MipPolicy::Title {
-                            // Retain the title's explicit bias, without another
+                            // retain the title's explicit bias, without another
                             // render-scale adjustment for this material.
                             let title = crate::sampler::console(&words);
                             return Some((
@@ -2104,7 +2104,7 @@ fn prepare_mesh(
                         {
                             return Some((host, host.MipLODBias));
                         }
-                        // Modify a private copy only. Reuse the same scale, filtering,
+                        // modify a private copy only. reuse the same scale, filtering,
                         // limits and address modes as the host descriptor.
                         words[12] = 0;
                         let native = crate::mip_bias::adjust_console(&words);
@@ -2157,14 +2157,14 @@ fn prepare_mesh(
         })?;
         packet.textures.push(image);
     }
-    // Only the indexed table sees these views. Keep explicit descriptors
+    // only the indexed table sees these views. keep explicit descriptors
     // first and never let a failed import shift a later shader's lookup.
     audit.phase = "heap image import";
     let static_count = packet.textures.len();
     let requested = indirect.len();
     for (i, (source, index, handle)) in indirect.into_iter().enumerate() {
         let view = crate::descriptor::view(handle);
-        // A null SRV is a real D3D12 descriptor. An absent descriptor,
+        // a null SRV is a real D3D12 descriptor. an absent descriptor,
         // rejected format or failed snapshot still counts as unresolved.
         if matches!(view.as_ref(), Some(View::Shader(0, _))) {
             packet.heaps.bind_null_srv(index);
@@ -2221,15 +2221,15 @@ fn prepare_mesh(
             .map_err(|error| tracing::info!(key=k,%error,"Morfin: material unavailable"))
             .ok()?;
         if (frame || following) && incomplete {
-            // Leave the original command on the host. The first draw can
+            // leave the original command on the host. the first draw can
             // still learn its own accesses without losing a valid prefix.
             audit.phase = "batch material discovery";
             return None;
         }
     }
     audit.phase = "GPU handoff";
-    // Small pinned buffers, including root SRVs and CBVs, already belong
-    // to this command list. Pack them beside the large geometry instead of
+    // small pinned buffers, including root SRVs and CBVs, already belong
+    // to this command list. pack them beside the large geometry instead of
     // reading them back and uploading the same bytes again on the CPU.
     if large && color && !resident.is_empty() && !sources.is_empty() {
         let bytes = resident.iter().chain(&sources).try_fold(0u64, |n, s| {
@@ -2247,8 +2247,8 @@ fn prepare_mesh(
             resident.append(&mut sources);
         }
     }
-    // In frame mode publishing the geometry ends preparation. Do all
-    // fallible reads first. Preserve the original order on the live path.
+    // in frame mode publishing the geometry ends preparation. do all
+    // fallible reads first. preserve the original order on the live path.
     let record = |sources: &mut Vec<MeshSource>| {
         if sources.is_empty() {
             return Some(None);
@@ -2319,8 +2319,8 @@ fn prepare_mesh(
         mesh_read,
     }))
 }
-// Valid only while the original sources are pinned by this exact prefix.
-// Matching a guest address alone would alias recycled shadow allocations.
+// valid only while the original sources are pinned by this exact prefix.
+// matching a guest address alone would alias recycled shadow allocations.
 #[derive(Clone, Copy)]
 struct Interval {
     slot: usize,
@@ -2364,7 +2364,7 @@ struct MeshSource {
     src: ID3D12Resource,
     offset: u64,
     len: u64,
-    /// Keep a pooled allocation alive in addition to the backing buffer.
+    /// keep a pooled allocation alive in addition to the backing buffer.
     pin: Option<Arc<crate::shadow::Shadow>>,
 }
 struct MeshRead {
@@ -2516,8 +2516,8 @@ fn bound_source(
     })
 }
 
-/// Preserve the exact descriptor ranges, including FirstElement and slab offset.
-/// No host mapping is requested for these geometry bytes.
+/// preserve the exact descriptor ranges, including FirstElement and slab offset.
+/// no host mapping is requested for these geometry bytes.
 fn share_geometry(
     list: &HostList,
     mut sources: Vec<MeshSource>,
@@ -2527,8 +2527,8 @@ fn share_geometry(
 ) -> Result<morfin_vk::vk::interop::MeshBuffer, String> {
     use crate::{barriers::Wait, host::transition};
     let device = &host().ok_or("missing device")?.device;
-    // The thin translator admits only read-only state updates between
-    // these draws. All ranges in the first copy stay pinned by list.hold.
+    // the thin translator admits only read-only state updates between
+    // these draws. all ranges in the first copy stay pinned by list.hold.
     let reuse = leader.and_then(|p| {
         let depth = p.packet.mesh_depth.as_ref()?;
         let plan: Vec<_> = sources
@@ -2599,8 +2599,8 @@ fn share_geometry(
         destinations.push(offset);
     }
     list.flush_pending_barriers();
-    // SAFETY: distinct source and destination buffers. Only the original list
-    // writes these ranges. Its retirement precedes the external acquire.
+    // SAFETY: distinct source and destination buffers. only the original list
+    // writes these ranges. its retirement precedes the external acquire.
     unsafe {
         list.list.ResourceBarrier(&[transition(
             dst,

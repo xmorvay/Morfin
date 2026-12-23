@@ -1,15 +1,15 @@
-//! The RT local shadow atlas unpacked for the lighting shaders.
+//! the RT local shadow atlas unpacked for the lighting shaders.
 //!
-//! With RT local shadows on (the PS5 Pro preset), `CS_DenoiseShadowMaskPoissonDisc` stores each texel of
+//! with RT local shadows on (the PS5 Pro preset), `CS_DenoiseShadowMaskPoissonDisc` stores each texel of
 //! `g_CShadowMask_BankedFormat3ETargets[idx]` (R8_UINT) as `penumbra << 6 | round(sqrt(shadow) * 63)`, for the next
 //! frame's trace to read as history, while the 240 `TL_PS_*` lighting shaders read the bound atlas as `byte / 255`:
-//! blocky penumbras. As Hufflez's Linux build does (graphics.rt-local-shadows-unpack, rt_local_shadow_unpack.comp),
+//! blocky penumbras. as Hufflez's Linux build does (graphics.rt-local-shadows-unpack, rt_local_shadow_unpack.comp),
 //! a pass of ours writes `round(((byte & 63) / 63)^2 * 255)` into `g_CShadowMask_TraceResolveFormat3ETarget` (same size
 //! and format, unused for the rest of the frame), recorded into the title's list right after the denoise; the
 //! loader's bind hook then hands the lighting shaders that target in place of the packed one.
 //!
-//! With the secondary (hair / non-BVH) shadow pass on (the Pro preset turns it on with RT local shadows), the pass is
-//! Hufflez's composite instead (rt_local_shadow_tile_scan.comp + rt_local_shadow_resolve.comp, here
+//! with the secondary (hair / non-BVH) shadow pass on (the Pro preset turns it on with RT local shadows), the pass is
+//! hufflez's composite instead (rt_local_shadow_tile_scan.comp + rt_local_shadow_resolve.comp, here
 //! `rt_shadow_composite/`): the scan overwrites the secondary tile map with `min(primary, secondary)` per tile and
 //! lists the tiles that need texels, the resolve writes those into the target; t231 then reads the composite tile
 //! map.
@@ -30,13 +30,13 @@ const GROUP: u32 = 16;
 const CAP_STORAGE_IMAGE_READ_WITHOUT_FORMAT: u32 = 55;
 const OP_IMAGE_READ: u16 = 98;
 
-/// The unpacked 8-bit linear shadow of one packed texel: `round(((packed & 63) / 63)^2 * 255)` in exact integers.
+/// the unpacked 8-bit linear shadow of one packed texel: `round(((packed & 63) / 63)^2 * 255)` in exact integers.
 pub const fn unpacked(packed: u32) -> u32 {
     let s = packed & 63;
     (s * s * 255 * 2 + 63 * 63) / (2 * 63 * 63)
 }
 
-/// The kernel: 16x16 groups; binding 0 the packed atlas, binding 1 the target; push constants width, height.
+/// the kernel: 16x16 groups; binding 0 the packed atlas, binding 1 the target; push constants width, height.
 pub fn spirv() -> Vec<u32> {
     let mut b = Builder::new();
     b.cap(CAP_SHADER);
@@ -135,7 +135,7 @@ fn make() -> Result<Pipeline, String> {
     build(&spirv(), &[VK_DESCRIPTOR_TYPE_STORAGE_IMAGE; 2], 8, "the RT local shadow atlas unpacked")
 }
 
-/// A compute pipeline of `code` with one push-descriptor set of `types` (binding n = types[n]) and `push` bytes of
+/// a compute pipeline of `code` with one push-descriptor set of `types` (binding n = types[n]) and `push` bytes of
 /// push constants.
 fn build(code: &[u32], types: &[VkDescriptorType], push: u32, what: &'static str) -> Result<Pipeline, String> {
     let vk = backend::get().ok_or("no Vulkan backend")?;
@@ -223,7 +223,7 @@ fn build(code: &[u32], types: &[VkDescriptorType], push: u32, what: &'static str
     Ok(Pipeline { layout, pipeline })
 }
 
-/// Of the title's command lists' own function tables: a pointer that is not one of our lists is refused.
+/// of the title's command lists' own function tables: a pointer that is not one of our lists is refused.
 fn is_list(list: *const c_void) -> bool {
     // SAFETY: a non-null pointer the title holds as its open list; its first word is the object's table.
     !list.is_null() && {
@@ -232,7 +232,7 @@ fn is_list(list: *const c_void) -> bool {
     }
 }
 
-/// One of the title's resources as a storage image of `format`: (its address, the image, a storage view).
+/// one of the title's resources as a storage image of `format`: (its address, the image, a storage view).
 fn image(resource: usize, format: VkFormat, what: &str) -> Result<(u64, Arc<NativeImage>, VkImageView), String> {
     let made = crate::resource::made((resource as *const c_void).cast())
         .ok_or_else(|| format!("{what}: not one of the title's resources"))?;
@@ -247,7 +247,7 @@ fn image(resource: usize, format: VkFormat, what: &str) -> Result<(u64, Arc<Nati
     Ok((made.address, native, view))
 }
 
-/// Records the unpack of `packed` into `target` (both `ID3D12Resource`s, R8_UINT, one mip) in the title's `list`.
+/// records the unpack of `packed` into `target` (both `ID3D12Resource`s, R8_UINT, one mip) in the title's `list`.
 pub fn record(list: *const c_void, packed: *const c_void, target: *const c_void) -> Result<(), String> {
     if !is_list(list) {
         return Err("not one of the title's command lists".into());
@@ -298,13 +298,13 @@ pub fn record(list: *const c_void, packed: *const c_void, target: *const c_void)
 
 static SCAN_SPV: &[u8] = include_bytes!("rt_shadow_composite/scan.spv");
 static RESOLVE_SPV: &[u8] = include_bytes!("rt_shadow_composite/resolve.spv");
-/// Atlas slots and tile maps are 8x8 texels per tile.
+/// atlas slots and tile maps are 8x8 texels per tile.
 const TILE: u32 = 8;
 const SCAN_GROUP: u32 = 16;
-/// Work items the list holds (8 MiB): one per atlas slot up to 8192 x 8192 atlases; the Pro preset's has 294,912 slots
+/// work items the list holds (8 MiB): one per atlas slot up to 8192 x 8192 atlases; the Pro preset's has 294,912 slots
 /// (Hufflez's build sizes it `max(max_slots, 262144)` each time).
 const WORK_ITEMS: u64 = 1 << 20;
-/// The resolve's fixed group count; each group walks the list in strides of it.
+/// the resolve's fixed group count; each group walks the list in strides of it.
 const RESOLVE_GROUPS: u32 = 4096;
 
 struct Composite {
@@ -341,7 +341,7 @@ fn make_composite() -> Result<Composite, String> {
     Ok(Composite { scan, resolve, counters: buffer(16)?, work: buffer(WORK_ITEMS * 8)? })
 }
 
-/// Records the composite in the title's `list`: the secondary tile map becomes `min(primary, secondary)` per tile,
+/// records the composite in the title's `list`: the secondary tile map becomes `min(primary, secondary)` per tile,
 /// and the tiles that need texels are resolved from `packed` (primary, 6-bit sqrt) and the secondary atlas into
 /// `target`.
 pub fn record_composite(list: *const c_void, packed: usize, target: usize, sec: &Secondary) -> Result<(), String> {
@@ -439,7 +439,7 @@ fn first_failure(flag: &AtomicBool, what: &str, why: &str) {
     }
 }
 
-/// The loader's record hook: the composite when the secondary pass ran, else (or when it cannot) the plain
+/// the loader's record hook: the composite when the secondary pass ran, else (or when it cannot) the plain
 /// unpack; the first failure of each is logged.
 pub fn record_for_hook(ask: &Ask) -> Recorded {
     let list = ask.list as *const c_void;

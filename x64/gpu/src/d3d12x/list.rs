@@ -1,4 +1,4 @@
-//! - Every `CommandList` has `put == limit == 0` in its Xbox ABI header so the
+//! - every `CommandList` has `put == limit == 0` in its Xbox ABI header so the
 //!   title invokes all out-of-line vtable methods directly into Rust on the
 //!   title's own thread, recording straight into its `VkCommandBuffer`.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
@@ -108,7 +108,7 @@ const FIRST_UPLOAD: usize = UPLOAD_CHUNK / 2;
 const UPLOAD_CHUNK: usize = 256 << 10;
 
 static UPLOAD_ARENA: UnifiedArena = UnifiedArena::new(true, UPLOAD_CHUNK);
-// The feed's CPU shadow cannot see GPU writes. Never recycle their bytes as CPU uploads.
+// the feed's CPU shadow cannot see GPU writes. never recycle their bytes as CPU uploads.
 #[derive(Clone, Copy)]
 enum Writer {
     Cpu,
@@ -277,7 +277,7 @@ impl Slabs {
                 alloc_upload_slab(&UPLOAD_ARENA, need.max(chunk))?
             }
         };
-        // Residency moves a page of the arena back to the card only if the card used it lately.
+        // residency moves a page of the arena back to the card only if the card used it lately.
         crate::um::used("an upload arena's slab", slab.0 as u64, slab.1 as u64);
         let at = slab.0.next_multiple_of(align);
         self.used.push((slab.0, slab.1, at + bytes));
@@ -518,7 +518,7 @@ fn clears_in_one_pass(clears: &[PendingClear]) -> usize {
     clears.len()
 }
 
-/// Computes the dynamic rendering area `(w, h, layers)` for a set of bound targets.
+/// computes the dynamic rendering area `(w, h, layers)` for a set of bound targets.
 fn rendering_area(rtvs: &[Option<BoundAttachment>], dsv: Option<BoundAttachment>) -> (u32, u32, u32) {
     let (mut w, mut h, mut layers) = (u32::MAX, u32::MAX, u32::MAX);
     for att in rtvs.iter().take(8).flatten() {
@@ -538,8 +538,8 @@ fn rendering_area(rtvs: &[Option<BoundAttachment>], dsv: Option<BoundAttachment>
     (w, h, layers)
 }
 
-/// Extracts pending clears that can fold directly into `LOAD_OP_CLEAR` for the upcoming
-/// render pass on `(rtvs, dsv)`. Any unabsorbed clears remain in `pending` (in original order)
+/// extracts pending clears that can fold directly into `LOAD_OP_CLEAR` for the upcoming
+/// render pass on `(rtvs, dsv)`. any unabsorbed clears remain in `pending` (in original order)
 /// so the caller flushes them before `vkCmdBeginRendering`.
 fn absorb_pending_clears(
     pending: &mut Vec<PendingClear>,
@@ -656,8 +656,8 @@ fn begin_rendering(
         stencil = s_att;
     }
     if w == u32::MAX {
-        // No target: the pixel program only writes memory, so the viewport and scissor alone
-        // bound the pixels. The area must not cut them (see `no_target_area`).
+        // no target: the pixel program only writes memory, so the viewport and scissor alone
+        // bound the pixels. the area must not cut them (see `no_target_area`).
         (w, h) = vk.no_target_area();
         layers = 1;
     }
@@ -739,7 +739,7 @@ fn sync_twin(cmd: VkCommandBuffer, att: &BoundAttachment, to_depth: bool) -> boo
         return false;
     }
     if att.shared_shadow {
-        // The views already have the same bytes. Keep the memory dependency in both
+        // the views already have the same bytes. keep the memory dependency in both
         // directions, including read-before-write hazards when a full clear starts a pass.
         let zs = backend::VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT
             | backend::VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
@@ -1214,7 +1214,7 @@ pub(crate) struct CommandList {
     sample_mask: u64,
     pipeline_after_mask: bool,
     quad_hidden: u8,
-    /// The mask `vkCmdSetQuadMaskPENGVIN` last gave `cmd`. It is set back to every sample only where `cmd`
+    /// the mask `vkCmdSetQuadMaskPENGVIN` last gave `cmd`. it is set back to every sample only where `cmd`
     /// begins: ClearState and our own recordings into `cmd` leave the card's mask as it was.
     quad_on_card: u64,
     depth_bounds_min: f32,
@@ -1805,7 +1805,7 @@ impl CommandList {
             self.flush_pending_clears();
         }
         self.before_rendering();
-        // After predication closes: a false predicate must not skip the unpack's kernel (#573).
+        // after predication closes: a false predicate must not skip the unpack's kernel (#573).
         self.packed4_to(true);
         self.pass_begins(depth);
         begin_rendering(self.cmd, &self.rtvs[..self.rtv_count], depth, &color_clears, depth_clear);
@@ -2128,7 +2128,7 @@ impl CommandList {
         }
     }
 
-    /// A descriptor table is the 32-bit address of its first descriptor: the console keeps its
+    /// a descriptor table is the 32-bit address of its first descriptor: the console keeps its
     /// heaps in the low 4 GiB (`heap::HEAP_ARENA`).
     pub(crate) fn set_root_table(&mut self, graphics: bool, param_idx: u32, table_va: u64) {
         self.set_root_u32(graphics, param_idx, 0, table_va as u32);
@@ -2325,7 +2325,7 @@ impl CommandList {
         };
         if let Some(user) = single {
             if threads.is_some() || variant.is_some() {
-                // The counted dispatch's threads, then a merged program's variant past them.
+                // the counted dispatch's threads, then a merged program's variant past them.
                 let mut pc = [0u32; VARIANT + 3];
                 self.fill_stage_file(&mut pc[..32], user, false);
                 if let Some(threads) = threads {
@@ -2421,7 +2421,7 @@ impl CommandList {
         true
     }
 
-    /// A draw of the console's rect list on a card with neither rect lists nor geometry stages is
+    /// a draw of the console's rect list on a card with neither rect lists nor geometry stages is
     /// not recorded (README, Debt).
     fn refuse_rect_list(&self) {
         let Some(vk) = backend::get() else {
@@ -2543,8 +2543,8 @@ impl CommandList {
         true
     }
 
-    // Only the fourth tile of the directional depth atlas.
-    // Filter on both program IDs without reading title-owned GPU virtual addresses.
+    // only the fourth tile of the directional depth atlas.
+    // filter on both program IDs without reading title-owned GPU virtual addresses.
     fn outer_cable(&self) -> bool {
         let Some(tile) = self.dsv.map(|d| d.width) else { return false };
         if !matches!(tile, 1024 | 2048 | 4096) { return false; }
@@ -2630,7 +2630,7 @@ impl CommandList {
             let stage = if mesh { bound::Stage::Mesh } else { bound::Stage::Vertex };
             self.bound_work(stage, pso, call.indexed());
         }
-        // The pipeline's own sample mask is written to the same register as the title's mask.
+        // the pipeline's own sample mask is written to the same register as the title's mask.
         let quad_mask = if self.pipeline_after_mask { sample_mask::ALL } else { self.sample_mask };
         let quad_on_card = vk.quad_mask_on_card();
         let new_quad_hidden = if quad_mask == sample_mask::ALL { 0 } else { sample_mask::hidden_pixels(quad_mask, self.targets.samples) };
@@ -2923,7 +2923,7 @@ impl CommandList {
             .then(|| super::dispatch_time::binding(&held.bound));
         self.push(vk, false, pso, threads, self.compute_variant);
         if super::c2::resolve(c2_program) {
-            // Keep the command-list shadow of the shared graphics push range coherent.
+            // keep the command-list shadow of the shared graphics push range coherent.
             let words = super::c2::words(c2_program, self.cmd_pushed[4]);
             unsafe {
                 (vk.fns.cmd_push_constants)(self.cmd, vk.pipeline_layout, VK_SHADER_STAGE_ALL,
@@ -2935,7 +2935,7 @@ impl CommandList {
             self.readback.decompressed_header(&self.cmd_pushed);
         }
         if super::c2::long_program(c2_program) {
-            // Always publish both values, including when a camera rejects a fit.
+            // always publish both values, including when a camera rejects a fit.
             const AT: u32 = morfin_shader::spirv::SUN_BIAS_WORD;
             let fit = super::SUN_FIT.load(std::sync::atomic::Ordering::Relaxed);
             let words = super::sun_resolve_words(fit);
@@ -3261,7 +3261,7 @@ impl CommandList {
     }
 
     /// `D3D12XBOX_WRITE_VALUE_BOP_FLAG_GPU_TIMESTAMP`: the card's clock, 64 bits at `dst`, taken when
-    /// the work before it has finished. False where the driver cannot write it.
+    /// the work before it has finished. false where the driver cannot write it.
     fn write_clock(&mut self, dst: u64) -> bool {
         if dst == 0 || self.cmd == 0 {
             return true;
@@ -3295,7 +3295,7 @@ impl CommandList {
         if self.seg_work {
             return false;
         }
-        // Keep the first buffer behind the wait instead of cutting off an empty buffer.
+        // keep the first buffer behind the wait instead of cutting off an empty buffer.
         self.seg_work = true;
         self.gates.push((0, Hold::Memory(gate)));
         true
@@ -3382,7 +3382,7 @@ impl CommandList {
         self.compute_clobbered();
     }
 
-    /// Lays the mods' pictures over `res`, which the title is done drawing or copying into.
+    /// lays the mods' pictures over `res`, which the title is done drawing or copying into.
     fn lay_over(&mut self, res: This) {
         if self.cmd == 0 || self.kind != 0 {
             return;
@@ -3860,7 +3860,7 @@ extern "win64" fn descriptor_heaps(this: This, n: u32, heaps_ptr: *const This) {
     if heaps_ptr.is_null() {
         return;
     }
-    // Selecting heaps only changes CPU state, so a wait can still lead the list.
+    // selecting heaps only changes CPU state, so a wait can still lead the list.
     let l = accessed(this);
     let heaps = unsafe { std::slice::from_raw_parts(heaps_ptr, n as usize) };
     let mut changed = false;
@@ -4061,8 +4061,8 @@ fn bound_attachment(handle: u64, depth: bool) -> Option<BoundAttachment> {
     })
 }
 
-/// The title stops drawing into its targets: if that is a lone 8-bit RGBA colour target a mod watches (a screen,
-/// `morfin_loader::screens`), its reads and paints are recorded now, over what the title drew. Only a single-sampled
+/// the title stops drawing into its targets: if that is a lone 8-bit RGBA colour target a mod watches (a screen,
+/// `morfin_loader::screens`), its reads and paints are recorded now, over what the title drew. only a single-sampled
 /// target of one layer is a screen: the copies take one layer of one sample.
 fn screen_finished(l: &mut CommandList) {
     if !morfin_loader::screens::any() || l.cmd == 0 || l.rtv_count != 1 || l.dsv.is_some() {
@@ -4093,8 +4093,8 @@ fn screen_finished(l: &mut CommandList) {
     }
 }
 
-/// A screen's id: the title's address of the resource and the subresource drawn, mixed (SplitMix64's finalizer) into
-/// a nonzero word. The address stays the same while the title keeps the picture, where the card's handle for it may
+/// a screen's id: the title's address of the resource and the subresource drawn, mixed (SplitMix64's finalizer) into
+/// a nonzero word. the address stays the same while the title keeps the picture, where the card's handle for it may
 /// be reused for another.
 fn screen_id(va: u64, mip: u32, layer: u32) -> u64 {
     let mut z = va ^ (u64::from(mip) << 32 | u64::from(layer)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
@@ -4593,7 +4593,7 @@ fn clear_uav(l: &mut CommandList, cpu: u64, res: This, value: VkClearColorValue,
     marks::end(l.cmd, mark);
     l.dirty_stages.mark(barriers::DirtyStages::TRANSFER);
     if shared_shadow {
-        // A subsequent transfer can read through the other image of the pair.
+        // a subsequent transfer can read through the other image of the pair.
         barriers::uav_clear_barrier(l.cmd, queue, &mut l.dirty_stages);
     } else {
         barriers::uav_clear_image_barrier(l.cmd, queue, native.image, range, &mut l.dirty_stages);
@@ -4713,7 +4713,7 @@ struct Footprint {
 }
 
 impl Footprint {
-    // The D16S8 fallback has no conversion for 16-bit or packed title rows.
+    // the D16S8 fallback has no conversion for 16-bit or packed title rows.
     fn widened_depth_offset(
         self, [x, y, z]: [u32; 3], extent: VkExtent3D, size: u64, dimension: u32, buffer_bytes: u64,
     ) -> Option<u64> {
@@ -5037,7 +5037,7 @@ extern "win64" fn copy_texture_region(
                 refuse("the row length in texels overflows", None);
                 return;
             };
-            // The placed format gives the row length in texels. Vulkan uses its own image
+            // the placed format gives the row length in texels. Vulkan uses its own image
             // aspect's element size to stride that row (in particular for stencil).
             let native_format = crate::vk::image::resource_format(desc.format, desc.flags);
             let Some(info) = crate::vk::image::dxgi_format_info(native_format) else {
@@ -5225,7 +5225,7 @@ struct DiscardRegion {
     _count: u32,
 }
 
-/// Slot 55 is taken to be `DiscardResource` by position and arity (2); not proven. Nothing is done on the host.
+/// slot 55 is taken to be `DiscardResource` by position and arity (2); not proven. nothing is done on the host.
 extern "win64" fn discard_resource(_: This, _: This, _: *const DiscardRegion) {}
 
 extern "win64" fn quiet(_: This) {}
@@ -5426,7 +5426,7 @@ const fn table(newer: bool) -> [*const (); 160] {
 pub(crate) static FUNCTIONS: Table<160> = Table(table(false));
 pub(crate) static NEWER_FUNCTIONS: Table<160> = Table(table(true));
 
-/// Indirect mesh dispatches use the record kernel: the console runs X groups and ignores Y/Z, while Vulkan reads the title's `[x, 0, 0]` as zero workgroups.
+/// indirect mesh dispatches use the record kernel: the console runs X groups and ignores Y/Z, while Vulkan reads the title's `[x, 0, 0]` as zero workgroups.
 fn can_direct_indirect(kind: u32, va: u64, stride: u64, count_va: u64) -> bool {
     if va == 0 || (va & 3) != 0 || (stride & 3) != 0 {
         return false;
@@ -5776,12 +5776,12 @@ struct ReadbackListState {
 }
 
 impl ReadbackListState {
-    // XboxBvhBuilder's 04_DecompressHeader clears COMPRESSED on the card. A stale
+    // XboxBvhBuilder's 04_DecompressHeader clears COMPRESSED on the card. a stale
     // CPU flag makes the title decompress the expanded nodes a second time.
     fn decompressed_header(&mut self, root: &[u32; 64]) {
         use morfin_linux::mem::{SPACE, read_words};
 
-        // The shader masks s1 to eight bits before loading the two VAs at +0x4c.
+        // the shader masks s1 to eight bits before loading the two VAs at +0x4c.
         let args = root[0] as usize | ((root[1] as usize & 0xff) << 32);
         let mut addresses = [0; 2];
         if read_words(args + 0x4c, &mut addresses).is_ok() {
@@ -6046,7 +6046,7 @@ mod queued_allocator_reset_tests {
         assert_eq!(l.readback.dispatch_only, [0x1002]);
         assert!(!l.readback.null_uav_barrier);
 
-        // A null UAV barrier and additional value writes also survive another intra-batch split.
+        // a null UAV barrier and additional value writes also survive another intra-batch split.
         l.readback.null_barrier();
         l.readback.values.push((0x2000_2000, 4));
         l.switch_cmd(0x2165_0003, |_, cmd| opened.push(cmd));
@@ -6056,7 +6056,7 @@ mod queued_allocator_reset_tests {
         assert_eq!(l.readback.values, [(0x2000_1000, 8), (0x2000_2000, 4)]);
         assert_eq!(l.readback.written, [0x1001]);
 
-        // Flushing at `cut()`/`close()` records all accumulated values and targets on the tail cmd.
+        // flushing at `cut()`/`close()` records all accumulated values and targets on the tail cmd.
         let mut recorded_values: Vec<(VkCommandBuffer, Vec<(u64, u64)>)> = Vec::new();
         let mut recorded_copies: Vec<(VkCommandBuffer, Vec<(backend::VkImage, bool)>)> = Vec::new();
         l.record_readbacks_with(
@@ -6075,7 +6075,7 @@ mod queued_allocator_reset_tests {
         );
         assert!(l.readback.is_empty());
 
-        // Switching after a cut starts clean and emits nothing on an empty flush.
+        // switching after a cut starts clean and emits nothing on an empty flush.
         l.switch_cmd(0x2165_0004, |_, cmd| opened.push(cmd));
         l.record_readbacks_with(
             || true,
@@ -6087,7 +6087,7 @@ mod queued_allocator_reset_tests {
         assert_eq!(recorded_copies.len(), 1);
         assert!(l.readback.is_empty());
 
-        // Without registered targets, value writes still record and image state clears cleanly.
+        // without registered targets, value writes still record and image state clears cleanly.
         l.readback.values.push((0x2000_3000, 4));
         l.readback.written(0x1004);
         l.record_readbacks_with(

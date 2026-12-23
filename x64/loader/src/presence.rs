@@ -1,6 +1,6 @@
 //! Discord rich presence: the title (named by Discord for the application id), what the player does and where, and the session's time.
-//! Nothing to set up: it talks to the Discord app over its local socket as Discord's own entry for the title, so the
-//! status reads as the title. With Discord closed it waits and tries again.
+//! nothing to set up: it talks to the Discord app over its local socket as Discord's own entry for the title, so the
+//! status reads as the title. with Discord closed it waits and tries again.
 
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
@@ -14,34 +14,34 @@ use serde_json::json;
 
 use crate::script_hook::{Cells, Native, Natives};
 
-/// Discord's detectable application for the title (from discord.com/api/v9/applications/detectable).
+/// discord's detectable application for the title (from discord.com/api/v9/applications/detectable).
 const CLIENT_ID: &str = "1445160676522856458";
-/// The images Discord shows, from the default branch on a public Radicle seed: Discord loads images by link only.
+/// the images Discord shows, from the default branch on a public Radicle seed: Discord loads images by link only.
 const ASSETS: &str = "https://seed.radicle.garden/raw/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b/head/assets/discord";
 /// Discord takes about five activity updates in 20 s; one every 15 s stays well under.
 const SEND_EVERY: Duration = Duration::from_secs(15);
-/// Frames between reads of the player's state (about 3 s at 60 fps).
+/// frames between reads of the player's state (about 3 s at 60 fps).
 const READ_EVERY: u32 = 180;
 
 const OP_HANDSHAKE: u32 = 0;
 const OP_FRAME: u32 = 1;
 
-/// Which icon to show on the Discord activity card.
+/// which icon to show on the Discord activity card.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Icon {
     /// PengVIn logo as the large image.
     #[default]
     Pengvin,
-    /// Omit `assets` so Discord displays the title's own registered app icon as the main image with no small badge.
+    /// omit `assets` so Discord displays the title's own registered app icon as the main image with no small badge.
     Discord,
-    /// User-supplied direct image URLs (`large` falls back to PengVIn if unset/invalid; `small` is optional).
+    /// user-supplied direct image URLs (`large` falls back to PengVIn if unset/invalid; `small` is optional).
     Custom {
         large: Option<String>,
         small: Option<String>,
     },
 }
 
-/// What the status shows besides the title and the logo.
+/// what the status shows besides the title and the logo.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Show {
     pub mission: bool,
@@ -53,7 +53,7 @@ pub struct Show {
 
 static DETAILS: Mutex<Option<Line>> = Mutex::new(None);
 
-/// The status's two lines under the title.
+/// the status's two lines under the title.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Line {
     details: String,
@@ -138,7 +138,7 @@ fn activity(line: Option<&Line>, started: Option<u64>, icon: &Icon) -> serde_jso
     activity
 }
 
-/// The sockets the Discord app listens on: native, Flatpak and Snap installs.
+/// the sockets the Discord app listens on: native, Flatpak and Snap installs.
 fn sockets() -> Vec<PathBuf> {
     let roots: Vec<PathBuf> = ["XDG_RUNTIME_DIR", "TMPDIR"]
         .iter()
@@ -182,7 +182,7 @@ fn set_activity(stream: &mut UnixStream, activity: serde_json::Value) -> std::io
     receive(stream).map(drop)
 }
 
-/// A frame: op and length as little-endian u32, then the JSON.
+/// a frame: op and length as little-endian u32, then the JSON.
 fn frame(op: u32, body: &serde_json::Value) -> Vec<u8> {
     let body = body.to_string();
     let mut bytes = Vec::with_capacity(8 + body.len());
@@ -206,7 +206,7 @@ fn receive(stream: &mut UnixStream) -> std::io::Result<(u32, Vec<u8>)> {
     }
     let mut body = vec![0; len];
     stream.read_exact(&mut body)?;
-    // Op 2 is Discord closing the connection, e.g. for a client id it refuses.
+    // op 2 is Discord closing the connection, e.g. for a client id it refuses.
     if op == 2 {
         return Err(std::io::Error::other(String::from_utf8_lossy(&body).into_owned()));
     }
@@ -221,7 +221,7 @@ enum Moving {
     Sailing,
 }
 
-/// The lines under the title: "In Story Mission" over a running mission's name, else how the player moves and where.
+/// the lines under the title: "In Story Mission" over a running mission's name, else how the player moves and where.
 fn details(mission: Option<&'static str>, location: Option<(Moving, Option<&str>)>) -> Option<Line> {
     if let Some(mission) = mission {
         return Some(Line { details: "In Story Mission".to_owned(), state: Some(mission) });
@@ -247,7 +247,7 @@ pub(crate) fn due(frame: u32, ped_exists: bool) -> bool {
         && SHOW.lock().unwrap_or_else(|e| e.into_inner()).is_some()
 }
 
-/// Reads the player's state every few seconds.
+/// reads the player's state every few seconds.
 pub(crate) fn tick(frame: u32, n: &Natives<'_>) {
     let Some(show) = SHOW.lock().unwrap_or_else(|e| e.into_inner()).clone() else { return };
     LAST_READ.store(frame, Ordering::Relaxed);
@@ -289,11 +289,11 @@ fn moving_in(model: u64) -> Moving {
     }
 }
 
-// The title's script threads: a pointer to an array of thread pointers and its u16 count, walked as
+// the title's script threads: a pointer to an array of thread pointers and its u16 count, walked as
 // SCRIPT_THREAD_ITERATOR_GET_NEXT_THREAD_ID does (+0x1cd35b0): a thread with id 0 is free, state 4 to 6 is paused or
 // ending.
 const THREAD_ITER_SITE: usize = 0x1cd_35b0;
-// Expected prologue of `SCRIPT_THREAD_ITERATOR_GET_NEXT_THREAD_ID`, referencing `THREAD_COUNT`
+// expected prologue of `SCRIPT_THREAD_ITERATOR_GET_NEXT_THREAD_ID`, referencing `THREAD_COUNT`
 // (+0x9df_7860), `THREADS` (+0x9df_7858), and `THREAD_ID` (+0x348).
 const THREAD_ITER_BYTES: [u8; 39] = [
     0x8b, 0x0d, 0x6a, 0xff, 0xee, 0x05,
@@ -341,7 +341,7 @@ fn missions() -> &'static [(u32, &'static str)] {
     })
 }
 
-/// The story mission running now, by its script.
+/// the story mission running now, by its script.
 pub(crate) fn mission(base: usize) -> Option<&'static str> {
     if !verify_thread_table(base) {
         return None;
@@ -377,10 +377,10 @@ fn rows(text: &'static str) -> impl Iterator<Item = Vec<&'static str>> {
     text.lines().filter(|l| !l.starts_with('#') && !l.is_empty()).map(|l| l.split('\t').collect())
 }
 
-/// Farther than this from every known landmark is open water or wilderness.
+/// farther than this from every known landmark is open water or wilderness.
 const FAR: f32 = 1500.0;
 
-/// The district of the nearest landmark.
+/// the district of the nearest landmark.
 fn place(x: f32, y: f32) -> Option<&'static str> {
     static PLACES: std::sync::OnceLock<Vec<(f32, f32, &'static str)>> = std::sync::OnceLock::new();
     let places = PLACES.get_or_init(|| {

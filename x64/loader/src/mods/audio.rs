@@ -1,7 +1,7 @@
-//! Unified ABI v1 mod audio host: 8-slot clips, multi-voice PCM streams, 3D spatial
+//! unified ABI v1 mod audio host: 8-slot clips, multi-voice PCM streams, 3D spatial
 //! mixer/driver, and APU PCM tap ownership mapped to [`morfin_mod::audio::AudioApi`].
 //!
-//! Decoding files and opening streams are synchronous; mods should request playback off
+//! decoding files and opening streams are synchronous; mods should request playback off
 //! the script tick thread.
 
 use std::ffi::{CStr, CString, c_char, c_void};
@@ -34,7 +34,7 @@ pub type OpenStream = fn(u32, u16, f32) -> Option<Box<dyn StreamSink>>;
 pub type RegisterPcmTap = fn(PcmTapFn, usize) -> u64;
 pub type UnregisterPcmTap = fn(u64) -> bool;
 
-/// Host-supplied audio backend callbacks passed into the mod loader at startup.
+/// host-supplied audio backend callbacks passed into the mod loader at startup.
 #[derive(Clone, Copy)]
 pub struct AudioHost {
     pub play_clip: Play,
@@ -196,8 +196,8 @@ struct Info {
     seekable: i32,
 }
 
-/// libsndfile is optional. Load it only on the first file request, outside
-/// the title audio path. A corrupt or unsupported clip leaves playback intact.
+/// libsndfile is optional. load it only on the first file request, outside
+/// the title audio path. a corrupt or unsupported clip leaves playback intact.
 fn decode(path: &CStr) -> Option<(u32, u16, Vec<f32>)> {
     type Open = unsafe extern "C" fn(*const c_char, i32, *mut Info) -> *mut c_void;
     type Read = unsafe extern "C" fn(*mut c_void, *mut f32, i64) -> i64;
@@ -210,7 +210,7 @@ fn decode(path: &CStr) -> Option<(u32, u16, Vec<f32>)> {
         }
     }
     static LIB: std::sync::OnceLock<Option<Library>> = std::sync::OnceLock::new();
-    // SAFETY: standard Linux libsndfile ABI. No file pointer escapes this function.
+    // SAFETY: standard Linux libsndfile ABI. no file pointer escapes this function.
     let lib = LIB
         .get_or_init(|| unsafe { Library::new("libsndfile.so.1") }.ok())
         .as_ref()?;
@@ -445,9 +445,9 @@ impl SpatialVoice {
     }
 }
 
-/// Pure-Rust 48 kHz stereo f32 3D spatial audio mixer supporting up to 32 simultaneous emitters.
+/// pure-Rust 48 kHz stereo f32 3D spatial audio mixer supporting up to 32 simultaneous emitters.
 ///
-/// Uses right-handed Z-up world coordinates (`+X` right, `+Y` forward at `yaw_rad = 0`, `+Z` up).
+/// uses right-handed Z-up world coordinates (`+X` right, `+Y` forward at `yaw_rad = 0`, `+Z` up).
 pub struct SpatialMixer {
     listener_x: f32,
     listener_y: f32,
@@ -569,7 +569,7 @@ impl SpatialMixer {
         true
     }
 
-    /// Sets the per-voice Chamberlin SVF low-pass cutoff in Hz. Values `<= 0` or `>= 20_000`
+    /// sets the per-voice Chamberlin SVF low-pass cutoff in Hz. values `<= 0` or `>= 20_000`
     /// bypass the filter; finite values in `20..20_000` enable low-pass filtering.
     pub fn set_voice_filter(&mut self, id: u32, cutoff_hz: f32) -> bool {
         if id == 0 || !cutoff_hz.is_finite() {
@@ -605,7 +605,7 @@ impl SpatialMixer {
         self.voices.len()
     }
 
-    /// Renders one interleaved 48 kHz stereo block into `out_stereo`, advancing and retiring
+    /// renders one interleaved 48 kHz stereo block into `out_stereo`, advancing and retiring
     /// completed voices deterministically.
     pub fn mix_block(&mut self, out_stereo: &mut [f32]) {
         out_stereo.fill(0.0);
@@ -700,7 +700,7 @@ struct SpatialDriverWake {
     cv: Condvar,
 }
 
-/// Background thread driver that pumps [`SpatialMixer`] blocks into a [`StreamSink`].
+/// background thread driver that pumps [`SpatialMixer`] blocks into a [`StreamSink`].
 pub struct SpatialDriver {
     mixer: Arc<Mutex<SpatialMixer>>,
     wake: Arc<SpatialDriverWake>,
@@ -841,7 +841,7 @@ impl Drop for SpatialDriver {
     }
 }
 
-/// Per-mod audio service owning 8 clip slots, a stream pool, a lazy spatial driver,
+/// per-mod audio service owning 8 clip slots, a stream pool, a lazy spatial driver,
 /// and tracked APU PCM tap handles for [`morfin_mod::audio::AudioApi`].
 pub(crate) struct Client {
     clips: Channel,
@@ -869,7 +869,7 @@ impl Client {
     }
 
     /// # Safety
-    /// This client must remain pinned and outlive all copies of the returned [`AudioApi`].
+    /// this client must remain pinned and outlive all copies of the returned [`AudioApi`].
     pub(crate) unsafe fn api(&self) -> AudioApi {
         AudioApi {
             ctx: std::ptr::from_ref(self) as usize,
@@ -1366,7 +1366,7 @@ mod tests {
             assert_eq!(audio.stream_queued(h0), 2);
         }
 
-        // Oversized stream writes and unaligned sample pointers are rejected before slicing.
+        // oversized stream writes and unaligned sample pointers are rejected before slicing.
         let ctx = std::ptr::from_ref(&client) as usize;
         let raw_words = [0u32; 8];
         // SAFETY: offset by 1 byte inside an aligned `[u32; 8]` produces a non-null, unaligned `*const f32`.
@@ -1468,12 +1468,12 @@ mod tests {
 
         let h1 = a1.register_apu_tap(dummy_tap, 1).unwrap();
         let h2 = a1.register_apu_tap(dummy_tap, 2).unwrap();
-        // Foreign client cannot unregister c1's tap.
+        // foreign client cannot unregister c1's tap.
         assert!(!a2.unregister_apu_tap(h1));
         assert!(a1.unregister_apu_tap(h1));
         assert!(!a1.unregister_apu_tap(h1));
 
-        // Closing c1 automatically unregisters remaining tap h2 and refuses new registrations.
+        // closing c1 automatically unregisters remaining tap h2 and refuses new registrations.
         c1.close();
         assert!(UNREGISTERED.lock().unwrap().contains(&h2));
         assert_eq!(a1.register_apu_tap(dummy_tap, 3), None);
@@ -1683,7 +1683,7 @@ mod tests {
 
         let mixed = rx.recv_timeout(Duration::from_secs(2)).unwrap();
         assert_eq!(mixed.len(), SPATIAL_BLOCK_FRAMES * 2);
-        // Hard right emitter at (+2, 0, 0) with amplitude 0.5 -> L≈0, R≈0.5.
+        // hard right emitter at (+2, 0, 0) with amplitude 0.5 -> L≈0, R≈0.5.
         assert!(mixed[0].abs() < 1e-3 && (mixed[1] - 0.5).abs() < 1e-3);
         client.close();
         assert!(!audio.spatial_is_playing(id));

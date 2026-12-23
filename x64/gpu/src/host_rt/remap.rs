@@ -10,7 +10,7 @@ use crate::vk::ffi::VkCommandBuffer;
 
 pub(crate) trait Structure: Clone {
     fn bda(&self) -> u64;
-    /// Whether `self` and `other` are the same live structure (same address and ownership handle): replacing leaves table and pinned set unchanged.
+    /// whether `self` and `other` are the same live structure (same address and ownership handle): replacing leaves table and pinned set unchanged.
     fn same_as(&self, _other: &Self) -> bool {
         false
     }
@@ -370,7 +370,7 @@ impl<S: Structure> FillCache<S> {
     }
 }
 
-/// A table is filled at submission with BLASes submitted before it and those recorded earlier in its own submission.
+/// a table is filled at submission with BLASes submitted before it and those recorded earlier in its own submission.
 pub(crate) struct Ledger<S, T> {
     pending: Vec<Entry<T>>,
     left: BTreeMap<u64, S>,
@@ -448,7 +448,7 @@ impl<S: Structure, T: Table> Ledger<S, T> {
         self.tick()
     }
 
-    /// The title left the structure `s` at `va` behind: rows naming it are marked `REMAP_ROW_LEFT` until it stops standing there.
+    /// the title left the structure `s` at `va` behind: rows naming it are marked `REMAP_ROW_LEFT` until it stops standing there.
     pub(crate) fn left(&mut self, va: u64, s: S) {
         self.cache.changed(va);
         if self.cache.valid && self.cache.has(va, &s) {
@@ -481,7 +481,7 @@ impl<S: Structure, T: Table> Ledger<S, T> {
         }
     }
 
-    /// Called once nothing in the build's recording can fail; the table is filled at submission and holds what it resolves until it ran.
+    /// called once nothing in the build's recording can fail; the table is filled at submission and holds what it resolves until it ran.
     pub(crate) fn tlas(&mut self, cmd: VkCommandBuffer, turn: u64, tlas_va: u64, table: T) {
         let recorded = self.tick();
         if turn != 0 {
@@ -570,13 +570,13 @@ impl<S: Structure, T: Table> Ledger<S, T> {
                     }
                     Step::Tlas(tlas_va, table, at_recording) => {
                         match pending.iter_mut().find(|e| e.recorded == *at_recording) {
-                            // Sent again while the card may still read the table: it stays as
+                            // sent again while the card may still read the table: it stays as
                             // it is, and this execution counts into the same tail, read after it.
                             Some(e) if *running.get_or_insert_with(|| {
                                 e.readers.unclocked || !e.readers.passed(|l| card.reached(l))
                             }) => e.readers.sent(lane, point),
                             Some(e) => {
-                                // The last execution finished and was not collected yet: its
+                                // the last execution finished and was not collected yet: its
                                 // tail is read now, before the fill zeroes it.
                                 read.push(e.tail());
                                 e.resolved = cache.fill(left, unplaced, table);
@@ -609,12 +609,12 @@ impl<S: Structure, T: Table> Ledger<S, T> {
         }
     }
 
-    /// Rows that found no room in their table so far: instances on them count as missing.
+    /// rows that found no room in their table so far: instances on them count as missing.
     pub(crate) fn unplaced(&self) -> u64 {
         self.unplaced
     }
 
-    /// A one-shot recording (turn 0) is the card's until its recorder lets go; one sent with no clock, until its command buffer is recorded again.
+    /// a one-shot recording (turn 0) is the card's until its recorder lets go; one sent with no clock, until its command buffer is recorded again.
     #[cfg(test)]
     pub(crate) fn collect(&mut self, card: &impl Card) -> Vec<Tail> {
         self.collect_with_tables(card).0
@@ -670,7 +670,7 @@ impl<S: Structure, T: Table> Shared<S, T> {
         Locked { guard: self.ledger.lock().unwrap_or_else(|e| e.into_inner()), waiting: &self.waiting }
     }
 
-    /// Whether any recording waits for its submission (without the lock: it may be just stale).
+    /// whether any recording waits for its submission (without the lock: it may be just stale).
     pub(crate) fn waiting(&self) -> bool {
         self.waiting.load(std::sync::atomic::Ordering::Acquire)
     }

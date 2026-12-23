@@ -1,53 +1,53 @@
-//! The saved HDR calibration at launch.
+//! the saved HDR calibration at launch.
 //!
-//! The title loads the saved profile on a thread of its own while its main thread runs the renderer's init. The
+//! the title loads the saved profile on a thread of its own while its main thread runs the renderer's init. the
 //! renderer takes the HDR calibration only from its settings listener, as a change, so a profile that applies
 //! before that listener is registered (logged once: 11 ms before stage 2 returned) leaves the calibration at the
-//! renderer's defaults until the player changes it in the menu. The title assumes the other order; this makes it
+//! renderer's defaults until the player changes it in the menu. the title assumes the other order; this makes it
 //! hold: until stage 2 has returned, the manager's pending apply leaves its block pending (`hk_update` keeps the
 //! flag up), and the first update after applies it as the title applies any change.
 //!
-//! Installed only for a run with HDR on: a held block holds every setting in it, and without HDR there is no
+//! installed only for a run with HDR on: a held block holds every setting in it, and without HDR there is no
 //! calibration to lose.
 
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-/// The manager's update(manager). It first runs the manager's queued tasks (the saved profile's load is one: it hands
+/// the manager's update(manager). it first runs the manager's queued tasks (the saved profile's load is one: it hands
 /// the profile to the manager's set, which raises the pending flag), then, with the flag up, calls the pending apply
-/// and clears the flag. Called by the frame's job graph behind the manager's `needs_update`, and while the world
+/// and clears the flag. called by the frame's job graph behind the manager's `needs_update`, and while the world
 /// loads straight from the loading loop, with no `needs_update` asked.
 const FN_UPDATE_RVA: usize = 0xcab420;
-/// The pending apply(manager), the update's only call to it: applies the pending block (copies it in, tells the
+/// the pending apply(manager), the update's only call to it: applies the pending block (copies it in, tells the
 /// settings listeners), unless a restart is pending.
 const FN_PENDING_APPLY_RVA: usize = 0x2246720;
-/// The renderer's staged init(stage). Stage 2, as the world starts loading, registers the HDR calibration's settings
+/// the renderer's staged init(stage). stage 2, as the world starts loading, registers the HDR calibration's settings
 /// listener; the init reads the current gamma, but takes the calibration only from that listener, as a change.
 const FN_RENDER_INIT_RVA: usize = 0x1e777e0;
 const RENDER_INIT_LISTENERS_STAGE: u32 = 2;
-/// The manager's pending flag, its pending block, and the HDR calibration in a block (logged when the profile is
+/// the manager's pending flag, its pending block, and the HDR calibration in a block (logged when the profile is
 /// held and applied).
 const OFF_PENDING_FLAG: usize = 0x2488;
 const OFF_PENDING_BLOCK: usize = 0xF40;
 const OFF_HDR_CALIBRATION: usize = 0x484;
-/// How long a pending block is held for stage 2 at most, from the first time it was held: should a run never reach
+/// how long a pending block is held for stage 2 at most, from the first time it was held: should a run never reach
 /// stage 2, settings still apply.
 const HOLD_LIMIT: Duration = Duration::from_secs(20);
 
 static ORIG_UPDATE: AtomicUsize = AtomicUsize::new(0);
 static ORIG_PENDING_APPLY: AtomicUsize = AtomicUsize::new(0);
 static ORIG_RENDER_INIT: AtomicUsize = AtomicUsize::new(0);
-/// Renderer init stage 2 has returned: every listener it registers is in the manager's list.
+/// renderer init stage 2 has returned: every listener it registers is in the manager's list.
 static LISTENERS_READY: AtomicBool = AtomicBool::new(false);
-/// When a pending block was first held back.
+/// when a pending block was first held back.
 static HELD_SINCE: OnceLock<Instant> = OnceLock::new();
-/// The pending apply held its block back in the update now running: the update re-raises the flag it cleared.
+/// the pending apply held its block back in the update now running: the update re-raises the flag it cleared.
 static HELD_NOW: AtomicBool = AtomicBool::new(false);
-/// A held block has been applied (logged once).
+/// a held block has been applied (logged once).
 static HELD_APPLIED: AtomicBool = AtomicBool::new(false);
 
-/// A pending block is held back until the renderer's init registers its listeners. Its flag drops for a moment
+/// a pending block is held back until the renderer's init registers its listeners. its flag drops for a moment
 /// inside each update, so whoever would set the manager's block on a lowered flag asks this too: a set then would
 /// put the current block over the held profile.
 pub fn holding() -> bool {
@@ -91,7 +91,7 @@ unsafe extern "win64" fn hk_pending_apply(manager: usize) -> u64 {
     0
 }
 
-/// The update, which clears the pending flag after its pending apply: raised again when that apply held its block.
+/// the update, which clears the pending flag after its pending apply: raised again when that apply held its block.
 unsafe extern "win64" fn hk_update(manager: usize) -> u64 {
     // SAFETY: the function as it was, with its own argument.
     let orig: extern "win64" fn(usize) -> u64 = unsafe { std::mem::transmute(ORIG_UPDATE.load(Ordering::Acquire)) };
@@ -117,10 +117,10 @@ unsafe extern "win64" fn hk_render_init(stage: u32) -> u64 {
 }
 
 /// # Safety
-/// The retail image at `base` is mapped for `size` bytes and has yet to run.
+/// the retail image at `base` is mapped for `size` bytes and has yet to run.
 pub unsafe fn install(base: usize, size: usize) {
-    // The update before the pending apply, so a block is never held with no one to keep its flag up; both before the
-    // init, without which holding would only wait out HOLD_LIMIT. Each displaces whole instructions with no
+    // the update before the pending apply, so a block is never held with no one to keep its flag up; both before the
+    // init, without which holding would only wait out HOLD_LIMIT. each displaces whole instructions with no
     // PC-relative field.
     let hooks: [(&str, usize, &[u8], usize, &AtomicUsize); 3] = [
         ("SettingsManager::update", FN_UPDATE_RVA, &[0x56, 0x48, 0x83, 0xEC, 0x20], hk_update as *const () as usize, &ORIG_UPDATE),
@@ -141,7 +141,7 @@ pub unsafe fn install(base: usize, size: usize) {
             unsafe { crate::detour::detour(base + rva, displaced, &[], hook, original) }
         };
         if let Err(error) = placed {
-            // Whatever is hooked by now passes everything through.
+            // whatever is hooked by now passes everything through.
             LISTENERS_READY.store(true, Ordering::Release);
             tracing::warn!(name, %error, "HDR calibration: not hooked; a saved calibration may wait for a change in the menu");
             return;

@@ -278,7 +278,7 @@ pub(crate) fn visit_named_containers(
     visit_container_bytes(game, prefix, |name, bytes| visit(name, bytes.and_then(|b| morfin_shader::Container::parse(b).map_err(|why| why.to_string()))))
 }
 
-/// Each named shader file of `shaders.rpf` as its inflated bytes.
+/// each named shader file of `shaders.rpf` as its inflated bytes.
 pub(crate) fn visit_container_bytes(
     game: &Path,
     prefix: &str,
@@ -318,8 +318,8 @@ fn visit_files(archive: &[u8], prefix: &str, mut visit: impl FnMut(usize, usize,
     }
 }
 
-/// Writes the inflated DXBC container of each requested `--compute K` and each stage of each
-/// `--graphics K` into `out`, matched by the container's `HASH` part. Returns `(label, written_path)`
+/// writes the inflated DXBC container of each requested `--compute K` and each stage of each
+/// `--graphics K` into `out`, matched by the container's `HASH` part. returns `(label, written_path)`
 /// for every requested stage, with `None` when no matching container was found in `shaders.rpf`.
 pub(crate) fn export_containers(
     game: &Path,
@@ -407,25 +407,25 @@ pub(crate) fn export_containers(
     Ok(wanted.into_iter().zip(found).map(|((label, _), file)| (label, file)).collect())
 }
 
-/// A shader file's source hash: its HASH part, as a stage meta ends with it ([`source_hash`]).
+/// a shader file's source hash: its HASH part, as a stage meta ends with it ([`source_hash`]).
 pub(crate) fn container_hash(bytes: &[u8]) -> Option<[u8; 16]> {
     let container = morfin_shader::Container::parse(bytes).ok()?;
     container.part(morfin_shader::FourCC(*b"HASH"))?.data.get(4..20)?.try_into().ok()
 }
 
-/// A graphics entry's stages that a pipeline is made of, by stream slot (0 VS, 1 PS, 5 MS): the
+/// a graphics entry's stages that a pipeline is made of, by stream slot (0 VS, 1 PS, 5 MS): the
 /// vertex piece of a mesh entry is not one.
 fn entry_stage_metas<'a>(g: &Graphics<'a>) -> [(usize, Option<&'a [u8]>); 3] {
     let vertex = if g.primitive.is_some() { None } else { g.vertex };
     [(1, g.pixel), (0, vertex), (5, g.primitive)].map(|(slot, piece)| (slot, piece.map(|(_, meta)| meta)))
 }
 
-/// The source hash of each shader file entry `g`'s stages name ([`entry_containers`] reads them).
+/// the source hash of each shader file entry `g`'s stages name ([`entry_containers`] reads them).
 pub(crate) fn entry_files(g: &Graphics<'_>) -> impl Iterator<Item = [u8; 16]> {
     entry_stage_metas(g).into_iter().filter_map(|(_, meta)| source_hash(meta?))
 }
 
-/// A shader file's signature part (`OSG1`, `ISG1`) as (lower-case semantic, index, system value)
+/// a shader file's signature part (`OSG1`, `ISG1`) as (lower-case semantic, index, system value)
 /// rows, in order; None where it has no such part or the part is cut short.
 pub(crate) fn signature_rows(bytes: &[u8], part: [u8; 4]) -> Option<Vec<(Vec<u8>, u32, u32)>> {
     let c = morfin_shader::Container::parse(bytes).ok()?;
@@ -441,13 +441,13 @@ pub(crate) fn signature_rows(bytes: &[u8], part: [u8; 4]) -> Option<Vec<(Vec<u8>
     Some(rows)
 }
 
-/// Every generic input (system value 0) of a pixel file's `inputs` is among a vertex-like file's
+/// every generic input (system value 0) of a pixel file's `inputs` is among a vertex-like file's
 /// `outputs` under the same semantic and index.
 pub(crate) fn link_fits(outputs: &[(Vec<u8>, u32, u32)], inputs: &[(Vec<u8>, u32, u32)]) -> bool {
     inputs.iter().filter(|(_, _, sv)| *sv == 0).all(|(n, i, _)| outputs.iter().any(|(m, j, _)| m == n && i == j))
 }
 
-/// A shader file as [`pairs_within_groups`] takes it: its group (effect id, or the binary that
+/// a shader file as [`pairs_within_groups`] takes it: its group (effect id, or the binary that
 /// embeds it), its hash, its stream slot (0 vertex, 1 pixel, 5 mesh) and its signature rows
 /// (outputs for a vertex-like file, inputs for a pixel file).
 pub(crate) struct GroupedFile {
@@ -459,7 +459,7 @@ pub(crate) struct GroupedFile {
 
 /// D31: the vertex × pixel pairs a stream description may name with no graphics entry pairing
 /// them: each pixel file that is not `paired` elsewhere with each vertex-like file (VS or MS) of its
-/// group that writes every generic input it reads ([`link_fits`]). Sorted, without repeats.
+/// group that writes every generic input it reads ([`link_fits`]). sorted, without repeats.
 pub(crate) fn pairs_within_groups(files: &[GroupedFile], paired: &std::collections::HashSet<[u8; 16]>) -> Vec<([u8; 16], [u8; 16])> {
     let mut groups: std::collections::HashMap<&str, (Vec<&GroupedFile>, Vec<&GroupedFile>)> = std::collections::HashMap::new();
     for f in files {
@@ -486,29 +486,29 @@ use effect_passes::Effects;
 
 pub(crate) type Pass = ([u8; 16], Option<[u8; 16]>);
 
-/// Vertex files by the hash of the technique that names them.
+/// vertex files by the hash of the technique that names them.
 pub(crate) type Techniques = std::collections::BTreeMap<u32, std::collections::BTreeSet<[u8; 16]>>;
 
-/// A shader file and its source hash.
+/// a shader file and its source hash.
 pub(crate) type HashedFile = ([u8; 16], Vec<u8>);
 
-/// What [`shader_files`] reads.
+/// what [`shader_files`] reads.
 pub(crate) struct ShaderFiles {
-    /// The files the graphics entries' stages and `passes` name, by source hash.
+    /// the files the graphics entries' stages and `passes` name, by source hash.
     pub files: std::collections::HashMap<[u8; 16], Vec<u8>>,
     pub passes: Vec<Pass>,
-    /// The archive's vertex files by technique; empty where its passes were left out.
+    /// the archive's vertex files by technique; empty where its passes were left out.
     pub techniques: Techniques,
-    /// How many shader files the archive and the binaries hold.
+    /// how many shader files the archive and the binaries hold.
     pub read: usize,
-    /// Why the archive's passes were left out, where they were.
+    /// why the archive's passes were left out, where they were.
     pub passes_skipped: Option<String>,
-    /// Files left out because an earlier one of other code has their source hash ([`keep_first`]).
+    /// files left out because an earlier one of other code has their source hash ([`keep_first`]).
     pub other_code: usize,
 }
 
-/// Keeps `bytes` under `hash` unless a file is already there: the title names a file by its hash,
-/// so one per hash is built. True where the one already there is of other code, which is then a
+/// keeps `bytes` under `hash` unless a file is already there: the title names a file by its hash,
+/// so one per hash is built. true where the one already there is of other code, which is then a
 /// file no job builds.
 fn keep_first(files: &mut std::collections::HashMap<[u8; 16], Vec<u8>>, hash: [u8; 16], bytes: impl AsRef<[u8]> + Into<Vec<u8>>) -> bool {
     match files.entry(hash) {
@@ -520,11 +520,11 @@ fn keep_first(files: &mut std::collections::HashMap<[u8; 16], Vec<u8>>, hash: [u
     }
 }
 
-/// The shader files the precompile builds from, in one read of the archive and one of each binary:
+/// the shader files the precompile builds from, in one read of the archive and one of each binary:
 /// those some graphics entry's stages name, the files `embedded` (the title's binaries, relative to
-/// `game`) hold for stages the archive has no file for, and every pass to build with its files. The passes are the archive's graphics passes (a vertex-like file and an
+/// `game`) hold for stages the archive has no file for, and every pass to build with its files. the passes are the archive's graphics passes (a vertex-like file and an
 /// optional pixel file, by the effects' pass tables) and the pairs of the files the binaries embed,
-/// which have no such table ([`embedded_pairs`]). A pass an entry also draws is left in: the
+/// which have no such table ([`embedded_pairs`]). a pass an entry also draws is left in: the
 /// precompile plans it only where that entry's file job is not built. (This file names nothing
 /// else of the crate: an example includes it on its own.)
 pub(crate) fn shader_files(game: &Path, db: &Shipped, embedded: &[&str], slot: fn(&[u8]) -> Option<usize>, threads: usize) -> Result<ShaderFiles, String> {
@@ -548,7 +548,7 @@ pub(crate) fn shader_files(game: &Path, db: &Shipped, embedded: &[&str], slot: f
             return;
         };
         index.push(effect_passes::File { start, end, hash });
-        // Which of them a pass names is known only once every file is read.
+        // which of them a pass names is known only once every file is read.
         other_code += usize::from(keep_first(&mut files, hash, bytes));
     });
     let read_passes = if invalid {
@@ -579,9 +579,9 @@ pub(crate) fn shader_files(game: &Path, db: &Shipped, embedded: &[&str], slot: f
     Ok(ShaderFiles { files, passes, techniques, read, passes_skipped, other_code })
 }
 
-/// The pairs of the shader files each of the title's `binaries` embeds: in one binary, each pixel
+/// the pairs of the shader files each of the title's `binaries` embeds: in one binary, each pixel
 /// file not `held` (by a graphics entry or the archive) with each vertex-like file that writes what
-/// it reads ([`pairs_within_groups`]). A vertex-like file pairs in every binary that embeds it,
+/// it reads ([`pairs_within_groups`]). a vertex-like file pairs in every binary that embeds it,
 /// whatever else holds it.
 fn embedded_pairs(
     binaries: &[(&str, Vec<HashedFile>)],
@@ -616,7 +616,7 @@ fn embedded_pairs(
     Ok(pairs_within_groups(&grouped, held))
 }
 
-/// The passes to build: the archive's, or none (with why) where they did not read, and the
+/// the passes to build: the archive's, or none (with why) where they did not read, and the
 /// embedded pairs either way.
 fn passes_with(archive: Result<std::collections::BTreeSet<Pass>, String>, embedded: Vec<([u8; 16], [u8; 16])>) -> (Vec<Pass>, Option<String>) {
     let (mut passes, skipped) = match archive {
@@ -627,7 +627,7 @@ fn passes_with(archive: Result<std::collections::BTreeSet<Pass>, String>, embedd
     (passes.into_iter().collect(), skipped)
 }
 
-/// A graphics entry's stages as the archive's shader files, by stream slot, the way a stream
+/// a graphics entry's stages as the archive's shader files, by stream slot, the way a stream
 /// description naming those files gives them; None where a stage has no file.
 pub(crate) fn entry_containers<'f>(g: &Graphics<'_>, files: &'f std::collections::HashMap<[u8; 16], Vec<u8>>) -> Option<[Option<&'f [u8]>; 6]> {
     let mut out: [Option<&[u8]>; 6] = [None; 6];
@@ -650,7 +650,7 @@ pub(crate) fn program_names(game: &Path) -> Result<Vec<(u64, String)>, String> {
     Ok(names)
 }
 
-/// Each shader container embedded in `file` (a DXBC header whose declared size fits the file and
+/// each shader container embedded in `file` (a DXBC header whose declared size fits the file and
 /// that parses with a HASH part) as its HASH and its bytes, in file order.
 pub(crate) fn embedded_containers(file: &Path) -> Result<Vec<HashedFile>, String> {
     match fs::read(file) {
@@ -836,7 +836,7 @@ fn write_pieces(dir: &Path, files: &[(usize, &[u8])]) -> io::Result<()> {
 pub(super) mod tests {
     use super::*;
 
-    /// A DXBC container of `parts` (digest zero, as the parser does not check it).
+    /// a DXBC container of `parts` (digest zero, as the parser does not check it).
     pub(crate) fn dxbc(parts: &[([u8; 4], Vec<u8>)]) -> Vec<u8> {
         let header = 32 + 4 * parts.len();
         let total = header + parts.iter().map(|(_, d)| 8 + d.len()).sum::<usize>();
@@ -863,7 +863,7 @@ pub(super) mod tests {
         (*b"HASH", [0u8; 4].into_iter().chain(h).collect())
     }
 
-    /// A signature part of (semantic, index, system value, component type) rows.
+    /// a signature part of (semantic, index, system value, component type) rows.
     pub(crate) fn signature(rows: &[(&str, u32, u32, u32)]) -> Vec<u8> {
         let start = 8;
         let names_at = start + 32 * rows.len();
@@ -894,7 +894,7 @@ pub(super) mod tests {
         let second = dxbc(&[hash_part(two)]);
         let mut binary = b"junk...".to_vec();
         binary.extend(&first);
-        // A magic with a size past the end, and a container with no HASH part: neither is one.
+        // a magic with a size past the end, and a container with no HASH part: neither is one.
         binary.extend(b"DXBC");
         binary.extend([0u8; 20]);
         binary.extend(u32::MAX.to_le_bytes());
@@ -932,7 +932,7 @@ pub(super) mod tests {
             ("one", vec![vertex(1), vertex(2), pixel(3), pixel(4), vertex(1)]),
             ("two", vec![vertex(2), pixel(5)]),
         ];
-        // The archive also holds vertex file 1 and pixel file 4.
+        // the archive also holds vertex file 1 and pixel file 4.
         let held: std::collections::HashSet<[u8; 16]> = [[1; 16], [4; 16]].into();
         let pair = |v: u8, p: u8| ([v; 16], [p; 16]);
         for threads in [1, 3] {
@@ -967,7 +967,7 @@ pub(super) mod tests {
             signature(&[("SV_Target", 0, 0, 3), ("SV_Target", 2, 0, 1), ("SV_Target", 3, 0, 2), ("SV_Depth", 0, 0, 3), ("SV_Target", 9, 0, 3)]),
         )]);
         assert_eq!(super::super::pipeline::declared_outputs(&pixel), Some([28, 0, 30, 32, 0, 0, 0, 0]));
-        // A target of no known component type has no class to stand for it; another output may.
+        // a target of no known component type has no class to stand for it; another output may.
         let outputs = |rows: &[(&str, u32, u32, u32)]| super::super::pipeline::declared_outputs(&dxbc(&[(*b"OSG1", signature(rows))]));
         assert_eq!(outputs(&[("SV_Target", 0, 0, 3), ("SV_Target", 1, 0, 0)]), None);
         assert_eq!(outputs(&[("SV_Target", 0, 0, 3), ("SV_Depth", 0, 0, 0)]), Some([28, 0, 0, 0, 0, 0, 0, 0]));
@@ -986,7 +986,7 @@ pub(super) mod tests {
 
     #[test]
     fn an_index_past_its_table_is_an_error_not_a_read_of_the_next_one() {
-        // One graphics entry and no compute ones: compute 0 would start where the table ends, graphics 1 likewise.
+        // one graphics entry and no compute ones: compute 0 would start where the table ends, graphics 1 likewise.
         let mut data = vec![0u8; HEADER + GRAPHICS_ENTRY];
         data[..4].copy_from_slice(MAGIC);
         data[0x50..0x54].copy_from_slice(&1u32.to_le_bytes());
@@ -1090,7 +1090,7 @@ pub(super) mod tests {
         assert_eq!(wrong, 0, "shipped ray programs that do not lower to valid SPIR-V; the rows say which and why");
     }
 
-    /// `spirv-val` on `words`, for Vulkan 1.4 as the ray-query tests ask. A validator that cannot
+    /// `spirv-val` on `words`, for Vulkan 1.4 as the ray-query tests ask. a validator that cannot
     /// be run is an error, not a pass.
     fn spirv_val(words: &[u32]) -> Result<(), String> {
         use std::io::Write as _;
@@ -1103,7 +1103,7 @@ pub(super) mod tests {
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| format!("spirv-val did not start: {e}"))?;
-        // The validator may answer before it has read everything; its verdict is what counts.
+        // the validator may answer before it has read everything; its verdict is what counts.
         let fed = child.stdin.take().unwrap().write_all(&bytes);
         let out = child.wait_with_output().map_err(|e| format!("spirv-val: {e}"))?;
         if out.status.success() {
@@ -1119,7 +1119,7 @@ mod part_table {
     use super::*;
     use crate::host_rt::parts::{Part, part_of};
 
-    /// The part a shipped ray-query program belongs to, by its name.
+    /// the part a shipped ray-query program belongs to, by its name.
     fn by_name(name: &str) -> Option<Part> {
         const FAMILIES: [(&str, Part); 9] = [
             ("CS_RaytraceVBuffer", Part::Reflections),

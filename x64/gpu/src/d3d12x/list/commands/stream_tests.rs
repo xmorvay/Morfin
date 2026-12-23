@@ -13,7 +13,7 @@ fn draw(shader: u64, rows: std::ops::Range<u32>) -> StreamDraw {
 
 #[test]
 fn each_dispatch_sees_its_own_base_and_the_complete_draw_constants() {
-    // The address crosses a 4 GiB boundary on the second row, then only its low word changes.
+    // the address crosses a 4 GiB boundary on the second row, then only its low word changes.
     let mut draws = vec![draw(7, 0..2), draw(7, 2..3), draw(8, 3..4), draw(7, 4..5)];
     draws[1].words[8] = 900;
     draws[2].words[63] = 901;

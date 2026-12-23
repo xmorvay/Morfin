@@ -1,7 +1,7 @@
-//! Pictures laid over the title's own textures (ABI v1.3), such as a page on a screen in the
+//! pictures laid over the title's own textures (ABI v1.3), such as a page on a screen in the
 //! title's world.
 
-/// A picture for every RGBA8 texture of exactly `width` x `height` the title draws or copies into.
+/// a picture for every RGBA8 texture of exactly `width` x `height` the title draws or copies into.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct TextureLayer {
@@ -9,33 +9,33 @@ pub struct TextureLayer {
     pub size: u32,
     pub width: u32,
     pub height: u32,
-    /// How many boxes `boxes` holds; 0 lays the whole picture.
+    /// how many boxes `boxes` holds; 0 lays the whole picture.
     pub box_count: u32,
-    /// `width * height` texels of 4 bytes, top row first, in the texture's own encoding. The host
+    /// `width * height` texels of 4 bytes, top row first, in the texture's own encoding. the host
     /// copies them before `set` returns.
     pub rgba: *const u8,
     pub rgba_len: usize,
-    /// The parts laid, as `[left, top, right, bottom]`; the title's own picture stays elsewhere.
+    /// the parts laid, as `[left, top, right, bottom]`; the title's own picture stays elsewhere.
     pub boxes: *const [u32; 4],
 }
 
-/// Raw C-ABI table for texture layers.
+/// raw C-ABI table for texture layers.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct TextureLayersApi {
     pub ctx: usize,
-    /// Lays `layer` each time the title is done with such a texture, in place of the mod's layer of
+    /// lays `layer` each time the title is done with such a texture, in place of the mod's layer of
     /// that size; false when refused.
     pub set: unsafe extern "C" fn(ctx: usize, layer: *const TextureLayer) -> bool,
-    /// Takes the mod's layer of that size away; false when there was none.
+    /// takes the mod's layer of that size away; false when there was none.
     pub clear: unsafe extern "C" fn(ctx: usize, width: u32, height: u32) -> bool,
-    /// How often the mod's layer of that size was laid since it was first set; stays 0 while the
+    /// how often the mod's layer of that size was laid since it was first set; stays 0 while the
     /// title has no such texture.
     pub laid: unsafe extern "C" fn(ctx: usize, width: u32, height: u32) -> u64,
 }
 
 impl TextureLayersApi {
-    /// A table whose calls all refuse; hosts fill the real one.
+    /// a table whose calls all refuse; hosts fill the real one.
     pub fn unsupported(ctx: usize) -> Self {
         unsafe extern "C" fn set(_: usize, _: *const TextureLayer) -> bool {
             false
@@ -50,14 +50,14 @@ impl TextureLayersApi {
     }
 }
 
-/// Safe handle over [`TextureLayersApi`].
+/// safe handle over [`TextureLayersApi`].
 #[derive(Clone, Copy)]
 pub struct TextureLayers<'a> {
     pub(crate) api: &'a TextureLayersApi,
 }
 
 impl TextureLayers<'_> {
-    /// Lays `boxes` of the picture (all of it when empty) over every RGBA8 texture of its size;
+    /// lays `boxes` of the picture (all of it when empty) over every RGBA8 texture of its size;
     /// false when refused, or on a host from before ABI v1.3.
     pub fn set(&self, width: u32, height: u32, rgba: &[u8], boxes: &[[u32; 4]]) -> bool {
         let Ok(box_count) = u32::try_from(boxes.len()) else {

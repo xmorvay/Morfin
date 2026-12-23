@@ -29,9 +29,9 @@ pub(crate) struct Link {
     pub flags: u32,
 }
 
-/// A vertex stage names the stage that takes its output, since the driver compiles it for that
+/// a vertex stage names the stage that takes its output, since the driver compiles it for that
 /// one: the tessellation control or geometry stage of the set, else the pixel stage, as does every
-/// stage in front of the rasteriser with no pixel stage in the set. A task stage names the mesh
+/// stage in front of the rasteriser with no pixel stage in the set. a task stage names the mesh
 pub(crate) fn links(stages: &[u32]) -> Vec<Link> {
     let has = |bit: u32| stages.contains(&bit);
     let first_of = |later: &[u32]| later.iter().copied().find(|&b| has(b)).unwrap_or(VK_SHADER_STAGE_FRAGMENT_BIT);
@@ -78,7 +78,7 @@ pub(crate) fn object_key(
 fn hash_spirv(hasher: &mut blake3::Hasher, words: &[u32]) {
     #[cfg(target_endian = "little")]
     {
-        // SAFETY: u32 has no padding. The byte slice covers exactly the borrowed words
+        // SAFETY: u32 has no padding. the byte slice covers exactly the borrowed words
         // and is only read during this update.
         let bytes = unsafe { std::slice::from_raw_parts(words.as_ptr().cast(), size_of_val(words)) };
         hasher.update(bytes);
@@ -105,9 +105,9 @@ pub(crate) fn spirv_object_key(
     *hasher.finalize().as_bytes()
 }
 
-/// The translation key of the geometry stage of ours that draws a rect list where the card has
+/// the translation key of the geometry stage of ours that draws a rect list where the card has
 /// none: it is generated from the vertex stage's SPIR-V and the pixel stage's reads, so it is
-/// another stage for another of either. Its object's key is [`object_key`] of this.
+/// another stage for another of either. its object's key is [`object_key`] of this.
 pub(crate) fn rect_translation_key(vertex: &[u8; 32], pixel: &[u8; 32]) -> [u8; 32] {
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"d33-rect");
@@ -116,10 +116,10 @@ pub(crate) fn rect_translation_key(vertex: &[u8; 32], pixel: &[u8; 32]) -> [u8; 
     *hasher.finalize().as_bytes()
 }
 
-/// Serials of the driver's objects made, from 1: never one twice, where a driver's handle can be.
+/// serials of the driver's objects made, from 1: never one twice, where a driver's handle can be.
 static SERIAL: AtomicU64 = AtomicU64::new(1);
 
-/// One object the driver made, shared by every stage whose SPIR-V key it was made for: two
+/// one object the driver made, shared by every stage whose SPIR-V key it was made for: two
 /// translation keys that translate to the same words for the same stage, next stage, flags and
 /// subgroup size get one create, as #1806's store gives them one binary.
 struct Compiled {
@@ -165,7 +165,7 @@ impl StageObject {
         self.compiled.spirv_key.as_ref()
     }
 
-    /// The store gave no binary under this stage's key that made it (none, unreadable or refused by
+    /// the store gave no binary under this stage's key that made it (none, unreadable or refused by
     /// the driver) and none was written since, so an entry there for the key is replaced.
     pub(crate) fn unstored(&self) -> bool {
         self.unstored.load(Ordering::Relaxed)
@@ -194,9 +194,9 @@ impl Drop for StageObject {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Made {
-    /// This translation key's stage object was already made in this process.
+    /// this translation key's stage object was already made in this process.
     Registry,
-    /// Translated here, with the driver object of a stage of another translation key whose
+    /// translated here, with the driver object of a stage of another translation key whose
     /// SPIR-V key is the same: no driver create, and nothing stored under this key yet.
     Shared,
     Binary,
@@ -209,7 +209,7 @@ enum Slot<T> {
     Made(Weak<T>),
 }
 
-/// What is made under a key, made once however many ask for it at once: the others wait for
+/// what is made under a key, made once however many ask for it at once: the others wait for
 /// the one making it, and make it themselves if that one fails.
 struct Slots<T> {
     slots: Mutex<HashMap<[u8; 32], Slot<T>>>,
@@ -437,7 +437,7 @@ pub(crate) fn stage(
     staged(Registry::global(), maker, input, stored, stored_spirv, translate, &warm::asked)
 }
 
-/// A title's ask: every one that gets an object is told to `asked`, a warmed object included, so
+/// a title's ask: every one that gets an object is told to `asked`, a warmed object included, so
 /// the warm-up's list keeps what each run asks for in the order of its last use.
 fn staged(
     registry: &Arc<Registry>,
@@ -455,12 +455,12 @@ fn staged(
     made
 }
 
-/// Who asks for an object: what a refused stored binary leads to differs.
+/// who asks for an object: what a refused stored binary leads to differs.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Asker {
-    /// Compiles instead.
+    /// compiles instead.
     Title,
-    /// Leaves it to the title.
+    /// leaves it to the title.
     WarmUp,
 }
 
@@ -581,7 +581,7 @@ pub(crate) fn internal_compute(vk: &backend::VkBackend, words: &[u32]) -> Result
         link: Link::default(),
         subgroups,
     };
-    // Not through `stage`: an object of ours has no stored binary, so it is not listed for the warm-up.
+    // not through `stage`: an object of ours has no stored binary, so it is not listed for the warm-up.
     let (object, _) = stage_in(Registry::global(), vk, &input, &|_| None, &|_| None, &|| Arc::new(Ok(words.to_vec())), Asker::Title)?;
     Bound::compute(object).map(Arc::new)
 }
@@ -593,7 +593,7 @@ pub(crate) struct StageSet {
 }
 
 impl StageSet {
-    /// The set of a device with these features enabled (`tessellationShader`, `geometryShader`,
+    /// the set of a device with these features enabled (`tessellationShader`, `geometryShader`,
     /// `taskShader`, `meshShader`): a stage of a feature that is off cannot be named in a bind,
     /// and one of a feature that is on has to be, if only to unbind it.
     pub(crate) fn graphics(tessellation: bool, geometry: bool, task: bool, mesh: bool) -> Self {
@@ -632,7 +632,7 @@ impl BoundId {
         }
     }
 
-    /// The id as one word of 63 bits, for a log to name a bind by: the stages' serials folded,
+    /// the id as one word of 63 bits, for a log to name a bind by: the stages' serials folded,
     /// so two binds may share one.
     pub(crate) fn word(&self) -> u64 {
         self.0.iter().fold(0u64, |word, serial| word.rotate_left(9) ^ serial) >> 1
@@ -674,7 +674,7 @@ impl Bound {
         Self::over(&[VK_SHADER_STAGE_COMPUTE_BIT], vec![object])
     }
 
-    /// A merged compute object run as program `variant` ([`morfin_shader::spirv::VARIANT`]).
+    /// a merged compute object run as program `variant` ([`morfin_shader::spirv::VARIANT`]).
     pub(crate) fn merged(object: Arc<StageObject>, variant: u32, table: u64) -> Result<Self, String> {
         let words = ComputeVariant([variant, table as u32, (table >> 32) as u32]);
         Ok(Self { variant: Some(words), ..Self::compute(object)? })
@@ -772,7 +772,7 @@ mod tests {
         assert_eq!(links(&[VS]), [link(PS, 0)]);
         assert_eq!(links(&[VS, PS]), [link(PS, 0), link(0, 0)]);
         assert_eq!(links(&[VS, GS, PS]), [link(GS, 0), link(PS, 0), link(0, 0)]);
-        // The rect stage of ours is put in where it is made, not in stage order.
+        // the rect stage of ours is put in where it is made, not in stage order.
         assert_eq!(links(&[VS, PS, GS]), [link(GS, 0), link(0, 0), link(PS, 0)]);
         assert_eq!(links(&[VS, GS]), [link(GS, 0), link(PS, 0)]);
     }
@@ -919,7 +919,7 @@ mod tests {
         assert_eq!(a.spirv_key(), b.spirv_key());
         assert_eq!(registry.len(), 2);
 
-        // The same words compiled for another stage link are another driver object.
+        // the same words compiled for another stage link are another driver object.
         let (other, made) = make(input(3, VS, PS));
         assert_eq!(made, Made::Compiled);
         assert_ne!(other.shader(), a.shader());
@@ -990,7 +990,7 @@ mod tests {
         let registry = registry();
         let fake = Fake { compile_after_waiters: Some((registry.clone(), 2)), fail_first_spirv: true, ..Default::default() };
         let none = |_: &[u8; 32]| None;
-        // Two ask for one translation key and one for another of the same SPIR-V: whichever
+        // two ask for one translation key and one for another of the same SPIR-V: whichever
         // creates first, one waits on its stage slot and one on its SPIR-V slot.
         let got: Vec<Result<(Arc<StageObject>, Made), String>> = std::thread::scope(|s| {
             let threads: Vec<_> = [1u8, 1, 2]
@@ -1008,7 +1008,7 @@ mod tests {
         assert!(made.iter().all(|(object, _)| object.shader() == made[0].0.shader()));
         assert_eq!((fake.spirv_asked.load(Ordering::SeqCst), fake.from_spirv.load(Ordering::SeqCst)), (2, 1));
 
-        // The failed key's slots were cleared, not left making: asking again shares what was made.
+        // the failed key's slots were cleared, not left making: asking again shares what was made.
         for translation in [1, 2] {
             let (object, _) = stage_in(&registry, &fake, &input(translation, PS, 0), &none, &none, &spirv, Asker::Title).unwrap();
             assert_eq!(object.shader(), made[0].0.shader());

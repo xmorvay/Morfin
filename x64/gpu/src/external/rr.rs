@@ -218,13 +218,13 @@ const _: () = {
     assert!(std::mem::offset_of!(Frame, reset) == 228);
 };
 
-/// How far apart the frame counts of two consecutive passes may be. The count moves when the title starts a frame
+/// how far apart the frame counts of two consecutive passes may be. the count moves when the title starts a frame
 /// on its own thread, while the pass is recorded later on another: one pass can read the count before it moves and
-/// the next after it has moved twice. Asking for exactly one apart threw the history away many times a second, and
+/// the next after it has moved twice. asking for exactly one apart threw the history away many times a second, and
 /// the indirect light jumped brighter with each reset and settled again over seconds.
 const FRAME_JITTER: u64 = 2;
 
-/// Whether a pass at frame count `next` can take on the history of the pass at `last`.
+/// whether a pass at frame count `next` can take on the history of the pass at `last`.
 fn follows(last: u64, next: u64) -> bool {
     next.checked_sub(last).is_some_and(|gap| gap <= FRAME_JITTER)
 }

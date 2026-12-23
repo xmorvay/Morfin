@@ -13,13 +13,13 @@ use std::sync::atomic::{
 
 use crate::{clock, sys};
 
-/// The longest name the registry keeps. The kernel's name for a thread stops at 15 bytes, so the
+/// the longest name the registry keeps. the kernel's name for a thread stops at 15 bytes, so the
 /// registry keeps those and a little more of what the caller asked for.
 pub const NAME_MAX: usize = 24;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Class {
-    /// Title code, with the Windows priority the title last set (0 is normal).
+    /// title code, with the Windows priority the title last set (0 is normal).
     Title { priority: i32 },
     TitleRecording,
     Present,
@@ -30,7 +30,7 @@ pub enum Class {
 }
 
 impl Class {
-    /// The class as the registry keeps it: the title's priority rides beside its code.
+    /// the class as the registry keeps it: the title's priority rides beside its code.
     fn code(self) -> (u8, i32) {
         match self {
             Class::Title { priority } => (0, priority),
@@ -77,7 +77,7 @@ pub struct Info {
     name_len: u8,
     pub stack_low: usize,
     pub stack_high: usize,
-    /// Monotonic nanoseconds when the thread registered.
+    /// monotonic nanoseconds when the thread registered.
     pub start_ns: u64,
 }
 
@@ -93,16 +93,16 @@ impl Info {
 
 const SLOTS: usize = 16_384;
 const PROBES: usize = 64;
-/// How many times a reader retries a slot a writer was halfway through. A writer holds a slot for
+/// how many times a reader retries a slot a writer was halfway through. a writer holds a slot for
 /// a few stores, so a reader that loses this many times gets no answer rather than a stall.
 const RETRIES: usize = 8;
 pub const NO_REGISTRATION: u64 = u64::MAX;
-/// How long a writer waits for a slot another writer holds. A write is a few stores, so one held
+/// how long a writer waits for a slot another writer holds. a write is a few stores, so one held
 /// this long belongs to a thread that is stopped (`SuspendThread` inside it) or long off its CPU,
 /// and the write is given up rather than wait until that thread runs again.
 const WRITE_WAIT: std::time::Duration = std::time::Duration::from_millis(20);
 
-/// One slot of the registry: a seqlock. The fields are plain atomics written under an odd
+/// one slot of the registry: a seqlock. the fields are plain atomics written under an odd
 /// `generation` and published under an even one: a reader that sees the same even generation
 /// before and after the copy has a consistent set. `tid` is the slot's owner, `0` when it is free:
 /// a thread claims a free slot by its tid and gives it back, under a write, when it exits. `taken`
@@ -141,11 +141,11 @@ impl Slot {
         }
     }
 
-    /// Starts a write: the generation goes odd (taken with acquire, so a writer after another
+    /// starts a write: the generation goes odd (taken with acquire, so a writer after another
     /// sees its stores), then a release fence, so no store that follows is seen before the odd
-    /// generation. Two writers on one slot (the thread registering or exiting, and
+    /// generation. two writers on one slot (the thread registering or exiting, and
     /// `SetThreadPriority` from another) take turns here: a writer spins a little, then yields,
-    /// and gets `None` once the other has held the slot for [`WRITE_WAIT`]. No writer runs in a
+    /// and gets `None` once the other has held the slot for [`WRITE_WAIT`]. no writer runs in a
     /// signal handler, so it may yield.
     fn begin_write(&self) -> Option<u64> {
         let (mut spins, mut deadline) = (0, None);
@@ -186,7 +186,7 @@ static LIVE: AtomicU64 = AtomicU64::new(0);
 static FULL_SAID: AtomicBool = AtomicBool::new(false);
 
 thread_local! {
-    /// The calling thread's registration (its number in the run, class and name), for the line
+    /// the calling thread's registration (its number in the run, class and name), for the line
     /// its exit writes: taken by the first of its guard's drop and `ExitThread`'s
     /// [`forget_current`], so the thread leaves once.
     static CURRENT: RefCell<Option<(u64, Class, String)>> = const { RefCell::new(None) };
@@ -231,10 +231,10 @@ fn enter(class: Class, name: &str) -> Registration {
     }
 }
 
-/// Forgets the calling thread's registration when it drops. Dropping it before the thread returns
+/// forgets the calling thread's registration when it drops. dropping it before the thread returns
 /// is what keeps a tid from being read for the thread that comes after; [`spawn`] and
 /// [`register_current`] do that for their threads, and a caller that registers by hand must too.
-/// It stays on the thread that registered.
+/// it stays on the thread that registered.
 pub struct Registration {
     number: u64,
     _on_this_thread: PhantomData<*const ()>,
@@ -246,9 +246,9 @@ impl Drop for Registration {
     }
 }
 
-/// Forgets the calling thread's registration now, for an exit that does not return through the
+/// forgets the calling thread's registration now, for an exit that does not return through the
 /// guard (`ExitThread` on a thread `CreateThread` did not start ends it with `pthread_exit`).
-/// A thread that is not registered, or already left, is left alone.
+/// a thread that is not registered, or already left, is left alone.
 pub fn forget_current() {
     leave(None);
 }
@@ -268,7 +268,7 @@ pub fn current_class() -> Option<Class> {
         .flatten()
 }
 
-/// Forgets the calling thread's registration, only if it is registration `number` when one is
+/// forgets the calling thread's registration, only if it is registration `number` when one is
 /// given (a guard forgets its own, not one made after `ExitThread` forgot it).
 fn leave(number: Option<u64>) {
     let taken = CURRENT.try_with(|current| {
@@ -288,10 +288,10 @@ fn leave(number: Option<u64>) {
     log('-', tid, class, &name);
 }
 
-/// The new thread's first call is [`crate::fault::alternate_stack`], and this waits for it: its
-/// error is the spawn's, and the thread then ends without running `f`. It returns before the new
+/// the new thread's first call is [`crate::fault::alternate_stack`], and this waits for it: its
+/// error is the spawn's, and the thread then ends without running `f`. it returns before the new
 /// thread is in the registry: a caller that needs it there waits for the thread itself.
-/// The thread starts on the process's CPUs, not on those its creator was confined to
+/// the thread starts on the process's CPUs, not on those its creator was confined to
 /// ([`crate::cpu::unpin_current`]); one that belongs on fewer confines itself in `f`.
 pub fn spawn<F, T>(
     class: Class,
@@ -308,17 +308,17 @@ where
         builder = builder.stack_size(stack);
     }
     let registered = name.to_string();
-    // Read here, in the parent: the new thread's own CPUs are its creator's.
+    // read here, in the parent: the new thread's own CPUs are its creator's.
     crate::cpu::host();
     let (ready, started) = std::sync::mpsc::sync_channel(1);
     let handle = builder.spawn(move || {
         if let Err(why) = crate::fault::alternate_stack() {
             let _ = ready.send(Err(why));
-            // Nobody joins this thread: the spawn returns the error. `resume_unwind` ends it
+            // nobody joins this thread: the spawn returns the error. `resume_unwind` ends it
             // without the panic hook and drops `f` on the way out.
             std::panic::resume_unwind(Box::new("no alternate signal stack"));
         }
-        // Before `ready`, so what the caller sets on the thread afterwards stays. A refusal (a
+        // before `ready`, so what the caller sets on the thread afterwards stays. a refusal (a
         // cpuset that changed) leaves the creator's CPUs.
         let _ = crate::cpu::unpin_current();
         let _ = ready.send(Ok(()));
@@ -336,15 +336,15 @@ where
 
 static LOG: OnceLock<std::fs::File> = OnceLock::new();
 
-/// Appends a line to `path` for every start and exit of a thread the runtime starts from here on.
+/// appends a line to `path` for every start and exit of a thread the runtime starts from here on.
 pub fn log_to(path: &std::path::Path) {
     if let Ok(file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
         let _ = LOG.set(file);
     }
 }
 
-/// One line of the thread log: `monotonic_ns  +|-  tid  class  name`, tab-separated, the clock
-/// `CLOCK_MONOTONIC` as `threads.py` samples it. A tid's class at a time is the last `+` at or
+/// one line of the thread log: `monotonic_ns  +|-  tid  class  name`, tab-separated, the clock
+/// `CLOCK_MONOTONIC` as `threads.py` samples it. a tid's class at a time is the last `+` at or
 /// before it with no `-` between, so a short-lived thread and a reused tid both come out right.
 fn line(at_ns: u64, sign: char, tid: u32, class: Class, name: &str) -> String {
     format!("{at_ns}\t{sign}\t{tid}\t{}\t{name}\n", class.name())
@@ -365,7 +365,7 @@ pub fn current_nice() -> i32 {
     get_tid_nice(tid())
 }
 
-/// On Linux `RLIMIT_NICE` is encoded as `ceiling = 20 - nice` for `rlim_cur >= 1`:
+/// on Linux `RLIMIT_NICE` is encoded as `ceiling = 20 - nice` for `rlim_cur >= 1`:
 /// `1..=19` map to positive floors `19..=1`, `20` maps to `0`, and `21..=40` map to `-1..=-20`.
 pub fn nice_floor() -> Option<i32> {
     let (cur, _) = sys::rlimit(libc::RLIMIT_NICE).ok().filter(|&(cur, _)| cur != 0)?;
@@ -373,7 +373,7 @@ pub fn nice_floor() -> Option<i32> {
     Some((20 - cur).clamp(-20, 19))
 }
 
-/// Lowers the calling thread to `nice` (`setpriority` on its own tid): a higher nice value needs
+/// lowers the calling thread to `nice` (`setpriority` on its own tid): a higher nice value needs
 /// no privilege, so the only refusal is a nice already above it, which keeps the lower one.
 pub fn lower_current(nice: i32) -> i32 {
     let tid = tid();
@@ -383,12 +383,12 @@ pub fn lower_current(nice: i32) -> i32 {
     get_tid_nice(tid)
 }
 
-/// Raises the calling thread toward `nice` (lower numeric nice value, e.g. `-5` for above-normal),
-/// respecting the process's `RLIMIT_NICE` / `CAP_SYS_NICE`. If `target` is refused with `EACCES`
+/// raises the calling thread toward `nice` (lower numeric nice value, e.g. `-5` for above-normal),
+/// respecting the process's `RLIMIT_NICE` / `CAP_SYS_NICE`. if `target` is refused with `EACCES`
 /// or `EPERM` and `nice_floor()` permits a partial raise below the current nice, retries at that
-/// floor so partial `RLIMIT_NICE` grants are still used. Returns `(raised_or_met, nice_after)`:
+/// floor so partial `RLIMIT_NICE` grants are still used. returns `(raised_or_met, nice_after)`:
 /// `true` if the thread is already at or above `nice` or `setpriority` succeeded (fully or to the
-/// `RLIMIT_NICE` floor), and `false` if the kernel refused any raise. Never lowers priority.
+/// `RLIMIT_NICE` floor), and `false` if the kernel refused any raise. never lowers priority.
 pub fn raise_current(nice: i32) -> (bool, i32) {
     let target = nice.clamp(-20, 19);
     let tid = tid();
@@ -411,7 +411,7 @@ pub fn raise_current(nice: i32) -> (bool, i32) {
     (ok, get_tid_nice(tid))
 }
 
-/// Sets the calling thread's timer slack (`PR_SET_TIMERSLACK`, inherited by child threads) to `ns`
+/// sets the calling thread's timer slack (`PR_SET_TIMERSLACK`, inherited by child threads) to `ns`
 /// nanoseconds (must be non-zero; `0` would reset to default) and returns the resulting slack in
 pub fn set_timer_slack_ns(ns: u64) -> Option<u64> {
     if ns == 0 {
@@ -421,16 +421,16 @@ pub fn set_timer_slack_ns(ns: u64) -> Option<u64> {
     sys::timer_slack().ok()
 }
 
-/// Sets the class of a registered thread that runs title code to the Windows `priority` the title
+/// sets the class of a registered thread that runs title code to the Windows `priority` the title
 /// gave it (`SetThreadPriority`), under the slot's generation like any write, only while the slot
 /// still holds `registration` ([`current_registration`] on the thread when its handle was made):
 /// a handle to a thread that has exited never reaches a later thread the kernel gave its tid.
-/// Another class has no priority, and a tid that is not registered is left alone.
+/// another class has no priority, and a tid that is not registered is left alone.
 pub fn set_title_priority(tid: u32, registration: u64, priority: i32) {
     let Some(slot) = find(tid) else {
         return;
     };
-    // A slot held by a stopped writer keeps the priority it had.
+    // a slot held by a stopped writer keeps the priority it had.
     let Some(odd) = slot.begin_write() else {
         return;
     };
@@ -480,7 +480,7 @@ thread_local! {
     static MID_COPY: std::cell::Cell<Option<fn()>> = const { std::cell::Cell::new(None) };
 }
 
-/// Runs what a test staged in the middle of this thread's next copy of a slot.
+/// runs what a test staged in the middle of this thread's next copy of a slot.
 #[cfg(test)]
 fn mid_copy() {
     if let Some(staged) = MID_COPY.take() {
@@ -488,8 +488,8 @@ fn mid_copy() {
     }
 }
 
-/// The registry's entry for `tid`, copied out: `None` when the thread is not registered (or has
-/// exited). Takes no lock and allocates nothing, so a signal handler can call it.
+/// the registry's entry for `tid`, copied out: `None` when the thread is not registered (or has
+/// exited). takes no lock and allocates nothing, so a signal handler can call it.
 pub fn info(tid: u32) -> Option<Info> {
     let slot = find(tid)?;
     for _ in 0..RETRIES {
@@ -512,10 +512,10 @@ pub fn info(tid: u32) -> Option<Info> {
         let stack_low = slot.stack_low.load(Ordering::Relaxed);
         let stack_high = slot.stack_high.load(Ordering::Relaxed);
         let start_ns = slot.start_ns.load(Ordering::Relaxed);
-        // No copy above is seen after the generation that follows.
+        // no copy above is seen after the generation that follows.
         fence(Ordering::Acquire);
         if slot.generation.load(Ordering::Relaxed) == before {
-            // The slot was given back since `find`, and is free, claimed but not yet written, or
+            // the slot was given back since `find`, and is free, claimed but not yet written, or
             // another thread's.
             if !live || owner != tid {
                 return None;
@@ -582,7 +582,7 @@ fn register(
         if slot.tid.load(Ordering::Acquire) != 0 {
             continue;
         }
-        // Taken before it is claimed, so a probe for a thread further on never stops here.
+        // taken before it is claimed, so a probe for a thread further on never stops here.
         slot.taken.store(true, Ordering::Release);
         if slot
             .tid
@@ -594,14 +594,14 @@ fn register(
         if fill(slot) {
             return true;
         }
-        // Held by a stopped writer: given back, and the next free slot is tried.
+        // held by a stopped writer: given back, and the next free slot is tried.
         slot.tid.store(0, Ordering::Release);
     }
     false
 }
 
-/// Marks `tid`'s entry gone and gives its slot back, under a write, so a reader halfway through
-/// a copy of it sees the slot change. A slot held by a stopped writer stays the exited tid's, not
+/// marks `tid`'s entry gone and gives its slot back, under a write, so a reader halfway through
+/// a copy of it sees the slot change. a slot held by a stopped writer stays the exited tid's, not
 /// live, until that tid registers again.
 fn unregister(tid: u32) {
     if let Some(slot) = find(tid) {
@@ -678,7 +678,7 @@ mod tests {
 
     const FAKE_TID: u32 = 1 << 30;
 
-    /// Held by every test that registers made-up tids: they count on which slot is free.
+    /// held by every test that registers made-up tids: they count on which slot is free.
     fn registry() -> morfin_probe::MutexGuard<'static, ()> {
         static SERIAL: morfin_probe::Mutex<()> = morfin_probe::Mutex::new(());
         SERIAL.lock().unwrap_or_else(|e| e.into_inner())
@@ -724,7 +724,7 @@ mod tests {
         assert!(register(left, 0, Class::Audio, "left", (0, 0)));
         let slot = find(left).unwrap();
         unregister(left);
-        // A thread that claimed the slot and has not written its entry yet: the slot still holds
+        // a thread that claimed the slot and has not written its entry yet: the slot still holds
         // the fields of the one that left.
         let claimed = (left + 1..).find(|&tid| home(tid) == home(left)).unwrap();
         slot.tid.store(claimed, Ordering::Release);
@@ -765,7 +765,7 @@ mod tests {
     #[test]
     fn a_writer_held_up_by_a_stopped_one_gives_up() {
         let _registry = registry();
-        // A slot whose write another thread began and does not finish (stopped by
+        // a slot whose write another thread began and does not finish (stopped by
         // `SuspendThread` inside it).
         let held = FAKE_TID + 0x40_0000;
         assert!(register(held, 0, Class::Title { priority: 0 }, "held", (0, 0)));
@@ -773,14 +773,14 @@ mod tests {
         let odd = slot.begin_write().unwrap();
         assert!(returns(move || set_title_priority(held, 0, 2)), "SetThreadPriority spun");
         assert!(returns(move || unregister(held)), "the exit spun");
-        // Its next registration takes the slot it still owns once the write is over.
+        // its next registration takes the slot it still owns once the write is over.
         slot.end_write(odd);
         assert!(register(held, 0, Class::Audio, "held", (0, 0)));
         assert_eq!(info(held).unwrap().class, Class::Audio);
         unregister(held);
         assert!(info(held).is_none());
 
-        // A free slot held up is passed over for the next free one.
+        // a free slot held up is passed over for the next free one.
         let free = (FAKE_TID + 0x50_0000..)
             .find(|&tid| TABLE[home(tid)].tid.load(Ordering::Acquire) == 0)
             .unwrap();

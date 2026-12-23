@@ -8,7 +8,7 @@ const DRM_IOCTL_AMDGPU_INFO: libc::c_ulong = 0x4020_6445;
 const AMDGPU_INFO_DEV_INFO: u32 = 0x16;
 const DRM_AMDGPU_INFO_DEVICE_SIZE: usize = 448;
 
-/// Standard DRM KMS ioctls from `<drm/drm.h>` and `<drm/drm_mode.h>`.
+/// standard DRM KMS ioctls from `<drm/drm.h>` and `<drm/drm_mode.h>`.
 const DRM_IOCTL_MODE_GETRESOURCES: libc::c_ulong = 0xc040_64a0;
 const DRM_IOCTL_MODE_GETCRTC: libc::c_ulong = 0xc068_64a1;
 const DRM_IOCTL_MODE_GETENCODER: libc::c_ulong = 0xc014_64a6;
@@ -30,7 +30,7 @@ struct DrmAmdgpuInfo {
 
 const _: () = assert!(size_of::<DrmAmdgpuInfo>() == 32);
 
-/// Hardware identity fields from the prefix of Linux `struct drm_amdgpu_info_device`.
+/// hardware identity fields from the prefix of Linux `struct drm_amdgpu_info_device`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AmdgpuDeviceInfo {
@@ -43,7 +43,7 @@ pub struct AmdgpuDeviceInfo {
 
 const _: () = assert!(size_of::<AmdgpuDeviceInfo>() == 20);
 
-/// Queries `AMDGPU_INFO_DEV_INFO` from the DRM render node matching `pci_slot` (`DDDD:BB:DD.F`).
+/// queries `AMDGPU_INFO_DEV_INFO` from the DRM render node matching `pci_slot` (`DDDD:BB:DD.F`).
 pub fn amdgpu_device_info_at_pci(pci_slot: &str) -> Option<AmdgpuDeviceInfo> {
     let node = render_node_for_pci(Path::new("/sys/class/drm"), pci_slot)?;
     let dev_path = Path::new("/dev/dri").join(node);
@@ -214,14 +214,14 @@ const _: () = assert!(size_of::<DrmModeCrtc>() == 104);
 const _: () = assert!(size_of::<DrmModeObjGetProperties>() == 32);
 const _: () = assert!(size_of::<DrmModeGetProperty>() == 64);
 
-/// A connected DRM display output with its kernel VRR capability and active refresh rate.
+/// a connected DRM display output with its kernel VRR capability and active refresh rate.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConnectorInfo {
-    /// Kernel connector name matching Wayland/winit output names (e.g. `"HDMI-A-1"`, `"DP-1"`).
+    /// kernel connector name matching Wayland/winit output names (e.g. `"HDMI-A-1"`, `"DP-1"`).
     pub name: String,
-    /// Value of the DRM `vrr_capable` connector property when exposed by the kernel driver.
+    /// value of the DRM `vrr_capable` connector property when exposed by the kernel driver.
     pub vrr_capable: Option<bool>,
-    /// Active CRTC refresh rate in Hz when the connector is currently driven by a CRTC.
+    /// active CRTC refresh rate in Hz when the connector is currently driven by a CRTC.
     pub refresh_hz: Option<u32>,
 }
 
@@ -347,7 +347,7 @@ fn card_connectors(file: &File, out: &mut Vec<ConnectorInfo>) {
     }
     let filled = (res.count_connectors as usize).min(conns.len());
     for &connector_id in &conns[..filled] {
-        // Passing a 1-slot mode buffer mirrors drmModeGetConnectorCurrent() so the kernel
+        // passing a 1-slot mode buffer mirrors drmModeGetConnectorCurrent() so the kernel
         // returns cached state without triggering a slow DDC/EDID reprobe.
         let mut mode_scratch = [DrmModeModeInfo::default(); 1];
         let mut conn = DrmModeGetConnector {
@@ -372,7 +372,7 @@ fn card_connectors(file: &File, out: &mut Vec<ConnectorInfo>) {
     }
 }
 
-/// Extracts the ASCII monitor product name from raw EDID descriptor blocks (tag `0xFC`, else `0xFE`).
+/// extracts the ASCII monitor product name from raw EDID descriptor blocks (tag `0xFC`, else `0xFE`).
 pub fn parse_edid_monitor_name(edid: &[u8]) -> Option<String> {
     if edid.len() < 128 || edid[..8] != [0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00] {
         return None;
@@ -396,9 +396,9 @@ pub fn parse_edid_monitor_name(edid: &[u8]) -> Option<String> {
     None
 }
 
-/// Maps connected DRM connector port names (such as `DP-1`, `HDMI-A-1`) to their EDID display
+/// maps connected DRM connector port names (such as `DP-1`, `HDMI-A-1`) to their EDID display
 /// names from `/sys/class/drm`, returning an empty map when sysfs entries are unavailable.
-/// Ambiguous port names shared across multiple connected GPUs are omitted so callers fall back
+/// ambiguous port names shared across multiple connected GPUs are omitted so callers fall back
 /// to the port name rather than picking the wrong monitor's name.
 pub fn connector_display_names() -> std::collections::HashMap<String, String> {
     let mut map: std::collections::HashMap<String, Option<String>> = std::collections::HashMap::new();
@@ -441,8 +441,8 @@ pub fn connector_display_names() -> std::collections::HashMap<String, String> {
     map.into_iter().filter_map(|(k, v)| v.map(|name| (k, name))).collect()
 }
 
-/// Lists connected DRM display connectors across `/dev/dri/card*` with their `vrr_capable`
-/// property and active CRTC refresh rate. Returns an empty vector when DRM nodes are unavailable.
+/// lists connected DRM display connectors across `/dev/dri/card*` with their `vrr_capable`
+/// property and active CRTC refresh rate. returns an empty vector when DRM nodes are unavailable.
 pub fn connected_connectors() -> Vec<ConnectorInfo> {
     let mut cards: Vec<PathBuf> = std::fs::read_dir("/dev/dri")
         .into_iter()
@@ -552,7 +552,7 @@ mod tests {
         assert_eq!(parse_edid_monitor_name(&edid).as_deref(), Some("AW3423DWF"));
         assert_eq!(parse_edid_monitor_name(&edid[..64]), None);
 
-        // Non-UTF-8 0xFC block should fall through to remaining 0xFE descriptor instead of aborting.
+        // non-UTF-8 0xFC block should fall through to remaining 0xFE descriptor instead of aborting.
         let mut fallback = vec![0u8; 128];
         fallback[..8].copy_from_slice(&[0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00]);
         fallback[54..59].copy_from_slice(&[0x00, 0x00, 0x00, 0xfc, 0x00]);

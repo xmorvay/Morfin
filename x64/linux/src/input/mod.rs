@@ -9,7 +9,7 @@ mod hid;
 mod sdl_map;
 pub use evdev::Controllers;
 
-/// A normalized host snapshot, independent of the title's ABI. Y is up-positive.
+/// a normalized host snapshot, independent of the title's ABI. y is up-positive.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ControllerState {
     pub buttons: u32,
@@ -21,7 +21,7 @@ pub struct ControllerState {
     pub right_y: f32,
 }
 
-// Face buttons are positions: A bottom, B right, X left, Y top.
+// face buttons are positions: A bottom, B right, X left, Y top.
 pub const MENU: u32 = 0x1;
 pub const VIEW: u32 = 0x2;
 pub const A: u32 = 0x4;

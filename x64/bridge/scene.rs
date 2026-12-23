@@ -1,4 +1,4 @@
-//! One optional replay at a time. A request is serviced on the present thread,
+//! one optional replay at a time. a request is serviced on the present thread,
 //! copies are recorded on the original list and consumed only after retirement.
 use super::{HostList, LIST_MOST, Root, State, This};
 use crate::{
@@ -18,7 +18,7 @@ use std::sync::{
 };
 use windows::Win32::Graphics::Direct3D12::*;
 
-// A bounded check. No per-frame readbacks or indefinite allocation growth.
+// a bounded check. no per-frame readbacks or indefinite allocation growth.
 const SAMPLES: u32 = 3;
 const SPACING: u64 = 120;
 static RECORDING: AtomicBool = AtomicBool::new(false);
@@ -93,7 +93,7 @@ impl Drop for Pending {
     }
 }
 
-// A reset can discard an unsubmitted list. Never use bytes from that case.
+// a reset can discard an unsubmitted list. never use bytes from that case.
 pub(crate) fn submitted(list: &HostList) {
     if !RECORDING.load(Acquire) {
         return;
@@ -109,7 +109,7 @@ impl Packet {
     fn replay(&self, stage: &mut Presenter) -> Result<(), String> {
         let length = self.vertex_bytes + self.index_bytes;
         let mut data = std::ptr::null_mut();
-        // SAFETY: the originating list has retired. The readback heap is
+        // SAFETY: the originating list has retired. the readback heap is
         // coherent, the buffer is held, and no pointer survives Unmap.
         unsafe {
             self.buffer.Map(
@@ -155,7 +155,7 @@ pub(crate) fn present(device: &ID3D12Device, stage: &mut Presenter) {
     let work = {
         let mut state = slot();
         if matches!(*state, Slot::Empty | Slot::Ready(_)) {
-            // Use the host's continuous 3D-world detector. Loading screens
+            // use the host's continuous 3D-world detector. loading screens
             // can briefly have a depth buffer and draw real geometry.
             let available = super::world_drawn_for().is_some_and(|dt| dt.as_secs() >= 3)
                 && crate::frame::current() >= NEXT.load(Acquire);
@@ -369,8 +369,8 @@ pub(super) fn indexed(
                 if let Some((a, _)) = &bracket {
                     barriers::record_textures(&list.list, std::slice::from_ref(a))
                 }
-                // SAFETY: exact same view and sample count. Only the requested mip is copied.
-                // Both geometry bindings are still those resolved by prepare_with.
+                // SAFETY: exact same view and sample count. only the requested mip is copied.
+                // both geometry bindings are still those resolved by prepare_with.
                 unsafe {
                     let dst = material.resource();
                     list.list.ResourceBarrier(&[transition(
@@ -433,8 +433,8 @@ pub(super) fn indexed(
     }
 }
 
-// The deferred local light pass samples the pre-light sRGB base colour at
-// t73 in the pinned host. Do not use the swapchain as an albedo source.
+// the deferred local light pass samples the pre-light sRGB base colour at
+// t73 in the pinned host. do not use the swapchain as an albedo source.
 pub(super) fn material(s: &State, list: &HostList, instances: u32) {
     use crate::rt::morfin_mesh;
     static WANT: OnceLock<bool> = OnceLock::new();
@@ -489,11 +489,11 @@ pub(super) fn material(s: &State, list: &HostList, instances: u32) {
     {
         return;
     }
-    // t73 is a bound SRV on this very draw. The pinned host's
+    // t73 is a bound SRV on this very draw. the pinned host's
     // barriers::side promotes shader reads to GENERIC_READ with COPY_SOURCE
-    // and SYNC_COPY. Other lists can still be recording the producer, so
+    // and SYNC_COPY. other lists can still be recording the producer, so
     // layout_of_now (last submitted state) is not this draw's actual state.
-    // Never invent a transition from that stale layout. Skip host-owned
+    // never invent a transition from that stale layout. skip host-owned
     // legacy textures, which do not follow the title's enhanced barriers.
     if tx.rest().is_some() {
         return;
@@ -508,8 +508,8 @@ pub(super) fn material(s: &State, list: &HostList, instances: u32) {
     };
     list.uses(pin.get(), &tx, barriers::ACCESS_COPY_SOURCE);
     list.flush_pending_barriers();
-    // SAFETY: mip zero of an uncompressed single-sample texture. Row pitch
-    // and allocation agree. The UAV-capable buffer promotes to COPY_DEST
+    // SAFETY: mip zero of an uncompressed single-sample texture. row pitch
+    // and allocation agree. the UAV-capable buffer promotes to COPY_DEST
     // and decays at the end of the submitted batch.
     unsafe {
         let dst = D3D12_TEXTURE_COPY_LOCATION {

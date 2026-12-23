@@ -208,7 +208,7 @@ pub(crate) fn place(address: usize) -> String {
 }
 
 /// # Safety
-/// Nothing else is mapped where the image goes.
+/// nothing else is mapped where the image goes.
 unsafe fn map_bytes(
     name: String,
     data: &[u8],
@@ -260,7 +260,7 @@ unsafe fn map_bytes(
 }
 
 /// # Safety
-/// Nothing else is mapped where the image goes.
+/// nothing else is mapped where the image goes.
 unsafe fn map_one(path: &Path, late: Option<&dyn ImportResolver>) -> Result<NativeLoadedImage> {
     let data = std::fs::read(path)
         .with_context(|| format!("failed to read PE file: {}", path.display()))?;
@@ -287,7 +287,7 @@ fn find_in(dir: &Path, dll: &str) -> Option<PathBuf> {
 }
 
 /// # Safety
-/// Nothing else is mapped where the images go; the images stay mapped for the process.
+/// nothing else is mapped where the images go; the images stay mapped for the process.
 pub unsafe fn map_native_title(exe: &Path, wanted: &dyn Fn(&str) -> bool) -> Result<NativeTitle> {
     // SAFETY: the caller's contract.
     let main = unsafe { map_one(exe, None)? };
@@ -300,7 +300,7 @@ pub unsafe fn map_native_title(exe: &Path, wanted: &dyn Fn(&str) -> bool) -> Res
 }
 
 /// # Safety
-/// As [`map_native_title`].
+/// as [`map_native_title`].
 unsafe fn map_imports(
     info: &ImageInfo,
     dir: &Path,
@@ -388,7 +388,7 @@ impl NativeTitle {
     }
 
     /// # Safety
-    /// Called once, after [`NativeTitle::bind`], before any title code runs.
+    /// called once, after [`NativeTitle::bind`], before any title code runs.
     pub unsafe fn finish(&self) -> Result<()> {
         install_signal_handlers()?;
         let images: Vec<(usize, &ImageInfo)> = std::iter::once(&self.main)
@@ -452,7 +452,7 @@ pub struct LateDll {
     pub bound: NativeBindReport,
 }
 
-/// The Windows loader lock's shape: one thread at a time, re-entered by the thread that holds
+/// the Windows loader lock's shape: one thread at a time, re-entered by the thread that holds
 /// it, so a `DllMain` that loads another DLL goes on and another thread's load waits for it.
 struct LoaderLock {
     owner: Mutex<(Option<std::thread::ThreadId>, usize)>,
@@ -535,7 +535,7 @@ fn collect_pending(
     Ok(())
 }
 
-/// Dry-run resolver over pending, not-yet-mapped local PE images so transitive
+/// dry-run resolver over pending, not-yet-mapped local PE images so transitive
 /// census validation sees sibling exports (and their forwarders) before a
 /// single page is mapped.
 struct PendingExports<'a> {
@@ -610,7 +610,7 @@ const ERROR_DLL_INIT_FAILED: u32 = 1114;
 const IMAGE_GRANULARITY: usize = 64 << 10;
 
 /// # Safety
-/// Called after [`NativeTitle::finish`], on a thread with a TEB, with the caller's chain as
+/// called after [`NativeTitle::finish`], on a thread with a TEB, with the caller's chain as
 /// [`NativeTitle::bind`] got it.
 pub unsafe fn load_late(
     file: &str,
@@ -627,7 +627,7 @@ pub unsafe fn load_late(
 /// loaded from a copy: it looks for its files there, as early as in its `DllMain`.
 ///
 /// # Safety
-/// As [`load_late`].
+/// as [`load_late`].
 pub unsafe fn load_late_as(
     file: &str,
     dir: &Path,
@@ -652,10 +652,10 @@ pub unsafe fn load_late_as(
         seen.insert(file.to_ascii_lowercase());
         let mut new = Vec::new();
         if strict {
-            // Transitive, TOCTOU-free census gate before mapping: read every
+            // transitive, TOCTOU-free census gate before mapping: read every
             // undiscovered local image in the dependency tree once into memory,
             // verify all imports across the entire tree, and only then map from
-            // those exact bytes. A refused tree never maps a page or touches
+            // those exact bytes. a refused tree never maps a page or touches
             // `MODULES` or `morfin_win32::loader`.
             let mut pending = Vec::new();
             collect_pending(&path, dir, wanted, &mut seen, &mut pending)?;
@@ -715,7 +715,7 @@ pub unsafe fn load_late_as(
                 let bound = unsafe { resolve_imports(dll.image_base, &dll.info, &resolver, false)? };
                 // SAFETY: bound and still writable; none of its code has run.
                 unsafe { crate::teb_peb::add_image(dll.image_base as usize, &dll.info)? };
-                // Recorded before DllMain below: mods (ViceHook) read their own
+                // recorded before DllMain below: mods (ViceHook) read their own
                 // path in DllMain via GetModuleFileName and assume success.
                 morfin_win32::loader::register_module_path(
                     dll.image_base as usize,
@@ -750,7 +750,7 @@ pub unsafe fn load_late_as(
                 let dll_main: extern "win64" fn(usize, u32, usize) -> i32 =
                     unsafe { std::mem::transmute(base + *entry_rva as usize) };
                 if dll_main(*base, crate::teb_peb::DLL_PROCESS_ATTACH, 0) == 0 {
-                    // Partial attach is intended: entries before `i` stay
+                    // partial attach is intended: entries before `i` stay
                     // mapped and attached (an ASI core whose plugin refused
                     // remains usable by a later load), only the refused
                     // image and its never-attached tail are rolled back.
@@ -774,8 +774,8 @@ pub unsafe fn load_late_as(
     })
 }
 
-/// Forget a mapped image's loader registrations (PEB list and module table).
-/// The reservation itself is released separately (`mem::release`).
+/// forget a mapped image's loader registrations (PEB list and module table).
+/// the reservation itself is released separately (`mem::release`).
 pub(crate) fn forget_loaded(base: usize) {
     crate::teb_peb::forget_image(base);
     crate::seh::table::remove_base(base);
@@ -786,7 +786,7 @@ pub(crate) fn forget_loaded(base: usize) {
         .retain(|m| m.base != base);
 }
 
-/// Drop the loader registrations of a newly mapped batch whose owned
+/// drop the loader registrations of a newly mapped batch whose owned
 /// `NativeLoadedImage`s are about to fall out of scope; their `Drop` removes
 /// the SEH tables and releases the reservations.
 fn forget_mapped_bases(bases: &[usize]) {
@@ -1114,7 +1114,7 @@ mod tests {
         assert!(image[..3].iter().chain(&image[11..17]).chain(&image[25..]).all(|&b| b == 0));
     }
 
-    /// Build a minimal valid PE32+ DLL with a single `.rdata` section importing
+    /// build a minimal valid PE32+ DLL with a single `.rdata` section importing
     /// `dll_name!sym_name`, suitable for exercising the strict census gate.
     fn minimal_pe_with_import(dll_name: &str, sym_name: &str) -> Vec<u8> {
         let mut pe = vec![0u8; 0x1000];
@@ -1128,7 +1128,7 @@ mod tests {
         pe[coff + 2..coff + 4].copy_from_slice(&1u16.to_le_bytes()); // NumberOfSections
         pe[coff + 16..coff + 18].copy_from_slice(&0xF0u16.to_le_bytes()); // SizeOfOptionalHeader
         pe[coff + 18..coff + 20].copy_from_slice(&0x2022u16.to_le_bytes()); // DLL | EXECUTABLE_IMAGE | LARGE_ADDRESS_AWARE
-        // Optional Header PE32+ at 0x98
+        // optional Header PE32+ at 0x98
         let opt = coff + 20;
         pe[opt..opt + 2].copy_from_slice(&0x020bu16.to_le_bytes()); // PE32+
         pe[opt + 24..opt + 32].copy_from_slice(&0x1_8000_0000u64.to_le_bytes()); // ImageBase
@@ -1141,7 +1141,7 @@ mod tests {
         let dd_import = opt + 112 + 8;
         pe[dd_import..dd_import + 4].copy_from_slice(&0x1000u32.to_le_bytes());
         pe[dd_import + 4..dd_import + 8].copy_from_slice(&40u32.to_le_bytes());
-        // Section header `.rdata` at opt + 0xF0
+        // section header `.rdata` at opt + 0xF0
         let sec = opt + 0xF0;
         pe[sec..sec + 6].copy_from_slice(b".rdata");
         pe[sec + 8..sec + 12].copy_from_slice(&0x200u32.to_le_bytes()); // VirtualSize
@@ -1150,7 +1150,7 @@ mod tests {
         pe[sec + 20..sec + 24].copy_from_slice(&0x200u32.to_le_bytes()); // PointerToRawData
         pe[sec + 36..sec + 40].copy_from_slice(&0x4000_0040u32.to_le_bytes()); // CNT_INITIALIZED_DATA | MEM_READ
 
-        // Section raw data starts at file offset 0x200 (RVA 0x1000):
+        // section raw data starts at file offset 0x200 (RVA 0x1000):
         // +0x00: Import Descriptor (20 bytes) + null descriptor (20 bytes)
         // +0x30: ILT (2 * u64)
         // +0x40: IAT (2 * u64)
@@ -1158,7 +1158,7 @@ mod tests {
         // +0x80: Hint (u16) + Symbol name (NUL-terminated)
         let raw = 0x200;
         pe[raw..raw + 4].copy_from_slice(&0x1030u32.to_le_bytes()); // OriginalFirstThunk
-        pe[raw + 12..raw + 16].copy_from_slice(&0x1050u32.to_le_bytes()); // Name RVA
+        pe[raw + 12..raw + 16].copy_from_slice(&0x1050u32.to_le_bytes()); // name RVA
         pe[raw + 16..raw + 20].copy_from_slice(&0x1040u32.to_le_bytes()); // FirstThunk
         pe[raw + 0x30..raw + 0x38].copy_from_slice(&0x1080u64.to_le_bytes());
         pe[raw + 0x40..raw + 0x48].copy_from_slice(&0x1080u64.to_le_bytes());
@@ -1167,7 +1167,7 @@ mod tests {
         pe
     }
 
-    /// Build a minimal valid PE32+ DLL with a single `.rdata` section importing
+    /// build a minimal valid PE32+ DLL with a single `.rdata` section importing
     /// `import_dll!import_sym` and exporting `export_sym` (as `export_dll`).
     fn minimal_pe_with_import_and_export(
         import_dll: &str,
@@ -1182,7 +1182,7 @@ mod tests {
         pe[dd_export..dd_export + 4].copy_from_slice(&0x1100u32.to_le_bytes());
         pe[dd_export + 4..dd_export + 8].copy_from_slice(&0x80u32.to_le_bytes());
 
-        // Export directory at file offset 0x300 (RVA 0x1100):
+        // export directory at file offset 0x300 (RVA 0x1100):
         // +0x0C: Name RVA (0x1140)
         // +0x10: OrdinalBase (1)
         // +0x14: NumberOfFunctions (1)
@@ -1292,7 +1292,7 @@ mod tests {
             helper_file,
             "HelperFn",
         );
-        // Minimal base-relocation data directory so an image remapped away from
+        // minimal base-relocation data directory so an image remapped away from
         // its preferred base still binds (there are no relocations to apply).
         for pe in [&mut root_bytes, &mut helper_bytes] {
             let opt = 0x84 + 20;

@@ -1,4 +1,4 @@
-//! The walk reads the title's frames only: it ends at the first return address outside every function table. A title frame under a frame of ours is not reached.
+//! the walk reads the title's frames only: it ends at the first return address outside every function table. a title frame under a frame of ours is not reached.
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -58,7 +58,7 @@ pub(crate) unsafe fn dispatch(record: &mut ExceptionRecord, context: &mut Contex
 }
 
 /// # Safety
-/// As [`dispatch`].
+/// as [`dispatch`].
 unsafe fn dispatch_exception(record: &mut ExceptionRecord, context: &mut Context) -> bool {
     let mut pointers = ExceptionPointers { record, context };
     for routine in vectored::routines() {
@@ -244,7 +244,7 @@ unsafe fn unwind(
             match disposition {
                 DISPOSITION_CONTINUE_SEARCH => break,
                 DISPOSITION_COLLIDED_UNWIND => {
-                    // Another unwind was under way through here: go on from where it stood,
+                    // another unwind was under way through here: go on from where it stood,
                     // calling its frame's handler again with the collision flagged.
                     // SAFETY: the context of the unwind the handler copied `dc` from.
                     *context = unsafe { *dc.context };
@@ -389,7 +389,7 @@ fn first_title_context() -> Option<Context> {
             return 0;
         }
         let mut context = Context { rip: ip, ..Default::default() };
-        // The callee's canonical frame address: this frame's rsp once that call returned.
+        // the callee's canonical frame address: this frame's rsp once that call returned.
         // SAFETY: as above.
         context.gpr[RSP] = unsafe { _Unwind_GetCFA(unwind) } as u64;
         for (dwarf, reg) in [(3, RBX), (6, RBP), (12, R12), (13, R13), (14, R14), (15, R15)] {
@@ -405,7 +405,7 @@ fn first_title_context() -> Option<Context> {
     first
 }
 
-/// Only `rsp` and the registers our frames keep (`rbx`, `rbp`, `r12`-`r15`) are carried over; a frame found by `rsi` or `rdi` ends the walk early or wrong.
+/// only `rsp` and the registers our frames keep (`rbx`, `rbp`, `r12`-`r15`) are carried over; a frame found by `rsi` or `rdi` ends the walk early or wrong.
 #[inline(never)]
 pub fn title_callers(max: usize) -> String {
     let Some(mut context) = first_title_context() else {

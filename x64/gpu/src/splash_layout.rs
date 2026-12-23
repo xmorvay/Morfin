@@ -5,10 +5,10 @@ pub(crate) struct Layout {
     pub logo: [f32; 4],
     pub row: [f32; 2],
     pub bar: [f32; 4],
-    /// The version line's centre and the height of its digits (a fraction of the frame's height).
+    /// the version line's centre and the height of its digits (a fraction of the frame's height).
     pub version: [f32; 2],
     pub version_height: f32,
-    /// The picture's size against the design's (803 tall): 1 on a 1080-high frame.
+    /// the picture's size against the design's (803 tall): 1 on a 1080-high frame.
     pub scale: f32,
 }
 
@@ -49,13 +49,13 @@ pub(crate) fn layout(width: f32, height: f32, aspect: f32) -> Layout {
 
 pub(crate) const PROMPTS_SCALE: f32 = 1.25;
 
-/// The title's own UI scale for a frame: its text is 22 texels tall on a 1080-high frame and grows
+/// the title's own UI scale for a frame: its text is 22 texels tall on a 1080-high frame and grows
 /// with the frame's height, or with its width over 1920 if that is less (a narrow frame).
 pub(crate) fn title_scale(width: f32, height: f32) -> f32 {
     (width / 1920.0).min(height / 1080.0)
 }
 
-/// Sized by the picture (`scale`), not the box, which changes as the title swaps its icons.
+/// sized by the picture (`scale`), not the box, which changes as the title swaps its icons.
 pub(crate) fn prompts_spot(
     width: f32,
     height: f32,
@@ -85,7 +85,7 @@ pub(crate) fn prompts_box(
     top: u32,
     key: [f32; 3],
 ) -> Option<[i32; 4]> {
-    // About 11/255 off in any channel: the key's tolerance is 0.03 and it fades in up to twice that.
+    // about 11/255 off in any channel: the key's tolerance is 0.03 and it fades in up to twice that.
     let off = |p: &[u8]| (0..3).any(|c| (f32::from(p[c]) / 255.0 - key[c]).abs() > 0.045);
     let (mut x0, mut y0, mut x1, mut y1, mut count) = (u32::MAX, u32::MAX, 0, 0, 0u32);
     for (i, p) in rgba.as_chunks::<4>().0.iter().enumerate().take((width * height) as usize) {
@@ -95,7 +95,7 @@ pub(crate) fn prompts_box(
             count += 1;
         }
     }
-    // Prompts are a sliver of a flat screen: a strip that is mostly something else is another screen.
+    // prompts are a sliver of a flat screen: a strip that is mostly something else is another screen.
     let spare = count as f32 <= 0.15 * (width * height) as f32;
     (count >= 12 && spare).then(|| {
         let m = 3;
@@ -260,7 +260,7 @@ fn resample_columns(src: &[f32], w: usize, h: usize, dh: usize) -> Vec<f32> {
     out
 }
 
-/// The composer fits everything to its first plane's shape, so without widening to the window a wide output gets bars.
+/// the composer fits everything to its first plane's shape, so without widening to the window a wide output gets bars.
 pub(crate) fn canvas_size(frame: [f32; 2], window: Option<(u32, u32)>) -> (f32, f32) {
     let [w, h] = frame;
     let wide = window
@@ -270,7 +270,7 @@ pub(crate) fn canvas_size(frame: [f32; 2], window: Option<(u32, u32)>) -> (f32, 
 }
 
 /// `seen` as `key` drawn brighter or dimmer by one factor of light (a half to twice), the channels within 35% of
-/// each other: the title's first screen in HDR, at its own UI white, read back as sRGB. Black and other colours
+/// each other: the title's first screen in HDR, at its own UI white, read back as sRGB. black and other colours
 /// are not it.
 pub(crate) fn scaled_key(seen: [u8; 3], key: [f32; 3], scale: f32) -> Option<[f32; 3]> {
     let linear = |v: f32| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };

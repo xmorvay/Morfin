@@ -291,7 +291,7 @@ fn errno() -> libc::c_int {
     std::io::Error::last_os_error().raw_os_error().unwrap_or(0)
 }
 
-/// Runs a call with `errno` cleared; if it is `refused` and nothing in it set
+/// runs a call with `errno` cleared; if it is `refused` and nothing in it set
 /// `errno` (no failing system call, no more fitting code set on the way), sets
 /// `EINVAL`, so a caller logging [`std::io::Error::last_os_error`] after a
 /// refusal reads why, not a stale error.
@@ -306,7 +306,7 @@ fn explained<T>(refused: impl Fn(&T) -> bool, call: impl FnOnce() -> T) -> T {
 
 /// # Safety
 ///
-/// None needed; `unsafe` only to match `windows-sys`, whose callers wrap it
+/// none needed; `unsafe` only to match `windows-sys`, whose callers wrap it
 /// in `unsafe {}`.
 pub unsafe fn GetCurrentProcess() -> HANDLE {
     usize::MAX as HANDLE
@@ -321,7 +321,7 @@ fn protection(page: PAGE_PROTECTION_FLAGS) -> Option<Access> {
     access_of(page & !(PAGE_NOCACHE | PAGE_WRITECOMBINE))
 }
 
-/// Both are no-ops: `MEM_RESET` only allows dropping contents, so keeping them is legal and
+/// both are no-ops: `MEM_RESET` only allows dropping contents, so keeping them is legal and
 /// `MEM_RESET_UNDO` honestly succeeds; a range over the allocation's end fails (`ERROR_INVALID_ADDRESS`).
 fn reset(at: usize, size: usize) -> *mut c_void {
     let page = at - at % PAGE;
@@ -412,7 +412,7 @@ pub unsafe fn VirtualAlloc2(
 
 /// # Safety
 ///
-/// As [`VirtualAlloc2`].
+/// as [`VirtualAlloc2`].
 unsafe fn alloc2(
     process: HANDLE,
     baseaddress: *const c_void,
@@ -423,7 +423,7 @@ unsafe fn alloc2(
     parametercount: u32,
 ) -> *mut c_void {
     let null = std::ptr::null_mut();
-    // Only a placement hint: where a reservation goes is the kernel's (or
+    // only a placement hint: where a reservation goes is the kernel's (or
     // the address requirements') choice here.
     let allocationtype = allocationtype & !MEM_TOP_DOWN;
     if allocationtype == MEM_RESET || allocationtype == MEM_RESET_UNDO {
@@ -446,7 +446,7 @@ unsafe fn alloc2(
                 | MEM_WRITE_WATCH)
             != 0
         || (watch && !reserve)
-        // Write watch over placeholders: no caller asks; not modelled.
+        // write watch over placeholders: no caller asks; not modelled.
         || (watch && (placeholder || replace))
         || !(reserve || commit)
         || size == 0
@@ -531,8 +531,8 @@ static FILE_MAPPINGS: LazyLock<Mutex<HashMap<usize, Box<FileMapping>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 fn mapping_protect(protect: PAGE_PROTECTION_FLAGS) -> Option<i32> {
-    // Equality chain (not a match): PAGE_* constants overlap as bit
-    // patterns, which made later match arms unreachable. First match wins,
+    // equality chain (not a match): PAGE_* constants overlap as bit
+    // patterns, which made later match arms unreachable. first match wins,
     // in the same order as before.
     let protect = protect & 0xFF;
     if protect == PAGE_NOACCESS {
@@ -555,7 +555,7 @@ fn mapping_protect(protect: PAGE_PROTECTION_FLAGS) -> Option<i32> {
 /// # Safety
 ///
 /// `file` is null/`INVALID_HANDLE_VALUE` (anonymous) or a file handle from
-/// the fs slice. The returned handle outlives its views; closing it is not
+/// the fs slice. the returned handle outlives its views; closing it is not
 /// tracked (mappings are reclaimed at process exit).
 pub unsafe fn CreateFileMappingW(
     file: *mut c_void,
@@ -679,7 +679,7 @@ fn map_view(
         prot |= libc::PROT_EXEC;
     }
     if mapping.fd < 0 && preferred.is_null() {
-        // Anonymous views are slices of the one reservation.
+        // anonymous views are slices of the one reservation.
         // SAFETY: bounds checked above.
         let ptr = unsafe { mapping.ptr.add(offset) };
         mapping.views.push((ptr as usize, len));
@@ -757,7 +757,7 @@ pub unsafe fn UnmapViewOfFile(ptr: *const c_void) -> BOOL {
             .position(|&(view, _)| view == ptr as usize)
         {
             let (view, len) = mapping.views.remove(at);
-            // Anonymous slice views share the base reservation; only real
+            // anonymous slice views share the base reservation; only real
             // mmap views are unmapped.
             if !(mapping.fd < 0 && view != mapping.ptr as usize) {
                 // SAFETY: a registered view of exactly `len` bytes.
@@ -772,7 +772,7 @@ pub unsafe fn UnmapViewOfFile(ptr: *const c_void) -> BOOL {
 
 /// # Safety
 ///
-/// As [`VirtualAlloc2`].
+/// as [`VirtualAlloc2`].
 pub unsafe fn VirtualAlloc(
     lpaddress: *const c_void,
     dwsize: usize,
@@ -795,7 +795,7 @@ pub unsafe fn VirtualAlloc(
 
 /// # Safety
 ///
-/// Nothing may still use the memory given back.
+/// nothing may still use the memory given back.
 pub unsafe fn VirtualFree(
     lpaddress: *mut c_void,
     dwsize: usize,
@@ -843,7 +843,7 @@ pub unsafe fn VirtualProtect(
         }
         let (at, access) = (lpaddress as usize, protection(flnewprotect)?);
         taken(match mem::protect(at, dwsize, access) {
-            // Our DLLs are code and tables of the host's images.
+            // our DLLs are code and tables of the host's images.
             Err(Refused::NotReserved) => mem::protect_host(at, dwsize, access),
             answer => answer,
         })
@@ -874,7 +874,7 @@ pub unsafe fn VirtualQuery(
         Some(info) => MEMORY_BASIC_INFORMATION {
             BaseAddress: page as *mut c_void,
             AllocationBase: info.reservation.range.start as *mut c_void,
-            // An image's is PAGE_EXECUTE_WRITECOPY whatever its sections have, as Wine reports.
+            // an image's is PAGE_EXECUTE_WRITECOPY whatever its sections have, as Wine reports.
             AllocationProtect: if info.reservation.owner != Owner::Title {
                 PAGE_EXECUTE_WRITECOPY
             } else {
@@ -897,7 +897,7 @@ pub unsafe fn VirtualQuery(
             ..Default::default()
         },
         None => match mem::host_run(at) {
-            // Our DLLs are code and tables of the host's images.
+            // our DLLs are code and tables of the host's images.
             Some(host) => MEMORY_BASIC_INFORMATION {
                 BaseAddress: page as *mut c_void,
                 AllocationBase: host.image.start as *mut c_void,
@@ -928,7 +928,7 @@ pub unsafe fn VirtualQuery(
 
 /// # Safety
 ///
-/// As [`VirtualQuery`].
+/// as [`VirtualQuery`].
 pub unsafe fn VirtualQueryEx(
     hprocess: HANDLE,
     lpaddress: *const c_void,
@@ -988,7 +988,7 @@ pub unsafe fn GetWriteWatch(
 
 /// # Safety
 ///
-/// None needed; `unsafe` only to match `windows-sys`.
+/// none needed; `unsafe` only to match `windows-sys`.
 pub unsafe fn ResetWriteWatch(lpbaseaddress: *const c_void, dwregionsize: usize) -> u32 {
     if explained(
         |ok| !ok,
@@ -1004,7 +1004,7 @@ static LOCAL: morfin_probe::Mutex<std::collections::BTreeSet<usize>> =
     morfin_probe::Mutex::new(std::collections::BTreeSet::new());
 
 pub fn local_alloc(bytes: usize, zeroed: bool) -> *mut c_void {
-    // A zero-byte block is still a block (Windows hands one out).
+    // a zero-byte block is still a block (Windows hands one out).
     let bytes = bytes.max(1);
     // SAFETY: plain allocations.
     let p = unsafe {
@@ -1043,12 +1043,12 @@ pub mod exports {
     const ERROR_INVALID_PARAMETER: u32 = 87;
     const ERROR_NOACCESS: u32 = 998;
 
-    /// stays null. Anything else is not freed: it comes back, with
-    /// `ERROR_INVALID_HANDLE` (Wine, `LocalFree`). Moveable handles are
+    /// stays null. anything else is not freed: it comes back, with
+    /// `ERROR_INVALID_HANDLE` (Wine, `LocalFree`). moveable handles are
     /// never handed out here, so there are none to free.
     /// # Safety
     ///
-    /// Nothing may use the block after it is freed.
+    /// nothing may use the block after it is freed.
     pub unsafe extern "win64" fn LocalFree(hMem: *mut c_void) -> *mut c_void {
         if hMem.is_null() || local_free(hMem) {
             return std::ptr::null_mut();
@@ -1059,7 +1059,7 @@ pub mod exports {
 
     /// # Safety
     ///
-    /// As [`LocalFree`].
+    /// as [`LocalFree`].
     pub unsafe extern "win64" fn GlobalFree(hMem: *mut c_void) -> *mut c_void {
         // SAFETY: the caller's promise.
         unsafe { LocalFree(hMem) }
@@ -1093,7 +1093,7 @@ pub mod exports {
 
     /// # Safety
     ///
-    /// As [`super::VirtualProtect`].
+    /// as [`super::VirtualProtect`].
     pub unsafe extern "win64" fn VirtualProtect(
         lpaddress: *const c_void,
         dwsize: usize,
@@ -1106,7 +1106,7 @@ pub mod exports {
 
     /// # Safety
     ///
-    /// As [`super::VirtualQuery`].
+    /// as [`super::VirtualQuery`].
     pub unsafe extern "win64" fn VirtualQuery(
         lpaddress: *const c_void,
         lpbuffer: *mut MEMORY_BASIC_INFORMATION,
@@ -1119,10 +1119,10 @@ pub mod exports {
     const HEAP_ZERO_MEMORY: u32 = 0x0000_0008;
     const PROCESS_HEAP: usize = 1;
 
-    /// The one heap every handle names; allocations delegate to the CRT slices.
+    /// the one heap every handle names; allocations delegate to the CRT slices.
     ///
     /// # Safety
-    /// None needed; `unsafe` matches `windows-sys`.
+    /// none needed; `unsafe` matches `windows-sys`.
     pub unsafe extern "win64" fn GetProcessHeap() -> *mut c_void {
         PROCESS_HEAP as *mut c_void
     }
@@ -1183,10 +1183,10 @@ pub mod exports {
         }
     }
 
-    /// Every heap is the process heap here; the token only needs to be stable.
+    /// every heap is the process heap here; the token only needs to be stable.
     ///
     /// # Safety
-    /// None needed; `unsafe` matches `windows-sys`.
+    /// none needed; `unsafe` matches `windows-sys`.
     pub unsafe extern "win64" fn HeapCreate(
         _flags: u32,
         _initial_size: usize,
@@ -1197,7 +1197,7 @@ pub mod exports {
 
     /// # Safety
     ///
-    /// The returned block holds `dwbytes` bytes until `GlobalFree`.
+    /// the returned block holds `dwbytes` bytes until `GlobalFree`.
     pub unsafe extern "win64" fn GlobalAlloc(flags: u32, dwbytes: usize) -> *mut c_void {
         // SAFETY: allocator contract as in `crate::crt`.
         unsafe {
@@ -1229,7 +1229,7 @@ pub mod exports {
 
     /// # Safety
     ///
-    /// As [`super::VirtualAlloc`].
+    /// as [`super::VirtualAlloc`].
     pub unsafe extern "win64" fn VirtualAlloc(
         lpaddress: *const c_void,
         dwsize: usize,
@@ -1265,7 +1265,7 @@ pub mod exports {
 
     /// # Safety
     ///
-    /// As [`crate::thread::GlobalMemoryStatusEx`].
+    /// as [`crate::thread::GlobalMemoryStatusEx`].
     pub unsafe extern "win64" fn GlobalMemoryStatusEx(lpbuffer: *mut u8) -> BOOL {
         // SAFETY: forwarded unchanged.
         unsafe {
@@ -1275,7 +1275,7 @@ pub mod exports {
 
     /// # Safety
     ///
-    /// As [`super::CreateFileMappingW`].
+    /// as [`super::CreateFileMappingW`].
     pub unsafe extern "win64" fn CreateFileMappingW(
         file: *mut c_void,
         attrs: *const c_void,
@@ -1290,7 +1290,7 @@ pub mod exports {
 
     /// # Safety
     ///
-    /// As [`super::MapViewOfFile`].
+    /// as [`super::MapViewOfFile`].
     pub unsafe extern "win64" fn MapViewOfFile(
         handle: *mut c_void,
         access: u32,
@@ -1304,7 +1304,7 @@ pub mod exports {
 
     /// # Safety
     ///
-    /// As [`super::MapViewOfFileEx`].
+    /// as [`super::MapViewOfFileEx`].
     pub unsafe extern "win64" fn MapViewOfFileEx(
         handle: *mut c_void,
         access: u32,
@@ -1319,7 +1319,7 @@ pub mod exports {
 
     /// # Safety
     ///
-    /// As [`super::UnmapViewOfFile`].
+    /// as [`super::UnmapViewOfFile`].
     pub unsafe extern "win64" fn UnmapViewOfFile(ptr: *const c_void) -> BOOL {
         // SAFETY: forwarded unchanged.
         unsafe { super::UnmapViewOfFile(ptr) }
@@ -1327,7 +1327,7 @@ pub mod exports {
 
     /// # Safety
     ///
-    /// As [`super::VirtualFree`].
+    /// as [`super::VirtualFree`].
     pub unsafe extern "win64" fn VirtualFree(
         lpaddress: *mut c_void,
         dwsize: usize,
@@ -1448,7 +1448,7 @@ pub(crate) mod tests {
         }
     }
 
-    // Far above where the kernel places mappings, and a fresh slot per call: no other thread lands in it.
+    // far above where the kernel places mappings, and a fresh slot per call: no other thread lands in it.
     fn quiet_range(len: usize) -> usize {
         static SLOT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let flags = libc::MAP_PRIVATE
@@ -2146,7 +2146,7 @@ pub(crate) mod tests {
     fn write_watch_is_refused_where_windows_refuses_it() {
         let _serial = serial();
         let plain = alloc(0, GRANULARITY, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
-        // Reallocated at the same address below, which only a quiet range keeps free.
+        // reallocated at the same address below, which only a quiet range keeps free.
         let at = alloc(
             quiet_range(GRANULARITY),
             GRANULARITY,

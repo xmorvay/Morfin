@@ -97,7 +97,7 @@ pub const VK_NUMPAD5: u8 = 0x65;
 pub const VK_NUMPAD6: u8 = 0x66;
 pub const VK_NUMPAD8: u8 = 0x68;
 
-/// Not a key: the mouse, named by the right stick's prompts while the title's own keyboard controls are on.
+/// not a key: the mouse, named by the right stick's prompts while the title's own keyboard controls are on.
 pub const MOUSE: u8 = 0xF0;
 
 #[must_use]

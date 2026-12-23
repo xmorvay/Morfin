@@ -87,7 +87,7 @@ struct AsSlab {
 
 struct AsSlabPoolInner {
     ctx: &'static VkContext,
-    /// Slabs in system memory instead of the card's: where pooled structures wait while ray tracing is off.
+    /// slabs in system memory instead of the card's: where pooled structures wait while ray tracing is off.
     ram: bool,
     next_id: u64,
     slabs: Vec<AsSlab>,
@@ -96,7 +96,7 @@ struct AsSlabPoolInner {
 }
 
 enum AsBacking {
-    /// In place in the title's identity-mapped host buffer: dropping destroys only the `VkAccelerationStructureKHR` handle.
+    /// in place in the title's identity-mapped host buffer: dropping destroys only the `VkAccelerationStructureKHR` handle.
     InPlace,
     Block { _held: Arc<crate::host_rt::blocks::BlockBuf> },
     Slab {
@@ -337,7 +337,7 @@ impl AsSlabPool {
         Self::on(ctx, false)
     }
 
-    /// A pool whose slabs are in system memory.
+    /// a pool whose slabs are in system memory.
     pub fn in_ram(ctx: &'static VkContext) -> Self {
         Self::on(ctx, true)
     }
@@ -398,7 +398,7 @@ impl OwnedAs {
         matches!(self._backing, AsBacking::InPlace | AsBacking::Block { .. })
     }
 
-    /// For a pooled structure, whether it sits in system memory; `None` for one in the title's memory.
+    /// for a pooled structure, whether it sits in system memory; `None` for one in the title's memory.
     pub fn in_ram(&self) -> Option<bool> {
         self._backing.in_ram()
     }
@@ -791,7 +791,7 @@ pub struct CompactedSizeSlot {
 }
 
 impl CompactedSizeSlot {
-    /// Reads the GPU-written 64-bit compacted size from coherent host memory (0 if not ready).
+    /// reads the GPU-written 64-bit compacted size from coherent host memory (0 if not ready).
     pub fn read_size(&self) -> u64 {
         if self.buf.alloc.mapped.is_null() || self.offset + 8 > self.buf.alloc.size {
             return 0;
@@ -990,7 +990,7 @@ impl RemapTableBuf {
         self.stats_offset == u64::from(self.cap) * 16
     }
 
-    /// Streams a pre-hashed table into the mapped buffer and zeroes the stats tail; never reads the mapped (WC) memory.
+    /// streams a pre-hashed table into the mapped buffer and zeroes the stats tail; never reads the mapped (WC) memory.
     pub(super) fn write_hashed(&self, slots: &[[u64; 2]], updates: &RowUpdates) {
         let mapped = self.buf.alloc.mapped;
         if mapped.is_null() {
@@ -1024,7 +1024,7 @@ impl RemapTableBuf {
         self.buf.alloc.device_address + self.stats_offset
     }
 
-    /// The stats tail as the card left it; meaningful only once every command buffer that ran the instance pass over it has finished.
+    /// the stats tail as the card left it; meaningful only once every command buffer that ran the instance pass over it has finished.
     pub fn read_stats(&self) -> RemapStats {
         if self.buf.alloc.mapped.is_null() {
             return RemapStats::default();
@@ -1079,7 +1079,7 @@ pub fn remap_row(slots: &[[u64; 2]], console_va: u64) -> Option<usize> {
 
 const MAX_POOLED_REMAP_TABLES: usize = 64;
 
-/// Completed tables may still be pinned by their command buffer; they wait in `retired` until `alone()`, so no buffer is reused while referenced.
+/// completed tables may still be pinned by their command buffer; they wait in `retired` until `alone()`, so no buffer is reused while referenced.
 #[derive(Default)]
 pub struct RemapTablePool {
     free: Vec<RemapTableBuf>,
@@ -1087,7 +1087,7 @@ pub struct RemapTablePool {
 }
 
 impl RemapTablePool {
-    /// The ledger's hashed table is kept for one size, so a table of another size rehashes it.
+    /// the ledger's hashed table is kept for one size, so a table of another size rehashes it.
     pub fn try_acquire(&mut self, blas_count: usize) -> Option<RemapTableBuf> {
         self.reclaim();
         let needed = remap_table_cap_for(blas_count);
@@ -1238,13 +1238,13 @@ pub struct BlasEntry {
     pub vk_flags: VkFlags,
     pub compacted_slot: Option<CompactedSizeSlot>,
     pub history: BlasHistory,
-    /// The title destroyed a buffer resource over the structure's address that did not own the memory; the structure stands on and follows it.
+    /// the title destroyed a buffer resource over the structure's address that did not own the memory; the structure stands on and follows it.
     pub left: bool,
     pub ram_copy: Option<Arc<OwnedAs>>,
     pub(crate) bounds: super::near::Bounds,
 }
 
-/// The top-level structure at a title address: its host structure is the same address's, so a program names it with
+/// the top-level structure at a title address: its host structure is the same address's, so a program names it with
 /// no table.
 pub struct Tlas {
     pub rays: bool,
@@ -1301,7 +1301,7 @@ impl Retirement {
         self.retired_bufs.push_back((sub, buf));
     }
 
-    /// A block the title gave back: command lists in flight may still name its buffer.
+    /// a block the title gave back: command lists in flight may still name its buffer.
     pub(crate) fn retire_block(&mut self, sub: u64, block: Arc<crate::host_rt::blocks::BlockBuf>) {
         self.retired_blocks.push_back((sub, block));
     }

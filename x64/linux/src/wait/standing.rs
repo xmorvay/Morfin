@@ -9,16 +9,16 @@ use crate::clock;
 
 const SLOTS: usize = 512;
 
-/// One thread's wait. `seq` is odd while the waiter writes it, so a dump never reads half of it.
+/// one thread's wait. `seq` is odd while the waiter writes it, so a dump never reads half of it.
 struct Slot {
     tid: AtomicU32,
     seq: AtomicU32,
-    /// Monotonic nanoseconds at the first sleep, plus 1; 0 while the thread sleeps in no wait.
+    /// monotonic nanoseconds at the first sleep, plus 1; 0 while the thread sleeps in no wait.
     since: AtomicU64,
     all: AtomicBool,
     alertable: AtomicBool,
-    /// Set by the waiter: a sleep of [`LOOK`] ended with no wake while an object (all of them,
-    /// for a wait on all) or the alert was ready. Nothing ends such a sleep: a lost wake.
+    /// set by the waiter: a sleep of [`LOOK`] ended with no wake while an object (all of them,
+    /// for a wait on all) or the alert was ready. nothing ends such a sleep: a lost wake.
     ready_asleep: AtomicBool,
     count: AtomicU32,
     names: [AtomicU64; MAX_OBJECTS],
@@ -48,14 +48,14 @@ static UNSHOWN: AtomicU64 = AtomicU64::new(0);
 static LOST: AtomicU64 = AtomicU64::new(0);
 static LOST_TID: AtomicU32 = AtomicU32::new(0);
 
-/// The look is a net (README's Debt): after it the waiter sleeps again on the values it read
+/// the look is a net (README's Debt): after it the waiter sleeps again on the values it read
 /// before its first sleep, so a word that changed meanwhile ends that sleep at once and the wait
-/// takes what it was waiting for. A lost wake whose word changed thus ends within `LOOK` instead
-/// of never; one whose word came back to the value read sleeps on. Each one is counted
+/// takes what it was waiting for. a lost wake whose word changed thus ends within `LOOK` instead
+/// of never; one whose word came back to the value read sleeps on. each one is counted
 /// ([`lost`]), and a strict run stops at the first.
 #[cfg(not(test))]
 pub(super) const LOOK: Duration = Duration::from_secs(5);
-/// How long what a look found ready must stay so, its word unchanged, before it counts as a lost
+/// how long what a look found ready must stay so, its word unchanged, before it counts as a lost
 /// wake: a sleeper woken for it takes it within that, and nothing is counted then.
 pub(super) const GRACE: Duration = Duration::from_millis(50);
 #[cfg(test)]
@@ -83,7 +83,7 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
-/// Runs what a test staged for this thread's next grace, before the grace's sleep.
+/// runs what a test staged for this thread's next grace, before the grace's sleep.
 #[cfg(test)]
 pub(super) fn in_grace() {
     if let Some(staged) = IN_GRACE_HERE.with(|hook| hook.borrow_mut().take()) {
@@ -196,7 +196,7 @@ pub fn standing(longer_than: Duration) -> Vec<String> {
             let all = s.all.load(Ordering::Relaxed);
             let alertable = s.alertable.load(Ordering::Relaxed);
             let ready = s.ready_asleep.load(Ordering::Relaxed);
-            // The relaxed reads above are ordered before the check of `seq` that keeps them.
+            // the relaxed reads above are ordered before the check of `seq` that keeps them.
             std::sync::atomic::fence(Ordering::Acquire);
             (s.seq.load(Ordering::Acquire) == before)
                 .then_some((since, all, alertable, ready, line))

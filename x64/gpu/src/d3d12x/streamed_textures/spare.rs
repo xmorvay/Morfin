@@ -8,7 +8,7 @@ pub(super) const LARGEST: usize = 16 << 20;
 pub(super) const KEPT_BYTES: usize = 256 << 20;
 const CLASSES: usize = (LARGEST / SMALLEST).trailing_zeros() as usize + 1;
 
-/// Blocks kept, by class, and their bytes. First in, first out: the block whose grave just went is
+/// blocks kept, by class, and their bytes. first in, first out: the block whose grave just went is
 /// the last of its class handed out again, so the kept bytes also stand between a grave's eviction
 /// and the block's next owner.
 struct Classes {

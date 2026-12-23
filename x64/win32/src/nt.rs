@@ -1,4 +1,4 @@
-//! `ntdll.dll`'s file calls and its status codes. The file calls go through [`crate::fs`]'s
+//! `ntdll.dll`'s file calls and its status codes. the file calls go through [`crate::fs`]'s
 //! `ReadFile` and `WriteFile`, which finish before they return: no call here answers
 //! `STATUS_PENDING`.
 
@@ -88,7 +88,7 @@ pub extern "win64" fn RtlNtStatusToDosError(status: NTSTATUS) -> u32 {
     if code & 0xF000_0000 == 0xD000_0000 {
         code &= !0x1000_0000;
     }
-    // A Win32 error carried in an `HRESULT` or a status.
+    // a Win32 error carried in an `HRESULT` or a status.
     if matches!(code >> 16, 0x8007 | 0xC001) {
         return code & 0xFFFF;
     }
@@ -97,7 +97,7 @@ pub extern "win64" fn RtlNtStatusToDosError(status: NTSTATUS) -> u32 {
         .map_or(ERROR_MR_MID_NOT_FOUND, |at| DOS_ERRORS[at].1)
 }
 
-/// The status for an error `ReadFile` or `WriteFile` leaves.
+/// the status for an error `ReadFile` or `WriteFile` leaves.
 fn status_of(error: u32) -> NTSTATUS {
     match error {
         fs::ERROR_INVALID_HANDLE => STATUS_INVALID_HANDLE,
@@ -113,7 +113,7 @@ fn status_of(error: u32) -> NTSTATUS {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct IO_STATUS_BLOCK {
-    /// A status in a pointer's room.
+    /// a status in a pointer's room.
     pub Status: NTSTATUS,
     pub Information: usize,
 }
@@ -122,7 +122,7 @@ const _: () = assert!(size_of::<IO_STATUS_BLOCK>() == 16);
 /// `FILE_USE_FILE_POINTER_POSITION`: the offset that means the file's own position.
 const USE_FILE_POSITION: i64 = -2;
 
-/// The part `NtReadFile` and `NtWriteFile` share: `transfer` is the Win32 call, given the count
+/// the part `NtReadFile` and `NtWriteFile` share: `transfer` is the Win32 call, given the count
 /// to fill in and the `OVERLAPPED` that carries the offset (null for the file's own position).
 ///
 /// # Safety
@@ -152,10 +152,10 @@ unsafe fn file_call(
         overlapped.Anonymous.Anonymous.Offset = at as u32;
         overlapped.Anonymous.Anonymous.OffsetHigh = (at >> 32) as u32;
     }
-    // A set low bit keeps the call from posting `overlapped`, which is ours, to the file's port.
+    // a set low bit keeps the call from posting `overlapped`, which is ours, to the file's port.
     overlapped.hEvent = 1 as HANDLE;
     let mut count = 0u32;
-    // The calls of `ntdll.dll` leave the thread's last error alone.
+    // the calls of `ntdll.dll` leave the thread's last error alone.
     let before = fs::last_error();
     let ok = transfer(
         &mut count,
@@ -181,8 +181,8 @@ unsafe fn file_call(
     finish(file, event, routine, context, io, status, count)
 }
 
-/// Tells everyone who waits for the call: the status block, then the event, the file's port and
-/// the routine. A call that failed outright only answers its status.
+/// tells everyone who waits for the call: the status block, then the event, the file's port and
+/// the routine. a call that failed outright only answers its status.
 fn finish(
     file: HANDLE,
     event: HANDLE,

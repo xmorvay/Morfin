@@ -48,7 +48,7 @@ impl CommandList {
             self.draw_from_stream(vk, pso, quad_mask, (topology, set_topology), &raster, draw);
             return;
         }
-        // The windows below use the whole stream, so no batch may have draws in it on either side of them.
+        // the windows below use the whole stream, so no batch may have draws in it on either side of them.
         self.run_batch();
         let zero = self.transient(4);
         if zero == 0 {
@@ -167,7 +167,7 @@ impl CommandList {
         self.run_batch();
     }
 
-    /// Draws what a mesh program left in the stream; `raster` are the draw's push words.
+    /// draws what a mesh program left in the stream; `raster` are the draw's push words.
     fn draw_from_stream(
         &mut self,
         vk: &backend::VkBackend,

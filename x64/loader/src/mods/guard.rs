@@ -1,6 +1,6 @@
-//! Signal-safe hardware fault guard for `MemoryExtApi::run_guarded`.
+//! signal-safe hardware fault guard for `MemoryExtApi::run_guarded`.
 //!
-//! Catches synchronous `SIGSEGV`, `SIGBUS`, `SIGILL`, and `SIGFPE` via
+//! catches synchronous `SIGSEGV`, `SIGBUS`, `SIGILL`, and `SIGFPE` via
 //! `morfin_linux::fault::register(Order::ModGuard, ...)` and recovers via a SysV AMD64
 //! callee-saved register save/restore landing stub.
 
@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use morfin_linux::fault::{self, Order};
 use morfin_mod::hooks::GuardedFn;
 
-/// Saved SysV AMD64 callee-saved state for fault recovery.
+/// saved SysV AMD64 callee-saved state for fault recovery.
 /// Offsets: rbx 0x00, rbp 0x08, r12 0x10, r13 0x18, r14 0x20, r15 0x28, rsp 0x30, rip 0x38, mxcsr 0x40.
 #[repr(C, align(16))]
 struct JmpBuf {
@@ -73,7 +73,7 @@ core::arch::global_asm!(
     ".globl pengvin_mod_guard_land",
     ".hidden pengvin_mod_guard_land",
     ".type pengvin_mod_guard_land, @function",
-    // Entered via ucontext redirect with rdi = buf.
+    // entered via ucontext redirect with rdi = buf.
     "pengvin_mod_guard_land:",
     "mov rbx, [rdi + 0x00]",
     "mov rbp, [rdi + 0x08]",
@@ -139,9 +139,9 @@ fn ensure_installed() -> bool {
     }
 }
 
-/// Executes `func(arg)` under the host's `Order::ModGuard` hardware fault handler.
+/// executes `func(arg)` under the host's `Order::ModGuard` hardware fault handler.
 ///
-/// Returns `Ok(())` on normal return or `Err((signal, fault_rip))` if a synchronous fault occurred.
+/// returns `Ok(())` on normal return or `Err((signal, fault_rip))` if a synchronous fault occurred.
 ///
 /// # Safety
 /// `func` must not unwind across the C ABI boundary and must be valid to call with `arg`.

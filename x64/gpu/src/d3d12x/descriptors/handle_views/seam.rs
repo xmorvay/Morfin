@@ -13,20 +13,20 @@ use crate::d3d12x::slot_map::FastMap;
 use crate::d3d12x::textures::ImageViewKey;
 
 pub(crate) enum BatchEndState<'a, C: Card> {
-    /// The handle is still at the same generation and show order as Phase 1.
+    /// the handle is still at the same generation and show order as Phase 1.
     Current,
-    /// A newer show superseded Phase 1 on the same generation; `views` and `texture` hold
+    /// a newer show superseded Phase 1 on the same generation; `views` and `texture` hold
     /// the handle's current live views so any late-copied old slot is rewritten to the latest
     /// view (or cleared if that key was unregistered).
     Superseded {
         views: &'a [(ImageViewKey, C::View)],
         texture: Option<&'a Arc<C::Texture>>,
     },
-    /// The handle was released (and possibly re-opened as a newer generation when `reopened`
-    /// is true). Any late-copied old slot from the dead generation is cleared to zero, and a
+    /// the handle was released (and possibly re-opened as a newer generation when `reopened`
+    /// is true). any late-copied old slot from the dead generation is cleared to zero, and a
     /// re-opened generation's pins / release_slots are left untouched.
     Released {
-        // The seam acts on it (it calls `released` only for a handle that stayed closed); a card
+        // the seam acts on it (it calls `released` only for a handle that stayed closed); a card
         // clears the dead generation's targets the same way either way, so only the tests read it.
         #[cfg_attr(not(test), allow(dead_code))]
         reopened: bool,
@@ -1475,7 +1475,7 @@ mod tests {
         for h in handles {
             views.open(h);
         }
-        // Only two of the four handles have published views.
+        // only two of the four handles have published views.
         let _ = views.view(&view(handles[0], 0, 12)).unwrap();
         let _ = views.view(&view(handles[2], 0, 12)).unwrap();
 
@@ -1596,7 +1596,7 @@ mod tests {
             }
         }
 
-        // Case 1: duplicate handle in show_batch + release+open ABA during drain_once().
+        // case 1: duplicate handle in show_batch + release+open ABA during drain_once().
         let views = Arc::new(HandleViews::new(HookCard::default(), |_| {}));
         views.open(H);
         views.open(H + 1);
@@ -1618,10 +1618,10 @@ mod tests {
             vec![(H, "superseded"), (H, "current"), (H + 1, "reopened")],
             "superseded show and released+reopened handle are distinguished from current"
         );
-        // Only the explicit `release(H + 1)` inside the hook called `released`, not Phase 3.
+        // only the explicit `release(H + 1)` inside the hook called `released`, not Phase 3.
         assert_eq!(*views.card.released.lock().unwrap(), vec![H + 1]);
 
-        // Case 2: release_batch with concurrent open() during drain_once() must not call released().
+        // case 2: release_batch with concurrent open() during drain_once() must not call released().
         views.card.drains.store(0, Relaxed);
         views.card.outcomes.lock().unwrap().clear();
         views.card.released.lock().unwrap().clear();

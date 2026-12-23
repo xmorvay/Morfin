@@ -1,15 +1,15 @@
 //! RDNA 3/4 replay of screen probe temporal resolve (S22).
-//! Run on patched RADV with a local copy of the title.
+//! run on patched RADV with a local copy of the title.
 //! `cargo run --release -p morfin-gpu --example temporal_resolve -- GAME_DIR`
-//! Add `--random 2048` for the larger sweep, `--mip 1` for nonzero
+//! add `--random 2048` for the larger sweep, `--mip 1` for nonzero
 //! input mip levels, or `--time` for isolated synthetic timings.
 //! `--random 4096 --edges` biases the sweep toward rejection and packing boundaries.
-//! By default the reference uses fast shaders off. For independent exports,
+//! by default the reference uses fast shaders off. for independent exports,
 //! supply `--stock-module` from a translator checkout with the same GI correction.
-//! Timing also requires `--expected-module` from the production
-//! candidate export. Both are checked against the production callback and
+//! timing also requires `--expected-module` from the production
+//! candidate export. both are checked against the production callback and
 //! the normal build's raw-descriptor FTZ module before dispatch.
-//! Repeat timings with --candidate-first to reverse pipeline creation order.
+//! repeat timings with --candidate-first to reverse pipeline creation order.
 
 mod fixtures;
 mod images;
@@ -58,8 +58,8 @@ fn programs(game: &Path, target: Target, timing: bool, modules: &Modules) -> [Ve
             && target.declares_f32_flush(),
         "requires a qualified raw-descriptor target with native buffers, conversions and FP32 flush"
     );
-    // Exercise the production fallback on this device when no independent
-    // stock export was supplied. Timing still requires both exports.
+    // exercise the production fallback on this device when no independent
+    // stock export was supplied. timing still requires both exports.
     precompile::translate_for(Target {
         fast_shaders: target.fast_shaders && (timing || modules.stock.is_some()),
         ..target
@@ -329,13 +329,13 @@ fn compare(
     let mut push = [0; 64];
     push[4] = BASE as u32 + SCENE as u32;
     push[5] = BASE as u32 + PASS as u32;
-    // Dispatch a complete group past each padded edge in the correctness sweep.
+    // dispatch a complete group past each padded edge in the correctness sweep.
     let extra = u32::from(!timing);
     let groups = [c.w.div_ceil(8) + extra, c.h.div_ceil(4) + extra, 1];
     let mut reference: Vec<Vec<u8>> = Vec::new();
     for (index, pipe) in pipelines.into_iter().enumerate() {
         let out = outputs(r, c, &mut d, !timing);
-        // SAFETY: place mapped these bytes at BASE. Both dispatch and
+        // SAFETY: place mapped these bytes at BASE. both dispatch and
         // readback are synchronous, and the inputs remain alive.
         assert!(std::mem::size_of_val(d.as_slice()) <= 65536);
         unsafe {
@@ -407,8 +407,8 @@ fn check_writes(c: Case, out: &Out, bytes: &[u8], timing: bool) {
                         1
                     }
                 }
-                // This independent age witness uses small fixtures: a quarter
-                // pixel exceeds the normalized motion threshold there. At
+                // this independent age witness uses small fixtures: a quarter
+                // pixel exceeds the normalized motion threshold there. at
                 // full resolution it need not, so use stock byte parity.
                 "mixed-slow" | "mixed-fast" if c.w <= 64 => {
                     if interior && (x % 2 == 1) == (c.name == "mixed-slow") {
@@ -443,11 +443,11 @@ fn check_writes(c: Case, out: &Out, bytes: &[u8], timing: bool) {
     }
 }
 
-// Reuse the same image set. Neither program samples the outputs and
+// reuse the same image set. neither program samples the outputs and
 // every timed dispatch is separated by the runner's compute barrier.
 fn time(r: &Runner, pipes: [VkPipeline; 2], push: &[u32; 64], groups: [u32; 3], name: &str) {
-    // Allocating the next full-size input set can idle the card long enough
-    // to drop clocks. A fixed dispatch count under-warms the clear path.
+    // allocating the next full-size input set can idle the card long enough
+    // to drop clocks. a fixed dispatch count under-warms the clear path.
     let start = Instant::now();
     loop {
         for p in pipes {
@@ -458,12 +458,12 @@ fn time(r: &Runner, pipes: [VkPipeline; 2], push: &[u32; 64], groups: [u32; 3], 
         }
     }
 
-    // The empty fixture is short enough for submission gaps to disturb clocks.
-    // Keep both arms busy longer before and during its timestamp sample.
+    // the empty fixture is short enough for submission gaps to disturb clocks.
+    // keep both arms busy longer before and during its timestamp sample.
     let (warmup, samples) = if name == "clear" { (32, 256) } else { (4, 32) };
     println!("timing {name}: warmup {warmup}, samples {samples} per submission");
     // A0 and A1 are independent submissions of the same stock pipeline.
-    // Bracket B with both controls, reversing order every round.
+    // bracket B with both controls, reversing order every round.
     for round in 0..48 {
         let order = if round % 2 == 0 {
             [0, 1, 2, 2, 1, 0]

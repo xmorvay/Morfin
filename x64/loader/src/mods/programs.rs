@@ -1,4 +1,4 @@
-//! The programs table (ABI v1.4): programs started for mods by [`morfin_linux::programs`]'s
+//! the programs table (ABI v1.4): programs started for mods by [`morfin_linux::programs`]'s
 //! helper, which [`start`] starts before the title cuts its network, or else as mods load,
 //! before the card opens.
 
@@ -13,11 +13,11 @@ use morfin_mod::programs::{ProgramRun, ProgramStarted, ProgramsApi};
 
 static STARTED: OnceLock<Option<Helper>> = OnceLock::new();
 
-/// The most arguments a program may have, its name counted.
+/// the most arguments a program may have, its name counted.
 const MOST_ARGS: u32 = 4096;
 
-/// Starts the helper: this program again, as [`HELPER`], and [`OFFLINE`] unless a mod to load
-/// asked for the network. Once; a helper that cannot start leaves `run` answering `ENOSYS`.
+/// starts the helper: this program again, as [`HELPER`], and [`OFFLINE`] unless a mod to load
+/// asked for the network. once; a helper that cannot start leaves `run` answering `ENOSYS`.
 pub(super) fn start(network: bool) {
     let args: &[&str] = if network { &[HELPER] } else { &[HELPER, OFFLINE] };
     STARTED.get_or_init(
@@ -31,7 +31,7 @@ pub(super) fn start(network: bool) {
     );
 }
 
-/// A mod's table; `network` when its package asked for the network. The helper is shared.
+/// a mod's table; `network` when its package asked for the network. the helper is shared.
 pub(super) fn api(network: bool) -> ProgramsApi {
     ProgramsApi {
         ctx: usize::from(network),
@@ -39,7 +39,7 @@ pub(super) fn api(network: bool) -> ProgramsApi {
     }
 }
 
-/// Starts the program `run` names and fills `started`. 0 or an errno: `EACCES` for the network
+/// starts the program `run` names and fills `started`. 0 or an errno: `EACCES` for the network
 /// asked for by a mod whose package did not.
 unsafe extern "C" fn run(ctx: usize, run: *const ProgramRun, started: *mut ProgramStarted) -> i32 {
     if run.is_null() || started.is_null() {

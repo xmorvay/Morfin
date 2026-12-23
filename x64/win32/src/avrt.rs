@@ -29,7 +29,7 @@ fn read_nice(tid: libc::pid_t) -> Option<i32> {
     morfin_linux::sys::priority(tid as u32).ok()
 }
 
-/// Best effort: EACCES is expected without CAP_SYS_NICE / RLIMIT_NICE and is ignored.
+/// best effort: EACCES is expected without CAP_SYS_NICE / RLIMIT_NICE and is ignored.
 fn try_set_nice(tid: libc::pid_t, nice: i32) {
     let _ = morfin_linux::sys::set_priority(tid as u32, nice);
 }

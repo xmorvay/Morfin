@@ -455,7 +455,7 @@ mod trace {
         }
         let table = |offset| usize::from_le_bytes(word(context, offset));
         let coordinate = |offset| read(table(offset), index * 4).map(f32::from_le_bytes);
-        // The title skips the coordinate planes when the scalar at +0x80 is the -1 sentinel.
+        // the title skips the coordinate planes when the scalar at +0x80 is the -1 sentinel.
         if coordinate(0x80)? == -1.0 {
             return None;
         }

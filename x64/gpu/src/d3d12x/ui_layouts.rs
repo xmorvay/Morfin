@@ -1,15 +1,15 @@
-//! D31: the input layouts of the title's UI vertex shaders. Most are in no pipeline of the archive,
-//! and a pipeline's code does not show the channels its shader leaves out. The title's executable holds them as data. Two arrays lie one after the other: the
+//! D31: the input layouts of the title's UI vertex shaders. most are in no pipeline of the archive,
+//! and a pipeline's code does not show the channels its shader leaves out. the title's executable holds them as data. two arrays lie one after the other: the
 //! technique each UI program draws with (by name hash) and the number of its vertex description.
-//! A third array, elsewhere, points to the descriptions by that number, counted from one.
+//! a third array, elsewhere, points to the descriptions by that number, counted from one.
 //!
-//! The arrays are found by what they hold, not by address: the first is a long run of
+//! the arrays are found by what they hold, not by address: the first is a long run of
 //! words that are all names of the archive's techniques, and everything it leads to has to read.
-//! The title's binaries have to hold exactly one such table between them, or no layout is taken.
+//! the title's binaries have to hold exactly one such table between them, or no layout is taken.
 //!
-//! A technique is not always drawn with its own description. The title keeps the declaration with
+//! a technique is not always drawn with its own description. the title keeps the declaration with
 //! the mesh's format, made from the description of the first technique to draw that format, and every
-//! later technique draws the format with it. So any of the table's layouts that feeds a file may be
+//! later technique draws the format with it. so any of the table's layouts that feeds a file may be
 //! the one it is drawn with ([`shared`]).
 
 use std::collections::{HashMap, HashSet};
@@ -19,14 +19,14 @@ use morfin_shader::linkage::InputElement;
 
 use super::shipped::{Techniques, signature_rows};
 
-/// Shorter runs of technique hashes are taken for chance.
+/// shorter runs of technique hashes are taken for chance.
 const FEWEST: usize = 16;
-/// A vertex description: the element count at 32, then room for four elements.
+/// a vertex description: the element count at 32, then room for four elements.
 const RECORD: usize = 0xb0;
 const COUNT: usize = 0x20;
 const ELEMENTS: usize = 0x28;
 const ELEMENT: usize = 0x20;
-/// The title's numbering of vertex semantics.
+/// the title's numbering of vertex semantics.
 pub(super) const SEMANTICS: [&[u8]; 8] =
     [b"POSITION", b"NORMAL", b"TANGENT", b"BINORMAL", b"BLENDWEIGHT", b"BLENDINDICES", b"COLOR", b"TEXCOORD"];
 
@@ -38,7 +38,7 @@ fn u64_at(b: &[u8], at: usize) -> Option<u64> {
     Some(u64::from_le_bytes(b.get(at..at.checked_add(8)?)?.try_into().ok()?))
 }
 
-/// A PE file's sections, to follow the addresses it holds.
+/// a PE file's sections, to follow the addresses it holds.
 pub(super) struct Image<'a> {
     bytes: &'a [u8],
     base: u64,
@@ -63,7 +63,7 @@ impl<'a> Image<'a> {
         Some(Self { bytes, base: u64_at(bytes, pe + 24 + 24)?, sections })
     }
 
-    /// The `len` bytes of the file loaded at `address`.
+    /// the `len` bytes of the file loaded at `address`.
     pub(super) fn at(&self, address: u64, len: usize) -> Option<&'a [u8]> {
         Some(self.found(address, len)?.0)
     }
@@ -76,7 +76,7 @@ impl<'a> Image<'a> {
 
     /// (address, size) of each function, from the table of their unwind data; None without one.
     pub(super) fn functions(&self) -> Option<Vec<(u64, usize)>> {
-        // The fourth data directory of the 64-bit optional header.
+        // the fourth data directory of the 64-bit optional header.
         let entry = u32_at(self.bytes, 0x3c)? as usize + 24 + 112 + 8 * 3;
         let table = self.at(self.base + u64::from(u32_at(self.bytes, entry)?), u32_at(self.bytes, entry + 4)? as usize)?;
         let word = |row: &[u8; 12], o| u32_at(row, o).unwrap_or_default();
@@ -100,7 +100,7 @@ impl<'a> Image<'a> {
     }
 }
 
-/// One vertex description: per-vertex elements in slot 0.
+/// one vertex description: per-vertex elements in slot 0.
 fn description(record: &[u8]) -> Option<Vec<InputElement>> {
     let count = u64_at(record, COUNT)? as usize;
     if count == 0 {
@@ -122,7 +122,7 @@ fn description(record: &[u8]) -> Option<Vec<InputElement>> {
         .collect()
 }
 
-/// The layout each technique in `known` is drawn with, from the table in `binary`. None without
+/// the layout each technique in `known` is drawn with, from the table in `binary`. none without
 /// exactly one run of techniques that reads as a whole table.
 #[cfg(test)]
 fn technique_layouts(binary: &[u8], known: &HashSet<u32>) -> Option<HashMap<u32, Vec<InputElement>>> {
@@ -130,7 +130,7 @@ fn technique_layouts(binary: &[u8], known: &HashSet<u32>) -> Option<HashMap<u32,
     (tables.len() == 1).then(|| tables.remove(0))
 }
 
-/// Every run of techniques in `binary` that reads as a whole table.
+/// every run of techniques in `binary` that reads as a whole table.
 fn tables(binary: &[u8], known: &HashSet<u32>) -> Vec<HashMap<u32, Vec<InputElement>>> {
     let Some(image) = Image::parse(binary) else { return Vec::new() };
     let mut tables = Vec::new();
@@ -139,8 +139,8 @@ fn tables(binary: &[u8], known: &HashSet<u32>) -> Vec<HashMap<u32, Vec<InputElem
         let mut at = 0;
         while at < words.len() {
             let run = words[at..].iter().take_while(|w| known.contains(&u32::from_le_bytes(**w))).count();
-            // A technique's name just before the run, past a word that is none: the run is the
-            // end of a longer array, cut by a name the archive does not have. The words after it
+            // a technique's name just before the run, past a word that is none: the run is the
+            // end of a longer array, cut by a name the archive does not have. the words after it
             // are then the numbers of the array's start, not the run's.
             let cut = words[at.saturating_sub(FEWEST)..at].iter().any(|w| known.contains(&u32::from_le_bytes(*w)));
             if run >= FEWEST && !cut && let Some(numbers) = words.get(at + run..at + 2 * run) {
@@ -171,7 +171,7 @@ fn table(image: &Image, techniques: &[[u8; 4]], numbers: &[[u8; 4]]) -> Option<H
     Some(out)
 }
 
-/// The address of the array of `count` descriptions: the one run of `count` pointers that step by
+/// the address of the array of `count` descriptions: the one run of `count` pointers that step by
 /// a record.
 fn descriptions(image: &Image, count: usize) -> Option<u64> {
     let mut found = Vec::new();
@@ -192,7 +192,7 @@ fn descriptions(image: &Image, count: usize) -> Option<u64> {
     (found.len() == 1).then(|| found[0])
 }
 
-/// The title's file `name`; None where it is a library the title does not have.
+/// the title's file `name`; None where it is a library the title does not have.
 pub(super) fn binary(game: &Path, name: &str) -> Result<Option<Vec<u8>>, String> {
     let path = game.join(name);
     match std::fs::read(&path) {
@@ -202,8 +202,8 @@ pub(super) fn binary(game: &Path, name: &str) -> Result<Option<Vec<u8>>, String>
     }
 }
 
-/// The UI's layouts by technique, from the one table the title's `binaries` hold between them.
-/// Empty where they hold none, or more than one: nothing says which the title draws with.
+/// the UI's layouts by technique, from the one table the title's `binaries` hold between them.
+/// empty where they hold none, or more than one: nothing says which the title draws with.
 pub(crate) fn read(game: &Path, binaries: &[&str], techniques: &Techniques) -> Result<HashMap<u32, Vec<InputElement>>, String> {
     let known: HashSet<u32> = techniques.keys().copied().collect();
     let mut found = Vec::new();
@@ -215,19 +215,19 @@ pub(crate) fn read(game: &Path, binaries: &[&str], techniques: &Techniques) -> R
     Ok(if found.len() == 1 { found.remove(0) } else { HashMap::new() })
 }
 
-/// Every file a technique with a layout in `declared` names: the UI's files.
+/// every file a technique with a layout in `declared` names: the UI's files.
 pub(crate) fn files_named(declared: &HashMap<u32, Vec<InputElement>>, techniques: &Techniques) -> HashSet<[u8; 16]> {
     techniques.iter().filter(|(technique, _)| declared.contains_key(technique)).flat_map(|(_, files)| files.iter().copied()).collect()
 }
 
-/// The different layouts of `declared`, in an order that does not change between runs.
+/// the different layouts of `declared`, in an order that does not change between runs.
 pub(crate) fn shared(declared: &HashMap<u32, Vec<InputElement>>) -> Vec<Vec<InputElement>> {
     let key = |layout: &Vec<InputElement>| layout.iter().map(|e| (e.name.clone(), e.index, e.format, e.offset)).collect::<Vec<_>>();
     let by_key: std::collections::BTreeMap<_, _> = declared.values().map(|layout| (key(layout), layout)).collect();
     by_key.into_values().cloned().collect()
 }
 
-/// `declared` by vertex file. A file is left out where two of its techniques differ, or where the
+/// `declared` by vertex file. a file is left out where two of its techniques differ, or where the
 /// layout lacks an input the file declares.
 pub(crate) fn by_file(
     declared: &HashMap<u32, Vec<InputElement>>,
@@ -250,8 +250,8 @@ pub(crate) fn by_file(
     out.into_iter().filter_map(|(file, layout)| layout.filter(|l| feeds(&file, l)).map(|l| (file, l.clone()))).collect()
 }
 
-/// Puts the `table`'s layouts over those `recovered` from the archive's pipelines, each where it
-/// `fits` (file, recovered, table) the one it replaces or there is none. Returns how many were
+/// puts the `table`'s layouts over those `recovered` from the archive's pipelines, each where it
+/// `fits` (file, recovered, table) the one it replaces or there is none. returns how many were
 /// taken and how many were left for the recovered one.
 pub(crate) fn put_over(
     recovered: &mut HashMap<[u8; 16], Vec<InputElement>>,
@@ -285,7 +285,7 @@ mod tests {
     const ADDRESS: u64 = 0x1000;
     const FILE: usize = 0x200;
     const TECHNIQUES: u32 = 20;
-    /// Section offsets of the parts [`binary`] lays out.
+    /// section offsets of the parts [`binary`] lays out.
     const HASHES: usize = 0x40;
     const NUMBERS: usize = HASHES + 4 * TECHNIQUES as usize;
     const POINTERS: usize = 0x200;
@@ -301,7 +301,7 @@ mod tests {
         }
     }
 
-    /// Techniques 100.. drawn alternately with description 1 (COLOR0, POSITION0) and 2
+    /// techniques 100.. drawn alternately with description 1 (COLOR0, POSITION0) and 2
     /// (POSITION0, COLOR1).
     fn binary() -> Vec<u8> {
         let mut s = vec![0u8; 0x600];
@@ -375,16 +375,16 @@ mod tests {
 
     #[test]
     fn a_run_cut_by_a_name_the_archive_lacks_is_not_paired_with_the_arrays_first_numbers() {
-        // Without 102 the run is 103.., and the words after it are the numbers of 100..: 103 would
+        // without 102 the run is 103.., and the words after it are the numbers of 100..: 103 would
         // take 100's description.
         let mut known = known();
         known.remove(&102);
         assert_eq!(technique_layouts(&binary(), &known), None);
-        // The last name unknown: the first 19 are paired with words that start at that name.
+        // the last name unknown: the first 19 are paired with words that start at that name.
         let mut known = self::known();
         known.remove(&(100 + TECHNIQUES - 1));
         assert_eq!(technique_layouts(&binary(), &known), None);
-        // As the title has it: other small numbers right after the table's are no part of it.
+        // as the title has it: other small numbers right after the table's are no part of it.
         let mut b = binary();
         put(&mut b, FILE + NUMBERS + 4 * TECHNIQUES as usize, &[1, 2, 3]);
         assert_eq!(technique_layouts(&b, &self::known()), technique_layouts(&binary(), &self::known()));
@@ -411,7 +411,7 @@ mod tests {
 
     #[test]
     fn a_description_that_runs_past_its_section_is_not_read() {
-        // The section's size in the header cut to end inside the second description.
+        // the section's size in the header cut to end inside the second description.
         let mut b = binary();
         put(&mut b, 0xd8 + 16, &[(RECORDS + RECORD + 0x40) as u32]);
         assert_eq!(technique_layouts(&b, &known()), None);

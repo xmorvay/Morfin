@@ -1,4 +1,4 @@
-//! A fetch fault (`SQC (inst)`) names no work; these are the candidates.
+//! a fetch fault (`SQC (inst)`) names no work; these are the candidates.
 
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, Weak};

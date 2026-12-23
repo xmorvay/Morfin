@@ -26,7 +26,7 @@ pub(crate) const LANES: usize =
 
 static LAST: [AtomicU64; LANES] = [const { AtomicU64::new(0) }; LANES];
 static OPEN: std::sync::LazyLock<Mutex<HashMap<VkCommandBuffer, Open>>> = std::sync::LazyLock::new(Mutex::default);
-// Serialises generation replacement with removal of handle-indexed recording state.
+// serialises generation replacement with removal of handle-indexed recording state.
 static RECORDING_CLEANUP: Mutex<()> = Mutex::new(());
 static OPENED: AtomicU64 = AtomicU64::new(0);
 static SEQ: AtomicU64 = AtomicU64::new(0);
@@ -80,7 +80,7 @@ pub(crate) struct Marked {
 struct Open {
     closed: u64,
     turn: u64,
-    // A completed submission still owns cleanup, but no longer counts as open.
+    // a completed submission still owns cleanup, but no longer counts as open.
     cleanup_pending: bool,
     scratch: Option<crate::host_rt::ListScratch>,
 }
@@ -155,8 +155,8 @@ pub(crate) struct ImageInit {
 struct LaneState {
     sem: VkSemaphore,
     lock: Mutex<u64>,
-    /// Highest timeline value claimed by a submission currently inside or finished with `vkQueueSubmit2`.
-    /// Written under `lock` before `vkQueueSubmit2` so `active_lane_points` can observe in-flight submits
+    /// highest timeline value claimed by a submission currently inside or finished with `vkQueueSubmit2`.
+    /// written under `lock` before `vkQueueSubmit2` so `active_lane_points` can observe in-flight submits
     /// without blocking on `lock` while `vkQueueSubmit2` sleeps in the kernel.
     claimed: AtomicU64,
     completed: AtomicU64,
@@ -249,7 +249,7 @@ struct PrologueState {
     spare: Vec<(usize, VkCommandBuffer, u64)>,
 }
 
-/// Lock order (strictly acyclic):
+/// lock order (strictly acyclic):
 ///   `PROLOGUE` (`clocks.prologue`) -> single `clocks.lanes[l].lock` -> `VkQueueHandle::lock` -> leaf locks.
 struct UrgentPoolState {
     pool: VkCommandPool,
@@ -388,7 +388,7 @@ fn take_zeros() -> Vec<Arc<NativeImage>> {
     std::mem::take(&mut *zeros)
 }
 
-// Image init must precede any retile: urgent worker clears this right after publishing `URGENT_LAST` (before GPU completion) because later prologues wait on that point; stolen inits order in their own prologue and failure paths also clear it.
+// image init must precede any retile: urgent worker clears this right after publishing `URGENT_LAST` (before GPU completion) because later prologues wait on that point; stolen inits order in their own prologue and failure paths also clear it.
 fn clear_urgent_init_pending(inits: &[ImageInit]) {
     for init in inits {
         if init.image.urgent_init_pending() {
@@ -1109,7 +1109,7 @@ fn push_retired(item: Retired) {
     }
 }
 
-/// Reads `lane.claimed` lock-free so simulation and `pengvin-retire` never stall behind a blocked
+/// reads `lane.claimed` lock-free so simulation and `pengvin-retire` never stall behind a blocked
 /// `vkQueueSubmit2`.
 fn active_lane_points(lanes: &[LaneState]) -> [u64; LANES] {
     std::array::from_fn(|k| match lanes.get(k) {
@@ -1127,7 +1127,7 @@ enum Lanes<'a> {
 pub(crate) fn lanes_stopped(then: &mut dyn FnMut(&[(VkSemaphore, u64)])) -> Result<(), VkResult> {
     #[cfg(debug_assertions)]
     assert!(LANES_HELD.get() == 0, "lanes_stopped takes every lane's submit lock, and this thread holds one");
-    // Before the backend is made `backend::get()` would re-enter `BACKEND`'s `OnceLock` and deadlock.
+    // before the backend is made `backend::get()` would re-enter `BACKEND`'s `OnceLock` and deadlock.
     let lanes = match backend::initialized() {
         None => Lanes::None,
         Some(_) => clocks().map_or(Lanes::Unclocked, |clocks| Lanes::Clocked(&clocks.lanes)),
@@ -1156,7 +1156,7 @@ pub(crate) struct QueuedFeed {
 
 impl QueuedFeed {
     fn for_submission(mut self, inline_prologue: bool) -> Self {
-        // Retiles picked up after enqueue may read RAM written after the covering scan.
+        // retiles picked up after enqueue may read RAM written after the covering scan.
         if inline_prologue {
             self.given = None;
         }
@@ -1164,7 +1164,7 @@ impl QueuedFeed {
     }
 }
 
-/// A covered read keeps the standing waits. Release the lane before waiting for ring space.
+/// a covered read keeps the standing waits. release the lane before waiting for ring space.
 fn hold_lane_for_feed<'a>(
     lane: &'a LaneState,
     needs_feed: bool,
@@ -1203,7 +1203,7 @@ fn hold_lane_for_feed<'a>(
     }
 }
 
-/// A submission reads title memory when it records commands (including an inserted A8 copy) or presents an image composed from it.
+/// a submission reads title memory when it records commands (including an inserted A8 copy) or presents an image composed from it.
 fn submission_reads_title(cmds: &[VkCommandBuffer], present: bool) -> bool {
     !cmds.is_empty() || present
 }
@@ -1222,7 +1222,7 @@ fn hold_lane_and_feed<'a>(
     )
 }
 
-/// Flush only for uncovered title reads. Every submission waits for standing binds and copies.
+/// flush only for uncovered title reads. every submission waits for standing binds and copies.
 fn hold_title_lane<'a>(
     vk: &backend::VkBackend,
     lane: &'a LaneState,
@@ -1424,7 +1424,7 @@ fn finish_submit(
                 }
             }
             if ok && k.gone && k.pending == 0 && k.submitting == 0 {
-                // Keep the generation in OPEN until cleanup so an absent entry
+                // keep the generation in OPEN until cleanup so an absent entry
                 // cannot authorise deletion of another recording's state.
                 let recording = open.entry(*c).or_insert_with(|| Open {
                     closed: RECORDING,
@@ -1910,8 +1910,8 @@ fn choose_work_lane(
             .filter(|&l| usable(l))
             .min_by_key(|&l| last_of(l).saturating_sub(done[l]))
     };
-    // A graphics prologue behind a long draw also holds up the other lanes waiting for it.
-    // Let it overlap the draw. A title memory wait can need later work to release
+    // a graphics prologue behind a long draw also holds up the other lanes waiting for it.
+    // let it overlap the draw. a title memory wait can need later work to release
     // it, so work_lane disables this choice while such a wait is outstanding.
     if prefer_compute && from == GRAPHICS {
         return least_busy_compute().unwrap_or(GRAPHICS);
@@ -1944,7 +1944,7 @@ struct RecordedPrologue {
     zeros: Vec<Arc<NativeImage>>,
     compacts: Vec<crate::d3d12x::textures::CompactDone>,
     commits: Option<crate::d3d12x::bindless_split::RingLease>,
-    /// The NV05 pager's staged title writes copied into its card memory (`pager_vram`).
+    /// the NV05 pager's staged title writes copied into its card memory (`pager_vram`).
     vram: Option<crate::pager_vram::Upload>,
     streamed: Option<crate::d3d12x::host_textures::send::Recorded<'static>>,
 }
@@ -1961,8 +1961,8 @@ fn record_prologue_body(
     streamed: bool,
 ) -> RecordedPrologue {
     vk.begin_command_buffer(cmd);
-    // Placed chunks' copies first: the retiles below may read a chunk placed since the last
-    // prologue, from card memory. The upload ends with a barrier.
+    // placed chunks' copies first: the retiles below may read a chunk placed since the last
+    // prologue, from card memory. the upload ends with a barrier.
     let vram = match tail {
         Tail::Prologue => crate::pager_vram::record(vk, cmd),
         Tail::Streamed | Tail::Urgent(_) => None,
@@ -2156,7 +2156,7 @@ fn submit_standalone_prologue(
     sent.map(|()| Streamed { recorded: streamed, lane, value })
 }
 
-/// An inline prologue: the fields drop in order, so `rec` goes first while `clocks.prologue` is still held and its streamed ops requeue under the lock.
+/// an inline prologue: the fields drop in order, so `rec` goes first while `clocks.prologue` is still held and its streamed ops requeue under the lock.
 struct Inline<R, G> {
     rec: R,
     p: G,
@@ -2179,12 +2179,12 @@ fn streamed_submitted(streamed: Streamed) {
         let mut before: [u64; LANES] = std::array::from_fn(|k| LAST[k].load(Ordering::Acquire));
         let (first, rest) = crate::d3d12x::streamed::first_shows(shows);
         if !first.is_empty() {
-            // A handle that shows no texture yet is shown now, not when the submission retires:
+            // a handle that shows no texture yet is shown now, not when the submission retires:
             // the title is told a read landed before this and draws with the new handle at once,
             // so a show held to the retire left those frames reading the zero placeholder (#1561:
-            // the flicker with streaming on). The prologue's uploads end in an all-commands
+            // the flicker with streaming on). the prologue's uploads end in an all-commands
             // barrier, and every later title submission waits on the prologue, so what the title
-            // sends from now on reads the texels. Lists already sent, on the prologue's own lane
+            // sends from now on reads the texels. lists already sent, on the prologue's own lane
             // too, count as pending; the title does not sample a handle it was not yet told of.
             let mut now = before;
             now[streamed.lane] = streamed.value.saturating_sub(1);
@@ -2192,7 +2192,7 @@ fn streamed_submitted(streamed: Streamed) {
             crate::d3d12x::streamed::make_shows(first, pending_before(&now, &done));
         }
         if !rest.is_empty() {
-            // A handle that shows a texture already is sampled by lists on the card: it moves to
+            // a handle that shows a texture already is sampled by lists on the card: it moves to
             // the new one only once the upload into it has retired.
             before[streamed.lane] = 0;
             retire_at(streamed.lane, streamed.value, ShowsAtPoint { shows: Some(rest), before });
@@ -2295,8 +2295,8 @@ fn prologue_has_work(inits: bool, retiles: bool, zeros: bool, compacts: bool, di
 }
 
 // Ordering: `enqueue_urgent` precedes `commit_view_descriptor` so a dirty-block snapshot seeing the new descriptor cannot miss its older queued slot copy; `sync_before_submit` strips still-queued slot copies and waits for popped batches to publish their point, then the block copy waits on the urgent lane's point; view creation never takes `clocks.prologue`.
-// Lock order, prologue path: `clocks.prologue` -> `URGENT_QUEUE.state` (leaf) / texture store / `ENGINE` (leaf) -> `clocks.lanes[lane].lock` -> `VkQueueHandle::lock`.
-// Urgent worker: `URGENT_QUEUE.state`, then `ENGINE` (dropped before recording), then `clocks.urgent_pool` -> `clocks.lanes[urgent].lock` -> `VkQueueHandle::lock`.
+// lock order, prologue path: `clocks.prologue` -> `URGENT_QUEUE.state` (leaf) / texture store / `ENGINE` (leaf) -> `clocks.lanes[lane].lock` -> `VkQueueHandle::lock`.
+// urgent worker: `URGENT_QUEUE.state`, then `ENGINE` (dropped before recording), then `clocks.urgent_pool` -> `clocks.lanes[urgent].lock` -> `VkQueueHandle::lock`.
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct UrgentSlotCopy {
@@ -3699,7 +3699,7 @@ mod submission_observer_tests {
         ];
         let _guard = lanes[0].lock.lock().unwrap();
         lanes[0].claimed.store(5, Ordering::Release);
-        // Must return immediately while lane[0].lock is still held, and see the claimed point 5.
+        // must return immediately while lane[0].lock is still held, and see the claimed point 5.
         let points = active_lane_points(&lanes);
         assert_eq!(points[0], 5);
         assert_eq!(points[1], 9);
@@ -3754,7 +3754,7 @@ mod lanes_stopped_tests {
         const FEED_CLOCK: VkSemaphore = 0xfeed;
         const BASE: u64 = 0x10_0000;
 
-        /// Each send's signal value and regions.
+        /// each send's signal value and regions.
         type Sent = Vec<(u64, Vec<(u64, u64)>)>;
 
         struct RingLimited {
@@ -4028,7 +4028,7 @@ mod urgent_lane_tests {
     #[test]
     fn graphics_prologues_can_use_a_busy_compute_lane_without_taking_dma_or_urgent() {
         let layout = Layout::new(4, 2);
-        // Graphics has many submissions left. Compute has 5, 2 and 3. Only
+        // graphics has many submissions left. compute has 5, 2 and 3. only
         // the reserved lane and both transfer lanes are idle.
         let mut done = [10; LANES];
         done[..4].copy_from_slice(&[0, 5, 8, 7]);
@@ -4039,7 +4039,7 @@ mod urgent_lane_tests {
         assert_eq!(pick(GRAPHICS, false), GRAPHICS);
         assert_eq!(pick(1, true), 1);
 
-        // A single-queue device still makes progress.
+        // a single-queue device still makes progress.
         assert_eq!(choose_work_lane(1, &done, |_| 10, |_| false, None, GRAPHICS, true), GRAPHICS);
     }
 
@@ -4191,7 +4191,7 @@ mod urgent_lane_tests {
         tracker.record(clock_cmd);
         assert!(!tracker.is_empty());
 
-        // Lane 0 begins submitting `clock_cmd`, holding its outcome undecided.
+        // lane 0 begins submitting `clock_cmd`, holding its outcome undecided.
         let (waits_a0, held_a0) = tracker.begin(&[clock_cmd, other_cmd], 0);
         assert_eq!(waits_a0, [0; LANES]);
         assert_eq!(held_a0.len(), 1);
@@ -4211,34 +4211,34 @@ mod urgent_lane_tests {
             });
             assert!(signaled, "lane 1 must observe lane 0's busy state and wait");
             t_entered.store(true, Ordering::Release);
-            // Lane 0's submit failed, so lane 1 must observe zero wait on lane 0.
+            // lane 0's submit failed, so lane 1 must observe zero wait on lane 0.
             assert_eq!(waits_b, [0; LANES]);
-            // Lane 1 succeeds at value 4.
+            // lane 1 succeeds at value 4.
             t_tracker.finish(&held_b, 1, 4, true);
         });
 
-        // Deterministic handshake: worker is proven to have hit the busy-wait branch.
+        // deterministic handshake: worker is proven to have hit the busy-wait branch.
         wait_rx.recv().expect("lane 1 must enter busy wait");
         assert!(!lane1_entered.load(Ordering::Acquire));
 
-        // Lane 0's submit fails: it must not publish value 5 to lane 1.
+        // lane 0's submit fails: it must not publish value 5 to lane 1.
         tracker.finish(&held_a0, 0, 5, false);
         handle.join().expect("lane 1 thread");
         assert!(lane1_entered.load(Ordering::Acquire));
 
-        // Retrying on lane 0 now waits on lane 1's succeeded point 4 (no cycle).
+        // retrying on lane 0 now waits on lane 1's succeeded point 4 (no cycle).
         let (waits_a1, held_a1) = tracker.begin(&[clock_cmd], 0);
         let mut want = [0; LANES];
         want[1] = 4;
         assert_eq!(waits_a1, want);
         tracker.finish(&held_a1, 0, 6, true);
 
-        // Same-lane replay adds no cross-lane wait beyond lane 1's point 4.
+        // same-lane replay adds no cross-lane wait beyond lane 1's point 4.
         let (waits_a2, held_a2) = tracker.begin(&[clock_cmd], 0);
         assert_eq!(waits_a2, want);
         tracker.finish(&held_a2, 0, 7, true);
 
-        // Next lane 1 replay waits on lane 0's latest succeeded point 7.
+        // next lane 1 replay waits on lane 0's latest succeeded point 7.
         let (waits_b2, held_b2) = tracker.begin(&[clock_cmd], 1);
         let mut want_b = [0; LANES];
         want_b[0] = 7;
@@ -4258,14 +4258,14 @@ mod urgent_lane_tests {
         tracker.record(cmd);
         let (_, old_held) = tracker.begin(&[cmd], 0);
 
-        // Old recording is retired and the same VkCommandBuffer handle is re-recorded.
+        // old recording is retired and the same VkCommandBuffer handle is re-recorded.
         tracker.remove(&[cmd]);
         tracker.record(cmd);
         let (waits_new, new_held) = tracker.begin(&[cmd], 1);
         assert_eq!(waits_new, [0; LANES]);
         assert_ne!(old_held[0].1, new_held[0].1);
 
-        // A concurrent replay on lane 0 must block while lane 1 holds the new recording.
+        // a concurrent replay on lane 0 must block while lane 1 holds the new recording.
         let (wait_tx, wait_rx) = mpsc::channel();
         let lane0_entered = Arc::new(AtomicBool::new(false));
         let t_tracker = Arc::clone(&tracker);
@@ -4287,7 +4287,7 @@ mod urgent_lane_tests {
         });
 
         wait_rx.recv().expect("lane 0 replay must enter busy wait");
-        // Stale finish from the old recording arrives late: it must neither release the new
+        // stale finish from the old recording arrives late: it must neither release the new
         // recording's reservation nor publish its stale lane-0 point.
         tracker.finish(&old_held, 0, 99, true);
         assert!(
@@ -4301,7 +4301,7 @@ mod urgent_lane_tests {
             assert_eq!(entry.points, [0; LANES]);
         }
 
-        // Now lane 1 completes the new recording at point 7, unblocking lane 0 cleanly.
+        // now lane 1 completes the new recording at point 7, unblocking lane 0 cleanly.
         tracker.finish(&new_held, 1, 7, true);
         handle.join().expect("lane 0 replay thread");
         assert!(lane0_entered.load(Ordering::Acquire));
@@ -4317,8 +4317,8 @@ mod recording_generation_tests {
 
     #[test]
     fn old_submit_cleanup_preserves_a_reused_buffer() {
-        // The allocator can return the handle between finish_submit and cleanup.
-        // Exercise both cleanup branches, including the one that removes SENT.
+        // the allocator can return the handle between finish_submit and cleanup.
+        // exercise both cleanup branches, including the one that removes SENT.
         for (cmd, allocator_discarded) in [(0x2195_0001, false), (0x2195_0002, true)] {
             let old = opened(cmd);
             deferred(&[cmd]);

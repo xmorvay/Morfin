@@ -21,7 +21,7 @@ const SCOPE_DEVICE: u32 = 1;
 const SCOPE_WORKGROUP: u32 = 2;
 const WORKGROUP_ACQUIRE_RELEASE: u32 = 0x108;
 pub(crate) use morfin_shader::spirv::MESH_GROUPS;
-/// The most vertices or indices one draw record runs over all its instances.
+/// the most vertices or indices one draw record runs over all its instances.
 pub(crate) const DRAW_WORK: u32 = 1 << 26;
 pub(crate) const DISPATCH_SIDE: u32 = 65535;
 /// `maxComputeWorkGroupCount[0]` on NVIDIA's driver and NVK, the lowest of the drivers we run
@@ -47,7 +47,7 @@ pub(crate) fn bound(kernel: Kernel) -> Option<&'static Arc<Bound>> {
     BOUND[kernel as usize].get_or_init(|| make(kernel, false)).as_ref()
 }
 
-/// The records kernel that reads its [`RecordArgs`] from a table of them, the workgroup's y picking the row:
+/// the records kernel that reads its [`RecordArgs`] from a table of them, the workgroup's y picking the row:
 /// one dispatch runs a whole batch of records, where [`bound`]'s takes its arguments as push constants.
 pub(crate) fn bound_tabled(kernel: Kernel) -> Option<&'static Arc<Bound>> {
     static BOUND: [OnceLock<Option<Arc<Bound>>>; 4] = [const { OnceLock::new() }; 4];
@@ -123,7 +123,7 @@ fn internal(vk: &backend::VkBackend, code: &[u32], what: &str) -> Option<Arc<Bou
     Some(bound)
 }
 
-/// The fields of [`RecordArgs`], as [`K::new`] lays them out: every records kernel takes these.
+/// the fields of [`RecordArgs`], as [`K::new`] lays them out: every records kernel takes these.
 const RECORD_FIELDS: [bool; 7] = [true, true, true, true, false, false, false];
 pub(crate) const RECORD_ROW: u64 = size_of::<RecordArgs>() as u64;
 const _: () = assert!(size_of::<RecordArgs>() == size_of::<MeshArgs>());
@@ -131,9 +131,9 @@ const _: () = assert!(size_of::<RecordArgs>() == size_of::<MeshArgs>());
 pub(crate) mod stat {
     pub(crate) const WIDE: usize = 2;
     pub(crate) const REFUSED: usize = 3;
-    /// Groups of batched mesh draws the stream had no room for.
+    /// groups of batched mesh draws the stream had no room for.
     pub(crate) const DROPPED: usize = 4;
-    /// The most stream one batch asked for since the CPU last cleared it, in [`super::WANTED_UNIT`]s.
+    /// the most stream one batch asked for since the CPU last cleared it, in [`super::WANTED_UNIT`]s.
     pub(crate) const WANTED: usize = 5;
     pub(crate) const ODD_AT: usize = 14;
     pub(crate) const ODD: usize = 16;
@@ -296,7 +296,7 @@ impl K {
         (k, shared)
     }
 
-    /// A kernel taking `fields` from a row of a table whose address is the one push constant, the row
+    /// a kernel taking `fields` from a row of a table whose address is the one push constant, the row
     /// the workgroup's y: as [`K::new`]'s would take them, laid out the same.
     fn tabled(fields: &[bool], local: u32) -> Self {
         let mut k = Self::new(&[true], local);
@@ -895,13 +895,13 @@ fn mesh_streams(tabled: bool) -> Vec<u32> {
     k.end()
 }
 
-/// What [`stat::WANTED`] counts in: 256 draws of the most groups stay far below 32 bits.
+/// what [`stat::WANTED`] counts in: 256 draws of the most groups stay far below 32 bits.
 pub(crate) const WANTED_UNIT: u64 = 4096;
 
-/// The most draws one batch places.
+/// the most draws one batch places.
 pub(crate) const REGION_ROWS: u32 = 256;
 
-/// One draw of a batch: its record as [`RecordArgs`] has it, the `index`th under the count, and the
+/// one draw of a batch: its record as [`RecordArgs`] has it, the `index`th under the count, and the
 /// [`STREAM_RECORD`] written for it.
 #[repr(C)]
 pub(crate) struct RegionArgs {
@@ -917,9 +917,9 @@ pub(crate) struct RegionArgs {
 
 const _: () = assert!(size_of::<RegionArgs>() as u64 == RECORD_ROW);
 
-/// Gives each draw of a batch its own part of the mesh stream. One workgroup: every invocation reads its
+/// gives each draw of a batch its own part of the mesh stream. one workgroup: every invocation reads its
 /// row's groups, the first lays them out one after the other, each from a whole multiple of its own group
-/// size so that the draw's first instance names its first group, and every invocation writes its record. A
+/// size so that the draw's first instance names its first group, and every invocation writes its record. a
 /// draw past the end of the stream runs nothing and is counted in [`stat::DROPPED`]; [`stat::WANTED`] keeps the room all of them asked for.
 ///
 /// Push: the table of [`RegionArgs`] (64 bits), its rows, the stream's bytes.
@@ -940,7 +940,7 @@ fn mesh_regions(parallel: bool) -> Vec<u32> {
     k.set_table(&RECORD_FIELDS);
     k.packed = Some((i, i));
     let half = k.u32c(REGION_ROWS);
-    // A row's groups, and at `half` further its group size, which its first group then replaces.
+    // a row's groups, and at `half` further its group size, which its first group then replaces.
     let cell = |k: &mut K, row: u32| {
         let far = k.op(OP_IADD, k.t_u32, &[row, half]);
         [row, far].map(|at| k.op(OP_ACCESS_CHAIN, p_shared, &[shared, at]))
@@ -969,8 +969,8 @@ fn mesh_regions(parallel: bool) -> Vec<u32> {
     let group_bytes = k.arg(6);
     k.b.inst(OP_STORE, &[place_at, group_bytes]);
     if parallel {
-        // Each live row computes ceil(2^32 / bytes) and its capacity before
-        // the barrier. A group always contains at least one vec4.
+        // each live row computes ceil(2^32 / bytes) and its capacity before
+        // the barrier. a group always contains at least one vec4.
         let [factor_at, room_at] = factors(&mut k, i);
         let max = k.u32c(u32::MAX);
         let floor = k.op(OP_UDIV, k.t_u32, &[max, group_bytes]);
@@ -1026,9 +1026,9 @@ fn mesh_regions(parallel: bool) -> Vec<u32> {
         let [factor_at, room_at] = factors(&mut k, row);
         let factor = k.op(OP_LOAD, k.t_u32, &[factor_at]);
         let room = k.op(OP_LOAD, k.t_u32, &[room_at]);
-        // The reciprocal rounds up by less than one unit. Since used < 2^32,
-        // the high word is the floor or ceiling of used / bytes. Correct a
-        // floor only when it falls short. Even the ceiling times bytes fits
+        // the reciprocal rounds up by less than one unit. since used < 2^32,
+        // the high word is the floor or ceiling of used / bytes. correct a
+        // floor only when it falls short. even the ceiling times bytes fits
         // in u32 (the 256 MiB stream plus at most one group of padding).
         let pair = k.b.ty_struct(&[k.t_u32, k.t_u32]);
         let product = k.op(OP_UMUL_EXTENDED, pair, &[used, factor]);
@@ -1057,7 +1057,7 @@ fn mesh_regions(parallel: bool) -> Vec<u32> {
     let dropped = k.op(OP_LOAD, k.t_u32, &[dropped_var]);
     let dropped = k.op(OP_IADD, k.t_u32, &[dropped, lost]);
     k.b.inst(OP_STORE, &[dropped_var, dropped]);
-    // In two steps, so that the most groups of the biggest size stay below 32 bits.
+    // in two steps, so that the most groups of the biggest size stay below 32 bits.
     let up = |k: &mut K, value: u32, bits: u32| {
         let (most, bits) = (k.u32c((1 << bits) - 1), k.u32c(bits));
         let value = k.op(OP_IADD, k.t_u32, &[value, most]);
@@ -1218,7 +1218,7 @@ fn to4(k: &mut K, texel: u32, shift: u32) -> u32 {
     k.op(OP_UDIV, k.t_u32, &[x, full])
 }
 
-/// One R8G8B8A8_UNORM texel as A4R4G4B4_UNORM_PACK16: A in bits 12-15, R 8-11, G 4-7, B 0-3.
+/// one R8G8B8A8_UNORM texel as A4R4G4B4_UNORM_PACK16: A in bits 12-15, R 8-11, G 4-7, B 0-3.
 fn pack_texel(k: &mut K, texel: u32) -> u32 {
     let mut out = k.u32c(0);
     for (from, to) in [(0, 8), (8, 4), (16, 0), (24, 12)] {
@@ -1354,7 +1354,7 @@ mod tests {
         }
     }
 
-    /// A batch's records run as one dispatch over a table of their arguments write what each would alone,
+    /// a batch's records run as one dispatch over a table of their arguments write what each would alone,
     /// output and stats: records of every length, with and without a count, a count past `max` included.
     #[test]
     #[ignore = "hardware: Vulkan compute with buffer device addresses"]
@@ -1443,7 +1443,7 @@ mod tests {
             let read = |b: &crate::vk::VkBufferAlloc| unsafe { flat(std::slice::from_raw_parts(b.mapped, b.size as usize)) };
             assert!(read(&out[0]) == read(&out[1]), "{name}: the tabled run's records differ from each alone");
             let (a, b) = (read(&stats[0]), read(&stats[1]));
-            // Which odd record a block keeps is the last wave's to store it, alone or not: the counts are what's exact.
+            // which odd record a block keeps is the last wave's to store it, alone or not: the counts are what's exact.
             let sample = |w: usize| (super::stat::ODD_AT..super::stat::ODD + 5).contains(&(w % 1024));
             let differ: Vec<usize> = (0..a.len() / 4).filter(|&w| !sample(w) && a[4 * w..4 * w + 4] != b[4 * w..4 * w + 4]).collect();
             assert!(differ.is_empty(), "{name}: the tabled run's stats differ from each alone at words {differ:?}");
@@ -1453,7 +1453,7 @@ mod tests {
         }
     }
 
-    /// Batched mesh draws of different group sizes share the stream without overlapping, in order, and one
+    /// batched mesh draws of different group sizes share the stream without overlapping, in order, and one
     /// that does not fit runs nothing and is counted instead of writing past the end.
     #[test]
     #[ignore = "hardware: Vulkan compute with buffer device addresses"]
@@ -1462,7 +1462,7 @@ mod tests {
         use crate::vk::VkContext;
         use crate::vk::harness::Runner;
 
-        /// Groups asked for, a count and the draw's index under it, bytes of a group, groups run, first group.
+        /// groups asked for, a count and the draw's index under it, bytes of a group, groups run, first group.
         type Draw = (u32, Option<(u32, u32)>, u32, u32, u32);
         let draws: [Draw; 9] = [
             (3, None, 100, 3, 0),
@@ -1484,7 +1484,7 @@ mod tests {
         words.fill(0);
         let at = |word: usize| memory.device_address + 4 * word as u64;
         let (records, counts, stats, out, table) = (0x1000, 0x2000, 0x3000, 0x4000, 0x8000);
-        // Every row past the last draw is given groups: only as many rows as the batch has may be placed.
+        // every row past the last draw is given groups: only as many rows as the batch has may be placed.
         for k in 0..REGION_ROWS as usize {
             let (groups, count, group_bytes, ..) = draws.get(k).copied().unwrap_or((1, None, 64, 0, 0));
             words[records + 3 * k..][..3].copy_from_slice(&[groups, 1, 1]);
@@ -1520,7 +1520,7 @@ mod tests {
         }
         assert_eq!(record(draws.len()), [0; 7], "a row past the batch was placed");
         assert_eq!(words[stats + stat::DROPPED], MESH_GROUPS + 30);
-        // Draws that did not fit count too, and the biggest must not wrap around.
+        // draws that did not fit count too, and the biggest must not wrap around.
         let wanted = draws.iter().zip([3, 2, 0, 5, 0, 0, MESH_GROUPS, 4, 30]).map(|(&(.., bytes, _, _), groups)| {
             let units = u64::from(groups) * u64::from(bytes.div_ceil(256)) * 256;
             units.div_ceil(super::WANTED_UNIT) as u32

@@ -1,4 +1,4 @@
-//! Lossless profile edits shared by the runtime, launcher and Windows Vulkan host.
+//! lossless profile edits shared by the runtime, launcher and Windows Vulkan host.
 pub fn edit_value(value: &toml::Value) -> toml_edit::Value {
     match value {
         toml::Value::String(text) => text.as_str().into(),

@@ -110,7 +110,7 @@ pub fn set_table_drain(drain: fn(), issued: fn() -> u64) {
     d3d12x::slot_map::set_table_drain(drain, issued);
 }
 
-/// A table scan over a pool: its start and end, what marks a write and what ends the scan.
+/// a table scan over a pool: its start and end, what marks a write and what ends the scan.
 pub type PoolTableScan = fn(u64, u64, fn(u64), fn());
 
 pub fn set_pool_table_scan(scan: PoolTableScan) {
@@ -133,7 +133,7 @@ pub fn start_marks() -> impl Drop {
 
 pub use d3d12x::accounts::{device_generation, device_pci_pdev, device_vendor_id};
 
-/// Memory for the pixels mods paint on screens, which the card copies from directly
+/// memory for the pixels mods paint on screens, which the card copies from directly
 /// (`morfin_loader::screens::set_memory`).
 pub fn screen_memory(bytes: usize) -> Option<Box<dyn morfin_loader::screens::Memory>> {
     d3d12x::screens::memory(bytes)
@@ -155,7 +155,7 @@ pub extern "win64" fn title_fence_polled(address: u64, target: u64) -> bool {
     d3d12x::fence::wait_polled(address, target)
 }
 
-/// It takes no lock of the queue order and spawns nothing.
+/// it takes no lock of the queue order and spawns nothing.
 pub extern "win64" fn title_stored(at: u64, value: u64, init: bool) {
     d3d12x::queue::title_stored(at, value, init);
 }
@@ -196,7 +196,7 @@ pub fn frame_generation_can_run() -> bool {
     vk::framegen::can_stand()
 }
 
-/// Whether the card offers AMD Anti-Lag 2 (`VK_AMD_anti_lag`): it is enabled then, and the menu switches to it live.
+/// whether the card offers AMD Anti-Lag 2 (`VK_AMD_anti_lag`): it is enabled then, and the menu switches to it live.
 pub fn anti_lag_offered() -> bool {
     vk::anti_lag::offered()
 }

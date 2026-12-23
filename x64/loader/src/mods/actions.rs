@@ -1,4 +1,4 @@
-//! Host-managed hotkey action registry, chord formatting/parsing, cross-mod conflict
+//! host-managed hotkey action registry, chord formatting/parsing, cross-mod conflict
 //! detection, input-edge arbitration, and `.pengvin/hotkeys.toml` persistence.
 
 use std::collections::BTreeMap;
@@ -26,7 +26,7 @@ const MAX_ID_BYTES: usize = 128;
 const MAX_LABEL_BYTES: usize = 256;
 const MAX_DESC_BYTES: usize = 1024;
 
-/// Snapshot of a registered mod action for the native Settings UI.
+/// snapshot of a registered mod action for the native Settings UI.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RegisteredAction {
     pub id: ActionId,
@@ -41,7 +41,7 @@ pub(crate) struct RegisteredAction {
     pub consume: bool,
 }
 
-/// Cross-mod chord clash lists for a single action binding.
+/// cross-mod chord clash lists for a single action binding.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct ConflictInfo {
     pub key_clashes: Vec<String>,
@@ -63,14 +63,14 @@ struct ActionEntry {
     pad_gate: PadGate,
 }
 
-/// Progress of a multi-button pad chord toward firing (see [`step_pad_gate`]).
+/// progress of a multi-button pad chord toward firing (see [`step_pad_gate`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum PadGate {
     #[default]
     Idle,
-    /// The first button is held without the rest.
+    /// the first button is held without the rest.
     Armed,
-    /// Fired; the rest must be released (first still held) to fire again.
+    /// fired; the rest must be released (first still held) to fire again.
     Active,
 }
 
@@ -108,15 +108,15 @@ struct ActionState {
     pending: Vec<PendingAction>,
 }
 
-/// Host-managed hotkey registry, conflict detector, and script-thread action queue.
+/// host-managed hotkey registry, conflict detector, and script-thread action queue.
 ///
-/// Holds no process-global state; every instance is isolated to its `root` directory.
+/// holds no process-global state; every instance is isolated to its `root` directory.
 pub(crate) struct ActionRegistry {
     state: Mutex<ActionState>,
 }
 
 impl ActionRegistry {
-    /// Creates a registry backed by `<root>/.pengvin/hotkeys.toml`.
+    /// creates a registry backed by `<root>/.pengvin/hotkeys.toml`.
     pub(crate) fn new(root: &Path) -> Self {
         let hotkeys_path = root.join(".pengvin").join("hotkeys.toml");
         let loaded = load_hotkeys_file(&hotkeys_path);
@@ -137,18 +137,18 @@ impl ActionRegistry {
         }
     }
 
-    /// Seals registration after mod initialization completes. Later [`Self::register`] calls return `0`.
+    /// seals registration after mod initialization completes. later [`Self::register`] calls return `0`.
     pub(crate) fn seal_registration(&self) {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.sealed = true;
     }
 
-    /// Registers a named action for `mod_id` during `pengvin_mod_entry`.
+    /// registers a named action for `mod_id` during `pengvin_mod_entry`.
     ///
-    /// Returns `0` if registration is sealed, `desc` is invalid, or `(mod_id, desc.id)` already exists.
+    /// returns `0` if registration is sealed, `desc` is invalid, or `(mod_id, desc.id)` already exists.
     ///
     /// # Safety
-    /// All [`morfin_mod::Utf8`] pointers inside `desc` must be readable for the duration of this call.
+    /// all [`morfin_mod::Utf8`] pointers inside `desc` must be readable for the duration of this call.
     pub(crate) unsafe fn register(&self, mod_id: &str, desc: &ActionDesc) -> ActionId {
         if mod_id.is_empty() || (desc.size as usize) < size_of::<ActionDesc>() {
             return 0;
@@ -252,7 +252,7 @@ impl ActionRegistry {
         id
     }
 
-    /// Removes all actions registered by `mod_id` (used when `pengvin_mod_entry` fails).
+    /// removes all actions registered by `mod_id` (used when `pengvin_mod_entry` fails).
     pub(crate) fn rollback_mod(&self, mod_id: &str) {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let mut removed_ids = Vec::new();
@@ -269,13 +269,13 @@ impl ActionRegistry {
         }
     }
 
-    /// Returns whether `action_id` refers to a currently registered action.
+    /// returns whether `action_id` refers to a currently registered action.
     pub(crate) fn exists(&self, action_id: ActionId) -> bool {
         let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.entries.iter().any(|e| e.info.id == action_id)
     }
 
-    /// Rebinds both chords of a registered action and persists `.pengvin/hotkeys.toml` atomically.
+    /// rebinds both chords of a registered action and persists `.pengvin/hotkeys.toml` atomically.
     pub(crate) fn rebind(&self, action_id: ActionId, key: KeyChord, pad: PadChord) -> bool {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let key = normalize_key_chord(key);
@@ -296,7 +296,7 @@ impl ActionRegistry {
         true
     }
 
-    /// Rebinds only the keyboard chord of `action_id` (preserving its gamepad chord) and persists atomically.
+    /// rebinds only the keyboard chord of `action_id` (preserving its gamepad chord) and persists atomically.
     pub(crate) fn rebind_key(&self, action_id: ActionId, key: KeyChord) -> bool {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let key = normalize_key_chord(key);
@@ -315,7 +315,7 @@ impl ActionRegistry {
         true
     }
 
-    /// Rebinds only the gamepad chord of `action_id` (preserving its keyboard chord) and persists atomically.
+    /// rebinds only the gamepad chord of `action_id` (preserving its keyboard chord) and persists atomically.
     pub(crate) fn rebind_pad(&self, action_id: ActionId, pad: PadChord) -> bool {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let pad = normalize_pad_chord(pad);
@@ -335,7 +335,7 @@ impl ActionRegistry {
         true
     }
 
-    /// Restores a single registered action to its default chords and persists atomically.
+    /// restores a single registered action to its default chords and persists atomically.
     pub(crate) fn reset_action(&self, action_id: ActionId) -> bool {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let Some(entry) = state.entries.iter_mut().find(|e| e.info.id == action_id) else {
@@ -350,7 +350,7 @@ impl ActionRegistry {
         true
     }
 
-    /// Restores every registered action to its default chords and persists atomically.
+    /// restores every registered action to its default chords and persists atomically.
     pub(crate) fn reset_defaults(&self) {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         for entry in &mut state.entries {
@@ -362,7 +362,7 @@ impl ActionRegistry {
         persist_hotkeys(&state);
     }
 
-    /// Reports other registered actions sharing a bound chord with `action_id`.
+    /// reports other registered actions sharing a bound chord with `action_id`.
     pub(crate) fn conflicts_for(&self, action_id: ActionId) -> ConflictInfo {
         let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let Some(target) = state.entries.iter().find(|e| e.info.id == action_id) else {
@@ -388,13 +388,13 @@ impl ActionRegistry {
         info
     }
 
-    /// Returns a point-in-time snapshot of all registered actions.
+    /// returns a point-in-time snapshot of all registered actions.
     pub(crate) fn snapshot(&self) -> Vec<RegisteredAction> {
         let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.entries.iter().map(|e| e.info.clone()).collect()
     }
 
-    /// Returns whether the bound keyboard or gamepad chord for `id` is currently held down.
+    /// returns whether the bound keyboard or gamepad chord for `id` is currently held down.
     pub(crate) fn is_action_down(&self, id: ActionId, input: &super::input::InputState) -> bool {
         let Some((key, pad)) = self.get_binding(id) else {
             return false;
@@ -411,7 +411,7 @@ impl ActionRegistry {
         key_down || pad_down
     }
 
-    /// Returns the current `(KeyChord, PadChord)` bound to `id`, or `None` if unknown.
+    /// returns the current `(KeyChord, PadChord)` bound to `id`, or `None` if unknown.
     pub(crate) fn get_binding(&self, id: ActionId) -> Option<(KeyChord, PadChord)> {
         let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state
@@ -421,7 +421,7 @@ impl ActionRegistry {
             .map(|e| (e.info.key, e.info.pad))
     }
 
-    /// Formats the combined human-readable binding for `id` (e.g. `"F5 / RB+DPadLeft"` or `"Unbound"`).
+    /// formats the combined human-readable binding for `id` (e.g. `"F5 / RB+DPadLeft"` or `"Unbound"`).
     pub(crate) fn format_binding(&self, id: ActionId) -> Option<String> {
         let (key, pad) = self.get_binding(id)?;
         let key_display = Self::format_key(key);
@@ -435,12 +435,12 @@ impl ActionRegistry {
         Some(combined)
     }
 
-    /// Processes a keyboard edge from the input layer.
+    /// processes a keyboard edge from the input layer.
     ///
-    /// Consumed keys remain suppressed from the title across repeats and the matching release edge
-    /// without getting stuck. When `focus_owner` is `Some(mod_id)`, only actions owned by that
+    /// consumed keys remain suppressed from the title across repeats and the matching release edge
+    /// without getting stuck. when `focus_owner` is `Some(mod_id)`, only actions owned by that
     /// mod fire so a focused mod can still toggle itself closed while blocking other mods' hotkeys.
-    /// Action callbacks are queued for [`Self::drain_pending`].
+    /// action callbacks are queued for [`Self::drain_pending`].
     pub(crate) fn on_key_edge(
         &self,
         vk: u8,
@@ -501,13 +501,13 @@ impl ActionRegistry {
         consumed
     }
 
-    /// Processes a polled gamepad button mask and returns the bitmask of buttons consumed from
+    /// processes a polled gamepad button mask and returns the bitmask of buttons consumed from
     /// the title.
     ///
-    /// A single-button chord fires on its press edge. A multi-button chord is ordered: it fires
+    /// a single-button chord fires on its press edge. a multi-button chord is ordered: it fires
     /// when its first button (see [`pad_chord_first`]) was held before the rest and the rest
-    /// complete the chord. When `focus_owner` is `Some(mod_id)`, only actions owned by that mod
-    /// fire. Consumed buttons remain masked until released.
+    /// complete the chord. when `focus_owner` is `Some(mod_id)`, only actions owned by that mod
+    /// fire. consumed buttons remain masked until released.
     pub(crate) fn on_pad_state(
         &self,
         buttons: u32,
@@ -518,14 +518,14 @@ impl ActionRegistry {
         let state = &mut *guard;
         let buttons = buttons & PAD_ALL_BUTTONS;
 
-        // Automatically release consumption for any button no longer held.
+        // automatically release consumption for any button no longer held.
         state.held_consumed_pad &= buttons;
 
         let pressed = buttons & !state.prev_pad_buttons;
         state.prev_pad_buttons = buttons;
 
         for entry in &mut state.entries {
-            // Gates follow the pad even while their action may not fire, so order is never lost.
+            // gates follow the pad even while their action may not fire, so order is never lost.
             let triggered = step_pad_gate(&mut entry.pad_gate, entry.info.pad, buttons, pressed);
             if !triggered
                 || suppressed
@@ -548,7 +548,7 @@ impl ActionRegistry {
         state.held_consumed_pad & buttons
     }
 
-    /// Clears tracked held keys and gamepad buttons (e.g., when the title window loses OS focus).
+    /// clears tracked held keys and gamepad buttons (e.g., when the title window loses OS focus).
     pub(crate) fn clear_held(&self) {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.held_keys = [false; 256];
@@ -560,7 +560,7 @@ impl ActionRegistry {
         }
     }
 
-    /// Synchronizes tracked held state for `vk` without firing chords (used while the menu
+    /// synchronizes tracked held state for `vk` without firing chords (used while the menu
     /// captures a replacement binding).
     pub(crate) fn sync_key_held(&self, vk: u8, down: bool) {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -571,7 +571,7 @@ impl ActionRegistry {
         }
     }
 
-    /// Synchronizes tracked pad buttons without firing chords (used while the menu captures a bind).
+    /// synchronizes tracked pad buttons without firing chords (used while the menu captures a bind).
     pub(crate) fn sync_pad_held(&self, buttons: u32) {
         let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let state = &mut *guard;
@@ -584,7 +584,7 @@ impl ActionRegistry {
         }
     }
 
-    /// Invokes all queued action callbacks on the script tick thread with all internal locks dropped.
+    /// invokes all queued action callbacks on the script tick thread with all internal locks dropped.
     pub(crate) fn drain_pending(&self) {
         let pending = {
             let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -596,7 +596,7 @@ impl ActionRegistry {
         }
     }
 
-    /// Formats a [`KeyChord`] into a stable human-readable string (e.g. `F8`, `Ctrl+Shift+G`, `Unbound`).
+    /// formats a [`KeyChord`] into a stable human-readable string (e.g. `F8`, `Ctrl+Shift+G`, `Unbound`).
     pub(crate) fn format_key(chord: KeyChord) -> String {
         let chord = normalize_key_chord(chord);
         if !chord.is_bound() {
@@ -616,7 +616,7 @@ impl ActionRegistry {
         parts.join("+")
     }
 
-    /// Parses a [`KeyChord`] from a string produced by [`Self::format_key`] (case-insensitive).
+    /// parses a [`KeyChord`] from a string produced by [`Self::format_key`] (case-insensitive).
     pub(crate) fn parse_key(text: &str) -> Option<KeyChord> {
         let trimmed = text.trim();
         if trimmed.is_empty()
@@ -669,7 +669,7 @@ impl ActionRegistry {
         Some(KeyChord::new(vk, modifiers))
     }
 
-    /// Formats a [`PadChord`] into a stable human-readable string (e.g. `View+LB+RB`, `Unbound`),
+    /// formats a [`PadChord`] into a stable human-readable string (e.g. `View+LB+RB`, `Unbound`),
     /// listing the button that must be held first first.
     pub(crate) fn format_pad(chord: PadChord) -> String {
         let buttons = chord.buttons & PAD_ALL_BUTTONS;
@@ -685,7 +685,7 @@ impl ActionRegistry {
         parts.join("+")
     }
 
-    /// Parses a [`PadChord`] from a string produced by [`Self::format_pad`] (case-insensitive).
+    /// parses a [`PadChord`] from a string produced by [`Self::format_pad`] (case-insensitive).
     pub(crate) fn parse_pad(text: &str) -> Option<PadChord> {
         let trimmed = text.trim();
         if trimmed.is_empty()
@@ -709,7 +709,7 @@ impl ActionRegistry {
     }
 }
 
-/// Chord order: XInput bit order with the D-pad last, so a chord's first entry is the button held
+/// chord order: XInput bit order with the D-pad last, so a chord's first entry is the button held
 /// before the rest (the D-pad is the tap that completes a chord), as Villain Wear's `bound_chord`.
 const PAD_BUTTON_NAMES: &[(u32, &str)] = &[
     (PAD_MENU, "Menu"),
@@ -755,7 +755,7 @@ pub(crate) fn is_modifier_vk(vk: u8) -> bool {
     )
 }
 
-/// The button of `buttons` that must be held before the rest: its first in [`PAD_BUTTON_NAMES`].
+/// the button of `buttons` that must be held before the rest: its first in [`PAD_BUTTON_NAMES`].
 fn pad_chord_first(buttons: u32) -> u32 {
     PAD_BUTTON_NAMES
         .iter()
@@ -764,10 +764,10 @@ fn pad_chord_first(buttons: u32) -> u32 {
         .unwrap_or(0)
 }
 
-/// Advances `gate` by one pad sample and returns whether `chord` fires on it.
+/// advances `gate` by one pad sample and returns whether `chord` fires on it.
 ///
-/// A multi-button chord arms when its first button is held without the rest, fires when the rest
-/// complete it while the first stays held, and resets when the first is released. Holding the
+/// a multi-button chord arms when its first button is held without the rest, fires when the rest
+/// complete it while the first stays held, and resets when the first is released. holding the
 /// rest first (D-pad Left for the radio, then RB) never fires `RB+DPadLeft`.
 fn step_pad_gate(gate: &mut PadGate, chord: PadChord, buttons: u32, pressed: u32) -> bool {
     let first = pad_chord_first(chord.buttons);
@@ -1101,19 +1101,19 @@ mod tests {
         let id1 = unsafe { reg.register("mod-a", &d1) };
         assert_ne!(id1, 0);
 
-        // Duplicate (mod_id, action_id) is rejected; same action_id on another mod succeeds.
+        // duplicate (mod_id, action_id) is rejected; same action_id on another mod succeeds.
         assert_eq!(unsafe { reg.register("mod-a", &d1) }, 0);
         let id2 = unsafe { reg.register("mod-b", &d1) };
         assert_ne!(id2, 0);
         assert_ne!(id1, id2);
 
-        // Rollback removes only the targeted mod's actions.
+        // rollback removes only the targeted mod's actions.
         reg.rollback_mod("mod-a");
         let snap = reg.snapshot();
         assert_eq!(snap.len(), 1);
         assert_eq!(snap[0].mod_id, "mod-b");
 
-        // After seal_registration, any further registration fails with 0.
+        // after seal_registration, any further registration fails with 0.
         reg.seal_registration();
         let d2 = make_desc(
             "after_seal",
@@ -1156,7 +1156,7 @@ mod tests {
         let id_pass = unsafe { reg.register("mod-a", &d_passthrough) };
         reg.seal_registration();
 
-        // While suppressed == true or another mod holds focus, mod-a actions do not fire.
+        // while suppressed == true or another mod holds focus, mod-a actions do not fire.
         assert!(!reg.on_key_edge(VK_G, true, MOD_CTRL, true, None));
         assert!(!reg.on_key_edge(VK_G, false, MOD_CTRL, true, None));
         assert!(!reg.on_key_edge(VK_G, true, MOD_CTRL, false, Some("other-mod")));
@@ -1171,41 +1171,41 @@ mod tests {
         reg.drain_pending();
         assert!(fired.lock().unwrap().is_empty());
 
-        // Consuming key chord fires once on press edge, consumes repeats & release even if Ctrl lifts first.
+        // consuming key chord fires once on press edge, consumes repeats & release even if Ctrl lifts first.
         assert!(reg.on_key_edge(VK_G, true, MOD_CTRL, false, None));
         assert!(reg.on_key_edge(VK_G, true, MOD_CTRL, false, None));
         assert!(reg.on_key_edge(VK_G, false, 0, false, None));
-        // After release, pressing plain G without Ctrl is NOT stuck consumed.
+        // after release, pressing plain G without Ctrl is NOT stuck consumed.
         assert!(!reg.on_key_edge(VK_G, true, 0, false, None));
         assert!(!reg.on_key_edge(VK_G, false, 0, false, None));
 
-        // Non-consuming key action fires without consuming the key.
+        // non-consuming key action fires without consuming the key.
         assert!(!reg.on_key_edge(VK_K, true, 0, false, None));
         assert!(!reg.on_key_edge(VK_K, false, 0, false, None));
 
-        // Multi-button pad chord fires only on the final button press edge and holds consumption until release.
+        // multi-button pad chord fires only on the final button press edge and holds consumption until release.
         assert_eq!(reg.on_pad_state(PAD_LEFT_SHOULDER, false, None), 0);
         assert_eq!(
             reg.on_pad_state(PAD_LEFT_SHOULDER | PAD_Y, false, None),
             PAD_LEFT_SHOULDER | PAD_Y
         );
-        // Holding still does not re-fire, keeps consuming held chord buttons.
+        // holding still does not re-fire, keeps consuming held chord buttons.
         assert_eq!(
             reg.on_pad_state(PAD_LEFT_SHOULDER | PAD_Y, false, None),
             PAD_LEFT_SHOULDER | PAD_Y
         );
-        // Releasing Y releases Y's consumption while LB remains consumed until released.
+        // releasing Y releases Y's consumption while LB remains consumed until released.
         assert_eq!(
             reg.on_pad_state(PAD_LEFT_SHOULDER, false, None),
             PAD_LEFT_SHOULDER
         );
         assert_eq!(reg.on_pad_state(0, false, None), 0);
 
-        // Non-consuming pad action fires with consumed_mask == 0.
+        // non-consuming pad action fires with consumed_mask == 0.
         assert_eq!(reg.on_pad_state(PAD_X, false, None), 0);
         assert_eq!(reg.on_pad_state(0, false, None), 0);
 
-        // Callbacks were queued and only execute on drain_pending().
+        // callbacks were queued and only execute on drain_pending().
         assert!(fired.lock().unwrap().is_empty());
         reg.drain_pending();
         assert_eq!(
@@ -1266,7 +1266,7 @@ mod tests {
         );
         assert_eq!(ActionRegistry::format_pad(PadChord::new(combo)), "LB+X+Y");
 
-        // Radio wheel: D-pad Left held, then RB for the next station never opens the studio.
+        // radio wheel: D-pad Left held, then RB for the next station never opens the studio.
         step(PAD_DPAD_LEFT);
         assert_eq!(fired_now(), vec![id_single]);
         assert_eq!(step(studio), 0);
@@ -1277,33 +1277,33 @@ mod tests {
         assert_eq!(step(studio), studio);
         assert_eq!(fired_now(), vec![id_studio, id_single]);
 
-        // Re-tapping the rest while the first stays held fires again; releasing the first resets.
+        // re-tapping the rest while the first stays held fires again; releasing the first resets.
         step(PAD_RIGHT_SHOULDER);
         assert_eq!(step(studio), studio);
-        // D-pad Left stays consumed until released.
+        // d-pad Left stays consumed until released.
         assert_eq!(step(PAD_DPAD_LEFT), PAD_DPAD_LEFT);
         assert_eq!(step(studio), PAD_DPAD_LEFT);
         assert_eq!(fired_now(), vec![id_studio, id_single]);
         step(0);
 
-        // Both pressed on the same sample is not ordered and does not fire.
+        // both pressed on the same sample is not ordered and does not fire.
         assert_eq!(step(studio), 0);
         step(0);
         assert_eq!(fired_now(), vec![id_single]);
 
-        // Unrelated buttons held around the chord do not matter.
+        // unrelated buttons held around the chord do not matter.
         step(PAD_A | PAD_LEFT_SHOULDER);
         step(PAD_A | PAD_LEFT_SHOULDER | PAD_Y);
         step(PAD_A | PAD_LEFT_SHOULDER | PAD_Y | PAD_RIGHT_SHOULDER);
         step(PAD_A | combo | PAD_RIGHT_SHOULDER);
         assert_eq!(fired_now(), vec![id_combo]);
-        // Rest held before the first: Y, then LB, then X never fires.
+        // rest held before the first: Y, then LB, then X never fires.
         step(0);
         step(PAD_Y);
         step(PAD_Y | PAD_LEFT_SHOULDER);
         step(combo);
         assert!(fired_now().is_empty());
-        // Losing the first mid-chord resets: LB, LB+X, X, X+LB+Y does not fire.
+        // losing the first mid-chord resets: LB, LB+X, X, X+LB+Y does not fire.
         step(0);
         step(PAD_LEFT_SHOULDER);
         step(PAD_LEFT_SHOULDER | PAD_X);
@@ -1311,7 +1311,7 @@ mod tests {
         step(combo);
         assert!(fired_now().is_empty());
 
-        // Focus loss forgets armed chords.
+        // focus loss forgets armed chords.
         step(0);
         step(PAD_RIGHT_SHOULDER);
         reg.clear_held();
@@ -1361,24 +1361,24 @@ mod tests {
             assert_eq!(ca.pad_clashes, vec!["mod-b — Action B"]);
             assert_eq!(cb.key_clashes, vec!["mod-a — Action A"]);
 
-            // Both conflicting mod actions fire when triggered.
+            // both conflicting mod actions fire when triggered.
             assert!(reg.on_key_edge(VK_F5, true, 0, false, None));
             reg.on_key_edge(VK_F5, false, 0, false, None);
             reg.drain_pending();
             assert_eq!(*fired.lock().unwrap(), vec![id_a, id_b]);
 
-            // Rebind mod-b key only (preserving pad), then pad only; conflicts clear.
+            // rebind mod-b key only (preserving pad), then pad only; conflicts clear.
             assert!(reg.rebind_key(id_b, KeyChord::key(VK_F6)));
             assert_eq!(reg.snapshot()[1].pad, shared_pad);
             assert!(reg.rebind_pad(id_b, PadChord::UNBOUND));
             assert_eq!(reg.snapshot()[1].key, KeyChord::key(VK_F6));
             assert!(reg.conflicts_for(id_a).is_empty());
 
-            // Also rebind mod-a so we can verify single-action reset vs reset_defaults.
+            // also rebind mod-a so we can verify single-action reset vs reset_defaults.
             assert!(reg.rebind(id_a, KeyChord::key(VK_G), PadChord::new(PAD_X)));
         }
 
-        // Reload from hotkeys.toml and verify persistence.
+        // reload from hotkeys.toml and verify persistence.
         let reloaded = ActionRegistry::new(tmp.path());
         let da = make_desc(
             "act_a",
@@ -1408,7 +1408,7 @@ mod tests {
         assert_eq!(rb.key, KeyChord::key(VK_F6));
         assert_eq!(rb.pad, PadChord::UNBOUND);
 
-        // Single-action reset restores only mod-a, leaving mod-b overridden.
+        // single-action reset restores only mod-a, leaving mod-b overridden.
         assert!(!reloaded.reset_action(9999));
         assert!(reloaded.reset_action(id_a2));
         let snap_one = reloaded.snapshot();
@@ -1425,7 +1425,7 @@ mod tests {
             KeyChord::key(VK_F6)
         );
 
-        // Reset defaults restores all registered actions.
+        // reset defaults restores all registered actions.
         reloaded.reset_defaults();
         let snap_reset = reloaded.snapshot();
         assert_eq!(
@@ -1433,7 +1433,7 @@ mod tests {
             KeyChord::key(VK_F5)
         );
 
-        // Legacy `[menu]` section in hotkeys.toml is ignored gracefully, and corrupt TOML falls back.
+        // legacy `[menu]` section in hotkeys.toml is ignored gracefully, and corrupt TOML falls back.
         let path = tmp.path().join(".pengvin/hotkeys.toml");
         fs::write(&path, "[menu]\nkey = \"F8\"\n[actions.\"mod-a:act_a\"]\nkey = \"F6\"\n").unwrap();
         let legacy = ActionRegistry::new(tmp.path());
@@ -1513,7 +1513,7 @@ mod tests {
         let id_c = unsafe { reg.register("mod-a", &dc) };
         reg.seal_registration();
 
-        // While mod-a holds exclusive focus, mod-a's own key and pad chords fire, while mod-b's are blocked.
+        // while mod-a holds exclusive focus, mod-a's own key and pad chords fire, while mod-b's are blocked.
         assert!(reg.on_key_edge(VK_F5, true, MOD_CTRL, false, Some("mod-a")));
         assert!(reg.on_key_edge(VK_F5, false, MOD_CTRL, false, Some("mod-a")));
         assert_eq!(reg.on_pad_state(PAD_RIGHT_SHOULDER, false, Some("mod-a")), 0);
@@ -1525,13 +1525,13 @@ mod tests {
         reg.drain_pending();
         assert_eq!(*fired.lock().unwrap(), vec![id_a, id_a]);
 
-        // Switching exclusive focus to mod-b fires only mod-b's action.
+        // switching exclusive focus to mod-b fires only mod-b's action.
         assert!(reg.on_key_edge(VK_F5, true, MOD_CTRL, false, Some("mod-b")));
         assert!(reg.on_key_edge(VK_F5, false, MOD_CTRL, false, Some("mod-b")));
         reg.drain_pending();
         assert_eq!(*fired.lock().unwrap(), vec![id_a, id_a, id_b]);
 
-        // Querying bindings & formatted text.
+        // querying bindings & formatted text.
         assert_eq!(
             reg.get_binding(id_a),
             Some((
@@ -1547,7 +1547,7 @@ mod tests {
         assert_eq!(reg.format_binding(id_c).as_deref(), Some("Unbound"));
         assert_eq!(reg.format_binding(9999), None);
 
-        // Live `is_action_down` checks both key+modifiers and pad chords.
+        // live `is_action_down` checks both key+modifiers and pad chords.
         let input = super::super::input::InputState::new();
         assert!(!reg.is_action_down(id_a, &input));
         assert!(!reg.is_action_down(id_c, &input));

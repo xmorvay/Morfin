@@ -1,4 +1,4 @@
-//! Host-managed typed mod configuration registry with atomic `.pengvin/config/<mod-id>.toml`
+//! host-managed typed mod configuration registry with atomic `.pengvin/config/<mod-id>.toml`
 //! persistence and script-thread callback dispatch.
 
 use std::collections::{BTreeSet, HashMap};
@@ -16,7 +16,7 @@ const MAX_KEY_BYTES: usize = 128;
 const MAX_LABEL_BYTES: usize = 256;
 const MAX_DESC_BYTES: usize = 1024;
 
-/// Typed value and constraints of one registered config item.
+/// typed value and constraints of one registered config item.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ConfigKind {
     Bool {
@@ -45,7 +45,7 @@ pub enum ConfigKind {
     Button,
 }
 
-/// Read-only snapshot of one config item for the native Settings UI.
+/// read-only snapshot of one config item for the native Settings UI.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ConfigItemView {
     pub id: ConfigId,
@@ -211,15 +211,15 @@ struct ConfigState {
     pending: Vec<PendingCallback>,
 }
 
-/// Host-managed typed settings registry for all loaded native mods.
+/// host-managed typed settings registry for all loaded native mods.
 ///
-/// Holds no process-global state; every instance is isolated to its `root` directory.
+/// holds no process-global state; every instance is isolated to its `root` directory.
 pub(crate) struct ConfigRegistry {
     state: Mutex<ConfigState>,
 }
 
 impl ConfigRegistry {
-    /// Creates a registry backed by `<root>/.pengvin/config/<mod-id>.toml`.
+    /// creates a registry backed by `<root>/.pengvin/config/<mod-id>.toml`.
     pub(crate) fn new(root: &Path) -> Self {
         Self {
             state: Mutex::new(ConfigState {
@@ -233,7 +233,7 @@ impl ConfigRegistry {
         }
     }
 
-    /// Seals registration after mod initialization completes. Later `register_*` calls return `0`.
+    /// seals registration after mod initialization completes. later `register_*` calls return `0`.
     pub(crate) fn seal_registration(&self) {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.sealed = true;
@@ -540,7 +540,7 @@ impl ConfigRegistry {
         id
     }
 
-    /// Removes all settings registered by `mod_id` (used when `pengvin_mod_entry` fails).
+    /// removes all settings registered by `mod_id` (used when `pengvin_mod_entry` fails).
     pub(crate) fn rollback_mod(&self, mod_id: &str) {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let mut removed_ids = Vec::new();
@@ -754,8 +754,8 @@ impl ConfigRegistry {
         true
     }
 
-    /// Resets a single persisted setting to its default, queues `on_change` if its value changed,
-    /// and persists `.pengvin/config/<mod-id>.toml` atomically. Returns `false` for unknown IDs
+    /// resets a single persisted setting to its default, queues `on_change` if its value changed,
+    /// and persists `.pengvin/config/<mod-id>.toml` atomically. returns `false` for unknown IDs
     /// or non-persisted button items.
     pub(crate) fn reset_item(&self, id: ConfigId) -> bool {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -776,7 +776,7 @@ impl ConfigRegistry {
         true
     }
 
-    /// Resets all persisted settings of `mod_id` to their defaults, queues `on_change` for every
+    /// resets all persisted settings of `mod_id` to their defaults, queues `on_change` for every
     /// setting whose value changed, and persists `.pengvin/config/<mod-id>.toml` atomically.
     #[allow(dead_code)]
     pub(crate) fn reset_mod(&self, mod_id: &str) {
@@ -801,7 +801,7 @@ impl ConfigRegistry {
         }
     }
 
-    /// Resets all persisted settings across every mod to their defaults, queues `on_change` for
+    /// resets all persisted settings across every mod to their defaults, queues `on_change` for
     /// every setting whose value changed, and persists each affected `.pengvin/config/<mod-id>.toml`.
     pub(crate) fn reset_all(&self) {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -824,14 +824,14 @@ impl ConfigRegistry {
         }
     }
 
-    /// Returns sorted distinct `mod_id`s that have at least one registered config item.
+    /// returns sorted distinct `mod_id`s that have at least one registered config item.
     pub(crate) fn mods_with_configs(&self) -> Vec<String> {
         let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let mods: BTreeSet<&str> = state.entries.iter().map(|e| e.mod_id.as_str()).collect();
         mods.into_iter().map(str::to_owned).collect()
     }
 
-    /// Returns all config items registered by `mod_id` in registration order.
+    /// returns all config items registered by `mod_id` in registration order.
     pub(crate) fn items_for_mod(&self, mod_id: &str) -> Vec<ConfigItemView> {
         let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state
@@ -842,7 +842,7 @@ impl ConfigRegistry {
             .collect()
     }
 
-    /// Invokes all queued change/button callbacks on the script tick thread with all locks dropped.
+    /// invokes all queued change/button callbacks on the script tick thread with all locks dropped.
     pub(crate) fn drain_pending(&self) {
         let pending = {
             let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -1136,7 +1136,7 @@ mod tests {
         let btn = reg.register_button("mod-a", "run", "Run", "", None, 0);
         assert!(![b, i, f, c, btn].contains(&0));
 
-        // Duplicate key on same mod rejected; same key on another mod succeeds.
+        // duplicate key on same mod rejected; same key on another mod succeeds.
         assert_eq!(
             reg.register_bool("mod-a", "enabled", "Dup", "", false, None, 0),
             0
@@ -1144,7 +1144,7 @@ mod tests {
         let other_b = reg.register_bool("mod-b", "enabled", "Enabled", "", false, None, 0);
         assert_ne!(other_b, 0);
 
-        // Invalid bounds/options rejected.
+        // invalid bounds/options rejected.
         assert_eq!(
             reg.register_int("mod-b", "bad_range", "Bad", "", 0, 10, 5, 1, None, 0),
             0
@@ -1185,12 +1185,12 @@ mod tests {
         assert_eq!(reg.mods_with_configs(), vec!["mod-a", "mod-b"]);
         assert_eq!(reg.items_for_mod("mod-a").len(), 5);
 
-        // Rollback drops only mod-b.
+        // rollback drops only mod-b.
         reg.rollback_mod("mod-b");
         assert_eq!(reg.mods_with_configs(), vec!["mod-a"]);
         assert!(reg.items_for_mod("mod-b").is_empty());
 
-        // Seal blocks further registration.
+        // seal blocks further registration.
         reg.seal_registration();
         assert_eq!(
             reg.register_bool("mod-a", "late", "Late", "", false, None, 0),
@@ -1311,7 +1311,7 @@ valid_choice = 2
         assert_eq!(reg.get_choice(neg_c), 1);
         assert_eq!(reg.get_choice(valid_c), 2);
         assert!(reg.get_bool(corrupt_b));
-        // Corrupted file is left untouched until a setting is actually mutated.
+        // corrupted file is left untouched until a setting is actually mutated.
         assert_eq!(
             fs::read_to_string(cfg_dir.join("corrupt-mod.toml")).unwrap(),
             "[[[ broken toml"
@@ -1374,7 +1374,7 @@ valid_choice = 2
             assert!(reg.trigger_button(btn));
             assert!(!reg.trigger_button(b));
 
-            // Callbacks are queued until drain_pending().
+            // callbacks are queued until drain_pending().
             assert!(events.lock().unwrap().is_empty());
             reg.drain_pending();
             assert_eq!(
@@ -1390,7 +1390,7 @@ valid_choice = 2
             events.lock().unwrap().clear();
         }
 
-        // Reload in a fresh registry and confirm persisted values.
+        // reload in a fresh registry and confirm persisted values.
         let reloaded = ConfigRegistry::new(tmp.path());
         let b2 = reloaded.register_bool("demo", "flag", "Flag", "", false, Some(on_bool), user);
         let i2 = reloaded.register_int(
@@ -1432,7 +1432,7 @@ valid_choice = 2
         assert_eq!(reloaded.get_float(f2), 1.75);
         assert_eq!(reloaded.get_choice(c2), 2);
 
-        // Reset restores defaults, queues change callbacks, and persists defaults to disk.
+        // reset restores defaults, queues change callbacks, and persists defaults to disk.
         reloaded.reset_mod("demo");
         reloaded.drain_pending();
         assert_eq!(
@@ -1470,7 +1470,7 @@ valid_choice = 2
         reg.drain_pending();
         events.lock().unwrap().clear();
 
-        // Single-item reset restores only that item and rejects buttons / unknown IDs.
+        // single-item reset restores only that item and rejects buttons / unknown IDs.
         assert!(!reg.reset_item(a_btn));
         assert!(!reg.reset_item(9999));
         assert!(reg.reset_item(a_flag));
@@ -1481,7 +1481,7 @@ valid_choice = 2
         assert_eq!(*events.lock().unwrap(), vec![Event::Bool(a_flag, false)]);
         events.lock().unwrap().clear();
 
-        // Resetting an already-default item succeeds without queuing a redundant callback.
+        // resetting an already-default item succeeds without queuing a redundant callback.
         assert!(reg.reset_item(a_flag));
         reg.drain_pending();
         assert!(events.lock().unwrap().is_empty());

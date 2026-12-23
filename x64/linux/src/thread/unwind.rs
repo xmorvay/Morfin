@@ -82,7 +82,7 @@ struct Object {
     cfi: Option<Cfi>,
 }
 
-/// The loaded ELF objects (the program, its libraries, the vDSO) and their CFI. Read once per
+/// the loaded ELF objects (the program, its libraries, the vDSO) and their CFI. read once per
 /// collection: an object unloaded while a walk reads it is not guarded against.
 pub struct Objects(Vec<Object>);
 
@@ -206,7 +206,7 @@ impl Objects {
         name
     }
 
-    /// Steps `regs` to the caller by CFI. `exact`: the pc is not a return address (the first
+    /// steps `regs` to the caller by CFI. `exact`: the pc is not a return address (the first
     /// frame, or one a signal interrupted). `Ok(None)` at the outermost frame, else whether the
     /// frame stepped was a signal trampoline.
     fn step(
@@ -315,8 +315,8 @@ fn evaluate(
     }
 }
 
-/// Steps `regs` by the frame pointer: `[rbp]` is the caller's rbp, `[rbp + 8]` its return
-/// address. False when rbp does not point into the copy above rsp.
+/// steps `regs` by the frame pointer: `[rbp]` is the caller's rbp, `[rbp + 8]` its return
+/// address. false when rbp does not point into the copy above rsp.
 fn frame_pointer(regs: &mut Registers, stack: &dyn Stack) -> bool {
     let rbp = regs.gpr[RBP];
     if rbp < regs.rsp() || rbp & 7 != 0 {

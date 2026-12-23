@@ -149,7 +149,7 @@ fn main() {
     println!("device={}", ctx.device_name);
     println!("gfx={host:?}");
     println!("node={node}");
-    // From RADV's rule over these words, not read back from the pipeline.
+    // from RADV's rule over these words, not read back from the pipeline.
     println!("mode={}", radv_mode(&compiled.words));
     println!("spirv_words={}", compiled.words.len());
     println!("dispatches={warmup}+{iters}");

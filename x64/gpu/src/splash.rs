@@ -9,7 +9,7 @@ use crate::splash_layout as lay;
 use crate::vk::compose::Space;
 use crate::vk::{NativeImage, Plane, VkError};
 
-/// One way only. A key during the boot does not close it; one once the first screen is up does, even before a frame of it is drawn.
+/// one way only. a key during the boot does not close it; one once the first screen is up does, even before a frame of it is drawn.
 static STATE: AtomicU8 = AtomicU8::new(BOOT);
 const BOOT: u8 = 0;
 const ARMED: u8 = 1;
@@ -20,12 +20,12 @@ static CLOSING_AT: Mutex<Option<Instant>> = Mutex::new(None);
 static ARMED_AT: Mutex<Option<Instant>> = Mutex::new(None);
 static STARTED: OnceLock<Instant> = OnceLock::new();
 
-/// The title's empty first screen's colour (red, green, blue, 0..1) as an SDR plane shows it.
+/// the title's empty first screen's colour (red, green, blue, 0..1) as an SDR plane shows it.
 const KEY_RGB: [f32; 3] = [32.0 / 255.0, 32.0 / 255.0, 44.0 / 255.0];
-/// How far from the key a texel may be and still be keyed out (it fades in up to twice that).
+/// how far from the key a texel may be and still be keyed out (it fades in up to twice that).
 const KEY_TOLERANCE: f32 = 0.03;
-/// The first screen's colour as this run's title draws it, read back as sRGB: KEY_RGB in SDR, but in HDR at the
-/// title's own UI white, which the read-back may put brighter or dimmer. Learned once, from the probe.
+/// the first screen's colour as this run's title draws it, read back as sRGB: KEY_RGB in SDR, but in HDR at the
+/// title's own UI white, which the read-back may put brighter or dimmer. learned once, from the probe.
 static SEEN_KEY: OnceLock<[f32; 3]> = OnceLock::new();
 
 fn key() -> [f32; 3] {
@@ -43,9 +43,9 @@ struct Crop {
 static CROP: Mutex<Option<Crop>> = Mutex::new(None);
 static LAST_CROP: Mutex<Option<Vec<u8>>> = Mutex::new(None);
 static SHOWN: Mutex<Option<(Arc<NativeImage>, [f32; 4], [u32; 2])>> = Mutex::new(None);
-/// Replaced prompt-crop images wait to be handed to the swapchain's per-slot fence retirement.
+/// replaced prompt-crop images wait to be handed to the swapchain's per-slot fence retirement.
 static PENDING_RETIRE: Mutex<Vec<Arc<NativeImage>>> = Mutex::new(Vec::new());
-/// True while a native modal (e.g. Exit Game confirmation) is up over the landing screen.
+/// true while a native modal (e.g. Exit Game confirmation) is up over the landing screen.
 static MODAL_OPEN: AtomicBool = AtomicBool::new(false);
 static ASPECT: OnceLock<f32> = OnceLock::new();
 fn kept_place() -> &'static Mutex<Option<[f32; 4]>> {
@@ -184,7 +184,7 @@ fn bar_images(ctx: &'static VkContext) -> Option<(&'static NativeImage, &'static
     .map(|(t, f)| (t, f))
 }
 
-/// The splash's planes in place of the title's, over `ui`: the title's last plane, its UI, in whatever space it has.
+/// the splash's planes in place of the title's, over `ui`: the title's last plane, its UI, in whatever space it has.
 pub(crate) fn planes<'a>(
     ctx: &'static VkContext,
     ui: Option<Plane<'a>>,
@@ -300,7 +300,7 @@ pub(crate) fn planes<'a>(
                     ..whole(image)
                 });
             }
-            // Keyed where the title will show it on this canvas, which may be wider than it. A PQ frame only once
+            // keyed where the title will show it on this canvas, which may be wider than it. a PQ frame only once
             // its own first screen is seen: the title picks its UI white in HDR, so KEY_RGB may miss and veil the
             // picture.
             None if (ui.space == Space::Srgb || SEEN_KEY.get().is_some())
@@ -321,7 +321,7 @@ pub(crate) fn planes<'a>(
     out
 }
 
-/// Reads the title's UI plane back (as sRGB, whatever its space) for the prompts and the next screen.
+/// reads the title's UI plane back (as sRGB, whatever its space) for the prompts and the next screen.
 pub(crate) fn probe(ui: Plane<'_>, waits: &[(VkSemaphore, u64)]) {
     let frame = ui.image;
     let state = STATE.load(Ordering::Relaxed);
@@ -356,7 +356,7 @@ pub(crate) fn probe(ui: Plane<'_>, waits: &[(VkSemaphore, u64)]) {
         PROBING.store(false, Ordering::Relaxed);
         return;
     };
-    // A PQ plane reads back at its own light over our UI white (`Transfer::PqToSdr`); the title draws its first
+    // a PQ plane reads back at its own light over our UI white (`Transfer::PqToSdr`); the title draws its first
     // screen near BT.2408's reference white, so that is where its key is looked for.
     let scale = if ui.space == Space::Pq {
         crate::vk::hdr_settings::REFERENCE_WHITE_NITS / crate::vk::hdr_settings().ui_white
@@ -398,7 +398,7 @@ pub(crate) fn probe(ui: Plane<'_>, waits: &[(VkSemaphore, u64)]) {
             ((spot[2] - spot[0]) * fw).round().max(1.0) as u32,
             ((spot[3] - spot[1]) * fh).round().max(1.0) as u32,
         ];
-        // On whole texels, so they are drawn 1:1 and not blurred by the placement.
+        // on whole texels, so they are drawn 1:1 and not blurred by the placement.
         let left = (lo.row[0] * fw - size[0] as f32 * 0.5).round();
         let top_px = (lo.row[1] * fh - size[1] as f32 * 0.5).round();
         let place = [left / fw, top_px / fh, (left + size[0] as f32) / fw, (top_px + size[1] as f32) / fh];
@@ -418,7 +418,7 @@ pub(crate) fn probe(ui: Plane<'_>, waits: &[(VkSemaphore, u64)]) {
     }
 }
 
-/// The window in pixels. X11 gives none here: the wide output the loader listed.
+/// the window in pixels. X11 gives none here: the wide output the loader listed.
 fn window_size() -> Option<(u32, u32)> {
     morfin_win32::window::client_size().or_else(morfin_loader::resolution::listed_wide)
 }
@@ -449,7 +449,7 @@ fn background(ctx: &'static VkContext, size: [u32; 2]) -> Option<&'static Native
 
 static COMMIT: OnceLock<String> = OnceLock::new();
 
-/// The commit shown under the picture.
+/// the commit shown under the picture.
 pub fn set_commit(commit: String) {
     let _ = COMMIT.set(commit);
 }
@@ -473,7 +473,7 @@ fn picture(ctx: &'static VkContext) -> Option<&'static NativeImage> {
             if !crate::settings::settings().splash {
                 return None;
             }
-            // As tall as the layout draws it on this window, so it is never scaled up.
+            // as tall as the layout draws it on this window, so it is never scaled up.
             let height = window_size().map_or(1080, |(_, h)| h);
             let height = (lay::LOGO_HEIGHT * height as f32).round().max(1.0) as u32;
             let loaded = rasterise(LOGO, height)
@@ -524,7 +524,7 @@ fn upload(
     let queue = ctx.graphics_queue();
     let mut pool = VK_NULL_HANDLE;
     let mut fence = VK_NULL_HANDLE;
-    // Set once the copy is submitted: the objects below may be in use until its fence is signalled.
+    // set once the copy is submitted: the objects below may be in use until its fence is signalled.
     let mut submitted = false;
     let result = (|| {
         let pool_info = VkCommandPoolCreateInfo {
@@ -669,7 +669,7 @@ fn upload(
         submitted = true;
         ctx.wait_fence(fence)
     })();
-    // Submitted but the wait ended without the completion known: the fence, pool, staging buffer and image may still be in use, so they are kept (a lost device frees them).
+    // submitted but the wait ended without the completion known: the fence, pool, staging buffer and image may still be in use, so they are kept (a lost device frees them).
     let lost = matches!(result, Err(VkError::Vulkan(_, VK_ERROR_DEVICE_LOST)));
     if submitted && result.is_err() && !lost {
         tracing::warn!(error = ?result, "splash: the upload's end is not known; its objects are kept");

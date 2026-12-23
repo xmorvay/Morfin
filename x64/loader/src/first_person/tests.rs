@@ -33,7 +33,7 @@ fn the_view_step_s_conditions_are_checked_byte_for_byte_and_their_call_goes_to_t
     assert_eq!(check_guards(&GUARDS_BYTES, &HELD_HEAD), Ok(()));
     assert_eq!(GUARDS + GUARDS_CALL, 0x422_438a, "the call to the check");
     assert_eq!(GUARDS_BYTES[GUARDS_CALL], 0xe8);
-    // The conditions' last jump goes past the View step, as their others do.
+    // the conditions' last jump goes past the View step, as their others do.
     let end = GUARDS + GUARDS_BYTES.len();
     assert_eq!(end + usize::from(GUARDS_BYTES[GUARDS_BYTES.len() - 1]), 0x422_43e5);
     for i in 0..GUARDS_BYTES.len() {
@@ -47,20 +47,20 @@ fn the_view_step_s_conditions_are_checked_byte_for_byte_and_their_call_goes_to_t
     assert!(check_guards(&GUARDS_BYTES[..GUARDS_CALL + 5], &HELD_HEAD).is_err(), "only the call");
 }
 
-/// An image reaching `len`, the title's offsets being where they are in it: a reservation of
+/// an image reaching `len`, the title's offsets being where they are in it: a reservation of
 /// which only the pages written are touched.
 fn image(len: usize) -> Mapping {
     Mapping::anonymous(len, Access::ReadWrite).expect("an anonymous mapping")
 }
 
-/// The image's bytes.
+/// the image's bytes.
 fn bytes(image: &mut Mapping) -> &mut [u8] {
     image.as_mut_slice().expect("a readable and writable mapping")
 }
 
 #[test]
 fn a_title_whose_bytes_differ_outside_the_patched_instructions_is_left_as_it_is() {
-    // The update: the window, the View step's conditions and the three heads are the title's,
+    // the update: the window, the View step's conditions and the three heads are the title's,
     // its bytes before the window are not.
     let len = NEXT + NEXT_HEAD.len();
     let mut update = image(len);
@@ -74,7 +74,7 @@ fn a_title_whose_bytes_differ_outside_the_patched_instructions_is_left_as_it_is(
     assert!(matches!(unsafe { hook_toggle(update.addr(), len) }, Ok(Patched::Differs)));
     assert_eq!(&bytes(&mut update)[WINDOW..][..WINDOW_BYTES.len()], &WINDOW_BYTES, "the call as it was");
 
-    // The fill: its state test and the update's call are the title's, a byte before the test is not.
+    // the fill: its state test and the update's call are the title's, a byte before the test is not.
     let len = LIST_CALL + LIST_CALL_BYTES.len();
     let mut fill = image(len);
     let title = bytes(&mut fill);
@@ -93,7 +93,7 @@ fn a_write_that_left_the_title_s_code_patched_or_writable_is_no_refusal() {
         let source = io::Error::from(io::ErrorKind::OutOfMemory);
         DetourError::Write(0x1000, PatchError { source, written, left })
     };
-    // The error, and whether the title is as it was, the patch not in, and startup goes on.
+    // the error, and whether the title is as it was, the patch not in, and startup goes on.
     let cases = [
         ("refused before anything changed", write(false, Vec::new()), true),
         ("other bytes", DetourError::OtherCode(0x1000), true),
@@ -147,7 +147,7 @@ fn the_list_s_fill_is_checked_byte_for_byte_and_called_by_the_update() {
     assert_eq!(LIST_CALL + LIST_CALL_AT, 0x422_446f);
 }
 
-/// A view context as the hooks find it: 0x100 bytes with the fields at the title's own offsets,
+/// a view context as the hooks find it: 0x100 bytes with the fields at the title's own offsets,
 /// written here as the title has them and not through the constants above.
 struct Context([u8; 0x100]);
 
@@ -164,7 +164,7 @@ impl Context {
         self
     }
 
-    /// The flag behind `+0x18`: `+0x10` set or not, `+0x18` pointing at `flag`.
+    /// the flag behind `+0x18`: `+0x10` set or not, `+0x18` pointing at `flag`.
     fn behind(mut self, set: bool, flag: *const u8) -> Self {
         self.0[0x10..0x18].copy_from_slice(&u64::from(set).to_le_bytes());
         self.0[0x18..0x20].copy_from_slice(&(flag as u64).to_le_bytes());
@@ -184,7 +184,7 @@ impl Context {
     }
 }
 
-/// The title's fill for the hook: it lists what the test left for it (the count at `+0x0`, the
+/// the title's fill for the hook: it lists what the test left for it (the count at `+0x0`, the
 /// camera shown at `+0x4`, bytes the hooks never read), cameras 0x1000 up, and counts the
 /// call at `+0x8`.
 unsafe extern "win64" fn fill(context: usize) {
@@ -199,18 +199,18 @@ unsafe extern "win64" fn fill(context: usize) {
     context.put(0x8, context.get(0x8) + 1);
 }
 
-/// The title's check of its View step for the hooks: the byte the test left at `+0xc`, one the
+/// the title's check of its View step for the hooks: the byte the test left at `+0xc`, one the
 /// hooks never read.
 unsafe extern "win64" fn check(context: usize) -> u8 {
     // SAFETY: a `Context` of the test's.
     unsafe { (*(context as *const Context)).0[0xc] }
 }
 
-/// What a flag behind `+0x18` holds.
+/// what a flag behind `+0x18` holds.
 static ON: u8 = 1;
 static OFF: u8 = 0;
 
-/// The title's functions as the hooks get them here: the test's stand-ins, handed to each call
+/// the title's functions as the hooks get them here: the test's stand-ins, handed to each call
 /// (the title's own are set where the hooks go in, which no test does).
 fn calls() -> Calls {
     Calls {
@@ -224,7 +224,7 @@ fn calls() -> Calls {
 #[test]
 fn the_title_s_list_gets_first_person_after_its_cameras_and_is_otherwise_left_as_it_was() {
     const ENTRY: u32 = 0xee38_e8e0;
-    // The context and what the title lists (its count, its camera shown); then the count and
+    // the context and what the title lists (its count, its camera shown); then the count and
     // the camera shown after the hook, and whether first person's entry follows the title's.
     let cases = [
         ("on foot, the three distances", Context::new(0, 1), 3, 1, 4, 1, true),
@@ -272,7 +272,7 @@ fn the_fill_s_state_test_becomes_a_test_of_every_bit_but_first_person_s() {
     assert_eq!(list_stub(), [0xf7, 0x86, 0x98, 0x00, 0x00, 0x00, 0xfd, 0xff, 0xff, 0xff, 0xc3]);
 }
 
-/// The title's answer with `down` the actions pressed; how often asked, and whether the context
+/// the title's answer with `down` the actions pressed; how often asked, and whether the context
 /// was read (its fields or the flag behind `+0x18`, clear).
 fn ask(action: u32, down: &[u32], seen_now: Seen, next_is: i32) -> (bool, Option<Step>, usize, bool) {
     let asks = Cell::new(0);
@@ -298,12 +298,12 @@ fn ask(action: u32, down: &[u32], seen_now: Seen, next_is: i32) -> (bool, Option
 
 #[test]
 fn the_title_s_answer_is_asked_first_and_kept() {
-    // Its toggle pressed: yes, and nothing else asked or read.
+    // its toggle pressed: yes, and nothing else asked or read.
     assert_eq!(ask(TOGGLE, &[TOGGLE], seen(NORMAL, 0), 1), (true, None, 1, false));
-    // Another action of the title's through the same function: its own answer.
+    // another action of the title's through the same function: its own answer.
     assert_eq!(ask(VIEW[0], &[VIEW[0]], seen(NORMAL, 2), 3), (true, None, 1, false));
     assert_eq!(ask(0x1234, &[VIEW[0]], seen(NORMAL, 2), 3), (false, None, 1, false));
-    // No View: no, and the context is not read.
+    // no View: no, and the context is not read.
     assert_eq!(ask(TOGGLE, &[], seen(NORMAL, 2), 3), (false, None, 3, false));
 }
 
@@ -315,26 +315,26 @@ fn view_goes_to_first_person_after_the_farthest_distance_and_back() {
         assert!(!ask(TOGGLE, &[view], seen(NORMAL, 2), 0).0, "the title steps on within the three");
         assert_eq!(ask(TOGGLE, &[view], seen(NORMAL, 2), 3).1, Some(Step::Enter));
         assert_eq!(ask(TOGGLE, &[view], seen(FIRST_PERSON, 2), 3).1, Some(Step::Leave));
-        // First person reached at any distance is left the same way.
+        // first person reached at any distance is left the same way.
         assert_eq!(ask(TOGGLE, &[view], seen(FIRST_PERSON, 0), 1).1, Some(Step::Leave));
     }
 }
 
 #[test]
 fn the_fourth_distance_keeps_its_place() {
-    // At 1 with distance 2 off, the title's next is 3: first person.
+    // at 1 with distance 2 off, the title's next is 3: first person.
     assert_eq!(step(seen(NORMAL, 1), || false, || 3), Some(Step::Enter));
-    // On the fourth distance: the title's own step, back to the first.
+    // on the fourth distance: the title's own step, back to the first.
     let fourth = Seen { fourth: true, ..seen(NORMAL, 3) };
     assert_eq!(step(fourth, || false, || panic!("not asked")), None);
-    // The fourth on at one of the three, as the title also has it: its own step too.
+    // the fourth on at one of the three, as the title also has it: its own step too.
     assert_eq!(step(Seen { fourth: true, ..seen(NORMAL, 0) }, || false, || panic!("not asked")), None);
     assert_eq!(step(seen(NORMAL, 3), || false, || panic!("not asked")), None);
-    // The other override is the title's.
+    // the other override is the title's.
     assert_eq!(step(seen(1, 2), || false, || panic!("not asked")), None);
 }
 
-/// The flag behind `+0x18`, where it must stay unread.
+/// the flag behind `+0x18`, where it must stay unread.
 fn unread() -> bool {
     panic!("the flag behind +0x18 read")
 }
@@ -355,7 +355,7 @@ fn nothing_is_asked_where_an_earlier_condition_holds_and_the_flag_behind_0x18_is
         assert_eq!(step(at, || true, || 3), None, "the flag set");
         assert!(step(at, || false, || 3).is_some(), "the flag clear");
     }
-    // The camera menu: only for a list the entry would go in, in the normal state or first
+    // the camera menu: only for a list the entry would go in, in the normal state or first
     // person, and past the rest of View's conditions.
     let listing = [
         ("nothing listed", seen(NORMAL, 1), 0),
@@ -377,7 +377,7 @@ fn nothing_is_asked_where_an_earlier_condition_holds_and_the_flag_behind_0x18_is
 fn a_view_press_says_which_view_what_it_saw_and_what_it_asked() {
     let phone = Seen { phone: true, ..seen(FIRST_PERSON, 2) };
     for view in VIEW {
-        // Nothing asked: still no, with the press for the log.
+        // nothing asked: still no, with the press for the log.
         assert_eq!(answer(TOGGLE, |a| a == view, || phone, unread, |_| 3), (false, Some((view, phone, None))));
         assert_eq!(
             answer(TOGGLE, |a| a == view, || seen(NORMAL, 0), || false, |_| 1),
@@ -388,21 +388,21 @@ fn a_view_press_says_which_view_what_it_saw_and_what_it_asked() {
         answer(TOGGLE, |a| a == VIEW[1], || seen(FIRST_PERSON, 2), || false, |_| 3),
         (true, Some((VIEW[1], seen(FIRST_PERSON, 2), Some(Step::Leave))))
     );
-    // No View: nothing read, nothing to say.
+    // no View: nothing read, nothing to say.
     assert_eq!(answer(TOGGLE, |_| false, || panic!("not read"), unread, |_| 3), (false, None));
 }
 
-/// The title's "pressed this update": `count` actions at `events`.
+/// the title's "pressed this update": `count` actions at `events`.
 unsafe extern "win64" fn pressed(count: u32, events: *const usize, action: u32) -> u8 {
     if count > 1 {
-        return 0; // Not a list of the test's: nothing to read.
+        return 0; // not a list of the test's: nothing to read.
     }
     // SAFETY: the test's list.
     let down = unsafe { std::slice::from_raw_parts(events, count as usize) };
     u8::from(down.contains(&(action as usize)))
 }
 
-/// The title's next distance: the one after `from`.
+/// the title's next distance: the one after `from`.
 unsafe extern "win64" fn next_distance(_context: usize, from: i32) -> i32 {
     from + 1
 }
@@ -411,7 +411,7 @@ unsafe extern "win64" fn next_distance(_context: usize, from: i32) -> i32 {
 fn the_hook_reads_the_context_at_the_title_s_offsets_and_asks_the_title_s_own_functions() {
     let view = [VIEW[0] as usize];
     let toggle = [TOGGLE as usize];
-    // The context, the actions pressed, the toggle's answer.
+    // the context, the actions pressed, the toggle's answer.
     let cases = [
         ("at the farthest distance: into first person", Context::new(0, 2), &view[..], 1),
         ("at a nearer distance: the title's own step", Context::new(0, 0), &view[..], 0),
@@ -448,7 +448,7 @@ fn nothing_is_read_through_0x18_where_the_title_would_not_read_it() {
     let unreadable = Mapping::anonymous(1, Access::None).expect("an anonymous mapping");
     let poisoned = |context: Context| context.behind(true, unreadable.addr() as *const u8);
     let view = [VIEW[0] as usize];
-    // A View press, and what stops it before the flag.
+    // a View press, and what stops it before the flag.
     let presses = [
         ("the title's latch", Context::new(0, 2).flag(0xe9)),
         ("the title's check", Context::new(0, 2).flag(0xc)),
@@ -462,7 +462,7 @@ fn nothing_is_read_through_0x18_where_the_title_would_not_read_it() {
         let answer = unsafe { toggle_pressed_with(calls(), None, 1, view.as_ptr(), TOGGLE, context.at()) };
         assert_eq!(answer, 0, "{name}");
     }
-    // A fill, what the title lists, and what keeps first person's entry out before the flag.
+    // a fill, what the title lists, and what keeps first person's entry out before the flag.
     let fills = [
         ("nothing listed", Context::new(0, 1), 0),
         ("the list full", Context::new(2, 2), 4),
@@ -497,7 +497,7 @@ fn each_press_that_asks_nothing_is_logged_once_and_only_the_first_few() {
     assert!(!first_time(&mut logged, at(100)), "no room left");
 }
 
-/// The manager's two fields at their retail offsets. The title sets each independently.
+/// the manager's two fields at their retail offsets. the title sets each independently.
 #[repr(C)]
 struct Cameras {
     before_group: [u8; 0x940],
@@ -517,7 +517,7 @@ impl Cameras {
     }
 }
 
-/// A pool update through the actual pressed-action query, with the title's state set by the test.
+/// a pool update through the actual pressed-action query, with the title's state set by the test.
 fn pool_query(table: &pool::Table, context: &mut Context, down: &[usize]) -> u8 {
     // SAFETY: the same view context and stand-ins as the other toggle queries above.
     unsafe { toggle_pressed_with(calls(), Some(table), down.len() as u32, down.as_ptr(), TOGGLE, context.at()) }

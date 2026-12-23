@@ -1,7 +1,7 @@
-//! Each object is one 32-bit word whose change can end a wait (an event set, a semaphore's
+//! each object is one 32-bit word whose change can end a wait (an event set, a semaphore's
 //! count, a mutex's owner), so [`wait`] sleeps on all of their words at once with `futex_waitv`.
-//! A state change wakes as many sleepers of the word as can take (one for an auto-reset event,
-//! `n` for `n` semaphore units, every one for a manual-reset event). No wait allocates.
+//! a state change wakes as many sleepers of the word as can take (one for an auto-reset event,
+//! `n` for `n` semaphore units, every one for a manual-reset event). no wait allocates.
 
 use std::cell::Cell;
 use std::sync::OnceLock;
@@ -18,7 +18,7 @@ pub use standing::{lost, standing};
 pub enum Taken {
     No,
     Yes,
-    /// A mutex its owner ended without releasing: taken, and the owner's state may be half done.
+    /// a mutex its owner ended without releasing: taken, and the owner's state may be half done.
     Abandoned,
 }
 
@@ -59,20 +59,20 @@ pub trait Waitable: Sync {
     fn kind(&self) -> Kind {
         Kind::Other
     }
-    /// Takes what a satisfied wait takes (an auto-reset event's signal, a semaphore unit, a
+    /// takes what a satisfied wait takes (an auto-reset event's signal, a semaphore unit, a
     /// mutex's ownership), or says it cannot now.
     fn take(&self) -> Taken;
     fn ready(&self) -> bool {
         self.ready_at(self.word().load(Ordering::Acquire))
     }
-    /// Whether the object can be taken whenever its word holds `word`. A wait never sleeps on such
-    /// a value: the change that made it may have woken nobody, as nobody slept yet. False for a
+    /// whether the object can be taken whenever its word holds `word`. a wait never sleeps on such
+    /// a value: the change that made it may have woken nobody, as nobody slept yet. false for a
     /// word that only counts changes.
     fn ready_at(&self, word: u32) -> bool {
         let _ = word;
         false
     }
-    /// Gives back what a [`Self::take`] that said `taken` took: a wait on all of several objects
+    /// gives back what a [`Self::take`] that said `taken` took: a wait on all of several objects
     /// that could not take every one.
     fn untake(&self, taken: Taken) {
         let _ = taken;
@@ -82,7 +82,7 @@ pub trait Waitable: Sync {
     }
 }
 
-/// An event, set or not. A manual-reset one stays set until [`Event::reset`] and its set wakes
+/// an event, set or not. a manual-reset one stays set until [`Event::reset`] and its set wakes
 /// every waiter; an auto-reset one is reset by the one wait it ends, and its set wakes one.
 #[derive(Debug)]
 pub struct Event {
@@ -163,7 +163,7 @@ impl Waitable for Event {
     }
 }
 
-/// A count of units, at most `max`. A release of `n` units wakes `n` waiters.
+/// a count of units, at most `max`. a release of `n` units wakes `n` waiters.
 #[derive(Debug)]
 pub struct Semaphore {
     count: AtomicU32,
@@ -184,7 +184,7 @@ impl Semaphore {
         }
     }
 
-    /// Adds `n` units and returns the count before, or `None` (and adds nothing) when that would
+    /// adds `n` units and returns the count before, or `None` (and adds nothing) when that would
     /// pass the maximum.
     pub fn release(&self, n: u32) -> Option<u32> {
         let before = self
@@ -232,7 +232,7 @@ impl Waitable for Semaphore {
         word != 0
     }
 
-    /// Never past the maximum: a release between the take and the give-back may have filled it,
+    /// never past the maximum: a release between the take and the give-back may have filled it,
     /// where Windows, which takes at once, would have refused that release.
     fn untake(&self, _: Taken) {
         let max = self.max;
@@ -264,8 +264,8 @@ pub fn thread_id() -> u32 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NotOwner;
 
-/// A mutex owned by one thread at a time, which may take it again (each take is released once).
-/// Its word is the owner's [`thread_id`], 0 when free. A thread that ends owning it leaves it
+/// a mutex owned by one thread at a time, which may take it again (each take is released once).
+/// its word is the owner's [`thread_id`], 0 when free. a thread that ends owning it leaves it
 /// [`Mutex::abandon`]ed: the next take says so.
 #[derive(Debug)]
 pub struct Mutex {
@@ -287,8 +287,8 @@ impl Mutex {
         self.owner.load(Ordering::Acquire)
     }
 
-    /// Releases one take of the calling thread's; the last frees the mutex and wakes one waiter.
-    /// True when it is free now.
+    /// releases one take of the calling thread's; the last frees the mutex and wakes one waiter.
+    /// true when it is free now.
     pub fn release(&self) -> Result<bool, NotOwner> {
         if self.owner() != thread_id() {
             return Err(NotOwner);
@@ -301,8 +301,8 @@ impl Mutex {
         Ok(true)
     }
 
-    /// Frees the mutex if thread `tid` owns it, marked abandoned, and wakes one waiter: what a
-    /// thread's end does to the mutexes it still owns. True when it did.
+    /// frees the mutex if thread `tid` owns it, marked abandoned, and wakes one waiter: what a
+    /// thread's end does to the mutexes it still owns. true when it did.
     pub fn abandon(&self, tid: u32) -> bool {
         if self.owner() != tid {
             return false;
@@ -349,7 +349,7 @@ impl Waitable for Mutex {
         word == 0 || word == thread_id()
     }
 
-    /// A take that said [`Taken::Abandoned`] is given back abandoned, so the next owner is told.
+    /// a take that said [`Taken::Abandoned`] is given back abandoned, so the next owner is told.
     fn untake(&self, taken: Taken) {
         if taken == Taken::Abandoned {
             self.abandoned.store(true, Ordering::Release);
@@ -358,10 +358,10 @@ impl Waitable for Mutex {
     }
 }
 
-/// The most words one [`wait`] sleeps on: `futex_waitv`'s limit.
+/// the most words one [`wait`] sleeps on: `futex_waitv`'s limit.
 pub const MAX_OBJECTS: usize = futex::MAX_WORDS;
 
-/// Whether this kernel can run [`wait`] on several words: it needs `futex_waitv`, Linux 5.16.
+/// whether this kernel can run [`wait`] on several words: it needs `futex_waitv`, Linux 5.16.
 pub fn supported() -> Result<(), String> {
     if futex::has_waitv() {
         return Ok(());
@@ -375,43 +375,43 @@ pub fn supported() -> Result<(), String> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ended {
-    /// A wait on any: the first object in order that could be taken, taken.
+    /// a wait on any: the first object in order that could be taken, taken.
     Object {
         index: usize,
         abandoned: bool,
     },
-    /// A wait on all: every object taken at once; `abandoned` when a mutex among them was.
+    /// a wait on all: every object taken at once; `abandoned` when a mutex among them was.
     All {
         abandoned: bool,
     },
-    /// The `alert` object could be taken before the objects were (it is not taken).
+    /// the `alert` object could be taken before the objects were (it is not taken).
     Alert,
     TimedOut,
 }
 
-/// Waits until one of `objects` can be taken (or, with `all`, every one of them), takes it (them)
+/// waits until one of `objects` can be taken (or, with `all`, every one of them), takes it (them)
 /// and says which; or until `alert` is ready, which it does not take (an alertable wait's queue);
-/// or until `timeout` passes (at once for a zero timeout). The objects are looked at before
-/// `alert`, so a ready object wins. At most [`MAX_OBJECTS`] words in all; nothing is allocated.
+/// or until `timeout` passes (at once for a zero timeout). the objects are looked at before
+/// `alert`, so a ready object wins. at most [`MAX_OBJECTS`] words in all; nothing is allocated.
 ///
-/// A wait on all takes the objects one by one and gives back what it took when one cannot be
+/// a wait on all takes the objects one by one and gives back what it took when one cannot be
 /// taken: another wait can see one of them taken for that moment, where Windows takes them at
 /// once.
 ///
-/// A set or a release wakes as many sleepers as can take, so a sleeper woken for one object that
+/// a set or a release wakes as many sleepers as can take, so a sleeper woken for one object that
 /// ends on another, or not at all, or sleeps again, passes the wake on to the objects it leaves
 /// takeable.
 ///
-/// A wait never sleeps on a word whose value means its object can be taken
+/// a wait never sleeps on a word whose value means its object can be taken
 /// ([`Waitable::ready_at`]): a take that failed on such a value saw it change, so a wait on any
 /// looks again, and a wait on all sleeps on the objects that stop it, not on those it could take.
 ///
-/// A sleeping wait is in [`standing`]'s table. It looks every [`standing::LOOK`] whether what it
+/// a sleeping wait is in [`standing`]'s table. it looks every [`standing::LOOK`] whether what it
 /// waits for is ready, which only a lost wake leaves so, counts it in [`lost`], and sleeps on with
 /// the values it read: a net, see `standing::LOOK`.
 ///
 /// # Panics
-/// On more than one word, on a kernel without `futex_waitv`, which [`supported`] refuses at
+/// on more than one word, on a kernel without `futex_waitv`, which [`supported`] refuses at
 /// start; and on no objects or more than [`MAX_OBJECTS`] words.
 pub fn wait(
     objects: &[&dyn Waitable],
@@ -514,16 +514,16 @@ fn wait_on<const N: usize>(
             return Ended::TimedOut;
         }
         if slept {
-            // The wake may have been an object's this wait leaves for now: a wait on all that
+            // the wake may have been an object's this wait leaves for now: a wait on all that
             // cannot take every one.
             pass_on(objects, alert, None);
         }
-        // The words to sleep on: an object's word only while its value means it cannot be taken.
+        // the words to sleep on: an object's word only while its value means it cannot be taken.
         let mut sleeping = 0;
         let mut look_again = false;
         for (i, object) in objects.iter().enumerate() {
             if object.ready_at(seen[i]) {
-                // A wait on any could have taken it, so it changed since the read; a wait on all
+                // a wait on any could have taken it, so it changed since the read; a wait on all
                 // is not stopped by it.
                 look_again |= !all;
             } else {
@@ -562,7 +562,7 @@ fn wait_on<const N: usize>(
             if woke != futex::Woke::TimedOut || deadline.is_some_and(|d| until >= d) {
                 break;
             }
-            // A sleep of LOOK with no wake: is what it waits for ready all the same? Another
+            // a sleep of LOOK with no wake: is what it waits for ready all the same? another
             // sleeper woken for it may not have taken it yet, so it is counted only if it stays
             // ready, its word unchanged, through a grace slept on the words as they are now.
             let ready = || {
@@ -633,7 +633,7 @@ fn take_all(objects: &[&dyn Waitable]) -> Option<Ended> {
     })
 }
 
-/// Waits until one of `objects` can be taken, takes the first of them in order and returns its
+/// waits until one of `objects` can be taken, takes the first of them in order and returns its
 /// index; `None` once `timeout` passes, or for no objects or more than [`MAX_OBJECTS`] (see
 /// [`wait`]).
 pub fn wait_any(objects: &[&dyn Waitable], timeout: Option<Duration>) -> Option<usize> {
@@ -669,7 +669,7 @@ pub(crate) mod tests {
 
     use super::*;
 
-    /// Blocks every signal here: the collect tests signal every thread, which ends a futex sleep early.
+    /// blocks every signal here: the collect tests signal every thread, which ends a futex sleep early.
     pub(super) fn no_signals() {
         // SAFETY: a zeroed set filled by `sigfillset`, then this thread's own mask.
         unsafe {
@@ -679,7 +679,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// Watches `/proc` until thread `tid` is in system call `nr`: no event says a thread went to sleep.
+    /// watches `/proc` until thread `tid` is in system call `nr`: no event says a thread went to sleep.
     fn in_syscall(tid: u32, nr: libc::c_long, first: Option<usize>) {
         let until = clock::monotonic() + Duration::from_secs(5);
         let path = format!("/proc/self/task/{tid}/syscall");
@@ -701,7 +701,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// Returns once thread `tid` sleeps in a futex wait on `word`.
+    /// returns once thread `tid` sleeps in a futex wait on `word`.
     pub(crate) fn asleep(tid: u32, word: &AtomicU32) {
         in_syscall(tid, libc::SYS_futex, Some(word.as_ptr() as usize));
     }
@@ -710,7 +710,7 @@ pub(crate) mod tests {
         in_syscall(tid, libc::SYS_futex, None);
     }
 
-    /// Returns once thread `tid` sleeps in `futex_waitv` (449), as a wait on several words does.
+    /// returns once thread `tid` sleeps in `futex_waitv` (449), as a wait on several words does.
     pub(super) fn asleep_on_several(tid: u32) {
         in_syscall(tid, 449, None);
     }
@@ -868,7 +868,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_wake_meant_for_an_object_left_untaken_is_passed_on() {
-        // The semaphore fills with no wake, so the event's one wake reaches A, which must pass it on.
+        // the semaphore fills with no wake, so the event's one wake reaches A, which must pass it on.
         let event = Arc::new(Event::new(false, false));
         let sem = Arc::new(Semaphore::new(0, 1));
         let (tid, a) = {
@@ -1026,7 +1026,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_semaphore_given_back_stays_within_its_maximum() {
-        // The wait on all takes the one unit; a release fills the semaphore again before the
+        // the wait on all takes the one unit; a release fills the semaphore again before the
         // give-back.
         let sem = Semaphore::new(1, 1);
         let last = taken_first(|| assert_eq!(sem.release(1), Some(0)));
@@ -1120,7 +1120,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_wait_on_all_that_cannot_end_leaves_a_set_to_a_waiter_that_can() {
-        // The set's one wake reaches A, which cannot end: B must be woken by A, not by its look.
+        // the set's one wake reaches A, which cannot end: B must be woken by A, not by its look.
         let events = Arc::new((Event::new(false, false), Event::new(true, false)));
         let (tid, a) = {
             let events = events.clone();

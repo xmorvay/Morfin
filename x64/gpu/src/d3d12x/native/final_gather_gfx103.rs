@@ -4,7 +4,7 @@ use morfin_shader::{
 };
 use sha2::{Digest, Sha256};
 
-// Shipped compute:462 — CS_FinalGather_0_1_1_0_a1d0fa7d_Wrapped (89df75bf).
+// shipped compute:462 — CS_FinalGather_0_1_1_0_a1d0fa7d_Wrapped (89df75bf).
 const FINAL_GATHER_LEN: usize = 14_848;
 const FINAL_GATHER_SHA256: [u8; 32] = [
     0xc8, 0xa4, 0xba, 0x19, 0x39, 0x9c, 0x20, 0x5d, 0x5c, 0x9d, 0xa6, 0x7e, 0xdc, 0xbf, 0xac, 0x8f,

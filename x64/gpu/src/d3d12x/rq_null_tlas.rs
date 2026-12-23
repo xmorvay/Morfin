@@ -6,14 +6,14 @@ const COUNTER: u64 = (1 << 37) - (20 << 20);
 const BYTES: usize = 4096;
 const _: () = assert!(COUNTER + BYTES as u64 <= (1 << 37) - (16 << 20));
 
-/// The word of `host_rt::parts` switches, in the counter's page.
+/// the word of `host_rt::parts` switches, in the counter's page.
 const PARTS_OFF: u64 = COUNTER + 64;
 
 pub(crate) fn counter(target: &morfin_shader::Target) -> Option<u64> {
     (target.ray_nodes == morfin_shader::RayNodes::Structures).then_some(COUNTER)
 }
 
-/// The switch a ray-query program reads: the parts word and its part's bit.
+/// the switch a ray-query program reads: the parts word and its part's bit.
 pub(crate) fn part_switch(target: &morfin_shader::Target, program: u32) -> Option<(u64, u32)> {
     counter(target)?;
     crate::host_rt::parts::part_of(program).map(|part| (PARTS_OFF, part.bit()))

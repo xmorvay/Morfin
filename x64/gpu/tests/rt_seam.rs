@@ -27,9 +27,9 @@ const IO: ComputeIo = ComputeIo {
 };
 const VGPRS: u16 = 160;
 
-/// Stack marker a walk pushes when it enters a BLAS, popped to return to the TLAS.
+/// stack marker a walk pushes when it enters a BLAS, popped to return to the TLAS.
 const RET: u32 = 0xffff_fffe;
-/// The console TLAS's root: box32 node 1, right after the 64-byte header.
+/// the console TLAS's root: box32 node 1, right after the 64-byte header.
 const TLAS_ROOT: u32 = (1 << 3) | 5;
 const KIND_INSTANCE: u32 = 6;
 /// `RAY_FLAG`-free console walks accept every opaque candidate; with a callback a non-opaque
@@ -81,7 +81,7 @@ fn transform_aabb(m: &[[f32; 4]; 3], lo: [f32; 3], hi: [f32; 3]) -> ([f32; 3], [
         ];
         for r in 0..3 {
             let v = m[r][0] * p[0] + m[r][1] * p[1] + m[r][2] * p[2] + m[r][3];
-            // Widen by an ulp-scale margin so f32 rounding never cuts a box the ray touches.
+            // widen by an ulp-scale margin so f32 rounding never cuts a box the ray touches.
             let pad = v.abs() * 1e-5 + 1e-5;
             out.0[r] = out.0[r].min(v - pad);
             out.1[r] = out.1[r].max(v + pad);
@@ -193,7 +193,7 @@ struct Walk {
     callback: bool,
 }
 
-/// Push layout: `s[0:1]` rays, `s[2:3]` output records, `s[4:5]` TLAS A, `s[6:7]` TLAS B,
+/// push layout: `s[0:1]` rays, `s[2:3]` output records, `s[4:5]` TLAS A, `s[6:7]` TLAS B,
 /// `s[8:11]` the BVH descriptor (base 0: node pointers are absolute), `s12` ray count.
 fn push_words(tlas: [u64; 2], rays: u32) -> [u32; 64] {
     let mut p = [0u32; 64];
@@ -254,7 +254,7 @@ fn assemble_program(walks: &[Walk]) -> Vec<u8> {
     a.branch(S_CBRANCH_EXECZ, l_exit);
     a.op("s_mov_b64", Some(Arg::S(18)), &[Arg::S(EXEC)]);
 
-    // World ray: v60..63 origin+tmax, v64..67 dir+tmin, v68..71 inv+active, v72..75 mask, flags.
+    // world ray: v60..63 origin+tmax, v64..67 dir+tmin, v68..71 inv+active, v72..75 mask, flags.
     a.op("v_lshlrev_b32", Some(Arg::V(2)), &[k(6), Arg::V(1)]);
     for (q, reg) in [60u8, 64, 68, 72].into_iter().enumerate() {
         a.gload(GLOAD_X4, reg, 2, 0, 16 * q as u32);
@@ -292,7 +292,7 @@ fn emit_walk(a: &mut Asm, walk: &Walk, rec: u32) {
     a.op("s_and_b32", Some(Arg::S(lo)), &[Arg::S(t), Arg::Lit(0xffff_ff00)]);
     a.op("s_and_b32", Some(Arg::S(lo + 1)), &[Arg::S(t + 1), Arg::Lit(0xffff)]);
 
-    // Loop state: v20:21 the structure walked (address >> 8), v22 the node, v23 tmax (the
+    // loop state: v20:21 the structure walked (address >> 8), v22 the node, v23 tmax (the
     // committed t), v24..28 committed instance node, triangle node, u, v, facing; v29 flags;
     // v30/v31 the instance / triangle node being looked at; v32 the stack pointer;
     // v43..51 the ray in the structure walked (origin, dir, inverse dir).
@@ -359,7 +359,7 @@ fn emit_walk(a: &mut Asm, walk: &Walk, rec: u32) {
     a.mov(93, Arg::Lit(RET));
     a.op("ds_write_b32", None, &[Arg::V(32), Arg::V(93)]);
     a.op("v_add_nc_u32", Some(Arg::V(32)), &[Arg::Lit(256), Arg::V(32)]);
-    // World-to-object: +0x40 translation (3), +0x4c 3x3 rows.
+    // world-to-object: +0x40 translation (3), +0x4c 3x3 rows.
     a.gload(GLOAD_X4, 94, 58, OFF, 0x10); // tx ty tz m00
     a.gload(GLOAD_X4, 98, 58, OFF, 0x20); // m01 m02 m10 m11
     a.gload(GLOAD_X4, 102, 58, OFF, 0x30); // m12 m20 m21 m22
@@ -486,7 +486,7 @@ fn emit_walk(a: &mut Asm, walk: &Walk, rec: u32) {
     a.op("v_cmp_ne_u32", None, &[k(0), Arg::V(24)]);
     a.op("s_and_saveexec_b64", Some(Arg::S(28)), &[Arg::S(VCC)]);
     a.branch(S_CBRANCH_EXECZ, l_store);
-    // Instance node: s[22:23] + (v24 >> 3) * 64.
+    // instance node: s[22:23] + (v24 >> 3) * 64.
     a.op("v_lshrrev_b32", Some(Arg::V(160 - 4)), &[k(3), Arg::V(24)]);
     emit_post_loop(a, lo);
     a.bind(l_store);
@@ -499,9 +499,9 @@ fn emit_walk(a: &mut Asm, walk: &Walk, rec: u32) {
     }
 }
 
-/// The committed hit's attributes, read as the title reads them: through the instance node at
+/// the committed hit's attributes, read as the title reads them: through the instance node at
 /// `s[lo:lo+1] + (v24 >> 3) * 64` and the triangle node at `(blas >> 8 << 8) + (v25 >> 3) * 64`.
-/// Leaves v130 InstanceID, v131 InstanceIndex, v132 GeometryIndex, v133 PrimitiveIndex,
+/// leaves v130 InstanceID, v131 InstanceIndex, v132 GeometryIndex, v133 PrimitiveIndex,
 /// v136..147 the object-to-world rows.
 fn emit_post_loop(a: &mut Asm, lo: u8) {
     a.mov(157, k(0));

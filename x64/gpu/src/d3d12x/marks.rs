@@ -1,12 +1,12 @@
-//! Per-call GPU markers (`dev.marks`): marks title draws, direct and indirect dispatches,
+//! per-call GPU markers (`dev.marks`): marks title draws, direct and indirect dispatches,
 //! rectangular attachment clears, UAV color clears, resolves, memory/image copies and fills in
-//! `list.rs`, and internal command-list kernels in `list/commands.rs`. Auxiliary copies and clears
+//! `list.rs`, and internal command-list kernels in `list/commands.rs`. auxiliary copies and clears
 //! in `barriers.rs`, `sync.rs`, `textures.rs`, `readback.rs`, `bindless_split.rs`, `list/a8_copy.rs`,
 //! full unpredicated attachment-load clears, and the packed-image copies around `sync_packed4` are
 //! unmarked.
 //!
-//! Each marked call writes its non-zero 32-bit marker tag into shared host-coherent memory at
-//! `TOP_OF_PIPE` and again at `ALL_COMMANDS`. A background thread samples the ring every 10 ms
+//! each marked call writes its non-zero 32-bit marker tag into shared host-coherent memory at
+//! `TOP_OF_PIPE` and again at `ALL_COMMANDS`. a background thread samples the ring every 10 ms
 //! and logs the oldest in-flight candidate (by recording id) that stands past the threshold,
 //! together with its program ids, active render phase, and (for compute dispatches) the 35
 //! compute root push words (32 root words plus the 3 `DISPATCH_THREADS` words).
@@ -154,7 +154,7 @@ impl InternalSite {
     }
 }
 
-/// Maps a positive host call id onto `1..=u32::MAX` so 0 stays reserved for unwritten/cleared markers.
+/// maps a positive host call id onto `1..=u32::MAX` so 0 stays reserved for unwritten/cleared markers.
 #[inline]
 fn marker_tag(id: u64) -> u32 {
     debug_assert!(id >= 1);
@@ -174,7 +174,7 @@ struct WrappedSlot {
 }
 
 struct Call {
-    /// Odd/even seqlock counter: odd while a writer updates fields, even when published.
+    /// odd/even seqlock counter: odd while a writer updates fields, even when published.
     seq: AtomicU64,
     id: AtomicU64,
     programs: [AtomicU64; 2],
@@ -968,7 +968,7 @@ pub(crate) fn enabled() -> bool {
     crate::settings::settings().marks
 }
 
-/// Initializes and returns the live shared host-coherent marker ring and sampler thread.
+/// initializes and returns the live shared host-coherent marker ring and sampler thread.
 ///
 /// `VK_AMD_buffer_marker` writes into `HOST_VISIBLE | HOST_COHERENT` memory are polled with
 /// atomic loads and without a completion fence specifically because a hung GPU queue never

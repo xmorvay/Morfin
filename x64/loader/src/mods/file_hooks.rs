@@ -1,4 +1,4 @@
-//! Native ABI v1 file watcher bridge between [`morfin_mod::events::FileWatcher`] and
+//! native ABI v1 file watcher bridge between [`morfin_mod::events::FileWatcher`] and
 //! `morfin_win32::file_hooks`.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,14 +11,14 @@ use morfin_mod::events::{
 };
 use morfin_win32::file_hooks::{self, FileWatch, Plan, Read, ReadKind};
 
-/// A mod's watcher, copied out of the mod's table at `watch`. The registry and every claim hold
+/// a mod's watcher, copied out of the mod's table at `watch`. the registry and every claim hold
 /// it; nothing beyond the `Arc` is freed when it is unwatched.
 struct Ffi {
     w: FileWatcher,
     user: usize,
 }
 
-/// The read as the mod sees it; `name` points into `read` and is valid only while it lives.
+/// the read as the mod sees it; `name` points into `read` and is valid only while it lives.
 fn info(read: &Read<'_>) -> ReadInfo {
     ReadInfo {
         size: size_of::<ReadInfo>() as u32,
@@ -36,7 +36,7 @@ fn info(read: &Read<'_>) -> ReadInfo {
     }
 }
 
-// The callbacks' thread safety and their not unwinding are the mod's side of the table's contract.
+// the callbacks' thread safety and their not unwinding are the mod's side of the table's contract.
 impl FileWatch for Ffi {
     fn open(&self, path: &str, len: u64) -> u64 {
         let Some(on_open) = self.w.on_open else {
@@ -94,12 +94,12 @@ impl FileWatch for Ffi {
                 cookie,
             )
         };
-        // A negative count fails the read; the registry refuses one past `out`.
+        // a negative count fails the read; the registry refuses one past `out`.
         usize::try_from(served).ok()
     }
 }
 
-// A grown `FileWatcher` needs a read of only the fields a mod's `size` covers.
+// a grown `FileWatcher` needs a read of only the fields a mod's `size` covers.
 const _: () = assert!(size_of::<FileWatcher>() == FileWatcher::SIZE_V1 as usize);
 
 unsafe fn copy_watcher(watcher: *const FileWatcher) -> Option<FileWatcher> {
@@ -115,7 +115,7 @@ unsafe fn copy_watcher(watcher: *const FileWatcher) -> Option<FileWatcher> {
     Some(unsafe { watcher.read_unaligned() })
 }
 
-/// Per-mod tracker for active file watcher handles, enforcing ownership on `unwatch` and
+/// per-mod tracker for active file watcher handles, enforcing ownership on `unwatch` and
 /// cleaning up all handles on shutdown via [`Self::unwatch_all`].
 pub(crate) struct Watchers {
     closed: AtomicBool,
@@ -136,10 +136,10 @@ impl Watchers {
         }
     }
 
-    /// Registers a watcher owned by this tracker. Returns `0` if closed, null, or undersized.
+    /// registers a watcher owned by this tracker. returns `0` if closed, null, or undersized.
     ///
     /// # Safety
-    /// If non-null, `watcher` must be readable for at least its leading `size` field, and when
+    /// if non-null, `watcher` must be readable for at least its leading `size` field, and when
     /// `size >= FileWatcher::SIZE_V1`, for all ABI v1 fields.
     pub(crate) unsafe fn watch(&self, watcher: *const FileWatcher, user: usize) -> u64 {
         let Some(w) = (unsafe { copy_watcher(watcher) }) else {
@@ -159,7 +159,7 @@ impl Watchers {
         handle
     }
 
-    /// Unregisters `handle` if owned by this tracker.
+    /// unregisters `handle` if owned by this tracker.
     pub(crate) fn unwatch(&self, handle: u64) -> bool {
         if handle == 0 {
             return false;
@@ -174,7 +174,7 @@ impl Watchers {
         file_hooks::unwatch(handle)
     }
 
-    /// Closes this tracker and unregisters every watcher it owns.
+    /// closes this tracker and unregisters every watcher it owns.
     pub(crate) fn unwatch_all(&self) {
         self.closed.store(true, Ordering::Release);
         let drained = std::mem::take(&mut *self.handles.lock().unwrap_or_else(|e| e.into_inner()));
@@ -187,7 +187,7 @@ impl Watchers {
 #[cfg(test)]
 static GLOBAL_HANDLES: LazyLock<Mutex<Vec<u64>>> = LazyLock::new(|| Mutex::new(Vec::new()));
 
-/// Registers a copy of the mod's watcher. Returns `0` if `watcher` is null or its `size` is
+/// registers a copy of the mod's watcher. returns `0` if `watcher` is null or its `size` is
 /// below [`FileWatcher::SIZE_V1`]; a larger `size` from a newer mod is accepted and only the
 /// ABI v1 fields are read.
 #[cfg(test)]
@@ -239,7 +239,7 @@ mod tests {
     /// `after_read`.
     type ReadRecord = (u32, u64, u64, u64, usize, usize, u64, u64);
 
-    /// What a test watcher's `user` points at. Leaked: a watcher's calls may begin just after
+    /// what a test watcher's `user` points at. Leaked: a watcher's calls may begin just after
     /// its `unwatch`, so what they use lives for the process.
     struct Probe {
         path: String,
@@ -287,7 +287,7 @@ mod tests {
         }
     }
 
-    /// Writes 0xAA over the first byte, if there is one, notes the read, serves what was filled.
+    /// writes 0xAA over the first byte, if there is one, notes the read, serves what was filled.
     unsafe extern "C" fn mark(
         user: usize,
         token: u64,
@@ -346,7 +346,7 @@ mod tests {
         FileWatcher::default()
     }
 
-    /// A watch through the table, unwatched through it on drop so a failed assertion leaves the
+    /// a watch through the table, unwatched through it on drop so a failed assertion leaves the
     /// global registry clean.
     struct Watching(u64);
 
@@ -356,14 +356,14 @@ mod tests {
         }
     }
 
-    /// A 32-byte file holding 0, 1, ..., 31.
+    /// a 32-byte file holding 0, 1, ..., 31.
     fn data_file(dir: &tempfile::TempDir, name: &str) -> std::path::PathBuf {
         let path = dir.path().join(name);
         std::fs::write(&path, (0..32).collect::<Vec<u8>>()).unwrap();
         path
     }
 
-    /// Opens `path` to read as the title would.
+    /// opens `path` to read as the title would.
     fn open(path: &Path) -> HANDLE {
         let wide: Vec<u16> = path.to_str().unwrap().encode_utf16().chain([0]).collect();
         // SAFETY: `wide` is NUL-terminated.
@@ -382,7 +382,7 @@ mod tests {
         h
     }
 
-    /// Reads 8 bytes at the file position: (succeeded, count, bytes).
+    /// reads 8 bytes at the file position: (succeeded, count, bytes).
     fn read_8(h: HANDLE) -> (bool, u32, [u8; 8]) {
         let mut buf = [0u8; 8];
         let mut n = 0u32;
@@ -642,7 +642,7 @@ mod tests {
         // SAFETY: `w` is live; `probe` is leaked for the process.
         let handle = unsafe { owner_a.watch(&w, std::ptr::from_ref(probe) as usize) };
         assert_ne!(handle, 0);
-        // Foreign tracker cannot remove `owner_a`'s watcher.
+        // foreign tracker cannot remove `owner_a`'s watcher.
         assert!(!owner_b.unwatch(handle));
 
         let h1 = open(&path);

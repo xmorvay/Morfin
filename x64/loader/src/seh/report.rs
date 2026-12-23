@@ -15,7 +15,7 @@ pub(crate) fn place(address: u64) -> String {
     }
 }
 
-/// At most 15 bytes (the longest x86 instruction), none past its page, read through `morfin_linux::fault::read` so an unreadable page never faults.
+/// at most 15 bytes (the longest x86 instruction), none past its page, read through `morfin_linux::fault::read` so an unreadable page never faults.
 fn instruction_bytes(at: usize) -> String {
     let bytes = morfin_linux::crash::instruction_bytes_in_page(at);
     if bytes.is_empty() {
@@ -162,7 +162,7 @@ pub(crate) unsafe fn unhandled(pointers: *const ExceptionPointers) {
     text.extend(crate::script_hook::at_fault());
     crate::crash::log_crash(&text);
     crate::crash::write_supplement();
-    // Log first so the crash summary and saved ranges are on disk before signaling sibling threads.
+    // log first so the crash summary and saved ranges are on disk before signaling sibling threads.
     if watchdog_reason(record, context).is_some() && !WATCHDOG_STACKS_DUMPED.swap(true, Ordering::AcqRel) {
         crate::crash::log_supplement(&collect_watchdog_stacks());
     }
@@ -180,7 +180,7 @@ pub(crate) fn abort(why: &str) -> ! {
     morfin_linux::sys::abort_now()
 }
 
-/// The title's hang watchdog writes to address 0 after 30 one-second ticks without a frame heartbeat or a watched entry 300 s old, via a GPU wait callback (+0x23cf683) or by itself (+0x2215c35, +0x2215da9); `rbx` and `rbp` are the watchdog's own.
+/// the title's hang watchdog writes to address 0 after 30 one-second ticks without a frame heartbeat or a watched entry 300 s old, via a GPU wait callback (+0x23cf683) or by itself (+0x2215c35, +0x2215da9); `rbx` and `rbp` are the watchdog's own.
 pub(crate) fn title_watchdog(
     module: &str,
     offset: usize,

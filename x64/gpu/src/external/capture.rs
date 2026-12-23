@@ -1,4 +1,4 @@
-//! Captures real pre-upscale inputs (`color`, `depth`, `motion vectors`, `output` reference, and
+//! captures real pre-upscale inputs (`color`, `depth`, `motion vectors`, `output` reference, and
 //! dispatch metadata) into a `.pvup` file during live gameplay or benchmark flights for
 //! deterministic offline A/B upscaler replay.
 
@@ -504,7 +504,7 @@ impl Recorder {
 
 static RECORDER: Mutex<Option<Recorder>> = Mutex::new(None);
 
-/// Records pre-upscale inputs and reference output into the configured `.pvup` file if armed.
+/// records pre-upscale inputs and reference output into the configured `.pvup` file if armed.
 pub fn record(
     cmd: VkCommandBuffer,
     color: &Image,

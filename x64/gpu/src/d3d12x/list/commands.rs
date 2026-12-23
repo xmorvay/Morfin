@@ -128,7 +128,7 @@ impl Streams {
         }
     }
 
-    /// Runs every draw's mesh program, each into its own part of the stream, so nothing orders one after another.
+    /// runs every draw's mesh program, each into its own part of the stream, so nothing orders one after another.
     fn run(&mut self, cmd: VkCommandBuffer, vk: &backend::VkBackend) {
         vk.descriptors.bind(cmd, backend::VK_PIPELINE_BIND_POINT_COMPUTE, vk.pipeline_layout);
         let push = |first: u32, words: &[u32]| unsafe {
@@ -152,7 +152,7 @@ impl Streams {
         );
     }
 
-    // All dispatches here use the same pipeline layout. Start with a full push on
+    // all dispatches here use the same pipeline layout. start with a full push on
     // every batch, including when a command buffer or a draw allocation is reused.
     fn encode(
         &mut self,
@@ -177,7 +177,7 @@ impl Streams {
                 let base = to_gpu_va(va + kernels::STREAM_RECORD - 4);
                 let pair = [base as u32, (base >> 32) as u32];
                 if compact {
-                    // Keep the last dispatched address, including carries into its high word.
+                    // keep the last dispatched address, including carries into its high word.
                     draw.words[STREAM_BASE as usize..][..2].copy_from_slice(&pair);
                 }
                 if !compact || row != draw.rows.start {
@@ -219,7 +219,7 @@ pub(super) struct Batch {
     streams: Option<Streams>,
 }
 
-/// The batch's mesh draws: a row of `table` places each in the mesh stream and writes its record.
+/// the batch's mesh draws: a row of `table` places each in the mesh stream and writes its record.
 struct Streams {
     table: u64,
     records: u64,
@@ -235,7 +235,7 @@ struct StreamDraw {
     rows: std::ops::Range<u32>,
 }
 
-/// The rows batches of one list take for their mesh draws, and the records written for them.
+/// the rows batches of one list take for their mesh draws, and the records written for them.
 #[derive(Default)]
 pub(super) struct StreamRows {
     table: u64,
@@ -278,9 +278,9 @@ impl StreamRows {
     }
 }
 
-/// How many mesh draws one batch may place in the stream, from the room the batches of past frames asked for.
-/// Over three quarters of the stream cuts it to five eighths, before rising demand loses a draw. Too much cuts it to
-/// what would have fit, down to none, where every draw goes through the stream in windows and nothing is lost. It
+/// how many mesh draws one batch may place in the stream, from the room the batches of past frames asked for.
+/// over three quarters of the stream cuts it to five eighths, before rising demand loses a draw. too much cuts it to
+/// what would have fit, down to none, where every draw goes through the stream in windows and nothing is lost. it
 /// grows again only when twice the draws would still leave room.
 struct BatchLimit {
     draws: u32,
@@ -290,12 +290,12 @@ struct BatchLimit {
 }
 
 impl BatchLimit {
-    /// Frames already recorded when the limit changes: what they report is about the old one.
+    /// frames already recorded when the limit changes: what they report is about the old one.
     const SETTLE: u32 = 4;
     const GROW_WAIT: u32 = 32;
     const FIRST_WAIT: u32 = 256;
     const LAST_WAIT: u32 = 1 << 14;
-    /// Fewer draws than this are only for batches that lost some: one large draw asks for the same room in any batch.
+    /// fewer draws than this are only for batches that lost some: one large draw asks for the same room in any batch.
     const EASED: u32 = 32;
 
     const fn new() -> Self {
@@ -332,7 +332,7 @@ impl BatchLimit {
     }
 }
 
-/// The groups a mesh draw is known to have when it is recorded. An indirect draw's are the card's to read, and the
+/// the groups a mesh draw is known to have when it is recorded. an indirect draw's are the card's to read, and the
 /// most it could have never fits the stream: [`BatchLimit`] keeps those draws within it.
 fn known_groups(call: &DrawCall) -> u64 {
     match call {
@@ -1060,7 +1060,7 @@ impl CommandList {
         let (cmd, vk) = (batch.cmd, batch.vk);
         let streams = batch.streams.take();
         if streams.is_some() {
-            // The draws before this one may still read the stream, in this list or in one submitted before it.
+            // the draws before this one may still read the stream, in this list or in one submitted before it.
             barriers::emit(
                 cmd,
                 backend::VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
@@ -1225,7 +1225,7 @@ impl CommandList {
         self.run_records(Kernel::MeshStreams, bytes_of(&args), max).then_some(out)
     }
 
-    /// Adds a mesh draw to the batch, its program run ahead of the pass with the batch's other work: where its draw
+    /// adds a mesh draw to the batch, its program run ahead of the pass with the batch's other work: where its draw
     /// records will be and how many. `words` are the program's push words. `None` where it has to run in its place.
     pub(super) fn batch_stream(
         &mut self,
@@ -1280,7 +1280,7 @@ impl CommandList {
         });
         self.stream_rows = rows;
         let (table, records) = taken?;
-        // A batch's later draws take the rows right after its first, or it would have run above.
+        // a batch's later draws take the rows right after its first, or it would have run above.
         let streams = self.batch.as_mut()?.streams.get_or_insert_with(|| Streams {
             table, records, rows: 0, size: size as u32, reserved: 0, draws: self.stream_rows.take_draws(),
         });
@@ -1403,7 +1403,7 @@ pub(crate) fn report_refused() {
     let mesh = Records::Mesh as usize;
     let dropped = blocks[mesh][stat::DROPPED].wrapping_sub(before[mesh][stat::DROPPED]);
     let wanted = blocks[mesh][stat::WANTED];
-    // SAFETY: `read_stats` read this word. A batch that writes it in between is told a frame late or not at all.
+    // SAFETY: `read_stats` read this word. a batch that writes it in between is told a frame late or not at all.
     unsafe { std::ptr::write_volatile((stats_block(Records::Mesh) as *mut u32).add(stat::WANTED), 0) };
     static LIMIT: Mutex<BatchLimit> = Mutex::new(BatchLimit::new());
     let mut limit = LIMIT.lock().unwrap_or_else(|e| e.into_inner());
@@ -1608,7 +1608,7 @@ pub(super) fn clock_query_plan(
     Ok(())
 }
 
-/// Coalesces consecutive `(pool, slot)` entries into `(pool, first, count)` runs for
+/// coalesces consecutive `(pool, slot)` entries into `(pool, first, count)` runs for
 /// `vkCmdResetQueryPool`, splitting on pool changes or non-contiguous slot indices.
 fn coalesce_query_resets(pending: &[PendingClock]) -> Vec<(VkQueryPool, u32, u32)> {
     let mut runs: Vec<(VkQueryPool, u32, u32)> = Vec::new();
@@ -1625,7 +1625,7 @@ fn coalesce_query_resets(pending: &[PendingClock]) -> Vec<(VkQueryPool, u32, u32
     runs
 }
 
-/// Records a bottom-of-pipe 64-bit GPU timestamp write to `address` using a Vulkan timestamp
+/// records a bottom-of-pipe 64-bit GPU timestamp write to `address` using a Vulkan timestamp
 /// query slot (`vkCmdResetQueryPool` -> `vkCmdWriteTimestamp2` ->
 /// `vkCmdCopyQueryPoolResultsToMemoryKHR`) followed by a transfer-write barrier.
 ///
@@ -1679,7 +1679,7 @@ unsafe fn record_clock_query(
     );
 }
 
-/// Copies deferred in-pass timestamp queries to title memory, synchronizes their visibility,
+/// copies deferred in-pass timestamp queries to title memory, synchronizes their visibility,
 /// and resets the used query slots on the GPU timeline so subsequent command-buffer replays see
 /// unavailable slots before `vkCmdWriteTimestamp2`.
 ///
@@ -1773,7 +1773,7 @@ impl CommandList {
         self.dirty_stages.mark(barriers::DirtyStages::TRANSFER);
     }
 
-    /// Writes the GPU's 64-bit bottom-of-pipe clock to `dst`. Keeps the patched RADV `radv_um`
+    /// writes the GPU's 64-bit bottom-of-pipe clock to `dst`. keeps the patched RADV `radv_um`
     /// timestamp tag path unchanged where supported, and falls back to a Vulkan timestamp query
     /// pool + `vkCmdCopyQueryPoolResultsToMemoryKHR` on stock Vulkan drivers (such as NVIDIA).
     pub(super) fn record_clock(
@@ -1819,7 +1819,7 @@ impl CommandList {
                     return ClockWriteOutcome::Fallback(ClockWriteRefusal::NoQueryPool.to_string());
                 };
                 if self.rendering {
-                    // Record the timestamp inside the active dynamic render pass without splitting
+                    // record the timestamp inside the active dynamic render pass without splitting
                     // it. `acquire_clock_pool` host-resets every pool before first execution, and
                     // `close_pass` copies the result out and resets the slot on the GPU timeline.
                     let wrote = vk.write_timestamp(
@@ -1887,7 +1887,7 @@ mod clock_query_tests {
         let title_lo = crate::um::SPACE.0 as u64;
         let title_hi = crate::um::SPACE.1 as u64;
         let cases = [
-            // Identity-mapped capture-replay arena: [0x1000_0000, 0x2000_0000), base = 0
+            // identity-mapped capture-replay arena: [0x1000_0000, 0x2000_0000), base = 0
             ("identity below origin", 0x1000_0000, 0x2000_0000, 0, 0x0fff_fff8, 8, false),
             ("identity straddling origin", 0x1000_0000, 0x2000_0000, 0, 0x0fff_fffc, 8, false),
             ("identity at origin", 0x1000_0000, 0x2000_0000, 0, 0x1000_0000, 8, true),
@@ -1897,7 +1897,7 @@ mod clock_query_tests {
             ("identity dst overflow", 0x1000_0000, u64::MAX, 0, u64::MAX - 4, 8, false),
             ("identity above title window", title_lo, title_hi + 0x1000, 0, title_hi, 8, false),
             ("identity at title window end", title_lo, title_hi + 0x1000, 0, title_hi - 8, 8, true),
-            // Rebased arena (capture-replay unavailable): origin = 0, [0, 0x1000_0000), base = 0x7000_0000_0000
+            // rebased arena (capture-replay unavailable): origin = 0, [0, 0x1000_0000), base = 0x7000_0000_0000
             ("rebased below title window", 0, 0x1000_0000, 0x7000_0000_0000, 0x1000, 8, false),
             ("rebased straddling title window start", 0, 0x1000_0000, 0x7000_0000_0000, title_lo - 4, 8, false),
             ("rebased at first valid title address", 0, 0x1000_0000, 0x7000_0000_0000, title_lo, 8, true),
@@ -2294,7 +2294,7 @@ mod batch_limit_tests {
 
     const ROOM: u32 = 1 << 15;
 
-    /// Plays frames of full batches of draws of `each` units, whose reports come `late` frames after recording:
+    /// plays frames of full batches of draws of `each` units, whose reports come `late` frames after recording:
     /// how many lost draws, and the lowest limit on the way.
     fn play(limit: &mut BatchLimit, frames: u32, each: u32, late: usize) -> (u32, u32) {
         let mut under_way = std::collections::VecDeque::from(vec![(0, false); late]);
@@ -2310,7 +2310,7 @@ mod batch_limit_tests {
         (lost, lowest)
     }
 
-    /// The reports of frames recorded before a cut must not cut again: that took a scene from 256 draws a batch
+    /// the reports of frames recorded before a cut must not cut again: that took a scene from 256 draws a batch
     /// to one, and from 25 fps to 5.
     #[test]
     fn a_heavy_scene_settles_at_what_fits_and_a_light_one_gets_full_batches_back() {
@@ -2324,7 +2324,7 @@ mod batch_limit_tests {
         }
     }
 
-    /// Reserving the most an indirect draw can have left every one of them out of the batches, as no stream holds
+    /// reserving the most an indirect draw can have left every one of them out of the batches, as no stream holds
     /// 65,535 groups of any size the title uses: 4 fps instead of 26.
     #[test]
     fn only_a_draw_whose_groups_are_known_reserves_room() {
@@ -2341,7 +2341,7 @@ mod batch_limit_tests {
             let mut limit = BatchLimit::new();
             let mut under_way = std::collections::VecDeque::from(vec![(0, false); late]);
             for step in 0..400 {
-                // Of full batches: from a third of the room to three times all of it.
+                // of full batches: from a third of the room to three times all of it.
                 let wanted = limit.draws * (ROOM / 3 + step * ROOM / 150) / REGION_ROWS;
                 under_way.push_back((wanted, wanted > ROOM));
                 let (wanted, dropped) = under_way.pop_front().unwrap();
@@ -2352,7 +2352,7 @@ mod batch_limit_tests {
         }
     }
 
-    /// Cutting a batch does not make its largest draw smaller, and that one fits.
+    /// cutting a batch does not make its largest draw smaller, and that one fits.
     #[test]
     fn one_large_draw_that_fits_does_not_end_batching() {
         let mut limit = BatchLimit::new();
@@ -2362,7 +2362,7 @@ mod batch_limit_tests {
         }
     }
 
-    /// A draw that does not fit alone must end at "no batches", which loses nothing, and be tried ever more rarely.
+    /// a draw that does not fit alone must end at "no batches", which loses nothing, and be tried ever more rarely.
     #[test]
     fn a_draw_too_big_for_the_stream_stops_batching() {
         let mut limit = BatchLimit::new();
@@ -2370,7 +2370,7 @@ mod batch_limit_tests {
         assert_eq!(limit.draws, 0);
     }
 
-    /// A list that closes a batch at every draw took a whole table for each, until the memory below 4 GiB ran out.
+    /// a list that closes a batch at every draw took a whole table for each, until the memory below 4 GiB ran out.
     #[test]
     fn batches_of_one_draw_share_a_table() {
         let mut rows = StreamRows::default();

@@ -1,16 +1,16 @@
 //! D31: the input layouts the title's own code makes from constants, for the vertex shaders no
-//! technique of the UI's table draws. A shader with a layout from a pipeline of the archive is
+//! technique of the UI's table draws. a shader with a layout from a pipeline of the archive is
 //! tried with them too: the title may draw it with another.
 //!
-//! The title makes every vertex declaration with one function, called with an array of packed
-//! elements and their count. Most callers pass constants. They are read by following constants
+//! the title makes every vertex declaration with one function, called with an array of packed
+//! elements and their count. most callers pass constants. they are read by following constants
 //! through each function's code; the function is the one call target that is given
-//! such arrays again and again ([`declaration`]). Nothing is known by address, and a binary with no
+//! such arrays again and again ([`declaration`]). nothing is known by address, and a binary with no
 //! such function, or more than one, gives no layouts.
 //!
-//! The code does not say which shader a declaration is for, so a vertex file is built with each one
+//! the code does not say which shader a declaration is for, so a vertex file is built with each one
 //! that feeds it ([`passes`]): a closed set of layouts the title makes, and not all of them drawn.
-//! A layout made from data at run time (a mesh's) is not among them.
+//! a layout made from data at run time (a mesh's) is not among them.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
@@ -21,20 +21,20 @@ use morfin_shader::linkage::{InputElement, vertex_format_bytes};
 use super::shipped::{Pass, collect_chunks, signature_rows};
 use super::ui_layouts::{Image, SEMANTICS, binary, supplies};
 
-/// A call target with fewer different declarations of two elements or more is taken for chance.
+/// a call target with fewer different declarations of two elements or more is taken for chance.
 const FEWEST: usize = 4;
 const MOST_ELEMENTS: u64 = 16;
 
-/// What [`read`] found.
+/// what [`read`] found.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Found {
     pub layouts: Vec<Vec<InputElement>>,
-    /// Calls of the function, and those of them whose array is not constants.
+    /// calls of the function, and those of them whose array is not constants.
     pub calls: usize,
     pub unread: usize,
 }
 
-/// The elements packed in `words`, if they are a vertex declaration: semantic (bits 0-2), index
+/// the elements packed in `words`, if they are a vertex declaration: semantic (bits 0-2), index
 /// (3-6), DXGI format (7-12), byte offset (13-19) and slot (20-23), with the semantic and index
 /// again in bits 26-30 and each slot's elements one after the other from 0.
 fn declaration(words: &[u32]) -> Option<Vec<InputElement>> {
@@ -55,7 +55,7 @@ fn declaration(words: &[u32]) -> Option<Vec<InputElement>> {
         .collect()
 }
 
-/// An address as a base and an offset from it. Base 0 is address 0; every other base is a value
+/// an address as a base and an offset from it. base 0 is address 0; every other base is a value
 /// the code does not show, as a stack pointer.
 type Place = (u32, i64);
 type Bytes = [u8; 32];
@@ -65,29 +65,29 @@ struct Store {
     place: Place,
     /// [`FROM`] for a write of unknown reach that starts at or after `place`.
     len: usize,
-    /// None where the stored value is not a constant.
+    /// none where the stored value is not a constant.
     bytes: Option<Bytes>,
 }
 
-/// The length of a write through an index or a count: somewhere from its address on.
+/// the length of a write through an index or a count: somewhere from its address on.
 const FROM: usize = usize::MAX;
 
-/// What the code walked so far has made of registers and memory. Memory reached through two different
+/// what the code walked so far has made of registers and memory. memory reached through two different
 /// bases is taken for two different places.
 struct State<'a> {
     image: &'a Image<'a>,
-    /// A register's value, a constant being an offset from base 0.
+    /// a register's value, a constant being an offset from base 0.
     gpr: [Option<Place>; 16],
     vector: [Option<Bytes>; 32],
     stores: Vec<Store>,
-    /// The writes of the last step, for [`walk`]'s caller: each store, and each write of unknown
+    /// the writes of the last step, for [`walk`]'s caller: each store, and each write of unknown
     /// reach from an address of base 0.
     written: Vec<Store>,
     bases: u32,
     info: InstructionInfoFactory,
 }
 
-/// The number of a general register `r` is the low part of.
+/// the number of a general register `r` is the low part of.
 fn low_gpr(r: Register) -> Option<usize> {
     (r.is_gpr() && !matches!(r, Register::AH | Register::BH | Register::CH | Register::DH)).then(|| r.full_register().number())
 }
@@ -108,7 +108,7 @@ impl<'a> State<'a> {
         self.written.push(store);
     }
 
-    /// A write the walk cannot place (through an index, a count or a segment) may be to any
+    /// a write the walk cannot place (through an index, a count or a segment) may be to any
     /// memory: nothing stored before it is known any more. `from` is where it starts, where
     /// that is an address of base 0.
     fn write_somewhere(&mut self, from: Option<u64>) {
@@ -118,7 +118,7 @@ impl<'a> State<'a> {
         }
     }
 
-    /// The address `base` + `displacement` where it is one of base 0.
+    /// the address `base` + `displacement` where it is one of base 0.
     fn fixed(&self, base: Register, displacement: u64) -> Option<u64> {
         match base {
             Register::None | Register::RIP => Some(displacement),
@@ -135,7 +135,7 @@ impl<'a> State<'a> {
         self.stores.clear();
     }
 
-    /// A call keeps only what the Windows x64 convention keeps, and may write any memory.
+    /// a call keeps only what the Windows x64 convention keeps, and may write any memory.
     fn forget_for_call(&mut self) {
         for r in [0, 1, 2, 8, 9, 10, 11] {
             self.gpr[r] = None;
@@ -153,7 +153,7 @@ impl<'a> State<'a> {
         (self.bases, 0)
     }
 
-    /// The address of `i`'s memory operand.
+    /// the address of `i`'s memory operand.
     fn address(&mut self, i: &Instruction) -> Option<Place> {
         if i.segment_prefix() != Register::None || i.memory_index() != Register::None {
             return None;
@@ -180,7 +180,7 @@ impl<'a> State<'a> {
         Some(out)
     }
 
-    /// Operand `k` of `i`, `len` bytes wide, where it is a constant.
+    /// operand `k` of `i`, `len` bytes wide, where it is a constant.
     fn operand(&mut self, i: &Instruction, k: u32, len: usize) -> Option<Bytes> {
         match i.op_kind(k) {
             OpKind::Register => {
@@ -200,20 +200,20 @@ impl<'a> State<'a> {
         }
     }
 
-    /// Write `bytes` (a constant, or None) to `i`'s first operand.
+    /// write `bytes` (a constant, or None) to `i`'s first operand.
     fn write(&mut self, i: &Instruction, len: usize, bytes: Option<Bytes>) {
         match i.op_kind(0) {
             OpKind::Register => {
                 let r = i.op_register(0);
                 if r.is_vector_register() {
-                    // A VEX write of fewer bytes than the register has zeroes the rest.
+                    // a VEX write of fewer bytes than the register has zeroes the rest.
                     self.vector[r.number()] = bytes.map(|mut b| {
                         b[len.min(32)..].fill(0);
                         b
                     });
                 } else if r.is_gpr() {
                     let whole = r.full_register().number();
-                    // A narrow write keeps the rest of the register: that mix is not followed.
+                    // a narrow write keeps the rest of the register: that mix is not followed.
                     self.gpr[whole] = bytes.filter(|_| len >= 4).map(|b| (0, i64::from_le_bytes(b[..8].try_into().unwrap())));
                 }
             }
@@ -260,11 +260,11 @@ impl<'a> State<'a> {
         }
     }
 
-    /// Forget what `i` writes.
+    /// forget what `i` writes.
     fn lose(&mut self, i: &Instruction) {
         let writes = |access| matches!(access, OpAccess::Write | OpAccess::CondWrite | OpAccess::ReadWrite | OpAccess::ReadCondWrite);
         let info = self.info.info(i);
-        // The memory written, before the registers that address it are forgotten: (base, displacement).
+        // the memory written, before the registers that address it are forgotten: (base, displacement).
         let memory: Vec<(Register, u64)> = info.used_memory().iter().filter(|m| writes(m.access())).map(|m| (m.base(), m.displacement())).collect();
         let registers: Vec<Register> = info.used_registers().iter().filter(|r| writes(r.access())).map(|r| r.register()).collect();
         let counted = i.has_rep_prefix() || i.has_repe_prefix() || i.has_repne_prefix();
@@ -280,7 +280,7 @@ impl<'a> State<'a> {
         }
         for r in registers {
             if r.is_gpr() {
-                // What the register becomes may still point into what it pointed at: a store
+                // what the register becomes may still point into what it pointed at: a store
                 // through it is not known to miss those stored through the old value.
                 if let Some((base @ 1.., _)) = self.gpr[r.full_register().number()].take() {
                     self.stores.retain(|s| s.place.0 != base);
@@ -299,10 +299,10 @@ fn is_immediate(kind: OpKind) -> bool {
     )
 }
 
-/// Walk one function's `code`, loaded at `start`: `call` takes the state before each direct call and
+/// walk one function's `code`, loaded at `start`: `call` takes the state before each direct call and
 /// its target, `store` each store.
 ///
-/// Where paths join, a general register keeps a value every path in agrees on. Nothing is kept
+/// where paths join, a general register keeps a value every path in agrees on. nothing is kept
 /// where a path in is not walked yet (a loop) or not known (a function with a jump table).
 fn walk<'a>(state: &mut State<'a>, start: u64, code: &'a [u8], mut call: impl FnMut(&mut State<'a>, u64), mut store: impl FnMut(&Store)) {
     let all: Vec<Instruction> = Decoder::with_ip(64, code, start, DecoderOptions::NONE).into_iter().collect();
@@ -312,7 +312,7 @@ fn walk<'a>(state: &mut State<'a>, start: u64, code: &'a [u8], mut call: impl Fn
     let unknown: HashSet<u64> = targets().filter(|(to, from)| to <= from).map(|(to, _)| to).collect();
     let jump_table = all.iter().any(|i| i.flow_control() == FlowControl::IndirectBranch);
     let mut paths: HashMap<u64, [Option<Place>; 16]> = HashMap::new();
-    // Whether the instruction before goes on to this one.
+    // whether the instruction before goes on to this one.
     let mut falls = false;
     state.forget();
     for i in &all {
@@ -355,7 +355,7 @@ fn agreed(a: &[Option<Place>; 16], b: &[Option<Place>; 16]) -> [Option<Place>; 1
     std::array::from_fn(|r| a[r].filter(|_| a[r] == b[r]))
 }
 
-/// The calls of one target, as far as they can be to the declaration function.
+/// the calls of one target, as far as they can be to the declaration function.
 #[derive(Default)]
 struct Calls {
     total: usize,
@@ -369,7 +369,7 @@ fn words(bytes: &[u8]) -> Vec<u32> {
     bytes.as_chunks::<4>().0.iter().map(|w| u32::from_le_bytes(*w)).collect()
 }
 
-/// Run `f` over every function of `image`, in parallel parts.
+/// run `f` over every function of `image`, in parallel parts.
 fn each_part<T: Send>(functions: &[(u64, usize)], threads: usize, f: impl Fn(&[(u64, usize)]) -> T + Sync) -> Result<Vec<T>, String> {
     let per = functions.len().div_ceil(threads.max(1)).max(1);
     let f = &f;
@@ -410,8 +410,8 @@ fn calls_in(image: &Image, functions: &[(u64, usize)]) -> HashMap<u64, Calls> {
     out
 }
 
-/// The bytes constants leave at each address of `wanted`; none at one written twice differently or
-/// with something else. And each address of `wanted` a write of unknown reach starts at.
+/// the bytes constants leave at each address of `wanted`; none at one written twice differently or
+/// with something else. and each address of `wanted` a write of unknown reach starts at.
 fn written_in(image: &Image, functions: &[(u64, usize)], wanted: &HashSet<u64>) -> (Vec<(u64, Option<u8>)>, Vec<u64>) {
     let (mut out, mut from) = (Vec::new(), Vec::new());
     let mut state = State::new(image);
@@ -429,7 +429,7 @@ fn written_in(image: &Image, functions: &[(u64, usize)], wanted: &HashSet<u64>) 
     (out, from)
 }
 
-/// The layouts `binary`'s code makes. None where it has not exactly one function that makes them.
+/// the layouts `binary`'s code makes. none where it has not exactly one function that makes them.
 fn layouts_in(binary: &[u8], threads: usize) -> Result<Option<Found>, String> {
     let Some(image) = Image::parse(binary) else { return Ok(None) };
     let Some(functions) = image.functions() else { return Ok(None) };
@@ -461,7 +461,7 @@ fn layouts_in(binary: &[u8], threads: usize) -> Result<Option<Found>, String> {
             }
         }
         for &(at, count) in &maker.written {
-            // An array a write through an index or a count starts in is not its constants alone.
+            // an array a write through an index or a count starts in is not its constants alone.
             if span(at, count).any(|a| patched.contains(&a)) {
                 continue;
             }
@@ -476,7 +476,7 @@ fn layouts_in(binary: &[u8], threads: usize) -> Result<Option<Found>, String> {
     Ok(Some(Found { layouts, calls: maker.total, unread: maker.total - maker.read }))
 }
 
-/// The layouts the first of the title's `binaries` that makes them makes. None where none does.
+/// the layouts the first of the title's `binaries` that makes them makes. none where none does.
 pub(crate) fn read(game: &Path, binaries: &[&str], threads: usize) -> Result<Option<Found>, String> {
     for name in binaries {
         if let Some(bytes) = binary(game, name)?
@@ -488,7 +488,7 @@ pub(crate) fn read(game: &Path, binaries: &[&str], threads: usize) -> Result<Opt
     Ok(None)
 }
 
-/// The different ways `layouts` feed a vertex file that reads `rows` ([`signature_rows`]): of each
+/// the different ways `layouts` feed a vertex file that reads `rows` ([`signature_rows`]): of each
 /// layout with an element for every input, the elements it reads.
 fn feeding(layouts: &[Vec<InputElement>], rows: &[(Vec<u8>, u32, u32)]) -> Vec<Vec<InputElement>> {
     let mut out: Vec<Vec<InputElement>> = Vec::new();
@@ -502,7 +502,7 @@ fn feeding(layouts: &[Vec<InputElement>], rows: &[(Vec<u8>, u32, u32)]) -> Vec<V
     out
 }
 
-/// Each of `pairs` whose vertex file `wants` one, once with every one of `layouts` that feeds the
+/// each of `pairs` whose vertex file `wants` one, once with every one of `layouts` that feeds the
 /// file.
 pub(crate) fn passes(
     layouts: &[Vec<InputElement>],
@@ -530,12 +530,12 @@ mod tests {
     use super::*;
 
     const BASE: u64 = 0x1_4000_0000;
-    /// Addresses of the three sections, each of [`SIZE`] bytes: code, constants, variables.
+    /// addresses of the three sections, each of [`SIZE`] bytes: code, constants, variables.
     const TEXT: u64 = BASE + 0x1000;
     const RDATA: u64 = BASE + 0x2000;
     const DATA: u64 = BASE + 0x3000;
     const SIZE: usize = 0x1000;
-    /// Where in the constants the function table is.
+    /// where in the constants the function table is.
     const TABLE: usize = 0x800;
 
     const POSITION: u32 = 0;
@@ -547,18 +547,18 @@ mod tests {
         semantic << 28 | index << 26 | offset << 13 | format << 7 | index << 3 | semantic
     }
 
-    /// The array the tests pass in some special way.
+    /// the array the tests pass in some special way.
     fn special() -> [u32; 2] {
         [word(POSITION, 0, 10, 0), word(TEXCOORD, 0, 10, 8)]
     }
 
-    /// Enough arrays to tell the declaration function by.
+    /// enough arrays to tell the declaration function by.
     fn usual() -> [[u32; 2]; FEWEST] {
         let after = |semantic, format| [word(POSITION, 0, 6, 0), word(semantic, 0, format, 12)];
         [after(COLOR, 28), after(TEXCOORD, 16), after(NORMAL, 6), after(COLOR, 2)]
     }
 
-    /// Machine code, function by function. The first two functions only return.
+    /// machine code, function by function. the first two functions only return.
     struct Code {
         bytes: Vec<u8>,
         starts: Vec<usize>,
@@ -684,7 +684,7 @@ mod tests {
         for [a, b] in &usual()[1..] {
             few.function().stack_array().put(0, *a).put(1, *b).make(MAKER);
         }
-        // The same array again, and arrays of other numbers, are not more declarations.
+        // the same array again, and arrays of other numbers, are not more declarations.
         let [a, b] = usual()[1];
         few.function().stack_array().put(0, a).put(1, b).make(MAKER);
         few.function().stack_array().put(0, 1).put(1, 2).make(MAKER);
@@ -705,7 +705,7 @@ mod tests {
                 c.eax(a).raw(&[0x74, 5]).eax(1).stack_array().raw(&[0x89, 0x01]).put(1, b).make(MAKER);
             }, false),
             ("from a register a loop may have changed", |c, a, b| {
-                // The jne at the end goes back to the stack_array.
+                // the jne at the end goes back to the stack_array.
                 c.eax(a).stack_array().raw(&[0x89, 0x01]).put(1, b).raw(&[0xba, 2, 0, 0, 0]).call(MAKER).raw(&[0x75, 0xe6, 0xc3]);
             }, false),
             ("after a jump that is the only way in", |c, a, b| {
@@ -829,7 +829,7 @@ mod tests {
         let position = word(POSITION, 0, 6, 0);
         let near = layout(&[position, word(COLOR, 0, 28, 12)]);
         let far = layout(&[position, word(NORMAL, 0, 6, 12), word(COLOR, 0, 28, 24)]);
-        // Feeds the file as `near` does.
+        // feeds the file as `near` does.
         let more = layout(&[position, word(COLOR, 0, 28, 12), word(TEXCOORD, 0, 16, 16)]);
         let short = layout(&[position]);
         let file = |inputs: &[(&str, u32, u32, u32)]| dxbc(&[(*b"ISG1", signature(inputs))]);

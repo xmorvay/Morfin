@@ -1,5 +1,5 @@
-//! The pc can be any word of a stack, so the title's tables, unwind data and code are read through `process_vm_readv`: one that cannot be read ends the walk.
-//! A table a callback of the title's answers is never called from a dump.
+//! the pc can be any word of a stack, so the title's tables, unwind data and code are read through `process_vm_readv`: one that cannot be read ends the walk.
+//! a table a callback of the title's answers is never called from a dump.
 
 use morfin_linux::thread::unwind::{self, Foreign, Registers, Stack, Step};
 

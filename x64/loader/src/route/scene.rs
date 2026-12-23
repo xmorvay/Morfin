@@ -1,8 +1,8 @@
-//! A scene: a short file of steps run once the world is up (go to a place, set the clock and the weather,
-//! wait, take a named shot), after which the route ends. A visual bug becomes a file anyone reruns to see the
-//! same view before and after a fix. The grammar is at the top of `config/scenes/downtown.txt`.
+//! a scene: a short file of steps run once the world is up (go to a place, set the clock and the weather,
+//! wait, take a named shot), after which the route ends. a visual bug becomes a file anyone reruns to see the
+//! same view before and after a fix. the grammar is at the top of `config/scenes/downtown.txt`.
 //!
-//! A shot is asked here on the script tick and taken by the presenter on the next frame it shows
+//! a shot is asked here on the script tick and taken by the presenter on the next frame it shows
 //! (`morfin-gpu`'s `shot`), which writes the file and then says so; the scene waits for that before its next
 //! step, so a step after a shot never runs before the picture exists.
 
@@ -15,7 +15,7 @@ use super::hold::Hold;
 use super::tour::{self, AFTER_TICKS, Machine, READY_TICKS, Stop, World};
 use super::{End, stamp};
 
-/// A shot not written in this long loses the run: the presenter stopped presenting, or the read never came back.
+/// a shot not written in this long loses the run: the presenter stopped presenting, or the read never came back.
 const SHOT_MOST_MS: u128 = 30_000;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -130,19 +130,19 @@ enum Asked {
     #[default]
     Idle,
     Wanted(PathBuf),
-    /// The presenter has it; the number is this taking's turn, which its answer must carry.
+    /// the presenter has it; the number is this taking's turn, which its answer must carry.
     Taking(u64),
     Taken(Result<PathBuf, String>),
 }
 
-/// The hand-over of a shot between who asks (the script tick, or the title's own screenshot call) and the
+/// the hand-over of a shot between who asks (the script tick, or the title's own screenshot call) and the
 /// presenter, which takes it.
 #[derive(Debug, Default)]
 pub struct Shots {
     asked: Mutex<Asked>,
-    /// Told at each shot taken, for an asker that waits.
+    /// told at each shot taken, for an asker that waits.
     taken: Condvar,
-    /// Shots handed to the presenter so far: each taking's turn, so no two share one.
+    /// shots handed to the presenter so far: each taking's turn, so no two share one.
     turns: AtomicU64,
 }
 
@@ -159,8 +159,8 @@ impl Shots {
         *self.lock() = Asked::Wanted(path);
     }
 
-    /// Asks for a shot at `path` and waits until the presenter has written it, `most` at the longest. Never
-    /// from the presenter's own thread: it would wait for itself. A shot not taken in time is given up, so
+    /// asks for a shot at `path` and waits until the presenter has written it, `most` at the longest. never
+    /// from the presenter's own thread: it would wait for itself. a shot not taken in time is given up, so
     /// one that ends later answers nobody.
     pub fn ask_and_wait(&self, path: PathBuf, most: Duration) -> Result<PathBuf, String> {
         let mut asked = self.lock();
@@ -178,7 +178,7 @@ impl Shots {
         }
     }
 
-    /// For the presenter: the file the frame it shows now goes to, once for each shot asked, and the turn
+    /// for the presenter: the file the frame it shows now goes to, once for each shot asked, and the turn
     /// to answer it with.
     pub fn wanted(&self) -> Option<(u64, PathBuf)> {
         let mut asked = self.lock();
@@ -195,7 +195,7 @@ impl Shots {
         }
     }
 
-    /// For the presenter: the shot it took at `turn` is written to `path`, or why not. A shot given up
+    /// for the presenter: the shot it took at `turn` is written to `path`, or why not. a shot given up
     /// answers nobody, even when another is being taken by then.
     pub fn taken(&self, turn: u64, result: Result<PathBuf, String>) {
         let mut asked = self.lock();
@@ -217,15 +217,15 @@ impl Shots {
     }
 }
 
-/// The run's shots, asked by the scene and taken by the presenter.
+/// the run's shots, asked by the scene and taken by the presenter.
 pub static SHOTS: Shots = Shots::new();
 
-/// The title's own screenshots (its photo mode), asked by its capture call and taken by the presenter. Apart
+/// the title's own screenshots (its photo mode), asked by its capture call and taken by the presenter. apart
 /// from `SHOTS`, so a scene and the title never collect each other's picture.
 pub static PHOTOS: Shots = Shots::new();
 
 enum Doing {
-    /// The player ped is up; the world gets `AFTER_TICKS` more, as for a tour.
+    /// the player ped is up; the world gets `AFTER_TICKS` more, as for a tour.
     World(u32),
     Next,
     Go(Box<Machine>),
@@ -268,7 +268,7 @@ impl Scene {
         }
     }
 
-    /// One script tick. Gives how the scene ended, once, on the tick it ends.
+    /// one script tick. gives how the scene ended, once, on the tick it ends.
     pub(crate) fn tick(&mut self, frame: u32, ped_exists: bool, world: &dyn World) -> Option<End> {
         if matches!(self.doing, Doing::Done) {
             return None;
@@ -374,7 +374,7 @@ impl Scene {
                         return None;
                     }
                     if (self.over)() {
-                        // The go lost the route and said why.
+                        // the go lost the route and said why.
                         self.doing = Doing::Done;
                         return None;
                     }
@@ -438,7 +438,7 @@ pub fn validate(text: &super::Text<super::Scenes>) -> Result<(), String> {
     read(text).map(|_| ()).map_err(|why| format!("{text}: {why}"))
 }
 
-/// The scene the settings ask for, read and parsed; one that cannot be loses the route.
+/// the scene the settings ask for, read and parsed; one that cannot be loses the route.
 pub(crate) fn asked() -> Option<Scene> {
     let script = crate::settings::settings().script.as_ref()?;
     let super::Route::Scene(text) = &script.route else {

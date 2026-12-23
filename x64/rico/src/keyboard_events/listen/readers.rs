@@ -9,7 +9,7 @@ enum Route {
     Ptr,
 }
 
-/// The readers (image offsets); index = counter. The last is the aiming look component
+/// the readers (image offsets); index = counter. the last is the aiming look component
 /// (0x4232ca0), for reference (the normal one's entry, 0x98a67c, is the mouse turn's hook).
 const LOOK_READERS: [usize; 33] = [
     0x4f2820, 0x7c8450, 0x954cf0, 0x954f70, 0xb60d00, 0xb69ce0, 0xc23f20, 0xda7b70, 0x129e990,
@@ -100,7 +100,7 @@ static COUNTERS: AtomicUsize = AtomicUsize::new(0);
 static PREVIOUS: Mutex<Vec<u64>> = Mutex::new(Vec::new());
 
 /// # Safety
-/// Before the title runs; `base` is the mapped image.
+/// before the title runs; `base` is the mapped image.
 pub(super) unsafe fn install(base: usize) {
     use crate::hooks::{STUB_DATA, patch, rel32, seal_stubs, stub_pages};
     let page = stub_pages(base) as usize;

@@ -26,8 +26,8 @@ mod translate {
 }
 type Canvas = Targets;
 type Pipes = Vec<[Pipeline; 2]>;
-// The three indirect group counts live in identity-mapped memory.
-// Use the same indirect call as d3d12x/list/deferred.rs, never a multi-draw.
+// the three indirect group counts live in identity-mapped memory.
+// use the same indirect call as d3d12x/list/deferred.rs, never a multi-draw.
 const ARGUMENTS: u64 = SPACE_BASE + 0x30000;
 
 fn textures(

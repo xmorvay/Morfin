@@ -16,9 +16,9 @@ use morfin_mod::input::{
 
 use super::{KEY_REPEAT_DELAY, KEY_REPEAT_INTERVAL, ModContext, ModRuntime, input};
 
-/// Pad mask bit asking the host to zero the left trigger (buttons use bits 0-13).
+/// pad mask bit asking the host to zero the left trigger (buttons use bits 0-13).
 pub const PAD_MASK_LEFT_TRIGGER: u32 = 1 << 14;
-/// Pad mask bit asking the host to zero the right trigger.
+/// pad mask bit asking the host to zero the right trigger.
 pub const PAD_MASK_RIGHT_TRIGGER: u32 = 1 << 15;
 const TRIGGER_THRESHOLD: f32 = 0.5;
 
@@ -41,7 +41,7 @@ const PAD_KEYS: [(u32, u8); 16] = [
     (PAD_MASK_RIGHT_TRIGGER, VK_GAMEPAD_RIGHT_TRIGGER),
 ];
 
-/// Buttons plus the trigger bits for triggers past the threshold.
+/// buttons plus the trigger bits for triggers past the threshold.
 fn pad_mask(buttons: u32, left: f32, right: f32) -> u32 {
     let mut mask = buttons & PAD_KEYS.iter().fold(0, |all, &(bit, _)| all | bit);
     if left >= TRIGGER_THRESHOLD {
@@ -53,7 +53,7 @@ fn pad_mask(buttons: u32, left: f32, right: f32) -> u32 {
     mask
 }
 
-/// One mod's pad-key edge state.
+/// one mod's pad-key edge state.
 #[derive(Default)]
 pub(crate) struct PadKeys {
     held: u32,
@@ -62,11 +62,11 @@ pub(crate) struct PadKeys {
     consumed: u32,
 }
 
-/// A pad-key edge: `(mask bit, vk, down, repeats)`.
+/// a pad-key edge: `(mask bit, vk, down, repeats)`.
 type PadEdge = (u32, u8, bool, u16);
 
 impl PadKeys {
-    /// Releases, then presses and due repeats, for the pad now showing `mask`.
+    /// releases, then presses and due repeats, for the pad now showing `mask`.
     fn edges(&mut self, mask: u32, now: Instant) -> Vec<PadEdge> {
         let mut edges = Vec::new();
         for (i, &(bit, vk)) in PAD_KEYS.iter().enumerate() {
@@ -101,7 +101,7 @@ impl PadKeys {
         edges
     }
 
-    /// A consumed press keeps its button from the title until release.
+    /// a consumed press keeps its button from the title until release.
     fn settle(&mut self, bit: u32, down: bool, taken: bool) {
         if !down {
             self.consumed &= !bit;
@@ -112,7 +112,7 @@ impl PadKeys {
 }
 
 impl ModRuntime {
-    /// Feeds the merged pad to mods that took pad keys; returns the bits their `on_key` consumed.
+    /// feeds the merged pad to mods that took pad keys; returns the bits their `on_key` consumed.
     pub(super) fn dispatch_pad_keys(
         &self,
         buttons: u32,
@@ -147,7 +147,7 @@ impl ModRuntime {
         consumed
     }
 
-    /// Queues the character a pressed key types for mods that want text.
+    /// queues the character a pressed key types for mods that want text.
     pub(super) fn type_key(&self, vk: u8, modifiers: u8) {
         if !self.input_state.wants_text() || modifiers & (MOD_CTRL | MOD_ALT) == MOD_CTRL {
             return;
@@ -160,7 +160,7 @@ impl ModRuntime {
     }
 }
 
-/// Printable characters plus the editing controls WM_CHAR carries.
+/// printable characters plus the editing controls WM_CHAR carries.
 fn typeable(c: char) -> bool {
     !c.is_control() || matches!(c, '\u{8}' | '\t' | '\r')
 }
@@ -305,7 +305,7 @@ mod tests {
         assert_eq!(state.drain_typed(1, &mut out), 0);
         assert_eq!(state.drain_typed(2, &mut out), 0);
 
-        // Another mod's focus shuts the others out.
+        // another mod's focus shuts the others out.
         state.set_want_text(b.owner_id(), true);
         assert!(b.focus(true));
         state.push_char('q');
@@ -313,14 +313,14 @@ mod tests {
         assert_eq!(state.drain_typed(2, &mut out), 1);
         assert!(b.focus(false));
 
-        // Turning it off drops what was queued; closing a mod does too.
+        // turning it off drops what was queued; closing a mod does too.
         state.push_char('z');
         state.set_want_text(a.owner_id(), false);
         assert_eq!(state.drain_typed(1, &mut out), 0);
         b.close();
         assert!(!state.wants_text());
 
-        // A full queue keeps the newest characters.
+        // a full queue keeps the newest characters.
         state.set_want_text(1, true);
         for i in 0..300u32 {
             state.push_char(char::from_u32('a' as u32 + i % 26).unwrap());
@@ -344,7 +344,7 @@ mod tests {
             keys.edges(pad_mask(PAD_A, 0.49, 0.0), t0),
             vec![(PAD_A, VK_GAMEPAD_A, true, 0)]
         );
-        // Unknown bits are ignored.
+        // unknown bits are ignored.
         assert!(
             keys.edges(pad_mask(PAD_A | 1 << 20, 0.0, 0.0), t0)
                 .is_empty()
@@ -465,14 +465,14 @@ mod tests {
         );
         assert!(SEEN[1].edges.lock().unwrap().is_empty());
 
-        // Turning it off stops the edges.
+        // turning it off stops the edges.
         let ctx = std::ptr::from_ref(&*runtime.loaded[0].ctx) as usize;
         // SAFETY: `ctx` is the loaded mod's pinned context.
         unsafe { set_pad_keys_ffi(ctx, false) };
         assert_eq!(runtime.dispatch_pad_keys(PAD_A, 0.0, 0.0, t0), 0);
         assert_eq!(SEEN[0].edges.lock().unwrap().len(), 7);
 
-        // The table's calls reach the shared state.
+        // the table's calls reach the shared state.
         unsafe {
             block_key_ffi(ctx, VK_A);
             assert!(runtime.captures(VK_A));

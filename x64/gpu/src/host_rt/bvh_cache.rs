@@ -137,10 +137,10 @@ pub struct BlasCacheStats {
 
 #[derive(Debug)]
 pub struct BlasCache<H = BlasHandle> {
-    /// Resident BLASes indexed by `key.bvh_va`. Invariant: resident intervals
+    /// resident BLASes indexed by `key.bvh_va`. Invariant: resident intervals
     /// `[bvh_va, bvh_va + byte_len)` are valid and pairwise disjoint.
     resident: BTreeMap<u64, ResidentBlas<H>>,
-    /// Multiset of resident `byte_len` values so `max_byte_len()` stays exact on removal.
+    /// multiset of resident `byte_len` values so `max_byte_len()` stays exact on removal.
     len_counts: BTreeMap<u64, usize>,
     pending_retire: Vec<RetiredBlas<H>>,
     resident_bytes: u64,

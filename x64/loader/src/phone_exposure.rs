@@ -1,44 +1,44 @@
-//! The phone taken out or put away leaves the scene's exposure easing as it does elsewhere.
+//! the phone taken out or put away leaves the scene's exposure easing as it does elsewhere.
 //!
-//! What the title does (retail build, image offsets): the phone's script sets a script timecycle
+//! what the title does (retail build, image offsets): the phone's script sets a script timecycle
 //! modifier when the phone comes up (`_SET_TIMECYCLE_MODIFIER_BY_HASH` with 0x89fc4a95, through
 //! +0x3c23680: the depth of field that blurs the scene behind the phone) and clears it when the
-//! phone goes away (`CLEAR_TIMECYCLE_MODIFIER`, +0x3c35f40). Both end in +0x5b7d8f0 with 3, which
+//! phone goes away (`CLEAR_TIMECYCLE_MODIFIER`, +0x3c35f40). both end in +0x5b7d8f0 with 3, which
 //! stores it in a counter (+0x7659800): while it is above 0, +0x55530a0 drops its averaged history
-//! and counts it down, one a frame. For those 3 frames the auto exposure takes its target at once
+//! and counts it down, one a frame. for those 3 frames the auto exposure takes its target at once
 //! instead of easing to it, and with the phone in view the target is about half a stop away: the
 //! scene steps brighter or darker on the frame the phone comes up, and back on the frame it goes.
 //!
-//! So both are hooked: around the phone's set, and around the clear while the phone's modifier is
+//! so both are hooked: around the phone's set, and around the clear while the phone's modifier is
 //! the one set, the counter goes back to what it held before, where the call only wrote its own 3.
-//! The modifier and its blur stay; every other set, clear and reset (camera cuts) is the title's.
+//! the modifier and its blur stay; every other set, clear and reset (camera cuts) is the title's.
 //!
-//! Before anything is written: the set and the clear whole (their writes of the script's modifier
+//! before anything is written: the set and the clear whole (their writes of the script's modifier
 //! and their request of 3), the request, and the counter's reader.
 
 use std::sync::atomic::Ordering::{Acquire, Relaxed};
 use std::sync::atomic::{AtomicI32, AtomicU32, AtomicUsize};
 
-/// The set by hash (the native's only callee) and its first instructions; the clear and its.
+/// the set by hash (the native's only callee) and its first instructions; the clear and its.
 const SET: usize = 0x3c2_3680;
 const SET_HEAD: [u8; 6] = [0x48, 0x83, 0xec, 0x28, 0x89, 0xca];
 const CLEAR: usize = 0x3c3_5f40;
 const CLEAR_HEAD: [u8; 10] = [0x48, 0xb8, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x80, 0x3f];
-/// The reset counter, and the script's modifier index (-1 for none).
+/// the reset counter, and the script's modifier index (-1 for none).
 const COUNTER: usize = 0x765_9800;
 const SCRIPT_MODIFIER: usize = 0xab4_bb04;
-/// What the set and the clear write in the counter.
+/// what the set and the clear write in the counter.
 const REQUEST: u32 = 3;
-/// The phone's modifier.
+/// the phone's modifier.
 const PHONE: u32 = 0x89fc_4a95;
 
 static ORIG_SET: AtomicUsize = AtomicUsize::new(0);
 static ORIG_CLEAR: AtomicUsize = AtomicUsize::new(0);
 static BASE: AtomicUsize = AtomicUsize::new(0);
-/// The phone's modifier index, once its set has run.
+/// the phone's modifier index, once its set has run.
 static PHONE_INDEX: AtomicI32 = AtomicI32::new(-1);
 
-/// Runs `call`; where `phone`, puts back in `counter` what it held before, if what it holds after
+/// runs `call`; where `phone`, puts back in `counter` what it held before, if what it holds after
 /// is the call's own request (a frame that counted it down in between keeps its count).
 fn keep_counter(counter: &AtomicU32, phone: bool, call: impl FnOnce()) {
     let before = counter.load(Relaxed);
@@ -48,7 +48,7 @@ fn keep_counter(counter: &AtomicU32, phone: bool, call: impl FnOnce()) {
     }
 }
 
-/// Whether the modifier `current` is the phone's: `phone` is its index, once known.
+/// whether the modifier `current` is the phone's: `phone` is its index, once known.
 fn is_phone(current: i32, phone: i32) -> bool {
     current >= 0 && current == phone
 }

@@ -76,7 +76,7 @@ fn mixed_strides_and_capacity_edges_match_integer_division_on_the_card() {
         let mut push = [0; 64];
         push[..4].copy_from_slice(&[at(table) as u32, (at(table) >> 32) as u32, count, size]);
         let results = pipelines.map(|pipe| {
-            // SAFETY: dispatch_title waits for completion. The table and input are read-only to the card.
+            // SAFETY: dispatch_title waits for completion. the table and input are read-only to the card.
             let words =
                 unsafe { std::slice::from_raw_parts_mut(memory.mapped.cast::<u32>(), BYTES / 4) };
             words[stats..stats + stat::WORDS].fill(0);

@@ -1,5 +1,5 @@
-//! The signal handler only reads and writes memory: no lock, no allocation; the extended state (upper ymm halves, x87) is saved beside the context.
-//! A fault that is not the title's is left to `morfin-linux`'s fault router.
+//! the signal handler only reads and writes memory: no lock, no allocation; the extended state (upper ymm halves, x87) is saved beside the context.
+//! a fault that is not the title's is left to `morfin-linux`'s fault router.
 
 use std::ffi::c_void;
 use std::mem::{offset_of, size_of};
@@ -56,7 +56,7 @@ pub(crate) fn signal_write(msg: &[u8]) {
 }
 
 /// # Safety
-/// The router's arguments, the kernel's signal frame.
+/// the router's arguments, the kernel's signal frame.
 unsafe fn on_fault(sig: c_int, info: &siginfo_t, uc: &mut ucontext_t) -> bool {
     // SAFETY: the caller's contract.
     if unsafe { redirect(sig, (info as *const siginfo_t).cast_mut(), (uc as *mut ucontext_t).cast()) } {
@@ -67,7 +67,7 @@ unsafe fn on_fault(sig: c_int, info: &siginfo_t, uc: &mut ucontext_t) -> bool {
 }
 
 /// # Safety
-/// The kernel's arguments to a `SA_SIGINFO` handler.
+/// the kernel's arguments to a `SA_SIGINFO` handler.
 unsafe fn redirect(sig: c_int, info: *mut siginfo_t, uc: *mut c_void) -> bool {
     if info.is_null() || uc.is_null() {
         return false;
@@ -169,7 +169,7 @@ unsafe fn context_of(uc: &ucontext_t, context: &mut Context) {
 }
 
 /// # Safety
-/// The kernel's signal arguments; `context` filled from them.
+/// the kernel's signal arguments; `context` filled from them.
 unsafe fn record_of(sig: c_int, info: &siginfo_t, uc: &ucontext_t, context: &Context) -> (ExceptionRecord, bool) {
     let g = &uc.uc_mcontext.gregs;
     let trap = g[libc::REG_TRAPNO as usize] as u64;
@@ -229,7 +229,7 @@ unsafe fn record_of(sig: c_int, info: &siginfo_t, uc: &ucontext_t, context: &Con
     (record, fail_fast)
 }
 
-/// Whether the instruction at `pc` is one only the kernel may run, which faults with a zero error code.
+/// whether the instruction at `pc` is one only the kernel may run, which faults with a zero error code.
 ///
 /// # Safety
 /// `pc` is the address of an instruction the CPU fetched.
@@ -248,7 +248,7 @@ unsafe fn privileged(pc: u64) -> bool {
 }
 
 /// # Safety
-/// Called by [`frames`]'s fault entry with the fault [`redirect`] wrote.
+/// called by [`frames`]'s fault entry with the fault [`redirect`] wrote.
 pub(crate) unsafe extern "C" fn dispatch_fault(fault: *mut Fault) -> ! {
     // SAFETY: the caller's contract.
     let fault = unsafe { &mut *fault };

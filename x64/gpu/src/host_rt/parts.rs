@@ -1,8 +1,8 @@
-//! The ray-tracing parts the menu's Custom mode switches one at a time. Each part's ray-query programs read one
-//! word before they trace: while the part's bit is set, they see no TLAS and their rays miss. The bit is read on
+//! the ray-tracing parts the menu's Custom mode switches one at a time. each part's ray-query programs read one
+//! word before they trace: while the part's bit is set, they see no TLAS and their rays miss. the bit is read on
 //! the card every dispatch, so a switch applies at once and builds nothing.
 //!
-//! Programs that only shade or filter what another part's rays hit (`DeferredGather`, `RaytraceShadows`,
+//! programs that only shade or filter what another part's rays hit (`DeferredGather`, `RaytraceShadows`,
 //! `GatherAlphaVBuffer`) follow those rays and have no part; neither do `CollisionRaytraced` and
 //! `ComputeClosestDepth`, which are not lighting.
 
@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
     Reflections,
-    /// Screen probes and the irradiance cache: global illumination.
+    /// screen probes and the irradiance cache: global illumination.
     Lighting,
     Shadows,
 }
@@ -24,7 +24,7 @@ impl Part {
     }
 }
 
-/// The title's ray-query compute programs by `morfin_shader::spirv::program_id`, from the census of its shipped
+/// the title's ray-query compute programs by `morfin_shader::spirv::program_id`, from the census of its shipped
 /// programs (`the_part_table_names_every_shipped_ray_program`).
 const PROGRAMS: [(u32, Part); 54] = [
     (0xc778b5f2, Part::Lighting), // CS_IrradianceCache_GatherVBuffer_WithFar_cc76bb5a_Wrapped
@@ -87,11 +87,11 @@ pub(crate) fn part_of(program: u32) -> Option<Part> {
     PROGRAMS.iter().find(|(id, _)| *id == program).map(|&(_, part)| part)
 }
 
-/// The parts switched off, as the menu last set them; [`UNSET`] until then, which reads the launch setting.
+/// the parts switched off, as the menu last set them; [`UNSET`] until then, which reads the launch setting.
 static OFF: AtomicU32 = AtomicU32::new(UNSET);
 const UNSET: u32 = u32::MAX;
 
-/// Rays of the parts in `mask` (bits of [`Part::bit`]) miss from the next dispatch.
+/// rays of the parts in `mask` (bits of [`Part::bit`]) miss from the next dispatch.
 pub fn set_parts_off(mask: u32) {
     OFF.store(mask, Ordering::Relaxed);
     crate::d3d12x::rq_null_tlas::write_parts_off(mask);

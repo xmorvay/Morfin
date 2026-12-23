@@ -1,4 +1,4 @@
-//! The arena's free pages, as the hand-outs take and give them.
+//! the arena's free pages, as the hand-outs take and give them.
 //!
 //! [`Space::Plain`] is the one buddy allocator over every page: a CPU chunk takes the lowest block
 //! that fits, a GPU chunk (and a range of the title's GPU sub-allocator) the highest.
@@ -6,17 +6,17 @@
 //! [`Space::Split`] (card memory) keeps the three kinds of [`Kind`] in 2 MiB regions of
 //! their own (32 pages, the backing's block): a region holds the hand-outs of one kind only, so the
 //! backing can give a region of placed chunks card memory at window B and keep the others RAM.
-//! Whole regions, and blocks of a region or more, come from a buddy allocator over whole regions;
+//! whole regions, and blocks of a region or more, come from a buddy allocator over whole regions;
 //! a block under a region's size comes from a region its kind already holds, by a page bitmap,
-//! else from a fresh region. A region whose pages are all free again goes back to the buddy, for
+//! else from a fresh region. a region whose pages are all free again goes back to the buddy, for
 //! any kind. CPU chunks and ranges pack from the bottom (both stay RAM at both windows, so a region
-//! passing from one to the other costs the backing nothing), placed chunks from the top. The pages
+//! passing from one to the other costs the backing nothing), placed chunks from the top. the pages
 //! of a last region shorter than 2 MiB are not used.
 
 use super::{Buddy, Kind, MAX_ORDER};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// A region's order (32 pages of 64 KiB: 2 MiB).
+/// a region's order (32 pages of 64 KiB: 2 MiB).
 pub(crate) const REGION_ORDER: usize = 5;
 const REGION_PAGES: u32 = 1 << REGION_ORDER;
 const ALL: u32 = u32::MAX;
@@ -43,7 +43,7 @@ impl Space {
         matches!(self, Space::Split(_))
     }
 
-    /// A block of 2^`order` pages for a hand-out of `kind`.
+    /// a block of 2^`order` pages for a hand-out of `kind`.
     pub(crate) fn take(&mut self, order: usize, kind: Kind) -> Option<u32> {
         match self {
             Space::Plain(buddy) => buddy.take(order, kind != Kind::Cpu),
@@ -51,7 +51,7 @@ impl Space {
         }
     }
 
-    /// Gives back the block at `page` of 2^`order` pages that [`Self::take`] gave for `kind`.
+    /// gives back the block at `page` of 2^`order` pages that [`Self::take`] gave for `kind`.
     pub(crate) fn give(&mut self, page: u32, order: usize, kind: Kind) {
         match self {
             Space::Plain(buddy) => buddy.give(page, order),
@@ -59,7 +59,7 @@ impl Space {
         }
     }
 
-    /// Gives back `[page, page + pages)`, pages of hand-outs of `kind`.
+    /// gives back `[page, page + pages)`, pages of hand-outs of `kind`.
     pub(crate) fn give_run(&mut self, page: u32, pages: u32, kind: Kind) {
         match self {
             Space::Plain(buddy) => buddy.give_run(page, pages),
@@ -81,7 +81,7 @@ impl Space {
         }
     }
 
-    /// Regions held by each kind now, in part (`Split` only; the regions a block holds whole are
+    /// regions held by each kind now, in part (`Split` only; the regions a block holds whole are
     /// not in it).
     pub(crate) fn partial_regions(&self) -> [u64; 3] {
         let mut n = [0; 3];
@@ -93,7 +93,7 @@ impl Space {
         n
     }
 
-    /// The kind of the region holding `page`, if a kind holds part of it (`Split` only).
+    /// the kind of the region holding `page`, if a kind holds part of it (`Split` only).
     #[cfg(test)]
     pub(crate) fn region_kind(&self, page: u32) -> Option<Kind> {
         match self {
@@ -103,7 +103,7 @@ impl Space {
     }
 }
 
-/// A region a kind holds in part: its free pages, bit per page.
+/// a region a kind holds in part: its free pages, bit per page.
 #[derive(Clone, Copy, Debug)]
 struct Region {
     kind: Kind,
@@ -113,16 +113,16 @@ struct Region {
 pub(crate) struct Split {
     top: Buddy,
     regions: BTreeMap<u32, Region>,
-    /// Per kind (class) and largest free aligned block's order (0 to 4), the regions with it.
+    /// per kind (class) and largest free aligned block's order (0 to 4), the regions with it.
     index: [[BTreeSet<u32>; REGION_ORDER]; 3],
 }
 
-/// The mask of `n` pages from page `at` of a region.
+/// the mask of `n` pages from page `at` of a region.
 fn mask(at: u32, n: u32) -> u32 {
     if n >= REGION_PAGES { ALL } else { ((1u32 << n) - 1) << at }
 }
 
-/// The largest order of an aligned run of free pages in `free`.
+/// the largest order of an aligned run of free pages in `free`.
 fn largest(free: u32) -> Option<usize> {
     (0..REGION_ORDER).rev().find(|&k| {
         let step = 1u32 << k;
@@ -181,7 +181,7 @@ impl Split {
         let r = self.regions.get_mut(&region).unwrap();
         r.free &= !mask(at, step);
         if r.free == 0 {
-            // Wholly used: held by its hand-outs alone until one goes back.
+            // wholly used: held by its hand-outs alone until one goes back.
             self.regions.remove(&region);
         } else {
             self.reindex(region);
@@ -224,7 +224,7 @@ impl Split {
         }
     }
 
-    /// Gives whole regions back to the buddy, as the aligned blocks that make them up.
+    /// gives whole regions back to the buddy, as the aligned blocks that make them up.
     fn give_top(&mut self, page: u32, pages: u32) {
         self.top.give_run(page, pages);
     }

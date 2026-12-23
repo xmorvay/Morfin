@@ -3,7 +3,7 @@ use crate::gfx::{Contour, Point};
 
 use super::art::{BLACK, Face, TextFonts, WHITE, polygon, set_text};
 
-/// The title's pictures that have a Sony counterpart, by number (its table +0x619d170: the face
+/// the title's pictures that have a Sony counterpart, by number (its table +0x619d170: the face
 /// buttons Y B A X are 0x3004..0x3007, then L1 L2 L3 R1 R2 R3, Start and Back).
 pub(crate) const PICTURES: [u32; 12] = [30, 31, 32, 33, 34, 35, 16, 36, 37, 25, 39, 38];
 
@@ -49,7 +49,7 @@ fn rounded(x0: f64, y0: f64, x1: f64, y1: f64, r: f64) -> Option<Contour> {
     contour(&points)
 }
 
-/// The convex polygon `corners` (clockwise on screen) with each corner rounded to radius `r`, then grown by
+/// the convex polygon `corners` (clockwise on screen) with each corner rounded to radius `r`, then grown by
 /// `grow` all round: the polygon shrunk by `r`, grown back by an arc of `r + grow` at each of its corners.
 fn rounded_polygon(corners: &[(f64, f64)], r: f64, grow: f64) -> Option<Contour> {
     let n = corners.len();
@@ -172,8 +172,8 @@ pub(crate) fn art(number: u32, fonts: &dyn TextFonts) -> Option<Layers> {
         37 => trigger("R2"),
         16 => stick("L3"),
         25 => stick("R3"),
-        // The PS5's Options glyph: the button standing up, a tilted capsule under a cap of three bars, each
-        // part white inside a black outline. Overlapping parts are layers of their own.
+        // the PS5's Options glyph: the button standing up, a tilted capsule under a cap of three bars, each
+        // part white inside a black outline. overlapping parts are layers of their own.
         38 => {
             let capsule = |r: f64| -> Option<Contour> {
                 let (s, c) = 15.0_f64.to_radians().sin_cos();
@@ -202,7 +202,7 @@ pub(crate) fn art(number: u32, fonts: &dyn TextFonts) -> Option<Layers> {
                 (WHITE, vec![capsule(190.0)?]),
             ])
         }
-        // The PS5's touchpad glyph: the pad seen from the front, wider at its top edge, white inside a black
+        // the PS5's touchpad glyph: the pad seen from the front, wider at its top edge, white inside a black
         // outline.
         39 => {
             let pad = [(100.0, 360.0), (1180.0, 360.0), (1050.0, 920.0), (230.0, 920.0)];
@@ -215,8 +215,8 @@ pub(crate) fn art(number: u32, fonts: &dyn TextFonts) -> Option<Layers> {
     }
 }
 
-/// The Nintendo Switch picture of the title's pad picture `number`: the letter of the button at that place (the
-/// Switch's A is on the right, B at the bottom, X at the top, Y on the left), L / R, ZL / ZR, the sticks, minus
+/// the Nintendo Switch picture of the title's pad picture `number`: the letter of the button at that place (the
+/// switch's A is on the right, B at the bottom, X at the top, Y on the left), L / R, ZL / ZR, the sticks, minus
 /// (View's place) and plus (Menu's).
 pub(crate) fn nintendo_art(number: u32, fonts: &dyn TextFonts) -> Option<Layers> {
     let letter = |text: &str| -> Option<Layers> {
@@ -270,7 +270,7 @@ mod tests {
         }
     }
 
-    /// Menu (38) is the Options button, an outlined cap of three bars over an outlined capsule; View (39) is
+    /// menu (38) is the Options button, an outlined cap of three bars over an outlined capsule; View (39) is
     /// the touchpad, one outlined shape.
     #[test]
     fn menu_is_options_and_view_is_the_touchpad() {

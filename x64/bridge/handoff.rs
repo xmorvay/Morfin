@@ -1,6 +1,6 @@
-//! Opt-in, bounded mesh handoff. The prefix produces this draw's inputs.
-//! The continuation starts with a one-command indirect D3D12 fallback.
-//! Only a completed Vulkan draw with valid resources can suppress it.
+//! opt-in, bounded mesh handoff. the prefix produces this draw's inputs.
+//! the continuation starts with a one-command indirect D3D12 fallback.
+//! only a completed Vulkan draw with valid resources can suppress it.
 use super::*;
 use std::time::Instant;
 use windows::core::Interface;
@@ -21,7 +21,7 @@ fn eligible(key: &str, formats: &[u32]) -> bool {
 }
 
 fn eligible_for(key: &str, formats: &[u32], verifying: bool) -> bool {
-    // Limit live experiments to measured, opaque G-buffer layouts.
+    // limit live experiments to measured, opaque G-buffer layouts.
     if !matches!(formats, [29, 28, 28, 28, 28 | 34, 28]) {
         return false;
     }
@@ -49,7 +49,7 @@ pub(super) fn shared_mode() -> Option<bool> {
     })
 }
 
-// Validate every footprint before touching the live prefix. A failure
+// validate every footprint before touching the live prefix. a failure
 // leaves the original DispatchMesh and resource states intact.
 fn record_shared(
     head: &HostList,
@@ -115,7 +115,7 @@ fn record_shared(
             barriers::ACCESS_COPY_SOURCE
         };
         owner.hold(Box::new(resource.clone()));
-        // SAFETY: all footprints and barriers were checked above. The head
+        // SAFETY: all footprints and barriers were checked above. the head
         // and tail retain both resources until their own completion fences.
         unsafe {
             commands.ResourceBarrier(&[transition(resource, D3D12_RESOURCE_STATE_COMMON, state)]);
@@ -181,7 +181,7 @@ impl Upload {
         }
         let len = self.pitch.checked_mul(self.height)?;
         let mut addr = std::ptr::null_mut();
-        // SAFETY: this upload belongs to an unsent copy list. No GPU uses it yet.
+        // SAFETY: this upload belongs to an unsent copy list. no GPU uses it yet.
         unsafe {
             if len as u64 > self.buffer.GetDesc().Width {
                 return None;
@@ -255,8 +255,8 @@ impl Transfers {
                     let (buffer, _) =
                         tail.upload(h, u64::from(shape.RowPitch) * u64::from(height))?;
                     // SAFETY: these are borrowed COM references in ManuallyDrop fields.
-                    // The original resources and the uploads live through completion.
-                    // Use the exact GetCopyableFootprints result, including both DS planes.
+                    // the original resources and the uploads live through completion.
+                    // use the exact GetCopyableFootprints result, including both DS planes.
                     unsafe {
                         let from = D3D12_TEXTURE_COPY_LOCATION {
                             pResource: std::mem::transmute_copy(&buffer),
@@ -308,7 +308,7 @@ static FAILED: AtomicBool = AtomicBool::new(false);
 
 type Expected = Arc<Mutex<Option<Vec<u8>>>>;
 
-// Held by the continuation until its fence retires. Read AFTER the
+// held by the continuation until its fence retires. read AFTER the
 // indirect fallback, so a second draw cannot silently change the result.
 struct Verification {
     reads: Vec<Readback>,
@@ -389,8 +389,8 @@ impl Fallback {
             NodeMask: 0,
         };
         let mut signature: Option<ID3D12CommandSignature> = None;
-        // SAFETY: the first DWORD is the command count. The following
-        // twelve bytes match D3D12_DISPATCH_MESH_ARGUMENTS. No roots change.
+        // SAFETY: the first DWORD is the command count. the following
+        // twelve bytes match D3D12_DISPATCH_MESH_ARGUMENTS. no roots change.
         unsafe {
             std::ptr::copy_nonoverlapping([1u32, x, 1, 1].as_ptr().cast::<u8>(), p, 16);
             h.device
@@ -405,9 +405,9 @@ impl Fallback {
             args,
         })
     }
-    // Only the thin translator can extend a recorded prefix. It has not
+    // only the thin translator can extend a recorded prefix. it has not
     // submitted either list and admits no intervening draw, target change,
-    // query, queue wait or barrier. Fallbacks keep the original game order.
+    // query, queue wait or barrier. fallbacks keep the original game order.
     pub(crate) fn append(
         &mut self,
         s: &mut State,
@@ -452,7 +452,7 @@ impl Fallback {
         {
             return None;
         }
-        // One shared count controls every indirect command. Only its argument
+        // one shared count controls every indirect command. only its argument
         // offset changes, so validation cannot suppress part of a batch.
         let off = 4 + self.count * 12;
         let mut ptr = std::ptr::null_mut();
@@ -484,7 +484,7 @@ impl Fallback {
     }
     pub(crate) fn record(&self, tail: &HostList) {
         // SAFETY: the original PSO, descriptors and targets have been rebound
-        // on the new list. The count remains one until a validated transfer.
+        // on the new list. the count remains one until a validated transfer.
         unsafe {
             tail.list.ExecuteIndirect(
                 &self.signature,
@@ -549,8 +549,8 @@ struct Entry {
 }
 static WAITING: Mutex<Vec<Entry>> = Mutex::new(Vec::new());
 
-// Count real six-target mesh calls separately from successful transfers.
-// One event per unique pipeline lets us distinguish a new fixed state with
+// count real six-target mesh calls separately from successful transfers.
+// one event per unique pipeline lets us distinguish a new fixed state with
 // identical shader stages from a material that the camera never encountered.
 fn census(s: &State, groups: u32) {
     static ON: OnceLock<bool> = OnceLock::new();
@@ -607,7 +607,7 @@ pub(crate) fn capture(s: &mut State, head: &HostList, x: u32) -> Option<Box<Prob
         return None;
     }
     census(s, x);
-    // Never split an occlusion query. Log each excluded material just once,
+    // never split an occlusion query. log each excluded material just once,
     // so a missed sample can be distinguished from an absent pipeline.
     if head.queries().open() {
         static TRACE: OnceLock<bool> = OnceLock::new();
@@ -687,7 +687,7 @@ fn wait(queue: &ID3D12CommandQueue, fence: &ID3D12Fence, value: u64) -> Option<(
         Foundation::{CloseHandle, WAIT_OBJECT_0},
         System::Threading::{CreateEventW, WaitForSingleObject},
     };
-    // SAFETY: the fence belongs to one prefix. The auto-reset event is
+    // SAFETY: the fence belongs to one prefix. the auto-reset event is
     // private to this wait, and is closed on success, timeout or failure.
     unsafe {
         queue.Signal(fence, value).ok()?;
@@ -789,7 +789,7 @@ fn run(queue: &ID3D12CommandQueue, work: &mut Work, args: &ID3D12Resource) -> Op
     };
     let mut count = std::ptr::null_mut();
     // SAFETY: the fallback argument buffer belongs to the unsubmitted
-    // continuation. Prefix and continuation are consecutive, single-use lists.
+    // continuation. prefix and continuation are consecutive, single-use lists.
     unsafe {
         args.Map(0, Some(&D3D12_RANGE { Begin: 0, End: 0 }), Some(&mut count))
             .ok()?;
@@ -827,7 +827,7 @@ fn run(queue: &ID3D12CommandQueue, work: &mut Work, args: &ID3D12Resource) -> Op
     Some(())
 }
 
-// Split only at a known pair of adjacent host lists. A discarded, repeated,
+// split only at a known pair of adjacent host lists. a discarded, repeated,
 // reordered or separately submitted pair retains its original draw.
 fn location(ids: &[usize], head: usize, tail: usize) -> Option<usize> {
     if head == tail || ids.iter().filter(|&&v| v == head || v == tail).count() != 2 {
@@ -840,7 +840,7 @@ fn location(ids: &[usize], head: usize, tail: usize) -> Option<usize> {
 
 pub(crate) fn execute(queue: &ID3D12CommandQueue, lists: &[Option<ID3D12CommandList>]) {
     let submit = |batch: &[Option<ID3D12CommandList>]| {
-        // SAFETY: caller is the host graphics submission path. Sub-slices
+        // SAFETY: caller is the host graphics submission path. sub-slices
         // retain the same order, queue and lifetime as the original batch.
         unsafe { crate::residency::execute(queue, batch) };
     };

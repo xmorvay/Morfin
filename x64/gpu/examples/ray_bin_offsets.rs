@@ -1,9 +1,9 @@
 //! GFX11 ray-bin offsets replay, adapted from the RDNA 2 replay in 44c04fc18.
-//! Compare the shared native module with the direct translation before enabling it.
-//! Run with TITLE_DIR --expect-selected --parity-only; add --candidate-first
+//! compare the shared native module with the direct translation before enabling it.
+//! run with TITLE_DIR --expect-selected --parity-only; add --candidate-first
 //! to reverse creation order.
-//! Omit --parity-only for synthetic ABBA/BAAB and A/A timings.
-//! After activation, --expect-selected also verifies the production callback.
+//! omit --parity-only for synthetic ABBA/BAAB and A/A timings.
+//! after activation, --expect-selected also verifies the production callback.
 //! --fallback-off and --fallback-software-buffers check translated fallback in
 //! separate processes because the backend translation target is fixed once.
 #[allow(dead_code)]
@@ -628,7 +628,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         assert_eq!(diffs, 0, "8/7/9 arena mismatch for {word:#010x}");
         saved_879.push((word, out_a, out_b));
     }
-    // Negative controls on comparator + 8/7/9 sensitivity (includes descriptor word input[3])
+    // negative controls on comparator + 8/7/9 sensitivity (includes descriptor word input[3])
     let (d_zero, _) = diff_count(&saved_879[0].1, &saved_879[1].1);
     let (d_mode3, _) = diff_count(&saved_879[0].1, &saved_879[2].1);
     let mut perturbed = saved_879[0].2.clone();
@@ -651,7 +651,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         m[1] = (stride & 0x3fff) << 16;
         m[2] = num_rec;
         m[3] = w3;
-        // Put small nonzero values across COUNTS so all formats/lanes exercise distinct data
+        // put small nonzero values across COUNTS so all formats/lanes exercise distinct data
         for i in 0..512 {
             m[COUNTS + i] = match i % 8 {
                 0 => 0,
@@ -667,7 +667,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         m
     };
 
-    // Component selectors on R32_UINT (fmt=20, 1-ch) with partial bounds (d.z=4) so both IB and OOB lanes run
+    // component selectors on R32_UINT (fmt=20, 1-ch) with partial bounds (d.z=4) so both IB and OOB lanes run
     for (name, sel) in [
         ("r32u_sel0_zero", 0u32),
         ("r32u_sel1_const1_ib_oob", 1),
@@ -773,7 +773,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             (3 << 28) | (1 << 24) | (20 << 12) | 0x204,
         ),
     ));
-    // Alignment, base bias, stride 0
+    // alignment, base bias, stride 0
     ext_cases.push((
         "align_base_plus4_ok",
         2,
@@ -818,7 +818,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             (1 << 28) | (1 << 24) | (20 << 12) | 0x204,
         ),
     ));
-    // Invalid formats (0, 78, 127) with sel=1, 4, 7
+    // invalid formats (0, 78, 127) with sel=1, 4, 7
     for (name, fmt, sel) in [
         ("fmt0_sel4", 0u32, 4u32),
         ("fmt0_sel1", 0, 1),
@@ -838,7 +838,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ),
         ));
     }
-    // Valid multi-size / multi-channel / GFX10-only formats
+    // valid multi-size / multi-channel / GFX10-only formats
     ext_cases.push((
         "fmt5_r8u_stride1",
         2,
@@ -1030,7 +1030,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     for (shape_name, case) in shapes {
         let input = fixture(base, 6, case);
-        // Warm up both pipelines
+        // warm up both pipelines
         for _ in 0..8 {
             let _ = time_one(&runner, pipe_a, &push, mapped, &input);
             let _ = time_one(&runner, pipe_b, &push, mapped, &input);

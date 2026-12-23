@@ -1,20 +1,20 @@
-//! The RT local shadow denoiser's missing 1/9.
+//! the RT local shadow denoiser's missing 1/9.
 //!
 //! `CS_DenoiseShadowMaskPoissonDisc` and its `Packed` twin run only with RT local shadows on (the PS5 Pro preset).
-//! Each 8x8 tile is one wave64. After the Poisson disc, the lanes of tiles that pass a gate (tile class > 10, no
+//! each 8x8 tile is one wave64. after the Poisson disc, the lanes of tiles that pass a gate (tile class > 10, no
 //! penumbra) sum a stride-2 3x3 neighbourhood of linear shadow (the centre and eight `ds_bpermute` reads, eight
-//! `v_add_f32`); the sum is never divided by 9. Then every lane stores `(penumbra << 6) | u32(sqrt(v) * 63 + 0.5)`
-//! into the 8-bit atlas, where v is that sum, or for lanes outside the gate their plain 0..1 mean. A lit sum gives
+//! `v_add_f32`); the sum is never divided by 9. then every lane stores `(penumbra << 6) | u32(sqrt(v) * 63 + 0.5)`
+//! into the 8-bit atlas, where v is that sum, or for lanes outside the gate their plain 0..1 mean. a lit sum gives
 //! sqrt(9) * 63 = 189, which runs out of the six shadow bits into the two penumbra bits, and every reader decodes
-//! `& 63`: banded local light shadows. Hufflez's Linux build adds the `* 1/9` in the SPIR-V of the same two programs
+//! `& 63`: banded local light shadows. hufflez's Linux build adds the `* 1/9` in the SPIR-V of the same two programs
 //! (`patch_rt_local_shadow_denoise_div9_spirv`).
 //!
-//! Here the program's own code changes before translation: the sum's last add becomes a branch to a tail in the
-//! `s_code_end` padding behind `s_endpgm`, which does that add, multiplies by 1/9 and branches back. Only the
-//! summed lanes run it (the gate's `s_cbranch_execz` lands behind the branch). Scaling the shared `* 63` instead
+//! here the program's own code changes before translation: the sum's last add becomes a branch to a tail in the
+//! `s_code_end` padding behind `s_endpgm`, which does that add, multiplies by 1/9 and branches back. only the
+//! summed lanes run it (the gate's `s_cbranch_execz` lands behind the branch). scaling the shared `* 63` instead
 //! would divide the lanes outside the gate by 9 as well: whole tiles near black beside right ones, blocky shadows.
-//! Each patch names the program by PengVIn's program id, its code length and every word it replaces: a program
-//! that differs in any of them is left as it is. A patched program's pipeline key is that of its patched code, so
+//! each patch names the program by PengVIn's program id, its code length and every word it replaces: a program
+//! that differs in any of them is left as it is. a patched program's pipeline key is that of its patched code, so
 //! with the setting on exactly these two programs re-key (and compile once, at first use).
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -29,7 +29,7 @@ const fn branch(at: usize, to: usize) -> u32 {
     0xBF82_0000 | (((to as i32 - (at as i32 + 4)) / 4) as u16 as u32)
 }
 
-/// The words of one program's patch: (byte offset, the shipped word, ours).
+/// the words of one program's patch: (byte offset, the shipped word, ours).
 type Words = [(usize, u32, u32); 5];
 
 /// `add` (`v_add_f32 vN, ..`, the sum's last add, at `at`) moves to a tail at `tail`: `add`, `v_mul_f32 vN, 1/9, vN`
@@ -51,7 +51,7 @@ pub(crate) struct Fix {
     pub words: Words,
 }
 
-/// Offsets read from the shipped programs in shaders.rpf: the last add of the 3x3 sum (+0x27a0 `v_add_f32 v12, v22,
+/// offsets read from the shipped programs in shaders.rpf: the last add of the 3x3 sum (+0x27a0 `v_add_f32 v12, v22,
 /// v21`; +0x2820 `v_add_f32 v6, v24, v22`), its gate's `execz` target right behind it, and `s_code_end` padding from
 /// +0x2808 / +0x2888 up to the data at +0x2830 / +0x28b0.
 pub(crate) const FIXES: &[Fix] = &[
@@ -71,7 +71,7 @@ pub(crate) const FIXES: &[Fix] = &[
 
 static ON: AtomicBool = AtomicBool::new(false);
 
-/// With RT local shadows on: set before the title makes its pipelines.
+/// with RT local shadows on: set before the title makes its pipelines.
 pub fn enable() {
     ON.store(true, Ordering::Release);
 }
@@ -106,7 +106,7 @@ pub(crate) fn fix(code: &[u8]) -> Option<(&'static Fix, Result<Vec<u8>, Refused>
     Some((f, patch(f, code)))
 }
 
-/// At compute pipeline creation: patches `code` in place when the setting is on and it is one of [`FIXES`].
+/// at compute pipeline creation: patches `code` in place when the setting is on and it is one of [`FIXES`].
 pub(crate) fn apply(code: &mut Vec<u8>) {
     if !ON.load(Ordering::Acquire) {
         return;
@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn the_branches_land_on_the_tail_and_behind_the_add() {
-        // The words objdump gives for these branches: +25 and -29 words.
+        // the words objdump gives for these branches: +25 and -29 words.
         assert_eq!(branch(0x27a0, 0x2808), 0xBF82_0019);
         assert_eq!(branch(0x2814, 0x27a4), 0xBF82_FFE3);
         assert_eq!(branch(0x2820, 0x2888), 0xBF82_0019);

@@ -1,21 +1,21 @@
-//! The title's graphics settings one by one (`[graphics]`), written over whichever console graphics preset it loads.
+//! the title's graphics settings one by one (`[graphics]`), written over whichever console graphics preset it loads.
 //!
-//! Every console preset in presets.zmt is a set of values for the members of `fwGraphicsSettings` and
-//! `fwAdvancedGraphicsSettings` (hair quality, reflection quality, RT local shadows, LOD scale, ...). Each of those
+//! every console preset in presets.zmt is a set of values for the members of `fwGraphicsSettings` and
+//! `fwAdvancedGraphicsSettings` (hair quality, reflection quality, RT local shadows, LOD scale, ...). each of those
 //! members is a setting here, named after its parser member and titled with the label of the title's own PC menu
 //! text where it has one; a setting left unset keeps the preset's value. `graphics.preset` picks the preset itself
 //! (the console's, or the PS5 Pro one: [`crate::console_preset`]).
 //!
 //! `CSystemSettings_ApplyNamedPreset` (+0x1d704f0) looks up the named preset and calls
 //! `parManager_DeserializeNode` (+0x4079490) at +0x1d706aa with r9 = the settings container (`CSettingsData`) it
-//! fills. That call is retargeted to [`deserialized`], which runs the original and, when it returned true, writes the
-//! set values into the container. They land before `CSystemSettings_Apply` reads them, as the preset's own values
+//! fills. that call is retargeted to [`deserialized`], which runs the original and, when it returned true, writes the
+//! set values into the container. they land before `CSystemSettings_Apply` reads them, as the preset's own values
 //! would.
 //!
-//! Every written member is checked against the title's own parser metadata before the hook goes in: the descriptor
+//! every written member is checked against the title's own parser metadata before the hook goes in: the descriptor
 //! of the structure holding it (name hash and size), its offset in the descriptor's member-offset table, and the
-//! member record's name hash (case-sensitive one-at-a-time hash of the member name) and type byte. One mismatch and
-//! nothing is installed. The member list was read from those tables; names and the menu labels come from Hufflez's
+//! member record's name hash (case-sensitive one-at-a-time hash of the member name) and type byte. one mismatch and
+//! nothing is installed. the member list was read from those tables; names and the menu labels come from Hufflez's
 //! Linux build (THIRD-PARTY.md).
 
 use std::sync::OnceLock;
@@ -29,7 +29,7 @@ pub const SYSTEM: usize = 0x450;
 pub const GRAPHICS: usize = SYSTEM + 0x10;
 pub const ADVANCED: usize = SYSTEM + 0x90;
 
-/// The graphics preset the title loads: one of the console presets in presets.zmt.
+/// the graphics preset the title loads: one of the console presets in presets.zmt.
 ///
 /// Series X and PS5 hold the same graphics values (only `videoCardDescription` differs); the file's fifth preset,
 /// SafeMode (0x7C3F7B63), is not offered.
@@ -40,7 +40,7 @@ pub enum Preset {
     #[default]
     SeriesX,
     Ps5,
-    /// Ultra BVH, RT sun and RT local light shadows; pool 2 and the RT pool are sized for it.
+    /// ultra BVH, RT sun and RT local light shadows; pool 2 and the RT pool are sized for it.
     Ps5Pro,
 }
 
@@ -52,7 +52,7 @@ morfin_heart::choices!(Preset {
 });
 
 impl Preset {
-    /// The preset's key in presets.zmt.
+    /// the preset's key in presets.zmt.
     pub fn key(self) -> u32 {
         use crate::console_preset as key;
         match self {
@@ -64,7 +64,7 @@ impl Preset {
     }
 }
 
-/// The game's quality enum (`fwGraphicsQuality`, parser enum 0xaae5818c).
+/// the game's quality enum (`fwGraphicsQuality`, parser enum 0xaae5818c).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(i32)]
@@ -82,16 +82,16 @@ morfin_heart::choices!(Quality {
     Quality::Ultra => "Ultra",
 });
 
-/// A parser member's value and its parser type byte.
+/// a parser member's value and its parser type byte.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Value {
-    /// Type 0x0e: an enum, 32 bits.
+    /// type 0x0e: an enum, 32 bits.
     Quality(i32),
-    /// Type 0x05: a signed 32-bit integer.
+    /// type 0x05: a signed 32-bit integer.
     Int(i32),
-    /// Type 0x00: a bool, one byte.
+    /// type 0x00: a bool, one byte.
     Bool(bool),
-    /// Type 0x07: a float.
+    /// type 0x07: a float.
     Float(f32),
 }
 
@@ -114,7 +114,7 @@ impl Value {
     }
 }
 
-/// A setting's value as the parser member's.
+/// a setting's value as the parser member's.
 pub trait Member: Copy {
     fn value(self) -> Value;
 
@@ -149,14 +149,14 @@ impl Member for u32 {
     }
 }
 
-/// A switch's value in the `graphics!` table, named as the UIs label it.
+/// a switch's value in the `graphics!` table, named as the UIs label it.
 #[derive(Clone, Copy)]
 enum Switch {
     Off,
     On,
 }
 
-/// A value in the `graphics!` table as its member holds it: a switch is a bool, everything else is itself.
+/// a value in the `graphics!` table as its member holds it: a switch is a bool, everything else is itself.
 trait PresetValue<T> {
     fn value(self) -> T;
 }
@@ -173,7 +173,7 @@ impl PresetValue<bool> for Switch {
     }
 }
 
-/// Whether a configured override pushes GPU pool 2 / RT memory usage above a console preset.
+/// whether a configured override pushes GPU pool 2 / RT memory usage above a console preset.
 trait ExceedsPreset: Copy {
     fn exceeds_preset(self, preset: Self) -> bool;
 }
@@ -202,11 +202,11 @@ impl ExceedsPreset for u32 {
     }
 }
 
-/// A member's help: its description, then what the title holds after loading each preset, set by it or not.
-/// The structure a member lives in, as the title's parser describes it.
+/// a member's help: its description, then what the title holds after loading each preset, set by it or not.
+/// the structure a member lives in, as the title's parser describes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Structure {
-    /// Offset of the structure inside the settings container.
+    /// offset of the structure inside the settings container.
     pub in_container: usize,
     /// RVA of its parser descriptor: name hash at +0x10, size at +0x14, member offsets as u16 at +0x1e + 4 * index.
     pub descriptor: usize,
@@ -217,14 +217,14 @@ pub struct Structure {
 pub const FW_GRAPHICS: Structure = Structure { in_container: GRAPHICS, descriptor: 0x6c3_7010, name_hash: 0x299f_3ebe, size: 0x80 };
 pub const FW_ADVANCED: Structure = Structure { in_container: ADVANCED, descriptor: 0x6c3_8580, name_hash: 0x66dc_3753, size: 0x148 };
 
-/// One written member: where its parser record and offset-table entry sit, and the value written.
+/// one written member: where its parser record and offset-table entry sit, and the value written.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Field {
     pub name: &'static str,
     pub of: Structure,
-    /// Index in the descriptor's member-offset table.
+    /// index in the descriptor's member-offset table.
     pub index: usize,
-    /// Offset inside the structure.
+    /// offset inside the structure.
     pub at: usize,
     /// RVA of the member's parser record (name hash, then the type byte).
     pub record: usize,
@@ -232,7 +232,7 @@ pub struct Field {
 }
 
 impl Field {
-    /// Offset inside the settings container.
+    /// offset inside the settings container.
     pub fn in_container(&self) -> usize {
         self.of.in_container + self.at
     }
@@ -256,13 +256,13 @@ macro_rules! graphics {
             }
         }
 
-        /// Every member a setting of [`Graphics`] writes: (setting, parser member, structure, offset-table index,
+        /// every member a setting of [`Graphics`] writes: (setting, parser member, structure, offset-table index,
         /// offset in the structure, RVA of the member record).
         pub const MEMBERS: &[(&str, &str, Structure, usize, usize, usize)] =
             &[$((stringify!($key), $name, $of, $index, $at, $record),)*];
 
         impl Graphics {
-            /// Every member as the title holds it after loading `preset`.
+            /// every member as the title holds it after loading `preset`.
             pub fn preset_values(preset: Preset) -> Graphics {
                 use {Quality::{High, Low, Medium, Ultra}, Switch::{Off, On}};
                 let column = match preset {
@@ -293,7 +293,7 @@ macro_rules! graphics {
                 Ok(())
             }
 
-            /// Whether this graphics configuration needs larger Pool 2 and transient page budgets than
+            /// whether this graphics configuration needs larger Pool 2 and transient page budgets than
             /// the stock Series X preset (either `Preset::Ps5Pro` or overrides pushed above Series X).
             pub fn needs_larger_pools(&self) -> bool {
                 use {Quality::{High, Low, Medium, Ultra}, Switch::{Off, On}};
@@ -317,7 +317,7 @@ macro_rules! graphics {
                     || self.vehicle_lod_bias.is_some_and(|v| v > 0.0)
             }
 
-            /// Whether this graphics configuration exceeds the stock Series S preset (a higher console
+            /// whether this graphics configuration exceeds the stock Series S preset (a higher console
             /// preset or overrides pushed above Series S).
             pub fn exceeds_series_s(&self) -> bool {
                 use {Quality::{High, Low, Medium}, Switch::{Off, On}};
@@ -333,7 +333,7 @@ macro_rules! graphics {
                     || self.vehicle_hd_count.is_some_and(|v| v > 0)
             }
 
-            /// The members the set settings write, in the title's member order.
+            /// the members the set settings write, in the title's member order.
             pub fn fields(&self) -> Vec<Field> {
                 let mut out = Vec::new();
                 $(
@@ -354,9 +354,9 @@ macro_rules! graphics {
     };
 }
 
-// Read from the parser tables of game_scarlett_master.exe 1.0.2.1 (records in member order, enum records 0x37 bytes
-// and the others 0x2c); names checked against presets.zmt's member names. The four values are what the title held
-// after loading the Series S, Series X, PS5 and PS5 Pro preset, read back on the title. Left out: fsrQuality, taa and
+// read from the parser tables of game_scarlett_master.exe 1.0.2.1 (records in member order, enum records 0x37 bytes
+// and the others 0x2c); names checked against presets.zmt's member names. the four values are what the title held
+// after loading the Series S, Series X, PS5 and PS5 Pro preset, read back on the title. left out: fsrQuality, taa and
 // scalingMode (PengVIn's upscaler and render size own them), volumetricsQuality and waterQuality (every preset sets
 // them to Custom, a value the settings here do not offer) and the members whose names are not known.
 graphics! {
@@ -430,7 +430,7 @@ graphics! {
     manual_mip_bias: f32 = "manualMipBias", FW_ADVANCED, 78, 0x140, 0x6c38_565, [-1.5, 0.0, 0.0, 0.0], "Texture Mip Bias", "Negative sharpens textures but can shimmer.";
 }
 
-/// The parser's member name hash: Jenkins one-at-a-time over the name as written (case kept).
+/// the parser's member name hash: Jenkins one-at-a-time over the name as written (case kept).
 pub const fn name_hash(name: &str) -> u32 {
     let bytes = name.as_bytes();
     let mut h: u32 = 0;
@@ -446,7 +446,7 @@ pub const fn name_hash(name: &str) -> u32 {
     h.wrapping_add(h << 15)
 }
 
-/// Writes `fields` into a settings container image.
+/// writes `fields` into a settings container image.
 pub fn write_fields(container: &mut [u8], fields: &[Field]) {
     for field in fields {
         let at = field.in_container();
@@ -455,7 +455,7 @@ pub fn write_fields(container: &mut [u8], fields: &[Field]) {
     }
 }
 
-/// The deserialize call and the instructions that set up its arguments (`mov rdx,[r15+8]; mov rcx,rsi;
+/// the deserialize call and the instructions that set up its arguments (`mov rdx,[r15+8]; mov rcx,rsi;
 /// mov r8,rax; mov r9,rdi; mov byte [rsp+0x20],0; call parManager_DeserializeNode; mov rdi,[rsp+0x40]; mov esi,eax;
 /// jmp`). r9 is the container.
 const CALL: Site = Site {
@@ -476,7 +476,7 @@ const GRAPHICS_READS: [Site; 2] = [
     Site { at: 0x224_3775, what: "CSystemSettings_Apply's localShadowQuality read", bytes: &[0x83, 0x7e, 0x68, 0x03] },
 ];
 
-/// The `CSystemSettings` descriptor (hash 0xbbade83d, size 0x2a8) whose first offset entry is advancedGraphics at
+/// the `CSystemSettings` descriptor (hash 0xbbade83d, size 0x2a8) whose first offset entry is advancedGraphics at
 /// 0x90, and the container's (`CSettingsData`) whose first entry is `system` at 0x450.
 const SYSTEM_DESCRIPTOR: Site = Site {
     at: 0x6c3_9278,
@@ -493,7 +493,7 @@ static FIELDS: OnceLock<Vec<Field>> = OnceLock::new();
 static BASE: AtomicUsize = AtomicUsize::new(0);
 static DONE: OnceLock<()> = OnceLock::new();
 
-/// Stands in for `parManager_DeserializeNode` at the preset's call; returns what it returned, every bit of rax.
+/// stands in for `parManager_DeserializeNode` at the preset's call; returns what it returned, every bit of rax.
 extern "win64" fn deserialized(node_name: usize, node: usize, structure: usize, container: usize, check: u8) -> u64 {
     let base = BASE.load(Ordering::Acquire);
     // SAFETY: the title's function, with its own arguments.
@@ -516,7 +516,7 @@ extern "win64" fn deserialized(node_name: usize, node: usize, structure: usize, 
     done
 }
 
-/// Checks one field against the parser tables of the mapped image. `None` when it matches.
+/// checks one field against the parser tables of the mapped image. `None` when it matches.
 ///
 /// # Safety
 /// `base..base + size` is the title's mapped image.
@@ -543,7 +543,7 @@ unsafe fn field_differs(base: usize, size: usize, field: &Field) -> Option<Strin
     None
 }
 
-/// Installs the hook that writes `fields` over the preset; nothing when there is nothing to write or when any check
+/// installs the hook that writes `fields` over the preset; nothing when there is nothing to write or when any check
 /// fails.
 ///
 /// # Safety
@@ -589,7 +589,7 @@ pub unsafe fn apply(base: usize, size: usize, fields: Vec<Field>) {
     }
 }
 
-/// The title image laid out at its RVAs, from config.toml's game (game_scarlett_master.exe 1.0.2.1), for offline
+/// the title image laid out at its RVAs, from config.toml's game (game_scarlett_master.exe 1.0.2.1), for offline
 /// checks of patch sites.
 #[cfg(test)]
 pub(crate) fn title_image() -> Option<Vec<u8>> {
@@ -609,7 +609,7 @@ pub(crate) fn title_image() -> Option<Vec<u8>> {
 mod tests {
     use super::*;
 
-    /// Every setting set, each through the parser the config files use: quality Ultra, switches on, 1.5, 7.
+    /// every setting set, each through the parser the config files use: quality Ultra, switches on, 1.5, 7.
     fn all_set() -> Graphics {
         use morfin_heart::config::Section;
         let mut layer = GraphicsLayer::default();
@@ -654,7 +654,7 @@ mod tests {
 
     #[test]
     fn member_names_hash_as_the_title_stores_them() {
-        // Read from the title's parser records (offline, game_scarlett_master.exe 1.0.2.1).
+        // read from the title's parser records (offline, game_scarlett_master.exe 1.0.2.1).
         assert_eq!(name_hash("rtLocalShadows"), 0xdbfc_d010);
         assert_eq!(name_hash("reflectionQuality"), 0xe8ed_5f16);
         assert_eq!(name_hash("globalIlluminationQuality"), 0x088b_16fa);
@@ -665,7 +665,7 @@ mod tests {
 
     #[test]
     fn the_members_lie_where_the_parser_tables_say() {
-        // Hufflez's preset_overrides.h offsets, relative to the settings container, for the members it writes.
+        // hufflez's preset_overrides.h offsets, relative to the settings container, for the members it writes.
         let expected: &[(&str, usize)] = &[
             ("reflectionQuality", 0x4c4),
             ("ambientLightingQuality", 0x494),
@@ -708,7 +708,7 @@ mod tests {
         }
         let mut seen = std::collections::BTreeSet::new();
         for field in &fields {
-            // Offset tables are 4-byte steps from 0x14 with the bools packed: an index never lies past its offset.
+            // offset tables are 4-byte steps from 0x14 with the bools packed: an index never lies past its offset.
             assert!(0x14 + 4 * field.index >= field.at, "{}", field.name);
             assert!(field.at + field.value.bytes().len() <= field.of.size as usize, "{}", field.name);
             assert!(seen.insert(field.in_container()), "{} shares its place", field.name);
@@ -755,7 +755,7 @@ mod tests {
         // CRtBvhBuilder_ApplySystemSettings: `cmp dword [rax+0x13c],0` on CSystemSettings (rtLocalShadows, Low = 0)
         // ahead of the g_CRtShadows_Enabled write.
         assert_eq!(&image[0x5b2_8127..0x5b2_812e], &[0x83, 0xb8, 0x3c, 0x01, 0x00, 0x00, 0x00]);
-        // The call's target is parManager_DeserializeNode.
+        // the call's target is parManager_DeserializeNode.
         let rel = i32::from_le_bytes(CALL.bytes[19..23].try_into().unwrap());
         assert_eq!((CALL_AT as i64 + 5 + rel as i64) as usize, DESERIALIZE);
     }

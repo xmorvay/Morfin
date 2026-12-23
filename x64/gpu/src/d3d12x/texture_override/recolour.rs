@@ -1,32 +1,32 @@
-//! The masks a recolour knows and the rules that recolour their texels.
+//! the masks a recolour knows and the rules that recolour their texels.
 //!
-//! Every mask diffuse is a 1024x1024 BC1 chain of 9 levels (measured on the title's unpacked
-//! files). Each level is recoloured from its own original texels, so the title's own mips are
+//! every mask diffuse is a 1024x1024 BC1 chain of 9 levels (measured on the title's unpacked
+//! files). each level is recoloured from its own original texels, so the title's own mips are
 //! kept rather than built again.
 //!
-//! Zone rules:
-//! - `NativeMap` (M7 `86d1eaad`, BC1_UNORM): the texture is a zone map. R is zone 1 (Accent), B is
+//! zone rules:
+//! - `NativeMap` (M7 `86d1eaad`, BC1_UNORM): the texture is a zone map. r is zone 1 (Accent), B is
 //!   zone 2 (Trim), the rest is zone 0 (Main); G carries the shading (about 114 everywhere on flat
-//!   fur). A texel becomes `sum(w_i * colour_i) * G / 114`, with `w1 = R / 255`, `w2 = B / 255`,
+//!   fur). a texel becomes `sum(w_i * colour_i) * G / 114`, with `w1 = R / 255`, `w2 = B / 255`,
 //!   `w0 = 1 - w1 - w2`; a zone with no colour keeps its texel.
 //! - `Bands` (M6 `73a62cb1`, "4" `b6f2da7a`, painted): zones by luminance `Y` (Rec. 601, on the
-//!   sRGB values). Kept as painted: red parts (`R > G + 40` and saturation above 0.3: tongue,
-//!   gums, inner ears) and bright texels (`Y >= accent_max`: teeth, sclera). Then `Y < dark_max`
+//!   sRGB values). kept as painted: red parts (`R > G + 40` and saturation above 0.3: tongue,
+//!   gums, inner ears) and bright texels (`Y >= accent_max`: teeth, sclera). then `Y < dark_max`
 //!   is zone 2 (Trim: nose, dark lines), `Y < main_max` zone 0 (Main fur), the rest zone 1
 //!   (Accent: tan markings on M6, goggle lenses on "4") when its saturation reaches
-//!   `accent_min_sat`. A zone texel becomes `colour * Y / zone_ref`, where `zone_ref` is the
+//!   `accent_min_sat`. a zone texel becomes `colour * Y / zone_ref`, where `zone_ref` is the
 //!   zone's mean `Y` on level 0, so the zone's average comes out as the picked colour and the
-//!   painted shading stays. Inside the eye's part-7 UV box only zone 0 applies.
+//!   painted shading stays. inside the eye's part-7 UV box only zone 0 applies.
 //! - `None` (Cat, Fox): their zones are map-19 material colours (villain-wear `mat_override`);
 //!   only the eye is drawn here.
 //!
-//! Eye rule: inside the iris ellipse (measured per mask on level 0; fades out from 0.95 to 1.08
+//! eye rule: inside the iris ellipse (measured per mask on level 0; fades out from 0.95 to 1.08
 //! of its radius) a texel takes `eye * Y / eye_ref` weighted by its saturation (0 below 0.12, 1
-//! from 0.30, 0 where its brightest channel is under 24). Whites (sclera, highlights) and the
-//! black pupil and outline have no saturation, so they keep their paint. Inside the ellipse no
+//! from 0.30, 0 where its brightest channel is under 24). whites (sclera, highlights) and the
+//! black pupil and outline have no saturation, so they keep their paint. inside the ellipse no
 //! zone colour applies.
 
-/// Swappable painted-eye style stamped into a mask's eye UV box (`part_box`).
+/// swappable painted-eye style stamped into a mask's eye UV box (`part_box`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum EyeStyle {
     #[default]
@@ -47,7 +47,7 @@ impl EyeStyle {
     }
 }
 
-/// Per-zone colours (Main, Accent, Trim), eye colour, optional eye-style stamp, and custom BC7 patch generation; `None` keeps paint.
+/// per-zone colours (Main, Accent, Trim), eye colour, optional eye-style stamp, and custom BC7 patch generation; `None` keeps paint.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Colours {
     pub zones: [Option<[u8; 3]>; 3],
@@ -69,7 +69,7 @@ impl Colours {
 pub enum Zones {
     None,
     NativeMap,
-    /// Fox (`c69879c5`, `5723.dds`): orange face/cheeks (1), outer orange fur (0), white muzzle/chin/neck (2).
+    /// fox (`c69879c5`, `5723.dds`): orange face/cheeks (1), outer orange fur (0), white muzzle/chin/neck (2).
     Fox,
     /// M9 (`e97fe5f6`, `1_3:1142` black placeholder): paints 3 Cat zones from embedded 128x128 Cat zone+shade map.
     CatMap,
@@ -82,30 +82,30 @@ pub enum Zones {
     },
 }
 
-/// An iris ellipse in UV (0..1 across the texture, v down) and the iris's mean `Y`.
+/// an iris ellipse in UV (0..1 across the texture, v down) and the iris's mean `Y`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Eye {
     pub centre: [f32; 2],
     pub radii: [f32; 2],
     pub reference: f32,
-    /// The part-7 UV box (u0, u1, v0, v1): inside it only zone 0 takes a colour, so the
+    /// the part-7 UV box (u0, u1, v0, v1): inside it only zone 0 takes a colour, so the
     /// eyeball's rim and its grey edges keep their paint.
     pub part_box: [f32; 4],
 }
 
-/// What a texture is and so which rule and block format recolour it.
+/// what a texture is and so which rule and block format recolour it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// A fur mask's BC1 diffuse: zones and a painted eye.
+    /// a fur mask's BC1 diffuse: zones and a painted eye.
     FurMask,
-    /// A character eye's BC7 diffuse: alpha is a soft iris mask; only [`Colours::eye`] applies.
+    /// a character eye's BC7 diffuse: alpha is a soft iris mask; only [`Colours::eye`] applies.
     OwnEye,
-    /// A runtime-registered custom BC7 diffuse patched by an external callback.
+    /// a runtime-registered custom BC7 diffuse patched by an external callback.
     CustomBc7,
 }
 
 impl Kind {
-    /// Bytes per 4x4 block.
+    /// bytes per 4x4 block.
     pub fn block_bytes(self) -> usize {
         match self {
             Kind::FurMask => super::bc1::BLOCK,
@@ -113,7 +113,7 @@ impl Kind {
         }
     }
 
-    /// Whether `dxgi` has this kind's block layout: BC1 70..=72, BC7 97..=99 (typeless, UNORM,
+    /// whether `dxgi` has this kind's block layout: BC1 70..=72, BC7 97..=99 (typeless, UNORM,
     /// UNORM_SRGB).
     pub fn takes(self, dxgi: u32) -> bool {
         match self {
@@ -129,11 +129,11 @@ pub struct Mask {
     pub name_hash: u64,
     pub label: &'static str,
     pub kind: Kind,
-    /// The DXGI format the texture has (71 BC1_UNORM, 72 BC1_UNORM_SRGB, 99 BC7_UNORM_SRGB).
+    /// the DXGI format the texture has (71 BC1_UNORM, 72 BC1_UNORM_SRGB, 99 BC7_UNORM_SRGB).
     pub dxgi: u32,
     pub zones: Zones,
     pub eye: Option<Eye>,
-    /// Eye style stamped when `Colours::eye_style == EyeStyle::Default` (for masks with no painted eye: M7, M9).
+    /// eye style stamped when `Colours::eye_style == EyeStyle::Default` (for masks with no painted eye: M7, M9).
     pub default_stamp: Option<EyeStyle>,
 }
 
@@ -154,7 +154,7 @@ const CAT_M9_ZMAP: &[u8] = include_bytes!("stamps/cat_m9_zmap.rgb");
 const FOX_M7_ZMAP_SIZE: usize = 128;
 const FOX_M7_ZMAP: &[u8] = include_bytes!("stamps/fox_m7_zmap.rgb");
 
-/// The masks (item id, texture name hash: HANDOFF-20261213 s3, resolved against the ttdb files).
+/// the masks (item id, texture name hash: HANDOFF-20261213 s3, resolved against the ttdb files).
 pub const MASKS: [Mask; 6] = [
     Mask {
         item: 0xf253_ef95,
@@ -236,7 +236,7 @@ const fn own_eye(item: u32, name_hash: u64, label: &'static str) -> Mask {
     Mask { item, name_hash, label, kind: Kind::OwnEye, dxgi: 99, zones: Zones::None, eye: None, default_stamp: None }
 }
 
-/// The leads' eye textures (findings EY-eye-rgb s1.1; name hashes read from the ttdb headers).
+/// the leads' eye textures (findings EY-eye-rgb s1.1; name hashes read from the ttdb headers).
 /// 0_3:1766 (Lucia, item 9b098d4e via dde93772) and 1_3:884 (Jason, 90355d25 via cb3b9d2c) are
 /// also the default eye of about 700 NPC heads. 1_3:4821 is used only by eye item e2a58b99 and no
 /// drawable default: the texture a lead's eye element is to be pointed at so that only the lead
@@ -247,12 +247,12 @@ pub const EYES: [Mask; 3] = [
     own_eye(0xe2a5_8b99, 0xbee1_8885_7a5f_bf11, "lead eyes (1_3:4821)"),
 ];
 
-/// A fur mask by its texture name.
+/// a fur mask by its texture name.
 pub fn mask_of_name(name_hash: u64) -> Option<&'static Mask> {
     MASKS.iter().find(|m| m.name_hash == name_hash)
 }
 
-/// Any built-in texture the override knows (a fur mask or an eye) by name.
+/// any built-in texture the override knows (a fur mask or an eye) by name.
 pub fn target_of_name(name_hash: u64) -> Option<&'static Mask> {
     MASKS.iter().chain(&EYES).find(|m| m.name_hash == name_hash)
 }
@@ -305,12 +305,12 @@ fn zone_colour(zones: &Zones, colours: &Colours, c: [f32; 3], u: f32, v: f32, bo
             }
             let y = luma(c);
             let sat = saturation(c);
-            // Keep red/pink tongue & gums (`v <= 0.80`), dark nose tip (`u 0.39..=0.61, v 0.70..=0.85`), and black eyelashes (`y < 20`).
+            // keep red/pink tongue & gums (`v <= 0.80`), dark nose tip (`u 0.39..=0.61, v 0.70..=0.85`), and black eyelashes (`y < 20`).
             let nose_tip = (0.39..=0.61).contains(&u) && (0.70..=0.85).contains(&v) && y < 65.0;
             if (c[0] > c[1] + 40.0 && c[1] < c[2] + 25.0 && sat > 0.3) || nose_tip || y < 20.0 {
                 return None;
             }
-            // Use M7's exact UV zone map (`R` = Muzzle & Ruff [zone 2], `B` = Cheeks & Brows [zone 1], else Main Fur [zone 0]).
+            // use M7's exact UV zone map (`R` = Muzzle & Ruff [zone 2], `B` = Cheeks & Brows [zone 1], else Main Fur [zone 0]).
             let sx = ((u * FOX_M7_ZMAP_SIZE as f32) as usize).min(FOX_M7_ZMAP_SIZE - 1);
             let sy = ((v * FOX_M7_ZMAP_SIZE as f32) as usize).min(FOX_M7_ZMAP_SIZE - 1);
             let off = (sy * FOX_M7_ZMAP_SIZE + sx) * 3;
@@ -347,7 +347,7 @@ fn zone_colour(zones: &Zones, colours: &Colours, c: [f32; 3], u: f32, v: f32, bo
             let (w1, w2) = if sum > 1.0 { (w1 / sum, w2 / sum) } else { (w1, w2) };
             let w0 = 1.0 - w1 - w2;
             let shade = zc[1] / 114.0;
-            // Default warm Cat fur palette when a zone has no user colour yet so M9 never renders solid black.
+            // default warm Cat fur palette when a zone has no user colour yet so M9 never renders solid black.
             let defaults = [[0x9b, 0x7b, 0x52], [0x8a, 0x6a, 0x42], [0xd2, 0xc2, 0xa8]];
             let mut out = [0f32; 3];
             for (i, w) in [w0, w1, w2].into_iter().enumerate() {
@@ -366,7 +366,7 @@ fn zone_colour(zones: &Zones, colours: &Colours, c: [f32; 3], u: f32, v: f32, bo
             let (w1, w2) = if sum > 1.0 { (w1 / sum, w2 / sum) } else { (w1, w2) };
             let w0 = 1.0 - w1 - w2;
             let shade = c[1] / 114.0;
-            // Default Fox palette when a zone isn't picked yet so M7 never shows raw green/orange/blue zone-map pixels.
+            // default Fox palette when a zone isn't picked yet so M7 never shows raw green/orange/blue zone-map pixels.
             let defaults = [[0xbc, 0x4a, 0x00], [0xd7, 0xd7, 0xd7], [0x22, 0x1a, 0x15]];
             let mut out = [0f32; 3];
             for (i, w) in [w0, w1, w2].into_iter().enumerate() {
@@ -393,11 +393,11 @@ fn zone_colour(zones: &Zones, colours: &Colours, c: [f32; 3], u: f32, v: f32, bo
                     return colours.zones[2].map(|rgb| scaled(rgb, (y / refs[2]).max(0.45)));
                 }
             }
-            // Keep pink/red tongue & gums (`G < B + 25`), without skipping warm tan fur (`G >> B`).
+            // keep pink/red tongue & gums (`G < B + 25`), without skipping warm tan fur (`G >> B`).
             if (c[0] > c[1] + 40.0 && c[1] < c[2] + 25.0 && sat > 0.3) || y >= accent_max {
                 return None;
             }
-            // Mask 4 (`b6f2da7a`, main_max == 68.0): full wrap-around ear-tip Trim (`v > 0.78`, dark_max = 34)
+            // mask 4 (`b6f2da7a`, main_max == 68.0): full wrap-around ear-tip Trim (`v > 0.78`, dark_max = 34)
             // while keeping face dark_max at 21 so mouth/cheek shadow creases stay Main Fur.
             let dm = if is_m4 && v <= 0.78 { 21.0 } else { dark_max };
             let col_of = |zone: usize| -> [f32; 3] {
@@ -411,7 +411,7 @@ fn zone_colour(zones: &Zones, colours: &Colours, c: [f32; 3], u: f32, v: f32, bo
                 };
                 colours.zones[zone].map_or(c, |rgb| scaled(rgb, scale))
             };
-            // Soft luminance blend ramps across zone cutoffs to eliminate 4x4 BC1 hard-step pixelation on nose/ears.
+            // soft luminance blend ramps across zone cutoffs to eliminate 4x4 BC1 hard-step pixelation on nose/ears.
             const DM_HALF: f32 = 3.5;
             const MM_HALF: f32 = 4.5;
             let out = if y < dm - DM_HALF {
@@ -442,8 +442,8 @@ fn sample_eye_stamp(style: EyeStyle, su: f32, sv: f32, is_cat_uv: bool) -> Optio
         EyeStyle::Round => STAMP_ROUND,
         EyeStyle::Default => return None,
     };
-    // All 3 256x256 stamps are aligned to BOX_060 (centre 0.740, 0.502).
-    // For Cat BOX_059 UV (centre 0.693, 0.505, tilted ~-22 deg), map into BOX_060 stamp space.
+    // all 3 256x256 stamps are aligned to BOX_060 (centre 0.740, 0.502).
+    // for Cat BOX_059 UV (centre 0.693, 0.505, tilted ~-22 deg), map into BOX_060 stamp space.
     let (tu, tv) = if is_cat_uv {
         let dx = su - 0.693;
         let dy = sv - 0.505;
@@ -493,7 +493,7 @@ fn sample_eye_stamp(style: EyeStyle, su: f32, sv: f32, is_cat_uv: bool) -> Optio
     Some((rgb, iw, 127.4))
 }
 
-/// Recolours rows `y0..y0 + h` of one level's texels in place (`rgba` holds those rows, `w`
+/// recolours rows `y0..y0 + h` of one level's texels in place (`rgba` holds those rows, `w`
 /// texels each: whole blocks). `uv_w` x `uv_h` is the level's own size, which UV positions are
 /// measured against.
 #[allow(clippy::too_many_arguments)]
@@ -584,11 +584,11 @@ pub fn recolour(
     }
 }
 
-/// The own-eye rule: a texel's weight is its alpha (the iris mask), held off the pupil (`Y` under
+/// the own-eye rule: a texel's weight is its alpha (the iris mask), held off the pupil (`Y` under
 /// 0.40 of the iris mean, full from 0.65; measured: pupils 0.18..0.39, iris rings 0.6 and up) and
-/// off bright, grey highlights. A weighted texel moves toward
+/// off bright, grey highlights. a weighted texel moves toward
 /// `colour * Y / iris_Y`, `iris_Y` being the alpha-weighted mean `Y` of the iris on this level, so
-/// the iris's average comes out as the picked colour and its painted detail stays. Alpha and
+/// the iris's average comes out as the picked colour and its painted detail stays. alpha and
 /// every texel with alpha 0 (the white, the skin around) keep their values.
 pub fn recolour_own_eye(rgba: &mut [[u8; 4]], colour: [u8; 3]) {
     let (mut sum, mut weight) = (0.0f64, 0.0f64);
@@ -679,7 +679,7 @@ mod tests {
         ];
         for (name, rgb, want) in cases {
             let mut px = vec![[rgb[0], rgb[1], rgb[2], 255]; 16];
-            // Far from the eye ellipse.
+            // far from the eye ellipse.
             recolour(m6, &colours, &mut px, 4, 4, 0, 4, 4);
             let got = px[0];
             let zone = match (got[0] > 0, got[1] > 0, got[2] > 0) {
@@ -725,7 +725,7 @@ mod tests {
 
     #[test]
     fn an_own_eye_tints_its_iris_and_keeps_pupil_white_highlight_and_alpha() {
-        // A synthetic eye: white sclera (alpha 0), a brown iris ring with darker and lighter
+        // a synthetic eye: white sclera (alpha 0), a brown iris ring with darker and lighter
         // streaks (alpha 255, fading to 128 at its edge), a black pupil and a grey highlight.
         let mut px = Vec::new();
         for i in 0..256usize {

@@ -1,9 +1,9 @@
-//! The title's `getDefinition` native (+0x58f2af0, Series 1.0.2.1) passes the name to a lookup (+0x58f2b90: `(domain, vm, result, text, length)`), wrapped here.
+//! the title's `getDefinition` native (+0x58f2af0, Series 1.0.2.1) passes the name to a lookup (+0x58f2b90: `(domain, vm, result, text, length)`), wrapped here.
 
 use morfin_probe::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// The lookup by name and its first 14 bytes (`push rsi; push rdi; push rbx; sub rsp, 0x60;
+/// the lookup by name and its first 14 bytes (`push rsi; push rdi; push rbx; sub rsp, 0x60;
 /// mov eax, [rsp+0xa0]`, all position independent).
 const LOOKUP: usize = 0x58f_2b90;
 const LOOKUP_HEAD: [u8; 14] = [
@@ -18,10 +18,10 @@ static ORIGINAL: AtomicUsize = AtomicUsize::new(0);
 
 type Lookup = unsafe extern "win64" fn(usize, usize, usize, *const u8, usize) -> usize;
 
-/// The title's pictures of the two triggers.
+/// the title's pictures of the two triggers.
 const TRIGGERS: [i32; 2] = [35, 37];
 
-/// Whether `number` is a trigger's prompt: its picture, or the cap of a mouse button that is its
+/// whether `number` is a trigger's prompt: its picture, or the cap of a mouse button that is its
 /// key (`caps`; -1: not drawn).
 fn is_trigger(number: i32, caps: [i32; 2]) -> bool {
     TRIGGERS.contains(&number) || (number >= 0 && caps.contains(&number))
@@ -56,7 +56,7 @@ fn shown_as(number: i32) -> i32 {
             return w;
         }
     }
-    // A stick axis's picture in a vehicle (W/S, A/D art): the keys whose stick lines hold that axis
+    // a stick axis's picture in a vehicle (W/S, A/D art): the keys whose stick lines hold that axis
     // there (the forklift's forks on Shift / Ctrl), when two keys do.
     if let Some(code) = axis_picture_source(number)
         && let Some(cap) = super::vehicle_stick_cap(code, None, crate::keyboard_events::vehicle_stick_keys(code))
@@ -64,7 +64,7 @@ fn shown_as(number: i32) -> i32 {
         return cap;
     }
     if let Some((code, a, b)) = super::pad_source_of_picture(number) {
-        // No key does it here: "?", so a missing binding shows.
+        // no key does it here: "?", so a missing binding shows.
         let unbound = super::unbound_cap();
         return super::live_key_cap(code, a, b).unwrap_or_else(|| {
             if unbound >= 0 {
@@ -78,7 +78,7 @@ fn shown_as(number: i32) -> i32 {
     number
 }
 
-/// The left stick's axis a whole-axis picture shows: 18 its Y (W/S), 19 its X (A/D).
+/// the left stick's axis a whole-axis picture shows: 18 its Y (W/S), 19 its X (A/D).
 fn axis_picture_source(number: i32) -> Option<u32> {
     match number {
         18 => Some(0x3011),
@@ -87,10 +87,10 @@ fn axis_picture_source(number: i32) -> Option<u32> {
     }
 }
 
-/// A minigame's prompts fade out after it ends: its left-stick pictures keep its key this long.
+/// a minigame's prompts fade out after it ends: its left-stick pictures keep its key this long.
 const MINIGAME_FADE: std::time::Duration = std::time::Duration::from_millis(1500);
 
-/// Whether a minigame is on, or ended less than [`MINIGAME_FADE`] ago.
+/// whether a minigame is on, or ended less than [`MINIGAME_FADE`] ago.
 fn minigame_lately() -> bool {
     static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
     let mut last = LAST.lock().unwrap_or_else(|p| p.into_inner());
@@ -101,16 +101,16 @@ fn minigame_lately() -> bool {
     last.is_some_and(|t| t.elapsed() < MINIGAME_FADE)
 }
 
-/// Cached for 100 ms per picture and device, as every icon asks every frame.
+/// cached for 100 ms per picture and device, as every icon asks every frame.
 fn live_shown(number: i32) -> i32 {
     type Kept = Vec<(i32, u8, std::time::Instant, i32)>;
     static KEPT: Mutex<Kept> = Mutex::new(Vec::new());
-    // The typing test's letters change with every key: not kept. A trigger's prompt is its
+    // the typing test's letters change with every key: not kept. a trigger's prompt is its
     // picture, or the cap of the mouse button that is its key.
     if crate::keyboard_events::typing_screen_up()
         && is_trigger(number, [super::key_cap_number("<RMB>"), super::key_cap_number("<LMB>")])
     {
-        // The test is on only while this prompt is drawn: the screen's actions outlast it.
+        // the test is on only while this prompt is drawn: the screen's actions outlast it.
         crate::keyboard_events::note_trigger_prompt();
         if crate::keyboard_events::typing_on()
             && let Some(typing) = super::typing_picture()
@@ -118,8 +118,8 @@ fn live_shown(number: i32) -> i32 {
             return typing;
         }
     }
-    // Opening the control scheme changes this picture without changing devices.
-    // Resolve it before the per-device cache so a key never sticks on the diagram.
+    // opening the control scheme changes this picture without changing devices.
+    // resolve it before the per-device cache so a key never sticks on the diagram.
     if let Ok(cap) = u32::try_from(number)
         && let Some(axis) = super::axis_pad_picture(cap)
     {
@@ -136,7 +136,7 @@ fn live_shown(number: i32) -> i32 {
     } else {
         1
     };
-    // The cache is keyed by picture and device, not by action. Never reuse
+    // the cache is keyed by picture and device, not by action. never reuse
     // quick equip's Tab for pickup, or cache the pickup key for the next LB.
     if pad == 0 && super::title_icon(0x3008, 0, 0) == Some(number)
         && super::control_scheme_picture(number).is_none()
@@ -278,7 +278,7 @@ unsafe extern "win64" fn lookup(
 }
 
 /// # Safety
-/// Before any title thread runs; `base` is the mapped image.
+/// before any title thread runs; `base` is the mapped image.
 pub(super) unsafe fn install(base: usize) -> bool {
     // SAFETY: per the caller.
     let placed =

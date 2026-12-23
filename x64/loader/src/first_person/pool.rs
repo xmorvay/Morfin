@@ -1,15 +1,15 @@
-//! Pool has a camera along the cue. In first person the title keeps the
+//! pool has a camera along the cue. in first person the title keeps the
 //! player's camera when the player bends down, leaving the cue floating in
-//! an overhead view. Let the title use its normal view to line up the shot.
+//! an overhead view. let the title use its normal view to line up the shot.
 //!
-//! Picking up a cue selects group 0x25dcbacc on the cameras' manager
-//! (+0x940, read at +0x420d090). The script sets +0xa93 via +0x5dad9c0
-//! while aiming, including the stroke. It sets it early, while the player
-//! still walks into position. Switching then shows the player's back.
+//! picking up a cue selects group 0x25dcbacc on the cameras' manager
+//! (+0x940, read at +0x420d090). the script sets +0xa93 via +0x5dad9c0
+//! while aiming, including the stroke. it sets it early, while the player
+//! still walks into position. switching then shows the player's back.
 //!
-//! At the actual cut, the script plays the switch fade for 500 ms. Observe
+//! at the actual cut, the script plays the switch fade for 500 ms. observe
 //! that call, pass it through and ask for the title's own toggle at its next
-//! view update. Give first person back on release or after the stroke.
+//! view update. give first person back on release or after the stroke.
 
 use std::sync::OnceLock;
 
@@ -20,7 +20,7 @@ const AIMING: usize = 0xa93;
 const POOL: u32 = 0x25dc_bacc;
 const FADE: u32 = 0xb3bb_5c45;
 
-/// Script call of the title's timed effect (hash, milliseconds).
+/// script call of the title's timed effect (hash, milliseconds).
 const TIMED: usize = 0x3c2_ac70;
 pub(super) const SITE: usize = 0x3c0_fc56;
 const CALL: [u8; 5] = [0xe8, 0x15, 0xb0, 0x01, 0x00];
@@ -38,11 +38,11 @@ pub(super) struct Table {
 enum Aim {
     #[default]
     Idle,
-    /// The script asked for the cut. Its first view update picks the context.
+    /// the script asked for the cut. its first view update picks the context.
     Cut,
-    /// Only this view may retry the cut when its latch clears.
+    /// only this view may retry the cut when its latch clears.
     Waiting(usize),
-    /// Only this view may give first person back.
+    /// only this view may give first person back.
     Restore(usize),
 }
 
@@ -70,7 +70,7 @@ impl Table {
     }
 
     /// # Safety
-    /// The callback accepts the script's effect and duration.
+    /// the callback accepts the script's effect and duration.
     pub(super) unsafe fn timed(&self, effect: u32, duration: u32) {
         if effect == FADE && duration == 500 && self.aiming() == Some(true) {
             let mut aim = self.aim.lock().unwrap_or_else(|e| e.into_inner());
@@ -125,7 +125,7 @@ unsafe extern "win64" fn timed(effect: u32, duration: u32) {
 }
 
 /// # Safety
-/// As [`super::apply_asked`]. The camera fade hook checked the manager getter.
+/// as [`super::apply_asked`]. the camera fade hook checked the manager getter.
 pub(super) unsafe fn apply(base: usize, size: usize) -> Result<Patched, DetourError> {
     let regions = [
         (0x420_d090, 22, 0xbfeb_6c69_4997_0fea), // reads the group

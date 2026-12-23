@@ -14,10 +14,10 @@ pub use faults::{unprotected, unprotected_why};
 pub enum Faults {
     Afforded,
     NotAfforded,
-    /// A fault on the first write to every page after each reset, our own pages too: the listing
-    /// then costs by the pages written, not by the pages watched. Every mapping into a watched
+    /// a fault on the first write to every page after each reset, our own pages too: the listing
+    /// then costs by the pages written, not by the pages watched. every mapping into a watched
     /// reservation goes through the table, which marks the pages it maps, so a listing reads the
-    /// marks and does not ask the kernel which stretches lost their registration. A system call
+    /// marks and does not ask the kernel which stretches lost their registration. a system call
     /// writing into a reset page is `EFAULT` unless [`open`] was held across the call.
     Every,
 }
@@ -186,8 +186,8 @@ pub enum DrainItem {
     Fallback,
 }
 
-/// Drains multiple `(at, end)` page ranges in a single `mem::table` transaction when every
-/// reservation covering a range is accepted and uses `Faults::Every`. Ranges not covered by
+/// drains multiple `(at, end)` page ranges in a single `mem::table` transaction when every
+/// reservation covering a range is accepted and uses `Faults::Every`. ranges not covered by
 /// accepted `Faults::Every` reservations return [`DrainItem::Fallback`] so the caller can fall
 /// back to [`written`].
 pub fn drain_many(
@@ -205,7 +205,7 @@ pub fn drain_many(
                 out.push(DrainItem::Fallback);
                 continue;
             }
-            // Pass 1 (read-only): verify every reservation covering `[at, end)` is accepted and
+            // pass 1 (read-only): verify every reservation covering `[at, end)` is accepted and
             // uses `Faults::Every` before resetting any dirty bits.
             let mut valid = true;
             let mut cur = at;
@@ -224,7 +224,7 @@ pub fn drain_many(
                 out.push(DrainItem::Fallback);
                 continue;
             }
-            // Pass 2: drain all committed `Faults::Every` rows in `[at, end)`.
+            // pass 2: drain all committed `Faults::Every` rows in `[at, end)`.
             let mut pages = Vec::new();
             let mut cur = at;
             while cur < end {
@@ -257,7 +257,7 @@ pub fn written(at: usize, len: usize, reset: bool, max: usize) -> Result<Written
     collect(at, len, reset, max, false, false).map(|(found, _)| found)
 }
 
-/// Drain written pages and report whether lock-free dirty marks cover the watch.
+/// drain written pages and report whether lock-free dirty marks cover the watch.
 pub fn drain(at: usize, len: usize) -> Result<(Written, bool), Refusal> {
     let fast_drain = kernel::fast_drain_supported();
     collect(at, len, true, usize::MAX, true, fast_drain)
@@ -349,7 +349,7 @@ fn collect(
                         if let Ok(end) = kernel::drain(from, stop, &mut found.pages) {
                             return Ok(end);
                         }
-                        // A partial scan may already have reset a prefix. Report this
+                        // a partial scan may already have reset a prefix. report this
                         // row once and restore any registrations lost to a remap.
                         found.pages.truncate(before);
                         found.pages.extend((from..stop).step_by(PAGE));
@@ -401,7 +401,7 @@ fn kernel_listed(
     let (seen, walked) = match kernel::written(at, end - at, reset, room) {
         Ok(listed) => listed,
         Err(why) => {
-            // A walk that failed partway may have reset pages it never reported: give them back
+            // a walk that failed partway may have reset pages it never reported: give them back
             // as written (best effort: it stops at the first mapping under no registration).
             if reset {
                 let _ = kernel::unprotect(at, end - at);
@@ -431,8 +431,8 @@ fn kernel_listed(
     Ok(walked)
 }
 
-/// Whether a listing of `[at, at + len)`, all of it committed in a reservation watched with
-/// [`Faults::Every`], could list a page: false only where none was written since its reset. No
+/// whether a listing of `[at, at + len)`, all of it committed in a reservation watched with
+/// [`Faults::Every`], could list a page: false only where none was written since its reset. no
 /// lock and no system call.
 pub fn maybe_written(at: usize, len: usize) -> bool {
     pages(at, len).is_ok_and(|range| faults::any_marked(range.start, range.end))
@@ -440,7 +440,7 @@ pub fn maybe_written(at: usize, len: usize) -> bool {
 
 static WATCHES: AtomicU64 = AtomicU64::new(0);
 
-/// Changes when a watch begins or a watched reservation is released, split or joined.
+/// changes when a watch begins or a watched reservation is released, split or joined.
 pub fn watches() -> u64 {
     WATCHES.load(Ordering::Acquire)
 }
@@ -449,7 +449,7 @@ pub(super) fn released() {
     WATCHES.fetch_add(1, Ordering::AcqRel);
 }
 
-/// Faults the router took for the watch since the process began.
+/// faults the router took for the watch since the process began.
 #[cfg(test)]
 pub fn faults_taken() -> u64 {
     faults::taken()
@@ -473,7 +473,7 @@ impl Opened {
         self.given
     }
 
-    /// Whether `mprotect` refused to give a page its write access back: the system call may fail
+    /// whether `mprotect` refused to give a page its write access back: the system call may fail
     /// with `EFAULT`.
     pub fn refused(&self) -> bool {
         self.refused
@@ -486,7 +486,7 @@ impl Drop for Opened {
     }
 }
 
-/// Gives `[at, at + len)` write access until the value drops, for a system call about to write
+/// gives `[at, at + len)` write access until the value drops, for a system call about to write
 /// them: under [`Faults::Every`] a write into a page since its reset is `EFAULT` without it.
 pub fn open(at: usize, len: usize) -> Opened {
     let Ok(range) = pages(at, len) else {
@@ -567,7 +567,7 @@ pub(super) fn replace<E>(
     result
 }
 
-/// As [`replace`] for a replacement that can stop part way: it returns the end of what it replaced.
+/// as [`replace`] for a replacement that can stop part way: it returns the end of what it replaced.
 pub(super) fn replace_prefix(
     at: usize,
     end: usize,

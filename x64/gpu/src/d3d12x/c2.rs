@@ -1,5 +1,5 @@
-//! Directional depth attachments live as long as the one title device.
-//! The launch preset is immutable once published.
+//! directional depth attachments live as long as the one title device.
+//! the launch preset is immutable once published.
 use super::{
     backend::{self, NativeImageHandle, VkComponentMapping, VkImageSubresourceRange},
     descriptors::DescriptorBackend,
@@ -87,9 +87,9 @@ fn mixed_tiles_overlap_only_for_extended_sun_maps() {
     }
 }
 
-// These are the two halves of one tile list operation. Change the
+// these are the two halves of one tile list operation. change the
 // checkerboard predicate identically in count and scatter, before hashing
-// the pipeline. The title still owns all offsets, draws and indirect args.
+// the pipeline. the title still owns all offsets, draws and indirect args.
 fn full_id(len: usize, id: u32) -> Option<u32> {
     match (len, id) {
         (9152, 0x2f60_4610) => Some(0xcdaa_7624),
@@ -108,7 +108,7 @@ pub(super) fn classify(code: &mut [u8]) {
         return;
     };
     // s_andn2_b64 vcc, vcc, s[10:11] -> s_mov_b64 vcc, 0.
-    // A tile can request paired pixels even when the global bit is clear.
+    // a tile can request paired pixels even when the global bit is clear.
     let at = 0x140..0x144;
     let original = 0x8aea_0a6au32.to_le_bytes();
     if code[at.clone()] != original {
@@ -171,7 +171,7 @@ fn allocate(parent: u64, side: u32) -> Option<Map> {
         flags: 2,
     };
     let (keep, _) = vk.create_native_image(&desc, None, false)?;
-    // Transfer source/destination, sampled, depth attachment.
+    // transfer source/destination, sampled, depth attachment.
     if keep.format_info.vk_format != 124 || keep.effective_usage & 0x27 != 0x27 {
         tracing::error!(
             usage = keep.effective_usage,

@@ -1,6 +1,6 @@
 //! GPU overlay, card-grab capture, and streamed texture override services (ABI v1.1).
 
-/// A premultiplied RGBA8 external overlay frame supplied by a mod on the Vulkan present thread.
+/// a premultiplied RGBA8 external overlay frame supplied by a mod on the Vulkan present thread.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct ExternalOverlayFrame {
@@ -9,7 +9,7 @@ pub struct ExternalOverlayFrame {
     pub generation: u64,
     pub rgba_ptr: *const u8,
     pub rgba_len: usize,
-    /// Normalized `[left, top, right, bottom]` in `0..=1`; `[0.0, 0.0, 1.0, 1.0]` for full screen.
+    /// normalized `[left, top, right, bottom]` in `0..=1`; `[0.0, 0.0, 1.0, 1.0]` for full screen.
     pub placement: [f32; 4],
 }
 
@@ -26,8 +26,8 @@ impl Default for ExternalOverlayFrame {
     }
 }
 
-/// Callback invoked on the present thread to fetch an external RGBA8 overlay frame.
-/// Return `true` after populating `out_frame` to display the overlay, or `false` to hide it.
+/// callback invoked on the present thread to fetch an external RGBA8 overlay frame.
+/// return `true` after populating `out_frame` to display the overlay, or `false` to hide it.
 pub type ExternalOverlayProviderFn = unsafe extern "C" fn(
     user: usize,
     width: u32,
@@ -35,10 +35,10 @@ pub type ExternalOverlayProviderFn = unsafe extern "C" fn(
     out_frame: *mut ExternalOverlayFrame,
 ) -> bool;
 
-/// Notification callback invoked when a pending card-grab frame finishes GPU readback.
+/// notification callback invoked when a pending card-grab frame finishes GPU readback.
 pub type CardGrabNotifyFn = unsafe extern "C" fn(user: usize);
 
-/// Callback receiving a completed card-grab frame synchronously inside `card_grab_take_cropped`.
+/// callback receiving a completed card-grab frame synchronously inside `card_grab_take_cropped`.
 pub type CardGrabTakeFn = unsafe extern "C" fn(
     user: usize,
     seq: u32,
@@ -50,7 +50,7 @@ pub type CardGrabTakeFn = unsafe extern "C" fn(
     rgba_len: usize,
 );
 
-/// Callback invoked on the decoded RGBA8 band `[v_min, v_max]` of a runtime-registered custom BC7
+/// callback invoked on the decoded RGBA8 band `[v_min, v_max]` of a runtime-registered custom BC7
 /// texture override (`rgba` holds `w * h * 4` bytes starting at row `y0` within `uv_w x uv_h`).
 pub type CustomBc7PatchFn = unsafe extern "C" fn(
     rgba: *mut u8,
@@ -63,7 +63,7 @@ pub type CustomBc7PatchFn = unsafe extern "C" fn(
     user_data: usize,
 );
 
-/// Raw C-ABI v1.1 table for external overlay composition, card-grab readback, and texture overrides.
+/// raw C-ABI v1.1 table for external overlay composition, card-grab readback, and texture overrides.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct GpuExtApi {
@@ -107,13 +107,13 @@ pub struct GpuExtApi {
     pub tex_bump_custom_bc7: unsafe extern "C" fn(ctx: usize, name_hash: u64) -> bool,
 }
 
-/// Ergonomic Rust wrapper around [`GpuExtApi`].
+/// ergonomic Rust wrapper around [`GpuExtApi`].
 #[derive(Clone, Copy)]
 pub struct GpuExt {
     api: GpuExtApi,
 }
 
-/// Completed GPU card-grab result: `(seq, width, height, crop_rect, rgba)`.
+/// completed GPU card-grab result: `(seq, width, height, crop_rect, rgba)`.
 pub type CardGrabFrame = (u32, u32, u32, Option<[u32; 4]>, Vec<u8>);
 
 impl GpuExt {
@@ -125,10 +125,10 @@ impl GpuExt {
         &self.api
     }
 
-    /// Registers or clears (`None`) an external premultiplied-RGBA8 overlay provider.
+    /// registers or clears (`None`) an external premultiplied-RGBA8 overlay provider.
     ///
     /// # Safety
-    /// When `provider` is `Some`, it and `user` must remain valid until cleared or mod shutdown.
+    /// when `provider` is `Some`, it and `user` must remain valid until cleared or mod shutdown.
     pub unsafe fn set_external_overlay(
         &self,
         provider: Option<ExternalOverlayProviderFn>,
@@ -137,10 +137,10 @@ impl GpuExt {
         unsafe { (self.api.set_external_overlay)(self.api.ctx, provider, user) };
     }
 
-    /// Registers or clears (`None`) a wake callback invoked when a card grab finishes.
+    /// registers or clears (`None`) a wake callback invoked when a card grab finishes.
     ///
     /// # Safety
-    /// When `cb` is `Some`, it and `user` must remain valid until cleared or mod shutdown.
+    /// when `cb` is `Some`, it and `user` must remain valid until cleared or mod shutdown.
     pub unsafe fn card_grab_set_notify(&self, cb: Option<CardGrabNotifyFn>, user: usize) {
         unsafe { (self.api.card_grab_set_notify)(self.api.ctx, cb, user) };
     }
@@ -164,7 +164,7 @@ impl GpuExt {
         unsafe { (self.api.card_grab_has_ready)(self.api.ctx) }
     }
 
-    /// Takes the next ready card-grab frame by invoking `cb` synchronously with borrowed RGBA data.
+    /// takes the next ready card-grab frame by invoking `cb` synchronously with borrowed RGBA data.
     ///
     /// # Safety
     /// `cb` must treat `rect` and `rgba_ptr[..rgba_len]` as valid only for the call's duration.
@@ -172,7 +172,7 @@ impl GpuExt {
         unsafe { (self.api.card_grab_take_cropped)(self.api.ctx, cb, user) }
     }
 
-    /// Takes the next ready card-grab frame, copying its RGBA bytes into a `Vec<u8>`.
+    /// takes the next ready card-grab frame, copying its RGBA bytes into a `Vec<u8>`.
     pub fn card_grab_take_cropped(&self) -> Option<CardGrabFrame> {
         unsafe extern "C" fn collect(
             user: usize,
@@ -273,7 +273,7 @@ impl GpuExt {
         unsafe { (self.api.tex_private_eye_texture)(self.api.ctx) }
     }
 
-    /// Registers a custom BC7 texture patch callback for `name_hash` over UV band `[v_min, v_max]`.
+    /// registers a custom BC7 texture patch callback for `name_hash` over UV band `[v_min, v_max]`.
     ///
     /// # Safety
     /// `patch` and `user_data` must remain valid for as long as the texture override may run.

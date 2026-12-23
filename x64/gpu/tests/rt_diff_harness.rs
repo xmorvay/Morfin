@@ -17,7 +17,7 @@ const WALK_IO: ComputeIo = ComputeIo {
     threads: [64, 1, 1],
 };
 
-/// Push SGPR layout:
+/// push SGPR layout:
 ///   s[0:1]  = WALK_RAYS (64-byte RayInput records)
 ///   s[2:3]  = WALK_OUT  (16-byte `[prim_id, t_bits, u_bits, v_bits]` outputs)
 ///   s4      = root_ptr
@@ -107,7 +107,7 @@ fn assemble_console_bvh64_walk() -> Vec<u8> {
     a.op("s_and_saveexec_b64", Some(Arg::S(22)), &[Arg::S(VCC)]);
     a.branch(S_CBRANCH_EXECZ, l_skip_hit);
     a.op("v_mov_b32", Some(Arg::V(6)), &[Arg::V(29)]);
-    // Read PrimitiveIndex from leaf byte offset `((v4 >> 3) << 6) + 0x34 + ((v4 & 1) << 2)`
+    // read PrimitiveIndex from leaf byte offset `((v4 >> 3) << 6) + 0x34 + ((v4 & 1) << 2)`
     a.op("v_and_b32", Some(Arg::V(31)), &[Arg::Lit(0x1fff_fff8), Arg::V(4)]);
     a.op("v_lshlrev_b32", Some(Arg::V(31)), &[Arg::Code(128 + 3), Arg::V(31)]);
     a.op("v_and_b32", Some(Arg::V(27)), &[Arg::Code(128 + 1), Arg::V(4)]);

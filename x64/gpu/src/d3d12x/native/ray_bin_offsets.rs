@@ -1,13 +1,13 @@
 use morfin_shader::{HostGfx, ResourceType, RootType, ShaderOptions, UsedResource};
 use sha2::{Digest, Sha256};
 
-// CS_GenerateRayBinOffsets (dfd3007e). A second program has the same short name.
+// CS_GenerateRayBinOffsets (dfd3007e). a second program has the same short name.
 const RAY_BIN_OFFSETS: [u8; 32] = [
     0xdb, 0xc4, 0x51, 0x14, 0x0f, 0xb3, 0x05, 0x62, 0x5b, 0xa3, 0xd8, 0x44, 0x2f, 0x77, 0xa1, 0x69,
     0x37, 0x22, 0x29, 0xe0, 0x5e, 0xd4, 0x2d, 0xf4, 0xcb, 0x05, 0x0c, 0xb0, 0x36, 0xbb, 0x8a, 0x0d,
 ];
 
-// The fifth descriptor in the table pointed to by s5 supplies the
+// the fifth descriptor in the table pointed to by s5 supplies the
 // grid dimensions and the number of pages per tile.
 const GRID: UsedResource = UsedResource {
     kind: ResourceType::Cbv,

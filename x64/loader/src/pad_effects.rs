@@ -18,7 +18,7 @@ type EffectKind = extern "win64" fn(*const u8) -> i32;
 
 static ORIGINAL: AtomicUsize = AtomicUsize::new(0);
 static SHOW: AtomicBool = AtomicBool::new(false);
-/// The title's trigger effects reach the pad; off, both triggers are sent free of any effect.
+/// the title's trigger effects reach the pad; off, both triggers are sent free of any effect.
 static ADAPTIVE: AtomicBool = AtomicBool::new(true);
 /// DualSense adaptive trigger strength scalar in `0.0..=1.0`, stored as `f32::to_bits`.
 static TRIGGER_STRENGTH: AtomicU32 = AtomicU32::new(1.0f32.to_bits());
@@ -31,7 +31,7 @@ morfin_heart::bounded!(
     slider 0.0 ..= 1.0 by 0.05
 );
 
-/// Light bar brightness scalar in `0.0..=1.0`, stored as `f32::to_bits`.
+/// light bar brightness scalar in `0.0..=1.0`, stored as `f32::to_bits`.
 static LIGHT_BAR_BRIGHTNESS: AtomicU32 = AtomicU32::new(1.0f32.to_bits());
 
 morfin_heart::bounded!(
@@ -174,7 +174,7 @@ pub fn set_light_bar_level(value: LightBarLevel) {
     }
 }
 
-/// Pending menu choices must survive title output updates without changing the
+/// pending menu choices must survive title output updates without changing the
 /// saved settings that the menu compares against when it closes.
 #[derive(Clone, Copy)]
 pub struct LightBarPreview {
@@ -285,7 +285,7 @@ fn player_indicator_for(brightness: f32) -> (u8, u8) {
 
 impl State {
     fn stop_vibration(&mut self) {
-        // Clear both the current report and the records used when settings change.
+        // clear both the current report and the records used when settings change.
         for effect in self.records.iter_mut().chain(&mut self.out.triggers) {
             if matches!(effect, Some(Trigger::Vibration { .. } | Trigger::MultiVibration { .. })) {
                 *effect = Some(Trigger::Off);
@@ -421,12 +421,12 @@ pub(crate) fn stop_trigger_vibration() {
     }
 }
 
-/// Whether the title's trigger effects reach the pad.
+/// whether the title's trigger effects reach the pad.
 pub fn adaptive_triggers() -> bool {
     ADAPTIVE.load(Ordering::Relaxed)
 }
 
-/// Lets the title's trigger effects reach the pad, or frees both triggers, at once. The title's latest
+/// lets the title's trigger effects reach the pad, or frees both triggers, at once. the title's latest
 /// effects are kept either way, so switching back on restores the one in use.
 pub fn set_adaptive_triggers(on: bool) {
     let mut state = STATE.lock().unwrap_or_else(|e| e.into_inner());
@@ -447,7 +447,7 @@ pub fn trigger_strength() -> TriggerStrength {
     TriggerStrength::new(raw).unwrap_or_default()
 }
 
-/// Scales DualSense adaptive trigger strengths live without losing the title's latest effects.
+/// scales DualSense adaptive trigger strengths live without losing the title's latest effects.
 pub fn set_trigger_strength(strength: TriggerStrength) {
     let level = strength.get();
     let prev = f32::from_bits(TRIGGER_STRENGTH.swap(level.to_bits(), Ordering::Relaxed));
@@ -478,7 +478,7 @@ pub fn light_bar_brightness() -> LightBarBrightness {
     LightBarBrightness::new(raw).unwrap_or_default()
 }
 
-/// Sets DualSense and DualShock 4 light bar brightness live. The title's latest color is kept so raising
+/// sets DualSense and DualShock 4 light bar brightness live. the title's latest color is kept so raising
 /// brightness back above 0 restores it.
 pub fn set_light_bar_brightness(brightness: LightBarBrightness) {
     let level = brightness.get();
@@ -533,7 +533,7 @@ extern "win64" fn hook(pad: usize, list: *const EffectList) {
 }
 
 /// # Safety
-/// The retail image at `base` is mapped for `size` bytes and has yet to run.
+/// the retail image at `base` is mapped for `size` bytes and has yet to run.
 pub unsafe fn install_asked(base: usize, size: usize) {
     if SLOT + 8 > size || HANDLER >= size {
         return;
@@ -604,7 +604,7 @@ mod tests {
 
         state.stop_vibration();
         assert_eq!(state.out.triggers, [Some(Trigger::Off); 2]);
-        // The next report must not replay the cached vibration on the other trigger.
+        // the next report must not replay the cached vibration on the other trigger.
         apply(&mut state, 4, &fields);
         state.send(true);
         assert!(matches!(state.out.triggers, [Some(Trigger::Off), Some(Trigger::Weapon { .. })]));
@@ -613,7 +613,7 @@ mod tests {
     #[test]
     fn switched_off_triggers_go_free_and_switching_on_restores_the_titles_latest_effect() {
         let mut state = empty_state();
-        // The title's weapon effect (kind 4) on the right trigger (target 3): start 2, end 7, strength 8.
+        // the title's weapon effect (kind 4) on the right trigger (target 3): start 2, end 7, strength 8.
         let mut fields = [0u8; 24];
         fields[0] = 3;
         fields[8..11].copy_from_slice(&[2, 7, 8]);
@@ -697,7 +697,7 @@ mod tests {
             raw_light_bar: None,
             out: Output::default(),
         };
-        // Dimming or turning off before the title sends a color scales LIGHT_BAR_DEFAULT and updates player LEDs.
+        // dimming or turning off before the title sends a color scales LIGHT_BAR_DEFAULT and updates player LEDs.
         state.apply_light_bar(0.5);
         assert_eq!(state.out.light_bar, Some([0, 0, 32]));
         assert_eq!(state.out.player_indicator, Some((0x04, 1)));
@@ -705,7 +705,7 @@ mod tests {
         assert_eq!(state.out.light_bar, Some([0, 0, 0]));
         assert_eq!(state.out.player_indicator, Some((0x00, 2)));
 
-        // Title sets light bar (kind 1, target 4) to [100, 200, 40].
+        // title sets light bar (kind 1, target 4) to [100, 200, 40].
         let mut fields = [0u8; 24];
         fields[0] = 4;
         fields[8..11].copy_from_slice(&[100, 200, 40]);

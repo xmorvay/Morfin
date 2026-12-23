@@ -33,7 +33,7 @@ impl Checks for DepthOfField {
     }
 }
 
-/// In the title's set-up of a pass's shared resources (0x204CB0): the test of the pass type that
+/// in the title's set-up of a pass's shared resources (0x204CB0): the test of the pass type that
 /// sends types 0xB and 0x2B to bind the title's black texture and far depth over the scene copy
 /// and depth glass refracts, which the same function bound at 0x204FE0.
 #[derive(Debug, Clone, Copy)]

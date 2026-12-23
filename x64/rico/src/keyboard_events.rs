@@ -1,4 +1,4 @@
-//! The title subscribes its event buffer (`+0x41c94d0`) to the first pad and none to the keyboard (registry slot 0); each RAGE device keeps a null-terminated subscriber list `{object, handler, next}` at `device+8`.
+//! the title subscribes its event buffer (`+0x41c94d0`) to the first pad and none to the keyboard (registry slot 0); each RAGE device keeps a null-terminated subscriber list `{object, handler, next}` at `device+8`.
 
 mod exclusive;
 mod listen;
@@ -8,7 +8,7 @@ mod typing;
 
 pub(crate) use typing::{left as typing_left, on as typing_on, screen as typing_screen_up};
 
-/// The title asked for a trigger's prompt picture: the typing test's screen is drawing it.
+/// the title asked for a trigger's prompt picture: the typing test's screen is drawing it.
 pub(crate) fn note_trigger_prompt() {
     typing::note_prompt(rotate_ms());
 }
@@ -92,7 +92,7 @@ unsafe extern "win64" fn relay(me: *mut c_void, event: *const Event) {
     }
 }
 
-// Input system 0x14ab77b90 has count at +0x44 and array at +0x48; each 0x160-byte action has binding-list pointer at +0x08 and id at +0x128. Each binding-list entry +0x10 points to `{capacity, count, records}` (12 B `{source, second_or_0xf000, flags}`).
+// input system 0x14ab77b90 has count at +0x44 and array at +0x48; each 0x160-byte action has binding-list pointer at +0x08 and id at +0x128. each binding-list entry +0x10 points to `{capacity, count, records}` (12 B `{source, second_or_0xf000, flags}`).
 const ACTION_COUNT: usize = 0xab7_7bd4;
 const ACTION_ARRAY: usize = 0xab7_7bd8;
 const PAD_INDEX: u32 = 1;
@@ -104,7 +104,7 @@ static KEY_MAP: morfin_probe::Mutex<Vec<KeyEntry>> = morfin_probe::Mutex::new(Ve
 pub const MOVEMENT: [(&str, &str); 4] =
     [("MOVE_FORWARD", "W"), ("MOVE_BACK", "S"), ("MOVE_LEFT", "A"), ("MOVE_RIGHT", "D")];
 
-/// Optional right stick aliases, useful on keyboards without a number pad.
+/// optional right stick aliases, useful on keyboards without a number pad.
 pub const LOOK: [&str; 4] = ["LOOK_UP", "LOOK_DOWN", "LOOK_LEFT", "LOOK_RIGHT"];
 static LOOK_KEYS: std::sync::OnceLock<[u32; 4]> = std::sync::OnceLock::new();
 
@@ -199,7 +199,7 @@ fn rekeyed(vk: u32, keys: [u32; 4]) -> u32 {
     }
 }
 
-// A profile can give a throttle action its own key. Free its old native
+// a profile can give a throttle action its own key. free its old native
 // movement key for pitch without changing ground driving or other profiles.
 fn flight_bindings(map: &mut [KeyEntry], deep: &[(u32, Vec<u32>)], moves: [u32; 4]) {
     for (key, throttle, pitch) in [
@@ -229,7 +229,7 @@ fn moved(map: Vec<KeyEntry>, keys: [u32; 4]) -> Vec<KeyEntry> {
     out
 }
 
-/// The action whose activity tells play from a menu: on foot and in vehicles it is active (+0x158
+/// the action whose activity tells play from a menu: on foot and in vehicles it is active (+0x158
 /// bit 2); the pause menu and the like turn it off (seen in the title: 0x0a in play, 0x08 in a menu).
 const PLAY_ACTION: u32 = 0x8fd0_15d8; // INPUT_MOVE_UP_ONLY
 const MAP_MOVE_ACTION: u32 = 0x6140_af6c;
@@ -268,7 +268,7 @@ const VEH_ACCEL_ACTION: u32 = 0x5b9f_d4e2;
 const RADIAL_SLOT_NEXT: u32 = 0xe71f_89b8; // INPUT_RADIAL_MENU_SLOT_NAV_NEXT
 const RADIAL_SLOT_PREV: u32 = 0x93d6_723f; // INPUT_RADIAL_MENU_SLOT_NAV_PREV
 const SELECT_NEXT_WHEEL: u32 = 0x77e5_6fb3;
-/// The weapon wheel's own Weapons / Items tab action (unnamed, the pad's RB there): on only while a weapon wheel shows,
+/// the weapon wheel's own Weapons / Items tab action (unnamed, the pad's RB there): on only while a weapon wheel shows,
 /// the one in a vehicle too, where the radial slot actions stay off.
 const WEAPON_WHEEL_TAB: u32 = 0x7bf4_4e8b;
 /// INPUT_VEH_CAR_AIM (the pad's LB in a car).
@@ -277,7 +277,7 @@ const OPEN_WHEEL_ACTION: u32 = 0xac4b_d4f1;
 const OPEN_EMOTE_WHEEL: u32 = 0xe2b5_57a3;
 const SELECT_ITEM_WHEEL: u32 = 0x1f6d_95e5;
 const VEH_RADIO_ACTION: u32 = 0x22e0_f7e7;
-/// INPUT_VEH_RADIO_WHEEL: the radio wheel. In a car NEXT_RADIO was off and this one is what the
+/// INPUT_VEH_RADIO_WHEEL: the radio wheel. in a car NEXT_RADIO was off and this one is what the
 const VEH_RADIO_WHEEL: u32 = joaat("INPUT_VEH_RADIO_WHEEL");
 
 fn is_radio(id: u32) -> bool {
@@ -300,14 +300,14 @@ pub static SETTINGS_MENU_OPEN: std::sync::atomic::AtomicBool =
 pub(crate) static LURING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 pub static IN_MINIGAME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// The hotwiring minigame's left stick X action (unnamed; on only while it is on screen, run
-/// 2026-12-04 `dev.rico.listen`: on in both hotwire rounds, off while driving and on foot). Its
+/// the hotwiring minigame's left stick X action (unnamed; on only while it is on screen, run
+/// 2026-12-04 `dev.rico.listen`: on in both hotwire rounds, off while driving and on foot). its
 /// left Y, right X and right Y are 0xd155cccb, 0xbd2044f6 and 0x1aaae62a.
 const HOTWIRE_ACTION: u32 = 0xf742_c141;
 
 pub static IN_HOTWIRE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// What the gym screens (the leg press and its like) have on that play on foot has not: both
+/// what the gym screens (the leg press and its like) have on that play on foot has not: both
 /// script triggers, with the minigames' quit.
 const SCRIPT_TRIGGERS: [u32; 3] = [
     joaat("INPUT_SCRIPT_LT"),
@@ -315,20 +315,20 @@ const SCRIPT_TRIGGERS: [u32; 3] = [
     joaat("INPUT_MINIGAME_QUIT"),
 ];
 
-/// A key the binds give the minigames' quit: the typing test leaves it to the screen, so a quit
+/// a key the binds give the minigames' quit: the typing test leaves it to the screen, so a quit
 /// bound to a letter still leaves.
 fn quits_minigame(key: u32) -> bool {
     let quit = SCRIPT_TRIGGERS[2];
     BY_ACTION.lock().unwrap_or_else(|p| p.into_inner()).iter().any(|(id, keys)| *id == quit && keys.contains(&key))
 }
 
-/// Whether the typing test drives the triggers: a screen that reads both script triggers with
+/// whether the typing test drives the triggers: a screen that reads both script triggers with
 /// walking off and the keyboard in use.
 fn typing_screen(walking: bool, script_triggers: bool, pad_in_use: bool) -> bool {
     script_triggers && !walking && !pad_in_use
 }
 
-/// Right-stick actions seen in recorded listen rounds; others are logged only ([`log_unseen_right_stick`]), a screen that reads the stick for itself gets its own rule once a run names it.
+/// right-stick actions seen in recorded listen rounds; others are logged only ([`log_unseen_right_stick`]), a screen that reads the stick for itself gets its own rule once a run names it.
 const RIGHT_STICK_SEEN: [u32; 47] = [
     0x00c2_7653, 0x08f8_bc6d, 0x3909_48dc, 0x3d23_549a, 0x4685_aa33, 0x5a0d_179f, 0x6bc9_04fc,
     0x8ca2_e22a, 0x91b0_43f1, 0xa1eb_1353, 0xa987_235f, 0xb6f3_e4fe, 0xbd20_44f6, 0xc3f3_5f77,
@@ -339,13 +339,13 @@ const RIGHT_STICK_SEEN: [u32; 47] = [
     0x7043_ca3e, 0x2ceb_131b, 0x69cf_4b1f, 0x7e8d_b55c, CUE_AIM,
 ];
 
-/// The pool cue reads the horizontal stick while INPUT_LOOK_LR is still active.
+/// the pool cue reads the horizontal stick while INPUT_LOOK_LR is still active.
 const CUE_AIM: u32 = 0xeafa_d9ba;
 pub static CUE_AIM_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 const LOOK_LR: u32 = joaat("INPUT_LOOK_LR");
 
-/// The title's picture of the right stick turned around: screens that read the stick's angle ask for it every frame it shows.
+/// the title's picture of the right stick turned around: screens that read the stick's angle ask for it every frame it shows.
 const ROTATE_PICTURE: u32 = 26;
 
 static ROTATE_ASKED_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -361,21 +361,21 @@ fn rotate_ms() -> u64 {
     (rotate_clock().elapsed().as_millis() as u64).max(1)
 }
 
-/// The last time INPUT_AIM was seen held (`rotate_clock` ms, 0 = never). The title also asks for
+/// the last time INPUT_AIM was seen held (`rotate_clock` ms, 0 = never). the title also asks for
 /// picture 26 as an aim begins, 70–140 ms after the aim's press; a lockpick never has INPUT_AIM
 /// held.
 static AIM_SEEN_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// Asks this soon after INPUT_AIM was last held still belong to the aim (the title may redraw
+/// asks this soon after INPUT_AIM was last held still belong to the aim (the title may redraw
 /// the aim's hint as it ends).
 const ROTATE_AIM_GRACE_MS: u64 = 300;
 
-/// Whether an ask for picture 26 at `now` is a screen that reads the stick's angle, not an aim.
+/// whether an ask for picture 26 at `now` is a screen that reads the stick's angle, not an aim.
 fn rotate_ask_counts(now: u64, aim_seen: u64) -> bool {
     aim_seen == 0 || now.saturating_sub(aim_seen) > ROTATE_AIM_GRACE_MS
 }
 
-/// Whether the mouse goes on the right stick for a screen that reads its angle: a counted ask
+/// whether the mouse goes on the right stick for a screen that reads its angle: a counted ask
 /// within the hold, and no aim now.
 fn rotate_up(now: u64, asked: u64, aiming: bool) -> bool {
     !aiming && asked != 0 && now.saturating_sub(asked) <= ROTATE_PROMPT_HOLD_MS
@@ -387,9 +387,9 @@ fn note_aim(aiming: bool, now: u64) {
     }
 }
 
-/// The title's right-stick pictures a screen that reads the stick draws: the stick pushed one way
-/// (21–24), the stick (25, 26), moved (29, 59). Its lock-on pictures (27, 28: the next target) are
-/// the camera's. A borescope's BEND showed the stick while the mouse moved nothing.
+/// the title's right-stick pictures a screen that reads the stick draws: the stick pushed one way
+/// (21–24), the stick (25, 26), moved (29, 59). its lock-on pictures (27, 28: the next target) are
+/// the camera's. a borescope's BEND showed the stick while the mouse moved nothing.
 fn stick_screen_picture(number: u32) -> bool {
     number == ROTATE_PICTURE || matches!(number, 21..=26 | 29 | 59)
 }
@@ -421,21 +421,21 @@ pub(crate) fn note_prompt_picture(number: u32) {
     }
 }
 
-/// Where a screen that reads the right stick's angle is: its prompt (picture 26) asked, and the
+/// where a screen that reads the right stick's angle is: its prompt (picture 26) asked, and the
 /// camera's look (INPUT_LOOK_LR) on the right stick or not.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Rotate {
-    /// No such screen: the prompt not asked, or asked with the look still on the right stick (a
+    /// no such screen: the prompt not asked, or asked with the look still on the right stick (a
     /// hint that only shows the picture: up for two minutes on foot and driving, 2026-12-11 00:26).
     Idle,
-    /// The prompt asked and the look off the right stick: the screen has the stick.
+    /// the prompt asked and the look off the right stick: the screen has the stick.
     LookOff,
-    /// The look came back while the prompt was still asked: the screen is over and its hint is
-    /// fading. Until the prompt stops being asked.
+    /// the look came back while the prompt was still asked: the screen is over and its hint is
+    /// fading. until the prompt stops being asked.
     Ended,
 }
 
-/// One step of [`Rotate`]: the next state, and whether the mouse goes on the right stick.
+/// one step of [`Rotate`]: the next state, and whether the mouse goes on the right stick.
 fn rotate_step(state: Rotate, asked: bool, look: bool) -> (Rotate, bool) {
     match (state, asked, look) {
         (_, false, _) => (Rotate::Idle, false),
@@ -445,7 +445,7 @@ fn rotate_step(state: Rotate, asked: bool, look: bool) -> (Rotate, bool) {
     }
 }
 
-/// Whether the mouse goes on the right stick for a screen that reads its angle: its prompt asked
+/// whether the mouse goes on the right stick for a screen that reads its angle: its prompt asked
 /// with the camera's look off the right stick, until the look comes back (a hint beside a live
 /// camera, or one still up after a lock breaks, would turn the camera with the stick held at its
 /// edge).
@@ -470,7 +470,7 @@ fn rotate_prompt_up() -> bool {
 /// INPUT_CELLPHONE_ZOOM: on while the phone is up (the camera zooms on it, the d-pad's up / down).
 const CELLPHONE_ZOOM: u32 = joaat("INPUT_CELLPHONE_ZOOM");
 
-/// Whether the phone is up (its zoom action is on): the mouse wheel then works its d-pad up / down,
+/// whether the phone is up (its zoom action is on): the mouse wheel then works its d-pad up / down,
 /// as the arrows do, so it zooms the camera; the wheel's own keys reach only the sniper zoom actions.
 pub fn phone_up() -> bool {
     static CACHED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -522,7 +522,7 @@ fn log_unseen_right_stick(base: usize, unseen: &[u32], look: bool) {
     );
 }
 
-/// Use the physical d-pad-down binding even before the game's HUD action is active.
+/// use the physical d-pad-down binding even before the game's HUD action is active.
 pub(crate) fn reveal_hud_held() -> bool {
     let base = IMAGE.load(Ordering::Relaxed);
     let key = pad_home(DPAD_DOWN).unwrap_or(u32::from(b'Z'));
@@ -566,7 +566,7 @@ fn own_key(id: u32) -> Option<u32> {
                 .and_then(|d| d.iter().find(|(_, ids)| ids.contains(&id)))
                 .map(|(vk, _)| *vk)
         })
-        // An action with no key of its own that took its button's home key.
+        // an action with no key of its own that took its button's home key.
         .or_else(|| HOMED.lock().unwrap_or_else(|p| p.into_inner()).iter().find(|h| h.0 == id).map(|h| h.1))
         .map(real_key)
 }
@@ -601,7 +601,7 @@ fn native_prompt_key(
         let Some((first, sources)) = resolve(&actions) else {
             continue;
         };
-        // A directional picture asks for the half this key sends, including its native line's minus.
+        // a directional picture asks for the half this key sends, including its native line's minus.
         let sources = signed(*vk, first, sources, negated);
         let Some(&(source, _, value)) = sources.first() else {
             continue;
@@ -621,7 +621,7 @@ pub(crate) fn aim_key() -> Option<u32> {
     key_for_action(base, joaat("INPUT_AIM"), 0x3009, None)
 }
 
-/// Whether INPUT_AIM's key is down in the title's own keyboard state (right click by default).
+/// whether INPUT_AIM's key is down in the title's own keyboard state (right click by default).
 pub(crate) fn aim_key_held() -> bool {
     let base = IMAGE.load(Ordering::Relaxed);
     base != 0 && aim_key().is_some_and(|vk| vk <= 0xff && key_down_in_title(base, vk))
@@ -656,7 +656,7 @@ pub(crate) fn borrowed_prompt_key(audit: &[(u32, Option<u32>, bool)]) -> Option<
     (!ids.is_empty()).then_some((shown, ids))
 }
 
-// The title's own threads free and rebuild its arrays while ours walk them: read through the
+// the title's own threads free and rebuild its arrays while ours walk them: read through the
 // guard, 0 where nothing is mapped.
 fn read8(at: usize) -> u8 {
     title::read(at).unwrap_or(0)
@@ -729,7 +729,7 @@ pub(crate) fn minigame_now() -> bool {
     !IN_MENU.load(Ordering::Relaxed) && action_active(action)
 }
 
-/// The on-foot move actions (the left stick): INPUT_MOVE_LR, INPUT_MOVE_UD. Active in a menu
+/// the on-foot move actions (the left stick): INPUT_MOVE_LR, INPUT_MOVE_UD. active in a menu
 /// only where something moves freely in it: photo mode's camera (dev.rico.listen binding audit,
 /// 2026-12-05: active there, not on the map nor in the pause menu).
 const MOVE_LR: u32 = joaat("INPUT_MOVE_LR");
@@ -787,7 +787,7 @@ pub fn minigame_left() -> (f32, f32) {
 }
 
 fn set_in_wheel(on: bool) {
-    // A new press cannot borrow confirmation from the previous hold.
+    // a new press cannot borrow confirmation from the previous hold.
     WHEEL_TABS_ACTIVE.store(false, Ordering::Relaxed);
     IN_WHEEL.store(on, Ordering::Relaxed);
     if !on {
@@ -797,7 +797,7 @@ fn set_in_wheel(on: bool) {
 
 static WEAPON_WHEEL: AtomicBool = AtomicBool::new(false);
 
-// Mouse motion can select a slot from key-down. Only show the pointer once
+// mouse motion can select a slot from key-down. only show the pointer once
 // the title enables the wheel's tabs, so a quick tap keeps the pointer locked.
 static WHEEL_TABS_ACTIVE: AtomicBool = AtomicBool::new(false);
 
@@ -809,7 +809,7 @@ fn wheel_key_opens() -> bool {
     !prompt_shown_for(0xb8cf_12de)
 }
 
-// The opening key owns the hold until release. Only seed the pointer once, so the
+// the opening key owns the hold until release. only seed the pointer once, so the
 // mouse can change slots without fighting the held key.
 pub fn wheel_start_slot() -> Option<usize> {
     let hold = WHEEL_HOLD.lock().unwrap_or_else(|p| p.into_inner());
@@ -826,7 +826,7 @@ fn bound_slot(key: u32) -> Option<usize> {
 }
 
 fn digit_slot(key: u32, ids: &[u32]) -> Option<usize> {
-    // The two LB actions keep the wheel open after the initial press. Leave
+    // the two LB actions keep the wheel open after the initial press. leave
     // custom keys with unrelated actions on their normal route.
     let wheel = [OPEN_WHEEL_ACTION, 0xc294_bf44, 0x16b3_b441];
     if ids.len() != wheel.len() || !wheel.iter().all(|id| ids.contains(id)) {
@@ -841,7 +841,7 @@ fn digit_slot(key: u32, ids: &[u32]) -> Option<usize> {
     }
 }
 
-// Another open key (normally Tab) can outlast the digit. Transfer ownership
+// another open key (normally Tab) can outlast the digit. transfer ownership
 // without starting a new wheel or moving the pointer back to its centre.
 fn remaining_opener(held: &[DeepPress], binds: &[(u32, Vec<u32>)]) -> Option<u32> {
     held.iter().find_map(|press| {
@@ -854,8 +854,8 @@ fn weapon_wheel_open() -> bool {
     IN_WHEEL.load(Ordering::Relaxed) && WEAPON_WHEEL.load(Ordering::Relaxed)
 }
 
-/// A wheel's key opened one since its actions were last off: only then do the
-/// wheel's own actions say it is open. In the first mission's boat the title
+/// a wheel's key opened one since its actions were last off: only then do the
+/// wheel's own actions say it is open. in the first mission's boat the title
 /// turned them on with no wheel open (its prompt to open one, session
 /// play-1202-2047, 7 s before Tab): the mouse drove the wheel's held stick, and
 /// a slight move turned the camera on and on.
@@ -869,7 +869,7 @@ static WALKING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::n
 static WHEEL_HOLD: morfin_probe::Mutex<Option<(u32, std::time::Instant, std::time::Duration)>> =
     morfin_probe::Mutex::new(None);
 
-/// Off by default: the ramp's steps after the first reach the title only in the stand-in pad's reading ([`held_axes`]),
+/// off by default: the ramp's steps after the first reach the title only in the stand-in pad's reading ([`held_axes`]),
 /// which it reads only while the pad is claimed, so steering stayed at the first steps (about a tenth of full lock).
 struct SteerRamp {
     current: f32,
@@ -958,12 +958,12 @@ enum MapVia {
     Pause { since: std::time::Instant },
     Menu { since: std::time::Instant },
     Accept { shown: std::time::Instant, tap: std::time::Instant, down: bool, taps: u32 },
-    /// The list took the accept; the map is coming.
+    /// the list took the accept; the map is coming.
     Opening { since: std::time::Instant },
-    /// The map is up; when it closes back to the pause list, that list is closed too.
+    /// the map is up; when it closes back to the pause list, that list is closed too.
     Map,
     Closing { since: std::time::Instant },
-    /// Back on the pause list: Esc tapped like Enter on the way in, until the list goes.
+    /// back on the pause list: Esc tapped like Enter on the way in, until the list goes.
     Back { shown: std::time::Instant, tap: std::time::Instant, down: bool, taps: u32 },
 }
 
@@ -1086,7 +1086,7 @@ fn map_via_pause_poll(object: usize, handler: Handler) {
         }
         MapVia::Map if !map => MapVia::Closing { since: now },
         MapVia::Closing { .. } if map => MapVia::Map,
-        // Closed back to the pause list M opened: close that too, back to play.
+        // closed back to the pause list M opened: close that too, back to play.
         MapVia::Closing { .. } if menu => MapVia::Back { shown: now, tap: now, down: false, taps: 0 },
         MapVia::Closing { since } if after(since, MapVia::WAIT) => MapVia::Idle,
         MapVia::Back { shown, tap, down: true, taps } if after(tap, MapVia::HOLD) => {
@@ -1111,8 +1111,8 @@ fn map_via_pause_poll(object: usize, handler: Handler) {
     }
 }
 
-/// How long a weapon wheel key's hold counts as the wheel before the wheel's own actions say so.
-/// They come on a frame or two after the key; while the phone rings they never do (no wheel), and the
+/// how long a weapon wheel key's hold counts as the wheel before the wheel's own actions say so.
+/// they come on a frame or two after the key; while the phone rings they never do (no wheel), and the
 /// mouse, taken for the wheel's pointer, showed the cursor and pushed a stick for as long as Tab was
 /// held.
 const WHEEL_SHOW_GRACE: std::time::Duration = std::time::Duration::from_millis(300);
@@ -1129,7 +1129,7 @@ fn wheel_hold_active(now: std::time::Instant, radial: bool) -> bool {
     })
 }
 
-/// Walking alone said "menu" in scripted scenes (the first mission's boat), where the mouse then stepped as through a menu;
+/// walking alone said "menu" in scripted scenes (the first mission's boat), where the mouse then stepped as through a menu;
 /// a menu is walking off with a menu's own action on.
 fn context(play: bool, nav: bool, held: bool, radial: bool) -> (bool, bool) {
     let menu = !play && nav && !held;
@@ -1174,9 +1174,9 @@ pub(crate) fn action_active(action: usize) -> bool {
     action != 0 && read32(action + 0x158) & 2 != 0
 }
 
-/// The title's own keyboard state: two tables of 256 bytes (one per key code, not 0 = down) at
+/// the title's own keyboard state: two tables of 256 bytes (one per key code, not 0 = down) at
 /// title +0x9ab17e8, the current one by the index at +0x9ab1ae8; the keyboard device's update
-/// (+0x5457890) sends a key's event when the two differ (Series 1.0.2.1). The mouse buttons are
+/// (+0x5457890) sends a key's event when the two differ (Series 1.0.2.1). the mouse buttons are
 /// in it as F13 to F17 (0x7c..0x80), the codes RICO gives them.
 const KEY_TABLES: usize = 0x9ab_17e8;
 const KEY_TABLE_INDEX: usize = 0x9ab_1ae8;
@@ -1211,7 +1211,7 @@ fn prune_presses(
         if press.own {
             stale.push(press.key);
         } else {
-            // Only a direct press has a hold under this mark. Release it before
+            // only a direct press has a hold under this mark. release it before
             // a new press of the same key can take its place.
             release(DIRECT_MARK | press.key);
         }
@@ -1220,8 +1220,8 @@ fn prune_presses(
     stale
 }
 
-/// Deep keys the code thinks are held but that are up in the title's own keyboard state in two
-/// checks running (a release lost, e.g. in a menu's change of screen): released now. Without this the key's next
+/// deep keys the code thinks are held but that are up in the title's own keyboard state in two
+/// checks running (a release lost, e.g. in a menu's change of screen): released now. without this the key's next
 /// press was taken for a repeat and dropped, so Q / E switched the map's tabs once, then never.
 fn prune_deep_held() {
     let base = IMAGE.load(Ordering::Relaxed);
@@ -1263,7 +1263,7 @@ fn prune_deep_held() {
     tracing::info!(target: "keyboard_events", keys = ?stale.iter().map(|k| format!("{k:#x}")).collect::<Vec<_>>(), "deep bind: keys held but physically up, released (a release was lost)");
 }
 
-// The fishing axes are active even before casting. Only the live Lure Fish
+// the fishing axes are active even before casting. only the live Lure Fish
 // prompt asks for a circle while the grip and camera look are still active.
 fn lure_stick(bound: &[u32], mut prompts: impl Iterator<Item = DrawnPrompt>) -> bool {
     const LURE_FISH: u32 = 0x2d1c_8549;
@@ -1296,7 +1296,7 @@ fn watch_menus(base: usize) {
         }));
         let now = std::time::Instant::now();
         if ramp_running {
-            // The ramp's steps after the first reach the title in the stand-in
+            // the ramp's steps after the first reach the title in the stand-in
             // pad's reading only ([`held_axes`]), which it steers by: as
             // events of their own they put up its controller screen
             // ([`PENDING`]).
@@ -1370,9 +1370,9 @@ fn watch_menus(base: usize) {
             pad_first(),
         );
         typing::set_screen(triggers && !menu && !wheel);
-        // The trigger prompt turns the test on, and only one whose label the test knows (a
+        // the trigger prompt turns the test on, and only one whose label the test knows (a
         // machine it has not met, or one with a trigger per arm, keeps the mouse); once on it
-        // stays for as long as the screen's actions do. Only while the prompts' labels can be
+        // stays for as long as the screen's actions do. only while the prompts' labels can be
         // read: without them a done word's wait would never end, so the mouse stays the input.
         let seen = (typing::screen() && (typing::on() || typing::prompt_up(rotate_ms())))
             .then(|| typing::read_labels(base))
@@ -1383,7 +1383,7 @@ fn watch_menus(base: usize) {
             typing::labels(&seen);
         }
         if typing::on() && script_ptrs[0] != 0 && crate::settings::settings().rico.listen {
-            // The left script trigger as the title holds it (the word the listen watch reads)
+            // the left script trigger as the title holds it (the word the listen watch reads)
             // beside the level given: whether the reading reaches the screen.
             let title = f32::from_bits(read32(script_ptrs[0] + 0xe4));
             let given = typing::last_level();
@@ -1448,7 +1448,7 @@ fn watch_menus(base: usize) {
             }
             retranslate_held(base, menu);
         } else if !menu && !wheel && !veh && !minigame {
-            // On foot a held key follows its line: an action that comes on while the key is down
+            // on foot a held key follows its line: an action that comes on while the key is down
             // (walking, a few seconds after a save loads) takes the key from the one it went to.
             retranslate_tick += 1;
             if retranslate_tick.is_multiple_of(5) {
@@ -1594,10 +1594,10 @@ fn apply_release(held: &mut Vec<HeldKey>, key: u32, mut emit: impl FnMut(u32, u3
     }
 }
 
-/// Sent at once, on their own, any of them put up the title's "controller
+/// sent at once, on their own, any of them put up the title's "controller
 /// disconnected" screen within 50 ms, and it stayed while the key was held.
-/// screen. A key's own pad event followed by the key's event never did; the
-/// two the other way round did at every press, W's too. The title's thread
+/// screen. a key's own pad event followed by the key's event never did; the
+/// two the other way round did at every press, W's too. the title's thread
 /// is not it: the keyboard's events come on several of its threads.
 static PENDING: morfin_probe::Mutex<Vec<Event>> = morfin_probe::Mutex::new(Vec::new());
 
@@ -1613,7 +1613,7 @@ fn send_pad_event(source: u32, kind: u32, value: f32) {
         });
 }
 
-/// A pad event sent at once (this fork): for a key's own pad events, sent inside that key's
+/// a pad event sent at once (this fork): for a key's own pad events, sent inside that key's
 /// event ahead of the key itself (the order upstream found never shows the controller screen),
 fn send_pad_event_now(object: usize, handler: Handler, source: u32, kind: u32, value: f32) {
     let ev = Event {
@@ -1726,22 +1726,22 @@ fn numpad_stick() -> (f32, f32) {
 }
 
 fn stick_axes(mask: u16) -> (f32, f32) {
-    // Give each physical key its own bit. Releasing I while Num8 is
+    // give each physical key its own bit. releasing I while Num8 is
     // still held, for instance, must not release the upward axis.
     let b = (mask | (mask >> 4) | (mask >> 8)) as u8;
     let on = |bit: u8| f32::from(u8::from(b & (1 << bit) != 0));
     (on(3) - on(2), on(0) - on(1))
 }
 
-/// The title's last input source (title 0x14ab7b114, `code << 8 | device`: keyboard 0, first
+/// the title's last input source (title 0x14ab7b114, `code << 8 | device`: keyboard 0, first
 /// pad 1), found by snapshots after keyboard and pad inputs: after number pad 0 it held 0x6000, after the right stick's click
-/// 0x300d01. The input frame (0x142232ff0) keeps it until an input event replaces it, and the
+/// 0x300d01. the input frame (0x142232ff0) keeps it until an input event replaces it, and the
 /// title takes the device in its low byte for the device in use (on the map it reads the pad's
 /// sticks only while that is the pad, seen in the title).
 const LAST_SOURCE: usize = 0xab7_b114;
 
-/// The first pad's "connected" byte (its RAGE device 0x149ab1ce0 + 0x45c, what the
-/// controller-disconnected check 0x142234800 asks through vtable +0x38 = 0x140329950). The pad
+/// the first pad's "connected" byte (its RAGE device 0x149ab1ce0 + 0x45c, what the
+/// controller-disconnected check 0x142234800 asks through vtable +0x38 = 0x140329950). the pad
 /// update 0x1407a4150 sets it each frame from the player's paired devices; a pad is paired once
 /// its reading has a button down (seen in the title with a watch on the byte).
 const PAD_CONNECTED: usize = 0x9ab_213c;
@@ -1755,14 +1755,14 @@ pub fn pair_tap_active() -> bool {
         .is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(150))
 }
 
-/// Whether the stand-in pad is paired with the player (pad 1's connected byte).
+/// whether the stand-in pad is paired with the player (pad 1's connected byte).
 pub fn pad_paired() -> bool {
     let base = IMAGE.load(Ordering::Relaxed);
     // SAFETY: the title's own image data, a byte it reads (pad 1's connected byte).
     base != 0 && unsafe { ((base + PAD_CONNECTED) as *const u8).read_volatile() } != 0
 }
 
-/// Arms the pairing tap (a right stick click in the stand-in pad's reading), at most every 2 s.
+/// arms the pairing tap (a right stick click in the stand-in pad's reading), at most every 2 s.
 fn arm_pairing(why: &str) {
     let mut tap = PAIR_TAP.lock().unwrap_or_else(|p| p.into_inner());
     if tap.is_none_or(|t| t.elapsed() > std::time::Duration::from_secs(2)) {
@@ -1771,10 +1771,10 @@ fn arm_pairing(why: &str) {
     }
 }
 
-/// Whether RICO may press a pad button for a key now: only once the stand-in pad is paired. A pad
+/// whether RICO may press a pad button for a key now: only once the stand-in pad is paired. a pad
 /// button's event from an unpaired pad makes the pad the device in use with nothing connected, and
 /// the title shows its controller-disconnected screen (a prompt's E sent its button, the next B
-/// brought the screen up). Unpaired, it arms the pairing and says no.
+/// brought the screen up). unpaired, it arms the pairing and says no.
 fn pad_ready(why: &str) -> bool {
     if pad_paired() {
         return true;
@@ -1783,7 +1783,7 @@ fn pad_ready(why: &str) -> bool {
     false
 }
 
-/// Takes the stand-in pad for the title's device in use, once it is paired. The key's or mouse
+/// takes the stand-in pad for the title's device in use, once it is paired. the key's or mouse
 /// button's device it replaces is kept for [`give_back_pad_device`].
 pub fn claim_pad_device() {
     let base = IMAGE.load(Ordering::Relaxed);
@@ -1804,7 +1804,7 @@ pub fn claim_pad_device() {
     }
     if !paired {
         arm_pairing("claim");
-        // The pad is taken for the device in use only once it is paired: taken a frame before,
+        // the pad is taken for the device in use only once it is paired: taken a frame before,
         // the title flashed its controller-disconnected screen once (seen in the title).
         return;
     }
@@ -1827,28 +1827,28 @@ pub fn claim_pad_device() {
     }
 }
 
-/// The key's or mouse button's device in use a claim replaced (0: none since the last give-back).
+/// the key's or mouse button's device in use a claim replaced (0: none since the last give-back).
 static CLAIMED_FROM: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static LAST_CLAIM: morfin_probe::Mutex<Option<std::time::Instant>> = morfin_probe::Mutex::new(None);
 
-/// How long after the last claim the pad is still the screen's: claims come every poll while a
+/// how long after the last claim the pad is still the screen's: claims come every poll while a
 /// wheel, the map's keys, a minigame's stick or a flick holds it.
 const CLAIM_GRACE: std::time::Duration = std::time::Duration::from_millis(100);
 
-/// Whether a device-in-use source is a key's or a mouse button's (`vk << 8`), not a pad's.
+/// whether a device-in-use source is a key's or a mouse button's (`vk << 8`), not a pad's.
 pub fn is_keys_source(source: u32) -> bool {
     source != 0 && source >> 8 < 0x3000
 }
 
-/// In play, once nothing has claimed the pad for [`CLAIM_GRACE`] and no real controller was used
+/// in play, once nothing has claimed the pad for [`CLAIM_GRACE`] and no real controller was used
 /// last: gives the title's device in use back to the key's or mouse button's device the claim
-/// replaced, while the stand-in pad is still it. Left with the pad, the title reads the mouse's stick as a held right stick.
+/// replaced, while the stand-in pad is still it. left with the pad, the title reads the mouse's stick as a held right stick.
 pub fn give_back_pad_device() {
     if CLAIMED_FROM.load(Ordering::Relaxed) == 0 {
         return;
     }
     if pad_first() {
-        // A real controller was used last: the pad is the player's, not ours to give back.
+        // a real controller was used last: the pad is the player's, not ours to give back.
         CLAIMED_FROM.store(0, Ordering::Relaxed);
         return;
     }
@@ -1871,15 +1871,15 @@ pub fn give_back_pad_device() {
     tracing::info!(target: "keyboard_events", before = format_args!("{now:#x}"), now = format_args!("{keys:#x}"), "the device in use given back to the keys");
 }
 
-/// The keys reach the title as events of the pad's sources while its reading stays at rest, so the title took the keyboard
+/// the keys reach the title as events of the pad's sources while its reading stays at rest, so the title took the keyboard
 /// for the device in use and showed its controller-disconnected screen; with the keys in the reading too, the pad stays in use.
 /// took the keyboard for the device in use: in the first mission's boat,
 /// steering with A or D, it turned walking off and only its cursor's accept on
-/// use while they are. Axes only: a value given twice is the same value, a
+/// use while they are. axes only: a value given twice is the same value, a
 /// button pressed twice is two presses.
 pub fn held_axes() -> [f32; 6] {
     let mut axes = keys_axes();
-    // The typing test's triggers go in the reading only, as the hotwiring taps' stick does: the
+    // the typing test's triggers go in the reading only, as the hotwiring taps' stick does: the
     // title reads the pad's reading while the pad is the device in use.
     let typed = typing::level();
     if typed > 0.0 {
@@ -1894,7 +1894,7 @@ fn keys_axes() -> [f32; 6] {
     let (nx, ny) = numpad_stick();
     let (mx, my) = map_wasd();
     if (mx, my) != (0.0, 0.0) {
-        // The map reads the pad's sticks only while the pad is the device in use.
+        // the map reads the pad's sticks only while the pad is the device in use.
         claim_pad_device();
         return [mx, my, nx, ny, 0.0, 0.0];
     }
@@ -1937,8 +1937,8 @@ fn keys_axes() -> [f32; 6] {
     ]
 }
 
-/// A key can be waiting for a hold, supplying a reading, or have sent a press.
-/// Only the last needs an up. The ordinary pad sources (including a promoted
+/// a key can be waiting for a hold, supplying a reading, or have sent a press.
+/// only the last needs an up. the ordinary pad sources (including a promoted
 /// button and a panel's button) share ownership in `held`.
 struct KeyHolds<'a> {
     deep: &'a mut Vec<DeepPress>,
@@ -1983,7 +1983,7 @@ impl KeyHolds<'_> {
     }
 }
 
-/// Into a menu the buffer handler needs a thread with a TEB (see [`release_all_held_into_menu`]).
+/// into a menu the buffer handler needs a thread with a TEB (see [`release_all_held_into_menu`]).
 fn release_all_held(into_menu: bool) {
     let target = *RELAY_TARGET.lock().unwrap_or_else(|p| p.into_inner());
     let send = |source, kind, value| {
@@ -1995,7 +1995,7 @@ fn release_all_held(into_menu: bool) {
             }
         }
     };
-    // Take the same order as the press and poll paths: per-key owners before
+    // take the same order as the press and poll paths: per-key owners before
     // HELD, then the radio and wheel that a native press can set under HELD.
     KeyHolds {
         deep: &mut DEEP_HELD.lock().unwrap_or_else(|p| p.into_inner()),
@@ -2023,8 +2023,8 @@ fn release_all_held(into_menu: bool) {
 
 /// [`release_all_held`] into a menu from the menu watch ([`watch_menus`]), which has no TEB: on
 /// a thread of its own that gets one, joined, so the keys are let go before the watch goes on as
-/// when it sent them itself. From the watch the handler took a SIGSEGV at title +0x4b52 (`mov
-/// rax, gs:[0x58]`) on the bar's menu opened with E. If the thread does not start,
+/// when it sent them itself. from the watch the handler took a SIGSEGV at title +0x4b52 (`mov
+/// rax, gs:[0x58]`) on the bar's menu opened with E. if the thread does not start,
 /// the release goes with the next key ([`PENDING`]).
 fn release_all_held_into_menu() {
     let started = morfin_win32::thread::spawn_with_teb(
@@ -2048,7 +2048,7 @@ fn release_all_held_into_menu() {
     }
 }
 
-/// A held key's moves between its line's actions this hold: `(key, from, to, when)`, the last one
+/// a held key's moves between its line's actions this hold: `(key, from, to, when)`, the last one
 /// per key, and the sources it may not move to again (`bounced`).
 struct Moves {
     last: Vec<(u32, Vec<u32>, Vec<u32>, std::time::Instant)>,
@@ -2058,14 +2058,14 @@ struct Moves {
 static MOVES: morfin_probe::Mutex<Moves> =
     morfin_probe::Mutex::new(Moves { last: Vec::new(), bounced: Vec::new() });
 
-/// Within this of a move A to B, a move back B to A says B ended because the key left A.
+/// within this of a move A to B, a move back B to A says B ended because the key left A.
 const BOUNCE: std::time::Duration = std::time::Duration::from_secs(3);
 
 impl Moves {
-    /// Whether the held key may move `from` -> `to` now; records the move if so. A move back
+    /// whether the held key may move `from` -> `to` now; records the move if so. a move back
     /// within [`BOUNCE`] of the move that left `to` for `from` marks `from` bounced: the action
     /// there came on because the key held `to`, and it ended when the key left (the binoculars:
-    /// raised by right click's L2, they put an L1 action on right click's line). The key does
+    /// raised by right click's L2, they put an L1 action on right click's line). the key does
     /// not go there again this hold.
     fn may_move(&mut self, key: u32, from: &[u32], to: &[u32], now: std::time::Instant) -> bool {
         if self.bounced.iter().any(|(k, s)| *k == key && s == to) {
@@ -2082,15 +2082,15 @@ impl Moves {
         true
     }
 
-    /// Forgets the keys no longer held.
+    /// forgets the keys no longer held.
     fn keep(&mut self, held: &[u32]) {
         self.last.retain(|(k, ..)| held.contains(k));
         self.bounced.retain(|(k, _)| held.contains(k));
     }
 }
 
-/// Whether a held home key is on its own button with an action of that button still on: it
-/// stays there. A home key stands for its button (`PAD_L2 = RightClick`), and another action of
+/// whether a held home key is on its own button with an action of that button still on: it
+/// stays there. a home key stands for its button (`PAD_L2 = RightClick`), and another action of
 /// its line coming on (the binoculars, raised by right click's INPUT_AIM on L2, put 0x6777b840 on
 /// L1 ahead of it) does not take it off while its button's action holds.
 fn holds_home_button(base: usize, key: u32, from: &[u32], actions: &[u32]) -> bool {
@@ -2142,8 +2142,8 @@ fn retranslate_held(base: usize, in_menu: bool) {
         let Some((id, new_sources)) = resolve_active_sources(base, &actions) else {
             continue;
         };
-        // As the press sent it: an axis the native keys negate for this key ("-ACTION") pushed the
-        // other way. Unsigned, A held on the excavator's turn was re-sent pushing right.
+        // as the press sent it: an axis the native keys negate for this key ("-ACTION") pushed the
+        // other way. unsigned, A held on the excavator's turn was re-sent pushing right.
         let new_sources = signed(key, id, new_sources, negations());
         let old_sources: Vec<(u32, bool, f32)> = held
             .iter()
@@ -2289,7 +2289,7 @@ fn parse_native_keys(text: &str) -> Vec<KeyEntry> {
         .collect()
 }
 
-/// The (key, action) pairs of a native keys text written "-ACTION": the key drives that axis action
+/// the (key, action) pairs of a native keys text written "-ACTION": the key drives that axis action
 /// on its negative half (W and A on the movement axes, whose pad binding is the whole stick).
 fn negated_axes(text: &str) -> Vec<(u32, u32)> {
     text.lines()
@@ -2334,12 +2334,12 @@ fn is_axis(source: u32) -> bool {
     matches!(source, 0x3009 | 0x300c | 0x3010..=0x3013)
 }
 
-/// Chord/combo binding entry vtable (`0x1465B4E00`, e.g. `INPUT_SPECIAL_ABILITY` = `L3 + R3`,
+/// chord/combo binding entry vtable (`0x1465B4E00`, e.g. `INPUT_SPECIAL_ABILITY` = `L3 + R3`,
 /// `INPUT_SELECT_ITEM_WHEEL` = `RB + DDown`): ALL pad sources in `desc` must be held together.
 const CHORD_ENTRY_VTABLE: usize = 0x65b_4e00;
 
-/// A scripted screen: not on foot, not driving, no menu or wheel (a minigame, a mission's machine).
-/// Its scripts turn on their d-pad and stick actions together, and a key's line meets the d-pad's
+/// a scripted screen: not on foot, not driving, no menu or wheel (a minigame, a mission's machine).
+/// its scripts turn on their d-pad and stick actions together, and a key's line meets the d-pad's
 /// first ([`resolve_active_sources`]).
 static SCRIPTED_SCREEN: AtomicBool = AtomicBool::new(false);
 
@@ -2347,7 +2347,7 @@ fn is_left_stick(source: u32) -> bool {
     matches!(source, 0x3010 | 0x3011)
 }
 
-/// Of a key's active actions (their sources, in the line's order), the one it sends: the first, but
+/// of a key's active actions (their sources, in the line's order), the one it sends: the first, but
 /// on a scripted screen the first on the left stick when the first is not, so W pushes the stick a
 /// screen reads (the borescope's push / pull, the excavator's arm) and not the script's d-pad up
 /// or a vehicle's trigger that came first on its line.
@@ -2361,16 +2361,16 @@ fn pick_active<T: Copy>(found: &[(T, u32)], scripted: bool) -> Option<T> {
     Some(first.0)
 }
 
-/// Where the player sits, as the loader reads it from the title: [`SEAT_NONE`] on foot (or not
+/// where the player sits, as the loader reads it from the title: [`SEAT_NONE`] on foot (or not
 /// read), [`SEAT_DRIVER`], [`SEAT_PASSENGER`].
 static SEAT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(SEAT_NONE);
-/// The vehicle the player is in is a helicopter or a plane.
+/// the vehicle the player is in is a helicopter or a plane.
 static AIRCRAFT: AtomicBool = AtomicBool::new(false);
 const SEAT_NONE: u8 = 0;
 const SEAT_DRIVER: u8 = 1;
 const SEAT_PASSENGER: u8 = 2;
 
-/// The player's seat and vehicle, from the loader's read of the title each few frames. The title
+/// the player's seat and vehicle, from the loader's read of the title each few frames. the title
 /// keeps the driver's and a passenger's actions on in every seat, and every vehicle's actions in
 /// every vehicle, so the actions alone cannot say either.
 pub fn set_vehicle(in_vehicle: bool, driver: bool, aircraft: bool) {
@@ -2394,8 +2394,8 @@ fn seat_of(in_vehicle: bool, driver: bool) -> u8 {
     }
 }
 
-/// The seat conditions ([`DRIVER_ID`], [`PASSENGER_ID`], [`AIRCRAFT_ID`]) for a seat and vehicle;
-/// None for any other condition.
+/// the seat conditions ([`DRIVER_ID`], [`PASSENGER_ID`], [`AIRCRAFT_ID`]) for a seat and vehicle;
+/// none for any other condition.
 fn seat_condition(id: u32, seat: u8, aircraft: bool) -> Option<bool> {
     match id {
         DRIVER_ID => Some(seat == SEAT_DRIVER),
@@ -2435,7 +2435,7 @@ fn resolve_first_active(base: usize, actions: &[u32]) -> Option<(u32, Vec<(u32, 
         if read32(action + 0x158) & 2 == 0 || read32(action + 4) == 0 || read(action + 8) == 0 {
             continue;
         }
-        // The first binding with a pad record, not just the first binding: a key's own binding
+        // the first binding with a pad record, not just the first binding: a key's own binding
         // put first (`reorder`, keys in use) has none, and the arrow keys then sent nothing for
         // the menus' up / down, whose first binding is the wheel's (photo mode).
         let list = read(action + 8);
@@ -2477,18 +2477,18 @@ fn resolve_first_active(base: usize, actions: &[u32]) -> Option<(u32, Vec<(u32, 
     None
 }
 
-/// A radio key (one the binds give INPUT_VEH_NEXT_RADIO or INPUT_VEH_RADIO_WHEEL: Period, or a
+/// a radio key (one the binds give INPUT_VEH_NEXT_RADIO or INPUT_VEH_RADIO_WHEEL: Period, or a
 /// key of the player's) in a vehicle: held past [`RADIO_HOLD`], d-pad left (held: the radio menu;
 /// in a car both radio actions are off and the d-pad is what opens it); tapped, the d-pad button of
 /// its other action that is on (a key also on INPUT_REVEAL_HUD: d-pad down, the HUD and the objective), else
 /// a double tap of d-pad left: in a car d-pad left tapped once is the left indicator, and twice the
-/// radio on / off (a player's taps of X in a car, run 20261213-014720). A key press
+/// radio on / off (a player's taps of X in a car, run 20261213-014720). a key press
 /// comes once, with no repeats while it is held, so the hold is timed by the pad's poll and both
 /// buttons go in the stand-in pad's reading ([`radio_key_buttons`]), as the arrows' d-pad does.
 const RADIO_HOLD: std::time::Duration = std::time::Duration::from_millis(175);
-/// How long a tap holds its button in the reading: polls come every frame or so.
+/// how long a tap holds its button in the reading: polls come every frame or so.
 const RADIO_TAP: std::time::Duration = std::time::Duration::from_millis(150);
-/// A d-pad left tap's two presses: each this long, with as long between them.
+/// a d-pad left tap's two presses: each this long, with as long between them.
 const RADIO_DOUBLE: std::time::Duration = std::time::Duration::from_millis(80);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -2498,7 +2498,7 @@ enum RadioZ {
     Radio { key: u32 },
     /// `again`: a d-pad left tap, pressed a second time after [`RADIO_DOUBLE`] up.
     Tap { until: std::time::Instant, source: u32, again: bool },
-    /// Between a double tap's two presses.
+    /// between a double tap's two presses.
     Gap { until: std::time::Instant, source: u32 },
 }
 
@@ -2510,7 +2510,7 @@ impl RadioZ {
         }
     }
 
-    /// Whether the release was this key's.
+    /// whether the release was this key's.
     fn release(&mut self, key: u32, now: std::time::Instant) -> bool {
         match *self {
             Self::Down { key: k, at, tap } if k == key => {
@@ -2564,19 +2564,19 @@ impl RadioZ {
 
 static RADIO_Z: morfin_probe::Mutex<RadioZ> = morfin_probe::Mutex::new(RadioZ::Idle);
 
-/// On in a vehicle (RICO's own condition, "Key unless RICO_IN_VEHICLE").
+/// on in a vehicle (RICO's own condition, "Key unless RICO_IN_VEHICLE").
 const IN_VEHICLE_ID: u32 = joaat("RICO_IN_VEHICLE");
 const NEXT_CAMERA: u32 = joaat("INPUT_NEXT_CAMERA");
-/// The camera key let go within this long in a vehicle is a camera change; held longer it is only
+/// the camera key let go within this long in a vehicle is a camera change; held longer it is only
 /// the cinematic camera (its own lines).
 const CAMERA_HOLD: std::time::Duration = std::time::Duration::from_millis(250);
-/// How long a camera change's tap holds the camera lines' inputs down.
+/// how long a camera change's tap holds the camera lines' inputs down.
 const CAMERA_TAP: std::time::Duration = std::time::Duration::from_millis(100);
 
-/// The camera key (the binds give it INPUT_NEXT_CAMERA "unless RICO_IN_VEHICLE") in a vehicle: the
+/// the camera key (the binds give it INPUT_NEXT_CAMERA "unless RICO_IN_VEHICLE") in a vehicle: the
 /// key holds the cinematic camera through its own lines, and the camera change, which at the press
 /// undid the cinematic camera, comes only from a tap: the camera lines' own inputs (the stand-ins'
-/// codes, bound to those actions alone) go down at the release and up [`CAMERA_TAP`] later. The pad's
+/// codes, bound to those actions alone) go down at the release and up [`CAMERA_TAP`] later. the pad's
 /// camera button is not pulsed: in a vehicle it is also the door and the vehicle's other actions.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum CameraKey {
@@ -2592,7 +2592,7 @@ impl CameraKey {
         }
     }
 
-    /// Whether the release is a tap: the camera change's inputs go down now.
+    /// whether the release is a tap: the camera change's inputs go down now.
     fn release(&mut self, key: u32, now: std::time::Instant) -> bool {
         let Self::Down { key: k, at } = *self else {
             return false;
@@ -2605,7 +2605,7 @@ impl CameraKey {
         tap
     }
 
-    /// Whether a tap's inputs go up now.
+    /// whether a tap's inputs go up now.
     fn tap_over(&mut self, now: std::time::Instant) -> bool {
         match *self {
             Self::Tap { until } if now >= until => {
@@ -2618,23 +2618,23 @@ impl CameraKey {
 }
 
 static CAMERA_KEY: morfin_probe::Mutex<CameraKey> = morfin_probe::Mutex::new(CameraKey::Idle);
-/// The codes a camera change's tap holds down until [`camera_key_poll`] lets them go.
+/// the codes a camera change's tap holds down until [`camera_key_poll`] lets them go.
 static CAMERA_CODES: morfin_probe::Mutex<Vec<u32>> = morfin_probe::Mutex::new(Vec::new());
-/// A camera change in a vehicle under way: (when the view's button went down, steps done).
+/// a camera change in a vehicle under way: (when the view's button went down, steps done).
 static CAMERA_STEP: morfin_probe::Mutex<Option<(std::time::Instant, u8)>> = morfin_probe::Mutex::new(None);
-/// The pad's d-pad down (the vehicle's HUD view, held).
+/// the pad's d-pad down (the vehicle's HUD view, held).
 const DPAD_DOWN: u32 = 0x3002;
-/// The HUD view's CAMERA button (the pad's 0x3007 while the view is up).
+/// the HUD view's CAMERA button (the pad's 0x3007 while the view is up).
 const VIEW_CAMERA: u32 = 0x3007;
-/// The HUD view's CAMERA button pressed for the camera key: (when, the button), let go 80 ms in.
+/// the HUD view's CAMERA button pressed for the camera key: (when, the button), let go 80 ms in.
 static VIEW_CAMERA_TAP: morfin_probe::Mutex<Option<(std::time::Instant, u32)>> = morfin_probe::Mutex::new(None);
 
-/// The loader has the title's view update ask [`take_view_step`] with its View query (a vehicle's
+/// the loader has the title's view update ask [`take_view_step`] with its View query (a vehicle's
 /// camera change without the HUD view).
 pub static VIEW_STEP_HOOKED: AtomicBool = AtomicBool::new(false);
-/// When a camera change was asked of the view update (ms since [`view_epoch`], 0: none).
+/// when a camera change was asked of the view update (ms since [`view_epoch`], 0: none).
 static VIEW_STEP_AT: AtomicU64 = AtomicU64::new(0);
-/// How long an asked camera change waits for the view update before it is dropped (the update
+/// how long an asked camera change waits for the view update before it is dropped (the update
 /// runs each frame in play; where it does not, a change asked then must not come later).
 const VIEW_STEP_WAIT_MS: u64 = 250;
 
@@ -2648,28 +2648,28 @@ fn view_ms() -> u64 {
     view_epoch().elapsed().as_millis() as u64 + 1
 }
 
-/// A camera change for the view update's next View query.
+/// a camera change for the view update's next View query.
 pub fn ask_view_step() {
     view_epoch();
     VIEW_STEP_AT.store(view_ms(), Ordering::Relaxed);
 }
 
-/// A camera change asked at `at` (0: none) is still for the view update at `now`.
+/// a camera change asked at `at` (0: none) is still for the view update at `now`.
 fn view_step_in_time(at: u64, now: u64) -> bool {
     at != 0 && now.saturating_sub(at) <= VIEW_STEP_WAIT_MS
 }
 
-/// Whether a camera change is waiting for the view update (still in time); it stays asked.
+/// whether a camera change is waiting for the view update (still in time); it stays asked.
 pub fn view_step_asked() -> bool {
     view_step_in_time(VIEW_STEP_AT.load(Ordering::Relaxed), view_ms())
 }
 
-/// The view update's View query: whether a camera change was asked (in time), taken once.
+/// the view update's View query: whether a camera change was asked (in time), taken once.
 pub fn take_view_step() -> bool {
     view_step_in_time(VIEW_STEP_AT.swap(0, Ordering::Relaxed), view_ms())
 }
 
-/// Each poll: a camera change's steps: the view's CAMERA button down 450 ms after the view's
+/// each poll: a camera change's steps: the view's CAMERA button down 450 ms after the view's
 /// button (the view is up about 300 ms after its button; at 250 ms the press came before it and
 /// did nothing), up 80 ms later, the view's button up at 650 ms.
 fn camera_step_poll(object: usize, handler: Handler) {
@@ -2688,7 +2688,7 @@ fn camera_step_poll(object: usize, handler: Handler) {
     *step = (next < 3).then_some((at, next));
 }
 
-// The menu watch has no TEB. The next pad poll or key event on a title
+// the menu watch has no TEB. the next pad poll or key event on a title
 // thread must retire lost holds before accepting a new press of the same key.
 static CHECK_PICKUP_HOLDS: AtomicBool = AtomicBool::new(false);
 
@@ -2701,7 +2701,7 @@ fn check_pickup_holds(deep: &[DeepPress], object: usize, handler: Handler) {
     }
 }
 
-/// Each poll of the stand-in pad (the title's thread): a camera change's inputs go up when its tap is over.
+/// each poll of the stand-in pad (the title's thread): a camera change's inputs go up when its tap is over.
 pub fn camera_key_poll() {
     let target = *RELAY_TARGET.lock().unwrap_or_else(|p| p.into_inner());
     if let Some((object, handler)) = target {
@@ -2730,7 +2730,7 @@ pub fn camera_key_poll() {
     }
 }
 
-/// The camera lines (INPUT_NEXT_CAMERA, INPUT_SWITCH_CAMERA) `key` reaches through a stand-in (a
+/// the camera lines (INPUT_NEXT_CAMERA, INPUT_SWITCH_CAMERA) `key` reaches through a stand-in (a
 /// conditional line): their codes.
 fn camera_codes(key: u32) -> Vec<u32> {
     let stand_ins: Vec<u32> = BY_ACTION
@@ -2753,7 +2753,7 @@ fn camera_codes(key: u32) -> Vec<u32> {
 
 const CAMERA_ACTIONS: [u32; 2] = [NEXT_CAMERA, joaat("INPUT_SWITCH_CAMERA")];
 
-/// A key's press or release, for [`CameraKey`]: in a vehicle, out of menus.
+/// a key's press or release, for [`CameraKey`]: in a vehicle, out of menus.
 fn camera_key(me: &Relay, key: u32, kind: u32) {
     let now = std::time::Instant::now();
     let send = |code: u32, kind: u32, value: f32| send_pad_event_now(me.object as usize, me.handler, code, kind, value);
@@ -2762,8 +2762,8 @@ fn camera_key(me: &Relay, key: u32, kind: u32) {
             return;
         }
         if !IN_VEHICLE.load(Ordering::Relaxed) {
-            // On foot the key's camera lines reach no camera step of the title's (V tapped four
-            // times: the view stayed). A tap is View's step there, as the pad's View button: not
+            // on foot the key's camera lines reach no camera step of the title's (V tapped four
+            // times: the view stayed). a tap is View's step there, as the pad's View button: not
             // while aiming (the key is the sight), nor while a prompt shows the key (inspect, a
             // smoke: the key is that prompt's), and only where the title's View would step.
             let free = !crate::turn::aiming_now()
@@ -2779,7 +2779,7 @@ fn camera_key(me: &Relay, key: u32, kind: u32) {
             }
             return;
         }
-        // The HUD view open (Z held): its CAMERA line shows the key. The key's camera line is
+        // the HUD view open (Z held): its CAMERA line shows the key. the key's camera line is
         // blocked in a vehicle, so the prompt gives the key no button of its own: the tap presses
         // the view's CAMERA button (the prompt's), once, as the pad does there.
         let view_prompt = prompt_showing(key).filter(|p| p.action == Some(NEXT_CAMERA));
@@ -2795,12 +2795,12 @@ fn camera_key(me: &Relay, key: u32, kind: u32) {
                 *VIEW_CAMERA_TAP.lock().unwrap_or_else(|p| p.into_inner()) = Some((now, button));
             }
         } else if VIEW_STEP_HOOKED.load(Ordering::Relaxed) {
-            // The title's view update takes it as a View press of its own: the next camera at once,
+            // the title's view update takes it as a View press of its own: the next camera at once,
             // with no HUD view opened.
             ask_view_step();
         } else if pad_ready("camera") {
-            // Out of the view a vehicle's camera changes only there: the view's button (d-pad down)
-            // held and its CAMERA button (the pad's 0x3007 there) tapped, as on the pad. The key's
+            // out of the view a vehicle's camera changes only there: the view's button (d-pad down)
+            // held and its CAMERA button (the pad's 0x3007 there) tapped, as on the pad. the key's
             // own camera inputs did nothing in a vehicle.
             send(DPAD_DOWN, 7, 1.0);
             *CAMERA_STEP.lock().unwrap_or_else(|p| p.into_inner()) = Some((now, 0));
@@ -2811,7 +2811,7 @@ fn camera_key(me: &Relay, key: u32, kind: u32) {
     if kind != 7 {
         return;
     }
-    // A new press before the last tap's inputs went up: up first, so this one is a press of its own.
+    // a new press before the last tap's inputs went up: up first, so this one is a press of its own.
     for code in std::mem::take(&mut *CAMERA_CODES.lock().unwrap_or_else(|p| p.into_inner())) {
         send(code, 11, 0.0);
     }
@@ -2827,7 +2827,7 @@ pub fn radio_wheel_held() -> bool {
     matches!(*RADIO_Z.lock().unwrap_or_else(|p| p.into_inner()), RadioZ::Radio { .. })
 }
 
-/// The radio menu is open: held open by a radio key ([`radio_wheel_held`]), or any other wheel in a
+/// the radio menu is open: held open by a radio key ([`radio_wheel_held`]), or any other wheel in a
 /// vehicle that no weapon wheel key or the car's aim opened (X, the d-pad left's home key, opens the
 /// radio too; the weapon wheel's tab action is on there, so it read as a weapon wheel and the mouse
 /// scrolled the stations).
@@ -2838,13 +2838,13 @@ pub fn radio_wheel_open() -> bool {
             && !WEAPON_WHEEL.load(Ordering::Relaxed))
 }
 
-/// A wheel is up in a vehicle (the radio menu, as soon as it opens: its prompts ask their pictures
+/// a wheel is up in a vehicle (the radio menu, as soon as it opens: its prompts ask their pictures
 /// before [`radio_wheel_open`] can tell the radio from the weapon wheel).
 pub fn vehicle_wheel_up() -> bool {
     IN_VEHICLE.load(Ordering::Relaxed) && IN_WHEEL.load(Ordering::Relaxed)
 }
 
-/// The radio key's buttons for the stand-in pad's reading, each poll: (a tap's d-pad source
+/// the radio key's buttons for the stand-in pad's reading, each poll: (a tap's d-pad source
 /// 0x3000..=0x3003, d-pad left held).
 pub fn radio_key_buttons() -> (Option<u32>, bool) {
     let dpad = button_key_poll();
@@ -2858,7 +2858,7 @@ fn radio_held(key: u32) -> bool {
     RADIO_Z.lock().unwrap_or_else(|p| p.into_inner()).holds(key)
 }
 
-/// Whether `key` is a radio key: the binds give it a radio action.
+/// whether `key` is a radio key: the binds give it a radio action.
 fn is_radio_key(key: u32) -> bool {
     BY_ACTION
         .lock()
@@ -2867,7 +2867,7 @@ fn is_radio_key(key: u32) -> bool {
         .any(|(id, keys)| is_radio(*id) && keys.contains(&key))
 }
 
-/// The d-pad source a tap of radio key `key` holds: that of its first other bound action that is
+/// the d-pad source a tap of radio key `key` holds: that of its first other bound action that is
 /// on, if it is on the d-pad, else d-pad left (the next station).
 fn radio_tap_source(base: usize, key: u32) -> u32 {
     let others: Vec<u32> = BY_ACTION
@@ -2885,10 +2885,10 @@ fn radio_tap_source(base: usize, key: u32) -> u32 {
     source.filter(|s| (0x3000..=0x3003).contains(s)).unwrap_or(DPAD_LEFT)
 }
 
-/// The pad's d-pad left (the title's picture table +0x619d170: 0x3003 is its left arrow).
+/// the pad's d-pad left (the title's picture table +0x619d170: 0x3003 is its left arrow).
 const DPAD_LEFT: u32 = 0x3003;
 
-/// The yaw actions of planes and helicopters (the rudder).
+/// the yaw actions of planes and helicopters (the rudder).
 const YAW_ACTIONS: [u32; 4] = [
     joaat("INPUT_VEH_PLANE_YAW_LEFT"),
     joaat("INPUT_VEH_FLY_YAW_LEFT"),
@@ -2896,7 +2896,7 @@ const YAW_ACTIONS: [u32; 4] = [
     joaat("INPUT_VEH_FLY_YAW_RIGHT"),
 ];
 
-/// Whether `key` is bound to a yaw action that is on: in a plane Z is the rudder, not the radio
+/// whether `key` is bound to a yaw action that is on: in a plane Z is the rudder, not the radio
 /// (the radio key's press went to [`RadioZ`] in every vehicle, and Z never yawed a plane).
 fn yaw_key(base: usize, key: u32) -> bool {
     if base == 0 {
@@ -2912,7 +2912,7 @@ fn yaw_key(base: usize, key: u32) -> bool {
     ids.into_iter().any(|id| action_active(find_action(base, id, &mut 0)))
 }
 
-/// Whether the key's event is a radio key's in a vehicle ([`RadioZ`]), and so not its deep binds':
+/// whether the key's event is a radio key's in a vehicle ([`RadioZ`]), and so not its deep binds':
 /// on foot, and in menus, the key does its binds.
 fn radio_key(key: u32, kind: u32) -> bool {
     let now = std::time::Instant::now();
@@ -2942,20 +2942,20 @@ fn radio_key(key: u32, kind: u32) -> bool {
     true
 }
 
-/// Deep bindings (`input.key_binds = { keys = "Space=INPUT_JUMP,INPUT_VEH_HANDBRAKE;F=INPUT_..." }`): each
+/// deep bindings (`input.key_binds = { keys = "Space=INPUT_JUMP,INPUT_VEH_HANDBRAKE;F=INPUT_..." }`): each
 /// key gets a source of its own in the title's input system, code `DEEP_BASE | vk` (an unused
 /// code of the pad's class, which the title's buffer lets through), and that source is added
-/// only to the actions named for it. The key then does those actions and nothing else: it is
+/// only to the actions named for it. the key then does those actions and nothing else: it is
 static DEEP: std::sync::OnceLock<Vec<(u32, Vec<u32>)>> = std::sync::OnceLock::new();
-/// A deep bind in `BINDS`: the key's virtual-key code with this mark. Its real source code is
+/// a deep bind in `BINDS`: the key's virtual-key code with this mark. its real source code is
 /// made at activation from the action's own first button: `vk << 16 | button` (Space on JUMP's
-/// A, 0x3006: 0x203006). The game's logic reads the button from the low bits, so it takes the
+/// a, 0x3006: 0x203006). the game's logic reads the button from the low bits, so it takes the
 /// press as that button, while the source is the key's own and bound only where asked.
 const DEEP_MARK: u32 = 0x8000_0000;
-/// The low bits of every key's source code: the pad's class (0x3000, which the title's buffer
+/// the low bits of every key's source code: the pad's class (0x3000, which the title's buffer
 /// lets through), a button number no pad has.
 const DEEP_LOW: u32 = 0x30ff;
-/// Repeat suppression covers every route. Only a key sent as its own input
+/// repeat suppression covers every route. only a key sent as its own input
 /// has deep sources to release when a physical up is missing.
 #[derive(Debug)]
 struct DeepPress {
@@ -3027,9 +3027,9 @@ pub(crate) fn parse_deep_binds(spec: &str) -> Result<DeepKeys, String> {
     Ok((keys, moves, partial))
 }
 
-/// A key's conditions: "K unless A + B" (blocked while any is active), "K if A + B" (only while all
+/// a key's conditions: "K unless A + B" (blocked while any is active), "K if A + B" (only while all
 /// are), or both, "K if A unless B". "exclusive A" is A held exclusive by a screen, not A active.
-/// Up to four in all; None without one.
+/// up to four in all; None without one.
 fn conditions(key: &str) -> Option<(&str, [u64; 4])> {
     let (rest, unless) = match key.split_once(" unless ") {
         Some((k, c)) => (k, Some(c)),
@@ -3148,8 +3148,8 @@ fn parse_key_binds_file(text: &str) -> Vec<(u32, Vec<u32>)> {
         }
         for key in keys.split(',').map(str::trim).filter(|k| !k.is_empty()) {
             // "F unless INPUT_RELOAD": the key does this action only while that one is
-            // inactive (F attacks only without a gun out). It goes through a stand-in key.
-            // Several conditions with '+': any of them active blocks the key.
+            // inactive (F attacks only without a gun out). it goes through a stand-in key.
+            // several conditions with '+': any of them active blocks the key.
             // "F if INPUT_X": the reverse, the key does this action only while all are active
             // (kept as ids with the top bit set).
             // "R!": the key does this action through an input of its own, apart from the key's
@@ -3227,7 +3227,7 @@ fn parse_key_binds_file(text: &str) -> Vec<(u32, Vec<u32>)> {
     *BY_ACTION.lock().unwrap_or_else(|p| p.into_inner()) = by_action;
     *BUTTON_KEYS.lock().unwrap_or_else(|p| p.into_inner()) = button_keys;
     *DIRECT_KEYS.lock().unwrap_or_else(|p| p.into_inner()) = direct_keys;
-    // A home key is a key the binds file names (it drives the actions through the key's own
+    // a home key is a key the binds file names (it drives the actions through the key's own
     // source) or a native key (they go on the end of its line).
     {
         let natives = KEY_MAP.lock().unwrap_or_else(|p| p.into_inner());
@@ -3237,20 +3237,20 @@ fn parse_key_binds_file(text: &str) -> Vec<(u32, Vec<u32>)> {
     out
 }
 
-/// Each action that took its button's home key, with the key.
+/// each action that took its button's home key, with the key.
 static HOMED: morfin_probe::Mutex<Vec<(u32, u32)>> = morfin_probe::Mutex::new(Vec::new());
 
-/// Each pad button's home key (`PAD_SQUARE = F`): it drives every action whose first binding is
+/// each pad button's home key (`PAD_SQUARE = F`): it drives every action whose first binding is
 /// that button and that the binds file gives no key, as the button would.
 static HOME_KEYS: morfin_probe::Mutex<Vec<(u32, u32)>> = morfin_probe::Mutex::new(Vec::new());
-/// Stable snapshot for icon generation and HUD queries, including calls that already hold input locks.
+/// stable snapshot for icon generation and HUD queries, including calls that already hold input locks.
 static HOME_PROMPTS: std::sync::OnceLock<Vec<(u32, u32)>> = std::sync::OnceLock::new();
 
 pub(crate) fn pad_home(code: u32) -> Option<u32> {
     home_key(HOME_PROMPTS.get()?, code, true)
 }
 
-/// The pad source a `PAD_…` name in the binds file stands for.
+/// the pad source a `PAD_…` name in the binds file stands for.
 fn pad_button(name: &str) -> Option<u32> {
     Some(match name {
         "PAD_DPAD_UP" => 0x3000,
@@ -3273,8 +3273,8 @@ fn pad_button(name: &str) -> Option<u32> {
     })
 }
 
-/// Whether the line of a native key names action `id` (W accelerates, the arrows, right click): it
-/// has a key, though the binds file gives it none. Only keys the binds file does not name work by
+/// whether the line of a native key names action `id` (W accelerates, the arrows, right click): it
+/// has a key, though the binds file gives it none. only keys the binds file does not name work by
 /// their native line.
 fn native_key_has(id: u32) -> bool {
     let named = DEEP.get().map_or(&[][..], Vec::as_slice);
@@ -3295,7 +3295,7 @@ fn native_key_has(id: u32) -> bool {
         .any(|(_, play, menu)| play.contains(&id) || menu.contains(&id))
 }
 
-/// The home key of `button` when the action has no key of its own.
+/// the home key of `button` when the action has no key of its own.
 fn home_key(homes: &[(u32, u32)], button: u32, keyless: bool) -> Option<u32> {
     if !keyless {
         return None;
@@ -3343,7 +3343,7 @@ fn first_key_of(id: u32) -> Option<u32> {
     first_live(&keys, |vk| key_live(base, &conds, vk))
 }
 
-/// Whether a key (a stand-in for a conditional one) does its action now: a key with no
+/// whether a key (a stand-in for a conditional one) does its action now: a key with no
 /// condition always does; a conditional one while its condition lets it through.
 fn key_live(base: usize, conds: &[(u32, u32, [u64; 4])], vk: u32) -> bool {
     match conds.iter().find(|c| c.1 == vk) {
@@ -3352,14 +3352,14 @@ fn key_live(base: usize, conds: &[(u32, u32, [u64; 4])], vk: u32) -> bool {
     }
 }
 
-/// The key a prompt shows of an action's keys in written order: the first that does the action
-/// now, else the first written. So "R unless RICO_WEAPON_WHEEL_OPEN, E if RICO_WEAPON_WHEEL_OPEN"
+/// the key a prompt shows of an action's keys in written order: the first that does the action
+/// now, else the first written. so "R unless RICO_WEAPON_WHEEL_OPEN, E if RICO_WEAPON_WHEEL_OPEN"
 /// shows R on the radio's wheel and E on the weapon wheel, and swapping keys stays one line.
 fn first_live(keys: &[u32], live: impl Fn(u32) -> bool) -> Option<u32> {
     keys.iter().copied().find(|&vk| live(vk)).or_else(|| keys.first().copied())
 }
 
-// The map reads its own option actions even when the title builds the icon
+// the map reads its own option actions even when the title builds the icon
 // from the corresponding game menu action (Invite Partner at an activity).
 const MAP_OPTIONS: [(u32, u32); 2] = [
     (joaat("INPUT_GAME_MENU_OPTION"), joaat("INPUT_MAP_MENU_OPTION")),
@@ -3381,7 +3381,7 @@ fn drives_map_option(key: u32) -> bool {
         && MAP_OPTIONS.iter().any(|&(_, id)| key_drives(key, id) && cond_active(base, id))
 }
 
-/// The key a prompt shows for a key's code the title asked: the key itself while it does its
+/// the key a prompt shows for a key's code the title asked: the key itself while it does its
 /// action now; a conditional one that is blocked shows the live key of the action it is for.
 pub fn prompt_key(vk: u32) -> u32 {
     let conds = DEEP_CONDS.lock().unwrap_or_else(|p| p.into_inner()).clone();
@@ -3402,10 +3402,10 @@ pub fn prompt_key(vk: u32) -> u32 {
         .map_or_else(|| real_key(vk), real_key)
 }
 
-/// The keys that open the pause menu now, for the exit hold: a conditional one (Esc, only while
+/// the keys that open the pause menu now, for the exit hold: a conditional one (Esc, only while
 /// INPUT_FRONTEND_CANCEL is on) counts only while its condition lets it through, so holding Esc
 /// where it is another screen's held Exit (the wardrobe) does not end the title.
-/// Esc went down for a prompt and is still held: it is not the pause, and
+/// esc went down for a prompt and is still held: it is not the pause, and
 /// not the host's exit hold either, until let go (an "Esc (hold)" exit or a put down whose prompt
 /// went away while Esc was still held began the 2 s exit countdown and could end the title).
 static ESC_SPENT: AtomicBool = AtomicBool::new(false);
@@ -3472,11 +3472,11 @@ const WHEEL_STYLE_DOWN: u32 = 0x5726_0f88;
 
 const STAND_INS: usize = 36;
 
-/// Key codes past the first 24 stand-ins: reserved or unassigned ones no keyboard sends, none in
+/// key codes past the first 24 stand-ins: reserved or unassigned ones no keyboard sends, none in
 /// the gamepad range 0xc3..=0xda.
 const MORE_STAND_INS: [u32; 12] = [0x0a, 0x0b, 0x0e, 0x0f, 0x5e, 0xb8, 0xb9, 0xe8, 0x07, 0xc1, 0xc2, 0xe0];
 
-/// The stand-in key code for the `n`th conditional or own-input binding: 0x88..=0x8f, then
+/// the stand-in key code for the `n`th conditional or own-input binding: 0x88..=0x8f, then
 /// 0x97..=0x9f, then 0x3a..=0x40, then [`MORE_STAND_INS`] (key codes no keyboard sends).
 const fn stand_in_code(n: u32) -> u32 {
     if n < 8 {
@@ -3489,35 +3489,35 @@ const fn stand_in_code(n: u32) -> u32 {
         MORE_STAND_INS[(n - 24) as usize]
     }
 }
-/// Its open and closed states have the same actions on, so no action of the title's tells them apart.
+/// its open and closed states have the same actions on, so no action of the title's tells them apart.
 static LEGEND_OPEN: AtomicBool = AtomicBool::new(false);
 const LEGEND_OPEN_ID: u32 = joaat("RICO_LEGEND_OPEN");
 
-/// On while a prompt on screen shows the Esc key, for any action but the pause: the pause lines
+/// on while a prompt on screen shows the Esc key, for any action but the pause: the pause lines
 /// give way to it ("Esc ... unless RICO_ESC_PROMPT"), and Esc does that prompt's action instead
-/// ([`prompt_button`]). Several of these exits are holds (a shop's "Esc (hold)", a kettlebell
+/// ([`prompt_button`]). several of these exits are holds (a shop's "Esc (hold)", a kettlebell
 /// put down), which a pause on the press never lets through, and no action of the title's tells
 /// these screens from play: their back actions are on in all of play too.
 const ESC_PROMPT_ID: u32 = joaat("RICO_ESC_PROMPT");
 const ESC: u32 = 0x1b;
-/// A prompt's live icon asks for its picture every frame it is drawn ([`note_shown_picture`]); one
+/// a prompt's live icon asks for its picture every frame it is drawn ([`note_shown_picture`]); one
 /// not asked for this long has gone.
 const PROMPT_GONE_MS: u64 = 250;
-/// Each key cap a live icon showed: (cap, the picture it was made with, when, `rotate_ms`). The
+/// each key cap a live icon showed: (cap, the picture it was made with, when, `rotate_ms`). the
 /// picture is the key's own cap, or a pad button's picture shown as that key (a prompt of an action
 /// with no key, showing the key of another action on its button).
 static SHOWN: morfin_probe::Mutex<Vec<(i32, u32, u64)>> = morfin_probe::Mutex::new(Vec::new());
-/// The pause actions: a prompt for one of them is Esc's pause, not something to give way to.
+/// the pause actions: a prompt for one of them is Esc's pause, not something to give way to.
 const PAUSES: [u32; 4] = [
     joaat("INPUT_FRONTEND_PAUSE"),
     joaat("INPUT_FRONTEND_PAUSE_ALTERNATE"),
     joaat("INPUT_SCRIPT_PAUSE"),
     joaat("INPUT_SCRIPT_PAUSE_ALTERNATE"),
 ];
-/// Marks a key's entry in [`HELD`] for its prompt's button, apart from its own sources.
+/// marks a key's entry in [`HELD`] for its prompt's button, apart from its own sources.
 const PROMPT_MARK: u32 = 0x4000_0000;
 
-/// A live icon asked for `picture` and is shown as `shown` (`classes::live_answer`).
+/// a live icon asked for `picture` and is shown as `shown` (`classes::live_answer`).
 pub(crate) fn note_shown_picture(picture: u32, shown: i32) {
     if pad_first() || !u32::try_from(shown).is_ok_and(crate::prompts::is_key_cap) {
         return;
@@ -3531,21 +3531,21 @@ pub(crate) fn note_shown_picture(picture: u32, shown: i32) {
     }
 }
 
-/// A prompt on screen showing a key: the action it is for and that action's pad button, when known.
+/// a prompt on screen showing a key: the action it is for and that action's pad button, when known.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct KeyPrompt {
     action: Option<u32>,
     source: Option<u32>,
-    /// Drawn in full, not greyed out: the pad's button would do it now.
+    /// drawn in full, not greyed out: the pad's button would do it now.
     usable: bool,
 }
 
-/// The title's own table of the prompts on screen (its instructional buttons): `[image +
+/// the title's own table of the prompts on screen (its instructional buttons): `[image +
 /// PROMPT_TABLE]` is a header (+0x0 the entries, +0x8 an entry's size, 0x58, +0xc capacity, +0x10
-/// entries in use, which entries past it can still be drawn). An entry's +0x0 is the number shown
+/// entries in use, which entries past it can still be drawn). an entry's +0x0 is the number shown
 /// (the key cap RICO gave), +0x8 the action, +0x10 -1 once it is gone (0 or 1 while it is up),
 /// +0x38 bit 1 set while it can be used (clear: drawn greyed out, as wAInk's WAINK IT with nothing
-/// to study), +0x4c 1 while it is drawn. Found by scanning the title's memory across scripted
+/// to study), +0x4c 1 while it is drawn. found by scanning the title's memory across scripted
 /// prompts coming and going (wAInk with and without a target, the weapon wheel, the pause menu,
 /// the interaction prompts); the header's path held across runs, the entries move.
 const PROMPT_TABLE: usize = 0x7bc_5dd8;
@@ -3557,8 +3557,8 @@ struct DrawnPrompt {
     usable: bool,
 }
 
-/// A pressed row stays drawn (+0x4c) as it fades, after +0x10 has changed to -1.
-/// The label still belongs to that row, but it must no longer take input.
+/// a pressed row stays drawn (+0x4c) as it fades, after +0x10 has changed to -1.
+/// the label still belongs to that row, but it must no longer take input.
 fn drawn_prompts() -> Option<impl Iterator<Item = DrawnPrompt>> {
     let base = IMAGE.load(Ordering::Relaxed);
     if base == 0 {
@@ -3588,30 +3588,30 @@ fn drawn_prompts() -> Option<impl Iterator<Item = DrawnPrompt>> {
     )
 }
 
-/// The prompts on screen now, as the title has them: (the number shown, the action, usable). None
+/// the prompts on screen now, as the title has them: (the number shown, the action, usable). none
 /// when the table does not read as one (not made yet, another build).
 fn screen_prompts() -> Option<Vec<(u32, u32, bool)>> {
     Some(drawn_prompts()?.filter(|p| p.live).map(|p| (p.picture, p.action, p.usable)).collect())
 }
 
-/// The pad's right stick click: the sight while aiming, a menu's RS.
+/// the pad's right stick click: the sight while aiming, a menu's RS.
 const PAD_R3: u32 = 0x300d;
-/// A menu's own right stick click (a wAInk card's tabs, the map's): its prompt shows the key that
+/// a menu's own right stick click (a wAInk card's tabs, the map's): its prompt shows the key that
 /// does it (C), so R3's home key there does nothing.
 const MENU_RS_ACTIONS: [u32; 3] = [joaat("INPUT_GAME_MENU_RS"), joaat("INPUT_FRONTEND_RS"), joaat("INPUT_MAP_MENU_RS")];
-/// A menu's back prompt (wAInk's and the phone's BACK, the pause menu's): a menu is up, so R3's
+/// a menu's back prompt (wAInk's and the phone's BACK, the pause menu's): a menu is up, so R3's
 /// home key is no camera step there. wAInk's vehicle card draws its tabs outside the title's
 /// prompt table; only its BACK is in it.
 const MENU_BACK_ACTIONS: [u32; 2] = [joaat("INPUT_GAME_MENU_CANCEL"), joaat("INPUT_FRONTEND_CANCEL")];
 
-/// Whether a usable prompt on screen shows key `vk`.
+/// whether a usable prompt on screen shows key `vk`.
 fn usable_prompt_showing(vk: u32) -> bool {
     prompt_showing(vk).is_some_and(|p| p.usable)
 }
 /// R3's home key taken by [`sight_key`]: (the key, whether it holds the pad's R3).
 static SIGHT_TAKEN: morfin_probe::Mutex<Option<(u32, bool)>> = morfin_probe::Mutex::new(None);
 
-/// Whether a prompt on screen is for one of `ids`, whatever key it shows.
+/// whether a prompt on screen is for one of `ids`, whatever key it shows.
 fn prompt_for_any(ids: &[u32]) -> bool {
     if let Some(shown) = screen_prompts() {
         return shown.iter().any(|(_, action, _)| ids.contains(action));
@@ -3639,13 +3639,13 @@ fn prompt_for_any(ids: &[u32]) -> bool {
     })
 }
 
-/// The key of a menu's right stick click (INPUT_GAME_MENU_RS's, C) taken by [`menu_rs_key`].
+/// the key of a menu's right stick click (INPUT_GAME_MENU_RS's, C) taken by [`menu_rs_key`].
 static MENU_RS_TAKEN: morfin_probe::Mutex<Option<u32>> = morfin_probe::Mutex::new(None);
 
-/// A press or release of the menus' RS key (C) while a menu's back prompt is on screen and none of
+/// a press or release of the menus' RS key (C) while a menu's back prompt is on screen and none of
 /// the key's own actions is on: the key holds the pad's R3, as R3's home key (V) did there before
-/// it went quiet in menus. Cards whose page flip is an unnamed R3 action with no key of its own
-/// (the gun shop's, gun modding's) flip on C as their prompt shows. Whether the event was taken.
+/// it went quiet in menus. cards whose page flip is an unnamed R3 action with no key of its own
+/// (the gun shop's, gun modding's) flip on C as their prompt shows. whether the event was taken.
 fn menu_rs_key(me: &Relay, key: u32, kind: u32) -> bool {
     let send = |kind: u32, value: f32| send_pad_event_now(me.object as usize, me.handler, PAD_R3, kind, value);
     let mut taken = MENU_RS_TAKEN.lock().unwrap_or_else(|p| p.into_inner());
@@ -3678,16 +3678,16 @@ fn menu_rs_key(me: &Relay, key: u32, kind: u32) -> bool {
     true
 }
 
-/// A press or release of R3's home key (V) on foot, taken whole:
+/// a press or release of R3's home key (V) on foot, taken whole:
 /// - aiming, with no prompt showing the key: the key holds the pad's R3 itself and sends nothing
-///   of its own. The pad's R3 there is the sight alone; the key's own input also reached the RB
+///   of its own. the pad's R3 there is the sight alone; the key's own input also reached the RB
 ///   actions bound to it (the lock-on study swung the view up as a scope came on) and the title
 ///   reads the sight from the button;
 /// - a menu's RS or back prompt on screen (wAInk, its vehicle card's tabs shown on C, the pause
 ///   menu) and no usable prompt showing the key: the key does nothing (its own input reached the
 ///   card's R3 actions and switched the tab).
 ///
-/// Whether the event was taken.
+/// whether the event was taken.
 fn sight_key(me: &Relay, key: u32, kind: u32) -> bool {
     let send = |kind: u32, value: f32| send_pad_event_now(me.object as usize, me.handler, PAD_R3, kind, value);
     let mut taken = SIGHT_TAKEN.lock().unwrap_or_else(|p| p.into_inner());
@@ -3712,7 +3712,7 @@ fn sight_key(me: &Relay, key: u32, kind: u32) -> bool {
         return false;
     }
     let sight = crate::turn::aiming_now() && prompt_showing(key).is_none();
-    // Map options can appear inside a marker card, outside the prompt table.
+    // map options can appear inside a marker card, outside the prompt table.
     let menu = !sight && !usable_prompt_showing(key) && !drives_map_option(key)
         && prompt_for_any(&[MENU_RS_ACTIONS.as_slice(), &MENU_BACK_ACTIONS].concat());
     if sight && !pad_ready("sight") {
@@ -3732,18 +3732,18 @@ fn sight_key(me: &Relay, key: u32, kind: u32) -> bool {
     true
 }
 
-/// The prompt on screen that shows key `vk`, if one does: from the title's own table of the
+/// the prompt on screen that shows key `vk`, if one does: from the title's own table of the
 /// prompts on screen; where that does not read, from the pictures asked lately (a prompt asks its
 /// picture once when it is made, so one that stays up drops out of these after `PROMPT_GONE_MS`).
 fn prompt_showing(vk: u32) -> Option<KeyPrompt> {
     if let Some(shown) = screen_prompts() {
         let cap = crate::prompts::key_cap_for_vk(vk)?;
-        // A usable prompt with the key first: a greyed one beside it does not take the key.
+        // a usable prompt with the key first: a greyed one beside it does not take the key.
         let (_, action, usable) = shown
             .into_iter()
             .filter(|&(n, _, _)| i32::try_from(n).ok() == Some(cap))
             .max_by_key(|&(_, _, usable)| usable)?;
-        // Some prompts draw a picture made for another action and are for an action with no pad
+        // some prompts draw a picture made for another action and are for an action with no pad
         // button of its own (wAInk's WAINK IT with a target: the study's V, the pad's RB): then the
         // button is that of the action the picture was made for.
         let object = find_action(IMAGE.load(Ordering::Relaxed), action, &mut 0);
@@ -3774,7 +3774,7 @@ fn prompt_showing(vk: u32) -> Option<KeyPrompt> {
     }
 }
 
-/// Whether a prompt on screen is for action `id`, whatever key or button it shows.
+/// whether a prompt on screen is for action `id`, whatever key or button it shows.
 fn prompt_shown_for(id: u32) -> bool {
     let now = rotate_ms();
     let shown: Vec<u32> = SHOWN
@@ -3803,14 +3803,14 @@ fn esc_prompt() -> Option<KeyPrompt> {
     prompt_showing(ESC).filter(|&p| obeys_esc_prompt(p))
 }
 
-/// A prompt showing Esc is followed unless it is the pause's own (its action a pause, or the pad's
-/// Menu / View button).
+/// a prompt showing Esc is followed unless it is the pause's own (its action a pause, or the pad's
+/// menu / View button).
 fn obeys_esc_prompt(prompt: KeyPrompt) -> bool {
     !prompt.action.is_some_and(|id| PAUSES.contains(&id)) && !matches!(prompt.source, Some(0x300e | 0x300f))
 }
 
-/// Whether the binds give key `vk` action `id` now: a conditional line only while its condition
-/// lets it through. A line blocked now gives the key nothing: `0x465e9946 = V unless RICO_AIMING`
+/// whether the binds give key `vk` action `id` now: a conditional line only while its condition
+/// lets it through. a line blocked now gives the key nothing: `0x465e9946 = V unless RICO_AIMING`
 /// (inspect) did not keep V, aiming, off the INSPECT prompt's button, which swung the view onto
 /// the thing nearby as the sight came on.
 fn key_drives(vk: u32, id: u32) -> bool {
@@ -3821,7 +3821,7 @@ fn key_drives(vk: u32, id: u32) -> bool {
         .find(|(a, _)| *a == id)
         .map(|(_, keys)| keys.clone())
         .unwrap_or_default();
-    // Inline bindings only populate DEEP. A file's conditional stand-ins
+    // inline bindings only populate DEEP. a file's conditional stand-ins
     // must still go through key_live even when the condition is false.
     if id == PICKUP && keys.is_empty() && DEEP.get().is_some_and(|binds| {
         binds.iter().any(|(key, actions)| *key == vk && actions.contains(&id))
@@ -3834,13 +3834,13 @@ fn key_drives(vk: u32, id: u32) -> bool {
         || HOMED.lock().unwrap_or_else(|p| p.into_inner()).contains(&(id, vk))
 }
 
-/// Of an action's keys (`keys`, conditional ones as the binds write them), whether one is key `vk`
+/// of an action's keys (`keys`, conditional ones as the binds write them), whether one is key `vk`
 /// and `live` (its line lets it through now).
 fn drives_now(keys: &[u32], vk: u32, live: impl Fn(u32) -> bool) -> bool {
     keys.iter().any(|&k| real_key(k) == vk && live(k))
 }
 
-/// Whether key `vk` does something now: an action the binds give it is active, through a line whose
+/// whether key `vk` does something now: an action the binds give it is active, through a line whose
 /// condition lets it through.
 fn key_busy(base: usize, vk: u32) -> bool {
     key_busy_beyond(base, vk, &[])
@@ -3863,7 +3863,7 @@ fn key_busy_beyond(base: usize, vk: u32, skip: &[u32]) -> bool {
 const PICKUP: u32 = joaat("INPUT_PICKUP");
 const PICKUP_MARK: u32 = 0x0800_0000;
 
-/// Pickup and reload share a keyboard source but have different buttons. Keep the
+/// pickup and reload share a keyboard source but have different buttons. keep the
 /// title's pickup button first for the prompt maker, including after a device switch.
 /// RICO still resolves the picture to the configured key through key_of_action.
 fn binding_front(id: u32, codes: &[u32], pad_first: bool, primary: Option<u32>) -> Option<usize> {
@@ -3875,9 +3875,9 @@ fn binding_front(id: u32, codes: &[u32], pad_first: bool, primary: Option<u32>) 
     preferred_front_index(codes, pad_first, primary)
 }
 
-/// The range and ground pickups can both use the generic interaction ID.
-/// Only its LB picture while the title marks pickup exclusive identifies it.
-/// Activity alone is insufficient: pickup stays active away from an item.
+/// the range and ground pickups can both use the generic interaction ID.
+/// only its LB picture while the title marks pickup exclusive identifies it.
+/// activity alone is insufficient: pickup stays active away from an item.
 fn is_pickup(picture: u32, id: u32, exclusive: impl Fn() -> bool) -> bool {
     const GENERIC_INTERACTION: u32 = 0x76a2_73f9;
     id == PICKUP || (id == GENERIC_INTERACTION
@@ -3890,7 +3890,7 @@ fn pickup_offered(shown: &[(u32, u32, bool)], exclusive: impl Fn() -> bool) -> b
 }
 
 fn pickup_picture(shown: impl Iterator<Item = DrawnPrompt>, picture: u32, exclusive: impl Fn() -> bool) -> bool {
-    // Prefer a live row to a fading one. Among equally usable rows, keep a
+    // prefer a live row to a fading one. among equally usable rows, keep a
     // pickup regardless of the order in which the title filled the table.
     shown
         .filter(|p| p.picture == picture)
@@ -3934,7 +3934,7 @@ fn pickup_key(me: &Relay, key: u32, kind: u32) -> bool {
     let marked = PICKUP_MARK | key;
     let send = |source, kind, value| send_pad_event_now(me.object as usize, me.handler, source, kind, value);
     if kind == 11 {
-        // The prompt can disappear before the physical key comes up.
+        // the prompt can disappear before the physical key comes up.
         return release_pickup(&mut HELD.lock().unwrap_or_else(|p| p.into_inner()), key, send);
     }
     if kind != 7 || IN_MENU.load(Ordering::Relaxed) || IN_WHEEL.load(Ordering::Relaxed)
@@ -3954,17 +3954,17 @@ fn pickup_key(me: &Relay, key: u32, kind: u32) -> bool {
     true
 }
 
-/// The pad button a key holds for a prompt that shows it: the prompt's action's button, also when
-/// the binds give the key that action. The title reads many of its prompts' holds and lifts from the
+/// the pad button a key holds for a prompt that shows it: the prompt's action's button, also when
+/// the binds give the key that action. the title reads many of its prompts' holds and lifts from the
 /// pad button itself, not from the action a key's own input holds: the kettlebell's LIFT (left and
 /// right click, the pad's triggers) did nothing with both actions held at 1.0 by the keys, and lifted
-/// with the triggers' buttons held. Both inputs go down and up together, so the action is pressed once.
+/// with the triggers' buttons held. both inputs go down and up together, so the action is pressed once.
 fn prompt_source(prompt: KeyPrompt) -> Option<u32> {
     prompt.source.filter(|s| (0x3000..=0x300d).contains(s))
 }
 
-/// A key of the binds pressed or released while a prompt shows it: the prompt's button is held for
-/// as long as the key is, so the key shown does what the prompt says, as the button would. Esc does
+/// a key of the binds pressed or released while a prompt shows it: the prompt's button is held for
+/// as long as the key is, so the key shown does what the prompt says, as the button would. esc does
 /// it always (its pause gives way, `RICO_ESC_PROMPT`); another key only while none of its own
 /// actions is active, so it never does two things at once.
 fn prompt_button(me: &Relay, key: u32, kind: u32) {
@@ -3985,10 +3985,10 @@ fn prompt_button(me: &Relay, key: u32, kind: u32) {
     if key != ESC && prompt.is_none() {
         return;
     }
-    // A greyed-out prompt's button does nothing on the pad either: the key does nothing there.
+    // a greyed-out prompt's button does nothing on the pad either: the key does nothing there.
     let wanted = prompt.filter(|p| p.usable).and_then(prompt_source);
-    // A key the binds give the prompt's action does that action; its other actions being on does not
-    // keep it off the prompt's button. Another key only takes the button while none of its own is on.
+    // a key the binds give the prompt's action does that action; its other actions being on does not
+    // keep it off the prompt's button. another key only takes the button while none of its own is on.
     let drives_it = prompt.and_then(|p| p.action).is_some_and(|id| key_drives(key, id));
     let busy = key != ESC && !drives_it && wanted.is_some() && key_busy(IMAGE.load(Ordering::Relaxed), key);
     let source = wanted.filter(|_| !busy);
@@ -4005,29 +4005,29 @@ fn prompt_button(me: &Relay, key: u32, kind: u32) {
             "key pressed: a prompt on screen shows it (Esc then not the pause)"
         );
     }
-    // Not before the stand-in pad is paired: an unpaired pad's button brings up the title's
-    // controller-disconnected screen. The key then acts as the key alone.
+    // not before the stand-in pad is paired: an unpaired pad's button brings up the title's
+    // controller-disconnected screen. the key then acts as the key alone.
     if let Some(source) = source.filter(|_| pad_ready("prompt")) {
         apply_press_many(&mut HELD.lock().unwrap_or_else(|p| p.into_inner()), PROMPT_MARK | key, &[(source, false, 1.0)], send);
     }
 }
 
-/// The binds' `Key^` lines: (key, action). See [`button_key`].
+/// the binds' `Key^` lines: (key, action). see [`button_key`].
 static BUTTON_KEYS: morfin_probe::Mutex<Vec<(u32, u32)>> = morfin_probe::Mutex::new(Vec::new());
-/// Marks a key's entry in [`HELD`] for a `Key^` line's button, apart from its own sources.
+/// marks a key's entry in [`HELD`] for a `Key^` line's button, apart from its own sources.
 const BUTTON_MARK: u32 = 0x2000_0000;
-/// A `Key^` key held this long is a hold: from then it holds its action's pad button.
+/// a `Key^` key held this long is a hold: from then it holds its action's pad button.
 const BUTTON_HOLD: std::time::Duration = std::time::Duration::from_millis(250);
-/// How long a `Key^` key's tap holds the key's own input down (the title reads it each frame).
+/// how long a `Key^` key's tap holds the key's own input down (the title reads it each frame).
 const BUTTON_TAP: std::time::Duration = std::time::Duration::from_millis(60);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum ButtonKey {
-    /// Pressed, not yet a hold: nothing sent.
+    /// pressed, not yet a hold: nothing sent.
     Down { key: u32, at: std::time::Instant, button: u32 },
-    /// A hold: the action's pad button is held.
+    /// a hold: the action's pad button is held.
     Holding { key: u32 },
-    /// A tap: the key's own input (or, `pad`, the d-pad button pulsed for it) is down until then.
+    /// a tap: the key's own input (or, `pad`, the d-pad button pulsed for it) is down until then.
     Tap { key: u32, until: std::time::Instant, pad: Option<u32> },
 }
 
@@ -4041,7 +4041,7 @@ impl ButtonKey {
 
 static BUTTON_STATE: morfin_probe::Mutex<Vec<ButtonKey>> = morfin_probe::Mutex::new(Vec::new());
 
-/// The pad button a press of `key` waits on for its `Key^` lines: the button of the first such
+/// the pad button a press of `key` waits on for its `Key^` lines: the button of the first such
 /// action that is on (out of menus, and not for a key with conditional lines).
 fn button_for(base: usize, key: u32) -> Option<u32> {
     if base == 0 || IN_MENU.load(Ordering::Relaxed) {
@@ -4066,14 +4066,14 @@ fn button_for(base: usize, key: u32) -> Option<u32> {
     })
 }
 
-/// The binds' `Key@` lines: (key, action). See [`direct_key`].
+/// the binds' `Key@` lines: (key, action). see [`direct_key`].
 static DIRECT_KEYS: morfin_probe::Mutex<Vec<(u32, u32)>> = morfin_probe::Mutex::new(Vec::new());
-/// Marks a `Key@` key's entry in [`HELD`], apart from its own sources and a `Key^` button. That
+/// marks a `Key@` key's entry in [`HELD`], apart from its own sources and a `Key^` button. that
 /// entry is the only record of the press [`direct_key`] took, so whatever lets [`HELD`] go (a menu,
 /// lost focus: [`release_all_held`]) also ends the `Key@` hold, and the next press presses again.
 const DIRECT_MARK: u32 = 0x1000_0000;
 
-/// The pad button a press of `key` holds for its `Key@` lines: the button of the first such action
+/// the pad button a press of `key` holds for its `Key@` lines: the button of the first such action
 /// that is on, in a helicopter or a plane (out of menus): every vehicle's actions are on in every
 /// vehicle, and in a car Z is the HUD view and C the look behind.
 fn direct_button(base: usize, key: u32) -> Option<u32> {
@@ -4096,9 +4096,9 @@ fn direct_button(base: usize, key: u32) -> Option<u32> {
     })
 }
 
-/// A press or release of a key with `Key@` lines: while such an action is on, the press holds that
+/// a press or release of a key with `Key@` lines: while such an action is on, the press holds that
 /// action's pad button until the key is let go, and the key's own input is not sent (in an aircraft
-/// Z is the rudder alone, not the HUD view as well). Whether the event was taken.
+/// z is the rudder alone, not the HUD view as well). whether the event was taken.
 fn direct_key(me: &Relay, key: u32, kind: u32) -> bool {
     let send = |source: u32, kind: u32, value: f32| {
         send_pad_event_now(me.object as usize, me.handler, source, kind, value);
@@ -4128,11 +4128,11 @@ fn direct_key(me: &Relay, key: u32, kind: u32) -> bool {
     }
 }
 
-/// A press or release of a key with `Key^` lines while such an action is on: the title tells a
+/// a press or release of a key with `Key^` lines while such an action is on: the title tells a
 /// tap of a pad button from a hold (the pad's d-pad up: a tap the phone, a hold wAInk), but the
-/// key's own input does the action at the press. So the press waits: let go within
+/// key's own input does the action at the press. so the press waits: let go within
 /// [`BUTTON_HOLD`], the key's own input is sent as a tap (all its actions, as before); held longer,
-/// it holds the action's pad button until let go, and the title's own hold applies. Whether the
+/// it holds the action's pad button until let go, and the title's own hold applies. whether the
 /// event was taken.
 fn button_key(me: &Relay, key: u32, kind: u32) -> bool {
     let now = std::time::Instant::now();
@@ -4171,7 +4171,7 @@ fn button_key(me: &Relay, key: u32, kind: u32) -> bool {
         return false;
     }
     if let Some(i) = at {
-        // A new press during the last tap: that tap goes up first.
+        // a new press during the last tap: that tap goes up first.
         if let ButtonKey::Tap { pad, .. } = states[i] {
             tap_up(me.object as usize, me.handler, key, pad);
             states.swap_remove(i);
@@ -4186,10 +4186,10 @@ fn button_key(me: &Relay, key: u32, kind: u32) -> bool {
     true
 }
 
-/// The d-pad button a tap of a `Key^` key pulses instead of its own input: in a vehicle, its
-/// action's d-pad button. The title takes the phone in a vehicle from the pad's reading (its d-pad
+/// the d-pad button a tap of a `Key^` key pulses instead of its own input: in a vehicle, its
+/// action's d-pad button. the title takes the phone in a vehicle from the pad's reading (its d-pad
 /// up, as Arrow Up gives it through `gameinput`); B's own input (INPUT_PHONE's key binding) and an
-/// Arrow Up key event did nothing there. On foot the key's own input keeps B's other actions (fire
+/// arrow Up key event did nothing there. on foot the key's own input keeps B's other actions (fire
 /// mode, scope).
 fn tap_dpad(in_vehicle: bool, button: u32) -> Option<u32> {
     (in_vehicle && (0x3000..=0x3003).contains(&button)).then_some(button)
@@ -4203,10 +4203,10 @@ fn tap_up(object: usize, handler: Handler, key: u32, pad: Option<u32>) {
     }
 }
 
-/// Each poll of the stand-in pad: a `Key^` key held past [`BUTTON_HOLD`] holds its button, a tap's
+/// each poll of the stand-in pad: a `Key^` key held past [`BUTTON_HOLD`] holds its button, a tap's
 /// own input goes up when the tap is over.
 fn button_key_poll() -> Option<u32> {
-    // Pair the stand-in pad as soon as there is play, so the pad buttons keys press (B's hold)
+    // pair the stand-in pad as soon as there is play, so the pad buttons keys press (B's hold)
     // never come from an unpaired pad.
     if IMAGE.load(Ordering::Relaxed) != 0 && !IN_MENU.load(Ordering::Relaxed) && !pad_paired() {
         arm_pairing("play");
@@ -4239,22 +4239,22 @@ fn button_key_poll() -> Option<u32> {
     dpad
 }
 
-/// The character panel's key (a native key whose line opens it: Alt) let go within this long, with
+/// the character panel's key (a native key whose line opens it: Alt) let go within this long, with
 /// no other key pressed meanwhile, is a tap: the panel stays open.
 const PANEL_TAP: std::time::Duration = std::time::Duration::from_millis(250);
 const SHOW_SWITCH_CHARACTER: u32 = joaat("INPUT_SHOW_SWITCH_CHARACTER");
 
-/// The character panel (the pad holds d-pad right; with the partner near, his actions are on its face
-/// buttons). Held, the panel's key holds the button as before. Tapped, the panel stays open, so its
+/// the character panel (the pad holds d-pad right; with the partner near, his actions are on its face
+/// buttons). held, the panel's key holds the button as before. tapped, the panel stays open, so its
 /// actions are taken with their own keys alone and not with the panel's key held (Alt with Enter and
 /// with Esc are the window's and the desktop's): the next key does its action, and the panel closes
-/// when that key is let go. The panel's key again, a menu, or losing keyboard focus closes it.
+/// when that key is let go. the panel's key again, a menu, or losing keyboard focus closes it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum PanelLatch {
     Idle,
     Down { key: u32, at: std::time::Instant, other: bool },
     Open { key: u32 },
-    /// Open, and `by` (another key) is down: the panel closes when `by` is let go.
+    /// open, and `by` (another key) is down: the panel closes when `by` is let go.
     Closing { key: u32, by: u32 },
 }
 
@@ -4269,20 +4269,20 @@ fn panel_key(key: u32) -> bool {
         .is_some_and(|(_, play, _)| play.first() == Some(&SHOW_SWITCH_CHARACTER))
 }
 
-/// The character panel is up: its key held or tapped open. Esc there is the panel's (the pad's B:
+/// the character panel is up: its key held or tapped open. esc there is the panel's (the pad's B:
 /// the partner's hand over), never the pause, as `RICO_ESC_PROMPT`.
 fn panel_open() -> bool {
     !matches!(*PANEL.lock().unwrap_or_else(|p| p.into_inner()), PanelLatch::Idle)
 }
 
-/// Lets the panel's button go (the panel key's own held sources).
+/// lets the panel's button go (the panel key's own held sources).
 fn panel_close(key: u32, send: impl FnMut(u32, u32, f32)) {
     apply_release(&mut HELD.lock().unwrap_or_else(|p| p.into_inner()), key, send);
     tracing::info!(target: "keyboard_events", key = format_args!("{key:#x}"), "character panel: closed");
 }
 
 impl PanelLatch {
-    /// The next state for a key's press (7) or release (11), whether the event is taken, and the
+    /// the next state for a key's press (7) or release (11), whether the event is taken, and the
     /// panel key whose button to let go now. `panel_key`: `key` is the panel's key.
     fn step(self, key: u32, kind: u32, now: std::time::Instant, panel_key: bool, in_menu: bool, focused: bool) -> (Self, bool, Option<u32>) {
         match (self, kind) {
@@ -4292,7 +4292,7 @@ impl PanelLatch {
             (Self::Closing { key: k, by }, 11) if by == key => (Self::Idle, false, Some(k)),
             (Self::Down { key: k, at, other }, 7) if k != key && !other => (Self::Down { key: k, at, other: true }, false, None),
             (Self::Down { key: k, at, other }, 11) if k == key => {
-                // Focus loss can synthesize a quick release; it must let the button go.
+                // focus loss can synthesize a quick release; it must let the button go.
                 if focused && !other && now.duration_since(at) < PANEL_TAP && !in_menu {
                     (Self::Open { key }, true, None)
                 } else {
@@ -4304,8 +4304,8 @@ impl PanelLatch {
         }
     }
 
-    /// Close active panels without focus; menus only close panels latched by a tap.
-    /// The caller must have a relay target before committing this transition.
+    /// close active panels without focus; menus only close panels latched by a tap.
+    /// the caller must have a relay target before committing this transition.
     fn poll(&mut self, in_menu: bool, focused: bool) -> Option<u32> {
         let key = match *self {
             Self::Down { key, .. } if !focused => key,
@@ -4317,11 +4317,11 @@ impl PanelLatch {
     }
 }
 
-/// A key's event for [`PanelLatch`]. Whether it was taken.
+/// a key's event for [`PanelLatch`]. whether it was taken.
 fn panel_latch(me: &Relay, key: u32, kind: u32) -> bool {
     let mut panel = PANEL.lock().unwrap_or_else(|p| p.into_inner());
     let is_panel = kind == 7 && matches!(*panel, PanelLatch::Idle) && panel_key(key);
-    // Only latch creation and the panel key's own release need a focus check.
+    // only latch creation and the panel key's own release need a focus check.
     let needs_focus = is_panel || (kind == 11 && matches!(*panel, PanelLatch::Down { key: k, .. } if k == key));
     let focused = !needs_focus || morfin_win32::window::focused();
     let (next, taken, close) = panel.step(key, kind, std::time::Instant::now(), is_panel, IN_MENU.load(Ordering::Relaxed), focused);
@@ -4335,7 +4335,7 @@ fn panel_latch(me: &Relay, key: u32, kind: u32) -> bool {
     taken
 }
 
-/// Each poll: menus close latched panels; loss of keyboard focus releases any active panel.
+/// each poll: menus close latched panels; loss of keyboard focus releases any active panel.
 fn panel_poll() {
     let mut panel = PANEL.lock().unwrap_or_else(|p| p.into_inner());
     if matches!(*panel, PanelLatch::Idle) {
@@ -4387,9 +4387,9 @@ fn key_stick(base: usize, vk: u32) -> Option<(u32, bool, f32)> {
     })
 }
 
-/// In a vehicle, the keys that hold a left-stick axis now through their stick lines (the forklift's
+/// in a vehicle, the keys that hold a left-stick axis now through their stick lines (the forklift's
 /// forks, a plane's pitch: Shift and Ctrl on the stick's Y), as (the key pushing it negative, the key
-/// pushing it positive). Elsewhere, or for another source: none.
+/// pushing it positive). elsewhere, or for another source: none.
 pub(crate) fn vehicle_stick_keys(code: u32) -> (Option<u32>, Option<u32>) {
     let base = IMAGE.load(Ordering::Relaxed);
     if base == 0 || !IN_VEHICLE.load(Ordering::Relaxed) || !matches!(code, 0x3010 | 0x3011) {
@@ -4492,17 +4492,17 @@ fn partial_trigger(me: &Relay, key: u32, kind: u32) -> bool {
     }
 }
 
-/// Keys pressed in a menu list that went their native line's menu half instead of their deep binds
+/// keys pressed in a menu list that went their native line's menu half instead of their deep binds
 /// ([`menu_native_key`]), so their release goes the same way.
 static MENU_NATIVE: morfin_probe::Mutex<Vec<u32>> = morfin_probe::Mutex::new(Vec::new());
 
-/// Whether a deep-bound key goes its native line's menu half, as the arrows do: in a menu list
+/// whether a deep-bound key goes its native line's menu half, as the arrows do: in a menu list
 /// (`in_list`: not the map, the weapon wheel or the PengVIn settings) while none of the actions
-/// the binds give it is on, but those of that menu half, and no prompt shows it. A key's deep
+/// the binds give it is on, but those of that menu half, and no prompt shows it. a key's deep
 /// binds send its own sources, which reach only the actions they are for, and menu lists read the
 /// pad's buttons: the wheel (its binds' INPUT_FRONTEND_UP among them) left Help's list still, and
-/// Arrow Right, once it unhooked a tow, no longer changed a setting. The menu half sends the first
-/// active action's pad button. A release follows its press's way.
+/// arrow Right, once it unhooked a tow, no longer changed a setting. the menu half sends the first
+/// active action's pad button. a release follows its press's way.
 fn menu_native_key(key: u32, kind: u32, in_list: impl FnOnce() -> bool) -> bool {
     let mut keys = MENU_NATIVE.lock().unwrap_or_else(|p| p.into_inner());
     let was = keys.iter().position(|&k| k == key);
@@ -4522,7 +4522,7 @@ fn menu_native_key(key: u32, kind: u32, in_list: impl FnOnce() -> bool) -> bool 
     }
 }
 
-/// Key `vk`'s native line's menu half (the actions after its `|`).
+/// key `vk`'s native line's menu half (the actions after its `|`).
 fn menu_half(vk: u32) -> Vec<u32> {
     KEY_MAP
         .lock()
@@ -4533,7 +4533,7 @@ fn menu_half(vk: u32) -> Vec<u32> {
         .unwrap_or_default()
 }
 
-// Allow A/D to yaw on aircraft without stealing walking and steering.
+// allow A/D to yaw on aircraft without stealing walking and steering.
 fn movement_yaw(key: u32, deep: &[(u32, Vec<u32>)], moves: &[u32; 4]) -> bool {
     moves.contains(&key) && deep.iter().any(|(vk, actions)| {
         *vk == key && !actions.is_empty() && actions.iter().all(|id| YAW_ACTIONS.contains(id))
@@ -4542,7 +4542,7 @@ fn movement_yaw(key: u32, deep: &[(u32, Vec<u32>)], moves: &[u32; 4]) -> bool {
 
 fn bound_key(key: u32, kind: u32) -> bool {
     if DEEP.get().is_some_and(|deep| movement_yaw(key, deep, &move_keys())) {
-        // Repeats and key-up follow the press even if the player has since changed seats.
+        // repeats and key-up follow the press even if the player has since changed seats.
         if DEEP_HELD.lock().unwrap_or_else(|p| p.into_inner()).iter().any(|p| p.key == key) {
             return true;
         }
@@ -4566,8 +4566,8 @@ fn bound_key(key: u32, kind: u32) -> bool {
     match kind {
         7 => conds.iter().any(|c| cond_blocked(base, c.0, &c.2).is_empty()),
         11 => {
-            // Pickup consumes the press before a conditional key registers
-            // its stand-in. Its own hold still needs the physical release.
+            // pickup consumes the press before a conditional key registers
+            // its stand-in. its own hold still needs the physical release.
             if HELD.lock().unwrap_or_else(|p| p.into_inner()).iter().any(|h| h.key == (PICKUP_MARK | key)) {
                 return true;
             }
@@ -4578,21 +4578,21 @@ fn bound_key(key: u32, kind: u32) -> bool {
     }
 }
 
-/// On foot INPUT_MOVE_LR, the `unless` of the menu up / down keys, stays active with the wheel open.
-/// It is on from the press of the wheel's key, a frame or two before the wheel shows.
+/// on foot INPUT_MOVE_LR, the `unless` of the menu up / down keys, stays active with the wheel open.
+/// it is on from the press of the wheel's key, a frame or two before the wheel shows.
 const WHEEL_OPEN_ID: u32 = joaat("RICO_WEAPON_WHEEL_OPEN");
-/// The radio wheel held open by a key ([`radio_wheel_held`]): its tab actions are on in play too
+/// the radio wheel held open by a key ([`radio_wheel_held`]): its tab actions are on in play too
 /// (one of them is INPUT_COVER_AIM), so a key for its tab is gated on the wheel being open.
 const RADIO_WHEEL_OPEN_ID: u32 = joaat("RICO_RADIO_WHEEL_OPEN");
-/// On while the aim is held (RICO's own condition, "Key unless RICO_AIMING").
+/// on while the aim is held (RICO's own condition, "Key unless RICO_AIMING").
 const AIMING_ID: u32 = joaat("RICO_AIMING");
-/// The player's seat and vehicle ([`set_vehicle`]): "RightClick unless RICO_PASSENGER" keeps the
+/// the player's seat and vehicle ([`set_vehicle`]): "RightClick unless RICO_PASSENGER" keeps the
 /// driver's aim off a passenger's right click.
 const DRIVER_ID: u32 = joaat("RICO_DRIVER");
 const PASSENGER_ID: u32 = joaat("RICO_PASSENGER");
 const AIRCRAFT_ID: u32 = joaat("RICO_AIRCRAFT");
 
-/// Movement and lock-on stay active at an object with menu controls. Walking also
+/// movement and lock-on stay active at an object with menu controls. walking also
 /// keeps the menu actions active, but shares their d-pad buttons with play actions.
 fn menu_scroll<I: Iterator<Item = u32>>(lock_on: bool, mut bindings: impl FnMut(u32) -> I) -> bool {
     if !lock_on {
@@ -4637,7 +4637,7 @@ fn cond_active(base: usize, id: u32) -> bool {
 }
 
 static DEEP_CONDS: morfin_probe::Mutex<Vec<(u32, u32, [u64; 4])>> = morfin_probe::Mutex::new(Vec::new());
-/// A condition id with this bit: the action must be active (an `if`), not inactive. Above the
+/// a condition id with this bit: the action must be active (an `if`), not inactive. above the
 /// 32-bit name hash (inside it, a name whose hash had the top bit, `RICO_LEGEND_OPEN`, was an
 /// `if` both ways, and its `unless` and `if` keys were one).
 const IF_MARK: u64 = 1 << 32;
@@ -4647,7 +4647,7 @@ const PROMPT_CONDITION_MARK: u64 = 1 << 34;
 const SHOWN_CONDITION_MARK: u64 = 1 << 35;
 static DEEP_COND_HELD: morfin_probe::Mutex<Vec<u32>> = morfin_probe::Mutex::new(Vec::new());
 
-/// The source map slot of `code` (its 0x78 bytes start at the code), for `dev.rico.listen`.
+/// the source map slot of `code` (its 0x78 bytes start at the code), for `dev.rico.listen`.
 fn source_slot(base: usize, code: u32) -> Option<usize> {
     let map = base + SOURCE_MAP;
     let groups = read32(map) as usize;
@@ -4671,8 +4671,8 @@ unsafe fn translate(me: &Relay, e: &Event) {
     if panel_latch(me, key, e.kind) {
         return;
     }
-    // Left / right click on a weapon or item wheel: nothing (they would be its triggers and step
-    // through the slot's items; the scroll wheel does that). Releases still go through.
+    // left / right click on a weapon or item wheel: nothing (they would be its triggers and step
+    // through the slot's items; the scroll wheel does that). releases still go through.
     if e.kind == 7 && matches!(key, 0x7c | 0x7d) && IN_WHEEL.load(Ordering::Relaxed) {
         return;
     }
@@ -4759,7 +4759,7 @@ unsafe fn translate(me: &Relay, e: &Event) {
             11 => (11, 0.0),
             _ => return,
         };
-        // The digits have a second job inside the wheel. Decide before opening
+        // the digits have a second job inside the wheel. decide before opening
         // it, and release only the route chosen on the original key-down.
         let slot_key = bound_slot(key).is_some();
         let may_open = !slot_key || (kind == 7
@@ -4818,7 +4818,7 @@ unsafe fn translate(me: &Relay, e: &Event) {
             };
             let mut hold = WHEEL_HOLD.lock().unwrap_or_else(|p| p.into_inner());
             if kind == 7 {
-                // Releasing Tab during a digit hold must not re-centre the pointer.
+                // releasing Tab during a digit hold must not re-centre the pointer.
                 if wheel_action == OPEN_WHEEL_ACTION && hold.is_some_and(|(k, _, _)| bound_slot(k).is_some()) {
                     return;
                 }
@@ -5000,7 +5000,7 @@ unsafe fn translate(me: &Relay, e: &Event) {
                 return;
             }
             if radio_held(key) {
-                // Its buttons go in the stand-in pad's reading ([`radio_key_buttons`]).
+                // its buttons go in the stand-in pad's reading ([`radio_key_buttons`]).
                 WHEEL_OPENED.store(true, Ordering::Relaxed);
                 WEAPON_WHEEL.store(false, Ordering::Relaxed);
                 *WHEEL_HOLD.lock().unwrap_or_else(|p| p.into_inner()) = Some((
@@ -5019,8 +5019,8 @@ unsafe fn translate(me: &Relay, e: &Event) {
                     WEAPON_WHEEL.store(id == OPEN_WHEEL_ACTION, Ordering::Relaxed);
                     WHEEL_OPENED.store(true, Ordering::Relaxed);
                 } else if id == VEH_CAR_AIM && in_veh {
-                    // The car's aim is the pad's LB: with no gun ready it brings up the weapon picker, a wheel
-                    // the mouse must point at. Its own actions say when it shows (`radial`); the hold never
+                    // the car's aim is the pad's LB: with no gun ready it brings up the weapon picker, a wheel
+                    // the mouse must point at. its own actions say when it shows (`radial`); the hold never
                     // says so itself (a long delay), so aiming with a gun ready keeps the mouse on the aim.
                     WHEEL_OPENED.store(true, Ordering::Relaxed);
                     WEAPON_WHEEL.store(true, Ordering::Relaxed);
@@ -5058,7 +5058,7 @@ unsafe fn translate(me: &Relay, e: &Event) {
     }
 }
 
-/// The title's action activation (it links an action's sources to it), its first 19 bytes (all
+/// the title's action activation (it links an action's sources to it), its first 19 bytes (all
 /// position independent), and its allocator `(align, size) -> block`.
 const ACTIVATE: usize = 0x1d_67c0;
 const ACTIVATE_PROLOGUE: [u8; 19] = [
@@ -5073,7 +5073,7 @@ static TRAMPOLINE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsi
 static IMAGE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static ADDED: AtomicU64 = AtomicU64::new(0);
 
-/// Before the title links an action's sources: the asked keyboard records go into its bindings,
+/// before the title links an action's sources: the asked keyboard records go into its bindings,
 /// in a block of the title's own allocator (the title frees and rebuilds these arrays, e.g. around
 /// the pause menu, then links again: this runs each time).
 unsafe extern "win64" fn activate(action: usize) {
@@ -5084,8 +5084,8 @@ unsafe extern "win64" fn activate(action: usize) {
     unsafe { std::mem::transmute::<usize, unsafe extern "win64" fn(usize)>(original)(action) }
 }
 
-/// Standard 0x60-byte binding entry vtable (`0x1465B4C80`) and the title's own parallel-array
-/// resize helpers (from `0x141405630` / `0x141405790`). Growing `desc->records` without also
+/// standard 0x60-byte binding entry vtable (`0x1465B4C80`) and the title's own parallel-array
+/// resize helpers (from `0x141405630` / `0x141405790`). growing `desc->records` without also
 /// growing `entry+0x28`, `entry+0x48`, and `action+0xD0` overwrote past the 0x60-byte entry object.
 const ENTRY_VTABLE: usize = 0x65b_4c80;
 const ENTRY_RESIZE_28: usize = 0x140_5720;
@@ -5126,7 +5126,7 @@ unsafe fn add_to(action: usize) {
     if let Some(vk) = home
         && !DEEP.get().is_some_and(|d| d.iter().any(|(k, _)| *k == vk))
     {
-        // A native key (right click on L2): the action goes on the end of its line, so the key
+        // a native key (right click on L2): the action goes on the end of its line, so the key
         // sends the button for it when none of the line's own actions is active.
         let mut map = KEY_MAP.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(line) = map.iter_mut().find(|(k, _, _)| *k == vk)
@@ -5171,7 +5171,7 @@ unsafe fn add_to(action: usize) {
             Some((code, flags, true))
         })
         .collect();
-    // Deep binds get a binding of their own on the action, made and added by the title's own
+    // deep binds get a binding of their own on the action, made and added by the title's own
     // code, beside the binding of its button: within one binding only the first record's
     // press starts the action (Space as a second record of JUMP's A binding held JUMP but never
     // jumped; alone on JUMP it jumped).
@@ -5243,10 +5243,10 @@ unsafe fn add_to(action: usize) {
     // `0x140EE8C00` never writes past the 0x60-byte entry object.
     unsafe {
         std::ptr::copy_nonoverlapping(records.as_ptr(), block, records.len());
-        // The record list belongs to the binding's definition and other bindings share it (the
+        // the record list belongs to the binding's definition and other bindings share it (the
         // binding's destructor does not free it): changed in place, those bindings read more
         // records than their own per-record arrays hold and wrote past their 0x60 bytes into
-        // the next binding (its vtable's byte 4 became 3; the crash at 0x140ee8afb). So this
+        // the next binding (its vtable's byte 4 became 3; the crash at 0x140ee8afb). so this
         // binding gets a list of its own: { capacity, count, records }.
         let own = std::mem::transmute::<usize, unsafe extern "win64" fn(usize, usize) -> *mut u8>(
             base + ALLOCATE,
@@ -5259,13 +5259,13 @@ unsafe fn add_to(action: usize) {
         std::ptr::write_volatile(own.add(8).cast::<usize>(), block as usize);
         std::ptr::write_volatile((entry + 0x10) as *mut usize, own as usize);
 
-        // 1. Parallel array entry+0x28 (8B per record, initialized to 0x000F000FF).
+        // 1. parallel array entry+0x28 (8B per record, initialized to 0x000F000FF).
         std::mem::transmute::<usize, unsafe extern "win64" fn(usize, u32)>(base + ENTRY_RESIZE_28)(
             entry,
             new_n as u32,
         );
 
-        // 2. Parallel array entry+0x48 (8B per record, initialized to *(owner + 0x10)).
+        // 2. parallel array entry+0x48 (8B per record, initialized to *(owner + 0x10)).
         let old_4c = read32(entry + 0x4c) as usize;
         let cap_48 = read32(entry + 0x48) as usize;
         if new_n > cap_48 {
@@ -5287,14 +5287,14 @@ unsafe fn add_to(action: usize) {
             std::ptr::write_volatile((entry + 0x4c) as *mut u32, new_n as u32);
         }
 
-        // 3. Action-level scratch array action+0xD0 sized to max(entry+0x2C).
+        // 3. action-level scratch array action+0xD0 sized to max(entry+0x2C).
         if new_n > read32(action + 0xd4) as usize {
             std::mem::transmute::<usize, unsafe extern "win64" fn(usize, u32)>(
                 base + ACTION_GROW_D0,
             )(action + 0xd0, new_n as u32);
         }
     }
-    // 4. The action's own list of source codes (cap +0x18, count +0x1c, data +0x20, one inline
+    // 4. the action's own list of source codes (cap +0x18, count +0x1c, data +0x20, one inline
     // slot at +0x28), as the title's add-binding (0x141405790) keeps it: the title unhooks the
     // action's bindings from the sources named there, so a code left out kept a pointer to a
     // binding the title then freed (the crash at 0x140ee8afb).
@@ -5311,7 +5311,7 @@ unsafe fn add_to(action: usize) {
     }
 }
 
-/// The title's map of source state records (title 0x14ab77e80: `{u32 groups, u32 size, groups}`;
+/// the title's map of source state records (title 0x14ab77e80: `{u32 groups, u32 size, groups}`;
 /// a group is 16 control bytes and 16 records of 0x78 bytes, the code first), looked up the way
 /// title +0x5091ff0 does, without inserting.
 const SOURCE_MAP: usize = 0xab7_7e80;
@@ -5350,8 +5350,8 @@ fn has_record(base: usize, code: u32) -> bool {
 }
 
 /// # Safety
-/// The image at `base` is mapped and none of its code has run yet.
-/// Debugging the deep-binds crash: the bindings changed, watched from another thread so the
+/// the image at `base` is mapped and none of its code has run yet.
+/// debugging the deep-binds crash: the bindings changed, watched from another thread so the
 /// log says when one of them, or the 0x60 bytes on either side, changes its first word.
 static WATCHED: morfin_probe::Mutex<Vec<(usize, [u64; 36])>> = morfin_probe::Mutex::new(Vec::new());
 
@@ -5391,7 +5391,7 @@ fn watch_entry(action: usize, entry: usize, desc: usize) {
     }
 }
 
-/// The title's binding factory (a definition's vtable slot 4: `(definition, records,
+/// the title's binding factory (a definition's vtable slot 4: `(definition, records,
 /// &action_ref) -> binding`, 0x60 bytes, vtable `ENTRY_VTABLE`) and its add-binding
 /// `(action, binding)`, which grows the action's lists and adds the binding's codes.
 const MAKE_BINDING: usize = 0x140_5630;
@@ -5454,7 +5454,7 @@ unsafe fn add_own_binding(
             return;
         }
         std::ptr::write_volatile(records.cast::<u32>(), code);
-        // One button: a combo's second button (focus mode's L3 + R3) is not the key's.
+        // one button: a combo's second button (focus mode's L3 + R3) is not the key's.
         let _ = like.0;
         std::ptr::write_volatile(records.add(4).cast::<u32>(), 0xf000);
         std::ptr::write_volatile(records.add(8).cast::<u32>(), like.1);
@@ -5463,7 +5463,7 @@ unsafe fn add_own_binding(
         std::ptr::write_volatile(desc.add(8).cast::<usize>(), records as usize);
         let reference: u32 = read32(like_entry + 0x18) & 0x00ff_ffff;
         let definition = read(like_entry + 8);
-        // The definition's own factory (its vtable slot 4: 0x141405630 for plain presses,
+        // the definition's own factory (its vtable slot 4: 0x141405630 for plain presses,
         // 0x141405930 for hold / tap definitions, which make their own kind of binding).
         if definition == 0 || read(definition) == 0 {
             return;
@@ -5493,8 +5493,8 @@ unsafe fn add_own_binding(
     }
 }
 
-/// An action fires only its **first** binding (seen in the title: INPUT_ATTACK
-/// fires RT with the pad's binding first and left click with the key's first, never both). So the
+/// an action fires only its **first** binding (seen in the title: INPUT_ATTACK
+/// fires RT with the pad's binding first and left click with the key's first, never both). so the
 static PAD_FIRST: AtomicBool = AtomicBool::new(false);
 static REORDER: morfin_probe::Mutex<()> = morfin_probe::Mutex::new(());
 
@@ -5508,7 +5508,7 @@ pub fn keys_used() {
     }
 }
 
-/// Which pad's labels the prompts show: its face buttons' names and places.
+/// which pad's labels the prompts show: its face buttons' names and places.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum PadKind {
@@ -5560,7 +5560,7 @@ pub(crate) fn pad_source_of_key(vk: u32) -> Option<u32> {
         .find_map(|&a| first_pad_source(a))
 }
 
-/// The pad source (0x3000..=0x3013) of the first of `action`'s bindings that has one.
+/// the pad source (0x3000..=0x3013) of the first of `action`'s bindings that has one.
 pub(crate) fn first_pad_source(action: usize) -> Option<u32> {
     if action == 0 {
         return None;
@@ -5588,7 +5588,7 @@ pub(crate) fn first_pad_source(action: usize) -> Option<u32> {
     })
 }
 
-/// Whether binding descriptor `desc` is one of `action`'s.
+/// whether binding descriptor `desc` is one of `action`'s.
 fn action_has_descriptor(action: usize, desc: usize) -> bool {
     // SAFETY: the action's binding list, read only, as `first_pad_source`.
     let read32 = |at: usize| unsafe { std::ptr::read_volatile(at as *const u32) };
@@ -5605,8 +5605,8 @@ fn action_has_descriptor(action: usize, desc: usize) -> bool {
     })
 }
 
-/// The action (its id and object) one of whose bindings has descriptor `desc`: what the title is
-/// making a prompt for when it builds icons from `desc` ([`crate::prompts::action`]). Kept per
+/// the action (its id and object) one of whose bindings has descriptor `desc`: what the title is
+/// making a prompt for when it builds icons from `desc` ([`crate::prompts::action`]). kept per
 /// descriptor and checked again on each use, since the title rebuilds bindings.
 pub(crate) fn action_of_descriptor(desc: usize) -> Option<(u32, usize)> {
     static KEPT: std::sync::Mutex<Vec<(usize, usize)>> = std::sync::Mutex::new(Vec::new());
@@ -5651,8 +5651,8 @@ fn is_pad_code(code: u32) -> bool {
     code >> 16 == 0 && code & 0xf000 == 0x3000
 }
 
-/// Picks which binding belongs at `list[0]` for `pad_first`, or `None` if `list[0]` is already
-/// right. When keys lead, an action's primary key from the binds file takes precedence over any
+/// picks which binding belongs at `list[0]` for `pad_first`, or `None` if `list[0]` is already
+/// right. when keys lead, an action's primary key from the binds file takes precedence over any
 /// secondary or conditional key that may sit earlier in the list.
 fn preferred_front_index(codes: &[u32], pad_first: bool, primary_key: Option<u32>) -> Option<usize> {
     if codes.len() < 2 {
@@ -5730,7 +5730,7 @@ fn set_order(pad_first: bool) {
 }
 
 /// # Safety
-/// The title's actions; on its input thread under `REORDER`.
+/// the title's actions; on its input thread under `REORDER`.
 unsafe fn reorder(base: usize, pad_first: bool, primaries: &[(u32, u32)]) -> usize {
     // SAFETY: as the caller's.
     unsafe {
@@ -6072,7 +6072,7 @@ mod tests {
         for (in_vehicle, driver, aircraft, expect) in [
             (true, true, false, [true, false, false]),
             (true, false, true, [false, true, true]),
-            // On foot: no seat, and no aircraft whatever the last vehicle was.
+            // on foot: no seat, and no aircraft whatever the last vehicle was.
             (false, true, true, [false, false, false]),
         ] {
             let seat = seat_of(in_vehicle, driver);
@@ -6091,7 +6091,7 @@ mod tests {
         assert!(!take_view_step(), "once: the next update takes nothing");
         assert!(!view_step_asked());
 
-        // Asked longer ago than the wait (the view update did not run meanwhile): dropped.
+        // asked longer ago than the wait (the view update did not run meanwhile): dropped.
         assert!(view_step_in_time(1000, 1000 + VIEW_STEP_WAIT_MS), "at the wait: still in time");
         assert!(!view_step_in_time(1000, 1001 + VIEW_STEP_WAIT_MS), "past the wait: dropped");
         assert!(!view_step_in_time(0, 1), "none asked");
@@ -6171,7 +6171,7 @@ mod tests {
         assert_eq!(tap, RadioZ::Idle, "and done");
     }
 
-    /// An ask for picture 26 while aiming, or within the grace after the aim lets go, does not
+    /// an ask for picture 26 while aiming, or within the grace after the aim lets go, does not
     /// hand the mouse to the right stick; a lockpick's asks (no aim) do, for the hold.
     #[test]
     fn the_turned_stick_picture_counts_only_away_from_an_aim() {
@@ -6233,7 +6233,7 @@ mod tests {
         }
     }
 
-    /// The menu watch's release reaches the title's handler on a thread the loader's start hook
+    /// the menu watch's release reaches the title's handler on a thread the loader's start hook
     /// gave a TEB, not on the watch's own (#1823), and lets the keys go.
     #[test]
     fn a_release_into_a_menu_runs_on_a_thread_with_a_teb() {
@@ -6358,18 +6358,18 @@ mod tests {
 
     #[test]
     fn a_prompt_shows_the_first_key_that_does_its_action_now() {
-        // R (0x9b, live off the weapon wheel), E (0x9c, live on it), as the radio's turn-off.
+        // r (0x9b, live off the weapon wheel), E (0x9c, live on it), as the radio's turn-off.
         let keys = [0x9b, 0x9c];
         assert_eq!(first_live(&keys, |vk| vk == 0x9b), Some(0x9b));
         assert_eq!(first_live(&keys, |vk| vk == 0x9c), Some(0x9c));
-        // None live (no title yet): the first written.
+        // none live (no title yet): the first written.
         assert_eq!(first_live(&keys, |_| false), Some(0x9b));
         assert_eq!(first_live(&[], |_| true), None);
     }
 
     #[test]
     fn the_shipped_binds_fit_the_stand_in_keys() {
-        // Each distinct (key, condition) and each "Key!" takes a stand-in key; past STAND_INS a
+        // each distinct (key, condition) and each "Key!" takes a stand-in key; past STAND_INS a
         // binding is dropped at start with only a warning.
         for text in [DEFAULT_KEY_BINDS, TR_Q_KEY_BINDS] {
             check_stand_ins(text);
@@ -6434,15 +6434,15 @@ mod tests {
 
     #[test]
     fn a_scripted_screen_takes_the_stick_before_the_dpad() {
-        // W's line: the script's d-pad up first, then the stick's Y (the borescope's push / pull).
+        // w's line: the script's d-pad up first, then the stick's Y (the borescope's push / pull).
         let found = [(0usize, 0x3000u32), (1, 0x3011)];
         assert_eq!(pick_active(&found, true), Some(1), "scripted screen: the stick");
         assert_eq!(pick_active(&found, false), Some(0), "elsewhere: the line's order");
-        // A vehicle's trigger before the stick (the excavator's arm while W accelerates).
+        // a vehicle's trigger before the stick (the excavator's arm while W accelerates).
         assert_eq!(pick_active(&[(0usize, 0x300cu32), (3, 0x3011)], true), Some(3));
-        // No stick on the line: the first, as before.
+        // no stick on the line: the first, as before.
         assert_eq!(pick_active(&[(0usize, 0x3000u32), (1, 0x3006)], true), Some(0));
-        // The stick already first: kept.
+        // the stick already first: kept.
         assert_eq!(pick_active(&[(2usize, 0x3010u32), (4, 0x3000)], true), Some(2));
         assert_eq!(pick_active::<usize>(&[], true), None);
     }
@@ -6491,16 +6491,16 @@ mod tests {
         let t0 = std::time::Instant::now();
         let ms = |n| t0 + std::time::Duration::from_millis(n);
         let (alt, esc) = (0xa4, 0x1b);
-        // A tap: open, and the release is taken (the button stays down).
+        // a tap: open, and the release is taken (the button stays down).
         let (p, _, _) = PanelLatch::Idle.step(alt, 7, ms(0), true, false, true);
         let (p, taken, close) = p.step(alt, 11, ms(100), false, false, true);
         assert_eq!((p, taken, close), (PanelLatch::Open { key: alt }, true, None), "a tap keeps it open");
-        // The next key does its action; the panel closes when that key is let go.
+        // the next key does its action; the panel closes when that key is let go.
         let (p, taken, _) = p.step(esc, 7, ms(500), false, false, true);
         assert!(!taken, "the next key's press goes on to its action");
         let (p, _, close) = p.step(esc, 11, ms(600), false, false, true);
         assert_eq!((p, close), (PanelLatch::Idle, Some(alt)), "closed at that key's release");
-        // Held past a tap, or with another key pressed meanwhile: as before, the release lets go.
+        // held past a tap, or with another key pressed meanwhile: as before, the release lets go.
         let cases = [("held", 400, false), ("Alt with another key", 100, true)];
         for (case, up, other) in cases {
             let (mut p, _, _) = PanelLatch::Idle.step(alt, 7, ms(0), true, false, true);
@@ -6510,7 +6510,7 @@ mod tests {
             let (p, taken, _) = p.step(alt, 11, ms(up), false, false, true);
             assert_eq!((p, taken), (PanelLatch::Idle, false), "{case}");
         }
-        // Open, the panel's key again closes it and its press is taken.
+        // open, the panel's key again closes it and its press is taken.
         let (p, taken, close) = PanelLatch::Open { key: alt }.step(alt, 7, ms(0), true, false, true);
         assert_eq!((p, taken, close), (PanelLatch::Idle, true, Some(alt)));
     }
@@ -6529,7 +6529,7 @@ mod tests {
     fn panel_poll_preserves_menu_behavior_and_releases_without_focus() {
         let now = std::time::Instant::now();
         let alt = 0xa4;
-        // Expected closure for (focused, playing), (focused, menu), then either unfocused case.
+        // expected closure for (focused, playing), (focused, menu), then either unfocused case.
         let states = [
             (PanelLatch::Idle, [None, None, None, None]),
             (PanelLatch::Down { key: alt, at: now, other: false }, [None, None, Some(alt), Some(alt)]),
@@ -6605,7 +6605,7 @@ mod tests {
         ];
         let mut held = Vec::new();
         let mut sent = Vec::new();
-        // A direct button owner on the same physical key must be left alone.
+        // a direct button owner on the same physical key must be left alone.
         apply_press(&mut held, DIRECT_MARK | key, 0x3006, false, 1.0, |_, _, _| {});
         apply_press(&mut held, PICKUP_MARK | key, 0x3008, false, 1.0, |_, _, _| {});
         let mut poll = |down| {
@@ -6780,7 +6780,7 @@ mod tests {
     #[test]
     fn a_deep_key_in_a_menu_list_takes_the_arrows_way_and_its_release_follows() {
         assert!(menu_native_key(0x82, 7, || true));
-        // The menu closed between the notch's press and its release: the release still goes its way.
+        // the menu closed between the notch's press and its release: the release still goes its way.
         assert!(menu_native_key(0x82, 11, || false));
         assert!(!menu_native_key(0x82, 11, || true), "a second release has no press");
         assert!(!menu_native_key(0x27, 7, || false), "a deep bind on: its own sources");

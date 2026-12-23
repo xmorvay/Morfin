@@ -483,7 +483,7 @@ unsafe fn format_insert(
                 *slot = args.list_arg(at);
                 at = -1;
             }
-            // As Windows: a `*` width or precision read from a `va_list` drops an argument.
+            // as Windows: a `*` width or precision read from a `va_list` drops an argument.
             if at == -1 {
                 args.last -= 1;
             }
@@ -643,13 +643,13 @@ unsafe fn format_message_units(
             unsafe { CStr::from_ptr(source.cast()) }.to_bytes().iter().map(|&b| u16::from(b)).collect()
         }
     } else if flags & FORMAT_MESSAGE_FROM_SYSTEM != 0 {
-        // A Win32 HRESULT (0x8007xxxx) folds to its error code.
+        // a Win32 HRESULT (0x8007xxxx) folds to its error code.
         let code = if msg_id & 0xffff_0000 == 0x8007_0000 {
             msg_id & 0xffff
         } else {
             msg_id
         };
-        // The table is English: neutral (0) or any English sublanguage.
+        // the table is English: neutral (0) or any English sublanguage.
         if !matches!(lang_id & 0x3ff, 0x00 | 0x09) {
             return Err(ERROR_RESOURCE_LANG_NOT_FOUND);
         }
@@ -658,7 +658,7 @@ unsafe fn format_message_units(
         };
         message.encode_utf16().collect()
     } else if flags & FORMAT_MESSAGE_FROM_HMODULE != 0 {
-        // No module carries a message table here.
+        // no module carries a message table here.
         return Err(ERROR_RESOURCE_TYPE_NOT_FOUND);
     } else {
         return Err(ERROR_INVALID_PARAMETER);
@@ -838,8 +838,8 @@ enum Locale {
     Invariant,
 }
 
-/// The locale a name names: NULL (`LOCALE_NAME_USER_DEFAULT`), `LOCALE_NAME_SYSTEM_DEFAULT`
-/// and `en-US` are en-US; "" is `LOCALE_NAME_INVARIANT`. Other names have no data here.
+/// the locale a name names: NULL (`LOCALE_NAME_USER_DEFAULT`), `LOCALE_NAME_SYSTEM_DEFAULT`
+/// and `en-US` are en-US; "" is `LOCALE_NAME_INVARIANT`. other names have no data here.
 unsafe fn locale_by_name(name: *const u16) -> Option<Locale> {
     // SAFETY: NULL or a NUL-terminated name.
     let Some(name) = (unsafe { wide_to_string(name) }) else {
@@ -885,7 +885,7 @@ fn map_case(unit: u16, upper: bool) -> u16 {
         .unwrap_or(unit)
 }
 
-/// A sort key whose byte order is `CompareStringEx`'s order: each UTF-16 unit, folded as
+/// a sort key whose byte order is `CompareStringEx`'s order: each UTF-16 unit, folded as
 /// `CompareStringEx` folds it, as three bytes of 2..=129 (so a shorter string's key sorts
 /// first), then Windows' empty diacritic, case and special sections (`01 01 01 01 00`).
 fn sort_key(units: &[u16], ignore_case: bool) -> Vec<u8> {
@@ -947,7 +947,7 @@ pub(crate) unsafe extern "win64" fn LCMapStringEx(
             set_last_error(ERROR_INVALID_FLAGS);
             return 0;
         }
-        // A NUL-terminated string's key stops at its NUL, as `CompareStringEx` does.
+        // a NUL-terminated string's key stops at its NUL, as `CompareStringEx` does.
         let units = if src_len < 0 {
             &units[..units.len() - 1]
         } else {
@@ -975,7 +975,7 @@ pub(crate) unsafe extern "win64" fn LCMapStringEx(
     let byterev = flags & LCMAP_BYTEREV != 0;
     let mapping = LCMAP_LOWERCASE | LCMAP_UPPERCASE | LCMAP_LINGUISTIC_CASING | LCMAP_BYTEREV;
     let rest = flags & !mapping;
-    // Title case (both) and the kana, width, Chinese and NORM_* mappings are not here.
+    // title case (both) and the kana, width, Chinese and NORM_* mappings are not here.
     if rest != 0 || case == LCMAP_LOWERCASE | LCMAP_UPPERCASE || (case == 0 && !byterev) {
         set_last_error(ERROR_INVALID_FLAGS);
         return 0;
@@ -1121,7 +1121,7 @@ pub(crate) unsafe extern "win64" fn GetLocaleInfoEx(
         set_last_error(ERROR_INVALID_PARAMETER);
         return 0;
     }
-    // The high word holds flags (NOUSEROVERRIDE, USE_CP_ACP, RETURN_NUMBER, ...).
+    // the high word holds flags (NOUSEROVERRIDE, USE_CP_ACP, RETURN_NUMBER, ...).
     let Some(value) = locale_value(locale, lctype & 0xffff) else {
         set_last_error(ERROR_INVALID_FLAGS);
         return 0;
@@ -1232,7 +1232,7 @@ fn is_noncharacter(u: u16) -> bool {
     matches!(u, 0xfdd0..=0xfdef | 0xfffe | 0xffff)
 }
 
-/// Latin-1 letters whose canonical decomposition starts with an ASCII letter: Windows gives
+/// latin-1 letters whose canonical decomposition starts with an ASCII letter: Windows gives
 /// them that letter's types too (so `é` is a hex digit, as `e` is).
 fn decomposes_from_ascii(u: u16) -> bool {
     matches!(
@@ -1270,7 +1270,7 @@ fn ctype1(u: u16) -> u16 {
         0x61..=0x66 => D | C1_ALPHA | C1_LOWER | C1_XDIGIT,
         0x67..=0x7a | 0xdf | 0xe6 | 0xf0 | 0xf8 | 0xfe => D | C1_ALPHA | C1_LOWER,
         0x21..=0x7e => D | C1_PUNCT,
-        // Latin-1 signs are all punctuation to Windows, some more as well.
+        // latin-1 signs are all punctuation to Windows, some more as well.
         0xaa | 0xb5 | 0xba => D | C1_PUNCT | C1_ALPHA | C1_LOWER,
         0xad => D | C1_PUNCT | C1_CNTRL,
         0xb2 | 0xb3 | 0xb9 => D | C1_PUNCT | C1_DIGIT,
@@ -1293,7 +1293,7 @@ fn ctype1(u: u16) -> u16 {
                 D | C1_SPACE | C1_BLANK
             } else if c.is_alphabetic() {
                 let (upper, lower) = (c.is_uppercase(), c.is_lowercase());
-                // Titlecase letters (`ǅ`) are both.
+                // titlecase letters (`ǅ`) are both.
                 let title = !upper
                     && !lower
                     && single_char(c.to_uppercase()) != Some(c)
@@ -1478,13 +1478,13 @@ pub(crate) unsafe extern "win64" fn ProcessPrng(buf: *mut u8, len: usize) -> BOO
     }
     // SAFETY: the caller's promise.
     let slice = unsafe { std::slice::from_raw_parts_mut(buf, len) };
-    // As in `BCryptGenRandom`.
+    // as in `BCryptGenRandom`.
     let _opened = morfin_linux::mem::dirty::open(buf as usize, len);
     BOOL::from(fill_random(slice))
 }
 
-/// The desktop's Direct3D 12, which is not here: the title's own is `d3d12_xs.dll`, whose objects
-/// have other method tables. The answer is a Windows machine's whose adapter cannot do it.
+/// the desktop's Direct3D 12, which is not here: the title's own is `d3d12_xs.dll`, whose objects
+/// have other method tables. the answer is a Windows machine's whose adapter cannot do it.
 ///
 /// # Safety
 /// `device` is null or valid to write a pointer.
@@ -1933,7 +1933,7 @@ unsafe fn release(obj: *mut c_void) {
 }
 
 /// `PropVariantClear` (combase): frees what the value owns by its type, then zeroes it (type
-/// VT_EMPTY). An unknown type is zeroed too, with STG_E_INVALIDPARAMETER, as Windows does.
+/// VT_EMPTY). an unknown type is zeroed too, with STG_E_INVALIDPARAMETER, as Windows does.
 /// BSTRs and SAFEARRAYs are left alone: nothing here allocates them (no `SysAllocString` or
 /// `SafeArrayCreate`), so there is no allocator to give them back to.
 pub(crate) unsafe extern "win64" fn PropVariantClear(pv: *mut PROPVARIANT) -> HRESULT {
@@ -2279,7 +2279,7 @@ fn winhttp_worker() {
     }
 }
 
-/// Dispatches `WINHTTP_FLAG_ASYNC` completion callbacks on a dedicated Win32 worker thread so
+/// dispatches `WINHTTP_FLAG_ASYNC` completion callbacks on a dedicated Win32 worker thread so
 /// WinHTTP calls return before invoking the caller's callback and chained `ReadData`/`SendRequest`
 /// loops never recurse on the caller's or a small fiber's stack.
 unsafe fn enqueue_winhttp_job(job: WinHttpJob) {
@@ -2311,7 +2311,7 @@ unsafe fn enqueue_winhttp_job(job: WinHttpJob) {
     }
 }
 
-/// A call on a handle that is not what it takes: a session where a connect or request handle
+/// a call on a handle that is not what it takes: a session where a connect or request handle
 /// belongs is `ERROR_WINHTTP_INCORRECT_HANDLE_TYPE`; anything else is no handle, as in Wine
 /// when `grab_object` fails.
 fn winhttp_bad_handle(handle: HANDLE) -> BOOL {
@@ -2351,7 +2351,7 @@ pub(crate) unsafe extern "win64" fn WinHttpOpen(
     handle as HANDLE
 }
 
-/// Refuses all external servers except `achievements.xboxlive.com`, which is answered locally by
+/// refuses all external servers except `achievements.xboxlive.com`, which is answered locally by
 /// `morfin_heart::achievements` so Xbox/GDK achievement updates and queries work offline.
 pub(crate) unsafe extern "win64" fn WinHttpConnect(
     session: HANDLE,
@@ -2747,8 +2747,8 @@ pub(crate) unsafe extern "win64" fn WinHttpQueryHeaders(
     1
 }
 
-/// A session's option as `WinHttpSetOption` set it; one it never set is
-/// `ERROR_INVALID_PARAMETER`. Too small a buffer is `ERROR_INSUFFICIENT_BUFFER` with the size
+/// a session's option as `WinHttpSetOption` set it; one it never set is
+/// `ERROR_INVALID_PARAMETER`. too small a buffer is `ERROR_INSUFFICIENT_BUFFER` with the size
 /// it needs. NULL is no session (Wine takes no global option on it).
 pub(crate) unsafe extern "win64" fn WinHttpQueryOption(
     handle: HANDLE,
@@ -2858,7 +2858,7 @@ pub(crate) unsafe extern "win64" fn WinHttpAddRequestHeaders(
     winhttp_bad_handle(request)
 }
 
-/// Closes a session, connect, or request handle; a callback that asked for `HANDLE_CLOSING`
+/// closes a session, connect, or request handle; a callback that asked for `HANDLE_CLOSING`
 /// hears of it first, on this thread, with the handle's context value.
 pub(crate) unsafe extern "win64" fn WinHttpCloseHandle(handle: HANDLE) -> BOOL {
     let key = handle as usize;
@@ -2919,7 +2919,7 @@ pub(crate) unsafe extern "win64" fn WinHttpCloseHandle(handle: HANDLE) -> BOOL {
 }
 
 // WebSockets. libHttpClient looks these up by name, not through its imports; natively
-// `GetProcAddress` gave it NULL, under Wine the host's functions. No request handle exists here
+// `GetProcAddress` gave it NULL, under Wine the host's functions. no request handle exists here
 // (connects fail), so no WebSocket handle can either: each answers as Wine's does for a handle
 // that is not one, a session being the wrong kind of handle.
 
@@ -3124,7 +3124,7 @@ struct CrackedUrl<'a> {
 }
 
 impl CrackedUrl<'_> {
-    // `set_component` in Wine's url.c. A zero length skips the part; a NULL
+    // `set_component` in Wine's url.c. a zero length skips the part; a NULL
     // buffer gets a pointer into the caller's URL; a buffer gets a copy.
     unsafe fn set(
         &mut self,
@@ -3246,7 +3246,7 @@ fn crack_url(c: &mut CrackedUrl, uc: &mut URL_COMPONENTS, colon: usize) -> Resul
             uc.nPort = default_port;
         }
         if let Some(r) = find_wch(t, b'?', q, n) {
-            // With no room asked for extra info the query stays in the path.
+            // with no room asked for extra info the query stays in the path.
             if uc.dwExtraInfoLength != 0 {
                 crack_set!(c, uc.lpszUrlPath, uc.dwUrlPathLength, Some(q), r - q);
                 crack_set!(c, uc.lpszExtraInfo, uc.dwExtraInfoLength, Some(r), n - r);
@@ -3354,7 +3354,7 @@ pub(crate) unsafe extern "win64" fn CertOpenSystemStoreW(_prov: usize, protocol:
     id as HANDLE
 }
 
-// An empty store holds no chain; Wine's is a bare stub that returns NULL.
+// an empty store holds no chain; Wine's is a bare stub that returns NULL.
 pub(crate) unsafe extern "win64" fn CertFindChainInStore(
     _store: HANDLE,
     _encoding: u32,
@@ -3423,8 +3423,8 @@ pub(crate) unsafe extern "win64" fn DecodePointer(ptr: *mut c_void) -> *mut c_vo
     ((ptr as usize) ^ POINTER_COOKIE) as *mut c_void
 }
 
-/// What the title set in its environment (`SetEnvironmentVariable`, `_putenv_s`), by upper-case
-/// name as Windows matches names: a value, or `None` for one it removed. It reads it before the
+/// what the title set in its environment (`SetEnvironmentVariable`, `_putenv_s`), by upper-case
+/// name as Windows matches names: a value, or `None` for one it removed. it reads it before the
 /// process's own, which it never writes: our threads read that environment too.
 static TITLE_ENV: LazyLock<Mutex<HashMap<String, Option<String>>>> = LazyLock::new(Mutex::default);
 
@@ -3453,7 +3453,7 @@ fn find_env(mut vars: impl Iterator<Item = (std::ffi::OsString, std::ffi::OsStri
         .into_string().ok()
 }
 
-/// Sets (or with `None` removes) the title's environment variable `key`; false for a name
+/// sets (or with `None` removes) the title's environment variable `key`; false for a name
 /// Windows refuses (empty, or with `=` past its first character).
 fn set_env_var(key: &str, value: Option<String>) -> bool {
     if key.is_empty() || key.chars().skip(1).any(|c| c == '=') {
@@ -3495,7 +3495,7 @@ pub(crate) unsafe extern "win64" fn _putenv_s(name: *const c_char, value: *const
     libc::EINVAL
 }
 
-/// The CRT's `getenv_s` over the title's environment: the value and its NUL into `buffer`, and
+/// the CRT's `getenv_s` over the title's environment: the value and its NUL into `buffer`, and
 /// `*required` its size with the NUL (0 and "" for a variable that is not set); `ERANGE` with ""
 /// when `count` is short, `EINVAL` for a null name or `required`.
 pub(crate) unsafe extern "win64" fn getenv_s(required: *mut usize, buffer: *mut c_char, count: usize, name: *const c_char) -> c_int {
@@ -3651,12 +3651,12 @@ const RRF_RT_ANY: u32 = 0xffff;
 const RRF_WOW64_MASK: u32 = 0x3_0000;
 const RRF_NOEXPAND: u32 = 0x1000_0000;
 
-/// No key has a value, as in the Wine path's prefix (`ERROR_FILE_NOT_FOUND`); arguments Wine's
+/// no key has a value, as in the Wine path's prefix (`ERROR_FILE_NOT_FOUND`); arguments Wine's
 /// kernelbase refuses before opening the key are `ERROR_INVALID_PARAMETER`.
 ///
 /// # Safety
 ///
-/// Nothing is dereferenced; the arguments are those of Windows' `RegGetValueW`.
+/// nothing is dereferenced; the arguments are those of Windows' `RegGetValueW`.
 pub unsafe extern "win64" fn RegGetValueW(
     _key: HANDLE,
     _sub_key: *const u16,
@@ -3677,7 +3677,7 @@ pub unsafe extern "win64" fn RegGetValueW(
 }
 
 /// `GetPackagesByPackageFamily`: no package of any family is installed, as in the Wine path's
-/// prefix: no names and no buffer needed. Only missing counts are refused, as in Wine's
+/// prefix: no names and no buffer needed. only missing counts are refused, as in Wine's
 /// kernelbase.
 ///
 /// # Safety
@@ -3705,7 +3705,7 @@ const APPMODEL_ERROR_NO_PACKAGE: u32 = 15700;
 
 /// `GetCurrentPackageId`: the process has no package identity, as in the Wine path's prefix.
 /// `msvcp140` looks it up by name to ask whether it runs packaged; natively `GetProcAddress`
-/// gave it NULL. Neither count nor buffer is touched.
+/// gave it NULL. neither count nor buffer is touched.
 pub(crate) unsafe extern "win64" fn GetCurrentPackageId(_buffer_len: *mut u32, _buffer: *mut u8) -> u32 {
     APPMODEL_ERROR_NO_PACKAGE
 }
@@ -3723,7 +3723,7 @@ pub(crate) unsafe extern "win64" fn MiniDumpWriteDump(
 }
 
 
-/// Whether `dll` has a function called `name` among N08's: a whole DLL only its own family
+/// whether `dll` has a function called `name` among N08's: a whole DLL only its own family
 /// (`advapi32.dll` has no `socket`, `dbghelp.dll` no `malloc`), so `GetProcAddress` misses there
 /// as on Windows. API sets and `kernel32`/`kernelbase`/`ntdll` are sorted by name by `owner`.
 pub fn exports(dll: &str, name: &str) -> bool {
@@ -3770,7 +3770,7 @@ pub(crate) unsafe extern "win64" fn LCMapStringW(
     unsafe { LCMapStringEx(null(), flags, src, src_len, dst, dst_len, null(), null(), 0) }
 }
 
-/// LCID form of [`GetLocaleInfoEx`]. Only the user default, en-US and the
+/// LCID form of [`GetLocaleInfoEx`]. only the user default, en-US and the
 /// invariant locale are named; anything else is ERR_INVALID_PARAMETER.
 pub(crate) unsafe extern "win64" fn GetLocaleInfoW(
     lcid: u32,
@@ -3795,19 +3795,19 @@ pub(crate) unsafe extern "win64" fn GetLocaleInfoW(
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub(crate) unsafe extern "win64" fn IsValidLocale(lcid: u32, _flags: u32) -> BOOL {
     BOOL::from(lcid == 0 || lcid == 0x7F || lcid & 0x3FF != 0)
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub(crate) unsafe extern "win64" fn GetUserDefaultLCID() -> u32 {
     0x0409
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub(crate) unsafe extern "win64" fn GetUserDefaultUILanguage() -> u16 {
     0x0409
 }
@@ -3828,7 +3828,7 @@ pub(crate) unsafe extern "win64" fn EnumSystemLocalesW(proc_: usize, _flags: u32
     1
 }
 
-/// The whole environment as one double-NUL-terminated wide block. The block
+/// the whole environment as one double-NUL-terminated wide block. the block
 /// is leaked (bounded by call count); freeing is a no-op success.
 pub(crate) unsafe extern "win64" fn GetEnvironmentStringsW() -> *mut u16 {
     let mut units: Vec<u16> = Vec::new();
@@ -3843,7 +3843,7 @@ pub(crate) unsafe extern "win64" fn GetEnvironmentStringsW() -> *mut u16 {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub(crate) unsafe extern "win64" fn FreeEnvironmentStringsW(_strings: *mut u16) -> BOOL {
     1
 }
@@ -3862,7 +3862,7 @@ pub(crate) unsafe extern "win64" fn GetDateFormatW(
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub(crate) unsafe extern "win64" fn IsValidCodePage(code_page: u32) -> BOOL {
     let valid = matches!(
         code_page,
@@ -3883,7 +3883,7 @@ pub(crate) unsafe extern "win64" fn FlushInstructionCache(
     1
 }
 
-/// No search is ever live behind this handle type, so closing succeeds
+/// no search is ever live behind this handle type, so closing succeeds
 /// (invalid handles still fail as on Windows).
 pub(crate) unsafe extern "win64" fn FindClose(handle: *mut c_void) -> BOOL {
     if handle.is_null() || handle as usize == usize::MAX {
@@ -3931,7 +3931,7 @@ fn dib_stride(width: i32, bit_count: u16) -> Option<usize> {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub(crate) unsafe extern "win64" fn CreateCompatibleDC(_existing: *mut c_void) -> *mut c_void {
     gdi_insert(GdiObj::Dc {
         bitmap: None,
@@ -3963,7 +3963,7 @@ pub(crate) fn delete_dc(handle: usize) -> bool {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub(crate) unsafe extern "win64" fn CreateCompatibleBitmap(
     _dc: *mut c_void,
     width: i32,
@@ -4069,7 +4069,7 @@ pub(crate) unsafe extern "win64" fn SelectObject(dc: *mut c_void, obj: *mut c_vo
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`. Only the em height is kept:
+/// none needed; `unsafe` matches `windows-sys`. only the em height is kept:
 /// one embedded face serves every request (see `crate::dwrite`).
 #[allow(clippy::too_many_arguments)]
 pub(crate) unsafe extern "win64" fn CreateFontW(
@@ -4152,7 +4152,7 @@ pub(crate) unsafe extern "win64" fn TextOutW(
     BOOL::from(draw_text(dc as usize, x, y, text, None, false))
 }
 
-/// A `COLORREF` (red in the low byte) as an opaque pixel of a DIB.
+/// a `COLORREF` (red in the low byte) as an opaque pixel of a DIB.
 fn color_to_bgra(color: u32) -> [u8; 4] {
     let [red, green, blue, _] = color.to_le_bytes();
     [blue, green, red, 0xFF]
@@ -4160,7 +4160,7 @@ fn color_to_bgra(color: u32) -> [u8; 4] {
 
 const BK_TRANSPARENT: i32 = 1;
 
-/// Draws one line with its cell's corner at (`x`, `y`), only inside `clip` when there is one. It
+/// draws one line with its cell's corner at (`x`, `y`), only inside `clip` when there is one. it
 /// goes over what is there when the DC's mode says so or `filled`: the background is drawn.
 fn draw_text(
     dc: usize,
@@ -4202,7 +4202,7 @@ fn draw_text(
                 *pixel = drawn;
                 return;
             }
-            // The cell is premultiplied.
+            // the cell is premultiplied.
             let rest = 255 - u32::from(drawn[3]);
             for (under, over) in pixel.iter_mut().zip(drawn) {
                 *under = over.saturating_add(((u32::from(*under) * rest + 127) / 255) as u8);
@@ -4223,8 +4223,8 @@ fn dc_clip(dc: usize, clip: Option<[i32; 4]>) -> Option<[i32; 4]> {
     ])
 }
 
-/// Calls `edit` with each pixel of `area` (left, top, right, bottom), which lies within the DC's
-/// selected 32-bit DIB. An empty area is none.
+/// calls `edit` with each pixel of `area` (left, top, right, bottom), which lies within the DC's
+/// selected 32-bit DIB. an empty area is none.
 fn edit_dc_pixels(
     dc: usize,
     [left, top, right, bottom]: [i32; 4],
@@ -4264,7 +4264,7 @@ const ETO_OPAQUE: u32 = 0x0002;
 const ETO_CLIPPED: u32 = 0x0004;
 const ETO_GLYPH_INDEX: u32 = 0x0010;
 
-/// `spacing` is not used: the text keeps its font's own advances. Glyph indices are refused, as
+/// `spacing` is not used: the text keeps its font's own advances. glyph indices are refused, as
 /// they name glyphs of a font we do not have.
 ///
 /// # Safety
@@ -4289,7 +4289,7 @@ pub(crate) unsafe extern "win64" fn ExtTextOutW(
     let rect = unsafe { rect.as_ref() }.copied();
     let fill = rect.filter(|_| options & ETO_OPAQUE != 0);
     if let Some(rect) = fill {
-        // A DC's background color is white until it is set, which nothing here does.
+        // a DC's background color is white until it is set, which nothing here does.
         let filled = dc_clip(dc as usize, Some(rect)).is_some_and(|area| {
             edit_dc_pixels(dc as usize, area, |_, _, pixel| *pixel = [0xFF; 4])
         });
@@ -4333,7 +4333,7 @@ pub(crate) unsafe extern "win64" fn SetTextColor(dc: *mut c_void, color: u32) ->
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub(crate) unsafe extern "win64" fn GdiFlush() {}
 
 /// (width, height) of a DC's selected DIB, for render-target binding.
@@ -4352,7 +4352,7 @@ pub(crate) fn dc_bitmap_size(dc: usize) -> Option<(i32, i32)> {
     }
 }
 
-/// Copy top-down rows into a DC's selected DIB at a display offset.
+/// copy top-down rows into a DC's selected DIB at a display offset.
 pub(crate) fn blit_to_dc_at(
     dc: usize,
     pixels: &[u8],
@@ -4431,7 +4431,7 @@ pub(crate) unsafe extern "win64" fn DeleteDC(dc: *mut c_void) -> BOOL {
     BOOL::from(delete_dc(dc as usize))
 }
 
-/// Top-down BGRA rows of a DC's selected DIB, cloned for presentation.
+/// top-down BGRA rows of a DC's selected DIB, cloned for presentation.
 pub(crate) fn dc_pixels(dc: usize) -> Option<(Vec<u8>, i32, i32)> {
     let objects = GDI_OBJECTS.lock().unwrap_or_else(|e| e.into_inner());
     let GdiObj::Dc {
@@ -4470,7 +4470,7 @@ pub(crate) fn dc_pixels(dc: usize) -> Option<(Vec<u8>, i32, i32)> {
     Some((out, width, rows))
 }
 
-/// Copy top-down rows into a DC's selected DIB (alpha included verbatim).
+/// copy top-down rows into a DC's selected DIB (alpha included verbatim).
 pub(crate) fn blit_to_dc(dc: usize, pixels: &[u8], width: i32, height: i32) -> bool {
     let mut objects = GDI_OBJECTS.lock().unwrap_or_else(|e| e.into_inner());
     let Some(&bitmap) = objects.get(&dc).and_then(|obj| match &**obj {
@@ -4589,7 +4589,7 @@ pub(crate) unsafe extern "win64" fn SetStretchBltMode(dc: *mut c_void, mode: i32
 }
 
 /// # Safety
-/// Both DCs carry selected DIBs from this slice; rects follow `StretchBlt`.
+/// both DCs carry selected DIBs from this slice; rects follow `StretchBlt`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) unsafe extern "win64" fn StretchBlt(
     dst_dc: *mut c_void,
@@ -4684,14 +4684,14 @@ pub(crate) unsafe extern "win64" fn DwmGetWindowAttribute(
     0
 }
 
-/// The guest SEH machinery owns real exception codes; filters that read
+/// the guest SEH machinery owns real exception codes; filters that read
 /// this (ViceHook's fault logs) get the access-violation code they expect
 /// for the common case.
 pub(crate) unsafe extern "win64" fn GetExceptionCode() -> u32 {
     0xC000_0005
 }
 
-/// No HID devices are enumerated on this host: the GUID query is answered
+/// no HID devices are enumerated on this host: the GUID query is answered
 /// (it is a constant), device opens fail as "no more items".
 pub(crate) unsafe extern "win64" fn HidD_GetHidGuid(out: *mut u8) {
     if !out.is_null() {
@@ -4706,14 +4706,14 @@ pub(crate) unsafe extern "win64" fn HidD_GetHidGuid(out: *mut u8) {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub(crate) unsafe extern "win64" fn HidD_GetAttributes(_handle: *mut c_void, _attrs: *mut u8) -> BOOL {
     set_last_error(259); // ERROR_NO_MORE_ITEMS: no device behind the handle
     0
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub(crate) unsafe extern "win64" fn HidD_GetPreparsedData(
     _handle: *mut c_void,
     out: *mut *mut c_void,
@@ -4755,7 +4755,7 @@ pub(crate) unsafe extern "win64" fn SetupDiGetClassDevsW(
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub(crate) unsafe extern "win64" fn SetupDiEnumDeviceInterfaces(
     _devinfo: *mut c_void,
     _instance: *mut c_void,
@@ -4768,7 +4768,7 @@ pub(crate) unsafe extern "win64" fn SetupDiEnumDeviceInterfaces(
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub(crate) unsafe extern "win64" fn SetupDiGetDeviceInterfaceDetailW(
     _devinfo: *mut c_void,
     _interface_data: *const u8,
@@ -4781,19 +4781,19 @@ pub(crate) unsafe extern "win64" fn SetupDiGetDeviceInterfaceDetailW(
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub(crate) unsafe extern "win64" fn SetupDiDestroyDeviceInfoList(_devinfo: *mut c_void) -> BOOL {
     1
 }
 
-// Aligning trampolines for the GDI/window exports guests call from
-// tick and fiber contexts. Same hazard as printf.rs: guests reached
+// aligning trampolines for the GDI/window exports guests call from
+// tick and fiber contexts. same hazard as printf.rs: guests reached
 // through fiber switches can enter with the stack off by 8, and the
-// implementations' aligned SSE spills then fault. The trampoline
+// implementations' aligned SSE spills then fault. the trampoline
 // snapshots all eight stack-argument slots (down to the copies it
 // pushed below rbp, descending so destinations never clobber unread
 // copies), aligns rsp, and calls the implementation through a
-// resolve-filled slot. Register arguments pass through untouched.
+// resolve-filled slot. register arguments pass through untouched.
 macro_rules! align_trampoline8 {
     ($label:literal, $slot:literal) => {
         std::arch::global_asm!(concat!(
@@ -4914,7 +4914,7 @@ unsafe extern "C" {
     pub(crate) static mut pengvin_win_getasynckeystate_impl_slot: usize;
 }
 
-/// Publish `imp` in a trampoline slot and export the trampoline.
+/// publish `imp` in a trampoline slot and export the trampoline.
 pub(crate) fn aligned_export(slot: *mut usize, imp: usize, trampoline: usize) -> usize {
     // SAFETY: the slot is this module's own .data quad, written before
     // the trampoline address is handed to any guest binding.
@@ -5201,7 +5201,7 @@ mod tests {
 
     #[test]
     fn set_text_color_trampoline_survives_a_misaligned_caller() {
-        // Same fiber-entered misalignment as the printf trampolines:
+        // same fiber-entered misalignment as the printf trampolines:
         // enter the exported SetTextColor trampoline off by 8 and
         // require the previous color back.
         let trampoline = resolve("gdi32.dll", "SetTextColor")
@@ -5280,7 +5280,7 @@ mod tests {
         assert!(pixels.iter().any(|&b| b != 0), "glyph pixels landed");
     }
 
-    /// A DC with a selected top-down 32-bit DIB.
+    /// a DC with a selected top-down 32-bit DIB.
     fn dc_with_dib(width: i32, height: i32) -> *mut c_void {
         let mut info = [0u8; 40];
         info[0..4].copy_from_slice(&40u32.to_ne_bytes());
@@ -5455,7 +5455,7 @@ mod tests {
                 0,
             );
             assert_eq!(lines, 2);
-            // Selection is load-bearing: the DC serves the selected DIB, in
+            // selection is load-bearing: the DC serves the selected DIB, in
             // display (top-down) order — the positive-height source DIB
             // stores rows bottom-up, so the halves swap.
             let (px, w, h) = dc_pixels(dc as usize).expect("selected DIB readable via DC");
@@ -5491,7 +5491,7 @@ mod tests {
             assert!(bits.is_null(), "no pixel pointer may be handed out");
             assert_eq!(crate::thread::last_error(), ERROR_INVALID_PARAMETER);
 
-            // A stored non-32-bit DIB is also refused by dc_pixels instead of
+            // a stored non-32-bit DIB is also refused by dc_pixels instead of
             // indexing past its buffer.
             let dib = gdi_insert(GdiObj::Dib {
                 data: vec![0u8; 100].into_boxed_slice(),

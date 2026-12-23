@@ -36,7 +36,7 @@ unsafe extern "C" fn find_pattern_all_ffi(
     unsafe { find_all(start, len, pattern, out, cap) }
 }
 
-/// Copies `name` when it fits in `cap`; returns its full length, 0 when unknown or `out` is unusable.
+/// copies `name` when it fits in `cap`; returns its full length, 0 when unknown or `out` is unusable.
 ///
 /// # Safety
 /// `out` is writable for `cap` bytes when non-null.
@@ -55,7 +55,7 @@ unsafe fn write_name(name: Option<&str>, out: *mut u8, cap: usize) -> usize {
     name.len()
 }
 
-/// Every match of `pattern`, with the first `cap` addresses written to `out`; returns the total.
+/// every match of `pattern`, with the first `cap` addresses written to `out`; returns the total.
 ///
 /// # Safety
 /// `pattern` is a valid byte view, and `out` is writable for `cap` addresses when non-null.

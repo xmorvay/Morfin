@@ -7,7 +7,7 @@ pub(super) struct Placed {
     pub in_place: bool,
 }
 
-/// A meshlet index buffer states its length in memory the card may not see, so only its header is named.
+/// a meshlet index buffer states its length in memory the card may not see, so only its header is named.
 pub(super) fn title_ranges(
     build: &OwnedBuild,
     dst: Placed,
@@ -77,7 +77,7 @@ pub(super) fn input_ranges(build: &OwnedBuild, mut each: impl FnMut(&'static str
     }
 }
 
-/// Residency only keeps or brings back to the card pages stamped used, and ray tracing names title memory nowhere else.
+/// residency only keeps or brings back to the card pages stamped used, and ray tracing names title memory nowhere else.
 fn hand_over(
     ranges: impl FnOnce(&mut dyn FnMut(&'static str, u64, u64)),
     mut reach: impl FnMut(&'static str, u64, u64) -> bool,
@@ -187,7 +187,7 @@ mod tests {
             [
                 ("a structure built in place", 0xd_b624_1400, 0x4000),
                 ("a structure build's scratch", 0x10_417c_be00, 0x2000),
-                // Quantized vertices keep a 32-byte header before them; the stride's bit 15 is the winding.
+                // quantized vertices keep a 32-byte header before them; the stride's bit 15 is the winding.
                 ("a BLAS build's vertices", 0x10_4782_0bb4 - 0x20, 138 * 8 + 0x20),
                 ("a BLAS build's indices", 0x7_5dfb_cde0, 12),
                 ("a BLAS build's transform", 0xc_1000_0040, 48),

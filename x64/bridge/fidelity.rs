@@ -1,6 +1,6 @@
-//! Interpret the measured G-buffer channels separately from byte equality.
-//! An octahedral normal uses two 12-bit coordinates across G, B and A.
-//! A carry across a byte boundary can be a single quantization step.
+//! interpret the measured G-buffer channels separately from byte equality.
+//! an octahedral normal uses two 12-bit coordinates across G, B and A.
+//! a carry across a byte boundary can be a single quantization step.
 fn normal(p: &[u8]) -> [f64; 3] {
     let bits = u32::from_le_bytes([p[1], p[2], p[3], 0]);
     let mut x = (bits & 4095) as f64 / 2047.5 - 1.0;

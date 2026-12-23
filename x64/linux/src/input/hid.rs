@@ -38,14 +38,14 @@ fn hat(value: u8) -> u32 {
 
 pub(super) const AXES: usize = 6;
 
-/// Axes -1..1 where present, the hat's direction, pedals 0..1 where present, buttons held (HID numbers from 1).
+/// axes -1..1 where present, the hat's direction, pedals 0..1 where present, buttons held (HID numbers from 1).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Generic {
     pub axes: [Option<f32>; AXES],
     pub hat: Option<u8>,
     pub pedals: [Option<f32>; 2],
     pub buttons: Vec<u16>,
-    /// True when RX and RY rest at their minimum (-1.0) rather than mid-range (0.0).
+    /// true when RX and RY rest at their minimum (-1.0) rather than mid-range (0.0).
     pub rx_ry_triggers: bool,
 }
 
@@ -54,7 +54,7 @@ pub(super) struct Generic {
 /// triggers, 9 select, 10 start, 11-12 the sticks.
 const DIRECTINPUT: [u16; 12] = [2, 3, 1, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
-/// X and Y the left stick; Z and Rz the right one when both are there (then Rx and Ry are the triggers), else Rx and Ry;
+/// x and Y the left stick; Z and Rz the right one when both are there (then Rx and Ry are the triggers), else Rx and Ry;
 /// a pad that names its pedals (Brake, Accelerator) has those as its triggers.
 pub(super) fn generic(g: &Generic) -> ControllerState {
     let [x, y, z, rx, ry, rz] = g.axes;

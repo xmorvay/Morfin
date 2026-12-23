@@ -1,7 +1,7 @@
 
 pub(crate) const STUB_DATA: usize = morfin_linux::mem::PAGE;
 
-/// Stub code and data pages within `rel32` reach of the image at `base`; the code page is writable until [`seal_stubs`]. Null with no memory in reach.
+/// stub code and data pages within `rel32` reach of the image at `base`; the code page is writable until [`seal_stubs`]. null with no memory in reach.
 pub(crate) fn stub_pages(base: usize) -> *mut u8 {
     let image = morfin_linux::mem::reservation(base).map_or(base..base + 1, |held| held.range);
     morfin_linux::mem::near(image, 2 * STUB_DATA)
@@ -9,7 +9,7 @@ pub(crate) fn stub_pages(base: usize) -> *mut u8 {
         .map_or(std::ptr::null_mut(), |page| page.as_ptr())
 }
 
-/// False when the page could not be closed as code; then nothing may jump to it.
+/// false when the page could not be closed as code; then nothing may jump to it.
 pub(crate) fn seal_stubs(page: usize) -> bool {
     std::ptr::NonNull::new(page as *mut u8)
         .is_some_and(|page| morfin_linux::mem::seal(page, STUB_DATA).is_ok())
@@ -32,7 +32,7 @@ pub(crate) unsafe fn patch(at: usize, expect: &[u8], code: &[u8]) -> bool {
 
 /// `head` (at least 14 bytes, whole position-independent instructions) is displaced into the returned trampoline; None if the bytes differ or no page was had.
 /// # Safety
-/// Before any title thread can run the function.
+/// before any title thread can run the function.
 pub(crate) unsafe fn trampoline(at: usize, head: &[u8], to: usize) -> Option<usize> {
     let jump = |to: usize| -> [u8; 14] {
         let mut j = [0xff, 0x25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];

@@ -1,11 +1,11 @@
 use super::{CallSite, Check, Checks, Function};
 
-/// The title's pool-2 GPU heap (`mem_pool2_allocator` `0x1471c2808`, and the ray-tracing
+/// the title's pool-2 GPU heap (`mem_pool2_allocator` `0x1471c2808`, and the ray-tracing
 /// sub-heap `gfx_pool2_subheap` `0x148420808`, both of vtable `0x1461883a0`), for
 /// `experiments.slot2_demand` (`pengvin_hle::slot2`).
 #[derive(Debug, Clone, Copy)]
 pub struct Slot2 {
-    /// Vtable slots 0, 2, 9, 16 and 39, replaced whole: the only functions that take the heap's
+    /// vtable slots 0, 2, 9, 16 and 39, replaced whole: the only functions that take the heap's
     /// lock (`g_MemPool2Lock`, `0x1471bfa88`).
     pub alloc_low: Function,
     pub free: Function,
@@ -22,7 +22,7 @@ pub struct Slot2 {
     pub pipeline_cache_call: CallSite,
 }
 
-/// Eight-byte words of the image, at `rva + 8 * slot`.
+/// eight-byte words of the image, at `rva + 8 * slot`.
 #[derive(Debug, Clone, Copy)]
 pub struct Words {
     pub rva: usize,

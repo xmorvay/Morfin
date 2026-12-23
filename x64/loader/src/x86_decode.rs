@@ -14,7 +14,7 @@ pub(crate) struct DecodedInsn {
     pub flow: Flow,
     pub has_memory: bool,
     pub is_ip_rel: bool,
-    /// True when a non-RIP-relative memory operand uses a base or index register
+    /// true when a non-RIP-relative memory operand uses a base or index register
     /// (false for pure `[disp32]` absolute addressing such as `gs:[0x58]`).
     pub has_base_or_index: bool,
     pub disp_offset: u8,
@@ -246,7 +246,7 @@ pub(crate) fn decode_insn(code: &[u8], ip: u64) -> Option<DecodedInsn> {
                     modrm = Some(m);
                     i + 2 + m.len + imm
                 }
-                // Hintable multi-byte NOPs: ModRM present, no real memory access.
+                // hintable multi-byte NOPs: ModRM present, no real memory access.
                 0x19..=0x1F => {
                     let m = parse_modrm(code, i + 2, rex_x, false)?;
                     i + 2 + m.len
@@ -318,7 +318,7 @@ pub(crate) fn decode_insn(code: &[u8], ip: u64) -> Option<DecodedInsn> {
             modrm = Some(m);
             i + 1 + m.len
         }
-        // Group 5: INC/DEC/PUSH (/0, /1, /6) vs CALL/JMP (/2..=5)
+        // group 5: INC/DEC/PUSH (/0, /1, /6) vs CALL/JMP (/2..=5)
         0xFF => {
             let m = parse_modrm(code, i + 1, rex_x, false)?;
             match m.reg {
@@ -364,7 +364,7 @@ pub(crate) fn decode_insn(code: &[u8], ip: u64) -> Option<DecodedInsn> {
             modrm = Some(m);
             i + 1 + m.len + immz()
         }
-        // Group 3 (F6/F7): /0 and /1 (TEST) take an immediate; /2..=7 do not
+        // group 3 (F6/F7): /0 and /1 (TEST) take an immediate; /2..=7 do not
         0xF6 => {
             let m = parse_modrm(code, i + 1, rex_x, false)?;
             let imm = usize::from(m.reg <= 1);

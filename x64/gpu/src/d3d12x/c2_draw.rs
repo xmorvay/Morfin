@@ -1,4 +1,4 @@
-// Host-only cascade attachments. Leave the guest's DSV, descriptor and target cache
+// host-only cascade attachments. leave the guest's DSV, descriptor and target cache
 // pointing at the complete atlas, including while recording indirect draws.
 const C2_TILE: u32 = super::SHADOW_TILE;
 fn cascade(side: u32) -> usize {
@@ -48,7 +48,7 @@ fn c2_attachment(atlas: BoundAttachment, side: u32) -> Option<BoundAttachment> {
     })
 }
 
-// Intersect in atlas space before rounding outward at the raster scale.
+// intersect in atlas space before rounding outward at the raster scale.
 fn c2_rect(r: VkRect2D, side: u32) -> Option<VkRect2D> {
     let y0 = (cascade(side) as u32 * C2_TILE) as i32;
     let axis = |pos: i32, len: u32, start: i32| {
@@ -135,7 +135,7 @@ impl CommandList {
         next
     }
 
-    // Called after the previous mesh row batch has drained. Targets() already
+    // called after the previous mesh row batch has drained. Targets() already
     // closes passes on DSV changes, but a viewport-only cascade switch needn't.
     fn c2_select_pass(&mut self) {
         if self.rendering && self.dynamic_dirty & (DYN_VIEWPORT | DYN_SCISSOR) == 0 {
@@ -155,7 +155,7 @@ impl CommandList {
         }
     }
 
-    // apply_dynamic_state caches actual Vulkan values. Restore only the guest
+    // apply_dynamic_state caches actual Vulkan values. restore only the guest
     // values afterwards and force both states to be reconsidered on pass exit.
     fn c2_raster_state(&mut self, active: u16) -> Option<(VkViewport, VkRect2D)> {
         if self.c2_pass.is_none() || active & (DYN_VIEWPORT | DYN_SCISSOR) == 0 {

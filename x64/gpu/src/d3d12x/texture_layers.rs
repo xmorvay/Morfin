@@ -1,4 +1,4 @@
-//! Pictures mods lay over the title's own RGBA8 textures, by size: copied in where the title's
+//! pictures mods lay over the title's own RGBA8 textures, by size: copied in where the title's
 //! barrier takes the texture out of being drawn or copied into (`CommandList::lay_over`).
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -14,7 +14,7 @@ pub(crate) struct Layer {
     owner: usize,
     width: u32,
     height: u32,
-    /// The texels of `boxes`, one box after the other.
+    /// the texels of `boxes`, one box after the other.
     texels: Arc<[u8]>,
     boxes: Arc<[[u32; 4]]>,
     laid: Arc<AtomicU64>,
@@ -29,7 +29,7 @@ impl Layer {
         self.texels.len()
     }
 
-    /// Fills `upload`; gives each box with the offset and length of its texels there.
+    /// fills `upload`; gives each box with the offset and length of its texels there.
     pub(crate) fn pack(&self, upload: &mut [u8]) -> impl Iterator<Item = ([u32; 4], usize, usize)> {
         upload.copy_from_slice(&self.texels);
         self.boxes.iter().scan(0, |at, &b| {
@@ -60,13 +60,13 @@ fn edit<R>(change: impl FnOnce(&mut Vec<Layer>) -> R) -> R {
     out
 }
 
-/// Whether the title's barriers are worth a look.
+/// whether the title's barriers are worth a look.
 #[inline]
 pub(crate) fn any() -> bool {
     ANY.load(Ordering::Acquire)
 }
 
-/// The layers for a texture of this shape.
+/// the layers for a texture of this shape.
 pub(crate) fn over(desc: &ResourceDesc) -> Vec<Layer> {
     if desc.dimension != 3 || desc.sample_count > 1 || !RGBA8.contains(&desc.format) {
         return Vec::new();
@@ -112,7 +112,7 @@ pub fn clear_owner(owner: usize) {
     edit(|layers| layers.retain(|l| l.owner != owner));
 }
 
-/// How often `owner`'s picture of that size was laid since it was first set.
+/// how often `owner`'s picture of that size was laid since it was first set.
 pub fn laid(owner: usize, width: u32, height: u32) -> u64 {
     let layers = LAYERS.read().unwrap_or_else(|e| e.into_inner());
     layers.iter().find(|l| l.is(owner, width, height)).map_or(0, |l| l.laid.load(Ordering::Relaxed))

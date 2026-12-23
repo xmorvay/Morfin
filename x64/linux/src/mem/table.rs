@@ -158,8 +158,8 @@ pub struct Info {
     pub method: Method,
 }
 
-/// Bytes of committed memory that is a reservation's own, touched or not, by whom the reservation
-/// is for. A page that shows a store is the store's and is not here.
+/// bytes of committed memory that is a reservation's own, touched or not, by whom the reservation
+/// is for. a page that shows a store is the store's and is not here.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Anonymous {
     pub title: usize,
@@ -184,7 +184,7 @@ struct Run {
     state: State,
     access: Access,
     source: Source,
-    /// Decided by the mapping, not by who made it: the driver's pages, and committed pages whose
+    /// decided by the mapping, not by who made it: the driver's pages, and committed pages whose
     /// mapping userfaultfd refused, are the fault method's (`mem::dirty`).
     method: Method,
     published: bool,
@@ -206,7 +206,7 @@ impl Run {
             && self.source.skip(self.end - start) == next.source
     }
 
-    /// The row shows a store, published or not: what a release or a decommit must not take away.
+    /// the row shows a store, published or not: what a release or a decommit must not take away.
     fn shows(&self) -> bool {
         self.source.shown()
     }
@@ -550,7 +550,7 @@ impl Table {
         }
     }
 
-    /// Only fault-watched pages can have a write fault in flight to drain before a replacement.
+    /// only fault-watched pages can have a write fault in flight to drain before a replacement.
     fn replacing(&self, range: Range<usize>) -> Method {
         let faults = self.any(range, |run| {
             run.state == State::Committed && run.method == Method::Faults

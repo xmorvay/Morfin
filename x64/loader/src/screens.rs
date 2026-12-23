@@ -1,8 +1,8 @@
-//! Screens (mod ABI v1.4): pictures the title draws by itself at a size a mod watches, such as the
-//! phone's screen. Mods register here; the GPU layer asks [`finished`] what to read and paint each
+//! screens (mod ABI v1.4): pictures the title draws by itself at a size a mod watches, such as the
+//! phone's screen. mods register here; the GPU layer asks [`finished`] what to read and paint each
 //! time the title stops drawing one, and hands finished reads to [`deliver`].
 //!
-//! Pixels live in [`Memory`] the GPU layer makes ([`set_memory`]), so a paint is copied once, from
+//! pixels live in [`Memory`] the GPU layer makes ([`set_memory`]), so a paint is copied once, from
 //! the mod into memory the card reads, and a read is handed to its mod where the card wrote it.
 
 use std::any::Any;
@@ -12,27 +12,27 @@ use std::sync::mpsc::{self, SyncSender, TrySendError};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
-/// The most watchers at once.
+/// the most watchers at once.
 pub const MOST_WATCHERS: usize = 64;
-/// The widest and tallest screen a watcher may name: D3D12's largest 2D texture.
+/// the widest and tallest screen a watcher may name: D3D12's largest 2D texture.
 pub const MOST_SIDE: u32 = 16384;
-/// The most bytes one read or one paint may cover: a 4096x4096 region.
+/// the most bytes one read or one paint may cover: a 4096x4096 region.
 pub const MOST_BYTES: usize = 64 << 20;
-/// The most screens one watcher may paint on, counting every screen (0) as one.
+/// the most screens one watcher may paint on, counting every screen (0) as one.
 pub const MOST_SCREENS: usize = 16;
-/// Reads waiting for the thread that hands them over; a read past these is dropped.
+/// reads waiting for the thread that hands them over; a read past these is dropped.
 const READS_WAITING: usize = 4;
-/// A screen not read for this long past its watcher's period is forgotten.
+/// a screen not read for this long past its watcher's period is forgotten.
 const FORGET_AFTER: Duration = Duration::from_secs(10);
 
-/// Bytes of pixels: memory the card copies from or into directly, or ordinary memory before the
+/// bytes of pixels: memory the card copies from or into directly, or ordinary memory before the
 /// GPU layer can make that.
 pub trait Memory: Any + Send + Sync {
     fn bytes(&self) -> &[u8];
     fn bytes_mut(&mut self) -> &mut [u8];
 }
 
-/// Ordinary memory, for a paint made before the GPU layer can make its own.
+/// ordinary memory, for a paint made before the GPU layer can make its own.
 struct Plain(Box<[u8]>);
 
 impl Memory for Plain {
@@ -45,12 +45,12 @@ impl Memory for Plain {
     }
 }
 
-/// How the GPU layer makes memory of a number of bytes, once it can.
+/// how the GPU layer makes memory of a number of bytes, once it can.
 pub type MakeMemory = fn(usize) -> Option<Box<dyn Memory>>;
 
 static MAKE_MEMORY: OnceLock<MakeMemory> = OnceLock::new();
 
-/// Sets how memory for pixels is made. The first call wins.
+/// sets how memory for pixels is made. the first call wins.
 pub fn set_memory(make: MakeMemory) {
     let _ = MAKE_MEMORY.set(make);
 }
@@ -63,7 +63,7 @@ pub fn memory(bytes: usize) -> Box<dyn Memory> {
         .unwrap_or_else(|| Box::new(Plain(vec![0; bytes].into_boxed_slice())))
 }
 
-/// A region of a screen, in pixels.
+/// a region of a screen, in pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rect {
     pub x: u32,
@@ -86,18 +86,18 @@ impl Rect {
                 .is_some_and(|bottom| bottom <= height)
     }
 
-    /// Bytes of its pixels in 8-bit RGBA, rows packed.
+    /// bytes of its pixels in 8-bit RGBA, rows packed.
     pub fn bytes(self) -> usize {
         self.width as usize * self.height as usize * 4
     }
 
-    /// Whether it lies in a `width` x `height` screen and covers at most [`MOST_BYTES`].
+    /// whether it lies in a `width` x `height` screen and covers at most [`MOST_BYTES`].
     fn fits(self, width: u32, height: u32) -> bool {
         self.inside(width, height) && self.bytes() <= MOST_BYTES
     }
 }
 
-/// What a watcher wants of the screens of one size.
+/// what a watcher wants of the screens of one size.
 #[derive(Clone, Copy, Debug)]
 pub struct Wanted {
     pub width: u32,
@@ -106,13 +106,13 @@ pub struct Wanted {
     pub every: Duration,
 }
 
-/// The mod's side of a watcher.
+/// the mod's side of a watcher.
 pub trait ScreenWatch: Send + Sync {
-    /// A read of `screen` is done: the region's rows, packed, lent for the call.
+    /// a read of `screen` is done: the region's rows, packed, lent for the call.
     fn read(&self, screen: u64, rgba: &[u8]);
 }
 
-/// A point of a screen and the colour it should have: each of red, green and blue within
+/// a point of a screen and the colour it should have: each of red, green and blue within
 /// `tolerance` of `colour`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Point {
@@ -122,10 +122,10 @@ pub struct Point {
     pub tolerance: u8,
 }
 
-/// The most points a paint's condition may check.
+/// the most points a paint's condition may check.
 pub const MOST_POINTS: usize = 16;
 
-/// How a paint is laid: over the picture by its alpha (`blend`) or in place of it, and on which
+/// how a paint is laid: over the picture by its alpha (`blend`) or in place of it, and on which
 /// frames: those where at least `needed` of the points `when` have their colour (0: all).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Style {
@@ -135,14 +135,14 @@ pub struct Style {
 }
 
 impl Style {
-    /// Whether the card has to look at the picture to lay the paint: a plain one is only copied.
+    /// whether the card has to look at the picture to lay the paint: a plain one is only copied.
     pub fn looks(&self) -> bool {
         self.blend || self.needed > 0
     }
 }
 
-/// Pixels a watcher paints: the region's rows, packed, then each point's colour with its tolerance
-/// in the top byte. The GPU layer may swap ordinary memory for its own, once.
+/// pixels a watcher paints: the region's rows, packed, then each point's colour with its tolerance
+/// in the top byte. the GPU layer may swap ordinary memory for its own, once.
 pub struct Paint {
     pub rect: Rect,
     pub memory: Mutex<Box<dyn Memory>>,
@@ -150,7 +150,7 @@ pub struct Paint {
 }
 
 impl Paint {
-    /// Bytes of memory a paint of `rect` with `points` points needs.
+    /// bytes of memory a paint of `rect` with `points` points needs.
     pub fn bytes(rect: Rect, points: usize) -> usize {
         rect.bytes() + points * 4
     }
@@ -160,7 +160,7 @@ impl Paint {
     }
 }
 
-/// Writes `points`' colours with their tolerances after a paint's pixels, as the card reads them.
+/// writes `points`' colours with their tolerances after a paint's pixels, as the card reads them.
 pub fn write_points(after_pixels: &mut [u8], points: &[Point]) {
     for (word, point) in after_pixels.as_chunks_mut::<4>().0.iter_mut().zip(points) {
         let [r, g, b] = point.colour;
@@ -168,14 +168,14 @@ pub fn write_points(after_pixels: &mut [u8], points: &[Point]) {
     }
 }
 
-/// A read the GPU layer is to make: the region, and whom to hand it to.
+/// a read the GPU layer is to make: the region, and whom to hand it to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Read {
     pub watcher: u64,
     pub rect: Rect,
 }
 
-/// What to do on a screen the title has finished drawing: the reads first (they see the title's
+/// what to do on a screen the title has finished drawing: the reads first (they see the title's
 /// picture), then the paints, in order.
 #[derive(Default)]
 pub struct Work {
@@ -193,16 +193,16 @@ struct Watcher {
     handle: u64,
     wanted: Wanted,
     watch: Arc<dyn ScreenWatch>,
-    /// Shared with [`deliver`]: false once unwatched; its write lock waits for reads in flight.
+    /// shared with [`deliver`]: false once unwatched; its write lock waits for reads in flight.
     live: Arc<(AtomicBool, RwLock<()>)>,
-    /// By screen; 0 is every screen of the size, painted before a screen's own.
+    /// by screen; 0 is every screen of the size, painted before a screen's own.
     paints: BTreeMap<u64, Arc<Paint>>,
     last_read: HashMap<u64, Instant>,
 }
 
 static WATCHERS: Mutex<Vec<Watcher>> = Mutex::new(Vec::new());
 static ANY: AtomicBool = AtomicBool::new(false);
-/// The watched sizes, as [`size_key`], one to a slot and 0 in a free one. Written under the
+/// the watched sizes, as [`size_key`], one to a slot and 0 in a free one. written under the
 /// watchers' lock and read without it, so a picture of a size nobody watches costs neither.
 static SIZES: [AtomicU64; MOST_WATCHERS] = [const { AtomicU64::new(0) }; MOST_WATCHERS];
 static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -215,7 +215,7 @@ fn watchers() -> std::sync::MutexGuard<'static, Vec<Watcher>> {
     WATCHERS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Whether any watcher is registered: the GPU layer's one check while none is.
+/// whether any watcher is registered: the GPU layer's one check while none is.
 pub fn any() -> bool {
     ANY.load(Ordering::Acquire)
 }
@@ -224,14 +224,14 @@ fn size_key(width: u32, height: u32) -> u64 {
     (u64::from(width) << 32) | u64::from(height)
 }
 
-/// Whether a watcher watches pictures of `width` x `height`: the GPU layer's check before it asks
+/// whether a watcher watches pictures of `width` x `height`: the GPU layer's check before it asks
 /// [`finished`] for work.
 pub fn watched(width: u32, height: u32) -> bool {
     let key = size_key(width, height);
     SIZES.iter().any(|slot| slot.load(Ordering::Acquire) == key)
 }
 
-/// Registers a watcher. 0 if refused: a zero width or height, one past [`MOST_SIDE`], a read
+/// registers a watcher. 0 if refused: a zero width or height, one past [`MOST_SIDE`], a read
 /// region outside the size or past [`MOST_BYTES`], or [`MOST_WATCHERS`] already.
 pub fn watch(wanted: Wanted, watch: Arc<dyn ScreenWatch>) -> u64 {
     let side = 1..=MOST_SIDE;
@@ -250,7 +250,7 @@ pub fn watch(wanted: Wanted, watch: Arc<dyn ScreenWatch>) -> u64 {
     let handle = NEXT.fetch_add(1, Ordering::Relaxed);
     let key = size_key(wanted.width, wanted.height);
     if !watched(wanted.width, wanted.height) {
-        // A free slot is left: there are fewer watchers, so fewer sizes, than slots.
+        // a free slot is left: there are fewer watchers, so fewer sizes, than slots.
         if let Some(free) = SIZES.iter().find(|slot| slot.load(Ordering::Relaxed) == 0) {
             free.store(key, Ordering::Release);
         }
@@ -267,7 +267,7 @@ pub fn watch(wanted: Wanted, watch: Arc<dyn ScreenWatch>) -> u64 {
     handle
 }
 
-/// Removes the watcher and its paints. Once it returns no read of it is handed over, unless it is
+/// removes the watcher and its paints. once it returns no read of it is handed over, unless it is
 /// called from the watcher's own read callback.
 pub fn unwatch(handle: u64) -> bool {
     let removed = {
@@ -299,9 +299,9 @@ pub fn unwatch(handle: u64) -> bool {
     true
 }
 
-/// Whether `handle` may paint `rect` laid as `style`: it is a watcher whose size holds the region,
+/// whether `handle` may paint `rect` laid as `style`: it is a watcher whose size holds the region,
 /// within [`MOST_BYTES`], and the points, at most [`MOST_POINTS`] of them and no more needed than
-/// there are. Checked before the pixels are copied.
+/// there are. checked before the pixels are copied.
 pub fn may_paint(handle: u64, rect: Rect, style: &Style) -> bool {
     let all = watchers();
     let Some(w) = all.iter().find(|w| w.handle == handle) else {
@@ -314,8 +314,8 @@ pub fn may_paint(handle: u64, rect: Rect, style: &Style) -> bool {
     rect.fits(width, height) && when_ok
 }
 
-/// Sets what `handle` paints on `screen` (0: every screen of its size): `memory` at `rect`, laid as
-/// `style` says, or nothing when it is `None`. False if [`may_paint`] refuses it, the memory is not
+/// sets what `handle` paints on `screen` (0: every screen of its size): `memory` at `rect`, laid as
+/// `style` says, or nothing when it is `None`. false if [`may_paint`] refuses it, the memory is not
 /// [`Paint::bytes`] long, or the watcher paints on [`MOST_SCREENS`] other screens already.
 pub fn paint(
     handle: u64,
@@ -352,7 +352,7 @@ pub fn paint(
     true
 }
 
-/// The title has finished drawing `screen`, a `width` x `height` picture, at `now`: the reads that
+/// the title has finished drawing `screen`, a `width` x `height` picture, at `now`: the reads that
 /// are due and the paints to lay over it.
 pub fn finished(width: u32, height: u32, screen: u64, now: Instant) -> Work {
     let mut work = Work::default();
@@ -390,7 +390,7 @@ type Delivery = (
     Box<dyn Memory>,
 );
 
-/// One thread hands every finished read to its watcher, off the title and GPU threads, with at
+/// one thread hands every finished read to its watcher, off the title and GPU threads, with at
 /// most [`READS_WAITING`] waiting.
 static READS: LazyLock<Option<Mutex<SyncSender<Delivery>>>> = LazyLock::new(|| {
     let (send, receive) = mpsc::sync_channel::<Delivery>(READS_WAITING);
@@ -408,7 +408,7 @@ static READS: LazyLock<Option<Mutex<SyncSender<Delivery>>>> = LazyLock::new(|| {
     spawned.ok().map(|_| Mutex::new(send))
 });
 
-/// A read the GPU layer made is done: hands it to its watcher, unless it was unwatched since or the
+/// a read the GPU layer made is done: hands it to its watcher, unless it was unwatched since or the
 /// watchers are [`READS_WAITING`] reads behind, and the memory goes back once the watcher has it.
 pub fn deliver(watcher: u64, screen: u64, rgba: Box<dyn Memory>) {
     let found = watchers()
@@ -443,7 +443,7 @@ mod tests {
     use super::*;
     use std::sync::mpsc::{Receiver, Sender};
 
-    /// The registry is process-wide: tests use sizes no other test uses.
+    /// the registry is process-wide: tests use sizes no other test uses.
     struct Seen(Mutex<Sender<(u64, Vec<u8>)>>);
 
     impl ScreenWatch for Seen {
@@ -659,7 +659,7 @@ mod tests {
         deliver(gone, 4, mem(&[1, 2, 3, 4]));
         assert_eq!(wait(), Ok((4, vec![1, 2, 3, 4])));
         assert!(unwatch(gone));
-        // One thread hands reads over in order: screen 5's arriving first means 4's never will.
+        // one thread hands reads over in order: screen 5's arriving first means 4's never will.
         deliver(gone, 4, mem(&[5; 4]));
         deliver(kept, 5, mem(&[6; 4]));
         assert_eq!(

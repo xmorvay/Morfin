@@ -1,15 +1,15 @@
-//! The title's own CPU writes into memory a card copy may hold, at the sites that make them final
-//! (card memory). The sites are the other developer's writer hooks
+//! the title's own CPU writes into memory a card copy may hold, at the sites that make them final
+//! (card memory). the sites are the other developer's writer hooks
 //! (`graphics.explicit_writeback`, `memory.entity_batch_*_commit`) and Hufflez's native host's
 //! cracked-glass vertex buffer hooks (`graphics.vehicle_glass_vb_{initial,rebuild,tracked}`), CPU
 //! map unmap (`stream.cpu_map_unmap`) and software stream decode
 //! (`stream.sw_decode_{multi,single}`), each read again in the retail image here.
 //!
-//! Each site is a run of whole instructions, five bytes or more, that a `call` (or, for a
-//! function's epilogue or tail call, a `jmp`: [`Resume`]) to a stub of ours replaces. The stub
+//! each site is a run of whole instructions, five bytes or more, that a `call` (or, for a
+//! function's epilogue or tail call, a `jmp`: [`Resume`]) to a stub of ours replaces. the stub
 //! runs the first `before` of those bytes (the write itself, when the site is the write), tells the
 //! written range, then runs the rest and returns behind the site (or to the function's caller).
-//! No site's bytes hold a RIP-relative operand, nor a relative branch but a tail call's last `jmp`
+//! no site's bytes hold a RIP-relative operand, nor a relative branch but a tail call's last `jmp`
 //! (which its stub makes an absolute call: [`Resume::TailCall`]), and no relative branch of the
 //! image lands inside them past their first byte
 //! (`the_title_write_sites_are_no_branch_target_in_the_retail_executable` decodes every
@@ -20,36 +20,36 @@ use super::{CallSite, Check, Checks};
 /// `CVehicleGlassComponent`'s vertex buffer wrapper (`CVehicleGlassVertexBuffer*`), read by
 /// `CVehicleGlassComponent_Draw` at 0x140ef5f67.
 pub const COMPONENT_VERTICES: usize = 0x20;
-/// The wrapper's `grcBuffer*` (0x140ef5f6b; stored by 0x140f83bd0 at 0x140f83c15).
+/// the wrapper's `grcBuffer*` (0x140ef5f6b; stored by 0x140f83bd0 at 0x140f83c15).
 pub const WRAPPER_BUFFER: usize = 0x20;
-/// The `grcBuffer`'s element count (u32), with its packed element stride (u16, low 12 bits) at
+/// the `grcBuffer`'s element count (u32), with its packed element stride (u16, low 12 bits) at
 /// +0xc: the draw binds `count * (stride & 0xfff)` bytes (0x140ef5f7c..0x140ef5f88, a 32-bit
 /// `imul`).
 pub const BUFFER_COUNT: usize = 0x08;
-/// The `grcBuffer`'s memory: the vertices' first byte (0x140ef5f6f).
+/// the `grcBuffer`'s memory: the vertices' first byte (0x140ef5f6f).
 pub const BUFFER_MEMORY: usize = 0x18;
 pub const STRIDE_MASK: u32 = 0xFFF;
 
-/// A CPU mapping's record (`GfxCpuMapRecord`), as `grcTexture_MapCpu` (0x145121690) fills it and
+/// a CPU mapping's record (`GfxCpuMapRecord`), as `grcTexture_MapCpu` (0x145121690) fills it and
 /// `grcResource_UnmapCpu` (0x144e8abe0) reads it: the mapping's CPU address.
 pub const MAP_BASE: usize = 0x00;
-/// The bytes mapped (u32).
+/// the bytes mapped (u32).
 pub const MAP_SIZE: usize = 0x18;
-/// The range the title wrote, from the mapping's first byte: `D3D12_RANGE { begin, end }` (two
-/// u64). The unmap hands the device its address, or null where `end` is 0 (0x144e8ac24..0x144e8ac32:
+/// the range the title wrote, from the mapping's first byte: `D3D12_RANGE { begin, end }` (two
+/// u64). the unmap hands the device its address, or null where `end` is 0 (0x144e8ac24..0x144e8ac32:
 /// `add r8, 0x20; test rax, rax; cmove r8, rax`): the whole mapping written.
 pub const MAP_WRITTEN_BEGIN: usize = 0x20;
 pub const MAP_WRITTEN_END: usize = 0x28;
-/// How the mapping was made (u8), [`MODE_READ_ONLY`] for a read.
+/// how the mapping was made (u8), [`MODE_READ_ONLY`] for a read.
 pub const MAP_MODE: usize = 0x3C;
 pub const MODE_READ_ONLY: u8 = 1;
 
-/// The software stream decoders' destination cursor in their stream context (`[rsi+0x18]` across
+/// the software stream decoders' destination cursor in their stream context (`[rsi+0x18]` across
 /// sub_141330a50's tail calls): the decoders (0x141330cd0, 0x141331380) write the decoded bytes
 /// from it and advance it past them when they succeed (al non-zero).
 pub const DECODE_CURSOR: usize = 0x18;
 
-/// A CPU mapping's record at its unmap.
+/// a CPU mapping's record at its unmap.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CpuMap {
     pub base: usize,
@@ -60,7 +60,7 @@ pub struct CpuMap {
 }
 
 impl CpuMap {
-    /// The record at `at`, none where any of it cannot be read.
+    /// the record at `at`, none where any of it cannot be read.
     pub fn read(at: usize, read: &dyn Fn(usize) -> Option<u64>) -> Option<CpuMap> {
         let field = |offset: usize| read(at.wrapping_add(offset));
         Some(CpuMap {
@@ -72,9 +72,9 @@ impl CpuMap {
         })
     }
 
-    /// The bytes the unmap tells the device were written, `(address, bytes)`, as the device reads
+    /// the bytes the unmap tells the device were written, `(address, bytes)`, as the device reads
     /// the range: `end` past `begin`, those bytes (the whole mapping where `end` runs past it); `end`
-    /// 0 (no range), the whole mapping; any other range, nothing. None for no bytes or an address
+    /// 0 (no range), the whole mapping; any other range, nothing. none for no bytes or an address
     /// that would wrap.
     pub fn written(&self) -> Option<(usize, usize)> {
         let size = u64::from(self.size);
@@ -91,36 +91,36 @@ impl CpuMap {
     }
 }
 
-/// Where a glass vertex buffer's wrapper is at a site.
+/// where a glass vertex buffer's wrapper is at a site.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Wrapper {
     /// `rax` holds it.
     Rax,
-    /// The component `rsi` holds it at [`COMPONENT_VERTICES`].
+    /// the component `rsi` holds it at [`COMPONENT_VERTICES`].
     ComponentInRsi,
-    /// The component is the qword at the site's `rsp + slot` and holds it at
+    /// the component is the qword at the site's `rsp + slot` and holds it at
     /// [`COMPONENT_VERTICES`].
     ComponentOnStack(usize),
 }
 
-/// How a site's stub is entered and left.
+/// how a site's stub is entered and left.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Resume {
-    /// A `call` over the site; the stub returns behind it, and its moved instructions run eight
+    /// a `call` over the site; the stub returns behind it, and its moved instructions run eight
     /// bytes lower on the stack (none names rsp).
     Behind,
-    /// A `jmp` over the site, which is the function's epilogue up to and with its `ret`: the stub
+    /// a `jmp` over the site, which is the function's epilogue up to and with its `ret`: the stub
     /// runs it at the site's own stack and returns to the function's caller.
     Returns,
-    /// A `jmp` over the site, which is a tail call: the callee's argument moves (`before` bytes),
-    /// the frame's release, then a `jmp rel32` to the callee, last. The stub keeps what the span
+    /// a `jmp` over the site, which is a tail call: the callee's argument moves (`before` bytes),
+    /// the frame's release, then a `jmp rel32` to the callee, last. the stub keeps what the span
     /// compares (the decoder's cursor, in r10), runs the moves and calls the callee in a frame of
     /// its own below the site's, tells, then runs the release and returns to the function's
     /// caller with the callee's rax.
     TailCall,
 }
 
-/// Where a site's written range is, in the registers the stub saved at its point.
+/// where a site's written range is, in the registers the stub saved at its point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Span {
     /// `rcx` the first byte and `rdx` the count, none for a count of zero (the explicit
@@ -133,21 +133,21 @@ pub enum Span {
     RcxIfStored { offset: usize, len: usize },
     /// `len` bytes from `rdx + rax + offset`.
     RdxRax { offset: usize, len: usize },
-    /// A cracked-glass vertex buffer, whole: from its `grcBuffer`'s memory, as many bytes as the
-    /// draw binds (see [`BUFFER_COUNT`]). None where a pointer on the way is null or unreadable,
+    /// a cracked-glass vertex buffer, whole: from its `grcBuffer`'s memory, as many bytes as the
+    /// draw binds (see [`BUFFER_COUNT`]). none where a pointer on the way is null or unreadable,
     /// or the buffer is empty.
     GlassVertices(Wrapper),
-    /// A CPU mapping's written bytes at its unmap's entry ([`CpuMap::written`]): the record in rcx,
-    /// the unmap's return address at the site's rsp. Not for a read-only mapping, nor one Bink's
+    /// a CPU mapping's written bytes at its unmap's entry ([`CpuMap::written`]): the record in rcx,
+    /// the unmap's return address at the site's rsp. not for a read-only mapping, nor one Bink's
     /// plane setup unmaps (a return address of `bink_returns`, RVAs).
     CpuUnmap { bink_returns: [usize; 5] },
-    /// What a software stream decoder wrote: from its destination cursor before the call (r10,
+    /// what a software stream decoder wrote: from its destination cursor before the call (r10,
     /// kept by the [`Resume::TailCall`] stub) to the cursor at `rsi + cursor` after it, when it
     /// succeeded (al non-zero) and the cursor moved on.
     DecodeAdvance { cursor: usize },
 }
 
-/// The registers a [`Span`] reads, as the stub saved them at the site; `rsp` is the site's own
+/// the registers a [`Span`] reads, as the stub saved them at the site; `rsp` is the site's own
 /// (at its first byte), `image` the title image's base.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SiteRegs {
@@ -161,28 +161,28 @@ pub struct SiteRegs {
     pub image: usize,
 }
 
-/// The zero flag in `rflags`.
+/// the zero flag in `rflags`.
 pub const ZF: usize = 1 << 6;
 
-/// What a site tells, or why it tells nothing.
+/// what a site tells, or why it tells nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
     /// `(address, bytes)` written.
     Told(usize, usize),
-    /// No bytes (a count or a range of zero, a null or unreadable pointer, a lost compare-exchange).
+    /// no bytes (a count or a range of zero, a null or unreadable pointer, a lost compare-exchange).
     Nothing,
-    /// A read-only CPU mapping's unmap.
+    /// a read-only CPU mapping's unmap.
     ReadOnly,
-    /// An unmap by Bink's plane setup.
+    /// an unmap by Bink's plane setup.
     BinkPlanes,
-    /// A decoder that failed (al zero).
+    /// a decoder that failed (al zero).
     Failed,
-    /// A decoder that succeeded without moving its cursor on.
+    /// a decoder that succeeded without moving its cursor on.
     NoAdvance,
 }
 
 impl Span {
-    /// The written range `(address, bytes)`, as the title's own address arithmetic wraps. `read`
+    /// the written range `(address, bytes)`, as the title's own address arithmetic wraps. `read`
     /// gives the qword at an address of the title's memory, none where it cannot be read.
     pub fn of(self, r: &SiteRegs, read: &dyn Fn(usize) -> Option<u64>) -> Option<(usize, usize)> {
         match self.outcome(r, read) {
@@ -191,7 +191,7 @@ impl Span {
         }
     }
 
-    /// What the site tells, or why nothing; as [`Span::of`].
+    /// what the site tells, or why nothing; as [`Span::of`].
     pub fn outcome(self, r: &SiteRegs, read: &dyn Fn(usize) -> Option<u64>) -> Outcome {
         let told = |range: Option<(usize, usize)>| range.map_or(Outcome::Nothing, |(at, len)| Outcome::Told(at, len));
         match self {
@@ -224,7 +224,7 @@ impl Span {
         }
     }
 
-    /// The ranges of the writer hooks that read registers and pointers only.
+    /// the ranges of the writer hooks that read registers and pointers only.
     fn register_range(self, r: &SiteRegs, read: &dyn Fn(usize) -> Option<u64>) -> Option<(usize, usize)> {
         match self {
             Span::CpuUnmap { .. } | Span::DecodeAdvance { .. } => None,
@@ -237,7 +237,7 @@ impl Span {
                 Some((r.rdx.wrapping_add(r.rax).wrapping_add(offset), len))
             }
             Span::GlassVertices(w) => {
-                // A null pointer is a value the title stores (an empty or failed build), not one
+                // a null pointer is a value the title stores (an empty or failed build), not one
                 // to read through.
                 let field = |at: usize, offset: usize| {
                     (at != 0).then_some(())?;
@@ -263,10 +263,10 @@ impl Span {
 
 #[derive(Debug, Clone, Copy)]
 pub struct WriteSite {
-    /// The checked run of whole instructions around the site, from `rva`.
+    /// the checked run of whole instructions around the site, from `rva`.
     pub rva: usize,
     pub code: &'static [u8],
-    /// The site: `len` bytes from `code[at]`, of which the stub runs `before` ahead of telling the
+    /// the site: `len` bytes from `code[at]`, of which the stub runs `before` ahead of telling the
     /// range and the rest after.
     pub at: usize,
     pub len: usize,
@@ -276,17 +276,17 @@ pub struct WriteSite {
 }
 
 impl WriteSite {
-    /// The site's RVA.
+    /// the site's RVA.
     pub fn site(&self) -> usize {
         self.rva + self.at
     }
 
-    /// The instructions the stub's call displaces.
+    /// the instructions the stub's call displaces.
     pub fn displaced(&self) -> &'static [u8] {
         &self.code[self.at..self.at + self.len]
     }
 
-    /// A [`Resume::TailCall`] site's callee, by its last `jmp rel32` (an RVA when `site_at` is the
+    /// a [`Resume::TailCall`] site's callee, by its last `jmp rel32` (an RVA when `site_at` is the
     /// site's RVA, an address when it is the site's address).
     pub fn tail_callee(&self, site_at: usize) -> usize {
         let d = self.displaced();
@@ -318,12 +318,12 @@ pub struct TitleWrites {
     pub glass_initial: WriteSite,
     /// `CVehicleGlassComponent_RebuildCrackVertexBuffer` (`0x1409b1cc0`), which rewrites the
     /// vertices of the buffer at component +0x20 after a new impact: its success epilogue
-    /// (0x1409b2385; the failure exit at 0x1409b2399 has its own). The component is the qword
+    /// (0x1409b2385; the failure exit at 0x1409b2399 has its own). the component is the qword
     /// its prologue stores at rsp+0x70 (0x1409b1cd3), which nothing writes again.
     pub glass_rebuild: WriteSite,
     /// `CVehicleGlassComponent_BuildCrackVertexBufferTrackedChunk` (`0x143361680`), the fallback
     /// that builds the buffer in a tracked arena chunk: its epilogue (0x143361d2f), which every
-    /// exit shares. The component is rsi from 0x1433616ed on; its +0x20 is null on an empty or
+    /// exit shares. the component is rsi from 0x1433616ed on; its +0x20 is null on an empty or
     /// failed build (0x14336170d, 0x143361cc4), and nothing is told then.
     pub glass_tracked: WriteSite,
     /// `grcResource_UnmapCpu` (`0x144e8abe0`; `0x144e8abd0` is a `jmp` to it), every CPU
@@ -379,7 +379,7 @@ impl Checks for TitleWrites {
 mod tests {
     use super::*;
 
-    /// No memory: the register-only spans read none.
+    /// no memory: the register-only spans read none.
     fn nothing(_: usize) -> Option<u64> {
         None
     }
@@ -407,7 +407,7 @@ mod tests {
         let span = Span::RcxIfStored { offset: 0xc, len: 4 };
         let stored = SiteRegs { rcx: 0x2020, rflags: 0x202 | ZF, ..Default::default() };
         assert_eq!(span.of(&stored, &nothing), Some((0x202c, 4)));
-        // Every other flag set, ZF clear: the value changed under it, nothing was written.
+        // every other flag set, ZF clear: the value changed under it, nothing was written.
         let missed = SiteRegs { rflags: !ZF, ..stored };
         assert_eq!(span.of(&missed, &nothing), None);
     }
@@ -419,14 +419,14 @@ mod tests {
         assert_eq!(Span::RdxRax { offset: 2, len: 2 }.of(&r, &nothing), Some((2, 2)));
     }
 
-    /// A title memory of qwords by address: a component at 0x1000 (stored on the stack at
+    /// a title memory of qwords by address: a component at 0x1000 (stored on the stack at
     /// 0x8070), its wrapper at 0x2000, the wrapper's buffer at 0x3000, vertices at 0x7_0000.
     fn glass(count: u32, stride: u16) -> impl Fn(usize) -> Option<u64> {
         let words = [
             (0x8070, 0x1000),
             (0x1000 + COMPONENT_VERTICES, 0x2000),
             (0x2000 + WRAPPER_BUFFER, 0x3000),
-            // The buffer's resource flags, which are not its memory.
+            // the buffer's resource flags, which are not its memory.
             (0x3010, 0xBAD0_0000_0000_0000),
             (0x3000 + BUFFER_COUNT, (stride as u64) << 32 | count as u64),
             (0x3000 + BUFFER_MEMORY, 0x7_0000),
@@ -442,7 +442,7 @@ mod tests {
         for w in [Wrapper::Rax, Wrapper::ComponentInRsi, Wrapper::ComponentOnStack(0x70)] {
             assert_eq!(Span::GlassVertices(w).of(&r, &mem), Some((0x7_0000, 0x600)), "{w:?}");
         }
-        // Another slot, another register: the wrapper is not found.
+        // another slot, another register: the wrapper is not found.
         assert_eq!(Span::GlassVertices(Wrapper::ComponentOnStack(0x78)).of(&r, &mem), None);
         let elsewhere = SiteRegs { rsi: 0x1008, ..r };
         assert_eq!(Span::GlassVertices(Wrapper::ComponentInRsi).of(&elsewhere, &mem), None);
@@ -455,11 +455,11 @@ mod tests {
         assert_eq!(empty.of(&r, &glass(0, 4)), None, "no elements");
         assert_eq!(empty.of(&r, &glass(0x100, 0xF000)), None, "a stride of zero once masked");
         assert_eq!(empty.of(&SiteRegs { rax: 0, ..r }, &glass(1, 4)), None, "no wrapper");
-        // The tracked build's failure: the component's wrapper cleared.
+        // the tracked build's failure: the component's wrapper cleared.
         let cleared = |at| if at == 0x1000 + COMPONENT_VERTICES { Some(0) } else { glass(1, 4)(at) };
         assert_eq!(Span::GlassVertices(Wrapper::ComponentInRsi).of(&r, &cleared), None);
         assert_eq!(Span::GlassVertices(Wrapper::ComponentInRsi).of(&SiteRegs { rsi: 0, ..r }, &glass(1, 4)), None);
-        // Unreadable memory anywhere on the way.
+        // unreadable memory anywhere on the way.
         assert_eq!(Span::GlassVertices(Wrapper::ComponentOnStack(0x70)).of(&r, &nothing), None);
     }
 
@@ -488,7 +488,7 @@ mod tests {
         }
     }
 
-    /// The qwords of a record at 0x4000 (`map`'s fields, mode `mode`) and a stack at 0x9000 whose
+    /// the qwords of a record at 0x4000 (`map`'s fields, mode `mode`) and a stack at 0x9000 whose
     /// top is `ret`, image at 0x1_4000_0000.
     fn unmap_memory(m: CpuMap, ret: u64) -> impl Fn(usize) -> Option<u64> {
         let words = [
@@ -518,7 +518,7 @@ mod tests {
             let mem = unmap_memory(map(0, 0), 0x1_4000_0000 + ret as u64);
             assert_eq!(span.outcome(&r, &mem), Outcome::BinkPlanes, "{ret:#x}");
         }
-        // The Bink function's other bytes are no unmap's return: told.
+        // the Bink function's other bytes are no unmap's return: told.
         let mem = unmap_memory(map(0, 0), 0x1_4000_0000 + 0x442_F803);
         assert_eq!(span.outcome(&r, &mem), Outcome::Told(0x1_8040_0000, 0x1000));
         assert_eq!(span.outcome(&r, &unmap_memory(map(0x300, 0x100), elsewhere)), Outcome::Nothing);
@@ -532,7 +532,7 @@ mod tests {
     fn a_decode_tells_the_bytes_its_cursor_moved_on_when_it_succeeded() {
         let span = Span::DecodeAdvance { cursor: DECODE_CURSOR };
         let cursor_at = |now: u64| move |at| (at == 0x6000 + DECODE_CURSOR).then_some(now);
-        // Success in al alone: the bits above it are the decoder's leftovers.
+        // success in al alone: the bits above it are the decoder's leftovers.
         let r = SiteRegs { rax: 0xFFFF_FF01, rsi: 0x6000, r10: 0x1_9000_0000, ..Default::default() };
         assert_eq!(span.outcome(&r, &cursor_at(0x1_9000_4000)), Outcome::Told(0x1_9000_0000, 0x4000));
         assert_eq!(span.of(&r, &cursor_at(0x1_9000_4000)), Some((0x1_9000_0000, 0x4000)));

@@ -10,11 +10,11 @@ use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
-/// Maximum queued log bytes held in memory before excess lines are dropped with a summary count
+/// maximum queued log bytes held in memory before excess lines are dropped with a summary count
 /// instead of blocking title threads on stalled disk writeback (#1898 / P193).
 const MAX_PENDING_BYTES: usize = 4 * 1024 * 1024;
 
-/// Upper bound on how long [`flush`] waits for the writer thread to drain before returning.
+/// upper bound on how long [`flush`] waits for the writer thread to drain before returning.
 const FLUSH_TIMEOUT: Duration = Duration::from_secs(2);
 
 struct QueueState {
@@ -28,7 +28,7 @@ struct QueueState {
 struct AsyncLogInner {
     max_pending: usize,
     state: Mutex<QueueState>,
-    /// Dedicated sink lock held by `worker_loop` during writes and by post-shutdown / fallback
+    /// dedicated sink lock held by `worker_loop` during writes and by post-shutdown / fallback
     /// direct writers so concurrent threads never race and drop a line.
     sink: Mutex<Box<dyn Write + Send>>,
     work_cv: Condvar,
@@ -37,7 +37,7 @@ struct AsyncLogInner {
     has_pending: AtomicBool,
     pending_bytes: AtomicUsize,
     started_flag: AtomicBool,
-    /// Whether the writer thread may start. Until it may, lines are written on the calling thread,
+    /// whether the writer thread may start. until it may, lines are written on the calling thread,
     /// so a process that must stay single-threaded (to `unshare` its network) can still log.
     may_start: AtomicBool,
 }
@@ -195,7 +195,7 @@ fn worker_loop(inner: Arc<AsyncLogInner>) {
             st.writing = true;
         }
 
-        // Write completely outside the queue mutex so caller threads never wait on disk writeback.
+        // write completely outside the queue mutex so caller threads never wait on disk writeback.
         let batch_len = batch.len();
         {
             let mut sink = inner.sink.lock().unwrap_or_else(|e| e.into_inner());
@@ -223,7 +223,7 @@ fn worker_loop(inner: Arc<AsyncLogInner>) {
     }
 }
 
-/// Per-event line buffer passed to `tracing_subscriber::fmt`: formats in memory and hands the
+/// per-event line buffer passed to `tracing_subscriber::fmt`: formats in memory and hands the
 /// completed line to [`AsyncLogInner`] on drop without touching disk on the caller thread.
 struct LineWriter {
     inner: Arc<AsyncLogInner>,
@@ -269,7 +269,7 @@ fn global_logger() -> &'static Arc<AsyncLogInner> {
     GLOBAL.get_or_init(|| AsyncLogInner::with_start(Box::new(io::stderr()), MAX_PENDING_BYTES, false))
 }
 
-/// Drains and stops the background log writer when dropped at process exit.
+/// drains and stops the background log writer when dropped at process exit.
 pub struct Guard {
     active: bool,
 }
@@ -282,17 +282,17 @@ impl Drop for Guard {
     }
 }
 
-/// Installs the global tracing subscriber. Lines are written on the calling thread until
+/// installs the global tracing subscriber. lines are written on the calling thread until
 /// [`start_writer`] starts the `pengvin-log` thread, so a process can still `unshare` its network
 /// (which needs a single thread) after logging.
 ///
-/// Call [`start_writer`] from the main thread, so `pengvin-log` inherits the default process CPU
-/// affinity and signal mask rather than a pinned title thread's. Because
+/// call [`start_writer`] from the main thread, so `pengvin-log` inherits the default process CPU
+/// affinity and signal mask rather than a pinned title thread's. because
 /// `tracing` lines are flushed asynchronously on `pengvin-log` while direct `println!`/`eprintln!`
 /// calls write synchronously, relative ordering between the two is not strictly interleaved unless
 /// [`flush`] is called.
 ///
-/// The returned [`Guard`] drains pending log lines when dropped; panics also flush pending lines
+/// the returned [`Guard`] drains pending log lines when dropped; panics also flush pending lines
 /// before printing the panic message.
 pub fn init() -> Guard {
     let inner = Arc::clone(global_logger());
@@ -315,17 +315,17 @@ pub fn init() -> Guard {
     Guard { active: installed }
 }
 
-/// Starts the `pengvin-log` thread; from then on lines are queued and title threads no longer
-/// wait on the disk to log. A process that isolates its network calls this after it has.
+/// starts the `pengvin-log` thread; from then on lines are queued and title threads no longer
+/// wait on the disk to log. a process that isolates its network calls this after it has.
 pub fn start_writer() {
     let inner = global_logger();
     inner.may_start.store(true, Ordering::Release);
     inner.ensure_worker();
 }
 
-/// Waits briefly for all queued log lines to be written to stderr.
+/// waits briefly for all queued log lines to be written to stderr.
 ///
-/// Registered with `morfin_linux::sys::register_exit_flush` so `exit_now`, `abort_now`, `exec`,
+/// registered with `morfin_linux::sys::register_exit_flush` so `exit_now`, `abort_now`, `exec`,
 /// and `std::process::exit` (via `atexit`) drain queued lines automatically.
 pub fn flush() {
     if let Some(inner) = GLOBAL.get() {
@@ -333,15 +333,15 @@ pub fn flush() {
     }
 }
 
-/// Async-signal-safe indicator that queued or in-flight log lines have not finished draining yet.
+/// async-signal-safe indicator that queued or in-flight log lines have not finished draining yet.
 ///
-/// Crash handlers can poll this flag briefly without taking any lock so pre-crash log lines reach
+/// crash handlers can poll this flag briefly without taking any lock so pre-crash log lines reach
 /// stderr before the crash dump is emitted.
 pub fn pending_flag() -> &'static AtomicBool {
     &global_logger().has_pending
 }
 
-/// Async-signal-safe byte count of log lines currently queued or being written to stderr.
+/// async-signal-safe byte count of log lines currently queued or being written to stderr.
 pub fn pending_bytes() -> &'static AtomicUsize {
     &global_logger().pending_bytes
 }
@@ -361,9 +361,9 @@ pub struct Line {
     pub text: String,
 }
 
-/// The bytes without their colour codes (`ESC [ ... final byte`, or `ESC` and the next character).
-/// A code cut off by the end of the input or of a line is dropped; the line end is always kept.
-/// Every other byte is kept as it is.
+/// the bytes without their colour codes (`ESC [ ... final byte`, or `ESC` and the next character).
+/// a code cut off by the end of the input or of a line is dropped; the line end is always kept.
+/// every other byte is kept as it is.
 pub fn without_codes(raw: &[u8]) -> Cow<'_, [u8]> {
     let Some(first) = raw.iter().position(|&byte| byte == 0x1b) else {
         return Cow::Borrowed(raw);
@@ -509,14 +509,14 @@ mod tests {
         }
         let log = AsyncLogInner::with_start(Box::new(Sink(Arc::clone(&output))), 4096, false);
 
-        // Act
+        // act
         log.enqueue(b"before\n");
 
         // Assert: written by the time the call returns, and no writer thread exists.
         assert_eq!(output.lock().unwrap().as_slice(), b"before\n");
         assert!(log.handle.lock().unwrap().is_none(), "a thread started before it was allowed");
 
-        // Once allowed, lines are queued on the writer thread.
+        // once allowed, lines are queued on the writer thread.
         log.may_start.store(true, Ordering::Release);
         log.enqueue(b"after\n");
         assert!(log.handle.lock().unwrap().is_some());
@@ -529,7 +529,7 @@ mod tests {
         let GatedHarness { log, gate, output } = make_gated_log(4096);
         let maker = AsyncMakeWriter(Arc::clone(&log));
 
-        // First line wakes the writer thread and stalls it inside `GatedSink::write`.
+        // first line wakes the writer thread and stalls it inside `GatedSink::write`.
         {
             let mut w = maker.make_writer();
             w.write_all(b"first\n").unwrap();
@@ -537,7 +537,7 @@ mod tests {
         wait_until_writer_stalled(&gate);
         assert!(log.has_pending.load(Ordering::Acquire));
 
-        // While the sink is stalled, subsequent caller writes return immediately without blocking.
+        // while the sink is stalled, subsequent caller writes return immediately without blocking.
         {
             let mut w = maker.make_writer();
             w.write_all(b"second\n").unwrap();
@@ -547,7 +547,7 @@ mod tests {
             w.write_all(b"third\n").unwrap();
         }
 
-        // Nothing has reached the stalled sink yet.
+        // nothing has reached the stalled sink yet.
         assert!(output.lock().unwrap().is_empty());
 
         release_sink(&gate);
@@ -564,14 +564,14 @@ mod tests {
         let GatedHarness { log, gate, output } = make_gated_log(16);
         let maker = AsyncMakeWriter(Arc::clone(&log));
 
-        // Stall writer on the first line so pending buffer starts empty.
+        // stall writer on the first line so pending buffer starts empty.
         {
             let mut w = maker.make_writer();
             w.write_all(b"first\n").unwrap();
         }
         wait_until_writer_stalled(&gate);
 
-        // Next 10-byte line fits inside the 16-byte queue; the three 10-byte lines after overflow.
+        // next 10-byte line fits inside the 16-byte queue; the three 10-byte lines after overflow.
         for msg in [b"kept-line\n", b"drop-one!\n", b"drop-two!\n", b"drop-333!\n"] {
             let mut w = maker.make_writer();
             w.write_all(msg).unwrap();
@@ -606,7 +606,7 @@ mod tests {
         log.flush(Duration::from_millis(50));
         log.shutdown();
 
-        // Late writes after shutdown still write directly without dropping or hanging.
+        // late writes after shutdown still write directly without dropping or hanging.
         log.enqueue(b"late\n");
         let written = String::from_utf8(output.lock().unwrap().clone()).unwrap();
         assert_eq!(written, "late\n");
@@ -618,12 +618,12 @@ mod tests {
         let GatedHarness { log, gate, output } = make_gated_log(1024);
         log.shutdown();
 
-        // Thread A enters the gated direct fallback write and blocks inside `GatedSink::write`.
+        // thread A enters the gated direct fallback write and blocks inside `GatedSink::write`.
         let log_a = Arc::clone(&log);
         let t_a = thread::spawn(move || log_a.enqueue(b"from-a\n"));
         wait_until_writer_stalled(&gate);
 
-        // Thread B logs concurrently while Thread A holds the sink; neither line may vanish.
+        // thread B logs concurrently while Thread A holds the sink; neither line may vanish.
         let log_b = Arc::clone(&log);
         let t_b = thread::spawn(move || log_b.enqueue(b"from-b\n"));
 
@@ -639,7 +639,7 @@ mod tests {
 
     #[test]
     fn without_codes_leaves_the_text_and_drops_every_code() {
-        // How the fmt layer writes a field: name, "=" and value each in their own code.
+        // how the fmt layer writes a field: name, "=" and value each in their own code.
         let field = b"\x1b[2m2026-12-10T19:09:12.000000Z\x1b[0m \x1b[32m INFO\x1b[0m \
             \x1b[2mpengvin_core\x1b[0m\x1b[2m:\x1b[0m census \
             \x1b[3mcensus_ms\x1b[0m\x1b[2m=\x1b[0m0";

@@ -1,4 +1,4 @@
-//! The host's own images: this executable and its shared objects. The table does not hold them,
+//! the host's own images: this executable and its shared objects. the table does not hold them,
 //! as the dynamic loader mapped them.
 
 use std::ffi::{c_int, c_void};
@@ -10,16 +10,16 @@ use std::sync::OnceLock;
 
 use super::{Access, PAGE, Refused};
 
-/// Pages of one image with one access.
+/// pages of one image with one access.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostRun {
     pub image: Range<usize>,
-    /// From the page asked about to the end of the run.
+    /// from the page asked about to the end of the run.
     pub run: Range<usize>,
     pub access: Access,
 }
 
-/// The page-aligned segments of one image, in address order.
+/// the page-aligned segments of one image, in address order.
 type Segments = Vec<Range<usize>>;
 
 unsafe extern "C" fn each_image(
@@ -54,7 +54,7 @@ fn images(mut visit: impl FnMut(Segments)) {
     unsafe { libc::dl_iterate_phdr(Some(each_image), (&raw mut visit).cast()) };
 }
 
-/// The image with a segment at `at`, and that segment.
+/// the image with a segment at `at`, and that segment.
 fn image_at(at: usize) -> Option<(Range<usize>, Range<usize>)> {
     let mut found = None;
     images(|segments| {
@@ -91,7 +91,7 @@ const _: () = assert!(size_of::<ProcmapQuery>() == 104);
 /// `PROCMAP_QUERY`: `_IOWR('f', 17, struct procmap_query)`.
 const PROCMAP_QUERY: libc::c_ulong = 0xC068_6611;
 
-/// The end and access of the mapping at `at`, from a kernel that answers for one (6.11 on):
+/// the end and access of the mapping at `at`, from a kernel that answers for one (6.11 on):
 /// `ENOENT` where nothing is mapped.
 pub(super) fn mapping_at(at: usize) -> io::Result<(usize, c_int)> {
     static MAPS: OnceLock<Option<File>> = OnceLock::new();
@@ -116,7 +116,7 @@ pub(super) fn mapping_at(at: usize) -> io::Result<(usize, c_int)> {
     Ok((query.vma_end as usize, prot))
 }
 
-/// The end and access of the run of pages at `page`, up to `end`. The list of all mappings is
+/// the end and access of the run of pages at `page`, up to `end`. the list of all mappings is
 /// tens of thousands of lines long in a running title, so it is read only where the kernel
 /// answers no single one.
 fn run_at(page: usize, end: usize) -> Option<(usize, Access)> {
@@ -142,7 +142,7 @@ fn access_of(prot: c_int) -> Access {
     }
 }
 
-/// The run of a host image's pages that `at` is in. It asks the kernel, as a segment's access is
+/// the run of a host image's pages that `at` is in. it asks the kernel, as a segment's access is
 /// not what its header says once it is relocated.
 pub fn host_run(at: usize) -> Option<HostRun> {
     let (image, segment) = image_at(at)?;
@@ -155,7 +155,7 @@ pub fn host_run(at: usize) -> Option<HostRun> {
     })
 }
 
-/// The start of the first segment of a host image after `at`. Some images have holes between
+/// the start of the first segment of a host image after `at`. some images have holes between
 /// theirs.
 pub fn next_host_segment(at: usize) -> Option<usize> {
     let mut next = None;
@@ -166,7 +166,7 @@ pub fn next_host_segment(at: usize) -> Option<usize> {
     next
 }
 
-/// Changes the access of pages of one segment of a host image, and answers the first page's
+/// changes the access of pages of one segment of a host image, and answers the first page's
 /// before.
 pub fn protect_host(at: usize, len: usize, access: Access) -> Result<Access, Refused> {
     let end = at
@@ -189,7 +189,7 @@ pub fn protect_host(at: usize, len: usize, access: Access) -> Result<Access, Ref
 mod tests {
     use super::*;
 
-    /// Relocated at start, so it is in pages the loader makes read-only afterwards.
+    /// relocated at start, so it is in pages the loader makes read-only afterwards.
     static TABLE: [fn(); 1] = [|| {}];
 
     #[test]

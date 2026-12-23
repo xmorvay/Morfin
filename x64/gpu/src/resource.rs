@@ -247,8 +247,8 @@ pub(crate) fn console_linear_layout(desc: &ResourceDesc) -> Option<ConsoleLinear
 }
 
 pub(crate) fn console_linear_row_pitch(desc: &ResourceDesc) -> Option<u64> {
-    // A storage view may be the CPU's linear volume. Its rows must reach the
-    // shader in source order. The 2D readback path does not handle depth slices.
+    // a storage view may be the CPU's linear volume. its rows must reach the
+    // shader in source order. the 2D readback path does not handle depth slices.
     if desc.dimension == TEXTURE_3D && desc.flags & 0x7 == 0x4 {
         let t = texture_layout(desc)?;
         let [plane] = t.planes.as_slice() else { return None };
@@ -267,7 +267,7 @@ const fn allow_host_rt_size(heap_flags: u32) -> bool {
     (heap_flags & HEAP_FLAG_ALLOW_DISPLAY) == 0
 }
 
-/// Color render targets (`flags & 0x1`) are never streamed; UAV-only ones (`flags & 0x4`) only when 2D, `width >= 1280` and `base_size >= 2 MiB`.
+/// color render targets (`flags & 0x1`) are never streamed; UAV-only ones (`flags & 0x4`) only when 2D, `width >= 1280` and `base_size >= 2 MiB`.
 pub(crate) const fn needs_host_footprint(desc: &ResourceDesc, base_size: u64) -> bool {
     if desc.dimension < 2 || desc.flags & 0x2 != 0 {
         return false;
@@ -300,10 +300,10 @@ fn footprint_with_host_rt(
     if desc.dimension != BUFFER
         && let Some(t) = texture_layout(desc)
     {
-        // The title's streaming asserts when its texture-table sizes disagree with the streamed layout.
+        // the title's streaming asserts when its texture-table sizes disagree with the streamed layout.
         let mut alignment = desc.alignment.max(t.alignment);
         let mut size = t.size;
-        // Reserve room for host DCC / tile padding so `create_bound` can bind in place.
+        // reserve room for host DCC / tile padding so `create_bound` can bind in place.
         if allow_host_rt_size
             && needs_host_footprint(desc, size)
             && let Some((vk_size, vk_align)) = host_rt_reqs(desc)
@@ -355,7 +355,7 @@ fn footprint_with_host_rt(
     })
 }
 
-/// A format as the host has it. The console's 16-bit depth with stencil
+/// a format as the host has it. the console's 16-bit depth with stencil
 /// (and its typeless views) has no PC format: the 24-bit ones stand in.
 fn mip_count(desc: &ResourceDesc) -> u32 {
     let depth = if desc.dimension == TEXTURE_3D {
@@ -421,7 +421,7 @@ fn subresource(desc: &ResourceDesc, index: u32) -> Option<(PlacedFootprint, u32,
     let mip = index % mips;
     let plane = index / mips / slices;
     let depth_stencil = matches!(desc.format, 19..=22 | 44..=47);
-    // Each plane contains all the mip levels and array slices. Depth and
+    // each plane contains all the mip levels and array slices. depth and
     // stencil copies use separate formats and 512-byte row alignment.
     let (format, pitch_alignment) = match (depth_stencil, plane) {
         (true, 0) => (39, 512), // DXGI_FORMAT_R32_TYPELESS
@@ -505,7 +505,7 @@ pub(crate) extern "win64" fn copyable_footprints(
     }
 }
 
-/// Returns a 16-byte value through a hidden first argument.
+/// returns a 16-byte value through a hidden first argument.
 pub(crate) extern "win64" fn allocation_info(
     out: *mut AllocationInfo,
     _: This,
@@ -612,7 +612,7 @@ pub(crate) type AllocRoutine = extern "system" fn(usize, u64) -> *mut c_void;
 pub(crate) type FreeRoutine = extern "system" fn(*mut c_void, u64);
 static ALLOCATOR: std::sync::OnceLock<(AllocRoutine, FreeRoutine)> = std::sync::OnceLock::new();
 
-/// Committed resources take memory from the title's general allocator, which the runtime names before the device exists.
+/// committed resources take memory from the title's general allocator, which the runtime names before the device exists.
 pub fn use_allocator(alloc: AllocRoutine, free: FreeRoutine) {
     let _ = ALLOCATOR.set((alloc, free));
 }
@@ -634,7 +634,7 @@ pub(crate) fn page_planner() -> Option<PagePlanner> {
     PAGE_PLANNER.get().copied()
 }
 
-/// Allocation attributes: page size (bits 14-15: 2 MiB pages from 2 MiB up, else 64 KiB), alignment log2 (bits 24-28),
+/// allocation attributes: page size (bits 14-15: 2 MiB pages from 2 MiB up, else 64 KiB), alignment log2 (bits 24-28),
 /// memory type (bits 29-32: write-combined for GPU-only heaps, cacheable otherwise); the console runtime's own choice is unknown.
 const DEFAULT_HEAP: u32 = 1;
 
@@ -910,7 +910,7 @@ pub(crate) extern "win64" fn create_committed(
     )
 }
 
-/// Device method 0x3f8, inferred from the title's calls (title+0x193e1b4): committed resource creation for enhanced barriers.
+/// device method 0x3f8, inferred from the title's calls (title+0x193e1b4): committed resource creation for enhanced barriers.
 #[allow(clippy::too_many_arguments)] // the method's own arguments
 pub(crate) extern "win64" fn create_committed3(
     this: This,
@@ -972,7 +972,7 @@ pub(crate) extern "win64" fn unregister_page_pool(_: This, handle: usize) -> HRE
     }
 }
 
-/// Device method 0x428: a resource at a title-mapped address, as `CreatePlacedResourceX` with enhanced barriers.
+/// device method 0x428: a resource at a title-mapped address, as `CreatePlacedResourceX` with enhanced barriers.
 pub(crate) extern "win64" fn create_at_address(
     _: This,
     address: u64,
@@ -1124,7 +1124,7 @@ extern "win64" fn resource_query(this: This, iid: *const Iid, out: *mut This) ->
 extern "win64" fn resource_release(this: This) -> u32 {
     object::release_boxed::<Resource>(this)
 }
-/// Memory is always mapped; a null `out` only asks for residency.
+/// memory is always mapped; a null `out` only asks for residency.
 extern "win64" fn map(this: This, _sub: u32, _read: *const c_void, out: *mut *mut u8) -> HRESULT {
     if !out.is_null() {
         // SAFETY: checked non-null; the title passes room for a pointer.
@@ -1152,7 +1152,7 @@ extern "win64" fn resource_desc(this: This, out: *mut ResourceDesc) {
         unsafe { out.write(resource(this).desc) };
     }
 }
-/// Hidden first argument returns the struct. Memory is unified and cache-coherent: every type is pool L0, default heaps are not CPU-visible.
+/// hidden first argument returns the struct. memory is unified and cache-coherent: every type is pool L0, default heaps are not CPU-visible.
 pub(crate) extern "win64" fn custom_heap_properties(
     out: *mut HeapProperties,
     _: This,
@@ -1186,7 +1186,7 @@ pub(crate) extern "win64" fn custom_heap_properties(
 extern "win64" fn gpu_address(this: This) -> u64 {
     let r = resource(this);
     let at = r.data() as u64;
-    // The console's GPU addresses fit in 40 bits; its ray-tracing builder refuses others.
+    // the console's GPU addresses fit in 40 bits; its ray-tracing builder refuses others.
     #[cfg(feature = "diagnostics")]
     if at >> 40 != 0 {
         static ONCE: [std::sync::Once; 2] = [std::sync::Once::new(), std::sync::Once::new()];

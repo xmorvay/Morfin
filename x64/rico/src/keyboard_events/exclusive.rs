@@ -46,7 +46,7 @@ pub(super) fn now(base: usize, action: usize) -> bool {
 }
 
 /// # Safety
-/// Before any title thread runs; `base` is the mapped image.
+/// before any title thread runs; `base` is the mapped image.
 pub(super) unsafe fn install(base: usize) {
     BASE.store(base, Ordering::Relaxed);
     // SAFETY: per the caller.

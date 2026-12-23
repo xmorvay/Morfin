@@ -40,8 +40,8 @@ pub mod x11;
 pub mod xaudio2;
 pub mod xinput;
 
-/// A child holds every descriptor of this test process from its fork until it execs or exits, and
-/// one without `O_CLOEXEC` past its exec too. Tests that start a process take [`forks::starting`];
+/// a child holds every descriptor of this test process from its fork until it execs or exits, and
+/// one without `O_CLOEXEC` past its exec too. tests that start a process take [`forks::starting`];
 /// tests that a child holding one of their descriptors breaks (a pipe's end of file, a released
 /// lock) take [`forks::alone`], so no child exists while they run.
 #[cfg(test)]

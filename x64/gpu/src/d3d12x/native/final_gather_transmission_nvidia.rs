@@ -34,7 +34,7 @@ mod tests {
             compute_rsrc2: 0x88c,
             ..ShaderOptions::default()
         };
-        // Reuse the S14 table-CBV layout the shared ABI check expects.
+        // reuse the S14 table-CBV layout the shared ABI check expects.
         ShaderOptions { table_cbvs: super::super::final_gather_gfx103::TABLE_CBVS.to_vec().into(), ..base }
     }
 

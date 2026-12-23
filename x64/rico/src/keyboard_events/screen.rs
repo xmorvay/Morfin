@@ -1,11 +1,11 @@
-//! Which screen the player is on, from the title's own state in one look per poll: every active
+//! which screen the player is on, from the title's own state in one look per poll: every active
 //! action, the labels of the title's active prompts ([`typing::read_labels`]) and its table
-//! of the prompts on screen ([`screen_prompts`]). The screens are rows of [`RULES`]: the first row
+//! of the prompts on screen ([`screen_prompts`]). the screens are rows of [`RULES`]: the first row
 //! whose conditions all hold names the screen.
 //!
-//! Step 1 of #2675: this only logs. [`Watch::poll`] runs in the menu watch next to the rules that
+//! step 1 of #2675: this only logs. [`Watch::poll`] runs in the menu watch next to the rules that
 //! drive input now and logs each change of screen with what was seen, and each time its screen and
-//! theirs ([`Legacy`]) disagree. Nothing reads [`Screen`] yet.
+//! theirs ([`Legacy`]) disagree. nothing reads [`Screen`] yet.
 
 use super::{
     ACTION_ARRAY, ACTION_COUNT, CELLPHONE_ZOOM, HOTWIRE_ACTION, MAP_ACCEPT_ACTION, MAP_MOVE_ACTION,
@@ -14,17 +14,17 @@ use super::{
     read, read32, screen_prompts, source_actions, typing,
 };
 
-/// The pad sources whose active actions are logged, by group: the right stick (X, Y), the left
+/// the pad sources whose active actions are logged, by group: the right stick (X, Y), the left
 /// stick (X, Y), the triggers (left, right).
 const SOURCE_GROUPS: [(&str, [u32; 2]); 3] = [
     ("right stick", [0x3012, 0x3013]),
     ("left stick", [0x3010, 0x3011]),
     ("triggers", [0x3009, 0x300c]),
 ];
-/// The camera's look: on the right stick in play.
+/// the camera's look: on the right stick in play.
 const LOOK: [u32; 2] = [joaat("INPUT_LOOK_LR"), joaat("INPUT_LOOK_UD")];
 
-/// The ids of the active actions on `codes`, sorted.
+/// the ids of the active actions on `codes`, sorted.
 fn source_active(base: usize, codes: [u32; 2]) -> Vec<u32> {
     let mut ids: Vec<u32> = codes
         .into_iter()
@@ -37,8 +37,8 @@ fn source_active(base: usize, codes: [u32; 2]) -> Vec<u32> {
     ids
 }
 
-// The right menu axes and look also coexist while taking a seat and on the way to
-// the map. The shop directions on the other stick arrive with the rotate prompt.
+// the right menu axes and look also coexist while taking a seat and on the way to
+// the map. the shop directions on the other stick arrive with the rotate prompt.
 fn preview_sticks(left: &[u32], right: &[u32]) -> bool {
     [joaat("INPUT_SHOP_MENU_STICK_LEFT"), joaat("INPUT_SHOP_MENU_STICK_RIGHT")]
         .iter().all(|id| left.contains(id))
@@ -52,7 +52,7 @@ pub(super) fn shop_preview(base: usize) -> bool {
     right.len() == 4 && preview_sticks(&source_active(base, [0x3010, 0x3011]), &right)
 }
 
-/// The rule on trial (#2675): the mouse drives the right stick when the camera's look is off it
+/// the rule on trial (#2675): the mouse drives the right stick when the camera's look is off it
 /// and another of its actions is on. `active` is the right stick's active actions, sorted.
 fn mouse_on_right_stick(active: &[u32]) -> bool {
     !active.iter().any(|id| LOOK.contains(id)) && !active.is_empty()
@@ -60,37 +60,37 @@ fn mouse_on_right_stick(active: &[u32]) -> bool {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Screen {
-    /// None of the rows: no play, no menu (a cutscene, a load, a screen no row names yet).
+    /// none of the rows: no play, no menu (a cutscene, a load, a screen no row names yet).
     Unknown,
     OnFoot,
     Vehicle,
-    /// The pause menu, wAInk, a shop: the menus' navigation on and play off.
+    /// the pause menu, wAInk, a shop: the menus' navigation on and play off.
     Menu,
     Map,
-    /// Photo mode: a menu whose camera moves on the left stick.
+    /// photo mode: a menu whose camera moves on the left stick.
     PhotoMode,
-    /// The weapon, item, emote or radio wheel.
+    /// the weapon, item, emote or radio wheel.
     Wheel,
     Phone,
     Hotwire,
-    /// A screen that reads the right stick's angle (a lockpick). Named only by the rules that
+    /// a screen that reads the right stick's angle (a lockpick). named only by the rules that
     /// drive input now (picture 26): no row has its labels yet.
     Rotate,
-    /// A gym screen (the leg press and its like).
+    /// a gym screen (the leg press and its like).
     Gym,
 }
 
-/// One condition of a row of [`RULES`].
+/// one condition of a row of [`RULES`].
 enum Cond {
-    /// The action is active.
+    /// the action is active.
     On(u32),
-    /// The action is not active.
+    /// the action is not active.
     Off(u32),
-    /// One of the actions is active.
+    /// one of the actions is active.
     Any(&'static [u32]),
-    /// All the actions are active.
+    /// all the actions are active.
     All(&'static [u32]),
-    /// One of the active prompts has one of these main labels.
+    /// one of the active prompts has one of these main labels.
     Label(&'static [u32]),
 }
 
@@ -102,11 +102,11 @@ const WHEEL_ACTIONS: [u32; 4] = [
 ];
 const MAP_ACTIONS: [u32; 2] = [MAP_MOVE_ACTION, MAP_ACCEPT_ACTION];
 const FREE_MOVE_ACTIONS: [u32; 2] = [MOVE_LR, MOVE_UD];
-/// The gym screens' trigger prompt: "Pull", then "Return" while the rep counts (run
-/// 20261214-041542). Their "Get Up" is left out: it is not only the gym's.
+/// the gym screens' trigger prompt: "Pull", then "Return" while the rep counts (run
+/// 20261214-041542). their "Get Up" is left out: it is not only the gym's.
 const GYM_LABELS: [u32; 2] = [0x9d78_f1a8, 0x8b54_8ac6];
 
-/// The screens, first match wins. A wheel before the menus: its slot actions are on only while
+/// the screens, first match wins. a wheel before the menus: its slot actions are on only while
 /// one is up, and the menu rule alone would take it whenever play goes off under it.
 const RULES: &[(Screen, &[Cond])] = &[
     (Screen::Wheel, &[Cond::Any(&WHEEL_ACTIONS)]),
@@ -141,14 +141,14 @@ const RULES: &[(Screen, &[Cond])] = &[
     (Screen::OnFoot, &[Cond::On(PLAY_ACTION)]),
 ];
 
-/// What the title shows in one look.
+/// what the title shows in one look.
 #[derive(Default)]
 pub(super) struct Snapshot {
-    /// The ids of the active actions, sorted.
+    /// the ids of the active actions, sorted.
     active: Vec<u32>,
-    /// The main labels of the active prompts, in their order; `None` when they cannot be read.
+    /// the main labels of the active prompts, in their order; `None` when they cannot be read.
     labels: Option<Vec<u32>>,
-    /// The prompts on screen as the title's table has them: (the number shown, the action,
+    /// the prompts on screen as the title's table has them: (the number shown, the action,
     /// usable); `None` when the table does not read as one.
     prompts: Option<Vec<(u32, u32, bool)>>,
 }
@@ -200,11 +200,11 @@ fn classify(seen: &Snapshot) -> Screen {
         .map_or(Screen::Unknown, |&(screen, _)| screen)
 }
 
-/// Polls a new screen must be seen in a row before it is taken (the menu watch polls every
+/// polls a new screen must be seen in a row before it is taken (the menu watch polls every
 /// 16-50 ms): actions come on a frame or two apart as a screen opens.
 const SETTLE_POLLS: u8 = 2;
 
-/// The screen taken, and the one seen lately that differs from it.
+/// the screen taken, and the one seen lately that differs from it.
 #[derive(Clone, Copy, Debug)]
 struct Settled {
     shown: Screen,
@@ -221,7 +221,7 @@ impl Settled {
         }
     }
 
-    /// One poll that saw `seen`. Whether the screen taken changed.
+    /// one poll that saw `seen`. whether the screen taken changed.
     fn step(&mut self, seen: Screen) -> bool {
         if seen == self.shown {
             self.polls = 0;
@@ -240,7 +240,7 @@ impl Settled {
     }
 }
 
-/// What the rules that drive input now decided in the same poll ([`super::watch_menus`]).
+/// what the rules that drive input now decided in the same poll ([`super::watch_menus`]).
 #[allow(clippy::struct_excessive_bools)]
 pub(super) struct Legacy {
     pub(super) menu: bool,
@@ -281,27 +281,27 @@ impl Legacy {
     }
 }
 
-/// Lines a run logs for disagreements, at most.
+/// lines a run logs for disagreements, at most.
 const DISAGREE_LINES: u32 = 400;
-/// Actions listed per line as come on or gone off, at most.
+/// actions listed per line as come on or gone off, at most.
 const ACTIONS_LISTED: usize = 32;
 
-/// The menu watch's screen detector, kept between its polls.
+/// the menu watch's screen detector, kept between its polls.
 pub(super) struct Watch {
     settled: Settled,
-    /// The active actions when the screen taken last changed.
+    /// the active actions when the screen taken last changed.
     active_then: Vec<u32>,
-    /// The labels at the last poll (listen only).
+    /// the labels at the last poll (listen only).
     labels_then: Option<Vec<u32>>,
-    /// Polls in a row the two screens have differed, and the pair.
+    /// polls in a row the two screens have differed, and the pair.
     apart: (u32, Screen, Screen),
     lines: u32,
-    /// Each of [`SOURCE_GROUPS`]' active actions at the last poll.
+    /// each of [`SOURCE_GROUPS`]' active actions at the last poll.
     sources: [Vec<u32>; SOURCE_GROUPS.len()],
     source_lines: u32,
 }
 
-/// Lines a run logs for changes of a source's active actions, at most.
+/// lines a run logs for changes of a source's active actions, at most.
 const SOURCE_LINES: u32 = 5000;
 
 fn hex(ids: &[u32]) -> String {
@@ -316,7 +316,7 @@ fn hex(ids: &[u32]) -> String {
     out.join(" ")
 }
 
-/// The items of `a` not in `b`, both sorted.
+/// the items of `a` not in `b`, both sorted.
 fn missing(a: &[u32], b: &[u32]) -> Vec<u32> {
     a.iter()
         .copied()
@@ -351,7 +351,7 @@ impl Watch {
         }
     }
 
-    /// Logs each change of a source group's active actions, with the right stick's verdict under
+    /// logs each change of a source group's active actions, with the right stick's verdict under
     /// the rule on trial ([`mouse_on_right_stick`]) beside the screen and the rules that drive input
     /// now: a record of what the title reads on each stick, checked against the run afterwards.
     fn sources(&mut self, base: usize, legacy: &Legacy) {
@@ -362,7 +362,7 @@ impl Watch {
             }
             if self.source_lines < SOURCE_LINES {
                 self.source_lines += 1;
-                // The groups go in order, so the right stick's (the first) is this poll's already.
+                // the groups go in order, so the right stick's (the first) is this poll's already.
                 let right = if i == 0 { &active } else { &self.sources[0] };
                 tracing::info!(
                     target: "keyboard_events::screen",
@@ -404,7 +404,7 @@ impl Watch {
         self.sources(base, legacy);
     }
 
-    /// Logs a disagreement once it has held [`SETTLE_POLLS`] polls, with the actions that came on
+    /// logs a disagreement once it has held [`SETTLE_POLLS`] polls, with the actions that came on
     /// or went off since the screen was taken (a screen with no labelled prompt, as the slim jim's,
     /// is named by those), and its end with how long.
     fn compare(&mut self, legacy: Screen, seen: &Snapshot, labels: &str) {

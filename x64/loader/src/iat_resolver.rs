@@ -66,8 +66,8 @@ pub unsafe fn resolve_imports(
     Ok(report)
 }
 
-/// Dry-run import coverage across a transitive batch of parsed images before
-/// any image is mapped, sharing a single win32 slice lookup cache. Returns
+/// dry-run import coverage across a transitive batch of parsed images before
+/// any image is mapped, sharing a single win32 slice lookup cache. returns
 /// `(module_name, missing_imports)` for every module that has unresolved symbols.
 pub(crate) fn missing_imports_batch<'a>(
     first: &dyn ImportResolver,
@@ -296,8 +296,8 @@ mod tests {
 
     #[test]
     fn sysinfo_global_memory_status_ex_resolves_through_the_slice() {
-        // The title imports it via the api-ms name (N04 -> thread slice),
-        // while kernel32 routes by name prefix to winmem (N03). Both must
+        // the title imports it via the api-ms name (N04 -> thread slice),
+        // while kernel32 routes by name prefix to winmem (N03). both must
         // resolve; losing the thread arm regresses to an abort stub.
         assert!(
             slice_export("api-ms-win-core-sysinfo-l1-1-0.dll", "GlobalMemoryStatusEx")

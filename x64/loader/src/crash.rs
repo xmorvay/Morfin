@@ -72,7 +72,7 @@ pub fn save_on_crash(ranges: Vec<(usize, usize, PathBuf)>) {
     *SAVE.lock().unwrap_or_else(|e| e.into_inner()) = ranges;
 }
 
-/// Writes each configured [`save_on_crash`] range using [`morfin_linux::fault::read`] in 4 KiB
+/// writes each configured [`save_on_crash`] range using [`morfin_linux::fault::read`] in 4 KiB
 /// chunks so an unmapped or protected range never double-faults.
 fn save_ranges() {
     let Ok(ranges) = SAVE.try_lock() else {

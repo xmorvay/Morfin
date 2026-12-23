@@ -1,31 +1,31 @@
-//! No fade to black where a camera comes up in first person: the phone taken out, for one.
+//! no fade to black where a camera comes up in first person: the phone taken out, for one.
 //!
-//! What the title does (retail build, image offsets): its switch between the normal view and
+//! what the title does (retail build, image offsets): its switch between the normal view and
 //! first person plays an effect that takes the screen to black for a few frames and brings it
 //! back (+0x420f3e0 into first person, +0x420f460 out of it: the effect `+0x190` of the camera
 //! settings `+0x270` of the cameras' manager, +0x99fece8, which +0x5073c10 returns and
-//! +0x1bbd8fc hands to the switch). Its first-person cameras play that effect too as they come
+//! +0x1bbd8fc hands to the switch). its first-person cameras play that effect too as they come
 //! up: an object of the camera's (vtable +0x65b95d0, its base's +0x65c0020) plays the effect of
 //! its description (`+0x48`; the effect `+0x10`, with `+0x14`, `+0x20` and a weight of
 //! +0x4238930's) through the title's "play an effect" (+0xb2cb00, which queues it), each update
 //! from its start (`+0x70`, the title's update count +0xabbef44) for the description's `+0x24`
-//! updates (+0x4238a40, the object in `rsi`). Where the view switches the two come together,
-//! one fade. In first person the phone brings up a camera of its own and the view stays as it
+//! updates (+0x4238a40, the object in `rsi`). where the view switches the two come together,
+//! one fade. in first person the phone brings up a camera of its own and the view stays as it
 //! is: the camera's fade plays alone, the screen black for a few frames with nothing switched
 //! (every phone taken out in first person, seen in play).
 //!
-//! So the object's call of "play an effect" (+0x4238a7d, with the write of its fifth argument
+//! so the object's call of "play an effect" (+0x4238a7d, with the write of its fifth argument
 //! before it) goes to [`play`], through a stub that adds the object: the call as the title makes
 //! it, unless the effect is the switch's and the camera started `HELD` updates or more after the
-//! view's own first person began. The view's own: not the first person the title puts the view in
+//! view's own first person began. the view's own: not the first person the title puts the view in
 //! while the phone is out in the normal view (the phone's request `+0xd6`, the phone up `+0xd7`
-//! and `+0xed`), which is the title's as it was. The toggle's query ([`super::toggle_pressed`])
+//! and `+0xed`), which is the title's as it was. the toggle's query ([`super::toggle_pressed`])
 //! notes where that first person begins, once an update, with the update count it reads; it
-//! forgets it where the view is anything else. The cameras that come up with a switch start within
+//! forgets it where the view is anything else. the cameras that come up with a switch start within
 //! a few updates of it (the phone's in the normal view in the same update, first person's own two
 //! updates after View's step into it, seen in play): their fade stays, and so does every switch's.
 //!
-//! Before anything is written: the object's function from its start to the end of the call (its
+//! before anything is written: the object's function from its start to the end of the call (its
 //! update count and the call's target with it), the first bytes of "play an effect", the
 //! manager's getter, the switch's read of its effect and the call that hands it the manager.
 
@@ -35,7 +35,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize};
 use crate::detour::DetourError;
 use crate::frame_rate::Patched;
 
-/// The camera's object playing its effect (image offset), and its bytes from there to the end of
+/// the camera's object playing its effect (image offset), and its bytes from there to the end of
 /// the call of "play an effect".
 const EFFECT: usize = 0x423_8a40;
 const EFFECT_BYTES: [u8; 0x42] = [
@@ -58,21 +58,21 @@ const EFFECT_BYTES: [u8; 0x42] = [
     0xc6, 0x44, 0x24, 0x20, 0x00, // mov byte [rsp+0x20], 0: fifth
     0xe8, 0x7e, 0x40, 0x8f, 0xfc, // call +0xb2cb00: play an effect
 ];
-/// What the stub goes over: the fifth argument's write and the call.
+/// what the stub goes over: the fifth argument's write and the call.
 const CALL: usize = 0x38;
-/// The update count's field in the bytes (`mov edi`'s displacement), and the count.
+/// the update count's field in the bytes (`mov edi`'s displacement), and the count.
 const COUNT_FIELD: usize = 9;
 const COUNT: usize = 0xabb_ef44;
 
-/// The title's "play an effect" (effect, two more, weight, a flag) and its first bytes.
+/// the title's "play an effect" (effect, two more, weight, a flag) and its first bytes.
 const PLAY: usize = 0xb2_cb00;
 const PLAY_HEAD: [u8; 8] = [0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54];
 
-/// The cameras' manager: the title's getter (image offset, bytes), which returns the global.
+/// the cameras' manager: the title's getter (image offset, bytes), which returns the global.
 const GETTER: usize = 0x507_3c10;
 const GETTER_BYTES: [u8; 8] = [0x48, 0x8b, 0x05, 0xd1, 0xb0, 0x98, 0x04, 0xc3]; // mov rax, [+0x99fece8]; ret
 pub(super) const MANAGER: usize = 0x99f_ece8;
-/// The switch into first person, to its read of the effect: the settings `+0x270` of what it gets
+/// the switch into first person, to its read of the effect: the settings `+0x270` of what it gets
 /// (`rcx`), the effect `+0x190` of those.
 const SWITCH: usize = 0x420_f3e0;
 const SWITCH_BYTES: [u8; 0x3a] = [
@@ -92,7 +92,7 @@ const SWITCH_BYTES: [u8; 0x3a] = [
 ];
 const SETTINGS: usize = 0x270;
 const SWITCH_EFFECT: usize = 0x190;
-/// The call that hands the switch the manager (image offset, bytes).
+/// the call that hands the switch the manager (image offset, bytes).
 const HANDED: usize = 0x1bb_d8fc;
 const HANDED_BYTES: [u8; 0x12] = [
     0xe8, 0x0f, 0x63, 0x4b, 0x03, // call +0x5073c10: the manager
@@ -102,45 +102,45 @@ const HANDED_BYTES: [u8; 0x12] = [
     0xe8, 0xd2, 0x1a, 0x65, 0x02, // call +0x420f3e0: the switch
 ];
 
-/// The object's fields: its start (the update count then).
+/// the object's fields: its start (the update count then).
 const START: usize = 0x70;
 
-/// How many updates first person of the view's own has been on where a camera that comes up
+/// how many updates first person of the view's own has been on where a camera that comes up
 /// fades no more: past the few in which the cameras of a switch come up.
 const HELD: u32 = 30;
 
 /// `SINCE` with no first person of the view's own.
 const NONE: u64 = u64::MAX;
-/// The update count where the toggle's query first saw first person of the view's own (`NONE`:
+/// the update count where the toggle's query first saw first person of the view's own (`NONE`:
 /// not the view's now).
 static SINCE: AtomicU64 = AtomicU64::new(NONE);
-/// Where the update count is: set when the call is patched, 0 before.
+/// where the update count is: set when the call is patched, 0 before.
 static COUNT_AT: AtomicUsize = AtomicUsize::new(0);
-/// The title's "play an effect" and its manager global, set before the call is patched.
+/// the title's "play an effect" and its manager global, set before the call is patched.
 static TITLE_PLAY: AtomicUsize = AtomicUsize::new(0);
 static MANAGER_AT: AtomicUsize = AtomicUsize::new(0);
-/// How many fades left out are logged.
+/// how many fades left out are logged.
 const LOGGED: u64 = 4;
 static LEFT_OUT: AtomicU64 = AtomicU64::new(0);
 
 type Play = unsafe extern "win64" fn(u32, u32, u32, f32, u8);
 
-/// Where first person of the view's own began (`was`) after an update in which the toggle's
+/// where first person of the view's own began (`was`) after an update in which the toggle's
 /// query sees it (`own`) or not, at the update count `now`.
 fn since(was: Option<u32>, own: bool, now: u32) -> Option<u32> {
     own.then(|| was.unwrap_or(now))
 }
 
-/// Whether a camera's play of `effect` is left out: the switch's effect (`switch`; none: no
+/// whether a camera's play of `effect` is left out: the switch's effect (`switch`; none: no
 /// settings), its camera started (`start`) `HELD` updates or more after first person of the
-/// view's own began (`since`; none: not the view's). Update counts, which wrap.
+/// view's own began (`since`; none: not the view's). update counts, which wrap.
 fn left_out(effect: u32, switch: Option<u32>, since: Option<u32>, start: u32) -> bool {
     switch == Some(effect)
         && since.is_some_and(|since| start.wrapping_sub(since).cast_signed() >= HELD.cast_signed())
 }
 
-/// From the toggle's query, once an update: whether the view is in first person of its own, the
-/// phone's aside. Nothing before the call is patched.
+/// from the toggle's query, once an update: whether the view is in first person of its own, the
+/// phone's aside. nothing before the call is patched.
 pub(super) fn note(own: bool) {
     let at = COUNT_AT.load(Relaxed);
     if at == 0 {
@@ -153,7 +153,7 @@ pub(super) fn note(own: bool) {
     SINCE.store(since(was, own, now).map_or(NONE, u64::from), Relaxed);
 }
 
-/// The effect the switch plays: the manager's settings' (none where either is not there yet).
+/// the effect the switch plays: the manager's settings' (none where either is not there yet).
 ///
 /// # Safety
 /// `manager` is where the title keeps its cameras' manager, as [`GETTER`] reads it.
@@ -171,7 +171,7 @@ unsafe fn switch_effect(manager: usize) -> Option<u32> {
     }
 }
 
-/// Where the stub goes: the camera's object `object` plays `effect` (the rest the title's
+/// where the stub goes: the camera's object `object` plays `effect` (the rest the title's
 /// arguments), unless [`left_out`].
 unsafe extern "win64" fn play(
     effect: u32,
@@ -234,7 +234,7 @@ unsafe fn play_with(
     false
 }
 
-/// Why the title's bytes are not the ones expected, if not: the object's function (whose update
+/// why the title's bytes are not the ones expected, if not: the object's function (whose update
 /// count and call must be `COUNT` and `PLAY`), "play an effect"'s head, the getter (of
 /// `MANAGER`), the switch's read and the call that hands it the manager (to `GETTER`, then
 /// `SWITCH`).
@@ -276,7 +276,7 @@ fn check(
     Ok(())
 }
 
-/// The code the call goes to (over the fifth argument's write and the call): the title's fifth
+/// the code the call goes to (over the fifth argument's write and the call): the title's fifth
 /// argument, the object (`rsi`) as a sixth, then `hook`.
 fn stub(hook: usize) -> [u8; 31] {
     let mut code = [0u8; 31];
@@ -295,13 +295,13 @@ fn stub(hook: usize) -> [u8; 31] {
     code
 }
 
-/// Where the patch goes (image offset).
+/// where the patch goes (image offset).
 pub(super) const SITE: usize = EFFECT + CALL;
 
-/// Has the camera's object call [`play`] in place of "play an effect".
+/// has the camera's object call [`play`] in place of "play an effect".
 ///
 /// # Safety
-/// The image of `size` bytes at `base` stays mapped and no thread runs its code yet.
+/// the image of `size` bytes at `base` stays mapped and no thread runs its code yet.
 pub(super) unsafe fn apply(base: usize, size: usize) -> Result<Patched, DetourError> {
     let regions = [
         (EFFECT, EFFECT_BYTES.len()),
@@ -481,7 +481,7 @@ mod tests {
 
     #[test]
     fn the_hook_plays_with_the_title_s_arguments_or_not_at_all() {
-        // The manager's settings with the switch's effect, and a camera's object started at 700.
+        // the manager's settings with the switch's effect, and a camera's object started at 700.
         let mut settings = [0u32; SWITCH_EFFECT / 4 + 1];
         settings[SWITCH_EFFECT / 4] = FADE;
         let mut manager = [0usize; SETTINGS / 8 + 1];

@@ -81,7 +81,7 @@ impl DrawState {
         self.depth_test != 0 && self.depth_write != 0 && self.conservative == 0
     }
 
-    /// What of this state `was` (the state last set on the command buffer) does not set: all of it when nothing is known; an attachment `was` lacked is set whatever came before.
+    /// what of this state `was` (the state last set on the command buffer) does not set: all of it when nothing is known; an attachment `was` lacked is set whatever came before.
     pub(crate) fn changes(&self, was: Option<&DrawState>) -> Changes {
         let Some(was) = was else {
             return Changes {
@@ -188,7 +188,7 @@ impl DrawState {
             if changes.logic_op {
                 (objects.cmd_set_logic_op)(cmd, self.logic_op);
             }
-            // With no pipeline the depth clip is the command buffer's own state, off until set.
+            // with no pipeline the depth clip is the command buffer's own state, off until set.
             if changes.depth_clamp {
                 (vk.fns.cmd_set_depth_clip_enable)(cmd, u32::from(self.depth_clamp == 0));
             }
@@ -231,7 +231,7 @@ impl DrawState {
             if changes.depth_clamp {
                 (fns.cmd_set_depth_clamp_enable)(cmd, self.depth_clamp);
             }
-            // Without the extension the mode is not state at all, and every draw rasterizes as
+            // without the extension the mode is not state at all, and every draw rasterizes as
             // disabled.
             if changes.conservative
                 && let Some(set) = fns.cmd_set_conservative_rasterization_mode
@@ -262,7 +262,7 @@ impl DrawState {
     }
 }
 
-/// Sets the state a pipeline holds that is one value for every draw of this port; once after each reset of a command buffer's state is enough.
+/// sets the state a pipeline holds that is one value for every draw of this port; once after each reset of a command buffer's state is enough.
 pub(crate) fn set_fixed_state(cmd: VkCommandBuffer) {
     let Some(vk) = backend::get() else {
         return;

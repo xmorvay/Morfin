@@ -1,7 +1,7 @@
-//! The stage objects a run of the title makes are listed beside their stored binaries, and the
+//! the stage objects a run of the title makes are listed beside their stored binaries, and the
 //! next run makes the listed ones from those binaries on worker threads while the title starts.
-//! The title's first ask for each then finds it in the registry instead of waiting on the driver
-//! in its frame. Nothing is compiled here: an input whose binary is not stored is passed over,
+//! the title's first ask for each then finds it in the registry instead of waiting on the driver
+//! in its frame. nothing is compiled here: an input whose binary is not stored is passed over,
 //! and the title makes it as it would have.
 
 mod pacing;
@@ -21,7 +21,7 @@ use super::backend::{self, StageSubgroups};
 
 const FILE: &str = "made.inputs";
 const RECORD: usize = 32 + 5 * 4;
-/// The newest inputs kept from one run to the next: a run asks for about 2,000.
+/// the newest inputs kept from one run to the next: a run asks for about 2,000.
 pub(crate) const MAX_INPUTS: usize = 65_536;
 const MAX_WARMED: usize = 4_096;
 
@@ -74,7 +74,7 @@ fn decode(record: &[u8]) -> StageInput {
     }
 }
 
-/// The inputs listed in `bytes`, each once at its last place, the newest `max` of them. The bool
+/// the inputs listed in `bytes`, each once at its last place, the newest `max` of them. the bool
 /// says whether that differs from `bytes`, so the file is to be written again.
 fn compacted(bytes: &[u8], max: usize) -> (Vec<StageInput>, bool) {
     let (records, _) = bytes.as_chunks::<RECORD>();
@@ -94,7 +94,7 @@ fn compacted(bytes: &[u8], max: usize) -> (Vec<StageInput>, bool) {
     (kept, changed)
 }
 
-/// What this run made and has not yet appended to the list: kept in memory so the title's thread
+/// what this run made and has not yet appended to the list: kept in memory so the title's thread
 /// only queues 52 bytes, and so what it makes before the device names the store's folder is
 /// listed too.
 #[derive(Default)]
@@ -105,7 +105,7 @@ struct Noted {
 }
 
 impl Noted {
-    /// Each run lists what it asked for again, once, so the file keeps the order of last use and
+    /// each run lists what it asked for again, once, so the file keeps the order of last use and
     /// its compaction drops the oldest.
     fn push(&mut self, input: &StageInput) {
         if self.keys.insert(input.key()) {
@@ -127,7 +127,7 @@ pub(crate) fn listing() -> bool {
     NOTED.lock().unwrap_or_else(|e| e.into_inner()).is_some()
 }
 
-/// A title's ask got `object`: its input is listed again, and the warm-up's hold on the object, if
+/// a title's ask got `object`: its input is listed again, and the warm-up's hold on the object, if
 /// it made it, goes to the title.
 pub(crate) fn asked(input: &StageInput, object: &Arc<StageObject>) {
     if background() {
@@ -141,12 +141,12 @@ pub(crate) fn asked(input: &StageInput, object: &Arc<StageObject>) {
     }
 }
 
-/// Set once, before the title's first ask, in a process whose warm-up is on: elsewhere (the
+/// set once, before the title's first ask, in a process whose warm-up is on: elsewhere (the
 /// precompile, or `warm_objects` off) nothing is held, so no ask is kept track of either.
 static WARMING: AtomicBool = AtomicBool::new(false);
 
-/// The objects the warm-up made that the title has not asked for yet: the registry holds them
-/// only weakly. Once the title asks for a key, the title holds its object, so the warm-up never
+/// the objects the warm-up made that the title has not asked for yet: the registry holds them
+/// only weakly. once the title asks for a key, the title holds its object, so the warm-up never
 /// holds that key again, whichever of the two got to it first.
 struct Held(Mutex<Option<HeldState>>);
 
@@ -165,7 +165,7 @@ impl Held {
         then(self.0.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HeldState::default))
     }
 
-    /// Holds `object` unless the title has asked for it already. What is not held is returned, to
+    /// holds `object` unless the title has asked for it already. what is not held is returned, to
     /// be dropped outside the lock.
     fn keep(&self, object: Arc<StageObject>) -> Option<Arc<StageObject>> {
         self.with(|held| {
@@ -216,14 +216,14 @@ impl Held {
 
 static HELD: Held = Held::new();
 
-/// Reading ahead needs just the keys. Only the title's listing thread rewrites the file.
+/// reading ahead needs just the keys. only the title's listing thread rewrites the file.
 pub(crate) fn listed_keys(root: &Path) -> Option<Vec<[u8; 32]>> {
     let bytes = std::fs::read(root.join(FILE)).ok()?;
     let (listed, _) = compacted(&bytes, MAX_INPUTS);
     Some(listed.iter().map(StageInput::key).collect())
 }
 
-/// The list at `path`, compacted, written again only when compaction changed it.
+/// the list at `path`, compacted, written again only when compaction changed it.
 fn compact(path: &Path) -> Vec<StageInput> {
     let (listed, changed) = std::fs::read(path).map(|bytes| compacted(&bytes, MAX_INPUTS)).unwrap_or_default();
     if changed {
@@ -236,7 +236,7 @@ fn compact(path: &Path) -> Vec<StageInput> {
     listed
 }
 
-/// Appends whole records: the store's folder is made if no object has been saved in it yet, and
+/// appends whole records: the store's folder is made if no object has been saved in it yet, and
 /// a write that fails part way is cut back, so the file never holds part of a record.
 fn append(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if bytes.is_empty() {
@@ -246,7 +246,7 @@ fn append(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         std::fs::create_dir_all(dir)?;
     }
     let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
-    // A crash or failed rollback can leave a partial record. Never append behind it.
+    // a crash or failed rollback can leave a partial record. never append behind it.
     let len = file.metadata()?.len();
     let before = len - len % RECORD as u64;
     if before != len {
@@ -257,7 +257,7 @@ fn append(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     })
 }
 
-/// What could not be written stays queued, ahead of what is noted since, for the next tick.
+/// what could not be written stays queued, ahead of what is noted since, for the next tick.
 fn write_noted(path: &Path, queue: &Mutex<Option<Noted>>) {
     let bytes = match queue.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
         Some(noted) => std::mem::take(&mut noted.unwritten),
@@ -273,8 +273,8 @@ fn write_noted(path: &Path, queue: &Mutex<Option<Noted>>) {
     }
 }
 
-/// Makes each of `inputs` from its stored binary on `threads` threads and gives each object made
-/// to `held`. An input with no stored binary, or one the driver refuses, is counted in `passed`
+/// makes each of `inputs` from its stored binary on `threads` threads and gives each object made
+/// to `held`. an input with no stored binary, or one the driver refuses, is counted in `passed`
 /// and left to the title.
 fn make(
     registry: &Arc<Registry>,
@@ -307,8 +307,8 @@ fn make(
     });
 }
 
-/// Starts listing the objects the title makes, and with `warm` makes the ones earlier runs listed
-/// once the device is up. Called once, by the title's process only: the precompile makes its
+/// starts listing the objects the title makes, and with `warm` makes the ones earlier runs listed
+/// once the device is up. called once, by the title's process only: the precompile makes its
 /// objects through the same path and must not list them.
 pub fn start(warm: bool, smart: Option<std::path::PathBuf>) {
     WARMING.store(warm, Ordering::Relaxed);
@@ -351,7 +351,7 @@ pub fn start(warm: bool, smart: Option<std::path::PathBuf>) {
                     0,
                     move || {
                         use crate::d3d12x::accounts::{heap_usage, mb, process_rss};
-                        // Startup runs concurrently. These are process snapshots, not per-object costs.
+                        // startup runs concurrently. these are process snapshots, not per-object costs.
                         let rss_before = process_rss().total.map(mb);
                         let heaps_before = heap_usage();
                         let started = std::time::Instant::now();
@@ -593,10 +593,10 @@ mod tests {
         let held = Held::new();
         let hand_over = |_: &StageInput, object: &Arc<StageObject>| drop(held.hand_over(object.key()));
 
-        // The title asks before the warm-up reaches the key.
+        // the title asks before the warm-up reaches the key.
         let (title_early, _) = super::super::staged(&registry, &driver, &early, &stored, &none, &compile, &hand_over).unwrap();
         make(&registry, &driver, &[early], &stored, 1, &held, &AtomicUsize::new(0));
-        // The title's hand-over runs between the warm-up's make and its keep.
+        // the title's hand-over runs between the warm-up's make and its keep.
         let (title_raced, _) = super::super::staged(&registry, &driver, &raced, &stored, &none, &compile, &hand_over).unwrap();
         drop(held.keep(title_raced.clone()));
 

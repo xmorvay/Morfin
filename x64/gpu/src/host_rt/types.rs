@@ -76,7 +76,7 @@ pub const D3D12_POSTBUILD_TOOLS_VISUALIZATION: u32 = 1;
 pub const D3D12_POSTBUILD_SERIALIZATION: u32 = 2;
 pub const D3D12_POSTBUILD_CURRENT_SIZE: u32 = 3;
 
-/// Rockstar formats: index 53 is a meshlet IB (stride bit 15 flips winding); vertex 16 is 24-24-16 quantized,
+/// rockstar formats: index 53 is a meshlet IB (stride bit 15 flips winding); vertex 16 is 24-24-16 quantized,
 /// 8 bytes/vertex with a 32-byte `(bias.xyz, swizzle, scale.xyz)` header at `vb_va - 0x20`.
 pub const ROCKSTAR_MESHLET_IFMT: u32 = 53;
 pub const ROCKSTAR_QUANT24_VFMT: u32 = 16;
@@ -96,7 +96,7 @@ pub enum OwnedGeometry {
         vertex_count: u32,
         index_buffer: u64,
         vertex_buffer: u64,
-        /// Raw stride from the title's descriptor (includes bit 15 when `index_format == 53`).
+        /// raw stride from the title's descriptor (includes bit 15 when `index_format == 53`).
         vertex_stride: u64,
     },
     Aabbs {
@@ -108,7 +108,7 @@ pub enum OwnedGeometry {
 }
 
 impl OwnedGeometry {
-    /// True byte stride for vertex fetching (strips Rockstar meshlet bit 15 when `index_format == 53`).
+    /// true byte stride for vertex fetching (strips Rockstar meshlet bit 15 when `index_format == 53`).
     pub fn effective_vertex_stride(index_format: u32, raw_stride: u64) -> (u64, bool) {
         if index_format == ROCKSTAR_MESHLET_IFMT {
             let flip = (raw_stride & MESHLET_FLIP_WINDING_BIT) != 0;
@@ -164,7 +164,7 @@ pub struct OwnedBuild {
     pub postbuild: Vec<(u64, u32)>,
 }
 
-/// True when `[at, at + len)` may touch card-mapped title pages or overflows; `um::SPACE` also covers stacks and heaps.
+/// true when `[at, at + len)` may touch card-mapped title pages or overflows; `um::SPACE` also covers stacks and heaps.
 fn touches_title_pages(at: u64, len: u64) -> bool {
     if at.checked_add(len).is_none() {
         return true;
@@ -175,8 +175,8 @@ fn touches_title_pages(at: u64, len: u64) -> bool {
     crate::um::shown_page_counts(at_usize, len_usize).0 != 0
 }
 
-/// Under `d3d12x::guarded()` title pages are not read, so a CPU read never touches the VRAM aperture in a reset.
-/// Other process memory is read with `morfin_linux::mem::read`, which returns false instead of faulting.
+/// under `d3d12x::guarded()` title pages are not read, so a CPU read never touches the VRAM aperture in a reset.
+/// other process memory is read with `morfin_linux::mem::read`, which returns false instead of faulting.
 fn safe_read_bytes(at: u64, out: &mut [u8]) -> bool {
     if at < 0x1_0000 || out.is_empty() || at.checked_add(out.len() as u64).is_none() {
         return false;
@@ -366,7 +366,7 @@ pub fn read_batched_desc2(ptr: *const XboxBatchedBuildDesc2) -> Option<OwnedBuil
     })
 }
 
-/// Masks `& 0x1F` so PERFORM_UPDATE never leaks into the Vulkan motion bit; compaction is set identically at prebuild and build.
+/// masks `& 0x1F` so PERFORM_UPDATE never leaks into the Vulkan motion bit; compaction is set identically at prebuild and build.
 /// `ALLOW_DATA_ACCESS_KHR` on BLASes is required for `VK_KHR_ray_tracing_position_fetch`.
 pub fn vk_build_flags(
     xbox_flags: u32,
@@ -395,7 +395,7 @@ pub fn vk_geometry_flags(xbox_geom_flags: u32) -> VkFlags {
         & (VK_GEOMETRY_OPAQUE_BIT_KHR | VK_GEOMETRY_NO_DUPLICATE_ANY_HIT_INVOCATION_BIT_KHR)
 }
 
-/// Rockstar `ROCKSTAR_QUANT24_VFMT (16)` is decoded on GPU to `VK_FORMAT_R32G32B32_SFLOAT`.
+/// rockstar `ROCKSTAR_QUANT24_VFMT (16)` is decoded on GPU to `VK_FORMAT_R32G32B32_SFLOAT`.
 pub fn vk_vertex_format(dxgi_fmt: u32) -> Option<(VkFormat, u64)> {
     match dxgi_fmt {
         1 | 2 | 5 | 6 | ROCKSTAR_QUANT24_VFMT => Some((VK_FORMAT_R32G32B32_SFLOAT, 4)),
@@ -451,7 +451,7 @@ pub fn triangle_primitive_count(index_format: u32, index_count: u32, vertex_coun
     }
 }
 
-/// Murmur-style 64->32 hash; must match the GPU `RemapInstances` kernel bit for bit.
+/// murmur-style 64->32 hash; must match the GPU `RemapInstances` kernel bit for bit.
 #[inline]
 pub fn hash_u64(va: u64) -> u32 {
     let lo = va as u32;
@@ -465,7 +465,7 @@ pub fn hash_u64(va: u64) -> u32 {
     h
 }
 
-/// Aligns sizes to D3D12X prebuild requirements: 256-byte AS alignment, `scratch_align` >= 256.
+/// aligns sizes to D3D12X prebuild requirements: 256-byte AS alignment, `scratch_align` >= 256.
 pub fn align_prebuild_sizes(
     result_bytes: u64,
     build_scratch_bytes: u64,

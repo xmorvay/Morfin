@@ -30,7 +30,7 @@ pub(crate) fn timespec(at: Duration) -> libc::timespec {
     }
 }
 
-/// When a wait or sleep ends: never, or at an absolute time on [`monotonic`] or [`wall`].
+/// when a wait or sleep ends: never, or at an absolute time on [`monotonic`] or [`wall`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Deadline {
     Never,
@@ -38,7 +38,7 @@ pub enum Deadline {
     Realtime(Duration),
 }
 
-/// Sleeps until `deadline`, through signals; [`Deadline::Never`] never returns.
+/// sleeps until `deadline`, through signals; [`Deadline::Never`] never returns.
 pub fn sleep_until(deadline: Deadline) {
     let (clock, at) = match deadline {
         Deadline::Never => loop {

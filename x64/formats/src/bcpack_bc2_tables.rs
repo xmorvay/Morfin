@@ -1,4 +1,4 @@
-// Adapted from Xbox2Windows #3293, revision d049001ab9a906588f47868277b77e9a00e27053
+// adapted from Xbox2Windows #3293, revision d049001ab9a906588f47868277b77e9a00e27053
 // (R0Y00/Xbox2Windows), via Darner e3dc83a1 (crates/darner-formats/src/bcpack_bc2_tables.rs).
 //
 // SPDX-License-Identifier: MIT
@@ -7,7 +7,7 @@
 //
 // Copyright (c) 2026 Xbox2Windows contributors
 //
-// Permission is hereby granted, free of charge, to any person obtaining a copy
+// permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
 // in the Software without restriction, including without limitation the rights
 // to use, copy, modify, merge, publish, distribute, sublicense, and/or sell

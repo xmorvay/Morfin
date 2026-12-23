@@ -1,4 +1,4 @@
-//! Layout-aware letters for typing; gameplay virtual keys remain physical.
+//! layout-aware letters for typing; gameplay virtual keys remain physical.
 
 use std::ffi::{CStr, c_char, c_void};
 use std::ptr;
@@ -17,7 +17,7 @@ struct Api {
     state_key_get_utf32: unsafe extern "C" fn(Object, u32) -> u32,
 }
 
-// Libraries stay loaded for the lifetime of their function pointers.
+// libraries stay loaded for the lifetime of their function pointers.
 fn library(name: &CStr) -> Option<Object> {
     let lib = unsafe { libc::dlopen(name.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
     (!lib.is_null()).then_some(lib)
@@ -67,7 +67,7 @@ impl Drop for Layout {
 impl Layout {
     pub(crate) fn from_keymap(text: &CStr) -> Option<Self> {
         let api = api()?;
-        // SAFETY: the string is NUL terminated. Each owned reference is released;
+        // SAFETY: the string is NUL terminated. each owned reference is released;
         // the state retains the keymap it needs.
         unsafe {
             let context = (api.context_new)(0);
@@ -92,7 +92,7 @@ impl Layout {
     }
 
     pub(crate) fn character(&self, vk: u8) -> u32 {
-        // Our virtual keys describe evdev positions, not layout symbols.
+        // our virtual keys describe evdev positions, not layout symbols.
         let Some(evdev) = (0..256).find(|&code| crate::keys::virtual_key_evdev(code) == Some(vk))
         else {
             return 0;
@@ -108,8 +108,8 @@ struct X11Api {
     state: unsafe extern "C" fn(Object, Object, i32) -> Object,
 }
 
-/// Snapshot the server's current layout and modifiers only when a letter is requested.
-/// This also observes layout changes without another X11 event subscription.
+/// snapshot the server's current layout and modifiers only when a letter is requested.
+/// this also observes layout changes without another X11 event subscription.
 pub(crate) unsafe fn x11_character(connection: Object, vk: u8) -> Option<u32> {
     static X11: OnceLock<Option<X11Api>> = OnceLock::new();
     let x11 = X11
@@ -127,7 +127,7 @@ pub(crate) unsafe fn x11_character(connection: Object, vk: u8) -> Option<u32> {
         })
         .as_ref()?;
     let api = api()?;
-    // SAFETY: caller supplies a live XCB connection. All XKB references are owned
+    // SAFETY: caller supplies a live XCB connection. all XKB references are owned
     // locally and released after the lookup, including on failure.
     unsafe {
         if (x11.setup)(
@@ -165,10 +165,10 @@ pub(crate) unsafe fn x11_character(connection: Object, vk: u8) -> Option<u32> {
     }
 }
 
-/// The QTE's words use ASCII letters, with either case accepted. A known
+/// the QTE's words use ASCII letters, with either case accepted. a known
 /// non-letter must not fall back to the physical key's QWERTY label.
 pub(crate) fn letter(character: u32) -> Option<u8> {
-    // Turkish Q's I key produces dotless ı. The typing challenge compares
+    // Turkish Q's I key produces dotless ı. the typing challenge compares
     // ASCII letters, while normal text input keeps the actual character.
     if matches!(char::from_u32(character), Some('ı' | 'İ')) {
         return Some(b'I');
@@ -203,7 +203,7 @@ mod tests {
         }
         let api = api().expect("system libxkbcommon");
         let lib = library(c"libxkbcommon.so.0").unwrap();
-        // Build a real desktop keymap, then load its wire representation through
+        // build a real desktop keymap, then load its wire representation through
         // the same entry point as the compositor's wl_keyboard.keymap event.
         let mut layout = unsafe {
             let compile: unsafe extern "C" fn(Object, *const Names, u32) -> Object =

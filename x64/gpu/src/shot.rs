@@ -1,5 +1,5 @@
-//! A shot: the planes of the frame shown when it was asked, composed as presented and written as a PNG. A
-//! scene asks for its named shots and the title for its own screenshots (photo mode). Whoever asked goes on
+//! a shot: the planes of the frame shown when it was asked, composed as presented and written as a PNG. a
+//! scene asks for its named shots and the title for its own screenshots (photo mode). whoever asked goes on
 //! only once the file is written (or it is lost), so nothing runs before the picture exists.
 
 use std::path::{Path, PathBuf};
@@ -10,19 +10,19 @@ use crate::d3d12x::backend::VkSemaphore;
 use crate::vk::Plane;
 use crate::vk::ffi::VkExtent2D;
 
-/// What a present hands over for a shot asked: who asked, the file, and the planes it shows. One shot a
+/// what a present hands over for a shot asked: who asked, the file, and the planes it shows. one shot a
 /// present; a scene's goes first and the title's waits for the next.
 pub(crate) fn wanted<'a>(planes: &[Plane<'a>]) -> Option<(&'static Shots, u64, PathBuf, Vec<Plane<'a>>)> {
     [&SHOTS, &PHOTOS].into_iter().find_map(|asks| asks.wanted().map(|(turn, path)| (asks, turn, path, planes.to_vec())))
 }
 
-/// Reads the planes back once `waits` pass and writes them to `path`; says how it went to `asks` either way.
+/// reads the planes back once `waits` pass and writes them to `path`; says how it went to `asks` either way.
 pub(crate) fn take(asks: &'static Shots, turn: u64, path: PathBuf, planes: &[Plane<'_>], waits: Option<&[(VkSemaphore, u64)]>) {
     let Some(waits) = waits else {
         asks.taken(turn, Err("the frame was not submitted".into()));
         return;
     };
-    // The title's first plane is its picture; the others (its interface) are laid over it.
+    // the title's first plane is its picture; the others (its interface) are laid over it.
     let Some(first) = planes.first() else {
         asks.taken(turn, Err("no plane shown".into()));
         return;
@@ -41,7 +41,7 @@ pub(crate) fn take(asks: &'static Shots, turn: u64, path: PathBuf, planes: &[Pla
     }
 }
 
-/// Written beside and moved over, so a reader never sees half a picture.
+/// written beside and moved over, so a reader never sees half a picture.
 fn write(path: &Path, width: u32, height: u32, rgba: &[u8]) -> std::io::Result<()> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
@@ -51,7 +51,7 @@ fn write(path: &Path, width: u32, height: u32, rgba: &[u8]) -> std::io::Result<(
     std::fs::rename(&partial, path)
 }
 
-/// An 8-bit RGB PNG of `width` by `height` RGBA pixels, rows top down; the alpha is dropped.
+/// an 8-bit RGB PNG of `width` by `height` RGBA pixels, rows top down; the alpha is dropped.
 pub(crate) fn png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
     use libdeflater::{CompressionLvl, Compressor, crc32};
 
@@ -89,7 +89,7 @@ pub(crate) fn png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
 mod tests {
     use super::*;
 
-    /// The chunks of a PNG, their CRCs checked.
+    /// the chunks of a PNG, their CRCs checked.
     fn chunks(png: &[u8]) -> Vec<([u8; 4], Vec<u8>)> {
         assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
         let mut chunks = Vec::new();

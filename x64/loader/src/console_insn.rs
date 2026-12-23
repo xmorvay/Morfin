@@ -17,7 +17,7 @@ pub fn install() -> Result<()> {
         .map_err(anyhow::Error::msg)
 }
 
-/// The `clzero` loop of 12 bytes at `at` (`clzero; add rax, 0x40; cmp rax, reg; jb -12`)
+/// the `clzero` loop of 12 bytes at `at` (`clzero; add rax, 0x40; cmp rax, reg; jb -12`)
 /// lowered to plain 64-bit stores at `stub`: every register and the flags come out as the
 /// loop leaves them. `cmp` is its `cmp rax, reg` (3 bytes, the register not `rax`).
 fn clzero_stub(at: usize, stub: usize, cmp: [u8; 3]) -> Option<Vec<u8>> {
@@ -46,7 +46,7 @@ fn clzero_stub(at: usize, stub: usize, cmp: [u8; 3]) -> Option<Vec<u8>> {
     Some(code)
 }
 
-/// The 15-byte `clzero` loop form 2 (`mov rax, a; add a, 0x40; clzero; cmp a, b; jb -15`)
+/// the 15-byte `clzero` loop form 2 (`mov rax, a; add a, 0x40; clzero; cmp a, b; jb -15`)
 /// lowered to plain 64-bit stores at `stub`.
 fn clzero_loop2_stub(
     at: usize,
@@ -161,7 +161,7 @@ pub(crate) unsafe fn patch_image(base: usize, info: &morfin_pe::ImageInfo) {
         }
     }
 
-    // Compute executable gaps outside `.pdata` (Windows x64 ABI leaf functions, e.g. memset/ZeroMemory).
+    // compute executable gaps outside `.pdata` (Windows x64 ABI leaf functions, e.g. memset/ZeroMemory).
     let leaf_gaps = if missing.clzero {
         uncovered_gaps(&exec_ranges, &functions)
     } else {
@@ -334,7 +334,7 @@ unsafe fn patch_functions_static(
     counts
 }
 
-/// Reads up to 16 code bytes at `at` through `morfin_linux::fault::read`, falling back to the
+/// reads up to 16 code bytes at `at` through `morfin_linux::fault::read`, falling back to the
 /// remainder of `at`'s 4 KiB page if `at + 16` crosses into an unmapped page.
 fn read_code(at: usize, out: &mut [u8; 16]) -> usize {
     if fault::read(at, out) {
@@ -500,9 +500,9 @@ fn note_once(what: ConsoleOnly) {
     }
 }
 
-/// Emulates form 2 of a `clzero` loop (`mov rax, a; add a, 0x40; clzero; cmp a, b; jb -15`)
+/// emulates form 2 of a `clzero` loop (`mov rax, a; add a, 0x40; clzero; cmp a, b; jb -15`)
 /// when `rip` points at the `clzero` instruction (7 bytes into the loop).
-/// Returns `Some(true)` if handled, `Some(false)` if memory is not writable,
+/// returns `Some(true)` if handled, `Some(false)` if memory is not writable,
 /// or `None` if the bytes around `rip` do not match form 2.
 fn try_emulate_clzero_loop2(uc: &mut ucontext_t, rip: usize) -> Option<bool> {
     let start_va = rip.checked_sub(7)?;
@@ -551,10 +551,10 @@ fn try_emulate_clzero_loop2(uc: &mut ucontext_t, rip: usize) -> Option<bool> {
     Some(true)
 }
 
-/// over it. Runs on the alternate signal stack with no locks and no allocations.
+/// over it. runs on the alternate signal stack with no locks and no allocations.
 ///
 /// # Safety
-/// The router's arguments, the kernel's signal frame.
+/// the router's arguments, the kernel's signal frame.
 unsafe fn on_illegal_instruction(sig: c_int, info: &siginfo_t, uc: &mut ucontext_t) -> bool {
     if sig != SIGILL || info.si_code <= 0 {
         return false;
@@ -946,7 +946,7 @@ mod tests {
         assert!(matches!(sites[1], StaticSite::ClzeroLoop2 { offset: 21, .. }));
     }
 
-    /// Four threads trap at one 16-byte-straddling `monitorx` at once: every one of them resumes
+    /// four threads trap at one 16-byte-straddling `monitorx` at once: every one of them resumes
     /// past the whole instruction, and nothing rewrites the site (the native path emulates in the
     /// handler instead of hot-patching, so there is no patch to tear).
     #[test]
@@ -978,7 +978,7 @@ mod tests {
         assert_eq!(unsafe { std::slice::from_raw_parts(site as *const u8, 3) }, [0x0f, 0x01, 0xfa]);
     }
 
-    /// Four threads trap inside the same 16-byte-straddling `clzero` loop at once: each one's whole
+    /// four threads trap inside the same 16-byte-straddling `clzero` loop at once: each one's whole
     /// loop is emulated for its own lines and it resumes past the loop, never at the `clzero` alone
     /// (the native handler reads the loop's snapshot in one piece and never rewrites the code).
     #[test]

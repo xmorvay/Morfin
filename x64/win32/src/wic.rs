@@ -1,6 +1,6 @@
 //! Windows Imaging Component (`windowscodecs.dll`) slice: `IWICImagingFactory` /
 //! `IWICImagingFactory2`, `IWICStream`, `IWICBitmapDecoder`, `IWICBitmapFrameDecode`,
-//! and `IWICFormatConverter`. Decodes PNG, JPEG, and BMP via `image`.
+//! and `IWICFormatConverter`. decodes PNG, JPEG, and BMP via `image`.
 
 #![allow(non_snake_case)]
 
@@ -321,7 +321,7 @@ struct DecodedImage {
     container: Guid,
     width: u32,
     height: u32,
-    /// Straight BGRA8, top-down, `width * height * 4` bytes.
+    /// straight BGRA8, top-down, `width * height * 4` bytes.
     bgra: Vec<u8>,
 }
 
@@ -469,7 +469,7 @@ unsafe fn read_source_raw(source: *mut c_void) -> Result<SourcePixels, HRESULT> 
     Ok(SourcePixels { width, height, dpi_x, dpi_y, format, pixels })
 }
 
-/// Read any `IWICBitmapSource` COM pointer and return `(width, height, premultiplied_bgra8)`.
+/// read any `IWICBitmapSource` COM pointer and return `(width, height, premultiplied_bgra8)`.
 ///
 /// # Safety
 /// `source` must be null or a valid COM pointer implementing `IWICBitmapSource`.
@@ -1183,7 +1183,7 @@ unsafe extern "win64" fn factory_create_format_converter(_: *mut ImagingFactory,
 
 // --- Entry points ----------------------------------------------------------
 
-/// Create an `IWICImagingFactory` / `IWICImagingFactory2` instance for `CoCreateInstance`.
+/// create an `IWICImagingFactory` / `IWICImagingFactory2` instance for `CoCreateInstance`.
 ///
 /// # Safety
 /// `clsid`, `iid`, and `ppv` must be null or valid pointers following `CoCreateInstance`.
@@ -1232,7 +1232,7 @@ pub(crate) unsafe fn try_create_factory_instance(
 }
 
 /// # Safety
-/// Standard `WICCreateImagingFactory_Proxy` contract.
+/// standard `WICCreateImagingFactory_Proxy` contract.
 pub unsafe extern "win64" fn WICCreateImagingFactory_Proxy(_: u32, out: *mut *mut c_void) -> HRESULT {
     unsafe { create_factory_instance(&CLSID_WIC_IMAGING_FACTORY, &IID_IWIC_IMAGING_FACTORY, out) }
 }

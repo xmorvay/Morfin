@@ -15,7 +15,7 @@ use crate::vk::retile::{make_retile_views, writes_directly};
 pub struct Staged {
     owner: Arc<HostTextures>,
     buffer: Option<Range<VkBufferAlloc>>,
-    /// The card's address of byte 0 of the range's image, as if the whole image were there: the
+    /// the card's address of byte 0 of the range's image, as if the whole image were there: the
     /// buffer's bytes lie at their offsets from it.
     pub(super) image_at: u64,
     pub(super) layout: Arc<Layout>,
@@ -120,11 +120,11 @@ impl HostTextures {
         shift: u32,
         pieces: &[(u32, u32)],
     ) -> Option<Staged> {
-        // The range's start keeps the alignment the image's address of byte `offset` has, so the
+        // the range's start keeps the alignment the image's address of byte `offset` has, so the
         // retiler's reads keep the alignment they have at a title address.
         let pad = offset % ALIGN;
         let size = (pad + bytes.len() as u64).max(1);
-        // Include other workers still writing their ranges in the placement decision.
+        // include other workers still writing their ranges in the placement decision.
         let pending = self.counts[STAGED_LIVE_BYTES].fetch_add(size, std::sync::atomic::Ordering::Relaxed);
         let Some(buffer) = self.staging.take(size, pending) else {
             self.uncount(STAGED_LIVE_BYTES, size);
@@ -138,7 +138,7 @@ impl HostTextures {
                 buffer.mapped.add(pad as usize),
                 bytes.len(),
             );
-            // Finish stores to the write-combined mapping before handing it to the submitter.
+            // finish stores to the write-combined mapping before handing it to the submitter.
             std::arch::x86_64::_mm_sfence();
         };
         self.count(STAGED_LIVE, 1);

@@ -75,7 +75,7 @@ fn shared_shadow_preserves_depth_tests_and_compute_writes_in_one_submission() {
     ];
     let draw = runner.drawn_title(&stages, &runner.canvas(&[], Some(55), 1, 1).unwrap()).unwrap();
     let edit = compile("comp", EDIT);
-    // Include a partial workgroup and a map large enough to exercise cache eviction.
+    // include a partial workgroup and a map large enough to exercise cache eviction.
     for (width, height) in [(256u32, 256u32), (513, 333), (1024, 1024), (2048, 2048)] {
         let descs = [55, 56].map(|format| {
             let mut desc = NativeImageDesc::tex2d(format, width, height, 1);
@@ -85,7 +85,7 @@ fn shared_shadow_preserves_depth_tests_and_compute_writes_in_one_submission() {
         let reqs = NativeImage::query_memory_requirements(ctx, &descs[0], true).unwrap();
         let heap = SharedMemoryHeap::allocate(ctx, reqs.size, reqs.memoryTypeBits).unwrap();
         let [depth, storage] = NativeImage::shadow_pair(ctx, descs, heap.memory, 0, reqs.size, heap.memory_type).unwrap();
-        // The default single-aspect depth view is for sampling. Request the same
+        // the default single-aspect depth view is for sampling. request the same
         // attachment usage as resolve_rtv_dsv so RADV builds the depth state.
         let depth_view = vk.create_image_view(
             depth.image,
@@ -122,7 +122,7 @@ fn shared_shadow_preserves_depth_tests_and_compute_writes_in_one_submission() {
         let seeds = [0u32, 1, 2, 3].map(|pass| 1_404_561 + 983_039 * pass);
         let logs = seeds.map(|seed| {
             let log = runner.bound_buffer((count + 1) * 4).unwrap();
-            // The first word is the compute seed. Unwritten outputs must fail the comparison.
+            // the first word is the compute seed. unwritten outputs must fail the comparison.
             unsafe {
                 log.mapped.cast::<u32>().write(seed);
                 log.mapped.cast::<u32>().add(1).write_bytes(0xff, count);
@@ -161,7 +161,7 @@ fn shared_shadow_preserves_depth_tests_and_compute_writes_in_one_submission() {
                 (ctx.dev.cmd_set_scissor)(cmd, 0, 1, &scissor);
                 (ctx.dev.cmd_bind_pipeline)(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, draw.pipeline);
             }
-            // Only the command list orders the depth and storage accesses between passes.
+            // only the command list orders the depth and storage accesses between passes.
             for (pass, set) in sets.iter().enumerate() {
                 list.ensure_rendering();
                 let push = [pass as u32, seeds[pass]];
@@ -172,7 +172,7 @@ fn shared_shadow_preserves_depth_tests_and_compute_writes_in_one_submission() {
                 list.close_pass();
                 runner.record_native(cmd, &compute, set, [width.div_ceil(8), height.div_ceil(8), 1])?;
             }
-            // Even a full overwrite must wait for the last compute read.
+            // even a full overwrite must wait for the last compute read.
             clear(&mut list, 0.0);
             compute_to_host(ctx, cmd);
             Ok(())
@@ -182,7 +182,7 @@ fn shared_shadow_preserves_depth_tests_and_compute_writes_in_one_submission() {
 
         let mut depth_values = vec![65535u32; count];
         for (pass, (log, seed)) in logs.into_iter().zip(seeds).enumerate() {
-            // The one submission has finished, and the coherent log has one word per texel after the seed.
+            // the one submission has finished, and the coherent log has one word per texel after the seed.
             let observed = unsafe { std::slice::from_raw_parts(log.mapped.cast::<u32>().add(1), count) };
             for (i, (value, &got)) in depth_values.iter_mut().zip(observed).enumerate() {
                 let (x, y) = (i as u32 % width, i as u32 / width);

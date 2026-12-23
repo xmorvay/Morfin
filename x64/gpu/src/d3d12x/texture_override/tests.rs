@@ -22,7 +22,7 @@ fn layout_of(swizzle: Swizzle, mips: u32, element_bytes: u32) -> Arc<Layout> {
     Arc::new(Layout::new(&desc).expect("a 64x64 BC layout"))
 }
 
-/// A whole tiled image whose every level is solid zone-map green (zone 0, flat shading).
+/// a whole tiled image whose every level is solid zone-map green (zone 0, flat shading).
 fn green_image(layout: &Layout) -> Vec<u8> {
     let mut image = vec![0u8; layout.size as usize];
     let block = bc1::encode_block(&[[0, 114, 0, 255]; 16]);
@@ -116,7 +116,7 @@ fn landings_are_cached_and_recoloured_and_a_change_is_due_once_per_rate_limit() 
     let image = green_image(&l);
     assert!(t.build(7, 0).is_none(), "nothing landed yet");
 
-    // The whole image lands in one read: given back recoloured, the original cached.
+    // the whole image lands in one read: given back recoloured, the original cached.
     let all: Vec<(u32, u32)> = (0..3).map(|l| (l, 0)).collect();
     let landed = t.landing(7, &image, 0, &all).expect("recoloured");
     assert!(texel(&l, &landed, 0)[0] >= 140);
@@ -179,7 +179,7 @@ fn a_tiled_eye_is_recoloured_only_where_its_alpha_is() {
     for swizzle in [Swizzle::LINEAR, Swizzle::SW_4KB_S_X, Swizzle::SW_64KB_R_X] {
         let layout = layout_of(swizzle, 2, 16);
         let eye = target_of_name(LEAD_ONLY).expect("the lead-only eye");
-        // Level 0: the left half iris (alpha 255, brown), the right half sclera (alpha 0).
+        // level 0: the left half iris (alpha 255, brown), the right half sclera (alpha 0).
         let mut source = vec![0u8; layout.size as usize];
         for level in 0..2 {
             let m = &layout.mips[level as usize];
@@ -254,7 +254,7 @@ fn shifted_layout_landing_and_restage_recolour_mapped_levels() {
         t.track(10, M7, &l, shift, 71).expect("valid shifted layout");
         let source = green_image(&l);
 
-        // Logical levels 2..5 map to layout mips 0..3.
+        // logical levels 2..5 map to layout mips 0..3.
         let pieces: Vec<(u32, u32)> = (shift..shift + 3).map(|lvl| (lvl, 0)).collect();
         let landed = t.landing(10, &source, 0, &pieces).expect("recoloured shifted landing");
         for local in 0..3 {
@@ -267,7 +267,7 @@ fn shifted_layout_landing_and_restage_recolour_mapped_levels() {
         assert_eq!(restage.bytes, landed);
         assert_eq!(restage.pieces(shift), Some(pieces));
 
-        // Subset restage starting at first = shift + 1 recolours layout mips 1..3 only.
+        // subset restage starting at first = shift + 1 recolours layout mips 1..3 only.
         let sub = t.build(10, shift + 1).expect("subset shifted restage");
         assert_eq!(sub.shift, shift);
         assert_eq!(sub.pieces(shift + 1), Some(vec![(shift + 1, 0), (shift + 2, 0)]));
@@ -287,21 +287,21 @@ fn shifted_layout_partial_landings_track_and_build_per_mip() {
     t.track(20, M7, &l, shift, 71).expect("tracked");
     let source = green_image(&l);
 
-    // Land only the smallest mip (logical level 4 -> layout mip 2).
+    // land only the smallest mip (logical level 4 -> layout mip 2).
     let (a2, b2) = mip_range(&l, 2).expect("mip 2 bounds");
     let part2 = t
         .landing(20, &source[a2 as usize..b2 as usize], a2, &[(shift + 2, 0)])
         .expect("recoloured logical level 4");
     assert_eq!(part2.len(), (b2 - a2) as usize);
 
-    // Building from shift or shift+1 must refuse until those levels land; shift+2 succeeds.
+    // building from shift or shift+1 must refuse until those levels land; shift+2 succeeds.
     assert!(t.build(20, shift).is_none());
     assert!(t.build(20, shift + 1).is_none());
     let tail = t.build(20, shift + 2).expect("level 4 landed");
     assert_eq!(tail.pieces(shift + 2), Some(vec![(shift + 2, 0)]));
     assert!(texel(&l, &tail.bytes, 2)[0] >= 140);
 
-    // Land remaining mips (logical levels 3 and 2 -> layout mips 1 and 0).
+    // land remaining mips (logical levels 3 and 2 -> layout mips 1 and 0).
     let (a1, b1) = mip_range(&l, 1).expect("mip 1 bounds");
     let (a0, b0) = mip_range(&l, 0).expect("mip 0 bounds");
     t.landing(20, &source[a1 as usize..b1 as usize], a1, &[(shift + 1, 0)])
@@ -324,7 +324,7 @@ fn shifted_layout_refuses_out_of_range_levels_slices_and_byte_bounds() {
     t.track(30, M7, &l, shift, 71).expect("tracked");
     let source = green_image(&l);
 
-    // Out-of-range logical levels (< shift, >= shift + mips, u32::MAX), non-zero slice, empty.
+    // out-of-range logical levels (< shift, >= shift + mips, u32::MAX), non-zero slice, empty.
     assert!(t.landing(30, &source, 0, &[]).is_none(), "empty pieces");
     assert!(t.landing(30, &source, 0, &[(0, 0)]).is_none(), "below shift (0)");
     assert!(t.landing(30, &source, 0, &[(1, 0)]).is_none(), "below shift (1)");
@@ -332,7 +332,7 @@ fn shifted_layout_refuses_out_of_range_levels_slices_and_byte_bounds() {
     assert!(t.landing(30, &source, 0, &[(u32::MAX, 0)]).is_none(), "u32::MAX level");
     assert!(t.landing(30, &source, 0, &[(shift, 1)]).is_none(), "non-zero slice");
 
-    // Truncated/wrong-offset read that does not cover the claimed mip's byte range.
+    // truncated/wrong-offset read that does not cover the claimed mip's byte range.
     let (a0, b0) = mip_range(&l, 0).expect("mip 0 bounds");
     assert!(
         t.landing(30, &source[a0 as usize..(b0 - 1) as usize], a0, &[(shift, 0)]).is_none(),
@@ -347,10 +347,10 @@ fn shifted_layout_refuses_out_of_range_levels_slices_and_byte_bounds() {
         "offset past image size"
     );
 
-    // None of the rejected landings should have marked any level as landed.
+    // none of the rejected landings should have marked any level as landed.
     assert!(t.build(30, shift).is_none());
 
-    // Land valid shifted levels, then verify build() and Restage::pieces() refuse out-of-range first.
+    // land valid shifted levels, then verify build() and Restage::pieces() refuse out-of-range first.
     let all: Vec<(u32, u32)> = (shift..shift + 3).map(|lvl| (lvl, 0)).collect();
     assert!(t.landing(30, &source, 0, &all).is_some());
     assert!(t.build(30, 0).is_none(), "first < shift (0)");

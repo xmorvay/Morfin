@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use morfin_probe::Mutex;
 
-/// Whether `keymap()` may serve the 8 ms cache. Off by default (every
+/// whether `keymap()` may serve the 8 ms cache. off by default (every
 /// call round-trips, the historical behaviour for the title's own
 /// input); the loader enables it only when an ASI root is configured,
 /// whose plugin polls are the cache's whole reason to exist.
@@ -287,7 +287,7 @@ fn fullscreen_monitors_message(kind: u32, window: u32, index: u32) -> ClientMess
     }
 }
 
-/// The atoms of a `GetProperty` reply of format 32: 32 bytes, the item count at 16, then the
+/// the atoms of a `GetProperty` reply of format 32: 32 bytes, the item count at 16, then the
 /// items.
 fn atoms_in(reply: &[u8]) -> Vec<u32> {
     let Some(items) = reply
@@ -409,7 +409,7 @@ struct Xcb {
     ) -> Cookie,
 }
 
-/// A reply whose length is in it: 32 bytes and `length` words more.
+/// a reply whose length is in it: 32 bytes and `length` words more.
 type RawReply = unsafe extern "C" fn(*mut c_void, Cookie, *mut *mut RawEvent) -> *mut u8;
 
 #[repr(C)]
@@ -617,7 +617,7 @@ pub struct Monitor {
     pub height: i32,
 }
 
-/// The monitors of an `xcb_randr_get_monitors_reply_t`: 32 bytes, then each monitor's 24 and
+/// the monitors of an `xcb_randr_get_monitors_reply_t`: 32 bytes, then each monitor's 24 and
 /// its outputs' 4 each.
 fn monitors_in(reply: &[u8]) -> Vec<Monitor> {
     let word = |at: usize| reply.get(at..at + 4).map(|b| u32::from_ne_bytes(b.try_into().unwrap()));
@@ -696,7 +696,7 @@ fn screensaver() -> Option<&'static Mutex<Screensaver>> {
                     tracing::debug!("X11: no display to inhibit the screensaver on");
                     return None;
                 }
-                // The request is void and the server answers nothing: the
+                // the request is void and the server answers nothing: the
                 // extension has to be there, and the request flushed by hand,
                 // or a suspend would sit in Xlib's buffer and never be sent.
                 let query_extension: unsafe extern "C" fn(*mut c_void, *mut c_int, *mut c_int) -> c_int =
@@ -855,7 +855,7 @@ pub struct Pointer {
     pub height: i32,
     pub buttons: [bool; 3],
     pub side: [bool; 2],
-    /// The pointer is on the window's screen (`x` and `y` mean nothing otherwise).
+    /// the pointer is on the window's screen (`x` and `y` mean nothing otherwise).
     pub same_screen: bool,
 }
 
@@ -945,7 +945,7 @@ impl Display {
         }
     }
 
-    /// A connection that places no windows, so it neither picks nor logs a fullscreen monitor.
+    /// a connection that places no windows, so it neither picks nor logs a fullscreen monitor.
     pub fn connect() -> Result<Self, String> {
         let xcb = xcb()?;
         let mut screen_number = 0;
@@ -1110,8 +1110,8 @@ impl Display {
         reply.is_some_and(|r| atoms_in(&r).contains(&atom))
     }
 
-    /// (`_NET_WM_FULLSCREEN_MONITORS`), where it says it supports that. The index is RandR's:
-    /// Xorg's Xinerama, whose indices the request takes, answers from the same monitor list in
+    /// (`_NET_WM_FULLSCREEN_MONITORS`), where it says it supports that. the index is RandR's:
+    /// xorg's Xinerama, whose indices the request takes, answers from the same monitor list in
     /// the same order.
     fn fullscreen_on_target(&self, window: u32) {
         let Some((_, index)) = self.target else {
@@ -1168,7 +1168,7 @@ impl Display {
         })
     }
 
-    /// A window never mapped, for `f` to ask a Vulkan surface of it what it offers; gone once `f` returns.
+    /// a window never mapped, for `f` to ask a Vulkan surface of it what it offers; gone once `f` returns.
     pub fn with_bare_window<R>(&self, f: impl FnOnce(u32) -> R) -> Result<R, String> {
         let xcb = self.xcb;
         let c = self.connection;
@@ -1407,7 +1407,7 @@ impl Display {
         }
     }
 
-    /// A request's reply, malloc'd by libxcb, copied out and freed; `None`
+    /// a request's reply, malloc'd by libxcb, copied out and freed; `None`
     /// when the server sent an error instead (freed too) or the connection is lost.
     /// # Safety
     /// `reply` is the `xcb_*_reply` of `cookie`'s request and returns a `T`.
@@ -1504,14 +1504,14 @@ impl Display {
         cardinals(self.atoms.net_workarea, 4 * desktop, 4)?.try_into().ok()
     }
 
-    /// A physical gameplay key translated using the current server layout.
+    /// a physical gameplay key translated using the current server layout.
     pub fn key_character(&self, vk: u8) -> Option<u32> {
         // SAFETY: this display owns a live, thread-safe XCB connection.
         unsafe { crate::keyboard_layout::x11_character(self.connection, vk) }
     }
 
-    /// The keyboard: bit `k % 8` of byte `k / 8` is set while key code `k` is down
-    /// (`xcb_query_keymap`). Xwayland knows keys only while one of its windows
+    /// the keyboard: bit `k % 8` of byte `k / 8` is set while key code `k` is down
+    /// (`xcb_query_keymap`). xwayland knows keys only while one of its windows
     /// has the compositor's keyboard focus.
     pub fn keymap(&self) -> Option<[u8; 32]> {
         let mut keys = self.raw_keymap()?;
@@ -1531,7 +1531,7 @@ impl Display {
     }
 
     fn raw_keymap(&self) -> Option<[u8; 32]> {
-        // Short-TTL cache: plugin input polls call this hundreds of times
+        // short-TTL cache: plugin input polls call this hundreds of times
         // per frame; a round-trip per call would dominate. 8 ms is far
         // below any poll cadence that can observe the difference.
         const TTL: std::time::Duration = std::time::Duration::from_millis(8);
@@ -1564,7 +1564,7 @@ impl Display {
         }
     }
 
-    /// An invisible window that only takes the X11 input focus: 1x1 off screen, input-only and
+    /// an invisible window that only takes the X11 input focus: 1x1 off screen, input-only and
     /// override-redirect, so the window manager neither shows nor manages it, with the title's
     /// `WM_CLASS` and this process's `_NET_WM_PID`. Steam reads the game it routes Steam Input to
     /// from the focused X11 window's process; see [`crate::steam_focus`].
@@ -1627,12 +1627,12 @@ impl Display {
         }
     }
 
-    /// Gives `window` the X11 input focus; false when the server refused it (the window is
+    /// gives `window` the X11 input focus; false when the server refused it (the window is
     /// gone, or not viewable yet).
     pub fn set_focus(&self, window: u32) -> bool {
         // SAFETY: a request on a live connection; its error, if any, is freed here.
         unsafe {
-            // If the window goes away with the focus on it (the title ended), the window under
+            // if the window goes away with the focus on it (the title ended), the window under
             // the pointer gets it, as after `release_focus`.
             let cookie = (self.xcb.set_input_focus_checked)(
                 self.connection,
@@ -1641,27 +1641,27 @@ impl Display {
                 0,
             );
             let error = (self.xcb.request_check)(self.connection, cookie);
-            // A lost connection answers no request and reports no error either.
+            // a lost connection answers no request and reports no error either.
             let accepted = error.is_null() && !self.has_error();
             libc::free(error.cast());
             accepted
         }
     }
 
-    /// The connection is gone (the X server ended or broke it); every request now fails.
+    /// the connection is gone (the X server ended or broke it); every request now fails.
     pub fn has_error(&self) -> bool {
         // SAFETY: a connection this display owns.
         unsafe { (self.xcb.connection_has_error)(self.connection) != 0 }
     }
 
-    /// Hands the X11 input focus back to whichever window the pointer is over.
+    /// hands the X11 input focus back to whichever window the pointer is over.
     pub fn release_focus(&self) {
         self.set_focus(POINTER_ROOT);
     }
 
-    /// Whether `focus` is a window some X11 client shows, such as the Steam client, as opposed
+    /// whether `focus` is a window some X11 client shows, such as the Steam client, as opposed
     /// to no window or the override-redirect window Xwayland and compositors park the focus on
-    /// while a Wayland window has the keyboard. A window that vanished counts as shown, so a
+    /// while a Wayland window has the keyboard. a window that vanished counts as shown, so a
     /// race never takes the focus from a real one.
     pub fn focus_is_on_app(&self, focus: u32) -> bool {
         if focus == 0 || focus == POINTER_ROOT || focus == self.root {
@@ -1830,7 +1830,7 @@ impl Display {
 
     fn decode(&self, raw: &RawEvent) -> Event {
         let kind = raw[0] & 0x7f;
-        // Every event is 32 bytes; the offsets follow the xproto.h layouts.
+        // every event is 32 bytes; the offsets follow the xproto.h layouts.
         match kind {
             0 => Event::Error {
                 code: raw[1],
@@ -1911,15 +1911,15 @@ mod tests {
             (mon(1920, 0, 3440, 1440, false), "HDMI-A-1".to_owned()),
         ];
 
-        // Pointer inside monitor 2 beats primary monitor 1 when wanted is unset.
+        // pointer inside monitor 2 beats primary monitor 1 when wanted is unset.
         let picked = choose_monitor(&monitors, None, Some((2500, 500)));
         assert_eq!(picked.map(|(_, n)| n.as_str()), Some("HDMI-A-1"));
 
-        // Explicit display.monitor beats pointer position on another monitor.
+        // explicit display.monitor beats pointer position on another monitor.
         let picked = choose_monitor(&monitors, Some("DP-1"), Some((2500, 500)));
         assert_eq!(picked.map(|(_, n)| n.as_str()), Some("DP-1"));
 
-        // Pointer in a gap or off all monitors falls back to primary.
+        // pointer in a gap or off all monitors falls back to primary.
         let picked = choose_monitor(&monitors, None, Some((200, 1200)));
         assert_eq!(picked.map(|(_, n)| n.as_str()), Some("DP-1"));
     }

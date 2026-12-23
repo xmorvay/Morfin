@@ -217,10 +217,10 @@ pub(crate) struct DispatchArgs {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum StageKind {
-    /// A vertex shader of the console's vertex ABI: s[0:1] the vertex buffer table, s2 the
+    /// a vertex shader of the console's vertex ABI: s[0:1] the vertex buffer table, s2 the
     /// vertex offset.
     Vertex,
-    /// A merged geometry stage (NGG primitive): s0..s7 are system values.
+    /// a merged geometry stage (NGG primitive): s0..s7 are system values.
     Geometry,
     Mesh,
     Amplification,
@@ -242,10 +242,10 @@ pub(crate) struct Targets {
     pub stencil: u32,
     pub samples: u32,
     pub topology_type: u32,
-    /// Drawn as the console's rect list on a card without one: our geometry stage is bound behind
+    /// drawn as the console's rect list on a card without one: our geometry stage is bound behind
     /// the vertex stage, and `topology_type` is the triangle list it is drawn as.
     pub rect: bool,
-    /// Drawn under a quad mask on a host whose pixel stages demote the pixels it hides: there a pixel
+    /// drawn under a quad mask on a host whose pixel stages demote the pixels it hides: there a pixel
     /// stage that tests depth before the shader tests it after, so a hidden pixel writes no depth.
     pub masked: bool,
     pub mesh_statistics: bool,
@@ -381,7 +381,7 @@ struct CodeSpillWriter {
 
 struct CodeSpill {
     file: std::fs::File,
-    /// Bytes `[0..flushed)` are already written to `file` via `pwrite` and never overwritten,
+    /// bytes `[0..flushed)` are already written to `file` via `pwrite` and never overwritten,
     /// so readers below `flushed` (`Ordering::Acquire`) can `pread` without taking `writer`.
     flushed: AtomicU64,
     writer: Mutex<CodeSpillWriter>,
@@ -391,7 +391,7 @@ impl CodeSpill {
     fn open_in(dir: &std::path::Path) -> Option<Self> {
         static SEQ: AtomicU64 = AtomicU64::new(0);
         std::fs::create_dir_all(dir).ok()?;
-        // Clean up any leftover spill files from processes that were SIGKILLed before close.
+        // clean up any leftover spill files from processes that were SIGKILLed before close.
         if let Ok(entries) = std::fs::read_dir(dir) {
             for entry in entries.flatten() {
                 if let Some(name) = entry.file_name().to_str()
@@ -766,7 +766,7 @@ impl FixedStateRef {
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         state.hash(&mut hasher);
         let hash = hasher.finish();
-        // Hold any upgraded probes until after releasing the table lock so dropping the last
+        // hold any upgraded probes until after releasing the table lock so dropping the last
         // strong reference never re-enters `FIXED_STATES` from `InternedFixedState::drop`.
         let mut probed: Vec<Arc<InternedFixedState>> = Vec::new();
         let mut found = None;
@@ -1453,7 +1453,7 @@ impl FixedState {
         let depth_bias = f32::from_bits(r.poly_offset[2]).round() as i32 as u32;
         // `PA_SU_POLY_OFFSET_FRONT_SCALE` holds the slope times 16 (the console's driver writes it so:
         // a desc slope of 1.8125 is the register's 29.0), and RADV multiplies the Vulkan slope by 16
-        // again when it writes the register (`radv_emit_depth_bias_state`). The clamp and the
+        // again when it writes the register (`radv_emit_depth_bias_state`). the clamp and the
         // constant go to their registers unscaled on both sides.
         let slope = f32::from_bits(r.poly_offset[1]) / 16.0;
         let depth_clip = u32::from((r.clip_cntl >> 26) & 1 == 0);
@@ -1557,7 +1557,7 @@ impl FixedState {
                 self.bias_units = Some(f32_at(r, 12));
             }
             13 => self.strip_cut = strip_cut_value(unsafe { data.cast::<u32>().read_unaligned() }),
-            // Packed as in the native header: the type in the low nibble, a strip cut above it (seen: 0x13).
+            // packed as in the native header: the type in the low nibble, a strip cut above it (seen: 0x13).
             14 => {
                 let packed = unsafe { data.cast::<u32>().read_unaligned() };
                 self.topology_type = packed & 0xf;
@@ -2024,9 +2024,9 @@ fn used_in_title(stages: &[MadeStage], programs: &str, kind: &str, variant: impl
     }
 }
 
-/// A stage the title's thread had to make (`Compiled`, or `DeltaBinary` or `Shared` under a new key) is
+/// a stage the title's thread had to make (`Compiled`, or `DeltaBinary` or `Shared` under a new key) is
 /// written to the object store on a compiler worker, so the next start finds it as `Binary`.
-/// The precompile cannot rebuild these: they come from programs it has no source for (#1576).
+/// the precompile cannot rebuild these: they come from programs it has no source for (#1576).
 fn keep_after_title(stages: &[MadeStage], variant: [u8; 32]) {
     let Some((phase, position)) = super::objects::warm::observe(variant) else {
         return;
@@ -2204,7 +2204,7 @@ fn try_compute(
     }
 }
 
-/// The merged object a precompile made for this program, when one was recorded and its binary
+/// the merged object a precompile made for this program, when one was recorded and its binary
 /// is still taken: never translated here, the program's own object stands in otherwise.
 fn use_merged(
     vk: &backend::VkBackend,
@@ -2447,12 +2447,12 @@ impl Shipped {
     }
 }
 
-/// None where the translator refuses the stage.
+/// none where the translator refuses the stage.
 pub(crate) type StageWords<'a> = dyn Fn() -> Option<StageSize> + 'a;
 
 pub(crate) type EachObject<'a> = dyn FnMut([u8; 32], &StageWords<'_>) + 'a;
 
-/// Visits a stage's key and what translates it, timed.
+/// visits a stage's key and what translates it, timed.
 pub(crate) type EachTranslation<'a> = dyn FnMut(&'static str, [u8; 32], &dyn Fn() -> (std::time::Duration, Vec<u32>)) + 'a;
 
 fn graphics_objects(
@@ -2465,7 +2465,7 @@ fn graphics_objects(
 ) {
     let (staged, keys) = staged_programs(programs, state, targets);
     let rect = rects == (Rects::Ours { bound: true });
-    // A rect stage is made from its partners' SPIR-V: each is translated once for both.
+    // a rect stage is made from its partners' SPIR-V: each is translated once for both.
     let kept: Vec<std::cell::OnceCell<CachedCompiled>> = (0..staged.len()).map(|_| Default::default()).collect();
     let translated = |at: usize| {
         let once = || translate_once(&staged[at].1, &staged[at].2);
@@ -2644,10 +2644,10 @@ pub(crate) fn build_shipped_compute_seen(
     build_compute_code_seen(&code, &mut opts, seen)
 }
 
-/// The translation options of `cs` with its code left out: programs that share them may merge.
-/// A table CBV's register (`lower_bound`) is left out: the translator finds table CBVs by user
+/// the translation options of `cs` with its code left out: programs that share them may merge.
+/// a table CBV's register (`lower_bound`) is left out: the translator finds table CBVs by user
 /// data and table offset alone, so two programs that differ only there translate alike, and the
-/// merged program translates with the first one's options. Only for grouping: every program's
+/// merged program translates with the first one's options. only for grouping: every program's
 /// own key still holds its registers.
 pub(crate) fn compute_options_key(cs: &NativeProgram, counted: bool) -> [u8; 32] {
     let mut opts = compute_options(cs, counted);
@@ -2657,7 +2657,7 @@ pub(crate) fn compute_options_key(cs: &NativeProgram, counted: bool) -> [u8; 32]
     shader_hash(&[], &opts)
 }
 
-/// The merged code of near-identical compute programs that share their options, and the
+/// the merged code of near-identical compute programs that share their options, and the
 /// options it translates with.
 fn merged_compute(members: &[&NativeProgram], counted: bool) -> Result<(Vec<u8>, SpirvTranslateOptions), String> {
     let first = members.first().ok_or("no programs to merge")?;
@@ -2666,7 +2666,7 @@ fn merged_compute(members: &[&NativeProgram], counted: bool) -> Result<(Vec<u8>,
         return Err("merged programs differ in their options".into());
     }
     let codes: Vec<Vec<u8>> = members.iter().map(|cs| cs.patched_code()).collect();
-    // Merging changes the program digest before either selection or correction can match it.
+    // merging changes the program digest before either selection or correction can match it.
     if members.iter().zip(&codes).any(|(cs, code)| {
         let opts = backend::shader_options(code, &compute_options(cs, counted), false);
         super::native::select(code, &opts).is_some() || super::native::needs_low_gi_fix(code, &opts)
@@ -2681,7 +2681,7 @@ fn merged_compute(members: &[&NativeProgram], counted: bool) -> Result<(Vec<u8>,
     Ok((merged.code, opts))
 }
 
-/// Whether `members` merge, each keeping what the translator knows at its instructions.
+/// whether `members` merge, each keeping what the translator knows at its instructions.
 pub(crate) fn merges(members: &[&NativeProgram], counted: bool) -> bool {
     merged_compute(members, counted).is_ok()
 }
@@ -2718,7 +2718,7 @@ pub(crate) fn merged_compute_objects(
     }
 }
 
-/// The merged object of near-identical compute programs, with a record per program of the
+/// the merged object of near-identical compute programs, with a record per program of the
 /// merged object and the variant it runs as ([`use_merged`]).
 pub(crate) fn build_merged_compute(members: &[&NativeProgram], counted: bool) -> (Built, Option<Refusal>) {
     let name = || members.iter().map(|cs| format!("Cs-{:08x}", morfin_shader::spirv::program_id(&cs.code))).collect::<Vec<_>>().join("+");
@@ -2748,7 +2748,7 @@ pub(crate) fn build_merged_compute(members: &[&NativeProgram], counted: bool) ->
     built
 }
 
-/// Uses `backend::shader_target`, which opens the device unless `backend::translate_for` ran first.
+/// uses `backend::shader_target`, which opens the device unless `backend::translate_for` ran first.
 pub(crate) fn translate_shipped_compute(cs: &NativeProgram, counted: bool) -> Result<Vec<u32>, String> {
     backend::translate_gfx10_to_spirv(&cs.patched_code(), &compute_options(cs, counted))
 }
@@ -2769,7 +2769,7 @@ fn build_compute_code_seen(
 }
 
 fn build_compute_pso(mut cs: NativeProgram, compact: bool) -> PipelineState {
-    // With RT local shadows on, the RT local shadow denoiser's 3x3 sum divided by 9 (off: nothing).
+    // with RT local shadows on, the RT local shadow denoiser's 3x3 sum divided by 9 (off: nothing).
     super::rt_shadow_denoise::apply(&mut cs.code);
     super::c2::classify(&mut cs.code);
     let opts = options_for_native(&cs);
@@ -2815,8 +2815,8 @@ fn written_slots<C>(programs: &[(HwStage, C, SpirvTranslateOptions)]) -> u8 {
 
 type Staged<'a> = Vec<(HwStage, Cow<'a, [u8]>, SpirvTranslateOptions)>;
 
-// Composite NMB reads the same noise texel for jitter and for final dithering.
-// Match the complete pair before changing the translator's private GFX10 input.
+// composite NMB reads the same noise texel for jitter and for final dithering.
+// match the complete pair before changing the translator's private GFX10 input.
 fn reuse_composite_noise(staged: &mut Staged<'_>, targets: &Targets) {
     use crate::vk::ffi::{VK_FORMAT_A2B10G10R10_UNORM_PACK32, VK_FORMAT_B10G11R11_UFLOAT_PACK32};
     use sha2::{Digest, Sha256};
@@ -2841,7 +2841,7 @@ fn reuse_composite_noise(staged: &mut Staged<'_>, targets: &Targets) {
         return;
     }
     // SHA-256 of VS 2d0b1e40 followed by PS e9d8e789 (SDR) or 41a96d65 (HDR).
-    // Both pixel programs are identical up to 0x1370, after the last edit below.
+    // both pixel programs are identical up to 0x1370, after the last edit below.
     const SDR: [u8; 32] = [
         0x69, 0xa8, 0x04, 0x7f, 0x62, 0x96, 0xd3, 0x14, 0x87, 0x27, 0xf7, 0xd5, 0xb5, 0x7d, 0x0d, 0x52,
         0x31, 0x37, 0xb7, 0x74, 0x67, 0xfe, 0x89, 0x96, 0x85, 0xd3, 0xe3, 0xf3, 0x6d, 0xca, 0x24, 0x0a,
@@ -2854,22 +2854,22 @@ fn reuse_composite_noise(staged: &mut Staged<'_>, targets: &Targets) {
         return;
     }
 
-    // Replace two scheduling hints the translator ignores. Save the uniform early
+    // replace two scheduling hints the translator ignores. save the uniform early
     // path flag (b6+0x514) before s29 is reused, then the raw XY result of 0xa14
-    // before its first FMA. The transposed read at 0xa1c stays independent.
+    // before its first FMA. the transposed read at 0xa1c stays independent.
     // s88 is unused and the last read of v31 was at 0x284.
     let code = ps.to_mut();
     code[0x4a0..0x4a4].copy_from_slice(&0xbed8_031du32.to_le_bytes()); // s_mov_b32 s88, s29
     code[0xa4c..0xa50].copy_from_slice(&0x7e3e_030eu32.to_le_bytes()); // v_mov_b32 v31, v14
 
     // EXEC was restored to live lanes at 0x1310, a subset of the early quad mask.
-    // Both fetches use the immutable SRV at s8+0x2a0, XY mod 64 and the same
-    // layer (CBV at s8+0xc0, word at 0x5f0 mod 32). No branch crosses this insertion.
+    // both fetches use the immutable SRV at s8+0x2a0, XY mod 64 and the same
+    // layer (CBV at s8+0xc0, word at 0x5f0 mod 32). no branch crosses this insertion.
     if expected == HDR {
-        // Conversion and dithering share the descriptor at s[14:15] + 0x500.
-        // Load it once at their common entry. Preserve the dither mode (+0xc)
+        // conversion and dithering share the descriptor at s[14:15] + 0x500.
+        // load it once at their common entry. preserve the dither mode (+0xc)
         // in unused s89 before conversion can overwrite s[20:23] with +0x2c.
-        // Apply edits backwards so offsets always address the original program.
+        // apply edits backwards so offsets always address the original program.
         code.copy_within(0x1368..0x1370, 0x1318); // load dither weights before the branch
         let join = [
             0xbf82_0001u32, // s_branch past the move after the fallback fetch
@@ -3100,12 +3100,12 @@ struct Planned {
     source: Source,
 }
 
-/// How a stage set meets the console's rect list on this host.
+/// how a stage set meets the console's rect list on this host.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Rects {
-    /// The card draws rect lists, or has no geometry stages and refuses the draw.
+    /// the card draws rect lists, or has no geometry stages and refuses the draw.
     Card,
-    /// Our geometry stage makes the rectangles. Every vertex stage is made to feed it as well as the
+    /// our geometry stage makes the rectangles. every vertex stage is made to feed it as well as the
     /// pixel stage, so one vertex object serves both kinds of draw; `bound` adds the geometry stage.
     Ours { bound: bool },
 }
@@ -3212,7 +3212,7 @@ fn make_graphics(
     keys: &[[u8; 32]],
     key: impl FnOnce() -> [u8; 32],
 ) -> Result<(Vec<MadeStage>, GraphicsVariant), Refusal> {
-    // A draw needs every stage: nothing after a refused one is made.
+    // a draw needs every stage: nothing after a refused one is made.
     graphics_stages(vk, programs, targets, staged, keys, key, |plan, make| {
         let mut variant = GraphicsVariant::default();
         let mut stages = Vec::with_capacity(plan.len());
@@ -3229,11 +3229,11 @@ fn make_graphics(
     })?
 }
 
-/// A precompile's build of the stages of `plan`: every stage `make` makes is handed to `keep`
-/// (which stores them), though another is refused. Each is an object of its own, the one every
+/// a precompile's build of the stages of `plan`: every stage `make` makes is handed to `keep`
+/// (which stores them), though another is refused. each is an object of its own, the one every
 /// pipeline with that stage is made of, and the precompile plans one job per stage object
 /// (`precompile::adding`): the job planned for another of this pipeline's stages counts on this
-/// one's being stored. Failed, with the first refusal, where a stage was refused.
+/// one's being stored. failed, with the first refusal, where a stage was refused.
 fn precompiled<'a, P: 'a, T>(
     plan: impl IntoIterator<Item = &'a P>,
     mut make: impl FnMut(&P) -> Result<T, Refusal>,
@@ -3252,7 +3252,7 @@ fn precompiled<'a, P: 'a, T>(
     }
     let kept = keep(&made);
     match refused {
-        // A stage that was not stored says so first: the run is then not one to call complete.
+        // a stage that was not stored says so first: the run is then not one to call complete.
         Some(refusal) if kept.1.is_none() => (Built::Failed, Some(refusal)),
         _ => kept,
     }
@@ -3260,7 +3260,7 @@ fn precompiled<'a, P: 'a, T>(
 
 type MakeStage<'a> = dyn FnMut(&Planned) -> Result<MadeStage, Refusal> + 'a;
 
-/// What `stages` makes of the pipeline's stage plan, given how each stage is made: a refusal with
+/// what `stages` makes of the pipeline's stage plan, given how each stage is made: a refusal with
 /// no stage to make.
 fn graphics_stages<R>(
     vk: &backend::VkBackend,
@@ -3304,7 +3304,7 @@ fn graphics_stages<R>(
                 if let Source::Rect { pixel: Some(at), vertex } = source
                     && let Some(pixel) = plan.iter().find(|p| p.source == Source::Title(at))
                 {
-                    // The hint can go stale. The pixel stage still has to load or build its object.
+                    // the hint can go stale. the pixel stage still has to load or build its object.
                     let key = pixel.input.key();
                     let (_, code, opts) = &staged[at];
                     if (objects::Registry::global().has_stage(&key) || vk.object_is_stored(&key))
@@ -3325,7 +3325,7 @@ fn graphics_stages<R>(
         );
         let took = started.elapsed();
         let mut refused = refused.into_inner();
-        // Keep the original refusal order: vertex translation, pixel translation, then geometry.
+        // keep the original refusal order: vertex translation, pixel translation, then geometry.
         if object.is_err()
             && let Some(at) = skipped_pixel.get()
             && !matches!(refused, Some(StageRefusal::Translation(..)))
@@ -3420,7 +3420,7 @@ fn precompile_graphics(
     .unwrap_or_else(|refusal| (Built::Failed, Some(refusal)))
 }
 
-/// Bumped when what [`with_rect_stage`] generates for the same two partners changes: the rect
+/// bumped when what [`with_rect_stage`] generates for the same two partners changes: the rect
 /// stage's object is stored under a key of this and its partners' translation keys, and the
 /// generator is not part of what the store's directory is named for (#1701 `D33`).
 const RECT_GEOMETRY_VERSION: u32 = 1;
@@ -3933,14 +3933,14 @@ pub(crate) fn from_containers(entry: &PipelineState, containers: [Option<&[u8]>;
     graphics_from_containers(containers, layout, (*t.state).clone(), false)
 }
 
-/// The vertex program of a shader file, where it calls its attribute fetch out of line.
+/// the vertex program of a shader file, where it calls its attribute fetch out of line.
 fn swappc_vertex(file: &[u8]) -> Option<NativeProgram> {
     let vs = pick(&container_programs(file).ok()?, &[HwStage::Vs])?;
     let insts = morfin_shader::gfx10::decode(&vs.patched_code()).ok()?;
     (insts.iter().filter(|i| i.name() == Some("s_swappc_b64")).count() == 1).then_some(vs)
 }
 
-/// Whether `file` is a vertex shader that calls its fetch out of line, so that its input layout is
+/// whether `file` is a vertex shader that calls its fetch out of line, so that its input layout is
 /// part of the stage object made from it.
 pub(crate) fn fetches_out_of_line(file: &[u8]) -> bool {
     swappc_vertex(file).is_some()
@@ -3955,7 +3955,7 @@ pub(crate) fn declares_what_is_read(file: &[u8], recovered: &[InputElement], dec
 
 /// D31: per vertex shader file (by source hash) that calls its fetch out of line, the input layout
 /// the archive's own pipelines with that file were compiled against, as their inline fetch reads
-/// it ([`morfin_shader::linkage::fetch_layout`]). A stream description naming the file links
+/// it ([`morfin_shader::linkage::fetch_layout`]). a stream description naming the file links
 /// its fetch from its layout (#35), so a pipeline made from the file with this layout makes the
 /// vertex stage object such a stream makes, where the title's layout is the one the archive's
 /// pipelines were compiled against.
@@ -3979,7 +3979,7 @@ pub(crate) fn file_layouts(
         let parts: Vec<_> = entries.chunks(per).map(|chunk| scope.spawn(move || chunk.iter().filter_map(|&k| read(k)).collect::<Vec<_>>())).collect();
         super::shipped::collect_chunks(parts)
     })?;
-    // Every pipeline of a file has to read cleanly; one that does not leaves the file out.
+    // every pipeline of a file has to read cleanly; one that does not leaves the file out.
     let mut reads: HashMap<[u8; 16], Option<Vec<FetchRead>>> = HashMap::new();
     for (hash, r) in found {
         let all = reads.entry(hash).or_insert_with(|| Some(Vec::new()));
@@ -4000,7 +4000,7 @@ pub(crate) fn file_layouts(
 
 /// D31: a pipeline from shader files alone (`containers` by stream slot), with no entry to take
 /// state from: default state, input `layout`, and colour targets `rtv` (DXGI formats; their
-/// count is the highest non-zero slot + 1). Only its stage objects are wanted from it: they
+/// count is the highest non-zero slot + 1). only its stage objects are wanted from it: they
 /// depend on the code, the stages' link, the layout an out-of-line fetch links from and each
 /// written target's format class, not on the rest of the state.
 pub(crate) fn from_files_alone(containers: [Option<&[u8]>; 6], rtv: [u32; 8], layout: &[InputElement]) -> Result<PipelineState, String> {
@@ -4015,7 +4015,7 @@ pub(crate) fn from_files_alone(containers: [Option<&[u8]>; 6], rtv: [u32; 8], la
 /// D31: `pso` drawn into its first colour target alone with dual-source blending (the pixel
 /// stage's second output blends into the first target), the way a title pipeline whose pixel
 /// shader writes targets 0 and 1 may be made: the pixel stage's key takes the blend
-/// ([`FixedState::dual_source`]). None without graphics state or a first colour target.
+/// ([`FixedState::dual_source`]). none without graphics state or a first colour target.
 pub(crate) fn dual_sourced(pso: &PipelineState) -> Option<PipelineState> {
     let t = pso.graphics_template()?;
     let s = dual_source_state(&t.state)?;
@@ -4028,7 +4028,7 @@ fn dual_source_state(state: &FixedState) -> Option<FixedState> {
     const ONE: u32 = 2;
     const SRC1_COLOR: u32 = 16;
     let mut s = state.clone();
-    // Blending is for a float-class target alone ([`blend_enabled`]): into another, the state
+    // blending is for a float-class target alone ([`blend_enabled`]): into another, the state
     // set below would key no dual-source pixel stage, and the pipeline would be the plain one.
     if !blend_enabled(1, backend::dxgi_to_vk_format(s.rtv_formats[0])) {
         return None;
@@ -4041,22 +4041,22 @@ fn dual_source_state(state: &FixedState) -> Option<FixedState> {
     Some(s)
 }
 
-/// Whether a draw under a quad mask makes other pixel stage objects on this host (see
+/// whether a draw under a quad mask makes other pixel stage objects on this host (see
 /// [`Targets::masked`]).
 pub(crate) fn masked_differs() -> bool {
     backend::shader_target().quad_mask_word
 }
 
-/// The stream slot a shader file's native program goes in for a graphics pipeline: 1 pixel, 5
+/// the stream slot a shader file's native program goes in for a graphics pipeline: 1 pixel, 5
 /// mesh, 0 vertex; None for other files (compute, hull, domain, unreadable).
 pub(crate) fn file_slot(bytes: &[u8]) -> Option<usize> {
     let programs = container_programs(bytes).ok()?;
     [(1, HwStage::Ps), (5, HwStage::Ms), (0, HwStage::Vs)].into_iter().find(|(_, s)| programs.iter().any(|p| p.stage == *s)).map(|(slot, _)| slot)
 }
 
-/// The colour targets a pixel shader file declares in its output signature (`OSG1`), one DXGI
+/// the colour targets a pixel shader file declares in its output signature (`OSG1`), one DXGI
 /// format per `SV_Target` slot that stands for its component type's class: float 28
-/// (R8G8B8A8_UNORM), uint 30, sint 32. Zero where no slot is declared. None where a target's
+/// (R8G8B8A8_UNORM), uint 30, sint 32. zero where no slot is declared. none where a target's
 /// component type is none of the three: its class is then not known, and is not guessed.
 pub(crate) fn declared_outputs(pixel: &[u8]) -> Option<[u32; 8]> {
     let mut out = [0u32; 8];
@@ -4080,14 +4080,14 @@ pub(crate) fn declared_outputs(pixel: &[u8]) -> Option<[u32; 8]> {
     Some(out)
 }
 
-/// The targets a graphics pipeline declares, as a precompile builds a shipped entry for.
+/// the targets a graphics pipeline declares, as a precompile builds a shipped entry for.
 pub(crate) fn declared(pso: &PipelineState) -> Option<Targets> {
     declared_targets(&pso.graphics_template()?.state, pso.mesh)
 }
 
-/// Each stage object a graphics pipeline makes for `targets`: (Vulkan stage, wave64, translation
-/// key). With the device's subgroup sizes and the stage links (both fixed by these) this is the
-/// stored object's key. Masked draws can change depth ordering on the shader fallback path.
+/// each stage object a graphics pipeline makes for `targets`: (Vulkan stage, wave64, translation
+/// key). with the device's subgroup sizes and the stage links (both fixed by these) this is the
+/// stored object's key. masked draws can change depth ordering on the shader fallback path.
 pub(crate) fn stage_keys(pso: &PipelineState, targets: &Targets) -> Vec<(u32, bool, [u8; 32])> {
     let Some(t) = pso.graphics_template() else { return Vec::new() };
     let (staged, keys) = staged_programs(&t.programs, &t.state, targets);
@@ -4097,7 +4097,7 @@ pub(crate) fn stage_keys(pso: &PipelineState, targets: &Targets) -> Vec<(u32, bo
     out
 }
 
-/// Each stage of a pipeline: its hardware stage and the native code it runs.
+/// each stage of a pipeline: its hardware stage and the native code it runs.
 pub(crate) fn stage_codes(pso: &PipelineState) -> Vec<(String, Vec<u8>)> {
     match &pso.kind {
         PipelineKind::Graphics(g) => {
@@ -4393,7 +4393,7 @@ fn trim_native_piece(code_slice: &[u8], meta_slice: &[u8]) -> Vec<u8> {
     code_slice[..len].to_vec()
 }
 
-/// The stages of a native graphics pipeline: each one's code and how it is translated.
+/// the stages of a native graphics pipeline: each one's code and how it is translated.
 type NativeStages = Vec<(HwStage, Vec<u8>, SpirvTranslateOptions)>;
 
 fn build_native_graphics_from_slices(
@@ -4592,8 +4592,8 @@ pub(crate) extern "win64" fn create_native_graphics(
         .iter()
         .map(|c| u64::from_le_bytes(*c))
         .collect();
-    // The title keeps these in memory it maps write-combined for the card, which the CPU reads at
-    // ~25 MB/s against ~10 GB/s for our own copy (#755 P15b, RX 9070 XT). Every check below walks
+    // the title keeps these in memory it maps write-combined for the card, which the CPU reads at
+    // ~25 MB/s against ~10 GB/s for our own copy (#755 P15b, RX 9070 XT). every check below walks
     // the pieces, so each is read from the title once, here, and the rest works on the copy.
     let Some(header) = read_slice(words[1] as usize, words[2] as usize).map(<[u8]>::to_vec) else {
         return E_INVALIDARG;
@@ -4645,8 +4645,8 @@ pub(crate) extern "win64" fn create_native_graphics(
 
 const DERIVED_PATCH: usize = 0x14c;
 
-/// Zeroes the padding of a `D3D12_DEPTH_STENCIL_DESC` / `DESC1`: the two bytes between
-/// `StencilWriteMask` and `FrontFace`. The title leaves them uninitialized, so without this the
+/// zeroes the padding of a `D3D12_DEPTH_STENCIL_DESC` / `DESC1`: the two bytes between
+/// `StencilWriteMask` and `FrontFace`. the title leaves them uninitialized, so without this the
 /// same state hashes as many (#1446).
 fn clear_depth_pads(depth: &mut [u8]) {
     depth[18..20].fill(0);
@@ -4982,11 +4982,11 @@ pub struct DumpStage {
     pub program: u32,
     pub code_array_bytes: usize,
     pub shape: Option<morfin_shader::spirv::ControlFlowShape>,
-    /// What RADV made of the stage; `None` when nothing was compiled or the driver's blob is not RADV's.
+    /// what RADV made of the stage; `None` when nothing was compiled or the driver's blob is not RADV's.
     pub isa: Option<IsaStats>,
 }
 
-/// The final program as RADV's shader object blob records it (`radv_shader_binary_legacy`, Mesa 26.3).
+/// the final program as RADV's shader object blob records it (`radv_shader_binary_legacy`, Mesa 26.3).
 #[doc(hidden)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct IsaStats {
@@ -5000,7 +5000,7 @@ pub struct IsaStats {
 
 
 impl IsaStats {
-    /// Cache UUID (16), metadata (4), presence (4), BLAKE3 (32), total size (4), then the binary:
+    /// cache UUID (16), metadata (4), presence (4), BLAKE3 (32), total size (4), then the binary:
     /// its `ac_shader_config` at +4, its code size at +640.
     fn of_radv_blob(blob: &[u8]) -> Option<Self> {
         const BINARY: usize = 60;
@@ -5209,7 +5209,7 @@ fn with_dump_object<T>(
     result
 }
 
-/// Measure one compute module from `translation_dump --target nvidia` after installing a private cache.
+/// measure one compute module from `translation_dump --target nvidia` after installing a private cache.
 pub fn measure_compute_object(words: &[u32]) -> Result<(), String> {
     let ctx = crate::vk::VkContext::global().map_err(|e| format!("no Vulkan device: {e}"))?;
     if ctx.driver_id != crate::vk::ffi::VK_DRIVER_ID_NVIDIA_PROPRIETARY {
@@ -5709,7 +5709,7 @@ mod tests {
 
     #[test]
     fn a_streamed_topology_type_carries_its_strip_cut_above_the_type() {
-        // Two of the title's streams give 0x13 for a triangle pipeline, as the native header packs it.
+        // two of the title's streams give 0x13 for a triangle pipeline, as the native header packs it.
         let stream: Vec<u8> = [14u32, 0x13].iter().flat_map(|w| w.to_le_bytes()).collect();
         let parsed = parse_stream(&stream, |_| None, |_| None).unwrap();
         assert_eq!(parsed.state.topology_type, 3);

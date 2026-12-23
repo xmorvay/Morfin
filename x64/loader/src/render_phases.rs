@@ -1,6 +1,6 @@
-//! Active render-phase tracking and retail `frame_render_phase_invoke` detour.
+//! active render-phase tracking and retail `frame_render_phase_invoke` detour.
 //!
-//! Ported from gamingwithhomie/larp.
+//! ported from gamingwithhomie/larp.
 
 use std::cell::Cell;
 use std::marker::PhantomData;
@@ -13,7 +13,7 @@ thread_local! {
     static CURRENT: Cell<Option<u32>> = const { Cell::new(None) };
 }
 
-/// Restores the thread's previous active render phase on drop.
+/// restores the thread's previous active render phase on drop.
 #[must_use = "the active render phase is restored when this guard drops"]
 pub struct Scope {
     previous: Option<u32>,
@@ -131,11 +131,11 @@ extern "win64" fn phase_invoke(phase: usize) -> u64 {
     original(phase)
 }
 
-/// Detours `frame_render_phase_invoke` so command recording on the calling thread sees the active
+/// detours `frame_render_phase_invoke` so command recording on the calling thread sees the active
 /// render phase.
 ///
 /// # Safety
-/// The image at `base` stays mapped for the process, `base + invoke_rva` has been verified to hold
+/// the image at `base` stays mapped for the process, `base + invoke_rva` has been verified to hold
 /// `invoke_entry`, phase records passed to `frame_render_phase_invoke` are readable through
 /// `id_offset + 4`, and no title thread runs yet.
 pub unsafe fn install(
@@ -289,7 +289,7 @@ mod tests {
 
     #[test]
     fn detour_tracks_active_phase_while_invoking_original_and_restores_on_return() {
-        // Exact retail prologue (`mov edx, [rcx+18h]; mov rax, [rcx+8]`) followed by `jmp rax`.
+        // exact retail prologue (`mov edx, [rcx+18h]; mov rax, [rcx+8]`) followed by `jmp rax`.
         const PROLOGUE: [u8; 7] = [0x8B, 0x51, 0x18, 0x48, 0x8B, 0x41, 0x08];
         const WRONG_PROLOGUE: [u8; 7] = [0x90; 7];
         const CODE: [u8; 9] = [0x8B, 0x51, 0x18, 0x48, 0x8B, 0x41, 0x08, 0xFF, 0xE0];

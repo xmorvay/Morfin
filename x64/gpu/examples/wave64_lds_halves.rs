@@ -61,7 +61,7 @@ fn exec(mask: u64) -> Vec<Vec<u32>> {
         .collect()
 }
 
-/// The guest program for one interval. Registers: v0 is the lane, v1 the LDS address (0), v2 the
+/// the guest program for one interval. Registers: v0 is the lane, v1 the LDS address (0), v2 the
 /// output offset (lane * 4), v4 the counter read back, v5 the word stored, v6 is 0, and v7 is the
 /// increment (one or lane + 1).
 fn code(interval: (u32, u32), weighted: bool) -> Vec<u8> {
@@ -178,7 +178,7 @@ fn main() {
         let mut push = [0u32; 64];
         push[2..4].copy_from_slice(&[OUT as u32, (OUT >> 32) as u32]);
 
-        // The interpreter first: its shadow keeps the sentinel where a lane never stores.
+        // the interpreter first: its shadow keeps the sentinel where a lane never stores.
         let out = unsafe { std::slice::from_raw_parts_mut(OUT as *mut u32, 64) };
         out.fill(SENTINEL);
         let mut shadow = Shadow::new(memory);

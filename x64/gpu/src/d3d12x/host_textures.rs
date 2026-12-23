@@ -116,15 +116,15 @@ struct Ready {
 }
 
 const WRITTEN: u8 = 0;
-/// Left out of a recording not yet said submitted. Set at the recording, under `clocks.prologue`, so
+/// left out of a recording not yet said submitted. set at the recording, under `clocks.prologue`, so
 /// a later recording leaves the texture's show out too, even when it is said submitted first (two
-/// threads' prologues: each is said submitted after letting the lock go). Back to [`WRITTEN`] if
+/// threads' prologues: each is said submitted after letting the lock go). back to [`WRITTEN`] if
 /// the recording is let go unsubmitted (its ops recorded again), which happens under the same lock
 /// hold, before any other recording; [`UNWRITTEN`] once it is said submitted.
 const RECORDED_UNWRITTEN: u8 = 1;
 const UNWRITTEN: u8 = 2;
 
-/// A reader of the texture's levels ([`readback`]) waits only while its show is
+/// a reader of the texture's levels ([`readback`]) waits only while its show is
 /// [`Shown::Recorded`], which ends promptly (the recording is submitted or let go): from
 /// [`Shown::Submitted`] on it waits for the lanes' points itself, so it never waits for the show to
 /// be made (which a device lost would never do).
@@ -282,9 +282,9 @@ impl HostTextures {
         self.counts[what].fetch_sub(n, Relaxed);
     }
 
-    /// Where `texture`'s show is, once it is not [`Shown::Recorded`]: a show recorded is waited
+    /// where `texture`'s show is, once it is not [`Shown::Recorded`]: a show recorded is waited
     /// for, until the command buffer it is in is said submitted or let go (not until the show is
-    /// made). The thread that holds that [`send::Recorded`] must not ask: it would wait for itself.
+    /// made). the thread that holds that [`send::Recorded`] must not ask: it would wait for itself.
     pub fn wait_shown(&self, texture: &HostTexture) -> Shown {
         let mut shows = self.shows.lock().unwrap_or_else(|e| e.into_inner());
         loop {
@@ -311,7 +311,7 @@ impl HostTextures {
                 .shown
                 .compare_exchange(from as u8, to as u8, AcqRel, Relaxed);
         }
-        // Taken between the moves and the call, so a waiter that saw the show recorded is waiting
+        // taken between the moves and the call, so a waiter that saw the show recorded is waiting
         // by then.
         drop(self.shows.lock().unwrap_or_else(|e| e.into_inner()));
         self.show_moved.notify_all();

@@ -1,13 +1,13 @@
-//! First person as the View button's fourth step, and an entry of the camera menu's own
-//! (`title.first_person`). View's step is morfin-villain's (48d3a71, see THIRD-PARTY.md); the camera
+//! first person as the View button's fourth step, and an entry of the camera menu's own
+//! (`title.first_person`). view's step is morfin-villain's (48d3a71, see THIRD-PARTY.md); the camera
 //! menu's part is new here.
 //!
-//! What the title does (retail build, image offsets): its view context (vtable +0x65b7d70) is
+//! what the title does (retail build, image offsets): its view context (vtable +0x65b7d70) is
 //! updated once a frame by +0x42240e0 (the vtable's slot 5, its only reference), on the title's
-//! own thread, with the context in `rsi` from its seventh instruction on. That update asks
+//! own thread, with the context in `rsi` from its seventh instruction on. that update asks
 //! +0x14c9a0 (`count`, `events`, `action`: the action among this update's pressed actions, a
 //! plain scan) for the first-person toggle (0x5596a781, the call at +0x42242de) and for View
-//! (0xbd4a4d8d, else 0xb36375c2). With either, and the context's latch `+0xe9` clear, it notes
+//! (0xbd4a4d8d, else 0xb36375c2). with either, and the context's latch `+0xe9` clear, it notes
 //! the press (`+0xdf`, `+0xf4`), then:
 //! - toggle, state `+0x98` 0: unless `+0xd3`, `+0xde` or a phone request (`+0xd6` without
 //!   `+0xa8`), its setter +0x5711080 to 2, first person;
@@ -15,17 +15,17 @@
 //!   +0xa945103, 1 from the title's start) +0x5710fc0 with the view saved for the kind of vehicle
 //!   (+0x6de5d0: `+0xbc` + 4 x kind; 1 to 3 the distances 0 to 2, 0 first person) puts that view
 //!   back;
-//! - View, state 0 (checked after the toggle) and nothing holding the step (+0x4224387 to
+//! - view, state 0 (checked after the toggle) and nothing holding the step (+0x4224387 to
 //!   +0x42243c8: the check +0x6de550, which reads `+0xe6`, `+0xdb` and `+0xdc`; a view forced,
 //!   `+0xd0`; `+0xe0`; the flag behind `+0x18`, where it and `+0x10` are set): the next distance
 //!   (+0x42245c0 with +0x4224870), which runs over four: the three (`+0xac` 0 to 2, each while
 //!   its setting allows) and a fourth, `+0xac` 3 with `+0xd9` 1, only while +0xae2840 allows it
 //!   (a flag of the player's, `+0x131` bit 1); else back to the first.
 //!
-//! In first person View does nothing but note the press. No input tried is bound to the toggle
+//! in first person View does nothing but note the press. no input tried is bound to the toggle
 //! (morfin-villain's finding); +0x36ca390 makes an object of its own for it (vtable +0x6490f40).
 //!
-//! The call at +0x42242de goes to [`toggle_pressed`] (`r9` = `rsi`, the context): the title's
+//! the call at +0x42242de goes to [`toggle_pressed`] (`r9` = `rsi`, the context): the title's
 //! answer first, always; when that is no, View is pressed in the same update, no phone is up
 //! (`+0xd7`, `+0xed`, `+0xd6`), the latch is clear (with it set the title takes no press) and
 //! nothing holds View's step (the four conditions above, the title's check asked; between the
@@ -35,71 +35,71 @@
 //!   its next distance from the view put back;
 //! - in the normal state at the end of the distances: when the title's own next step
 //!   (+0x4224870 from `+0xac`, `+0xd9` clear) would be 3 or more, that is the fourth distance or
-//!   back to the first. The title then goes into first person its own way (or does not, for its
+//!   back to the first. the title then goes into first person its own way (or does not, for its
 //!   own reasons, and steps as before); in first person its cycle does not step.
 //!
-//! Of those conditions the flag behind `+0x18` is asked last, as the title asks it: only where the
-//! latch and the other three let the press get to it. So nothing is read through `+0x18` where
+//! of those conditions the flag behind `+0x18` is asked last, as the title asks it: only where the
+//! latch and the other three let the press get to it. so nothing is read through `+0x18` where
 //! the title would not read it in the same update.
 //!
-//! So: 0, 1, 2, first person, then (the fourth distance where the title allows it,) 0. Nothing
+//! So: 0, 1, 2, first person, then (the fourth distance where the title allows it,) 0. nothing
 //! of the context is written here; the title's conditions and bookkeeping are all its own.
 //!
-//! The camera menu (D-pad down held): its CAMERA entry is the View action 0xbd4a4d8d (vtable
-//! +0x6490500), and choosing it presses View. The entry reads a list of the context's that
+//! the camera menu (D-pad down held): its CAMERA entry is the View action 0xbd4a4d8d (vtable
+//! +0x6490500), and choosing it presses View. the entry reads a list of the context's that
 //! +0xae2580 fills in the update (called at +0x422446f with the context, on the updates that
 //! get there: +0x4224439 to +0x4224452 skip it on two globals and a call): the camera shown
 //! `+0xf0`, the count `+0x84`, the cameras `+0x88` (the fourth distance, then the three, each
-//! where the title allows it). Its label
-//! (+0x36ca450, the class's slot 71) and its check (+0x36ca710, slot 74) need two or more. The
+//! where the title allows it). its label
+//! (+0x36ca450, the class's slot 71) and its check (+0x36ca710, slot 74) need two or more. the
 //! list is filled only in the normal state (+0xae25b4: `cmp [rsi+0x98], eax`, eax 0, else out):
-//! in first person it is empty and CAMERA greyed out. So that compare becomes a call to
+//! in first person it is empty and CAMERA greyed out. so that compare becomes a call to
 //! [`list_stub`], which asks the same of the normal state and of first person (`test dword
-//! [rsi+0x98], !2`; any other state still leaves the list empty). In first person the title then
+//! [rsi+0x98], !2`; any other state still leaves the list empty). in first person the title then
 //! lists what the normal state would, CAMERA is usable, and choosing it leaves first person by the
-//! hook. Nothing else reads the list: of the functions that get the context (+0x5073c20,
-//! +0x5047900) only those two read `+0x84` or `+0xf0`. It goes in only with the hook: without it
-//! View does nothing in first person.
+//! hook. nothing else reads the list: of the functions that get the context (+0x5073c20,
+//! +0x5047900) only those two read `+0x84` or `+0xf0`. it goes in only with the hook: without it
+//! view does nothing in first person.
 //!
-//! First person is also an entry of the list's own, so the menu reads "1 / 2 / 3 / 4" with 4 lit
+//! first person is also an entry of the list's own, so the menu reads "1 / 2 / 3 / 4" with 4 lit
 //! in first person: the update's call to the fill (+0x422446f) goes to [`fill_list`], which calls
 //! the fill and then, where the list has room, puts first person's camera (0xee38e8e0, the one
 //! +0x4224710 asks for in first person) after the title's cameras, and in first person shows it.
-//! The label numbers the entries by their place, lights the one shown (`+0xf0` below the count,
+//! the label numbers the entries by their place, lights the one shown (`+0xf0` below the count,
 //! its camera not 0) and has its text for two, three and four entries; the list holds four (the
-//! state `+0x98` follows it). Not where the title listed nothing, the phone is up or something
+//! state `+0x98` follows it). not where the title listed nothing, the phone is up or something
 //! holds View's step: View asks nothing there either (where the title's check holds it and
 //! +0x6de570 does not, the title lists one camera of its own, which leaves CAMERA greyed out;
-//! first person's entry would make it two). Nor in the normal state while the title refuses its
-//! toggle (`+0xd3`, `+0xde`), where View cannot reach first person. Where the title offers its
+//! first person's entry would make it two). nor in the normal state while the title refuses its
+//! toggle (`+0xd3`, `+0xde`), where View cannot reach first person. where the title offers its
 //! own fourth (some vehicles' seats, `+0xd9`, first in the list) the list is full: first person
-//! has no entry there. The flag behind `+0x18` is read last here too, only for a list the entry
+//! has no entry there. the flag behind `+0x18` is read last here too, only for a list the entry
 //! would go in, in the normal state or first person: past its state test (+0xae25c0) the title's
 //! fill, just returned, has read it itself (and listed nothing where it is set).
 //!
-//! Not done, from the title's code and not seen in play: where something holds View's step (a
+//! not done, from the title's code and not seen in play: where something holds View's step (a
 //! view forced, the title's check, `+0xe0`, the flag behind `+0x18`) View asks nothing, in first
 //! person too, and the list stays the title's: first person entered before stays until View may
 //! step again, unless the title leaves it itself. morfin-villain has since let View ask for the
 //! toggle with a view forced (1f2b6f5).
 //!
-//! First person has no fade where a camera comes up while the view is in it: the phone taken out,
-//! for one ([`camera_fade`], which the toggle's query tells where first person begins). The
-//! phone put away eases the view back as it eased in ([`phone_blend`]). The
-//! switches into and out of it fade as the title has them. At pool, an automatic
-//! switch lets the title line up a shot along the cue ([`pool`]). Where a context of the title's
+//! first person has no fade where a camera comes up while the view is in it: the phone taken out,
+//! for one ([`camera_fade`], which the toggle's query tells where first person begins). the
+//! phone put away eases the view back as it eased in ([`phone_blend`]). the
+//! switches into and out of it fade as the title has them. at pool, an automatic
+//! switch lets the title line up a shot along the cue ([`pool`]). where a context of the title's
 //! gives the eye no offset (dancing at a radio), it keeps the one it has on foot ([`eye`]),
 //! and the body dances as in third person, not the title's first-person variant ([`body`]).
 //!
-//! The log says what the hook saw: each step it asks, with the View action pressed; a View press
+//! the log says what the hook saw: each step it asks, with the View action pressed; a View press
 //! that asks nothing, once per View and context seen, the first few, with the context's flags;
 //! and the first few changes of the view state the toggle's query sees.
 //!
-//! Before anything is written: the update's bytes from its start to the end of the call (a hash,
+//! before anything is written: the update's bytes from its start to the end of the call (a hash,
 //! and the call's window as bytes; the context is in `rsi` only so), the call's target, the View
 //! step's conditions as bytes and their call's target, and the first bytes of the three functions
 //! of the title the hook calls; for the menu, the fill's bytes from its start to the end of its
-//! state test and the update's call to it. Other bytes: left alone, said so. A write that fails
+//! state test and the update's call to it. other bytes: left alone, said so. a write that fails
 //! after its bytes went in, or that leaves the title's pages writable, is an error of
 //! [`apply_asked`]'s, which startup stops on.
 
@@ -118,13 +118,13 @@ mod look_lift;
 mod phone_blend;
 mod pool;
 
-/// The view context's update (image offset), and its bytes from there to the end of the hooked
+/// the view context's update (image offset), and its bytes from there to the end of the hooked
 /// call: their length and FNV-1a 64 hash.
 const UPDATE: usize = 0x422_40e0;
 const UPDATE_LEN: usize = 0x203;
 const UPDATE_HASH: u64 = 0xb5b1_3a60_09fe_439d;
 
-/// The window around the call, from `mov rcx, rsi` of the call before it to the call itself
+/// the window around the call, from `mov rcx, rsi` of the call before it to the call itself
 /// (image offset, bytes), and the call's offset in it.
 const WINDOW: usize = 0x422_42b4;
 const CALL: usize = 0x2a;
@@ -141,14 +141,14 @@ const WINDOW_BYTES: [u8; 0x2f] = [
     0xe8, 0xbd, 0x86, 0xf2, 0xfb, // call +0x14c9a0
 ];
 
-/// The title's "pressed this update" (the call's target) and its first bytes.
+/// the title's "pressed this update" (the call's target) and its first bytes.
 const PRESSED: usize = 0x14_c9a0;
 const PRESSED_HEAD: [u8; 8] = [0x85, 0xc9, 0x74, 0x27, 0x89, 0xc8, 0x45, 0x31];
-/// The title's next camera distance (context, from) and its first bytes.
+/// the title's next camera distance (context, from) and its first bytes.
 const NEXT: usize = 0x422_4870;
 const NEXT_HEAD: [u8; 8] = [0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83];
 
-/// The conditions of the title's View step, after the toggle's (image offset, bytes): its check
+/// the conditions of the title's View step, after the toggle's (image offset, bytes): its check
 /// (the call), the forced view, `+0xe0` and the flag behind `+0x18`, each of which holds the step;
 /// and the call's offset in them.
 const GUARDS: usize = 0x422_4387;
@@ -176,11 +176,11 @@ const GUARDS_BYTES: [u8; 0x41] = [
     0x84, 0xc0, // test al, al
     0x75, 0x1d, // jne: no step
 ];
-/// The title's check that holds its View step (context; not 0: held) and its first bytes.
+/// the title's check that holds its View step (context; not 0: held) and its first bytes.
 const HELD: usize = 0x6d_e550;
 const HELD_HEAD: [u8; 8] = [0x80, 0xb9, 0xdc, 0x00, 0x00, 0x00, 0x01, 0x75];
 
-/// The camera menu's list: the function that fills it (image offset) and its bytes from there to
+/// the camera menu's list: the function that fills it (image offset) and its bytes from there to
 /// the end of its state test.
 const LIST: usize = 0xae_2580;
 const LIST_HEAD: [u8; 0x40] = [
@@ -198,32 +198,32 @@ const LIST_HEAD: [u8; 0x40] = [
     0x39, 0x86, 0x98, 0x00, 0x00, 0x00, // cmp [rsi+0x98], eax: the normal state?
     0x0f, 0x85, 0x30, 0x01, 0x00, 0x00, // jne +0xae26f0: else out, the list empty
 ];
-/// The state test in it: its offset and length.
+/// the state test in it: its offset and length.
 const LIST_TEST: usize = 0x34;
 const LIST_TEST_LEN: usize = 6;
-/// The update's call to the fill, with the context (image offset, bytes).
+/// the update's call to the fill, with the context (image offset, bytes).
 const LIST_CALL: usize = 0x422_446c;
 const LIST_CALL_BYTES: [u8; 8] = [
     0x48, 0x89, 0xf1, // mov rcx, rsi
     0xe8, 0x0c, 0xe1, 0x8b, 0xfc, // call +0xae2580
 ];
-/// The call in it.
+/// the call in it.
 const LIST_CALL_AT: usize = 3;
 
-/// The list's fields: the camera shown, the count, the cameras (u32 each), and how many cameras
+/// the list's fields: the camera shown, the count, the cameras (u32 each), and how many cameras
 /// it holds.
 const SHOWN: usize = 0xf0;
 const COUNT: usize = 0x84;
 const CAMERAS: usize = 0x88;
 const LIST_SLOTS: u32 = 4;
-/// First person's entry: the camera the title shows in first person.
+/// first person's entry: the camera the title shows in first person.
 const FIRST_PERSON_CAMERA: u32 = 0xee38_e8e0;
 
-/// The actions: the first-person toggle and View's two.
+/// the actions: the first-person toggle and View's two.
 const TOGGLE: u32 = 0x5596_a781;
 const VIEW: [u32; 2] = [0xbd4a_4d8d, 0xb363_75c2];
 
-/// The context's fields read: state (i32), distance (i32), fourth distance on (u8), forced view
+/// the context's fields read: state (i32), distance (i32), fourth distance on (u8), forced view
 /// (u8), phone request (u8), phone up (u8 each), the latch (u8), the toggle's refusals (u8 each),
 /// and two more conditions of the View step: a flag (u8), and a flag behind a pointer (`+0x18`,
 /// read where it and `+0x10` are not 0).
@@ -241,7 +241,7 @@ const HOLD_BEHIND: usize = 0x18;
 
 const NORMAL: i32 = 0;
 const FIRST_PERSON: i32 = 2;
-/// The fourth distance's `+0xac`: a step to it or past it ends the three.
+/// the fourth distance's `+0xac`: a step to it or past it ends the three.
 const PAST_THREE: i32 = 3;
 
 /// FNV-1a, 64 bits.
@@ -249,7 +249,7 @@ pub(crate) fn fnv(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3))
 }
 
-/// Why the title's bytes are not the ones expected, if not: the call's window (whose call must go
+/// why the title's bytes are not the ones expected, if not: the call's window (whose call must go
 /// to `PRESSED`) and the heads of the two functions called.
 fn check_window(window: &[u8], pressed: &[u8], next: &[u8]) -> Result<(), &'static str> {
     if window != WINDOW_BYTES {
@@ -268,7 +268,7 @@ fn check_window(window: &[u8], pressed: &[u8], next: &[u8]) -> Result<(), &'stat
     Ok(())
 }
 
-/// Why the View step's conditions are not the ones expected, if not: their bytes (whose call must
+/// why the View step's conditions are not the ones expected, if not: their bytes (whose call must
 /// go to `HELD`) and the head of the title's check.
 fn check_guards(guards: &[u8], held: &[u8]) -> Result<(), &'static str> {
     if guards != GUARDS_BYTES {
@@ -284,7 +284,7 @@ fn check_guards(guards: &[u8], held: &[u8]) -> Result<(), &'static str> {
     Ok(())
 }
 
-/// Why the fill's bytes are not the ones expected, if not: its head and the update's call to it.
+/// why the fill's bytes are not the ones expected, if not: its head and the update's call to it.
 fn check_list(head: &[u8], call: &[u8]) -> Result<(), &'static str> {
     if head != LIST_HEAD {
         return Err("the list's fill");
@@ -295,7 +295,7 @@ fn check_list(head: &[u8], call: &[u8]) -> Result<(), &'static str> {
     Ok(())
 }
 
-/// The code the fill's state test calls in its place: the zero flag set in the normal state and
+/// the code the fill's state test calls in its place: the zero flag set in the normal state and
 /// in first person (the title's, in the normal state only), every register kept.
 fn list_stub() -> [u8; 11] {
     let mut code = [0u8; 11];
@@ -306,7 +306,7 @@ fn list_stub() -> [u8; 11] {
     code
 }
 
-/// The code the toggle's call goes to: the context to the fourth argument, then on to `hook`.
+/// the code the toggle's call goes to: the context to the fourth argument, then on to `hook`.
 fn stub(hook: usize) -> [u8; 15] {
     let mut code = [0u8; 15];
     code[..3].copy_from_slice(&[0x49, 0x89, 0xf1]); // mov r9, rsi
@@ -316,16 +316,16 @@ fn stub(hook: usize) -> [u8; 15] {
     code
 }
 
-/// What the hook asks of the title.
+/// what the hook asks of the title.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
-    /// Its toggle: into first person.
+    /// its toggle: into first person.
     Enter,
-    /// Its toggle: out of it.
+    /// its toggle: out of it.
     Leave,
 }
 
-/// The view context as a View press finds it.
+/// the view context as a View press finds it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Seen {
     state: i32,
@@ -333,19 +333,19 @@ struct Seen {
     fourth: bool,
     forced: bool,
     phone: bool,
-    /// The title's latch: it takes no press while set.
+    /// the title's latch: it takes no press while set.
     latched: bool,
-    /// Two of the View step's other conditions hold it: the title's check, `+0xe0`. The last, the
+    /// two of the View step's other conditions hold it: the title's check, `+0xe0`. the last, the
     /// flag behind `+0x18`, is read apart, only where the title reads it.
     held: bool,
-    /// The title refuses its toggle into first person (`+0xd3`, `+0xde`).
+    /// the title refuses its toggle into first person (`+0xd3`, `+0xde`).
     refused: bool,
 }
 
-/// What a View press asks of the toggle; `flag`, whether the flag behind `+0x18` holds View's
+/// what a View press asks of the toggle; `flag`, whether the flag behind `+0x18` holds View's
 /// step, asked last, as the title asks it: where its latch and its View step's other conditions
 /// let it get there; `next`, the title's next distance from `seen.distance`, only asked in the
-/// normal state at a distance. Nothing where the title would not step View.
+/// normal state at a distance. nothing where the title would not step View.
 fn step(seen: Seen, flag: impl FnOnce() -> bool, next: impl FnOnce() -> i32) -> Option<Step> {
     if seen.phone || seen.latched || seen.held || seen.forced || flag() {
         return None;
@@ -359,7 +359,7 @@ fn step(seen: Seen, flag: impl FnOnce() -> bool, next: impl FnOnce() -> i32) -> 
     }
 }
 
-/// The camera menu's list with first person as an entry of its own: from the context and the
+/// the camera menu's list with first person as an entry of its own: from the context and the
 /// title's count and camera shown, the count and the camera shown with it (first person's entry
 /// at the title's count), or none where the list stays the title's: where View would not reach
 /// first person or leave it. `flag` (as [`step`]'s) is asked last, only for a list the entry
@@ -379,12 +379,12 @@ fn with_first_person(seen: Seen, count: u32, shown: u32, flag: impl FnOnce() -> 
     Some(listed)
 }
 
-/// What the toggle's query answers, and what a View press saw and asked (none: no View pressed).
+/// what the toggle's query answers, and what a View press saw and asked (none: no View pressed).
 type Answer = (bool, Option<(u32, Seen, Option<Step>)>);
 
-/// The toggle's answer: the title's own (`pressed`, always asked first), else whether View asks
+/// the toggle's answer: the title's own (`pressed`, always asked first), else whether View asks
 /// for it; `seen`, `flag` and `next` are only asked then, the last two as [`step`] asks them.
-/// With View pressed, also which View, the context seen and the step asked (none: the title's
+/// with View pressed, also which View, the context seen and the step asked (none: the title's
 /// own way).
 fn answer(
     action: u32,
@@ -407,12 +407,12 @@ fn answer(
     (asked.is_some(), Some((view, seen, asked)))
 }
 
-/// How many View presses that ask nothing are logged, each View and context seen once.
+/// how many View presses that ask nothing are logged, each View and context seen once.
 const PROBED: usize = 8;
-/// How many changes of the view state the toggle's query sees are logged.
+/// how many changes of the view state the toggle's query sees are logged.
 const PROBED_STATES: usize = 16;
 
-/// Whether `press` is to be logged: not logged before, and room left.
+/// whether `press` is to be logged: not logged before, and room left.
 fn first_time(logged: &mut Vec<(u32, Seen)>, press: (u32, Seen)) -> bool {
     if logged.len() >= PROBED || logged.contains(&press) {
         return false;
@@ -421,19 +421,19 @@ fn first_time(logged: &mut Vec<(u32, Seen)>, press: (u32, Seen)) -> bool {
     true
 }
 
-/// The View presses that asked nothing, logged so far.
+/// the View presses that asked nothing, logged so far.
 static UNASKED: Mutex<Vec<(u32, Seen)>> = Mutex::new(Vec::new());
-/// The view state the toggle's query saw last (`i64::MIN`: none yet), and how many of its
+/// the view state the toggle's query saw last (`i64::MIN`: none yet), and how many of its
 /// changes were seen.
 static LAST_STATE: AtomicI64 = AtomicI64::new(i64::MIN);
 static STATE_CHANGES: AtomicUsize = AtomicUsize::new(0);
 
-/// The context's flags a View press that asks nothing is logged with: the title's phone request
+/// the context's flags a View press that asks nothing is logged with: the title's phone request
 /// (`+0xd6`) and what it is checked with (`+0xa8`, an i32: its low byte), the phone up (`+0xd7`,
 /// `+0xed`), the forced view (`+0xd0`), the latch (`+0xe9`).
 const FLAGS: [usize; 6] = [0xa8, REQUEST, PHONE[0], PHONE[1], FORCED, LATCH];
 
-/// The title's functions, set before the calls are patched.
+/// the title's functions, set before the calls are patched.
 static TITLE_PRESSED: AtomicUsize = AtomicUsize::new(0);
 static TITLE_NEXT: AtomicUsize = AtomicUsize::new(0);
 static TITLE_HELD: AtomicUsize = AtomicUsize::new(0);
@@ -444,7 +444,7 @@ type Next = unsafe extern "win64" fn(usize, i32) -> i32;
 type Held = unsafe extern "win64" fn(usize) -> u8;
 type Fill = unsafe extern "win64" fn(usize);
 
-/// The functions of the title's the hooks call (addresses): the title's, or a test's own.
+/// the functions of the title's the hooks call (addresses): the title's, or a test's own.
 #[derive(Clone, Copy)]
 struct Calls {
     pressed: usize,
@@ -454,7 +454,7 @@ struct Calls {
 }
 
 impl Calls {
-    /// The title's, as set before the calls were patched.
+    /// the title's, as set before the calls were patched.
     fn title() -> Self {
         Self {
             pressed: TITLE_PRESSED.load(Relaxed),
@@ -465,7 +465,7 @@ impl Calls {
     }
 }
 
-/// The view context as the title has it now, its own fields: nothing read behind a pointer.
+/// the view context as the title has it now, its own fields: nothing read behind a pointer.
 ///
 /// # Safety
 /// `context` is the view context the title is updating on this thread; `calls.held` is the
@@ -490,7 +490,7 @@ unsafe fn seen_at(calls: Calls, context: usize) -> Seen {
     }
 }
 
-/// Whether the flag behind `+0x18` holds View's step: read as the title reads it, only where
+/// whether the flag behind `+0x18` holds View's step: read as the title reads it, only where
 /// `+0x10` and `+0x18` are not 0.
 ///
 /// # Safety
@@ -505,7 +505,7 @@ unsafe fn flag_at(context: usize) -> bool {
     set != 0 && behind != 0 && unsafe { std::ptr::read(behind as *const u8) } != 0
 }
 
-/// Where the patched call goes, on the title's thread inside its update of `context`; its
+/// where the patched call goes, on the title's thread inside its update of `context`; its
 /// arguments are the title's (`r9` the stub's).
 unsafe extern "win64" fn toggle_pressed(count: u32, events: *const usize, action: u32, context: usize) -> u8 {
     // SAFETY: the title's call, its functions set before it was patched.
@@ -515,7 +515,7 @@ unsafe extern "win64" fn toggle_pressed(count: u32, events: *const usize, action
 /// [`toggle_pressed`] with the functions it calls.
 ///
 /// # Safety
-/// As the title's call: `context` is the view context being updated on this thread, `events` its
+/// as the title's call: `context` is the view context being updated on this thread, `events` its
 /// `count` actions pressed; `calls.pressed`, `calls.next` and `calls.held` are the title's
 /// functions, or functions of their signatures.
 unsafe fn toggle_pressed_with(
@@ -529,13 +529,13 @@ unsafe fn toggle_pressed_with(
     // SAFETY: the caller's promise.
     let title = unsafe { std::mem::transmute::<usize, Pressed>(calls.pressed) };
     // SAFETY: the title's own call, with its own arguments.
-    // A camera change RICO asked of View's query ([`view_pressed`], later in this update) is a View
+    // a camera change RICO asked of View's query ([`view_pressed`], later in this update) is a View
     // press here too, so it goes into first person at the end of the distances as View does.
     let pressed = |a: u32| unsafe { title(count, events, a) } != 0 || (a == VIEW[0] && rico::keyboard_events::view_step_asked());
     // SAFETY: the caller's promise.
     let seen = || unsafe { seen_at(calls, context) };
     // SAFETY: the context being updated; asked only for a View press past the latch and the
-    // View step's other conditions, where the title reads the same flag in this update.
+    // view step's other conditions, where the title reads the same flag in this update.
     let flag = || unsafe { flag_at(context) };
     let next = |from: i32| {
         // SAFETY: the caller's promise; the title calls it with this context in this same update.
@@ -589,11 +589,11 @@ unsafe fn toggle_pressed_with(
     u8::from(yes || pool)
 }
 
-/// What the log said of the list so far: first person's entry put in, in the normal state (1)
+/// what the log said of the list so far: first person's entry put in, in the normal state (1)
 /// and in first person (2); left out, the list full (4).
 static LISTED: AtomicU8 = AtomicU8::new(0);
 
-/// Where the update's call to the fill goes: the title's fill, then first person's entry where it
+/// where the update's call to the fill goes: the title's fill, then first person's entry where it
 /// goes in.
 unsafe extern "win64" fn fill_list(context: usize) {
     // SAFETY: the title's call, its functions set before it was patched.
@@ -603,7 +603,7 @@ unsafe extern "win64" fn fill_list(context: usize) {
 /// [`fill_list`] with the functions it calls.
 ///
 /// # Safety
-/// As the title's call: `context` is the view context being updated on this thread; `calls.fill`
+/// as the title's call: `context` is the view context being updated on this thread; `calls.fill`
 /// and `calls.held` are the title's functions, or functions of their signatures.
 unsafe fn fill_list_with(calls: Calls, context: usize) {
     // SAFETY: the caller's promise; its own argument.
@@ -645,7 +645,7 @@ unsafe fn fill_list_with(calls: Calls, context: usize) {
     }
 }
 
-/// The update's query of View's first action, after the toggle's (image offset, bytes): `mov ecx,
+/// the update's query of View's first action, after the toggle's (image offset, bytes): `mov ecx,
 /// edi`, `mov rdx, rbx`, `mov r8d, 0xbd4a4d8d`, `mov ebp, eax` (the toggle's answer), the call to
 /// the title's "pressed this update"; and the call's offset in them. `rsi` is still the context.
 const VIEW_QUERY: usize = 0x422_42e3;
@@ -658,14 +658,14 @@ const VIEW_QUERY_BYTES: [u8; 0x12] = [
     0xe8, 0xab, 0x86, 0xf2, 0xfb, // call +0x14c9a0
 ];
 
-/// Where the update's View query goes ([`apply_view_key`]): the title's answer, or a camera change
-/// RICO asked (V tapped in a vehicle), taken once. A yes there is the title's own View press: its
+/// where the update's View query goes ([`apply_view_key`]): the title's answer, or a camera change
+/// RICO asked (V tapped in a vehicle), taken once. a yes there is the title's own View press: its
 /// latch, its step's conditions and its next distance are all its own, so the camera changes as
 /// the camera menu's CAMERA changes it, without the menu.
 unsafe extern "win64" fn view_pressed(count: u32, events: *const usize, action: u32, _context: usize) -> u8 {
     // SAFETY: set before the call was patched to come here.
     let title = unsafe { std::mem::transmute::<usize, Pressed>(TITLE_PRESSED.load(Relaxed)) };
-    // Taken in any case: with the title's own View pressed too it is one press, not a second
+    // taken in any case: with the title's own View pressed too it is one press, not a second
     // step on the next update.
     let asked = rico::keyboard_events::take_view_step();
     // SAFETY: the title's own call, with its own arguments.
@@ -681,12 +681,12 @@ unsafe extern "win64" fn view_pressed(count: u32, events: *const usize, action: 
     u8::from(asked)
 }
 
-/// Has the view update's View query call [`view_pressed`], so RICO's camera key changes a
-/// vehicle's camera at once (out of a vehicle View's own key does it); tells RICO it is in. A line
+/// has the view update's View query call [`view_pressed`], so RICO's camera key changes a
+/// vehicle's camera at once (out of a vehicle View's own key does it); tells RICO it is in. a line
 /// in the log and on standard output either way.
 ///
 /// # Safety
-/// As [`apply_asked`].
+/// as [`apply_asked`].
 pub unsafe fn apply_view_key(base: usize, size: usize) -> Result<(), DetourError> {
     let site = format_args!("title+{:#x}", VIEW_QUERY + VIEW_QUERY_CALL);
     let done = if VIEW_QUERY + VIEW_QUERY_BYTES.len() > size || PRESSED + PRESSED_HEAD.len() > size {
@@ -732,7 +732,7 @@ pub unsafe fn apply_view_key(base: usize, size: usize) -> Result<(), DetourError
     Ok(())
 }
 
-/// What a refused patch of ours is, in a word; an error where its write failed after the bytes
+/// what a refused patch of ours is, in a word; an error where its write failed after the bytes
 /// went in or left the title's pages writable, which is no refusal: the title is not as it was.
 fn failed(error: DetourError) -> Result<Patched, DetourError> {
     if matches!(&error, DetourError::Write(_, e) if e.written || !e.left.is_empty()) {
@@ -746,7 +746,7 @@ fn failed(error: DetourError) -> Result<Patched, DetourError> {
     })
 }
 
-/// Logs and prints what came of a patch; whether it went in, or the error of a
+/// logs and prints what came of a patch; whether it went in, or the error of a
 /// write that left the title's code patched or writable.
 fn report(what: &str, at: usize, done: Result<Patched, DetourError>, without: &str) -> Result<bool, DetourError> {
     let site = format_args!("title+{at:#x}");
@@ -768,13 +768,13 @@ fn report(what: &str, at: usize, done: Result<Patched, DetourError>, without: &s
     Ok(false)
 }
 
-/// Patches the title when `title.first_person` asks for it; a line in the log and on standard
-/// output for each patch. The camera menu's two go in only after View's, the list's entry only
-/// after the list's test. An error: a patch whose write failed after its bytes went in or left
+/// patches the title when `title.first_person` asks for it; a line in the log and on standard
+/// output for each patch. the camera menu's two go in only after View's, the list's entry only
+/// after the list's test. an error: a patch whose write failed after its bytes went in or left
 /// the title's pages writable, after which nothing more is patched; not to start the title from.
 ///
 /// # Safety
-/// The image of `size` bytes at `base` stays mapped and no thread runs its code yet.
+/// the image of `size` bytes at `base` stays mapped and no thread runs its code yet.
 pub unsafe fn apply_asked(base: usize, size: usize) -> Result<(), DetourError> {
     if !crate::settings::settings().first_person {
         return Ok(());
@@ -792,7 +792,7 @@ pub unsafe fn apply_asked(base: usize, size: usize) -> Result<(), DetourError> {
         quiet,
         "a camera that comes up in first person fades the screen to black and back",
     )? {
-        // SAFETY: the caller's promise. The camera fade hook checked the manager getter.
+        // SAFETY: the caller's promise. the camera fade hook checked the manager getter.
         let aim = unsafe { pool::apply(base, size) };
         report(
             "the view along the cue while aiming at pool",
@@ -855,10 +855,10 @@ pub unsafe fn apply_asked(base: usize, size: usize) -> Result<(), DetourError> {
     Ok(())
 }
 
-/// Has the update's query of the toggle call [`toggle_pressed`].
+/// has the update's query of the toggle call [`toggle_pressed`].
 ///
 /// # Safety
-/// As [`apply_asked`].
+/// as [`apply_asked`].
 unsafe fn hook_toggle(base: usize, size: usize) -> Result<Patched, DetourError> {
     let ends = [
         UPDATE + UPDATE_LEN,
@@ -898,10 +898,10 @@ unsafe fn hook_toggle(base: usize, size: usize) -> Result<Patched, DetourError> 
     }
 }
 
-/// Has the fill's state test call [`list_stub`]: the camera menu's list in first person too.
+/// has the fill's state test call [`list_stub`]: the camera menu's list in first person too.
 ///
 /// # Safety
-/// As [`apply_asked`].
+/// as [`apply_asked`].
 unsafe fn keep_camera(base: usize, size: usize) -> Result<Patched, DetourError> {
     if LIST + LIST_HEAD.len() > size || LIST_CALL + LIST_CALL_BYTES.len() > size {
         return Ok(Patched::Failed("outside the image"));
@@ -921,11 +921,11 @@ unsafe fn keep_camera(base: usize, size: usize) -> Result<Patched, DetourError> 
     }
 }
 
-/// Has the update's call to the fill go to [`fill_list`]: first person an entry of the camera
-/// menu's own. After [`keep_camera`], which checked the call's bytes.
+/// has the update's call to the fill go to [`fill_list`]: first person an entry of the camera
+/// menu's own. after [`keep_camera`], which checked the call's bytes.
 ///
 /// # Safety
-/// As [`apply_asked`].
+/// as [`apply_asked`].
 unsafe fn list_first_person(base: usize) -> Result<Patched, DetourError> {
     TITLE_FILL.store(base + LIST, Relaxed);
     let call: &[u8; 5] = LIST_CALL_BYTES[LIST_CALL_AT..].try_into().expect("a five-byte call");

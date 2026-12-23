@@ -1,6 +1,6 @@
-//! Host-independent x86-64 adapter for a retail text entry.
-//! The guest uses the Win64 calling convention on every host, including Linux.
-//! Adapted from the local Morfin proxy, MIT license in the crate root.
+//! host-independent x86-64 adapter for a retail text entry.
+//! the guest uses the Win64 calling convention on every host, including Linux.
+//! adapted from the local Morfin proxy, MIT license in the crate root.
 
 use super::Dictionary;
 use std::collections::HashMap;
@@ -19,17 +19,17 @@ pub type Lookup = unsafe extern "win64" fn(u32, u32) -> *const c_void;
 struct Subtitles {
     lookup: Lookup,
     dictionary: Dictionary,
-    // The title may keep the returned address after the map grows.
+    // the title may keep the returned address after the map grows.
     proxies: Mutex<HashMap<(u32, usize), Box<ProxyTextEntry>>>,
 }
 
 static SUBTITLES: OnceLock<Subtitles> = OnceLock::new();
 
-/// Publish immutable text storage before a loader installs the callback.
-/// No platform memory operations happen in this crate.
+/// publish immutable text storage before a loader installs the callback.
+/// no platform memory operations happen in this crate.
 ///
 /// # Safety
-/// The original lookup is the verified retail function. Its entries and output
+/// the original lookup is the verified retail function. its entries and output
 /// buffers have the layout of that build, and the image remains loaded for this run.
 pub unsafe fn prepare(dictionary: Dictionary, lookup: Lookup) -> Option<Lookup> {
     SUBTITLES
@@ -134,8 +134,8 @@ unsafe extern "win64" fn proxy_slot1_get_text(
             std::mem::transmute(orig_vtable_fn(orig, 1));
         let ok = f(orig, variant, out_buf);
         if ok != 0 && !(*this).tr_ptr.is_null() {
-            // Keep the variant and all metadata supplied by the title.
-            // Only the UTF-8 pointer in the successful output changes.
+            // keep the variant and all metadata supplied by the title.
+            // only the UTF-8 pointer in the successful output changes.
             out_buf
                 .add(0x18)
                 .cast::<*const u8>()

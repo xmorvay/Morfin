@@ -1,15 +1,15 @@
-//! Input constants, gamepad state, and host input services for native mods.
+//! input constants, gamepad state, and host input services for native mods.
 
-/// Blocks keyboard input from reaching the title for one frame.
+/// blocks keyboard input from reaching the title for one frame.
 pub const BLOCK_KEYBOARD: u32 = 1 << 0;
-/// Blocks D-Pad Up/Down/Left/Right, A, and B from reaching the title for one frame.
+/// blocks D-Pad Up/Down/Left/Right, A, and B from reaching the title for one frame.
 pub const BLOCK_PAD_NAV: u32 = 1 << 1;
-/// Blocks all gamepad buttons, triggers, and sticks from reaching the title for one frame.
+/// blocks all gamepad buttons, triggers, and sticks from reaching the title for one frame.
 pub const BLOCK_ALL_PAD: u32 = 1 << 2;
-/// Blocks mouse motion, buttons, and wheel from reaching the title for one frame.
+/// blocks mouse motion, buttons, and wheel from reaching the title for one frame.
 pub const BLOCK_MOUSE: u32 = 1 << 3;
 
-/// Modifier bitmask for [`crate::actions::KeyChord`] and `ModCallbacks::on_key`.
+/// modifier bitmask for [`crate::actions::KeyChord`] and `ModCallbacks::on_key`.
 pub const MOD_CTRL: u8 = 1 << 0;
 pub const MOD_SHIFT: u8 = 1 << 1;
 pub const MOD_ALT: u8 = 1 << 2;
@@ -29,10 +29,10 @@ pub const PAD_LEFT_SHOULDER: u32 = 1 << 10;
 pub const PAD_RIGHT_SHOULDER: u32 = 1 << 11;
 pub const PAD_LEFT_THUMB: u32 = 1 << 12;
 pub const PAD_RIGHT_THUMB: u32 = 1 << 13;
-/// Navigation button subset blocked by [`BLOCK_PAD_NAV`].
+/// navigation button subset blocked by [`BLOCK_PAD_NAV`].
 pub const PAD_NAV_MASK: u32 =
     PAD_A | PAD_B | PAD_DPAD_UP | PAD_DPAD_DOWN | PAD_DPAD_LEFT | PAD_DPAD_RIGHT;
-/// Mask of all standard digital gamepad buttons.
+/// mask of all standard digital gamepad buttons.
 pub const PAD_ALL_BUTTONS: u32 = PAD_MENU
     | PAD_VIEW
     | PAD_A
@@ -48,7 +48,7 @@ pub const PAD_ALL_BUTTONS: u32 = PAD_MENU
     | PAD_LEFT_THUMB
     | PAD_RIGHT_THUMB;
 
-// Standard Windows virtual-key codes (winuser.h).
+// standard Windows virtual-key codes (winuser.h).
 pub const VK_BACK: u8 = 0x08;
 pub const VK_TAB: u8 = 0x09;
 pub const VK_RETURN: u8 = 0x0D;
@@ -173,27 +173,27 @@ pub const VK_GAMEPAD_VIEW: u8 = 0xD0;
 pub const VK_GAMEPAD_LEFT_THUMBSTICK_BUTTON: u8 = 0xD1;
 pub const VK_GAMEPAD_RIGHT_THUMBSTICK_BUTTON: u8 = 0xD2;
 
-/// Gamepad snapshot for one physical controller slot.
+/// gamepad snapshot for one physical controller slot.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Pad {
-    /// Bitmask of [`PAD_*`] flags.
+    /// bitmask of [`PAD_*`] flags.
     pub buttons: u32,
-    /// Left trigger in `0.0..=1.0`.
+    /// left trigger in `0.0..=1.0`.
     pub left_trigger: f32,
-    /// Right trigger in `0.0..=1.0`.
+    /// right trigger in `0.0..=1.0`.
     pub right_trigger: f32,
-    /// Left stick X in `-1.0..=1.0`.
+    /// left stick X in `-1.0..=1.0`.
     pub left_x: f32,
-    /// Left stick Y in `-1.0..=1.0`.
+    /// left stick Y in `-1.0..=1.0`.
     pub left_y: f32,
-    /// Right stick X in `-1.0..=1.0`.
+    /// right stick X in `-1.0..=1.0`.
     pub right_x: f32,
-    /// Right stick Y in `-1.0..=1.0`.
+    /// right stick Y in `-1.0..=1.0`.
     pub right_y: f32,
 }
 
-/// Controller vendor glyph family for button prompts.
+/// controller vendor glyph family for button prompts.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PadVendor {
@@ -215,30 +215,30 @@ impl PadVendor {
     }
 }
 
-/// Raw C-ABI table for host input queries, focus arbitration, and title input blocking.
+/// raw C-ABI table for host input queries, focus arbitration, and title input blocking.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct InputApi {
     pub ctx: usize,
-    /// Acquires (`true`) or releases (`false`) exclusive input focus for a mod UI.
+    /// acquires (`true`) or releases (`false`) exclusive input focus for a mod UI.
     pub focus: extern "C" fn(ctx: usize, active: bool) -> bool,
-    /// Blocks title inputs selected by `mask` ([`BLOCK_KEYBOARD`], etc.) for one frame.
+    /// blocks title inputs selected by `mask` ([`BLOCK_KEYBOARD`], etc.) for one frame.
     pub block_title: extern "C" fn(ctx: usize, mask: u32),
-    /// Returns whether the given Windows virtual key is currently held.
+    /// returns whether the given Windows virtual key is currently held.
     pub is_key_down: extern "C" fn(vk: u8) -> bool,
-    /// Writes the latest gamepad snapshot for `slot` into `out`; returns `false` if disconnected.
+    /// writes the latest gamepad snapshot for `slot` into `out`; returns `false` if disconnected.
     pub pad_state: unsafe extern "C" fn(slot: u32, out: *mut Pad) -> bool,
-    /// Returns the [`PadVendor`] discriminant (`u8`) for `slot`.
+    /// returns the [`PadVendor`] discriminant (`u8`) for `slot`.
     pub pad_vendor: extern "C" fn(slot: u32) -> u8,
-    /// Writes the window-relative cursor position in output pixels; returns `false` if unavailable.
+    /// writes the window-relative cursor position in output pixels; returns `false` if unavailable.
     pub pointer_pos: unsafe extern "C" fn(out_x: *mut f32, out_y: *mut f32) -> bool,
-    /// Requests the OS cursor to be shown (`true`) or restored (`false`) for this mod.
+    /// requests the OS cursor to be shown (`true`) or restored (`false`) for this mod.
     pub set_cursor_visible: extern "C" fn(ctx: usize, visible: bool),
-    /// Returns whether the title window currently has OS focus.
+    /// returns whether the title window currently has OS focus.
     pub window_focused: extern "C" fn() -> bool,
 }
 
-/// Safe Rust wrapper around [`InputApi`].
+/// safe Rust wrapper around [`InputApi`].
 #[derive(Clone, Copy)]
 pub struct Input {
     api: InputApi,

@@ -1,8 +1,8 @@
-//! End-to-end integration test loading the real compiled `mods/example-mod`
+//! end-to-end integration test loading the real compiled `mods/example-mod`
 //! `.so` cdylib through `morfin_loader::mods` (`packages::discover` -> `dlopen` ->
 //! `dlsym("pengvin_mod_entry")` -> `ModRuntime`).
 //!
-//! Build the example cdylib first:
+//! build the example cdylib first:
 //! ```sh
 //! cargo build --manifest-path mods/example-mod/Cargo.toml
 //! cargo test -p morfin-loader --test native_mod_cdylib -- --ignored
@@ -334,13 +334,13 @@ fn loads_real_example_mod_cdylib_end_to_end() {
 
     let mods_dir = tempfile::tempdir().unwrap();
 
-    // Stage `example-mod` package.
+    // stage `example-mod` package.
     let ex_pkg = mods_dir.path().join("example-mod");
     std::fs::create_dir_all(&ex_pkg).unwrap();
     std::fs::copy(example_src.join("mod.toml"), ex_pkg.join("mod.toml")).unwrap();
     std::fs::copy(&example_so, ex_pkg.join("libexample_mod.so")).unwrap();
 
-    // Mods start disabled by default until enabled in `.pengvin/state.toml`.
+    // mods start disabled by default until enabled in `.pengvin/state.toml`.
     // SAFETY: `mods_dir` contains only the freshly built `example-mod` ABI v1 cdylib.
     let disabled_runtime = unsafe { load_offline(mods_dir.path(), dummy_services()) }.unwrap();
     assert!(
@@ -349,7 +349,7 @@ fn loads_real_example_mod_cdylib_end_to_end() {
     );
     drop(disabled_runtime);
 
-    // Enable `example-mod` just as the Launcher Mods page does.
+    // enable `example-mod` just as the Launcher Mods page does.
     save_enabled_override(mods_dir.path(), "example-mod", true).unwrap();
 
     // SAFETY: `mods_dir` contains only the freshly built `example-mod` ABI v1 cdylib.
@@ -361,7 +361,7 @@ fn loads_real_example_mod_cdylib_end_to_end() {
     );
     assert!(runtime.has_overlay());
 
-    // Tick frames and verify `example-mod` renders its status badge.
+    // tick frames and verify `example-mod` renders its status badge.
     runtime.tick(1, false);
     runtime.tick(2, true);
     let counts = DrawCounts::default();
@@ -372,7 +372,7 @@ fn loads_real_example_mod_cdylib_end_to_end() {
     assert!(counts.circles.load(Ordering::Relaxed) >= 1);
     assert!(counts.texts.load(Ordering::Relaxed) >= 1);
 
-    // Press Ctrl+F7 -> triggers `toggle_hud`, hides badge, pushes toast, persists config.
+    // press Ctrl+F7 -> triggers `toggle_hud`, hides badge, pushes toast, persists config.
     runtime.keys(&[VK_CONTROL, VK_F7]);
     runtime.keys(&[]);
     runtime.tick(3, true);
@@ -398,7 +398,7 @@ fn loads_real_example_mod_cdylib_end_to_end() {
         "hotkey toggle must persist enabled = false, got:\n{saved}"
     );
 
-    // Use the native Settings bridge to re-enable `enabled`, trigger `ping`, and test hotkey capture.
+    // use the native Settings bridge to re-enable `enabled`, trigger `ping`, and test hotkey capture.
     let sections = runtime.settings_sections();
     let example_section = sections
         .iter()
@@ -426,7 +426,7 @@ fn loads_real_example_mod_cdylib_end_to_end() {
     assert!(runtime.set_config_bool(enabled_cfg, true));
     assert!(runtime.trigger_config_button(ping_cfg));
 
-    // Rebind `toggle_hud` to F8 via live hotkey capture, then reset back to default.
+    // rebind `toggle_hud` to F8 via live hotkey capture, then reset back to default.
     assert!(runtime.start_hotkey_capture(toggle_action));
     assert!(runtime.hotkey_capture_active());
     assert_eq!(runtime.capturing_hotkey(), Some(toggle_action));
@@ -483,7 +483,7 @@ fn loads_cheat_menu_and_villain_wear_cdylibs_end_to_end() {
 
     let mods_dir = tempfile::tempdir().unwrap();
 
-    // Stage both `cheat-menu` and `villain-wear` packages.
+    // stage both `cheat-menu` and `villain-wear` packages.
     for (id, src, so, lib_name) in [
         ("cheat-menu", &cheat_src, &cheat_so, "libcheat_menu.so"),
         ("villain-wear", &wear_src, &wear_so, "libvillain_wear.so"),
@@ -494,7 +494,7 @@ fn loads_cheat_menu_and_villain_wear_cdylibs_end_to_end() {
         std::fs::copy(so, pkg.join(lib_name)).unwrap();
     }
 
-    // Both mods must start disabled by default until enabled via `.pengvin/state.toml`.
+    // both mods must start disabled by default until enabled via `.pengvin/state.toml`.
     // SAFETY: `mods_dir` contains only the freshly built ABI v1.1 cdylibs.
     let disabled_runtime = unsafe { load_offline(mods_dir.path(), dummy_services()) }.unwrap();
     assert!(
@@ -503,7 +503,7 @@ fn loads_cheat_menu_and_villain_wear_cdylibs_end_to_end() {
     );
     drop(disabled_runtime);
 
-    // Enable both mods just as the Launcher Mods tab does.
+    // enable both mods just as the Launcher Mods tab does.
     save_enabled_override(mods_dir.path(), "cheat-menu", true).unwrap();
     save_enabled_override(mods_dir.path(), "villain-wear", true).unwrap();
 
@@ -520,7 +520,7 @@ fn loads_cheat_menu_and_villain_wear_cdylibs_end_to_end() {
     );
     assert!(runtime.has_overlay(), "cheat-menu provides an overlay callback");
 
-    // Verify Villain Wear registers all 7 hotkeys and live capture rebinds `toggle_studio`.
+    // verify Villain Wear registers all 7 hotkeys and live capture rebinds `toggle_studio`.
     let sections = runtime.settings_sections();
     let wear_section = sections
         .iter()
@@ -583,7 +583,7 @@ fn loads_cheat_menu_and_villain_wear_cdylibs_end_to_end() {
         "F5"
     );
 
-    // Verify Cheat Menu starts closed: no overlay draw, VK_RETURN not captured.
+    // verify Cheat Menu starts closed: no overlay draw, VK_RETURN not captured.
     let counts = DrawCounts::default();
     let surface = recording_overlay(&counts);
     runtime.overlay(&surface);
@@ -599,7 +599,7 @@ fn loads_cheat_menu_and_villain_wear_cdylibs_end_to_end() {
     );
     runtime.keys(&[]);
 
-    // Toggle Cheat Menu open via F11: captures VK_RETURN and renders its overlay canvas.
+    // toggle Cheat Menu open via F11: captures VK_RETURN and renders its overlay canvas.
     runtime.keys(&[VK_F11]);
     runtime.keys(&[]);
     runtime.keys(&[VK_RETURN]);
@@ -623,7 +623,7 @@ fn loads_cheat_menu_and_villain_wear_cdylibs_end_to_end() {
         "cheat-menu must draw its overlay canvas when open"
     );
 
-    // Toggle Cheat Menu closed via F11: stops capturing VK_RETURN and draws nothing.
+    // toggle Cheat Menu closed via F11: stops capturing VK_RETURN and draws nothing.
     runtime.keys(&[VK_F11]);
     runtime.keys(&[]);
     runtime.keys(&[VK_RETURN]);

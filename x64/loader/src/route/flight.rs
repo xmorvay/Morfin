@@ -1,5 +1,5 @@
-//! The player is teleported, not carried along: SET_ENTITY_COORDS_NO_OFFSET from every tick blocked the title after about 175 calls and its hang watchdog crashed it 30 s later.
-//! While the camera flies, StopRendering calls returning to +0x18edde6 are held back by a detour.
+//! the player is teleported, not carried along: SET_ENTITY_COORDS_NO_OFFSET from every tick blocked the title after about 175 calls and its hang watchdog crashed it 30 s later.
+//! while the camera flies, StopRendering calls returning to +0x18edde6 are held back by a detour.
 
 use morfin_heart::bench_stats::ShaderObjectCache;
 use morfin_probe::Mutex;
@@ -178,7 +178,7 @@ fn values(w: &Waypoint, near: f32) -> [f32; 5] {
     ]
 }
 
-/// Speed is capped at 3 times the slower leg's (as Fritsch and Carlson) so a long slow leg between fast ones is not overshot and run back; applied to the whole vector, not each value.
+/// speed is capped at 3 times the slower leg's (as Fritsch and Carlson) so a long slow leg between fast ones is not overshot and run back; applied to the whole vector, not each value.
 fn rates(route: &[Waypoint], i: usize) -> [f32; 5] {
     if i == 0 {
         if hold(route) > 0.0 {
@@ -334,7 +334,7 @@ pub(crate) const SITES: [(&str, usize, &[u8]); 10] = [
             0xc7, 0x05, 0x16, 0x1a, 0x2d, 0x05, 0x00, 0x00, 0x00, 0x00, 0xc3,
         ],
     ),
-    // The recursive lock every native handler takes (SCRIPT_LOCK), named by the `lea` in SET_CAM_ACTIVE's handler.
+    // the recursive lock every native handler takes (SCRIPT_LOCK), named by the `lea` in SET_CAM_ACTIVE's handler.
     (
         "Lock_Enter",
         LOCK_ENTER,
@@ -362,7 +362,7 @@ const CREATE: usize = 0x5a7_34c0;
 const DESTROY: usize = 0x57f_3240;
 const START: usize = 0x5b7_edc0;
 const STOP: usize = 0x18e_dfa0;
-/// The return address of the override's call to STOP, made only when its list of rendering scripts is empty: the one stop held back.
+/// the return address of the override's call to STOP, made only when its list of rendering scripts is empty: the one stop held back.
 const HELD_FROM: usize = 0x18e_dde6;
 const STOP_BYTES: &[u8] = &[
     0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xec, 0x28, 0x85, 0xd2, 0x75, 0x17,
@@ -373,7 +373,7 @@ const CLEAR_FOCUS: usize = 0x588_5500;
 const LOCK_ENTER: usize = 0x4b40;
 const LOCK_LEAVE: usize = 0x4d9_dab0;
 const SCRIPT_LOCK: usize = 0xaad_44e0;
-/// The byte CreateCamera wants at 1; its only writer of a 1 (+0x670e67) runs in a task registered under 0x6b55d06a, and the world runs with it 0. The body does not read it.
+/// the byte CreateCamera wants at 1; its only writer of a 1 (+0x670e67) runs in a task registered under 0x6b55d06a, and the world runs with it 0. the body does not read it.
 const CREATE_ALLOWED: usize = 0xab7_f998;
 const CREATE_BODY: usize = CREATE + 0x0f;
 const FOCUS_STATE: usize = 0xab5_6f20;
@@ -400,7 +400,7 @@ pub(crate) fn disarm() {
 }
 
 /// # Safety
-/// The title at `base` is mapped, SITES matched, and no title thread runs yet.
+/// the title at `base` is mapped, SITES matched, and no title thread runs yet.
 pub(crate) unsafe fn install_guard(base: usize) -> Result<(), crate::detour::DetourError> {
     GUARD_BASE.store(base, Ordering::Relaxed);
     // SAFETY: STOP_BYTES' first 12 are whole instructions, no branch, nothing PC-relative.
@@ -424,7 +424,7 @@ extern "win64" fn stop_guarded(dir: usize, blend_ms: u32, flag: u8, from: usize)
     if dir != 0 && dir == GUARDED.load(Ordering::Acquire) {
         let from = from.wrapping_sub(GUARD_BASE.load(Ordering::Relaxed));
         if from != HELD_FROM {
-            // Not the stop that was read: it goes on, the flight retakes the screen (`retakes=`) and the run does not count.
+            // not the stop that was read: it goes on, the flight retakes the screen (`retakes=`) and the run does not count.
             tracing::warn!(
                 "camera flight: let through a stop of the script camera, blend {blend_ms} ms, called from +{from:#x}"
             );
@@ -510,7 +510,7 @@ fn camera_call(n: &Natives<'_>, native: Native, camera: i32, rest: &[u64], retc:
 fn place(n: &Natives<'_>, camera: i32, p: &Pose) {
     let at = vector(p.at);
     camera_call(n, Native::SetCamCoord, camera, &at, 0);
-    // Radians (pitch, roll, heading), rotation order 2, a flag 0.
+    // radians (pitch, roll, heading), rotation order 2, a flag 0.
     let rot = vector([p.pitch.to_radians(), 0.0, p.heading.to_radians()]);
     camera_call(n, Native::SetCamRot, camera, &[rot[0], rot[1], 2, 0], 0);
 }
@@ -518,11 +518,11 @@ fn place(n: &Natives<'_>, camera: i32, p: &Pose) {
 const ARRIVE_M: f32 = 5.0;
 const TELEPORT_RETRY_TICKS: u32 = 60;
 const TELEPORT_MAX_TICKS: u32 = 900;
-// A faster load spends the tick cap sooner than the title takes to end the teleport, so the cap also waits this long.
+// a faster load spends the tick cap sooner than the title takes to end the teleport, so the cap also waits this long.
 const TELEPORT_MAX_WAIT: Duration = Duration::from_secs(60);
 const BENCHMARK_BOOT_LIMIT: Duration = Duration::from_secs(120);
-/// The title's intro can start after gameplay is first reported, and its
-/// camera then takes the benchmark flight over. Wait for the loading screen to
+/// the title's intro can start after gameplay is first reported, and its
+/// camera then takes the benchmark flight over. wait for the loading screen to
 /// clear and the screen to fade in, steadily, for this long before starting.
 const INTRO_SETTLE: Duration = Duration::from_secs(3);
 const CAMERA_EXCHANGE_LIMIT: Duration = Duration::from_secs(2);
@@ -642,7 +642,7 @@ impl Teleport {
         let active = w.teleport_active();
         let p = w.coords(w.player());
         let there = at_destination(p, self.to);
-        // Under way, the player is at the place for a few ticks and then put back: only an ended teleport, or one at the cap, arrives.
+        // under way, the player is at the place for a few ticks and then put back: only an ended teleport, or one at the cap, arrives.
         if active && !self.capped() {
             return Arrival::Under;
         }
@@ -737,9 +737,9 @@ pub enum BenchmarkSegment {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BenchmarkRunOutcome {
     Completed,
-    /// Map to the contract's `interrupted` reason, alongside any route or camera event.
+    /// map to the contract's `interrupted` reason, alongside any route or camera event.
     Interrupted,
-    /// The route finished with fewer than two accepted samples. Report `missing_samples` in v1.
+    /// the route finished with fewer than two accepted samples. report `missing_samples` in v1.
     NoPresentProgress {
         accepted_presents: u64,
     },
@@ -754,18 +754,18 @@ pub enum BenchmarkFlightEvent {
     RunEnded { outcome: BenchmarkRunOutcome },
 }
 
-/// Child-side callbacks installed before title startup. Callbacks must return without panicking.
+/// child-side callbacks installed before title startup. callbacks must return without panicking.
 #[derive(Debug, Clone, Copy)]
 pub struct BenchmarkFlightHooks {
     pub boot_limit: Option<Duration>,
-    /// Launcher's absolute Linux CLOCK_MONOTONIC timestamp in nanoseconds.
+    /// launcher's absolute Linux CLOCK_MONOTONIC timestamp in nanoseconds.
     pub origin_ns: u64,
     pub route_hash: fn(String),
-    /// Timestamp is in nanoseconds since `origin_ns`. The sink assigns the run-wide sequence.
+    /// timestamp is in nanoseconds since `origin_ns`. the sink assigns the run-wide sequence.
     pub event: fn(u64, BenchmarkFlightEvent),
-    /// Count accepted base presents in the half-open interval since `origin_ns`, including pending sink writes.
+    /// count accepted base presents in the half-open interval since `origin_ns`, including pending sink writes.
     pub accepted_presents: fn(start_ns: u64, end_ns: u64) -> u64,
-    /// Stop the other producers and flush their evidence through the terminal flight event before returning.
+    /// stop the other producers and flush their evidence through the terminal flight event before returning.
     pub flush: fn(),
 }
 
@@ -822,7 +822,7 @@ pub struct BenchmarkResults {
     pub origin: BenchmarkOrigin,
     pub samples: Vec<morfin_heart::bench_stats::FrameSample>,
     pub windows: Vec<morfin_heart::bench_stats::SegmentWindow>,
-    /// The run's HUD level changes, frozen with its samples.
+    /// the run's HUD level changes, frozen with its samples.
     pub hud_changes: Vec<(u64, morfin_heart::hud::Level)>,
 }
 
@@ -846,7 +846,7 @@ pub struct BenchmarkResultsHooks {
     pub update_export: fn(run_id: &str, acknowledgement: BenchmarkExportAck),
     pub input: fn(u8) -> Option<BenchmarkResultsAction>,
     pub visible: fn() -> bool,
-    /// Lets a run still saving its export finish before the results card ends the title.
+    /// lets a run still saving its export finish before the results card ends the title.
     pub before_exit: fn(),
 }
 
@@ -948,7 +948,7 @@ pub fn benchmark_results_key(key: u8) -> bool {
 }
 
 pub fn poll_benchmark_results_keys(down: &[u8]) -> bool {
-    // No card before a run was asked for: the input poll pays one load in normal play.
+    // no card before a run was asked for: the input poll pays one load in normal play.
     let Some(hooks) = RESULTS_HOOKS.get().filter(|_| requested()) else {
         return false;
     };
@@ -966,14 +966,14 @@ pub fn install_benchmark_session_hooks(
     SESSION_HOOKS.set(hooks)
 }
 
-/// Install the benchmark evidence sink for this title process.
+/// install the benchmark evidence sink for this title process.
 pub fn install_benchmark_flight_hooks(
     hooks: BenchmarkFlightHooks,
 ) -> Result<(), BenchmarkFlightHooks> {
     BENCHMARK_HOOKS.set(hooks)
 }
 
-/// Hash the actual parsed bytes with the benchmark contract's route identity domain.
+/// hash the actual parsed bytes with the benchmark contract's route identity domain.
 pub fn benchmark_route_hash(bytes: &[u8]) -> String {
     let mut hash = blake3::Hasher::new();
     hash.update(b"pengvin-benchmark-route-v1\0");
@@ -998,7 +998,7 @@ pub const BENCHMARK_INVINCIBLE: bool = true;
 static PRESENT_COUNT_READER: OnceLock<fn() -> u64> = OnceLock::new();
 static PRESENT_ID_READER: OnceLock<fn() -> Option<u64>> = OnceLock::new();
 static BENCHMARK_READY: AtomicBool = AtomicBool::new(false);
-/// Whether a run was asked for and is not done; until then no flight code runs on the script thread.
+/// whether a run was asked for and is not done; until then no flight code runs on the script thread.
 static BENCHMARK_ACTIVATED: AtomicBool = AtomicBool::new(false);
 static BENCHMARK_LOADING: AtomicBool = AtomicBool::new(false);
 static ASKS: AtomicU64 = AtomicU64::new(0);
@@ -1007,7 +1007,7 @@ pub(crate) fn requested() -> bool {
     BENCHMARK_ACTIVATED.load(Ordering::SeqCst)
 }
 
-/// A benchmark was asked for: the flight starts ticking, and a held script hook is released.
+/// a benchmark was asked for: the flight starts ticking, and a held script hook is released.
 pub fn activate() {
     ASKS.fetch_add(1, Ordering::SeqCst);
     BENCHMARK_ACTIVATED.store(true, Ordering::SeqCst);
@@ -1050,7 +1050,7 @@ pub(crate) fn configure_benchmark_probe(sample: fn() -> u64) {
     let _ = PRESENT_COUNT_READER.set(sample);
 }
 
-/// Read the most recently assigned run-local base present attempt ID, if one exists.
+/// read the most recently assigned run-local base present attempt ID, if one exists.
 pub fn install_benchmark_present_id_reader(
     reader: fn() -> Option<u64>,
 ) -> Result<(), fn() -> Option<u64>> {
@@ -1074,7 +1074,7 @@ pub fn benchmark_curtain_active() -> bool {
 }
 
 pub fn benchmark_preparation_error() -> Option<Arc<str>> {
-    // Only a requested run can fail to prepare: every present before one pays a load, not the lock.
+    // only a requested run can fail to prepare: every present before one pays a load, not the lock.
     if !requested() {
         return None;
     }
@@ -1414,7 +1414,7 @@ fn warmup_streaming(
     if elapsed >= boot_limit() {
         return Err("warmup streaming timed out");
     }
-    // The title can restore the save position after acknowledging the teleport.
+    // the title can restore the save position after acknowledging the teleport.
     Ok(match loaded_position() {
         None => Warmup::Loading,
         Some(p) if at_destination(p, destination) => Warmup::Ready(p),
@@ -1518,7 +1518,7 @@ impl Drop for BenchmarkControl {
     }
 }
 
-/// From capturing the player through retries and the return to normal play.
+/// from capturing the player through retries and the return to normal play.
 pub fn benchmark_controls_player() -> bool {
     BENCHMARK_CONTROL_COUNT.load(Ordering::Acquire) != 0
 }
@@ -1591,7 +1591,7 @@ impl PlayerPosition {
         if !std::mem::take(&mut self.conditions_applied) {
             return;
         }
-        // The bridge cannot read seconds, the weather blend, or invincibility; write them back.
+        // the bridge cannot read seconds, the weather blend, or invincibility; write them back.
         if let Some((hours, minutes)) = self.clock {
             n.set_clock(hours, minutes);
         }
@@ -1618,15 +1618,15 @@ impl PlayerPosition {
     }
 }
 
-/// The cap a returning flight puts back.
+/// the cap a returning flight puts back.
 const TITLE_MAX_WANTED_LEVEL: i32 = 5;
 
 pub(crate) fn benchmark_gameplay_ready(ped_exists: bool, n: &Natives<'_>) -> bool {
     ped_exists && collision_loaded(n, n.player())
 }
 
-// During initial loading the title can briefly report collision around a temporary
-// player, then return to the frontend. Never capture that position for restore.
+// during initial loading the title can briefly report collision around a temporary
+// player, then return to the frontend. never capture that position for restore.
 fn ready_for_warmup(since: &mut Option<Instant>, origin: BenchmarkOrigin, ready: bool, now: Instant) -> bool {
     if !ready {
         *since = None;
@@ -1663,7 +1663,7 @@ fn load_scene_active(n: &Natives<'_>) -> bool {
     native_flag(n, Native::IsLoadSceneActive)
 }
 
-/// The intro settle timer: reset whenever any of the title's intro conditions
+/// the intro settle timer: reset whenever any of the title's intro conditions
 /// is false, otherwise report whether they have held for `INTRO_SETTLE`.
 fn intro_settle(
     since: Option<Instant>,
@@ -1777,7 +1777,7 @@ pub(crate) fn start(flight: Flight) {
     if let Phase::BenchmarkStart { since, .. } = flight.phase
         && flight.launch
     {
-        // The input poll sees the frontend before the script hook can tick.
+        // the input poll sees the frontend before the script hook can tick.
         BENCHMARK_FRONTEND.get_or_init(|| Mutex::new(Some(BenchmarkFrontend::new(since))));
     }
     *slot = Some(flight);
@@ -1841,7 +1841,7 @@ fn request(request: BenchmarkRequest) -> Result<(), String> {
     std::thread::Builder::new()
         .name("benchmark-prepare".into())
         .spawn(move || {
-            // Run again is prepared already; the call still refuses it when the evidence worker is gone.
+            // run again is prepared already; the call still refuses it when the evidence worker is gone.
             let prepared = (session.prepare)();
             let route = prepared.and_then(|()| {
                 let mut route = read_benchmark_route(false)?;
@@ -1860,7 +1860,7 @@ fn request(request: BenchmarkRequest) -> Result<(), String> {
     };
     *pending = Some(preparation);
     drop(pending);
-    // After the lock drops: activate() bumps ASKS, so a hold that read the older count releases the hook again.
+    // after the lock drops: activate() bumps ASKS, so a hold that read the older count releases the hook again.
     activate();
     Ok(())
 }
@@ -1924,7 +1924,7 @@ fn replace_with_benchmark(
     Ok(())
 }
 
-/// The return teleport needs a running world; an open menu would stall it until the tick cap.
+/// the return teleport needs a running world; an open menu would stall it until the tick cap.
 fn title_menu_open() -> bool {
     crate::keyboard_events::IN_MENU.load(Ordering::Relaxed)
 }
@@ -2279,7 +2279,7 @@ impl Flight {
                     }
                     return self.abort();
                 }
-                // Once collision is ready, the intro has its own budget:
+                // once collision is ready, the intro has its own budget:
                 // passing zero keeps the collision timeout out of the wait.
                 let elapsed = if ready_at.is_some() {
                     Duration::ZERO
@@ -2304,12 +2304,12 @@ impl Flight {
                     }
                     Ok(Warmup::Ready(position)) => {
                         let now = Instant::now();
-                        // The intro budget starts when collision first reports
+                        // the intro budget starts when collision first reports
                         // ready: slow streaming must not eat into it.
                         ready_at.get_or_insert(now);
-                        // The title's intro can begin after gameplay is first
+                        // the title's intro can begin after gameplay is first
                         // reported; its camera then takes the flight over.
-                        // Wait for the loading screen to clear and the screen
+                        // wait for the loading screen to clear and the screen
                         // to fade in, steadily, before starting.
                         let loading = loading_screen(n);
                         let faded_in = screen_faded_in(n);
@@ -2360,7 +2360,7 @@ impl Flight {
                 let same_player = ped_exists && n.player() == state.ped;
                 match restore_gate(same_player, title_menu_open()) {
                     RestoreGate::WaitForGameplay => {
-                        // Never dim the menu the player has to close before the world runs again.
+                        // never dim the menu the player has to close before the world runs again.
                         BENCHMARK_LOADING.store(false, Ordering::Release);
                     }
                     RestoreGate::PlayerGone => {
@@ -2988,9 +2988,9 @@ mod tests {
             (Some(0), true, true, false, 2_000, None, false),
             (Some(0), false, false, false, 2_000, None, false),
             (Some(0), false, true, true, 2_000, None, false),
-            // A condition clearing after the window still restarts it.
+            // a condition clearing after the window still restarts it.
             (Some(0), true, true, false, 5_000, None, false),
-            // Ready -> not ready -> ready restarts the window.
+            // ready -> not ready -> ready restarts the window.
             (None, false, true, false, 1_000, Some(1_000), false),
             (Some(1_000), false, true, false, 3_999, Some(1_000), false),
             (Some(1_000), false, true, false, 4_000, Some(1_000), true),
@@ -3536,7 +3536,7 @@ mod tests {
     #[test]
     fn a_silent_launch_leaves_without_waiting_for_the_terminal_ack() {
         let now = Instant::now();
-        // The title's finish_run reads and logs the terminal ack; the flight never sees it.
+        // the title's finish_run reads and logs the terminal ack; the flight never sees it.
         let mut flight = finished_benchmark_flight();
         let mut keys = ResultsInput {
             held: 0,

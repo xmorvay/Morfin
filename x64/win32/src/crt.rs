@@ -203,7 +203,7 @@ pub(crate) unsafe extern "win64" fn _msize(ptr: *mut c_void) -> usize {
     unsafe { libc::malloc_usable_size(ptr) }
 }
 
-/// Header stored immediately before the aligned pointer returned by `_aligned_malloc`.
+/// header stored immediately before the aligned pointer returned by `_aligned_malloc`.
 #[repr(C)]
 struct AlignedHeader {
     raw: *mut u8,
@@ -776,7 +776,7 @@ pub(crate) unsafe extern "win64" fn wcscat_s(dst: *mut u16, dst_size: usize, src
     0
 }
 
-// Numbers are read as the UCRT reads them, not by glibc: Windows' `long` is 32 bits, a range
+// numbers are read as the UCRT reads them, not by glibc: Windows' `long` is 32 bits, a range
 // error and a bad argument land in the title's `errno` (glibc's is another variable), a `0x` with
 // no hex digit after it is no number at all, and nothing depends on the host's locale.
 
@@ -899,7 +899,7 @@ fn narrow_unit(c: c_char) -> u32 {
 }
 
 /// # Safety
-/// As [`read_integer`].
+/// as [`read_integer`].
 unsafe fn narrow_integer(
     s: *const c_char,
     end: *mut *mut c_char,
@@ -913,7 +913,7 @@ unsafe fn narrow_integer(
 }
 
 /// # Safety
-/// As [`read_integer`].
+/// as [`read_integer`].
 unsafe fn wide_integer(
     s: *const u16,
     end: *mut *mut u16,
@@ -1012,7 +1012,7 @@ unsafe extern "C" {
     fn strtof_l(s: *const c_char, end: *mut *mut c_char, locale: libc::locale_t) -> c_float;
 }
 
-/// The title's CRT is always in "C", so host number and date calls use it, not the process locale.
+/// the title's CRT is always in "C", so host number and date calls use it, not the process locale.
 pub(crate) fn c_locale() -> libc::locale_t {
     static C: OnceLock<usize> = OnceLock::new();
     // SAFETY: `newlocale` with no base locale; the result is kept for the process.
@@ -1272,7 +1272,7 @@ pub(crate) unsafe extern "win64" fn qsort(
     for (i, slot) in indices.iter_mut().enumerate() {
         *slot = i;
     }
-    // A merge sort of our own, not `sort_by`: Rust's sort panics on a comparator that is not a total order,
+    // a merge sort of our own, not `sort_by`: Rust's sort panics on a comparator that is not a total order,
     // which a title's may not be (a float compare meeting a NaN), and the panic would end the process.
     // MSVC's qsort returns some order for any comparator; so does this.
     // SAFETY: `ia, ib < num`, each element is `size` bytes inside `base`.

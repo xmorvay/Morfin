@@ -1,4 +1,4 @@
-//! Works only on the **title's** memory and code and the Windows API, never on the runtime's internals;
+//! works only on the **title's** memory and code and the Windows API, never on the runtime's internals;
 //! a runtime reaches it through `keyboard_events::start(image_base)` and the flags it exports.
 //!
 //! Credits: the key-cap art follows a prompt sheet by PRBC; the retail build's prompt offsets come

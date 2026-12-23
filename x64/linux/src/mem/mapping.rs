@@ -35,8 +35,8 @@ impl Mapping {
         })
     }
 
-    /// Gives the pages of `range` (offsets into the mapping; the start page-aligned) `access`.
-    /// A range reaching past the mapping is refused (`InvalidInput`) before the kernel is asked.
+    /// gives the pages of `range` (offsets into the mapping; the start page-aligned) `access`.
+    /// a range reaching past the mapping is refused (`InvalidInput`) before the kernel is asked.
     pub fn protect(&mut self, range: Range<usize>, access: Access) -> io::Result<()> {
         if range.start > range.end || range.end > self.len {
             return Err(io::Error::from(io::ErrorKind::InvalidInput));
@@ -53,7 +53,7 @@ impl Mapping {
         let (readable, writable) = slices(access);
         if prot != 0 {
             let error = io::Error::last_os_error();
-            // The kernel may refuse partway, its earlier pages already given `access`.
+            // the kernel may refuse partway, its earlier pages already given `access`.
             self.readable &= readable;
             self.writable &= writable;
             return Err(error);

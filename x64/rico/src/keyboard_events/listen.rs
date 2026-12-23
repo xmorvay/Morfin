@@ -1,6 +1,6 @@
-//! Pad sources are `0x3000..=0x3013` (triggers 0x3009 / 0x300c, sticks 0x3010 LX, 0x3011 LY, 0x3012 RX, 0x3013 RY).
-//! The word at +0xe4 is read as f32; that it is the action's value is UNCONFIRMED.
-//! Icon function (title +0x2a52d80): up to 6 numbers inline at list+0, count at list+0x18; byte arguments 5 to 9 pick the wrapper.
+//! pad sources are `0x3000..=0x3013` (triggers 0x3009 / 0x300c, sticks 0x3010 LX, 0x3011 LY, 0x3012 RX, 0x3013 RY).
+//! the word at +0xe4 is read as f32; that it is the action's value is UNCONFIRMED.
+//! icon function (title +0x2a52d80): up to 6 numbers inline at list+0, count at list+0x18; byte arguments 5 to 9 pick the wrapper.
 
 mod readers;
 mod watch;
@@ -185,7 +185,7 @@ fn log_round(base: usize, round: u32) {
 mod icons {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    /// The title's "make a prompt's icons from a list of numbers" (Series 1.0.2.1) and its first
+    /// the title's "make a prompt's icons from a list of numbers" (Series 1.0.2.1) and its first
     /// 19 bytes (eight pushes and `sub rsp, 0xe8`, all position independent).
     const MAKE_ICONS: usize = 0x2a5_2d80;
     const MAKE_ICONS_HEAD: [u8; 19] = [
@@ -195,7 +195,7 @@ mod icons {
 
     static ORIGINAL: AtomicUsize = AtomicUsize::new(0);
 
-    /// Its eleven arguments (four in registers, seven on the stack; bytes are passed widened).
+    /// its eleven arguments (four in registers, seven on the stack; bytes are passed widened).
     type MakeIcons = unsafe extern "win64" fn(
         usize,
         usize,
@@ -274,7 +274,7 @@ mod icons {
     }
 
     /// # Safety
-    /// Before the title runs; `base` is the mapped image.
+    /// before the title runs; `base` is the mapped image.
     pub(super) unsafe fn hook(base: usize) {
         // SAFETY: per the caller, before the title runs.
         let placed = unsafe {

@@ -1,4 +1,4 @@
-//! Clean-room XInput implementation (`xinput1_4.dll`, `xinput9_1_0.dll`,
+//! clean-room XInput implementation (`xinput1_4.dll`, `xinput9_1_0.dll`,
 //! `xinput1_3.dll`, `xinputuap.dll`) backed by per-slot controller snapshots
 //! published from PengVIn's GameInput host layer.
 #![allow(non_snake_case)]
@@ -55,7 +55,7 @@ pub const BATTERY_TYPE_WIRED: u8 = 0x01;
 pub const BATTERY_LEVEL_EMPTY: u8 = 0x00;
 pub const BATTERY_LEVEL_FULL: u8 = 0x03;
 
-// Standard GameInputGamepadButtons bit positions used by PengVIn's gameinput module.
+// standard GameInputGamepadButtons bit positions used by PengVIn's gameinput module.
 const GAMEINPUT_MENU: u32 = 0x0001;
 const GAMEINPUT_VIEW: u32 = 0x0002;
 const GAMEINPUT_A: u32 = 0x0004;
@@ -180,7 +180,7 @@ static SLOTS: Mutex<[Slot; XUSER_MAX_COUNT]> = Mutex::new(
 
 static ENABLED: AtomicBool = AtomicBool::new(true);
 
-/// Converts normalized GameInput button bits and analog axes into an XInput snapshot.
+/// converts normalized GameInput button bits and analog axes into an XInput snapshot.
 pub fn from_gameinput(
     buttons: u32,
     lt: f32,
@@ -244,7 +244,7 @@ fn thumb_i16(value: f32) -> i16 {
     }
 }
 
-/// Updates slot `user_index` (`0..4`). Increments `dwPacketNumber` whenever the
+/// updates slot `user_index` (`0..4`). increments `dwPacketNumber` whenever the
 /// connected status or snapshot values change. `None` marks the slot disconnected.
 pub fn set_pad_state(user_index: usize, state: Option<PadSnapshot>) {
     if user_index >= XUSER_MAX_COUNT {
@@ -271,7 +271,7 @@ pub fn set_pad_state(user_index: usize, state: Option<PadSnapshot>) {
     }
 }
 
-/// Configures per-slot input masking (`mask` zeros selected `XINPUT_GAMEPAD_*`
+/// configures per-slot input masking (`mask` zeros selected `XINPUT_GAMEPAD_*`
 /// button bits; `block_all` zeros all buttons, triggers, and sticks).
 pub fn set_pad_blocked(user_index: usize, mask: u16, block_all: bool) {
     if user_index >= XUSER_MAX_COUNT {
@@ -288,7 +288,7 @@ pub fn set_pad_blocked(user_index: usize, mask: u16, block_all: bool) {
     }
 }
 
-/// Consumes the latest pending vibration request `(left_motor, right_motor)` set
+/// consumes the latest pending vibration request `(left_motor, right_motor)` set
 /// via [`XInputSetState`] for `user_index` (`0..4`).
 pub fn take_vibration(user_index: usize) -> Option<(u16, u16)> {
     if user_index >= XUSER_MAX_COUNT {
@@ -298,7 +298,7 @@ pub fn take_vibration(user_index: usize) -> Option<(u16, u16)> {
     slots[user_index].vibration.take()
 }
 
-/// Resets all 4 controller slots to disconnected and re-enables XInput reporting.
+/// resets all 4 controller slots to disconnected and re-enables XInput reporting.
 pub fn reset_all() {
     let mut slots = SLOTS.lock().unwrap_or_else(|e| e.into_inner());
     for slot in slots.iter_mut() {
@@ -341,7 +341,7 @@ pub unsafe extern "win64" fn XInputGetState(
     ERROR_SUCCESS
 }
 
-/// Ordinal 100 (`XInputGetStateEx`): identical binary layout and contract to [`XInputGetState`].
+/// ordinal 100 (`XInputGetStateEx`): identical binary layout and contract to [`XInputGetState`].
 ///
 /// # Safety
 /// `pState` is null or a writable [`XINPUT_STATE`].
@@ -503,7 +503,7 @@ fn is_xinput_dll(dll: &str) -> bool {
 
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 
-/// Returns true once a guest module has resolved an XInput export.
+/// returns true once a guest module has resolved an XInput export.
 pub fn is_active() -> bool {
     ACTIVE.load(Ordering::Relaxed)
 }
@@ -650,12 +650,12 @@ mod tests {
         assert_eq!(state.Gamepad.sThumbLX, 12000);
         assert_eq!(state.Gamepad.sThumbRY, -32768);
 
-        // Identical snapshot does not bump dwPacketNumber.
+        // identical snapshot does not bump dwPacketNumber.
         set_pad_state(0, Some(snap1));
         assert_eq!(unsafe { XInputGetState(0, &mut state) }, ERROR_SUCCESS);
         assert_eq!(state.dwPacketNumber, pkt1);
 
-        // Changed snapshot bumps dwPacketNumber.
+        // changed snapshot bumps dwPacketNumber.
         let snap2 = PadSnapshot {
             buttons: XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B,
             ..snap1
@@ -665,7 +665,7 @@ mod tests {
         assert_eq!(state.dwPacketNumber, pkt1.wrapping_add(1));
         assert_eq!(state.Gamepad.wButtons, XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B);
 
-        // Partial button mask strips only masked buttons; block_all zeros all axes and buttons.
+        // partial button mask strips only masked buttons; block_all zeros all axes and buttons.
         set_pad_blocked(0, XINPUT_GAMEPAD_A, false);
         assert_eq!(unsafe { XInputGetState(0, &mut state) }, ERROR_SUCCESS);
         assert_eq!(state.Gamepad.wButtons, XINPUT_GAMEPAD_B);
@@ -674,7 +674,7 @@ mod tests {
         assert_eq!(state.Gamepad, XINPUT_GAMEPAD::default());
         set_pad_blocked(0, 0, false);
 
-        // Vibration round-trip via XInputSetState -> take_vibration.
+        // vibration round-trip via XInputSetState -> take_vibration.
         let vib = XINPUT_VIBRATION {
             wLeftMotorSpeed: 0x4000,
             wRightMotorSpeed: 0x8000,
@@ -693,7 +693,7 @@ mod tests {
         assert_eq!(unsafe { XInputGetState(0, &mut state) }, ERROR_SUCCESS);
         assert_eq!(state.Gamepad.wButtons, XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B);
 
-        // Capabilities, battery info, and keystroke on connected vs disconnected slots.
+        // capabilities, battery info, and keystroke on connected vs disconnected slots.
         let mut caps = XINPUT_CAPABILITIES::default();
         assert_eq!(
             unsafe { XInputGetCapabilities(0, XINPUT_FLAG_GAMEPAD, &mut caps) },
@@ -729,7 +729,7 @@ mod tests {
             ERROR_EMPTY
         );
 
-        // Disconnecting slot returns ERROR_DEVICE_NOT_CONNECTED again.
+        // disconnecting slot returns ERROR_DEVICE_NOT_CONNECTED again.
         set_pad_state(0, None);
         assert_eq!(
             unsafe { XInputGetState(0, &mut state) },

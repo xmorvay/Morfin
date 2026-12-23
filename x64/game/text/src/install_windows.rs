@@ -16,8 +16,8 @@ impl morfin_game::hooks::Image for Mapped {
 }
 
 /// # Safety
-/// The caller checked RETAIL_BLAKE3 and the image remains mapped for this
-/// process. Install before the first title thread runs.
+/// the caller checked RETAIL_BLAKE3 and the image remains mapped for this
+/// process. install before the first title thread runs.
 pub(crate) unsafe fn install_turkish_subtitles(image: &Mapped) -> Result<()> {
     #[cfg(windows)]
     use morfin_host_loader::call_site;
@@ -56,7 +56,7 @@ pub(crate) unsafe fn install_turkish_subtitles(image: &Mapped) -> Result<()> {
     let Some(callback) = (unsafe { guest::prepare(dictionary, lookup) }) else {
         return Ok(());
     };
-    // SAFETY: both functions share the guest Win64 ABI. The loader verifies
+    // SAFETY: both functions share the guest Win64 ABI. the loader verifies
     // the call bytes again, and the callback's storage lives for the process.
     match unsafe { call_site(image.base + CALL_RVA, &CALL_BYTES, callback as usize) } {
         Ok(()) if log => tracing::info!(entries, files, "subtitles: native Turkish text loaded"),

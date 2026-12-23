@@ -46,7 +46,7 @@ const TITLE: [u32; 4] = [0, 0x8000_0000, 0xffff_ffff, 0x8900_03ff];
 const MISS: u32 = u32::MAX;
 const STACK_IO: ComputeIo = ComputeIo { rsrc2: 12 << 1 | 8 << 15, threads: [64, 1, 1] };
 const RAY_IO: ComputeIo = ComputeIo { rsrc2: 12 << 1, threads: [64, 1, 1] };
-/// A slab's plane, an inverse direction and their product rounded toward zero, a step below the
+/// a slab's plane, an inverse direction and their product rounded toward zero, a step below the
 /// product rounded to nearest: with that as `tmax` the lowering hits only where the card's `Fma`
 /// is fused (`ray_nodes.rs`).
 const STEPS: [(u32, u32, u32); 2] = [(0x3f80_0001, 0x3fc0_0000, 0x3fc0_0001), (0x3f80_0800, 0x3f80_0c00, 0x3f80_1400)];
@@ -293,7 +293,7 @@ fn record(group: &Group, ray: &Ray, nodes: u64) -> [u32; 16] {
 }
 
 fn ray_input(group: &Group, rays: &[Ray], nodes: u64, input: &mut [u32]) {
-    // All 64 lanes execute the intersection. Padding with zero would make bvh64 read node 0.
+    // all 64 lanes execute the intersection. padding with zero would make bvh64 read node 0.
     let last = rays.last().expect("a nonempty ray batch");
     for (lane, words) in input.as_chunks_mut::<16>().0.iter_mut().enumerate() {
         words.copy_from_slice(&record(group, rays.get(lane).unwrap_or(last), nodes));
@@ -542,7 +542,7 @@ fn main() -> ExitCode {
         if stacked(&runner, target, &mut memory) { same += 1 } else { differ += 1 }
     }
     println!("{same} groups agree, {differ} differ");
-    // Returned, not exited with, so that the memory's handles are destroyed on a difference too.
+    // returned, not exited with, so that the memory's handles are destroyed on a difference too.
     if differ > 0 { ExitCode::FAILURE } else { ExitCode::SUCCESS }
 }
 
@@ -1879,7 +1879,7 @@ mod walk {
             print_diff("diff interpreter vs ray_query", &diff_interp_rq);
             let diff_bvh_rq = diff_results("bvh64", &bvh_out, "ray_query", &rq_out, &rays, cfg.every);
             print_diff("diff bvh64 vs ray_query", &diff_bvh_rq);
-            // Report any hit/miss divergence loudly, but only fail exit status if interpreter vs bvh64 disagrees
+            // report any hit/miss divergence loudly, but only fail exit status if interpreter vs bvh64 disagrees
             // (ray_query may have known f32 box/edge tie deltas on grazing rays, which are measured here).
         }
 

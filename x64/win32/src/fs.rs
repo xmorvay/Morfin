@@ -426,7 +426,7 @@ static DIR_CACHE_SCANS: LazyLock<Mutex<HashMap<PathBuf, usize>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 struct CachedDir {
-    /// Any lookup against a cached directory whose `mtime` still matches is
+    /// any lookup against a cached directory whose `mtime` still matches is
     /// authoritative for both positive hits and negative misses.
     mtime: (i64, i64),
     entries: HashMap<String, OsString>,
@@ -478,7 +478,7 @@ fn lookup_dir_entry(dir: &Path, component: &str) -> Option<OsString> {
         }
     }
 
-    // Scan outside the global cache mutex.
+    // scan outside the global cache mutex.
     #[cfg(test)]
     {
         *DIR_CACHE_SCANS
@@ -495,7 +495,7 @@ fn lookup_dir_entry(dir: &Path, component: &str) -> Option<OsString> {
         map.entry(lower).or_insert(name);
     }
     let found = map.get(&key).cloned();
-    // Re-read mtime after scanning so a concurrent mutation during `read_dir`
+    // re-read mtime after scanning so a concurrent mutation during `read_dir`
     // is not cached under a stale timestamp.
     let mtime_after = dir_mtime(dir).unwrap_or(mtime);
     if mtime_after == mtime {
@@ -522,7 +522,7 @@ pub fn invalidate_parent_cache(path: &Path) {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResolveMode {
     Existing,
-    /// Parent directories must exist (resolved case-insensitively); the final
+    /// parent directories must exist (resolved case-insensitively); the final
     /// leaf resolves to an existing case-variant if present, else keeps the
     /// caller's casing.
     Create,
@@ -566,7 +566,7 @@ fn parse_win_path(raw: &str) -> Result<(PathBuf, Vec<String>), u32> {
     Ok((anchor, parts))
 }
 
-/// The one settings shadow installed before the title starts. In a normal run path resolution
+/// the one settings shadow installed before the title starts. in a normal run path resolution
 /// checks an empty slot without taking a lock or doing any extra filesystem work.
 static SHADOW: std::sync::OnceLock<Shadow> = std::sync::OnceLock::new();
 
@@ -581,7 +581,7 @@ impl Shadow {
     }
 }
 
-/// Install an existing file as the title's private copy, including for aliases of `from`.
+/// install an existing file as the title's private copy, including for aliases of `from`.
 pub fn redirect(from: &Path, to: &Path) -> io::Result<()> {
     let shadow = Shadow { original: from.canonicalize()?, copy: to.canonicalize()? };
     if shadow.original == shadow.copy {
@@ -643,7 +643,7 @@ fn resolve_on_disk(win_path: &str, mode: ResolveMode) -> Result<PathBuf, u32> {
             cur.push(part);
             return Ok(cur);
         }
-        // Missing intermediate component -> PATH_NOT_FOUND; missing leaf -> FILE_NOT_FOUND.
+        // missing intermediate component -> PATH_NOT_FOUND; missing leaf -> FILE_NOT_FOUND.
         return Err(if idx < last_idx {
             ERROR_PATH_NOT_FOUND
         } else {
@@ -820,7 +820,7 @@ struct OpenFile {
     is_dir: bool,
     delete_on_close: AtomicBool,
     iocp: Mutex<Option<(Arc<Iocp>, usize)>>,
-    /// The watchers that claimed this file when the title opened it to read.
+    /// the watchers that claimed this file when the title opened it to read.
     claims: Option<Arc<file_hooks::Claims>>,
 }
 
@@ -888,7 +888,7 @@ fn get_file(handle: HANDLE) -> Option<Arc<OpenFile>> {
     crate::sync::lookup_external_handle::<OpenFile>(handle)
 }
 
-/// Host path behind a file handle, for the winmem file-mapping slice.
+/// host path behind a file handle, for the winmem file-mapping slice.
 pub(crate) fn handle_path(handle: HANDLE) -> Option<PathBuf> {
     get_file(handle).map(|file| file.path.clone())
 }
@@ -897,7 +897,7 @@ fn get_iocp(handle: HANDLE) -> Option<Arc<Iocp>> {
     crate::sync::lookup_external_handle::<Iocp>(handle)
 }
 
-/// Moves a file's own position to the end of a transfer of `count` bytes at `offset`, or to the
+/// moves a file's own position to the end of a transfer of `count` bytes at `offset`, or to the
 /// file's end for one that appended (a negative offset).
 pub(crate) fn move_position(file: HANDLE, offset: i64, count: u32) {
     if let Some(open) = get_file(file) {
@@ -909,7 +909,7 @@ pub(crate) fn move_position(file: HANDLE, offset: i64, count: u32) {
     }
 }
 
-/// Posts a finished transfer to the file's completion port, if it has one.
+/// posts a finished transfer to the file's completion port, if it has one.
 pub(crate) fn post_completion(file: HANDLE, overlapped: *mut OVERLAPPED, bytes: u32) {
     let port =
         get_file(file).and_then(|open| open.iocp.lock().unwrap_or_else(|e| e.into_inner()).clone());
@@ -930,9 +930,9 @@ fn std_fd(handle: HANDLE) -> Option<RawFd> {
     crate::sync::lookup_external_handle::<StdHandle>(handle).map(|s| s.0)
 }
 
-/// Closes a file handle and returns a clone of its file, with the watchers' claims on it: they
+/// closes a file handle and returns a clone of its file, with the watchers' claims on it: they
 /// outlive the handle, so each claim's `close` comes when the last of the handle and the returned
-/// claims is gone. None, with the handle left open, if it is not an open file or its file cannot
+/// claims is gone. none, with the handle left open, if it is not an open file or its file cannot
 /// be cloned.
 pub fn take_std_file_claimed(handle: HANDLE) -> Option<(File, Option<Arc<file_hooks::Claims>>)> {
     let arc = get_file(handle)?;
@@ -1160,7 +1160,7 @@ fn create_file_inner(path: &str, access: u32, disposition: u32, flags: u32) -> H
     }
 
     let mut opts = OpenOptions::new();
-    // Attribute-only opens (access == 0) open read-only on Linux so fstat works.
+    // attribute-only opens (access == 0) open read-only on Linux so fstat works.
     if want_write {
         opts.write(true);
         if want_read {
@@ -1205,7 +1205,7 @@ fn create_file_inner(path: &str, access: u32, disposition: u32, flags: u32) -> H
 
     match opts.open(&host) {
         Ok(file) => {
-            // Asked before the last error is set: a watcher may call into the host.
+            // asked before the last error is set: a watcher may call into the host.
             let read_only = want_read && !want_write && matches!(mode, ResolveMode::Existing);
             let claims = if read_only && file_hooks::watching() {
                 file.metadata()
@@ -1360,7 +1360,7 @@ pub unsafe extern "win64" fn ReadFile(
     } else {
         unsafe { std::slice::from_raw_parts_mut(lpBuffer.cast::<u8>(), len) }
     };
-    // The kernel writes into the title's buffer: write-watched card pages are opened for it.
+    // the kernel writes into the title's buffer: write-watched card pages are opened for it.
     let _opened = morfin_linux::mem::dirty::open(lpBuffer as usize, len);
 
     if let Some(fd) = std_fd(hFile) {
@@ -1462,9 +1462,9 @@ pub unsafe extern "win64" fn ReadFile(
 }
 
 /// `ReadFile` of a claimed file at `offset`, into `buf` (the title's buffer at `destination`):
-/// the watchers plan the read, then see and may edit its bytes. Returns the count served, or the
+/// the watchers plan the read, then see and may edit its bytes. returns the count served, or the
 /// Win32 error: a disk error as for any file, `ERROR_READ_FAULT` when a watcher fails the read.
-/// Reading at or past the end is not an error here; the watchers decide what is served.
+/// reading at or past the end is not an error here; the watchers decide what is served.
 fn read_claimed(
     claims: &file_hooks::Claims,
     file: &File,
@@ -1500,7 +1500,7 @@ fn read_claimed(
             }
         }
     }
-    // The title's buffer may hold old bytes: the watchers see zeros past what the file filled.
+    // the title's buffer may hold old bytes: the watchers see zeros past what the file filled.
     buf[filled..].fill(0);
     claims
         .after(&read, buf, filled, &cookies)
@@ -1634,7 +1634,7 @@ pub unsafe extern "win64" fn WriteFile(
 }
 
 /// # Safety
-/// Non-null `lpNewFilePointer` must be writable.
+/// non-null `lpNewFilePointer` must be writable.
 pub unsafe extern "win64" fn SetFilePointerEx(
     hFile: HANDLE,
     liDistanceToMove: i64,
@@ -1677,7 +1677,7 @@ pub unsafe extern "win64" fn SetFilePointerEx(
 }
 
 /// # Safety
-/// Non-null `lpDistanceToMoveHigh` must be readable and writable.
+/// non-null `lpDistanceToMoveHigh` must be readable and writable.
 pub unsafe extern "win64" fn SetFilePointer(
     hFile: HANDLE,
     lDistanceToMove: i32,
@@ -1729,7 +1729,7 @@ pub unsafe extern "win64" fn GetFileSizeEx(hFile: HANDLE, lpFileSize: *mut i64) 
 }
 
 /// # Safety
-/// Non-null `lpFileSizeHigh` must be writable.
+/// non-null `lpFileSizeHigh` must be writable.
 pub unsafe extern "win64" fn GetFileSize(hFile: HANDLE, lpFileSizeHigh: *mut u32) -> u32 {
     let mut size = 0i64;
     // SAFETY: `size` is a valid local pointer.
@@ -1815,7 +1815,7 @@ pub unsafe extern "win64" fn GetFileType(hFile: HANDLE) -> u32 {
 }
 
 /// # Safety
-/// Non-null output pointers must be writable.
+/// non-null output pointers must be writable.
 pub unsafe extern "win64" fn GetFileTime(
     hFile: HANDLE,
     lpCreationTime: *mut FILETIME,
@@ -1852,7 +1852,7 @@ pub unsafe extern "win64" fn GetFileTime(
 }
 
 /// # Safety
-/// Non-null timestamp pointers must be readable.
+/// non-null timestamp pointers must be readable.
 pub unsafe extern "win64" fn SetFileTime(
     hFile: HANDLE,
     _lpCreationTime: *const FILETIME,
@@ -2246,8 +2246,8 @@ pub unsafe extern "win64" fn RemoveDirectoryA(lpPathName: *const c_char) -> BOOL
     remove_dir_inner(&path)
 }
 
-// A temporary sibling in the title's storage can be on a different filesystem from the
-// settings shadow. Stage beside the destination so replacing it still publishes a whole file.
+// a temporary sibling in the title's storage can be on a different filesystem from the
+// settings shadow. stage beside the destination so replacing it still publishes a whole file.
 fn rename_with_shadow(src: &Path, dst: &Path, shadow: Option<&Shadow>) -> io::Result<()> {
     match std::fs::rename(src, dst) {
         Err(e) if e.raw_os_error() == Some(libc::EXDEV)
@@ -2381,7 +2381,7 @@ fn copy_file_inner(from: &str, to: &str, fail_if_exists: bool) -> BOOL {
         set_last_error(ERROR_FILE_EXISTS);
         return 0;
     }
-    // A file onto itself (or a hard link of it): `std::fs::copy` would
+    // a file onto itself (or a hard link of it): `std::fs::copy` would
     // truncate it first. Wine (`copy_file`) refuses it as a sharing violation.
     if let (Ok(s), Ok(d)) = (std::fs::metadata(&src), std::fs::metadata(&dst))
         && (s.dev(), s.ino()) == (d.dev(), d.ino())
@@ -2461,9 +2461,9 @@ pub fn hresult_from_win32(code: u32) -> i32 {
     }
 }
 
-/// Native `CopyFile2`: [`CopyFileW`] with `COPY_FILE_FAIL_IF_EXISTS` from the
+/// native `CopyFile2`: [`CopyFileW`] with `COPY_FILE_FAIL_IF_EXISTS` from the
 /// parameters, as an `HRESULT` (`S_OK`, or `HRESULT_FROM_WIN32` of the last
-/// error). As Wine (`copy_file`), the progress routine is never called, the
+/// error). as Wine (`copy_file`), the progress routine is never called, the
 /// cancel flag never read, and the other copy flags are ignored.
 /// # Safety
 /// `pwszExistingFileName` and `pwszNewFileName` must be null or NUL-terminated
@@ -2493,8 +2493,8 @@ pub unsafe extern "win64" fn CopyFile2(
     }
 }
 
-/// `lpFileName`. Never replaces (`ERROR_ALREADY_EXISTS`, as Windows); a
-/// directory cannot be linked (`ERROR_ACCESS_DENIED`). The security
+/// `lpFileName`. never replaces (`ERROR_ALREADY_EXISTS`, as Windows); a
+/// directory cannot be linked (`ERROR_ACCESS_DENIED`). the security
 /// attributes are ignored.
 /// # Safety
 /// `lpFileName` and `lpExistingFileName` must be null or NUL-terminated UTF-16.
@@ -2538,7 +2538,7 @@ pub unsafe extern "win64" fn CreateHardLinkW(
     }
 }
 
-/// Where a symbolic link to the Windows path `target` points on Linux: a
+/// where a symbolic link to the Windows path `target` points on Linux: a
 /// relative target stays relative (`\` made `/`), as Wine keeps it; an
 /// absolute one is resolved, or, if it does not exist (Windows allows a
 /// dangling link), mapped component by component without the lookup.
@@ -2556,11 +2556,11 @@ fn symlink_target(target: &str) -> Result<PathBuf, u32> {
     Ok(path)
 }
 
-/// Native `CreateSymbolicLinkW`: `symlink(2)` at `lpSymlinkFileName` to
-/// `lpTargetFileName`. Returns a `BOOLEAN`. `SYMBOLIC_LINK_FLAG_DIRECTORY`
+/// native `CreateSymbolicLinkW`: `symlink(2)` at `lpSymlinkFileName` to
+/// `lpTargetFileName`. returns a `BOOLEAN`. `SYMBOLIC_LINK_FLAG_DIRECTORY`
 /// and `SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE` are accepted (a Linux
 /// link has no kind and needs no privilege); other flags are ignored, as
-/// Wine does. An existing name is `ERROR_ALREADY_EXISTS`.
+/// Wine does. an existing name is `ERROR_ALREADY_EXISTS`.
 /// # Safety
 /// `lpSymlinkFileName` and `lpTargetFileName` must be null or NUL-terminated
 /// UTF-16.
@@ -2603,7 +2603,7 @@ pub unsafe extern "win64" fn CreateSymbolicLinkW(
     }
 }
 
-/// one `ERROR_INVALID_HANDLE`. As Wine, a null `lpMode` changes nothing and
+/// one `ERROR_INVALID_HANDLE`. as Wine, a null `lpMode` changes nothing and
 /// succeeds, and the collection count and timeout are ignored.
 /// # Safety
 /// `lpMode` must be null or readable.
@@ -2991,7 +2991,7 @@ pub unsafe extern "win64" fn GetDiskFreeSpaceW(
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn GetLogicalDrives() -> u32 {
     logical_drives_mask()
 }
@@ -3533,7 +3533,7 @@ pub unsafe extern "win64" fn GetQueuedCompletionStatusEx(
     1
 }
 
-/// Returns the result of an `OVERLAPPED` operation (our `pread`/`pwrite`
+/// returns the result of an `OVERLAPPED` operation (our `pread`/`pwrite`
 /// operations complete synchronously, so this reads `Internal`/`InternalHigh`).
 /// # Safety
 /// `lpOverlapped` must be readable; `lpNumberOfBytesTransferred` writable.
@@ -3560,7 +3560,7 @@ pub unsafe extern "win64" fn GetOverlappedResult(
 }
 
 /// # Safety
-/// Same as [`GetOverlappedResult`].
+/// same as [`GetOverlappedResult`].
 pub unsafe extern "win64" fn GetOverlappedResultEx(
     hFile: HANDLE,
     lpOverlapped: *const OVERLAPPED,
@@ -3572,7 +3572,7 @@ pub unsafe extern "win64" fn GetOverlappedResultEx(
     unsafe { GetOverlappedResult(hFile, lpOverlapped, lpNumberOfBytesTransferred, 1) }
 }
 
-/// Native `CancelIo`: all `fs` I/O completes synchronously, so nothing is pending.
+/// native `CancelIo`: all `fs` I/O completes synchronously, so nothing is pending.
 /// # Safety
 /// `hFile` must be a valid handle (or invalid).
 pub unsafe extern "win64" fn CancelIo(hFile: HANDLE) -> BOOL {
@@ -3584,7 +3584,7 @@ pub unsafe extern "win64" fn CancelIo(hFile: HANDLE) -> BOOL {
     1
 }
 
-/// Native `CancelIoEx`: no pending I/O to cancel -> `ERROR_NOT_FOUND` (matches Win32).
+/// native `CancelIoEx`: no pending I/O to cancel -> `ERROR_NOT_FOUND` (matches Win32).
 /// # Safety
 /// `hFile` must be a valid handle (or invalid).
 pub unsafe extern "win64" fn CancelIoEx(hFile: HANDLE, _lpOverlapped: *const OVERLAPPED) -> BOOL {
@@ -3601,7 +3601,7 @@ static STD_OUT_OVERRIDE: AtomicUsize = AtomicUsize::new(0);
 static STD_ERR_OVERRIDE: AtomicUsize = AtomicUsize::new(0);
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn GetStdHandle(nStdHandle: u32) -> HANDLE {
     match nStdHandle {
         STD_INPUT_HANDLE => {
@@ -3636,7 +3636,7 @@ pub unsafe extern "win64" fn GetStdHandle(nStdHandle: u32) -> HANDLE {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn SetStdHandle(nStdHandle: u32, handle: HANDLE) -> BOOL {
     match nStdHandle {
         STD_INPUT_HANDLE => STD_IN_OVERRIDE.store(handle as usize, Ordering::Relaxed),
@@ -3651,12 +3651,12 @@ pub unsafe extern "win64" fn SetStdHandle(nStdHandle: u32, handle: HANDLE) -> BO
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn AreFileApisANSI() -> BOOL {
     0
 }
 
-/// The host's standard streams are pipes/files, never a console: failing
+/// the host's standard streams are pipes/files, never a console: failing
 /// `GetConsoleMode` is what steers CRTs to the file APIs.
 ///
 /// # Safety
@@ -3671,7 +3671,7 @@ pub unsafe extern "win64" fn GetConsoleMode(_handle: HANDLE, mode: *mut u32) -> 
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`.
+/// none needed; `unsafe` matches `windows-sys`.
 pub unsafe extern "win64" fn GetConsoleOutputCP() -> u32 {
     65001
 }
@@ -3774,7 +3774,7 @@ pub fn from_std_file(file: File, path: PathBuf) -> HANDLE {
 
 /// `CloseHandle` lives in [`crate::sync::resolve`] (N04) and closes all handles
 /// registered here through N04's unified handle table.
-/// A stable non-null token; the loader's search path is fixed (title dir,
+/// a stable non-null token; the loader's search path is fixed (title dir,
 /// then the ASI shadow folder), so directory additions change nothing.
 ///
 /// # Safety
@@ -3811,7 +3811,7 @@ fn ini_key_of(line: &str) -> Option<(&str, &str)> {
     Some((trimmed[..sep].trim(), trimmed[sep + 1..].trim()))
 }
 
-/// What `GetPrivateProfileString` answers, without its last NUL: a value, or the names of a
+/// what `GetPrivateProfileString` answers, without its last NUL: a value, or the names of a
 /// section's keys or of the file's sections, each with a NUL after it.
 fn profile_string(
     section: Option<&str>,
@@ -3855,8 +3855,8 @@ fn profile_string(
     }
 }
 
-/// Copies what fits of `units` and a NUL after it; returns how many units came before the NUL.
-/// A list of names that does not fit ends in two NULs, so that a walk over it finds its end.
+/// copies what fits of `units` and a NUL after it; returns how many units came before the NUL.
+/// a list of names that does not fit ends in two NULs, so that a walk over it finds its end.
 ///
 /// # Safety
 /// `out` is null or has room for `out_len` units.
@@ -3885,7 +3885,7 @@ unsafe fn copy_profile_string<T: Copy + Default>(
 }
 
 /// # Safety
-/// Wide pointers follow the `GetPrivateProfileStringW` contract.
+/// wide pointers follow the `GetPrivateProfileStringW` contract.
 pub unsafe extern "win64" fn GetPrivateProfileStringW(
     section: *const u16,
     key: *const u16,
@@ -3915,7 +3915,7 @@ pub unsafe extern "win64" fn GetPrivateProfileStringW(
 }
 
 /// # Safety
-/// Narrow pointers follow the `GetPrivateProfileStringA` contract.
+/// narrow pointers follow the `GetPrivateProfileStringA` contract.
 pub unsafe extern "win64" fn GetPrivateProfileStringA(
     section: *const c_char,
     key: *const c_char,
@@ -3970,7 +3970,7 @@ fn leading_integer(text: &str) -> u32 {
 }
 
 /// # Safety
-/// Wide pointers follow the `GetPrivateProfileIntW` contract.
+/// wide pointers follow the `GetPrivateProfileIntW` contract.
 pub unsafe extern "win64" fn GetPrivateProfileIntW(
     section: *const u16,
     key: *const u16,
@@ -3999,7 +3999,7 @@ pub unsafe extern "win64" fn GetPrivateProfileIntW(
 }
 
 /// # Safety
-/// Wide pointers follow the `WritePrivateProfileStringW` contract.
+/// wide pointers follow the `WritePrivateProfileStringW` contract.
 pub unsafe extern "win64" fn WritePrivateProfileStringW(
     section: *const u16,
     key: *const u16,
@@ -4019,7 +4019,7 @@ pub unsafe extern "win64" fn WritePrivateProfileStringW(
 }
 
 /// # Safety
-/// Narrow pointers follow the `WritePrivateProfileStringA` contract.
+/// narrow pointers follow the `WritePrivateProfileStringA` contract.
 pub unsafe extern "win64" fn WritePrivateProfileStringA(
     section: *const c_char,
     key: *const c_char,
@@ -4052,7 +4052,7 @@ fn write_profile_string(
         set_last_error(ERROR_FILE_NOT_FOUND);
         return 0;
     };
-    // Only a file that is not there starts empty.
+    // only a file that is not there starts empty.
     let bytes = match std::fs::read(&resolved) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
@@ -4115,7 +4115,7 @@ fn write_profile_string(
     if !text.is_empty() {
         text.push_str(newline);
     }
-    // A file read one character a byte is written the same way, so the rest of it stays as it was.
+    // a file read one character a byte is written the same way, so the rest of it stays as it was.
     let bytes = if std::str::from_utf8(&bytes).is_ok() {
         Ok(text.into_bytes())
     } else {
@@ -4974,10 +4974,10 @@ pub(crate) mod tests {
         let file_path = file.to_str().unwrap();
         let log = Arc::new(std::sync::Mutex::new(Vec::new()));
         let taken = || std::mem::take(&mut *log.lock().unwrap());
-        // The registry is shared with tests running at once: claim only this test's folder.
+        // the registry is shared with tests running at once: claim only this test's folder.
         let mut watcher = Logged::new("w", &log, 3);
         watcher.claims.0 = dir_path.into();
-        /// Unwatches on drop, so a failed assertion leaves the shared registry clean.
+        /// unwatches on drop, so a failed assertion leaves the shared registry clean.
         struct Watching(u64);
         impl Drop for Watching {
             fn drop(&mut self) {
@@ -5043,7 +5043,7 @@ pub(crate) mod tests {
         assert_eq!(taken(), ["w close 13"], "the second claim's own token");
     }
 
-    /// `ReadFile` on a claimed file. The registry is shared with the tests running at once: each
+    /// `ReadFile` on a claimed file. the registry is shared with the tests running at once: each
     /// watcher claims only its own test's file.
     mod readfile {
         use super::*;
@@ -5053,7 +5053,7 @@ pub(crate) mod tests {
         type PlanFn = fn(&Read<'_>) -> Plan;
         type AfterFn = fn(&Read<'_>, &mut [u8], usize) -> Option<usize>;
 
-        /// A read as a watcher's `after` saw it.
+        /// a read as a watcher's `after` saw it.
         #[derive(Debug, PartialEq)]
         struct Seen {
             kind: ReadKind,
@@ -5066,7 +5066,7 @@ pub(crate) mod tests {
             filled: usize,
         }
 
-        /// Claims one path and edits its reads by the test's rules.
+        /// claims one path and edits its reads by the test's rules.
         struct Edits {
             path: String,
             plan: PlanFn,
@@ -5107,7 +5107,7 @@ pub(crate) mod tests {
             }
         }
 
-        /// A registered watcher, unwatched on drop so a failed assertion leaves the registry
+        /// a registered watcher, unwatched on drop so a failed assertion leaves the registry
         /// clean.
         struct Watching(Arc<Edits>, u64);
 
@@ -5132,7 +5132,7 @@ pub(crate) mod tests {
             Plan::AsUsual
         }
 
-        /// Writes 0xAA over the first byte, if there is one, and serves what was filled.
+        /// writes 0xAA over the first byte, if there is one, and serves what was filled.
         fn mark(_: &Read<'_>, out: &mut [u8], filled: usize) -> Option<usize> {
             if let Some(first) = out.first_mut() {
                 *first = 0xAA;
@@ -5140,7 +5140,7 @@ pub(crate) mod tests {
             Some(filled)
         }
 
-        /// A 32-byte file holding 0, 1, ..., 31.
+        /// a 32-byte file holding 0, 1, ..., 31.
         fn data_file(dir: &TempDir, name: &str) -> PathBuf {
             let path = dir.path().join(name);
             std::fs::write(&path, (0..32).collect::<Vec<u8>>()).unwrap();
@@ -5153,7 +5153,7 @@ pub(crate) mod tests {
             h
         }
 
-        /// Reads into `buf`: overlapped at `at`, or else at the file position.
+        /// reads into `buf`: overlapped at `at`, or else at the file position.
         fn read(h: HANDLE, buf: &mut [u8], at: Option<u64>) -> (BOOL, u32) {
             let mut ov = OVERLAPPED::default();
             let ov_ptr = match at {
@@ -5270,7 +5270,7 @@ pub(crate) mod tests {
                     Plan::Skip
                 }
             }
-            /// At 8 and 32: serves the whole buffer, the first half of it its own; adds nothing
+            /// at 8 and 32: serves the whole buffer, the first half of it its own; adds nothing
             /// elsewhere.
             fn half_at_8_and_32(read: &Read<'_>, out: &mut [u8], filled: usize) -> Option<usize> {
                 if read.offset != 8 && read.offset != 32 {
@@ -5289,7 +5289,7 @@ pub(crate) mod tests {
             assert_eq!(read(h, &mut whole, None), (1, 32));
             assert_eq!(whole.to_vec(), (0..32).collect::<Vec<u8>>());
 
-            // Inside the file, a skipped read reads nothing: the watcher's own bytes, then zeros.
+            // inside the file, a skipped read reads nothing: the watcher's own bytes, then zeros.
             let mut inside = [0xFF; 8];
             assert_eq!(read(h, &mut inside, Some(8)), (1, 8));
             assert_eq!(inside, [0x5A, 0x5A, 0x5A, 0x5A, 0, 0, 0, 0]);
@@ -5305,7 +5305,7 @@ pub(crate) mod tests {
             );
             assert_eq!(position(h), 48);
 
-            // Where the watcher adds nothing, the claimed file ends as any file does.
+            // where the watcher adds nothing, the claimed file ends as any file does.
             let mut ov = OVERLAPPED::default();
             ov.Anonymous.Anonymous.Offset = 48;
             let mut n = 0u32;

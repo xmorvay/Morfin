@@ -1,7 +1,7 @@
 use morfin_shader::{HostGfx, ShaderOptions};
 use sha2::{Digest, Sha256};
 
-// Compute 470, final gather with transmission (a119f4b5).
+// compute 470, final gather with transmission (a119f4b5).
 const TRANSMISSION_LEN: usize = 18_240;
 const TRANSMISSION_SHA256: [u8; 32] = [
     0xde, 0xf3, 0x48, 0xb3, 0xb5, 0x2b, 0x37, 0x54, 0x23, 0x42, 0x64, 0x3e, 0x63, 0x7d, 0x3b, 0x29,

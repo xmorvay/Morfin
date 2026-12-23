@@ -1,15 +1,15 @@
-//! Sign (title): stick right -> yaw delta negative, stick up -> pitch delta positive; mouse raw counts are +x right, +y down (`yaw += -dx * k`, `pitch += -dy * k`).
+//! sign (title): stick right -> yaw delta negative, stick up -> pitch delta positive; mouse raw counts are +x right, +y down (`yaw += -dx * k`, `pitch += -dy * k`).
 
 use morfin_probe::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-// Title RVAs (Series 1.0.2.1): S's update 0x14420a0e0 calls aggregator 0x140e4e3d0(S+0xa70, ...) at +0x420a142;
+// title RVAs (Series 1.0.2.1): S's update 0x14420a0e0 calls aggregator 0x140e4e3d0(S+0xa70, ...) at +0x420a142;
 // normal look component update at +0x98a67c yields S = [component + 0x58] + 0x1250 (S+0x10 yaw, S+0x14 pitch; agg+0x90 last-input clock, agg+0x94 moving flag).
 const AGG_CALL: usize = 0x420_a142;
 const AGG: usize = 0x0e4_e3d0;
 const LOOK_CALL: usize = 0x098_a67c;
 const LOOK_UPDATE: usize = 0x098_a6d0;
-// S = owner + 0x1250; aggregator = S + 0xa70 (turn delta yaw/pitch in radians at +0/+4).
+// s = owner + 0x1250; aggregator = S + 0xa70 (turn delta yaw/pitch in radians at +0/+4).
 const S_IN_OWNER: usize = 0x1250;
 const AGG_IN_S: usize = 0xa70;
 
@@ -42,7 +42,7 @@ pub(crate) fn player_look_state() -> Option<usize> {
     (agg != 0).then(|| agg - AGG_IN_S)
 }
 
-// Camera counts after applying the run's mouse sensitivity and, while aiming, aim sensitivity.
+// camera counts after applying the run's mouse sensitivity and, while aiming, aim sensitivity.
 static PENDING: Mutex<(f64, f64)> = Mutex::new((0.0, 0.0));
 
 struct Last {
@@ -107,7 +107,7 @@ pub fn aiming_now() -> bool {
     base != 0 && aiming(base)
 }
 
-/// Whether INPUT_AIM is held (its value > 0.5), read as the title reads it: context [0x14a02cf08],
+/// whether INPUT_AIM is held (its value > 0.5), read as the title reads it: context [0x14a02cf08],
 /// handle ctx+0x2a50+4·52, action = [ctx+0x308] + index·0x160, value entry 0 at +4.
 fn aiming(base: usize) -> bool {
     // SAFETY: reads of the game's own input objects, on the game's thread, each pointer checked
@@ -164,7 +164,7 @@ extern "win64" fn after_aggregate(agg: usize) {
     let yaw = (-dx * k) as f32;
     let pitch = (-dy * k * f64::from(t.turn_y_ratio) * if t.turn_invert_y { -1.0 } else { 1.0 }) as f32;
     let delta = agg as *mut f32;
-    // The aggregator's factors (agg+0x20, +0x30: it multiplies the delta by them in place).
+    // the aggregator's factors (agg+0x20, +0x30: it multiplies the delta by them in place).
     // SAFETY: the game's aggregator object, on the game's thread, inside the update using it.
     unsafe {
         let f = [
@@ -282,7 +282,7 @@ fn log_second(aim: bool, dx: f64, dy: f64, yaw: f32, pitch: f32) {
     }
 }
 
-/// In a vehicle the look update 0x14420a0e0 writes the camera orientation S+0x1b90 over the base yaw node's source S+0x1c88
+/// in a vehicle the look update 0x14420a0e0 writes the camera orientation S+0x1b90 over the base yaw node's source S+0x1c88
 /// (+0x420a189) before it evaluates the base block S+0x40 (`call 0x1420b7a00` at +0x420a191), undoing the mouse's turn;
 /// while the mouse moved, the view saved at S+0x1ba8 (+0x420a147) is put back first.
 const BASE_EVAL_CALL: usize = 0x420_a191;
@@ -436,7 +436,7 @@ pub unsafe fn install(base: usize) {
         return;
     };
     capture_owner.extend_from_slice(&jump);
-    // 2. Aggregator call stub:
+    // 2. aggregator call stub:
     //   push rbx; mov rbx, rcx; sub rsp, 0x20; mov rax, AGG; call rax;
     //   mov rcx, rbx; mov rax, after_aggregate; call rax; add rsp, 0x20; pop rbx; ret
     let agg = page + 0x40;
@@ -445,7 +445,7 @@ pub unsafe fn install(base: usize) {
     s.extend_from_slice(&[0xff, 0xd0, 0x48, 0x89, 0xd9, 0x48, 0xb8]);
     s.extend_from_slice(&(after_aggregate as *const () as usize as u64).to_le_bytes());
     s.extend_from_slice(&[0xff, 0xd0, 0x48, 0x83, 0xc4, 0x20, 0x5b, 0xc3]);
-    // 3. One thunk per caller of the set: mov r8d, caller; mov rax, look_at_set; jmp rax.
+    // 3. one thunk per caller of the set: mov r8d, caller; mov rax, look_at_set; jmp rax.
     let thunk = |i: usize| page + 0x180 + 0x20 * i;
     let thunks: Vec<Vec<u8>> = (0..SET_CALLS.len())
         .map(|i| {
@@ -549,7 +549,7 @@ pub unsafe fn install(base: usize) {
     tracing::info!(target: "turn", stubs = %ok.join(" "), set_calls = %look_at, base_eval_installed, tune = ?crate::mouse_tune::current(), "mouse turn installed: mouse motion is added to the title's turn delta");
 }
 
-/// The binoculars' look state is [look-at + 0x20]; `0x140ed5040` builds the camera's matrix from it ([camera + 0x58]).
+/// the binoculars' look state is [look-at + 0x20]; `0x140ed5040` builds the camera's matrix from it ([camera + 0x58]).
 fn view_look_state() -> Option<usize> {
     recent_view().map(|view| view.state).filter(|&state| state != 0)
 }
@@ -564,30 +564,30 @@ pub(crate) fn in_alt_view() -> bool {
     on
 }
 
-/// The look state the mouse turns now: the binoculars' while they are up, else the player's.
+/// the look state the mouse turns now: the binoculars' while they are up, else the player's.
 fn mouse_look_state() -> Option<usize> {
     view_look_state().or_else(player_look_state)
 }
 
-/// A weapon's aim: the mouse is the aim there, and the title's aim help is skipped while it moves.
-/// Unarmed, the aim key locks on to a person (the greet and emote wheel actions are on then).
+/// a weapon's aim: the mouse is the aim there, and the title's aim help is skipped while it moves.
+/// unarmed, the aim key locks on to a person (the greet and emote wheel actions are on then).
 fn weapon_aim() -> bool {
     let (greet, emote_wheel) = crate::keyboard_events::unarmed_parts();
     aiming_now() && !(greet && emote_wheel)
 }
 
-/// Whether the title points the camera the mouse turns, so the mouse keeps off it and pushes the
+/// whether the title points the camera the mouse turns, so the mouse keeps off it and pushes the
 /// right stick instead, as a pad's stick would ([`lock_on_flick`]): the title then decides what
 /// the push does (the next target, breaking away, nothing), as it does for a pad.
 ///
-/// The title's own act decides, not a guess at its mode: a set of that look state by any of the
+/// the title's own act decides, not a guess at its mode: a set of that look state by any of the
 /// set's callers ([`SET_CALLS`]: a lock-on, an object held to look at, a scripted view) hands the
-/// camera over ([`Steering`]). Two views keep the mouse: a weapon's aim and the Alt view, whose
+/// camera over ([`Steering`]). two views keep the mouse: a weapon's aim and the Alt view, whose
 /// picker has its own path ([`alt_view_stick`]).
 fn title_steers() -> bool {
     let (steered, key_hold, gap) = {
         let mut s = STEERING.lock().unwrap_or_else(|e| e.into_inner());
-        // The key matters only to a lock-on already held by it.
+        // the key matters only to a lock-on already held by it.
         let key = s.key_hold && crate::keyboard_events::aim_key_held();
         let steered = s.steers(std::time::Instant::now(), key);
         (steered, s.key_hold, s.longest_gap)
@@ -615,14 +615,14 @@ fn title_steers() -> bool {
     on
 }
 
-/// How long after the title's last set of the look state it still has the camera: the look-at
+/// how long after the title's last set of the look state it still has the camera: the look-at
 /// (title +0x975f0d) sets only when the direction it wants has moved past a small step since its
 /// last set, so a steady lock-on sets in bursts, not every frame.
 const STEER_GAP: std::time::Duration = std::time::Duration::from_millis(500);
 
-/// Who has the camera the mouse turns, from the title's sets of it: the title, from a set, while
+/// who has the camera the mouse turns, from the title's sets of it: the title, from a set, while
 /// its sets keep coming ([`STEER_GAP`]) or while the aim key held at a set stays held (a lock-on
-/// lasts while its key does, as with a pad's trigger). A run of sets that a weapon's aim was part
+/// lasts while its key does, as with a pad's trigger). a run of sets that a weapon's aim was part
 /// of stays the mouse's to its end: the look-at's aim help sets once more as the aim ends.
 struct Steering {
     last_set: Option<std::time::Instant>,
@@ -652,7 +652,7 @@ impl Steering {
         self.last_set.is_some_and(|at| now.duration_since(at) < STEER_GAP)
     }
 
-    /// Whether the sets now are a weapon's aim's (the mouse keeps the camera through them).
+    /// whether the sets now are a weapon's aim's (the mouse keeps the camera through them).
     fn weapon(&self, now: std::time::Instant) -> bool {
         self.weapon_run && self.recent(now)
     }
@@ -666,7 +666,7 @@ impl Steering {
 static STEERING: Mutex<Steering> = Mutex::new(Steering::new());
 static LAST_SET: Mutex<Option<(usize, std::time::Instant)>> = Mutex::new(None);
 
-/// A lock-on: the title points the camera while the aim key holds it.
+/// a lock-on: the title points the camera while the aim key holds it.
 pub fn lock_on_now() -> bool {
     title_steers() && STEERING.lock().unwrap_or_else(|e| e.into_inner()).key_hold
 }
@@ -688,7 +688,7 @@ pub fn alt_view_stick(flick: &mut Flick, enabled: bool) -> Option<(f32, f32)> {
 fn view_stick(flick: &mut Flick, enabled: bool, dx: f64, dy: f64) -> Option<(f32, f32)> {
     let alt = enabled && in_alt_view();
     if enabled && !alt {
-        // Weapon aim can briefly take the camera during the same held lock-on.
+        // weapon aim can briefly take the camera during the same held lock-on.
         if !title_steers() {
             return None;
         }
@@ -696,7 +696,7 @@ fn view_stick(flick: &mut Flick, enabled: bool, dx: f64, dy: f64) -> Option<(f32
         let hold = std::time::Duration::from_secs_f32(t.lockon_flick_ms.max(16.0) / 1000.0);
         return lock_on_flick(flick, dx, dy, std::time::Instant::now(), hold, f64::from(t.lockon_flick_counts));
     }
-    // Another view owns the stick. Neither a partial motion nor a held push belongs to the next target.
+    // another view owns the stick. neither a partial motion nor a held push belongs to the next target.
     *flick = Flick::default();
     if !alt || (dx == 0.0 && dy == 0.0) {
         return None;
@@ -725,7 +725,7 @@ fn lock_on_flick(
     if let Some((dir, at)) = f.push {
         let since = now.duration_since(at);
         if since < hold {
-            // Extend the push in proportion to travel along its direction. Even a fast
+            // extend the push in proportion to travel along its direction. even a fast
             // sweep must release within one hold interval of the last movement.
             let along = dx * f64::from(dir.0) - dy * f64::from(dir.1);
             if along > 0.0 {
@@ -739,7 +739,7 @@ fn lock_on_flick(
         }
         f.push = None;
     }
-    // The first poll after a gap can already carry motion.
+    // the first poll after a gap can already carry motion.
     if f.last_motion.is_some_and(|at| now.duration_since(at) >= hold) {
         f.sum = (0.0, 0.0);
         f.last_motion = None;
@@ -792,7 +792,7 @@ fn recent_view() -> Option<LookAt> {
 }
 
 static LOOK_AT_ORIGINAL: AtomicUsize = AtomicUsize::new(0);
-/// The look-at's update and its first 19 bytes (three pushes, `sub rsp, 0x50`, two `vmovaps` to
+/// the look-at's update and its first 19 bytes (three pushes, `sub rsp, 0x50`, two `vmovaps` to
 /// the stack: position independent).
 const LOOK_AT_UPDATE: usize = 0x097_5e60;
 const LOOK_AT_UPDATE_HEAD: [u8; 19] = [
@@ -816,14 +816,14 @@ unsafe extern "win64" fn look_at_update(this: usize) {
 
 static MOVED_AT: Mutex<Option<std::time::Instant>> = Mutex::new(None);
 
-/// `0x145720c90(S, &[yaw, pitch])` sets a look state's yaw and pitch outright. Its four callers
+/// `0x145720c90(S, &[yaw, pitch])` sets a look state's yaw and pitch outright. its four callers
 /// (Series 1.0.2.1), reached through virtual tables: the look-at (title +0x975e60: a lock-on, an
 /// object held to look at, the Alt view's icons, a scripted view such as the boat's plane), the
 /// aim's look-at (+0xed4c80, the same code for another component: it sets while a weapon aims and
 /// for up to 3 s after), and two that copy an orientation into an owner's look
-/// state (owner + 0x1250), not seen setting yet. A set of the look state the mouse turns hands the
+/// state (owner + 0x1250), not seen setting yet. a set of the look state the mouse turns hands the
 /// camera to the title ([`title_steers`]), except the aim's: with a weapon the mouse is the aim.
-/// Where the mouse keeps the camera (a weapon's aim and its look-at, the Alt view) the set is
+/// where the mouse keeps the camera (a weapon's aim and its look-at, the Alt view) the set is
 /// skipped while the mouse has moved within [`LOOK_AT_HOLD`].
 const SET_CALLS: [(usize, &str); 4] = [
     (0x097_5fd6, "look-at"),
@@ -831,7 +831,7 @@ const SET_CALLS: [(usize, &str); 4] = [
     (0x0ed_4d7f, "aim look-at"),
     (0x322_354f, "0x143222d50"),
 ];
-/// The aim's look-at in [`SET_CALLS`].
+/// the aim's look-at in [`SET_CALLS`].
 const AIM_LOOK_AT: usize = 2;
 const LOOK_AT_SET: usize = 0x572_0c90;
 const LOOK_AT_HOLD: std::time::Duration = std::time::Duration::from_millis(250);
@@ -870,7 +870,7 @@ unsafe extern "win64" fn look_at_set(look_state: usize, angles: usize, site: u32
     unsafe { std::mem::transmute::<usize, LookAtSet>(base + LOOK_AT_SET)(look_state, angles) };
 }
 
-/// Once a second while the title sets look states: per caller, its sets, those of the look state
+/// once a second while the title sets look states: per caller, its sets, those of the look state
 /// the mouse turns, and those skipped.
 fn count_set(site: usize, ours: bool, skipped: bool) {
     struct Counts {
@@ -926,7 +926,7 @@ mod tests {
             }
         }
 
-        // A fast sweep cannot hold past one interval after the last movement along it.
+        // a fast sweep cannot hold past one interval after the last movement along it.
         for (dx, dy, extended) in [(1.0, 0.0, false), (0.0, 50.0, false), (-60.0, 0.0, false), (200.0, 0.0, true)] {
             let mut f = Flick::default();
             let mut step = |ms, x, y| {
@@ -951,7 +951,7 @@ mod tests {
         let right = Some((1.0, 0.0));
         for (ms, dx, want) in [
             (0, 40.0, None),
-            (120, 10.0, None), // No idle poll between motions.
+            (120, 10.0, None), // no idle poll between motions.
             (121, 40.0, right),
             (240, -50.0, right),
             (241, -50.0, None),

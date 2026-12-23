@@ -15,7 +15,7 @@ pub struct Settings {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WindowSystem {
-    /// Wayland where there is one, but X11 under gamescope: gamescope offers HDR10 only to X11 windows (through its
+    /// wayland where there is one, but X11 under gamescope: gamescope offers HDR10 only to X11 windows (through its
     /// WSI layer) and no color management to Wayland ones.
     #[default]
     Auto,

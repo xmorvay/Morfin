@@ -1071,7 +1071,7 @@ pub(crate) struct SpirvTranslateOptions {
     pub vs_out_config: u32,
     pub dispatch_threads: bool,
     pub ps_per_sample: bool,
-    /// The pipeline's blend reads a second source (`SRC1_*`): see `ShaderOptions::ps_dual_source`.
+    /// the pipeline's blend reads a second source (`SRC1_*`): see `ShaderOptions::ps_dual_source`.
     pub ps_dual_source: bool,
     pub table_cbvs: Vec<morfin_shader::UsedResource>,
     pub variants: Option<morfin_shader::Variants>,
@@ -1432,7 +1432,7 @@ struct TitleBatch {
     index: usize,
     prefix_cmds: usize,
     completion: Option<(VkSemaphore, u64)>,
-    /// The sampled run and present boundary the batch was enqueued under, not the ones current
+    /// the sampled run and present boundary the batch was enqueued under, not the ones current
     /// when it is sent.
     mark: Option<crate::frame::PresentMark>,
 }
@@ -1465,7 +1465,7 @@ impl TitleBatch {
         };
         let mut commands = Vec::with_capacity(batch.command_buffer_info_count as usize + 2);
         if batch.command_buffer_info_count != 0 {
-            // The caller keeps the original title command slice alive through the submit.
+            // the caller keeps the original title command slice alive through the submit.
             commands.extend_from_slice(unsafe {
                 std::slice::from_raw_parts(
                     batch.p_command_buffer_infos,
@@ -1647,7 +1647,7 @@ fn init_backend() -> Result<VkBackend, String> {
     let made = make_backend(&mut why).ok_or_else(|| {
         if why.is_empty() { "the d3d12x backend was not made".into() } else { why }
     });
-    // The title's store hook wakes this thread and must never have to spawn it.
+    // the title's store hook wakes this thread and must never have to spawn it.
     crate::d3d12x::queue::start_drain();
     made
 }
@@ -2026,7 +2026,7 @@ impl VkBackend {
         (res == VK_SUCCESS && cmd != 0).then_some(cmd)
     }
 
-    /// Mesa's common command pool keeps freed command buffers (`vk_command_buffer_recycle_or_destroy`); trimming the pool destroys them.
+    /// mesa's common command pool keeps freed command buffers (`vk_command_buffer_recycle_or_destroy`); trimming the pool destroys them.
     pub(crate) fn free_command_buffers(&self, pool: VkCommandPool, cmds: &[VkCommandBuffer]) {
         if pool == VK_NULL_HANDLE || cmds.is_empty() {
             return;
@@ -2453,7 +2453,7 @@ impl VkBackend {
             });
             slots.last_mut()?
         };
-        // The existing lane timeline protects marker command buffers and their query pool from reuse in flight.
+        // the existing lane timeline protects marker command buffers and their query pool from reuse in flight.
         clock.reset(Arc::get_mut(&mut slot.query)?, epoch);
         slot.point = Some(point);
         Some((slot.markers, Arc::clone(&slot.query)))
@@ -2606,7 +2606,7 @@ impl VkBackend {
         }).as_ref()
     }
 
-    /// The mesh stream's size, once a draw has needed it.
+    /// the mesh stream's size, once a draw has needed it.
     pub(crate) fn mesh_stream_bytes(&self) -> Option<u64> {
         self.mesh_scratch.get()?.as_ref().map(|buffer| buffer.size)
     }
@@ -2620,12 +2620,12 @@ impl VkBackend {
         )
     }
 
-    /// The card's own per-pixel sample mask, where the translation does not read it as a push word.
+    /// the card's own per-pixel sample mask, where the translation does not read it as a push word.
     pub(crate) fn quad_mask_on_card(&self) -> Option<crate::vk::ffi::PFN_vkCmdSetQuadMaskPENGVIN> {
         self.fns.cmd_set_quad_mask.filter(|_| !self.shader_target.quad_mask_word)
     }
 
-    /// The console's rect list is drawn as triangles behind a geometry stage of ours.
+    /// the console's rect list is drawn as triangles behind a geometry stage of ours.
     pub(crate) fn rects_through_our_stage(&self) -> bool {
         !self.ctx.host().provider.rect_lists_on_card && self.ctx.geometry_shader
     }
@@ -2670,7 +2670,7 @@ impl VkBackend {
             offset: 0,
             size: SHARED_PUSH_RANGE_BYTES,
         };
-        // A binary is read from 16-byte aligned memory.
+        // a binary is read from 16-byte aligned memory.
         let aligned: Vec<u128>;
         let (code_type, code_size, p_code): (u32, usize, *const c_void) = match desc.code {
             ShaderCode::Spirv(words) => {
@@ -2745,7 +2745,7 @@ impl VkBackend {
         if res != VK_SUCCESS || size == 0 {
             return Err(format!("vkGetShaderBinaryDataEXT failed for the size ({res}, {size} bytes)"));
         }
-        // The driver writes to 16-byte aligned memory.
+        // the driver writes to 16-byte aligned memory.
         let mut aligned = vec![0u128; size.div_ceil(16)];
         let asked = size;
         let res = unsafe {
@@ -2869,7 +2869,7 @@ impl VkBackend {
             img_desc.usage,
             img_desc.is_cube,
         );
-        /// Size and alignment by image shape.
+        /// size and alignment by image shape.
         type Requirements = std::collections::HashMap<(u32, u32, u32, u32, u32, u32, u32, u32, u32, bool), Option<(u64, u64)>>;
         static CACHE: morfin_probe::Mutex<Option<Requirements>> = morfin_probe::Mutex::new(None);
         {
@@ -2917,8 +2917,8 @@ impl VkBackend {
         place: Option<(u64, u64)>,
     ) -> Option<[crate::vk::NativeImage; 2]> {
         let (at, room) = bound_image_placement(self.ctx.host().provider, place).ok()?;
-        // Like other shared depth aliases, the pair can stay at the title's address
-        // even with targets on card. Never trade local depth for writes over PCIe.
+        // like other shared depth aliases, the pair can stay at the title's address
+        // even with targets on card. never trade local depth for writes over PCIe.
         if !crate::um::mapped(at as usize, room as usize)
             || crate::um::placed(at as usize, room as usize).card != room
         {
@@ -2981,15 +2981,15 @@ impl VkBackend {
                 if !crate::um::mapped(va as usize, room as usize) {
                     "unmapped"
                 } else if let Some((memory, offset, kind)) = crate::um::identity_memory_at(va, room) {
-                    // The CPU reads linear targets and writes linear volumes at this address.
+                    // the CPU reads linear targets and writes linear volumes at this address.
                     if let Some(pitch) = crate::resource::console_linear_row_pitch(desc) {
                         match crate::vk::NativeImage::create_bound_linear(self.ctx, img_desc, memory, offset, room, kind, pitch) {
                             Ok(image) => return Some((std::sync::Arc::new(image), "bound_linear")),
                             Err(why) => {
                                 linear_refused(va, desc, &why);
-                                // An optimal image bound here would misread the title's linear rows.
-                                // The title writes these volumes on the CPU and reads them on the GPU.
-                                // This upload does not copy GPU writes back to title memory.
+                                // an optimal image bound here would misread the title's linear rows.
+                                // the title writes these volumes on the CPU and reads them on the GPU.
+                                // this upload does not copy GPU writes back to title memory.
                                 if img_desc.image_type == crate::vk::ffi::VK_IMAGE_TYPE_3D {
                                     return held("held_linear_volume");
                                 }
@@ -3019,7 +3019,7 @@ impl VkBackend {
         held(reason)
     }
 
-    /// Aliases an existing shared `kind 7` allocation for placed resources whose `create_bound` fell back (HTILE/metadata size).
+    /// aliases an existing shared `kind 7` allocation for placed resources whose `create_bound` fell back (HTILE/metadata size).
     pub(crate) fn create_native_image_aliased_from(
         &self,
         desc: &crate::resource::ResourceDesc,
@@ -3192,7 +3192,7 @@ pub(crate) fn translate_gfx10_to_spirv(
     translate_with(code, opts, false)
 }
 
-/// For a stage's size only: a literal sampler's slot, once asked for, is kept for every later run,
+/// for a stage's size only: a literal sampler's slot, once asked for, is kept for every later run,
 /// and one refused stops the store keeping binaries; patching it changes no word count.
 pub(crate) fn translate_gfx10_unpatched_compiled(
     code: &[u8],
@@ -3569,7 +3569,7 @@ pub(crate) fn present_planes(
                 })
             })
             .collect();
-        // The title's planes decide the output, the splash's or not: over an HDR title the splash is HDR10 too.
+        // the title's planes decide the output, the splash's or not: over an HDR title the splash is HDR10 too.
         let output = crate::vk::compose::Output::for_planes(&shown);
         crate::vk::compose::scene_first(&mut shown);
         let ui = shown.last().copied();
@@ -3719,7 +3719,7 @@ struct Slab {
     next: usize,
 }
 
-/// Bump arena over unified memory guaranteeing `GPU VA == CPU VA`; with `card`, below 4 GiB on the card.
+/// bump arena over unified memory guaranteeing `GPU VA == CPU VA`; with `card`, below 4 GiB on the card.
 pub(crate) struct UnifiedArena {
     card: bool,
     chunk: usize,
@@ -3853,7 +3853,7 @@ pub(crate) fn topology_type(topology: u32) -> u32 {
     }
 }
 
-/// Converts a D3D12 `Shader4ComponentMapping` (3 bits per channel, 0=R,1=G,2=B,3=A,4=0,5=1)
+/// converts a D3D12 `Shader4ComponentMapping` (3 bits per channel, 0=R,1=G,2=B,3=A,4=0,5=1)
 /// into a Vulkan `VkComponentMapping` (0=IDENTITY,1=ZERO,2=ONE,3=R,4=G,5=B,6=A).
 pub(crate) fn d3d12_swizzle_to_vk(mapping: u32) -> VkComponentMapping {
     let ch = |shift: u32| match (mapping >> shift) & 7 {
@@ -3878,10 +3878,10 @@ pub(crate) use crate::d3d12x::descriptors::native::patch_native_ssharp as patch_
 #[cfg(test)]
 pub(crate) use crate::d3d12x::descriptors::to_vk_sampler_desc as vk_sampler_desc;
 
-/// The sizes to try for the mesh stream, the largest first. A card of 8 GiB has room for a whole batch of a dense
+/// the sizes to try for the mesh stream, the largest first. a card of 8 GiB has room for a whole batch of a dense
 /// scene: demand can double from one frame to the next, and what does not fit is not drawn.
 fn mesh_stream_mib(local_mib: u64) -> &'static [u64] {
-    // Such a card reports a little less than 8 GiB.
+    // such a card reports a little less than 8 GiB.
     if local_mib > 7 << 10 { &[256, 128, 64, 32, 16] } else { &[128, 64, 32, 16] }
 }
 
@@ -3889,7 +3889,7 @@ fn mesh_stream_mib(local_mib: u64) -> &'static [u64] {
 mod mesh_stream_tests {
     use super::mesh_stream_mib;
 
-    /// In play one batch asked for 221 MiB the frame a scene changed, before any limit could follow.
+    /// in play one batch asked for 221 MiB the frame a scene changed, before any limit could follow.
     #[test]
     fn a_card_of_8_gib_holds_the_most_a_batch_asked_for_in_play() {
         assert!(mesh_stream_mib(8176)[0] > 221);
@@ -3918,7 +3918,7 @@ fn console_linear_readback_target(
     Some((va, room, layout))
 }
 
-/// Targets on card ([`crate::vk::memory::targets_on_card`]): which render targets and depth buffers went to card-only memory, and which stayed in
+/// targets on card ([`crate::vk::memory::targets_on_card`]): which render targets and depth buffers went to card-only memory, and which stayed in
 /// title memory, counted as they are made and logged at most every 10 s.
 pub(crate) fn note_target_place(desc: &crate::resource::ResourceDesc, image: &crate::vk::NativeImage, reason: &'static str) {
     targets_on_card::note(desc, image, reason);
@@ -3937,7 +3937,7 @@ mod targets_on_card {
         crate::vk::VkContext::global().is_ok_and(crate::vk::memory::targets_on_card)
     }
 
-    /// When on: a render target or depth buffer is held (at an address of ours) instead of bound at the title's
+    /// when on: a render target or depth buffer is held (at an address of ours) instead of bound at the title's
     /// address, unless the console lays it out linear (the title's CPU reads those) or it is a shared depth alias.
     pub(super) fn kept_off_title_address(desc: &crate::resource::ResourceDesc) -> bool {
         on()
@@ -3963,7 +3963,7 @@ mod targets_on_card {
         } else if usage & VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT != 0 {
             "depth"
         } else if usage & VK_IMAGE_USAGE_STORAGE_BIT != 0 && desc.flags & 0x4 != 0 {
-            // Counted only: UAV-only textures (the title's compute outputs, our depth twins) never move.
+            // counted only: UAV-only textures (the title's compute outputs, our depth twins) never move.
             if image.memory_size >= 1 << 20 { "storage (UAV only, 1 MiB or more)" } else { "storage (UAV only, under 1 MiB)" }
         } else {
             return;
@@ -4223,7 +4223,7 @@ mod tests {
             changed,
             [(literals[0].word_offset, 7), (literals[1].word_offset, 9)]
         );
-        // Sizing reads the unpatched translation: the patch changes no size it is scheduled by.
+        // sizing reads the unpatched translation: the patch changes no size it is scheduled by.
         let size = crate::d3d12x::compiler::StageSize::of;
         assert_eq!(size(&compiled.words), size(&unpatched));
     }
@@ -4345,7 +4345,7 @@ mod tests {
         assert_eq!(waits.as_slice(), &[(0xA, 5), (0xB, 9), (0xC, 1)]);
         assert_eq!(signals.as_slice(), &[(0xF0, 7), (0xE0, 4), (0xFF, 12)]);
 
-        // With ordered_completion, lane_sem (last) splits into an empty trailing batch,
+        // with ordered_completion, lane_sem (last) splits into an empty trailing batch,
         // which RADV still coalesces into a single CS.
         let batches = [
             crate::d3d12x::sends::Batch {
@@ -4364,7 +4364,7 @@ mod tests {
 
 }
 
-/// Whether `vkCmdWriteTimestamp2` + `vkCmdCopyQueryPoolResultsToMemoryKHR` is valid on a queue
+/// whether `vkCmdWriteTimestamp2` + `vkCmdCopyQueryPoolResultsToMemoryKHR` is valid on a queue
 /// family: require a full 64-bit timestamp counter (`timestampValidBits >= 64`, matching the
 /// profiler's query-stamp rule so 64-bit deltas never wrap), positive `timestampPeriod`, and a
 /// queue family with `VK_QUEUE_GRAPHICS_BIT` or `VK_QUEUE_COMPUTE_BIT`.

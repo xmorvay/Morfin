@@ -42,8 +42,8 @@ impl Memory {
     }
 
     /// # Safety
-    /// No request writes them: `self` is out of its `Arc`, so no [`Hold`]
-    /// names it. Requests have written every byte: the memory is not zeroed
+    /// no request writes them: `self` is out of its `Arc`, so no [`Hold`]
+    /// names it. requests have written every byte: the memory is not zeroed
     /// when taken.
     pub(super) unsafe fn bytes(&self) -> &[u8] {
         // SAFETY: `taken`'s allocation, live while `self` is; the caller's
@@ -392,7 +392,7 @@ impl Shelf {
         len: usize,
         end: usize,
     ) -> Option<Lookup> {
-        // A buffer whose every byte has landed and that waits for a
+        // a buffer whose every byte has landed and that waits for a
         // request still holding it is named by no new request.
         let draining = !buffers.draining.is_empty()
             && buffers

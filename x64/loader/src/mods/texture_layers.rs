@@ -4,7 +4,7 @@ use std::sync::atomic::Ordering;
 
 use morfin_mod::layers::{TextureLayer, TextureLayersApi};
 
-/// The largest side of a layer.
+/// the largest side of a layer.
 const MAX_SIDE: u32 = 4096;
 const MAX_BOXES: u32 = 8192;
 
@@ -37,7 +37,7 @@ unsafe extern "C" fn laid_ffi(ctx: usize, width: u32, height: u32) -> u64 {
 
 type Read = (u32, u32, Vec<u8>, Vec<[u32; 4]>);
 
-/// The mod's layer, if its sizes hold together; no boxes are one of the whole picture.
+/// the mod's layer, if its sizes hold together; no boxes are one of the whole picture.
 ///
 /// # Safety
 /// `layer` is null or names `size` readable bytes, and its pointers as many items as it says.

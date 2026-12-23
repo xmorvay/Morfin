@@ -5,7 +5,7 @@ use std::io;
 use std::ops::Range;
 use std::os::fd::{AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
 
-/// The calling thread's Linux tid. Async-signal-safe.
+/// the calling thread's Linux tid. async-signal-safe.
 pub fn tid() -> u32 {
     // SAFETY: `gettid` takes no arguments and cannot fail.
     unsafe { libc::syscall(libc::SYS_gettid) as u32 }
@@ -31,7 +31,7 @@ pub fn egid() -> u32 {
     unsafe { libc::getegid() }
 }
 
-/// A CPU mask as the kernel's `cpu_set_t` holds it: bit `c % 64` of word `c / 64` for CPU `c`.
+/// a CPU mask as the kernel's `cpu_set_t` holds it: bit `c % 64` of word `c / 64` for CPU `c`.
 pub type CpuMask = [u64; libc::CPU_SETSIZE as usize / 64];
 
 pub fn affinity(tid: i32) -> io::Result<CpuMask> {
@@ -132,7 +132,7 @@ pub fn set_fair_slice(tid: u32, slice_ns: u64) -> io::Result<()> {
     Ok(())
 }
 
-/// Names the calling thread; the kernel keeps 15 bytes and refuses a longer name.
+/// names the calling thread; the kernel keeps 15 bytes and refuses a longer name.
 pub fn set_thread_name(name: &CStr) -> io::Result<()> {
     // SAFETY: our own pthread, and a NUL-terminated name the kernel only reads.
     match unsafe { libc::pthread_setname_np(libc::pthread_self(), name.as_ptr()) } {
@@ -141,7 +141,7 @@ pub fn set_thread_name(name: &CStr) -> io::Result<()> {
     }
 }
 
-/// Leaves the process's user and network namespaces for new ones of its own. The kernel refuses
+/// leaves the process's user and network namespaces for new ones of its own. the kernel refuses
 /// it (`EINVAL`) once the process has a second thread.
 pub fn unshare_user_net() -> io::Result<()> {
     // SAFETY: integer flags only; these two touch no memory, fd or filesystem state of ours.
@@ -155,7 +155,7 @@ pub fn stack() -> io::Result<Range<usize>> {
     let mut address: *mut libc::c_void = std::ptr::null_mut();
     let mut size = 0usize;
     // SAFETY: the attribute is a local the first call initialises and the last destroys; the
-    // stack's address and size are written into locals of ours. Nothing is dereferenced.
+    // stack's address and size are written into locals of ours. nothing is dereferenced.
     let code = unsafe {
         let mut attr: libc::pthread_attr_t = std::mem::zeroed();
         match libc::pthread_getattr_np(libc::pthread_self(), &mut attr) {
@@ -189,8 +189,8 @@ pub fn memfd(name: &CStr, flags: libc::c_uint, bytes: usize) -> io::Result<File>
     Ok(file)
 }
 
-/// Copies our own memory at `at` into `into` through the kernel, which refuses (`EFAULT`) what
-/// is not mapped readable instead of faulting. Says how many bytes it copied.
+/// copies our own memory at `at` into `into` through the kernel, which refuses (`EFAULT`) what
+/// is not mapped readable instead of faulting. says how many bytes it copied.
 pub fn read_own(at: usize, into: &mut [u8]) -> io::Result<usize> {
     let local = libc::iovec {
         iov_base: into.as_mut_ptr().cast(),
@@ -235,19 +235,19 @@ fn install_atexit() {
     }
 }
 
-/// Ensures [`flush_before_exit`] runs on `std::process::exit` / C `exit()`.
+/// ensures [`flush_before_exit`] runs on `std::process::exit` / C `exit()`.
 pub(crate) fn ensure_exit_flush() {
     install_atexit();
 }
 
-/// Registers a callback that drains buffered logs before [`exit_now`], [`abort_now`], `exec`,
+/// registers a callback that drains buffered logs before [`exit_now`], [`abort_now`], `exec`,
 /// and any `std::process::exit` / C `exit()` (via `libc::atexit`).
 pub fn register_exit_flush(f: fn()) {
     EXIT_FLUSH.store(f as usize, Ordering::Release);
     install_atexit();
 }
 
-/// Stops any active hidraw rumble and runs the registered pre-exit flush callback, if any.
+/// stops any active hidraw rumble and runs the registered pre-exit flush callback, if any.
 pub fn flush_before_exit() {
     crate::input::pad::stop_active_hid_rumble();
     let ptr = EXIT_FLUSH.load(Ordering::Acquire);
@@ -258,7 +258,7 @@ pub fn flush_before_exit() {
     }
 }
 
-/// Ends the process now with `code`: flushes any registered log writer and writes profile data
+/// ends the process now with `code`: flushes any registered log writer and writes profile data
 /// (in `-Cprofile-generate` builds), then calls `_exit(code)` without running destructors.
 pub fn exit_now(code: i32) -> ! {
     flush_before_exit();
@@ -267,7 +267,7 @@ pub fn exit_now(code: i32) -> ! {
     unsafe { libc::_exit(code) }
 }
 
-/// Flushes any registered log writer, then terminates the process with `abort(3)`.
+/// flushes any registered log writer, then terminates the process with `abort(3)`.
 pub fn abort_now() -> ! {
     flush_before_exit();
     // SAFETY: `abort` terminates the process and does not return.

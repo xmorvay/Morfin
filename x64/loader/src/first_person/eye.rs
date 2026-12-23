@@ -1,39 +1,39 @@
-//! The eye stays in front of the head in first person where a context of the title's gives it no
+//! the eye stays in front of the head in first person where a context of the title's gives it no
 //! offset: dancing at a radio, for one.
 //!
-//! What the title does (retail build, image offsets): its first-person camera (vtable +0x65b5f10,
+//! what the title does (retail build, image offsets): its first-person camera (vtable +0x65b5f10,
 //! made by +0x41fa9c0; updated only in first person) puts the eye at an offset from the point near
-//! the head that it follows. An object of the camera's at `+0xae0` (vtable +0x65b8c60, made by
+//! the head that it follows. an object of the camera's at `+0xae0` (vtable +0x65b8c60, made by
 //! +0x58596f0) gives that offset in the camera's frame (+0x4a8c10: x, y ahead, z up), each axis a
-//! value node's (base + add) x weight. The bases of y and z (the nodes `+0x3e0` and `+0x28`) are
+//! value node's (base + add) x weight. the bases of y and z (the nodes `+0x3e0` and `+0x28`) are
 //! bound (the binding at the node's `+0x18 + 0x48`: the camera's `+0xf20` and `+0xb68`, vtable
-//! +0x66e1a50) to the top of a stack of layers, 0 with none. The rules of the camera's contexts
+//! +0x66e1a50) to the top of a stack of layers, 0 with none. the rules of the camera's contexts
 //! push them: a rule's entry (+0x1545de0) calls +0x1545e20, the binding's push, with the binding,
 //! a descriptor of the rule's (vtable +0x6641410, its value `+0x18`) and the entry.
 //!
-//! The rules of the camera's contexts are of one class (vtable +0x65bb790): each has its
+//! the rules of the camera's contexts are of one class (vtable +0x65bb790): each has its
 //! descriptors of x, y and z at `+0xb0`, `+0x90` and `+0xd0`, pushed by +0x427f1f0, and its
-//! definition at `+0x48`, from which its update (+0x427e020) sets their values. On foot one rule
+//! definition at `+0x48`, from which its update (+0x427e020) sets their values. on foot one rule
 //! gives y 0.05 and z 0.149, which follow the camera's pitch: about 0 and 0.05 looking ahead, 0.05
 //! and 0.19 looking straight down, where the eye then sits some 0.18 m ahead of the point it
-//! follows and the body below is in view. A rule pushes its descriptors once, as the camera becomes
+//! follows and the body below is in view. a rule pushes its descriptors once, as the camera becomes
 //! its target; the first time the camera is made, before the rule ever updated them, so both are 0
-//! then. Dancing at the radio switches on a context whose rule's definition has the flag at `+0xb8`
+//! then. dancing at the radio switches on a context whose rule's definition has the flag at `+0xb8`
 //! set, with which the update gives all three 0 (+0x427e502): pushed on top, the eye sits at the
-//! point it follows, inside the neck with the head hidden. Looking down shows the inside of the
+//! point it follows, inside the neck with the head hidden. looking down shows the inside of the
 //! shirt's collar (seen in play, the bindings' layers and values read from the title's memory while
 //! dancing and not).
 //!
-//! So that call (+0x1545e04) goes to [`push`]: the push as the title makes it, unless the binding
+//! so that call (+0x1545e04) goes to [`push`]: the push as the title makes it, unless the binding
 //! is the base of the first-person camera's y or z, the descriptor's value is 0 and the descriptor
-//! is a rule's whose definition has that flag. The layer below stays on top, and the eye keeps its
-//! offset on foot, pitch and all. A rule without the flag is pushed even at 0, as the on-foot one
+//! is a rule's whose definition has that flag. the layer below stays on top, and the eye keeps its
+//! offset on foot, pitch and all. a rule without the flag is pushed even at 0, as the on-foot one
 //! is at its first push: it gets its values at its next update, where one left out would be gone
-//! until the view next came back to first person. The title's other entries, for these bindings
+//! until the view next came back to first person. the title's other entries, for these bindings
 //! and every other, are pushed as before; a layer is dropped by its binding once its entries are
 //! gone (+0x4f58e40), so one never pushed leaves nothing behind.
 //!
-//! Before anything is written: the entry's function to its end, the push it calls, and where the
+//! before anything is written: the entry's function to its end, the push it calls, and where the
 //! camera's constructor, its object's and their nodes' put the vtable, the object, the nodes and
 //! the bindings, the offset's reads of the two bases, and where the on-foot rule's push finds its
 //! descriptors, and the rule's update from where it reads its definition to where it sets the
@@ -45,33 +45,33 @@ use std::sync::atomic::Ordering::Relaxed;
 
 use super::{DetourError, Patched, failed, fnv};
 
-/// The entry's call of the binding's push (image offset) and its bytes.
+/// the entry's call of the binding's push (image offset) and its bytes.
 pub(super) const SITE: usize = 0x154_5e04;
 const CALL: [u8; 5] = [0xe8, 0x17, 0x00, 0x00, 0x00];
-/// The binding's push: (binding, descriptor, entry), through the binding's vtable.
+/// the binding's push: (binding, descriptor, entry), through the binding's vtable.
 const PUSH: usize = 0x154_5e20;
 type Push = unsafe extern "win64" fn(usize, usize, usize);
 
-/// The first-person camera's vtable, and where its bindings of the eye's y and z bases are.
+/// the first-person camera's vtable, and where its bindings of the eye's y and z bases are.
 const CAMERA: usize = 0x65b_5f10;
 const BASES: [usize; 2] = [0xf20, 0xb68];
-/// The rules' descriptor of a value: its vtable, and the value's field (an `f32`).
+/// the rules' descriptor of a value: its vtable, and the value's field (an `f32`).
 const DESCRIPTOR: usize = 0x664_1410;
 const VALUE: usize = 0x18;
-/// The rules' class (vtable), where a rule keeps its descriptors of a value and its definition,
+/// the rules' class (vtable), where a rule keeps its descriptors of a value and its definition,
 /// and the definition's flag (a byte) with which the rule's update gives every value 0.
 const RULE_CLASS: usize = 0x65b_b790;
 const RULE_VALUES: [usize; 3] = [0x90, 0xb0, 0xd0];
 const RULE_DEFINITION: usize = 0x48;
 const NO_OFFSET: usize = 0xb8;
 
-/// The image's base, set before the call is patched.
+/// the image's base, set before the call is patched.
 static BASE: OnceLock<usize> = OnceLock::new();
-/// How many pushes left out are logged.
+/// how many pushes left out are logged.
 const LOGGED: u64 = 4;
 static LEFT_OUT: AtomicU64 = AtomicU64::new(0);
 
-/// Whether the push of `descriptor`'s value onto `binding` is left out: the binding is one of the
+/// whether the push of `descriptor`'s value onto `binding` is left out: the binding is one of the
 /// first-person camera's eye bases, the value 0, and the descriptor a rule's whose definition
 /// gives it no offset.
 /// `read` reads a qword of the title's memory (none: unreadable); `base` is the image's.
@@ -104,7 +104,7 @@ fn read(at: usize) -> Option<u64> {
     crate::title_read::read(at as u64, &mut bytes).then(|| u64::from_le_bytes(bytes))
 }
 
-/// The entry's call of the binding's push.
+/// the entry's call of the binding's push.
 unsafe extern "win64" fn push(binding: usize, descriptor: usize, entry: usize) {
     let Some(&base) = BASE.get() else {
         return;
@@ -121,7 +121,7 @@ unsafe extern "win64" fn push(binding: usize, descriptor: usize, entry: usize) {
 }
 
 /// # Safety
-/// As [`super::apply_asked`].
+/// as [`super::apply_asked`].
 pub(super) unsafe fn apply(base: usize, size: usize) -> Result<Patched, DetourError> {
     let regions = [
         (0x154_5de0, 0x35, 0xa912_a859_c593_96d3), // the entry: the call, then its flag
@@ -162,7 +162,7 @@ mod tests {
     const RULE: usize = 0x9_1000_0000;
     const DEFINITION: usize = 0x9_2000_0000;
 
-    /// The title's memory: a camera of vtable `camera` with a binding `eye` bytes in at `BINDING`,
+    /// the title's memory: a camera of vtable `camera` with a binding `eye` bytes in at `BINDING`,
     /// and a descriptor of vtable `descriptor` and `value` at `RULE`, held `offset` bytes into a
     /// rule of vtable `owner` whose definition's flags, from the one at `NO_OFFSET`, are `flags`.
     fn memory(
@@ -188,7 +188,7 @@ mod tests {
         let camera = IMAGE + CAMERA;
         let float = IMAGE + DESCRIPTOR;
         let rule = IMAGE + RULE_CLASS;
-        // The bytes after the flag are other flags of the definition's, set or not.
+        // the bytes after the flag are other flags of the definition's, set or not.
         let none = Some((rule, 0xd0, 0x0101_0001));
         let cases = [
             ("zero on the eye's z", 0xb68, camera, float, 0.0, none, true),

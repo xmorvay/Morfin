@@ -1,23 +1,23 @@
-//! A packed stream has no header. It is 12, 15 or 16 interleaved rANS *lanes*;
+//! a packed stream has no header. it is 12, 15 or 16 interleaved rANS *lanes*;
 //! each lane is a run of fragments (header byte, length, payload) coded with
 //! one of 128 static models, and a fixed schedule decides which lane takes
-//! the next input byte. The lanes' symbols form one record per block: two
+//! the next input byte. the lanes' symbols form one record per block: two
 //! back references (to one of the last 256 blocks, or to a per-format
 //! dictionary that stands in for blocks -1 to -255) and the residuals of the
-//! endpoints and indices against them. The models, the index rank tables,
+//! endpoints and indices against them. the models, the index rank tables,
 //! the BC7 control codes and the dictionaries are constants of the format,
 //! kept in `bcpack-tables.bin` beside this file ([`Tables::builtin`]). BC2's
 //! companion constants (the rank table and the initial dictionary) are in
 //! `bcpack_bc2_tables.rs`.
 //!
-//! Provenance of BC2: its fifteen-lane layout, explicit 4-bit alpha through
+//! provenance of BC2: its fifteen-lane layout, explicit 4-bit alpha through
 //! the endpoint reference and colour indices through the index reference are
 //! adapted from Darner `e3dc83a1` (`crates/darner-formats/src/bcpack.rs`,
 //! `decode_bc2`), which adapts Mandy #2567 (GPL-3.0-or-later, revision
-//! `cb947eac`). The constants come from Xbox2Windows #3293 (MIT, revision
-//! `d049001a`), whose notice is in `bcpack_bc2_tables.rs`. The per-lane
+//! `cb947eac`). the constants come from Xbox2Windows #3293 (MIT, revision
+//! `d049001a`), whose notice is in `bcpack_bc2_tables.rs`. the per-lane
 //! schedule originates in microsoft/silicon-rans (MIT, revision `2f6827d`).
-//! The BC2 path was checked on Darner's synthetic goldens, not on title data.
+//! the BC2 path was checked on Darner's synthetic goldens, not on title data.
 
 use std::fmt;
 
@@ -56,7 +56,7 @@ pub const TABLES_SIZE: usize = MODELS * BUCKETS * 2
     + 512 * 2
     + DICTIONARY * (6 + 16 + 8 + 32 + 2 + 16 + 4 + 32 + 25 + 33 + 50 + 66);
 
-/// Endpoints and indices of BC1, BC3, BC4 and BC5: small unsigned values,
+/// endpoints and indices of BC1, BC3, BC4 and BC5: small unsigned values,
 /// summed per element modulo the element's width.
 #[derive(Clone, Copy, Default)]
 struct Plain {
@@ -66,7 +66,7 @@ struct Plain {
 
 #[derive(Clone, Copy, Default)]
 struct Bc6Ep {
-    /// Endpoint 0 R G B, then endpoints 1-3, left-aligned and biased.
+    /// endpoint 0 R G B, then endpoints 1-3, left-aligned and biased.
     e: [[u16; 3]; 4],
 }
 
@@ -89,30 +89,30 @@ type Bc7Ix = [[u8; 16]; 2];
 struct BucketEntry {
     /// ceil(2^32 / frequency): exact division for the offsets inside the bucket.
     recip: u64,
-    /// The first slot the bucket decodes from: its start, or 1 for bucket 0.
+    /// the first slot the bucket decodes from: its start, or 1 for bucket 0.
     eff_start: u16,
-    /// The frequency the bucket decodes with: f[b], or f[0] - 1 for bucket 0.
+    /// the frequency the bucket decodes with: f[b], or f[0] - 1 for bucket 0.
     eff_freq: u16,
-    /// The bucket's last slot: one below the next bucket's start, and 65535 for
+    /// the bucket's last slot: one below the next bucket's start, and 65535 for
     /// the model's last bucket.
     last_slot: u16,
-    /// The symbol of the bucket's first slot: 0, or 2^(b-1) for bucket b.
+    /// the symbol of the bucket's first slot: 0, or 2^(b-1) for bucket b.
     base_sym: u8,
 }
 
-/// A model's buckets and its window table in one 512-byte block, so a symbol
+/// a model's buckets and its window table in one 512-byte block, so a symbol
 /// costs one aligned lookup into one table.
 #[derive(Clone, Copy)]
 #[repr(C, align(64))]
 struct ModelTable {
-    /// Unused entries (from 9 to 15) are padding: their last slot is the top of the range.
+    /// unused entries (from 9 to 15) are padding: their last slot is the top of the range.
     buckets: [BucketEntry; 16],
-    /// Per 256-slot window, the bucket of its first slot: the search for a
+    /// per 256-slot window, the bucket of its first slot: the search for a
     /// slot's bucket starts there and seldom moves on.
     window: [u8; 256],
 }
 
-/// The format's constant tables.
+/// the format's constant tables.
 pub struct Tables {
     models: Box<[ModelTable; MODELS]>,
     rank1: [u32; 256],
@@ -127,7 +127,7 @@ pub struct Tables {
     bc5: Vec<Plain>,
     bc6: Vec<(Bc6Ep, Bc6Ix)>,
     bc7: Vec<(Bc7Ep, Bc7Ix)>,
-    /// The same tables for fast-bcpack, when they parse there.
+    /// the same tables for fast-bcpack, when they parse there.
     fast: Option<fast_bcpack::Tables>,
 }
 
@@ -147,7 +147,7 @@ impl Reader<'_> {
     }
 }
 
-/// What decides this decoder's output: its sources and tables. A store of decoded results is
+/// what decides this decoder's output: its sources and tables. a store of decoded results is
 /// valid only for the decoder that filled it (as larp's, GPL-3.0-or-later).
 pub fn identity() -> [&'static [u8]; 5] {
     [
@@ -164,13 +164,13 @@ impl Tables {
         Tables::parse(include_bytes!("bcpack-tables.bin"))
     }
 
-    /// Reads the table file: 128 x 9 u16 model frequencies (per bucket, the
+    /// reads the table file: 128 x 9 u16 model frequencies (per bucket, the
     /// frequency of each of its symbols), the rank tables (BC1 256 B, BC3
     /// alpha 64 B and colour 256 B, BC4 64 B, BC5 64 B), 512 u16 BC7 control
     /// words, then 255 dictionary entries per format in format order: BC1
     /// 6 + 16 B, BC3 8 + 32 B, BC4 2 + 16 B, BC5 4 + 32 B, BC6H (u8 mode,
     /// 12 u16, u8 mode, 16 i16), BC7 (u16 control, 24 u16, 2 u8, 2 B,
-    /// 32 i16). Little-endian, no padding. Every model must tile 65536.
+    /// 32 i16). little-endian, no padding. every model must tile 65536.
     pub fn parse(bytes: &[u8]) -> Result<Tables, Error> {
         if bytes.len() != TABLES_SIZE {
             return Err(Error("table file has the wrong size"));
@@ -192,7 +192,7 @@ impl Tables {
             for f in &mut freq[m] {
                 *f = u32::from(r.u16());
             }
-            // Model 16 g + shape has g + 2 buckets; bucket b > 0 holds 2^(b-1) symbols.
+            // model 16 g + shape has g + 2 buckets; bucket b > 0 holds 2^(b-1) symbols.
             let used = m / 16 + 2;
             let mut at = 0u32;
             for b in 0..used {
@@ -217,7 +217,7 @@ impl Tables {
             };
             for b in 0..used {
                 table.buckets[b] = BucketEntry {
-                    // Bucket 0 holds one symbol, so its quotient is always 0: no reciprocal.
+                    // bucket 0 holds one symbol, so its quotient is always 0: no reciprocal.
                     recip: if b == 0 { 0 } else { recip[m][b] },
                     eff_start: if b == 0 { 1 } else { start[m][b] as u16 },
                     eff_freq: (if b == 0 { freq[m][0] - 1 } else { freq[m][b] }) as u16,
@@ -261,7 +261,7 @@ impl Tables {
         let bc5 = plain(4, 32);
         let bc6 = (0..DICTIONARY)
             .map(|_| {
-                // The endpoint entry's mode byte plays no part in decoding.
+                // the endpoint entry's mode byte plays no part in decoding.
                 r.u8();
                 let mut ep = Bc6Ep::default();
                 for v in ep.e.as_flattened_mut() {
@@ -287,7 +287,7 @@ impl Tables {
                     *v = r.u16();
                 }
                 let widths = [r.u8(), r.u8()];
-                // 32 indices follow the widths. In every entry but the first
+                // 32 indices follow the widths. in every entry but the first
                 // the word of pixel 0 equals the widths; it is an index all
                 // the same, not a repeat to skip.
                 let ix = widths.map(|width| {
@@ -321,8 +321,8 @@ impl Tables {
     }
 }
 
-/// Unpacks `src` (BC number `bc`, 1-7) into `dst`, whose length gives
-/// the block count. The stream carries no size: bytes after the last one the
+/// unpacks `src` (BC number `bc`, 1-7) into `dst`, whose length gives
+/// the block count. the stream carries no size: bytes after the last one the
 /// lanes need are ignored, a stream that runs out is an error.
 pub fn decode(bc: u8, src: &[u8], dst: &mut [u8], tables: &Tables) -> Result<(), Error> {
     if bc != 2
@@ -337,7 +337,7 @@ pub fn decode(bc: u8, src: &[u8], dst: &mut [u8], tables: &Tables) -> Result<(),
 
 static FAST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Decodes with Sergey Aksenov's fast-bcpack (MIT OR Apache-2.0), as VODKA does (vodka#470),
+/// decodes with Sergey Aksenov's fast-bcpack (MIT OR Apache-2.0), as VODKA does (vodka#470),
 /// where it decodes: about a quarter less cpu for the same bytes on the title's BC1 and BC7
 /// (#1985). BC2, which it does not read, and a stream it refuses go through this decoder.
 pub fn use_fast(on: bool) {
@@ -587,7 +587,7 @@ impl Lane {
             self.need = true;
             match self.phase {
                 0 => {
-                    // The top two bits shrink the alphabet; width >= 3.
+                    // the top two bits shrink the alphabet; width >= 3.
                     let group = self.width - (b >> 6);
                     self.model = group * 16 + (b & 15);
                     self.reset = b & 0x10 != 0;
@@ -623,11 +623,11 @@ impl Lane {
             self.x = next;
             self.out = Some(sym);
         } else if self.left != 0 {
-            // At exactly 2^24 the lane neither reads nor decodes again; only a
+            // at exactly 2^24 the lane neither reads nor decodes again; only a
             // lane that has delivered its symbols may end up there.
             self.x = x;
         } else {
-            // The fragment ends; a byte read in this step does not reach the carried state.
+            // the fragment ends; a byte read in this step does not reach the carried state.
             self.phase = 0;
             self.need = self.latch.is_none();
             if self.reset {
@@ -638,7 +638,7 @@ impl Lane {
     }
 }
 
-/// The bucket holding `slot`: the first whose last slot is not below it. The
+/// the bucket holding `slot`: the first whose last slot is not below it. the
 /// window table gives the bucket of the window's first slot; the buckets that
 /// end before `slot` are stepped over.
 #[inline(always)]
@@ -650,10 +650,10 @@ fn bucket(model: &ModelTable, slot: u16) -> usize {
     b
 }
 
-/// The symbol and next state of state `x` (above [`LOW`]) under a model's
-/// table. Bucket b > 0 holds 2^(b-1) symbols of frequency f[b] from its start
+/// the symbol and next state of state `x` (above [`LOW`]) under a model's
+/// table. bucket b > 0 holds 2^(b-1) symbols of frequency f[b] from its start
 /// on; offsets and frequencies are below 2^16, where the reciprocal divides
-/// exactly. Bucket 0 holds symbol 0 in slots 1 to f[0] - 1; slot 0 is never used.
+/// exactly. bucket 0 holds symbol 0 in slots 1 to f[0] - 1; slot 0 is never used.
 #[inline(always)]
 fn decode_symbol(model: &ModelTable, x: u32) -> (u8, u32) {
     let slot = x as u16;
@@ -668,7 +668,7 @@ fn decode_symbol(model: &ModelTable, x: u32) -> (u8, u32) {
     (sym, next)
 }
 
-/// Decodes `per` symbols per block on every lane into `records` (one record
+/// decodes `per` symbols per block on every lane into `records` (one record
 /// of `widths.len() * per` symbols per block), taking input from `fetch`
 /// (given the lane that takes the byte) in the order of the schedule: each
 /// round the lanes step in order and take at most 8 bytes between them.
@@ -702,10 +702,10 @@ fn lanes(
                 lane.step(t)?;
             }
             let waiting = lane.out.is_some() && done & bit != 0;
-            // A lane that has delivered its last symbol takes no more bytes: they are the others'.
+            // a lane that has delivered its last symbol takes no more bytes: they are the others'.
             let over = done & bit != 0 && pos + 1 == blocks * per;
             if lane.need && !waiting && !over && taken < ROUND_BYTES {
-                // Past the end nothing arrives.
+                // past the end nothing arrives.
                 if let Some(b) = fetch(j) {
                     lane.latch = Some(b);
                     taken += 1;
@@ -730,7 +730,7 @@ fn lanes(
             done = 0;
             moved = true;
         }
-        // Nothing read and nothing delivered for a few rounds: no lane can go on.
+        // nothing read and nothing delivered for a few rounds: no lane can go on.
         idle = if taken > 0 || moved { 0 } else { idle + 1 };
         if idle > 3 {
             return Err(Error("the stream ends early or is corrupt"));
@@ -755,7 +755,7 @@ fn interleave(a: u8, b: u8) -> u8 {
     spread(a) | spread(b) << 1
 }
 
-/// Block `i`'s reference `r`: 0 none, else `r` blocks back, before the first
+/// block `i`'s reference `r`: 0 none, else `r` blocks back, before the first
 /// block into the dictionary.
 fn pick<'a, T>(i: usize, r: usize, history: &'a [T], dictionary: &'a [T], zero: &'a T) -> &'a T {
     match r {
@@ -765,7 +765,7 @@ fn pick<'a, T>(i: usize, r: usize, history: &'a [T], dictionary: &'a [T], zero: 
     }
 }
 
-/// Zigzag residual (0, -1, 1, -2, ...) modulo 2^bits.
+/// zigzag residual (0, -1, 1, -2, ...) modulo 2^bits.
 fn zz(v: u8, bits: u32) -> u8 {
     let mask = ((1u32 << bits) - 1) as u8;
     ((v >> 1) ^ if v & 1 != 0 { mask } else { 0 }) & mask
@@ -897,7 +897,7 @@ fn bc1<'a>(
 }
 
 fn bc3_residual(t: &Tables, s: &[u8]) -> Plain {
-    // Colour lanes carry each channel's two endpoints together.
+    // colour lanes carry each channel's two endpoints together.
     let mut v = Plain {
         ep: [
             zz(s[14], 5),
@@ -969,12 +969,12 @@ fn bc5_pack(v: &Plain, out: &mut [u8]) {
     bc4_alpha(v.ep[2], v.ep[3], &v.ix[16..], &mut out[8..]);
 }
 
-/// A BC2 block's state: its 16 alpha nibbles (kept with bias 8), the colour
+/// a BC2 block's state: its 16 alpha nibbles (kept with bias 8), the colour
 /// endpoints R0 G0 B0 R1 G1 B1, and the 16 colour indices along the line.
 type Bc2State = ([u8; 16], [u8; 6], [u8; 16]);
 
 /// BC2: explicit 4-bit alpha, predicted by the endpoint reference, and colour
-/// indices predicted by the index reference. A record is 30 symbols (15 lanes
+/// indices predicted by the index reference. a record is 30 symbols (15 lanes
 /// of two): the two references (0-3), 16 alpha residuals (4-19), 6 colour
 /// endpoint residuals (20-25) and 4 index residuals, one per 2x2 quad (26-29).
 fn bc2<'a>(
@@ -1014,7 +1014,7 @@ fn bc2<'a>(
 }
 
 fn nibbles(b: u8, odd_first: bool) -> [i16; 2] {
-    // Each byte interleaves two zigzag residuals. Extract the even and
+    // each byte interleaves two zigzag residuals. extract the even and
     // odd bits once for each possible byte, shared by BC6 and BC7.
     const PAIRS: [[i16; 2]; 256] = {
         const fn residual(b: u8) -> i16 {
@@ -1033,7 +1033,7 @@ fn nibbles(b: u8, odd_first: bool) -> [i16; 2] {
     if odd_first { [odd, even] } else { [even, odd] }
 }
 
-/// Index residual plus reference, both left-aligned to 16 bits at their own
+/// index residual plus reference, both left-aligned to 16 bits at their own
 /// widths, back to `bits` bits (signed).
 fn add_index(cur: i16, bits: u8, refv: i16, ref_bits: u8) -> i16 {
     let up = |v: i16, b: u8| {
@@ -1104,7 +1104,7 @@ fn pbits(mode: u16) -> bool {
     matches!(mode, 0 | 1 | 3 | 6 | 7)
 }
 
-/// Channel rotation bits; only BC7 modes 4 and 5 have a rotation field.
+/// channel rotation bits; only BC7 modes 4 and 5 have a rotation field.
 fn rotation(ctrl: u16) -> usize {
     if matches!(ctrl & 7, 4 | 5) {
         usize::from(ctrl >> 3 & 3)
@@ -1113,7 +1113,7 @@ fn rotation(ctrl: u16) -> usize {
     }
 }
 
-/// Channel precisions: the p-bit is red's lowest bit; rotation swaps alpha
+/// channel precisions: the p-bit is red's lowest bit; rotation swaps alpha
 /// with the rotated channel.
 fn bc7_precision(ctrl: u16) -> [u8; 4] {
     let (mode, rot) = (ctrl & 7, rotation(ctrl));
@@ -1314,7 +1314,7 @@ fn bc7_pack(ep: &Bc7Ep, ix: &Bc7Ix, prec: [u8; 4], out: &mut [u8]) {
 }
 
 
-/// Bits of endpoint 0, then of the other endpoints' R, G, B, per mode 1-14.
+/// bits of endpoint 0, then of the other endpoints' R, G, B, per mode 1-14.
 const BC6_BITS: [[u8; 4]; 15] = [
     [0; 4],
     [10, 5, 5, 5],
@@ -1350,7 +1350,7 @@ const BC6_CODE: [(u64, u32); 15] = [
     (15, 5),
 ];
 
-/// A run of the public BC6H layout: `len` bits of channel `ch` (0-2; 3 is
+/// a run of the public BC6H layout: `len` bits of channel `ch` (0-2; 3 is
 /// the partition) of endpoint `ep`, from bit `first` up.
 #[derive(Clone, Copy)]
 struct Run {
@@ -1369,7 +1369,7 @@ const G: u8 = 1;
 const B: u8 = 2;
 const D: Run = r(3, 0, 0, 5);
 
-/// The header after the mode bits, per mode 1-14. Modes 13 and 14 write the
+/// the header after the mode bits, per mode 1-14. modes 13 and 14 write the
 /// high base bits in ascending order (what the console's packer does).
 #[rustfmt::skip]
 const BC6_LAYOUT: [&[Run]; 15] = [
@@ -1495,7 +1495,7 @@ fn bc6<'a>(
         };
         let r = &pick(i, ep_ref, &history, dictionary, &zero).0;
         let mut ep = Bc6Ep::default();
-        // Endpoint 0 at the base precision, the others per channel; the
+        // endpoint 0 at the base precision, the others per channel; the
         // reference is cut by the mask after the sum.
         let mask = |sh: u32| 0xffffu16 << sh;
         for ((e, &r), res) in ep.e[0].iter_mut().zip(&r.e[0]).zip(e0) {
@@ -1578,7 +1578,7 @@ mod tests {
         t.extend((0..64u8).map(|v| (v & 7) | (v >> 3) << 4)); // rank4: low 3 bits, next 3 bits
         t.extend(0..64u8); // rank5
         for code in 0..512u16 {
-            // Code c: mode 6 (one subset), the only one the tests use.
+            // code c: mode 6 (one subset), the only one the tests use.
             let ctrl: u16 = if code == 0 { 0x46 } else { 0 };
             t.extend_from_slice(&ctrl.to_le_bytes());
         }
@@ -1586,7 +1586,7 @@ mod tests {
         t
     }
 
-    /// A lane's symbols as one fragment: uniform model, rANS from 2^24, no
+    /// a lane's symbols as one fragment: uniform model, rANS from 2^24, no
     /// reset, so the lane keeps 2^24 when it ends.
     fn fragment(width: u8, symbols: &[u8]) -> Vec<u8> {
         let f = 1u32 << (15 - width);
@@ -1618,7 +1618,7 @@ mod tests {
         out
     }
 
-    /// Interleaves per-lane fragments the way the decoder takes bytes. A lane
+    /// interleaves per-lane fragments the way the decoder takes bytes. a lane
     /// that has finished still asks: a filler fragment (two payload bytes)
     /// brings its state to 2^24 with a byte latched, which parks it for good.
     fn stream(t: &Tables, widths: &[u8], per: usize, records: &[Vec<u8>]) -> Vec<u8> {
@@ -1662,10 +1662,10 @@ mod tests {
     #[test]
     fn bc4_blocks_with_and_without_references() {
         let t = Tables::parse(&tables()).unwrap();
-        // Block 0: endpoints 10, -3 (+128 stored), indices p -> p & 7.
+        // block 0: endpoints 10, -3 (+128 stored), indices p -> p & 7.
         let mut b0 = vec![0, 0, zigzag(10), zigzag(-3)];
         b0.extend((0..8).map(|k| ((2 * k) & 7) | ((2 * k + 1) & 7) << 3));
-        // Block 1 refers to block 0 for both: residual endpoints +1, +1; indices +1.
+        // block 1 refers to block 0 for both: residual endpoints +1, +1; indices +1.
         let mut b1 = vec![0, 1, zigzag(1), zigzag(1)];
         b1.extend((0..8).map(|_| 1 | 1 << 3));
         let src = stream(&t, &BC4_LANES, 1, &[b0, b1]);
@@ -1687,7 +1687,7 @@ mod tests {
         bytes[dict + 6..dict + 22].copy_from_slice(&[3, 0, 1, 2].repeat(4));
         let t = Tables::parse(&bytes).unwrap();
 
-        // Both references start in the dictionary. Add one to all the
+        // both references start in the dictionary. add one to all the
         // indices twice, but use absolute endpoints in the second block.
         let first = vec![0, 1, 2, 2, 1, 1, 1, 2, 0x55, 0x55, 0x55, 0x55];
         let second = vec![1, 1, 2, 4, 6, 8, 10, 12, 0x55, 0x55, 0x55, 0x55];
@@ -1700,8 +1700,8 @@ mod tests {
         let mut dst = [0; 16];
         decode(1, &src, &mut dst, &t).unwrap();
 
-        // Blue and red, codes [0,2,3,1] in each row. Then RGB 1/2/3 and
-        // 4/5/6, codes [2,3,1,0]. A carry between any pair changes the bytes.
+        // blue and red, codes [0,2,3,1] in each row. then RGB 1/2/3 and
+        // 4/5/6, codes [2,3,1,0]. a carry between any pair changes the bytes.
         assert_eq!(&dst[..8], &[0x1f, 0, 0, 0xf8, 0x78, 0x78, 0x78, 0x78]);
         assert_eq!(&dst[8..], &[0x43, 8, 0xa6, 0x20, 0x1e, 0x1e, 0x1e, 0x1e]);
     }
@@ -1709,11 +1709,11 @@ mod tests {
     #[test]
     fn bc7_rotated_mode_four_stores_the_short_index_set_first() {
         let mut t = Tables::parse(&tables()).unwrap();
-        // Rotation 2 swaps green and alpha. Index selection is set.
+        // rotation 2 swaps green and alpha. index selection is set.
         t.ctrl7[0] = 0x74;
         let mut record = vec![0; 32];
         record[4..12].copy_from_slice(&[1, 2, 33, 11, 3, 4, 5, 6].map(zigzag));
-        // Two-bit indices [2,3,0,1] repeated, three-bit [7,1,2,...,7,0,1,...,7].
+        // two-bit indices [2,3,0,1] repeated, three-bit [7,1,2,...,7,0,1,...,7].
         record[12..18].copy_from_slice(&[0x0b, 4, 0x0b, 4, 0x0b, 4]);
         record[20..22].copy_from_slice(&[7, 8]);
         record[22..30].copy_from_slice(&[6, 0x34, 0x3b, 0x0b, 4, 0x34, 0x37, 7]);
@@ -1737,7 +1737,7 @@ mod tests {
 
     #[test]
     fn bc7_partition_with_anchors_in_reverse_order_keeps_all_three_subsets_aligned() {
-        // Mode 2, partition 23 has anchors 0, 10, 8.
+        // mode 2, partition 23 has anchors 0, 10, 8.
         let ep = Bc7Ep {
             ctrl: 0x17c2,
             ..Default::default()
@@ -1754,7 +1754,7 @@ mod tests {
     #[test]
     fn bc7_mode6_block() {
         let t = Tables::parse(&tables()).unwrap();
-        // Control code 0 -> mode 6; endpoints R 8 bits (p-bit low), G B A 7 bits.
+        // control code 0 -> mode 6; endpoints R 8 bits (p-bit low), G B A 7 bits.
         let mut s = vec![0u8; 32];
         s[4] = zigzag(0x55); // R0 = 0x55: field 0x2a, p-bit 1
         s[5] = zigzag(-1); // R1 = 0xff (8 bits)
@@ -1809,7 +1809,7 @@ mod tests {
         record[20] = zigzag(6);
         record[21] = zigzag(14);
 
-        // Modes without a BC7 rotation field must ignore ctrl bits 4:3 instead of
+        // modes without a BC7 rotation field must ignore ctrl bits 4:3 instead of
         // panicking on shift overflow (modes 0/1/3 with rot=1) or corrupting channels.
         for (mode, subsets) in [(0u16, 3u16), (1, 2), (2, 3), (3, 2), (6, 1), (7, 2)] {
             let base_ctrl = (subsets << 6) | mode;
@@ -1833,7 +1833,7 @@ mod tests {
             }
         }
 
-        // Modes 4 and 5 do have a 2-bit rotation field: rotation swaps alpha with channel rot-1.
+        // modes 4 and 5 do have a 2-bit rotation field: rotation swaps alpha with channel rot-1.
         for (mode, base_bits) in [(4u16, [5u8, 5, 5, 6]), (5u16, [7u8, 7, 7, 8])] {
             for rot in 1..=3usize {
                 let ctrl = (1 << 6) | ((rot as u16) << 3) | mode;
@@ -1865,7 +1865,7 @@ mod tests {
             if mode == 4 {
                 w.put(0, 1); // indexSelectionBit = 0
             }
-            // Endpoint order after rot=1 swaps indices 3 and 0: [3 (R), 1 (G), 2 (B), 0 (A)].
+            // endpoint order after rot=1 swaps indices 3 and 0: [3 (R), 1 (G), 2 (B), 0 (A)].
             for (v, n) in [
                 (0x0d, color_bits),
                 (0x0e, color_bits),
@@ -1886,7 +1886,7 @@ mod tests {
     fn bucket_lookup_matches_a_scan_of_the_starts_at_bucket_edges() {
         let mut narrow = tables();
         for m in 0..MODELS {
-            // Buckets 1.. of one slot each where they fit; bucket 0 takes the rest.
+            // buckets 1.. of one slot each where they fit; bucket 0 takes the rest.
             let used = m / 16 + 2;
             let rest = (1u32 << 16) - (1..used).map(|b| 1u32 << (b - 1)).sum::<u32>();
             for b in 0..used {
@@ -1930,7 +1930,7 @@ mod tests {
         (freq, start)
     }
 
-    /// Both sides of every bucket's ends and of its first and last symbol edges, plus a stride.
+    /// both sides of every bucket's ends and of its first and last symbol edges, plus a stride.
     fn edge_slots(freq: &[u32; BUCKETS], start: &[u32; BUCKETS + 1]) -> Vec<u16> {
         let mut slots: Vec<u16> = (0..=u16::MAX).step_by(1021).collect();
         slots.push(u16::MAX);
@@ -2007,7 +2007,7 @@ mod tests {
         }
     }
 
-    /// Pseudo-random records that fit each lane's alphabet; BC7 keeps control
+    /// pseudo-random records that fit each lane's alphabet; BC7 keeps control
     /// code 0 (mode 6), the only one the synthetic tables define.
     fn random_records(widths: &[u8], per: usize, blocks: usize, bc7: bool) -> Vec<Vec<u8>> {
         let mut seed = 0x9e37_79b9_7f4a_7c15u64;
@@ -2031,9 +2031,9 @@ mod tests {
             .collect()
     }
 
-    /// Streams of one block, where some lanes end long before others: a lane
+    /// streams of one block, where some lanes end long before others: a lane
     /// that has delivered its last symbol must leave the input to the rest.
-    /// Synthetic streams and the hashes of their outputs from Darner's
+    /// synthetic streams and the hashes of their outputs from Darner's
     /// `bcpack_goldens`, whose outputs are `BCPackDecompress`'s.
     #[test]
     fn finished_lanes_leave_the_input_to_the_others() {
@@ -2187,10 +2187,10 @@ mod tests {
     }
 
     /// BC2 with explicit alpha and colour indices, each checked against its
-    /// reference. Block 0 has no references: its alpha residuals decode to
+    /// reference. block 0 has no references: its alpha residuals decode to
     /// p, so nibble p is p ^ 8 (the stored values carry bias 8), and its
-    /// quads take the rank row of their symbols. Block 1 has no references
-    /// and every index 2. Block 2 takes its alpha from block 0 (endpoint
+    /// quads take the rank row of their symbols. block 1 has no references
+    /// and every index 2. block 2 takes its alpha from block 0 (endpoint
     /// reference 2) and its indices from block 1 (index reference 1): the
     /// two references are independent, and index symbol 3 (rank 0) adds
     /// nothing.
@@ -2206,10 +2206,10 @@ mod tests {
         let mut b1 = vec![0u8; 30];
         b1[26..30].copy_from_slice(&[2, 2, 2, 2]);
         let mut b2 = vec![0u8; 30];
-        // Endpoint reference: delta +1 from the index reference (1) gives 2.
+        // endpoint reference: delta +1 from the index reference (1) gives 2.
         b2[0] = 0;
         b2[1] = 1;
-        // Index reference 1: interleave(s[2], s[3]) = 1.
+        // index reference 1: interleave(s[2], s[3]) = 1.
         b2[2] = 1;
         b2[26..30].copy_from_slice(&[3, 3, 3, 3]);
         let records = vec![b0, b1, b2];
@@ -2226,7 +2226,7 @@ mod tests {
             "block 2 alpha from block 0"
         );
 
-        // Colour indices: symbol q's rank row gives quad q's four pixels, in
+        // colour indices: symbol q's rank row gives quad q's four pixels, in
         // the order 0, 1, 4, 5 of its 2x2 block; BC1 codes are [0, 2, 3, 1].
         let rank = super::bc2_tables::RANK;
         let mut want0 = [0u8; 16];
@@ -2280,7 +2280,7 @@ mod tests {
                 for (x, actual) in states.into_iter().zip(vector) {
                     if x == LOW {
                         continue;
-                    } // Slot zero cannot be decoded.
+                    } // slot zero cannot be decoded.
                     let (symbol, next) = decode_symbol(&tables.models[model], x);
                     assert_eq!(
                         actual,

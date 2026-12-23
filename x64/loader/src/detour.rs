@@ -7,9 +7,9 @@
 //!            jmp [rip+0]; <function + their length>
 //! ```
 //!
-//! The relay and the copy lie in our stub memory within reach of a 32-bit jump of the function
-//! (`near`, as the table-copy and title-free stubs do); the hook may lie anywhere. Calling
-//! `original` runs the function as it was: no register is touched on either way. The function's
+//! the relay and the copy lie in our stub memory within reach of a 32-bit jump of the function
+//! (`near`, as the table-copy and title-free stubs do); the hook may lie anywhere. calling
+//! `original` runs the function as it was: no register is touched on either way. the function's
 //! entry is written through `morfin_linux::mem::patch_reporting`, which puts the page's
 //! protections back, and when it cannot, says whether the bytes went in and which pages it left
 //! writable.
@@ -22,7 +22,7 @@ use morfin_linux::mem::PatchError;
 /// `jmp [rip+0]`, followed by the 64-bit target address.
 const JUMP: [u8; 6] = [0xFF, 0x25, 0, 0, 0, 0];
 const JUMP_LEN: usize = JUMP.len() + 8;
-/// The most bytes a detour displaces: a five-byte jump can end inside an instruction of up to
+/// the most bytes a detour displaces: a five-byte jump can end inside an instruction of up to
 /// fifteen.
 const MAX_DISPLACED: usize = 19;
 
@@ -68,7 +68,7 @@ fn reach(target: usize, displaced: &[u8], rip_relative: &[usize]) -> std::ops::R
         .fold(target..target + 5, |r, aim| r.start.min(aim)..r.end.max(aim + 4))
 }
 
-/// Puts `hook` in place of the function at `target`, whose first bytes are `displaced`, and stores
+/// puts `hook` in place of the function at `target`, whose first bytes are `displaced`, and stores
 /// in `original` what to call for the function as it was (same signature), before the first call
 /// can reach the hook. `rip_relative` holds the offsets in `displaced` of 32-bit PC-relative
 /// fields.
@@ -77,7 +77,7 @@ fn reach(target: usize, displaced: &[u8], rip_relative: &[usize]) -> std::ops::R
 /// `target` is the start of a function in mapped code whose first `displaced.len()` bytes are
 /// whole instructions that no branch targets and that hold no relative branch; `hook` has the
 /// function's signature and lives for the process; no thread executes those bytes during
-/// installation (the write over them is not atomic: detours go in before the title runs). On an
+/// installation (the write over them is not atomic: detours go in before the title runs). on an
 /// error the function is as it was, but for a [`DetourError::Write`] whose bytes went in
 /// ([`PatchError::written`]): the hook is then in place.
 pub unsafe fn detour(
@@ -191,7 +191,7 @@ pub unsafe fn call_stub(target: usize, old: &[u8], stub: &[u8]) -> Result<(), De
     unsafe { stub_over(target, old, stub, 0xE8, 0x90) }
 }
 
-/// A `jmp` to `stub` over `old`, the rest `int3`: for a site the stub leaves elsewhere (a
+/// a `jmp` to `stub` over `old`, the rest `int3`: for a site the stub leaves elsewhere (a
 /// function's epilogue, which it runs to its `ret`), so nothing comes back behind the jump.
 ///
 /// # Safety
@@ -204,7 +204,7 @@ pub unsafe fn jump_stub(target: usize, old: &[u8], stub: &[u8]) -> Result<(), De
 }
 
 /// # Safety
-/// As [`call_stub`] and [`jump_stub`].
+/// as [`call_stub`] and [`jump_stub`].
 unsafe fn stub_over(target: usize, old: &[u8], stub: &[u8], opcode: u8, fill: u8) -> Result<(), DetourError> {
     if old.len() < 5 {
         return Err(DetourError::Length(old.len()));
@@ -236,7 +236,7 @@ mod tests {
     static ORIGINAL: AtomicUsize = AtomicUsize::new(0);
 
     /// # Safety
-    /// Only once `detour` has published the trampoline in `ORIGINAL`.
+    /// only once `detour` has published the trampoline in `ORIGINAL`.
     unsafe extern "win64" fn hooked(rcx: usize) -> usize {
         // SAFETY: the trampoline `detour` stored, with the function's signature.
         let original = unsafe { std::mem::transmute::<usize, unsafe extern "win64" fn(usize) -> usize>(ORIGINAL.load(Ordering::Acquire)) };
@@ -294,7 +294,7 @@ mod tests {
     fn patch_and_restore_bytes_modify_and_revert_code() {
         let at = function_page();
         let original = FUNCTION;
-        // Replace `add rax, rcx; ret` (48 01 C8 C3) with `sub rax, rcx; ret` (48 29 C8 C3).
+        // replace `add rax, rcx; ret` (48 01 C8 C3) with `sub rax, rcx; ret` (48 29 C8 C3).
         let old = [0x48, 0x01, 0xC8, 0xC3];
         let new = [0x48, 0x29, 0xC8, 0xC3];
         // SAFETY: mapped RX page idle during patch.

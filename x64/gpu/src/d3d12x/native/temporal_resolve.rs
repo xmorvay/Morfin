@@ -1,7 +1,7 @@
 use morfin_shader::{ResourceType, RootType, ShaderOptions, ShaderStage, UsedResource};
 use sha2::{Digest, Sha256};
 
-// Screen probe temporal resolve with reflective caustics (845c3237).
+// screen probe temporal resolve with reflective caustics (845c3237).
 const TEMPORAL_RESOLVE: [u8; 32] = [
     0x7a, 0x78, 0x4d, 0x90, 0xaa, 0x8c, 0xfd, 0x01, 0x54, 0x5f, 0x1d, 0xc8, 0xa0, 0xaf, 0x08, 0x32,
     0x08, 0xbd, 0x5f, 0x50, 0x70, 0xfc, 0x6b, 0x53, 0x48, 0xbc, 0xfa, 0x29, 0x5c, 0x6c, 0x37, 0x76,
@@ -38,7 +38,7 @@ pub(super) fn matches_options(opts: &ShaderOptions) -> bool {
         && matches_abi(opts)
 }
 
-/// The program's own ABI, whatever the target.
+/// the program's own ABI, whatever the target.
 pub(super) fn matches_abi(opts: &ShaderOptions) -> bool {
     !opts.wave64
         && opts.vgprs == 64
@@ -61,12 +61,12 @@ pub(in crate::d3d12x) fn needs_low_gi_fix(code: &[u8], opts: &ShaderOptions) -> 
     opts.stage == ShaderStage::Compute && matches_abi(opts) && matches_code(code)
 }
 
-/// Low GI supplies +0 at b3+0x8c (s27). The four taps skip their normal
-/// tests, leaving the best similarity (v47) at zero. Multiplying by that
+/// low GI supplies +0 at b3+0x8c (s27). the four taps skip their normal
+/// tests, leaving the best similarity (v47) at zero. multiplying by that
 /// zero caps the history age at one even for perfect depth/material matches.
-/// Keep the normalized stability in v55 in this case, as in temporal_resolve.comp.
+/// keep the normalized stability in v55 in this case, as in temporal_resolve.comp.
 ///
-/// Only the translator needs the detour. The digest covers the multiply at
+/// only the translator needs the detour. the digest covers the multiply at
 /// 0xc14 and the four s_code_end words after s_endpgm. SCC is overwritten
 /// by s_andn2_b32 at 0xc20 before its next use.
 pub(in crate::d3d12x) fn fix_low_gi(code: &[u8], opts: &ShaderOptions) -> Option<Vec<u8>> {

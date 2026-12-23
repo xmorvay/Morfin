@@ -1,23 +1,23 @@
-//! Host-managed hotkey actions and chords for native mods.
+//! host-managed hotkey actions and chords for native mods.
 
 use crate::Utf8;
 use crate::input::{MOD_ALT, MOD_CTRL, MOD_SHIFT};
 
 const MOD_MASK: u8 = MOD_CTRL | MOD_SHIFT | MOD_ALT;
 
-/// Opaque action handle returned by [`ActionsApi::register`]. `0` indicates failure.
+/// opaque action handle returned by [`ActionsApi::register`]. `0` indicates failure.
 pub type ActionId = u32;
 
-/// Action callback invoked on the script tick thread when its bound chord fires.
+/// action callback invoked on the script tick thread when its bound chord fires.
 pub type ActionFn = unsafe extern "C" fn(user: usize, id: ActionId);
 
-/// Keyboard hotkey chord (`vk == 0` means unbound).
+/// keyboard hotkey chord (`vk == 0` means unbound).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct KeyChord {
     /// Windows virtual-key code (`VK_*`), or `0` when unbound.
     pub vk: u8,
-    /// Modifier bitmask (`MOD_CTRL | MOD_SHIFT | MOD_ALT`).
+    /// modifier bitmask (`MOD_CTRL | MOD_SHIFT | MOD_ALT`).
     pub modifiers: u8,
 }
 
@@ -27,7 +27,7 @@ impl KeyChord {
         modifiers: 0,
     };
 
-    /// Creates a normalized chord. If `vk == 0`, returns [`Self::UNBOUND`]; otherwise masks
+    /// creates a normalized chord. if `vk == 0`, returns [`Self::UNBOUND`]; otherwise masks
     /// `modifiers` to valid modifier bits.
     pub const fn new(vk: u8, modifiers: u8) -> Self {
         if vk == 0 {
@@ -40,7 +40,7 @@ impl KeyChord {
         }
     }
 
-    /// Creates a chord with a single key and no modifiers.
+    /// creates a chord with a single key and no modifiers.
     pub const fn key(vk: u8) -> Self {
         Self::new(vk, 0)
     }
@@ -54,11 +54,11 @@ impl KeyChord {
     }
 }
 
-/// Gamepad button chord (`buttons == 0` means unbound).
+/// gamepad button chord (`buttons == 0` means unbound).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct PadChord {
-    /// Bitmask of `PAD_*` buttons that must be held together.
+    /// bitmask of `PAD_*` buttons that must be held together.
     pub buttons: u32,
 }
 
@@ -74,27 +74,27 @@ impl PadChord {
     }
 }
 
-/// C-ABI descriptor passed to [`ActionsApi::register`] during `pengvin_mod_entry`.
+/// c-ABI descriptor passed to [`ActionsApi::register`] during `pengvin_mod_entry`.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ActionDesc {
     /// `size_of::<ActionDesc>() as u32`.
     pub size: u32,
-    /// Stable mod-local identifier used for persisting hotkey overrides.
+    /// stable mod-local identifier used for persisting hotkey overrides.
     pub id: Utf8,
-    /// Short human-readable label displayed in the Hotkeys tab.
+    /// short human-readable label displayed in the Hotkeys tab.
     pub label: Utf8,
-    /// Optional one-sentence description shown in the Hotkeys tab.
+    /// optional one-sentence description shown in the Hotkeys tab.
     pub description: Utf8,
-    /// Default keyboard binding.
+    /// default keyboard binding.
     pub default_key: KeyChord,
-    /// When `true`, the host consumes the triggering key or pad buttons from the title until release.
+    /// when `true`, the host consumes the triggering key or pad buttons from the title until release.
     pub consume: bool,
-    /// Default gamepad binding.
+    /// default gamepad binding.
     pub default_pad: PadChord,
-    /// Callback invoked on the script tick thread when the action fires.
+    /// callback invoked on the script tick thread when the action fires.
     pub callback: Option<ActionFn>,
-    /// Opaque mod-owned pointer passed back to `callback`.
+    /// opaque mod-owned pointer passed back to `callback`.
     pub user: usize,
 }
 
@@ -114,36 +114,36 @@ impl Default for ActionDesc {
     }
 }
 
-/// Raw C-ABI table for registering named hotkey actions during mod initialization.
+/// raw C-ABI table for registering named hotkey actions during mod initialization.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ActionsApi {
     pub ctx: usize,
-    /// Registers an action during `pengvin_mod_entry`. Returns `0` after init or on invalid/duplicate id.
+    /// registers an action during `pengvin_mod_entry`. returns `0` after init or on invalid/duplicate id.
     pub register: unsafe extern "C" fn(ctx: usize, desc: *const ActionDesc) -> ActionId,
 }
 
-/// Raw C-ABI v1.1 extension table for querying live action state and formatted bindings.
+/// raw C-ABI v1.1 extension table for querying live action state and formatted bindings.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ActionsExtApi {
     pub ctx: usize,
-    /// Returns whether the bound keyboard or gamepad chord for `id` is currently held down.
+    /// returns whether the bound keyboard or gamepad chord for `id` is currently held down.
     pub is_down: unsafe extern "C" fn(ctx: usize, id: ActionId) -> bool,
-    /// Reads the current keyboard and/or gamepad chord bound to `id`. Either out pointer may be null.
+    /// reads the current keyboard and/or gamepad chord bound to `id`. either out pointer may be null.
     pub get_binding: unsafe extern "C" fn(
         ctx: usize,
         id: ActionId,
         out_key: *mut KeyChord,
         out_pad: *mut PadChord,
     ) -> bool,
-    /// Formats the current human-readable binding for `id` into `buf[..cap]` (UTF-8, no NUL).
-    /// Returns the full byte length (0 if `id` is unknown); writes `min(full_len, cap)` bytes.
+    /// formats the current human-readable binding for `id` into `buf[..cap]` (UTF-8, no NUL).
+    /// returns the full byte length (0 if `id` is unknown); writes `min(full_len, cap)` bytes.
     pub format_binding:
         unsafe extern "C" fn(ctx: usize, id: ActionId, buf: *mut u8, cap: usize) -> usize,
 }
 
-/// Safe Rust wrapper around [`ActionsExtApi`].
+/// safe Rust wrapper around [`ActionsExtApi`].
 #[derive(Clone, Copy)]
 pub struct ActionsExt {
     api: ActionsExtApi,
@@ -192,7 +192,7 @@ impl ActionsExt {
     }
 }
 
-/// Safe Rust wrapper around [`ActionsApi`].
+/// safe Rust wrapper around [`ActionsApi`].
 #[derive(Clone, Copy)]
 pub struct Actions {
     api: ActionsApi,
@@ -207,7 +207,7 @@ impl Actions {
         &self.api
     }
 
-    /// Starts building a named action with `consume = true` by default.
+    /// starts building a named action with `consume = true` by default.
     pub fn action<'a>(&self, id: &'a str, label: &'a str) -> ActionBuilder<'a> {
         ActionBuilder {
             actions: *self,
@@ -220,17 +220,17 @@ impl Actions {
         }
     }
 
-    /// Registers a pre-built raw [`ActionDesc`].
+    /// registers a pre-built raw [`ActionDesc`].
     ///
     /// # Safety
-    /// All [`Utf8`] pointers inside `desc` must remain readable for the duration of this call.
+    /// all [`Utf8`] pointers inside `desc` must remain readable for the duration of this call.
     pub unsafe fn register_raw(&self, desc: &ActionDesc) -> Option<ActionId> {
         let id = unsafe { (self.api.register)(self.api.ctx, desc) };
         (id != 0).then_some(id)
     }
 }
 
-/// Ergonomic lifetime-checked builder for registering an action through [`Actions`].
+/// ergonomic lifetime-checked builder for registering an action through [`Actions`].
 pub struct ActionBuilder<'a> {
     actions: Actions,
     id: &'a str,
@@ -262,7 +262,7 @@ impl<'a> ActionBuilder<'a> {
         self
     }
 
-    /// Completes registration with the script-thread callback and opaque `user` pointer.
+    /// completes registration with the script-thread callback and opaque `user` pointer.
     pub fn on_trigger(self, callback: ActionFn, user: usize) -> Option<ActionId> {
         let desc = ActionDesc {
             size: size_of::<ActionDesc>() as u32,

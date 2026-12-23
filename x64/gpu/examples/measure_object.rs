@@ -1,4 +1,4 @@
-//! Measure a compute module from `translation_dump --target nvidia`. Requires `spirv-val`.
+//! measure a compute module from `translation_dump --target nvidia`. requires `spirv-val`.
 //!
 //! __GL_SHADER_DISK_CACHE=0 cargo run -p morfin-gpu --example measure_object -- compute-42-12345.spv
 
@@ -54,7 +54,7 @@ fn read_compute() -> Result<Vec<u32>, String> {
 
 fn run() -> Result<(), String> {
     let words = read_compute()?;
-    // The indexed descriptor backend opens its literal sampler file during initialization.
+    // the indexed descriptor backend opens its literal sampler file during initialization.
     let private = tempfile::tempdir().map_err(|e| format!("temporary cache: {e}"))?;
     settings::install(Settings {
         cache: Place::new(private.path()),

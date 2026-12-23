@@ -14,7 +14,7 @@ pub struct Settings {
     pub fsr4: Fsr4,
     pub frame_interval: Interval,
     pub hold_watchdog: bool,
-    /// Frame generation is on: the script hook reads the title's camera for it.
+    /// frame generation is on: the script hook reads the title's camera for it.
     pub frame_generation: bool,
     pub separate_ui: bool,
     pub first_person: bool,
@@ -26,7 +26,7 @@ pub struct Settings {
     pub geometry_probe_verify_candidates: bool,
 }
 
-/// Host session identity and completed export states.
+/// host session identity and completed export states.
 #[derive(Debug, serde::Deserialize)]
 pub struct SessionView {
     pub session_id: String,
@@ -59,9 +59,9 @@ pub fn settings() -> &'static Settings {
     SETTINGS.get_or_install(Settings::default)
 }
 
-/// Whether an ASI root is configured (`title.mods`): gates the always-on
+/// whether an ASI root is configured (`title.mods`): gates the always-on
 /// loader deltas (TEB/TLS registration) so plain runs keep main's
-/// historical behaviour. The ASI host (top stacked PR) reads the
+/// historical behaviour. the ASI host (top stacked PR) reads the
 /// same field for its root path.
 pub fn asi_enabled() -> bool {
     settings()

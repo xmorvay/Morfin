@@ -39,7 +39,7 @@ fn invalid(bytes: &[u8]) -> Option<String> {
         Ok(child) => child,
         Err(e) => return Some(format!("spirv-val failed: {e}")),
     };
-    // A module spirv-val rejects early closes its input before all of it is written.
+    // a module spirv-val rejects early closes its input before all of it is written.
     let _ = child.stdin.take().expect("piped").write_all(bytes);
     match child.wait_with_output() {
         Ok(out) if out.status.success() => None,
@@ -314,7 +314,7 @@ fn main() {
             false,
             |place, key, translate| walk.visit(place, key, translate),
         );
-        // The stages are all sent when this returns, and the sender is dropped with `walk`.
+        // the stages are all sent when this returns, and the sender is dropped with `walk`.
         let (counts, lines) = walk.finish();
         jobs.map(|_| (counts, lines))
     });

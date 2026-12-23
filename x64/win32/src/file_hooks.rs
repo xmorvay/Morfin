@@ -1,23 +1,23 @@
-//! File watchers: a mod claims a file when the title opens it to read, and is then called before
-//! and after every read of it. Reads of files nobody claimed never come here. A watcher's calls
+//! file watchers: a mod claims a file when the title opens it to read, and is then called before
+//! and after every read of it. reads of files nobody claimed never come here. a watcher's calls
 //! may still begin shortly after its `unwatch` (see [`unwatch`]).
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
-/// A watcher of the title's file opens and reads. Its calls come from title threads and from
-/// DirectStorage workers, several at once, never under a lock of the registry's. A call may begin
+/// a watcher of the title's file opens and reads. its calls come from title threads and from
+/// DirectStorage workers, several at once, never under a lock of the registry's. a call may begin
 /// just after the watcher's [`unwatch`] returned (see there), so what its methods use must stay
 /// alive for the process.
 pub trait FileWatch: Send + Sync {
-    /// The title opened `path` (as the title named it) to read; `len` is its length now. A
+    /// the title opened `path` (as the title named it) to read; `len` is its length now. a
     /// nonzero token claims the file for this watcher; 0 leaves it.
     fn open(&self, path: &str, len: u64) -> u64;
-    /// The last holder of a claim is gone; `token` is not used again.
+    /// the last holder of a claim is gone; `token` is not used again.
     fn close(&self, token: u64);
-    /// Before a read of a claimed file: how to read it, and a cookie handed to [`Self::after`].
+    /// before a read of a claimed file: how to read it, and a cookie handed to [`Self::after`].
     fn before(&self, token: u64, read: &Read<'_>) -> (Plan, u64);
-    /// After the bytes are produced: `out` is the whole destination, its first `filled` bytes
+    /// after the bytes are produced: `out` is the whole destination, its first `filled` bytes
     /// from the file or the decoder. None: fail the read. Some(n): n bytes served.
     fn after(
         &self,
@@ -29,7 +29,7 @@ pub trait FileWatch: Send + Sync {
     ) -> Option<usize>;
 }
 
-/// One read of a claimed file.
+/// one read of a claimed file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Read<'a> {
     pub kind: ReadKind,
@@ -50,9 +50,9 @@ pub enum ReadKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Plan {
     AsUsual,
-    /// Read or decode only the first `n` bytes of the destination.
+    /// read or decode only the first `n` bytes of the destination.
     Prefix(usize),
-    /// Read nothing; the watchers fill the destination.
+    /// read nothing; the watchers fill the destination.
     Skip,
 }
 
@@ -62,7 +62,7 @@ struct Watched {
 }
 
 impl Watched {
-    /// The watcher, unless it was unwatched.
+    /// the watcher, unless it was unwatched.
     fn get(&self) -> Option<&dyn FileWatch> {
         self.live.load(Ordering::Acquire).then_some(&*self.watcher)
     }
@@ -74,14 +74,14 @@ struct List {
 }
 
 struct Registry {
-    /// How many watchers are registered; read alone on every open.
+    /// how many watchers are registered; read alone on every open.
     count: AtomicUsize,
     list: RwLock<List>,
 }
 
 static REGISTRY: Registry = Registry::new();
 
-/// The claims on one open file, in the order their watchers registered. Shared by the file's
+/// the claims on one open file, in the order their watchers registered. shared by the file's
 /// handle and the reads in flight; each claim's `close` comes when the last holder drops it.
 pub struct Claims {
     held: Vec<(Arc<Watched>, u64)>,
@@ -118,7 +118,7 @@ impl Registry {
         handle
     }
 
-    /// See [`unwatch`].
+    /// see [`unwatch`].
     fn unwatch(&self, handle: u64) -> bool {
         let watched = {
             let mut list = self.list.write().unwrap_or_else(|e| e.into_inner());
@@ -129,7 +129,7 @@ impl Registry {
             list.watchers.remove(at).1
         };
         watched.live.store(false, Ordering::Release);
-        // Dropped with the lock released: the watcher's own drop may watch or unwatch.
+        // dropped with the lock released: the watcher's own drop may watch or unwatch.
         drop(watched);
         true
     }
@@ -142,7 +142,7 @@ impl Registry {
         if !self.watching() {
             return None;
         }
-        // The watchers are called with no lock held: one may watch or unwatch from inside.
+        // the watchers are called with no lock held: one may watch or unwatch from inside.
         let watchers: Vec<Arc<Watched>> = self
             .list()
             .watchers
@@ -160,34 +160,34 @@ impl Registry {
     }
 }
 
-/// Registers a watcher; it is asked about every later open of a file to read, after the watchers
-/// registered before it. Returns a nonzero handle.
+/// registers a watcher; it is asked about every later open of a file to read, after the watchers
+/// registered before it. returns a nonzero handle.
 pub fn watch(watcher: Arc<dyn FileWatch>) -> u64 {
     REGISTRY.watch(watcher)
 }
 
-/// Removes a watcher. After this returns, the watcher is asked about no new open and its claims
+/// removes a watcher. after this returns, the watcher is asked about no new open and its claims
 /// stop calling it (`close` included), except that a call whose check ran on another thread just
-/// before this returned may still begin, once. So whatever the watcher's methods use must stay
-/// alive after this: hold it for the process. False if `handle` names no registered watcher.
+/// before this returned may still begin, once. so whatever the watcher's methods use must stay
+/// alive after this: hold it for the process. false if `handle` names no registered watcher.
 pub fn unwatch(handle: u64) -> bool {
     REGISTRY.unwatch(handle)
 }
 
-/// Whether any watcher is registered: one relaxed load.
+/// whether any watcher is registered: one relaxed load.
 pub(crate) fn watching() -> bool {
     REGISTRY.watching()
 }
 
-/// Asks the watchers, in registration order, whether they claim the file the title opened as
-/// `path`; None if none does. With no watcher registered: one relaxed load.
+/// asks the watchers, in registration order, whether they claim the file the title opened as
+/// `path`; None if none does. with no watcher registered: one relaxed load.
 pub fn claim(path: &str, len: u64) -> Option<Arc<Claims>> {
     REGISTRY.claim(path, len)
 }
 
 impl Claims {
-    /// Asks the claims in order for a plan; the first that is not [`Plan::AsUsual`] is used and
-    /// later claims are not asked. Returns the plan and one cookie per claim (0 if not asked).
+    /// asks the claims in order for a plan; the first that is not [`Plan::AsUsual`] is used and
+    /// later claims are not asked. returns the plan and one cookie per claim (0 if not asked).
     pub fn before(&self, read: &Read<'_>) -> (Plan, Vec<u64>) {
         let mut cookies = vec![0; self.held.len()];
         for ((watched, token), cookie) in self.held.iter().zip(&mut cookies) {
@@ -203,9 +203,9 @@ impl Claims {
         (Plan::AsUsual, cookies)
     }
 
-    /// Hands the read's bytes to every claim in order, each seeing the count the previous one
-    /// served (the first sees `filled`). None, or a count past `out`, from any of them fails the
-    /// read and ends the chain. Returns the count served.
+    /// hands the read's bytes to every claim in order, each seeing the count the previous one
+    /// served (the first sees `filled`). none, or a count past `out`, from any of them fails the
+    /// read and ends the chain. returns the count served.
     pub fn after(
         &self,
         read: &Read<'_>,
@@ -243,7 +243,7 @@ pub(crate) mod tests {
     use std::sync::Mutex;
     use std::sync::atomic::AtomicU64;
 
-    /// What a test watcher's `after` does: write `byte` at `out[filled]` and serve one more, or
+    /// what a test watcher's `after` does: write `byte` at `out[filled]` and serve one more, or
     /// fail the read.
     #[derive(Clone, Copy)]
     pub(crate) enum After {
@@ -252,21 +252,21 @@ pub(crate) mod tests {
         Overrun,
     }
 
-    /// A watcher that logs every call into a log shared by the watchers of one test.
+    /// a watcher that logs every call into a log shared by the watchers of one test.
     pub(crate) struct Logged {
         pub(crate) name: &'static str,
         pub(crate) log: Arc<Mutex<Vec<String>>>,
-        /// Claims a path starting with this. The first claim's token is this; each later claim's
+        /// claims a path starting with this. the first claim's token is this; each later claim's
         /// is 10 more than the one before.
         pub(crate) claims: (String, u64),
-        /// How many claims were made.
+        /// how many claims were made.
         claimed: AtomicU64,
         pub(crate) plan: Plan,
         pub(crate) cookie: u64,
         pub(crate) after: After,
-        /// Run inside `before`, after it is logged.
+        /// run inside `before`, after it is logged.
         pub(crate) inside_before: Option<Box<dyn Fn() + Send + Sync>>,
-        /// Run when the watcher is dropped.
+        /// run when the watcher is dropped.
         pub(crate) on_drop: Option<Box<dyn Fn() + Send + Sync>>,
     }
 
@@ -575,7 +575,7 @@ pub(crate) mod tests {
         let unlocked = Arc::new(Mutex::new(Vec::new()));
         let mut w = Logged::new("a", &log, 1);
         let seen = unlocked.clone();
-        // A watcher's drop may call into a mod that watches or unwatches.
+        // a watcher's drop may call into a mod that watches or unwatches.
         w.on_drop = Some(Box::new(move || {
             seen.lock().unwrap().push(REGISTRY.list.try_write().is_ok());
         }));

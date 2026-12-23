@@ -162,8 +162,8 @@ pub struct Output {
 
 pub const LIGHT_BAR_DEFAULT: [u8; 3] = [0, 0, 64];
 
-/// The common part of an output report (after the report id, and for
-/// Bluetooth after its two tag bytes): 47 bytes.
+/// the common part of an output report (after the report id, and for
+/// bluetooth after its two tag bytes): 47 bytes.
 fn common(out: &Output) -> [u8; 47] {
     let mut c = [0u8; 47];
     if let Some(r) = out.triggers[1] {
@@ -197,7 +197,7 @@ pub fn usb_report(out: &Output) -> [u8; 63] {
     r
 }
 
-/// Bluetooth output report 0x31 (78 bytes) with sequence number `seq` (0-15).
+/// bluetooth output report 0x31 (78 bytes) with sequence number `seq` (0-15).
 pub fn bluetooth_report(out: &Output, seq: u8) -> [u8; 78] {
     let mut r = [0u8; 78];
     r[0] = 0x31;

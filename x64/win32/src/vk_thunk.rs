@@ -22,7 +22,7 @@ static NATIVE_VK: OnceLock<Option<NativeVulkan>> = OnceLock::new();
 static DEVICE_GDPA: AtomicUsize = AtomicUsize::new(0);
 static DLL_PRESENT_HOOK: AtomicUsize = AtomicUsize::new(0);
 
-/// Optional callback invoked on every successful PE DLL `vkQueuePresentKHR` (e.g. AMD FSR FG).
+/// optional callback invoked on every successful PE DLL `vkQueuePresentKHR` (e.g. AMD FSR FG).
 pub fn set_dll_present_hook(hook: Option<fn()>) {
     let ptr = hook.map_or(0, |f| f as usize);
     DLL_PRESENT_HOOK.store(ptr, Ordering::Release);
@@ -80,7 +80,7 @@ pub fn instance_proc_addr() -> usize {
     vkGetInstanceProcAddr_win64 as *const () as usize
 }
 
-/// A `const VkAllocationCallbacks *` from the DLL. Its callbacks are `win64` code, which the
+/// a `const VkAllocationCallbacks *` from the DLL. its callbacks are `win64` code, which the
 /// native driver would call as SysV, so the driver gets null and allocates with its own
 /// allocator; every create and its destroy pass through here alike.
 #[repr(transparent)]
@@ -153,7 +153,7 @@ macro_rules! def_vk_thunks {
                 _ => None,
             };
             let override_fn: Option<*const ()> = match name {
-                // The DLL's presents are counted (`dll_presents`), so frame generation's shown frames can be told
+                // the DLL's presents are counted (`dll_presents`), so frame generation's shown frames can be told
                 // from the title's.
                 "vkCreateSwapchainKHR" => Some(create_swapchain as *const ()),
                 "vkDestroySwapchainKHR" => Some(destroy_swapchain as *const ()),
@@ -161,12 +161,12 @@ macro_rules! def_vk_thunks {
                 // RADV leaves `deviceLUIDValid` zero; Windows FidelityFX DLLs check it before `D3DKMT*`.
                 "vkGetPhysicalDeviceProperties2" => Some(props2_with_luid as *const ()),
                 "vkGetPhysicalDeviceProperties2KHR" => Some(props2_khr_with_luid as *const ()),
-                // The DLLs' own search for host-visible memory finds device-local memory where it can
+                // the DLLs' own search for host-visible memory finds device-local memory where it can
                 // (`prefer_device_local_host_memory`).
                 "vkGetPhysicalDeviceMemoryProperties" => Some(memory_props as *const ()),
                 "vkGetPhysicalDeviceMemoryProperties2" => Some(memory_props2 as *const ()),
                 "vkGetPhysicalDeviceMemoryProperties2KHR" => Some(memory_props2_khr as *const ()),
-                // The DLLs reserve descriptors by the million; the pool is made smaller (`capped_pool`).
+                // the DLLs reserve descriptors by the million; the pool is made smaller (`capped_pool`).
                 "vkCreateDescriptorPool" => Some(capped_pool as *const ()),
                 _ => None,
             };
@@ -204,7 +204,7 @@ macro_rules! def_vk_thunks {
             result
         }
 
-        /// A host DLL's pool is created with the sizes `capped_pool_sizes` gives.
+        /// a host DLL's pool is created with the sizes `capped_pool_sizes` gives.
         unsafe extern "win64" fn capped_pool(device: usize, pInfo: *const c_void, pAlloc: Allocator, pPool: *mut u64) -> i32 {
             // SAFETY: `pInfo` is null or the DLL's VkDescriptorPoolCreateInfo, whose `p_pool_sizes`
             // holds `pool_size_count` sizes; the copy and `sizes` live until the call returns.
@@ -478,7 +478,7 @@ fn luid_from_uuid(uuid: &[u8; 16]) -> [u8; 8] {
     out
 }
 
-/// Returns the LUID observed on `VkPhysicalDeviceIDProperties` (or synthesized from `deviceUUID`), or zero before any query.
+/// returns the LUID observed on `VkPhysicalDeviceIDProperties` (or synthesized from `deviceUUID`), or zero before any query.
 pub fn active_luid() -> u64 {
     ACTIVE_LUID.load(Ordering::Acquire)
 }
@@ -587,9 +587,9 @@ const _: () = assert!(std::mem::offset_of!(VkPhysicalDeviceMemoryProperties2, me
 /// AMD's FidelityFX DLLs take the first host-visible, coherent memory type for what the CPU writes each frame,
 /// their constant rings included. RADV lists uncached system memory before the device-local (resizable BAR) type
 /// with the same host properties, so frame generation's network read its constants over PCIe from snooped system
-/// memory, where a load once in a while never returned and hung the card. The DLLs are shown each such system
+/// memory, where a load once in a while never returned and hung the card. the DLLs are shown each such system
 /// type as neither host-visible nor coherent when a device-local twin exists, so their own search, with its
-/// `memoryTypeBits` check and heap budget, lands on the twin. The types keep their order and indices.
+/// `memoryTypeBits` check and heap budget, lands on the twin. the types keep their order and indices.
 fn prefer_device_local_host_memory(props: &mut VkPhysicalDeviceMemoryProperties) {
     let host = HOST_VISIBLE | HOST_COHERENT;
     let kind = |t: &VkMemoryType| t.property_flags & (DEVICE_LOCAL | host | HOST_CACHED);
@@ -602,7 +602,7 @@ fn prefer_device_local_host_memory(props: &mut VkPhysicalDeviceMemoryProperties)
     }
 }
 
-/// Successful and suboptimal PE DLL calls to `vkQueuePresentKHR` through its thunk: with
+/// successful and suboptimal PE DLL calls to `vkQueuePresentKHR` through its thunk: with
 /// frame generation, the frames shown, generated ones included. PengVIn's own presents do not pass here.
 pub fn dll_presents() -> u64 {
     DLL_PRESENTS.load(Ordering::Relaxed)
@@ -645,7 +645,7 @@ pub unsafe extern "win64" fn vkGetDeviceProcAddr_win64(
     };
     let native_fn = native_fn.or_else(|| {
         let vk = native_vk()?;
-        // Fallback to global/instance lookup for physical-device queries that
+        // fallback to global/instance lookup for physical-device queries that
         // some SDKs request through `vkGetDeviceProcAddr`.
         // SAFETY: forwarded to `libvulkan.so.1` `vkGetInstanceProcAddr(NULL, name)`.
         unsafe { (vk.gipa)(0, pName) }
@@ -731,10 +731,10 @@ pub fn resolve(name: &str) -> Option<usize> {
     }
     let cname = std::ffi::CString::new(name).ok()?;
     let vk = native_vk()?;
-    // A static import is bound before any instance or device exists. `vkGetInstanceProcAddr(NULL)`
+    // a static import is bound before any instance or device exists. `vkGetInstanceProcAddr(NULL)`
     // answers only the global commands, so a command the loader exports is taken from there (its
     // trampolines dispatch on the handle passed), and one it does not through
-    // `vkGetInstanceProcAddr(NULL)`. Either way a command with no thunk is refused.
+    // `vkGetInstanceProcAddr(NULL)`. either way a command with no thunk is refused.
     // SAFETY: `lib` is the open loader; `cname` is NUL-terminated.
     let native = match unsafe { libc::dlsym(vk.lib as *mut c_void, cname.as_ptr()) } {
         exported if !exported.is_null() => exported as usize,

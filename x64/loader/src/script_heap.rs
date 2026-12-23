@@ -1,5 +1,5 @@
-//! The script interpreter's array element read at +0x3de2f61 faulted once (#41); the heap is two regions made at +0x1d6e620 (bases +0xabce178, +0xabce1c0), released whole at +0x3e1a850, which zeroes the bases.
-//! After a device loss or stall the report reads no title memory (it may be on the card, #42): only the heap's globals and our records.
+//! the script interpreter's array element read at +0x3de2f61 faulted once (#41); the heap is two regions made at +0x1d6e620 (bases +0xabce178, +0xabce1c0), released whole at +0x3e1a850, which zeroes the bases.
+//! after a device loss or stall the report reads no title memory (it may be on the card, #42): only the heap's globals and our records.
 
 use std::sync::OnceLock;
 
@@ -29,7 +29,7 @@ struct Title {
 static TITLE: OnceLock<Title> = OnceLock::new();
 
 /// # Safety
-/// The image of `size` bytes at `base` stays mapped.
+/// the image of `size` bytes at `base` stays mapped.
 pub unsafe fn explain_faults(
     base: usize,
     size: usize,

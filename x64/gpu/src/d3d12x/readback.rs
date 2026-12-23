@@ -1,5 +1,5 @@
-//! On `Provider::Driver` targets bind at their title VA, `TARGET_COUNT` stays 0 and every hook here is one atomic check.
-//! Elsewhere closing a list appends a copy into a pooled staging buffer; the CPU writes its rows into title RAM once the submission's point is reached, before its fence is published.
+//! on `Provider::Driver` targets bind at their title VA, `TARGET_COUNT` stays 0 and every hook here is one atomic check.
+//! elsewhere closing a list appends a copy into a pooled staging buffer; the CPU writes its rows into title RAM once the submission's point is reached, before its fence is published.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -307,7 +307,7 @@ pub(crate) fn image_for_uav_descriptor(words: &[u32; 8]) -> Option<VkImage> {
     {
         return Some(img);
     }
-    // Fallback for raw RADV T# descriptors whose base VA sits in words 0..1.
+    // fallback for raw RADV T# descriptors whose base VA sits in words 0..1.
     let base_va = (u64::from(words[0]) << 8) | (u64::from(words[1] & 0xff) << 40);
     image_at_va(base_va)
 }
@@ -672,8 +672,8 @@ fn write_to_title_ram(va: u64, layout: ConsoleLinearLayout, src: &[u8]) -> bool 
         return false;
     };
     let tight = layout.copy_bytes == layout.buffer_bytes;
-    // Compare before opening so an identical readback does not dirty watched pages for the feed.
-    // The title's own write watch must still observe same-value stores.
+    // compare before opening so an identical readback does not dirty watched pages for the feed.
+    // the title's own write watch must still observe same-value stores.
     if tight
         && morfin_linux::mem::reservation(va as usize).is_some_and(|held| {
             (va as usize)
@@ -688,7 +688,7 @@ fn write_to_title_ram(va: u64, layout: ConsoleLinearLayout, src: &[u8]) -> bool 
             return true;
         }
     }
-    // Opening padded rows could mark pages that contain only padding as dirty.
+    // opening padded rows could mark pages that contain only padding as dirty.
     let opened = tight.then(|| morfin_linux::mem::dirty::open(va as usize, total));
     // SAFETY: the pin holds `[va, va + total)` mapped read-write until it drops, and
     // `copy_linear_rows` writes only the exact console-linear pixel rows within `total` bytes.
@@ -759,7 +759,7 @@ fn drain_with(
         for (_, sem, point, (copy, image)) in keyed {
             in_flight.push_back(InFlightCopy { sem, point, copy, _image: image });
         }
-        // Keep `IN_FLIGHT_COUNT` elevated until all ready rows have been written into title RAM
+        // keep `IN_FLIGHT_COUNT` elevated until all ready rows have been written into title RAM
         // below so a concurrent caller of `drain_completed()` cannot take the zero fast-path and
         // return while this thread is still copying rows (#1260 NV08a).
         ready
@@ -793,7 +793,7 @@ fn drain_with(
     drained
 }
 
-// What the title has the card write as a value into its memory (markers, the card's clock, query answers) on hosts whose card writes never reach title RAM: one copy per merged range at Close, stored at the title addresses once the submission's point is reached, before any fence of it is published.
+// what the title has the card write as a value into its memory (markers, the card's clock, query answers) on hosts whose card writes never reach title RAM: one copy per merged range at Close, stored at the title addresses once the submission's point is reached, before any fence of it is published.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct ValueSpan {
@@ -1080,7 +1080,7 @@ fn store_batch_in_title_ram(batch: &[(u64, &[u8])]) -> Vec<bool> {
         .collect()
 }
 
-/// Stores every in-flight value batch whose point is reached, in submission order: a batch with a
+/// stores every in-flight value batch whose point is reached, in submission order: a batch with a
 /// span that overlaps one of an earlier batch still in flight waits for it, so an older value never
 /// lands over a newer one.
 fn drain_values_with(

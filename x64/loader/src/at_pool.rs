@@ -1,6 +1,6 @@
-//! The title's `atMemoryPool` (its global at `+0x8f237c8`, set at `+0xcc1385`): 48-byte entries on
-//! a lock-free free list, with a byte per entry set while it is taken. When the list runs dry the
-//! title writes through the null it gets (`+0x4f3fc13`, a store to 0x10). Its 20,000 entries ran
+//! the title's `atMemoryPool` (its global at `+0x8f237c8`, set at `+0xcc1385`): 48-byte entries on
+//! a lock-free free list, with a byte per entry set while it is taken. when the list runs dry the
+//! title writes through the null it gets (`+0x4f3fc13`, a store to 0x10). its 20,000 entries ran
 //! out here within minutes of a busy scene (27% to 99% in seven), so the pool is made [`GROWN`]
 //! entries, and how full it is gets logged once a minute.
 
@@ -13,17 +13,17 @@ const MADE: Site = Site {
     bytes: &[0x48, 0x89, 0x35, 0x3c, 0x24, 0x26, 0x08],
 };
 const GLOBAL: usize = 0x8f2_37c8;
-/// The free list's 17-bit index: no pool has more entries.
+/// the free list's 17-bit index: no pool has more entries.
 const MOST: u32 = 0x1_ffff;
 const EVERY: std::time::Duration = std::time::Duration::from_secs(60);
 
-/// Four times the title's 20,000; the pool's maker takes at most 0x5fffff bytes.
+/// four times the title's 20,000; the pool's maker takes at most 0x5fffff bytes.
 const GROWN: u32 = 80_000;
 const ENTRY: usize = 0x30;
 const _: () = assert!(GROWN < MOST && GROWN as usize * ENTRY <= 0x5f_ffff);
 
-/// Where the title sizes the pool, as 48 times a count from its config:
-/// `mov eax,[rax+0x18]; shl eax,4; lea ebx,[rax+rax*2]`. The title then makes the storage
+/// where the title sizes the pool, as 48 times a count from its config:
+/// `mov eax,[rax+0x18]; shl eax,4; lea ebx,[rax+rax*2]`. the title then makes the storage
 /// itself, in memory the card can read (storage of ours made the card fault).
 const SIZED_AT: usize = 0xcc_83ec;
 const SIZED_OLD: [u8; 9] = [0x8b, 0x40, 0x18, 0xc1, 0xe0, 0x04, 0x8d, 0x1c, 0x40];
@@ -34,7 +34,7 @@ fn sized_code(bytes: u32) -> [u8; 9] {
 }
 
 /// # Safety
-/// The image of `size` bytes at `base` stays mapped, and the title has not sized the pool yet.
+/// the image of `size` bytes at `base` stays mapped, and the title has not sized the pool yet.
 unsafe fn grow(base: usize, size: usize) -> Result<(), String> {
     if SIZED_AT + SIZED_OLD.len() > size {
         return Err("outside the image".into());
@@ -44,7 +44,7 @@ unsafe fn grow(base: usize, size: usize) -> Result<(), String> {
         .map_err(|e| format!("{e:?}"))
 }
 
-/// The head of the title's pool object.
+/// the head of the title's pool object.
 #[repr(C)]
 struct Pool {
     taken: *const u8,
@@ -55,7 +55,7 @@ struct Pool {
     count: u32,
 }
 
-/// Entries taken and the pool's size, or `None` while the pool is not made.
+/// entries taken and the pool's size, or `None` while the pool is not made.
 ///
 /// # Safety
 /// `pool` is null or the title's pool object, whose `taken` bytes stay mapped.
@@ -77,7 +77,7 @@ unsafe fn sample(pool: *const Pool) -> Option<(u32, u32)> {
 }
 
 /// # Safety
-/// The image of `size` bytes at `base` stays mapped for the rest of the process.
+/// the image of `size` bytes at `base` stays mapped for the rest of the process.
 pub unsafe fn watch(base: usize, size: usize) {
     // SAFETY: the caller's.
     if unsafe { matches(base, size, &MADE) } != Patched::Done {

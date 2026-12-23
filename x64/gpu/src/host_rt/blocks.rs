@@ -13,7 +13,7 @@ pub(crate) enum Note {
     Free { va: u64 },
 }
 
-/// A note that finds the queue full is lost and marks it overflowed: it may have been a [`Note::Free`], so the drain drops every block.
+/// a note that finds the queue full is lost and marks it overflowed: it may have been a [`Note::Free`], so the drain drops every block.
 const NOTE_ROOM: usize = 16;
 
 pub struct Applied<B> {
@@ -60,14 +60,14 @@ static QUEUE: Mutex<Queue> = Mutex::new(Queue::new());
 static LOST: AtomicU64 = AtomicU64::new(0);
 
 fn push(note: Note) {
-    // A poisoned queue is still a queue: the title's thread does not unwind through this.
+    // a poisoned queue is still a queue: the title's thread does not unwind through this.
     let mut queue = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
     if !queue.push(note) {
         LOST.fetch_add(1, Ordering::Relaxed);
     }
 }
 
-/// Takes only the queue's lock, a leaf: no other lock is taken under it.
+/// takes only the queue's lock, a leaf: no other lock is taken under it.
 pub(crate) fn take_notes() -> Drain {
     QUEUE.lock().unwrap_or_else(|e| e.into_inner()).take()
 }
@@ -76,7 +76,7 @@ pub(crate) fn notes_lost() -> u64 {
     LOST.load(Ordering::Relaxed)
 }
 
-/// Runs on the title's thread: writes a fixed queue, takes no other lock and allocates nothing.
+/// runs on the title's thread: writes a fixed queue, takes no other lock and allocates nothing.
 pub fn note_backing(va: u64, len: u64) {
     if va == 0 || len == 0 || super::STANDS_IN.get() == Some(false) {
         return;
@@ -136,7 +136,7 @@ impl BlockBuf {
         let mut needs = VkMemoryRequirements::default();
         // SAFETY: `buffer` is a live buffer of `ctx`'s device; `needs` is written by the call.
         unsafe { (ctx.dev.get_buffer_memory_requirements)(ctx.device, buffer, &mut needs) };
-        // The bind takes `needs.size` from the offset, which may pass `len`: the window has to
+        // the bind takes `needs.size` from the offset, which may pass `len`: the window has to
         // hold that much.
         let Some((memory, offset, kind)) = crate::um::identity_memory_at(va, needs.size.max(len)) else {
             return destroy(Refusal::new(
@@ -239,14 +239,14 @@ impl<B> Blocks<B> {
         }
     }
 
-    /// On overflow every block is dropped from the table, not ended: its structures keep their own buffers over identity memory.
+    /// on overflow every block is dropped from the table, not ended: its structures keep their own buffers over identity memory.
     pub fn apply_all(&mut self, drain: Drain) -> Applied<B> {
         let ended = drain.notes.into_iter().flat_map(|note| self.apply(note)).collect();
         let dropped = if drain.overflowed { std::mem::take(&mut self.map).into_values().collect() } else { Vec::new() };
         Applied { ended, dropped }
     }
 
-    /// A partial release leaves the block: its buffer only aliases identity memory, which stays; the title's free ends it.
+    /// a partial release leaves the block: its buffer only aliases identity memory, which stays; the title's free ends it.
     pub fn release(&mut self, start: u64, len: u64) -> Vec<Block<B>> {
         let Some(end) = start.checked_add(len).filter(|_| len != 0) else {
             return Vec::new();
@@ -278,7 +278,7 @@ impl<B> Blocks<B> {
             return if end > va.saturating_add(block.len) {
                 Found::Straddle
             } else if !(dest - va).is_multiple_of(AS_OFFSET_ALIGN) {
-                // Not a place for a structure of ours: left to the identity path, which says so.
+                // not a place for a structure of ours: left to the identity path, which says so.
                 Found::Unmade
             } else {
                 match block.made {

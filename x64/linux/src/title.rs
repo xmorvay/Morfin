@@ -1,6 +1,6 @@
-//! The title's memory by address: reads that are safe for any address, and writes that are safe
+//! the title's memory by address: reads that are safe for any address, and writes that are safe
 //! because they reach only pages the table says are the title's.
-//! Signal-safe: every function here is lock-free and allocates nothing (the title bit is one
+//! signal-safe: every function here is lock-free and allocates nothing (the title bit is one
 //! atomic load per 64 pages, the copies are the guarded asm), so a signal handler may call them.
 
 use std::fmt;
@@ -8,11 +8,11 @@ use std::fmt;
 pub use crate::mem::{Unmapped, read as read_into};
 use crate::{fault, mem};
 
-/// A type every bit pattern of its size is a valid value of: no padding, no pointers or
-/// references, no `bool`, `char` or enum. What may be read from, or written to, title memory.
+/// a type every bit pattern of its size is a valid value of: no padding, no pointers or
+/// references, no `bool`, `char` or enum. what may be read from, or written to, title memory.
 ///
 /// # Safety
-/// Every byte of a value is initialised (no padding), and any bytes of the type's size are a
+/// every byte of a value is initialised (no padding), and any bytes of the type's size are a
 /// valid value.
 pub unsafe trait Bits: Copy + 'static {
     fn as_bytes(&self) -> &[u8] {
@@ -49,7 +49,7 @@ pub fn read<T: Bits>(at: usize) -> Option<T> {
     Some(value)
 }
 
-/// A write [`write`] or [`write_bytes`] refused: some page of the range is not the title's, or a
+/// a write [`write`] or [`write_bytes`] refused: some page of the range is not the title's, or a
 /// page could not be written (unmapped or read-only since).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Refused {
@@ -79,8 +79,8 @@ pub fn write_bytes(at: usize, bytes: &[u8]) -> Result<(), Refused> {
     unsafe { write_unchecked(at, bytes) }
 }
 
-/// Writes `bytes` at `at` through the guard, with no check of who owns the pages: refused only
-/// where a page is unmapped or read-only. A write into a page watched for writes marks it dirty.
+/// writes `bytes` at `at` through the guard, with no check of who owns the pages: refused only
+/// where a page is unmapped or read-only. a write into a page watched for writes marks it dirty.
 ///
 /// # Safety
 /// `at..at + bytes.len()` holds no Rust object and no bytes a live reference covers: the title's
@@ -99,7 +99,7 @@ mod tests {
     use super::*;
     use crate::mem::{Access, Owner, PAGE, Place, Released, SPACE};
 
-    /// A reservation of `owner` in the low part of the space, below where the table's own tests
+    /// a reservation of `owner` in the low part of the space, below where the table's own tests
     /// place theirs.
     fn reserve(len: usize, owner: Owner) -> usize {
         let place = Place::Within {

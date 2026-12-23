@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use morfin_linux::input::audio::{Backend, Player, usb_card};
 
-/// The mixer's per-group output step (title offset) and its first 17 bytes
+/// the mixer's per-group output step (title offset) and its first 17 bytes
 /// (`push rsi; push rdi; push rbx; sub rsp, 0xa0; mov rsi, [rcx+0x7b0]`, all
 /// position independent).
 const OUTPUT_STEP: usize = 0x4e5_9960;
@@ -12,7 +12,7 @@ const OUTPUT_PROLOGUE: [u8; 17] = [
     0x56, 0x57, 0x53, 0x48, 0x81, 0xec, 0xa0, 0x00, 0x00, 0x00, 0x48, 0x8b, 0xb1, 0xb0, 0x07, 0x00,
     0x00,
 ];
-/// The mix group manager (a pointer, title offset) and the `PadHaptics`
+/// the mix group manager (a pointer, title offset) and the `PadHaptics`
 /// group's index (u16, a field of the audio engine object at 0x14aa31d00).
 const MANAGER: usize = 0xa92_4088;
 const PAD_HAPTICS_ID: usize = 0xaa3_6944;
@@ -29,7 +29,7 @@ const BACKLOG: usize = 2048;
 const GAIN_DB: f32 = 8.0;
 
 morfin_heart::bounded!(
-    /// Wired DualSense USB audio haptics strength: 0.0 mutes haptics, 1.0 is the default (+8 dB), up to 1.5.
+    /// wired DualSense USB audio haptics strength: 0.0 mutes haptics, 1.0 is the default (+8 dB), up to 1.5.
     pub struct HapticsStrength(f32) = 1.0,
     level if (0.0..=1.5).contains(&level),
     "a strength from 0.0 to 1.5",
@@ -103,12 +103,12 @@ fn speaker_active() -> bool {
     SPEAKER_INSTALLED.load(Ordering::Acquire) && SPEAKER_ENABLED.load(Ordering::Acquire)
 }
 
-/// Whether the DualSense speaker is enabled for controller audio output.
+/// whether the DualSense speaker is enabled for controller audio output.
 pub fn controller_speaker() -> bool {
     SPEAKER_ENABLED.load(Ordering::Acquire)
 }
 
-/// Routes DualSense speaker voices to the controller (`on = true`) or back to the main mix (`on = false`).
+/// routes DualSense speaker voices to the controller (`on = true`) or back to the main mix (`on = false`).
 pub fn set_controller_speaker(on: bool) {
     if SPEAKER_ENABLED.swap(on, Ordering::AcqRel) == on {
         return;
@@ -121,13 +121,13 @@ pub fn set_controller_speaker(on: bool) {
     tracing::info!(on, active, "haptics: controller speaker switched");
 }
 
-/// Wired DualSense USB audio haptics strength in `0.0..=1.5` (default `1.0`).
+/// wired DualSense USB audio haptics strength in `0.0..=1.5` (default `1.0`).
 pub fn haptics_strength() -> HapticsStrength {
     let raw = f32::from_bits(HAPTICS_STRENGTH.load(Ordering::Relaxed)).clamp(0.0, 1.5);
     HapticsStrength::new(raw).unwrap_or_default()
 }
 
-/// Sets wired DualSense USB audio haptics strength live.
+/// sets wired DualSense USB audio haptics strength live.
 pub fn set_haptics_strength(strength: HapticsStrength) {
     HAPTICS_STRENGTH.store(strength.get().to_bits(), Ordering::Relaxed);
 }
@@ -160,7 +160,7 @@ fn interleave(frames: &[[f32; 2]], speaker: &[[f32; 2]], gain: f32, out: &mut [[
 }
 
 /// # Safety
-/// The title's image is mapped at `base`.
+/// the title's image is mapped at `base`.
 unsafe fn pad_haptics_group(base: usize) -> Option<usize> {
     // SAFETY: globals of the mapped image; the manager and its groups are the
     // title's, alive while its mixer runs.
@@ -220,7 +220,7 @@ unsafe fn take(group: usize, ring: &Mutex<Option<Ring>>) {
 }
 
 /// # Safety
-/// The retail image at `base` is mapped for `size` bytes and has yet to run.
+/// the retail image at `base` is mapped for `size` bytes and has yet to run.
 pub unsafe fn install_asked(base: usize, size: usize) {
     if OUTPUT_STEP + OUTPUT_PROLOGUE.len() > size || PAD_HAPTICS_ID + 2 > size {
         return;
@@ -256,7 +256,7 @@ pub unsafe fn install_asked(base: usize, size: usize) {
     }
     // SAFETY: this is the same mapped and idle image.
     let speaker = unsafe { crate::pad_speaker::install(base, size) };
-    // Always keep the speaker ring ready when hooks installed so `audio.controller_speaker`
+    // always keep the speaker ring ready when hooks installed so `audio.controller_speaker`
     // can be toggled live in-game without relaunching.
     SPEAKER_INSTALLED.store(speaker, Ordering::Release);
     *lock() = Some(Ring::new(RING));
@@ -326,7 +326,7 @@ fn play_on(card: u32, player: &mut Player<'_>) -> std::io::Result<()> {
     let mut buffer = [[0.0; 4]; FRAME];
     let mut next_scan = Instant::now() + Duration::from_secs(1);
     loop {
-        // Drain both streams as usual so the pad never plays buffered benchmark effects later.
+        // drain both streams as usual so the pad never plays buffered benchmark effects later.
         let gain = haptics_gain(crate::route::flight::benchmark_controls_player());
         let written = player.play(&mut buffer, |out| {
             let want = out.len();

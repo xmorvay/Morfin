@@ -1,6 +1,6 @@
 use morfin_formats::texture::{Dimension, Layout};
 
-/// Where `layout` puts its level `level` of slice `slice`: `[start, end)` of the range's image. A
+/// where `layout` puts its level `level` of slice `slice`: `[start, end)` of the range's image. a
 /// level in the mip tail takes the tail's block.
 pub fn place(layout: &Layout, level: u32, slice: u32) -> (u64, u64) {
     let m = &layout.mips[level as usize];
@@ -18,7 +18,7 @@ pub struct Held {
     pub misplaced: bool,
 }
 
-/// A buffer of the whole image holds every level of it, whatever its kind. A part of the image is
+/// a buffer of the whole image holds every level of it, whatever its kind. a part of the image is
 /// cut by the levels' places, which needs the layout's slices one after the other, each with every
 /// level of it: not a volume, thick, or of several samples.
 pub fn held(layout: &Layout, shift: u32, new: (u32, u32), offset: u64, len: u64) -> Held {

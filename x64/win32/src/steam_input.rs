@@ -1,12 +1,12 @@
 //! Steam Input pointer motion for a native Wayland window.
 //!
 //! Steam Input translates the gyro and mouse-like macros to XTest pointer events in Xwayland.
-//! A native Wayland title never receives those events. This module listens through XCB and
+//! a native Wayland title never receives those events. this module listens through XCB and
 //! XInput2 for RawMotion from the XTEST pointer device and adds its motion to the title's
 //! relative pointer state while the title has keyboard focus and the pointer locked.
 //!
-//! Absolute XTest moves (`XTestFakeMotionEvent`) also arrive as RawMotion, carrying target
-//! coordinates rather than a delta. Selecting `XI_Motion` on the master pointers alongside
+//! absolute XTest moves (`XTestFakeMotionEvent`) also arrive as RawMotion, carrying target
+//! coordinates rather than a delta. selecting `XI_Motion` on the master pointers alongside
 //! `XI_RawMotion` on the XTEST device (with a `QueryPointer` fallback when no `XI_Motion`
 //! follows) lets us drop raw events whose values match the resulting root position.
 //!
@@ -124,7 +124,7 @@ struct XiDeviceInfoIterator {
     index: c_int,
 }
 
-/// Wire layout of `xcb_input_event_mask_t` followed by one 32-bit event mask word.
+/// wire layout of `xcb_input_event_mask_t` followed by one 32-bit event mask word.
 #[repr(C)]
 struct EventMask {
     deviceid: u16,
@@ -322,7 +322,7 @@ enum BridgeEvent {
     Motion(f64, f64),
 }
 
-/// Parses an `xcb_input_raw_motion_event_t` buffer (including its trailing valuator mask and
+/// parses an `xcb_input_raw_motion_event_t` buffer (including its trailing valuator mask and
 /// `fp3232` axis values) into the first two axes.
 fn parse_raw_motion(bytes: &[u8]) -> Option<RawMove> {
     if bytes.len() < size_of::<RawMotionEvent>() {
@@ -377,7 +377,7 @@ fn parse_raw_motion(bytes: &[u8]) -> Option<RawMove> {
     })
 }
 
-/// Drops absolute XTest moves (`XTestFakeMotionEvent`), whose RawMotion carries the target
+/// drops absolute XTest moves (`XTestFakeMotionEvent`), whose RawMotion carries the target
 /// root coordinates instead of a relative delta.
 fn is_absolute_move(raw: RawMove, root: (f64, f64)) -> bool {
     if !raw.has_x && !raw.has_y {
@@ -389,9 +389,9 @@ fn is_absolute_move(raw: RawMove, root: (f64, f64)) -> bool {
     x_matches && y_matches
 }
 
-/// Resolves one `RawMove` against the immediately following `XI_Motion` if one is queued,
+/// resolves one `RawMove` against the immediately following `XI_Motion` if one is queued,
 /// otherwise calls `query_pointer` (which also pulls any split-packet `XI_Motion` into `queue`).
-/// Returns `Some((dx, dy))` for a relative move, or `None` if it was absolute or zero.
+/// returns `Some((dx, dy))` for a relative move, or `None` if it was absolute or zero.
 fn resolve_raw_move<F>(
     raw: RawMove,
     queue: &mut VecDeque<BridgeEvent>,
@@ -623,7 +623,7 @@ fn run() {
         tracing::warn!("Steam Input pointer bridge: XInputExtension unavailable");
         return;
     };
-    // Ask for XInput 2.2 so raw events still arrive when another client grabs the device.
+    // ask for XInput 2.2 so raw events still arrive when another client grabs the device.
     // SAFETY: `conn.raw` is open.
     let ver_cookie = unsafe { (api.xi_query_version)(conn.raw, 2, 2) };
     // SAFETY: `ver_cookie` matches `xcb_input_xi_query_version`.
@@ -690,7 +690,7 @@ fn run() {
             continue;
         };
 
-        // Drain any paired `XI_Motion` that arrived in the same socket read before falling back
+        // drain any paired `XI_Motion` that arrived in the same socket read before falling back
         // to `xcb_query_pointer`.
         // SAFETY: `conn.raw` is an open XCB connection.
         unsafe { drain_queued(&api, conn.raw, opcode, xtest, &mut queue) };
@@ -890,7 +890,7 @@ mod tests {
             dy,
         };
 
-        // Paired XI_Motion in the queue: absolute dropped, relative forwarded, without querying.
+        // paired XI_Motion in the queue: absolute dropped, relative forwarded, without querying.
         let mut queue = VecDeque::from([
             BridgeEvent::Raw(raw_xy(600.0, 400.0)),
             BridgeEvent::Motion(600.0, 400.0),
@@ -914,7 +914,7 @@ mod tests {
         assert_eq!(got, vec![(5.0, -3.0)]);
         assert_eq!(queries, 0);
 
-        // No XI_Motion queued (e.g. cursor clamped at edge or repeated move to same point):
+        // no XI_Motion queued (e.g. cursor clamped at edge or repeated move to same point):
         // falls back to query_pointer.
         let mut empty = VecDeque::new();
         assert_eq!(

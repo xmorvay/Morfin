@@ -129,7 +129,7 @@ pub fn isolate_loopback_only() -> Result<NetworkIsolation, String> {
         ));
     }
 
-    // Kernel requires writing "deny" to setgroups before unprivileged gid_map updates.
+    // kernel requires writing "deny" to setgroups before unprivileged gid_map updates.
     if let Err(err) = std::fs::write("/proc/self/setgroups", "deny\n")
         && err.kind() != io::ErrorKind::NotFound
     {

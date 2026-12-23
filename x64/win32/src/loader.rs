@@ -15,7 +15,7 @@ pub const GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS: u32 = 0x4;
 const ERROR_INVALID_PARAMETER: u32 = 87;
 const ERROR_MOD_NOT_FOUND: u32 = 126;
 
-/// One mapped PE image, as module enumeration reports it.
+/// one mapped PE image, as module enumeration reports it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModuleImage {
     pub base: usize,
@@ -28,9 +28,9 @@ pub trait Modules: Sync {
     fn main(&self) -> Option<usize>;
     fn at(&self, address: usize) -> Option<usize>;
     fn named(&self, file: &str) -> Option<usize>;
-    /// Every mapped PE image.
+    /// every mapped PE image.
     fn images(&self) -> Vec<ModuleImage>;
-    /// One mapped PE image by base address.
+    /// one mapped PE image by base address.
     fn image(&self, base: usize) -> Option<ModuleImage> {
         self.images().into_iter().find(|image| image.base == base)
     }
@@ -38,7 +38,7 @@ pub trait Modules: Sync {
 
 static MODULES: OnceLock<&'static dyn Modules> = OnceLock::new();
 
-/// Host paths of mapped images, recorded by the loader before `DllMain`
+/// host paths of mapped images, recorded by the loader before `DllMain`
 /// runs so `GetModuleFileName` answers correctly during attach (the app's
 /// real-path registration lands after load and takes precedence there).
 static MODULE_PATHS: LazyLock<Mutex<HashMap<usize, PathBuf>>> =
@@ -59,7 +59,7 @@ pub fn module_path(base: usize) -> Option<PathBuf> {
         .cloned()
 }
 
-/// By-name lookup over the module-path registry (registered at map time,
+/// by-name lookup over the module-path registry (registered at map time,
 /// before DllMain — the window where IMAGE_PATHS-style registries set after
 /// load are still empty).
 pub fn module_named(file: &str) -> Option<usize> {
@@ -73,7 +73,7 @@ pub fn module_named(file: &str) -> Option<usize> {
 
 static FORGET_HOOK: std::sync::OnceLock<fn(usize)> = std::sync::OnceLock::new();
 
-/// Register a callback run whenever a module path registration is forgotten
+/// register a callback run whenever a module path registration is forgotten
 /// (unload), so path registries keyed elsewhere (the HLE IMAGE_PATHS) stay
 /// in step instead of serving a stale path for a reused base.
 pub fn set_forget_hook(hook: fn(usize)) {
@@ -94,7 +94,7 @@ pub fn set_modules(modules: &'static dyn Modules) -> bool {
     MODULES.set(modules).is_ok()
 }
 
-/// The registered mapped images, or `None` when no loader registry is attached.
+/// the registered mapped images, or `None` when no loader registry is attached.
 pub fn images() -> Option<Vec<ModuleImage>> {
     Some(MODULES.get()?.images())
 }
@@ -103,7 +103,7 @@ pub fn main() -> Option<usize> {
     MODULES.get()?.main()
 }
 
-/// One registered mapped image by base, when a loader registry is attached.
+/// one registered mapped image by base, when a loader registry is attached.
 pub fn image(base: usize) -> Option<ModuleImage> {
     MODULES.get()?.image(base)
 }
@@ -165,7 +165,7 @@ pub unsafe fn module_handle_ex(
 
 /// # Safety
 ///
-/// As [`module_handle_ex`].
+/// as [`module_handle_ex`].
 pub unsafe extern "win64" fn GetModuleHandleExW(
     dwFlags: u32,
     lpModuleName: *const u16,
@@ -177,13 +177,13 @@ pub unsafe extern "win64" fn GetModuleHandleExW(
 
 /// # Safety
 ///
-/// As [`GetModuleHandleExW`], with a NUL-terminated narrow name.
+/// as [`GetModuleHandleExW`], with a NUL-terminated narrow name.
 pub unsafe extern "win64" fn GetModuleHandleExA(
     dwFlags: u32,
     lpModuleName: *const c_char,
     phModule: *mut HMODULE,
 ) -> BOOL {
-    // With this flag the name is an address, which a conversion would read as text.
+    // with this flag the name is an address, which a conversion would read as text.
     if dwFlags & GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS != 0 || lpModuleName.is_null() {
         // SAFETY: the caller's promise.
         return unsafe { GetModuleHandleExW(dwFlags, lpModuleName.cast(), phModule) };
@@ -208,7 +208,7 @@ pub extern "win64" fn RtlDllShutdownInProgress() -> u8 {
 }
 
 /// # Safety
-/// None needed; `unsafe` matches `windows-sys`. The module is not unloaded
+/// none needed; `unsafe` matches `windows-sys`. the module is not unloaded
 /// (our images stay mapped); the calling thread exits like `ExitThread`.
 pub unsafe extern "win64" fn FreeLibraryAndExitThread(
     module: *mut c_void,

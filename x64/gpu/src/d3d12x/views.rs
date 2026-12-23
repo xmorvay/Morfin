@@ -221,7 +221,7 @@ fn publish_image(
     let samples = res.sample_count.max(1);
     if let Some(vk) = backend::get() {
         let atomic_key = uav.then(|| vk.descriptors.atomic_uav_key(key)).flatten();
-        // Prepared out of lock and enqueued on the urgent lane BEFORE the CPU heap write, without holding `clocks.prologue`.
+        // prepared out of lock and enqueued on the urgent lane BEFORE the CPU heap write, without holding `clocks.prologue`.
         let want_urgent = handle != 0
             && !uav
             && super::bindless_split::contains(handle)
@@ -643,7 +643,7 @@ pub(crate) extern "win64" fn create_placed_uav(
     write_placed_view(resource_ptr, desc_ptr, handle, true);
 }
 
-/// A placed view of a streamed texture's handle is published by the facade, never taken for an address by the Store path; a bit-62 record that is no view of a handle is nothing (storage views included).
+/// a placed view of a streamed texture's handle is published by the facade, never taken for an address by the Store path; a bit-62 record that is no view of a handle is nothing (storage views included).
 #[derive(Debug)]
 enum Placed {
     Address(u64, ResourceDesc, [u32; 10]),

@@ -1,6 +1,6 @@
-//! Lock order: `g_tex_mip_lock -> gate -> model handles -> model queue`; `gate -> views registry -> set 0 slots -> release_slots view shard -> slot map shard -> split-heap dirty blocks -> host registry`.
-//! The cached levels' table comes before the model's handles; the other per-handle tables and counters are leaves.
-//! A blocking `level` read must hold no `Recorded`, lane submit lock or `clocks.prologue`.
+//! lock order: `g_tex_mip_lock -> gate -> model handles -> model queue`; `gate -> views registry -> set 0 slots -> release_slots view shard -> slot map shard -> split-heap dirty blocks -> host registry`.
+//! the cached levels' table comes before the model's handles; the other per-handle tables and counters are leaves.
+//! a blocking `level` read must hold no `Recorded`, lane submit lock or `clocks.prologue`.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -27,7 +27,7 @@ use crate::vk::ffi::VkCommandBuffer;
 use crate::vk::image::{NativeImageDesc, dxgi_format_info};
 use crate::vk::retile::GpuRetiler;
 
-/// The console description of a texture, 56 bytes (a D3D12 resource description).
+/// the console description of a texture, 56 bytes (a D3D12 resource description).
 pub type Desc = [u32; 14];
 
 
@@ -93,7 +93,7 @@ pub(crate) fn trim_heap(heap: u32, urgent: bool) -> bool {
     front().is_some_and(|front| front.trim_heap(heap, urgent))
 }
 
-/// The texture override's pass over its tracked masks; whether any is left for later.
+/// the texture override's pass over its tracked masks; whether any is left for later.
 pub(crate) fn restage_overrides() -> bool {
     front().is_some_and(|front| front.restage_overrides())
 }
@@ -134,8 +134,8 @@ fn kept_bytes_of(
     spilled: bool,
 ) -> Option<crate::d3d12x::streamed_textures::kept::Keep> {
     use crate::d3d12x::streamed_textures::kept::Keep;
-    // A texture a submitted recording left something out of is never shown: not kept or given,
-    // so its content is read again. A spilled texture sits in host RAM, not card blocks, so it
+    // a texture a submitted recording left something out of is never shown: not kept or given,
+    // so its content is read again. a spilled texture sits in host RAM, not card blocks, so it
     // stays shareable while live and reusable while kept in its own byte-bounded host LRU
     // without charging card VRAM or counting toward card eviction.
     if bytes == 0 || unwritten {
@@ -358,7 +358,7 @@ pub(crate) struct RangeShape {
 }
 
 fn range_shape(range: &Range) -> Result<RangeShape, ShapeError> {
-    // A whole range's levels from `first` are a prefix of the full layout (smallest levels first per slice),
+    // a whole range's levels from `first` are a prefix of the full layout (smallest levels first per slice),
     // but where the title views the range shifted, its bytes are the shifted description's image.
     if matches!(range.kind, Kind::Whole) && range.shifted && range.first > 0 {
         return Ok(RangeShape {
@@ -488,11 +488,11 @@ pub(crate) fn publish_view(view: &HandleView, at: u64) -> Option<[u32; 8]> {
     front()?.publish_view(view, at)
 }
 
-/// What a resource object asked at a handle is (device method 0x428, `resource::create_at_address`).
+/// what a resource object asked at a handle is (device method 0x428, `resource::create_at_address`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AtHandle {
     Mip,
-    /// A live loaded handle: the title promotes a loaded texture it placed with no object (`tex_ensure_d3d_resource_at_address` 0x56F7FC0); the object is the Store path's at `memory`.
+    /// a live loaded handle: the title promotes a loaded texture it placed with no object (`tex_ensure_d3d_resource_at_address` 0x56F7FC0); the object is the Store path's at `memory`.
     Loaded { memory: u64 },
     Refused,
     Dead,
@@ -518,7 +518,7 @@ pub(crate) fn submitted(recorded: Recorded<'_>) -> (Sent, Shows) {
         .submitted(recorded)
 }
 
-/// The shows of handles that show no texture yet (their views read the placeholder), then the
+/// the shows of handles that show no texture yet (their views read the placeholder), then the
 /// rest.
 pub(crate) fn first_shows(shows: Shows) -> (Shows, Shows) {
     front()
@@ -579,7 +579,7 @@ pub enum Note {
     TrackedLoadedOnStore,
     LoadedNoShapeOnStore,
     Format121To124 { dxgi: u32 },
-    /// A resource object asked at a mip handle (class description byte 0xC bit 0x10 set): given none.
+    /// a resource object asked at a mip handle (class description byte 0xC bit 0x10 set): given none.
     ObjectAtMip,
 }
 
@@ -1158,7 +1158,7 @@ impl<C: Card<Texture = HostTexture>> Front<C> {
     }
 
     pub(crate) fn hand_out_named(&self, range: &Range, content: Content) -> u64 {
-        // A texture the override recolours (a fur mask, an eye in scope) is never shared through
+        // a texture the override recolours (a fur mask, an eye in scope) is never shared through
         // the kept store: its bytes are read, cached and recoloured per handle.
         if range.kind != Kind::Loaded
             && content.name_hash != 0
@@ -1176,7 +1176,7 @@ impl<C: Card<Texture = HostTexture>> Front<C> {
             }
             return handle;
         }
-        // A name hash of 0 names nothing: treated as unnamed so nameless textures never share an entry.
+        // a name hash of 0 names nothing: treated as unnamed so nameless textures never share an entry.
         if range.kind == Kind::Loaded || self.kept.get().is_none() || content.name_hash == 0 {
             return self.hand_out(range);
         }
@@ -1587,8 +1587,8 @@ impl<C: Card<Texture = HostTexture>> Front<C> {
         }
     }
 
-    /// Re-stages the tracked mask textures whose colours changed (the texture override's worker
-    /// thread). Gives whether any is left for a later pass.
+    /// re-stages the tracked mask textures whose colours changed (the texture override's worker
+    /// thread). gives whether any is left for a later pass.
     pub(crate) fn restage_overrides(&self) -> bool {
         let now = std::time::Instant::now();
         let (due, mut later) = self.overrides.due(now);
@@ -1601,8 +1601,8 @@ impl<C: Card<Texture = HostTexture>> Front<C> {
         later
     }
 
-    /// A new texture for what `handle` shows, from the cached original bytes recoloured: staged,
-    /// then shown by the model's Upload and Shows. No read back, no wait; the texture shown is
+    /// a new texture for what `handle` shows, from the cached original bytes recoloured: staged,
+    /// then shown by the model's Upload and Shows. no read back, no wait; the texture shown is
     /// never written.
     fn restage_override(&self, handle: u64, now: std::time::Instant) -> bool {
         let Some((first, _)) = self.model.shown(handle) else {
@@ -1763,7 +1763,7 @@ impl<C: Card<Texture = HostTexture>> Front<C> {
             Some(ramp) => self.read(Ok(ramp))?,
             None => self.level(handle, 0, 0)?,
         });
-        // Kept only for a handle still live, asked under the cache's lock (release drops the model's record, then the cached level). Lock order: cache, then model handles.
+        // kept only for a handle still live, asked under the cache's lock (release drops the model's record, then the cached level). lock order: cache, then model handles.
         let mut cache = locked(&self.level0);
         if self.model.kind(handle).is_none() {
             return Ok(plain);
@@ -1833,7 +1833,7 @@ impl<C: Card<Texture = HostTexture>> Front<C> {
         words
     }
 
-    /// Takes the views' registry, lets it go, then the model: never both locks at once.
+    /// takes the views' registry, lets it go, then the model: never both locks at once.
     fn stuck(&self, longer: std::time::Duration) -> (u64, [u64; 10]) {
         let (waiting, stuck) = self.views.waiting(crate::clock::Instant::now(), longer);
         let mut by = [0u64; 10];

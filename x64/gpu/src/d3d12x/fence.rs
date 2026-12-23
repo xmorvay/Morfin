@@ -1,4 +1,4 @@
-//! Preserves the Xbox `#[repr(C)]` layout (`value` at offset `0x10`) inside
+//! preserves the Xbox `#[repr(C)]` layout (`value` at offset `0x10`) inside
 //! unified memory so `GetGPUVirtualAddress()` returns a valid unified VA.
 
 use std::ffi::c_void;

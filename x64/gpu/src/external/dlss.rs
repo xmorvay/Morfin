@@ -33,7 +33,7 @@ const FFX_DISPLAY_RESOLUTION_MOTION: u32 = 1 << 1;
 const FFX_JITTERED_MOTION: u32 = 1 << 2;
 const FFX_DEPTH_INVERTED: u32 = 1 << 3;
 const FFX_DEPTH_INFINITE: u32 = 1 << 4;
-/// The engine's smallest render size on either axis (`GameUpscalerM`).
+/// the engine's smallest render size on either axis (`GameUpscalerM`).
 const MIN_RENDER: u32 = 64;
 
 pub const LEGACY: &str = "libd4r_engine.so";
@@ -122,14 +122,14 @@ fn error(at: Error) -> Option<String> {
 
 static LIB: OnceLock<Result<Lib, String>> = OnceLock::new();
 
-/// The engine, loaded from `path` on the first call and kept for the process's life.
+/// the engine, loaded from `path` on the first call and kept for the process's life.
 fn load(path: &Path) -> Result<&'static Lib, String> {
     LIB.get_or_init(|| open(path))
         .as_ref()
         .map_err(Clone::clone)
 }
 
-/// The engine [`load`] loaded.
+/// the engine [`load`] loaded.
 fn lib() -> Result<&'static Lib, String> {
     LIB.get()
         .ok_or("d4r's engine is not loaded")?
@@ -197,7 +197,7 @@ fn open(path: &Path) -> Result<Lib, String> {
     }
 }
 
-/// A loaded model: weights and pipelines, kept for the process's life (an upscaler may still be retiring).
+/// a loaded model: weights and pipelines, kept for the process's life (an upscaler may still be retiring).
 struct Model {
     raw: *mut c_void,
     flags: u32,
@@ -210,7 +210,7 @@ unsafe impl Sync for Model {}
 
 static MODELS: Mutex<Vec<(PathBuf, Arc<Model>)>> = Mutex::new(Vec::new());
 
-/// Engine recording is serialized: upscalers share a model, whose weights the first frame uploads.
+/// engine recording is serialized: upscalers share a model, whose weights the first frame uploads.
 static RECORD: Mutex<()> = Mutex::new(());
 
 fn model(dir: &Path) -> Result<Arc<Model>, String> {
@@ -244,7 +244,7 @@ fn model(dir: &Path) -> Result<Arc<Model>, String> {
     Ok(made)
 }
 
-/// The dot2 argument of d4r_m_model_create in engine/capi.h.
+/// the dot2 argument of d4r_m_model_create in engine/capi.h.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
 enum Network {
@@ -253,7 +253,7 @@ enum Network {
 }
 
 fn select_network(fp8: bool, dot2: bool, forced: Option<&str>) -> Result<Network, String> {
-    // d4r reads this override even when called through the C API. Reject an unsupported
+    // d4r reads this override even when called through the C API. reject an unsupported
     // override before it can compile incompatible pipelines and crash the driver.
     match forced {
         Some("matrix") if !fp8 => Err("D4R_ENGINE_M_NETWORK=matrix requires FP8 cooperative matrices".into()),
@@ -296,7 +296,7 @@ fn check_device(ctx: &crate::vk::VkContext) -> Result<Network, String> {
     }
 }
 
-/// One engine (its history and planes): destroyed once every frame recorded with it has completed.
+/// one engine (its history and planes): destroyed once every frame recorded with it has completed.
 struct Engine {
     born: u64,
     raw: *mut c_void,
@@ -349,7 +349,7 @@ impl Drop for Engine {
     }
 }
 
-/// The title's values of one upscaling that the engine takes.
+/// the title's values of one upscaling that the engine takes.
 #[derive(Clone, Copy, Debug)]
 pub struct Frame {
     pub context_flags: u32,
@@ -545,7 +545,7 @@ impl Transformer {
             ));
         }
         // SAFETY: the engine records into the title's open list; the images are the title's, alive while it runs, and
-        // in GENERAL. The engine orders its work against everything before and after it with its own barriers.
+        // in GENERAL. the engine orders its work against everything before and after it with its own barriers.
         if let Some(why) = error(unsafe { (lib.upscaler_record)(engine.raw, u.cmd, &raw) }) {
             return Err(why);
         }
@@ -566,7 +566,7 @@ fn raw_frame(u: &Upscale, frame: &Frame, previous_jitter: [f32; 2]) -> Result<Ra
     };
     // FidelityFX and the engine agree on both conventions (checked on d4r-m with a synthetic scene): a render
     // pixel's centre samples the scene at centre - jitter, and a vector points from the pixel to its place in the
-    // previous frame. So the title's jitter and motion scale go through unchanged.
+    // previous frame. so the title's jitter and motion scale go through unchanged.
     let mut raw = RawFrame {
         color: image(&u.color, "colour", |f, _| match f {
             FFX_R16G16B16A16_FLOAT => Some(VK_R16G16B16A16_SFLOAT),
@@ -610,7 +610,7 @@ impl Transformer {
     }
 }
 
-/// The model folder for a context: `model` with HDR colour, else its `-ldr` sibling.
+/// the model folder for a context: `model` with HDR colour, else its `-ldr` sibling.
 fn model_folder(model: &Path, context_flags: u32) -> PathBuf {
     if context_flags & FFX_HDR != 0 {
         return model.to_path_buf();
@@ -660,7 +660,7 @@ mod tests {
 
     #[test]
     fn preset_m_only_requests_stages_enabled_on_the_device() {
-        // Independent values from the dot2 argument in d4r's C ABI.
+        // independent values from the dot2 argument in d4r's C ABI.
         for (fp8, dot2, forced, expected) in [
             (true, true, None, Some(0)),
             (true, false, None, Some(0)),
@@ -675,7 +675,7 @@ mod tests {
         }
     }
 
-    /// A depth image must reach the engine with its depth aspect, which its copy reads; an R32 twin as colour.
+    /// a depth image must reach the engine with its depth aspect, which its copy reads; an R32 twin as colour.
     #[test]
     fn depth_images_keep_their_aspect() {
         let cases = [
@@ -722,7 +722,7 @@ mod tests {
         );
     }
 
-    /// A context without HDR colour reads the model made for display-encoded colour.
+    /// a context without HDR colour reads the model made for display-encoded colour.
     #[test]
     fn a_context_without_hdr_colour_takes_the_ldr_model() {
         let model = Path::new("deps/dlss/m");

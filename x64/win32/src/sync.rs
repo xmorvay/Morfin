@@ -303,7 +303,7 @@ pub(crate) fn abandon_current_thread_mutexes(tid: u32) {
 
 /// # Safety
 ///
-/// If non-null, `ptr` must point to a NUL-terminated byte string.
+/// if non-null, `ptr` must point to a NUL-terminated byte string.
 unsafe fn decode_ansi_name(ptr: *const u8) -> Option<String> {
     if ptr.is_null() {
         return None;
@@ -319,7 +319,7 @@ unsafe fn decode_ansi_name(ptr: *const u8) -> Option<String> {
 
 /// # Safety
 ///
-/// If non-null, `ptr` must point to a NUL-terminated UTF-16 string.
+/// if non-null, `ptr` must point to a NUL-terminated UTF-16 string.
 pub(crate) unsafe fn decode_wide_name(ptr: *const u16) -> Option<String> {
     if ptr.is_null() {
         return None;
@@ -655,10 +655,10 @@ pub extern "win64" fn ReleaseMutex(hMutex: HANDLE) -> BOOL {
     }
 }
 
-/// Called with the caller's argument and the two halves of the time the timer was signaled.
+/// called with the caller's argument and the two halves of the time the timer was signaled.
 pub type TimerApcRoutine = Option<unsafe extern "win64" fn(*mut c_void, u32, u32)>;
 
-/// Its signal is an event that [`crate::thread`]'s timer service sets when the time comes.
+/// its signal is an event that [`crate::thread`]'s timer service sets when the time comes.
 #[derive(Debug)]
 pub(crate) struct WaitableTimer {
     signal: Event,
@@ -667,12 +667,12 @@ pub(crate) struct WaitableTimer {
 
 #[derive(Debug, Default)]
 struct Arm {
-    /// Counts the calls of `SetWaitableTimer`: what an earlier one left running is void.
+    /// counts the calls of `SetWaitableTimer`: what an earlier one left running is void.
     generation: u64,
     due: Option<Instant>,
     period: Option<Duration>,
     completion: Option<Completion>,
-    /// The routine is queued and has not run: a timer has one APC, however many periods pass.
+    /// the routine is queued and has not run: a timer has one APC, however many periods pass.
     queued: bool,
 }
 
@@ -680,12 +680,12 @@ struct Arm {
 struct Completion {
     routine: unsafe extern "win64" fn(*mut c_void, u32, u32),
     argument: usize,
-    /// Who set the timer, and so who runs the routine.
+    /// who set the timer, and so who runs the routine.
     thread: Weak<crate::thread::ThreadObj>,
 }
 
 impl Arm {
-    /// Takes the routine of `timer`, whose arm this is, back from the thread it is queued to.
+    /// takes the routine of `timer`, whose arm this is, back from the thread it is queued to.
     fn unqueue(&mut self, timer: *const WaitableTimer) {
         if self.queued
             && let Some(thread) = self.completion.as_ref().and_then(|c| c.thread.upgrade())
@@ -696,7 +696,7 @@ impl Arm {
     }
 }
 
-/// Its last handle is closed: what it queued does not run.
+/// its last handle is closed: what it queued does not run.
 impl Drop for WaitableTimer {
     fn drop(&mut self) {
         let timer: *const Self = self;
@@ -742,7 +742,7 @@ impl WaitableTimer {
     }
 }
 
-/// A timer in the service's queue. It does not keep the timer: one whose last handle is closed
+/// a timer in the service's queue. it does not keep the timer: one whose last handle is closed
 /// stops.
 struct Scheduled(Weak<WaitableTimer>);
 
@@ -763,7 +763,7 @@ impl crate::thread::Armed for Scheduled {
             if arm.generation != generation || arm.due != Some(due) {
                 return;
             }
-            // From the time it was due, so a late wake-up does not shift the ones after it.
+            // from the time it was due, so a late wake-up does not shift the ones after it.
             arm.due = arm.period.map(|period| (due + period).max(Instant::now()));
             timer.signal.set();
             if !arm.queued
@@ -773,7 +773,7 @@ impl crate::thread::Armed for Scheduled {
                 let mut at = crate::time::FILETIME::default();
                 // SAFETY: a local to write.
                 unsafe { crate::time::GetSystemTimeAsFileTime(&mut at) };
-                // With the arm locked, so that setting the timer again finds it in the queue.
+                // with the arm locked, so that setting the timer again finds it in the queue.
                 crate::apc::queue_timer(
                     &thread,
                     TimerApc {
@@ -791,7 +791,7 @@ impl crate::thread::Armed for Scheduled {
     }
 }
 
-/// A timer's routine, queued to the thread that set it. As [`Scheduled`], it does not keep the
+/// a timer's routine, queued to the thread that set it. as [`Scheduled`], it does not keep the
 /// timer: a periodic one would queue its next from within a long routine and never stop.
 pub(crate) struct TimerApc {
     timer: Weak<WaitableTimer>,
@@ -804,7 +804,7 @@ impl TimerApc {
         ptr::eq(self.timer.as_ptr(), timer)
     }
 
-    /// Runs the routine, unless the timer was closed or set again since; whether it did.
+    /// runs the routine, unless the timer was closed or set again since; whether it did.
     pub(crate) fn run(self) -> bool {
         let Some(timer) = self.timer.upgrade() else {
             return false;
@@ -837,7 +837,7 @@ impl TimerApc {
     }
 }
 
-/// Every timer here has the high resolution.
+/// every timer here has the high resolution.
 ///
 /// # Safety
 ///
@@ -1063,7 +1063,7 @@ pub const SRWLOCK_INIT: SRWLOCK = SRWLOCK {
     Ptr: ptr::null_mut(),
 };
 
-/// Inline 8-byte representation of [`SRWLOCK`]:
+/// inline 8-byte representation of [`SRWLOCK`]:
 /// - `state`:
 ///   - bit 0: `SRW_EXCL` (exclusive writer holds the lock)
 ///   - bit 1: `SRW_READER_WAIT` (at least one reader is sleeping on `state`)
@@ -1297,7 +1297,7 @@ pub unsafe extern "win64" fn ReleaseSRWLockShared(SRWLock: *mut SRWLOCK) {
     }
 }
 
-/// Exact Windows x64 `CRITICAL_SECTION` (40 bytes).
+/// exact Windows x64 `CRITICAL_SECTION` (40 bytes).
 #[repr(C)]
 pub struct CRITICAL_SECTION {
     pub DebugInfo: *mut c_void,
@@ -1314,7 +1314,7 @@ const _: () = assert!(size_of::<CRITICAL_SECTION>() == 40);
 unsafe fn cs_futex<'a>(cs: *mut CRITICAL_SECTION) -> &'a AtomicU32 {
     // SAFETY: `LockSemaphore` is at offset 24 (8-byte aligned, 8 bytes wide);
     // its low 4 bytes hold the 3-state futex (`0`=free, `1`=locked, `2`=contended).
-    // Raw-pointer projection avoids creating `&mut CRITICAL_SECTION` while
+    // raw-pointer projection avoids creating `&mut CRITICAL_SECTION` while
     // other threads concurrently touch atomic fields.
     unsafe { &*(ptr::addr_of!((*cs).LockSemaphore) as *const AtomicU32) }
 }
@@ -1928,7 +1928,7 @@ pub unsafe extern "win64" fn WaitOnAddress(
     }
     // SAFETY: validated non-null and valid size; caller promises readable bytes.
     let expected = unsafe { read_compare(CompareAddress, AddressSize) };
-    // Fast path: value already differs.
+    // fast path: value already differs.
     // SAFETY: validated non-null and valid size.
     if unsafe { atomic_read_address(Address, AddressSize) } != expected {
         return TRUE;
@@ -1943,7 +1943,7 @@ pub unsafe extern "win64" fn WaitOnAddress(
     let token = PARK_TOKEN.with(Arc::clone);
     token.store(0, Ordering::Relaxed);
 
-    // Register in the bucket and re-check `*Address` under the bucket lock so a
+    // register in the bucket and re-check `*Address` under the bucket lock so a
     // concurrent `WakeByAddress*` cannot be lost.
     {
         let mut q = bucket.queue.lock().unwrap_or_else(|e| e.into_inner());
@@ -2047,7 +2047,7 @@ pub struct SLIST_ENTRY {
 }
 
 /// Windows x64 `SLIST_HEADER` (16 bytes, 16-byte aligned).
-/// Low 16 bits of `Alignment` hold `Depth`, matching Windows `QueryDepthSList`.
+/// low 16 bits of `Alignment` hold `Depth`, matching Windows `QueryDepthSList`.
 #[repr(C, align(16))]
 #[derive(Clone, Copy, Default)]
 pub struct SLIST_HEADER {
@@ -2232,7 +2232,7 @@ pub(crate) mod parked {
         }
     }
 
-    /// Returns once thread `tid` of this process sleeps in the kernel in one of `syscalls`.
+    /// returns once thread `tid` of this process sleeps in the kernel in one of `syscalls`.
     pub(crate) fn in_syscall(tid: u32, syscalls: &[libc::c_long]) {
         let path = format!("/proc/self/task/{tid}/syscall");
         until(&format!("thread {tid} blocks in one of {syscalls:?}"), || {
@@ -2403,7 +2403,7 @@ mod tests {
             assert_eq!(WaitForSingleObject(pause, 10_000), WAIT_OBJECT_0);
             assert_eq!(CloseHandle(pause), TRUE);
         }
-        /// Closes its own timer and takes many of its periods.
+        /// closes its own timer and takes many of its periods.
         unsafe extern "win64" fn long(own: *mut c_void, _low: u32, _high: u32) {
             RUNS.fetch_add(1, Ordering::SeqCst);
             assert_eq!(CloseHandle(own), TRUE);
@@ -2579,7 +2579,7 @@ mod tests {
         let iters = 500u64;
         let (tid_tx, tid_rx) = mpsc::channel();
         let mut joins = Vec::new();
-        // Held until every worker sleeps on it, so the contended path runs every time.
+        // held until every worker sleeps on it, so the contended path runs every time.
         unsafe { EnterCriticalSection(cs_ptr) };
         for _ in 0..threads {
             let s = Arc::clone(&shared);
@@ -2742,7 +2742,7 @@ mod tests {
         for _ in 0..4 {
             holding_rx.recv().unwrap();
         }
-        // The exclusive acquire succeeds only once every waiter has released inside its sleep.
+        // the exclusive acquire succeeds only once every waiter has released inside its sleep.
         unsafe {
             AcquireSRWLockExclusive(srw_ptr);
             gate.open.store(true, Ordering::Release);
@@ -3199,7 +3199,7 @@ mod tests {
         let (e1_raw, e2_raw) = (e1 as usize, e2 as usize);
 
         for iter in 0..20 {
-            // The wait-any parks first, so it is ahead of the single wait in e1's wake queue.
+            // the wait-any parks first, so it is ahead of the single wait in e1's wake queue.
             let (tid_tx, tid_rx) = mpsc::channel();
             let any_tx = tid_tx.clone();
             let any = thread::spawn(move || {

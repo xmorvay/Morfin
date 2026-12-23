@@ -4,7 +4,7 @@ use morfin_shader::{
 };
 use sha2::{Digest, Sha256};
 
-// Shipped compute:586 — CS_IrradianceCache_ShadeVerify_eb726d0c_Wrapped (c6dd41a9).
+// shipped compute:586 — CS_IrradianceCache_ShadeVerify_eb726d0c_Wrapped (c6dd41a9).
 const IRRADIANCE_CACHE_SHADE_VERIFY_LEN: usize = 85_568;
 const IRRADIANCE_CACHE_SHADE_VERIFY_SHA256: [u8; 32] = [
     0x5d, 0x4e, 0xf6, 0x3c, 0x85, 0x8d, 0xe7, 0xaf, 0x17, 0x3a, 0xf1, 0xb1, 0x96, 0x97, 0x44, 0x91,

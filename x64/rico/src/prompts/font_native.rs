@@ -329,7 +329,7 @@ impl Font {
                 (a, bb, c, d) = (f2dot14(at)?, f2dot14(at + 2)?, f2dot14(at + 4)?, f2dot14(at + 6)?);
                 at += 8;
             }
-            // Components placed by matching points are left out: no label character has one.
+            // components placed by matching points are left out: no label character has one.
             if flags & 2 != 0 {
                 let (e, f) = (f64::from(dx), f64::from(dy));
                 let inner = [

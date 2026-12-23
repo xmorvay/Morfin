@@ -2,15 +2,15 @@
 //! endpoints with a p-bit each, 4-bit indices), which is enough for the eye textures' iris blocks
 //! and never produces the reserved mode bytes.
 //!
-//! Tables and bit layout follow the D3D11 BC7 format (partition, anchor and weight tables are the
+//! tables and bit layout follow the D3D11 BC7 format (partition, anchor and weight tables are the
 //! format's own).
 
 pub use super::bc1::Rgba;
 
-/// Bytes per 4x4 block.
+/// bytes per 4x4 block.
 pub const BLOCK: usize = 16;
 
-/// Two-subset partitions: bit `i` is texel `i`'s subset.
+/// two-subset partitions: bit `i` is texel `i`'s subset.
 const P2: [u16; 64] = [
     0xcccc, 0x8888, 0xeeee, 0xecc8, 0xc880, 0xfeec, 0xfec8, 0xec80, 0xc800, 0xffec, 0xfe80, 0xe800,
     0xffe8, 0xff00, 0xfff0, 0xf000, 0xf710, 0x008e, 0x7100, 0x08ce, 0x008c, 0x7310, 0x3100, 0x8cce,
@@ -20,7 +20,7 @@ const P2: [u16; 64] = [
     0xccf0, 0x0fcc, 0x7744, 0xee22,
 ];
 
-/// Three-subset partitions: texel `i`'s subset.
+/// three-subset partitions: texel `i`'s subset.
 const P3: [[u8; 16]; 64] = [
     [0, 0, 1, 1, 0, 0, 1, 1, 0, 2, 2, 1, 2, 2, 2, 2],
     [0, 0, 0, 1, 0, 0, 1, 1, 2, 2, 1, 1, 2, 2, 2, 1],
@@ -88,14 +88,14 @@ const P3: [[u8; 16]; 64] = [
     [0, 1, 1, 1, 2, 0, 1, 1, 2, 2, 0, 1, 2, 2, 2, 0],
 ];
 
-/// Anchor texel of subset 1 in a two-subset partition.
+/// anchor texel of subset 1 in a two-subset partition.
 const A2: [u8; 64] = [
     15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 2, 8, 2, 2, 8, 8, 15, 2, 8,
     2, 2, 8, 8, 2, 2, 15, 15, 6, 8, 2, 8, 15, 15, 2, 8, 2, 2, 2, 15, 15, 6, 6, 2, 6, 8, 15, 15, 2,
     2, 15, 15, 15, 15, 15, 2, 2, 15,
 ];
 
-/// Anchor texels of subsets 1 and 2 in a three-subset partition.
+/// anchor texels of subsets 1 and 2 in a three-subset partition.
 const A3: [[u8; 64]; 2] = [
     [
         3, 3, 15, 15, 8, 3, 15, 15, 8, 8, 6, 6, 6, 5, 3, 3, 3, 3, 8, 15, 3, 3, 6, 10, 5, 8, 8, 6,
@@ -125,7 +125,7 @@ fn interpolate(a: u8, b: u8, w: u16) -> u8 {
     (((64 - w) * u16::from(a) + w * u16::from(b) + 32) >> 6) as u8
 }
 
-/// One mode's shape.
+/// one mode's shape.
 struct Mode {
     subsets: usize,
     partition_bits: u32,
@@ -133,9 +133,9 @@ struct Mode {
     selector_bit: bool,
     colour_bits: u32,
     alpha_bits: u32,
-    /// One p-bit per endpoint.
+    /// one p-bit per endpoint.
     endpoint_p: bool,
-    /// One p-bit per subset, shared by its two endpoints.
+    /// one p-bit per subset, shared by its two endpoints.
     shared_p: bool,
     index_bits: u32,
     index2_bits: u32,
@@ -195,7 +195,7 @@ impl Bits {
     }
 }
 
-/// Widens an `n`-bit value to 8 bits by repeating its top bits.
+/// widens an `n`-bit value to 8 bits by repeating its top bits.
 fn widen(v: u32, n: u32) -> u8 {
     let v = v << (8 - n);
     (v | v >> n) as u8
@@ -218,7 +218,7 @@ fn is_anchor(m: &Mode, partition: usize, texel: usize) -> bool {
         }
 }
 
-/// Decodes one block; a reserved mode (first byte 0) decodes to transparent black, as the
+/// decodes one block; a reserved mode (first byte 0) decodes to transparent black, as the
 /// format says.
 pub fn decode_block(block: &[u8; BLOCK]) -> [Rgba; 16] {
     let mut bits = Bits { v: u128::from_le_bytes(*block), at: 0 };
@@ -306,7 +306,7 @@ pub fn decode_block(block: &[u8; BLOCK]) -> [Rgba; 16] {
     })
 }
 
-/// Decodes `bw` x `bh` blocks (row by row) into texels, `4 * bw` wide.
+/// decodes `bw` x `bh` blocks (row by row) into texels, `4 * bw` wide.
 pub fn decode(blocks: &[u8], bw: usize, bh: usize) -> Option<Vec<Rgba>> {
     if blocks.len() < bw * bh * BLOCK {
         return None;
@@ -331,7 +331,7 @@ fn err(a: &Rgba, b: &Rgba) -> u32 {
     (0..4).map(|c| (i32::from(a[c]) - i32::from(b[c])).pow(2) as u32).sum()
 }
 
-/// An endpoint (8-bit RGBA) quantised to 7 bits per channel and a p-bit, the p-bit picked for
+/// an endpoint (8-bit RGBA) quantised to 7 bits per channel and a p-bit, the p-bit picked for
 /// the smaller error, alpha counting four times (an eye's alpha is its iris mask):
 /// `(7-bit values, p)`.
 fn quantise(e: [f32; 4]) -> ([u32; 4], u32) {
@@ -355,7 +355,7 @@ fn unquantise(q: [u32; 4], p: u32) -> Rgba {
     q.map(|v| (v << 1 | p) as u8)
 }
 
-/// The best index per texel for two endpoints, and the summed error.
+/// the best index per texel for two endpoints, and the summed error.
 fn indices(a: Rgba, b: Rgba, px: &[Rgba; 16]) -> ([u32; 16], u32) {
     let pal: [Rgba; 16] =
         std::array::from_fn(|i| std::array::from_fn(|c| interpolate(a[c], b[c], W4[i])));
@@ -369,7 +369,7 @@ fn indices(a: Rgba, b: Rgba, px: &[Rgba; 16]) -> ([u32; 16], u32) {
     (out, total)
 }
 
-/// Endpoints along the texels' principal axis (RGBA), spanning their projections.
+/// endpoints along the texels' principal axis (RGBA), spanning their projections.
 fn fit(px: &[Rgba; 16]) -> ([f32; 4], [f32; 4]) {
     let f = |p: &Rgba| p.map(f32::from);
     let mean = {
@@ -390,7 +390,7 @@ fn fit(px: &[Rgba; 16]) -> ([f32; 4], [f32; 4]) {
             }
         }
     }
-    // Start from the widest channel's covariance row, then power iterations.
+    // start from the widest channel's covariance row, then power iterations.
     let widest = (0..4).max_by(|&a, &b| cov[a][a].total_cmp(&cov[b][b])).unwrap_or(0);
     let mut axis = cov[widest];
     for _ in 0..6 {
@@ -416,7 +416,7 @@ fn fit(px: &[Rgba; 16]) -> ([f32; 4], [f32; 4]) {
     (at(lo), at(hi))
 }
 
-/// Least-squares endpoints for fixed indices.
+/// least-squares endpoints for fixed indices.
 fn refine(px: &[Rgba; 16], idx: &[u32; 16]) -> Option<([f32; 4], [f32; 4])> {
     let (mut aa, mut ab, mut bb) = (0f32, 0f32, 0f32);
     let (mut ax, mut bx) = ([0f32; 4], [0f32; 4]);
@@ -459,7 +459,7 @@ fn write_mode6(q0: [u32; 4], p0: u32, q1: [u32; 4], p1: u32, idx: &[u32; 16]) ->
     v.to_le_bytes()
 }
 
-/// Encodes one block in mode 6.
+/// encodes one block in mode 6.
 pub fn encode_block(px: &[Rgba; 16]) -> [u8; BLOCK] {
     let mut best: Option<([u8; BLOCK], u32)> = None;
     let mut ends = fit(px);
@@ -469,7 +469,7 @@ pub fn encode_block(px: &[Rgba; 16]) -> [u8; BLOCK] {
         let (a, b) = (unquantise(q0, p0), unquantise(q1, p1));
         let (mut idx, e) = indices(a, b, px);
         if best.as_ref().is_none_or(|(_, be)| e < *be) {
-            // Texel 0's index has an implied top bit of 0: swap the ends when it is set.
+            // texel 0's index has an implied top bit of 0: swap the ends when it is set.
             let block = if idx[0] >= 8 {
                 idx.iter_mut().for_each(|i| *i = 15 - *i);
                 write_mode6(q1, p1, q0, p0, &idx)
@@ -489,8 +489,8 @@ pub fn encode_block(px: &[Rgba; 16]) -> [u8; BLOCK] {
     best.map_or([0; BLOCK], |(b, _)| b)
 }
 
-/// Re-encodes into `blocks` (mode 6) only the blocks whose texels differ between `before` and
-/// `after` (both `4 * bw` x `4 * bh`), over up to `threads` threads. Gives the number written.
+/// re-encodes into `blocks` (mode 6) only the blocks whose texels differ between `before` and
+/// `after` (both `4 * bw` x `4 * bh`), over up to `threads` threads. gives the number written.
 pub fn encode_changed(
     before: &[Rgba],
     after: &[Rgba],
@@ -502,7 +502,7 @@ pub fn encode_changed(
     super::encode_changed_by(before, after, bw, bh, blocks, threads, encode_block)
 }
 
-/// Whether a block is mode 6 with both alpha endpoints 0, so every texel is transparent black
+/// whether a block is mode 6 with both alpha endpoints 0, so every texel is transparent black
 /// in alpha (most of an eye texture: the iris mask is 0 there).
 fn transparent_mode6(block: &[u8; BLOCK]) -> bool {
     block[0] & 0x7f == 0x40 && (u128::from_le_bytes(*block) >> 49) & 0xffff == 0
@@ -569,14 +569,14 @@ mod tests {
 
     #[test]
     fn a_soft_iris_block_reads_back_close() {
-        // A colour ramp with an alpha ramp, as at an iris edge: on one line in RGBA.
+        // a colour ramp with an alpha ramp, as at an iris edge: on one line in RGBA.
         let px: [Rgba; 16] = std::array::from_fn(|i| {
             let t = i as u8 * 16;
             [40 + t / 2, 80 + t / 4, 20 + t / 3, t]
         });
         let back = decode_block(&encode_block(&px));
         assert!(worst(&px, &back) <= 4, "{:?}", back);
-        // Two unrelated colours: within the mode's 4-bit line.
+        // two unrelated colours: within the mode's 4-bit line.
         let two: [Rgba; 16] = std::array::from_fn(|i| if i % 2 == 0 { [200, 30, 30, 255] } else { [20, 40, 220, 128] });
         assert!(worst(&two, &decode_block(&encode_block(&two))) <= 2);
     }

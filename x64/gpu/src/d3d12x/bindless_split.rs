@@ -1,6 +1,6 @@
 //! Ordering: writer stores slot then marks block dirty (a Release store to its own thread's word, or `fetch_or` on the shared one); a prologue swap (Acquire) that sees the dirty bit also sees the slot bytes.
-//! Lock order: `clocks.prologue` -> `URGENT_QUEUE` (leaf) / `ENGINE` (leaf) -> lane / queue locks -> ring lock (leaf).
-//! Urgent worker never takes `clocks.prologue` and drops `ENGINE` before `clocks.urgent_pool` or urgent lane lock.
+//! lock order: `clocks.prologue` -> `URGENT_QUEUE` (leaf) / `ENGINE` (leaf) -> lane / queue locks -> ring lock (leaf).
+//! urgent worker never takes `clocks.prologue` and drops `ENGINE` before `clocks.urgent_pool` or urgent lane lock.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -16,7 +16,7 @@ use crate::d3d12x::backend::{
 };
 use crate::vk::host::ProviderFacts;
 
-// Mirror covers only MiB 0..10 of the placed shader-visible CBV/SRV/UAV heap; MiB 10.. is untouched (card writes / unhooked title writes).
+// mirror covers only MiB 0..10 of the placed shader-visible CBV/SRV/UAV heap; MiB 10.. is untouched (card writes / unhooked title writes).
 pub(crate) const BINDLESS_POOL_BYTES: u64 = 10 << 20;
 const BLOCK_SHIFT: u32 = 11;
 const BLOCK: u64 = 1 << BLOCK_SHIFT;
@@ -286,7 +286,7 @@ struct CardBuffers {
     ring: Mutex<Ring>,
 }
 
-// SAFETY: `mapped` is the persistent mapping of `staging`. Its bytes are written only inside a region
+// SAFETY: `mapped` is the persistent mapping of `staging`. its bytes are written only inside a region
 // the ring handed to one caller, under `ENGINE`. `card_cpu` is written only by `heap_made`, under
 // `ENGINE`, before any copy of the card's can write the same bytes.
 unsafe impl Send for CardBuffers {}
@@ -457,7 +457,7 @@ impl Engine {
             let take = len.min(room - used);
             if take != 0 {
                 // SAFETY: `[pool_start + at, + take)` lies in the pool, which the title keeps mapped
-                // while the heap lives (`heap_gone` runs under `ENGINE`). The ring region
+                // while the heap lives (`heap_gone` runs under `ENGINE`). the ring region
                 // `[base, base + room)` is ours alone until the lease is given back.
                 unsafe {
                     std::ptr::copy_nonoverlapping(
@@ -507,8 +507,8 @@ impl Engine {
 
 static DIRTY: Dirty = Dirty::new();
 static POOL_START: AtomicU64 = AtomicU64::new(0);
-/// The commit order. Taken by prologues and by urgent staging and submission, never by markers.
-/// A leaf.
+/// the commit order. taken by prologues and by urgent staging and submission, never by markers.
+/// a leaf.
 static ENGINE: Mutex<Option<Engine>> = Mutex::new(None);
 
 fn engine() -> MutexGuard<'static, Option<Engine>> {
@@ -638,7 +638,7 @@ fn engage(start: u64, size: u64, provider: ProviderFacts, make: impl FnOnce() ->
             return;
         }
     };
-    // All under `ENGINE`, so no prologue copy can land between the steps. Writers see the pool from
+    // all under `ENGINE`, so no prologue copy can land between the steps. writers see the pool from
     // the store on and mark what they write after it; the single CPU snapshot below reads after the
     // store, so every write is in the card copy, or marked, or both.
     let (memory, cpu) = (bufs.card_mem, bufs.card_cpu);
@@ -649,12 +649,12 @@ fn engage(start: u64, size: u64, provider: ProviderFacts, make: impl FnOnce() ->
     let redirected = if cpu.is_null() {
         false
     } else {
-        // Drains the write-combined BAR writes before the card can read through the new mapping.
+        // drains the write-combined BAR writes before the card can read through the new mapping.
         std::sync::atomic::fence(Ordering::SeqCst);
         redirect(memory, start)
     };
     if !redirected {
-        // The card copy was not filled from the CPU: the first prologue copies the whole pool (the
+        // the card copy was not filled from the CPU: the first prologue copies the whole pool (the
         // title's boot free-list chain too).
         DIRTY.mark_all();
     }
@@ -796,7 +796,7 @@ pub(crate) fn lock_commit_order() -> CommitOrder {
 }
 
 impl CommitOrder {
-    /// the pool, or the ring is full. The block's dirty bit is left as it is: a prologue recorded
+    /// the pool, or the ring is full. the block's dirty bit is left as it is: a prologue recorded
     /// later waits for this copy and then copies the block's newest bytes.
     pub(crate) fn stage_single_slot(&mut self, handle: u64, words: [u32; 8]) -> Option<StagedSlot> {
         if !contains(handle) {
@@ -1031,18 +1031,18 @@ mod tests {
     #[test]
     fn prepare_keeps_unstaged_blocks_dirty_on_partial_and_zero_staging_then_drains_after_release() {
         let mut pool = vec![0u8; 8 * KIB as usize];
-        // One 2 KiB block of staging room for two dirty blocks (4 KiB total).
+        // one 2 KiB block of staging room for two dirty blocks (4 KiB total).
         let mut staging = vec![0u8; BLOCK as usize];
         let mut g = fake_engine(&pool, &mut staging);
         let d = Dirty::new();
 
-        // Block 0 has an older write; block 2 holds the new view slot.
+        // block 0 has an older write; block 2 holds the new view slot.
         pool[0..32].fill(0x11);
         pool[2 * BLOCK as usize..2 * BLOCK as usize + 32].fill(0x22);
         d.mark_slot(0);
         d.mark_slot(2 * BLOCK);
 
-        // Partial progress: block 0 is staged, block 2 is restored to `dirty`.
+        // partial progress: block 0 is staged, block 2 is restored to `dirty`.
         let p1 = g.prepare(&d);
         assert!(p1.lease.is_some());
         assert_eq!(p1.bytes, BLOCK);
@@ -1052,13 +1052,13 @@ mod tests {
         assert!(!marked(&d, 0));
         assert!(marked(&d, 2), "deferred block must stay dirty");
 
-        // Zero progress while `p1.lease` still holds the only 2 KiB of room.
+        // zero progress while `p1.lease` still holds the only 2 KiB of room.
         let p2 = g.prepare(&d);
         assert!(p2.lease.is_none());
         assert!(p2.regions.is_empty());
         assert!(marked(&d, 2), "zero-room deferral must keep block dirty");
 
-        // Releasing the first lease frees the 2 KiB ring so the deferred view block stages cleanly.
+        // releasing the first lease frees the 2 KiB ring so the deferred view block stages cleanly.
         drop(p1);
         let p3 = g.prepare(&d);
         assert!(p3.lease.is_some());

@@ -250,7 +250,7 @@ impl<'a> Player<'a> {
             stream: null_mut(),
             sink_index: 0,
         };
-        // SAFETY: libpulse owns these handles. Player drops each allocated handle on error.
+        // SAFETY: libpulse owns these handles. player drops each allocated handle on error.
         unsafe {
             player.mainloop = (api.pa_mainloop_new)();
             if player.mainloop.is_null() {
@@ -347,7 +347,7 @@ impl<'a> Player<'a> {
             card,
             sink: None,
         };
-        // SAFETY: data remains live until the operation completes or is cancelled. All
+        // SAFETY: data remains live until the operation completes or is cancelled. all
         // callbacks run within iterate, on this thread.
         let op = unsafe {
             (api.pa_context_get_sink_info_list)(self.context, sink_info, (&raw mut data).cast())
@@ -395,7 +395,7 @@ impl<'a> Player<'a> {
         }
         let mut written = 0usize;
         for _ in 0..64 {
-            // SAFETY: the stream is ready. With no free callback, libpulse copies these samples.
+            // SAFETY: the stream is ready. with no free callback, libpulse copies these samples.
             unsafe {
                 let bytes = (self.api.pa_stream_writable_size)(self.stream);
                 if bytes == usize::MAX {

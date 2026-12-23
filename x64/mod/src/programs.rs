@@ -1,22 +1,22 @@
 //! ABI v1.4 programs: starting programs, such as a decoder whose output a mod plays.
 //!
-//! Once the card is open, a program the title started itself would wait on the card as it closes
+//! once the card is open, a program the title started itself would wait on the card as it closes
 //! the card's file it inherited, so PengVIn starts programs from a helper that began before the
-//! card opened. They run in the title's environment, hold only the descriptors they are given, and
+//! card opened. they run in the title's environment, hold only the descriptors they are given, and
 //! are cut off from the network as the title is unless they ask for it with
 //! [`ProgramRun::NETWORK`], which only a mod whose `mod.toml` says `network = true` may do.
 
 use std::ffi::c_char;
 
-/// Raw C-ABI v1.4 table for programs.
+/// raw C-ABI v1.4 table for programs.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ProgramsApi {
     pub ctx: usize,
-    /// Starts `run`'s program and fills `started`. 0, or an errno: `EINVAL` for a request it
+    /// starts `run`'s program and fills `started`. 0, or an errno: `EINVAL` for a request it
     /// refuses, `ENOENT` for a program not found, `ENOSYS` with no helper, `EACCES` for the
     /// network asked for by a mod whose `mod.toml` does not say `network = true`, `ENETUNREACH`
-    /// for the network when PengVIn has none to give. The descriptors in `started` are the caller's to
+    /// for the network when PengVIn has none to give. the descriptors in `started` are the caller's to
     /// close; a program writing to a closed one ends.
     pub run: unsafe extern "C" fn(
         ctx: usize,
@@ -26,7 +26,7 @@ pub struct ProgramsApi {
 }
 
 impl ProgramsApi {
-    /// A table whose calls all refuse with `ENOSYS`; hosts fill the real one.
+    /// a table whose calls all refuse with `ENOSYS`; hosts fill the real one.
     pub fn unsupported(ctx: usize) -> Self {
         unsafe extern "C" fn run(_: usize, _: *const ProgramRun, _: *mut ProgramStarted) -> i32 {
             ENOSYS
@@ -38,32 +38,32 @@ impl ProgramsApi {
 /// `ENOSYS` on Linux, the one errno this crate answers itself.
 const ENOSYS: i32 = 38;
 
-/// A program to start, lent to `ProgramsApi::run` for the call only.
+/// a program to start, lent to `ProgramsApi::run` for the call only.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ProgramRun {
     /// `size_of::<ProgramRun>()`.
     pub size: u32,
-    /// The number of `argv`'s strings: the program, found on `PATH`, then its arguments.
+    /// the number of `argv`'s strings: the program, found on `PATH`, then its arguments.
     pub argc: u32,
     pub argv: *const *const c_char,
-    /// The program's input, lent for the call, or -1 for none.
+    /// the program's input, lent for the call, or -1 for none.
     pub input: i32,
-    /// Outputs past its errors, at most `ProgramRun::MOST_EXTRA`: descriptors 3 on.
+    /// outputs past its errors, at most `ProgramRun::MOST_EXTRA`: descriptors 3 on.
     pub extra: u32,
     /// `ProgramRun::NETWORK`, or 0.
     pub flags: u32,
 }
 
 impl ProgramRun {
-    /// The `size` of a v1.4 request: the smallest a host accepts, whatever this struct grows to.
+    /// the `size` of a v1.4 request: the smallest a host accepts, whatever this struct grows to.
     pub const SIZE_V1_4: u32 = 32;
     pub const MOST_EXTRA: u32 = 8;
-    /// The program has the network: for a mod whose `mod.toml` says `network = true`.
+    /// the program has the network: for a mod whose `mod.toml` says `network = true`.
     pub const NETWORK: u32 = 1;
 }
 
-/// A program started: the read ends of its outputs.
+/// a program started: the read ends of its outputs.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct ProgramStarted {
@@ -72,16 +72,16 @@ pub struct ProgramStarted {
     pub pid: u32,
     pub output: i32,
     pub errors: i32,
-    /// The first `ProgramRun::extra` are set.
+    /// the first `ProgramRun::extra` are set.
     pub extra: [i32; 8],
 }
 
 impl ProgramStarted {
-    /// The `size` of a v1.4 answer: the smallest a host fills, whatever this struct grows to.
+    /// the `size` of a v1.4 answer: the smallest a host fills, whatever this struct grows to.
     pub const SIZE_V1_4: u32 = 48;
 }
 
-/// A program started by [`Programs::start`]: the read ends of its output, errors and extras.
+/// a program started by [`Programs::start`]: the read ends of its output, errors and extras.
 pub struct Started {
     pub pid: u32,
     pub output: std::fs::File,
@@ -89,14 +89,14 @@ pub struct Started {
     pub extra: Vec<std::fs::File>,
 }
 
-/// Safe handle over [`ProgramsApi`].
+/// safe handle over [`ProgramsApi`].
 #[derive(Clone, Copy)]
 pub struct Programs<'a> {
     pub(crate) api: &'a ProgramsApi,
 }
 
 impl Programs<'_> {
-    /// Starts `argv[0]` with the rest as its arguments, `input` as its input or nothing, `extra`
+    /// starts `argv[0]` with the rest as its arguments, `input` as its input or nothing, `extra`
     /// outputs past its errors, and the network if `network`.
     pub fn start(
         &self,

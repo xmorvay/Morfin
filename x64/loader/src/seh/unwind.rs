@@ -55,7 +55,7 @@ fn decode(codes: &[u8], i: usize) -> Option<(UnwindCode, usize)> {
     let wide = || -> Option<u64> { Some(u64::from(slot(i + 1)?) | (u64::from(slot(i + 2)?) << 16)) };
     let op = match op {
         0 => UnwindOp::PushNonVol { reg: info },
-        // The size is the next slot(s) as a little-endian u16 (scaled by 8) or u32; the current
+        // the size is the next slot(s) as a little-endian u16 (scaled by 8) or u32; the current
         // code's own offset byte is the operation's position in the prolog, not part of it.
         1 if info == 0 => UnwindOp::AllocLarge(u64::from(slot(i + 1)?) * 8),
         1 => UnwindOp::AllocLarge(wide()?),
@@ -126,7 +126,7 @@ pub(crate) trait Memory {
     fn read128(&self, at: u64) -> Option<M128>;
 
     /// # Safety
-    /// In place: `out.len()` bytes at `at` are mapped, as [`virtual_unwind`]'s contract says.
+    /// in place: `out.len()` bytes at `at` are mapped, as [`virtual_unwind`]'s contract says.
     #[inline(always)]
     unsafe fn image(&self, at: u64, out: &mut [u8]) -> Result<(), UnwindError> {
         // SAFETY: the caller's contract.
@@ -135,13 +135,13 @@ pub(crate) trait Memory {
     }
 }
 
-/// Reads through the fault router's guarded read, which answers an unmapped address with an error and takes no lock. Not `process_vm_readv`: it refuses the card driver's mappings (`VM_PFNMAP | VM_IO`).
+/// reads through the fault router's guarded read, which answers an unmapped address with an error and takes no lock. not `process_vm_readv`: it refuses the card driver's mappings (`VM_PFNMAP | VM_IO`).
 pub(crate) fn vm_read(at: u64, out: &mut [u8]) -> bool {
     morfin_linux::fault::read(at as usize, out)
 }
 
 /// # Safety
-/// As [`Memory::image`].
+/// as [`Memory::image`].
 pub(crate) unsafe fn function_at<M: Memory + ?Sized>(memory: &M, at: u64) -> Result<RuntimeFunction, UnwindError> {
     let mut b = [0u8; 12];
     // SAFETY: the caller's contract.
@@ -201,7 +201,7 @@ unsafe fn info<M: Memory + ?Sized>(memory: &M, base: u64, function: &RuntimeFunc
 }
 
 /// # Safety
-/// As [`info`].
+/// as [`info`].
 unsafe fn primary<M: Memory + ?Sized>(memory: &M, base: u64, mut function: RuntimeFunction) -> Result<RuntimeFunction, UnwindError> {
     for _ in 0..8 {
         if function.unwind & 1 == 0 {
@@ -361,7 +361,7 @@ impl Epilog {
 }
 
 /// # Safety
-/// The function's code at `pc` is mapped, unless `memory` reads the image through [`vm_read`].
+/// the function's code at `pc` is mapped, unless `memory` reads the image through [`vm_read`].
 unsafe fn epilog_at<M: Memory + ?Sized>(
     memory: &M,
     pc: u64,

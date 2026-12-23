@@ -38,23 +38,23 @@ pub(crate) trait World {
     fn collision_loaded(&self) -> bool {
         true
     }
-    /// Reads of texture memory not yet shown, counted since the start.
+    /// reads of texture memory not yet shown, counted since the start.
     fn unshown(&self) -> Option<u64> {
         None
     }
-    /// The simulation's speed: 1 is normal, 0 stands it still.
+    /// the simulation's speed: 1 is normal, 0 stands it still.
     fn time_scale(&self, _scale: f32) {}
-    /// The wind's speed; a negative one hands the wind back to the title.
+    /// the wind's speed; a negative one hands the wind back to the title.
     fn wind_speed(&self, _speed: f32) {}
-    /// For a ped, the title keeps one hiding per script that asked (+0x3c259a0 keys it by the calling
+    /// for a ped, the title keeps one hiding per script that asked (+0x3c259a0 keys it by the calling
     /// script), and the tick runs on whichever script calls first in a frame.
     fn player_visible(&self, _ped: Ped, _on: bool) {}
     fn player_shown(&self, _ped: Ped) -> bool {
         true
     }
-    /// No new pedestrians or traffic this frame; the title asks again every frame.
+    /// no new pedestrians or traffic this frame; the title asks again every frame.
     fn no_population(&self) {}
-    /// Removes what the title may remove (its own pedestrians and traffic) within `radius` of `at`.
+    /// removes what the title may remove (its own pedestrians and traffic) within `radius` of `at`.
     fn clear_area(&self, _at: [f32; 3], _radius: f32) {}
 }
 
@@ -123,7 +123,7 @@ impl World for Natives<'_> {
             0,
         );
     }
-    /// The player (a byte: 0 is the player's ped, +0x4b0330) at +0, a vector at +8, the heading
+    /// the player (a byte: 0 is the player's ped, +0x4b0330) at +0, a vector at +8, the heading
     /// in radians at +18h (the title wraps it by 2 pi), five flags (dwords) at +20h..+40h.
     fn start_teleport(&self, at: [f32; 3], radians: f32) {
         let v = vector(at);
@@ -204,7 +204,7 @@ impl World for Natives<'_> {
             self.call(native, &mut cells(&[u64::from(0f32.to_bits())]), 1, 0);
         }
     }
-    /// The vector in two cells, then the radius and the flag (`0x0B5C0583`, the one seen to clear vehicles).
+    /// the vector in two cells, then the radius and the flag (`0x0B5C0583`, the one seen to clear vehicles).
     fn clear_area(&self, at: [f32; 3], radius: f32) {
         let v = vector(at);
         self.call(Native::ClearArea, &mut cells(&[v[0], v[1], u64::from(radius.to_bits()), 0x0B5C_0583]), 4, 0);
@@ -371,7 +371,7 @@ fn random_aim(stop: usize, aimed: u128) -> (bool, u128, f32) {
         let on = 600 + u128::from(draw(stop, cycle, 0) % 900);
         let off = 300 + u128::from(draw(stop, cycle, 1) % 600);
         let dx = unit(draw(stop, cycle, 2)) * 0.6 - 0.3;
-        // Only the turn's speed is jittered: a pitch up then back down did not come back level, so the tour drifted to the sky.
+        // only the turn's speed is jittered: a pitch up then back down did not come back level, so the tour drifted to the sky.
         if aimed < t + on {
             return (true, aimed - t, dx);
         }
@@ -509,11 +509,11 @@ const WHEEL_OPEN_MS: u128 = 400;
 const WHEEL_PICK_MS: u128 = 1200;
 const WHEEL_LET_GO_MS: u128 = 1400;
 
-/// The wheel's first opening of a run is slower; pointed before it opened, the stick pitched the camera up and nothing was picked.
+/// the wheel's first opening of a run is slower; pointed before it opened, the stick pitched the camera up and nothing was picked.
 fn wheel_lead(stop: usize) -> u128 {
     if stop == 0 { 1100 } else { 0 }
 }
-/// A wheel that opened late let the stick pitch the camera up at the sky for the rest of a run; the stick only turns, so the pitch is set once per stop.
+/// a wheel that opened late let the stick pitch the camera up at the sky for the rest of a run; the stick only turns, so the pitch is set once per stop.
 const AIM_PITCH: f32 = -0.1;
 const LOOK_DOWN_PITCH: f32 = -1.4;
 const LOOK_LEVEL_MS: u128 = 2000;
@@ -594,7 +594,7 @@ enum Phase {
         begun: bool,
         recovered: bool,
         asked: u32,
-        /// The machine's clock at the first ask.
+        /// the machine's clock at the first ask.
         since: u128,
     },
     Fall {
@@ -604,7 +604,7 @@ enum Phase {
         still: u32,
         from: f32,
     },
-    /// Arrived; standing still until the place has loaded, so the spin draws a loaded place.
+    /// arrived; standing still until the place has loaded, so the spin draws a loaded place.
     Load {
         stop: usize,
     },
@@ -669,7 +669,7 @@ pub(crate) struct Machine {
     load: Option<Load>,
     replacing: bool,
     cost: Cost,
-    /// Whether the last stop's leaving ends the route; a scene's step does not.
+    /// whether the last stop's leaving ends the route; a scene's step does not.
     ends: bool,
 }
 
@@ -680,7 +680,7 @@ static TOURING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::n
 
 static STICK_Y: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static LEFT_TRIGGER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-/// The aim presses a route has made so far.
+/// the aim presses a route has made so far.
 pub(crate) static AIM_PRESSES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static RIGHT_TRIGGER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static LEFT_SHOULDER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -747,11 +747,11 @@ pub(crate) fn tick(frame: u32, ped_exists: bool, world: &dyn World) {
     }
 }
 
-/// One turn of the camera at the default stick, without a stall.
+/// one turn of the camera at the default stick, without a stall.
 pub const SPIN_TURN_MS: u32 = 11_300;
-/// A frame longer than this pans the camera no further than one this long: after a stall the pan carries on from where it was, it does not jump ahead.
+/// a frame longer than this pans the camera no further than one this long: after a stall the pan carries on from where it was, it does not jump ahead.
 const PAN_STEP_MOST_US: u64 = 50_000;
-/// Before a stop's spin the player stands still until the place has loaded: collision around the player, and
+/// before a stop's spin the player stands still until the place has loaded: collision around the player, and
 /// fewer than `LOAD_QUIET_UNSHOWN` reads of texture memory not yet shown in a `LOAD_WINDOW_MS` window;
 /// never less than `LOAD_LEAST_MS`, never more than `LOAD_MOST_MS`.
 const LOAD_LEAST_MS: u128 = 2_000;
@@ -759,14 +759,14 @@ const LOAD_MOST_MS: u128 = 20_000;
 const LOAD_WINDOW_MS: u128 = 1_000;
 const LOAD_QUIET_UNSHOWN: u64 = 100;
 
-/// The camera's pan through a stop's spin, set from the tour each frame. The stick turned the camera only on frames
+/// the camera's pan through a stop's spin, set from the tour each frame. the stick turned the camera only on frames
 /// the title drew, so a stop that stalled ended short of its turn; the pan always turns as far as the stick would have
 /// without a stall, at the stick's speed, and a stall only delays it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Pan {
-    /// Radians a microsecond, signed as the stick.
+    /// radians a microsecond, signed as the stick.
     rate: f64,
-    /// Radians to turn.
+    /// radians to turn.
     goal: f64,
     turned: f64,
     last_us: u64,
@@ -776,7 +776,7 @@ struct Pan {
 }
 
 impl Pan {
-    /// As far and as fast as the stick at `stick` turned the camera in `spin_ms` without a stall.
+    /// as far and as fast as the stick at `stick` turned the camera in `spin_ms` without a stall.
     fn new(stick: f32, spin_ms: u32, now_us: u64) -> Self {
         let per_us = std::f64::consts::TAU / (f64::from(SPIN_TURN_MS) * 1000.0);
         let rate = per_us * f64::from(stick) / f64::from(SpinStick::default().get());
@@ -795,7 +795,7 @@ impl Pan {
         self.turned >= self.goal
     }
 
-    /// Moves the pan on to `now_us` and gives the camera's heading relative to the player, radians in (-pi, pi].
+    /// moves the pan on to `now_us` and gives the camera's heading relative to the player, radians in (-pi, pi].
     fn step(&mut self, now_us: u64) -> f32 {
         let since = now_us.saturating_sub(self.last_us);
         self.last_us = now_us;
@@ -806,14 +806,14 @@ impl Pan {
         self.heading()
     }
 
-    /// Headings turn counter-clockwise; the stick pushed right turned the camera clockwise.
+    /// headings turn counter-clockwise; the stick pushed right turned the camera clockwise.
     fn heading(&self) -> f32 {
         use std::f64::consts::{PI, TAU};
         let a = (-self.rate.signum() * self.turned).rem_euclid(TAU);
         (if a > PI { a - TAU } else { a }) as f32
     }
 
-    /// How far the pan has come, in the stick's milliseconds, for the spin's turn lines.
+    /// how far the pan has come, in the stick's milliseconds, for the spin's turn lines.
     fn as_ms(&self) -> u128 {
         if self.rate == 0.0 {
             return 0;
@@ -829,13 +829,13 @@ enum Loaded {
     TimedOut,
 }
 
-/// The wait at a stop for the place to load.
+/// the wait at a stop for the place to load.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Load {
     from_ms: u128,
     window_ms: u128,
     window_unshown: Option<u64>,
-    /// Reads of unshown texture memory in the last closed window.
+    /// reads of unshown texture memory in the last closed window.
     last: Option<u64>,
     windows: u32,
     frames: u32,
@@ -853,8 +853,8 @@ impl Load {
         }
     }
 
-    /// One frame of the wait. Gives the reads of the window that closed on this frame (`Some(None)` when the
-    /// count is unknown), and whether the place has loaded. Without the count, collision and the least wait decide.
+    /// one frame of the wait. gives the reads of the window that closed on this frame (`Some(None)` when the
+    /// count is unknown), and whether the place has loaded. without the count, collision and the least wait decide.
     fn tick(
         &mut self,
         now_ms: u128,
@@ -887,7 +887,7 @@ impl Load {
     }
 }
 
-/// The time of the tour's own calls into the title over a stop's wait and spin.
+/// the time of the tour's own calls into the title over a stop's wait and spin.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct Cost {
     total_us: u64,
@@ -930,7 +930,7 @@ impl Machine {
         }
     }
 
-    /// One `go` of a scene: the player placed at once (the scene waited for the world), the clock left to the
+    /// one `go` of a scene: the player placed at once (the scene waited for the world), the clock left to the
     /// scene, and done once the place has loaded, without ending the route. `ms` is the scene's clock.
     pub(crate) fn go(stop: Stop, ms: fn() -> u128) -> Machine {
         let sw = Switches {
@@ -953,7 +953,7 @@ impl Machine {
         }
     }
 
-    /// Arrived and loaded, or lost on the way (the route then says so).
+    /// arrived and loaded, or lost on the way (the route then says so).
     pub(crate) fn finished(&self) -> bool {
         self.phase == Phase::Done
     }
@@ -977,7 +977,7 @@ impl Machine {
         self.sw.spin > 0 && (self.sw.aim == Aim::Off || super::checking_view())
     }
 
-    /// Runs one of the tour's own calls into the title and counts its time, for the stop's line of added work.
+    /// runs one of the tour's own calls into the title and counts its time, for the stop's line of added work.
     fn timed<R>(&mut self, call: impl FnOnce() -> R) -> R {
         let from = (self.us)();
         let r = call();
@@ -1209,7 +1209,7 @@ impl Machine {
                 let elapsed = (self.ms)().saturating_sub(since);
                 let waiting = elapsed < TELEPORT_WAIT_MS;
                 let there = away <= ARRIVE_M;
-                // Under way, the player is at the place for a few ticks and then put back, so a place reached meanwhile is not an arrival.
+                // under way, the player is at the place for a few ticks and then put back, so a place reached meanwhile is not an arrival.
                 if active && waiting {
                     if !there && !recovered && elapsed >= TELEPORT_WAIT_MS / 2 {
                         world.stop_teleport();
@@ -1666,7 +1666,7 @@ mod tests {
     }
 
     const FRAME_US: u64 = 33_000;
-    /// The pad is one per process: the stop tests take turns with it.
+    /// the pad is one per process: the stop tests take turns with it.
     static PAD: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     fn step_rad() -> f64 {
@@ -1711,7 +1711,7 @@ mod tests {
         }
         assert!((pan.turned - TAU).abs() < 1e-9);
         assert_eq!(pan.step_most_us, 2_000_000);
-        // Each 2 s stall counts as 50 ms, so the turn ends later than the steady one, not sooner.
+        // each 2 s stall counts as 50 ms, so the turn ends later than the steady one, not sooner.
         assert!(now > 343 * FRAME_US + 3_900_000, "ended at {now} us");
     }
 
@@ -1747,7 +1747,7 @@ mod tests {
         assert_eq!(load.tick(500, Some(1_010), true).1, Loaded::Waiting);
         let (closed, verdict) = load.tick(1_000, Some(1_020), true);
         assert_eq!(closed, Some(Some(20)));
-        // Quiet and loaded, but under the least wait.
+        // quiet and loaded, but under the least wait.
         assert_eq!(verdict, Loaded::Waiting);
         assert_eq!(load.tick(1_999, Some(1_030), true).1, Loaded::Waiting);
         assert_eq!(load.tick(2_000, Some(1_030), true).1, Loaded::Ready);
@@ -1862,7 +1862,7 @@ mod tests {
             frame += 1;
             assert!(frame < 20_000, "the stop never ended");
             let now = TOUR_US.with(Cell::get);
-            // Collision after 3 s of the wait, textures streaming for 4 s.
+            // collision after 3 s of the wait, textures streaming for 4 s.
             if let Some(load) = m.load {
                 let since = now / 1000 - load.from_ms as u64;
                 world.collision.set(since >= 3_000);
@@ -1880,7 +1880,7 @@ mod tests {
                 nudges += 1;
             }
             held = active;
-            // One stall of 1.5 s in the middle of the spin.
+            // one stall of 1.5 s in the middle of the spin.
             let stall = m.pan.is_some_and(|p| p.frames == 150);
             TOUR_US.with(|c| c.set(now + if stall { 1_500_000 } else { FRAME_US }));
         }
@@ -1889,7 +1889,7 @@ mod tests {
         assert!(!held, "the route left the stick held");
         let cams = world.cams.borrow();
         let (before, during) = cams.split_at(cams.partition_point(|c| c.0 < loaded_at));
-        // Before the spin: only the one level of the camera at arrival.
+        // before the spin: only the one level of the camera at arrival.
         assert_eq!(before.len(), 1, "{before:?}");
         assert_eq!(
             (before[0].1, before[0].2, before[0].3),
@@ -1899,7 +1899,7 @@ mod tests {
             during.iter().all(|c| c.3 > 0.0),
             "the pan requested a camera cut"
         );
-        // The wait: at least the quiet window after 4 s of streaming, before any pan.
+        // the wait: at least the quiet window after 4 s of streaming, before any pan.
         assert!(loaded_at >= 5_000_000, "loaded at {loaded_at} us");
         let mut turned = 0.0;
         for w in during.windows(2) {
@@ -1930,7 +1930,7 @@ mod tests {
         assert!(m.pan.is_none());
     }
 
-    /// An engine teleport that stays active and never moves the player.
+    /// an engine teleport that stays active and never moves the player.
     struct Away;
 
     impl World for Away {
@@ -1949,7 +1949,7 @@ mod tests {
         }
     }
 
-    /// The phase after `ticks` ticks of a teleport to one stop, `ms_per_tick` apart on the machine's clock.
+    /// the phase after `ticks` ticks of a teleport to one stop, `ms_per_tick` apart on the machine's clock.
     fn teleport_after(ms_per_tick: u128, ticks: u32) -> Phase {
         let sw = Switches {
             stops: parse_tour("a 100 200 30 - 0\n").unwrap(),

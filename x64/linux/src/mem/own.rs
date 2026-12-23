@@ -1,7 +1,7 @@
-//! Copies of our own memory that stop at the first byte they cannot copy instead of faulting.
+//! copies of our own memory that stop at the first byte they cannot copy instead of faulting.
 //!
-//! The kernel's copy (`process_vm_readv`) refuses the card driver's mappings
-//! (`VM_PFNMAP | VM_IO`), which much of the title's memory is. Where it stops, the mapping's access
+//! the kernel's copy (`process_vm_readv`) refuses the card driver's mappings
+//! (`VM_PFNMAP | VM_IO`), which much of the title's memory is. where it stops, the mapping's access
 //! decides: a page that has it is copied through the guard, so that only a page that goes away
 //! meanwhile can fault.
 
@@ -10,18 +10,18 @@ use std::ffi::{c_int, c_void};
 use super::{PAGE, host};
 use crate::{fault, sys};
 
-/// The end of what may be copied through the guard from `at` on, up to `end`.
+/// the end of what may be copied through the guard from `at` on, up to `end`.
 fn allowed(at: usize, end: usize, access: c_int) -> Option<usize> {
     match host::mapping_at(at) {
         Ok((mapped, prot)) => (prot & access != 0).then(|| mapped.min(end)),
         Err(error) if error.raw_os_error() == Some(libc::ENOENT) => None,
-        // A kernel that does not answer for one mapping: the guard alone decides.
+        // a kernel that does not answer for one mapping: the guard alone decides.
         Err(_) => Some(end),
     }
 }
 
-/// Copies `len` bytes from `at` on with `kernel`, and with `guarded` a page at a time what that
-/// refuses: each is told where it starts and how many bytes. Says how many were copied.
+/// copies `len` bytes from `at` on with `kernel`, and with `guarded` a page at a time what that
+/// refuses: each is told where it starts and how many bytes. says how many were copied.
 fn copy(
     at: usize,
     len: usize,
@@ -52,7 +52,7 @@ fn copy(
     next - at
 }
 
-/// Copies our own memory at `at` into `into`, up to the first page that is not readable. Says how
+/// copies our own memory at `at` into `into`, up to the first page that is not readable. says how
 /// many bytes it copied.
 pub fn copy_from(at: usize, into: &mut [u8]) -> usize {
     let len = into.len();
@@ -74,11 +74,11 @@ pub fn copy_from(at: usize, into: &mut [u8]) -> usize {
     )
 }
 
-/// Copies `bytes` to our own memory at `at`, up to the first page that is not writable. Says how
+/// copies `bytes` to our own memory at `at`, up to the first page that is not writable. says how
 /// many bytes it copied.
 ///
 /// # Safety
-/// What is there holds no Rust object, nor bytes any live reference covers.
+/// what is there holds no Rust object, nor bytes any live reference covers.
 pub unsafe fn copy_to(at: usize, bytes: &[u8]) -> usize {
     copy(
         at,

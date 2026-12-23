@@ -325,7 +325,7 @@ fn anonymous_calls_never_map_over_a_store_s_pages() {
 #[ignore = "kernel: needs userfaultfd SIGBUS write protection"]
 fn a_failed_store_reprotect_keeps_the_existing_write_watch() {
     let _serial = serial();
-    // The watched faults below would land inside another test's faults_taken delta.
+    // the watched faults below would land inside another test's faults_taken delta.
     let _faults = crate::mem::dirty::kernel::tests::serial();
     for (watch, method) in [(Faults::Every, Method::Kernel), (Faults::Afforded, Method::Faults)] {
         let base = anywhere(K);
@@ -341,7 +341,7 @@ fn a_failed_store_reprotect_keeps_the_existing_write_watch() {
 
         let refused = transact(|table| {
             let run = table.runs.get(&base).unwrap();
-            // An unaligned MAP_FIXED address makes the kernel reject the replacement before changing it.
+            // an unaligned MAP_FIXED address makes the kernel reject the replacement before changing it.
             table.reprotect(base + 1, run, Access::None, Some(watch))
         });
         assert_eq!(refused, Err(Refused::Kernel(libc::EINVAL)));
@@ -597,8 +597,8 @@ fn a_commit_failing_partway_puts_the_runs_before_it_back() {
 fn placed_reservations_respect_the_range_and_each_other() {
     let _serial = serial();
     const WINDOW: usize = 8 << 20;
-    // Other test threads can reuse a kernel-chosen hole before either reserve
-    // or the final re-place. Use a distinct range away from ordinary mappings.
+    // other test threads can reuse a kernel-chosen hole before either reserve
+    // or the final re-place. use a distinct range away from ordinary mappings.
     let window = quiet_range(7, WINDOW);
     let within = Place::Within {
         lowest: window + 3 * PAGE,
@@ -1126,7 +1126,7 @@ fn a_read_is_the_bytes_or_the_first_page_that_is_not_readable() {
     released(elsewhere);
 }
 
-/// Returns once thread `tid` sleeps on a futex with the table's lock free, so not on that lock.
+/// returns once thread `tid` sleeps on a futex with the table's lock free, so not on that lock.
 fn blocked(tid: u32) {
     use crate::wait::tests::asleep_on_some_futex;
     asleep_on_some_futex(tid);
@@ -1277,7 +1277,7 @@ fn a_store_page_names_every_address_that_shows_it_and_the_shown_bit_follows() {
 #[test]
 fn a_long_view_and_short_ones_of_one_store_are_found_and_cut_alike() {
     let _serial = serial();
-    // Past the 2 MiB (`stores::SHORT`) up to which a view is indexed as a short one.
+    // past the 2 MiB (`stores::SHORT`) up to which a view is indexed as a short one.
     let len = 4 << 20;
     let base = at(title_range(5, 4 * len), 4 * len).unwrap();
     let pages = a_store(len, len, false);

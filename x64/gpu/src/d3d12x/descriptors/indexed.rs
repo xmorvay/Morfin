@@ -1,6 +1,6 @@
-//! Set 0 ([`morfin_shader::indexed_abi`]): binding 0 globals, 1 samplers (slots 0-1 defaults, `2..LITERAL_SAMPLERS` the programs' own `S#`), 2..=28 sampled image arrays, 29..=63 storage image arrays.
-//! Slot 0 of every image array is a 1x1 zeroed image: a released slot points back at it and is reused only once every list recording then is reset and the card passed those submissions ([`give_back`]).
-//! Rewriting an entry a pending command buffer uses is outside the Vulkan spec (`UPDATE_UNUSED_WHILE_PENDING` covers only unused entries); the README's debt says what it costs.
+//! set 0 ([`morfin_shader::indexed_abi`]): binding 0 globals, 1 samplers (slots 0-1 defaults, `2..LITERAL_SAMPLERS` the programs' own `S#`), 2..=28 sampled image arrays, 29..=63 storage image arrays.
+//! slot 0 of every image array is a 1x1 zeroed image: a released slot points back at it and is reused only once every list recording then is reset and the card passed those submissions ([`give_back`]).
+//! rewriting an entry a pending command buffer uses is outside the Vulkan spec (`UPDATE_UNUSED_WHILE_PENDING` covers only unused entries); the README's debt says what it costs.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -65,7 +65,7 @@ mod table;
 pub(crate) use table::layout_description;
 use table::{LITERAL_SAMPLERS,capacity,image_slots,sampler_slots,kind,set_layout,pool,allocate_set,descriptor,write,write_image};
 
-/// Where the programs' own `S#` are kept, in [`object_store::shaders_dir`]: [`LITERALS_MAGIC`], then each `S#`
+/// where the programs' own `S#` are kept, in [`object_store::shaders_dir`]: [`LITERALS_MAGIC`], then each `S#`
 /// as four little-endian words followed by a comparison byte, in slot order starting at 2.
 const LITERALS_FILE: &str = "literal-samplers.bin";
 const LITERALS_MAGIC: &[u8; 8] = b"VLITSMP3";
@@ -218,7 +218,7 @@ fn unsupported(indexing: &DescriptorIndexing, most: u32) -> Option<String> {
     (!missing.is_empty()).then(|| format!("indexed descriptors need {}", missing.join(", ")))
 }
 
-/// The DXGI format a handle is classed by: a stencil plane is `R8_UINT` (62).
+/// the DXGI format a handle is classed by: a stencil plane is `R8_UINT` (62).
 fn handle_format(key: ImageViewKey, vk_format: crate::d3d12x::backend::VkFormat) -> u32 {
     let vk_format = vk_format as VkFormat;
     let stencil = key.is_stencil()
@@ -299,7 +299,7 @@ pub(crate) fn is_image_handle(words: &[u32; 8]) -> bool {
     }
 }
 
-/// Whether a storage handle's word 0 is of a stencil plane, which reads as `NUM_U32`.
+/// whether a storage handle's word 0 is of a stencil plane, which reads as `NUM_U32`.
 fn stencil_handle(w0: u32) -> bool {
     w0 >> 16 == IMG_MAGIC_HI && w0 & IMG_FLAG_IS_UAV != 0 && (w0 >> 4) & 3 == NUM_U32
 }
@@ -499,7 +499,7 @@ impl Slots {
         self.next_literal -= 1;
     }
 
-    /// The `i`th kept `S#` takes slot `i + FIRST_LITERAL_SLOT` whatever became of those before it, as the programs that run remembered read them.
+    /// the `i`th kept `S#` takes slot `i + FIRST_LITERAL_SLOT` whatever became of those before it, as the programs that run remembered read them.
     fn rekept(&mut self, key: LiteralKey, made: bool) -> Option<u32> {
         let slot = self.next_literal;
         if slot >= LITERAL_SAMPLERS {
@@ -620,8 +620,8 @@ impl LiteralLedger {
     }
 }
 
-/// Released slots (pointed at their array's dummy) return to [`Slots`] only once every command buffer recording now is reset or released and the card passed every submission made by now (the sweep reads each lane's point under its lock).
-/// Not since 0: a list the title closed once and keeps would hold every slot released after it opened, and a streamed tour releases more 1D textures than the 1D array holds, so it would fill.
+/// released slots (pointed at their array's dummy) return to [`Slots`] only once every command buffer recording now is reset or released and the card passed every submission made by now (the sweep reads each lane's point under its lock).
+/// not since 0: a list the title closed once and keeps would hold every slot released after it opened, and a streamed tour releases more 1D textures than the 1D array holds, so it would fill.
 fn give_back(retiring: Retiring) {
     crate::d3d12x::sync::retire_since(retiring, crate::d3d12x::sync::now());
 }
@@ -866,7 +866,7 @@ impl IndexedDescriptors {
         (sampler, encode_sampler_handle_lod(slot, lod))
     }
 
-    /// Falls back to the default sampler for this instruction's comparison mode.
+    /// falls back to the default sampler for this instruction's comparison mode.
     pub(crate) fn intern_literal_sampler(&self, ssharp: [u32; 4], compare: bool) -> u32 {
         let key = LiteralKey { ssharp, compare };
         let mut approximations = Vec::new();
@@ -895,7 +895,7 @@ impl IndexedDescriptors {
         }
     }
 
-    /// Until the slots are given back (see [`give_back`]) a handle the title still holds reads the dummy, never the destroyed view.
+    /// until the slots are given back (see [`give_back`]) a handle the title still holds reads the dummy, never the destroyed view.
     pub(crate) fn unregister_image_view(&self, view: VkImageView) {
         let mut slots = self.slots.lock().unwrap_or_else(|e| e.into_inner());
         let freed = slots.release(view);
@@ -960,7 +960,7 @@ impl IndexedDescriptors {
         line
     }
 
-    /// Set 0's image bindings are `UPDATE_AFTER_BIND | PARTIALLY_BOUND | UPDATE_UNUSED_WHILE_PENDING`: a slot a submitted command buffer still reads may not be written, and `repoint` does not make sure of that; its caller must.
+    /// set 0's image bindings are `UPDATE_AFTER_BIND | PARTIALLY_BOUND | UPDATE_UNUSED_WHILE_PENDING`: a slot a submitted command buffer still reads may not be written, and `repoint` does not make sure of that; its caller must.
     /// `old` and its image are the caller's to keep until the card is past every submission made by now, then to destroy.
     pub(crate) fn repoint(&self, old: VkImageView, new: VkImageView) -> usize {
         if new == VK_NULL_HANDLE {
@@ -982,7 +982,7 @@ impl IndexedDescriptors {
         moved.len()
     }
 
-    /// A view of its array's dummy image of its own, for [`Self::repoint`] to point at a view made later; the caller's to destroy once it holds no slot.
+    /// a view of its array's dummy image of its own, for [`Self::repoint`] to point at a view made later; the caller's to destroy once it holds no slot.
     pub(crate) fn placeholder(
         &self,
         key: ImageViewKey,
@@ -1013,7 +1013,7 @@ impl IndexedDescriptors {
             })
     }
 
-    /// The plane a `ClearUnorderedAccessView*` clears is the one its handle reads: a stencil
+    /// the plane a `ClearUnorderedAccessView*` clears is the one its handle reads: a stencil
     /// handle clears the stencil twin.
     pub(crate) fn resolve_uav_clear_image(
         &self,
@@ -1547,7 +1547,7 @@ mod tests {
         }
     }
 
-    /// The `S#` literals the title's programs carry: a shadow compare, a 4x anisotropic wrapping, and an opaque-white-border clamping sampler.
+    /// the `S#` literals the title's programs carry: a shadow compare, a 4x anisotropic wrapping, and an opaque-white-border clamping sampler.
     const SHADOW: LiteralKey = LiteralKey {
         ssharp: [0x0000_3092, 0x00c0_0000, 0x1850_0000, 0],
         compare: true,

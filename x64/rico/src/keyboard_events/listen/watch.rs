@@ -1,5 +1,5 @@
-//! Two process-wide 4-byte hardware write watchpoints (`morfin_linux::watchpoint`) over
-//! `perf_event_open`: no thread suspension and no debug-register context edits. Each trap records
+//! two process-wide 4-byte hardware write watchpoints (`morfin_linux::watchpoint`) over
+//! `perf_event_open`: no thread suspension and no debug-register context edits. each trap records
 
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;

@@ -224,7 +224,7 @@ static MODE: AtomicU32 = AtomicU32::new(0);
 static FRAMES: [AtomicUsize; 8] = [const { AtomicUsize::new(0) }; 8];
 
 /// # Safety
-/// The dispatcher's arguments to a language handler.
+/// the dispatcher's arguments to a language handler.
 unsafe extern "win64" fn note_catch(
     record: *mut ExceptionRecord,
     establisher: u64,
@@ -252,7 +252,7 @@ unsafe extern "win64" fn note_catch(
 }
 
 /// # Safety
-/// The dispatcher's arguments to a termination handler.
+/// the dispatcher's arguments to a termination handler.
 unsafe extern "win64" fn finally(record: *mut ExceptionRecord, _: u64, _: *mut Context, _: *mut DispatcherContext) -> i32 {
     // SAFETY: the dispatcher's arguments to a termination handler: a live record.
     let r = unsafe { &*record };
@@ -263,7 +263,7 @@ unsafe extern "win64" fn finally(record: *mut ExceptionRecord, _: u64, _: *mut C
 }
 
 /// # Safety
-/// The dispatcher's arguments to an exception handler.
+/// the dispatcher's arguments to an exception handler.
 unsafe extern "win64" fn guard(record: *mut ExceptionRecord, establisher: u64, context: *mut Context, dc: *mut DispatcherContext) -> i32 {
     // SAFETY: the dispatcher's arguments to an exception handler: live record, context, dispatcher
     // context, the context ours to change.
@@ -281,7 +281,7 @@ fn export(name: &str) -> usize {
     super::export(name).unwrap_or_else(|| panic!("{name} is answered")) as usize
 }
 
-/// Runs `body` alone in a child process, so it shares no process-wide state (signal handlers, TEB setup, vectored handlers) with the other tests.
+/// runs `body` alone in a child process, so it shares no process-wide state (signal handlers, TEB setup, vectored handlers) with the other tests.
 pub(crate) fn own_process(test: &str, body: fn()) -> Option<Output> {
     const CHILD: &str = "own-process";
     if std::env::args().any(|a| a == CHILD) {
@@ -428,7 +428,7 @@ fn a_long_jump_takes_the_jump_buffer_registers() {
 fn int3_continued_by_a_vectored_handler() {
     let _teb = on_a_title_thread();
     /// # Safety
-    /// The dispatcher's `ExceptionPointers` for a vectored handler.
+    /// the dispatcher's `ExceptionPointers` for a vectored handler.
     unsafe extern "win64" fn skip(pointers: *mut ExceptionPointers) -> i32 {
         // SAFETY: the dispatcher's live ExceptionPointers, whose context is ours to change.
         let (r, c) = unsafe { (&*(*pointers).record, &mut *(*pointers).context) };
@@ -462,7 +462,7 @@ fn an_int3_in_title_code_reaches_the_vectored_handlers() {
 fn ymm_survives_a_continued_fault() {
     let _teb = on_a_title_thread();
     /// # Safety
-    /// The dispatcher's `ExceptionPointers` for a vectored handler, on a CPU with AVX.
+    /// the dispatcher's `ExceptionPointers` for a vectored handler, on a CPU with AVX.
     #[target_feature(enable = "avx")]
     unsafe extern "win64" fn clobber(pointers: *mut ExceptionPointers) -> i32 {
         // SAFETY: this function enables AVX (`target_feature`), and the test runs only where AVX2 is
@@ -593,7 +593,7 @@ fn a_copied_stack_unwinds_through_title_frames_by_pdata() {
     let middle_return = address(&raw const pengvin_seh_test_middle_return) as u64;
     let outer_return = address(&raw const pengvin_seh_test_outer_return) as u64;
     let base = 0x7000_0000u64;
-    // Stopped in the middle frame after its call (rsp = base): `sub rsp, 0x28` above it, then the
+    // stopped in the middle frame after its call (rsp = base): `sub rsp, 0x28` above it, then the
     // outer frame's `sub rsp, 0x20` and `push rbx`, then a return outside every table.
     let values = [(0x28, outer_return), (0x50, 0xbbbb), (0x58, 0xdead_0000)];
     let bytes = copied(12, &values);
@@ -618,7 +618,7 @@ fn a_copied_stack_unwinds_through_title_frames_by_pdata() {
 static WALKED: Mutex<Option<walker::Walk>> = Mutex::new(None);
 
 /// # Safety
-/// Test machinery: it views this thread's live stack, from rsp to its top, as initialised bytes,
+/// test machinery: it views this thread's live stack, from rsp to its top, as initialised bytes,
 /// which the test's frames (all written by the calls that made them) are taken to be.
 unsafe extern "win64" fn walk_from_here(_: u32, _: u32, _: u64, _: u64) {
     let top = morfin_linux::sys::stack().unwrap().end as u64;
@@ -663,7 +663,7 @@ fn a_pc_in_a_table_over_unreadable_memory_ends_the_walk_by_name() {
     } as usize;
     assert_ne!(pages as *mut c_void, libc::MAP_FAILED);
     let (code, readable, entries) = (pages, pages + PAGE, pages + 2 * PAGE);
-    // SAFETY: inside the pages just mapped. An empty UNWIND_INFO (version 1) at rva 0x1000, the
+    // SAFETY: inside the pages just mapped. an empty UNWIND_INFO (version 1) at rva 0x1000, the
     // entry naming it for code+0..0x100, and in the last page one for code+0x200..0x300.
     let slots = unsafe {
         (readable as *mut [u8; 4]).write([1, 0, 0, 0]);

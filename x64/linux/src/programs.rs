@@ -1,13 +1,13 @@
-//! Programs started for the title's mods. Once the card is open, a process the title starts waits
+//! programs started for the title's mods. once the card is open, a process the title starts waits
 //! on the card as it closes the card's file it inherited (amdgpu drains the file's queues on every
 //! close, and the title keeps them busy), so programs are started by a helper started before the
 //! card opens: this program run again with [`HELPER`] as its only argument, which calls [`serve`].
-//! Started before the title cuts its own network too, the helper starts a program with the
+//! started before the title cuts its own network too, the helper starts a program with the
 //! network only when asked, and every other one cut off as the title is.
 //!
-//! The title and the helper share a socket pair. A request is one message: the number of extra
+//! the title and the helper share a socket pair. a request is one message: the number of extra
 //! outputs, whether the program has the network, then the program and its arguments, each ended by a NUL, with the program's input as
-//! an attached descriptor if it has one. The answer is one message: 0 or an errno, then the
+//! an attached descriptor if it has one. the answer is one message: 0 or an errno, then the
 //! program's pid, with the read ends of its output, its errors and its extra outputs attached.
 
 use std::ffi::OsStr;
@@ -20,23 +20,23 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 
-/// The argument that makes this program the helper.
+/// the argument that makes this program the helper.
 pub const HELPER: &str = "programs-helper";
-/// Given after [`HELPER`], the helper cuts its own network first, as the title does: no mod asked
+/// given after [`HELPER`], the helper cuts its own network first, as the title does: no mod asked
 /// for the network, so no program it starts may have it.
 pub const OFFLINE: &str = "offline";
-/// The most outputs a program may have past its output and errors: descriptors 3 on.
+/// the most outputs a program may have past its output and errors: descriptors 3 on.
 pub const MOST_EXTRA: usize = 8;
-/// The most bytes a program and its arguments may take.
+/// the most bytes a program and its arguments may take.
 pub const MOST_ARGUMENTS: usize = 64 << 10;
-/// The request flag that gives a program the network.
+/// the request flag that gives a program the network.
 const NETWORK: u8 = 1;
-/// The helper's end of the socket pair.
+/// the helper's end of the socket pair.
 const SOCKET: RawFd = 3;
-/// Where a program's extra outputs go: descriptors 3 on.
+/// where a program's extra outputs go: descriptors 3 on.
 const FIRST_EXTRA: RawFd = 3;
 
-/// A program started: its pid and the read ends of its output, errors and extra outputs.
+/// a program started: its pid and the read ends of its output, errors and extra outputs.
 #[derive(Debug)]
 pub struct Started {
     pub pid: u32,
@@ -45,13 +45,13 @@ pub struct Started {
     pub extra: Vec<File>,
 }
 
-/// The title's end of the helper.
+/// the title's end of the helper.
 pub struct Helper {
     socket: Mutex<OwnedFd>,
 }
 
 impl Helper {
-    /// Starts the helper: `exe` run with `args`, which must make it call [`serve`].
+    /// starts the helper: `exe` run with `args`, which must make it call [`serve`].
     pub fn start(exe: &Path, args: &[&str]) -> io::Result<Helper> {
         let [ours, theirs] = socket_pair()?;
         let theirs_fd = theirs.as_raw_fd();
@@ -80,9 +80,9 @@ impl Helper {
         })
     }
 
-    /// Starts `argv[0]` with the rest as its arguments, its input `input` or nothing, `extra`
+    /// starts `argv[0]` with the rest as its arguments, its input `input` or nothing, `extra`
     /// outputs past its errors, and the network if `network`; a helper without the network
-    /// answers `ENETUNREACH` to a program that asks for it. The caller ends what it starts by closing what it reads: a
+    /// answers `ENETUNREACH` to a program that asks for it. the caller ends what it starts by closing what it reads: a
     /// program writing to a closed pipe ends.
     pub fn run(
         &self,
@@ -129,7 +129,7 @@ impl Helper {
     }
 }
 
-/// A request for `argv` with `extra` outputs and the network if `network`, or why it cannot be
+/// a request for `argv` with `extra` outputs and the network if `network`, or why it cannot be
 /// made.
 fn request(argv: &[&OsStr], extra: usize, network: bool) -> io::Result<Vec<u8>> {
     let refused = |why| io::Error::new(io::ErrorKind::InvalidInput, why);
@@ -154,7 +154,7 @@ fn request(argv: &[&OsStr], extra: usize, network: bool) -> io::Result<Vec<u8>> 
     Ok(request)
 }
 
-/// What a request asks: the program and its arguments, how many extra outputs, and whether it
+/// what a request asks: the program and its arguments, how many extra outputs, and whether it
 /// has the network.
 fn parse(request: &[u8]) -> Option<(Vec<&OsStr>, usize, bool)> {
     let [extra, flags, rest @ ..] = request else {
@@ -170,17 +170,17 @@ fn parse(request: &[u8]) -> Option<(Vec<&OsStr>, usize, bool)> {
     ))
 }
 
-/// The helper: starts the programs asked for on [`SOCKET`] until the title's end closes. Called
+/// the helper: starts the programs asked for on [`SOCKET`] until the title's end closes. called
 /// by the program the title started with [`HELPER`], before anything else; `offline` when it was
 /// started with [`OFFLINE`] too.
 pub fn serve(offline: bool) -> ! {
-    // Only the socket is kept, and no program it starts inherits it.
+    // only the socket is kept, and no program it starts inherits it.
     // SAFETY: plain descriptor calls on this process's own table.
     unsafe {
         libc::close_range(SOCKET as u32 + 1, u32::MAX, 0);
         libc::fcntl(SOCKET, libc::F_SETFD, libc::FD_CLOEXEC);
     }
-    // A helper that cannot cut its network starts nothing: the title finds it gone.
+    // a helper that cannot cut its network starts nothing: the title finds it gone.
     if offline && crate::net::isolate_loopback_only().is_err() {
         std::process::exit(1);
     }
@@ -203,7 +203,7 @@ pub fn serve(offline: bool) -> ! {
             Err(e) if e.kind() == io::ErrorKind::InvalidData => refused(),
             Err(_) => std::process::exit(1),
         };
-        // Programs that ended are reaped here, each time one is asked for.
+        // programs that ended are reaped here, each time one is asked for.
         running.retain_mut(|child| matches!(child.try_wait(), Ok(None)));
         let sent = match answer {
             Ok((child, pipes)) => {
@@ -228,7 +228,7 @@ pub fn serve(offline: bool) -> ! {
     }
 }
 
-/// Starts a program for [`serve`]: the child and the read ends of its output, errors and extras.
+/// starts a program for [`serve`]: the child and the read ends of its output, errors and extras.
 fn start(
     argv: &[&OsStr],
     input: Option<OwnedFd>,
@@ -244,9 +244,9 @@ fn start(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let aside_from = FIRST_EXTRA + MOST_EXTRA as RawFd;
-    // SAFETY: `fcntl` and `dup2` are async-signal-safe; `writes` was made before the fork. Each
+    // SAFETY: `fcntl` and `dup2` are async-signal-safe; `writes` was made before the fork. each
     // write end goes out of the way of descriptors 3 on first, so none is overwritten before it
-    // is moved, then to its place, where it stays open across the exec. Cutting the network
+    // is moved, then to its place, where it stays open across the exec. cutting the network
     // allocates, which is sound here: the helper has one thread, so no lock is held across the
     // fork.
     unsafe {
@@ -290,7 +290,7 @@ pub fn socket_pair() -> io::Result<[OwnedFd; 2]> {
     Ok(fds.map(|fd| unsafe { OwnedFd::from_raw_fd(fd) }))
 }
 
-/// A pipe: its read end, then its write end, both closed on exec.
+/// a pipe: its read end, then its write end, both closed on exec.
 fn pipe() -> io::Result<(OwnedFd, OwnedFd)> {
     let mut fds = [0; 2];
     // SAFETY: `fds` has room for the two descriptors.
@@ -305,7 +305,7 @@ pub fn send(socket: RawFd, bytes: &[u8], fd: Option<RawFd>) -> io::Result<()> {
     send_fds(socket, bytes, fd.as_slice())
 }
 
-/// Sends one message with `fds` attached.
+/// sends one message with `fds` attached.
 fn send_fds(socket: RawFd, bytes: &[u8], fds: &[RawFd]) -> io::Result<()> {
     let room = cmsg_space(fds.len());
     let mut control = vec![0u8; room];
@@ -336,8 +336,8 @@ fn send_fds(socket: RawFd, bytes: &[u8], fds: &[RawFd]) -> io::Result<()> {
     Ok(())
 }
 
-/// Receives one message into `bytes`, with at most `most` descriptors attached, closed on exec.
-/// The bytes received and the descriptors; 0 bytes when the other end closed.
+/// receives one message into `bytes`, with at most `most` descriptors attached, closed on exec.
+/// the bytes received and the descriptors; 0 bytes when the other end closed.
 pub fn receive(socket: RawFd, bytes: &mut [u8], most: usize) -> io::Result<(usize, Vec<OwnedFd>)> {
     let room = cmsg_space(most);
     let mut control = vec![0u8; room];

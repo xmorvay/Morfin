@@ -31,17 +31,17 @@ pub struct Left {
     pub poisoned: Option<String>,
 }
 
-/// What a precompile is run for, and what its state and stamps are kept under: the run's stamp,
+/// what a precompile is run for, and what its state and stamps are kept under: the run's stamp,
 /// the title's BVH builder where its programs are built, and the job kinds a pass plans beyond the
-/// entries and first uses ([`JOB_KINDS`]). So a cache completed by a build that planned other
+/// entries and first uses ([`JOB_KINDS`]). so a cache completed by a build that planned other
 /// kinds is not taken as complete.
 pub struct Inputs {
     pub(super) seed: [u8; 32],
     bvh: Option<Vec<u8>>,
 }
 
-/// The file jobs ([`file_jobs`]) and the pass jobs ([`pair_jobs`]) a full pass plans, as its
-/// stamp names them. A change to what either plans changes its name here.
+/// the file jobs ([`file_jobs`]) and the pass jobs ([`pair_jobs`]) a full pass plans, as its
+/// stamp names them. a change to what either plans changes its name here.
 const JOB_KINDS: &[u8] = b"\0jobs: files v2, drawn masked and dual-source\0jobs: effect passes v1";
 
 pub fn native_shader_hash() -> Option<blake3::Hash> {
@@ -121,13 +121,13 @@ const WORDS_SPIRV: u8 = 12;
 const WORDS_SPIRV_RECORD: usize = WORDS_RECORD + 32;
 const WORDS_BARRIER: u8 = 1;
 const WORDS_REFUSED: u8 = 2;
-/// A job's stages are being translated to size it: a death then names it as a build's would.
+/// a job's stages are being translated to size it: a death then names it as a build's would.
 const SIZING: u8 = 10;
 const SIZED: u8 = 11;
-/// Around [`plan_from_files`]: a launch that dies between them died planning the shader file jobs.
+/// around [`plan_from_files`]: a launch that dies between them died planning the shader file jobs.
 const PLANNING: u8 = 13;
 const PLANNED: u8 = 14;
-/// Carried to the step's later launches after such a death: they leave those jobs out.
+/// carried to the step's later launches after such a death: they leave those jobs out.
 const UNPLANNED: u8 = 15;
 const DEATHS_WITH_NOTHING_BETWEEN: usize = 3;
 const JOB_RECORD: usize = 1 + 32 + 1 + 4;
@@ -160,30 +160,30 @@ enum Job {
     Compute(usize, bool),
     Merged(usize, bool),
     Use(usize),
-    /// The batched shadow draw of a journaled graphics use. Its plain draw keeps the journal key.
+    /// the batched shadow draw of a journaled graphics use. its plain draw keeps the journal key.
     Shadow(usize),
     Material(Material, bool),
     ComputeGuess(usize, u8),
     Bvh(usize),
-    /// A graphics entry with its stages from the archive's shader files ([`file_jobs`]), as drawn
+    /// a graphics entry with its stages from the archive's shader files ([`file_jobs`]), as drawn
     /// with the [`DrawnAs`] bits given.
     Files(usize, u8),
-    /// A graphics pass with an optional pixel shader ([`pair_jobs`]), by its
+    /// a graphics pass with an optional pixel shader ([`pair_jobs`]), by its
     /// index in [`Programs::pairs`], as drawn with the [`DrawnAs`] bits given.
     Pair(usize, u8),
 }
 
-/// How a file or pass job's pipeline is drawn, as bits: a pixel stage's key takes both ([`drawn_as`]).
+/// how a file or pass job's pipeline is drawn, as bits: a pixel stage's key takes both ([`drawn_as`]).
 struct DrawnAs;
 
 impl DrawnAs {
     const BATCHED: u8 = 4;
-    /// Under a quad mask ([`Targets::masked`]).
+    /// under a quad mask ([`Targets::masked`]).
     const MASKED: u8 = 1;
-    /// Into its first colour target alone, blending the pixel stage's second output in
+    /// into its first colour target alone, blending the pixel stage's second output in
     /// ([`pipeline::dual_sourced`]).
     const DUAL_SOURCE: u8 = 2;
-    /// Every combination of the bits.
+    /// every combination of the bits.
     const ALL: u8 = 4;
 }
 
@@ -264,8 +264,8 @@ pub struct Progress {
     pub compiled: usize,
     pub failed: usize,
     pub elapsed: Duration,
-    /// The [`job_work`] of the jobs done and of all of them: the heavy jobs run first, so the time
-    /// left follows these, not the counts. Both 0 where no job has an estimate.
+    /// the [`job_work`] of the jobs done and of all of them: the heavy jobs run first, so the time
+    /// left follows these, not the counts. both 0 where no job has an estimate.
     pub work_done: u64,
     pub work_total: u64,
 }
@@ -314,20 +314,20 @@ pub struct Report {
     pub done: usize,
     pub total: usize,
     pub first_uses_unchanged: bool,
-    /// Why the jobs that build from the title's shader files were not planned, where they were
+    /// why the jobs that build from the title's shader files were not planned, where they were
     /// not: the run built the rest and is not complete ([`unplanned_text`]).
     pub unplanned: Option<String>,
 }
 
-/// Whether a full run that came to its end built everything a full run plans, and so may keep the
+/// whether a full run that came to its end built everything a full run plans, and so may keep the
 /// completion stamp.
 fn completes(report: &Report) -> bool {
     report.unplanned.is_none()
 }
 
-/// The jobs `plan` plans from the title's shader files, or why this run has none of them: an
+/// the jobs `plan` plans from the title's shader files, or why this run has none of them: an
 /// earlier launch of the step died planning them (`died_planning`: it is not tried again), or
-/// `plan` failed or panicked. The state file brackets `plan`, so a launch that dies in it is known
+/// `plan` failed or panicked. the state file brackets `plan`, so a launch that dies in it is known
 /// to have died there ([`after_death`]).
 fn planned_or_left_out(died_planning: bool, plan: impl FnOnce() -> Result<Vec<Job>, String>) -> Result<Vec<Job>, String> {
     if died_planning {
@@ -339,7 +339,7 @@ fn planned_or_left_out(died_planning: bool, plan: impl FnOnce() -> Result<Vec<Jo
     planned.unwrap_or_else(|panic| Err(format!("planning them panicked: {}", panic_text(&*panic))))
 }
 
-/// Drops what a planning that failed part-way left in `programs`: no job is planned from it.
+/// drops what a planning that failed part-way left in `programs`: no job is planned from it.
 fn leave_out_file_jobs(programs: &mut Programs) {
     programs.files = HashMap::new();
     programs.layouts = HashMap::new();
@@ -347,7 +347,7 @@ fn leave_out_file_jobs(programs: &mut Programs) {
     programs.laid = Vec::new();
 }
 
-/// What a run says where it left out the jobs that build from the title's shader files.
+/// what a run says where it left out the jobs that build from the title's shader files.
 pub fn unplanned_text(why: &str) -> String {
     format!(
         "the jobs that build from the title's shader files were not planned ({why}): the rest is built, the pipelines they make compile in game, and this run is not complete, so the next one plans them again"
@@ -370,7 +370,7 @@ enum Ready {
     Shipped(Box<pipeline::Shipped>),
     Variant(Box<PipelineState>, Targets),
     Compute(Box<NativeProgram>, bool),
-    /// Near-identical compute programs built as one ([`near_identical_groups`]).
+    /// near-identical compute programs built as one ([`near_identical_groups`]).
     Merged(Vec<NativeProgram>, bool),
     Family(Vec<NativeProgram>),
 }
@@ -418,10 +418,10 @@ impl Ready {
     }
 }
 
-/// What the sizing pass found for each stage key: None where the translator refuses it.
+/// what the sizing pass found for each stage key: None where the translator refuses it.
 type Sizes = HashMap<[u8; 32], Option<StageSize>>;
 
-/// A stored binary the driver refuses still compiles, gated by its own words. With `sizes`, a
+/// a stored binary the driver refuses still compiles, gated by its own words. with `sizes`, a
 /// missing stage's words are the sizing pass's and nothing is translated, and a stage whose
 /// SPIR-V key is already in the object store compiles nothing (delta binary load only).
 fn compiled_words(programs: &Programs, job: Job, prepared: &Result<Ready, Skip>, sizes: Option<&Sizes>) -> Option<usize> {
@@ -446,7 +446,7 @@ fn compiled_words(programs: &Programs, job: Job, prepared: &Result<Ready, Skip>,
     planned.max(fallback)
 }
 
-/// A stage the pass did not size is a bug: translating it here would charge it unseen.
+/// a stage the pass did not size is a bug: translating it here would charge it unseen.
 fn sized_words(sizes: &Sizes, key: &[u8; 32]) -> Option<usize> {
     match sizes.get(key) {
         Some(size) => size.map(|s| s.words),
@@ -454,10 +454,10 @@ fn sized_words(sizes: &Sizes, key: &[u8; 32]) -> Option<usize> {
     }
 }
 
-/// A stored stage's words by its key.
+/// a stored stage's words by its key.
 type Words<'a> = dyn Fn(&[u8; 32]) -> Option<usize> + 'a;
 
-/// None where every stage is stored or refused by the translator: nothing compiles. Without
+/// none where every stage is stored or refused by the translator: nothing compiles. without
 /// `words`, a missing stage counts 0 words.
 fn largest_missing(
     objects: &mut dyn FnMut(&mut pipeline::EachObject<'_>),
@@ -595,13 +595,13 @@ struct Past {
     finished: bool,
     deaths: Vec<(i32, u32)>,
     words: Sizes,
-    /// Jobs between their SIZING and SIZED: apart from builds, as jobs sharing a pipeline are
+    /// jobs between their SIZING and SIZED: apart from builds, as jobs sharing a pipeline are
     /// sized side by side, and a sized job is not a built one.
     sizing: HashSet<([u8; 32], Job)>,
     sized: u32,
-    /// The launch was planning the shader file jobs ([`PLANNING`] with no [`PLANNED`] after it).
+    /// the launch was planning the shader file jobs ([`PLANNING`] with no [`PLANNED`] after it).
     planning: bool,
-    /// A launch of this step died planning them ([`UNPLANNED`]).
+    /// a launch of this step died planning them ([`UNPLANNED`]).
     unplanned: bool,
 }
 
@@ -732,12 +732,12 @@ fn past(data: &[u8], stamp: &[u8; 32]) -> Past {
     p
 }
 
-/// Pipelines built or sized to the end in the launch that died.
+/// pipelines built or sized to the end in the launch that died.
 fn finished(p: &Past) -> u32 {
     p.started.keys().filter(|k| p.ended.contains(*k)).count() as u32 + p.sized
 }
 
-/// What was compiling, or being sized, when the launch died: one entry per pipeline.
+/// what was compiling, or being sized, when the launch died: one entry per pipeline.
 fn compiling(p: &Past) -> Vec<([u8; 32], Job)> {
     let building = p.started.iter().filter(|(k, _)| !p.ended.contains(*k)).map(|(k, j)| (*k, *j));
     let mut seen = HashSet::new();
@@ -758,9 +758,9 @@ struct Guard {
     queued: HashSet<[u8; 32]>,
     deferred: Mutex<Vec<Job>>,
     serial: AtomicBool,
-    /// Stages sized by an earlier launch of this step.
+    /// stages sized by an earlier launch of this step.
     words: Sizes,
-    /// A launch of this step died planning the shader file jobs: this one leaves them out.
+    /// a launch of this step died planning the shader file jobs: this one leaves them out.
     unplanned: bool,
 }
 
@@ -833,7 +833,7 @@ fn end_record_op(warmed: bool, keep_completed: bool) -> u8 {
     }
 }
 
-/// What the launch that `died` leaves the next one to skip, from what it was doing: the one
+/// what the launch that `died` leaves the next one to skip, from what it was doing: the one
 /// pipeline it compiled is poisoned, several compile one at a time, and the jobs that build from
 /// the title's shader files are left out of this step where it died planning them (no pipeline is
 /// to blame then, and the rest still build).
@@ -1220,10 +1220,10 @@ fn classify_job(programs: &Programs, job: Job) -> JobComplexity {
     let Programs { db, by_source, uses, origins, bvh, .. } = programs;
     match job {
         Job::Bvh(k) => estimate_cs(&bvh[&k].code, bvh[&k].wave64),
-        // The shader files hold the same programs as the entry's code pieces.
+        // the shader files hold the same programs as the entry's code pieces.
         Job::Material(source, _) => classify_job(programs, source.plain()),
         Job::Graphics(k) | Job::Files(k, _) => estimate_graphics(db, k),
-        // As a stream naming the two files is estimated: by their bytes.
+        // as a stream naming the two files is estimated: by their bytes.
         Job::Pair(i, _) => {
             let bytes: Vec<&[u8]> = programs.pair_files(i).into_iter().flatten().collect();
             let estimated_spirv_words = bytes.iter().map(|b| b.len()).sum::<usize>().saturating_mul(2);
@@ -1242,17 +1242,17 @@ fn classify_job(programs: &Programs, job: Job) -> JobComplexity {
     }
 }
 
-/// What a word of a compute program takes to build against a graphics program's. Measured over four
+/// what a word of a compute program takes to build against a graphics program's. measured over four
 /// cold precompiles on an RX 7900 XT (RADV): 4.1 to 5.0, the heavy compute programs most of it.
 const COMPUTE_WORK: u64 = 5;
 
-/// A job's share of the precompile's time, in graphics words: its estimate, scaled by [`COMPUTE_WORK`]
+/// a job's share of the precompile's time, in graphics words: its estimate, scaled by [`COMPUTE_WORK`]
 /// where it builds a compute program.
 fn job_work(uses: &[Use], job: Job, estimated_words: usize) -> u64 {
     let compute = match job {
         Job::Bvh(_) | Job::Compute(..) | Job::Merged(..) | Job::ComputeGuess(..) => true,
         Job::Graphics(_) | Job::Files(..) | Job::Pair(..) | Job::Shadow(_) | Job::Material(..) => false,
-        // As [`prepare`] builds it: every kind but graphics as a compute pipeline.
+        // as [`prepare`] builds it: every kind but graphics as a compute pipeline.
         Job::Use(i) => uses.get(i).is_some_and(|u| u.kind != first_use::GRAPHICS),
     };
     (estimated_words as u64).saturating_mul(if compute { COMPUTE_WORK } else { 1 })
@@ -1320,8 +1320,8 @@ impl<T> PrecompileQueue<T> {
 enum StageKey {
     Geom(usize, usize),
     MaterialMesh(usize, usize),
-    /// A vertex file built with an input layout of its own ([`Programs::laid`]): the file, and
-    /// the layout by what it holds. Another object than the file's with its usual layout.
+    /// a vertex file built with an input layout of its own ([`Programs::laid`]): the file, and
+    /// the layout by what it holds. another object than the file's with its usual layout.
     Laid(usize, usize, u64),
     Pixel(usize, usize, [u8; 8]),
     Compute(usize, usize, bool),
@@ -1417,8 +1417,8 @@ struct ScheduleCtx<'a> {
     buckets: PrecompileBuckets,
 }
 
-/// The stage lock of a pass's vertex file: the file's own, or with a layout of the pass's own
-/// (`laid`) one named by that layout too. Built with another layout the file makes another
+/// the stage lock of a pass's vertex file: the file's own, or with a layout of the pass's own
+/// (`laid`) one named by that layout too. built with another layout the file makes another
 /// object, which the lock of the file alone would count as made once the plain pass has built.
 fn vertex_lock(vertex: &[u8], laid: Option<&[morfin_shader::linkage::InputElement]>) -> StageKey {
     use std::hash::{Hash, Hasher};
@@ -1431,9 +1431,9 @@ fn vertex_lock(vertex: &[u8], laid: Option<&[morfin_shader::linkage::InputElemen
     StageKey::Laid(at, len, hash.finish())
 }
 
-/// The output kinds a pixel shader file's stage lock is named by: per target the file declares,
+/// the output kinds a pixel shader file's stage lock is named by: per target the file declares,
 /// the class of the target it is built for (`targets`: an entry's, by slot; a pass's are of the
-/// classes the file declares), and zero for the others, which the stage does not write. So an
+/// classes the file declares), and zero for the others, which the stage does not write. so an
 /// entry's file job and a pass's job that make the same pixel object from the file hold one lock,
 /// whatever other targets the entry has.
 fn written_kinds(targets: Option<[u8; 8]>, pixel: &[u8]) -> [u8; 8] {
@@ -1447,7 +1447,7 @@ fn written_kinds(targets: Option<[u8; 8]>, pixel: &[u8]) -> [u8; 8] {
     })
 }
 
-/// Lock only stages present in the pass.
+/// lock only stages present in the pass.
 fn pair_info(ctx: &ScheduleCtx<'_>, i: usize) -> JobMeta {
     let Some((vertex, pixel)) = ctx.pairs.get(i).and_then(|(v, p)| Some((ctx.files.get(v)?, p.as_ref().and_then(|h| ctx.files.get(h))))) else {
         return JobMeta { weight: 0, bucket: 0, stages: [None; 3] };
@@ -1462,12 +1462,12 @@ fn pair_info(ctx: &ScheduleCtx<'_>, i: usize) -> JobMeta {
     }
 }
 
-/// The layout of its own that pass `i` of `pairs` passes has: the last `laid.len()` have one each.
+/// the layout of its own that pass `i` of `pairs` passes has: the last `laid.len()` have one each.
 fn laid_of(pairs: usize, laid: &[Vec<morfin_shader::linkage::InputElement>], i: usize) -> Option<&[morfin_shader::linkage::InputElement]> {
     laid.get(i.checked_sub(pairs.checked_sub(laid.len())?)?).map(Vec::as_slice)
 }
 
-/// The entry's weight and bucket; its stage locks are the shader files', whose objects are not
+/// the entry's weight and bucket; its stage locks are the shader files', whose objects are not
 /// the entry's: shared with the entry's job they would count as warm once it built.
 fn files_info(ctx: &ScheduleCtx<'_>, k: usize) -> JobMeta {
     let mut meta = graphics_info(ctx.db, k, ctx.buckets, None);
@@ -1530,7 +1530,7 @@ fn origin_info(
     }
 }
 
-/// A drawn variant's pixel stage is another object than its plain job's ([`DrawnAs`]), so its lock
+/// a drawn variant's pixel stage is another object than its plain job's ([`DrawnAs`]), so its lock
 /// is another: shared, the variant would count as warm once the plain job built and be charged
 /// nothing for a stage it compiles.
 fn drawn_locks(mut meta: JobMeta, drawn: u8) -> JobMeta {
@@ -1596,9 +1596,9 @@ struct ScheduledItem<T: Copy> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
     Light,
-    /// Classified heavy, not yet looked at; a worker takes it whatever the permits, to look.
+    /// classified heavy, not yet looked at; a worker takes it whatever the permits, to look.
     Unprobed,
-    /// Charged by its largest stage: its stages compile one after another on its worker.
+    /// charged by its largest stage: its stages compile one after another on its worker.
     Heavy(u64),
 }
 
@@ -1610,7 +1610,7 @@ const LAST_KEY: ItemKey = (Reverse(0), usize::MAX, Reverse(0));
 
 type HeavyAt = (Reverse<u8>, u64, ItemKey);
 
-/// The largest that fits in the best tier with one that fits: a first use goes before a guess.
+/// the largest that fits in the best tier with one that fits: a first use goes before a guess.
 fn heavy_fitting<T: Copy>(
     heavy: &BTreeMap<HeavyAt, ScheduledItem<T>>,
     room: HeavyRoom,
@@ -1681,10 +1681,10 @@ struct SchedulerState<T: Copy> {
     mem_used_mb: usize,
     mem_budget_mb: usize,
     tail_budget_mb: usize,
-    /// Bucket 0 jobs stay counted while parked on a stage or running.
+    /// bucket 0 jobs stay counted while parked on a stage or running.
     small_remaining: usize,
     in_flight: usize,
-    /// Counted from the pop, before they hold a permit.
+    /// counted from the pop, before they hold a permit.
     heavy_in_flight: usize,
     heavy_bytes: u64,
     stopped: bool,
@@ -1711,7 +1711,7 @@ impl<T: Copy> SchedulerState<T> {
     }
 }
 
-/// Passes over heavy items the semaphore would not admit, so a worker waits for a permit only
+/// passes over heavy items the semaphore would not admit, so a worker waits for a permit only
 /// when nothing else can run.
 struct Scheduler<T: Copy> {
     state: Mutex<SchedulerState<T>>,
@@ -1821,7 +1821,7 @@ impl<T: Copy> Scheduler<T> {
                     })
                     .unwrap_or_else(|e| e.into_inner())
                 }
-                // The RSS can fall, or a permit be released, with nothing here finishing.
+                // the RSS can fall, or a permit be released, with nothing here finishing.
                 Next::WaitForHeavy => {
                     let waited = morfin_heart::measurement::instruments::timed(
                         "shader.permit_wait_ns",
@@ -1833,9 +1833,9 @@ impl<T: Copy> Scheduler<T> {
         }
     }
 
-    /// Under the lock: O(log N) per bucket and tier, and one RSS read only where a heavy waits.
+    /// under the lock: O(log N) per bucket and tier, and one RSS read only where a heavy waits.
     fn next(&self, state: &mut SchedulerState<T>, heavy_sem: &HeavySemaphore) -> Next<T> {
-        // Asked once: by the RSS it reads /proc.
+        // asked once: by the RSS it reads /proc.
         let mut room = None;
         loop {
             if state.stopped {
@@ -1874,7 +1874,7 @@ impl<T: Copy> Scheduler<T> {
                 Some((_, at)) => at,
                 None if state.in_flight > 0 && heavy_waits => return Next::WaitForHeavy,
                 None if state.in_flight > 0 => return Next::Wait,
-                // Nothing in flight: the best heavy item runs alone, whatever the room.
+                // nothing in flight: the best heavy item runs alone, whatever the room.
                 None => match buckets
                     .filter_map(|b| Some((b, *state.heavy[b].last_key_value()?.0)))
                     .max_by_key(|&(_, at)| at)
@@ -1924,7 +1924,7 @@ impl<T: Copy> Scheduler<T> {
         }
     }
 
-    /// Whether a looked-at item builds now: as light where nothing compiles, else as heavy where
+    /// whether a looked-at item builds now: as light where nothing compiles, else as heavy where
     /// [`Self::next`] would take it; otherwise it goes back to wait with the heavy ones.
     fn settle(
         &self,
@@ -1943,7 +1943,7 @@ impl<T: Copy> Scheduler<T> {
             return true;
         };
         d.item.kind = Kind::Heavy(charge);
-        // After the checkpoint stopped the step no build is started: the next launch has it.
+        // after the checkpoint stopped the step no build is started: the next launch has it.
         let starts = !state.stopped
             && heavy_sem
                 .room_beside(state.heavy_in_flight, state.heavy_bytes)
@@ -2044,7 +2044,7 @@ impl WorkQueue {
 
 type ComputeGroups = HashMap<(usize, bool), Vec<usize>>;
 
-/// What a job is prepared from.
+/// what a job is prepared from.
 struct Programs {
     bvh: BTreeMap<usize, NativeProgram>,
     db: Shipped,
@@ -2052,19 +2052,19 @@ struct Programs {
     by_source: HashMap<[u8; 32], Job>,
     uses: Vec<Use>,
     origins: HashMap<[u8; 32], (u8, Vec<u8>)>,
-    /// The shader files the [`Job::Files`] and [`Job::Pair`] planned build from, by source hash
+    /// the shader files the [`Job::Files`] and [`Job::Pair`] planned build from, by source hash
     /// ([`plan_from_files`]); while those are planned, every file an entry or a pass names.
     files: HashMap<[u8; 16], Vec<u8>>,
-    /// The input layouts of the vertex shader files among `files` that call their fetch out of
+    /// the input layouts of the vertex shader files among `files` that call their fetch out of
     /// line ([`pipeline::file_layouts`], then [`super::ui_layouts`]).
     layouts: HashMap<[u8; 16], Vec<morfin_shader::linkage::InputElement>>,
     /// (vertex-like file, optional pixel file) passes of the archive's effects and pairs of the
     /// binaries' embedded files, sorted ([`Job::Pair`] indexes it), then those of `laid`.
     pairs: Vec<super::shipped::Pass>,
-    /// The input layouts of the last of `pairs`, in order: passes listed before, again, each with a
+    /// the input layouts of the last of `pairs`, in order: passes listed before, again, each with a
     /// layout other than its file's of `layouts` ([`super::code_layouts`], [`super::ui_layouts::shared`]).
     laid: Vec<Vec<morfin_shader::linkage::InputElement>>,
-    /// The scheduled leader maps to the programs in variant order, which can start elsewhere.
+    /// the scheduled leader maps to the programs in variant order, which can start elsewhere.
     merged: ComputeGroups,
     families: HashSet<usize>,
     graphics_families: graphics::Groups,
@@ -2096,7 +2096,7 @@ impl Programs {
         }
     }
 
-    /// Pair `i`'s vertex-like and pixel files.
+    /// pair `i`'s vertex-like and pixel files.
     fn pair_files(&self, i: usize) -> [Option<&[u8]>; 2] {
         match self.pairs.get(i) {
             Some((v, p)) => [self.files.get(v).map(Vec::as_slice), p.as_ref().and_then(|h| self.files.get(h)).map(Vec::as_slice)],
@@ -2104,12 +2104,12 @@ impl Programs {
         }
     }
 
-    /// How many of `pairs` come before those of `laid`.
+    /// how many of `pairs` come before those of `laid`.
     fn own_pairs(&self) -> usize {
         self.pairs.len().saturating_sub(self.laid.len())
     }
 
-    /// Pair `i`'s vertex file's input layout ([`Programs::laid`], [`Programs::layouts`]); empty for a
+    /// pair `i`'s vertex file's input layout ([`Programs::laid`], [`Programs::layouts`]); empty for a
     /// mesh file or a vertex file with none.
     fn pair_layout(&self, i: usize) -> &[morfin_shader::linkage::InputElement] {
         match laid_of(self.pairs.len(), &self.laid, i) {
@@ -2121,7 +2121,7 @@ impl Programs {
 
 struct Shared {
     programs: Programs,
-    /// The sizing pass's, read-only once workers start; empty where it did not run.
+    /// the sizing pass's, read-only once workers start; empty where it did not run.
     sizes: Sizes,
     queue: WorkQueue,
     width: Mutex<usize>,
@@ -2619,7 +2619,7 @@ pub struct OutsidePrograms {
 const BVH_FILE: &str = "XboxBvhBuilder.dll";
 
 // BLAKE3 of each complete DXBC container and the dispatch mode seen in all ten NVIDIA traces.
-// The HASH part alone can survive a change to the native program.
+// the HASH part alone can survive a change to the native program.
 const BVH: &[(&str, bool)] = &[
     ("14394a322f6dd5c2e2714b27fac2118f3a122bf9252e1c38fff36ccdb7284178", false),
     ("162216b9cfd91aaffa47e390958fd299ecbc154b965632a08da6a29842399ebe", false),
@@ -2783,7 +2783,7 @@ pub fn first_use_merge(game: &Path, out: &Path, inputs: &[&Path]) -> Result<Vec<
     first_use::merge_journals(inputs, &graphics, &compute, out)
 }
 
-/// Each shipped program's source hash, or why it has none.
+/// each shipped program's source hash, or why it has none.
 type Sources = Vec<Result<[u8; 32], String>>;
 
 fn sources(db: &Shipped) -> Result<(Sources, Sources), String> {
@@ -2822,7 +2822,7 @@ fn replay(programs: &Programs, id: &[u8; 32], depth: usize) -> Result<PipelineSt
     }
 }
 
-/// Graphics entry `k` as a stream description naming the archive's shader files for its stages
+/// graphics entry `k` as a stream description naming the archive's shader files for its stages
 /// makes it: its state, those files' code, and for a vertex file that calls its fetch out of line
 /// the input layout the archive's pipelines with it were compiled against (none otherwise).
 fn from_files(programs: &Programs, k: usize, drawn: u8) -> Result<(PipelineState, Targets), Skip> {
@@ -2840,7 +2840,7 @@ fn from_files(programs: &Programs, k: usize, drawn: u8) -> Result<(PipelineState
     drawn_as(pso, drawn)
 }
 
-/// Whether drawing a pipeline with `pixel` as `drawn` ([`DrawnAs`]) can make a pixel stage object
+/// whether drawing a pipeline with `pixel` as `drawn` ([`DrawnAs`]) can make a pixel stage object
 /// other than drawing it plainly: only with a pixel stage, a quad mask only on a host where it
 /// changes the stage ([`pipeline::masked_differs`]), and dual-source blending only for a pixel
 /// shader that writes exactly targets 0 and 1, both floats, the outputs D3D12 blends dual-source.
@@ -2858,7 +2858,7 @@ fn applies(pixel: Option<&[u8]>, drawn: u8) -> Result<(), Skip> {
     Ok(())
 }
 
-/// A pixel shader's declared target formats ([`pipeline::declared_outputs`]) are those of one
+/// a pixel shader's declared target formats ([`pipeline::declared_outputs`]) are those of one
 /// D3D12 can blend dual-source: targets 0 and 1, both floats, and no other.
 fn dual_source_outputs(outputs: &[u32; 8]) -> bool {
     outputs[0] == 28 && outputs[1] == 28 && outputs[2..].iter().all(|&f| f == 0)
@@ -2872,7 +2872,7 @@ fn drawn_as(pso: PipelineState, drawn: u8) -> Result<(PipelineState, Targets), S
     Ok((pso, targets))
 }
 
-/// Pair `i` as a stream description naming its files makes it, with no entry's state: its
+/// pair `i` as a stream description naming its files makes it, with no entry's state: its
 /// stage objects for colour targets of the classes the pixel file declares, and for a vertex file
 /// that calls its fetch out of line the layout the archive's pipelines with it were compiled
 /// against (as [`from_files`] gives it).
@@ -2993,11 +2993,11 @@ fn group_resolves(programs: &mut Programs, jobs: &[Job], first: usize) {
     }
 }
 
-/// Groups the wave32 compute jobs whose programs share their options and differ in few enough
+/// groups the wave32 compute jobs whose programs share their options and differ in few enough
 /// instructions to merge: per group's first job, the group.
 fn near_identical_groups(programs: &Programs, jobs: &[Job]) -> HashMap<(usize, bool), Vec<usize>> {
     use morfin_shader::merge;
-    // Only NVIDIA's compiler builds a merged program faster than its members one by one. On RADV
+    // only NVIDIA's compiler builds a merged program faster than its members one by one. on RADV
     // the merged programs cost more than they save: a cold precompile on an RX 7900 XT took
     // about 18% longer with them.
     if !super::backend::shader_target().nvidia_shapes {
@@ -3013,7 +3013,7 @@ fn near_identical_groups(programs: &Programs, jobs: &[Job]) -> HashMap<(usize, b
         let Some(cs) = shipped_compute(programs, k).filter(|cs| !cs.wave64) else { continue };
         buckets.entry((pipeline::compute_options_key(&cs, counted), counted)).or_default().push((k, cs));
     }
-    // Only the order within a bucket affects which leader takes a job.
+    // only the order within a bucket affects which leader takes a job.
     let mut buckets: Vec<_> = buckets.into_iter().filter(|(_, jobs)| jobs.len() > 1).collect();
     buckets.sort_by_cached_key(|(_, jobs)| jobs.iter().map(|(_, cs)| cs.code.len()).sum::<usize>());
     let parallel = buckets.len() > 1 && compiler::workers() > 1;
@@ -3041,7 +3041,7 @@ fn near_identical_groups(programs: &Programs, jobs: &[Job]) -> HashMap<(usize, b
         }
         groups
     };
-    // Limit memory for simultaneous merge checks to two workers, including the caller.
+    // limit memory for simultaneous merge checks to two workers, including the caller.
     if parallel {
         std::thread::scope(|scope| {
             let other = scope.spawn(work);
@@ -3123,8 +3123,8 @@ fn reuse_groups(vk: &super::backend::VkBackend, programs: &Programs, jobs: &[Job
     groups
 }
 
-/// Redirects name variant slots, while the first job in the current plan sets priority.
-/// Reject the whole reconstruction if any planned build lacks a matching object.
+/// redirects name variant slots, while the first job in the current plan sets priority.
+/// reject the whole reconstruction if any planned build lacks a matching object.
 fn restore_groups(
     jobs: &[Job],
     planned: usize,
@@ -3148,7 +3148,7 @@ fn restore_groups(
             }
             continue;
         };
-        // A prior prefix build can leave orphaned redirects outside this plan.
+        // a prior prefix build can leave orphaned redirects outside this plan.
         if index >= planned && !records.contains_key(&destination) {
             continue;
         }
@@ -3171,7 +3171,7 @@ fn restore_groups(
             return None;
         }
         let members: Vec<_> = group.into_iter().map(|(_, k, _)| k).collect();
-        // A missing last variant leaves consecutive slots but changes the translation.
+        // a missing last variant leaves consecutive slots but changes the translation.
         if translation(&members, counted)? != destination {
             return None;
         }
@@ -3180,7 +3180,7 @@ fn restore_groups(
     Some(groups)
 }
 
-/// Keep each group's first job. Members beyond the plan contribute to the merged
+/// keep each group's first job. members beyond the plan contribute to the merged
 /// object but must not re-enter as standalone builds if the group fails.
 fn merge_jobs(
     jobs: &mut Vec<Job>,
@@ -3213,7 +3213,7 @@ fn merge_jobs(
     (priority, in_group)
 }
 
-/// Each program of a merged group, its group's build job.
+/// each program of a merged group, its group's build job.
 fn merged_members(merged: &HashMap<(usize, bool), Vec<usize>>) -> HashMap<Job, Job> {
     merged
         .iter()
@@ -3229,7 +3229,7 @@ fn covered_build(
     made.get(&job.encode()).copied().filter(|key| built.get(key) == Some(&true))
 }
 
-/// Each member of a group without a successful build re-enters as an ordinary compute job.
+/// each member of a group without a successful build re-enters as an ordinary compute job.
 fn standalone_jobs(
     in_group: &HashMap<Job, Job>,
     made: &HashMap<[u8; 5], [u8; 32]>,
@@ -3242,7 +3242,7 @@ fn standalone_jobs(
     jobs
 }
 
-/// A grouped program always keeps its own first-use key. A built merge or its own build
+/// a grouped program always keeps its own first-use key. a built merge or its own build
 /// can cover it independently of the other members.
 fn journal_key(
     own_key: impl Fn(usize, bool) -> Option<[u8; 32]>,
@@ -3336,17 +3336,17 @@ fn run_worker(shared: &Shared, index: usize) {
     }
 }
 
-/// A precompile job, or a test's stand-in.
+/// a precompile job, or a test's stand-in.
 trait ItemBuild {
     type Prepared;
-    /// A panic from here on counts it as failed and done.
+    /// a panic from here on counts it as failed and done.
     fn prepare(&mut self) -> Self::Prepared;
-    /// The SPIR-V words of the largest stage building it compiles, none where it compiles none;
+    /// the SPIR-V words of the largest stage building it compiles, none where it compiles none;
     /// 0 for any stage when not `sized`.
     fn compiled_words(&mut self, prepared: &Self::Prepared, sized: bool) -> Option<usize>;
-    /// Whether its stages are warm now.
+    /// whether its stages are warm now.
     fn build(self, prepared: Self::Prepared, heavy: bool) -> bool;
-    /// Neither built nor counted: it is taken again.
+    /// neither built nor counted: it is taken again.
     fn given_back(self);
 }
 
@@ -3378,7 +3378,7 @@ impl ItemBuild for JobBuild<'_> {
     }
 }
 
-/// Finishes once, a panic included, unless given back.
+/// finishes once, a panic included, unless given back.
 struct FinishGuard<'a, T: Copy> {
     sched: &'a Scheduler<T>,
     d: Dispatched<T>,
@@ -3414,7 +3414,7 @@ fn run_item<T: Copy>(
             Kind::Light => false,
             Kind::Heavy(_) => true,
             Kind::Unprobed => {
-                // A fixed count charges nothing: only whether a stage is missing matters.
+                // a fixed count charges nothing: only whether a stage is missing matters.
                 let words = job.compiled_words(&prepared, heavy_sem.charges());
                 let charge = words.map(|words| heavy_sem.charge(words));
                 if !sched.settle(&mut held.d, charge, heavy_sem) {
@@ -3441,14 +3441,14 @@ fn build_or_fail(shared: &Shared, job: Job, estimated_words: usize) {
 struct BuildGuard<'a> {
     shared: &'a Shared,
     job: Job,
-    /// Its [`job_work`], counted with it.
+    /// its [`job_work`], counted with it.
     work: u64,
     started_key: Option<[u8; 32]>,
     finished: bool,
 }
 
 impl Counts {
-    /// One more job done, built or not, and its [`job_work`] with it.
+    /// one more job done, built or not, and its [`job_work`] with it.
     fn finish(&self, work: u64) {
         self.work_done.fetch_add(work, Ordering::Relaxed);
         self.done.fetch_add(1, Ordering::Relaxed);
@@ -3484,7 +3484,7 @@ fn build(shared: &Shared, job: Job, estimated_words: usize) -> bool {
 }
 
 impl<'a> BuildGuard<'a> {
-    /// Taken before the job is prepared: a panic from then on counts it as failed.
+    /// taken before the job is prepared: a panic from then on counts it as failed.
     fn new(shared: &'a Shared, job: Job, estimated_words: usize) -> Self {
         Self {
             shared,
@@ -3753,7 +3753,7 @@ fn plan_jobs(
         Job::Use(i) | Job::Shadow(i) => (2, i),
         Job::ComputeGuess(k, _) => (3, k),
         Job::Bvh(k) => (4, k),
-        // Never a source's job: these are planned after, in their own order ([`by_drawing`]).
+        // never a source's job: these are planned after, in their own order ([`by_drawing`]).
         Job::Files(k, _) | Job::Pair(k, _) => (5, k),
         Job::Material(Material::Native(k) | Material::Files(k) | Material::Pair(k), _) => (6, k),
     });
@@ -3763,7 +3763,7 @@ fn plan_jobs(
     (jobs, use_jobs, ordered_by_first_use)
 }
 
-/// The candidates, in order, that make a stage object neither `made` nor a candidate before them
+/// the candidates, in order, that make a stage object neither `made` nor a candidate before them
 /// makes.
 fn adding<I, K: Copy + Eq + std::hash::Hash>(made: &mut HashSet<K>, candidates: impl IntoIterator<Item = (I, Vec<K>)>) -> Vec<I> {
     candidates
@@ -3776,8 +3776,8 @@ fn adding<I, K: Copy + Eq + std::hash::Hash>(made: &mut HashSet<K>, candidates: 
         .collect()
 }
 
-/// The title resolves an ordinary shadow draw before it can batch it. The journal only
-/// holds that ordinary use. Plan one more job per distinct batched mesh stage, without
+/// the title resolves an ordinary shadow draw before it can batch it. the journal only
+/// holds that ordinary use. plan one more job per distinct batched mesh stage, without
 /// replacing the journal entry or making its key depend on this host's batching support.
 fn shadow_jobs(programs: &Programs, made: &mut HashSet<ObjectKey>) -> Vec<Job> {
     if !super::SHADOW_BATCH.load(Ordering::Relaxed) {
@@ -3800,7 +3800,7 @@ fn shadow_jobs(programs: &Programs, made: &mut HashSet<ObjectKey>) -> Vec<Job> {
     adding(made, candidates)
 }
 
-/// A stage object as [`pipeline::stage_keys`] names it.
+/// a stage object as [`pipeline::stage_keys`] names it.
 type ObjectKey = (u32, bool, [u8; 32]);
 type Drawings = Vec<Option<Vec<ObjectKey>>>;
 type MaterialJobs = Vec<(Job, Vec<ObjectKey>)>;
@@ -3813,14 +3813,14 @@ fn material_jobs(jobs: &mut MaterialJobs, source: Material, pso: &PipelineState,
 }
 
 type FileJobs = (Vec<Job>, usize, HashSet<ObjectKey>, BuiltPasses);
-/// Passes some entry's file job builds, each with the drawing ([`DrawnAs`] bits) it builds it in.
+/// passes some entry's file job builds, each with the drawing ([`DrawnAs`] bits) it builds it in.
 type BuiltPasses = HashSet<(super::shipped::Pass, u8)>;
 
-/// The title also makes graphics pipelines from stream descriptions that name the archive's shader
-/// files for an entry's stages. That code is not the entry's code piece, so their stage objects
-/// are not the ones the entry's job makes. A [`Job::Files`] per graphics entry builds the entry
+/// the title also makes graphics pipelines from stream descriptions that name the archive's shader
+/// files for an entry's stages. that code is not the entry's code piece, so their stage objects
+/// are not the ones the entry's job makes. a [`Job::Files`] per graphics entry builds the entry
 /// that way, kept where it makes a stage object that neither the entries' jobs, the first uses'
-/// jobs nor an earlier such job make (its state does not change a stage object). Returns the jobs,
+/// jobs nor an earlier such job make (its state does not change a stage object). returns the jobs,
 /// how many entries have a shader file for every stage, the stage objects all of those make, and
 /// the (vertex-like file, pixel file) of each entry built that way with the drawings it builds in.
 fn file_jobs(programs: &Programs, mut made: HashSet<ObjectKey>) -> Result<FileJobs, String> {
@@ -3891,10 +3891,10 @@ fn built_in(pass: super::shipped::Pass, drawings: &[Option<Vec<ObjectKey>>]) -> 
     (0u8..).zip(drawings).filter(|(_, keys)| keys.is_some()).map(move |(drawn, _)| (pass, drawn))
 }
 
-/// The drawings a [`Job::Pair`] is planned in per pass (its index in `pairs`): those no entry's
-/// file job already builds with the same two files. That job has the entry's own state; the pass's
+/// the drawings a [`Job::Pair`] is planned in per pass (its index in `pairs`): those no entry's
+/// file job already builds with the same two files. that job has the entry's own state; the pass's
 /// stand-in state (no entry's, targets from the pixel file's outputs) would only add stage objects
-/// for targets the entry does not draw. A drawing the entry's file job cannot be built in is
+/// for targets the entry does not draw. a drawing the entry's file job cannot be built in is
 /// planned, and so is every drawing of a pass from `own` on ([`Programs::laid`]): the entry's job
 /// has another layout.
 fn passes_to_plan(pairs: &[super::shipped::Pass], own: usize, built: &BuiltPasses) -> Vec<(usize, Vec<u8>)> {
@@ -3906,7 +3906,7 @@ fn passes_to_plan(pairs: &[super::shipped::Pass], own: usize, built: &BuiltPasse
         .collect()
 }
 
-/// Per candidate its stage objects as each drawing builds them ([`DrawnAs`] order; None where it
+/// per candidate its stage objects as each drawing builds them ([`DrawnAs`] order; None where it
 /// builds nothing), as [`adding`] takes them: every candidate drawn plainly first, then each other
 /// drawing in turn, so a plain job is kept before a variant that makes the same objects.
 fn by_drawing(looked: impl IntoIterator<Item = (usize, Vec<Option<Vec<ObjectKey>>>)>) -> Vec<((usize, u8), Vec<ObjectKey>)> {
@@ -3918,7 +3918,7 @@ fn by_drawing(looked: impl IntoIterator<Item = (usize, Vec<Option<Vec<ObjectKey>
     out
 }
 
-/// Keep a pass only when it adds an object beyond the entry jobs and earlier passes.
+/// keep a pass only when it adds an object beyond the entry jobs and earlier passes.
 fn pair_jobs(
     programs: &Programs,
     made: &mut HashSet<ObjectKey>,
@@ -3955,7 +3955,7 @@ fn pair_jobs(
     Ok(adding(made, drawings).into_iter().map(|(i, drawn)| Job::Pair(i, drawn)).chain(materials).collect())
 }
 
-/// Reads the title's shader files into `programs` and plans the jobs that build from them:
+/// reads the title's shader files into `programs` and plans the jobs that build from them:
 /// [`file_jobs`] and [`pair_jobs`]. `programs` keeps only the files those jobs name: the rest
 /// would stay in memory for the whole run.
 fn plan_from_files(programs: &mut Programs, game: &Path, batched: HashSet<ObjectKey>, mut note: impl FnMut(&str)) -> Result<Vec<Job>, String> {
@@ -3983,12 +3983,12 @@ fn plan_from_files(programs: &mut Programs, game: &Path, batched: HashSet<Object
     if declared.is_empty() && !read.techniques.is_empty() {
         note("the title's binaries hold no table of its UI's input layouts that reads: those vertex files are built without one");
     }
-    // The table over the pipelines: it is what the title declares, where a pipeline's code
+    // the table over the pipelines: it is what the title declares, where a pipeline's code
     // shows only the channels its shader reads (RGBA8_UINT read for its first is R8_UINT).
-    // A table layout that reads an input from another place than the pipelines do is not
+    // a table layout that reads an input from another place than the pipelines do is not
     // that: the pipelines' is kept.
     let table = super::ui_layouts::by_file(&declared, &read.techniques, &programs.files);
-    // A UI shader also draws meshes whose declaration another UI shader made: every file a
+    // a UI shader also draws meshes whose declaration another UI shader made: every file a
     // technique of the table names, those `by_file` gives no one layout among them.
     let ui = super::ui_layouts::files_named(&declared, &read.techniques);
     let shared = super::ui_layouts::shared(&declared);
@@ -4051,7 +4051,7 @@ fn plan_from_files(programs: &mut Programs, game: &Path, batched: HashSet<Object
     let used = files_of(&jobs, entry, &programs.pairs);
     let held = programs.files.len();
     programs.files.retain(|hash, _| used.contains(hash));
-    // Every launch of the step plans again: what it costs is said, to be measured.
+    // every launch of the step plans again: what it costs is said, to be measured.
     let resident = std::fs::read_to_string("/proc/self/status").ok().and_then(|s| parse_resident(&s));
     note(&format!(
         "shader files: planned in {:.1} s; {} of {held} files kept for the jobs; {}",
@@ -4065,7 +4065,7 @@ fn plan_from_files(programs: &mut Programs, game: &Path, batched: HashSet<Object
     Ok(jobs)
 }
 
-/// The shader files (by source hash) `jobs` build from: a [`Job::Files`]'s `entry` files and a
+/// the shader files (by source hash) `jobs` build from: a [`Job::Files`]'s `entry` files and a
 /// [`Job::Pair`]'s pass of `pairs`.
 fn files_of(jobs: &[Job], entry: impl Fn(usize) -> Vec<[u8; 16]>, pairs: &[super::shipped::Pass]) -> HashSet<[u8; 16]> {
     let mut used = HashSet::new();
@@ -4079,7 +4079,7 @@ fn files_of(jobs: &[Job], entry: impl Fn(usize) -> Vec<[u8; 16]>, pairs: &[super
     used
 }
 
-/// A job's largest missing stage in real SPIR-V words, whether any missing stage is heavy, and
+/// a job's largest missing stage in real SPIR-V words, whether any missing stage is heavy, and
 /// (when every dominant heavy stage has a deterministic unpatched SPIR-V key) its distinct SPIR-V
 /// stage keys for cross-key deduplication in [`Scheduler`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4091,16 +4091,16 @@ struct JobSize {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Sizing {
-    /// None where nothing of it compiles, or the build skips it.
+    /// none where nothing of it compiles, or the build skips it.
     Size(Option<JobSize>),
-    /// Never scheduled: counted failed.
+    /// never scheduled: counted failed.
     Failed(String),
 }
 
-/// What the sizing pass looks at, or a test's stand-in.
+/// what the sizing pass looks at, or a test's stand-in.
 trait SizeSource: Sync {
     type Ready;
-    /// Its pipeline key; None where the build skips it or makes nothing to size.
+    /// its pipeline key; None where the build skips it or makes nothing to size.
     fn prepare(&self, job: Job) -> Option<([u8; 32], BuildKind, Self::Ready)>;
     fn objects(&self, ready: &Self::Ready, visit: &mut pipeline::EachObject<'_>);
     fn stored(&self, key: &[u8; 32]) -> bool;
@@ -4133,7 +4133,7 @@ impl SizeSource for PrecompileSizes<'_> {
 }
 
 enum Slot {
-    /// From the saved state, not yet asked for by any job of this launch.
+    /// from the saved state, not yet asked for by any job of this launch.
     Saved(Option<StageSize>),
     Sizing,
     Sized(Option<StageSize>),
@@ -4142,7 +4142,7 @@ enum Slot {
 
 enum Look {
     Stages(Vec<[u8; 32]>),
-    /// The step died with it among those compiling: it is sized alone after the rest.
+    /// the step died with it among those compiling: it is sized alone after the rest.
     Alone,
     Failed(String),
 }
@@ -4151,7 +4151,7 @@ struct SizingPass<'a, S> {
     source: &'a S,
     record: &'a (dyn Fn(&[u8]) + Sync),
     slots: Mutex<HashMap<[u8; 32], Slot>>,
-    /// Compute, then graphics: stages translated and the time their translations took.
+    /// compute, then graphics: stages translated and the time their translations took.
     translated: [AtomicUsize; 2],
     took_ns: [std::sync::atomic::AtomicU64; 2],
     saved_used: AtomicUsize,
@@ -4166,7 +4166,7 @@ fn panic_text(panic: &(dyn std::any::Any + Send)) -> String {
 }
 
 impl<S: SizeSource> SizingPass<'_, S> {
-    /// Each missing stage is translated by the first job to reach it, between that job's SIZING
+    /// each missing stage is translated by the first job to reach it, between that job's SIZING
     /// and SIZED records.
     fn look(&self, job: Job, alone: &HashSet<[u8; 32]>, may_defer: bool) -> Look {
         let mut stages = Vec::new();
@@ -4234,7 +4234,7 @@ impl<S: SizeSource> SizingPass<'_, S> {
     }
 }
 
-/// Compute, then graphics stages translated, and stages whose size the saved state gave.
+/// compute, then graphics stages translated, and stages whose size the saved state gave.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct SizingCounts {
     translated: [usize; 2],
@@ -4260,7 +4260,7 @@ fn job_size(stages: &[[u8; 32]], slots: &HashMap<[u8; 32], Slot>) -> Sizing {
             }
         }
     }
-    // Only lock heavy stages that dominate the pipeline's compile time (>= half of the largest
+    // only lock heavy stages that dominate the pipeline's compile time (>= half of the largest
     // stage): locking a small shared vertex stage for the entire duration of a 30s pixel shader
     // would serialize unrelated heavy pixel shaders behind a 1ms vertex compile.
     let mut spirv_stages = [None; 3];
@@ -4292,8 +4292,8 @@ fn job_size(stages: &[[u8; 32]], slots: &HashMap<[u8; 32], Slot>) -> Sizing {
     }))
 }
 
-/// Translates every distinct missing stage of `jobs` once, on `workers` threads, keeping only
-/// its size; `known` are not translated again. Jobs in `alone` are sized one at a time after the
+/// translates every distinct missing stage of `jobs` once, on `workers` threads, keeping only
+/// its size; `known` are not translated again. jobs in `alone` are sized one at a time after the
 /// rest, as they are built.
 fn size_jobs<S: SizeSource>(
     source: &S,
@@ -4398,7 +4398,7 @@ fn size_jobs<S: SizeSource>(
     (sizes, sized, counts)
 }
 
-/// Where real words are known, they alone give a job's weight, bucket and whether it is looked at
+/// where real words are known, they alone give a job's weight, bucket and whether it is looked at
 /// as heavy; when every dominant heavy stage has a SPIR-V key, lock on those so distinct
 /// translation keys sharing identical SPIR-V serialize and warm together.
 fn sized_meta(size: Option<JobSize>, stages: [Option<StageKey>; 3], buckets: PrecompileBuckets, bytes_per_word: u64) -> (JobMeta, Kind) {
@@ -4416,7 +4416,7 @@ fn sized_meta(size: Option<JobSize>, stages: [Option<StageKey>; 3], buckets: Pre
     (meta, kind)
 }
 
-/// Only where heavy compiles are charged by size are jobs sized before they are scheduled.
+/// only where heavy compiles are charged by size are jobs sized before they are scheduled.
 fn sizes_up_front(heavy_permits: compiler::HeavyAdmission, buckets: Option<PrecompileBuckets>) -> bool {
     buckets.is_some() && matches!(heavy_permits, compiler::HeavyAdmission::ByRss { .. })
 }
@@ -4484,7 +4484,7 @@ pub fn run(
             ..Report::default()
         });
     }
-    // The heavy builds' share of the budget is the driver's: asked once the device is made.
+    // the heavy builds' share of the budget is the driver's: asked once the device is made.
     let policy = super::backend::compile_policy();
     super::compiler::set_heavy_permits(
         super::compiler::precompile_heavy_permits(memory, policy, initial_workers),
@@ -4651,7 +4651,7 @@ pub fn run(
         note(&format!("{} distinct batched draws from the first uses", shadows.len()));
         jobs.extend(shadows);
     }
-    // The jobs before these are main's and build whatever becomes of these: a failure to plan them
+    // the jobs before these are main's and build whatever becomes of these: a failure to plan them
     // leaves them out, says so, and leaves the run without its completion stamp.
     if !first_uses_only {
         match planned_or_left_out(guard.unplanned, || plan_from_files(&mut programs, game, batched, &mut note)) {
@@ -4949,7 +4949,7 @@ pub fn run(
         &shared.made.lock().unwrap_or_else(|e| e.into_inner()),
         &shared.built.lock().unwrap_or_else(|e| e.into_inner()),
     );
-    // The parallel queue has drained. Admit one fallback at a time under its own
+    // the parallel queue has drained. admit one fallback at a time under its own
     // checkpoint key, even if the group died during sizing or a previous build.
     let total = total + fallback.len();
     let fallback_work: u64 = fallback
@@ -5090,7 +5090,7 @@ pub struct Alone {
     pub index: usize,
     pub counted: bool,
     pub guess: Option<u8>,
-    /// The other programs of a merge built as one with `index` (`compute:A+B+C`).
+    /// the other programs of a merge built as one with `index` (`compute:A+B+C`).
     pub merged_with: Vec<usize>,
 }
 
@@ -5159,7 +5159,7 @@ fn alone_merged(db: Shipped, which: &Alone, spirv: Option<&Path>, mut note: impl
     if let Some(path) = spirv {
         let mut words = None;
         pipeline::merged_compute_translation(&refs, which.counted, &mut |_, _, translate| words = Some(translate().1));
-        // A merge the driver refused still has a module worth keeping; one with no module was
+        // a merge the driver refused still has a module worth keeping; one with no module was
         // refused before translation, and that refusal is the error to give.
         let Some(words) = words else {
             return Err(not_built.unwrap_or_else(|| format!("the merge of compute pipelines {indices:?} has no module to keep")));
@@ -5403,7 +5403,7 @@ pub fn translation_requests_named(
     let (mut jobs, _, _) = plan_jobs(&uses, &by_source, &origins, &bvh, first_uses_only);
     let mut programs = Programs::new(db, roots, by_source, uses, origins, bvh);
     if !first_uses_only {
-        // As the precompile does: without the file jobs where planning them fails, and saying so.
+        // as the precompile does: without the file jobs where planning them fails, and saying so.
         match planned_or_left_out(false, || plan_from_files(&mut programs, game, HashSet::new(), |_| {})) {
             Ok(more) => jobs.extend(more),
             Err(why) => {
@@ -5442,10 +5442,10 @@ pub fn translation_requests_named(
     Ok(jobs.len())
 }
 
-/// The stages of the graphics and compute pipelines of `shaders.rpf` asked for by index, each under its own
+/// the stages of the graphics and compute pipelines of `shaders.rpf` asked for by index, each under its own
 /// name: none of [`translation_requests_named`]'s merging of pipelines that share a source or a key, which
-/// would hand a pipeline to the journal's first use of it or to a lower index. A compute pipeline needs its
-/// root flags from the journal, as the catalogue walk does. What could not be prepared, by name and why.
+/// would hand a pipeline to the journal's first use of it or to a lower index. a compute pipeline needs its
+/// root flags from the journal, as the catalogue walk does. what could not be prepared, by name and why.
 pub fn translation_requests_asked(
     game: &Path,
     graphics: &[usize],
@@ -5535,26 +5535,26 @@ enum RankKind {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum RankRoot {
-    /// In native-roots.bin, with the flags it holds (none when the program has no root signature).
+    /// in native-roots.bin, with the flags it holds (none when the program has no root signature).
     Recorded(Option<u32>),
-    /// Not in native-roots.bin: the precompile builds it once per `GUESSED_ROOTS` entry.
+    /// not in native-roots.bin: the precompile builds it once per `GUESSED_ROOTS` entry.
     Guessed,
-    /// A graphics program.
+    /// a graphics program.
     None,
     /// shaders.rpf's entry does not read, so the precompile builds nothing for it.
     Unreadable,
 }
 
-/// What `pengvin shaders rank --translate` made of a row's program.
+/// what `pengvin shaders rank --translate` made of a row's program.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum RankSpirv {
     Words { words: usize, ms: u64 },
     Refused(String),
-    /// A graphics or unreadable row: nothing is translated.
+    /// a graphics or unreadable row: nothing is translated.
     Skipped,
 }
 
-/// One program of shaders.rpf as `pengvin shaders rank` lists it.
+/// one program of shaders.rpf as `pengvin shaders rank` lists it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RankRow {
     kind: RankKind,
@@ -5565,22 +5565,22 @@ pub struct RankRow {
     /// Graphics: the pixel stage's, `None` without one.
     wave64: Option<bool>,
     estimate: JobComplexity,
-    /// The bounded (NVIDIA) scheduler's weight and memory bucket.
+    /// the bounded (NVIDIA) scheduler's weight and memory bucket.
     scheduler: (usize, u8),
-    /// The precompile estimate's guess, which can make a job heavy: its scan of the code for the
+    /// the precompile estimate's guess, which can make a job heavy: its scan of the code for the
     /// `s_barrier` DWORD, which a literal operand can match too.
     barrier_guess: bool,
     root: RankRoot,
-    /// Jobs the precompile's pass over shaders.rpf makes for it: 0 for a later program with the
+    /// jobs the precompile's pass over shaders.rpf makes for it: 0 for a later program with the
     /// same source as an earlier one.
     jobs: usize,
     hash: [u8; 4],
-    /// With `--translate`, what the translation made; `None` without it.
+    /// with `--translate`, what the translation made; `None` without it.
     spirv: Option<RankSpirv>,
 }
 
 impl RankRow {
-    /// A row for a program whose shaders.rpf entry has not been read yet.
+    /// a row for a program whose shaders.rpf entry has not been read yet.
     fn unread(kind: RankKind, index: usize, estimate: JobComplexity, meta: &JobMeta) -> Self {
         RankRow {
             kind,
@@ -5606,18 +5606,18 @@ impl RankRow {
     }
 }
 
-/// What the binary prints above the rows of [`rank_line`].
+/// what the binary prints above the rows of [`rank_line`].
 pub const RANK_HEADER: &str = "kind\tindex\tcode_bytes\tgeometry_bytes\tpixel_bytes\tgeometry\twave\testimated_words\tweight\tscheduler_weight\tbucket\tbarrier_guess\troot\tjobs\thash\talone";
 
-/// The columns `--translate` adds after [`RANK_HEADER`]'s.
+/// the columns `--translate` adds after [`RANK_HEADER`]'s.
 pub const RANK_TRANSLATED_COLUMNS: &str = "spirv_words\ttranslate_ms\trefusal";
 
-/// The SPIR-V words compute 2689 came to on the card at main 0c7bf747, the smaller of the two pipelines that
+/// the SPIR-V words compute 2689 came to on the card at main 0c7bf747, the smaller of the two pipelines that
 /// needed 11 GB or more.
 const RANK_MARK_WORDS: usize = 586_586;
 
-/// Every compute and graphics program of shaders.rpf with what the precompile estimates for it
-/// and what its scheduler makes of it, largest estimate first. Opens no device: the scheduler's
+/// every compute and graphics program of shaders.rpf with what the precompile estimates for it
+/// and what its scheduler makes of it, largest estimate first. opens no device: the scheduler's
 /// numbers are the bounded (NVIDIA) policy's, and the roots are what native-roots.bin holds.
 pub fn rank(game: &Path) -> Result<Vec<RankRow>, String> {
     Ok(ranked(rank_rows(&Shipped::open(game)?)?, false))
@@ -5629,7 +5629,7 @@ fn rank_rows(db: &Shipped) -> Result<Vec<RankRow>, String> {
         .precompile_buckets
         .ok_or("the bounded compile policy has no precompile buckets")?;
     let roots = first_use::roots();
-    // As `run` keys its jobs: a later program with an earlier one's source makes none.
+    // as `run` keys its jobs: a later program with an earlier one's source makes none.
     let (mut by_source, mut guessed) = (HashSet::new(), HashSet::new());
     let mut rows = Vec::with_capacity(db.compute_count() + db.graphics_count());
     for k in 0..db.compute_count() {
@@ -5672,20 +5672,20 @@ pub struct RankTranslated {
     pub rows: Vec<RankRow>,
     pub threads: usize,
     pub wall: Duration,
-    /// The [`named_target`] the programs were translated for.
+    /// the [`named_target`] the programs were translated for.
     pub target: String,
 }
 
-/// A second mark just below compute 1522's 1,698,795 words on the card, the smaller of the two
+/// a second mark just below compute 1522's 1,698,795 words on the card, the smaller of the two
 /// that took over 100 s to compile.
 const RANK_LARGE_WORDS: usize = 1_500_000;
 
 /// [`rank`], with each readable compute program translated as a precompile translates it (its
 /// recorded root, `GUESSED_ROOTS[0]` for a guessed one, uncounted) on every core, and the compute
-/// rows ordered by the SPIR-V words they came to. The translation is for [`named_target`]
+/// rows ordered by the SPIR-V words they came to. the translation is for [`named_target`]
 /// `target`, pinned with [`translate_for`], so the process never opens the Vulkan device; it is
-/// called once, before anything else asks for the device. Words differ by target: on the RTX 4060
-/// Ti only `nvidia` gives the card's. `note` hears a line of progress about every five seconds.
+/// called once, before anything else asks for the device. words differ by target: on the RTX 4060
+/// ti only `nvidia` gives the card's. `note` hears a line of progress about every five seconds.
 pub fn rank_translated(game: &Path, target: &str, mut note: impl FnMut(&str)) -> Result<RankTranslated, String> {
     let started = Instant::now();
     translate_for(named_target(target).ok_or_else(|| format!("no target named {target}"))?);
@@ -5742,9 +5742,9 @@ pub fn rank_translated(game: &Path, target: &str, mut note: impl FnMut(&str)) ->
     })
 }
 
-/// The near-identical compute groups a precompile builds as one, each translated for
+/// the near-identical compute groups a precompile builds as one, each translated for
 /// [`named_target`] `target` as its programs alone and merged, without the Vulkan device
-/// ([`translate_for`]). One line per group: its compute indices, the programs' words, the merged
+/// ([`translate_for`]). one line per group: its compute indices, the programs' words, the merged
 /// program's words or why it was refused.
 pub fn merges(game: &Path, target: &str, mut note: impl FnMut(&str)) -> Result<Vec<String>, String> {
     translate_for(named_target(target).ok_or_else(|| format!("no target named {target}"))?);
@@ -5807,7 +5807,7 @@ pub fn merges(game: &Path, target: &str, mut note: impl FnMut(&str)) -> Result<V
     Ok(lines.into_iter().map(|l| l.into_inner().unwrap_or_else(|e| e.into_inner())).collect())
 }
 
-/// Compute program `k` of `db` with root flags `flags`, translated as the precompile does.
+/// compute program `k` of `db` with root flags `flags`, translated as the precompile does.
 fn rank_translate(db: &Shipped, k: usize, flags: Option<u32>) -> RankSpirv {
     let tried = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let e = db.compute(k)?;
@@ -5831,7 +5831,7 @@ fn rank_translate(db: &Shipped, k: usize, flags: Option<u32>) -> RankSpirv {
     }
 }
 
-/// The lines the binary prints to stderr after [`rank_totals`]' with `--translate`.
+/// the lines the binary prints to stderr after [`rank_totals`]' with `--translate`.
 pub fn rank_translated_totals(t: &RankTranslated) -> Vec<String> {
     let compute = || t.rows.iter().filter(|r| r.kind == RankKind::Compute && r.jobs > 0);
     let shared = t
@@ -5869,7 +5869,7 @@ fn short_hash(parts: &[&[u8]]) -> [u8; 4] {
     h.finalize().as_bytes()[..4].try_into().unwrap()
 }
 
-/// One row of `pengvin shaders rank`, tab-separated as [`RANK_HEADER`] names the columns.
+/// one row of `pengvin shaders rank`, tab-separated as [`RANK_HEADER`] names the columns.
 pub fn rank_line(row: &RankRow) -> String {
     let [first, second] = row.code_bytes;
     let (code, geometry_bytes, pixel_bytes, geometry) = match row.kind {
@@ -5945,7 +5945,7 @@ pub fn rank_line(row: &RankRow) -> String {
     .join("\t")
 }
 
-/// The lines the binary prints to stderr after the rows: totals per kind and per weight, and how
+/// the lines the binary prints to stderr after the rows: totals per kind and per weight, and how
 /// many rows reach [`RANK_MARK_WORDS`].
 pub fn rank_totals(rows: &[RankRow]) -> Vec<String> {
     let mut lines = Vec::new();
@@ -5979,7 +5979,7 @@ pub fn rank_totals(rows: &[RankRow]) -> Vec<String> {
     lines
 }
 
-/// Largest estimate first; with `translated`, the compute rows first by their SPIR-V words (a
+/// largest estimate first; with `translated`, the compute rows first by their SPIR-V words (a
 /// refused or untranslated one after every translated one), then the graphics rows by estimate.
 fn ranked(mut rows: Vec<RankRow>, translated: bool) -> Vec<RankRow> {
     if translated {
@@ -6004,8 +6004,8 @@ fn ranked(mut rows: Vec<RankRow>, translated: bool) -> Vec<RankRow> {
     rows
 }
 
-/// The archive's named containers by the stage their program header names, and how many of each
-/// the archive's stage metadata names by source hash (`outside_programs`' control). Of the ones it
+/// the archive's named containers by the stage their program header names, and how many of each
+/// the archive's stage metadata names by source hash (`outside_programs`' control). of the ones it
 /// does not, how many have their hash elsewhere in some stage's metadata, at a 4-byte offset, and
 /// how many of the programs a first-use journal recorded outside the archive name one of them.
 #[derive(Debug, Default)]
@@ -6014,12 +6014,12 @@ pub struct ContainerCensus {
     pub by_kind: Vec<(u16, usize, usize, usize)>,
     pub without_hash: usize,
     pub without_program: usize,
-    /// Graphics entries whose stage metadata could not be read: their stages are not compared.
+    /// graphics entries whose stage metadata could not be read: their stages are not compared.
     pub unreadable_graphics: usize,
-    /// Per journal folder: (programs recorded in its origins with readable shader hashes, of them
+    /// per journal folder: (programs recorded in its origins with readable shader hashes, of them
     /// naming an unmatched container, the journal's uses of those).
     pub journals: Vec<(usize, usize, usize)>,
-    /// The commonest name prefixes (up to the first `_`) among unmatched containers.
+    /// the commonest name prefixes (up to the first `_`) among unmatched containers.
     pub unmatched_names: Vec<(String, usize)>,
 }
 
@@ -6137,13 +6137,13 @@ mod stable_id_tests {
             targets: Targets { masked: true, ..mk_a().targets },
             ..mk_a()
         };
-        // Inserting an earlier local journal entry shifts index 0 -> 1, yet stable_job_id stays identical.
+        // inserting an earlier local journal entry shifts index 0 -> 1, yet stable_job_id stays identical.
         assert_eq!(
             stable_job_id(&[mk_a()], Job::Use(0)),
             stable_job_id(&[u_other, mk_a()], Job::Use(1))
         );
         assert_ne!(stable_job_id(&[mk_a()], Job::Use(0)), stable_job_id(&[mk_a()], Job::Shadow(0)));
-        // Different targets produce distinct stable IDs.
+        // different targets produce distinct stable IDs.
         assert_ne!(
             stable_job_id(&[mk_a()], Job::Use(0)),
             stable_job_id(&[u_a_masked], Job::Use(0))
@@ -6348,7 +6348,7 @@ mod tests {
             (14, vec![3, 4]),
         ];
         assert_eq!(adding(&mut made, candidates), vec![11, 14], "10 makes what the others make, 12 what 11 makes, 13 nothing");
-        // The pair jobs are kept against what the file jobs make: those count as made.
+        // the pair jobs are kept against what the file jobs make: those count as made.
         assert_eq!(adding(&mut made, vec![(20, vec![4]), (21, vec![4, 5])]), vec![21], "20 makes what file job 14 makes");
     }
 
@@ -6390,7 +6390,7 @@ mod tests {
     fn a_pass_is_planned_in_each_drawing_no_entrys_file_job_builds_the_same_two_files_in() {
         let pairs = [([1; 16], Some([2; 16])), ([1; 16], None), ([3; 16], Some([2; 16])), ([4; 16], Some([5; 16])), ([6; 16], Some([7; 16]))];
         let key = |n: u8| Some(vec![(0x10, false, [n; 32])]);
-        // Entry (1, 2) builds in every drawing but dual-source, the pixel-less entry 1 only plainly,
+        // entry (1, 2) builds in every drawing but dual-source, the pixel-less entry 1 only plainly,
         // as it has no pixel stage to draw otherwise; entry (4, 5)'s file job could not be built, and
         // entry (6, 7)'s builds in every drawing.
         let built: BuiltPasses = built_in(pairs[0], &[key(1), key(2), None, key(3)])
@@ -6423,7 +6423,7 @@ mod tests {
         let meta = |stages| JobMeta { weight: 1, bucket: 0, stages };
         let plain = [Some(StageKey::Geom(1, 2)), Some(StageKey::Pixel(3, 4, [1, 0, 0, 0, 0, 0, 0, 0])), None];
         assert_eq!(drawn_locks(meta(plain), 0).stages, plain, "plain keeps its locks");
-        // A pass with a layout of its own makes another vertex object than the plain pass.
+        // a pass with a layout of its own makes another vertex object than the plain pass.
         use morfin_shader::linkage::InputElement;
         let element = |format| InputElement { name: b"POSITION".to_vec(), index: 0, format, slot: 0, offset: 0, per_instance: false, step: 0 };
         let (file, other) = (vec![1u8; 8], vec![1u8; 8]);
@@ -6434,7 +6434,7 @@ mod tests {
         assert_ne!(vertex_lock(&file, Some(&one)), vertex_lock(&file, Some(&two)), "another layout");
         assert_eq!(vertex_lock(&file, Some(&one)), vertex_lock(&file, Some(&[element(6)])), "the same layout, another pass");
         assert_ne!(vertex_lock(&file, Some(&one)), vertex_lock(&other, Some(&one)), "another file");
-        // Of five passes the last two have a layout each.
+        // of five passes the last two have a layout each.
         let laid = vec![one.to_vec(), two.to_vec()];
         let of = |i| laid_of(5, &laid, i).map(|l| l[0].format);
         assert_eq!([0, 2, 3, 4, 5].map(of), [None, None, Some(6), Some(2), None]);
@@ -6468,7 +6468,7 @@ mod tests {
         let cache = dir.path();
         std::fs::create_dir(super::super::object_store::objects_in(cache)).unwrap();
         let stamp = "the same pengvin, driver and archive";
-        // The seed of a build that planned the entries and first uses alone: its stamp only.
+        // the seed of a build that planned the entries and first uses alone: its stamp only.
         let before = *blake3::hash(stamp.as_bytes()).as_bytes();
         first_use::keep_stamp(cache, COMPLETE, &before, Some(crate::vk::host::Descriptors::Native)).unwrap();
         assert!(super::left(cache, Inputs::new(stamp, None)).all, "completed before the file and pass jobs");
@@ -6563,10 +6563,10 @@ mod tests {
             ("a job in no group", Job::Graphics(2), Some(([2u8; 32], [2u8; 32]))),
         ];
         for (what, job, want) in cases {
-            // Act
+            // act
             let got = journal_key(own_key, &in_group, &made, &built, job);
 
-            // Assert
+            // assert
             assert_eq!(got, want, "{what}");
         }
     }
@@ -6575,15 +6575,15 @@ mod tests {
     fn an_entrys_file_job_and_a_passs_job_hold_one_lock_for_the_pixel_object_both_make() {
         use super::super::shipped::tests::{dxbc, signature};
         let pixel = |rows: &[(&str, u32, u32, u32)]| dxbc(&[(*b"OSG1", signature(rows))]);
-        // The file writes a float target 0 and a uint target 2.
+        // the file writes a float target 0 and a uint target 2.
         let file = pixel(&[("SV_Target", 0, 0, 3), ("SV_Target", 2, 0, 1)]);
         let pass = written_kinds(None, &file);
         assert_eq!(pass, [0, 0, 1, 0, 0, 0, 0, 0]);
-        // An entry with a sint target 1 the file does not write makes the same object.
+        // an entry with a sint target 1 the file does not write makes the same object.
         assert_eq!(written_kinds(Some([0, 2, 1, 0, 0, 0, 0, 0]), &file), pass);
-        // An entry that binds target 2 as another class makes another, and holds another lock.
+        // an entry that binds target 2 as another class makes another, and holds another lock.
         assert_ne!(written_kinds(Some([0, 0, 2, 0, 0, 0, 0, 0]), &file), pass);
-        // A file whose outputs do not read is locked by the entry's targets as they are.
+        // a file whose outputs do not read is locked by the entry's targets as they are.
         let unread = pixel(&[("SV_Target", 0, 0, 0)]);
         assert_eq!(written_kinds(Some([0, 2, 1, 0, 0, 0, 0, 0]), &unread), [0, 2, 1, 0, 0, 0, 0, 0]);
     }
@@ -6600,29 +6600,29 @@ mod tests {
             let ended = after_death(&mut p, &died, &|_| String::new(), &mut notes);
             (p, ended.is_ok(), notes.len())
         };
-        // Died planning: nothing is poisoned, and the step goes on without those jobs.
+        // died planning: nothing is poisoned, and the step goes on without those jobs.
         let (mut p, went_on, notes) = after(&[PLANNING]);
         assert!(went_on && p.unplanned && p.poisoned.is_empty());
         assert_eq!(notes, 1, "the run says what it leaves out");
-        // The step's next launch (a restart, or after a checkpoint) reads that back.
+        // the step's next launch (a restart, or after a checkpoint) reads that back.
         retain_completed(&mut p, None, true);
         let carried = past(&fresh_state(&p, &stamp), &stamp);
         assert!(carried.unplanned && !carried.planning);
-        // A run after the step finished plans them again.
+        // a run after the step finished plans them again.
         p.finished = true;
         retain_completed(&mut p, None, true);
         assert!(!past(&fresh_state(&p, &stamp), &stamp).unplanned);
-        // Died after planning, with no pipeline compiling: as before, nothing to skip.
+        // died after planning, with no pipeline compiling: as before, nothing to skip.
         let (p, went_on, _) = after(&[PLANNING, PLANNED]);
         assert!(!went_on && !p.unplanned);
-        // Died compiling one pipeline after planning: that pipeline is the one skipped.
+        // died compiling one pipeline after planning: that pipeline is the one skipped.
         let key = [7; 32];
         let mut records = vec![PLANNING, PLANNED];
         records.extend_from_slice(&job_record(START, &key, Job::Files(3, 0)));
         let (p, went_on, _) = after(&records);
         assert!(went_on && !p.unplanned);
         assert_eq!(p.poisoned.iter().map(|x| x.key).collect::<Vec<_>>(), [key]);
-        // A plan that fails or panics, or one not tried after such a death, leaves the jobs out
+        // a plan that fails or panics, or one not tried after such a death, leaves the jobs out
         // and the rest of the run standing.
         let job = Job::Pair(1, 0);
         type Plan = fn() -> Result<Vec<Job>, String>;
@@ -6636,7 +6636,7 @@ mod tests {
             let got = planned_or_left_out(died_planning, plan);
             assert_eq!(got.as_deref().ok(), planned.then_some(&[job][..]), "{case}");
         }
-        // Only a run that planned them keeps the completion stamp.
+        // only a run that planned them keeps the completion stamp.
         assert!(completes(&Report::default()));
         assert!(!completes(&Report { unplanned: Some(String::new()), ..Report::default() }));
     }
@@ -6659,7 +6659,7 @@ mod tests {
             let built: HashMap<_, _> = outcome.map(|warm| (merged_key, warm)).into_iter().collect();
             assert_eq!(standalone_jobs(&in_group, &made, &built), expected, "{outcome:?}");
         }
-        // The group did not build. The first fallback compiled and the second failed.
+        // the group did not build. the first fallback compiled and the second failed.
         made.extend([(first.encode(), [4; 32]), (second.encode(), [9; 32])]);
         let built = HashMap::from([([4; 32], true), ([9; 32], false)]);
         let own_key = |k: usize, _| Some([k as u8; 32]);

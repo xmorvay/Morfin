@@ -74,7 +74,7 @@ impl Drop for CommandQueue {
 enum Op {
     Execute(Vec<VkCommandBuffer>),
     Signal { fence: fence::FenceRef, sem: VkSemaphore, value: u64 },
-    /// The planes, the title's frame current at PresentX (Anti-Lag's PRESENT index), and the token of the frame
+    /// the planes, the title's frame current at PresentX (Anti-Lag's PRESENT index), and the token of the frame
     /// presented (its flip wait waits for it).
     Present(Vec<backend::PresentPlane>, u64, Option<crate::frame::QueuedPresent>, u64, Option<crate::pacing::Plan>),
     Mappings(Box<dyn FnOnce() + Send>),
@@ -94,7 +94,7 @@ struct Pending {
     after: u64,
     barrier: Option<u64>,
     given: u64,
-    /// The sampled run and present boundary this batch was enqueued under, so a deferred send is
+    /// the sampled run and present boundary this batch was enqueued under, so a deferred send is
     /// timed against them rather than against whatever run and boundary are current when it goes.
     mark: Option<crate::frame::PresentMark>,
     structures: Option<Holds>,
@@ -250,13 +250,13 @@ struct Order {
     applying: u32,
     lane_busy: [bool; sync::LANES],
     in_flight_gpu_waits: usize,
-    /// Where the count of card memory waits is told, and what it was last told.
+    /// where the count of card memory waits is told, and what it was last told.
     card_waits_at: CardWaitsAt,
     card_waits_told: usize,
     mark_seq: u64,
 }
 
-/// The atomic an [`Order`] tells its count of card memory waits: [`CARD_WAITS`], or a test's own.
+/// the atomic an [`Order`] tells its count of card memory waits: [`CARD_WAITS`], or a test's own.
 #[derive(Clone, Copy)]
 struct CardWaitsAt(&'static AtomicUsize);
 
@@ -266,7 +266,7 @@ impl Default for CardWaitsAt {
     }
 }
 
-/// Page-mapping copies are applied as soon as handed: the kernel orders its page-table job against submissions, so earlier work reads the old mapping and later work the new one.
+/// page-mapping copies are applied as soon as handed: the kernel orders its page-table job against submissions, so earlier work reads the old mapping and later work the new one.
 #[derive(Default)]
 struct Barriers {
     asked: u64,
@@ -284,7 +284,7 @@ impl Order {
         let pending = self.lines.get_mut(&key)?.ops.pop_front()?;
         // take_in numbers every line under ORDER before the ensuing dirty-page scan.
         let feed = pending.feed(self.given);
-        // Even a Signal or empty Execute can consume a CPU wait without flushing.
+        // even a Signal or empty Execute can consume a CPU wait without flushing.
         if feed.given.is_none() {
             invalidate();
         }
@@ -308,7 +308,7 @@ impl Order {
         for m in marks {
             let cell = self.marks.entry(m.at).or_default();
             cell.retain(|w| {
-                // A mark that still supplies a half the new mark does not cover stays, finished or
+                // a mark that still supplies a half the new mark does not cover stays, finished or
                 // not: a wide mark keeps its high half under a later narrow mark at its address.
                 if w.wide && !m.wide {
                     return true;
@@ -396,16 +396,16 @@ impl Order {
         &self.gpu_waits
     }
 
-    /// A list with a memory wait the card runs is about to be sent: counted before its submission
+    /// a list with a memory wait the card runs is about to be sent: counted before its submission
     /// reads `pager_vram::staged`.
     fn card_wait_sending(&mut self) {
         self.in_flight_gpu_waits += 1;
         self.publish_card_waits();
     }
 
-    /// The list [`Self::card_wait_sending`] counted was handed to the card at `point`, or its
+    /// the list [`Self::card_wait_sending`] counted was handed to the card at `point`, or its
     /// sending failed, perhaps once the list was sent (a retile flush after it can fail): then it
-    /// is taken as sent at its lane's `last` point. It stays counted until the card reaches that
+    /// is taken as sent at its lane's `last` point. it stays counted until the card reaches that
     /// point, whatever the title does with the list meanwhile.
     fn card_wait_sent(
         &mut self,
@@ -420,9 +420,9 @@ impl Order {
         self.publish_card_waits();
     }
 
-    /// Tells `card_waits_at` ([`card_waits_running`]'s) how many lists with a memory wait the card
+    /// tells `card_waits_at` ([`card_waits_running`]'s) how many lists with a memory wait the card
     /// runs are being sent or were sent and not seen passed, after every change of either, under
-    /// the order's lock. Stored only when it changed, so most queue calls store nothing.
+    /// the order's lock. stored only when it changed, so most queue calls store nothing.
     fn publish_card_waits(&mut self) {
         let running = self.in_flight_gpu_waits + self.gpu_waits.len();
         if running != self.card_waits_told {
@@ -515,7 +515,7 @@ impl Order {
             return None;
         }
         let first = points[0]?;
-        // Two markers on one timeline semaphore (two submissions on one lane) are one wait, on the
+        // two markers on one timeline semaphore (two submissions on one lane) are one wait, on the
         // later point: waiting on it covers the earlier one.
         Some(match points[1] {
             Some(other) if other.0 == first.0 => ((first.0, first.1.max(other.1)), None),
@@ -621,7 +621,7 @@ fn take_in(order: &mut Order, key: usize, lane: usize, pending: impl IntoIterato
     for mut p in pending {
         if matches!(p.op, Op::Mappings(..)) {
             invalidate_feed();
-            // A copy that waits on a fence or behind other work can wait on work the title gives
+            // a copy that waits on a fence or behind other work can wait on work the title gives
             // later, so holding that work behind it could stand both still: it keeps the old order.
             let ordered = ready(&p.waits) && line.ops.iter().all(|o| o.barrier.is_some());
             if ordered && !card_waits {
@@ -630,7 +630,7 @@ fn take_in(order: &mut Order, key: usize, lane: usize, pending: impl IntoIterato
                 mappings.unapplied.insert(mappings.asked);
             }
         }
-        // Preserve the boundary at enqueue, even if a worker delays submission.
+        // preserve the boundary at enqueue, even if a worker delays submission.
         match &p.op {
             Op::Execute(cmds) => crate::vk::dlssg::enqueued(key, cmds),
             Op::Present(_, frame, ..) => crate::vk::dlssg::present_enqueued(key, *frame),
@@ -650,13 +650,13 @@ pub(crate) fn cpu_signaled() {
     drain(order());
 }
 
-/// Lists with a memory wait the card runs, being sent or sent and not seen passed: such a list
+/// lists with a memory wait the card runs, being sent or sent and not seen passed: such a list
 /// starts its work when the title writes that memory, with no queue point and so no prologue in
-/// between. Counted from before its submission reads `pager_vram::staged` until the card reaches
+/// between. counted from before its submission reads `pager_vram::staged` until the card reaches
 /// its point.
 static CARD_WAITS: AtomicUsize = AtomicUsize::new(0);
 
-/// Whether a list with a memory wait the card runs may run ([`CARD_WAITS`]). No lock: one atomic
+/// whether a list with a memory wait the card runs may run ([`CARD_WAITS`]). no lock: one atomic
 /// load, SeqCst for `pager_vram::place`'s handshake with the submission.
 pub(crate) fn card_waits_running() -> bool {
     CARD_WAITS.load(Ordering::SeqCst) != 0
@@ -683,7 +683,7 @@ fn drain(mut order: OrderGuard) {
         let mut progressed = false;
         keys.clear();
         keys.extend(order.lines.keys().copied());
-        // Check queues with a ready page-mapping copy at the front first so `pengvin-remaps`
+        // check queues with a ready page-mapping copy at the front first so `pengvin-remaps`
         // receives the next legal copy (once earlier-given work is sent) before this drain
         // blocks in prologue recording or `vkQueueSubmit2` for later work.
         keys.sort_by_key(|key| {
@@ -723,7 +723,7 @@ fn drain(mut order: OrderGuard) {
                     },
                     _ => None,
                 };
-                // The card changes the mapping after what was sent before the copy is applied: what
+                // the card changes the mapping after what was sent before the copy is applied: what
                 // the title gave before it and is in flight or can go now is sent first.
                 if front.barrier.is_some() && order.earlier_in_flight(key, front.given) {
                     held(&mut order, key, Holds::COPY);
@@ -757,7 +757,7 @@ fn drain(mut order: OrderGuard) {
                     Op::Execute(cmds) if cmds.is_empty() && points.is_empty() && staged.is_none() => {}
                     Op::Execute(cmds) => {
                         let sync::Dependencies { marks, gpu_wait: has_gpu_wait } = dependencies;
-                        // A DMA lane may send a retile flush after the lists (`flush_after_dma`),
+                        // a DMA lane may send a retile flush after the lists (`flush_after_dma`),
                         // which a `Signal` of its own waits for and one in the lists' batch would not;
                         // an A8 copy's record can fail before the send.
                         let queued = order.lines.get(&key).and_then(|l| l.ops.front()).is_some_and(|p| matches!(p.op, Op::Signal { .. }));
@@ -792,7 +792,7 @@ fn drain(mut order: OrderGuard) {
                             if let Ok(point) = sent {
                                 fence.mark_submitted(value);
                                 let mut fences = wait_fences;
-                                // One reference covers a fence used as both a wait and a signal.
+                                // one reference covers a fence used as both a wait and a signal.
                                 fences.retain(|wait| wait.this() != fence.this());
                                 fences.push(fence);
                                 fence::track_submitted_fences(fences, point);
@@ -906,8 +906,8 @@ fn reserve_published() {
     });
 }
 
-/// The words the title stored itself and its store hook published: the address and the value last
-/// seen there ([`title_stored`]). A leaf lock: nothing is taken while it is held, and the hook
+/// the words the title stored itself and its store hook published: the address and the value last
+/// seen there ([`title_stored`]). a leaf lock: nothing is taken while it is held, and the hook
 /// never takes `ORDER`.
 static PUBLISHED: Mutex<Vec<(u64, u64)>> = Mutex::new(Vec::new());
 
@@ -944,7 +944,7 @@ fn published_could_meet(gate: &Gate) -> bool {
         .any(|&(at, value)| Mark { value, wide: true, sem: 0, point: 0, seq: 0 }.shows(at, gate).is_some())
 }
 
-/// How long a memory wait stands on a published word alone (no marker sent) before it is said
+/// how long a memory wait stands on a published word alone (no marker sent) before it is said
 /// to stand long. Measured: the title's store comes every 72.5 ms at the median, and the
 /// longest gap was 2.5 s.
 const STORE_LONG_AFTER: Duration = Duration::from_secs(5);
@@ -1018,7 +1018,7 @@ fn stand(order: &mut Order, key: usize) {
     if done || now.duration_since(since) < STALL_AFTER {
         return;
     }
-    // A marker sent and not finished is a writer known: the part is not marked for the release
+    // a marker sent and not finished is a writer known: the part is not marked for the release
     // count, but a hang is a hang, so at 5 s it is counted with the cause "sent".
     if order.gate_writer_with(&gate, false, |sem| backend::initialized().map_or(0, |vk| vk.semaphore_value(sem))) == GateWriter::Sent {
         if now.duration_since(since) >= STORE_LONG_AFTER {
@@ -1131,7 +1131,7 @@ impl Order {
     }
 }
 
-/// Applies a handed copy on the mapping thread, in the order handed, without waiting for the card's
+/// applies a handed copy on the mapping thread, in the order handed, without waiting for the card's
 /// work (see [`Barriers`]) except a memory wait the card runs: that could wait on work held behind
 /// the copy while the kernel holds the page-table change behind it.
 fn remap(job: Remap) -> Option<Remap> {
@@ -1192,8 +1192,8 @@ fn unlocked(mut order: OrderGuard, key: usize, work: impl FnOnce()) -> OrderGuar
     order
 }
 
-/// Sends lists through `send`, which hands the order back with the point they were sent at, if
-/// any. A list with a memory wait the card runs (`card_wait`) is counted from before `send`, so
+/// sends lists through `send`, which hands the order back with the point they were sent at, if
+/// any. a list with a memory wait the card runs (`card_wait`) is counted from before `send`, so
 /// before its submission reads `pager_vram::staged`, until the card reaches that point
 /// (`reached`), or the lane's `last` point if `send` gave none: the send may have failed once the
 /// lists went out (a retile flush after them).
@@ -1247,7 +1247,7 @@ fn unlocked_submit(
     order
 }
 
-/// Whether a `Signal` queued behind lists may go in their send: not on a DMA lane (its retile flush
+/// whether a `Signal` queued behind lists may go in their send: not on a DMA lane (its retile flush
 /// comes after the lists), not with an A8 copy (its record can fail before the send), and not when
 /// a list has a recorded readback, which is registered only once the send has returned, so a title
 /// fence the card reaches in it would be published before the rows are in title RAM.
@@ -1408,7 +1408,7 @@ extern "win64" fn execute(this: This, count: u32, lists_ptr: *const This) {
         });
     }
     pending.push(Pending::new(Vec::new(), hold, Op::Execute(batch)));
-    // Kept from here, not from the send: a batch can wait behind a fence past the present it
+    // kept from here, not from the send: a batch can wait behind a fence past the present it
     // belongs to, and both the run and the boundary must be the ones current at this call.
     let reported = pending
         .iter()
@@ -1627,7 +1627,7 @@ extern "win64" fn present(
     };
     note_setup(given, unsafe { present_parameters.as_ref() });
     for plane in given {
-        // A plane of a color space that is not shown is left out here, once.
+        // a plane of a color space that is not shown is left out here, once.
         let Some(space) = Space::from_dxgi(plane.color_space) else {
             continue;
         };
@@ -1654,12 +1654,12 @@ extern "win64" fn present(
     if !resolved.is_empty() {
         let q = queue(this);
         let waits = q.drain_waits();
-        // Authorised on the title's thread: held here, it runs no frame ahead.
+        // authorised on the title's thread: held here, it runs no frame ahead.
         let plan = crate::pacing::policy().authorize(token);
         enqueue(q, waits, Op::Present(resolved, title_frame, timing.as_mut().and_then(crate::frame::PresentCall::queued).or_else(crate::frame::QueuedPresent::light), token, Some(plan)));
         return S_OK;
     }
-    // Nothing made to hand over: its present is done all the same, so that its flip wait ends.
+    // nothing made to hand over: its present is done all the same, so that its flip wait ends.
     crate::pacing::policy().present_done(token, false, None);
     if !given.is_empty()
         && let Some(call) = timing.as_mut().and_then(crate::frame::PresentCall::queued)
@@ -1739,9 +1739,9 @@ extern "win64" fn copy_page_mappings(
     );
     let mappings = move || {
         let apply = plan(&ranges).apply;
-        // The card is shown the copy's pages at the next queue point, in the queue's order, and its
+        // the card is shown the copy's pages at the next queue point, in the queue's order, and its
         // page notices reach the retiles only then (`textures::hold_notices`, `um::keep_until_shown`).
-        // A bind that fails there waits for the next one rather than being dropped, so none is unshown.
+        // a bind that fails there waits for the next one rather than being dropped, so none is unshown.
         crate::um::defer_in_order(|| {
             let (_, notices) = textures::hold_notices(apply);
             crate::um::keep_until_shown(notices);
@@ -2091,10 +2091,10 @@ mod tests {
     #[test]
     fn a_list_with_a_card_memory_wait_counts_from_before_its_send_until_the_card_reaches_its_point() {
         enum Step {
-            /// A send of lists with a card memory wait or not, which gave a point or none, on a
+            /// a send of lists with a card memory wait or not, which gave a point or none, on a
             /// lane whose last point is `last`.
             Send { card_wait: bool, sent: Option<u64>, last: Option<u64> },
-            /// The card reached a point.
+            /// the card reached a point.
             Card(u64),
         }
         let sem = 7;
@@ -2229,7 +2229,7 @@ mod tests {
             title_stored(at, 1, true);
             let _ = stored_tx.send(());
         });
-        // It finishes while this thread holds ORDER: a hook that took it would wait here for good.
+        // it finishes while this thread holds ORDER: a hook that took it would wait here for good.
         stored_rx.recv_timeout(Duration::from_secs(10)).expect("title_stored waited for the order lock");
         hook.join().unwrap();
     }
@@ -2361,7 +2361,7 @@ mod tests {
         // (case, the plane's resources)
         let cases = [("its resource not one made", 1), ("no resources", 0)];
         for (n, (case, count)) in (1..).zip(cases) {
-            // Timeouts of 0: an origin wait that hands out a token at once, and a flip wait that does not wait.
+            // timeouts of 0: an origin wait that hands out a token at once, and a flip wait that does not wait.
             let token = policy.origin(0, 0, || u64::MAX - n);
             let plane = Plane {
                 token,

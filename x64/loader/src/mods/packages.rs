@@ -1,4 +1,4 @@
-//! Declarative native mod package discovery, manifest validation, enabled-state persistence,
+//! declarative native mod package discovery, manifest validation, enabled-state persistence,
 //! and dependency-ordered load planning with per-mod fault isolation.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -17,7 +17,7 @@ const STATE_FILE: &str = "state.toml";
 
 static ATOMIC_TMP_NONCE: AtomicU64 = AtomicU64::new(0);
 
-/// Structured record of a cross-mod address collision on a staged patch, hook, or runtime detour.
+/// structured record of a cross-mod address collision on a staged patch, hook, or runtime detour.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HookCollision {
     pub address: usize,
@@ -26,7 +26,7 @@ pub struct HookCollision {
     pub kind: &'static str,
 }
 
-/// Lifecycle state of a discovered mod in the host catalog.
+/// lifecycle state of a discovered mod in the host catalog.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModStatus {
     Active,
@@ -34,7 +34,7 @@ pub enum ModStatus {
     Failed(String),
 }
 
-/// Metadata and resolution state for one discovered package directory or loose `.so`.
+/// metadata and resolution state for one discovered package directory or loose `.so`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscoveredMod {
     pub id: String,
@@ -45,14 +45,14 @@ pub struct DiscoveredMod {
     pub library: Option<PathBuf>,
     pub dir: PathBuf,
     pub requires: Vec<String>,
-    /// Its programs may have the network: its `mod.toml` says `network = true`.
+    /// its programs may have the network: its `mod.toml` says `network = true`.
     pub network: bool,
     pub default_enabled: bool,
     pub enabled: bool,
     pub status: ModStatus,
 }
 
-/// Complete discovery catalog (`all`) and valid topological load order (`load_order` indices into `all`).
+/// complete discovery catalog (`all`) and valid topological load order (`load_order` indices into `all`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PackagePlan {
     pub all: Vec<DiscoveredMod>,
@@ -77,12 +77,12 @@ struct Manifest {
     network: bool,
     #[serde(default)]
     enabled: bool,
-    /// The mod interface the mod needs, as `"1.4"`: see [`abi_refusal`].
+    /// the mod interface the mod needs, as `"1.4"`: see [`abi_refusal`].
     #[serde(default)]
     abi: Option<String>,
 }
 
-/// Why this host cannot run a mod whose `mod.toml` says `abi = "<major>.<minor>"`, or `None` if it
+/// why this host cannot run a mod whose `mod.toml` says `abi = "<major>.<minor>"`, or `None` if it
 /// can: the major must match and the minor be at most the host's.
 pub fn abi_refusal(abi: &str) -> Option<String> {
     let (host_major, host_minor) = (morfin_mod::ABI_VERSION, morfin_mod::ABI_MINOR);
@@ -118,7 +118,7 @@ struct StateFile {
     enabled: BTreeMap<String, bool>,
 }
 
-/// Returns whether `mod_id` is safe to use as a single path segment under `.pengvin/`.
+/// returns whether `mod_id` is safe to use as a single path segment under `.pengvin/`.
 pub(crate) fn is_valid_mod_id(mod_id: &str) -> bool {
     if mod_id.is_empty() || mod_id.starts_with('.') || mod_id == ".." {
         return false;
@@ -126,7 +126,7 @@ pub(crate) fn is_valid_mod_id(mod_id: &str) -> bool {
     !mod_id.contains('/') && !mod_id.contains('\\') && !mod_id.contains('\0')
 }
 
-/// Writes `contents` to `path` atomically via a unique temporary file in the same directory and
+/// writes `contents` to `path` atomically via a unique temporary file in the same directory and
 /// `fs::rename`, creating parent directories as needed.
 pub(crate) fn write_file_atomic(path: &Path, contents: &[u8]) -> Result<()> {
     let parent = path
@@ -184,7 +184,7 @@ pub(crate) fn write_file_atomic(path: &Path, contents: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// Scans `<root>` (one level deep, skipping `.`-prefixed entries), applies `.pengvin/state.toml`
+/// scans `<root>` (one level deep, skipping `.`-prefixed entries), applies `.pengvin/state.toml`
 /// overrides, validates manifests/symlinks/duplicates, and resolves dependencies topologically
 /// while isolating faults to affected mods.
 pub fn discover(root: &Path) -> PackagePlan {
@@ -266,7 +266,7 @@ pub fn discover(root: &Path) -> PackagePlan {
     PackagePlan { all, load_order }
 }
 
-/// Persists an enabled/disabled override for `mod_id` into `<root>/.pengvin/state.toml` atomically.
+/// persists an enabled/disabled override for `mod_id` into `<root>/.pengvin/state.toml` atomically.
 pub fn save_enabled_override(root: &Path, mod_id: &str, enabled: bool) -> Result<()> {
     ensure!(is_valid_mod_id(mod_id), "invalid mod id '{mod_id}'");
     let mut state = load_state(root);
@@ -276,21 +276,21 @@ pub fn save_enabled_override(root: &Path, mod_id: &str, enabled: bool) -> Result
     write_file_atomic(&path, serialized.as_bytes())
 }
 
-/// Whether `<root>/.pengvin/state.toml` switches `mod_id` on, whether or not the mod is in `<root>`.
+/// whether `<root>/.pengvin/state.toml` switches `mod_id` on, whether or not the mod is in `<root>`.
 pub fn switched_on(root: &Path, mod_id: &str) -> bool {
     load_state(root).enabled.get(mod_id).copied().unwrap_or(false)
 }
 
-/// Returns whether `<root>` contains any library or package that pre-native-loader `main` would
+/// returns whether `<root>` contains any library or package that pre-native-loader `main` would
 /// have loaded automatically (loose `.so`, `mod.toml` package not marked `enabled = false`, or
 /// legacy drop-in subfolder with a `.so`).
 pub fn has_legacy_enabled_entries(root: &Path) -> bool {
     !legacy_enabled_ids(root).is_empty()
 }
 
-/// One-time migration from pre-native-loader `main`: when `<root>/.pengvin/state.toml` does not
+/// one-time migration from pre-native-loader `main`: when `<root>/.pengvin/state.toml` does not
 /// exist yet, seeds it with every library/package `main` would have loaded switched on, plus
-/// explicit states for the mods in `seed`, which need not be in `<root>` yet. Returns `Ok(true)`
+/// explicit states for the mods in `seed`, which need not be in `<root>` yet. returns `Ok(true)`
 /// if the file was written.
 pub fn migrate_legacy_state(root: &Path, seed: &[(&str, bool)]) -> Result<bool> {
     let path = state_file_path(root);
@@ -377,7 +377,7 @@ fn legacy_enabled_ids(root: &Path) -> Vec<String> {
     ids
 }
 
-/// One mod library discovered under a mods folder, for the launcher's Mods page.
+/// one mod library discovered under a mods folder, for the launcher's Mods page.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct ModFile {
     pub path: PathBuf,
@@ -389,12 +389,12 @@ pub struct ModFile {
     pub manifest_version: String,
     pub manifest_description: String,
     pub problem: String,
-    /// Its programs may use the network: its `mod.toml` asks, and it has a library to start them.
+    /// its programs may use the network: its `mod.toml` asks, and it has a library to start them.
     pub network: bool,
     pub windows: bool,
 }
 
-/// All mod libraries found under a mods folder, plus any folder-level discovery notice.
+/// all mod libraries found under a mods folder, plus any folder-level discovery notice.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Inventory {
     pub files: Vec<ModFile>,
@@ -413,14 +413,14 @@ fn explicit_manifest_name(dir: &Path) -> Option<String> {
     manifest_table_name(&toml::from_str::<toml::Table>(&raw).ok()?)
 }
 
-/// The non-blank `name` of a parsed `mod.toml`, whether or not the rest of it is valid.
+/// the non-blank `name` of a parsed `mod.toml`, whether or not the rest of it is valid.
 fn manifest_table_name(table: &toml::Table) -> Option<String> {
     Some(table.get("name")?.as_str()?.to_owned()).filter(|name| !name.trim().is_empty())
 }
 
-/// Scans `root` for the launcher's Mods page: packaged native mods (`<id>/mod.toml`), loose `.so`
+/// scans `root` for the launcher's Mods page: packaged native mods (`<id>/mod.toml`), loose `.so`
 /// libraries (controlled via `.pengvin/state.toml`), disabled loose `.so.disabled` files, and mods
-/// made for Windows (`.asi`/`.dll`, loose or in a folder), which never load. Never loads any library.
+/// made for Windows (`.asi`/`.dll`, loose or in a folder), which never load. never loads any library.
 pub fn inventory(root: &Path) -> Result<Inventory> {
     let entries = match fs::read_dir(root) {
         Ok(rd) => {
@@ -456,7 +456,7 @@ pub fn inventory(root: &Path) -> Result<Inventory> {
             mod_id: Some(discovered.id.clone()),
             enabled: discovered.enabled,
             packaged,
-            // Discovery uses the folder ID when a name is absent. Only an explicit
+            // discovery uses the folder ID when a name is absent. only an explicit
             // manifest name may override the library's embedded display name.
             manifest_name: if packaged {
                 explicit_manifest_name(&discovered.dir).unwrap_or_default()
@@ -472,7 +472,7 @@ pub fn inventory(root: &Path) -> Result<Inventory> {
         });
     }
 
-    // Include loose `.so.disabled` libraries (and any non-UTF-8 `.so`/`.so.disabled` files that
+    // include loose `.so.disabled` libraries (and any non-UTF-8 `.so`/`.so.disabled` files that
     // `discover` skipped so the Mods page can still display a clear row for them).
     for entry in entries {
         let file_name = entry.file_name();
@@ -557,7 +557,7 @@ fn holds_windows_library(dir: &Path, depth: usize) -> bool {
     })
 }
 
-/// Returns the non-creating data directory path `<root>/.pengvin/data/<mod-id>` for `library`
+/// returns the non-creating data directory path `<root>/.pengvin/data/<mod-id>` for `library`
 /// inside `root` (handling both `<id>/<lib.so>` packages and loose `<name>.so[.disabled]` files).
 pub fn data_dir(root: &Path, library: &Path) -> Option<PathBuf> {
     let rel = library.strip_prefix(root).ok()?;
@@ -577,7 +577,7 @@ pub fn data_dir(root: &Path, library: &Path) -> Option<PathBuf> {
     is_valid_mod_id(mod_id).then(|| root.join(STATE_DIR).join("data").join(mod_id))
 }
 
-/// Returns `<root>/.pengvin/data/<mod-id>/`, creating the directory if needed.
+/// returns `<root>/.pengvin/data/<mod-id>/`, creating the directory if needed.
 pub(crate) fn mod_data_dir(root: &Path, mod_id: &str) -> Result<PathBuf> {
     ensure!(is_valid_mod_id(mod_id), "invalid mod id '{mod_id}'");
     let dir = root.join(STATE_DIR).join("data").join(mod_id);
@@ -586,7 +586,7 @@ pub(crate) fn mod_data_dir(root: &Path, mod_id: &str) -> Result<PathBuf> {
     Ok(dir)
 }
 
-/// Returns `<root>/.pengvin/logs/<mod-id>.log`, creating the logs parent directory if needed.
+/// returns `<root>/.pengvin/logs/<mod-id>.log`, creating the logs parent directory if needed.
 pub(crate) fn mod_log_path(root: &Path, mod_id: &str) -> Result<PathBuf> {
     ensure!(is_valid_mod_id(mod_id), "invalid mod id '{mod_id}'");
     let logs_dir = root.join(STATE_DIR).join("logs");
@@ -780,7 +780,7 @@ fn discover_package_dir(dir: &Path, id: &str, state: &StateFile) -> Option<Disco
     let manifest: Manifest = match toml::from_str(&raw) {
         Ok(m) => m,
         Err(why) => {
-            // A mod.toml written for a newer PengVIn may have fields this one does not know: when
+            // a mod.toml written for a newer PengVIn may have fields this one does not know: when
             // its `abi` says so, it needs a newer PengVIn rather than being invalid.
             let table = toml::from_str::<toml::Table>(&raw).ok();
             let reason = table
@@ -917,7 +917,7 @@ fn mark_duplicate_ids(all: &mut [DiscoveredMod]) {
 }
 
 fn resolve_dependencies(all: &mut [DiscoveredMod]) -> Vec<usize> {
-    // First pass: iteratively isolate mods whose dependencies are missing, disabled, failed, or self-referential.
+    // first pass: iteratively isolate mods whose dependencies are missing, disabled, failed, or self-referential.
     loop {
         let mut statuses: HashMap<String, ModStatus> = HashMap::new();
         for item in all.iter() {
@@ -970,7 +970,7 @@ fn resolve_dependencies(all: &mut [DiscoveredMod]) -> Vec<usize> {
         }
     }
 
-    // Second pass: deterministic lexicographical topological sort over the remaining active mods.
+    // second pass: deterministic lexicographical topological sort over the remaining active mods.
     let mut remaining: BTreeMap<String, usize> = BTreeMap::new();
     for (idx, item) in all.iter().enumerate() {
         if item.status == ModStatus::Active {
@@ -1303,7 +1303,7 @@ mod tests {
         assert!(find_mod(&overridden, "default-off").enabled);
         assert!(!find_mod(&overridden, "default-off").default_enabled);
 
-        // Corrupted state.toml falls back to manifest defaults without crashing or overwriting.
+        // corrupted state.toml falls back to manifest defaults without crashing or overwriting.
         let state_path = root.join(".pengvin").join("state.toml");
         let corrupt = "[[[ not valid toml";
         fs::write(&state_path, corrupt).unwrap();
@@ -1318,7 +1318,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
 
-        // Valid dependency chain: consumer -> base, plus independent loose .so and package.
+        // valid dependency chain: consumer -> base, plus independent loose .so and package.
         write_package(
             root,
             "consumer",
@@ -1327,14 +1327,14 @@ mod tests {
         );
         write_package(root, "base", "library = 'b.so'\nenabled = true\n", Some("b.so"));
         fs::write(root.join("alpha-loose.so"), b"").unwrap();
-        // Loose .so defaults to disabled until explicitly enabled in state.toml.
+        // loose .so defaults to disabled until explicitly enabled in state.toml.
         assert_eq!(
             find_mod(&discover(root), "alpha-loose").status,
             ModStatus::Disabled
         );
         save_enabled_override(root, "alpha-loose", true).unwrap();
 
-        // Faulty mods that must NOT prevent independent mods from loading:
+        // faulty mods that must NOT prevent independent mods from loading:
         write_package(root, "broken-toml", "not valid toml ===\n", None);
         write_package(
             root,
@@ -1372,13 +1372,13 @@ mod tests {
             "library = 'dc.so'\nrequires = ['cycle-a']\nenabled = true\n",
             Some("dc.so"),
         );
-        // Duplicate ID: both package dir and loose .so share id "dup".
+        // duplicate ID: both package dir and loose .so share id "dup".
         write_package(root, "dup", "library = 'dup.so'\nenabled = true\n", Some("dup.so"));
         fs::write(root.join("dup.so"), b"").unwrap();
 
         let plan = discover(root);
 
-        // Deterministic lexicographical topological order: alpha-loose, base, then consumer.
+        // deterministic lexicographical topological order: alpha-loose, base, then consumer.
         assert_eq!(load_ids(&plan), vec!["alpha-loose", "base", "consumer"]);
 
         assert_eq!(find_mod(&plan, "disabled-dep").status, ModStatus::Disabled);
@@ -1440,13 +1440,13 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("does-not-exist-yet");
 
-        // Switched on while no such mod is in the folder: nothing loads.
+        // switched on while no such mod is in the folder: nothing loads.
         save_enabled_override(&root, "cheat-menu", true).unwrap();
         assert!(switched_on(&root, "cheat-menu"));
         assert!(!switched_on(&root, "villain-wear"));
         assert!(discover(&root).all.is_empty());
 
-        // A package built into `<root>/cheat-menu/` later takes that switch, whatever its manifest
+        // a package built into `<root>/cheat-menu/` later takes that switch, whatever its manifest
         // says, and its data folder is the one the id names.
         let dir = write_package(
             &root,
@@ -1517,14 +1517,14 @@ mod tests {
     #[test]
     fn migrate_legacy_state_seeds_main_active_mods_once_and_leaves_later_additions_disabled() {
         let tmp = tempfile::tempdir().unwrap();
-        // Loose active .so and disabled .so.disabled
+        // loose active .so and disabled .so.disabled
         fs::write(tmp.path().join("Kerosene.so"), b"elf").unwrap();
         fs::write(tmp.path().join("villain_fps.so"), b"elf").unwrap();
         fs::write(tmp.path().join("Disabled.so.disabled"), b"elf").unwrap();
-        // Legacy subfolder without mod.toml
+        // legacy subfolder without mod.toml
         fs::create_dir_all(tmp.path().join("NSFWear")).unwrap();
         fs::write(tmp.path().join("NSFWear/libnsfwear.so"), b"elf").unwrap();
-        // Packaged mod without enabled field (default true on main) and with enabled = false
+        // packaged mod without enabled field (default true on main) and with enabled = false
         fs::create_dir_all(tmp.path().join("pkg_on")).unwrap();
         fs::write(tmp.path().join("pkg_on/mod.toml"), "library = \"libon.so\"\n").unwrap();
         fs::write(tmp.path().join("pkg_on/libon.so"), b"elf").unwrap();
@@ -1550,11 +1550,11 @@ mod tests {
             vec!["Kerosene", "NSFWear", "pkg_on", "villain_fps"]
         );
         assert!(!find_mod(&plan, "pkg_off").enabled);
-        // The seeded mods are switched even though they are not in the folder yet.
+        // the seeded mods are switched even though they are not in the folder yet.
         assert!(switched_on(tmp.path(), "villain-wear"));
         assert!(!switched_on(tmp.path(), "cheat-menu"));
 
-        // Dropping a new .so after migration stays disabled and re-running migration is a no-op.
+        // dropping a new .so after migration stays disabled and re-running migration is a no-op.
         fs::write(tmp.path().join("BrandNew.so"), b"elf").unwrap();
         assert!(!migrate_legacy_state(tmp.path(), &[("cheat-menu", true)]).unwrap());
         let after = discover(tmp.path());

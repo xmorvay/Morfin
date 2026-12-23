@@ -299,7 +299,7 @@ fn child_probe(nonce_spv: u32, id_hex: &str) -> Result<(), String> {
     let ctx = VkContext::global().map_err(|e| format!("VkContext::global: {e}"))?;
     let layout = make_empty_layout(ctx)?;
 
-    // Probe the identifier arm FIRST (no SPIR-V ever given for nonce_id in this process).
+    // probe the identifier arm FIRST (no SPIR-V ever given for nonce_id in this process).
     if id_hex.is_empty() {
         println!("cross_proc_probe_id=UNSUPPORTED");
     } else {

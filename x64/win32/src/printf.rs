@@ -12,7 +12,7 @@ const SCANF_LEGACY_WIDE: u64 = 2;
 
 const TRUNCATE: usize = usize::MAX;
 
-/// The Windows x64 `va_list`: the next 8-byte argument slot.
+/// the Windows x64 `va_list`: the next 8-byte argument slot.
 struct Args(*const u64);
 
 impl Args {
@@ -267,7 +267,7 @@ fn render_as<T: Copy>(
         }
         let (spec, next) = parse(format, at, &mut args)?;
         at = next;
-        // In the wide functions with the legacy specifiers (the default), `%s`/`%c` are wide
+        // in the wide functions with the legacy specifiers (the default), `%s`/`%c` are wide
         // and `%S`/`%C` narrow; in the narrow ones the other way round.
         let default_chars = if wide && options & LEGACY_WIDE_SPECIFIERS != 0 {
             Chars::Wide
@@ -384,9 +384,9 @@ unsafe fn wide_units(format: *const u16) -> Vec<u32> {
     out
 }
 
-/// Narrow output of a narrow format: each unit is one byte. The "C" locale, the only one
+/// narrow output of a narrow format: each unit is one byte. the "C" locale, the only one
 /// `setlocale` gives the title, has no byte for a wide character past 0xFF (`wcstombs` refuses
-/// it with `EILSEQ`). Here such a character is written as `?`, on purpose, in place of failing
+/// it with `EILSEQ`). here such a character is written as `?`, on purpose, in place of failing
 /// the call: the text is never longer than its units, so a buffer the title sized by `wcslen`
 /// or `wcstombs`, or a `%.Nls` precision, holds it, and the title gets no `-1` it may not check.
 fn narrow_byte(u: u16) -> u8 {
@@ -505,7 +505,7 @@ pub(crate) unsafe extern "win64" fn __stdio_common_vsprintf_s(
 }
 
 /// `_vsnprintf_s`: at most `count` bytes (`_TRUNCATE`: as many as fit), and a NUL, in a buffer
-/// of `size`. Cut short by `count` or `_TRUNCATE` it returns -1; when `count` does not fit the
+/// of `size`. cut short by `count` or `_TRUNCATE` it returns -1; when `count` does not fit the
 /// buffer and the text does not either, the buffer is emptied and the CRT refuses (`ERANGE`).
 pub(crate) unsafe extern "win64" fn __stdio_common_vsnprintf_s(
     options: u64,
@@ -521,7 +521,7 @@ pub(crate) unsafe extern "win64" fn __stdio_common_vsnprintf_s(
         invalid_parameter();
         return -1;
     }
-    // Nothing to write and nowhere to write it: the UCRT returns 0.
+    // nothing to write and nowhere to write it: the UCRT returns 0.
     if count == 0 && buffer.is_null() && size == 0 {
         return 0;
     }
@@ -976,15 +976,15 @@ pub(crate) unsafe extern "win64" fn __stdio_common_vswscanf(
     scan(&bytes, Some(&units), &format, Args(args), true, options)
 }
 
-// Aligning trampolines for the printf-family exports. Guest callers
+// aligning trampolines for the printf-family exports. guest callers
 // reached through fiber switches have been observed entering these
 // exports with the stack off by 8 (rsp ≡ 0 at entry instead of the
 // ABI's 8); the Rust implementations' aligned SSE spills then fault
-// (#GP on vmovaps). Each trampoline snapshots the stack arguments
+// (#GP on vmovaps). each trampoline snapshots the stack arguments
 // into registers, aligns rsp, rebuilds the argument slots in its
 // own frame (slots land only on its own dead copy slots, never on
 // the saved rbp or the return address), and calls the implementation
-// through a slot filled by `resolve`. Register arguments pass
+// through a slot filled by `resolve`. register arguments pass
 // through untouched; the third stack slot is copied unconditionally
 // (garbage-tolerant for the 5/6-argument exports).
 macro_rules! align_trampoline {
@@ -1064,7 +1064,7 @@ unsafe extern "C" {
     static mut pengvin_vswscanf_impl_slot: usize;
 }
 
-/// Publish `imp` in the trampoline's slot and export the trampoline.
+/// publish `imp` in the trampoline's slot and export the trampoline.
 fn aligned_export(slot: *mut usize, imp: usize, trampoline: usize) -> usize {
     // SAFETY: the slot is this module's own .data quad, written before
     // the trampoline address is handed to any guest binding.
@@ -1196,7 +1196,7 @@ mod tests {
             want.resize(32, b'#');
             assert_eq!(sprintf_wide(format, arg), (text.len() as c_int, want), "{name}");
         }
-        // The count `_vscprintf` asks for (no buffer) is the same length.
+        // the count `_vscprintf` asks for (no buffer) is the same length.
         let args = [mixed.as_ptr() as u64];
         // SAFETY: no buffer, the format's one argument.
         let n = unsafe {
@@ -1207,9 +1207,9 @@ mod tests {
 
     #[test]
     fn vsprintf_trampoline_survives_a_misaligned_caller() {
-        // Guests reached through fiber switches have been observed
+        // guests reached through fiber switches have been observed
         // entering with rsp off by 8; the implementation's aligned
-        // SSE spills then fault (#GP on vmovaps). Enter the exported
+        // SSE spills then fault (#GP on vmovaps). enter the exported
         // trampoline deliberately misaligned by 8 and require the
         // formatted output anyway.
         let trampoline = resolve("api-ms-win-crt-stdio-l1-1-0.dll", "__stdio_common_vsprintf")
@@ -1218,7 +1218,7 @@ mod tests {
         let args = [42u64];
         let mut n: i32 = -1;
         // SAFETY: the format is a literal; buffer/args outlive the call;
-        // the manual sub/add keeps rsp balanced around the call. The
+        // the manual sub/add keeps rsp balanced around the call. the
         // stack slots are written at the offsets the misaligned call
         // frame implies (arg5/arg6 after the extra 8).
         unsafe {

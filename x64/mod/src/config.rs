@@ -1,22 +1,22 @@
-//! Host-managed typed settings persisted per mod and exposed in the Mod Menu.
+//! host-managed typed settings persisted per mod and exposed in the Mod Menu.
 
 use crate::Utf8;
 
-/// Opaque setting handle returned by [`ConfigApi`] registration functions. `0` indicates failure.
+/// opaque setting handle returned by [`ConfigApi`] registration functions. `0` indicates failure.
 pub type ConfigId = u32;
 
-/// Change callback invoked on the script tick thread when a boolean setting changes.
+/// change callback invoked on the script tick thread when a boolean setting changes.
 pub type ConfigBoolFn = unsafe extern "C" fn(user: usize, id: ConfigId, value: bool);
-/// Change callback invoked on the script tick thread when an integer setting changes.
+/// change callback invoked on the script tick thread when an integer setting changes.
 pub type ConfigIntFn = unsafe extern "C" fn(user: usize, id: ConfigId, value: i64);
-/// Change callback invoked on the script tick thread when a floating-point setting changes.
+/// change callback invoked on the script tick thread when a floating-point setting changes.
 pub type ConfigFloatFn = unsafe extern "C" fn(user: usize, id: ConfigId, value: f64);
-/// Change callback invoked on the script tick thread when a choice setting changes.
+/// change callback invoked on the script tick thread when a choice setting changes.
 pub type ConfigChoiceFn = unsafe extern "C" fn(user: usize, id: ConfigId, index: u32);
-/// Activation callback invoked on the script tick thread when a button setting is pressed.
+/// activation callback invoked on the script tick thread when a button setting is pressed.
 pub type ConfigButtonFn = unsafe extern "C" fn(user: usize, id: ConfigId);
 
-/// Raw C-ABI table for typed mod settings. Registration is valid during `pengvin_mod_entry` only;
+/// raw C-ABI table for typed mod settings. registration is valid during `pengvin_mod_entry` only;
 /// getters and setters remain valid throughout the session.
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -84,7 +84,7 @@ pub struct ConfigApi {
     pub set_choice: extern "C" fn(ctx: usize, id: ConfigId, index: u32) -> bool,
 }
 
-/// Safe Rust wrapper around [`ConfigApi`].
+/// safe Rust wrapper around [`ConfigApi`].
 #[derive(Clone, Copy)]
 pub struct Config {
     api: ConfigApi,

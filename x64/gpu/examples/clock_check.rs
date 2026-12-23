@@ -116,7 +116,7 @@ fn main() {
         unsafe { copy(cmd, src.buffer, dst.buffer, 1, &region) };
         ctx.cmd_write_clock(cmd, slots.device_address + 8)?;
         ctx.cmd_write_clock(cmd, slots.device_address + 16)?;
-        // Give the clock buffer normal Vulkan command-buffer residency without
+        // give the clock buffer normal Vulkan command-buffer residency without
         // racing a shader fill over the timestamp slots.
         unsafe { copy(cmd, src.buffer, slots.buffer, 1, &marker) };
         Ok(())

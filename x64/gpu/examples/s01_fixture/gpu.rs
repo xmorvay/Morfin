@@ -65,7 +65,7 @@ impl Targets {
             .collect();
         let depth =
             NativeImage::create(ctx, NativeImageDesc::depth_stencil(20, width, height)).unwrap();
-        // The default image views have sampled-only usage.
+        // the default image views have sampled-only usage.
         let views = colours
             .iter()
             .map(|img| {
@@ -117,7 +117,7 @@ impl Targets {
                     VK_ACCESS_2_TRANSFER_READ_BIT,
                 );
             } else {
-                // A previous iteration may still be reading these images.
+                // a previous iteration may still be reading these images.
                 cmd_transition_image(
                     ctx,
                     cmd,

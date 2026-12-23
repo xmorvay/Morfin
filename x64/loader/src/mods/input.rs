@@ -1,4 +1,4 @@
-//! Unified ABI v1 host input state: window focus, exclusive mod focus arbitration,
+//! unified ABI v1 host input state: window focus, exclusive mod focus arbitration,
 //! 1-frame auto-lapsing title input blocking, held-key tracking, multi-slot gamepad
 //! snapshots/vendors, pointer coordinates, and OS cursor visibility requests.
 
@@ -50,7 +50,7 @@ struct InputInner {
     typed: Mutex<HashMap<usize, VecDeque<u32>>>,
 }
 
-/// Shared host input state for ABI v1 native mods.
+/// shared host input state for ABI v1 native mods.
 #[derive(Clone)]
 pub(crate) struct InputState(Arc<InputInner>);
 
@@ -95,9 +95,9 @@ impl InputState {
         self.0.window_focused.load(Ordering::Acquire)
     }
 
-    /// Acquires (`active == true`) or releases (`active == false`) exclusive mod input focus.
+    /// acquires (`active == true`) or releases (`active == false`) exclusive mod input focus.
     ///
-    /// Returns `true` if `owner` now holds focus (for `active == true`) or owned and released
+    /// returns `true` if `owner` now holds focus (for `active == true`) or owned and released
     /// focus (for `active == false`), and `false` if another owner holds focus or `owner == 0`.
     pub(crate) fn focus(&self, owner: usize, active: bool) -> bool {
         if owner == 0 {
@@ -130,7 +130,7 @@ impl InputState {
         }
     }
 
-    /// Releases exclusive input focus if currently held by `owner`.
+    /// releases exclusive input focus if currently held by `owner`.
     pub(crate) fn release_focus(&self, owner: usize) {
         if owner != 0 {
             let _ =
@@ -144,7 +144,7 @@ impl InputState {
         self.0.focus_owner.load(Ordering::Acquire)
     }
 
-    /// Requests title input blocking selected by `mask` for one frame (auto-lapses on the
+    /// requests title input blocking selected by `mask` for one frame (auto-lapses on the
     /// next unrenewed [`Self::end_tick`]).
     pub(crate) fn block_title(&self, owner: usize, mask: u32) {
         let valid = mask & VALID_BLOCK_MASK;
@@ -158,7 +158,7 @@ impl InputState {
         self.0.active_block.store(union, Ordering::Release);
     }
 
-    /// Rotates current-tick block requests into active state so unrenewed blocks lapse
+    /// rotates current-tick block requests into active state so unrenewed blocks lapse
     /// automatically after one tick.
     pub(crate) fn end_tick(&self) {
         let mut table = self.0.blocks.lock().unwrap_or_else(|e| e.into_inner());
@@ -170,7 +170,7 @@ impl InputState {
         }
     }
 
-    /// Keeps `vk` from the title until the next unrenewed [`Self::end_tick`].
+    /// keeps `vk` from the title until the next unrenewed [`Self::end_tick`].
     pub(crate) fn block_key(&self, vk: u8) {
         let (word, bit) = (usize::from(vk >> 6), 1u64 << (vk & 63));
         self.0.frame_block_keys[word].fetch_or(bit, Ordering::AcqRel);
@@ -182,7 +182,7 @@ impl InputState {
         self.blocks_keyboard() || self.0.active_block_keys[word].load(Ordering::Acquire) & bit != 0
     }
 
-    /// Queues a synthetic key edge for the title; false when the queue is full.
+    /// queues a synthetic key edge for the title; false when the queue is full.
     pub(crate) fn inject_key(&self, vk: u8, down: bool) -> bool {
         let mut queue = self.0.injected_keys.lock().unwrap_or_else(|e| e.into_inner());
         if queue.len() >= INJECTED_KEYS_CAP {
@@ -210,8 +210,8 @@ impl InputState {
         self.0.wants_text.load(Ordering::Acquire)
     }
 
-    /// Queues `c` for every mod that wants text and is not shut out by another mod's focus.
-    /// A full queue drops its oldest character.
+    /// queues `c` for every mod that wants text and is not shut out by another mod's focus.
+    /// a full queue drops its oldest character.
     pub(crate) fn push_char(&self, c: char) {
         if !self.wants_text() {
             return;
@@ -238,8 +238,8 @@ impl InputState {
         n
     }
 
-    /// Drains typed characters without an owner key (for ABI 2.5 `InputV25::drain_typed`).
-    /// Prefers the active focus owner when it has text queued, otherwise the first non-empty queue.
+    /// drains typed characters without an owner key (for ABI 2.5 `InputV25::drain_typed`).
+    /// prefers the active focus owner when it has text queued, otherwise the first non-empty queue.
     pub(crate) fn drain_typed_any(&self, out: &mut [u32]) -> usize {
         if out.is_empty() {
             return 0;
@@ -280,7 +280,7 @@ impl InputState {
         }
     }
 
-    /// Replaces the currently held virtual-key set from the latest keyboard poll.
+    /// replaces the currently held virtual-key set from the latest keyboard poll.
     pub(crate) fn update_held_keys(&self, held: &[u8]) {
         let bits = key_bits(held);
         for (slot, word) in self.0.held_keys.iter().zip(bits) {
@@ -339,7 +339,7 @@ impl InputState {
             })
     }
 
-    /// Updates the window-relative pointer position in output pixels. Passing `visible == false`
+    /// updates the window-relative pointer position in output pixels. passing `visible == false`
     /// or non-finite coordinates marks the pointer position unavailable.
     pub(crate) fn set_pointer_abs(&self, x: f32, y: f32, visible: bool) {
         let next = (visible && x.is_finite() && y.is_finite()).then_some((x, y));
@@ -443,12 +443,12 @@ impl InputState {
     }
 }
 
-/// Per-mod scoped handle into [`InputState`] backing [`morfin_mod::input::InputApi`].
+/// per-mod scoped handle into [`InputState`] backing [`morfin_mod::input::InputApi`].
 pub(crate) struct Client {
     owner_id: usize,
     closed: Arc<AtomicBool>,
     state: InputState,
-    /// Present while the mod takes pad buttons as `on_key` edges.
+    /// present while the mod takes pad buttons as `on_key` edges.
     pad_keys: Mutex<Option<super::input_ext::PadKeys>>,
 }
 
@@ -495,7 +495,7 @@ impl Client {
     }
 
     /// # Safety
-    /// This client must remain pinned and outlive all copies of the returned [`InputApi`] table.
+    /// this client must remain pinned and outlive all copies of the returned [`InputApi`] table.
     pub(crate) unsafe fn api(&self) -> InputApi {
         InputApi {
             ctx: std::ptr::from_ref(self) as usize,
@@ -511,7 +511,7 @@ impl Client {
     }
 }
 
-/// Unmaps window-relative cursor pixels `(x, y)` inside `(win_w, win_h)` into title output-frame
+/// unmaps window-relative cursor pixels `(x, y)` inside `(win_w, win_h)` into title output-frame
 /// pixels `[0..out_w, 0..out_h]`, stripping any aspect-ratio letterboxing or pillarboxing bars.
 pub(crate) fn unmap_letterbox_pointer(
     x: f32,
@@ -543,7 +543,7 @@ pub(crate) fn unmap_letterbox_pointer(
     Some((fx * out_w, fy * out_h))
 }
 
-/// Computes ABI v1 [`MOD_CTRL`] | [`MOD_SHIFT`] | [`MOD_ALT`] from a slice of held virtual keys.
+/// computes ABI v1 [`MOD_CTRL`] | [`MOD_SHIFT`] | [`MOD_ALT`] from a slice of held virtual keys.
 pub(crate) fn modifiers_from_held(held: &[u8]) -> u8 {
     modifiers_from_bits(&key_bits(held))
 }
@@ -655,13 +655,13 @@ mod tests {
         assert!(!state.blocks_mouse());
         assert_eq!(state.blocked_pad_mask(), 0);
 
-        // Unknown flag bits are masked out.
+        // unknown flag bits are masked out.
         api1.block_title(!VALID_BLOCK_MASK);
         assert!(!state.blocks_keyboard());
         assert!(!state.blocks_mouse());
         assert_eq!(state.blocked_pad_mask(), 0);
 
-        // Tick N: c1 blocks keyboard + nav pad; survives end_tick for tick N+1.
+        // tick N: c1 blocks keyboard + nav pad; survives end_tick for tick N+1.
         api1.block_title(BLOCK_KEYBOARD | BLOCK_PAD_NAV | (1 << 31));
         assert!(state.blocks_keyboard());
         assert!(!state.blocks_mouse());
@@ -671,7 +671,7 @@ mod tests {
         assert!(state.blocks_keyboard());
         assert_eq!(state.blocked_pad_mask(), PAD_NAV_MASK);
 
-        // Tick N+1: c2 adds full pad + mouse while c1 does not renew keyboard.
+        // tick N+1: c2 adds full pad + mouse while c1 does not renew keyboard.
         api2.block_title(BLOCK_ALL_PAD | BLOCK_MOUSE);
         assert!(state.blocks_keyboard());
         assert!(state.blocks_mouse());
@@ -682,11 +682,11 @@ mod tests {
         assert!(state.blocks_mouse());
         assert_eq!(state.blocked_pad_mask(), u32::MAX);
 
-        // Closing c2 immediately drops c2's active block without waiting for end_tick.
+        // closing c2 immediately drops c2's active block without waiting for end_tick.
         c2.close();
         assert!(!state.blocks_mouse());
         assert_eq!(state.blocked_pad_mask(), 0);
-        // Closed client requests are ignored.
+        // closed client requests are ignored.
         api2.block_title(BLOCK_KEYBOARD);
         assert!(!state.blocks_keyboard());
     }
@@ -703,14 +703,14 @@ mod tests {
         assert!(!state.focus(0, true));
         assert!(api1.focus(true));
         assert_eq!(state.focus_owner(), 101);
-        // Re-acquiring by the same owner is idempotent.
+        // re-acquiring by the same owner is idempotent.
         assert!(api1.focus(true));
-        // Another mod cannot steal or release c1's focus.
+        // another mod cannot steal or release c1's focus.
         assert!(!api2.focus(true));
         assert!(!api2.focus(false));
         assert_eq!(state.focus_owner(), 101);
 
-        // Closing c1 automatically releases focus so c2 can acquire it.
+        // closing c1 automatically releases focus so c2 can acquire it.
         c1.close();
         assert_eq!(state.focus_owner(), 0);
         assert!(!api1.focus(true));
@@ -728,7 +728,7 @@ mod tests {
         let api1 = Input::new(unsafe { c1.api() });
         let api2 = Input::new(unsafe { c2.api() });
 
-        // Key bitset boundaries across all four 64-bit words and modifier masks.
+        // key bitset boundaries across all four 64-bit words and modifier masks.
         for vk in [0u8, 63, 64, 127, 128, 191, 192, 255] {
             assert!(!state.is_key_down(vk));
             state.set_key_down(vk, true);
@@ -754,7 +754,7 @@ mod tests {
         state.update_held_keys(&[]);
         assert_eq!(state.modifiers(), 0);
 
-        // Multi-slot pads and vendor tracking with out-of-range guards.
+        // multi-slot pads and vendor tracking with out-of-range guards.
         let sample = Pad {
             buttons: PAD_A | PAD_RIGHT_SHOULDER,
             right_trigger: 0.75,
@@ -776,7 +776,7 @@ mod tests {
         assert_eq!(state.pad_vendor(MAX_PAD_SLOTS - 1), PadVendor::Switch);
         assert_eq!(state.pad_vendor(MAX_PAD_SLOTS), PadVendor::Generic);
 
-        // Pointer position availability and finite sanitization.
+        // pointer position availability and finite sanitization.
         assert_eq!(state.pointer_pos(), None);
         state.set_pointer_abs(640.5, 360.25, true);
         assert_eq!(state.pointer_pos(), Some((640.5, 360.25)));
@@ -785,7 +785,7 @@ mod tests {
         state.set_pointer_abs(f32::NAN, 10.0, true);
         assert_eq!(state.pointer_pos(), None);
 
-        // Cursor visibility reference-counted across owners and released on close.
+        // cursor visibility reference-counted across owners and released on close.
         assert!(!state.cursor_forced_visible());
         api1.set_cursor_visible(true);
         api2.set_cursor_visible(true);
@@ -795,7 +795,7 @@ mod tests {
         api2.set_cursor_visible(false);
         assert!(!state.cursor_forced_visible());
 
-        // Window focus and full clear.
+        // window focus and full clear.
         assert!(!state.window_focused());
         state.set_window_focused(true);
         assert!(state.window_focused());
@@ -830,7 +830,7 @@ mod tests {
         let mut x = 0.0_f32;
         let mut y = 0.0_f32;
 
-        // Null and unaligned output pointers are rejected even when state is populated.
+        // null and unaligned output pointers are rejected even when state is populated.
         assert!(!unsafe { pad_state_ffi(0, std::ptr::null_mut()) });
         assert!(!unsafe { pad_state_ffi(0, unaligned_pad) });
         assert!(!unsafe { pointer_pos_ffi(std::ptr::null_mut(), &raw mut y) });
@@ -838,7 +838,7 @@ mod tests {
         assert!(!unsafe { pointer_pos_ffi(unaligned_f32, &raw mut y) });
         assert!(!unsafe { pointer_pos_ffi(&raw mut x, unaligned_f32) });
 
-        // Properly aligned outputs succeed.
+        // properly aligned outputs succeed.
         assert!(unsafe { pad_state_ffi(0, &raw mut aligned_pad) });
         assert_eq!(aligned_pad, sample);
         assert!(unsafe { pointer_pos_ffi(&raw mut x, &raw mut y) });
@@ -867,7 +867,7 @@ mod tests {
         let (rx, ry) =
             unmap_letterbox_pointer(2560.0 - ox, 1366.0, 2560.0, 1366.0, 2560.0, 1440.0).unwrap();
         assert!((rx - 2560.0).abs() < 1e-2 && (ry - 1440.0).abs() < 1e-2, "got ({rx}, {ry})");
-        // Inside left bar clamps to x = 0.
+        // inside left bar clamps to x = 0.
         let (cx, _) = unmap_letterbox_pointer(0.0, 500.0, 2560.0, 1366.0, 2560.0, 1440.0).unwrap();
         assert_eq!(cx, 0.0);
 
@@ -878,7 +878,7 @@ mod tests {
             unmap_letterbox_pointer(960.0, 1140.0, 1920.0, 1200.0, 1920.0, 1080.0).unwrap();
         assert!((by - 1080.0).abs() < 1e-3, "got {by}");
 
-        // Invalid window dimensions return None.
+        // invalid window dimensions return None.
         assert_eq!(unmap_letterbox_pointer(10.0, 10.0, 0.0, 1080.0, 1920.0, 1080.0), None);
         assert_eq!(
             unmap_letterbox_pointer(f32::NAN, 10.0, 1920.0, 1080.0, 1920.0, 1080.0),

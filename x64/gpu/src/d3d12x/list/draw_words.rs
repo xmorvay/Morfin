@@ -1,4 +1,4 @@
-//! Shared by the title command list and the Windows Vulkan recorder.
+//! shared by the title command list and the Windows Vulkan recorder.
 /// `D3d12GraphicsCommandList6_DispatchMesh` reports "ThreadGroupCountY and Z should be 1" and
 /// emits a packet (0x4003d500, `xgs12_pc_xs+0xab700`) that carries x and the payload address only.
 pub(super) fn console_mesh_groups(x: u32, _y: u32, _z: u32) -> [u32; 3] {

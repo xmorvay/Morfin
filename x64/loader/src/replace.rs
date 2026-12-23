@@ -127,7 +127,7 @@ struct Write<'a> {
 type Planned<'a> = (&'a str, usize, &'a [u8], usize, u8);
 
 /// # Safety
-/// As [`replace_all`]: each `at` is mapped, `expected.len()` bytes.
+/// as [`replace_all`]: each `at` is mapped, `expected.len()` bytes.
 unsafe fn checked<'a>(
     entries: &[Entry<'a>],
     calls: &'a [Call<'a>],
@@ -190,7 +190,7 @@ unsafe fn checked<'a>(
 }
 
 /// # Safety
-/// Each [`Entry::at`] and [`Call::at`] is mapped, `expected.len()` bytes from there, and nothing
+/// each [`Entry::at`] and [`Call::at`] is mapped, `expected.len()` bytes from there, and nothing
 /// writes them meanwhile.
 pub unsafe fn check_all(entries: &[Entry], calls: &[Call]) -> Result<(), ReplaceError> {
     let placed = PLACED.lock().unwrap_or_else(PoisonError::into_inner);
@@ -199,16 +199,16 @@ pub unsafe fn check_all(entries: &[Entry], calls: &[Call]) -> Result<(), Replace
 }
 
 /// # Safety
-/// Each [`Entry::at`] is the start of a mapped title function at least `expected.len()` long,
+/// each [`Entry::at`] is the start of a mapped title function at least `expected.len()` long,
 /// whose `expected` bytes no other branch jumps into (past the jump they become `int3`); each
-/// [`Call::at`] is a direct call in mapped code. Each `with` has the signature of the function it
-/// stands in for, does all of it that the callers rely on, and lives for the process. No thread
+/// [`Call::at`] is a direct call in mapped code. each `with` has the signature of the function it
+/// stands in for, does all of it that the callers rely on, and lives for the process. no thread
 /// executes any of those bytes while they are written (the writes are not atomic): replacements
 /// go in before the title's entry point runs, as every hook in `apps/morfin/src/run.rs` does.
-/// Nothing else patches those pages meanwhile (`detour`, `redirect_calls`, any other
+/// nothing else patches those pages meanwhile (`detour`, `redirect_calls`, any other
 /// `morfin_linux::mem::patch`): `patch` takes no lock, so another one there could take the
-/// protections it finds open for the ones to put back. Startup installs every hook from one
-/// thread; a second `replace_all` waits for this one. Each `expected` is read before the first
+/// protections it finds open for the ones to put back. startup installs every hook from one
+/// thread; a second `replace_all` waits for this one. each `expected` is read before the first
 /// write and the bytes put back are a copy, so it may be any slice.
 pub unsafe fn replace_all(
     entries: &[Entry],
@@ -425,7 +425,7 @@ fn failure(
 }
 
 /// # Safety
-/// As [`replace_all`].
+/// as [`replace_all`].
 pub unsafe fn replace(
     name: &str,
     at: usize,
@@ -443,7 +443,7 @@ pub unsafe fn replace(
 }
 
 /// # Safety
-/// As [`replace_all`].
+/// as [`replace_all`].
 pub unsafe fn rewrite_call(
     name: &str,
     at: usize,
@@ -1024,7 +1024,7 @@ mod tests {
 
     #[test]
     fn a_failed_group_gives_back_every_relay_but_those_of_writes_still_in() {
-        // Which relays go back is decided as data: whether an address is still mapped cannot be
+        // which relays go back is decided as data: whether an address is still mapped cannot be
         // asked here, since another test's stub may take a page the moment it is given back.
         let mut writes = three();
         for (w, relay) in writes.iter_mut().zip([0x1000, 0x2000, 0x3000]) {

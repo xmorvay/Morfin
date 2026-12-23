@@ -45,7 +45,7 @@ struct Module {
 struct Process {
     peb: usize,
     modules: RwLock<Vec<Arc<Module>>>,
-    /// TLS index -> template. Held for reading while a thread makes its blocks, for writing
+    /// TLS index -> template. held for reading while a thread makes its blocks, for writing
     /// while a later image's index is given a block in every live thread.
     tls: RwLock<Vec<TlsTemplate>>,
 }
@@ -84,9 +84,9 @@ fn tls_block(t: &TlsTemplate) -> Result<(*mut u8, usize)> {
 }
 
 fn map(len: usize, what: &str) -> Result<*mut u8> {
-    // Registered reservations (not bare mmaps) so VirtualQuery reports
+    // registered reservations (not bare mmaps) so VirtualQuery reports
     // these committed: plugin readable() gates scan TLS blocks by
-    // address and reject MEM_FREE outright. Gated on title.mods: without
+    // address and reject MEM_FREE outright. gated on title.mods: without
     // an ASI root configured, title threads keep the historical bare
     // mappings and the memory table sees nothing new.
     let len = len.max(1).next_multiple_of(morfin_linux::mem::PAGE);
@@ -179,7 +179,7 @@ unsafe fn read_tls(base: usize, info: &ImageInfo, index_value: u32) -> (Option<T
 }
 
 /// # Safety
-/// Sets up a minimal process PEB with no title executable (for standalone tools hosting Windows
+/// sets up a minimal process PEB with no title executable (for standalone tools hosting Windows
 /// PE DLLs such as `pengvin fg-replay`).
 pub unsafe fn set_up_standalone() -> Result<()> {
     let peb = map(PEB_SIZE, "PEB")?;
@@ -211,7 +211,7 @@ pub unsafe fn set_up_standalone() -> Result<()> {
     Ok(())
 }
 
-/// Each `(base, info)` is a mapped, relocated image, its imports bound and still writable;
+/// each `(base, info)` is a mapped, relocated image, its imports bound and still writable;
 /// called once, before any title code runs.
 pub unsafe fn set_up_process(images: &[(usize, &ImageInfo)]) -> Result<()> {
     let Some(&(main_base, _)) = images.first() else {
@@ -392,7 +392,7 @@ fn set_last_error(code: u32) {
     }
 }
 
-/// This thread's stack, low end and high end, from its TEB, if it has one. No lock and no
+/// this thread's stack, low end and high end, from its TEB, if it has one. no lock and no
 /// allocation, so a signal handler may ask.
 pub(crate) fn teb_stack() -> Option<(usize, usize)> {
     let teb = TEB.try_with(Cell::get).ok().filter(|&t| t != 0)?;
@@ -401,7 +401,7 @@ pub(crate) fn teb_stack() -> Option<(usize, usize)> {
     Some((teb.stack_limit as usize, teb.stack_base as usize))
 }
 
-/// Publishes `[low, high)` as this thread's TEB stack bounds and returns the previous ones, if
+/// publishes `[low, high)` as this thread's TEB stack bounds and returns the previous ones, if
 /// the thread has a TEB.
 ///
 /// # Safety
@@ -486,7 +486,7 @@ impl TebPeb {
         let teb_base = map(TEB_SIZE, "TEB")?;
         let tls_array = map(TLS_SLOTS * 8, "TLS array")?;
         let mut tls_blocks = Vec::new();
-        // Held until the thread is live, so a later image's index reaches it either way.
+        // held until the thread is live, so a later image's index reaches it either way.
         let tls = process.tls.read().unwrap_or_else(|e| e.into_inner());
         for (index, t) in tls.iter().enumerate() {
             let (block, len) = tls_block(t)?;

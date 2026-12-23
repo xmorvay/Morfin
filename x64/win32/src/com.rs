@@ -55,7 +55,7 @@ static ACTIVATE_AUDIO_ASYNC: Mutex<Option<ActivateAudioInterfaceAsyncFn>> = Mute
 /// # Safety
 ///
 /// `factory` must accept every call allowed by [`create_registered_instance`] for `clsid`,
-/// including concurrent calls. It cannot require initialized output storage.
+/// including concurrent calls. it cannot require initialized output storage.
 pub unsafe fn register_class_factory(clsid: Guid, factory: ComClassFactory) {
     let mut map = FACTORIES.write().unwrap_or_else(|e| e.into_inner());
     map.insert(clsid, factory);
@@ -124,7 +124,7 @@ pub unsafe extern "win64" fn CoCreateInstance(
 
 /// # Safety
 ///
-/// `activation_operation` is null or valid to write a pointer. All five arguments are what the
+/// `activation_operation` is null or valid to write a pointer. all five arguments are what the
 /// registered [`ActivateAudioInterfaceAsyncFn`] takes: Windows' `ActivateAudioInterfaceAsync`
 /// contract.
 pub unsafe extern "win64" fn ActivateAudioInterfaceAsync(
@@ -156,7 +156,7 @@ pub unsafe extern "win64" fn ActivateAudioInterfaceAsync(
     }
 }
 
-/// What stands before a `BSTR`'s text in its block: padding, then the text's length in bytes in
+/// what stands before a `BSTR`'s text in its block: padding, then the text's length in bytes in
 /// the last four.
 const BSTR_HEAD: usize = 8;
 
@@ -209,7 +209,7 @@ pub unsafe extern "win64" fn SysFreeString(string: *mut u16) {
     }
 }
 
-/// Nothing here sets an error object, so there is never one to give.
+/// nothing here sets an error object, so there is never one to give.
 ///
 /// # Safety
 ///
@@ -227,7 +227,7 @@ pub fn resolve(dll: &str, name: &str) -> Option<usize> {
     let lower = dll.to_ascii_lowercase();
     if lower == "oleaut32.dll" {
         return match name {
-            // The DLL's import library binds by ordinal.
+            // the DLL's import library binds by ordinal.
             "SysAllocString" | "#2" => Some(SysAllocString as *const () as usize),
             "SysStringLen" | "#7" => Some(SysStringLen as *const () as usize),
             "SysFreeString" | "#6" => Some(SysFreeString as *const () as usize),

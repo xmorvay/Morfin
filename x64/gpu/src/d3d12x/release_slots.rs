@@ -51,7 +51,7 @@ struct PaddedViewShard(RwLock<ViewShard>);
 #[derive(Default)]
 struct ViewShard {
     views: FastMap<Tsharp, (u64, u32, u64)>,
-    /// The same records keyed by the T#'s first four words (the words that name the image): the title stores other data over words 4-7 of slots holding our T#s and copies such slots.
+    /// the same records keyed by the T#'s first four words (the words that name the image): the title stores other data over words 4-7 of slots holding our T#s and copies such slots.
     halves: FastMap<[u32; 4], (u64, u32, u64)>,
 }
 
@@ -80,9 +80,9 @@ static VIEW_TABLE: OnceLock<Box<[PaddedViewShard; VIEW_SHARDS]>> = OnceLock::new
 static BY_IMAGE_TABLE: OnceLock<Box<[PaddedByImageShard; VIEW_SHARDS]>> = OnceLock::new();
 static BY_HALF: AtomicU64 = AtomicU64::new(0);
 const HALF_LOGGED: u64 = 16;
-/// Bumped when an existing `views`/`halves` mapping is overwritten or removed; keeps thread-local `Some(Slot)` caches valid across unrelated inserts.
+/// bumped when an existing `views`/`halves` mapping is overwritten or removed; keeps thread-local `Some(Slot)` caches valid across unrelated inserts.
 static VIEW_GEN: AtomicU64 = AtomicU64::new(1);
-/// Bumped on any `views`/`halves` mutation, so thread-local `None` caches invalidate when a new T# is published.
+/// bumped on any `views`/`halves` mutation, so thread-local `None` caches invalidate when a new T# is published.
 static VIEW_ANY_GEN: AtomicU64 = AtomicU64::new(1);
 
 #[inline]

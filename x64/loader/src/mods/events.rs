@@ -1,4 +1,4 @@
-//! Cross-mod pub/sub event bus mapped to [`morfin_mod::events::EventsApi`].
+//! cross-mod pub/sub event bus mapped to [`morfin_mod::events::EventsApi`].
 
 use std::cell::Cell;
 use std::collections::VecDeque;
@@ -98,8 +98,8 @@ impl Bus {
         }
     }
 
-    /// Drains queued init-time cross-mod events once all mod entry points have returned.
-    /// Bounded to a few passes so multi-step startup handshakes (e.g. `ready` -> `register`)
+    /// drains queued init-time cross-mod events once all mod entry points have returned.
+    /// bounded to a few passes so multi-step startup handshakes (e.g. `ready` -> `register`)
     /// complete before the title starts without spinning on cyclic emitters.
     pub(super) fn drain_init(&self) {
         const MAX_INIT_DRAIN_PASSES: usize = 8;
@@ -115,7 +115,7 @@ impl Bus {
         }
     }
 
-    /// Publishes a host-originated event (`sender = 0`) without requiring JSON formatting so
+    /// publishes a host-originated event (`sender = 0`) without requiring JSON formatting so
     /// host bridge topics can deliver plain UTF-8 strings (e.g. `"Off"`, `"ok"`, `"err:..."`).
     pub(super) fn emit_host(&self, name: &str, payload: &str) {
         if !valid_name(name)
@@ -158,7 +158,7 @@ impl Bus {
         DEPTH.set(depth + 1);
         let _guard = DepthGuard(depth);
 
-        // Snapshot matching handles first so foreign callbacks can subscribe or
+        // snapshot matching handles first so foreign callbacks can subscribe or
         // unsubscribe without deadlocking or reading stale slot state.
         let handles: Vec<Handle> = self
             .0
@@ -206,7 +206,7 @@ impl Bus {
 
 impl Client {
     /// # Safety
-    /// This client must remain pinned and outlive all copies of the returned [`EventsApi`].
+    /// this client must remain pinned and outlive all copies of the returned [`EventsApi`].
     pub(super) unsafe fn api(&self) -> EventsApi {
         EventsApi {
             ctx: std::ptr::from_ref(self) as usize,

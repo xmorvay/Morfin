@@ -1,6 +1,6 @@
-//! Offline deterministic multi-backend upscaler replay.
+//! offline deterministic multi-backend upscaler replay.
 //!
-//! Reads a `.pvup` capture recorded by [`super::capture`], feeds the exact same pre-upscale HDR
+//! reads a `.pvup` capture recorded by [`super::capture`], feeds the exact same pre-upscale HDR
 //! `color`, `depth`, `motion vectors`, and jitter metadata through any supported upscaler backend
 //! (`bilinear`, `dlss:m`, `dlss:k`, `dlss:l`, `dlss:j`, `dlss:e`, `dlss:f`) on PengVIn's
 //! `VkContext`, measures exact GPU execution time via Vulkan timestamp queries, and computes
@@ -135,7 +135,7 @@ fn tonemap_srgb(v: f32) -> u8 {
     (srgb.clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
-/// Converts raw HDR output bytes (`R16G16B16A16_SFLOAT` or `B10G11R11_UFLOAT`) to tonemapped RGBA8.
+/// converts raw HDR output bytes (`R16G16B16A16_SFLOAT` or `B10G11R11_UFLOAT`) to tonemapped RGBA8.
 pub fn hdr_to_rgba8(raw: &[u8], format: VkFormat, width: u32, height: u32) -> Vec<u8> {
     let pixels = width as usize * height as usize;
     let mut out = vec![0u8; pixels * 4];
@@ -379,7 +379,7 @@ pub fn run_backend(
                     dispatch_err = Some(why);
                 }
             } else {
-                // Bilinear baseline via Vulkan blit.
+                // bilinear baseline via Vulkan blit.
                 let layers = VkImageSubresourceLayers {
                     aspectMask: VK_IMAGE_ASPECT_COLOR_BIT,
                     mipLevel: 0,

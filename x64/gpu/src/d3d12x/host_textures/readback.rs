@@ -1,5 +1,5 @@
-//! Plain layout: the level's rows of elements with no padding; block formats keep their blocks (BC1 8, BC3/BC7 16 bytes per 4x4 texels).
-//! Blocks until the card copied the level: callers must hold no lane's submit lock and no [`super::send::Recorded`] whose ops show the texture.
+//! plain layout: the level's rows of elements with no padding; block formats keep their blocks (BC1 8, BC3/BC7 16 bytes per 4x4 texels).
+//! blocks until the card copied the level: callers must hold no lane's submit lock and no [`super::send::Recorded`] whose ops show the texture.
 
 use std::fmt;
 
@@ -167,7 +167,7 @@ impl HostTextures {
         if texture.shown() == Shown::Recorded {
             self.count(READ_WAITS, 1);
         }
-        // Submitted is enough: the lanes' points below cover the submission (the show need not be
+        // submitted is enough: the lanes' points below cover the submission (the show need not be
         // made, which waits for them too).
         if !matches!(self.wait_shown(texture), Shown::Submitted | Shown::Made) {
             return Err(ReadError::Unsent {
@@ -231,7 +231,7 @@ impl HostTextures {
                 sType: VK_STRUCTURE_TYPE_COPY_IMAGE_TO_BUFFER_INFO_2,
                 pNext: std::ptr::null(),
                 srcImage: image.image,
-                // A texture's images stay in the general layout once a submission gave it one
+                // a texture's images stay in the general layout once a submission gave it one
                 // (`send`), and a texture whose show is submitted was given it.
                 srcImageLayout: VK_IMAGE_LAYOUT_GENERAL,
                 dstBuffer: buffer.buffer,
@@ -323,7 +323,7 @@ mod tests {
             for side in [64u32, 256] {
                 let levels = 32 - side.leading_zeros();
                 let desc = NativeImageDesc::tex2d(dxgi, side, side, levels);
-                // The console layout's measure of each level in elements: another computation.
+                // the console layout's measure of each level in elements: another computation.
                 let console = Layout::for_gpu(
                     &Desc {
                         dimension: Dimension::Tex2d,

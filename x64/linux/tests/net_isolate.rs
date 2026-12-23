@@ -1,4 +1,4 @@
-//! Uses `harness = false` so the process stays strictly single-threaded before calling
+//! uses `harness = false` so the process stays strictly single-threaded before calling
 //! `unshare(CLONE_NEWUSER | CLONE_NEWNET)` (just like `apps/morfin/src/main.rs`).
 
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream, UdpSocket};

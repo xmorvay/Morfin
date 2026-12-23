@@ -127,7 +127,7 @@ impl Pages {
                 unsafe { libc::mmap(at as *mut c_void, len, prot, flags, -1, 0) }
             }
             Unregistrable::PacketRing => {
-                // Protocol 0: the socket receives nothing, so the kernel never writes the ring.
+                // protocol 0: the socket receives nothing, so the kernel never writes the ring.
                 // SAFETY: a system call that only returns a descriptor.
                 let fd = unsafe { libc::socket(libc::AF_PACKET, libc::SOCK_RAW, 0) };
                 assert!(
@@ -201,7 +201,7 @@ fn anonymous_pages_are_the_kernel_s_and_are_watched_from_their_commit() {
     pages.write(&[2, 9], 1);
     assert_eq!(pages.written(true), [2, 9]);
     assert_eq!(pages.written(false), [0usize; 0]);
-    // A decommit and a commit put fresh pages there: registered in the commit's transaction, they
+    // a decommit and a commit put fresh pages there: registered in the commit's transaction, they
     // read as written, never as unwritten while unwatched.
     mem::decommit(pages.at(4), 2 * PAGE).unwrap();
     assert_eq!(
@@ -265,7 +265,7 @@ fn every_watch_reports_the_pages_written_since_the_reset() {
     );
     assert!(!maybe_written(pages.0, N * PAGE));
 
-    // A system call writing into a reset page is refused until the page is opened.
+    // a system call writing into a reset page is refused until the page is opened.
     let zero = std::fs::File::open("/dev/zero").unwrap();
     let read_into = |page: usize| {
         // SAFETY: 64 bytes into a committed page of the test.
@@ -430,7 +430,7 @@ fn a_failed_initial_unprotect_is_retried_on_open() {
     let pages = Pages::new();
     kernel::signalled().unwrap();
 
-    // No registration yet: the initial unprotect fails on this VMA.
+    // no registration yet: the initial unprotect fails on this VMA.
     faults::registered(pages.0, pages.at(1), Access::ReadWrite);
     kernel::register_signalled(pages.0, PAGE).unwrap();
     assert!(kernel::signalled_write(pages.0, pages.at(1), true));
@@ -456,7 +456,7 @@ fn a_reset_whose_protection_fails_part_way_is_unprotected_on_open() {
     };
     assert_eq!(mapped as usize, pages.at(1));
 
-    // One ioctl over pages 0 and 1: it protects page 0, then fails on unregistered page 1.
+    // one ioctl over pages 0 and 1: it protects page 0, then fails on unregistered page 1.
     assert_eq!(pages.written(true), [0, 1]);
     let opened = open(pages.0, PAGE);
     assert_eq!((opened.given(), opened.refused()), (1, false));
@@ -509,7 +509,7 @@ fn every_watch_finds_writes_across_its_mark_groups() {
             .collect()
     };
     assert!(!maybe_written(base, PAGES * PAGE));
-    // A write in one group, with another clean: found, and the clean one stays clean.
+    // a write in one group, with another clean: found, and the clean one stays clean.
     // SAFETY: committed read-write pages of the test.
     unsafe { std::ptr::write_volatile((base + 200 * PAGE + 7) as *mut u8, 1) };
     assert!(
@@ -545,7 +545,7 @@ fn a_listing_keeps_the_mark_of_a_shared_group_while_another_range_is_written() {
     mem::commit(base, PAGES * PAGE, Access::ReadWrite).unwrap();
     watch(base, Faults::Every).expect("userfaultfd SIGBUS write protection");
     reset(base, PAGES * PAGE).unwrap();
-    // Two ranges of one table reservation, both inside the first 64-page group: writing either
+    // two ranges of one table reservation, both inside the first 64-page group: writing either
     // marks the group, and a listing of the first must not unmark the second's page.
     let (first, second) = (base, base + 8 * PAGE);
     let write = |at: usize| {
@@ -578,7 +578,7 @@ fn every_watch_arms_a_mapping_put_over_it_and_faults_on_its_first_write() {
     for access in [Access::ReadWrite, Access::None] {
         let pages = Pages::watched(Faults::Every);
         reset(pages.0, N * PAGE).unwrap();
-        // A mapping put over watched pages drops their registration, as a store's map does.
+        // a mapping put over watched pages drops their registration, as a store's map does.
         let mid = pages.at(4);
         let flags = libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_FIXED;
         mem::protect(mid, 4 * PAGE, access).unwrap();
@@ -814,7 +814,7 @@ fn a_system_call_writing_into_a_reset_driver_page_needs_it_opened_first() {
     );
     assert_eq!(pages.kernel(1), "r--", "a closed page is reset again");
     assert_eq!(pages.written(false), [0usize; 0]);
-    // The kernel's own pages need nothing: it sees the write itself.
+    // the kernel's own pages need nothing: it sees the write itself.
     let opened = open(pages.at(8), PAGE);
     assert_eq!(opened.given(), 0);
     assert_eq!(read_into(8), 64);
@@ -844,7 +844,7 @@ fn a_failed_unprotect_of_a_driver_page_is_retried_until_it_succeeds_once() {
     reset(pages.0, N * PAGE).unwrap();
     let file = crate::sys::memfd(c"dirty-read-only", 0, PAGE).unwrap();
     let read_only = std::fs::File::open(format!("/proc/self/fd/{}", file.as_raw_fd())).unwrap();
-    // A shared mapping of a read-only descriptor: mprotect cannot give it write access.
+    // a shared mapping of a read-only descriptor: mprotect cannot give it write access.
     map_over(pages.0, libc::PROT_READ, libc::MAP_SHARED, read_only.as_raw_fd());
 
     assert!(open(pages.0, PAGE).refused());
@@ -870,7 +870,7 @@ fn a_driver_page_reset_by_a_partly_failed_mprotect_is_unprotected_on_open() {
     // SAFETY: unmaps page 1 of the live test reservation, which nothing refers into.
     assert_eq!(unsafe { libc::munmap(pages.at(1) as *mut c_void, PAGE) }, 0);
 
-    // One mprotect over pages 0 and 1: it protects page 0, then fails on the hole.
+    // one mprotect over pages 0 and 1: it protects page 0, then fails on the hole.
     reset(pages.0, N * PAGE).unwrap();
     assert_eq!(pages.kernel(0), "r--");
     let opened = open(pages.0, PAGE);
@@ -1322,7 +1322,7 @@ fn parallel_pagemap_scan_drains_and_resets_large_watched_range() {
     watch(base, Faults::Afforded).unwrap();
     reset(base, SIZE).unwrap();
 
-    // Touch pages across multiple 2 MiB PMD boundaries (start, interior, and end).
+    // touch pages across multiple 2 MiB PMD boundaries (start, interior, and end).
     let offsets = [
         0,
         PAGE,
@@ -1347,7 +1347,7 @@ fn parallel_pagemap_scan_drains_and_resets_large_watched_range() {
     assert_eq!(second.blind, 0);
     assert!(second.pages.is_empty(), "parallel drain must write-protect drained pages");
 
-    // Also exercise the chunked parallel helper directly so multi-chunk reassembly is covered even
+    // also exercise the chunked parallel helper directly so multi-chunk reassembly is covered even
     // on hosts with fewer than 4 hardware threads.
     for &off in &offsets {
         // SAFETY: `base..base + SIZE` is committed read-write memory owned by this test.

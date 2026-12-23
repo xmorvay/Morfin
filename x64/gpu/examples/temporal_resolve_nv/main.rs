@@ -1,14 +1,14 @@
 //! NVIDIA (Indexed + Rebased) replay of screen probe temporal resolve (S22).
 //!
-//! Uses the fixtures of `examples/temporal_resolve` with arena offsets as addresses
+//! uses the fixtures of `examples/temporal_resolve` with arena offsets as addresses
 //! and indexed image handles in set 0, as the runtime binds them.
 //! `temporal_resolve_nv STOCK.spv CANDIDATE.spv [--random N] [--edges] [--mip N]
 //! [--mip-witness] [--time] [--candidate-first]`
 //! STOCK is the translator's export of compute 523 and CANDIDATE the production
 //! export; both keep their literal samplers at slots 2 (nearest clamp) and 3
-//! (linear clamp). Keep exported modules private.
+//! (linear clamp). keep exported modules private.
 //!
-//! Witnesses, set in the environment: `TR_SWAP_SAMPLERS` swaps the two literal
+//! witnesses, set in the environment: `TR_SWAP_SAMPLERS` swaps the two literal
 //! sampler slots, `TR_BORDER_SLOT=N` gives slot N clamp-to-border addressing,
 //! `TR_CLASS_WITNESS` relabels the R8_UINT history handle as F32,
 //! `TR_WRONG_VIEW=1|2` points the history or depth input at another view. `TR_HASH` prints
@@ -34,7 +34,7 @@ use sha2::{Digest, Sha256};
 use std::ptr::null;
 use std::time::{Duration, Instant};
 
-/// Addresses in the fixtures are offsets in the rebased arena.
+/// addresses in the fixtures are offsets in the rebased arena.
 pub const BASE: u64 = 0;
 const ARENA: usize = 65536;
 const SLOTS: u32 = 64;
@@ -47,7 +47,7 @@ fn num_class(dxgi: u32) -> u32 {
     }
 }
 
-/// Image slots for one dispatch: handles go into the tables, views into set 0.
+/// image slots for one dispatch: handles go into the tables, views into set 0.
 pub struct Slots {
     next: Vec<u32>,
     views: Vec<(u32, u32, VkImageView)>,
@@ -127,10 +127,10 @@ fn sampler(ctx: &VkContext, w: [u32; 4], border: bool) -> VkSampler {
     s
 }
 
-/// Set 0 as the runtime lays it out: globals, samplers, sampled and storage arrays.
+/// set 0 as the runtime lays it out: globals, samplers, sampled and storage arrays.
 struct Set {
     layout: VkDescriptorSetLayout,
-    /// Defined like the runner's layout, so it is compatible for binding and push constants.
+    /// defined like the runner's layout, so it is compatible for binding and push constants.
     pipeline_layout: VkPipelineLayout,
     set: VkDescriptorSet,
     _globals: VkBufferAlloc,
@@ -337,7 +337,7 @@ fn main() {
     println!("{} cases matched, {compared} bytes, input mip {mip}", cases.len());
 }
 
-/// One input image with five levels, read through views of base level 1 and 2.
+/// one input image with five levels, read through views of base level 1 and 2.
 fn mip_witness(rp: &Replay, pipe: VkPipeline, name: &str) -> Vec<(u32, Vec<u8>)> {
     let c = fixtures::mip_witness();
     let incident = images::incident_mips(rp.r);
@@ -381,13 +381,13 @@ fn compare(rp: &Replay, pipelines: [VkPipeline; 2], c: Case, i: usize, mip: u32,
     let mut slots = Slots::new();
     let _inputs = inputs(rp.r, c, &mut d, mip, &mut slots);
     if std::env::var_os("TR_CLASS_WITNESS").is_some() {
-        // Relabel the R8_UINT history handle as F32: both modules must read the F32 binding at the same slot.
+        // relabel the R8_UINT history handle as F32: both modules must read the F32 binding at the same slot.
         let at = (PASS + 0x80) / 4;
         assert_eq!(d[at] >> 4 & 3, 1);
         d[at] &= !0x30;
     }
     if let Ok(v) = std::env::var("TR_WRONG_VIEW") {
-        // Point one input at another bound view of the same class: 1 moves the R8_UINT
+        // point one input at another bound view of the same class: 1 moves the R8_UINT
         // history (0x80) to 0xc0, 2 moves the depth history (0x20) to the normals (0x1c0).
         let (from, to) = match v.as_str() {
             "1" => (0xc0, 0x80),

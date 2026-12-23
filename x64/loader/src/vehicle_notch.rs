@@ -1,5 +1,5 @@
-//! Ports the PS5's R2 throttle notch (source 1937662562) to run after the Xbox producer `0x140d1b510`, which only turns the source off.
-//! The throttle here is the pad's right trigger after its dead zone (pad +0x4c), not the accelerate action's control value.
+//! ports the PS5's R2 throttle notch (source 1937662562) to run after the Xbox producer `0x140d1b510`, which only turns the source off.
+//! the throttle here is the pad's right trigger after its dead zone (pad +0x4c), not the accelerate action's control value.
 
 use std::sync::atomic::{AtomicI32, AtomicU32, AtomicUsize, Ordering};
 
@@ -28,7 +28,7 @@ type IsType = extern "win64" fn(usize, u32) -> u8;
 type SetKey = extern "win64" fn(usize, u32);
 
 static BASE: AtomicUsize = AtomicUsize::new(0);
-/// The PS5's recorded throttle (its global 0xA97B390), as f32 bits; -1 at start.
+/// the PS5's recorded throttle (its global 0xA97B390), as f32 bits; -1 at start.
 static RECORDED: AtomicU32 = AtomicU32::new(0xbf80_0000);
 static THROTTLE: AtomicU32 = AtomicU32::new((-1.0f32).to_bits());
 
@@ -52,7 +52,7 @@ fn decide(class: u8, gated: bool, geared: bool, throttle: f32, recorded: &mut f3
         *recorded = throttle;
         return true;
     }
-    // As compared there: off unless recorded+0.1 > throttle > recorded-0.1.
+    // as compared there: off unless recorded+0.1 > throttle > recorded-0.1.
     if *recorded + 0.1 > throttle && throttle > *recorded - 0.1 {
         return true;
     }
@@ -155,7 +155,7 @@ unsafe fn notch(owner: usize, player: usize) {
 }
 
 /// # Safety
-/// The image of `size` bytes at `base` stays mapped and nothing of it runs yet.
+/// the image of `size` bytes at `base` stays mapped and nothing of it runs yet.
 pub(crate) unsafe fn install(base: usize, size: usize) {
     if CALL_SITE + 5 > size || PRODUCER >= size {
         return;

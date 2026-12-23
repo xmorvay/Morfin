@@ -1,4 +1,4 @@
-//! Fed from unified memory's show path under that module's lock, so it keeps a leaf lock of its own that nothing holds across a call.
+//! fed from unified memory's show path under that module's lock, so it keeps a leaf lock of its own that nothing holds across a call.
 
 use std::collections::{BTreeMap, VecDeque};
 
@@ -101,13 +101,13 @@ pub struct Tally {
     pub rebuilt: u64,
     pub same_back: u64,
     pub others_back: u64,
-    /// Counts of pages that came back; ones replaced between two readings are counted only here.
+    /// counts of pages that came back; ones replaced between two readings are counted only here.
     pub same_shown: u64,
 }
 
-/// How many addresses are kept, as the ledger of what left an address keeps: the oldest leave.
+/// how many addresses are kept, as the ledger of what left an address keeps: the oldest leave.
 const KEPT: usize = 4096;
-/// How many things wait to be said: past it the oldest is not said, and the counts still have it.
+/// how many things wait to be said: past it the oldest is not said, and the counts still have it.
 const SAID: usize = 64;
 
 pub(crate) struct Hidden {
@@ -144,7 +144,7 @@ impl Hidden {
         self.order.push_back((self.notes, va));
         while self.order.len() > KEPT {
             let Some((note, old)) = self.order.pop_front() else { break };
-            // A newer note of the same address is not this one's to take.
+            // a newer note of the same address is not this one's to take.
             if self.by.get(&old).is_some_and(|&(kept, _, _)| kept == note) {
                 let left = self.by.remove(&old);
                 self.over(old, left.map(|(_, _, times)| times), now, Ended::Forgotten);

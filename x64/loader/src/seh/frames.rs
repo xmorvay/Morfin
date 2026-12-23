@@ -1,5 +1,5 @@
-//! The context an entry point captures is its caller's at the return address, so a walk starts in title code.
-//! Each handler frame has unwind data of its own, so a walk crosses our Rust frames in one step.
+//! the context an entry point captures is its caller's at the return address, so a walk starts in title code.
+//! each handler frame has unwind data of its own, so a walk crosses our Rust frames in one step.
 
 use std::ffi::c_void;
 use std::sync::Once;
@@ -217,9 +217,9 @@ macro_rules! frames_asm {
             "pengvin_seh_entry pengvin_seh_rtl_unwind, {unwind}",
             "pengvin_seh_entry pengvin_seh_back_trace, {back_trace}",
 
-            // A frame a handler is called through: pengvin_seh_call_*(rdi = &Call) calls
+            // a frame a handler is called through: pengvin_seh_call_*(rdi = &Call) calls
             // `Call::function` (Windows x64) with `Call::arguments`, under a frame whose unwind
-            // data gives back `Call::frame`'s rip, rsp and nonvolatile registers. Layout at the
+            // data gives back `Call::frame`'s rip, rsp and nonvolatile registers. layout at the
             // call: 0x20 rbx rbp rsi rdi r12-r15, 0x60 xmm6-15, 0x100 `Call::cookie`, 0x110 a
             // machine frame (rip, cs, eflags, rsp, ss).
             ".macro pengvin_seh_call name",
@@ -313,8 +313,8 @@ macro_rules! frames_asm {
             ".short 0x27f",
             ".short 0",
 
-            // The frames' unwind data: from the frame's rsp, xmm6-15, then rbx rbp rsi rdi
-            // r12-r15, then 0x110 bytes, then the machine frame. Every code at prolog offset 0,
+            // the frames' unwind data: from the frame's rsp, xmm6-15, then rbx rbp rsi rdi
+            // r12-r15, then 0x110 bytes, then the machine frame. every code at prolog offset 0,
             // so all of them apply wherever the pc is.
             ".macro pengvin_seh_frame_codes",
             ".byte 0, 0x68",

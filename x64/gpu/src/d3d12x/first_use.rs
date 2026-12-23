@@ -144,8 +144,8 @@ fn origins_whole(body: &[u8]) -> usize {
     at
 }
 
-/// The sibling lock file serializes the journal's initialization, repair, appends and
-/// rewrites across processes. It is never renamed, unlike the journal files.
+/// the sibling lock file serializes the journal's initialization, repair, appends and
+/// rewrites across processes. it is never renamed, unlike the journal files.
 const LOCK: &str = "first-use.lock";
 
 fn locked<T>(dir: &std::path::Path, f: impl FnOnce() -> T) -> std::io::Result<T> {
@@ -180,7 +180,7 @@ fn from_open(
     opened: std::io::Result<File>,
 ) -> (Vec<u8>, bool) {
     let file = match opened {
-        // Only create on NotFound; recreating on other open errors (e.g. EACCES) would truncate an existing journal.
+        // only create on NotFound; recreating on other open errors (e.g. EACCES) would truncate an existing journal.
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(_) => return (Vec::new(), false),
         Ok(file) => Some(file),
@@ -281,7 +281,7 @@ fn word(bytes: &[u8], k: usize) -> u32 {
     u32::from_le_bytes(bytes[4 * k..4 * k + 4].try_into().unwrap())
 }
 
-/// The topology word of a use drawn through our rect stage, as journals have held it since `U80j`.
+/// the topology word of a use drawn through our rect stage, as journals have held it since `U80j`.
 const RECT_RECORD: u32 = 5;
 
 fn targets_bytes(t: &Targets) -> [u8; TARGETS] {
@@ -704,7 +704,7 @@ pub(super) fn keep_stamp(
     object_store::catalog::keep(cache, name, stamp, mode == Descriptors::Indexed, &snapshot)
 }
 
-// Console 16-bit depth+stencil (DXGI 118..=120) maps to D16_UNORM_S8_UINT where supported and falls back
+// console 16-bit depth+stencil (DXGI 118..=120) maps to D16_UNORM_S8_UINT where supported and falls back
 // otherwise; reverse mapping is ambiguous with true 32-bit targets, so shipped journals record where D16_S8 exists.
 pub(crate) fn host_targets(mut targets: Targets, support: crate::vk::image::FormatSupport) -> Targets {
     const D16_S8: u32 = 118;
@@ -1051,7 +1051,7 @@ pub(crate) fn roots_stamp(local: &[u8]) -> Option<blake3::Hash> {
 }
 
 fn roots_stamp_with(local: &[u8], shipped: &[u8]) -> Option<blake3::Hash> {
-    // The build already stamps shipped roots. Check every local row, even overrides later undone.
+    // the build already stamps shipped roots. check every local row, even overrides later undone.
     if let Some(body) = local.strip_prefix(ROOTS_MAGIC)
         && let (rows, []) = body.as_chunks::<ROOT_RECORD>()
     {

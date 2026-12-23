@@ -12,15 +12,15 @@ use crate::image::{Image as LoadedImage, SlotError};
 use super::{Glyph, HookOffsets, Refusal, art, font::Fonts, gamefont, key_caps_with_art};
 
 const TEXT_BUFFER_BYTES: usize = 512;
-/// The largest movie copied: the icon movie is 28 KB (Series 1.0.2.1), and
+/// the largest movie copied: the icon movie is 28 KB (Series 1.0.2.1), and
 /// a larger one costs a copy and a parse on the loading thread for nothing.
 const LARGEST_MOVIE_BYTES: usize = 256 << 10;
 const MOST_DRAWN: usize = 8;
 const MOST_STORED: usize = 64;
-/// A UI runtime string is a pointer to a block, with flags in these bits
+/// a UI runtime string is a pointer to a block, with flags in these bits
 /// (seen in the strings the title passes, Series 1.0.2.1).
 const STRING_FLAG_MASK: usize = 3;
-/// Where the text starts in a string's block, after a size and a count
+/// where the text starts in a string's block, after a size and a count
 /// (seen there too).
 const STRING_TEXT_OFFSET_BYTES: usize = 12;
 
@@ -28,8 +28,8 @@ const STRING_TEXT_OFFSET_BYTES: usize = 12;
 #[derive(Clone, Copy, Debug)]
 struct UiString(usize);
 
-/// The start of what the UI runtime passes to describe the movie it wants:
-/// the kind of request and the movie's name. The parent's path follows, and
+/// the start of what the UI runtime passes to describe the movie it wants:
+/// the kind of request and the movie's name. the parent's path follows, and
 /// is not read.
 #[repr(C)]
 struct Location {
@@ -41,7 +41,7 @@ const _: () = assert!(offset_of!(Location, kind) == 0 && offset_of!(Location, na
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Request {
-    /// Kind 0: the streaming store has just read the movie into memory.
+    /// kind 0: the streaming store has just read the movie into memory.
     HandedOver,
     LoadedByAMovie,
 }
@@ -101,7 +101,7 @@ struct Stored {
     redrawn: &'static [u8],
 }
 
-/// A redrawn movie is never freed: the title may read it for as long as it runs.
+/// a redrawn movie is never freed: the title may read it for as long as it runs.
 /// is never freed: the title may read it for as long as it runs.
 struct Kept {
     drawn: Vec<Drawn>,
@@ -109,7 +109,7 @@ struct Kept {
     stored: Vec<Stored>,
 }
 
-/// Held only to look up or change an entry: never across a call into the
+/// held only to look up or change an entry: never across a call into the
 /// title, a redraw or a log line.
 static KEPT: Mutex<Kept> = Mutex::new(Kept {
     drawn: Vec::new(),
@@ -415,7 +415,7 @@ impl art::TextFonts for KeyCapText<'_> {
     }
 }
 
-/// The largest movie read for fonts (the font library is 0.9 MB, Series 1.0.2.1).
+/// the largest movie read for fonts (the font library is 0.9 MB, Series 1.0.2.1).
 const LARGEST_FONT_MOVIE_BYTES: usize = 16 << 20;
 
 /// # Safety
@@ -498,7 +498,7 @@ fn serve(title: &Title, out: *mut UiString, name: UiString, memory: &InMemory) {
     }
 }
 
-/// The UI runtime calls it from any thread that loads a movie. It takes the
+/// the UI runtime calls it from any thread that loads a movie. it takes the
 /// [`KEPT`] lock to look up or change an entry, and redraws a movie the
 /// store hands over outside it.
 extern "win64" fn movie_address(this: *mut c_void, out: *mut UiString, location: *const Location) {
@@ -539,9 +539,9 @@ extern "win64" fn movie_address(this: *mut c_void, out: *mut UiString, location:
 mod tests {
     use super::icon_into;
 
-    /// Calls `f` as the title does, with the win64 convention: `args` in rcx, rdx, r8 and r9,
+    /// calls `f` as the title does, with the win64 convention: `args` in rcx, rdx, r8 and r9,
     /// 32 bytes of home space, and rsi, rdi and xmm6 holding values the title keeps across the
-    /// call. Gives back rax and what rsi, rdi and xmm6 hold after it.
+    /// call. gives back rax and what rsi, rdi and xmm6 hold after it.
     fn call_as_the_title(f: usize, args: [u64; 4]) -> (u64, u64, u64, [u64; 2]) {
         use std::arch::x86_64::{__m128i, _mm_set_epi64x, _mm_storeu_si128};
         let (mut rsi, mut rdi) = (0x5151_5151_5151_5151u64, 0xd1d1_d1d1_d1d1_d1d1u64);
