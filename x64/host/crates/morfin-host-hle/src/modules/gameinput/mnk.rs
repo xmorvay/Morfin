@@ -1,4 +1,4 @@
-//! Mouse and keyboard as a pad, from `bindings.ini` (`LARP_MNK_BINDINGS`,
+//! Mouse and keyboard as a pad, from `bindings.ini` (`MORFIN_MNK_BINDINGS`,
 //! the file's path; unset or a file that does not read: off). Ported from
 //! Darner's `mnk.rs` (v2026.12.04.01): keys and mouse buttons press the
 //! pad's buttons, triggers and left stick as the file binds them; the
@@ -1819,13 +1819,13 @@ fn resolve_bindings_path(
 }
 
 fn fallback_base() -> Option<PathBuf> {
-    std::env::var_os("LARP_DATA_DIR")
+    std::env::var_os("MORFIN_DATA_DIR")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("LOCALAPPDATA").map(PathBuf::from))
 }
 
 fn configured_path() -> (PathBuf, bool) {
-    let env_path = std::env::var_os("LARP_MNK_BINDINGS").map(PathBuf::from);
+    let env_path = std::env::var_os("MORFIN_MNK_BINDINGS").map(PathBuf::from);
     let exe_dir = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(Path::to_path_buf));
@@ -1843,12 +1843,12 @@ fn store() -> Option<&'static LiveStore> {
     static STORE: OnceLock<Option<LiveStore>> = OnceLock::new();
     STORE
         .get_or_init(|| {
-            if std::env::var("LARP_MNK")
+            if std::env::var("MORFIN_MNK")
                 .ok()
                 .and_then(|v| flag(&v))
                 == Some(false)
             {
-                tracing::info!("mouse and keyboard: off (LARP_MNK=0)");
+                tracing::info!("mouse and keyboard: off (MORFIN_MNK=0)");
                 return None;
             }
             let (mut path, exists) = configured_path();
@@ -1980,7 +1980,7 @@ impl BindingWatch {
 }
 
 #[cfg(test)]
-const BRACKET_TEST_CHILD: &str = "LARP_TEST_BRACKET_STEPS";
+const BRACKET_TEST_CHILD: &str = "MORFIN_TEST_BRACKET_STEPS";
 
 fn watch_bindings() {
     // Keep the isolated bracket test's external edit pending until the keypress.
@@ -5479,7 +5479,7 @@ fn pad_cursor_hidden(was_hidden: bool, pad: bool, keyboard: bool, free: bool) ->
 pub(super) fn update_pad_cursor(pad: bool, keyboard: bool) {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     if !*ENABLED.get_or_init(|| {
-        std::env::var("LARP_HIDE_PAD_CURSOR").is_ok_and(|s| flag(&s) == Some(true))
+        std::env::var("MORFIN_HIDE_PAD_CURSOR").is_ok_and(|s| flag(&s) == Some(true))
     }) {
         return;
     }
@@ -5725,7 +5725,7 @@ mod tests {
     // Run in a child so the process-wide store and watcher use a private file.
     #[test]
     fn watch_external_saves() {
-        if std::env::var_os("LARP_TEST_BINDINGS_CHILD").is_none() {
+        if std::env::var_os("MORFIN_TEST_BINDINGS_CHILD").is_none() {
             let path =
                 std::env::temp_dir().join(format!("morfin-bindings-{}.ini", std::process::id()));
             save_atomic(&path, "MoveUp = W\n").unwrap();
@@ -5734,19 +5734,19 @@ mod tests {
                     "--exact",
                     "modules::gameinput::mnk::tests::watch_external_saves",
                 ])
-                .env("LARP_TEST_BINDINGS_CHILD", &path)
-                .env("LARP_MNK", "1")
-                .env("LARP_MNK_BINDINGS", &path)
+                .env("MORFIN_TEST_BINDINGS_CHILD", &path)
+                .env("MORFIN_MNK", "1")
+                .env("MORFIN_MNK_BINDINGS", &path)
                 .status()
                 .unwrap();
             std::fs::remove_file(path).unwrap();
             assert!(status.success());
             return;
         }
-        let path = PathBuf::from(std::env::var_os("LARP_TEST_BINDINGS_CHILD").unwrap());
+        let path = PathBuf::from(std::env::var_os("MORFIN_TEST_BINDINGS_CHILD").unwrap());
         assert_eq!(
             path,
-            PathBuf::from(std::env::var_os("LARP_MNK_BINDINGS").unwrap())
+            PathBuf::from(std::env::var_os("MORFIN_MNK_BINDINGS").unwrap())
         );
         assert_eq!(path.parent(), Some(std::env::temp_dir().as_path()));
         let forward = || load_bindings().unwrap().axes[5].clone();
@@ -5831,7 +5831,7 @@ mod tests {
         // The live store and sensitivity are process-wide. Use a fresh store
         // and a private bindings.ini for the actual hotkey/save/reload path.
         if std::env::var_os(BRACKET_TEST_CHILD).is_some() {
-            let ini = PathBuf::from(std::env::var_os("LARP_MNK_BINDINGS").unwrap());
+            let ini = PathBuf::from(std::env::var_os("MORFIN_MNK_BINDINGS").unwrap());
             assert!(ini.starts_with(std::env::temp_dir()));
             assert_eq!(bindings_path(), Some(ini.clone()));
             let check = |expected: f32| {
@@ -5889,8 +5889,8 @@ mod tests {
                 std::thread::current().name().unwrap(),
                 "--nocapture",
             ])
-            .env("LARP_MNK", "1")
-            .env("LARP_MNK_BINDINGS", dir.join("bindings.ini"))
+            .env("MORFIN_MNK", "1")
+            .env("MORFIN_MNK_BINDINGS", dir.join("bindings.ini"))
             .env(BRACKET_TEST_CHILD, "1")
             .output()
             .unwrap();
@@ -6697,7 +6697,7 @@ mod tests {
 
     #[test]
     fn trq_catalog_audit() {
-        let Some(path) = std::env::var_os("LARP_PROMPT_AUDIT") else {
+        let Some(path) = std::env::var_os("MORFIN_PROMPT_AUDIT") else {
             return;
         };
         let mut labels = KeyboardLabels {
@@ -9725,7 +9725,7 @@ pub(crate) fn reset_binding(meta: &ControlMeta) -> Result<PathBuf, String> {
 
 impl PromptMode {
     pub fn from_env() -> Option<Self> {
-        let raw = std::env::var("LARP_PROMPTS").ok()?;
+        let raw = std::env::var("MORFIN_PROMPTS").ok()?;
         match raw.trim().to_ascii_lowercase().as_str() {
             "off" | "0" | "none" => Some(Self::Xbox),
             _ => Self::parse(&raw),

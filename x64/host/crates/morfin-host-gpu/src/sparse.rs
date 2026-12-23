@@ -255,18 +255,18 @@ fn tier(device: &ID3D12Device) -> i32 {
     // (PR #204). Leave Radeon and native Windows on their existing path.
     let whole = crate::vendor::policy().whole_buffers;
     if whole && tier >= D3D12_TILED_RESOURCES_TIER_1.0 {
-        tracing::info!(tier, "LARP_WINE_NO_SPARSE: using whole buffers");
+        tracing::info!(tier, "MORFIN_WINE_NO_SPARSE: using whole buffers");
         TIER.store(0, Ordering::Relaxed);
         return 0;
     }
-    // `LARP_RT_WHOLE`: the buffers are made whole whatever the device has, for a frame
+    // `MORFIN_RT_WHOLE`: the buffers are made whole whatever the device has, for a frame
     // capture: a replay builds the structures again in buffers it maps itself, and one of a
     // capture with reserved buffers stopped the card in a structure build (NVIDIA Nsight
     // Graphics 2026.4 under Proton; whether the mappings are why is not shown).
-    if tier >= D3D12_TILED_RESOURCES_TIER_1.0 && std::env::var_os("LARP_RT_WHOLE").is_some() {
+    if tier >= D3D12_TILED_RESOURCES_TIER_1.0 && std::env::var_os("MORFIN_RT_WHOLE").is_some() {
         tracing::info!(
             tier,
-            "LARP_RT_WHOLE: ray tracing's structure memory and positions' pool are made whole although the host \
+            "MORFIN_RT_WHOLE: ray tracing's structure memory and positions' pool are made whole although the host \
              device has tiled resources"
         );
         tier = 0;

@@ -203,7 +203,7 @@ impl CommandTiming {
     }
 }
 
-/// With `LARP_GPU_TIMING`: the commands' time on the card since the last
+/// With `MORFIN_GPU_TIMING`: the commands' time on the card since the last
 /// line by what they ran (a pipeline, or the kind of command).
 static COMMANDS_BY_WORK: Mutex<Option<HashMap<String, CommandTiming>>> = Mutex::new(None);
 

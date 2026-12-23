@@ -30,7 +30,7 @@
 //! refer to a usable blob for a different pipeline. When entries change,
 //! `super::blobs::save_created` publishes the whole file by atomic rename.
 //!
-//! `LARP_WARM_MANIFEST` (read as `morfin_host_core::switch::word_in` reads a word):
+//! `MORFIN_WARM_MANIFEST` (read as `morfin_host_core::switch::word_in` reads a word):
 //! unset, empty, `1`, `on`, `true` or `yes` on; `0`, `off`, `false` or `no`
 //! off; `verify` makes each pipeline the manifest would pass over anyway and
 //! warns of an entry whose name differs. Any other value warns and is on.
@@ -64,260 +64,260 @@ const RUNTIME_ONLY: &[&str] = &[
     // is made ahead and its slot held, or the young ones only counted. It
     // is read at record time and reaches no pipeline's description, so an
     // A/B of it keeps the manifest.
-    "LARP_VIEW_AGE",
+    "MORFIN_VIEW_AGE",
     // These waits affect command recording only, never the pipeline description.
-    "LARP_RTAS_COPY_BARRIER",
+    "MORFIN_RTAS_COPY_BARRIER",
     // Profile storage is independent of pipeline descriptions. The actual
     // post-processing settings are hashed separately in identity_now.
-    "LARP_DATA_DIR",
-    "LARP_LOADED_DETILE",
-    "LARP_SDL",
-    "LARP_UPLOAD_ARENA_SHARED",
-    "LARP_UPLOAD_ARENA_AHEAD",
-    "LARP_HEAP_GROW_ONE",
-    "LARP_UPLOAD_HEAP_RETAIN",
-    "LARP_HOST_RAM_FLOOR_MB",
-    "LARP_ASYNC_RESIDENT",
-    "LARP_MIPS_READ_POOL",
-    "LARP_ADAPTIVE_MIP_LIMITS",
-    "LARP_TEXTURE_ALLOC_INFO_CACHE",
-    "LARP_TEXTURE_AT_CACHE",
-    "LARP_TEXHEAP_FAST_SEARCH",
-    "LARP_CARD_HEAP_MB",
-    "LARP_GEOMETRY_CHUNK_MB",
-    "LARP_GEOMETRY_FULLEST_FIRST",
-    "LARP_FED_DIRECT",
-    "LARP_RT_TRANSIENT_POOL",
-    "LARP_RT_COMPACT_SEGREGATE",
-    "LARP_RT_SCOPED_BARRIERS",
-    "LARP_RT_PREBUILD_MEMO",
-    "LARP_INDIRECT_ADAPTIVE_SPLIT",
-    "LARP_TEXTURE_ASYNC_UPLOAD",
-    "LARP_CARD_PRELUDE",
-    "LARP_SAFECOPY_SSE2_CUTOFF",
-    "LARP_DSTORAGE_STARVATION_GUARD",
-    "LARP_OPUS_AVX2_SILK",
-    "LARP_HOT_FLAGS_CACHE",
-    "LARP_THIN_BOOST_CAP_STREAMING",
-    "LARP_THIN_STEAL_SMALLEST",
-    "LARP_THIN_PREFIX_FLUSH",
-    "LARP_STAGE_QUICK_META",
-    "LARP_COPY_SIMPLE_FAST_WRITE",
-    "LARP_COMPACT_TRANSIENT_CACHE",
-    "LARP_SWAP_BUFFERS",
-    "LARP_BUFFER_SEQ_ISOLATE",
-    "LARP_POOL_PACK",
-    "LARP_UHD_PACK",
-    "LARP_PLACED_UNMAP_EVICT",
-    "LARP_EVIDENCE_TELEMETRY",
-    "LARP_EVIDENCE_INVENTORY",
-    "LARP_EVIDENCE_TEST_SOURCE_FALLBACK",
-    "LARP_TEX_BLOCK_MB",
-    "LARP_RECORD_PRIORITY",
-    "LARP_TITLE_PRIORITY_MAX",
-    "LARP_CORES",
-    "LARP_AUDIO_CORES",
-    "LARP_AUDIO_LOGICAL_CAP",
-    "LARP_AUDIO_MMCSS",
-    "LARP_AUDIO_TIMING",
-    "LARP_MIXER_CADENCE",
-    "LARP_THIN_PRIORITY",
-    "LARP_THIN_CORES",
-    "LARP_THIN_THREADS",
-    "LARP_THIN_EARLY_PRIORITY",
-    "LARP_THIN_LARGEST_FIRST",
-    "LARP_THIN_STREAM_YIELD",
-    "LARP_SL_REFLEX_LIMIT",
-    "LARP_SL_REFLEX_MARKERS_OPT",
-    "LARP_SL_REFLEX_SLEEP",
-    "LARP_D3D12_BG_MODE",
-    "LARP_REFLEX_WITH_XEFG",
-    "LARP_REFLEX_CPU_SLEEP",
-    "LARP_THIN_TRACE_MS",
-    "LARP_PSO_BIND_TRACE_US",
-    "LARP_PSO_PREBIND",
-    "LARP_BG_ECORES",
-    "LARP_PIPELINE_BANNER",
+    "MORFIN_DATA_DIR",
+    "MORFIN_LOADED_DETILE",
+    "MORFIN_SDL",
+    "MORFIN_UPLOAD_ARENA_SHARED",
+    "MORFIN_UPLOAD_ARENA_AHEAD",
+    "MORFIN_HEAP_GROW_ONE",
+    "MORFIN_UPLOAD_HEAP_RETAIN",
+    "MORFIN_HOST_RAM_FLOOR_MB",
+    "MORFIN_ASYNC_RESIDENT",
+    "MORFIN_MIPS_READ_POOL",
+    "MORFIN_ADAPTIVE_MIP_LIMITS",
+    "MORFIN_TEXTURE_ALLOC_INFO_CACHE",
+    "MORFIN_TEXTURE_AT_CACHE",
+    "MORFIN_TEXHEAP_FAST_SEARCH",
+    "MORFIN_CARD_HEAP_MB",
+    "MORFIN_GEOMETRY_CHUNK_MB",
+    "MORFIN_GEOMETRY_FULLEST_FIRST",
+    "MORFIN_FED_DIRECT",
+    "MORFIN_RT_TRANSIENT_POOL",
+    "MORFIN_RT_COMPACT_SEGREGATE",
+    "MORFIN_RT_SCOPED_BARRIERS",
+    "MORFIN_RT_PREBUILD_MEMO",
+    "MORFIN_INDIRECT_ADAPTIVE_SPLIT",
+    "MORFIN_TEXTURE_ASYNC_UPLOAD",
+    "MORFIN_CARD_PRELUDE",
+    "MORFIN_SAFECOPY_SSE2_CUTOFF",
+    "MORFIN_DSTORAGE_STARVATION_GUARD",
+    "MORFIN_OPUS_AVX2_SILK",
+    "MORFIN_HOT_FLAGS_CACHE",
+    "MORFIN_THIN_BOOST_CAP_STREAMING",
+    "MORFIN_THIN_STEAL_SMALLEST",
+    "MORFIN_THIN_PREFIX_FLUSH",
+    "MORFIN_STAGE_QUICK_META",
+    "MORFIN_COPY_SIMPLE_FAST_WRITE",
+    "MORFIN_COMPACT_TRANSIENT_CACHE",
+    "MORFIN_SWAP_BUFFERS",
+    "MORFIN_BUFFER_SEQ_ISOLATE",
+    "MORFIN_POOL_PACK",
+    "MORFIN_UHD_PACK",
+    "MORFIN_PLACED_UNMAP_EVICT",
+    "MORFIN_EVIDENCE_TELEMETRY",
+    "MORFIN_EVIDENCE_INVENTORY",
+    "MORFIN_EVIDENCE_TEST_SOURCE_FALLBACK",
+    "MORFIN_TEX_BLOCK_MB",
+    "MORFIN_RECORD_PRIORITY",
+    "MORFIN_TITLE_PRIORITY_MAX",
+    "MORFIN_CORES",
+    "MORFIN_AUDIO_CORES",
+    "MORFIN_AUDIO_LOGICAL_CAP",
+    "MORFIN_AUDIO_MMCSS",
+    "MORFIN_AUDIO_TIMING",
+    "MORFIN_MIXER_CADENCE",
+    "MORFIN_THIN_PRIORITY",
+    "MORFIN_THIN_CORES",
+    "MORFIN_THIN_THREADS",
+    "MORFIN_THIN_EARLY_PRIORITY",
+    "MORFIN_THIN_LARGEST_FIRST",
+    "MORFIN_THIN_STREAM_YIELD",
+    "MORFIN_SL_REFLEX_LIMIT",
+    "MORFIN_SL_REFLEX_MARKERS_OPT",
+    "MORFIN_SL_REFLEX_SLEEP",
+    "MORFIN_D3D12_BG_MODE",
+    "MORFIN_REFLEX_WITH_XEFG",
+    "MORFIN_REFLEX_CPU_SLEEP",
+    "MORFIN_THIN_TRACE_MS",
+    "MORFIN_PSO_BIND_TRACE_US",
+    "MORFIN_PSO_PREBIND",
+    "MORFIN_BG_ECORES",
+    "MORFIN_PIPELINE_BANNER",
     // Scheduling and input switches do not change a PSO (hodenbaer #1201).
-    "LARP_PIPELINE_WORKERS",
-    "LARP_PIPELINE_RECOVERY",
+    "MORFIN_PIPELINE_WORKERS",
+    "MORFIN_PIPELINE_RECOVERY",
     // How a submission is split for the queue (`host::sendprep`).
-    "LARP_SEND_AS_PREPARED",
-    "LARP_SEND_AS_PREPARED_PARTS",
-    "LARP_SEND_AS_PREPARED_MIN_WEIGHT",
-    "LARP_SEND_AS_PREPARED_MAX_INFLIGHT",
-    "LARP_DEFER_CLOSE",
+    "MORFIN_SEND_AS_PREPARED",
+    "MORFIN_SEND_AS_PREPARED_PARTS",
+    "MORFIN_SEND_AS_PREPARED_MIN_WEIGHT",
+    "MORFIN_SEND_AS_PREPARED_MAX_INFLIGHT",
+    "MORFIN_DEFER_CLOSE",
     "VODKA_BATCH_DETILE",
-    "LARP_SYNC_LOG",
-    "LARP_NV_COMPILER_PRIO",
-    "LARP_LAZY_PIPELINES",
-    "LARP_LAZY_DRAWN_REPLAY",
-    "LARP_CUT_PSO_PRELOAD",
-    "LARP_WARM_SIBLINGS",
-    "LARP_IN_WORLD_PIPELINE_WORKERS",
-    "LARP_HITCH_MS",
-    "LARP_RR_PREWARM_SR",
-    "LARP_RR_FRESH_FRAMES",
-    "LARP_PREPARE_FORCE_PIPELINES",
-    "LARP_PRELOAD",
-    "LARP_KEEP_GRAPHICS_PIPELINES",
-    "LARP_DRIVER_CACHE_TRIM", "LARP_KEEP_MIN_FREE_MB",
-    "LARP_TILES_AFTER_COPIES", "LARP_COMPILER_GUARD",
+    "MORFIN_SYNC_LOG",
+    "MORFIN_NV_COMPILER_PRIO",
+    "MORFIN_LAZY_PIPELINES",
+    "MORFIN_LAZY_DRAWN_REPLAY",
+    "MORFIN_CUT_PSO_PRELOAD",
+    "MORFIN_WARM_SIBLINGS",
+    "MORFIN_IN_WORLD_PIPELINE_WORKERS",
+    "MORFIN_HITCH_MS",
+    "MORFIN_RR_PREWARM_SR",
+    "MORFIN_RR_FRESH_FRAMES",
+    "MORFIN_PREPARE_FORCE_PIPELINES",
+    "MORFIN_PRELOAD",
+    "MORFIN_KEEP_GRAPHICS_PIPELINES",
+    "MORFIN_DRIVER_CACHE_TRIM", "MORFIN_KEEP_MIN_FREE_MB",
+    "MORFIN_TILES_AFTER_COPIES", "MORFIN_COMPILER_GUARD",
     // Resource placement and which thread records the same command lists.
-    "LARP_PLACE_MOVE", "LARP_COPY_ADMIT_RESERVE_MB", "LARP_COPY_SLAB_BUDGET", "LARP_COPY_SLAB_BINS", "LARP_COPY_SLAB_REUSE",
-    "LARP_BIND_SPARE_TRIM", "LARP_IDLE_INDIRECT_CAP_MB",
-    "LARP_ASYNC_CLOSE", "LARP_CBV_SCRATCH_REUSE", "LARP_SECONDARY_MIP_BIAS",
-    "LARP_SHADOW_SLABS", "LARP_COPY_SLAB", "LARP_DEFER_LISTS", "LARP_ALLOCATOR_RESETS",
-    "LARP_KEEP_DRAWN_PIPELINES",
-    "LARP_KEEP_WORLD_LOAD",
-    "LARP_KEPT_MIPS_MB",
-    "LARP_QUAD_PREWARM",
-    "LARP_QUAD_VARIANT_WAIT",
-    "LARP_PIPELINE_WAIT_MS",
-    "LARP_PIPELINE_HOLD_PRIORITY",
-    "LARP_PIPELINE_BLOBS_MEMORY_MB",
-    "LARP_WORKER_STACK_MB",
-    "LARP_LOG",
-    "LARP_LOG_FILE",
-    "LARP_CARD_TIMES",
+    "MORFIN_PLACE_MOVE", "MORFIN_COPY_ADMIT_RESERVE_MB", "MORFIN_COPY_SLAB_BUDGET", "MORFIN_COPY_SLAB_BINS", "MORFIN_COPY_SLAB_REUSE",
+    "MORFIN_BIND_SPARE_TRIM", "MORFIN_IDLE_INDIRECT_CAP_MB",
+    "MORFIN_ASYNC_CLOSE", "MORFIN_CBV_SCRATCH_REUSE", "MORFIN_SECONDARY_MIP_BIAS",
+    "MORFIN_SHADOW_SLABS", "MORFIN_COPY_SLAB", "MORFIN_DEFER_LISTS", "MORFIN_ALLOCATOR_RESETS",
+    "MORFIN_KEEP_DRAWN_PIPELINES",
+    "MORFIN_KEEP_WORLD_LOAD",
+    "MORFIN_KEPT_MIPS_MB",
+    "MORFIN_QUAD_PREWARM",
+    "MORFIN_QUAD_VARIANT_WAIT",
+    "MORFIN_PIPELINE_WAIT_MS",
+    "MORFIN_PIPELINE_HOLD_PRIORITY",
+    "MORFIN_PIPELINE_BLOBS_MEMORY_MB",
+    "MORFIN_WORKER_STACK_MB",
+    "MORFIN_LOG",
+    "MORFIN_LOG_FILE",
+    "MORFIN_CARD_TIMES",
     // Private recording paths, sample position and pacing have no effect
     // on translated title shaders or the pipeline descriptions they use.
-    "LARP_CAPTURE",
-    "LARP_CAPTURE_FULLRES",
-    "LARP_CAPTURE_WORLD",
-    "LARP_CAPTURE_WORLD_EVERY",
-    "LARP_CAPTURE_FRAMES",
-    "LARP_REPLAY_CAPTURE",
-    "LARP_REPLAY_AFTER",
-    "LARP_REPLAY_LIVE",
-    "LARP_REPLAY_UNPACED",
-    "LARP_TABLE_REPLAY_CAPTURE",
-    "LARP_TABLE_REPLAY_AFTER",
-    "LARP_TRACY_FINE",
-    "LARP_TRACY_WAIT",
-    "LARP_WARM_MANIFEST",
-    "LARP_STALL_S",
-    "LARP_STACKS",
-    "LARP_STACKS_AT_KILL",
-    "LARP_TITLE_WATCHDOG",
-    "LARP_SUBMIT_AHEAD",
-    "LARP_HIDE_PIPELINE_BANNER",
-    "LARP_GAME_LANGUAGE",
-    "LARP_WEATHER",
-    "LARP_WEATHER_FIX",
-    "LARP_RAIN_FIX",
-    "LARP_VSYNC",
-    "LARP_NO_TEARING",
-    "LARP_PERF_OVERLAY",
-    "LARP_PANEL_SCALE",
-    "LARP_HDR_PAPER_WHITE",
-    "LARP_HDR_MAX_NITS",
-    "LARP_HDR_REFRESH",
-    "LARP_OVERLAY_THEME",
-    "LARP_SHARPENING",
-    "LARP_SHARPENER",
-    "LARP_SHARPEN_RCAS_TILE",
-    "LARP_DLSS_PRESET",
-    "LARP_XESS_FG",
+    "MORFIN_CAPTURE",
+    "MORFIN_CAPTURE_FULLRES",
+    "MORFIN_CAPTURE_WORLD",
+    "MORFIN_CAPTURE_WORLD_EVERY",
+    "MORFIN_CAPTURE_FRAMES",
+    "MORFIN_REPLAY_CAPTURE",
+    "MORFIN_REPLAY_AFTER",
+    "MORFIN_REPLAY_LIVE",
+    "MORFIN_REPLAY_UNPACED",
+    "MORFIN_TABLE_REPLAY_CAPTURE",
+    "MORFIN_TABLE_REPLAY_AFTER",
+    "MORFIN_TRACY_FINE",
+    "MORFIN_TRACY_WAIT",
+    "MORFIN_WARM_MANIFEST",
+    "MORFIN_STALL_S",
+    "MORFIN_STACKS",
+    "MORFIN_STACKS_AT_KILL",
+    "MORFIN_TITLE_WATCHDOG",
+    "MORFIN_SUBMIT_AHEAD",
+    "MORFIN_HIDE_PIPELINE_BANNER",
+    "MORFIN_GAME_LANGUAGE",
+    "MORFIN_WEATHER",
+    "MORFIN_WEATHER_FIX",
+    "MORFIN_RAIN_FIX",
+    "MORFIN_VSYNC",
+    "MORFIN_NO_TEARING",
+    "MORFIN_PERF_OVERLAY",
+    "MORFIN_PANEL_SCALE",
+    "MORFIN_HDR_PAPER_WHITE",
+    "MORFIN_HDR_MAX_NITS",
+    "MORFIN_HDR_REFRESH",
+    "MORFIN_OVERLAY_THEME",
+    "MORFIN_SHARPENING",
+    "MORFIN_SHARPENER",
+    "MORFIN_SHARPEN_RCAS_TILE",
+    "MORFIN_DLSS_PRESET",
+    "MORFIN_XESS_FG",
     // Frame pacing and memory reporting do not change pipeline descriptions.
-    "LARP_FRAME_RATE",
-    "LARP_FRAME_CATCH_UP",
-    "LARP_FLIP_REBASE",
-    "LARP_PRESENT_MAX_INFLIGHT",
-    "LARP_MEM_LOG",
-    "LARP_INSTANCE_LIST_GUARD",
-    "LARP_RECORD_POOL",
-    "LARP_NR_DIRECT_LEGACY",
+    "MORFIN_FRAME_RATE",
+    "MORFIN_FRAME_CATCH_UP",
+    "MORFIN_FLIP_REBASE",
+    "MORFIN_PRESENT_MAX_INFLIGHT",
+    "MORFIN_MEM_LOG",
+    "MORFIN_INSTANCE_LIST_GUARD",
+    "MORFIN_RECORD_POOL",
+    "MORFIN_NR_DIRECT_LEGACY",
     // Input and prompts. Keep these exact so an unrelated new switch
     // still participates in the identity by default.
-    "LARP_MOUSE_RAW_THREAD",
-    "LARP_INPUT_SCRIPT",
-    "LARP_CONTROLS",
-    "LARP_PROMPTS",
-    "LARP_MNK_BINDINGS",
-    "LARP_DS_TRIGGERS",
-    "LARP_DS_TRIGGER_STRENGTH",
-    "LARP_DS_TRIGGER_RUMBLE",
-    "LARP_DS_HAPTICS",
-    "LARP_DS_LIGHTBAR",
-    "LARP_DS_TOUCHPAD",
-    "LARP_DS_SDL",
+    "MORFIN_MOUSE_RAW_THREAD",
+    "MORFIN_INPUT_SCRIPT",
+    "MORFIN_CONTROLS",
+    "MORFIN_PROMPTS",
+    "MORFIN_MNK_BINDINGS",
+    "MORFIN_DS_TRIGGERS",
+    "MORFIN_DS_TRIGGER_STRENGTH",
+    "MORFIN_DS_TRIGGER_RUMBLE",
+    "MORFIN_DS_HAPTICS",
+    "MORFIN_DS_LIGHTBAR",
+    "MORFIN_DS_TOUCHPAD",
+    "MORFIN_DS_SDL",
     // Store entitlements, the DirectStorage cap and queue/thread layout.
-    "LARP_OWNED",
-    "LARP_DSTORAGE_CACHE_GB",
-    "LARP_DSTORAGE_PRIORITY",
-    "LARP_INFLATE_CACHE_MB",
-    "LARP_INFLATE_STATS",
-    "LARP_ARENA_KEEP",
-    "LARP_SUBRENDER_WORKERS",
-    "LARP_ASYNC_COMPUTE",
-    "LARP_ASYNC_PRELUDE_SPLIT",
-    "LARP_CARD_CLOCK",
-    "LARP_HEAP_DIRECT",
-    "LARP_HEAP_SCATTER",
-    "LARP_HEAP_GAP",
-    "LARP_DSTORAGE_STORE_ZLIB",
-    "LARP_DSTORAGE_ZLIB_CAP_MB",
-    "LARP_INFLATE",
-    "LARP_DSTORAGE_CACHE_CHECK",
-    "LARP_STAGED_MEMO",
-    "LARP_TRANSIENT_TABLE_CACHE",
-    "LARP_BUNDLE_RECORD_CACHE",
-    "LARP_DSP_SIMD",
-    "LARP_OBJECT_DIRECT",
-    "LARP_BARRIER_MERGE",
-    "LARP_TRANSITION_RUNS",
-    "LARP_COALESCE_LIST_BARRIERS",
-    "LARP_COALESCE_MIXED_BARRIERS",
-    "LARP_STRIPED_SWEEP",
-    "LARP_VIEW_STRIPES",
-    "LARP_UPLOAD_TAILS",
-    "LARP_SHED_DXIL",
-    "LARP_COMPACT_TEXTURES",
-    "LARP_COMPACT_TIMING",
-    "LARP_GPU_DETILE",
-    "LARP_DLSS_KEEP_SR",
-    "LARP_DLSS_BIAS_MASK",
-    "LARP_MMCSS_RELAY",
-    "LARP_ALIAS_TILED",
-    "LARP_ALIAS_SHARE",
-    "LARP_ALIAS_OWN",
-    "LARP_ALIAS_WHOLE",
-    "LARP_ALIAS_SHARE_MIN",
+    "MORFIN_OWNED",
+    "MORFIN_DSTORAGE_CACHE_GB",
+    "MORFIN_DSTORAGE_PRIORITY",
+    "MORFIN_INFLATE_CACHE_MB",
+    "MORFIN_INFLATE_STATS",
+    "MORFIN_ARENA_KEEP",
+    "MORFIN_SUBRENDER_WORKERS",
+    "MORFIN_ASYNC_COMPUTE",
+    "MORFIN_ASYNC_PRELUDE_SPLIT",
+    "MORFIN_CARD_CLOCK",
+    "MORFIN_HEAP_DIRECT",
+    "MORFIN_HEAP_SCATTER",
+    "MORFIN_HEAP_GAP",
+    "MORFIN_DSTORAGE_STORE_ZLIB",
+    "MORFIN_DSTORAGE_ZLIB_CAP_MB",
+    "MORFIN_INFLATE",
+    "MORFIN_DSTORAGE_CACHE_CHECK",
+    "MORFIN_STAGED_MEMO",
+    "MORFIN_TRANSIENT_TABLE_CACHE",
+    "MORFIN_BUNDLE_RECORD_CACHE",
+    "MORFIN_DSP_SIMD",
+    "MORFIN_OBJECT_DIRECT",
+    "MORFIN_BARRIER_MERGE",
+    "MORFIN_TRANSITION_RUNS",
+    "MORFIN_COALESCE_LIST_BARRIERS",
+    "MORFIN_COALESCE_MIXED_BARRIERS",
+    "MORFIN_STRIPED_SWEEP",
+    "MORFIN_VIEW_STRIPES",
+    "MORFIN_UPLOAD_TAILS",
+    "MORFIN_SHED_DXIL",
+    "MORFIN_COMPACT_TEXTURES",
+    "MORFIN_COMPACT_TIMING",
+    "MORFIN_GPU_DETILE",
+    "MORFIN_DLSS_KEEP_SR",
+    "MORFIN_DLSS_BIAS_MASK",
+    "MORFIN_MMCSS_RELAY",
+    "MORFIN_ALIAS_TILED",
+    "MORFIN_ALIAS_SHARE",
+    "MORFIN_ALIAS_OWN",
+    "MORFIN_ALIAS_WHOLE",
+    "MORFIN_ALIAS_SHARE_MIN",
     // SDK discovery paths do not change the title's pipeline descriptions.
-    "LARP_DLSS_PATH",
-    "LARP_FSR_PATH",
-    "LARP_XESS_PATH",
-    "LARP_LATEWARP_PATH",
+    "MORFIN_DLSS_PATH",
+    "MORFIN_FSR_PATH",
+    "MORFIN_XESS_PATH",
+    "MORFIN_LATEWARP_PATH",
     // CPU scheduling, audio, streaming and promoted-stage cache knobs.
-    "LARP_DISABLE_ECOQOS",
-    "LARP_PROMOTED_STAGE_CACHE",
-    "LARP_HEAP_PASS_DEFER_WAIT",
-    "LARP_ENTRY_BUSY_DIRECT",
-    "LARP_TEXEVENT_THREADS",
-    "LARP_XMA_SIMD",
-    "LARP_SUBRENDER_LPT",
-    "LARP_SUBRENDER_FAST_POP",
-    "LARP_SUBRENDER_A2_FIRST",
-    "LARP_SUBRENDER_BOOST_PRIORITY",
-    "LARP_LPT_HOIST_DEP",
-    "LARP_LPT_DYNAMIC_POP",
-    "LARP_LIGHTING_SPLIT",
-    "LARP_LIGHTING_SPLIT_3WAY",
-    "LARP_LIGHTING_SPLIT_4WAY",
-    "LARP_LIGHTING_3WAY_SYNC",
-    "LARP_LIGHTING_BOOST",
-    "LARP_LIGHTING_PROF",
-    "LARP_P11_SPLIT",
-    "LARP_RT_PHASE_BOOST",
-    "LARP_RT_COMPACT_PREBUILT",
-    "LARP_RT_COMPACT_MOST",
-    "LARP_RT_SLAB_HEAPS",
+    "MORFIN_DISABLE_ECOQOS",
+    "MORFIN_PROMOTED_STAGE_CACHE",
+    "MORFIN_HEAP_PASS_DEFER_WAIT",
+    "MORFIN_ENTRY_BUSY_DIRECT",
+    "MORFIN_TEXEVENT_THREADS",
+    "MORFIN_XMA_SIMD",
+    "MORFIN_SUBRENDER_LPT",
+    "MORFIN_SUBRENDER_FAST_POP",
+    "MORFIN_SUBRENDER_A2_FIRST",
+    "MORFIN_SUBRENDER_BOOST_PRIORITY",
+    "MORFIN_LPT_HOIST_DEP",
+    "MORFIN_LPT_DYNAMIC_POP",
+    "MORFIN_LIGHTING_SPLIT",
+    "MORFIN_LIGHTING_SPLIT_3WAY",
+    "MORFIN_LIGHTING_SPLIT_4WAY",
+    "MORFIN_LIGHTING_3WAY_SYNC",
+    "MORFIN_LIGHTING_BOOST",
+    "MORFIN_LIGHTING_PROF",
+    "MORFIN_P11_SPLIT",
+    "MORFIN_RT_PHASE_BOOST",
+    "MORFIN_RT_COMPACT_PREBUILT",
+    "MORFIN_RT_COMPACT_MOST",
+    "MORFIN_RT_SLAB_HEAPS",
 ];
 /// Nor do those with these prefixes.
-const RUNTIME_ONLY_PREFIXES: [&str; 3] = ["LARP_PRELOAD_", "LARP_LOG_", "LARP_FRAME_WARP"];
+const RUNTIME_ONLY_PREFIXES: [&str; 3] = ["MORFIN_PRELOAD_", "MORFIN_LOG_", "MORFIN_FRAME_WARP"];
 
-/// `LARP_WARM_MANIFEST`.
+/// `MORFIN_WARM_MANIFEST`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Mode {
     Off,
@@ -325,10 +325,10 @@ pub(crate) enum Mode {
     Verify,
 }
 
-/// The words `LARP_WARM_MANIFEST` takes.
+/// The words `MORFIN_WARM_MANIFEST` takes.
 const WORDS: [&str; 9] = ["0", "off", "false", "no", "1", "on", "true", "yes", "verify"];
 
-/// `LARP_WARM_MANIFEST`'s mode: on unless an off word or `verify`; a value
+/// `MORFIN_WARM_MANIFEST`'s mode: on unless an off word or `verify`; a value
 /// that is none of [`WORDS`] warns and is on.
 fn parse_mode(value: Option<&OsStr>) -> Mode {
     let Some(raw) = value else { return Mode::On };
@@ -343,7 +343,7 @@ fn parse_mode(value: Option<&OsStr>) -> Mode {
         Some(_) => Mode::On,
         None => {
             tracing::warn!(
-                "LARP_WARM_MANIFEST: {raw:?} is none of {}; ignored",
+                "MORFIN_WARM_MANIFEST: {raw:?} is none of {}; ignored",
                 WORDS.join(", ")
             );
             Mode::On
@@ -412,9 +412,9 @@ pub(crate) fn load() {
     if MANIFEST.get().is_some() {
         return;
     }
-    let mode = parse_mode(std::env::var_os("LARP_WARM_MANIFEST").as_deref());
+    let mode = parse_mode(std::env::var_os("MORFIN_WARM_MANIFEST").as_deref());
     if mode == Mode::Off {
-        tracing::info!("pipeline warm manifest: off (LARP_WARM_MANIFEST)");
+        tracing::info!("pipeline warm manifest: off (MORFIN_WARM_MANIFEST)");
         return;
     }
     let Some(dir) = super::blobs::entries_dir() else {
@@ -574,7 +574,7 @@ pub(crate) fn verified(key: &str, expected: &str, actual: Option<&str>) -> bool 
             pipeline = key,
             expected,
             actual = actual.unwrap_or("none"),
-            "pipeline warm manifest: an entry names another blob than the pipeline's (LARP_WARM_MANIFEST=verify), it is replaced"
+            "pipeline warm manifest: an entry names another blob than the pipeline's (MORFIN_WARM_MANIFEST=verify), it is replaced"
         );
     }
     false
@@ -784,7 +784,7 @@ struct Parts {
     samplers: &'static [u8],
     /// The loaded D3D12 runtime's modules: path and bytes.
     modules: [Vec<u8>; 2],
-    /// The `LARP_` and `VKD3D_` variables that may change a description.
+    /// The `MORFIN_` and `VKD3D_` variables that may change a description.
     env: Vec<(Vec<u8>, Vec<u8>)>,
 }
 
@@ -911,9 +911,9 @@ fn module_bytes(path: &Path) -> std::io::Result<[u8; 32]> {
 /// Whether the variable `key` may change what a pipeline is described as.
 fn affects_blobs(key: &OsStr) -> bool {
     let key = key.to_string_lossy().to_ascii_uppercase();
-    (key.starts_with("LARP_") || key.starts_with("VKD3D_"))
+    (key.starts_with("MORFIN_") || key.starts_with("VKD3D_"))
         // Shared translation settings include the override and the selected mask.
-        && key != "LARP_AMD_FAST_FP"
+        && key != "MORFIN_AMD_FAST_FP"
         && !RUNTIME_ONLY.contains(&key.as_str())
         && !RUNTIME_ONLY_PREFIXES.iter().any(|prefix| key.starts_with(prefix))
 }
@@ -964,7 +964,7 @@ mod tests {
             replacements: [3; 32],
             samplers: b"title places",
             modules: [b"d3d12.dll: C:/w/d3d12.dll".to_vec(), b"D3D12Core.dll: not loaded".to_vec()],
-            env: vec![(b"LARP_X".to_vec(), b"1".to_vec())],
+            env: vec![(b"MORFIN_X".to_vec(), b"1".to_vec())],
         }
     }
 
@@ -1000,7 +1000,7 @@ mod tests {
             ("d3d12core", |p| p.modules[1] = b"D3D12Core.dll: C:/w/D3D12Core.dll".to_vec()),
             ("env value", |p| p.env[0].1 = b"2".to_vec()),
             ("env added", |p| p.env.push((b"VKD3D_CONFIG".to_vec(), b"fault".to_vec()))),
-            ("env split", |p| p.env[0] = (b"LARP_X1".to_vec(), Vec::new())),
+            ("env split", |p| p.env[0] = (b"MORFIN_X1".to_vec(), Vec::new())),
         ];
         let base = parts().identity();
         assert_eq!(base, parts().identity(), "deterministic");
@@ -1015,30 +1015,30 @@ mod tests {
     #[test]
     fn the_environment_leaves_out_runtime_knobs() {
         let vars = [
-            "LARP_LOADED_DETILE", "LARP_SDL", "LARP_HDR_PAPER_WHITE", "LARP_HDR_MAX_NITS",
-            "LARP_UPLOAD_ARENA_SHARED", "LARP_UPLOAD_ARENA_AHEAD", "LARP_HEAP_GROW_ONE", "LARP_UPLOAD_HEAP_RETAIN",
-            "LARP_ASYNC_RESIDENT", "LARP_MIPS_READ_POOL", "LARP_TEXTURE_ALLOC_INFO_CACHE", "LARP_TEXHEAP_FAST_SEARCH",
-            "LARP_GEOMETRY_CHUNK_MB", "LARP_GEOMETRY_FULLEST_FIRST",
-            "LARP_FED_DIRECT", "LARP_RT_TRANSIENT_POOL",
-            "LARP_RT_COMPACT_SEGREGATE", "LARP_RT_SCOPED_BARRIERS",
-            "LARP_RT_PREBUILD_MEMO", "LARP_INDIRECT_ADAPTIVE_SPLIT",
-            "LARP_TEXTURE_ASYNC_UPLOAD", "LARP_CARD_PRELUDE",
-            "LARP_SAFECOPY_SSE2_CUTOFF", "LARP_DSTORAGE_STARVATION_GUARD", "LARP_OPUS_AVX2_SILK", "LARP_HOT_FLAGS_CACHE",
-            "LARP_THIN_BOOST_CAP_STREAMING", "LARP_THIN_STEAL_SMALLEST", "LARP_THIN_PREFIX_FLUSH",
-            "LARP_STAGE_QUICK_META", "LARP_COPY_SIMPLE_FAST_WRITE", "LARP_COMPACT_TRANSIENT_CACHE",
-            "LARP_EVIDENCE_TELEMETRY", "LARP_EVIDENCE_INVENTORY", "LARP_EVIDENCE_TEST_SOURCE_FALLBACK",
-            "LARP_CARD_HEAP_MB", "LARP_TEX_BLOCK_MB", "LARP_COMPACT_TIMING", "LARP_COMPACT_TEXTURES",
-            "LARP_PREPARE_FORCE_PIPELINES", "LARP_WEATHER",
-            "LARP_PRELOAD", "LARP_PRELOAD_FLUSH_S", "LARP_KEEP_GRAPHICS_PIPELINES", "LARP_KEEP_DRAWN_PIPELINES",
-            "LARP_KEEP_WORLD_LOAD", "LARP_QUAD_PREWARM", "LARP_QUAD_VARIANT_WAIT", "LARP_PIPELINE_BLOBS_MEMORY_MB",
-            "LARP_PIPELINE_WAIT_MS", "LARP_PIPELINE_HOLD_PRIORITY", "LARP_WORKER_STACK_MB", "LARP_LOG",
-            "LARP_LOG_FILE", "LARP_CARD_TIMES", "LARP_WARM_MANIFEST", "LARP_HIDE_PIPELINE_BANNER",
-            "LARP_GAME_LANGUAGE", "LARP_WEATHER_FIX", "LARP_RAIN_FIX", "LARP_VSYNC", "LARP_NO_TEARING", "larp_log", "PATH", "LARPX",
-            "LARP_SHADER_REPLACE", "VKD3D_CONFIG", "LARP_PRELOADX", "Larp_Pipeline_Blobs",
+            "MORFIN_LOADED_DETILE", "MORFIN_SDL", "MORFIN_HDR_PAPER_WHITE", "MORFIN_HDR_MAX_NITS",
+            "MORFIN_UPLOAD_ARENA_SHARED", "MORFIN_UPLOAD_ARENA_AHEAD", "MORFIN_HEAP_GROW_ONE", "MORFIN_UPLOAD_HEAP_RETAIN",
+            "MORFIN_ASYNC_RESIDENT", "MORFIN_MIPS_READ_POOL", "MORFIN_TEXTURE_ALLOC_INFO_CACHE", "MORFIN_TEXHEAP_FAST_SEARCH",
+            "MORFIN_GEOMETRY_CHUNK_MB", "MORFIN_GEOMETRY_FULLEST_FIRST",
+            "MORFIN_FED_DIRECT", "MORFIN_RT_TRANSIENT_POOL",
+            "MORFIN_RT_COMPACT_SEGREGATE", "MORFIN_RT_SCOPED_BARRIERS",
+            "MORFIN_RT_PREBUILD_MEMO", "MORFIN_INDIRECT_ADAPTIVE_SPLIT",
+            "MORFIN_TEXTURE_ASYNC_UPLOAD", "MORFIN_CARD_PRELUDE",
+            "MORFIN_SAFECOPY_SSE2_CUTOFF", "MORFIN_DSTORAGE_STARVATION_GUARD", "MORFIN_OPUS_AVX2_SILK", "MORFIN_HOT_FLAGS_CACHE",
+            "MORFIN_THIN_BOOST_CAP_STREAMING", "MORFIN_THIN_STEAL_SMALLEST", "MORFIN_THIN_PREFIX_FLUSH",
+            "MORFIN_STAGE_QUICK_META", "MORFIN_COPY_SIMPLE_FAST_WRITE", "MORFIN_COMPACT_TRANSIENT_CACHE",
+            "MORFIN_EVIDENCE_TELEMETRY", "MORFIN_EVIDENCE_INVENTORY", "MORFIN_EVIDENCE_TEST_SOURCE_FALLBACK",
+            "MORFIN_CARD_HEAP_MB", "MORFIN_TEX_BLOCK_MB", "MORFIN_COMPACT_TIMING", "MORFIN_COMPACT_TEXTURES",
+            "MORFIN_PREPARE_FORCE_PIPELINES", "MORFIN_WEATHER",
+            "MORFIN_PRELOAD", "MORFIN_PRELOAD_FLUSH_S", "MORFIN_KEEP_GRAPHICS_PIPELINES", "MORFIN_KEEP_DRAWN_PIPELINES",
+            "MORFIN_KEEP_WORLD_LOAD", "MORFIN_QUAD_PREWARM", "MORFIN_QUAD_VARIANT_WAIT", "MORFIN_PIPELINE_BLOBS_MEMORY_MB",
+            "MORFIN_PIPELINE_WAIT_MS", "MORFIN_PIPELINE_HOLD_PRIORITY", "MORFIN_WORKER_STACK_MB", "MORFIN_LOG",
+            "MORFIN_LOG_FILE", "MORFIN_CARD_TIMES", "MORFIN_WARM_MANIFEST", "MORFIN_HIDE_PIPELINE_BANNER",
+            "MORFIN_GAME_LANGUAGE", "MORFIN_WEATHER_FIX", "MORFIN_RAIN_FIX", "MORFIN_VSYNC", "MORFIN_NO_TEARING", "larp_log", "PATH", "LARPX",
+            "MORFIN_SHADER_REPLACE", "VKD3D_CONFIG", "MORFIN_PRELOADX", "Larp_Pipeline_Blobs",
         ];
         let env = blob_env(vars.iter().rev().map(|k| (OsString::from(k), OsString::from("v"))));
         let names: Vec<&[u8]> = env.iter().map(|(k, _)| k.as_slice()).collect();
-        assert_eq!(names, [&b"LARP_PRELOADX"[..], b"LARP_SHADER_REPLACE", b"Larp_Pipeline_Blobs", b"VKD3D_CONFIG"]);
+        assert_eq!(names, [&b"MORFIN_PRELOADX"[..], b"MORFIN_SHADER_REPLACE", b"Larp_Pipeline_Blobs", b"VKD3D_CONFIG"]);
     }
 
     #[test]
@@ -1050,10 +1050,10 @@ mod tests {
             changed.identity()
         };
         let absent = base.identity();
-        assert_eq!(with("LARP_VIEW_STRIPES", "0"), absent);
-        assert_eq!(with("LARP_VIEW_STRIPES", "1"), absent);
+        assert_eq!(with("MORFIN_VIEW_STRIPES", "0"), absent);
+        assert_eq!(with("MORFIN_VIEW_STRIPES", "1"), absent);
         assert_eq!(with("Larp_View_Stripes", "1"), absent);
-        assert_ne!(with("LARP_VIEW_STRIPES_EXTRA", "1"), absent);
+        assert_ne!(with("MORFIN_VIEW_STRIPES_EXTRA", "1"), absent);
     }
 
     #[test]
@@ -1066,66 +1066,66 @@ mod tests {
             decode(&bytes, &changed.identity())
         };
         for key in [
-            "LARP_LOADED_DETILE", "LARP_SDL", "LARP_HDR_PAPER_WHITE", "LARP_HDR_MAX_NITS", "LARP_HDR_REFRESH",
-            "LARP_NO_TEARING", "LARP_PERF_OVERLAY", "LARP_PANEL_SCALE", "LARP_OVERLAY_THEME", "LARP_DLSS_PRESET",
-            "LARP_XESS_FG", "Larp_Input_Script", "LARP_PROMPTS", "LARP_MNK_BINDINGS", "LARP_DS_TRIGGERS",
-            "LARP_DS_TRIGGER_STRENGTH", "LARP_DS_TRIGGER_RUMBLE", "LARP_DS_HAPTICS", "LARP_DS_LIGHTBAR",
-            "LARP_DS_TOUCHPAD", "LARP_DS_SDL", "LARP_OWNED", "LARP_DSTORAGE_CACHE_GB", "LARP_DSTORAGE_PRIORITY",
-            "LARP_SUBRENDER_WORKERS", "LARP_ADAPTIVE_MIP_LIMITS",
-            "LARP_ASYNC_COMPUTE", "LARP_HOST_RAM_FLOOR_MB", "LARP_RECORD_PRIORITY", "LARP_TEXTURE_AT_CACHE",
-            "LARP_TITLE_PRIORITY_MAX", "LARP_CORES", "LARP_AUDIO_CORES", "LARP_AUDIO_LOGICAL_CAP",
-            "LARP_AUDIO_MMCSS", "LARP_AUDIO_TIMING",
-            "LARP_MIXER_CADENCE", "LARP_PIPELINE_RECOVERY", "LARP_RAIN_FIX",
-            "LARP_PIPELINE_WORKERS", "LARP_IN_WORLD_PIPELINE_WORKERS", "LARP_PRELOAD_THREADS", "LARP_PRELOAD_CPU",
-            "LARP_CONTROLS", "LARP_NV_COMPILER_PRIO", "LARP_LAZY_PIPELINES", "LARP_LAZY_DRAWN_REPLAY",
-            "LARP_CUT_PSO_PRELOAD", "LARP_WARM_SIBLINGS",
-            "LARP_DATA_DIR", "LARP_TILES_AFTER_COPIES", "LARP_COMPILER_GUARD", "LARP_AMD_FAST_FP",
-            "LARP_SHADOW_SLABS", "LARP_COPY_SLAB", "LARP_DEFER_LISTS", "LARP_ALLOCATOR_RESETS",
-            "LARP_DLSS_BIAS_MASK", "LARP_ALIAS_SHARE", "LARP_ALIAS_OWN", "LARP_ALIAS_WHOLE", "LARP_ALIAS_SHARE_MIN",
-            "LARP_POOL_PACK", "LARP_UHD_PACK", "LARP_SWAP_BUFFERS", "LARP_BUFFER_SEQ_ISOLATE", "LARP_PLACED_UNMAP_EVICT",
-            "LARP_THIN_STREAM_YIELD", "LARP_THIN_THREADS", "LARP_THIN_EARLY_PRIORITY", "LARP_THIN_LARGEST_FIRST", "LARP_THIN_TRACE_MS",
-            "LARP_DRIVER_CACHE_TRIM", "LARP_KEEP_MIN_FREE_MB", "LARP_INFLATE_CACHE_MB", "LARP_INFLATE_STATS", "LARP_ARENA_KEEP",
-            "LARP_CAPTURE", "LARP_CAPTURE_FULLRES", "LARP_CAPTURE_WORLD", "LARP_CAPTURE_WORLD_EVERY",
-            "LARP_CAPTURE_FRAMES",
-            "LARP_REPLAY_CAPTURE", "LARP_REPLAY_AFTER", "LARP_REPLAY_LIVE", "LARP_REPLAY_UNPACED",
-            "LARP_TABLE_REPLAY_CAPTURE", "LARP_TABLE_REPLAY_AFTER",
-            "LARP_RR_FRESH_FRAMES", "LARP_PSO_BIND_TRACE_US", "LARP_PSO_PREBIND",
-            "LARP_FRAME_RATE", "LARP_FRAME_CATCH_UP", "LARP_FLIP_REBASE", "LARP_PRESENT_MAX_INFLIGHT",
-            "LARP_MEM_LOG", "LARP_LOG_FILE",
-            "LARP_TRANSITION_RUNS", "LARP_COALESCE_LIST_BARRIERS",
-            "LARP_SHARPENING", "LARP_SHARPENER", "LARP_SHARPEN_RCAS_TILE",
-            "LARP_DLSS_PATH", "LARP_FSR_PATH", "LARP_XESS_PATH",
-            "LARP_STRIPED_SWEEP", "LARP_UPLOAD_TAILS",
-            "LARP_DISABLE_ECOQOS", "LARP_PROMOTED_STAGE_CACHE",
-            "LARP_HEAP_PASS_DEFER_WAIT", "LARP_ENTRY_BUSY_DIRECT", "LARP_HEAP_SCATTER", "LARP_HEAP_GAP",
-            "LARP_ASYNC_PRELUDE_SPLIT", "LARP_CARD_CLOCK",
-            "LARP_DSTORAGE_STORE_ZLIB", "LARP_DSTORAGE_ZLIB_CAP_MB", "LARP_INFLATE", "LARP_DSTORAGE_CACHE_CHECK",
-            "LARP_STAGED_MEMO", "LARP_TRANSIENT_TABLE_CACHE", "LARP_BUNDLE_RECORD_CACHE", "LARP_DSP_SIMD", "LARP_COALESCE_MIXED_BARRIERS",
-            "LARP_TEXEVENT_THREADS", "LARP_XMA_SIMD",
-            "LARP_SUBRENDER_LPT", "LARP_SUBRENDER_FAST_POP", "LARP_SUBRENDER_A2_FIRST",
-            "LARP_SUBRENDER_BOOST_PRIORITY",
-            "LARP_LPT_HOIST_DEP", "LARP_LPT_DYNAMIC_POP",
-            "LARP_LIGHTING_SPLIT", "LARP_LIGHTING_SPLIT_3WAY", "LARP_LIGHTING_SPLIT_4WAY",
-            "LARP_LIGHTING_3WAY_SYNC", "LARP_LIGHTING_BOOST", "LARP_LIGHTING_PROF",
-            "LARP_P11_SPLIT", "LARP_RT_PHASE_BOOST",
-            "LARP_SEND_AS_PREPARED", "LARP_SEND_AS_PREPARED_PARTS", "LARP_SEND_AS_PREPARED_MIN_WEIGHT",
-            "LARP_SEND_AS_PREPARED_MAX_INFLIGHT",
-            "LARP_SL_REFLEX_LIMIT", "LARP_SL_REFLEX_MARKERS_OPT", "LARP_SL_REFLEX_SLEEP",
-            "LARP_D3D12_BG_MODE", "LARP_REFLEX_WITH_XEFG", "LARP_REFLEX_CPU_SLEEP",
+            "MORFIN_LOADED_DETILE", "MORFIN_SDL", "MORFIN_HDR_PAPER_WHITE", "MORFIN_HDR_MAX_NITS", "MORFIN_HDR_REFRESH",
+            "MORFIN_NO_TEARING", "MORFIN_PERF_OVERLAY", "MORFIN_PANEL_SCALE", "MORFIN_OVERLAY_THEME", "MORFIN_DLSS_PRESET",
+            "MORFIN_XESS_FG", "Larp_Input_Script", "MORFIN_PROMPTS", "MORFIN_MNK_BINDINGS", "MORFIN_DS_TRIGGERS",
+            "MORFIN_DS_TRIGGER_STRENGTH", "MORFIN_DS_TRIGGER_RUMBLE", "MORFIN_DS_HAPTICS", "MORFIN_DS_LIGHTBAR",
+            "MORFIN_DS_TOUCHPAD", "MORFIN_DS_SDL", "MORFIN_OWNED", "MORFIN_DSTORAGE_CACHE_GB", "MORFIN_DSTORAGE_PRIORITY",
+            "MORFIN_SUBRENDER_WORKERS", "MORFIN_ADAPTIVE_MIP_LIMITS",
+            "MORFIN_ASYNC_COMPUTE", "MORFIN_HOST_RAM_FLOOR_MB", "MORFIN_RECORD_PRIORITY", "MORFIN_TEXTURE_AT_CACHE",
+            "MORFIN_TITLE_PRIORITY_MAX", "MORFIN_CORES", "MORFIN_AUDIO_CORES", "MORFIN_AUDIO_LOGICAL_CAP",
+            "MORFIN_AUDIO_MMCSS", "MORFIN_AUDIO_TIMING",
+            "MORFIN_MIXER_CADENCE", "MORFIN_PIPELINE_RECOVERY", "MORFIN_RAIN_FIX",
+            "MORFIN_PIPELINE_WORKERS", "MORFIN_IN_WORLD_PIPELINE_WORKERS", "MORFIN_PRELOAD_THREADS", "MORFIN_PRELOAD_CPU",
+            "MORFIN_CONTROLS", "MORFIN_NV_COMPILER_PRIO", "MORFIN_LAZY_PIPELINES", "MORFIN_LAZY_DRAWN_REPLAY",
+            "MORFIN_CUT_PSO_PRELOAD", "MORFIN_WARM_SIBLINGS",
+            "MORFIN_DATA_DIR", "MORFIN_TILES_AFTER_COPIES", "MORFIN_COMPILER_GUARD", "MORFIN_AMD_FAST_FP",
+            "MORFIN_SHADOW_SLABS", "MORFIN_COPY_SLAB", "MORFIN_DEFER_LISTS", "MORFIN_ALLOCATOR_RESETS",
+            "MORFIN_DLSS_BIAS_MASK", "MORFIN_ALIAS_SHARE", "MORFIN_ALIAS_OWN", "MORFIN_ALIAS_WHOLE", "MORFIN_ALIAS_SHARE_MIN",
+            "MORFIN_POOL_PACK", "MORFIN_UHD_PACK", "MORFIN_SWAP_BUFFERS", "MORFIN_BUFFER_SEQ_ISOLATE", "MORFIN_PLACED_UNMAP_EVICT",
+            "MORFIN_THIN_STREAM_YIELD", "MORFIN_THIN_THREADS", "MORFIN_THIN_EARLY_PRIORITY", "MORFIN_THIN_LARGEST_FIRST", "MORFIN_THIN_TRACE_MS",
+            "MORFIN_DRIVER_CACHE_TRIM", "MORFIN_KEEP_MIN_FREE_MB", "MORFIN_INFLATE_CACHE_MB", "MORFIN_INFLATE_STATS", "MORFIN_ARENA_KEEP",
+            "MORFIN_CAPTURE", "MORFIN_CAPTURE_FULLRES", "MORFIN_CAPTURE_WORLD", "MORFIN_CAPTURE_WORLD_EVERY",
+            "MORFIN_CAPTURE_FRAMES",
+            "MORFIN_REPLAY_CAPTURE", "MORFIN_REPLAY_AFTER", "MORFIN_REPLAY_LIVE", "MORFIN_REPLAY_UNPACED",
+            "MORFIN_TABLE_REPLAY_CAPTURE", "MORFIN_TABLE_REPLAY_AFTER",
+            "MORFIN_RR_FRESH_FRAMES", "MORFIN_PSO_BIND_TRACE_US", "MORFIN_PSO_PREBIND",
+            "MORFIN_FRAME_RATE", "MORFIN_FRAME_CATCH_UP", "MORFIN_FLIP_REBASE", "MORFIN_PRESENT_MAX_INFLIGHT",
+            "MORFIN_MEM_LOG", "MORFIN_LOG_FILE",
+            "MORFIN_TRANSITION_RUNS", "MORFIN_COALESCE_LIST_BARRIERS",
+            "MORFIN_SHARPENING", "MORFIN_SHARPENER", "MORFIN_SHARPEN_RCAS_TILE",
+            "MORFIN_DLSS_PATH", "MORFIN_FSR_PATH", "MORFIN_XESS_PATH",
+            "MORFIN_STRIPED_SWEEP", "MORFIN_UPLOAD_TAILS",
+            "MORFIN_DISABLE_ECOQOS", "MORFIN_PROMOTED_STAGE_CACHE",
+            "MORFIN_HEAP_PASS_DEFER_WAIT", "MORFIN_ENTRY_BUSY_DIRECT", "MORFIN_HEAP_SCATTER", "MORFIN_HEAP_GAP",
+            "MORFIN_ASYNC_PRELUDE_SPLIT", "MORFIN_CARD_CLOCK",
+            "MORFIN_DSTORAGE_STORE_ZLIB", "MORFIN_DSTORAGE_ZLIB_CAP_MB", "MORFIN_INFLATE", "MORFIN_DSTORAGE_CACHE_CHECK",
+            "MORFIN_STAGED_MEMO", "MORFIN_TRANSIENT_TABLE_CACHE", "MORFIN_BUNDLE_RECORD_CACHE", "MORFIN_DSP_SIMD", "MORFIN_COALESCE_MIXED_BARRIERS",
+            "MORFIN_TEXEVENT_THREADS", "MORFIN_XMA_SIMD",
+            "MORFIN_SUBRENDER_LPT", "MORFIN_SUBRENDER_FAST_POP", "MORFIN_SUBRENDER_A2_FIRST",
+            "MORFIN_SUBRENDER_BOOST_PRIORITY",
+            "MORFIN_LPT_HOIST_DEP", "MORFIN_LPT_DYNAMIC_POP",
+            "MORFIN_LIGHTING_SPLIT", "MORFIN_LIGHTING_SPLIT_3WAY", "MORFIN_LIGHTING_SPLIT_4WAY",
+            "MORFIN_LIGHTING_3WAY_SYNC", "MORFIN_LIGHTING_BOOST", "MORFIN_LIGHTING_PROF",
+            "MORFIN_P11_SPLIT", "MORFIN_RT_PHASE_BOOST",
+            "MORFIN_SEND_AS_PREPARED", "MORFIN_SEND_AS_PREPARED_PARTS", "MORFIN_SEND_AS_PREPARED_MIN_WEIGHT",
+            "MORFIN_SEND_AS_PREPARED_MAX_INFLIGHT",
+            "MORFIN_SL_REFLEX_LIMIT", "MORFIN_SL_REFLEX_MARKERS_OPT", "MORFIN_SL_REFLEX_SLEEP",
+            "MORFIN_D3D12_BG_MODE", "MORFIN_REFLEX_WITH_XEFG", "MORFIN_REFLEX_CPU_SLEEP",
         ] {
             let entries = with(key).unwrap_or_else(|| panic!("{key} invalidated the manifest"));
             assert_eq!(entries.get(&name(1)), Some(&name(2)));
         }
         for key in [
-            "LARP_INPUT_SCRIPT_2", "LARP_DS_UNKNOWN", "LARP_MIP_BIAS", "LARP_SHADER_REPLACE", "LARP_DLSS_INT8",
-            "LARP_MODS_DIR", "LARP_NO_MODS", "LARP_MNK",
-            "LARP_CAPTURE_UNKNOWN", "LARP_CAPTURE_WORLD_UNKNOWN", "LARP_CAPTUREX",
-            "LARP_REPLAY_UNKNOWN", "LARP_TABLE_REPLAY_UNKNOWN",
-            "LARP_FSR_PATH_EXTRA",
-            "LARP_MIXER_CADENCE_UNKNOWN", "LARP_PIPELINE_RECOVERY_UNKNOWN",
-            "LARP_FRAME_RATE_UNKNOWN", "LARP_MEM_LOG_UNKNOWN",
-            "LARP_SEND_AS_PREPARED_UNKNOWN",
-            "LARP_MFG_UNLOCKER", "LARP_RT", "LARP_AMD_GLASS_PREPASS", "VKD3D_CONFIG",
+            "MORFIN_INPUT_SCRIPT_2", "MORFIN_DS_UNKNOWN", "MORFIN_MIP_BIAS", "MORFIN_SHADER_REPLACE", "MORFIN_DLSS_INT8",
+            "MORFIN_MODS_DIR", "MORFIN_NO_MODS", "MORFIN_MNK",
+            "MORFIN_CAPTURE_UNKNOWN", "MORFIN_CAPTURE_WORLD_UNKNOWN", "MORFIN_CAPTUREX",
+            "MORFIN_REPLAY_UNKNOWN", "MORFIN_TABLE_REPLAY_UNKNOWN",
+            "MORFIN_FSR_PATH_EXTRA",
+            "MORFIN_MIXER_CADENCE_UNKNOWN", "MORFIN_PIPELINE_RECOVERY_UNKNOWN",
+            "MORFIN_FRAME_RATE_UNKNOWN", "MORFIN_MEM_LOG_UNKNOWN",
+            "MORFIN_SEND_AS_PREPARED_UNKNOWN",
+            "MORFIN_MFG_UNLOCKER", "MORFIN_RT", "MORFIN_AMD_GLASS_PREPASS", "VKD3D_CONFIG",
         ] {
             assert!(with(key).is_none(), "{key} must stay in the identity");
         }
@@ -1136,10 +1136,10 @@ mod tests {
         let base = parts();
         let bytes = encode(&base.identity(), vec![(name(1), name(2))]);
         for key in [
-            "LARP_INSTANCE_LIST_GUARD", "LARP_RECORD_POOL", "LARP_NR_DIRECT_LEGACY",
-            "LARP_LIGHTING_SPLIT", "LARP_P11_SPLIT", "LARP_FRAME_CATCH_UP",
+            "MORFIN_INSTANCE_LIST_GUARD", "MORFIN_RECORD_POOL", "MORFIN_NR_DIRECT_LEGACY",
+            "MORFIN_LIGHTING_SPLIT", "MORFIN_P11_SPLIT", "MORFIN_FRAME_CATCH_UP",
         ] {
-            for spelling in [key.to_owned(), key.replace("LARP_", "Larp_")] {
+            for spelling in [key.to_owned(), key.replace("MORFIN_", "Larp_")] {
                 assert!(!affects_blobs(OsStr::new(&spelling)));
                 assert!(affects_blobs(OsStr::new(&format!("{spelling}_EXTRA"))));
                 for value in ["0", "1"] {
@@ -1150,7 +1150,7 @@ mod tests {
                 }
             }
         }
-        assert!(affects_blobs(OsStr::new("LARP_MFG_UNLOCKER")));
+        assert!(affects_blobs(OsStr::new("MORFIN_MFG_UNLOCKER")));
     }
 
     #[test]
@@ -1158,9 +1158,9 @@ mod tests {
         let base = parts();
         let bytes = encode(&base.identity(), vec![(name(1), name(2))]);
         for key in [
-            "LARP_PLACE_MOVE", "LARP_COPY_ADMIT_RESERVE_MB", "LARP_COPY_SLAB_BUDGET", "LARP_COPY_SLAB_BINS", "LARP_COPY_SLAB_REUSE",
-            "LARP_BIND_SPARE_TRIM", "LARP_IDLE_INDIRECT_CAP_MB",
-            "LARP_ASYNC_CLOSE", "LARP_CBV_SCRATCH_REUSE", "LARP_SECONDARY_MIP_BIAS",
+            "MORFIN_PLACE_MOVE", "MORFIN_COPY_ADMIT_RESERVE_MB", "MORFIN_COPY_SLAB_BUDGET", "MORFIN_COPY_SLAB_BINS", "MORFIN_COPY_SLAB_REUSE",
+            "MORFIN_BIND_SPARE_TRIM", "MORFIN_IDLE_INDIRECT_CAP_MB",
+            "MORFIN_ASYNC_CLOSE", "MORFIN_CBV_SCRATCH_REUSE", "MORFIN_SECONDARY_MIP_BIAS",
         ] {
             assert!(affects_blobs(OsStr::new(&format!("{key}_EXTRA"))));
             for spelling in [key.to_owned(), key.to_ascii_lowercase()] {
@@ -1179,7 +1179,7 @@ mod tests {
     fn rt_memory_settings_preserve_blob_and_manifest_identity() {
         let base = parts();
         let bytes = encode(&base.identity(), vec![(name(1), name(2))]);
-        for key in ["LARP_RT_COMPACT_PREBUILT", "LARP_RT_COMPACT_MOST", "LARP_RT_SLAB_HEAPS"] {
+        for key in ["MORFIN_RT_COMPACT_PREBUILT", "MORFIN_RT_COMPACT_MOST", "MORFIN_RT_SLAB_HEAPS"] {
             assert!(!affects_blobs(OsStr::new(key)));
             for value in ["0", "1", "256"] {
                 let mut changed = base.clone();
@@ -1192,7 +1192,7 @@ mod tests {
 
     #[test]
     fn view_age_and_rtas_copy_barrier_preserve_the_warm_manifest() {
-        for name in ["LARP_VIEW_AGE", "LARP_RTAS_COPY_BARRIER"] {
+        for name in ["MORFIN_VIEW_AGE", "MORFIN_RTAS_COPY_BARRIER"] {
             assert!(RUNTIME_ONLY.contains(&name));
             assert!(!affects_blobs(OsStr::new(name)));
         }
@@ -1203,8 +1203,8 @@ mod tests {
         // A warm start adds workers unless one of the first three asks for a
         // count. Asking must not itself make the next start a cold one.
         for name in [
-            "LARP_PIPELINE_WORKERS", "LARP_PRELOAD_THREADS", "LARP_PRELOAD_CPU",
-            "LARP_IN_WORLD_PIPELINE_WORKERS", "LARP_PIPELINE_RECOVERY",
+            "MORFIN_PIPELINE_WORKERS", "MORFIN_PRELOAD_THREADS", "MORFIN_PRELOAD_CPU",
+            "MORFIN_IN_WORLD_PIPELINE_WORKERS", "MORFIN_PIPELINE_RECOVERY",
         ] {
             assert!(!affects_blobs(OsStr::new(name)), "{name}");
         }
@@ -1216,8 +1216,8 @@ mod tests {
             .iter()
             .chain(morfin_host_shader::emit::key::LATER_SWITCHES)
             .copied()
-            .filter(|&name| name != "LARP_AMD_FAST_FP")
-            .chain(["LARP_SHADER_REPLACE", "LARP_PIPELINE_BLOBS"]);
+            .filter(|&name| name != "MORFIN_AMD_FAST_FP")
+            .chain(["MORFIN_SHADER_REPLACE", "MORFIN_PIPELINE_BLOBS"]);
         for input in inputs {
             assert!(affects_blobs(OsStr::new(input)), "{input} is left out of the identity");
             assert!(!RUNTIME_ONLY.contains(&input), "{input} is listed as runtime-only");
@@ -1243,7 +1243,7 @@ mod tests {
         let dir = fixture("shared")?;
         let identity = |mods: &str| {
             let mut p = parts();
-            p.env = blob_env([(OsString::from("LARP_MODS_DIR"), OsString::from(mods))].into_iter());
+            p.env = blob_env([(OsString::from("MORFIN_MODS_DIR"), OsString::from(mods))].into_iter());
             p.identity()
         };
         let a = identity("mods/a");

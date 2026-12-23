@@ -856,7 +856,7 @@ fn parse_bind_trace_us(raw: Option<&str>) -> u64 {
 impl BindTrace {
     fn new(blob: String) -> Option<Box<Self>> {
         static US: OnceLock<u64> = OnceLock::new();
-        let us = *US.get_or_init(|| parse_bind_trace_us(std::env::var("LARP_PSO_BIND_TRACE_US").ok().as_deref()));
+        let us = *US.get_or_init(|| parse_bind_trace_us(std::env::var("MORFIN_PSO_BIND_TRACE_US").ok().as_deref()));
         Self::with_threshold(blob, us)
     }
 

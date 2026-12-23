@@ -1,6 +1,6 @@
 //! Host pads through SDL3's gamepad API: XInput's pads, and those XInput
 //! does not see, the DualShock 4 and the DualSense over USB and Bluetooth.
-//! `SDL3.dll` is loaded at run time from the folder `LARP_SDL_PATH` names,
+//! `SDL3.dll` is loaded at run time from the folder `MORFIN_SDL_PATH` names,
 //! else from beside the executable; without it, or when SDL's gamepads do
 //! not start, the pads come from XInput (`super::host`). The keyboard is
 //! read as with XInput (`host::keys`).
@@ -110,7 +110,7 @@ const PS_TO_HID_HINTS: [(&CStr, &CStr); 3] = [
 ];
 
 /// An explicit Native preference takes precedence over an inherited
-/// LARP_DS_SDL=1. Otherwise keep SDL and disabled-reader overrides.
+/// MORFIN_DS_SDL=1. Otherwise keep SDL and disabled-reader overrides.
 fn prefer_hid(mode: super::playstation::Mode, sdl_requested: bool) -> bool {
     use super::playstation::Mode;
     match mode {
@@ -123,7 +123,7 @@ fn prefer_hid(mode: super::playstation::Mode, sdl_requested: bool) -> bool {
 fn ps_pads_to_hid() -> bool {
     prefer_hid(
         super::playstation::mode(),
-        std::env::var("LARP_DS_SDL").is_ok_and(|v| v.trim() == "1"),
+        std::env::var("MORFIN_DS_SDL").is_ok_and(|v| v.trim() == "1"),
     )
 }
 
@@ -173,10 +173,10 @@ api! {
 }
 
 impl Api {
-    /// `SDL3.dll` from `LARP_SDL_PATH`'s folder or the executable's, and its
+    /// `SDL3.dll` from `MORFIN_SDL_PATH`'s folder or the executable's, and its
     /// path.
     fn load() -> Result<(Api, PathBuf), String> {
-        let folder = match std::env::var_os("LARP_SDL_PATH").filter(|p| !p.is_empty()) {
+        let folder = match std::env::var_os("MORFIN_SDL_PATH").filter(|p| !p.is_empty()) {
             Some(folder) => PathBuf::from(folder),
             None => std::env::current_exe()
                 .map_err(|e| format!("no SDL3.dll: the executable's folder is not known ({e})"))?
@@ -190,7 +190,7 @@ impl Api {
         let module = unsafe { LoadLibraryW(wide.as_ptr()) };
         if module.is_null() {
             return Err(format!(
-                "SDL3.dll not loaded from {} ({}; LARP_SDL_PATH names its folder)",
+                "SDL3.dll not loaded from {} ({}; MORFIN_SDL_PATH names its folder)",
                 path.display(),
                 std::io::Error::last_os_error()
             ));
@@ -352,7 +352,7 @@ fn sdl() -> Result<(Api, String), String> {
             for (name, value) in PS_TO_HID_HINTS {
                 (api.set_hint)(name.as_ptr(), value.as_ptr());
             }
-            tracing::info!("host pads: PlayStation pads left to the HID reader (adaptive triggers, light bar, rumble). LARP_DS_SDL=1 selects SDL in Auto or Both mode only");
+            tracing::info!("host pads: PlayStation pads left to the HID reader (adaptive triggers, light bar, rumble). MORFIN_DS_SDL=1 selects SDL in Auto or Both mode only");
         }
         if !(api.init)(SDL_INIT_GAMEPAD) {
             let why = api.error();

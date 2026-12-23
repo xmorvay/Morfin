@@ -919,7 +919,7 @@ mod kernels {
     impl Kernels {
         pub(super) fn configured() -> Self {
             static KERNELS: OnceLock<Kernels> = OnceLock::new();
-            *KERNELS.get_or_init(|| Self::select(std::env::var("LARP_XMA_SIMD").ok().as_deref()))
+            *KERNELS.get_or_init(|| Self::select(std::env::var("MORFIN_XMA_SIMD").ok().as_deref()))
         }
 
         pub(super) fn select(_setting: Option<&str>) -> Self {
@@ -2007,7 +2007,7 @@ mod tests {
         assert_eq!(auto, scalar);
         assert_eq!(
             Kernels::configured(),
-            Kernels::select(std::env::var("LARP_XMA_SIMD").ok().as_deref())
+            Kernels::select(std::env::var("MORFIN_XMA_SIMD").ok().as_deref())
         );
     }
 

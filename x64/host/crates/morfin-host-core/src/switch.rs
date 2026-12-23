@@ -5,7 +5,7 @@
 //! `off`, `false`, `no` and an empty value turn it off. Any other value turns
 //! the switch on, with a warning. A word variable ([`word`]) takes one of the
 //! words its reader lists. Both ignore case, and surrounding whitespace,
-//! which cmd keeps: `set LARP_X=0 && ...` stores `"0 "`.
+//! which cmd keeps: `set MORFIN_X=0 && ...` stores `"0 "`.
 
 use std::ffi::OsStr;
 
@@ -123,7 +123,7 @@ mod tests {
 
     #[test]
     fn on_reads_unset_and_off_words_as_off_and_anything_else_as_on() {
-        let on = |value: Option<&str>| value_on("LARP_TEST", value.map(OsStr::new));
+        let on = |value: Option<&str>| value_on("MORFIN_TEST", value.map(OsStr::new));
         assert!(!on(None), "unset");
         assert!(!on(Some("0")), "\"0\", the documented off");
         assert!(!on(Some("")), "empty");
@@ -134,12 +134,12 @@ mod tests {
     const WORDS: &[&str] = &["fast", "title", "free"];
 
     fn word_str(value: &str) -> Option<&'static str> {
-        word_in("LARP_TEST", Some(OsStr::new(value)), WORDS)
+        word_in("MORFIN_TEST", Some(OsStr::new(value)), WORDS)
     }
 
     #[test]
     fn word_unset_and_empty_are_none() {
-        assert_eq!(word_in("LARP_TEST", None, WORDS), None, "unset");
+        assert_eq!(word_in("MORFIN_TEST", None, WORDS), None, "unset");
         for value in ["", " ", "\r\n"] {
             assert_eq!(word_str(value), None, "{value:?} reads as unset");
         }
@@ -175,7 +175,7 @@ mod tests {
     fn word_reads_a_value_that_is_not_utf8_as_unset() {
         use std::os::unix::ffi::OsStrExt;
         let value = OsStr::from_bytes(b"fre\xffe");
-        assert_eq!(word_in("LARP_TEST", Some(value), WORDS), None);
+        assert_eq!(word_in("MORFIN_TEST", Some(value), WORDS), None);
     }
 
     #[cfg(windows)]
@@ -184,11 +184,11 @@ mod tests {
         use std::os::windows::ffi::OsStringExt;
         // `free` with a lone surrogate in it.
         let value = std::ffi::OsString::from_wide(&[0x66, 0x72, 0xD800, 0x65, 0x65]);
-        assert_eq!(word_in("LARP_TEST", Some(&value), WORDS), None);
+        assert_eq!(word_in("MORFIN_TEST", Some(&value), WORDS), None);
     }
 
     #[test]
     fn word_with_no_words_reads_everything_as_unset() {
-        assert_eq!(word_in("LARP_TEST", Some(OsStr::new("fast")), &[]), None);
+        assert_eq!(word_in("MORFIN_TEST", Some(OsStr::new("fast")), &[]), None);
     }
 }

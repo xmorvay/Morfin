@@ -71,7 +71,7 @@ impl Direct {
     }
 }
 
-/// `LARP_OBJECT_DIRECT`: since the last line, closes written in place
+/// `MORFIN_OBJECT_DIRECT`: since the last line, closes written in place
 /// (count, bytes), and queued instead because the marks did not allow it
 /// (count, bytes).
 static COUNTS: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
@@ -145,7 +145,7 @@ impl Drop for Write<'_> {
     }
 }
 
-/// Diagnostics, `LARP_OBJECT_DIRECT`: buffer objects' copies written in
+/// Diagnostics, `MORFIN_OBJECT_DIRECT`: buffer objects' copies written in
 /// place. Never reads the card back: the copies sit in write-combined card
 /// memory, and a CPU read of them would crawl over PCIe, so direct objects
 /// are excluded from every read-back and only their guard conditions are
@@ -209,14 +209,14 @@ pub(crate) mod check {
         let [checked, passed] = std::array::from_fn(|i| COUNTS[i].swap(0, Relaxed));
         if checked + passed > 0 {
             tracing::debug!(
-                "buffer objects' copies written in place (LARP_OBJECT_DIRECT): {checked} re-checked, \
+                "buffer objects' copies written in place (MORFIN_OBJECT_DIRECT): {checked} re-checked, \
                  {passed} passed over (a lock open, left the class or an upload pending); never read back over PCIe"
             );
         }
     }
 }
 
-/// `LARP_OBJECT_DIRECT`'s line with the frame line, when in use.
+/// `MORFIN_OBJECT_DIRECT`'s line with the frame line, when in use.
 pub(crate) fn line(frames: f64) {
     if !crate::bufobj::direct_wanted() {
         return;
@@ -226,7 +226,7 @@ pub(crate) fn line(frames: f64) {
     let c: [u64; 4] = std::array::from_fn(|i| COUNTS[i].swap(0, Relaxed));
     let all = c[0] + c[2];
     tracing::info!(
-        "buffer objects written in place at their closes (LARP_OBJECT_DIRECT=1) per frame: {:.1} ({:.2} MB); queued \
+        "buffer objects written in place at their closes (MORFIN_OBJECT_DIRECT=1) per frame: {:.1} ({:.2} MB); queued \
          instead, an upload pending or a submission in flight saw it {:.1} ({:.2} MB); {:.1} % in place",
         c[0] as f64 / frames,
         c[1] as f64 / 1e6 / frames,

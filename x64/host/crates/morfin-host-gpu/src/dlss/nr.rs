@@ -218,7 +218,7 @@ fn direct_override(value: Option<&str>) -> bool {
 /// Before settings are applied, including when the saved preference is off.
 pub fn begin_run(marker: PathBuf, build: &'static str) {
     DIRECT_LEGACY.store(
-        direct_override(std::env::var("LARP_NR_DIRECT_LEGACY").ok().as_deref()),
+        direct_override(std::env::var("MORFIN_NR_DIRECT_LEGACY").ok().as_deref()),
         Relaxed,
     );
     match Run::acquire(marker, build) {
@@ -397,7 +397,7 @@ fn failure_status(why: &str) -> String {
 
 // F10 has one 74-column row. The log gives the full warning (#2435, #3756).
 const DIRECT_PAUSE: &str =
-    "openNR paused: MFG Unlocker GPU hang risk. Force: LARP_NR_DIRECT_LEGACY=1";
+    "openNR paused: MFG Unlocker GPU hang risk. Force: MORFIN_NR_DIRECT_LEGACY=1";
 
 /// The latest frame determines status. A cumulative count cannot establish
 /// that a new resolution or a resumed scene actually evaluated.
@@ -901,7 +901,7 @@ fn pause(reason: u32) {
             MEMORY => tracing::warn!("DLSS neural rendering: paused for GPU memory pressure"),
             DIRECT => tracing::warn!(
                 "DLSS neural rendering: openNR paused to avoid a known GPU hang with DLSS FG \
-                 and MFG Unlocker (#2435/#3756). Set LARP_NR_DIRECT_LEGACY=1 at your own risk."
+                 and MFG Unlocker (#2435/#3756). Set MORFIN_NR_DIRECT_LEGACY=1 at your own risk."
             ),
             _ => tracing::info!("DLSS neural rendering: resuming with fresh guides"),
         }
@@ -1757,7 +1757,7 @@ mod tests {
     fn only_the_exact_direct_override_is_accepted() {
         assert!(DIRECT_PAUSE.len() <= 74);
         assert!(DIRECT_PAUSE.contains("MFG Unlocker GPU hang risk"));
-        assert!(DIRECT_PAUSE.contains("LARP_NR_DIRECT_LEGACY=1"));
+        assert!(DIRECT_PAUSE.contains("MORFIN_NR_DIRECT_LEGACY=1"));
         assert!(direct_override(Some("1")));
         for value in [None, Some(" 1 "), Some("true"), Some("on"), Some("0")] {
             assert!(!direct_override(value));

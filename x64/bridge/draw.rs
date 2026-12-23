@@ -217,7 +217,7 @@ fn mip_policy(key: &str) -> MipPolicy {
     };
     if (frame::requested() || std::env::var("MORFIN_VK_WORLD").as_deref() == Ok("native"))
         && std::env::var_os(crate::mip_bias::SWITCH).is_none()
-        && std::env::var_os("LARP_SECONDARY_MIP_BIAS").is_none()
+        && std::env::var_os("MORFIN_SECONDARY_MIP_BIAS").is_none()
     {
         policy
     } else {

@@ -322,11 +322,11 @@ fn each_later_switch_when_set_changes_signature() {
     {
         use std::os::windows::ffi::OsStringExt;
         let value = std::ffi::OsString::from_wide(&[0xd800]);
-        assert_ne!(clean, child(test, "custom", Some(("LARP_HOST_FLOAT", &value))));
+        assert_ne!(clean, child(test, "custom", Some(("MORFIN_HOST_FLOAT", &value))));
     }
     let path = std::env::temp_dir().join(format!("profiles-{}.txt", std::process::id()));
     let spec = format!("@{}", path.display());
-    let read = || child(test, "custom", Some(("LARP_SHADER_PROFILES", spec.as_ref())));
+    let read = || child(test, "custom", Some(("MORFIN_SHADER_PROFILES", spec.as_ref())));
     fs::write(&path, "*=standard").unwrap();
     let first = read();
     fs::write(&path, "*=balanced").unwrap();
@@ -428,148 +428,148 @@ use Class::*;
 // Count each declaration, including function-local caches and thread locals.
 // Classify by use, independently of whether a setting happens to be on today.
 const GLOBALS: &[(&str, &str, &str, Class)] = &[
-    ("emit/abi.rs", "unified", "ON", EnvCache("LARP_UNIFIED_ABI_PLANNER")),
+    ("emit/abi.rs", "unified", "ON", EnvCache("MORFIN_UNIFIED_ABI_PLANNER")),
     (
         "emit/abi.rs",
         "promote_samplers",
         "ON",
-        EnvCache("LARP_PROMOTE_SAMPLERS"),
+        EnvCache("MORFIN_PROMOTE_SAMPLERS"),
     ),
     (
         "emit/abi.rs",
         "promote_table_uavs",
         "ON",
-        EnvCache("LARP_PROMOTE_TABLE_UAVS"),
+        EnvCache("MORFIN_PROMOTE_TABLE_UAVS"),
     ),
-    ("emit/abi.rs", "bundle_mode", "MODE", EnvCache("LARP_BUNDLE_TABLE_SRVS")),
-    ("emit/bitcode/loops.rs", "on", "ON", EnvCache("LARP_LOOP_SHAPE")),
-    ("emit/bitcode/loops.rs", "off", "OFF", EnvCache("LARP_LOOP_SHAPE_OFF")),
+    ("emit/abi.rs", "bundle_mode", "MODE", EnvCache("MORFIN_BUNDLE_TABLE_SRVS")),
+    ("emit/bitcode/loops.rs", "on", "ON", EnvCache("MORFIN_LOOP_SHAPE")),
+    ("emit/bitcode/loops.rs", "off", "OFF", EnvCache("MORFIN_LOOP_SHAPE_OFF")),
     (
         "emit/bitcode/opt/guarded.rs",
         "lighting_gates_enabled",
         "ON",
-        EnvCache("LARP_LIGHTING_GATES"),
+        EnvCache("MORFIN_LIGHTING_GATES"),
     ),
     (
         "emit/bitcode/opt/guarded.rs",
         "wave_fast_skip_enabled",
         "ON",
-        EnvCache("LARP_WAVE_FAST_SKIP"),
+        EnvCache("MORFIN_WAVE_FAST_SKIP"),
     ),
     (
         "emit/bitcode/opt/guarded.rs",
         "loop_lighting_gates_enabled",
         "ON",
-        EnvCache("LARP_LOOP_LIGHTING_GATES"),
+        EnvCache("MORFIN_LOOP_LIGHTING_GATES"),
     ),
     (
         "emit/bitcode/opt/guarded.rs",
         "pixel_wave_skip_enabled",
         "ON",
-        EnvCache("LARP_PIXEL_WAVE_SKIP"),
+        EnvCache("MORFIN_PIXEL_WAVE_SKIP"),
     ),
     (
         "emit/bitcode/opt.rs",
         "abi_wide_loads",
         "ON",
-        EnvCache("LARP_ABI_WIDE_LOADS"),
+        EnvCache("MORFIN_ABI_WIDE_LOADS"),
     ),
     (
         "emit/bitcode/opt.rs",
         "nextgen_codegen",
         "ON",
-        EnvCache("LARP_NEXTGEN_CODEGEN"),
+        EnvCache("MORFIN_NEXTGEN_CODEGEN"),
     ),
     (
         "emit/bitcode/opt.rs",
         "exact_view_id",
         "ON",
-        EnvCache("LARP_EXACT_VIEW_ID"),
+        EnvCache("MORFIN_EXACT_VIEW_ID"),
     ),
     (
         "emit/bitcode/opt.rs",
         "wave32_intrinsics",
         "ON",
-        EnvCache("LARP_WAVE32_INTRINSICS"),
+        EnvCache("MORFIN_WAVE32_INTRINSICS"),
     ),
-    ("emit/bitcode/opt.rs", "gfx_reg_opt", "ON", EnvCache("LARP_GFX_REG_OPT")),
+    ("emit/bitcode/opt.rs", "gfx_reg_opt", "ON", EnvCache("MORFIN_GFX_REG_OPT")),
     (
         "emit/bitcode/opt.rs",
         "wave_uniform_opt",
         "ON",
-        EnvCache("LARP_WAVE_UNIFORM_OPT"),
+        EnvCache("MORFIN_WAVE_UNIFORM_OPT"),
     ),
-    ("emit/bitcode/opt.rs", "current", "TABLE", EnvCache("LARP_ADA_FEEDBACK")),
+    ("emit/bitcode/opt.rs", "current", "TABLE", EnvCache("MORFIN_ADA_FEEDBACK")),
     (
         "emit/bitcode/opt.rs",
         "optimise_with_profile_and_branches",
         "EXEC",
-        EnvCache("LARP_EXEC_CLEANUP"),
+        EnvCache("MORFIN_EXEC_CLEANUP"),
     ),
     (
         "emit/bitcode/opt.rs",
         "optimise_with_profile_and_branches",
         "TEXTURES",
-        EnvCache("LARP_MATERIAL_READS"),
+        EnvCache("MORFIN_MATERIAL_READS"),
     ),
     (
         "emit/bitcode/opt.rs",
         "optimise_with_profile_and_branches",
         "FORWARD",
-        EnvCache("LARP_FORWARD_RAW_LANES"),
+        EnvCache("MORFIN_FORWARD_RAW_LANES"),
     ),
     (
         "emit/bitcode/opt.rs",
         "optimise_with_profile_and_branches",
         "OPTIONS",
-        EnvCache("LARP_REMATERIALIZE"),
+        EnvCache("MORFIN_REMATERIALIZE"),
     ),
     (
         "emit/bitcode/opt.rs",
         "optimise_with_profile_and_branches",
         "INPUTS",
-        EnvCache("LARP_LOCAL_INPUTS"),
+        EnvCache("MORFIN_LOCAL_INPUTS"),
     ),
     (
         "emit/bitcode/opt.rs",
         "fold_exec_masks",
         "IMPLICATIONS",
-        EnvCache("LARP_EXEC_EDGES"),
+        EnvCache("MORFIN_EXEC_EDGES"),
     ),
     (
         "emit/bitcode/opt.rs",
         "same_half",
         "DYNAMIC",
-        EnvCache("LARP_HALF_INDEX"),
+        EnvCache("MORFIN_HALF_INDEX"),
     ),
     (
         "emit/bitcode/opt.rs",
         "shadow_cs_relief",
         "ON",
-        EnvCache("LARP_SHADOW_CS_RELIEF"),
+        EnvCache("MORFIN_SHADOW_CS_RELIEF"),
     ),
     (
         "emit/bitcode/opt.rs",
         "local_inputs",
         "CASTS",
-        EnvCache("LARP_INPUT_CASTS"),
+        EnvCache("MORFIN_INPUT_CASTS"),
     ),
     (
         "emit/bitcode/opt.rs",
         "bindless_wide",
         "ON",
-        EnvCache("LARP_BINDLESS_WIDE"),
+        EnvCache("MORFIN_BINDLESS_WIDE"),
     ),
-    ("emit/by_hash.rs", "cube_arrays_on", "ON", EnvCache("LARP_CUBE_ARRAYS")),
-    ("emit/by_hash.rs", "local_wave_body_on", "ON", EnvCache("LARP_LOCAL_WAVE_BODY")),
-    ("emit/by_hash.rs", "rounded_point_samples_on", "ON", EnvCache("LARP_ROUNDED_POINT_SAMPLES")),
-    ("emit/by_hash.rs", "submerged_volume_columns_on", "ON", EnvCache("LARP_SUBMERGED_VOLUME_COLUMNS")),
-    ("emit/by_hash.rs", "sun_tile_pack", "ON", EnvCache("LARP_SUN_TILE_PACK")),
+    ("emit/by_hash.rs", "cube_arrays_on", "ON", EnvCache("MORFIN_CUBE_ARRAYS")),
+    ("emit/by_hash.rs", "local_wave_body_on", "ON", EnvCache("MORFIN_LOCAL_WAVE_BODY")),
+    ("emit/by_hash.rs", "rounded_point_samples_on", "ON", EnvCache("MORFIN_ROUNDED_POINT_SAMPLES")),
+    ("emit/by_hash.rs", "submerged_volume_columns_on", "ON", EnvCache("MORFIN_SUBMERGED_VOLUME_COLUMNS")),
+    ("emit/by_hash.rs", "sun_tile_pack", "ON", EnvCache("MORFIN_SUN_TILE_PACK")),
     (
         "emit/by_hash.rs",
         "water_taps_enabled",
         "ON",
-        EnvCache("LARP_WATER_TAPS"),
+        EnvCache("MORFIN_WATER_TAPS"),
     ),
     ("emit/by_hash.rs", "tls", "CURRENT", ThreadScope),
     ("emit/by_hash.rs", "tls", "HASH", ThreadScope),
@@ -577,20 +577,20 @@ const GLOBALS: &[(&str, &str, &str, Class)] = &[
         "emit/by_hash.rs",
         "env_profiles",
         "ENV",
-        EnvCache("LARP_SHADER_PROFILES"),
+        EnvCache("MORFIN_SHADER_PROFILES"),
     ),
     (
         "emit/by_hash.rs",
         "classifier_uint",
         "ASKED",
-        EnvCache("LARP_CLASSIFIER_UINT"),
+        EnvCache("MORFIN_CLASSIFIER_UINT"),
     ),
     ("emit/by_hash.rs", "tls", "LOWERING", ThreadScope),
     (
         "emit/f16native.rs",
         "f16_native_setting",
         "SET",
-        EnvCache("LARP_F16_NATIVE"),
+        EnvCache("MORFIN_F16_NATIVE"),
     ),
     ("emit/f16native.rs", "tls", "ATTEMPTS", ThreadScope),
     ("emit/f16native.rs", "module", "TALLY", Diagnostics),
@@ -598,7 +598,7 @@ const GLOBALS: &[(&str, &str, &str, Class)] = &[
         "emit/interphigh.rs",
         "interp_high_half_setting",
         "SET",
-        EnvCache("LARP_INTERP_HIGH_HALF"),
+        EnvCache("MORFIN_INTERP_HIGH_HALF"),
     ),
     ("emit/interphigh.rs", "module", "TALLY", Diagnostics),
     ("emit/key.rs", "manifest", "TABLE", Memo),
@@ -610,13 +610,13 @@ const GLOBALS: &[(&str, &str, &str, Class)] = &[
         "emit/lower.rs",
         "global_promote_bindings_enabled",
         "ON",
-        EnvCache("LARP_PROMOTE_BINDINGS"),
+        EnvCache("MORFIN_PROMOTE_BINDINGS"),
     ),
     (
         "emit/lower.rs",
         "root_budget_guard",
         "ON",
-        EnvCache("LARP_ROOT_BUDGET_GUARD"),
+        EnvCache("MORFIN_ROOT_BUDGET_GUARD"),
     ),
     ("emit/lower.rs", "tls", "MESH_INPUTS", ThreadScope),
     ("emit/lower.rs", "tls", "LINK_PIXEL", ThreadScope),
@@ -626,7 +626,7 @@ const GLOBALS: &[(&str, &str, &str, Class)] = &[
     ("emit/lower.rs", "module", "HOST_NVIDIA", Setting("nvidia")),
     ("emit/lower.rs", "module", "HOST_IS_AMD", Setting("amd")),
     ("emit/lower.rs", "module", "HOST_RDNA2", Setting("rdna2")),
-    ("emit/lower.rs", "host_float_bits", "ASKED", EnvCache("LARP_HOST_FLOAT")),
+    ("emit/lower.rs", "host_float_bits", "ASKED", EnvCache("MORFIN_HOST_FLOAT")),
     ("emit/lower.rs", "tls", "NEEDS", ThreadScope),
     ("emit/lower.rs", "tls", "CONSOLE_BRANCHES", ThreadScope),
     ("emit/lower.rs", "tls", "LOCAL_WAVES", ThreadScope),
@@ -642,86 +642,86 @@ const GLOBALS: &[(&str, &str, &str, Class)] = &[
         "emit/lower.rs",
         "ping_pong_exchange_enabled",
         "ENABLED",
-        EnvCache("LARP_PINGPONG_EXCHANGE"),
+        EnvCache("MORFIN_PINGPONG_EXCHANGE"),
     ),
     (
         "emit/lower.rs",
         "mesh_prologue",
         "BOUNDS",
-        EnvCache("LARP_MESH_THREAD_BOUNDS"),
+        EnvCache("MORFIN_MESH_THREAD_BOUNDS"),
     ),
     (
         "emit/lower.rs",
         "joined_entry",
         "ENABLED",
-        EnvCache("LARP_JOINED_TABLES"),
+        EnvCache("MORFIN_JOINED_TABLES"),
     ),
     (
         "emit/lower.rs",
         "plan_unified",
         "LIMIT",
-        EnvCache("LARP_BOUNDED_ROOT_BYTES"),
+        EnvCache("MORFIN_BOUNDED_ROOT_BYTES"),
     ),
     (
         "emit/lower.rs",
         "plan_unified",
         "WEIGHTS",
-        EnvCache("LARP_STAGE_WEIGHTS"),
+        EnvCache("MORFIN_STAGE_WEIGHTS"),
     ),
     (
         "emit/lower.rs",
         "table_srv_promotion",
         "MODE",
-        EnvCache("LARP_PROMOTE_TABLE_SRVS"),
+        EnvCache("MORFIN_PROMOTE_TABLE_SRVS"),
     ),
     (
         "emit/lower.rs",
         "srv_promotion_on",
         "MODE",
-        EnvCache("LARP_PROMOTE_SRVS"),
+        EnvCache("MORFIN_PROMOTE_SRVS"),
     ),
     (
         "emit/lower.rs",
         "packed_shifts_enabled",
         "ENABLED",
-        EnvCache("LARP_PACKED_SHIFTS"),
+        EnvCache("MORFIN_PACKED_SHIFTS"),
     ),
     (
         "emit/lower.rs",
         "cbv_promotion_on",
         "MODE",
-        EnvCache("LARP_PROMOTE_CBVS"),
+        EnvCache("MORFIN_PROMOTE_CBVS"),
     ),
-    ("emit/lower.rs", "valu_op", "LOCAL", EnvCache("LARP_LOCAL_LANE_READS")),
+    ("emit/lower.rs", "valu_op", "LOCAL", EnvCache("MORFIN_LOCAL_LANE_READS")),
     (
         "emit/meshexact.rs",
         "mesh_exact_setting",
         "SET",
-        EnvCache("LARP_MESH_EXACT"),
+        EnvCache("MORFIN_MESH_EXACT"),
     ),
     ("emit/meshexact.rs", "tls", "FORCE", ThreadScope),
     ("emit/meshexact.rs", "module", "CLASSES", Diagnostics),
     ("emit/meshexact.rs", "module", "SHAPES", Diagnostics),
     ("emit/meshexact.rs", "module", "MISMATCHED", Diagnostics),
-    ("emit/mod.rs", "loop_limit", "LIMIT", EnvCache("LARP_SHADER_LOOP_LIMIT")),
-    ("emit/mod.rs", "loop_report", "ON", EnvCache("LARP_LOOP_REPORT")),
+    ("emit/mod.rs", "loop_limit", "LIMIT", EnvCache("MORFIN_SHADER_LOOP_LIMIT")),
+    ("emit/mod.rs", "loop_report", "ON", EnvCache("MORFIN_LOOP_REPORT")),
     ("emit/mod.rs", "module", "RX_9000", Setting("rx9000")),
-    ("emit/mod.rs", "shader_opt", "PASSES", EnvCache("LARP_SHADER_OPT")),
-    ("emit/mod.rs", "kills_go_on_read", "ASKED", EnvCache("LARP_KILLS_GO_ON")),
+    ("emit/mod.rs", "shader_opt", "PASSES", EnvCache("MORFIN_SHADER_OPT")),
+    ("emit/mod.rs", "kills_go_on_read", "ASKED", EnvCache("MORFIN_KILLS_GO_ON")),
     ("emit/mod.rs", "tls", "FELL_BACK", ThreadScope),
     ("emit/mod.rs", "kept_text", "KEPT", Memo),
     (
         "emit/mod.rs",
         "corner_index_mask",
         "ON",
-        EnvCache("LARP_MESH_EDGE_FLAGS"),
+        EnvCache("MORFIN_MESH_EDGE_FLAGS"),
     ),
     ("emit/postfx.rs", "tls", "STRIPS", ThreadScope),
     (
         "emit/shader/nonuniform.rs",
         "for_index",
         "POLICY",
-        EnvCache("LARP_HEAP_NONUNIFORM"),
+        EnvCache("MORFIN_HEAP_NONUNIFORM"),
     ),
     ("emit/shader.rs", "module", "VIEW_LIMIT", Setting("view_heap")),
     ("emit/shader.rs", "module", "TITLE_LIMIT", Setting("view_title")),
@@ -729,14 +729,14 @@ const GLOBALS: &[(&str, &str, &str, Class)] = &[
         "emit/shader.rs",
         "early_depth_recover",
         "ON",
-        EnvCache("LARP_EARLY_DEPTH_RECOVER"),
+        EnvCache("MORFIN_EARLY_DEPTH_RECOVER"),
     ),
     ("emit/validator.rs", "module", "BLOB_VTABLE", Memo),
     ("ir.rs", "tls", "STALL_GUARD_OFF", ThreadScope),
     ("ir.rs", "tls", "STILL_WIDE", ThreadScope),
     ("ir.rs", "tls", "LOOPS_OPEN", ThreadScope),
     ("ir.rs", "tls", "GONE", ThreadScope),
-    ("lib.rs", "paired_shadows", "ENABLED", EnvCache("LARP_PAIRED_SHADOWS")),
+    ("lib.rs", "paired_shadows", "ENABLED", EnvCache("MORFIN_PAIRED_SHADOWS")),
     ("structure.rs", "tls", "LIVE_QUADS", ThreadScope),
 ];
 
@@ -771,8 +771,8 @@ fn classified(path: &str, name: &str) -> bool {
         || LATER_SWITCHES.contains(&name)
         || matches!(
             (path, name),
-            ("emit/host.rs", "LARP_D3D12_DEBUG" | "LARP_WARP")
-                | ("emit/validator.rs" | "emit/buffer_tests.rs", "LARP_DXIL")
+            ("emit/host.rs", "MORFIN_D3D12_DEBUG" | "MORFIN_WARP")
+                | ("emit/validator.rs" | "emit/buffer_tests.rs", "MORFIN_DXIL")
         )
         || (path == "emit/key.rs" && EMULATION.contains(&name))
 }
@@ -793,7 +793,7 @@ fn literal_switches_are_classified() {
         let path = path.strip_prefix("src/").unwrap();
         for line in production(&text) {
             for literal in line.split('"').skip(1).step_by(2) {
-                if literal.starts_with("LARP_")
+                if literal.starts_with("MORFIN_")
                     && literal
                         .bytes()
                         .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
@@ -802,7 +802,7 @@ fn literal_switches_are_classified() {
                         classified(path, literal)
                             || matches!(
                                 (path, literal),
-                                ("emit/key.rs", "LARP_SHADER_RELEASE" | "LARP_SHADER_SOURCES_DIGEST")
+                                ("emit/key.rs", "MORFIN_SHADER_RELEASE" | "MORFIN_SHADER_SOURCES_DIGEST")
                             ),
                         "{path}: {literal}"
                     );
@@ -826,8 +826,8 @@ fn literal_switches_are_classified() {
         }
     }
     assert!(reads.is_empty(), "{reads:?}");
-    assert!(!classified("emit/lower.rs", "LARP_DXIL"));
-    assert!(!classified("emit/mod.rs", "LARP_NEW_SWITCH"));
+    assert!(!classified("emit/lower.rs", "MORFIN_DXIL"));
+    assert!(!classified("emit/mod.rs", "MORFIN_NEW_SWITCH"));
     assert_eq!(
         production("#[cfg(test)]\nmod tests {\n    ignored\n}\nfn kept() {}").last(),
         Some(&"fn kept() {}")

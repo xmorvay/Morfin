@@ -9,7 +9,7 @@
 //! better ones, and a host has kinds: cores with a larger shared cache, or
 //! cores of a faster class.
 //!
-//! `LARP_CORES` says what is done:
+//! `MORFIN_CORES` says what is done:
 //! - `fast`, the default: the threads that run the title are bound to the
 //!   host's better cores ([`better`]), with the layer's threads that do a
 //!   frame's work and the audio workers beside them. The host's scheduler
@@ -52,12 +52,12 @@
 //!   a core of its own gets no placement.
 //! - `free`: nothing is bound and no mask is passed on.
 //!
-//! `LARP_AUDIO_CORES` defaults to `fast` (follow the frame pool). `primary`
+//! `MORFIN_AUDIO_CORES` defaults to `fast` (follow the frame pool). `primary`
 //! avoids SMT siblings for audio alone and `all` leaves layer audio workers unbound.
-//! With `LARP_CORES=title`, title audio threads keep their translated masks
-//! even when `LARP_AUDIO_CORES=primary` is set.
-//! `LARP_AUDIO_MMCSS=1` opts APU, DSP and time-critical title threads into
-//! Pro Audio. XMA decoders retain their separate `LARP_AUDIO_PRIORITY` policy.
+//! With `MORFIN_CORES=title`, title audio threads keep their translated masks
+//! even when `MORFIN_AUDIO_CORES=primary` is set.
+//! `MORFIN_AUDIO_MMCSS=1` opts APU, DSP and time-critical title threads into
+//! Pro Audio. XMA decoders retain their separate `MORFIN_AUDIO_PRIORITY` policy.
 #![allow(non_snake_case)]
 // Title code calls this through its import table, passing pointers the real
 // API would trust.
@@ -244,7 +244,7 @@ fn better(cores: &[(u8, u64)]) -> Option<(u64, u64)> {
     Some((preferred, fast))
 }
 
-/// What `LARP_CORES` asks for (the module's text).
+/// What `MORFIN_CORES` asks for (the module's text).
 #[derive(Clone, Copy, PartialEq)]
 enum Mode {
     Fast,
@@ -257,18 +257,18 @@ enum Mode {
 fn mode() -> Mode {
     static MODE: OnceLock<Mode> = OnceLock::new();
     *MODE.get_or_init(|| {
-        let mode = match std::env::var("LARP_CORES").as_deref().map(str::trim) {
+        let mode = match std::env::var("MORFIN_CORES").as_deref().map(str::trim) {
             Ok("primary") => Mode::Primary,
             Ok("title") => Mode::Title,
             Ok("free") => Mode::Free,
             Ok("fast") | Err(_) => Mode::Fast,
             Ok(other) => {
-                tracing::warn!("thread placement: unknown LARP_CORES={other}, using fast (fast, primary, title or free)");
+                tracing::warn!("thread placement: unknown MORFIN_CORES={other}, using fast (fast, primary, title or free)");
                 Mode::Fast
             }
         };
         if mode == Mode::Free {
-            tracing::info!("thread placement: LARP_CORES=free; nothing is bound");
+            tracing::info!("thread placement: MORFIN_CORES=free; nothing is bound");
         }
         mode
     })
@@ -299,7 +299,7 @@ fn background_ecores_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
         !matches!(
-            std::env::var("LARP_BG_ECORES").ok().as_deref().map(str::trim),
+            std::env::var("MORFIN_BG_ECORES").ok().as_deref().map(str::trim),
             Some("0" | "off" | "false" | "OFF" | "FALSE")
         )
     })
@@ -344,7 +344,7 @@ pub(crate) fn bind_background_ecores(ecores_only: bool) {
         tracing::info!(
             ecores = listed(bg_mask as u64),
             count = bg_mask.count_ones(),
-            "thread placement: background decompression & in-world pipeline workers offloaded to E-cores (LARP_BG_ECORES=1)"
+            "thread placement: background decompression & in-world pipeline workers offloaded to E-cores (MORFIN_BG_ECORES=1)"
         );
     }
 }
@@ -493,7 +493,7 @@ impl AudioCores {
 
     fn get() -> Self {
         static POLICY: OnceLock<AudioCores> = OnceLock::new();
-        *POLICY.get_or_init(|| Self::parse(std::env::var("LARP_AUDIO_CORES").ok().as_deref()))
+        *POLICY.get_or_init(|| Self::parse(std::env::var("MORFIN_AUDIO_CORES").ok().as_deref()))
     }
 
     fn mask(self, selected: Placement) -> Option<usize> {
@@ -581,7 +581,7 @@ fn register_pro_audio() -> Option<ProAudio> {
 // boosting more workers can starve the threads they depend on.
 pub(crate) fn audio_mmcss() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| priority_opt_in(std::env::var("LARP_AUDIO_MMCSS").ok().as_deref()))
+    *ON.get_or_init(|| priority_opt_in(std::env::var("MORFIN_AUDIO_MMCSS").ok().as_deref()))
 }
 
 /// Keep the returned guard for the whole worker loop. XMA can opt out of
@@ -627,14 +627,14 @@ pub fn title_thread() {
 #[cfg(target_arch = "x86_64")]
 const FTZ_DAZ: u32 = 0x8000 | 0x0040;
 
-/// Whether title threads get [`FTZ_DAZ`]: on unless `LARP_DENORMALS=keep`.
+/// Whether title threads get [`FTZ_DAZ`]: on unless `MORFIN_DENORMALS=keep`.
 fn flush_denormals() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let keep = std::env::var("LARP_DENORMALS").is_ok_and(|v| v.trim().eq_ignore_ascii_case("keep"));
+        let keep = std::env::var("MORFIN_DENORMALS").is_ok_and(|v| v.trim().eq_ignore_ascii_case("keep"));
         tracing::info!(
             flush = !keep,
-            "title threads: denormal floats flushed to zero as on the console (LARP_DENORMALS=keep turns it off)"
+            "title threads: denormal floats flushed to zero as on the console (MORFIN_DENORMALS=keep turns it off)"
         );
         !keep
     })
@@ -893,18 +893,18 @@ pub fn effective_frame_threads() -> usize {
 }
 
 /// Caps title thread priority requests on 6-core/12-thread and smaller CPUs
-/// (`LARP_TITLE_PRIORITY_MAX`, default `1` = `THREAD_PRIORITY_ABOVE_NORMAL` on
+/// (`MORFIN_TITLE_PRIORITY_MAX`, default `1` = `THREAD_PRIORITY_ABOVE_NORMAL` on
 /// <=12 logical processors, unclamped on larger CPUs; MiniXS #501).
 fn title_priority_max() -> Option<i32> {
     static MAX: OnceLock<Option<i32>> = OnceLock::new();
     *MAX.get_or_init(|| {
-        if let Ok(raw) = std::env::var("LARP_TITLE_PRIORITY_MAX") {
+        if let Ok(raw) = std::env::var("MORFIN_TITLE_PRIORITY_MAX") {
             let s = raw.trim();
             if s.eq_ignore_ascii_case("off") || s.eq_ignore_ascii_case("none") {
                 return None;
             }
             if let Ok(v) = s.parse::<i32>() {
-                tracing::info!(max_priority = v, "title thread priority cap set via LARP_TITLE_PRIORITY_MAX");
+                tracing::info!(max_priority = v, "title thread priority cap set via MORFIN_TITLE_PRIORITY_MAX");
                 return Some(v.clamp(-2, 15));
             }
         }
@@ -913,7 +913,7 @@ fn title_priority_max() -> Option<i32> {
             tracing::info!(
                 max_priority = 1,
                 logical,
-                "title thread priority capped at ABOVE_NORMAL (+1) on <=12T bound/logical pool (MiniXS #501; LARP_TITLE_PRIORITY_MAX=off disables)"
+                "title thread priority capped at ABOVE_NORMAL (+1) on <=12T bound/logical pool (MiniXS #501; MORFIN_TITLE_PRIORITY_MAX=off disables)"
             );
             Some(1)
         } else {
@@ -934,7 +934,7 @@ fn priority_opt_in(value: Option<&str>) -> bool {
 /// so the runner scopes the boost to the title's actual render phases.
 pub fn recording_priority_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| priority_opt_in(std::env::var("LARP_RECORD_PRIORITY").ok().as_deref()))
+    *ON.get_or_init(|| priority_opt_in(std::env::var("MORFIN_RECORD_PRIORITY").ok().as_deref()))
 }
 
 /// Preserve the title's priority cap and any priority change during a phase.
@@ -1044,7 +1044,7 @@ fn set_thread_priority(
 pub extern "system" fn SetProcessPriorityBoost(process: *mut c_void, disable: i32) -> i32 {
     static KEEP: OnceLock<bool> = OnceLock::new();
     let keep = *KEEP.get_or_init(|| {
-        !std::env::var("LARP_PRIORITY_BOOST")
+        !std::env::var("MORFIN_PRIORITY_BOOST")
             .is_ok_and(|value| value.trim() == "0" || value.trim().eq_ignore_ascii_case("allow"))
     });
     if keep && disable != 0 {
@@ -1224,9 +1224,9 @@ pub(crate) mod tests {
                 let mut child = std::process::Command::new(std::env::current_exe().unwrap());
                 child.args(["--exact", std::thread::current().name().unwrap()])
                     .env("VODKA_TEST_AUDIO_MMCSS", value.unwrap_or("0"))
-                    .env_remove("LARP_AUDIO_MMCSS");
+                    .env_remove("MORFIN_AUDIO_MMCSS");
                 if let Some(value) = value {
-                    child.env("LARP_AUDIO_MMCSS", value);
+                    child.env("MORFIN_AUDIO_MMCSS", value);
                 }
                 let output = child.output().unwrap();
                 let stdout = String::from_utf8_lossy(&output.stdout);

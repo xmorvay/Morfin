@@ -26,15 +26,15 @@ pub const ROOT_CBV_SPACE: u32 = 1;
 pub const PROMOTED_TABLE_SRV_SPACE: u32 = 2;
 /// First shader register (`b<PROMOTED_CBV_BASE>` in [`ROOT_CBV_SPACE`]) used
 /// for static table-bound constant buffers promoted to native root CBVs
-/// (`LARP_PROMOTE_CBVS`).
+/// (`MORFIN_PROMOTE_CBVS`).
 pub const PROMOTED_CBV_BASE: u8 = 128;
 /// First shader register (`t<PROMOTED_SRV_BASE>` in [`ROOT_CBV_SPACE`]) used
 /// for static read-only raw/structured table buffer SRVs promoted to native
-/// root SRVs (`LARP_PROMOTE_SRVS`).
+/// root SRVs (`MORFIN_PROMOTE_SRVS`).
 pub const PROMOTED_SRV_BASE: u8 = 128;
 /// Bit position in a non-heap [`SLOT_TABLES`] word where `shift >> 2` (`0..=3`,
 /// for raw buffer view shifts 0, 4, 8 or 12) is packed when `HostShader::packed_shifts`
-/// is true (`LARP_PACKED_SHIFTS`).
+/// is true (`MORFIN_PACKED_SHIFTS`).
 pub const SHIFT_PACK_SHIFT: u32 = 28;
 /// Mask stripping [`BYTES_IN_HEAP`] and packed shift bits (`28..=31`) from a
 /// [`SLOT_TABLES`] word to recover the clean host view-heap slot index.
@@ -181,7 +181,7 @@ pub const MESH_REPORT_BUCKETS: u32 = 64;
 /// [`mesh_report_cell`], the rest unused.
 pub const MESH_REPORT_DWORDS: u32 = 16;
 
-/// The cells of a bucket of the mesh count report (`LARP_MESH_EXACT=report`
+/// The cells of a bucket of the mesh count report (`MORFIN_MESH_EXACT=report`
 /// or `verify`, [`super::mesh_exact`]): dword offsets in the bucket, each a
 /// running sum (u32, wrapping) the host reads and differences.
 pub mod mesh_report_cell {
@@ -1676,7 +1676,7 @@ impl Shader {
 
 fn early_depth_recover() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| super::lower::env_switch_on("LARP_EARLY_DEPTH_RECOVER"))
+    *ON.get_or_init(|| super::lower::env_switch_on("MORFIN_EARLY_DEPTH_RECOVER"))
 }
 
 fn program_signature(elements: &[SigElement], input: bool) -> Vec<u8> {

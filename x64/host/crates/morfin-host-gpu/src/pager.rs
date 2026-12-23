@@ -138,7 +138,7 @@ fn warm_cap_for_headroom(headroom: Option<u64>) -> u64 {
 fn configured_warm_cap() -> u64 {
     static LIMIT: OnceLock<u64> = OnceLock::new();
     *LIMIT.get_or_init(|| {
-        std::env::var("LARP_ARENA_KEEP").ok()
+        std::env::var("MORFIN_ARENA_KEEP").ok()
             .and_then(|v| v.trim().parse::<u64>().ok())
             .map_or(WARM_CAP_NORMAL, |mb| mb.saturating_mul(1 << 20))
     })
@@ -3504,7 +3504,7 @@ mod tests {
         for address in [cpu, small, block] {
             cleanup(address);
         }
-        let rollback = std::env::var("LARP_PLACED_UNMAP_EVICT")
+        let rollback = std::env::var("MORFIN_PLACED_UNMAP_EVICT")
             .is_ok_and(|s| s.trim() == "0" || s.trim().eq_ignore_ascii_case("off"));
         assert_eq!(kept, [true, rollback, rollback]);
         assert_eq!(after, before + u64::from(!rollback));
@@ -3529,7 +3529,7 @@ mod tests {
         let c = map_dest(&second) as u64;
         assert_eq!(b / PAGE as u64, c / PAGE as u64);
         let keep = [a, b, c].map(|address| texture_at(address, &DESC).unwrap());
-        let rollback = std::env::var("LARP_PLACED_UNMAP_EVICT")
+        let rollback = std::env::var("MORFIN_PLACED_UNMAP_EVICT")
             .is_ok_and(|s| s.trim() == "0" || s.trim().eq_ignore_ascii_case("off"));
         unsafe { free_map(first.as_mut_ptr()) };
         assert_eq!(present(b), rollback);

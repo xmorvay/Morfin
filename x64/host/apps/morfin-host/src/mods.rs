@@ -1,13 +1,13 @@
 //! Native mods: every `.dll` and `.asi` in the `mods` folder beside
-//! `vodka.exe` (and in `LARP_MODS_DIR`, when set) is loaded before the title
+//! `vodka.exe` (and in `MORFIN_MODS_DIR`, when set) is loaded before the title
 //! starts. Ported from LarpCity's `apps/larp/src/mods.rs` (the `mods\`
 //! loader; its MFG Unlocker, `winmm.dll` and host-name parts are not part of
-//! this port). `LARP_NO_MODS=1` turns it off.
+//! this port). `MORFIN_NO_MODS=1` turns it off.
 //!
-//! `LARP_ULTRAWIDE=1` (the launcher's Ultrawide toggle) starts the built-in
+//! `MORFIN_ULTRAWIDE=1` (the launcher's Ultrawide toggle) starts the built-in
 //! VI-Ultrawide by outcome (github.com/outcome/VI-Ultrawide, crate
 //! `morfin-host-ultrawide`), its options in `ultrawide\uw-options.ini`. Choosing 3440x1440
-//! or a 16:10 preset through `LARP_RESOLUTION` starts only the resolution,
+//! or a 16:10 preset through `MORFIN_RESOLUTION` starts only the resolution,
 //! aspect and UI patches at the requested size.
 //!
 //! The `.asi` files beside a plugin host ([`ASI_HOSTS`], ViceHook) are left
@@ -118,11 +118,11 @@ fn load_folders(folders: Vec<Vec<PathBuf>>, mut load: impl FnMut(&Path) -> Resul
     }
 }
 
-/// The folders mods are read from, in order: `LARP_MODS_DIR` when set, then
+/// The folders mods are read from, in order: `MORFIN_MODS_DIR` when set, then
 /// `mods` beside the executable.
 fn mod_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
-    if let Some(dir) = std::env::var_os("LARP_MODS_DIR").filter(|v| !v.is_empty()) {
+    if let Some(dir) = std::env::var_os("MORFIN_MODS_DIR").filter(|v| !v.is_empty()) {
         dirs.push(PathBuf::from(dir));
     }
     if let Some(dir) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.join("mods"))) {
@@ -149,7 +149,7 @@ pub fn ultrawide_target() -> Option<UltrawideTarget> {
 }
 
 /// Starts the built-in VI-Ultrawide ([`morfin_host_ultrawide`]) when
-/// `LARP_ULTRAWIDE=1`, its options in `ultrawide\uw-options.ini` beside the
+/// `MORFIN_ULTRAWIDE=1`, its options in `ultrawide\uw-options.ini` beside the
 /// executable; or, for a Resolution the title does not list
 /// ([`unlisted_resolution`], 3440x1440 or 16:10), only its resolution, aspect and UI
 /// patches at that size, whatever the toggle says: the ini is not used
@@ -157,7 +157,7 @@ pub fn ultrawide_target() -> Option<UltrawideTarget> {
 /// (`hooks` capacities and `backbuffer_budget`, sized from that output).
 /// `game_dir` is the title's folder (its version check).
 pub fn start_ultrawide(game_dir: Option<&Path>) {
-    let toggled = std::env::var("LARP_ULTRAWIDE").is_ok_and(|v| v.trim() == "1");
+    let toggled = std::env::var("MORFIN_ULTRAWIDE").is_ok_and(|v| v.trim() == "1");
     let custom = unlisted_resolution();
     if !toggled && custom.is_none() {
         return;
@@ -189,21 +189,21 @@ pub fn start_ultrawide(game_dir: Option<&Path>) {
     }
 }
 
-/// The Resolution option's size (`LARP_RESOLUTION`) when the title's own
+/// The Resolution option's size (`MORFIN_RESOLUTION`) when the title's own
 /// mode list lacks it (3440x1440 or a 16:10 preset). These sizes need
 /// [`morfin_host_ultrawide`]'s any-resolution patches, which this then starts
 /// with that size whatever the Ultrawide toggle says.
 fn unlisted_resolution() -> Option<(u32, u32)> {
-    let text = std::env::var("LARP_RESOLUTION").ok()?;
+    let text = std::env::var("MORFIN_RESOLUTION").ok()?;
     let (w, h) = morfin_host_game::settings::output_choice(&text)?;
     (!morfin_host_game::settings::title_lists(w, h)).then_some((w, h))
 }
 
 /// Loads the `.dll` and `.asi` mods ([`mod_dirs`], [`load_folders`]), unless
-/// `LARP_NO_MODS=1`.
+/// `MORFIN_NO_MODS=1`.
 pub fn load_mods() {
-    if std::env::var("LARP_NO_MODS").is_ok_and(|v| v.trim() == "1") {
-        tracing::info!("mods: off (LARP_NO_MODS=1)");
+    if std::env::var("MORFIN_NO_MODS").is_ok_and(|v| v.trim() == "1") {
+        tracing::info!("mods: off (MORFIN_NO_MODS=1)");
         return;
     }
     let folders: Vec<Vec<PathBuf>> = mod_dirs()

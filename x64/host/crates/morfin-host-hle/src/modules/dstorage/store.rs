@@ -1,5 +1,5 @@
 //! The decoded-result store keeps file-backed BCPack and large plain zlib
-//! results across runs. Set `LARP_DSTORAGE_STORE_ZLIB=0` for BCPack only.
+//! results across runs. Set `MORFIN_DSTORAGE_STORE_ZLIB=0` for BCPack only.
 //!
 //! An entry is keyed by what decides its bytes: the file as the title
 //! opened it (its path, size and modification time), the source offset and
@@ -23,9 +23,9 @@
 //!
 //! Entries are written by one thread from a queue of at most 256 MiB of
 //! decoded bytes; a result that does not fit is not stored (counted). The
-//! BCPack budget is `LARP_DSTORAGE_CACHE_GB` (256 GiB by default). Plain
-//! zlib has a separate `LARP_DSTORAGE_ZLIB_CAP_MB` budget (8192 MiB).
-//! Both leave `LARP_KEEP_MIN_FREE_MB` free on the cache volume (4 GiB
+//! BCPack budget is `MORFIN_DSTORAGE_CACHE_GB` (256 GiB by default). Plain
+//! zlib has a separate `MORFIN_DSTORAGE_ZLIB_CAP_MB` budget (8192 MiB).
+//! Both leave `MORFIN_KEEP_MIN_FREE_MB` free on the cache volume (4 GiB
 //! by default, minimum 2 GiB).
 
 use std::cell::RefCell;
@@ -40,12 +40,12 @@ use std::sync::{Arc, Condvar, Mutex, OnceLock, RwLock};
 use super::scratch::{RETAIN_CAP, Scratch};
 use super::{BCPACK, MEMORY_SOURCE, Request, ZLIB};
 
-/// `LARP_DSTORAGE_CACHE_CHECK=1`, diagnostics builds: a hit is decoded
+/// `MORFIN_DSTORAGE_CACHE_CHECK=1`, diagnostics builds: a hit is decoded
 /// as well and the two compared.
 pub(crate) fn check() -> bool {
     static CHECK: OnceLock<bool> = OnceLock::new();
     cfg!(feature = "diagnostics")
-        && *CHECK.get_or_init(|| std::env::var_os("LARP_DSTORAGE_CACHE_CHECK").is_some_and(|v| v == "1"))
+        && *CHECK.get_or_init(|| std::env::var_os("MORFIN_DSTORAGE_CACHE_CHECK").is_some_and(|v| v == "1"))
 }
 
 const MAGIC: &[u8; 16] = b"larp dstorage\0\0\0";
@@ -264,7 +264,7 @@ fn current_store() -> Option<&'static Store> {
 
 fn store_zlib_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var("LARP_DSTORAGE_STORE_ZLIB").as_deref() != Ok("0"))
+    *ENABLED.get_or_init(|| std::env::var("MORFIN_DSTORAGE_STORE_ZLIB").as_deref() != Ok("0"))
 }
 
 fn parse_cap_bytes(raw: Option<&str>) -> u64 {
@@ -298,10 +298,10 @@ fn disk_budget(free: u64, floor: u64) -> u64 {
 /// Keeps decoded results in `dir` (a folder of the cache) across runs. The
 /// store is read on a thread of its own; until it is, nothing is served.
 pub(crate) fn open(dir: PathBuf) {
-    let cap = parse_cap_bytes(std::env::var("LARP_DSTORAGE_CACHE_GB").ok().as_deref());
+    let cap = parse_cap_bytes(std::env::var("MORFIN_DSTORAGE_CACHE_GB").ok().as_deref());
     let mut store = Store::new(&dir, cap);
-    store.zlib_cap = parse_zlib_cap_bytes(std::env::var("LARP_DSTORAGE_ZLIB_CAP_MB").ok().as_deref());
-    store.free_floor = retention_floor(std::env::var("LARP_KEEP_MIN_FREE_MB").ok().as_deref());
+    store.zlib_cap = parse_zlib_cap_bytes(std::env::var("MORFIN_DSTORAGE_ZLIB_CAP_MB").ok().as_deref());
+    store.free_floor = retention_floor(std::env::var("MORFIN_KEEP_MIN_FREE_MB").ok().as_deref());
     if STORE.set(store).is_err() {
         return;
     }
@@ -1284,7 +1284,7 @@ mod tests {
         assert!(wanted(&Request { options: ZLIB | MEMORY_SOURCE, ..req }, file).is_none());
         assert!(wanted(&req, None).is_none());
         assert!(wanted(&Request { options: 2, ..req }, file).is_some());
-        if std::env::var("LARP_DSTORAGE_STORE_ZLIB").as_deref() == Ok("0") {
+        if std::env::var("MORFIN_DSTORAGE_STORE_ZLIB").as_deref() == Ok("0") {
             assert!(wanted(&req, file).is_none());
             LOCAL_STORE.set(None);
             return;

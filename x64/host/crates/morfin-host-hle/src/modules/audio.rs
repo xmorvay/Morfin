@@ -478,10 +478,10 @@ fn tuning() -> &'static Tuning {
             }
         };
         Tuning {
-            priority: enabled("LARP_AUDIO_PRIORITY"),
-            lead_ms: millis("LARP_AUDIO_BUFFER_MS", 60, 500),
-            hold: Duration::from_millis(u64::from(millis("LARP_XMA_HOLD_MS", 50, 1000))),
-            refill: enabled("LARP_XMA_REFILL"),
+            priority: enabled("MORFIN_AUDIO_PRIORITY"),
+            lead_ms: millis("MORFIN_AUDIO_BUFFER_MS", 60, 500),
+            hold: Duration::from_millis(u64::from(millis("MORFIN_XMA_HOLD_MS", 50, 1000))),
+            refill: enabled("MORFIN_XMA_REFILL"),
         }
     })
 }
@@ -1281,7 +1281,7 @@ fn wake_decoder_slot(index: u32) {
                 .spawn(move || {
                     let workers = DECODERS.wait().len();
                     use windows_sys::Win32::System::Threading::THREAD_PRIORITY_TIME_CRITICAL;
-                    // LARP_AUDIO_PRIORITY controls both priority and Pro Audio for XMA.
+                    // MORFIN_AUDIO_PRIORITY controls both priority and Pro Audio for XMA.
                     let enabled = tuning().priority;
                     let priority = enabled.then_some(THREAD_PRIORITY_TIME_CRITICAL);
                     let _audio = super::placement::audio_thread(priority, "XMA", enabled);

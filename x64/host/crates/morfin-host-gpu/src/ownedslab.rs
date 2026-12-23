@@ -524,8 +524,8 @@ pub(crate) fn reserved() -> u64 {
 fn budget_gate_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
-        let on = std::env::var("LARP_COPY_SLAB_BUDGET").is_ok_and(|v| v.trim() == "1");
-        tracing::info!(on, "perf: gate copy slab growth on card budget (LARP_COPY_SLAB_BUDGET)");
+        let on = std::env::var("MORFIN_COPY_SLAB_BUDGET").is_ok_and(|v| v.trim() == "1");
+        tracing::info!(on, "perf: gate copy slab growth on card budget (MORFIN_COPY_SLAB_BUDGET)");
         on
     })
 }
@@ -567,19 +567,19 @@ pub(crate) fn sweep() {
 /// Owned-copy slab placement defaults on (VGLALALA, vodka#1634).
 fn enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::perf_flags::env_bool(&ON, "LARP_COPY_SLAB", "owned-copy slab heaps")
+    crate::perf_flags::env_bool(&ON, "MORFIN_COPY_SLAB", "owned-copy slab heaps")
 }
 
 fn reuse_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    crate::perf_flags::env_bool(&ON, "LARP_COPY_SLAB_REUSE", "reuse freed copy-slab slots")
+    crate::perf_flags::env_bool(&ON, "MORFIN_COPY_SLAB_REUSE", "reuse freed copy-slab slots")
 }
 
 fn bins_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let on = std::env::var("LARP_COPY_SLAB_BINS").is_ok_and(|v| v.trim() == "1");
-        tracing::info!(on, "perf: bin bump copy slabs by producer and size (LARP_COPY_SLAB_BINS)");
+        let on = std::env::var("MORFIN_COPY_SLAB_BINS").is_ok_and(|v| v.trim() == "1");
+        tracing::info!(on, "perf: bin bump copy slabs by producer and size (MORFIN_COPY_SLAB_BINS)");
         on
     })
 }
@@ -658,7 +658,7 @@ pub(crate) fn owned_buffer(size: u64) -> Option<(ID3D12Resource, Placed)> {
 /// whose lifetime can extend past the shadow's.
 pub(crate) fn shadow_buffer(size: u64, shared: bool) -> Option<(ID3D12Resource, Placed)> {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if size == 0 || size > LARGEST || !crate::perf_flags::env_bool(&ON, "LARP_SHADOW_SLABS", "pool small shadow buffers") {
+    if size == 0 || size > LARGEST || !crate::perf_flags::env_bool(&ON, "MORFIN_SHADOW_SLABS", "pool small shadow buffers") {
         return None;
     }
     if !shared && enabled() && reuse_enabled() {

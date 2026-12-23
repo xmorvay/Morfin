@@ -17,7 +17,7 @@ const SLOW: Duration = Duration::from_millis(1);
 
 pub(super) fn enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LARP_PSO_PREBIND").is_some_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var_os("MORFIN_PSO_PREBIND").is_some_and(|v| v == "1"))
 }
 
 fn eligible(pending: &Pending) -> bool {

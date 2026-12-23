@@ -165,7 +165,7 @@ pub(crate) fn structure_view(view: &crate::descriptor::View) -> Option<u64> {
 
 /// In place of `XboxBvhBuilder::GetRaytracingAccelerationStructurePrebuildInfo(inputs,
 /// stream, info)`: `info` (result, scratch and update scratch sizes, 24 bytes) is the host's
-/// answer for the D3D12 inputs at `inputs` (`crate::rt`). With `LARP_RT=off` the inputs
+/// answer for the D3D12 inputs at `inputs` (`crate::rt`). With `MORFIN_RT=off` the inputs
 /// get minimal bookkeeping sizes. If hardware mode is unavailable the DLL answers.
 pub extern "system" fn prebuild(this: usize, inputs: *const u8, stream: *const u8, info: *mut u8) {
     let _zone = morfin_host_tracy::zone!("ray tracing: the title asks a structure's sizes");
@@ -372,7 +372,7 @@ const WALKERS: [(&str, &str); 13] = [
     ("f607780aa8e502d0", "IrradianceCache_ShadowTrace_WithFar"),
 ];
 
-/// In the timing run (`LARP_GPU_TIMING`): the card's time of each program that walks
+/// In the timing run (`MORFIN_GPU_TIMING`): the card's time of each program that walks
 /// structures (diagnostics). `by`: the commands' time by what they ran (`copystat.rs`).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn timing_line(by: &[(String, CommandTiming)], frames: f64) {

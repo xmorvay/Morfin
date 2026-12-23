@@ -1,5 +1,5 @@
 //! A mesh program's own counts in place of the declared maxima
-//! (`LARP_MESH_EXACT`, `super::super::meshexact`): the lowering's side.
+//! (`MORFIN_MESH_EXACT`, `super::super::meshexact`): the lowering's side.
 //!
 //! - [`Lower::mesh_counts_at`] runs at the exit of the plan's block D, which
 //!   every lane runs once before any export: with `1` it makes the count
@@ -18,7 +18,7 @@ use super::{Lower, Lowered, Parts, Why};
 
 impl Lower<'_> {
     /// Whether the count call and the culls wait for the plan's block
-    /// (`LARP_MESH_EXACT=1` and a plan that holds). First drops a plan whose
+    /// (`MORFIN_MESH_EXACT=1` and a plan that holds). First drops a plan whose
     /// block lies behind a branch a stripped form left out, or not every
     /// lane runs.
     pub(super) fn mesh_exact_live(&mut self) -> bool {

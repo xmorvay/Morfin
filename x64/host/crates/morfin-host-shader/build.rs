@@ -14,12 +14,12 @@ fn main() {
         println!("cargo:rerun-if-changed={input}");
     }
     let digest = format::sources_digest(&root).expect("translator sources");
-    println!("cargo:rustc-env=LARP_SHADER_SOURCES_DIGEST={}", format::hex(&digest));
+    println!("cargo:rustc-env=MORFIN_SHADER_SOURCES_DIGEST={}", format::hex(&digest));
     let release = env::var("PROFILE").as_deref() == Ok("release")
         && env::var("TARGET").as_deref() == Ok("x86_64-pc-windows-msvc")
         && env::var_os("CARGO_FEATURE_HOST").is_some()
         && env::var_os("CARGO_FEATURE_DIAGNOSTICS").is_none();
-    println!("cargo:rustc-env=LARP_SHADER_RELEASE={}", u8::from(release));
+    println!("cargo:rustc-env=MORFIN_SHADER_RELEASE={}", u8::from(release));
     let (text, packed, ids) = format::read_directory(&root.join("translation")).unwrap_or_else(|err| {
         println!("cargo:warning=translation table unavailable ({err}), using source keys");
         Default::default()

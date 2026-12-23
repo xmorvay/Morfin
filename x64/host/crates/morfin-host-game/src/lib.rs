@@ -29,7 +29,7 @@ pub struct KnownBuild {
     pub key_prompts: prompts::HookOffsets,
     /// Spatial reflection and shadow denoisers replaced by DLSS Ray Reconstruction.
     pub denoiser_filters: &'static [CodePatch],
-    /// Temporal reflection and GI history, disabled only by LARP_TITLE_DENOISERS=0.
+    /// Temporal reflection and GI history, disabled only by MORFIN_TITLE_DENOISERS=0.
     pub denoiser_histories: &'static [CodePatch],
 }
 

@@ -406,7 +406,7 @@ pub(crate) fn bracket(texture: &crate::resource::HostTexture, access: u32) -> (V
 }
 
 /// Adapted from @frizzynero's Whiskey v0.1.2. Runtime recording only.
-/// Keep the experiment outside the pipeline manifest's LARP_/VKD3D_ inputs.
+/// Keep the experiment outside the pipeline manifest's MORFIN_/VKD3D_ inputs.
 pub(crate) fn scoped_barriers() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("VODKA_SCOPED_BARRIERS").is_some_and(|v| v == "1"))
@@ -990,7 +990,7 @@ fn merge_access(a: u32, b: u32) -> Option<u32> {
     Some(if a == ACCESS_COMMON || b == ACCESS_COMMON { ACCESS_COMMON } else { a | b })
 }
 
-/// The `LARP_BARRIER_MERGE=0` kill-switch setting for a raw env value:
+/// The `MORFIN_BARRIER_MERGE=0` kill-switch setting for a raw env value:
 /// only `0` (after trimming) disables the merge, anything else --
 /// including an unset variable -- leaves it on, so an A/B run differs
 /// only by that one variable.
@@ -999,11 +999,11 @@ fn barrier_merge_setting(value: Option<&str>) -> bool {
 }
 
 /// Whether the same-sync merge and subsumption in [`dedup_globals`] run
-/// (default on; `LARP_BARRIER_MERGE=0` turns them off for A/B runs,
+/// (default on; `MORFIN_BARRIER_MERGE=0` turns them off for A/B runs,
 /// leaving only the exact-duplicate removal and `FULL` collapse).
 fn barrier_merge_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| barrier_merge_setting(std::env::var("LARP_BARRIER_MERGE").ok().as_deref()))
+    *ON.get_or_init(|| barrier_merge_setting(std::env::var("MORFIN_BARRIER_MERGE").ok().as_deref()))
 }
 
 /// Deduplicates, same-sync merges, and subsumption-prunes `Global` barriers
@@ -1016,7 +1016,7 @@ fn dedup_globals(kept: &mut Vec<Global>) {
 }
 
 /// [`dedup_globals`] with the merge and subsumption pass switched by
-/// `merge_enabled` (the `LARP_BARRIER_MERGE` kill-switch). When it is
+/// `merge_enabled` (the `MORFIN_BARRIER_MERGE` kill-switch). When it is
 /// on, entries with identical sync masks first merge by unioning both
 /// access slots -- only where neither side is `NO_ACCESS` and the
 /// combined pair is still one D3D12 takes in a global barrier
@@ -1392,7 +1392,7 @@ pub(crate) enum Wait {
     StructureCopyBefore,
     /// After a copy of a ray-tracing structure.
     StructureCopyAfter,
-    /// Before the byte dump's copies (`LARP_DUMP_DRAW_BYTES`).
+    /// Before the byte dump's copies (`MORFIN_DUMP_DRAW_BYTES`).
     #[cfg(feature = "diagnostics")]
     Dump,
 }
@@ -1768,7 +1768,7 @@ fn record_wait(list: &HostList, _wait: Wait, global: Global) {
 }
 
 /// Sanitizes an enhanced-barrier `D3D12_BARRIER_SYNC` mask for a
-/// `D3D12_COMMAND_LIST_TYPE_COMPUTE` command list (`LARP_ASYNC_COMPUTE=1`).
+/// `D3D12_COMMAND_LIST_TYPE_COMPUTE` command list (`MORFIN_ASYNC_COMPUTE=1`).
 fn compute_sync(sync: u32) -> u32 {
     // ALL, COMPUTE_SHADING, RAYTRACING, COPY, EXECUTE_INDIRECT, ALL_SHADING,
     // NON_PIXEL_SHADING, EMIT_POSTBUILD_INFO, CLEAR_UAV, BUILD/COPY RTAS, SPLIT.
@@ -1789,7 +1789,7 @@ fn compute_sync(sync: u32) -> u32 {
 }
 
 /// Sanitizes one `(sync, access)` side of a global barrier for a
-/// `D3D12_COMMAND_LIST_TYPE_COMPUTE` command list (`LARP_ASYNC_COMPUTE=1`).
+/// `D3D12_COMMAND_LIST_TYPE_COMPUTE` command list (`MORFIN_ASYNC_COMPUTE=1`).
 fn compute_global_side(sync: u32, access: u32) -> (u32, u32) {
     let sync = compute_sync(sync);
     if sync == SYNC_NONE || access == ACCESS_NO_ACCESS {
@@ -1952,7 +1952,7 @@ fn record(list7: &ID3D12GraphicsCommandList7, globals: &[Global], textures: &[Te
 /// when both calls can share one Barrier. Compact each texture run alone.
 fn record_ordered(globals: &[Global], textures: &[Texture], prefix: usize, emit: impl FnOnce(&[D3D12_BARRIER_GROUP])) {
     static RUNS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    let enabled = textures.len() > 1 && *RUNS.get_or_init(|| crate::enabled_by_default("LARP_TRANSITION_RUNS"));
+    let enabled = textures.len() > 1 && *RUNS.get_or_init(|| crate::enabled_by_default("MORFIN_TRANSITION_RUNS"));
     let (before, after) = textures.split_at(prefix);
     let before = transition_runs(before, enabled);
     let after = transition_runs(after, enabled);
@@ -1998,7 +1998,7 @@ unsafe impl Send for Batch {}
 
 pub(crate) fn coalesce_list_barriers() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| crate::enabled_by_default("LARP_COALESCE_LIST_BARRIERS"))
+    *ON.get_or_init(|| crate::enabled_by_default("MORFIN_COALESCE_LIST_BARRIERS"))
 }
 
 fn subresources_overlap(a: [u32; 6], b: [u32; 6]) -> bool {
@@ -2018,7 +2018,7 @@ fn ordering_boundary(globals: &[Global], textures: &[Texture]) -> bool {
 
 fn mixed_barriers_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| crate::enabled_by_default("LARP_COALESCE_MIXED_BARRIERS"))
+    *ON.get_or_init(|| crate::enabled_by_default("MORFIN_COALESCE_MIXED_BARRIERS"))
 }
 
 /// A global names no resource. Unless it is buffer-only, keep a separate

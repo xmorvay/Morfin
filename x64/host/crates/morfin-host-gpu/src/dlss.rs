@@ -1,5 +1,5 @@
 //! NVIDIA DLSS or AMD FSR in place of the title's FidelityFX upscaler
-//! (on by default; `LARP_UPSCALER=off` leaves the title as it is).
+//! (on by default; `MORFIN_UPSCALER=off` leaves the title as it is).
 //!
 //! The title calls FidelityFX through four imports of
 //! `amd_fidelityfx_loader_xbox.dll`; `apps/morfin-host` puts [`create_context`],
@@ -58,10 +58,10 @@ pub mod nr;
 
 /// The title's upscaler is answered by DLSS or FSR where the host has one
 /// (checked when the title loads; with neither, the title keeps its own).
-/// `LARP_UPSCALER=off` leaves the title's own, unhooked.
+/// `MORFIN_UPSCALER=off` leaves the title's own, unhooked.
 pub fn wanted() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_UPSCALER").map_or(true, |v| !v.trim().eq_ignore_ascii_case("off")))
+    *ON.get_or_init(|| std::env::var("MORFIN_UPSCALER").map_or(true, |v| !v.trim().eq_ignore_ascii_case("off")))
 }
 
 /// The upscalers: the title's own (TAA2), DLSS, FSR, XeSS.
@@ -202,7 +202,7 @@ pub fn native_available() -> bool {
 }
 
 // Keep the previous Series S guard for custom near-native scales. Only
-// exactly 1.0 opts into DLAA, including LARP_UPSCALER_SCALE overrides.
+// exactly 1.0 opts into DLAA, including MORFIN_UPSCALER_SCALE overrides.
 const NATIVE: f32 = 0.98;
 const QUALITY: f32 = 2.0 / 3.0;
 
@@ -766,7 +766,7 @@ fn export(module: usize, name: &std::ffi::CStr) -> Result<usize, String> {
     }
 }
 
-/// NGX's own log lines (`LARP_DLSS_LOG=1`).
+/// NGX's own log lines (`MORFIN_DLSS_LOG=1`).
 unsafe extern "C" fn ngx_log(message: *const u8, _level: u32, _feature: i32) {
     if message.is_null() {
         return;
@@ -799,9 +799,9 @@ fn probe(allocate: GetParams, destroy: DestroyParams) -> Option<Layout> {
     None
 }
 
-/// The preset asked (`LARP_DLSS_PRESET`: a letter or the number), else K.
+/// The preset asked (`MORFIN_DLSS_PRESET`: a letter or the number), else K.
 fn preset() -> u32 {
-    match std::env::var("LARP_DLSS_PRESET") {
+    match std::env::var("MORFIN_DLSS_PRESET") {
         Ok(v) => {
             let v = v.trim();
             match v.parse::<u32>() {
@@ -879,11 +879,11 @@ pub fn prepare() -> Result<String, String> {
         )
     };
     // The model's folder (plus any Reflex 2 latewarp folder), searched after the program's own.
-    let model = std::env::var("LARP_DLSS_PATH").ok().filter(|p| !p.trim().is_empty());
+    let model = std::env::var("MORFIN_DLSS_PATH").ok().filter(|p| !p.trim().is_empty());
     let mut extra_dirs: Vec<String> = Vec::new();
     for extra in [
-        std::env::var("LARP_LATEWARP_PATH").ok(),
-        std::env::var("LARP_STREAMLINE_DIR").ok(),
+        std::env::var("MORFIN_LATEWARP_PATH").ok(),
+        std::env::var("MORFIN_STREAMLINE_DIR").ok(),
         crate::framewarp::latewarp_search_dir(),
     ]
     .into_iter()
@@ -903,7 +903,7 @@ pub fn prepare() -> Result<String, String> {
             .collect::<Vec<_>>()
             .into_boxed_slice(),
     );
-    let log = std::env::var_os("LARP_DLSS_LOG").is_some_and(|v| v == "1");
+    let log = std::env::var_os("MORFIN_DLSS_LOG").is_some_and(|v| v == "1");
     let info: &'static CommonInfo = Box::leak(Box::new(CommonInfo {
         paths: if paths.is_empty() { std::ptr::null() } else { paths.as_ptr() },
         path_count: paths.len() as u32,
@@ -956,11 +956,11 @@ pub fn prepare() -> Result<String, String> {
         return Err(format!(
             "DLSS is not available (SuperSampling.Available {available:?}, FeatureInitResult {init_result:?}; \
              model folder {})",
-            model.as_deref().unwrap_or("none: LARP_DLSS_PATH unset")
+            model.as_deref().unwrap_or("none: MORFIN_DLSS_PATH unset")
         ));
     }
     let preset = preset();
-    let negate_jitter = std::env::var("LARP_DLSS_JITTER").as_deref() == Ok("negate");
+    let negate_jitter = std::env::var("MORFIN_DLSS_JITTER").as_deref() == Ok("negate");
     let _ = NGX.set(Ngx {
         allocate,
         capability: get_capability,
@@ -981,7 +981,7 @@ pub fn prepare() -> Result<String, String> {
         preset_name(preset),
         if rr_available { "available" } else { "unavailable" },
         layout.name,
-        if negate_jitter { ", jitter negated (LARP_DLSS_JITTER=negate)" } else { "" }
+        if negate_jitter { ", jitter negated (MORFIN_DLSS_JITTER=negate)" } else { "" }
     ))
 }
 
@@ -1596,11 +1596,11 @@ fn sr_override(value: &str) -> Option<bool> {
     }
 }
 
-/// LARP_DLSS_KEEP_SR: 1/true/on/yes keeps SR resident, 0/false/off/no
+/// MORFIN_DLSS_KEEP_SR: 1/true/on/yes keeps SR resident, 0/false/off/no
 /// releases it on the first RR success. Unset or unrecognized selects auto.
 fn keep_sr_with_rr() -> Option<bool> {
     static KEEP: OnceLock<Option<bool>> = OnceLock::new();
-    *KEEP.get_or_init(|| std::env::var("LARP_DLSS_KEEP_SR").ok().and_then(|s| sr_override(&s)))
+    *KEEP.get_or_init(|| std::env::var("MORFIN_DLSS_KEEP_SR").ok().and_then(|s| sr_override(&s)))
 }
 
 // A context can be replaced during a settings change. Keep backoff for
@@ -2122,7 +2122,7 @@ pub extern "system" fn dispatch(context: *mut *mut c_void, desc: *const u8) -> u
                         })
                     }) {
                         tracing::info!("DLSS: released idle SR while RR is active");
-                    } else if keep != Some(false) && made && crate::enabled_by_default("LARP_RR_PREWARM_SR") {
+                    } else if keep != Some(false) && made && crate::enabled_by_default("MORFIN_RR_PREWARM_SR") {
                         let mut slot = ctx.feature.lock().unwrap_or_else(|e| e.into_inner());
                         if let Some(sr) = standby_request(request, slot.feature.is_some(), slot.refused)
                             && crate::cardmem::fresh_figures().is_some_and(|m| {
@@ -2261,7 +2261,7 @@ pub(crate) fn report(frames: f64) {
     let fsr = crate::fsr::report(frames);
     let xess = crate::xess::report(frames);
     tracing::debug!(
-        "  upscaler (LARP_UPSCALER) per frame: DLSS {:.2} evaluated, {:.2} failed, {:.2} resets, {:.2} dispatches \
+        "  upscaler (MORFIN_UPSCALER) per frame: DLSS {:.2} evaluated, {:.2} failed, {:.2} resets, {:.2} dispatches \
          with nothing recorded (no host list or resource), {:.2} without an exposure texture; {fsr}; {xess}; queries {:.2} \
          phase counts, {:.2} jitters, {:.2} memory, {:.2} other; jitter passed {jitter}; pre-exposure passed {pre}; \
          last render {}x{}, output {}x{}; since the start {} DLSS features made, {} released, {} mode picks answered \
@@ -2467,7 +2467,7 @@ mod tests {
     fn auto_follows_the_profile_and_explicit_scales_survive_switches() {
         use super::{ASKED_SCALE, DEFAULT, Relaxed, TAKEN, ask_scale, render_size, request_for, upscaler_of};
         // Keep the process-wide console, live selection and mip bias private.
-        const CHILD: &str = "LARP_TEST_UPSCALER_PROFILES";
+        const CHILD: &str = "MORFIN_TEST_UPSCALER_PROFILES";
         if std::env::var_os(CHILD).is_none() {
             let output = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", std::thread::current().name().unwrap(), "--nocapture"])

@@ -1,6 +1,6 @@
 //! XStore as an offline console answers it: the game's own licence is
 //! local and active (a full, owned game); the user owns no add-ons but
-//! those named in `LARP_OWNED` (durables the user bought on their console
+//! those named in `MORFIN_OWNED` (durables the user bought on their console
 //! account, whose licences are then valid); what
 //! needs the store service (catalog, consumables, purchase and update
 //! pages, collection ids, update checks) fails with the documented store
@@ -144,20 +144,20 @@ extern "system" fn license_for_package_async(
     license_for(ours, block)
 }
 /// The store ids of add-ons the user owns on their console account
-/// (`LARP_OWNED`: ids separated by commas, as the store names them, such as
+/// (`MORFIN_OWNED`: ids separated by commas, as the store names them, such as
 /// `9PN4LLBR8RCH`, the Ultimate Edition Upgrade). Not set: none, as before.
 /// Only durables named here get a valid licence; nothing is granted by
 /// pattern or to every id asked.
 fn owned_ids() -> &'static [String] {
     static OWNED: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     OWNED.get_or_init(|| {
-        let ids: Vec<String> = std::env::var("LARP_OWNED")
+        let ids: Vec<String> = std::env::var("MORFIN_OWNED")
             .unwrap_or_default()
             .split(',')
             .map(|s| s.trim().to_ascii_uppercase())
             .filter(|s| !s.is_empty())
             .collect();
-        tracing::info!(owned = ?ids, "store: add-ons the user owns (LARP_OWNED)");
+        tracing::info!(owned = ?ids, "store: add-ons the user owns (MORFIN_OWNED)");
         ids
     })
 }

@@ -2639,7 +2639,7 @@ fn host_texture(
     let in_pool = if at != 0 { crate::poolheap::texture(at, &plain) } else { None };
     // A read-only texture (no target, depth or unordered flag) is created
     // not resident and handed to the paging queue, the host queues waiting
-    // for it (`crate::residency`, `LARP_ASYNC_RESIDENT`): its creation then
+    // for it (`crate::residency`, `MORFIN_ASYNC_RESIDENT`): its creation then
     // does not wait for the paging on the title's thread.
     let heap_flags = std::cell::Cell::new(if d.flags & (TARGET | DEPTH | UNORDERED) == 0 {
         crate::residency::texture_heap_flag(&host.device)
@@ -3547,7 +3547,7 @@ fn reap_evicted_held() {
 
 fn unmap_evict() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    crate::perf_flags::env_bool(&ON, "LARP_PLACED_UNMAP_EVICT", "evict placed textures on pager unmap")
+    crate::perf_flags::env_bool(&ON, "MORFIN_PLACED_UNMAP_EVICT", "evict placed textures on pager unmap")
 }
 
 /// One release of a resource map. Declare before the pager guards so even

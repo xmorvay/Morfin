@@ -60,7 +60,7 @@ pub(crate) fn with_object(test: impl FnOnce(&mut [u8])) {
         }
     }
 
-    assert!(!bufobj::direct_wanted(), "run without LARP_OBJECT_DIRECT");
+    assert!(!bufobj::direct_wanted(), "run without MORFIN_OBJECT_DIRECT");
     assert!(super::buffers().is_empty() && !super::owned_sends_waiting(), "run in isolation");
     let mut bytes = vec![0x35u8; 5 << 20];
     let object = Object::new(bytes.as_mut_ptr() as usize, bytes.len(), 0, 0, Heap::Coherent, false, false);

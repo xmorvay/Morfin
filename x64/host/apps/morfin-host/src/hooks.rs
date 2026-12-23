@@ -15,7 +15,7 @@ static TIMEOUT_HITS: AtomicU64 = AtomicU64::new(0);
 static TIMEOUTS: AtomicU64 = AtomicU64::new(0);
 
 fn opt_fence_wait_enabled() -> bool {
-    match std::env::var("LARP_OPT_FENCE_WAIT").ok().as_deref().map(str::trim) {
+    match std::env::var("MORFIN_OPT_FENCE_WAIT").ok().as_deref().map(str::trim) {
         Some("0" | "off" | "false" | "no" | "OFF" | "FALSE" | "NO") => false,
         _ => true,
     }
@@ -74,7 +74,7 @@ mod watchdog_lock {
     static WAIT_FN: OnceLock<Wait> = OnceLock::new();
 
     pub(super) fn install(hash: &str, base: usize) {
-        if !std::env::var("LARP_TITLE_WATCHDOG").is_ok_and(|s| s.trim() == "lock-retry") {
+        if !std::env::var("MORFIN_TITLE_WATCHDOG").is_ok_and(|s| s.trim() == "lock-retry") {
             return;
         }
         if !BUILD.eq_ignore_ascii_case(hash) {
@@ -2206,7 +2206,7 @@ fn taau_keeps_the_original_render_size_and_return_value() {
 }
 
 /// Detours the title's upscaler pick in the image at `base` so that the
-/// FidelityFX path is taken (`LARP_UPSCALER`), and that path's render size;
+/// FidelityFX path is taken (`MORFIN_UPSCALER`), and that path's render size;
 /// false if not placed, which leaves the pick as it was. Call before the
 /// title runs.
 pub fn upscaler_mode(base: usize, mode: &morfin_host_game::hooks::UpscalerMode) -> bool {
@@ -2218,7 +2218,7 @@ pub fn upscaler_mode(base: usize, mode: &morfin_host_game::hooks::UpscalerMode) 
     // `base`, and no title code runs yet.
     match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, entry, &FSR_RENDER_SIZE) } {
         Ok(()) => tracing::debug!(
-            "hook: frame_upscaler_fsr_render_size at title+{:#x} (LARP_UPSCALER): the settings' part of the output size",
+            "hook: frame_upscaler_fsr_render_size at title+{:#x} (MORFIN_UPSCALER): the settings' part of the output size",
             f.rva
         ),
         Err(e) => {
@@ -2234,7 +2234,7 @@ pub fn upscaler_mode(base: usize, mode: &morfin_host_game::hooks::UpscalerMode) 
     match unsafe { morfin_host_loader::detour(base + f.rva, f.entry, f.rip_relative, entry, &PICK_MODE) } {
         Ok(()) => {
             tracing::debug!(
-                "hook: frame_upscaler_pick_mode at title+{:#x} (LARP_UPSCALER): the FidelityFX path, answered by DLSS or FSR",
+                "hook: frame_upscaler_pick_mode at title+{:#x} (MORFIN_UPSCALER): the FidelityFX path, answered by DLSS or FSR",
                 f.rva
             );
             // The frame reset last: a change of the settings while the
@@ -2246,7 +2246,7 @@ pub fn upscaler_mode(base: usize, mode: &morfin_host_game::hooks::UpscalerMode) 
                 Ok(()) => {
                     morfin_host_hle::dlss::reset_hooked(base + mode.reset_request);
                     tracing::debug!(
-                        "hook: frame_reset_cb_output_render_size at title+{:#x} (LARP_UPSCALER): the settings' \
+                        "hook: frame_reset_cb_output_render_size at title+{:#x} (MORFIN_UPSCALER): the settings' \
                          upscaler and render size taken at the title's frame reset",
                         f.rva
                     );
@@ -2505,7 +2505,7 @@ extern "system" fn settings_asked(manager: usize) -> u64 {
 // Skipping also omits the flag at +0x33 and processing at +0x4f2ab60.
 // Both known callers ignore the return. This cannot repair prior damage.
 pub fn install_instance_list_guard(hash: &str, base: usize, size_of_image: usize) {
-    if std::env::var_os("LARP_INSTANCE_LIST_GUARD").is_some_and(|v| v == "1") {
+    if std::env::var_os("MORFIN_INSTANCE_LIST_GUARD").is_some_and(|v| v == "1") {
         instance_list::install(hash, base, size_of_image);
     }
 }
@@ -2844,7 +2844,7 @@ pub fn rain_height_range(blake3_hex: &str, base: usize) {
 /// Detours the title's settings apply and its settings manager's update
 /// in the image at `base`, if it is a build we have them for: the layer's
 /// settings (the settings file and the menu, `morfin_host_hle::settings`,
-/// among them the frame-rate cap of `LARP_FRAME_RATE`) reach the title
+/// among them the frame-rate cap of `MORFIN_FRAME_RATE`) reach the title
 /// at its own points. Call before the title runs, after the settings are
 /// loaded.
 pub fn settings(blake3_hex: &str, base: usize) {
@@ -3033,15 +3033,15 @@ pub fn first_person(blake3_hex: &str, base: usize) {
 
 /// From SAS CNF LARP LAUNCHER 1.4.2 (SASKOMANDO, GPL-3.0, 3c3ed03; via larpcity/larp #3362):
 /// removes the title's limit on the camera's turn between two frames, which
-/// made the motion vectors of fast turns far too short (`LARP_TURN_LIMIT=1`
+/// made the motion vectors of fast turns far too short (`MORFIN_TURN_LIMIT=1`
 /// leaves the clamp in place). Call before the title runs.
 pub fn turn_limit(blake3_hex: &str, base: usize) {
     let Some(l) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.turn_limit) else {
         tracing::warn!("hook: none for this build (turn limit): the motion vectors of fast turns stay short");
         return;
     };
-    if morfin_host_core::switch::on("LARP_TURN_LIMIT") {
-        tracing::info!("hook: the title's limit on the camera's turn between frames is left (LARP_TURN_LIMIT)");
+    if morfin_host_core::switch::on("MORFIN_TURN_LIMIT") {
+        tracing::info!("hook: the title's limit on the camera's turn between frames is left (MORFIN_TURN_LIMIT)");
         return;
     }
     // SAFETY: the table is for this exact image (its hash), mapped at `base`, and no title
@@ -3212,7 +3212,7 @@ extern "system" fn mip_set_band(owner: u64, band: u64) -> u64 {
 /// Install one eligibility detour for adaptive limits and/or diagnostics.
 /// Only diagnostics follow the other decisions. Call before the title runs.
 pub fn mip_counts(blake3_hex: &str, base: usize) {
-    let adaptive = std::env::var("LARP_ADAPTIVE_MIP_LIMITS").as_deref() == Ok("1");
+    let adaptive = std::env::var("MORFIN_ADAPTIVE_MIP_LIMITS").as_deref() == Ok("1");
     if !adaptive && !cfg!(feature = "diagnostics") {
         return;
     }

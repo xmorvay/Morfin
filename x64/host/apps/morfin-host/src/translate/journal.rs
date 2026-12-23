@@ -707,7 +707,7 @@ mod tests {
 
     #[test]
     fn interrupted_driver_child_defers_only_once() {
-        const CHILD: &str = "LARP_TEST_PREP_INTERRUPTED";
+        const CHILD: &str = "MORFIN_TEST_PREP_INTERRUPTED";
         let hash = blake3::hash(b"container");
         if let Some(path) = std::env::var_os(CHILD) {
             let journal =

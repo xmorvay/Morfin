@@ -15,7 +15,7 @@ use super::{KIND_SHIFT, PLACED, PLACED_ADDRESS_BITS, View};
 pub(super) fn enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     *ENABLED.get_or_init(|| {
-        !std::env::var("LARP_VIEW_SHAPES").is_ok_and(|v| matches!(v.trim(), "0" | "off"))
+        !std::env::var("MORFIN_VIEW_SHAPES").is_ok_and(|v| matches!(v.trim(), "0" | "off"))
     })
 }
 
@@ -173,13 +173,13 @@ const SEEN_BITS: u32 = 20;
 static SEEN: [AtomicU64; 1 << SEEN_BITS] = [const { AtomicU64::new(0) }; 1 << SEEN_BITS];
 
 /// Distinct frames a shape of per-frame memory must be seen in before it is
-/// numbered (`LARP_VIEW_SHAPES_FRAMES`, default 8; 2 was F15's rule). F15:
+/// numbered (`MORFIN_VIEW_SHAPES_FRAMES`, default 8; 2 was F15's rule). F15:
 /// with 2, 15 shapes a frame were numbered, nearly all views of the fed heap
 /// whose width and element count vary, seen in two frames and never again.
 fn frames_to_number() -> u64 {
     static K: OnceLock<u64> = OnceLock::new();
     *K.get_or_init(|| {
-        std::env::var("LARP_VIEW_SHAPES_FRAMES")
+        std::env::var("MORFIN_VIEW_SHAPES_FRAMES")
             .ok()
             .and_then(|v| v.trim().parse::<u64>().ok())
             .filter(|&k| k >= 2)

@@ -50,7 +50,7 @@ impl Caller {
 /// At most one pending wake and one batch of unsubmitted destinations.
 /// A slow worker samples the current frame, never a backlog of old budgets.
 /// Worker placement is the default so D3D12MA/CreatePlacedResource work never
-/// blocks the frame submission thread; `LARP_COMPACT_TEXTURES=sync` restores
+/// blocks the frame submission thread; `MORFIN_COMPACT_TEXTURES=sync` restores
 /// inline submission-thread placement with a tight per-frame time budget.
 pub(super) fn submit(frame: u64) {
     static WORKER: OnceLock<Option<Ahead<()>>> = OnceLock::new();
@@ -122,7 +122,7 @@ pub(super) fn submit(frame: u64) {
 #[cfg(feature = "replay")]
 fn timing() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var("LARP_COMPACT_TIMING").as_deref() == Ok("1"))
+    *ENABLED.get_or_init(|| std::env::var("MORFIN_COMPACT_TIMING").as_deref() == Ok("1"))
 }
 
 fn prepare(caller: Caller) {

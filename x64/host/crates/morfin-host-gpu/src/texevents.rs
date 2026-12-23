@@ -478,7 +478,7 @@ pub(crate) struct Hosted {
     heap: AtomicU64,
     /// The first title level from which every level's bytes were there at
     /// its last read that went into a copy (`NEVER_READ`,
-    /// `NONE_THERE`): its views start there (`LARP_FILLED_LEVELS`, [`find`]);
+    /// `NONE_THERE`): its views start there (`MORFIN_FILLED_LEVELS`, [`find`]);
     /// for `crate::texlevels` too.
     present: std::sync::atomic::AtomicU32,
 }
@@ -1054,7 +1054,7 @@ fn view_young_at(note: Option<ViewNote>, finished: u64) -> bool {
 }
 
 /// A slot is made of a registry texture only with a host view older than
-/// every list on the card: under Wine, or with `LARP_VIEW_AGE=1`
+/// every list on the card: under Wine, or with `MORFIN_VIEW_AGE=1`
 /// ([`view_age_mode`]).
 ///
 /// The host writes a slot from the CPU while lists sent before may still
@@ -1837,7 +1837,7 @@ fn texture_shards() -> &'static [Arc<Shard>] {
     static POOL: OnceLock<Vec<Arc<Shard>>> = OnceLock::new();
     POOL.get_or_init(|| {
         let logical = std::thread::available_parallelism().map_or(1, |n| n.get());
-        let count = texture_threads(logical, std::env::var("LARP_TEXEVENT_THREADS").ok().as_deref());
+        let count = texture_threads(logical, std::env::var("MORFIN_TEXEVENT_THREADS").ok().as_deref());
         let mut shards = Vec::with_capacity(count);
         for i in 0..count {
             let shard = Arc::new(Shard::default());
@@ -1894,7 +1894,7 @@ fn reuse_mode() -> Reuse {
         match std::env::var("MORFIN_TEXTURE_REUSE").as_deref() {
             Ok("1") => Reuse::On,
             Ok("trial") if std::env::var("MORFIN_FRAME_TIMES").as_deref() == Ok("1")
-                && std::env::var_os("LARP_DATA_DIR").is_some() => Reuse::Trial,
+                && std::env::var_os("MORFIN_DATA_DIR").is_some() => Reuse::Trial,
             _ => Reuse::Off,
         }
     })
@@ -1954,7 +1954,7 @@ struct Queue {
     // In reuse mode the second spare slot holds the previous generation.
     previous: Option<Arena>,
     /// Arenas made and not cut from yet, for the next that is short of room
-    /// (`LARP_UPLOAD_ARENA_SHARED`, [`upload_then`]).
+    /// (`MORFIN_UPLOAD_ARENA_SHARED`, [`upload_then`]).
     spares: Vec<Arena>,
     /// A thread (or the arena thread, [`make_ahead`]) is making an arena:
     /// a cut short of room waits for it rather than making one of its own.
@@ -2402,8 +2402,8 @@ fn first_complete(shape: &Shape, mapped: impl Fn(u64, u64) -> bool) -> u32 {
 fn filled_on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let on = crate::enabled_by_default("LARP_FILLED_LEVELS");
-        tracing::info!(on, "textures: views start at the first level whose bytes are there (LARP_FILLED_LEVELS)");
+        let on = crate::enabled_by_default("MORFIN_FILLED_LEVELS");
+        tracing::info!(on, "textures: views start at the first level whose bytes are there (MORFIN_FILLED_LEVELS)");
         on
     })
 }
@@ -2524,7 +2524,7 @@ fn filled_read(late: &Late, before: u32) {
                 address = format_args!("{:#x}", late.address),
                 held,
                 first_with_bytes = now,
-                "textures: a read found levels without bytes; its views start at the first level with bytes (LARP_FILLED_LEVELS; said at powers of two)"
+                "textures: a read found levels without bytes; its views start at the first level with bytes (MORFIN_FILLED_LEVELS; said at powers of two)"
             );
         }
     }
@@ -5278,7 +5278,7 @@ pub(crate) struct Drained {
     pub(crate) unbind: Vec<(u64, Arc<Hosted>)>,
     pub(crate) uploads: Vec<Upload>,
     pub(crate) mirrors: Vec<u64>,
-    /// Slots made again whatever their record (`LARP_FILLED_LEVELS`).
+    /// Slots made again whatever their record (`MORFIN_FILLED_LEVELS`).
     pub(crate) remakes: Vec<u64>,
 }
 

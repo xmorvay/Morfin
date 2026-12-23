@@ -1,5 +1,5 @@
 //! More recording threads than the title's build has: six to eight, or what
-//! `LARP_SUBRENDER_WORKERS` asks (6 to 8; 5 leaves the title as it is), plus
+//! `MORFIN_SUBRENDER_WORKERS` asks (6 to 8; 5 leaves the title as it is), plus
 //! a Dynamic LPT render-phase scheduler, 4-way Lighting phase split, phase 11
 //! split, and critical-path thread priority boost (Lighting & RT phase 78) on
 //! byte-verified retail `1.0.2.1`.
@@ -310,7 +310,7 @@ mod tests {
         assert_eq!(default_workers(8, 32), Some(8));
         assert_eq!(default_workers(5, 16), None);
 
-        // Explicit LARP_SUBRENDER_WORKERS always overrides the default scaling.
+        // Explicit MORFIN_SUBRENDER_WORKERS always overrides the default scaling.
         assert_eq!(resolve_workers(Some("8"), 8, 12), Some(8));
         assert_eq!(resolve_workers(Some("7"), 8, 12), Some(7));
         assert_eq!(resolve_workers(Some("5"), 8, 16), None);
@@ -2112,7 +2112,7 @@ const P11_TARGET_CHECKS: [ByteCheck; 7] = [
     },
 ];
 
-/// Subrender worker-queue scheduling mode (`LARP_SUBRENDER_LPT`):
+/// Subrender worker-queue scheduling mode (`MORFIN_SUBRENDER_LPT`):
 /// - `Off`: passthrough FIFO (baseline).
 /// - `TopN(n)`: hoist the `n` heaviest ready phases to the front of the
 ///   parallel batch while keeping remaining tasks in original FIFO order.
@@ -2150,10 +2150,10 @@ fn parse_lpt_mode(val: Option<&str>) -> LptMode {
 
 fn lpt_mode() -> LptMode {
     static MODE: OnceLock<LptMode> = OnceLock::new();
-    *MODE.get_or_init(|| parse_lpt_mode(std::env::var("LARP_SUBRENDER_LPT").ok().as_deref()))
+    *MODE.get_or_init(|| parse_lpt_mode(std::env::var("MORFIN_SUBRENDER_LPT").ok().as_deref()))
 }
 
-/// Parses `LARP_LPT_HOIST_DEP`:
+/// Parses `MORFIN_LPT_HOIST_DEP`:
 /// - `"0"` / `"off"` -> never hoist `dep_sem != 0` phases
 /// - `"cap5"` / `"cap6"` (default) / `"cap7"` -> hoist ready `dep_sem != 0`
 ///   phases up to the hoist cap (further bounded by `workers - 2` so at least
@@ -2171,11 +2171,11 @@ fn parse_hoist_dep_mode(val: Option<&str>) -> (bool, usize, &'static str) {
     }
 }
 
-/// `LARP_LPT_HOIST_DEP` as parsed once, shared by the wave reorder
+/// `MORFIN_LPT_HOIST_DEP` as parsed once, shared by the wave reorder
 /// (`lpt_lock_and_wake`) and the dynamic worker pop (`lpt_worker_lock_and_pick`).
 fn hoist_dep_cfg() -> (bool, usize, &'static str) {
     static DEP_CFG: OnceLock<(bool, usize, &'static str)> = OnceLock::new();
-    *DEP_CFG.get_or_init(|| parse_hoist_dep_mode(std::env::var("LARP_LPT_HOIST_DEP").ok().as_deref()))
+    *DEP_CFG.get_or_init(|| parse_hoist_dep_mode(std::env::var("MORFIN_LPT_HOIST_DEP").ok().as_deref()))
 }
 
 /// Whether a ready phase may be moved ahead of FIFO order: a phase with a
@@ -2190,7 +2190,7 @@ static LPT_PENDING_LEN: AtomicUsize = AtomicUsize::new(0);
 static LPT_PENDING_EVENTS: [AtomicUsize; 16] = [const { AtomicUsize::new(0) }; 16];
 
 /// Lock-free EMA duration table (microseconds) for dynamic full-wave LPT.
-/// Slots `0..499` = mixed `(pid, fn_rva)` (or `pid & 0x7F` when `LARP_LPT_DYNAMIC_POP=0`);
+/// Slots `0..499` = mixed `(pid, fn_rva)` (or `pid & 0x7F` when `MORFIN_LPT_DYNAMIC_POP=0`);
 /// `500..506` = split sub-phases.
 const EMA_LIGHT_A: usize = 500;
 const EMA_LIGHT_A2: usize = 501;
@@ -2219,13 +2219,13 @@ fn fast_pop_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     CREDIT_HOOKS_READY.load(Ordering::Relaxed)
         && *ENABLED.get_or_init(|| {
-            default_on(std::env::var("LARP_SUBRENDER_FAST_POP").ok().as_deref()) && lpt_dynamic_pop_enabled()
+            default_on(std::env::var("MORFIN_SUBRENDER_FAST_POP").ok().as_deref()) && lpt_dynamic_pop_enabled()
         })
 }
 
 fn a2_first_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var("LARP_SUBRENDER_A2_FIRST").as_deref() == Ok("1"))
+    *ENABLED.get_or_init(|| std::env::var("MORFIN_SUBRENDER_A2_FIRST").as_deref() == Ok("1"))
 }
 
 /// The three-way producer is the exact Part A instance, until a worker takes it.
@@ -2460,10 +2460,10 @@ fn lpt_dynamic_pop_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
         let on = !matches!(
-            std::env::var("LARP_LPT_DYNAMIC_POP").ok().as_deref().map(str::trim),
+            std::env::var("MORFIN_LPT_DYNAMIC_POP").ok().as_deref().map(str::trim),
             Some("0" | "false" | "off" | "no")
         );
-        tracing::info!("perf: dynamic ready-aware subrender pop + collision-free EMA (LARP_LPT_DYNAMIC_POP) on={on}");
+        tracing::info!("perf: dynamic ready-aware subrender pop + collision-free EMA (MORFIN_LPT_DYNAMIC_POP) on={on}");
         on
     })
 }
@@ -2823,7 +2823,7 @@ extern "system" fn lpt_lock_and_wake(mutex: usize) -> usize {
     res
 }
 
-/// Computes the ready status, whether it may be hoisted (`LARP_LPT_HOIST_DEP`
+/// Computes the ready status, whether it may be hoisted (`MORFIN_LPT_HOIST_DEP`
 /// honored: with `off` a phase with a dependency semaphore is never hoisted),
 /// and the EMA/seed weight (microseconds) for a queued phase object.
 ///
@@ -3015,7 +3015,7 @@ fn lighting_boost_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
         !matches!(
-            std::env::var("LARP_LIGHTING_BOOST").ok().as_deref().map(str::trim),
+            std::env::var("MORFIN_LIGHTING_BOOST").ok().as_deref().map(str::trim),
             Some("0" | "false" | "off" | "no")
         )
     })
@@ -3027,7 +3027,7 @@ fn default_on(value: Option<&str>) -> bool {
 
 fn lighting_split_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| default_on(std::env::var("LARP_LIGHTING_SPLIT").ok().as_deref()))
+    *ON.get_or_init(|| default_on(std::env::var("MORFIN_LIGHTING_SPLIT").ok().as_deref()))
 }
 
 fn allow_three_way(sync: ThreeWaySync, toggle: Option<&str>) -> bool {
@@ -3040,7 +3040,7 @@ fn lighting_split_3way_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
         lighting_split_enabled()
-            && allow_three_way(lighting_3way_sync(), std::env::var("LARP_LIGHTING_SPLIT_3WAY").ok().as_deref())
+            && allow_three_way(lighting_3way_sync(), std::env::var("MORFIN_LIGHTING_SPLIT_3WAY").ok().as_deref())
     })
 }
 
@@ -3049,7 +3049,7 @@ fn lighting_split_4way_enabled() -> bool {
     *ON.get_or_init(|| {
         lighting_split_3way_enabled()
             && !matches!(
-                std::env::var("LARP_LIGHTING_SPLIT_4WAY").ok().as_deref().map(str::trim),
+                std::env::var("MORFIN_LIGHTING_SPLIT_4WAY").ok().as_deref().map(str::trim),
                 Some("0" | "false" | "off" | "no")
             )
     })
@@ -3059,17 +3059,17 @@ fn rt_phase_boost_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
         let on = !matches!(
-            std::env::var("LARP_RT_PHASE_BOOST").ok().as_deref().map(str::trim),
+            std::env::var("MORFIN_RT_PHASE_BOOST").ok().as_deref().map(str::trim),
             Some("0" | "false" | "off" | "no")
         );
-        tracing::info!("perf: critical-path priority boost for RT phase=78 (LARP_RT_PHASE_BOOST) on={on}");
+        tracing::info!("perf: critical-path priority boost for RT phase=78 (MORFIN_RT_PHASE_BOOST) on={on}");
         on
     })
 }
 
 fn p11_split_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| default_on(std::env::var("LARP_P11_SPLIT").ok().as_deref()))
+    *ON.get_or_init(|| default_on(std::env::var("MORFIN_P11_SPLIT").ok().as_deref()))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -3097,14 +3097,14 @@ fn parse_three_way_sync(val: Option<&str>) -> ThreeWaySync {
 
 fn lighting_3way_sync() -> ThreeWaySync {
     static MODE: OnceLock<ThreeWaySync> = OnceLock::new();
-    *MODE.get_or_init(|| parse_three_way_sync(std::env::var("LARP_LIGHTING_3WAY_SYNC").ok().as_deref()))
+    *MODE.get_or_init(|| parse_three_way_sync(std::env::var("MORFIN_LIGHTING_3WAY_SYNC").ok().as_deref()))
 }
 
 fn lighting_prof_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
         matches!(
-            std::env::var("LARP_LIGHTING_PROF").ok().as_deref().map(str::trim),
+            std::env::var("MORFIN_LIGHTING_PROF").ok().as_deref().map(str::trim),
             Some("1" | "true" | "on" | "yes")
         )
     })
@@ -3294,7 +3294,7 @@ static P11_58_RESUME: AtomicUsize = AtomicUsize::new(0);
 #[unsafe(no_mangle)]
 static P11_6D_RESUME: AtomicUsize = AtomicUsize::new(0);
 
-// Lightweight optional profiler counters (`LARP_LIGHTING_PROF=1`)
+// Lightweight optional profiler counters (`MORFIN_LIGHTING_PROF=1`)
 static LIGHT_PROF_FRAMES: AtomicU64 = AtomicU64::new(0);
 static LIGHT_PROF_A_US: AtomicU64 = AtomicU64::new(0);
 static LIGHT_PROF_A2_US: AtomicU64 = AtomicU64::new(0);
@@ -4170,7 +4170,7 @@ extern "system" fn light_at_49b(a: usize, b: usize, c: usize, d: usize) -> u64 {
 
 /// Replaces `0x15b644a: call 0x369a50` (`Marker 0x4e`). In 2-way mode, Part B
 /// waits for `PART_A_DONE`; in 3/4-way mode, Part C syncs at `0x15b63b4` via
-/// `LARP_LIGHTING_3WAY_SYNC` (default `past46`).
+/// `MORFIN_LIGHTING_3WAY_SYNC` (default `past46`).
 extern "system" fn light_at_4e(ctx: usize, marker_id: u32) -> u64 {
     let role = TLS_LIGHT_ROLE.with(Cell::get);
     if role == 2 || role == 3 {
@@ -4420,7 +4420,7 @@ larp_p11_at_6d:
     resume_p11_6d = sym P11_6D_RESUME,
 );
 
-/// Parses `LARP_SUBRENDER_BOOST_PRIORITY`, the priority critical-path phases
+/// Parses `MORFIN_SUBRENDER_BOOST_PRIORITY`, the priority critical-path phases
 /// (lighting parts, RT `phase=78`) run at. Defaults to `above` (+1) so
 /// critical recording stays ahead of background work while staying strictly
 /// below Opus/DSP audio workers (`HIGHEST`, +2) and XMA/mixer (`TIME_CRITICAL`,
@@ -4439,8 +4439,8 @@ fn parse_boost_priority(val: Option<&str>) -> Option<i32> {
 fn boost_priority() -> Option<i32> {
     static PRIORITY: OnceLock<Option<i32>> = OnceLock::new();
     *PRIORITY.get_or_init(|| {
-        let priority = parse_boost_priority(std::env::var("LARP_SUBRENDER_BOOST_PRIORITY").ok().as_deref());
-        tracing::info!(?priority, "perf: critical-path subrender priority boost (LARP_SUBRENDER_BOOST_PRIORITY)");
+        let priority = parse_boost_priority(std::env::var("MORFIN_SUBRENDER_BOOST_PRIORITY").ok().as_deref());
+        tracing::info!(?priority, "perf: critical-path subrender priority boost (MORFIN_SUBRENDER_BOOST_PRIORITY)");
         priority
     })
 }
@@ -5177,7 +5177,7 @@ fn tag_stub(s: &Subrender) -> Vec<u8> {
     stub
 }
 
-/// Default recording-thread count when `LARP_SUBRENDER_WORKERS` is unset.
+/// Default recording-thread count when `MORFIN_SUBRENDER_WORKERS` is unset.
 ///
 /// Scales with half the effective title/frame logical processors (`6` on 6C/12T
 /// or 6P+8E bound pools, `7` on 14T, `8` on 8C/16T+): avoids oversubscribing
@@ -5192,7 +5192,7 @@ fn default_workers(most: usize, logical_frame_threads: usize) -> Option<usize> {
     Some((logical_frame_threads / 2).clamp(BUILT + 1, most))
 }
 
-/// Parses `LARP_SUBRENDER_WORKERS` if set, otherwise returns [`default_workers`].
+/// Parses `MORFIN_SUBRENDER_WORKERS` if set, otherwise returns [`default_workers`].
 fn resolve_workers(asked: Option<&str>, most: usize, logical_frame_threads: usize) -> Option<usize> {
     let Some(text) = asked else {
         return default_workers(most, logical_frame_threads);
@@ -5200,30 +5200,30 @@ fn resolve_workers(asked: Option<&str>, most: usize, logical_frame_threads: usiz
     match text.trim().parse::<usize>() {
         Ok(n) if n <= BUILT => {
             if n < BUILT {
-                tracing::warn!("recording threads: LARP_SUBRENDER_WORKERS={text} is below {BUILT}; clamping to {BUILT}");
+                tracing::warn!("recording threads: MORFIN_SUBRENDER_WORKERS={text} is below {BUILT}; clamping to {BUILT}");
             }
             None
         }
         Ok(n) if n > most => {
-            tracing::warn!("recording threads: LARP_SUBRENDER_WORKERS={text} exceeds max {most}; clamping to {most}");
+            tracing::warn!("recording threads: MORFIN_SUBRENDER_WORKERS={text} exceeds max {most}; clamping to {most}");
             (most > BUILT).then_some(most)
         }
         Ok(n) => Some(n),
         Err(_) => {
             let fallback = default_workers(most, logical_frame_threads);
             let shown = fallback.unwrap_or(BUILT);
-            tracing::warn!("recording threads: LARP_SUBRENDER_WORKERS={text} is not a number ({BUILT} to {most}); using {shown}");
+            tracing::warn!("recording threads: MORFIN_SUBRENDER_WORKERS={text} is not a number ({BUILT} to {most}); using {shown}");
             fallback
         }
     }
 }
 
 /// The recording threads to run, if more than the build's: what
-/// `LARP_SUBRENDER_WORKERS` asks for, else [`default_workers`] for the
+/// `MORFIN_SUBRENDER_WORKERS` asks for, else [`default_workers`] for the
 /// effective title/frame processor pool.
 fn asked(most: usize) -> Option<usize> {
     let logical = morfin_host_hle::modules::placement::effective_frame_threads();
-    resolve_workers(std::env::var("LARP_SUBRENDER_WORKERS").ok().as_deref(), most, logical)
+    resolve_workers(std::env::var("MORFIN_SUBRENDER_WORKERS").ok().as_deref(), most, logical)
 }
 
 /// Gives the title in the image at `base` the recording threads

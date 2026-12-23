@@ -10,7 +10,7 @@ use pointer::Pointer;
 // Run tests that touch the camera, GPU settings or live controls in a fresh
 // process. Never let a test initialize the player's bindings store.
 fn isolated(extra: &[(&str, &str)]) -> bool {
-    const CHILD: &str = "LARP_TEST_MENU_CHILD";
+    const CHILD: &str = "MORFIN_TEST_MENU_CHILD";
     let current = std::thread::current();
     let name = current.name().unwrap();
     if std::env::var(CHILD).as_deref() == Ok(name) {
@@ -19,7 +19,7 @@ fn isolated(extra: &[(&str, &str)]) -> bool {
     let output = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", name, "--nocapture"])
         .env(CHILD, name)
-        .env("LARP_MNK", "0")
+        .env("MORFIN_MNK", "0")
         .envs(extra.iter().copied())
         .output().unwrap();
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -219,7 +219,7 @@ fn escape_beats_a_fresh_key_and_click_on_release_or_during_rebind() {
 
     // The bindings store and mouse queue are process-wide. An empty file
     // loads built-in defaults. Block the atomic writer even on regression.
-    const CHILD: &str = "LARP_TEST_REBIND_ESCAPE";
+    const CHILD: &str = "MORFIN_TEST_REBIND_ESCAPE";
     let Some(root) = std::env::var_os(CHILD) else {
         let root = std::env::temp_dir().join(format!("larp-rebind-{}", std::process::id()));
         std::fs::create_dir(&root).unwrap();
@@ -230,9 +230,9 @@ fn escape_beats_a_fresh_key_and_click_on_release_or_during_rebind() {
         let output = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", std::thread::current().name().unwrap(), "--nocapture"])
             .env(CHILD, &root)
-            .env("LARP_MNK", "1")
-            .env("LARP_MNK_BINDINGS", &path)
-            .env("LARP_DATA_DIR", &path)
+            .env("MORFIN_MNK", "1")
+            .env("MORFIN_MNK_BINDINGS", &path)
+            .env("MORFIN_DATA_DIR", &path)
             .output();
         std::fs::remove_dir(blocker).unwrap();
         std::fs::remove_file(path).unwrap();
@@ -249,7 +249,7 @@ fn escape_beats_a_fresh_key_and_click_on_release_or_during_rebind() {
     let root = std::path::PathBuf::from(root);
     let path = root.join("bindings.ini");
     assert_eq!(root.parent(), Some(std::env::temp_dir().as_path()));
-    assert_eq!(std::env::var_os("LARP_MNK_BINDINGS").as_deref(), Some(path.as_os_str()));
+    assert_eq!(std::env::var_os("MORFIN_MNK_BINDINGS").as_deref(), Some(path.as_os_str()));
     assert!(path.is_file() && path.with_extension("ini.new").is_dir());
     assert_eq!(mnk::bindings_path(), Some(path));
 
@@ -514,7 +514,7 @@ fn press(s: &mut State, key: u32) {
 
 #[test]
 fn pad_settings_and_f7_still_work_without_mouse_and_keyboard() {
-    if !isolated(&[("LARP_PROMPTS", "dualsense")]) { return }
+    if !isolated(&[("MORFIN_PROMPTS", "dualsense")]) { return }
     assert!(!mnk::enabled());
     let mut s = menu_with_options();
     s.path = std::env::temp_dir().join(format!("larp-pad-menu-{}.ini", std::process::id()));
@@ -536,7 +536,7 @@ fn pad_settings_and_f7_still_work_without_mouse_and_keyboard() {
     let Row::Setting(row) = &v.rows[v.selected] else { panic!() };
     assert_eq!(row.control, Control::Fixed("PlayStation".into()));
     assert_eq!(row.tag, Some("Environment".into()));
-    assert!(!v.info.reset && v.info.about.contains("LARP_PROMPTS"));
+    assert!(!v.info.reset && v.info.about.contains("MORFIN_PROMPTS"));
     for action in [Action::Step(-1), Action::Reset] {
         assert!(!act(&mut s, action, Instant::now()));
     }
@@ -592,7 +592,7 @@ fn dependent_rows_follow_the_preview_and_environment_pins_block_edits() {
     let Row::Setting(row) = &v.rows[v.selected] else { panic!() };
     assert_eq!(row.tag, Some("Environment".into()));
     assert_eq!(row.control, Control::Fixed("On".into()));
-    assert!(!v.info.reset && v.info.about.contains("LARP_HDR"));
+    assert!(!v.info.reset && v.info.about.contains("MORFIN_HDR"));
     for key in [CONFIRM, LEFT, RESET] {
         press(&mut s, key);
         assert!(s.menu.pending.is_none());
@@ -868,7 +868,7 @@ fn panel_edits_preview_before_save_round_trip_and_reset() {
 #[test]
 fn overlay_environment_overrides_are_fixed_and_leave_the_file_alone() {
     if !isolated(&[
-        ("LARP_PANEL_POSITION", "BOTTOM-LEFT"), ("LARP_MENU_SCALE", "0.85"), ("LARP_OVERLAY_OPACITY", "55%"),
+        ("MORFIN_PANEL_POSITION", "BOTTOM-LEFT"), ("MORFIN_MENU_SCALE", "0.85"), ("MORFIN_OVERLAY_OPACITY", "55%"),
     ]) { return }
     let mut s = open_menu();
     let text = "[picture]\npanel_position = top-right\nmenu_scale = 110%\noverlay_opacity = 95%\n";
@@ -1024,7 +1024,7 @@ fn f10_never_shows_unloaded_dlss_frame_generation_as_active() {
 #[test]
 fn a_pinned_generator_still_warns_when_it_is_not_loaded() {
     use morfin_host_gpu::dlssfg::{Blocked, Live};
-    if !isolated(&[("LARP_FRAME_GENERATOR", "dlss"), ("LARP_FRAME_GENERATION", "2x")]) { return }
+    if !isolated(&[("MORFIN_FRAME_GENERATOR", "dlss"), ("MORFIN_FRAME_GENERATION", "2x")]) { return }
     let mut s = open_menu();
     s.opts = crate::settings::options(&s.path, &s.file);
     s.menu.frame_gen = Live { upscaling: true, ..Live::default() };

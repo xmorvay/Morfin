@@ -287,7 +287,7 @@ static ENABLED: OnceLock<bool> = OnceLock::new();
 
 fn enabled(host: &crate::host::Host) -> bool {
     *ENABLED.get_or_init(|| {
-        let asked = match std::env::var("LARP_FED_DIRECT").as_deref() {
+        let asked = match std::env::var("MORFIN_FED_DIRECT").as_deref() {
             Ok("1") => Some(true),
             Ok("0") => Some(false),
             _ => None,
@@ -581,14 +581,14 @@ pub(crate) mod tests {
 
     pub(crate) fn isolated_gpu_test(test: impl FnOnce(&crate::host::Host)) {
         // Isolate global pools and enable the same path on larger test adapters.
-        const CHILD: &str = "LARP_TEST_DIRECTSLAB_CHILD";
+        const CHILD: &str = "MORFIN_TEST_DIRECTSLAB_CHILD";
         if std::env::var_os(CHILD).is_none() {
             let status = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--ignored", "--exact", std::thread::current().name().unwrap()])
                 .env(CHILD, "1")
-                .env("LARP_FED_DIRECT", "1")
-                .env("LARP_ALIAS_SHARE", "1")
-                .env("LARP_OBJECT_DIRECT", "0")
+                .env("MORFIN_FED_DIRECT", "1")
+                .env("MORFIN_ALIAS_SHARE", "1")
+                .env("MORFIN_OBJECT_DIRECT", "0")
                 .status()
                 .unwrap();
             assert!(status.success());

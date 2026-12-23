@@ -1,7 +1,7 @@
 //! Our own compiled shaders in place of the translator's output, chosen by
 //! the title program's hash (the binding contract: `shaders/replace/README.md`).
 //!
-//! The folder ([`folder`]) is `LARP_SHADER_REPLACE=<folder>` when that is
+//! The folder ([`folder`]) is `MORFIN_SHADER_REPLACE=<folder>` when that is
 //! set, else the first that exists of `shader-replace` in the executable's
 //! folder (a distribution's layout) and `..\..\shader-replace` from it (the
 //! build tree: the executable is `target\<target>\<profile>\vodka.exe`,
@@ -419,10 +419,10 @@ pub fn open() -> Result<(), String> {
     }).as_ref().map(|_| ()).map_err(Clone::clone)
 }
 
-// The launcher sets LARP_SHADER_REPLACE even for the default folder.
+// The launcher sets MORFIN_SHADER_REPLACE even for the default folder.
 // Compare resolved paths so relative paths and junctions behave identically.
 fn bundled_dir(dir: &Path) -> bool {
-    if std::env::var_os("LARP_SHADER_REPLACE").is_none() {
+    if std::env::var_os("MORFIN_SHADER_REPLACE").is_none() {
         return true;
     }
     let Ok(exe) = std::env::current_exe() else { return false };
@@ -569,11 +569,11 @@ impl Replacements {
     }
 }
 
-/// The replacements' folder: `LARP_SHADER_REPLACE` when set, else the
+/// The replacements' folder: `MORFIN_SHADER_REPLACE` when set, else the
 /// first that exists of `<executable's folder>\shader-replace` and
 /// `<executable's folder>\..\..\shader-replace`.
 fn folder() -> Result<PathBuf, String> {
-    if let Some(dir) = std::env::var_os("LARP_SHADER_REPLACE") {
+    if let Some(dir) = std::env::var_os("MORFIN_SHADER_REPLACE") {
         return Ok(PathBuf::from(dir));
     }
     let exe = std::env::current_exe()
@@ -584,7 +584,7 @@ fn folder() -> Result<PathBuf, String> {
     looked.iter().find(|d| d.is_dir()).cloned().ok_or_else(|| {
         let looked: Vec<String> = looked.iter().map(|d| d.display().to_string()).collect();
         format!(
-            "no replacement shaders: none of these folders exists: {} (LARP_SHADER_REPLACE=<folder> names another)",
+            "no replacement shaders: none of these folders exists: {} (MORFIN_SHADER_REPLACE=<folder> names another)",
             looked.join(", ")
         )
     })
@@ -1724,7 +1724,7 @@ mod tests {
     }
 
     fn packaged_dir() -> std::path::PathBuf {
-        std::env::var_os("LARP_SHADER_REPLACE").map(std::path::PathBuf::from).unwrap_or_else(|| {
+        std::env::var_os("MORFIN_SHADER_REPLACE").map(std::path::PathBuf::from).unwrap_or_else(|| {
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dist/vodka-win64/shader-replace")
         })
     }
@@ -1732,7 +1732,7 @@ mod tests {
     // #1107: verify the actual DXIL and its fixed bindings even on a
     // build machine where the Radeon/Wine replacement stays inactive.
     #[test]
-    #[ignore = "requires the unpacked release or LARP_SHADER_REPLACE"]
+    #[ignore = "requires the unpacked release or MORFIN_SHADER_REPLACE"]
     fn packaged_facial_rig_uses_only_user_data_and_the_table_srv() {
         let replacements = super::read(&packaged_dir(), true).expect("read packaged shader replacements");
         let file = replacements.files.get(&super::FACE_RIG).expect("packaged CS_FormulaOperation");
@@ -2101,7 +2101,7 @@ mod tests {
             assert!(folder.active(promoted_key, false).is_none());
             assert!(folder.active(plain_key, false).is_some());
         });
-        // With promotions enabled (unless `LARP_PROMOTE_BINDINGS=0` in process env), active matches flag.
+        // With promotions enabled (unless `MORFIN_PROMOTE_BINDINGS=0` in process env), active matches flag.
         assert_eq!(
             folder.active(promoted_key, false).is_some(),
             morfin_host_shader::emit::promote_bindings_enabled()

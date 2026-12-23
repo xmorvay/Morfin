@@ -29,7 +29,7 @@ static BASE: AtomicUsize = AtomicUsize::new(0);
 
 fn trace_lens() -> bool {
     static TRACE: OnceLock<bool> = OnceLock::new();
-    *TRACE.get_or_init(|| std::env::var("LARP_TRACE_FOV").as_deref() == Ok("1"))
+    *TRACE.get_or_init(|| std::env::var("MORFIN_TRACE_FOV").as_deref() == Ok("1"))
 }
 
 /// The reference is approximate. Apply a constant magnification change to

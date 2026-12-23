@@ -10,9 +10,9 @@ use std::sync::{
 pub mod translation_format;
 pub use translation_format::*;
 
-pub const SOURCES_DIGEST: &str = env!("LARP_SHADER_SOURCES_DIGEST");
+pub const SOURCES_DIGEST: &str = env!("MORFIN_SHADER_SOURCES_DIGEST");
 pub fn release_build() -> bool {
-    env!("LARP_SHADER_RELEASE") == "1" && !cfg!(debug_assertions)
+    env!("MORFIN_SHADER_RELEASE") == "1" && !cfg!(debug_assertions)
 }
 pub fn program_id(container: &[u8]) -> u64 {
     short(blake3::hash(container).as_bytes())
@@ -32,23 +32,23 @@ pub fn manifest() -> Option<&'static Manifest> {
 }
 
 pub const LATER_SWITCHES: &[&str] = &[
-    "LARP_HOST_FLOAT",
-    "LARP_AMD_FAST_FP",
-    "LARP_KILLS_GO_ON",
-    "LARP_SHADER_PROFILES",
-    "LARP_CUBE_ARRAYS",
-    "LARP_LOCAL_WAVE_BODY",
-    "LARP_ROUNDED_POINT_SAMPLES",
-    "LARP_SUBMERGED_VOLUME_COLUMNS",
-    "LARP_SUN_TILE_PACK",
-    "LARP_WATER_TAPS",
+    "MORFIN_HOST_FLOAT",
+    "MORFIN_AMD_FAST_FP",
+    "MORFIN_KILLS_GO_ON",
+    "MORFIN_SHADER_PROFILES",
+    "MORFIN_CUBE_ARRAYS",
+    "MORFIN_LOCAL_WAVE_BODY",
+    "MORFIN_ROUNDED_POINT_SAMPLES",
+    "MORFIN_SUBMERGED_VOLUME_COLUMNS",
+    "MORFIN_SUN_TILE_PACK",
+    "MORFIN_WATER_TAPS",
 ];
 pub const EMULATION: &[&str] = &[
-    "LARP_VIEW_LIMIT",
-    "LARP_HOST_MAX_WAVE",
-    "LARP_HOST_NVIDIA",
-    "LARP_UNCAPPED_VIEWS",
-    "LARP_WARP",
+    "MORFIN_VIEW_LIMIT",
+    "MORFIN_HOST_MAX_WAVE",
+    "MORFIN_HOST_NVIDIA",
+    "MORFIN_UNCAPPED_VIEWS",
+    "MORFIN_WARP",
 ];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

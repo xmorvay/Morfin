@@ -101,7 +101,7 @@ enum Command {
     /// Replay a private descriptor table trace on the CPU with the title closed.
     #[cfg(feature = "replay")]
     ReplayTables {
-        /// Complete .vkt captured with LARP_TABLE_REPLAY_CAPTURE.
+        /// Complete .vkt captured with MORFIN_TABLE_REPLAY_CAPTURE.
         capture: PathBuf,
         /// New directory for the verification report and timing samples.
         #[arg(long)]
@@ -116,7 +116,7 @@ enum Command {
     /// Replay one private HDR sharpening capture without starting the title.
     #[cfg(feature = "replay")]
     Replay {
-        /// A complete .vkr captured with LARP_REPLAY_CAPTURE.
+        /// A complete .vkr captured with MORFIN_REPLAY_CAPTURE.
         capture: PathBuf,
         /// New directory for raw samples, metadata and HLSL.
         #[arg(long)]
@@ -140,7 +140,7 @@ enum Command {
     },
     /// Aggregate the imports of every PE image under the given paths and
     /// show which ones our runtime covers. Defaults to the game directory
-    /// (`LARP_GAME_DIR`).
+    /// (`MORFIN_GAME_DIR`).
     Census {
         paths: Vec<PathBuf>,
         /// Do not count host pass-through as covered.
@@ -181,7 +181,7 @@ enum Command {
         promoted_only: bool,
         #[arg(long, hide = true, requires = "digests")]
         reverse: bool,
-        /// Check emitted DXIL with dxil.dll's validator (`LARP_DXIL`,
+        /// Check emitted DXIL with dxil.dll's validator (`MORFIN_DXIL`,
         /// else the newest Windows SDK's).
         #[arg(long)]
         validate: bool,
@@ -206,7 +206,7 @@ enum Command {
         #[arg(long)]
         jobs: Option<usize>,
         /// Reuse successful DXIL checks across runs in a trusted local file
-        /// (defaults to LARP_DXIL_VALIDATE_CACHE, otherwise this run only).
+        /// (defaults to MORFIN_DXIL_VALIDATE_CACHE, otherwise this run only).
         #[arg(long, value_name = "PATH", conflicts_with = "worker")]
         validation_cache: Option<PathBuf>,
         #[arg(long, hide = true)]
@@ -221,7 +221,7 @@ enum Command {
         #[arg(long, requires = "diff")]
         require_equal: bool,
     },
-    /// Pre-warm the gameplay disk shader cache (`LARP_CACHE_DIR/shaders`)
+    /// Pre-warm the gameplay disk shader cache (`MORFIN_CACHE_DIR/shaders`)
     /// using the exact same host device limits and cache key as `vodka run`.
     PrepareShaders {
         paths: Vec<PathBuf>,
@@ -270,8 +270,8 @@ enum Command {
         #[arg(last = true)]
         title_args: Vec<String>,
     },
-    /// Show the paths the environment gives (`LARP_GAME_DIR`,
-    /// `LARP_CACHE_DIR`, `LARP_DATA_DIR`) and check them.
+    /// Show the paths the environment gives (`MORFIN_GAME_DIR`,
+    /// `MORFIN_CACHE_DIR`, `MORFIN_DATA_DIR`) and check them.
     Config,
     /// Configure the NVIDIA shader heap for Morfin
     /// Returns 0 on success, 1 on failure, 2 if administrator rights are
@@ -411,9 +411,9 @@ fn main() -> Result<()> {
                 };
                 return translate::digests::run(paths, &out, &profile, options);
             }
-            // `LARP_VIEW_LIMIT=<null slot>`: translate as on a host whose view heap is capped
+            // `MORFIN_VIEW_LIMIT=<null slot>`: translate as on a host whose view heap is capped
             // there, with the end of the title's slots that follows from it.
-            if let Some(n) = std::env::var("LARP_VIEW_LIMIT").ok().and_then(|v| v.parse().ok()) {
+            if let Some(n) = std::env::var("MORFIN_VIEW_LIMIT").ok().and_then(|v| v.parse().ok()) {
                 morfin_host_hle::translate_as_host(n);
             }
             if pipelines {
@@ -434,7 +434,7 @@ fn main() -> Result<()> {
                 .map(|_| ());
             }
             let validation_cache = validation_cache.or_else(|| {
-                std::env::var_os("LARP_DXIL_VALIDATE_CACHE")
+                std::env::var_os("MORFIN_DXIL_VALIDATE_CACHE")
                     .filter(|path| !path.is_empty())
                     .map(PathBuf::from)
             });
@@ -501,13 +501,13 @@ fn show_config() -> Result<()> {
     Ok(())
 }
 
-/// Paths given on the command line, or the game directory (`LARP_GAME_DIR`).
+/// Paths given on the command line, or the game directory (`MORFIN_GAME_DIR`).
 pub(crate) fn default_paths(paths: Vec<PathBuf>) -> Result<Vec<PathBuf>> {
     if !paths.is_empty() {
         return Ok(paths);
     }
     let game = morfin_host_core::Config::load()?.game_dir;
-    anyhow::ensure!(game.is_some(), "no paths given and LARP_GAME_DIR is not set");
+    anyhow::ensure!(game.is_some(), "no paths given and MORFIN_GAME_DIR is not set");
     Ok(game.into_iter().collect())
 }
 

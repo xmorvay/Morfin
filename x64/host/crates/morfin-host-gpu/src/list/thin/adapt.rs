@@ -1,4 +1,4 @@
-//! `LARP_DEFER_LISTS=auto`: whether threads of ours translate the lists
+//! `MORFIN_DEFER_LISTS=auto`: whether threads of ours translate the lists
 //! written down, chosen by trying both while the title runs.
 //!
 //! Why: testers' A/Bs of the deferral (larpcity/larp#2837) split by machine.

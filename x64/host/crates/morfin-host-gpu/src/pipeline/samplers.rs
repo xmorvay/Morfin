@@ -85,7 +85,7 @@ pub(crate) fn parse_aniso16(value: Option<&str>) -> bool {
 pub(crate) fn aniso16_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let value = std::env::var("LARP_ANISO_16").ok();
+        let value = std::env::var("MORFIN_ANISO_16").ok();
         if value.is_none() && std::env::var("MORFIN_VK_COMPOSE").as_deref() == Ok("1") {
             return false;
         }

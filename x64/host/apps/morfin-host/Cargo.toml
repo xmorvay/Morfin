@@ -48,7 +48,7 @@ diagnostics = [
 # thread names for `tracy-profiler` or `tracy-capture` to read. Off in the
 # release and diag builds.
 tracy = ["morfin-host-tracy/tracy"]
-# NVIDIA's Aftermath on Windows (`morfin-host-gpu` `aftermath.rs`, `LARP_AFTERMATH`): built only
+# NVIDIA's Aftermath on Windows (`morfin-host-gpu` `aftermath.rs`, `MORFIN_AFTERMATH`): built only
 # when asked for (`--features aftermath`).
 aftermath = ["morfin-host-hle/aftermath"]
 # Periodically flush LLVM PGO counters during -Cprofile-generate training runs

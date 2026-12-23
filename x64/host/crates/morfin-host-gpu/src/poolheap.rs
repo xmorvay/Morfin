@@ -168,7 +168,7 @@ fn state() -> std::sync::MutexGuard<'static, Option<State>> {
 
 fn let_go() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| crate::enabled_by_default("LARP_ALIAS_LET_GO"))
+    *ON.get_or_init(|| crate::enabled_by_default("MORFIN_ALIAS_LET_GO"))
 }
 
 impl State {
@@ -623,7 +623,7 @@ enum Why {
 }
 
 // Exact-page placement makes a blanket full-overlap threshold unnecessary.
-// LARP_ALIAS_SHARE_MIN can still tighten sharing on either packer.
+// MORFIN_ALIAS_SHARE_MIN can still tighten sharing on either packer.
 const TILED_MIN: f64 = 0.0;
 
 /// Adapted from ka1qux/clancy-larp adae0edb (GPL-3.0). Even a whole-page overlap
@@ -658,9 +658,9 @@ impl AliasPolicy {
     fn current() -> &'static Self {
         static POLICY: std::sync::LazyLock<AliasPolicy> = std::sync::LazyLock::new(|| {
             AliasPolicy::new(
-                std::env::var("LARP_ALIAS_OWN").ok().as_deref(),
-                std::env::var("LARP_ALIAS_WHOLE").ok().as_deref(),
-                std::env::var("LARP_ALIAS_SHARE_MIN").ok().as_deref(),
+                std::env::var("MORFIN_ALIAS_OWN").ok().as_deref(),
+                std::env::var("MORFIN_ALIAS_WHOLE").ok().as_deref(),
+                std::env::var("MORFIN_ALIAS_SHARE_MIN").ok().as_deref(),
             )
         });
         &POLICY
@@ -1012,12 +1012,12 @@ fn try_layout(
                 ends.insert(spot, end);
             }
         }
-        // Opt in until the hardware and visual gates pass. Set LARP_UHD_PACK=0
-        // to restrict the search to small pools, LARP_POOL_PACK=0 to roll back.
+        // Opt in until the hardware and visual gates pass. Set MORFIN_UHD_PACK=0
+        // to restrict the search to small pools, MORFIN_POOL_PACK=0 to roll back.
         static PACK: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
-            std::env::var("LARP_POOL_PACK").is_ok_and(|v| v.trim() == "1")
+            std::env::var("MORFIN_POOL_PACK").is_ok_and(|v| v.trim() == "1")
         });
-        static UHD: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| crate::enabled_by_default("LARP_UHD_PACK"));
+        static UHD: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| crate::enabled_by_default("MORFIN_UHD_PACK"));
         let large = ones.len() > 256 && ones.len() <= 1024 && *UHD;
         let size_ordered = (offsets, placed);
         if *PACK && (ones.len() <= 256 || large) {
@@ -1301,7 +1301,7 @@ fn layout_respects(
     })
 }
 
-/// Placed alias-pool packing in several orders (`LARP_POOL_PACK`, up to
+/// Placed alias-pool packing in several orders (`MORFIN_POOL_PACK`, up to
 /// 256 members; `LARP_UHD_PACK`, up to 1024; ported from VODKA v0.7.1),
 /// each member at the lowest aligned offset where it overlaps everything
 /// placed by no more than `allow` and only what it `shares` a page with
@@ -1504,13 +1504,13 @@ fn alias_tiled(allowed: bool, one_heap: bool, tier: i32) -> bool {
 }
 
 /// Whether the alias pool's heaps are kept at `D3D12_RESIDENCY_PRIORITY_HIGH`
-/// (`LARP_RESIDENCY_ALIAS_POOL`: unset or anything but `0` is on), on every card.
+/// (`MORFIN_RESIDENCY_ALIAS_POOL`: unset or anything but `0` is on), on every card.
 fn alias_pool_high() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
-        let on = std::env::var_os("LARP_RESIDENCY_ALIAS_POOL")
+        let on = std::env::var_os("MORFIN_RESIDENCY_ALIAS_POOL")
             .is_none_or(|v| v.to_str().map(str::trim) != Some("0"));
-        tracing::info!(on, "alias pool: heaps at HIGH residency priority (LARP_RESIDENCY_ALIAS_POOL)");
+        tracing::info!(on, "alias pool: heaps at HIGH residency priority (MORFIN_RESIDENCY_ALIAS_POOL)");
         on
     })
 }
@@ -1520,9 +1520,9 @@ fn alias_pool_high() -> bool {
 fn alias_overlap_limit() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
-        let on = std::env::var_os("LARP_ALIAS_OVERLAP_LIMIT")
+        let on = std::env::var_os("MORFIN_ALIAS_OVERLAP_LIMIT")
             .is_none_or(|v| v.to_str().map(str::trim) != Some("0"));
-        tracing::info!(on, "alias pool: common-byte overlap limit (LARP_ALIAS_OVERLAP_LIMIT)");
+        tracing::info!(on, "alias pool: common-byte overlap limit (MORFIN_ALIAS_OVERLAP_LIMIT)");
         on
     })
 }

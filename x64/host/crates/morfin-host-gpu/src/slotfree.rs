@@ -52,13 +52,13 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::{Acquire, 
 
 // Two-phase retirement adapted from recompdev/tequila 49973e7 (W5A, GPL-3.0).
 /// Follow Streamline when it owns the swap chain. On the plain path
-/// LARP_SWAP_BUFFERS selects the retirement depth only.
+/// MORFIN_SWAP_BUFFERS selects the retirement depth only.
 pub(crate) fn swap_buffers() -> u64 {
     if !crate::xefg::on() && crate::streamline::active() {
         u64::from(crate::streamline::buffers())
     } else {
         static COUNT: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
-        *COUNT.get_or_init(|| plain_swap_buffers(std::env::var("LARP_SWAP_BUFFERS").ok().as_deref()))
+        *COUNT.get_or_init(|| plain_swap_buffers(std::env::var("MORFIN_SWAP_BUFFERS").ok().as_deref()))
     }
 }
 

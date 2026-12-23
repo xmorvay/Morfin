@@ -186,12 +186,12 @@ fn heap_size_of(kind: Kind) -> u64 {
     static CARD: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
     let card = if kind == Kind::Card {
         *CARD.get_or_init(|| {
-            let raw = std::env::var("LARP_CARD_HEAP_MB").ok()?;
+            let raw = std::env::var("MORFIN_CARD_HEAP_MB").ok()?;
             let size = card_heap_override(&raw);
             if let Some(bytes) = size {
                 tracing::info!("card buffer heap override: {} MiB", bytes >> 20);
             } else {
-                tracing::warn!("LARP_CARD_HEAP_MB expects 32, 64 or 128, using automatic sizing");
+                tracing::warn!("MORFIN_CARD_HEAP_MB expects 32, 64 or 128, using automatic sizing");
             }
             size
         })
@@ -1256,7 +1256,7 @@ impl Piece {
 pub(crate) fn rt_slab_kind(size: u64, own: bool) -> Option<Kind> {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     let enabled = *ENABLED.get_or_init(|| {
-        !std::env::var("LARP_RT_SLAB_HEAPS").is_ok_and(|v| v.trim() == "0")
+        !std::env::var("MORFIN_RT_SLAB_HEAPS").is_ok_and(|v| v.trim() == "0")
     });
     slab_kind(size, own, enabled)
 }

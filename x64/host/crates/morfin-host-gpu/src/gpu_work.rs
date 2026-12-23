@@ -15,7 +15,7 @@ pub(crate) fn configured() -> u8 {
     static MODE: OnceLock<u8> = OnceLock::new();
     *MODE.get_or_init(|| match std::env::var("MORFIN_GPU_WORK").as_deref() {
         Ok("trial") if std::env::var("MORFIN_FRAME_TIMES").as_deref() == Ok("1")
-            && std::env::var_os("LARP_DATA_DIR").is_some() => TRIAL | ALL,
+            && std::env::var_os("MORFIN_DATA_DIR").is_some() => TRIAL | ALL,
         Ok("mesh") => MESH,
         Ok("compute") => COMPUTE,
         Ok("empty") => EMPTY,

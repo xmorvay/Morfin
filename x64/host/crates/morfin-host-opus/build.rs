@@ -1,5 +1,5 @@
 //! Builds libopus (the reference library of Xiph.Org, BSD-3-Clause; its COPYING beside its sources) from the source
-//! folder `LARP_OPUS_SRC` names, by default `third-party/opus-1.5.2` of this workspace (the sources this build
+//! folder `MORFIN_OPUS_SRC` names, by default `third-party/opus-1.5.2` of this workspace (the sources this build
 //! compiles, their headers and their licence, as Xiph.Org released them). The float build, as its own CMake makes it, without its DNN parts (no deep PLC, no DRED,
 //! no OSCE): the CELT, SILK and Opus sources its `*_sources.mk` name, the x86 fast paths with run-time detection
 //! (`OPUS_HAVE_RTCD`, `CPU_INFO_BY_C`): SSE and SSE2 presumed on x86-64 as its CMake does, SSE4.1 and AVX2 asked of
@@ -44,14 +44,14 @@ fn listed(root: &Path, mk: &str, var: &str) -> Vec<PathBuf> {
 }
 
 fn main() {
-    let root = std::env::var_os("LARP_OPUS_SRC").map(PathBuf::from).unwrap_or_else(|| {
+    let root = std::env::var_os("MORFIN_OPUS_SRC").map(PathBuf::from).unwrap_or_else(|| {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("third-party").join("opus-1.5.2")
     });
-    println!("cargo:rerun-if-env-changed=LARP_OPUS_SRC");
+    println!("cargo:rerun-if-env-changed=MORFIN_OPUS_SRC");
     println!("cargo:rerun-if-changed=src/silk_fir_avx2.h");
     println!("cargo:rerun-if-changed={}", root.display());
     if !root.join("include").join("opus.h").exists() {
-        panic!("libopus: no sources at {} (set LARP_OPUS_SRC)", root.display());
+        panic!("libopus: no sources at {} (set MORFIN_OPUS_SRC)", root.display());
     }
     let arch = std::env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
     let msvc = std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");

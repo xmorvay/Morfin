@@ -10,7 +10,7 @@ fn ranges() -> Ranges {
     static MODE: OnceLock<Ranges> = OnceLock::new();
     *MODE.get_or_init(|| match std::env::var("MORFIN_COPY_RANGES").as_deref() {
         Ok("1") => Ranges::Isolated,
-        Ok("trial") if stats_enabled() && std::env::var_os("LARP_DATA_DIR").is_some() => Ranges::Trial,
+        Ok("trial") if stats_enabled() && std::env::var_os("MORFIN_DATA_DIR").is_some() => Ranges::Trial,
         _ => Ranges::Reference,
     })
 }

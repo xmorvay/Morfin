@@ -59,7 +59,7 @@ fn request() -> Option<&'static Request> {
     static REQUEST: OnceLock<Option<Request>> = OnceLock::new();
     REQUEST
         .get_or_init(|| {
-            let path = PathBuf::from(std::env::var_os("LARP_REPLAY_CAPTURE")?);
+            let path = PathBuf::from(std::env::var_os("MORFIN_REPLAY_CAPTURE")?);
             if !path.is_absolute()
                 || path.extension().and_then(|v| v.to_str()) != Some("vkr")
                 || !matches!(path.try_exists(), Ok(false))
@@ -67,12 +67,12 @@ fn request() -> Option<&'static Request> {
                 tracing::warn!("RCAS replay requires an absolute path to a new .vkr file");
                 return None;
             }
-            let after = match std::env::var("LARP_REPLAY_AFTER") {
+            let after = match std::env::var("MORFIN_REPLAY_AFTER") {
                 Err(std::env::VarError::NotPresent) => 120,
                 value => match value.ok().and_then(|v| v.trim().parse::<u32>().ok()) {
                     Some(n) => u64::from(n),
                     None => {
-                        tracing::warn!("LARP_REPLAY_AFTER must be an unsigned dispatch count");
+                        tracing::warn!("MORFIN_REPLAY_AFTER must be an unsigned dispatch count");
                         return None;
                     }
                 },

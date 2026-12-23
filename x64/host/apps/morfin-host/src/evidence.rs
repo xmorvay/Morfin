@@ -117,10 +117,10 @@ fn enabled(value: Option<&std::ffi::OsStr>) -> bool {
 }
 
 pub(crate) fn begin(path: &Path, full: bool) -> Result<Option<Launch>> {
-    if !enabled(env::var_os("LARP_EVIDENCE_TELEMETRY").as_deref()) {
+    if !enabled(env::var_os("MORFIN_EVIDENCE_TELEMETRY").as_deref()) {
         return Ok(None);
     }
-    let force = enabled(env::var_os("LARP_EVIDENCE_TEST_SOURCE_FALLBACK").as_deref());
+    let force = enabled(env::var_os("MORFIN_EVIDENCE_TEST_SOURCE_FALLBACK").as_deref());
     ensure!(
         !full || !force,
         "source fallback proof is only valid on restart"
@@ -369,18 +369,18 @@ mod tests {
                    texture_detail=1 ; note\nupscaler_mode=performance\ngraphics_quality_preset=3\n\
                    left_stick_curve=quadratic\npanel_scale=125%\nperf_alerts=always";
         let env = [
-            ("LARP_RESOLUTION", "1920x1080"),
-            ("LARP_FRAME_RATE", "60"),
-            ("LARP_UPSCALER_SCALE", "0.6666666666666666"),
-            ("LARP_RR", "yes"),
-            ("LARP_VSYNC", "TRUE"),
-            ("LARP_FRAME_GENERATION", "4"),
-            ("LARP_HDR", "1"),
-            ("LARP_VIGNETTE", "off"),
-            ("LARP_DISPLAY_MODE", "fullscreen"),
-            ("LARP_WEATHER", "storm"),
-            ("LARP_RAIN_FIX", "on"),
-            ("LARP_EVIDENCE_TEST_SOURCE_FALLBACK", "1"),
+            ("MORFIN_RESOLUTION", "1920x1080"),
+            ("MORFIN_FRAME_RATE", "60"),
+            ("MORFIN_UPSCALER_SCALE", "0.6666666666666666"),
+            ("MORFIN_RR", "yes"),
+            ("MORFIN_VSYNC", "TRUE"),
+            ("MORFIN_FRAME_GENERATION", "4"),
+            ("MORFIN_HDR", "1"),
+            ("MORFIN_VIGNETTE", "off"),
+            ("MORFIN_DISPLAY_MODE", "fullscreen"),
+            ("MORFIN_WEATHER", "storm"),
+            ("MORFIN_RAIN_FIX", "on"),
+            ("MORFIN_EVIDENCE_TEST_SOURCE_FALLBACK", "1"),
         ];
         options(ini, &env, Console::SeriesX).unwrap()
     }
@@ -416,10 +416,10 @@ mod tests {
         let s = options(
             "upscaler=fsr\nupscaler_mode=quality\nframe_rate=30",
             &[
-                ("LARP_RESOLUTION", "1280x720"),
-                ("LARP_UPSCALER_SCALE", "0.67"),
-                ("LARP_LAZY_PIPELINES", "true"),
-                ("LARP_FRAME_RATE", "invalid"),
+                ("MORFIN_RESOLUTION", "1280x720"),
+                ("MORFIN_UPSCALER_SCALE", "0.67"),
+                ("MORFIN_LAZY_PIPELINES", "true"),
+                ("MORFIN_FRAME_RATE", "invalid"),
             ],
             Console::SeriesS,
         )
@@ -461,7 +461,7 @@ mod tests {
             (Some("off"), "off"),
             (Some("true"), "on"),
         ] {
-            let vars = fix.map(|v| vec![("LARP_RAIN_FIX", v)]).unwrap_or_default();
+            let vars = fix.map(|v| vec![("MORFIN_RAIN_FIX", v)]).unwrap_or_default();
             let text = options("", &vars, Console::SeriesX)
                 .unwrap()
                 .canonical(device(), Some((1920, 1080)))
@@ -469,16 +469,16 @@ mod tests {
             assert!(text.contains(&format!("\"weather\":\"{label}\"")));
         }
         for (key, value) in [
-            ("LARP_WEATHER", "rain"),
-            ("LARP_WEATHER", ""),
-            ("LARP_RAIN_FIX", "unknown"),
+            ("MORFIN_WEATHER", "rain"),
+            ("MORFIN_WEATHER", ""),
+            ("MORFIN_RAIN_FIX", "unknown"),
         ] {
             assert!(options("", &[(key, value)], Console::SeriesX).is_err());
         }
         assert!(
             options(
                 "",
-                &[("LARP_WEATHER", "rain"), ("LARP_RAIN_FIX", "0")],
+                &[("MORFIN_WEATHER", "rain"), ("MORFIN_RAIN_FIX", "0")],
                 Console::SeriesX
             )
             .is_err()
@@ -515,9 +515,9 @@ mod tests {
                 "evidence::tests::unset_telemetry_emits_nothing_even_with_fallback_requested",
                 "--nocapture",
             ])
-            .env_remove("LARP_EVIDENCE_TELEMETRY")
-            .env_remove("LARP_EVIDENCE_INVENTORY")
-            .env("LARP_EVIDENCE_TEST_SOURCE_FALLBACK", "1")
+            .env_remove("MORFIN_EVIDENCE_TELEMETRY")
+            .env_remove("MORFIN_EVIDENCE_INVENTORY")
+            .env("MORFIN_EVIDENCE_TEST_SOURCE_FALLBACK", "1")
             .env("VODKA_TEST_OPT_OUT_CHILD", "1")
             .output()
             .unwrap();

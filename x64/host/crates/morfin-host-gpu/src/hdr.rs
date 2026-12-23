@@ -1,4 +1,4 @@
-//! HDR10 presentation (`LARP_HDR=1` or `hdr = on` in `settings.ini`): queries
+//! HDR10 presentation (`MORFIN_HDR=1` or `hdr = on` in `settings.ini`): queries
 //! the host display's HDR luminance via `IDXGIOutput6::GetDesc1` for
 //! `XDisplayTryEnableHdrMode` and configures the swap chain color space
 //! (`DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020`).
@@ -27,11 +27,11 @@ pub fn ask_hdr(on: bool) {
     HDR_ASKED.store(if on { 2 } else { 1 }, Ordering::Release);
 }
 
-/// Whether HDR10 output was opted in via `LARP_HDR=1` or `settings.ini` (`hdr = on`).
+/// Whether HDR10 output was opted in via `MORFIN_HDR=1` or `settings.ini` (`hdr = on`).
 pub fn hdr_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        if let Ok(v) = std::env::var("LARP_HDR") {
+        if let Ok(v) = std::env::var("MORFIN_HDR") {
             return asked_on(&v);
         }
         if let Ok(v) = std::env::var("DARNER_HDR") {
@@ -62,7 +62,7 @@ pub fn status() -> String {
 }
 
 /// SDR UI paper white brightness in nits on an HDR10 output, 80..=500:
-/// `LARP_HDR_PAPER_WHITE`, else the `hdr_paper_white` setting, else
+/// `MORFIN_HDR_PAPER_WHITE`, else the `hdr_paper_white` setting, else
 /// `DARNER_HDR_PAPER_WHITE`, else 150. Read at every use, so a change from
 /// the F10 menu shows from the next frame.
 pub fn paper_white() -> f32 {
@@ -78,7 +78,7 @@ fn paper_white_env() -> (Option<f32>, Option<f32>) {
     static ENV: OnceLock<(Option<f32>, Option<f32>)> = OnceLock::new();
     *ENV.get_or_init(|| {
         let var = |name| std::env::var(name).ok().as_deref().and_then(parse_paper_white);
-        (var("LARP_HDR_PAPER_WHITE"), var("DARNER_HDR_PAPER_WHITE"))
+        (var("MORFIN_HDR_PAPER_WHITE"), var("DARNER_HDR_PAPER_WHITE"))
     })
 }
 
@@ -94,7 +94,7 @@ pub(crate) fn scene_paper_white() -> f32 {
 static PAPER_WHITE_ASKED: AtomicU32 = AtomicU32::new(0);
 
 /// Sets the paper white from `settings.ini` or the F10 menu (`None`: the
-/// default). `LARP_HDR_PAPER_WHITE` wins over it.
+/// default). `MORFIN_HDR_PAPER_WHITE` wins over it.
 pub fn ask_paper_white(nits: Option<f32>) {
     let bits = nits.and_then(held_paper_white).map_or(0, f32::to_bits);
     PAPER_WHITE_ASKED.store(bits, Ordering::Relaxed);
@@ -205,7 +205,7 @@ pub fn display_info() -> Option<[f32; 3]> {
             );
             return None;
         }
-        let override_max = std::env::var("LARP_HDR_MAX_NITS")
+        let override_max = std::env::var("MORFIN_HDR_MAX_NITS")
             .or_else(|_| std::env::var("DARNER_HDR_MAX_NITS"))
             .ok()
             .and_then(|v| v.trim().parse::<f32>().ok())
@@ -330,7 +330,7 @@ mod tests {
         for text in ["", "bright", "NaN", "inf"] {
             assert_eq!(parse_paper_white(text), None, "{text:?}");
         }
-        if std::env::var_os("LARP_HDR_PAPER_WHITE").is_some() || std::env::var_os("DARNER_HDR_PAPER_WHITE").is_some() {
+        if std::env::var_os("MORFIN_HDR_PAPER_WHITE").is_some() || std::env::var_os("DARNER_HDR_PAPER_WHITE").is_some() {
             return;
         }
         for (asked, nits) in [(Some(203.0), 203.0), (Some(1e9), 500.0), (Some(f32::NAN), 150.0), (None, 150.0)] {

@@ -17,7 +17,7 @@ pub(super) fn default_value(s: &State, opt: &Opt) -> Option<f64> {
             Some(s.menu.frame_gen.auto.unwrap_or(morfin_host_gpu::dlssfg::Backend::Dlss).setting())
         }
         Target::RainFix => {
-            let on = std::env::var("LARP_RAIN_FIX").is_ok_and(|v| matches!(v.trim(), "1" | "on" | "true"));
+            let on = std::env::var("MORFIN_RAIN_FIX").is_ok_and(|v| matches!(v.trim(), "1" | "on" | "true"));
             Some(if on { 1.0 } else { 0.0 })
         }
         _ => crate::settings::layer_default(def)

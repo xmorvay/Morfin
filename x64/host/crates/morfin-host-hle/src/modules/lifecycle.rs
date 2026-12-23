@@ -273,7 +273,7 @@ pub(crate) fn end_title(why: &'static str, then: Box<dyn FnOnce() + Send>) {
 
 /// Set in the environment of a relaunched `larp`: an inherited handle
 /// of the process it replaces.
-const RELAUNCHED_FROM: &str = "LARP_RELAUNCHED_FROM";
+const RELAUNCHED_FROM: &str = "MORFIN_RELAUNCHED_FROM";
 
 /// Starts `larp` again with `args` (after the title has suspended); the
 /// new process waits until this one has ended.

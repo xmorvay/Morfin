@@ -251,7 +251,7 @@ fn sse2_cutoff(value: Option<&str>, avx2: bool) -> usize {
 unsafe fn read_in_place(dst: *mut u8, src: *const u8, len: usize) -> u32 {
     static CUTOFF: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     let cutoff = *CUTOFF.get_or_init(|| {
-        sse2_cutoff(std::env::var("LARP_SAFECOPY_SSE2_CUTOFF").ok().as_deref(), std::arch::is_x86_feature_detected!("avx2"))
+        sse2_cutoff(std::env::var("MORFIN_SAFECOPY_SSE2_CUTOFF").ok().as_deref(), std::arch::is_x86_feature_detected!("avx2"))
     });
     // SAFETY: caller guarantees a writable destination and an installed VEH.
     // A valid copy cannot span usize::MAX bytes.

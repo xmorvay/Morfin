@@ -18,7 +18,7 @@ mod reference;
 
 /// Retain the dictionary A/B switch and its separate storage identity.
 pub fn old_bc7_reading() -> bool {
-    std::env::var_os("LARP_BCPACK_OLD_BC7").is_some_and(|v| v == "1")
+    std::env::var_os("MORFIN_BCPACK_OLD_BC7").is_some_and(|v| v == "1")
 }
 
 pub struct Tables(fast_bcpack::Tables);

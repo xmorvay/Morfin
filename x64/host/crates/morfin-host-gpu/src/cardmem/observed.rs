@@ -35,11 +35,11 @@ pub(crate) fn vram_settings((w, h): (u32, u32)) -> Option<Settings> {
     let mut s = Settings::from_choices(console, &format!("{w}x{h}"), |key| {
         values.get(key).cloned().unwrap_or_else(|| "default".into())
     });
-    s.dlss_preset = std::env::var("LARP_DLSS_PRESET").unwrap_or_else(|_| "default".into());
-    s.dlss_int8 = std::env::var("LARP_DLSS_INT8").unwrap_or_else(|_| "off".into());
+    s.dlss_preset = std::env::var("MORFIN_DLSS_PRESET").unwrap_or_else(|_| "default".into());
+    s.dlss_int8 = std::env::var("MORFIN_DLSS_INT8").unwrap_or_else(|_| "off".into());
     s.card_budget = ASKED.load(Relaxed) >> 20;
     s.stream_budget = crate::pager::requested_budget_mb();
-    s.kept_mips_mb = std::env::var("LARP_KEPT_MIPS_MB")
+    s.kept_mips_mb = std::env::var("MORFIN_KEPT_MIPS_MB")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or_default();

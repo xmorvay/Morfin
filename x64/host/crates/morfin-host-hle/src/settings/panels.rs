@@ -25,7 +25,7 @@ pub(super) const EXTRA: &[Setting] = &[
             Choice { text: "bottom-right", value: PanelPosition::BottomRight as u32 as f64 },
         ],
         when: When::Now,
-        env: Some("LARP_PANEL_POSITION"),
+        env: Some("MORFIN_PANEL_POSITION"),
     },
     Setting {
         key: "menu_scale",
@@ -35,7 +35,7 @@ pub(super) const EXTRA: &[Setting] = &[
         target: Target::PanelScale,
         choices: percentages!(75, 80, 85, 90, 95, 100, 105, 110, 115),
         when: When::Now,
-        env: Some("LARP_MENU_SCALE"),
+        env: Some("MORFIN_MENU_SCALE"),
     },
     Setting {
         key: "overlay_opacity",
@@ -45,7 +45,7 @@ pub(super) const EXTRA: &[Setting] = &[
         target: Target::PanelScale,
         choices: percentages!(40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100),
         when: When::Now,
-        env: Some("LARP_OVERLAY_OPACITY"),
+        env: Some("MORFIN_OVERLAY_OPACITY"),
     },
 ];
 

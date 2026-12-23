@@ -14,7 +14,7 @@ pub(super) enum Mode {
 pub(super) fn mode() -> Mode {
     static MODE: OnceLock<Mode> = OnceLock::new();
     *MODE.get_or_init(
-        || match std::env::var("LARP_CARD_WAIT").as_deref().map(str::trim) {
+        || match std::env::var("MORFIN_CARD_WAIT").as_deref().map(str::trim) {
             Ok("0" | "off") => Mode::Off,
             Ok("report") => Mode::Report,
             _ => Mode::Watchdog,
@@ -25,7 +25,7 @@ pub(super) fn mode() -> Mode {
 fn bound() -> Option<Duration> {
     static SECONDS: OnceLock<u64> = OnceLock::new();
     let seconds = *SECONDS.get_or_init(|| {
-        std::env::var("LARP_CARD_WAIT_BOUND_S")
+        std::env::var("MORFIN_CARD_WAIT_BOUND_S")
             .ok()
             .and_then(|v| v.trim().parse().ok())
             .unwrap_or(30)
@@ -72,7 +72,7 @@ pub(super) fn wait(event: HANDLE, what: &str, on_slow: impl FnOnce()) {
         let elapsed = start.elapsed();
         if bound.is_some_and(|bound| elapsed >= bound) {
             let context = format!(
-                "card wait for {what} exceeded LARP_CARD_WAIT_BOUND_S after {} s, submissions started {}, finished {}",
+                "card wait for {what} exceeded MORFIN_CARD_WAIT_BOUND_S after {} s, submissions started {}, finished {}",
                 elapsed.as_secs(),
                 super::started(),
                 super::finished(),

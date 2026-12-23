@@ -24,7 +24,7 @@
 //! was made for is worked out again under the lock before it is cut
 //! (`Feed`).
 //!
-//! Diagnostics builds, `LARP_HEAP_CHECK=1`: the feed keeps a model in
+//! Diagnostics builds, `MORFIN_HEAP_CHECK=1`: the feed keeps a model in
 //! the PC's memory of every byte it queued, the first fill's included, and
 //! at each flip ([`flipped`]) compares title memory with it over the heap's
 //! range but the transient pool ([`transient_pool`]), whose pages of
@@ -60,14 +60,14 @@ use crate::host::{CopyClass, CopyUp};
 use crate::shadow::Shadow;
 use crate::staging::{Made, Piece, Staging, Want};
 
-/// `LARP_HEAP_DIRECT`: write announcements in place on supported hosts.
+/// `MORFIN_HEAP_DIRECT`: write announcements in place on supported hosts.
 mod direct;
 
 // Most announcements cover a single range. Spill only when the card's
 // own ranges split a write into more than four pieces.
 type InPlace = smallvec::SmallVec<[(usize, *mut u8, usize); 4]>;
 
-/// `LARP_HEAP_DIRECT`: whether the fed heap is asked for in card memory the
+/// `MORFIN_HEAP_DIRECT`: whether the fed heap is asked for in card memory the
 /// CPU maps ([`direct`]).
 pub(crate) fn direct_wanted() -> bool {
     direct::wanted()
@@ -91,7 +91,7 @@ fn track_heap_cuts(requested: bool, heap: &OnceLock<Arc<Shadow>>) -> bool {
 /// (`crate::shadow::owned_sends`): host submission `number` is cut, and a
 /// write in place decided from here on is first seen by the next one; waits
 /// for the bytes of those decided before ([`direct`]).
-/// Nothing with `LARP_HEAP_DIRECT` and `LARP_OBJECT_DIRECT` off (two loads).
+/// Nothing with `MORFIN_HEAP_DIRECT` and `MORFIN_OBJECT_DIRECT` off (two loads).
 pub(crate) fn cut(number: u64) {
     let heap = track_heap_cuts(direct::wanted(), &FED);
     let obj = crate::bufobj::direct_wanted();
@@ -153,7 +153,7 @@ pub(crate) fn direct_cut() -> u64 {
 }
 
 /// The rule of a write in place ([`direct`]), for the buffer objects'
-/// (`crate::shadow`, `LARP_OBJECT_DIRECT`): marks `copy` and `direct`
+/// (`crate::shadow`, `MORFIN_OBJECT_DIRECT`): marks `copy` and `direct`
 /// against the submissions finished and cut.
 pub(crate) fn direct_may_write(copy: u64, direct: u64, finished: u64, cut: u64) -> bool {
     direct::may_write(copy, direct, finished, cut)
@@ -361,7 +361,7 @@ const SMALL_MAX: usize = 4096;
 /// Copy-queue default maximum gap between two small fed-heap writes that may be
 /// bridged (from CPU title memory, only when outside `cards_own`) into a single
 /// sequential staging write and `CopyBufferRegion`.
-/// City-spin `LARP_CARD_TIMES` showed ~2,000–3,100 fed-heap copies/frame with
+/// City-spin `MORFIN_CARD_TIMES` showed ~2,000–3,100 fed-heap copies/frame with
 /// ~593 B average gap (`> 512 B`), stalling the graphics queue 0.73 ms behind
 /// the copy queue; 2048 B + 1 MiB budget cuts copy-queue waits nearly in half.
 const COALESCE_GAP: u64 = 2048;
@@ -386,7 +386,7 @@ pub(crate) fn note_heap_scatter_failed() {
 /// Use one switch for graphics scatter, drain scheduling and the gap default.
 pub(crate) fn heap_scatter_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    let on = *ON.get_or_init(|| scatter_requested(std::env::var("LARP_HEAP_SCATTER").ok().as_deref()));
+    let on = *ON.get_or_init(|| scatter_requested(std::env::var("MORFIN_HEAP_SCATTER").ok().as_deref()));
     on && !HEAP_SCATTER_FAILED.load(Ordering::Acquire)
 }
 
@@ -419,7 +419,7 @@ fn scratch_limit(scatter: bool) -> usize {
 fn coalesce_gap() -> u64 {
     static EXPLICIT: OnceLock<Option<u64>> = OnceLock::new();
     let explicit = *EXPLICIT.get_or_init(|| {
-        std::env::var("LARP_HEAP_GAP")
+        std::env::var("MORFIN_HEAP_GAP")
             .ok()
             .and_then(|v| v.trim().parse::<u64>().ok())
     });
@@ -430,7 +430,7 @@ fn coalesce_gap() -> u64 {
 fn coalesce_on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        !std::env::var("LARP_HEAP_COALESCE")
+        !std::env::var("MORFIN_HEAP_COALESCE")
             .ok()
             .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
     })
@@ -805,7 +805,7 @@ struct Feed {
     /// Announcements before the heap was published. The unlocked first
     /// fill must be discarded if even one was dropped during its read.
     before_fill: u64,
-    /// `LARP_HEAP_DIRECT`: where the CPU maps the card buffer, when
+    /// `MORFIN_HEAP_DIRECT`: where the CPU maps the card buffer, when
     /// announcements are written in place ([`direct`]); 0 otherwise.
     direct: usize,
     queued: Vec<Queued>,
@@ -863,12 +863,12 @@ pub fn transient_pool(range: (usize, usize)) {
     TRANSIENT[1].store(range.1 as u64, Ordering::Relaxed);
 }
 
-/// `LARP_HEAP_CHECK=1` (diagnostics builds): the check of what went up
+/// `MORFIN_HEAP_CHECK=1` (diagnostics builds): the check of what went up
 /// against title memory, at each flip and at each list's submission.
 #[cfg(feature = "diagnostics")]
 pub(crate) fn check_on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LARP_HEAP_CHECK").is_some_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var_os("MORFIN_HEAP_CHECK").is_some_and(|v| v == "1"))
 }
 
 fn feed() -> std::sync::MutexGuard<'static, Feed> {
@@ -1076,7 +1076,7 @@ impl Feed {
             }
         };
         // Keep gap bridging disabled while `cards_own` is empty (before the first
-        // frame-heap flip registers GPU-written heaps 4 & 5) or when LARP_HEAP_CHECK=1
+        // frame-heap flip registers GPU-written heaps 4 & 5) or when MORFIN_HEAP_CHECK=1
         // is active, so CPU-side gap reads can never overwrite GPU-owned ranges.
         let max_gap = if self.cards_own.is_empty() || check_active { 0 } else { coalesce_gap() };
         let mut writes = std::mem::take(&mut self.pending_small);
@@ -1277,7 +1277,7 @@ impl Feed {
         Ok(())
     }
 
-    /// `LARP_HEAP_DIRECT`: title bytes `[from, to)` of the heap to be written
+    /// `MORFIN_HEAP_DIRECT`: title bytes `[from, to)` of the heap to be written
     /// in place into the card buffer, where [`direct::may`] allows it. The
     /// decision and the stripes' marks are made in this section of the
     /// feed's lock, so in order with the copies queued around it (never the
@@ -2084,16 +2084,16 @@ impl Pending {
     }
 }
 
-/// Whether announcements use the 8-shard unlocked-copy path: `LARP_OPT_FEED_UNLOCKED`,
+/// Whether announcements use the 8-shard unlocked-copy path: `MORFIN_OPT_FEED_UNLOCKED`,
 /// on by default; set `=0` to fall back to the single-lock feed coalescer.
 fn outside_lock() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let on = !std::env::var("LARP_OPT_FEED_UNLOCKED")
+        let on = !std::env::var("MORFIN_OPT_FEED_UNLOCKED")
             .ok()
             .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"));
         if !on {
-            tracing::info!("the fed graphics heap: bytes taken under the feed's lock (LARP_OPT_FEED_UNLOCKED=0), no shards");
+            tracing::info!("the fed graphics heap: bytes taken under the feed's lock (MORFIN_OPT_FEED_UNLOCKED=0), no shards");
         }
         on
     })
@@ -2191,7 +2191,7 @@ fn waited_long(waited: std::time::Duration) {
         tracing::warn!(
             waited_ms = waited.as_secs_f64() * 1e3,
             "the fed graphics heap: a submission waited for title threads still copying (said once; \
-             LARP_OPT_FEED_UNLOCKED=0 takes the bytes under the lock instead, with no wait)"
+             MORFIN_OPT_FEED_UNLOCKED=0 takes the bytes under the lock instead, with no wait)"
         );
     });
 }
@@ -2287,7 +2287,7 @@ pub(crate) fn fill(shadow: &mut Arc<Shadow>) -> bool {
         #[cfg(feature = "diagnostics")]
         if check_on() {
             tracing::debug!(
-                "the fed graphics heap's check (LARP_HEAP_CHECK=1): title memory against what went up, at each flip and at \
+                "the fed graphics heap's check (MORFIN_HEAP_CHECK=1): title memory against what went up, at each flip and at \
                  each list's submission over the ranges its binds read"
             );
         }
@@ -2303,7 +2303,7 @@ pub(crate) fn fill(shadow: &mut Arc<Shadow>) -> bool {
             }
             tracing::info!(
                 mapped_fill = filled,
-                "the fed graphics heap in card memory the CPU maps (LARP_HEAP_DIRECT)"
+                "the fed graphics heap in card memory the CPU maps (MORFIN_HEAP_DIRECT)"
             );
         }
         // (Before the range: a caller that finds the range finds the copy.)
@@ -2443,7 +2443,7 @@ pub fn written(address: usize, len: usize, event: Event) {
     if stop != 0 && (address >= stop || end <= start) {
         return;
     }
-    // `LARP_HEAP_DIRECT`: the feed's lock orders every mark (never the shard path).
+    // `MORFIN_HEAP_DIRECT`: the feed's lock orders every mark (never the shard path).
     if stop != 0 && written_sharded(address, end, start, stop, event) {
         return;
     }
@@ -2453,7 +2453,7 @@ pub fn written(address: usize, len: usize, event: Event) {
     let mut made: Option<Made> = None;
     // Whether this announcement is counted among those refused in part.
     let mut refused = false;
-    // `LARP_HEAP_DIRECT`: ranges taken for writing in place, written once the lock is let go.
+    // `MORFIN_HEAP_DIRECT`: ranges taken for writing in place, written once the lock is let go.
     let mut in_place = InPlace::new();
     loop {
         let mut feed = feed();
@@ -2510,7 +2510,7 @@ pub fn written(address: usize, len: usize, event: Event) {
                 count(REFUSED + 1, (passed - kept) as u64);
             }
         }
-        // `LARP_HEAP_DIRECT`: the memcpy order taken while the feed's lock
+        // `MORFIN_HEAP_DIRECT`: the memcpy order taken while the feed's lock
         // is still held (P1: concurrent announcements' bytes land in
         // decision order, never interleaved), the epoch entered under it
         // too so the cut waits for these bytes.
@@ -2521,7 +2521,7 @@ pub fn written(address: usize, len: usize, event: Event) {
         };
         drop(feed);
         held.finish();
-        // `LARP_HEAP_DIRECT`: the bytes taken in place, with no feed lock
+        // `MORFIN_HEAP_DIRECT`: the bytes taken in place, with no feed lock
         // held but serialized against each other in announcement order.
         if let Some((order, direct_epoch)) = direct {
             for &(from, dst, len) in &in_place {
@@ -3607,7 +3607,7 @@ fn lie_line(frames: f64) {
         return;
     }
     tracing::info!(
-        "the fed graphics heap's copies by where they lie (LARP_CARD_TIMES), per frame: {:.1} sends of {:.1} copies; sorted by where they go in their send, each against the furthest byte those before it reach: {:.1} begin          before it, {:.1} at it ({:.1} of them with their upload pieces touching too), {:.1} within {LIE_NEAR} bytes          behind it ({:.0} bytes between), {:.1} within {LIE_CLOSE} ({:.1} KB between), {:.1} further; the first of          each send and those further make {:.1} blocks",
+        "the fed graphics heap's copies by where they lie (MORFIN_CARD_TIMES), per frame: {:.1} sends of {:.1} copies; sorted by where they go in their send, each against the furthest byte those before it reach: {:.1} begin          before it, {:.1} at it ({:.1} of them with their upload pieces touching too), {:.1} within {LIE_NEAR} bytes          behind it ({:.0} bytes between), {:.1} within {LIE_CLOSE} ({:.1} KB between), {:.1} further; the first of          each send and those further make {:.1} blocks",
         c[0],
         c[1],
         c[2],

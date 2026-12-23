@@ -298,7 +298,7 @@ pub(crate) fn collect_with(paths: &[PathBuf], options: CollectOptions) -> Result
     ensure!(jobs > 0, "jobs must be positive");
     let (profile, vendor, device, wine) = FIXTURE.get().context("missing profile")?;
     let dll = validate
-        .then(|| Validator::default_path().context("set LARP_DXIL to the validator DLL"))
+        .then(|| Validator::default_path().context("set MORFIN_DXIL to the validator DLL"))
         .transpose()?;
     // Fingerprint before loading the validator. Refuse a changed DLL after measurement.
     let validator_hash = dll.as_deref().map(file_hash).transpose()?.unwrap_or_default();

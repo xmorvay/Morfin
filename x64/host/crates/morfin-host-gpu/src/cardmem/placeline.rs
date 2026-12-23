@@ -14,7 +14,7 @@ const INELIGIBLE: u64 = u64::MAX;
 
 pub(crate) fn enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| crate::enabled_by_default("LARP_PLACE_MOVE"))
+    *ON.get_or_init(|| crate::enabled_by_default("MORFIN_PLACE_MOVE"))
 }
 
 pub(crate) struct Mark(AtomicU64);
@@ -205,7 +205,7 @@ pub(super) mod pressure_log {
     pub(super) fn window() -> Option<&'static Counts<AtomicU64>> {
         static WINDOW: OnceLock<Option<Counts<AtomicU64>>> = OnceLock::new();
         WINDOW
-            .get_or_init(|| std::env::var_os("LARP_LOG_STREAM_PRESSURE").is_some_and(|v| v == "1").then(Counts::default))
+            .get_or_init(|| std::env::var_os("MORFIN_LOG_STREAM_PRESSURE").is_some_and(|v| v == "1").then(Counts::default))
             .as_ref()
     }
 

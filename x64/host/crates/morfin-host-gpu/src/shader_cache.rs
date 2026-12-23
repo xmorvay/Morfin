@@ -107,7 +107,7 @@ pub(crate) fn offline_warp() -> bool {
 /// settings as gameplay, including on hybrid laptops. WARP remains an
 /// explicit option for offline validation only.
 pub fn pipeline_host() -> Result<morfin_host_shader::emit::host::Host, String> {
-    if std::env::var_os("LARP_WARP").is_some_and(|v| v == "1") {
+    if std::env::var_os("MORFIN_WARP").is_some_and(|v| v == "1") {
         let device = morfin_host_shader::emit::host::Host::new()?;
         let _ = OFFLINE_WARP.set(());
         return Ok(device);
@@ -610,7 +610,7 @@ static KEEP_HEAT_HAZE: AtomicBool = AtomicBool::new(true);
 static ASKED: OnceLock<Strips> = OnceLock::new();
 
 /// Keeps the title's depth of field (`kept`) or leaves it out of the programs that work out a
-/// circle of confusion (the `F10` `depth_of_field` row, `LARP_DEPTH_OF_FIELD`). Given by
+/// circle of confusion (the `F10` `depth_of_field` row, `MORFIN_DEPTH_OF_FIELD`). Given by
 /// `morfin_host_hle::settings` when it loads, before the title runs: read once, at the first
 /// translation, so a later ask changes nothing until the next start.
 pub fn ask_depth_of_field(kept: bool) {
@@ -618,21 +618,21 @@ pub fn ask_depth_of_field(kept: bool) {
 }
 
 /// Keeps the vignette of the title's final composite (`kept`) or leaves it out (the `F10`
-/// `vignette` row, `LARP_VIGNETTE`); as [`ask_depth_of_field`].
+/// `vignette` row, `MORFIN_VIGNETTE`); as [`ask_depth_of_field`].
 pub fn ask_vignette(kept: bool) {
     ask(&KEEP_VIGNETTE, kept, "vignette", |s| s.vignette);
 }
 
 /// Keeps the screen gradient behind the dark screen edges (`kept`) or leaves it out of the
 /// composite and of the local-exposure grid together (the `F10` `dark_edges` row,
-/// `LARP_DARK_EDGES`); as [`ask_depth_of_field`].
+/// `MORFIN_DARK_EDGES`); as [`ask_depth_of_field`].
 pub fn ask_dark_edges(kept: bool) {
     ask(&KEEP_DARK_EDGES, kept, "dark_edges", |s| s.gradient);
 }
 
 /// Keeps the heat-haze shimmer distortion (`kept`) or takes the built-in zero-heat-haze skip
 /// path in `PS_EarlyComposite_HeatHaze_*` and `CS_*ApplyDiffusionInScattering_HeatHaze` (the
-/// `F10` `heat_haze` row, `LARP_HEAT_HAZE`); as [`ask_depth_of_field`].
+/// `F10` `heat_haze` row, `MORFIN_HEAT_HAZE`); as [`ask_depth_of_field`].
 pub fn ask_heat_haze(kept: bool) {
     ask(&KEEP_HEAT_HAZE, kept, "heat_haze", |s| s.heat_haze);
 }
@@ -680,7 +680,7 @@ pub(crate) fn postfx_asked() -> Strips {
                 dark_edges = !asked.gradient,
                 heat_haze = !asked.heat_haze,
                 "screen effects left out (F10 depth_of_field / vignette / dark_edges / heat_haze, \
-                 LARP_DEPTH_OF_FIELD / LARP_VIGNETTE / LARP_DARK_EDGES / LARP_HEAT_HAZE = 0): \
+                 MORFIN_DEPTH_OF_FIELD / MORFIN_VIGNETTE / MORFIN_DARK_EDGES / MORFIN_HEAT_HAZE = 0): \
                  the programs they change are translated without them"
             );
         }

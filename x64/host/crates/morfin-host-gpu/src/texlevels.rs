@@ -34,7 +34,7 @@ pub(crate) const NEVER: usize = 2;
 pub(crate) const MISSING: usize = 3;
 pub(crate) const OBJ_FED: usize = 4;
 pub(crate) const OBJ_MISSING: usize = 5;
-/// (Defined there: `LARP_FILLED_LEVELS` reads them in every build.)
+/// (Defined there: `MORFIN_FILLED_LEVELS` reads them in every build.)
 pub(crate) use crate::texevents::{NEVER_READ, NONE_THERE};
 
 /// Not a kind of its own: a registry view whose first level is finer than

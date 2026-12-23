@@ -1,4 +1,4 @@
-//! Loops in the shape DXC writes them (`LARP_LOOP_SHAPE=1`), for
+//! Loops in the shape DXC writes them (`MORFIN_LOOP_SHAPE=1`), for
 //! vkd3d-proton's DXIL-to-SPIR-V step on Linux.
 //!
 //! The translation keeps the console program's control flow: any reducible
@@ -27,22 +27,22 @@
 use super::opt::map_operands;
 use super::{Module, Op, Term, V, for_each_operand, pred, successors};
 
-/// Whether the pass runs (`LARP_LOOP_SHAPE=1`).
+/// Whether the pass runs (`MORFIN_LOOP_SHAPE=1`).
 fn on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_LOOP_SHAPE").is_ok_and(|v| v.trim() == "1"))
+    *ON.get_or_init(|| std::env::var("MORFIN_LOOP_SHAPE").is_ok_and(|v| v.trim() == "1"))
 }
 
 const NONE: usize = usize::MAX;
 
 /// The blocks reached from the entry, their edges and dominators.
-/// Rules named in `LARP_LOOP_SHAPE_OFF` (a comma list of `join`,
+/// Rules named in `MORFIN_LOOP_SHAPE_OFF` (a comma list of `join`,
 /// `do-while`) are skipped: dxil-spirv's structurizer trips over different
 /// shaders with and without each, so a cache can be made from several runs.
 fn off(rule: &str) -> bool {
     static OFF: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     OFF.get_or_init(|| {
-        std::env::var("LARP_LOOP_SHAPE_OFF")
+        std::env::var("MORFIN_LOOP_SHAPE_OFF")
             .unwrap_or_default()
             .split(',')
             .map(|r| r.trim().to_owned())
@@ -224,7 +224,7 @@ fn loops(g: &Graph) -> Vec<Loop> {
 }
 
 impl Module {
-    /// [`self`](self) module's pass, if `LARP_LOOP_SHAPE=1`; the number
+    /// [`self`](self) module's pass, if `MORFIN_LOOP_SHAPE=1`; the number
     /// of changes made.
     pub(crate) fn shape_loops(&mut self) -> usize {
         if !on() {
@@ -301,7 +301,7 @@ impl Module {
             }
             changes += 1;
         }
-        if std::env::var("LARP_LOOP_SHAPE_DEMOTE").is_ok_and(|v| v == "1") {
+        if std::env::var("MORFIN_LOOP_SHAPE_DEMOTE").is_ok_and(|v| v == "1") {
             changes += self.demote_phis();
         }
         changes

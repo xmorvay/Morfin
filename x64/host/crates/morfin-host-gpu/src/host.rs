@@ -269,7 +269,7 @@ pub(crate) struct Host {
     /// of the threads' own view heaps ([`TargetViews`]).
     rtv_size: u32,
     dsv_size: u32,
-    /// With `LARP_D3D12_DEBUG` set: the debug layer's messages.
+    /// With `MORFIN_D3D12_DEBUG` set: the debug layer's messages.
     messages: Option<ID3D12InfoQueue>,
     presenter: Mutex<Option<Presenter>>,
     /// The adapter the device is on, for its memory budget
@@ -966,7 +966,7 @@ static SHADOW_RAM_LOW: AtomicBool = AtomicBool::new(false);
 /// so the gate can reopen. A failed query leaves placement unrestricted.
 pub(crate) fn sample_shadow_ram(have_windows: bool) -> Option<u64> {
     static FLOOR: OnceLock<u64> = OnceLock::new();
-    let floor = *FLOOR.get_or_init(|| host_ram_floor_mb(std::env::var("LARP_HOST_RAM_FLOOR_MB").ok().as_deref()));
+    let floor = *FLOOR.get_or_init(|| host_ram_floor_mb(std::env::var("MORFIN_HOST_RAM_FLOOR_MB").ok().as_deref()));
     update_shadow_ram(&SHADOW_RAM_LOW, floor, have_windows, available_physical_ram)
 }
 
@@ -1115,14 +1115,14 @@ pub(crate) fn started() -> u64 {
     STARTED.load(Ordering::Acquire)
 }
 
-/// `LARP_NOTE_BUFFERS=1`: whether host objects of 1 MiB or more are
+/// `MORFIN_NOTE_BUFFERS=1`: whether host objects of 1 MiB or more are
 /// logged as they are made and as they go ([`note_buffer`], [`note_texture`]).
 fn notes_on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LARP_NOTE_BUFFERS").is_some_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var_os("MORFIN_NOTE_BUFFERS").is_some_and(|v| v == "1"))
 }
 
-/// `LARP_NOTE_BUFFERS=1`: a log line for each host buffer of 1 MiB or
+/// `MORFIN_NOTE_BUFFERS=1`: a log line for each host buffer of 1 MiB or
 /// more as it is made (what it is for, its size, its address on the card),
 /// and one as the host destroys it ([`Gone`]), to name the objects whose
 /// memory a fault report's address lay in: the report lists every range
@@ -1137,7 +1137,7 @@ pub(crate) fn note_buffer(what: &'static str, buffer: &ID3D12Resource, size: u64
     Gone::attach(buffer, what, format!("size={size} at={at:#x}"));
 }
 
-/// `LARP_NOTE_BUFFERS=1`: as [`note_buffer`], for a host texture of 1 MiB
+/// `MORFIN_NOTE_BUFFERS=1`: as [`note_buffer`], for a host texture of 1 MiB
 /// or more (by the host's allocation size). D3D12 gives a texture no address
 /// on the card: the fault report names its range by the image's size, levels
 /// and format, so its line gives those.
@@ -2055,7 +2055,7 @@ fn card_clock_enabled() -> bool {
     cfg!(feature = "diagnostics")
         || *FORCE.get_or_init(|| {
             crate::pipeline::evidence::session().is_some()
-                || std::env::var("LARP_CARD_CLOCK").is_ok_and(|v| v.trim() == "1")
+                || std::env::var("MORFIN_CARD_CLOCK").is_ok_and(|v| v.trim() == "1")
         })
         || crate::overlay::advisor::mode() != crate::overlay::advisor::Mode::Off
         || crate::overlay::panels_shown()
@@ -2270,7 +2270,7 @@ pub(crate) fn disable_thread_power_throttling() {
     }
 }
 
-/// Per-frame microsecond breakdown slots for hitch diagnostics (`LARP_HITCH_MS`).
+/// Per-frame microsecond breakdown slots for hitch diagnostics (`MORFIN_HITCH_MS`).
 pub(crate) const HITCH_PRESENT: usize = 0;
 pub(crate) const HITCH_DLSSFG: usize = 1;
 pub(crate) const HITCH_PREP: usize = 2;
@@ -2298,7 +2298,7 @@ pub(crate) fn note_hitch_us(slot: usize, us: u64) {
 fn hitch_threshold_us() -> u64 {
     static THRESH: OnceLock<u64> = OnceLock::new();
     *THRESH.get_or_init(|| {
-        std::env::var("LARP_HITCH_MS")
+        std::env::var("MORFIN_HITCH_MS")
             .ok()
             .and_then(|v| v.trim().parse::<u64>().ok())
             .unwrap_or(65)
@@ -2318,7 +2318,7 @@ pub(crate) fn frame_thread() {
 }
 
 /// Ends the run on a host GPU failure: what failed, the removal reason and
-/// the debug layer's first error, if any (`LARP_D3D12_DEBUG=1` names
+/// the debug layer's first error, if any (`MORFIN_D3D12_DEBUG=1` names
 /// the command, on a D3D12 that has the layer).
 pub(crate) fn fail(what: std::fmt::Arguments) -> ! {
     fail_hr(windows::Win32::Foundation::S_OK, what)
@@ -2460,7 +2460,7 @@ fn report_failure(host: Option<&Host>, mut text: String, removed: bool) -> ! {
         match host.log_messages() {
             Some(first) => text.push_str(&format!("; debug layer: {first}")),
             None if host.messages.is_none() => text.push_str(
-                "; no debug layer messages (LARP_D3D12_DEBUG=1, where the D3D12 has the layer; \
+                "; no debug layer messages (MORFIN_D3D12_DEBUG=1, where the D3D12 has the layer; \
                  vkd3d-proton has none, and reports a fault in its own log with VKD3D_CONFIG=fault and \
                  VKD3D_DEBUG=err)",
             ),
@@ -2590,7 +2590,7 @@ fn parse_bg_mode(value: &str) -> Option<D3D12_BACKGROUND_PROCESSING_MODE> {
         "no-work" => Some(D3D12_BACKGROUND_PROCESSING_MODE_DISABLE_BACKGROUND_WORK),
         "no-profiling" => Some(D3D12_BACKGROUND_PROCESSING_MODE_DISABLE_PROFILING_BY_SYSTEM),
         _ => {
-            tracing::warn!(value, "Invalid LARP_D3D12_BG_MODE, keeping the D3D12 default");
+            tracing::warn!(value, "Invalid MORFIN_D3D12_BG_MODE, keeping the D3D12 default");
             None
         }
     }
@@ -2600,7 +2600,7 @@ fn parse_bg_mode(value: &str) -> Option<D3D12_BACKGROUND_PROCESSING_MODE> {
 pub(crate) fn apply_background_mode(host: &Host) {
     static APPLY: std::sync::Once = std::sync::Once::new();
     APPLY.call_once(|| {
-        let value = std::env::var("LARP_D3D12_BG_MODE").unwrap_or_default();
+        let value = std::env::var("MORFIN_D3D12_BG_MODE").unwrap_or_default();
         let Some(mode) = parse_bg_mode(&value) else { return };
         let result = host.device.cast::<ID3D12Device6>().and_then(|device| {
             // SAFETY: a live device, no completion event or output pointer.
@@ -3062,18 +3062,18 @@ fn create(usage: HostUse) -> Result<Host, DeviceFailure> {
     unsafe {
         // The debug layer under its switch, in every build: a fault that
         // shows only at a release build's frame times is looked for there.
-        let debug = std::env::var_os("LARP_D3D12_DEBUG").is_some();
+        let debug = std::env::var_os("MORFIN_D3D12_DEBUG").is_some();
         if debug {
             let mut layer: Option<ID3D12Debug> = None;
             match D3D12GetDebugInterface(&mut layer) {
                 Ok(()) => layer.iter().for_each(|l| l.EnableDebugLayer()),
-                Err(e) => tracing::warn!(error = %e, "D3D12 debug layer: not available (LARP_D3D12_DEBUG)"),
+                Err(e) => tracing::warn!(error = %e, "D3D12 debug layer: not available (MORFIN_D3D12_DEBUG)"),
             }
-            // GPU-based validation (`LARP_D3D12_GBV`): out-of-range
+            // GPU-based validation (`MORFIN_D3D12_GBV`): out-of-range
             // descriptor heap indices and the like become messages naming
             // the command instead of page faults. Without state tracking
             // (directly indexed textures are not transitioned).
-            if std::env::var_os("LARP_D3D12_GBV").is_some()
+            if std::env::var_os("MORFIN_D3D12_GBV").is_some()
                 && let Some(l) = &layer
             {
                 if let Ok(d1) = l.cast::<ID3D12Debug1>() {
@@ -3084,7 +3084,7 @@ fn create(usage: HostUse) -> Result<Host, DeviceFailure> {
                         D3D12_GPU_BASED_VALIDATION_FLAGS_DISABLE_STATE_TRACKING,
                     );
                 }
-                tracing::debug!("D3D12 debug layer: GPU-based validation on (LARP_D3D12_GBV)");
+                tracing::debug!("D3D12 debug layer: GPU-based validation on (MORFIN_D3D12_GBV)");
             }
         }
         // Device-removed data (the command that faulted, the faulting
@@ -3097,17 +3097,17 @@ fn create(usage: HostUse) -> Result<Host, DeviceFailure> {
                     dred.SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
                     dred.SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);
                     tracing::info!(
-                        "device-removed data (DRED) on (LARP_D3D12_DRED): auto-breadcrumbs and page faults \
+                        "device-removed data (DRED) on (MORFIN_D3D12_DRED): auto-breadcrumbs and page faults \
                          are recorded for a GPU crash's report, at a little GPU and CPU time"
                     );
                 }
                 Ok(None) => tracing::warn!(
-                    "device-removed data (DRED): this D3D12 gave no settings (LARP_D3D12_DRED); a GPU crash's \
+                    "device-removed data (DRED): this D3D12 gave no settings (MORFIN_D3D12_DRED); a GPU crash's \
                      report will have no breadcrumbs or faulting address"
                 ),
                 Err(e) => tracing::warn!(
                     error = %e,
-                    "device-removed data (DRED): not available from this D3D12 (LARP_D3D12_DRED); a GPU \
+                    "device-removed data (DRED): not available from this D3D12 (MORFIN_D3D12_DRED); a GPU \
                      crash's report will have no breadcrumbs or faulting address"
                 ),
             }
@@ -3193,14 +3193,14 @@ fn create(usage: HostUse) -> Result<Host, DeviceFailure> {
         if let Some(programs) = morfin_host_shader::emit::kills_go_on_elsewhere() {
             tracing::warn!(
                 programs,
-                "LARP_KILLS_GO_ON: not applied: it is for AMD cards, and this host is not one"
+                "MORFIN_KILLS_GO_ON: not applied: it is for AMD cards, and this host is not one"
             );
         }
         let unread = morfin_host_shader::emit::kills_go_on_unread();
         if !unread.is_empty() {
             tracing::warn!(
                 ?unread,
-                "LARP_KILLS_GO_ON: entries that are no 16-digit shader hash (nor all, nor 0); the value is read as unset unless all is in it"
+                "MORFIN_KILLS_GO_ON: entries that are no 16-digit shader hash (nor all, nor 0); the value is read as unset unless all is in it"
             );
         }
         tracing::info!("host device: D3D12 device made");
@@ -3694,7 +3694,7 @@ mod recording_tests {
 
     #[test]
     fn rollback_keeps_original_names_and_independent_locks_until_clear() {
-        let cached = std::env::var_os("LARP_HOT_FLAGS_CACHE").as_deref() != Some(std::ffi::OsStr::new("0"));
+        let cached = std::env::var_os("MORFIN_HOT_FLAGS_CACHE").as_deref() != Some(std::ffi::OsStr::new("0"));
         assert_eq!(matches!(Recording::new(crate::pipeline::hot_flags_cache()), Recording::Single(_)), cached);
         let record = Recording::new(false);
         let name: Arc<str> = "[vertex abc]".into();
@@ -3754,7 +3754,7 @@ pub(crate) struct HostList {
     /// (`crate::barriers`): cast once when the list is made.
     pub(crate) list7: ID3D12GraphicsCommandList7,
     /// True when this host list is backed by a `D3D12_COMMAND_LIST_TYPE_COMPUTE`
-    /// allocator (`LARP_ASYNC_COMPUTE=1`).
+    /// allocator (`MORFIN_ASYNC_COMPUTE=1`).
     pub(crate) compute: bool,
     record: Recording,
     flags: Option<RecordFlags>,
@@ -3835,7 +3835,7 @@ pub(crate) struct HostList {
     /// at `ExecuteCommandLists` (`Host::submit`).
     gpu_work: std::sync::atomic::AtomicU8,
     /// What depth/twin copies made equal on this list when `gpu_work` is
-    /// GPU_TWIN_SYNCED (tracks up to 8 concurrent pairs under `LARP_TWIN_VERSIONING`).
+    /// GPU_TWIN_SYNCED (tracks up to 8 concurrent pairs under `MORFIN_TWIN_VERSIONING`).
     synced_twin: Mutex<TwinSyncTracker>,
     /// Title barriers can be replayed on a submission prelude when the
     /// list only records barriers and no depth-twin work or other commands.
@@ -3861,7 +3861,7 @@ pub(crate) struct HostList {
     /// (for device-removed data without marker texts), with the host GPU
     /// range a copy reads.
     notes: Mutex<Vec<Note>>,
-    /// With `LARP_GPU_TIMING`: a GPU timestamp before each noted command
+    /// With `MORFIN_GPU_TIMING`: a GPU timestamp before each noted command
     /// and at the end, and where they are read back.
     #[cfg(feature = "diagnostics")]
     stamps: OnceLock<Option<(ID3D12QueryHeap, ID3D12Resource)>>,
@@ -3940,7 +3940,7 @@ static PENDING_CLOSES: std::sync::atomic::AtomicUsize = std::sync::atomic::Atomi
 
 fn defer_close() -> bool {
     static DEFER: OnceLock<bool> = OnceLock::new();
-    *DEFER.get_or_init(|| defer_close_requested(std::env::var("LARP_DEFER_CLOSE").ok().as_deref()))
+    *DEFER.get_or_init(|| defer_close_requested(std::env::var("MORFIN_DEFER_CLOSE").ok().as_deref()))
 }
 
 fn defer_close_requested(value: Option<&str>) -> bool {
@@ -4106,8 +4106,8 @@ mod closing {
         static CLOSER: OnceLock<Option<Arc<Closer<ID3D12GraphicsCommandList>>>> = OnceLock::new();
         CLOSER.get_or_init(|| {
             // Opt-in until matched route benchmarks and the visual gate confirm it.
-            let on = std::env::var("LARP_ASYNC_CLOSE").is_ok_and(|v| v.trim() == "1");
-            tracing::info!(on, "perf: async command-list close worker (LARP_ASYNC_CLOSE)");
+            let on = std::env::var("MORFIN_ASYNC_CLOSE").is_ok_and(|v| v.trim() == "1");
+            tracing::info!(on, "perf: async command-list close worker (MORFIN_ASYNC_CLOSE)");
             if !on {
                 return None;
             }
@@ -4162,7 +4162,7 @@ mod closing {
             for (value, deferred) in [(None, false), (Some("0"), false), (Some(" 1 "), true), (Some("off"), false)] {
                 assert_eq!(defer_close_requested(value), deferred);
             }
-            assert_eq!(defer_close(), defer_close_requested(std::env::var("LARP_DEFER_CLOSE").ok().as_deref()));
+            assert_eq!(defer_close(), defer_close_requested(std::env::var("MORFIN_DEFER_CLOSE").ok().as_deref()));
         }
 
         #[test]
@@ -4843,7 +4843,7 @@ fn record_twin_copy(
     true
 }
 
-/// Whether device-removed data is on (`LARP_D3D12_DRED`, in every
+/// Whether device-removed data is on (`MORFIN_D3D12_DRED`, in every
 /// build): the runtime keeps each list's commands by kind and how far the
 /// card came in it, and names what a faulting address lies in. A diagnostics
 /// build notes every command for it ([`HostList::note_op`]); a build
@@ -4853,17 +4853,17 @@ fn record_twin_copy(
 pub(crate) fn dred_on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        std::env::var_os("LARP_D3D12_DRED")
+        std::env::var_os("MORFIN_D3D12_DRED")
             .is_some_and(|v| !v.to_string_lossy().trim().eq_ignore_ascii_case("hw"))
     })
 }
 
 /// Hardware DRED (auto-breadcrumbs + page-fault allocation data + resource
 /// names) without disabling `fold_barriers` / `can_park` or emitting markers:
-/// enabled by either `LARP_D3D12_DRED=1` or `LARP_D3D12_DRED=hw`.
+/// enabled by either `MORFIN_D3D12_DRED=1` or `MORFIN_D3D12_DRED=hw`.
 pub(crate) fn dred_hw_on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LARP_D3D12_DRED").is_some())
+    *ON.get_or_init(|| std::env::var_os("MORFIN_D3D12_DRED").is_some())
 }
 
 /// Indirect mesh dispatches since the last frame line: the largest group
@@ -4887,12 +4887,12 @@ static GATHER_ASKED: [std::sync::atomic::AtomicU64; 2] = [const { std::sync::ato
 static CLAMP_NOTES: [std::sync::atomic::AtomicU64; 2] = [const { std::sync::atomic::AtomicU64::new(0) }; 2];
 
 /// Whether each list of a submission runs and is timed on its own, slow
-/// ones logged with their commands (`LARP_GPU_TIMING`, diagnostics
-/// builds; the commands are noted with `LARP_D3D12_DRED` on).
+/// ones logged with their commands (`MORFIN_GPU_TIMING`, diagnostics
+/// builds; the commands are noted with `MORFIN_D3D12_DRED` on).
 #[cfg(feature = "diagnostics")]
 fn timing() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LARP_GPU_TIMING").is_some())
+    *ON.get_or_init(|| std::env::var_os("MORFIN_GPU_TIMING").is_some())
 }
 
 /// [`timing`] for the other modules.
@@ -4937,7 +4937,7 @@ pub(crate) fn heap_kind(resource: &ID3D12Resource) -> String {
 /// Whether host objects are named: with device-removed data on, whose
 /// report names the allocations a page fault hit; with NVIDIA's Aftermath
 /// on (`crate::aftermath`, a build with the `aftermath` feature), whose dump names the resource a faulting
-/// address lay in, alive or destroyed; or with `LARP_NAME_OBJECTS` set
+/// address lay in, alive or destroyed; or with `MORFIN_NAME_OBJECTS` set
 /// (in every build), for a report taken outside the program: the same dump
 /// through Nsight's crash-dump monitor (under vkd3d-proton the names reach
 /// the driver only with `debug_utils` in `VKD3D_CONFIG`).
@@ -4952,7 +4952,7 @@ fn aftermath_wanted() -> bool {
 pub(crate) fn names_on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        dred_hw_on() || aftermath_wanted() || std::env::var_os("LARP_NAME_OBJECTS").is_some()
+        dred_hw_on() || aftermath_wanted() || std::env::var_os("MORFIN_NAME_OBJECTS").is_some()
     })
 }
 
@@ -5442,7 +5442,7 @@ fn trim_scratch<T>(spare: &Mutex<Spare<T>>, alive: &[AtomicU64; 8], frame: u64, 
 fn trim_idle_bind_spares() {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     static PRESSURE: AtomicBool = AtomicBool::new(false);
-    if !*ENABLED.get_or_init(|| default_enabled("LARP_BIND_SPARE_TRIM")) {
+    if !*ENABLED.get_or_init(|| default_enabled("MORFIN_BIND_SPARE_TRIM")) {
         return;
     }
     let figures = crate::cardmem::figures();
@@ -6258,13 +6258,13 @@ mod scatter_range_tests {
     }
 
     #[test]
-    #[ignore = "run alone on a hardware adapter with LARP_D3D12_DEBUG=1 and heap scatter enabled"]
+    #[ignore = "run alone on a hardware adapter with MORFIN_D3D12_DEBUG=1 and heap scatter enabled"]
     fn scatter_mixed_writes_reach_raw_and_element_alias_in_both_send_modes() {
         const LINE: u64 = 1 << 16;
         const BYTES: u64 = 1_000 * 12 + 36;
         let host = host().expect("D3D12 host");
         let messages = host.messages.as_ref().expect("enable the D3D12 debug layer");
-        assert!(heap_scatter_on(), "set LARP_HEAP_SCATTER=1");
+        assert!(heap_scatter_on(), "set MORFIN_HEAP_SCATTER=1");
         let mut submitted = host.submitted.lock().unwrap();
         assert_eq!(submissions(), (0, 0), "run this test alone");
         // As in Shadow::on_element, place a second buffer one 64 KiB line
@@ -7215,7 +7215,7 @@ impl Drop for Deferred {
 }
 
 /// Whether a queue's submissions go to the card without a wait for each:
-/// always but in the timing run (`LARP_GPU_TIMING`, which waits for
+/// always but in the timing run (`MORFIN_GPU_TIMING`, which waits for
 /// every list on its own).
 ///
 /// Every submission was prepared, sent, waited for and copied back before
@@ -7314,7 +7314,7 @@ impl Drop for Deferred {
 /// when it runs, not when the list is submitted).
 pub(crate) fn late() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LARP_GPU_TIMING").is_none())
+    *ON.get_or_init(|| std::env::var_os("MORFIN_GPU_TIMING").is_none())
 }
 
 /// Told when something joins [`LINE`], for the thread that lands flights
@@ -9359,11 +9359,11 @@ impl Drop for MmcssGuard {
 /// Elevates the current worker thread (`larp-relay` / `larp-land`): defaults
 /// to `THREAD_PRIORITY_ABOVE_NORMAL` on all CPUs to avoid Windows MMCSS
 /// real-time priority inversions (especially on hybrid P+E CPUs; credit:
-/// Xmarc / @recompdev). Set `LARP_MMCSS_RELAY=1` to opt into `avrt.dll`
+/// Xmarc / @recompdev). Set `MORFIN_MMCSS_RELAY=1` to opt into `avrt.dll`
 /// MMCSS `"Games"` registration.
 fn boost_mmcss_games() -> MmcssGuard {
     static USE_MMCSS: OnceLock<bool> = OnceLock::new();
-    let use_mmcss = *USE_MMCSS.get_or_init(|| match std::env::var("LARP_MMCSS_RELAY").ok().as_deref().map(str::trim) {
+    let use_mmcss = *USE_MMCSS.get_or_init(|| match std::env::var("MORFIN_MMCSS_RELAY").ok().as_deref().map(str::trim) {
         Some("1" | "on" | "true" | "ON" | "TRUE") => true,
         _ => false,
     });
@@ -10070,11 +10070,11 @@ fn hand_back(back: &[Declared]) {
 /// Whether pre-submission helper lists on `GRAPHICS` (`object_send`,
 /// `texture_drain`, `mips_send`, `readback_up`) coalesce into the submission's
 /// `ExecuteCommandLists` batch instead of submitting separate
-/// `ExecuteCommandLists` calls (`LARP_COALESCE_SENDS`: default on; set `0`/`off` to disable).
+/// `ExecuteCommandLists` calls (`MORFIN_COALESCE_SENDS`: default on; set `0`/`off` to disable).
 fn coalesce_sends() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        !std::env::var("LARP_COALESCE_SENDS")
+        !std::env::var("MORFIN_COALESCE_SENDS")
             .is_ok_and(|value| matches!(value.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no"))
     })
 }
@@ -10082,7 +10082,7 @@ fn coalesce_sends() -> bool {
 /// Runtime only. Keep conservative ordering until hardware validation.
 fn async_texture_uploads() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LARP_TEXTURE_ASYNC_UPLOAD").is_some_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var_os("MORFIN_TEXTURE_ASYNC_UPLOAD").is_some_and(|v| v == "1"))
 }
 
 fn copy_source_state(state: D3D12_RESOURCE_STATES) -> bool {
@@ -10175,7 +10175,7 @@ impl PreludeSends {
 
 fn card_prelude_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LARP_CARD_PRELUDE").is_some_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var_os("MORFIN_CARD_PRELUDE").is_some_and(|v| v == "1"))
 }
 
 fn card_needs_copy_wait(dirty: bool, copies: bool, zeros_pending: bool) -> bool {
@@ -11314,7 +11314,7 @@ impl Host {
             drained.uploads.into_iter().filter_map(|upload| upload.buffer()),
         );
         crate::descriptor::remake_batch(&drained.mirrors, crate::descriptor::host::By::Drain, false);
-        // (`LARP_FILLED_LEVELS`) Slots whose texture's first level with bytes changed.
+        // (`MORFIN_FILLED_LEVELS`) Slots whose texture's first level with bytes changed.
         crate::descriptor::remake_batch(&drained.remakes, crate::descriptor::host::By::Drain, true);
     }
 
@@ -13310,7 +13310,7 @@ impl Host {
     /// that holds nothing of the tiles may still read or write them there.
     /// Even a new mapping can race a copy to another chunk of the same
     /// resource (D3D12 message 1047). Order these on AMD by default, with
-    /// `LARP_TILES_AFTER_COPIES=0` or `1` overriding new mappings only.
+    /// `MORFIN_TILES_AFTER_COPIES=0` or `1` overriding new mappings only.
     /// Under the submission lock, publish prior copies before the graphics
     /// wait. Only after the mapping can a later copy wait on its tile fence.
     /// Every compute submission goes behind the send ([`Host::sends_signal`]).
@@ -14215,7 +14215,7 @@ impl Host {
             self.heap_send(&mut submitted, this_submission, prelude_sends.as_mut(), &mut copy_batch, HeapDrain::Final);
         }
         copy_batch.flush(self, this_submission);
-        // `LARP_HEAP_DIRECT` / `LARP_OBJECT_DIRECT`: past the last take of
+        // `MORFIN_HEAP_DIRECT` / `MORFIN_OBJECT_DIRECT`: past the last take of
         // queued heap copies and object uploads, cut this submission so writes
         // in place decided before it land before the GPU sees it.
         crate::heapfeed::cut(this_submission);
@@ -14422,7 +14422,7 @@ impl Host {
             working(was_working);
             return Some((submitted, sent));
         }
-        // Diagnostics: each list on its own, timed (`LARP_GPU_TIMING`).
+        // Diagnostics: each list on its own, timed (`MORFIN_GPU_TIMING`).
         #[cfg(feature = "diagnostics")]
         let groups: Vec<&[Option<ID3D12CommandList>]> = if let Some(firsts) = &firsts {
             firsts
@@ -14629,7 +14629,7 @@ impl Host {
         None
     }
 
-    /// With `LARP_D3D12_DRED`: the faulting address and the allocations
+    /// With `MORFIN_D3D12_DRED`: the faulting address and the allocations
     /// it lies in (by the names we give them) or the title memory copy just
     /// below it; for each list that did not finish, the command it stopped
     /// at and what the draws and dispatches in flight there run (the whole
@@ -14985,7 +14985,7 @@ impl HostList {
         *self.close_state() = closing::State::Closed;
     }
 
-    /// Close on the recording worker by default. LARP_DEFER_CLOSE=1 keeps a
+    /// Close on the recording worker by default. MORFIN_DEFER_CLOSE=1 keeps a
     /// bounded set open for maintenance commands appended by the submitter.
     pub(crate) fn close_title(&self) {
         let state = closing::State::recorded(
@@ -15373,7 +15373,7 @@ impl HostList {
     }
 
     /// Invalidates tracked depth/twin sync proofs touching `tex_raw` while
-    /// preserving synchronized proofs of unrelated depth/twin pairs (`LARP_TWIN_VERSIONING`).
+    /// preserving synchronized proofs of unrelated depth/twin pairs (`MORFIN_TWIN_VERSIONING`).
     pub(crate) fn invalidate_twin_for(&self, tex_raw: usize) {
         if !self.has_dirty(DIRTY_SYNCED_TWIN) {
             return;
@@ -15711,7 +15711,7 @@ impl HostList {
         const COPY_SOURCE: u32 = 0x800;
         if twin.through.is_some() {
             static PARTIAL: OnceLock<bool> = OnceLock::new();
-            if sub != crate::barriers::WHOLE && !*PARTIAL.get_or_init(|| opt_flag("LARP_PLANE_RANGES")) {
+            if sub != crate::barriers::WHOLE && !*PARTIAL.get_or_init(|| opt_flag("MORFIN_PLANE_RANGES")) {
                 return false;
             }
             let Some(range) = plane_range(sub, depth.shape()) else { return false };
@@ -15741,7 +15741,7 @@ impl HostList {
             static TRIM: OnceLock<bool> = OnceLock::new();
             let allow_strip = twin.through.is_none()
                 && depth.shape()[2] == 1
-                && *TRIM.get_or_init(|| opt_flag("LARP_TWIN_STRIPS"));
+                && *TRIM.get_or_init(|| opt_flag("MORFIN_TWIN_STRIPS"));
             let tracker = self.synced_twin.lock().unwrap_or_else(|e| e.into_inner());
             if tracker.covers(next) {
                 return false;
@@ -17175,7 +17175,7 @@ struct Gathered {
     to: usize,
     /// The ranges to bring up to date exactly (`Step::Exact`).
     exact: Vec<(usize, usize)>,
-    /// With `LARP_ASK_WHY=1`: the plain refreshes (address, bytes, who
+    /// With `MORFIN_ASK_WHY=1`: the plain refreshes (address, bytes, who
     /// asked) and the exact ones (`crate::askwhy`), in order.
     #[cfg(feature = "diagnostics")]
     members: Vec<(usize, usize, Ask)>,
@@ -18042,18 +18042,18 @@ pub(crate) fn present_flags() -> DXGI_PRESENT {
     if TEARING.load(Ordering::Relaxed) { DXGI_PRESENT_ALLOW_TEARING } else { DXGI_PRESENT(0) }
 }
 
-/// Whether explicit VSync (`LARP_VSYNC=1`) was requested.
+/// Whether explicit VSync (`MORFIN_VSYNC=1`) was requested.
 pub(crate) fn vsync_requested() -> bool {
     static VSYNC: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *VSYNC.get_or_init(|| {
-        std::env::var("LARP_VSYNC")
+        std::env::var("MORFIN_VSYNC")
             .ok()
             .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true"))
     })
 }
 
 /// Resolved `(sync_interval, flags)` for `IDXGISwapChain::Present`.
-/// When `LARP_VSYNC=1`, uses `Present(1, 0)` on plain/FSR/XeSS paths and on
+/// When `MORFIN_VSYNC=1`, uses `Present(1, 0)` on plain/FSR/XeSS paths and on
 /// Streamline DLSS-G when `is_vsync_support_available` is supported (falling
 /// back to `Present(0, 0)` if Streamline explicitly reports VSync unsupported).
 pub(crate) fn present_params() -> (u32, DXGI_PRESENT) {
@@ -18081,7 +18081,7 @@ fn parse_present_max_inflight(value: &str) -> usize {
     match value.trim().parse::<usize>() {
         Ok(limit @ 0..=8) => limit,
         _ => {
-            tracing::warn!(value, "LARP_PRESENT_MAX_INFLIGHT expects 0 (disabled) or 1 through 8, disabling the limit");
+            tracing::warn!(value, "MORFIN_PRESENT_MAX_INFLIGHT expects 0 (disabled) or 1 through 8, disabling the limit");
             0
         }
     }
@@ -18090,7 +18090,7 @@ fn parse_present_max_inflight(value: &str) -> usize {
 fn present_max_inflight() -> usize {
     static LIMIT: OnceLock<usize> = OnceLock::new();
     *LIMIT.get_or_init(|| {
-        std::env::var_os("LARP_PRESENT_MAX_INFLIGHT").map_or(0, |value| parse_present_max_inflight(&value.to_string_lossy()))
+        std::env::var_os("MORFIN_PRESENT_MAX_INFLIGHT").map_or(0, |value| parse_present_max_inflight(&value.to_string_lossy()))
     })
 }
 
@@ -19285,7 +19285,7 @@ impl Host {
             // Streamline's proxy may accept the association without forwarding it.
             #[cfg(windows)]
             let plain = factory.clone();
-            // Intel's XeSS frame generation swap chain when requested (`LARP_XESS_FG=2..4`);
+            // Intel's XeSS frame generation swap chain when requested (`MORFIN_XESS_FG=2..4`);
             // otherwise Streamline's factory proxy, else our plain swap chain.
             if !crate::xefg::on() {
                 if let Some(proxy) = crate::streamline::upgrade_factory(&factory) {
@@ -19302,7 +19302,7 @@ impl Host {
                     std::mem::size_of::<windows::core::BOOL>() as u32,
                 )
             });
-            let no_tearing = std::env::var("LARP_NO_TEARING")
+            let no_tearing = std::env::var("MORFIN_NO_TEARING")
                 .ok()
                 .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true"));
             let oversized = {
@@ -19382,9 +19382,9 @@ impl Host {
             // Apply startup window mode asynchronously via PostMessageW to the
             // window thread so we never deadlock the Win32 message loop from
             // the render thread. Defaults to borderless fullscreen unless
-            // windowed was requested via settings or LARP_DISPLAY_MODE.
+            // windowed was requested via settings or MORFIN_DISPLAY_MODE.
             let asked = DISPLAY_ASKED.load(Ordering::Acquire);
-            let env_mode = std::env::var("LARP_DISPLAY_MODE").ok();
+            let env_mode = std::env::var("MORFIN_DISPLAY_MODE").ok();
             if startup_borderless(asked, env_mode.as_deref()) {
                 let _ = PostMessageW(
                     Some(hwnd),
@@ -20609,7 +20609,7 @@ fn tail_notes(notes: &Mutex<Vec<Note>>) -> Option<(usize, Vec<String>)> {
 
 /// For adapters without device-removed data (the software one): the last
 /// commands each list of the failed submission noted (with
-/// `LARP_D3D12_DRED`).
+/// `MORFIN_D3D12_DRED`).
 fn last_notes(runs: &[&HostList]) -> String {
     let mut text = String::new();
     for (i, r) in runs.iter().enumerate() {
@@ -20895,7 +20895,7 @@ const ASKED_WINDOWED: u8 = 1;
 const ASKED_BORDERLESS: u8 = 2;
 
 /// Whether the window should start in borderless fullscreen given any setting
-/// (`DISPLAY_ASKED`) and `LARP_DISPLAY_MODE` environment variable. Defaults to
+/// (`DISPLAY_ASKED`) and `MORFIN_DISPLAY_MODE` environment variable. Defaults to
 /// borderless fullscreen unless windowed is explicitly requested.
 fn startup_borderless(asked: u8, env_mode: Option<&str>) -> bool {
     match asked {
@@ -21220,11 +21220,11 @@ fn ensure_backdrop() -> Option<HWND> {
 /// monitor ([`Borderless::stays_short`]).
 #[derive(Clone, Copy)]
 struct Borderless {
-    /// `LARP_BORDERLESS_EXACT`: always cover the whole monitor.
+    /// `MORFIN_BORDERLESS_EXACT`: always cover the whole monitor.
     exact: bool,
-    /// `LARP_BORDERLESS_COMPOSED`: only on request. A window a pixel short
+    /// `MORFIN_BORDERLESS_COMPOSED`: only on request. A window a pixel short
     /// shows the taskbar along the bottom row and squeezes the frame one row,
-    /// so neither `LARP_NO_TEARING` (flip presents without `ALLOW_TEARING`
+    /// so neither `MORFIN_NO_TEARING` (flip presents without `ALLOW_TEARING`
     /// never tear, Independent Flip included) nor a swap chain bigger than
     /// the monitor (DWM composes it anyway when it cannot scale it in
     /// hardware) turns it on.
@@ -21382,10 +21382,10 @@ fn fit_borderless(hwnd: HWND) -> Option<Fit> {
                 .ok()
                 .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true"))
         };
-        let composed = env_on("LARP_BORDERLESS_COMPOSED");
+        let composed = env_on("MORFIN_BORDERLESS_COMPOSED");
         let wine = on_wine();
         let short = Borderless {
-            exact: env_on("LARP_BORDERLESS_EXACT"),
+            exact: env_on("MORFIN_BORDERLESS_EXACT"),
             composed,
             wine,
         }
@@ -21397,7 +21397,7 @@ fn fit_borderless(hwnd: HWND) -> Option<Fit> {
         let (sw, sh) = ((packed >> 32) as u32, packed as u32);
         // Under Wine, winex11 makes a window full-screen only if it covers its
         // whole monitor; a smaller window over a second one is not that.
-        let (ox, oy, fit_w, fit_h) = if wine || env_on("LARP_BORDERLESS_STRETCH") {
+        let (ox, oy, fit_w, fit_h) = if wine || env_on("MORFIN_BORDERLESS_STRETCH") {
             (0, 0, mw, mh)
         } else {
             fit_aspect(mw, mh, sw, sh)
@@ -21643,22 +21643,22 @@ fn opt_flag(name: &str) -> bool {
     })
 }
 
-/// `LARP_TWIN_VERSIONING` (default on): multi-pair depth/twin sync tracking
+/// `MORFIN_TWIN_VERSIONING` (default on): multi-pair depth/twin sync tracking
 /// and per-resource invalidation so unrelated writes and buffer-only compute
 /// dispatches do not force redundant 4K depth/twin copies.
 pub(crate) fn twin_versioning() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| opt_flag("LARP_TWIN_VERSIONING"))
+    *ON.get_or_init(|| opt_flag("MORFIN_TWIN_VERSIONING"))
 }
 
 /// Allow a wholly empty padded SRV to use the shared zero buffer.
 pub(crate) fn shadow_pad_elide() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| opt_flag("LARP_SHADOW_PAD_ELIDE"))
+    *ON.get_or_init(|| opt_flag("MORFIN_SHADOW_PAD_ELIDE"))
 }
 
 /// Tracks up to 8 simultaneously synchronized `(depth, colour)` pairs on a
-/// single command list (`LARP_TWIN_VERSIONING`).
+/// single command list (`MORFIN_TWIN_VERSIONING`).
 #[derive(Default, Debug, Clone)]
 struct TwinSyncTracker {
     entries: Vec<TwinSync>,

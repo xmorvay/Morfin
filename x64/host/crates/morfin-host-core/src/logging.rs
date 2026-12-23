@@ -1,13 +1,13 @@
 //! One tracing setup for every binary.
 //!
-//! Filter with `LARP_LOG` (falls back to `RUST_LOG`), e.g.
-//! `LARP_LOG=morfin_host_loader=trace,info`. A plain release build logs info
+//! Filter with `MORFIN_LOG` (falls back to `RUST_LOG`), e.g.
+//! `MORFIN_LOG=morfin_host_loader=trace,info`. A plain release build logs info
 //! and above whatever the filter asks for; a build with the `diagnostics`
 //! feature can log every level and by default logs the layer's own debug
-//! lines too. Set `LARP_LOG_FILE` to an absolute path to mirror the same
+//! lines too. Set `MORFIN_LOG_FILE` to an absolute path to mirror the same
 //! events to a plain-text file, replacing the previous run's log.
 //!
-//! Set `LARP_SYNC_LOG=1` to write each event synchronously for debugging.
+//! Set `MORFIN_SYNC_LOG=1` to write each event synchronously for debugging.
 //!
 //! # Levels
 //!
@@ -26,7 +26,7 @@
 //!   counters, once-per-kind notes, the debugging switches' states, and
 //!   events that come at most a few hundred times a run.
 //! - `trace`: one line per object, call or frame beyond that; shown only
-//!   when `LARP_LOG` asks for it.
+//!   when `MORFIN_LOG` asks for it.
 //!
 //! # Form
 //!
@@ -66,7 +66,7 @@ const CAP: LevelFilter = if cfg!(feature = "diagnostics") {
     LevelFilter::INFO
 };
 
-/// The filter without `LARP_LOG`: info, and in a diagnostics build the
+/// The filter without `MORFIN_LOG`: info, and in a diagnostics build the
 /// debug lines of the layer's own crates (every target starting `larp`).
 const DEFAULT: &str = if cfg!(feature = "diagnostics") {
     "info,larp=debug"
@@ -75,12 +75,12 @@ const DEFAULT: &str = if cfg!(feature = "diagnostics") {
 };
 
 pub fn init() {
-    let filter = std::env::var("LARP_LOG")
+    let filter = std::env::var("MORFIN_LOG")
         .or_else(|_| std::env::var("RUST_LOG"))
         .ok()
         .and_then(|v| EnvFilter::try_new(v).ok())
         .unwrap_or_else(|| EnvFilter::new(DEFAULT));
-    let path = std::env::var_os("LARP_LOG_FILE");
+    let path = std::env::var_os("MORFIN_LOG_FILE");
     let writer = AsyncMakeWriter::new(path.as_deref().map(Path::new));
     let queue = writer.queue.clone();
     if with_writer(filter, writer).try_init().is_ok()
@@ -279,7 +279,7 @@ impl AsyncMakeWriter {
                         None
                     }
                 });
-        let queue = if crate::switch::on("LARP_SYNC_LOG") {
+        let queue = if crate::switch::on("MORFIN_SYNC_LOG") {
             None
         } else {
             match Queue::start(io::stderr(), file.clone()) {
@@ -757,7 +757,7 @@ mod tests {
     #[test]
     fn flush_drains_active_subscriber_before_exit() {
         // Isolate the process-wide subscriber and its environment from parallel tests.
-        const CHILD: &str = "LARP_TEST_LOG_FLUSH";
+        const CHILD: &str = "MORFIN_TEST_LOG_FLUSH";
         if let Some(path) = std::env::var_os(CHILD) {
             flush();
             wait_drained_lockfree(150);
@@ -765,7 +765,7 @@ mod tests {
             init();
             assert_eq!(
                 ACTIVE_TX.get().is_none(),
-                crate::switch::on("LARP_SYNC_LOG")
+                crate::switch::on("MORFIN_SYNC_LOG")
             );
             tracing::info!("before error");
             tracing::error!("urgent");
@@ -813,9 +813,9 @@ mod tests {
                     "logging::tests::flush_drains_active_subscriber_before_exit",
                 ])
                 .env(CHILD, &path)
-                .env("LARP_LOG_FILE", &path)
-                .env("LARP_LOG", "info")
-                .env("LARP_SYNC_LOG", sync)
+                .env("MORFIN_LOG_FILE", &path)
+                .env("MORFIN_LOG", "info")
+                .env("MORFIN_SYNC_LOG", sync)
                 .status()
                 .unwrap();
             assert!(status.success());

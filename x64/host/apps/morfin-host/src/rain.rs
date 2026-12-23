@@ -754,7 +754,7 @@ pub(crate) fn install(hash: &str, base: usize, size: usize, weather_hooked: bool
         }
     }
     let default_on =
-        std::env::var("LARP_RAIN_FIX").is_ok_and(|v| matches!(v.trim(), "1" | "on" | "true"));
+        std::env::var("MORFIN_RAIN_FIX").is_ok_and(|v| matches!(v.trim(), "1" | "on" | "true"));
     let _ = SITE.set(Site {
         base,
         globals: w.globals,

@@ -180,13 +180,13 @@ impl Options {
         let path = if tab == Tab::Controls {
             let profile = Profile::load(env::current_exe()?.with_file_name("config.toml"))?;
             ensure!(
-                profile.tr_q() && env::var_os("LARP_MNK_BINDINGS").is_none(),
+                profile.tr_q() && env::var_os("MORFIN_MNK_BINDINGS").is_none(),
                 "Custom input profile"
             );
             local.join("bindings-trq.ini")
         } else {
             let id = folder.and_then(detect_title_id).unwrap_or(DEFAULT_TITLE_ID);
-            let data = env::var_os("LARP_DATA_DIR")
+            let data = env::var_os("MORFIN_DATA_DIR")
                 .map(PathBuf::from)
                 .unwrap_or_else(|| local.join("data"));
             data.join(format!("{id:08X}/settings.ini"))

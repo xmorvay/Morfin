@@ -52,15 +52,15 @@ use windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC;
 
 use crate::host::{HostList, host};
 
-/// `LARP_OBJECT_DIRECT=1` (opt-in, default off): buffer objects written in place.
+/// `MORFIN_OBJECT_DIRECT=1` (opt-in, default off): buffer objects written in place.
 mod objdirect;
 
-/// `LARP_OBJECT_DIRECT`'s line with the frame line, when in use.
+/// `MORFIN_OBJECT_DIRECT`'s line with the frame line, when in use.
 pub(crate) fn object_direct_line(frames: f64) {
     objdirect::line(frames);
 }
 
-/// Diagnostics, `LARP_OBJECT_DIRECT`: at a submission, the next copies
+/// Diagnostics, `MORFIN_OBJECT_DIRECT`: at a submission, the next copies
 /// written in place re-checked (never read back over PCIe).
 #[cfg(feature = "diagnostics")]
 pub(crate) fn object_check_sweep() {
@@ -169,7 +169,7 @@ pub(crate) struct Shadow {
     /// but its truth is title memory, whose bytes go up to it at its first
     /// use and at each close of a write lock on it.
     uploaded: Option<Arc<crate::bufobj::Object>>,
-    /// Of such a copy, with `LARP_OBJECT_DIRECT`: in card memory the CPU
+    /// Of such a copy, with `MORFIN_OBJECT_DIRECT`: in card memory the CPU
     /// maps, written in place at first use and closes ([`objdirect`]); `None` otherwise.
     /// Never read back over PCIe: every snapshot, compare and merge path
     /// only ever takes copies the GPU owns without one (`owned`).
@@ -198,7 +198,7 @@ struct Lines {
     /// The heap's bytes: the copy's buffer's.
     bytes: u64,
     /// Where the CPU maps the copy's buffer, when it is in card memory
-    /// the CPU maps (`LARP_HEAP_DIRECT`, `crate::heapfeed`); 0 otherwise.
+    /// the CPU maps (`MORFIN_HEAP_DIRECT`, `crate::heapfeed`); 0 otherwise.
     mapped: usize,
     /// By line: the buffer from that line to the heap's end. Made at the
     /// first view that needs the line and kept while the copy stands.
@@ -309,7 +309,7 @@ type Noted = Vec<(usize, u64)>;
 
 thread_local! {
     /// Reusable lists ([`Scratch`]) for the writes an asking of
-    /// `crate::watch` finds and for its chunk marks (`LARP_COLD_SKIP`), so
+    /// `crate::watch` finds and for its chunk marks (`MORFIN_COLD_SKIP`), so
     /// refreshes do not allocate and free a fresh one on every range check.
     static WATCH_SCRATCH: std::cell::Cell<Noted> = const { std::cell::Cell::new(Vec::new()) };
     static MARKS_SCRATCH: std::cell::Cell<Noted> = const { std::cell::Cell::new(Vec::new()) };
@@ -993,7 +993,7 @@ const NOT_WATCHED: u8 = 2;
 const WATCHED_GUARDED: u8 = 3;
 
 /// Whether `copy_stale` skips 2 MiB chunks with unchanged journal marks
-/// (`LARP_COLD_SKIP=0` disables, `LARP_COLD_SKIP=alt` alternates; on by default).
+/// (`MORFIN_COLD_SKIP=0` disables, `MORFIN_COLD_SKIP=alt` alternates; on by default).
 fn cold_skip() -> bool {
     match cold_skip::mode() {
         0 => false,
@@ -1005,7 +1005,7 @@ fn cold_skip() -> bool {
             static LAST: AtomicU8 = AtomicU8::new(2);
             if LAST.swap(u8::from(on), Ordering::Relaxed) != u8::from(on) {
                 tracing::info!(
-                    "refreshes pass over chunks with no write since from now (LARP_COLD_SKIP=alt): {}",
+                    "refreshes pass over chunks with no write since from now (MORFIN_COLD_SKIP=alt): {}",
                     if on {
                         "ON"
                     } else {
@@ -1031,7 +1031,7 @@ fn cold_skip_log(frames: f64) {
     }
     let frames = frames.max(1.0);
     tracing::info!(
-        "refreshes with LARP_COLD_SKIP per frame: {:.0} pages of 64 KiB passed over, {:.0} looked at ({:.1}% passed over)",
+        "refreshes with MORFIN_COLD_SKIP per frame: {:.0} pages of 64 KiB passed over, {:.0} looked at ({:.1}% passed over)",
         passed as f64 / frames,
         walked as f64 / frames,
         passed as f64 * 100.0 / (walked + passed) as f64
@@ -2755,7 +2755,7 @@ impl Shadow {
     fn fed_copy(start: u64, len: u64) -> Option<Shadow> {
         let size = len.next_multiple_of(1 << 16);
         let host = host()?;
-        // `LARP_HEAP_DIRECT=1` (opt-in, default off): in card memory the CPU
+        // `MORFIN_HEAP_DIRECT=1` (opt-in, default off): in card memory the CPU
         // maps, announcements written in place (`crate::heapfeed`); else, or
         // where that cannot be had, the card's own memory fed through the
         // copy queue.
@@ -2780,7 +2780,7 @@ impl Shadow {
     }
 
     /// The fed heap's bytes as the CPU maps them, when they are in card
-    /// memory the CPU maps ([`Shadow::fed_copy`], `LARP_HEAP_DIRECT`).
+    /// memory the CPU maps ([`Shadow::fed_copy`], `MORFIN_HEAP_DIRECT`).
     pub(crate) fn fed_mapping(&self) -> Option<*mut u8> {
         self.lines.as_ref().map(|l| l.mapped).filter(|&m| m != 0).map(|m| m as *mut u8)
     }
@@ -3896,8 +3896,8 @@ impl Shadow {
     /// Copies the pages of `[from, to)` written after their last copy
     /// (`written`: last writes by page, in page order; `now`: this
     /// asking), whole pages within the buffer, or only contiguous dirty 4 KiB
-    /// runs from `subs` (`LARP_DIRTY_4K`) while skipping unchanged 2 MiB chunks
-    /// via `marks` (`LARP_COLD_SKIP`).
+    /// runs from `subs` (`MORFIN_DIRTY_4K`) while skipping unchanged 2 MiB chunks
+    /// via `marks` (`MORFIN_COLD_SKIP`).
     fn copy_stale(
         &self,
         from: usize,
@@ -4865,7 +4865,7 @@ fn first_sends(
 /// bytes, whichever threads make them. Upload memory is made with the lock
 /// let go (`crate::staging`): the submitting thread waits for this lock.
 fn owned_upload(shadow: Arc<Shadow>, why: Upload) {
-    // `LARP_OBJECT_DIRECT`: a close's bytes written in place where the marks
+    // `MORFIN_OBJECT_DIRECT`: a close's bytes written in place where the marks
     // allow it (falls through to the queued upload otherwise).
     if matches!(why, Upload::Written)
         && shadow.object_direct.is_some()
@@ -6385,7 +6385,7 @@ fn heap_window_buffer(start: u64, len: u64) -> Option<(ID3D12Resource, *mut u8, 
         // lines, never the copy (as the fed heap's: no undefined bytes).
         bytes: size,
         made: Mutex::new(Vec::new()),
-        // Not the fed heap: never written in place by `LARP_HEAP_DIRECT`.
+        // Not the fed heap: never written in place by `MORFIN_HEAP_DIRECT`.
         mapped: 0,
     };
     Some((buffer, data.cast::<u8>(), Some(lines)))

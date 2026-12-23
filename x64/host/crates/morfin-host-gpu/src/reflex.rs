@@ -282,12 +282,12 @@ fn status_of(wanted: u8, given: u8, active: bool, missing: Option<&str>) -> Stri
     }
 }
 
-/// `LARP_REFLEX_WITH_XEFG=1` overrides the automatic pause of NVAPI Reflex while
+/// `MORFIN_REFLEX_WITH_XEFG=1` overrides the automatic pause of NVAPI Reflex while
 /// Intel XeSS Frame Generation (which runs its own XeLL pacer and doubles DXGI
 /// presents) is active.
 fn reflex_with_xefg() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LARP_REFLEX_WITH_XEFG").is_some_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var_os("MORFIN_REFLEX_WITH_XEFG").is_some_and(|v| v == "1"))
 }
 
 /// Where the calls go: Streamline's where it is set up
@@ -341,7 +341,7 @@ fn parse_limit(value: &str) -> Limit {
         other => match other.parse::<u32>() {
             Ok(us @ 1_000..=200_000) => Limit::Fixed(us),
             _ => {
-                tracing::warn!(value, "Invalid LARP_SL_REFLEX_LIMIT, leaving the Streamline limit off");
+                tracing::warn!(value, "Invalid MORFIN_SL_REFLEX_LIMIT, leaving the Streamline limit off");
                 Limit::Off
             }
         },
@@ -362,7 +362,7 @@ fn sl_limit_us(limit: Limit, on: bool, interval_us: u32, generated_each: u32) ->
 
 fn limit_now(wanted: u8) -> u32 {
     static LIMIT: OnceLock<Limit> = OnceLock::new();
-    let limit = *LIMIT.get_or_init(|| parse_limit(&std::env::var("LARP_SL_REFLEX_LIMIT").unwrap_or_default()));
+    let limit = *LIMIT.get_or_init(|| parse_limit(&std::env::var("MORFIN_SL_REFLEX_LIMIT").unwrap_or_default()));
     if limit == Limit::Off {
         return 0;
     }
@@ -379,7 +379,7 @@ fn limit_now(wanted: u8) -> u32 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SlSleep {
     /// Call `slReflexSleep` normally on native RTX 40/50 DLSS-G (and whenever
-    /// DLSS-G is off or `LARP_SL_REFLEX_LIMIT` is active), and skip
+    /// DLSS-G is off or `MORFIN_SL_REFLEX_LIMIT` is active), and skip
     /// `slReflexSleep` only while a non-native DLSS-G unlocker (MFG Unlocker or
     /// DLSS INT8 FG proxy) owns presentation. Keeps `slReflexSetOptions` and
     /// every Reflex frame marker in all cases.
@@ -402,7 +402,7 @@ fn parse_sl_sleep(value: &str) -> SlSleep {
         "1" | "on" | "true" | "always" => SlSleep::Always,
         "0" | "off" | "false" => SlSleep::Off,
         _ => {
-            tracing::warn!(value, "Invalid LARP_SL_REFLEX_SLEEP, using auto");
+            tracing::warn!(value, "Invalid MORFIN_SL_REFLEX_SLEEP, using auto");
             SlSleep::Auto
         }
     }
@@ -424,17 +424,17 @@ const fn should_sl_sleep(
 fn sl_sleep_policy() -> SlSleep {
     static POLICY: OnceLock<SlSleep> = OnceLock::new();
     *POLICY.get_or_init(|| {
-        let policy = parse_sl_sleep(&std::env::var("LARP_SL_REFLEX_SLEEP").unwrap_or_default());
+        let policy = parse_sl_sleep(&std::env::var("MORFIN_SL_REFLEX_SLEEP").unwrap_or_default());
         match policy {
             SlSleep::Auto => {}
             SlSleep::Game => {
                 tracing::info!("Game pacing for native frames, retaining Reflex markers and automatic pacing for frame generation");
             }
             SlSleep::Always => {
-                tracing::info!("LARP_SL_REFLEX_SLEEP=1 forces slReflexSleep even while an unlocked DLSS Frame Generation stack is active");
+                tracing::info!("MORFIN_SL_REFLEX_SLEEP=1 forces slReflexSleep even while an unlocked DLSS Frame Generation stack is active");
             }
             SlSleep::Off => {
-                tracing::info!("LARP_SL_REFLEX_SLEEP=0 disables slReflexSleep through Streamline, keeping frame markers");
+                tracing::info!("MORFIN_SL_REFLEX_SLEEP=0 disables slReflexSleep through Streamline, keeping frame markers");
             }
         }
         policy
@@ -457,7 +457,7 @@ fn sl_sleep_now() -> bool {
     )
 }
 
-/// `LARP_REFLEX_CPU_SLEEP`: the driver's sleep while the processor limits
+/// `MORFIN_REFLEX_CPU_SLEEP`: the driver's sleep while the processor limits
 /// the frame rate, through NVAPI only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CpuSleep {
@@ -475,7 +475,7 @@ fn parse_cpu_sleep(value: &str) -> CpuSleep {
         "always" => CpuSleep::Always,
         "never" => CpuSleep::Never,
         _ => {
-            tracing::warn!(value, "Invalid LARP_REFLEX_CPU_SLEEP, using auto");
+            tracing::warn!(value, "Invalid MORFIN_REFLEX_CPU_SLEEP, using auto");
             CpuSleep::Auto
         }
     }
@@ -483,7 +483,7 @@ fn parse_cpu_sleep(value: &str) -> CpuSleep {
 
 fn cpu_sleep_policy() -> CpuSleep {
     static POLICY: OnceLock<CpuSleep> = OnceLock::new();
-    *POLICY.get_or_init(|| parse_cpu_sleep(&std::env::var("LARP_REFLEX_CPU_SLEEP").unwrap_or_default()))
+    *POLICY.get_or_init(|| parse_cpu_sleep(&std::env::var("MORFIN_REFLEX_CPU_SLEEP").unwrap_or_default()))
 }
 
 /// Whether a tick sleeps through NVAPI. `held`: frame generation or a limit
@@ -587,7 +587,7 @@ const STALE: u64 = 32;
 /// The card's busy share from the driver's reports: how long it ran each
 /// frame's work, without the gaps inside the frame, against the time from
 /// frame to frame. Work sent in many small pieces all through a frame
-/// (`LARP_SEND_AS_PREPARED`) keeps something on the queues nearly all the
+/// (`MORFIN_SEND_AS_PREPARED`) keeps something on the queues nearly all the
 /// time, so the queues' fences show a busy card where this does not.
 ///
 /// `since` is the last frame number from before the mode was given, and

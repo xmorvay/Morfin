@@ -368,7 +368,7 @@ pub mod conv {
     impl DspKernels {
         fn configured() -> Self {
             static KERNELS: OnceLock<DspKernels> = OnceLock::new();
-            *KERNELS.get_or_init(|| Self::select(std::env::var("LARP_DSP_SIMD").ok().as_deref()))
+            *KERNELS.get_or_init(|| Self::select(std::env::var("MORFIN_DSP_SIMD").ok().as_deref()))
         }
 
         fn select(_setting: Option<&str>) -> Self {
@@ -979,7 +979,7 @@ pub extern "system" fn XDspDeactivate(stream: *mut Stream) -> HRESULT {
 }
 
 /// Submits one block: mono 1024-frame convolution runs asynchronously on
-/// high-priority DSP workers (`LARP_AUDIO_ASYNC`, default on) off the title's
+/// high-priority DSP workers (`MORFIN_AUDIO_ASYNC`, default on) off the title's
 /// mixer thread; other modes write silence and complete at once.
 pub extern "system" fn XDspSubmitCommand(
     stream: *mut Stream,

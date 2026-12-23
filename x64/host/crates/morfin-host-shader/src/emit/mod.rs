@@ -172,7 +172,7 @@ pub const DEFAULT_LOOP_LIMIT: u32 = lower::LOOP_LIMIT;
 /// The iteration count after which a translated loop is left, per lane and
 /// per entry into the loop: [`DEFAULT_LOOP_LIMIT`].
 ///
-/// With the `diagnostics` feature, `LARP_SHADER_LOOP_LIMIT` (decimal or
+/// With the `diagnostics` feature, `MORFIN_SHADER_LOOP_LIMIT` (decimal or
 /// `0x` hex, at least 1) sets it instead. A loop that hits the limit in
 /// every lane of a full-screen pass still runs for seconds (2^20 times a
 /// 4K screen is about 10^13 iterations); a much lower limit shows whether
@@ -182,7 +182,7 @@ pub fn loop_limit() -> u32 {
     static LIMIT: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
     *LIMIT.get_or_init(|| {
         if cfg!(feature = "diagnostics") {
-            parse_loop_limit(std::env::var("LARP_SHADER_LOOP_LIMIT").ok().as_deref())
+            parse_loop_limit(std::env::var("MORFIN_SHADER_LOOP_LIMIT").ok().as_deref())
         } else {
             lower::LOOP_LIMIT
         }
@@ -190,7 +190,7 @@ pub fn loop_limit() -> u32 {
 }
 
 /// Whether a lane stopped by the iteration limit ([`loop_limit`]) says so:
-/// with the `diagnostics` feature and `LARP_LOOP_REPORT` set (not `0`),
+/// with the `diagnostics` feature and `MORFIN_LOOP_REPORT` set (not `0`),
 /// the back edge that stops it stores the program's hash and the loop
 /// header's console offset into the host's report buffer
 /// ([`loop_report_slot`], `shader::Shader::report_loop`), and the host says
@@ -204,7 +204,7 @@ pub fn loop_limit() -> u32 {
 pub fn loop_report() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
-        cfg!(feature = "diagnostics") && std::env::var_os("LARP_LOOP_REPORT").is_some_and(|v| v != "0")
+        cfg!(feature = "diagnostics") && std::env::var_os("MORFIN_LOOP_REPORT").is_some_and(|v| v != "0")
     })
 }
 
@@ -244,9 +244,9 @@ pub fn host_rx_9000() -> bool {
 }
 
 /// The lowering and clean-up passes that run before DXIL is written.
-/// `LARP_SHADER_OPT`:
+/// `MORFIN_SHADER_OPT`:
 /// - unset: every pass except fast floating-point math on AMD devices
-///   outside the RX 9000 allowlist. `LARP_AMD_FAST_FP=0/1` overrides both
+///   outside the RX 9000 allowlist. `MORFIN_AMD_FAST_FP=0/1` overrides both
 ///   fast passes on AMD.
 /// - `0`: disable all optional passes.
 /// - a number (decimal or `0x` hex): those passes; 1 dead code, 2 constants
@@ -276,8 +276,8 @@ pub fn shader_opt() -> u32 {
     // then choose the effective mask for both translation and the cache key.
     static PASSES: std::sync::OnceLock<ShaderPasses> = std::sync::OnceLock::new();
     let passes = PASSES.get_or_init(|| {
-        let mask = std::env::var("LARP_SHADER_OPT").ok();
-        let fast = std::env::var("LARP_AMD_FAST_FP").ok();
+        let mask = std::env::var("MORFIN_SHADER_OPT").ok();
+        let fast = std::env::var("MORFIN_AMD_FAST_FP").ok();
         ShaderPasses::new(mask.as_deref(), fast.as_deref())
     });
     if !host_is_amd() {
@@ -299,7 +299,7 @@ impl ShaderPasses {
     fn new(mask: Option<&str>, fast: Option<&str>) -> Self {
         let other = shader_passes(mask, fast, false);
         let radeon = shader_passes(mask, fast, true);
-        // Both masks already honor an explicit LARP_SHADER_OPT. Only a
+        // Both masks already honor an explicit MORFIN_SHADER_OPT. Only a
         // recognized AMD override should replace the family default.
         let rx_9000 = if lighting_override(fast).is_some() { radeon } else { other };
         Self { other, radeon, rx_9000 }
@@ -401,7 +401,7 @@ fn rx_9000_passes_preserve_the_release_mask_and_honor_explicit_settings() {
     }
 }
 
-/// `LARP_SHADER_LOOP_LIMIT`'s value; the default when it is unset,
+/// `MORFIN_SHADER_LOOP_LIMIT`'s value; the default when it is unset,
 /// unreadable or 0.
 fn parse_loop_limit(value: Option<&str>) -> u32 {
     let parsed = value
@@ -500,14 +500,14 @@ pub struct HostShader {
     /// `1,2,4,5,6,7,9,10,11` with bit `0x80` set for unsigned-integer typed views.
     pub promoted_table_srvs: Vec<(u8, u8, u32, u8)>,
     /// How many of [`Self::promoted_table_srvs`], counted from its end, share
-    /// one root descriptor table (a *bundle*, `LARP_BUNDLE_TABLE_SRVS`).
+    /// one root descriptor table (a *bundle*, `MORFIN_BUNDLE_TABLE_SRVS`).
     pub promoted_bundle: u8,
     /// Sampler tables bound as root descriptor tables (`s<s_reg>..` in
-    /// [`PROMOTED_TABLE_SRV_SPACE`], `LARP_PROMOTE_SAMPLERS`):
+    /// [`PROMOTED_TABLE_SRV_SPACE`], `MORFIN_PROMOTE_SAMPLERS`):
     /// `(first_s_reg, table_root_slot, first_entry, count)`.
     pub promoted_samplers: Vec<(u8, u8, u32, u8)>,
     /// Static table UAVs promoted to a 1-DWORD root descriptor table
-    /// (`u<u_reg>` in [`PROMOTED_TABLE_SRV_SPACE`], `LARP_PROMOTE_TABLE_UAVS`):
+    /// (`u<u_reg>` in [`PROMOTED_TABLE_SRV_SPACE`], `MORFIN_PROMOTE_TABLE_UAVS`):
     /// `(u_reg, table_root_slot, table_entry_index, dxil_shape)`.
     pub promoted_table_uavs: Vec<(u8, u8, u32, u8)>,
     /// Number of planned raw table SRVs (`t0..t(base-1)`) ahead of any promoted
@@ -526,7 +526,7 @@ pub const EVERY_ENTRY: u32 = u32::MAX;
 pub const ROOT_SIGNATURE_DWORDS: u32 = 64;
 
 /// The most root-signature DWORDs one stage's parameters may take while it
-/// carries promoted bindings (`LARP_ROOT_BUDGET_GUARD`).
+/// carries promoted bindings (`MORFIN_ROOT_BUDGET_GUARD`).
 pub fn stage_root_cap(stage: HwStage) -> u32 {
     match stage {
         HwStage::Cs => ROOT_SIGNATURE_DWORDS,
@@ -795,7 +795,7 @@ pub fn differs_by_diagnostics(container: &[u8]) -> bool {
 /// quad ([`structure::live_quad_sources`]) and does not translate so is translated with them
 /// leaving at the kill ([`structure::without_live_quads`]), as before they went on. With
 /// [`no_live_quads`] on, the first form is not tried: such a program is translated with every
-/// lane going on past the kill if `LARP_KILLS_GO_ON` takes it ([`kills_go_on`]: an AMD
+/// lane going on past the kill if `MORFIN_KILLS_GO_ON` takes it ([`kills_go_on`]: an AMD
 /// card's default but on RDNA 2, unless turned off), else with the killed lanes leaving at the
 /// kill.
 fn translate_built(c: &Container, native: &NativeProgram, p: &ir::Program) -> Result<HostShader, ShaderError> {
@@ -831,16 +831,16 @@ fn translate_built(c: &Container, native: &NativeProgram, p: &ir::Program) -> Re
 
 /// Whether killed pixels leave at the kill rather than go on with their quad: on AMD hosts,
 /// where the other form lost the device seconds into the world (larp #353, #430; why AMD's
-/// driver faults on it is not known). `LARP_NO_LIVE_QUADS`: `1` on, `0` off.
+/// driver faults on it is not known). `MORFIN_NO_LIVE_QUADS`: `1` on, `0` off.
 pub fn no_live_quads() -> bool {
-    match std::env::var("LARP_NO_LIVE_QUADS").ok().as_deref().map(str::trim) {
+    match std::env::var("MORFIN_NO_LIVE_QUADS").ok().as_deref().map(str::trim) {
         Some("1") => true,
         Some("0") => false,
         _ => lower::host_is_amd(),
     }
 }
 
-/// [from larp #3535] `LARP_KILLS_GO_ON`: of the pixel programs [`no_live_quads`] takes, those
+/// [from larp #3535] `MORFIN_KILLS_GO_ON`: of the pixel programs [`no_live_quads`] takes, those
 /// translated with every lane going on past the kill, the killed ones until the export
 /// ([`lower::with_kills_going_on`]), instead of with the killed lanes leaving at the kill.
 /// `0`, `all`, `rdna-exclusions` or a list of program hashes ([`read_kills_go_on`]). Unset, it takes every such
@@ -868,7 +868,7 @@ enum KillsGoOn {
     Named(Vec<u64>),
 }
 
-/// The words for every program and for none, as `LARP_KILLS_GO_ON` takes them (case aside).
+/// The words for every program and for none, as `MORFIN_KILLS_GO_ON` takes them (case aside).
 const KILLS_GO_ON_ALL: [&str; 5] = ["1", "on", "all", "true", "yes"];
 const KILLS_GO_ON_NONE: [&str; 5] = ["0", "off", "none", "false", "no"];
 
@@ -882,7 +882,7 @@ const RDNA_DISCARD_PROGRAMS: [u64; 5] = [
     0xc10e_7d95_d826_6d2a,
 ];
 
-/// [`KillsGoOn`] of a `LARP_KILLS_GO_ON` value, and the entries of a list that are no program
+/// [`KillsGoOn`] of a `MORFIN_KILLS_GO_ON` value, and the entries of a list that are no program
 /// hash and no word for every program, as written (for the log, [`kills_go_on_unread`]).
 fn read_kills_go_on(value: Option<&str>) -> (KillsGoOn, Vec<String>) {
     let v = value.map(str::trim).unwrap_or_default();
@@ -991,14 +991,14 @@ impl KillsGoOn {
 
 fn kills_go_on_read() -> &'static (KillsGoOn, Vec<String>) {
     static ASKED: std::sync::OnceLock<(KillsGoOn, Vec<String>)> = std::sync::OnceLock::new();
-    ASKED.get_or_init(|| read_kills_go_on(std::env::var("LARP_KILLS_GO_ON").ok().as_deref()))
+    ASKED.get_or_init(|| read_kills_go_on(std::env::var("MORFIN_KILLS_GO_ON").ok().as_deref()))
 }
 
 fn kills_go_on() -> &'static KillsGoOn {
     &kills_go_on_read().0
 }
 
-/// Whether `asked` (`LARP_KILLS_GO_ON`) takes the pixel program `hash`: only on an AMD card
+/// Whether `asked` (`MORFIN_KILLS_GO_ON`) takes the pixel program `hash`: only on an AMD card
 /// (`host`), where unset it says `default` ([`kills_go_on_default`]). The form stands in for
 /// the first one, which that host cannot run; another host runs the first form and keeps it,
 /// whatever the switch says.
@@ -1006,7 +1006,7 @@ fn kills_go_on_takes(asked: &KillsGoOn, host: bool, default: bool, hash: u64) ->
     host && asked.takes(default, hash)
 }
 
-/// Whether `LARP_KILLS_GO_ON` unset takes programs on this host ([`kills_go_on_default_for`]).
+/// Whether `MORFIN_KILLS_GO_ON` unset takes programs on this host ([`kills_go_on_default_for`]).
 /// The host's vendor and family are read at each call (`set_host_amd`, `set_host_rdna2`, when
 /// the host device is made), not kept.
 fn kills_go_on_default() -> bool {
@@ -1016,7 +1016,7 @@ fn kills_go_on_default() -> bool {
 /// [`kills_go_on_default`] of a host by its vendor and whether it is an RX 6000 card: on for
 /// AMD cards but those. The AMD build that shipped the form (SousaTrashBin's
 /// v1.2.4-amd-full-3) left it off on RDNA 2, where it is not confirmed; there
-/// `LARP_KILLS_GO_ON=all` asks for it.
+/// `MORFIN_KILLS_GO_ON=all` asks for it.
 fn kills_go_on_default_for(is_amd: bool, rdna2: bool) -> bool {
     is_amd && !rdna2
 }
@@ -1030,13 +1030,13 @@ pub fn rdna2_device(device: u32) -> bool {
     device != 0x73F0 && matches!(device, 0x73A0..=0x73FF | 0x7420..=0x743F)
 }
 
-/// The entries of `LARP_KILLS_GO_ON` that were not read (no program hash, no word for every
+/// The entries of `MORFIN_KILLS_GO_ON` that were not read (no program hash, no word for every
 /// program), as written: for the log, which this crate does not write.
 pub fn kills_go_on_unread() -> &'static [String] {
     &kills_go_on_read().1
 }
 
-/// `LARP_KILLS_GO_ON` as it comes out on this host, for the translation cache's key and the
+/// `MORFIN_KILLS_GO_ON` as it comes out on this host, for the translation cache's key and the
 /// log: `all`, `all-but:<hashes>`, `rdna-exclusions`, a list of hashes, or nothing where it changes
 /// no translation ([`kills_go_on_key_of`]), so the keys of the hosts and runs it changes
 /// nothing for stay as they were.
@@ -1045,10 +1045,10 @@ pub fn kills_go_on_key() -> Option<String> {
 }
 
 /// [`kills_go_on_key`] of the switches as read (`no_live`: [`no_live_quads`], `asked`:
-/// `LARP_KILLS_GO_ON`) on a host (`host`: an AMD card; `default`: [`kills_go_on_default`]).
+/// `MORFIN_KILLS_GO_ON`) on a host (`host`: an AMD card; `default`: [`kills_go_on_default`]).
 /// The form is for programs [`no_live_quads`] takes ([`translate_built`]), so the key has
 /// nothing of the switch where it takes none of them: with `0`, on another card
-/// ([`kills_go_on_elsewhere`]), with `LARP_NO_LIVE_QUADS` off, and unset on an RX 6000 card.
+/// ([`kills_go_on_elsewhere`]), with `MORFIN_NO_LIVE_QUADS` off, and unset on an RX 6000 card.
 fn kills_go_on_key_of(no_live: bool, asked: &KillsGoOn, host: bool, default: bool) -> Option<String> {
     if !host || !no_live {
         return None;
@@ -1056,7 +1056,7 @@ fn kills_go_on_key_of(no_live: bool, asked: &KillsGoOn, host: bool, default: boo
     asked.key(default)
 }
 
-/// `LARP_KILLS_GO_ON` as set on a host that does not take it (no AMD card): for the log, so
+/// `MORFIN_KILLS_GO_ON` as set on a host that does not take it (no AMD card): for the log, so
 /// that a switch that changes nothing there says so.
 pub fn kills_go_on_elsewhere() -> Option<String> {
     (!lower::host_is_amd()).then(|| kills_go_on().key(false)).flatten()
@@ -1138,11 +1138,11 @@ pub fn emit(
     res: &resource::Resources,
 ) -> Result<HostShader, ShaderError> {
     let _zone = morfin_host_tracy::zone!("shader: emit");
-    // `LARP_INTERP_HIGH_HALF` (report or 1): the program's f16 interpolations counted once.
+    // `MORFIN_INTERP_HIGH_HALF` (report or 1): the program's f16 interpolations counted once.
     if interphigh::interp_high_half() != interphigh::InterpHigh::Off {
         interphigh::scan(by_hash::hash(c), native.stage, p);
     }
-    // `LARP_F16_NATIVE` (report or 1): the narrowings of the form that stands, counted once.
+    // `MORFIN_F16_NATIVE` (report or 1): the narrowings of the form that stands, counted once.
     f16native::begin();
     let gone = by_hash::stripped_gone(c);
     let loops_open = by_hash::loops_open(c);
@@ -1808,12 +1808,12 @@ fn widen_loop(
 
 /// The bits of a corner's vertex index in a mesh primitive export. The hardware's export
 /// gives each corner ten bits: a 9-bit index and above it the corner's edge flag (bits 9,
-/// 19 and 29), which is no part of the index. `LARP_MESH_EDGE_FLAGS=1` reads it so;
+/// 19 and 29), which is no part of the index. `MORFIN_MESH_EDGE_FLAGS=1` reads it so;
 /// without it all ten bits are taken as the index, and a primitive with an edge flag set
 /// names a vertex past the declared count and is culled.
 fn corner_index_mask() -> u32 {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if *ON.get_or_init(|| std::env::var_os("LARP_MESH_EDGE_FLAGS").is_some_and(|v| v == "1")) {
+    if *ON.get_or_init(|| std::env::var_os("MORFIN_MESH_EDGE_FLAGS").is_some_and(|v| v == "1")) {
         0x1FF
     } else {
         0x3FF
@@ -2183,7 +2183,7 @@ mod kills_go_on_tests {
         assert_eq!(kills_go_on_key_of(true, &policy, true, false), None);
     }
 
-    /// `LARP_KILLS_GO_ON` unset takes every program on an AMD host (but an RX 6000 one), and
+    /// `MORFIN_KILLS_GO_ON` unset takes every program on an AMD host (but an RX 6000 one), and
     /// the cache keys `all` there. `0` and its other words take none and are in no key, so a
     /// run with them is translated as before the form. A list takes the programs it names.
     #[test]
@@ -2217,10 +2217,10 @@ mod kills_go_on_tests {
         }
     }
 
-    /// `LARP_KILLS_GO_ON` picks among the programs `LARP_NO_LIVE_QUADS` takes. Where that takes
-    /// none (`LARP_NO_LIVE_QUADS=0`) no translation changes with it, so the cache's key has
+    /// `MORFIN_KILLS_GO_ON` picks among the programs `MORFIN_NO_LIVE_QUADS` takes. Where that takes
+    /// none (`MORFIN_NO_LIVE_QUADS=0`) no translation changes with it, so the cache's key has
     /// nothing of it, unset or set: setting it there translates no shader again. Where
-    /// `LARP_NO_LIVE_QUADS` is on, the key is the switch as read.
+    /// `MORFIN_NO_LIVE_QUADS` is on, the key is the switch as read.
     #[test]
     fn kills_go_on_is_in_no_key_where_no_live_quads_takes_no_program() {
         let read = |value: Option<&str>| read_kills_go_on(value).0;
@@ -2264,7 +2264,7 @@ mod kills_go_on_tests {
         assert!(!kills_go_on_takes(&read(Some("c10e7d95d8266d2a")), true, default, B));
     }
 
-    /// `LARP_KILLS_GO_ON` is for an AMD card: on another host it takes no program, unset and
+    /// `MORFIN_KILLS_GO_ON` is for an AMD card: on another host it takes no program, unset and
     /// `all` included, so the translations of that host are the ones it has without the form.
     #[test]
     fn kills_go_on_takes_programs_on_an_amd_host_only() {
@@ -2280,7 +2280,7 @@ mod kills_go_on_tests {
         }
     }
 
-    /// A value of `LARP_KILLS_GO_ON` with an entry that is no hash (a mistyped `off` too) is
+    /// A value of `MORFIN_KILLS_GO_ON` with an entry that is no hash (a mistyped `off` too) is
     /// read as unset, so an AMD host keeps its default, and the entry is named as written for
     /// the log: the mistake is not passed over in silence.
     #[test]

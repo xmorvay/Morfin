@@ -53,7 +53,7 @@ const TIER_NO_DEPTH_OTHER: u8 = 3;
 /// Optional predictions are never counted as prior draws.
 const TIER_PREDICTED: u8 = 4;
 
-/// `LARP_PRELOAD_NO_DEPTH` policy for keeping non-async graphics pipelines
+/// `MORFIN_PRELOAD_NO_DEPTH` policy for keeping non-async graphics pipelines
 /// resident in RAM during startup to eliminate mid-gameplay draw stalls.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PreloadNoDepthMode {
@@ -97,7 +97,7 @@ fn parse_preload_no_depth_mode(val: Option<&str>, on_wine: bool) -> PreloadNoDep
         _ => {
             tracing::warn!(
                 value = raw,
-                "LARP_PRELOAD_NO_DEPTH: unrecognized value (expected auto, shadows, all, force, drawn, or off); using default"
+                "MORFIN_PRELOAD_NO_DEPTH: unrecognized value (expected auto, shadows, all, force, drawn, or off); using default"
             );
             default
         }
@@ -107,7 +107,7 @@ fn parse_preload_no_depth_mode(val: Option<&str>, on_wine: bool) -> PreloadNoDep
 fn preload_no_depth_mode() -> PreloadNoDepthMode {
     static MODE: OnceLock<PreloadNoDepthMode> = OnceLock::new();
     *MODE.get_or_init(|| {
-        let env = std::env::var("LARP_PRELOAD_NO_DEPTH").ok();
+        let env = std::env::var("MORFIN_PRELOAD_NO_DEPTH").ok();
         let mode = parse_preload_no_depth_mode(env.as_deref(), crate::host::on_wine());
         tracing::info!(?mode, "pipelines: graphics_no_depth startup preload mode");
         mode
@@ -209,12 +209,12 @@ impl RetentionChecks {
 
 fn extra_retention(variant: bool) -> bool {
     static MODE: OnceLock<Retention> = OnceLock::new();
-    let mode = *MODE.get_or_init(|| retention(&std::env::var("LARP_KEEP_GRAPHICS_PIPELINES").unwrap_or_default()));
+    let mode = *MODE.get_or_init(|| retention(&std::env::var("MORFIN_KEEP_GRAPHICS_PIPELINES").unwrap_or_default()));
     if mode == Retention::Default || (variant && mode != Retention::All) {
         return false;
     }
     static FLOOR: OnceLock<u64> = OnceLock::new();
-    let floor = *FLOOR.get_or_init(|| retention_floor(std::env::var("LARP_KEEP_MIN_FREE_MB").ok().as_deref()));
+    let floor = *FLOOR.get_or_init(|| retention_floor(std::env::var("MORFIN_KEEP_MIN_FREE_MB").ok().as_deref()));
     // Serialize the sample with the admission count so a slow worker cannot
     // overwrite a newer low-memory decision. PSO creation stays outside.
     static CHECKS: Mutex<RetentionChecks> = Mutex::new(RetentionChecks { paused: false, remaining: 0 });
@@ -518,7 +518,7 @@ impl Pending {
         }
         let build = || match &self.base {
             _ if self.shaders.iter().any(|shader| left_out_on_amd(&shader.hash)) => {
-                tracing::info!(pipeline = %self.key, "skipping AMD glass prepass (LARP_AMD_GLASS_PREPASS=1 forces compilation)");
+                tracing::info!(pipeline = %self.key, "skipping AMD glass prepass (MORFIN_AMD_GLASS_PREPASS=1 forces compilation)");
                 None
             }
             None => HostPipeline::new(&self.shaders, self.graphics.as_deref(), false),
@@ -1056,22 +1056,22 @@ fn wait_until_ready(p: &Arc<Pending>, frame: u64) {
     }
 }
 
-/// `LARP_WAIT_PIPELINES=1` forces synchronous waits even on depth-tested world
+/// `MORFIN_WAIT_PIPELINES=1` forces synchronous waits even on depth-tested world
 /// geometry and shadow PSOs (useful for deterministic benchmarks or debugging).
 fn wait_all_graphics() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LARP_WAIT_PIPELINES").is_some_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var_os("MORFIN_WAIT_PIPELINES").is_some_and(|v| v == "1"))
 }
 
-/// `LARP_QUAD_VARIANT_WAIT=1` restores synchronous waiting on non-lasting quad
+/// `MORFIN_QUAD_VARIANT_WAIT=1` restores synchronous waiting on non-lasting quad
 /// mask PSO variants (#1640). Off by default so draws fall back to the base PSO
 /// while background workers compile unseen variants.
 fn quad_variant_waits() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let on = std::env::var_os("LARP_QUAD_VARIANT_WAIT").is_some_and(|v| v == "1");
+        let on = std::env::var_os("MORFIN_QUAD_VARIANT_WAIT").is_some_and(|v| v == "1");
         if on {
-            tracing::info!("pipelines: draws wait for their quad mask variant being made (LARP_QUAD_VARIANT_WAIT)");
+            tracing::info!("pipelines: draws wait for their quad mask variant being made (MORFIN_QUAD_VARIANT_WAIT)");
         }
         on
     })
@@ -1113,7 +1113,7 @@ pub(crate) fn feed_watchdog_at(at: usize) {
 
 /// Whether the watchdog is fed for the whole run and not only while a title
 /// thread waits for a pipeline: with GPU-based validation on
-/// (`LARP_D3D12_GBV` with the debug layer; `crate::host`). Validation
+/// (`MORFIN_D3D12_GBV` with the debug layer; `crate::host`). Validation
 /// patches every shader, a pipeline's first use then takes a third of a
 /// second to a second with no title thread in [`wait_for`], and the
 /// world's first frame outlasts the watchdog's 30 seconds (one run
@@ -1122,8 +1122,8 @@ pub(crate) fn feed_watchdog_at(at: usize) {
 fn feeds_always() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        std::env::var_os("LARP_D3D12_DEBUG").is_some()
-            && std::env::var_os("LARP_D3D12_GBV").is_some()
+        std::env::var_os("MORFIN_D3D12_DEBUG").is_some()
+            && std::env::var_os("MORFIN_D3D12_GBV").is_some()
     })
 }
 
@@ -1696,7 +1696,7 @@ pub(super) fn pipeline_name(id: u64) -> Option<Arc<str>> {
 }
 
 /// Hands `p` to the workers unless it is queued or made, or one of its
-/// shaders is skipped (`LARP_SKIP_PIPELINES`).
+/// shaders is skipped (`MORFIN_SKIP_PIPELINES`).
 fn queue(p: &Arc<Pending>) -> bool {
     let observer = super::pso_observer();
     if !admit_preload(p, startup_active() && observer.is_some(), |key| {
@@ -1723,7 +1723,7 @@ fn admit_preload(p: &Pending, startup: bool, defer: impl FnOnce(u128) -> bool) -
 pub(super) fn lazy_pipelines() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        std::env::var("LARP_LAZY_PIPELINES")
+        std::env::var("MORFIN_LAZY_PIPELINES")
             .is_ok_and(|v| matches!(v.trim(), "1" | "on" | "true"))
     })
 }
@@ -1800,8 +1800,8 @@ fn predictions() -> Predictions {
     static PLAN: OnceLock<Predictions> = OnceLock::new();
     *PLAN.get_or_init(|| {
         let enabled = |name| std::env::var_os(name).is_some_and(|v| v == "1");
-        let cuts = enabled("LARP_CUT_PSO_PRELOAD");
-        let siblings = enabled("LARP_WARM_SIBLINGS");
+        let cuts = enabled("MORFIN_CUT_PSO_PRELOAD");
+        let siblings = enabled("MORFIN_WARM_SIBLINGS");
         if (cuts || siblings) && preload_no_depth_mode() == PreloadNoDepthMode::Auto {
             Predictions { cuts, siblings }
         } else {
@@ -1869,7 +1869,7 @@ pub(crate) fn created(p: Pending) -> Arc<Pending> {
         // Listing can finish jobs before the progress thread even starts.
         let baseline = ProgressCounts::sample();
         let replay_drawn = lazy
-            && std::env::var_os("LARP_LAZY_DRAWN_REPLAY").is_some_and(|v| v == "1")
+            && std::env::var_os("MORFIN_LAZY_DRAWN_REPLAY").is_some_and(|v| v == "1")
             && preload_floor_for(preload_no_depth_mode(), TIER_DRAWN).is_some()
             && (!prior_draws().is_empty() || !prior_quads().is_empty());
         let predict_list = plan.cuts || (plan.siblings && !prior_draws().is_empty());
@@ -2287,11 +2287,11 @@ fn finished() {
     }
 }
 
-/// `LARP_HIDE_PIPELINE_BANNER` hides progress without changing the startup hold or workers.
+/// `MORFIN_HIDE_PIPELINE_BANNER` hides progress without changing the startup hold or workers.
 fn hide_pipeline_banner() -> bool {
     static HIDE: OnceLock<bool> = OnceLock::new();
     *HIDE.get_or_init(|| {
-        std::env::var("LARP_HIDE_PIPELINE_BANNER").ok().is_some_and(|v| {
+        std::env::var("MORFIN_HIDE_PIPELINE_BANNER").ok().is_some_and(|v| {
             matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes")
         })
     })
@@ -2498,7 +2498,7 @@ impl ProgressWindow {
 /// the picture while pipelines are being made, a bar and "made / of" for
 /// the batch since the queue was last empty, and that ends the hold.
 fn progress(baseline: ProgressCounts) {
-    let banner = std::env::var("LARP_PIPELINE_BANNER").unwrap_or_default().trim().to_ascii_lowercase();
+    let banner = std::env::var("MORFIN_PIPELINE_BANNER").unwrap_or_default().trim().to_ascii_lowercase();
     let hide_banner = hide_pipeline_banner();
     let spawned = std::thread::Builder::new().name("larp-pipelines-progress".into()).spawn(move || {
         // What was finished when the batch began, and since when the queue is empty.
@@ -3033,13 +3033,13 @@ fn start(p: &Arc<Pending>, priority: u8) {
 
 /// How many pipeline workers may run concurrently during active gameplay
 /// (`!bulk_building()`): `(logical / 6).clamp(1, 3)` (MiniXS #501, 2 on 6C/12T),
-/// overrideable via `LARP_IN_WORLD_PIPELINE_WORKERS`.
+/// overrideable via `MORFIN_IN_WORLD_PIPELINE_WORKERS`.
 fn in_world_worker_cap() -> usize {
     static CAP: OnceLock<usize> = OnceLock::new();
     *CAP.get_or_init(|| {
         let logical = std::thread::available_parallelism().map_or(4, |n| n.get());
         let default = (logical / 6).clamp(1, 3);
-        let cap = std::env::var("LARP_IN_WORLD_PIPELINE_WORKERS")
+        let cap = std::env::var("MORFIN_IN_WORLD_PIPELINE_WORKERS")
             .ok()
             .and_then(|s| s.trim().parse::<usize>().ok())
             .map(|n| n.max(1))
@@ -3070,7 +3070,7 @@ static PIPELINE_WORKER_SLOTS: OnceLock<Box<[WorkerSlot]>> = OnceLock::new();
 fn boost_pipeline_owner(p: &Pending) {
     let Some(slots) = PIPELINE_WORKER_SLOTS.get() else { return };
     static PRIORITY: OnceLock<i32> = OnceLock::new();
-    let level = *PRIORITY.get_or_init(|| match std::env::var("LARP_PIPELINE_HOLD_PRIORITY") {
+    let level = *PRIORITY.get_or_init(|| match std::env::var("MORFIN_PIPELINE_HOLD_PRIORITY") {
         Ok(v) if v.trim().eq_ignore_ascii_case("normal") => 0,
         _ => 1,
     });
@@ -3326,15 +3326,15 @@ fn worker_plan(
     }
 }
 
-/// `LARP_PIPELINE_WORKERS` (or `LARP_PRELOAD_THREADS` / `LARP_PRELOAD_CPU`:
+/// `MORFIN_PIPELINE_WORKERS` (or `MORFIN_PRELOAD_THREADS` / `MORFIN_PRELOAD_CPU`:
 /// `low`, `medium`, `high`, `max`, or a number) overrides both counts.
 /// Also returns the most workers a warm start may run ([`warm_ceiling`]).
 fn worker_count() -> (WorkerPlan, Option<usize>) {
     let logical = std::thread::available_parallelism().map_or(4, |n| n.get());
     let ram_gib = total_ram_gib();
-    let env_val = std::env::var("LARP_PIPELINE_WORKERS")
-        .or_else(|_| std::env::var("LARP_PRELOAD_THREADS"))
-        .or_else(|_| std::env::var("LARP_PRELOAD_CPU"))
+    let env_val = std::env::var("MORFIN_PIPELINE_WORKERS")
+        .or_else(|_| std::env::var("MORFIN_PRELOAD_THREADS"))
+        .or_else(|_| std::env::var("MORFIN_PRELOAD_CPU"))
         .ok();
     let asked = match env_val.as_deref().map(|s| s.trim().to_ascii_lowercase()).as_deref() {
         Some("low") => Some((logical / 4).max(1)),
@@ -3345,10 +3345,10 @@ fn worker_count() -> (WorkerPlan, Option<usize>) {
         None => None,
     };
     let avail_phys = memory_status().map(|m| m.ull_avail_phys);
-    let in_world = std::env::var("LARP_IN_WORLD_PIPELINE_WORKERS")
+    let in_world = std::env::var("MORFIN_IN_WORLD_PIPELINE_WORKERS")
         .ok().and_then(|n| n.trim().parse::<usize>().ok());
     let recover = startup_active()
-        && std::env::var_os("LARP_PIPELINE_RECOVERY").is_some_and(|v| v == "1")
+        && std::env::var_os("MORFIN_PIPELINE_RECOVERY").is_some_and(|v| v == "1")
         && !QUEUE.lock().unwrap_or_else(|e| e.into_inner()).reserves_retired;
     let cap = crate::vendor::policy().pipeline_worker_cap;
     let plan = worker_plan(logical, ram_gib, asked, cap, avail_phys, in_world, recover);
@@ -3619,14 +3619,14 @@ pub(super) fn sync_worker_priority(bulk: bool, current_bulk: &mut Option<bool>) 
     crate::host::background_thread(!bulk);
 }
 
-/// Opt-in driver shader compiler thread throttling (`LARP_THROTTLE_NV_COMPILER=1`).
+/// Opt-in driver shader compiler thread throttling (`MORFIN_THROTTLE_NV_COMPILER=1`).
 /// Disabled by default: lowering `"D3D Background Thread 0..N"` below `NORMAL`
 /// causes multi-second priority-inversion stalls whenever `larp-list-*` waits
 /// synchronously inside `CreateGraphicsPipelineState`.
 fn sync_driver_compiler_priority(bulk: bool) {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     if !*ENABLED.get_or_init(|| {
-        std::env::var("LARP_THROTTLE_NV_COMPILER")
+        std::env::var("MORFIN_THROTTLE_NV_COMPILER")
             .is_ok_and(|v| v.trim() == "1" || v.trim().eq_ignore_ascii_case("on"))
     }) {
         return;
@@ -3801,7 +3801,7 @@ fn sync_driver_compiler_priority(bulk: bool) {
         }
         static IN_WORLD_PRIO: OnceLock<i32> = OnceLock::new();
         let in_world_prio = *IN_WORLD_PRIO.get_or_init(|| {
-            std::env::var("LARP_NV_COMPILER_PRIO")
+            std::env::var("MORFIN_NV_COMPILER_PRIO")
                 .ok()
                 .and_then(|s| s.trim().parse::<i32>().ok())
                 .map(|p| p.clamp(-15, 0))
@@ -4636,7 +4636,7 @@ mod tests {
         assert_eq!(super::super::find_skipped(&shaders, &hashes), Some(hash));
         Arc::get_mut(&mut shaders[0]).unwrap().cull = true;
         assert_eq!(super::super::find_skipped(&shaders, &hashes), None);
-        let configured = std::env::var("LARP_SKIP_PIPELINES").unwrap_or_default();
+        let configured = std::env::var("MORFIN_SKIP_PIPELINES").unwrap_or_default();
         let configured = super::super::parse_skip_hashes(&configured);
         let shaders = [test_shader("pixel", hash)];
         for _ in 0..2 {

@@ -1,4 +1,4 @@
-//! LARP_MIXER_CADENCE=1 observes the first live group with an output object
+//! MORFIN_MIXER_CADENCE=1 observes the first live group with an output object
 //! through the existing haptics hook. It never requests a hook or a player.
 //! The title can skip inactive groups. Even a long gap between visits to this
 //! group says nothing by itself about spatial render passes or underruns.
@@ -128,11 +128,11 @@ impl Probe {
 // install() runs once before the title starts. Report its outcome here, never
 // from the mixer callback, even if the hook could not be installed.
 pub(super) fn on_hook(hook: Result<(), &'static str>) {
-    let requested = super::super::playstation::env_flag("LARP_MIXER_CADENCE");
+    let requested = super::super::playstation::env_flag("MORFIN_MIXER_CADENCE");
     if let Err(reason) = start_if_requested(requested, hook, arm) {
         tracing::warn!(
             reason,
-            "audio: mixer cadence unavailable (LARP_MIXER_CADENCE=1)"
+            "audio: mixer cadence unavailable (MORFIN_MIXER_CADENCE=1)"
         );
     }
 }

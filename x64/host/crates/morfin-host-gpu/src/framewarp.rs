@@ -110,8 +110,8 @@ fn switch(value: Option<&str>, default: bool) -> bool {
     }
 }
 
-/// Tunables (initialized once from `LARP_FRAME_WARP_*`, live-updatable).
-/// On unless `LARP_FRAME_WARP_WITH_FG` disables it: with DLSS-G running and this
+/// Tunables (initialized once from `MORFIN_FRAME_WARP_*`, live-updatable).
+/// On unless `MORFIN_FRAME_WARP_WITH_FG` disables it: with DLSS-G running and this
 /// off, no warp is ever recorded.
 static WITH_FG: AtomicBool = AtomicBool::new(true);
 /// Default 1.9 deg keeps `nvngx_latewarp.dll` on its clean single-pass gather kernel (<2.0 deg).
@@ -119,7 +119,7 @@ const DEFAULT_REACH_DEG: f32 = 1.9;
 static MAX_DEG_BITS: AtomicU32 = AtomicU32::new(DEFAULT_REACH_DEG.to_bits());
 static INPUT_DELAY_MS_BITS: AtomicU32 = AtomicU32::new(0.0f32.to_bits());
 
-/// Parses `LARP_FRAME_WARP_MAX_DEG` using the same finite-and-clamped policy
+/// Parses `MORFIN_FRAME_WARP_MAX_DEG` using the same finite-and-clamped policy
 /// across both the GPU runtime and the F10 settings display.
 pub fn parse_reach_env(text: &str) -> Option<f32> {
     text.trim()
@@ -130,7 +130,7 @@ pub fn parse_reach_env(text: &str) -> Option<f32> {
 }
 
 /// The most the warp turns a frame (degrees, before the camera's, frame rate's
-/// and zoom's shares): a valid `LARP_FRAME_WARP_MAX_DEG` wins, then the
+/// and zoom's shares): a valid `MORFIN_FRAME_WARP_MAX_DEG` wins, then the
 /// setting, then 1.9. Always within `0.5..=15`.
 fn resolve_reach(env: Option<&str>, setting: Option<f32>) -> f32 {
     env.and_then(parse_reach_env)
@@ -140,9 +140,9 @@ fn resolve_reach(env: Option<&str>, setting: Option<f32>) -> f32 {
 }
 
 /// `frame_warp_reach` from settings.ini or F10 (`None`: default 1.9 degrees).
-/// `LARP_FRAME_WARP_MAX_DEG` takes precedence when it holds a number.
+/// `MORFIN_FRAME_WARP_MAX_DEG` takes precedence when it holds a number.
 pub fn set_reach(degrees: Option<f32>) {
-    let env = std::env::var("LARP_FRAME_WARP_MAX_DEG").ok();
+    let env = std::env::var("MORFIN_FRAME_WARP_MAX_DEG").ok();
     let reach = resolve_reach(env.as_deref(), degrees);
     if MAX_DEG_BITS.swap(reach.to_bits(), Ordering::Relaxed) != reach.to_bits() {
         tracing::info!(max_deg = reach, "frame warp: reach changed");
@@ -162,7 +162,7 @@ pub(crate) enum WarpState {
     MissingDll = 2,
     /// NGX or feature 15 failed (sticky for this session).
     NgxFailed = 3,
-    /// FSR or XeSS frame generation, or `LARP_FRAME_WARP_WITH_FG=0` under DLSS-G.
+    /// FSR or XeSS frame generation, or `MORFIN_FRAME_WARP_WITH_FG=0` under DLSS-G.
     BlockedByFg = 4,
     /// Streamline refused the distortion field (until resize).
     FieldRefused = 5,
@@ -262,30 +262,30 @@ static LAST_WARP_DEG_X100: AtomicU32 = AtomicU32::new(0);
 static WARPED_FRAMES: AtomicU64 = AtomicU64::new(0);
 static SKIPPED_FRAMES: AtomicU64 = AtomicU64::new(0);
 
-/// Initializes optional tuning overrides from `LARP_FRAME_WARP*` environment variables once.
+/// Initializes optional tuning overrides from `MORFIN_FRAME_WARP*` environment variables once.
 pub fn init_from_env() {
     camera_tuning();
 }
 
 fn camera_tuning() -> &'static CameraTuning {
     ENV_INIT.get_or_init(|| {
-        TRACE.store(std::env::var("LARP_FRAME_WARP_TRACE").as_deref() == Ok("1"), Ordering::Relaxed);
-        let with_fg = std::env::var("LARP_FRAME_WARP_WITH_FG").ok();
+        TRACE.store(std::env::var("MORFIN_FRAME_WARP_TRACE").as_deref() == Ok("1"), Ordering::Relaxed);
+        let with_fg = std::env::var("MORFIN_FRAME_WARP_WITH_FG").ok();
         WITH_FG.store(switch(with_fg.as_deref(), true), Ordering::Relaxed);
-        if let Ok(v) = std::env::var("LARP_FRAME_WARP_MAX_DEG")
+        if let Ok(v) = std::env::var("MORFIN_FRAME_WARP_MAX_DEG")
             && let Ok(deg) = v.trim().parse::<f32>()
             && deg.is_finite()
         {
             MAX_DEG_BITS.store(deg.clamp(0.5, 15.0).to_bits(), Ordering::Relaxed);
         }
-        if let Ok(v) = std::env::var("LARP_FRAME_WARP_INPUT_DELAY_MS")
+        if let Ok(v) = std::env::var("MORFIN_FRAME_WARP_INPUT_DELAY_MS")
             && let Ok(ms) = v.trim().parse::<f32>()
             && ms.is_finite()
         {
             INPUT_DELAY_MS_BITS.store(ms.clamp(0.0, 50.0).to_bits(), Ordering::Relaxed);
         }
-        let orbit = std::env::var("LARP_FRAME_WARP_ORBIT").ok();
-        let pitch = std::env::var("LARP_FRAME_WARP_PITCH").ok();
+        let orbit = std::env::var("MORFIN_FRAME_WARP_ORBIT").ok();
+        let pitch = std::env::var("MORFIN_FRAME_WARP_PITCH").ok();
         let tuning = CameraTuning::parse(orbit.as_deref(), pitch.as_deref());
         tracing::info!(
             with_fg = WITH_FG.load(Ordering::Relaxed),
@@ -295,7 +295,7 @@ fn camera_tuning() -> &'static CameraTuning {
             edge_pad = edge_pad(),
             max_deg = f32::from_bits(MAX_DEG_BITS.load(Ordering::Relaxed)),
             input_delay_ms = f32::from_bits(INPUT_DELAY_MS_BITS.load(Ordering::Relaxed)),
-            "frame warp: effective tuning (LARP_FRAME_WARP_* overrides applied)"
+            "frame warp: effective tuning (MORFIN_FRAME_WARP_* overrides applied)"
         );
         tuning
     })
@@ -377,12 +377,12 @@ pub(crate) fn generation_path(refused: bool) -> Option<WarpPath> {
     WarpPath::for_generation(fg_field(), refused)
 }
 
-/// DLSS-G bidirectional distortion field (`LARP_FRAME_WARP_FG_FIELD`, on unless
+/// DLSS-G bidirectional distortion field (`MORFIN_FRAME_WARP_FG_FIELD`, on unless
 /// `0|off|false|no`). Without it DLSS-G pairs a warped picture with unwarped
 /// depth and motion vectors.
 fn fg_field() -> bool {
     static FIELD: OnceLock<bool> = OnceLock::new();
-    *FIELD.get_or_init(|| switch(std::env::var("LARP_FRAME_WARP_FG_FIELD").ok().as_deref(), true))
+    *FIELD.get_or_init(|| switch(std::env::var("MORFIN_FRAME_WARP_FG_FIELD").ok().as_deref(), true))
 }
 
 /// Default mirrored margin per edge, in output pixels.
@@ -401,7 +401,7 @@ fn margin_pixels(value: Option<&str>) -> u32 {
 
 fn edge_pad() -> u32 {
     static PAD: OnceLock<u32> = OnceLock::new();
-    *PAD.get_or_init(|| margin_pixels(std::env::var("LARP_FRAME_WARP_EDGE_PAD").ok().as_deref()))
+    *PAD.get_or_init(|| margin_pixels(std::env::var("MORFIN_FRAME_WARP_EDGE_PAD").ok().as_deref()))
 }
 
 /// Snapshot of live Reflex 2 Frame Warp metrics for the expanded F9 overlay.
@@ -409,7 +409,7 @@ fn edge_pad() -> u32 {
 pub(crate) struct OverlayStats {
     /// Why the last frame was (not) warped.
     pub(crate) state: WarpState,
-    /// `LARP_FRAME_WARP_WITH_FG` (distinguishes the reasons for [`WarpState::BlockedByFg`]).
+    /// `MORFIN_FRAME_WARP_WITH_FG` (distinguishes the reasons for [`WarpState::BlockedByFg`]).
     pub(crate) with_fg: bool,
     pub(crate) gpu_us: u64,
     pub(crate) age_ms: f32,
@@ -433,7 +433,7 @@ impl OverlayStats {
             WarpState::MissingDll => "nvngx_latewarp.dll missing (Launcher -> Get Runtimes or copy to dlss/)".to_owned(),
             WarpState::NgxFailed => "NVIDIA Reflex 2 unavailable: NGX feature 15 failed (see log)".to_owned(),
             WarpState::BlockedByFg if !self.with_fg => {
-                "Paused: frame generation is on and LARP_FRAME_WARP_WITH_FG=0".to_owned()
+                "Paused: frame generation is on and MORFIN_FRAME_WARP_WITH_FG=0".to_owned()
             }
             WarpState::BlockedByFg => "Paused: FSR/XeSS frame generation (use DLSS or turn it off)".to_owned(),
             WarpState::FieldRefused => "Paused: DLSS-G refused the distortion field (until resize)".to_owned(),
@@ -1389,7 +1389,7 @@ fn latewarp_dll() -> Option<&'static Path> {
     FOUND
         .get_or_init(|| {
             let mut candidates: Vec<PathBuf> = Vec::new();
-            for var in ["LARP_LATEWARP_PATH", "LARP_DLSS_PATH", "LARP_STREAMLINE_DIR"] {
+            for var in ["MORFIN_LATEWARP_PATH", "MORFIN_DLSS_PATH", "MORFIN_STREAMLINE_DIR"] {
                 if let Ok(val) = std::env::var(var) {
                     let trimmed = val.trim();
                     if !trimmed.is_empty() {
@@ -2502,7 +2502,7 @@ mod tests {
         assert!(stats(WarpState::NgxFailed).status().contains("NGX feature 15 failed"));
         assert!(stats(WarpState::BlockedByFg).status().contains("FSR/XeSS"));
         let env_off = OverlayStats { with_fg: false, ..stats(WarpState::BlockedByFg) };
-        assert!(env_off.status().contains("LARP_FRAME_WARP_WITH_FG=0"));
+        assert!(env_off.status().contains("MORFIN_FRAME_WARP_WITH_FG=0"));
         let ready_after_warp = OverlayStats { gpu_us: 120, age_ms: 9.5, warp_deg: 0.4, ..stats(WarpState::Ready) };
         assert!(ready_after_warp.status().contains("ready"));
         let warped = OverlayStats { state: WarpState::Active, ..ready_after_warp };

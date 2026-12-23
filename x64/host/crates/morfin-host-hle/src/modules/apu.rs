@@ -142,16 +142,16 @@ enum Decoder {
 }
 
 /// Whether `libopus 1.5.2` is used for Opus decoding (default ON;
-/// set `LARP_OPUS=pure` to fall back to `opus-pure`).
+/// set `MORFIN_OPUS=pure` to fall back to `opus-pure`).
 fn use_libopus() -> bool {
     static USE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *USE.get_or_init(|| {
         let on = !matches!(
-            std::env::var("LARP_OPUS").as_deref().map(str::trim),
+            std::env::var("MORFIN_OPUS").as_deref().map(str::trim),
             Ok("pure") | Ok("opus-pure") | Ok("0")
         );
         if on {
-            tracing::info!("audio decoder: Opus packets decoded with libopus 1.5.2 (set LARP_OPUS=pure for opus-pure)");
+            tracing::info!("audio decoder: Opus packets decoded with libopus 1.5.2 (set MORFIN_OPUS=pure for opus-pure)");
         }
         on
     })
@@ -260,13 +260,13 @@ struct Job {
 // lives until disconnect drains `shared.in_flight` to zero.
 unsafe impl Send for Job {}
 
-/// `LARP_AUDIO_ASYNC` (default on): run Opus decode and DSP convolution
+/// `MORFIN_AUDIO_ASYNC` (default on): run Opus decode and DSP convolution
 /// (`dsp.rs`) on dedicated high-priority threads off the title's audio thread.
 pub(crate) fn asynchronous() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let on = !cfg!(test) && std::env::var("LARP_AUDIO_ASYNC").map_or(true, |v| v.trim() != "0");
-        tracing::info!(on, "audio: Opus decode and DSP convolution on dedicated threads (LARP_AUDIO_ASYNC)");
+        let on = !cfg!(test) && std::env::var("MORFIN_AUDIO_ASYNC").map_or(true, |v| v.trim() != "0");
+        tracing::info!(on, "audio: Opus decode and DSP convolution on dedicated threads (MORFIN_AUDIO_ASYNC)");
         on
     })
 }

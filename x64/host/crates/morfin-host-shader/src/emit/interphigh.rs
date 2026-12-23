@@ -1,4 +1,4 @@
-//! `LARP_INTERP_HIGH_HALF`: 16-bit pixel interpolation (`v_interp_p2_f16`)
+//! `MORFIN_INTERP_HIGH_HALF`: 16-bit pixel interpolation (`v_interp_p2_f16`)
 //! into the HIGH half of its destination register.
 //!
 //! The VOP3 form carries op_sel in bits 11 to 14 of its first dword; bit 14
@@ -64,13 +64,13 @@ fn parse(v: Option<&str>) -> (InterpHigh, Option<String>) {
 pub fn interp_high_half_setting() -> (InterpHigh, Option<&'static str>) {
     static SET: std::sync::OnceLock<(InterpHigh, Option<&'static str>)> = std::sync::OnceLock::new();
     *SET.get_or_init(|| {
-        let v = std::env::var_os("LARP_INTERP_HIGH_HALF");
+        let v = std::env::var_os("MORFIN_INTERP_HIGH_HALF");
         let (mode, unknown) = parse(v.as_ref().map(|v| v.to_string_lossy()).as_deref());
         (mode, unknown.map(|u| &*Box::leak(u.into_boxed_str())))
     })
 }
 
-/// The mode translations run in (`LARP_INTERP_HIGH_HALF`, part of the
+/// The mode translations run in (`MORFIN_INTERP_HIGH_HALF`, part of the
 /// shader cache's key, `crate::SWITCHES`).
 pub fn interp_high_half() -> InterpHigh {
     interp_high_half_setting().0
@@ -155,7 +155,7 @@ pub fn summary() -> Option<String> {
         })
         .unwrap_or_default();
     Some(format!(
-        "interp high half (LARP_INTERP_HIGH_HALF={}, {}): programs translated this run by stage: {}",
+        "interp high half (MORFIN_INTERP_HIGH_HALF={}, {}): programs translated this run by stage: {}",
         mode.name(),
         if mode == InterpHigh::Live { "lowered into the op_sel half with clamp and omod" } else { "count only, output unchanged" },
         if stages.is_empty() { "none yet".to_owned() } else { stages.join("; ") }

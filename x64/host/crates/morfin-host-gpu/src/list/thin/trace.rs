@@ -1,4 +1,4 @@
-//! Optional LARP_THIN_TRACE_MS diagnostics. Only the last recording to finish
+//! Optional MORFIN_THIN_TRACE_MS diagnostics. Only the last recording to finish
 //! is summarized. Its lifetime can begin well before the submission.
 
 use super::{Recording, held};

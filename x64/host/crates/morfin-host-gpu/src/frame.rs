@@ -223,7 +223,7 @@ pub(crate) extern "system" fn set_interval(
 fn unpaced() -> bool {
     static ACTIVE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ACTIVE.get_or_init(|| {
-        let active = std::env::var("LARP_REPLAY_UNPACED").as_deref() == Ok("1");
+        let active = std::env::var("MORFIN_REPLAY_UNPACED").as_deref() == Ok("1");
         if active {
             tracing::warn!("CPU diagnostic: bypassing blocking frame-event waits, title simulation unchanged");
         }
@@ -260,7 +260,7 @@ fn parse_flip_rebase(value: Option<&str>) -> bool {
 
 fn flip_rebase() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| parse_flip_rebase(std::env::var("LARP_FLIP_REBASE").ok().as_deref()))
+    *ENABLED.get_or_init(|| parse_flip_rebase(std::env::var("MORFIN_FLIP_REBASE").ok().as_deref()))
 }
 
 fn parse_catch_up(value: Option<&str>) -> bool {
@@ -270,9 +270,9 @@ fn parse_catch_up(value: Option<&str>) -> bool {
 fn catch_up() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     *ENABLED.get_or_init(|| {
-        let enabled = parse_catch_up(std::env::var("LARP_FRAME_CATCH_UP").ok().as_deref());
+        let enabled = parse_catch_up(std::env::var("MORFIN_FRAME_CATCH_UP").ok().as_deref());
         if enabled {
-            tracing::info!("frame pacing: LARP_FRAME_CATCH_UP=1, short waits can take the latest missed tick");
+            tracing::info!("frame pacing: MORFIN_FRAME_CATCH_UP=1, short waits can take the latest missed tick");
         }
         enabled
     })

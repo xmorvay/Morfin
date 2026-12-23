@@ -526,7 +526,7 @@ pub fn set_captured(hwnd: *mut std::ffi::c_void, on: bool) {
 
 fn raw_thread_enabled() -> bool {
     !matches!(
-        std::env::var("LARP_MOUSE_RAW_THREAD").ok().as_deref().map(str::trim),
+        std::env::var("MORFIN_MOUSE_RAW_THREAD").ok().as_deref().map(str::trim),
         Some("0" | "off" | "OFF" | "false" | "FALSE" | "no" | "NO")
     )
 }
@@ -555,7 +555,7 @@ unsafe extern "system" fn raw_wndproc(
 fn start_raw_input_thread() {
     static STARTED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
     if !raw_thread_enabled() {
-        tracing::info!("mouse aiming: dedicated raw-input thread disabled (LARP_MOUSE_RAW_THREAD=0); using game window pump");
+        tracing::info!("mouse aiming: dedicated raw-input thread disabled (MORFIN_MOUSE_RAW_THREAD=0); using game window pump");
         return;
     }
     STARTED.get_or_init(|| {

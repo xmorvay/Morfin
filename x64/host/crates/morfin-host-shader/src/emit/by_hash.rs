@@ -85,7 +85,7 @@ const SUN_TILE_PACK: &[Code] = &[
 // Only the matching program's feed_code digest depends on this switch.
 fn sun_tile_pack() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| sun_tile_requested(std::env::var("LARP_SUN_TILE_PACK").ok().as_deref()))
+    *ON.get_or_init(|| sun_tile_requested(std::env::var("MORFIN_SUN_TILE_PACK").ok().as_deref()))
 }
 
 fn sun_tile_requested(value: Option<&str>) -> bool {
@@ -119,7 +119,7 @@ const WATER_TAPS: &[Code] = &[
 
 fn water_taps_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_WATER_TAPS").ok().as_deref() == Some("1"))
+    *ON.get_or_init(|| std::env::var("MORFIN_WATER_TAPS").ok().as_deref() == Some("1"))
 }
 
 fn water_tap_rules(
@@ -356,7 +356,7 @@ pub(super) enum Rule {
 const WHOLE: &[(u64, Rule)] = include!("by_hash/whole.rs");
 
 /// Optimization profile selected for a single program by hash (`PROFILES` or
-/// `LARP_SHADER_PROFILES`), trading cross-block CSE, hoisting, and
+/// `MORFIN_SHADER_PROFILES`), trading cross-block CSE, hoisting, and
 /// rematerialization against Wave32 register pressure and occupancy.
 /// Adapted from @frizzynero (nerofrizzy/Whiskey v0.1.1).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -520,7 +520,7 @@ fn parse_profile_spec(spec: &str) -> EnvProfiles {
 fn env_profiles() -> &'static EnvProfiles {
     static ENV: std::sync::OnceLock<EnvProfiles> = std::sync::OnceLock::new();
     ENV.get_or_init(|| {
-        let Some(val) = std::env::var("LARP_SHADER_PROFILES").ok() else {
+        let Some(val) = std::env::var("MORFIN_SHADER_PROFILES").ok() else {
             return EnvProfiles {
                 file_digest: None,
                 map: std::collections::HashMap::new(),
@@ -674,22 +674,22 @@ const SUBMERGED_VOLUME_COLUMNS: u64 = 0x926c_46ba_b3b8_6bd6;
 
 fn cube_arrays_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_CUBE_ARRAYS").ok().as_deref().map(str::trim) != Some("0"))
+    *ON.get_or_init(|| std::env::var("MORFIN_CUBE_ARRAYS").ok().as_deref().map(str::trim) != Some("0"))
 }
 
 fn local_wave_body_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_LOCAL_WAVE_BODY").ok().as_deref().map(str::trim) != Some("0"))
+    *ON.get_or_init(|| std::env::var("MORFIN_LOCAL_WAVE_BODY").ok().as_deref().map(str::trim) != Some("0"))
 }
 
 fn rounded_point_samples_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_ROUNDED_POINT_SAMPLES").ok().as_deref().map(str::trim) != Some("0"))
+    *ON.get_or_init(|| std::env::var("MORFIN_ROUNDED_POINT_SAMPLES").ok().as_deref().map(str::trim) != Some("0"))
 }
 
 fn submerged_volume_columns_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_SUBMERGED_VOLUME_COLUMNS").ok().as_deref().map(str::trim) != Some("0"))
+    *ON.get_or_init(|| std::env::var("MORFIN_SUBMERGED_VOLUME_COLUMNS").ok().as_deref().map(str::trim) != Some("0"))
 }
 
 /// The lowering details switched on for one program. The default switches nothing on.
@@ -756,7 +756,7 @@ fn lowering_of(h: u64) -> Lowering {
 pub fn classifier_uint() -> bool {
     static ASKED: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
     let asked = ASKED.get_or_init(|| {
-        super::lighting_override(std::env::var("LARP_CLASSIFIER_UINT").ok().as_deref())
+        super::lighting_override(std::env::var("MORFIN_CLASSIFIER_UINT").ok().as_deref())
     });
     asked.unwrap_or_else(super::host_is_amd)
 }
@@ -1055,7 +1055,7 @@ pub fn rules_for(container: &[u8]) -> [u8; 32] {
     any |= feed_water_fallback(&mut f, h);
     // (tag 7)
     any |= super::sites::feed(h, &mut f);
-    // (tag 12) per-shader optimization profile (`PROFILES` / `LARP_SHADER_PROFILES`)
+    // (tag 12) per-shader optimization profile (`PROFILES` / `MORFIN_SHADER_PROFILES`)
     let prof = opt_profile_of(h);
     if prof != OptProfile::Auto {
         f.u64(12);

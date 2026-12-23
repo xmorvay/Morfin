@@ -197,7 +197,7 @@ impl Job {
         };
         let Some(fit) = fit else { return Ok(None) };
         static THEME: OnceLock<Theme> = OnceLock::new();
-        let theme = THEME.get_or_init(|| Theme::parse(&std::env::var("LARP_OVERLAY_THEME").unwrap_or_default()));
+        let theme = THEME.get_or_init(|| Theme::parse(&std::env::var("MORFIN_OVERLAY_THEME").unwrap_or_default()));
         let theme = &theme.for_opacity(self.output.opacity);
         let picture = match &*self.scene {
             Scene::Signature => unreachable!("prepared at native size"),
@@ -484,7 +484,7 @@ fn sight_mode_store() -> &'static std::sync::atomic::AtomicU8 {
 }
 
 fn dot_file() -> Option<std::path::PathBuf> {
-    std::env::var_os("LARP_DATA_DIR").map(|d| std::path::PathBuf::from(d).join("morfin-dot.txt"))
+    std::env::var_os("MORFIN_DATA_DIR").map(|d| std::path::PathBuf::from(d).join("morfin-dot.txt"))
 }
 pub fn sight_mode() -> u8 {
     sight_mode_store().load(Ordering::Relaxed)

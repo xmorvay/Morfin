@@ -1,6 +1,6 @@
 //! Bounded per-thread lookup adapted from Bud-Open (LarpCity #1279,
 //! 1b3a83d589b9) via ka1qux/clancy-larp 072268e50d1a. Opt in with
-//! `LARP_TEXTURE_AT_CACHE=1`.
+//! `MORFIN_TEXTURE_AT_CACHE=1`.
 //!
 //! Weak entries and the raw handoff pin are adapted from recompdev/tequila
 //! 49973e7 (GPL-3.0). A live allocation can already be evicted, so both
@@ -21,7 +21,7 @@ fn requested(raw: Option<&str>) -> bool {
 
 fn enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| requested(std::env::var("LARP_TEXTURE_AT_CACHE").ok().as_deref()))
+    *ON.get_or_init(|| requested(std::env::var("MORFIN_TEXTURE_AT_CACHE").ok().as_deref()))
 }
 
 type Entries = FastMap<(u64, [u32; 14]), Weak<Placed>>;

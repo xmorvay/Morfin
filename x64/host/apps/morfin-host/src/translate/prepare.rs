@@ -745,8 +745,8 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
             emit::host_uses_wave32(),
             &stub_ps.dxil,
         );
-        let force = std::env::var("LARP_PREPARE_FORCE_PIPELINES").ok();
-        let proof = evidence.is_some() || std::env::var_os("LARP_EVIDENCE_TELEMETRY").is_some();
+        let force = std::env::var("MORFIN_PREPARE_FORCE_PIPELINES").ok();
+        let proof = evidence.is_some() || std::env::var_os("MORFIN_EVIDENCE_TELEMETRY").is_some();
         Some(WarmedPipelines::open(&cache_dir, bucket, force.as_deref(), proof))
     });
     let mesh_support = device
@@ -1112,7 +1112,7 @@ mod tests {
     #[test]
     fn interrupted_pipeline_takes_priority_over_a_verified_hit() {
         use super::super::journal::Journal;
-        const CHILD: &str = "LARP_TEST_WARM_INTERRUPTED";
+        const CHILD: &str = "MORFIN_TEST_WARM_INTERRUPTED";
         let hash = blake3::hash(b"container");
         let open = |dir: &Path| Journal::offline(dir, "build", 42, &dir.join("log")).unwrap();
         if let Some(dir) = std::env::var_os(CHILD) {

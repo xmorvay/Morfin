@@ -12,7 +12,7 @@
 //! then nothing the title has to follow: its device never changes.
 //!
 //! A poll thread turns host state into readings (a new one per change).
-//! `LARP_INPUT_SCRIPT` plays a script of presses on host slot 0 (`script`).
+//! `MORFIN_INPUT_SCRIPT` plays a script of presses on host slot 0 (`script`).
 #![allow(non_snake_case)]
 // Title code calls these through the objects, passing pointers the real API
 // would trust.
@@ -136,7 +136,7 @@ impl PadState {
 }
 
 /// The kind of device the player used last, for live auto-switching prompts
-/// (`LARP_PROMPTS=auto`).
+/// (`MORFIN_PROMPTS=auto`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LastInput {
     /// A key, a mouse button/wheel, or deliberate mouse movement.
@@ -451,15 +451,15 @@ fn alert_key_waits_for_the_settings_menu() {
 
     // The settings, the menu and the advisor are process-wide: a child of
     // its own.
-    const CHILD: &str = "LARP_TEST_ALERT_KEY_MENU";
+    const CHILD: &str = "MORFIN_TEST_ALERT_KEY_MENU";
     if std::env::var(CHILD).is_err() {
         let path = std::env::temp_dir().join(format!("larp-alert-bindings-{}.ini", std::process::id()));
         std::fs::File::create_new(&path).unwrap();
         let output = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", std::thread::current().name().unwrap(), "--nocapture"])
             .env(CHILD, "1")
-            .env("LARP_MNK", "1")
-            .env("LARP_MNK_BINDINGS", &path)
+            .env("MORFIN_MNK", "1")
+            .env("MORFIN_MNK_BINDINGS", &path)
             .output();
         std::fs::remove_file(path).unwrap();
         let output = output.unwrap();
@@ -2140,7 +2140,7 @@ impl State {
     }
 }
 
-/// Whether `LARP_SDL` (its value, if set) lets pads come from `SDL3.dll`:
+/// Whether `MORFIN_SDL` (its value, if set) lets pads come from `SDL3.dll`:
 /// `0`, `off`, `false` or `no` (any case) keep SDL unloaded, so a pad fault
 /// can be ruled in or out of SDL without deleting files. Unset, empty or any
 /// other value keeps SDL.
@@ -2153,11 +2153,11 @@ fn sdl_allowed(value: Option<&str>) -> bool {
 /// The host's input: pads from SDL when it starts, else from XInput; the
 /// keyboard either way.
 fn host() -> Box<dyn Source> {
-    let asked = std::env::var_os("LARP_SDL");
+    let asked = std::env::var_os("MORFIN_SDL");
     let asked = asked.as_deref().map(|value| value.to_string_lossy());
     if !sdl_allowed(asked.as_deref()) {
         tracing::info!(
-            "host pads: from XInput; LARP_SDL={} skips SDL3.dll (unset LARP_SDL to use SDL again)",
+            "host pads: from XInput; MORFIN_SDL={} skips SDL3.dll (unset MORFIN_SDL to use SDL again)",
             asked.as_deref().unwrap_or_default().trim()
         );
         return Box::new(host::Host::default());

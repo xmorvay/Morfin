@@ -1,5 +1,5 @@
 //! The launcher's colours (`launcher/src/theme.css`), handed over at the
-//! game's start in `LARP_OVERLAY_THEME`.
+//! game's start in `MORFIN_OVERLAY_THEME`.
 
 /// A display colour, as the launcher's CSS has it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]

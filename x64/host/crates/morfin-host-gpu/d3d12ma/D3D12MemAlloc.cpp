@@ -4844,7 +4844,7 @@ void BlockMetadata_TLSF::GetAllocationInfo(AllocHandle allocHandle, VIRTUAL_ALLO
 }
 
 // larp: the worst case of `CreateAllocationRequest` below searches only the lists that can hold
-// the allocation (`larp_d3d12ma_create`, LARP_TEXHEAP_FAST_SEARCH); false: every list, as released.
+// the allocation (`larp_d3d12ma_create`, MORFIN_TEXHEAP_FAST_SEARCH); false: every list, as released.
 std::atomic<bool> g_LarpTlsfNarrowSearch{true};
 
 bool BlockMetadata_TLSF::CreateAllocationRequest(

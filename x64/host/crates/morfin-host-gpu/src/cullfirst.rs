@@ -13,7 +13,7 @@
 //! frame's counts: trees and objects flicker in and out. So a pipeline with
 //! one of these programs is waited for however long it takes to make (as
 //! every pipeline is where the title's watchdog is fed,
-//! `crate::pipeline::make`), and `LARP_SKIP_PIPELINES` does not skip it.
+//! `crate::pipeline::make`), and `MORFIN_SKIP_PIPELINES` does not skip it.
 
 use std::sync::OnceLock;
 
@@ -62,12 +62,12 @@ pub(crate) fn of_container(stage: &str, container: &[u8]) -> bool {
     matches!(stage, "compute" | "pixel") && program_name(container).is_some_and(in_chain)
 }
 
-/// `LARP_CULL_FIRST` (on by default).
+/// `MORFIN_CULL_FIRST` (on by default).
 pub(crate) fn on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let on = crate::enabled_by_default("LARP_CULL_FIRST");
-        tracing::info!(on, "culling: the title's culling chain waits for its pipelines and is never skipped (LARP_CULL_FIRST)");
+        let on = crate::enabled_by_default("MORFIN_CULL_FIRST");
+        tracing::info!(on, "culling: the title's culling chain waits for its pipelines and is never skipped (MORFIN_CULL_FIRST)");
         on
     })
 }

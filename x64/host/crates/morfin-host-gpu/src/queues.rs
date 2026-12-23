@@ -82,21 +82,21 @@ pub(crate) const COMPUTE: usize = 1;
 /// that type, and no move to or from a state of the graphics stages
 /// (targets, depth, pixel-shader reads) on them. The waits between the
 /// queues are fence waits, which a compute queue takes as they are.
-/// `LARP_ASYNC_COMPUTE=1`: run the title's compute queues on a true D3D12
+/// `MORFIN_ASYNC_COMPUTE=1`: run the title's compute queues on a true D3D12
 /// `D3D12_COMMAND_LIST_TYPE_COMPUTE` queue (with compute-typed allocators/lists
 /// and sanitized compute barriers) so compute work can overlap graphics on GPU.
-/// Disabled when `LARP_ONE_QUEUE=1`.
+/// Disabled when `MORFIN_ONE_QUEUE=1`.
 pub(crate) fn async_compute() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
-        // Default ON in VODKA (benchmarked +14.2% city 1% lows, faster load); opt out via `LARP_ASYNC_COMPUTE=0`/`off`.
+        // Default ON in VODKA (benchmarked +14.2% city 1% lows, faster load); opt out via `MORFIN_ASYNC_COMPUTE=0`/`off`.
         let on = !one()
-            && match std::env::var("LARP_ASYNC_COMPUTE").ok().as_deref().map(str::trim) {
+            && match std::env::var("MORFIN_ASYNC_COMPUTE").ok().as_deref().map(str::trim) {
                 Some("0" | "off" | "false" | "no" | "OFF" | "FALSE" | "NO") => false,
                 _ => true,
             };
         if on {
-            tracing::info!("host queues: true async compute queue enabled (LARP_ASYNC_COMPUTE=1)");
+            tracing::info!("host queues: true async compute queue enabled (MORFIN_ASYNC_COMPUTE=1)");
         }
         on
     })
@@ -126,15 +126,15 @@ pub(crate) fn for_kind(kind: u32) -> usize {
     if kind == 2 && !one() { COMPUTE } else { GRAPHICS }
 }
 
-/// `LARP_ONE_QUEUE=1`: the title's compute queues' submissions run on
+/// `MORFIN_ONE_QUEUE=1`: the title's compute queues' submissions run on
 /// the graphics host queue too, in the order they are submitted, to tell
 /// whether a fault needs the two queues.
 fn one() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
-        let on = std::env::var_os("LARP_ONE_QUEUE").is_some_and(|v| v == "1");
+        let on = std::env::var_os("MORFIN_ONE_QUEUE").is_some_and(|v| v == "1");
         if on {
-            tracing::info!("host queues: one (LARP_ONE_QUEUE=1); the title's compute queues' submissions run on the graphics host queue");
+            tracing::info!("host queues: one (MORFIN_ONE_QUEUE=1); the title's compute queues' submissions run on the graphics host queue");
         }
         on
     })
@@ -268,7 +268,7 @@ fn recent_compute(frame: u64, last: u64) -> bool {
 /// Expose the upload fence ahead of title work only while compute is active.
 pub(crate) fn split_async_prelude() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| async_compute() && !std::env::var("LARP_ASYNC_PRELUDE_SPLIT")
+    *ON.get_or_init(|| async_compute() && !std::env::var("MORFIN_ASYNC_PRELUDE_SPLIT")
         .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no")))
         && recent_compute(crate::frame::current(), LAST_COMPUTE_FRAME.load(std::sync::atomic::Ordering::Relaxed))
 }

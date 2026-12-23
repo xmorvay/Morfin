@@ -31,7 +31,7 @@ const FOUND_RETAIN: usize = 16_384;
 const FOUND_MAX: usize = AHEAD_MAX * (PAGE / KERNEL_PAGE);
 const FOUND_STALE_ASKS: u32 = 256;
 
-/// Per-block (64 KiB) epoch table (or `LARP_EPOCH_SHIFT` up to 30).
+/// Per-block (64 KiB) epoch table (or `MORFIN_EPOCH_SHIFT` up to 30).
 /// Incremented for only the block(s) touched whenever a guarded block is
 /// opened, remapped, written through a journal update, or aliased.
 const REGION_BUCKETS: usize = 1 << 20; // 64 GiB of 64 KiB blocks before two share a bucket
@@ -42,7 +42,7 @@ static REGION_EPOCHS: [AtomicU64; REGION_BUCKETS] =
 fn region_shift() -> usize {
     static SHIFT: OnceLock<usize> = OnceLock::new();
     *SHIFT.get_or_init(|| {
-        std::env::var("LARP_EPOCH_SHIFT")
+        std::env::var("MORFIN_EPOCH_SHIFT")
             .ok()
             .and_then(|v| v.trim().parse::<usize>().ok())
             .map_or(16, |s| s.clamp(16, 30))
@@ -109,7 +109,7 @@ const JOURNAL_SHARDS: usize = WW_SHARDS;
 static WRITE_WATCH_LOCKS: [Mutex<()>; WW_SHARDS] = [const { Mutex::new(()) }; WW_SHARDS];
 static JOURNALS: [RwLock<crate::shadow::cold_skip::Written>; JOURNAL_SHARDS] =
     [const { RwLock::new(crate::shadow::cold_skip::Written::new()) }; JOURNAL_SHARDS];
-/// With `LARP_DIRTY_4K`: `(last_ask, prev_ask, mask_4k)` per 64 KiB page for
+/// With `MORFIN_DIRTY_4K`: `(last_ask, prev_ask, mask_4k)` per 64 KiB page for
 /// writes reported by `GetWriteWatch`, sharded identically to [`JOURNALS`].
 static SUB_JOURNALS: [RwLock<BTreeMap<usize, (u64, u64, u16)>>; JOURNAL_SHARDS] =
     [const { RwLock::new(BTreeMap::new()) }; JOURNAL_SHARDS];
@@ -119,14 +119,14 @@ static PENDING_JOURNAL_NOTES: [AtomicUsize; JOURNAL_SHARDS] =
     [const { AtomicUsize::new(0) }; JOURNAL_SHARDS];
 
 /// Whether refreshes of stale write-watched pages copy only the 4 KiB sub-pages
-/// reported by `GetWriteWatch` (`LARP_DIRTY_4K=0` disables; on by default).
+/// reported by `GetWriteWatch` (`MORFIN_DIRTY_4K=0` disables; on by default).
 pub(crate) fn dirty4k() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| !matches!(std::env::var("LARP_DIRTY_4K").as_deref(), Ok("0")))
+    *ON.get_or_init(|| !matches!(std::env::var("MORFIN_DIRTY_4K").as_deref(), Ok("0")))
 }
 
 /// Returns `(page, last_ask, prev_ask, mask_4k)` entries in page order for
-/// `[start, end)` when `LARP_DIRTY_4K` is enabled.
+/// `[start, end)` when `MORFIN_DIRTY_4K` is enabled.
 pub(crate) fn subpages(start: usize, end: usize) -> Vec<(usize, u64, u64, u16)> {
     if !dirty4k() || start >= end {
         return Vec::new();
@@ -958,7 +958,7 @@ pub(crate) fn writes_into(start: usize, end: usize, out: &mut Vec<(usize, u64)>)
 }
 
 /// [`writes_into`] that also records per-2 MiB chunk marks into `marks`
-/// under the same journal shard lock (`LARP_COLD_SKIP`,
+/// under the same journal shard lock (`MORFIN_COLD_SKIP`,
 /// `crate::shadow::cold_skip`).
 pub(crate) fn writes_marked_into(
     start: usize,
@@ -1523,7 +1523,7 @@ impl Guards {
 }
 
 /// How long a block the title writes again soon after it was guarded is
-/// left open (`LARP_GUARD_HOT=<ms>`; 20 under Wine unless set, off
+/// left open (`MORFIN_GUARD_HOT=<ms>`; 20 under Wine unless set, off
 /// elsewhere; `0`: off). Ported from the Darner fork (`DARNER_GUARD_HOT`,
 /// commit de5c6f678): a write fault that opens a block within that time of
 /// its guarding makes it rest that long unguarded. Meanwhile every
@@ -1538,7 +1538,7 @@ impl Guards {
 fn hot() -> Option<std::time::Duration> {
     static HOT: std::sync::OnceLock<Option<std::time::Duration>> = std::sync::OnceLock::new();
     *HOT.get_or_init(|| {
-        let given = std::env::var("LARP_GUARD_HOT").ok().and_then(|v| v.trim().parse::<f64>().ok());
+        let given = std::env::var("MORFIN_GUARD_HOT").ok().and_then(|v| v.trim().parse::<f64>().ok());
         let ms = match given {
             Some(ms) => ms,
             None if crate::host::on_wine() => 20.0,
@@ -1663,7 +1663,7 @@ fn light_refresh() -> bool {
         return enabled;
     }
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| !matches!(std::env::var("LARP_LIGHT_REFRESH").as_deref(), Ok("0")))
+    *ON.get_or_init(|| !matches!(std::env::var("MORFIN_LIGHT_REFRESH").as_deref(), Ok("0")))
 }
 
 struct PendingNote(Vec<usize>);

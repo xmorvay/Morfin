@@ -77,8 +77,8 @@ extern std::atomic<bool> g_LarpTlsfNarrowSearch;
 }
 
 // `larp_d3d12ma_create`'s flags.
-static const UINT32 LARP_D3D12MA_INFO_CACHE = 1;
-static const UINT32 LARP_D3D12MA_NARROW_SEARCH = 2;
+static const UINT32 MORFIN_D3D12MA_INFO_CACHE = 1;
+static const UINT32 MORFIN_D3D12MA_NARROW_SEARCH = 2;
 
 // A description as a key: every field, no padding.
 struct InfoKey {
@@ -259,8 +259,8 @@ static HRESULT create(ID3D12Device* device, IDXGIAdapter* adapter, UINT64 block,
     made->allocator = nullptr;
     for (D3D12MA::Pool*& pool : made->pools) pool = nullptr;
     made->block = block;
-    made->cache = (flags & LARP_D3D12MA_INFO_CACHE) != 0;
-    D3D12MA::g_LarpTlsfNarrowSearch.store((flags & LARP_D3D12MA_NARROW_SEARCH) != 0, std::memory_order_relaxed);
+    made->cache = (flags & MORFIN_D3D12MA_INFO_CACHE) != 0;
+    D3D12MA::g_LarpTlsfNarrowSearch.store((flags & MORFIN_D3D12MA_NARROW_SEARCH) != 0, std::memory_order_relaxed);
     for (int i = 0; i < 5; ++i) made->sizes[i] = block_for_pool(block, i);
     HRESULT hr = D3D12MA::CreateAllocator(&desc, &made->allocator);
     for (int i = 0; SUCCEEDED(hr) && i < 5; ++i) {

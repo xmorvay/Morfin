@@ -1,4 +1,4 @@
-//! DualSense haptics (`LARP_DS_HAPTICS`, default on when a PlayStation
+//! DualSense haptics (`MORFIN_DS_HAPTICS`, default on when a PlayStation
 //! controller is detected; `0` disables): the PS5 build's haptic sounds,
 //! played on the controller's actuators. Ported from lobomfz/VIctory-xmem#273
 //! (`crates/victory-loader/src/haptics.rs`, f9b5585), Windows only.
@@ -25,7 +25,7 @@
 //! audio to the controller) and +20 dB on the PS5 (`Haptics_PS5_Gain`); the
 //! Xbox build applies neither. The default is +8 dB: in play the group peaks
 //! around -5 dBFS, so +14 clips the loudest events, and +8 felt right on a
-//! wired pad. `LARP_HAPTICS_GAIN_DB` overrides it. `LARP_HAPTICS_LOG=1`
+//! wired pad. `MORFIN_HAPTICS_GAIN_DB` overrides it. `MORFIN_HAPTICS_LOG=1`
 //! logs the group's state once and the levels and frame counts every few
 //! seconds.
 
@@ -208,20 +208,20 @@ fn linear_gain(db: f32) -> Option<f32> {
     db.is_finite().then(|| 10f32.powf(db.clamp(*GAIN_DB_RANGE.start(), *GAIN_DB_RANGE.end()) / 20.0))
 }
 
-/// The start gain from `LARP_HAPTICS_GAIN_DB`'s text: [`DEFAULT_GAIN_DB`]
+/// The start gain from `MORFIN_HAPTICS_GAIN_DB`'s text: [`DEFAULT_GAIN_DB`]
 /// when it is unset or not a number, and clamped like the F10 row, so a
 /// value such as `40` cannot turn every effect into a clipped full-strength
 /// buzz.
 fn gain_from_text(text: Option<&str>) -> f32 {
     let db = text.and_then(|v| v.trim().parse::<f32>().ok()).filter(|db| db.is_finite());
     if let Some(db) = db.filter(|db| !GAIN_DB_RANGE.contains(db)) {
-        tracing::warn!(db, "LARP_HAPTICS_GAIN_DB is outside -24..+24 dB; clamped");
+        tracing::warn!(db, "MORFIN_HAPTICS_GAIN_DB is outside -24..+24 dB; clamped");
     }
     db.and_then(linear_gain).unwrap_or_else(|| 10f32.powf(DEFAULT_GAIN_DB / 20.0))
 }
 
 fn gain_from_env() -> f32 {
-    gain_from_text(std::env::var("LARP_HAPTICS_GAIN_DB").ok().as_deref())
+    gain_from_text(std::env::var("MORFIN_HAPTICS_GAIN_DB").ok().as_deref())
 }
 
 /// The `PadHaptics` group, once the title has made it.
@@ -306,7 +306,7 @@ unsafe fn take(group: usize, feedback: super::Feedback) {
 }
 
 /// Starts the WASAPI player thread and enables ring capture once (at startup
-/// when a PlayStation pad is present or `LARP_DS_HAPTICS=1`, or later when a
+/// when a PlayStation pad is present or `MORFIN_DS_HAPTICS=1`, or later when a
 /// PlayStation pad connects after launch).
 #[cfg(windows)]
 fn start_player() {
@@ -330,7 +330,7 @@ fn start_player() {
             20.0 * f32::from_bits(GAIN.load(Ordering::Relaxed)).log10()
         ),
         log = LOG.load(Ordering::Relaxed),
-        "haptics: the PadHaptics submix goes to the DualSense's actuators (LARP_DS_HAPTICS, LARP_HAPTICS_GAIN_DB, LARP_HAPTICS_LOG)"
+        "haptics: the PadHaptics submix goes to the DualSense's actuators (MORFIN_DS_HAPTICS, MORFIN_HAPTICS_GAIN_DB, MORFIN_HAPTICS_LOG)"
     );
 }
 
@@ -494,7 +494,7 @@ fn hook_disabled_by(
 
 /// Puts the hook in front of the mixer's output step and starts the player
 /// when enabled (on by default when a PlayStation controller is detected or
-/// connects later; `LARP_DS_HAPTICS=0` disables it).
+/// connects later; `MORFIN_DS_HAPTICS=0` disables it).
 ///
 /// # Safety
 /// The image of `size` bytes at `base` stays mapped and nothing of it runs yet.
@@ -503,27 +503,27 @@ pub(super) unsafe fn apply_asked(base: usize, size: usize) {
     use windows_sys::Win32::System::Memory::{
         MEM_COMMIT, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc, VirtualProtect,
     };
-    let setting = parse_haptics_setting(std::env::var("LARP_DS_HAPTICS").ok().as_deref());
+    let setting = parse_haptics_setting(std::env::var("MORFIN_DS_HAPTICS").ok().as_deref());
     match hook_disabled_by(setting, super::playstation::mode) {
         Some(HookDisabledBy::Haptics) => {
             #[cfg(feature = "diagnostics")]
             cadence::on_hook(Err(
-                "LARP_DS_HAPTICS=0 disables the mixer hook. Restore Auto for haptics and DualSense, then restart.",
+                "MORFIN_DS_HAPTICS=0 disables the mixer hook. Restore Auto for haptics and DualSense, then restart.",
             ));
-            tracing::debug!("haptics: disabled by LARP_DS_HAPTICS=0");
+            tracing::debug!("haptics: disabled by MORFIN_DS_HAPTICS=0");
             return;
         }
         Some(HookDisabledBy::DualSense) => {
             #[cfg(feature = "diagnostics")]
             cadence::on_hook(Err(
-                "LARP_DUALSENSE=0 disables the mixer hook with automatic haptics. Restore Auto for DualSense and restart.",
+                "MORFIN_DUALSENSE=0 disables the mixer hook with automatic haptics. Restore Auto for DualSense and restart.",
             ));
-            tracing::debug!("haptics: skipped because LARP_DUALSENSE=0");
+            tracing::debug!("haptics: skipped because MORFIN_DUALSENSE=0");
             return;
         }
         None => {}
     }
-    LOG.store(super::playstation::env_flag("LARP_HAPTICS_LOG"), Ordering::Relaxed);
+    LOG.store(super::playstation::env_flag("MORFIN_HAPTICS_LOG"), Ordering::Relaxed);
     if OUTPUT_STEP + OUTPUT_PROLOGUE.len() > size {
         #[cfg(feature = "diagnostics")]
         cadence::on_hook(Err("mixer output step outside the main image"));
@@ -602,7 +602,7 @@ pub(super) unsafe fn apply_asked(base: usize, size: usize) {
         start_player();
     } else {
         tracing::info!(
-            "haptics: mixer hook ready in standby (will start automatically when a PlayStation pad connects; LARP_DS_HAPTICS=0 disables)"
+            "haptics: mixer hook ready in standby (will start automatically when a PlayStation pad connects; MORFIN_DS_HAPTICS=0 disables)"
         );
     }
 }
@@ -894,7 +894,7 @@ mod player {
     }
 }
 
-/// Hooks the mixer when `LARP_DS_HAPTICS` is on (default on when a PlayStation
+/// Hooks the mixer when `MORFIN_DS_HAPTICS` is on (default on when a PlayStation
 /// controller is detected; `0` disables), once, in the main image.
 #[cfg(windows)]
 pub(super) fn install() {
@@ -921,12 +921,12 @@ mod tests {
 
         // Isolate title settings, the audio ring and the live trigger gate
         // from the other tests. This fixture opens no hardware devices.
-        const CHILD: &str = "LARP_TEST_CONTROLLER_FEEDBACK";
+        const CHILD: &str = "MORFIN_TEST_CONTROLLER_FEEDBACK";
         if std::env::var_os(CHILD).is_none() {
             let output = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", std::thread::current().name().unwrap(), "--nocapture"])
                 .env(CHILD, "1")
-                .env("LARP_DS_TRIGGERS", "1")
+                .env("MORFIN_DS_TRIGGERS", "1")
                 .output()
                 .unwrap();
             let stdout = String::from_utf8_lossy(&output.stdout);
@@ -1086,7 +1086,7 @@ mod tests {
     #[test]
     fn explicit_haptics_skips_dualsense_mode_lookup() {
         let mode = || -> super::super::playstation::Mode {
-            panic!("only Auto should consult LARP_DUALSENSE")
+            panic!("only Auto should consult MORFIN_DUALSENSE")
         };
         assert_eq!(
             hook_disabled_by(HapticsSetting::Off, mode),
@@ -1101,7 +1101,7 @@ mod tests {
         assert_eq!(parse_haptics_setting(Some("")), HapticsSetting::Auto);
         assert_eq!(parse_haptics_setting(Some("   ")), HapticsSetting::Auto);
         assert_eq!(parse_haptics_setting(Some("0")), HapticsSetting::Off);
-        // Windows cmd `set LARP_DS_HAPTICS=0 && ...` leaves a trailing space.
+        // Windows cmd `set MORFIN_DS_HAPTICS=0 && ...` leaves a trailing space.
         assert_eq!(parse_haptics_setting(Some("0 ")), HapticsSetting::Off);
         assert_eq!(parse_haptics_setting(Some(" off ")), HapticsSetting::Off);
         assert_eq!(parse_haptics_setting(Some("FALSE")), HapticsSetting::Off);

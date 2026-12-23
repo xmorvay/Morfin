@@ -117,7 +117,7 @@ pub(super) struct Memo {
 
 impl Memo {
     pub(super) fn configured() -> Option<Box<Self>> {
-        std::env::var_os("LARP_RT_PREBUILD_MEMO")
+        std::env::var_os("MORFIN_RT_PREBUILD_MEMO")
             .is_some_and(|v| v == "1")
             .then(|| Box::new(Self::new()))
     }

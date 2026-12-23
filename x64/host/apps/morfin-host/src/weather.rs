@@ -10,7 +10,7 @@
 //! at runtime from the title's own loaded in-memory `SetEntry` / `CycleEntry` /
 //! `DayPattern` tables — no title data tables or asset strings are embedded.
 //!
-//! Opt-in: the fixes are installed only when `LARP_WEATHER_FIX=1` and this
+//! Opt-in: the fixes are installed only when `MORFIN_WEATHER_FIX=1` and this
 //! build has a weather hook table (`morfin_host_game::hooks::Hooks::weather`). They
 //! are not installed, and no state of theirs is armed, otherwise.
 
@@ -1092,7 +1092,7 @@ extern "system" fn hook_update_dynamic() {
 // Installation
 // ---------------------------------------------------------------------------
 
-/// Whether `LARP_WEATHER_FIX` asks for the fixes: opt-in, only when it is `1`.
+/// Whether `MORFIN_WEATHER_FIX` asks for the fixes: opt-in, only when it is `1`.
 ///
 /// The fixes patch a module of the title in memory and arm a season sync and a
 /// watchdog of their own, so they stay off until the user asks for them.
@@ -1102,7 +1102,7 @@ fn parse_enabled(value: Option<&str>) -> bool {
 
 fn env_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| parse_enabled(std::env::var("LARP_WEATHER_FIX").ok().as_deref()))
+    *ON.get_or_init(|| parse_enabled(std::env::var("MORFIN_WEATHER_FIX").ok().as_deref()))
 }
 
 /// Atomically places the 1 byte patch + 10 detours; if ANY site fails to patch
@@ -1162,7 +1162,7 @@ unsafe fn restore_code_bytes(target: usize, orig: &[u8]) {
 /// Call before the title runs.
 pub fn install(blake3_hex: &str, base: usize) {
     if !env_enabled() {
-        tracing::debug!("weather: not installed (LARP_WEATHER_FIX=1 installs the fixes)");
+        tracing::debug!("weather: not installed (MORFIN_WEATHER_FIX=1 installs the fixes)");
         return;
     }
     let Some(w) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.weather) else {

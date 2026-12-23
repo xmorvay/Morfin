@@ -1,6 +1,6 @@
 //! Run alone in a fresh process. Supply an unmodified compute container with
-//! no replacement via LARP_TEST_COMPUTE_CONTAINER, and the usual replacement
-//! directory via LARP_SHADER_REPLACE. All cache files are test-owned.
+//! no replacement via MORFIN_TEST_COMPUTE_CONTAINER, and the usual replacement
+//! directory via MORFIN_SHADER_REPLACE. All cache files are test-owned.
 
 use crate::shader_cache as cache;
 use std::fs;
@@ -8,7 +8,7 @@ use std::fs;
 #[test]
 #[ignore = "requires a D3D12 adapter and a private compute shader fixture"]
 fn failed_publication_survives_preparation_and_live_shader_use() {
-    let fixture = std::env::var_os("LARP_TEST_COMPUTE_CONTAINER").expect("compute fixture path");
+    let fixture = std::env::var_os("MORFIN_TEST_COMPUTE_CONTAINER").expect("compute fixture path");
     let bytes = fs::read(fixture).unwrap();
     let hash = blake3::hash(&bytes).to_hex();
     let root = std::env::temp_dir().join(format!("larp-pso-cache-test-{}", std::process::id()));

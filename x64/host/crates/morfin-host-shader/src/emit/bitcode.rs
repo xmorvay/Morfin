@@ -339,13 +339,13 @@ pub(crate) struct Module {
     /// Pixel blocks where the lowerer proved the quad executes together.
     whole_quad: HashSet<usize>,
     /// A pixel program ([`Self::set_pixel_stage`]): what the passes of
-    /// `LARP_GFX_REG_OPT` are for.
+    /// `MORFIN_GFX_REG_OPT` are for.
     pixel_stage: bool,
-    /// `LARP_ABI_WIDE_LOADS` and `LARP_GFX_REG_OPT` as this module takes
+    /// `MORFIN_ABI_WIDE_LOADS` and `MORFIN_GFX_REG_OPT` as this module takes
     /// them (`None`: as the environment says); tests set both ways.
     abi_wide: Option<bool>,
     gfx_reg: Option<bool>,
-    /// `LARP_WAVE_UNIFORM_OPT` as this module takes it, and whether the
+    /// `MORFIN_WAVE_UNIFORM_OPT` as this module takes it, and whether the
     /// host is NVIDIA's for it (`None`: as the process says).
     wave_uniform: Option<(bool, bool)>,
     /// Legacy products made in their exact form (`0 x anything = 0`) only
@@ -1280,7 +1280,7 @@ impl Module {
         self.blocks.len()
     }
 
-    /// Instructions made so far (`LARP_F16_NATIVE`'s operation counts).
+    /// Instructions made so far (`MORFIN_F16_NATIVE`'s operation counts).
     pub fn inst_count(&self) -> usize {
         self.insts.len()
     }
@@ -2794,8 +2794,8 @@ mod tests {
                 let result = std::process::Command::new(std::env::current_exe().unwrap())
                     .args(["--exact", name])
                     .env(PROFILE, profile)
-                    .env_remove("LARP_SHADER_OPT")
-                    .env_remove("LARP_AMD_FAST_FP")
+                    .env_remove("MORFIN_SHADER_OPT")
+                    .env_remove("MORFIN_AMD_FAST_FP")
                     .output()
                     .unwrap();
                 let output = String::from_utf8_lossy(&result.stdout);

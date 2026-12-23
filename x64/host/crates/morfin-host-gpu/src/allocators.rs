@@ -13,7 +13,7 @@
 //! heavy lists eventually grow every allocator in the pool. Release an
 //! idle allocator after [`RETIRE_AFTER_WINE`] resets to return that memory,
 //! at most once per frame. Native Windows keeps allocators indefinitely.
-//! `LARP_ALLOCATOR_RESETS` overrides either default, with zero disabling
+//! `MORFIN_ALLOCATOR_RESETS` overrides either default, with zero disabling
 //! retirement.
 //!
 //! So an allocator is taken by a thread for the frame (`crate::queue`'s
@@ -133,12 +133,12 @@ fn retirement_limit(asked: Option<&str>, wine: bool) -> u32 {
 fn retire_after() -> u32 {
     static AFTER: OnceLock<u32> = OnceLock::new();
     *AFTER.get_or_init(|| {
-        let asked = std::env::var("LARP_ALLOCATOR_RESETS").ok();
+        let asked = std::env::var("MORFIN_ALLOCATOR_RESETS").ok();
         let after = retirement_limit(asked.as_deref(), crate::host::on_wine());
         if after != 0 {
             tracing::info!(
                 "command allocators: each is released after {after} resets, one a frame at most, so the host driver \
-                 gives back the command buffers it keeps for it (LARP_ALLOCATOR_RESETS; 0 keeps them for good)"
+                 gives back the command buffers it keeps for it (MORFIN_ALLOCATOR_RESETS; 0 keeps them for good)"
             );
         }
         after

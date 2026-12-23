@@ -892,11 +892,11 @@ fn host_has_clzero() -> bool {
     }
 }
 
-/// Whether load-time `clzero` loop patching is enabled (`LARP_PATCH_CLZERO`,
+/// Whether load-time `clzero` loop patching is enabled (`MORFIN_PATCH_CLZERO`,
 /// on by default when the host CPU lacks `CLZERO`).
 #[cfg(windows)]
 fn clzero_patch_enabled() -> bool {
-    std::env::var_os("LARP_PATCH_CLZERO")
+    std::env::var_os("MORFIN_PATCH_CLZERO")
         .and_then(|v| v.into_string().ok())
         .is_none_or(|v| {
             let v = v.trim();
@@ -906,7 +906,7 @@ fn clzero_patch_enabled() -> bool {
 
 #[cfg(windows)]
 fn clzero_stats_env_enabled() -> bool {
-    std::env::var_os("LARP_CLZERO_STATS")
+    std::env::var_os("MORFIN_CLZERO_STATS")
         .and_then(|v| v.into_string().ok())
         .is_some_and(|v| {
             let v = v.trim();

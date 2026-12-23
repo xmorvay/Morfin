@@ -1,6 +1,6 @@
 [package]
 name = "morfin-host-opus"
-description = "The reference Opus decoder (libopus, Xiph.Org, BSD-3-Clause), built from its source folder, for the console's audio decoder (LARP_OPUS=lib)."
+description = "The reference Opus decoder (libopus, Xiph.Org, BSD-3-Clause), built from its source folder, for the console's audio decoder (MORFIN_OPUS=lib)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

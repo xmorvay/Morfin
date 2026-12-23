@@ -1,5 +1,5 @@
 //! DLSS Ray Reconstruction (`NVSDK_NGX_Feature_SuperSamplingDenoising = 13`) in place of
-//! DLSS Super Resolution when `LARP_RR=1` or `settings.ini` enables `ray_reconstruction`.
+//! DLSS Super Resolution when `MORFIN_RR=1` or `settings.ini` enables `ray_reconstruction`.
 //!
 //! Converts the title's G-buffer targets into linear diffuse albedo (`RGBA16F`),
 //! integrated specular albedo (`RGBA16F`, `EnvBRDFApprox2`), and world-space normals + linear
@@ -32,7 +32,7 @@ fn guide_age_limit(value: &str) -> u64 {
 
 fn fresh_frames() -> u64 {
     static LIMIT: OnceLock<u64> = OnceLock::new();
-    *LIMIT.get_or_init(|| guide_age_limit(&std::env::var("LARP_RR_FRESH_FRAMES").unwrap_or_default()))
+    *LIMIT.get_or_init(|| guide_age_limit(&std::env::var("MORFIN_RR_FRESH_FRAMES").unwrap_or_default()))
 }
 
 /// Override from `settings.rs`: 0 = unset (use env), 1 = off, 2 = on.
@@ -76,7 +76,7 @@ pub fn asked() -> bool {
         2 => true,
         _ => {
             static ENV: OnceLock<bool> = OnceLock::new();
-            *ENV.get_or_init(|| env_flag("LARP_RR").or_else(|| env_flag("DARNER_RR")).unwrap_or(false))
+            *ENV.get_or_init(|| env_flag("MORFIN_RR").or_else(|| env_flag("DARNER_RR")).unwrap_or(false))
         }
     }
 }
@@ -107,7 +107,7 @@ pub fn status() -> String {
 pub(crate) fn preset() -> u32 {
     static PRESET: OnceLock<u32> = OnceLock::new();
     *PRESET.get_or_init(|| {
-        let raw = std::env::var("LARP_RR_PRESET").unwrap_or_default();
+        let raw = std::env::var("MORFIN_RR_PRESET").unwrap_or_default();
         match raw.trim().to_ascii_lowercase().as_str() {
             "default" => 0,
             "a" => 1,
@@ -278,7 +278,7 @@ impl Map {
 fn map() -> Option<Result<&'static Map, &'static str>> {
     static MAP: OnceLock<Option<Result<Map, String>>> = OnceLock::new();
     MAP.get_or_init(|| {
-        let raw = std::env::var("LARP_RR_GBUFFER")
+        let raw = std::env::var("MORFIN_RR_GBUFFER")
             .or_else(|_| std::env::var("DARNER_RR_GBUFFER"))
             .ok();
         let spec = raw.as_deref().unwrap_or(BUILT_IN).trim();
@@ -354,7 +354,7 @@ pub(crate) fn note_hit_distance(resource: usize) {
     *HIT.lock().unwrap_or_else(|e| e.into_inner()) = Some((resource, crate::queue::presented() + 1));
 }
 
-/// Whether `LARP_RR_<name>` (or `DARNER_RR_<name>`) turns a part of the
+/// Whether `MORFIN_RR_<name>` (or `DARNER_RR_<name>`) turns a part of the
 /// guides off: read once, as the environment is the launch's.
 fn turned_off(cell: &OnceLock<bool>, larp: &str, darner: Option<&str>) -> bool {
     *cell.get_or_init(|| env_flag(larp).or_else(|| darner.and_then(env_flag)) == Some(false))
@@ -362,17 +362,17 @@ fn turned_off(cell: &OnceLock<bool>, larp: &str, darner: Option<&str>) -> bool {
 
 fn camera_off() -> bool {
     static OFF: OnceLock<bool> = OnceLock::new();
-    turned_off(&OFF, "LARP_RR_CAMERA", None)
+    turned_off(&OFF, "MORFIN_RR_CAMERA", None)
 }
 
 fn translation_off() -> bool {
     static OFF: OnceLock<bool> = OnceLock::new();
-    turned_off(&OFF, "LARP_RR_TRANSLATION", None)
+    turned_off(&OFF, "MORFIN_RR_TRANSLATION", None)
 }
 
 fn hit_off() -> bool {
     static OFF: OnceLock<bool> = OnceLock::new();
-    turned_off(&OFF, "LARP_RR_HIT", Some("DARNER_RR_HIT"))
+    turned_off(&OFF, "MORFIN_RR_HIT", Some("DARNER_RR_HIT"))
 }
 
 fn view(fresh: &std::ops::RangeInclusive<u64>) -> Option<View> {
@@ -504,8 +504,8 @@ pub(crate) fn gather(
         return None;
     }
     let map = match map() {
-        None => return fallback("LARP_RR_GBUFFER=none disables G-buffer detection"),
-        Some(Err(why)) => return fallback(&format!("LARP_RR_GBUFFER invalid: {why}")),
+        None => return fallback("MORFIN_RR_GBUFFER=none disables G-buffer detection"),
+        Some(Err(why)) => return fallback(&format!("MORFIN_RR_GBUFFER invalid: {why}")),
         Some(Ok(map)) => map,
     };
     if flags & FFX_HDR == 0 {

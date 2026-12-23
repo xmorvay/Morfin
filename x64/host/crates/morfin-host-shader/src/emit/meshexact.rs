@@ -1,4 +1,4 @@
-//! `LARP_MESH_EXACT`: mesh programs tell the host their own vertex and
+//! `MORFIN_MESH_EXACT`: mesh programs tell the host their own vertex and
 //! primitive counts instead of the declared maxima.
 //!
 //! The console program sends its counts from thread 0 in one allocation
@@ -76,7 +76,7 @@ fn parse(v: Option<&str>) -> (MeshExact, Option<String>) {
 pub fn mesh_exact_setting() -> (MeshExact, Option<&'static str>) {
     static SET: std::sync::OnceLock<(MeshExact, Option<&'static str>)> = std::sync::OnceLock::new();
     *SET.get_or_init(|| {
-        let v = std::env::var_os("LARP_MESH_EXACT");
+        let v = std::env::var_os("MORFIN_MESH_EXACT");
         let (mode, unknown) = parse(v.as_ref().map(|v| v.to_string_lossy()).as_deref());
         (mode, unknown.map(|u| &*Box::leak(u.into_boxed_str())))
     })
@@ -87,7 +87,7 @@ thread_local! {
     static FORCE: Cell<Option<MeshExact>> = const { Cell::new(None) };
 }
 
-/// The mode translations run in: `LARP_MESH_EXACT` (part of the shader
+/// The mode translations run in: `MORFIN_MESH_EXACT` (part of the shader
 /// cache's key, `crate::SWITCHES`), or the one [`with_mode`] sets.
 pub fn mesh_exact() -> MeshExact {
     FORCE.get().unwrap_or_else(|| mesh_exact_setting().0)
@@ -317,7 +317,7 @@ pub fn summary() -> Option<String> {
     let fallback: Vec<String> =
         classes.iter().filter(|(k, _)| **k != "exact").map(|(k, n)| format!("{k}={n}")).collect();
     let mut line = format!(
-        "mesh exact (LARP_MESH_EXACT={}): mesh programs lowered this run {total}: exact {exact} ({pct:.1} %), \
+        "mesh exact (MORFIN_MESH_EXACT={}): mesh programs lowered this run {total}: exact {exact} ({pct:.1} %), \
          fallback {} [{}]",
         mode.name(),
         total - exact,

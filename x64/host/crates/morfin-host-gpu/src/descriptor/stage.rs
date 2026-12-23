@@ -963,11 +963,11 @@ pub(crate) fn seq() -> u64 {
 }
 
 /// Only for caches of buffer copies. This count cannot index [`changes_in`].
-/// LARP_BUFFER_SEQ_ISOLATE=0 restores invalidation on all address changes.
+/// MORFIN_BUFFER_SEQ_ISOLATE=0 restores invalidation on all address changes.
 #[inline]
 pub(crate) fn buffer_seq() -> u64 {
     static ISOLATE: OnceLock<bool> = OnceLock::new();
-    if *ISOLATE.get_or_init(|| crate::draw::opt_flag("LARP_BUFFER_SEQ_ISOLATE")) {
+    if *ISOLATE.get_or_init(|| crate::draw::opt_flag("MORFIN_BUFFER_SEQ_ISOLATE")) {
         BUFFER_SEQ.load(SeqCst)
     } else {
         seq()
@@ -1146,7 +1146,7 @@ pub(crate) fn quick_meta_enabled() -> bool {
     #[cold]
     #[inline(never)]
     fn init() -> bool {
-        let on = crate::draw::opt_flag("LARP_STAGE_QUICK_META");
+        let on = crate::draw::opt_flag("MORFIN_STAGE_QUICK_META");
         STATE.store(if on { 2 } else { 1 }, Relaxed);
         on
     }
@@ -2144,7 +2144,7 @@ fn touch_stamp(now: u64, coalesce: bool) -> u64 {
 #[inline]
 fn coalesce_touches() -> bool {
     static FAST: OnceLock<bool> = OnceLock::new();
-    crate::perf_flags::env_bool(&FAST, "LARP_STAGE_FAST", "coalesced descriptor touches")
+    crate::perf_flags::env_bool(&FAST, "MORFIN_STAGE_FAST", "coalesced descriptor touches")
 }
 
 #[inline]
@@ -2234,7 +2234,7 @@ fn entry_turn(e: &Entry, generation: u32, words: Option<u64>) -> EntryTurn<'_> {
         2 => true,
         1 => false,
         _ => {
-            let on = crate::draw::opt_flag("LARP_ENTRY_BUSY_DIRECT");
+            let on = crate::draw::opt_flag("MORFIN_ENTRY_BUSY_DIRECT");
             DIRECT.store(if on { 2 } else { 1 }, Relaxed);
             on
         }
@@ -3104,7 +3104,7 @@ pub(crate) fn sweep() {
     static SWEPT: AtomicU64 = AtomicU64::new(0);
     static STRIPED: OnceLock<bool> = OnceLock::new();
     let striped = *STRIPED
-        .get_or_init(|| std::env::var_os("LARP_STRIPED_SWEEP").is_some_and(|v| v == "1"));
+        .get_or_init(|| std::env::var_os("MORFIN_STRIPED_SWEEP").is_some_and(|v| v == "1"));
     let frame = crate::frame::current();
     let Some(sweep) = Sweep::claim(&SWEPT, frame, striped) else { return };
     let now = frame + 1;
@@ -3317,12 +3317,12 @@ pub(crate) mod ways {
         tracing::debug!("  placed buffer views at the title's making per frame: {}", text(&SEEN, frames));
     }
 
-    /// Behind the report of the card's time (`LARP_CARD_TIMES`): the
+    /// Behind the report of the card's time (`MORFIN_CARD_TIMES`): the
     /// counts since the last report, `frames` being the frames of that time.
     pub(crate) fn report(frames: f64) {
         static SEEN: Mutex<[u64; N]> = Mutex::new([0; N]);
         tracing::info!(
-            "placed buffer views at the title's making (LARP_CARD_TIMES), per frame over {frames:.0} frames: {}",
+            "placed buffer views at the title's making (MORFIN_CARD_TIMES), per frame over {frames:.0} frames: {}",
             text(&SEEN, frames)
         );
     }
@@ -3607,7 +3607,7 @@ pub(super) mod tests {
     #[test]
     fn buffer_seq_ignores_texture_changes_by_default() {
         if run_isolated_with("descriptor::stage::tests::buffer_seq_ignores_texture_changes_by_default", |cmd| {
-            cmd.env_remove("LARP_BUFFER_SEQ_ISOLATE");
+            cmd.env_remove("MORFIN_BUFFER_SEQ_ISOLATE");
         }) {
             return;
         }
@@ -3629,7 +3629,7 @@ pub(super) mod tests {
     #[test]
     fn buffer_seq_rollback_uses_shared_history() {
         if run_isolated_with("descriptor::stage::tests::buffer_seq_rollback_uses_shared_history", |cmd| {
-            cmd.env("LARP_BUFFER_SEQ_ISOLATE", "0");
+            cmd.env("MORFIN_BUFFER_SEQ_ISOLATE", "0");
         }) {
             return;
         }
@@ -3870,7 +3870,7 @@ pub(super) mod tests {
         assert!(put_kept(page, e, &mut held, &kept, key).is_none());
         drop(held);
         assert_eq!(quick(&record).unwrap().index, 42);
-        assert_eq!(quick_meta_enabled(), crate::draw::opt_flag("LARP_STAGE_QUICK_META"));
+        assert_eq!(quick_meta_enabled(), crate::draw::opt_flag("MORFIN_STAGE_QUICK_META"));
         if quick_meta_enabled() {
             let q = quick_meta(&record).unwrap();
             assert_eq!((q.index, q.texture, q.carried, q.shape, q.shift), (42, true, false, 0, 0));
@@ -4499,7 +4499,7 @@ pub(super) mod tests {
     }
 
     fn run_isolated_with(test: &str, configure: impl FnOnce(&mut std::process::Command)) -> bool {
-        const CHILD: &str = "TEST_LARP_STAGE_ISOLATED";
+        const CHILD: &str = "TEST_MORFIN_STAGE_ISOLATED";
         if std::env::var_os(CHILD).is_none() {
             use std::io::Read;
             use std::process::{Command, Stdio};
@@ -4518,7 +4518,7 @@ pub(super) mod tests {
             let mut child = cmd
                 .args(["--exact", test])
                 .env(CHILD, "1")
-                .env("LARP_ENTRY_BUSY_DIRECT", "1")
+                .env("MORFIN_ENTRY_BUSY_DIRECT", "1")
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
                 .spawn()

@@ -270,7 +270,7 @@ fn cache_prefix(nt: &str) -> Option<String> {
 pub(crate) fn start() {
     static STARTED: Once = Once::new();
     STARTED.call_once(|| {
-        let value = std::env::var("LARP_DRIVER_CACHE_TRIM").ok();
+        let value = std::env::var("MORFIN_DRIVER_CACHE_TRIM").ok();
         let Some(schedule) = Schedule::parse(value.as_deref()) else {
             return;
         };
@@ -488,7 +488,7 @@ fn run(schedule: Schedule, mut adaptive: bool) {
             return;
         };
         tracing::info!(
-            "driver shader cache (LARP_DRIVER_CACHE_TRIM), look {look} of {LOOKS}: {} views of {} MB mapped; new views {} \
+            "driver shader cache (MORFIN_DRIVER_CACHE_TRIM), look {look} of {LOOKS}: {} views of {} MB mapped; new views {} \
              {}; pieces skipped as the range was no longer that view {} (must be 0); {} ms",
             views.len(),
             mapped_mb,

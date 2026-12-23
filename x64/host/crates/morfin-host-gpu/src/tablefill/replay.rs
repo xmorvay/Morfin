@@ -1,6 +1,6 @@
 //! Developer-only replay of the layout decoder, without a game, GPU or title
-//! addresses. Set LARP_TABLE_REPLAY_CAPTURE to a fresh absolute .vkt path.
-//! LARP_TABLE_REPLAY_AFTER skips that many successful calls (default 0).
+//! addresses. Set MORFIN_TABLE_REPLAY_CAPTURE to a fresh absolute .vkt path.
+//! MORFIN_TABLE_REPLAY_AFTER skips that many successful calls (default 0).
 //! Wait for "table replay capture saved" before closing the isolated run.
 //! Capture serializes recording briefly. Never use the capture run for timing.
 
@@ -27,16 +27,16 @@ struct Recorder {
 
 impl Recorder {
     fn request() -> Option<Self> {
-        let path = PathBuf::from(std::env::var_os("LARP_TABLE_REPLAY_CAPTURE")?);
+        let path = PathBuf::from(std::env::var_os("MORFIN_TABLE_REPLAY_CAPTURE")?);
         if !path.is_absolute() || path.extension()?.to_str()? != "vkt" {
             tracing::warn!("table replay needs an absolute .vkt path");
             return None;
         }
-        let after = match std::env::var("LARP_TABLE_REPLAY_AFTER") {
+        let after = match std::env::var("MORFIN_TABLE_REPLAY_AFTER") {
             Err(std::env::VarError::NotPresent) => 0,
             value => {
                 let Some(n) = value.ok().and_then(|s| s.trim().parse::<u32>().ok()) else {
-                    tracing::warn!("invalid LARP_TABLE_REPLAY_AFTER");
+                    tracing::warn!("invalid MORFIN_TABLE_REPLAY_AFTER");
                     return None;
                 };
                 n

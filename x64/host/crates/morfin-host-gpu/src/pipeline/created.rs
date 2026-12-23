@@ -1060,11 +1060,11 @@ mod stream_tests {
     }
 
     #[test]
-    #[ignore = "run alone with LARP_WARP=1 and a private LARP_TEST_COMPUTE_CONTAINER"]
+    #[ignore = "run alone with MORFIN_WARP=1 and a private MORFIN_TEST_COMPUTE_CONTAINER"]
     fn warp_preparation_keeps_drawn_history_without_opening_hardware() {
         use crate::shader_cache as cache;
-        assert_eq!(std::env::var("LARP_WARP").as_deref(), Ok("1"));
-        let bytes = std::fs::read(std::env::var_os("LARP_TEST_COMPUTE_CONTAINER").unwrap()).unwrap();
+        assert_eq!(std::env::var("MORFIN_WARP").as_deref(), Ok("1"));
+        let bytes = std::fs::read(std::env::var_os("MORFIN_TEST_COMPUTE_CONTAINER").unwrap()).unwrap();
         let root = std::env::temp_dir().join(format!("larp-warp-history-{}", std::process::id()));
         std::fs::create_dir(&root).unwrap();
         let mut file = TAG.to_vec();

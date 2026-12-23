@@ -197,7 +197,7 @@ pub fn run(
         SleepInhibitGuard
     };
     // On-screen button prompts (PC keyboard key caps, PlayStation, or stock Xbox):
-    //   LARP_PROMPTS env var overrides; otherwise `Prompts` in `bindings.ini`
+    //   MORFIN_PROMPTS env var overrides; otherwise `Prompts` in `bindings.ini`
     //   (`auto` selects PC keyboard key caps whenever `bindings.ini` is active).
     {
         use morfin_host_game::prompts::Style;
@@ -286,7 +286,7 @@ pub fn run(
     let evidence = crate::evidence::begin(&settings, false)?;
     morfin_host_hle::settings::load(settings);
     morfin_host_loader::report_crashes();
-    if std::env::var_os("LARP_PARACHUTE_GUARD").is_some_and(|value| value == "1") {
+    if std::env::var_os("MORFIN_PARACHUTE_GUARD").is_some_and(|value| value == "1") {
         if morfin_host_loader::enable_parachute_guard(&hash, image.base()) {
             tracing::info!("parachute mission guard enabled");
         } else {
@@ -433,7 +433,7 @@ fn bvh_builder(image: &morfin_host_loader::LoadedImage, hash: &str) -> Result<()
     Ok(())
 }
 
-/// Unless `LARP_UPSCALER=off`: the title's FidelityFX upscaler is answered
+/// Unless `MORFIN_UPSCALER=off`: the title's FidelityFX upscaler is answered
 /// by DLSS or FSR (`morfin_host_gpu::dlss`, `morfin_host_gpu::fsr`): the four
 /// FidelityFX imports go to the layer and the title's upscaler pick is
 /// detoured to the FidelityFX path. Everything is checked first (the build's
@@ -495,7 +495,7 @@ fn dlss(hash: &str, image: &morfin_host_loader::LoadedImage) -> Result<bool> {
     // never called.
     for (symbol, entry) in imports {
         image.hook_import(DLL, symbol, entry)?;
-        tracing::debug!("hook: {symbol} (LARP_UPSCALER)");
+        tracing::debug!("hook: {symbol} (MORFIN_UPSCALER)");
     }
     let hooked = crate::hooks::upscaler_mode(image.base(), &mode);
     if hooked {
@@ -514,17 +514,17 @@ fn apply_denoiser_patches(hash: &str, base: usize, _rr_active: bool) {
     let Some(build) = morfin_host_game::identify(hash) else {
         return;
     };
-    let setting = std::env::var("LARP_TITLE_DENOISERS").unwrap_or_default();
+    let setting = std::env::var("MORFIN_TITLE_DENOISERS").unwrap_or_default();
     let setting = setting.trim();
     // Keep the title's reflection & shadow denoisers intact by default even
     // when Ray Reconstruction is active: disabling the reflection spatial
     // filters causes car-window red/salmon reflection artifacts and up to
     // 16-34% reflective-scene GPU regressions (PR #930 A/B). Explicit opt-in
-    // remains available via `LARP_TITLE_DENOISERS=0` or `=reflections`.
+    // remains available via `MORFIN_TITLE_DENOISERS=0` or `=reflections`.
     let (why, lists): (&str, &[&[morfin_host_game::CodePatch]]) = if setting == "0" {
-        ("LARP_TITLE_DENOISERS=0", &[build.denoiser_filters, build.denoiser_histories])
+        ("MORFIN_TITLE_DENOISERS=0", &[build.denoiser_filters, build.denoiser_histories])
     } else if setting.eq_ignore_ascii_case("reflections") {
-        ("LARP_TITLE_DENOISERS=reflections", &[build.denoiser_filters])
+        ("MORFIN_TITLE_DENOISERS=reflections", &[build.denoiser_filters])
     } else {
         ("", &[])
     };

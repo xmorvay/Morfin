@@ -67,7 +67,7 @@ fn taken_stub(full: usize, none: usize) -> Vec<u8> {
     stub
 }
 
-/// `LARP_RECORD_POOL`: how many records to make room for; 0 leaves the title's pool as it is.
+/// `MORFIN_RECORD_POOL`: how many records to make room for; 0 leaves the title's pool as it is.
 fn asked(value: Option<&str>) -> Option<usize> {
     let Some(text) = value.map(str::trim).filter(|text| !text.is_empty()) else {
         return Some(RECORDS);
@@ -76,7 +76,7 @@ fn asked(value: Option<&str>) -> Option<usize> {
         Ok(0) => None,
         Ok(records) => Some(records),
         Err(_) => {
-            tracing::warn!("record pool: LARP_RECORD_POOL={text} is not a number; using {RECORDS}");
+            tracing::warn!("record pool: MORFIN_RECORD_POOL={text} is not a number; using {RECORDS}");
             Some(RECORDS)
         }
     }
@@ -119,7 +119,7 @@ fn laid_out(_: usize, _: usize) {
 /// Raises the pool of the image at `base` and catches its end, if it is a build there is a table for. Call before
 /// the title runs.
 pub fn install(hash: &str, base: usize) {
-    let Some(records) = asked(std::env::var("LARP_RECORD_POOL").ok().as_deref()) else {
+    let Some(records) = asked(std::env::var("MORFIN_RECORD_POOL").ok().as_deref()) else {
         return;
     };
     let Some(room) = morfin_host_game::hooks::hooks(hash).and_then(|h| h.record_room) else {

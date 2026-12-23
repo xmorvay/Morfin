@@ -30,7 +30,7 @@ mod rayquery;
 /// Typed buffer accesses that move 16-bit halves, a child module likewise.
 #[path = "halves.rs"]
 mod halves;
-/// A mesh program's own counts (`LARP_MESH_EXACT`, [`super::meshexact`]), a child module likewise.
+/// A mesh program's own counts (`MORFIN_MESH_EXACT`, [`super::meshexact`]), a child module likewise.
 #[path = "meshcounts.rs"]
 mod meshcounts;
 use super::meshexact::MeshExact;
@@ -116,7 +116,7 @@ fn legacy_product(m: &mut Module, block: usize, a: V, b: V, fast: bool) -> V {
     m.select(block, either_zero, zero, product)
 }
 
-/// `LARP_PINGPONG_EXCHANGE`: on only for `1`/`on`/`true` (unset or anything else: off).
+/// `MORFIN_PINGPONG_EXCHANGE`: on only for `1`/`on`/`true` (unset or anything else: off).
 fn ping_pong_exchange_from_env(raw: Option<&str>) -> bool {
     raw.map(str::trim)
         .is_some_and(|s| s == "1" || s.eq_ignore_ascii_case("on") || s.eq_ignore_ascii_case("true"))
@@ -140,7 +140,7 @@ mod ping_pong_exchange_tests {
     /// With the variable unset, the translator itself must leave ping-pong disabled.
     #[test]
     fn translator_default_is_off_when_unset() {
-        if std::env::var_os("LARP_PINGPONG_EXCHANGE").is_some() {
+        if std::env::var_os("MORFIN_PINGPONG_EXCHANGE").is_some() {
             return;
         }
         assert!(!super::Lower::ping_pong_exchange_enabled());
@@ -369,7 +369,7 @@ thread_local! {
 }
 
 /// Master kill switch for promoted direct root-signature bindings
-/// (`LARP_PROMOTE_BINDINGS`, default ON; `0`/`off`/`false` disables all
+/// (`MORFIN_PROMOTE_BINDINGS`, default ON; `0`/`off`/`false` disables all
 /// promoted CBVs, SRVs, table SRVs, samplers, table UAVs, and packed shifts).
 pub fn promote_bindings_enabled() -> bool {
     !PROMOTE_CBVS_DISABLED.with(|c| c.get()) && global_promote_bindings_enabled()
@@ -377,15 +377,15 @@ pub fn promote_bindings_enabled() -> bool {
 
 pub(super) fn global_promote_bindings_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| env_switch_on("LARP_PROMOTE_BINDINGS"))
+    *ON.get_or_init(|| env_switch_on("MORFIN_PROMOTE_BINDINGS"))
 }
 
-/// `LARP_ROOT_BUDGET_GUARD` (default on; `0`/`off` disables): a stage whose
+/// `MORFIN_ROOT_BUDGET_GUARD` (default on; `0`/`off` disables): a stage whose
 /// root parameters come out past its cap with promoted bindings is lowered
 /// again with a smaller promotion budget, then with none.
 pub fn root_budget_guard() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| env_switch_on("LARP_ROOT_BUDGET_GUARD"))
+    *ON.get_or_init(|| env_switch_on("MORFIN_ROOT_BUDGET_GUARD"))
 }
 
 /// The DXIL shape of an image access `name` of the console's 2D array dimension: a 2D array
@@ -534,11 +534,11 @@ pub(crate) struct Lowered {
     pub samplers: Vec<[u32; 4]>,
     /// The wave size the shader requires of the host, if any.
     pub wave_size: Option<u32>,
-    /// A mesh program with `LARP_MESH_EXACT` active: `exact`, or why it keeps the maxima.
+    /// A mesh program with `MORFIN_MESH_EXACT` active: `exact`, or why it keeps the maxima.
     pub mesh_class: Option<&'static str>,
-    /// A mesh program with `LARP_MESH_EXACT=verify`: what verify compares between the forms.
+    /// A mesh program with `MORFIN_MESH_EXACT=verify`: what verify compares between the forms.
     pub mesh_shape: Option<super::meshexact::Shape>,
-    /// `LARP_F16_NATIVE` active: the 16-bit float narrowings, by producing operation.
+    /// `MORFIN_F16_NATIVE` active: the 16-bit float narrowings, by producing operation.
     pub f16_sites: super::f16native::Sites,
 }
 
@@ -1617,7 +1617,7 @@ struct Lower<'a> {
     /// being loaded ([`Self::user_at`]).
     user_zero: Option<V>,
     user_zero_loading: bool,
-    /// `LARP_MESH_EXACT` for this lowering (off for every other stage).
+    /// `MORFIN_MESH_EXACT` for this lowering (off for every other stage).
     mesh_mode: MeshExact,
     linked_vertices: Vec<(u32, u8)>,
     /// Mesh: where the program's own counts are ([`super::meshexact::plan`]), while it holds.
@@ -1628,7 +1628,7 @@ struct Lower<'a> {
     mesh_shape: super::meshexact::Shape,
     mesh_call: Option<usize>,
     mesh_writes: Vec<usize>,
-    /// `LARP_F16_NATIVE` active: the 16-bit float narrowings emitted ([`Self::f16_bits`]).
+    /// `MORFIN_F16_NATIVE` active: the 16-bit float narrowings emitted ([`Self::f16_bits`]).
     f16_sites: super::f16native::Sites,
     /// Whether this shader explicitly classifies NaN/Inf (`v_cmp*_class_f32/f16`),
     /// requiring exact `0 * anything = 0` legacy multiplication semantics.
@@ -3194,7 +3194,7 @@ static HOST_RDNA2: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool
 
 /// Tells the translator whether the host GPU is an RX 6000 card (RDNA 2,
 /// [`super::rdna2_device`]): the AMD-only forms not yet run there are off by default then
-/// (`LARP_KILLS_GO_ON`).
+/// (`MORFIN_KILLS_GO_ON`).
 pub fn set_host_rdna2(on: bool) {
     HOST_RDNA2.store(on, std::sync::atomic::Ordering::Relaxed);
     super::key::settings_changed();
@@ -3214,33 +3214,33 @@ fn amd_switch(name: &str) -> bool {
     }
 }
 
-/// `LARP_PLAIN_INTS`: bit fields, 24-bit multiply-adds and high products as shifts, masks and
+/// `MORFIN_PLAIN_INTS`: bit fields, 24-bit multiply-adds and high products as shifts, masks and
 /// 64-bit multiplies (as larp writes them), not as `Ubfe`, `Ibfe`, `UMad`, `IMad`, `UMul`
 /// and `IMul`: with those, `amdxc64` crashed compiling the ray tracing resolve programs
 /// (`+0xe8f875`, a write to `0x2000000c`; RX 7900 XTX).
 pub fn plain_ints_enabled() -> bool {
-    amd_switch("LARP_PLAIN_INTS")
+    amd_switch("MORFIN_PLAIN_INTS")
 }
 
-/// `LARP_COHERENT_VIEWS` (larp #1119): the UAVs of a compute program that hands data between
+/// `MORFIN_COHERENT_VIEWS` (larp #1119): the UAVs of a compute program that hands data between
 /// its threads over group barriers are globally coherent. The console runs a group on one
 /// CU; an AMD host runs it on a WGP, two CUs with separate vector caches.
 pub fn coherent_views_enabled() -> bool {
-    amd_switch("LARP_COHERENT_VIEWS")
+    amd_switch("MORFIN_COHERENT_VIEWS")
 }
 
-/// `LARP_BVH_FENCES`: the structure builder's atomics come after a device memory fence (port
+/// `MORFIN_BVH_FENCES`: the structure builder's atomics come after a device memory fence (port
 /// of VIctory-Belobug-AMD `72e748ea` / Darner `builder_fences`).
 pub fn bvh_fences_enabled() -> bool {
-    amd_switch("LARP_BVH_FENCES")
+    amd_switch("MORFIN_BVH_FENCES")
 }
 
-/// `LARP_HEAP_FIRST_LANE`: a pixel shader's uniform descriptor index that is not a constant is
+/// `MORFIN_HEAP_FIRST_LANE`: a pixel shader's uniform descriptor index that is not a constant is
 /// read from the first lane before its clamp. On Windows `amdxc64.dll` (RDNA 2 to 4, larp
 /// #151, #636) can otherwise make an address outside the view heap of it and lose the device
 /// (`0x887A0006`). From iceboerg00/larp-amd `5d7f95f`.
 pub fn heap_first_lane_enabled() -> bool {
-    amd_switch("LARP_HEAP_FIRST_LANE")
+    amd_switch("MORFIN_HEAP_FIRST_LANE")
 }
 
 /// Tells the translator that the host GPU is NVIDIA (enables opt-in bit-exact NVIDIA
@@ -3293,7 +3293,7 @@ pub(crate) fn resolve_host_float_bits(raw_bits: u32, is_nvidia: bool) -> u32 {
 }
 
 /// Bitmask of enabled host float fast-paths (bit 0: FMax/FMin, bit 1: legacy_mul,
-/// bit 2: med3 clamp). Opt-in on NVIDIA via `LARP_HOST_FLOAT=1` (or bitmask `1..7`);
+/// bit 2: med3 clamp). Opt-in on NVIDIA via `MORFIN_HOST_FLOAT=1` (or bitmask `1..7`);
 /// defaults to `0` (off) so existing shader caches and default lowering stay unchanged.
 pub fn host_float_bits() -> u32 {
     #[cfg(test)]
@@ -3302,7 +3302,7 @@ pub fn host_float_bits() -> u32 {
     }
     static ASKED: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
     let bits = *ASKED.get_or_init(|| {
-        std::env::var("LARP_HOST_FLOAT")
+        std::env::var("MORFIN_HOST_FLOAT")
             .ok()
             .and_then(|v| {
                 let s = v.trim();
@@ -6458,7 +6458,7 @@ impl<'a> Lower<'a> {
     // set it differently join, or a write of a register), rounds to nearest even; the
     // title has neither.
     // `kind`: the producing operation; `exact`: its f32 result is always a half, an
-    // infinity or a NaN (`LARP_F16_NATIVE`, [`super::f16native`]).
+    // infinity or a NaN (`MORFIN_F16_NATIVE`, [`super::f16native`]).
     fn f16_narrow(&mut self, f: V, kind: &str, exact: bool) -> V {
         let rtz = self.mode16 == Some(3);
         self.f16_bits(f, rtz, kind, exact)
@@ -6466,8 +6466,8 @@ impl<'a> Lower<'a> {
 
     /// `f` as an f16 in the low bits, rounded toward zero (`rtz`) or to nearest even.
     /// Keeps VODKA's 1-op `FAST_FP` `legacyF32ToF16` fast path when `fast_fp()` is on;
-    /// otherwise uses [`Self::f16_short`] (19-24 ops, bit-exact) when `LARP_F16_NATIVE`
-    /// is live (default), or [`Self::f16_emulated`] (43 ops) when `LARP_F16_NATIVE=0`.
+    /// otherwise uses [`Self::f16_short`] (19-24 ops, bit-exact) when `MORFIN_F16_NATIVE`
+    /// is live (default), or [`Self::f16_emulated`] (43 ops) when `MORFIN_F16_NATIVE=0`.
     fn f16_bits(&mut self, f: V, rtz: bool, kind: &str, exact: bool) -> V {
         let c = self.cur;
         if self.fast_fp() {
@@ -7194,14 +7194,14 @@ impl<'a> Lower<'a> {
             .unwrap_or(self.cur_ir)
     }
 
-    /// Wave64-on-Wave32 two-bank LDS exchanges are opt-in (`LARP_PINGPONG_EXCHANGE=1`).
+    /// Wave64-on-Wave32 two-bank LDS exchanges are opt-in (`MORFIN_PINGPONG_EXCHANGE=1`).
     /// Disabled by default per @HombaGay420's PR #2835 after reflection ghosting
     /// and a `CS_IrradianceCache_Shade` slowdown on NVIDIA Wave32
     /// (#2264, #2222, #2662, #2789, #2185).
     fn ping_pong_exchange_enabled() -> bool {
         static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         *ENABLED.get_or_init(|| {
-            ping_pong_exchange_from_env(std::env::var("LARP_PINGPONG_EXCHANGE").ok().as_deref())
+            ping_pong_exchange_from_env(std::env::var("MORFIN_PINGPONG_EXCHANGE").ok().as_deref())
         })
     }
 
@@ -8229,7 +8229,7 @@ impl<'a> Lower<'a> {
         static BOUNDS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         let tight = self.mesh_mode == MeshExact::Off && threads != 0
             && self.s.threads == Some([threads, 1, 1])
-            && *BOUNDS.get_or_init(|| env_switch_on("LARP_MESH_THREAD_BOUNDS"));
+            && *BOUNDS.get_or_init(|| env_switch_on("MORFIN_MESH_THREAD_BOUNDS"));
         if tight || !fits(mesh) {
             mesh.max_vertices = mesh.max_vertices.min(threads);
             mesh.max_primitives = mesh.max_primitives.min(threads);
@@ -8248,7 +8248,7 @@ impl<'a> Lower<'a> {
             }
             self.s.mesh = Some(mesh);
         }
-        // `LARP_MESH_EXACT=1` with a plan: the call and the culls go at the
+        // `MORFIN_MESH_EXACT=1` with a plan: the call and the culls go at the
         // plan's block exit, with the program's own counts (`mesh_counts_at`).
         if self.mesh_exact_live() {
             return Ok(());
@@ -11697,7 +11697,7 @@ impl<'a> Lower<'a> {
     fn joined_entry<'t>(&self, src: &'t Source, sampler: bool) -> Option<&'t Source> {
         let (Source::Select { args, .. } | Source::Phi { args, .. }) = src else { return None };
         static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if !*ENABLED.get_or_init(|| env_switch_on("LARP_JOINED_TABLES")) {
+        if !*ENABLED.get_or_init(|| env_switch_on("MORFIN_JOINED_TABLES")) {
             return None;
         }
         let place = |arm: &Source| {
@@ -11903,13 +11903,13 @@ impl<'a> Lower<'a> {
             .collect()
     }
 
-    /// The unified resource-binding plan (`LARP_UNIFIED_ABI_PLANNER`,
+    /// The unified resource-binding plan (`MORFIN_UNIFIED_ABI_PLANNER`,
     /// [`super::abi`]): the stage's root CBVs, root SRVs, table SRVs (with
     /// their bundle), table UAVs and sampler tables, chosen together under
     /// one root-signature budget by weighted uses per DWORD. Each kind still
-    /// answers to its own switch (`LARP_PROMOTE_CBVS`, `LARP_PROMOTE_SRVS`,
-    /// `LARP_PROMOTE_TABLE_SRVS`, `LARP_BUNDLE_TABLE_SRVS`,
-    /// `LARP_PROMOTE_TABLE_UAVS`, `LARP_PROMOTE_SAMPLERS`).
+    /// answers to its own switch (`MORFIN_PROMOTE_CBVS`, `MORFIN_PROMOTE_SRVS`,
+    /// `MORFIN_PROMOTE_TABLE_SRVS`, `MORFIN_BUNDLE_TABLE_SRVS`,
+    /// `MORFIN_PROMOTE_TABLE_UAVS`, `MORFIN_PROMOTE_SAMPLERS`).
     fn plan_unified(&mut self) {
         use super::abi::{self, Candidate, Kind};
         if !promote_bindings_enabled() || PROMOTE_CBVS_DISABLED.with(|c| c.get()) {
@@ -11947,7 +11947,7 @@ impl<'a> Lower<'a> {
                 // Resource length varies per draw. Choose the bounded ABI
                 // at translation time, never change an existing root slot.
                 static LIMIT: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
-                let threshold = *LIMIT.get_or_init(|| std::env::var("LARP_BOUNDED_ROOT_BYTES")
+                let threshold = *LIMIT.get_or_init(|| std::env::var("MORFIN_BOUNDED_ROOT_BYTES")
                     .ok().and_then(|v| v.parse().ok()).unwrap_or(0));
                 let kind = if allow_raw && threshold > 0 && max_bytes >= threshold {
                     Kind::Raw
@@ -12003,7 +12003,7 @@ impl<'a> Lower<'a> {
             candidates.push(Candidate { place: (slot, first), kind: Kind::Samplers { count: count as u8 }, weight });
         }
         static WEIGHTS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if *WEIGHTS.get_or_init(|| env_switch_on("LARP_STAGE_WEIGHTS")) {
+        if *WEIGHTS.get_or_init(|| env_switch_on("MORFIN_STAGE_WEIGHTS")) {
             for candidate in &mut candidates {
                 candidate.weight = candidate.weight.saturating_mul(abi::stage_weight(stage, candidate.kind));
             }
@@ -12222,7 +12222,7 @@ impl<'a> Lower<'a> {
             + ABI_SHRINK.get()
     }
 
-    /// Whether `LARP_PROMOTE_TABLE_SRVS` promotes this stage's table SRVs
+    /// Whether `MORFIN_PROMOTE_TABLE_SRVS` promotes this stage's table SRVs
     /// to root descriptor tables, as (raw buffers, textures and typed
     /// buffers); default on; `0`/`off`, `raw`, `tex`, `cs`, `ps` or a list
     /// of hashes.
@@ -12238,7 +12238,7 @@ impl<'a> Lower<'a> {
         }
         static MODE: std::sync::OnceLock<Mode> = std::sync::OnceLock::new();
         let mode = MODE.get_or_init(|| {
-            let Ok(raw) = std::env::var("LARP_PROMOTE_TABLE_SRVS") else {
+            let Ok(raw) = std::env::var("MORFIN_PROMOTE_TABLE_SRVS") else {
                 return Mode::All;
             };
             let s = raw.trim();
@@ -12530,7 +12530,7 @@ impl<'a> Lower<'a> {
             .collect()
     }
 
-    /// Whether `LARP_PROMOTE_SRVS` promotes this stage's constant-offset
+    /// Whether `MORFIN_PROMOTE_SRVS` promotes this stage's constant-offset
     /// table buffers to root SRVs (default on; `0`/`off`, `cs`, `ps` or a
     /// list of hashes). Never under `bounded_scalar_reads`.
     fn srv_promotion_on(&self) -> bool {
@@ -12543,7 +12543,7 @@ impl<'a> Lower<'a> {
         }
         static MODE: std::sync::OnceLock<Mode> = std::sync::OnceLock::new();
         let mode = MODE.get_or_init(|| {
-            let Ok(raw) = std::env::var("LARP_PROMOTE_SRVS") else {
+            let Ok(raw) = std::env::var("MORFIN_PROMOTE_SRVS") else {
                 return Mode::All;
             };
             let s = raw.trim();
@@ -12711,15 +12711,15 @@ impl<'a> Lower<'a> {
         self.promoted_cbvs.get(&(slot, dword / 8)).copied()
     }
 
-    /// Whether `LARP_PACKED_SHIFTS` is active (default ON; disabled via `"0"`/`"off"`,
-    /// `LARP_PROMOTE_BINDINGS=0`, or inside [`with_promote_cbvs_disabled`] for hand-written HLSL replacements).
+    /// Whether `MORFIN_PACKED_SHIFTS` is active (default ON; disabled via `"0"`/`"off"`,
+    /// `MORFIN_PROMOTE_BINDINGS=0`, or inside [`with_promote_cbvs_disabled`] for hand-written HLSL replacements).
     fn packed_shifts_enabled() -> bool {
         if !promote_bindings_enabled() || PROMOTE_CBVS_DISABLED.with(|c| c.get()) {
             return false;
         }
         static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         *ENABLED.get_or_init(|| {
-            match std::env::var("LARP_PACKED_SHIFTS") {
+            match std::env::var("MORFIN_PACKED_SHIFTS") {
                 Ok(raw) => {
                     let s = raw.trim();
                     !(s == "0" || s.eq_ignore_ascii_case("off") || s.eq_ignore_ascii_case("false"))
@@ -12730,8 +12730,8 @@ impl<'a> Lower<'a> {
     }
 
     /// Selects static, proven-CBV descriptor-table slots to promote to native
-    /// D3D12 root CBVs (`b128+` in `ROOT_CBV_SPACE`) under `LARP_PROMOTE_CBVS`
-    /// (default ON; disable with `LARP_PROMOTE_CBVS=0`).
+    /// D3D12 root CBVs (`b128+` in `ROOT_CBV_SPACE`) under `MORFIN_PROMOTE_CBVS`
+    /// (default ON; disable with `MORFIN_PROMOTE_CBVS=0`).
     fn plan_promoted_cbvs(&self) -> BTreeMap<(u8, u32), u8> {
         if !self.cbv_promotion_on() {
             return BTreeMap::new();
@@ -12783,7 +12783,7 @@ impl<'a> Lower<'a> {
             .collect()
     }
 
-    /// Whether `LARP_PROMOTE_CBVS` promotes this stage's table constant
+    /// Whether `MORFIN_PROMOTE_CBVS` promotes this stage's table constant
     /// buffers (default on; `0`/`off`, `cs`, `ps` or a list of hashes).
     fn cbv_promotion_on(&self) -> bool {
         enum Mode {
@@ -12795,7 +12795,7 @@ impl<'a> Lower<'a> {
         }
         static MODE: std::sync::OnceLock<Mode> = std::sync::OnceLock::new();
         let mode = MODE.get_or_init(|| {
-            let Ok(raw) = std::env::var("LARP_PROMOTE_CBVS") else {
+            let Ok(raw) = std::env::var("MORFIN_PROMOTE_CBVS") else {
                 return Mode::All;
             };
             let s = raw.trim();
@@ -14422,7 +14422,7 @@ impl<'a> Lower<'a> {
                     }
                     static LOCAL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
                     if self.all_lanes(self.cur_ir)
-                        && *LOCAL.get_or_init(|| env_switch_on("LARP_LOCAL_LANE_READS"))
+                        && *LOCAL.get_or_init(|| env_switch_on("MORFIN_LOCAL_LANE_READS"))
                     {
                         let console = self.console_lane();
                         let alike = v.dpp.is_none() && v.sdwa.is_none()
@@ -16103,7 +16103,7 @@ impl<'a> Lower<'a> {
                     if super::interphigh::interp_high_half() == super::interphigh::InterpHigh::Live
                         && let Fields::Valu(v) = &inst.fields
                     {
-                        // `LARP_INTERP_HIGH_HALF=1`: omod, then clamp, before the one rounding to
+                        // `MORFIN_INTERP_HIGH_HALF=1`: omod, then clamp, before the one rounding to
                         // 16 bits; op_sel[3] picks the destination half, the other kept.
                         let (omod, clamp) = (v.omod, v.clamp);
                         if omod != 0 {
@@ -18127,7 +18127,7 @@ impl<'a> Lower<'a> {
             } else {
                 guard
             };
-            // `LARP_MESH_EXACT=1`: a lane at or past the program's own count writes nothing
+            // `MORFIN_MESH_EXACT=1`: a lane at or past the program's own count writes nothing
             // (a write past the count is undefined on the host).
             let mesh_guard = match self.mesh_counts {
                 Some((v, p)) if self.mesh_mode == MeshExact::Live => {
@@ -18239,7 +18239,7 @@ impl<'a> Lower<'a> {
         } else {
             guard
         };
-        // `LARP_MESH_EXACT=1`: a lane at or past the program's own primitive count writes none.
+        // `MORFIN_MESH_EXACT=1`: a lane at or past the program's own primitive count writes none.
         let guard = match self.mesh_counts {
             Some((_, p)) if self.mesh_mode == MeshExact::Live => {
                 let inside = self.s.m.cmp(self.cur, pred::IULT, flat, p);
@@ -18273,7 +18273,7 @@ impl<'a> Lower<'a> {
             }
             *slot = i;
         }
-        // `LARP_MESH_EXACT`: a primitive naming a vertex at or past the program's own vertex
+        // `MORFIN_MESH_EXACT`: a primitive naming a vertex at or past the program's own vertex
         // count is culled (live), or counted (verify).
         let culled = self.mesh_check_primitive(flat, culled, indices);
         let c = self.cur;
@@ -19791,7 +19791,7 @@ pub(super) mod int_image_load_tests {
                     let emit = |limit, report| emit_with_limits(&native, &p, limit, report);
                     let original = with_facts(TranslatorFacts::default(), || emit(3, false));
                     // Loop shaping funnels ordinary aborts through one return.
-                    let shaped = std::env::var("LARP_LOOP_SHAPE").is_ok_and(|v| v.trim() == "1");
+                    let shaped = std::env::var("MORFIN_LOOP_SHAPE").is_ok_and(|v| v.trim() == "1");
                     assert_eq!(decode(&original).returns, if shaped { 1 } else { 2 });
                     for limit in [1, 3] {
                         for join_edges in [false, true] {

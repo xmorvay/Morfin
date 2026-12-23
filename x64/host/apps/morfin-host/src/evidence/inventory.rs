@@ -258,12 +258,12 @@ pub(super) fn installed() -> Result<String> {
         "unexpected executable name"
     );
     let root = exe.parent().context("missing executable folder")?;
-    if let Some(dir) = std::env::var_os("LARP_SHADER_REPLACE") {
+    if let Some(dir) = std::env::var_os("MORFIN_SHADER_REPLACE") {
         ensure!(
             fs::canonicalize(dir)? == root.join("shader-replace").canonicalize()?,
             "external replacement folder"
         );
     }
-    let path = std::env::var_os("LARP_EVIDENCE_INVENTORY").context("missing package inventory")?;
+    let path = std::env::var_os("MORFIN_EVIDENCE_INVENTORY").context("missing package inventory")?;
     verify(root, &fs::read_to_string(path)?)
 }

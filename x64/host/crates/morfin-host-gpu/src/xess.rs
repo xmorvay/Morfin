@@ -8,7 +8,7 @@
 //!
 //! The runtime is Intel's `libxess.dll` (XeSS SDK, `xess.h`,
 //! `xess_d3d12.h`), loaded by path from `xess\` beside `vodka.exe`,
-//! `vodka.exe`'s own folder, or the folder `LARP_XESS_PATH` names. It runs
+//! `vodka.exe`'s own folder, or the folder `MORFIN_XESS_PATH` names. It runs
 //! on any D3D12 card with shader model 6.4 (the DP4a path off Intel cards).
 //!
 //! What the SDK's guide (`xess_sr_developer_guide_english.md`) asks, and
@@ -19,7 +19,7 @@
 //!   the runtime records no barriers of its own on them.
 //! - the jitter in pixels, in `[-0.5, 0.5]`, as applied to the projection
 //!   (`[2][0] += Jx * 2 / W`, `[2][1] -= Jy * 2 / H`): FidelityFX's
-//!   convention, passed as the title states it (`LARP_XESS_JITTER=negate`
+//!   convention, passed as the title states it (`MORFIN_XESS_JITTER=negate`
 //!   flips it, to look for a sign slip).
 //! - motion vectors from the current frame to the last in pixels at the
 //!   render size, scaled by `xessSetVelocityScale`: the description's
@@ -170,11 +170,11 @@ static SKIPPED: AtomicU64 = AtomicU64::new(0);
 /// The library's file name.
 const LIBRARY: &str = "libxess.dll";
 
-/// The library to load: in the folder `LARP_XESS_PATH` names; without it,
+/// The library to load: in the folder `MORFIN_XESS_PATH` names; without it,
 /// the first of `xess\` beside `vodka.exe` and `vodka.exe`'s own folder that
 /// holds one.
 fn library_path() -> Result<String, String> {
-    if let Some(folder) = std::env::var("LARP_XESS_PATH").ok().filter(|p| !p.trim().is_empty()) {
+    if let Some(folder) = std::env::var("MORFIN_XESS_PATH").ok().filter(|p| !p.trim().is_empty()) {
         return Ok(format!(r"{}\{LIBRARY}", folder.trim_end_matches(['\\', '/'])));
     }
     let program = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()));
@@ -184,7 +184,7 @@ fn library_path() -> Result<String, String> {
         .map(|folder| folder.join(LIBRARY))
         .find(|file| file.is_file())
         .map(|file| file.display().to_string())
-        .ok_or_else(|| format!("Could not find {LIBRARY} beside vodka.exe or in its xess subfolder. Set LARP_XESS_PATH to the folder containing {LIBRARY}."))
+        .ok_or_else(|| format!("Could not find {LIBRARY} beside vodka.exe or in its xess subfolder. Set MORFIN_XESS_PATH to the folder containing {LIBRARY}."))
 }
 
 fn wide(s: &str) -> Vec<u16> {
@@ -519,10 +519,10 @@ pub(crate) struct Dispatch {
     pub reset: bool,
 }
 
-/// The jitter as passed: the title's, or flipped (`LARP_XESS_JITTER=negate`).
+/// The jitter as passed: the title's, or flipped (`MORFIN_XESS_JITTER=negate`).
 fn negate_jitter() -> bool {
     static NEGATE: OnceLock<bool> = OnceLock::new();
-    *NEGATE.get_or_init(|| std::env::var("LARP_XESS_JITTER").as_deref() == Ok("negate"))
+    *NEGATE.get_or_init(|| std::env::var("MORFIN_XESS_JITTER").as_deref() == Ok("negate"))
 }
 
 /// Records XeSS into the title's host list where its dispatch stands. Ok:

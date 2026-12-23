@@ -1679,16 +1679,16 @@ mod report_tests {
     #[test]
     fn unhandled_report_uses_no_heap_and_preserves_crash_evidence() {
         // The hook, crash handle and title output are process-wide.
-        const CHILD: &str = "LARP_TEST_SEH_LOG";
+        const CHILD: &str = "MORFIN_TEST_SEH_LOG";
         let Some(path) = std::env::var_os(CHILD) else {
             let path = std::env::temp_dir().join(format!("larp-seh-{}.log", std::process::id()));
             let _ = std::fs::File::create_new(&path).unwrap();
             let output = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", "crash::report_tests::unhandled_report_uses_no_heap_and_preserves_crash_evidence"])
                 .env(CHILD, &path)
-                .env("LARP_SYNC_LOG", "0")
-                .env("LARP_LOG", "info")
-                .env_remove("LARP_LOG_FILE")
+                .env("MORFIN_SYNC_LOG", "0")
+                .env("MORFIN_LOG", "info")
+                .env_remove("MORFIN_LOG_FILE")
                 .output().unwrap();
             let log = std::fs::read_to_string(&path).unwrap();
             std::fs::remove_file(path).unwrap();
@@ -2200,7 +2200,7 @@ mod heap_tests {
 
     #[test]
     fn heap_corruption_crash_is_reported_without_the_heap() {
-        const CHILD: &str = "LARP_TEST_HEAP_CORRUPTION_LOG";
+        const CHILD: &str = "MORFIN_TEST_HEAP_CORRUPTION_LOG";
         if let Some(log) = std::env::var_os(CHILD) {
             raise_heap_corruption(log.into());
         }
@@ -2230,7 +2230,7 @@ mod heap_tests {
 
     #[test]
     fn exceptions_after_heap_corruption_are_not_described_with_the_heap() {
-        const CHILD: &str = "LARP_TEST_HEAP_CORRUPTION_THEN_FAULT_LOG";
+        const CHILD: &str = "MORFIN_TEST_HEAP_CORRUPTION_THEN_FAULT_LOG";
         if let Some(log) = std::env::var_os(CHILD) {
             fault_after_heap_corruption(log.into());
         }

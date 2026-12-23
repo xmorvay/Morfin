@@ -112,14 +112,14 @@ use crate::askwhy::{Ask, Who};
 use crate::host::{HostList, host, transition};
 use crate::sparse::{Class, Span, Sparse};
 
-/// The pool's size, `LARP_RT_POSITIONS_MB` (MiB, 1 to 4095: a pool offset is a dword),
+/// The pool's size, `MORFIN_RT_POSITIONS_MB` (MiB, 1 to 4095: a pool offset is a dword),
 /// default [`POOL_MB`]. The triangles alive are not known before a run counts them; the report
 /// says the pool's most used.
 fn pool_bytes() -> u64 {
     if off() {
         return 1 << 20;
     }
-    let mb = std::env::var("LARP_RT_POSITIONS_MB")
+    let mb = std::env::var("MORFIN_RT_POSITIONS_MB")
         .ok()
         .and_then(|v| v.trim().parse::<u64>().ok())
         .filter(|&mb| (1..4096).contains(&mb))
@@ -202,19 +202,19 @@ unsafe impl Sync for Ready {}
 
 static READY: OnceLock<Option<Ready>> = OnceLock::new();
 
-/// `LARP_RT=off` keeps the DXR bindings valid with an empty TLAS.
+/// `MORFIN_RT=off` keeps the DXR bindings valid with an empty TLAS.
 fn off() -> bool {
     static OFF: OnceLock<bool> = OnceLock::new();
     *OFF.get_or_init(|| {
-        let value = std::env::var("LARP_RT").unwrap_or_default();
+        let value = std::env::var("MORFIN_RT").unwrap_or_default();
         match value.trim().to_ascii_lowercase().as_str() {
             "off" => {
-                tracing::info!("host ray tracing: LARP_RT=off, rays trace against an empty TLAS");
+                tracing::info!("host ray tracing: MORFIN_RT=off, rays trace against an empty TLAS");
                 true
             }
             "" | "hardware" => false,
             value => {
-                tracing::warn!(value, "host ray tracing: invalid LARP_RT, using hardware");
+                tracing::warn!(value, "host ray tracing: invalid MORFIN_RT, using hardware");
                 false
             }
         }
@@ -303,7 +303,7 @@ fn make_ready() -> Option<Ready> {
     let Some(copies) = make_copies(&host.device, size) else {
         tracing::warn!(
             mb = size >> 20,
-            "host ray tracing: the positions' pool or passes could not be made (its size: LARP_RT_POSITIONS_MB)"
+            "host ray tracing: the positions' pool or passes could not be made (its size: MORFIN_RT_POSITIONS_MB)"
         );
         return None;
     };
@@ -708,7 +708,7 @@ enum TransientKind {
 
 fn transient_pool_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| rt_default_on(std::env::var("LARP_RT_TRANSIENT_POOL").ok().as_deref()))
+    *ON.get_or_init(|| rt_default_on(std::env::var("MORFIN_RT_TRANSIENT_POOL").ok().as_deref()))
 }
 
 fn transient_limit(tight: bool, pressure: u32, figures: Option<crate::cardmem::Figures>) -> u64 {
@@ -2633,7 +2633,7 @@ pub(crate) fn structure(list: &HostList, title: Option<u64>, hash: &str, view: u
     // first used) the builds are recorded seconds later, and a program that traces the empty
     // top level there never ends: 3592426e3e9142d8 (Primary_GatherVBuffer_WithFar), the first
     // world frames after a driver cache rebuild, device removed 0x887A0006. A view of an
-    // address outside that memory still gets the empty one. `LARP_DROP_UNBUILT_RT=0` binds the
+    // address outside that memory still gets the empty one. `MORFIN_DROP_UNBUILT_RT=0` binds the
     // empty one as before.
     if drop_unbuilt()
         && let Some(t) = title.filter(|&t| t != 0 && in_structure_memory(t))
@@ -2671,7 +2671,7 @@ fn dropped_unbuilt(hash: &str, title: u64, why: &str) {
             hash,
             title = format_args!("{title:#x}"),
             why,
-            "host ray tracing: a dispatch over structures nothing has built is dropped (LARP_DROP_UNBUILT_RT=0 runs it)"
+            "host ray tracing: a dispatch over structures nothing has built is dropped (MORFIN_DROP_UNBUILT_RT=0 runs it)"
         );
     }
 }
@@ -2768,7 +2768,7 @@ fn rt_default_on(value: Option<&str>) -> bool {
 /// still gates prebuilt copies and private queries for unread spills.
 fn segregate_slabs() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| rt_default_on(std::env::var("LARP_RT_COMPACT_SEGREGATE").ok().as_deref()))
+    *ON.get_or_init(|| rt_default_on(std::env::var("MORFIN_RT_COMPACT_SEGREGATE").ok().as_deref()))
 }
 
 impl Lease {
@@ -3646,7 +3646,7 @@ pub(crate) fn walks_bound(hash: &str) {
 ///
 /// False: the dispatch is dropped ([`drop_unbuilt`]). Its walks read node memory that no
 /// build ever writes in the console's layout (the host builds its own structures, and under
-/// `LARP_RT=off` nothing builds at all), and on AMD such a walk can run without end: the
+/// `MORFIN_RT=off` nothing builds at all), and on AMD such a walk can run without end: the
 /// device removed 0x887A0006 in 6d7fe7745ab9c6d8 (RaytraceVBuffer_..._WithFar) right after
 /// this program was said (2026-12-12). Its effect is lost either way: what it would have
 /// traced is not there.
@@ -4093,7 +4093,7 @@ impl Drop for Landed {
 
 fn compact_most(pressure: bool) -> usize {
     static LIMIT: OnceLock<Option<usize>> = OnceLock::new();
-    LIMIT.get_or_init(|| std::env::var("LARP_RT_COMPACT_MOST").ok()?.trim().parse().ok())
+    LIMIT.get_or_init(|| std::env::var("MORFIN_RT_COMPACT_MOST").ok()?.trim().parse().ok())
         .unwrap_or(if pressure { 256 } else { 64 })
 }
 
@@ -4823,7 +4823,7 @@ fn describe(g: u64, stand_in: u64) -> Result<Described, Refusal> {
 /// Default promotes TLAS (`top`) only: forcing `PREFER_FAST_TRACE` on static BLASes
 /// inflates their size by ~1.47x on NVIDIA, causing BLAS copies into the title's fixed
 /// pool slots to be refused and leaving holes in RT shadows (issue #66). Set
-/// `LARP_RT_FAST_TRACE=all` to opt back into BLAS promotion or `0`/`off` to disable.
+/// `MORFIN_RT_FAST_TRACE=all` to opt back into BLAS promotion or `0`/`off` to disable.
 fn fast_trace_flags(top: bool, flags: u32) -> u32 {
     #[derive(Clone, Copy, PartialEq, Eq)]
     enum Mode {
@@ -4832,7 +4832,7 @@ fn fast_trace_flags(top: bool, flags: u32) -> u32 {
         All,
     }
     static MODE: std::sync::OnceLock<Mode> = std::sync::OnceLock::new();
-    let mode = *MODE.get_or_init(|| match std::env::var("LARP_RT_FAST_TRACE").ok().as_deref().map(str::trim) {
+    let mode = *MODE.get_or_init(|| match std::env::var("MORFIN_RT_FAST_TRACE").ok().as_deref().map(str::trim) {
         Some("0" | "off") => Mode::Off,
         Some("all" | "blas") => Mode::All,
         _ => Mode::TlasOnly,
@@ -6823,7 +6823,7 @@ fn uav_barriers_or_global<'a>(resources: impl IntoIterator<Item = &'a ID3D12Reso
 
 fn scoped_rt_barriers() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("LARP_RT_SCOPED_BARRIERS").is_some_and(|v| v == "1"))
+    *ON.get_or_init(|| std::env::var_os("MORFIN_RT_SCOPED_BARRIERS").is_some_and(|v| v == "1"))
 }
 
 fn rt_barriers<'a>(

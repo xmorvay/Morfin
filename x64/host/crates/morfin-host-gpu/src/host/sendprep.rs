@@ -8,11 +8,11 @@
 //! reads nor consume writes produced by an earlier group's flight. Duplicate
 //! title lists use the original batch so they share their detached recording.
 //!
-//! `LARP_SEND_AS_PREPARED` defaults to live. Set it to `0` or `off` to disable
+//! `MORFIN_SEND_AS_PREPARED` defaults to live. Set it to `0` or `off` to disable
 //! splitting, or `report` to time proposed cuts in a single submission.
-//! `LARP_SEND_AS_PREPARED_PARTS` allows two or three groups. The default three
+//! `MORFIN_SEND_AS_PREPARED_PARTS` allows two or three groups. The default three
 //! target a quarter, a quarter and a half of the batch's preparation weight.
-//! `LARP_SEND_AS_PREPARED_MAX_INFLIGHT` keeps batches whole at two outstanding
+//! `MORFIN_SEND_AS_PREPARED_MAX_INFLIGHT` keeps batches whole at two outstanding
 //! queue signals by default. Zero restores depth-independent planning.
 
 use std::cell::RefCell;
@@ -28,11 +28,11 @@ const LIVE: u8 = 2;
 
 /// A call below this weight (steps and 64 KiB units of bytes) is not split.
 /// Defaults to 512 on <=16T CPUs to avoid over-splitting into 10-12 submits/frame
-/// while CPU-bound, and 256 on larger CPUs (`LARP_SEND_AS_PREPARED_MIN_WEIGHT`).
+/// while CPU-bound, and 256 on larger CPUs (`MORFIN_SEND_AS_PREPARED_MIN_WEIGHT`).
 fn min_weight() -> u64 {
     static MIN: OnceLock<u64> = OnceLock::new();
     *MIN.get_or_init(|| {
-        std::env::var("LARP_SEND_AS_PREPARED_MIN_WEIGHT")
+        std::env::var("MORFIN_SEND_AS_PREPARED_MIN_WEIGHT")
             .ok()
             .and_then(|v| v.trim().parse().ok())
             .unwrap_or_else(|| {
@@ -59,13 +59,13 @@ enum PrepareMode {
 fn prepare_mode() -> PrepareMode {
     static MODE: OnceLock<PrepareMode> = OnceLock::new();
     *MODE.get_or_init(|| {
-        if std::env::var_os("LARP_SEND_AS_PREPARED_MAX_INFLIGHT").is_some() {
+        if std::env::var_os("MORFIN_SEND_AS_PREPARED_MAX_INFLIGHT").is_some() {
             return PrepareMode::Fixed;
         }
         match std::env::var("MORFIN_PREPARE_FRAME").as_deref() {
             Ok("1") => PrepareMode::Frame,
             Ok("trial") if std::env::var("MORFIN_FRAME_TIMES").as_deref() == Ok("1")
-                && std::env::var_os("LARP_DATA_DIR").is_some() => PrepareMode::Trial,
+                && std::env::var_os("MORFIN_DATA_DIR").is_some() => PrepareMode::Trial,
             _ => PrepareMode::Fixed,
         }
     })
@@ -122,7 +122,7 @@ fn frame_limit_is_bounded_and_keeps_the_shallow_queue_fast_path() {
 fn split_max_inflight() -> u64 {
     static MAX: OnceLock<u64> = OnceLock::new();
     *MAX.get_or_init(|| {
-        std::env::var("LARP_SEND_AS_PREPARED_MAX_INFLIGHT")
+        std::env::var("MORFIN_SEND_AS_PREPARED_MAX_INFLIGHT")
             .ok()
             .and_then(|v| v.trim().parse().ok())
             .unwrap_or(2)
@@ -143,7 +143,7 @@ const MAX_TRIES: usize = 4;
 fn mode() -> u8 {
     static MODE: OnceLock<u8> = OnceLock::new();
     *MODE.get_or_init(|| {
-        let m = match std::env::var("LARP_SEND_AS_PREPARED").unwrap_or_default().trim().to_ascii_lowercase().as_str() {
+        let m = match std::env::var("MORFIN_SEND_AS_PREPARED").unwrap_or_default().trim().to_ascii_lowercase().as_str() {
             "0" | "off" => OFF,
             "report" => REPORT,
             _ => LIVE,
@@ -176,7 +176,7 @@ fn name(m: u8) -> &'static str {
     }
 }
 
-/// `LARP_SEND_AS_PREPARED_PARTS`: the most groups a call is split into.
+/// `MORFIN_SEND_AS_PREPARED_PARTS`: the most groups a call is split into.
 /// Defaults to 2 on <=12T CPUs (cuts extra ExecuteCommandLists overhead while
 /// still overlapping GPU work) and 3 on >12T CPUs.
 fn parts() -> usize {
@@ -187,7 +187,7 @@ fn parts() -> usize {
         } else {
             3usize
         };
-        std::env::var("LARP_SEND_AS_PREPARED_PARTS")
+        std::env::var("MORFIN_SEND_AS_PREPARED_PARTS")
             .ok()
             .and_then(|v| v.trim().parse().ok())
             .unwrap_or(default)
@@ -239,7 +239,7 @@ fn add(i: usize, n: u64) {
 fn said(counter: &str, what: std::fmt::Arguments) {
     static SAID: AtomicU64 = AtomicU64::new(0);
     if SAID.fetch_add(1, Relaxed) < 40 {
-        tracing::warn!("send as prepared (LARP_SEND_AS_PREPARED={}): {counter}: {what}", name(mode()));
+        tracing::warn!("send as prepared (MORFIN_SEND_AS_PREPARED={}): {counter}: {what}", name(mode()));
     }
 }
 
@@ -941,7 +941,7 @@ fn say(d: &[u64; N], frames: f64, when: &str) {
     let ms = |us: u64| us as f64 / 1e3 / frames;
     let outside = if d[SUBMITS] == 0 { 0.0 } else { d[OUTSIDE_US] as f64 / 1e3 / d[SUBMITS] as f64 };
     tracing::info!(
-        "send as prepared (LARP_SEND_AS_PREPARED={}) {when}: frames={frames:.0} calls={} split_calls={} small_calls={} \
+        "send as prepared (MORFIN_SEND_AS_PREPARED={}) {when}: frames={frames:.0} calls={} split_calls={} small_calls={} \
          busy_calls={} groups_per_frame={:.2} sent_early_per_frame={:.2} ms_gained_per_frame={:.2} ({}) \
          outside_steps_ms_per_submission={outside:.3} submissions={} plan_check_ms_per_frame={:.3} \
          later_groups_waited_for_flights={} unmatched={}; cut-offs: named_twice={} run={} title_write={} read_refresh={} \

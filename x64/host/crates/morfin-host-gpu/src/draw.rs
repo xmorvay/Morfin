@@ -413,7 +413,7 @@ pub(crate) fn promoted_srv_report(frames: f64) {
     let s: [f64; 12] = std::array::from_fn(|i| PROMOTED_SRV_STATS[i].swap(0, Ordering::Relaxed) as f64 / frames);
     if s.iter().sum::<f64>() > 0.0 {
         tracing::info!(
-            "promoted root SRVs (LARP_CARD_TIMES), per frame: fed_direct={:.1} fed_pad_cpu={:.1} fed_pad_gpu={:.1} \
+            "promoted root SRVs (MORFIN_CARD_TIMES), per frame: fed_direct={:.1} fed_pad_cpu={:.1} fed_pad_gpu={:.1} \
              cache_hit={:.1} upload_direct={:.1} upload_padded={:.1} shadow_direct={:.1} shadow_pad_gpu={:.1} \
              shadow_pad_cpu={:.1} const_direct={:.1} const_padded={:.1} zeros={:.1}",
             s[0], s[1], s[11], s[2], s[3], s[4], s[5], s[6], s[10], s[7], s[8], s[9]
@@ -423,7 +423,7 @@ pub(crate) fn promoted_srv_report(frames: f64) {
         std::array::from_fn(|i| PROMOTED_TABLE_SRV_STATS[i].swap(0, Ordering::Relaxed) as f64 / frames);
     if t.iter().sum::<f64>() > 0.0 {
         tracing::info!(
-            "promoted table SRVs space2 (LARP_CARD_TIMES), per frame: raw_fed_hit={:.1} raw_fed_new={:.1} \
+            "promoted table SRVs space2 (MORFIN_CARD_TIMES), per frame: raw_fed_hit={:.1} raw_fed_new={:.1} \
              raw_staged={:.1} raw_cache={:.1} raw_other={:.1} tex_quick={:.1} tex_take={:.1} tex_other={:.1} \
              null_empty={:.1} shape_mismatch={:.1}",
             t[0], t[1], t[2], t[9], t[3], t[4], t[5], t[6], t[7], t[8]
@@ -432,7 +432,7 @@ pub(crate) fn promoted_srv_report(frames: f64) {
     let m: [f64; 16] = std::array::from_fn(|i| PROMOTED_MORE_STATS[i].swap(0, Ordering::Relaxed) as f64 / frames);
     if m.iter().sum::<f64>() > 0.0 {
         tracing::info!(
-            "promoted bundles, table UAVs and sampler tables (LARP_CARD_TIMES), per frame: bundle_hit={:.1} \
+            "promoted bundles, table UAVs and sampler tables (MORFIN_CARD_TIMES), per frame: bundle_hit={:.1} \
              bundle_made={:.1} bundle_views_copied={:.1} uav_bound={:.1} uav_null={:.1} \
              (null_slot={:.1} live_mismatch={:.1}) srv_live_mismatch={:.1} sampler_tables={:.1} \
              sampler_moved={:.1} uav_no_root={:.2} uav_outside_table={:.2} uav_no_record={:.2} \
@@ -837,9 +837,9 @@ impl Default for DrawFlags {
         Self {
             promoted_stage_cache: promoted_stage_cache_enabled(),
             bundle_record_cache: bundle_record_cache_enabled(),
-            bundle_runs: *RUNS.get_or_init(|| opt_flag("LARP_BUNDLE_RUNS")),
-            bundle_subranges: *SUBRANGES.get_or_init(|| opt_flag("LARP_BUNDLE_SUBRANGES")),
-            array_views: *ARRAYS.get_or_init(|| opt_flag("LARP_ARRAY_VIEWS")),
+            bundle_runs: *RUNS.get_or_init(|| opt_flag("MORFIN_BUNDLE_RUNS")),
+            bundle_subranges: *SUBRANGES.get_or_init(|| opt_flag("MORFIN_BUNDLE_SUBRANGES")),
+            array_views: *ARRAYS.get_or_init(|| opt_flag("MORFIN_ARRAY_VIEWS")),
             transient_mode: transient_mode(),
             cbv_scratch_reuse: State::cbv_scratch_reuse_enabled(),
         }
@@ -1748,7 +1748,7 @@ impl FlatBundleCache {
     fn lookup(&self, hash: u64, heap: usize, uav: bool, slots: &[u32]) -> Option<u32> {
         self.lookup_with(hash, heap, uav, slots, {
             static SUBRANGES: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-            *SUBRANGES.get_or_init(|| opt_flag("LARP_BUNDLE_SUBRANGES"))
+            *SUBRANGES.get_or_init(|| opt_flag("MORFIN_BUNDLE_SUBRANGES"))
         })
     }
 
@@ -1937,7 +1937,7 @@ impl BundleRecordCache {
 
 fn bundle_record_cache_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    !cfg!(feature = "diagnostics") && *ON.get_or_init(|| opt_flag("LARP_BUNDLE_RECORD_CACHE"))
+    !cfg!(feature = "diagnostics") && *ON.get_or_init(|| opt_flag("MORFIN_BUNDLE_RECORD_CACHE"))
 }
 
 fn resolve_bundle_entries(
@@ -2355,7 +2355,7 @@ impl PromotedStageCache {
 
 fn promoted_stage_cache_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| opt_flag("LARP_PROMOTED_STAGE_CACHE"))
+    *ON.get_or_init(|| opt_flag("MORFIN_PROMOTED_STAGE_CACHE"))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -3316,7 +3316,7 @@ enum TransientMode {
 fn transient_mode() -> TransientMode {
     static MODE: std::sync::OnceLock<TransientMode> = std::sync::OnceLock::new();
     *MODE.get_or_init(|| {
-        const FLAG: &str = "LARP_TRANSIENT_TABLE_CACHE";
+        const FLAG: &str = "MORFIN_TRANSIENT_TABLE_CACHE";
         if !opt_flag(FLAG) {
             TransientMode::Off
         } else if cfg!(feature = "diagnostics") || std::env::var(FLAG).is_ok_and(|v| v.trim().eq_ignore_ascii_case("probe")) {
@@ -3459,7 +3459,7 @@ enum TransientStorage {
 impl Default for TransientStorage {
     fn default() -> Self {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if *ON.get_or_init(|| opt_flag("LARP_COMPACT_TRANSIENT_CACHE")) {
+        if *ON.get_or_init(|| opt_flag("MORFIN_COMPACT_TRANSIENT_CACHE")) {
             Self::Compact(Vec::new())
         } else {
             Self::Legacy(Vec::new())
@@ -3650,7 +3650,7 @@ impl Default for StagedMemo {
             mru: [0; STAGED_MEMO_SETS / 64],
             epoch: 1,
             scope: StagedScope::default(),
-            enabled: *ON.get_or_init(|| opt_flag("LARP_STAGED_MEMO")),
+            enabled: *ON.get_or_init(|| opt_flag("MORFIN_STAGED_MEMO")),
         }
     }
 }
@@ -4669,7 +4669,7 @@ pub(crate) static HEAP_PASS_SETTLE_MICROS: AtomicU64 = AtomicU64::new(0);
 
 fn defer_wait() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| opt_flag("LARP_HEAP_PASS_DEFER_WAIT"))
+    *ON.get_or_init(|| opt_flag("MORFIN_HEAP_PASS_DEFER_WAIT"))
 }
 
 #[cfg(test)]
@@ -7329,7 +7329,7 @@ impl State {
             }
             // A program that reads title memory by address and traces no host structure walks
             // the console's structures, which nothing builds: the dispatch is dropped
-            // (`LARP_DROP_UNBUILT_RT=0` runs it).
+            // (`MORFIN_DROP_UNBUILT_RT=0` runs it).
             if plan.memory && !plan.structures && !crate::rt::walks_unbuilt(&stage.shader.hash) {
                 return false;
             }
@@ -8803,7 +8803,7 @@ impl State {
         CELLS_READ.with(|c| c.set((std::ptr::from_ref(list) as usize, target, after)));
     }
 
-    /// With `LARP_DUMP_DRAW_BYTES`, in a frame whose targets are dumped,
+    /// With `MORFIN_DUMP_DRAW_BYTES`, in a frame whose targets are dumped,
     /// after the draw's line in the frame's operations and before the draw:
     /// for each stage whose hash the switch names, the views its program
     /// reads, with where the host holds each one's bytes, to
@@ -9227,7 +9227,7 @@ impl State {
         text
     }
 
-    /// `LARP_WATCH_PICKS` (`crate::pickwatch`): for a stage of `p` that
+    /// `MORFIN_WATCH_PICKS` (`crate::pickwatch`): for a stage of `p` that
     /// is the watched program, the slots it picks by the indices in its
     /// table, each with what the host heap holds there now, and the four
     /// floats of its constants.
@@ -9933,13 +9933,13 @@ impl State {
             && !crate::regions::in_execute_read(address as usize, size as usize)
     }
 
-    /// Opt-in (`LARP_CBV_SCRATCH_REUSE=1`) until route benchmarks and the
+    /// Opt-in (`MORFIN_CBV_SCRATCH_REUSE=1`) until route benchmarks and the
     /// visual gate confirm cross-epoch CBV scratch revalidation.
     fn cbv_scratch_reuse_enabled() -> bool {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         *ON.get_or_init(|| {
-            let on = std::env::var("LARP_CBV_SCRATCH_REUSE").is_ok_and(|v| v.trim() == "1");
-            tracing::info!(on, "perf: revalidate deferred CBV scratch across indirect epochs (LARP_CBV_SCRATCH_REUSE)");
+            let on = std::env::var("MORFIN_CBV_SCRATCH_REUSE").is_ok_and(|v| v.trim() == "1");
+            tracing::info!(on, "perf: revalidate deferred CBV scratch across indirect epochs (MORFIN_CBV_SCRATCH_REUSE)");
             on
         })
     }
@@ -13720,7 +13720,7 @@ impl State {
                 crate::indirect::bound_guarded(list, (&args.buffer, offset), stride, max, count_arg)
                     .map(|(b, o)| {
                         static LOGGED: std::sync::Once = std::sync::Once::new();
-                        LOGGED.call_once(|| tracing::info!("RT lighting dispatch guard recorded (LARP_GUARD_RT_DISPATCH=1)"));
+                        LOGGED.call_once(|| tracing::info!("RT lighting dispatch guard recorded (MORFIN_GUARD_RT_DISPATCH=1)"));
                         (Some(b), o, kind, stride)
                     })
             } else {
@@ -15082,8 +15082,8 @@ mod tests {
     fn transient_storage_and_memo_follow_runtime_flags() {
         let state = State::default();
         assert_eq!(matches!(state.transient_tables.storage, TransientStorage::Compact(_)),
-            opt_flag("LARP_COMPACT_TRANSIENT_CACHE"));
-        assert_eq!(state.staged_memo.enabled, opt_flag("LARP_STAGED_MEMO"));
+            opt_flag("MORFIN_COMPACT_TRANSIENT_CACHE"));
+        assert_eq!(state.staged_memo.enabled, opt_flag("MORFIN_STAGED_MEMO"));
     }
 
     #[test]

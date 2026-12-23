@@ -47,7 +47,7 @@
 //! - [`DOM_LOADS`]: raw SRV loads are reused across dominated blocks while
 //!   every path between them preserves memory.
 //!
-//! Which passes run is `emit::shader_opt()` (`LARP_SHADER_OPT`), part of
+//! Which passes run is `emit::shader_opt()` (`MORFIN_SHADER_OPT`), part of
 //! the translation and so of the shader cache's key.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -101,58 +101,58 @@ pub const MODULE: u32 =
 /// Every pass.
 pub const ALL: u32 = MODULE | FIRST;
 
-/// `LARP_ABI_WIDE_LOADS` (default on; `0`, `off` or `false` turns it off):
+/// `MORFIN_ABI_WIDE_LOADS` (default on; `0`, `off` or `false` turns it off):
 /// raw buffer reads are widened across what cannot change a buffer (texture
 /// and output stores, stores to the code's own memory) and over a hole of
 /// two dwords, and reads of one 16-byte row of a constant buffer at computed
 /// addresses become one ([`Module::fuse_cbuffer_rows`]).
 pub(crate) fn abi_wide_loads() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| crate::emit::lower::env_switch_on("LARP_ABI_WIDE_LOADS"))
+    *ON.get_or_init(|| crate::emit::lower::env_switch_on("MORFIN_ABI_WIDE_LOADS"))
 }
 
-/// `LARP_NEXTGEN_CODEGEN` (default on; `0`, `off` or `false` turns it off):
+/// `MORFIN_NEXTGEN_CODEGEN` (default on; `0`, `off` or `false` turns it off):
 /// strengthened float finiteness bounds (dot/wave/quad/clamped min-max/exp/log),
 /// aligned 16-byte tagged-heap raw load widening, and exact algebraic/clamp/select
 /// strength reductions.
 pub(crate) fn nextgen_codegen() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| crate::emit::lower::env_switch_on("LARP_NEXTGEN_CODEGEN"))
+    *ON.get_or_init(|| crate::emit::lower::env_switch_on("MORFIN_NEXTGEN_CODEGEN"))
 }
 
-/// `LARP_EXACT_VIEW_ID` (default on; `0`, `off`, `false`, `no` turns it off):
+/// `MORFIN_EXACT_VIEW_ID` (default on; `0`, `off`, `false`, `no` turns it off):
 /// computes exact input-to-output scalar dependency bitmatrices for VS and PS
 /// and emits identical tables in `dx.viewIdState` and `PSV0`.
 pub(crate) fn exact_view_id() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| crate::emit::lower::env_switch_on("LARP_EXACT_VIEW_ID"))
+    *ON.get_or_init(|| crate::emit::lower::env_switch_on("MORFIN_EXACT_VIEW_ID"))
 }
 
-/// `LARP_WAVE32_INTRINSICS` (default on; `0`, `off`, `false`, `no` turns it off):
+/// `MORFIN_WAVE32_INTRINSICS` (default on; `0`, `off`, `false`, `no` turns it off):
 /// collapses Wave32 `waveActiveBallot` zero-comparisons to native `waveAnyTrue`
 /// / `waveAllTrue`, folds constant wave votes and false ballots, and extends
 /// quad/uniform shuffle folding to `.f32` and `quadReadLaneAt`/`quadOp`.
 pub(crate) fn wave32_intrinsics() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| crate::emit::lower::env_switch_on("LARP_WAVE32_INTRINSICS"))
+    *ON.get_or_init(|| crate::emit::lower::env_switch_on("MORFIN_WAVE32_INTRINSICS"))
 }
 
-/// `LARP_GFX_REG_OPT` (default on; `0`, `off` or `false` turns it off):
+/// `MORFIN_GFX_REG_OPT` (default on; `0`, `off` or `false` turns it off):
 /// pixel shader register pressure relief. Interpolators are sunk to first use
 /// ([`Module::sink_stage_inputs`]); bound resource handles do not count as
 /// live registers when selecting an optimization profile; and a pixel program
 /// whose pressure chooses `Balanced` automatically rematerializes cheap ops.
 pub(crate) fn gfx_reg_opt() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| crate::emit::lower::env_switch_on("LARP_GFX_REG_OPT"))
+    *ON.get_or_init(|| crate::emit::lower::env_switch_on("MORFIN_GFX_REG_OPT"))
 }
 
-/// `LARP_WAVE_UNIFORM_OPT` (default on; `0`, `off` or `false` turns it off):
+/// `MORFIN_WAVE_UNIFORM_OPT` (default on; `0`, `off` or `false` turns it off):
 /// loop-aware wave-uniformity analysis ([`Module::wave_uniformity`]) and
 /// broadcast folding in [`Module::fold_uniform_wave_reads`].
 pub(crate) fn wave_uniform_opt() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| crate::emit::lower::env_switch_on("LARP_WAVE_UNIFORM_OPT"))
+    *ON.get_or_init(|| crate::emit::lower::env_switch_on("MORFIN_WAVE_UNIFORM_OPT"))
 }
 
 /// What [`Module::wave_uniformity`] proved: the values that are one value
@@ -903,7 +903,7 @@ impl AdaObservation {
         TABLE
             .get_or_init(|| {
                 let mut table = FxHashMap::default();
-                let spec = std::env::var("LARP_ADA_FEEDBACK").unwrap_or_default();
+                let spec = std::env::var("MORFIN_ADA_FEEDBACK").unwrap_or_default();
                 for record in spec.split(',').take(256) {
                     let Some((key, data)) = record.trim().split_once('=') else {
                         continue;
@@ -985,19 +985,19 @@ impl Module {
         depth
     }
 
-    /// Whether `LARP_WAVE_UNIFORM_OPT` is on for this module, and whether
+    /// Whether `MORFIN_WAVE_UNIFORM_OPT` is on for this module, and whether
     /// its host is NVIDIA's.
     pub(super) fn wave_uniform_mode(&self) -> (bool, bool) {
         self.wave_uniform
             .unwrap_or_else(|| (wave_uniform_opt(), crate::emit::lower::host_nvidia()))
     }
 
-    /// Whether the passes of `LARP_ABI_WIDE_LOADS` run on this module.
+    /// Whether the passes of `MORFIN_ABI_WIDE_LOADS` run on this module.
     fn abi_wide(&self) -> bool {
         self.abi_wide.unwrap_or_else(abi_wide_loads)
     }
 
-    /// Whether the passes of `LARP_GFX_REG_OPT` run on this module: a pixel
+    /// Whether the passes of `MORFIN_GFX_REG_OPT` run on this module: a pixel
     /// program's, with the switch on.
     fn gfx_reg(&self) -> bool {
         self.pixel_stage && self.gfx_reg.unwrap_or_else(gfx_reg_opt)
@@ -2180,7 +2180,7 @@ impl Module {
         if passes & (FOLD | DEAD) == (FOLD | DEAD) && !self.blocks.is_empty() {
             static EXEC: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
             if !self.pixel_stage
-                && *EXEC.get_or_init(|| crate::emit::lower::env_switch_on("LARP_EXEC_CLEANUP"))
+                && *EXEC.get_or_init(|| crate::emit::lower::env_switch_on("MORFIN_EXEC_CLEANUP"))
                 && self.fold_exec_masks()
             {
                 self.prune();
@@ -2265,7 +2265,7 @@ impl Module {
             static TEXTURES: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
             if passes & DEAD != 0
                 && !self.blocks.is_empty()
-                && *TEXTURES.get_or_init(|| crate::emit::lower::env_switch_on("LARP_MATERIAL_READS"))
+                && *TEXTURES.get_or_init(|| crate::emit::lower::env_switch_on("MORFIN_MATERIAL_READS"))
             {
                 self.reuse_material_reads();
             }
@@ -2280,7 +2280,7 @@ impl Module {
         if passes & (LOADS | DEAD) == (LOADS | DEAD) {
             static FORWARD: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
             if self.abi_wide()
-                && *FORWARD.get_or_init(|| crate::emit::lower::env_switch_on("LARP_FORWARD_RAW_LANES"))
+                && *FORWARD.get_or_init(|| crate::emit::lower::env_switch_on("MORFIN_FORWARD_RAW_LANES"))
                 && self.forward_raw_lanes()
             {
                 self.drop_dead();
@@ -2300,8 +2300,8 @@ impl Module {
                 static OPTIONS: std::sync::OnceLock<(bool, bool)> = std::sync::OnceLock::new();
                 let (remat, schedule) = *OPTIONS.get_or_init(|| {
                     (
-                        crate::emit::lower::env_switch_on("LARP_REMATERIALIZE"),
-                        crate::emit::lower::env_switch_on("LARP_SCHED_LOADS"),
+                        crate::emit::lower::env_switch_on("MORFIN_REMATERIALIZE"),
+                        crate::emit::lower::env_switch_on("MORFIN_SCHED_LOADS"),
                     )
                 });
                 if remat || schedule {
@@ -2313,7 +2313,7 @@ impl Module {
             if passes & REUSE != 0 && self.gfx_reg() {
                 self.sink_stage_inputs();
                 static INPUTS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-                if *INPUTS.get_or_init(|| crate::emit::lower::env_switch_on("LARP_LOCAL_INPUTS")) {
+                if *INPUTS.get_or_init(|| crate::emit::lower::env_switch_on("MORFIN_LOCAL_INPUTS")) {
                     self.local_inputs();
                 }
             }
@@ -8813,7 +8813,7 @@ impl Module {
         }
         static IMPLICATIONS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         let implications =
-            *IMPLICATIONS.get_or_init(|| crate::emit::lower::env_switch_on("LARP_EXEC_EDGES"));
+            *IMPLICATIONS.get_or_init(|| crate::emit::lower::env_switch_on("MORFIN_EXEC_EDGES"));
         let yes_value = self.bool(true);
         let no_value = self.bool(false);
         for &b in &tree.order {
@@ -8893,7 +8893,7 @@ impl Module {
             return false;
         }
         static DYNAMIC: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        let dynamic = *DYNAMIC.get_or_init(|| crate::emit::lower::env_switch_on("LARP_HALF_INDEX"));
+        let dynamic = *DYNAMIC.get_or_init(|| crate::emit::lower::env_switch_on("MORFIN_HALF_INDEX"));
         if dynamic && let Some(&Op::Select(_, a, b)) = self.op_of(lane) {
             return self.same_half(a, console, depth - 1) && self.same_half(b, console, depth - 1);
         }
@@ -8931,7 +8931,7 @@ impl Module {
     fn shadow_cs_relief() -> bool {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         crate::emit::by_hash::current_hash() == 0x922e1d0ee1e19a85
-            && *ON.get_or_init(|| crate::emit::lower::env_switch_on("LARP_SHADOW_CS_RELIEF"))
+            && *ON.get_or_init(|| crate::emit::lower::env_switch_on("MORFIN_SHADOW_CS_RELIEF"))
     }
 
     fn schedule_room(peak: usize) -> bool {
@@ -9150,7 +9150,7 @@ impl Module {
             return;
         }
         static CASTS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if *CASTS.get_or_init(|| crate::emit::lower::env_switch_on("LARP_INPUT_CASTS")) {
+        if *CASTS.get_or_init(|| crate::emit::lower::env_switch_on("MORFIN_INPUT_CASTS")) {
             self.delay_input_casts();
         }
         let mut repl = vec![None; self.insts.len()];
@@ -9189,7 +9189,7 @@ impl Module {
 
     fn bindless_wide() -> bool {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        *ON.get_or_init(|| crate::emit::lower::env_switch_on("LARP_BINDLESS_WIDE"))
+        *ON.get_or_init(|| crate::emit::lower::env_switch_on("MORFIN_BINDLESS_WIDE"))
     }
 
     fn local_heap_values(&mut self) {
@@ -13132,7 +13132,7 @@ impl Module {
     }
 
     /// Computes exact input-to-output scalar dependencies for VS/PS graphics
-    /// stages (`LARP_EXACT_VIEW_ID`).
+    /// stages (`MORFIN_EXACT_VIEW_ID`).
     pub(crate) fn view_id_deps(
         &self,
         inputs: &[crate::emit::container::SigElement],
@@ -15657,9 +15657,9 @@ mod tests {
     #[ignore]
     fn validate_audit_shaders() {
         let dir =
-            std::env::var("LARP_AUDIT_DIR").unwrap_or_else(|_| r"F:\Temp\shader-audit".into());
-        let out_dir = std::env::var("LARP_AUDIT_OUT").ok();
-        if let Ok(wave) = std::env::var("LARP_AUDIT_MAX_WAVE") {
+            std::env::var("MORFIN_AUDIT_DIR").unwrap_or_else(|_| r"F:\Temp\shader-audit".into());
+        let out_dir = std::env::var("MORFIN_AUDIT_OUT").ok();
+        if let Ok(wave) = std::env::var("MORFIN_AUDIT_MAX_WAVE") {
             crate::emit::set_host_max_wave(wave.parse().expect("valid adapter wave size"));
         }
         let val_path = crate::emit::validator::Validator::default_path();

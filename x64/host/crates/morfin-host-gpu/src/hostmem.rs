@@ -373,12 +373,12 @@ fn title_wc_heap_use() -> Option<[u64; 3]> {
 
 /// How often the line is written.
 const EVERY: Duration = Duration::from_secs(30);
-/// How often the line is written when `LARP_MEM_LOG=1` is set in release builds.
+/// How often the line is written when `MORFIN_MEM_LOG=1` is set in release builds.
 const EVERY_MEM_LOG: Duration = Duration::from_secs(10);
 
 fn mem_log_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_MEM_LOG").as_deref() == Ok("1"))
+    *ON.get_or_init(|| std::env::var("MORFIN_MEM_LOG").as_deref() == Ok("1"))
 }
 
 /// When the line was last written, in milliseconds from [`START`]; whether

@@ -43,7 +43,7 @@ extern "C" fn morfin_host_opus_use_avx2() -> c_int {
     }
     c_int::from(*ENABLED.get_or_init(|| {
         audio_avx2(
-            std::env::var("LARP_OPUS_AVX2_SILK").ok().as_deref(),
+            std::env::var("MORFIN_OPUS_AVX2_SILK").ok().as_deref(),
             is_x86_feature_detected!("avx2"),
             is_x86_feature_detected!("fma"),
         )

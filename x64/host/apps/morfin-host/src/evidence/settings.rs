@@ -95,7 +95,7 @@ fn override_value(s: &Setting, text: &str) -> Option<f64> {
 fn numeric_nis_override_matches_named_sharpener() {
     let resolve = |value: &str| {
         Settings::resolve("", Console::SeriesX, |key| {
-            (key == "LARP_SHARPENER").then(|| value.to_owned())
+            (key == "MORFIN_SHARPENER").then(|| value.to_owned())
         })
         .unwrap()
     };
@@ -208,13 +208,13 @@ impl Settings {
             .get("graphics_quality_preset")
             .map_or_else(|| "default".to_owned(), ToString::to_string);
         let enabled = |key| values.get(key).is_some_and(|&v| v != 0.0);
-        let sync = env("LARP_VSYNC")
+        let sync = env("MORFIN_VSYNC")
             .is_some_and(|t| matches!(t.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true"));
         let lazy =
-            env("LARP_LAZY_PIPELINES").is_some_and(|t| matches!(t.trim(), "1" | "on" | "true"));
+            env("MORFIN_LAZY_PIPELINES").is_some_and(|t| matches!(t.trim(), "1" | "on" | "true"));
         let weather = weather(
-            env("LARP_WEATHER").as_deref(),
-            env("LARP_RAIN_FIX").as_deref(),
+            env("MORFIN_WEATHER").as_deref(),
+            env("MORFIN_RAIN_FIX").as_deref(),
         )?;
         let profile = match console {
             Console::SeriesX => "series-x",

@@ -59,7 +59,7 @@ pub const INTERFACES: &[Interface] = &[
 
 type This = *const Object;
 
-/// 1: enabled (HDR10 when `hdr = on` / `LARP_HDR=1` and the Windows display is in HDR),
+/// 1: enabled (HDR10 when `hdr = on` / `MORFIN_HDR=1` and the Windows display is in HDR),
 /// 2: disabled (SDR).
 extern "system" fn try_enable_hdr(_: This, preference: u32, info: *mut c_void) -> u32 {
     if let Some([min, max, max_full]) = morfin_host_gpu::hdr::display_info() {

@@ -295,7 +295,7 @@ fn submit_cut(this: This, lists: &[This], sent: usize) {
     let Some(host) = crate::host::host() else {
         return;
     };
-    // `LARP_SUBMIT_AHEAD`: detach host lists on the title thread and prepare/submit on the layer thread.
+    // `MORFIN_SUBMIT_AHEAD`: detach host lists on the title thread and prepare/submit on the layer thread.
     if crate::submitahead::on() {
         let began = std::time::Instant::now();
         let ahead = Ahead::take(this, lists);
@@ -378,7 +378,7 @@ fn submit_cut(this: This, lists: &[This], sent: usize) {
     release_held(false, Releaser::Queue);
 }
 
-/// `LARP_SUBMIT_AHEAD` (`crate::submitahead`): detached title submission sent on the layer thread.
+/// `MORFIN_SUBMIT_AHEAD` (`crate::submitahead`): detached title submission sent on the layer thread.
 /// Ported from LarpCity PR #5706 (GPL-3.0-or-later), adapted to VODKA's
 /// queue (`VecDeque<Held>` with the `WAITING_LEN` mirror).
 pub(crate) struct Ahead {
@@ -482,7 +482,7 @@ pub(crate) fn release_held(all: bool, by: Releaser) {
     // drain_held takes its snapshot under WAITING after acquiring
     // RELEASING. A second check here would race the same removals.
     let _zones = crate::submitzones::enter(crate::submitzones::Place::Release);
-    // `LARP_OPT_RELEASE_HELD`: passes that do not wait for another.
+    // `MORFIN_OPT_RELEASE_HELD`: passes that do not wait for another.
     if crate::renderopt::release_held() {
         release_held_flagged(all, by);
         return;
@@ -504,7 +504,7 @@ pub(crate) fn release_held(all: bool, by: Releaser) {
 /// in its turn. Every holder of [`RELEASING`] does so ([`release`] too).
 static RECHECK: AtomicBool = AtomicBool::new(false);
 
-/// [`release_held`] with `LARP_OPT_RELEASE_HELD`: a title queue call, the
+/// [`release_held`] with `MORFIN_OPT_RELEASE_HELD`: a title queue call, the
 /// helper and the value watcher, not forcing, leave at a held lock (the
 /// flag set); a fence signal and the present wait for it as before.
 fn release_held_flagged(all: bool, by: Releaser) {
@@ -837,7 +837,7 @@ extern "system" fn release(this: This) -> u32 {
         WAITING_LEN.store(waiting.len(), Ordering::Release);
         (one, waiting)
     });
-    // `LARP_OPT_RELEASE_HELD`: a holder of `RELEASING` too, so it reads the
+    // `MORFIN_OPT_RELEASE_HELD`: a holder of `RELEASING` too, so it reads the
     // flag a pass that left it set ([`RECHECK`]).
     if crate::renderopt::release_held() && RECHECK.load(Ordering::SeqCst) {
         release_held(false, Releaser::Queue);
@@ -1165,13 +1165,13 @@ pub fn on_present(hook: fn()) {
 }
 
 /// Opt-in comparison in a disposable save profile. All phase numbers
-/// refer to the same game presents used by LARP_CAPTURE_FRAMES.
+/// refer to the same game presents used by MORFIN_CAPTURE_FRAMES.
 pub fn picture_trial_phase() -> Option<u64> {
     static TRIAL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     if !*TRIAL.get_or_init(|| {
         std::env::var("MORFIN_PICTURE_TEST").as_deref() == Ok("1")
             && std::env::var("MORFIN_FRAME_TIMES").as_deref() == Ok("1")
-            && std::env::var_os("LARP_DATA_DIR").is_some()
+            && std::env::var_os("MORFIN_DATA_DIR").is_some()
     }) {
         return None;
     }
@@ -1189,7 +1189,7 @@ pub fn distance_trial_phase() -> Option<(u64, bool)> {
             _ => return None,
         };
         (std::env::var("MORFIN_FRAME_TIMES").as_deref() == Ok("1")
-            && std::env::var_os("LARP_DATA_DIR").is_some())
+            && std::env::var_os("MORFIN_DATA_DIR").is_some())
         .then_some(paired)
     }))?;
     let phase = distance_phase(presented())?;

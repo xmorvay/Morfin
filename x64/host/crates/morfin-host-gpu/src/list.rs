@@ -429,7 +429,7 @@ static IDLE_INDIRECT_BYTES: [std::sync::atomic::AtomicU64; 2] =
 
 fn idle_indirect_cap() -> u64 {
     static MB: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
-    MB.get_or_init(|| std::env::var("LARP_IDLE_INDIRECT_CAP_MB").ok()?.trim().parse().ok())
+    MB.get_or_init(|| std::env::var("MORFIN_IDLE_INDIRECT_CAP_MB").ok()?.trim().parse().ok())
         .unwrap_or_else(|| if crate::cardmem::tight_budget() { 16 } else { 32 })
         .saturating_mul(1 << 20)
 }
@@ -2631,7 +2631,7 @@ mod state {
     /// this thread (`crate::rootsize::bound`; 0: none, and always 0 on a
     /// build without the hooks): it goes with the view to the draws that
     /// use it. Diagnostics: the bind is counted, and with
-    /// `LARP_WRITERS=1` its binder noted, apart if the hooks are in and
+    /// `MORFIN_WRITERS=1` its binder noted, apart if the hooks are in and
     /// gave no size.
     pub(super) fn root_size(compute: bool, uav: bool, slot: u32, address: u64) -> u64 {
         let size = crate::rootsize::bound(compute, uav, slot, address);
@@ -3439,12 +3439,12 @@ pub fn translator_priority() -> i32 {
 }
 
 /// Whether list calls are written down and translated by threads of ours
-/// (`LARP_DEFER_LISTS=1`/`auto`).
+/// (`MORFIN_DEFER_LISTS=1`/`auto`).
 pub(crate) fn thin_on() -> bool {
     thin::on()
 }
 
-/// A frame the title presented (`LARP_DEFER_LISTS=auto` chooses who
+/// A frame the title presented (`MORFIN_DEFER_LISTS=auto` chooses who
 /// translates from them).
 pub(crate) fn thin_frame(now: std::time::Instant) {
     thin::frame(now);

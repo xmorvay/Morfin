@@ -77,7 +77,7 @@ fn validate(shader: &HostShader) {
         Ok(mut v) => v
             .validate(&mut shader.dxil.clone())
             .expect("DXIL validation"),
-        Err(e) if std::env::var_os("LARP_DXIL").is_some() => panic!("LARP_DXIL: {e}"),
+        Err(e) if std::env::var_os("MORFIN_DXIL").is_some() => panic!("MORFIN_DXIL: {e}"),
         Err(_) => {}
     }
 }

@@ -23,17 +23,17 @@ fn configure_pacing(cmd: &mut Command, profile: &Profile, d3d12: bool) {
     // keep one image on screen while two copies are in flight. Keep Reflex
     // and the frame cap independent of the queue depth.
     if profile.overlap_frames() {
-        default(cmd, "LARP_SL_BUFFERS", "3");
-        default(cmd, "LARP_PRESENT_MAX_INFLIGHT", "2");
+        default(cmd, "MORFIN_SL_BUFFERS", "3");
+        default(cmd, "MORFIN_PRESENT_MAX_INFLIGHT", "2");
     }
     if profile.value("display.submit_ahead") == Some("true") {
-        default(cmd, "LARP_SUBMIT_AHEAD", "1");
+        default(cmd, "MORFIN_SUBMIT_AHEAD", "1");
     }
     if profile.value("display.frame_pacing") == Some("game") {
-        default(cmd, "LARP_SL_REFLEX_SLEEP", "game");
+        default(cmd, "MORFIN_SL_REFLEX_SLEEP", "game");
     }
     if profile.value("display.texture_residency") == Some("immediate") {
-        default(cmd, "LARP_ASYNC_RESIDENT", "0");
+        default(cmd, "MORFIN_ASYNC_RESIDENT", "0");
     }
 }
 
@@ -108,16 +108,16 @@ fn run_inner(
     let d3d12 = !compose && world.is_none() && frame.is_none();
     let console = console_profile(profile.value("display.console_profile"), d3d12);
     let mut cmd = Command::new(host);
-    if env::var_os("LARP_RESOLUTION").is_none() {
+    if env::var_os("MORFIN_RESOLUTION").is_none() {
         if let Some(size) = output_size(profile.value("display.resolution"), console, d3d12)? {
-            cmd.env("LARP_RESOLUTION", size);
+            cmd.env("MORFIN_RESOLUTION", size);
         }
     }
     cmd.current_dir(bin)
         .arg("run")
         .arg(folder.join(morfin_loader::windows::EXECUTABLE))
         .args(["--console", console])
-        .env("LARP_GAME_DIR", &folder);
+        .env("MORFIN_GAME_DIR", &folder);
     if let Some(frame) = frame {
         configure_frame(&mut cmd, frame);
     } else {
@@ -127,9 +127,9 @@ fn run_inner(
         cmd.arg("--execute");
     }
     for (name, sub) in [
-        ("LARP_DATA_DIR", "data"),
-        ("LARP_CACHE_DIR", "cache"),
-        ("LARP_MODS_DIR", "mods"),
+        ("MORFIN_DATA_DIR", "data"),
+        ("MORFIN_CACHE_DIR", "cache"),
+        ("MORFIN_MODS_DIR", "mods"),
     ] {
         let dir = env::var_os(name)
             .map(PathBuf::from)
@@ -139,15 +139,15 @@ fn run_inner(
         cmd.env(name, dir);
     }
     for (key, dir) in [
-        ("LARP_STREAMLINE_DIR", "streamline"),
-        ("LARP_DLSS_PATH", "dlss"),
-        ("LARP_SHADER_REPLACE", "shader-replace"),
+        ("MORFIN_STREAMLINE_DIR", "streamline"),
+        ("MORFIN_DLSS_PATH", "dlss"),
+        ("MORFIN_SHADER_REPLACE", "shader-replace"),
     ] {
         if bin.join(dir).is_dir() {
             default(&mut cmd, key, bin.join(dir));
         }
     }
-    default(&mut cmd, "LARP_LAZY_PIPELINES", "1");
+    default(&mut cmd, "MORFIN_LAZY_PIPELINES", "1");
     configure_pacing(&mut cmd, &profile, d3d12);
     if d3d12 && profile.value("display.colour_filter") == Some("true") {
         default(&mut cmd, "MORFIN_SDR_COLOUR", "1");
@@ -156,8 +156,8 @@ fn run_inner(
         default(&mut cmd, "MORFIN_TREE_LOD", level.to_string());
     }
     match profile.value("display.texture_detail") {
-        Some("half") => default(&mut cmd, "LARP_TEXTURE_DETAIL", "1 level down"),
-        Some("quarter") => default(&mut cmd, "LARP_TEXTURE_DETAIL", "2 levels down"),
+        Some("half") => default(&mut cmd, "MORFIN_TEXTURE_DETAIL", "1 level down"),
+        Some("quarter") => default(&mut cmd, "MORFIN_TEXTURE_DETAIL", "2 levels down"),
         _ => {}
     }
     if let Some(level @ ("fewer" | "fewest")) = profile.value("display.small_objects") {
@@ -167,23 +167,23 @@ fn run_inner(
         && world.is_none()
         && profile.value("display.load_ray_tracing") == Some("false")
     {
-        default(&mut cmd, "LARP_RT", "off");
+        default(&mut cmd, "MORFIN_RT", "off");
     }
     if profile.value("title.turkish_subtitles") == Some("false") {
         default(&mut cmd, "MORFIN_NATIVE_SUBTITLES", "0");
     }
     let tr_q = profile.tr_q();
     if tr_q {
-        default(&mut cmd, "LARP_MNK", "1");
-        default(&mut cmd, "LARP_PROMPTS", "keys");
+        default(&mut cmd, "MORFIN_MNK", "1");
+        default(&mut cmd, "MORFIN_PROMPTS", "keys");
     }
-    if tr_q && env::var_os("LARP_MNK_BINDINGS").is_none() {
+    if tr_q && env::var_os("MORFIN_MNK_BINDINGS").is_none() {
         let src = bin.join("config/bindings-trq.ini");
         let dst = local.join("bindings-trq.ini");
         if src.is_file() {
             fs::create_dir_all(&local)?;
             crate::bindings::sync(&src, &dst).context("TR-Q tuşları güncellenemedi")?;
-            cmd.env("LARP_MNK_BINDINGS", dst);
+            cmd.env("MORFIN_MNK_BINDINGS", dst);
         }
     }
     let status = crate::console::run(&mut cmd).context("Morfin.exe başlatılamadı")?;
@@ -196,7 +196,7 @@ fn configure_renderer(cmd: &mut Command, compose: bool, world: Option<&str>) {
     // Do not let an inherited world mode override an explicit renderer switch.
     cmd.env_remove("MORFIN_VK_WORLD");
     if let Some(mode) = world.filter(|_| compose) {
-        cmd.env("MORFIN_VK_WORLD", mode).env("LARP_RT", "hardware");
+        cmd.env("MORFIN_VK_WORLD", mode).env("MORFIN_RT", "hardware");
     }
 }
 
@@ -207,7 +207,7 @@ fn configure_frame(cmd: &mut Command, frame: u64) {
         .env("MORFIN_MESH_HANDOFF", "0")
         .env("MORFIN_NATIVE_COMPARE", "0")
         .env("MORFIN_COLOR_PROBE", "0")
-        .env("LARP_RT", "hardware");
+        .env("MORFIN_RT", "hardware");
 }
 
 #[cfg(test)]
@@ -224,8 +224,8 @@ mod tests {
                 let mut cmd = Command::new("Morfin.exe");
                 configure_pacing(&mut cmd, &profile, dx);
                 for (key, expected) in [
-                    ("LARP_SL_BUFFERS", "3"),
-                    ("LARP_PRESENT_MAX_INFLIGHT", "2"),
+                    ("MORFIN_SL_BUFFERS", "3"),
+                    ("MORFIN_PRESENT_MAX_INFLIGHT", "2"),
                 ] {
                     let set = dx && value == "2" && env::var_os(key).is_none();
                     assert_eq!(
@@ -233,7 +233,7 @@ mod tests {
                         set.then_some((OsStr::new(key), Some(OsStr::new(expected))))
                     );
                 }
-                assert!(!cmd.get_envs().any(|(key, _)| key == "LARP_SL_REFLEX_SLEEP"));
+                assert!(!cmd.get_envs().any(|(key, _)| key == "MORFIN_SL_REFLEX_SLEEP"));
             }
         }
         Ok(())
@@ -249,7 +249,7 @@ mod tests {
             for dx in [false, true] {
                 let mut cmd = Command::new("Morfin.exe");
                 configure_pacing(&mut cmd, &profile, dx);
-                let key = "LARP_SUBMIT_AHEAD";
+                let key = "MORFIN_SUBMIT_AHEAD";
                 let set = dx && value.ends_with("true") && env::var_os(key).is_none();
                 assert_eq!(
                     cmd.get_envs().find(|(k, _)| *k == key),
@@ -280,8 +280,8 @@ mod tests {
                 let mut cmd = Command::new("Morfin.exe");
                 configure_pacing(&mut cmd, &profile, d3d12);
                 for (opt, key, value) in [
-                    (game, "LARP_SL_REFLEX_SLEEP", "game"),
-                    (immediate, "LARP_ASYNC_RESIDENT", "0"),
+                    (game, "MORFIN_SL_REFLEX_SLEEP", "game"),
+                    (immediate, "MORFIN_ASYNC_RESIDENT", "0"),
                 ] {
                     let override_set = d3d12 && opt && env::var_os(key).is_none();
                     let actual = cmd.get_envs().find(|(k, _)| *k == key);

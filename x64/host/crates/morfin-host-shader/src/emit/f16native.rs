@@ -1,4 +1,4 @@
-//! `LARP_F16_NATIVE`: the console's 16-bit float results, narrowed from the
+//! `MORFIN_F16_NATIVE`: the console's 16-bit float results, narrowed from the
 //! f32 the lowering computes them in, by a shorter sequence that gives the
 //! same bits as the emulation (`Lower::f16_emulated`) for every input.
 //!
@@ -65,13 +65,13 @@ fn parse(v: Option<&str>) -> (F16Native, Option<String>) {
 pub fn f16_native_setting() -> (F16Native, Option<&'static str>) {
     static SET: std::sync::OnceLock<(F16Native, Option<&'static str>)> = std::sync::OnceLock::new();
     *SET.get_or_init(|| {
-        let v = std::env::var_os("LARP_F16_NATIVE");
+        let v = std::env::var_os("MORFIN_F16_NATIVE");
         let (mode, unknown) = parse(v.as_ref().map(|v| v.to_string_lossy()).as_deref());
         (mode, unknown.map(|u| &*Box::leak(u.into_boxed_str())))
     })
 }
 
-/// The mode translations run in (`LARP_F16_NATIVE`).
+/// The mode translations run in (`MORFIN_F16_NATIVE`).
 pub fn f16_native() -> F16Native {
     f16_native_setting().0
 }
@@ -253,7 +253,7 @@ pub fn summary() -> Option<String> {
         .map(|p| format!("{:016x} {:?} {}", p.hash, p.stage, p.sites.total().sites))
         .collect();
     Some(format!(
-        "f16 narrowing (LARP_F16_NATIVE={}, {}): programs translated this run {} ({} with a narrowing{}); \
+        "f16 narrowing (MORFIN_F16_NATIVE={}, {}): programs translated this run {} ({} with a narrowing{}); \
          narrowings {} (exact-valued {}, toward zero {}); would be replaced {}, replaced {}, kept in the emulation 0 \
          (no reason left: every kind has an exact short form); operations at them emitted {} (emulation {} / short \
          form {} by the per-site code count); by producing operation: {}; top 20 programs by narrowings (hash stage \

@@ -247,13 +247,13 @@ mod tests {
 
         // A poll reads live settings and the host's devices: give it a process of
         // its own, with no PlayStation HID reads and no bindings file.
-        const CHILD: &str = "LARP_TEST_STICK_RESPONSE";
+        const CHILD: &str = "MORFIN_TEST_STICK_RESPONSE";
         if std::env::var_os(CHILD).is_none() {
             let output = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", std::thread::current().name().unwrap(), "--nocapture"])
                 .env(CHILD, "1")
-                .env("LARP_DUALSENSE", "0")
-                .env("LARP_MNK", "0")
+                .env("MORFIN_DUALSENSE", "0")
+                .env("MORFIN_MNK", "0")
                 .output()
                 .unwrap();
             let stdout = String::from_utf8_lossy(&output.stdout);

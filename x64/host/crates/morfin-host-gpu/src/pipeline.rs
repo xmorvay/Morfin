@@ -63,7 +63,7 @@ pub(crate) struct ComputeHead {
 /// Read only when initializing a cache, never on a cache hit.
 pub(crate) fn hot_flags_cache() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| !std::env::var_os("LARP_HOT_FLAGS_CACHE").is_some_and(|v| v == "0"))
+    *ON.get_or_init(|| !std::env::var_os("MORFIN_HOT_FLAGS_CACHE").is_some_and(|v| v == "0"))
 }
 
 /// Non-owning shortcut to an immutable OnceLock result, including a terminal
@@ -163,7 +163,7 @@ fn shed_dxil_enabled_from(val: Option<&str>) -> bool {
 }
 fn shed_dxil_enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| shed_dxil_enabled_from(std::env::var("LARP_SHED_DXIL").ok().as_deref()))
+    *ON.get_or_init(|| shed_dxil_enabled_from(std::env::var("MORFIN_SHED_DXIL").ok().as_deref()))
 }
 /// Late pipelines can translate again if the entry disappeared after shedding.
 fn reload_dxil(container: &[u8], quad: bool) -> Option<Arc<[u8]>> {
@@ -392,9 +392,9 @@ impl Shader {
                     done = Ok(t);
                     without = true;
                 }
-                // `LARP_SHADER_SAVE=<dir>`: each shader as the title gave it (`.cdxil`) and as
+                // `MORFIN_SHADER_SAVE=<dir>`: each shader as the title gave it (`.cdxil`) and as
                 // translated (`.dxil`), by the hash crash reports name it with
-                if let Some(dir) = std::env::var_os("LARP_SHADER_SAVE") {
+                if let Some(dir) = std::env::var_os("MORFIN_SHADER_SAVE") {
                     let dir = std::path::PathBuf::from(dir);
                     let _ = std::fs::create_dir_all(&dir);
                     let stem = format!("{}.{}", self.hash, self.stage);
@@ -1090,7 +1090,7 @@ fn parse_skip_hashes(value: &str) -> Vec<String> {
             } else {
                 tracing::warn!(
                     hash,
-                    "LARP_SKIP_PIPELINES: expects 16-digit shader hashes, this one is ignored"
+                    "MORFIN_SKIP_PIPELINES: expects 16-digit shader hashes, this one is ignored"
                 );
                 None
             }
@@ -1108,7 +1108,7 @@ fn skipped_shader(shaders: &[Arc<Shader>]) -> Option<&str> {
         return None;
     }
     let hashes = HASHES.get_or_init(|| {
-        let value = std::env::var("LARP_SKIP_PIPELINES").unwrap_or_default();
+        let value = std::env::var("MORFIN_SKIP_PIPELINES").unwrap_or_default();
         let hashes = parse_skip_hashes(&value);
         if hot_flags_cache() {
             HAS_SKIPPED_SHADERS.store(if hashes.is_empty() { 1 } else { 2 }, Ordering::Relaxed);
@@ -1130,7 +1130,7 @@ fn find_skipped<'a>(shaders: &'a [Arc<Shader>], hashes: &[String]) -> Option<&'a
 
 #[test]
 fn hot_flags_follow_the_runtime_switch_and_preserve_terminal_results() {
-    let enabled = std::env::var_os("LARP_HOT_FLAGS_CACHE").as_deref() != Some(std::ffi::OsStr::new("0"));
+    let enabled = std::env::var_os("MORFIN_HOT_FLAGS_CACHE").as_deref() != Some(std::ffi::OsStr::new("0"));
     assert_eq!(hot_flags_cache(), enabled);
     static SUCCESS: Option<u32> = Some(42);
     static FAILURE: Option<u32> = None;
@@ -1598,10 +1598,10 @@ pub fn left_out_on_amd(hash: &str) -> bool {
 /// Shader translation and pipeline creation can share a deferred list
 /// worker's stack (#481). Reserve 8 MiB by default, or 64 MiB on Wine
 /// for vkd3d's DXIL-to-SPIR-V compiler (PR #204). An explicit zero in
-/// LARP_WORKER_STACK_MB leaves the stack size to Rust.
+/// MORFIN_WORKER_STACK_MB leaves the stack size to Rust.
 pub fn worker_builder() -> std::thread::Builder {
     let builder = std::thread::Builder::new();
-    let mb = worker_stack_mb(crate::host::on_wine(), std::env::var("LARP_WORKER_STACK_MB").ok().as_deref());
+    let mb = worker_stack_mb(crate::host::on_wine(), std::env::var("MORFIN_WORKER_STACK_MB").ok().as_deref());
     if mb == 0 { builder } else { builder.stack_size(mb << 20) }
 }
 

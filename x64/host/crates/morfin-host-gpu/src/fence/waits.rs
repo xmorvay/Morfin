@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 /// Called during hook setup so waiters only read the cached switch.
 pub fn enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var("LARP_LOG_FENCE_WAITS").as_deref() == Ok("1"))
+    *ENABLED.get_or_init(|| std::env::var("MORFIN_LOG_FENCE_WAITS").as_deref() == Ok("1"))
 }
 
 // Keep count and elapsed microseconds in one swap so a racing present

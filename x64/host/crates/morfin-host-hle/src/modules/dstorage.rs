@@ -737,7 +737,7 @@ fn scheduler() -> Option<&'static Scheduler> {
         });
         let parallelism = std::thread::available_parallelism().map_or(4, |n| n.get());
         let ecores = crate::modules::placement::background_ecores_count();
-        let explicit = std::env::var("LARP_DSTORAGE_WORKERS")
+        let explicit = std::env::var("MORFIN_DSTORAGE_WORKERS")
             .or_else(|_| std::env::var("DARNER_DSTORAGE_WORKERS"))
             .ok()
             .and_then(|n| n.trim().parse::<usize>().ok());
@@ -750,7 +750,7 @@ fn scheduler() -> Option<&'static Scheduler> {
             }
         };
         let guard = starvation_guard(
-            std::env::var("LARP_DSTORAGE_STARVATION_GUARD").ok().as_deref(),
+            std::env::var("MORFIN_DSTORAGE_STARVATION_GUARD").ok().as_deref(),
             parallelism,
             ecores,
             explicit.is_some(),
@@ -896,7 +896,7 @@ fn work(scheduler: &'static Scheduler, burst: bool, reader: usize, guard: bool) 
     crate::modules::placement::bind_background_ecores(true);
     static PRIORITY: OnceLock<(i32, bool)> = OnceLock::new();
     let (primary, auto) = *PRIORITY.get_or_init(|| {
-        let asked = std::env::var("LARP_DSTORAGE_PRIORITY").ok();
+        let asked = std::env::var("MORFIN_DSTORAGE_PRIORITY").ok();
         (
             worker_priority(asked.as_deref(), morfin_host_gpu::list::translator_priority),
             asked.is_none(),
@@ -1912,16 +1912,16 @@ fn inflate(source: &[u8], out: &mut [u8]) -> Result<usize, HRESULT> {
 }
 
 /// Whether `libdeflate` is used for whole-buffer zlib decompression (default ON;
-/// set `LARP_INFLATE=zlib` to fall back to `zlib-rs`).
+/// set `MORFIN_INFLATE=zlib` to fall back to `zlib-rs`).
 fn use_libdeflate() -> bool {
     static USE: OnceLock<bool> = OnceLock::new();
     *USE.get_or_init(|| {
         let on = !matches!(
-            std::env::var("LARP_INFLATE").as_deref().map(str::trim),
+            std::env::var("MORFIN_INFLATE").as_deref().map(str::trim),
             Ok("zlib") | Ok("zlib-rs") | Ok("0")
         );
         if on {
-            tracing::info!("dstorage: zlib streams inflated with libdeflate 1.27 (set LARP_INFLATE=zlib for zlib-rs)");
+            tracing::info!("dstorage: zlib streams inflated with libdeflate 1.27 (set MORFIN_INFLATE=zlib for zlib-rs)");
         }
         on
     })
@@ -3298,7 +3298,7 @@ mod queue_tests {
         use std::io::Write;
 
         // Start with an unopened store and fresh process-wide BCPack tables.
-        const CHILD: &str = "LARP_TEST_DSTORAGE_COLD_BCPACK";
+        const CHILD: &str = "MORFIN_TEST_DSTORAGE_COLD_BCPACK";
         if std::env::var_os(CHILD).is_none() {
             let output = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", std::thread::current().name().unwrap(), "--nocapture"])

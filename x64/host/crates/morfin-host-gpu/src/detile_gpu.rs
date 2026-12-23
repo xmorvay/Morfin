@@ -279,13 +279,13 @@ fn make_pass_for(device: &ID3D12Device) -> windows::core::Result<Pass> {
     }
 }
 
-/// Whether GPU detiling is on: `LARP_GPU_DETILE=0` (or `off`) is the
+/// Whether GPU detiling is on: `MORFIN_GPU_DETILE=0` (or `off`) is the
 /// kill-switch and keeps every mip on the CPU detile path. Read once; the
 /// switch is runtime-only and never enters a shader-cache key (the shader
 /// here is an internal FXC `cs_5_1` helper, not a title pipeline).
 pub(crate) fn enabled() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| crate::enabled_by_default("LARP_GPU_DETILE"))
+    *ON.get_or_init(|| crate::enabled_by_default("MORFIN_GPU_DETILE"))
 }
 
 fn make_scratch(size: u64) -> Option<ID3D12Resource> {
@@ -490,7 +490,7 @@ fn parameters(layout: &Layout, mip: u32, row_pitch: u32) -> Option<[u32; 24]> {
     Some(params)
 }
 
-// Runtime recording only, outside the manifest's LARP_ inputs.
+// Runtime recording only, outside the manifest's MORFIN_ inputs.
 fn batch_setting(value: Option<&str>) -> bool {
     !value.is_some_and(|v| ["0", "off", "false", "no"].iter().any(|s| v.trim().eq_ignore_ascii_case(s)))
 }

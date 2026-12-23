@@ -342,10 +342,10 @@ fn env(s: &Setting) -> Option<(String, f64)> {
     };
     match value {
         Some(v) => Some((text.trim().to_owned(), v)),
-        None if var == "LARP_FRAME_RATE" => {
+        None if var == "MORFIN_FRAME_RATE" => {
             tracing::warn!(
                 "settings: ignoring {var}={text}. Use an integer from 1 to 1000 FPS. \
-                 Zero does not remove the cap. To raise it above 60 FPS, set LARP_FRAME_RATE=120."
+                 Zero does not remove the cap. To raise it above 60 FPS, set MORFIN_FRAME_RATE=120."
             );
             None
         }
@@ -1058,9 +1058,9 @@ pub unsafe fn applying(block: *mut u8) {
                         o.number(was)
                     ));
                 }
-                if o.def.env == Some("LARP_FRAME_RATE") && o.env.is_some() && was != v {
+                if o.def.env == Some("MORFIN_FRAME_RATE") && o.env.is_some() && was != v {
                     println!(
-                        "frame rate     the title's settings held a cap of {was} frames a second: made {v} (LARP_FRAME_RATE)"
+                        "frame rate     the title's settings held a cap of {was} frames a second: made {v} (MORFIN_FRAME_RATE)"
                     );
                 }
             }
@@ -1561,9 +1561,9 @@ fn parse_hdr_refresh(value: &str) -> bool {
 fn hdr_refresh_enabled() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ENABLED.get_or_init(|| {
-        let enabled = std::env::var("LARP_HDR_REFRESH").map_or(true, |v| parse_hdr_refresh(&v));
+        let enabled = std::env::var("MORFIN_HDR_REFRESH").map_or(true, |v| parse_hdr_refresh(&v));
         if !enabled {
-            println!("settings       startup HDR refresh disabled by LARP_HDR_REFRESH");
+            println!("settings       startup HDR refresh disabled by MORFIN_HDR_REFRESH");
         }
         enabled
     })
@@ -1591,7 +1591,7 @@ fn hdr_startup(available: bool, active: bool) -> HdrStartup {
 /// step once the renderer's initialization or listener ordering is understood.
 /// Setting unchanged values has no effect. After two seconds of world draws,
 /// change black level for one frame, then restore it even if HDR goes inactive.
-/// `LARP_HDR_REFRESH=0` disables the workaround for diagnosis.
+/// `MORFIN_HDR_REFRESH=0` disables the workaround for diagnosis.
 ///
 /// # Safety
 /// As [`asking`].
@@ -1955,7 +1955,7 @@ mod tests {
         assert!(file::default_text().contains("perf_alerts = default\n"));
 
         // The advisor's mode is global: check it in a child of its own.
-        const CHILD: &str = "LARP_TEST_PERF_ALERTS";
+        const CHILD: &str = "MORFIN_TEST_PERF_ALERTS";
         if std::env::var(CHILD).is_err() {
             let output = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", std::thread::current().name().unwrap(), "--nocapture"])
@@ -2013,13 +2013,13 @@ mod tests {
         use std::fs;
 
         // Isolate the menu state and environment from concurrent settings tests.
-        const CHILD: &str = "LARP_TEST_PANEL_SCALE";
+        const CHILD: &str = "MORFIN_TEST_PANEL_SCALE";
         let Ok(case) = std::env::var(CHILD) else {
             for value in ["50", "1.236"] {
                 let output = std::process::Command::new(std::env::current_exe().unwrap())
                     .args(["--exact", std::thread::current().name().unwrap(), "--nocapture"])
                     .env(CHILD, value)
-                    .env("LARP_PANEL_SCALE", value)
+                    .env("MORFIN_PANEL_SCALE", value)
                     .output()
                     .unwrap();
                 let stdout = String::from_utf8_lossy(&output.stdout);
@@ -2080,7 +2080,7 @@ mod tests {
         let def = SETTINGS.iter().find(|d| d.target == Target::HdrPaperWhite).unwrap();
         assert!(file::default_text().contains("hdr_paper_white = default\n"));
         assert_eq!(parse(def, "190"), None);
-        if std::env::var_os("LARP_HDR_PAPER_WHITE").is_some() || std::env::var_os("DARNER_HDR_PAPER_WHITE").is_some() {
+        if std::env::var_os("MORFIN_HDR_PAPER_WHITE").is_some() || std::env::var_os("DARNER_HDR_PAPER_WHITE").is_some() {
             return;
         }
         for (text, nits) in [("203", 203.0), ("80", 80.0), ("default", 150.0)] {

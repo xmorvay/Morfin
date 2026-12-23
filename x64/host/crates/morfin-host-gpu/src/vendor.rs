@@ -92,20 +92,20 @@ impl TranslatorPolicy {
         Self {
             wine,
             // VGLALALA, vodka-rdna #164. Keep Wine on the original CFG.
-            join_edges: match read("LARP_JOIN_EDGES").as_deref().map(str::trim) {
+            join_edges: match read("MORFIN_JOIN_EDGES").as_deref().map(str::trim) {
                 Ok("1") => true,
                 Ok("0") => false,
                 _ => native_amd,
             },
-            loop_exit: enabled("LARP_LOOP_EXIT"),
-            uniform_first_lane: enabled("LARP_UNIFORM_FIRST_LANE"),
+            loop_exit: enabled("MORFIN_LOOP_EXIT"),
+            uniform_first_lane: enabled("MORFIN_UNIFORM_FIRST_LANE"),
             // #1928 and VGLALALA's vodka-rdna #87: native glass only.
             kill_exclusions: if native_amd && family != GpuFamily::Rdna2 {
                 &[0xc5d4_ff74_b695_d1f2]
             } else {
                 &[]
             },
-            promoted_cbv_shift: read("LARP_PROMOTED_CBV_SHIFT")
+            promoted_cbv_shift: read("MORFIN_PROMOTED_CBV_SHIFT")
                 .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes")),
         }
     }
@@ -212,13 +212,13 @@ impl HostPolicy {
         // prepass can hang or crash amdxc64 on RDNA 2 and 4. Resolve the override
         // once for both offline preparation and live creation, even with cached blobs.
         let (glass, glass_setting) = if amd {
-            glass_override(read("LARP_AMD_GLASS_PREPASS"))
+            glass_override(read("MORFIN_AMD_GLASS_PREPASS"))
         } else {
             (None, "n/a")
         };
         let setting = |key: &str| read(key).ok();
         // Native AMD remains opt-in. Pool layout also checks both hardware tiers.
-        let tiled_alias_allowed = match setting("LARP_ALIAS_TILED").as_deref().map(str::trim) {
+        let tiled_alias_allowed = match setting("MORFIN_ALIAS_TILED").as_deref().map(str::trim) {
             Some("0") => false,
             Some("1") => !wine,
             _ => !amd && !wine,
@@ -241,20 +241,20 @@ impl HostPolicy {
             skip_amd_glass_prepass: amd && !glass.unwrap_or(family == GpuFamily::Rdna3),
             glass_setting,
             compiler_guard: cfg!(all(windows, target_env = "msvc", target_arch = "x86_64"))
-                && compiler_guard(amd, wine, setting("LARP_COMPILER_GUARD").as_deref()),
+                && compiler_guard(amd, wine, setting("MORFIN_COMPILER_GUARD").as_deref()),
             pipeline_worker_cap: amd.then_some(8),
-            probe_large_heap: probe_large_heap(wine, amd, setting("LARP_UNCAPPED_VIEWS").as_deref()),
+            probe_large_heap: probe_large_heap(wine, amd, setting("MORFIN_UNCAPPED_VIEWS").as_deref()),
             radeon_descriptor_holds: amd,
             cbv_stride_word: amd,
-            tiles_after_copies: new_tiles_after_copies(amd, setting("LARP_TILES_AFTER_COPIES").as_deref()),
+            tiles_after_copies: new_tiles_after_copies(amd, setting("MORFIN_TILES_AFTER_COPIES").as_deref()),
             tiled_alias_allowed,
-            whole_buffers: setting("LARP_WINE_NO_SPARSE").map_or(nvidia_wine, |v| v.trim() != "0"),
+            whole_buffers: setting("MORFIN_WINE_NO_SPARSE").map_or(nvidia_wine, |v| v.trim() != "0"),
             limit_pager_budget: nvidia_wine,
-            drop_unbuilt_rt: drop_unbuilt_for(amd, setting("LARP_DROP_UNBUILT_RT").as_deref()),
+            drop_unbuilt_rt: drop_unbuilt_for(amd, setting("MORFIN_DROP_UNBUILT_RT").as_deref()),
             keep_blas_compaction: amd,
             // Restrict the default to native NVIDIA. Clancy reported device
             // loss on the RX 9000 series during prebuilt copies.
-            compact_prebuilt_rt: match setting("LARP_RT_COMPACT_PREBUILT").as_deref().map(str::trim) {
+            compact_prebuilt_rt: match setting("MORFIN_RT_COMPACT_PREBUILT").as_deref().map(str::trim) {
                 Some("0") => false,
                 Some("1") => true,
                 _ => native_nvidia,
@@ -331,7 +331,7 @@ impl HostPolicy {
             vendor_id = format_args!("{:#06x}", self.vendor.id()),
             device = format_args!("{:#06x}", self.device_id),
             driver = driver.as_deref(), quirks = %active.join(","),
-            worker_cap = self.pipeline_worker_cap, LARP_AMD_GLASS_PREPASS = self.glass_setting,
+            worker_cap = self.pipeline_worker_cap, MORFIN_AMD_GLASS_PREPASS = self.glass_setting,
             kills_go_on = emit::kills_go_on_key().as_deref().unwrap_or("off"),
             shader_opt = emit::shader_opt(), float_bits = emit::host_float_bits(),
             "host device: vendor policy"
@@ -397,7 +397,7 @@ fn publish_translator_facts(policy: &HostPolicy, wave: Option<u32>, null_slot: O
 /// Device-free measurement only. Each fixture owns a fresh process.
 pub fn stand_in_for(profile: TranslationProfile) -> Result<(), &'static str> {
     let _guard = PUBLICATION.lock().unwrap();
-    if selected() || crate::shader_cache::offline_warp() || std::env::var_os("LARP_WARP").is_some() {
+    if selected() || crate::shader_cache::offline_warp() || std::env::var_os("MORFIN_WARP").is_some() {
         return Err("a hardware or software adapter was already requested");
     }
     STAND_IN
@@ -454,8 +454,8 @@ pub(crate) fn init(
         publish_translator_facts(&policy, wave, None);
         policy.bvh_fences = emit::bvh_fences_enabled();
         policy.log();
-        if let Ok(value) = std::env::var("LARP_ALIAS_TILED") {
-            tracing::info!(LARP_ALIAS_TILED = %value.trim(), allowed = policy.tiled_alias_allowed,
+        if let Ok(value) = std::env::var("MORFIN_ALIAS_TILED") {
+            tracing::info!(MORFIN_ALIAS_TILED = %value.trim(), allowed = policy.tiled_alias_allowed,
                 "alias pool: tiled layout policy before heap and tiled resource tier checks");
         }
         policy
@@ -481,7 +481,7 @@ fn probe_large_heap(wine: bool, amd: bool, uncapped: Option<&str>) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ViewAge {
     Unwatched,
-    /// Explicitly disabling LARP_VIEW_AGE counts young views without holding slots.
+    /// Explicitly disabling MORFIN_VIEW_AGE counts young views without holding slots.
     Counted,
     /// Prepare views ahead of time and hold slots until older submissions finish.
     Held,
@@ -500,7 +500,7 @@ fn recording_switch(name: &str, value: Option<&str>) -> Option<bool> {
 }
 
 fn view_age_mode_of(value: Option<&str>, wine: bool) -> ViewAge {
-    match recording_switch("LARP_VIEW_AGE", value) {
+    match recording_switch("MORFIN_VIEW_AGE", value) {
         Some(false) => ViewAge::Counted,
         Some(true) => ViewAge::Held,
         None if wine => ViewAge::Held,
@@ -515,17 +515,17 @@ pub(crate) fn view_age_mode() -> ViewAge {
         return *mode;
     }
     let Some(wine) = crate::host::cached_wine() else { return ViewAge::Unwatched };
-    *MODE.get_or_init(|| view_age_mode_of(std::env::var("LARP_VIEW_AGE").ok().as_deref(), wine))
+    *MODE.get_or_init(|| view_age_mode_of(std::env::var("MORFIN_VIEW_AGE").ok().as_deref(), wine))
 }
 
 fn rtas_copy_barrier_for(wine: bool, value: Option<&str>) -> bool {
-    recording_switch("LARP_RTAS_COPY_BARRIER", value).unwrap_or(wine)
+    recording_switch("MORFIN_RTAS_COPY_BARRIER", value).unwrap_or(wine)
 }
 
 pub(crate) fn rtas_copy_barrier() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     let Some(wine) = crate::host::cached_wine() else { return false };
-    *ENABLED.get_or_init(|| rtas_copy_barrier_for(wine, std::env::var("LARP_RTAS_COPY_BARRIER").ok().as_deref()))
+    *ENABLED.get_or_init(|| rtas_copy_barrier_for(wine, std::env::var("MORFIN_RTAS_COPY_BARRIER").ok().as_deref()))
 }
 
 fn compiler_guard(amd: bool, wine: bool, value: Option<&str>) -> bool {
@@ -713,7 +713,7 @@ mod tests {
                     false,
                     || None,
                     |key| {
-                        if key == "LARP_AMD_GLASS_PREPASS" {
+                        if key == "MORFIN_AMD_GLASS_PREPASS" {
                             value.clone()
                         } else {
                             Err(VarError::NotPresent)
@@ -779,7 +779,7 @@ mod tests {
                 assert_eq!(defaults(pci, id, wine).compact_prebuilt_rt, default);
                 for (value, expected) in [(" 1 ", true), ("0", false), ("unknown", default)] {
                     let p = HostPolicy::detect(Vendor::from(pci), id, "", wine, || None, |key| {
-                        (key == "LARP_RT_COMPACT_PREBUILT").then(|| value.to_owned()).ok_or(VarError::NotPresent)
+                        (key == "MORFIN_RT_COMPACT_PREBUILT").then(|| value.to_owned()).ok_or(VarError::NotPresent)
                     });
                     assert_eq!(p.compact_prebuilt_rt, expected);
                 }
@@ -795,7 +795,7 @@ mod tests {
                 assert_eq!(defaults(pci, id, wine).tiled_alias_allowed, default);
                 for (value, expected) in [(" 1 ", !wine), ("0", false), ("unknown", default)] {
                     let p = HostPolicy::detect(Vendor::from(pci), id, "", wine, || None, |key| {
-                        (key == "LARP_ALIAS_TILED").then(|| value.to_owned()).ok_or(VarError::NotPresent)
+                        (key == "MORFIN_ALIAS_TILED").then(|| value.to_owned()).ok_or(VarError::NotPresent)
                     });
                     assert_eq!(p.tiled_alias_allowed, expected);
                 }
@@ -860,11 +860,11 @@ mod tests {
             || None,
             |key| {
                 Ok(match key {
-                    "LARP_TILES_AFTER_COPIES" => "off",
-                    "LARP_DROP_UNBUILT_RT" => "off",
-                    "LARP_COMPILER_GUARD" => "FALSE",
-                    "LARP_WINE_NO_SPARSE" => "false",
-                    "LARP_UNCAPPED_VIEWS" => " 1 ",
+                    "MORFIN_TILES_AFTER_COPIES" => "off",
+                    "MORFIN_DROP_UNBUILT_RT" => "off",
+                    "MORFIN_COMPILER_GUARD" => "FALSE",
+                    "MORFIN_WINE_NO_SPARSE" => "false",
+                    "MORFIN_UNCAPPED_VIEWS" => " 1 ",
                     _ => "",
                 }
                 .to_owned())
@@ -879,7 +879,7 @@ mod tests {
             true,
             || None,
             |key| {
-                assert_ne!(key, "LARP_AMD_GLASS_PREPASS");
+                assert_ne!(key, "MORFIN_AMD_GLASS_PREPASS");
                 Ok(" 0 ".to_owned())
             },
         );
@@ -898,7 +898,7 @@ mod tests {
                         "vendor::tests::selection_publishes_once_even_after_an_early_probe",
                     ])
                     .env(CHILD, i.to_string())
-                    .env("LARP_BVH_FENCES", "0")
+                    .env("MORFIN_BVH_FENCES", "0")
                     .output()
                     .unwrap();
                 let stdout = String::from_utf8_lossy(&result.stdout);
@@ -951,7 +951,7 @@ mod tests {
         for (vendor, wine) in [(Vendor::Amd, false), (Vendor::Amd, true), (Vendor::Nvidia, false)] {
             for setting in [" 0 ", "1", "bad"] {
                 let facts = HostPolicy::detect(vendor, 0x744c, "", wine, || None, |name| {
-                    if name == "LARP_JOIN_EDGES" { Ok(setting.into()) } else { Err(VarError::NotPresent) }
+                    if name == "MORFIN_JOIN_EDGES" { Ok(setting.into()) } else { Err(VarError::NotPresent) }
                 }).translator;
                 assert_eq!(facts.join_edges, setting == "1" || (setting == "bad" && vendor == Vendor::Amd && !wine));
                 assert!(!facts.loop_exit && !facts.uniform_first_lane);
@@ -1277,7 +1277,7 @@ mod tests {
             ("pipeline/samplers.rs", "if crate::host::on_wine() || !nvidia(device) {"),
             (
                 "pipeline.rs",
-                "let mb = worker_stack_mb(crate::host::on_wine(), std::env::var(\"LARP_WORKER_STACK_MB\").ok().as_deref());",
+                "let mb = worker_stack_mb(crate::host::on_wine(), std::env::var(\"MORFIN_WORKER_STACK_MB\").ok().as_deref());",
             ),
             ("shader_replace.rs", "crate::host::on_wine(),"),
             ("streamline.rs", "if !crate::host::on_wine() {"),
@@ -1334,10 +1334,10 @@ mod tests {
             ),
             ("shader/emit/lower.rs", "fn amd_switch(name: &str) -> bool {"),
             ("shader/emit/lower.rs", "_ => host_is_amd(),"),
-            ("shader/emit/lower.rs", "amd_switch(\"LARP_PLAIN_INTS\")"),
-            ("shader/emit/lower.rs", "amd_switch(\"LARP_COHERENT_VIEWS\")"),
-            ("shader/emit/lower.rs", "amd_switch(\"LARP_BVH_FENCES\")"),
-            ("shader/emit/lower.rs", "amd_switch(\"LARP_HEAP_FIRST_LANE\")"),
+            ("shader/emit/lower.rs", "amd_switch(\"MORFIN_PLAIN_INTS\")"),
+            ("shader/emit/lower.rs", "amd_switch(\"MORFIN_COHERENT_VIEWS\")"),
+            ("shader/emit/lower.rs", "amd_switch(\"MORFIN_BVH_FENCES\")"),
+            ("shader/emit/lower.rs", "amd_switch(\"MORFIN_HEAP_FIRST_LANE\")"),
             ("shader/emit/lower.rs", "pub fn set_host_nvidia(on: bool) {"),
             (
                 "shader/emit/lower.rs",

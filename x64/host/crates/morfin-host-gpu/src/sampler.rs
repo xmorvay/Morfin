@@ -75,12 +75,12 @@ impl Fields {
     }
 }
 
-/// `LARP_SECONDARY_MIP_BIAS`: include the console's secondary sampler LOD bias
+/// `MORFIN_SECONDARY_MIP_BIAS`: include the console's secondary sampler LOD bias
 /// (word 12) when building host samplers. Defaults on; `0` / `off` disables it
 /// for matched visual comparisons.
 fn secondary_bias_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::perf_flags::env_bool(&ON, "LARP_SECONDARY_MIP_BIAS", "secondary sampler mip bias")
+    crate::perf_flags::env_bool(&ON, "MORFIN_SECONDARY_MIP_BIAS", "secondary sampler mip bias")
 }
 
 /// Secondary bias is signed 1.4. Combine the title fields before the

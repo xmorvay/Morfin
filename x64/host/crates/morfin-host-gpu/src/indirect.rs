@@ -636,7 +636,7 @@ const SPLIT_BYTES: u64 = SPLIT as u64 * PART_BYTES;
 
 pub(crate) fn adaptive_split_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_INDIRECT_ADAPTIVE_SPLIT").is_ok_and(|s| s.trim() == "1"))
+    *ON.get_or_init(|| std::env::var("MORFIN_INDIRECT_ADAPTIVE_SPLIT").is_ok_and(|s| s.trim() == "1"))
 }
 
 /// Only one-dimensional lists with a known entry layout. A texture by
@@ -926,7 +926,7 @@ const GUARDED: &[&str] = &[
 
 pub(crate) fn guard_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var("LARP_GUARD_RT_DISPATCH").is_ok_and(|s| s.trim() == "1"))
+    *ON.get_or_init(|| std::env::var("MORFIN_GUARD_RT_DISPATCH").is_ok_and(|s| s.trim() == "1"))
 }
 
 /// Only apply to known lighting programs, never to all compute dispatches.

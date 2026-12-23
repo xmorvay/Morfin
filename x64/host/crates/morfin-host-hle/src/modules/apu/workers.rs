@@ -1,5 +1,5 @@
-//! Dedicated Opus and convolution workers. LARP_AUDIO_LOGICAL_CAP limits
-//! only pool sizing. LARP_AUDIO_TIMING=1 instruments the two queues without
+//! Dedicated Opus and convolution workers. MORFIN_AUDIO_LOGICAL_CAP limits
+//! only pool sizing. MORFIN_AUDIO_TIMING=1 instruments the two queues without
 //! changing the normal job layout or reading clocks on the normal path.
 
 use std::sync::mpsc::{Sender, SyncSender, channel, sync_channel};
@@ -17,7 +17,7 @@ fn timing_flag(value: Option<&str>) -> bool {
 
 pub(crate) fn timing_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| timing_flag(std::env::var("LARP_AUDIO_TIMING").ok().as_deref()))
+    *ENABLED.get_or_init(|| timing_flag(std::env::var("MORFIN_AUDIO_TIMING").ok().as_deref()))
 }
 
 #[derive(Clone, Copy)]
@@ -61,7 +61,7 @@ impl Config {
         CONFIG.get_or_init(|| {
             let available = placement::effective_frame_threads();
             let physical = placement::physical_fast_cores();
-            let cap = std::env::var("LARP_AUDIO_LOGICAL_CAP").ok();
+            let cap = std::env::var("MORFIN_AUDIO_LOGICAL_CAP").ok();
             let config = Self::parse(available, physical, cap.as_deref(), timing_enabled());
             if config.timing || cap.is_some() {
                 tracing::info!(

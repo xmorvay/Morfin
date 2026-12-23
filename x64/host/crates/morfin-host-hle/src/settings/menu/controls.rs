@@ -200,7 +200,7 @@ pub(super) fn fixed(id: Id) -> Option<(&'static str, &'static str)> {
     }
     let mode = mnk::PromptMode::from_env()?;
     let Field::Stepper { names, .. } = entry(id).2 else { return None };
-    Some(("LARP_PROMPTS", names[mode as usize]))
+    Some(("MORFIN_PROMPTS", names[mode as usize]))
 }
 
 fn nearest(steps: &[f32], value: f32) -> usize {
@@ -349,12 +349,12 @@ mod tests {
 
     // The live store is initialized once per process. Give each test a fresh one and a private file.
     fn isolated(initial: Option<&str>, check: impl FnOnce(&Path)) {
-        const CHILD: &str = "LARP_TEST_MENU_CONTROLS";
+        const CHILD: &str = "MORFIN_TEST_MENU_CONTROLS";
         if let Some(root) = env::var_os(CHILD) {
             let root = PathBuf::from(root);
             let path = root.join("bindings.ini");
             assert_eq!(root.parent(), Some(env::temp_dir().as_path()));
-            assert_eq!(env::var_os("LARP_MNK_BINDINGS").as_deref(), Some(path.as_os_str()));
+            assert_eq!(env::var_os("MORFIN_MNK_BINDINGS").as_deref(), Some(path.as_os_str()));
             check(&path);
             return;
         }
@@ -370,10 +370,10 @@ mod tests {
         let output = process::Command::new(env::current_exe().unwrap())
             .args(["--exact", test, "--nocapture"])
             .env(CHILD, &root)
-            .env_remove("LARP_PROMPTS")
-            .env("LARP_MNK", "1")
-            .env("LARP_MNK_BINDINGS", &path)
-            .env("LARP_DATA_DIR", &root)
+            .env_remove("MORFIN_PROMPTS")
+            .env("MORFIN_MNK", "1")
+            .env("MORFIN_MNK_BINDINGS", &path)
+            .env("MORFIN_DATA_DIR", &root)
             .output();
         fs::remove_dir_all(root).unwrap();
         let output = output.unwrap();
@@ -449,7 +449,7 @@ mod tests {
     fn resetting_everything_keeps_the_icon_style_the_environment_covers() {
         isolated(Some("MoveUp = W\nPrompts = keys\nInvertY = 1\n"), |path| {
             // SAFETY: this child process runs just this test.
-            unsafe { env::set_var("LARP_PROMPTS", "playstation") };
+            unsafe { env::set_var("MORFIN_PROMPTS", "playstation") };
             reset(Id::ResetDefaults).unwrap();
             assert!(!mnk::invert_y());
             assert_eq!(mnk::prompt_mode(), mnk::PromptMode::Keys);

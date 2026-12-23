@@ -33,7 +33,7 @@ fn cargo_binary_finds_compiled_replacements_without_an_override() {
     let exe = Path::new(env!("CARGO_BIN_EXE_vodka"));
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let result = Command::new(exe)
-        .env_remove("LARP_SHADER_REPLACE")
+        .env_remove("MORFIN_SHADER_REPLACE")
         .arg("translate")
         .arg(root.join("tests"))
         .output()
@@ -79,10 +79,10 @@ fn incomplete_promoted_replacement_falls_back_to_translation() {
     // shader with an old updater's file set, then each partial and complete set.
     let check = |complete: bool| {
         let result = Command::new(env!("CARGO_BIN_EXE_vodka"))
-            .env("LARP_SHADER_REPLACE", &dir)
-            .env("LARP_LOG", "info")
+            .env("MORFIN_SHADER_REPLACE", &dir)
+            .env("MORFIN_LOG", "info")
             .env("NO_COLOR", "1")
-            .env_remove("LARP_LOG_FILE")
+            .env_remove("MORFIN_LOG_FILE")
             .arg("translate")
             .arg(root.join("tests"))
             .output()

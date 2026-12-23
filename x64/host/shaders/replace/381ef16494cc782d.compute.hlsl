@@ -167,7 +167,7 @@ uint rt_triangle(uint copy, uint geometry, uint primitive)
 // Diagnostic builds add the active lanes where `lanes` holds to counter `i`, once a wave.
 void rt_count(uint i, bool lanes)
 {
-#ifdef LARP_RT_COUNTS
+#ifdef MORFIN_RT_COUNTS
     uint n = WaveActiveCountBits(lanes);
     if (WaveIsFirstLane() && n != 0u)
     {

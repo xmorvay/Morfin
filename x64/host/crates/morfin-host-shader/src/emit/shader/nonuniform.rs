@@ -57,7 +57,7 @@ pub(super) fn for_index(index: V, per_lane: bool) -> bool {
     }
     static POLICY: OnceLock<Policy> = OnceLock::new();
     let policy = POLICY
-        .get_or_init(|| Policy::parse(&std::env::var("LARP_HEAP_NONUNIFORM").unwrap_or_default()));
+        .get_or_init(|| Policy::parse(&std::env::var("MORFIN_HEAP_NONUNIFORM").unwrap_or_default()));
     policy.applies(
         by_hash::current_hash(),
         lower::host_is_amd(),

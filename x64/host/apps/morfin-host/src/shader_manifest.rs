@@ -514,7 +514,7 @@ mod tests {
         {
             assert!(check_environment(true, false, |n| n == *name).is_err(), "{name}");
         }
-        assert!(check_environment(true, false, |n| n == "LARP_ASYNC_CLOSE").is_ok());
+        assert!(check_environment(true, false, |n| n == "MORFIN_ASYNC_CLOSE").is_ok());
     }
     #[test]
     fn refuses_diagnostics_build() {

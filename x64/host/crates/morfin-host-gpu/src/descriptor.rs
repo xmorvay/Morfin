@@ -647,7 +647,7 @@ impl View {
 #[inline]
 fn fast_write_enabled() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ENABLED.get_or_init(|| crate::draw::opt_flag("LARP_COPY_SIMPLE_FAST_WRITE"))
+    *ENABLED.get_or_init(|| crate::draw::opt_flag("MORFIN_COPY_SIMPLE_FAST_WRITE"))
 }
 
 // A stable, paged mirror of live generations. Only VIEWS writes it. A
@@ -2559,7 +2559,7 @@ mod shader_heap_tests {
 
     #[test]
     fn copy_simple_preserves_overlap_pending_order_and_partial_placements() {
-        assert_eq!(fast_write_enabled(), crate::draw::opt_flag("LARP_COPY_SIMPLE_FAST_WRITE"));
+        assert_eq!(fast_write_enabled(), crate::draw::opt_flag("MORFIN_COPY_SIMPLE_FAST_WRITE"));
         let mut data: [[u64; 4]; 72] = std::array::from_fn(|i| [i as u64; 4]);
         let base = data.as_mut_ptr() as u64;
         let register = |start, count| {
@@ -2985,14 +2985,14 @@ mod placed_view_tests {
     #[test]
     fn placed_records_match_the_previous_path() {
         // The ring policy, frame counter and monotonic shape table are global.
-        const CHILD: &str = "TEST_LARP_SHAPE_POLICY";
+        const CHILD: &str = "TEST_MORFIN_SHAPE_POLICY";
         let Ok(policy) = std::env::var(CHILD) else {
             for setting in ["0", "1"] {
                 let out = std::process::Command::new(std::env::current_exe().unwrap())
                     .args(["--exact", "descriptor::placed_view_tests::placed_records_match_the_previous_path"])
                     .env(CHILD, setting)
-                    .env("LARP_VIEW_SHAPES", setting)
-                    .env("LARP_VIEW_SHAPES_FRAMES", "2")
+                    .env("MORFIN_VIEW_SHAPES", setting)
+                    .env("MORFIN_VIEW_SHAPES_FRAMES", "2")
                     .output().unwrap();
                 let stdout = String::from_utf8_lossy(&out.stdout);
                 assert!(out.status.success() && stdout.contains("1 passed;"), "{stdout} {}", String::from_utf8_lossy(&out.stderr));

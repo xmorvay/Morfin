@@ -12,4 +12,4 @@ Known bug (foliage_mesh_common.hlsli and a6a6702e): in packed meshlet groups (`p
 meshlet is chosen from the vertex-side index `subV`, but the triangle side indexes that meshlet's
 triangle list with `localP`/`subP`, and strides use each meshlet's own counts instead of the pack
 counts. Triangles then join vertices of the wrong meshlet. Fix that, verify against the translated
-shader (LARP_SHADER_SAVE) at the gas station with plants, and only then move a file back to `../replace/`.
+shader (MORFIN_SHADER_SAVE) at the gas station with plants, and only then move a file back to `../replace/`.

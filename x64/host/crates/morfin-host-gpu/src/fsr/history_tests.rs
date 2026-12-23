@@ -51,7 +51,7 @@ fn a_failed_title_reset_is_retried_on_the_next_success() {
 }
 
 #[test]
-#[ignore = "requires a D3D12 device and signed FidelityFX binaries under LARP_FSR_PATH"]
+#[ignore = "requires a D3D12 device and signed FidelityFX binaries under MORFIN_FSR_PATH"]
 fn native_aa_recovers_from_a_missed_dispatch() {
     use crate::host::transition;
     use windows::Win32::Graphics::{Direct3D12::*, Dxgi::Common::*};

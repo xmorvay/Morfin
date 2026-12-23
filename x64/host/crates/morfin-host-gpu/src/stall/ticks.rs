@@ -17,7 +17,7 @@ static COUNTS: OnceLock<Counts> = OnceLock::new();
 /// Read the switch during hook setup, before any title code runs. The
 /// hook only does nonblocking lookups, including when logging is off.
 pub fn configure() {
-    if std::env::var("LARP_LOG_TICKS").as_deref() == Ok("1") && super::after_s() != 0 {
+    if std::env::var("MORFIN_LOG_TICKS").as_deref() == Ok("1") && super::after_s() != 0 {
         let _ = COUNTS.set(Counts::default());
     }
 }

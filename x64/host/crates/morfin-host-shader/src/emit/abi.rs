@@ -1,4 +1,4 @@
-//! The unified resource-binding planner (`LARP_UNIFIED_ABI_PLANNER`): which
+//! The unified resource-binding planner (`MORFIN_UNIFIED_ABI_PLANNER`): which
 //! of a stage's static table bindings leave the descriptor heaps for native
 //! root-signature bindings, chosen together under one DWORD budget.
 //!
@@ -71,7 +71,7 @@ pub(crate) struct Candidate {
     pub weight: u64,
 }
 
-/// How views share a table (`LARP_BUNDLE_TABLE_SRVS`).
+/// How views share a table (`MORFIN_BUNDLE_TABLE_SRVS`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Bundle {
     /// Never: a table each.
@@ -533,30 +533,30 @@ pub(crate) fn loop_depths(blocks: &[Block]) -> Vec<u32> {
     depth
 }
 
-/// `LARP_UNIFIED_ABI_PLANNER` (default on; `0`/`off`/`false`: the three
+/// `MORFIN_UNIFIED_ABI_PLANNER` (default on; `0`/`off`/`false`: the three
 /// planners of before, one after another).
 pub(crate) fn unified() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::lower::env_switch_on("LARP_UNIFIED_ABI_PLANNER"))
+    *ON.get_or_init(|| super::lower::env_switch_on("MORFIN_UNIFIED_ABI_PLANNER"))
 }
 
-/// `LARP_PROMOTE_SAMPLERS` (default on).
+/// `MORFIN_PROMOTE_SAMPLERS` (default on).
 pub(crate) fn promote_samplers() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::lower::env_switch_on("LARP_PROMOTE_SAMPLERS"))
+    *ON.get_or_init(|| super::lower::env_switch_on("MORFIN_PROMOTE_SAMPLERS"))
 }
 
-/// `LARP_PROMOTE_TABLE_UAVS` (default on).
+/// `MORFIN_PROMOTE_TABLE_UAVS` (default on).
 pub(crate) fn promote_table_uavs() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| super::lower::env_switch_on("LARP_PROMOTE_TABLE_UAVS"))
+    *ON.get_or_init(|| super::lower::env_switch_on("MORFIN_PROMOTE_TABLE_UAVS"))
 }
 
-/// `LARP_BUNDLE_TABLE_SRVS`: unset, `1` or `overflow`: [`Bundle::Overflow`];
+/// `MORFIN_BUNDLE_TABLE_SRVS`: unset, `1` or `overflow`: [`Bundle::Overflow`];
 /// `all`: [`Bundle::All`]; `0`/`off`/`false`: [`Bundle::Off`].
 pub(crate) fn bundle_mode() -> Bundle {
     static MODE: OnceLock<Bundle> = OnceLock::new();
-    *MODE.get_or_init(|| bundle_of(std::env::var("LARP_BUNDLE_TABLE_SRVS").ok().as_deref()))
+    *MODE.get_or_init(|| bundle_of(std::env::var("MORFIN_BUNDLE_TABLE_SRVS").ok().as_deref()))
 }
 
 pub(crate) fn bundle_of(value: Option<&str>) -> Bundle {

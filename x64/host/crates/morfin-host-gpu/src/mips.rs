@@ -114,7 +114,7 @@
 //! host texture of a description and first level is one shape,
 //! `crate::texevents::handle_shape`; the kind and `shifted` change only
 //! where the read's bytes lie, which the detiling undoes). That is a
-//! premise, checked by `LARP_KEPT_CHECK` ([`kept_check`]).
+//! premise, checked by `MORFIN_KEPT_CHECK` ([`kept_check`]).
 //!
 //! The store ([`Store`], under the handles' lock) indexes every complete
 //! such texture on the card by its name, with its users: the handles that
@@ -234,7 +234,7 @@
 //! name; a name found with another description than the change's (the name
 //! does not name one texture); a read made for a change answered from the
 //! store; levels detiled again that differ from what filled the found
-//! texture (`LARP_KEPT_CHECK`); no budget reported for the card.
+//! texture (`MORFIN_KEPT_CHECK`); no budget reported for the card.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::atomic::Ordering::{Acquire, Relaxed, Release};
@@ -446,7 +446,7 @@ struct Buffer {
 /// map's, and one per storage request that names memory in them, from the
 /// request's enqueue to its end ([`Hold`]).
 ///
-/// With the pool ([`read_pool`], `LARP_MIPS_READ_POOL`, default on) the bytes
+/// With the pool ([`read_pool`], `MORFIN_MIPS_READ_POOL`, default on) the bytes
 /// are a block of a power-of-two size class, taken from the blocks earlier
 /// buffers gave back where there is one, and given back to them at the end
 /// (up to [`POOL_BYTES`]); reused blocks need no clearing: the storage queue writes
@@ -528,7 +528,7 @@ static POOL_MISSES: AtomicU64 = AtomicU64::new(0);
 /// Whether read buffers come from the pool ([`Memory`]).
 fn read_pool() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    crate::perf_flags::env_bool(&ON, "LARP_MIPS_READ_POOL", "pooled mip read buffers")
+    crate::perf_flags::env_bool(&ON, "MORFIN_MIPS_READ_POOL", "pooled mip read buffers")
 }
 
 impl Memory {
@@ -2866,11 +2866,11 @@ fn kept_limit(target: u64, cap: Option<u64>) -> u64 {
     cap.unwrap_or_else(|| (target / 24).clamp(128 << 20, 512 << 20))
 }
 
-/// `LARP_KEPT_MIPS_MB=<n>`: an optional override of [`kept_limit`], in MiB.
+/// `MORFIN_KEPT_MIPS_MB=<n>`: an optional override of [`kept_limit`], in MiB.
 fn kept_cap() -> Option<u64> {
     static CAP: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
     *CAP.get_or_init(|| {
-        std::env::var("LARP_KEPT_MIPS_MB")
+        std::env::var("MORFIN_KEPT_MIPS_MB")
             .ok()
             .and_then(|v| v.trim().parse::<u64>().ok())
             .and_then(|mb| mb.checked_shl(20))
@@ -2957,7 +2957,7 @@ fn try_trim(mips: &RwLock<Option<Mips>>, last: &AtomicU64, frame: u64) -> bool {
 // gone. Textures of several planes are left where they are.
 //
 // By default, submit places textures under pressure, outside the handles
-// lock. LARP_COMPACT_TEXTURES=worker tests background placement under the
+// lock. MORFIN_COMPACT_TEXTURES=worker tests background placement under the
 // same pressure policy. Both publish on submit. 0 disables compaction,
 // and always forces fragmentation checks even without pressure.
 
@@ -3027,7 +3027,7 @@ fn single_plane_subresources(desc: &D3D12_RESOURCE_DESC) -> Option<u32> {
 
 fn current_compaction_mode() -> CompactionMode {
     static MODE: OnceLock<CompactionMode> = OnceLock::new();
-    *MODE.get_or_init(|| compaction_mode(std::env::var("LARP_COMPACT_TEXTURES").ok().as_deref()))
+    *MODE.get_or_init(|| compaction_mode(std::env::var("MORFIN_COMPACT_TEXTURES").ok().as_deref()))
 }
 
 // Same-thread supplements to texheap::sparse and texheap::relocate.
@@ -3107,7 +3107,7 @@ pub(crate) fn compacted() -> [u64; 4] {
     std::array::from_fn(|i| COMPACTED[i].load(Relaxed))
 }
 
-/// Diagnostics builds with `LARP_KEPT_CHECK=1` (read once): a change
+/// Diagnostics builds with `MORFIN_KEPT_CHECK=1` (read once): a change
 /// answered from the store is still read and detiled as before, and the
 /// hash of each piece it detiles is compared with the hash of what filled
 /// the found texture there ([`Stored::hashes`], made at its fill and
@@ -3117,7 +3117,7 @@ fn kept_check() -> bool {
     #[cfg(feature = "diagnostics")]
     {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        *ON.get_or_init(|| std::env::var_os("LARP_KEPT_CHECK").is_some_and(|v| v == "1"))
+        *ON.get_or_init(|| std::env::var_os("MORFIN_KEPT_CHECK").is_some_and(|v| v == "1"))
     }
     #[cfg(not(feature = "diagnostics"))]
     false
@@ -3339,7 +3339,7 @@ pub fn hand_out_loaded(l: &Loaded) -> u64 {
         let loading = record.loaded.as_mut().expect("new loaded record");
         record.shown = Some((0, shape.clone(), hosted.clone()));
         static INLINE: OnceLock<bool> = OnceLock::new();
-        let inline = *INLINE.get_or_init(|| inline_loaded_detile(std::env::var("LARP_LOADED_DETILE").ok().as_deref()));
+        let inline = *INLINE.get_or_init(|| inline_loaded_detile(std::env::var("MORFIN_LOADED_DETILE").ok().as_deref()));
         if !inline && let Some(snapshot) = Snapshot::reserve(bytes) {
             let landing = Arc::new(Landing::default());
             loading.landing = Some(landing.clone());
@@ -4349,7 +4349,7 @@ const PREMISE_NAMES: [&str; PREMISES] = [
     "a mip texture with no name (no file record for its texinfo, or the texinfo before its file's table): never kept",
     "a name found in the store with another description than the change's (the name does not name one texture)",
     "a read made for a change answered from the store",
-    "a piece of a found texture detiled again differs from what filled it (LARP_KEPT_CHECK; expected 0)",
+    "a piece of a found texture detiled again differs from what filled it (MORFIN_KEPT_CHECK; expected 0)",
     "no budget reported for the card's memory (nothing is kept)",
 ];
 /// Since the start, in every build.

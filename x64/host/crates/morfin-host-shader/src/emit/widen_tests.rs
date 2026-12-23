@@ -166,7 +166,7 @@ fn an_scc_join_around_a_group_barrier_in_several_waves_is_refused_not_widened() 
     }
 }
 
-/// The constant-cost classifier uses lane pairs (reversible via `LARP_PAIRED_SHADOWS=0`);
+/// The constant-cost classifier uses lane pairs (reversible via `MORFIN_PAIRED_SHADOWS=0`);
 /// the screen-space trace needs the full tile on Wave32 and has the guarded read of LDS[0]
 /// (VODKA #468).
 #[test]

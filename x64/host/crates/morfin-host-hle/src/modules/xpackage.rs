@@ -269,7 +269,7 @@ extern "system" fn enumerate(
 }
 
 /// `XPackageGetUserLocale(size_t localeSize, char* locale)`: returns the
-/// overridden game locale (`LARP_GAME_LANGUAGE`) or the host Windows user locale.
+/// overridden game locale (`MORFIN_GAME_LANGUAGE`) or the host Windows user locale.
 extern "system" fn user_locale(_: This, size: usize, out: *mut c_char) -> HRESULT {
     let locale = if let Some(override_locale) = super::kernel::game_language_override() {
         override_locale.to_owned()

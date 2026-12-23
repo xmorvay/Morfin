@@ -222,12 +222,12 @@ pub fn run(
     let paths = crate::default_paths(paths)?;
     // As the layer does, with our replacements (`shader_replace`).
     shader_replace::open().map_err(anyhow::Error::msg)?;
-    // `LARP_HOST_MAX_WAVE=32`: translate as for a host whose waves have
+    // `MORFIN_HOST_MAX_WAVE=32`: translate as for a host whose waves have
     // at most 32 lanes (as the runtime does on such a card).
-    if let Some(n) = std::env::var("LARP_HOST_MAX_WAVE").ok().and_then(|v| v.parse().ok()) {
+    if let Some(n) = std::env::var("MORFIN_HOST_MAX_WAVE").ok().and_then(|v| v.parse().ok()) {
         morfin_host_shader::emit::set_host_max_wave(n);
     }
-    let nvidia = std::env::var("LARP_HOST_NVIDIA").ok().is_some_and(|v| {
+    let nvidia = std::env::var("MORFIN_HOST_NVIDIA").ok().is_some_and(|v| {
         let s = v.trim();
         s == "1" || s.eq_ignore_ascii_case("on") || s.eq_ignore_ascii_case("true")
     });
@@ -622,9 +622,9 @@ fn check(
     if t.list && shader.root_srvs.contains(&emit::SLOT_SHIFTS) {
         t.lines.push(format!("{}  adds raw view shifts (t253)", label()));
     }
-    // `LARP_EMIT_DUMP` with `--list`: every emitted shader as a file.
+    // `MORFIN_EMIT_DUMP` with `--list`: every emitted shader as a file.
     if t.list
-        && let Ok(dir) = std::env::var("LARP_EMIT_DUMP")
+        && let Ok(dir) = std::env::var("MORFIN_EMIT_DUMP")
     {
         let name: String = label()
             .chars()
@@ -664,7 +664,7 @@ fn check(
                 .find(|l| l.contains("error"))
                 .unwrap_or(text.lines().next().unwrap_or(""))
                 .to_owned();
-            if let Ok(dir) = std::env::var("LARP_EMIT_DUMP") {
+            if let Ok(dir) = std::env::var("MORFIN_EMIT_DUMP") {
                 let n = t
                     .failed
                     .get(&format!("validator: {first}"))
@@ -906,7 +906,7 @@ fn spawn_workers<'scope, 'env: 'scope>(
 /// which commits memory of its own: at most as many as a run's workers
 /// (three quarters of the processors, 2 to 24, at most 8 on an AMD card
 /// (`amd`), `morfin_host_gpu::pipeline`; an explicit `jobs` 1 to 24, as
-/// `LARP_PIPELINE_WORKERS` is), and of those what the commit headroom
+/// `MORFIN_PIPELINE_WORKERS` is), and of those what the commit headroom
 /// allows (`slots`, `morfin_host_gpu::pipeline::compile_slots`). At least one.
 fn worker_threads(
     jobs: Option<usize>,
@@ -1227,7 +1227,7 @@ mod tests {
             let output = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", test.name().unwrap()])
                 .env(CHILD, "1")
-                .env("LARP_WORKER_STACK_MB", "12")
+                .env("MORFIN_WORKER_STACK_MB", "12")
                 .env("RUST_MIN_STACK", "2097152")
                 .output()
                 .unwrap();

@@ -214,7 +214,7 @@ mod native {
                 shaders = %super::shader_label(blob),
                 at = %format_args!("amdxc64.dll+{:#x}", fault.instruction - fault.module_base),
                 read = %format_args!("{:#x}", fault.read_address),
-                "host pipeline: driver shader compiler fault caught by LARP_COMPILER_GUARD (0xc0000005)"
+                "host pipeline: driver shader compiler fault caught by MORFIN_COMPILER_GUARD (0xc0000005)"
             );
         }
         // SAFETY: this call requested ID3D12PipelineState.

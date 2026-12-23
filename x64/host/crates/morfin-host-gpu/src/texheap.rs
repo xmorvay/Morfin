@@ -80,13 +80,13 @@ const NARROW_SEARCH: u32 = 2;
 /// texture's bytes taken from its placing.
 fn info_cache() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    crate::perf_flags::env_bool(&ON, "LARP_TEXTURE_ALLOC_INFO_CACHE", "placed textures' allocation info asked once")
+    crate::perf_flags::env_bool(&ON, "MORFIN_TEXTURE_ALLOC_INFO_CACHE", "placed textures' allocation info asked once")
 }
 
 /// Whether the allocator's search of a heap looks only where a texture could fit.
 fn narrow_search() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    crate::perf_flags::env_bool(&ON, "LARP_TEXHEAP_FAST_SEARCH", "placed textures' heap search narrowed")
+    crate::perf_flags::env_bool(&ON, "MORFIN_TEXHEAP_FAST_SEARCH", "placed textures' heap search narrowed")
 }
 
 fn allocator_flags() -> u32 {
@@ -143,7 +143,7 @@ fn allocator(host: &crate::host::Host) -> Option<&'static Allocator> {
     }
     // Query budget before entering `OnceLock::get_or_init` to avoid any re-entrancy
     // through `cardmem::look() -> texheap::bytes()`.
-    let override_mb = std::env::var("LARP_TEX_BLOCK_MB").ok();
+    let override_mb = std::env::var("MORFIN_TEX_BLOCK_MB").ok();
     let block = select_block_size(override_mb.as_deref(), crate::cardmem::figures());
     ALLOCATOR
         .get_or_init(|| {
