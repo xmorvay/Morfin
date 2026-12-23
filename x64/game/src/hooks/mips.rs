@@ -18,20 +18,20 @@ pub struct Mips {
     pub bc_level0: Function,
     pub wind_levels: Function,
     /// `tex_rows_u32_read_from_memory_q(object)`: the rows of dwords an
-    /// archetype extension object keeps, read from a texture's memory.
+    /// archetype extension object keeps, read from a texture's memory
     pub rows_from_memory: Function,
     /// `tex_request_top_detail_q(request dword) -> code` 0x4DE7DA0: the most
     /// detail a texture's request may ask for, `min(entries - 1, 3)` of the
-    /// class its request row names; a code asks for code + 1 levels.
+    /// class its request row names; a code asks for code + 1 levels
     pub top_detail: Function,
     /// `tex_mip_slot_is_ready_q(key, slot, code) -> ready` 0x55CC120: whether
     /// `min(entries, code + 1)` levels are both requested and resident in the
-    /// slot.
+    /// slot
     pub mip_ready: Function,
     /// the two calls inside `tex_colour_ramp_sample_cpu_q` that name texture
     /// memory, made to call ours (the function itself stands): of
     /// `tex_cpu_address_of_q(memory, resource)` and of
-    /// `tex_xg_layout_create_q(description block)`.
+    /// `tex_xg_layout_create_q(description block)`
     pub ramp_address: CallSite,
     pub ramp_layout: CallSite,
     pub calls: MipsCalls,
@@ -64,7 +64,7 @@ impl CallSite {
 /// a CPU sampler view's fill: the function, the view it fills (by offset in
 /// the image: +8 the texels' address, +16 width | height << 32, +24 the
 /// layout object), where it finds its texture, and which entry of
-/// `g_tex_cpu_view_layouts_q` it gives the view.
+/// `g_tex_cpu_view_layouts_q` it gives the view
 #[derive(Debug, Clone, Copy)]
 pub struct ViewFill {
     pub function: Function,
@@ -77,17 +77,17 @@ pub struct ViewFill {
 pub enum ViewTexture {
     Global(usize),
     /// a getter of no argument; `thrice`: called to test, then for the
-    /// texture, then for the texture whose swizzle picks the layout.
+    /// texture, then for the texture whose swizzle picks the layout
     Getter { call: usize, thrice: bool },
 }
 
 /// the fill's entry of `g_tex_cpu_view_layouts_q` (10 more for a texture of
-/// swizzle mode 9).
+/// swizzle mode 9)
 #[derive(Debug, Clone, Copy)]
 pub enum ViewLayout {
     Fixed(usize),
     /// entry `at` for a texture `height` rows high (the view's height then
-    /// the constant), else `otherwise`.
+    /// the constant), else `otherwise`
     ByHeight {
         height: u16,
         at: usize,
@@ -98,7 +98,7 @@ pub enum ViewLayout {
 #[derive(Debug, Clone, Copy)]
 pub struct MipsCalls {
     /// `xmem_stream_pool_release(bytes)`: `g_mem_stream_pool_used -= bytes`
-    /// under the pager's lock (a break when it would go negative).
+    /// under the pager's lock (a break when it would go negative)
     pub pool_release: usize,
     pub round_size: usize,
     pub file_offset: usize,
@@ -115,29 +115,29 @@ pub struct MipsCalls {
     pub requested_bytes: usize,
     pub push_free: usize,
     /// `tex_desc_to_d3d_desc_thunk(out, rage_tex_desc, bind, allow swizzle)`:
-    /// the console's 56-byte resource description.
+    /// the console's 56-byte resource description
     pub d3d_desc: usize,
     pub view_alloc: usize,
     pub create_srv: usize,
     /// `sub_144ECC890(out, view desc)`: the view description (40 bytes) as
-    /// the console's 16 dwords of device method 0x230.
+    /// the console's 16 dwords of device method 0x230
     pub view_desc: usize,
     /// `desc_create_placed_srv(resource desc, view desc, slot)`: device
-    /// method 0x230, then `desc_publish_record(slot, 0)`.
+    /// method 0x230, then `desc_publish_record(slot, 0)`
     pub create_placed_srv: usize,
     pub publish_record: usize,
     pub dict_ready: usize,
     pub texture_by_hash: usize,
     pub readback_item: usize,
-    /// `sub_141F79130(item)`: frees the item's copy destination (+0x50).
+    /// `sub_141F79130(item)`: frees the item's copy destination (+0x50)
     pub item_free_dest: usize,
     pub item_free: usize,
     pub bits_per_element: usize,
     /// `tex_xg_layout_linear_offset_vfn_q`: the layout object's vt+24 that
-    /// a readback item's plain-image mode reads rows with.
+    /// a readback item's plain-image mode reads rows with
     pub linear_offset: usize,
     /// `sub_1455DB994()`: the calling thread's static TLS block made, where
-    /// its byte +8 is 0 (the title tests it before it uses a readback item).
+    /// its byte +8 is 0 (the title tests it before it uses a readback item)
     pub tls_init: usize,
     pub place_base: usize,
     pub needs_state_track: usize,
@@ -151,19 +151,19 @@ pub struct MipsCalls {
     pub readback_sync_level: usize,
     pub new16: usize,
     /// `tex_readback_item_free_copied_src_q(item)`: frees +0x18 when the
-    /// item copied out (+0x49).
+    /// item copied out (+0x49)
     pub item_free_source: usize,
-    /// `array_ptr_reserve_q(array, count)`: {+0 capacity, +4 count, +8 items}.
+    /// `array_ptr_reserve_q(array, count)`: {+0 capacity, +4 count, +8 items}
     pub array_reserve: usize,
     pub row_pitch: usize,
     pub slice_pitch: usize,
     pub level_extent: usize,
     pub level_depth: usize,
     /// `archetype_drawable_q(archetype) -> drawable`: by the archetype's
-    /// kind (+132) and index (+88), from its store; 0 while not loaded.
+    /// kind (+132) and index (+88), from its store; 0 while not loaded
     pub archetype_drawable: usize,
     /// the allocator of the calling thread: `sub_144D9C140(alignment,
-    /// bytes) -> memory` and `j_j_xmem_free_any_allocator_0(memory)`.
+    /// bytes) -> memory` and `j_j_xmem_free_any_allocator_0(memory)`
     pub alloc_aligned: usize,
     pub free: usize,
 }
@@ -171,47 +171,47 @@ pub struct MipsCalls {
 #[derive(Debug, Clone, Copy)]
 pub struct MipsGlobals {
     /// `g_tex_mip_class_table` (56-byte classes, the array itself) and
-    /// `g_tex_mip_slots` (a pointer to the 16-byte slots).
+    /// `g_tex_mip_slots` (a pointer to the 16-byte slots)
     pub classes: usize,
     pub slots: usize,
-    /// `g_tex_mip_jobs_pending`, and `g_tex_mip_jobs_reading` with its tail.
+    /// `g_tex_mip_jobs_pending`, and `g_tex_mip_jobs_reading` with its tail
     pub jobs_pending: usize,
     pub jobs_reading: usize,
     pub jobs_reading_tail: usize,
     /// `word_14A943AB8`: a texture is tracked (has a resource object of its
-    /// own) when its +0x12 minus 1 is below this u16.
+    /// own) when its +0x12 minus 1 is below this u16
     pub tracked: usize,
     /// the one mip texture the CPU reads: the done flag (byte), the
     /// dictionary (u32), the texture and the item (pointers), the table of
-    /// 16-byte texels.
+    /// 16-byte texels
     pub readback_done: usize,
     pub readback_dict: usize,
     pub readback_texture: usize,
     pub readback_item: usize,
     pub readback_table: usize,
     /// the name hash the reader finds its texture by (an immediate in its
-    /// code, not an offset), and `TlsIndex`, the title's static TLS slot (u32).
+    /// code, not an offset), and `TlsIndex`, the title's static TLS slot (u32)
     pub readback_hash: u64,
     pub tls_index: usize,
     /// the loaded texture's vtable (`off_1461E0370`), the view parameters'
     /// 16 bytes that show every level and slice (`xmmword_14615C120`), the
     /// import slot of `VirtualFree`, `g_tex_cpu_view_layouts_q` (20
-    /// pointers) and the XG layout object's vtable (`off_1461ECEF0`).
+    /// pointers) and the XG layout object's vtable (`off_1461ECEF0`)
     pub loaded_vtable: usize,
     pub view_params_all: usize,
     pub virtual_free: usize,
     pub view_layouts: usize,
     pub layout_vtable: usize,
     /// `qword_14999E9E0`: the view of the default texture that stands in
-    /// where an object's texture is missing.
+    /// where an object's texture is missing
     pub default_view: usize,
     /// `g_tex_mip_files`: the registered mip files' records (56 bytes; +0
     /// the file's texinfos, 8 bytes each; +36 the hash of the file's path),
-    /// an array of pointers indexed by a texinfo's byte +4.
+    /// an array of pointers indexed by a texinfo's byte +4
     pub files: usize,
     /// the streamed textures' request rows: 256 pointers, each to 8-byte
     /// texinfos; a request dword names its row by bits 15..23 and its
-    /// texinfo by bits 0..15.
+    /// texinfo by bits 0..15
     pub request_rows: usize,
 }
 
