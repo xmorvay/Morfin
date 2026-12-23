@@ -1,6 +1,6 @@
 //! opt-in, bounded mesh handoff. the prefix produces this draw's inputs.
 //! the continuation starts with a one-command indirect D3D12 fallback.
-//! only a completed Vulkan draw with valid resources can suppress it.
+//! only a completed Vulkan draw with valid resources can suppress it
 use super::*;
 use std::time::Instant;
 use windows::core::Interface;
@@ -21,7 +21,7 @@ fn eligible(key: &str, formats: &[u32]) -> bool {
 }
 
 fn eligible_for(key: &str, formats: &[u32], verifying: bool) -> bool {
-    // limit live experiments to measured, opaque G-buffer layouts.
+    // limit live experiments to measured, opaque G-buffer layouts
     if !matches!(formats, [29, 28, 28, 28, 28 | 34, 28]) {
         return false;
     }
@@ -50,7 +50,7 @@ pub(super) fn shared_mode() -> Option<bool> {
 }
 
 // validate every footprint before touching the live prefix. a failure
-// leaves the original DispatchMesh and resource states intact.
+// leaves the original DispatchMesh and resource states intact
 fn record_shared(
     head: &HostList,
     tail: &HostList,
@@ -70,7 +70,7 @@ fn record_shared(
             let mut fp = D3D12_PLACED_SUBRESOURCE_FOOTPRINT::default();
             let mut rows = 0;
             let mut bytes = 0;
-            // SAFETY: validated single-sample targets, queried one plane at a time.
+            // SAFETY: validated single-sample targets, queried one plane at a time
             unsafe {
                 device.GetCopyableFootprints(
                     &tx.texture.GetDesc(),
@@ -116,7 +116,7 @@ fn record_shared(
         };
         owner.hold(Box::new(resource.clone()));
         // SAFETY: all footprints and barriers were checked above. the head
-        // and tail retain both resources until their own completion fences.
+        // and tail retain both resources until their own completion fences
         unsafe {
             commands.ResourceBarrier(&[transition(resource, D3D12_RESOURCE_STATE_COMMON, state)]);
         }
@@ -130,7 +130,7 @@ fn record_shared(
                 let (mut fp, input, output) = regions[index];
                 fp.Offset = if out { output } else { input };
                 index += 1;
-                // SAFETY: borrowed COM references in ManuallyDrop fields.
+                // SAFETY: borrowed COM references in ManuallyDrop fields
                 unsafe {
                     let buffer = D3D12_TEXTURE_COPY_LOCATION {
                         pResource: std::mem::transmute_copy(resource),
@@ -181,7 +181,7 @@ impl Upload {
         }
         let len = self.pitch.checked_mul(self.height)?;
         let mut addr = std::ptr::null_mut();
-        // SAFETY: this upload belongs to an unsent copy list. no GPU uses it yet.
+        // SAFETY: this upload belongs to an unsent copy list. no GPU uses it yet
         unsafe {
             if len as u64 > self.buffer.GetDesc().Width {
                 return None;
@@ -217,7 +217,7 @@ impl Transfers {
         }
         let [w, height] = probe.packet.size;
         let ty = D3D12_COMMAND_LIST_TYPE_DIRECT;
-        // SAFETY: a fresh allocator for this transfer, retained with the list.
+        // SAFETY: a fresh allocator for this transfer, retained with the list
         let allocator: ID3D12CommandAllocator =
             unsafe { h.device.CreateCommandAllocator(ty).ok()? };
         let list: ID3D12GraphicsCommandList =
@@ -256,7 +256,7 @@ impl Transfers {
                         tail.upload(h, u64::from(shape.RowPitch) * u64::from(height))?;
                     // SAFETY: these are borrowed COM references in ManuallyDrop fields.
                     // the original resources and the uploads live through completion.
-                    // use the exact GetCopyableFootprints result, including both DS planes.
+                    // use the exact GetCopyableFootprints result, including both DS planes
                     unsafe {
                         let from = D3D12_TEXTURE_COPY_LOCATION {
                             pResource: std::mem::transmute_copy(&buffer),
@@ -284,7 +284,7 @@ impl Transfers {
                 barriers::record_textures(&list, &[restore]);
             }
         }
-        // SAFETY: the complete, single-use list has no open pass.
+        // SAFETY: the complete, single-use list has no open pass
         unsafe {
             list.Close().ok()?;
         }
@@ -309,7 +309,7 @@ static FAILED: AtomicBool = AtomicBool::new(false);
 type Expected = Arc<Mutex<Option<Vec<u8>>>>;
 
 // held by the continuation until its fence retires. read AFTER the
-// indirect fallback, so a second draw cannot silently change the result.
+// indirect fallback, so a second draw cannot silently change the result
 struct Verification {
     reads: Vec<Readback>,
     expected: Expected,
@@ -390,7 +390,7 @@ impl Fallback {
         };
         let mut signature: Option<ID3D12CommandSignature> = None;
         // SAFETY: the first DWORD is the command count. the following
-        // twelve bytes match D3D12_DISPATCH_MESH_ARGUMENTS. no roots change.
+        // twelve bytes match D3D12_DISPATCH_MESH_ARGUMENTS. no roots change
         unsafe {
             std::ptr::copy_nonoverlapping([1u32, x, 1, 1].as_ptr().cast::<u8>(), p, 16);
             h.device
@@ -407,7 +407,7 @@ impl Fallback {
     }
     // only the thin translator can extend a recorded prefix. it has not
     // submitted either list and admits no intervening draw, target change,
-    // query, queue wait or barrier. fallbacks keep the original game order.
+    // query, queue wait or barrier. fallbacks keep the original game order
     pub(crate) fn append(
         &mut self,
         s: &mut State,
@@ -453,7 +453,7 @@ impl Fallback {
             return None;
         }
         // one shared count controls every indirect command. only its argument
-        // offset changes, so validation cannot suppress part of a batch.
+        // offset changes, so validation cannot suppress part of a batch
         let off = 4 + self.count * 12;
         let mut ptr = std::ptr::null_mut();
         unsafe {
@@ -484,7 +484,7 @@ impl Fallback {
     }
     pub(crate) fn record(&self, tail: &HostList) {
         // SAFETY: the original PSO, descriptors and targets have been rebound
-        // on the new list. the count remains one until a validated transfer.
+        // on the new list. the count remains one until a validated transfer
         unsafe {
             tail.list.ExecuteIndirect(
                 &self.signature,
@@ -551,7 +551,7 @@ static WAITING: Mutex<Vec<Entry>> = Mutex::new(Vec::new());
 
 // count real six-target mesh calls separately from successful transfers.
 // one event per unique pipeline lets us distinguish a new fixed state with
-// identical shader stages from a material that the camera never encountered.
+// identical shader stages from a material that the camera never encountered
 fn census(s: &State, groups: u32) {
     static ON: OnceLock<bool> = OnceLock::new();
     if !*ON.get_or_init(|| std::env::var("MORFIN_MESH_AUDIT").as_deref() == Ok("1")) {
@@ -608,7 +608,7 @@ pub(crate) fn capture(s: &mut State, head: &HostList, x: u32) -> Option<Box<Prob
     }
     census(s, x);
     // never split an occlusion query. log each excluded material just once,
-    // so a missed sample can be distinguished from an absent pipeline.
+    // so a missed sample can be distinguished from an absent pipeline
     if head.queries().open() {
         static TRACE: OnceLock<bool> = OnceLock::new();
         if *TRACE.get_or_init(|| std::env::var("MORFIN_DRAW_TRACE").as_deref() == Ok("1")) {
@@ -647,7 +647,7 @@ pub(crate) fn capture(s: &mut State, head: &HostList, x: u32) -> Option<Box<Prob
 
 pub(crate) fn arm(probe: Box<Probe>, head: &HostList, tail: &HostList, x: u32) -> Option<Fallback> {
     let copies = Transfers::record(head, tail, &probe)?;
-    // SAFETY: a private single-use completion fence, initially unsignaled.
+    // SAFETY: a private single-use completion fence, initially unsignaled
     let fence = unsafe { host()?.device.CreateFence(0, D3D12_FENCE_FLAG_NONE).ok()? };
     tracing::info!(
         frame = probe.frame,
@@ -688,7 +688,7 @@ fn wait(queue: &ID3D12CommandQueue, fence: &ID3D12Fence, value: u64) -> Option<(
         System::Threading::{CreateEventW, WaitForSingleObject},
     };
     // SAFETY: the fence belongs to one prefix. the auto-reset event is
-    // private to this wait, and is closed on success, timeout or failure.
+    // private to this wait, and is closed on success, timeout or failure
     unsafe {
         queue.Signal(fence, value).ok()?;
         match fence.GetCompletedValue() {
@@ -789,7 +789,7 @@ fn run(queue: &ID3D12CommandQueue, work: &mut Work, args: &ID3D12Resource) -> Op
     };
     let mut count = std::ptr::null_mut();
     // SAFETY: the fallback argument buffer belongs to the unsubmitted
-    // continuation. prefix and continuation are consecutive, single-use lists.
+    // continuation. prefix and continuation are consecutive, single-use lists
     unsafe {
         args.Map(0, Some(&D3D12_RANGE { Begin: 0, End: 0 }), Some(&mut count))
             .ok()?;
@@ -828,7 +828,7 @@ fn run(queue: &ID3D12CommandQueue, work: &mut Work, args: &ID3D12Resource) -> Op
 }
 
 // split only at a known pair of adjacent host lists. a discarded, repeated,
-// reordered or separately submitted pair retains its original draw.
+// reordered or separately submitted pair retains its original draw
 fn location(ids: &[usize], head: usize, tail: usize) -> Option<usize> {
     if head == tail || ids.iter().filter(|&&v| v == head || v == tail).count() != 2 {
         return None;
@@ -841,7 +841,7 @@ fn location(ids: &[usize], head: usize, tail: usize) -> Option<usize> {
 pub(crate) fn execute(queue: &ID3D12CommandQueue, lists: &[Option<ID3D12CommandList>]) {
     let submit = |batch: &[Option<ID3D12CommandList>]| {
         // SAFETY: caller is the host graphics submission path. sub-slices
-        // retain the same order, queue and lifetime as the original batch.
+        // retain the same order, queue and lifetime as the original batch
         unsafe { crate::residency::execute(queue, batch) };
     };
     if !active() {
