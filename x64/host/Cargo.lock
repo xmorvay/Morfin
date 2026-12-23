@@ -446,7 +446,6 @@ dependencies = [
  "anyhow",
  "blake3",
  "clap",
- "larp-pe",
  "larp-shader",
  "larp-tracy",
  "larp-ultrawide",
@@ -458,19 +457,11 @@ dependencies = [
  "morfin-host-gpu",
  "morfin-host-hle",
  "morfin-host-loader",
+ "morfin-host-pe",
  "morfin-text",
  "tracing",
  "walkdir",
  "windows-sys",
-]
-
-[[package]]
-name = "larp-pe"
-version = "0.1.0"
-dependencies = [
- "morfin-pe",
- "object",
- "thiserror",
 ]
 
 [[package]]
@@ -706,7 +697,6 @@ name = "morfin-host-hle"
 version = "0.1.0"
 dependencies = [
  "blake3",
- "larp-pe",
  "larp-tracy",
  "morfin-host-core",
  "morfin-host-deflate",
@@ -716,6 +706,7 @@ dependencies = [
  "morfin-host-loader",
  "morfin-host-opus",
  "morfin-host-overlay",
+ "morfin-host-pe",
  "opus-pure",
  "tracing",
  "windows",
@@ -730,9 +721,9 @@ dependencies = [
  "anyhow",
  "blake3",
  "iced-x86",
- "larp-pe",
  "larp-tracy",
  "morfin-host-core",
+ "morfin-host-pe",
  "morfin-loader",
  "thiserror",
  "tracing",
@@ -752,6 +743,15 @@ version = "0.1.0"
 dependencies = [
  "ab_glyph",
  "image",
+]
+
+[[package]]
+name = "morfin-host-pe"
+version = "0.1.0"
+dependencies = [
+ "morfin-pe",
+ "object",
+ "thiserror",
 ]
 
 [[package]]

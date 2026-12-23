@@ -12,7 +12,7 @@ publish = false
 [workspace.dependencies]
 # Internal crates
 morfin-host-core = { path = "crates/morfin-host-core" }
-larp-pe = { path = "crates/larp-pe" }
+morfin-host-pe = { path = "crates/morfin-host-pe" }
 morfin-host-loader = { path = "crates/morfin-host-loader" }
 morfin-host-hle = { path = "crates/morfin-host-hle" }
 morfin-host-gpu = { path = "crates/morfin-host-gpu" }

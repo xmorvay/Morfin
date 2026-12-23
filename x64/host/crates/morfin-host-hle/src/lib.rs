@@ -65,7 +65,7 @@ pub use morfin_host_gpu::list::thin_drain;
 pub use morfin_host_gpu::wcheap;
 
 use morfin_host_loader::{ImportResolver, Provenance, Resolution};
-use larp_pe::ImportSymbol;
+use morfin_host_pe::ImportSymbol;
 
 // Adapted from readmet3xt-lab/Beer-by-Foxhound 9b40356 (GPL-3.0-or-later).
 // A return hook without a saved address cannot safely resume the caller.

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use anyhow::Result;
 use morfin_host_hle::{HleResolver, HostPolicy};
 use morfin_host_loader::Provenance;
-use larp_pe::{ImageInfo, ImportSymbol};
+use morfin_host_pe::{ImageInfo, ImportSymbol};
 
 #[derive(Default)]
 struct DllStats {

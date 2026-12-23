@@ -1,8 +1,8 @@
 //! Turns a title's image into something the Windows loader maps but does
 //! not run. Pure byte manipulation, so it is testable on any host.
 
-use larp_pe::layout::{self, dir, dll_flags, file_flags};
-use larp_pe::{ImageInfo, PeError};
+use morfin_host_pe::layout::{self, dir, dll_flags, file_flags};
+use morfin_host_pe::{ImageInfo, PeError};
 
 #[derive(Debug, thiserror::Error)]
 pub enum PrepareError {

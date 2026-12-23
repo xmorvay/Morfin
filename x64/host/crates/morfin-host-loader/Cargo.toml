@@ -10,7 +10,7 @@ publish.workspace = true
 [dependencies]
 morfin-loader = { path = "../../../../x64/loader" }
 morfin-host-core.workspace = true
-larp-pe.workspace = true
+morfin-host-pe.workspace = true
 anyhow.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

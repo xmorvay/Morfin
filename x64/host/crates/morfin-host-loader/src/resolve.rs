@@ -1,6 +1,6 @@
 //! How imports get their addresses.
 
-use larp_pe::ImportSymbol;
+use morfin_host_pe::ImportSymbol;
 
 /// Who provides a bound import.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

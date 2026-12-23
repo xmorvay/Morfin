@@ -1130,7 +1130,7 @@ fn patch_zero_loop_sites(
 #[cfg(windows)]
 pub(crate) unsafe fn patch_clzero_loops(
     base: usize,
-    info: &larp_pe::ImageInfo,
+    info: &morfin_host_pe::ImageInfo,
 ) -> anyhow::Result<usize> {
     if host_has_clzero() {
         return Ok(0);

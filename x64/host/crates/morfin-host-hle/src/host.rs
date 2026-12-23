@@ -1,6 +1,6 @@
 //! Pass-through to the host's own implementation of shared APIs.
 
-use larp_pe::ImportSymbol;
+use morfin_host_pe::ImportSymbol;
 
 /// Which DLLs may be satisfied by the host's own implementation.
 ///
@@ -97,7 +97,7 @@ mod imp {
     use std::ffi::CString;
     use std::sync::{LazyLock, Mutex};
 
-    use larp_pe::ImportSymbol;
+    use morfin_host_pe::ImportSymbol;
     use windows_sys::Win32::System::LibraryLoader::{
         GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExA,
     };

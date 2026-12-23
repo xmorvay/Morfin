@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use larp_pe::implib::ImportLibrary;
-use larp_pe::{ImageInfo, layout};
+use morfin_host_pe::implib::ImportLibrary;
+use morfin_host_pe::{ImageInfo, layout};
 
 pub fn run(file: &Path, list_imports: bool, list_exports: bool) -> Result<()> {
     let data = std::fs::read(file).with_context(|| format!("reading {}", file.display()))?;
