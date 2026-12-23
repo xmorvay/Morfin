@@ -57,13 +57,13 @@
 //! **Checks.** A wrong hand-out corrupts memory silently. every hand-out is taken from
 //! free space only, so two live ones cannot overlap; every release is checked against what
 //! is live there (a block of that shape, or slots all handed out), and one that does not
-//! match is refused and recorded ([`Pager::breaches`]), never acted on.
+//! match is refused and recorded ([`Pager::breaches`]), never acted on
 
 //!
 //! **Kinds kept apart** (card memory, [`Pager::segregate`]): the hand-outs of each
 //! [`Kind`] (virtual chunks, placed physical chunks, the GPU sub-allocator's ranges) take 2 MiB
 //! regions of their own ([`space`]), so that no backing block holds two kinds. without it the
-//! space is the one buddy allocator above and a range is a physical hand-out like any other.
+//! space is the one buddy allocator above and a range is a physical hand-out like any other
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -76,62 +76,62 @@ use space::Space;
 
 pub use map::{FreedMap, MapShape};
 
-/// the pager's page and a small page's slot.
+/// the pager's page and a small page's slot
 pub const PAGE: usize = 64 << 10;
-/// a small page's slot.
+/// a small page's slot
 pub const SLOT: usize = 4 << 10;
 /// the smallest chunk that gets a block of its own (the title's
-/// `xmem_pager_alloc_resource_map`: a chunk of 0 to 61441 bytes gets slots).
+/// `xmem_pager_alloc_resource_map`: a chunk of 0 to 61441 bytes gets slots)
 pub const BIG: u64 = 61442;
-/// orders of the buddy allocator: blocks of 1 to 2^`MAX_ORDER` pages.
+/// orders of the buddy allocator: blocks of 1 to 2^`MAX_ORDER` pages
 const MAX_ORDER: usize = 20;
-/// slots in a small page.
+/// slots in a small page
 const SLOTS: u32 = 16;
-/// how many broken invariants keep their message.
+/// how many broken invariants keep their message
 const KEPT_BREACHES: usize = 64;
 
 /// the title's counters and flag the allocator keeps, read and written by the caller
-/// under the title's own pager lock (`g_xmem_pager_lock`).
+/// under the title's own pager lock (`g_xmem_pager_lock`)
 pub trait Counters {
-    /// `g_mem_stream_pool_used`.
+    /// `g_mem_stream_pool_used`
     fn used(&self) -> u64;
-    /// sets `g_mem_stream_pool_used`.
+    /// sets `g_mem_stream_pool_used`
     fn set_used(&mut self, used: u64);
-    /// `g_mem_stream_pool_budget`.
+    /// `g_mem_stream_pool_budget`
     fn budget(&self) -> u64;
-    /// sets `g_mem_stream_starved`.
+    /// sets `g_mem_stream_starved`
     fn starve(&mut self);
-    /// raises the peak of the used count to the used count.
+    /// raises the peak of the used count to the used count
     fn peak(&mut self);
 }
 
-/// what the allocator asks of the process around it.
+/// what the allocator asks of the process around it
 pub trait Host {
     /// commits `[at, at + len)` of the arena for a chunk of `kind`, none of it committed; false
-    /// if the system refused.
+    /// if the system refused
     fn commit(&mut self, at: usize, len: usize, kind: Kind) -> bool;
     /// gives `[at, at + len)` of the arena back to the system. returns true once the
     /// whole range is decommitted. on false, the allocator retains the range and may
     /// retry the same request. implementations must serialize this transition with DStorage
     /// writer admission and refuse while any accepted writer can still land in the range;
-    /// `written` is only a snapshot and cannot by itself close the admission/decommit race.
+    /// `written` is only a snapshot and cannot by itself close the admission/decommit race
     fn decommit(&mut self, at: usize, len: usize) -> bool;
     /// whether a storage read not finished still writes any of `[at, at + len)`. this query is
     /// advisory unless writer admission and `decommit` share an atomic exclusion gate; it is not
-    /// a lifetime lease.
+    /// a lifetime lease
     fn written(&self, at: usize, len: usize) -> bool;
     /// whether the host refuses every commit over `[at, at + len)`, now and from now on: backing
-    /// there it keeps for good. the allocator leaves such an extent out of its free space.
+    /// there it keeps for good. the allocator leaves such an extent out of its free space
     fn refuses(&self, at: usize, len: usize) -> bool;
     /// `[at, at + len)` stopped being handed out: whatever was made from its bytes (buffers
-    /// of the card, ray-tracing structures) ends.
+    /// of the card, ray-tracing structures) ends
     fn released(&mut self, at: usize, len: usize);
     /// the title's pager would unmap `[at, at + len)` of window B here (a physical chunk
-    /// given back, a small page emptied): texture events hear it.
+    /// given back, a small page emptied): texture events hear it
     fn unmapped(&mut self, at: usize, len: usize);
 }
 
-/// counts of what the allocator did, for the frame line.
+/// counts of what the allocator did, for the frame line
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Tally {
     pub blocks_cpu: u64,
@@ -149,36 +149,36 @@ pub struct Tally {
     pub rested: u64,
     pub commits: u64,
     pub decommits: u64,
-    /// hand-outs refused for the title's budget, and the bytes they asked for.
+    /// hand-outs refused for the title's budget, and the bytes they asked for
     pub refused_budget: u64,
     pub refused_budget_bytes: u64,
-    /// hand-outs refused for room in the arena, and the bytes they asked for.
+    /// hand-outs refused for room in the arena, and the bytes they asked for
     pub refused_room: u64,
     pub refused_room_bytes: u64,
-    /// maps refused whole after some of their chunks were handed out.
+    /// maps refused whole after some of their chunks were handed out
     pub refused_maps: u64,
     /// blocks and small chunks handed out as ranges of the GPU sub-allocator (kinds kept apart
-    /// only; else they count as the GPU's), and those given back.
+    /// only; else they count as the GPU's), and those given back
     pub blocks_range: u64,
     pub slots_range: u64,
     pub freed_range: u64,
     pub freed_slots_range: u64,
 }
 
-/// what a block was handed out for.
+/// what a block was handed out for
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
-    /// a resource map's virtual chunk: the CPU's.
+    /// a resource map's virtual chunk: the CPU's
     Cpu,
-    /// a physical chunk of a resource map (a placed resource's): the GPU's.
+    /// a physical chunk of a resource map (a placed resource's): the GPU's
     Gpu,
     /// a range of the title's GPU sub-allocator, when kinds are kept apart ([`Pager::segregate`]);
-    /// without, a range is handed out as [`Kind::Gpu`].
+    /// without, a range is handed out as [`Kind::Gpu`]
     Range,
 }
 
 impl Kind {
-    /// its index among the three: CPU 0, GPU 1, range 2.
+    /// its index among the three: CPU 0, GPU 1, range 2
     pub fn class(self) -> usize {
         match self {
             Kind::Cpu => 0,
@@ -200,19 +200,19 @@ impl Kind {
 struct Block {
     order: u8,
     kind: Kind,
-    /// its first pages that are committed: its chunk's.
+    /// its first pages that are committed: its chunk's
     committed: u32,
 }
 
 /// a small page: the kind of its chunks ([`Kind::class`]), and which of its 16 slots are handed
-/// out.
+/// out
 #[derive(Clone, Copy, Debug)]
 struct Small {
     class: u8,
     used: u16,
 }
 
-/// the longest run of free slots in a small page's bitmap: its start and length.
+/// the longest run of free slots in a small page's bitmap: its start and length
 fn longest_free(used: u16) -> (u32, u32) {
     let (mut best, mut at, mut run) = ((0, 0), 0, 0);
     for slot in 0..SLOTS {
@@ -231,14 +231,14 @@ fn longest_free(used: u16) -> (u32, u32) {
     best
 }
 
-/// the first run of `n` free slots (1 to 16) in a small page's bitmap.
+/// the first run of `n` free slots (1 to 16) in a small page's bitmap
 fn first_fit(used: u16, n: u32) -> Option<u32> {
     let mask = ((1u32 << n) - 1) as u16;
     (0..=SLOTS - n).find(|&slot| used & (mask << slot) == 0)
 }
 
 /// the buddy allocator over the arena's pages: free blocks by order, each at a page
-/// aligned to its size.
+/// aligned to its size
 struct Buddy {
     free: Vec<BTreeSet<u32>>,
 }
@@ -259,7 +259,7 @@ impl Buddy {
     }
 
     /// a block of 2^`order` pages: the lowest free one that fits, or with `high` the highest
-    /// (the free block that ends highest, split from its top).
+    /// (the free block that ends highest, split from its top)
     fn take(&mut self, order: usize, high: bool) -> Option<u32> {
         let (mut k, mut at) = if high {
             (order..=MAX_ORDER)
@@ -296,7 +296,7 @@ impl Buddy {
     }
 
     /// gives back `[page, page + pages)` as the aligned blocks that make it up, each joining its
-    /// free buddy as far as it goes.
+    /// free buddy as far as it goes
     fn give_run(&mut self, mut page: u32, pages: u32) {
         let end = page + pages;
         while page < end {
@@ -309,7 +309,7 @@ impl Buddy {
         }
     }
 
-    /// free pages, all orders.
+    /// free pages, all orders
     fn free_pages(&self) -> u64 {
         self.free
             .iter()
@@ -319,24 +319,24 @@ impl Buddy {
     }
 }
 
-/// the order of the block for `bytes`: the power of two of pages that holds them.
+/// the order of the block for `bytes`: the power of two of pages that holds them
 fn order_for(bytes: u64) -> usize {
     let pages = bytes.div_ceil(PAGE as u64).max(1);
     pages.next_power_of_two().trailing_zeros() as usize
 }
 
-/// `bytes` rounded up to 64 KiB, as the title's own arithmetic does (wrapping).
+/// `bytes` rounded up to 64 KiB, as the title's own arithmetic does (wrapping)
 pub fn round64k(bytes: u64) -> u64 {
     bytes.wrapping_add(0xFFFF) & !0xFFFF
 }
 
 /// the slots of a small chunk of `size` bytes; a chunk of no bytes takes one, so that its
-/// address is its own.
+/// address is its own
 fn slots_for(size: u64) -> u32 {
     (size.wrapping_add(4095) >> 12).clamp(1, SLOTS as u64) as u32
 }
 
-/// the committed extent of a hand-out with this logical size.
+/// the committed extent of a hand-out with this logical size
 pub fn backing_len(size: u64) -> Option<usize> {
     if size < BIG {
         Some(slots_for(size) as usize * SLOT)
@@ -345,23 +345,23 @@ pub fn backing_len(size: u64) -> Option<usize> {
     }
 }
 
-/// the streamed-memory allocator over an arena of `pages` 64 KiB pages at `base`.
+/// the streamed-memory allocator over an arena of `pages` 64 KiB pages at `base`
 pub struct Pager<H: Host> {
     host: H,
     base: usize,
     pages: u32,
     space: Space,
-    /// live blocks by first page.
+    /// live blocks by first page
     blocks: BTreeMap<u32, Block>,
     /// small pages by page, and per class ([`Kind::class`]) and longest free run (1 to 16)
-    /// the pages that have it.
+    /// the pages that have it
     small: BTreeMap<u32, Small>,
     runs: [[BTreeSet<u32>; 17]; 3],
     /// released blocks awaiting storage completion or successful host decommit
-    /// (first page, order, committed pages and kind).
+    /// (first page, order, committed pages and kind)
     resting: Vec<(u32, usize, u32, Kind)>,
     /// what is handed out, by the allocator's own count: blocks of chunks (their chunks'
-    /// bytes rounded to 64 KiB), small pages (64 KiB each).
+    /// bytes rounded to 64 KiB), small pages (64 KiB each)
     counted: u64,
     tally: Tally,
     breaches: Vec<String>,
@@ -369,7 +369,7 @@ pub struct Pager<H: Host> {
 }
 
 impl<H: Host> Pager<H> {
-    /// an allocator over `[base, base + len)`, whole 64 KiB pages of it.
+    /// an allocator over `[base, base + len)`, whole 64 KiB pages of it
     pub fn new(host: H, base: usize, len: usize) -> Pager<H> {
         let pages = (len / PAGE) as u32;
         Pager {
@@ -390,7 +390,7 @@ impl<H: Host> Pager<H> {
 
     /// keeps the three kinds of hand-out in 2 MiB regions of their own from now on
     /// (card memory): ranges are handed out as [`Kind::Range`]. only before the first
-    /// hand-out; false (nothing changed) after it.
+    /// hand-out; false (nothing changed) after it
     pub fn segregate(&mut self) -> bool {
         if !self.blocks.is_empty() || !self.small.is_empty() || !self.resting.is_empty() {
             return false;
@@ -399,58 +399,58 @@ impl<H: Host> Pager<H> {
         true
     }
 
-    /// whether the kinds are kept apart.
+    /// whether the kinds are kept apart
     pub fn segregated(&self) -> bool {
         self.space.segregated()
     }
 
-    /// the kind a range of the GPU sub-allocator is handed out and given back as.
+    /// the kind a range of the GPU sub-allocator is handed out and given back as
     pub fn range_kind(&self) -> Kind {
         if self.segregated() { Kind::Range } else { Kind::Gpu }
     }
 
-    /// 2 MiB regions held in part now, by kind (CPU, GPU, range; kinds kept apart only).
+    /// 2 MiB regions held in part now, by kind (CPU, GPU, range; kinds kept apart only)
     pub fn partial_regions(&self) -> [u64; 3] {
         self.space.partial_regions()
     }
 
-    /// the host, for the caller's own questions.
+    /// the host, for the caller's own questions
     pub fn host(&self) -> &H {
         &self.host
     }
 
-    /// the host, to tell it about what the allocator does not see.
+    /// the host, to tell it about what the allocator does not see
     pub fn host_mut(&mut self) -> &mut H {
         &mut self.host
     }
 
-    /// what the allocator did so far.
+    /// what the allocator did so far
     pub fn tally(&self) -> Tally {
         self.tally
     }
 
     /// what is handed out by the allocator's own count: blocks of chunks (their chunks'
-    /// bytes rounded to 64 KiB) and small pages (64 KiB each).
+    /// bytes rounded to 64 KiB) and small pages (64 KiB each)
     pub fn counted(&self) -> u64 {
         self.counted
     }
 
-    /// the arena's length in bytes, whole pages.
+    /// the arena's length in bytes, whole pages
     pub fn len(&self) -> usize {
         self.pages as usize * PAGE
     }
 
-    /// whether the arena has no pages.
+    /// whether the arena has no pages
     pub fn is_empty(&self) -> bool {
         self.pages == 0
     }
 
-    /// bytes of the arena in no hand-out and in no resting block.
+    /// bytes of the arena in no hand-out and in no resting block
     pub fn free_bytes(&self) -> u64 {
         self.space.free_pages() * PAGE as u64
     }
 
-    /// whether `[at, at + len)` lies in the arena.
+    /// whether `[at, at + len)` lies in the arena
     pub fn in_arena(&self, at: usize, len: usize) -> bool {
         at >= self.base
             && at
@@ -458,7 +458,7 @@ impl<H: Host> Pager<H> {
                 .is_some_and(|end| end <= self.base + self.len())
     }
 
-    /// how many invariants were found broken, and the first of their messages.
+    /// how many invariants were found broken, and the first of their messages
     pub fn breaches(&self) -> (u64, &[String]) {
         (self.breached, &self.breaches)
     }
@@ -484,7 +484,7 @@ impl<H: Host> Pager<H> {
         self.base + page as usize * PAGE
     }
 
-    /// the arena page of `address`, if it lies in the arena.
+    /// the arena page of `address`, if it lies in the arena
     fn page_of(&self, address: usize) -> Option<u32> {
         let off = address.checked_sub(self.base)?;
         let page = (off / PAGE) as u32;
@@ -502,7 +502,7 @@ impl<H: Host> Pager<H> {
 
     /// a released block can rejoin the free space once reads are done and its backing is gone.
     /// only its committed pages are its own: the rest of its buddy block went back when it was
-    /// handed out.
+    /// handed out
     fn recycle(&mut self, page: u32, order: usize, committed: u32, kind: Kind) -> bool {
         let at = self.address(page);
         let len = committed as usize * PAGE;
@@ -522,13 +522,13 @@ impl<H: Host> Pager<H> {
         }
     }
 
-    /// retry blocks that could not be recycled when given back.
+    /// retry blocks that could not be recycled when given back
     fn settle(&mut self) {
         let mut i = 0;
         while i < self.resting.len() {
             let (page, order, committed, kind) = self.resting[i];
             if self.recycle(page, order, committed, kind) {
-                // resting blocks are independent; their order does not affect release.
+                // resting blocks are independent; their order does not affect release
                 self.resting.swap_remove(i);
             } else {
                 i += 1;
@@ -538,7 +538,7 @@ impl<H: Host> Pager<H> {
 
     /// a block of 2^`order` pages for a hand-out of `kind`, its first `pages` committed. a block
     /// whose commit the host refuses for good is passed over; a commit refused otherwise refuses
-    /// the hand-out.
+    /// the hand-out
     fn take_committed(&mut self, order: usize, pages: u32, kind: Kind) -> Option<u32> {
         loop {
             let page = self.space.take(order, kind)?;
@@ -549,7 +549,7 @@ impl<H: Host> Pager<H> {
                 self.space.give(page, order, kind);
                 return None;
             }
-            // its parts the host does not refuse go back, a block of its backing at a time.
+            // its parts the host does not refuse go back, a block of its backing at a time
             let size = 1u32 << order.min(MAX_ORDER);
             let step = size.min(1 << space::REGION_ORDER);
             for first in (page..page + size).step_by(step as usize) {
@@ -560,18 +560,18 @@ impl<H: Host> Pager<H> {
         }
     }
 
-    /// retry backing returns after the owner has closed writer admission.
+    /// retry backing returns after the owner has closed writer admission
     pub fn collect_returns(&mut self) {
         self.settle();
     }
 
-    /// how many released blocks are still waiting to be recycled.
+    /// how many released blocks are still waiting to be recycled
     pub fn resting(&self) -> usize {
         self.resting.len()
     }
 
     /// a block that holds `bytes`, handed out as `kind`: it counts `bytes` (a multiple of
-    /// 64 KiB).
+    /// 64 KiB)
     fn block(&mut self, bytes: u64, kind: Kind) -> Option<usize> {
         let order = order_for(bytes);
         self.settle();
@@ -582,7 +582,7 @@ impl<H: Host> Pager<H> {
         };
         // the block keeps its alignment but owns only its chunk's pages: the rest of it is free
         // at once, for the next hand-outs (the host backs what is committed, so a power of two's
-        // tail would otherwise hold backing no one can use until the block goes back).
+        // tail would otherwise hold backing no one can use until the block goes back)
         self.space.give_run(page + committed, (1u32 << order) - committed, kind);
         self.blocks.insert(
             page,
@@ -597,7 +597,7 @@ impl<H: Host> Pager<H> {
     }
 
     /// gives back the block at `address` that was handed out as `kind` for `bytes`: its
-    /// bytes counted, or None (recorded) if no such block is live.
+    /// bytes counted, or None (recorded) if no such block is live
     fn unblock(&mut self, address: usize, bytes: u64, kind: Kind, what: &str) -> Option<Block> {
         let page = self
             .page_of(address)
@@ -650,10 +650,10 @@ impl<H: Host> Pager<H> {
     }
 
     /// `n` slots (1 to 16) in a small page of `kind`, from an existing page if one has
-    /// them; a new page adds 64 KiB to the title's count, unless it stands at the budget.
+    /// them; a new page adds 64 KiB to the title's count, unless it stands at the budget
     fn slots(&mut self, t: &mut impl Counters, n: u32, kind: Kind) -> Option<usize> {
         let class = kind.class();
-        // the end its kind packs at (ranges, kept apart, pack low with the CPU's).
+        // the end its kind packs at (ranges, kept apart, pack low with the CPU's)
         let high = if self.segregated() { kind == Kind::Gpu } else { kind != Kind::Cpu };
         if n <= 15 {
             let runs = (n as usize..=16).map(|run| &self.runs[class][run]);
@@ -673,7 +673,7 @@ impl<H: Host> Pager<H> {
         }
         let asked = u64::from(n) * SLOT as u64;
         // the title's own test is equality; at or past the budget is the same refusal when the
-        // budget can shrink under the count (NV05's shared pool).
+        // budget can shrink under the count (NV05's shared pool)
         if t.used() >= t.budget() {
             t.starve();
             self.refuse_budget(asked);
@@ -699,7 +699,7 @@ impl<H: Host> Pager<H> {
 
     /// gives back `n` slots from `address` (the title's `xmem_pager_free_small`): a page
     /// handed out as a one-page block becomes a small page first, all of its slots handed
-    /// out; a small page emptied goes back, and takes 64 KiB from the title's count.
+    /// out; a small page emptied goes back, and takes 64 KiB from the title's count
     fn unslot(&mut self, t: &mut impl Counters, address: usize, n: u32, what: &str) {
         let Some(page) = self.page_of(address) else {
             self.breach(format_args!(
@@ -719,7 +719,7 @@ impl<H: Host> Pager<H> {
                 Some(b) if b.committed == 1 => {
                     let class = b.kind.class() as u8;
                     self.blocks.remove(&page);
-                    // its 64 KiB stay counted, as the small page's.
+                    // its 64 KiB stay counted, as the small page's
                     self.set_small(
                         page,
                         Small {
@@ -760,7 +760,7 @@ impl<H: Host> Pager<H> {
         t.set_used(t.used().wrapping_sub(PAGE as u64));
         self.counted = self.counted.saturating_sub(PAGE as u64);
         self.tally.small_emptied += 1;
-        // the title's pager unmaps it for both processors.
+        // the title's pager unmaps it for both processors
         let at = self.address(page);
         self.host.unmapped(at, PAGE);
     }
