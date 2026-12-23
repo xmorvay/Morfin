@@ -338,7 +338,7 @@ fn writes_vgpr(inst: &Instruction, fields: &Fields, reg: u8) -> bool {
     let loads = !name.contains("_store") && (!name.contains("_atomic") || inst.words[0] >> 16 & 1 != 0);
     match fields {
         Fields::Valu(v) => {
-            // a relative destination may be any register from its base up.
+            // a relative destination may be any register from its base up
             if (name.starts_with("v_movreld") || name.starts_with("v_movrelsd") || name.starts_with("v_swaprel"))
                 && matches!(v.dst, Some(Operand::Vector { reg: first, .. }) if reg >= first)
             {
@@ -350,7 +350,7 @@ fn writes_vgpr(inst: &Instruction, fields: &Fields, reg: u8) -> bool {
         Fields::Ds { dst, .. } | Fields::Flat { dst, .. } => dst.as_ref().is_some_and(hit),
         Fields::Buffer { data, .. } => loads && data.as_ref().is_some_and(hit),
         Fields::Image { data, .. } => {
-            // the intersect result is four dwords whatever its `dmask` says.
+            // the intersect result is four dwords whatever its `dmask` says
             if name.starts_with("image_bvh") {
                 matches!(*data, Operand::Vector { reg: first, .. } if reg >= first && reg - first < 4)
             } else {
