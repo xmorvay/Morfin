@@ -60,11 +60,11 @@ pub fn stage(target: &Path, host: &Path, dest: &Path) -> Result<()> {
         })
         .collect();
     files.extend([
-        (target.join("release/morfin.exe"), "Morfin.exe".into()),
+        (target.join("release/morfin_launcher.exe"), "MorfinLauncher.exe".into()),
         (target.join("release/xtask.exe"), "MorfinSetup.exe".into()),
         (
-            host.join("release/morfin_host.exe"),
-            "MorfinHost.exe".into(),
+            host.join("release/morfin.exe"),
+            "Morfin.exe".into(),
         ),
         ("THIRD-PARTY.md".into(), "licenses/THIRD-PARTY.txt".into()),
         ("x64/host/LICENSE".into(), "licenses/Vodka-LICENSE".into()),

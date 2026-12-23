@@ -211,7 +211,7 @@ fn installer() -> Result<()> {
     let exe = env::current_exe()?;
     let dest = exe.parent().context("install directory")?;
     ensure!(
-        dest.join("Morfin.exe").is_file() && dest.join("MorfinHost.exe").is_file(),
+        dest.join("Morfin.exe").is_file() && dest.join("MorfinLauncher.exe").is_file(),
         "Extract the entire Morfin directory first"
     );
     runtimes::install(dest)

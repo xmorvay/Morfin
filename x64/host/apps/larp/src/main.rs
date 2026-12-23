@@ -87,9 +87,9 @@ static BUILD_ID: &str = concat!("VODKA-BUILD-ID:", env!("VODKA_BUILD_ID"), ";");
 
 #[derive(Parser)]
 #[command(
-    name = "vodka",
+    name = "Morfin",
     version,
-    about = "VODKA - Run an Xbox Series title natively on Windows"
+    about = "Morfin for Windows"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -273,7 +273,7 @@ enum Command {
     /// Show the paths the environment gives (`LARP_GAME_DIR`,
     /// `LARP_CACHE_DIR`, `LARP_DATA_DIR`) and check them.
     Config,
-    /// Configure the NVIDIA shader heap for VODKA.
+    /// Configure the NVIDIA shader heap for Morfin
     /// Returns 0 on success, 1 on failure, 2 if administrator rights are
     /// required, or 3 if no NVIDIA driver settings are available.
     // VILauncher reports the hyphenated spelling (#668).
@@ -293,7 +293,30 @@ enum Console {
     SeriesS,
 }
 
+// Preserve the public launcher commands when opening Morfin.exe directly.
+// Internal subcommands such as run and --check-world must stay in this process.
+fn launcher_request(first: Option<&std::ffi::OsStr>) -> bool {
+    let Some(arg) = first else { return true };
+    let name = arg.to_string_lossy();
+    matches!(name.as_ref(),
+        "--dx12" | "--vulkan" | "--preview" | "--check" | "--check-compose"
+        | "--check-game" | "--bind-game" | "--vk-frame" | "--help" | "--play"
+        | "--play-compose" | "--play-native" | "--play-world" | "--play-split"
+    ) || name.starts_with("--snapshot")
+        || (!name.starts_with('-') && name != "run" && std::path::Path::new(arg).is_dir())
+}
+
 fn main() -> Result<()> {
+    if launcher_request(std::env::args_os().nth(1).as_deref()) {
+        let launcher = std::env::current_exe()?.with_file_name("MorfinLauncher.exe");
+        if launcher.is_file() {
+            let status = std::process::Command::new(launcher)
+                .args(std::env::args_os().skip(1))
+                .status()?;
+            anyhow::ensure!(status.success(), "MorfinLauncher.exe exited with {status}");
+            return Ok(());
+        }
+    }
     let mut args=std::env::args_os().skip(1);
     if args.next().as_deref()==Some(std::ffi::OsStr::new("--check-world")) {
         let dir=args.next().ok_or_else(||anyhow::anyhow!("expected a local pipelines folder"))?;
@@ -330,7 +353,7 @@ fn main() -> Result<()> {
     tracing::info!(
         version = env!("CARGO_PKG_VERSION"),
         build = std::hint::black_box(BUILD_ID),
-        "vodka build"
+        "Morfin build"
     );
     larp_tracy::thread_name("larp-main");
     larp_tracy::wait_for_profiler();
@@ -531,7 +554,7 @@ mod tests {
             assert!(matches!(cli.command, Command::Nvprofile), "{name}");
             let help = Cli::try_parse_from(["vodka", name, "--help"]).err().expect("subcommand help");
             assert_eq!(help.kind(), ErrorKind::DisplayHelp, "{name}");
-            assert!(help.to_string().contains("VODKA"), "{help}");
+            assert!(help.to_string().contains("Morfin"), "{help}");
         }
         assert!(Cli::try_parse_from(["vodka", "nv_profile"]).is_err());
     }
@@ -543,5 +566,16 @@ mod tests {
         let text = help.to_string();
         assert!(text.split_whitespace().any(|word| word == "nvprofile"), "{text}");
         assert!(text.contains("nv-profile"), "{text}");
+    }
+}
+
+#[test]
+fn public_entry_point_does_not_forward_runtime_commands() {
+    assert!(launcher_request(None));
+    for arg in ["--dx12", "--vulkan", "--check-game", "--bind-game", "."] {
+        assert!(launcher_request(Some(arg.as_ref())));
+    }
+    for arg in ["run", "--check-world", "--version"] {
+        assert!(!launcher_request(Some(arg.as_ref())));
     }
 }

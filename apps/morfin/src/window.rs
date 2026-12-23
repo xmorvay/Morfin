@@ -186,7 +186,7 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
     view.render(mode, folder.as_deref(), status);
     let frames = Box::new(RefCell::new(Motion::new(&view)));
     let mut preparing: Option<std::thread::JoinHandle<Result<View>>> = None;
-    let host = std::env::current_exe()?.with_file_name("MorfinHost.exe");
+    let host = std::env::current_exe()?.with_file_name("Morfin.exe");
     // SAFETY: the class and message queue belong to this single-use launcher thread.
     // The window is destroyed before the boxed frame descriptor.
     unsafe {
@@ -469,7 +469,7 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
                 }
                 if ready && action == Action::Play {
                     if !host.is_file() {
-                        status = Some("MorfinHost.exe is missing. Install the full package.");
+                        status = Some("Install the full package to restore Morfin.exe");
                     } else if folder
                         .as_ref()
                         .is_some_and(|p| p.join(morfin_loader::windows::EXECUTABLE).is_file())

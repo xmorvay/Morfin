@@ -1,6 +1,6 @@
 [package]
 name = "xtask"
-version = "0.10.1"
+version = "0.10.2"
 default-run = "xtask"
 edition.workspace = true
 rust-version.workspace = true

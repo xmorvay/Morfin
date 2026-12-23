@@ -38,12 +38,12 @@ fn configure_pacing(cmd: &mut Command, profile: &Profile, d3d12: bool) {
 }
 
 pub fn check_world(pipelines: &Path) -> Result<()> {
-    let host = env::current_exe()?.with_file_name("MorfinHost.exe");
+    let host = env::current_exe()?.with_file_name("Morfin.exe");
     let status = Command::new(host)
         .arg("--check-world")
         .arg(std::path::absolute(pipelines)?)
         .status()
-        .context("MorfinHost.exe başlatılamadı")?;
+        .context("Morfin.exe başlatılamadı")?;
     ensure!(
         status.success(),
         "Vulkan grafik hattı kontrolü tamamlanamadı ({status})"
@@ -95,11 +95,11 @@ fn run_inner(
     let folder = std::path::absolute(folder)?;
     morfin_loader::windows::check_folder(&folder)?;
     let exe = env::current_exe()?;
-    let bin = exe.parent().context("Morfin.exe dizini")?;
-    let host = bin.join("MorfinHost.exe");
+    let bin = exe.parent().context("MorfinLauncher.exe dizini")?;
+    let host = bin.join("Morfin.exe");
     ensure!(
         host.is_file(),
-        "MorfinHost.exe eksik. Windows paketini cargo xtask build ile derleyin."
+        "Morfin.exe eksik. Windows paketini cargo xtask build ile derleyin."
     );
     let profile = Profile::load(bin.join("config.toml"))?;
     let local = PathBuf::from(env::var_os("LOCALAPPDATA").context("LOCALAPPDATA")?)
@@ -186,7 +186,7 @@ fn run_inner(
             cmd.env("LARP_MNK_BINDINGS", dst);
         }
     }
-    let status = crate::console::run(&mut cmd).context("MorfinHost.exe başlatılamadı")?;
+    let status = crate::console::run(&mut cmd).context("Morfin.exe başlatılamadı")?;
     ensure!(status.success(), "Windows D3D12 oturumu {status}");
     Ok(())
 }
@@ -221,7 +221,7 @@ mod tests {
             fs::write(&path, format!("[display]\nframe_latency = {value}"))?;
             let profile = Profile::load(path.clone())?;
             for dx in [false, true] {
-                let mut cmd = Command::new("MorfinHost.exe");
+                let mut cmd = Command::new("Morfin.exe");
                 configure_pacing(&mut cmd, &profile, dx);
                 for (key, expected) in [
                     ("LARP_SL_BUFFERS", "3"),
@@ -247,7 +247,7 @@ mod tests {
             fs::write(&path, format!("[display]\n{value}"))?;
             let profile = Profile::load(path.clone())?;
             for dx in [false, true] {
-                let mut cmd = Command::new("MorfinHost.exe");
+                let mut cmd = Command::new("Morfin.exe");
                 configure_pacing(&mut cmd, &profile, dx);
                 let key = "LARP_SUBMIT_AHEAD";
                 let set = dx && value.ends_with("true") && env::var_os(key).is_none();
@@ -277,7 +277,7 @@ mod tests {
             fs::write(&path, format!("[display]\n{text}"))?;
             let profile = Profile::load(path.clone())?;
             for d3d12 in [true, false] {
-                let mut cmd = Command::new("MorfinHost.exe");
+                let mut cmd = Command::new("Morfin.exe");
                 configure_pacing(&mut cmd, &profile, d3d12);
                 for (opt, key, value) in [
                     (game, "LARP_SL_REFLEX_SLEEP", "game"),
@@ -323,7 +323,7 @@ mod tests {
 
     #[test]
     fn frame_preview_disables_composition_and_handoff() {
-        let mut cmd = Command::new("MorfinHost.exe");
+        let mut cmd = Command::new("Morfin.exe");
         cmd.env("MORFIN_MESH_HANDOFF", "1")
             .env("MORFIN_NATIVE_COMPARE", "1");
         configure_frame(&mut cmd, 3754);
@@ -346,7 +346,7 @@ mod tests {
             (crate::Renderer::Vulkan, "1", Some("native")),
             (crate::Renderer::Dx12, "0", None),
         ] {
-            let mut cmd = Command::new("MorfinHost.exe");
+            let mut cmd = Command::new("Morfin.exe");
             cmd.env("MORFIN_VK_WORLD", "split");
             let (enabled, wanted) = mode.params();
             configure_renderer(&mut cmd, enabled, wanted);

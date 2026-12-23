@@ -33,7 +33,7 @@ fn main() {
         .status()
     {
         Ok(status) if status.success() => {
-            println!("cargo:rustc-link-arg-bin=morfin={}", resource.display())
+            println!("cargo:rustc-link-arg-bin=morfin_launcher={}", resource.display())
         }
         other => println!("cargo:warning=Cannot embed the Windows icon ({other:?})"),
     }

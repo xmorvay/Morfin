@@ -619,7 +619,7 @@ dependencies = [
 
 [[package]]
 name = "morfin"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "ab_glyph",
  "anstream",
@@ -639,14 +639,14 @@ dependencies = [
 
 [[package]]
 name = "morfin-formats"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "fast-bcpack",
 ]
 
 [[package]]
 name = "morfin-game"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "blake3",
  "morfin-heart",
@@ -656,7 +656,7 @@ dependencies = [
 
 [[package]]
 name = "morfin-gpu"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "blake3",
  "iced-x86",
@@ -685,7 +685,7 @@ dependencies = [
 
 [[package]]
 name = "morfin-heart"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -699,7 +699,7 @@ dependencies = [
 
 [[package]]
 name = "morfin-linux"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "gimli",
  "libc",
@@ -710,7 +710,7 @@ dependencies = [
 
 [[package]]
 name = "morfin-loader"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "anyhow",
  "blake3",
@@ -736,11 +736,11 @@ dependencies = [
 
 [[package]]
 name = "morfin-mod"
-version = "0.10.1"
+version = "0.10.2"
 
 [[package]]
 name = "morfin-pe"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "object",
  "thiserror",
@@ -748,11 +748,11 @@ dependencies = [
 
 [[package]]
 name = "morfin-probe"
-version = "0.10.1"
+version = "0.10.2"
 
 [[package]]
 name = "morfin-shader"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "morfin-heart",
  "proc-macro2",
@@ -764,11 +764,11 @@ dependencies = [
 
 [[package]]
 name = "morfin-text"
-version = "0.10.1"
+version = "0.10.2"
 
 [[package]]
 name = "morfin-vk"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "ab_glyph",
  "blake3",
@@ -795,7 +795,7 @@ dependencies = [
 
 [[package]]
 name = "morfin-win32"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "ab_glyph",
  "image",
@@ -968,7 +968,7 @@ dependencies = [
 
 [[package]]
 name = "rico"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "morfin-heart",
  "morfin-linux",
@@ -1561,7 +1561,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "anstream",
  "anyhow",

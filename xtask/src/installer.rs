@@ -81,7 +81,7 @@ fn unpack(bytes: &[u8], dest: &Path, prepare: impl FnOnce(&Path) -> Result<()>) 
         ensure!(written == entry.size(), "Incomplete archive entry");
     }
     let root = tmp.path().join("Morfin");
-    for file in ["Morfin.exe", "MorfinHost.exe", "MorfinSetup.exe"] {
+    for file in ["Morfin.exe", "MorfinLauncher.exe", "MorfinSetup.exe"] {
         ensure!(root.join(file).is_file(), "Missing {file}");
     }
     prepare(&root)?;
@@ -103,7 +103,7 @@ fn run(options: Options) -> Result<()> {
     if dir.try_exists()? {
         // Only reuse a folder if it contains this installer’s own binaries.
         let mut zip = zip::ZipArchive::new(Cursor::new(PAYLOAD))?;
-        for name in ["Morfin.exe", "MorfinHost.exe", "MorfinSetup.exe"] {
+        for name in ["Morfin.exe", "MorfinLauncher.exe", "MorfinSetup.exe"] {
             let mut file = zip.by_name(&format!("Morfin/{name}"))?;
             let mut expected = Vec::new();
             file.read_to_end(&mut expected)?;
@@ -118,7 +118,7 @@ fn run(options: Options) -> Result<()> {
     } else {
         if !dialog(
             &format!(
-                "Install Morfin {VERSION} for this Windows account?\n\n{}\n\nSetup will download and verify the required libraries, then open the launcher.",
+                "Install Morfin {VERSION} for this Windows account?\n\n{}\n\nSetup will verify the required libraries and open the launcher",
                 dir.display()
             ),
             false,
@@ -128,7 +128,7 @@ fn run(options: Options) -> Result<()> {
         log("info", format!("Installing Morfin {VERSION}"));
         unpack(PAYLOAD, &dir, runtimes::install)?;
     }
-    Command::new(dir.join("Morfin.exe"))
+    Command::new(dir.join("MorfinLauncher.exe"))
         .current_dir(dir)
         .spawn()?;
     Ok(())
@@ -166,7 +166,7 @@ mod tests {
 
     const FILES: [&str; 3] = [
         "Morfin/Morfin.exe",
-        "Morfin/MorfinHost.exe",
+        "Morfin/MorfinLauncher.exe",
         "Morfin/MorfinSetup.exe",
     ];
 

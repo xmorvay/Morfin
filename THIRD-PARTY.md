@@ -20,7 +20,7 @@ The package includes only the rendered lettering.
 
 ## Windows validation host
 
-MorfinHost is built from [Vodka](https://github.com/skuza-oss/vodka/tree/da4549a766325faecbd58d7c0b830b1614d2b44b)
+The Morfin runtime is built from [Vodka](https://github.com/skuza-oss/vodka/tree/da4549a766325faecbd58d7c0b830b1614d2b44b)
 v0.8.1 (GPLv3, see licenses/Vodka-LICENSE in the host package). The adapted
 source is in x64/host and x64/bridge. Build instructions are in README.md.
 The package includes replacement shaders built from this revision. Vendor
