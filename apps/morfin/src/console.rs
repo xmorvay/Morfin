@@ -1,5 +1,5 @@
 //! format only recognized startup records. preserve raw diagnostics, error text
-//! and all unrecognized output, including messages from third-party runtimes.
+//! and all unrecognized output, including messages from third-party runtimes
 use std::{
     io::{self, BufRead, BufReader, Read, Write},
     process::{Command, ExitStatus, Stdio},
@@ -66,7 +66,7 @@ fn summarize(line: &str) -> Option<Line> {
         };
     }
     // the host aligns its startup categories to a 15-column gutter. check the
-    // exact prefixes so unrelated driver or application messages pass through.
+    // exact prefixes so unrelated driver or application messages pass through
     if let Some(text) = line.strip_prefix("build          ") {
         let (label, _) = text.rsplit_once(" (")?;
         return if label == "unknown" {
@@ -141,7 +141,7 @@ fn emit(out: &mut impl Write, record: Line) -> io::Result<()> {
         Line::Error(msg) => ("FAIL", "91", msg),
     };
     let mut time = SYSTEMTIME::default();
-    // SAFETY: GetLocalTime fills this local SYSTEMTIME synchronously.
+    // SAFETY: GetLocalTime fills this local SYSTEMTIME synchronously
     unsafe {
         GetLocalTime(&mut time);
     }
@@ -175,10 +175,10 @@ fn relay(input: impl Read, mut output: impl Write) {
         };
         continuation = next;
         // the two pipes can share one console. keep the timestamp, tag and
-        // message together even if the output adapter issues several writes.
+        // message together even if the output adapter issues several writes
         static RECORD: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let _guard = RECORD.lock().unwrap_or_else(|e| e.into_inner());
-        // keep draining the host even if the user closes a redirected log.
+        // keep draining the host even if the user closes a redirected log
         let _ = match summary {
             Some(line) => emit(&mut output, line),
             None => output.write_all(&record),
@@ -188,7 +188,7 @@ fn relay(input: impl Read, mut output: impl Write) {
 
 // launcher windows can inherit a non-interactive parent's TERM and NO_COLOR.
 // check each destination separately so a redirected stream stays plain even
-// when the other one is a terminal.
+// when the other one is a terminal
 fn output<S: anstream::stream::RawStream>(raw: S) -> anstream::AutoStream<S> {
     if raw.is_terminal() && std::env::var("MORFIN_COLOR").as_deref() != Ok("never") {
         anstream::AutoStream::always(raw)
@@ -204,7 +204,7 @@ pub fn run(cmd: &mut Command) -> io::Result<ExitStatus> {
     let mut child = cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
     let stdout = child.stdout.take().expect("piped stdout");
     let stderr = child.stderr.take().expect("piped stderr");
-    // drain both streams concurrently so a long driver message cannot block startup.
+    // drain both streams concurrently so a long driver message cannot block startup
     std::thread::scope(|scope| {
         scope.spawn(move || relay(stdout, output(io::stdout())));
         scope.spawn(move || relay(stderr, output(io::stderr())));
