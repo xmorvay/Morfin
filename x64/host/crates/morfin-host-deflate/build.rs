@@ -29,5 +29,5 @@ fn main() {
         ])
         .warnings(false)
         .opt_level(2)
-        .compile("larp_deflate");
+        .compile("morfin_host_deflate");
 }

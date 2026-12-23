@@ -1935,8 +1935,8 @@ fn inflate_into(source: &[u8], out: &mut [u8]) -> Result<usize, HRESULT> {
 }
 
 thread_local! {
-    static DECOMP: std::cell::RefCell<Option<larp_deflate::Decompressor>> =
-        std::cell::RefCell::new(larp_deflate::Decompressor::new());
+    static DECOMP: std::cell::RefCell<Option<morfin_host_deflate::Decompressor>> =
+        std::cell::RefCell::new(morfin_host_deflate::Decompressor::new());
 }
 
 fn inflate_libdeflate(source: &[u8], out: &mut [u8]) -> Result<usize, HRESULT> {

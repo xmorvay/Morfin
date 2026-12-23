@@ -22,7 +22,7 @@ larp-pipeline = { path = "crates/larp-pipeline" }
 larp-game = { path = "crates/larp-game" }
 larp-tracy = { path = "crates/larp-tracy" }
 larp-ultrawide = { path = "crates/larp-ultrawide" }
-larp-deflate = { path = "crates/larp-deflate" }
+morfin-host-deflate = { path = "crates/morfin-host-deflate" }
 larp-opus = { path = "crates/larp-opus" }
 
 # External crates

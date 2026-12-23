@@ -465,13 +465,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "larp-deflate"
-version = "0.1.0"
-dependencies = [
- "cc",
-]
-
-[[package]]
 name = "larp-formats"
 version = "0.1.0"
 dependencies = [
@@ -519,7 +512,6 @@ name = "larp-hle"
 version = "0.1.0"
 dependencies = [
  "blake3",
- "larp-deflate",
  "larp-formats",
  "larp-game",
  "larp-gpu",
@@ -529,6 +521,7 @@ dependencies = [
  "larp-pe",
  "larp-tracy",
  "morfin-host-core",
+ "morfin-host-deflate",
  "opus-pure",
  "tracing",
  "windows",
@@ -752,6 +745,13 @@ dependencies = [
  "thiserror",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "morfin-host-deflate"
+version = "0.1.0"
+dependencies = [
+ "cc",
 ]
 
 [[package]]

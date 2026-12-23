@@ -1,5 +1,5 @@
 [package]
-name = "larp-deflate"
+name = "morfin-host-deflate"
 description = "libdeflate (Eric Biggers, MIT), its whole-buffer zlib decompression, built from its source folder, for the storage emulation (LARP_INFLATE=libdeflate)."
 version.workspace = true
 edition.workspace = true
