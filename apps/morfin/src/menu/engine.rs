@@ -20,17 +20,17 @@ const OFF_GAMMA: usize = 0x490;
 const OFF_TAA: usize = 0x4CC;
 const OFF_MOTION_BLUR: usize = 0x56C;
 const OFF_MOTION_BLUR_SCALE: usize = 0x574;
-/// `advancedGraphics.lodScale`: the block's settings copy at +0x450, its `advancedGraphics` at +0x90, +0x44 in it.
+/// `advancedGraphics.lodScale`: the block's settings copy at +0x450, its `advancedGraphics` at +0x90, +0x44 in it
 const OFF_LOD_SCALE: usize = 0x524;
 const OFF_OUT_WIDTH: usize = 0x654;
 const OFF_OUT_HEIGHT: usize = 0x658;
 const OFF_FRAME_RATE: usize = 0x660;
 const OFF_SYNC_INTERVAL: usize = 0x664;
-/// the title's grassLod (f32).
+/// the title's grassLod (f32)
 const OFF_GRASS_LOD: usize = 0x518;
-/// the title's small-object size (f32).
+/// the title's small-object size (f32)
 const OFF_SMALL_OBJECTS: usize = 0x55C;
-/// the title's global illumination quality (i32): 0 has no ray-traced lighting.
+/// the title's global illumination quality (i32): 0 has no ray-traced lighting
 const OFF_GI: usize = 0x4A8;
 
 static ORIG_NEEDS_UPDATE: AtomicUsize = AtomicUsize::new(0);
@@ -40,28 +40,28 @@ static BOOT_OUT_W: AtomicU32 = AtomicU32::new(0);
 static BOOT_OUT_H: AtomicU32 = AtomicU32::new(0);
 static BOOT_FRAME_RATE: AtomicU32 = AtomicU32::new(0);
 static BOOT_SYNC_INTERVAL: AtomicU32 = AtomicU32::new(1);
-/// the title's own small-object size at boot (f32 bits): the Small Objects row multiplies it.
+/// the title's own small-object size at boot (f32 bits): the Small Objects row multiplies it
 static BOOT_SMALL_OBJECTS: AtomicU32 = AtomicU32::new(0);
-/// the title's own gamma (0 to 30) and anti-aliasing (0 to 2) at boot: what a row config.toml leaves unset shows.
+/// the title's own gamma (0 to 30) and anti-aliasing (0 to 2) at boot: what a row config.toml leaves unset shows
 static BOOT_GAMMA: AtomicU32 = AtomicU32::new(15);
 static BOOT_TAA: AtomicU32 = AtomicU32::new(2);
-/// the title's own `OFF_GI` at boot, which ray-traced lighting back on restores.
+/// the title's own `OFF_GI` at boot, which ray-traced lighting back on restores
 static BOOT_GI: AtomicU32 = AtomicU32::new(0);
-/// the title's own `OFF_GI` where the launch wrote off over it at load (`launch_without_gi`); `u32::MAX` for none.
+/// the title's own `OFF_GI` where the launch wrote off over it at load (`launch_without_gi`); `u32::MAX` for none
 static OWN_GI: AtomicU32 = AtomicU32::new(u32::MAX);
-/// an output size confirmed in the menu for the title to change to (`w << 32 | h`; 0 for none).
+/// an output size confirmed in the menu for the title to change to (`w << 32 | h`; 0 for none)
 static OUTPUT_ASK: AtomicU64 = AtomicU64::new(0);
-/// `PENDING_APPLY`'s bit for `OUTPUT_ASK`, beside `config`'s fields.
+/// `PENDING_APPLY`'s bit for `OUTPUT_ASK`, beside `config`'s fields
 const OUTPUT_FIELD: u32 = 1 << 31;
 
 /// the frame rate and VSync picked in the menu this run, on our frame clock and the swapchain. until one is
-/// picked, both run as the config asked at boot.
+/// picked, both run as the config asked at boot
 pub fn sync_gpu_pacing() {
     if config::picked_frame_rate() {
         let live = match config::frame_rate_interval() {
             Interval::Ms(ms) => Some(ms),
             // the title's own timing: the boot pacing, which is it when the run booted with it. a run that booted
-            // with a cap keeps that cap until the next launch (`shared::rate_waits_for_restart`); the row says so.
+            // with a cap keeps that cap until the next launch (`shared::rate_waits_for_restart`); the row says so
             Interval::Title => None,
         };
         morfin_gpu::frame::set_live_interval_ms(live);
@@ -73,7 +73,7 @@ pub fn sync_gpu_pacing() {
 
 /// the launch starts with the title's global illumination off, written over the preset at load, so the title
 /// builds its render targets for it once. a change after boot makes it build them all again while the first set
-/// still holds its memory. `own` is the title's value, for ray-traced lighting back on to restore.
+/// still holds its memory. `own` is the title's value, for ray-traced lighting back on to restore
 pub fn launch_without_gi(own: u32) {
     OWN_GI.store(own, Ordering::Relaxed);
 }
@@ -84,7 +84,7 @@ pub fn mark_engine_dirty(fields: u32) {
 
 /// the title changes its output to `w`x`h` on the next settings write: its own `set` sees the size change,
 /// keeps the block as pending and asks for a device reset, whose callbacks recompute the render sizes, re-pick
-/// the upscaler and rebuild the targets.
+/// the upscaler and rebuild the targets
 pub fn request_output(w: u32, h: u32) {
     OUTPUT_ASK.store(u64::from(w) << 32 | u64::from(h), Ordering::Release);
     mark_engine_dirty(OUTPUT_FIELD);
@@ -133,7 +133,7 @@ unsafe extern "win64" fn hk_needs_update(manager: usize) -> u8 {
                 if config::small_objects_scale() != 1.0 {
                     mark_engine_dirty(config::SMALL_OBJECTS);
                 }
-                // already off where the launch wrote it at load: nothing to change.
+                // already off where the launch wrote it at load: nothing to change
                 if config::title_gi_off() && gi != 0 {
                     mark_engine_dirty(config::GI);
                 }
@@ -146,10 +146,10 @@ unsafe extern "win64" fn hk_needs_update(manager: usize) -> u8 {
         super::ultrawide::flush_upscaler();
 
         // flush SettingsManager::set only once PengVIn Settings has closed (or at boot): avoids hitching while cycling AA
-        // and the title's "Save Settings?" modal on exit.
+        // and the title's "Save Settings?" modal on exit
         if PENDING_APPLY.load(Ordering::Acquire) != 0 && !super::page::is_active() {
             // a block held for the renderer's listeners is busy too: its flag drops for a moment inside each update,
-            // and a set then would put the current block over the held profile.
+            // and a set then would put the current block over the held profile
             let busy = morfin_loader::hdr_calibration::holding()
                 || unsafe {
                     *((manager + OFF_PENDING_FLAG) as *const u8) != 0
@@ -190,7 +190,7 @@ fn apply_block_now(manager: usize, fields: u32) {
             (blk.add(OFF_SYNC_INTERVAL) as *mut u32).write_unaligned(sync.max(1));
         }
 
-        // past the title's parser, which keeps both at 1.0 at most.
+        // past the title's parser, which keeps both at 1.0 at most
         if fields & config::LOD != 0 {
             (blk.add(OFF_LOD_SCALE) as *mut f32).write_unaligned(config::lod_scale());
         }
@@ -200,7 +200,7 @@ fn apply_block_now(manager: usize, fields: u32) {
 
         if has_boot {
             let own = f32::from_bits(BOOT_SMALL_OBJECTS.load(Ordering::Relaxed));
-            // a value the title never set stays as it is: 0 would leave nothing out.
+            // a value the title never set stays as it is: 0 would leave nothing out
             if fields & config::SMALL_OBJECTS != 0 && own.is_finite() && own > 0.0 {
                 (blk.add(OFF_SMALL_OBJECTS) as *mut f32).write_unaligned(own * config::small_objects_scale());
             }
