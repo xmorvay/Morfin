@@ -24,7 +24,7 @@ struct Bridge {
 }
 
 fn gpu_bridge() -> Result<Bridge> {
-    use larp_gpu::pipeline::{evidence_device, evidence_prepare, install_evidence};
+    use morfin_host_gpu::pipeline::{evidence_device, evidence_prepare, install_evidence};
     Ok(Bridge {
         install: install_evidence,
         device: evidence_device,
@@ -132,7 +132,7 @@ pub(crate) fn begin(path: &Path, full: bool) -> Result<Option<Launch>> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(e.into()),
     };
-    let settings = Settings::resolve(&ini, larp_gpu::console::current(), |k| env::var(k).ok())?;
+    let settings = Settings::resolve(&ini, morfin_host_gpu::console::current(), |k| env::var(k).ok())?;
     let stream = Stream {
         clock: Clock::new()?,
         payload,
@@ -185,7 +185,7 @@ impl Launch {
         let device = self.device()?;
         let settings = self.settings.canonical(device, None)?;
         let (hit, writes) = (self.bridge.prepare)();
-        let refused = larp_gpu::shader_replace::counts()[1];
+        let refused = morfin_host_gpu::shader_replace::counts()[1];
         let mut out = io::stdout().lock();
         self.stream.effective(&mut out, &settings, hit, false, "")?;
         self.stream
@@ -267,9 +267,9 @@ impl Play {
                     return Ok(());
                 }
                 let order = get("order_violations")?;
-                let refused = larp_gpu::shader_replace::counts()[1];
-                let misses = larp_gpu::shader_cache::stats().1;
-                let stores = larp_gpu::shader_cache::store_failures();
+                let refused = morfin_host_gpu::shader_replace::counts()[1];
+                let misses = morfin_host_gpu::shader_cache::stats().1;
+                let stores = morfin_host_gpu::shader_cache::store_failures();
                 let snapshot = format!(
                     ",\"replacement_refused\":{refused},\"shader_misses\":{misses},\
                      \"shader_store_failures\":{stores},\"order_violations\":{order}"
@@ -344,7 +344,7 @@ pub(crate) fn end() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use larp_gpu::console::Console;
+    use morfin_host_gpu::console::Console;
     use std::{fs, path::PathBuf, process::Command};
 
     fn device() -> Device {
@@ -352,7 +352,7 @@ mod tests {
             "  RTX 4080 \0ignored".into(),
             "32.0.15.7216".into(),
             16384,
-            larp_gpu::dlss::DLSS,
+            morfin_host_gpu::dlss::DLSS,
         )
     }
 
@@ -424,9 +424,9 @@ mod tests {
             Console::SeriesS,
         )
         .unwrap();
-        assert_eq!(s.requested, Some(larp_gpu::dlss::FSR));
+        assert_eq!(s.requested, Some(morfin_host_gpu::dlss::FSR));
         let mut gpu = device();
-        gpu.3 = larp_gpu::dlss::FSR;
+        gpu.3 = morfin_host_gpu::dlss::FSR;
         let text = s.canonical(gpu, None).unwrap();
         for field in [
             r#""preset":"default""#,
@@ -662,9 +662,9 @@ mod tests {
             launch.install(false).unwrap();
             launch.device_ready().unwrap();
             startup_output(1920, 1080);
-            larp_gpu::dlss::nr::clean_exit(1);
+            morfin_host_gpu::dlss::nr::clean_exit(1);
             assert!(!PLAY.get().unwrap().lock().unwrap().ended);
-            larp_gpu::dlss::nr::clean_exit(0);
+            morfin_host_gpu::dlss::nr::clean_exit(0);
             assert!(PLAY.get().unwrap().lock().unwrap().ended);
             end();
             return;

@@ -82,7 +82,7 @@ pub fn run(
     larp_hle::modules::dstorage::use_cache(cfg.cache_subdir("dstorage")?);
     let image = larp_loader::load(&prepared, &images)?;
     // The title's watchdog is fed while a draw or dispatch waits for its
-    // pipeline (`larp_gpu::pipeline`, "wait for every pipeline").
+    // pipeline (`morfin_host_gpu::pipeline`, "wait for every pipeline").
     if let Some(heartbeat) = larp_loader::watchdog_heartbeat(image.base(), &prepared.original_hash) {
         larp_hle::modules::d3d12x::feed_watchdog_at(heartbeat);
     }
@@ -164,7 +164,7 @@ pub fn run(
         println!("not executing (pass --execute to start the title)");
         return Ok(());
     }
-    larp_gpu::dlss::nr::begin_run(temp.with_file_name("nr-session.lock"), crate::BUILD_ID);
+    morfin_host_gpu::dlss::nr::begin_run(temp.with_file_name("nr-session.lock"), crate::BUILD_ID);
     // Host device creation (including upscaler setup) can map driver caches
     // before the title has a chance to reserve its 32-bit graphics heap.
     larp_hle::modules::xmem::reserve_low4g_cushion();
@@ -342,7 +342,7 @@ pub fn run(
     // The upscaler is optional. The GPU is required for CPU-addressed
     // textures, including the first water readback. Stop before spawn_main
     // with the original initialization error instead of aborting there.
-    larp_gpu::require_gameplay_device().map_err(anyhow::Error::msg)?;
+    morfin_host_gpu::require_gameplay_device().map_err(anyhow::Error::msg)?;
     if let Some(launch) = evidence {
         launch.device_ready()?;
     }
@@ -385,7 +385,7 @@ pub fn run(
     // A direct entry-point return bypasses the CRT exit hook. Drain before
     // the loader's atexit handler ends the other threads.
     larp_hle::modules::lifecycle::drain_saves();
-    larp_gpu::dlss::nr::clean_exit(code);
+    morfin_host_gpu::dlss::nr::clean_exit(code);
     if code == 0 {
         crate::evidence::end();
     }
@@ -394,7 +394,7 @@ pub fn run(
 }
 
 /// The title's calls into the console's ray-tracing structure builder
-/// (`XboxBvhBuilder.dll`) go to `larp_gpu::bvh`, which answers the prebuild with the host's
+/// (`XboxBvhBuilder.dll`) go to `morfin_host_gpu::bvh`, which answers the prebuild with the host's
 /// sizes and the build, rehydrate and copy calls with host structures alone (the prebuild with
 /// the DLL's own when the host has no ray tracing), and the title's structure memory is the
 /// layer's buffers (`crate::hooks::bvh_memory`). Only if all four imports are there and both
@@ -434,7 +434,7 @@ fn bvh_builder(image: &larp_loader::LoadedImage, hash: &str) -> Result<()> {
 }
 
 /// Unless `LARP_UPSCALER=off`: the title's FidelityFX upscaler is answered
-/// by DLSS or FSR (`larp_gpu::dlss`, `larp_gpu::fsr`): the four
+/// by DLSS or FSR (`morfin_host_gpu::dlss`, `morfin_host_gpu::fsr`): the four
 /// FidelityFX imports go to the layer and the title's upscaler pick is
 /// detoured to the FidelityFX path. Everything is checked first (the build's
 /// hooks, the imports, NGX and AMD's runtime on the host device); each of

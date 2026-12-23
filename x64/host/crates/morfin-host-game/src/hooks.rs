@@ -17,7 +17,7 @@ pub struct Function {
 }
 
 /// Streamed buffers on the card as pieces of the layer's buffers
-/// (`larp_gpu` `pieces`, `apps/larp` `pieces.rs`): the title functions
+/// (`morfin_host_gpu` `pieces`, `apps/larp` `pieces.rs`): the title functions
 /// that give a buffer object its GPU address or read one, replaced whole
 /// (each with its first instructions, compared before the replacement's
 /// jump is written over them), the loads of +0x18 as a GPU address
@@ -172,7 +172,7 @@ pub struct StreamedChunks {
 }
 
 /// The write-combined heap's write windows: where a buffer there is
-/// written by the CPU and where it stops being written (`larp_gpu`
+/// written by the CPU and where it stops being written (`morfin_host_gpu`
 /// `wcheap`). `tex_lock` and `gbuf_create_resource`, whose events it hears
 /// too, are replaced whole with them inside ([`Pieces`]). The lock (`rage_tex_lock`, 64 bytes): +0 the pointer, +0x18
 /// the size (four bytes), +0x30 the resource, +0x3C the mode (a byte: 1
@@ -275,7 +275,7 @@ pub struct WatchedRings {
 /// The title's viewport records (`g_frame_viewports_q`), from which its
 /// post-processing pass takes the planes and the field of view it gives
 /// its upscaler: the camera of the frame being drawn, for frame generation
-/// (`larp_gpu::dlssfg`).
+/// (`morfin_host_gpu::dlssfg`).
 #[derive(Debug, Clone, Copy)]
 pub struct Viewports {
     /// Offset in the image of the records, and the size of one.
@@ -368,7 +368,7 @@ pub struct RangeAllocator {
     pub head_b: usize,
 }
 
-/// The title's pick of its upscaler (`LARP_UPSCALER`, `larp_gpu::dlss`).
+/// The title's pick of its upscaler (`LARP_UPSCALER`, `morfin_host_gpu::dlss`).
 #[derive(Debug, Clone, Copy)]
 pub struct UpscalerMode {
     /// `frame_upscaler_pick_mode() -> u32`: 7 (FidelityFX) when the device
@@ -393,7 +393,7 @@ pub struct UpscalerMode {
 }
 
 /// The textures the card writes and the title's CPU reads by address
-/// (`larp_gpu` `copyback::buffers`): the title functions
+/// (`morfin_host_gpu` `copyback::buffers`): the title functions
 /// `apps/larp` `copyback.rs` replaces whole (each with its first
 /// instructions, compared before the replacement's jump is written), the
 /// query step's call it retargets, the title functions and globals the
@@ -587,7 +587,7 @@ pub struct WaterSetB {
 }
 
 /// The video player's statement that a decoded frame is complete, which
-/// the texture events (`larp_gpu` `texevents`) hear for the movie's
+/// the texture events (`morfin_host_gpu` `texevents`) hear for the movie's
 /// planes: the decoder writes them through pointers it keeps, with no
 /// lock.
 #[derive(Debug, Clone, Copy)]
@@ -618,7 +618,7 @@ pub struct VideoPlanes {
 }
 
 /// Mip streaming's decisions, for the diagnostics counts that follow each
-/// mip slot (`larp_gpu` `texevents` `mips`). Read in the title's code;
+/// mip slot (`morfin_host_gpu` `texevents` `mips`). Read in the title's code;
 /// a mip slot is named by the u16 at texinfo+6, the index into the slot array.
 #[derive(Debug, Clone, Copy)]
 pub struct MipCounts {
@@ -737,7 +737,7 @@ pub struct SettingsManager {
 }
 
 /// The streaming pager's entry points, which the layer's allocator
-/// (`larp_gpu::pager`) replaces whole: every call the rest of the title
+/// (`morfin_host_gpu::pager`) replaces whole: every call the rest of the title
 /// makes into the pager for memory, and the readback's destination, which
 /// decides between a copy and a read in place by the pager's windows. Each
 /// `entry` is the function's first whole instructions, compared before the
@@ -830,7 +830,7 @@ pub struct GlobalTables {
 }
 
 /// What describes the title's descriptor tables to the layer
-/// (`larp_gpu` `tablefill`).
+/// (`morfin_host_gpu` `tablefill`).
 /// A transient table is filled whole by one of two functions and
 /// bound right after, in the same call on the same thread; the persistent
 /// tables of the global blocks are objects made once at the title's init.
@@ -874,7 +874,7 @@ pub struct RenderPhases {
 }
 
 /// The title's statements that a range of its graphics heap (regions R2 to
-/// R4) is written, for the heap as a card buffer (`larp_gpu` `heapfeed`).
+/// R4) is written, for the heap as a card buffer (`morfin_host_gpu` `heapfeed`).
 /// Each function is reached only by direct
 /// calls, a function pointer or a jump to its entry, and none has an
 /// inlined copy, so a detour at the entry sees every call.
@@ -946,7 +946,7 @@ pub struct HeapEvents {
     /// 116-byte ray-tracing hit record at `record`; `*geometry` is the
     /// material, and the record's dword at `hit_table_at` is not 0 when it
     /// names the material's texture-index table (H[n], which it stamps).
-    /// Detoured in diagnostics builds only (`larp_gpu` `tableslots`).
+    /// Detoured in diagnostics builds only (`morfin_host_gpu` `tableslots`).
     pub hit_record: Function,
     pub hit_table_at: usize,
     /// `gpupool_record48_rebuild_q(set) -> u64`: writes one 48-byte record
@@ -1268,7 +1268,7 @@ pub struct Hooks {
     /// allocator object (null before it is made and after the device's end) whose vtable entry
     /// +0x48 takes (this, address) and returns, under a lock of the title's, the size of the
     /// range it handed out there, 0 for an address it did not hand out, and entry +0xC0 (this,
-    /// address) whether the address lies in its block (`larp_gpu::bvh`).
+    /// address) whether the address lies in its block (`morfin_host_gpu::bvh`).
     pub bvh_arena: Option<usize>,
     /// Offset in the image of `g_mem_bvh_alloc_fail_count_q`: two qwords counting the title's
     /// failed allocations of structure memory (read by diagnostics builds).

@@ -690,7 +690,7 @@ mod count {
         counter.fetch_add(1, Relaxed);
     }
 
-    /// The report's line (`larp_gpu::on_report`); none while no context is
+    /// The report's line (`morfin_host_gpu::on_report`); none while no context is
     /// enabled and no command came.
     pub(super) fn report() {
         let [enables, disables, zero, other, wait, pass, rest] =
@@ -1287,7 +1287,7 @@ fn wake_decoder_slot(index: u32) {
                     let _audio = super::placement::audio_thread(priority, "XMA", enabled);
                     #[cfg(feature = "diagnostics")]
                     if worker == 0 {
-                        larp_gpu::on_report(count::report);
+                        morfin_host_gpu::on_report(count::report);
                     }
                     let mut busy = Vec::new();
                     loop {

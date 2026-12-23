@@ -2,7 +2,7 @@
 //! this session, the rate it is held to, and what the player can do instead.
 
 use super::*;
-use larp_gpu::dlssfg::{Backend, Blocked, Cap, DlssStack, Live};
+use morfin_host_gpu::dlssfg::{Backend, Blocked, Cap, DlssStack, Live};
 
 pub(super) const MULTIPLIER: &str = "frame_generation";
 pub(super) const GENERATOR: &str = "frame_generator";

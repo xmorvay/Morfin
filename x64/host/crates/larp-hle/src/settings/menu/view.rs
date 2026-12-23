@@ -12,7 +12,7 @@ pub(super) fn refresh(s: &mut State, now: Instant, mut dirty: bool) {
         let stats = overlay::settings_stats();
         dirty |= stats != s.menu.stats;
         s.menu.stats = stats;
-        let frame_gen = larp_gpu::dlssfg::live();
+        let frame_gen = morfin_host_gpu::dlssfg::live();
         dirty |= frame_gen != s.menu.frame_gen;
         s.menu.frame_gen = frame_gen;
         s.menu.sampled = Some(now);

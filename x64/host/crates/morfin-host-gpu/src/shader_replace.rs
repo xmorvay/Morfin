@@ -168,7 +168,7 @@ type ReplacementKey = (ReplacementHash, &'static str);
 
 // PSV0 identifies the host registers but cannot tell us which guest entry
 // belongs in each one. These are source inputs, available even when building
-// larp-gpu alone, before the application's DXC pass. Compare parsed values
+// morfin-host-gpu alone, before the application's DXC pass. Compare parsed values
 // so line endings and comments do not affect runtime selection.
 macro_rules! promotion_contract {
     ($stem:literal) => {

@@ -183,7 +183,7 @@ extern "system" fn window_proc(
     // task, taskkill without /F, a tool). A console title never sees
     // either; passed on, a WM_CLOSE reaches the title's procedure, which
     // destroys the window under the swap chain and frame generation.
-    if larp_gpu::closes_game_window(hwnd, message, wparam) {
+    if morfin_host_gpu::closes_game_window(hwnd, message, wparam) {
         end_title("window closed", Box::new(|| {}));
         return 0;
     }
@@ -199,11 +199,11 @@ extern "system" fn window_proc(
     // Alt+Enter is the layer's (a console title has no such key): the
     // window the picture is shown in becomes a borderless one over its
     // monitor, or goes back.
-    if larp_gpu::alt_enter(hwnd, message, wparam, lparam) {
+    if morfin_host_gpu::alt_enter(hwnd, message, wparam, lparam) {
         return 0;
     }
     // Mouse and keyboard (`gameinput::mnk`): buttons, the wheel, the cursor.
-    if let Some(handled) = larp_gpu::window_input(hwnd, message, wparam, lparam) {
+    if let Some(handled) = morfin_host_gpu::window_input(hwnd, message, wparam, lparam) {
         return handled;
     }
     // SAFETY: the procedure `hook` stored, called the way the system would.
@@ -217,7 +217,7 @@ extern "system" fn window_proc(
     }
 }
 
-/// The window the picture is shown in is gone (`larp_gpu::on_window_gone`:
+/// The window the picture is shown in is gone (`morfin_host_gpu::on_window_gone`:
 /// destroyed under the swap chain): the title ends as on a close, with no
 /// `std::process::exit`, whose DLL teardown would run under the frame
 /// generation threads.
@@ -331,8 +331,8 @@ fn end() {
     // Release stiff DualSense triggers and stop pad rumble before ending.
     super::gameinput::shutdown();
     // Compiled host pipelines kept for the next run.
-    larp_gpu::pipeline::save_pipeline_cache();
-    larp_gpu::dlss::nr::clean_exit(0);
+    morfin_host_gpu::pipeline::save_pipeline_cache();
+    morfin_host_gpu::dlss::nr::clean_exit(0);
     morfin_host_core::logging::shutdown();
     // SAFETY: ends this process, as the console ends a suspended title.
     unsafe { TerminateProcess(GetCurrentProcess(), 0) };

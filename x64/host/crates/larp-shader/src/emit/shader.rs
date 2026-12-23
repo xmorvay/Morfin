@@ -84,7 +84,7 @@ pub const VIEW_SIGNED: u32 = 1 << 30;
 pub const SLOT_SHIFTS: u8 = 253;
 
 /// The [`SLOT_SHIFTS`] dword of a host view heap slot that shows a host
-/// ray-tracing structure (`larp_gpu::rt::show`), and of no other slot. A
+/// ray-tracing structure (`morfin_host_gpu::rt::show`), and of no other slot. A
 /// replacement that picks a structure from the view heap by a slot it reads
 /// from memory (a light record's) traces only a slot with it
 /// (`shaders/replace/trace_shadow_rays.hlsli` `shows_structure`): any other

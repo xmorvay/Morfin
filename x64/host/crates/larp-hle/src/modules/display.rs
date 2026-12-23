@@ -62,7 +62,7 @@ type This = *const Object;
 /// 1: enabled (HDR10 when `hdr = on` / `LARP_HDR=1` and the Windows display is in HDR),
 /// 2: disabled (SDR).
 extern "system" fn try_enable_hdr(_: This, preference: u32, info: *mut c_void) -> u32 {
-    if let Some([min, max, max_full]) = larp_gpu::hdr::display_info() {
+    if let Some([min, max, max_full]) = morfin_host_gpu::hdr::display_info() {
         if !info.is_null() {
             // XDisplayHdrModeInfo: { f32 minToneMapLuminance, maxToneMapLuminance, maxFullFrameToneMapLuminance }
             // SAFETY: title-provided out struct of 3 f32s.
@@ -194,7 +194,7 @@ fn screenshot_with(
 
 fn save_screenshot() -> Screenshot {
     let folder = morfin_host_core::config::Config::load()?.data_subdir("screenshots")?;
-    let (id, png) = larp_gpu::capture::photo::capture_png()?;
+    let (id, png) = morfin_host_gpu::capture::photo::capture_png()?;
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()

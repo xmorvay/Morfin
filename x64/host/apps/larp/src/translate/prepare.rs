@@ -7,7 +7,7 @@ use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
-use larp_gpu::pipeline::MemoryLimit;
+use morfin_host_gpu::pipeline::MemoryLimit;
 use larp_hle::modules::d3d12x;
 use larp_shader::HwStage;
 use larp_shader::emit::{self, host};
@@ -709,7 +709,7 @@ fn preparation_device<H>(
 }
 
 pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usize>) -> Result<()> {
-    let failures_before = larp_gpu::shader_cache::store_failures();
+    let failures_before = morfin_host_gpu::shader_cache::store_failures();
     let pipelines = mode != PrepareMode::Fast;
     let paths = crate::default_paths(paths)?;
     let cfg = morfin_host_core::Config::load()?;
@@ -727,7 +727,7 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
     if pipelines {
         larp_loader::log_crashes_to(crash_log.clone());
     }
-    let device = preparation_device(mode, d3d12x::prepare_host_for_cache, larp_gpu::shader_cache::pipeline_host)?
+    let device = preparation_device(mode, d3d12x::prepare_host_for_cache, morfin_host_gpu::shader_cache::pipeline_host)?
         .map(|h| (h, host::stub_ps()));
     let adapter = device.as_ref().map(|(host, _)| {
         // SAFETY: the selected validation host owns this device, including WARP.
@@ -741,7 +741,7 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
         let identity = adapter_identity(luid)?;
         let bucket = warm_bucket(
             identity,
-            larp_gpu::console::current().name(),
+            morfin_host_gpu::console::current().name(),
             emit::host_uses_wave32(),
             &stub_ps.dxil,
         );
@@ -751,7 +751,7 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
     });
     let mesh_support = device
         .as_ref()
-        .and_then(|(h, _)| larp_gpu::mesh_shader_support(&h.device));
+        .and_then(|(h, _)| morfin_host_gpu::mesh_shader_support(&h.device));
     #[cfg(feature = "diagnostics")]
     if pipelines {
         tracing::debug!(?mesh_support, "shader preparation: selected device validation capability");
@@ -772,7 +772,7 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
     // an excessive --jobs value by the number of containers in advance.
     let amd = emit::host_is_amd();
     let threads = worker_threads(jobs, logical, pipelines, amd, |n| n).min(logical.max(24));
-    let slots = || larp_gpu::pipeline::compile_budget(threads);
+    let slots = || morfin_host_gpu::pipeline::compile_budget(threads);
     let queue = Queue::default();
     let stats = Mutex::new(Stats::default());
     // A failed stub pair does not identify a failing gameplay pipeline.
@@ -782,7 +782,7 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
     let rejection_samples = std::sync::atomic::AtomicUsize::new(0);
     let start = Instant::now();
     let drawn = if mode == PrepareMode::Balanced {
-        larp_gpu::pipeline::drawn_shaders_to_prepare()
+        morfin_host_gpu::pipeline::drawn_shaders_to_prepare()
     } else {
         HashSet::new()
     };
@@ -823,10 +823,10 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
                     let used = !drawn.is_empty() && drawn.contains(name);
                     // An untranslated program can still have a replacement with
                     // its own interface. Only then do we learn its stage here.
-                    if (!amd || !larp_gpu::pipeline::left_out_on_amd(name))
+                    if (!amd || !morfin_host_gpu::pipeline::left_out_on_amd(name))
                         && shader.as_ref().map_or(true, |s| mode.wants_pipeline(s.stage, used))
                     {
-                        shader = larp_gpu::pipeline::shader_for_preparation(&bytes, name, shader);
+                        shader = morfin_host_gpu::pipeline::shader_for_preparation(&bytes, name, shader);
                         if let Ok(s) = &shader {
                             check = mode.check_resolved(s.stage, used, mesh_support, || {
                                 let validate = || {
@@ -880,8 +880,8 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
         Ok((counts, start.elapsed().saturating_sub(blocked + history)))
     })?;
 
-    let canaries = drain_canaries(larp_gpu::shader_cache::finish_canaries);
-    let failures = larp_gpu::shader_cache::store_failures().saturating_sub(failures_before);
+    let canaries = drain_canaries(morfin_host_gpu::shader_cache::finish_canaries);
+    let failures = morfin_host_gpu::shader_cache::store_failures().saturating_sub(failures_before);
     if total == 0 {
         canaries?;
         println!("prepared     0/0 shaders (no shader containers found)");

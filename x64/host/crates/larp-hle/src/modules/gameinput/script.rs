@@ -197,7 +197,7 @@ impl Scripted {
             return;
         }
         let elapsed = now.saturating_duration_since(self.started);
-        let frame = larp_gpu::frame::current();
+        let frame = morfin_host_gpu::frame::current();
         let due = |s: &Step| match s.when {
             When::Seconds(at) => elapsed >= at,
             When::Frame(at) => frame >= at,

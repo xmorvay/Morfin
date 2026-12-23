@@ -384,20 +384,20 @@ fn with_keys(pad: PadState, keys: &PadState) -> PadState {
     }
 }
 
-/// The performance panel's key, F9 (`larp_gpu::overlay::perf`): each
+/// The performance panel's key, F9 (`morfin_host_gpu::overlay::perf`): each
 /// press shows or hides the panel. The title is not given the key.
 fn perf_key(mut keys: Vec<KeyState>) -> Vec<KeyState> {
     const F9: u8 = 0x78;
     static HELD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     let held = keys.iter().any(|k| k.virtual_key == F9);
     if HELD.swap(held, Ordering::Relaxed) != held && held {
-        larp_gpu::overlay::perf::toggle();
+        morfin_host_gpu::overlay::perf::toggle();
     }
     keys.retain(|k| k.virtual_key != F9);
     keys
 }
 
-/// The performance advisor's key (`larp_gpu::overlay::advisor::hotkey`):
+/// The performance advisor's key (`morfin_host_gpu::overlay::advisor::hotkey`):
 /// a press dismisses the alert shown for the rest of the session, or with
 /// `perf_alerts = always` hides and shows the limiter bar. F11, because F8
 /// cycles the vehicle auto-center (`mnk`, and the pass recorder in
@@ -424,7 +424,7 @@ fn alert_key(mut keys: Vec<KeyState>) -> Vec<KeyState> {
     static TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     let held = keys.iter().any(|k| k.virtual_key == ALERT_KEY);
     if HELD.swap(held, Ordering::Relaxed) != held && held {
-        TAKEN.store(larp_gpu::overlay::advisor::hotkey(), Ordering::Relaxed);
+        TAKEN.store(morfin_host_gpu::overlay::advisor::hotkey(), Ordering::Relaxed);
     }
     if held && TAKEN.load(Ordering::Relaxed) {
         keys.retain(|k| k.virtual_key != ALERT_KEY);
@@ -434,7 +434,7 @@ fn alert_key(mut keys: Vec<KeyState>) -> Vec<KeyState> {
 
 #[test]
 fn the_alert_key_is_the_one_the_alerts_name_and_no_other_hotkey() {
-    assert_eq!(mnk::vk_name(ALERT_KEY), larp_gpu::overlay::advisor::DISMISS_KEY);
+    assert_eq!(mnk::vk_name(ALERT_KEY), morfin_host_gpu::overlay::advisor::DISMISS_KEY);
     // F5 to F10 are VODKA's own (on-foot, cursor, first person, vehicle
     // auto-center, performance panel, settings menu).
     assert!(!(0x74..=0x79).contains(&ALERT_KEY));
@@ -447,7 +447,7 @@ fn the_alert_key_is_the_one_the_alerts_name_and_no_other_hotkey() {
 
 #[test]
 fn alert_key_waits_for_the_settings_menu() {
-    use larp_gpu::overlay::advisor;
+    use morfin_host_gpu::overlay::advisor;
 
     // The settings, the menu and the advisor are process-wide: a child of
     // its own.
@@ -510,14 +510,14 @@ fn alert_key_waits_for_the_settings_menu() {
 }
 
 /// Diagnostics: F6 captures the next frame with its targets
-/// (`larp_gpu::capture::key`); F8, while the pass recorder is on
-/// (`larp_gpu::passrec`), starts or stops its continuous recording. The
+/// (`morfin_host_gpu::capture::key`); F8, while the pass recorder is on
+/// (`morfin_host_gpu::passrec`), starts or stops its continuous recording. The
 /// title is not given a key taken here.
 #[cfg(feature = "diagnostics")]
 fn record_keys(mut keys: Vec<KeyState>) -> Vec<KeyState> {
     const KEYS: [u8; 2] = [0x75, 0x77];
     static HELD: [std::sync::atomic::AtomicBool; 2] = [const { std::sync::atomic::AtomicBool::new(false) }; 2];
-    let taken = [true, larp_gpu::passrec::on()];
+    let taken = [true, morfin_host_gpu::passrec::on()];
     for (i, key) in KEYS.into_iter().enumerate() {
         if !taken[i] {
             continue;
@@ -525,9 +525,9 @@ fn record_keys(mut keys: Vec<KeyState>) -> Vec<KeyState> {
         let held = keys.iter().any(|k| k.virtual_key == key);
         if HELD[i].swap(held, Ordering::Relaxed) != held && held {
             if i == 0 {
-                larp_gpu::capture::key();
+                morfin_host_gpu::capture::key();
             } else {
-                larp_gpu::passrec::key();
+                morfin_host_gpu::passrec::key();
             }
         }
     }
@@ -791,8 +791,8 @@ fn menu_input(
     if !taken {
         mnk::update_pad_cursor(pad.pressed(), !raw_vks.is_empty());
     }
-    let holding = larp_gpu::pipeline::holding_input();
-    larp_gpu::framewarp::set_menu_locked(taken || holding);
+    let holding = morfin_host_gpu::pipeline::holding_input();
+    morfin_host_gpu::framewarp::set_menu_locked(taken || holding);
     if taken {
         (None, Vec::new())
     } else {
@@ -1863,8 +1863,8 @@ impl Hub {
     /// A hub over the host's input, polled from now on.
     fn start(source: Box<dyn Source>) -> &'static Hub {
         let hub = Hub::new(source);
-        larp_gpu::on_every_report(stats::report);
-        larp_gpu::queue::on_present(stats::presented);
+        morfin_host_gpu::on_every_report(stats::report);
+        morfin_host_gpu::queue::on_present(stats::presented);
         let mut auto = AutoHid::default();
         let mut reports = Vec::new();
         hub.poll(&mut auto, &mut reports);
@@ -1989,17 +1989,17 @@ impl Hub {
         // the original reading for prompt arbitration even with keys held.
         let aim = focused && (pad.is_some_and(|p| p.left_trigger > 0.25) || mnk::mouse_button_held(0x02, 0));
         let fire = focused && (pad.is_some_and(|p| p.right_trigger > 0.25) || mnk::mouse_button_held(0x01, 0));
-        larp_gpu::overlay::update_sight(||
+        morfin_host_gpu::overlay::update_sight(||
             focused && pad.is_some() && !mnk::menu_open() && crate::vehicle::in_world()
             && matches!(crate::vehicle::seat(), crate::vehicle::Seat::None)
             && crate::mouselook::pad_gameplay(), aim, fire);
         let pad_pressed = pad.is_some_and(|p| p.pressed());
         let pad = pad.map(|raw| {
             let pad = sticks::shaped(raw, physical_zero, pads[0], gameplay);
-            if larp_gpu::framewarp::active() {
-                larp_gpu::framewarp::set_vehicle(!matches!(crate::vehicle::seat(), crate::vehicle::Seat::None));
+            if morfin_host_gpu::framewarp::active() {
+                morfin_host_gpu::framewarp::set_vehicle(!matches!(crate::vehicle::seat(), crate::vehicle::Seat::None));
             }
-            larp_gpu::framewarp::record_stick(pad.right_x, pad.right_y);
+            morfin_host_gpu::framewarp::record_stick(pad.right_x, pad.right_y);
             pad
         });
         let events = self.state().poll(&self.devices, pad, pad_pressed, keys);
@@ -2062,7 +2062,7 @@ impl State {
         // track releases, but a menu click must not start the world while
         // the layer compiles pipelines, even on the last poll of the hold.
         let (pad, keys, holding) = match pad {
-            Some(pad) if !larp_gpu::pipeline::holding_input() => (pad, keys, false),
+            Some(pad) if !morfin_host_gpu::pipeline::holding_input() => (pad, keys, false),
             _ => (PadState::default(), Vec::new(), true),
         };
         // The keyboard's and mouse's presses on the pad: from bindings.ini
@@ -2179,7 +2179,7 @@ type Out = *mut *const c_void;
 /// The DLL's only export (ordinal 1): the input object, static and shared.
 pub extern "system" fn GameInputCreate(out: *mut This) -> HRESULT {
     tracing::debug!("GameInputCreate: called");
-    larp_gpu::on_window_input(mnk::window_message);
+    morfin_host_gpu::on_window_input(mnk::window_message);
     if out.is_null() {
         return E_INVALIDARG;
     }

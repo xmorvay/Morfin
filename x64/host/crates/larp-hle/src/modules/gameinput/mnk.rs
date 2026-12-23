@@ -202,7 +202,7 @@ pub(crate) fn note_button(message: u32, wparam: usize) -> bool {
     let Some((vk, held)) = button_message(message, wparam) else {
         return false;
     };
-    if held && (MENU_OPEN.load(Relaxed) || larp_gpu::pipeline::holding_input()) {
+    if held && (MENU_OPEN.load(Relaxed) || morfin_host_gpu::pipeline::holding_input()) {
         // The menu or hold may end before the next poll sees this press.
         SWALLOWED.fetch_or(1 << vk, Relaxed);
         return true;
@@ -336,7 +336,7 @@ pub(crate) fn mouse_button_held(vk: u8, presses: u32) -> bool {
     {
         return false;
     }
-    if larp_gpu::pipeline::holding_input() || ignored_buttons() & (1 << vk) != 0 {
+    if morfin_host_gpu::pipeline::holding_input() || ignored_buttons() & (1 << vk) != 0 {
         return false;
     }
     // SAFETY: plain Win32 query.
@@ -4118,7 +4118,7 @@ pub(super) fn sample(keys: &[KeyState], taps: &mut Taps) -> Option<Sample> {
     }
     // A button pressed while the title is held for its pipelines does
     // nothing until let go, so one held as the hold ends presses nothing.
-    if larp_gpu::pipeline::holding_input() {
+    if morfin_host_gpu::pipeline::holding_input() {
         SWALLOWED.fetch_or(physical, Relaxed);
         forget_buttons();
     }
@@ -4282,7 +4282,7 @@ pub(super) fn sample(keys: &[KeyState], taps: &mut Taps) -> Option<Sample> {
         gameplay
             && !unlocked
             && context != StickContext::Radio
-            && !larp_gpu::pipeline::holding_input(),
+            && !morfin_host_gpu::pipeline::holding_input(),
         actual_seat,
         triggers,
         rs_mouse_held,
@@ -4475,7 +4475,7 @@ fn sample_trq(keys: &[KeyState], b: &Bindings, taps: &mut Taps) -> Option<Sample
     }
     // A button pressed while the title is held for its pipelines does
     // nothing until let go, so one held as the hold ends presses nothing.
-    if larp_gpu::pipeline::holding_input() {
+    if morfin_host_gpu::pipeline::holding_input() {
         SWALLOWED.fetch_or(physical, Relaxed);
         forget_buttons();
     }
@@ -4516,7 +4516,7 @@ fn sample_trq(keys: &[KeyState], b: &Bindings, taps: &mut Taps) -> Option<Sample
         || unlocked
         || radial_wheel
         || true_cinematic
-        || larp_gpu::pipeline::holding_input()
+        || morfin_host_gpu::pipeline::holding_input()
         || held(b'Q')
         || held(b'Z')
         || held(38);
@@ -4534,7 +4534,7 @@ fn sample_trq(keys: &[KeyState], b: &Bindings, taps: &mut Taps) -> Option<Sample
     let in_play = ui == UiMode::None
         && !unlocked
         && !m.routing.phone.active
-        && !larp_gpu::pipeline::holding_input();
+        && !morfin_host_gpu::pipeline::holding_input();
     let vehicle_radio = in_play
         && !bound_down(DOWN)
         && !FORCE_ON_FOOT_MODE.load(Relaxed)
@@ -4784,7 +4784,7 @@ fn sample_trq(keys: &[KeyState], b: &Bindings, taps: &mut Taps) -> Option<Sample
     let on_ground = *current_seat == Seat::None
         && !unlocked
         && !radial_wheel
-        && !larp_gpu::pipeline::holding_input();
+        && !morfin_host_gpu::pipeline::holding_input();
     let use_key = m.routing.interact.update(
         held(b'E') && b.buttons.contains(&(b'E', RIGHT)),
         on_ground
@@ -4835,7 +4835,7 @@ fn sample_trq(keys: &[KeyState], b: &Bindings, taps: &mut Taps) -> Option<Sample
     let requested = if flying
         && !unlocked
         && b.native_actions.enabled
-        && !larp_gpu::pipeline::holding_input()
+        && !morfin_host_gpu::pipeline::holding_input()
     {
         yaw_request(seat, pad.buttons)
     } else {
@@ -4897,14 +4897,14 @@ fn sample_trq(keys: &[KeyState], b: &Bindings, taps: &mut Taps) -> Option<Sample
         && !unlocked
         && !minigame_override
         && !radial_wheel
-        && !larp_gpu::pipeline::holding_input()
+        && !morfin_host_gpu::pipeline::holding_input()
         && *current_seat == Seat::None;
     let shared = b.trq
         && route.shared_trigger()
         && ui == UiMode::None
         && !unlocked
         && !radial_wheel
-        && !larp_gpu::pipeline::holding_input()
+        && !morfin_host_gpu::pipeline::holding_input()
         && *current_seat == Seat::None;
     let contextual = !world
         || activity
@@ -4932,7 +4932,7 @@ fn sample_trq(keys: &[KeyState], b: &Bindings, taps: &mut Taps) -> Option<Sample
             && (held(1) || held(b'X') || clicks != 0 || punch.active(ms))
         {
             let unarmed = crate::vehicle::equipped_weapon_hash().map(|hash| hash == 0xa271_9263);
-            if unarmed == Some(true) && !unlocked && !larp_gpu::pipeline::holding_input() {
+            if unarmed == Some(true) && !unlocked && !morfin_host_gpu::pipeline::holding_input() {
                 guard = trq_on_foot(&mut pad, held, &mut punch, ms, clicks);
                 if pad.buttons & X != 0 && !held(b'R') {
                     static FIRST_PUNCH: AtomicBool = AtomicBool::new(true);
@@ -5518,7 +5518,7 @@ pub(super) fn update_pad_cursor(pad: bool, keyboard: bool) {
     }
 }
 
-/// The windows' message handler (`larp_gpu::on_window_input`): mouse
+/// The windows' message handler (`morfin_host_gpu::on_window_input`): mouse
 /// buttons and the wheel noted, the buttons forgotten with the focus, and
 /// the cursor hidden over the client area while the look holds it. Every
 /// message but a hidden cursor's goes on to the window as before.
@@ -5625,7 +5625,7 @@ pub(crate) fn window_message(
                 }
             }
         }
-        wm::WM_MOUSEWHEEL if !larp_gpu::pipeline::holding_input() => {
+        wm::WM_MOUSEWHEEL if !morfin_host_gpu::pipeline::holding_input() => {
             wheel_scroll(hwnd, i32::from((wparam >> 16) as u16 as i16));
         }
         wm::WM_KILLFOCUS => {

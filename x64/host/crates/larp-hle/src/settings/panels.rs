@@ -3,7 +3,7 @@
 
 use super::{Setting, Target, When, layer_default};
 use morfin_host_game::settings::{Choice, Page};
-use larp_gpu::overlay::{self, PanelPosition};
+use morfin_host_gpu::overlay::{self, PanelPosition};
 
 macro_rules! percentages {
     ($($n:literal),+) => {

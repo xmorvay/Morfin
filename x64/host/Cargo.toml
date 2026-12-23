@@ -15,7 +15,7 @@ morfin-host-core = { path = "crates/morfin-host-core" }
 larp-pe = { path = "crates/larp-pe" }
 larp-loader = { path = "crates/larp-loader" }
 larp-hle = { path = "crates/larp-hle" }
-larp-gpu = { path = "crates/larp-gpu" }
+morfin-host-gpu = { path = "crates/morfin-host-gpu" }
 larp-shader = { path = "crates/larp-shader" }
 morfin-host-formats = { path = "crates/morfin-host-formats" }
 larp-pipeline = { path = "crates/larp-pipeline" }
@@ -73,7 +73,7 @@ opt-level = 2
 
 [profile.release]
 debug = "line-tables-only"
-# Whole-program Fat LTO across crates (`larp-hle` <-> `larp-gpu` hot path).
+# Whole-program Fat LTO across crates (`larp-hle` <-> `morfin-host-gpu` hot path).
 lto = "fat"
 codegen-units = 1
 

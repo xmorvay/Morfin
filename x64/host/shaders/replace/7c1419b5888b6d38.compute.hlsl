@@ -63,7 +63,7 @@
 // computed once, by every thread at the start of the program, from copies of the translation's statements
 // (p_<n>, with its bounds), into the 247 group-shared dwords march_k, with one barrier before any branch; in
 // the march each is read from its dword where the translation computed it. The table's list does not change
-// within a dispatch (larp-gpu draw.rs, table_lists) and the program writes no buffer (its stores are image
+// within a dispatch (morfin-host-gpu draw.rs, table_lists) and the program writes no buffer (its stores are image
 // stores), so each value is the one the translation reads there. Outside the march the reads are the
 // translation's, once each.
 //

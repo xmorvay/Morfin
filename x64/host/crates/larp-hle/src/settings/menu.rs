@@ -15,7 +15,7 @@ mod tests;
 
 use std::time::{Duration, Instant};
 
-use larp_gpu::overlay;
+use morfin_host_gpu::overlay;
 use larp_overlay::{SettingsView, Vram, settings::{Status, Target}};
 
 use super::{Opt, State};
@@ -111,7 +111,7 @@ pub(super) struct Menu {
     sampled: Option<Instant>,
     stats: (Option<f32>, Option<Vram>),
     /// How each frame generator stands, sampled with `stats`.
-    frame_gen: larp_gpu::dlssfg::Live,
+    frame_gen: morfin_host_gpu::dlssfg::Live,
 }
 
 impl Menu {

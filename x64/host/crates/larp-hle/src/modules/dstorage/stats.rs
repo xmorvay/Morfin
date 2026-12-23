@@ -1,6 +1,6 @@
 //! Diagnostics builds: what the storage requests are and where their time
 //! goes, printed with the GPU side's report every five seconds
-//! (`larp_gpu::on_report`). Requests by kind (zlib, BCPack by BC format,
+//! (`morfin_host_gpu::on_report`). Requests by kind (zlib, BCPack by BC format,
 //! both, plain) with their destination bytes, destination sizes, the
 //! sources (file or memory), each request's time by phase (exclusive:
 //! the phase a stretch is in when it ends is charged it alone), the waits

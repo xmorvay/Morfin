@@ -2,7 +2,7 @@
 //! Each fixture is isolated from device selection and from every other fixture.
 use crate::translate::digests::{self, CollectOptions, Inventory, sidecar};
 use anyhow::{Context, Result, ensure};
-use larp_gpu::TranslationProfile;
+use morfin_host_gpu::TranslationProfile;
 use larp_shader::emit::{
     self,
     key::{self, Covered, Expected, Manifest, hex},

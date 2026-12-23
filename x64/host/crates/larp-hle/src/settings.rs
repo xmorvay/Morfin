@@ -96,7 +96,7 @@ impl Opt {
             When::Now | When::Reset if !live && self.def.target.in_block() => {
                 When::Start("no hook of the condition of the settings manager's update")
             }
-            When::Reset if matches!(self.def.target, Target::Upscaler | Target::UpscalerScale) && !larp_gpu::dlss::live() => {
+            When::Reset if matches!(self.def.target, Target::Upscaler | Target::UpscalerScale) && !morfin_host_gpu::dlss::live() => {
                 When::Start("none of DLSS, FSR and XeSS is there, or no hook of the title's frame reset")
             }
             When::Now if self.waits_for_xess() => When::Start("XeSS frame generation is chosen at startup"),
@@ -106,7 +106,7 @@ impl Opt {
 
     /// Intel's swap chain generates, so XeSS comes and goes with a start.
     fn waits_for_xess(&self) -> bool {
-        use larp_gpu::dlssfg::{xess_asked, xess_presents};
+        use morfin_host_gpu::dlssfg::{xess_asked, xess_presents};
         match self.def.target {
             Target::FrameGeneration => xess_presents() || xess_asked(),
             Target::FrameGenerator => {
@@ -125,7 +125,7 @@ impl Opt {
             }
             Some(i) => self.def.choices[i].text.to_owned(),
             None if self.def.target == Target::UpscalerScale => {
-                let scale = larp_gpu::dlss::default_scale(crate::console::current());
+                let scale = morfin_host_gpu::dlss::default_scale(crate::console::current());
                 format!("default ({})", self.number(f64::from(scale)))
             }
             None if let Some(ours) = layer_default(self.def) => format!("default ({ours})"),
@@ -262,7 +262,7 @@ fn env(s: &Setting) -> Option<(String, f64)> {
         Target::Field { .. } => parse_frame_rate_env(&text),
         // One of the option's own values, by its text, or its number; off
         // also leaves the title's upscaler unhooked
-        // (`larp_gpu::dlss::wanted`).
+        // (`morfin_host_gpu::dlss::wanted`).
         Target::Upscaler | Target::FrameGenerator => match text.trim() {
             "0" if s.target == Target::Upscaler => Some(0.0),
             "1" => Some(1.0),
@@ -286,8 +286,8 @@ fn env(s: &Setting) -> Option<(String, f64)> {
         Target::Reflex => s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(text.trim())).map(|c| c.value),
         // `frame_warp` is intentionally settings-only (`env: None`).
         Target::FrameWarp => None,
-        // Degrees, using the exact same parse + clamp policy as `larp_gpu::framewarp`.
-        Target::FrameWarpReach => larp_gpu::framewarp::parse_reach_env(&text).map(f64::from),
+        // Degrees, using the exact same parse + clamp policy as `morfin_host_gpu::framewarp`.
+        Target::FrameWarpReach => morfin_host_gpu::framewarp::parse_reach_env(&text).map(f64::from),
         // The same, or the variable's numbers: 0 none, 1 or 2 one picture
         // to each frame, 3 two, 4 three.
         Target::FrameGeneration => match text.trim() {
@@ -338,7 +338,7 @@ fn env(s: &Setting) -> Option<(String, f64)> {
             "overlay_opacity" => parse_panel_scale_env(&text, 40, 100),
             _ => parse_panel_scale_env(&text, 75, 200),
         },
-        Target::HdrPaperWhite => larp_gpu::hdr::parse_paper_white(&text).map(f64::from),
+        Target::HdrPaperWhite => morfin_host_gpu::hdr::parse_paper_white(&text).map(f64::from),
     };
     match value {
         Some(v) => Some((text.trim().to_owned(), v)),
@@ -359,36 +359,36 @@ fn env(s: &Setting) -> Option<(String, f64)> {
 /// The frame cap the title runs at, for the performance advisor's
 /// `FPS cap` limiter (`frame_rate`: ours, else the title's own; 0 none).
 fn note_frame_cap(fps: Option<f64>) {
-    larp_gpu::overlay::advisor::note_frame_cap(fps.map(|v| v.round() as u32));
+    morfin_host_gpu::overlay::advisor::note_frame_cap(fps.map(|v| v.round() as u32));
 }
 
 /// Gives the layer the value of one of its own options that takes effect
 /// while the title runs (`None`: its default); nothing for the others.
 fn ours(def: &Setting, value: Option<f64>) {
     use crate::modules::gameinput::sticks;
-    use larp_gpu::reflex::{self, Mode};
+    use morfin_host_gpu::reflex::{self, Mode};
     match def.target {
         Target::Reflex => reflex::set(match value {
             Some(0.0) => Mode::Off,
             Some(2.0) => Mode::Boost,
             _ => Mode::On,
         }),
-        Target::FrameWarp => larp_gpu::framewarp::set_mode(larp_gpu::framewarp::Mode::from_u8(
+        Target::FrameWarp => morfin_host_gpu::framewarp::set_mode(morfin_host_gpu::framewarp::Mode::from_u8(
             value.unwrap_or(0.0) as u8,
         )),
-        Target::FrameWarpReach => larp_gpu::framewarp::set_reach(value.map(|v| v as f32)),
+        Target::FrameWarpReach => morfin_host_gpu::framewarp::set_reach(value.map(|v| v as f32)),
         Target::FrameGeneration => {
-            larp_gpu::dlssfg::ask(value.unwrap_or(0.0) as u32);
+            morfin_host_gpu::dlssfg::ask(value.unwrap_or(0.0) as u32);
         }
-        Target::Upscaler => larp_gpu::dlss::ask_upscaler(value.map(|v| v as u32)),
-        Target::UpscalerScale => larp_gpu::dlss::ask_scale(value),
-        Target::Sharpening => larp_gpu::sharpen::ask(value.unwrap_or(0.2)),
-        Target::Sharpener => larp_gpu::sharpen::ask_mode(value.unwrap_or(0.0) as u32),
-        Target::RayReconstruction => larp_gpu::rr::ask(value.map(|v| v != 0.0)),
-        Target::NeuralRendering => larp_gpu::dlss::nr::ask(value.map(|v| v != 0.0)),
-        Target::NeuralRenderingScale => larp_gpu::dlss::nr::ask_scale(value),
-        Target::FrameGenerator => larp_gpu::dlssfg::ask_generator(value.map(|v| v as u32)),
-        Target::TextureDetail => larp_gpu::cardmem::ask_texture_drop(value.unwrap_or(0.0) as u32),
+        Target::Upscaler => morfin_host_gpu::dlss::ask_upscaler(value.map(|v| v as u32)),
+        Target::UpscalerScale => morfin_host_gpu::dlss::ask_scale(value),
+        Target::Sharpening => morfin_host_gpu::sharpen::ask(value.unwrap_or(0.2)),
+        Target::Sharpener => morfin_host_gpu::sharpen::ask_mode(value.unwrap_or(0.0) as u32),
+        Target::RayReconstruction => morfin_host_gpu::rr::ask(value.map(|v| v != 0.0)),
+        Target::NeuralRendering => morfin_host_gpu::dlss::nr::ask(value.map(|v| v != 0.0)),
+        Target::NeuralRenderingScale => morfin_host_gpu::dlss::nr::ask_scale(value),
+        Target::FrameGenerator => morfin_host_gpu::dlssfg::ask_generator(value.map(|v| v as u32)),
+        Target::TextureDetail => morfin_host_gpu::cardmem::ask_texture_drop(value.unwrap_or(0.0) as u32),
         Target::FirstPerson => crate::firstperson::set(value == Some(1.0)),
         Target::FirstPersonFov => FIRST_PERSON_FOV.store(value.unwrap_or(0.0) as u8, Ordering::Relaxed),
         // Read once, at the first translation; the aim vignette by `apps/larp` through
@@ -396,17 +396,17 @@ fn ours(def: &Setting, value: Option<f64>) {
         Target::ScreenEffect(effect) => {
             let kept = value.is_none_or(|v| v >= 0.5);
             match effect {
-                ScreenEffect::DepthOfField => larp_gpu::shader_cache::ask_depth_of_field(kept),
-                ScreenEffect::Vignette => larp_gpu::shader_cache::ask_vignette(kept),
-                ScreenEffect::DarkEdges => larp_gpu::shader_cache::ask_dark_edges(kept),
-                ScreenEffect::HeatHaze => larp_gpu::shader_cache::ask_heat_haze(kept),
+                ScreenEffect::DepthOfField => morfin_host_gpu::shader_cache::ask_depth_of_field(kept),
+                ScreenEffect::Vignette => morfin_host_gpu::shader_cache::ask_vignette(kept),
+                ScreenEffect::DarkEdges => morfin_host_gpu::shader_cache::ask_dark_edges(kept),
+                ScreenEffect::HeatHaze => morfin_host_gpu::shader_cache::ask_heat_haze(kept),
                 ScreenEffect::AimVignette => {}
             }
         }
         // Borderless fullscreen by default unless windowed is chosen.
-        Target::DisplayMode => larp_gpu::ask_display_mode(value.is_none_or(|v| v >= 0.5)),
-        Target::Hdr => larp_gpu::hdr::ask_hdr(value.is_some_and(|v| v >= 0.5)),
-        Target::HdrPaperWhite => larp_gpu::hdr::ask_paper_white(value.map(|v| v as f32)),
+        Target::DisplayMode => morfin_host_gpu::ask_display_mode(value.is_none_or(|v| v >= 0.5)),
+        Target::Hdr => morfin_host_gpu::hdr::ask_hdr(value.is_some_and(|v| v >= 0.5)),
+        Target::HdrPaperWhite => morfin_host_gpu::hdr::ask_paper_white(value.map(|v| v as f32)),
         Target::CrowdDensity => crate::population::set_crowd(value.map(|v| v as f32)),
         Target::TrafficDensity => crate::population::set_traffic(value.map(|v| v as f32)),
         Target::RainFix => RAIN_FIX.store(value.map_or(0, |v| if v == 0.0 { 1 } else { 2 }), Ordering::Relaxed),
@@ -414,7 +414,7 @@ fn ours(def: &Setting, value: Option<f64>) {
         Target::StickSensitivity(stick) => sticks::set_sensitivity(stick, value.unwrap_or(1.0)),
         Target::StickCurve(stick) => sticks::set_quadratic(stick, value == Some(1.0)),
         Target::PerfAlerts => {
-            use larp_gpu::overlay::advisor;
+            use morfin_host_gpu::overlay::advisor;
             advisor::set_mode(advisor::Mode::from_setting(value));
         }
         Target::Field { .. } | Target::OutputSize { .. } | Target::DrawScale => {}
@@ -425,11 +425,11 @@ fn ours(def: &Setting, value: Option<f64>) {
 /// for the menu, empty with nothing to say.
 fn ours_status(def: &Setting) -> String {
     if matches!(def.key, "hdr_peak_brightness" | "hdr_black_level" | "hdr_brightness" | "hdr_paper_white") {
-        if !larp_gpu::hdr::hdr_active() {
+        if !morfin_host_gpu::hdr::hdr_active() {
             return "No effect while HDR10 is inactive.".into();
         }
         if def.key == "hdr_peak_brightness"
-            && let Some([_, peak, _]) = larp_gpu::hdr::display_info()
+            && let Some([_, peak, _]) = morfin_host_gpu::hdr::display_info()
         {
             return format!("HDR10 display peak used by the game is {peak:.0} nits.");
         }
@@ -439,20 +439,20 @@ fn ours_status(def: &Setting) -> String {
             "Rain Fix unavailable. Requires the weather hook for build 1.0.2.1.".into()
         }
         Target::RainFix => String::new(),
-        Target::Reflex => larp_gpu::reflex::status(),
-        Target::FrameWarp | Target::FrameWarpReach => larp_gpu::framewarp::status(),
-        Target::FrameGeneration => larp_gpu::dlssfg::status(),
-        Target::Upscaler | Target::UpscalerScale => larp_gpu::dlss::status(),
-        Target::Sharpening | Target::Sharpener => larp_gpu::sharpen::status(),
-        Target::RayReconstruction => larp_gpu::rr::status(),
-        Target::NeuralRendering | Target::NeuralRenderingScale => larp_gpu::dlss::nr::status(),
-        Target::FrameGenerator => larp_gpu::dlssfg::status(),
-        Target::TextureDetail => larp_gpu::cardmem::texture_drop_status(),
-        Target::DisplayMode => larp_gpu::display_mode_status(),
-        Target::Hdr | Target::HdrPaperWhite => larp_gpu::hdr::status(),
+        Target::Reflex => morfin_host_gpu::reflex::status(),
+        Target::FrameWarp | Target::FrameWarpReach => morfin_host_gpu::framewarp::status(),
+        Target::FrameGeneration => morfin_host_gpu::dlssfg::status(),
+        Target::Upscaler | Target::UpscalerScale => morfin_host_gpu::dlss::status(),
+        Target::Sharpening | Target::Sharpener => morfin_host_gpu::sharpen::status(),
+        Target::RayReconstruction => morfin_host_gpu::rr::status(),
+        Target::NeuralRendering | Target::NeuralRenderingScale => morfin_host_gpu::dlss::nr::status(),
+        Target::FrameGenerator => morfin_host_gpu::dlssfg::status(),
+        Target::TextureDetail => morfin_host_gpu::cardmem::texture_drop_status(),
+        Target::DisplayMode => morfin_host_gpu::display_mode_status(),
+        Target::Hdr | Target::HdrPaperWhite => morfin_host_gpu::hdr::status(),
         Target::CrowdDensity => crate::population::crowd_status(),
         Target::TrafficDensity => crate::population::traffic_status(),
-        Target::PerfAlerts => larp_gpu::overlay::advisor::status(),
+        Target::PerfAlerts => morfin_host_gpu::overlay::advisor::status(),
         Target::StickSensitivity(_) | Target::StickCurve(_) => {
             if crate::mouselook::pad_screens_supported() {
                 String::new()
@@ -573,11 +573,11 @@ pub fn load(path: PathBuf) {
     for o in &opts {
         ours(o.def, o.written());
         if o.def.key == "frame_rate" {
-            larp_gpu::frame::configure_fps(o.written().map(|v| v.round() as u32));
+            morfin_host_gpu::frame::configure_fps(o.written().map(|v| v.round() as u32));
             note_frame_cap(o.written());
         }
     }
-    larp_gpu::cardmem::observe_settings(&path, vram_choices);
+    morfin_host_gpu::cardmem::observe_settings(&path, vram_choices);
     install(path, file, opts);
 }
 
@@ -735,7 +735,7 @@ pub fn hooked(manager: &'static SettingsManager, live: bool) {
     #[cfg(feature = "diagnostics")]
     if live {
         let _ = count::TABLE.set(manager);
-        larp_gpu::on_report(count::report);
+        morfin_host_gpu::on_report(count::report);
     }
 }
 
@@ -1212,7 +1212,7 @@ fn listed_within(w: u32, h: u32) -> (u32, u32) {
 /// Retail b99f876b: the UI plane (the video settings' `uiOverlay` +0x638 and
 /// `uiResolution` +0x63C, +0x640). With it on, the title makes a second set
 /// of back buffers at that size, draws its interface into it and hands both
-/// planes over (`larp_gpu` planes stretches each over the window). With an
+/// planes over (`morfin_host_gpu` planes stretches each over the window). With an
 /// output other than 4K it is on at 4K, as the back-buffer budget sized for
 /// that output expects (`apps/larp` hooks' `backbuffer_budget`), also for a
 /// size the title does not list (16:10): `larp-ultrawide` reads this layer's
@@ -1330,9 +1330,9 @@ fn paired_trial_matches_the_shipped_distance_profile_and_restores_it() {
 fn queue_picture_trial() {
     use std::sync::atomic::AtomicU64;
     static LAST: AtomicU64 = AtomicU64::new(u64::MAX);
-    let (phase, trial, paired) = if let Some((phase, paired)) = larp_gpu::queue::distance_trial_phase() {
+    let (phase, trial, paired) = if let Some((phase, paired)) = morfin_host_gpu::queue::distance_trial_phase() {
         (phase, DISTANCE_TRIAL, paired)
-    } else if let Some(phase) = larp_gpu::queue::picture_trial_phase() {
+    } else if let Some(phase) = morfin_host_gpu::queue::picture_trial_phase() {
         (phase, PICTURE_TRIAL, false)
     } else {
         return;
@@ -1471,9 +1471,9 @@ pub unsafe fn asking(manager: usize) {
     if let Some((configured, title)) = live_frame_rate {
         note_frame_cap(configured.or(title));
         if let Some(fps) = configured {
-            larp_gpu::frame::apply_live_fps(Some(fps.round() as u32));
+            morfin_host_gpu::frame::apply_live_fps(Some(fps.round() as u32));
         } else {
-            larp_gpu::frame::restore_title_fps(title.map(|v| v.round() as u32));
+            morfin_host_gpu::frame::restore_title_fps(title.map(|v| v.round() as u32));
         }
     }
     if given.is_empty() {
@@ -1603,8 +1603,8 @@ unsafe fn hdr_step(manager: usize) {
     if step == STEP_WAITING {
         // display_info is cached for the run and includes the HDR opt-in.
         // Swap-chain activity can change on resize or Alt+Enter.
-        let available = hdr_refresh_enabled() && larp_gpu::hdr::display_info().is_some();
-        match hdr_startup(available, larp_gpu::hdr::hdr_active()) {
+        let available = hdr_refresh_enabled() && morfin_host_gpu::hdr::display_info().is_some();
+        match hdr_startup(available, morfin_host_gpu::hdr::hdr_active()) {
             HdrStartup::Unavailable => {
                 HDR_STEP.store(STEP_DONE, Ordering::Release);
                 return;
@@ -1706,7 +1706,7 @@ fn black_level_at() -> Option<usize> {
 
 /// Whether the title has drawn its world for two seconds without a break.
 fn world_drawn() -> bool {
-    larp_gpu::world_drawn_for().is_some_and(|t| t >= std::time::Duration::from_secs(2))
+    morfin_host_gpu::world_drawn_for().is_some_and(|t| t >= std::time::Duration::from_secs(2))
 }
 
 /// The calling thread, for the log.
@@ -1768,7 +1768,7 @@ mod tests {
         let mut opts = options(Path::new("settings.ini"), &file::File::parse("upscaler = off\nupscaler_mode = quality"));
         let up = opts.iter_mut().find(|o| o.def.target == Target::Upscaler).unwrap();
         up.env = None;
-        assert_eq!(up.written(), Some(f64::from(larp_gpu::dlss::OWN)));
+        assert_eq!(up.written(), Some(f64::from(morfin_host_gpu::dlss::OWN)));
         let mode = opts.iter_mut().find(|o| o.def.target == Target::UpscalerScale).unwrap();
         mode.env = Some(("0.5".into(), 0.5));
         assert_eq!(mode.written(), Some(0.5));
@@ -1938,12 +1938,12 @@ mod tests {
     fn the_advisor_knows_the_highest_frame_rate_cap_f10_offers() {
         let def = SETTINGS.iter().find(|d| d.key == "frame_rate").unwrap();
         let highest = def.choices.iter().map(|c| c.value).fold(f64::MIN, f64::max);
-        assert_eq!(highest, f64::from(larp_gpu::overlay::advisor::HIGHEST_CAP));
+        assert_eq!(highest, f64::from(morfin_host_gpu::overlay::advisor::HIGHEST_CAP));
     }
 
     #[test]
     fn perf_alerts_round_trips_the_file_and_switches_live_in_f10() {
-        use larp_gpu::overlay::advisor::{self, Mode};
+        use morfin_host_gpu::overlay::advisor::{self, Mode};
         use std::fs;
 
         let def = SETTINGS.iter().find(|d| d.target == Target::PerfAlerts).unwrap();
@@ -2009,7 +2009,7 @@ mod tests {
 
     #[test]
     fn panel_scale_menu_saves_resets_and_respects_the_environment() {
-        use larp_gpu::overlay::panel_scale;
+        use morfin_host_gpu::overlay::panel_scale;
         use std::fs;
 
         // Isolate the menu state and environment from concurrent settings tests.
@@ -2086,7 +2086,7 @@ mod tests {
         for (text, nits) in [("203", 203.0), ("80", 80.0), ("default", 150.0)] {
             let pick = parse(def, text).unwrap();
             ours(def, pick.map(|i| def.choices[i].value));
-            assert_eq!(larp_gpu::hdr::paper_white(), nits, "{text}");
+            assert_eq!(morfin_host_gpu::hdr::paper_white(), nits, "{text}");
         }
     }
 
@@ -2281,20 +2281,20 @@ mod tests {
         press(TOGGLE);
         press(CONFIRM);
         press(NEXT_PAGE); // Leaving the tab commits the pending step.
-        assert!(larp_gpu::rr::asked());
+        assert!(morfin_host_gpu::rr::asked());
         assert_eq!(state().as_ref().unwrap().opts[0].running, on);
         assert!(std::fs::read_to_string(&path).unwrap().contains("ray_reconstruction = on"));
 
         press(PREV_PAGE);
         press(CONFIRM);
         press(NEXT_PAGE);
-        assert!(!larp_gpu::rr::asked());
+        assert!(!morfin_host_gpu::rr::asked());
         assert_eq!(state().as_ref().unwrap().opts[0].running, off);
         assert!(std::fs::read_to_string(&path).unwrap().contains("ray_reconstruction = off"));
 
         press(TOGGLE);
         *state() = None;
-        larp_gpu::rr::ask(None);
+        morfin_host_gpu::rr::ask(None);
         std::fs::remove_file(path).unwrap();
     }
 

@@ -2,7 +2,7 @@
 use super::{Device, quote};
 use anyhow::{Context, Result, bail, ensure};
 use morfin_host_game::settings::{self, SETTINGS, Setting, Target};
-use larp_gpu::{console::Console, dlss};
+use morfin_host_gpu::{console::Console, dlss};
 use std::collections::BTreeMap;
 
 fn choice(s: &Setting, t: &str) -> Option<f64> {
@@ -43,7 +43,7 @@ fn override_value(s: &Setting, text: &str) -> Option<f64> {
         Target::Sharpening if t.eq_ignore_ascii_case("off") => Some(0.0),
         Target::Sharpening => num().filter(|v| (0.0..=1.0).contains(v)),
         Target::Sharpener if matches!(t, "0" | "1" | "2") => num(),
-        Target::FrameWarpReach => larp_gpu::framewarp::parse_reach_env(t).map(f64::from),
+        Target::FrameWarpReach => morfin_host_gpu::framewarp::parse_reach_env(t).map(f64::from),
         Target::FrameGeneration => match t {
             "0" => Some(0.0),
             "1" | "2" => Some(1.0),
@@ -86,7 +86,7 @@ fn override_value(s: &Setting, text: &str) -> Option<f64> {
             };
             (min..=1.5).contains(&n).then_some(n)
         }
-        Target::HdrPaperWhite => larp_gpu::hdr::parse_paper_white(t).map(f64::from),
+        Target::HdrPaperWhite => morfin_host_gpu::hdr::parse_paper_white(t).map(f64::from),
         _ => choice(s, t),
     }
 }

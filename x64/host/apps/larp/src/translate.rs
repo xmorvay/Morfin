@@ -204,7 +204,7 @@ fn check_pipeline(
     shader: &emit::HostShader,
     stubs: &mut VertexStubs,
 ) -> Result<(), String> {
-    larp_gpu::pipeline::with_offline_shader(hash, shader.stage, || match shader.stage {
+    morfin_host_gpu::pipeline::with_offline_shader(hash, shader.stage, || match shader.stage {
         HwStage::Vs => h.pipeline(shader, stub_ps).map(drop),
         HwStage::Cs => h.compute_pipeline(shader).map(drop),
         HwStage::Ms => h.mesh_pipeline(shader, stub_ps).map(drop),
@@ -241,10 +241,10 @@ pub fn run(
                 .map_or("dxil.dll".into(), |p| p.display().to_string())
         );
     }
-    let device = open_host(pipelines, larp_gpu::shader_cache::pipeline_host)?.map(|h| (h, host::stub_ps()));
+    let device = open_host(pipelines, morfin_host_gpu::shader_cache::pipeline_host)?.map(|h| (h, host::stub_ps()));
     let logical = std::thread::available_parallelism().map_or(4, |n| n.get());
     let threads = worker_threads(
-        jobs, logical, pipelines, emit::host_is_amd(), larp_gpu::pipeline::compile_slots,
+        jobs, logical, pipelines, emit::host_is_amd(), morfin_host_gpu::pipeline::compile_slots,
     );
     let seen = Mutex::new(HashSet::new());
     let total = Mutex::new(Tally::default());
@@ -636,7 +636,7 @@ fn check(
         );
     }
     if let Some(device) = checks.host
-        && !larp_gpu::pipeline::left_out_on_amd(hash)
+        && !morfin_host_gpu::pipeline::left_out_on_amd(hash)
     {
         match check_pipeline(device, hash, &shader, &mut checks.stubs) {
             Ok(()) => {
@@ -896,7 +896,7 @@ fn spawn_workers<'scope, 'env: 'scope>(
     work: impl Fn() + Copy + Send + 'scope,
 ) -> std::io::Result<()> {
     for _ in 0..threads {
-        larp_gpu::pipeline::worker_builder().spawn_scoped(scope, work)?;
+        morfin_host_gpu::pipeline::worker_builder().spawn_scoped(scope, work)?;
     }
     Ok(())
 }
@@ -905,9 +905,9 @@ fn spawn_workers<'scope, 'env: 'scope>(
 /// processors). With `pipelines` each also has the host driver compile,
 /// which commits memory of its own: at most as many as a run's workers
 /// (three quarters of the processors, 2 to 24, at most 8 on an AMD card
-/// (`amd`), `larp_gpu::pipeline`; an explicit `jobs` 1 to 24, as
+/// (`amd`), `morfin_host_gpu::pipeline`; an explicit `jobs` 1 to 24, as
 /// `LARP_PIPELINE_WORKERS` is), and of those what the commit headroom
-/// allows (`slots`, `larp_gpu::pipeline::compile_slots`). At least one.
+/// allows (`slots`, `morfin_host_gpu::pipeline::compile_slots`). At least one.
 fn worker_threads(
     jobs: Option<usize>,
     logical: usize,

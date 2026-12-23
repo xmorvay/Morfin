@@ -224,7 +224,7 @@ fn replacement_inputs() {
     );
 }
 
-// larp-gpu has no SHA-256 dependency. Use one batch of the platform's
+// morfin-host-gpu has no SHA-256 dependency. Use one batch of the platform's
 // checksum tool, with file names passed as data, never as shell code.
 fn sha256(dir: &Path, names: &[String]) -> Vec<String> {
     #[cfg(windows)]

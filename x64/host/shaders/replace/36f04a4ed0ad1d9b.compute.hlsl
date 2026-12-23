@@ -18,7 +18,7 @@
 // descriptor at byte b of the table whose list offset is user-data dword d. Its shift (t253, shift_<d>_<b>), its
 // heap index (hslot_<d>_<b>) and each handle made from it (raw_, buf_, rwbuf_, rwtex_, tex_) are made the same
 // way and used again where the reads were. 30 reads of the lists became 15, 22 reads of these slots'
-// shifts 7. The lists do not change within a dispatch (larp-gpu draw.rs, table_lists).
+// shifts 7. The lists do not change within a dispatch (morfin-host-gpu draw.rs, table_lists).
 // Lanes: nothing changed. Stays: the translation's first-lane read of the thread index, which it adds to the lane
 // to make the console's v0 (a thread id). The console's other first-lane reads pick descriptors in waterfall loops,
 // which this file reads per lane.

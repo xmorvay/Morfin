@@ -178,7 +178,7 @@ fn sources_digest_tracks_only_translator_packages() {
     let beta = digest(&with_version("0.7.8-beta.1")).unwrap();
     assert_eq!(beta, digest(&with_version("0.7.8")).unwrap());
     let mut changed = lock.clone();
-    let gpu = changed.find("name = \"larp-gpu\"\n").unwrap();
+    let gpu = changed.find("name = \"morfin-host-gpu\"\n").unwrap();
     let deps = "dependencies = [\n";
     let first = gpu + changed[gpu..].find(deps).unwrap() + deps.len();
     let end = first + changed[first..].find('\n').unwrap();

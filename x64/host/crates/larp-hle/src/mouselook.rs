@@ -293,7 +293,7 @@ unsafe extern "C" fn look_returned(_rax: u64, slot: *mut u64) {
     let locked = tick.record(now_us(), now_ms, block_locked);
     let changed = LOOK_LOCKED_BY_BLOCK.swap(locked, Ordering::Relaxed) != locked;
     if changed {
-        larp_gpu::framewarp::set_look_locked(locked);
+        morfin_host_gpu::framewarp::set_look_locked(locked);
     }
     drop(tick);
     if changed {
@@ -408,12 +408,12 @@ fn take_delta(block: usize, engine_ms: u32, scale: [f32; 2]) -> (i32, i32) {
     }
     let Some((dx, dy)) = RAW_DELTA.take(last, now) else {
         *latch = (0, 0, 0, 0, 0);
-        larp_gpu::framewarp::discard_mouse();
+        morfin_host_gpu::framewarp::discard_mouse();
         return (0, 0);
     };
     // Only a fresh drain advances the watermark. A second camera can reuse
     // this latch while new raw packets are already queued for the next tick.
-    larp_gpu::framewarp::mark_input_consumed(scale);
+    morfin_host_gpu::framewarp::mark_input_consumed(scale);
     *latch = (block, now, engine_ms, dx, dy);
     (dx, dy)
 }
@@ -458,7 +458,7 @@ fn discard_raw() {
     let mut latch = LATCH.lock().unwrap_or_else(|e| e.into_inner());
     *latch = (0, 0, 0, 0, 0);
     RAW_DELTA.clear();
-    larp_gpu::framewarp::discard_mouse();
+    morfin_host_gpu::framewarp::discard_mouse();
 }
 
 /// Discards accumulated raw mouse counts so camera transitions do not jump.
@@ -866,10 +866,10 @@ fn raw_input(lparam: isize) {
             STICK_DELTA.add(mouse.lLastX, mouse.lLastY);
         } else {
             // Serialize the pair of writes with the drain in take_delta.
-            let _guard = larp_gpu::framewarp::active()
+            let _guard = morfin_host_gpu::framewarp::active()
                 .then(|| LATCH.lock().unwrap_or_else(|e| e.into_inner()));
             RAW_DELTA.add(mouse.lLastX, mouse.lLastY, now_us());
-            larp_gpu::framewarp::record_mouse_counts(mouse.lLastX, mouse.lLastY);
+            morfin_host_gpu::framewarp::record_mouse_counts(mouse.lLastX, mouse.lLastY);
         }
     }
 }

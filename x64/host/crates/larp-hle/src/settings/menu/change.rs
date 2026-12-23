@@ -11,10 +11,10 @@ const PAUSE: Duration = Duration::from_millis(400);
 pub(super) fn default_value(s: &State, opt: &Opt) -> Option<f64> {
     let def = opt.def;
     match def.target {
-        Target::Upscaler => Some(f64::from(larp_gpu::dlss::default_upscaler())),
-        Target::UpscalerScale => Some(f64::from(larp_gpu::dlss::default_scale(crate::console::current()))),
+        Target::Upscaler => Some(f64::from(morfin_host_gpu::dlss::default_upscaler())),
+        Target::UpscalerScale => Some(f64::from(morfin_host_gpu::dlss::default_scale(crate::console::current()))),
         Target::FrameGenerator => {
-            Some(s.menu.frame_gen.auto.unwrap_or(larp_gpu::dlssfg::Backend::Dlss).setting())
+            Some(s.menu.frame_gen.auto.unwrap_or(morfin_host_gpu::dlssfg::Backend::Dlss).setting())
         }
         Target::RainFix => {
             let on = std::env::var("LARP_RAIN_FIX").is_ok_and(|v| matches!(v.trim(), "1" | "on" | "true"));
@@ -28,7 +28,7 @@ pub(super) fn default_value(s: &State, opt: &Opt) -> Option<f64> {
 }
 
 fn hidden(def: &Setting, index: usize) -> bool {
-    def.target == Target::UpscalerScale && def.choices[index].value == 1.0 && !larp_gpu::dlss::native_available()
+    def.target == Target::UpscalerScale && def.choices[index].value == 1.0 && !morfin_host_gpu::dlss::native_available()
 }
 
 pub(super) fn effective(s: &State, opt: &Opt) -> Option<f64> {

@@ -177,7 +177,7 @@ pub const DEFAULT_LOOP_LIMIT: u32 = lower::LOOP_LIMIT;
 /// every lane of a full-screen pass still runs for seconds (2^20 times a
 /// 4K screen is about 10^13 iterations); a much lower limit shows whether
 /// such loops are what makes a frame slow. The value is part of the
-/// translation, so the shader cache must key on it (`larp-gpu`'s does).
+/// translation, so the shader cache must key on it (`morfin-host-gpu`'s does).
 pub fn loop_limit() -> u32 {
     static LIMIT: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
     *LIMIT.get_or_init(|| {
@@ -194,7 +194,7 @@ pub fn loop_limit() -> u32 {
 /// the back edge that stops it stores the program's hash and the loop
 /// header's console offset into the host's report buffer
 /// ([`loop_report_slot`], `shader::Shader::report_loop`), and the host says
-/// each loop once (`larp-gpu`'s `loopreport`). So one run names every
+/// each loop once (`morfin-host-gpu`'s `loopreport`). So one run names every
 /// program whose loop ends at the limit and not by its own test: a
 /// translation that does not end (a value two host waves do not share), or
 /// a count read from data the host has not got. The store changes the
@@ -269,7 +269,7 @@ pub fn host_rx_9000() -> bool {
 ///   interval scan loop rewriting.
 ///   8192 raw SRV load reuse across write-free dominated blocks (`DOM_LOADS`).
 ///
-/// Part of the translation: the shader cache keys on it (`larp-gpu`'s
+/// Part of the translation: the shader cache keys on it (`morfin-host-gpu`'s
 /// does).
 pub fn shader_opt() -> u32 {
     // A tool may ask before a device is selected. Cache the parsed options,
@@ -535,7 +535,7 @@ pub fn stage_root_cap(stage: HwStage) -> u32 {
     }
 }
 
-/// The root-signature DWORDs of one stage's parameters as `larp-gpu`
+/// The root-signature DWORDs of one stage's parameters as `morfin-host-gpu`
 /// declares them (`pipeline/host.rs`).
 pub fn root_dwords_of(user_dwords: u32, root_cbvs: &[u8], root_srvs: &[u8], root_uavs: &[u8], tables: u32) -> u32 {
     let srvs: u32 = root_srvs.iter().map(|&s| if s == SLOT_TABLES { 1 } else { 2 }).sum();

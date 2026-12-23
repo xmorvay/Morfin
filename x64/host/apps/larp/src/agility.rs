@@ -5,7 +5,7 @@
 //! `D3D12Core.dll` (and `d3d12SDKLayers.dll`, the debug layer of the same
 //! version) from the path, relative to the program, in place of the
 //! system's. `build.rs` exports them. The layer needs it for buffer views
-//! by byte offset (`larp_gpu` `byteviews`): the system's runtime of
+//! by byte offset (`morfin_host_gpu` `byteviews`): the system's runtime of
 //! Windows 11 24H2 has no `ID3D12Device15`.
 //!
 //! With the exports and no such folder the loader makes no device, so the

@@ -14,7 +14,7 @@
 //! `LARP_DEPTH_OF_FIELD=0`: the circle of confusion each depth of field program works out is
 //! made 0), and heat haze (`heat_haze`, `LARP_HEAT_HAZE=0`: takes the built-in zero-heat-haze
 //! skip path in `PS_EarlyComposite_HeatHaze_*` and `CS_*ApplyDiffusionInScattering_HeatHaze`
-//! while keeping atmospheric in-scattering intact). `larp-gpu`'s `shader_cache` takes them
+//! while keeping atmospheric in-scattering intact). `morfin-host-gpu`'s `shader_cache` takes them
 //! from the settings and sets them around each translation ([`with_postfx_strips`]).
 //!
 //! The console code is patched before translation, and only where a program has exactly the

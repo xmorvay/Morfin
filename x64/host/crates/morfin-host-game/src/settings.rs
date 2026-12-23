@@ -30,38 +30,38 @@ pub enum Target {
     /// The render size while an upscaler of ours answers the title's, as
     /// a part of the output size (`apps/larp` `fsr_render_size`).
     UpscalerScale,
-    /// The driver's low latency mode (`larp_gpu::reflex`): 0 off, 1 on,
+    /// The driver's low latency mode (`morfin_host_gpu::reflex`): 0 off, 1 on,
     /// 2 on with boost.
     Reflex,
     /// Experimental NVIDIA Reflex 2 Frame Warp: 0 off (default), 1 on.
     FrameWarp,
     /// The most Frame Warp turns a frame, in degrees
-    /// (`larp_gpu::framewarp::set_reach`).
+    /// (`morfin_host_gpu::framewarp::set_reach`).
     FrameWarpReach,
-    /// What answers the title's upscaler (`larp_gpu::dlss`): 0 the
+    /// What answers the title's upscaler (`morfin_host_gpu::dlss`): 0 the
     /// title's own, 1 DLSS, 2 FSR.
     Upscaler,
-    /// The upscaled picture's sharpening (`larp_gpu::sharpen`): 0 off
+    /// The upscaled picture's sharpening (`morfin_host_gpu::sharpen`): 0 off
     /// to 1.
     Sharpening,
-    /// Which sharpening filter runs on DLSS output (`larp_gpu::sharpen`):
+    /// Which sharpening filter runs on DLSS output (`morfin_host_gpu::sharpen`):
     /// 0 AMD RCAS (default), 1 AMD CAS, 2 NVIDIA NIS.
     Sharpener,
     /// DLSS Ray Reconstruction: 0 off, 1 on.
     RayReconstruction,
     /// DLSS 5 neural rendering on the finished picture
-    /// (`larp_gpu::dlss::nr`, experimental): 0 off, 1 on.
+    /// (`morfin_host_gpu::dlss::nr`, experimental): 0 off, 1 on.
     NeuralRendering,
     /// The size its model works at, each side as a part of the picture's
-    /// (`larp_gpu::dlss::nr::ask_scale`): 1, 0.75, 0.5 or 0.25.
+    /// (`morfin_host_gpu::dlss::nr::ask_scale`): 1, 0.75, 0.5 or 0.25.
     NeuralRenderingScale,
     /// The pictures frame generation makes to each of the title's frames
-    /// (`larp_gpu::dlssfg`): 0 none, 1 to 3.
+    /// (`morfin_host_gpu::dlssfg`): 0 none, 1 to 3.
     FrameGeneration,
-    /// What generates them (`larp_gpu::dlssfg`): 1 DLSS, 2 FSR.
+    /// What generates them (`morfin_host_gpu::dlssfg`): 1 DLSS, 2 FSR.
     FrameGenerator,
     /// The levels below the title's choice every streamed texture is asked
-    /// for (`larp_gpu::cardmem` `ask_texture_drop`): 0 to 2.
+    /// for (`morfin_host_gpu::cardmem` `ask_texture_drop`): 0 to 2.
     TextureDetail,
     /// The title's first-person camera: 0 off, 1 on.
     FirstPerson,
@@ -74,13 +74,13 @@ pub enum Target {
     /// `width_at`, the height at `height_at`. Its choices' values are
     /// [`size`]'s.
     OutputSize { width_at: usize, height_at: usize },
-    /// How the presentation window is shown (`larp_gpu::ask_display_mode`):
+    /// How the presentation window is shown (`morfin_host_gpu::ask_display_mode`):
     /// 0 windowed, 1 borderless fullscreen (default; Alt+Enter toggles).
     DisplayMode,
-    /// HDR10 output (`larp_gpu::hdr::ask_hdr`): 0 off (SDR), 1 on (HDR10).
+    /// HDR10 output (`morfin_host_gpu::hdr::ask_hdr`): 0 off (SDR), 1 on (HDR10).
     Hdr,
     /// Nits the title's interface planes and the layer's overlays are
-    /// shown at on an HDR10 output (`larp_gpu::hdr::ask_paper_white`).
+    /// shown at on an HDR10 output (`morfin_host_gpu::hdr::ask_paper_white`).
     HdrPaperWhite,
     /// Composite draw distance scale (`lod_scale`, `grass_lod`, and inverse
     /// `small_cull_threshold` for `< 100%`) applied dynamically to un-overridden fields.
@@ -94,7 +94,7 @@ pub enum Target {
     /// Live override of the launcher rain fix. Default follows LARP_RAIN_FIX.
     RainFix,
     /// When the performance advisor shows alerts or its limiter bar
-    /// (`larp_gpu::overlay::advisor::Mode`): 0 off, 1 auto (problems only,
+    /// (`morfin_host_gpu::overlay::advisor::Mode`): 0 off, 1 auto (problems only,
     /// default), 2 always.
     PerfAlerts,
     /// How strong one of the pad's sticks is (`larp_hle` `gameinput::sticks`).
@@ -185,17 +185,17 @@ impl Target {
 /// One of the title's screen effects the layer can leave out ([`Target::ScreenEffect`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScreenEffect {
-    /// Depth of field: the circle of confusion made 0 (`larp_gpu::shader_cache`).
+    /// Depth of field: the circle of confusion made 0 (`morfin_host_gpu::shader_cache`).
     DepthOfField,
-    /// The vignette of the final composite (`larp_gpu::shader_cache`).
+    /// The vignette of the final composite (`morfin_host_gpu::shader_cache`).
     Vignette,
     /// The darker vignette when aiming or moving fast (`apps/larp` `hooks::aim_vignette`).
     AimVignette,
     /// The screen gradient behind the dark screen edges, in the composite and the
-    /// local-exposure grid (`larp_gpu::shader_cache`).
+    /// local-exposure grid (`morfin_host_gpu::shader_cache`).
     DarkEdges,
     /// Heat-haze shimmer distortion in `PS_EarlyComposite_HeatHaze_*` and
-    /// `CS_*ApplyDiffusionInScattering_HeatHaze` (`larp_gpu::shader_cache`).
+    /// `CS_*ApplyDiffusionInScattering_HeatHaze` (`morfin_host_gpu::shader_cache`).
     HeatHaze,
 }
 

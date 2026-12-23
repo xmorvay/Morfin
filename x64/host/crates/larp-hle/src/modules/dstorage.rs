@@ -31,7 +31,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 use morfin_host_formats::bcpack::{self, Tables};
-use larp_gpu::mips::Destination;
+use morfin_host_gpu::mips::Destination;
 use windows_sys::Win32::System::Threading::{
     THREAD_PRIORITY_ABOVE_NORMAL, THREAD_PRIORITY_BELOW_NORMAL, THREAD_PRIORITY_NORMAL,
 };
@@ -636,7 +636,7 @@ fn total_ram_gib() -> Option<u64> {
     None
 }
 
-/// Physical-RAM worker tiers matching `larp_gpu::pipeline::make::memory_cap`.
+/// Physical-RAM worker tiers matching `morfin_host_gpu::pipeline::make::memory_cap`.
 ///
 /// RAM shared with pipeline compilation, staging and per-worker decode
 /// buffers limits the default worker pool. Explicit worker overrides
@@ -781,7 +781,7 @@ fn scheduler() -> Option<&'static Scheduler> {
             "dstorage: workers"
         );
         #[cfg(feature = "diagnostics")]
-        larp_gpu::on_report(stats::report);
+        morfin_host_gpu::on_report(stats::report);
         Some(scheduler)
     })
 }
@@ -898,7 +898,7 @@ fn work(scheduler: &'static Scheduler, burst: bool, reader: usize, guard: bool) 
     let (primary, auto) = *PRIORITY.get_or_init(|| {
         let asked = std::env::var("LARP_DSTORAGE_PRIORITY").ok();
         (
-            worker_priority(asked.as_deref(), larp_gpu::list::translator_priority),
+            worker_priority(asked.as_deref(), morfin_host_gpu::list::translator_priority),
             asked.is_none(),
         )
     });
@@ -968,7 +968,7 @@ fn work(scheduler: &'static Scheduler, burst: bool, reader: usize, guard: bool) 
         // names a level whose copy is not queued. Its hold on the buffer's
         // memory goes with it.
         if let Some(into) = job.into.take() {
-            larp_gpu::mips::landed(into, result.is_ok());
+            morfin_host_gpu::mips::landed(into, result.is_ok());
         }
         stats::finished(&job.request, *result.as_ref().unwrap_or(&Served::Failed));
         // Release the file handle before taking the scheduler lock and before
@@ -1206,7 +1206,7 @@ impl Lanes {
                 urgent |= lane.class >= 2;
             }
         }
-        let enabled = larp_gpu::list::update_dstorage_pressure(waiting, oldest, urgent);
+        let enabled = morfin_host_gpu::list::update_dstorage_pressure(waiting, oldest, urgent);
         (waiting, enabled)
     }
 }
@@ -1276,12 +1276,12 @@ fn staging_bytes(request: &Request) -> u64 {
     }
 }
 
-/// Notifies `larp_gpu::mips` that an unrun read's transient mip buffer failed
+/// Notifies `morfin_host_gpu::mips` that an unrun read's transient mip buffer failed
 /// so its buffer and open mip-change counter are released. Must be called
 /// without holding the scheduler lock.
 fn drop_unrun(command: Command) {
     if let Command::Read(_, Some(into)) = command {
-        larp_gpu::mips::landed(into, false);
+        morfin_host_gpu::mips::landed(into, false);
     }
 }
 
@@ -1346,7 +1346,7 @@ impl Scheduler {
         drop(lanes);
         drop(dropped_requests);
         for into in dropped {
-            larp_gpu::mips::landed(into, false);
+            morfin_host_gpu::mips::landed(into, false);
         }
     }
 }
@@ -1431,7 +1431,7 @@ impl std::ops::Deref for QueuedRequest {
 /// Whether a read the layer serves, enqueued and not finished or dropped,
 /// writes title memory in `[at, at + len)` by address: the streaming
 /// allocator's question before it hands a released block out again
-/// (`larp_gpu::pager` `install`).
+/// (`morfin_host_gpu::pager` `install`).
 pub fn destination_in_flight(at: usize, len: usize) -> bool {
     let Some(scheduler) = scheduler() else {
         return false;
@@ -1465,7 +1465,7 @@ const ZLIB: u64 = 1;
 /// Bits 1-4: decode BCPack data of this BC format number (0: none).
 const BCPACK: u64 = 0xf << 1;
 /// The destination is physical pages: the title's streaming pager's pool
-/// named its pages so, and it does not run (`larp_gpu::pager`), so every
+/// named its pages so, and it does not run (`morfin_host_gpu::pager`), so every
 /// read names its destination by address. A request with it fails, said
 /// once ([`execute`]).
 const PAGE_DESTINATION: u64 = 1 << 21;
@@ -1475,10 +1475,10 @@ const MEMORY_SOURCE: u64 = 1 << 22;
 
 enum Command {
     /// A read, with where its address destination lies, asked at its
-    /// enqueue (`larp_gpu::mips::destination`; none for page
+    /// enqueue (`morfin_host_gpu::mips::destination`; none for page
     /// destinations): from then on the request names that memory, and one
     /// in a mip handle's transient buffer holds the buffer's memory until
-    /// the request has run (`larp_gpu::mips::landed`) or is dropped
+    /// the request has run (`morfin_host_gpu::mips::landed`) or is dropped
     /// unrun (a queue closed).
     Read(QueuedRequest, Option<Destination>),
     Status(Status),
@@ -1513,7 +1513,7 @@ extern "system" fn enqueue_request(this: QueueRef, request: *const Request) {
     };
     let into = request
         .address_destination()
-        .map(|(at, len)| larp_gpu::mips::destination(at, len));
+        .map(|(at, len)| morfin_host_gpu::mips::destination(at, len));
     queue(this, Command::Read(QueuedRequest::new(request), into));
 }
 
@@ -2142,7 +2142,7 @@ fn read_exact_with(
 /// rest (GPU address = CPU address), so the address is written in place.
 /// `into` is where the destination lies, asked at the request's enqueue
 /// ([`Command::Read`]). One inside a mip handle's transient buffer
-/// (`larp_gpu::mips::read_into`) is the layer's own memory: written
+/// (`morfin_host_gpu::mips::read_into`) is the layer's own memory: written
 /// there, with nothing announced. One that is a handle, or that runs past
 /// such a buffer, is no memory to write: the request fails.
 fn into_destination(
@@ -2163,7 +2163,7 @@ fn into_destination(
             let written = fill(&mut out[..len])?;
             // Every byte of the destination is written: those the request
             // does not bring are zeros. The buffer's bytes are not zeroed
-            // when it is made (`larp_gpu::mips`, a pooled buffer holds an
+            // when it is made (`morfin_host_gpu::mips`, a pooled buffer holds an
             // earlier read's), and its detiling reads every byte.
             zero_rest(out, written);
             return Ok(());
@@ -2174,7 +2174,7 @@ fn into_destination(
     // Opens the guarded blocks. `fill` writes from user mode (a file read is
     // read beside first, see `execute`), so a block guarded again meanwhile
     // faults into the guard instead of failing the write.
-    larp_gpu::kernel_write_begins(request.destination as usize, len);
+    morfin_host_gpu::kernel_write_begins(request.destination as usize, len);
     // SAFETY: the title's destination holds `destination_size` bytes, at
     // least `len`, and nothing else writes it until completion.
     let out = unsafe { std::slice::from_raw_parts_mut(request.destination.cast::<u8>(), len) };
@@ -2183,7 +2183,7 @@ fn into_destination(
     // the file and decodes, and told before it a submission or a texture
     // drain that began meanwhile took the destination half written, with
     // nothing to tell it again. (After a failure too: part may be written.)
-    larp_gpu::kernel_wrote(request.destination as usize, len);
+    morfin_host_gpu::kernel_wrote(request.destination as usize, len);
     #[cfg(test)]
     inflate_cache::tests::NOTIFIED.set(Some((request.destination as usize, len)));
     done.map(drop)
@@ -3407,7 +3407,7 @@ mod queue_tests {
 
     #[test]
     fn plain_file_reads_use_the_mip_hold_directly_and_clear_the_tail() {
-        use larp_gpu::mips;
+        use morfin_host_gpu::mips;
 
         let path = std::env::temp_dir().join(format!("larp-dstorage-mip-{}.bin", std::process::id()));
         std::fs::write(&path, b"hello").unwrap();

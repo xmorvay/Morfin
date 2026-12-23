@@ -1,5 +1,5 @@
 //! The title's `Sleep`, passed to the host with the call's place in the
-//! title noted for the frame's waits (`larp_gpu::framewaits`): its
+//! title noted for the frame's waits (`morfin_host_gpu::framewaits`): its
 //! polls sleep where its render thread ends a frame and where one of its
 //! pools has run out, and only the place tells those apart.
 #![allow(non_snake_case)]
@@ -30,7 +30,7 @@ extern "system" fn sleep_from<const TIMED: bool>(ms: u32, caller: usize) {
         .unwrap_or(0);
     // SAFETY: plain wait.
     let sleep = || unsafe { windows_sys::Win32::System::Threading::Sleep(ms) };
-    larp_gpu::framewaits::title_sleep(place, ms, || {
+    morfin_host_gpu::framewaits::title_sleep(place, ms, || {
         if TIMED {
             workers::timed_sleep(place, ms, sleep);
         } else {

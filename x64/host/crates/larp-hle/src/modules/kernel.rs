@@ -247,8 +247,8 @@ pub extern "C" fn exit(code: i32) -> ! {
     tracing::info!(code, from = %host::callers(), "title: exits");
     super::lifecycle::drain_saves();
     super::gameinput::shutdown();
-    larp_gpu::pipeline::save_pipeline_cache();
-    larp_gpu::dlss::nr::clean_exit(code as u32);
+    morfin_host_gpu::pipeline::save_pipeline_cache();
+    morfin_host_gpu::dlss::nr::clean_exit(code as u32);
     host::exit(code)
 }
 
@@ -263,7 +263,7 @@ pub fn save_pipelines_on_console_close() {
         // CTRL_C_EVENT, CTRL_BREAK_EVENT, or CTRL_CLOSE_EVENT.
         if event <= 2 {
             super::xgamesave::flush_on_console_event();
-            larp_gpu::pipeline::save_pipeline_cache();
+            morfin_host_gpu::pipeline::save_pipeline_cache();
         }
         0
     }
@@ -353,7 +353,7 @@ pub extern "system" fn TerminateProcess(process: *mut c_void, code: u32) -> i32 
         tracing::info!(code, from = %host::callers(), "title: terminates the process");
         super::lifecycle::drain_saves();
         super::gameinput::shutdown();
-        larp_gpu::dlss::nr::clean_exit(code);
+        morfin_host_gpu::dlss::nr::clean_exit(code);
         morfin_host_core::logging::shutdown();
     }
     host::terminate_process(process, code)

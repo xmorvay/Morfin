@@ -446,7 +446,6 @@ dependencies = [
  "anyhow",
  "blake3",
  "clap",
- "larp-gpu",
  "larp-hle",
  "larp-loader",
  "larp-pe",
@@ -458,6 +457,7 @@ dependencies = [
  "morfin-game",
  "morfin-host-core",
  "morfin-host-game",
+ "morfin-host-gpu",
  "morfin-text",
  "tracing",
  "walkdir",
@@ -465,33 +465,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "larp-gpu"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "cc",
- "larp-overlay",
- "larp-pipeline",
- "larp-shader",
- "larp-tracy",
- "morfin-host-formats",
- "morfin-vk",
- "serde",
- "serde_json",
- "smallvec",
- "tracing",
- "windows",
- "windows-sys",
- "zlib-rs",
-]
-
-[[package]]
 name = "larp-hle"
 version = "0.1.0"
 dependencies = [
  "blake3",
- "larp-gpu",
  "larp-loader",
  "larp-opus",
  "larp-overlay",
@@ -501,6 +478,7 @@ dependencies = [
  "morfin-host-deflate",
  "morfin-host-formats",
  "morfin-host-game",
+ "morfin-host-gpu",
  "opus-pure",
  "tracing",
  "windows",
@@ -750,6 +728,28 @@ dependencies = [
  "morfin-host-formats",
  "thiserror",
  "tracing",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "morfin-host-gpu"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "cc",
+ "larp-overlay",
+ "larp-pipeline",
+ "larp-shader",
+ "larp-tracy",
+ "morfin-host-formats",
+ "morfin-vk",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "tracing",
+ "windows",
  "windows-sys",
  "zlib-rs",
 ]

@@ -18,11 +18,11 @@ use std::sync::{
 static FIXTURE: OnceLock<(String, u32, u32, bool)> = OnceLock::new();
 
 pub(crate) fn publish(profile: &str) -> Result<()> {
-    let selected = larp_gpu::TranslationProfile::parse(profile).context("unknown translation profile")?;
+    let selected = morfin_host_gpu::TranslationProfile::parse(profile).context("unknown translation profile")?;
     for name in emit::key::EMULATION {
         ensure!(std::env::var_os(name).is_none(), "unexpected {name}");
     }
-    larp_gpu::stand_in_for(selected).map_err(anyhow::Error::msg)?;
+    morfin_host_gpu::stand_in_for(selected).map_err(anyhow::Error::msg)?;
     let f = selected.fixture();
     FIXTURE
         .set((profile.into(), f.vendor_id, f.device_id, f.wine))
@@ -247,8 +247,8 @@ fn observe(
                 Ok(shader) => {
                     let digest = *blake3::hash(&shader.dxil).as_bytes();
                     row.dxil = Some(digest);
-                    row.abi = Some(larp_gpu::shader_cache::abi_digest(&shader));
-                    row.body = Some(larp_gpu::shader_cache::body_digest(&shader));
+                    row.abi = Some(morfin_host_gpu::shader_cache::abi_digest(&shader));
+                    row.body = Some(morfin_host_gpu::shader_cache::body_digest(&shader));
                     row.validation = match validator {
                         // The manifest child reports no validation result. Keep the
                         // ordinary unvalidated inventory's "off" marker unchanged.
@@ -588,7 +588,7 @@ mod tests {
     #[test]
     fn validator_mutation_cannot_change_digests() {
         let shader = emit::host::stub_ps();
-        let hash = larp_gpu::shader_cache::body_digest(&shader);
+        let hash = morfin_host_gpu::shader_cache::body_digest(&shader);
         let original = shader.dxil.clone();
         validate_copy(&shader.dxil, |bytes| {
             bytes.fill(0);
@@ -596,7 +596,7 @@ mod tests {
         })
         .unwrap();
         assert_eq!(original, shader.dxil);
-        assert_eq!(hash, larp_gpu::shader_cache::body_digest(&shader));
+        assert_eq!(hash, morfin_host_gpu::shader_cache::body_digest(&shader));
     }
     #[test]
     fn distinct_containers_with_identical_code_survive() {

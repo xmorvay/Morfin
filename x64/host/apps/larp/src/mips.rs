@@ -10,7 +10,7 @@
 //! its disassembly, its slot, entry and texture writes and its calls as the
 //! title's, and only the lines that named memory changed. Where the title
 //! asked its allocator for a range, the layer hands out a handle
-//! (`larp_gpu::mips`); a read's destination is the layer's buffer for the
+//! (`morfin_host_gpu::mips`); a read's destination is the layer's buffer for the
 //! handle's open change, and no read is made for a change the layer
 //! answered from a texture it has on the card (the kept textures: the
 //! handle's range names its content, [`At::content`]); a mapping command is
@@ -30,7 +30,7 @@
 //! at is kept until its release.
 //!
 //! A loaded texture (a resource's, placed by `tex_init_loaded_q`) is held
-//! under the third kind of handle (`larp_gpu::mips::hand_out_loaded`),
+//! under the third kind of handle (`morfin_host_gpu::mips::hand_out_loaded`),
 //! handed out with the texture's bytes at its place. Replaced whole for
 //! it: `tex_init_loaded_q`, which hands out the handle where the title
 //! passed the texture's memory to `tex_create_d3d_resource` and tells the
@@ -277,7 +277,7 @@ impl At {
         Class(self.g(self.m.globals.classes) + 56 * (key as usize & 0xFFF))
     }
     /// What names the texinfo's content but its first level
-    /// (`larp_gpu::mips::Content`): the hash of its file's path (the
+    /// (`morfin_host_gpu::mips::Content`): the hash of its file's path (the
     /// file record's +36) and its index in the file's texinfos, as
     /// `tex_mip_texinfo_name_hash` 0x1450E2130 computes it. None with no
     /// record, or a texinfo before the record's texinfos.

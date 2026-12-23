@@ -419,7 +419,7 @@ fn upscaler_mode_default_resets_without_baking_in_the_profile() {
         assert_eq!(s.opts[i].text(s.opts[i].wanted), "performance");
     }
     console::set(Console::SeriesS);
-    assert!(!larp_gpu::dlss::native_available());
+    assert!(!morfin_host_gpu::dlss::native_available());
     let performance = s.opts[i].wanted;
     let native = s.opts[i].def.choices.iter().position(|c| c.text == "native").unwrap();
     s.opts[i].wanted = Some(native);
@@ -429,8 +429,8 @@ fn upscaler_mode_default_resets_without_baking_in_the_profile() {
     assert_eq!(s.opts[i].wanted, Some(native));
     s.opts[i].wanted = performance;
     let mut request = 0_u8;
-    larp_gpu::dlss::reset_hooked(&raw mut request as usize);
-    larp_gpu::dlss::render_thread_hooked();
+    morfin_host_gpu::dlss::reset_hooked(&raw mut request as usize);
+    morfin_host_gpu::dlss::render_thread_hooked();
     assert_eq!(s.opts[i].when(s.live), When::Reset);
     for choice in [None, performance, None] {
         change(&mut s, i, choice);
@@ -471,7 +471,7 @@ fn rain_fix_changes_live_and_reset_restores_the_launcher_default() {
 fn neural_rendering_round_trips_launcher_and_f10_choices() {
     if !isolated(&[]) { return }
     use crate::settings::options;
-    use larp_gpu::dlss::nr;
+    use morfin_host_gpu::dlss::nr;
 
     let mut s = open_menu();
     s.path = std::env::temp_dir().join(format!("larp-nr-menu-{}.ini", std::process::id()));
@@ -924,7 +924,7 @@ fn dragging_menu_size_keeps_the_row_captured_through_redraw_and_release() {
 /// loaded, then DLSS and 2x to 4x picked while the game runs.
 #[test]
 fn f10_never_shows_unloaded_dlss_frame_generation_as_active() {
-    use larp_gpu::dlssfg::{Blocked, Cap, Live};
+    use morfin_host_gpu::dlssfg::{Blocked, Cap, Live};
     if !isolated(&[]) { return }
     let mut s = menu_with_options();
     s.path = std::env::temp_dir().join(format!("larp-frame-gen-{}.ini", std::process::id()));
@@ -932,7 +932,7 @@ fn f10_never_shows_unloaded_dlss_frame_generation_as_active() {
     let two = Cap { most: 2, known: true };
     s.menu.frame_gen = Live {
         generators: [Err(Blocked::NeedsUnlock), Ok(two), Err(Blocked::Startup)],
-        auto: Some(larp_gpu::dlssfg::Backend::Fsr),
+        auto: Some(morfin_host_gpu::dlssfg::Backend::Fsr),
         upscaling: true,
         ..Live::default()
     };
@@ -990,7 +990,7 @@ fn f10_never_shows_unloaded_dlss_frame_generation_as_active() {
     assert_eq!(shown(&s).1, None);
     assert!(act(&mut s, Action::Fraction(1.0), now));
     assert!(act(&mut s, Action::Release, now));
-    s.menu.frame_gen.running = Some((larp_gpu::dlssfg::Backend::Fsr, 2));
+    s.menu.frame_gen.running = Some((morfin_host_gpu::dlssfg::Backend::Fsr, 2));
     select(&mut s, Tab::Graphics, rate);
     let (value, tag, notice, applies, ..) = shown(&s);
     assert_eq!((value.as_str(), tag.unwrap().text.as_str(), applies.as_str()), ("4x", "2x maximum", "Now"));
@@ -1002,7 +1002,7 @@ fn f10_never_shows_unloaded_dlss_frame_generation_as_active() {
     select(&mut s, Tab::Graphics, kind);
     assert!(act(&mut s, Action::Reset, now));
     s.menu.frame_gen.generators[0] = Ok(Cap { most: 4, known: true });
-    s.menu.frame_gen.auto = Some(larp_gpu::dlssfg::Backend::Dlss);
+    s.menu.frame_gen.auto = Some(morfin_host_gpu::dlssfg::Backend::Dlss);
     for (item, name) in [(kind, "Auto (DLSS)"), (rate, "4x")] {
         select(&mut s, Tab::Graphics, item);
         let (value, tag, notice, applies, ready, _) = shown(&s);
@@ -1023,7 +1023,7 @@ fn f10_never_shows_unloaded_dlss_frame_generation_as_active() {
 /// An environment pin hides "Applies", but not that nothing runs.
 #[test]
 fn a_pinned_generator_still_warns_when_it_is_not_loaded() {
-    use larp_gpu::dlssfg::{Blocked, Live};
+    use morfin_host_gpu::dlssfg::{Blocked, Live};
     if !isolated(&[("LARP_FRAME_GENERATOR", "dlss"), ("LARP_FRAME_GENERATION", "2x")]) { return }
     let mut s = open_menu();
     s.opts = crate::settings::options(&s.path, &s.file);

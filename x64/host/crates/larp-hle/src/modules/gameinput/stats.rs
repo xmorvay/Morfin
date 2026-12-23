@@ -1,5 +1,5 @@
 //! Counts of input's way through the layer, two debug lines per report
-//! (`larp_gpu::on_every_report`): the title's reading calls per
+//! (`morfin_host_gpu::on_every_report`): the title's reading calls per
 //! device and frame, what the gamepad readings it got were (age, how far
 //! behind the newest), the poll thread's interval and its host calls, the
 //! title's rumble calls, and the time from a change of pad state, as the
@@ -199,7 +199,7 @@ fn stats() -> MutexGuard<'static, Stats> {
 }
 
 fn frame() -> u64 {
-    larp_gpu::frame::current()
+    morfin_host_gpu::frame::current()
 }
 
 /// A reading call of the title's on `device` (`None`: none named).
@@ -365,7 +365,7 @@ pub(super) fn changed(device: usize, sequence: u64, at: u64) {
     });
 }
 
-/// After each present (`larp_gpu::queue::on_present`).
+/// After each present (`morfin_host_gpu::queue::on_present`).
 pub(super) fn presented() {
     let at = now();
     let frame = frame();
@@ -391,7 +391,7 @@ pub(super) fn presented() {
         .retain(|c| !matches!(c.picked, Some((_, _, n)) if n >= 2));
 }
 
-/// The report's line (`larp_gpu::on_every_report`).
+/// The report's line (`morfin_host_gpu::on_every_report`).
 pub(super) fn report() {
     let packets: Vec<u64> =
         super::HOST_PACKETS.iter().map(|n| n.swap(0, std::sync::atomic::Ordering::Relaxed)).collect();

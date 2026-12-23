@@ -444,7 +444,7 @@ fn row(sid: u32) -> Option<&'static Row> {
 fn selected(sid: u32) -> Option<i32> {
     let key = row(sid)?.key;
     if key == DOT {
-        Some(i32::from(larp_gpu::overlay::sight_mode()))
+        Some(i32::from(morfin_host_gpu::overlay::sight_mode()))
     } else if key == TREE {
         Some(tree_step(crate::tree_lod::scale()))
     } else {
@@ -457,7 +457,7 @@ fn set_value(sid: u32, v: i32) {
         return;
     }
     if r.key == DOT {
-        larp_gpu::overlay::set_sight_mode(v as u8);
+        morfin_host_gpu::overlay::set_sight_mode(v as u8);
     } else if r.key == TREE {
         crate::tree_lod::set(tree_scale(v));
     } else if !morfin_change(r.key, Some(v as usize)) {
@@ -563,7 +563,7 @@ fn restore(sid: u32) {
         && !r.locked
     {
         if r.key == DOT {
-            larp_gpu::overlay::set_sight_mode(2);
+            morfin_host_gpu::overlay::set_sight_mode(2);
         } else if r.key == TREE {
             crate::tree_lod::set(1.0);
         } else {

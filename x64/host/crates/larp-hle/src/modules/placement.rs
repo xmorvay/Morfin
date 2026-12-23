@@ -29,7 +29,7 @@
 //!   - the layer's threads that run title code (the task queues' workers,
 //!     delayed deliveries and completions, input callbacks, suspend
 //!     routines) as each starts ([`title_thread`]);
-//!   - the layer's frame threads as each starts (`larp_gpu::on_frame_thread`).
+//!   - the layer's frame threads as each starts (`morfin_host_gpu::on_frame_thread`).
 //!
 //!   A mask a title image gives a thread with `SetThreadAffinityMask` (the
 //!   video library's, for its own threads: one console processor) is not
@@ -279,13 +279,13 @@ fn mode() -> Mode {
 /// once, before any title code runs.
 pub fn start() {
     if let Some(mask) = bound_to() {
-        larp_gpu::set_frame_threads(mask.count_ones() as usize);
-        larp_gpu::on_frame_thread(frame_thread);
+        morfin_host_gpu::set_frame_threads(mask.count_ones() as usize);
+        morfin_host_gpu::on_frame_thread(frame_thread);
         if background_ecores_mask().is_some() {
-            larp_gpu::on_background_thread(bind_background_ecores);
+            morfin_host_gpu::on_background_thread(bind_background_ecores);
         }
         #[cfg(feature = "diagnostics")]
-        larp_gpu::on_report(report);
+        morfin_host_gpu::on_report(report);
     }
 }
 
@@ -403,7 +403,7 @@ fn select_cores(cores: &[(u8, u64)], allowed: u64, preferred: u64, fast: u64, mo
 fn chosen() -> Placement {
     let cores = classed_cores().unwrap_or_default();
     if matches!(mode(), Mode::Title | Mode::Free) && !cores.is_empty() {
-        larp_gpu::list::set_stream_topology(cores.len(), 0);
+        morfin_host_gpu::list::set_stream_topology(cores.len(), 0);
     }
     let process = host!("kernel32.dll", "GetCurrentProcess": extern "system" fn() -> *mut c_void)();
     let get = host!("kernel32.dll", "GetProcessAffinityMask": extern "system" fn(*mut c_void, *mut usize, *mut usize) -> i32);
@@ -422,7 +422,7 @@ fn chosen() -> Placement {
     }
     let physical = selected.physical;
     let Some(wanted) = selected.bound else {
-        larp_gpu::list::set_stream_topology(physical, 0);
+        morfin_host_gpu::list::set_stream_topology(physical, 0);
         tracing::info!(
             processors = listed(allowed as u64),
             "thread placement: the host's cores are all alike to the process; nothing is bound"
@@ -432,9 +432,9 @@ fn chosen() -> Placement {
     // Reserve no processors globally. Offer translators only full cores from
     // another fast L3 domain, never an SMT sibling of the title pool.
     let outside = (allowed as u64) & fast & !better & !(wanted as u64);
-    larp_gpu::list::set_translator_topology(&cores, outside);
+    morfin_host_gpu::list::set_translator_topology(&cores, outside);
     BACKGROUND_MASK.store(spare_cores(allowed as u64, fast), Relaxed);
-    larp_gpu::list::set_stream_topology(physical, background_ecores_count());
+    morfin_host_gpu::list::set_stream_topology(physical, background_ecores_count());
     tracing::info!(
         bound = listed(wanted as u64),
         free = listed(allowed as u64),
@@ -687,7 +687,7 @@ extern "system" fn title_start(start: *mut c_void) -> u32 {
     result
 }
 
-/// Binds a thread of the layer's that does a frame's work (`larp_gpu::on_frame_thread`).
+/// Binds a thread of the layer's that does a frame's work (`morfin_host_gpu::on_frame_thread`).
 fn frame_thread() {
     bind(current_thread(), Side::Layer);
 }

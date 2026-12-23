@@ -3,7 +3,7 @@
 //! The title's trace programs are D3D12 inline ray tracing compiled for the console: each
 //! query is a walk of the console's own structure format, inlined into the program. The
 //! programs listed here by hash have such a walk replaced, at decode time, by synthetic instructions that the lowering turns into a host ray query on a host
-//! structure the layer builds (`larp-gpu` `rt`). Everything else of the program is
+//! structure the layer builds (`morfin-host-gpu` `rt`). Everything else of the program is
 //! translated as before; a program not listed, or one whose code does not pass every check
 //! below, is translated with its walks.
 //!

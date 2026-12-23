@@ -2227,7 +2227,7 @@ unsafe fn feed_slots(
         && cfg.enabled
         && our_window_in_front()
         && !mnk::menu_open()
-        && !larp_gpu::pipeline::holding_input();
+        && !morfin_host_gpu::pipeline::holding_input();
     let unlocked = mnk::user_unlocked();
     let radial = in_world && crate::mouselook::radial_wheel_active();
     let cinematic = in_world && crate::vehicle::is_cinematic_camera_active();
@@ -2258,13 +2258,13 @@ unsafe fn feed_slots(
         && !radial
         && !unlocked
         && !mnk::force_on_foot_mode()
-        && !larp_gpu::pipeline::holding_input()
+        && !morfin_host_gpu::pipeline::holding_input()
     {
         YAW_KEYS.load(Ordering::Acquire) & (CONTEXT_FLAGS.load(Ordering::Relaxed) >> 15) as u8
     } else {
         0
     };
-    let ui = if in_world && !unlocked && !radial && !larp_gpu::pipeline::holding_input() {
+    let ui = if in_world && !unlocked && !radial && !morfin_host_gpu::pipeline::holding_input() {
         UI_KEYS.load(Ordering::Acquire) & (CONTEXT_FLAGS.load(Ordering::Relaxed) >> 19) as u8
     } else {
         0
@@ -2295,7 +2295,7 @@ unsafe fn feed_slots(
     if in_world
         && !radial
         && !unlocked
-        && !larp_gpu::pipeline::holding_input()
+        && !morfin_host_gpu::pipeline::holding_input()
         && mnk::turkish_q()
     {
         let character =

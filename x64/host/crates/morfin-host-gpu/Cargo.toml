@@ -1,5 +1,5 @@
 [package]
-name = "larp-gpu"
+name = "morfin-host-gpu"
 description = "D3D12.X command streams and GPU memory, translated onto host D3D12."
 version.workspace = true
 edition.workspace = true

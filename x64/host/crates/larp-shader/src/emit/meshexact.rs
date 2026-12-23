@@ -11,7 +11,7 @@
 //! Modes (unset, `1`, `on`: live exact counts by default; `0`, `off`: off):
 //! - `report`: the maxima stay live; thread 0 of each group adds its counts
 //!   to the host's report buffer (`shader::mesh_report_slot`), the host
-//!   prints them (`larp-gpu`'s `meshreport`); programs are tallied by class
+//!   prints them (`morfin-host-gpu`'s `meshreport`); programs are tallied by class
 //!   at translation ([`summary`]).
 //! - `verify`: `report` plus must-be-zero counters (`cut_*`, `over_max`,
 //!   `unequal`), still with the maxima live, and at translation the exact

@@ -28,7 +28,7 @@ pub fn fence_wait(blake3_hex: &str, base: usize) {
     watchdog_lock::install(blake3_hex, base);
     // Cache the switch before title threads run, even with the detour off.
     #[cfg(feature = "diagnostics")]
-    larp_gpu::fence::waits::enabled();
+    morfin_host_gpu::fence::waits::enabled();
     if !opt_fence_wait_enabled() {
         return;
     }
@@ -291,7 +291,7 @@ extern "system" fn fence_wait_detour(obj: *const c_void, expected: u64, desc: *c
     }
     // One sample across wakes and retries, excluding spins and the original call.
     #[cfg(feature = "diagnostics")]
-    let finish_wait = larp_gpu::fence::waits::start_title();
+    let finish_wait = morfin_host_gpu::fence::waits::start_title();
     loop {
         // SAFETY: `addr` is an aligned live fence qword and `observed` is a local u64.
         let woken = unsafe {
@@ -332,7 +332,7 @@ extern "system" fn fence_wait_detour(obj: *const c_void, expected: u64, desc: *c
 /// them for (`morfin_host_game::hooks::Hooks::constant_alignments`): a table's
 /// constant view in the fed graphics heap is then on 256 bytes of its card
 /// buffer, and bound where it is with no copy where no heap view reads it
-/// (`larp_gpu`'s `draw::table_constants`). Without them such a view is
+/// (`morfin_host_gpu`'s `draw::table_constants`). Without them such a view is
 /// copied into the list's scratch memory there, as any view off 256 bytes
 /// is. Call before the title runs.
 pub fn constant_uploads(blake3_hex: &str, base: usize) {
@@ -376,7 +376,7 @@ static WC_HEAP_FREE: AtomicUsize = AtomicUsize::new(0);
 
 /// In place of `xmem_extheap_alloc_vfn(allocator, size, align)`: the
 /// function as it was, then the pages of what it handed out are committed
-/// if the allocator is the write-combined heap's (`larp_gpu::wcdemand`).
+/// if the allocator is the write-combined heap's (`morfin_host_gpu::wcdemand`).
 extern "system" fn wc_heap_alloc(allocator: u64, size: u64, align: u64) -> u64 {
     // SAFETY: the function as it was, with its arguments.
     let original: extern "system" fn(u64, u64, u64) -> u64 =
@@ -404,9 +404,9 @@ extern "system" fn wc_heap_free(allocator: u64, at: u64) -> u64 {
 /// options this host is given they do not (the pool's placer wanted 811
 /// and 1293 MiB of its 710; the heap had no range for a target of the
 /// output's size). Here neither size is memory: the heap is a reservation
-/// committed as the title allocates from it (`larp_gpu::wcdemand`), and
+/// committed as the title allocates from it (`morfin_host_gpu::wcdemand`), and
 /// the pool's pages are a section never committed, its targets and buffers
-/// on the card only (`larp_gpu::regions`).
+/// on the card only (`morfin_host_gpu::regions`).
 ///
 /// The pool's page numbers lie in a table in the image with room for 1 GiB
 /// of pages, so the table moves to memory of ours near the image and the
@@ -828,7 +828,7 @@ unsafe fn physical_chunks(map: *const u8) -> Vec<(usize, usize)> {
 }
 
 /// In place of `xmem_pager_writeback_ranges_if_unaliased_q(map)`, with the
-/// layer's allocator in the pager's place (`larp_gpu::pager`): the map's
+/// layer's allocator in the pager's place (`morfin_host_gpu::pager`): the map's
 /// physical chunks are final. The title's function does nothing else on a
 /// console with a GPU, and with the pager's windows one it writes the
 /// chunks' cache lines back, which is the console's concern and not the
@@ -882,7 +882,7 @@ extern "system" fn map_released(manager: usize, map: *const u8) -> u64 {
 /// In place of one of the three functions that write the vertices of a
 /// vertex-buffer editor copy (`fn(owner, ...)`): the function itself, then
 /// the bytes of the vertex buffer of the copy the owner now shows are final
-/// (`larp_gpu::streamed::filled`). The buffer has no resource of the API
+/// (`morfin_host_gpu::streamed::filled`). The buffer has no resource of the API
 /// (bind 9: `gbuf_wants_d3d_resource` is false), so its range is read from
 /// the title's buffer object.
 fn vertex_copy_filled<const N: usize>(owner: u64, b: u64, c: u64, d: u64) -> u64 {
@@ -922,7 +922,7 @@ extern "system" fn vertex_copy_filled_2(owner: u64, b: u64, c: u64, d: u64) -> u
 
 /// Detours the streaming pager's placement and releases of chunks in the
 /// image at `base`, if it is a build we have them for: what they say makes
-/// physical chunks final for the host copies (`larp_gpu::streamed`).
+/// physical chunks final for the host copies (`morfin_host_gpu::streamed`).
 /// Call before the title runs.
 pub fn streamed_final(blake3_hex: &str, base: usize) {
     let Some(chunks) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.streamed) else {
@@ -933,7 +933,7 @@ pub fn streamed_final(blake3_hex: &str, base: usize) {
         slot.store(base + rva, Ordering::Relaxed);
     }
     // The vertex copies' fills: without them a vertex copy's piece keeps
-    // the bytes it had when it was made (`larp_gpu::pieces::filled`).
+    // the bytes it had when it was made (`morfin_host_gpu::pieces::filled`).
     let fills = [
         ("gbuf_vertex_copy_fill_q", vertex_copy_filled_0 as *const () as usize),
         ("gbuf_vertex_copy_fill_from_editor_q", vertex_copy_filled_1 as *const () as usize),
@@ -1016,7 +1016,7 @@ fn pager_globals() -> &'static PagerGlobals {
 /// overrides the argument as in the title's code), in the title's window's
 /// address range (XMem flags 0x21: from 4 GiB to 2^40), published as both
 /// windows; no pool, no pool view, no queue. Beside it, by the same call,
-/// the range of the pieces' addresses (`larp_gpu::pieces`), of the
+/// the range of the pieces' addresses (`morfin_host_gpu::pieces`), of the
 /// same size: reserved, never backed. 0 if the windows are set already, or
 /// the arena cannot be reserved (said).
 extern "system" fn pager_init(window_size: u64, _pool_size: u64) -> u64 {
@@ -1190,14 +1190,14 @@ extern "system" fn readback_dest(item: *mut u8) -> u64 {
 }
 
 /// Replaces the streaming pager's entry points in the image at `base` with
-/// the layer's allocator (`larp_gpu::pager`). All or none: every entry
+/// the layer's allocator (`morfin_host_gpu::pager`). All or none: every entry
 /// is compared before the first is written. The layer serves streamed
 /// memory only through the allocator, so a build with no table, or an
 /// image whose entries are not the code the table names, is an error that
 /// stops the run. Call before the title runs, and before
 /// [`streamed_final`], which follows it.
 /// `budget`: the category-scaling target the launch asked for, in bytes
-/// (`larp_gpu::pager`). The native total pool is preserved for required loads.
+/// (`morfin_host_gpu::pager`). The native total pool is preserved for required loads.
 pub fn stream_pager(blake3_hex: &str, base: usize, budget: Option<u64>) -> Result<(), String> {
     let Some(p) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.stream_pager) else {
         return Err("no table of the streaming pager's entry points for this build (stream pager): the layer serves \
@@ -1331,11 +1331,11 @@ static PHASES_CREATE: AtomicUsize = AtomicUsize::new(0);
 /// In place of `frame_render_phases_create()`: the function, which ends
 /// with the title's own wait for all its pipeline jobs, then the layer's
 /// wait for the host pipelines of what it created
-/// (`larp_gpu::pipeline`, `make::wait_until_all_made`).
+/// (`morfin_host_gpu::pipeline`, `make::wait_until_all_made`).
 extern "system" fn phases_created() -> u64 {
     // SAFETY: the function as it was; it takes no argument.
     let original: extern "system" fn() -> u64 = unsafe { std::mem::transmute(PHASES_CREATE.load(Ordering::Acquire)) };
-    larp_gpu::pipeline::with_render_phase_preloads(|| {
+    morfin_host_gpu::pipeline::with_render_phase_preloads(|| {
         let result = original();
         larp_hle::modules::d3d12x::wait_until_all_made();
         result
@@ -1357,7 +1357,7 @@ pub fn render_phases_create(blake3_hex: &str, base: usize) {
     match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, phases_created as *const () as usize, &PHASES_CREATE) } {
         Ok(()) => {
             // Only a successfully installed loading barrier can replace the menu input hold.
-            larp_gpu::pipeline::render_phase_wait_installed();
+            morfin_host_gpu::pipeline::render_phase_wait_installed();
             tracing::info!("pipelines: menu input enabled during startup, waiting at render phases");
         }
         Err(e) => tracing::warn!("hook: frame_render_phases_create at title+{:#x} not placed: {e}; {WITHOUT}", f.rva),
@@ -1369,18 +1369,18 @@ static INGAME_TICK: AtomicUsize = AtomicUsize::new(0);
 
 /// In place of `frame_game_state_ingame_tick_q(state)`: the function,
 /// between the driver's sleep with the start of a frame's simulation and
-/// that simulation's end (`larp_gpu::reflex`).
+/// that simulation's end (`morfin_host_gpu::reflex`).
 extern "system" fn ingame_ticking(state: usize) -> usize {
     // SAFETY: the function as it was; its caller passes the state alone.
     let original: extern "system" fn(usize) -> usize = unsafe { std::mem::transmute(INGAME_TICK.load(Ordering::Acquire)) };
     #[cfg(feature = "diagnostics")]
-    larp_gpu::ticks::entered();
+    morfin_host_gpu::ticks::entered();
     larp_hle::reflex::tick_begin();
     #[cfg(feature = "diagnostics")]
-    larp_gpu::ticks::calling();
+    morfin_host_gpu::ticks::calling();
     let result = original(state);
     #[cfg(feature = "diagnostics")]
-    larp_gpu::ticks::returned();
+    morfin_host_gpu::ticks::returned();
     larp_hle::reflex::tick_end();
     result
 }
@@ -1390,8 +1390,8 @@ static POST_FRAME_TOKEN: AtomicUsize = AtomicUsize::new(0);
 
 /// In place of `frame_post_frame_token(token)`, which the render thread
 /// calls as it begins a frame: the frame takes its number
-/// (`larp_gpu::reflex`), a change of upscaler not yet taken asks for the
-/// title's frame reset (`larp_gpu::dlss` `render_frame_begins`), then
+/// (`morfin_host_gpu::reflex`), a change of upscaler not yet taken asks for the
+/// title's frame reset (`morfin_host_gpu::dlss` `render_frame_begins`), then
 /// the function, which posts the item the submit thread runs.
 extern "system" fn frame_token_posting(token: u64) -> u64 {
     // SAFETY: the function as it was.
@@ -1428,7 +1428,7 @@ pub fn reflex(blake3_hex: &str, base: usize) {
                 tracing::debug!("hook: {name} at title+{:#x} (Reflex)", f.rva);
                 #[cfg(feature = "diagnostics")]
                 if std::ptr::eq(original, &INGAME_TICK) {
-                    larp_gpu::ticks::configure();
+                    morfin_host_gpu::ticks::configure();
                 }
                 if std::ptr::eq(original, &POST_FRAME_TOKEN) {
                     larp_hle::dlss::render_thread_hooked();
@@ -1669,7 +1669,7 @@ static TABLE_FILLS: [AtomicUsize; 2] = [const { AtomicUsize::new(0) }; 2];
 /// In place of a descriptor table fill `fn(binding block, layout, table)`:
 /// the function fills the table, then the layer is told the table and its
 /// layout, for the bind that follows on this thread
-/// (`larp_gpu::tablefill`).
+/// (`morfin_host_gpu::tablefill`).
 fn table_filled<const N: usize>(block: u64, layout: u64, table: u64) -> u64 {
     // SAFETY: the function as it was, three integer arguments; it returns
     // nothing, and `rax` is passed back as it comes.
@@ -1849,7 +1849,7 @@ extern "system" fn tex_unlocking(lock: *mut u8) -> u64 {
 /// In place of `gbuf_release(buffer)`: a buffer on borrowed memory is told
 /// released (one that owns its memory is told by `gbuf_release_parts`,
 /// which this calls) and a buffer over streamed memory ended, its piece
-/// with it (`larp_gpu::pieces`: this is where the title ends a buffer
+/// with it (`morfin_host_gpu::pieces`: this is where the title ends a buffer
 /// object's resource, from every class's destructor and for an object it
 /// makes again); then the function runs.
 extern "system" fn buffer_released(buffer: *const u8) -> u64 {
@@ -1921,7 +1921,7 @@ extern "system" fn buffer_parts_released(parts: *const u8) -> u64 {
 /// a build we have them for, and has the replacements of `tex_lock` and
 /// `gbuf_create_resource` tell their events (`crate::pieces`): what they
 /// say makes buffers there final for the host copies
-/// (`larp_gpu::wcheap`). Call before the title runs.
+/// (`morfin_host_gpu::wcheap`). Call before the title runs.
 pub fn wcheap_final(blake3_hex: &str, base: usize) {
     let Some(writes) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.wcheap) else {
         tracing::warn!("hook: none for this build (write-combined heap): nothing in the write-combined heap is final");
@@ -2020,7 +2020,7 @@ pub fn wcheap_final(blake3_hex: &str, base: usize) {
         }
     }
     // The release of a buffer on borrowed memory: without it no such
-    // buffer is registered (`larp_gpu::wcheap::created_borrowed`), and
+    // buffer is registered (`morfin_host_gpu::wcheap::created_borrowed`), and
     // a piece ends only when its object is made again or the allocator
     // takes its memory back (so too where a failure above left this
     // unplaced).
@@ -2049,7 +2049,7 @@ static UPSCALER_CAPS: AtomicUsize = AtomicUsize::new(0);
 /// not a Series S, FidelityFX (7) under the same condition on the caps as
 /// its Series S branch (0x40), read after the call (it fills them on first
 /// use), while the settings have DLSS or FSR as the title last took them
-/// (`larp_gpu::dlss` `answers`). FidelityFX is then answered by that.
+/// (`morfin_host_gpu::dlss` `answers`). FidelityFX is then answered by that.
 /// Conversely, when the title picks 7 (Series S's `FFX_FSR4`) while neither
 /// DLSS nor FSR is answering, fall back to 6 (native TAAU) so unsupported
 /// Xbox FSR4 ACO shaders do not fail or stall pipeline compilation.
@@ -2094,7 +2094,7 @@ pub(crate) fn title_tls_block() -> usize {
 /// The camera of the frame the calling thread draws, from the title's
 /// viewport record: the one `pass_postfx_chain_q` takes its upscaler's
 /// planes and field of view from, picked as it picks it (by the thread's
-/// flags). For frame generation (`larp_gpu::dlssfg`), which checks it
+/// flags). For frame generation (`morfin_host_gpu::dlssfg`), which checks it
 /// against the dispatch.
 fn camera() -> Option<larp_hle::dlssfg::Camera> {
     let (v, base, tls_index) = VIEWPORTS.get()?;
@@ -2146,7 +2146,7 @@ static FSR_RENDER_SIZE: AtomicUsize = AtomicUsize::new(0);
 static RESET_SIZES: AtomicUsize = AtomicUsize::new(0);
 
 /// In place of `frame_reset_cb_output_render_size()`: what the settings ask
-/// of the upscaler is taken (`larp_gpu::dlss` `resetting`), then the function
+/// of the upscaler is taken (`morfin_host_gpu::dlss` `resetting`), then the function
 /// itself, which asks the upscaler's pick and render size, as does every
 /// callback of the reset after it.
 extern "system" fn reset_sizes() {
@@ -2162,7 +2162,7 @@ extern "system" fn reset_sizes() {
 /// Series S the function gives the output size, which no state of the
 /// title's own renders at (its own upscaler renders at 0.6667 of the output
 /// on both consoles, its Series S branch here too).
-/// Host sizes follow `larp_gpu::dlss::render_size`. Leave both results and
+/// Host sizes follow `morfin_host_gpu::dlss::render_size`. Leave both results and
 /// the return value alone when the title handles upscaling.
 /// Series S DLAA is gated on the confirmed render pools and output above.
 /// A break at +0x2219650 can also happen at lower scales (issue #485).
@@ -2293,7 +2293,7 @@ static BVH_ALLOC: AtomicUsize = AtomicUsize::new(0);
 static BVH_FREE: AtomicUsize = AtomicUsize::new(0);
 
 /// In place of `xmem_alloc_wc_256_or_break(size)`: a host buffer's card address
-/// (`larp_gpu::bvh::structure_block`), or what the function as it was makes, a block of the
+/// (`morfin_host_gpu::bvh::structure_block`), or what the function as it was makes, a block of the
 /// write-combined heap.
 extern "system" fn bvh_alloc(size: u64) -> u64 {
     larp_hle::bvh::structure_block(size, |size| {
@@ -2305,7 +2305,7 @@ extern "system" fn bvh_alloc(size: u64) -> u64 {
 }
 
 /// In place of `xmem_free_bvh(memory)`: the layer ends what it holds at the address
-/// (`larp_gpu::bvh::structure_freed`), then the function as it was gives the memory back
+/// (`morfin_host_gpu::bvh::structure_freed`), then the function as it was gives the memory back
 /// unless it was a buffer of the layer's. The function returns nothing (it ends in jumps to
 /// the two frees, or returns what a test left in `rax`; the callers read in the database call
 /// it for nothing back), so 0 stands for it when it does not run.
@@ -2319,7 +2319,7 @@ extern "system" fn bvh_freed(memory: u64) -> u64 {
 }
 
 /// Detours `xmem_alloc_wc_256_or_break` and `xmem_free_bvh` in the image at `base`, both or
-/// neither (both entries compared first), and gives `larp_gpu::bvh` the structure arena's
+/// neither (both entries compared first), and gives `morfin_host_gpu::bvh` the structure arena's
 /// global and the allocation-failure counts. True when both are in place: only then may the
 /// builder's imports be hooked (`run.rs` `bvh_builder`), so that the title's structure memory
 /// is the layer's buffers exactly when the layer builds the title's structures. Until the
@@ -2367,8 +2367,8 @@ static VIEW_POOL_FREE: AtomicUsize = AtomicUsize::new(0);
 /// slot is no texture's any more; the slot's record is made to read as no
 /// view and the slot is held back from the title's pool until no list in
 /// flight can name it, when the function as it was pushes it
-/// (`larp_gpu::slotfree`); then the layer is told that the slot holds no
-/// view (`larp_gpu::descriptor`). The function's `rax` was its
+/// (`morfin_host_gpu::slotfree`); then the layer is told that the slot holds no
+/// view (`morfin_host_gpu::descriptor`). The function's `rax` was its
 /// compare-and-exchange's leftover, which no caller reads:
 /// `desc_view_free_slot` and `gbuf_release_parts` return nothing, and
 /// `desc_view_free_slot_nocheck` leaves `rax` as it came when the view has
@@ -3090,7 +3090,7 @@ extern "system" fn mip_eligible(class: u32, slot: u16, job: *const u32, target: 
     // SAFETY: the function as it was (`mip_counts`).
     let original: extern "system" fn(u32, u16, *const u32, u8, u8) -> u8 = unsafe { mip_original(0) };
     let local;
-    let job = if force == 0 && let Some(scale) = larp_gpu::frame::mip_limits::scale() {
+    let job = if force == 0 && let Some(scale) = morfin_host_gpu::frame::mip_limits::scale() {
         // SAFETY: 0x20CF700 takes one job off the free list and zeros
         // these counters. Its owner fills it synchronously (0x1B2C36..
         // 0x1B2C7B) before submission at 0x1B2C83. The only eligibility
@@ -3254,7 +3254,7 @@ pub fn mip_counts(blake3_hex: &str, base: usize) {
         // `base`, and no title code runs yet.
         match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, &MIP_COUNTS[i]) } {
             Ok(()) if i == 0 && adaptive => {
-                larp_gpu::frame::mip_limits::enable();
+                morfin_host_gpu::frame::mip_limits::enable();
                 tracing::info!("hook: adaptive mip limits enabled at title+{:#x}", f.rva);
             }
             Err(e) if i == 0 && adaptive => {
@@ -3274,7 +3274,7 @@ static VIDEO_FIELDS: [AtomicUsize; 9] = [const { AtomicUsize::new(0) }; 9];
 /// In place of `tex_bink_writeback_frame_planes(player)`: the function
 /// itself (it only writes cache lines back), then, as it decides, the
 /// present planes of the set just decoded are told to the texture events
-/// (`larp_gpu::texevents::video_written`) with their window-A pointers,
+/// (`morfin_host_gpu::texevents::video_written`) with their window-A pointers,
 /// or why it did nothing. Wrapped: one argument in rcx, nothing read above
 /// its return address; the other argument registers are passed on as they
 /// come and `rax` is passed back.
@@ -3328,7 +3328,7 @@ extern "system" fn planes_written_back(player: u64, b: u64, c: u64, d: u64) -> u
 /// windows are known (`streamed_final` placed its detours: the plane
 /// pointers are window-A addresses): each plane of the set just decoded
 /// goes up whole into the host textures at its window-B address
-/// (`larp_gpu::texevents`). Call after `streamed_final`, before the
+/// (`morfin_host_gpu::texevents`). Call after `streamed_final`, before the
 /// title runs.
 pub fn video_planes(blake3_hex: &str, base: usize) {
     let Some(v) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.video_planes) else {

@@ -45,7 +45,7 @@ static HEAP: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 #[cfg(feature = "diagnostics")]
 #[global_allocator]
-static HEAP: larp_gpu::Counting<mimalloc::MiMalloc> = larp_gpu::Counting(mimalloc::MiMalloc);
+static HEAP: morfin_host_gpu::Counting<mimalloc::MiMalloc> = morfin_host_gpu::Counting(mimalloc::MiMalloc);
 
 /// mimalloc commit tuning, from DarlingLucia `03ad2d8` (on the MiniXS
 /// v2.1 base): purge freed pages after 200 ms instead of v3's 1000 ms and
@@ -320,11 +320,11 @@ fn main() -> Result<()> {
     let mut args=std::env::args_os().skip(1);
     if args.next().as_deref()==Some(std::ffi::OsStr::new("--check-world")) {
         let dir=args.next().ok_or_else(||anyhow::anyhow!("expected a local pipelines folder"))?;
-        return larp_gpu::pipeline::morfin_world::check(std::path::PathBuf::from(dir)).map_err(anyhow::Error::msg);
+        return morfin_host_gpu::pipeline::morfin_world::check(std::path::PathBuf::from(dir)).map_err(anyhow::Error::msg);
     }
     #[cfg(windows)]
     tune_allocator();
-    larp_gpu::overlay::set_version(env!("CARGO_PKG_VERSION"));
+    morfin_host_gpu::overlay::set_version(env!("CARGO_PKG_VERSION"));
     morfin_host_core::logging::init();
     struct LogFlushGuard;
     impl Drop for LogFlushGuard {
@@ -364,12 +364,12 @@ fn main() -> Result<()> {
     match cli.command {
         #[cfg(feature = "replay")]
         Command::ReplayTables { capture, out, iterations, workers } => {
-            larp_gpu::tablefill::replay::run(&capture, &out, iterations, workers)
+            morfin_host_gpu::tablefill::replay::run(&capture, &out, iterations, workers)
                 .map_err(anyhow::Error::msg)
         }
         #[cfg(feature = "replay")]
         Command::Replay { capture, out, candidate, blocks } => {
-            larp_gpu::sharpen::replay::run(&capture, &out, candidate.as_deref(), blocks)
+            morfin_host_gpu::sharpen::replay::run(&capture, &out, candidate.as_deref(), blocks)
                 .map_err(anyhow::Error::msg)
         }
         Command::Inspect {
@@ -453,7 +453,7 @@ fn main() -> Result<()> {
             larp_loader::report_unhandled_crashes();
             let mode = prepare_mode.unwrap_or(if pipelines { PrepareMode::Full } else { PrepareMode::Fast });
             if matches!(console, Console::SeriesS) {
-                larp_gpu::console::set(larp_gpu::console::Console::SeriesS);
+                morfin_host_gpu::console::set(morfin_host_gpu::console::Console::SeriesS);
             }
             translate::prepare_shaders(paths, mode, jobs)
         }

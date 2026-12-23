@@ -33,7 +33,7 @@ pub fn attached(ready: bool) {
 pub fn settings(active: bool) {
     SETTINGS.store(active, Ordering::Release);
     *REQUEST.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    larp_gpu::overlay::perf::native_settings(active);
+    morfin_host_gpu::overlay::perf::native_settings(active);
 }
 
 pub fn consume_selection() -> bool {

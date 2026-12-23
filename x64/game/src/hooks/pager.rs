@@ -95,7 +95,7 @@ impl StreamedChunks {
 }
 
 /// The streaming pager's entry points, which the layer's allocator
-/// (`larp_gpu::pager`) replaces whole: every call the rest of the title
+/// (`morfin_host_gpu::pager`) replaces whole: every call the rest of the title
 /// makes into the pager for memory, and the readback's destination, which
 /// decides between a copy and a read in place by the pager's windows. Each
 /// `entry` is the function's first whole instructions, compared before the

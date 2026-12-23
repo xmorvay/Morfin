@@ -582,7 +582,7 @@ static LIVE_SEQUENCE: AtomicU64 = AtomicU64::new(1);
 
 pub(crate) fn install_startup_journal(shaders: PathBuf, build: &'static str) {
     let _ = CONFIG.set((shaders, build));
-    larp_gpu::pipeline::install_pso_observer(larp_gpu::pipeline::PsoObserver {
+    morfin_host_gpu::pipeline::install_pso_observer(morfin_host_gpu::pipeline::PsoObserver {
         defer: defer_startup,
         attempt: observe_live,
         drained: drain_startup,
@@ -590,7 +590,7 @@ pub(crate) fn install_startup_journal(shaders: PathBuf, build: &'static str) {
 }
 
 pub(crate) fn activate_startup_journal(log: PathBuf) -> Result<()> {
-    let Some(luid) = larp_gpu::pipeline::startup_journal_adapter() else {
+    let Some(luid) = morfin_host_gpu::pipeline::startup_journal_adapter() else {
         return Ok(());
     };
     let (root, build) = CONFIG.get().context("missing PSO observer configuration")?;

@@ -534,14 +534,14 @@ pub extern "system" fn ReadFile(
     use windows_sys::Win32::Foundation::{ERROR_IO_PENDING, GetLastError, SetLastError};
     // Opened before the read; the consumers of the bytes are told once they
     // are in, whether the read succeeded or failed (part may be written).
-    larp_gpu::kernel_write_begins(buffer as usize, len as usize);
+    morfin_host_gpu::kernel_write_begins(buffer as usize, len as usize);
     let (done, error) = {
         // The kernel's write into a page that is not mapped fails the read
         // with no fault a handler could wait out: no change of the runtime's
         // takes a view under these bytes away meanwhile (a view is taken
         // away whole and mapped again to change one page of it, `xmem.rs`).
         // A read that completes later (overlapped) is not held.
-        let _held = larp_gpu::title_memory_reading(buffer as usize, len as usize);
+        let _held = morfin_host_gpu::title_memory_reading(buffer as usize, len as usize);
         let done = host!("kernel32.dll", "ReadFile": extern "system" fn(*mut c_void, *mut u8, u32, *mut u32, *mut c_void) -> i32)(
             file, buffer, len, read, overlapped,
         );
@@ -564,7 +564,7 @@ pub extern "system" fn ReadFile(
             );
         }
     }
-    larp_gpu::kernel_wrote(buffer as usize, len as usize);
+    morfin_host_gpu::kernel_wrote(buffer as usize, len as usize);
     // The title reads the read's own error, not one of the telling's.
     // SAFETY: plain call.
     unsafe { SetLastError(error) };
@@ -605,11 +605,11 @@ pub extern "C" fn fread(buffer: *mut u8, size: usize, count: usize, stream: File
             if n > 0 {
                 // Opened before the copy; the consumers are told once the bytes
                 // are in.
-                larp_gpu::kernel_write_begins(buffer as usize + done, n);
+                morfin_host_gpu::kernel_write_begins(buffer as usize + done, n);
                 // SAFETY: the caller's buffer holds `size * count` bytes, and
                 // `done + n` is at most that.
                 unsafe { std::ptr::copy_nonoverlapping(beside.as_ptr(), buffer.add(done), n) };
-                larp_gpu::kernel_wrote(buffer as usize + done, n);
+                morfin_host_gpu::kernel_wrote(buffer as usize + done, n);
                 done += n;
             }
             if n < want {

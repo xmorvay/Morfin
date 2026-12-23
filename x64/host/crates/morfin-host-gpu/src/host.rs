@@ -18499,7 +18499,7 @@ impl Meter {
             }
         }
         #[cfg(feature = "diagnostics")]
-        tracing::trace!(target: "larp_gpu::frame", token = crate::frame::current(), "present: counted");
+        tracing::trace!(target: "morfin_host_gpu::frame", token = crate::frame::current(), "present: counted");
         #[cfg(feature = "diagnostics")]
         crate::copystat::presented();
         self.frames += 1;
@@ -18546,7 +18546,7 @@ impl Meter {
         #[cfg(feature = "replay")]
         if crate::capture::folder().is_some() {
             tracing::info!(
-                target: "larp_gpu::visual",
+                target: "morfin_host_gpu::visual",
                 frames = frames as u32,
                 pending = crate::pipeline::making(),
                 dropped_count,

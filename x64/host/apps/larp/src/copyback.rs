@@ -1,7 +1,7 @@
 //! The title's functions that make its CPU's view of a texture the card
 //! writes, replaced whole at their boundary, the title's lines in the
 //! title's order, with the texture's readback buffer of the layer's where
-//! the title took the texture's own memory (`larp_gpu::copyback::buffers`,
+//! the title took the texture's own memory (`morfin_host_gpu::copyback::buffers`,
 //! whose comment says what a buffer is, when it is filled and released).
 //!
 //! On the console the card and the CPU share the texture's memory, and the
@@ -33,7 +33,7 @@
 //! A buffer the layer cannot make is said and stops the process: there is
 //! no memory of the title's behind these addresses to fall back on.
 //! In diagnostics builds the water's samplers and the query step judge the
-//! buffers they read (`larp_gpu::copyback` `check`); in a release build
+//! buffers they read (`morfin_host_gpu::copyback` `check`); in a release build
 //! only the optional photo layout correction hooks CPU readers.
 
 use std::sync::OnceLock;

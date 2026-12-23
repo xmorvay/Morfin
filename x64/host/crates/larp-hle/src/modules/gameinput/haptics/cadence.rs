@@ -156,7 +156,7 @@ fn arm() -> Result<(), &'static str> {
         return Err("performance counter frequency unavailable");
     }
     if PROBE.set(Probe::new(hz, LIMIT)).is_ok() {
-        larp_gpu::on_report(report);
+        morfin_host_gpu::on_report(report);
         tracing::info!(
             samples = FRAME,
             rate_hz = RATE,

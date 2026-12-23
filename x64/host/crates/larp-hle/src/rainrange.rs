@@ -34,7 +34,7 @@ static RANGE: [AtomicU32; 2] = [const { AtomicU32::new(0) }; 2];
 pub fn hooked(table: &'static RainHeightRange) {
     if TABLE.set(table).is_ok() {
         #[cfg(feature = "diagnostics")]
-        larp_gpu::on_report(count::report);
+        morfin_host_gpu::on_report(count::report);
     }
 }
 
