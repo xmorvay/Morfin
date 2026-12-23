@@ -15,6 +15,9 @@ Both are distributed under the SIL Open Font License 1.1. See
 or the copies in the Windows package under `licenses`. The other UI components retain
 Inter from the original GUI distribution.
 
+The in-game credit uses fixed lettering set in Anthropic Serif Display Regular.
+The package includes only the rendered lettering.
+
 ## Windows validation host
 
 MorfinHost is built from [Vodka](https://github.com/skuza-oss/vodka/tree/da4549a766325faecbd58d7c0b830b1614d2b44b)
