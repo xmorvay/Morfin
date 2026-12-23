@@ -5,9 +5,9 @@
   </picture>
 </h1>
 
-<p align="center"><em>Windows x64</em> &nbsp; &middot; &nbsp; DirectX 12 &nbsp; &middot; &nbsp; Experimental Vulkan composition</p>
+<p align="center"><em>Windows x64</em> &nbsp; &middot; &nbsp; DirectX 12 &nbsp; &middot; &nbsp; Vulkan</p>
 
-<p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.10.0/Morfin-0.10.0-win-x64.zip">Download 0.10.0</a> &nbsp; &middot; &nbsp; <a href="#speed">Speed</a> &nbsp; &middot; &nbsp; <a href="#play">Play</a> &nbsp; &middot; &nbsp; <a href="#shaders">Shaders</a> &nbsp; &middot; &nbsp; <a href="#from-src">Build from source</a></p>
+<p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.10.1/Morfin-0.10.1-win-x64.exe">Windows installer</a> &nbsp; &middot; &nbsp; <a href="https://github.com/xmorvay/Morfin/releases/download/v0.10.1/Morfin-0.10.1-win-x64.zip">Portable ZIP</a> &nbsp; &middot; &nbsp; <a href="#speed">Speed</a> &nbsp; &middot; &nbsp; <a href="#play">Play</a> &nbsp; &middot; &nbsp; <a href="#shaders">Shaders</a> &nbsp; &middot; &nbsp; <a href="#from-src">Build from source</a></p>
 
 ![Morfin launcher](ast/launcher.png)
 
@@ -22,8 +22,6 @@
   <img src="ast/speed.webp" width="100%" alt="Earlier 1080p benchmark. Vodka 0.9.0 averaged 51.8 FPS and a preview of Morfin 0.10.0 averaged 63.4 FPS.">
 </picture>
 
-The chart shows an earlier 1080p benchmark at a render resolution of 1696 × 960. Results vary by scene. Press **F9** to check frame times and VRAM use on your system. With DLSS Frame Generation enabled, the counter includes only the extra frames that DLSS reports as presented.
-
 <br>
 
 <a name="play"></a>
@@ -32,13 +30,11 @@ The chart shows an earlier 1080p benchmark at a render resolution of 1696 × 960
 
 Morfin requires your own copy of Grand Theft Auto VI, build `1.0.2.1`.
 
-1. [Download the Windows x64 package](https://github.com/xmorvay/Morfin/releases/tag/v0.10.0) and extract the full `Morfin` folder.
-2. Run `MorfinSetup.exe` once to download and verify the required libraries.
-3. Open `Morfin.exe`, choose the folder containing `MicrosoftGame.config`, and click **Play**.
+Run the [Windows installer](https://github.com/xmorvay/Morfin/releases/download/v0.10.1/Morfin-0.10.1-win-x64.exe). It verifies the required libraries and opens the launcher. Choose the folder containing `MicrosoftGame.config` and click **Play**.
 
-Press **Esc → Morfin** to adjust graphics and input settings. The launcher remembers your game folder.
+For a portable installation, extract the [ZIP](https://github.com/xmorvay/Morfin/releases/download/v0.10.1/Morfin-0.10.1-win-x64.zip), run `MorfinSetup.exe` once, then open `Morfin.exe`.
 
-To launch directly from PowerShell, pass the game folder on the command line.
+Use **Esc → Morfin** for graphics and controls, or launch directly from PowerShell.
 
 ```powershell
 .\Morfin.exe "D:\Games\GTAVI"
