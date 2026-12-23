@@ -1,8 +1,8 @@
-//! The settings the pause menu shares with config.toml: window mode, output size, frame rate, VSync, upscaler
+//! the settings the pause menu shares with config.toml: window mode, output size, frame rate, VSync, upscaler
 //! and its quality, frame generation, HDR, what holds the title's frame beginnings and graphics effects.
-//! The menu starts from the resolved config and writes a change back to it, so the launcher and
-//! the menu show the same values. A list row is a list of config values; a config value the list does not have is
-//! added to it as its own row, so the menu never shows a value the config does not hold. The frame rate is a slider
+//! the menu starts from the resolved config and writes a change back to it, so the launcher and
+//! the menu show the same values. a list row is a list of config values; a config value the list does not have is
+//! added to it as its own row, so the menu never shows a value the config does not hold. the frame rate is a slider
 //! in whole FPS, which keeps a config value off its steps until it is moved.
 
 use morfin_heart::hud::{Corner, Level};
@@ -36,7 +36,7 @@ pub const TEXTURE_DETAIL: &str = "display.texture_detail";
 pub const FSR4_MODEL: &str = "display.fsr4_model";
 pub const FSR_SHARPNESS: &str = "display.fsr_sharpness";
 pub const RAY_TRACING: &str = "display.ray_tracing";
-/// The Custom ray tracing parts, in `host_rt::parts::Part::ALL`'s order.
+/// the Custom ray tracing parts, in `host_rt::parts::Part::ALL`'s order.
 pub const RAY_TRACED: [&str; 3] = ["display.ray_traced_reflections", "display.ray_traced_lighting", "display.ray_traced_shadows"];
 pub const SMALL_OBJECTS: &str = "display.small_objects";
 pub const LOD_SCALE: &str = "graphics.lod_scale";
@@ -49,7 +49,7 @@ pub const ANTI_ALIASING: &str = "display.anti_aliasing";
 pub const HUD_SCALE: &str = "display.hud_scale";
 pub const MINIMAP_ZOOM: &str = "display.minimap_zoom";
 pub const MENU_VERBOSE: &str = "dev.menu_verbose";
-/// The field of view rows' keys, in `gameplay_fov::Cam::ALL`'s order.
+/// the field of view rows' keys, in `gameplay_fov::Cam::ALL`'s order.
 pub const FOV: [&str; 4] = [
     "display.fov_third_person_foot",
     "display.fov_third_person_vehicle",
@@ -70,7 +70,7 @@ pub const PERF_HUD_SCALE: &str = "display.perf_hud_scale";
 pub const PERF_HUD_ALPHA: &str = "display.perf_hud_alpha";
 pub const PERF_HUD_BACKGROUND: &str = "display.perf_hud_background";
 
-/// Every config key the menu writes.
+/// every config key the menu writes.
 pub const KEYS: &[&str] = &[
     FULLSCREEN,
     OUTPUT,
@@ -128,7 +128,7 @@ pub const KEYS: &[&str] = &[
     TREE_LOD,
 ];
 
-/// The Performance Overlay row: one step a level, in F3's order.
+/// the Performance Overlay row: one step a level, in F3's order.
 pub fn perf_hud_index(level: Level) -> i32 {
     Level::ALL.iter().position(|&at| at == level).unwrap_or(0) as i32
 }
@@ -137,7 +137,7 @@ pub fn perf_hud_of(index: i32) -> Level {
     Level::ALL[usize::try_from(index).unwrap_or(0).min(Level::ALL.len() - 1)]
 }
 
-/// The Performance Overlay Corner row: top left, top right, bottom left, bottom right.
+/// the Performance Overlay Corner row: top left, top right, bottom left, bottom right.
 pub fn perf_hud_corner_index(corner: Corner) -> i32 {
     Corner::ALL.iter().position(|&at| at == corner).unwrap_or(0) as i32
 }
@@ -146,7 +146,7 @@ pub fn perf_hud_corner_of(index: i32) -> Corner {
     Corner::ALL[usize::try_from(index).unwrap_or(0).min(Corner::ALL.len() - 1)]
 }
 
-/// The menu's frame generation backend for `display.frame_generation`: the rows are in [`FrameGeneration::ALL`]'s order.
+/// the menu's frame generation backend for `display.frame_generation`: the rows are in [`FrameGeneration::ALL`]'s order.
 pub fn fg_backend_of(frame_generation: FrameGeneration) -> i32 {
     FrameGeneration::ALL.iter().position(|&at| at == frame_generation).unwrap_or(0) as i32
 }
@@ -155,7 +155,7 @@ pub fn frame_generation_of(backend: i32) -> FrameGeneration {
     FrameGeneration::ALL[usize::try_from(backend).unwrap_or(0).min(FrameGeneration::ALL.len() - 1)]
 }
 
-/// The menu's HDR rows: 0 Auto, 1 Off, 2 On.
+/// the menu's HDR rows: 0 Auto, 1 Off, 2 On.
 const HDR_OFF: i32 = 1;
 const HDR_ON: i32 = 2;
 
@@ -163,7 +163,7 @@ pub fn hdr_mode_of(hdr: bool) -> i32 {
     if hdr { HDR_ON } else { HDR_OFF }
 }
 
-/// `display.hdr` for an HDR row. Auto is None: the key is taken out, and the next launch gets the default.
+/// `display.hdr` for an HDR row. auto is None: the key is taken out, and the next launch gets the default.
 pub fn hdr_of(mode: i32) -> Option<bool> {
     match mode {
         HDR_ON => Some(true),
@@ -192,17 +192,17 @@ pub fn frame_start_of(index: i32) -> FrameStart {
     }
 }
 
-/// The last Low Latency row: AMD Anti-Lag 2 only on a card that offers it.
+/// the last Low Latency row: AMD Anti-Lag 2 only on a card that offers it.
 pub fn frame_start_last(anti_lag_offered: bool) -> i32 {
     frame_start_index(if anti_lag_offered { FrameStart::AntiLag } else { FrameStart::GpuWait })
 }
 
-/// The size at `aspect` whose height is nearest `height`: a picked size kept across an aspect change.
+/// the size at `aspect` whose height is nearest `height`: a picked size kept across an aspect change.
 pub fn nearest_size(height: u32, aspect: f32) -> Option<Output> {
     common_sizes(aspect).iter().min_by_key(|&&(_, h)| h.abs_diff(height)).map(|&(w, h)| Output::Size(w, h))
 }
 
-/// The rows of pengvin-menu.ini's old `output_res_preset`, which the move to config.toml reads.
+/// the rows of pengvin-menu.ini's old `output_res_preset`, which the move to config.toml reads.
 const OLD_OUTPUTS: [(Output, &str); 9] = [
     (Output::Monitor, "Native"),
     (Output::Size(3840, 2160), "3840x2160"),
@@ -215,7 +215,7 @@ const OLD_OUTPUTS: [(Output, &str); 9] = [
     (Output::Size(1280, 720), "1280x720"),
 ];
 
-/// The frame rate caps the launcher offers: a label and the least milliseconds between frames.
+/// the frame rate caps the launcher offers: a label and the least milliseconds between frames.
 pub const RATES: [(&str, f64); 10] = [
     ("Uncapped", 0.0),
     ("240 FPS", 1000.0 / 240.0),
@@ -229,7 +229,7 @@ pub const RATES: [(&str, f64); 10] = [
     ("30 FPS", 1000.0 / 30.0),
 ];
 
-/// The refresh in Hz of the screen `monitor` names, or with none named the fastest one connected; `None` where DRM
+/// the refresh in Hz of the screen `monitor` names, or with none named the fastest one connected; `None` where DRM
 /// does not say.
 pub fn screen_hz(screens: &[morfin_linux::drm::ConnectorInfo], monitor: Option<&str>) -> Option<u32> {
     match monitor {
@@ -238,8 +238,8 @@ pub fn screen_hz(screens: &[morfin_linux::drm::ConnectorInfo], monitor: Option<&
     }
 }
 
-/// The caps whose frames each last 2, 3 or 4 of `hz`'s refreshes, so frame generation fills every refresh and a fixed
-/// refresh shows each frame as long: rounded down where they are no whole FPS, so frames never come early. None under
+/// the caps whose frames each last 2, 3 or 4 of `hz`'s refreshes, so frame generation fills every refresh and a fixed
+/// refresh shows each frame as long: rounded down where they are no whole FPS, so frames never come early. none under
 /// the slider's 30.
 pub fn refresh_caps(hz: u32) -> impl Iterator<Item = u16> {
     (2..=4).map(move |n| (hz / n) as u16).filter(|&fps| fps >= 30)
@@ -262,12 +262,12 @@ pub fn slider_caps() -> &'static [u16] {
     })
 }
 
-/// The slider's last step: no cap of ours.
+/// the slider's last step: no cap of ours.
 pub fn slider_top() -> f32 {
     slider_caps().len() as f32
 }
 
-/// Where the slider stands for `interval`: the cap nearest its FPS, or the step past the top for none of our caps.
+/// where the slider stands for `interval`: the cap nearest its FPS, or the step past the top for none of our caps.
 pub fn slider_position(interval: Interval) -> f32 {
     match interval {
         Interval::Ms(ms) if ms > 0.0 => {
@@ -279,7 +279,7 @@ pub fn slider_position(interval: Interval) -> f32 {
     }
 }
 
-/// The cap a slider position sets: 1000 / FPS ms of the cap there, or 0 (Unlocked) past the top.
+/// the cap a slider position sets: 1000 / FPS ms of the cap there, or 0 (Unlocked) past the top.
 pub fn slider_interval(position: f32) -> Interval {
     let caps = slider_caps();
     match position.is_finite().then(|| position.round().max(0.0) as usize).and_then(|i| caps.get(i)) {
@@ -288,7 +288,7 @@ pub fn slider_interval(position: f32) -> Interval {
     }
 }
 
-/// What the slider's value column shows at `position`: the cap's FPS, or Off past the top.
+/// what the slider's value column shows at `position`: the cap's FPS, or Off past the top.
 pub fn slider_label(position: f32) -> &'static [u8] {
     static LABELS: std::sync::OnceLock<Vec<Vec<u8>>> = std::sync::OnceLock::new();
     let labels = LABELS.get_or_init(|| {
@@ -297,13 +297,13 @@ pub fn slider_label(position: f32) -> &'static [u8] {
     &labels[(position.round().max(0.0) as usize).min(labels.len() - 1)]
 }
 
-/// Whether the slider shows `interval` as it is: config.toml can give a cap off its steps (144 FPS), one past its
+/// whether the slider shows `interval` as it is: config.toml can give a cap off its steps (144 FPS), one past its
 /// ends (50 ms) or the title's own timing, which the slider stands near but would change once moved.
 pub fn slider_holds(interval: Interval) -> bool {
     same_interval(slider_interval(slider_position(interval)), interval)
 }
 
-/// The name of a frame rate cap: "Unlocked", "60 FPS", or the config's own value when it is no whole FPS.
+/// the name of a frame rate cap: "Unlocked", "60 FPS", or the config's own value when it is no whole FPS.
 pub fn rate_name(interval: Interval) -> String {
     match interval {
         Interval::Title => "Title timing".to_owned(),
@@ -315,12 +315,12 @@ pub fn rate_name(interval: Interval) -> String {
     }
 }
 
-/// Milliseconds as the menu writes them to config.toml: 16.667, not 16.666666666666668.
+/// milliseconds as the menu writes them to config.toml: 16.667, not 16.666666666666668.
 pub fn written_ms(ms: f64) -> f64 {
     (ms * 1000.0).round() / 1000.0
 }
 
-/// Two intervals the menu treats as the same row: a written 16.667 is the 60 FPS row.
+/// two intervals the menu treats as the same row: a written 16.667 is the 60 FPS row.
 pub fn same_interval(a: Interval, b: Interval) -> bool {
     match (a, b) {
         (Interval::Title, Interval::Title) => true,
@@ -329,7 +329,7 @@ pub fn same_interval(a: Interval, b: Interval) -> bool {
     }
 }
 
-/// A menu row's values, with a label for each.
+/// a menu row's values, with a label for each.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Rows<T> {
     pub values: Vec<T>,
@@ -337,12 +337,12 @@ pub struct Rows<T> {
 }
 
 impl<T: Copy> Rows<T> {
-    /// The row of `value`.
+    /// the row of `value`.
     pub fn index(&self, value: T, same: impl Fn(T, T) -> bool) -> usize {
         self.values.iter().position(|&row| same(row, value)).unwrap_or(0)
     }
 
-    /// The value of row `index`, or the first row's.
+    /// the value of row `index`, or the first row's.
     pub fn value(&self, index: i32) -> T {
         let at = usize::try_from(index).unwrap_or(0);
         self.values.get(at).or(self.values.first()).copied().expect("a menu row list is never empty")
@@ -353,7 +353,7 @@ impl<T: Copy> Rows<T> {
     }
 }
 
-/// The output rows: None (the monitor's size), the common sizes of `aspect`, then each of `configs` (the run's value,
+/// the output rows: None (the monitor's size), the common sizes of `aspect`, then each of `configs` (the run's value,
 /// and what a reset goes back to) as a row of its own when it is none of those.
 pub fn output_rows(aspect: f32, configs: &[Option<Output>]) -> Rows<Option<Output>> {
     let mut values: Vec<Option<Output>> = vec![None];
@@ -384,20 +384,20 @@ pub fn fps(ms: f64) -> String {
     format!("{rate:.3}").trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
-/// Whether `picked` waits for the next launch in a run that booted with `booted`. The title's own timing cannot
+/// whether `picked` waits for the next launch in a run that booted with `booted`. the title's own timing cannot
 /// come back mid-run once the boot patched the title's rate to our cap, so this run keeps the cap; every cap of
 /// ours applies live.
 pub fn rate_waits_for_restart(picked: Interval, booted: Interval) -> bool {
     matches!((picked, booted), (Interval::Title, Interval::Ms(_)))
 }
 
-/// The row of `output`; an older "monitor" value stands on Match monitor.
+/// the row of `output`; an older "monitor" value stands on Match monitor.
 pub fn output_index(rows: &Rows<Option<Output>>, output: Option<Output>) -> usize {
     rows.index(output.filter(|output| *output != Output::Monitor), |a, b| a == b)
 }
 
-/// The rate the title's own setting is told for `interval`: 60, 45 or 30 when the cap is one of those, else 0
-/// (none). None leaves the title's setting as it booted.
+/// the rate the title's own setting is told for `interval`: 60, 45 or 30 when the cap is one of those, else 0
+/// (none). none leaves the title's setting as it booted.
 pub fn title_rate(interval: Interval) -> Option<u32> {
     match interval {
         Interval::Title => None,
@@ -409,7 +409,7 @@ pub fn title_rate(interval: Interval) -> Option<u32> {
     }
 }
 
-/// The menu's upscaler backend for the config's upscaler.
+/// the menu's upscaler backend for the config's upscaler.
 pub fn backend_of(upscaler: Upscaler) -> UpscalerBackend {
     match upscaler {
         Upscaler::Dlss => UpscalerBackend::Dlss,
@@ -421,7 +421,7 @@ pub fn backend_of(upscaler: Upscaler) -> UpscalerBackend {
     }
 }
 
-/// The config's upscaler for a menu backend.
+/// the config's upscaler for a menu backend.
 pub fn upscaler_of(backend: UpscalerBackend) -> Upscaler {
     match backend {
         UpscalerBackend::BuiltIn => Upscaler::Title,
@@ -441,15 +441,15 @@ pub fn quality_of(index: i32) -> Fsr4Preset {
     Fsr4Preset::ALL[usize::try_from(index).unwrap_or(0).min(Fsr4Preset::ALL.len() - 1)]
 }
 
-/// What a pause-menu ini from before the menu shared these settings held for them, as config keys and values.
-/// Only the keys it sets: its `frame_rate_preset` and `output_res_preset` count the rows the menu had then.
+/// what a pause-menu ini from before the menu shared these settings held for them, as config keys and values.
+/// only the keys it sets: its `frame_rate_preset` and `output_res_preset` count the rows the menu had then.
 pub fn from_old_ini(text: &str) -> Vec<(&'static str, toml::Value)> {
     const OLD_RATES: [f64; 9] =
         [0.0, 1000.0 / 240.0, 1000.0 / 144.0, 1000.0 / 120.0, 1000.0 / 90.0, 1000.0 / 75.0, 1000.0 / 60.0, 1000.0 / 45.0, 1000.0 / 30.0];
     let mut found = Vec::new();
     let mut quality = None;
     let mut upscaler = None;
-    // The first pause menus saved every row, gamma, anti-aliasing and motion blur at their defaults too: those mean
+    // the first pause menus saved every row, gamma, anti-aliasing and motion blur at their defaults too: those mean
     // the title's own.
     let every_row = text.starts_with("// PengVIn native pause-menu options.") && text.contains("log_forwarders = ");
     let mut old_fov_scale = None;
@@ -497,7 +497,7 @@ pub fn from_old_ini(text: &str) -> Vec<(&'static str, toml::Value)> {
                     found.push((MOTION_BLUR_SCALE, toml::Value::Float(round(scale.clamp(0.0, 2.0)))));
                 }
             }
-            // View Distance multiplied the title's own lodScale, 1.0 in every preset.
+            // view Distance multiplied the title's own lodScale, 1.0 in every preset.
             "tree_lod_distance" => {
                 if let Some(scale) = float {
                     let distance = scale.clamp(crate::tree_lod::MIN as f64, crate::tree_lod::MAX as f64).round();
@@ -529,7 +529,7 @@ pub fn from_old_ini(text: &str) -> Vec<(&'static str, toml::Value)> {
                 }
             }
             "output_res_preset" => {
-                // Native was the monitor's size: config.toml's default.
+                // native was the monitor's size: config.toml's default.
                 if let Some((output @ Output::Size(..), _)) = number.and_then(|at| OLD_OUTPUTS.get(usize::try_from(at).ok()?)) {
                     found.push((OUTPUT, toml::Value::String(output.to_string())));
                 }
@@ -544,7 +544,7 @@ pub fn from_old_ini(text: &str) -> Vec<(&'static str, toml::Value)> {
                     found.push((VSYNC, toml::Value::Boolean(on)));
                 }
             }
-            // Row 5 was SGSR 2, which never had a config value.
+            // row 5 was SGSR 2, which never had a config value.
             "upscaler_backend" => upscaler = number.filter(|row| *row != 5).map(|row| upscaler_of(UpscalerBackend::from_i32(row))),
             "upscaler_quality" => quality = number.filter(|at| (0..6).contains(at)).map(quality_of),
             _ => {}
@@ -558,7 +558,7 @@ pub fn from_old_ini(text: &str) -> Vec<(&'static str, toml::Value)> {
             found.push((UPSCALER_QUALITY, toml::Value::String(quality.name().to_owned())));
         }
     }
-    // An ini from before the per-camera rows: its Player FOV Scale gives the on-foot rows the degrees it gave each.
+    // an ini from before the per-camera rows: its Player FOV Scale gives the on-foot rows the degrees it gave each.
     if !fov_rows && let Some(scale) = old_fov_scale {
         let (third, first) = super::gameplay_fov::migrate_old_scale(scale as f32);
         for (cam, degrees) in [(super::gameplay_fov::Cam::ThirdFoot, third), (super::gameplay_fov::Cam::FirstFoot, first)] {
@@ -570,8 +570,8 @@ pub fn from_old_ini(text: &str) -> Vec<(&'static str, toml::Value)> {
     found
 }
 
-/// Whether a line of the pause-menu ini is one a run moves out: every key the ini held is a config.toml key now
-/// or no longer applies. The ini's frame generation, HDR, Anti-Lag 2 and icon keys are among them, but
+/// whether a line of the pause-menu ini is one a run moves out: every key the ini held is a config.toml key now
+/// or no longer applies. the ini's frame generation, HDR, Anti-Lag 2 and icon keys are among them, but
 /// `from_old_ini` gives none of their values: the config's keys were what ran, and no row changed the icon.
 pub fn is_old_ini_line(line: &str) -> bool {
     const OLD: &[&str] = &[
@@ -651,7 +651,7 @@ impl VsyncAdvice {
     }
 }
 
-/// Resolves pre-launch VSync advice context for the launcher GUI from the Wayland mailbox probe,
+/// resolves pre-launch VSync advice context for the launcher GUI from the Wayland mailbox probe,
 /// DRM connector capabilities, the configured `display.monitor` (if any), and the launcher's
 /// current monitor.
 pub fn launcher_vsync_context(
@@ -745,7 +745,7 @@ mod tests {
         }
     }
 
-    /// The slider position of a cap of `fps`.
+    /// the slider position of a cap of `fps`.
     fn at(fps: u16) -> f32 {
         slider_caps().iter().position(|&cap| cap == fps).expect("a cap of the slider") as f32
     }
@@ -822,7 +822,7 @@ mod tests {
 
     #[test]
     fn what_a_reset_goes_back_to_has_a_row_even_when_the_run_does_not_use_it() {
-        // A profile picks a preset; the file's top, which a reset goes back to, has a value the menu lacks.
+        // a profile picks a preset; the file's top, which a reset goes back to, has a value the menu lacks.
         let outputs = output_rows(16.0 / 9.0, &[Some(Output::Size(1920, 1080)), Some(Output::Size(5120, 1440))]);
         let at = output_index(&outputs, Some(Output::Size(5120, 1440)));
         assert_eq!(outputs.value(at as i32), Some(Output::Size(5120, 1440)), "the top's output has its row");

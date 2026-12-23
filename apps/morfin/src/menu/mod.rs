@@ -32,7 +32,7 @@ pub struct BootAppliedState {
     pub aspect: i32,
     pub rx: u32,
     pub ry: u32,
-    /// Whether `rx`x`ry` is forced on the title: false when it keeps its own modes.
+    /// whether `rx`x`ry` is forced on the title: false when it keeps its own modes.
     pub sized: bool,
     pub aspect_override: Option<f32>,
     pub use_vi_ultrawide: bool,
@@ -53,12 +53,12 @@ pub fn boot_state() -> Option<BootAppliedState> {
     BOOT_STATE.get().copied()
 }
 
-/// The title's own output sizes: a boot at one of these at 16:9 runs without the VI-Ultrawide patches.
+/// the title's own output sizes: a boot at one of these at 16:9 runs without the VI-Ultrawide patches.
 const STOCK_16_9: [(u32, u32); 5] = [(1280, 720), (1664, 936), (1920, 1080), (2560, 1440), (3840, 2160)];
 
 static IMAGE_BASE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/// Whether the title can move to `w`x`h` while it runs: within what the VI-Ultrawide patches allocated at boot,
+/// whether the title can move to `w`x`h` while it runs: within what the VI-Ultrawide patches allocated at boot,
 /// or between the title's own sizes when it booted without them.
 pub fn output_changes_live(w: u32, h: u32) -> bool {
     match boot_state() {
@@ -69,7 +69,7 @@ pub fn output_changes_live(w: u32, h: u32) -> bool {
     }
 }
 
-/// Readies the title's code for `w`x`h` before its settings change to it; false when it can't change live.
+/// readies the title's code for `w`x`h` before its settings change to it; false when it can't change live.
 pub fn apply_live_output(w: u32, h: u32) -> bool {
     let base = IMAGE_BASE.load(std::sync::atomic::Ordering::Acquire);
     match boot_state() {
@@ -135,7 +135,7 @@ pub(crate) fn log(line: &str) {
     }
 }
 
-/// The backend this boot runs for the menu's `ups`: an FSR pick without FSR running is Native, since the menu's
+/// the backend this boot runs for the menu's `ups`: an FSR pick without FSR running is Native, since the menu's
 /// scale for anything but the title's own upscaler is 1.0 (`ultrawide::internal_scale`).
 fn booted_upscaler(ups: i32, fsr_active: bool) -> i32 {
     let fsr = ups == gpu_caps::UpscalerBackend::Fsr3 as i32 || ups == gpu_caps::UpscalerBackend::Fsr4 as i32;
@@ -230,7 +230,7 @@ pub fn prepare_boot_output(data_dir: &Path) {
 }
 
 pub fn install_graphics(image_base: usize) {
-    // Without the page, config.toml's values still reach the title's settings.
+    // without the page, config.toml's values still reach the title's settings.
     config::seed();
     if config::small_objects_scale() != 1.0 || config::title_gi_off() || config::overrides() != 0 {
         engine::install(image_base);
@@ -268,7 +268,7 @@ mod tests {
             let booted = booted_upscaler(ups as i32, fsr_active);
             assert_eq!(booted, want as i32, "case {name}");
             for quality in 0..6 {
-                // Without FSR the menu's scale is what runs; the recorded backend must give that scale too.
+                // without FSR the menu's scale is what runs; the recorded backend must give that scale too.
                 if !fsr_active {
                     assert_eq!(
                         ultrawide::internal_scale(booted, quality),

@@ -1,7 +1,7 @@
-//! Per-camera field of view on the title's gameplay cameras, in horizontal degrees at 16:9.
+//! per-camera field of view on the title's gameplay cameras, in horizontal degrees at 16:9.
 //!
-//! The title's modular gameplay cameras each end their frame in a finalize routine that computes the vertical field
-//! of view in degrees, clamps it and stores it at `cam + 0x70` (with the 0.05 near clip at `cam + 0x74`). There are
+//! the title's modular gameplay cameras each end their frame in a finalize routine that computes the vertical field
+//! of view in degrees, clamps it and stores it at `cam + 0x70` (with the 0.05 near clip at `cam + 0x74`). there are
 //! three of them, one per camera class, each the only pointer to its routine in the image (one vtable slot):
 //!
 //! | class vtable | slot | finalize    | what it is                                                        |
@@ -10,27 +10,27 @@
 //! | +0x65b60b0   | 32   | +0x0fbcc20  | modular third-person camera, FOV from focal length at cam+0x4970     |
 //! | +0x63d96d0   | 32   | +0x3222d50  | derived from +0x65b60b0 (its ctor runs the base ctor), same FOV path |
 //!
-//! Each slot is pointed at a wrapper that calls the title's routine and then, when the row for that camera is not
-//! "Game default", rewrites `cam + 0x70` with [`remap`]. A slot is only patched when it still points at the routine
-//! and the routine starts with the bytes this build has. Scripted shots (cutscenes, the character mirror) use the
+//! each slot is pointed at a wrapper that calls the title's routine and then, when the row for that camera is not
+//! "Game default", rewrites `cam + 0x70` with [`remap`]. a slot is only patched when it still points at the routine
+//! and the routine starts with the bytes this build has. scripted shots (cutscenes, the character mirror) use the
 //! lens routine (+0x4163180) of the older camera library, which is left stock.
 //!
-//! **Rows.** Four rows ([`Cam`]): third person on foot / in a vehicle, first person on foot / in a vehicle. Each holds
+//! **Rows.** Four rows ([`Cam`]): third person on foot / in a vehicle, first person on foot / in a vehicle. each holds
 //! a horizontal FOV at 16:9 in degrees (60 to 130 in [`STEP_DEG`] steps), or 0 for "Game default", which writes
-//! nothing at all. A camera's hipfire view is mapped exactly to the row's degrees; every other FOV the title gives
+//! nothing at all. a camera's hipfire view is mapped exactly to the row's degrees; every other FOV the title gives
 //! that camera (aim, scope, sprint and speed kicks) keeps its `tan(vfov / 2)` ratio to hipfire.
 //!
 //! **Hipfire baseline.** First person: the camera's FOV multiplier (`cam + 0x4464`, about 1.0) and zoom
-//! (`cam + 0x1B20`, at least 0.96) mark an unzoomed frame (the test morfin uses); its FOV is kept as hipfire. Third
+//! (`cam + 0x1B20`, at least 0.96) mark an unzoomed frame (the test morfin uses); its FOV is kept as hipfire. third
 //! person has no such signal known, so [`Dwell`] keeps the FOV the camera spends the most time at while it holds
-//! still for at least a second (35° to 95° vertical; aiming, at about 33°, never counts). The on-foot camera starts
-//! from the 49.55° measured in play. Until a baseline is known the current FOV counts as hipfire.
+//! still for at least a second (35° to 95° vertical; aiming, at about 33°, never counts). the on-foot camera starts
+//! from the 49.55° measured in play. until a baseline is known the current FOV counts as hipfire.
 //!
 //! **Foot or vehicle.** A thread reads the local player's vehicle component 20 times a second ([`context`]: the
-//! seat read larp ported from Darner for this build, `LOCAL_PLAYER` +0xab56e38, ped components 0x47 / 0x46). Every
+//! seat read larp ported from Darner for this build, `LOCAL_PLAYER` +0xab56e38, ped components 0x47 / 0x46). every
 //! routine takes the vehicle rows while the player is in a vehicle; each change of context is logged.
 //!
-//! The routines read only `rcx` (the camera) and return a bool in `al`; the wrapper passes all four integer argument
+//! the routines read only `rcx` (the camera) and return a bool in `al`; the wrapper passes all four integer argument
 //! registers through and returns `rax` untouched.
 
 #![allow(unsafe_code)]
@@ -45,31 +45,31 @@ use super::config;
 use super::hook::hook_vtable_slot;
 use super::sys;
 
-/// Offset of the vertical FOV (degrees, f32) on every camera.
+/// offset of the vertical FOV (degrees, f32) on every camera.
 const VFOV_AT: usize = 0x70;
-/// First-person camera: FOV multiplier (about 1.0 unzoomed) and horizontal zoom look scale (about 1.0 unzoomed).
+/// first-person camera: FOV multiplier (about 1.0 unzoomed) and horizontal zoom look scale (about 1.0 unzoomed).
 const FP_FOV_MULT_AT: usize = 0x4464;
 const FP_ZOOM_X_AT: usize = 0x1B20;
-/// The title clamps every camera FOV to this range; so do we.
+/// the title clamps every camera FOV to this range; so do we.
 const MIN_VFOV: f32 = 1.0;
 const MAX_VFOV: f32 = 130.0;
-/// A hipfire baseline is a vertical FOV in this range.
+/// a hipfire baseline is a vertical FOV in this range.
 const HIP_MIN: f32 = 35.0;
 const HIP_MAX: f32 = 95.0;
-/// The on-foot third-person camera's hipfire vertical FOV, measured in play (2026-12-14).
+/// the on-foot third-person camera's hipfire vertical FOV, measured in play (2026-12-14).
 pub const THIRD_FOOT_STOCK_VFOV: f32 = 49.55;
-/// The first-person camera's vertical FOV, from one reading in play (104.98° at the old 2.00x scale): about 54°.
-/// Only used to carry an old Player FOV Scale over; the live baseline comes from the camera itself.
+/// the first-person camera's vertical FOV, from one reading in play (104.98° at the old 2.00x scale): about 54°.
+/// only used to carry an old Player FOV Scale over; the live baseline comes from the camera itself.
 const FIRST_STOCK_VFOV: f32 = 54.0;
 
-/// The rows' range, in horizontal degrees at 16:9; 0 is "Game default".
+/// the rows' range, in horizontal degrees at 16:9; 0 is "Game default".
 pub const MIN_DEG: u32 = 60;
 pub const MAX_DEG: u32 = 130;
 pub const STEP_DEG: u32 = 2;
-/// Stepper positions: "Game default", then MIN_DEG..=MAX_DEG.
+/// stepper positions: "Game default", then MIN_DEG..=MAX_DEG.
 pub const OPTIONS: usize = 1 + ((MAX_DEG - MIN_DEG) / STEP_DEG) as usize + 1;
 
-/// The four FOV rows.
+/// the four FOV rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cam {
     ThirdFoot = 0,
@@ -81,7 +81,7 @@ pub enum Cam {
 impl Cam {
     pub const ALL: [Cam; 4] = [Cam::ThirdFoot, Cam::ThirdVehicle, Cam::FirstFoot, Cam::FirstVehicle];
 
-    /// The row's title on the page.
+    /// the row's title on the page.
     pub fn title(self) -> &'static str {
         match self {
             Cam::ThirdFoot => "Third-Person FOV on Foot",
@@ -91,7 +91,7 @@ impl Cam {
         }
     }
 
-    /// The key the old pengvin-menu.ini kept this camera under, which the move to config.toml reads.
+    /// the key the old pengvin-menu.ini kept this camera under, which the move to config.toml reads.
     pub fn key(self) -> &'static str {
         match self {
             Cam::ThirdFoot => "fov_third_person_foot",
@@ -122,7 +122,7 @@ pub fn snap_degrees(deg: u32) -> u32 {
     MIN_DEG + ((d - MIN_DEG + STEP_DEG / 2) / STEP_DEG) * STEP_DEG
 }
 
-/// The degrees at stepper position `index` (0 = "Game default").
+/// the degrees at stepper position `index` (0 = "Game default").
 pub fn degrees_of_index(index: i32) -> u32 {
     if index <= 0 {
         return 0;
@@ -130,7 +130,7 @@ pub fn degrees_of_index(index: i32) -> u32 {
     (MIN_DEG + (index as u32 - 1) * STEP_DEG).min(MAX_DEG)
 }
 
-/// The stepper position of `deg` (0 = "Game default").
+/// the stepper position of `deg` (0 = "Game default").
 pub fn index_of_degrees(deg: u32) -> i32 {
     match snap_degrees(deg) {
         0 => 0,
@@ -138,12 +138,12 @@ pub fn index_of_degrees(deg: u32) -> i32 {
     }
 }
 
-/// Vertical FOV for a horizontal FOV at 16:9 (both in degrees).
+/// vertical FOV for a horizontal FOV at 16:9 (both in degrees).
 pub fn hfov_to_vfov(hfov: f32) -> f32 {
     ((hfov * 0.5).to_radians().tan() * (9.0 / 16.0)).atan().to_degrees() * 2.0
 }
 
-/// Horizontal FOV at 16:9 for a vertical FOV (both in degrees).
+/// horizontal FOV at 16:9 for a vertical FOV (both in degrees).
 pub fn vfov_to_hfov(vfov: f32) -> f32 {
     ((vfov * 0.5).to_radians().tan() * (16.0 / 9.0)).atan().to_degrees() * 2.0
 }
@@ -152,9 +152,9 @@ fn tan_half(v: f32) -> f32 {
     (v * 0.5).to_radians().tan()
 }
 
-/// The FOV to store for a camera the title gave `vfov`, whose hipfire is `hip`, with the row at `target_deg`
+/// the FOV to store for a camera the title gave `vfov`, whose hipfire is `hip`, with the row at `target_deg`
 /// (horizontal at 16:9). `None` writes nothing: the row is at "Game default" (0), or the title's value is outside
-/// its own range. Hipfire lands exactly on the target; any other FOV keeps its `tan` ratio to hipfire.
+/// its own range. hipfire lands exactly on the target; any other FOV keeps its `tan` ratio to hipfire.
 pub fn remap(vfov: f32, hip: f32, target_deg: u32) -> Option<f32> {
     if target_deg == 0 || !vfov.is_finite() || !(MIN_VFOV..=MAX_VFOV).contains(&vfov) {
         return None;
@@ -165,7 +165,7 @@ pub fn remap(vfov: f32, hip: f32, target_deg: u32) -> Option<f32> {
     Some(((tan_half(target) * ratio).atan().to_degrees() * 2.0).clamp(MIN_VFOV, MAX_VFOV))
 }
 
-/// Which row a routine's camera takes: routine 0 is first person, 1 and 2 third person.
+/// which row a routine's camera takes: routine 0 is first person, 1 and 2 third person.
 pub fn route(routine: usize, in_vehicle: bool) -> Cam {
     match (routine == 0, in_vehicle) {
         (true, false) => Cam::FirstFoot,
@@ -175,7 +175,7 @@ pub fn route(routine: usize, in_vehicle: bool) -> Cam {
     }
 }
 
-/// The degrees an old Player FOV Scale `k` gave a camera whose stock vertical FOV is `stock` (the old tan-space
+/// the degrees an old Player FOV Scale `k` gave a camera whose stock vertical FOV is `stock` (the old tan-space
 /// scale, reference 50° vertical), on the rows' grid; 0 when the scale was 1.00.
 fn degrees_of_old_scale(stock: f32, k: f32) -> u32 {
     if !k.is_finite() || (k - 1.0).abs() < 1e-3 {
@@ -193,8 +193,8 @@ pub fn migrate_old_scale(k: f32) -> (u32, u32) {
     (degrees_of_old_scale(THIRD_FOOT_STOCK_VFOV, k), degrees_of_old_scale(FIRST_STOCK_VFOV, k))
 }
 
-/// The hipfire baseline of a camera without an unzoomed signal: the vertical FOV it spends the most time at while
-/// holding still for at least [`Dwell::SETTLE`] seconds, within [`HIP_MIN`]..=[`HIP_MAX`]. Aim (narrower) and
+/// the hipfire baseline of a camera without an unzoomed signal: the vertical FOV it spends the most time at while
+/// holding still for at least [`Dwell::SETTLE`] seconds, within [`HIP_MIN`]..=[`HIP_MAX`]. aim (narrower) and
 /// sprint (wider) plateaus are shorter than the time spent at hipfire, so they lose; a seed is used until a plateau
 /// has been held for a second.
 #[derive(Debug, Clone, Copy)]
@@ -209,11 +209,11 @@ pub struct Dwell {
 
 impl Dwell {
     const SETTLE: f64 = 1.0;
-    /// Two frames' FOVs this close are the same plateau.
+    /// two frames' FOVs this close are the same plateau.
     const STILL: f32 = 0.05;
-    /// Plateaus this close are the same one.
+    /// plateaus this close are the same one.
     const SAME: f32 = 0.25;
-    /// Credit stops here, so a new hipfire (a title option, a patch) takes over within two minutes.
+    /// credit stops here, so a new hipfire (a title option, a patch) takes over within two minutes.
     const CAP: f32 = 120.0;
 
     pub const fn new(seed: Option<f32>) -> Self {
@@ -241,7 +241,7 @@ impl Dwell {
         }
     }
 
-    /// The baseline: the plateau held longest (once one has a second), else the seed.
+    /// the baseline: the plateau held longest (once one has a second), else the seed.
     pub fn hip(&self) -> Option<f32> {
         self.seen
             .iter()
@@ -252,7 +252,7 @@ impl Dwell {
     }
 }
 
-/// Whether a first-person frame is unzoomed hipfire (the test morfin uses on the multiplier and zoom).
+/// whether a first-person frame is unzoomed hipfire (the test morfin uses on the multiplier and zoom).
 pub fn first_person_unzoomed(mult: f32, zoom: f32, vfov: f32) -> bool {
     mult.is_finite() && (mult - 1.0).abs() < 0.03 && (!zoom.is_finite() || zoom >= 0.96) && vfov >= HIP_MIN
 }
@@ -293,9 +293,9 @@ const ROUTINES: [Routine; 3] = [
 
 static ORIG: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
 
-/// First-person hipfire, on foot and in a vehicle (vertical degrees, 0 until seen).
+/// first-person hipfire, on foot and in a vehicle (vertical degrees, 0 until seen).
 static FP_HIP: [AtomicU32; 2] = [const { AtomicU32::new(0) }; 2];
-/// Third-person baselines: routines 1 and 2, on foot and in a vehicle.
+/// third-person baselines: routines 1 and 2, on foot and in a vehicle.
 static TP_HIP: Mutex<[Dwell; 4]> = Mutex::new([
     Dwell::new(Some(THIRD_FOOT_STOCK_VFOV)),
     Dwell::new(None),
@@ -305,14 +305,14 @@ static TP_HIP: Mutex<[Dwell; 4]> = Mutex::new([
 
 static START: LazyLock<Instant> = LazyLock::new(Instant::now);
 
-/// The local player is in a vehicle (kept by the context thread).
+/// the local player is in a vehicle (kept by the context thread).
 static IN_VEHICLE: AtomicBool = AtomicBool::new(false);
 
 pub fn in_vehicle() -> bool {
     IN_VEHICLE.load(Ordering::Relaxed)
 }
 
-/// The hipfire baseline (vertical degrees) the row `cam` is mapped from this run, if one is known: the
+/// the hipfire baseline (vertical degrees) the row `cam` is mapped from this run, if one is known: the
 /// first-person one once seen, the third-person one of the main routine (+0xfbcc20).
 pub fn baseline(cam: Cam) -> Option<f32> {
     let fp = |i: usize| Some(f32::from_bits(FP_HIP[i].load(Ordering::Relaxed))).filter(|v| *v >= HIP_MIN);
@@ -383,9 +383,9 @@ wrapper!(hk_fin2, 2);
 
 // ---- the rows' texts on the page ----
 
-/// The rows' title and description hashes: `H_TEXT_BASE + 2 * cam` and the next one.
+/// the rows' title and description hashes: `H_TEXT_BASE + 2 * cam` and the next one.
 pub const H_TEXT_BASE: u32 = 0x5056_0230;
-/// The degree sign every label and description uses.
+/// the degree sign every label and description uses.
 const DEG: &str = "\u{b0}";
 
 pub fn title_hash(cam: Cam) -> u32 {
@@ -396,7 +396,7 @@ pub fn desc_hash(cam: Cam) -> u32 {
     title_hash(cam) + 1
 }
 
-/// The label the rows' stepper shows at `index` (0-based), as the page's own steppers write it.
+/// the label the rows' stepper shows at `index` (0-based), as the page's own steppers write it.
 pub fn stepper_label(index: usize) -> Option<&'static [u8]> {
     static LABELS: std::sync::OnceLock<Vec<Box<[u8]>>> = std::sync::OnceLock::new();
     let labels = LABELS.get_or_init(|| {
@@ -413,7 +413,7 @@ pub fn stepper_label(index: usize) -> Option<&'static [u8]> {
     labels.get(index).map(|label| &label[..])
 }
 
-/// A row's description: what the degrees mean, and the title's own hipfire view for that camera, as seen this run
+/// a row's description: what the degrees mean, and the title's own hipfire view for that camera, as seen this run
 /// when it has been.
 pub fn description(cam: Cam, seen: Option<f32>) -> String {
     let view = match cam {
@@ -433,14 +433,14 @@ pub fn description(cam: Cam, seen: Option<f32>) -> String {
     }
 }
 
-/// A text the page asks for by hash: a row's title or description.
+/// a text the page asks for by hash: a row's title or description.
 pub fn text(hash: u32) -> Option<String> {
     let index = hash.checked_sub(H_TEXT_BASE)? as usize;
     let cam = *Cam::ALL.get(index / 2)?;
     Some(if index.is_multiple_of(2) { cam.title().to_owned() } else { description(cam, baseline(cam)) })
 }
 
-/// Logs a row's new value.
+/// logs a row's new value.
 pub fn note_changed(cam: Cam, deg: u32) {
     let shown = if deg == 0 { "Game default (title's FOV, nothing written)".to_owned() } else { format!("{deg} deg horizontal at 16:9") };
     super::log(&format!("gameplay fov: {} = {shown}", cam.title()));
@@ -503,8 +503,8 @@ pub fn install(base: usize) {
     }
 }
 
-/// Foot or vehicle: the local player's vehicle, read the way larp's `vehicle::seat` reads it (ported from Darner;
-/// GTA VI 1.0.2.1 offsets, the build whose camera routines matched above). Every read goes through [`sys::peek`],
+/// foot or vehicle: the local player's vehicle, read the way larp's `vehicle::seat` reads it (ported from Darner;
+/// GTA VI 1.0.2.1 offsets, the build whose camera routines matched above). every read goes through [`sys::peek`],
 /// so a stale pointer reads as "on foot" rather than faulting.
 mod context {
     use super::*;
@@ -540,7 +540,7 @@ mod context {
         sys::peek(at as usize, 8).map(|b| u64::from_le_bytes(b[..8].try_into().unwrap_or_default()))
     }
 
-    /// The ped component `comp_id` of the ped with `handle`.
+    /// the ped component `comp_id` of the ped with `handle`.
     fn ped_comp(base: u64, handle: u32, comp_id: usize) -> Option<u64> {
         if handle & 0x003e_0000 != 0x0006_0000 {
             return None;
@@ -572,7 +572,7 @@ mod context {
         ptr_ok(veh) && u8_at(veh + 0x30) == Some(ENTITY_TYPE_VEHICLE)
     }
 
-    /// Whether the local player is in a vehicle; `None` when there is no player to read.
+    /// whether the local player is in a vehicle; `None` when there is no player to read.
     pub fn in_vehicle_now(base: usize) -> Option<bool> {
         let base = base as u64;
         let player = u64_at(base + LOCAL_PLAYER as u64)?;
@@ -635,7 +635,7 @@ mod tests {
         assert!(close(hfov_to_vfov(90.0), 58.7155, 0.05));
         assert!(close(hfov_to_vfov(70.0), 42.98, 0.05));
         assert!(close(hfov_to_vfov(120.0), 88.497, 0.05));
-        // The measured third-person default.
+        // the measured third-person default.
         assert!(close(vfov_to_hfov(THIRD_FOOT_STOCK_VFOV), 78.7, 0.1), "{}", vfov_to_hfov(THIRD_FOOT_STOCK_VFOV));
         for h in [60.0, 79.4, 90.0, 110.0, 130.0] {
             assert!(close(vfov_to_hfov(hfov_to_vfov(h)), h, 1e-3), "{h}");
@@ -676,7 +676,7 @@ mod tests {
                 assert!(close(vfov_to_hfov(out), deg as f32, 0.01), "hip {hip} deg {deg}: {}", vfov_to_hfov(out));
             }
         }
-        // An unknown baseline takes the title's FOV as hipfire.
+        // an unknown baseline takes the title's FOV as hipfire.
         assert!(close(vfov_to_hfov(remap(50.0, f32::NAN, 100).unwrap()), 100.0, 0.01));
     }
 
@@ -726,17 +726,17 @@ mod tests {
         };
         run(&mut d, 52.0, 10.0);
         assert!(close(d.hip().unwrap(), 52.0, 1e-3));
-        // Aiming (below 35) never counts; a shorter sprint plateau does not win.
+        // aiming (below 35) never counts; a shorter sprint plateau does not win.
         run(&mut d, 32.8, 20.0);
         run(&mut d, 58.0, 5.0);
         assert!(close(d.hip().unwrap(), 52.0, 1e-3));
-        // A blend that never settles adds nothing.
+        // a blend that never settles adds nothing.
         for k in 0..600 {
             d.observe(40.0 + (k % 50) as f32 * 0.3, t);
             t += 1.0 / 60.0;
         }
         assert!(close(d.hip().unwrap(), 52.0, 1e-3));
-        // Without a seed nothing is known until a plateau is held.
+        // without a seed nothing is known until a plateau is held.
         let mut fresh = Dwell::new(None);
         fresh.observe(50.0, 0.0);
         fresh.observe(50.0, 0.5);

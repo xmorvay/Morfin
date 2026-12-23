@@ -1,4 +1,4 @@
-//! Pace animation frames on the window's monitor without changing system timer resolution.
+//! pace animation frames on the window's monitor without changing system timer resolution.
 use std::{
     io,
     ptr::{null, null_mut},
@@ -28,7 +28,7 @@ fn period(hz: u32) -> Duration {
 }
 
 fn next_deadline(due: Instant, now: Instant, step: Duration) -> Instant {
-    // Stay on the original time grid. Skip missed frames after a stall.
+    // stay on the original time grid. skip missed frames after a stall.
     let late = now.saturating_duration_since(due);
     now + step.saturating_sub(Duration::from_nanos(
         (late.as_nanos() % step.as_nanos()) as u64,
@@ -38,7 +38,7 @@ fn next_deadline(due: Instant, now: Instant, step: Duration) -> Instant {
 impl FrameClock {
     pub fn new(hwnd: HWND) -> Self {
         // SAFETY: unnamed, one-shot synchronization timer owned by this thread.
-        // The message wait below also works on systems without this timer flag.
+        // the message wait below also works on systems without this timer flag.
         let timer = unsafe {
             CreateWaitableTimerExW(
                 null(),
@@ -85,8 +85,8 @@ impl FrameClock {
         }
     }
 
-    // A slow GDI transfer must not starve input when a frame takes more than
-    // one refresh interval. Wait for the next slot instead of catching up.
+    // a slow GDI transfer must not starve input when a frame takes more than
+    // one refresh interval. wait for the next slot instead of catching up.
     pub fn presented(&mut self) {
         let now = Instant::now();
         if let Some(due) = self.next
@@ -99,7 +99,7 @@ impl FrameClock {
     pub fn event(&mut self, animating: bool) -> io::Result<Event> {
         let mut msg = MSG::default();
         // SAFETY: the message buffer and the optional timer live for the entire
-        // wait. No UI state is borrowed while Windows dispatches sent messages.
+        // wait. no UI state is borrowed while Windows dispatches sent messages.
         unsafe {
             if !animating {
                 self.next = None;
@@ -120,7 +120,7 @@ impl FrameClock {
                     return Ok(Event::Frame);
                 }
                 let left = due - now;
-                // Negative values are relative deadlines in units of 100 ns.
+                // negative values are relative deadlines in units of 100 ns.
                 let delay = -(left.as_nanos().div_ceil(100) as i64);
                 let armed = !self.timer.is_null()
                     && SetWaitableTimer(self.timer, &delay, 0, None, null(), 0) != 0;

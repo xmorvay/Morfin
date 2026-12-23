@@ -1,4 +1,4 @@
-//! Native pause settings for the temporary Windows backend.
+//! native pause settings for the temporary Windows backend.
 use super::hook::{hook_inline_n, hook_vtable_slot, read32, read64, rva_if_image};
 use super::sys;
 use std::sync::{
@@ -121,7 +121,7 @@ unsafe extern "win64" fn hk_populate_for_tab(items: usize, tab_id_ptr: *const u3
         unsafe { *tab_id_ptr }
     };
 
-    // Hide the tab from the input poll before native code frees its rows.
+    // hide the tab from the input poll before native code frees its rows.
     ACTIVE_TAB_ID.swap(0, Ordering::AcqRel);
     if let Ok(mut items_vec) = ACTIVE_TAB_ITEMS.lock() {
         items_vec.clear();
@@ -129,7 +129,7 @@ unsafe extern "win64" fn hk_populate_for_tab(items: usize, tab_id_ptr: *const u3
     if let Ok(mut rows) = TAB_TITLES.lock() {
         rows.clear();
     }
-    // Before the next tab's rows take these widgets; the ones that stay PengVIn rows are hidden again.
+    // before the next tab's rows take these widgets; the ones that stay PengVIn rows are hidden again.
     sync_totals(false);
     let zero: u32 = 0;
     orig(items, &zero);
@@ -269,7 +269,7 @@ pub fn install(base: usize, cave_cursor: &mut usize) {
         cave_cursor,
     );
 
-    // Intercepts every Restore dispatcher so PengVIn never resets the title's own settings.
+    // intercepts every Restore dispatcher so PengVIn never resets the title's own settings.
     hook_inline_n(
         "SettingsVM::RestoreFocused",
         base + FN_RESTORE_FOCUSED_RVA,

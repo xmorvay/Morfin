@@ -1,4 +1,4 @@
-//! Start the Windows validation backend with separate, user-writable state.
+//! start the Windows validation backend with separate, user-writable state.
 use crate::profile::Profile;
 use anyhow::{Context, Result, ensure};
 use std::{
@@ -19,8 +19,8 @@ fn configure_pacing(cmd: &mut Command, profile: &Profile, d3d12: bool) {
     if !d3d12 {
         return;
     }
-    // Match the two-frame policy in x64/vk/src/pacing.rs. Streamline can
-    // keep one image on screen while two copies are in flight. Keep Reflex
+    // match the two-frame policy in x64/vk/src/pacing.rs. Streamline can
+    // keep one image on screen while two copies are in flight. keep Reflex
     // and the frame cap independent of the queue depth.
     if profile.overlap_frames() {
         default(cmd, "MORFIN_SL_BUFFERS", "3");
@@ -59,8 +59,8 @@ pub fn preview_frame(folder: &Path, frame: u64) -> Result<()> {
     run_inner(folder, true, false, None, Some(frame))
 }
 
-// The Series X preset also changes texture streaming, shadows, lighting
-// and water simulation. Keep output size independent of that preset.
+// the Series X preset also changes texture streaming, shadows, lighting
+// and water simulation. keep output size independent of that preset.
 fn console_profile(requested: Option<&str>, d3d12: bool) -> &'static str {
     match (requested, d3d12) {
         (Some("series-x"), true) => "series-x",
@@ -68,8 +68,8 @@ fn console_profile(requested: Option<&str>, d3d12: bool) -> &'static str {
     }
 }
 
-// Output buffers are allocated before the in-game INI can resize them.
-// Keep explicit overrides scoped to the DirectX path.
+// output buffers are allocated before the in-game INI can resize them.
+// keep explicit overrides scoped to the DirectX path.
 fn output_size<'a>(
     requested: Option<&'a str>,
     console: &str,
@@ -193,7 +193,7 @@ fn run_inner(
 
 fn configure_renderer(cmd: &mut Command, compose: bool, world: Option<&str>) {
     cmd.env("MORFIN_VK_COMPOSE", if compose { "1" } else { "0" });
-    // Do not let an inherited world mode override an explicit renderer switch.
+    // do not let an inherited world mode override an explicit renderer switch.
     cmd.env_remove("MORFIN_VK_WORLD");
     if let Some(mode) = world.filter(|_| compose) {
         cmd.env("MORFIN_VK_WORLD", mode).env("MORFIN_RT", "hardware");

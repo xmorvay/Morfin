@@ -1,4 +1,4 @@
-//! Interpolate already rendered frames. Idle windows have no timer and do no drawing.
+//! interpolate already rendered frames. idle windows have no timer and do no drawing.
 use crate::{
     options::Tab,
     ui::{Action, Layout, Spot, View, tab_index},
@@ -168,7 +168,7 @@ impl Motion {
     }
 
     fn advance(&mut self, view: &mut View, now: Instant) {
-        // Restore only rows affected by the last pointer frame. The page's
+        // restore only rows affected by the last pointer frame. the page's
         // timeline proceeds independently, even while the pointer changes rows.
         for light in &self.lights {
             light.spot.restore(&mut self.frame.pixels, view);
@@ -209,7 +209,7 @@ impl Motion {
             Effect::Open => layout.scale * 12. * (1. - ease),
             Effect::Close => layout.scale * 9. * t * t,
             Effect::Slide(start, end) => {
-                // Settle gently at the destination, including mid-slide reversals.
+                // settle gently at the destination, including mid-slide reversals.
                 let progress = 1. - (1. - t).powi(3) * (1. + 1.6 * t);
                 let x = start + (end - start) * progress;
                 self.tab_position = Some(x);
@@ -238,8 +238,8 @@ impl Motion {
             let mut old = &self.previous[at..at + stride];
             let mut next = &view.pixels[at..at + stride];
             if shift > 0. && y >= top && y < bottom + shift.ceil() as i32 {
-                // Subpixel travel matters when a 12 px lift spans 55+ refreshes.
-                // Only one surface moves, so reuse a single interpolated row.
+                // subpixel travel matters when a 12 px lift spans 55+ refreshes.
+                // only one surface moves, so reuse a single interpolated row.
                 let opening = matches!(self.effect, Effect::Open);
                 let src = if opening {
                     &view.pixels
@@ -264,7 +264,7 @@ impl Motion {
                 continue;
             }
             if sliding && y >= bar1 && y < bottom {
-                // Fade through the glass instead of drawing two sets of text over one another.
+                // fade through the glass instead of drawing two sets of text over one another.
                 let empty = &view.sheet[at..at + stride];
                 if t < 0.32 {
                     blend(old, empty, out, (t / 0.32 * 256.).round() as u16);

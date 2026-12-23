@@ -179,7 +179,7 @@ fn probe() -> GpuCaps {
             Verdict::ok()
         }
     } else {
-        // Supported on AMD RDNA 2/3/4 hardware (e.g. RX 7900 XTX RDNA 3 via PengVIn FSR 4 / CrossScaler)
+        // supported on AMD RDNA 2/3/4 hardware (e.g. RX 7900 XTX RDNA 3 via PengVIn FSR 4 / CrossScaler)
         Verdict::ok()
     };
 

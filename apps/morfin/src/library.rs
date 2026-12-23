@@ -1,4 +1,4 @@
-//! Game locations belong to the Windows account, never to a portable package.
+//! game locations belong to the Windows account, never to a portable package.
 use anyhow::{Context, Result};
 use std::{
     env, fs,
@@ -70,7 +70,7 @@ pub fn choose() -> Result<Option<PathBuf>> {
         }
     }
     // SAFETY: the modal picker and all COM objects stay on the window thread.
-    // The shell owns the PIDL. GetDisplayName returns a caller-owned UTF-16 string.
+    // the shell owns the PIDL. GetDisplayName returns a caller-owned UTF-16 string.
     let path = unsafe {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
         let _apartment = Apartment;

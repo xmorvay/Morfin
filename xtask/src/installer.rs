@@ -1,7 +1,7 @@
-//! Per-user installer built from the exact portable ZIP published with the release.
-//! Set MORFIN_BUNDLE_ZIP to the absolute path of Morfin-<version>-win-x64.zip,
+//! per-user installer built from the exact portable ZIP published with the release.
+//! set MORFIN_BUNDLE_ZIP to the absolute path of Morfin-<version>-win-x64.zip,
 //! then run cargo build --locked --release -p xtask --features installer --bin morfin-installer.
-//! The ZIP must have a single Morfin/ root, with paths relative to the staged package.
+//! the ZIP must have a single Morfin/ root, with paths relative to the staged package.
 mod runtimes;
 
 use anyhow::{Context, Result, ensure};
@@ -22,7 +22,7 @@ const PAYLOAD: &[u8] = &[];
 #[derive(Parser)]
 #[command(name = "Morfin Setup", version)]
 struct Options {
-    /// Unpack the portable files to a new folder without downloading or launching anything.
+    /// unpack the portable files to a new folder without downloading or launching anything.
     #[arg(long, value_name = "FOLDER")]
     extract: Option<PathBuf>,
 }
@@ -101,7 +101,7 @@ fn run(options: Options) -> Result<()> {
         .join("Programs/Morfin")
         .join(VERSION);
     if dir.try_exists()? {
-        // Only reuse a folder if it contains this installer’s own binaries.
+        // only reuse a folder if it contains this installer’s own binaries.
         let mut zip = zip::ZipArchive::new(Cursor::new(PAYLOAD))?;
         for name in ["Morfin.exe", "MorfinLauncher.exe", "MorfinSetup.exe"] {
             let mut file = zip.by_name(&format!("Morfin/{name}"))?;

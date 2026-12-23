@@ -1,4 +1,4 @@
-//! Shared launch and host validation. Only extend the existing 1–10 range
+//! shared launch and host validation. only extend the existing 1–10 range
 //! in quarter steps so that a small tree adjustment need not double its reach.
 pub const MIN: f32 = 1.0;
 pub const MAX: f32 = 10.0;

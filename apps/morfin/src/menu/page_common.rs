@@ -1,4 +1,4 @@
-// Shared native SettingsVM layout, binding and widget lifetime logic.
+// shared native SettingsVM layout, binding and widget lifetime logic.
 const VT_SETTINGS_APP_RVA: usize = 0x61b31e0;
 const SLOT_SETTINGS_ON_EXIT: usize = 12; // +0x60
 const FN_SETTINGS_ON_EXIT_RVA: usize = 0x2350ec0;
@@ -14,7 +14,7 @@ const FN_UIFLOW_TRIGGER_EVENT_RVA: usize = 0x4043390;
 const FN_POPULATE_TABS_RVA: usize = 0x23a5590;
 const FN_POPULATE_FOR_TAB_RVA: usize = 0x239d470;
 const FN_SELECT_TAB_RVA: usize = 0x239d1b0;
-// Reads the focused row's title, description and grey-out reason into the panel; the title calls it on each focus move.
+// reads the focused row's title, description and grey-out reason into the panel; the title calls it on each focus move.
 const FN_REFRESH_INFO_RVA: usize = 0x239b480;
 const FN_RESTORE_FOCUSED_RVA: usize = 0x23a70b0;
 const FN_RESTORE_ALL_UI_RVA: usize = 0x23ad1c0;
@@ -76,7 +76,7 @@ const TAB_LAYOUT_LIST: u32 = 0xe4df46d5;
 const TAB_RESET_PROP_HASH: u32 = 0xb565da65;
 const SETTINGS_PAGE_HEADER_HASH: u32 = 0x7021d371;
 
-/// The title sorts a section's rows by priority, descending.
+/// the title sorts a section's rows by priority, descending.
 const FIRST_PRIORITY: u32 = 1000;
 
 const TPL_BOOL: u32 = 0x21fd55a2;
@@ -101,7 +101,7 @@ const TAB_MODS_ID: u32 = 0x5056_1006;
 const TAB_INPUT_ID: u32 = 0x5056_1009;
 const TAB_OVERLAYS_ID: u32 = 0x5056_100b;
 
-// Graphics strings, each base plus an index: the group of a tab and section title, the row of a title and description.
+// graphics strings, each base plus an index: the group of a tab and section title, the row of a title and description.
 const H_GFX_GROUP: u32 = 0x5058_0000;
 const H_GFX_TITLE: u32 = 0x5059_0000;
 const H_GFX_DESC: u32 = 0x505a_0000;
@@ -129,9 +129,9 @@ static SETTINGS_ACCEPT_APP: AtomicUsize = AtomicUsize::new(0);
 static ACTIVE_TAB_ID: AtomicU32 = AtomicU32::new(0);
 static PENDING_UI_REFRESH: AtomicBool = AtomicBool::new(false);
 static PENDING_INFO_REFRESH: AtomicBool = AtomicBool::new(false);
-/// Updates left until the steppers are pushed again, restarted by every new row binding; 0 when none is due.
+/// updates left until the steppers are pushed again, restarted by every new row binding; 0 when none is due.
 static REPOLL_IN: AtomicU32 = AtomicU32::new(0);
-// A bound row's value is labelled only once its title is read and its widget laid out: push it again, then once more.
+// a bound row's value is labelled only once its title is read and its widget laid out: push it again, then once more.
 const REPOLL_PASS_UPDATES: u32 = 4;
 static PAGE_OPEN_COUNT: AtomicU64 = AtomicU64::new(0);
 
@@ -156,7 +156,7 @@ enum ItemKind {
     Action,
 }
 
-/// Indexed by `vm + 0x1b70`, the focused 0-based row index.
+/// indexed by `vm + 0x1b70`, the focused 0-based row index.
 static ACTIVE_TAB_ITEMS: Mutex<Vec<(u32, usize, ItemKind)>> = Mutex::new(Vec::new());
 
 /// `row_container_node -> sid`; the node is the single-row container (`w >= 1200 && 80 <= h <= 220`), never the shared `SettingsList`.
@@ -164,10 +164,10 @@ static ROW_SID_MAP: Mutex<Vec<(usize, u32)>> = Mutex::new(Vec::new());
 
 /// `(title_fwuiText_node, sid)` pairs: Scaleform calls `ApplyText` on row titles before layout sizes the containers, so `ROW_SID_MAP` resolves from these later.
 static ROW_TITLE_NODES: Mutex<Vec<(usize, u32)>> = Mutex::new(Vec::new());
-/// Stepper numerators met on PengVIn rows, each with the "/" and total nodes hidden beside it.
+/// stepper numerators met on PengVIn rows, each with the "/" and total nodes hidden beside it.
 static COUNTERS: Mutex<Vec<(usize, Option<[usize; 2]>)>> = Mutex::new(Vec::new());
 
-/// The rows of the tab on screen, as `title_row` reads them.
+/// the rows of the tab on screen, as `title_row` reads them.
 static TAB_TITLES: Mutex<Vec<(&[u8], Option<u32>)>> = Mutex::new(Vec::new());
 
 static mut VT_BASE_08: [usize; 5] = [0; 5];
@@ -216,7 +216,7 @@ struct PengItemHeader {
     _pad3b: [u8; 5],        // +0x3b..0x40
     /// +0x40..0x58: the native setting row's binding pointers, copied in by its constructor.
     /// visitor at `game+0x239b8d0`, taken when SettingsVM+0x370 is set, as it was from the pause
-    /// menu): they must stay zero here. A setting ID at +0x40 crashed opening the page (read at `1 + 8`).
+    /// menu): they must stay zero here. a setting ID at +0x40 crashed opening the page (read at `1 + 8`).
     _native40: [u64; 3],
     format_hash: u32,       // +0x58
     _pad5c: u32,            // +0x5c
@@ -330,14 +330,14 @@ pub fn is_active() -> bool {
     PENGVIN_PAGE_ACTIVE.load(Ordering::Acquire)
 }
 
-/// The row of the tab on screen titled `s`, with its setting if `override_choice_text` rewrites its values.
+/// the row of the tab on screen titled `s`, with its setting if `override_choice_text` rewrites its values.
 fn title_row(rows: &[(&[u8], Option<u32>)], s: &str) -> Option<Option<u32>> {
     rows.iter()
         .find(|(title, _)| title.strip_suffix(b"\0") == Some(s.as_bytes()))
         .map(|&(_, sid)| sid)
 }
 
-/// Records the setting of the row a node shows; widgets are recycled, so a node showing a row without one forgets it.
+/// records the setting of the row a node shows; widgets are recycled, so a node showing a row without one forgets it.
 fn note_row(map: &mut Vec<(usize, u32)>, node: usize, sid: Option<u32>) {
     match (map.iter().position(|e| e.0 == node), sid) {
         (Some(at), Some(sid)) => map[at].1 = sid,
@@ -380,7 +380,7 @@ fn note_counter(counters: &mut Vec<(usize, Option<[usize; 2]>)>, node: usize) {
     }
 }
 
-/// Hides the total of each numerator on a PengVIn row and shows it again once its widget is on another row.
+/// hides the total of each numerator on a PengVIn row and shows it again once its widget is on another row.
 /// `look_up` gives whether it is on one and its total's nodes, or None for a node that is no numerator any more.
 fn update_counters(
     counters: &mut Vec<(usize, Option<[usize; 2]>)>,
@@ -390,7 +390,7 @@ fn update_counters(
     counters.retain_mut(|(numerator, hidden)| {
         let found = look_up(*numerator);
         let hide = found.and_then(|(graphics, total)| graphics.then_some(total));
-        // Shown by the nodes remembered from hiding them: a numerator that fails the lookup no longer leads there.
+        // shown by the nodes remembered from hiding them: a numerator that fails the lookup no longer leads there.
         if *hidden != hide {
             (*hidden).into_iter().flatten().for_each(|node| set_visible(node, true));
         }
@@ -400,7 +400,7 @@ fn update_counters(
     });
 }
 
-/// Judged by the exact row alone, so a counter outside any row, like the list's own, is never hidden.
+/// judged by the exact row alone, so a counter outside any row, like the list's own, is never hidden.
 fn counter_on_own_row(node: usize) -> Option<(bool, [usize; 2])> {
     if read64(node).and_then(rva_if_image) != Some(VT_FWUI_TEXT_RVA) || !is_stepper_numerator(node) {
         return None;
@@ -412,17 +412,17 @@ fn counter_on_own_row(node: usize) -> Option<(bool, [usize; 2])> {
     Some((map.iter().any(|&(of, _)| Some(of) == row), total))
 }
 
-/// Shows or hides a counter's "/" or total; the arrows step the item, which this leaves alone.
+/// shows or hides a counter's "/" or total; the arrows step the item, which this leaves alone.
 fn set_total_node_visible(node: usize, visible: bool) {
-    // A remembered address may since hold something else.
+    // a remembered address may since hold something else.
     if read64(node).and_then(rva_if_image) == Some(VT_FWUI_TEXT_RVA) {
         super::menu::set_node_visible(node, visible);
     }
 }
 
-/// Brings every noted total in line with its row; `hide` false shows them all.
+/// brings every noted total in line with its row; `hide` false shows them all.
 fn sync_totals(hide: bool) {
-    // Taken out of the lock: showing a node runs title code, which may draw a text and note a counter.
+    // taken out of the lock: showing a node runs title code, which may draw a text and note a counter.
     let Ok(mut counters) = COUNTERS.lock().map(|mut counters| std::mem::take(&mut *counters)) else { return };
     let look_up = |node| counter_on_own_row(node).map(|(own, total)| (own && hide, total));
     update_counters(&mut counters, look_up, set_total_node_visible);
@@ -433,7 +433,7 @@ fn sync_totals(hide: bool) {
     }
 }
 
-/// Stops before the shared `SettingsList` (`h > 220`) so two rows never share a key in `ROW_SID_MAP`.
+/// stops before the shared `SettingsList` (`h > 220`) so two rows never share a key in `ROW_SID_MAP`.
 fn find_exact_row_node(node: usize) -> Option<usize> {
     let base = GAME_BASE.load(Ordering::Relaxed);
     if base == 0 || node < 0x10000 {
@@ -509,7 +509,7 @@ fn resolve_pending_title_rows() {
     }
 }
 
-/// Needs at least 2 distinct row titles registered, so a shared multi-row container is ambiguous rather than a wrong label.
+/// needs at least 2 distinct row titles registered, so a shared multi-row container is ambiguous rather than a wrong label.
 fn find_row_sid_by_lca(num_node: usize) -> Option<u32> {
     let titles: Vec<(usize, u32)> = ROW_TITLE_NODES
         .lock()
@@ -549,7 +549,7 @@ fn find_row_sid_by_lca(num_node: usize) -> Option<u32> {
     None
 }
 
-/// The setting of the row `node` is in, from the row titles seen so far.
+/// the setting of the row `node` is in, from the row titles seen so far.
 fn row_sid(node: usize) -> Option<u32> {
     resolve_pending_title_rows();
     if let Some(row) = find_exact_row_node(node)
@@ -610,7 +610,7 @@ unsafe extern "win64" fn dtor_action(this: *mut PengActionItem, flags: u32) -> *
     this
 }
 
-/// Where a value row keeps the widget path it pushes to; action rows push none.
+/// where a value row keeps the widget path it pushes to; action rows push none.
 unsafe fn binding<'a>(ptr: usize, kind: ItemKind) -> Option<(&'a mut u8, &'a mut FwuiPath)> {
     unsafe {
         match kind {
@@ -631,7 +631,7 @@ unsafe fn binding<'a>(ptr: usize, kind: ItemKind) -> Option<(&'a mut u8, &'a mut
     }
 }
 
-/// Widgets are recycled, so a binding takes its path from any other row, which then pushes nothing; true when new.
+/// widgets are recycled, so a binding takes its path from any other row, which then pushes nothing; true when new.
 unsafe fn claim_path(items: &[(u32, usize, ItemKind)], owner: usize, kind: ItemKind, src: usize) -> bool {
     unsafe {
         let Some((has_path, path)) = binding(owner, kind) else { return false };
@@ -744,7 +744,7 @@ unsafe fn push_item_to_section(base: usize, sec: *mut SectionVec, item: *mut u8)
                 && let Ok(mut rows) = TAB_TITLES.lock() {
                     rows.push((title, (rewrites_choice(kind, sid)).then_some(sid)));
                 }
-            // Push order is display order, which the focused row index into `ACTIVE_TAB_ITEMS` relies on.
+            // push order is display order, which the focused row index into `ACTIVE_TAB_ITEMS` relies on.
             (*item.cast::<PengItemHeader>()).priority = FIRST_PRIORITY - (*sec).count;
         }
         let s = &mut *sec;
@@ -779,7 +779,7 @@ unsafe fn repoll_active_tab_steppers() {
             if item.has_path != 0 {
                 item.saved_path.ptr = item.saved_path.data.as_ptr();
                 let path_ptr = (&item.saved_path as *const FwuiPath) as usize;
-                // Force a real value diff so the title's binding re-runs `fwuiText::ApplyText`.
+                // force a real value diff so the title's binding re-runs `fwuiText::ApplyText`.
                 item.value = item.value.wrapping_add(1);
                 item.val_minus_min = item.val_minus_min.wrapping_add(1);
                 push_binding_int(ptr as *mut PengIntItem, path_ptr);
@@ -823,7 +823,7 @@ unsafe extern "win64" fn hk_restore_all_ui(vm: usize) {
     orig(vm);
 }
 
-/// Restore Tab action (`0x23accd0`) -> resets ONLY settings on the current PengVIn tab!
+/// restore Tab action (`0x23accd0`) -> resets ONLY settings on the current PengVIn tab!
 unsafe extern "win64" fn hk_restore_tab_ui(vm: usize) {
     if PENGVIN_PAGE_ACTIVE.load(Ordering::Acquire) {
         restore_current_tab_items("RESTORE TAB");

@@ -25,13 +25,13 @@ include!("page_common.rs");
 fn rewrites_choice(kind: ItemKind, sid: u32) -> bool {
     kind == ItemKind::Int || sid == SID_FPS_CAP || PERCENT_ROWS.contains(&sid)
 }
-// Both the graphics groups and the listed settings use the same stepper callbacks
+// both the graphics groups and the listed settings use the same stepper callbacks
 // and store their row index in the low byte of the description hash.
 const STEPPER_ROWS: usize = KEYS.len() + graphics::LISTED.len();
 const _: () = assert!(STEPPER_ROWS <= 0x100);
 const GFX_MAX_CHOICES: u32 = 32;
 
-// Dynamic strings, setting IDs, and actions for native mods in Settings -> PengVIn -> Mods.
+// dynamic strings, setting IDs, and actions for native mods in Settings -> PengVIn -> Mods.
 const H_MOD_TEXT_BASE: u32 = 0x505c_0000;
 const SID_MOD_CONFIG_BASE: u32 = 0x4000_0000;
 const ACT_MOD_BUTTON_BASE: u32 = 0x505d_0000;
@@ -413,10 +413,10 @@ static PENGVIN_STRINGS: &[(u32, &[u8])] = &[
     (H_DIS_NEED_RT_CUSTOM, b"Requires Ray Tracing set to Custom.\0"),
 ];
 
-/// The strings the title keeps a pointer to beyond the static table: one copy of each text, never moved or freed.
+/// the strings the title keeps a pointer to beyond the static table: one copy of each text, never moved or freed.
 static TEXTS: Mutex<BTreeSet<&'static [u8]>> = Mutex::new(BTreeSet::new());
 
-/// The sliders of a multiplier or a share, which show their value as a percent, as the launcher does.
+/// the sliders of a multiplier or a share, which show their value as a percent, as the launcher does.
 const PERCENT_ROWS: [u32; 11] = [
     SID_MOUSE_SENSITIVITY,
     SID_AIM_SENSITIVITY,
@@ -431,7 +431,7 @@ const PERCENT_ROWS: [u32; 11] = [
     SID_LIGHT_BAR_BRIGHTNESS,
 ];
 
-/// A slider's value text as a percent: "1.25" is "125%".
+/// a slider's value text as a percent: "1.25" is "125%".
 fn percent_text(shown: &str) -> Option<String> {
     let value: f32 = shown.trim().parse().ok().filter(|v: &f32| v.is_finite())?;
     Some(format!("{}%", (value * 100.0).round()))
@@ -448,12 +448,12 @@ fn intern(text: &str) -> &'static [u8] {
     kept
 }
 
-/// A graphics row's description hash: the row in the low byte, its value above, so a new value is a new hash.
+/// a graphics row's description hash: the row in the low byte, its value above, so a new value is a new hash.
 fn graphics_desc(sid: u32, selected: usize) -> u32 {
     H_GFX_DESC | (selected as u32 & 0xff) << 8 | (sid - FIRST_SID)
 }
 
-/// The base of a graphics string hash and the group or row it names; none for a description of no list entry.
+/// the base of a graphics string hash and the group or row it names; none for a description of no list entry.
 fn graphics_hash(hash: u32) -> Option<(u32, u32)> {
     let (base, low) = (hash & 0xffff_0000, hash & 0xffff);
     match base {
@@ -473,9 +473,9 @@ fn graphics_text(hash: u32) -> Option<&'static [u8]> {
     Some(intern(&text))
 }
 
-/// Interned dynamic mod text hashes (`H_MOD_TEXT_BASE + index`), kept allocated for the process.
+/// interned dynamic mod text hashes (`H_MOD_TEXT_BASE + index`), kept allocated for the process.
 static MOD_TEXTS: Mutex<Vec<&'static [u8]>> = Mutex::new(Vec::new());
-/// Active mod choice stepper option labels, keyed by `SID_MOD_CONFIG_BASE + config_id`.
+/// active mod choice stepper option labels, keyed by `SID_MOD_CONFIG_BASE + config_id`.
 static MOD_CHOICE_OPTIONS: Mutex<BTreeMap<u32, Vec<&'static [u8]>>> = Mutex::new(BTreeMap::new());
 
 fn is_graphics_sid(sid: u32) -> bool {
@@ -522,7 +522,7 @@ fn mod_hotkey_title_action_id(hash: u32) -> Option<u32> {
     ((hash & 0xffff_0000) == H_MOD_HOTKEY_TITLE_BASE).then_some(hash & 0xffff)
 }
 
-/// Allocates a distinct C-string per `(action_id, text)` pair so two hotkey rows sharing identical
+/// allocates a distinct C-string per `(action_id, text)` pair so two hotkey rows sharing identical
 /// formatted text still have distinct pointers and never leak across repeated menu opens.
 fn mod_hotkey_cstr(action_id: u32, text: &str) -> &'static [u8] {
     let clean = if text.as_bytes().contains(&0) {
@@ -815,7 +815,7 @@ fn resolve_mod_hotkey_node(
     text_addr: usize,
     text: &str,
 ) -> Option<(u32, Option<&'static [u8]>)> {
-    // 1. Exact pointer identity from per-action `mod_hotkey_cstr` (immune to duplicate labels).
+    // 1. exact pointer identity from per-action `mod_hotkey_cstr` (immune to duplicate labels).
     let ptr_match = rows.iter().find(|r| {
         r.known_cstrs
             .iter()
@@ -825,7 +825,7 @@ fn resolve_mod_hotkey_node(
     let matched_row = if let Some(row) = ptr_match {
         Some(row)
     } else {
-        // 2. Existing binding on this node (or another text node inside the same row container)
+        // 2. existing binding on this node (or another text node inside the same row container)
         //    as long as the incoming text still belongs to that row.
         let existing_action = nodes
             .iter()
@@ -846,15 +846,15 @@ fn resolve_mod_hotkey_node(
                 .filter(|r| row_matches_text(r, text))
                 .collect();
             if matching.is_empty() {
-                // Node is showing a non-hotkey label (recycled widget): release any stale claim.
+                // node is showing a non-hotkey label (recycled widget): release any stale claim.
                 note_hotkey_node(nodes, node, None, None);
                 return None;
             }
             if matching.len() == 1 {
                 Some(matching[0])
             } else {
-                // Duplicate-label rows: claim the first matching row not already owned by another
-                // node/row container. If every duplicate is already owned elsewhere, refuse to
+                // duplicate-label rows: claim the first matching row not already owned by another
+                // node/row container. if every duplicate is already owned elsewhere, refuse to
                 // guess so another row's capture text is never mirrored here.
                 let is_claimed_elsewhere = |action_id: u32| {
                     nodes.iter().any(|entry| {
@@ -1035,7 +1035,7 @@ fn sync_or_refresh_mods_tab() {
     }
 }
 
-/// The text of one of the page's own title or static description hashes.
+/// the text of one of the page's own title or static description hashes.
 fn own_text(hash: u32) -> Option<&'static [u8]> {
     if hash & 0xffff_0000 == H_MOD_HOTKEY_TITLE_BASE {
         return mod_hotkey_title_bytes(hash);
@@ -1250,7 +1250,7 @@ static MOD_HOTKEY_TITLE_TEXTS: Mutex<BTreeMap<u32, &'static [u8]>> = Mutex::new(
 static ACTIVE_MOD_HOTKEY_ROWS: Mutex<Vec<ModHotkeyRowState>> = Mutex::new(Vec::new());
 static HOTKEY_TITLE_NODES: Mutex<Vec<HotkeyTitleNode>> = Mutex::new(Vec::new());
 
-/// Back on the page asks before it leaves while a picked resolution waits for its confirm, and not while the
+/// back on the page asks before it leaves while a picked resolution waits for its confirm, and not while the
 /// question is up (its own Back cancels it).
 fn back_asks_first() -> bool {
     if !is_active()
@@ -1278,7 +1278,7 @@ pub fn enter_pengvin_page() {
     ));
 }
 
-/// The FOV row with setting id `sid`.
+/// the FOV row with setting id `sid`.
 fn fov_cam(sid: u32) -> Option<gameplay_fov::Cam> {
     match sid {
         SID_FOV_THIRD_FOOT => Some(gameplay_fov::Cam::ThirdFoot),
@@ -1289,7 +1289,7 @@ fn fov_cam(sid: u32) -> Option<gameplay_fov::Cam> {
     }
 }
 
-/// A FOV row's setting id and the degrees the open page holds for it (0 = Game default).
+/// a FOV row's setting id and the degrees the open page holds for it (0 = Game default).
 fn fov_row(cam: gameplay_fov::Cam) -> (u32, u32) {
     let (sid, degrees) = match cam {
         gameplay_fov::Cam::ThirdFoot => (SID_FOV_THIRD_FOOT, draft::fov_third_foot()),
@@ -1403,7 +1403,7 @@ pub fn override_choice_text(node: usize, text_addr: usize) -> Option<&'static [u
         return None;
     }
 
-    // The Frame Rate Limit slider stands at an index into its caps: it shows the cap's FPS, and Off past the top. The
+    // the Frame Rate Limit slider stands at an index into its caps: it shows the cap's FPS, and Off past the top. the
     // value column is about 3 digits wide, so the word is short.
     if let Ok(position) = s.parse::<f32>()
         && row_sid(node) == Some(SID_FPS_CAP)
@@ -1681,7 +1681,7 @@ unsafe extern "win64" fn on_changed_bool(obs_at_60: usize) {
         SID_COLOUR_FILTER => { draft::set_colour_filter(v); "Colour Filter" }
         SID_SHOW_ADVANCED => {
             draft::set_advanced_graphics(v);
-            // The Graphics tab lists the advanced sections, or drops them, at once.
+            // the Graphics tab lists the advanced sections, or drops them, at once.
             PENDING_UI_REFRESH.store(true, Ordering::SeqCst);
             "Show Advanced"
         }
@@ -1989,7 +1989,7 @@ fn benchmark_reason_hash(why: String) -> u32 {
     let Ok(reason) = CString::new(why) else {
         return H_DIS_BENCHMARK;
     };
-    // Keep strings allocated because the native view can retain the CText pointer.
+    // keep strings allocated because the native view can retain the CText pointer.
     let mut reasons = BENCHMARK_REASONS.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(index) = reasons.iter().position(|existing| existing == &reason) {
         return H_BENCHMARK_REASON_BASE + index as u32;
@@ -2032,14 +2032,14 @@ fn new_benchmark_item(availability: BenchmarkAvailability) -> *mut u8 {
     item
 }
 
-/// The settings of group `group` of `GROUPS`.
+/// the settings of group `group` of `GROUPS`.
 fn group_sids(group: usize) -> std::ops::Range<u32> {
     let before: usize = GROUPS[..group].iter().map(|group| group.keys.len()).sum();
     let first = FIRST_SID + before as u32;
     first..first + GROUPS[group].keys.len() as u32
 }
 
-/// A graphics row is a stepper over its list; one a `--set` pins is greyed out, the footer naming why.
+/// a graphics row is a stepper over its list; one a `--set` pins is greyed out, the footer naming why.
 fn new_graphics_item(sid: u32, row: &MenuRow) -> *mut u8 {
     let index = sid - FIRST_SID;
     let last = row.labels.len() as i32 - 1;
@@ -2051,13 +2051,13 @@ fn graphics_loaded() -> bool {
     graphics::row(FIRST_SID).is_some()
 }
 
-/// Whether `key` of graphics group `group` gets a row there: group 0 is the preset, on top of the tab; the
+/// whether `key` of graphics group `group` gets a row there: group 0 is the preset, on top of the tab; the
 /// others list only what the layout leaves to Advanced, the rest having rows of their own elsewhere.
 fn graphics_row_shown(group: usize, key: &str) -> bool {
     group == 0 || crate::settings::layout::advanced(key)
 }
 
-/// The rows of group `group` as one section of the tab.
+/// the rows of group `group` as one section of the tab.
 unsafe fn push_graphics_group(base: usize, items: usize, group: usize, sort_order: u32) {
     if !graphics_loaded() {
         return;
@@ -2127,13 +2127,13 @@ unsafe extern "win64" fn hk_settings_on_exit(app: usize) {
             items.clear();
             items.shrink_to_fit();
         }
-        // The totals too while the nodes are still there: a pooled widget must not reach the stock menu without one.
+        // the totals too while the nodes are still there: a pooled widget must not reach the stock menu without one.
         sync_totals(false);
         if let Ok(mut counters) = COUNTERS.lock() {
             counters.clear();
             counters.shrink_to_fit();
         }
-        // Reset theme tracking before `orig(app)` frees the Settings page nodes, so freed `fwuiNode` pointers are never touched.
+        // reset theme tracking before `orig(app)` frees the Settings page nodes, so freed `fwuiNode` pointers are never touched.
         super::theme::on_settings_exit();
     }
 
@@ -2150,7 +2150,7 @@ unsafe extern "win64" fn hk_settings_on_exit(app: usize) {
     }
 }
 
-/// Runs `edit` on row `sid`; a graphics row's new value or help is read again, the tab staying as it is.
+/// runs `edit` on row `sid`; a graphics row's new value or help is read again, the tab staying as it is.
 fn edit_row<T>(sid: u32, edit: impl FnOnce() -> T) -> T {
     let shown = || is_graphics_sid(sid).then(|| graphics::row(sid)).flatten();
     let before = shown();
@@ -2165,10 +2165,10 @@ fn edit_row<T>(sid: u32, edit: impl FnOnce() -> T) -> T {
     out
 }
 
-/// Points a graphics row's description at what it shows now; true when the panel has to read it again.
+/// points a graphics row's description at what it shows now; true when the panel has to read it again.
 fn describe_value(hdr: &mut PengItemHeader, sid: u32, help_before: &str, row: &MenuRow) -> bool {
     let mut desc = graphics_desc(sid, row.selected);
-    // The panel skips a hash it holds: new help under the same value takes the last one, which no list reaches.
+    // the panel skips a hash it holds: new help under the same value takes the last one, which no list reaches.
     if row.help != help_before && desc == hdr.desc_hash {
         desc = graphics_desc(sid, GFX_MAX_CHOICES as usize - 1);
     }
@@ -2179,12 +2179,12 @@ fn sid_part(sid: u32) -> usize {
     (sid - SID_RT_REFLECTIONS) as usize
 }
 
-/// What the Ray Tracing row shows: Off for the whole run while the structures were not loaded.
+/// what the Ray Tracing row shows: Off for the whole run while the structures were not loaded.
 fn ray_tracing_shown() -> i32 {
     if morfin_gpu::host_rt::ray_tracing_loaded() { draft::ray_tracing() } else { 1 }
 }
 
-/// What a part's row shows: whether its rays are traced now, so On and Off show every part on and off.
+/// what a part's row shows: whether its rays are traced now, so On and Off show every part on and off.
 fn rt_part_shown(part: usize) -> bool {
     match ray_tracing_shown() {
         0 => true,
@@ -2193,7 +2193,7 @@ fn rt_part_shown(part: usize) -> bool {
     }
 }
 
-/// A part's row is switchable only in Custom, and says why not otherwise.
+/// a part's row is switchable only in Custom, and says why not otherwise.
 fn rt_part_lock() -> (bool, u32) {
     if !morfin_gpu::host_rt::ray_tracing_loaded() {
         (true, H_DIS_RT_NOT_LOADED)
@@ -2204,7 +2204,7 @@ fn rt_part_lock() -> (bool, u32) {
     }
 }
 
-/// The FSR 4 Model row takes changes only while AMD FSR 4 upscales.
+/// the FSR 4 Model row takes changes only while AMD FSR 4 upscales.
 fn fsr4_model_open(backend: i32) -> bool {
     backend == UpscalerBackend::Fsr4 as i32
 }
@@ -2300,7 +2300,7 @@ fn sync_dependent_rows_in_place() {
                     item.hdr.disabled_hash = reason;
                     item.max = new_max;
                     let target_val = draft::multiplier().min(new_max);
-                    // Force a diff on value & max_minus_min so the stepper denominator and label update in place.
+                    // force a diff on value & max_minus_min so the stepper denominator and label update in place.
                     item.value = target_val.wrapping_add(1);
                     item.val_minus_min = target_val.wrapping_add(1);
                     item.max_minus_min = new_max.wrapping_add(1);
@@ -2345,7 +2345,7 @@ fn sync_dependent_rows_in_place() {
     }
 }
 
-/// Focus has no callback we hook, so this samples it four times a second while the page is open and logs only moves.
+/// focus has no callback we hook, so this samples it four times a second while the page is open and logs only moves.
 fn probe_focused_row(app: usize) {
     static LAST: Mutex<(u32, i32, Option<std::time::Instant>)> = Mutex::new((0, -1, None));
     let now = std::time::Instant::now();
@@ -2380,8 +2380,8 @@ fn probe_focused_row(app: usize) {
 static LIVE_STATE: AtomicU32 = AtomicU32::new(0);
 static LIVE_TEXT: AtomicU32 = AtomicU32::new(0);
 
-/// What the rows of the open tab are built from: a change rebuilds the tab, which puts the focus back on its first
-/// row, so only what adds, removes or retitles a row is here. Run Benchmark checks again when pressed.
+/// what the rows of the open tab are built from: a change rebuilds the tab, which puts the focus back on its first
+/// row, so only what adds, removes or retitles a row is here. run Benchmark checks again when pressed.
 fn live_state() -> u32 {
     1 | ((draft::window_mode() as u32) << 1)
         | (u32::from(morfin_gpu::light::capturing()) << 5)
@@ -2389,7 +2389,7 @@ fn live_state() -> u32 {
         | (u32::from(config::frame_generation()) << 3)
 }
 
-/// What the descriptions are built from (VSync's advice): a change re-reads them and keeps the focus.
+/// what the descriptions are built from (VSync's advice): a change re-reads them and keeps the focus.
 fn live_text() -> u32 {
     let vsync = morfin_gpu::vk::swapchain::vsync_advice_context();
     let fixed_hz = match vsync.refresh {
@@ -2618,12 +2618,12 @@ unsafe fn push_item_in_place(ptr: usize, kind: ItemKind) {
     }
 }
 
-/// The Motion Blur Strength row's grey-out reason: it needs motion blur on.
+/// the Motion Blur Strength row's grey-out reason: it needs motion blur on.
 fn blur_scale_disabled(blur: bool) -> u32 {
     if blur { 0 } else { H_DIS_NEED_MBLUR }
 }
 
-/// Whether a performance overlay look row is greyed out, and the reason it shows: every look row needs the
+/// whether a performance overlay look row is greyed out, and the reason it shows: every look row needs the
 /// overlay on, the background row a level with a panel.
 fn perf_hud_row_disabled(sid: u32) -> (bool, u32) {
     if !draft::perf_hud_shown() {
@@ -2683,7 +2683,7 @@ fn restore_focused_item(vm: usize, tag: &str) {
     ));
 }
 
-/// Shows every row of the open tab as the settings hold it now, after a change made outside its own widget.
+/// shows every row of the open tab as the settings hold it now, after a change made outside its own widget.
 pub(super) fn show_tab_in_place() {
     let snapshot: Vec<(u32, usize, ItemKind)> = ACTIVE_TAB_ITEMS.lock().map(|v| v.clone()).unwrap_or_default();
     for (sid, ptr, kind) in snapshot {
@@ -2730,7 +2730,7 @@ fn restore_current_tab_items(tag: &str) {
     ));
 }
 
-/// The note a row's description gets when the value chosen now waits for the next launch.
+/// the note a row's description gets when the value chosen now waits for the next launch.
 fn boot_note(hash: u32) -> Option<String> {
     let st = super::boot_state()?;
     let current = match hash {
@@ -2802,7 +2802,7 @@ fn boot_note(hash: u32) -> Option<String> {
     Some(format!("Restart required. Current: {current}."))
 }
 
-/// The config.toml key of a row the menu shares with it.
+/// the config.toml key of a row the menu shares with it.
 fn shared_key(hash: u32) -> Option<&'static str> {
     match hash {
         H_DESC_WIN_MODE => Some(shared::FULLSCREEN),
@@ -2836,7 +2836,7 @@ fn shared_key(hash: u32) -> Option<&'static str> {
     }
 }
 
-/// The note a shared row's description gets when this run's `--set` gives its key.
+/// the note a shared row's description gets when this run's `--set` gives its key.
 fn pinned_note(hash: u32) -> Option<&'static str> {
     let key = shared_key(hash)?;
     let pinned = config::pinned(key)
@@ -2858,7 +2858,7 @@ fn dynamic_desc(hash: u32) -> Option<*const u8> {
     help_with_notes(help, &notes).map(|text| intern(&text).as_ptr())
 }
 
-/// A row's help, then its notes, one per line; `None` without notes, so the help shows as it is.
+/// a row's help, then its notes, one per line; `None` without notes, so the help shows as it is.
 fn help_with_notes(help: &str, notes: &[String]) -> Option<String> {
     if notes.is_empty() {
         return None;
@@ -2921,7 +2921,7 @@ unsafe extern "win64" fn hk_uiflow_trigger_event(flow: usize, event_hash: u32) -
     result
 }
 
-/// Each tab's id and title: the launcher's groups that have rows here, then Diagnostics when asked for.
+/// each tab's id and title: the launcher's groups that have rows here, then Diagnostics when asked for.
 fn menu_tabs(diagnostics: bool, mods: bool) -> impl Iterator<Item = (u32, u32)> {
     [
         (TAB_GENERAL_ID, H_TAB_GENERAL),
@@ -2935,7 +2935,7 @@ fn menu_tabs(diagnostics: bool, mods: bool) -> impl Iterator<Item = (u32, u32)> 
         .chain(diagnostics.then_some((TAB_ADVANCED_ID, H_TAB_ADVANCED)))
 }
 
-/// The row of a setting the pause menu lists by its config key, pushed to `section` when it loaded.
+/// the row of a setting the pause menu lists by its config key, pushed to `section` when it loaded.
 unsafe fn push_listed(base: usize, section: *mut SectionVec, key: &str) {
     if let Some(sid) = graphics::listed_sid(key)
         && let Some(row) = graphics::row(sid)
@@ -2992,7 +2992,7 @@ unsafe extern "win64" fn hk_populate_for_tab(items: usize, tab_id_ptr: *const u3
     }
     let tab_id = if tab_id_ptr.is_null() { 0 } else { unsafe { *tab_id_ptr } };
 
-    // Hide the tab from the input poll before native code frees its rows.
+    // hide the tab from the input poll before native code frees its rows.
     let prev_tab = ACTIVE_TAB_ID.swap(0, Ordering::AcqRel);
     if let Ok(mut items_vec) = ACTIVE_TAB_ITEMS.lock() {
         items_vec.clear();
@@ -3000,7 +3000,7 @@ unsafe extern "win64" fn hk_populate_for_tab(items: usize, tab_id_ptr: *const u3
     if let Ok(mut rows) = TAB_TITLES.lock() {
         rows.clear();
     }
-    // Before the next tab's rows take these widgets; the ones that stay PengVIn rows are hidden again.
+    // before the next tab's rows take these widgets; the ones that stay PengVIn rows are hidden again.
     sync_totals(false);
     let zero: u32 = 0;
     orig(items, &zero);
@@ -3096,7 +3096,7 @@ unsafe extern "win64" fn hk_populate_for_tab(items: usize, tab_id_ptr: *const u3
                 push_item_to_section(base, s1, new_int_item(H_OPT_UPS_ACTIVE, H_DESC_UPS_ACTIVE, SID_UPS_ACTIVE, upscaler_compact_idx(active_ups), 0, ups_max, 1, false, 0));
                 push_item_to_section(base, s1, new_int_item(H_OPT_UPS_QUAL, H_DESC_UPS_QUAL, SID_UPS_QUAL, draft::quality(), 0, draft::quality_last(), 1, ups_is_off, H_DIS_UPS_OFF));
                 push_listed(base, s1, "display.render_scale");
-                // With the upscaler off at launch AMD's DLL loads at its first use, so the row stands on FidelityFX serving.
+                // with the upscaler off at launch AMD's DLL loads at its first use, so the row stands on FidelityFX serving.
                 if pengvin_hle::modules::fidelityfx::models::hooked() || pengvin_hle::modules::fidelityfx::serving() {
                     push_item_to_section(base, s1, new_int_item(H_OPT_FSR4_MODEL, H_DESC_FSR4_MODEL, SID_FSR4_MODEL, draft::fsr4_model(),
                         0, LBL_FSR4_MODEL.len() as i32 - 1, 1, !fsr4_model_open(active_ups), H_DIS_NEED_FSR4));
@@ -3581,7 +3581,7 @@ pub fn install(base: usize, cave_cursor: &mut usize) {
     hook_inline_n("SettingsVM::PopulateTabs", base + FN_POPULATE_TABS_RVA, &[0x56, 0x57, 0x48, 0x83, 0xec, 0x58], hk_populate_tabs as *const () as usize, &ORIG_POPULATE_TABS, cave_cursor);
     hook_inline_n("SettingsItems::PopulateForTab", base + FN_POPULATE_FOR_TAB_RVA, &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54], hk_populate_for_tab as *const () as usize, &ORIG_POPULATE_FOR_TAB, cave_cursor);
 
-    // Intercepts every Restore dispatcher so PengVIn never resets the title's own settings.
+    // intercepts every Restore dispatcher so PengVIn never resets the title's own settings.
     hook_inline_n("SettingsVM::RestoreFocused", base + FN_RESTORE_FOCUSED_RVA, &[0x56, 0x57, 0x48, 0x83, 0xec, 0x58], hk_restore_focused as *const () as usize, &ORIG_RESTORE_FOCUSED, cave_cursor);
     hook_inline_n("SettingsVM::RestoreAllUI", base + FN_RESTORE_ALL_UI_RVA, &[0x56, 0x57, 0x53, 0x48, 0x83, 0xec, 0x30], hk_restore_all_ui as *const () as usize, &ORIG_RESTORE_ALL_UI, cave_cursor);
     hook_inline_n("SettingsVM::RestoreTabUI", base + FN_RESTORE_TAB_UI_RVA, &[0x56, 0x57, 0x48, 0x83, 0xec, 0x28], hk_restore_tab_ui as *const () as usize, &ORIG_RESTORE_TAB_UI, cave_cursor);
@@ -3625,14 +3625,14 @@ mod tests {
 
     #[test]
     fn the_graphics_tab_lists_the_preset_and_leaves_placed_rows_to_their_sections() {
-        // Group by group, the keys the tab lists through its graphics groups.
+        // group by group, the keys the tab lists through its graphics groups.
         let shown: Vec<&str> = GROUPS
             .iter()
             .enumerate()
             .flat_map(|(group, g)| g.keys.iter().filter(move |key| graphics_row_shown(group, key)).copied())
             .collect();
         assert!(shown.contains(&"graphics.preset"), "the preset row is missing from the Graphics tab");
-        // Level of Detail has its own row under Detail, so the advanced Lighting/World lists leave it out.
+        // level of Detail has its own row under Detail, so the advanced Lighting/World lists leave it out.
         assert!(!shown.contains(&"graphics.lod_scale"));
         assert!(shown.contains(&"graphics.ambient_lighting_quality"));
     }
@@ -3685,7 +3685,7 @@ mod tests {
         let resolved = crate::settings::resolve(Some(&file), None, &[]).expect("resolves");
         for row in crate::graphics_ui::rows(&resolved).expect("rows") {
             let listed = row.options().0.len() as u32;
-            // Room for the two values a config can add to a list: its own and the base's.
+            // room for the two values a config can add to a list: its own and the base's.
             assert!(listed + 2 < GFX_MAX_CHOICES, "{} lists {listed}", row.entry.key);
         }
     }
@@ -3696,7 +3696,7 @@ mod tests {
         note_counter(&mut counters, 0x1000);
         note_counter(&mut counters, 0x1000);
         let total = [0x2000, 0x3000];
-        // On a graphics row, still there, recycled onto another row, still there, back again, then lost to the lookup.
+        // on a graphics row, still there, recycled onto another row, still there, back again, then lost to the lookup.
         let steps = [
             (Some(true), Some(false)),
             (Some(true), Some(false)),
@@ -3819,7 +3819,7 @@ mod tests {
         assert_eq!(own_text(h1), Some(b"Example Native Mod\0".as_slice()));
         assert_eq!(own_text(h3), Some(b"Other Mod\0".as_slice()));
 
-        // Embedded NUL bytes are stripped rather than failing to allocate a C string.
+        // embedded NUL bytes are stripped rather than failing to allocate a C string.
         let nul_hash = mod_text_hash("bad\0text");
         assert_eq!(own_text(nul_hash), Some(b"badtext\0".as_slice()));
     }
@@ -3937,7 +3937,7 @@ mod tests {
         ];
         let mut nodes = Vec::new();
 
-        // Copied text buffers (unknown text_addr) claim unclaimed duplicate rows in order.
+        // copied text buffers (unknown text_addr) claim unclaimed duplicate rows in order.
         assert_eq!(
             resolve_mod_hotkey_node(&rows, &mut nodes, 0x1000, Some(0x2000), 0xdead, "Toggle  —  Unbound"),
             Some((101, None))
@@ -3947,7 +3947,7 @@ mod tests {
             Some((102, None))
         );
 
-        // Starting capture on action 101 must override only node 0x1000, never node 0x1001.
+        // starting capture on action 101 must override only node 0x1000, never node 0x1001.
         rows[0].current_cstr = capturing_a;
         rows[0].known_cstrs.push(capturing_a);
         assert_eq!(
@@ -3959,13 +3959,13 @@ mod tests {
             Some((102, None))
         );
 
-        // An unrelated third node with copied duplicate text must not mirror action 101's capture.
+        // an unrelated third node with copied duplicate text must not mirror action 101's capture.
         assert_eq!(
             resolve_mod_hotkey_node(&rows, &mut nodes, 0x1009, Some(0x2009), 0xdead, "Toggle  —  Unbound"),
             None
         );
 
-        // A second fwuiText inside the same row container as 0x1001 stays bound to action 102.
+        // a second fwuiText inside the same row container as 0x1001 stays bound to action 102.
         rows[1].current_cstr = capturing_b;
         rows[1].known_cstrs.push(capturing_b);
         assert_eq!(
@@ -3973,7 +3973,7 @@ mod tests {
             Some((102, Some(capturing_b)))
         );
 
-        // Exact pointer identity from `mod_hotkey_cstr` resolves action 102 even on an unseen node.
+        // exact pointer identity from `mod_hotkey_cstr` resolves action 102 even on an unseen node.
         assert_eq!(
             resolve_mod_hotkey_node(
                 &rows,
@@ -3986,7 +3986,7 @@ mod tests {
             Some((102, Some(capturing_b)))
         );
 
-        // Recycling node 0x1000 onto a non-hotkey label releases its claim on action 101.
+        // recycling node 0x1000 onto a non-hotkey label releases its claim on action 101.
         assert_eq!(
             resolve_mod_hotkey_node(&rows, &mut nodes, 0x1000, Some(0x2000), 0xdead, "Back to Mods"),
             None
@@ -4115,7 +4115,7 @@ mod tests {
         let (set, inherited) = ("Set here.", "From the base config.");
         let built = new_graphics_item(sid, &row(1, set));
         let mut item = unsafe { Box::from_raw(built.cast::<PengIntItem>()) };
-        // Restoring to a base of the same value rewords the help without moving the row, as does setting it again.
+        // restoring to a base of the same value rewords the help without moving the row, as does setting it again.
         let steps = [
             ("nothing changed", set, row(1, set), false),
             ("restored to the same value", set, row(1, inherited), true),
@@ -4147,7 +4147,7 @@ mod tests {
             let item = unsafe { Box::from_raw(new_graphics_item(FIRST_SID, &row).cast::<PengIntItem>()) };
             assert_eq!((item.value, item.min, item.max), (2, 0, 2));
             assert_eq!(item.hdr.state == 1, pinned);
-            // The footer has room for one line; the description, with the whole help, stays in its own panel.
+            // the footer has room for one line; the description, with the whole help, stays in its own panel.
             let footer = own_text(item.hdr.disabled_hash).map(|text| String::from_utf8_lossy(text).into_owned());
             assert_eq!(footer.as_deref(), pinned.then_some("Set by a launch option.\0"));
             assert_ne!(item.hdr.disabled_hash, item.hdr.desc_hash);

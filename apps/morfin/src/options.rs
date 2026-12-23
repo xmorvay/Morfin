@@ -1,4 +1,4 @@
-//! Edit only the selected entry. The launcher and the game share a graphics
+//! edit only the selected entry. the launcher and the game share a graphics
 //! catalog, an INI reader and the same per-title settings file.
 use crate::profile::Profile;
 use anyhow::{Context, Result, ensure};
@@ -57,7 +57,7 @@ const DISPLAY: &[(&str, &str)] = &[
     ("motion_blur", "Motion blur"),
     ("first_person", "First-person camera"),
 ];
-// Same steps as the mouse and keyboard menu in the Windows host.
+// same steps as the mouse and keyboard menu in the Windows host.
 const CONTROLS: &[(&str, &str, &[&str])] = &[
     (
         "AimSensitivity",

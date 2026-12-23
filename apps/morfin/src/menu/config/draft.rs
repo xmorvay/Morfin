@@ -27,7 +27,7 @@ fn edit(sid: u32, change: impl FnOnce(&mut Draft)) {
         let Some(draft) = draft.as_mut() else { return };
         change(draft);
     }
-    // The preview reads all three rows, so release the draft lock first.
+    // the preview reads all three rows, so release the draft lock first.
     if matches!(sid, ids::SID_LIGHT_BAR_COLOR | ids::SID_LIGHT_BAR_LEVEL | ids::SID_LIGHT_BAR_BRIGHTNESS) {
         preview_light_bar();
     }
@@ -87,7 +87,7 @@ macro_rules! rows {
                     draft.frame_gen_mode = Edit::Keep;
                 }
             });
-            // A graphics row applies from the next launch: its reset goes to config.toml now, not through the draft.
+            // a graphics row applies from the next launch: its reset goes to config.toml now, not through the draft.
             crate::pengvin_menu::graphics::sync_slider(sid, true);
             if crate::pengvin_menu::graphics::reset(sid).is_some() {
                 super::mark_dirty();
@@ -205,7 +205,7 @@ pub fn generation() -> i32 {
     }
 }
 
-/// The highest multiplier index (frames shown a title frame, less 2) backend `fg` takes; 0: none but 2x.
+/// the highest multiplier index (frames shown a title frame, less 2) backend `fg` takes; 0: none but 2x.
 pub fn multiplier_top(fg: i32) -> i32 {
     match fg {
         2..=5 => 4,
@@ -347,7 +347,7 @@ fn tree_lod_applies_on_exit_and_round_trips_independently_of_view_distance() {
     let picked = config::picked_lod_scale();
     let old = config::PENDING.lock().unwrap().changes.remove(shared::TREE_LOD);
     let was_dirty = config::CONFIG_DIRTY.load(Ordering::Acquire);
-    // Apply just the draft. The display callbacks in finish need a running title.
+    // apply just the draft. the display callbacks in finish need a running title.
     let apply = || {
         let pending = DRAFT.lock().unwrap().take().unwrap();
         pending.apply();

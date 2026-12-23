@@ -1,4 +1,4 @@
-//! The `[graphics]` rows of the PengVIn menu: read from config.toml when the menu opens, saved as its other settings are.
+//! the `[graphics]` rows of the PengVIn menu: read from config.toml when the menu opens, saved as its other settings are.
 
 use morfin_heart::config::{Entry, Origins, Section};
 use morfin_probe::Mutex;
@@ -8,17 +8,17 @@ use morfin_loader::graphics_settings::Preset;
 use crate::run::failure::Failure;
 use crate::settings::{self, Settings, Written};
 
-/// The row of `KEYS[0]`; the others follow in that order.
+/// the row of `KEYS[0]`; the others follow in that order.
 pub(super) const FIRST_SID: u32 = 100;
 
-/// One row as the page draws it.
+/// one row as the page draws it.
 pub(super) struct MenuRow {
     pub title: String,
     pub help: String,
     pub labels: Vec<String>,
-    /// The place in `labels` the row stands at.
+    /// the place in `labels` the row stands at.
     pub selected: usize,
-    /// A `--set` of this run gives the key.
+    /// a `--set` of this run gives the key.
     pub pinned: bool,
 }
 
@@ -27,13 +27,13 @@ struct Item {
     row: Row,
     picks: Vec<Pick>,
     selected: usize,
-    /// A `--set` of this run gives the key; the row then holds that value.
+    /// a `--set` of this run gives the key; the row then holds that value.
     pinned: bool,
 }
 
 static ROWS: Mutex<Vec<Item>> = Mutex::new(Vec::new());
 
-/// The settings the launcher shows that the pause menu has no row of its own for. Their rows follow the graphics
+/// the settings the launcher shows that the pause menu has no row of its own for. their rows follow the graphics
 /// ones, from `FIRST_SID + KEYS.len()`.
 pub(super) const LISTED: &[&str] = &[
     "audio.mute",
@@ -72,7 +72,7 @@ pub(super) const LISTED: &[&str] = &[
     "title.turkish_subtitles",
 ];
 
-/// The steps a listed number offers; `None` first is the unset value. Labels are percents for the scales.
+/// the steps a listed number offers; `None` first is the unset value. labels are percents for the scales.
 const LISTED_STEPS: &[(&str, &[f64], bool)] = &[
     ("display.frame_latency", &[1.0, 2.0], false),
     ("display.hdr_peak", &[400.0, 600.0, 800.0, 1000.0, 1500.0, 2000.0, 4000.0, 10000.0], false),
@@ -80,7 +80,7 @@ const LISTED_STEPS: &[(&str, &[f64], bool)] = &[
     ("display.render_scale", &[0.5, 0.6, 0.67, 0.75, 0.8, 0.9, 1.0], true),
 ];
 
-/// A row of [`LISTED`].
+/// a row of [`LISTED`].
 struct Listed {
     key: &'static str,
     entry: Entry,
@@ -91,7 +91,7 @@ struct Listed {
 
 static LISTED_ROWS: Mutex<Vec<Listed>> = Mutex::new(Vec::new());
 
-/// The rows of [`LISTED`] as `resolved` sets them.
+/// the rows of [`LISTED`] as `resolved` sets them.
 fn listed_rows(resolved: &settings::Resolved, pinned: &[String]) -> Vec<Listed> {
     let entries = resolved.entries();
     LISTED
@@ -118,7 +118,7 @@ fn listed_picks(entry: &Entry) -> Vec<Pick> {
                 .map_or((&[][..], false), |(_, steps, percent)| (*steps, *percent));
             let whole = entry.value.as_ref().is_some_and(toml::Value::is_integer);
             let unset = std::iter::once(Pick { value: None, label: "Auto".to_owned() }).filter(|_| entry.value.is_none() || !whole && optional(entry));
-            // A value the file holds off the steps stays a step of its own, so the row shows it and keeps it.
+            // a value the file holds off the steps stays a step of its own, so the row shows it and keeps it.
             let mut steps = steps.to_vec();
             if let Some(held) = entry.value.as_ref().and_then(toml::Value::as_float)
                 && !steps.is_empty()
@@ -137,13 +137,13 @@ fn listed_picks(entry: &Entry) -> Vec<Pick> {
     }
 }
 
-/// Whether the key may be left unset: an `Option` setting, which has no value until set.
+/// whether the key may be left unset: an `Option` setting, which has no value until set.
 fn optional(entry: &Entry) -> bool {
     matches!(entry.key.as_str(), "display.hdr_peak" | "display.hdr_ui_white" | "display.render_scale")
 }
 
 impl Listed {
-    /// The pick nearest `value`; the unset pick for none.
+    /// the pick nearest `value`; the unset pick for none.
     fn at(&self, value: Option<&toml::Value>) -> usize {
         let number = |value: &toml::Value| value.as_float().or_else(|| value.as_integer().map(|n| n as f64));
         match value {
@@ -189,21 +189,21 @@ impl Listed {
     }
 }
 
-/// The place of a listed row, from its setting id.
+/// the place of a listed row, from its setting id.
 fn listed_place(sid: u32) -> Option<usize> {
     let at = usize::try_from(sid.checked_sub(FIRST_SID + KEYS.len() as u32)?).ok()?;
     (at < LISTED.len()).then_some(at)
 }
 
-/// The setting id of `key`'s listed row.
+/// the setting id of `key`'s listed row.
 pub(super) fn listed_sid(key: &str) -> Option<u32> {
     let at = LISTED_ROWS.lock().ok()?.iter().position(|row| row.key == key)?;
     Some(FIRST_SID + (KEYS.len() + at) as u32)
 }
 
-/// Reads the rows again: the launcher or an editor may have written config.toml since.
+/// reads the rows again: the launcher or an editor may have written config.toml since.
 pub(super) fn reload() {
-    // A pick no save has reached yet would read back as the old value.
+    // a pick no save has reached yet would read back as the old value.
     super::config::write_back();
     let rows = match settings::written() {
         Some(written) => load(written, settings::get()).unwrap_or_else(|failure| {
@@ -239,10 +239,10 @@ pub(super) fn row(sid: u32) -> Option<MenuRow> {
     ROWS.lock().ok()?.get(at).map(Item::menu_row)
 }
 
-/// The preset pick waiting for the title's CONFIRM: the index on the preset row's list.
+/// the preset pick waiting for the title's CONFIRM: the index on the preset row's list.
 static ASKED_PRESET: Mutex<Option<usize>> = Mutex::new(None);
 
-/// Picks `index` of the row's labels and queues it for the next save. A preset pick sets every graphics setting,
+/// picks `index` of the row's labels and queues it for the next save. a preset pick sets every graphics setting,
 /// so it waits for the title's CONFIRM first.
 pub(super) fn choose(sid: u32, index: usize) {
     if let Some(at) = listed_place(sid) {
@@ -276,7 +276,7 @@ pub(super) fn choose(sid: u32, index: usize) {
     }
 }
 
-/// The title's answer to the preset question: CONFIRM sets the preset and every graphics setting to its values.
+/// the title's answer to the preset question: CONFIRM sets the preset and every graphics setting to its values.
 pub(super) fn answer_preset(confirmed: bool) {
     let asked = ASKED_PRESET.lock().ok().and_then(|mut asked| asked.take());
     let fill = asked.filter(|_| confirmed).and_then(|index| fill_preset(&mut ROWS.lock().ok()?, index));
@@ -324,7 +324,7 @@ fn number(value: &toml::Value) -> f32 {
     value.as_float().or_else(|| value.as_integer().map(|n| n as f64)).unwrap_or(1.0) as f32
 }
 
-/// Sets the preset at `index` of its row's list and every row to the value it gives; gives the writes.
+/// sets the preset at `index` of its row's list and every row to the value it gives; gives the writes.
 fn fill_preset(rows: &mut [Item], index: usize) -> Option<Vec<(&'static str, toml::Value)>> {
     let preset: Preset = rows.first()?.picks.get(index)?.value.clone()?.try_into().ok()?;
     let fill = graphics_ui::preset_fill(preset);
@@ -344,7 +344,7 @@ fn apply_live(key: &str, value: Option<&toml::Value>) {
     }
 }
 
-/// Queues the removal of the row's key and gives the key; None for a pinned row or one that is not a graphics one.
+/// queues the removal of the row's key and gives the key; None for a pinned row or one that is not a graphics one.
 pub(super) fn reset(sid: u32) -> Option<&'static str> {
     if let Some(at) = listed_place(sid) {
         let entries = entries(super::config::inherited_settings());
@@ -363,7 +363,7 @@ pub(super) fn reset(sid: u32) -> Option<&'static str> {
     Some(key)
 }
 
-/// Picks `index` on the row at `at` and gives the change to save.
+/// picks `index` on the row at `at` and gives the change to save.
 fn pick_at(
     rows: &mut [Item],
     at: usize,
@@ -375,7 +375,7 @@ fn pick_at(
     Some(change)
 }
 
-/// After the preset row changed, every row shows what it inherits from the new preset.
+/// after the preset row changed, every row shows what it inherits from the new preset.
 fn follow_preset(rows: &mut [Item], at: usize) {
     if KEYS[at] != "graphics.preset" {
         return;
@@ -392,7 +392,7 @@ fn follow_preset(rows: &mut [Item], at: usize) {
     mark_custom(rows);
 }
 
-/// Names the preset "Custom" while a row's value differs from it, and lists every row again.
+/// names the preset "Custom" while a row's value differs from it, and lists every row again.
 fn mark_custom(rows: &mut [Item]) {
     graphics_ui::mark_custom(rows.iter_mut().map(|item| &mut item.row));
     for item in rows {
@@ -400,7 +400,7 @@ fn mark_custom(rows: &mut [Item]) {
     }
 }
 
-/// The row's list minus the set copy of its unset value, unless selected: a preset pick overwrites both anyway.
+/// the row's list minus the set copy of its unset value, unless selected: a preset pick overwrites both anyway.
 fn options(row: &Row) -> (Vec<Pick>, usize) {
     let (mut picks, mut selected) = row.options();
     if picks.first().is_some_and(|pick| pick.value.is_none()) {
@@ -417,7 +417,7 @@ fn options(row: &Row) -> (Vec<Pick>, usize) {
     (picks, selected)
 }
 
-/// Moves the row at `at` to what removing its key leaves and gives the key: none if it is pinned or not loaded.
+/// moves the row at `at` to what removing its key leaves and gives the key: none if it is pinned or not loaded.
 fn restore(rows: &mut [Item], pinned: &[String], at: usize) -> Option<&'static str> {
     let key = KEYS[at];
     if pinned.iter().any(|pinned| pinned == key) {
@@ -434,15 +434,15 @@ fn place(sid: u32) -> Option<usize> {
     (at < KEYS.len()).then_some(at)
 }
 
-/// The rows of the run's file and profile; `booted` gives the values of the keys a `--set` pins.
+/// the rows of the run's file and profile; `booted` gives the values of the keys a `--set` pins.
 fn load(written: &Written, booted: &Settings) -> Result<Vec<Item>, Failure> {
     let resolved = settings::resolve_run(&written.file, written.profile.as_deref())?;
-    // Only a --set of title.console outranks the one the file gives now.
+    // only a --set of title.console outranks the one the file gives now.
     let console_pinned = written
         .pinned
         .iter()
         .any(|pinned| pinned == "title.console");
-    // A pinned console decides the preset with none set, as it did at boot.
+    // a pinned console decides the preset with none set, as it did at boot.
     let unset = matches!(resolved.origins.of("graphics.preset"), morfin_heart::config::Source::Default);
     let console_preset = console_pinned.then(|| settings::console_preset(booted.title.console));
     let booted = entries(booted);
@@ -458,7 +458,7 @@ fn load(written: &Written, booted: &Settings) -> Result<Vec<Item>, Failure> {
             }
             let pin = written.pinned.iter().any(|pinned| pinned == key);
             let pin = pin.then(|| value_of(&booted, key)).flatten();
-            // A locked row stands at what this run booted with; nothing of that is saved.
+            // a locked row stands at what this run booted with; nothing of that is saved.
             if let Some(value) = &pin {
                 row.put(Some(value));
             }
@@ -472,7 +472,7 @@ fn load(written: &Written, booted: &Settings) -> Result<Vec<Item>, Failure> {
             }
         })
         .collect();
-    // Unset rows take a pinned preset, not the saved one.
+    // unset rows take a pinned preset, not the saved one.
     follow_preset(&mut items, 0);
     Ok(items)
 }
@@ -513,7 +513,7 @@ impl Item {
         }
     }
 
-    /// Moves the row to `index` and gives the change to save: None when pinned, there already or out of the list.
+    /// moves the row to `index` and gives the change to save: None when pinned, there already or out of the list.
     fn choose(&mut self, index: usize) -> Option<(&'static str, Option<toml::Value>)> {
         if self.pinned || index == self.selected {
             return None;
@@ -702,7 +702,7 @@ mod tests {
             Some("p"),
             &[],
         );
-        // The preset goes last: until the other two go, their values make it custom.
+        // the preset goes last: until the other two go, their values make it custom.
         let cases = [
             ("graphics.local_shadow_quality", "High *"),
             ("graphics.lighting_quality", "Medium *"),
@@ -823,7 +823,7 @@ mod tests {
         ));
         pick(&mut items, "graphics.local_shadow_quality", "Ultra");
         assert!(warned(&mut items, "graphics.local_shadow_quality", "ultra"));
-        // A pick warns at once, before the next load.
+        // a pick warns at once, before the next load.
         pick(&mut items, "graphics.preset", "Xbox Series S");
         assert!(warned(&mut items, "graphics.preset", "series_s"));
     }
@@ -880,7 +880,7 @@ mod tests {
     fn a_pinned_row_shows_this_runs_value_and_keeps_the_saved_one() {
         const TEXT: &str = "[graphics]\npreset = \"ps5\"\nsubsurface_scatter_quality = \"high\"\n\
                             local_shadow_quality = \"ultra\"\nlod_scale = 1.5\n[profile.p.graphics]\n";
-        // The key, what --set gives it and the label the locked row then shows.
+        // the key, what --set gives it and the label the locked row then shows.
         let pins = [
             ("graphics.preset", "ps5_pro", "PS5 Pro"),
             ("graphics.subsurface_scatter_quality", "low", "Low"),
@@ -907,7 +907,7 @@ mod tests {
                 .collect();
             assert_eq!(restored.len(), KEYS.len() - pins.len(), "{profile:?}");
             for (key, _, want) in pins {
-                // The pinned rows differ from the PS5 Pro preset.
+                // the pinned rows differ from the PS5 Pro preset.
                 let shown_as = if key == "graphics.preset" { format!("Custom {want}") } else { want.to_owned() };
                 assert_eq!(shown(&mut items, key), shown_as, "{key} in {profile:?}");
                 let item = item(&mut items, key);
@@ -931,7 +931,7 @@ mod tests {
                 "graphics.global_illumination_quality",
                 "ultra"
             ));
-            // The pinned preset gives the unset rows: the saved PS5 leaves these shadows Low.
+            // the pinned preset gives the unset rows: the saved PS5 leaves these shadows Low.
             let unset = item(&mut items, "graphics.rt_local_shadows").menu_row();
             assert_eq!(unset.labels[unset.selected], "High *", "{profile:?}");
             assert!(
@@ -944,7 +944,7 @@ mod tests {
         assert_eq!(restore(&mut [], &[], 0), None, "no row is loaded");
     }
 
-    /// The rows of a run booted with `set` over the text `booted`, read after the file became `saved`.
+    /// the rows of a run booted with `set` over the text `booted`, read after the file became `saved`.
     fn reopened(booted: &str, set: Option<String>, saved: &str) -> (Written, Vec<Item>) {
         let tree = tree(booted, None, &[]);
         let flags: Vec<Flag> = set
@@ -964,7 +964,7 @@ mod tests {
             let preset = if preset.is_empty() { String::new() } else { format!("[graphics]\npreset = \"{preset}\"\n") };
             format!("[title]\nconsole = \"{console}\"\n{preset}")
         };
-        // The --set, the console saved since boot, the preset, then the row before and after removing the preset.
+        // the --set, the console saved since boot, the preset, then the row before and after removing the preset.
         let cases = [
             (Some("series-s"), "series-x", "", "0 *", "0 *"),
             (Some("series-x"), "series-s", "", "2 *", "2 *"),

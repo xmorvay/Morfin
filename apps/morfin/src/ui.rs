@@ -111,7 +111,7 @@ fn read(bytes: &[u8], at: usize) -> Color {
 fn put(bytes: &mut [u8], at: usize, c: Color) {
     bytes[at..at + 4].copy_from_slice(&[c[2], c[1], c[0], 255]);
 }
-/// The design uses 840 × 480 points. Scale glyphs and paths before rasterizing,
+/// the design uses 840 × 480 points. scale glyphs and paths before rasterizing,
 /// with independent anchors for the header, bottom dock and settings sheet.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Layout {
@@ -128,7 +128,7 @@ enum Anchor {
 }
 impl Layout {
     pub fn fit(width: i32, height: i32) -> Self {
-        // Bound the backing store on very large multi-monitor desktops.
+        // bound the backing store on very large multi-monitor desktops.
         let w = width.max(1) as f32;
         let h = height.max(1) as f32;
         let ratio = (9_000_000.0 / (w * h)).sqrt().min(1.);
@@ -231,7 +231,7 @@ fn coast(layout: Layout) -> Result<(Vec<u8>, Vec<u8>)> {
             put(px, 0, mix(c, WHITE, stars));
         }
     }
-    // Work at a fixed density in design points. A single bilinear expansion
+    // work at a fixed density in design points. a single bilinear expansion
     // avoids running the large blur kernel at the physical monitor resolution.
     let small_w = (w as f32 / (5. * layout.scale)).round().clamp(1., 1024.) as u32;
     let small_h = (h as f32 / (5. * layout.scale)).round().clamp(1., 1024.) as u32;
@@ -281,8 +281,8 @@ pub struct View {
     pub options: Options,
     pub focus: Option<usize>,
 }
-/// A highlight is drawn over the current frame, including an in-flight tab change.
-/// Moving within one control (e.g. from its left arrow to its right) keeps its light.
+/// a highlight is drawn over the current frame, including an in-flight tab change.
+/// moving within one control (e.g. from its left arrow to its right) keeps its light.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Spot(Box2);
 
@@ -296,7 +296,7 @@ impl Spot {
 
     pub fn draw(self, frame: &mut [u8], layout: Layout, level: f32) {
         let Box2(l, t, w, h, _) = self.0;
-        // A soft top light and a brighter glass rim. Leave the type in place so
+        // a soft top light and a brighter glass rim. leave the type in place so
         // the glyphs stay sharp even on fast direction changes.
         for y in t.max(0)..(t + h).min(layout.h) {
             let light = 0.18 - 0.08 * (y - t) as f32 / h as f32;
@@ -410,7 +410,7 @@ impl View {
                 let base = mix(orig, [13, 5, 8], 0.31 * shadow);
                 let mut c = match surface {
                     Surface::Glass => {
-                        // Sample a displaced copy of the scene near the rim, under the frosted tint.
+                        // sample a displaced copy of the scene near the rim, under the frosted tint.
                         let bend = (1. + d.min(0.) / (13. * scale)).max(0.).powi(2);
                         let sx = (x as f32 + (0.5 - u) * bend * 24. * scale)
                             .clamp(0., canvas.w as f32 - 1.)

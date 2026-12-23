@@ -33,12 +33,12 @@ const FN_MEM_ALLOC_RVA: usize = 0x4d9c140;
 
 const PAUSE_APP_HASH: u32 = 0x770f1a11;
 const PAUSE_PAGE_ID: u64 = 0xf513ba6d_770f1a11;
-/// The settings page, opened on its CONTROL SCHEME tab (the controller diagram).
+/// the settings page, opened on its CONTROL SCHEME tab (the controller diagram).
 const SETTINGS_PAGE_ID: u64 = 0xea876174_2e95ba1e;
 const LANDING_PAGE_ID: u64 = 0x44b19b07_9837fb2e;
 const PAUSE_GRID_ID: u64 = 0x10e9604e_770f1a11;
 const SETTINGS_ITEM_ID: u64 = 0xb662fc4e_770f1a11;
-/// The title's Store row, hidden: PengVIn runs the title offline.
+/// the title's Store row, hidden: PengVIn runs the title offline.
 const STORE_ITEM_ID: u64 = 0x557529ee_770f1a11;
 
 const ACCEPT_COMP_HASH: u32 = 0xc427433c;
@@ -49,14 +49,14 @@ const EXIT_EVENT_HASH: u32 = 0x45584954;
 const EXIT_ID_XOR: u32 = 0x45584954;
 const ACCOUNT_PICKER_COMP_HASH: u32 = 0x250caea6;
 const LANDING_EXIT_COMP_HASH: u32 = 0x5056_4558;
-/// The title's native `IB_EXIT` hold-B / hold-Circle / hold-Cancel UI action hash (`.data` +0x6969b10).
+/// the title's native `IB_EXIT` hold-B / hold-Circle / hold-Cancel UI action hash (`.data` +0x6969b10).
 const LANDING_EXIT_INPUT_HASH: u32 = 0x9304_938d;
 
 const GLOBAL_ALERT_MGR_RVA: usize = 0x9e24df8;
 const FN_ALERT_PUSH_AUTO_RVA: usize = 0x2359940;
 const FN_ALERT_ON_ACTION_RVA: usize = 0x2358620;
-const ALERT_ACT_PRIMARY: u32 = 0xbecd815a;   // Confirm (A / Enter)
-const ALERT_ACT_SECONDARY: u32 = 0x946f81f8; // Cancel  (B / Esc)
+const ALERT_ACT_PRIMARY: u32 = 0xbecd815a;   // confirm (A / Enter)
+const ALERT_ACT_SECONDARY: u32 = 0x946f81f8; // cancel  (B / Esc)
 
 const H_EXIT_TITLE: u32 = 0x5056_0801;
 const H_EXIT_BODY: u32 = 0x5056_0802;
@@ -104,7 +104,7 @@ static STORE_ITEM_NODE: AtomicUsize = AtomicUsize::new(0);
 static STORE_TEXT_NODE: AtomicUsize = AtomicUsize::new(0);
 static STORE_HIDDEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Forgets the Store row of a Pause page that went away, or before a new one is searched.
+/// forgets the Store row of a Pause page that went away, or before a new one is searched.
 fn forget_store_row() {
     STORE_ITEM_NODE.store(0, Ordering::Release);
     STORE_TEXT_NODE.store(0, Ordering::Release);
@@ -132,7 +132,7 @@ pub fn pause_opens() -> u64 {
     PAUSE_OPENS.load(Ordering::Relaxed)
 }
 
-/// The label for a cloned row's text node, and whether this is that row's first override since the Pause page attached.
+/// the label for a cloned row's text node, and whether this is that row's first override since the Pause page attached.
 pub fn sidebar_label_override(node: usize) -> Option<(&'static [u8], bool)> {
     if node == 0 {
         return None;
@@ -152,8 +152,8 @@ pub fn sidebar_label_override(node: usize) -> Option<(&'static [u8], bool)> {
     None
 }
 
-/// Hides the Store row when the title draws its label. The title shows its rows again after the page attaches,
-/// so hiding it there does not last. The grid lays out and moves focus over visible rows only.
+/// hides the Store row when the title draws its label. the title shows its rows again after the page attaches,
+/// so hiding it there does not last. the grid lays out and moves focus over visible rows only.
 pub fn note_store_text(node: usize) {
     if node == 0 || node != STORE_TEXT_NODE.load(Ordering::Acquire) {
         return;
@@ -170,7 +170,7 @@ pub fn note_store_text(node: usize) {
 
 static SETTINGS_TEXT_NODES_SEEN: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new());
 
-/// Logs, once per node per Pause open, a text node the title gives "Settings": the Settings row's own, or one the clones still carry.
+/// logs, once per node per Pause open, a text node the title gives "Settings": the Settings row's own, or one the clones still carry.
 pub fn note_settings_text(node: usize, disp: usize) {
     let Ok(mut seen) = SETTINGS_TEXT_NODES_SEEN.lock() else {
         return;
@@ -195,10 +195,10 @@ fn child_slot(node: usize, i: usize) -> Option<usize> {
     read64(ch_arr + i * 8).filter(|&ch| ch >= 0x10000)
 }
 
-/// The children of an attached `node` that name it as their parent, with their slots. `+0x168` (cap),
+/// the children of an attached `node` that name it as their parent, with their slots. `+0x168` (cap),
 /// `+0x16c` (count) and `+0x170` (array) are a child array only on containers: fwuiText's draw reads
 /// `+0x168` as a pointer, so on a text node they read a pointer's high half as a count and walk into
-/// other rows. Attaching a child writes its parent to the child's `+0x70` (`+0x669d40`), which no
+/// other rows. attaching a child writes its parent to the child's `+0x70` (`+0x669d40`), which no
 /// node reached that way carries.
 fn children(node: usize) -> Vec<(usize, usize)> {
     let nch = read32(node + 0x16c).unwrap_or(0) as usize;
@@ -246,7 +246,7 @@ fn find_node_dfs(root: usize, want_vt_rva: usize, want_id: u64, max_depth: usize
         .find_map(|(_, ch)| find_node_dfs(ch, want_vt_rva, want_id, max_depth - 1, visited))
 }
 
-/// Visits `clone` in step with `source`, the attached row it was deep-cloned from. A fresh clone's
+/// visits `clone` in step with `source`, the attached row it was deep-cloned from. a fresh clone's
 /// children do not name it at `+0x70` yet (that is written on attach), so which of its slots are
 /// children is taken from the source's, and each clone node must have its source node's vtable.
 fn walk_clone(source: usize, clone: usize, depth: usize, visit: &mut impl FnMut(usize, usize)) {
@@ -328,7 +328,7 @@ pub(super) fn trace_row_accept_behavior(row: usize) {
     );
 }
 
-/// The title's own setter, which returns at once when the node already is as asked.
+/// the title's own setter, which returns at once when the node already is as asked.
 pub(super) fn set_node_visible(node: usize, visible: bool) {
     let base = GAME_BASE.load(Ordering::Relaxed);
     if base == 0 || node < 0x10000 {
@@ -449,7 +449,7 @@ fn inject_pengvin_entry(page: usize) {
         return;
     }
 
-    // Pre-grow `grid->m_Children` ONCE for both PengVIn + Exit Game without freeing `.ymt`-owned `old_ptr`.
+    // pre-grow `grid->m_Children` ONCE for both PengVIn + Exit Game without freeing `.ymt`-owned `old_ptr`.
     let old_cap = read32(grid + 0x168).unwrap_or(0) as usize;
     let old_cnt = read32(grid + 0x16c).unwrap_or(0) as usize;
     let old_ptr = read64(grid + 0x170).unwrap_or(0);
@@ -525,7 +525,7 @@ fn inject_pengvin_entry(page: usize) {
     }
 }
 
-/// Per-page-id attach counts, so each page's boot order can be read from the event stream.
+/// per-page-id attach counts, so each page's boot order can be read from the event stream.
 #[derive(Default)]
 struct PageAttaches(std::collections::HashMap<u64, u64>);
 
@@ -552,7 +552,7 @@ fn report_page_attach(page: usize, id: u64) {
     );
 }
 
-/// Clones the landing page's native hotkey behavior and appends a hold-B `Exit Game` entry at the end of
+/// clones the landing page's native hotkey behavior and appends a hold-B `Exit Game` entry at the end of
 /// the page's component bag, so it registers last in the prompt bar (always furthest right).
 fn inject_landing_exit_prompt(page: usize) {
     let base = GAME_BASE.load(Ordering::Relaxed);
@@ -619,7 +619,7 @@ fn inject_landing_exit_prompt(page: usize) {
         return;
     }
 
-    // Configure the cloned hotkey for `IB_EXIT` (hold B / Circle / Cancel), label `H_EXIT_TITLE` ("EXIT GAME"),
+    // configure the cloned hotkey for `IB_EXIT` (hold B / Circle / Cancel), label `H_EXIT_TITLE` ("EXIT GAME"),
     // and flow event `EXIT_EVENT_HASH` (opens the Pause menu's Exit Game confirmation modal).
     unsafe {
         std::ptr::write_volatile((clone + 0x30) as *mut usize, bag);
@@ -801,7 +801,7 @@ unsafe extern "win64" fn hk_grid_dtor(grid: usize, flags: u32) -> usize {
 
 static LOGGED_EXIT_LAYOUT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Reads the label from a UI prompt descriptor's SSO string slot (`desc + 0x38`, flag byte at `+0x47`).
+/// reads the label from a UI prompt descriptor's SSO string slot (`desc + 0x38`, flag byte at `+0x47`).
 fn prompt_desc_label_matches(slot: &[u8; 16], expected: &[u8]) -> bool {
     let bytes = if (slot[15] as i8) < 0 {
         let end = slot.iter().position(|&b| b == 0).unwrap_or(15);
@@ -827,7 +827,7 @@ fn prompt_desc_label_matches(slot: &[u8; 16], expected: &[u8]) -> bool {
 }
 
 /// UI prompt bar sorts slots ascending by signed `i32` priority (`slot + 0x2e8`, copied from `desc + 0x88`),
-/// with slot 0 rendered furthest right. Pinning the landing screen's `EXIT GAME` prompt to `i32::MIN` keeps it
+/// with slot 0 rendered furthest right. pinning the landing screen's `EXIT GAME` prompt to `i32::MIN` keeps it
 /// furthest right regardless of what other prompts appear.
 unsafe extern "win64" fn hk_ui_prompt_submit(mgr: usize, is_new: u8, desc: usize, arg4: u8) {
     if LANDING_EXIT_BAG.load(Ordering::Acquire) != 0 && desc >= 0x10000 {
@@ -876,7 +876,7 @@ unsafe extern "win64" fn hk_get_layout_pos(node: usize, out_pos: *mut [f32; 2]) 
     }
 }
 
-/// The title's own alert with `title` and `body` over CONFIRM / CANCEL; 0 when its alert manager is not up yet.
+/// the title's own alert with `title` and `body` over CONFIRM / CANCEL; 0 when its alert manager is not up yet.
 fn push_confirm_alert(title: u32, body: u32) -> u64 {
     let base = GAME_BASE.load(Ordering::Relaxed);
     let mgr = if base == 0 { 0 } else { read64(base + GLOBAL_ALERT_MGR_RVA).unwrap_or(0) };
@@ -894,7 +894,7 @@ fn push_confirm_alert(title: u32, body: u32) -> u64 {
     };
     let push_auto: extern "win64" fn(usize, u32, u32, *const AlertButtons, u32) -> u64 =
         unsafe { std::mem::transmute(base + FN_ALERT_PUSH_AUTO_RVA) };
-    // Verified stock Pause/Settings dark alert backdrop (`0x9e2894f1` at +0x44cef5c) and boot/landing-safe
+    // verified stock Pause/Settings dark alert backdrop (`0x9e2894f1` at +0x44cef5c) and boot/landing-safe
     // alert backdrop (`0x87e45fb3` at +0x85e992 / +0x2358ff0), which uses a boot-resident asset before world
     // streaming is up so the modal renders immediately on the landing screen.
     const ALERT_STYLE_DARK: u32 = 0x9e28_94f1;
@@ -911,7 +911,7 @@ pub fn resolution_confirm_open() -> bool {
     RES_ALERT_HANDLE.load(Ordering::Acquire) != 0
 }
 
-/// Back on the PengVIn page with a changed resolution: CONFIRM applies it and leaves, CANCEL stays on the page.
+/// back on the PengVIn page with a changed resolution: CONFIRM applies it and leaves, CANCEL stays on the page.
 #[cfg(not(windows))]
 pub fn push_resolution_confirm_modal() {
     if resolution_confirm_open() {
@@ -929,7 +929,7 @@ pub fn push_resolution_confirm_modal() {
     super::log(&format!("[PengVIn] Resolution confirmation modal pushed (handle={handle:#x})"));
 }
 
-/// A preset picked on the Graphics tab: CONFIRM sets every graphics setting to its values, CANCEL keeps them.
+/// a preset picked on the Graphics tab: CONFIRM sets every graphics setting to its values, CANCEL keeps them.
 #[cfg(not(windows))]
 pub fn push_preset_confirm_modal() {
     if PRESET_ALERT_HANDLE.load(Ordering::Acquire) != 0 {
@@ -1032,8 +1032,8 @@ unsafe extern "win64" fn hk_trigger_flow_action(hash_ptr: *const u32, flow_ctx: 
     let orig: extern "win64" fn(*const u32, *const c_void, u32) -> u32 =
         unsafe { std::mem::transmute(ORIG_TRIGGER_FLOW.load(Ordering::Acquire)) };
     let hash = if hash_ptr.is_null() { None } else { Some(unsafe { *hash_ptr }) };
-    // A requested shortcut reuses the actual sidebar's live context on
-    // the UI thread. Do not store it or call title code on the input worker.
+    // a requested shortcut reuses the actual sidebar's live context on
+    // the UI thread. do not store it or call title code on the input worker.
     #[cfg(windows)]
     let hash = if flags == 8 && hash.is_some() && !flow_ctx.is_null()
         && pause_is_open() && morfin_host_hle::morfin_shortcut::consume_selection()

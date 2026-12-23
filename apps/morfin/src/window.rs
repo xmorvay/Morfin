@@ -1,4 +1,4 @@
-//! A GDI window keeps the DirectX route independent of the Vulkan loader.
+//! a GDI window keeps the DirectX route independent of the Vulkan loader.
 use crate::{
     Renderer, library,
     motion::Motion,
@@ -33,7 +33,7 @@ const LEAVE: u32 = 0x02A3; // WM_MOUSELEAVE
 const STYLE: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_THICKFRAME;
 
 unsafe extern "system" fn dispatch(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    // SAFETY: the thread dispatches messages only outside frame updates. The
+    // SAFETY: the thread dispatches messages only outside frame updates. the
     // descriptor is pinned until WM_DESTROY and always owns its pixel buffer.
     unsafe {
         match msg {
@@ -112,7 +112,7 @@ unsafe extern "system" fn dispatch(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
         DefWindowProcW(hwnd, msg, wp, lp)
     }
 }
-/// Size the client area in monitor pixels, leaving the taskbar and desktop visible.
+/// size the client area in monitor pixels, leaving the taskbar and desktop visible.
 fn initial_layout(work: RECT, dpi: u32) -> Layout {
     let width = (work.right - work.left).max(1) as f32 / W as f32;
     let height = (work.bottom - work.top).max(1) as f32 / H as f32;
@@ -132,7 +132,7 @@ fn center(work: RECT, w: i32, h: i32) -> (i32, i32) {
     )
 }
 fn work_area() -> Result<RECT> {
-    // SAFETY: both calls write to initialized stack structures. The primary
+    // SAFETY: both calls write to initialized stack structures. the primary
     // monitor is used if the cursor position cannot be queried.
     unsafe {
         let mut point = POINT::default();
@@ -188,7 +188,7 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
     let mut preparing: Option<std::thread::JoinHandle<Result<View>>> = None;
     let host = std::env::current_exe()?.with_file_name("Morfin.exe");
     // SAFETY: the class and message queue belong to this single-use launcher thread.
-    // The window is destroyed before the boxed frame descriptor.
+    // the window is destroyed before the boxed frame descriptor.
     unsafe {
         let instance = GetModuleHandleW(null());
         let name = w!("MorfinLauncher");
@@ -228,7 +228,7 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
             null(),
         ));
         ensure!(!win.0.is_null(), "Cannot open the launcher");
-        // Match the sky above the city. Older versions of Windows keep their native colors.
+        // match the sky above the city. older versions of Windows keep their native colors.
         for (attr, value) in [
             (DWMWA_USE_IMMERSIVE_DARK_MODE, 1u32),
             (DWMWA_CAPTION_COLOR, 0x0010_090e), // COLORREF, #0e0910
@@ -266,8 +266,8 @@ pub fn choose(mut mode: Renderer) -> Result<Option<(Renderer, PathBuf)>> {
             let resize_tick =
                 msg.message == WM_TIMER && msg.hwnd == win.0 && msg.wParam == RESIZE_TIMER;
             if msg.message == LAYOUT_CHANGED || resize_tick {
-                // Keep painting the last frame until the SVG and blurred surfaces are
-                // ready. Only one worker runs while resizing.
+                // keep painting the last frame until the SVG and blurred surfaces are
+                // ready. only one worker runs while resizing.
                 let next = Layout::fit(client.right, client.bottom);
                 let mut repaint = false;
                 if preparing.as_ref().is_some_and(|task| task.is_finished()) {

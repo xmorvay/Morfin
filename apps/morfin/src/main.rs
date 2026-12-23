@@ -1,4 +1,4 @@
-//! Native host tests are intentionally separate from launching the title.
+//! native host tests are intentionally separate from launching the title.
 #[cfg(windows)]
 mod bindings;
 #[cfg(windows)]
@@ -230,7 +230,7 @@ Omit the folder to open the launcher. In game, press Esc and choose Morfin."
     Ok(())
 }
 
-// Keep renderer selection consistent for the launcher and drag and drop.
+// keep renderer selection consistent for the launcher and drag and drop.
 #[cfg(windows)]
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 enum Renderer {

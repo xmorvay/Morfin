@@ -11,17 +11,17 @@ use clap::Parser;
 #[derive(Parser)]
 #[command(name = "cargo xtask", bin_name = "cargo xtask")]
 enum Task {
-    /// Verify and repair graphics and controller libraries in an existing installation.
+    /// verify and repair graphics and controller libraries in an existing installation.
     Runtimes {
         #[arg(long)]
         destination: Option<PathBuf>,
     },
-    /// Build the Windows runtime and launcher, then package a fresh install.
+    /// build the Windows runtime and launcher, then package a fresh install.
     Build {
-        /// New output folder (defaults to dist/Morfin).
+        /// new output folder (defaults to dist/Morfin).
         #[arg(long)]
         destination: Option<PathBuf>,
-        /// Package existing Release binaries without recompiling.
+        /// package existing Release binaries without recompiling.
         #[arg(long)]
         stage_only: bool,
     },
@@ -97,7 +97,7 @@ fn run(command: &mut Command, id: &str) -> Result<()> {
 }
 
 fn revision() -> Result<String> {
-    // Source ZIPs have no Git metadata, even when unpacked inside another repository.
+    // source ZIPs have no Git metadata, even when unpacked inside another repository.
     if !Path::new(".git").try_exists()? {
         return Ok("source".into());
     }

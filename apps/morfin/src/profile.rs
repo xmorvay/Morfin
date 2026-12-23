@@ -1,4 +1,4 @@
-//! Read existing portable overrides without changing the player's files.
+//! read existing portable overrides without changing the player's files.
 #[path = "tree_distance.rs"]
 mod tree_distance;
 use anyhow::{Context, Result};
