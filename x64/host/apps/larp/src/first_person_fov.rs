@@ -154,10 +154,10 @@ fn apply(lens: &mut f32, native: f32, horizontal: f32) {
 }
 
 unsafe extern "C" fn before_publish(regs: *mut Regs) {
-    let Some(horizontal) = larp_hle::settings::first_person_fov() else {
+    let Some(horizontal) = morfin_host_hle::settings::first_person_fov() else {
         return;
     };
-    if !larp_hle::firstperson::on() {
+    if !morfin_host_hle::firstperson::on() {
         return;
     }
     let base = BASE.load(Ordering::Acquire);

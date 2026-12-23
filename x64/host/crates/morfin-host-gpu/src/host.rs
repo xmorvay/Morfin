@@ -2184,7 +2184,7 @@ pub fn on_failure(report: fn(&str) -> !) {
 }
 
 /// What the runtime prints with the diagnostics report, after the GPU side's
-/// lines (`larp-hle`: the storage module's counts, the settings
+/// lines (`morfin-host-hle`: the storage module's counts, the settings
 /// manager's update), in the order they were added.
 static ON_REPORT: Mutex<Vec<fn()>> = Mutex::new(Vec::new());
 
@@ -2194,7 +2194,7 @@ pub fn on_report(report: fn()) {
 }
 
 /// What the runtime prints with each report in every build, release too
-/// (`larp-hle` gameinput's line).
+/// (`morfin-host-hle` gameinput's line).
 static ON_EVERY_REPORT: OnceLock<fn()> = OnceLock::new();
 
 /// Sets what the runtime prints with each report, in every build.
@@ -2203,7 +2203,7 @@ pub fn on_every_report(report: fn()) {
 }
 
 /// What each of the layer's threads that does a frame's work beside the
-/// title's threads calls first (`larp-hle`'s placement: binds it where
+/// title's threads calls first (`morfin-host-hle`'s placement: binds it where
 /// the title's threads run).
 static ON_FRAME_THREAD: OnceLock<fn()> = OnceLock::new();
 
@@ -19632,7 +19632,7 @@ mod window_close_tests {
 }
 
 /// What ends the run when the window the picture is shown in is gone
-/// ([`window_gone`]): the runtime's (`larp-hle` lifecycle: the title
+/// ([`window_gone`]): the runtime's (`morfin-host-hle` lifecycle: the title
 /// suspended as the console ends it, the pipeline cache saved, the process
 /// terminated).
 static ON_WINDOW_GONE: OnceLock<fn()> = OnceLock::new();
@@ -20824,7 +20824,7 @@ pub(crate) fn uav_barrier_for(resource: &ID3D12Resource) -> D3D12_RESOURCE_BARRI
     }
 }
 
-/// What the input side (`larp-hle` gameinput's mouse and keyboard) does
+/// What the input side (`morfin-host-hle` gameinput's mouse and keyboard) does
 /// with a window message: `Some(result)` when it handled it (the procedure
 /// returns that), `None` to go on.
 pub type WindowInput = fn(hwnd: *mut std::ffi::c_void, message: u32, wparam: usize, lparam: isize) -> Option<isize>;
@@ -20836,7 +20836,7 @@ pub fn on_window_input(f: WindowInput) {
     let _ = WINDOW_INPUT.set(f);
 }
 
-/// For the procedure of a window (the title's, through `larp-hle`, or
+/// For the procedure of a window (the title's, through `morfin-host-hle`, or
 /// ours), after [`alt_enter`]: what the input side made of `message`.
 pub fn window_input(hwnd: *mut std::ffi::c_void, message: u32, wparam: usize, lparam: isize) -> Option<isize> {
     WINDOW_INPUT.get().and_then(|f| f(hwnd, message, wparam, lparam))
@@ -20941,7 +20941,7 @@ pub fn display_mode_status() -> String {
     }
 }
 
-/// For the procedure of a window (the title's, through `larp-hle`, or
+/// For the procedure of a window (the title's, through `morfin-host-hle`, or
 /// ours), before anything else sees `message`: handles our display-mode
 /// message, topmost Z-order maintenance on `WM_ACTIVATE`, and Alt+Enter in
 /// the window the picture is shown in. Returns `true` when `message` was

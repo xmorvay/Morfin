@@ -14,7 +14,7 @@
 //! 3. map the DLLs the title ships beside it the same way
 //!    (`load_title_dlls`);
 //! 4. bind every import ourselves through an [`ImportResolver`], our
-//!    runtime (`larp-hle`), the host or the title's DLLs, and route
+//!    runtime (`morfin-host-hle`), the host or the title's DLLs, and route
 //!    anything unresolved to a generated stub that reports exactly what
 //!    was called;
 //! 5. initialise the title's DLLs, then run TLS callbacks and the entry

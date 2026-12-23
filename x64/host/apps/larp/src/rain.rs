@@ -655,7 +655,7 @@ impl Site {
 /// `STATE` serializes only Rust-side bookkeeping, not foreign game writers.
 pub(crate) unsafe fn tick() {
     let Some(site) = SITE.get() else { return };
-    let enabled = larp_hle::settings::rain_fix().unwrap_or(site.default_on);
+    let enabled = morfin_host_hle::settings::rain_fix().unwrap_or(site.default_on);
     let mut state = STATE.lock().unwrap_or_else(|e| e.into_inner());
     // SAFETY: SITE was validated at install and the caller keeps the records live.
     unsafe { tick_at(site, &mut state, enabled) }
@@ -760,9 +760,9 @@ pub(crate) fn install(hash: &str, base: usize, size: usize, weather_hooked: bool
         globals: w.globals,
         default_on,
     });
-    larp_hle::settings::set_rain_hook_available();
+    morfin_host_hle::settings::set_rain_hook_available();
     tracing::info!(
-        enabled = larp_hle::settings::rain_fix().unwrap_or(default_on),
+        enabled = morfin_host_hle::settings::rain_fix().unwrap_or(default_on),
         "rain fix: live toggle available"
     );
 }

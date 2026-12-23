@@ -69,7 +69,7 @@ use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, OnceLock};
 
 use morfin_host_game::hooks::Function;
-use larp_hle::mips::{self as layer, Kind, Range};
+use morfin_host_hle::mips::{self as layer, Kind, Range};
 
 /// The table of the build and where the image is.
 struct At {
@@ -1043,7 +1043,7 @@ extern "system" fn swap_in(texinfo: u64, entry: u64) -> u64 {
     swap_levels(at(), texinfo, entry);
     #[cfg(feature = "diagnostics")]
     if texinfo != 0 {
-        larp_hle::texevents::mips::swapped(texinfo, w as u8);
+        morfin_host_hle::texevents::mips::swapped(texinfo, w as u8);
     }
     0
 }

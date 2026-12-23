@@ -2656,7 +2656,7 @@ mod tests {
     /// takes it is easy to tell from one that does not.
     #[cfg(windows)]
     #[test]
-    #[ignore = "needs a pad: cargo test -p larp-hle connected_playstation_triggers -- --ignored --nocapture"]
+    #[ignore = "needs a pad: cargo test -p morfin-host-hle connected_playstation_triggers -- --ignored --nocapture"]
     fn connected_playstation_triggers() {
         use std::time::{Duration, Instant};
         // `test_mode` is read once, and nothing else has asked yet.
@@ -2891,7 +2891,7 @@ mod tests {
     /// prints every change of state for `LARP_PAD_SECONDS` (default 20).
     #[cfg(windows)]
     #[test]
-    #[ignore = "needs a pad: cargo test -p larp-hle connected_playstation_pads -- --ignored --nocapture"]
+    #[ignore = "needs a pad: cargo test -p morfin-host-hle connected_playstation_pads -- --ignored --nocapture"]
     fn connected_playstation_pads() {
         use std::time::{Duration, Instant};
         let found = Instant::now();

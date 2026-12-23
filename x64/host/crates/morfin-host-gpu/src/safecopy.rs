@@ -26,7 +26,7 @@
 //!   (`crate::regions::in_committed_heap`), with nothing asked at all: the
 //!   title makes each with one call that reserves and commits it readable
 //!   and writable, the runtime answers the call with plain committed memory
-//!   and maps no view into it (`larp_hle`, `XMemVirtualAlloc`), the
+//!   and maps no view into it (`morfin_host_hle`, `XMemVirtualAlloc`), the
 //!   title has no call that changes a protection, and it frees them only as
 //!   it ends. Buffer objects' and taken buffers' bytes are read from them
 //!   at every close of a lock;

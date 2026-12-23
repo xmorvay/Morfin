@@ -1136,7 +1136,7 @@ static TOGGLE_ASKED: AtomicBool = AtomicBool::new(false);
 /// Continuous recording is on.
 static TOGGLE: AtomicBool = AtomicBool::new(false);
 
-/// The recorder's key was pressed (`larp_hle`'s input, F8): start or
+/// The recorder's key was pressed (`morfin_host_hle`'s input, F8): start or
 /// stop continuous recording.
 pub fn key() {
     TOGGLE_ASKED.store(true, Relaxed);

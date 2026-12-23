@@ -1,6 +1,6 @@
 //! Which title memory the title wrote since a host copy took it (decision
 //! 0007, "Copies of title memory"). The runtime reserves title GPU memory
-//! with write watching (`larp-hle` xmem), so the kernel keeps a dirty bit
+//! with write watching (`morfin-host-hle` xmem), so the kernel keeps a dirty bit
 //! per 4 KiB page; asking for a range's written pages also clears them. Host
 //! copies of the same memory can overlap (nested buffers, textures in
 //! buffers), so what one asks is kept here for the others: a journal of
@@ -1764,7 +1764,7 @@ fn publish_clean(first: usize, last: usize) {
 // The other addresses of a guarded block's bytes. The title shows some
 // physical pages at more than one address and writes them through one the
 // copy did not take (see [`Guards::alias`]); the runtime's own writes into
-// physical pages are told at every address they show at (`larp-hle`
+// physical pages are told at every address they show at (`morfin-host-hle`
 // xmem `written`), so only the title's threads' writes are in question.
 // Every other address of a guarded block is made read-only too, and a
 // write through one faults and marks the block written
@@ -2979,7 +2979,7 @@ impl Drop for Remapping {
 /// ([`title_memory_reading`]). Taken around the whole change, the unmapping
 /// and the mapping again, over all the bytes whose mapping it changes.
 ///
-/// The caller (`larp_hle` `XMemMapPhysicalPages`) holds its mapping table
+/// The caller (`morfin_host_hle` `XMemMapPhysicalPages`) holds its mapping table
 /// across this wait, so one change waiting for a reader holds up every
 /// other mapping call; the time spent here shows as "ms of them waiting for
 /// reads in place" in the mapping line of the frame report. The comment at

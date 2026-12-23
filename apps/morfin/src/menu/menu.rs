@@ -731,7 +731,7 @@ unsafe extern "win64" fn hk_page_on_attach(page: usize) {
         super::log(&format!("menu: Pause fwuiPage OnAttachToTree page={page:#x} id={id:#x}"));
         inject_pengvin_entry(page);
         #[cfg(windows)]
-        larp_hle::morfin_shortcut::attached(PENGVIN_ITEM_NODE.load(Ordering::Acquire) != 0);
+        morfin_host_hle::morfin_shortcut::attached(PENGVIN_ITEM_NODE.load(Ordering::Acquire) != 0);
     }
 }
 
@@ -742,7 +742,7 @@ unsafe extern "win64" fn hk_page_on_detach(page: usize) {
     }
     if read64(page + 0x80) == Some(PAUSE_PAGE_ID as usize) {
         #[cfg(windows)]
-        larp_hle::morfin_shortcut::attached(false);
+        morfin_host_hle::morfin_shortcut::attached(false);
         forget_store_row();
     }
     #[cfg(not(windows))]
@@ -1036,7 +1036,7 @@ unsafe extern "win64" fn hk_trigger_flow_action(hash_ptr: *const u32, flow_ctx: 
     // the UI thread. Do not store it or call title code on the input worker.
     #[cfg(windows)]
     let hash = if flags == 8 && hash.is_some() && !flow_ctx.is_null()
-        && pause_is_open() && larp_hle::morfin_shortcut::consume_selection()
+        && pause_is_open() && morfin_host_hle::morfin_shortcut::consume_selection()
     {
         super::log("Morfin shortcut selected native SettingsVM");
         Some(PENGVIN_EVENT_HASH)

@@ -197,7 +197,7 @@ pub fn spatial_audio_init(blake3_hex: &str, base: usize) {
     };
     // SAFETY: `spec` is looked up by this image's BLAKE3 hash and no title
     // thread runs yet.
-    match unsafe { larp_hle::spatial_fallback::install(base, spec) } {
+    match unsafe { morfin_host_hle::spatial_fallback::install(base, spec) } {
         Ok(()) => tracing::info!(
             "hook: spatial audio initializer at title+{:#x} hooked for COM diagnostics and endpoint fallback",
             spec.init.rva
@@ -295,7 +295,7 @@ extern "system" fn fence_wait_detour(obj: *const c_void, expected: u64, desc: *c
     loop {
         // SAFETY: `addr` is an aligned live fence qword and `observed` is a local u64.
         let woken = unsafe {
-            larp_hle::wait_on_address(addr as *const c_void, (&raw const observed).cast(), 8, FENCE_WAIT_TIMEOUT_MS)
+            morfin_host_hle::wait_on_address(addr as *const c_void, (&raw const observed).cast(), 8, FENCE_WAIT_TIMEOUT_MS)
         };
         observed = value.load(Ordering::Acquire);
         if observed == u64::MAX {
@@ -382,14 +382,14 @@ extern "system" fn wc_heap_alloc(allocator: u64, size: u64, align: u64) -> u64 {
     let original: extern "system" fn(u64, u64, u64) -> u64 =
         unsafe { std::mem::transmute(WC_HEAP_ALLOC.load(Ordering::Acquire)) };
     let at = original(allocator, size, align);
-    larp_hle::wcdemand::allocated(allocator as usize, at as usize, size as usize);
+    morfin_host_hle::wcdemand::allocated(allocator as usize, at as usize, size as usize);
     at
 }
 
 /// In place of `xmem_extheap_free_vfn(allocator, address)`: the pages only
 /// this allocation holds are given back, then the function as it was.
 extern "system" fn wc_heap_free(allocator: u64, at: u64) -> u64 {
-    larp_hle::wcdemand::freeing(allocator as usize, at as usize);
+    morfin_host_hle::wcdemand::freeing(allocator as usize, at as usize);
     // SAFETY: the function as it was, with its arguments; its `rax` is passed back.
     let original: extern "system" fn(u64, u64) -> u64 =
         unsafe { std::mem::transmute(WC_HEAP_FREE.load(Ordering::Acquire)) };
@@ -417,7 +417,7 @@ pub fn capacities(blake3_hex: &str, base: usize) {
         tracing::warn!("hook: none for this build (capacities): the write-combined heap and the alias pool are the console's");
         return;
     };
-    larp_hle::title_wc_heap(base + c.wc_heap_allocator);
+    morfin_host_hle::title_wc_heap(base + c.wc_heap_allocator);
     install_wc_demand(c, base);
     let target = crate::mods::ultrawide_target();
     // Native and oversized ini runs can write these same capacity sites.
@@ -458,7 +458,7 @@ fn install_wc_demand(c: &morfin_host_game::hooks::Capacities, base: usize) {
                 }
             });
             if placed {
-                larp_hle::wcdemand::arm(base + c.wc_heap_allocator);
+                morfin_host_hle::wcdemand::arm(base + c.wc_heap_allocator);
                 tracing::debug!("hook: write-combined heap reserved, committed as the title allocates from it");
             }
         }
@@ -546,7 +546,7 @@ fn enlarge_render_pools(c: &morfin_host_game::hooks::Capacities, base: usize) ->
         })
         .count();
     if pages > 0 {
-        larp_hle::alias_pool_pages(ALIAS_PAGES as usize);
+        morfin_host_hle::alias_pool_pages(ALIAS_PAGES as usize);
     }
     tracing::debug!(
         "hook: alias pool of {ALIAS_PAGES:#x} pages ({} MiB) in {pages} of {} console models' counts, its page table moved to {table:#x}",
@@ -578,11 +578,11 @@ fn backbuffer_budget(
     target: Option<crate::mods::UltrawideTarget>,
 ) {
     let sites = c.backbuffer_budget;
-    let early = budget_now(larp_hle::settings::output_size(), target.is_some())
+    let early = budget_now(morfin_host_hle::settings::output_size(), target.is_some())
         .map(|(w, h)| ((w, h), patch_backbuffer_budget(&sites, base, w, h, None)));
     // The first settings apply settles any pending resolution. Patch each
     // site once and only certify the actual output for Series S DLAA.
-    larp_hle::settings::on_output(move |w, h| {
+    morfin_host_hle::settings::on_output(move |w, h| {
         let ((w, h), ui) = backbuffer_target((w, h), target, larp_ultrawide::settle);
         crate::evidence::startup_output(w, h);
         let ready = match early {
@@ -590,7 +590,7 @@ fn backbuffer_budget(
             None => patch_backbuffer_budget(&sites, base, w, h, ui),
         };
         if enlarged && ready {
-            larp_hle::dlss::render_pools_ready(w, h);
+            morfin_host_hle::dlss::render_pools_ready(w, h);
         }
     });
 }
@@ -799,11 +799,11 @@ static VERTEX_FILLS: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
 static WINDOW_GLOBALS: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
 
 /// The pager's windows as the title's globals hold them now.
-fn pager_windows() -> larp_hle::streamed::Windows {
+fn pager_windows() -> morfin_host_hle::streamed::Windows {
     // SAFETY: the title's globals, eight bytes each, in its mapped image
     // (their addresses were stored before any detour could run).
     let read = |i: usize| unsafe { (WINDOW_GLOBALS[i].load(Ordering::Relaxed) as *const usize).read_volatile() };
-    larp_hle::streamed::Windows { cpu: read(0), size: read(1), gpu: read(2) }
+    morfin_host_hle::streamed::Windows { cpu: read(0), size: read(1), gpu: read(2) }
 }
 
 /// The physical chunks of a resource map as the title lays it out: counts
@@ -837,7 +837,7 @@ unsafe fn physical_chunks(map: *const u8) -> Vec<(usize, usize)> {
 extern "system" fn chunks_placed(map: *const u8) {
     // SAFETY: the map the title passed, alive for this call.
     let chunks = unsafe { physical_chunks(map) };
-    larp_hle::streamed::placed(pager_windows(), &chunks);
+    morfin_host_hle::streamed::placed(pager_windows(), &chunks);
 }
 
 /// In place of `xmem_stream_free_single_chunk_q(address, size,
@@ -849,11 +849,11 @@ extern "system" fn chunk_released(address: u64, size: u64, is_physical: u64) -> 
         unsafe { std::mem::transmute(RELEASE.load(Ordering::Acquire)) };
     // A byte, in the low byte of its register.
     if is_physical & 0xff != 0 {
-        larp_hle::streamed::released(
+        morfin_host_hle::streamed::released(
             pager_windows(),
             address as usize,
             size as usize,
-            larp_hle::streamed::Release::Chunk,
+            morfin_host_hle::streamed::Release::Chunk,
         );
     }
     original(address, size, is_physical)
@@ -873,7 +873,7 @@ extern "system" fn map_released(manager: usize, map: *const u8) -> u64 {
     let windows = pager_windows();
     for (address, size) in chunks {
         if address != 0 && (whole || size < 0x801) {
-            larp_hle::streamed::released(windows, address, size, larp_hle::streamed::Release::InMap);
+            morfin_host_hle::streamed::released(windows, address, size, morfin_host_hle::streamed::Release::InMap);
         }
     }
     original(manager, map)
@@ -904,7 +904,7 @@ fn vertex_copy_filled<const N: usize>(owner: u64, b: u64, c: u64, d: u64) -> u64
             (buffer.memory, buffer.len)
         }
     };
-    larp_hle::streamed::filled(pager_windows(), memory, len);
+    morfin_host_hle::streamed::filled(pager_windows(), memory, len);
     result
 }
 
@@ -1031,18 +1031,18 @@ extern "system" fn pager_init(window_size: u64, _pool_size: u64) -> u64 {
     const MEM_RESERVE: u32 = 0x2000;
     const PAGE_READWRITE: u32 = 4;
     let arena =
-        larp_hle::modules::xmem::XMemVirtualAlloc(std::ptr::null_mut(), size, MEM_RESERVE, 0x21, PAGE_READWRITE);
+        morfin_host_hle::modules::xmem::XMemVirtualAlloc(std::ptr::null_mut(), size, MEM_RESERVE, 0x21, PAGE_READWRITE);
     if arena.is_null() {
-        larp_hle::pager::not_reserved(size);
+        morfin_host_hle::pager::not_reserved(size);
         return 0;
     }
-    larp_hle::pager::open(arena as usize, size);
+    morfin_host_hle::pager::open(arena as usize, size);
     let pieces =
-        larp_hle::modules::xmem::XMemVirtualAlloc(std::ptr::null_mut(), size, MEM_RESERVE, 0x21, PAGE_READWRITE);
+        morfin_host_hle::modules::xmem::XMemVirtualAlloc(std::ptr::null_mut(), size, MEM_RESERVE, 0x21, PAGE_READWRITE);
     if pieces.is_null() {
-        larp_hle::pieces::not_reserved(size);
+        morfin_host_hle::pieces::not_reserved(size);
     } else {
-        larp_hle::pieces::open(pieces as usize, size);
+        morfin_host_hle::pieces::open(pieces as usize, size);
     }
     // SAFETY: the title's globals, as above; no title thread reads them
     // before the init returns.
@@ -1057,13 +1057,13 @@ extern "system" fn pager_init(window_size: u64, _pool_size: u64) -> u64 {
 /// In place of `xmem_pager_alloc_resource_map(cmds, map)`.
 extern "system" fn pager_alloc_map(_cmds: usize, map: *mut u8) -> u64 {
     // SAFETY: the title's resource map, alive for the call.
-    u64::from(unsafe { larp_hle::pager::alloc_map(map) })
+    u64::from(unsafe { morfin_host_hle::pager::alloc_map(map) })
 }
 
 /// In place of `xmem_pager_free_resource_map(cmds, map)`.
 extern "system" fn pager_free_map(_cmds: usize, map: *mut u8) {
     // SAFETY: as above.
-    unsafe { larp_hle::pager::free_map(map) }
+    unsafe { morfin_host_hle::pager::free_map(map) }
 }
 
 /// In place of `xmem_pager_span_encode(address, size)`: no span of pool
@@ -1231,8 +1231,8 @@ pub fn stream_pager(blake3_hex: &str, base: usize, budget: Option<u64>) -> Resul
         readback: p.readback_calls,
         base,
     });
-    larp_hle::pager::install(
-        larp_hle::pager::Title {
+    morfin_host_hle::pager::install(
+        morfin_host_hle::pager::Title {
             lock: base + p.lock,
             lock_fn: base + p.lock_fn,
             unlock_fn: base + p.unlock_fn,
@@ -1242,7 +1242,7 @@ pub fn stream_pager(blake3_hex: &str, base: usize, budget: Option<u64>) -> Resul
             peak: base + p.peak,
             categories: base + p.categories,
         },
-        larp_hle::modules::dstorage::destination_in_flight,
+        morfin_host_hle::modules::dstorage::destination_in_flight,
         budget,
     );
     for (name, f, hook) in replacements {
@@ -1271,7 +1271,7 @@ static PHASE_NAMES: std::sync::OnceLock<Vec<(&'static str, &'static str)>> = std
 extern "system" fn phase_invoke(phase: usize) -> u64 {
     // SAFETY: the address the detour stored, of the function's moved start.
     let original: extern "system" fn(usize) -> u64 = unsafe { std::mem::transmute(PHASE_INVOKE.load(Ordering::Acquire)) };
-    let record = || larp_hle::modules::placement::with_recording_priority(|| original(phase));
+    let record = || morfin_host_hle::modules::placement::with_recording_priority(|| original(phase));
     if !larp_tracy::ON {
         return record();
     }
@@ -1279,16 +1279,16 @@ extern "system" fn phase_invoke(phase: usize) -> u64 {
     let id = unsafe { ((phase + PHASE_ID.load(Ordering::Relaxed)) as *const u32).read_unaligned() };
     let names = PHASE_NAMES.get().and_then(|names| names.get(id as usize)).copied();
     let _zone = larp_tracy::Zone::named(names.map_or("title records a phase", |n| n.1));
-    let before = larp_hle::cardzones::title_records(names.map(|n| n.0));
+    let before = morfin_host_hle::cardzones::title_records(names.map(|n| n.0));
     let result = record();
-    larp_hle::cardzones::title_records(before);
+    morfin_host_hle::cardzones::title_records(before);
     result
 }
 
 /// Install the phase hook for profiling or opt-in recording priority.
 /// Call before the title runs.
 pub fn render_phases(blake3_hex: &str, base: usize) {
-    let priority = larp_hle::modules::placement::recording_priority_enabled();
+    let priority = morfin_host_hle::modules::placement::recording_priority_enabled();
     if !larp_tracy::ON && !priority {
         return;
     }
@@ -1337,7 +1337,7 @@ extern "system" fn phases_created() -> u64 {
     let original: extern "system" fn() -> u64 = unsafe { std::mem::transmute(PHASES_CREATE.load(Ordering::Acquire)) };
     morfin_host_gpu::pipeline::with_render_phase_preloads(|| {
         let result = original();
-        larp_hle::modules::d3d12x::wait_until_all_made();
+        morfin_host_hle::modules::d3d12x::wait_until_all_made();
         result
     })
 }
@@ -1375,13 +1375,13 @@ extern "system" fn ingame_ticking(state: usize) -> usize {
     let original: extern "system" fn(usize) -> usize = unsafe { std::mem::transmute(INGAME_TICK.load(Ordering::Acquire)) };
     #[cfg(feature = "diagnostics")]
     morfin_host_gpu::ticks::entered();
-    larp_hle::reflex::tick_begin();
+    morfin_host_hle::reflex::tick_begin();
     #[cfg(feature = "diagnostics")]
     morfin_host_gpu::ticks::calling();
     let result = original(state);
     #[cfg(feature = "diagnostics")]
     morfin_host_gpu::ticks::returned();
-    larp_hle::reflex::tick_end();
+    morfin_host_hle::reflex::tick_end();
     result
 }
 
@@ -1396,8 +1396,8 @@ static POST_FRAME_TOKEN: AtomicUsize = AtomicUsize::new(0);
 extern "system" fn frame_token_posting(token: u64) -> u64 {
     // SAFETY: the function as it was.
     let original: extern "system" fn(u64) -> u64 = unsafe { std::mem::transmute(POST_FRAME_TOKEN.load(Ordering::Acquire)) };
-    larp_hle::reflex::frame_posted(token);
-    larp_hle::dlss::render_frame_begins();
+    morfin_host_hle::reflex::frame_posted(token);
+    morfin_host_hle::dlss::render_frame_begins();
     original(token)
 }
 
@@ -1431,7 +1431,7 @@ pub fn reflex(blake3_hex: &str, base: usize) {
                     morfin_host_gpu::ticks::configure();
                 }
                 if std::ptr::eq(original, &POST_FRAME_TOKEN) {
-                    larp_hle::dlss::render_thread_hooked();
+                    morfin_host_hle::dlss::render_thread_hooked();
                 }
             }
             Err(e) => tracing::warn!("hook: {name} at title+{:#x} not placed: {e}; {without}", f.rva),
@@ -1534,7 +1534,7 @@ fn global_table_bound<const N: usize>(context: u64, block: u64) -> u64 {
                     (address as *const u8).read_volatile()
                 } & 1 != 0
         },
-        larp_hle::thin_drain,
+        morfin_host_hle::thin_drain,
         || original(context, block),
     )
 }
@@ -1676,7 +1676,7 @@ fn table_filled<const N: usize>(block: u64, layout: u64, table: u64) -> u64 {
     let original: extern "system" fn(u64, u64, u64) -> u64 =
         unsafe { std::mem::transmute(TABLE_FILLS[N].load(Ordering::Acquire)) };
     let result = original(block, layout, table);
-    larp_hle::tablefill::filled(table, layout);
+    morfin_host_hle::tablefill::filled(table, layout);
     result
 }
 
@@ -1700,7 +1700,7 @@ pub fn descriptor_tables(blake3_hex: &str, base: usize) {
         tracing::error!("hook: none for this build (descriptor table fills): {WITHOUT}");
         return;
     };
-    larp_hle::tablefill::persistent_tables(
+    morfin_host_hle::tablefill::persistent_tables(
         base + tables.objects,
         tables.count,
         base + tables.made,
@@ -1746,12 +1746,12 @@ static WATCHED_RINGS: [(AtomicUsize, AtomicUsize); 2] = [const { (AtomicUsize::n
 /// # Safety
 /// `resource` is a resource object the title passed to one of its
 /// functions, alive for the call.
-pub(crate) unsafe fn resource_at(resource: *const u8) -> larp_hle::wcheap::Resource {
+pub(crate) unsafe fn resource_at(resource: *const u8) -> morfin_host_hle::wcheap::Resource {
     // SAFETY: by the contract, the object's header.
     unsafe {
         let count = resource.add(8).cast::<u32>().read_unaligned() as usize;
         let stride = (resource.add(0xC).cast::<u16>().read_unaligned() & 0xFFF) as usize;
-        larp_hle::wcheap::Resource {
+        morfin_host_hle::wcheap::Resource {
             mem_flags: resource.add(0x10).cast::<u16>().read_unaligned(),
             bind: resource.add(0xE).cast::<u16>().read_unaligned(),
             memory: resource.add(0x18).cast::<u64>().read_unaligned() as usize,
@@ -1765,11 +1765,11 @@ pub(crate) unsafe fn resource_at(resource: *const u8) -> larp_hle::wcheap::Resou
 /// # Safety
 /// `lock` is a lock the title passed to one of its functions, alive for
 /// the call; its resource, if not null, is alive too.
-pub(crate) unsafe fn lock_at(lock: *const u8) -> larp_hle::wcheap::Lock {
+pub(crate) unsafe fn lock_at(lock: *const u8) -> morfin_host_hle::wcheap::Lock {
     // SAFETY: by the contract, the lock's 64 bytes and its resource.
     unsafe {
         let resource = lock.add(0x30).cast::<u64>().read_unaligned() as *const u8;
-        larp_hle::wcheap::Lock {
+        morfin_host_hle::wcheap::Lock {
             ptr: lock.cast::<u64>().read_unaligned() as usize,
             size: lock.add(0x18).cast::<u32>().read_unaligned() as usize,
             mode: lock.add(0x3C).read(),
@@ -1823,7 +1823,7 @@ fn watched_ring_locked(ring: usize, lock: *const u8) {
                 }
             }
             let counter = ring_at.add(0x20).cast::<u64>().read_unaligned();
-            larp_hle::wcheap::watched_ring_locked(name.load(Ordering::Relaxed), ring, member, members, count, counter);
+            morfin_host_hle::wcheap::watched_ring_locked(name.load(Ordering::Relaxed), ring, member, members, count, counter);
         }
         return;
     }
@@ -1839,10 +1839,10 @@ extern "system" fn tex_unlocking(lock: *mut u8) -> u64 {
         unsafe { std::mem::transmute(TEX_UNLOCK.load(Ordering::Acquire)) };
     // SAFETY: the lock the title passed, alive for this call.
     let l = unsafe { lock_at(lock) };
-    larp_hle::wcheap::unlocking(l);
-    larp_hle::texevents::unlocking(Some(l.mode));
+    morfin_host_hle::wcheap::unlocking(l);
+    morfin_host_hle::texevents::unlocking(Some(l.mode));
     let result = original(lock);
-    larp_hle::texevents::unlocking(None);
+    morfin_host_hle::texevents::unlocking(None);
     result
 }
 
@@ -1858,8 +1858,8 @@ extern "system" fn buffer_released(buffer: *const u8) -> u64 {
         unsafe { std::mem::transmute(BUFFER_RELEASE.load(Ordering::Acquire)) };
     // SAFETY: the buffer the title passed, alive for this call.
     let resource = unsafe { resource_at(buffer) };
-    larp_hle::pieces::ended(buffer as usize, resource.memory);
-    larp_hle::wcheap::buffer_releasing(resource);
+    morfin_host_hle::pieces::ended(buffer as usize, resource.memory);
+    morfin_host_hle::wcheap::buffer_releasing(resource);
     original(buffer)
 }
 
@@ -1869,9 +1869,9 @@ extern "system" fn ring_filled(ring: *mut u8, flags: u32, factory: *const u8) ->
     // SAFETY: as above, three arguments; `rax` passed back.
     let original: extern "system" fn(*mut u8, u32, *const u8) -> u64 =
         unsafe { std::mem::transmute(RING_FILL.load(Ordering::Acquire)) };
-    larp_hle::wcheap::ring_filling(true);
+    morfin_host_hle::wcheap::ring_filling(true);
     let result = original(ring, flags, factory);
-    larp_hle::wcheap::ring_filling(false);
+    morfin_host_hle::wcheap::ring_filling(false);
     result
 }
 
@@ -1883,9 +1883,9 @@ extern "system" fn taken_rings_made<const N: usize>(a: u64, b: u64, c: u64, d: u
     // SAFETY: the function as it was; `rax` passed back.
     let original: extern "system" fn(u64, u64, u64, u64) -> u64 =
         unsafe { std::mem::transmute(TAKEN_RINGS[N].load(Ordering::Acquire)) };
-    larp_hle::wcheap::taken_rings_making(true);
+    morfin_host_hle::wcheap::taken_rings_making(true);
     let result = original(a, b, c, d);
-    larp_hle::wcheap::taken_rings_making(false);
+    morfin_host_hle::wcheap::taken_rings_making(false);
     result
 }
 
@@ -1897,9 +1897,9 @@ extern "system" fn object_rings_made<const N: usize>(a: u64, b: u64, c: u64, d: 
     // SAFETY: the function as it was; `rax` passed back.
     let original: extern "system" fn(u64, u64, u64, u64) -> u64 =
         unsafe { std::mem::transmute(OBJECT_RINGS[N].load(Ordering::Acquire)) };
-    larp_hle::wcheap::object_rings_making(true);
+    morfin_host_hle::wcheap::object_rings_making(true);
     let result = original(a, b, c, d);
-    larp_hle::wcheap::object_rings_making(false);
+    morfin_host_hle::wcheap::object_rings_making(false);
     result
 }
 
@@ -1912,7 +1912,7 @@ extern "system" fn buffer_parts_released(parts: *const u8) -> u64 {
     // SAFETY: the parts record the title passed, alive for this call.
     let (memory, cpu_kind) =
         unsafe { (parts.add(0x18).cast::<u64>().read_unaligned() as usize, parts.add(0x10).read()) };
-    larp_hle::wcheap::released(memory, cpu_kind);
+    morfin_host_hle::wcheap::released(memory, cpu_kind);
     original(parts)
 }
 
@@ -2000,7 +2000,7 @@ pub fn wcheap_final(blake3_hex: &str, base: usize) {
             global.store(base + rva, Ordering::Relaxed);
             name.store(rva, Ordering::Relaxed);
         }
-        larp_hle::wcheap::watch_rings(larp_hle::wcheap::RingWatch {
+        morfin_host_hle::wcheap::watch_rings(morfin_host_hle::wcheap::RingWatch {
             tls_index: larp_loader::title_tls_index(),
             flags_at: watched.thread_flags,
             flags_mask: watched.thread_mask,
@@ -2029,7 +2029,7 @@ pub fn wcheap_final(blake3_hex: &str, base: usize) {
     // SAFETY: as above.
     match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, hook, &BUFFER_RELEASE) } {
         Ok(()) => {
-            larp_hle::wcheap::borrowed_releases_seen();
+            morfin_host_hle::wcheap::borrowed_releases_seen();
             tracing::debug!("hook: gbuf_release at title+{:#x} (write-combined heap; a piece's end)", f.rva);
         }
         Err(e) => tracing::warn!(
@@ -2060,14 +2060,14 @@ extern "system" fn upscaler_mode_picked() -> u32 {
     let picked = original();
     // SAFETY: the title's global, a byte in its mapped image.
     let caps = unsafe { (UPSCALER_CAPS.load(Ordering::Relaxed) as *const u8).read_volatile() };
-    let answered = if picked == 6 && caps & 0x40 != 0 && larp_hle::dlss::answers() {
+    let answered = if picked == 6 && caps & 0x40 != 0 && morfin_host_hle::dlss::answers() {
         7
-    } else if picked == 7 && !larp_hle::dlss::answers() {
+    } else if picked == 7 && !morfin_host_hle::dlss::answers() {
         6
     } else {
         picked
     };
-    larp_hle::dlss::mode_picked(picked, answered);
+    morfin_host_hle::dlss::mode_picked(picked, answered);
     answered
 }
 
@@ -2096,7 +2096,7 @@ pub(crate) fn title_tls_block() -> usize {
 /// planes and field of view from, picked as it picks it (by the thread's
 /// flags). For frame generation (`morfin_host_gpu::dlssfg`), which checks it
 /// against the dispatch.
-fn camera() -> Option<larp_hle::dlssfg::Camera> {
+fn camera() -> Option<morfin_host_hle::dlssfg::Camera> {
     let (v, base, tls_index) = VIEWPORTS.get()?;
     let array: usize;
     // SAFETY: reads the TEB's pointer to the calling thread's TLS array.
@@ -2121,7 +2121,7 @@ fn camera() -> Option<larp_hle::dlssfg::Camera> {
         let record = base + v.table + index as usize * v.record;
         let matrix = ((record + v.camera) as *const [[f32; 4]; 4]).read_volatile();
         let [near, far, fov_degrees, aspect] = ((record + v.perspective) as *const [f32; 4]).read_volatile();
-        Some(larp_hle::dlssfg::Camera { matrix, near, far, fov_degrees, aspect })
+        Some(morfin_host_hle::dlssfg::Camera { matrix, near, far, fov_degrees, aspect })
     }
 }
 
@@ -2135,7 +2135,7 @@ pub fn camera_source(blake3_hex: &str, base: usize) -> bool {
         return false;
     };
     let _ = VIEWPORTS.set((viewports, base, tls_index));
-    larp_hle::dlssfg::set_camera_source(camera);
+    morfin_host_hle::dlssfg::set_camera_source(camera);
     true
 }
 
@@ -2150,7 +2150,7 @@ static RESET_SIZES: AtomicUsize = AtomicUsize::new(0);
 /// itself, which asks the upscaler's pick and render size, as does every
 /// callback of the reset after it.
 extern "system" fn reset_sizes() {
-    larp_hle::dlss::resetting();
+    morfin_host_hle::dlss::resetting();
     // SAFETY: what the detour stored before this could be reached: the
     // function as it was, which takes nothing and returns nothing.
     let original: extern "system" fn() = unsafe { std::mem::transmute(RESET_SIZES.load(Ordering::Acquire)) };
@@ -2172,10 +2172,10 @@ extern "system" fn fsr_render_size(fsr: usize, width: *mut i32, height: *mut i32
     // function as it was.
     let original: Original = unsafe { std::mem::transmute(FSR_RENDER_SIZE.load(Ordering::Acquire)) };
     let result = original(fsr, width, height, out_width, out_height);
-    if !larp_hle::dlss::answers() {
+    if !morfin_host_hle::dlss::answers() {
         return result;
     }
-    let (w, h) = larp_hle::dlss::render_size(out_width, out_height);
+    let (w, h) = morfin_host_hle::dlss::render_size(out_width, out_height);
     // SAFETY: the two results the title's function has just written.
     unsafe {
         width.write(w);
@@ -2195,13 +2195,13 @@ fn taau_keeps_the_original_render_size_and_return_value() {
         42
     }
     let previous = FSR_RENDER_SIZE.swap(original as *const () as usize, Ordering::AcqRel);
-    larp_hle::dlss::ask_upscaler(Some(larp_hle::dlss::OWN));
-    larp_hle::dlss::ask_scale(Some(0.5));
+    morfin_host_hle::dlss::ask_upscaler(Some(morfin_host_hle::dlss::OWN));
+    morfin_host_hle::dlss::ask_scale(Some(0.5));
     let (mut w, mut h) = (0, 0);
     let result = fsr_render_size(0, &mut w, &mut h, 1920, 1080);
     FSR_RENDER_SIZE.store(previous, Ordering::Release);
-    larp_hle::dlss::ask_scale(None);
-    larp_hle::dlss::ask_upscaler(None);
+    morfin_host_hle::dlss::ask_scale(None);
+    morfin_host_hle::dlss::ask_upscaler(None);
     assert_eq!((result, w, h), (42, 1280, 720));
 }
 
@@ -2223,7 +2223,7 @@ pub fn upscaler_mode(base: usize, mode: &morfin_host_game::hooks::UpscalerMode) 
         ),
         Err(e) => {
             println!("dlss           not used: frame_upscaler_fsr_render_size at title+{:#x} not placed: {e}", f.rva);
-            larp_hle::dlss::not_used("a hook of the title's upscaler was not placed");
+            morfin_host_hle::dlss::not_used("a hook of the title's upscaler was not placed");
             return false;
         }
     }
@@ -2244,7 +2244,7 @@ pub fn upscaler_mode(base: usize, mode: &morfin_host_game::hooks::UpscalerMode) 
             // SAFETY: as above.
             match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, entry, &RESET_SIZES) } {
                 Ok(()) => {
-                    larp_hle::dlss::reset_hooked(base + mode.reset_request);
+                    morfin_host_hle::dlss::reset_hooked(base + mode.reset_request);
                     tracing::debug!(
                         "hook: frame_reset_cb_output_render_size at title+{:#x} (LARP_UPSCALER): the settings' \
                          upscaler and render size taken at the title's frame reset",
@@ -2261,7 +2261,7 @@ pub fn upscaler_mode(base: usize, mode: &morfin_host_game::hooks::UpscalerMode) 
         }
         Err(e) => {
             println!("dlss           not used: frame_upscaler_pick_mode at title+{:#x} not placed: {e}", f.rva);
-            larp_hle::dlss::not_used("a hook of the title's upscaler was not placed");
+            morfin_host_hle::dlss::not_used("a hook of the title's upscaler was not placed");
             false
         }
     }
@@ -2296,7 +2296,7 @@ static BVH_FREE: AtomicUsize = AtomicUsize::new(0);
 /// (`morfin_host_gpu::bvh::structure_block`), or what the function as it was makes, a block of the
 /// write-combined heap.
 extern "system" fn bvh_alloc(size: u64) -> u64 {
-    larp_hle::bvh::structure_block(size, |size| {
+    morfin_host_hle::bvh::structure_block(size, |size| {
         // SAFETY: the function as it was, which takes the size and returns the address.
         let original: extern "system" fn(u64) -> u64 =
             unsafe { std::mem::transmute(BVH_ALLOC.load(Ordering::Acquire)) };
@@ -2310,7 +2310,7 @@ extern "system" fn bvh_alloc(size: u64) -> u64 {
 /// the two frees, or returns what a test left in `rax`; the callers read in the database call
 /// it for nothing back), so 0 stands for it when it does not run.
 extern "system" fn bvh_freed(memory: u64) -> u64 {
-    if !larp_hle::bvh::structure_freed(memory) {
+    if !morfin_host_hle::bvh::structure_freed(memory) {
         return 0;
     }
     // SAFETY: the function as it was, which takes the address; its `rax` is passed back.
@@ -2340,7 +2340,7 @@ pub fn bvh_memory(blake3_hex: &str, base: usize) -> bool {
         tracing::warn!("hook: {name} at title+{:#x} is not the code the table names", f.rva);
         return false;
     }
-    larp_hle::bvh::arena_at(base + arena, hooks.and_then(|h| h.bvh_alloc_fail).map(|rva| base + rva));
+    morfin_host_hle::bvh::arena_at(base + arena, hooks.and_then(|h| h.bvh_alloc_fail).map(|rva| base + rva));
     let placed = [
         ("xmem_alloc_wc_256_or_break", alloc, bvh_alloc as *const () as usize, &BVH_ALLOC),
         ("xmem_free_bvh", free, bvh_freed as *const () as usize, &BVH_FREE),
@@ -2374,9 +2374,9 @@ static VIEW_POOL_FREE: AtomicUsize = AtomicUsize::new(0);
 /// `desc_view_free_slot_nocheck` leaves `rax` as it came when the view has
 /// no slot.
 extern "system" fn view_pool_freed(slot: u64) -> u64 {
-    larp_hle::view_slot_freeing(slot);
-    larp_hle::slotfree::defer(slot);
-    larp_hle::view_slot_freed(slot);
+    morfin_host_hle::view_slot_freeing(slot);
+    morfin_host_hle::slotfree::defer(slot);
+    morfin_host_hle::view_slot_freed(slot);
     0
 }
 
@@ -2393,7 +2393,7 @@ pub fn view_pool_free(blake3_hex: &str, base: usize) {
     // code runs yet.
     match unsafe { larp_loader::detour(base + f.rva, f.entry, f.rip_relative, view_pool_freed as *const () as usize, &VIEW_POOL_FREE) } {
         Ok(()) => {
-            larp_hle::slotfree::placed(VIEW_POOL_FREE.load(Ordering::Acquire));
+            morfin_host_hle::slotfree::placed(VIEW_POOL_FREE.load(Ordering::Acquire));
             tracing::debug!("hook: desc_view_pool_free at title+{:#x} (freed view slots, held back from the pool)", f.rva);
         }
         Err(e) => tracing::warn!("hook: desc_view_pool_free at title+{:#x} not placed: {e}; {WITHOUT}", f.rva),
@@ -2403,7 +2403,7 @@ pub fn view_pool_free(blake3_hex: &str, base: usize) {
 /// In place of `tex_stream_band_from_thresholds(d2, thresholds, n, scale)`:
 /// the title's band (`morfin_host_game::hooks` `Hooks::stream_band` has its
 /// rule), less the levels the texture detail or the streaming pressure asks
-/// for (`larp_hle::cardmem::band_drop`), at least 0.
+/// for (`morfin_host_hle::cardmem::band_drop`), at least 0.
 ///
 /// The title asks for a texture's levels by band, one mip level a band, 3
 /// the finest, from its distance against thresholds four times apart (two
@@ -2429,8 +2429,8 @@ extern "system" fn stream_band(d2: f32, thresholds: *const f32, n: u32, scale: f
     };
     let band = 3u32.saturating_sub(i as u32);
     // The player's texture detail, or the streaming pressure's thinning by
-    // distance where that asks for more (`larp_hle::cardmem::band_drop`).
-    band.saturating_sub(larp_hle::cardmem::band_drop(band))
+    // distance where that asks for more (`morfin_host_hle::cardmem::band_drop`).
+    band.saturating_sub(morfin_host_hle::cardmem::band_drop(band))
 }
 
 /// Replaces the title's band choice of streamed textures in the image at
@@ -2446,7 +2446,7 @@ pub fn stream_band_choice(blake3_hex: &str, base: usize) {
     // the call; the replacement has the function's signature and no title code runs yet.
     match unsafe { larp_loader::replace(base + f.rva, f.entry, stream_band as *const () as usize) } {
         Ok(()) => {
-            larp_hle::cardmem::texture_drop_placed();
+            morfin_host_hle::cardmem::texture_drop_placed();
             tracing::debug!("hook: tex_stream_band_from_thresholds at title+{:#x} replaced (texture detail)", f.rva);
         }
         Err(e) => tracing::warn!("hook: tex_stream_band_from_thresholds at title+{:#x} not replaced: {e}; {WITHOUT}", f.rva),
@@ -2461,13 +2461,13 @@ static SETTINGS_UPDATE: AtomicUsize = AtomicUsize::new(0);
 static SETTINGS_ASK: AtomicUsize = AtomicUsize::new(0);
 
 /// In place of `frame_settings_mgr_apply(manager, settings, flag)`: the
-/// layer's settings go into the block (`larp_hle::settings`), then the
+/// layer's settings go into the block (`morfin_host_hle::settings`), then the
 /// function applies it. Every reader of the settings reads them from the
 /// block this makes current.
 extern "system" fn settings_applied(manager: usize, settings: usize, flag: u32) -> u64 {
     // SAFETY: the title's settings block, 0x6F8 bytes, which it is about to
     // read whole on this thread.
-    unsafe { larp_hle::settings::applying(settings as *mut u8) };
+    unsafe { morfin_host_hle::settings::applying(settings as *mut u8) };
     // SAFETY: the function as it was, with its own arguments.
     let original: extern "system" fn(usize, usize, u32) -> u64 =
         unsafe { std::mem::transmute(SETTINGS_APPLY.load(Ordering::Acquire)) };
@@ -2475,12 +2475,12 @@ extern "system" fn settings_applied(manager: usize, settings: usize, flag: u32) 
 }
 
 /// In place of `frame_settings_mgr_update(manager)`, in a diagnostics
-/// build: counted (`larp_hle::settings`). The function takes its one
+/// build: counted (`morfin_host_hle::settings`). The function takes its one
 /// argument in rcx and returns in al.
 #[cfg(feature = "diagnostics")]
 extern "system" fn settings_updated(manager: usize) -> u64 {
     // SAFETY: the title's settings manager.
-    unsafe { larp_hle::settings::updating(manager) };
+    unsafe { morfin_host_hle::settings::updating(manager) };
     // SAFETY: the function as it was, with its argument.
     let original: extern "system" fn(usize) -> u64 = unsafe { std::mem::transmute(SETTINGS_UPDATE.load(Ordering::Acquire)) };
     original(manager)
@@ -2489,12 +2489,12 @@ extern "system" fn settings_updated(manager: usize) -> u64 {
 /// In place of `frame_settings_mgr_needs_update(manager)`, the condition
 /// of the update's node: a change of the layer's settings that takes
 /// effect in this run goes to the manager's set first
-/// (`larp_hle::settings::asking`), then the condition answers with what
+/// (`morfin_host_hle::settings::asking`), then the condition answers with what
 /// the set left pending. One argument in rcx; `al` returned.
 extern "system" fn settings_asked(manager: usize) -> u64 {
     // SAFETY: the title's settings manager, at the entry of its update's
     // condition.
-    unsafe { larp_hle::settings::asking(manager) };
+    unsafe { morfin_host_hle::settings::asking(manager) };
     // SAFETY: the function as it was, with its argument.
     let original: extern "system" fn(usize) -> u64 = unsafe { std::mem::transmute(SETTINGS_ASK.load(Ordering::Acquire)) };
     original(manager)
@@ -2779,27 +2779,27 @@ static RAIN_PREPARE: AtomicUsize = AtomicUsize::new(0);
 
 /// In place of `pass_rain_collision_render_prepare_q(phase)`: the function
 /// copies the phase's view for its depth draws, then the layer copies the
-/// height range that goes with that view (`larp_hle::rainrange`).
+/// height range that goes with that view (`morfin_host_hle::rainrange`).
 extern "system" fn rain_collision_prepared(phase: usize) -> u64 {
     // SAFETY: the function as it was, with its own argument.
     let original: extern "system" fn(usize) -> u64 = unsafe { std::mem::transmute(RAIN_PREPARE.load(Ordering::Acquire)) };
     let result = original(phase);
     // SAFETY: the rain collision phase object, whose prepare this is.
-    unsafe { larp_hle::rainrange::prepared(phase) };
+    unsafe { morfin_host_hle::rainrange::prepared(phase) };
     result
 }
 
 /// In place of `pass_rain_collision_phase_get()` at the height map build's
 /// two calls: the load after each reads the copy's top or bottom.
 extern "system" fn rain_height_range_read() -> usize {
-    larp_hle::rainrange::read()
+    morfin_host_hle::rainrange::read()
 }
 
 /// Detours the rain collision phase's prepare and retargets the height
 /// map build's two reads of the phase's height range in the image at
 /// `base`, if it is a build we have them for: the build then turns a
 /// frame's depth into heights with the range that depth was drawn with,
-/// not with what the next tick has made of it (`larp_hle::rainrange`).
+/// not with what the next tick has made of it (`morfin_host_hle::rainrange`).
 /// Call before the title runs.
 pub fn rain_height_range(blake3_hex: &str, base: usize) {
     const WITHOUT: &str = "the height map's build reads the range as the tick leaves it (heights off for a frame when it changes)";
@@ -2814,7 +2814,7 @@ pub fn rain_height_range(blake3_hex: &str, base: usize) {
             return;
         }
     }
-    larp_hle::rainrange::hooked(r);
+    morfin_host_hle::rainrange::hooked(r);
     let f = &r.prepare;
     // SAFETY: the table is for this exact image (its hash), mapped at `base`, and no title
     // code runs yet.
@@ -2843,7 +2843,7 @@ pub fn rain_height_range(blake3_hex: &str, base: usize) {
 
 /// Detours the title's settings apply and its settings manager's update
 /// in the image at `base`, if it is a build we have them for: the layer's
-/// settings (the settings file and the menu, `larp_hle::settings`,
+/// settings (the settings file and the menu, `morfin_host_hle::settings`,
 /// among them the frame-rate cap of `LARP_FRAME_RATE`) reach the title
 /// at its own points. Call before the title runs, after the settings are
 /// loaded.
@@ -2889,7 +2889,7 @@ pub fn settings(blake3_hex: &str, base: usize) {
             Err(e) => tracing::debug!("settings: frame_settings_mgr_update at title+{:#x} not placed: {e}; its calls are not counted", f.rva),
         }
     }
-    larp_hle::settings::hooked(m, live);
+    morfin_host_hle::settings::hooked(m, live);
 }
 
 /// Leaves out the darker vignette when aiming or moving fast in the image at `base` when the
@@ -2901,7 +2901,7 @@ pub fn settings(blake3_hex: &str, base: usize) {
 /// git.gtahub.st/trustno1/Darner, release v2026.12.04.01), one of ZiZc3's VI-Patch effects.
 pub fn aim_vignette(blake3_hex: &str, base: usize) {
     use morfin_host_game::settings::ScreenEffect;
-    if larp_hle::settings::screen_effect_kept(ScreenEffect::AimVignette) {
+    if morfin_host_hle::settings::screen_effect_kept(ScreenEffect::AimVignette) {
         return;
     }
     let Some(p) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.aim_vignette.as_ref()) else {
@@ -2950,14 +2950,14 @@ static FIRST_PERSON_MODE_AT: AtomicUsize = AtomicUsize::new(0);
 
 /// At the entry of the title's camera selector, on its camera thread: the
 /// view mode is held at first person or given back
-/// (`larp_hle::firstperson`).
+/// (`morfin_host_hle::firstperson`).
 extern "C" fn first_person_selecting() {
     // SAFETY: the title's own accessor, which takes no arguments, called on the camera thread
     // as the title calls it.
     let state = unsafe { std::mem::transmute::<usize, extern "C" fn() -> usize>(FIRST_PERSON_STATE.load(Ordering::Acquire)) }();
     if state != 0 {
         // SAFETY: the live object whose view mode the title's own test reads.
-        unsafe { larp_hle::firstperson::selecting((state + FIRST_PERSON_MODE_AT.load(Ordering::Acquire)) as *mut u32) };
+        unsafe { morfin_host_hle::firstperson::selecting((state + FIRST_PERSON_MODE_AT.load(Ordering::Acquire)) as *mut u32) };
     }
 }
 
@@ -3074,7 +3074,7 @@ unsafe fn mip_original<F: Copy>(i: usize) -> F {
 /// (0 added, 1 the job's pages, 2 its ring) passed back.
 #[cfg(feature = "diagnostics")]
 extern "system" fn mip_add_entry(job: u64, texinfo: u64, target: u64, prio: u64) -> u64 {
-    use larp_hle::texevents::mips;
+    use morfin_host_hle::texevents::mips;
     // SAFETY: the function as it was (`mip_counts`).
     let original: extern "system" fn(u64, u64, u64, u64) -> u64 = unsafe { mip_original(1) };
     let queued = mips::queued(texinfo as usize);
@@ -3106,7 +3106,7 @@ extern "system" fn mip_eligible(class: u32, slot: u16, job: *const u32, target: 
     };
     let result = original(class, slot, job, target, force);
     #[cfg(feature = "diagnostics")]
-    larp_hle::texevents::mips::eligible(class, slot, job as usize, target, force != 0, result != 0);
+    morfin_host_hle::texevents::mips::eligible(class, slot, job as usize, target, force != 0, result != 0);
     result
 }
 
@@ -3158,7 +3158,7 @@ extern "system" fn mip_lower_caps(saved: u64, shortfall: u64, lo: u64, hi: u64) 
     };
     let before = read();
     let result = original(saved, shortfall, lo, hi);
-    larp_hle::texevents::mips::lowered(shortfall as i64, read().wrapping_sub(before));
+    morfin_host_hle::texevents::mips::lowered(shortfall as i64, read().wrapping_sub(before));
     result
 }
 
@@ -3168,9 +3168,9 @@ extern "system" fn mip_lower_caps(saved: u64, shortfall: u64, lo: u64, hi: u64) 
 extern "system" fn mip_expire(map: u64) -> u64 {
     // SAFETY: the function as it was (`mip_counts`).
     let original: extern "system" fn(u64) -> u64 = unsafe { mip_original(3) };
-    larp_hle::texevents::mips::expiring(true);
+    morfin_host_hle::texevents::mips::expiring(true);
     let result = original(map);
-    larp_hle::texevents::mips::expiring(false);
+    morfin_host_hle::texevents::mips::expiring(false);
     result
 }
 
@@ -3182,7 +3182,7 @@ extern "system" fn mip_release(handle: u64) -> u64 {
     let original: extern "system" fn(u64) -> u64 = unsafe { mip_original(4) };
     // SAFETY: the title's handle dword, alive through its own call.
     if handle != 0 && unsafe { (handle as *const u32).read_unaligned() } & 0x1FFF_FFFF != 0 {
-        larp_hle::texevents::mips::released();
+        morfin_host_hle::texevents::mips::released();
     }
     original(handle)
 }
@@ -3193,7 +3193,7 @@ extern "system" fn mip_release(handle: u64) -> u64 {
 extern "system" fn mip_record_init(a: u64, b: u64, c: u64, d: u64, e: u64, f: u64, g: u64) -> u64 {
     // SAFETY: the function as it was (`mip_counts`).
     let original: extern "system" fn(u64, u64, u64, u64, u64, u64, u64) -> u64 = unsafe { mip_original(5) };
-    larp_hle::texevents::mips::record_made();
+    morfin_host_hle::texevents::mips::record_made();
     original(a, b, c, d, e, f, g)
 }
 
@@ -3205,7 +3205,7 @@ extern "system" fn mip_set_band(owner: u64, band: u64) -> u64 {
     let original: extern "system" fn(u64, u64) -> u64 = unsafe { mip_original(6) };
     // SAFETY: the title's owner, alive through its own call.
     let old = if owner != 0 { (unsafe { (owner as *const u8).add(13).read() } >> 4) & 7 } else { 4 };
-    larp_hle::texevents::mips::band_set(old, band as u8);
+    morfin_host_hle::texevents::mips::band_set(old, band as u8);
     original(owner, band)
 }
 
@@ -3221,7 +3221,7 @@ pub fn mip_counts(blake3_hex: &str, base: usize) {
         return;
     };
     #[cfg(feature = "diagnostics")]
-    larp_hle::texevents::mips::hooked(larp_hle::texevents::mips::Globals {
+    morfin_host_hle::texevents::mips::hooked(morfin_host_hle::texevents::mips::Globals {
         slots: base + m.slots,
         classes: base + m.classes,
         limits: base + m.limits,
@@ -3279,7 +3279,7 @@ static VIDEO_FIELDS: [AtomicUsize; 9] = [const { AtomicUsize::new(0) }; 9];
 /// its return address; the other argument registers are passed on as they
 /// come and `rax` is passed back.
 extern "system" fn planes_written_back(player: u64, b: u64, c: u64, d: u64) -> u64 {
-    use larp_hle::texevents::VideoSkip;
+    use morfin_host_hle::texevents::VideoSkip;
     // SAFETY: the function as it was.
     let original: extern "system" fn(u64, u64, u64, u64) -> u64 =
         unsafe { std::mem::transmute(WRITEBACK.load(Ordering::Acquire)) };
@@ -3295,17 +3295,17 @@ extern "system" fn planes_written_back(player: u64, b: u64, c: u64, d: u64) -> u
     // offsets are the build's (`VideoPlanes`).
     let (no_textures, state) = unsafe { (p.add(no_textures_at).read(), p.add(state_at).read()) };
     if no_textures != 0 {
-        larp_hle::texevents::video_skipped(VideoSkip::NoTextures);
+        morfin_host_hle::texevents::video_skipped(VideoSkip::NoTextures);
         return result;
     }
     if usize::from(state) != playing {
-        larp_hle::texevents::video_skipped(VideoSkip::NotPlaying);
+        morfin_host_hle::texevents::video_skipped(VideoSkip::NotPlaying);
         return result;
     }
     // SAFETY: as above.
     let set = unsafe { p.add(set_at).cast::<u32>().read_unaligned() };
     if set as usize >= sets {
-        larp_hle::texevents::video_skipped(VideoSkip::SetIndex);
+        morfin_host_hle::texevents::video_skipped(VideoSkip::SetIndex);
         return result;
     }
     let mut present = Vec::with_capacity(planes);
@@ -3319,7 +3319,7 @@ extern "system" fn planes_written_back(player: u64, b: u64, c: u64, d: u64) -> u
             present.push((plane as u32, buffer as usize));
         }
     }
-    larp_hle::texevents::video_written(pager_windows(), player as usize, set, &present);
+    morfin_host_hle::texevents::video_written(pager_windows(), player as usize, set, &present);
     result
 }
 
@@ -3543,7 +3543,7 @@ fn install_population_group(
 pub fn population(blake3_hex: &str, base: usize) {
     let Some(p) = morfin_host_game::hooks::hooks(blake3_hex).and_then(|h| h.population.as_ref()) else {
         tracing::warn!("hook: none for this build (population): crowd/traffic sliders do nothing");
-        larp_hle::population::mark_hooked(false, false);
+        morfin_host_hle::population::mark_hooked(false, false);
         return;
     };
     let mut place = |name: &str, f: &morfin_host_game::hooks::Function, hook: usize, slot: &AtomicUsize| -> bool {
@@ -3583,8 +3583,8 @@ pub fn population(blake3_hex: &str, base: usize) {
             traffic_specs.len()
         );
     }
-    larp_hle::population::mark_hooked(crowd_ok, traffic_ok);
-    larp_hle::population::set_hook_targets(&HOOK_CROWD_CAP, &HOOK_CROWD, &HOOK_TRAFFIC);
+    morfin_host_hle::population::mark_hooked(crowd_ok, traffic_ok);
+    morfin_host_hle::population::set_hook_targets(&HOOK_CROWD_CAP, &HOOK_CROWD, &HOOK_TRAFFIC);
 }
 
 #[cfg(test)]

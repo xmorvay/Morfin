@@ -17,7 +17,7 @@ use larp_shader::{
 use larp_shader::{io, resource};
 
 use crate::shader::{MAX_FILE, Source, sources};
-use larp_hle::modules::d3d12x::shader_replace;
+use morfin_host_hle::modules::d3d12x::shader_replace;
 
 #[derive(Default)]
 struct Tally {

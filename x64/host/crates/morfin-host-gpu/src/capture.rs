@@ -51,7 +51,7 @@ fn on_demand(frame: u64) -> bool {
     now != u64::MAX && frame >= now && frame - now < frames
 }
 
-/// The capture key was pressed (`larp_hle`'s input: F7, in builds with
+/// The capture key was pressed (`morfin_host_hle`'s input: F7, in builds with
 /// diagnostics): a frame is captured whole: its picture, its operations
 /// and every target it writes ([`dump_targets`]; some thousand files,
 /// during which the title stands).

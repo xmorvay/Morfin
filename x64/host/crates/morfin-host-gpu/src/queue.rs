@@ -1155,7 +1155,7 @@ fn system_timestamp() -> u64 {
 static FRAMES: AtomicU64 = AtomicU64::new(0);
 
 /// What runs after each present, on the presenting thread, once the host's
-/// Present has returned (`larp-hle` gameinput: the time from a change of
+/// Present has returned (`morfin-host-hle` gameinput: the time from a change of
 /// pad state to the presents after it).
 static ON_PRESENT: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
 

@@ -832,7 +832,7 @@ fn identity_now(dir: &Path) -> Option<[u8; IDENTITY]> {
         dir: dir.as_os_str().as_encoded_bytes().to_vec(),
         exe,
         translation: translation_settings(),
-        // The settings file is read before the title runs (`larp_hle::settings::load`),
+        // The settings file is read before the title runs (`morfin_host_hle::settings::load`),
         // so before its first pipeline loads the manifest (`make::listed`).
         postfx: crate::shader_cache::postfx_asked(),
         diagnostics: cfg!(feature = "diagnostics"),

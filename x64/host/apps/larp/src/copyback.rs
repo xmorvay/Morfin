@@ -42,7 +42,7 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use morfin_host_game::hooks::{CallSite, CopyBack, Function};
-use larp_hle::copyback::buffers::{self, Case};
+use morfin_host_hle::copyback::buffers::{self, Case};
 
 /// The table of the build and where the image is.
 struct At {
@@ -305,7 +305,7 @@ extern "system" fn query_item_create(item: u64, layout: u64) -> u64 {
 extern "system" fn query_target(_memory: u64, resource: u64) -> u64 {
     let address = buffer_of(resource as usize, Case::QueryTarget);
     #[cfg(feature = "diagnostics")]
-    larp_hle::copyback::check::read_buffer(address as usize);
+    morfin_host_hle::copyback::check::read_buffer(address as usize);
     address
 }
 
@@ -533,7 +533,7 @@ static SET_A_SAMPLE: AtomicUsize = AtomicUsize::new(0);
 /// judges the read of the views' buffers.
 #[cfg(feature = "diagnostics")]
 extern "system" fn region_sampled(query: u64, out: u64, xy: u64, d: u64) -> u64 {
-    larp_hle::copyback::check::read_views(query as usize);
+    morfin_host_hle::copyback::check::read_views(query as usize);
     // SAFETY: the function as it was; the fourth register is passed as found.
     let original: extern "system" fn(u64, u64, u64, u64) -> u64 =
         unsafe { std::mem::transmute(REGION_SAMPLE.load(Ordering::Acquire)) };
@@ -555,8 +555,8 @@ extern "system" fn set_b_sampled(kind: u64, cells: u64, count: u64, out: u64) ->
         for r in 0..records {
             let record = t.g(first) + slot * stride + r * b.record;
             let cpus = b.pointers.map(|p| get::<usize>(record + p));
-            larp_hle::copyback::check::read_water(
-                larp_hle::copyback::check::WaterSet::B,
+            morfin_host_hle::copyback::check::read_water(
+                morfin_host_hle::copyback::check::WaterSet::B,
                 &cpus,
                 Some(get::<u32>(record + b.written) == 1),
             );
@@ -579,8 +579,8 @@ extern "system" fn set_a_sampled(entry: u64, xy: u64, a: u64, b: u64) -> u64 {
             // SAFETY: the title's query entry, which the function reads.
             *cpu = unsafe { get::<usize>(entry as usize + p) };
         }
-        larp_hle::copyback::check::read_water(
-            larp_hle::copyback::check::WaterSet::A,
+        morfin_host_hle::copyback::check::read_water(
+            morfin_host_hle::copyback::check::WaterSet::A,
             &cpus[..pointers.len().min(8)],
             None,
         );

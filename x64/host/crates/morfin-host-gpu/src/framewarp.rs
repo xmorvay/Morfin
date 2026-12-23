@@ -511,7 +511,7 @@ pub(crate) fn snapshot_consumed() -> ConsumedInput {
     }
 }
 
-/// Called from `larp-hle::mouselook`'s dedicated raw-input thread on every `WM_INPUT`
+/// Called from `morfin-host-hle::mouselook`'s dedicated raw-input thread on every `WM_INPUT`
 /// mouse motion event while the mouse is captured and look is unlocked.
 #[inline]
 pub fn record_mouse_counts(dx: i32, dy: i32) {
@@ -541,7 +541,7 @@ pub fn discard_mouse() {
     }
 }
 
-/// Called from `larp-hle::mouselook` when `LookInputBlock` locks or unlocks camera look.
+/// Called from `morfin-host-hle::mouselook` when `LookInputBlock` locks or unlocks camera look.
 #[inline]
 pub fn set_look_locked(locked: bool) {
     if BLOCK_LOCKED.swap(locked, Ordering::AcqRel) != locked {
@@ -549,7 +549,7 @@ pub fn set_look_locked(locked: bool) {
     }
 }
 
-/// Called from `larp-hle::modules::gameinput` while F10 settings menu or startup hold is active.
+/// Called from `morfin-host-hle::modules::gameinput` while F10 settings menu or startup hold is active.
 #[inline]
 pub fn set_menu_locked(locked: bool) {
     if MENU_LOCKED.swap(locked, Ordering::AcqRel) != locked {
@@ -557,13 +557,13 @@ pub fn set_menu_locked(locked: bool) {
     }
 }
 
-/// Called from `larp-hle::firstperson` when switching between 1st-person and 3rd-person.
+/// Called from `morfin-host-hle::firstperson` when switching between 1st-person and 3rd-person.
 #[inline]
 pub fn set_first_person(on: bool) {
     FIRST_PERSON.store(on, Ordering::Relaxed);
 }
 
-/// Called from `larp-hle::modules::gameinput` whenever a real controller state
+/// Called from `morfin-host-hle::modules::gameinput` whenever a real controller state
 /// is polled (`rx`, `ry` in `-1.0..=1.0`, up positive).
 pub fn record_stick(rx: f32, ry: f32) {
     if !active() || look_locked() {

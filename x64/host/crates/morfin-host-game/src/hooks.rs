@@ -452,7 +452,7 @@ pub use crate::mips::CallSite;
 
 /// The rain collision volume's height range, read by the height map's
 /// build after the next tick may have rewritten it
-/// (`larp_hle::rainrange`): where the layer copies it and the two reads
+/// (`morfin_host_hle::rainrange`): where the layer copies it and the two reads
 /// it points at the copy.
 #[derive(Debug, Clone, Copy)]
 pub struct RainHeightRange {
@@ -1202,7 +1202,7 @@ pub struct FenceWait {
 /// through `ActivateSpatialAudioStream` and returns 0 when any step fails,
 /// which leaves the title silent. When `*force_stereo` (`title+0x9AE_A534`,
 /// `u8`) is non-zero the initializer forces stereo format selection.
-/// Detoured by `larp_hle::spatial_fallback` to diagnose COM failures and fall
+/// Detoured by `morfin_host_hle::spatial_fallback` to diagnose COM failures and fall
 /// back to a working spatial endpoint (ported from larpcity/larp v1.3.0, #3179).
 #[derive(Debug, Clone, Copy)]
 pub struct SpatialAudioInit {
@@ -1715,7 +1715,7 @@ const HOOKS: &[Hooks] = &[Hooks {
             rip_relative: &[],
         },
         lock_object: 0x76B_8E70,
-        // Same signatures as the lock calls in larp_hle::native_actions.
+        // Same signatures as the lock calls in morfin_host_hle::native_actions.
         lock: Function { rva: 0x4B40, entry: &[0x41, 0x57, 0x41, 0x56, 0x56, 0x57], rip_relative: &[] },
         unlock: Function { rva: 0x4D9_DAB0, entry: &[0x48, 0x8B, 0x01, 0xFF, 0x49, 0x10], rip_relative: &[] },
         // cmp word [908F030h], cx; je short (the free node's head check).
@@ -2251,7 +2251,7 @@ const HOOKS: &[Hooks] = &[Hooks {
 }];
 
 /// The title's first-person view, which no control of its reaches
-/// (`larp_hle::firstperson`). Seen working in this build on foot and in a
+/// (`morfin_host_hle::firstperson`). Seen working in this build on foot and in a
 /// car (2026-12-04, under another layer, from the same hook). What did not
 /// work there: asking for the camera's hash at the camera switch
 /// (title+0x1DBBD50) or holding the director's phone flags (+0xBEB to
@@ -2374,7 +2374,7 @@ impl AimVignette {
     }
 }
 
-/// Population density getter functions in the title executable (`larp_hle::population`),
+/// Population density getter functions in the title executable (`morfin_host_hle::population`),
 /// scaled on return to adjust ambient pedestrian crowds and road/parked traffic live.
 #[derive(Debug, Clone, Copy)]
 pub struct Population {

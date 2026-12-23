@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering, fence};
 use std::sync::{Condvar, Mutex, OnceLock, PoisonError};
 
 use morfin_host_game::hooks::{Function, HeapEvents, ViewItems};
-use larp_hle::heapfeed::{self, Event};
+use morfin_host_hle::heapfeed::{self, Event};
 
 /// The build's table and the image's base, set before the first detour is
 /// placed.
@@ -211,7 +211,7 @@ extern "system" fn flipping() -> u64 {
     // SAFETY: the function as it was.
     let original: extern "system" fn() -> u64 = unsafe { original(FLIP) };
     // The tick's frame is built: its number goes to the render thread.
-    larp_hle::reflex::frame_built();
+    morfin_host_hle::reflex::frame_built();
     if !heapfeed::on() {
         return original();
     }
@@ -1124,7 +1124,7 @@ extern "system" fn material_binding(material: usize, ctx: usize, descriptor: usi
                 let view: u8 = load(descriptor + m.bind_view_at);
                 if (root != m.no_root_constant || view != 0) && of.slots != 0 {
                     #[cfg(feature = "diagnostics")]
-                    table_looked(larp_hle::tableslots::BIND, material, &of);
+                    table_looked(morfin_host_hle::tableslots::BIND, material, &of);
                     if stamp(t, &of, of.blocks) == 0 {
                         table_written(t, &of);
                     }
@@ -1175,7 +1175,7 @@ unsafe fn table_looked(place: usize, material: usize, of: &Instances) {
         for (i, slot) in slots[..of.slots].iter_mut().enumerate() {
             *slot = load(ptr + t.materials.table_slot * i);
         }
-        larp_hle::tableslots::table(place, material, ptr, base, &slots[..of.slots]);
+        morfin_host_hle::tableslots::table(place, material, ptr, base, &slots[..of.slots]);
     }
 }
 
@@ -1197,7 +1197,7 @@ extern "system" fn hit_record_built(geometry: usize, record: usize, a3: usize, a
             if load::<u32>(record + t.hit_table_at) != 0 {
                 let material: usize = load(geometry);
                 if let Some(of) = instances(t, material).filter(|of| of.handles != 0) {
-                    table_looked(larp_hle::tableslots::HIT, material, &of);
+                    table_looked(morfin_host_hle::tableslots::HIT, material, &of);
                 }
             }
         }

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use morfin_host_gpu::pipeline::MemoryLimit;
-use larp_hle::modules::d3d12x;
+use morfin_host_hle::modules::d3d12x;
 use larp_shader::HwStage;
 use larp_shader::emit::{self, host};
 
@@ -689,7 +689,7 @@ fn settings_path(cfg: &morfin_host_core::Config, paths: &[PathBuf]) -> PathBuf {
     let manifest = dir
         .and_then(|dir| std::fs::read_to_string(dir.join("MicrosoftGame.config")).ok())
         .unwrap_or_default();
-    let mut title = larp_hle::runtime::Title::from_manifest(&manifest);
+    let mut title = morfin_host_hle::runtime::Title::from_manifest(&manifest);
     title.storage = cfg.data_dir.join(format!("{:08X}/storage", title.id));
     title.settings_file()
 }
@@ -719,7 +719,7 @@ pub fn prepare_shaders(paths: Vec<PathBuf>, mode: PrepareMode, jobs: Option<usiz
     } else {
         None
     };
-    larp_hle::settings::prepare_screen_effects(&settings);
+    morfin_host_hle::settings::prepare_screen_effects(&settings);
     let cache_dir = cfg.cache_subdir("shaders")?;
     d3d12x::use_shader_cache(cache_dir.clone());
     d3d12x::shader_replace::open().map_err(anyhow::Error::msg)?;

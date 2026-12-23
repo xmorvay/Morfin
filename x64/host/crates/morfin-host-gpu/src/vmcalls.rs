@@ -32,7 +32,7 @@ pub(crate) enum Vm {
     Read,
     /// `NtWriteVirtualMemory` / `WriteProcessMemory`.
     Write,
-    /// The runtime's changes of mapping (`larp-hle` xmem): mapping a view
+    /// The runtime's changes of mapping (`morfin-host-hle` xmem): mapping a view
     /// into a placeholder (the split before it is [`Vm::Split`]).
     Map,
     /// Taking a view away (back to a placeholder).

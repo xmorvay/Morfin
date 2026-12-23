@@ -33,7 +33,7 @@
 //! pipelines are problems whatever the frame rate. Ordinary CPU-bound,
 //! GPU-bound or capped frames never raise an alert.
 //!
-//! [`DISMISS_KEY`] (`larp_hle`'s gameinput) dismisses the alerts for the
+//! [`DISMISS_KEY`] (`morfin_host_hle`'s gameinput) dismisses the alerts for the
 //! rest of the session, or with `perf_alerts = always` hides and shows the
 //! top bar ([`hotkey`]).
 
@@ -50,7 +50,7 @@ const VRAM_MODEL: &str = include_str!("../../../../launcher/src/vram-model.json"
 pub(crate) mod vram;
 
 /// The key that dismisses an alert, as its text says. F8 is taken by the
-/// vehicle auto-center cycle (`larp_hle` mnk) and, in diagnostics builds,
+/// vehicle auto-center cycle (`morfin_host_hle` mnk) and, in diagnostics builds,
 /// by the pass recorder; F5, F6, F7, F9 and F10 are VODKA's too.
 pub const DISMISS_KEY: &str = "F11";
 
@@ -884,7 +884,7 @@ struct Shared {
 
 static STATE: Mutex<Shared> = Mutex::new(Shared { alerts: Alerts::new(), previous_cap: None, drawn: None });
 
-/// [`DISMISS_KEY`] was pressed (`larp_hle`'s gameinput). Whether it did
+/// [`DISMISS_KEY`] was pressed (`morfin_host_hle`'s gameinput). Whether it did
 /// anything; if not the title keeps the key.
 pub fn hotkey() -> bool {
     let mut state = STATE.lock().unwrap_or_else(|e| e.into_inner());

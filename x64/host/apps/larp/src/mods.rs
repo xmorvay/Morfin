@@ -174,7 +174,7 @@ pub fn start_ultrawide(game_dir: Option<&Path>) {
             ui: started.ui.unwrap_or(output),
             hosted: started.hosted,
         });
-        larp_hle::settings::any_size_patches(larp_ultrawide::settle);
+        morfin_host_hle::settings::any_size_patches(larp_ultrawide::settle);
     }
     let res = started.res.map_or("the title's own".to_string(), |(w, h)| format!("{w}x{h}"));
     tracing::info!(res = %res, patching = started.patching, toggled, hosted = started.hosted, "ultrawide on");

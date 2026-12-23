@@ -1,5 +1,5 @@
 [package]
-name = "larp-hle"
+name = "morfin-host-hle"
 description = "Our implementation of the Xbox system API surface the title imports."
 version.workspace = true
 edition.workspace = true

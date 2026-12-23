@@ -18,7 +18,7 @@ windows-sys = {workspace=true,features=["Win32_Foundation","Win32_System_Diagnos
 morfin-host-core.workspace = true
 larp-pe.workspace = true
 larp-loader.workspace = true
-larp-hle.workspace = true
+morfin-host-hle.workspace = true
 larp-shader = { workspace = true, features = ["host"] }
 morfin-host-game.workspace = true
 # Only for the diagnostics build's counting allocator (`main.rs` `HEAP`).
@@ -40,7 +40,7 @@ replay = ["morfin-host-gpu/replay"]
 diagnostics = [
     "morfin-host-core/diagnostics",
     "morfin-host-gpu/diagnostics",
-    "larp-hle/diagnostics",
+    "morfin-host-hle/diagnostics",
     "larp-loader/diagnostics",
     "larp-shader/diagnostics",
 ]
@@ -50,7 +50,7 @@ diagnostics = [
 tracy = ["larp-tracy/tracy"]
 # NVIDIA's Aftermath on Windows (`morfin-host-gpu` `aftermath.rs`, `LARP_AFTERMATH`): built only
 # when asked for (`--features aftermath`).
-aftermath = ["larp-hle/aftermath"]
+aftermath = ["morfin-host-hle/aftermath"]
 # Periodically flush LLVM PGO counters during -Cprofile-generate training runs
 # (VODKA exits via TerminateProcess so atexit handlers do not run).
 pgo-flush = []

@@ -451,7 +451,7 @@ struct Buffer {
 /// buffers gave back where there is one, and given back to them at the end
 /// (up to [`POOL_BYTES`]); reused blocks need no clearing: the storage queue writes
 /// every byte of a request's destination, those its decode does not reach
-/// as zeros (`larp_hle` dstorage `into_destination`), and a buffer is read
+/// as zeros (`morfin_host_hle` dstorage `into_destination`), and a buffer is read
 /// only once every byte of it has landed from requests that did not fail.
 /// The read's thread then neither zeroes nor faults pages in (14 ms in one
 /// frame of a trace, under the handles' lock). Off: zeroed bytes of their
@@ -1261,7 +1261,7 @@ pub enum Destination {
 }
 
 /// Where the storage queue writes a request's bytes, asked when the request
-/// is enqueued and kept with it to its end (`larp_hle` dstorage
+/// is enqueued and kept with it to its end (`morfin_host_hle` dstorage
 /// `enqueue_request`, `into_destination`, [`landed`]): from then on the
 /// request names the memory, so a buffer's memory is held from then on.
 pub fn destination(at: usize, len: usize) -> Destination {
@@ -1367,7 +1367,7 @@ fn cover(landed: &mut BTreeMap<usize, usize>, from: usize, to: usize) -> (usize,
     (end - start - before, twice)
 }
 
-/// A storage request into `into` ended, `ok` or failed (`larp_hle`
+/// A storage request into `into` ended, `ok` or failed (`morfin_host_hle`
 /// dstorage, on the worker, before the status entry after it is written).
 /// If that lies in a transient buffer, the bytes it names are landed; the
 /// buffer whose every byte has then landed is detiled here and its uploads

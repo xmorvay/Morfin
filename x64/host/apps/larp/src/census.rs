@@ -5,7 +5,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
-use larp_hle::{HleResolver, HostPolicy};
+use morfin_host_hle::{HleResolver, HostPolicy};
 use larp_loader::Provenance;
 use larp_pe::{ImageInfo, ImportSymbol};
 

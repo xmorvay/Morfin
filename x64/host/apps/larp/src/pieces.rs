@@ -123,7 +123,7 @@ extern "system" fn create(buf: usize, init: usize) -> u64 {
     if wcheap {
         // SAFETY: as above; its bind and mem_flags are set before the call.
         let before = unsafe { crate::hooks::resource_at(buf as *const u8) };
-        larp_hle::wcheap::creating(before.bind, before.mem_flags, allocates, data);
+        morfin_host_hle::wcheap::creating(before.bind, before.mem_flags, allocates, data);
     }
     // SAFETY: as above.
     let ok = unsafe { create_buffer(buf, init) };
@@ -132,12 +132,12 @@ extern "system" fn create(buf: usize, init: usize) -> u64 {
             // SAFETY: as above.
             let resource = unsafe { crate::hooks::resource_at(buf as *const u8) };
             if allocates {
-                larp_hle::wcheap::created(resource, data);
+                morfin_host_hle::wcheap::created(resource, data);
             } else {
-                larp_hle::wcheap::created_borrowed(resource);
+                morfin_host_hle::wcheap::created_borrowed(resource);
             }
         }
-        larp_hle::wcheap::create_ended(ok);
+        morfin_host_hle::wcheap::create_ended(ok);
     }
     u64::from(ok)
 }
@@ -186,10 +186,10 @@ unsafe fn create_buffer(buf: usize, init: usize) -> bool {
         };
         // Where the GPU reads the bytes, and where the CPU has them.
         let mut piece = None;
-        let (gpu, system) = if larp_hle::pieces::holds(memory, 1) {
-            (memory, larp_hle::pieces::system(memory).unwrap_or(memory))
+        let (gpu, system) = if morfin_host_hle::pieces::holds(memory, 1) {
+            (memory, morfin_host_hle::pieces::system(memory).unwrap_or(memory))
         } else {
-            piece = larp_hle::pieces::make(buf, get::<usize>(buf), memory as usize, size as usize, bind);
+            piece = morfin_host_hle::pieces::make(buf, get::<usize>(buf), memory as usize, size as usize, bind);
             (piece.unwrap_or(memory), memory)
         };
         // SAFETY: the title's test, one argument.
@@ -211,7 +211,7 @@ unsafe fn create_buffer(buf: usize, init: usize) -> bool {
                     free(u64::from(mem_flags & 3), memory);
                 }
                 if let Some(piece) = piece {
-                    larp_hle::pieces::unmade(piece);
+                    morfin_host_hle::pieces::unmade(piece);
                 }
                 return false;
             }
@@ -264,7 +264,7 @@ extern "system" fn graphics_root_view(context: usize, address: u64, size: u64) -
         put::<u64>(context + p.graphics_address_at, address);
         put::<u64>(context + p.graphics_size_at, size);
         put::<u8>(context + p.graphics_dirty_at, get::<u8>(context + p.graphics_dirty_at) | 0x10);
-        larp_hle::rootsize::learned(false, address, size);
+        morfin_host_hle::rootsize::learned(false, address, size);
         size
     }
 }
@@ -278,7 +278,7 @@ extern "system" fn compute_root_view(context: usize, address: u64, size: u64) ->
         put::<u64>(context + p.compute_address_at, address);
         put::<u64>(context + p.compute_size_at, size);
         put::<u8>(context + p.compute_dirty_at, get::<u8>(context + p.compute_dirty_at) | 0x10);
-        larp_hle::rootsize::learned(true, address, size);
+        morfin_host_hle::rootsize::learned(true, address, size);
         size
     }
 }
@@ -341,7 +341,7 @@ extern "system" fn uav_alias(slot: usize, key: u64, source: usize) -> u64 {
         let buffer = get::<usize>(source + 0x10);
         let mut init = [0u8; 0x28];
         if buffer != 0 {
-            let memory = larp_hle::pieces::alias_source(buffer, u64::from(size)).unwrap_or(get::<u64>(buffer + 0x18));
+            let memory = morfin_host_hle::pieces::alias_source(buffer, u64::from(size)).unwrap_or(get::<u64>(buffer + 0x18));
             init[0x10..0x18].copy_from_slice(&memory.to_le_bytes());
             init[0x18..0x20].copy_from_slice(&u64::from(size).to_le_bytes());
         } else {
@@ -394,7 +394,7 @@ extern "system" fn lock(lock: usize) -> u64 {
     let ok = unsafe { lock_resource(lock) };
     if ok && WCHEAP_LOCKS.load(Ordering::Relaxed) {
         // SAFETY: as above.
-        larp_hle::wcheap::locked(unsafe { crate::hooks::lock_at(lock as *const u8) });
+        morfin_host_hle::wcheap::locked(unsafe { crate::hooks::lock_at(lock as *const u8) });
     }
     u64::from(ok)
 }
@@ -509,7 +509,7 @@ pub fn install(blake3_hex: &str, base: usize) -> Result<(), String> {
         return Err(format!("the load at title+{:#x} is not the code the table names (pieces)", l.rva));
     }
     let _ = AT.set(At { p, base });
-    larp_hle::pieces::classes(base + p.globals.placed_vtable, base + p.globals.vertex_vtable);
+    morfin_host_hle::pieces::classes(base + p.globals.placed_vtable, base + p.globals.vertex_vtable);
     for l in p.loads {
         // SAFETY: the table is for this exact image (its hash), mapped at
         // `base`, the bytes compared above, the same length; no title code
@@ -529,6 +529,6 @@ pub fn install(blake3_hex: &str, base: usize) -> Result<(), String> {
             ),
         }
     }
-    larp_hle::rootsize::hooked();
+    morfin_host_hle::rootsize::hooked();
     Ok(())
 }

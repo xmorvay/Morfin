@@ -6,7 +6,7 @@
 //! says how large it is, draws itself into a [`Picture`] at any scale, and
 //! the settings also say what lies under the pointer. Nothing here knows
 //! about D3D12, windows, files or the game: `morfin-host-gpu` blends the pictures
-//! into the frame and `larp-hle` fills the settings.
+//! into the frame and `morfin-host-hle` fills the settings.
 //!
 //! Lengths are in design units: pixels of a 1280 x 720 picture.
 

@@ -161,7 +161,7 @@ pub(crate) fn element(format: u32) -> Option<(u64, u64)> {
 }
 
 /// A texture's layout in console memory, as the console's layout library
-/// gives it (`larp-hle`'s `xg` serves the same): the description's
+/// gives it (`morfin-host-hle`'s `xg` serves the same): the description's
 /// layout field is `0x100 | swizzle mode`, 1 linear, 0 the library's pick.
 pub(crate) fn texture_layout(desc: &ResourceDesc) -> Option<texture::Texture> {
     // Some callers consume the planes. Keep their owned result independent

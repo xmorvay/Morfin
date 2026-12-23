@@ -611,7 +611,7 @@ static ASKED: OnceLock<Strips> = OnceLock::new();
 
 /// Keeps the title's depth of field (`kept`) or leaves it out of the programs that work out a
 /// circle of confusion (the `F10` `depth_of_field` row, `LARP_DEPTH_OF_FIELD`). Given by
-/// `larp_hle::settings` when it loads, before the title runs: read once, at the first
+/// `morfin_host_hle::settings` when it loads, before the title runs: read once, at the first
 /// translation, so a later ask changes nothing until the next start.
 pub fn ask_depth_of_field(kept: bool) {
     ask(&KEEP_DEPTH_OF_FIELD, kept, "depth_of_field", |s| s.dof);

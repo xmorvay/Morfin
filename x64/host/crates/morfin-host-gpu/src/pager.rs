@@ -14,7 +14,7 @@
 //!
 //! **The arena.** A reservation of the window's size in the title's own
 //! window's address range, made by the runtime as the title's plain
-//! reservations are (`larp_hle` xmem `XMemVirtualAlloc`, registered in
+//! reservations are (`morfin_host_hle` xmem `XMemVirtualAlloc`, registered in
 //! `crate::regions`). Its pages are committed where the title's pager
 //! mapped pool pages. A block commits just the prefix covering its chunk,
 //! rounded to 64 KiB. Empty small pages and returned blocks can stay
@@ -345,7 +345,7 @@ pub(crate) fn requested_budget_mb() -> u64 {
     ASKED.load(Relaxed) >> 20
 }
 /// Whether a storage read the layer serves, not finished, writes `[at, at +
-/// len)` (`larp_hle` dstorage `destination_in_flight`).
+/// len)` (`morfin_host_hle` dstorage `destination_in_flight`).
 static IN_FLIGHT: OnceLock<fn(usize, usize) -> bool> = OnceLock::new();
 /// Writers hold ARENA_LIFECYCLE. Keep the odd interval to two stores so
 /// readers never spin on a lock, storage request or host memory operation.

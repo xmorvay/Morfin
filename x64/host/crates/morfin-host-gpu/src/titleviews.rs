@@ -1,5 +1,5 @@
 //! The title's views of its physical pages, as the runtime maps them
-//! (`larp_hle` xmem: each allocation of physical pages a section, each
+//! (`morfin_host_hle` xmem: each allocation of physical pages a section, each
 //! mapping a view of consecutive pages of it): which title memory views
 //! show now ([`shown`], what makes it readable in place), and which other
 //! addresses show the same bytes ([`aliases_of_block`], [`aliases_of_range`],

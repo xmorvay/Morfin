@@ -47,7 +47,7 @@
 //!
 //! **The layout** of a reservation is made at the first host copy asked
 //! for in it ([`texture`], [`buffer`]): each member's size and alignment
-//! from the device, the physical pages under it from `larp_hle`
+//! from the device, the physical pages under it from `morfin_host_hle`
 //! (`crate::regions::pool_pages`), the members packed under the sharing
 //! restrictions above, and a heap of what that comes to. A host whose
 //! heaps hold one kind of resource gets a heap for targets, one for
@@ -67,7 +67,7 @@
 //! Lock order: [`STATE`] is taken under a texture's own lock
 //! (`crate::resource` `hosted`); a buffer's copy asks for its place with no
 //! lock of `crate::shadow`'s held. Under it only the reservations' lock
-//! (`crate::regions`) is taken, and `larp_hle`'s table of pages is
+//! (`crate::regions`) is taken, and `morfin_host_hle`'s table of pages is
 //! asked without waiting for it. A place is fixed per member and nothing
 //! is reserved by asking: a copy made and let go unused (another thread's
 //! was stored first) leaves nothing behind.

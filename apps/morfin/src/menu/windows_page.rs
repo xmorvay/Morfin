@@ -103,7 +103,7 @@ unsafe extern "win64" fn hk_populate_tabs(vm: usize) {
             add_tab(vm, &tab_id, title_hash, title_hash, TAB_LAYOUT_LIST);
         }
     }
-    larp_hle::morfin_shortcut::settings(true);
+    morfin_host_hle::morfin_shortcut::settings(true);
     super::theme::tint_background();
     SETTINGS_ACCEPT_APP.store(vm - SETTINGS_VM, Ordering::Release);
     super::log("Morfin SettingsVM tabs populated");
@@ -320,7 +320,7 @@ pub fn install(base: usize, cave_cursor: &mut usize) {
     );
 }
 
-use larp_hle::settings::{morfin_change, morfin_options, morfin_value};
+use morfin_host_hle::settings::{morfin_change, morfin_options, morfin_value};
 use std::ffi::CString;
 
 const TABS: &[(u32, &[u8])] = &[
@@ -526,7 +526,7 @@ fn clear_rows() {
 }
 unsafe extern "win64" fn hk_settings_on_exit(app: usize) {
     if PENGVIN_PAGE_ACTIVE.swap(false, Ordering::AcqRel) {
-        larp_hle::morfin_shortcut::settings(false);
+        morfin_host_hle::morfin_shortcut::settings(false);
         ACTIVE_TAB_ID.store(0, Ordering::Release);
         SETTINGS_ACCEPT_APP.store(0, Ordering::Release);
         sync_totals(false);

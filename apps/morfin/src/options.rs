@@ -14,7 +14,7 @@ use std::{
 mod catalog;
 #[rustfmt::skip]
 #[allow(dead_code)]
-#[path = "../../../x64/host/crates/larp-hle/src/settings/file.rs"]
+#[path = "../../../x64/host/crates/morfin-host-hle/src/settings/file.rs"]
 mod file;
 
 fn definitions() -> impl Iterator<Item = &'static catalog::Setting> {

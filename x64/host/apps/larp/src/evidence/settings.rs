@@ -22,7 +22,7 @@ fn ini_value(s: &Setting, t: &str) -> Option<f64> {
     })
 }
 
-// Mirror the private larp_hle::settings::env numeric policies. The choice
+// Mirror the private morfin_host_hle::settings::env numeric policies. The choice
 // tables, aliases for defaults, resolution, reach and HDR parsers are shared.
 fn override_value(s: &Setting, text: &str) -> Option<f64> {
     let t = text.trim();

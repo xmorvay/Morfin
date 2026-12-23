@@ -1,5 +1,5 @@
 //! The title's graphics settings the layer offers the player (the
-//! settings file and the menu over the game, `larp_hle::settings`):
+//! settings file and the menu over the game, `morfin_host_hle::settings`):
 //! where each lies in the title's settings block, its type, the values
 //! offered, and when a change reaches the picture.
 //!
@@ -85,9 +85,9 @@ pub enum Target {
     /// Composite draw distance scale (`lod_scale`, `grass_lod`, and inverse
     /// `small_cull_threshold` for `< 100%`) applied dynamically to un-overridden fields.
     DrawScale,
-    /// Live ambient & scenario pedestrian crowd density multiplier (`larp_hle::population`).
+    /// Live ambient & scenario pedestrian crowd density multiplier (`morfin_host_hle::population`).
     CrowdDensity,
-    /// Live road & parked vehicle traffic density multiplier (`larp_hle::population`).
+    /// Live road & parked vehicle traffic density multiplier (`morfin_host_hle::population`).
     TrafficDensity,
     /// F9 performance overlay size relative to the monitor's text scale.
     PanelScale,
@@ -97,7 +97,7 @@ pub enum Target {
     /// (`morfin_host_gpu::overlay::advisor::Mode`): 0 off, 1 auto (problems only,
     /// default), 2 always.
     PerfAlerts,
-    /// How strong one of the pad's sticks is (`larp_hle` `gameinput::sticks`).
+    /// How strong one of the pad's sticks is (`morfin_host_hle` `gameinput::sticks`).
     StickSensitivity(Stick),
     /// How one of the pad's sticks answers small moves: 0 linear, 1 quadratic.
     StickCurve(Stick),
@@ -233,7 +233,7 @@ pub fn title_lists(width: u32, height: u32) -> bool {
 /// for the sizes it lists; for any other, the size `larp-ultrawide` lays
 /// the UI out at with default HUD scale, including the pause map adjustment
 /// at native scale. On Series S the patches set the plane's target to this
-/// size while `larp_hle` keeps `uiResolution` at 3840x2160.
+/// size while `morfin_host_hle` keeps `uiResolution` at 3840x2160.
 pub fn ui_plane(width: u32, height: u32) -> (u32, u32) {
     if width == 0 || height == 0 || title_lists(width, height) {
         return (3840, 2160);

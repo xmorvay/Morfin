@@ -414,7 +414,7 @@ fn main() -> Result<()> {
             // `LARP_VIEW_LIMIT=<null slot>`: translate as on a host whose view heap is capped
             // there, with the end of the title's slots that follows from it.
             if let Some(n) = std::env::var("LARP_VIEW_LIMIT").ok().and_then(|v| v.parse().ok()) {
-                larp_hle::translate_as_host(n);
+                morfin_host_hle::translate_as_host(n);
             }
             if pipelines {
                 larp_loader::report_unhandled_crashes();
@@ -476,7 +476,7 @@ fn main() -> Result<()> {
         }
         Command::Config => show_config(),
         Command::Nvprofile => {
-            let status = larp_hle::nvprofile::command();
+            let status = morfin_host_hle::nvprofile::command();
             morfin_host_core::logging::flush();
             std::process::exit(status)
         }
