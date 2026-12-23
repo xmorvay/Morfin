@@ -1,5 +1,5 @@
 //! First person as the View button's fourth step, and an entry of the camera menu's own
-//! (`title.first_person`). View's step is larp-villain's (48d3a71, see THIRD-PARTY.md); the camera
+//! (`title.first_person`). View's step is morfin-villain's (48d3a71, see THIRD-PARTY.md); the camera
 //! menu's part is new here.
 //!
 //! What the title does (retail build, image offsets): its view context (vtable +0x65b7d70) is
@@ -23,7 +23,7 @@
 //!   (a flag of the player's, `+0x131` bit 1); else back to the first.
 //!
 //! In first person View does nothing but note the press. No input tried is bound to the toggle
-//! (larp-villain's finding); +0x36ca390 makes an object of its own for it (vtable +0x6490f40).
+//! (morfin-villain's finding); +0x36ca390 makes an object of its own for it (vtable +0x6490f40).
 //!
 //! The call at +0x42242de goes to [`toggle_pressed`] (`r9` = `rsi`, the context): the title's
 //! answer first, always; when that is no, View is pressed in the same update, no phone is up
@@ -80,7 +80,7 @@
 //! Not done, from the title's code and not seen in play: where something holds View's step (a
 //! view forced, the title's check, `+0xe0`, the flag behind `+0x18`) View asks nothing, in first
 //! person too, and the list stays the title's: first person entered before stays until View may
-//! step again, unless the title leaves it itself. larp-villain has since let View ask for the
+//! step again, unless the title leaves it itself. morfin-villain has since let View ask for the
 //! toggle with a view forced (1f2b6f5).
 //!
 //! First person has no fade where a camera comes up while the view is in it: the phone taken out,

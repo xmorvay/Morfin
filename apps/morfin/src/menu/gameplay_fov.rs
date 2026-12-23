@@ -6,7 +6,7 @@
 //!
 //! | class vtable | slot | finalize    | what it is                                                        |
 //! |--------------|------|-------------|-------------------------------------------------------------------|
-//! | +0x65b5f10   | 25   | +0x420c260  | first-person modular camera (the routine larp hooks)                 |
+//! | +0x65b5f10   | 25   | +0x420c260  | first-person modular camera (the routine morfin hooks)                 |
 //! | +0x65b60b0   | 32   | +0x0fbcc20  | modular third-person camera, FOV from focal length at cam+0x4970     |
 //! | +0x63d96d0   | 32   | +0x3222d50  | derived from +0x65b60b0 (its ctor runs the base ctor), same FOV path |
 //!
@@ -21,7 +21,7 @@
 //! that camera (aim, scope, sprint and speed kicks) keeps its `tan(vfov / 2)` ratio to hipfire.
 //!
 //! **Hipfire baseline.** First person: the camera's FOV multiplier (`cam + 0x4464`, about 1.0) and zoom
-//! (`cam + 0x1B20`, at least 0.96) mark an unzoomed frame (the test larp uses); its FOV is kept as hipfire. Third
+//! (`cam + 0x1B20`, at least 0.96) mark an unzoomed frame (the test morfin uses); its FOV is kept as hipfire. Third
 //! person has no such signal known, so [`Dwell`] keeps the FOV the camera spends the most time at while it holds
 //! still for at least a second (35° to 95° vertical; aiming, at about 33°, never counts). The on-foot camera starts
 //! from the 49.55° measured in play. Until a baseline is known the current FOV counts as hipfire.
@@ -252,7 +252,7 @@ impl Dwell {
     }
 }
 
-/// Whether a first-person frame is unzoomed hipfire (the test larp uses on the multiplier and zoom).
+/// Whether a first-person frame is unzoomed hipfire (the test morfin uses on the multiplier and zoom).
 pub fn first_person_unzoomed(mult: f32, zoom: f32, vfov: f32) -> bool {
     mult.is_finite() && (mult - 1.0).abs() < 0.03 && (!zoom.is_finite() || zoom >= 0.96) && vfov >= HIP_MIN
 }
@@ -338,7 +338,7 @@ unsafe fn after(i: usize, cam: usize) {
     let veh = in_vehicle();
     let row = route(i, veh);
     let hip = if i == 0 {
-        // SAFETY: the first-person camera object, which holds both fields (larp reads them on the same call).
+        // SAFETY: the first-person camera object, which holds both fields (morfin reads them on the same call).
         let (mult, zoom) = unsafe {
             (
                 ((cam + FP_FOV_MULT_AT) as *const f32).read_volatile(),
@@ -600,7 +600,7 @@ mod context {
             return;
         }
         super::super::log(
-            "gameplay fov: routing foot/vehicle by the local player's vehicle component (larp/Darner seat read, 1.0.2.1 \
+            "gameplay fov: routing foot/vehicle by the local player's vehicle component (morfin/Darner seat read, 1.0.2.1 \
              offsets), polled every 50 ms; every routine takes the vehicle rows while in a vehicle",
         );
         let _ = std::thread::Builder::new().name("fov-context".into()).spawn(move || {

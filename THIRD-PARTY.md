@@ -659,3 +659,9 @@ from VISE (<https://github.com/letilav0/VISE>, MIT license).
 `x64/gui/assets/fluxer-logo.svg` is the Fluxer color logo from Fluxer
 (<https://github.com/fluxerapp/fluxer>, `fluxer_app/src/media/images/fluxer-logo-color.svg`,
 CC-BY-SA-4.0, copyright Fluxer Platform AB).
+
+## Renamed host tree
+
+The tree in `x64/host` comes from `larp` (GPL-3.0-or-later). Its crates,
+identifiers and switches were renamed to Morfin names on 2026-12-23. The
+credits above keep the upstream names and paths.
