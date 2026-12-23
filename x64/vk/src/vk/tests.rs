@@ -268,7 +268,7 @@ fn verify_gpu_retile_bit_exact(
     ctx.destroy_buffer_alloc(src_buf);
 }
 
-/// Runs one `spirv-val` per module, all at once.
+/// runs one `spirv-val` per module, all at once.
 fn assert_spirv_val_accepts(modules: &[(String, Vec<u32>)]) {
     use std::io::Write;
     use std::process::{Command, Stdio};
@@ -798,7 +798,7 @@ fn upload_hdr_test_image(
                 u64::from(overlay_extent.width * overlay_extent.height * 4),
             ),
         )?;
-        // PresentX can give the HUD first. Resolve it exactly as the presenter does.
+        // PresentX can give the HUD first. resolve it exactly as the presenter does.
         let mut planes = [
             Plane { image: &overlay, source: None, placement: None, space: Space::Srgb, key: None },
             Plane { image: &scene, source: None, placement: None, space: Space::Pq, key: None },
@@ -931,8 +931,8 @@ fn present_compose_hdr10_sdr_overlay_and_linear_resampling() {
     let light_code = pq_encode_code(400.0);
     let black = pq10_pixel(0, 3);
     let light = pq10_pixel(light_code, 3);
-    // At (1, 1) a unit footprint covers half or a quarter of the bright column
-    // when enlarging. Reducing 3:2 covers half a texel out of a width of 1.5.
+    // at (1, 1) a unit footprint covers half or a quarter of the bright column
+    // when enlarging. reducing 3:2 covers half a texel out of a width of 1.5.
     let row = [black, light, black];
     for (src, dst, coverage) in [(2, 3, 0.5), (2, 4, 0.25), (3, 2, 1.0 / 3.0)] {
         let scene = row[..src as usize].repeat(src as usize);
@@ -955,7 +955,7 @@ fn present_compose_hdr10_sdr_overlay_and_linear_resampling() {
 fn compose_shaders_valid() {
     use super::compose::{Filter, Transfer, fragment_spirv, plane_filters, vertex_spirv};
     let mut all = vec![("vertex".to_string(), vertex_spirv())];
-    // Every variant a composer builds: the HDR grid's texel and area filters, sRGB views and
+    // every variant a composer builds: the HDR grid's texel and area filters, sRGB views and
     // premultiplied planes only of SDR planes, and the grid's PQ encode alone.
     let transfers = [Transfer::Sdr, Transfer::PqToSdr, Transfer::LinearizeSdr, Transfer::DecodePq];
     for transfer in transfers {
@@ -968,7 +968,7 @@ fn compose_shaders_valid() {
                         format!("fragment {transfer:?} srgb={srgb_view} over={over} filter={filter:?}"),
                         fragment_spirv(srgb_view, over, filter, transfer, None),
                     ));
-                    // The corrected bottom planes of an SDR target.
+                    // the corrected bottom planes of an SDR target.
                     if !over && !grid {
                         let grade = super::compose::grade::Grade::new(super::compose::grade::Asked::DEFAULT);
                         all.push((

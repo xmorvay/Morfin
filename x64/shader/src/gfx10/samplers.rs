@@ -5,16 +5,16 @@ use std::sync::Arc;
 use super::exec::Program;
 use super::{Fields, Flow, Instruction, NULL, Operand, control};
 
-/// The sampler fields that decide how a point sampler rounds its coordinates, from a GFX10 S#.
+/// the sampler fields that decide how a point sampler rounds its coordinates, from a GFX10 S#.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct SamplerBits {
-    /// Word 0 bit 27, TRUNC_COORD: point sampling truncates the coordinate instead of rounding it.
+    /// word 0 bit 27, TRUNC_COORD: point sampling truncates the coordinate instead of rounding it.
     pub trunc_coord: bool,
-    /// Word 2 bits 20-21, XY_MAG_FILTER: 0 point, 1 bilinear, 2 and 3 anisotropic.
+    /// word 2 bits 20-21, XY_MAG_FILTER: 0 point, 1 bilinear, 2 and 3 anisotropic.
     pub mag: u8,
-    /// Word 2 bits 22-23, XY_MIN_FILTER.
+    /// word 2 bits 22-23, XY_MIN_FILTER.
     pub min: u8,
-    /// Word 2 bits 26-27, MIP_FILTER: 0 none, 1 point, 2 linear.
+    /// word 2 bits 26-27, MIP_FILTER: 0 none, 1 point, 2 linear.
     pub mip: u8,
 }
 
@@ -211,7 +211,7 @@ impl Op {
     }
 }
 
-/// Where an unknown value originated, so distinct unknown writes are never equated in XOR
+/// where an unknown value originated, so distinct unknown writes are never equated in XOR
 /// cancellation while one unknown value XORed with itself (or across an XOR swap) still cancels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Site {
@@ -225,7 +225,7 @@ enum Site {
 enum Kind {
     Const(u32),
     Start(u8),
-    /// The dword at `(hi & 0xffff) << 32 | lo`, plus `soffset` and `imm`, dword aligned. With
+    /// the dword at `(hi & 0xffff) << 32 | lo`, plus `soffset` and `imm`, dword aligned. with
     /// `buffer`, an `s_buffer_load`: the V#'s words 1 and 2 (stride and records), which bound it.
     Load { lo: Value, hi: Value, soffset: Value, imm: i32, buffer: Option<(Value, Value)> },
     Op(Op, Vec<Value>),
@@ -557,7 +557,7 @@ impl State {
         }
     }
 
-    /// A 64-bit source as two dwords: a register pair, a literal (zero-extended) or an inline
+    /// a 64-bit source as two dwords: a register pair, a literal (zero-extended) or an inline
     /// integer (sign-extended).
     fn get64(&self, op: &Operand) -> (Value, Value) {
         match *op {
@@ -633,7 +633,7 @@ impl State {
             _ => {}
         }
         if !lane_map.by_vgpr.is_empty() && name != "v_writelane_b32" {
-            // These write a VGPR picked by M0, so any tracked lane may change.
+            // these write a VGPR picked by M0, so any tracked lane may change.
             if matches!(name, "v_movreld_b32" | "v_movrelsd_b32" | "v_movrelsd_2_b32" | "v_swaprel_b32") {
                 for (slot, v) in self.lanes.iter_mut().enumerate() {
                     *v = Value::unknown_at(Cause::Vector, Site::Inst(inst_idx, 129 + slot as u16));
@@ -761,7 +761,7 @@ impl State {
             }
             "s_brev_b32" => result(Value::op(Op::Brev, vec![a()]), None, set, scc),
             "s_bfm_b64" => {
-                // A mask of `a` bits at bit `b`, 64 bits wide.
+                // a mask of `a` bits at bit `b`, 64 bits wide.
                 if let Some(t) = to {
                     set.push((t, Value::op(Op::Bfm64Lo, vec![a(), b()])));
                     set.push((t + 1, Value::op(Op::Bfm64Hi, vec![a(), b()])));
@@ -965,7 +965,7 @@ fn walk(program: &Program, mut visit: impl FnMut(&Instruction, &Fields, Result<&
         let step_limit = (130 + lane_map.len()) * blocks.len() + 64;
         while let Some(b) = work.pop() {
             steps += 1;
-            // Each slot of a block only ever falls to "two paths" once.
+            // each slot of a block only ever falls to "two paths" once.
             if steps > step_limit {
                 settled = false;
                 break;
@@ -1123,7 +1123,7 @@ mod tests {
         assert!(bits.trunc_coord && bits.point());
     }
 
-    /// The console compiler's static sampler: `s_movk_i32`, `s_bfm_b32` and an `s_mov_b64` of a
+    /// the console compiler's static sampler: `s_movk_i32`, `s_bfm_b32` and an `s_mov_b64` of a
     /// literal, as the title's pixel shaders build it.
     #[test]
     fn a_static_sampler_built_with_movk_bfm_and_a_64_bit_move_is_a_literal() {
@@ -1157,7 +1157,7 @@ mod tests {
         let known = uses(&[mov(30, 0x40), load4(16, 2, 0x10, 30), image(GATHER, 8, 16)]);
         let mem = memory(&[(0x2_0050, &LINEAR)]);
         assert_eq!(resolved(&known[0], &[(2, 0x2_0000), (3, 0)], &mem), Ok(LINEAR));
-        // The index comes from a root constant in a table: s31 = table[0x8] << 4.
+        // the index comes from a root constant in a table: s31 = table[0x8] << 4.
         let indexed = uses(&[load(0, 31, 4, 0x8, NULL.into()), sop2(0x1E, 31, 31, 132), load4(16, 2, 0x10, 31), image(GATHER, 8, 16)]);
         assert_eq!(indexed[0].source.depth(), 2);
         let mem = memory(&[(0x2_0050, &LINEAR), (0x5_0008, &[4])]);

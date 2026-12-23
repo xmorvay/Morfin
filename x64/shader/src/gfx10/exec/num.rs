@@ -9,7 +9,7 @@ fn pow2_f64(exp: i32) -> f64 {
 }
 
 // GFX10 boundaries measured with native RDNA2 instructions in RNE with f64
-// denormals enabled. Use encoded exponents, including zero and subnormals.
+// denormals enabled. use encoded exponents, including zero and subnormals.
 pub fn div_scale64(src: f64, den: f64, num: f64, src_is_den: bool) -> (f64, bool) {
     let d = exp_field64(den);
     let n = exp_field64(num);
@@ -42,7 +42,7 @@ fn scale_exact64(x: f64, exp: i32) -> Option<f64> {
     (y * pow2_f64(-exp) == x).then_some(y)
 }
 
-// Apply the scale to the exact multiply-add before rounding. If neither
+// apply the scale to the exact multiply-add before rounding. if neither
 // operand distribution nor the addend scale is exact in host f64, use
 // an exact accumulator instead of reporting a double-rounded answer.
 pub fn div_fmas64(a: f64, b: f64, c: f64, scale: bool) -> f64 {
@@ -60,8 +60,8 @@ pub fn div_fmas64(a: f64, b: f64, c: f64, scale: bool) -> f64 {
     fma_scaled_finite64(a, b, c, exp)
 }
 
-// The exact product has at most 106 significant bits, but its position can
-// span from its smallest bit at 2^-2148 to its largest at 2^2047. Only use
+// the exact product has at most 106 significant bits, but its position can
+// span from its smallest bit at 2^-2148 to its largest at 2^2047. only use
 // this accumulator when a host binary64 cannot exactly pre-scale an operand.
 fn fma_scaled_finite64(a: f64, b: f64, c: f64, scale: i32) -> f64 {
     const WORDS: usize = 66;
@@ -130,13 +130,13 @@ fn fma_scaled_finite64(a: f64, b: f64, c: f64, scale: i32) -> f64 {
     if get(round_bit) & 1 != 0 && (sticky || mantissa & 1 != 0) {
         mantissa += 1;
     }
-    // Adding the implicit bit is also what carries a rounded significand
+    // adding the implicit bit is also what carries a rounded significand
     // into the next exponent, including subnormal to normal and overflow.
     let field = if exponent >= -1022 { (exponent + 1022) as u64 } else { 0 };
     f64::from_bits(sign | ((field << 52) + mantissa))
 }
 
-/// The numerator's exponent field more than 1075 below the denominator's: the quotient is below
+/// the numerator's exponent field more than 1075 below the denominator's: the quotient is below
 /// every denormal, and `v_div_fixup_f64` writes a signed zero whatever the estimate.
 pub fn fixup_underflows(den: f64, num: f64) -> bool {
     let field = |x: f64| (x.to_bits() >> 52 & 0x7FF) as i32;
@@ -246,12 +246,12 @@ pub fn settled(value: f32, exact: f64) -> f32 {
     if exact != 0.0 && exact.abs() < f64::from(f32::MIN_POSITIVE) { f32::from_bits(value.to_bits() & 0x8000_0000) } else { flushed(value) }
 }
 
-/// A double narrowed to single precision with single denormals flushed. The flush follows
+/// a double narrowed to single precision with single denormals flushed. the flush follows
 /// rounding to 24 bits with the exponent unbounded: what rounds up to the smallest normal stays.
 pub fn narrowed(x: f64) -> f32 {
     let min = f64::from(f32::MIN_POSITIVE);
     if x != 0.0 && x.abs() < min {
-        // Scaled by 2^64 the value is a normal single, rounded to 24 bits by the cast.
+        // scaled by 2^64 the value is a normal single, rounded to 24 bits by the cast.
         let scale = 2f64.powi(64);
         let r = if f64::from((x.abs() * scale) as f32) < min * scale { 0.0 } else { f32::MIN_POSITIVE };
         return r.copysign(x as f32);

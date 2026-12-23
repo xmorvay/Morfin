@@ -16,7 +16,7 @@ morfin_heart::choices!(Console {
 });
 
 impl Console {
-    /// Title memory in bytes (GPU-optimal, standard); Series S has one range, 7,776 MiB.
+    /// title memory in bytes (GPU-optimal, standard); Series S has one range, 7,776 MiB.
     // shortcut: later updates gave Series S more; the title sizes nothing from this figure.
     pub const fn title_memory(self) -> (usize, usize) {
         match self {
@@ -25,7 +25,7 @@ impl Console {
         }
     }
 
-    /// The GPU's pipe configuration, which XOR swizzle addresses follow.
+    /// the GPU's pipe configuration, which XOR swizzle addresses follow.
     pub const fn pipes(self) -> morfin_formats::texture::Pipes {
         match self {
             Console::SeriesX => morfin_formats::texture::Pipes::SERIES_X,

@@ -6,7 +6,7 @@ use crate::gfx10::{Fields, Instruction};
 
 const HW_REG_MODE: u32 = 1;
 
-/// Excludes exact results, `v_cvt_pkrtz_f16_f32` (toward zero whatever MODE holds) and `v_interp_p1ll/p1lv_f16` (an f32 for `p2`).
+/// excludes exact results, `v_cvt_pkrtz_f16_f32` (toward zero whatever MODE holds) and `v_interp_p1ll/p1lv_f16` (an f32 for `p2`).
 pub fn rounds_by_mode(name: &str) -> bool {
     let result = match name.strip_prefix("v_cvt_").or_else(|| name.strip_prefix("s_cvt_")) {
         Some(rest) => rest.trim_start_matches("pk_").trim_start_matches("pkrtz_").split('_').next().unwrap_or(""),
@@ -147,7 +147,7 @@ pub(crate) fn before_each(cfg: &Cfg, float_mode: u8) -> Vec<Vec<Option<u8>>> {
 pub enum HalfRounding {
     Nearest,
     TowardZero,
-    /// Mixed or unknown: the host stays to nearest and followed results round by the field before them; `left` stay nearest by offset.
+    /// mixed or unknown: the host stays to nearest and followed results round by the field before them; `left` stay nearest by offset.
     Kept { left: Vec<(usize, &'static str)> },
 }
 
@@ -200,7 +200,7 @@ pub(crate) fn execution(
     float_mode: u8,
     host_can_use_rtz: bool,
 ) -> (bool, std::collections::HashMap<usize, Rounds>) {
-    // Clipping may introduce vertices: keep linked P2 on the host when all P2s are RTZ and only unscaled subtractions need nearest.
+    // clipping may introduce vertices: keep linked P2 on the host when all P2s are RTZ and only unscaled subtractions need nearest.
     let ops = each(cfg, float_mode);
     let nearest_sub = |inst: &Instruction, name, mode| {
         matches!(name, "v_sub_f16" | "v_subrev_f16") && mode == Some(0)

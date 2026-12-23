@@ -17,7 +17,7 @@ pub struct Settings {
     /// `display.refresh_slots` at launch: frame generation presents one frame per refresh, mid-slot, VRR or not (the
     /// menu switches it live, [`crate::vk::dlssg::set_refresh_slots`]).
     pub refresh_slots: bool,
-    /// Frames shown a title frame with AMD's frame generation when driven by PengVIn's presenter
+    /// frames shown a title frame with AMD's frame generation when driven by PengVIn's presenter
     /// (3x and up with the MFG shim, or 2x when `display.fsr_paced` is enabled).
     pub fsr_frames: Option<crate::vk::dlssg::Shown>,
     /// `display.fsr_paced`: pace FSR 2x through PengVIn's presenter instead of AMD's swapchain.
@@ -35,7 +35,7 @@ pub struct Settings {
     pub deep: Deep,
     /// `display.ray_tracing` at launch: off, the host's TLAS holds no instances, so every ray misses (the menu switches it live).
     pub ray_tracing: bool,
-    /// The `host_rt::parts` switched off at launch (`display.ray_tracing` Custom), as bits of `Part::bit`.
+    /// the `host_rt::parts` switched off at launch (`display.ray_tracing` Custom), as bits of `Part::bit`.
     pub ray_tracing_parts_off: u32,
     pub radiance_cache: bool,
     /// `display.load_ray_tracing`: off, the title's prebuilt structures are never loaded and rays stay off for the whole run.
@@ -131,16 +131,16 @@ pub struct UpscalerCapture {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FrameStart {
-    /// A frame begins when the title begins it.
+    /// a frame begins when the title begins it.
     Off,
-    /// Present-timed: held to its present's deadline less the work learned from the frames before, so that it is ready
+    /// present-timed: held to its present's deadline less the work learned from the frames before, so that it is ready
     /// right at its present (the design is Hufflez's runtime's).
     #[default]
     PresentTimed,
     GpuTimed,
     GpuWait,
     /// AMD Anti-Lag 2 (`VK_AMD_anti_lag`): RADV decides how long the frame waits, by how long the card takes.
-    /// Where the device does not offer it, present-timed.
+    /// where the device does not offer it, present-timed.
     AntiLag,
 }
 
@@ -152,33 +152,33 @@ pub struct Discard {
     pub tally: bool,
 }
 
-/// How a texture barrier with `D3D12_TEXTURE_BARRIER_FLAG_DISCARD` zeroes the colour ranges it names (the console's discard zeroes).
+/// how a texture barrier with `D3D12_TEXTURE_BARRIER_FLAG_DISCARD` zeroes the colour ranges it names (the console's discard zeroes).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DiscardZero {
-    /// The call's full barrier, then each range's clear behind a barrier of its own.
+    /// the call's full barrier, then each range's clear behind a barrier of its own.
     Each,
-    /// A range that is a whole image bound at a title address in an identity window (GFX12 hosts) is zeroed by a
+    /// a range that is a whole image bound at a title address in an identity window (GFX12 hosts) is zeroed by a
     /// fill of its bytes; the others are cleared with `vkCmdClearColorImage`, in runs of ranges that share no byte,
     /// behind one barrier a run.
     Fill,
-    /// As `fill`, but a class of texture that `discard_classes.txt` lists with need 0 is not zeroed; a class it does
+    /// as `fill`, but a class of texture that `discard_classes.txt` lists with need 0 is not zeroed; a class it does
     /// not list, and every class before the title's render and output sizes are known, is.
     #[default]
     Need,
 }
 
-/// Which discards `fill` and `need` write with a loud value instead of zero, so a texel the title reads before it writes it shows.
+/// which discards `fill` and `need` write with a loud value instead of zero, so a texel the title reads before it writes it shows.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum DiscardPoison {
     #[default]
     None,
-    /// The classes the table marks need 1.
+    /// the classes the table marks need 1.
     Need,
-    /// What `need` leaves unzeroed.
+    /// what `need` leaves unzeroed.
     Skipped,
     All,
-    /// Ids and id ranges of the table: `3,7,20-40`.
+    /// ids and id ranges of the table: `3,7,20-40`.
     Ids(Vec<(u32, u32)>),
 }
 
@@ -289,9 +289,9 @@ morfin_heart::choices!(Dlss {
 #[derive(Debug, Clone, Default)]
 pub struct Hdr {
     pub on: bool,
-    /// Overrides the peak the display reports.
+    /// overrides the peak the display reports.
     pub peak: Option<PeakNits>,
-    /// Overrides the compositor's reference white for PengVIn's own menus and HUD.
+    /// overrides the compositor's reference white for PengVIn's own menus and HUD.
     pub ui_white: Option<WhiteNits>,
 }
 
@@ -302,9 +302,9 @@ morfin_heart::bounded!(
 );
 
 morfin_heart::bounded!(
-    /// `display.frame_latency`: how many frames may be on the card at once. At 1 the flip wait of a frame waits for
+    /// `display.frame_latency`: how many frames may be on the card at once. at 1 the flip wait of a frame waits for
     /// that frame itself, so a frame's time is its recording plus the card's work; at 2 it waits for the present
-    /// before, and the CPU records the next frame while the card draws the one before (one frame more latency). Two is
+    /// before, and the CPU records the next frame while the card draws the one before (one frame more latency). two is
     /// the most a swapchain of three images holds without the image being presented waiting for its own fence
     /// (`vk::swapchain::FRAMES_IN_FLIGHT`).
     pub struct FrameLatency(u32) = 1,

@@ -84,7 +84,7 @@ fn target(ctx: &'static VkContext, composer: &Composer, dxgi: u32) -> (NativeIma
     (output, view)
 }
 
-/// Runs `record` into a fresh `W`x`H` target, which it leaves in `TRANSFER_SRC_OPTIMAL`, and reads the target back.
+/// runs `record` into a fresh `W`x`H` target, which it leaves in `TRANSFER_SRC_OPTIMAL`, and reads the target back.
 fn render_with(
     ctx: &'static VkContext,
     composer: &Composer,
@@ -476,7 +476,7 @@ fn rgb10(bytes: &[u8], x: u32) -> [u32; 3] {
     [packed & 0x3ff, (packed >> 10) & 0x3ff, (packed >> 20) & 0x3ff]
 }
 
-/// What the splash's probe reads of an HDR title: its PQ codes as the sRGB an SDR plane beside it in HDR10 shows
+/// what the splash's probe reads of an HDR title: its PQ codes as the sRGB an SDR plane beside it in HDR10 shows
 /// (SDR white at 203 nits, the settings' default), drawn on the card.
 #[test]
 fn a_pq_plane_on_an_sdr_output_reads_as_the_srgb_it_shows_beside_sdr_planes() {
@@ -528,7 +528,7 @@ fn hdr_grid_reads_one_texel_only_for_pixel_aligned_planes() {
     }
 }
 
-/// The splash over an HDR title: SDR planes alone compose in HDR10 at UI white, and a PQ plane keyed with an sRGB
+/// the splash over an HDR title: SDR planes alone compose in HDR10 at UI white, and a PQ plane keyed with an sRGB
 /// colour is keyed by what it shows as SDR.
 #[test]
 fn an_hdr10_output_takes_sdr_planes_alone_and_keys_a_pq_plane_by_its_sdr_colour() {
@@ -856,7 +856,7 @@ fn three_to_two_preserves_both_phases_of_linear_light_coverage() {
     let ctx = VkContext::global().unwrap();
     let runner = Runner::new(ctx).unwrap();
     let composer = Composer::new(ctx, VK_FORMAT_R8G8B8A8_UNORM, Output::Sdr).unwrap();
-    // In every group of three, the middle texel straddles the output boundary.
+    // in every group of three, the middle texel straddles the output boundary.
     let stripes: Vec<u8> = (0..HUD_H)
         .flat_map(|y| {
             (0..HUD_W).flat_map(move |x| {
@@ -874,7 +874,7 @@ fn three_to_two_preserves_both_phases_of_linear_light_coverage() {
 
     let pixels = render(ctx, &composer, &[plane], Composition::Direct, 28);
 
-    // One third and two thirds of white in linear light encode to 156 and 213.
+    // one third and two thirds of white in linear light encode to 156 and 213.
     for y in 0..H {
         for x in 0..W {
             let want = [if x % 2 == 0 { 213 } else { 0 }, 156, if y % 2 == 1 { 213 } else { 0 }, 255];
@@ -895,7 +895,7 @@ fn aligned_reductions_fetch_only_texels_with_coverage() {
         (2880, 1620, 4),
         (3072, 1728, 4),
         (3200, 1800, 4),
-        // At 12:5 the third pixel covers [4.8, 7.2), which touches four texels.
+        // at 12:5 the third pixel covers [4.8, 7.2), which touches four texels.
         (1600, 900, 16),
     ] {
         let placed = place(&[shape], VkExtent2D { width, height })[0].unwrap();
@@ -940,7 +940,7 @@ fn reduced_hud_coverage_matches_counting_equal_subpixels() {
     let base = Plane { image: &scene, space: Space::Srgb, source: None, placement: None, key: None };
 
     for (m, d) in [(2, 1), (3, 1), (4, 1), (4, 3), (5, 4), (6, 5), (5, 2), (7, 2)] {
-        // Two groups in each direction exercise every phase and the next group's origin.
+        // two groups in each direction exercise every phase and the next group's origin.
         let alpha = |x: u32, y: u32| ((x * 71 + y * 113) % 256) as u8;
         let marks: Vec<u8> = (0..2 * m)
             .flat_map(|y| (0..2 * m).flat_map(move |x| {
@@ -955,7 +955,7 @@ fn reduced_hud_coverage_matches_counting_equal_subpixels() {
 
         let pixels = render(ctx, &composer, &planes, Composition::PreserveNativeSdr, 28);
 
-        // Expand each texel to d x d identical subpixels, then average m x m per output pixel.
+        // expand each texel to d x d identical subpixels, then average m x m per output pixel.
         for y in 0..2 * d {
             for x in 0..2 * d {
                 let mut sum = 0;
@@ -985,7 +985,7 @@ fn three_to_two_places_translucent_hud_details_over_a_native_scene() {
         let start = ((y * HUD_W + x) * 4) as usize;
         marks[start..start + 4].copy_from_slice(&[135, 0, 0, 135]);
     }
-    // A green glow with no alpha still adds light at the top right.
+    // a green glow with no alpha still adds light at the top right.
     let glow = ((HUD_W - 1) * 4) as usize;
     marks[glow + 1] = 135;
     let scene = upload(ctx, &runner, NativeImageDesc::tex2d(28, W, H, 1), &blue);
@@ -996,7 +996,7 @@ fn three_to_two_places_translucent_hud_details_over_a_native_scene() {
 
     let pixels = render(ctx, &composer, &planes, Composition::PreserveNativeSdr, 28);
 
-    // Each corner covers 4/9 of one pixel. The middle mark covers 1/9 of each of four.
+    // each corner covers 4/9 of one pixel. the middle mark covers 1/9 of each of four.
     for y in 0..H {
         for x in 0..W {
             let red = if (x, y) == (0, 0) || (x, y) == (W - 1, H - 1) {
@@ -1023,7 +1023,7 @@ fn mod_overlay_composites_after_frame_generation_in_sdr_and_hdr10() {
         for y in height / 4..(height * 3) / 4 {
             for x in width / 4..(width * 3) / 4 {
                 let i = ((y * width + x) * 4) as usize;
-                // Premultiplied translucent magenta panel over the center of the screen.
+                // premultiplied translucent magenta panel over the center of the screen.
                 rgba[i..i + 4].copy_from_slice(&[128, 0, 128, 128]);
             }
         }
@@ -1207,7 +1207,7 @@ fn overlays_keep_mod_overlay_perf_hud_and_layered_together_in_draw_order() {
     assert!(empty.is_empty());
     assert!(empty.take_in_order().next().is_none());
 
-    // When both mod overlay and F3 perf HUD are present, neither suppresses the other,
+    // when both mod overlay and F3 perf HUD are present, neither suppresses the other,
     // and F3 perf HUD draws after (above) the mod overlay so it remains readable.
     let mut mod_and_perf = Overlays {
         mod_overlay: Some("mod"),
@@ -1221,7 +1221,7 @@ fn overlays_keep_mod_overlay_perf_hud_and_layered_together_in_draw_order() {
     );
     assert!(mod_and_perf.is_empty(), "draining on the HDR grid prevents a second draw on the target");
 
-    // All three overlays coexist in bottom-to-top draw order.
+    // all three overlays coexist in bottom-to-top draw order.
     let mut all_three = Overlays {
         mod_overlay: Some("mod"),
         perf_hud: Some("perf"),

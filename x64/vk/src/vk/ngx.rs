@@ -1,5 +1,5 @@
-//! Driver 615.78.08 / SR 310.9.16: the per-feature extension queries return `FAIL_NotImplemented` (`0xbad00012`), so `RequiredExtensions` supplies them.
-//! Portions adapted from `UMCEKO/vesuvite` (`upscale.rs`, rev `e898c77`, GPL-3.0-or-later), built on `gamingwithhomie/larp` (GPL-3.0-or-later); see `THIRD-PARTY.md`.
+//! driver 615.78.08 / SR 310.9.16: the per-feature extension queries return `FAIL_NotImplemented` (`0xbad00012`), so `RequiredExtensions` supplies them.
+//! portions adapted from `UMCEKO/vesuvite` (`upscale.rs`, rev `e898c77`, GPL-3.0-or-later), built on `gamingwithhomie/larp` (GPL-3.0-or-later); see `THIRD-PARTY.md`.
 
 #![warn(dead_code)]
 
@@ -15,7 +15,7 @@ const NGX_SUCCESS: u32 = 1;
 const NGX_FAIL_BASE: u32 = 0xBAD0_0000;
 const NGX_FAIL_INVALID_PARAMETER: u32 = NGX_FAIL_BASE | 5;
 
-// Itanium C++ ABI vtable slot indices for `NVSDK_NGX_Parameter` (no virtual destructor).
+// itanium C++ ABI vtable slot indices for `NVSDK_NGX_Parameter` (no virtual destructor).
 const SLOT_SET_F32: usize = 1;
 const SLOT_SET_U32: usize = 3;
 const SLOT_SET_I32: usize = 4;
@@ -184,7 +184,7 @@ impl<'a> ParamMap<'a> {
     }
 
     /// # Safety
-    /// If NGX dereferences `value` for the given key (for example a pointer to `NgxResourceVk`),
+    /// if NGX dereferences `value` for the given key (for example a pointer to `NgxResourceVk`),
     /// `value` must remain valid and properly aligned until NGX finishes reading it.
     pub(super) unsafe fn set_ptr(&self, name: &CStr, value: *const c_void) {
         let f: unsafe extern "C" fn(*mut NgxParams, *const c_char, *const c_void) =

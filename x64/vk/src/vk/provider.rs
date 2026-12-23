@@ -23,7 +23,7 @@ pub enum Provider {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CardWaits {
     Ready(Vec<(VkSemaphore, u64)>),
-    /// The feed's staging ring is full: drop any lane submit lock, wait for `(semaphore, value)`
+    /// the feed's staging ring is full: drop any lane submit lock, wait for `(semaphore, value)`
     /// on the card, then re-acquire and retry.
     Wait(VkSemaphore, u64),
 }
@@ -31,7 +31,7 @@ pub enum CardWaits {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct PagesFrom {
     pub fd: RawFd,
-    /// The pages are buffers of the card driver's: one maps only from its first byte.
+    /// the pages are buffers of the card driver's: one maps only from its first byte.
     pub card: bool,
 }
 
@@ -46,7 +46,7 @@ impl Provider {
         }
     }
 
-    /// The driver orders its own page-table changes and never calls `stopped`.
+    /// the driver orders its own page-table changes and never calls `stopped`.
     pub(crate) fn bind(
         &self,
         entries: &[VkUnifiedMemoryBindPENGVIN],
@@ -114,7 +114,7 @@ impl Provider {
         }
     }
 
-    /// What `card_waits` would hand a submission without flushing the feed: the last bind and the last copy.
+    /// what `card_waits` would hand a submission without flushing the feed: the last bind and the last copy.
     pub fn standing_waits(&self) -> Vec<(VkSemaphore, u64)> {
         match self {
             Self::Driver(_) => Vec::new(),
@@ -371,21 +371,21 @@ struct Source {
 struct Ram {
     pools: HashMap<u64, Pool>,
     made: u64,
-    /// The file stays open while any of this arena's pools can be mapped.
+    /// the file stays open while any of this arena's pools can be mapped.
     backing: Option<Arc<OwnedFd>>,
     end: u64,
     shown: Arc<Mutex<Shown>>,
 }
 
-/// Lock order: taken after the title's side, with no other of ours held, so a submission reads it while a bind waits on the arena and lanes.
+/// lock order: taken after the title's side, with no other of ours held, so a submission reads it while a bind waits on the arena and lanes.
 #[derive(Default)]
 struct Shown {
     cpu_generation: u64,
     card_generation: u64,
     card: Ranges<Source>,
-    /// The card memory each bound address is in, and that memory's offset less the address.
+    /// the card memory each bound address is in, and that memory's offset less the address.
     pieces: Ranges<(VkDeviceMemory, u64)>,
-    /// Bytes of the pieces bound after the bind that published `card` and `pieces`.
+    /// bytes of the pieces bound after the bind that published `card` and `pieces`.
     piece_bytes: u64,
     stores: HashMap<Store, u64>,
     window: Option<PoolWindow>,
@@ -393,7 +393,7 @@ struct Shown {
     last_pool: Cell<Option<(u64, u64, u64)>>,
 }
 
-// Pool offsets only grow, even after free. Beyond this prefix reads fall back to pread.
+// pool offsets only grow, even after free. beyond this prefix reads fall back to pread.
 const POOL_WINDOW: usize = 1 << 40;
 
 struct PoolWindow {
@@ -436,7 +436,7 @@ impl PoolWindow {
             return;
         }
         let target = (self.base + pool.start as usize) as *mut _;
-        // SAFETY: make has grown the file through end. Only replace the next page-aligned
+        // SAFETY: make has grown the file through end. only replace the next page-aligned
         // part of our reservation, never a range already published to readers.
         let result = unsafe {
             libc::mmap(
@@ -454,7 +454,7 @@ impl PoolWindow {
             return;
         }
         pool_file_error("mmap", VK_ERROR_MEMORY_MAP_FAILED);
-        // MAP_FIXED may have removed the reservation before failing. Never replace
+        // MAP_FIXED may have removed the reservation before failing. never replace
         // a mapping another thread acquired in that gap.
         let restored = unsafe {
             libc::mmap(
@@ -468,7 +468,7 @@ impl PoolWindow {
             )
         };
         if restored != target {
-            // The kernel may have kept the old reservation. Release only the known tail
+            // the kernel may have kept the old reservation. release only the known tail
             // and keep Drop away from the uncertain range.
             if end < POOL_WINDOW as u64 {
                 unsafe { libc::munmap((self.base + end as usize) as *mut _, POOL_WINDOW - end as usize) };
@@ -489,7 +489,7 @@ impl PoolWindow {
         }
     }
 
-    // Only free can punch holes. Cache positive probes until then.
+    // only free can punch holes. cache positive probes until then.
     fn backed(&self, start: u64) -> bool {
         let page = start / PAGE;
         let bits = &self.backed[(page / 64) as usize];
@@ -507,7 +507,7 @@ impl PoolWindow {
     }
 }
 
-// Shown can outlive Ram through ArenaMemory's second Arc. Keep the mapping until its last reader.
+// shown can outlive Ram through ArenaMemory's second Arc. keep the mapping until its last reader.
 impl Drop for PoolWindow {
     fn drop(&mut self) {
         if self.reserved != 0 {
@@ -546,7 +546,7 @@ impl feed::Title for Shown {
         Some(self.card_generation)
     }
 
-    /// Every row of the table's that maps a pool's pages, whatever its access: a page the CPU
+    /// every row of the table's that maps a pool's pages, whatever its access: a page the CPU
     /// wrote before it lost its write access is listed all the same.
     fn cpu(&self) -> Vec<View> {
         let rows = morfin_linux::mem::rows().into_iter();
@@ -716,8 +716,8 @@ impl feed::Title for Shown {
         }
         let src = (window.base + start as usize) as *const AtomicU64;
         for (i, dst) in out.as_chunks_mut::<8>().0.iter_mut().enumerate() {
-            // SAFETY: The held closure locks Shown for the read. Free punches holes under
-            // that same lock, and the mapped prefix never shrinks. Each aligned x86-64
+            // SAFETY: The held closure locks Shown for the read. free punches holes under
+            // that same lock, and the mapped prefix never shrinks. each aligned x86-64
             // load samples both 4-byte words once while the title writes via another VMA.
             let word = unsafe { (*src.add(i)).load(Ordering::Relaxed) };
             dst.copy_from_slice(&word.to_ne_bytes());
@@ -823,7 +823,7 @@ fn read_full(
 }
 
 impl Pool {
-    /// Feed offsets are relative to the pool even though CPU mappings use file offsets.
+    /// feed offsets are relative to the pool even though CPU mappings use file offsets.
     fn file_range(&self, offset: u64, len: usize) -> Result<u64, VkResult> {
         if offset
             .checked_add(len as u64)
@@ -884,7 +884,7 @@ impl Ram {
         VK_SUCCESS
     }
 
-    /// A closed store's number may be reused: the last pool told of it is the one it stores.
+    /// a closed store's number may be reused: the last pool told of it is the one it stores.
     fn stored(&self, pool: u64, store: Store) {
         if self.pools.contains_key(&pool) {
             let mut told = self.told();
@@ -946,8 +946,8 @@ impl Ram {
             return VK_ERROR_MEMORY_MAP_FAILED;
         }
         let mut told = self.told();
-        // The table has closed this pool's CPU mappings, and the card shows none of it.
-        // Drop only its pages; neighbours in the same file must keep their bytes.
+        // the table has closed this pool's CPU mappings, and the card shows none of it.
+        // drop only its pages; neighbours in the same file must keep their bytes.
         let discard = unsafe {
             libc::fallocate(
                 made.fd.as_raw_fd(),
@@ -986,7 +986,7 @@ fn pool_file_error(call: &str, result: VkResult) -> VkResult {
     result
 }
 
-/// The title's memory on a host whose driver does not map it.
+/// the title's memory on a host whose driver does not map it.
 pub struct ArenaMemory<
     C: Card = super::arena::VkCard,
     U: feed::Copies = feed::VkCopies,
@@ -1039,7 +1039,7 @@ impl<C: Card, U: feed::Copies, W: feed::Watch> ArenaMemory<C, U, W> {
     }
 
     fn card_waits(&self, lanes: feed::Lanes<'_>) -> Result<CardWaits, VkResult> {
-        // The changes are read before the bind, so the copies wait for the binds that made them.
+        // the changes are read before the bind, so the copies wait for the binds that made them.
         let bind = std::cell::Cell::new(None);
         let changes = || {
             let changes = self.arena.changes();
@@ -1064,11 +1064,11 @@ impl<C: Card, U: feed::Copies, W: feed::Watch> ArenaMemory<C, U, W> {
 }
 
 impl ArenaMemory {
-    /// Copies go first: they name the arena's buffer.
+    /// copies go first: they name the arena's buffer.
     ///
     /// # Safety
     ///
-    /// As [`Arena::destroy`].
+    /// as [`Arena::destroy`].
     pub unsafe fn destroy(&self) {
         unsafe { self.feed.destroy() };
         unsafe { self.arena.destroy() };
@@ -1084,7 +1084,7 @@ fn inside(at: u64, len: u64, span: u64) -> bool {
     len != 0 && aligned(at | len) && end.is_some_and(|end| end <= span)
 }
 
-/// Only the title's space declaration is the arena's to answer: it spans everything, so the space need only be inside it.
+/// only the title's space declaration is the arena's to answer: it spans everything, so the space need only be inside it.
 fn answer(span: u64, request: &VkUmTagRADV) -> VkResult {
     let space = VK_MEMORY_ALIAS_SPACE_BIT_RADV | VK_MEMORY_ALIAS_IDENTITY_BIT_RADV;
     let flags = request.protection;
@@ -1154,7 +1154,7 @@ fn whole_pool_page(card: &Ranges<Source>, page_start: u64, page_size: u64) -> Op
     })
 }
 
-/// The arena is told of every entry while the title's side is locked, so binds reach it in pool order; the lock is released before it binds.
+/// the arena is told of every entry while the title's side is locked, so binds reach it in pool order; the lock is released before it binds.
 fn bind<C: Card>(
     arena: &Arena<C>,
     ram: &Mutex<Ram>,
@@ -1672,7 +1672,7 @@ mod tests {
     fn arena_pool_count_can_exceed_the_process_descriptor_limit() {
         use feed::Title;
 
-        // Also run this test with RLIMIT_NOFILE=1024, the failing NVIDIA run's soft limit.
+        // also run this test with RLIMIT_NOFILE=1024, the failing NVIDIA run's soft limit.
         let mut ram = Ram::default();
         let first = pool(&mut ram, PAGE, PAGE);
         let fd = ram.pools[&first].fd.as_raw_fd();
@@ -1692,7 +1692,7 @@ mod tests {
         let mut bound = 0;
         assert_eq!(ram.free(first, &mut bound), VK_SUCCESS);
         assert_eq!(ram.told().read(first, 0, &mut byte), Ok(false));
-        // Its old file range is a hole, while the neighbouring pools remain usable.
+        // its old file range is a hole, while the neighbouring pools remain usable.
         assert_eq!(
             unsafe { libc::pread(fd, byte.as_mut_ptr().cast(), byte.len(), 0) },
             1
@@ -2294,7 +2294,7 @@ mod tests {
         flush(vec![]);
         assert_eq!(file.metadata().unwrap().blocks(), 0);
 
-        // The first scan can list every page committed before the watch began.
+        // the first scan can list every page committed before the watch began.
         let mut now = [0; PAGE as usize];
         let shown = ram.told();
         assert_eq!(shown.read_changed(id, 0, &mut now), Ok(true));
@@ -2306,7 +2306,7 @@ mod tests {
         }
         assert_eq!(shown.window.as_ref().unwrap().backed[0].get(), 1);
 
-        // A mapped read starting in the cached page would fault in the next hole.
+        // a mapped read starting in the cached page would fault in the next hole.
         let blocks = file.metadata().unwrap().blocks();
         assert_eq!(shown.read_changed(id, 8, &mut now), Ok(true));
         assert!(now.iter().all(|&b| b == 0));
@@ -2695,7 +2695,7 @@ mod tests {
 
         give(&memory, &[nothing(AT, PAGE)]);
         fed(&memory);
-        // What the card writes through `other` there is only in the shared piece.
+        // what the card writes through `other` there is only in the shared piece.
         sent.borrow_mut().clear();
         give(&memory, &[pages(AT, PAGE, shared, 0)]);
         fed(&memory);
@@ -2742,7 +2742,7 @@ mod tests {
             ],
         );
         fed(&memory);
-        // What the card writes through `other` there is only in the shared piece.
+        // what the card writes through `other` there is only in the shared piece.
         sent.borrow_mut().clear();
         give(
             &memory,
@@ -2876,7 +2876,7 @@ mod tests {
                 );
             }
         });
-        // A fence wait orders the host, not later device reads: each readback on this queue
+        // a fence wait orders the host, not later device reads: each readback on this queue
         // starts with a transfer-write to transfer-read barrier over what was submitted before.
         finish(ctx, wrote_a);
 
@@ -3200,7 +3200,7 @@ mod tests {
         ));
         assert_ne!(card.piece(a_priv), card.piece(u_shared));
 
-        // Untouched card bytes on the shared piece outside the landing must survive the move.
+        // untouched card bytes on the shared piece outside the landing must survive the move.
         card.write(u_shared + 3000, &[0xcc; 8]);
         assert_eq!(
             feed::Title::write_pool(&*memory.ram().told(), p, 10, &[0xd5; 2056]),
@@ -3301,7 +3301,7 @@ mod tests {
                 feed::Title::sparse_run(&*told, pool, 5 * PAGE, 10 * PAGE),
                 Some((false, 6 * PAGE))
             );
-            // Sub-page end must not panic in clamp.
+            // sub-page end must not panic in clamp.
             assert_eq!(
                 feed::Title::sparse_run(&*told, pool, 5 * PAGE, 5 * PAGE + 100),
                 Some((false, 5 * PAGE + 100))

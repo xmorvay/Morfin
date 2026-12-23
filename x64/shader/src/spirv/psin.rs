@@ -925,8 +925,8 @@ pub(crate) fn plan(
             }
             let mut this: Option<usize> = None;
             if let Some(it) = &interp {
-                // Split f16 inputs have already rounded when the rasterizer interpolated them.
-                // Use packed per-vertex inputs if any P2 for the attribute needs a local round.
+                // split f16 inputs have already rounded when the rasterizer interpolated them.
+                // use packed per-vertex inputs if any P2 for the attribute needs a local round.
                 if it.kind == Kind::HalfP2 && needs_local_half_round(inst.offset) {
                     software_halves.insert(it.attr);
                 }
@@ -1228,7 +1228,7 @@ impl LoweringCtx<'_> {
             let mask = if family == 1 { 0x70 } else { 0x07 };
             let multiple = (plan.needed_sets & mask).count_ones() > 1;
             let var = *bary_vars[family].get_or_insert_with(|| self.ps_builtin_input(vec3_ty, builtin));
-            // A Vulkan entry point cannot declare the same BuiltIn twice. With multiple
+            // a Vulkan entry point cannot declare the same BuiltIn twice. with multiple
             // evaluations, keep one unqualified input and interpolate it explicitly.
             let bary = match (multiple, set % 4) {
                 (true, 0) => {
@@ -1661,7 +1661,7 @@ impl LoweringCtx<'_> {
             }
             _ => return Err(unsupported("in this attribute's interpolation mode")),
         };
-        // An interpolated f32 is flushed before its clamp, as the console orders them.
+        // an interpolated f32 is flushed before its clamp, as the console orders them.
         let mut r = result_f32;
         let mut bits = None;
         if self.flush_f32_inputs && matches!(name, "v_interp_p1_f32" | "v_interp_p2_f32") {

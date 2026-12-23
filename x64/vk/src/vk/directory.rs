@@ -12,7 +12,7 @@ use std::{
 };
 
 mod stamps;
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 pub(crate) use stamps::Stamps;
 use stamps::StampBook;
 
@@ -20,7 +20,7 @@ pub(crate) const WIDTH: usize = 128;
 
 const MIX: u32 = 0x9e37_79b1;
 
-/// Masks out the mutable selector/mip bits (`t[1] & !0xfff00`, `t[3] & !0xfffff`) so views that
+/// masks out the mutable selector/mip bits (`t[1] & !0xfff00`, `t[3] & !0xfffff`) so views that
 /// differ only in those bits land in the same bucket.
 pub(crate) fn slot(t: &[u32; 8]) -> usize {
     let h = (t[0] ^ (t[1] & !0xfff00) ^ t[2] ^ (t[3] & !0xfffff)).wrapping_mul(MIX);
@@ -29,12 +29,12 @@ pub(crate) fn slot(t: &[u32; 8]) -> usize {
 
 static DIRECTORY_MISSES: AtomicU64 = AtomicU64::new(0);
 
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 pub(crate) fn directory_misses() -> u64 {
     DIRECTORY_MISSES.load(Ordering::Relaxed)
 }
 
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 pub(crate) fn record_directory_miss(title: [u32; 8]) -> u64 {
     let misses = DIRECTORY_MISSES.fetch_add(1, Ordering::Relaxed) + 1;
     tracing::warn!(
@@ -48,7 +48,7 @@ pub(crate) fn record_directory_miss(title: [u32; 8]) -> u64 {
 type Words = [u32; 8];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 pub enum SlabTag {
     Directory,
     PageMap,
@@ -212,7 +212,7 @@ fn record_slab_drop(alloc_seq: u64) {
     }
 }
 
-/// Called from `d3d12x::report_failure` on `VK_EXT_device_fault`; uses `try_lock` so a fault
+/// called from `d3d12x::report_failure` on `VK_EXT_device_fault`; uses `try_lock` so a fault
 /// during a slab mutation never deadlocks crash reporting.
 pub fn slabs_over(at: u64, len: u64) -> Vec<SlabMatch> {
     let Some(end) = at.checked_add(len).filter(|&e| e > at) else {
@@ -323,7 +323,7 @@ impl Drop for RetireWork {
     }
 }
 
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 pub(crate) trait SlabBacking: Copy + Send + Sync + 'static {
     type Alloc: Send + Sync + 'static;
 
@@ -388,14 +388,14 @@ impl<B: SlabBacking> Drop for Slab<B> {
     }
 }
 
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 pub(crate) struct Block<B: SlabBacking = &'static VkContext> {
     slab: ManuallyDrop<Arc<Slab<B>>>,
     index: u64,
     alloc_seq: u64,
 }
 
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 impl<B: SlabBacking> Block<B> {
     fn buffer(&self) -> &B::Alloc {
         self.slab.buffer.as_ref().unwrap()
@@ -438,7 +438,7 @@ impl<B: SlabBacking> Drop for Block<B> {
     }
 }
 
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 pub(crate) fn private_words<T: Copy>(
     ctx: &'static VkContext,
     words: &[T],
@@ -449,13 +449,13 @@ pub(crate) fn private_words<T: Copy>(
     Arena::put_with_mutex(&LOCAL, ctx, words, align).map(Arc::new)
 }
 
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 struct Arena<B: SlabBacking = &'static VkContext> {
     tag: SlabTag,
     classes: HashMap<u64, Vec<Weak<Slab<B>>>>,
 }
 
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 impl<B: SlabBacking> Arena<B> {
     fn new(tag: SlabTag) -> Self {
         Self {
@@ -581,7 +581,7 @@ struct Page<L, B: SlabBacking = &'static VkContext> {
     buckets: [Option<Arc<Bucket<L, B>>>; WIDTH],
 }
 
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 pub(crate) struct Snapshot<L, B: SlabBacking = &'static VkContext> {
     pub(crate) version: u64,
     root: Block<B>,
@@ -589,7 +589,7 @@ pub(crate) struct Snapshot<L, B: SlabBacking = &'static VkContext> {
     _empty: Arc<Empty<B>>,
 }
 
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 impl<L, B: SlabBacking> Snapshot<L, B> {
     pub(crate) fn leases(&self) -> impl Iterator<Item = &L> {
         self.pages
@@ -609,7 +609,7 @@ struct Empty<B: SlabBacking = &'static VkContext> {
     records: Block<B>,
 }
 
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 pub(crate) struct Directory<L, B: SlabBacking = &'static VkContext> {
     arena: Arena<B>,
     slots: HashMap<usize, Vec<Entry<L, B>>>,
@@ -632,7 +632,7 @@ impl<L, B: SlabBacking> Default for Directory<L, B> {
     }
 }
 
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 impl<L, B: SlabBacking> Directory<L, B> {
     pub(crate) fn header(&mut self, backing: B) -> Result<Block<B>, VkError> {
         self.arena.put(backing, &[0u64; 2], 256)
@@ -824,7 +824,7 @@ impl<L, B: SlabBacking> Directory<L, B> {
     }
 }
 
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 pub(crate) struct PageMap<B: SlabBacking = &'static VkContext> {
     stamps: Arc<Stamps<B>>,
     residency: u64,
@@ -836,7 +836,7 @@ pub(crate) struct PageMap<B: SlabBacking = &'static VkContext> {
     pub(crate) remap_epoch: u64,
 }
 
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 impl<B: SlabBacking> PageMap<B> {
     pub(crate) fn pointer(&self) -> u64 {
         self.pointer.address()
@@ -847,7 +847,7 @@ impl<B: SlabBacking> PageMap<B> {
     }
 }
 
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 pub(crate) struct PageMaps<B: SlabBacking = &'static VkContext> {
     stamps: StampBook<B>,
     arena: Arena<B>,
@@ -864,7 +864,7 @@ impl<B: SlabBacking> Default for PageMaps<B> {
     }
 }
 
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 impl PageMaps<&'static VkContext> {
     pub(crate) fn snapshot(&mut self, ctx: &'static VkContext) -> Result<Arc<PageMap>, VkError> {
         let old = self.last.as_ref();
@@ -876,7 +876,7 @@ impl PageMaps<&'static VkContext> {
     }
 }
 
-#[allow(dead_code)] // Wired into live submissions in U34 Part 3.
+#[allow(dead_code)] // wired into live submissions in U34 Part 3.
 impl<B: SlabBacking> PageMaps<B> {
     pub(crate) fn snapshot_from_delta(
         &mut self,

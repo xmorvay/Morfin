@@ -1,11 +1,11 @@
-//! Pruned-SSA promotion of non-address-taken `Function`-storage-class variables (`#1551` / `U80m`).
+//! pruned-SSA promotion of non-address-taken `Function`-storage-class variables (`#1551` / `U80m`).
 //!
 //! `morfin-shader` allocates `Function`-scope `OpVariable` slots for VGPRs, SGPRs, and lowering
-//! temporaries. On NVIDIA targets, keeping hundreds of `Function` variables and tens of thousands
+//! temporaries. on NVIDIA targets, keeping hundreds of `Function` variables and tens of thousands
 //! of `OpLoad`/`OpStore` instructions forces the driver to reconstruct SSA and run register
 //! allocation over large dead-store / variable graphs.
 //!
-//! This pass promotes every undecorated, non-address-taken `Function` variable accessed solely
+//! this pass promotes every undecorated, non-address-taken `Function` variable accessed solely
 //! through plain `OpLoad`/`OpStore` into pruned SSA `OpPhi` values (using exact backward liveness
 //! and Cooper-Harvey-Kennedy dominance frontiers) and removes all promoted `OpLoad`, `OpStore`,
 //! and `OpVariable` instructions — including write-only variables that need zero `OpPhi`s.
@@ -68,7 +68,7 @@ struct DomInfo {
     df: Vec<Vec<usize>>,
 }
 
-/// Compute reachable RPO, dominator-tree children, and exact dominance frontiers for a function
+/// compute reachable RPO, dominator-tree children, and exact dominance frontiers for a function
 /// CFG rooted at block 0.
 fn compute_dom_and_frontiers(blocks: &[BlockInfo]) -> DomInfo {
     let n = blocks.len();
@@ -152,7 +152,7 @@ fn compute_dom_and_frontiers(blocks: &[BlockInfo]) -> DomInfo {
         }
     }
 
-    // Standard Cooper-Harvey-Kennedy dominance frontier construction over reachable blocks.
+    // standard Cooper-Harvey-Kennedy dominance frontier construction over reachable blocks.
     let mut df: Vec<Vec<usize>> = vec![Vec::new(); n];
     for b_rpo in 0..rpo_len {
         if preds_rpo[b_rpo].len() < 2 {
@@ -180,7 +180,7 @@ fn compute_dom_and_frontiers(blocks: &[BlockInfo]) -> DomInfo {
     }
 }
 
-/// Promote undecorated, non-address-taken `Function` variables to pruned SSA `OpPhi` values and
+/// promote undecorated, non-address-taken `Function` variables to pruned SSA `OpPhi` values and
 /// drop all promoted `OpLoad`, `OpStore`, and `OpVariable` instructions.
 pub(super) fn promote_function_vars(
     words: &mut Vec<u32>,
@@ -240,7 +240,7 @@ pub(super) fn promote_function_vars(
     let mut any_changed = false;
 
     for (fn_begin, fn_end) in functions {
-        // Partition instructions inside this function into basic blocks.
+        // partition instructions inside this function into basic blocks.
         let mut label_to_block: HashMap<u32, usize> = HashMap::new();
         let mut block_starts: Vec<usize> = Vec::new();
         let mut block_labels: Vec<u32> = Vec::new();
@@ -317,7 +317,7 @@ pub(super) fn promote_function_vars(
             })
             .collect();
 
-        // Collect Function-scope OpVariable candidates from entry block 0.
+        // collect Function-scope OpVariable candidates from entry block 0.
         let mut cands: Vec<CandidateVar> = Vec::new();
         let mut var_to_cand: HashMap<u32, usize> = HashMap::new();
         for (offset, &(at, op, len)) in insts[(blocks[0].inst_start + 1)..blocks[0].inst_end].iter().enumerate() {
@@ -356,7 +356,7 @@ pub(super) fn promote_function_vars(
             continue;
         }
 
-        // Verify every use of every candidate inside the function.
+        // verify every use of every candidate inside the function.
         for (bi, blk) in blocks.iter().enumerate() {
             for &(at, op, len) in &insts[(blk.inst_start + 1)..blk.inst_end] {
                 let a = &words[at + 1..at + len];
@@ -409,7 +409,7 @@ pub(super) fn promote_function_vars(
             }
         }
 
-        // Partition eligible candidates into write-only (no loads -> drop immediately) and live.
+        // partition eligible candidates into write-only (no loads -> drop immediately) and live.
         let mut write_only_cands: Vec<usize> = Vec::new();
         let mut live_cands: Vec<usize> = Vec::new();
         let mut cand_to_live: Vec<usize> = vec![usize::MAX; cands.len()];
@@ -425,7 +425,7 @@ pub(super) fn promote_function_vars(
             }
         }
 
-        // Drop all write-only / unused Function variables and their stores immediately.
+        // drop all write-only / unused Function variables and their stores immediately.
         if !write_only_cands.is_empty() {
             let mut is_wo = vec![false; cands.len()];
             for &ci in &write_only_cands {
@@ -454,7 +454,7 @@ pub(super) fn promote_function_vars(
             continue;
         }
 
-        // Exact per-variable backward liveness over reachable blocks.
+        // exact per-variable backward liveness over reachable blocks.
         let wpb = m.div_ceil(64);
         let mut use_before_def = vec![0u64; nblk * wpb];
         let mut def_in = vec![0u64; nblk * wpb];
@@ -511,7 +511,7 @@ pub(super) fn promote_function_vars(
             }
         }
 
-        // Disqualify any uninitialized live variable that is live-in at entry block 0.
+        // disqualify any uninitialized live variable that is live-in at entry block 0.
         let mut live_active = vec![true; m];
         for (li, &ci) in live_cands.iter().enumerate() {
             if cands[ci].init_id.is_none() && bit_get(&live_in[0..wpb], li) {
@@ -519,7 +519,7 @@ pub(super) fn promote_function_vars(
             }
         }
 
-        // Pruned iterated dominance frontier OpPhi placement.
+        // pruned iterated dominance frontier OpPhi placement.
         let mut block_phi_vars: Vec<Vec<usize>> = vec![Vec::new(); nblk];
         let mut has_phi_mark = vec![0u32; nblk];
         let mut mark_gen = 0u32;
@@ -561,7 +561,7 @@ pub(super) fn promote_function_vars(
             if !ok {
                 live_active[li] = false;
             } else {
-                // Keep variable order deterministic across all blocks.
+                // keep variable order deterministic across all blocks.
                 for y in placed {
                     block_phi_vars[y].push(li);
                 }
@@ -573,7 +573,7 @@ pub(super) fn promote_function_vars(
             continue;
         }
 
-        // Allocate fresh OpPhi IDs per block in deterministic (block, var) order.
+        // allocate fresh OpPhi IDs per block in deterministic (block, var) order.
         let mut fn_phis: Vec<PendingPhi> = Vec::new();
         let mut block_phi_indices: Vec<Vec<usize>> = vec![Vec::new(); nblk];
         for (bi, vars) in block_phi_vars.iter().enumerate() {
@@ -596,7 +596,7 @@ pub(super) fn promote_function_vars(
             replace.resize(next_id as usize, 0);
         }
 
-        // Iterative dominator-tree DFS renaming with undo stack.
+        // iterative dominator-tree DFS renaming with undo stack.
         let mut current_val: Vec<u32> = live_cands
             .iter()
             .map(|&ci| cands[ci].init_id.unwrap_or(0))
@@ -678,7 +678,7 @@ pub(super) fn promote_function_vars(
             }
         }
 
-        // Collapse trivial newly inserted OpPhis to fixpoint before emitting.
+        // collapse trivial newly inserted OpPhis to fixpoint before emitting.
         let mut phi_changed = true;
         while phi_changed {
             phi_changed = false;
@@ -713,7 +713,7 @@ pub(super) fn promote_function_vars(
             }
         }
 
-        // Drop all promoted live Function OpVariable declarations.
+        // drop all promoted live Function OpVariable declarations.
         for (li, &ci) in live_cands.iter().enumerate() {
             if live_active[li] {
                 drop_inst[cands[ci].var_k] = true;
@@ -722,7 +722,7 @@ pub(super) fn promote_function_vars(
             }
         }
 
-        // Attach surviving OpPhis to each block's OpLabel instruction index.
+        // attach surviving OpPhis to each block's OpLabel instruction index.
         let mut phi_slots: Vec<Option<PendingPhi>> = fn_phis.into_iter().map(Some).collect();
         for (bi, pis) in block_phi_indices.into_iter().enumerate() {
             let mut kept_phis = Vec::new();
@@ -743,7 +743,7 @@ pub(super) fn promote_function_vars(
         return;
     }
 
-    // Rebuild the module in one pass: drop promoted vars/loads/stores, rewrite value operands,
+    // rebuild the module in one pass: drop promoted vars/loads/stores, rewrite value operands,
     // and emit surviving pruned OpPhis immediately after each block's OpLabel.
     let mut out = Vec::with_capacity(words.len());
     out.extend_from_slice(&words[..5]);
@@ -990,7 +990,7 @@ mod tests {
         b.branch(merge_lbl);
 
         b.label(merge_lbl);
-        // Overwritten before any read at merge_lbl -> var is dead-in at merge_lbl.
+        // overwritten before any read at merge_lbl -> var is dead-in at merge_lbl.
         b.store(var, c2);
         let v_merge = b.load(u32_ty, var);
         b.store_aligned(ptr, v_merge, 4);
@@ -1013,13 +1013,13 @@ mod tests {
         let entry = b.alloc_id();
         b.enter_entry_block(entry);
 
-        // 1. Address-taken via OpAccessChain
+        // 1. address-taken via OpAccessChain
         let arr_var = b.local_var(arr_ty);
         let elem_ptr = b.access_chain(ptr_u32, arr_var, &[c0]);
         b.store(elem_ptr, c0);
         let elem = b.load(u32_ty, elem_ptr);
 
-        // 2. Uninitialized scalar loaded before any store
+        // 2. uninitialized scalar loaded before any store
         let uninit = b.local_var(u32_ty);
         let uninit_val = b.load(u32_ty, uninit);
 

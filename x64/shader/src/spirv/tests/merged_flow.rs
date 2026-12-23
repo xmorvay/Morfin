@@ -1,4 +1,4 @@
-//! Merged programs whose control flow differs: each program, run as its variant of the merge,
+//! merged programs whose control flow differs: each program, run as its variant of the merge,
 //! computes what it computes alone.
 
 use std::collections::HashMap;
@@ -127,7 +127,7 @@ fn each_program_of_a_merge_with_flow_of_its_own_computes_what_it_does_alone() {
         ]),
     ];
     for (what, bodies) in cases {
-        // Arrange
+        // arrange
         let codes: Vec<Vec<u8>> = bodies.into_iter().map(whole).collect();
         let merged = merge(&codes.iter().map(Vec::as_slice).collect::<Vec<_>>()).unwrap_or_else(|e| panic!("{what}: {e}"));
         let options = ShaderOptions {
@@ -139,10 +139,10 @@ fn each_program_of_a_merge_with_flow_of_its_own_computes_what_it_does_alone() {
             ..ShaderOptions::default()
         };
 
-        // Act
+        // act
         let words = translate_gfx10_to_spirv(&merged.code, &options).unwrap_or_else(|e| panic!("{what}: {e}")).words;
 
-        // Assert
+        // assert
         assert_spirv_valid(&words.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>());
         for (v, code) in codes.iter().enumerate() {
             for s0 in 0..4 {

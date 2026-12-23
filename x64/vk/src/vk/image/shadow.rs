@@ -1,5 +1,5 @@
 //! RADV can make single-level D16 and R16 images with the same uncompressed layout.
-//! There is no cross-format guarantee from VK_IMAGE_CREATE_ALIAS_BIT alone.
+//! there is no cross-format guarantee from VK_IMAGE_CREATE_ALIAS_BIT alone.
 use super::*;
 
 type CreatePair =
@@ -61,7 +61,7 @@ impl NativeImage {
             )
         });
         let mut images = [VK_NULL_HANDLE; 2];
-        // SAFETY: both arrays have two elements. On failure the driver owns the cleanup.
+        // SAFETY: both arrays have two elements. on failure the driver owns the cleanup.
         let result = unsafe { create(ctx.device, ci.as_ptr(), images.as_mut_ptr()) };
         if result != VK_SUCCESS {
             static FIRST_REFUSAL: std::sync::Once = std::sync::Once::new();

@@ -1,4 +1,4 @@
-//! AMD Anti-Lag 2 (`VK_AMD_anti_lag`), chosen by `display.frame_start = "anti_lag"`. The extension is enabled whenever
+//! AMD Anti-Lag 2 (`VK_AMD_anti_lag`), chosen by `display.frame_start = "anti_lag"`. the extension is enabled whenever
 //! the card offers it, so the menu switches Anti-Lag 2 on and off while the title runs.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,7 +12,7 @@ use super::ffi::{
 };
 use crate::settings::FrameStart;
 
-/// Whether the card offers Anti-Lag 2 (`VK_AMD_anti_lag`): enabled then, chosen or not.
+/// whether the card offers Anti-Lag 2 (`VK_AMD_anti_lag`): enabled then, chosen or not.
 pub fn offered() -> bool {
     device().is_some()
 }
@@ -22,13 +22,13 @@ fn device() -> Option<&'static VkContext> {
     (ctx.extensions.anti_lag && ctx.dev.anti_lag_update_amd.is_some()).then_some(ctx)
 }
 
-/// Whether PengVIn's title-frame GPU pacer is currently active (fast atomic check for submit paths).
+/// whether PengVIn's title-frame GPU pacer is currently active (fast atomic check for submit paths).
 #[inline]
 pub fn pacer_active() -> bool {
     super::frame_pacer::is_active()
 }
 
-/// Whether RADV's native pacer was last turned on by an update of ours.
+/// whether RADV's native pacer was last turned on by an update of ours.
 static RADV_PACING: AtomicBool = AtomicBool::new(false);
 
 fn turn_off_radv(ctx: &VkContext, reason: &'static str) {
@@ -50,7 +50,7 @@ fn turn_off_radv(ctx: &VkContext, reason: &'static str) {
     tracing::info!("{reason}");
 }
 
-/// The title's frames no longer begin by Anti-Lag 2: both RADV's pacer and the title-frame GPU pacer are turned off.
+/// the title's frames no longer begin by Anti-Lag 2: both RADV's pacer and the title-frame GPU pacer are turned off.
 pub(crate) fn leave() {
     super::frame_pacer::disable();
     if let Some(ctx) = device() {
@@ -125,7 +125,7 @@ fn update_radv(ctx: &VkContext, stage: u32, frame: u64) {
     }
 }
 
-/// Anti-Lag 2's cap for a frame interval of `interval` nanoseconds: its rate to the nearest whole frame a second, 0
+/// anti-Lag 2's cap for a frame interval of `interval` nanoseconds: its rate to the nearest whole frame a second, 0
 /// (no cap) for none.
 fn max_fps(interval: u64) -> u32 {
     if interval == 0 {

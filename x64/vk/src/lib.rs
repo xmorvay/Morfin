@@ -54,15 +54,15 @@ pub mod d3d12x {
 
 pub const AT_DEVICE_LOSS: &str = "at the device's loss";
 
-/// Only a served hook whose effect exists generates frames: `Wanted` is a request the swapchain may
+/// only a served hook whose effect exists generates frames: `Wanted` is a request the swapchain may
 /// refuse (`give_up`), and a served hook whose `make_effect` was refused generates nothing either.
 #[cfg(not(windows))]
 fn frame_generation_serves(state: vk::framegen::FrameGen, effect: bool) -> bool {
     effect && matches!(state, vk::framegen::FrameGen::Served)
 }
 
-/// Whether the title's frame generation is served now, after the swapchain had its chance to give
-/// it up. The boot estimate in the display report can be stale; this is the runtime truth.
+/// whether the title's frame generation is served now, after the swapchain had its chance to give
+/// it up. the boot estimate in the display report can be stale; this is the runtime truth.
 #[cfg(not(windows))]
 pub fn frame_generation_running() -> bool {
     vk::dlssg::serving() || frame_generation_serves(vk::framegen::state().0, vk::framegen::effect_ready())

@@ -1,4 +1,4 @@
-//! The mixed-precision FMAs on the card against the interpreter, on the patched RADV.
+//! the mixed-precision FMAs on the card against the interpreter, on the patched RADV.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -220,7 +220,7 @@ fn run(native: bool, triples: &[[u32; 3]]) -> Result<Report, String> {
     runner.dispatch_title(pipeline, &w.push(), w.groups).map_err(|e| format!("dispatch: {e}"))?;
     runner.destroy(pipeline);
 
-    // The out run is the last one; its offset in `expected.after` is the sum of the runs before it.
+    // the out run is the last one; its offset in `expected.after` is the sum of the runs before it.
     let skip: usize = w.memory[..4].iter().map(|r| r.1.len()).sum();
     let mut r = Report { checked: 0, mismatches: 0, by_variant: vec![0; K], examples: Vec::new() };
     for (lane, t) in triples.iter().enumerate() {
@@ -232,11 +232,11 @@ fn run(native: bool, triples: &[[u32; 3]]) -> Result<Report, String> {
             let masks = &expected.mask[skip + at..skip + at + 4];
             r.checked += 1;
             let ok = if masks.iter().all(|&m| m == KNOWN) {
-                // A single just under the smallest normal rounds up to it on the card and is flushed by the interpreter.
+                // a single just under the smallest normal rounds up to it on the card and is flushed by the interpreter.
                 let rounded_up = k / VARIANTS.len() == 2 && hw == interp | 0x0080_0000 && interp & 0x7FFF_FFFF == 0;
                 hw == interp || rounded_up
             } else if masks.iter().any(|&m| m == UNKNOWN) && masks.iter().all(|&m| m != UNTOUCHED) {
-                // The interpreter does not claim a NaN payload: what is written must be a NaN, the rest preserved.
+                // the interpreter does not claim a NaN payload: what is written must be a NaN, the rest preserved.
                 match k / VARIANTS.len() {
                     0 => is_nan16(hw & 0xFFFF) && hw >> 16 == PRESET >> 16,
                     1 => is_nan16(hw >> 16) && hw & 0xFFFF == PRESET & 0xFFFF,

@@ -4,7 +4,7 @@ pub const BLOCK: u64 = 16 << 20;
 
 pub const SMALL_MOST: u64 = 128 << 10;
 
-/// Small streamed textures get blocks of their own: mixed with large ones, their churn leaves free gaps no large texture fits.
+/// small streamed textures get blocks of their own: mixed with large ones, their churn leaves free gaps no large texture fits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Class {
     Small,

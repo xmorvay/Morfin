@@ -63,7 +63,7 @@ impl<'a> LoweringCtx<'a> {
         var
     }
 
-    /// Where walk `qidx` leaves the committed `kind` for the merged loads that may pick it.
+    /// where walk `qidx` leaves the committed `kind` for the merged loads that may pick it.
     fn rq_merged_attr_vars(&mut self, qidx: usize, kind: AttrKind) -> [u32; 4] {
         if let Some(&vars) = self.rq_merged_attr_vars.get(&(qidx, kind)) {
             return vars;
@@ -75,7 +75,7 @@ impl<'a> LoweringCtx<'a> {
         vars
     }
 
-    /// Copies what the merged loads over this walk read, so that they never read the
+    /// copies what the merged loads over this walk read, so that they never read the
     /// query itself and the walk's RayQuery variable is free for later walks.
     fn rq_copy_merged_attrs(&mut self, qidx: usize) {
         let mut kinds: Vec<AttrKind> = Vec::new();
@@ -176,7 +176,7 @@ impl<'a> LoweringCtx<'a> {
         let c_false = self.b.const_bool(false);
         let c_true = self.b.const_bool(true);
 
-        // 1. Compute 48-bit console TLAS VA with GFX10 V# stride/flags masked off:
+        // 1. compute 48-bit console TLAS VA with GFX10 V# stride/flags masked off:
         //    `((u64(base_lo) | (u64(base_hi & 0xFF) << 32)) << 8)`.
         let base_lo = self.rq_read_input(q.tlas.base_lo);
         let base_hi_raw = self.rq_read_input(q.tlas.base_hi);
@@ -291,7 +291,7 @@ impl<'a> LoweringCtx<'a> {
             self.b.label(after_cnt);
             self.invalidate_cache();
         }
-        // After the null count: a part switched off is not a title fault.
+        // after the null count: a part switched off is not a title fault.
         let has_valid_tlas = match self.opts.rq_part_off {
             Some((word_va, bit)) => {
                 let at = self.b.const_u64(word_va);

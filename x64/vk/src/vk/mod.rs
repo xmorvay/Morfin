@@ -140,7 +140,7 @@ use std::sync::OnceLock;
 #[cfg(not(windows))]
 static PHYSICAL_DEVICE: OnceLock<fn(u32, u32, &str)> = OnceLock::new();
 
-/// Reports the physical device the backend opens, for the benchmark to name the card the title ran on.
+/// reports the physical device the backend opens, for the benchmark to name the card the title ran on.
 #[cfg(not(windows))]
 pub fn on_physical_device_selected(report: fn(u32, u32, &str)) {
     let _ = PHYSICAL_DEVICE.set(report);

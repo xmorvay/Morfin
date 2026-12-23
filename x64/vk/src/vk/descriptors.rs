@@ -195,7 +195,7 @@ impl DescriptorExtractor {
         out
     }
 
-    /// When the driver returns a larger descriptor (e.g. 64B with FMASK on RDNA2/3),
+    /// when the driver returns a larger descriptor (e.g. 64B with FMASK on RDNA2/3),
     /// truncates to the first 32 bytes (the primary T# without FMASK).
     pub fn sampled_image_tsharp(&self, view: VkImageView, layout: VkImageLayout) -> [u32; 8] {
         let img = VkDescriptorImageInfo {

@@ -539,7 +539,7 @@ impl SsaProg {
             }
         }
 
-        /// An instruction's offset, name, fields, reads and writes.
+        /// an instruction's offset, name, fields, reads and writes.
         type RawInst = (usize, &'static str, Fields, Vec<Reg>, Vec<Reg>);
         let mut raw_insts: Vec<Vec<RawInst>> =
             vec![Vec::new(); n];

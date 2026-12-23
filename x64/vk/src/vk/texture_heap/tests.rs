@@ -135,7 +135,7 @@ fn streamed_textures_are_bound_into_blocks_that_stay() {
         height: 1024,
         mips: 11,
     };
-    // One size a class, so every range freed below fits the texture made again.
+    // one size a class, so every range freed below fits the texture made again.
     let mut textures: Vec<Texture> = [large; 8].into_iter().chain([small; 8]).collect();
     textures.push(Texture {
         format: 2,
@@ -465,7 +465,7 @@ fn bind_into_spills_blocks_and_own_allocations_and_gives_them_back() {
         memoryTypeBits: !0,
     };
 
-    // Card full: first 4 MiB image spills a new block on memory_type 1.
+    // card full: first 4 MiB image spills a new block on memory_type 1.
     let a = bind_into(
         &state,
         &expansion,
@@ -483,7 +483,7 @@ fn bind_into_spills_blocks_and_own_allocations_and_gives_them_back() {
     assert_eq!(a.memory_type, 1);
     assert!(!a.own_memory());
 
-    // Second 4 MiB image when card is still full reuses the existing spilled block (no new alloc).
+    // second 4 MiB image when card is still full reuses the existing spilled block (no new alloc).
     let b = bind_into(
         &state,
         &expansion,
@@ -502,7 +502,7 @@ fn bind_into_spills_blocks_and_own_allocations_and_gives_them_back() {
     assert_eq!(b.memory, a.memory);
     assert_eq!(allocs.borrow().as_slice(), &[(BLOCK, 1)]);
 
-    // Oversized image (> BLOCK) spills an own allocation and frees it on give_back.
+    // oversized image (> BLOCK) spills an own allocation and frees it on give_back.
     let big = bind_into(
         &state,
         &expansion,
@@ -551,7 +551,7 @@ fn bind_into_retries_alternate_memory_type_when_chosen_allocation_fails() {
         memoryTypeBits: !0,
     };
 
-    // Spill chosen (budget full), host-RAM alloc fails -> retries card and succeeds.
+    // spill chosen (budget full), host-RAM alloc fails -> retries card and succeeds.
     let state = Mutex::new(State {
         ranges: Ranges::new(BLOCK),
         slots: Vec::new(),
@@ -587,7 +587,7 @@ fn bind_into_retries_alternate_memory_type_when_chosen_allocation_fails() {
     assert_eq!(img.memory_type, 0);
     assert_eq!(state.lock().unwrap().ranges.stats().blocks, 1);
 
-    // Card chosen (budget fits), card alloc fails -> retries spill and succeeds.
+    // card chosen (budget fits), card alloc fails -> retries spill and succeeds.
     let state2 = Mutex::new(State {
         ranges: Ranges::new(BLOCK),
         slots: Vec::new(),
@@ -653,7 +653,7 @@ fn bind_into_rolls_back_pooled_and_dedicated_spills_on_bind_memory_failure() {
         memoryTypeBits: !0,
     };
 
-    // Pooled spill whose bind fails: range is returned, block stays reusable, live image count stays 0.
+    // pooled spill whose bind fails: range is returned, block stays reusable, live image count stays 0.
     let err = bind_into(
         &state,
         &expansion,
@@ -680,7 +680,7 @@ fn bind_into_rolls_back_pooled_and_dedicated_spills_on_bind_memory_failure() {
         "pooled spill block is kept for reuse"
     );
 
-    // Dedicated spill (> BLOCK) whose bind fails: allocation is freed and stats roll back to 0.
+    // dedicated spill (> BLOCK) whose bind fails: allocation is freed and stats roll back to 0.
     let err_own = bind_into(
         &state,
         &expansion,
@@ -880,7 +880,7 @@ fn bind_packs_existing_card_block_of_other_class_before_spilling() {
     .unwrap();
 
     // Act: ask for a 64 KiB Small texture while card budget refuses a new block, then a BLOCK-sized
-    // Large texture that cannot fit in the 4 MiB gap.
+    // large texture that cannot fit in the 4 MiB gap.
     let small = bind_into(
         &state,
         &expansion,

@@ -1,7 +1,7 @@
 
 use std::collections::HashMap;
 
-/// What one key emitted: `instructions` are its SPIR-V instructions (not words: an instruction takes one word or
+/// what one key emitted: `instructions` are its SPIR-V instructions (not words: an instruction takes one word or
 /// more), `blocks` its `OpLabel`s, `branches` its `OpBranchConditional`s and `OpSwitch`es, `calls` its `OpFunctionCall`s.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Count {
@@ -27,7 +27,7 @@ pub const OUTSIDE: &str = "(outside an instruction)";
 pub const FUNCTION: &str = "(outlined function)";
 pub const OP: &str = "op";
 
-/// The tally's rows, largest first by blocks or by instructions (the other breaks a tie, then the names).
+/// the tally's rows, largest first by blocks or by instructions (the other breaks a tie, then the names).
 fn sorted(tally: &Tally, by_blocks: bool) -> Vec<((&'static str, &'static str), Count)> {
     let size = |c: &Count| if by_blocks { (c.blocks, c.instructions) } else { (c.instructions, c.blocks) };
     let mut rows: Vec<_> = tally.iter().map(|(&key, &count)| (key, count)).collect();
@@ -113,7 +113,7 @@ pub(crate) fn record_module(words: &[u32], owners: &[Key]) {
     });
 }
 
-/// What the module's instructions are charged to, restored when it drops.
+/// what the module's instructions are charged to, restored when it drops.
 #[must_use]
 pub(crate) struct OpGuard(#[cfg(feature = "op-tally")] (&'static str, Option<&'static str>));
 
@@ -122,14 +122,14 @@ pub(crate) fn op(name: &'static str) -> OpGuard {
     within(name, None)
 }
 
-/// Code that opens blocks outside any instruction: charged to `helper` under the GFX op `name` that owns it (a
+/// code that opens blocks outside any instruction: charged to `helper` under the GFX op `name` that owns it (a
 /// branch, or `OUTSIDE`).
 #[inline(always)]
 pub(crate) fn structure(name: &'static str, helper: &'static str) -> OpGuard {
     within(name, Some(helper))
 }
 
-/// A helper function's body, emitted the first time something calls it: charged to the function, not to the
+/// a helper function's body, emitted the first time something calls it: charged to the function, not to the
 /// op that happened to call first.
 #[inline(always)]
 pub(crate) fn function(helper: &'static str) -> OpGuard {

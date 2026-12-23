@@ -1,14 +1,14 @@
-//! Title-frame GPU pacer implementing AMD Anti-Lag 2's control law (`radv_anti_lag.c` + `vk_frame_pacer.c`)
+//! title-frame GPU pacer implementing AMD Anti-Lag 2's control law (`radv_anti_lag.c` + `vk_frame_pacer.c`)
 //! on standard Vulkan 1.3 + `VK_KHR_calibrated_timestamps`, delimited by **title frames** rather than raw
 //! `vkQueuePresentKHR` calls.
 //!
-//! Mesa 26.3's RADV `VK_AMD_anti_lag` ignores `VK_ANTI_LAG_STAGE_PRESENT_AMD` and delimits frames on every
-//! `vkQueuePresentKHR`, instrumenting only queues that receive `vkQueuePresentKHR`. With frame generation active:
+//! mesa 26.3's RADV `VK_AMD_anti_lag` ignores `VK_ANTI_LAG_STAGE_PRESENT_AMD` and delimits frames on every
+//! `vkQueuePresentKHR`, instrumenting only queues that receive `vkQueuePresentKHR`. with frame generation active:
 //! - AMD FSR FG presents 2× per title frame on compute queue 3, so `graphics_queue` is never instrumented.
 //! - NVIDIA DLSS-G on AMD presents 2×–6× per title frame from its pacing thread with no submits between presents,
 //!   creating empty frames that wipe `queuing_delay` and stall `vk_frame_pacer`'s 8-frame ringbuffer.
 //!
-//! While frame generation is active and `display.frame_start = "anti_lag"`, PengVIn turns RADV's pacer off and
+//! while frame generation is active and `display.frame_start = "anti_lag"`, PengVIn turns RADV's pacer off and
 //! runs this pacer on `graphics_queue`, closing each frame once per title frame after all title, composition, and
 //! frame-generation graphics submissions for that title frame have been submitted.
 
@@ -96,7 +96,7 @@ pub(crate) fn wait_for_gpu(ctx: &'static VkContext, interval_ns: u64) -> bool {
     true
 }
 
-/// Whether `ctx` has the Vulkan 1.3 + calibrated timestamp capabilities required by the title-frame GPU pacer.
+/// whether `ctx` has the Vulkan 1.3 + calibrated timestamp capabilities required by the title-frame GPU pacer.
 fn supported(ctx: &VkContext) -> bool {
     ctx.extensions.calibrated_timestamps
         && ctx.dev.get_calibrated_timestamps_khr.is_some()
@@ -115,7 +115,7 @@ fn pacer(ctx: &'static VkContext) -> Option<&'static GpuPacer> {
         .filter(|p| std::ptr::eq(p.ctx, ctx))
 }
 
-/// Enable the title-frame GPU pacer if not already active. Returns `true` if active and ready.
+/// enable the title-frame GPU pacer if not already active. returns `true` if active and ready.
 fn enable(ctx: &'static VkContext) -> bool {
     match ACTIVE.load(Ordering::Acquire) {
         PREDICT => return true,
@@ -137,10 +137,10 @@ pub(crate) fn disable() {
     }
 }
 
-/// Mark the start of a new title frame (`INPUT` stage): evaluate completed frames, update the Anti-Lag 2
+/// mark the start of a new title frame (`INPUT` stage): evaluate completed frames, update the Anti-Lag 2
 /// control law, and sleep until the calculated deadline (respecting `interval_ns`).
 ///
-/// Returns `true` if handled by the title-frame GPU pacer, `false` if unavailable (caller may fall back).
+/// returns `true` if handled by the title-frame GPU pacer, `false` if unavailable (caller may fall back).
 pub(crate) fn input(ctx: &'static VkContext, interval_ns: u64) -> bool {
     if !enable(ctx) {
         return false;
@@ -151,7 +151,7 @@ pub(crate) fn input(ctx: &'static VkContext, interval_ns: u64) -> bool {
     p.input_and_sleep(interval_ns)
 }
 
-/// Mark the end of the current title frame's `graphics_queue` work (called once per title frame after
+/// mark the end of the current title frame's `graphics_queue` work (called once per title frame after
 /// composition and frame-generation dispatch submits).
 pub(crate) fn end_frame(ctx: &'static VkContext) {
     if ACTIVE.load(Ordering::Relaxed) != PREDICT {
@@ -162,10 +162,10 @@ pub(crate) fn end_frame(ctx: &'static VkContext) {
     }
 }
 
-/// Instrument a `vkQueueSubmit2` on `graphics_queue` when the title-frame GPU pacer is active.
+/// instrument a `vkQueueSubmit2` on `graphics_queue` when the title-frame GPU pacer is active.
 ///
 /// # Safety
-/// Caller must hold `ctx.graphics_queue().lock()` and provide valid Vulkan `submits` and `fence`.
+/// caller must hold `ctx.graphics_queue().lock()` and provide valid Vulkan `submits` and `fence`.
 pub unsafe fn submit2(
     ctx: &VkContext,
     queue: VkQueue,
@@ -246,12 +246,12 @@ unsafe fn submit_signaling(
     unsafe { (ctx.dev.queue_submit2)(queue, wrapped.len() as u32, wrapped.as_ptr(), fence) }
 }
 
-/// Instrument a Vulkan 1.0 `vkQueueSubmit` on `graphics_queue` (used by AMD's FSR FG swapchain callback)
+/// instrument a Vulkan 1.0 `vkQueueSubmit` on `graphics_queue` (used by AMD's FSR FG swapchain callback)
 /// by translating `VkSubmitInfo` (+ optional `VkTimelineSemaphoreSubmitInfo`) to `VkSubmitInfo2`.
-/// Falls back to `raw_submit` if an unrecognized `pNext` structure is present.
+/// falls back to `raw_submit` if an unrecognized `pNext` structure is present.
 ///
 /// # Safety
-/// Caller must hold `ctx.graphics_queue().lock()` and provide valid `VkSubmitInfo` array and `fence`.
+/// caller must hold `ctx.graphics_queue().lock()` and provide valid `VkSubmitInfo` array and `fence`.
 pub(crate) unsafe fn submit1(
     ctx: &VkContext,
     queue: VkQueue,
@@ -270,7 +270,7 @@ pub(crate) unsafe fn submit1(
     unsafe { submit2(ctx, queue, &translated.submits, fence) }
 }
 
-/// Calibrated GPU-to-host clock mapping (identical EMA drift model to Mesa `vk_frame_pacer_calibrate`).
+/// calibrated GPU-to-host clock mapping (identical EMA drift model to Mesa `vk_frame_pacer_calibrate`).
 #[derive(Clone, Copy, Debug)]
 struct Calibration {
     base_device_ts: u64,
@@ -303,7 +303,7 @@ impl Calibration {
         expected.wrapping_add_signed(delta)
     }
 
-    /// Update base timestamps using 25% EMA error correction against predicted GPU tick progression.
+    /// update base timestamps using 25% EMA error correction against predicted GPU tick progression.
     fn update(&mut self, device_ts: u64, host_ts: u64) {
         let predicted = self.predicted_ticks(host_ts);
         let error = device_ts.wrapping_sub(predicted) as i64;
@@ -311,7 +311,7 @@ impl Calibration {
         self.base_device_ts = predicted.wrapping_add_signed(error / 4);
     }
 
-    /// Convert a GPU device timestamp tick into calibrated host monotonic nanoseconds.
+    /// convert a GPU device timestamp tick into calibrated host monotonic nanoseconds.
     fn device_to_host_ns(&self, device_ts: u64) -> i64 {
         let delta_ticks = device_ts.wrapping_sub(self.base_device_ts) as i64;
         let delta_ns = (delta_ticks as f64 * self.timestamp_period_ns) as i128;
@@ -319,7 +319,7 @@ impl Calibration {
     }
 }
 
-/// Pure Anti-Lag 2 control law matching Mesa 26.3's `radv_anti_lag.c`, isolated for deterministic testing.
+/// pure Anti-Lag 2 control law matching Mesa 26.3's `radv_anti_lag.c`, isolated for deterministic testing.
 #[derive(Clone, Copy, Debug, Default)]
 struct Controller {
     avg_frame_time: u64,
@@ -338,7 +338,7 @@ impl Controller {
         *self = Self::default();
     }
 
-    /// Update control state from a completed title frame's measured GPU time and minimum queuing delay.
+    /// update control state from a completed title frame's measured GPU time and minimum queuing delay.
     fn on_frame(&mut self, frame_time: u64, min_delay: u64) {
         if frame_time > 0 {
             let expected_total = self.queuing_delay + self.avg_frame_time as i64;
@@ -377,7 +377,7 @@ impl Controller {
         }
     }
 
-    /// Compute the target inter-input delay in nanoseconds, honoring `interval_ns` (exact cap, 0 = uncapped).
+    /// compute the target inter-input delay in nanoseconds, honoring `interval_ns` (exact cap, 0 = uncapped).
     fn wait_time(&self, interval_ns: u64) -> u64 {
         if self.span != 0 {
             return self.span.saturating_add_signed(self.adjust).max(interval_ns);
@@ -387,8 +387,8 @@ impl Controller {
         delay.max(interval_ns)
     }
 
-    /// Advance input pacing to the next title frame at `now` (monotonic ns).
-    /// Returns `(next_deadline, should_recalibrate)`.
+    /// advance input pacing to the next title frame at `now` (monotonic ns).
+    /// returns `(next_deadline, should_recalibrate)`.
     fn next_deadline(&mut self, now: u64, interval_ns: u64) -> (u64, bool) {
         let delay = self.wait_time(interval_ns);
         let next_deadline = self.prev_input_begin.saturating_add(delay);
@@ -414,7 +414,7 @@ struct FrameRecord {
 struct QuerySlot {
     query_idx: u32,
     submit_ts: u64,
-    /// The title's command buffers in the submit it times.
+    /// the title's command buffers in the submit it times.
     cmds: u32,
 }
 
@@ -959,8 +959,8 @@ fn read_calibrated_pair(ctx: &VkContext) -> Option<(u64, u64)> {
     (res == VK_SUCCESS && deviation <= super::shown::CALIBRATED_MOST).then_some((ts[0], ts[1]))
 }
 
-/// What the title's graphics submits did on the GPU, told every 5 s: how many a title frame had, how long the longest
-/// ran, and how long a frame kept the GPU busy. Another process's GPU work (the compositor's) queued behind a submit waits
+/// what the title's graphics submits did on the GPU, told every 5 s: how many a title frame had, how long the longest
+/// ran, and how long a frame kept the GPU busy. another process's GPU work (the compositor's) queued behind a submit waits
 /// for it to end.
 fn submit_stats(slots: &[QuerySlot], gpu_ts: &[u64], period_ns: f64) {
     struct Acc {
@@ -971,10 +971,10 @@ fn submit_stats(slots: &[QuerySlot], gpu_ts: &[u64], period_ns: f64) {
         over_4ms: u64,
         busy: f64,
         span: f64,
-        /// Where in its frame each long submit was, counted from the last (0 = the frame's last submit): how often.
+        /// where in its frame each long submit was, counted from the last (0 = the frame's last submit): how often.
         long_at_from_end: [u64; 8],
         long_ms: [f64; 8],
-        /// Command buffers in the long submits: fewest, most, and in all.
+        /// command buffers in the long submits: fewest, most, and in all.
         long_cmds: (u32, u32, u64),
     }
     static ACC: Mutex<Acc> = Mutex::new(Acc { since: None, frames: 0, submits: 0, longest: 0.0, over_4ms: 0, busy: 0.0, span: 0.0,
@@ -1070,7 +1070,7 @@ fn compute_frame_metrics(
     ))
 }
 
-/// Owned backing storage for a `VkSubmitInfo` → `VkSubmitInfo2` translation.
+/// owned backing storage for a `VkSubmitInfo` → `VkSubmitInfo2` translation.
 struct TranslatedSubmits {
     submits: Vec<VkSubmitInfo2>,
     _waits: Vec<Vec<VkSemaphoreSubmitInfo>>,
@@ -1084,8 +1084,8 @@ struct BaseInStructure {
     p_next: *const c_void,
 }
 
-/// Translate Vulkan 1.0 `VkSubmitInfo` batches into `VkSubmitInfo2`.
-/// Supports optional `VkTimelineSemaphoreSubmitInfo` in `pNext`; returns `None` if an unknown `pNext`
+/// translate Vulkan 1.0 `VkSubmitInfo` batches into `VkSubmitInfo2`.
+/// supports optional `VkTimelineSemaphoreSubmitInfo` in `pNext`; returns `None` if an unknown `pNext`
 /// struct is present so the caller can fall back safely to raw `vkQueueSubmit`.
 unsafe fn translate_submit_info(submits: &[VkSubmitInfo]) -> Option<TranslatedSubmits> {
     let mut out_submits = Vec::with_capacity(submits.len());

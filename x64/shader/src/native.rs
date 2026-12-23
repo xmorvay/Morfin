@@ -1,4 +1,4 @@
-//! Native GFX10 programs in a `DXIL` part: an `XDAT` index lists blobs, some of them zlib-packed native programs (layout as observed in shipped titles; index offsets are part-data relative):
+//! native GFX10 programs in a `DXIL` part: an `XDAT` index lists blobs, some of them zlib-packed native programs (layout as observed in shipped titles; index offsets are part-data relative):
 //!
 //! ```text
 //! +0x18 "XDAT"  u32 entry count, u32 (0x24 seen), then per entry:
@@ -22,7 +22,7 @@
 //!               dwords, u8 first user-data dword, u8 root slot, u8 0
 //! ```
 //!
-//! Stage data follows the record; offsets from its end (E = record + 0x54):
+//! stage data follows the record; offsets from its end (E = record + 0x54):
 //!
 //! ```text
 //! PS  E+0x24  32 inputs of 8 B: u8 usage, u8 signature row, u8 channel
@@ -55,14 +55,14 @@
 //! record +0x4c u32 LDS bytes (`lds_byte_size`; mesh programs read it here)
 //! ```
 //!
-//! Rows are registers of the container's signature parts (`ISG1`, `OSG1`).
-//! Merged stages keep their stage data in another layout (not read).
+//! rows are registers of the container's signature parts (`ISG1`, `OSG1`).
+//! merged stages keep their stage data in another layout (not read).
 //!
-//! Kind 0x0c holds the same `FSSM` blob unpacked.
-//! Other kinds seen: 0x07 program header + bitcode (or a stub when stripped),
+//! kind 0x0c holds the same `FSSM` blob unpacked.
+//! other kinds seen: 0x07 program header + bitcode (or a stub when stripped),
 //! 0x0a `xbop` (compiler options), 0x0e a table not decoded yet, 0x10 and
 //! 0x12 16-byte blobs (0x10 is the shader hash).
-//! Unknown versions are rejected so a format change shows up as an error.
+//! unknown versions are rejected so a format change shows up as an error.
 
 use crate::ShaderError::{self, Malformed};
 use crate::dxbc::{u32_at, u64_at};
@@ -147,7 +147,7 @@ pub enum HwStage {
     As,
 }
 
-/// What a program's MODE register holds when no `RSRC1` says: singles to nearest with denormals
+/// what a program's MODE register holds when no `RSRC1` says: singles to nearest with denormals
 /// flushed, halves and doubles to nearest with theirs kept.
 pub const FLOAT_MODE: u8 = 0xC0;
 
@@ -164,7 +164,7 @@ pub struct NativeProgram {
     pub stage: HwStage,
     pub wave64: bool,
     pub vgprs: u16,
-    /// The MODE register's low byte as the program starts ([`float_mode`]).
+    /// the MODE register's low byte as the program starts ([`float_mode`]).
     pub float_mode: u8,
     pub layout: Vec<RootParam>,
     pub used: Vec<UsedResource>,
@@ -212,7 +212,7 @@ pub struct PsInput {
     pub attr: u8,
     pub flat: bool,
     pub fp16: bool,
-    /// Two 16-bit values per dword ([`VsOutput::pack2`]); `row2` is the
+    /// two 16-bit values per dword ([`VsOutput::pack2`]); `row2` is the
     /// second element's register.
     pub pack2: bool,
     pub row2: u8,
@@ -260,7 +260,7 @@ pub enum StageIo {
         db_shader_control: u32,
         per_sample: bool,
         patches: Vec<ExportPatch>,
-        /// The export formats, where the stage data carries them (0x1c8 descriptions); `None`
+        /// the export formats, where the stage data carries them (0x1c8 descriptions); `None`
         /// for FSSM stage data, which does not.
         formats: Option<ExportFormats>,
     },
@@ -282,9 +282,9 @@ pub struct ExportFormats {
     pub col: u32,
     /// `SPI_SHADER_Z_FORMAT`: the depth export's format (0 none).
     pub z: u32,
-    /// The target slot each colour export writes, by its `exp mrt<k>` (`None`: no export k):
+    /// the target slot each colour export writes, by its `exp mrt<k>` (`None`: no export k):
     /// the j-th export (the j-th non-zero nibble of `col`) to the j-th slot `CB_SHADER_MASK` sets.
-    /// Export k at slot k except in a pipeline that compacts its exports (221 of the second
+    /// export k at slot k except in a pipeline that compacts its exports (221 of the second
     /// dump; still refused at rebuild until the lowering writes export k to its slot).
     pub slots: [Option<u8>; 8],
 }
@@ -324,7 +324,7 @@ impl ComputeIo {
         (self.rsrc2 >> 1 & 0x1F) as u8
     }
 
-    /// The SGPR of each enabled thread-group id component, in order after
+    /// the SGPR of each enabled thread-group id component, in order after
     /// the user SGPRs, then the thread-group info SGPR if enabled.
     pub fn system_sgprs(&self) -> ([Option<u8>; 3], Option<u8>) {
         let mut next = self.user_sgprs();
@@ -363,11 +363,11 @@ pub enum RootType {
     ImmediateSampler,
     ResourceHeap,
     SamplerHeap,
-    /// Ours (device method 0x1c8): the vertex buffer table, a 64-bit pointer in s[0:1] whose entry k (at 16 k) is slot k's 4-dword buffer descriptor.
+    /// ours (device method 0x1c8): the vertex buffer table, a 64-bit pointer in s[0:1] whose entry k (at 16 k) is slot k's 4-dword buffer descriptor.
     /// Host: slot k is raw view `t<k>` in [`VERTEX_TABLE_SPACE`]; [`VERTEX_TABLE_CONSTANTS`] dwords at `b0` hold stride (2k) and `SizeInBytes` (2k + 1), 0 where unbound.
-    /// A load is in range when index * stride + offset + size <= `SizeInBytes`, else every component is 0 (D3D's out-of-bounds fetch).
+    /// a load is in range when index * stride + offset + size <= `SizeInBytes`, else every component is 0 (D3D's out-of-bounds fetch).
     VertexBufferTable,
-    /// Ours (device method 0x1c8): the vertex offset, s2 of every 0x1c8 VS, added to v0 before fetching; the layer writes `BaseVertexLocation` (indexed) or `StartVertexLocation` since the host's `SV_VertexID` omits the base vertex.
+    /// ours (device method 0x1c8): the vertex offset, s2 of every 0x1c8 VS, added to v0 before fetching; the layer writes `BaseVertexLocation` (indexed) or `StartVertexLocation` since the host's `SV_VertexID` omits the base vertex.
     VertexOffset,
     Other(u32),
 }
@@ -461,7 +461,7 @@ fn smem_dwords(name: &str) -> usize {
     }
 }
 
-/// The user SGPR a program uses as its view heap's 32-bit base, if its
+/// the user SGPR a program uses as its view heap's 32-bit base, if its
 /// first straight-line instructions show it: a scalar load of 4 or 8 dwords
 /// from the pair (that SGPR, 0) at an offset shifted left by 5.
 fn view_heap_sgpr(code: &[u8], user_sgprs: u8, taken: &[u8]) -> Option<u8> {
@@ -482,7 +482,7 @@ fn view_heap_sgpr(code: &[u8], user_sgprs: u8, taken: &[u8]) -> Option<u8> {
     for (i, s) in st.iter_mut().enumerate().take(usize::from(user_sgprs)) {
         *s = S::User(i as u8);
     }
-    // In code order over the whole program (the base can be used first
+    // in code order over the whole program (the base can be used first
     // deep inside branches, e.g. `218_0000000f005f3e00` at 0x8a0); only the
     // last two user SGPRs count, the only places the census found.
     for inst in insts.iter() {
@@ -792,7 +792,7 @@ pub fn fspx_compute_slices(
     })
 }
 
-/// The descriptor heaps from the title's root signature flags `f` (0x400 views, 0x800 samplers
+/// the descriptor heaps from the title's root signature flags `f` (0x400 views, 0x800 samplers
 /// indexed directly): they take the last user SGPRs of `user_sgprs`, both indexed views in
 /// s[n-2] and samplers in s[n-1], one alone in s[n-1] (0x218's; the
 fn heaps_from_flags(
@@ -874,7 +874,7 @@ fn fspx_records(
             root,
             table_offset_dwords: le32(e, 8),
             lower_bound: le32(e, 12),
-            // For a buffer (a 4-dword descriptor read as SRV or UAV) the word
+            // for a buffer (a 4-dword descriptor read as SRV or UAV) the word
             // after the register is its element size: a multiple of 4, or 1
             // for a raw buffer (always so over 0x218's 2,680 programs, P.4);
             // for a texture it is its view dimension.
@@ -916,7 +916,7 @@ fn fspx_records(
 
 
 pub const FSPX_GRAPHICS_VERSION: u32 = 2;
-/// The stage's registers, as [`graphics_stages`] writes them (u32 each):
+/// the stage's registers, as [`graphics_stages`] writes them (u32 each):
 /// +0x00 stage (0 VS, 1 PS), +0x04 wave (32 or 64), +0x08 `SPI_SHADER_PGM_RSRC1`; then for a VS
 /// +0x0c `SPI_VS_OUT_CONFIG`, +0x10 `SPI_SHADER_POS_FORMAT`, +0x14 `SPI_SHADER_PGM_RSRC2`,
 /// +0x18 `PA_CL_VS_OUT_CNTL`; for a PS +0x0c `SPI_PS_INPUT_ADDR`, +0x10 `DB_SHADER_CONTROL`,
@@ -925,7 +925,7 @@ pub const FSPX_GRAPHICS_VERSION: u32 = 2;
 /// an input after it, then `PA_SC_MODE_CNTL_1`.
 /// [`FSPX_ROOT_FLAGS`] beside it where the title's root signature flags are known.
 pub const FSPX_GRAPHICS_REGS: u32 = 0x10;
-/// Where a 0x1c8 stage's metadata records begin: its header is u32 2, u32 size - 0xc, u32 code
+/// where a 0x1c8 stage's metadata records begin: its header is u32 2, u32 size - 0xc, u32 code
 /// dwords, u8 0x40, u8 first user-data dword, u8 count of 0x41 records, u8 (checked over all
 /// 20,387 stage pieces of the dump).
 const GRAPHICS_META_RECORDS: usize = 0x10;
@@ -1347,17 +1347,17 @@ pub fn render_state(header: &[u8], primitive: bool) -> Result<RenderState, Shade
     })
 }
 
-/// The clip and cull distances a VS exports to `pos1` and `pos2`, as (clip, cull) counts, from its
-/// `SPI_SHADER_POS_FORMAT` and `PA_CL_VS_OUT_CNTL`. Distance k is channel k % 4 of `pos1` (k < 4)
-/// or `pos2`. The translator takes `pos1`/`pos2` as the output signature's clip distances then its
+/// the clip and cull distances a VS exports to `pos1` and `pos2`, as (clip, cull) counts, from its
+/// `SPI_SHADER_POS_FORMAT` and `PA_CL_VS_OUT_CNTL`. distance k is channel k % 4 of `pos1` (k < 4)
+/// or `pos2`. the translator takes `pos1`/`pos2` as the output signature's clip distances then its
 /// cull distances, in order: so the distances enabled must be 0 to m - 1, the clip ones 0 to c - 1
-/// (`CLIP_DIST_ENA`) and the others cull only. The dump sets `CULL_DIST_ENA` for the clip
+/// (`CLIP_DIST_ENA`) and the others cull only. the dump sets `CULL_DIST_ENA` for the clip
 /// channels too, while the GDK's mixed clip/cull fixture sets it only for cull channels.
-/// The positions exported must be exactly those that carry distances.
+/// the positions exported must be exactly those that carry distances.
 pub fn clip_distances(pos_format: u32, clip_cntl: u32) -> Result<(u32, u32), ShaderError> {
     let (clip, cull) = (clip_cntl & 0xff, (clip_cntl >> 8) & 0xff);
     let all = clip | cull;
-    // Bits 16-21: point size, edge flag, layer, viewport, kill flag, the misc vector.
+    // bits 16-21: point size, edge flag, layer, viewport, kill flag, the misc vector.
     if clip_cntl & 0x003f_0000 != 0 {
         return Err(refused(
             "a 0x1c8 vertex shader exporting the misc vector (point size, layer or viewport)",
@@ -1380,7 +1380,7 @@ pub fn clip_distances(pos_format: u32, clip_cntl: u32) -> Result<(u32, u32), Sha
         ));
     }
     // VS_OUT_CCDIST0_VEC_ENA (bit 22) / VS_OUT_CCDIST1_VEC_ENA (bit 23): the clipper reads pos1 /
-    // pos2 as distances only where they are set, as in every value of the dump. Bit 24
+    // pos2 as distances only where they are set, as in every value of the dump. bit 24
     // (VS_OUT_MISC_SIDE_BUS_ENA) is set in all of them; the bits above it in none.
     let (vec0, vec1) = (clip_cntl & 1 << 22 != 0, clip_cntl & 1 << 23 != 0);
     if vec0 != (all & 0xf != 0) || vec1 != (all & 0xf0 != 0) || clip_cntl & 0xfe00_0000 != 0 {
@@ -1434,9 +1434,9 @@ pub fn vertex_wave_size(code: &[u8]) -> Result<u32, ShaderError> {
 }
 
 /// 32 or 64: the wave size the code's lane-mask instructions (`s_*saveexec_b32` / `_b64`) show.
-/// Without any, 64 where the wave size cannot change what the program computes: every
+/// without any, 64 where the wave size cannot change what the program computes: every
 /// instruction decodes to the same operands as wave32 and as wave64 (lane masks, `vcc` and `exec`
-/// are 32 or 64 bits wide by the wave), and none works across lanes. Each lane then computes the
+/// are 32 or 64 bits wide by the wave), and none works across lanes. each lane then computes the
 /// same in a wave of either size. `None` otherwise, or where the code shows both.
 fn code_wave(code: &[u8]) -> Option<u32> {
     let insts = crate::gfx10::decode(code).ok()?;
@@ -1456,7 +1456,7 @@ fn code_wave(code: &[u8]) -> Option<u32> {
     }
 }
 
-/// The wave size a lane-mask instruction shows: `s_*saveexec_b32` / `_b64`, and a scalar
+/// the wave size a lane-mask instruction shows: `s_*saveexec_b32` / `_b64`, and a scalar
 /// instruction of 32 or 64 bits that reads or writes EXEC (`s_mov_b64 s[12:13], exec`,
 /// `s_and_b32 exec_lo, ...`): compilers keep the whole mask, 32 bits in wave32 and 64 in wave64.
 pub fn lane_mask_width(i: &crate::gfx10::Instruction) -> Option<u32> {
@@ -1529,10 +1529,10 @@ fn wave_dependence(insts: &[crate::gfx10::Instruction]) -> Option<Dependence> {
     })
 }
 
-/// Whether `i` reads EXEC or VCC as a value (operands 106/107 `vcc_lo`/`vcc_hi`, 126/127
+/// whether `i` reads EXEC or VCC as a value (operands 106/107 `vcc_lo`/`vcc_hi`, 126/127
 /// `exec_lo`/`exec_hi`), not as the lane mask an instruction takes: a scalar instruction's source,
 /// a vector instruction's source 0, or a VOP3 source other than the carry or select mask (source 2)
-/// of the instructions that take one. Those encode the same in wave32 and wave64 but hold other
+/// of the instructions that take one. those encode the same in wave32 and wave64 but hold other
 /// lanes (`exec_lo` is the whole mask in wave32, half of it in wave64).
 fn mask_as_data(i: &crate::gfx10::Instruction) -> bool {
     use crate::gfx10::Encoding::*;
@@ -1542,7 +1542,7 @@ fn mask_as_data(i: &crate::gfx10::Instruction) -> bool {
         Sop1 => mask(w & 0xff),
         // SOPK compares and adds read their sdst field as a source (helper 4's review); its
         // moves write a 32-bit constant there, which is the whole mask in wave32 and half of it in
-        // wave64 (`s_movk_i32 exec_lo, 1`). Every SOPK that names EXEC or VCC is taken so.
+        // wave64 (`s_movk_i32 exec_lo, 1`). every SOPK that names EXEC or VCC is taken so.
         Sopk => mask(w >> 16 & 0x7f),
         Sop2 | Sopc => mask(w & 0xff) || mask(w >> 8 & 0xff),
         Vop1 | Vop2 | Vopc => mask(w & 0x1ff),

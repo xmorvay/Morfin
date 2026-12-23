@@ -1,4 +1,4 @@
-//! Captures real frame generation inputs (`backbuffer`, `depth`, `motion vectors`, and `Prepare`
+//! captures real frame generation inputs (`backbuffer`, `depth`, `motion vectors`, and `Prepare`
 //! metadata) into a `.pvfg` file during live gameplay for deterministic offline A/B replay.
 
 use std::fs::File;
@@ -74,7 +74,7 @@ impl FileHeader {
         })
     }
 
-    /// Measured native capture frame rate when `duration_ms` was recorded.
+    /// measured native capture frame rate when `duration_ms` was recorded.
     pub fn captured_fps(&self) -> Option<f64> {
         if self.frame_count >= 2 && self.duration_ms > 0 {
             Some((self.frame_count - 1) as f64 * 1000.0 / self.duration_ms as f64)
@@ -169,7 +169,7 @@ impl FrameMeta {
                 fov,
                 upscaler_flags,
                 camera: has_camera.then_some(cam),
-                // Not in the capture format: what FSR frame generation alone reads.
+                // not in the capture format: what FSR frame generation alone reads.
                 frame_ms: 0.0,
                 metres: 0.0,
             },
@@ -243,7 +243,7 @@ struct SlotBuffer {
 
 const MANUAL_MAX_FRAMES: u32 = 1500;
 
-/// Asynchronous live recorder attached to `Generator`. Copies `back`, `depth`, and `motion` into
+/// asynchronous live recorder attached to `Generator`. copies `back`, `depth`, and `motion` into
 /// per-slot host-visible readback buffers on the GPU, then hands completed frames to a background
 /// writer thread once the slot's fence has passed.
 pub(crate) struct Recorder {
@@ -316,7 +316,7 @@ impl Recorder {
         }
     }
 
-    /// Collects the completed readback from `slot` (called in `Generator::begin`, after `slot`'s
+    /// collects the completed readback from `slot` (called in `Generator::begin`, after `slot`'s
     /// fence has passed) and sends it to the background writer thread.
     pub fn collect(&mut self, slot: usize) {
         let Some(header) = self.header else { return };
@@ -344,8 +344,8 @@ impl Recorder {
         }
     }
 
-    /// Records GPU-to-staging copies of `back`, `inputs.depth`, and `inputs.motion` into `slot`'s
-    /// readback buffer. All three images must already be in `VK_IMAGE_LAYOUT_GENERAL`.
+    /// records GPU-to-staging copies of `back`, `inputs.depth`, and `inputs.motion` into `slot`'s
+    /// readback buffer. all three images must already be in `VK_IMAGE_LAYOUT_GENERAL`.
     pub(super) fn record(&mut self, cmd: VkCommandBuffer, slot: usize, back: &OwnImage, inputs: &Inputs, values: Prepare, title_frame: u64) {
         self.poll_hotkey();
         if self.failed || self.stopped || self.waiting_hotkey || self.queued >= self.target_frames {
@@ -509,7 +509,7 @@ impl Recorder {
         Ok(())
     }
 
-    /// Collects any remaining slots (caller must have waited for the graphics queue to go idle)
+    /// collects any remaining slots (caller must have waited for the graphics queue to go idle)
     /// and closes the file cleanly.
     pub fn finish(&mut self) {
         for slot in 0..self.slots.len() {

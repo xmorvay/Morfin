@@ -1,6 +1,6 @@
 //! Expected: the quotient `c / (2^w - 1)` (SNORM: `c / (2^(w-1) - 1)`, its most negative code -1) rounded once
 //! to the nearest f32, and a half widened exactly, a NaN keeping its sign, payload and signalling
-//! bit (half 0x7c01 -> 0x7f802000). The RTX 5070's `texelFetch` gives these words for every 8- and
+//! bit (half 0x7c01 -> 0x7f802000). the RTX 5070's `texelFetch` gives these words for every 8- and
 //! 16-bit value; the console's own NORM rounding is not recorded (the interpreter marks those channels APPROX).
 
 use std::collections::{BTreeSet, HashMap};
@@ -26,7 +26,7 @@ fn exact_quotient(c: u64, d: u64) -> u32 {
     if c == 0 {
         return 0;
     }
-    // The smallest s with c * 2^s >= d: the quotient is in [2^-s, 2^(1-s)).
+    // the smallest s with c * 2^s >= d: the quotient is in [2^-s, 2^(1-s)).
     let mut s = 0u32;
     while u128::from(c) << s < u128::from(d) {
         s += 1;
@@ -60,7 +60,7 @@ fn snorm(c: u32, w: u32) -> u32 {
     }
 }
 
-/// A half as f32, exactly; an infinity or NaN keeps its sign and its ten mantissa bits.
+/// a half as f32, exactly; an infinity or NaN keeps its sign and its ten mantissa bits.
 fn half(h: u32) -> u32 {
     let sign = (h & 0x8000) << 16;
     let (e, m) = (h >> 10 & 0x1f, h & 0x3ff);
@@ -104,7 +104,7 @@ fn assert_reference_witnesses() {
     for (name, got, want) in witnesses {
         assert_eq!(got, want, "the oracle's {name}");
     }
-    // The f64 quotient narrowed to f32 could round twice; it agrees on every value of these widths.
+    // the f64 quotient narrowed to f32 could round twice; it agrees on every value of these widths.
     for w in [2u32, 8, 10, 16] {
         let d = (1u64 << w) - 1;
         for c in 0..=d {
@@ -165,7 +165,7 @@ struct Compared {
     first_host: Vec<String>,
 }
 
-/// The codes at the edges of a `w`-bit channel: both ends, the sign flip, and a half's classes.
+/// the codes at the edges of a `w`-bit channel: both ends, the sign flip, and a half's classes.
 fn boundary_codes(w: u32) -> Vec<u32> {
     let max = (1u32 << w) - 1;
     let sign = 1u32 << (w - 1);
@@ -182,7 +182,7 @@ fn compare_format(format: u32, from_vsharp: bool, every_value: bool) -> Compared
     let (nfmt, count) = (entry >> 24 & 7, (entry >> 28 & 7) as usize);
     let bytes = (widths.iter().sum::<u32>() / 8) as usize;
     let widest = *widths.iter().max().unwrap();
-    // Element i gives channel c the value i*k + c, k the channels of the widest width, which then
+    // element i gives channel c the value i*k + c, k the channels of the widest width, which then
     // see every value between them; a narrower channel i + c, every value too.
     let k = widths.iter().filter(|&&w| w == widest).count() as u32;
     let elements = (1u32 << widest).div_ceil(k);
@@ -248,7 +248,7 @@ fn compare_format(format: u32, from_vsharp: bool, every_value: bool) -> Compared
                     let v = channel(i, c);
                     (reference(nfmt, width, v), v)
                 } else {
-                    // Missing channels: 0, alpha 1.
+                    // missing channels: 0, alpha 1.
                     (if c == 3 { 1.0f32.to_bits() } else { 0 }, 0)
                 };
                 out.words += 1;

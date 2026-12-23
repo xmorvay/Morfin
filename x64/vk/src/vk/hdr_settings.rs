@@ -1,7 +1,7 @@
-//! The display's luminance, as the title is told it and as the swapchain's HDR metadata says it.
+//! the display's luminance, as the title is told it and as the swapchain's HDR metadata says it.
 //!
 //! HDR10 passes through: the title's PQ picture reaches the compositor as the title encoded it, so the title's own
-//! settings decide how bright it is. What PengVIn owes the title is the truth about the display, which the
+//! settings decide how bright it is. what PengVIn owes the title is the truth about the display, which the
 //! compositor gives (`wp_color_manager_v1`); `display.hdr_peak` overrides the peak where the display reports none
 //! or a wrong one.
 
@@ -16,7 +16,7 @@ const PEAK_NITS: f32 = 1000.0;
 const FULL_FRAME_NITS: f32 = 250.0;
 const PQ_MAX_NITS: f32 = 10000.0;
 
-/// Where a value came from, for the log.
+/// where a value came from, for the log.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
     Display,
@@ -54,11 +54,11 @@ morfin_heart::bounded!(
 
 static SETTINGS: OnceLock<HdrSettings> = OnceLock::new();
 
-/// Asks the compositor once, the first time HDR needs it, when HDR is on.
+/// asks the compositor once, the first time HDR needs it, when HDR is on.
 pub fn settings() -> &'static HdrSettings {
     SETTINGS.get_or_init(|| {
         let hdr = &crate::settings::settings().hdr;
-        // With HDR off nothing is shown in HDR10, so the compositor is not asked (tools and tests run so).
+        // with HDR off nothing is shown in HDR10, so the compositor is not asked (tools and tests run so).
         let asked = if hdr.on { morfin_win32::window::display_luminances() } else { Err("HDR is off".into()) };
         let (detected, output) = match asked.as_deref().map(|outputs| (outputs, shown(outputs))) {
             Ok((_, Some((luminance, output)))) => (Some(*luminance), Some(output.clone())),
@@ -110,11 +110,11 @@ pub fn settings() -> &'static HdrSettings {
     })
 }
 
-/// The output whose description is the display's, of the outputs the title's window may be shown on. The only one;
+/// the output whose description is the display's, of the outputs the title's window may be shown on. the only one;
 /// or, the window being on none yet, the one HDR display among them: on an SDR output the compositor maps the
 /// picture down whatever the title was told, so only an HDR one has values to be right about. HDR displays that
 /// differ leave it unknown: the title is told once, and a 400-nit panel's values would cap what it shows on a
-/// 1400-nit one. So does an output that sends no luminance, which may be another HDR display as well as an SDR one.
+/// 1400-nit one. so does an output that sends no luminance, which may be another HDR display as well as an SDR one.
 fn shown(outputs: &[(Luminance, String)]) -> Option<&(Luminance, String)> {
     if let [only] = outputs {
         return Some(only);
@@ -124,7 +124,7 @@ fn shown(outputs: &[(Luminance, String)]) -> Option<&(Luminance, String)> {
     (outputs.iter().all(|(l, _)| sends_luminance(l)) && hdr.all(|(l, _)| l == &first.0)).then_some(first)
 }
 
-/// Whether a description says how bright its output is. A parametric one must send `luminances` and
+/// whether a description says how bright its output is. a parametric one must send `luminances` and
 /// `target_luminance`; one that holds only an ICC profile sends neither, so it is not known to be SDR.
 fn sends_luminance(l: &Luminance) -> bool {
     l.max.is_some() || l.target_max.is_some() || l.max_cll.is_some()
@@ -136,11 +136,11 @@ const TF_BT1886: u32 = 1;
 const TF_ST2084_PQ: u32 = 11;
 const TF_HLG: u32 = 13;
 
-/// The display's peak: the top of the description's target range (`target_luminance`, the display's own volume),
-/// else its max CLL, which color-management-v1 defines for content but a compositor may fill from the display. A
+/// the display's peak: the top of the description's target range (`target_luminance`, the display's own volume),
+/// else its max CLL, which color-management-v1 defines for content but a compositor may fill from the display. a
 /// value no HDR display has (under 100) is none.
 ///
-/// Nor is the top of an SDR description, which 100 nits can be (BT.1886's default). A description is an HDR
+/// nor is the top of an SDR description, which 100 nits can be (BT.1886's default). a description is an HDR
 /// display's where its transfer function is PQ or HLG, or where its top stands above its reference white: KWin
 /// describes an HDR output with gamma 2.2, its peak at 1400 over a white at 360, while an SDR description tops out
 /// at its white (BT.1886: 100 over 100; sRGB: 80 over 80).
@@ -154,7 +154,7 @@ fn peak_of(l: &Luminance) -> Option<f32> {
     (matches!(l.transfer, Some(TF_ST2084_PQ | TF_HLG)) || top > white()).then_some(top)
 }
 
-/// An SDR description (no peak above its reference white: a desktop without HDR on, or a compositor's default) says
+/// an SDR description (no peak above its reference white: a desktop without HDR on, or a compositor's default) says
 /// nothing about what the display does in HDR, so none of its values are taken.
 fn resolve(detected: Option<&Luminance>, peak: Option<f32>, ui_white: Option<f32>) -> HdrSettings {
     let detected = detected.filter(|l| peak_of(l).is_some());
@@ -167,9 +167,9 @@ fn resolve(detected: Option<&Luminance>, peak: Option<f32>, ui_white: Option<f32
         .and_then(|l| l.target_min.or(l.min))
         .filter(|&nits| nits < peak)
         .unwrap_or(MIN_LUMINANCE_NITS);
-    // `target_max_fall` is the protocol's only frame-average figure. The protocol defines it for content; on an
+    // `target_max_fall` is the protocol's only frame-average figure. the protocol defines it for content; on an
     // output's description the only content it can describe is what the display shows, so it is taken as the
-    // full-frame luminance the title is told. Unsent, the old 250 nits stand.
+    // full-frame luminance the title is told. unsent, the old 250 nits stand.
     let full_frame = detected
         .and_then(|l| l.max_fall)
         .unwrap_or(FULL_FRAME_NITS)
@@ -252,7 +252,7 @@ mod tests {
             ("two HDR displays alike", named(&[hdr_output(), sdr_output(), hdr_output()]), Some(0)),
             ("a 400-nit panel before a brighter one", named(&[dim, hdr_output()]), None),
             ("several outputs and none HDR", named(&[sdr_output(), sdr_output()]), None),
-            // An output with only an ICC profile sends no luminance: it may be the brighter panel.
+            // an output with only an ICC profile sends no luminance: it may be the brighter panel.
             ("an HDR display beside an output that sends no luminance", named(&[dim, Luminance::default()]), None),
             ("the same pair, the silent output first", named(&[Luminance::default(), dim]), None),
             ("the only output, though it sends no luminance", named(&[Luminance::default()]), Some(0)),
@@ -263,7 +263,7 @@ mod tests {
         }
     }
 
-    /// The title is told, for what the compositor said and what the config overrides: (peak, where the peak came
+    /// the title is told, for what the compositor said and what the config overrides: (peak, where the peak came
     /// from, min, full frame, UI white).
     #[test]
     fn the_luminance_comes_from_the_display_then_the_config_then_the_defaults() {
@@ -271,7 +271,7 @@ mod tests {
         let only_cll = Luminance { target_max: None, ..kde() };
         let target_below_cll = Luminance { target_max: Some(600.0), ..kde() };
         let sdr_target = Luminance { max_cll: None, target_max: Some(80.0), ..kde() };
-        // The protocol's BT.1886 defaults, on a surface that offers HDR10: 100 nits is in a peak's range. The
+        // the protocol's BT.1886 defaults, on a surface that offers HDR10: 100 nits is in a peak's range. the
         // transfer functions here are wp_color_manager_v1's numbers as the compositor sends them (bt1886 1,
         // st2084_pq 11, hlg 13), written out so that a wrong constant fails.
         let bt1886 = Luminance {
@@ -304,7 +304,7 @@ mod tests {
             ("no target range: the CLL", Some(only_cll), None, None, (800.0, Source::Display, 0.005, 400.0, 250.0)),
             ("the target range before the CLL", Some(target_below_cll), None, None, (600.0, Source::Display, 0.005, 400.0, 250.0)),
             ("an SDR target and no CLL", Some(sdr_target), None, None, defaults),
-            // It once told the title its full frame was 80.
+            // it once told the title its full frame was 80.
             ("nothing of the answer for a surface on no output", Some(unplaced()), None, None, defaults),
             ("nothing of an SDR output at 200 nits", Some(sdr_output()), None, None, defaults),
             ("nothing of BT.1886 at 100 nits", Some(bt1886), None, None, defaults),

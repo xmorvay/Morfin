@@ -1,15 +1,15 @@
-//! One-shot D3D12 to Vulkan handoff for large mesh SRVs. The first part of
+//! one-shot D3D12 to Vulkan handoff for large mesh SRVs. the first part of
 //! the buffer holds small, relocated shader arguments uploaded by Vulkan.
-//! The second part holds geometry copied by the original D3D12 command list.
-//! The host submits this buffer for replay only after that list retires.
+//! the second part holds geometry copied by the original D3D12 command list.
+//! the host submits this buffer for replay only after that list retires.
 use super::*;
 use std::mem::zeroed;
 
 const PREFIX: u64 = 4 * 1024 * 1024;
 const LIMIT: u64 = 256 * 1024 * 1024;
 const ALIGN: u64 = 256;
-// A table consumes one shader register but can name many resources.
-// Do not increase the number of push constants or the VRAM budget.
+// a table consumes one shader register but can name many resources.
+// do not increase the number of push constants or the VRAM budget.
 pub const MAX_MESH_INPUTS: usize = 64;
 
 #[derive(Clone)]
@@ -47,9 +47,9 @@ fn ranges_with_budget(sources: &[(usize, u64)], budget: u64) -> Result<(Vec<Rang
     Ok((ranges, cursor.next_multiple_of(65536)))
 }
 
-// The first draw owns the allocation and imports it exactly once. Each
+// the first draw owns the allocation and imports it exactly once. each
 // member in this submission addresses a separate 1 MiB window inside the
-// existing prefix. The upper 256 KiB holds its private D3D12 arguments.
+// existing prefix. the upper 256 KiB holds its private D3D12 arguments.
 const WINDOW: u64 = PREFIX / 4;
 const UPLOAD: u64 = WINDOW * 3 / 4;
 
@@ -97,11 +97,11 @@ fn member_ranges(
     (reused >= WINDOW).then_some(output)
 }
 
-// A page belongs to one immutable interval of one recording. The private
-// area grows from the front. Every window sees the same large geometry
+// a page belongs to one immutable interval of one recording. the private
+// area grows from the front. every window sees the same large geometry
 // above it, addressed relative to the shader's own arena base.
-// A new epoch always allocates a physical D3D staging buffer, even if
-// it contains only one mesh. Keep that cost bounded. Full pages roll
+// a new epoch always allocates a physical D3D staging buffer, even if
+// it contains only one mesh. keep that cost bounded. full pages roll
 // over in next_draw and still share their sparse geometry generations.
 const SMALL_HEAD: u64 = 8 * 1024 * 1024;
 const LARGE_HEAD: u64 = 20 * 1024 * 1024;
@@ -110,7 +110,7 @@ struct PageState {
     acquired: std::sync::atomic::AtomicBool,
 }
 const ARGUMENTS: u64 = 256 * 1024;
-/// One shader-visible view of a changing heap. Every tile names the
+/// one shader-visible view of a changing heap. every tile names the
 /// generation of bytes that was current when the producer ran.
 pub struct FrameFeed {
     pub bytes: u64,
@@ -268,9 +268,9 @@ impl FramePage {
             page: self.seed.page.clone(),
         })
     }
-    // When the feed is the only large range, the next page reuses its
-    // tiles. Keep more draws together if rollover would duplicate a
-    // separate private mesh buffer. The caller charges this exact size.
+    // when the feed is the only large range, the next page reuses its
+    // tiles. keep more draws together if rollover would duplicate a
+    // separate private mesh buffer. the caller charges this exact size.
     pub fn head(plan: &[(usize, u64)]) -> u64 {
         if plan.iter().any(|&(_, n)| n >= 1 << 20) {
             LARGE_HEAD
@@ -323,13 +323,13 @@ struct Allocation {
     address: u64,
     size: u64,
 }
-// SAFETY: the context is process-lifetime. Shared storage is immutable
-// after import. The last owner releases it after the synchronous fence.
+// SAFETY: the context is process-lifetime. shared storage is immutable
+// after import. the last owner releases it after the synchronous fence.
 unsafe impl Send for Allocation {}
 unsafe impl Sync for Allocation {}
 impl Drop for Allocation {
     fn drop(&mut self) {
-        // SAFETY: partial imports use zero handles. The only Vulkan user is a
+        // SAFETY: partial imports use zero handles. the only Vulkan user is a
         // synchronous submission. D3D12 separately pins its own reference.
         unsafe {
             let dev = &self.ctx.dev;
@@ -344,8 +344,8 @@ impl Drop for Allocation {
 }
 impl MeshBuffer {
     pub const LIVE_BYTES: u64 = LIMIT;
-    // Several 6-target packets span 275,056,608 bytes across distinct
-    // views. Only isolated comparison draws may use the wider aggregate.
+    // several 6-target packets span 275,056,608 bytes across distinct
+    // views. only isolated comparison draws may use the wider aggregate.
     pub const PROBE_BYTES: u64 = LIMIT + 16 * 1024 * 1024;
 
     pub fn new(device: &ID3D12Device, sources: &[(usize, u64)]) -> Result<Self> {
@@ -376,7 +376,7 @@ impl MeshBuffer {
     ) -> Result<Self> {
         let ctx = context(device)?;
         let dev = &ctx.dev;
-        // SAFETY: one dedicated committed allocation on the same adapter. All
+        // SAFETY: one dedicated committed allocation on the same adapter. all
         // create-info chains and the owned Win32 handle stay live until bind.
         unsafe {
             let mut resource: Option<ID3D12Resource> = None;
@@ -514,8 +514,8 @@ impl MeshBuffer {
             })
         }
     }
-    /// The caller pins every source and matches the exact same read-only
-    /// resource interval on this command list. No reuse across submissions.
+    /// the caller pins every source and matches the exact same read-only
+    /// resource interval on this command list. no reuse across submissions.
     pub fn batch_member(
         &self,
         member: usize,
@@ -538,7 +538,7 @@ impl MeshBuffer {
     pub(in crate::vk) fn follows(&self, first: &Self, index: usize) -> bool {
         self.base == index as u64 * WINDOW && std::sync::Arc::ptr_eq(&self.storage, &first.storage)
     }
-    /// Add a descriptor into an existing read-only frame range. This is a
+    /// add a descriptor into an existing read-only frame range. this is a
     /// view, never a destination for a copy on the producing command list.
     pub fn frame_subview(
         &mut self,
@@ -583,9 +583,9 @@ impl MeshBuffer {
     pub fn destination(&self, slot: usize) -> Option<(u64, u32)> {
         let r = self.ranges.iter().find(|r| r.slot == slot && !r.alias)?;
         let (at, len) = (r.offset, r.len);
-        // A follower cannot overwrite the shared read-only portion.
+        // a follower cannot overwrite the shared read-only portion.
         if let Some(page) = &self.page {
-            // A later draw can only populate its private, non-aliased ranges.
+            // a later draw can only populate its private, non-aliased ranges.
             if self.base != 0 && (at < ARGUMENTS || self.base + at + u64::from(len) > page.head) {
                 return None;
             }
@@ -663,10 +663,10 @@ impl MeshBuffer {
                 (dev.cmd_pipeline_barrier2)(cmd, &dep);
             }
         };
-        // SAFETY: producer has retired and returned to COMMON. This buffer
-        // is never sent back to D3D12. Only the reserved prefix is overwritten.
+        // SAFETY: producer has retired and returned to COMMON. this buffer
+        // is never sent back to D3D12. only the reserved prefix is overwritten.
         unsafe {
-            // A rejected first packet may never record commands. Acquire
+            // a rejected first packet may never record commands. acquire
             // from the first accepted packet for each frame allocation.
             if self.page.as_ref().map_or(self.base == 0, |a| {
                 !a.acquired.swap(true, std::sync::atomic::Ordering::Relaxed)
@@ -705,9 +705,9 @@ impl MeshBuffer {
     }
 }
 
-// Six 32-bit render targets, D32 and S8. Each plane has a 256-byte
+// six 32-bit render targets, D32 and S8. each plane has a 256-byte
 // aligned row pitch and a 512-byte aligned base, even for odd heights.
-// Input and output never alias, including when the draw is discarded.
+// input and output never alias, including when the draw is discarded.
 #[derive(Clone, Copy)]
 struct PlaneLayout {
     size: [u32; 2],

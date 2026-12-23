@@ -1,4 +1,4 @@
-//! The figures that are read from the system and from the host's own books a few times a second.
+//! the figures that are read from the system and from the host's own books a few times a second.
 
 use morfin_heart::hud::Level;
 
@@ -24,7 +24,7 @@ impl Sampler {
         level: Level,
     ) -> Stats {
         if level == Level::Mini {
-            // Its line is the frame times alone: nothing is read.
+            // its line is the frame times alone: nothing is read.
             *self = Self::default();
             return Stats::default();
         }
@@ -100,7 +100,7 @@ impl Sampler {
             if let Some(hwmon) = hwmon {
                 let number =
                     |name: &str| read(hwmon.join(name)).and_then(|s| s.trim().parse::<u64>().ok());
-                // Microwatts and hertz.
+                // microwatts and hertz.
                 stats.card_power_w = number("power1_average")
                     .or_else(|| number("power1_input"))
                     .map(|uw| uw as f32 / 1e6);
@@ -111,8 +111,8 @@ impl Sampler {
     }
 }
 
-/// The upscaler line and its sizes. A library's upscaler names itself; without one, the sizes the title's own
-/// upscaler published name it: "Native" where it renders at the output size, "TAAU" below it. Nothing is known
+/// the upscaler line and its sizes. a library's upscaler names itself; without one, the sizes the title's own
+/// upscaler published name it: "Native" where it renders at the output size, "TAAU" below it. nothing is known
 /// before the first upscaling.
 fn upscaling(runs: Option<crate::upscaler::Runs>, (render, output): ((u32, u32), (u32, u32))) -> Option<Upscaler> {
     let render = if output.0 > 0 { render } else { (0, 0) };
@@ -137,7 +137,7 @@ mod tests {
         let line = |runs, sizes| upscaling(runs, sizes).map(|u| (u.name, u.note, u.render, u.output));
         let (qhd, uhd) = ((2560, 1440), (3840, 2160));
         assert_eq!(line(fsr(), (qhd, uhd)), Some(("FSR 4.1.2".into(), "Quality".into(), qhd, uhd)));
-        // Before its first dispatch a library is named without sizes.
+        // before its first dispatch a library is named without sizes.
         assert_eq!(line(fsr(), ((0, 0), (0, 0))), Some(("FSR 4.1.2".into(), "Quality".into(), (0, 0), (0, 0))));
         assert_eq!(line(None, (qhd, uhd)), Some(("Built-in".into(), "TAAU".into(), qhd, uhd)));
         assert_eq!(line(None, (qhd, qhd)), Some(("Built-in".into(), "Native".into(), qhd, qhd)));

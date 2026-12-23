@@ -1,5 +1,5 @@
-//! Removes, from a finished module, function instructions without side effects whose result no
-//! other instruction reads. Removing what is never read changes no value the invocation computes
+//! removes, from a finished module, function instructions without side effects whose result no
+//! other instruction reads. removing what is never read changes no value the invocation computes
 //! or writes.
 
 use std::collections::{HashMap, HashSet};
@@ -44,7 +44,7 @@ pub(super) fn drop_dead_code(
     let mut uses = vec![0u32; bound];
     let mut def = vec![usize::MAX; bound];
     let mut queue = Vec::new();
-    // Names and decorations outside functions do not keep results alive.
+    // names and decorations outside functions do not keep results alive.
     let mut inside = false;
     for (k, &(at, op, len)) in insts.iter().enumerate() {
         if op == OP_FUNCTION {
@@ -60,7 +60,7 @@ pub(super) fn drop_dead_code(
             def[a[1] as usize] = k;
             queue.push(k);
         }
-        // Literals can look like uses, but only values below the bound can name a result.
+        // literals can look like uses, but only values below the bound can name a result.
         for &id in &a[if pure { 2 } else { 0 }..] {
             if let Some(count) = uses.get_mut(id as usize) {
                 *count += 1;
@@ -107,7 +107,7 @@ pub(super) fn drop_dead_code(
     }
 }
 
-/// Instructions with a result type and id and no side effect.
+/// instructions with a result type and id and no side effect.
 pub(super) const PURE: &[u32] = &[
     OP_ACCESS_CHAIN, OP_COMPOSITE_CONSTRUCT, OP_COMPOSITE_EXTRACT, OP_VECTOR_EXTRACT_DYNAMIC, OP_SELECT, OP_BITCAST,
     OP_COPY_OBJECT, OP_PHI, OP_U_CONVERT, OP_S_CONVERT, OP_F_CONVERT, OP_CONVERT_F_TO_U, OP_CONVERT_F_TO_S,

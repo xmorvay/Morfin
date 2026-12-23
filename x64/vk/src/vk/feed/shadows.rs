@@ -10,7 +10,7 @@ pub(super) struct FxHasher(u64);
 impl Hasher for FxHasher {
     #[inline]
     fn finish(&self) -> u64 {
-        // Page addresses share 12 low zero bits. Mix the high bits into the bucket index.
+        // page addresses share 12 low zero bits. mix the high bits into the bucket index.
         self.0 ^ (self.0 >> 32)
     }
 
@@ -81,14 +81,14 @@ const LEAF_BYTES: u64 = PAGE * LEAF_PAGES;
 
 struct Leaf {
     slots: Box<[u32; LEAF_PAGES as usize]>,
-    // Only set bits own slots. A removed page can leave a stale slot number.
+    // only set bits own slots. a removed page can leave a stale slot number.
     present: u64,
 }
 
 #[derive(Default)]
 struct Sent {
     leaves: BTreeMap<u64, Leaf>,
-    // Keep unaligned addresses distinct from the aligned page containing them.
+    // keep unaligned addresses distinct from the aligned page containing them.
     unaligned: BTreeMap<u64, u32>,
     aligned_len: usize,
 }
@@ -190,10 +190,10 @@ pub(super) struct Shadows {
     free: BTreeSet<u32>,
     copies: usize,
     zeros: usize,
-    /// The pool page each address holds a copy of, and the addresses by pool page.
+    /// the pool page each address holds a copy of, and the addresses by pool page.
     shows: FxHashMap<u64, (u64, u64)>,
     holders: BTreeSet<(u64, u64, u64)>,
-    /// Number of `(pool, offset)` pages in `pool` currently held by >= 2 addresses.
+    /// number of `(pool, offset)` pages in `pool` currently held by >= 2 addresses.
     aliased_in_pool: FxHashMap<u64, u32>,
 }
 
@@ -348,13 +348,13 @@ impl Shadows {
         }
     }
 
-    /// True if any page of `pool` is currently held by two or more card addresses.
+    /// true if any page of `pool` is currently held by two or more card addresses.
     #[inline]
     pub fn pool_has_aliases(&self, pool: u64) -> bool {
         self.aliased_in_pool.contains_key(&pool)
     }
 
-    /// True if any address other than `page` currently holds a shadow of `(pool, offset)`.
+    /// true if any address other than `page` currently holds a shadow of `(pool, offset)`.
     #[inline]
     pub fn has_other_holders_cached(
         &self,
@@ -416,7 +416,7 @@ impl Shadows {
         self.shows.get(&page).copied()
     }
 
-    /// The addresses holding a copy of a page of `pool` in `[from, to)`, with the page's offset.
+    /// the addresses holding a copy of a page of `pool` in `[from, to)`, with the page's offset.
     pub fn holders(&self, pool: u64, from: u64, to: u64) -> impl Iterator<Item = (u64, u64)> + '_ {
         self.holders
             .range((pool, from - from % PAGE, 0)..(pool, to, 0))
@@ -475,7 +475,7 @@ impl Shadows {
             return;
         }
 
-        // Rebuild split first uploads, shared or ZERO slots and moved views. If another
+        // rebuild split first uploads, shared or ZERO slots and moved views. if another
         // slot is current at made[k], insert can share it when the two copies converge.
         let mut bytes = [0; PAGE as usize];
         if let Some(slot) = was.filter(|&slot| slot != ZERO) {
@@ -485,7 +485,7 @@ impl Shadows {
         self.insert(page, shows, &bytes);
     }
 
-    /// Returns `Some(slot)` if this shadow update is guaranteed to be an exclusive in-place
+    /// returns `Some(slot)` if this shadow update is guaranteed to be an exclusive in-place
     /// non-zero write to `slot`'s 4 KiB page (so it cannot trigger `insert_zero` or structural
     /// table changes, and is disjoint from every other exclusive slot).
     #[inline]
@@ -531,7 +531,7 @@ impl Shadows {
         any_nonzero.then_some(slot)
     }
 
-    /// Single zero-copy `BlockMeta` lookup returning `(has_other_holders, is_exclusive_made)`.
+    /// single zero-copy `BlockMeta` lookup returning `(has_other_holders, is_exclusive_made)`.
     #[inline]
     pub fn page_fast_info<'a>(
         &'a self,
@@ -573,7 +573,7 @@ impl Shadows {
         (has_alias, in_place)
     }
 
-    /// Fills `out` with mutable base pointers for each chunk in one borrow so callers can form
+    /// fills `out` with mutable base pointers for each chunk in one borrow so callers can form
     /// pairwise-disjoint mutable pointers to distinct exclusive slots across chunks.
     pub fn fill_chunk_ptrs_mut(&mut self, out: &mut Vec<usize>) {
         out.clear();
@@ -645,7 +645,7 @@ impl Shadows {
         self.sent.get(page)
     }
 
-    /// Caller must pair each returned slot with [`Self::let_go`].
+    /// caller must pair each returned slot with [`Self::let_go`].
     pub fn hold(&mut self, page: u64) -> Option<u32> {
         let slot = self.slot(page)?;
         self.share(slot);

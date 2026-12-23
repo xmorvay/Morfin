@@ -14,7 +14,7 @@ fn fma(dst: u8, first: u8) -> Vec<u32> {
     a("v_fma_f32", Some(Arg::V(dst)), &[Arg::V(first), Arg::V(first + 1), Arg::V(first + 2)])
 }
 
-/// What translating `build` tallies, once with the counting on: the same words as with it off, and every instruction,
+/// what translating `build` tallies, once with the counting on: the same words as with it off, and every instruction,
 /// label, conditional branch or switch, and call in the module counted once.
 fn tallied(build: impl Fn() -> Vec<u32>) -> Tally {
     let plain = build();
@@ -37,7 +37,7 @@ fn translated(words: &[u32]) -> Vec<u32> {
     translate_gfx10_to_spirv(&words_to_bytes(words), &opts).unwrap().words
 }
 
-/// Half the lanes take an EXEC diamond whose arm writes a lane and a scalar register.
+/// half the lanes take an EXEC diamond whose arm writes a lane and a scalar register.
 fn masked_diamond() -> Vec<u32> {
     let arm = [
         a("v_add_nc_u32", Some(Arg::V(4)), &[Arg::V(0), Arg::V(4)]),
@@ -59,7 +59,7 @@ fn masked_diamond() -> Vec<u32> {
     translated(&words)
 }
 
-/// Four trips round `s_add_u32 s5, s5, 1; s_cmp_lt_u32 s5, 4; s_cbranch_scc1 back`.
+/// four trips round `s_add_u32 s5, s5, 1; s_cmp_lt_u32 s5, 4; s_cbranch_scc1 back`.
 fn counted_loop() -> Vec<u32> {
     let mut words = [
         a("s_add_u32", Some(Arg::S(5)), &[Arg::S(5), Arg::Code(129)]),
@@ -72,7 +72,7 @@ fn counted_loop() -> Vec<u32> {
     translated(&words)
 }
 
-/// A loop with two ways in, which no structured region holds: the state machine's `OpSwitch` runs it.
+/// a loop with two ways in, which no structured region holds: the state machine's `OpSwitch` runs it.
 /// `s_cmp; s_cbranch_scc1 L2; L1: s_add s5; s_cmp; s_cbranch_scc0 end; L2: s_add s6; s_cmp; s_cbranch_scc1 L1; end:`
 fn two_entry_loop() -> Vec<u32> {
     let add = |s: u8| a("s_add_u32", Some(Arg::S(s)), &[Arg::S(s), Arg::Code(129)]);
@@ -107,7 +107,7 @@ fn fused_group(n: u8) -> Vec<u32> {
     unvalidated_module(&[0; 6], 8, &ops, true, nvidia())
 }
 
-/// Every key that opens a block, with how many: the rows below are the whole tally's blocks, so a block charged
+/// every key that opens a block, with how many: the rows below are the whole tally's blocks, so a block charged
 /// to the wrong construct changes two rows, not just the sum.
 fn blocks(tally: &Tally) -> Vec<((&'static str, &'static str), u64)> {
     let mut rows: Vec<_> = tally.iter().filter(|(_, c)| c.blocks > 0).map(|(&key, c)| (key, c.blocks)).collect();
@@ -118,13 +118,13 @@ fn blocks(tally: &Tally) -> Vec<((&'static str, &'static str), u64)> {
 #[test]
 fn a_block_is_charged_to_the_construct_that_opens_it() {
     type Row = (&'static str, fn() -> Vec<u32>, &'static [((&'static str, &'static str), u64)]);
-    // The function's entry label is the one block no construct opens: `(OUTSIDE, OP)` in every row.
+    // the function's entry label is the one block no construct opens: `(OUTSIDE, OP)` in every row.
     let rows: [Row; 3] = [
-        // Empty `if` arms are elided, so `s_cbranch_execz` opens only its non-empty arm and merge (2 blocks).
+        // empty `if` arms are elided, so `s_cbranch_execz` opens only its non-empty arm and merge (2 blocks).
         ("a divergent EXEC region", masked_diamond, &[((OUTSIDE, OP), 1), ((OUTSIDE, "exec region"), 6), (("s_cbranch_execz", "if"), 2)]),
-        // The loop's header, body, continue and merge, apart from the back edge's own branch.
+        // the loop's header, body, continue and merge, apart from the back edge's own branch.
         ("a loop", counted_loop, &[((OUTSIDE, OP), 1), ((OUTSIDE, "loop"), 4), (("s_cbranch_scc1", "if"), 3)]),
-        // The decision's `exact` and `done`, then the function's entry; the run's loads and stores open their own.
+        // the decision's `exact` and `done`, then the function's entry; the run's loads and stores open their own.
         (
             "a fused FMA group",
             || fused_group(2),
@@ -151,7 +151,7 @@ fn a_fused_group_is_one_branch_and_a_call_per_member() {
         let tally = tallied(|| fused_group(n));
         let group = tally[&(OUTSIDE, "fused group")];
         assert_eq!((group.blocks, group.branches, group.calls), (2, 1, u64::from(n)), "{n} members: {tally:?}");
-        // The function's body is its own, not the op that happened to close the group.
+        // the function's body is its own, not the op that happened to close the group.
         assert_eq!(tally[&(FUNCTION, "fused_tiny")].blocks, 1, "{n} members: {tally:?}");
         assert_eq!(tally.values().map(|c| c.calls).sum::<u64>(), u64::from(n), "{tally:?}");
     }
@@ -162,7 +162,7 @@ fn a_switch_is_counted_as_a_branch() {
     let tally = tallied(two_entry_loop);
     let switches = spirv_insts(&two_entry_loop()).iter().filter(|&&(op, _)| op == OP_SWITCH).count();
     assert_eq!(switches, 1, "{tally:?}");
-    // The state machine's loop test and its switch on the next block.
+    // the state machine's loop test and its switch on the next block.
     assert_eq!(tally[&(OUTSIDE, "state machine")].branches, 2, "{tally:?}");
 }
 

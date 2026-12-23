@@ -17,34 +17,34 @@ use morfin_win32::window::NativeWindow;
 
 const FRAMES_IN_FLIGHT: usize = 3;
 
-/// Live VSync override (`0` = default / follow `display.vsync`, `1` = off / mailbox or immediate, `2` = on / FIFO).
+/// live VSync override (`0` = default / follow `display.vsync`, `1` = off / mailbox or immediate, `2` = on / FIFO).
 static LIVE_VSYNC: AtomicU8 = AtomicU8::new(0);
 static LIVE_RESIZE_GEN: AtomicU32 = AtomicU32::new(0);
 
-/// Surface presentation capabilities of the active swapchain:
+/// surface presentation capabilities of the active swapchain:
 /// bit 0 = native Wayland surface, bit 1 = `VK_PRESENT_MODE_MAILBOX_KHR` supported.
 static SURFACE_PRESENT_CAPS: AtomicU8 = AtomicU8::new(0);
 const CAP_WAYLAND: u8 = 1 << 0;
 const CAP_MAILBOX: u8 = 1 << 1;
 
-/// Whether the active display output exposes VRR.
+/// whether the active display output exposes VRR.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum RefreshSupport {
     #[default]
     Unknown,
     Variable,
-    /// Display does not expose VRR; carries the rounded refresh rate in Hz when known.
+    /// display does not expose VRR; carries the rounded refresh rate in Hz when known.
     Fixed(Option<u32>),
 }
 
-/// Display and swapchain facts used to warn when VSync only adds overhead or stalls
+/// display and swapchain facts used to warn when VSync only adds overhead or stalls
 /// frame rates below a fixed refresh.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct VsyncAdviceContext {
-    /// Native Wayland surface whose swapchain offers `MAILBOX` when VSync is off
+    /// native Wayland surface whose swapchain offers `MAILBOX` when VSync is off
     /// (already tear-free without `FIFO` vblank stalls).
     pub wayland_mailbox: bool,
-    /// Whether the target display exposes VRR or runs at a fixed refresh rate.
+    /// whether the target display exposes VRR or runs at a fixed refresh rate.
     pub refresh: RefreshSupport,
 }
 
@@ -69,9 +69,9 @@ pub fn vsync_advice_context() -> VsyncAdviceContext {
     }
 }
 
-/// Lightweight, instance-only probe for the launcher GUI: checks whether the current
+/// lightweight, instance-only probe for the launcher GUI: checks whether the current
 /// session is native Wayland and a Vulkan physical device exposes `VK_PRESENT_MODE_MAILBOX_KHR`
-/// on a bare Wayland surface. Creates no `VkDevice` and caches the result for the process.
+/// on a bare Wayland surface. creates no `VkDevice` and caches the result for the process.
 pub fn probe_wayland_mailbox() -> bool {
     static PROBED: OnceLock<bool> = OnceLock::new();
     *PROBED.get_or_init(probe_wayland_mailbox_uncached)
@@ -182,18 +182,18 @@ fn probe_wayland_mailbox_uncached() -> bool {
     result
 }
 
-/// Outcome of a layered-surface scan: only a settled or uploaded scan remembers
+/// outcome of a layered-surface scan: only a settled or uploaded scan remembers
 /// its generation and skips the per-present scan until the next publish.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum LayeredScanOutcome {
-    /// No visible surface yet and nothing uploaded: retry so a surface published
+    /// no visible surface yet and nothing uploaded: retry so a surface published
     /// while hidden is uploaded once it becomes visible.
     HiddenWithoutUpload,
-    /// Allocation or a malformed frame failed: retry on the next present.
+    /// allocation or a malformed frame failed: retry on the next present.
     Failed,
-    /// An uploaded frame is hidden, zero-sized, or unchanged: settled.
+    /// an uploaded frame is hidden, zero-sized, or unchanged: settled.
     Settled,
-    /// A new frame was uploaded.
+    /// a new frame was uploaded.
     Uploaded,
 }
 
@@ -217,7 +217,7 @@ fn empty_layered_scan_outcome(uploaded: bool) -> LayeredScanOutcome {
     }
 }
 
-/// Whether a visible layered surface carries the uploaded frame's generation.
+/// whether a visible layered surface carries the uploaded frame's generation.
 fn layered_visible_generation(
     visible: impl IntoIterator<Item = u64>,
     uploaded: u64,
@@ -225,7 +225,7 @@ fn layered_visible_generation(
     visible.into_iter().any(|generation| generation == uploaded)
 }
 
-/// The byte size and checked `usize` length of `width`×`height` BGRA pixels,
+/// the byte size and checked `usize` length of `width`×`height` BGRA pixels,
 /// rejecting overflow and frames whose `bgra` length does not match.
 fn layered_frame_bytes(width: u32, height: u32, available: usize) -> Option<(u64, usize)> {
     let bytes = u64::from(width)
@@ -257,7 +257,7 @@ pub(crate) fn synced_present() -> bool {
     crate::settings::settings().vsync
 }
 
-/// A Vulkan surface of a native window, destroyed with it.
+/// a Vulkan surface of a native window, destroyed with it.
 pub(crate) struct Surface {
     ctx: &'static VkContext,
     pub(crate) handle: VkSurfaceKHR,
@@ -376,7 +376,7 @@ pub(crate) fn present_mode_name(mode: u32) -> &'static str {
 
 pub struct SwapchainPresenter {
     ctx: &'static VkContext,
-    /// Dropped after `Drop::drop` has destroyed the swapchain made of it.
+    /// dropped after `Drop::drop` has destroyed the swapchain made of it.
     surface: Surface,
     swapchain: VkSwapchainKHR,
     images: Vec<VkImage>,
@@ -392,9 +392,9 @@ pub struct SwapchainPresenter {
     needs_recreate: bool,
     seen_resize_gen: u32,
     present_ids: Result<(), &'static str>,
-    /// The id of the time domain presents ask for their records on, or why they ask for none.
+    /// the id of the time domain presents ask for their records on, or why they ask for none.
     present_timing: Result<u64, &'static str>,
-    /// Presents carry the time they are not to be shown before ([`crate::pacing`]'s targets).
+    /// presents carry the time they are not to be shown before ([`crate::pacing`]'s targets).
     present_at: bool,
 
     command_pool: VkCommandPool,
@@ -423,7 +423,7 @@ unsafe impl Send for SwapchainPresenter {}
 
 impl SwapchainPresenter {
 
-    /// A swapchain on the title's window, for `output`.
+    /// a swapchain on the title's window, for `output`.
     pub fn new(
         ctx: &'static VkContext,
         window: NativeWindow,
@@ -580,7 +580,7 @@ impl SwapchainPresenter {
             base_rate: super::framegen::BaseRate::default(),
             dlssg: None,
         };
-        // Made before the first swapchain, which takes its extra images, usage and present settings only from a
+        // made before the first swapchain, which takes its extra images, usage and present settings only from a
         // generator that is there. AMD's frame generation (asked for: it holds a queue) takes the swapchain instead.
         if !super::framegen::holds_queue() {
             presenter.dlssg = super::dlssg::Generator::new(ctx, FRAMES_IN_FLIGHT);
@@ -589,18 +589,18 @@ impl SwapchainPresenter {
         Ok(presenter)
     }
 
-    /// Upload the latest layered ASI surface (if any) for drawing over the
-    /// composed frame. Runs inside the present command buffer. The staging
+    /// upload the latest layered ASI surface (if any) for drawing over the
+    /// composed frame. runs inside the present command buffer. the staging
     /// buffer rotates with the frame slot: slot `s` is only rewritten after
     /// fence `s` was waited on above, so an in-flight copy never tears.
     fn layered_upload(&mut self, cmd: VkCommandBuffer, slot: usize) {
         // `self.layered_retired[slot]` was cleared in `present_sampled` after `wait_fence(fence)`.
-        // No overlay has ever published: skip the per-present scan.
+        // no overlay has ever published: skip the per-present scan.
         if !morfin_win32::window::layered_ever_published() {
             return;
         }
-        // Nothing published since the last scan: the uploaded frame (or
-        // its absence) still stands. Visibility is re-checked per frame
+        // nothing published since the last scan: the uploaded frame (or
+        // its absence) still stands. visibility is re-checked per frame
         // in layered_perf; placement refreshes on the next publish.
         let generation = morfin_win32::window::layered_generation();
         if generation == self.layered_scan_gen {
@@ -771,7 +771,7 @@ impl SwapchainPresenter {
             VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
             VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
         );
-        // Keep any previous resized image alive until this frame slot's fence
+        // keep any previous resized image alive until this frame slot's fence
         // completes again instead of stalling the graphics queue.
         replace_layered_image(
             &mut self.layered_uploaded,
@@ -785,14 +785,14 @@ impl SwapchainPresenter {
         );
     }
 
-    /// The uploaded layered surface as a sampled plane over `extent`, when
+    /// the uploaded layered surface as a sampled plane over `extent`, when
     /// a visible surface still carries the uploaded frame.
     fn layered_perf(
         uploaded: &Option<(u64, Arc<NativeImage>, i32, i32, u32, u32)>,
         extent: VkExtent2D,
     ) -> Option<PerfHud<'_>> {
         let (generation, image, x, y, fw, fh) = uploaded.as_ref()?;
-        // Only the uploaded frame may be shown: a hidden surface or another
+        // only the uploaded frame may be shown: a hidden surface or another
         // window's visible frame must not keep a stale overlay on screen.
         let visible = morfin_win32::window::layered_surfaces();
         if !layered_visible_generation(
@@ -844,7 +844,7 @@ impl SwapchainPresenter {
         self.surface_modes.iter().map(|&m| present_mode_name(m)).collect()
     }
 
-    /// Whether the surface reports when presents go out, and whether it also takes a time to show one at.
+    /// whether the surface reports when presents go out, and whether it also takes a time to show one at.
     fn timing_surface(&self) -> Result<bool, &'static str> {
         if !self.ctx.extensions.present_timing
             || self.ctx.dev.get_past_presentation_timing_ext.is_none()
@@ -917,7 +917,7 @@ impl SwapchainPresenter {
         Ok(domains[..n].iter().copied().zip(ids[..n].iter().copied()).collect())
     }
 
-    /// The id of the time domain presents ask for their records on: one the swapchain offers, read beside
+    /// the id of the time domain presents ask for their records on: one the swapchain offers, read beside
     /// `CLOCK_MONOTONIC` ([`super::shown::offered`]).
     fn time_domain(&self, swapchain: VkSwapchainKHR) -> Result<u64, &'static str> {
         Self::timing_queue(self.ctx, swapchain)?;
@@ -950,7 +950,7 @@ impl SwapchainPresenter {
         }
     }
 
-    /// A generator that gave up goes, after presenting what it holds; the swapchain is then made again without
+    /// a generator that gave up goes, after presenting what it holds; the swapchain is then made again without
     /// what it needed (extra images, the copy usage, present ids and timing off).
     fn drop_dlssg_given_up(&mut self) {
         if self.dlssg.is_some() && !super::dlssg::generating() {
@@ -962,7 +962,7 @@ impl SwapchainPresenter {
     }
 
     fn recreate_swapchain(&mut self) -> Result<bool, VkError> {
-        // A frame the pacing thread still holds is presented on the swapchain it was acquired from.
+        // a frame the pacing thread still holds is presented on the swapchain it was acquired from.
         if let Some(dlssg) = &self.dlssg {
             dlssg.flush();
         }
@@ -1143,7 +1143,7 @@ impl SwapchainPresenter {
         let mut new_swapchain = old_swapchain;
         let mut old_swapchain = old_swapchain;
         // AMD's swapchain made again in place keeps the images it made at first, in their first format: after
-        // a format change (SDR to HDR10) the interpolation read 10-bit frames as 8-bit ones. It is made anew.
+        // a format change (SDR to HDR10) the interpolation read 10-bit frames as 8-bit ones. it is made anew.
         if let Some(framegen) = self.framegen.take_if(|fg| !stands || format_changed || fg.extent() != extent) {
             framegen.destroy(self.ctx, old_swapchain);
             old_swapchain = VK_NULL_HANDLE;
@@ -1324,7 +1324,7 @@ impl SwapchainPresenter {
             return;
         }
         let settings = super::hdr_settings::settings();
-        // The title is told this display's luminance (`XDisplayTryEnableHdrMode`) and grades for it, so the content
+        // the title is told this display's luminance (`XDisplayTryEnableHdrMode`) and grades for it, so the content
         // stays inside it: the compositor need not tone-map.
         let (max_content, max_average) = (settings.peak, settings.full_frame);
         let metadata = VkHdrMetadataEXT {
@@ -1400,7 +1400,7 @@ impl SwapchainPresenter {
         if Arc::get_mut(pool).is_none() && let Some(attempt) = attempt {
             attempt.refresh_queries();
         }
-        // The slot fence has already completed and exclusive ownership rules out a concurrent reader.
+        // the slot fence has already completed and exclusive ownership rules out a concurrent reader.
         let query = Arc::get_mut(pool)?;
         if let Some(attempt) = attempt {
             clock.reset_present(query, attempt.key());
@@ -1446,7 +1446,7 @@ impl SwapchainPresenter {
             self.needs_recreate = true;
         }
         // FSR multi-frame generation is wanted only once the title's FidelityFX DLL is served with the shim, after the
-        // first swapchain (made while AMD's frame generation held its queue): its generator comes then. A generator that
+        // first swapchain (made while AMD's frame generation held its queue): its generator comes then. a generator that
         // fails gives up (no longer wanted); one not yet active returns at once.
         if self.dlssg.is_none() && self.framegen.is_none() && super::dlssg::wanted() && !super::framegen::stands() {
             self.dlssg = super::dlssg::Generator::new(self.ctx, FRAMES_IN_FLIGHT);
@@ -1480,7 +1480,7 @@ impl SwapchainPresenter {
         let wait = crate::light::start();
         self.ctx.wait_fence(fence)?;
         crate::light::Counter::Fence.since(wait);
-        // Fence `slot` signaled above, so images retired on this slot's previous cycle are no longer sampled.
+        // fence `slot` signaled above, so images retired on this slot's previous cycle are no longer sampled.
         self.layered_retired[slot].clear();
 
         let layer = crate::hud::BenchmarkLayer::for_present();
@@ -1523,7 +1523,7 @@ impl SwapchainPresenter {
             }
         };
         if acq_res == VK_ERROR_OUT_OF_DATE_KHR {
-            // Made for the old swapchain's size.
+            // made for the old swapchain's size.
             generation = None;
             if !self.recreate_swapchain()? {
                 return Ok(false);
@@ -1727,7 +1727,7 @@ impl SwapchainPresenter {
             let menu_overlays = self.menu_overlay.planes();
             let drawn = if let Some(over) = &over {
                 composer.record_scene(cmd, planes, picture.image, self.views[image], picture.extent, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
-                // Static UI is composed once. With motion each output needs
+                // static UI is composed once. with motion each output needs
                 // its own layer, including the final unshifted real frame.
                 if over.moving() {
                     None
@@ -1911,12 +1911,12 @@ impl SwapchainPresenter {
             pResults: std::ptr::null_mut(),
         };
         super::anti_lag::present(title_frame);
-        // A title frame that generated nothing goes out through the pacing thread too, after the frames it still
+        // a title frame that generated nothing goes out through the pacing thread too, after the frames it still
         // holds and paced like them: presented here at once, it would go out beside them and they would not be shown.
-        // The pacing thread presents under `shown::presenting` itself, so it is not held here.
+        // the pacing thread presents under `shown::presenting` itself, so it is not held here.
         let paced_plain = recorded.is_none() && allow_dlssg && self.dlssg.is_some();
         let guard = (recorded.is_none() && !paced_plain).then(super::shown::presenting);
-        // No first pixel of this present goes out before its call begins: the lower bound of when it went out.
+        // no first pixel of this present goes out before its call begins: the lower bound of when it went out.
         let handed = std::time::Instant::now();
         let direct = recorded.is_none() && self.framegen.is_none() && !paced_plain;
         let timing = (self.present_timing.ok(), dlssg_timed);
@@ -2035,10 +2035,10 @@ fn timing_from_surface(res: i32, supported: bool, stages: u32) -> Result<(), &'s
     }
 }
 
-/// A present's timing: when its first pixel went out is asked on `domain`; one aimed at a refresh carries its target's
+/// a present's timing: when its first pixel went out is asked on `domain`; one aimed at a refresh carries its target's
 /// `not_before` there (`to_domain` places a CLOCK_MONOTONIC time on it), three quarters of a refresh ahead of that
 /// refresh, and the presentation engine shows it on the first refresh at or after that time: its target, never the
-/// refresh before. Without `VK_PRESENT_TIMING_INFO_PRESENT_AT_NEAREST_REFRESH_CYCLE_BIT_EXT`: gamescope (whose WSI layer
+/// refresh before. without `VK_PRESENT_TIMING_INFO_PRESENT_AT_NEAREST_REFRESH_CYCLE_BIT_EXT`: gamescope (whose WSI layer
 /// hands a present's timing to it) and Mesa's Wayland swapchain take just under half a refresh off a time with it,
 /// gamescope half of the window's cycle, which its frame limiter lengthens; with it, frames went out a refresh before
 /// their target.
@@ -2071,7 +2071,7 @@ fn replace_layered_image<T>(
     }
 }
 
-/// Bracketed composes wait at all commands: the start stamp is top of pipe and may run before a colour-output wait.
+/// bracketed composes wait at all commands: the start stamp is top of pipe and may run before a colour-output wait.
 fn present_accepted(result: VkResult) -> bool {
     result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR
 }
@@ -2154,9 +2154,9 @@ mod tests {
     fn a_present_aimed_at_a_refresh_goes_out_on_it_and_never_the_refresh_before() {
         const R: u64 = 8_333_333;
         let origin = 1_000_000_000;
-        // The refresh gamescope shows a present on (its WSI layer hands it the timing; src/Utils/PresentTiming.h): the
+        // the refresh gamescope shows a present on (its WSI layer hands it the timing; src/Utils/PresentTiming.h): the
         // first whose scanout is at or after the present's time, less just under half a refresh with the nearest-refresh
-        // flag. Mesa's Wayland swapchain asks a compositor the same of wp_commit_timing.
+        // flag. mesa's Wayland swapchain asks a compositor the same of wp_commit_timing.
         let shown = |targeted: u64, flags: u32, screen: u64| {
             let threshold = targeted - if flags & VK_PRESENT_TIMING_INFO_PRESENT_AT_NEAREST_REFRESH_CYCLE_BIT_EXT != 0 { (R - 1) / 2 } else { 0 };
             screen + threshold.saturating_sub(screen).div_ceil(R) * R
@@ -2167,7 +2167,7 @@ mod tests {
             let mut s = Schedule::default();
             s.set_display(Display { refresh: R, variable: false, surface: 1 });
             s.scanned_out(0, origin);
-            // Ready early: authorised well before its slot, as a frame that waited for its deadline.
+            // ready early: authorised well before its slot, as a frame that waited for its deadline.
             let target = s.plan(origin + 10 * R + 1_000_000, 33_333_334);
             let timing = present_timing(Some(target), 0, Some);
             let slot = screen + (target.scanout - origin);
@@ -2272,24 +2272,24 @@ mod tests {
         replace_layered_image(&mut uploaded, &mut retired[0], (1, img_a, 0, 0, 100, 100));
         assert!(retired[0].is_empty());
 
-        // Same-size update reuses the image without retiring it.
+        // same-size update reuses the image without retiring it.
         let reused_a = Arc::clone(&uploaded.as_ref().unwrap().1);
         replace_layered_image(&mut uploaded, &mut retired[1], (2, reused_a, 10, 20, 100, 100));
         assert!(retired[1].is_empty());
 
-        // Resize on slot 2 retires `img_a` into slot 2's bucket.
+        // resize on slot 2 retires `img_a` into slot 2's bucket.
         let img_b = Arc::new(2);
         let weak_b = Arc::downgrade(&img_b);
         replace_layered_image(&mut uploaded, &mut retired[2], (3, img_b, 0, 0, 200, 150));
         assert_eq!(retired[2].len(), 1);
         assert!(weak_a.upgrade().is_some(), "resized image must stay alive for in-flight slots");
 
-        // Slots 0 and 1 cycling their fences must not drop slot 2's retired image.
+        // slots 0 and 1 cycling their fences must not drop slot 2's retired image.
         retired[0].clear();
         retired[1].clear();
         assert!(weak_a.upgrade().is_some());
 
-        // Once slot 2's fence completes and recycles, `img_a` drops while `img_b` stays live.
+        // once slot 2's fence completes and recycles, `img_a` drops while `img_b` stays live.
         retired[2].clear();
         assert!(weak_a.upgrade().is_none());
         assert!(weak_b.upgrade().is_some());

@@ -12,7 +12,7 @@ use super::{assert_spirv_valid, eval_spirv_lane0, eval_spirv_lane0_traced, spirv
 const IN: u64 = 0x1000_0000;
 const OUT: u64 = 0x2000_0000;
 
-/// The RTX 4060 Ti's facts (driver 620.85.02): no `DenormFlushToZero` for f32.
+/// the RTX 4060 Ti's facts (driver 620.85.02): no `DenormFlushToZero` for f32.
 pub(super) fn nvidia() -> Target {
     Target {
         flushes_f32_denormals: false,
@@ -127,7 +127,7 @@ fn alone(code: &[u8], target: Target) -> Vec<u32> {
 #[test]
 fn the_card_rows_with_denormals_follow_the_interpreter_on_a_host_that_cannot_flush() {
     let cases: &[(&str, &[u32])] = &[
-        // No +0 against -0 after the flush: which of the two a host's min or max gives is its own.
+        // no +0 against -0 after the flush: which of the two a host's min or max gives is its own.
         ("v_min_f32", &[0x0000_0001, 0x3f80_0000]),
         ("v_max_f32", &[0x807f_ffff, 0xbf80_0000]),
         ("v_min3_f32", &[0x0000_0001, 0x3f80_0000, 0x4000_0000]),
@@ -195,7 +195,7 @@ fn double_single_logarithm_matches(around_one: u32, near_step: usize, spread_ste
         0x3fb5_04f4,
         0x7f7f_ffff,
         0x0080_0000,
-        // Near-midpoint normals where f32 double-single differs from f64 by 1 ULP.
+        // near-midpoint normals where f32 double-single differs from f64 by 1 ULP.
         0x00b3_31e6,
         0x00b8_25ad,
     ];
@@ -412,7 +412,7 @@ fn dot_and_interpolation_flush_their_f32_accumulators_and_results() {
         assert_eq!(flushes(&alone(&code, nvidia())), 2, "{name}");
         assert_eq!(flushes(&alone(&code, Target::default())), 0, "{name}");
     }
-    // Each followed by exp mrt0 v2, v3, v2, v3 done vm. A pair the driver interpolates writes the
+    // each followed by exp mrt0 v2, v3, v2, v3 done vm. a pair the driver interpolates writes the
     // interpolated input twice, and the flush of that one value is computed once. p1 or p2 alone
     // is worked out per vertex: it flushes its coordinate, its result and, for p2, the accumulator.
     const P1: u32 = 0xc808_0000; // v_interp_p1_f32 v2, v0, attr0.x
@@ -550,10 +550,10 @@ fn a_product_that_rounds_to_flt_min_from_below_is_a_signed_zero() {
         [0x7f80_0000, 0x0080_0000],
         [0x3f40_0000, 0x00c0_0000],
         [0x3ec0_0000, 0x00c0_0000],
-        // A denormal factor flushes first: unflushed, 2^-127 * 2 is exactly FLT_MIN.
+        // a denormal factor flushes first: unflushed, 2^-127 * 2 is exactly FLT_MIN.
         [0x0040_0000, 0x4000_0000],
     ] {
-        // The legacy form's abs of a NaN is the host's.
+        // the legacy form's abs of a NaN is the host's.
         let names: &[&str] = if inputs[0] == 0x7fc0_0000 { &["v_mul_f32"] } else { &["v_mul_f32", "v_mul_legacy_f32"] };
         for &name in names {
             agrees(name, &inputs, 1, &[op(name, 2, Mods::default())], nvidia());
@@ -567,7 +567,7 @@ fn products_around_flt_min_agree_with_the_interpreter() {
     let near_min = [0x0080_0000, 0x0080_0001, 0x0100_0000, 0x00ff_ffff, 0x00c0_0000, 0x0100_0001];
     for (name, srcs) in [("v_mul_f32", 2), ("v_mul_legacy_f32", 2), ("v_mad_f32", 3)] {
         let ops = [op(name, srcs, Mods::default())];
-        // One module reads its inputs from memory; the literal ones differ only in their constants.
+        // one module reads its inputs from memory; the literal ones differ only in their constants.
         let loaded = module(&[0; 3][..srcs], 1, &ops, true, nvidia());
         let mut literal_validated = false;
         for a in near_one {
@@ -587,7 +587,7 @@ fn products_around_flt_min_agree_with_the_interpreter() {
     }
 }
 
-/// One fma's sign both flushes a denormal product and settles a rounded FLT_MIN, so products from
+/// one fma's sign both flushes a denormal product and settles a rounded FLT_MIN, so products from
 /// below the smallest denormal to above FLT_MIN, and the specials, must all agree.
 #[test]
 fn products_across_the_denormal_range_agree_with_the_interpreter() {
@@ -611,13 +611,13 @@ fn products_across_the_denormal_range_agree_with_the_interpreter() {
     while rows.len() < 4000 {
         let r = next();
         let a = (r as u32 & 0x8000_0000) | (1 + (r >> 8) as u32 % 254) << 23 | (r >> 32) as u32 & 0x7f_ffff;
-        // The exact product's exponent: from 2^-160 to 2^-120.
+        // the exact product's exponent: from 2^-160 to 2^-120.
         let e = -160 + (next() % 41) as i32;
         let t = (2f64.powi(e) * (1.0 + (next() % (1 << 23)) as f64 / f64::from(1u32 << 23))) as f32;
         let q = f64::from(t) / f64::from(f32::from_bits(a & 0x7fff_ffff));
         let mut b = (q as f32).to_bits() | (next() as u32 & 0x8000_0000);
         if next() % 16 == 0 {
-            // A denormal factor: the console flushes it first.
+            // a denormal factor: the console flushes it first.
             b = (next() as u32 & 0x807f_ffff) | 1;
         }
         let (fa, fb) = (f32::from_bits(a), f32::from_bits(b));
@@ -639,7 +639,7 @@ fn products_across_the_denormal_range_agree_with_the_interpreter() {
         let words = module(&[0, 0], 1, &ops, true, nvidia());
         let wrong: Vec<String> = rows
             .iter()
-            // The legacy form's abs of a NaN is the host's.
+            // the legacy form's abs of a NaN is the host's.
             .filter(|row| name == "v_mul_f32" || !f32::from_bits(row[0]).is_nan())
             .filter_map(|row| {
                 let (got, want) = (stored(&words, row), model(row, 1, &ops));
@@ -731,14 +731,14 @@ fn a_fused_result_that_rounds_to_flt_min_from_below_is_a_signed_zero() {
         [0xbf7f_ffff, 0x0080_0000, 0x8000_0000],
         [0xb3a0_0000, 0x0100_0000, 0x0080_0001],
         [0x3f80_0000, 0x0080_0000, 0],
-        // Below FLT_MIN by 2^-252, which the interpreter's double rounds away.
+        // below FLT_MIN by 2^-252, which the interpreter's double rounds away.
         [0x0080_0000, 0x0080_0000, 0x8080_0000],
-        // Non-zero FastTwoSum `err` term (large |c| canceling near -FLT_MIN).
+        // non-zero FastTwoSum `err` term (large |c| canceling near -FLT_MIN).
         [0x3f80_0001, 0x00ff_ffff, 0x8080_0001],
         // c = +-FLT_MIN with scaled product within half an f32 ulp of -+2^-52 (locks `c_is_four`).
         [0x927f_ffff, 0x1280_0001, 0x0080_0000],
         [0x127f_ffff, 0x1280_0001, 0x8080_0000],
-        // Zero factor paired with 2^127 (`!ok`, must not leak poison through `OpSelect`).
+        // zero factor paired with 2^127 (`!ok`, must not leak poison through `OpSelect`).
         [0x7f00_0000, 0x0000_0000, 0x0080_0000],
     ] {
         for name in ["v_fma_f32", "v_fmac_f32", "v_fmamk_f32", "v_fmaak_f32", "v_fma_mix_f32", "v_mad_legacy_f32", "v_mac_legacy_f32"] {
@@ -835,7 +835,7 @@ fn drawn_fused_sums_at_flt_min_agree(count: usize) {
             ));
         }
     }
-    // Three sites settled under one decision: v0 first, between and last, the others on the next row.
+    // three sites settled under one decision: v0 first, between and last, the others on the next row.
     let fma = |d: u8, s: u8| assemble("v_fma_f32", Some(Arg::V(d)), &[Arg::V(s), Arg::V(s + 1), Arg::V(s + 2)], Mods::default()).unwrap();
     for place in 0..3 {
         let mut ops = vec![fma(20, 11), fma(21, 11)];
@@ -864,11 +864,11 @@ fn drawn_fused_sums_at_flt_min_agree(count: usize) {
             wrong.push(format!("{row:08x?} as v_fma_mix_f32: translated {got:#010x}, interpreter {want:#010x}"));
         }
     }
-    // Scaling 2^64 overflows. Keep both results live so only the sibling settles.
+    // scaling 2^64 overflows. keep both results live so only the sibling settles.
     let inputs = [0x5f80_0000, 0x9e80_0000, 0x3f00_0000, 0x3f7f_ffff, 0x0080_0000, 0];
     let xor = assemble("v_xor_b32", Some(Arg::V(0)), &[Arg::V(0), Arg::V(20)], Mods::default()).unwrap();
     agrees("grouped overflow", &inputs, 8, &[fma(0, 8), fma(20, 11), xor], nvidia());
-    // A group still open when exec changes: its results were written to every lane, and the
+    // a group still open when exec changes: its results were written to every lane, and the
     // decision has to reach every lane too, not only the lanes exec has on when the group closes.
     let save_exec = assemble("s_mov_b32", Some(Arg::S(10)), &[Arg::S(126)], Mods::default()).unwrap();
     let restore_exec = assemble("s_mov_b32", Some(Arg::S(126)), &[Arg::S(10)], Mods::default()).unwrap();
@@ -884,7 +884,7 @@ fn drawn_fused_sums_at_flt_min_agree(count: usize) {
             ));
         }
     }
-    // A group of masked writes, inside a lane region that takes no branch: lane 0 off keeps its
+    // a group of masked writes, inside a lane region that takes no branch: lane 0 off keeps its
     // old v0, and lane 0 on takes the settled value.
     // v_cmpx_gt_u32 exec, 8, v11: on where v11 is below 8
     let ops = vec![save_exec.clone(), vec![0x7da8_1688], fma(0, 8), fma(20, 8), restore_exec.clone()];
@@ -954,7 +954,7 @@ fn random_mixed_fmas_to_a_half_agree(count: usize) {
                     let mut mem = memory(row);
                     let undefined = eval_spirv_lane0_traced(&words, &mut mem);
                     if !undefined.is_empty() {
-                        // The host's own: a NaN's payload, and an f32 denormal's conversion to a
+                        // the host's own: a NaN's payload, and an f32 denormal's conversion to a
                         // half, which the f64 form left to the host the same way.
                         let [a, b, c] = [row[1], row[2], row[3]].map(|x| f64::from(f32::from_bits(x)));
                         let nan = row[1..].iter().any(|&x| f32::from_bits(x).is_nan());
@@ -1059,7 +1059,7 @@ fn op_tally_tells_a_multiplys_words_apart_by_the_helper_that_wrote_them() {
     for helper in ["source flush", "settle", op_tally::OP] {
         assert!(software.get(&("v_mul_f32", helper)).is_some_and(|c| c.instructions > 0), "{helper}: {software:?}");
     }
-    // The settled product is the flushed one: no flush of its own follows. A sum's result does flush.
+    // the settled product is the flushed one: no flush of its own follows. a sum's result does flush.
     assert!(!software.contains_key(&("v_mul_f32", "result flush")), "{software:?}");
     let sum = {
         op_tally::start();
@@ -1152,7 +1152,7 @@ fn products_by_every_class_of_constant_agree_with_the_interpreter() {
                 let words = if loaded { module(&[0], 1, ops, true, nvidia()) } else { Vec::new() };
                 for &x in &factors {
                     let want = model(&[x], 1, ops);
-                    // The evaluator leaves legacy multiplication by a NaN undefined.
+                    // the evaluator leaves legacy multiplication by a NaN undefined.
                     if n == 2 && (x & 0x7fff_ffff > 0x7f80_0000 || k & 0x7fff_ffff > 0x7f80_0000) {
                         continue;
                     }
@@ -1196,7 +1196,7 @@ fn product_chains_through_constants_agree_with_the_interpreter() {
 
 #[test]
 fn a_fused_sum_with_a_constant_addend_of_2_to_the_minus_76_or_more_is_not_flushed() {
-    // A split sum adds a settled product, a float like any other: its bound is the sum's, 2^-102.
+    // a split sum adds a settled product, a float like any other: its bound is the sum's, 2^-102.
     let cases = [
         ("v_fmaak_f32", 0x1980_0000, 0),
         ("v_fmaak_f32", 0x9980_0000, 0),
@@ -1212,7 +1212,7 @@ fn a_fused_sum_with_a_constant_addend_of_2_to_the_minus_76_or_more_is_not_flushe
         let words = module(&[0, 0], first, &ops, true, nvidia());
         let settles = usize::from(name == "v_madak_f32");
         assert_eq!(flushes(&words), 2 + settles + flushed, "{name} with {c:#010x}");
-        // Products that cancel the addend to within their last bits.
+        // products that cancel the addend to within their last bits.
         let root = (f32::from_bits(c & 0x7fff_ffff).sqrt()).to_bits();
         for a in root - 2..=root + 2 {
             for b in (root - 2..=root + 2).flat_map(|b| [b, b | 0x8000_0000]) {
@@ -1339,7 +1339,7 @@ fn repeated_masked_fused_writes_keep_their_values_across_the_branch_threshold() 
 fn fused_tiny_uses_scaled_f32_without_u64_and_matches_double_tie_boundaries() {
     let fma = [assemble("v_fma_f32", Some(Arg::V(0)), &[Arg::V(1), Arg::V(2), Arg::V(3)], Mods::default()).unwrap()];
     let words = module(&[0, 0, 0], 1, &fma, true, nvidia());
-    // Inspect the fused_tiny helper body and assert it emits no 64-bit integer type ops.
+    // inspect the fused_tiny helper body and assert it emits no 64-bit integer type ops.
     let insts = spirv_insts(&words);
     let u64_tys: Vec<u32> = insts
         .iter()
@@ -1368,7 +1368,7 @@ fn fused_tiny_uses_scaled_f32_without_u64_and_matches_double_tie_boundaries() {
         }
     }
     assert_eq!(u64_ops, 0, "fused_tiny should not emit 64-bit integer ops");
-    // Boundary rows exercising every branch of `fused_tiny`:
+    // boundary rows exercising every branch of `fused_tiny`:
     // - c = FLT_MIN + 2^-149 where a*b + c lies within 2^-180 below +FLT_MIN (rounds to FLT_MIN in f64)
     // - c = +-FLT_MIN where a*b lies right on/past -+2^-180 (including half-ulp bias around -2^-52)
     // - c = 0 where a*b is just below and at +-FLT_MIN
@@ -1400,7 +1400,7 @@ fn fused_tiny_uses_scaled_f32_without_u64_and_matches_double_tie_boundaries() {
         }
     }
     assert!(wrong.is_empty(), "{} wrong:\n{}", wrong.len(), wrong.join("\n"));
-    // Non-NVIDIA software-flush targets keep the integer `u64` fallback (no GLSL FMA assumption).
+    // non-NVIDIA software-flush targets keep the integer `u64` fallback (no GLSL FMA assumption).
     let non_nv = Target { nvidia_shapes: false, ..nvidia() };
     let non_nv_words = module(&[0, 0, 0], 1, &fma, true, non_nv);
     let non_nv_insts = spirv_insts(&non_nv_words);
@@ -1449,7 +1449,7 @@ fn fp_clean_prunes_redundant_flushes_and_fused_tiny_while_preserving_exactness()
         insts.iter().any(|&(op, a)| op == OP_FUNCTION_CALL && a.get(2) == Some(&fid))
     };
 
-    // 1. Backward FP_NoFltMinObs: fma into a dead temp v4 read only by v_cvt_f16_f32 cannot distinguish
+    // 1. backward FP_NoFltMinObs: fma into a dead temp v4 read only by v_cvt_f16_f32 cannot distinguish
     // ±FLT_MIN from ±0.0, whereas writing v_cvt_f16_f32 back into v0 preserves upper 16 bits of v0 so
     // soundness must keep fused_tiny there.
     let cvt_chain = [
@@ -1473,7 +1473,7 @@ fn fp_clean_prunes_redundant_flushes_and_fused_tiny_while_preserving_exactness()
     let alias_words = module(&[0, 0, 0], 1, &partial16_alias, true, nvidia());
     assert!(has_fused_tiny_call(&alias_words), "partial 16-bit write into v0 preserves upper 16 bits so fused_tiny must stay");
 
-    // 2. Exact-grid constant factor (2.0) and c == 0.0 both skip fused_tiny while staying bit-exact.
+    // 2. exact-grid constant factor (2.0) and c == 0.0 both skip fused_tiny while staying bit-exact.
     let grid_fma = [
         assemble("v_fma_f32", Some(Arg::V(0)), &[Arg::V(1), Arg::Lit(0x4000_0000), Arg::V(2)], Mods::default()).unwrap(),
     ];
@@ -1500,7 +1500,7 @@ fn fp_clean_prunes_redundant_flushes_and_fused_tiny_while_preserving_exactness()
         assert_eq!(stored(&zero_c_words, &inputs), model(&inputs, 1, &zero_c_fma), "zero-c fma {inputs:08x?}");
     }
 
-    // 3. Subnormal literal operand flushes to signed zero on input, so v_add_f32(-subnorm, -0.0)
+    // 3. subnormal literal operand flushes to signed zero on input, so v_add_f32(-subnorm, -0.0)
     // must keep its zero sign instead of treating the subnormal literal as a nonzero addend.
     let subnorm_add = [
         assemble("v_add_f32", Some(Arg::V(2)), &[Arg::V(1), Arg::V(1)], Mods::default()).unwrap(),
@@ -1559,7 +1559,7 @@ fn fp_clean_soundness_guards_exec_sdwa_omod_legacy_mul_and_exitless_loop() {
     );
 
     // 3. SDWA source select (`BYTE_0`) on a clean normal (`0x3f80_0001`) extracts a subnormal
-    // (`0x0000_0001`), so `v_mov_b32_sdwa` must NOT mark its destination clean. Multiplying by
+    // (`0x0000_0001`), so `v_mov_b32_sdwa` must NOT mark its destination clean. multiplying by
     // `2^126` (`0x7e80_0000`) scales an unflushed `0x0000_0001` to `2^-23` (`0x3400_0000`) instead
     // of `0.0`, so a missed input flush visibly fails.
     let sdwa_extract = [
@@ -1601,7 +1601,7 @@ fn fp_clean_soundness_guards_exec_sdwa_omod_legacy_mul_and_exitless_loop() {
         (cfg, clean)
     };
 
-    // 4a. Expanding `s_andn2_saveexec_b32` and `s_or_saveexec_b32` must clear `act_v` cleanliness
+    // 4a. expanding `s_andn2_saveexec_b32` and `s_or_saveexec_b32` must clear `act_v` cleanliness
     // written under partial EXEC (not preserve it across newly activated lanes).
     for saveexec in ["s_andn2_saveexec_b32", "s_or_saveexec_b32"] {
         let mut w = Vec::new();
@@ -1618,7 +1618,7 @@ fn fp_clean_soundness_guards_exec_sdwa_omod_legacy_mul_and_exitless_loop() {
         );
     }
 
-    // 4b. Exitless loop `A -> B -> {End, C -> C}` where `A` and `B` are distinct CFG blocks
+    // 4b. exitless loop `A -> B -> {End, C -> C}` where `A` and `B` are distinct CFG blocks
     // (split by `s_branch 0`) and `C` reads `v4`: `A`'s `v_fma_f32` must NOT be marked
     // `dst_no_flt_min` or `dst_no_zero_sign`.
     let mut loop_w = Vec::new();
@@ -1628,12 +1628,12 @@ fn fp_clean_soundness_guards_exec_sdwa_omod_legacy_mul_and_exitless_loop() {
             .unwrap(),
     );
     loop_w.push(0xBF82_0000); // s_branch 0 -> end block A, start block B
-    // Block B: s_cbranch_scc1 +3 -> skip C (3 words) to s_endpgm; fallthrough -> C (exitless loop).
+    // block B: s_cbranch_scc1 +3 -> skip C (3 words) to s_endpgm; fallthrough -> C (exitless loop).
     loop_w.push(0xBF85_0003);
-    // Block C (3 words): global_store_dword v[6:7], v4, off (2 words) + s_branch -3 (back to C)
+    // block C (3 words): global_store_dword v[6:7], v4, off (2 words) + s_branch -3 (back to C)
     loop_w.extend([0xDC70_8000, 0x007D_0406]);
     loop_w.push(0xBF82_FFFD); // s_branch -3 -> self-loop C
-    // Block End:
+    // block End:
     loop_w.push(0xBF81_0000); // s_endpgm
     let (loop_cfg, loop_clean) = analyze(&loop_w);
     assert!(loop_cfg.blocks.len() >= 4, "expected distinct A, B, C, End blocks");
@@ -1670,7 +1670,7 @@ fn fp_clean_soundness_guards_exec_sdwa_omod_legacy_mul_and_exitless_loop() {
         "v_readfirstlane_b32 under EXEC=0 reads lane 0 and must not mark SGPR clean from act_v"
     );
     let rfl_words = module(&[0], 1, &rfl_exec0, true, nvidia());
-    // Constant factor 0x7e80_0000 (2^126 >= 1) needs no result flush once the source is flushed,
+    // constant factor 0x7e80_0000 (2^126 >= 1) needs no result flush once the source is flushed,
     // so exactly the source flush on s4 must remain.
     assert_eq!(
         flushes(&rfl_words),
@@ -1775,7 +1775,7 @@ fn turns_sin_and_cos_stay_subnormal_free_across_small_exponents() {
             0x3e80_0001,
             0x3f00_0000, // 0.5
         ];
-        // Sweep every biased exponent 1..=130 across positive/negative and varied mantissas.
+        // sweep every biased exponent 1..=130 across positive/negative and varied mantissas.
         for exp in 1u32..=130 {
             for mant in [0x0000_0000u32, 0x0000_0001, 0x003a_5c7e, 0x007f_ffff] {
                 let bits = (exp << 23) | mant;
@@ -1793,7 +1793,7 @@ fn turns_sin_and_cos_stay_subnormal_free_across_small_exponents() {
 
 #[test]
 fn turns_half_matches_interpreter_under_f16_rtz() {
-    // When a module declares 16-bit `RoundingModeRTZ`, `v_sin_f16` / `v_cos_f16` must still round
+    // when a module declares 16-bit `RoundingModeRTZ`, `v_sin_f16` / `v_cos_f16` must still round
     // to nearest-even inside `turns` so the caller's `OpFConvert` to `f16` does not truncate
     // (e.g. `v_cos_f16(0x028c)` must stay `0x3c00`, not `0x3bff`).
     let rtz_target = Target {
@@ -1811,7 +1811,7 @@ fn turns_half_matches_interpreter_under_f16_rtz() {
         samples.push(bits | 0x8000);
     }
     for name in ["v_sin_f16", "v_cos_f16"] {
-        // Pair with `v_add_f16` under `float_mode = 0xCC` (RTZ for f16/f64) so `rounding::execution`
+        // pair with `v_add_f16` under `float_mode = 0xCC` (RTZ for f16/f64) so `rounding::execution`
         // declares 16-bit `RoundingModeRTZ` on the module.
         let ops = [
             assemble(name, Some(Arg::V(0)), &[Arg::V(1)], Mods::default()).unwrap(),
@@ -1877,7 +1877,7 @@ fn has_helper_fn(words: &[u32], name: &[u8]) -> bool {
 
 #[test]
 fn const_f32_modifiers_fold_into_constants_and_skip_fused_settle() {
-    // Negating `1.0` (`-1.0`) or taking `abs` of `-1.0` (`+1.0`) must fold into `OpConstant f32`
+    // negating `1.0` (`-1.0`) or taking `abs` of `-1.0` (`+1.0`) must fold into `OpConstant f32`
     // so `fused_unsettled` sees `|c| >= 2^-76` and skips `fused_tiny` while matching the model.
     for name in ["v_fma_f32", "v_fma_mix_f32"] {
         for (label, src, mods) in [
@@ -1931,7 +1931,7 @@ fn constant_products_settle_at_the_first_normal_product_without_fma() {
             .iter()
             .any(|&(op, a)| op == OP_EXT_INST && a.len() >= 4 && a[3] == GLSL_FMA)
     };
-    // Constants with `m == 0 || m >= 1.0` cannot turn any flushed `v1` into a subnormal product.
+    // constants with `m == 0 || m >= 1.0` cannot turn any flushed `v1` into a subnormal product.
     for (label, src, mods) in [
         ("0.0", Arg::Code(128), Mods::default()),
         ("-0.0", Arg::Code(128), Mods { neg: 0b10, ..Mods::default() }),
@@ -1955,7 +1955,7 @@ fn constant_products_settle_at_the_first_normal_product_without_fma() {
             );
         }
     }
-    // For small factors the integer threshold must separate a product just below FLT_MIN
+    // for small factors the integer threshold must separate a product just below FLT_MIN
     // (even one rounding up to it) from the first normal product, for both signs.
     for (label, src, boundary) in [("0.5", Arg::Code(240), 0x0100_0000u32), ("1.0-ulp", Arg::Lit(0x3f7f_ffff), 0x0080_0001)] {
         let small_mul = assemble("v_mul_f32", Some(Arg::V(0)), &[Arg::V(1), src], Mods::default()).unwrap();
@@ -1974,7 +1974,7 @@ fn constant_products_settle_at_the_first_normal_product_without_fma() {
 
 #[test]
 fn fused_unsettled_skips_zero_factor_and_zero_addend_with_unit_factor() {
-    // Case 1: zero factor (`v1 * 0.0 + v2`) — product is exact ±0.0 or NaN, `v2` is flushed.
+    // case 1: zero factor (`v1 * 0.0 + v2`) — product is exact ±0.0 or NaN, `v2` is flushed.
     let zero_factor = assemble(
         "v_fma_f32",
         Some(Arg::V(0)),
@@ -1997,7 +1997,7 @@ fn fused_unsettled_skips_zero_factor_and_zero_addend_with_unit_factor() {
         assert!(got == want || both_nan, "zero_factor {inputs:08x?}: got {got:#010x}, want {want:#010x}");
     }
 
-    // Case 2: zero addend (`±0.0`) with `|factor| >= 1.0`.
+    // case 2: zero addend (`±0.0`) with `|factor| >= 1.0`.
     for neg_c in [0u8, 0b100] {
         let unit_zero_c = assemble(
             "v_fma_f32",
@@ -2020,7 +2020,7 @@ fn fused_unsettled_skips_zero_factor_and_zero_addend_with_unit_factor() {
         }
     }
 
-    // Case 3: zero addend with `0.5` factor settles branchlessly via `settle_product_bits`
+    // case 3: zero addend with `0.5` factor settles branchlessly via `settle_product_bits`
     // (no `fused_tiny` call) and still matches the interpreter at `0x00ff_ffff * 0.5`.
     let half_zero_c = assemble(
         "v_fma_f32",
@@ -2033,7 +2033,7 @@ fn fused_unsettled_skips_zero_factor_and_zero_addend_with_unit_factor() {
     assert!(!has_helper_fn(&words, b"fused_tiny"), "zero addend settles branchlessly without fused_tiny");
     assert_eq!(stored(&words, &[0x00ff_ffff]), model(&[0x00ff_ffff], 1, std::slice::from_ref(&half_zero_c)));
 
-    // Case 4: non-zero non-constant addend with `0.5` factor MUST keep `fused_tiny`.
+    // case 4: non-zero non-constant addend with `0.5` factor MUST keep `fused_tiny`.
     let half_var_c = assemble(
         "v_fma_f32",
         Some(Arg::V(0)),
@@ -2053,7 +2053,7 @@ fn fma_mix_f32_all_f16_skips_settle_and_mixed_joins_fused_group() {
     let calls = |words: &[u32]| {
         spirv_insts(words).iter().filter(|&&(op, _)| op == OP_FUNCTION_CALL).count()
     };
-    // All-f16 `v_fma_mix_f32` (`opsel_hi = 0b111`): exact sum is a multiple of 2^-48, never in
+    // all-f16 `v_fma_mix_f32` (`opsel_hi = 0b111`): exact sum is a multiple of 2^-48, never in
     // `(0, 2^-126)`, so it skips `fused_tiny` while still honoring `clamp`.
     for clamp in [false, true] {
         let mix_all_f16 = assemble(
@@ -2098,7 +2098,7 @@ fn fma_mix_f32_all_f16_skips_settle_and_mixed_joins_fused_group() {
         "v_fma_mix_f32 with opsel_hi=0b011 (f32 addend) must keep fused_tiny"
     );
 
-    // Two independent mixed `v_fma_mix_f32` instructions (`opsel_hi = 0b001`: f16 * f32 + f32)
+    // two independent mixed `v_fma_mix_f32` instructions (`opsel_hi = 0b001`: f16 * f32 + f32)
     // must join a single fused group (1 extra `OP_SELECTION_MERGE` over the bare harness, with 2
     // `fused_tiny` calls inside it) and match the interpreter under an asymmetric combine
     // (`2.0 * m1 + m2`, so swapped corrections produce `2*FLT_MIN` instead of `FLT_MIN`).
@@ -2142,7 +2142,7 @@ fn fma_mix_f32_all_f16_skips_settle_and_mixed_joins_fused_group() {
     assert_eq!(want, 0x0080_0000);
     assert_eq!(got, want, "grouped mixed v_fma_mix_f32");
 
-    // Clamped mixed `v_fma_mix_f32` (`opsel_hi = 0b000`, `clamp = true`) settles and clamps `-0.0 -> +0.0`.
+    // clamped mixed `v_fma_mix_f32` (`opsel_hi = 0b000`, `clamp = true`) settles and clamps `-0.0 -> +0.0`.
     let clamped_mix = assemble(
         "v_fma_mix_f32",
         Some(Arg::V(0)),
@@ -2195,7 +2195,7 @@ fn omod_skips_negative_zero_canonicalization_only_when_zero_sign_is_unobserved()
         })
     };
 
-    // Unobserved zero sign: `v_add_f32 v2, v1, v1 div:2` consumed only by `v_add_f32 v0, v2, 1.0`.
+    // unobserved zero sign: `v_add_f32 v2, v1, v1 div:2` consumed only by `v_add_f32 v0, v2, 1.0`.
     let unobserved = [
         assemble(
             "v_add_f32",
@@ -2213,7 +2213,7 @@ fn omod_skips_negative_zero_canonicalization_only_when_zero_sign_is_unobserved()
     );
     assert_eq!(stored(&w_unobs, &[0x8000_0000]), model(&[0x8000_0000], 1, &unobserved));
 
-    // Observed zero sign: `v_add_f32 v0, v1, v1 div:2` stored directly must canonicalize `-0.0 -> +0.0`.
+    // observed zero sign: `v_add_f32 v0, v1, v1 div:2` stored directly must canonicalize `-0.0 -> +0.0`.
     let observed = [
         assemble(
             "v_add_f32",

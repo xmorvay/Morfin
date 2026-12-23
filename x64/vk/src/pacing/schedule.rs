@@ -1,39 +1,39 @@
-//! When each frame is to reach the screen: a target refresh for each, from the presentation engine's feedback.
+//! when each frame is to reach the screen: a target refresh for each, from the presentation engine's feedback.
 //!
-//! A fixed refresh shows a frame only at the start of a refresh, and a rate of a whole number n of refreshes is even
-//! only if every frame lands n refreshes after the one before. A timer alone drifts against the screen's clock and the
+//! a fixed refresh shows a frame only at the start of a refresh, and a rate of a whole number n of refreshes is even
+//! only if every frame lands n refreshes after the one before. a timer alone drifts against the screen's clock and the
 //! title's frames come with milliseconds of jitter, so each frame gets a target refresh on the screen's own grid, kept
 //! from the feedback, the lead after it is authorised; it is presented "not before" three quarters of a refresh ahead
-//! of that refresh, and the engine holds it until then. The next frame is authorised from the target before, not from
-//! when it came, so a frame up to most of a refresh late costs nothing. A rate between whole numbers of refreshes goes
-//! to the nearest refresh after its lead: a regular pattern rather than a random one. A variable refresh shows a frame
-//! when it comes, so it gets no target: the hold where it is authorised paces it. A refresh reported fixed is found
-//! variable when its frames land off its grid. No target on a fixed refresh under two refreshes a frame: the frames
+//! of that refresh, and the engine holds it until then. the next frame is authorised from the target before, not from
+//! when it came, so a frame up to most of a refresh late costs nothing. a rate between whole numbers of refreshes goes
+//! to the nearest refresh after its lead: a regular pattern rather than a random one. a variable refresh shows a frame
+//! when it comes, so it gets no target: the hold where it is authorised paces it. a refresh reported fixed is found
+//! variable when its frames land off its grid. no target on a fixed refresh under two refreshes a frame: the frames
 //! queue on the timer alone there.
 //!
-//! No lock and no clock: the policy ([`super::Policy`]) owns one. Times are CLOCK_MONOTONIC nanoseconds.
+//! no lock and no clock: the policy ([`super::Policy`]) owns one. times are CLOCK_MONOTONIC nanoseconds.
 
-/// Frames whose feedback is looked at for whether a refresh reported fixed varies.
+/// frames whose feedback is looked at for whether a refresh reported fixed varies.
 const GRID_WINDOW: usize = 64;
-/// Frames on their target in a row before the lead comes down.
+/// frames on their target in a row before the lead comes down.
 const ON_TIME_BEFORE_SHORTER_LEAD: u32 = 120;
-/// Frames on their target since the last a refresh late before the lead may come back down to the one it was late with.
+/// frames on their target since the last a refresh late before the lead may come back down to the one it was late with.
 const ON_TIME_BEFORE_FAILED_FORGOTTEN: u32 = 1_200;
-/// Frames off the grid in a row before the grid is taken from the feedback anew.
+/// frames off the grid in a row before the grid is taken from the feedback anew.
 const OUTLIERS_BEFORE_REGRID: u32 = 8;
 
-/// The screen as the presentation engine tells it.
+/// the screen as the presentation engine tells it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Display {
-    /// Its refresh in nanoseconds; 0 when not known (no targets: the timer alone).
+    /// its refresh in nanoseconds; 0 when not known (no targets: the timer alone).
     pub(crate) refresh: u64,
     pub(crate) variable: bool,
-    /// What the swapchain shows on, its size: another size starts afresh.
+    /// what the swapchain shows on, its size: another size starts afresh.
     pub(crate) surface: u64,
 }
 
-/// When a frame is to start going out, and what the swapchain is given: the engine shows it on the first refresh at
-/// or after `not_before`. Both 0: at once.
+/// when a frame is to start going out, and what the swapchain is given: the engine shows it on the first refresh at
+/// or after `not_before`. both 0: at once.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Target {
     pub(crate) scanout: u64,
@@ -43,17 +43,17 @@ pub(crate) struct Target {
 #[derive(Clone, Debug)]
 pub(crate) struct Schedule {
     display: Display,
-    /// A refresh's start: 0 until the first feedback.
+    /// a refresh's start: 0 until the first feedback.
     origin: u64,
     outliers: u32,
     lead: u64,
     on_time: u32,
     last_target: u64,
-    /// The last plan's interval.
+    /// the last plan's interval.
     interval: u64,
-    /// The longest lead a frame went out a refresh late with, since [`ON_TIME_BEFORE_FAILED_FORGOTTEN`] were on time.
+    /// the longest lead a frame went out a refresh late with, since [`ON_TIME_BEFORE_FAILED_FORGOTTEN`] were on time.
     failed_lead: u64,
-    /// Frames on their target since the last a refresh late.
+    /// frames on their target since the last a refresh late.
     since_failed: u32,
     off_grid: [bool; GRID_WINDOW],
     off_grid_count: u32,
@@ -84,8 +84,8 @@ impl Default for Schedule {
 }
 
 impl Schedule {
-    /// A new swapchain's screen. One on the same surface keeps what the feedback found; a surface of another size
-    /// starts afresh. The lead starts at half a refresh: a frame is presented once the one before is let go (three
+    /// a new swapchain's screen. one on the same surface keeps what the feedback found; a surface of another size
+    /// starts afresh. the lead starts at half a refresh: a frame is presented once the one before is let go (three
     /// quarters of a refresh before its own refresh), so the engine never holds two.
     pub(crate) fn set_display(&mut self, display: Display) {
         let keep_found = self.found_variable
@@ -99,7 +99,7 @@ impl Schedule {
         }
     }
 
-    /// Without vsync, frames are paced by the timer alone, never snapped to whole refreshes.
+    /// without vsync, frames are paced by the timer alone, never snapped to whole refreshes.
     pub(crate) fn set_aim_enabled(&mut self, enabled: bool) {
         self.aim_enabled = enabled;
         if !enabled {
@@ -125,7 +125,7 @@ impl Schedule {
         if (n * r).abs_diff(interval) * 16 <= r { n } else { 0 }
     }
 
-    /// The interval to pace at: n refreshes when locked ([`Schedule::locked_refreshes`]), else the one asked.
+    /// the interval to pace at: n refreshes when locked ([`Schedule::locked_refreshes`]), else the one asked.
     pub(crate) fn cadence(&self, interval: u64) -> u64 {
         match self.locked_refreshes(interval) {
             0 => interval,
@@ -133,8 +133,8 @@ impl Schedule {
         }
     }
 
-    /// Whether frames get a time to be shown at: on a fixed refresh at two refreshes a frame or more (less a
-    /// sixteenth); under two, a queued targeted frame leaves the swapchain no free image. Never on a variable refresh,
+    /// whether frames get a time to be shown at: on a fixed refresh at two refreshes a frame or more (less a
+    /// sixteenth); under two, a queued targeted frame leaves the swapchain no free image. never on a variable refresh,
     /// which shows a frame when it comes: a target the lead after it held every frame by the lead, which grew to its
     /// most (5 ms at 180 Hz), and cost 4 ms from a frame's beginning to its first pixel in spin at 30 fps.
     pub(crate) fn aim(&self, interval: u64) -> bool {
@@ -142,7 +142,7 @@ impl Schedule {
         self.aim_enabled && r != 0 && !self.display.variable && interval * 16 >= 2 * r * 15
     }
 
-    /// When the next present is to be authorised, or 0 to leave it to the timer: on a locked cadence, the lead before a
+    /// when the next present is to be authorised, or 0 to leave it to the timer: on a locked cadence, the lead before a
     /// point a quarter of a refresh into the slot n refreshes after the target before.
     pub(crate) fn next_deadline(&self, interval: u64) -> u64 {
         let n = self.locked_refreshes(interval);
@@ -161,8 +161,8 @@ impl Schedule {
         (i128::from(self.origin) + k * r).max(0) as u64
     }
 
-    /// The target of a frame authorised at `at`. On a fixed refresh, the first refresh the lead after it, but at least
-    /// n refreshes (a locked cadence) or one after the target before, less half a refresh for the grid's drift. Its
+    /// the target of a frame authorised at `at`. on a fixed refresh, the first refresh the lead after it, but at least
+    /// n refreshes (a locked cadence) or one after the target before, less half a refresh for the grid's drift. its
     /// `not_before` is three quarters of a refresh ahead of it: the engine shows it on the first refresh at or after
     /// that, its target even with the screen's refreshes up to a quarter of a refresh later than the grid or three
     /// quarters earlier.
@@ -184,16 +184,16 @@ impl Schedule {
         Target { scanout: slot, not_before: slot - r + r / 4 }
     }
 
-    /// A frame aimed at `scanout` (0: not aimed) started going out at `shown`. On a fixed refresh the grid follows the
+    /// a frame aimed at `scanout` (0: not aimed) started going out at `shown`. on a fixed refresh the grid follows the
     /// screen's clock: a small residue moves it a quarter of the way, eight large ones in a row take it from this
     /// frame; once a quarter of the last 64 frames landed off it by more than an eighth of a refresh, the refresh is
     /// taken as variable until the surface changes size (not back on frames that land on it: a variable screen shows
-    /// those on whole refreshes too). A frame about a refresh after its target grows the lead half a refresh, to at
+    /// those on whole refreshes too). a frame about a refresh after its target grows the lead half a refresh, to at
     /// most the interval less half a refresh (a longer one keeps more frames waiting than the swapchain has images);
     /// one later still was held up past any lead (a load, a long frame on the card) and leaves it. 120 on time in a row
     /// bring it down by half of what it is over the shortest it may come back to, at least an eighth of a refresh: half
     /// a refresh, or an eighth above a lead a frame was a refresh late with until 1,200 have been on time since.
-    /// Without the 1,200, a load's late frames kept the lead at its most for the rest of a run.
+    /// without the 1,200, a load's late frames kept the lead at its most for the rest of a run.
     pub(crate) fn scanned_out(&mut self, scanout: u64, shown: u64) {
         let r = self.display.refresh;
         if r == 0 {
@@ -257,7 +257,7 @@ impl Schedule {
         }
     }
 
-    /// Rounded screen refresh rate in Hz when the display is known to have a fixed
+    /// rounded screen refresh rate in Hz when the display is known to have a fixed
     /// (non-VRR) refresh; `None` when VRR is active or the refresh is not known.
     pub(crate) fn fixed_refresh_hz(&self) -> Option<u32> {
         let r = self.display.refresh;
@@ -331,13 +331,13 @@ mod tests {
         let interval = 33_333_334;
         let mut s = on(R120, false);
         s.scanned_out(0, origin);
-        // The first frame, authorised 1 ms into a refresh: the first refresh past half a refresh on.
+        // the first frame, authorised 1 ms into a refresh: the first refresh past half a refresh on.
         let first = s.plan(at(10) + MS, interval);
         assert_eq!(first, Target { scanout: at(11), not_before: at(11) - R120 + R120 / 4 });
         assert_eq!(s.next_deadline(interval), at(11) + 3 * R120 + R120 / 4 - R120 / 2, "the next is authorised to make four refreshes on");
-        // One authorised right after it still goes four refreshes on.
+        // one authorised right after it still goes four refreshes on.
         assert_eq!(s.plan(at(11), interval).scanout, at(15));
-        // One authorised late, past its slot: the first refresh its lead reaches.
+        // one authorised late, past its slot: the first refresh its lead reaches.
         assert_eq!(s.plan(at(20) + MS, interval).scanout, at(21));
     }
 
@@ -366,7 +366,7 @@ mod tests {
         let on_time = |s: &mut Schedule, n: u32| (0..n).for_each(|_| s.scanned_out(MS, MS));
         let mut s = on(R120, false);
         s.interval = 33_333_334;
-        // A load: frames a refresh late, the lead to its most.
+        // a load: frames a refresh late, the lead to its most.
         (0..6).for_each(|_| s.scanned_out(MS, MS + R120));
         let (most, failed) = (s.lead(), s.lead() - R120 / 2);
         on_time(&mut s, 119);
@@ -379,7 +379,7 @@ mod tests {
         assert!(s.lead() < failed, "then below it");
         on_time(&mut s, 8 * 120);
         assert_eq!(s.lead(), R120 / 2, "down to half a refresh");
-        // One a refresh late there holds the lead above it again.
+        // one a refresh late there holds the lead above it again.
         s.scanned_out(MS, MS + R120);
         on_time(&mut s, 1_000);
         assert_eq!(s.lead(), R120 / 2 + R120 / 8, "an eighth above the half refresh a frame was late with");
@@ -435,7 +435,7 @@ mod tests {
         for (case, refresh, variable, want) in cases {
             assert_eq!(on(refresh, variable).fixed_refresh_hz(), want, "{case}");
         }
-        // A refresh reported fixed becomes None once off-grid feedback reveals VRR.
+        // a refresh reported fixed becomes None once off-grid feedback reveals VRR.
         let mut s = on(R120, false);
         assert_eq!(s.fixed_refresh_hz(), Some(120));
         let off = R120 / 8 + 1;

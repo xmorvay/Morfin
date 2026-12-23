@@ -1,11 +1,11 @@
-//! The panel's sRGB pixels as the swapchain image's own.
+//! the panel's sRGB pixels as the swapchain image's own.
 
 use crate::vk::ffi::{
     VK_FORMAT_A2B10G10R10_UNORM_PACK32, VK_FORMAT_A2R10G10B10_UNORM_PACK32, VK_FORMAT_B8G8R8A8_SRGB,
     VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_SRGB, VK_FORMAT_R8G8B8A8_UNORM, VkFormat,
 };
 
-/// A texel's four bytes for each sRGB colour: on an HDR10 picture ST 2084 with white at `hdr10_white` nits, on any
+/// a texel's four bytes for each sRGB colour: on an HDR10 picture ST 2084 with white at `hdr10_white` nits, on any
 /// other (`None`) the colour as it is. `None` for a format the HUD is not drawn on.
 pub(crate) fn encoder(format: VkFormat, hdr10_white: Option<f32>) -> Option<impl Fn([u8; 3]) -> u32 + Copy> {
     let texel: fn([u8; 3], f32) -> u32 = match (format, hdr10_white.is_some()) {
@@ -35,7 +35,7 @@ pub(crate) fn pq10(c: [u8; 3], white: f32) -> [u32; 3] {
     pq(c.map(|v| f32::from(v) / 255.0), white).map(|e| (e * 1023.0).round() as u32)
 }
 
-/// An sRGB (BT.709) colour, 0 to 1, as ST 2084 code values (0 to 1) with BT.2020 primaries, white at `white` nits.
+/// an sRGB (BT.709) colour, 0 to 1, as ST 2084 code values (0 to 1) with BT.2020 primaries, white at `white` nits.
 pub(crate) fn pq(c: [f32; 3], white: f32) -> [f32; 3] {
     let [r, g, b] = c.map(|v| {
         if v <= 0.040_45 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
@@ -51,7 +51,7 @@ pub(crate) fn pq(c: [f32; 3], white: f32) -> [f32; 3] {
     })
 }
 
-/// Premultiplied RGBA at `opacity`, times each pixel's own alpha where the canvas has one. On a panel that
+/// premultiplied RGBA at `opacity`, times each pixel's own alpha where the canvas has one. on a panel that
 /// tells its background apart (`Canvas::surface`), the background's share of a pixel is also times `background`.
 pub(crate) fn plane_pixels(
     canvas: &super::paint::Canvas,
@@ -64,14 +64,14 @@ pub(crate) fn plane_pixels(
     canvas.pixels.iter().enumerate().map(|(at, &[r, g, b])| {
         let mut a = alpha.map_or(opacity, |alpha| scaled(alpha[at], opacity));
         if let Some(surface) = surface {
-            // The drawn share stays, the background's share is cut by `background`.
+            // the drawn share stays, the background's share is cut by `background`.
             a = scaled(a, 255 - scaled(surface[at], 255 - background));
         }
         [scaled(r, a), scaled(g, a), scaled(b, a), a]
     }).collect()
 }
 
-/// The stretches of each row an `alpha` draws at least half of, for a copy onto the picture, which cannot
+/// the stretches of each row an `alpha` draws at least half of, for a copy onto the picture, which cannot
 /// blend: the rest of the picture is left as it is.
 pub(super) fn drawn_runs(alpha: &[u8], width: usize) -> Vec<super::Run> {
     let mut runs = Vec::new();
@@ -104,7 +104,7 @@ mod tests {
         assert_eq!(rgba([1, 2, 3]).to_le_bytes(), [1, 2, 3, 255]);
     }
 
-    /// White is at the UI white's ST 2084 code: 0.5807 (594 of 1023) at BT.2408's 203 nits, 0.6413 (656) at a
+    /// white is at the UI white's ST 2084 code: 0.5807 (594 of 1023) at BT.2408's 203 nits, 0.6413 (656) at a
     /// desktop's own 360.
     #[test]
     fn hdr10_formats_take_st2084_at_the_ui_white_with_red_where_the_format_names_it() {
@@ -165,9 +165,9 @@ mod tests {
             ("background 1 leaves the ground at the opacity", 200, 255, 0, 200),
         ];
         for (name, opacity, background, at, want) in cases {
-            // Act
+            // act
             let pixels = plane_pixels(&canvas, opacity, background, None);
-            // Assert
+            // assert
             assert_eq!(pixels[at][3], want, "case {name}");
         }
     }

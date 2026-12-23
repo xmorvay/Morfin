@@ -13,9 +13,9 @@ pub const RANGE_UAV: u32 = 1;
 pub const RANGE_CBV: u32 = 2;
 pub const RANGE_SAMPLER: u32 = 3;
 
-/// Default v1.1 flags implied by v1.0 descriptor ranges (`DESCRIPTORS_VOLATILE | DATA_VOLATILE`).
+/// default v1.1 flags implied by v1.0 descriptor ranges (`DESCRIPTORS_VOLATILE | DATA_VOLATILE`).
 pub const V10_DEFAULT_RANGE_FLAGS: u32 = 0x1 | 0x2;
-/// Default v1.1 flags implied by v1.0 root descriptors (`DATA_VOLATILE`).
+/// default v1.1 flags implied by v1.0 root descriptors (`DATA_VOLATILE`).
 pub const V10_DEFAULT_DESCRIPTOR_FLAGS: u32 = 0x2;
 
 #[repr(C)]

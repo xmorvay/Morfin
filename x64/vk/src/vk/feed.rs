@@ -1,5 +1,5 @@
-//! The feed sends changed 4-byte words in full so a CPU pointer cannot keep part of a card
-//! counter, and a card byte in a word the CPU changed takes RAM's value. What it does not do:
+//! the feed sends changed 4-byte words in full so a CPU pointer cannot keep part of a card
+//! counter, and a card byte in a word the CPU changed takes RAM's value. what it does not do:
 //! a word the CPU rewrites with its last sent value can keep the card's; and what the card writes
 //! never comes back to RAM.
 
@@ -28,7 +28,7 @@ const MAX_REGIONS: usize = 65536;
 
 const MAX_PAGE_RUNS: usize = 16;
 
-/// Minimum contiguous all-zero run that uses `vkCmdFillBuffer` instead of the single
+/// minimum contiguous all-zero run that uses `vkCmdFillBuffer` instead of the single
 /// `vkCmdCopyBuffer` staging path, preventing scattered single-page fills (e.g. RADV SDMA).
 const MIN_ZERO_FILL: u64 = 16 * PAGE;
 
@@ -98,7 +98,7 @@ pub trait Title {
         None
     }
     fn cpu(&self) -> Vec<View>;
-    /// Equal `Some` generations must identify the same card views for this feed.
+    /// equal `Some` generations must identify the same card views for this feed.
     /// `None` disables caching.
     fn card_generation(&self) -> Option<u64> {
         None
@@ -123,7 +123,7 @@ pub trait Title {
     fn read_changed(&self, pool: u64, offset: u64, out: &mut [u8]) -> Result<bool, VkResult> {
         self.read(pool, offset, out)
     }
-    /// For a pool range `[offset, end)`, returns `Some((is_hole, run_end))` where
+    /// for a pool range `[offset, end)`, returns `Some((is_hole, run_end))` where
     /// `[offset, run_end)` is either a sparse hole of guaranteed zeros (`is_hole = true`) or
     /// resident data (`is_hole = false`), or `None` if `pool` is no longer present.
     fn sparse_run(&self, _pool: u64, _offset: u64, end: u64) -> Option<(bool, u64)> {
@@ -132,18 +132,18 @@ pub trait Title {
     fn write_pool(&self, _pool: u64, _offset: u64, _bytes: &[u8]) -> Result<bool, VkResult> {
         Ok(false)
     }
-    /// The card memory and offset in it that `page` is bound to, the same for every address that
+    /// the card memory and offset in it that `page` is bound to, the same for every address that
     /// shares the piece.
     fn piece_of(&self, _page: u64) -> Option<(u64, u64)> {
         None
     }
-    /// If `page` is bound to card memory, returns `(end, memory, delta)` where every address `a`
+    /// if `page` is bound to card memory, returns `(end, memory, delta)` where every address `a`
     /// in `[page, end)` maps to `(memory, a.wrapping_add(delta))`.
     fn piece_run(&self, page: u64) -> Option<(u64, u64, u64)> {
         let (memory, offset) = self.piece_of(page)?;
         Some((page.saturating_add(PAGE), memory, offset.wrapping_sub(page)))
     }
-    /// Bytes of card memory bound to addresses when `card` was last published.
+    /// bytes of card memory bound to addresses when `card` was last published.
     fn piece_bytes(&self) -> u64 {
         0
     }
@@ -211,7 +211,7 @@ pub enum Flushed {
 pub trait Copies {
     fn budget(&self) -> usize;
 
-    /// Reserves a host-cached staging slice of up to `want` bytes (at least `min_len`) directly
+    /// reserves a host-cached staging slice of up to `want` bytes (at least `min_len`) directly
     /// inside the copy ring so `Pages::stage` can write into it once without `Batch::staged`.
     fn reserve_direct(
         &mut self,
@@ -221,7 +221,7 @@ pub trait Copies {
         Ok(None)
     }
 
-    /// Submits a batch whose bytes were already staged into `[at, at + len)` via `reserve_direct`.
+    /// submits a batch whose bytes were already staged into `[at, at + len)` via `reserve_direct`.
     fn send_direct(
         &mut self,
         _at: u64,
@@ -343,9 +343,9 @@ struct Pages {
     claimed: Ranges,
     initialized: Ranges,
     announced: Ranges,
-    /// Landed bytes, or staged spans from in-place shadow updates whose send failed, that the
-    /// card has not been sent, at each address with a copy of them. They move with the copy and
-    /// are forgotten with it, so they name the piece's bytes whatever a bind does. An address
+    /// landed bytes, or staged spans from in-place shadow updates whose send failed, that the
+    /// card has not been sent, at each address with a copy of them. they move with the copy and
+    /// are forgotten with it, so they name the piece's bytes whatever a bind does. an address
     /// with no copy is sent whole or takes a copy, and what it owes, by a `Joined`.
     owed: Ranges,
     whole: WholePages,
@@ -518,7 +518,7 @@ pub fn written_unseen(store: morfin_linux::mem::Store, offset: u64, len: u64) {
     }
 }
 
-/// The title's owner ranges for the feed's census (`feed/census.rs`), as `tell` reads them.
+/// the title's owner ranges for the feed's census (`feed/census.rs`), as `tell` reads them.
 fn owners() -> census::Owners {
     census::Owners::new(
         &crate::um::asked_heap(),
@@ -570,7 +570,7 @@ pub struct Counts {
     pub unread: u64,
 }
 
-// Page range and the start of its bytes in Batch::staged.
+// page range and the start of its bytes in Batch::staged.
 type Segment = (u64, u64, usize);
 
 struct Shadow {
@@ -606,7 +606,7 @@ struct Batch {
     alias_patches: Vec<Shadow>,
 }
 
-/// A page to send, how, and the pool bytes it showed when planned.
+/// a page to send, how, and the pool bytes it showed when planned.
 type Work = (u64, Kind, Option<(u64, u64)>);
 
 #[cfg(target_arch = "x86_64")]
@@ -654,7 +654,7 @@ struct Planned {
 
 impl Planned {
     fn refresh_card(&mut self, title: &dyn Title) {
-        // A bind can change both the view and its piece between batches.
+        // a bind can change both the view and its piece between batches.
         let generation = title.card_generation();
         if generation.is_none() || generation != self.card_generation {
             self.card = title.card(0, u64::MAX);
@@ -665,7 +665,7 @@ impl Planned {
 
 #[derive(Default)]
 struct StageScratch {
-    /// End of the current contiguous `Kind::Whole` run in `work`, cached across batches of one
+    /// end of the current contiguous `Kind::Whole` run in `work`, cached across batches of one
     /// flush so multi-batch uploads do not re-scan remaining work.
     whole_run_end: u64,
     staged: FxHashMap<(u64, u64), Range<usize>>,
@@ -798,7 +798,7 @@ impl Batch {
             .is_some_and(|&(prev, len)| prev + len == at && len < MAX_ZERO_FILL)
     }
 
-    /// Maximum zero-fill bytes that can be appended starting at `at` without exceeding
+    /// maximum zero-fill bytes that can be appended starting at `at` without exceeding
     /// `MAX_REGIONS` or the per-batch zero-fill cap (4x staging budget, minimum `MIN_ZERO_FILL`),
     /// bounding both single-submit size and `Shown` lock hold time on resident-zero runs.
     fn zero_room(&self, at: u64, budget: usize) -> u64 {
@@ -1007,7 +1007,7 @@ unsafe fn diff_and_snapshot_page_avx2<const IN_PLACE: bool>(
         _mm256_xor_si256,
     };
 
-    // A nested fn does not inherit the outer `target_feature`, and `ymm_reg` needs AVX enabled
+    // a nested fn does not inherit the outer `target_feature`, and `ymm_reg` needs AVX enabled
     // here; `inline(always)` cannot be combined with `target_feature`, but the only caller is
     // the AVX2 function above, so plain `inline` still inlines it.
     #[inline]
@@ -1066,7 +1066,7 @@ unsafe fn diff_and_snapshot_page_avx2<const IN_PLACE: bool>(
             changed_nonzero,
             _mm256_or_si256(_mm256_or_si256(s0, s1), _mm256_or_si256(s2, s3)),
         );
-        // SAFETY: `base + 128 <= out.len()`. When `IN_PLACE`, `was` is an exclusively owned,
+        // SAFETY: `base + 128 <= out.len()`. when `IN_PLACE`, `was` is an exclusively owned,
         // pairwise-disjoint shadow page of `PAGE` bytes whose cache lines are already L1-hot.
         unsafe {
             _mm256_storeu_si256(out_ptr.add(base).cast(), s0);
@@ -1126,15 +1126,15 @@ unsafe fn diff_and_snapshot_page_avx2<const IN_PLACE: bool>(
     _mm256_testz_si256(changed_nonzero, changed_nonzero) == 0
 }
 
-/// The pool offsets the CPU wrote since the last flush, by pool, each with whether it was found
+/// the pool offsets the CPU wrote since the last flush, by pool, each with whether it was found
 /// without the watch.
 type Marked = Vec<(u64, u64, bool)>;
 
-/// The bytes of pages that may join an initialized piece, read before the CPU's writes are
+/// the bytes of pages that may join an initialized piece, read before the CPU's writes are
 /// scanned, with the pool page each shows.
 type Baselines = HashMap<u64, ((u64, u64), Vec<u8>)>;
 
-/// What a `Taken` earlier in a bind would wipe from the source of a later `Joined`, and the
+/// what a `Taken` earlier in a bind would wipe from the source of a later `Joined`, and the
 /// sources the bind gives a new piece.
 #[derive(Default)]
 struct Kept {
@@ -1168,7 +1168,7 @@ impl Pages {
         written: &Marked,
         baselines: &Baselines,
     ) {
-        // Holds are kept to one bind, which ends with its `Given` entries, so an earlier bind's
+        // holds are kept to one bind, which ends with its `Given` entries, so an earlier bind's
         // `Taken` cannot lend a replaced pool's shadow to a later one.
         let mut start = 0;
         while start < changes.len() {
@@ -1191,7 +1191,7 @@ impl Pages {
         written: &Marked,
         baselines: &Baselines,
     ) {
-        // The piece still holds what was sent through a source its bind took away. A source the
+        // the piece still holds what was sent through a source its bind took away. a source the
         // bind gives a new piece lends nothing it holds by its `Joined`: an earlier `Joined` may
         // have given it its new piece's shadow, which the old piece's joiners must not take.
         let mut wiped = Ranges::default();
@@ -1226,7 +1226,7 @@ impl Pages {
         for &change in changes {
             self.change(change, title, &kept, written, baselines, false);
         }
-        // A holder the bind leaves in place was sent everything its piece was. One the bind took
+        // a holder the bind leaves in place was sent everything its piece was. one the bind took
         // away may have been passed over by the flush the bind interrupted, so its copy is lent
         // last, to the pages no other holder gave one.
         for &change in changes {
@@ -1260,7 +1260,7 @@ impl Pages {
                 }
             }
             Change::Joined { at, from, len } => {
-                // A page another holder already gave a shadow keeps it, so a page bound to a piece
+                // a page another holder already gave a shadow keeps it, so a page bound to a piece
                 // with several holders takes, slice by slice, the first that has one.
                 for offset in (0..len).step_by(PAGE as usize) {
                     let (src, dst) = (from + offset, at + offset);
@@ -1321,7 +1321,7 @@ impl Pages {
     }
 
     /// `page` joined a piece whose bytes the feed keeps no copy of: the pool's bytes read before
-    /// the scan are taken as sent, so the CPU's later writes are compared with them. A write
+    /// the scan are taken as sent, so the CPU's later writes are compared with them. a write
     /// before the read is found by the scan, and such a page is left to be sent whole.
     fn taken_as_sent(&mut self, page: u64, written: &Marked, baselines: &Baselines) {
         let Some(((pool, offset), bytes)) = baselines.get(&page) else {
@@ -1342,7 +1342,7 @@ impl Pages {
         if self.initialized.0.is_empty() {
             return read;
         }
-        // A page that keeps its copy through the changes takes no holder's.
+        // a page that keeps its copy through the changes takes no holder's.
         let mut cleared = Ranges::default();
         for &change in changes {
             if let Change::Fresh(at, len) | Change::Taken(at, len) = change {
@@ -1377,8 +1377,8 @@ impl Pages {
         read
     }
 
-    /// Bytes landed in `pool` past the watch: every copy of them is owed them.
-    /// Claimed pages (`initialized`) lack a copy to mark. `Provider::claim` has no production caller.
+    /// bytes landed in `pool` past the watch: every copy of them is owed them.
+    /// claimed pages (`initialized`) lack a copy to mark. `Provider::claim` has no production caller.
     fn landed(&mut self, pool: u64, from: u64, to: u64) {
         let holders: Vec<(u64, u64)> = self.shadows.holders(pool, from, to).collect();
         for (offset, page) in holders {
@@ -1577,7 +1577,7 @@ impl Pages {
         self.card_views = generation.zip(card);
     }
 
-    /// A page joining a piece is read before the CPU's writes are scanned, and the changes run
+    /// a page joining a piece is read before the CPU's writes are scanned, and the changes run
     /// after: a write lands in the scan, which leaves the page whole, or after the read, where
     /// the next scan finds it different from what was taken as sent.
     #[cfg(test)]
@@ -1636,7 +1636,7 @@ impl Pages {
         let mut claimed_idx = 0usize;
         for view in &card_views {
             let from = view.offset(view.at);
-            // A copy of other bytes than the address shows is forgotten by a change not yet read.
+            // a copy of other bytes than the address shows is forgotten by a change not yet read.
             if has_owed {
                 for (at, end) in self.owed.over(view.at, view.end) {
                     for page in pages(at, end) {
@@ -1650,7 +1650,7 @@ impl Pages {
                 }
             }
             let end = from + (view.end - view.at);
-            // A miss leaves a clean gap between dirty keys. Views can revisit it in any order.
+            // a miss leaves a clean gap between dirty keys. views can revisit it in any order.
             if sparse && (view.pool, from) > lower && (view.pool, end) <= upper {
                 continue;
             }
@@ -1775,7 +1775,7 @@ impl Pages {
                     push_planned(pb, kb);
                     j += 1;
                 } else {
-                    // Prefer non-Announced on tie, matching `(page, matches!(kind, Kind::Announced))`.
+                    // prefer non-Announced on tie, matching `(page, matches!(kind, Kind::Announced))`.
                     let chosen = if matches!(ka, Kind::Announced) { kb } else { ka };
                     push_planned(pa, chosen);
                     i += 1;
@@ -1897,8 +1897,8 @@ impl Pages {
         let first = planned.card.partition_point(|view| view.end <= first_page);
         let mut views = planned.card[first..].iter().copied().peekable();
         let mut saw_unwatched = false;
-        // Two regions of one copy must not write the same card bytes, so a run already staged
-        // through another address of the same piece is not staged again. That address's copy
+        // two regions of one copy must not write the same card bytes, so a run already staged
+        // through another address of the same piece is not staged again. that address's copy
         // takes the staged bytes, which a CPU write between the two reads may have changed.
         scratch.clear_batch();
         let mut diff = Ranges::default();
@@ -1994,7 +1994,7 @@ impl Pages {
                 next += 1;
                 continue;
             };
-            // A bind since the plan gave the address other bytes: the plan's reason to send does
+            // a bind since the plan gave the address other bytes: the plan's reason to send does
             // not hold for them, and the bind's changes say what they need.
             if planned != Some((view.pool, view.offset(page))) {
                 if let Kind::Changed {
@@ -2009,7 +2009,7 @@ impl Pages {
                 continue;
             }
 
-            // Fast path for contiguous `Kind::Whole` sparse memfd holes: skip `pread` and emit
+            // fast path for contiguous `Kind::Whole` sparse memfd holes: skip `pread` and emit
             // coalesced GPU zero-fills for runs >= `MIN_ZERO_FILL` (or extending an active fill).
             // `scratch.whole_run_end` persists across batches so multi-batch flushes stay O(N).
             if matches!(kind, Kind::Whole) {
@@ -2063,14 +2063,14 @@ impl Pages {
                     } else if let Some((at, _)) = self.claimed.over(page, chunk_end).next() {
                         chunk_end = chunk_end.min(at);
                     }
-                    // Round down to whole pages in case a claimed boundary or end was unaligned.
+                    // round down to whole pages in case a claimed boundary or end was unaligned.
                     chunk_end = page + ((chunk_end - page) / PAGE) * PAGE;
                     let piece_info = title.piece_run(page);
                     let mut try_fill = false;
                     let mut fill_piece: Option<(u64, u64, u64)> = None;
                     match piece_info {
                         None => {
-                            // Unbound piece: only fill if this extends an active fill or reaches
+                            // unbound piece: only fill if this extends an active fill or reaches
                             // `MIN_ZERO_FILL` (not possible for a single unbound page unless
                             // extending an active fill).
                             if batch.extends_zero(page) {
@@ -2130,7 +2130,7 @@ impl Pages {
                             }
                         }
                     }
-                    // Small (< MIN_ZERO_FILL) hole or alias overlap: stage zero bytes through the
+                    // small (< MIN_ZERO_FILL) hole or alias overlap: stage zero bytes through the
                     // normal single `vkCmdCopyBuffer` path without calling `title.read`.
                     let piece = piece_info.map(|(_, mem, delta)| (mem, page.wrapping_add(delta)));
                     page_copy.fill(0);
@@ -2634,7 +2634,7 @@ impl Pages {
 
                 let announced;
                 let mut shadow_slot = None;
-                // A full named page reads through the mapping instead of `pread` and skips the diff,
+                // a full named page reads through the mapping instead of `pread` and skips the diff,
                 // still sending the whole page even when it matches the CPU shadow.
                 let runs = if !no_named
                     && self.named(page).any(|range| range == (page, page + PAGE))
@@ -2720,7 +2720,7 @@ impl Pages {
                 continue;
             }
 
-            // Batched contiguous `title.read` into `read_buf`.
+            // batched contiguous `title.read` into `read_buf`.
             let in_cache = read_pages > 0
                 && view.pool == read_pool
                 && view.delta == read_delta
@@ -2802,7 +2802,7 @@ impl Pages {
             let buf_at = (page - read_base) as usize;
             let now_slice = &read_buf[buf_at..buf_at + PAGE as usize];
 
-            // Resident all-zero `Kind::Whole` run: emit GPU zero-fill only when extending an
+            // resident all-zero `Kind::Whole` run: emit GPU zero-fill only when extending an
             // active fill or covering >= `MIN_ZERO_FILL` contiguous all-zero pages, so scattered
             // single zero pages stay on the single `vkCmdCopyBuffer` path.
             if matches!(kind, Kind::Whole) && shadows::zero(now_slice) {
@@ -3005,7 +3005,7 @@ impl Pages {
                         vac.insert(segments.clone());
                     }
                 }
-                // A later sparse fill can alias any copy. Its page stays in whole until sent().
+                // a later sparse fill can alias any copy. its page stays in whole until sent().
                 if !self.whole.is_empty() {
                     out.scratch.record_nonzero(mem, off);
                 }
@@ -3050,7 +3050,7 @@ impl Pages {
         true
     }
 
-    /// Keeps in-place shadow snapshots after an unsent batch and marks only the staged spans as
+    /// keeps in-place shadow snapshots after an unsent batch and marks only the staged spans as
     /// owed, so the retry picks up newer CPU writes without overwriting card writes in the gaps.
     fn retry_in_place(&mut self, batch: &Batch) {
         let mut regions = batch.regions.iter().peekable();
@@ -3364,7 +3364,7 @@ impl<C: Copies, W: Watch> Feed<C, W> {
         result.map(|()| stored)
     }
 
-    /// Batched [`Self::card_wrote`]: acquires `Feed::inner` and `held` in bounded chunks,
+    /// batched [`Self::card_wrote`]: acquires `Feed::inner` and `held` in bounded chunks,
     /// returning per-span outcomes and continuing past individual span errors so one failure
     /// never drops later spans.
     pub fn card_wrote_batch(
@@ -3459,7 +3459,7 @@ impl<C: Copies, W: Watch> Feed<C, W> {
         {
             pages.landed(pool, offset, end);
         }
-        // A taken or fresh view loses only earlier announcements, including retries. A join needs
+        // a taken or fresh view loses only earlier announcements, including retries. a join needs
         // all surviving writes before it can take the pool's current bytes as sent.
         changes.retain(|&change| {
             match change {
@@ -3677,7 +3677,7 @@ impl<C: Copies, W: Watch> Feed<C, W> {
 impl<W: Watch> Feed<VkCopies, W> {
     /// # Safety
     ///
-    /// As [`VkCopies::destroy`].
+    /// as [`VkCopies::destroy`].
     pub unsafe fn destroy(&self) {
         self.last.store(0, Ordering::Release);
         unsafe { self.inner().copies.destroy() };

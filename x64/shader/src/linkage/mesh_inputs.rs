@@ -1,7 +1,7 @@
 use super::Signature;
 use crate::native::{PS_INPUT_ATTR1_VALID, PS_INPUT_FLAT, PS_INPUT_FP16, PsInput, Usage, VsOutput};
 
-// Native pixel attributes are compacted independently of mesh exports. The
+// native pixel attributes are compacted independently of mesh exports. the
 // signature rows survive that compaction, even for packed pairs of half rows.
 pub(super) fn controls(
     outputs: &[VsOutput],
@@ -62,7 +62,7 @@ pub(super) fn controls(
         }
         moved |= input.attr != out.param;
     }
-    // Packed rows also need distinct low and high interpolation locations
+    // packed rows also need distinct low and high interpolation locations
     // when the parameter numbers happen to match.
     if !moved && !inputs.iter().any(|i| i.fp16 && !i.flat) {
         return None;
@@ -70,7 +70,7 @@ pub(super) fn controls(
     words.into_iter().collect()
 }
 
-// Multiple semantics can share a register. Never move one without verifying
+// multiple semantics can share a register. never move one without verifying
 // the other lanes, and leave layouts requiring a swizzle to the default path.
 fn matching_row(src: &[Signature<'_>], dst: &[Signature<'_>], row: u8) -> Option<u8> {
     let mut mask = 0;

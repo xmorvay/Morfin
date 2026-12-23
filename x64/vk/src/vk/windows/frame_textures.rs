@@ -1,4 +1,4 @@
-//! The bridge supplies linear mip footprints. Only local, optimal-tiling
+//! the bridge supplies linear mip footprints. only local, optimal-tiling
 //! images backed by the PengVIn texture heap reach the frame descriptor sets.
 use super::*;
 use crate::vk::interop::{EXTERNAL, TextureUpload, sampled_mapping};
@@ -37,8 +37,8 @@ impl<'a> FrameTextures<'a> {
             let ImageSource::Transfer(u) = &sampled.source else {
                 return Err(unsupported("expected linear texture input"));
             };
-            // The map lives only for this upload, and no new source Arc can
-            // be allocated during this phase. Equal shapes need not share data.
+            // the map lives only for this upload, and no new source Arc can
+            // be allocated during this phase. equal shapes need not share data.
             let key = Arc::as_ptr(u);
             let (image, view) = if let Some(&pair) = handles.get(&key) {
                 pair
@@ -161,7 +161,7 @@ fn submit(ctx: &VkContext, batch: &[Transfer]) -> Result<(), VkError> {
                 ..unsafe { zeroed() }
             });
         }
-        // SAFETY: the producing queue has retired. Transfers retain the source
+        // SAFETY: the producing queue has retired. transfers retain the source
         // storage until the single batch fence and the frame retains the views.
         unsafe {
             let mut dep = VkDependencyInfo {
@@ -208,7 +208,7 @@ pub(super) fn check(
     use crate::vk::composition_test::fill_frame_buffer;
     use windows::Win32::Graphics::{Direct3D12::*, Dxgi::Common::*};
     let heap = DeviceTextureHeap::new(ctx);
-    // Unaligned rows, a BC7 array with sub-block mip tails, and a volume.
+    // unaligned rows, a BC7 array with sub-block mip tails, and a volume.
     for (format, kind, w, h, n, levels, block, bpp) in [
         (29, D3D12_RESOURCE_DIMENSION_TEXTURE2D, 35, 11, 1, 5, 1, 4),
         (99, D3D12_RESOURCE_DIMENSION_TEXTURE2D, 64, 32, 3, 7, 4, 16),

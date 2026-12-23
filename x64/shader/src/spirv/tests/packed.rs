@@ -57,7 +57,7 @@ fn a_packed_integer_op_reads_a_float_inline_constant_as_its_f32_word() {
         let body = body(name, &[Arg::Code(code), Arg::V(2)], [data, 0, 0], mods);
         assert_eq!((interpreted(&body), translated(&body)), (want, want), "{name}, inline code {code}");
     }
-    // The f16 ops take the half encoding; the evaluator has no f16 arithmetic.
+    // the f16 ops take the half encoding; the evaluator has no f16 arithmetic.
     for (name, code, data, want) in [("v_pk_add_f16", 242, 0x4000_3800, 0x4200_3800), ("v_pk_mul_f16", 243, 0x3800_bc00, 0xb800_8000)] {
         let body = body(name, &[Arg::Code(code), Arg::V(2)], [data, 0, 0], mods);
         assert_eq!(interpreted(&body), want, "{name}, inline code {code}");

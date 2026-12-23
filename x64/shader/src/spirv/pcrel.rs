@@ -27,15 +27,15 @@ const PER_LANE: u32 = 0x8000_0000;
 
 const LANE_PAIRS: u32 = 0x4000_0000;
 
-/// On a high word's pair: the address is the root plus a 64-bit value that nothing bounds, its carry
-/// taken. Where in the root it points is not known, but it is the same place wherever the root is.
+/// on a high word's pair: the address is the root plus a 64-bit value that nothing bounds, its carry
+/// taken. where in the root it points is not known, but it is the same place wherever the root is.
 const ADRIFT: u32 = 0x2000_0000;
 
 fn adrift(pair: Option<u32>) -> bool {
     pair.is_some_and(|p| p < NO_LANE && p & ADRIFT != 0)
 }
 
-/// The pair without `ADRIFT`.
+/// the pair without `ADRIFT`.
 fn anchored(pair: Option<u32>) -> Option<u32> {
     pair.map(|p| if p < NO_LANE { p & !ADRIFT } else { p })
 }
@@ -134,14 +134,14 @@ const EITHER_WORD: u8 = 2;
 /// EXEC's level at the program's start, where not every lane may be on.
 const LAUNCHED: u32 = 1;
 
-/// The level of every lane of the quads that have a lane of `LAUNCHED`.
+/// the level of every lane of the quads that have a lane of `LAUNCHED`.
 const QUADS: u32 = 0x4000_0000;
 
-/// The lanes on at the program's start.
+/// the lanes on at the program's start.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Start {
     Every,
-    /// One at least. A pixel wave is launched for its covered pixels.
+    /// one at least. a pixel wave is launched for its covered pixels.
     Some,
     Any,
 }
@@ -170,8 +170,8 @@ fn finite_span(v: Val) -> Option<(f32, f32)> {
     (a.is_finite() && b.is_finite()).then_some((a, b))
 }
 
-// For 1 + a*b, a product in [-1, 0] keeps the sum in [0, 1] even if
-// rounded separately or flushed. Both endpoints are exactly representable.
+// for 1 + a*b, a product in [-1, 0] keeps the sum in [0, 1] even if
+// rounded separately or flushed. both endpoints are exactly representable.
 fn unit_complement(a: Val, b: Val, neg: u8) -> bool {
     let (Some((a0, a1)), Some((b0, b1))) = (finite_span(a), finite_span(b)) else {
         return false;
@@ -588,8 +588,8 @@ impl State {
         }
     }
 
-    /// A write breaks comparisons and arithmetic links to the old value. A shifted
-    /// value still has its original upper bound. A plain write changes only active lanes.
+    /// a write breaks comparisons and arithmetic links to the old value. a shifted
+    /// value still has its original upper bound. a plain write changes only active lanes.
     fn unlink(&mut self, reg: u8, everywhere: bool) {
         for s in &mut self.s {
             if let Val::Test(id, _) = *s
@@ -640,7 +640,7 @@ impl State {
         }
     }
 
-    /// The same EXEC under another name: `exec`, one level below the first `shared` levels. The
+    /// the same EXEC under another name: `exec`, one level below the first `shared` levels. the
     /// lanes of the last shared level that are not in EXEC are those of the levels between, none if
     /// EXEC is that level itself.
     fn rename_exec(&mut self, exec: u32, shared: usize) {
@@ -671,7 +671,7 @@ impl State {
 #[derive(Debug, Default)]
 pub(crate) struct CodeReads {
     sites: HashSet<usize>,
-    /// The sites among them whose every byte is not proven the program's.
+    /// the sites among them whose every byte is not proven the program's.
     unbounded: HashSet<usize>,
     pub base: usize,
     pub words: Vec<u32>,
@@ -682,8 +682,8 @@ impl CodeReads {
         self.sites.contains(&offset)
     }
 
-    /// Whether the load at `offset` may read beside the program: one whose index nothing bounds.
-    /// Every other load is proven to lie inside it.
+    /// whether the load at `offset` may read beside the program: one whose index nothing bounds.
+    /// every other load is proven to lie inside it.
     pub fn may_read_beside(&self, offset: usize) -> bool {
         self.unbounded.contains(&offset)
     }
@@ -732,7 +732,7 @@ struct Swap {
     y: u8,
     dwords: u8,
     first: usize,
-    /// Only scalar instructions lie between the three steps, so no VGPR a saved compare ranged
+    /// only scalar instructions lie between the three steps, so no VGPR a saved compare ranged
     /// is written before the compare is put back.
     scalar_between: bool,
 }
@@ -774,7 +774,7 @@ impl Root {
 pub(crate) struct Site {
     pub root: u8,
     pub lowest: usize,
-    /// Nothing bounds its index on some path to it: it may read beside the program.
+    /// nothing bounds its index on some path to it: it may read beside the program.
     unbounded: bool,
 }
 
@@ -843,7 +843,7 @@ fn intern(chain: Vec<u32>) -> u32 {
     CHAINS.with(|c| c.borrow_mut().id(chain))
 }
 
-// Bit 8 distinguishes unsigned bounds from float bits. The low byte is the VGPR.
+// bit 8 distinguishes unsigned bounds from float bits. the low byte is the VGPR.
 const UNSIGNED: u32 = 1 << 8;
 
 /// (Tagged VGPR, lowest, highest) triples valid in every lane whose bit is set.
@@ -915,9 +915,9 @@ pub(crate) enum Wave {
     PossiblyPaired64,
 }
 
-// Native broadcasts use the first set bit of EXEC (lane zero if empty).
-// Paired lowering can use different half-wave paths for different reads.
-// Tag each run above the 64 explicit lane numbers and stop at an EXEC write.
+// native broadcasts use the first set bit of EXEC (lane zero if empty).
+// paired lowering can use different half-wave paths for different reads.
+// tag each run above the 64 explicit lane numbers and stop at an EXEC write.
 fn first_lane_runs(cfg: &Cfg, wave: Wave) -> HashMap<usize, u32> {
     let mut out = HashMap::new();
     if wave == Wave::PossiblyPaired64 {
@@ -936,7 +936,7 @@ fn first_lane_runs(cfg: &Cfg, wave: Wave) -> HashMap<usize, u32> {
                         run = None;
                     }
                 }
-                // Only a change of EXEC can change its first lane.
+                // only a change of EXEC can change its first lane.
                 Some(name) if !writes_exec(name, &i.fields(wave != Wave::W32), wave != Wave::W32) => {}
                 _ => run = None,
             }
@@ -1056,7 +1056,7 @@ fn constant(op: Operand) -> Option<u32> {
     }
 }
 
-// Input SGPR, multiplier and addend, with the ISA's 32-bit arithmetic.
+// input SGPR, multiplier and addend, with the ISA's 32-bit arithmetic.
 type Affine = Option<(u8, u32, u32)>;
 
 #[derive(Default)]
@@ -1095,7 +1095,7 @@ fn counter_bounds(cfg: &Cfg, wave64: bool) -> HashMap<usize, Bounds> {
     out
 }
 
-/// Each block of a loop with the registers it steps and their steps.
+/// each block of a loop with the registers it steps and their steps.
 type Counters = Vec<(usize, Vec<(u8, u32)>)>;
 
 fn counter_loop(
@@ -1139,7 +1139,7 @@ fn counter_loop(
         }
     }
     let (entry, first_block) = entry?;
-    // An initial jump to the latch skips the head on the first iteration. In this
+    // an initial jump to the latch skips the head on the first iteration. in this
     // two-block shape the latch dominates the head, which must return to the latch.
     let rotated = first_block != head;
     if rotated && (body.len() != 2 || preds[head] != [latch] || !preds[latch].contains(&head)) {
@@ -1147,7 +1147,7 @@ fn counter_loop(
     }
     let constant = |op: Option<&Operand>| op.copied().and_then(constant);
     let scalar = |op: Option<&Operand>| op.copied().and_then(scalar);
-    // The compare the back edge reads: the latch's last instruction that may write SCC. Vector
+    // the compare the back edge reads: the latch's last instruction that may write SCC. vector
     // instructions, scalar memory loads and the scalar ops of KEEPS_SCC leave it; any other scalar
     // instruction is taken as the writer, so an unknown one ends the search and is refused below.
     let compare = cfg.blocks[latch].insts.iter().rev().find(|i| {
@@ -1226,7 +1226,7 @@ fn counter_loop(
         }
         outs.insert(b, st);
     }
-    // At the test, compared = counter + bias. A taken branch completes
+    // at the test, compared = counter + bias. a taken branch completes
     // the iteration, possibly copying the temporary back with another add.
     let (counter, 1, bias) = outs.get(&latch)?[usize::from(compared)]? else { return None };
     if !rotated && counter != compared {
@@ -1237,14 +1237,14 @@ fn counter_loop(
     if source != counter || step == 0 {
         return None;
     }
-    // The counter's value on entry: its last write before the loop, looked for in the entry block
+    // the counter's value on entry: its last write before the loop, looked for in the entry block
     // and then back through blocks with exactly one predecessor, so every path into the loop runs it.
     let writes = |i: &Instruction, reg: u8| {
         let (mut read, mut write) = ([false; 128], [false; 128]);
         collect_sgpr_rw(&i.fields(wave64), i.name().unwrap_or(""), &mut read, &mut write);
         write[usize::from(reg)]
     };
-    // The counter the back edge compared must be the one the loop carries back: nothing after the
+    // the counter the back edge compared must be the one the loop carries back: nothing after the
     // compare may write it.
     let after = cfg.blocks[latch].insts.iter().skip_while(|i| i.offset != compare.offset).skip(1);
     if after.clone().any(|i| writes(i, compared)) {
@@ -1275,7 +1275,7 @@ fn counter_loop(
         return None;
     }
     let start = constant(init.first())?;
-    // Equality is modulo 2^32. Prove the first hit within one period
+    // equality is modulo 2^32. prove the first hit within one period
     // of the unsigned displacement, even if the counter crosses zero.
     let span = end.wrapping_sub(start.wrapping_add(bias));
     if span % step != 0 || (rotated && span == 0) {
@@ -1284,12 +1284,12 @@ fn counter_loop(
     Some(
         at.into_iter()
             .map(|(offset, st)| {
-                // The final comparison exits before executing the skipped head.
+                // the final comparison exits before executing the skipped head.
                 let distance = if rotated && offset < last { span - step } else { span };
                 let bounds = (0..128u8)
                     .filter_map(|r| match st[usize::from(r)] {
                         Some((h, scale, k)) if h == counter => {
-                            // Only the initial value may wrap. Every following
+                            // only the initial value may wrap. every following
                             // index must fit without wrapping through zero.
                             let initial = start.wrapping_mul(scale).wrapping_add(k);
                             initial.checked_add(distance.checked_mul(scale)?).map(|m| (r, m))
@@ -1385,9 +1385,9 @@ pub(crate) fn track(
             Root::ProgramCounter => {}
         }
     }
-    // A forward skip with a single-entry arm has no inputs other than
-    // the current branch and its fallthrough. On a loop revisit the old
-    // arm and merge reflect an earlier EXEC ancestry. Recompute both from
+    // a forward skip with a single-entry arm has no inputs other than
+    // the current branch and its fallthrough. on a loop revisit the old
+    // arm and merge reflect an earlier EXEC ancestry. recompute both from
     // the accumulated branch input so a saved mask stays tied to its lanes.
     let mut incoming = vec![0usize; n];
     for b in 0..n {
@@ -1400,7 +1400,7 @@ pub(crate) fn track(
     let mut ins: Vec<Option<State>> = vec![None; n];
     ins[0] = Some(entry);
     let mut joins = vec![0u32; n];
-    // Visit forward predecessors before their merge. Propagating a partial EXEC
+    // visit forward predecessors before their merge. propagating a partial EXEC
     // history down the shorter arm first can lose lane bounds at later joins.
     let mut queue = BTreeSet::from([0usize]);
     while let Some(b) = queue.pop_first() {
@@ -1417,7 +1417,7 @@ pub(crate) fn track(
             && incoming[arm] == 1 && incoming[taken] == 2
             && matches!(cfg.blocks[arm].term, Terminator::Jump(t) if t == taken)
         {
-            // `incoming` has no edges out of an indirect jump. Those go to a call's return block
+            // `incoming` has no edges out of an indirect jump. those go to a call's return block
             // only, which also counts its call, so neither of these two is one.
             debug_assert!(!returns.contains(&arm) && !returns.contains(&taken));
             ins[arm] = None;
@@ -1438,8 +1438,8 @@ pub(crate) fn track(
                 Terminator::Branch { cond_op: "s_cbranch_execnz", taken, not_taken } => s == taken && s != not_taken,
                 _ => false,
             };
-            // On the empty-mask edge, the current partition contributes
-            // no lanes to a later merge. Outer levels still hold inactive
+            // on the empty-mask edge, the current partition contributes
+            // no lanes to a later merge. outer levels still hold inactive
             // lanes, including lane zero for an empty readfirstlane.
             let empty = !live && st.depth > 1 && matches!(cfg.blocks[b].term,
                 Terminator::Branch { cond_op: "s_cbranch_execz" | "s_cbranch_execnz", taken, not_taken }
@@ -1544,7 +1544,7 @@ impl Analysis<'_> {
         next.push(marker);
         let (before, id) = (cur.exec, intern(next));
         let mut other = inc.clone();
-        // A register that holds EXEC on both paths holds it here too, whichever path it was.
+        // a register that holds EXEC on both paths holds it here too, whichever path it was.
         for (a, b) in cur.s.iter_mut().zip(&mut other.s) {
             if let (Val::Mask(x, true, w, l), Val::Mask(y, true, v, k)) = (*a, *b)
                 && x == cur.exec && y == inc.exec && w == v
@@ -1552,7 +1552,7 @@ impl Analysis<'_> {
                 (*a, *b) = (Val::Mask(id, true, w, l), Val::Mask(id, true, w, k));
             }
         }
-        // A register that only one path tracks has no lanes between the levels on the other either.
+        // a register that only one path tracks has no lanes between the levels on the other either.
         cur.track_registers_of(&other);
         other.track_registers_of(cur);
         cur.rename_exec(id, levels);
@@ -1666,7 +1666,7 @@ impl Analysis<'_> {
         }
     }
 
-    /// Bounds implied by a plain comparison of a VGPR with a constant.
+    /// bounds implied by a plain comparison of a VGPR with a constant.
     fn compare_test(st: &State, name: &str, v: &Valu) -> Option<u32> {
         let op = name.strip_prefix("v_cmpx_").or_else(|| name.strip_prefix("v_cmp_"))?;
         let modified = v.dpp.is_some() || v.sdwa.is_some() || v.clamp || v.omod != 0 || v.neg != 0 || v.abs != 0;
@@ -1685,7 +1685,7 @@ impl Analysis<'_> {
             return Some(tested(&[UNSIGNED | u32::from(reg), 1, u32::MAX]));
         }
         if matches!((op, swapped), ("gt_u32", true) | ("lt_u32", false)) {
-            // Capture the bound on each existing quotient now. Reusing the dividend
+            // capture the bound on each existing quotient now. reusing the dividend
             // after this compare cannot change the quotient or its saved mask.
             let last = c.checked_sub(1)?;
             let mut bounds = Vec::new();
@@ -1702,7 +1702,7 @@ impl Analysis<'_> {
         if !c.is_finite() {
             return None;
         }
-        // NaNs fail these comparisons. Widen for denormals flushed to zero.
+        // NaNs fail these comparisons. widen for denormals flushed to zero.
         let (lo, hi) = match (op, swapped) {
             ("lt" | "le", false) | ("gt" | "ge", true) => (f64::NEG_INFINITY, c),
             ("gt" | "ge", false) | ("lt" | "le", true) => (c, f64::INFINITY),
@@ -1855,7 +1855,7 @@ impl Analysis<'_> {
                 self.child(st, old, id);
                 false
             }
-            // The launched lanes are all among their whole quads.
+            // the launched lanes are all among their whole quads.
             "s_and" if let (Some(x), Some(y)) = (m(0), m(1))
                 && x.1 && y.1
                 && let Some(launched) = match (x.0 == quads, y.0 == quads) {
@@ -1881,7 +1881,7 @@ impl Analysis<'_> {
                 let current = op == "s_andn2_wrexec" || m(1).is_some_and(|y| y.1 && y.0 == old);
                 let parent = |x: (u32, bool, bool)| chain(old).split_last().is_some_and(|(_, p)| p == chain(x.0));
                 match m(0) {
-                    // The saved lanes that EXEC is not, with EXEC exactly one level below them:
+                    // the saved lanes that EXEC is not, with EXEC exactly one level below them:
                     // the else side, held by the level before the last until now.
                     Some(x) if op != "s_andn2_saveexec" && x.1 && current && parent(x) => {
                         for l in st.v.values_mut() {
@@ -2194,8 +2194,8 @@ impl Analysis<'_> {
                             ),
                         });
                     }
-                    // The address's place in the program is the title's data, so no analysis can
-                    // bound it. The whole program is kept: each byte of it reads as it is. What is
+                    // the address's place in the program is the title's data, so no analysis can
+                    // bound it. the whole program is kept: each byte of it reads as it is. what is
                     // beside the program in memory is no part of it, and reads 0.
                     _ if takes_unbounded
                         && adrift(hf)
@@ -2460,7 +2460,7 @@ impl Analysis<'_> {
                 self.buffer(st, inst, name, data, addr, rsrc, soffset, (offset, offen, idxen, format.is_some()))?;
                 let (written, kept) = loaded(name, &exec_fields);
                 if let Some(d) = written {
-                    // A UNORM typed load returns each component in [0, 1], a missing one 0 or 1,
+                    // a UNORM typed load returns each component in [0, 1], a missing one 0 or 1,
                     // never NaN.
                     let unorm = name.starts_with("tbuffer_load_format")
                         && !name.contains("d16")
@@ -2588,8 +2588,8 @@ impl Analysis<'_> {
                 1 => {
                     let mut both = read(sw.x);
                     both.extend(read(sw.y));
-                    // A compare's bound is unlinked from the live registers when a VGPR it
-                    // ranged is written. The saved copy is out of that write's reach.
+                    // a compare's bound is unlinked from the live registers when a VGPR it
+                    // ranged is written. the saved copy is out of that write's reach.
                     if !sw.scalar_between {
                         for v in both.iter_mut().filter(|v| matches!(v, Val::Test(..))) {
                             *v = Val::Data;
@@ -2640,7 +2640,7 @@ impl Analysis<'_> {
                 Self::sbounded(n, &s).unwrap_or_default()
             }
             "s_and_b32" | "s_and_b64" if let Some(words) = self.and_tests(&s, dwords) => words,
-            // Bitwise operations cannot carry between words. SCC still depends on both.
+            // bitwise operations cannot carry between words. SCC still depends on both.
             "s_and_b64" | "s_or_b64" => (0..2).map(|k| s(0, k).derived(at, s(1, k))).collect(),
             "s_movk_i32" => vec![kimm],
             "s_cmov_b32" => vec![old(0).join(s(0, 0)).decided(at, cond)],
@@ -2769,7 +2769,7 @@ impl Analysis<'_> {
         let src = |i: usize| word(i, 0);
         let direct = v.dpp.is_none() && v.sdwa.is_none() && !v.clamp && v.omod == 0;
         let plain = direct && v.neg == 0 && v.abs == 0;
-        // Absolute value is the identity on a non-negative range (up to signed zero).
+        // absolute value is the identity on a non-negative range (up to signed zero).
         let unchanged = direct && v.neg == 0 && matches!(name, "v_sub_f32" | "v_fma_f32")
             && (0..3).all(|i| v.abs & (1 << i) == 0 || finite_span(src(i)).is_some_and(|(a, _)| a >= 0.0));
         let acc = v.dst.filter(|_| accumulates(name));
@@ -2880,7 +2880,7 @@ impl Analysis<'_> {
                 let max = most(src(1)).unwrap_or(u32::MAX) >> by;
                 (vec![Val::Shifted(*reg, by as u8, max)], Val::Data)
             }
-            // The clamp belongs to the instruction. Include the implicit accumulator
+            // the clamp belongs to the instruction. include the implicit accumulator
             // in the dependency check even though the output lies in [0, 1].
             "v_fmac_f32" | "v_max_f32" if v.clamp && v.dpp.is_none() && v.sdwa.is_none() && !generic(st).tracked() => {
                 (vec![range(0.0, 1.0)], Val::Data)
@@ -3031,7 +3031,7 @@ impl Analysis<'_> {
         }
     }
 
-    /// A VGPR times a positive normal constant, into another VGPR: a link a compare on the
+    /// a VGPR times a positive normal constant, into another VGPR: a link a compare on the
     /// product can narrow the factor through.
     fn scaled(st: &State, v: &Valu) -> Option<Val> {
         let (Some(Operand::Vector { reg: d, .. }), [a, b]) = (v.dst, v.src.as_slice()) else {
@@ -3084,15 +3084,15 @@ impl Analysis<'_> {
                 _ => return None,
             },
             "v_and_b32" | "v_min_u32" => m(0).min(m(1)),
-            // The signed median lies between any two operands, even when
-            // the third is negative. Only nonnegative bounds fit Upto.
+            // the signed median lies between any two operands, even when
+            // the third is negative. only nonnegative bounds fit Upto.
             "v_med3_i32" | "v_med3_u32" => {
                 let mut limits = (0..3).filter_map(k).filter(|&x| x <= i32::MAX as u32);
                 u64::from(limits.next()?.max(limits.next()?))
             }
             "v_or_b32" | "v_xor_b32" => ones(b(0).max(b(1))),
             "v_and_or_b32" => ones(b(0).min(b(1)).max(b(2))),
-            // OR is not monotone in either operand. Cover every possible set bit
+            // OR is not monotone in either operand. cover every possible set bit
             // and keep the shift wide so overflow cannot yield a smaller bound.
             "v_lshl_or_b32" => (ones(b(0)) << (k(1)? & 31)) | ones(b(2)),
             "v_lshlrev_b32" => m(1) << shift(0)?,
@@ -3121,12 +3121,12 @@ impl Analysis<'_> {
                 }
                 // sqrt is monotone on [0, 1], and the console's is exact at 1. Vulkan lets a host's be
                 // a few ULP over, where 1 - sqrt(x) is negative and its own root a NaN, which no
-                // range holds. The emitted load checks its offset against the code it embeds, and reads 0
+                // range holds. the emitted load checks its offset against the code it embeds, and reads 0
                 // outside that.
                 let hi = if b == 1.0 { 1.0 } else { up(loose(f64::from(b).sqrt(), 1.0)) };
                 return Some(vec![range(0.0, hi)]);
             }
-            // Float ranges and constants: the products' extremes plus the addend's ends, moved outward
+            // float ranges and constants: the products' extremes plus the addend's ends, moved outward
             // past any rounding mode, fused or not, with denormals flushed.
             "v_fma_f32" | "v_fmaak_f32" | "v_mul_f32" | "v_mul_legacy_f32" if (0..3).any(|i| matches!(src(i), Val::Range(..))) => {
                 let span = |i: usize| {
@@ -3191,13 +3191,13 @@ impl Analysis<'_> {
         Some(vec![Val::Upto(max as u32)])
     }
 
-    /// A compare's lanes ANDed with anything untracked keep only lanes where it held.
+    /// a compare's lanes ANDed with anything untracked keep only lanes where it held.
     fn and_tests(&self, s: &dyn Fn(usize, u8) -> Val, dwords: u8) -> Option<Vec<Val>> {
         (0..dwords)
             .map(|k| match (s(0, k), s(1, k)) {
                 (Val::Test(a, w), Val::Test(b, x)) if w == x => Some(Val::Test(both(a, b), w)),
                 (Val::Test(a, w), o) | (o, Val::Test(a, w)) if !o.tracked() => Some(Val::Test(a, w)),
-                // A wave32 compare writes only the low mask word, even when a
+                // a wave32 compare writes only the low mask word, even when a
                 // subsequent scalar AND operates on the full register pair.
                 (a, b) if k == 1 && !self.wave64 && !a.tracked() && !b.tracked() => Some(Val::Data),
                 _ => None,
@@ -3284,8 +3284,8 @@ impl Analysis<'_> {
         Ok(())
     }
 
-    // A second load can use the first table's contents as one-based indices.
-    // Inspect every possible dword, including gaps. Unaligned loads can splice
+    // a second load can use the first table's contents as one-based indices.
+    // inspect every possible dword, including gaps. unaligned loads can splice
     // adjacent words and therefore cannot use this proof.
     fn positive_table(&self, st: &State, addr: &Operand) -> Option<Val> {
         let (Val::Lo(r, _, lf), Val::Hi(q, _, hf)) = (Self::val(st, addr, 0), Self::val(st, addr, 1)) else {
@@ -3329,7 +3329,7 @@ impl Analysis<'_> {
             let scratch = enc == Encoding::Scratch || name.starts_with("scratch_");
             // LLVM's GFX10 decoder rejects a global SADDR of 0x7F (EXEC_HI) as an invalid
             // encoding; the interpreter adds EXEC_HI and s128 to the one VGPR offset, which the
-            // lowering takes alone. Neither address is one this bounds.
+            // lowering takes alone. neither address is one this bounds.
             let undefined = !scratch && matches!(saddr, Some(Operand::Scalar { code: 127, .. }));
             let saddr = saddr.filter(|s| {
                 !matches!(s, Operand::Scalar { code, .. } if *code == NULL || *code == 127 && scratch)
@@ -3433,7 +3433,7 @@ fn loaded(name: &str, fields: &Fields) -> (Option<Operand>, Option<Operand>) {
     }
 }
 
-/// Whether a lane that is on may keep its old word: its row or bank is masked off, or its source lane
+/// whether a lane that is on may keep its old word: its row or bank is masked off, or its source lane
 /// is off or out of the row and nothing asks for a 0 in its place.
 fn skips_lanes(dpp: Dpp) -> bool {
     match dpp {
@@ -3448,7 +3448,7 @@ fn keeps_part(name: &str, fields: &Fields) -> bool {
             v.dpp.is_some_and(skips_lanes)
                 || name.starts_with("v_permlane")
                 // SDWA padding and sign extension replace every unused
-                // bit. Only a partial destination with UNUSED_PRESERVE
+                // bit. only a partial destination with UNUSED_PRESERVE
                 // takes any bits from the old word.
                 || v.sdwa.is_some_and(|s| s.dst_sel != 6 && s.dst_unused == 2)
                 || v.opsel & 8 != 0
@@ -3579,7 +3579,7 @@ fn sum(at: u32, kind: Sum, a: Val, b: Val, carry_in: Option<Val>, lanes: bool) -
             let link = floor.zip(moved).map(|(f, _)| Link {
                 before: f.pair,
                 after: pair,
-                // From outside the root it would have needed a carry that the high word did not take.
+                // from outside the root it would have needed a carry that the high word did not take.
                 exact: x.is_some_and(|x| within_root(root, x)),
                 sub,
             });
@@ -3660,7 +3660,7 @@ mod tests {
         out
     }
 
-    /// Refuses a load whose place in the program nothing bounds, to ask what is bounded.
+    /// refuses a load whose place in the program nothing bounds, to ask what is bounded.
     fn bounded_only<T>(f: impl FnOnce() -> T) -> T {
         UNBOUNDED.with(|c| c.set(false));
         let out = f();
@@ -3752,7 +3752,7 @@ mod tests {
         assert!(why.contains("may read past the end of the code"), "{why}");
         let why = translated(&y, 16, false, [8, 5, 1], 2).unwrap_err();
         assert!(why.contains("may read past the end of the code"), "{why}");
-        // With one id asked for, the hardware leaves v1 unknown.
+        // with one id asked for, the hardware leaves v1 unknown.
         assert!(translated(&y, 4100, false, [8, 4, 1], 1).is_err());
     }
 
@@ -3887,7 +3887,7 @@ mod tests {
         let data = 4 * 17;
         assert_eq!(loop_start(0, 4, CSELECT_S4, EQ), Some(data));
         assert_eq!(loop_start(2, 8, CSELECT_S4, EQ), Some(data));
-        // One turn: the first compare already meets the end.
+        // one turn: the first compare already meets the end.
         assert_eq!(loop_start(2, 4, CSELECT_S4, EQ), Some(data));
         assert_eq!(loop_start(0, 5, CSELECT_S4, EQ), None);
         assert_eq!(loop_start(0, 4, 0xBE82_030C, EQ), None);
@@ -3895,9 +3895,9 @@ mod tests {
         assert_eq!(loop_start(0, 4, 0xBF85_FFF4, EQ), None);
     }
 
-    /// A counter loop as the underwater fog pixel shader has it: the counter set before an
+    /// a counter loop as the underwater fog pixel shader has it: the counter set before an
     /// `s_cbranch_execz` that splits the entry off its block (`split`), and words after the
-    /// compare (`tail`) before the back edge. The table load, its floor (or None), as loop_start.
+    /// compare (`tail`) before the back edge. the table load, its floor (or None), as loop_start.
     fn split_loop_start(split: bool, end: u32, tail: &[u32]) -> Option<usize> {
         let mut words = vec![0xBE84_0380]; // s_mov_b32 s4, 0
         let execz = split.then(|| {
@@ -4282,7 +4282,7 @@ mod tests {
             .concat()
         };
         let scalar = [op("s_mov_b32", S(20), &[S(21)])];
-        // Another register's quotient, up to 4095, which the first compare said nothing of.
+        // another register's quotient, up to 4095, which the first compare said nothing of.
         let quotient = [op("v_lshrrev_b32", V(4), &[k(20), V(6)])];
         bounded_by(&index(&[], &[]), 4);
         bounded_by(&index(&scalar, &scalar), 4);
@@ -4409,7 +4409,7 @@ mod tests {
 
     #[test]
     fn scaled_counter_crossing_zero_bounds_only_the_rebased_index() {
-        // s4 = -2, 0, 2. Only 5*s4 + 10 is nonnegative on every visit.
+        // s4 = -2, 0, 2. only 5*s4 + 10 is nonnegative on every visit.
         let check = |bias, size| {
             let mut words = vec![
                 0xBE82_1F00, 0x8002_FF02, 0, 0x8203_8003,
@@ -4441,7 +4441,7 @@ mod tests {
 
     #[test]
     fn rotated_loop_skips_the_head_on_the_exit_test() {
-        // The head sees s4 = 0..11 or s6 = 3, 7. The exit values never index the table.
+        // the head sees s4 = 0..11 or s6 = 3, 7. the exit values never index the table.
         for (grouped, size) in [(false, 12), (true, 8)] {
             let words = rotated_loop(grouped);
             rotated_reads(&words, size).unwrap();
@@ -4605,7 +4605,7 @@ mod tests {
         assert_eq!(memory.get(&LOOP_OUTPUT), Some(&expected));
     }
 
-    /// A program that loads a dword, a word and a byte of its own code at the program counter plus
+    /// a program that loads a dword, a word and a byte of its own code at the program counter plus
     /// the 64-bit index in memory at `INDEX`, and stores the three at `LOADED`.
     fn unbounded_load_program() -> Vec<u8> {
         use crate::harness::asm::Arg::{Lit, S, V};
@@ -4627,7 +4627,7 @@ mod tests {
                 vec![0xDC70_8008, 0x007D_0800], // global_store_dword v[0:1], v8, off offset:8
                 vec![S_ENDPGM],
             ],
-            // The last bytes of the program, each its own value.
+            // the last bytes of the program, each its own value.
             vec![vec![0xA4A3_A2A1, 0xB4B3_B2B1]],
         ]);
         words.iter().flatten().flat_map(|w| w.to_le_bytes()).collect()
@@ -4636,7 +4636,7 @@ mod tests {
     const INDEX: u64 = 0x3000_0000;
     const LOADED: u64 = 0x3000_0100;
 
-    /// What the console's interpreter loads for the program's address `at` (the program at 0, and 0
+    /// what the console's interpreter loads for the program's address `at` (the program at 0, and 0
     /// in the memory beside it, as the translation has it).
     fn console_loads(code: &[u8], at: i64) -> [u32; 3] {
         use crate::gfx10::exec::{EXEC, Host, Machine, Program, Wave};
@@ -4659,7 +4659,7 @@ mod tests {
             }
         }
 
-        // The program counter the index is added to is the second dword's address.
+        // the program counter the index is added to is the second dword's address.
         let program = Program::new(code, false).unwrap();
         let mut wave = Wave::new(0);
         wave.s[usize::from(EXEC)] = 1;
@@ -4675,12 +4675,12 @@ mod tests {
         let module = crate::spirv::translate_gfx10_to_spirv(&code, &loop_address_options()).unwrap();
         super::super::tests::assert_spirv_valid(&module.as_bytes());
         let end = code.len() as i64;
-        // Around the first and the last byte, where a load lies half inside; inside, at every
+        // around the first and the last byte, where a load lies half inside; inside, at every
         // alignment; and far outside, where only all 64 bits of the address tell it from inside.
         let places = (-5..6).chain(end - 6..end + 5).chain([end / 2, end / 2 + 1, 1 << 32, (1 << 32) + 8, -(1 << 32), i64::MIN, i64::MAX - 3]);
         let mut inside = 0;
         for at in places {
-            // The bytes the program has, independently of both interpreters.
+            // the bytes the program has, independently of both interpreters.
             let byte = |k: i64| at.checked_add(k).and_then(|a| usize::try_from(a).ok()).and_then(|a| code.get(a)).copied().unwrap_or(0);
             let bytes = |n: i64| (0..n).fold(0u32, |v, k| v | u32::from(byte(k)) << (8 * k));
             let want = [bytes(4), bytes(2), bytes(1)];
@@ -4696,7 +4696,7 @@ mod tests {
         assert!(inside >= 16, "{inside} places read program bytes");
     }
 
-    /// How many 64-bit arithmetic right shifts `words` (a SPIR-V module) has: one per load of the
+    /// how many 64-bit arithmetic right shifts `words` (a SPIR-V module) has: one per load of the
     /// program's code that is read byte for byte, and none in a load read under one check.
     fn wide_arithmetic_shifts(words: &[u32]) -> usize {
         const TYPE_INT: u32 = 21;
@@ -4719,7 +4719,7 @@ mod tests {
     fn only_a_load_nothing_bounds_pays_for_the_bytes_beside_the_program() {
         use crate::harness::asm::Arg::V;
         let unbounded = unbounded_load_program();
-        // The same three loads by an index the code gives: 8, inside the program.
+        // the same three loads by an index the code gives: 8, inside the program.
         let mut bounded = unbounded.clone();
         let index: Vec<u8> = cat(&[vec![
             op("v_mov_b32", V(12), &[k(8)]),
@@ -4731,7 +4731,7 @@ mod tests {
         .flatten()
         .flat_map(|w| w.to_le_bytes())
         .collect();
-        // After s_getpc_b64 and the two moves that make the index's address.
+        // after s_getpc_b64 and the two moves that make the index's address.
         let from = 4 + 8 + 4;
         assert_eq!(index.len(), 16, "the two global loads' size");
         bounded[from..from + 16].copy_from_slice(&index);
@@ -4744,7 +4744,7 @@ mod tests {
         assert_eq!(shifts(&unbounded).0, 3, "a dword, a word and a byte, each read byte for byte");
         let (none, module) = shifts(&bounded);
         assert_eq!(none, 0, "loads proven inside the program are read under one check");
-        // And they read the program's bytes at 4 + 8.
+        // and they read the program's bytes at 4 + 8.
         let mut memory = HashMap::new();
         super::super::tests::simt::run_workgroup(&module.words, 1, &mut memory);
         let want = u32::from_le_bytes(bounded[12..16].try_into().unwrap());
@@ -4891,7 +4891,7 @@ mod tests {
                 gap,
                 vec![READFIRSTLANE_S9_V9],
             ];
-            // No first-lane read executes on an empty pixel mask.
+            // no first-lane read executes on an empty pixel mask.
             let skip = ops.iter().map(Vec::len).sum::<usize>() + S_LOAD_S8.len();
             let (code, load) = table_load(&cat(&[vec![vec![0xBF88_0000 | skip as u32]], ops.to_vec()]));
             let cfg = Cfg::build(&code, true, 0).unwrap();

@@ -1,4 +1,4 @@
-/// The control bit of a driver's SMEM shadow mask: one bit in 38..=46, as the driver ABI gives it.
+/// the control bit of a driver's SMEM shadow mask: one bit in 38..=46, as the driver ABI gives it.
 fn smem_shadow_control_bit(mask: u64) -> Option<u32> {
     (mask.is_power_of_two() && (38..=46).contains(&mask.trailing_zeros())).then(|| mask.trailing_zeros())
 }

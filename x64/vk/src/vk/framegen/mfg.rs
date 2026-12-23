@@ -1,8 +1,8 @@
 //! FSR multi-frame generation: AMD's frame generation with the MFG shim in front of AMD's DLL (it exports
 //! `ffxMfgMaxGeneratedFrames`), driven by PengVIn's own frame generation presenter ([`super::super::dlssg`]) rather
-//! than AMD's swapchain. Per present, recorded into the presenter's command buffer: the frame is configured, prepared
+//! than AMD's swapchain. per present, recorded into the presenter's command buffer: the frame is configured, prepared
 //! from the presenter's copies of the title's depth and motion vectors, and generated, N frames in one dispatch (the
-//! shim re-runs AMD's last compositor pass per extra frame, each at its own time k/(N+1)). The presenter draws the
+//! shim re-runs AMD's last compositor pass per extra frame, each at its own time k/(N+1)). the presenter draws the
 //! planes and HUD over each frame and paces them, as it does for DLSS-G and XeFG.
 
 use std::ffi::c_void;
@@ -31,7 +31,7 @@ static LEAN: AtomicU32 = AtomicU32::new(2);
 static DECISIVE: AtomicU32 = AtomicU32::new(1);
 static FAILED: AtomicBool = AtomicBool::new(false);
 
-/// The shim stands in front of AMD's DLL (already given to [`super::serve`]): it generates up to `max` frames a
+/// the shim stands in front of AMD's DLL (already given to [`super::serve`]): it generates up to `max` frames a
 /// dispatch, and takes its lean and decisive through these setters.
 pub fn bind(max: u32, set_lean: SetU32, set_decisive: SetU32) {
     if SHIM.set(Shim { max: max.clamp(1, 4), set_lean, set_decisive }).is_ok() {
@@ -40,7 +40,7 @@ pub fn bind(max: u32, set_lean: SetU32, set_decisive: SetU32) {
     }
 }
 
-/// The shim's lean (how hard a generated frame leans to its nearer real frame) and decisiveness; live.
+/// the shim's lean (how hard a generated frame leans to its nearer real frame) and decisiveness; live.
 pub fn tune(lean: u32, decisive: u32) {
     LEAN.store(lean, Ordering::Relaxed);
     DECISIVE.store(decisive, Ordering::Relaxed);
@@ -53,7 +53,7 @@ pub fn tune(lean: u32, decisive: u32) {
     }
 }
 
-/// The most frames one dispatch generates; `None` without the shim.
+/// the most frames one dispatch generates; `None` without the shim.
 pub fn max() -> Option<u32> {
     SHIM.get().map(|s| s.max)
 }
@@ -63,7 +63,7 @@ pub fn available() -> bool {
     FNS.get().is_some() && !FAILED.load(Ordering::Acquire)
 }
 
-/// Whether PengVIn's presenter can generate `shown` frames per rendered frame via AMD's DLL
+/// whether PengVIn's presenter can generate `shown` frames per rendered frame via AMD's DLL
 /// (2x works with AMD's stock DLL alone; 3x and up require the MFG shim).
 pub fn available_for(shown: u32) -> bool {
     available() && (shown <= 2 || SHIM.get().is_some())
@@ -102,7 +102,7 @@ struct DispatchFrameGeneration {
 
 const _: () = assert!(size_of::<DispatchFrameGeneration>() == 312);
 
-/// One frame's inputs, as the presenter holds them (images in GENERAL).
+/// one frame's inputs, as the presenter holds them (images in GENERAL).
 pub(crate) struct Frame<'a> {
     pub depth: (VkImage, [u32; 8]),
     pub motion: (VkImage, [u32; 8]),
@@ -116,12 +116,12 @@ pub(crate) struct Frame<'a> {
     pub metres: f32,
     pub camera: [[f32; 3]; 4],
     pub reset: bool,
-    /// The real frame, hudless, and the images generated into, all `size` in `format`.
+    /// the real frame, hudless, and the images generated into, all `size` in `format`.
     pub back: VkImage,
     pub outputs: &'a [VkImage],
 }
 
-/// An FFX frame generation context of PengVIn's own, for one display size and format.
+/// an FFX frame generation context of PengVIn's own, for one display size and format.
 pub(crate) struct Engine {
     context: *mut c_void,
     size: [u32; 2],
@@ -174,7 +174,7 @@ impl Engine {
         self.hdr == hdr && self.size == size && super::surface_format(format) == Some(self.format) && render[0] <= self.max_render[0] && render[1] <= self.max_render[1]
     }
 
-    /// Records the generation of `f.outputs.len()` frames between the last real frame and `f.back` into `cmd`.
+    /// records the generation of `f.outputs.len()` frames between the last real frame and `f.back` into `cmd`.
     pub(crate) fn generate(&mut self, cmd: VkCommandBuffer, f: &Frame<'_>) -> Result<(), String> {
         let fns = fns()?;
         let count = f.outputs.len();
@@ -217,7 +217,7 @@ impl Engine {
             near: f.near,
             far: f.far,
             fov: f.fov,
-            // The title gives its upscaler 0; its world is in metres.
+            // the title gives its upscaler 0; its world is in metres.
             metres: if f.metres > 0.0 { f.metres } else { 1.0 },
             depth: input(f.depth),
             motion: input(f.motion),

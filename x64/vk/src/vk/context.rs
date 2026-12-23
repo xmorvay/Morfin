@@ -224,7 +224,7 @@ pub struct UmFeatures {
     pub rect_list: u32,
     pub memory_wait: bool,
     pub gfx_version: u32,
-    /// The driver answers `vkCmdSetQuadMaskPENGVIN`.
+    /// the driver answers `vkCmdSetQuadMaskPENGVIN`.
     pub quad_mask: bool,
 }
 
@@ -310,7 +310,7 @@ pub struct VkContext {
 
     pub api_version: u32,
     pub device_name: String,
-    /// The selected physical device's `VkPhysicalDeviceProperties::vendorID`.
+    /// the selected physical device's `VkPhysicalDeviceProperties::vendorID`.
     pub vendor_id: u32,
     pub(super) pci_address: Option<[u32; 4]>,
     pub extensions: VkExtensions,
@@ -369,7 +369,7 @@ pub struct VkContext {
 }
 
 // SAFETY: All non-thread-safe Vulkan handles (queues, descriptor sampler cache, um_anchor)
-// are guarded by Mutex / OnceLock. Device/Instance handles are thread-safe per Vulkan spec.
+// are guarded by Mutex / OnceLock. device/Instance handles are thread-safe per Vulkan spec.
 unsafe impl Send for VkContext {}
 unsafe impl Sync for VkContext {}
 
@@ -1197,7 +1197,7 @@ impl VkContext {
         en_fault.second = VK_FALSE;
         let mut en_clock = q_clock;
         en_clock.pNext = std::ptr::null_mut();
-        // Each has one feature; `second` is past the driver's struct and stays zero.
+        // each has one feature; `second` is past the driver's struct and stays zero.
         let mut en_present_id = q_present_id;
         en_present_id.pNext = std::ptr::null_mut();
         en_present_id.second = VK_FALSE;
@@ -1395,7 +1395,7 @@ impl VkContext {
             exts.compute_derivative_groups = [q_derivatives.second != 0, q_derivatives.enabled != 0];
             chain_en!(en_derivatives);
         }
-        // Preset M's dot2 stages accumulate f16 pairs in f32 and use packed int8 products.
+        // preset M's dot2 stages accumulate f16 pairs in f32 and use packed int8 products.
         let mut en_dot2 = VkPhysicalDeviceShaderMixedFloatDotProductFeaturesVALVE {
             sType: q_dot2.sType,
             shaderMixedFloatDotProductFloat16AccFloat32: VK_TRUE,
@@ -2034,7 +2034,7 @@ impl VkContext {
         Some((*budgets.get(heap)?, *usages.get(heap)?))
     }
 
-    /// Every heap's budget and usage (`VK_EXT_memory_budget`), from one
+    /// every heap's budget and usage (`VK_EXT_memory_budget`), from one
     /// `vkGetPhysicalDeviceMemoryProperties2`: a probe that needs several heaps no longer asks the
     /// driver once per heap. `None` without the extension.
     pub fn heap_budgets(&self) -> Option<([u64; 16], [u64; 16])> {
@@ -2113,7 +2113,7 @@ impl VkContext {
         self.create_buffer_families(size, usage, memory_props, bda, &[], u32::MAX)
     }
 
-    #[allow(dead_code)] // Wired in U34 Part 2.
+    #[allow(dead_code)] // wired in U34 Part 2.
     #[track_caller]
     pub fn create_shared_buffer(
         &self,
@@ -2461,8 +2461,8 @@ impl VkContext {
         Ok(out)
     }
 
-    /// In ABI 2 the tag's CPU maps and the card's view are separate (`radv_um.h`):
-    /// `alias_map` reaches the CPU, this reaches the card, and a title range needs both. On a
+    /// in ABI 2 the tag's CPU maps and the card's view are separate (`radv_um.h`):
+    /// `alias_map` reaches the CPU, this reaches the card, and a title range needs both. on a
     /// driver whose facts are ABI 1, or on `VK_LAYER_PENGVIN_um`, the tag already shows the range
     /// to the card and this does nothing.
     pub fn alias_bind(
@@ -3049,7 +3049,7 @@ pub fn parse_gpu(text: &str) -> Option<(u32, u32)> {
     Some((hex(vendor)?, hex(device)?))
 }
 
-/// A card Vulkan can play on, for the launcher's picker.
+/// a card Vulkan can play on, for the launcher's picker.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Adapter {
     pub vendor: u32,
@@ -3057,11 +3057,11 @@ pub struct Adapter {
     pub name: String,
     pub integrated: bool,
     pub local_vram_mib: u64,
-    /// The engine's own preference: a discrete card over an integrated one, then the most card memory.
+    /// the engine's own preference: a discrete card over an integrated one, then the most card memory.
     pub preference: u64,
 }
 
-/// Every Vulkan 1.3 card the system driver shows, best first by the same preference a run uses when none is named.
+/// every Vulkan 1.3 card the system driver shows, best first by the same preference a run uses when none is named.
 /// shortcut: two cards of one model share `vendor:device`, so only the first of them can be picked; add the PCI
 /// bus address (VK_EXT_pci_bus_info) when someone has two.
 pub fn adapters() -> Vec<Adapter> {
@@ -3122,7 +3122,7 @@ pub fn adapters() -> Vec<Adapter> {
     found
 }
 
-/// The adapter `driver.gpu` names (if set), else the best-ranked adapter by `Adapter::preference`.
+/// the adapter `driver.gpu` names (if set), else the best-ranked adapter by `Adapter::preference`.
 pub fn selected_adapter() -> Option<Adapter> {
     let wanted = crate::settings::settings().card;
     adapters()
@@ -3147,7 +3147,7 @@ fn select_physical_device(
         (inst.enumerate_physical_devices)(instance, &mut count, devices.as_mut_ptr())
     })?;
 
-    // The launcher's GPU picker names one card through `driver.gpu`; the rest are passed over.
+    // the launcher's GPU picker names one card through `driver.gpu`; the rest are passed over.
     let wanted = crate::settings::settings().card;
     let mut best: Option<(u64, VkPhysicalDevice, VkPhysicalDeviceProperties)> = None;
     for &phys in &devices {

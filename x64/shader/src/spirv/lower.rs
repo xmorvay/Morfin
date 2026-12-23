@@ -56,7 +56,7 @@ pub(crate) enum TableCbvSlot {
     Software { base_var: u32, limit_var: u32 },
 }
 
-/// The registers a region wrote, so the dominator cache drops what the region changed.
+/// the registers a region wrote, so the dominator cache drops what the region changed.
 #[derive(Default, Clone, Copy)]
 pub(crate) struct WrittenRegs {
     sgpr: [u64; 2],
@@ -217,7 +217,7 @@ fn operand_has_lane_bool(
     wave64: bool,
     can_use_exec_bit: bool,
 ) -> Option<bool> {
-    // Returns `Some(uses_cache)` where `uses_cache` is true if this operand is a cached SGPR or EXEC.
+    // returns `Some(uses_cache)` where `uses_cache` is true if this operand is a cached SGPR or EXEC.
     match *op {
         Operand::Scalar { code, .. } if code == 126 && can_use_exec_bit => Some(true),
         Operand::Scalar { code, .. } if code < 108 && (!wave64 || code < 107) => {
@@ -275,18 +275,18 @@ pub(crate) struct LoweringCtx<'a> {
 
     pub(super) cache: HashMap<RegKey, u32>,
     pub(super) mbcnt_low: Option<(u32, u32, u32)>,
-    /// The translation flushes f32 denormal outputs itself: the host cannot declare
+    /// the translation flushes f32 denormal outputs itself: the host cannot declare
     /// `DenormFlushToZero` for f32 alone and has no probed partial hardware FTZ.
     pub(super) flush_f32: bool,
-    /// The translation flushes dirty f32 inputs via `fp_clean` whenever `DenormFlushToZero` is not
-    /// declared. Under probed partial hardware FTZ this stays enabled so preserving ops
+    /// the translation flushes dirty f32 inputs via `fp_clean` whenever `DenormFlushToZero` is not
+    /// declared. under probed partial hardware FTZ this stays enabled so preserving ops
     /// (`min`/`max`/`med3`/`floor`/`ceil`/`fract`) and any driver constant-folding to algebraic
     /// identities (`* 1.0`, `- 0.0`, `fma`) can never see or forward a denormal input.
     pub(super) flush_f32_inputs: bool,
     pub(super) fp_clean: super::fp_clean::FpClean,
     pub(super) flushed_f32: HashMap<(u32, u32), u32>,
     pub(super) flush_alias: HashMap<u32, u32>,
-    /// Fused results written unsettled, each owed its FLT_MIN decision when the group closes.
+    /// fused results written unsettled, each owed its FLT_MIN decision when the group closes.
     pub(super) fused_group: Vec<super::valu::PendingFused>,
     pub(super) fused_any: Option<u32>,
     pub(super) fused_grouping: bool,
@@ -298,7 +298,7 @@ pub(crate) struct LoweringCtx<'a> {
     pub(super) loop_xor: Option<(usize, u8)>,
     pub(super) tsharp_cache: HashMap<[u32; 3], [u32; 2]>,
     pub(super) tsharps: super::tsharp::Tsharps,
-    /// The card's word beside the console's, for a register that holds a moved word of a loaded T#, or a word of a
+    /// the card's word beside the console's, for a register that holds a moved word of a loaded T#, or a word of a
     /// loaded buffer descriptor.
     pub(super) card_words: [Option<u32>; 128],
 
@@ -430,9 +430,9 @@ pub(crate) struct LoweringCtx<'a> {
     pub(crate) pending_rfl: Vec<(u8, u32)>,
     pub(crate) coop_inline_depth: u32,
     pub(crate) w64_local_half: bool,
-    /// The flat `LocalSize` the group was given (`super::flat_local_size`), if any.
+    /// the flat `LocalSize` the group was given (`super::flat_local_size`), if any.
     pub(crate) flat_lanes: Option<u32>,
-    /// The wave plan (`super::wave_plan`) runs this 64-lane program as two 32-lane subgroups:
+    /// the wave plan (`super::wave_plan`) runs this 64-lane program as two 32-lane subgroups:
     /// the lowering is `Wave64::Native`'s, but a subgroup is 32 lanes, not 64.
     pub(crate) wave_halves: bool,
 
@@ -457,7 +457,7 @@ pub(crate) struct LoweringCtx<'a> {
     pub(crate) last_block: Option<usize>,
 }
 
-/// A no-LDS group can span two CUs on RADV and a barrier wait leaves stale CU L0/K$ lines (GFX12 defaults to CU scope):
+/// a no-LDS group can span two CUs on RADV and a barrier wait leaves stale CU L0/K$ lines (GFX12 defaults to CU scope):
 /// classes that may carry data between waves take device cache scope (`RAW_DESC_FLAG_COHERENT` / `Volatile`).
 fn resource_barrier_memory(cfg: &Cfg, opts: &ShaderOptions, workgroup: [u32; 3]) -> u32 {
     let wave = if opts.wave64 { 64 } else { 32 };
@@ -515,7 +515,7 @@ fn is_s36_light_proxy_ps(
         }
 }
 
-// CS_ScreenProbes_Inject (ea6671fd). Only this program has the three
+// CS_ScreenProbes_Inject (ea6671fd). only this program has the three
 // consecutive LDS reads and register assignments used by load_probe_record.
 fn is_s49_injection(program: &[u8], opts: &ShaderOptions) -> bool {
     use crate::native::{ResourceType, RootType, UsedResource};
@@ -557,7 +557,7 @@ fn is_s49_injection(program: &[u8], opts: &ShaderOptions) -> bool {
         && Sha256::digest(program)[..] == SHA256
 }
 
-// CS_BloomDownsampleKaris (7c125902). Only this program has the LDS address proof below.
+// CS_BloomDownsampleKaris (7c125902). only this program has the LDS address proof below.
 fn is_s83_bloom(program: &[u8], opts: &ShaderOptions) -> bool {
     use crate::native::{ResourceType, RootType, UsedResource};
     use sha2::{Digest, Sha256};
@@ -683,7 +683,7 @@ fn is_s46_raymarch(program: &[u8], opts: &ShaderOptions) -> bool {
         && Sha256::digest(program)[..] == SHA256
 }
 
-// CS_ComputeLuminanceBilateralGrid (c70680dd). The offsets, dead temporaries
+// CS_ComputeLuminanceBilateralGrid (c70680dd). the offsets, dead temporaries
 // and 64x64 tile bounds used by preload_s28_exposure are specific to this ABI.
 fn is_s28_grid(program: &[u8], opts: &ShaderOptions) -> bool {
     use crate::native::{ResourceType, RootType, UsedResource};
@@ -769,7 +769,7 @@ pub(crate) fn lower_program<'a>(
     for width in [16, 32, 64] {
         b.add_execution_mode(EXEC_MODE_SIGNED_ZERO_INF_NAN_PRESERVE, &[width]);
     }
-    // The console runs f32 with denormals flushed and keeps those of halves and doubles. A host
+    // the console runs f32 with denormals flushed and keeps those of halves and doubles. a host
     // that cannot take the mode for f32 alone gets the flush in the translation (`flush_f32`).
     if opts.target.declares_f32_flush() {
         b.add_capability(CAP_DENORM_FLUSH_TO_ZERO);
@@ -2830,7 +2830,7 @@ impl<'a> LoweringCtx<'a> {
             .emit_res(OP_GROUP_NON_UNIFORM_INVERSE_BALLOT, bool_ty, &[scope, mask])
     }
 
-    /// Returns whether the hardware subgroup lane `hw_index` (in the current 32-lane half under
+    /// returns whether the hardware subgroup lane `hw_index` (in the current 32-lane half under
     /// `Wave64::Paired`, or `0..63` under `Wave64::Native`) is active in `EXEC`, or `None` when
     /// `EXEC` is known all-active.
     pub(crate) fn exec_bit_of_hw_lane(&mut self, hw_index: u32) -> Option<u32> {
@@ -2984,7 +2984,7 @@ impl<'a> LoweringCtx<'a> {
         }
     }
 
-    /// Reads an operand as a 64-bit float (`f64`): GFX10 32-bit literal occupies the HIGH 32 bits of f64!
+    /// reads an operand as a 64-bit float (`f64`): GFX10 32-bit literal occupies the HIGH 32 bits of f64!
     pub fn read_op_f64(&mut self, op: &Operand) -> u32 {
         let f64_ty = self.b.ty_f64();
         match *op {
@@ -3361,9 +3361,9 @@ impl<'a> LoweringCtx<'a> {
                     let zero64 = self.b.const_u64(0);
                     let in_arena = self.b.emit_res(OP_U_LESS_THAN, bool_ty, &[base_va, arena_size]);
                     let room = self.b.emit_res(OP_I_SUB, u64_ty, &[arena_size, base_va]);
-                    // On NVIDIA a 64-bit select of (size - base) or zero can return
-                    // zero even for an in-range base. Clamp first, then mask the
-                    // 32-bit length. No load uses the wrapped room of an invalid base.
+                    // on NVIDIA a 64-bit select of (size - base) or zero can return
+                    // zero even for an in-range base. clamp first, then mask the
+                    // 32-bit length. no load uses the wrapped room of an invalid base.
                     limit64 = self.b.glsl(u64_ty, GLSL_U_MIN, &[limit64, room]);
                     let base_off = self.b.select(u64_ty, in_arena, base_va, zero64);
                     (self.b.emit_res(OP_I_ADD, u64_ty, &[arena, base_off]), Some(in_arena))
@@ -3685,7 +3685,7 @@ impl<'a> LoweringCtx<'a> {
         self.b.emit_res(OP_VECTOR_EXTRACT_DYNAMIC, u32_ty, &[quad, lane])
     }
 
-    /// The table's dword `word` (a signed 64-bit dword index from the table's base), or 0 where
+    /// the table's dword `word` (a signed 64-bit dword index from the table's base), or 0 where
     /// that dword is not one of the table's.
     fn code_dword_or_zero(&mut self, word: u32) -> u32 {
         let u32_ty = self.b.ty_u32();
@@ -3698,8 +3698,8 @@ impl<'a> LoweringCtx<'a> {
         self.b.select(u32_ty, inside, value, zero)
     }
 
-    /// The `bytes` bytes of the program's code at `addr_u64`, zero-extended. A load proven to lie
-    /// inside the program is read with one check of its offset ([`Self::code_load_inside`]). One
+    /// the `bytes` bytes of the program's code at `addr_u64`, zero-extended. a load proven to lie
+    /// inside the program is read with one check of its offset ([`Self::code_load_inside`]). one
     /// whose index nothing bounds is read byte for byte: each byte is the program's where the
     /// program has one at its address, and 0 where it has none, so a load that lies across the
     /// table's first or last byte still reads the bytes on the inside.
@@ -3713,7 +3713,7 @@ impl<'a> LoweringCtx<'a> {
         let zero = self.b.const_u32(0);
         let base = self.b.const_u64(self.code.base as u64);
         let rel = self.b.emit_res(OP_I_SUB, u64_ty, &[addr_u64, base]);
-        // The dword the first byte is in, counted from the table's base: negative just below it,
+        // the dword the first byte is in, counted from the table's base: negative just below it,
         // so the dword after one that ends at the base is the table's first.
         let two64 = self.b.const_u64(2);
         let word = self.b.emit_res(OP_SHIFT_RIGHT_ARITHMETIC, u64_ty, &[rel, two64]);
@@ -3809,7 +3809,7 @@ impl<'a> LoweringCtx<'a> {
         self.b.load_aligned(u32_ty, ptr, 4)
     }
 
-    /// Whether a load of title memory can be made whatever its address: the arena takes any.
+    /// whether a load of title memory can be made whatever its address: the arena takes any.
     pub(super) fn reads_cannot_fault(&self) -> bool {
         self.opts.target.addresses == super::Addresses::Rebased
             && self.harness.is_none()
@@ -3866,11 +3866,11 @@ impl<'a> LoweringCtx<'a> {
         id
     }
 
-    // The three reads share EXEC and have no intervening users. Compare
-    // both byte bases at once. For record i they are 12*i and 1024+8*i.
-    // At i=127 they are 1524 and 2040. At i=128 the second is 2048.
-    // Even for arbitrary bases passing this test, 2047+536 is below
-    // 3072. Otherwise preserve the per-word bounds and zero results.
+    // the three reads share EXEC and have no intervening users. compare
+    // both byte bases at once. for record i they are 12*i and 1024+8*i.
+    // at i=127 they are 1524 and 2040. at i=128 the second is 2048.
+    // even for arbitrary bases passing this test, 2047+536 is below
+    // 3072. otherwise preserve the per-word bounds and zero results.
     fn load_probe_record(&mut self) {
         let u = self.b.ty_u32();
         let boolean = self.b.ty_bool();
@@ -3915,13 +3915,13 @@ impl<'a> LoweringCtx<'a> {
         let c2 = self.b.const_u32(2);
         let dword_idx = self.b.emit_res(OP_SHIFT_RIGHT_LOGICAL, u32_ty, &[byte_addr, c2]);
         // S83 forms i = (LocalInvocationIndex & 0xc0) + mbcnt(-1).
-        // Each wave64 lane therefore has i <= 255 regardless of its XY.
-        // All addresses are aligned. Maximum starting byte by PC range:
+        // each wave64 lane therefore has i <= 255 regardless of its XY.
+        // all addresses are aligned. maximum starting byte by PC range:
         //   018c..01a4 stores           5128 + 12*i <= 8188
         //   01c4..01dc first RGB tile   2256 + 12*i <= 5316
         //   01f4..021c second RGB tile  5116 + 12*i <= 8176
         //   0254..028c weights          1092 +  4*i <= 2112
-        // Keep 01e4 and 0224..024c checked. Those would need a tighter
+        // keep 01e4 and 0224..024c checked. those would need a tighter
         // bound from the active XY mask and a specific subgroup mapping.
         if self.s83_bloom
             && matches!(self.at, 0x18c..=0x1a4 | 0x1c4..=0x1dc | 0x1f4..=0x21c | 0x254..=0x28c)
@@ -4109,7 +4109,7 @@ impl<'a> LoweringCtx<'a> {
                 }
             }
             ShaderStage::Vertex => {
-                // The console's vertex ABI: v0 the vertex index, v3 the instance index without the draw's offsets,
+                // the console's vertex ABI: v0 the vertex index, v3 the instance index without the draw's offsets,
                 // s2 the vertex offset and s3 the start instance; Vulkan's indices include them.
                 let draw_param = |ctx: &mut Self, builtin: u32| -> u32 {
                     ctx.b.add_capability(CAP_DRAW_PARAMETERS);
@@ -4910,7 +4910,7 @@ impl<'a> LoweringCtx<'a> {
         }
     }
 
-    /// True when the merged program running ([`super::VARIANT`]) is one of `mask`. A word past
+    /// true when the merged program running ([`super::VARIANT`]) is one of `mask`. a word past
     /// the last program is none of them, so a merged object dispatched with a wrong word runs
     /// only the shared instructions instead of shifting past 31.
     fn variant_in(&mut self, mask: u32) -> u32 {
@@ -5194,9 +5194,9 @@ impl<'a> LoweringCtx<'a> {
         }
     }
 
-    // One wave covers a tile. The first pixel is in bounds iff at least
+    // one wave covers a tile. the first pixel is in bounds iff at least
     // one lane in one of the 8x8 iterations samples the read-only inputs.
-    // Keep the original instructions so descriptor handling stays identical.
+    // keep the original instructions so descriptor handling stays identical.
     fn preload_s28_exposure(&mut self) -> Result<(), SpirvError> {
         let u = self.b.ty_u32();
         let flag = self.b.ty_bool();
@@ -5215,9 +5215,9 @@ impl<'a> LoweringCtx<'a> {
         self.b.branch_cond(active, load, end);
         self.b.label(load);
 
-        // v11:18 and s28:31 are dead on entry. Fetch texels 2 and 3 and
+        // v11:18 and s28:31 are dead on entry. fetch texels 2 and 3 and
         // the exposure scalar once before the loop reuses these registers.
-        // The first guest EXEC update (0xf0) is inside the loop.
+        // the first guest EXEC update (0xf0) is inside the loop.
         let saved = std::mem::replace(&mut self.exec_all, true);
         for inst in self.cfg.blocks.iter().flat_map(|b| &b.insts) {
             if matches!(inst.offset, 0x134 | 0x138 | 0x140 | 0x148 | 0x4a8 | 0x4ac | 0x4b0 | 0x4bc) {
@@ -5877,7 +5877,7 @@ impl<'a> LoweringCtx<'a> {
         }
         const MAX_SAVED_VGPRS: usize = 24;
         let coop_splits = self.w64.active() && self.w64_yield_splits_blocks();
-        // When paired wave64 yields can split blocks (`coop_yield` / `w64_hoist_yield`), any
+        // when paired wave64 yields can split blocks (`coop_yield` / `w64_hoist_yield`), any
         // hoisted instruction (including `Sop1` ballot producers such as `s_wqm_b32`/`s_wqm_b64`)
         // could split blocks mid-region and break dominance of saved pre-region VGPRs.
         if coop_splits && !plan.hoisted.is_empty() {
@@ -6018,7 +6018,7 @@ impl<'a> LoweringCtx<'a> {
         if !self.lane_bool_elision_enabled() {
             return None;
         }
-        // Paired-compute `lower_block_inst_slice` passes a truncated prefix of `blk.insts`
+        // paired-compute `lower_block_inst_slice` passes a truncated prefix of `blk.insts`
         // with the full block's `id` and `term`; skip elision when live-out does not match
         // the slice boundary.
         if self
@@ -6031,7 +6031,7 @@ impl<'a> LoweringCtx<'a> {
         }
         let n = insts.len();
         let can_use_exec_bit = self.can_use_exec_lane_bool();
-        // Forward pass: track which SGPRs are guaranteed to have a cached lane-bool in
+        // forward pass: track which SGPRs are guaranteed to have a cached lane-bool in
         // `lane_bool_cache` so SALU boolean mask ops can safely read them without ballots.
         let mut avail = [false; 128];
         let mut salu_eligible = vec![false; n];
@@ -6098,11 +6098,11 @@ impl<'a> LoweringCtx<'a> {
             }
         }
 
-        // Backward pass: start from exact inter-block SGPR/SCC liveness + block terminator reads.
+        // backward pass: start from exact inter-block SGPR/SCC liveness + block terminator reads.
         let mut uses = vec![[SgprMaskUse::LiveScalar; 128]; n + 1];
         let mut elide_salu = vec![false; n];
         let mut cache_salu = vec![false; n];
-        // Track downstream lane-bit demand by pair base (`b` for `(b, b+1)` in wave64, `b` in wave32).
+        // track downstream lane-bit demand by pair base (`b` for `(b, b+1)` in wave64, `b` in wave32).
         let mut lane_pair_live = [false; 128];
         let mut cur = if let Some(live_out) = self.sgpr_live_out.get(blk.id) {
             std::array::from_fn(|r| {
@@ -6167,9 +6167,9 @@ impl<'a> LoweringCtx<'a> {
             let mut sw = [false; 128];
             let (reads_scc, writes_scc) =
                 super::cfg::collect_liveness_rw(inst, &fields, name, self.wave64, &mut sr, &mut sw);
-            // In wave64, a write touching only one half of a live lane-mask pair invalidates
+            // in wave64, a write touching only one half of a live lane-mask pair invalidates
             // `lane_bool_cache[b]` at runtime, forcing downstream lane-bit consumers to reload
-            // both halves from scalar storage. Promote both halves to `LiveScalar` so neither
+            // both halves from scalar storage. promote both halves to `LiveScalar` so neither
             // this instruction nor the surviving half's producer elides scalar storage.
             if self.wave64 {
                 for b in 0..127 {
@@ -6248,7 +6248,7 @@ impl<'a> LoweringCtx<'a> {
                 scc_live = true;
             }
             if let Some((s0, s1)) = cache_salu_srcs {
-                // Propagate cache demand to SALU sources after killing `sw` so in-place ops
+                // propagate cache demand to SALU sources after killing `sw` so in-place ops
                 // like `s_and_b64 s[4:5], s[4:5], s[6:7]` keep `lane_pair_live[4]` live.
                 for op in std::iter::once(s0).chain(s1) {
                     if let Operand::Scalar { code, .. } = op {
@@ -6346,14 +6346,14 @@ impl<'a> LoweringCtx<'a> {
         }
     }
 
-    // Images read through a run-time slot load need a type check: that slot may not hold an image.
+    // images read through a run-time slot load need a type check: that slot may not hold an image.
     fn plan_checked_images(&mut self) {
         enum Op {
             Image(usize, usize),
             Write(usize),
             Load(usize, usize),
         }
-        // Decode every instruction once; the data flow below replays these.
+        // decode every instruction once; the data flow below replays these.
         let mut loads = 0;
         let mut ops: Vec<Vec<Op>> = Vec::with_capacity(self.cfg.blocks.len());
         for block in &self.cfg.blocks {
@@ -6378,7 +6378,7 @@ impl<'a> LoweringCtx<'a> {
                     && name.starts_with("s_load_")
                     && soffset != NULL
                 {
-                    // Only the aligned halves of the load are tagged, so a T# must start at one.
+                    // only the aligned halves of the load are tagged, so a T# must start at one.
                     for half in (0..usize::from(dwords)).step_by(8) {
                         block_ops.push(Op::Load(usize::from(code) + half, loads));
                         loads += 1;
@@ -6390,7 +6390,7 @@ impl<'a> LoweringCtx<'a> {
         if loads == 0 {
             return;
         }
-        // Per SGPR, the set of load halves that can be in it; sets only grow at merges.
+        // per SGPR, the set of load halves that can be in it; sets only grow at merges.
         let words = loads.div_ceil(64);
         let replay = |state: &mut [u64], block_ops: &[Op], found: &mut Vec<usize>| {
             for op in block_ops {
@@ -6891,7 +6891,7 @@ impl<'a> LoweringCtx<'a> {
         }
         self.in_region = true;
         self.exec_all = true;
-        // Precompute the last write index in `plan.region` for each lane-mask SGPR so
+        // precompute the last write index in `plan.region` for each lane-mask SGPR so
         // intermediate writes inside the region stay `LocalOnly` while a region-exiting
         // `LaneBitOnly` write gets `RegionPhiOnly`.
         let mut last_write_pos = [None::<usize>; 128];
@@ -7002,7 +7002,7 @@ impl<'a> LoweringCtx<'a> {
             && self.w64_yield_splits_blocks()
             && pending.values().any(|&(_, _, is_local, bool_only)| !bool_only && !is_local);
         if any_coop_yield {
-            // Spill merged predicates into pooled `Function` vars so cooperative yields inside
+            // spill merged predicates into pooled `Function` vars so cooperative yields inside
             // `w64_ballot` never leave SSA values live across switch-case boundaries.
             let mut pred_spill: HashMap<u32, u32> = HashMap::new();
             for (idx, &(pred_val, phi_val)) in merged.iter().enumerate() {
@@ -7085,7 +7085,7 @@ impl<'a> LoweringCtx<'a> {
             };
             self.write_sgpr(code, if half == 0 { lo } else { hi });
         }
-        // Populate `lane_bool_cache` only after all scalar writes complete so writing the
+        // populate `lane_bool_cache` only after all scalar writes complete so writing the
         // high half of a wave64 pair does not immediately evict the pair's low-half entry.
         for (code, pred) in cache_after_writes {
             self.lane_bool_cache.insert(code, pred);
@@ -7272,9 +7272,9 @@ impl<'a> LoweringCtx<'a> {
     }
 
     // s13 starts at zero and stops at 17 or 25. s15 is masked to one bit
-    // and selects the pattern in each table. The first 17 (x, y) pairs
+    // and selects the pattern in each table. the first 17 (x, y) pairs
     // start at program offset 0x3288 and the extra eight at 0x3208.
-    // The pinned program only contains offsets in -2..=2. Pack eight
+    // the pinned program only contains offsets in -2..=2. pack eight
     // signed nibbles per word so the search needs no code-buffer loads.
     fn s46_offset(&mut self, pc: usize) {
         let extra = pc >= 0x444;
@@ -7285,7 +7285,7 @@ impl<'a> LoweringCtx<'a> {
         let zero = self.b.const_u32(0);
         let parity = self.read_sgpr(15);
         let even = self.b.emit_res(OP_I_EQUAL, flag, &[parity, zero]);
-        // s18 receives x and s17 receives y. Read only the low four bits
+        // s18 receives x and s17 receives y. read only the low four bits
         // of each little-endian i32 and sign-extend after selecting a tap.
         let mut word = |start: usize| {
             let pair = [0, 1].map(|p| {

@@ -128,7 +128,7 @@ impl<'a> LoweringCtx<'a> {
             _ if self.tsharps.native.contains(&inst.offset) => t8,
             _ => self.title_tsharp_to_host(t8),
         };
-        // A computed heap slot may hold no image; hand the sampler a null T# then.
+        // a computed heap slot may hold no image; hand the sampler a null T# then.
         let host8 = if self.checked_images.contains(&inst.offset) {
             let (shift, eight, bool_ty) = (self.b.const_u32(28), self.b.const_u32(8), self.b.ty_bool());
             let top = self.b.emit_res(OP_SHIFT_RIGHT_LOGICAL, u32_ty, &[host8[3], shift]);
@@ -173,7 +173,7 @@ impl<'a> LoweringCtx<'a> {
             let is_lz = tokens.contains(&"lz");
             let has_clamp = tokens.contains(&"cl");
 
-            // Unpack GFX10 MIMG address sequence:
+            // unpack GFX10 MIMG address sequence:
             // [offset] [bias] [z_compare] [ddx, ddy] [coords] [lod] [clamp]
             let mut cursor = AddrCursor::new(&addr_words);
             let offset_packed = if has_offset {
@@ -567,8 +567,8 @@ impl<'a> LoweringCtx<'a> {
                     lo
                 }
             };
-            // In GFX10 image_atomic_cmpswap: vdata[0]=src(swap), vdata[1]=cmp.
-            // In RADV.raw_desc case 6 (nir_bindless_image_atomic_swap): data0=cmp, data1=swap.
+            // in GFX10 image_atomic_cmpswap: vdata[0]=src(swap), vdata[1]=cmp.
+            // in RADV.raw_desc case 6 (nir_bindless_image_atomic_swap): data0=cmp, data1=swap.
             let (data0, data1) = if is_cmpswap {
                 (value(self, words), value(self, 0))
             } else {
@@ -750,8 +750,8 @@ impl<'a> LoweringCtx<'a> {
         self.b.load(ty, var)
     }
 
-    /// The words of a scalar load as the console would have loaded them. A slot holds its T# in the card's layout, so
-    /// a load of one keeps the card's moved words beside registers that get the console's. The load may as well be of
+    /// the words of a scalar load as the console would have loaded them. a slot holds its T# in the card's layout, so
+    /// a load of one keeps the card's moved words beside registers that get the console's. the load may as well be of
     /// a V#, which has one layout and stays as it is.
     pub(super) fn loaded_tsharps(&mut self, offset: usize, dst: u8, words: &mut [u32]) {
         let Some(starts) = self.tsharps.loads.get(&offset).cloned() else {
@@ -770,7 +770,7 @@ impl<'a> LoweringCtx<'a> {
         }
     }
 
-    /// A scalar move of `dwords` registers takes the card's words along.
+    /// a scalar move of `dwords` registers takes the card's words along.
     pub(super) fn move_card_words(&mut self, offset: usize, dst: u8, src: u8) {
         let Some(moved) = self.tsharps.moves.get(&offset).cloned() else { return };
         let values: smallvec::SmallVec<[u32; 2]> = moved.iter().map(|&to| self.kept_word(src + (to - dst))).collect();
@@ -780,7 +780,7 @@ impl<'a> LoweringCtx<'a> {
         }
     }
 
-    /// Words 1 and 3 of a T# from the card's layout to the console's, as `HostGfx::title_tsharp`.
+    /// words 1 and 3 of a T# from the card's layout to the console's, as `HostGfx::title_tsharp`.
     fn console_fields(&mut self, [w1, w3]: [u32; 2]) -> [u32; 2] {
         let u32_ty = self.b.ty_u32();
         let bool_ty = self.b.ty_bool();
@@ -1015,7 +1015,7 @@ impl<'a> LoweringCtx<'a> {
             .collect();
         for r in 0..halves.len().div_ceil(2) {
             let reg = dst_reg.saturating_add(r as u8);
-            // An odd last channel leaves the register's high half as it was (RDNA2).
+            // an odd last channel leaves the register's high half as it was (RDNA2).
             let packed = match halves.get(2 * r + 1) {
                 Some(&hi) => self.b.emit_res(OP_BITFIELD_INSERT, u32_ty, &[halves[2 * r], hi, c16, c16]),
                 None => {
@@ -1094,7 +1094,7 @@ impl<'a> LoweringCtx<'a> {
                     None => halves,
                 };
                 let reg = dst_reg.saturating_add(r as u8);
-                // An odd last channel leaves the register's high half as it was (RDNA2).
+                // an odd last channel leaves the register's high half as it was (RDNA2).
                 let packed = if r * 2 + 1 < chans.len() {
                     packed
                 } else {

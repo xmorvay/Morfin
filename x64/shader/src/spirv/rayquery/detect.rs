@@ -747,7 +747,7 @@ pub(super) fn trace_tlas_source_bvh32(
         _ => (None, None),
     };
     let final_lo = base_lo_live.or(shr_lo);
-    // A second descriptor word the walk makes from a constant holds address bits 40..47 itself. The title then
+    // a second descriptor word the walk makes from a constant holds address bits 40..47 itself. the title then
     // never reads the shift's high word and reuses its register before a later walk of the same structure
     // (CS_RTDistantLODLightShadow: s_mov_b32 s23, s11 ahead of the third walk), so reading that register there
     // puts another value in bits 40..47 of the structure's address.
@@ -1050,7 +1050,7 @@ pub(super) fn find_bvh32_active_mask_and_preloop(
             if let Some(sa) = s_act
                 && let Some(sa_phi) = ir.trace_to_header_phi(sa, outer_header, outer_blocks)
             {
-                // Ensure `sa_phi` is actually an SGPR mask live at `outer_header` entry.
+                // ensure `sa_phi` is actually an SGPR mask live at `outer_header` entry.
                 if matches!(ir.val_reg(sa_phi), Reg::S(_)) {
                     let entry_act = ir.header_phi_entry_val(sa_phi, outer_blocks).unwrap_or(sa_phi);
                     let s_check = ir.strip_mov(entry_act);
@@ -1604,7 +1604,7 @@ pub(super) fn find_instance_block_info_bvh32(
     })
 }
 
-/// Unwraps redundant GFX10 24-bit sign-extension (`v_ashrrev_i32(8, v_lshlrev_b32(8, x))`)
+/// unwraps redundant GFX10 24-bit sign-extension (`v_ashrrev_i32(8, v_lshlrev_b32(8, x))`)
 /// and optional `v_and_b32(3, x)` / `v_mov_b32(x)` wrappers around a cull expression.
 fn unwrap_i24_sext(ir: &SsaProg, mut v: Value) -> Value {
     for _ in 0..4 {

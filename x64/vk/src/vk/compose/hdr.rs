@@ -27,7 +27,7 @@ impl HdrTransfer {
     pub(super) fn new(s: &mut Spirv, glsl: u32, float: u32, vec3: u32) -> Self {
         #[cfg(not(windows))]
         let ui_white = super::super::hdr_settings::settings().ui_white;
-        // Windows only routes SDR planes. Keep PQ helper constants valid for pipeline creation.
+        // Windows only routes SDR planes. keep PQ helper constants valid for pipeline creation.
         #[cfg(windows)]
         let ui_white = 203.0;
         let scalar = |s: &mut Spirv, value| s.float(float, value);
@@ -140,7 +140,7 @@ impl HdrTransfer {
         )
     }
 
-    /// Linear BT.2020 light (as `decode_pq` and `sdr_to_linear` give it) as the linear BT.709 an SDR plane holds:
+    /// linear BT.2020 light (as `decode_pq` and `sdr_to_linear` give it) as the linear BT.709 an SDR plane holds:
     /// SDR white at `ui_white`, brighter clipped.
     pub(super) fn linear_to_sdr(&self, s: &mut Spirv, rgb: u32) -> u32 {
         let converted = self

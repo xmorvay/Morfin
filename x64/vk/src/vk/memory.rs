@@ -227,7 +227,7 @@ pub struct Allocation {
     zeroed: bool,
     aliasable: bool,
     used_for: Option<ImageUse>,
-    /// The title let go of the image this holds; the bytes come back once the card is done with it.
+    /// the title let go of the image this holds; the bytes come back once the card is done with it.
     returning: AtomicBool,
 }
 
@@ -292,7 +292,7 @@ impl Allocation {
 
     pub fn merge_adjacent(&mut self, next: Self) {
         debug_assert!(self.can_merge_with(&next));
-        // Its bytes are this one's from here on: `next` must not give them back.
+        // its bytes are this one's from here on: `next` must not give them back.
         let mut next = std::mem::ManuallyDrop::new(next);
         let shift = self.size;
         for (off, len) in std::mem::take(&mut next.unknown) {
@@ -364,7 +364,7 @@ impl Allocation {
         }
     }
 
-    /// Whether the title has let go of the image this holds. Card-only bytes on their way back are room
+    /// whether the title has let go of the image this holds. card-only bytes on their way back are room
     /// [`Heap::card_block`] may count on: a title that rebuilds its render targets makes the new ones before
     /// the card is done with the old.
     pub(crate) fn set_returning(&self, on: bool) {
@@ -379,8 +379,8 @@ impl Allocation {
     }
 }
 
-/// Card-only bytes of images the title has let go of that are not back in their blocks yet, and the part of
-/// them blocks have already grown on. A byte is spent once: what grows past the budget never exceeds what
+/// card-only bytes of images the title has let go of that are not back in their blocks yet, and the part of
+/// them blocks have already grown on. a byte is spent once: what grows past the budget never exceeds what
 /// is on its way back.
 struct Returning {
     bytes: AtomicU64,
@@ -403,7 +403,7 @@ impl Returning {
         self.spent.fetch_min(rest, Ordering::AcqRel);
     }
 
-    /// Takes `bytes` of the room on its way back, or None when less than that is unspent. Callers hold
+    /// takes `bytes` of the room on its way back, or None when less than that is unspent. callers hold
     /// [`Heap::card_growth`], so two growths never take the same bytes.
     fn spend(&self, bytes: u64) -> Option<u64> {
         let unspent = self.bytes.load(Ordering::Acquire).saturating_sub(self.spent.load(Ordering::Acquire));
@@ -756,9 +756,9 @@ impl Kind {
 
     fn fit_packed(&mut self, size: u64, align: u64, piece_aware: bool, allow_gone: bool) -> Option<(u64, u64)> {
         let scan_limit = if piece_aware { 1024 } else { 512 };
-        /// How good a fit is: the greatest wins.
+        /// how good a fit is: the greatest wins.
         type Rank = (bool, bool, bool, std::cmp::Reverse<u64>, u128, u64);
-        /// The range's length, block and offset, and where in it the allocation starts.
+        /// the range's length, block and offset, and where in it the allocation starts.
         type Fit = (u64, u64, u64, u64);
         let mut best: Option<(Rank, Fit)> = None;
         for (scanned, &(len, id, offset)) in self.ranges.range((size, 0, 0)..).enumerate() {
@@ -775,7 +775,7 @@ impl Kind {
                 if at + size > offset + len {
                     continue;
                 }
-                // For whole-image blocks (`kind 7`), bucket by quartile density (`0..=3`) so sparse
+                // for whole-image blocks (`kind 7`), bucket by quartile density (`0..=3`) so sparse
                 // blocks drain, while keeping best-fit hole tightness (`u64::MAX - len`) first within
                 // a tier so small textures never chop up large contiguous holes needed by RTs/cubes.
                 let tier = ((block.used * 4) / block.size.max(1)).min(3) as u128;
@@ -830,9 +830,9 @@ impl Kind {
     }
 
     fn fit_packed_chunk(&mut self, max_size: u64, min_size: u64, align: u64, allow_gone: bool) -> Option<(u64, u64, u64)> {
-        /// How good a chunk is: the greatest wins.
+        /// how good a chunk is: the greatest wins.
         type Rank = (bool, bool, bool, u64, bool, bool, std::cmp::Reverse<u64>, u64, u128);
-        /// The range's length, block and offset, and the chunk's start and size.
+        /// the range's length, block and offset, and the chunk's start and size.
         type Chunk = (u64, u64, u64, u64, u64);
         let mut best: Option<(Rank, Chunk)> = None;
         let want_large = max_size.min(PIECE);
@@ -1491,7 +1491,7 @@ const SIZE_CLASSES: [(&str, u64); 6] = [
     ("from_64m", u64::MAX),
 ];
 
-/// Image allocations in card blocks as `[count, bytes]` by what the image is for and its size class.
+/// image allocations in card blocks as `[count, bytes]` by what the image is for and its size class.
 struct InUse([AtomicU64; ImageUse::ALL.len() * SIZE_CLASSES.len() * 2]);
 
 static IN_USE: InUse = InUse([const { AtomicU64::new(0) }; ImageUse::ALL.len() * SIZE_CLASSES.len() * 2]);
@@ -1690,15 +1690,15 @@ pub fn allocate(ctx: &'static VkContext, reqs: &VkMemoryRequirements, what: Imag
     Err(VkError::Vulkan("vkAllocateMemory(image block)", VK_ERROR_OUT_OF_DEVICE_MEMORY))
 }
 
-/// A card memory type the CPU cannot map (no HOST_VISIBLE, not protected) among `bits`: RADV makes its buffers
+/// a card memory type the CPU cannot map (no HOST_VISIBLE, not protected) among `bits`: RADV makes its buffers
 /// with no CPU access, and on GFX12 asks the kernel for compressible pages there (PTE.D), so the card compresses
-/// the colour and depth written into images placed in it. Title memory never has that: its pages are mapped by the CPU.
+/// the colour and depth written into images placed in it. title memory never has that: its pages are mapped by the CPU.
 pub fn card_only_type(ctx: &VkContext, bits: u32) -> Option<u32> {
     let count = (ctx.memory_properties.memoryTypeCount as usize).min(32);
     card_only_among(ctx.memory_properties.memoryTypes[..count].iter().map(|t| t.propertyFlags), bits)
 }
 
-/// The first memory type of `flags` (one entry a type) allowed by `bits` that is card-only.
+/// the first memory type of `flags` (one entry a type) allowed by `bits` that is card-only.
 fn card_only_among(flags: impl Iterator<Item = u32>, bits: u32) -> Option<u32> {
     flags.zip(0u32..32).find_map(|(flags, k)| {
         (bits & (1 << k) != 0
@@ -1708,17 +1708,17 @@ fn card_only_among(flags: impl Iterator<Item = u32>, bits: u32) -> Option<u32> {
     })
 }
 
-/// Whether memory of `kind` is a card-only type (see [`card_only_type`]) and not title memory.
+/// whether memory of `kind` is a card-only type (see [`card_only_type`]) and not title memory.
 pub fn is_card_only(ctx: &'static VkContext, kind: u32) -> bool {
     let heap = heap(ctx);
     Some(kind) != heap.title && kind != heap.pages && kind != heap.space && card_only_type(ctx, 1 << kind.min(31)) == Some(kind)
 }
 
-/// Whether render targets and depth go to card-only memory, where GFX12 compresses them (the kernel makes compressed
+/// whether render targets and depth go to card-only memory, where GFX12 compresses them (the kernel makes compressed
 /// pages only there, never in title memory, whose pages the CPU maps): on cards that compress card-only memory with
-/// at least 14 GiB local VRAM (about 3 GB more at 4K). Elsewhere they stay in title memory, for the pager.
-/// Those that would be bound at the title's address are then held at addresses of ours instead, and every held image
-/// used as a render target or depth (not aliased) goes to card-only memory. Console-linear targets (the title's CPU
+/// at least 14 GiB local VRAM (about 3 GB more at 4K). elsewhere they stay in title memory, for the pager.
+/// those that would be bound at the title's address are then held at addresses of ours instead, and every held image
+/// used as a render target or depth (not aliased) goes to card-only memory. console-linear targets (the title's CPU
 /// reads them) stay bound; shared depth aliases are untouched.
 pub fn resolve_targets_on_card(local_mib: u64, compresses_card_only: bool) -> (bool, &'static str) {
     if compresses_card_only && local_mib >= 14 * 1024 {
@@ -1742,8 +1742,8 @@ pub fn targets_on_card(ctx: &'static VkContext) -> bool {
     })
 }
 
-/// An image block in card-only memory (render targets and depth), or None when there is no such type for the image
-/// or the card has no room: the caller then takes title memory as before. Never spills to RAM.
+/// an image block in card-only memory (render targets and depth), or None when there is no such type for the image
+/// or the card has no room: the caller then takes title memory as before. never spills to RAM.
 pub fn allocate_card_only(ctx: &'static VkContext, reqs: &VkMemoryRequirements, what: ImageUse) -> Option<Allocation> {
     let kind = card_only_type(ctx, reqs.memoryTypeBits)?;
     let heap = heap(ctx);
@@ -2269,7 +2269,7 @@ struct ExitGateState {
     active: usize,
 }
 
-/// Coordinates process-exit teardown across `tend` and `image memory grower` workers.
+/// coordinates process-exit teardown across `tend` and `image memory grower` workers.
 struct ExitGate {
     state: Mutex<ExitGateState>,
     done: Condvar,
@@ -2294,7 +2294,7 @@ impl Drop for ExitGuard<'_> {
     }
 }
 
-/// Held only for its drop: dropping it releases the `ExitGuard` and its slot in the gate.
+/// held only for its drop: dropping it releases the `ExitGuard` and its slot in the gate.
 struct LocalGuard<'a> {
     _exit: ExitGuard<'a>,
 }
@@ -2339,7 +2339,7 @@ impl ExitGate {
             s.stopped = true;
         }
         wake();
-        // Only wait down to the guards currently held by this thread so an exiting worker
+        // only wait down to the guards currently held by this thread so an exiting worker
         // drains peer growers without deadlocking on its own guard.
         let own = HELD_GUARDS.with(std::cell::Cell::get);
         let mut s = locked(&self.state);
@@ -2371,8 +2371,8 @@ fn reap_finished_workers() {
     }
 }
 
-/// Runs at `exit`, before the driver's own exit handlers: those were registered when the driver was loaded, before
-/// the heap existed, and exit runs its handlers in reverse. Passes and spawned growers under way finish; none start after it.
+/// runs at `exit`, before the driver's own exit handlers: those were registered when the driver was loaded, before
+/// the heap existed, and exit runs its handlers in reverse. passes and spawned growers under way finish; none start after it.
 extern "C" fn stop_tending() {
     EXIT_GATE.stop(|| {
         if let Some(heap) = HEAP.get() {
@@ -2525,7 +2525,7 @@ impl Heap {
         Some(Backing { memory, base: 0, address: 0, window: 0 })
     }
 
-    /// Counts an image allocation in card blocks (the memory `usage_peek` calls `card_`) by what the image is for.
+    /// counts an image allocation in card blocks (the memory `usage_peek` calls `card_`) by what the image is for.
     fn counted(&self, mut allocation: Allocation, what: ImageUse) -> Allocation {
         let kind = allocation.memory_type;
         if crate::footprint::ON && kind != self.space && kind != self.pages && self.title != Some(kind) && device_local(self.ctx, kind) {
@@ -3637,7 +3637,7 @@ mod zero_tests {
 
     #[test]
     fn image_counts_return_to_zero_through_split_merge_and_uncount() {
-        // Sizes in the largest class, which no lavapipe test allocates, and only split pieces are
+        // sizes in the largest class, which no lavapipe test allocates, and only split pieces are
         // merged, so the heap's counts that other tests share are left as they were.
         const BIG: u64 = 1 << 30;
         let large = SIZE_CLASSES.len() - 1;
@@ -3712,7 +3712,7 @@ mod zero_tests {
         assert_eq!(rest.unknown(), &[(2 * PAGE, PAGE)]);
         rest.zeroed();
         assert!(rest.zeroed && rest.unknown().is_empty() && !a.zeroed);
-        // Made up above: neither is the heap's to take back.
+        // made up above: neither is the heap's to take back.
         let _fake = [a, rest].map(std::mem::ManuallyDrop::new);
     }
 
@@ -3787,7 +3787,7 @@ mod zero_tests {
     fn exit_gate_drains_active_growers_and_accounts_for_held_guard() {
         use std::sync::mpsc;
 
-        // 1. Normal stop() closes admission before releasing the peer and returns only after peer completion.
+        // 1. normal stop() closes admission before releasing the peer and returns only after peer completion.
         let gate = ExitGate::new();
         let grower_guard = gate.try_enter().expect("grower enters");
         let (entered_tx, entered_rx) = mpsc::channel();
@@ -3819,7 +3819,7 @@ mod zero_tests {
             assert!(done_at_return, "grower must be finished when stop() returns");
         });
 
-        // 2. Worker holding its own guard drains a peer grower down to own=1 and observes completion at return.
+        // 2. worker holding its own guard drains a peer grower down to own=1 and observes completion at return.
         let self_gate = ExitGate::new();
         let own_guard = self_gate.try_enter().expect("worker holds pass");
         let peer_guard = self_gate.try_enter().expect("peer grower active");

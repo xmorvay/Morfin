@@ -39,7 +39,7 @@ pub struct QueueFacts {
 
 impl QueueFacts {
     pub(super) fn of(driver: u32, arena: bool, compute_lanes: bool) -> Self {
-        // Named for what the host does, never for who made it. Extra channel groups were
+        // named for what the host does, never for who made it. extra channel groups were
         // proved costly on NVIDIA's GSP firmware (#755 U70, the plan `kowalski` made); the
         // arena's sparse binds need a queue wherever the arena is the provider.
         Self {
@@ -49,8 +49,8 @@ impl QueueFacts {
     }
 }
 
-/// The memory type the patched RADV gives for objects at title addresses: no property flags, on a
-/// heap with no flags of exactly `VK_UM_IDENTITY_HEAP_SIZE_RADV`. No stock driver reports it.
+/// the memory type the patched RADV gives for objects at title addresses: no property flags, on a
+/// heap with no flags of exactly `VK_UM_IDENTITY_HEAP_SIZE_RADV`. no stock driver reports it.
 pub fn identity_type(memory: &VkPhysicalDeviceMemoryProperties) -> Option<u32> {
     let types = &memory.memoryTypes[..(memory.memoryTypeCount as usize).min(32)];
     let heaps = &memory.memoryHeaps[..(memory.memoryHeapCount as usize).min(16)];
@@ -128,10 +128,10 @@ impl TitleMemory {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProviderFacts {
     pub memory_waits_on_card: bool,
-    /// The card also waits on 64-bit values.
+    /// the card also waits on 64-bit values.
     pub wide_memory_waits_on_card: bool,
     pub rect_lists_on_card: bool,
-    /// A draw sets the console's per-pixel sample mask on the card (`vkCmdSetQuadMaskPENGVIN`); elsewhere every
+    /// a draw sets the console's per-pixel sample mask on the card (`vkCmdSetQuadMaskPENGVIN`); elsewhere every
     /// pixel stage reads it as a push word.
     pub quad_mask_on_card: bool,
     pub shows_device_memory: bool,
@@ -224,7 +224,7 @@ impl PrecompileBuckets {
         if remaining > floor { remaining } else { floor }
     }
 
-    /// The bucket whose memory a stage of `words` real SPIR-V words is charged, at the heavy
+    /// the bucket whose memory a stage of `words` real SPIR-V words is charged, at the heavy
     /// charge's bytes per word, the same for graphics and compute.
     pub const fn bucket_for_words(self, words: usize, bytes_per_word: u64) -> u8 {
         let mb = (words as u64).saturating_mul(bytes_per_word) >> 20;
@@ -275,7 +275,7 @@ pub struct CompilePolicy {
     pub play_concurrency: Option<ConcurrencyCap>,
     pub precompile_buckets: Option<PrecompileBuckets>,
     pub precompile_rss_limit: Option<RssWatermark>,
-    /// The most one heavy precompile build is charged; without an RSS checkpoint the budget over
+    /// the most one heavy precompile build is charged; without an RSS checkpoint the budget over
     /// it gives a fixed count (#1562).
     pub precompile_heavy_build_bytes: u64,
     pub precompile_heavy_bytes_per_word: u64,
@@ -290,7 +290,7 @@ impl CompilePolicy {
             precompile_buckets: None,
             precompile_rss_limit: None,
             precompile_heavy_build_bytes: 512 << 20,
-            // No RSS checkpoint: a fixed count, nothing charged.
+            // no RSS checkpoint: a fixed count, nothing charged.
             precompile_heavy_bytes_per_word: 0,
             precompile_heavy_min_bytes: 0,
         }
@@ -323,11 +323,11 @@ impl CompilePolicy {
                 below_64gib_pct: 65,
                 at_least_64gib_pct: 80,
             }),
-            // Programs built alone on NVIDIA's driver took the whole step, baseline included, to
+            // programs built alone on NVIDIA's driver took the whole step, baseline included, to
             // up to 5,618 MiB RSS: compute 2685 on an RTX 4060 Ti (driver 620.85.02); 182 at
-            // 4,844-4,849 MiB on two rigs (#1562). Rounded up to 6 GiB.
+            // 4,844-4,849 MiB on two rigs (#1562). rounded up to 6 GiB.
             precompile_heavy_build_bytes: 6 << 30,
-            // Incremental peak RSS per real SPIR-V word measured alone (`pengvin shaders alone`,
+            // incremental peak RSS per real SPIR-V word measured alone (`pengvin shaders alone`,
             // cold driver cache) on NVIDIA driver 620.85.02 across 389K-2.04M word compute
             // stages (#1548/#1562): 388,999 -> +281 MiB (757 B/word); 776,190 -> +739 MiB (998);
             // 941,195 -> +1,025 MiB (1,142); 993,295 -> +1,129 MiB (1,192); 1,340,273 -> +1,852
@@ -337,14 +337,14 @@ impl CompilePolicy {
             // keeps +13% headroom above the 1,470 B/word worst case while the live RSS read and
             // checkpoint bound any remaining variance.
             precompile_heavy_bytes_per_word: 1664,
-            // A stage of 16,384 words, heavy by its size alone, is 26 MiB at that rate. 64 MiB
+            // a stage of 16,384 words, heavy by its size alone, is 26 MiB at that rate. 64 MiB
             // counts the compiler's own working set for the smallest stages of a heavy job and
             // still lets a worker's worth of them run beside the large ones: 32 are 2 GiB.
             precompile_heavy_min_bytes: 64 << 20,
         }
     }
 
-    /// Also the line heavy compiles are admitted up to, so the two cannot disagree (#1562).
+    /// also the line heavy compiles are admitted up to, so the two cannot disagree (#1562).
     pub fn precompile_rss_checkpoint(self, memory: u64) -> Option<u64> {
         self.precompile_rss_limit
             .map(|watermark| watermark.limit_bytes(memory))
@@ -1329,7 +1329,7 @@ mod tests {
 
     #[test]
     fn nvidia_heavy_compile_policy_calibrates_bytes_per_word_without_affecting_other_drivers() {
-        // Arrange / Act / Assert: calibrated 1,664 B/word applies only to NVIDIA's bounded policy.
+        // arrange / Act / Assert: calibrated 1,664 B/word applies only to NVIDIA's bounded policy.
         let cases = [
             ("nvidia", VK_DRIVER_ID_NVIDIA_PROPRIETARY, 1664, true),
             ("radv", VK_DRIVER_ID_MESA_RADV, 0, false),
@@ -1343,7 +1343,7 @@ mod tests {
         }
         let nv = CompilePolicy::for_driver(VK_DRIVER_ID_NVIDIA_PROPRIETARY);
         let buckets = nv.precompile_buckets.unwrap();
-        // At 1,664 B/word, ~1.0M words (1,576 MiB) and ~1.56M words (2,478 MiB, which would land
+        // at 1,664 B/word, ~1.0M words (1,576 MiB) and ~1.56M words (2,478 MiB, which would land
         // in bucket 2 at 2,560 B/word) both fit in bucket 1; 2.04M words (3,231 MiB) stays in 2.
         assert_eq!(buckets.bucket_for_words(993_295, nv.precompile_heavy_bytes_per_word), 1);
         assert_eq!(buckets.bucket_for_words(1_561_232, nv.precompile_heavy_bytes_per_word), 1);

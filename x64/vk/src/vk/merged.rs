@@ -1,4 +1,4 @@
-//! Merged compute programs ([`morfin_shader::merge`]) run as each of their programs.
+//! merged compute programs ([`morfin_shader::merge`]) run as each of their programs.
 
 use morfin_shader::gfx10::exec::{Program, Wave};
 use morfin_shader::harness::asm::{Arg, Mods, assemble, program};
@@ -40,7 +40,7 @@ fn build(runner: &Runner, code: &[u8], variants: Option<Variants>) -> VkPipeline
     runner.pipeline_for_target(&spirv, false, &target).expect("pipeline")
 }
 
-/// Every lane's v0..v5 after `pipeline`, built from `code`, runs on the device, v1 and v2 set
+/// every lane's v0..v5 after `pipeline`, built from `code`, runs on the device, v1 and v2 set
 /// per lane beforehand and push-constant word [`VARIANT`] holding `variant`.
 fn run(runner: &Runner, pipeline: VkPipeline, code: &[u8], variant: u32) -> Vec<[u32; VGPRS as usize]> {
     let layout = Layout::of(&Program::new(code, false).expect("decoded").with_vgprs(16));
@@ -105,7 +105,7 @@ fn a_merged_program_computes_what_each_of_its_programs_does() {
     let as_each = [0, 1, 0].map(|v| run(&runner, pipeline, &merged.code, v));
     runner.destroy(pipeline);
 
-    // Assert
+    // assert
     assert_ne!(alone[0], alone[1], "the two programs compute different registers");
     for (k, (got, v)) in as_each.iter().zip([0, 1, 0]).enumerate() {
         assert_eq!(got, &alone[v], "run {k} of the merged pipeline, as program {v}");

@@ -2,7 +2,7 @@ use super::*;
 
 const MS: u64 = 1_000_000;
 
-/// Simulated single-GPU FIFO pipeline comparing latency & throughput across pacing modes under Frame Generation.
+/// simulated single-GPU FIFO pipeline comparing latency & throughput across pacing modes under Frame Generation.
 #[derive(Debug)]
 struct SimResult {
     avg_queuing_delay_ms: f64,
@@ -14,9 +14,9 @@ struct SimResult {
 
 #[derive(Clone, Copy)]
 enum SimMode {
-    /// Current `main` behavior with FG on: Anti-Lag 2 off, CPU runs up to `max_in_flight` frames ahead.
+    /// current `main` behavior with FG on: Anti-Lag 2 off, CPU runs up to `max_in_flight` frames ahead.
     Unpaced { max_in_flight: usize },
-    /// Mesa 26.3 RADV `vk_frame_pacer` with FG: extra `fg_multiplier - 1` empty presents per title frame.
+    /// mesa 26.3 RADV `vk_frame_pacer` with FG: extra `fg_multiplier - 1` empty presents per title frame.
     RadvBrokenUnderFg {
         fg_multiplier: usize,
         max_in_flight: usize,
@@ -53,7 +53,7 @@ fn simulate_gpu_bound_fg(
                 fg_multiplier,
                 max_in_flight,
             } => {
-                // Drain completed frames, injecting `fg_multiplier - 1` empty presents after each real frame.
+                // drain completed frames, injecting `fg_multiplier - 1` empty presents after each real frame.
                 while let Some(&(done, dur, qd)) = in_flight.front() {
                     if done <= cpu_now || in_flight.len() >= max_in_flight {
                         in_flight.pop_front();
@@ -97,7 +97,7 @@ fn simulate_gpu_bound_fg(
 
         in_flight.push_back((gpu_done, gpu_dur, queuing_delay));
 
-        // Discard 10-frame warmup from steady-state stats.
+        // discard 10-frame warmup from steady-state stats.
         if i >= 10 {
             queuing_delays.push(queuing_delay);
             input_to_done.push(gpu_done - input_ts);
@@ -125,15 +125,15 @@ fn simulate_gpu_bound_fg(
 #[test]
 fn controller_matches_radv_anti_lag_formula() {
     let mut c = Controller::default();
-    // Frame 1: 16 ms GPU, 10 ms queuing delay
+    // frame 1: 16 ms GPU, 10 ms queuing delay
     c.on_frame(16 * MS, 10 * MS);
     assert_eq!(c.avg_frame_time, 8 * MS);
     assert_eq!(c.queuing_delay, 5 * MS as i64);
     assert_eq!(c.deviation, 3_250_000); // |0 - 26ms| / 8 = 3.25ms
 
-    // Wait time subtracts min(deviation, 1ms): 8ms + 5ms - 1ms = 12ms
+    // wait time subtracts min(deviation, 1ms): 8ms + 5ms - 1ms = 12ms
     assert_eq!(c.wait_time(0), 12 * MS);
-    // Cap overrides when larger than GPU delay
+    // cap overrides when larger than GPU delay
     assert_eq!(c.wait_time(22_222_000), 22_222_000);
 }
 
@@ -159,7 +159,7 @@ fn comparison_title_frame_pacer_eliminates_gpu_queue_latency_under_framegen_with
         |_| 16 * MS,
     );
 
-    // Unpaced queues ~2 full frames ahead (~27ms queuing delay).
+    // unpaced queues ~2 full frames ahead (~27ms queuing delay).
     assert!(
         unpaced.avg_queuing_delay_ms > 20.0,
         "expected unpaced backlog, got {unpaced:?}"
@@ -241,9 +241,9 @@ fn handles_gpu_frametime_spike_and_recovers_cleanly() {
 fn compute_frame_metrics_excludes_idle_bubbles_between_submits() {
     // 1 tick = 1 ns for simplicity.
     let cal = Calibration::new(0, 0, 1.0);
-    // Submit 1 (title render): [0ms .. 44ms], submitted at 0ms -> 0ms delay
-    // Idle bubble (acquire wait): [44ms .. 50ms] (6ms idle!)
-    // Submit 2 (FSR FG compose): [50ms .. 53ms], submitted at 44ms -> 6ms wait
+    // submit 1 (title render): [0ms .. 44ms], submitted at 0ms -> 0ms delay
+    // idle bubble (acquire wait): [44ms .. 50ms] (6ms idle!)
+    // submit 2 (FSR FG compose): [50ms .. 53ms], submitted at 44ms -> 6ms wait
     let slots = [
         QuerySlot {
             query_idx: 0,
@@ -323,7 +323,7 @@ fn translates_vk_submit_info_with_timeline_semaphore_to_submit2() {
         assert_eq!((*s2.pSignalSemaphoreInfos).value, 8);
     }
 
-    // Unknown pNext safely returns None so caller falls back to raw vkQueueSubmit.
+    // unknown pNext safely returns None so caller falls back to raw vkQueueSubmit.
     let unknown = BaseInStructure {
         s_type: 999_999,
         p_next: null(),
@@ -414,7 +414,7 @@ fn real_gpu_pacer_records_and_evaluates_calibrated_timestamps() {
         end_frame(ctx);
     }
 
-    // Wait for GPU to finish and run one final evaluation so controller state reflects real GPU timestamps.
+    // wait for GPU to finish and run one final evaluation so controller state reflects real GPU timestamps.
     ctx.graphics_queue()
         .wait_idle(ctx)
         .expect("graphics_queue.wait_idle failed");

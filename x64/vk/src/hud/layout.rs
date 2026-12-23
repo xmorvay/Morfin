@@ -1,4 +1,4 @@
-//! Where everything of the HUD goes. Lengths are in HUD units (a pixel at 1080 rows).
+//! where everything of the HUD goes. lengths are in HUD units (a pixel at 1080 rows).
 
 #[cfg(not(windows))]
 use morfin_heart::hud::Level;
@@ -17,14 +17,14 @@ use crate::d3d12x::{
 #[cfg(not(windows))]
 use crate::vk::framegen::FrameGen;
 
-/// Memory reported by the host's allocator.
+/// memory reported by the host's allocator.
 #[cfg(not(windows))]
 const PARTS: [(&str, Colour); 3] = [
     ("Images", ACCENT),
     ("Title", OK),
     ("Host", MUTED),
 ];
-/// The process's resident set: `/proc/self/status` VmRSS, its anon, file-backed and shared pages.
+/// the process's resident set: `/proc/self/status` VmRSS, its anon, file-backed and shared pages.
 #[cfg(not(windows))]
 const RAM_LABEL: &str = "Process RSS";
 
@@ -33,7 +33,7 @@ const RAM_LABEL: &str = "Private RAM";
 #[cfg(windows)]
 const PARTS: [(&str, Colour); 3] = [("Streamed", ACCENT), ("Textures", OK), ("Other", MUTED)];
 
-/// What the host measured, read a few times a second. Zero or empty is not known and is left out.
+/// what the host measured, read a few times a second. zero or empty is not known and is left out.
 #[derive(Clone, Default)]
 pub(crate) struct Stats {
     pub output: (u32, u32),
@@ -43,7 +43,7 @@ pub(crate) struct Stats {
     pub card_mhz: Option<u32>,
     pub vram_used: u64,
     pub vram_total: u64,
-    /// Allocator origins in the order of [`PARTS`].
+    /// allocator origins in the order of [`PARTS`].
     pub vram_parts: [u64; 3],
     pub evicted: u64,
     /// VmRSS: the resident anon, file-backed and shared pages of this process.
@@ -60,15 +60,15 @@ pub(crate) struct Stats {
     pub framegen: Option<(FrameGen, u64)>,
     pub framegen_configured: bool,
     pub framegen_active: Option<bool>,
-    /// The frame generation AMD's DLL runs: "FSR 4.0.1" and its method, "ML".
+    /// the frame generation AMD's DLL runs: "FSR 4.0.1" and its method, "ML".
     pub frame_generation: Option<(String, String)>,
     /// `display.ray_tracing` as it is now, "On", "Off" or "Custom", and Custom's traced parts.
     pub ray_tracing: (&'static str, &'static str),
-    /// The build's short revision.
+    /// the build's short revision.
     pub build: &'static str,
 }
 
-/// The upscaler the title's upscaling runs on, and the sizes of its last upscaling (zero before the first).
+/// the upscaler the title's upscaling runs on, and the sizes of its last upscaling (zero before the first).
 #[derive(Clone, Default)]
 pub(crate) struct Upscaler {
     /// "FSR 4.1.2".
@@ -85,7 +85,7 @@ pub(crate) struct Graph {
     w: i32,
     h: i32,
     bar: i32,
-    /// Guide lines: row, label.
+    /// guide lines: row, label.
     guides: Vec<(i32, String)>,
     right: i32,
 }
@@ -95,7 +95,7 @@ impl Graph {
         (self.w / self.bar) as usize
     }
 
-    /// Drawn over a copy of the static panel every frame.
+    /// drawn over a copy of the static panel every frame.
     pub(crate) fn draw(&self, canvas: &mut Canvas, columns: &[u64], times: &Times, scale: f32) {
         canvas.fill(self.x, self.y, self.w, self.h, WELL);
         let full_ns = f64::from(times.ceiling_ms.max(1.0)) * 1e6;
@@ -106,7 +106,7 @@ impl Graph {
                 continue;
             }
             let h = ((ns as f64 / full_ns * f64::from(self.h)).round() as i32).clamp(1, self.h);
-            // Frames carry the accent; a late frame the warning, the worst of them full white.
+            // frames carry the accent; a late frame the warning, the worst of them full white.
             let c = if median_ns > 0.0 && ns as f64 > median_ns * 2.5 {
                 TEXT
             } else if median_ns > 0.0 && ns as f64 > median_ns * 1.5 {
@@ -148,19 +148,19 @@ impl Graph {
 pub(crate) struct Layout {
     pub canvas: Canvas,
     pub graph: Option<Graph>,
-    /// Right edge and baseline of the frame number.
+    /// right edge and baseline of the frame number.
     pub frame_at: Option<(i32, i32)>,
     pub scale: f32,
     pub tracking_64: i32,
-    /// How much of each canvas pixel is drawn, for a level with no panel behind it; `None` draws all of it.
+    /// how much of each canvas pixel is drawn, for a level with no panel behind it; `None` draws all of it.
     pub alpha: Option<Vec<u8>>,
 }
 
-/// The `Mini` level's dark edge around its figures.
+/// the `Mini` level's dark edge around its figures.
 const EDGE: Colour = Colour(0, 0, 0, 255);
 
-/// The `Mini` level: the frame rate, the frames shown with frame generation in brackets, and the
-/// frame time, on one line in a small type with no panel. The canvas is the edge's colour with the
+/// the `Mini` level: the frame rate, the frames shown with frame generation in brackets, and the
+/// frame time, on one line in a small type with no panel. the canvas is the edge's colour with the
 /// figures drawn over it; `alpha` keeps the figures and a dark edge around them and leaves the rest of
 /// the picture as it is, so the line reads over bright and dark scenes.
 fn mini(atlas: &'static Atlas, times: &Times) -> Layout {
@@ -179,7 +179,7 @@ fn mini(atlas: &'static Atlas, times: &Times) -> Layout {
 
     let probe = Canvas::new(1, 1, EDGE, atlas);
     let line: String = parts.iter().map(|(text, _)| text.as_str()).collect();
-    // Room for the widest figures, so the line keeps its size as they change.
+    // room for the widest figures, so the line keeps its size as they change.
     let widest = (0..10)
         .map(|d| {
             let d = char::from(b'0' + d);
@@ -195,7 +195,7 @@ fn mini(atlas: &'static Atlas, times: &Times) -> Layout {
         })
         .max()
         .unwrap_or(0);
-    // Brackets only with the made count: they reach lower than the digits and would size every panel.
+    // brackets only with the made count: they reach lower than the digits and would size every panel.
     let brackets = if times.made_fps.is_some() { "[]" } else { "" };
     let glyphs = || "0123456789().ms".chars().chain(brackets.chars()).chain(line.chars()).map(|ch| atlas.glyph(font, ch));
     let ascent = glyphs().map(|g| -i32::from(g.top)).max().unwrap_or(0);
@@ -205,7 +205,7 @@ fn mini(atlas: &'static Atlas, times: &Times) -> Layout {
     let baseline = edge + ascent;
 
     let mut c = Canvas::new(width as usize, height as usize, EDGE, atlas);
-    // The figures' coverage alone, white on black, for the edge.
+    // the figures' coverage alone, white on black, for the edge.
     let mut ink = Canvas::new(width as usize, height as usize, EDGE, atlas);
     let mut x = edge;
     for (text, colour) in &parts {
@@ -216,7 +216,7 @@ fn mini(atlas: &'static Atlas, times: &Times) -> Layout {
     Layout { canvas: c, graph: None, frame_at: None, scale, tracking_64: 0, alpha: Some(alpha) }
 }
 
-/// Each pixel's alpha: the most coverage within `radius` of it, doubled, so the figures keep a dark edge
+/// each pixel's alpha: the most coverage within `radius` of it, doubled, so the figures keep a dark edge
 /// and the thin strokes of a small type, which never cover a whole pixel, are not see-through.
 fn outline(ink: &Canvas, radius: i32) -> Vec<u8> {
     let (w, h) = (ink.width as i32, ink.height as i32);
@@ -248,7 +248,7 @@ fn gib(bytes: u64) -> f64 {
     bytes as f64 / f64::from(1u32 << 30)
 }
 
-/// The name a thread was given and its role, or its role and tid when the title named it nothing.
+/// the name a thread was given and its role, or its role and tid when the title named it nothing.
 #[cfg(not(windows))]
 fn thread_row(thread: &CpuThread) -> String {
     if thread.name.is_empty() {
@@ -258,12 +258,12 @@ fn thread_row(thread: &CpuThread) -> String {
     }
 }
 
-/// The left edge of a row's bar: after the label column, and after a longer name.
+/// the left edge of a row's bar: after the label column, and after a longer name.
 fn bar_start(c: &Canvas, ix: i32, label_w: i32, gap: i32, name: &str) -> i32 {
     (ix + label_w).max(ix + c.text_width(Font::Label, name, 0) + gap)
 }
 
-/// The panel for `level` (never `Off`), its static part drawn.
+/// the panel for `level` (never `Off`), its static part drawn.
 pub(crate) fn lay_out(level: Level, atlas: &'static Atlas, times: &Times, stats: &Stats) -> Layout {
     if level == Level::Mini {
         return mini(atlas, times);
@@ -276,7 +276,7 @@ pub(crate) fn lay_out(level: Level, atlas: &'static Atlas, times: &Times, stats:
         Level::Ultra => 430.0,
         _ => 372.0,
     });
-    // Drawn into a tall canvas, cut to the height the sections took.
+    // drawn into a tall canvas, cut to the height the sections took.
     let mut c = Canvas::panel(panel_w as usize, px(1000.0) as usize, PAGE, atlas);
     let (ix, iw) = (pad, panel_w - 2 * pad);
     let right = ix + iw;
@@ -284,16 +284,16 @@ pub(crate) fn lay_out(level: Level, atlas: &'static Atlas, times: &Times, stats:
     let (row, label_w) = (px(21.0), px(92.0));
     let mut y = pad;
 
-    // The frame rate, the frame time beside it, and the 1% and 0.1% lows under that, on one line.
+    // the frame rate, the frame time beside it, and the 1% and 0.1% lows under that, on one line.
     let head = y + px(34.0);
     let fps_w = c.text(ix - px(1.0), head, Font::Display, &format!("{:.0}", times.fps), TEXT, Align::Left, 0);
-    // With frame generation, the frames shown a second sit over "FPS": the title's rate (shown).
+    // with frame generation, the frames shown a second sit over "FPS": the title's rate (shown).
     if let Some(shown) = times.shown_fps {
         let mut x = ix + fps_w + px(8.0);
         x += c.text(x, head - px(18.0), Font::Label, "(", DISABLED, Align::Left, 0);
         x += c.text(x, head - px(18.0), Font::Label, &format!("{shown:.0}"), ACCENT, Align::Left, 0);
         x += c.text(x, head - px(18.0), Font::Label, ")", DISABLED, Align::Left, 0);
-        // The frames made a second, real and generated: over the shown count, the screen dropped the rest.
+        // the frames made a second, real and generated: over the shown count, the screen dropped the rest.
         if let Some(made) = times.made_fps {
             x += c.text(x, head - px(18.0), Font::Label, " [", DISABLED, Align::Left, 0);
             x += c.text(x, head - px(18.0), Font::Label, &format!("{made:.0}"), TEXT, Align::Left, 0);
@@ -303,7 +303,7 @@ pub(crate) fn lay_out(level: Level, atlas: &'static Atlas, times: &Times, stats:
     c.text(ix + fps_w + px(8.0), head, Font::Caps, "FPS", DISABLED, Align::Left, tracking);
     let ms_w = c.text(right, head - px(18.0), Font::Label, " ms", DISABLED, Align::Right, 0);
     c.text(right - ms_w, head - px(18.0), Font::Figure, &short(times.frame_ms), TEXT, Align::Right, 0);
-    // Each low gets the room of the widest figure `short` gives below 1000, so the names and the
+    // each low gets the room of the widest figure `short` gives below 1000, so the names and the
     // divider stay put as the figures change.
     let slot = (0..10)
         .flat_map(|d| [format!("{d}{d}.{d}"), format!("{d}{d}{d}")])
@@ -329,7 +329,7 @@ pub(crate) fn lay_out(level: Level, atlas: &'static Atlas, times: &Times, stats:
         c.rect(ix, *y, iw, hair, LINE);
         *y += px(6.0);
     };
-    // A name and its amount, the unit quieter, at the right edge.
+    // a name and its amount, the unit quieter, at the right edge.
     let amount = |c: &mut Canvas, y: &mut i32, name: &str, value: &str, unit: &str, colour: Colour| {
         let base = *y + px(15.0);
         c.text(ix, base, Font::Label, name, MUTED, Align::Left, 0);
@@ -357,7 +357,7 @@ pub(crate) fn lay_out(level: Level, atlas: &'static Atlas, times: &Times, stats:
         let (gx, gy, gh) = (ix, y, px(64.0));
         let gw = (iw - px(30.0)) / bar_w * bar_w;
         let full = if times.ceiling_ms > 0.0 { times.ceiling_ms } else { 33.33 };
-        // Up to three lines of the scale, from the top: 144, 60, 30 and 15 frames a second first.
+        // up to three lines of the scale, from the top: 144, 60, 30 and 15 frames a second first.
         let guides = [1000.0, 500.0, 200.0, 100.0, 66.67, 33.33, 16.67, 6.94f32]
             .into_iter()
             .filter(|&g| g <= full * 1.001 && g > full * 0.2)
@@ -405,7 +405,7 @@ pub(crate) fn lay_out(level: Level, atlas: &'static Atlas, times: &Times, stats:
                 y += row;
             };
             let range = if stats.hdr { "HDR" } else { "SDR" };
-            // The title's output is `display.output`; the picture on the screen is larger where the window
+            // the title's output is `display.output`; the picture on the screen is larger where the window
             // or the monitor scales it, and then both are shown.
             match stats.upscaler.as_ref().map(|upscaler| upscaler.output).filter(|&output| output.0 > 0 && output != stats.output) {
                 Some(output) => {
@@ -533,7 +533,7 @@ pub(crate) fn lay_out(level: Level, atlas: &'static Atlas, times: &Times, stats:
     }
 
     if level >= Level::Frame {
-        // The card the figures are from, beside the frame number.
+        // the card the figures are from, beside the frame number.
         let room = iw - c.text_width(Font::Caps, "FRAME 000000", tracking) - px(16.0);
         let id = stats.adapter.to_uppercase();
         c.rect(ix, y + px(2.0), iw, hair, LINE);
@@ -566,14 +566,14 @@ pub(crate) fn frame_number_row_bounds(canvas: &Canvas, at: (i32, i32)) -> (usize
     canvas.text_row_bounds(at.1, Font::Caps, "FRAME 0123456789")
 }
 
-/// Chooses one overlay for the whole present, including its backdrop.
+/// chooses one overlay for the whole present, including its backdrop.
 #[cfg(not(windows))]
 pub(crate) enum BenchmarkLayer {
     None,
     Curtain,
     Landing(std::sync::Arc<morfin_loader::script_hook::BenchmarkAvailability>),
     PreparationError(std::sync::Arc<str>),
-    /// The gym screens' typing test (`keyboard_events::typing`): the word to type, large.
+    /// the gym screens' typing test (`keyboard_events::typing`): the word to type, large.
     Typing(morfin_loader::keyboard_events::TypingView),
     Results(
         std::sync::Arc<super::results::Report>,
@@ -612,23 +612,23 @@ pub(super) fn benchmark_hint(output: (u32, u32), heading: &str, reason: Option<&
     canvas
 }
 
-/// The typing test's letters to come, and its typed ones.
+/// the typing test's letters to come, and its typed ones.
 const TYPING_LIGHT: Colour = Colour(255, 255, 255, 255);
 const TYPING_DIM: Colour = Colour(150, 150, 150, 255);
 
-/// The typing test's word over the picture, with no panel behind it, in the manner of the title's
+/// the typing test's word over the picture, with no panel behind it, in the manner of the title's
 /// own prompts: light capitals with a dark edge, the typed ones dim, the next one in a key cap's
-/// ring, and a small word above for what typing does now. While no letter is taken (`waiting`: the
-/// hold at full, the rest) the whole word is dim and no letter is ringed. Returns
+/// ring, and a small word above for what typing does now. while no letter is taken (`waiting`: the
+/// hold at full, the rest) the whole word is dim and no letter is ringed. returns
 /// the canvas and how much of each of its pixels is drawn, as `Layout::alpha` does.
 ///
-/// The word is the HUD's largest type drawn larger still: smoothed between its texels, then made
-/// sharp again around half coverage. A word too wide for the picture is drawn smaller.
+/// the word is the HUD's largest type drawn larger still: smoothed between its texels, then made
+/// sharp again around half coverage. a word too wide for the picture is drawn smaller.
 #[cfg(not(windows))]
 pub(super) fn typing_panel(output: (u32, u32), view: morfin_loader::keyboard_events::TypingView) -> (Canvas, Vec<u8>) {
     let atlas = super::font::atlas_for_rows(output.1);
     let big = super::font::atlases().last().unwrap_or(atlas);
-    // Sizes are given as they are on 1440 rows.
+    // sizes are given as they are on 1440 rows.
     let rows = |n: i32| (output.1 as i32 * n / 1440).max(1);
     let font = Font::Value;
     let source_cap = (-i32::from(big.glyph(font, 'H').top)).max(1);
@@ -638,7 +638,7 @@ pub(super) fn typing_panel(output: (u32, u32), view: morfin_loader::keyboard_eve
     let typed = view.typed.min(view.word.len());
     let next = |at: usize| !waiting && at == typed;
     let edge = rows(3);
-    // The word's width with capitals `cap` pixels tall: a key cap is two capitals across.
+    // the word's width with capitals `cap` pixels tall: a key cap is two capitals across.
     let measure = |cap: i32| -> i32 {
         let scale = cap as f32 / source_cap as f32;
         let letters: i32 = view
@@ -650,7 +650,7 @@ pub(super) fn typing_panel(output: (u32, u32), view: morfin_loader::keyboard_eve
         letters + cap / 4 * (view.word.chars().count() as i32 - 1).max(0)
     };
     let room = (output.0 as i32 - 2 * edge).max(1);
-    // As tall as the title's own "REPS" beside it.
+    // as tall as the title's own "REPS" beside it.
     let mut cap = rows(38);
     if measure(cap) > room {
         cap = (cap * room / measure(cap) - 1).max(1);
@@ -671,7 +671,7 @@ pub(super) fn typing_panel(output: (u32, u32), view: morfin_loader::keyboard_eve
     let height = ring_top + ring + edge;
     let (w, h) = (width as usize, height as usize);
     let mut canvas = Canvas::new(w, h, EDGE, atlas);
-    // What is drawn, light on dark, for the edge.
+    // what is drawn, light on dark, for the edge.
     let mut ink = Canvas::new(w, h, EDGE, atlas);
     let mut put = |x: i32, y: i32, colour: Colour, cover: u8, drawn: u8| {
         if x < 0 || y < 0 || x >= width || y >= height {
@@ -688,7 +688,7 @@ pub(super) fn typing_panel(output: (u32, u32), view: morfin_loader::keyboard_eve
     for (at, ch) in view.word.chars().enumerate() {
         let letter_w = (advance(ch) as f32 * scale).ceil() as i32;
         let (left, colour) = if next(at) {
-            // The key cap: a dark disc in a light ring, the letter in its middle.
+            // the key cap: a dark disc in a light ring, the letter in its middle.
             let (cx, cy, r) = (pen as f32 + ring as f32 / 2.0, (ring_top + ring / 2) as f32, ring as f32 / 2.0 - 1.0);
             let thick = (ring as f32 / 22.0).max(2.0);
             for y in ring_top..ring_top + ring {
@@ -703,7 +703,7 @@ pub(super) fn typing_panel(output: (u32, u32), view: morfin_loader::keyboard_eve
         } else {
             (pen, if waiting || at < typed { TYPING_DIM } else { TYPING_LIGHT })
         };
-        // The letter at its own size, then each pixel of it here from the four texels around its place there.
+        // the letter at its own size, then each pixel of it here from the four texels around its place there.
         let pad = 2;
         let (small_w, small_h) = (advance(ch) + 2 * pad, source_cap + source_cap / 3 + 2 * pad);
         let mut small = Canvas::new(small_w as usize, small_h as usize, EDGE, big);
@@ -732,7 +732,7 @@ pub(super) fn typing_panel(output: (u32, u32), view: morfin_loader::keyboard_eve
     (canvas, alpha)
 }
 
-/// Each pixel's alpha as `outline` gives it, but from the square around it, a row pass then a
+/// each pixel's alpha as `outline` gives it, but from the square around it, a row pass then a
 /// column pass: this picture is larger and is made again at each letter typed.
 #[cfg(not(windows))]
 fn edged(ink: &Canvas, radius: i32) -> Vec<u8> {
@@ -840,7 +840,7 @@ mod tests {
     #[test]
     fn mini_is_one_edged_line_with_nothing_behind_it() {
         let times = Times { fps: 58.0, frame_ms: 17.2, shown_fps: Some(116.0), ceiling_ms: 33.33, ..Times::default() };
-        // The smallest type: its thin strokes are the ones that never cover a whole pixel.
+        // the smallest type: its thin strokes are the ones that never cover a whole pixel.
         let atlas = atlas_for_rows(720);
         let mini = lay_out(Level::Mini, atlas, &times, &full_stats());
         let fps = lay_out(Level::Fps, atlas, &times, &full_stats());
@@ -850,14 +850,14 @@ mod tests {
         assert!(c.width * 2 < fps.canvas.width && c.height * 2 < fps.canvas.height, "not small");
         let alpha = mini.alpha.as_deref().expect("mini has no alpha");
         assert_eq!(alpha.len(), c.width * c.height);
-        // Its corners and the gaps between the figures show the picture.
+        // its corners and the gaps between the figures show the picture.
         let corners = [0, c.width - 1, (c.height - 1) * c.width, c.width * c.height - 1];
         assert!(corners.iter().all(|&at| alpha[at] == 0), "a corner is covered");
         let clear_column = |x: usize| (0..c.height).all(|y| alpha[y * c.width + x] == 0);
         let start = (0..c.width).find(|&x| !clear_column(x)).expect("nothing drawn");
         let end = (0..c.width).rfind(|&x| !clear_column(x)).unwrap();
         assert!((start..end).any(clear_column), "no gap between the figures shows the picture");
-        // The figures are light, and every pixel of them is drawn; the edge around them is dark.
+        // the figures are light, and every pixel of them is drawn; the edge around them is dark.
         let light = |at: usize| c.pixels[at].iter().all(|&v| v > 200);
         let lit: Vec<usize> = (0..alpha.len()).filter(|&at| light(at)).collect();
         assert!(!lit.is_empty(), "no figures drawn");
@@ -922,7 +922,7 @@ mod tests {
         let (start, alpha) = typing_panel((2560, 1440), view(0));
         assert_eq!(alpha.len(), start.width * start.height);
         assert!(start.width <= 2560 / 2 && start.height <= 1440 / 4, "a word, not the screen");
-        // No panel: the corners and most of the canvas leave the picture as it is, and what is lit is drawn.
+        // no panel: the corners and most of the canvas leave the picture as it is, and what is lit is drawn.
         let last = alpha.len() - 1;
         assert!([0, start.width - 1, last + 1 - start.width, last].iter().all(|&at| alpha[at] == 0));
         assert!(alpha.iter().filter(|&&a| a >= 128).count() < alpha.len() / 2);
@@ -931,7 +931,7 @@ mod tests {
         assert!(count(&start, dim) < 50, "nothing typed");
         assert!(count(&start, light) > 150);
 
-        // Typed letters are dim, and the key cap's ring has moved to the third letter.
+        // typed letters are dim, and the key cap's ring has moved to the third letter.
         let (two, two_alpha) = typing_panel((2560, 1440), view(2));
         assert!(count(&two, dim) > 150, "Q and U typed");
         let ring_left = |canvas: &Canvas| {
@@ -940,13 +940,13 @@ mod tests {
         };
         assert!(ring_left(&two) > ring_left(&start) + 40, "two letters to the right");
 
-        // The hold at full: the whole word dim and no letter ringed; only the small word above is light.
+        // the hold at full: the whole word dim and no letter ringed; only the small word above is light.
         let waiting = TypingView { word: "QUADS", typed: 0, lowering: true, waiting: true };
         let (hold, _) = typing_panel((2560, 1440), waiting);
         assert!(count(&hold, dim) > count(&two, dim));
         assert!(count(&hold, light) < count(&start, light) / 4);
 
-        // A word too wide for the picture is drawn smaller, inside it.
+        // a word too wide for the picture is drawn smaller, inside it.
         let long = TypingView { word: "HYPERTROPHYWWWWWWWWWWWW", typed: 0, lowering: false, waiting: false };
         let (narrow, _) = typing_panel((640, 1440), long);
         assert!(narrow.width <= 640 && narrow.height < start.height);
@@ -955,7 +955,7 @@ mod tests {
         }
     }
 
-    /// Regenerates with `HUD_PANEL_PICTURES=/dir`, otherwise compares against the goldens.
+    /// regenerates with `HUD_PANEL_PICTURES=/dir`, otherwise compares against the goldens.
     #[test]
     fn f3_panels_match_goldens() {
         let goldens = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/hud");
@@ -970,7 +970,7 @@ mod tests {
             frames
         };
         let levels = [Level::Mini, Level::Fps, Level::Frame, Level::Full, Level::Ultra].map(|level| (level, ""));
-        // Mini with frame generation: the frames shown in brackets.
+        // mini with frame generation: the frames shown in brackets.
         for (level, note) in levels.into_iter().chain([(Level::Mini, "-fg")]) {
             let mut frames = run(!note.is_empty());
             let times = frames.times();
@@ -985,7 +985,7 @@ mod tests {
                 format!("f3-{}{note}-1080.png", level_name(level)),
                 crate::hud::paint::png_with_alpha(&layout.canvas, layout.alpha.as_deref()),
             )];
-            // The Full panel at `display.perf_hud_background = 0.5`: its background half see-through, what is
+            // the Full panel at `display.perf_hud_background = 0.5`: its background half see-through, what is
             // drawn on it solid.
             if level == Level::Full {
                 let alpha: Vec<u8> = crate::hud::encode::plane_pixels(&layout.canvas, 255, 128, None)

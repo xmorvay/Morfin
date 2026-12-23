@@ -116,7 +116,7 @@ impl Watch for Dirty {
                 };
                 match dirty::watch(base, mode) {
                     Ok(()) => true,
-                    // A split or remap keeps the reservation's existing userfaultfd mode.
+                    // a split or remap keeps the reservation's existing userfaultfd mode.
                     Err(Refusal::Watched(existing)) if existing != Faults::NotAfforded => {
                         dirty::watch(base, existing).is_ok()
                     }
@@ -406,7 +406,7 @@ mod tests {
         use morfin_linux::mem::{self, Access, Owner, Place};
 
         let _serial = serial_watch_tests();
-        // Afforded parent split into a tail that no longer matches write_back_store.
+        // afforded parent split into a tail that no longer matches write_back_store.
         let at = mem::reserve(Place::Anywhere, 2 * PAGE, 2 * PAGE, Owner::Title).unwrap();
         let store = mem::ram(2 * PAGE, false).unwrap();
         let second = at + PAGE;
@@ -430,7 +430,7 @@ mod tests {
         mem::release(second).unwrap();
         mem::release(at).unwrap();
 
-        // Every parent split into a tail that now matches write_back_store.
+        // every parent split into a tail that now matches write_back_store.
         let at = mem::reserve(Place::Anywhere, 2 * PAGE, 2 * PAGE, Owner::Title).unwrap();
         let second = at + PAGE;
         mem::commit(at, PAGE, Access::ReadWrite).unwrap();

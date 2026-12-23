@@ -1342,7 +1342,7 @@ mod on_the_card {
     fn on_the_card_zero_fills_overwrite_stale_card_bytes_without_staging_bytes() {
         let (ctx, arena, feed, _, ram, at) = fed(2);
         let len = ram.borrow().pools[&1].len() as u64;
-        // Pre-seed the card memory with non-zero bytes so the fill must actually zero VRAM.
+        // pre-seed the card memory with non-zero bytes so the fill must actually zero VRAM.
         let pattern = [0xDEAD_BEEFu32; 64];
         let seed = send(
             ctx,
@@ -2061,7 +2061,7 @@ fn card_bytes_do_not_reach_the_unshown_half_of_a_partly_shown_alias() {
         .unwrap();
     setup.sent();
 
-    // Straddle the half-page boundary: `[P/2 - 2, P/2)` is pool 1, `[P/2, P/2 + 2)` is pool 2.
+    // straddle the half-page boundary: `[P/2 - 2, P/2)` is pool 1, `[P/2, P/2 + 2)` is pool 2.
     setup.card_wrote(T + P / 2 - 2, &[1, 2, 3, 4]).unwrap();
     assert_eq!(setup.ram.borrow().card_scans.get(), 1);
     setup.sent();
@@ -2747,7 +2747,7 @@ fn changed_capped_matches_naive_scan_across_edge_cases_and_run_cap() {
     }
 
     let was = vec![0u8; P as usize];
-    // Identical, single-byte boundary diffs, aligned/unaligned multi-word runs, full page, and >16 runs.
+    // identical, single-byte boundary diffs, aligned/unaligned multi-word runs, full page, and >16 runs.
     let mut cases: Vec<Vec<u8>> = vec![vec![0xFFu8; P as usize], was.clone()];
     for pos in [0usize, 1, 7, 8, 9, 4088, 4095] {
         let mut buf = was.clone();
@@ -2867,7 +2867,7 @@ fn sparse_holes_and_zero_whole_pages_skip_reads_and_preserve_piece_aliases() {
     )
     .unwrap();
 
-    // Only the single non-zero page should have been read; the >= 64 KiB leading hole uses a GPU
+    // only the single non-zero page should have been read; the >= 64 KiB leading hole uses a GPU
     // zero fill (0 staged bytes), while the small 2-page trailing hole (< MIN_ZERO_FILL) stages
     // through the single copy buffer so RADV does not emit scattered small SDMA fills.
     assert_eq!(title.reads.get(), 1, "hole pages must skip title.read");
@@ -2898,7 +2898,7 @@ fn sparse_holes_and_zero_whole_pages_skip_reads_and_preserve_piece_aliases() {
         card.borrow().bytes(T + (hole_pages + 1) * P, 2 * P),
         vec![0u8; (2 * P) as usize]
     );
-    // Alias [ALIAS, ALIAS + 2*P) shares piece (10, 0..2*P) already zero-filled by T: must NOT emit a duplicate region.
+    // alias [ALIAS, ALIAS + 2*P) shares piece (10, 0..2*P) already zero-filled by T: must NOT emit a duplicate region.
     let sent = std::mem::take(&mut card.borrow_mut().sent);
     assert_eq!(sent.len(), 1);
     assert_eq!(
@@ -2916,7 +2916,7 @@ fn sparse_holes_and_zero_whole_pages_skip_reads_and_preserve_piece_aliases() {
 
 #[test]
 fn lower_address_copy_blocks_higher_address_zero_fill_on_shared_piece() {
-    // Regression for WAW race when a lower-address non-zero copy and a higher-address
+    // regression for WAW race when a lower-address non-zero copy and a higher-address
     // fill-eligible alias share the same backing piece in one submit (no barrier between
     // `vkCmdCopyBuffer` and `vkCmdFillBuffer`): tests both reported holes (`overlaps_any`)
     // and resident all-zero pages (`has_nonzero_alias`).
@@ -2924,9 +2924,9 @@ fn lower_address_copy_blocks_higher_address_zero_fill_on_shared_piece() {
     let run_bytes = run_pages * P;
     let higher_alias = T + P;
     for (report_holes, announced) in [(true, false), (false, false), (true, true)] {
-        // Pool 1 (mapped at lower address `T`) has non-zero bytes on page 0; Pool 2 (mapped at
+        // pool 1 (mapped at lower address `T`) has non-zero bytes on page 0; Pool 2 (mapped at
         // higher address `higher_alias` sharing piece `(10, 0)`) is all zeros across `run_pages`.
-        // Because `T < higher_alias`, `T` stages its non-zero copy first, and `higher_alias` must
+        // because `T < higher_alias`, `T` stages its non-zero copy first, and `higher_alias` must
         // NOT emit a GPU zero fill covering page 0 (either via `!scratch.overlaps_any` when
         // `report_holes` is true or via `!has_nonzero_alias` when reading resident zeros).
         let mut pool1 = vec![0u8; run_bytes as usize];
@@ -3024,7 +3024,7 @@ fn non_page_aligned_sparse_run_preserves_nonzero_tail_bytes() {
             self.0.card(at, end)
         }
         fn sparse_run(&self, _: u64, offset: u64, _end: u64) -> Option<(bool, u64)> {
-            // Report a sub-page hole `[offset, offset + 512)` even though bytes at +2048 are non-zero.
+            // report a sub-page hole `[offset, offset + 512)` even though bytes at +2048 are non-zero.
             Some((true, offset + 512))
         }
         fn read(&self, pool: u64, offset: u64, out: &mut [u8]) -> Result<bool, VkResult> {
@@ -3205,7 +3205,7 @@ fn parallel_direct_staging_matches_ram_across_multi_page_writes_and_aliases() {
     const DIRECT_PAGES: u64 = 512;
     const PAGES: u64 = DIRECT_PAGES + 8;
     let mut ram = Ram::one(PAGES, 5);
-    // Add an aliased card view for the last 8 pages so both exclusive and aliased paths run.
+    // add an aliased card view for the last 8 pages so both exclusive and aliased paths run.
     let alias_at = T + (PAGES + 16) * P;
     ram.card.push(shown(alias_at, 8 * P, 1, (PAGES - 8) * P));
     let title = RefCell::new(DirectRam { ram, direct: true });
@@ -3227,7 +3227,7 @@ fn parallel_direct_staging_matches_ram_across_multi_page_writes_and_aliases() {
     let lanes = || Ok(Vec::new());
     let held = |then: &mut dyn FnMut(&dyn Title)| then(&*title.borrow());
 
-    // Initial full upload.
+    // initial full upload.
     feed.flush(
         &|| {
             (
@@ -3270,7 +3270,7 @@ fn parallel_direct_staging_matches_ram_across_multi_page_writes_and_aliases() {
         title.borrow().ram.bytes(1, (PAGES - 8) * P, 8 * P)
     );
 
-    // Second round of mutations confirms in-place shadow updates stayed exact.
+    // second round of mutations confirms in-place shadow updates stayed exact.
     for p in (0..PAGES).step_by(3) {
         let off = p * P;
         title.borrow_mut().ram.write(1, off + 128, &[0xCC; 32]);
@@ -3283,7 +3283,7 @@ fn parallel_direct_staging_matches_ram_across_multi_page_writes_and_aliases() {
         title.borrow().ram.bytes(1, (PAGES - 8) * P, 8 * P)
     );
 
-    // Write across the page 0/1 boundary so the staged region merges across pages, and dirty
+    // write across the page 0/1 boundary so the staged region merges across pages, and dirty
     // 512 pages so workers take the direct in-place shadow path.
     title.borrow_mut().ram.write(1, P - 4, &[0xAB; 8]);
     for p in 0..DIRECT_PAGES {
@@ -3306,7 +3306,7 @@ fn parallel_direct_staging_matches_ram_across_multi_page_writes_and_aliases() {
         "retry after send_direct failure must resend pages whose shadows were updated in place"
     );
 
-    // Same invariant when send_direct returns SendResult::Wait (ring full).
+    // same invariant when send_direct returns SendResult::Wait (ring full).
     for p in 0..DIRECT_PAGES {
         let off = p * P;
         title.borrow_mut().ram.write(1, off + 512, &[0xEE; 24]);

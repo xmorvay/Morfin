@@ -1,5 +1,5 @@
-//! Where the card's memory goes: every device-local `vkAllocateMemory` by the place that asked
-//! for it and the arena's pages by the title range they back. The diagnostics build installs
+//! where the card's memory goes: every device-local `vkAllocateMemory` by the place that asked
+//! for it and the arena's pages by the title range they back. the diagnostics build installs
 //! the ledger and logs it next to `card memory:`; image allocations by use are in `vk::memory`.
 
 use std::cell::Cell;
@@ -77,14 +77,14 @@ thread_local! {
     static NEXT: Cell<Tag> = const { Cell::new(Tag { site: Site::Untagged, file: "", line: 0 }) };
 }
 
-/// Names what the next `vkAllocateMemory` on this thread is for.
+/// names what the next `vkAllocateMemory` on this thread is for.
 pub fn site(site: Site) {
     if ON {
         NEXT.set(Tag { site, file: "", line: 0 });
     }
 }
 
-/// Like [`site`] for a buffer, told apart by the line that asked for it.
+/// like [`site`] for a buffer, told apart by the line that asked for it.
 #[track_caller]
 pub fn buffer() {
     if ON {
@@ -101,7 +101,7 @@ pub(crate) fn memory_types(props: &VkPhysicalDeviceMemoryProperties) {
     DEVICE_LOCAL_TYPES.store(local, Ordering::Relaxed);
 }
 
-/// Puts the ledger between the title's layers and the driver's `vkAllocateMemory` and `vkFreeMemory`.
+/// puts the ledger between the title's layers and the driver's `vkAllocateMemory` and `vkFreeMemory`.
 pub(crate) fn intercept(dev: &mut VkDeviceFns) {
     if ON && REAL.set((dev.allocate_memory, dev.free_memory)).is_ok() {
         dev.allocate_memory = allocate;
@@ -128,7 +128,7 @@ unsafe extern "system" fn free(device: VkDevice, memory: VkDeviceMemory, host: *
     unsafe { real(device, memory, host) };
 }
 
-/// What the driver says each heap holds before anything of ours is allocated.
+/// what the driver says each heap holds before anything of ours is allocated.
 pub(crate) fn device_created(inst: &VkInstanceFns, physical: VkPhysicalDevice, props: &VkPhysicalDeviceMemoryProperties, budget: bool) {
     if !ON {
         return;
@@ -161,7 +161,7 @@ pub(crate) fn device_created(inst: &VkInstanceFns, physical: VkPhysicalDevice, p
 
 static RANGES: Mutex<BTreeMap<(u64, u64), String>> = Mutex::new(BTreeMap::new());
 
-/// A range of title addresses and what the title or we made it for.
+/// a range of title addresses and what the title or we made it for.
 pub fn note_range(start: u64, len: u64, label: &str) {
     if ON && len > 0 {
         let mut ranges = RANGES.lock().unwrap_or_else(|e| e.into_inner());
@@ -175,7 +175,7 @@ pub fn note_range(start: u64, len: u64, label: &str) {
     }
 }
 
-/// Forgets the range that starts at `start` and the ranges inside it.
+/// forgets the range that starts at `start` and the ranges inside it.
 pub fn forget_range(start: u64) {
     if !ON {
         return;
@@ -188,8 +188,8 @@ pub fn forget_range(start: u64) {
     }
 }
 
-/// The ranges as disjoint `(start, end, index)` segments sorted by start, each address in the
-/// innermost range holding it. Ranges nest or stand apart; of two that cross, the later start wins.
+/// the ranges as disjoint `(start, end, index)` segments sorted by start, each address in the
+/// innermost range holding it. ranges nest or stand apart; of two that cross, the later start wins.
 fn segments(ranges: &[(u64, u64)]) -> Vec<(u64, u64, usize)> {
     fn fill(out: &mut Vec<(u64, u64, usize)>, from: u64, to: u64, index: usize) {
         if from < to {
@@ -221,13 +221,13 @@ fn segments(ranges: &[(u64, u64)]) -> Vec<(u64, u64, usize)> {
     out
 }
 
-/// The index of the range `segments` give `addr`, or `none` for an address in no range.
+/// the index of the range `segments` give `addr`, or `none` for an address in no range.
 fn range_of(segments: &[(u64, u64, usize)], addr: u64, none: usize) -> usize {
     let after = segments.partition_point(|&(start, ..)| start <= addr);
     after.checked_sub(1).map(|i| segments[i]).filter(|&(_, end, _)| addr < end).map_or(none, |(.., index)| index)
 }
 
-/// The `n` buckets holding the most, each with its `[held, stale]`, and the sum of the rest.
+/// the `n` buckets holding the most, each with its `[held, stale]`, and the sum of the rest.
 fn top(by_bucket: &[[u64; 2]], n: usize) -> (Vec<(usize, [u64; 2])>, [u64; 2]) {
     let mut order: Vec<usize> = (0..by_bucket.len()).filter(|&i| by_bucket[i][0] > 0).collect();
     order.sort_by_key(|&i| std::cmp::Reverse(by_bucket[i][0]));
@@ -285,7 +285,7 @@ fn tell_arena(when: &str) {
     );
 }
 
-/// The driver's device-local use less all we allocated, in MiB.
+/// the driver's device-local use less all we allocated, in MiB.
 fn unexplained_mb(heap_used: u64, allocated: u64) -> i64 {
     (heap_used as i64 - allocated as i64) / (1 << 20)
 }

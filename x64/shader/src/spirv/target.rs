@@ -1,4 +1,4 @@
-//! A native `Target` adds nothing to the translation key, so keys cached before this type stay valid.
+//! a native `Target` adds nothing to the translation key, so keys cached before this type stay valid.
 
 use super::HostGfx;
 
@@ -80,29 +80,29 @@ pub struct Target {
     pub native_mix_f16: bool,
     /// `shaderRoundingModeRTZFloat16`; without it an all-RTZ program is translated as mixed (host nearest, `v_cvt_f16_f32` RTZ itself).
     pub rounds_halves_toward_zero: bool,
-    /// Linked half inputs fall back to packed per-vertex reads for local P2 rounding only with fragment shader barycentrics.
+    /// linked half inputs fall back to packed per-vertex reads for local P2 rounding only with fragment shader barycentrics.
     pub fragment_barycentric: bool,
     /// GFX11 takes `native_buffers` and `card_formats` as GFX12 does, with STRIDE_SCALE and the compression bits given as 0.
-    /// Set on GFX11.0 only: Mesa gives GFX11.5 (GFX1156) RESOURCE_LEVEL in word 3 bit 24, which that `V#` clears.
+    /// set on GFX11.0 only: Mesa gives GFX11.5 (GFX1156) RESOURCE_LEVEL in word 3 bit 24, which that `V#` clears.
     pub gfx11_native_buffers: bool,
     /// GFX11's `v_fma_mix*` flush f32 denormal inputs themselves under DenormFlushToZero; set on GFX11.0 only, as GFX11.5/11.7 are untested.
     pub gfx11_mix_flushes_denormals: bool,
     pub stencil_export: bool,
     pub lds_limits: LdsLimits,
     pub uniform_mesh_outputs: bool,
-    /// Guard `OpGroupNonUniformShuffle` with an active-lane ballot: an inactive source lane reads `SubgroupLocalInvocationId` and returns 0.
+    /// guard `OpGroupNonUniformShuffle` with an active-lane ballot: an inactive source lane reads `SubgroupLocalInvocationId` and returns 0.
     pub guarded_lane_shuffle: bool,
     pub widen_rcp_f16: bool,
     /// NVIDIA's analyses that shrink the module: the dominator cache across diamonds, branchless lane regions and
-    /// hoisted exports (#755 U14). Hashed only when set, as `f2i_sat` is.
+    /// hoisted exports (#755 U14). hashed only when set, as `f2i_sat` is.
     pub nvidia_shapes: bool,
     /// RADV's sine and cosine of turns (`RADV.alu`); without them the translation computes them itself (`turns.rs`).
     pub turns: bool,
-    /// The host's `Log2` is the card's `v_log_f32`, as in RADV; without it the logarithm is computed in 64-bit floats.
+    /// the host's `Log2` is the card's `v_log_f32`, as in RADV; without it the logarithm is computed in 64-bit floats.
     pub log2: bool,
     /// `shaderDenormFlushToZeroFloat32`; where it is missing or not settable for f32 alone, the translation flushes itself.
     pub flushes_f32_denormals: bool,
-    /// Startup-probed host hardware FTZ for f32 arithmetic/comparison/transcendental outputs when
+    /// startup-probed host hardware FTZ for f32 arithmetic/comparison/transcendental outputs when
     /// `shaderDenormFlushToZeroFloat32` is false: dirty f32 inputs still flush via `fp_clean` (so
     /// preserving ops and any driver constant-folding to algebraic identities never forward a
     /// subnormal), while software output settles are elided.
@@ -110,23 +110,23 @@ pub struct Target {
     pub keeps_f32_denormals: bool,
     /// `denormBehaviorIndependence`: f32 flushes while halves and doubles keep denormals, as the console does.
     pub denorm_independence: DenormIndependence,
-    /// Float conversions and `OpFMul` keep a NaN's sign and payload (RADV); NVIDIA's give a canonical NaN and no Vulkan
+    /// float conversions and `OpFMul` keep a NaN's sign and payload (RADV); NVIDIA's give a canonical NaN and no Vulkan
     /// property says which, so without it NaN-carrying conversions and `omod` scaling are built from integer operations.
     pub keeps_nan_payloads: bool,
-    /// Split `v_cvt_f32_u32` / `v_cvt_f64_u32` into 16-bit halves instead of one `OpConvertUToF(a)`.
+    /// split `v_cvt_f32_u32` / `v_cvt_f64_u32` into 16-bit halves instead of one `OpConvertUToF(a)`.
     /// NVIDIA's SPIR-V compiler (620.85.02) miscompiles `OpBitFieldSExtract(u32)` (`v_bfe_i32`, SDWA `sext`,
     /// `s_sext_i32_i8/i16`) feeding `OpConvertUToF` into a signed conversion; RADV does not need this.
     pub split_utof: bool,
     /// RADV's saturating f32 to integer conversions (`RADV.alu`), defined for every source so no NIR pass folds them to poison.
     pub f2i_sat: bool,
     /// RADV's single-precision add and multiply rounded toward zero (`RADV.alu`), which the console's ray nodes use;
-    /// without them [`RayNodes::Lowered`] works the rounding out. Hashed only with lowered nodes.
+    /// without them [`RayNodes::Lowered`] works the rounding out. hashed only with lowered nodes.
     pub rtz_f32: bool,
-    /// Integer absolute values as `x < 0 ? -x : x` instead of GLSL `SAbs`: on Ada with driver 620.85.02, NVIDIA's
+    /// integer absolute values as `x < 0 ? -x : x` instead of GLSL `SAbs`: on Ada with driver 620.85.02, NVIDIA's
     /// compiler leaves an all-zero instruction in the place of one `SAbs` of `TAA2`'s resolve (`7b1e86f0`), and the
-    /// card stops on it with Xid 13 "Illegal Instruction Encoding". Hashed only when set.
+    /// card stops on it with Xid 13 "Illegal Instruction Encoding". hashed only when set.
     pub abs_as_select: bool,
-    /// The card has no per-pixel sample mask a draw can set (patched RADV's `vkCmdSetQuadMaskPENGVIN` writes the
+    /// the card has no per-pixel sample mask a draw can set (patched RADV's `vkCmdSetQuadMaskPENGVIN` writes the
     /// console's `PA_SC_AA_MASK`), so every pixel stage demotes the pixels of its quad that push word `QUAD_HIDDEN` hides.
     pub quad_mask_word: bool,
     pub fast_shaders: bool,
@@ -195,7 +195,7 @@ impl Target {
 
     pub fn unported(&self) -> Option<&'static str> {
         if self.addresses == Addresses::Rebased && self.descriptors == Descriptors::Raw {
-            // The card reads title addresses in its own descriptor words unrebased; the arena's base and size are in set 0, which only indexed descriptors declare.
+            // the card reads title addresses in its own descriptor words unrebased; the arena's base and size are in set 0, which only indexed descriptors declare.
             Some("rebased addresses with raw descriptors (#755 U10: rebased takes indexed descriptors)")
         } else {
             None
@@ -277,7 +277,7 @@ impl Target {
         std::hash::Hash::hash(&self.uniform_mesh_outputs, state);
         std::hash::Hash::hash(&self.guarded_lane_shuffle, state);
         std::hash::Hash::hash(&self.widen_rcp_f16, state);
-        // The slot of the retired deferred-store fact, still written as false so every cached key stays valid.
+        // the slot of the retired deferred-store fact, still written as false so every cached key stays valid.
         std::hash::Hash::hash(&false, state);
         std::hash::Hash::hash(&self.turns, state);
         std::hash::Hash::hash(&self.log2, state);
@@ -636,7 +636,7 @@ mod tests {
 
     #[test]
     fn the_extra_facts_hash_in_the_order_cached_keys_were_made_with() {
-        // The fact that `defer_reg_stores` was still has its slot, written false, so no cached key changes.
+        // the fact that `defer_reg_stores` was still has its slot, written false, so no cached key changes.
         let marker = b"pengvin-target-facts-v1";
         let hosts = [
             Target { turns: false, ..Target::default() },

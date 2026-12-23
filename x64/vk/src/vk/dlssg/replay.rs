@@ -1,6 +1,6 @@
-//! Offline deterministic multi-backend frame generation replay.
+//! offline deterministic multi-backend frame generation replay.
 //!
-//! Reads a `.pvfg` capture recorded by [`super::capture::Recorder`], feeds the exact same
+//! reads a `.pvfg` capture recorded by [`super::capture::Recorder`], feeds the exact same
 //! `backbuffer`, `depth`, `motion vectors`, and camera metadata through any supported Vulkan FG
 //! backend (`anr`, `xefg`, `dlssg`, `dlssg-lite`) on PengVIn's `VkContext`, measures exact GPU
 //! execution time via Vulkan timestamp queries, and optionally computes ground-truth PSNR/MAE
@@ -80,20 +80,20 @@ pub struct BackendReport {
     pub gt_samples: usize,
 }
 
-/// Event emitted for each replayed title frame (real frame + its `N-1` generated frames).
+/// event emitted for each replayed title frame (real frame + its `N-1` generated frames).
 pub struct ReplayStep<'a> {
-    /// Index in the replayed sequence (`0, 1, 2, ...`).
+    /// index in the replayed sequence (`0, 1, 2, ...`).
     pub step: usize,
-    /// Original index in the `.pvfg` capture.
+    /// original index in the `.pvfg` capture.
     pub capture_index: usize,
-    /// Real RGBA8 frame (`width * height * 4`).
+    /// real RGBA8 frame (`width * height * 4`).
     pub real_rgba: &'a [u8],
-    /// Generated intermediate RGBA8 frames (each `width * height * 4`), in display order.
+    /// generated intermediate RGBA8 frames (each `width * height * 4`), in display order.
     pub generated_rgba: &'a [&'a [u8]],
-    /// Ground-truth intermediate RGBA8 frames paired 1:1 with `generated_rgba` when
+    /// ground-truth intermediate RGBA8 frames paired 1:1 with `generated_rgba` when
     /// `stride == multiplier` and `step >= 1` (`cap_idx >= stride`); empty otherwise.
     pub ground_truth_rgba: &'a [&'a [u8]],
-    /// Exact GPU execution time (ms) of `Generator::record` for this step.
+    /// exact GPU execution time (ms) of `Generator::record` for this step.
     pub gpu_ms: f64,
 }
 
@@ -105,7 +105,7 @@ fn percentile(sorted: &[f64], p: f64) -> f64 {
     sorted[idx.min(sorted.len() - 1)]
 }
 
-/// Computes `(PSNR in dB, MAE in [0..255])` on RGB channels of two RGBA8 images.
+/// computes `(PSNR in dB, MAE in [0..255])` on RGB channels of two RGBA8 images.
 pub fn image_metrics_rgba(a: &[u8], b: &[u8]) -> (f64, f64) {
     let pixels = a.len().min(b.len()) / 4;
     if pixels == 0 {
@@ -128,7 +128,7 @@ pub fn image_metrics_rgba(a: &[u8], b: &[u8]) -> (f64, f64) {
     (psnr, mae)
 }
 
-/// Computes mean blockwise luminance SSIM in `[0.0, 1.0]` over 8x8 blocks of two RGBA8 images.
+/// computes mean blockwise luminance SSIM in `[0.0, 1.0]` over 8x8 blocks of two RGBA8 images.
 pub fn image_ssim_rgba(a: &[u8], b: &[u8], width: u32, height: u32) -> f64 {
     let w = width as usize;
     let h = height as usize;
@@ -182,7 +182,7 @@ pub fn image_ssim_rgba(a: &[u8], b: &[u8], width: u32, height: u32) -> f64 {
     if blocks == 0 { 0.0 } else { ssim_sum / blocks as f64 }
 }
 
-/// Generates an amplified RGB error heatmap (RGBA8) highlighting visual differences between `a` and `b`.
+/// generates an amplified RGB error heatmap (RGBA8) highlighting visual differences between `a` and `b`.
 pub fn diff_heatmap_rgba(a: &[u8], b: &[u8]) -> Vec<u8> {
     let pixels = a.len().min(b.len()) / 4;
     let mut out = vec![0u8; pixels * 4];
@@ -191,7 +191,7 @@ pub fn diff_heatmap_rgba(a: &[u8], b: &[u8]) -> Vec<u8> {
         let dr = a[base].abs_diff(b[base]) as f32;
         let dg = a[base + 1].abs_diff(b[base + 1]) as f32;
         let db = a[base + 2].abs_diff(b[base + 2]) as f32;
-        // Amplify 6x so subtle ghosting/disocclusion artifacts stand out clearly.
+        // amplify 6x so subtle ghosting/disocclusion artifacts stand out clearly.
         let t = (((dr + dg + db) / 3.0) * 6.0 / 255.0).clamp(0.0, 1.0);
         let (r, g, bl) = if t < 0.33 {
             let k = t / 0.33;
@@ -211,7 +211,7 @@ pub fn diff_heatmap_rgba(a: &[u8], b: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Replays `frames` through `spec` on `ctx`, returning exact GPU timing and optional ground-truth
+/// replays `frames` through `spec` on `ctx`, returning exact GPU timing and optional ground-truth
 /// image quality metrics (`stride == 2` compares generated intermediate frames against real odd
 /// frames).
 pub fn run_backend(
@@ -243,7 +243,7 @@ pub fn run_backend(
     let transfer = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
     let colour = VK_IMAGE_ASPECT_COLOR_BIT;
 
-    // Create dedicated replay images and staging/readback buffers.
+    // create dedicated replay images and staging/readback buffers.
     let inputs = Arc::new(Inputs {
         depth: OwnImage::new(ctx, [rw, rh], header.depth_format, transfer, header.depth_aspect, "replay depth")?,
         motion: OwnImage::new(ctx, [mw, mh], header.motion_format, transfer, colour, "replay motion")?,
@@ -266,7 +266,7 @@ pub fn run_backend(
         .or_else(|_| ctx.create_buffer((n * cb) as u64, VK_BUFFER_USAGE_TRANSFER_DST_BIT, host, false))
         .map_err(|e| e.to_string())?;
 
-    // Timestamp query pool for exact GPU timing of `Generator::record`.
+    // timestamp query pool for exact GPU timing of `Generator::record`.
     let qp_info = VkQueryPoolCreateInfo {
         sType: VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
         pNext: std::ptr::null(),
@@ -330,7 +330,7 @@ pub fn run_backend(
 
         let mut values = frame.meta.values;
         if stride > 1 {
-            // Captured motion vectors span 1 title frame; when skipping `stride` frames between inputs
+            // captured motion vectors span 1 title frame; when skipping `stride` frames between inputs
             // (e.g. `stride == 2` for ground-truth 2x evaluation), scale motion to match the wider step.
             values.motion_scale[0] *= stride as f32;
             values.motion_scale[1] *= stride as f32;
@@ -386,7 +386,7 @@ pub fn run_backend(
                 ],
             );
 
-            // Timestamp bracket strictly around `g.record(...)`.
+            // timestamp bracket strictly around `g.record(...)`.
             unsafe {
                 (ctx.dev.cmd_reset_query_pool)(cmd, query_pool, 0, 2);
                 (ctx.dev.cmd_write_timestamp2)(cmd, VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, query_pool, 0);
@@ -437,7 +437,7 @@ pub fn run_backend(
         } else {
             0.0
         };
-        // Skip first 2 warmup/reset frames from steady-state GPU timing stats.
+        // skip first 2 warmup/reset frames from steady-state GPU timing stats.
         if step >= 2 && made > 0 {
             gpu_ms_samples.push(gpu_ms);
         }
@@ -447,8 +447,8 @@ pub fn run_backend(
         let all = unsafe { std::slice::from_raw_parts(readback.mapped, n * cb) };
         let gen_slices: Vec<&[u8]> = (0..made).map(|k| &all[k * cb..(k + 1) * cb]).collect();
 
-        // Ground-truth comparison when `stride == spec.multiplier`:
-        // Feeding frames `0, S, 2S, ...` means step `s >= 1` interpolates between `S*(s-1)` and `S*s`,
+        // ground-truth comparison when `stride == spec.multiplier`:
+        // feeding frames `0, S, 2S, ...` means step `s >= 1` interpolates between `S*(s-1)` and `S*s`,
         // whose real ground-truth intermediates are captured frames `cap_idx - stride + 1 + k`.
         let mut gt_slices: Vec<&[u8]> = Vec::new();
         if stride == spec.multiplier && step >= 1 && cap_idx >= stride {

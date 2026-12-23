@@ -15,7 +15,7 @@ pub struct FourCC(pub [u8; 4]);
 
 impl FourCC {
     pub const DXIL: FourCC = FourCC(*b"DXIL");
-    /// Native code another compiler made, in place of `DXIL` (PengVIn upstream 0b35b7f).
+    /// native code another compiler made, in place of `DXIL` (PengVIn upstream 0b35b7f).
     pub const ACCC: FourCC = FourCC(*b"ACCC");
 }
 

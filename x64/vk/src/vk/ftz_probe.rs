@@ -12,11 +12,11 @@ use super::VkError;
 use super::context::VkContext;
 use super::ffi::*;
 
-/// Executes a 1-invocation compute shader on `ctx` to verify whether the active host driver
+/// executes a 1-invocation compute shader on `ctx` to verify whether the active host driver
 /// flushes FP32 subnormals to zero in hardware on plain SPIR-V arithmetic/comparison instructions
 /// even when `shaderDenormFlushToZeroFloat32` is reported as `false`.
 ///
-/// Returns `true` only if the compute dispatch completes cleanly and every single probe case
+/// returns `true` only if the compute dispatch completes cleanly and every single probe case
 /// matches hardware flush-to-zero semantics; returns `false` on any Vulkan error or divergence so
 /// callers fall back to full software denormal flushing.
 #[cfg(not(windows))]
@@ -85,7 +85,7 @@ pub(super) fn run_probe(ctx: &VkContext) -> Result<[u32; FTZ_PROBE_OUTPUTS], VkE
     result
 }
 
-/// Shared one-workgroup dispatch for PengVIn's numeric probes. There are no descriptor sets.
+/// shared one-workgroup dispatch for PengVIn's numeric probes. there are no descriptor sets.
 pub(super) fn dispatch(
     ctx: &VkContext,
     spirv: &[u32],

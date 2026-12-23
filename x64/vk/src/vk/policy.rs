@@ -1,4 +1,4 @@
-//! Device policy shared by the Linux and Win32 Vulkan hosts.
+//! device policy shared by the Linux and Win32 Vulkan hosts.
 use super::ffi::{
     VK_DRIVER_ID_MESA_RADV, VK_DRIVER_ID_NVIDIA_PROPRIETARY, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
     VK_MEMORY_PROPERTY_HOST_CACHED_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,
@@ -27,7 +27,7 @@ const PLAIN_LOW_WATER: u64 = 8 * MIB;
 const PLAIN_SPARE: u64 = 32 * MIB;
 const PLAIN_MOST_SPARE: u64 = 64 * MIB;
 
-/// Quirk for `VK_DRIVER_ID_NVIDIA_PROPRIETARY`: keep 1/16 of VRAM (clamped to 768 MiB–1 GiB,
+/// quirk for `VK_DRIVER_ID_NVIDIA_PROPRIETARY`: keep 1/16 of VRAM (clamped to 768 MiB–1 GiB,
 /// capped at half the heap) free to avoid driver PCIe migrations and `vkQueueSubmit2` stalls
 /// (#13, #259).
 const MIGRATION_SLACK_SHARE: u64 = 16;
@@ -285,7 +285,7 @@ impl ShaderFacts {
             keeps_f32_denormals: f32_denormals.preserve,
             denorm_independence: f32_denormals.independence(),
             partial_hw_f32_flush: false,
-            // No property reports it either: RADV's conversions are the card's own and keep a
+            // no property reports it either: RADV's conversions are the card's own and keep a
             // NaN's sign and payload; NVIDIA's give a canonical NaN.
             keeps_nan_payloads: radv,
             split_utof: nvidia_proprietary,

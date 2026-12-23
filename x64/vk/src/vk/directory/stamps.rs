@@ -3,13 +3,13 @@ use crate::title_memory::physical::{Delta, PAGES, REGIONS};
 
 const PER_BLOCK: usize = 64;
 
-#[allow(dead_code)] // Wired in U34 Part 2.
+#[allow(dead_code)] // wired in U34 Part 2.
 struct StampLeaf<B: SlabBacking = &'static VkContext> {
     words: Block<B>,
     _chunks: Vec<Arc<Block<B>>>,
 }
 
-#[allow(dead_code)] // Wired in U34 Part 2.
+#[allow(dead_code)] // wired in U34 Part 2.
 pub(crate) struct Stamps<B: SlabBacking = &'static VkContext> {
     root: Block<B>,
     leaves: Vec<Option<Arc<StampLeaf<B>>>>,
@@ -17,7 +17,7 @@ pub(crate) struct Stamps<B: SlabBacking = &'static VkContext> {
     version: u64,
 }
 
-#[allow(dead_code)] // Wired in U34 Part 2.
+#[allow(dead_code)] // wired in U34 Part 2.
 impl<B: SlabBacking> Stamps<B> {
     pub(super) fn version(&self) -> u64 {
         self.version
@@ -60,7 +60,7 @@ impl<B: SlabBacking> Stamps<B> {
     }
 }
 
-#[allow(dead_code)] // Wired in U34 Part 2.
+#[allow(dead_code)] // wired in U34 Part 2.
 pub(super) struct StampBook<B: SlabBacking = &'static VkContext> {
     serial: u64,
     chunks: HashMap<(u64, u64), Weak<Block<B>>>,
@@ -75,7 +75,7 @@ impl<B: SlabBacking> Default for StampBook<B> {
     }
 }
 
-#[allow(dead_code)] // Wired in U34 Part 2.
+#[allow(dead_code)] // wired in U34 Part 2.
 impl<B: SlabBacking> StampBook<B> {
     pub(super) fn publish(
         &mut self,

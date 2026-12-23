@@ -91,8 +91,8 @@ impl Plan {
         }
 
         // RADV reserves a traversal stack in LDS for each ray query variable.
-        // Walks 2/3 and 6/7 each feed a merged hit read. Only the handles can
-        // share storage. Initialization flags and selectors stay per logical walk.
+        // walks 2/3 and 6/7 each feed a merged hit read. only the handles can
+        // share storage. initialization flags and selectors stay per logical walk.
         let mut stacks = [0; 8];
         for i in 1..queries.len() {
             let Some(&cut) = queries[i].loop_blocks.iter().min() else {
@@ -112,8 +112,8 @@ impl Plan {
         }
     }
 
-    // Treat all lanes as live across a backedge, including inactive lanes
-    // retaining a hit. Callbacks run at their lifted header, so their entire
+    // treat all lanes as live across a backedge, including inactive lanes
+    // retaining a hit. callbacks run at their lifted header, so their entire
     // loop and all uses of each possible source must stay on the same side.
     pub(super) fn can_split_at(&self, cfg: &Cfg, cut: usize) -> bool {
         let before = |block| block < cut;

@@ -1,6 +1,6 @@
-//! Live mesh pipelines use the same descriptor layout, push range, sample
+//! live mesh pipelines use the same descriptor layout, push range, sample
 //! count (1), topology (3), and depth format (D32S8) on one VkContext.
-//! Keep successful pipelines until that device goes idle at shutdown.
+//! keep successful pipelines until that device goes idle at shutdown.
 use super::{DrawProgram, FixedState, Linker, VkError, VkPipeline};
 use std::sync::Mutex;
 
@@ -75,7 +75,7 @@ impl Cache {
             .drain(..)
             .map(|e| e.handle)
     }
-    // The second result says whether the device owns the pipeline. Once
+    // the second result says whether the device owns the pipeline. once
     // full, preserve all live handles and let the caller own any new ones.
     pub(super) fn resolve(
         &self,

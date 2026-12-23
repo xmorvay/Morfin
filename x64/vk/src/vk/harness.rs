@@ -458,7 +458,7 @@ impl Runner {
         })
     }
 
-    /// Runs `pipeline` once; its writes are visible to the host when this returns.
+    /// runs `pipeline` once; its writes are visible to the host when this returns.
     pub fn dispatch_title(&self, pipeline: VkPipeline, push: &[u32; 64], groups: [u32; 3]) -> Result<(), VkError> {
         let ctx = self.ctx;
         ctx.submit_one_shot(ctx.compute_queue(), |cmd| {
@@ -554,7 +554,7 @@ impl Runner {
         if out as u64 != at {
             return Err(VkError::InvalidArgument(format!("memory asked at {at:#x} landed at {:#x}", out as u64)));
         }
-        // The tag reaches the CPU only in ABI 2; without this the card's walks read nothing
+        // the tag reaches the CPU only in ABI 2; without this the card's walks read nothing
         // (`0x5a5a_5a5a`) at a range the harness placed here.
         self.ctx.alias_bind(Some(memory), offset, len as u64, at as *mut c_void)
     }
@@ -771,7 +771,7 @@ pub struct Drawn {
     pub pipeline: VkPipeline,
     pub layout: VkPipelineLayout,
     sets: VkDescriptorSetLayout,
-    /// A set the caller owns, bound at set 0 before each draw: the rebased title's globals.
+    /// a set the caller owns, bound at set 0 before each draw: the rebased title's globals.
     bound: VkDescriptorSet,
 }
 
@@ -1065,7 +1065,7 @@ impl Runner {
         self.drawn(stages, canvas, &[], Some(range), None)
     }
 
-    /// A title draw whose shaders read set 0, such as the globals of a rebased title: `layout` and `set` stay the
+    /// a title draw whose shaders read set 0, such as the globals of a rebased title: `layout` and `set` stay the
     /// caller's, and every draw binds `set`.
     pub fn drawn_title_bound(
         &self,

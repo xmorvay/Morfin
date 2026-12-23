@@ -38,7 +38,7 @@ pub fn view_format(image: &FormatInfo, view_dxgi: u32, attachment: bool, stencil
                 && v.element_bytes == image.element_bytes
                 && v.block_dim == image.block_dim
                 && v.is_compressed == image.is_compressed
-                // An R11G11B10 image may stand in for an E5B9G9R9 one: see `resource_format_for`.
+                // an R11G11B10 image may stand in for an E5B9G9R9 one: see `resource_format_for`.
                 && (image.vk_format, v.vk_format) != (VK_FORMAT_B10G11R11_UFLOAT_PACK32, VK_FORMAT_E5B9G9R9_UFLOAT_PACK32)
         })
         .map_or(image.vk_format, |v| v.vk_format);
@@ -242,9 +242,9 @@ impl NativeImageDesc {
         (w, h, d)
     }
 
-    /// Image creation and the first barrier must agree on the layout of the title's data.
+    /// image creation and the first barrier must agree on the layout of the title's data.
     pub fn initial_layout(&self, linear: bool) -> VkImageLayout {
-        // The title can populate a linear volume before we bind it. Transitioning
+        // the title can populate a linear volume before we bind it. transitioning
         // from UNDEFINED would let the driver discard those writes.
         if linear && self.image_type == VK_IMAGE_TYPE_3D {
             VK_IMAGE_LAYOUT_PREINITIALIZED
@@ -260,7 +260,7 @@ impl NativeImageDesc {
                 layout.rowPitch, layout.offset
             )));
         }
-        // A single uncompressed mip occupies exactly height rows per slice.
+        // a single uncompressed mip occupies exactly height rows per slice.
         // Vulkan defines depthPitch only for 3D images.
         if self.image_type == VK_IMAGE_TYPE_3D {
             let slice = pitch.saturating_mul(u64::from(self.height.max(1)));
@@ -683,8 +683,8 @@ fn prefer_4k_alignment(desc: &NativeImageDesc, info: FormatInfo, usage: VkFlags)
     raw_image_bytes(desc, info) < SMALL
 }
 
-/// Where [`super::memory::targets_on_card`] holds: an image of ours (held, not aliased) used as a render target or
-/// depth goes to card-only memory. Images used only as storage or sampled (the depth twins, FSR 4's own output, textures) stay in title
+/// where [`super::memory::targets_on_card`] holds: an image of ours (held, not aliased) used as a render target or
+/// depth goes to card-only memory. images used only as storage or sampled (the depth twins, FSR 4's own output, textures) stay in title
 /// memory: those are the ones copies, retiles and the title's descriptors reach by their bytes.
 fn targets_on_card(ctx: &'static super::VkContext, desc: &NativeImageDesc, params: &CreateParams) -> bool {
     use super::memory::ImageUse;
@@ -1679,14 +1679,14 @@ impl NativeImage {
         self.allocation.is_some() || self.paged.is_some()
     }
 
-    /// The title let go of the image (`on`), or took it up again: see [`super::memory::Allocation::set_returning`].
+    /// the title let go of the image (`on`), or took it up again: see [`super::memory::Allocation::set_returning`].
     pub fn set_returning(&self, on: bool) {
         if let Some(allocation) = &self.allocation {
             allocation.set_returning(on);
         }
     }
 
-    /// Whether the image's memory is a card-only type (render targets and depth on card), where GFX12 compresses it.
+    /// whether the image's memory is a card-only type (render targets and depth on card), where GFX12 compresses it.
     pub fn card_only(&self) -> bool {
         self.allocation.as_ref().is_some_and(|a| super::memory::is_card_only(self.ctx, a.memory_type))
     }
@@ -1743,8 +1743,8 @@ impl NativeImage {
         self.paged.as_ref().map(|paged| paged.level(mip))
     }
 
-    /// The bytes the image holds now, without waiting: None while another thread holds its pages'
-    /// lock. For the device-loss report, which must not wait.
+    /// the bytes the image holds now, without waiting: None while another thread holds its pages'
+    /// lock. for the device-loss report, which must not wait.
     pub fn try_held(&self) -> Option<u64> {
         self.paged
             .as_ref()
@@ -2393,7 +2393,7 @@ impl Drop for NativeImage {
             }
         }
 
-        // Avoid double-destroying views that alias `default_view` (e.g. depth-only / stencil-only).
+        // avoid double-destroying views that alias `default_view` (e.g. depth-only / stencil-only).
         let mut destroyed = Vec::with_capacity(4);
         let mut destroy_once = |v: VkImageView| {
             if v != VK_NULL_HANDLE && !destroyed.contains(&v) {

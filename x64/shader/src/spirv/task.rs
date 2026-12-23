@@ -130,9 +130,9 @@ pub(crate) fn analyze(cfg: &Cfg, code: &[u8], opts: &ShaderOptions) -> Result<Pl
                         && (opts.dispatch_threads || super::whole_waves(opts).is_some())),
             )
         },
-        // A wave64 shares its VGPRs from the header's count on (lower.rs is_shared_vgpr).
+        // a wave64 shares its VGPRs from the header's count on (lower.rs is_shared_vgpr).
         if opts.wave64 && opts.vgprs != 0 { opts.vgprs } else { 256 },
-        // The local ids the program asks for, each at most its largest. The harness loads v0..v2
+        // the local ids the program asks for, each at most its largest. the harness loads v0..v2
         // from the wave it is given, whatever they hold.
         if opts.stage == ShaderStage::Compute && !opts.dispatch_threads && opts.harness.is_none() {
             &ids[..((opts.compute_rsrc2 >> 11 & 3) as usize + 1).min(3)]

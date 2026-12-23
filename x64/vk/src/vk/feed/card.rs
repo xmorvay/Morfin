@@ -44,7 +44,7 @@ impl Ring {
         }
     }
 
-    /// Returns `(at, len)` for the largest contiguous free slice up to `want` (at least `min_len`).
+    /// returns `(at, len)` for the largest contiguous free slice up to `want` (at least `min_len`).
     pub fn room_up_to(&self, want: u64, min_len: u64) -> Option<(u64, u64)> {
         let want = want.min(self.size);
         if want < min_len {
@@ -471,7 +471,7 @@ impl VkCopies {
 
     /// # Safety
     ///
-    /// The device still exists, has finished every copy, and is sent no more.
+    /// the device still exists, has finished every copy, and is sent no more.
     pub unsafe fn destroy(&mut self) {
         if self.clock == VK_NULL_HANDLE {
             return;

@@ -1,13 +1,13 @@
-//! The upscaler the title's upscaling runs on, as the performance HUD names it.
+//! the upscaler the title's upscaling runs on, as the performance HUD names it.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 pub mod presets;
 
-// Snapshot the three independent Vulkan presentation paths at scene boundaries.
-// A title present can go through a replacement swapchain, so count its output
-// only at the actual Vulkan call. A paced batch may span a sample boundary.
+// snapshot the three independent Vulkan presentation paths at scene boundaries.
+// a title present can go through a replacement swapchain, so count its output
+// only at the actual Vulkan call. a paced batch may span a sample boundary.
 static RENDERED: AtomicU64 = AtomicU64::new(0);
 static DIRECT: AtomicU64 = AtomicU64::new(0);
 static PACED: AtomicU64 = AtomicU64::new(0);
@@ -85,7 +85,7 @@ pub fn scene_stamp() -> String {
 
 use morfin_loader::resolution::Fsr4Preset;
 
-/// What an upscaler context was made on.
+/// what an upscaler context was made on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Runs {
     /// "FSR 4.1.2": the provider AMD's DLL names, behind the family.
@@ -96,7 +96,7 @@ pub(crate) struct Runs {
 
 static RUNS: Mutex<Option<Runs>> = Mutex::new(None);
 
-/// An upscaler context was made on AMD's DLL: `provider` is its version ("4.1.2"), `model` the network it runs
+/// an upscaler context was made on AMD's DLL: `provider` is its version ("4.1.2"), `model` the network it runs
 /// ("fp8", "int8", "int8_rdna2", "lite", "none").
 pub fn created(provider: &str, model: &str) -> Provider {
     fsr(provider, model, Fsr4Preset::asked())
@@ -186,7 +186,7 @@ pub(crate) fn runs() -> Option<Runs> {
     }
 }
 
-/// The frame generation AMD's DLL runs, as the HUD names it: "FSR 4.0.1" and "ML" for the
+/// the frame generation AMD's DLL runs, as the HUD names it: "FSR 4.0.1" and "ML" for the
 /// machine-learned generation FSR 4 brings, "FSR 3.1.5" and "Optical flow" before it.
 pub(crate) fn frame_generation() -> Option<Runs> {
     if let Some((mode, shown)) = crate::vk::dlssg::current() {

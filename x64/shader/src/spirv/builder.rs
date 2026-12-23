@@ -118,17 +118,17 @@ pub struct SpirvBuilder {
     bitcast_src: HashMap<u32, (u32, u32)>,
     undefs: HashMap<u32, u32>,
     local_vars: Body,
-    /// Instructions of the current function's entry block, after its variables.
+    /// instructions of the current function's entry block, after its variables.
     prelude: Body,
     hoisting: bool,
-    /// Ids whose value is the same everywhere in an invocation: constants, and the variables of
+    /// ids whose value is the same everywhere in an invocation: constants, and the variables of
     /// storage classes the shader cannot write.
     invariant: HashSet<u32>,
-    /// Instructions computed from invariant ids alone, emitted once in the current function's
+    /// instructions computed from invariant ids alone, emitted once in the current function's
     /// prelude: key (opcode, type, operands) to result.
     hoisted: HashMap<(u32, u32, Vec<u32>), u32>,
     hoisted_ids: HashSet<u32>,
-    /// Instructions of the current block with no side effect, key (opcode, type, operands) to
+    /// instructions of the current block with no side effect, key (opcode, type, operands) to
     /// result: an earlier one in the same block dominates a later one.
     in_block: HashMap<(u32, u32, Vec<u32>), u32>,
     body: Body,
@@ -1043,7 +1043,7 @@ impl SpirvBuilder {
         id
     }
 
-    /// The arena's base and size from the globals block. Hoisted, so loaded once per function.
+    /// the arena's base and size from the globals block. hoisted, so loaded once per function.
     pub fn arena_and_size(&mut self) -> (u32, u32) {
         let u64_ty = self.ty_u64();
         let globals = self.indexed_globals_var();
@@ -1056,7 +1056,7 @@ impl SpirvBuilder {
         (arena, size)
     }
 
-    /// Hoisting on or off: off while building code for a function whose prelude is not this one.
+    /// hoisting on or off: off while building code for a function whose prelude is not this one.
     pub fn set_hoisting(&mut self, on: bool) {
         self.hoisting = on;
     }
@@ -1129,7 +1129,7 @@ impl SpirvBuilder {
         self.emit(OP_SELECTION_MERGE, &[merge_lbl, SELECTION_CONTROL_NONE]);
     }
 
-    /// A selection on whether this lane is active, which the console runs under its exec mask: kept a branch,
+    /// a selection on whether this lane is active, which the console runs under its exec mask: kept a branch,
     /// so the host writes its values under its own exec mask too and the inactive lanes keep theirs in the same
     /// registers, where a flattened one selects every value that outlives it.
     pub fn selection_merge_lanes(&mut self, merge_lbl: u32) {
@@ -1226,7 +1226,7 @@ impl SpirvBuilder {
         }
     }
 
-    /// A load other waves' stores reach at once: the driver gives a volatile access the whole
+    /// a load other waves' stores reach at once: the driver gives a volatile access the whole
     /// device's cache scope, where a plain one sees only its own compute unit's.
     pub fn load_coherent(&mut self, ty: u32, ptr: u32, align: u32) -> u32 {
         if self.vulkan_memory_model {
@@ -1335,9 +1335,9 @@ impl SpirvBuilder {
         self.emit_res(OP_COMPOSITE_EXTRACT, ty, &ops)
     }
 
-    /// Whether an instruction gives the same value wherever the function computes it: integer,
+    /// whether an instruction gives the same value wherever the function computes it: integer,
     /// logical and copying instructions with no side effect and no undefined behaviour, and loads
-    /// through invariant pointers, all of invariant or already hoisted operands. No float arithmetic:
+    /// through invariant pointers, all of invariant or already hoisted operands. no float arithmetic:
     /// a value is reused only where computing it again could not give other bits.
     fn hoistable(&self, op: u32, operands: &[u32]) -> bool {
         if !self.hoisting || !self.pure_shape(op, operands) {
@@ -1351,7 +1351,7 @@ impl SpirvBuilder {
         ids.iter().all(|id| self.invariant.contains(id) || self.hoisted_ids.contains(id))
     }
 
-    /// The instructions that may be computed once for several uses: integer, logical and copying
+    /// the instructions that may be computed once for several uses: integer, logical and copying
     /// instructions with no side effect and no undefined behaviour, and plain loads.
     fn pure_shape(&self, op: u32, operands: &[u32]) -> bool {
         match op {
@@ -1372,10 +1372,10 @@ impl SpirvBuilder {
         }
     }
 
-    /// Whether an instruction of the current block can stand for a later identical one: no side
-    /// effect and a result fixed by its operands. Of float instructions only those Vulkan defines
+    /// whether an instruction of the current block can stand for a later identical one: no side
+    /// effect and a result fixed by its operands. of float instructions only those Vulkan defines
     /// exactly: correctly rounded add, subtract, multiply and conversions to float, which the
-    /// emitter always decorates `NoContraction` alike, and negation and comparisons. Not reused:
+    /// emitter always decorates `NoContraction` alike, and negation and comparisons. not reused:
     /// loads, and float-to-integer conversions, whose result out of range is undefined, so two of
     /// them may differ.
     fn reusable_in_block(&self, op: u32, operands: &[u32]) -> bool {
@@ -1658,8 +1658,8 @@ pub fn encode_string(s: &str) -> Vec<u32> {
 mod tests {
     use super::*;
 
-    /// A load is hoisted only from a variable no instruction, invocation or stage can write while
-    /// the invocation runs. Of one the shader writes, the hoisted load would read the value from
+    /// a load is hoisted only from a variable no instruction, invocation or stage can write while
+    /// the invocation runs. of one the shader writes, the hoisted load would read the value from
     /// before the store (an output's or payload's initial value, not 7).
     #[test]
     fn a_load_of_memory_the_shader_can_write_is_not_hoisted() {
@@ -1703,7 +1703,7 @@ mod tests {
         assert_eq!(b.emit_res(OP_U_CONVERT, u64_ty, &[x]), wide, "the same instruction is reused");
     }
 
-    /// A float-to-integer conversion out of range gives an undefined value, so two of them may give
+    /// a float-to-integer conversion out of range gives an undefined value, so two of them may give
     /// two: neither is made to stand for the other.
     #[test]
     fn float_to_integer_conversions_are_each_their_own() {

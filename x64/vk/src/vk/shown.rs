@@ -1,6 +1,6 @@
 //! `vkWaitForPresentKHR` waits while presents continue on the queue thread (Mesa's WSI locks its own state);
 //! the presenter takes [`retiring`] before retiring a swapchain, which waits out a wait in progress (at most [`SLICE`]).
-//! This thread's other calls on the swapchain, between waits, are made under [`presenting`].
+//! this thread's other calls on the swapchain, between waits, are made under [`presenting`].
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -28,12 +28,12 @@ struct Queued {
     swapchain: VkSwapchainKHR,
     id: u64,
     generation: u64,
-    /// When its present call began: none of it went out before.
+    /// when its present call began: none of it went out before.
     at: Instant,
     timed: bool,
-    /// Its swapchain has present timing: the screen's refresh is read from it.
+    /// its swapchain has present timing: the screen's refresh is read from it.
     timing: bool,
-    /// Its swapchain's size: a screen of another size is taken afresh.
+    /// its swapchain's size: a screen of another size is taken afresh.
     extent: (u32, u32),
 }
 
@@ -43,9 +43,9 @@ static QUEUE: (Mutex<VecDeque<Queued>>, Condvar) = (Mutex::new(VecDeque::new()),
 static GENERATION: RwLock<u64> = RwLock::new(0);
 static PRESENTING: Mutex<()> = Mutex::new(());
 
-/// Held around each call the presenter makes on a swapchain while its presents are waited on (an image acquired, a
+/// held around each call the presenter makes on a swapchain while its presents are waited on (an image acquired, a
 /// present), and around this thread's calls on it between waits (its records, their calibration, its refresh): the
-/// swapchain is externally synchronized for each, so none of them runs beside another. The presenter holds it around
+/// swapchain is externally synchronized for each, so none of them runs beside another. the presenter holds it around
 /// the call alone.
 pub(crate) fn presenting() -> Presenting {
     Presenting { _held: PRESENTING.lock().unwrap_or_else(|e| e.into_inner()) }
@@ -55,18 +55,18 @@ pub(crate) fn presenting() -> Presenting {
 pub(crate) struct Presenting {
     _held: morfin_probe::MutexGuard<'static, ()>,
 }
-/// How the screen refreshes, from the swapchain's timing properties.
+/// how the screen refreshes, from the swapchain's timing properties.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Refresh {
-    /// The refresh period; the shortest one where the refresh is variable.
+    /// the refresh period; the shortest one where the refresh is variable.
     period: Duration,
-    /// The screen refreshes when a present comes, within its range.
+    /// the screen refreshes when a present comes, within its range.
     variable: bool,
 }
 
-/// The refresh `vkGetSwapchainTimingPropertiesEXT` gave: `None` while it is not known (`VK_NOT_READY`, or a period of
-/// 0, which Mesa gives until a present is shown) and for a period outside 2 to 100 ms, which is not a screen's. An
-/// interval of `UINT64_MAX` is a variable refresh. One equal to the period is a fixed refresh, and so is one of 0 (not
+/// the refresh `vkGetSwapchainTimingPropertiesEXT` gave: `None` while it is not known (`VK_NOT_READY`, or a period of
+/// 0, which Mesa gives until a present is shown) and for a period outside 2 to 100 ms, which is not a screen's. an
+/// interval of `UINT64_MAX` is a variable refresh. one equal to the period is a fixed refresh, and so is one of 0 (not
 /// known) taken: a flip held to the interval itself, as on a variable refresh, would be shown unevenly on a fixed one.
 pub(crate) fn refresh_from(result: VkResult, duration_ns: u64, interval_ns: u64) -> Option<Refresh> {
     let period = Duration::from_nanos(duration_ns);
@@ -74,10 +74,10 @@ pub(crate) fn refresh_from(result: VkResult, duration_ns: u64, interval_ns: u64)
     (result == VK_SUCCESS && screen.contains(&period)).then_some(Refresh { period, variable: interval_ns == u64::MAX })
 }
 
-/// The refresh the last swapchain's presents told, for the swapchain generation it belongs to.
+/// the refresh the last swapchain's presents told, for the swapchain generation it belongs to.
 static SEEN: Mutex<(u64, Option<Refresh>)> = Mutex::new((0, None));
 
-/// The screen's refresh as read after a present's wait ended, on the swapchain of `generation` (another's is not
+/// the screen's refresh as read after a present's wait ended, on the swapchain of `generation` (another's is not
 /// taken) and size `extent`: the pacing policy's screen, once known on a swapchain and whenever it changes.
 fn set_refresh(generation: u64, refresh: Option<Refresh>, extent: (u32, u32)) {
     let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
@@ -98,7 +98,7 @@ fn set_refresh(generation: u64, refresh: Option<Refresh>, extent: (u32, u32)) {
     }
 }
 
-/// How long after a present's wait returned its first pixel may still go out ([`went_out`]): a refresh, the shortest
+/// how long after a present's wait returned its first pixel may still go out ([`went_out`]): a refresh, the shortest
 /// where the refresh is variable; none while the refresh is not known.
 fn ahead() -> Duration {
     SEEN.lock().unwrap_or_else(|e| e.into_inner()).1.map_or(Duration::ZERO, |r| r.period)
@@ -115,13 +115,13 @@ pub(crate) fn next_id() -> u64 {
     NEXT.fetch_add(1, Ordering::Relaxed) + 1
 }
 
-/// Held while a swapchain is retired or destroyed: no wait runs on it and every id queued before is settled lost.
+/// held while a swapchain is retired or destroyed: no wait runs on it and every id queued before is settled lost.
 pub(crate) fn retiring() -> std::sync::RwLockWriteGuard<'static, u64> {
     let mut g = GENERATION.write().unwrap_or_else(|e| e.into_inner());
     *g += 1;
-    // The records of presents on it are not read: a swapchain made next may have its handle.
+    // the records of presents on it are not read: a swapchain made next may have its handle.
     *TIMED.lock().unwrap_or_else(|e| e.into_inner()) = Timed::NONE;
-    // Nor is what they told of the screen kept: a swapchain made next may have another mode, size or present mode,
+    // nor is what they told of the screen kept: a swapchain made next may have another mode, size or present mode,
     // and a present on this one still to settle publishes nothing.
     *SEEN.lock().unwrap_or_else(|e| e.into_inner()) = (*g, None);
     g
@@ -133,31 +133,31 @@ fn generation() -> u64 {
 
 const MOST_REFRESH_HZ: u64 = 240;
 const QUEUED_AHEAD_MOST: u64 = 4;
-/// Records unread are at most one `LATE` of presents, one a refresh, plus those queued ahead: 60 + 4 at 240 Hz.
+/// records unread are at most one `LATE` of presents, one a refresh, plus those queued ahead: 60 + 4 at 240 Hz.
 pub(crate) const TIMING_QUEUE: u32 = (LATE.as_millis() as u64 * MOST_REFRESH_HZ / 1000 + QUEUED_AHEAD_MOST) as u32;
 const TIMING_ASKED_MOST: usize = TIMING_QUEUE as usize;
 
-/// What a present's timing record says.
+/// what a present's timing record says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Record {
-    /// Its first pixel went out: when, on this host's clock, where the record's time maps to it.
+    /// its first pixel went out: when, on this host's clock, where the record's time maps to it.
     Out(Option<Instant>),
-    /// It was not shown (discarded), or its record was not back when its wait returned.
+    /// it was not shown (discarded), or its record was not back when its wait returned.
     NotOut,
 }
 
-/// Timing records come back in present order and name only `VK_KHR_present_id2` ids, so a record is the oldest id still asked.
+/// timing records come back in present order and name only `VK_KHR_present_id2` ids, so a record is the oldest id still asked.
 struct Timed {
     swapchain: VkSwapchainKHR,
     last_refresh: Option<Instant>,
     asked: VecDeque<u64>,
     read: VecDeque<(u64, Record)>,
-    /// A present asked and was not plainly accepted: whether it has a record is not known, so no
+    /// a present asked and was not plainly accepted: whether it has a record is not known, so no
     /// later present on this swapchain asks (the order would no longer say which record is whose).
     off: bool,
-    /// The time domains the swapchain offers, and their ids: a record's time is read on one of them alone.
+    /// the time domains the swapchain offers, and their ids: a record's time is read on one of them alone.
     domains: Vec<(i32, u64)>,
-    /// Records of a shown present since [`displayed`] last read them: counted as they come, since a present's
+    /// records of a shown present since [`displayed`] last read them: counted as they come, since a present's
     /// waiter takes its record from `read`, and with it any older left there.
     shown: u64,
 }
@@ -177,7 +177,7 @@ fn timed_on(swapchain: VkSwapchainKHR) -> morfin_probe::MutexGuard<'static, Time
     t
 }
 
-/// Timing records read back since [`outcomes`] was last asked, by present id: when the present's first pixel went out
+/// timing records read back since [`outcomes`] was last asked, by present id: when the present's first pixel went out
 /// (on this host's clock where the record's time maps to it), or `None` where the window system said it did not.
 static OUTCOMES: std::sync::Mutex<VecDeque<(u64, Record)>> = std::sync::Mutex::new(VecDeque::new());
 const OUTCOMES_KEPT: usize = 1024;
@@ -195,7 +195,7 @@ pub(crate) fn may_time(swapchain: VkSwapchainKHR) -> bool {
     !t.off && t.asked.len() < TIMING_ASKED_MOST
 }
 
-/// Only `VK_SUCCESS` is recorded: Mesa records nothing for any other result, `VK_SUBOPTIMAL_KHR` included. Asked under
+/// only `VK_SUCCESS` is recorded: Mesa records nothing for any other result, `VK_SUBOPTIMAL_KHR` included. asked under
 /// the hold its present was made under: a record read between would come back for no present asked, and each after it
 /// would be taken for the present before its own.
 pub(crate) fn time_asked(_: &Presenting, swapchain: VkSwapchainKHR, id: u64, result: i32) -> bool {
@@ -209,7 +209,7 @@ pub(crate) fn time_asked(_: &Presenting, swapchain: VkSwapchainKHR, id: u64, res
     }
 }
 
-/// The time domains a swapchain just made offers (`vkGetSwapchainTimeDomainPropertiesEXT`), kept for reading its records:
+/// the time domains a swapchain just made offers (`vkGetSwapchainTimeDomainPropertiesEXT`), kept for reading its records:
 /// the id of the one its presents ask for theirs on ([`asked_domain`]), if any.
 pub(crate) fn offered(ctx: &VkContext, swapchain: VkSwapchainKHR, domains: Vec<(i32, u64)>) -> Option<u64> {
     let asked = asked_domain(device_domains(ctx), &domains);
@@ -274,7 +274,7 @@ impl Timed {
             self.read.pop_front();
             return Some(record);
         }
-        // Its record has not come back by the time its wait returned: the window system said nothing
+        // its record has not come back by the time its wait returned: the window system said nothing
         // of it (Mesa's Wayland wait returns at its assumed-success deadline without feedback).
         self.asked.contains(&id).then_some(Record::NotOut)
     }
@@ -344,17 +344,17 @@ pub(super) fn reports(ctx: &VkContext, get: super::ffi::PFN_vkGetPastPresentatio
     }
 }
 
-/// When a record says the present's first pixel went out: complete, with a nonzero time for
+/// when a record says the present's first pixel went out: complete, with a nonzero time for
 /// `FIRST_PIXEL_OUT` (a stage's time of 0 is "not available", what a discarded present reports).
 fn first_out(complete: bool, stages: &[VkPresentStageTimeEXT]) -> Option<u64> {
     let out = stages.iter().find(|s| s.stage & VK_PRESENT_STAGE_IMAGE_FIRST_PIXEL_OUT_BIT_EXT != 0 && s.time != 0);
     out.filter(|_| complete).map(|s| s.time)
 }
 
-/// Most a reading of a record's clock beside `CLOCK_MONOTONIC` may be off by, in nanoseconds, and still place a present.
+/// most a reading of a record's clock beside `CLOCK_MONOTONIC` may be off by, in nanoseconds, and still place a present.
 pub(super) const CALIBRATED_MOST: u64 = 250_000;
 
-/// The time domains `vkGetCalibratedTimestampsKHR` reads on this device, asked once: none without the call.
+/// the time domains `vkGetCalibratedTimestampsKHR` reads on this device, asked once: none without the call.
 pub(super) fn device_domains(ctx: &VkContext) -> &'static [i32] {
     static DOMAINS: OnceLock<Vec<i32>> = OnceLock::new();
     DOMAINS.get_or_init(|| {
@@ -370,9 +370,9 @@ pub(super) fn device_domains(ctx: &VkContext) -> &'static [i32] {
     })
 }
 
-/// Whether a record's time on `domain`, of id `id`, can be read beside `CLOCK_MONOTONIC`: the swapchain has to offer it
-/// (`offered`). A time on `CLOCK_MONOTONIC` is read as it is; one on another clock is read beside it by a device that
-/// calibrates the domains `device`, `CLOCK_MONOTONIC` one of them, and `CLOCK_MONOTONIC_RAW` too for a time on it. The
+/// whether a record's time on `domain`, of id `id`, can be read beside `CLOCK_MONOTONIC`: the swapchain has to offer it
+/// (`offered`). a time on `CLOCK_MONOTONIC` is read as it is; one on another clock is read beside it by a device that
+/// calibrates the domains `device`, `CLOCK_MONOTONIC` one of them, and `CLOCK_MONOTONIC_RAW` too for a time on it. the
 /// swapchain's own domains are the swapchain's, not the device's: a time on one is read through the swapchain.
 fn readable_beside_monotonic(device: &[i32], offered: &[(i32, u64)], domain: i32, id: u64) -> bool {
     offered.contains(&(domain, id))
@@ -388,7 +388,7 @@ fn readable_beside_monotonic(device: &[i32], offered: &[(i32, u64)], domain: i32
         }
 }
 
-/// The time domain presents ask for their records on, of those the swapchain offers (`offered`) whose times are read
+/// the time domain presents ask for their records on, of those the swapchain offers (`offered`) whose times are read
 /// beside `CLOCK_MONOTONIC` ([`readable_beside_monotonic`]): `CLOCK_MONOTONIC` itself, else the swapchain's own, else
 /// `CLOCK_MONOTONIC_RAW`. `None` without one: presents do not ask.
 pub(super) fn asked_domain(device: &[i32], offered: &[(i32, u64)]) -> Option<(i32, u64)> {
@@ -404,9 +404,9 @@ pub(super) fn asked_domain(device: &[i32], offered: &[(i32, u64)]) -> Option<(i3
         .min_by_key(|&(domain, _)| rank(domain))
 }
 
-/// When a record's `time` went by, or is to come, on this host's clock. Mesa's records are present-stage local, which
+/// when a record's `time` went by, or is to come, on this host's clock. mesa's records are present-stage local, which
 /// is the swapchain's own clock (`CLOCK_MONOTONIC` on X11, the compositor's monotonic clock on Wayland): that is read
-/// beside `CLOCK_MONOTONIC` (`vkGetCalibratedTimestampsKHR`), the clock `std::time::Instant` reads on Linux. A time still
+/// beside `CLOCK_MONOTONIC` (`vkGetCalibratedTimestampsKHR`), the clock `std::time::Instant` reads on Linux. a time still
 /// to come is placed as well: a compositor may tell when a present is to go out before it does ([`went_out`] bounds how
 /// far ahead). `None` for a domain the swapchain does not offer (`offered`), the device's clock, a time the device
 /// cannot read beside `CLOCK_MONOTONIC` ([`readable_beside_monotonic`]), and a reading off by more than [`CALIBRATED_MOST`].
@@ -484,7 +484,7 @@ fn moved(time: u64, then: u64, now: u64) -> Option<u64> {
     }
 }
 
-/// The instant `time` on `CLOCK_MONOTONIC` names, `instant` being when that clock read `now`: before it or after it.
+/// the instant `time` on `CLOCK_MONOTONIC` names, `instant` being when that clock read `now`: before it or after it.
 fn placed(time: Duration, now: Duration, instant: Instant) -> Option<Instant> {
     match time.checked_sub(now) {
         Some(ahead) => instant.checked_add(ahead),
@@ -492,11 +492,11 @@ fn placed(time: Duration, now: Duration, instant: Instant) -> Option<Instant> {
     }
 }
 
-/// The screen's refresh from the swapchain's timing properties: a swapchain made again (another mode, size or vsync)
-/// is read from its first present on, and one whose refresh is not known has none. The window system learns it from
+/// the screen's refresh from the swapchain's timing properties: a swapchain made again (another mode, size or vsync)
+/// is read from its first present on, and one whose refresh is not known has none. the window system learns it from
 /// the presents it shows (Mesa's Wayland swapchain from the compositor's feedback), and Mesa reads it back under a
 /// lock, as two values.
-/// The refresh period [`read_refresh`] gives, read under [`presenting`] by a presenter that does not wait on its presents
+/// the refresh period [`read_refresh`] gives, read under [`presenting`] by a presenter that does not wait on its presents
 /// (frame generation's pacing thread): the shortest period where the refresh is variable.
 pub(crate) fn refresh_period(_: &Presenting, ctx: &VkContext, swapchain: VkSwapchainKHR) -> Option<Duration> {
     read_refresh(ctx, swapchain).map(|r| r.period)
@@ -515,11 +515,11 @@ fn read_refresh(ctx: &VkContext, swapchain: VkSwapchainKHR) -> Option<Refresh> {
     refresh_from(res, props.refreshDuration, props.refreshInterval)
 }
 
-/// When a shown present went out, as its record says: not before its present call began, nor more than `ahead` after
-/// its wait returned. A compositor that shows a present on its next refresh may tell when that refresh begins as soon as
+/// when a shown present went out, as its record says: not before its present call began, nor more than `ahead` after
+/// its wait returned. a compositor that shows a present on its next refresh may tell when that refresh begins as soon as
 /// it has taken the present, before the refresh does, and so at most a refresh ahead: `ahead` is the screen's refresh
-/// ([`ahead`]); gamescope at 120 Hz tells 1.6 to 8.3 ms ahead of the wait's return. Any other time is not one.
-/// Without it the next flip is not held: when the wait returned is late by however long the window system and this
+/// ([`ahead`]); gamescope at 120 Hz tells 1.6 to 8.3 ms ahead of the wait's return. any other time is not one.
+/// without it the next flip is not held: when the wait returned is late by however long the window system and this
 /// thread took to tell.
 fn went_out(record: Option<Record>, handed: Instant, returned: Instant, ahead: Duration) -> Option<Instant> {
     match record {
@@ -528,7 +528,7 @@ fn went_out(record: Option<Record>, handed: Instant, returned: Instant, ahead: D
     }
 }
 
-/// A present the window system took, whose call began at `handed`, is waited on until it settles; `timed`, its record
+/// a present the window system took, whose call began at `handed`, is waited on until it settles; `timed`, its record
 /// is read, and on a swapchain with `timing`, the screen's refresh.
 pub(crate) fn queued(ctx: &'static VkContext, swapchain: VkSwapchainKHR, id: u64, timed: bool, timing: bool, handed: Instant, extent: VkExtent2D) {
     let _ = CTX.set(ctx);
@@ -583,7 +583,7 @@ fn start() {
     });
 }
 
-/// How a present settled and, shown, when it went out ([`went_out`]).
+/// how a present settled and, shown, when it went out ([`went_out`]).
 fn wait(q: &Queued) -> (PresentStep, Option<Instant>) {
     let Some(ctx) = CTX.get() else { return (PresentStep::Lost, None) };
     let Some(wait_for_present) = ctx.dev.wait_for_present_khr else { return (PresentStep::Lost, None) };
@@ -596,8 +596,8 @@ fn wait(q: &Queued) -> (PresentStep, Option<Instant>) {
             let _waiting = morfin_probe::waiting(morfin_probe::Wait::Shown, 0, 0);
             unsafe { wait_for_present(ctx.device, q.swapchain, q.id, SLICE.as_nanos() as u64) }
         };
-        // Read under the same hold, once the present is shown (not between slices): the swapchain is not
-        // retired while its records and refresh are read, nor presented to. Not for one late, whose reads tell
+        // read under the same hold, once the present is shown (not between slices): the swapchain is not
+        // retired while its records and refresh are read, nor presented to. not for one late, whose reads tell
         // nothing: an acquire blocked under `presenting` would keep it from settling.
         let out = matches!(res, VK_SUCCESS | VK_SUBOPTIMAL_KHR)
             .then(|| {

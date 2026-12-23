@@ -62,7 +62,7 @@ pub(crate) enum Wide {
 
 impl<'a> LoweringCtx<'a> {
     /// `OpGroupNonUniformShuffle` on an inactive lane is undefined on hosts whose shuffle returns stale registers in divergent flow or partial pixel quads, or when a workgroup has partial subgroups (`!every_lane_on_host`).
-    /// When guarded, inactive lanes shuffle from `SubgroupLocalInvocationId` and the returned `Option<u32>` is `Some(active)` indicating whether `lane` is active in the hardware subgroup.
+    /// when guarded, inactive lanes shuffle from `SubgroupLocalInvocationId` and the returned `Option<u32>` is `Some(active)` indicating whether `lane` is active in the hardware subgroup.
     pub(crate) fn safe_subgroup_shuffle_status(
         &mut self,
         val: u32,
@@ -166,7 +166,7 @@ impl<'a> LoweringCtx<'a> {
             };
             return self.b.glsl(u32_ty, GLSL_FIND_I_LSB, &[mask]);
         }
-        // A half of the wave plan has its own lanes in exec's low word. With none of
+        // a half of the wave plan has its own lanes in exec's low word. with none of
         // them on it reads lane 0: the plan takes a `v_readfirstlane` only of a source
         // that is the same in every lane.
         let hi = if self.wave64 && !self.wave_halves {
@@ -1250,7 +1250,7 @@ impl<'a> LoweringCtx<'a> {
                 } else {
                     (0.0, f64::from(u32::MAX), OP_CONVERT_F_TO_U)
                 };
-                // Classify from the raw bits: the driver may fold a signaling NaN differently from a quiet NaN in a float clamp.
+                // classify from the raw bits: the driver may fold a signaling NaN differently from a quiet NaN in a float clamp.
                 let u64_ty = self.b.ty_u64();
                 let bits = self.b.bitcast(u64_ty, a);
                 let signless = self.b.const_u64(0x7fff_ffff_ffff_ffff);
@@ -2115,8 +2115,8 @@ impl<'a> LoweringCtx<'a> {
         Ok(())
     }
 
-    /// A half widened to f32, with 0 for a NaN, which is what the console converts to an integer.
-    /// The NaN test is on the bits, before any float operation sees it.
+    /// a half widened to f32, with 0 for a NaN, which is what the console converts to an integer.
+    /// the NaN test is on the bits, before any float operation sees it.
     fn half_to_f32_nan_as_zero(&mut self, a: u32) -> u32 {
         let (u16_ty, f16_ty, f32_ty, bool_ty) = (self.b.ty_u16(), self.b.ty_f16(), self.b.ty_f32(), self.b.ty_bool());
         let bits = self.b.bitcast(u16_ty, a);
@@ -2336,7 +2336,7 @@ impl<'a> LoweringCtx<'a> {
         let (u32_ty, f32_ty) = (self.b.ty_u32(), self.b.ty_f32());
         let bits = self.b.bitcast(u32_ty, a);
         let x = if self.flush_f32_inputs {
-            // Caller (`v_log_f32`) already flushed `a` via `read_valu_f32`.
+            // caller (`v_log_f32`) already flushed `a` via `read_valu_f32`.
             bits
         } else {
             let _tally = super::op_tally::helper("source flush");
@@ -2346,7 +2346,7 @@ impl<'a> LoweringCtx<'a> {
         self.b.func_call(f32_ty, f, &[x])
     }
 
-    /// The module's one function for [`Self::wide_log2`] of the flushed bits `x`, using pure
+    /// the module's one function for [`Self::wide_log2`] of the flushed bits `x`, using pure
     /// 32-bit float double-single arithmetic (relies on single-rounded `GLSL.std.450 Fma` and f32
     /// RNE; zero `u64` / `f64` ops): within `<= 1 ULP` of `log2_in_f64` over all 2^31 positive
     /// normals (3,530 of 2.13B inputs differ by 1 ULP); a NaN comes back as it came, +inf for
@@ -2406,7 +2406,7 @@ impl<'a> LoweringCtx<'a> {
             fast_two_sum(l, s, err)
         };
 
-        // Sterbenz guarantees `t = m - 1.0` is exact in f32 on [sqrt(0.5), sqrt(2)].
+        // sterbenz guarantees `t = m - 1.0` is exact in f32 on [sqrt(0.5), sqrt(2)].
         let mf = self.b.bitcast(f32_ty, m);
         let fone = self.b.const_f32(1.0);
         let fzero = self.b.const_f32(0.0);
@@ -2465,7 +2465,7 @@ impl<'a> LoweringCtx<'a> {
         f
     }
 
-    /// The sine or cosine of `a` turns: RADV's instruction where the host's compiler has it, else [`super::turns`]'s integer arithmetic rounded once,
+    /// the sine or cosine of `a` turns: RADV's instruction where the host's compiler has it, else [`super::turns`]'s integer arithmetic rounded once,
     /// exact where the card's instruction is (whole, half and quarter turns).
     fn turns(&mut self, ty: u32, a: u32, op: u32, cosine: bool) -> u32 {
         if self.opts.target.turns && !self.opts.strip_custom_ext_for_validation {
@@ -2474,7 +2474,7 @@ impl<'a> LoweringCtx<'a> {
         }
         let (f32_ty, u32_ty, bool_ty) = (self.b.ty_f32(), self.b.ty_u32(), self.b.ty_bool());
         let half = ty != f32_ty;
-        // The card takes a denormal 32-bit angle for a zero, whatever the host does with one.
+        // the card takes a denormal 32-bit angle for a zero, whatever the host does with one.
         let angle = if half {
             self.b.emit_res(OP_F_CONVERT, f32_ty, &[a])
         } else if self.flush_f32_inputs {
@@ -2494,7 +2494,7 @@ impl<'a> LoweringCtx<'a> {
             self.b.func_call(f32_ty, function, &[angle, flags])
         };
         let r = if half { self.b.emit_res(OP_F_CONVERT, ty, &[r]) } else { r };
-        // A NaN comes back as it went in, as from the card's instruction.
+        // a NaN comes back as it went in, as from the card's instruction.
         let nan = self.b.emit_res(OP_IS_NAN, bool_ty, &[a]);
         self.b.select(ty, nan, a, r)
     }
@@ -2834,7 +2834,7 @@ impl<'a> LoweringCtx<'a> {
             } else {
                 let u = self.read_op_u32(&v.src[i]);
                 // GFX10, GFX11.0 and GFX12 flush f32 denormal inputs on v_fma_mix* natively; GFX11.5/11.7 stay on software flushing until verified (`gfx11_mix_flushes_denormals`).
-                // Without RADV's mixed FMA a half result is worked out in doubles, which need not flush.
+                // without RADV's mixed FMA a half result is worked out in doubles, which need not flush.
                 let hardware_flushes = match self.opts.target.gfx {
                     crate::HostGfx::Gfx10_1 | crate::HostGfx::Gfx10_3 | crate::HostGfx::Gfx12 => true,
                     crate::HostGfx::Gfx11 => self.opts.target.gfx11_mix_flushes_denormals,
@@ -2876,7 +2876,7 @@ impl<'a> LoweringCtx<'a> {
                 "v_fma_mix_f32" => {
                     let r = self.emit_fma_f32(ops, false);
                     if self.flush_f32 && (v.opsel_hi & 7) == 7 {
-                        // All three inputs are f16 (multiples of 2^-24), so exact `a * b + c` is
+                        // all three inputs are f16 (multiples of 2^-24), so exact `a * b + c` is
                         // a multiple of 2^-48 and can never fall in `(0, 2^-126)`.
                         let u = self.b.bitcast(u32_ty, r);
                         let scope = self.flush_scope(self.b.current_label());
@@ -2946,8 +2946,8 @@ impl<'a> LoweringCtx<'a> {
         self.b.select(u32_ty, high, mh, ml)
     }
 
-    /// The module's one function for [`Self::fma_to_odd_f32`], in u32/u64 integers with no float step, so nothing is contracted or folded (NVIDIA refuses the f64 form).
-    /// The smaller term shifts into the larger keeping one sticky bit; from there it is the f64 form's result bit for bit.
+    /// the module's one function for [`Self::fma_to_odd_f32`], in u32/u64 integers with no float step, so nothing is contracted or folded (NVIDIA refuses the f64 form).
+    /// the smaller term shifts into the larger keeping one sticky bit; from there it is the f64 form's result bit for bit.
     fn fma_odd_fn(&mut self) -> u32 {
         if let Some(f) = self.fma_odd_fn {
             return f;
@@ -3066,7 +3066,7 @@ impl<'a> LoweringCtx<'a> {
         let normal_bits = self.b.emit_res(OP_BITWISE_OR, u32_ty, &[sign, biased]);
         let normal_bits = self.b.emit_res(OP_BITWISE_OR, u32_ty, &[normal_bits, frac]);
         let normal_bits = self.b.emit_res(OP_BITWISE_OR, u32_ty, &[normal_bits, lost]);
-        // Below FLT_MIN: the 24 bits to the nearest denormal, ties to even.
+        // below FLT_MIN: the 24 bits to the nearest denormal, ties to even.
         let minus_126 = k(self, -126i32 as u32);
         let r = self.b.emit_res(OP_I_SUB, u32_ty, &[minus_126, t]);
         let r = self.b.glsl(u32_ty, GLSL_U_MIN, &[r, c31]);
@@ -3162,12 +3162,12 @@ impl<'a> LoweringCtx<'a> {
                 self.b.select(u32_ty, small, zero, u)
             }
         };
-        // Only cache the output id as flushed (do not alias `u` since `-0.0` was canonicalized to `+0.0`).
+        // only cache the output id as flushed (do not alias `u` since `-0.0` was canonicalized to `+0.0`).
         self.flushed_f32.insert((block, r), r);
         r
     }
 
-    /// An f32 denormal flushed to a zero of its sign in integer operations: a float identity is the driver's to fold.
+    /// an f32 denormal flushed to a zero of its sign in integer operations: a float identity is the driver's to fold.
     pub(super) fn flush_f32_bits(&mut self, u: u32) -> u32 {
         if !self.flush_f32_inputs {
             return self.emit_f32_flush(u);
@@ -3207,7 +3207,7 @@ impl<'a> LoweringCtx<'a> {
         if self.flush_f32_inputs { self.flush_f32_bits(u) } else { u }
     }
 
-    /// The bits of an f32 result proven to be no denormal, taken as flushed.
+    /// the bits of an f32 result proven to be no denormal, taken as flushed.
     fn proven_flushed_bits(&mut self, f: u32) -> u32 {
         let u32_ty = self.b.ty_u32();
         let u = self.b.bitcast(u32_ty, f);
@@ -3216,11 +3216,11 @@ impl<'a> LoweringCtx<'a> {
         u
     }
 
-    /// Whether the flushed f32 `x` is a constant that keeps every sum with another flushed f32
-    /// from being a denormal: a zero, or 2^-102 or more. With |x| >= 2^-102 and the other operand
+    /// whether the flushed f32 `x` is a constant that keeps every sum with another flushed f32
+    /// from being a denormal: a zero, or 2^-102 or more. with |x| >= 2^-102 and the other operand
     /// y a zero or FLT_MIN and above: y = 0 gives x; |y| >= 2^-103 puts both on the grid of
     /// 2^-126, so the exact sum is a zero or 2^-126 and above; |y| < 2^-103 <= |x| / 2 leaves
-    /// more than |x| / 2. The bound is tight: 2^-103 - (2^-103 - 2^-127) is 2^-127.
+    /// more than |x| / 2. the bound is tight: 2^-103 - (2^-103 - 2^-127) is 2^-127.
     fn keeps_sums_normal(&self, x: u32) -> bool {
         self.b.const_f32_val(x).is_some_and(|k| k << 1 == 0 || (k >> 23) & 0xff >= 127 - 102)
     }
@@ -3262,15 +3262,15 @@ impl<'a> LoweringCtx<'a> {
         self.b.bitcast(f32_ty, r)
     }
 
-    /// The flushed product of f32s `a` and `b`, settled: a zero of its sign where the exact product
-    /// is below 2^-126. One fused `|a| * |b| - FLT_MIN` decides by its sign bit, so the product's
+    /// the flushed product of f32s `a` and `b`, settled: a zero of its sign where the exact product
+    /// is below 2^-126. one fused `|a| * |b| - FLT_MIN` decides by its sign bit, so the product's
     /// own flush is not emitted apart (`NoContraction` does not fuse; NVIDIA's FFMA does).
     fn settle_product_bits(&mut self, a: u32, b: u32, prod: u32) -> u32 {
         let u32_ty = self.b.ty_u32();
         let f32_ty = self.b.ty_f32();
         let bool_ty = self.b.ty_bool();
         let u = self.b.bitcast(u32_ty, prod);
-        // By a constant k the exact product is below 2^-126 exactly where the other factor's
+        // by a constant k the exact product is below 2^-126 exactly where the other factor's
         // magnitude is below the least float t with t * |k| >= 2^-126: one integer compare, and
         // none where |k| >= 1 or k is a zero, as a flushed factor is a zero or FLT_MIN and above.
         let constant = match (self.b.const_f32_val(a), self.b.const_f32_val(b)) {
@@ -3295,7 +3295,7 @@ impl<'a> LoweringCtx<'a> {
             return settled;
         }
         let _tally = super::op_tally::helper("settle");
-        // The magnitudes by their bits: `FAbs` of a NaN is the host's.
+        // the magnitudes by their bits: `FAbs` of a NaN is the host's.
         let magnitude = self.b.const_u32(0x7fff_ffff);
         let [abs_a, abs_b] = [a, b].map(|x| {
             let bits = self.b.bitcast(u32_ty, x);
@@ -3304,13 +3304,13 @@ impl<'a> LoweringCtx<'a> {
         });
         let neg_min = self.b.const_f32(-f32::MIN_POSITIVE);
         let below = self.b.glsl(f32_ty, GLSL_FMA, &[abs_a, abs_b, neg_min]);
-        // Its sign alone: where the difference is a denormal, its mantissa is the host's.
+        // its sign alone: where the difference is a denormal, its mantissa is the host's.
         let below = self.b.bitcast(u32_ty, below);
         let sign = self.b.const_u32(0x8000_0000);
         let negative = self.b.emit_res(OP_BITWISE_AND, u32_ty, &[below, sign]);
         let zero = self.b.const_u32(0);
         let negative = self.b.emit_res(OP_I_NOT_EQUAL, bool_ty, &[negative, zero]);
-        // A NaN or infinite product is kept: its exponent alone, which a denormal's keeps too.
+        // a NaN or infinite product is kept: its exponent alone, which a denormal's keeps too.
         let exponent = self.b.const_u32(0x7f80_0000);
         let top = self.b.emit_res(OP_BITWISE_AND, u32_ty, &[u, exponent]);
         let finite = self.b.emit_res(OP_I_NOT_EQUAL, bool_ty, &[top, exponent]);
@@ -3330,7 +3330,7 @@ impl<'a> LoweringCtx<'a> {
         }
     }
 
-    /// Constant-fold finite `f32` binary ops with FTZ under partial hardware FTZ so the host
+    /// constant-fold finite `f32` binary ops with FTZ under partial hardware FTZ so the host
     /// driver's own constant folder cannot materialize a subnormal literal from constant inputs.
     fn fold_const_f32_bin(&mut self, a: u32, b: u32, op: impl FnOnce(f32, f32) -> f32) -> Option<u32> {
         if self.flush_f32 || !self.flush_f32_inputs {
@@ -3412,7 +3412,7 @@ impl<'a> LoweringCtx<'a> {
         }
     }
 
-    /// The destination register of a fused write that can wait for its group's one decision: a
+    /// the destination register of a fused write that can wait for its group's one decision: a
     /// plain unmasked 32-bit register write with no output modifier, clamp, SDWA or watcher.
     fn groupable_fused(&mut self, v: &Valu) -> Option<u8> {
         let Some(Operand::Vector { reg, dwords: 1 }) = v.dst else {
@@ -3430,7 +3430,7 @@ impl<'a> LoweringCtx<'a> {
         plain.then_some(reg)
     }
 
-    /// Whether `fields` touches a register the open group still owes its decision to, or is not a
+    /// whether `fields` touches a register the open group still owes its decision to, or is not a
     /// plain vector instruction: then the group closes before it.
     pub(super) fn fused_group_must_close(&self, name: &str, fields: &crate::gfx10::Fields) -> bool {
         let crate::gfx10::Fields::Valu(v) = fields else {
@@ -3453,7 +3453,7 @@ impl<'a> LoweringCtx<'a> {
         v.src.iter().any(touches) || v.dst.as_ref().is_some_and(touches)
     }
 
-    /// One branch for the whole open group: the decision runs only where some member is ±FLT_MIN.
+    /// one branch for the whole open group: the decision runs only where some member is ±FLT_MIN.
     pub(super) fn close_fused_group(&mut self) {
         if self.fused_group.is_empty() {
             return;
@@ -3482,7 +3482,7 @@ impl<'a> LoweringCtx<'a> {
         self.b.label(done);
         let scope = self.flush_scope(before);
         self.flush_alias.insert(done, scope);
-        // Every phi comes before the first write: a write is an `OpStore` where registers are stored at
+        // every phi comes before the first write: a write is an `OpStore` where registers are stored at
         // once, and a phi may not follow one.
         let phis: Vec<u32> = group
             .iter()
@@ -3491,12 +3491,12 @@ impl<'a> LoweringCtx<'a> {
             .collect();
         for (p, v) in group.iter().zip(phis) {
             self.flushed_f32.insert((scope, v), v);
-            // The site wrote every lane: so does its settled value, whatever exec is by now.
+            // the site wrote every lane: so does its settled value, whatever exec is by now.
             self.write_vgpr_raw(p.reg, v);
         }
     }
 
-    /// True when `±FLT_MIN` settlement may be skipped at `self.at`. `omod = 3` (halving)
+    /// true when `±FLT_MIN` settlement may be skipped at `self.at`. `omod = 3` (halving)
     /// canonicalizes `-0.0` to `+0.0`, whereas `-FLT_MIN * 0.5` flushes to `-0.0`, so halving
     /// additionally requires all reachable consumers to be indifferent to zero sign.
     fn can_skip_settle(&self, omod: u8) -> bool {
@@ -3505,24 +3505,24 @@ impl<'a> LoweringCtx<'a> {
             && (omod == 0 || (omod == 3 && self.fp_clean.dst_no_zero_sign(at)))
     }
 
-    /// A fused sum's flushed bits, and where it needs the FLT_MIN decision, whether it is ±FLT_MIN.
+    /// a fused sum's flushed bits, and where it needs the FLT_MIN decision, whether it is ±FLT_MIN.
     fn fused_unsettled(&mut self, ops: [u32; 3], r: u32, omod: u8) -> (u32, Option<u32>) {
         let [a, b, c] = ops;
-        // With |c| >= 2^-76, a sum below 2^-77 has |a*b| > 2^-77, whose lowest bit (48
+        // with |c| >= 2^-76, a sum below 2^-77 has |a*b| > 2^-77, whose lowest bit (48
         // significant bits at most) is 2^-124 or coarser, as c's is: the exact sum is a multiple of
-        // 2^-124, so a zero or 2^-124 and above. It is never a denormal and never within 2^-150 of
+        // 2^-124, so a zero or 2^-124 and above. it is never a denormal and never within 2^-150 of
         // FLT_MIN: it needs neither the flush nor the decision.
         let addend_exponent = self.b.const_f32_val(c).map(|k| (k >> 23) & 0xff);
         if addend_exponent.is_some_and(|e| e >= 127 - 76) {
             return (self.proven_flushed_bits(r), None);
         }
         let u32_ty = self.b.ty_u32();
-        // When every reachable consumer is indifferent to ±FLT_MIN vs ±0.0, skip fused_tiny completely.
+        // when every reachable consumer is indifferent to ±FLT_MIN vs ±0.0, skip fused_tiny completely.
         if self.can_skip_settle(omod) {
             let u = self.b.bitcast(u32_ty, r);
             return (self.flush_f32_dst_bits(u), None);
         }
-        // When a or b is a constant exact integer (or 0 / Inf / NaN), `a * b` lies on the exact
+        // when a or b is a constant exact integer (or 0 / Inf / NaN), `a * b` lies on the exact
         // `2^-149` grid (or is 0/Inf/NaN), so `a * b + c` can never round `< FLT_MIN` to `FLT_MIN`.
         if self.b.const_f32_val(a).is_some_and(super::fp_clean::is_exact_grid_f32_factor)
             || self.b.const_f32_val(b).is_some_and(super::fp_clean::is_exact_grid_f32_factor)
@@ -3530,7 +3530,7 @@ impl<'a> LoweringCtx<'a> {
             let u = self.b.bitcast(u32_ty, r);
             return (self.flush_f32_dst_bits(u), None);
         }
-        // When c == ±0.0, exact `a * b + c == a * b`; settle branchlessly with `settle_product_bits`
+        // when c == ±0.0, exact `a * b + c == a * b`; settle branchlessly with `settle_product_bits`
         // (zero extra blocks, zero `OpPhi`, zero `fused_tiny` call).
         if self.b.const_f32_val(c).is_some_and(|k| (k & 0x7fff_ffff) == 0) {
             return (self.settle_product_bits(a, b, r), None);
@@ -3569,9 +3569,9 @@ impl<'a> LoweringCtx<'a> {
         settled
     }
 
-    /// Callers use the result only when the flushed fused sum `u` is ±FLT_MIN.
-    /// Return zero with u's sign if the interpreter rounds the magnitude below FLT_MIN,
-    /// otherwise return u. On NVIDIA, scaling by 2^128 moves FLT_MIN to 4.0 and the
+    /// callers use the result only when the flushed fused sum `u` is ±FLT_MIN.
+    /// return zero with u's sign if the interpreter rounds the magnitude below FLT_MIN,
+    /// otherwise return u. on NVIDIA, scaling by 2^128 moves FLT_MIN to 4.0 and the
     /// 53-bit tie threshold from 2^-180 to 2^-52 so the decision needs only normal f32s.
     fn fused_tiny_fn(&mut self) -> u32 {
         if let Some(f) = self.fused_tiny_fn {
@@ -3596,30 +3596,30 @@ impl<'a> LoweringCtx<'a> {
         let sign_mask = self.b.const_u32(0x8000_0000);
         let flt_min = self.b.const_u32(0x0080_0000);
         let usign = self.b.emit_res(OP_BITWISE_AND, u32_ty, &[u, sign_mask]);
-        // Flip the sum's sign when u is negative so the threshold is always +4.0.
+        // flip the sum's sign when u is negative so the threshold is always +4.0.
         let [a_adj, c_adj] = [p[0], p[2]].map(|x| {
             let bits = self.b.bitcast(u32_ty, x);
             self.b.emit_res(OP_BITWISE_XOR, u32_ty, &[bits, usign])
         });
 
-        // At ±FLT_MIN a zero factor leaves c unchanged, even for legacy 0 * Inf or 0 * NaN.
+        // at ±FLT_MIN a zero factor leaves c unchanged, even for legacy 0 * Inf or 0 * NaN.
         let fzero = self.b.const_f32(0.0);
         let [an, bn] = [p[0], p[1]].map(|x| self.b.emit_res(OP_F_ORD_NOT_EQUAL, bool_ty, &[x, fzero]));
         let ok = self.b.emit_res(OP_LOGICAL_AND, bool_ty, &[an, bn]);
 
-        // Only ±FLT_MIN results use this decision, even in a group. By the grid bound in
-        // fused_unsettled, |c| < 2^-76, so |a*b| < 2^-75. With both factors nonzero,
+        // only ±FLT_MIN results use this decision, even in a group. by the grid bound in
+        // fused_unsettled, |c| < 2^-76, so |a*b| < 2^-75. with both factors nonzero,
         // input flushing gives |a|, |b| >= 2^-126, so both are below 2^51 in magnitude.
-        // Scaling each by 2^64 and c twice by 2^64 is therefore exact.
+        // scaling each by 2^64 and c twice by 2^64 is therefore exact.
         let scale = self.b.const_f32(f32::from_bits(191 << 23));
         let a = self.b.bitcast(f32_ty, a_adj);
         let c = self.b.bitcast(f32_ty, c_adj);
         let [a_s, b_s, c1] = [a, p[1], c].map(|x| self.b.emit_res(OP_F_MUL, f32_ty, &[x, scale]));
         let c_s = self.b.emit_res(OP_F_MUL, f32_ty, &[c1, scale]);
 
-        // FastTwoSum(c_s, -4.0) is exact because |c_s| >= 4.0 whenever c_s != 0. The interpreter
+        // FastTwoSum(c_s, -4.0) is exact because |c_s| >= 4.0 whenever c_s != 0. the interpreter
         // rounds the exact sum to 53-bit double first, so values in [4.0 - 2^-52, 4.0] round to
-        // +4.0 (even LSB) and are not tiny. When c_adj == +FLT_MIN (c_s == +4.0), pass +2^-52
+        // +4.0 (even LSB) and are not tiny. when c_adj == +FLT_MIN (c_s == +4.0), pass +2^-52
         // into the FMA and compare < 0 so products within 2^-99 of -2^-52 do not lose precision;
         // for all other c_s, |a_s * b_s| >= 2^-22 so its 48-bit LSB is >= 2^-69 and d1 is exact
         // around -2^-52, making d < -2^-52 exact.
@@ -3636,7 +3636,7 @@ impl<'a> LoweringCtx<'a> {
         let d1 = self.b.glsl(f32_ty, GLSL_FMA, &[a_s, b_s, s]);
         let d = self.b.emit_res(OP_F_ADD, f32_ty, &[d1, err]);
         let neg = self.b.emit_res(OP_F_ORD_LESS_THAN, bool_ty, &[d, thresh]);
-        // Select over `false` instead of `OpLogicalAnd` so any overflow/NotInf poison in the
+        // select over `false` instead of `OpLogicalAnd` so any overflow/NotInf poison in the
         // dead scaled-FMA arm when `!ok` (e.g. a zero factor paired with 2^127) is discarded.
         let c_false = self.b.const_bool(false);
         let tiny = self.b.select(bool_ty, ok, neg, c_false);
@@ -3650,7 +3650,7 @@ impl<'a> LoweringCtx<'a> {
         f
     }
 
-    /// Integer fallback for non-NVIDIA software-flush targets where GLSL `Fma` is not guaranteed
+    /// integer fallback for non-NVIDIA software-flush targets where GLSL `Fma` is not guaranteed
     /// to round once.
     fn fused_tiny_fn_u64(&mut self) -> u32 {
         let (u32_ty, u64_ty, f32_ty, bool_ty) = (
@@ -3670,7 +3670,7 @@ impl<'a> LoweringCtx<'a> {
         let u = p[3];
         let [c23, c255, mantissa, hidden, one, zero] =
             [23, 0xff, 0x007f_ffff, 0x0080_0000, 1, 0].map(|k| self.b.const_u32(k));
-        // Each factor's significand and exponent. The sources are flushed, so a zero exponent is a
+        // each factor's significand and exponent. the sources are flushed, so a zero exponent is a
         // zero factor: q is 0 and the sum is never tiny.
         let [(ea, ma), (eb, mb)] = [a, b].map(|x| {
             let e = self.b.emit_res(OP_SHIFT_RIGHT_LOGICAL, u32_ty, &[x, c23]);
@@ -3681,9 +3681,9 @@ impl<'a> LoweringCtx<'a> {
             let m = self.b.emit_res(OP_BITWISE_OR, u32_ty, &[m, lead]);
             (e, m)
         });
-        // In units of 2^-149, the grid c and FLT_MIN lie on, |a * b| is q / 2^f: the sum is within
+        // in units of 2^-149, the grid c and FLT_MIN lie on, |a * b| is q / 2^f: the sum is within
         // half a unit of FLT_MIN (u is), so only the fraction F of |a * b| below the grid decides.
-        // The interpreter rounds the exact sum to 53 bits first: within 2^-31 units of FLT_MIN it
+        // the interpreter rounds the exact sum to 53 bits first: within 2^-31 units of FLT_MIN it
         // is FLT_MIN, not tiny.
         let [ma, mb] = [ma, mb].map(|m| self.b.emit_res(OP_U_CONVERT, u64_ty, &[m]));
         let q = self.b.emit_res(OP_I_MUL, u64_ty, &[ma, mb]);
@@ -3709,8 +3709,8 @@ impl<'a> LoweringCtx<'a> {
         let over = self.b.emit_res(OP_U_LESS_THAN, bool_ty, &[half, r]);
         let under = self.b.emit_res(OP_U_LESS_THAN, bool_ty, &[r, half]);
         let tie = self.b.emit_res(OP_I_EQUAL, bool_ty, &[r, half]);
-        // Where a * b and u differ in sign, a fraction short of the grid is tiny; where they agree,
-        // one past half a unit. The second needs no 2^-31 margin: a fraction that fine means
+        // where a * b and u differ in sign, a fraction short of the grid is tiny; where they agree,
+        // one past half a unit. the second needs no 2^-31 margin: a fraction that fine means
         // |a * b| < 2^-133, and with c flushed, |c| >= FLT_MIN or c = 0, such a sum rounds to the
         // sign of a * b only at FLT_MIN + |a * b|, short of half a unit.
         let signs = self.b.emit_res(OP_BITWISE_XOR, u32_ty, &[a, b]);
@@ -3718,7 +3718,7 @@ impl<'a> LoweringCtx<'a> {
         let flip = self.b.emit_res(OP_S_LESS_THAN, bool_ty, &[signs, zero]);
         let short = self.b.emit_res(OP_LOGICAL_AND, bool_ty, &[under, past_step]);
         let off_tie = self.b.select(bool_ty, flip, short, over);
-        // At half a unit the sum's integer part decides: the parities of |a * b|'s and of c's.
+        // at half a unit the sum's integer part decides: the parities of |a * b|'s and of c's.
         let whole = self.b.emit_res(OP_SHIFT_RIGHT_LOGICAL, u64_ty, &[q, fc]);
         let whole = self.b.emit_res(OP_BITWISE_AND, u64_ty, &[whole, one64]);
         let whole = self.b.emit_res(OP_I_NOT_EQUAL, bool_ty, &[whole, zero64]);
@@ -3759,7 +3759,7 @@ impl<'a> LoweringCtx<'a> {
         }
     }
 
-    /// The bits a flushed fused result `r` of `ops` is written as: unsettled where its write joins
+    /// the bits a flushed fused result `r` of `ops` is written as: unsettled where its write joins
     /// the open group, which owes it the decision, else settled here.
     fn fused_bits(&mut self, v: &Valu, ops: [u32; 3], r: u32, omod: u8) -> u32 {
         let Some(reg) = self.groupable_fused(v) else {
@@ -3785,7 +3785,7 @@ impl<'a> LoweringCtx<'a> {
         let b_zero = self.b.emit_res(OP_F_ORD_EQUAL, bool_ty, &[b, zero]);
         let either_zero = self.b.emit_res(OP_LOGICAL_OR, bool_ty, &[a_zero, b_zero]);
         let sum = self.b.glsl(f32_ty, GLSL_FMA, &[a, b, c]);
-        // A zero factor forces the product to positive zero, even with infinity or NaN.
+        // a zero factor forces the product to positive zero, even with infinity or NaN.
         let zero_sum = self.b.emit_res(OP_F_ADD, f32_ty, &[zero, c]);
         self.b.select(f32_ty, either_zero, zero_sum, sum)
     }
@@ -4088,7 +4088,7 @@ impl<'a> LoweringCtx<'a> {
                     }
                     _ => lane,
                 };
-                // The subgroup's last lane: the wave plan's halves are 32-lane subgroups.
+                // the subgroup's last lane: the wave plan's halves are 32-lane subgroups.
                 let native64 = self.wave64 && !self.w64.active() && !self.wave_halves;
                 let last = self.b.const_u32(if native64 { 63 } else { 31 });
                 let target = self.b.emit_res(OP_BITWISE_AND, u32_ty, &[target, last]);
@@ -4217,7 +4217,7 @@ impl<'a> LoweringCtx<'a> {
         self.b.emit_res(op, u32_ty, &[val, off_c, w_c])
     }
 
-    /// Converts `u32` `a` to `f32`; with `Target::split_utof` (NVIDIA 620.85.02) it splits into 16-bit halves (bit-exact, one rounding),
+    /// converts `u32` `a` to `f32`; with `Target::split_utof` (NVIDIA 620.85.02) it splits into 16-bit halves (bit-exact, one rounding),
     /// which keeps NVIDIA's compiler from folding an upstream `OpBitFieldSExtract(u32)` into a signed conversion.
     fn cvt_u32_to_f32(&mut self, a: u32) -> u32 {
         let f32_ty = self.b.ty_f32();
@@ -4355,7 +4355,7 @@ impl<'a> LoweringCtx<'a> {
     }
 
     fn div_fixup_f64(&mut self, v: &Valu) -> u32 {
-        // Classify the raw double words, so the host's floating-point mode
+        // classify the raw double words, so the host's floating-point mode
         // cannot discard a signed zero, a subnormal or an operand NaN.
         let (f64_ty, u64_ty, bool_ty) = (self.b.ty_f64(), self.b.ty_u64(), self.b.ty_bool());
         let sign_bit = self.b.const_u64(0x8000_0000_0000_0000);
@@ -4543,9 +4543,9 @@ impl<'a> LoweringCtx<'a> {
         self.b.bitcast(f16_ty, bits)
     }
 
-    /// The half of the f32 `x` rounded toward zero, on its bits: NVIDIA folds `UnpackHalf2x16(PackHalf2x16(x))` to `x`, so a host `PackHalf2x16` cannot be corrected from its own result.
-    /// A denormal gives a signed zero, past the largest half the largest half, a NaN a quiet NaN keeping the sign and top ten payload bits (`v_cvt_pkrtz_f16_f32`).
-    /// The f32 `f` as a half toward zero, in the low 16 bits of a u32: `PackHalf2x16` where the
+    /// the half of the f32 `x` rounded toward zero, on its bits: NVIDIA folds `UnpackHalf2x16(PackHalf2x16(x))` to `x`, so a host `PackHalf2x16` cannot be corrected from its own result.
+    /// a denormal gives a signed zero, past the largest half the largest half, a NaN a quiet NaN keeping the sign and top ten payload bits (`v_cvt_pkrtz_f16_f32`).
+    /// the f32 `f` as a half toward zero, in the low 16 bits of a u32: `PackHalf2x16` where the
     /// host's rounds toward zero (RADV's `v_cvt_pkrtz_f16_f32`), worked out on the bits elsewhere.
     pub(super) fn half_bits_toward_zero(&mut self, f: u32) -> u32 {
         let u32_ty = self.b.ty_u32();
@@ -4574,7 +4574,7 @@ impl<'a> LoweringCtx<'a> {
         let top = self.b.emit_res(OP_SHIFT_RIGHT_LOGICAL, u32_ty, &[magnitude, c13]);
         let rebias = self.b.const_u32(112 << 10);
         let normal = self.b.emit_res(OP_I_SUB, u32_ty, &[top, rebias]);
-        // Below them the half is a denormal: the significand in units of 2^-24, the shift kept
+        // below them the half is a denormal: the significand in units of 2^-24, the shift kept
         // under 32 (a shift of 25 already leaves nothing of an f32 significand).
         let hidden = self.b.const_u32(0x80_0000);
         let significand = self.b.emit_res(OP_BITWISE_OR, u32_ty, &[fraction, hidden]);
@@ -4603,7 +4603,7 @@ impl<'a> LoweringCtx<'a> {
         self.b.emit_res(OP_BITWISE_OR, u32_ty, &[sign, half])
     }
 
-    /// Whether the f32 `bits` are a NaN, on the bits: a float test can be folded away.
+    /// whether the f32 `bits` are a NaN, on the bits: a float test can be folded away.
     fn nan_bits(&mut self, bits: u32) -> u32 {
         let (u32_ty, bool_ty) = (self.b.ty_u32(), self.b.ty_bool());
         let rest = self.b.const_u32(0x7fff_ffff);
@@ -4612,7 +4612,7 @@ impl<'a> LoweringCtx<'a> {
         self.b.emit_res(OP_U_GREATER_THAN, bool_ty, &[magnitude, infinity])
     }
 
-    /// The half `h` of `v_cvt_f16_f32`, but a NaN source gives the card's half: quiet, with its sign and top ten payload bits, built from the bits.
+    /// the half `h` of `v_cvt_f16_f32`, but a NaN source gives the card's half: quiet, with its sign and top ten payload bits, built from the bits.
     fn half_keeping_f32_nan(&mut self, v: &Valu, h: u32) -> u32 {
         let (u32_ty, u16_ty, f16_ty) = (self.b.ty_u32(), self.b.ty_u16(), self.b.ty_f16());
         let bits = self.read_valu_signed(v, 0);
@@ -4633,7 +4633,7 @@ impl<'a> LoweringCtx<'a> {
         self.b.bitcast(f16_ty, half)
     }
 
-    /// The f32 `f` of `v_cvt_f32_f16`, but a NaN source gives the card's f32: its sign and payload shifted up 13, a signalling NaN staying one, built from the bits.
+    /// the f32 `f` of `v_cvt_f32_f16`, but a NaN source gives the card's f32: its sign and payload shifted up 13, a signalling NaN staying one, built from the bits.
     fn f32_keeping_half_nan(&mut self, v: &Valu, f: u32) -> u32 {
         let (u32_ty, f32_ty, bool_ty) = (self.b.ty_u32(), self.b.ty_f32(), self.b.ty_bool());
         let half = self.read_valu_u16(v, 0);
@@ -4666,7 +4666,7 @@ impl<'a> LoweringCtx<'a> {
         self.b.bitcast(f32_ty, wide)
     }
 
-    /// The f32 `f` read from source `idx`, or 0.0 where it is a NaN, which the card packs as 0 in
+    /// the f32 `f` read from source `idx`, or 0.0 where it is a NaN, which the card packs as 0 in
     /// `v_cvt_pknorm_i16_f32` and a host's `PackSnorm2x16` need not.
     fn zero_for_nan(&mut self, v: &Valu, idx: usize, f: u32) -> u32 {
         let f32_ty = self.b.ty_f32();
@@ -4716,7 +4716,7 @@ impl<'a> LoweringCtx<'a> {
         self.write_vgpr(reg, val);
     }
 
-    /// An f32 result the console does not flush: its instruction gives no denormal from flushed
+    /// an f32 result the console does not flush: its instruction gives no denormal from flushed
     /// sources, or gives the source bits as they are.
     fn write_valu_dst_f32(&mut self, v: &Valu, f: u32) {
         self.write_f32_result(v, f, false);
@@ -4761,7 +4761,7 @@ impl<'a> LoweringCtx<'a> {
                     Some(u) => u,
                     None => self.b.bitcast(u32_ty, f),
                 };
-                // Whatever the instruction, a denormal flushes before omod scales it.
+                // whatever the instruction, a denormal flushes before omod scales it.
                 let u = self.flush_f32_input(u);
                 let u = if no_zero_sign {
                     u
@@ -4783,7 +4783,7 @@ impl<'a> LoweringCtx<'a> {
                     bits = Some(self.zero_where(tiny, s));
                 }
                 if !self.opts.target.keeps_nan_payloads {
-                    // On hosts that canonicalize NaN payloads across `OpFMul`, preserve an input NaN's bits across `omod` scaling.
+                    // on hosts that canonicalize NaN payloads across `OpFMul`, preserve an input NaN's bits across `omod` scaling.
                     let s = bits.unwrap_or_else(|| self.b.bitcast(u32_ty, f));
                     let magnitude = self.b.const_u32(0x7fff_ffff);
                     let inf = self.b.const_u32(0x7f80_0000);
@@ -4816,7 +4816,7 @@ impl<'a> LoweringCtx<'a> {
         self.write_valu_dst_u32(v, u);
     }
 
-    /// Flushed f32 bits clamped to [0, 1]. A flush leaves -0 where the console has a negative
+    /// flushed f32 bits clamped to [0, 1]. a flush leaves -0 where the console has a negative
     /// denormal, and the console clamps it to +0; the host's clamp may keep either zero.
     pub(super) fn clamp_flushed_f32(&mut self, u: u32) -> u32 {
         let f32_ty = self.b.ty_f32();
@@ -4910,7 +4910,7 @@ impl<'a> LoweringCtx<'a> {
     }
 }
 
-/// The bits of the least float `t` with `t * |k|` exactly 2^-126 or more, for a flushed constant
+/// the bits of the least float `t` with `t * |k|` exactly 2^-126 or more, for a flushed constant
 /// `k`; `None` where no flushed factor gives a product below it (`|k| >= 1`, a zero or a NaN).
 fn least_factor_not_tiny(k: u32) -> Option<u32> {
     let k = f64::from(f32::from_bits(k & 0x7fff_ffff));
@@ -4918,7 +4918,7 @@ fn least_factor_not_tiny(k: u32) -> Option<u32> {
     if k == 0.0 || k >= 1.0 || k.is_nan() {
         return None;
     }
-    // A product of two floats is exact in a double.
+    // a product of two floats is exact in a double.
     let mut t = (min / k) as f32;
     while f64::from(t) * k >= min {
         t = f32::from_bits(t.to_bits() - 1);
@@ -4929,7 +4929,7 @@ fn least_factor_not_tiny(k: u32) -> Option<u32> {
     Some(t.to_bits())
 }
 
-/// A fused result written unsettled, owed its FLT_MIN decision at the group's close.
+/// a fused result written unsettled, owed its FLT_MIN decision at the group's close.
 pub(crate) struct PendingFused {
     pub reg: u8,
     pub abc: [u32; 3],

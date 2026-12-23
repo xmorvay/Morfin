@@ -1,18 +1,18 @@
 //! NVIDIA DLSS frame generation on PengVIn's swapchain (`display.frame_generation = "lite"`, or `"full"`).
 //!
-//! NVIDIA ships the frame generation feature as a native Linux library (`libnvidia-ngx-dlssg.so`, DLSS SDK). It is
+//! NVIDIA ships the frame generation feature as a native Linux library (`libnvidia-ngx-dlssg.so`, DLSS SDK). it is
 //! driven here directly, as an NGX core would: `NVSDK_NGX_VULKAN_Init_Ext2`, `CreateFeature1` and one
-//! `EvaluateFeature` per generated frame, recorded into the presenter's command buffer. Its CUDA kernels reach the
+//! `EvaluateFeature` per generated frame, recorded into the presenter's command buffer. its CUDA kernels reach the
 //! card through dlssg-amd's nvxrt Vulkan layer, which implements `VK_NVX_binary_import` and
-//! `VK_NVX_image_view_handle` with SPIR-V translated ahead of time into its kernel cache. The library asks NVML for
+//! `VK_NVX_image_view_handle` with SPIR-V translated ahead of time into its kernel cache. the library asks NVML for
 //! the GPU: the `pengvin-nvml` stand-in answers, loaded by path before the library so its `dlopen` finds it by
-//! soname. All three are in the `dlssg` folder of `paths.deps`; `pengvin run` puts the layer's folder on
+//! soname. all three are in the `dlssg` folder of `paths.deps`; `pengvin run` puts the layer's folder on
 //! `VK_ADD_LAYER_PATH`.
 //!
-//! Per title frame: the upscaler's depth and motion vectors are copied into images of ours when the title
+//! per title frame: the upscaler's depth and motion vectors are copied into images of ours when the title
 //! upscales ([`prepare`]); at its present the composed frame is copied out of the swapchain image and N-1 frames
 //! between the frame before and this one are generated (`display.frame_generation_frames = N`, 2 to 6; one
-//! evaluation each, at k/N of the way). The first is presented at once; a pacing thread presents the others and
+//! evaluation each, at k/N of the way). the first is presented at once; a pacing thread presents the others and
 //! then the real frame, each 1/N of the title's frame interval after the one before.
 
 pub mod apex;
@@ -43,7 +43,7 @@ macro_rules! once {
     }};
 }
 
-/// What `display.frame_generation` asks of NVIDIA's DLSS-G, and the provider serving at present.
+/// what `display.frame_generation` asks of NVIDIA's DLSS-G, and the provider serving at present.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Mode {
@@ -75,7 +75,7 @@ morfin_heart::bounded!(
     "2 to 6 frames per rendered frame"
 );
 
-/// What frame generation was asked for, with the folder holding NVIDIA's library, the NVML stand-in and the layer.
+/// what frame generation was asked for, with the folder holding NVIDIA's library, the NVML stand-in and the layer.
 #[derive(Clone, Debug)]
 pub struct Asked {
     pub mode: Mode,
@@ -97,7 +97,7 @@ pub fn library_in(folder: &Path) -> Option<PathBuf> {
     library_name(names.iter().map(String::as_str)).map(|name| folder.join(name))
 }
 
-/// Of a folder's file names, the library's: the plain name first, else the highest version.
+/// of a folder's file names, the library's: the plain name first, else the highest version.
 fn library_name<'a>(names: impl Iterator<Item = &'a str>) -> Option<&'a str> {
     let mut best: Option<(Option<Vec<u64>>, &str)> = None;
     for name in names {
@@ -125,9 +125,9 @@ fn library_name<'a>(names: impl Iterator<Item = &'a str>) -> Option<&'a str> {
     best.map(|(_, name)| name)
 }
 
-/// The NVML stand-in in `folder` (the `pengvin-nvml` crate's build).
+/// the NVML stand-in in `folder` (the `pengvin-nvml` crate's build).
 pub const NVML: &str = "libnvidia-ml.so.1";
-/// The nvxrt layer's folder in `folder`: `nvxrt_layer.json` and `libVkLayer_nvxrt.so`.
+/// the nvxrt layer's folder in `folder`: `nvxrt_layer.json` and `libVkLayer_nvxrt.so`.
 pub const LAYER_FOLDER: &str = "nvxrt";
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
@@ -203,7 +203,7 @@ static PRESENTED: AtomicUsize = AtomicUsize::new(0);
 /// `display.refresh_slots` as the menu last set it: 0 not set (the launch setting holds), 1 off, 2 on.
 static REFRESH_SLOTS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
-/// Frame generation presents one frame per refresh, mid-slot, whether the screen runs VRR or not.
+/// frame generation presents one frame per refresh, mid-slot, whether the screen runs VRR or not.
 pub fn refresh_slots() -> bool {
     match REFRESH_SLOTS.load(Ordering::Relaxed) {
         0 => crate::settings::settings().refresh_slots,
@@ -211,13 +211,13 @@ pub fn refresh_slots() -> bool {
     }
 }
 
-/// The menu switches refresh-slot pacing; the pacer reads it at its next frame.
+/// the menu switches refresh-slot pacing; the pacer reads it at its next frame.
 pub fn set_refresh_slots(on: bool) {
     REFRESH_SLOTS.store(1 + u8::from(on), Ordering::Relaxed);
 }
 static DEVICE_READY: AtomicBool = AtomicBool::new(false);
 
-/// Asked for and not given up on: the instance takes the layer and the swapchain is made for it.
+/// asked for and not given up on: the instance takes the layer and the swapchain is made for it.
 pub fn wanted() -> bool {
     match mode() {
         Some(Mode::Xefg) => xefg::available(),
@@ -275,7 +275,7 @@ fn active() -> bool {
     wanted() && (matches!(mode(), Some(Mode::Xefg | Mode::Apex | Mode::Fsr)) || DEVICE_READY.load(Ordering::Acquire))
 }
 
-/// Generating frames: asked for, the device made for it, and not given up on.
+/// generating frames: asked for, the device made for it, and not given up on.
 pub(crate) fn generating() -> bool {
     active()
 }
@@ -293,7 +293,7 @@ struct LayerProperties {
 
 type EnumerateLayers = unsafe extern "C" fn(*mut u32, *mut LayerProperties) -> VkResult;
 
-/// The nvxrt layer for `vkCreateInstance`, when frame generation is wanted and the loader finds it
+/// the nvxrt layer for `vkCreateInstance`, when frame generation is wanted and the loader finds it
 /// (`VK_ADD_LAYER_PATH`, which `pengvin run` points at the layer's folder).
 pub(crate) fn instance_layer(lib: &VulkanLibrary) -> Option<&'static CStr> {
     if !provisioned() {
@@ -329,7 +329,7 @@ pub(crate) fn instance_layer(lib: &VulkanLibrary) -> Option<&'static CStr> {
     Some(LAYER)
 }
 
-/// Whether the device took the NVX extensions; without them frame generation gives up.
+/// whether the device took the NVX extensions; without them frame generation gives up.
 pub(crate) fn device_made(extensions_enabled: bool) {
     if !provisioned() {
         return;
@@ -342,7 +342,7 @@ pub(crate) fn device_made(extensions_enabled: bool) {
     }
 }
 
-/// Generated frames a title frame as asked for; the generator may give fewer ([`Generator::frames`]).
+/// generated frames a title frame as asked for; the generator may give fewer ([`Generator::frames`]).
 pub(crate) fn requested_frames() -> usize {
     match LIVE.load(Ordering::Acquire) {
         0 if mode() == Some(Mode::Fsr) => crate::settings::settings().fsr_frames.map_or(1, |s| s.get() as usize - 1),
@@ -405,7 +405,7 @@ impl Value {
 }
 
 /// `NVSDK_NGX_Parameter` as the library calls it: a C++ object whose first word is its vtable (Itanium ABI, no
-/// virtual destructor). The overloads in declaration order: `Set` for unsigned long long, float, double,
+/// virtual destructor). the overloads in declaration order: `Set` for unsigned long long, float, double,
 /// unsigned int, int, ID3D11Resource*, ID3D12Resource*, void*; `Get` for the same; `Reset`.
 #[repr(C)]
 struct Params {
@@ -446,7 +446,7 @@ unsafe fn put(this: *const Params, name: *const c_char, v: Value) {
 }
 
 /// # Safety
-/// As [`put`].
+/// as [`put`].
 unsafe fn find(this: *const Params, name: *const c_char) -> Option<Value> {
     if this.is_null() || name.is_null() {
         return None;
@@ -457,7 +457,7 @@ unsafe fn find(this: *const Params, name: *const c_char) -> Option<Value> {
 }
 
 /// # Safety
-/// As [`put`], and `out` writable.
+/// as [`put`], and `out` writable.
 unsafe fn give<T>(out: *mut T, v: Option<T>) -> u32 {
     match v {
         Some(v) if !out.is_null() => {
@@ -514,7 +514,7 @@ unsafe extern "C" fn get_i32(this: *const Params, name: *const c_char, out: *mut
     unsafe { give(out, find(this, name).and_then(Value::as_u64).map(|v| v as i32)) }
 }
 unsafe extern "C" fn get_ptr(this: *const Params, name: *const c_char, out: *mut *mut c_void) -> u32 {
-    // A number given for a pointer is taken as its address, as NGX's own map does.
+    // a number given for a pointer is taken as its address, as NGX's own map does.
     let v = match unsafe { find(this, name) } {
         Some(Value::Ptr(p)) => Some(p),
         Some(other) => other.as_u64().map(|a| a as usize as *mut c_void),
@@ -700,7 +700,7 @@ pub fn needs_scalar_mma(gpu: super::host::MenuFacts) -> bool {
     gpu.radeon && matches!(gpu.rdna, Rdna::None | Rdna::Rdna2)
 }
 
-/// Loads the NVML stand-in and the library, and initialises NGX on PengVIn's device.
+/// loads the NVML stand-in and the library, and initialises NGX on PengVIn's device.
 fn load(ctx: &'static VkContext, folder: &Path) -> Result<Library, String> {
     if needs_scalar_mma(ctx.host().menu)
         && !std::env::var_os("NVXRT_CACHE")
@@ -778,7 +778,7 @@ pub struct OwnImage {
     size: [u32; 2],
     aspect: VkFlags,
     layers: u32,
-    /// Still in its first (undefined) layout: the next record moves it to GENERAL, where it stays.
+    /// still in its first (undefined) layout: the next record moves it to GENERAL, where it stays.
     fresh: AtomicBool,
 }
 
@@ -868,7 +868,7 @@ impl OwnImage {
         self.size == size && self.format == format
     }
 
-    /// The barrier that brings a fresh image to GENERAL; none once it is there.
+    /// the barrier that brings a fresh image to GENERAL; none once it is there.
     pub fn to_general(&self) -> Option<VkImageMemoryBarrier2> {
         self.fresh.swap(false, Ordering::AcqRel).then(|| image_barrier(self.image, self.range(), VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL))
     }
@@ -910,7 +910,7 @@ pub fn image_barrier(image: VkImage, range: VkImageSubresourceRange, old: VkImag
 pub const COLOUR: VkImageSubresourceRange =
     VkImageSubresourceRange { aspectMask: VK_IMAGE_ASPECT_COLOR_BIT, baseMipLevel: 0, levelCount: 1, baseArrayLayer: 0, layerCount: 1 };
 
-/// A full memory barrier plus `images`' layout changes.
+/// a full memory barrier plus `images`' layout changes.
 pub fn barrier(ctx: &VkContext, cmd: VkCommandBuffer, images: &[VkImageMemoryBarrier2]) {
     let memory = VkMemoryBarrier2 {
         sType: VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
@@ -960,7 +960,7 @@ fn copy(ctx: &VkContext, cmd: VkCommandBuffer, from: VkImage, to: VkImage, aspec
     unsafe { (ctx.dev.cmd_copy_image2)(cmd, &info) };
 }
 
-/// A same-size blit, which also swaps channel order (the swapchain's BGRA against the library's RGBA).
+/// a same-size blit, which also swaps channel order (the swapchain's BGRA against the library's RGBA).
 fn blit(ctx: &VkContext, cmd: VkCommandBuffer, (from, from_layout): (VkImage, VkImageLayout), (to, to_layout): (VkImage, VkImageLayout), size: [u32; 2]) {
     let layers = VkImageSubresourceLayers { aspectMask: VK_IMAGE_ASPECT_COLOR_BIT, mipLevel: 0, baseArrayLayer: 0, layerCount: 1 };
     let corners = [VkOffset3D::default(), VkOffset3D { x: size[0] as i32, y: size[1] as i32, z: 1 }];
@@ -1001,7 +1001,7 @@ const FFX_MOTION_VECTORS_JITTER_CANCELLATION: u32 = 1 << 2;
 const FFX_DEPTH_INVERTED: u32 = 1 << 3;
 const FFX_DEPTH_INFINITE: u32 = 1 << 4;
 
-/// The VkFormat and aspect of an upscaler input by its FidelityFX description, as `external::upscale` made it.
+/// the VkFormat and aspect of an upscaler input by its FidelityFX description, as `external::upscale` made it.
 fn input_format(d: &[u32; 8]) -> Option<(VkFormat, VkFlags)> {
     match (d[1], d[7] & (FFX_USAGE_DEPTHTARGET | FFX_USAGE_STENCILTARGET)) {
         (FFX_R32_FLOAT, 0) => Some((VK_FORMAT_R32_SFLOAT, VK_IMAGE_ASPECT_COLOR_BIT)),
@@ -1012,7 +1012,7 @@ fn input_format(d: &[u32; 8]) -> Option<(VkFormat, VkFlags)> {
     }
 }
 
-/// What the title gave one upscaling that frame generation takes.
+/// what the title gave one upscaling that frame generation takes.
 #[derive(Clone, Copy, Debug)]
 pub struct Prepare {
     pub render: [u32; 2],
@@ -1020,14 +1020,14 @@ pub struct Prepare {
     pub motion_scale: [f32; 2],
     pub near: f32,
     pub far: f32,
-    /// Vertical, radians.
+    /// vertical, radians.
     pub fov: f32,
-    /// The title's upscaler context flags (FidelityFX's): depth inverted or infinite, motion vectors at display
+    /// the title's upscaler context flags (FidelityFX's): depth inverted or infinite, motion vectors at display
     /// resolution, jitter in the motion vectors.
     pub upscaler_flags: u32,
-    /// The title's rendered camera (position, up, right, forward, world metres) when the script hook reads it.
+    /// the title's rendered camera (position, up, right, forward, world metres) when the script hook reads it.
     pub camera: Option<[[f32; 3]; 4]>,
-    /// The title's frame time and world units a metre, as it gives its upscaler (FSR frame generation takes them).
+    /// the title's frame time and world units a metre, as it gives its upscaler (FSR frame generation takes them).
     pub frame_ms: f32,
     pub metres: f32,
 }
@@ -1035,15 +1035,15 @@ pub struct Prepare {
 struct Inputs {
     depth: OwnImage,
     motion: OwnImage,
-    /// The title's FidelityFX descriptions of the images copied, for FSR frame generation.
+    /// the title's FidelityFX descriptions of the images copied, for FSR frame generation.
     descriptions: [[u32; 8]; 2],
 }
 
 struct Prepared<T> {
-    // When the title records ahead of presentation, only queue order
+    // when the title records ahead of presentation, only queue order
     // identifies the present that consumes this submission.
     awaiting_present: Option<usize>,
-    /// When it was enqueued on `awaiting_present`'s queue, counted across the ring: the next present on that queue
+    /// when it was enqueued on `awaiting_present`'s queue, counted across the ring: the next present on that queue
     /// takes the one enqueued first.
     enqueued_at: u64,
     producer: Option<(VkCommandBuffer, u64)>,
@@ -1055,18 +1055,18 @@ struct Prepared<T> {
 
 const RING: usize = 6;
 
-/// The images the upscalings' inputs are copied into, a few title frames' worth, and the frames prepared and not
-/// yet presented. A slot is written again only when nothing else names it: a frame whose present has not taken its
+/// the images the upscalings' inputs are copied into, a few title frames' worth, and the frames prepared and not
+/// yet presented. a slot is written again only when nothing else names it: a frame whose present has not taken its
 /// inputs by then loses them (that present is shown as it is), and a slot a present still reads (the presenter
-/// holds it until its frame's fence has passed) is replaced by fresh images instead of written over. So a present
+/// holds it until its frame's fence has passed) is replaced by fresh images instead of written over. so a present
 /// never pairs a frame's values with another frame's depth and motion vectors, nor reads images being written.
 struct Ring<T> {
     slots: [Option<Arc<T>>; RING],
     next: usize,
     frames: Vec<Prepared<T>>,
-    /// Frames whose inputs were taken back before their present asked for them.
+    /// frames whose inputs were taken back before their present asked for them.
     lost: u64,
-    /// Recordings enqueued so far, which orders those waiting on one queue.
+    /// recordings enqueued so far, which orders those waiting on one queue.
     enqueues: u64,
 }
 
@@ -1075,8 +1075,8 @@ impl<T> Ring<T> {
         Self { slots: [const { None }; RING], next: 0, frames: Vec::new(), lost: 0, enqueues: 0 }
     }
 
-    /// The images to copy `title_frame`'s inputs into: the next slot's, when they `fit` and nothing else names
-    /// them, else new ones from `make` (the old ones go to `retire`). The frame is then recorded as prepared.
+    /// the images to copy `title_frame`'s inputs into: the next slot's, when they `fit` and nothing else names
+    /// them, else new ones from `make` (the old ones go to `retire`). the frame is then recorded as prepared.
     fn prepare(
         &mut self,
         title_frame: u64,
@@ -1100,14 +1100,14 @@ impl<T> Ring<T> {
             }
         }
         let inputs = Arc::clone(self.slots[at].as_ref().ok_or("no slot")?);
-        // The title can record its next upscale while a worker is still processing
-        // this origin. Keep the submitted copy until the matching present consumes it.
+        // the title can record its next upscale while a worker is still processing
+        // this origin. keep the submitted copy until the matching present consumes it.
         self.frames.retain(|p| p.title_frame + 8 > title_frame);
         self.frames.push(Prepared { title_frame, awaiting_present: None, enqueued_at: 0, producer: None, ready: None, inputs: Arc::clone(&inputs), values });
         Ok(inputs)
     }
 
-    /// `cmds` were enqueued on `queue`, in order: each recording they carry waits for a present on that queue. A
+    /// `cmds` were enqueued on `queue`, in order: each recording they carry waits for a present on that queue. a
     /// recording already waiting keeps its place, so a title that enqueues its next frame's work before this frame's
     /// present still has each present take its own frame's recording.
     fn enqueued(&mut self, queue: usize, cmds: &[VkCommandBuffer], live: impl Fn(VkCommandBuffer, u64) -> bool) {
@@ -1131,7 +1131,7 @@ impl<T> Ring<T> {
         }
     }
 
-    /// A present of `title_frame` was enqueued on `queue`: it takes the recording enqueued first on that queue.
+    /// a present of `title_frame` was enqueued on `queue`: it takes the recording enqueued first on that queue.
     fn presented_on(&mut self, queue: usize, title_frame: u64) {
         let Some(p) = self.frames.iter_mut().filter(|p| p.awaiting_present == Some(queue)).min_by_key(|p| p.enqueued_at) else {
             return;
@@ -1213,9 +1213,9 @@ fn release_inputs() {
     }
 }
 
-/// Copies the depth and motion vectors the title gave its upscaler into images of ours, in the title's command
-/// buffer right after the upscaling, for the present of this title frame. The images are the title's, in GENERAL.
-/// The copies run in the title's list, before the present that reads them waits for that frame's work.
+/// copies the depth and motion vectors the title gave its upscaler into images of ours, in the title's command
+/// buffer right after the upscaling, for the present of this title frame. the images are the title's, in GENERAL.
+/// the copies run in the title's list, before the present that reads them waits for that frame's work.
 pub fn prepare(cmd: VkCommandBuffer, depth: &crate::upscaler::Image, motion: &crate::upscaler::Image, values: Prepare) {
     if !active() || crate::frame::pauses_frame_generation() || super::framegen::rate_paused() {
         return;
@@ -1327,7 +1327,7 @@ fn prepared(title_frame: u64) -> Option<(Arc<Inputs>, Prepare, (VkSemaphore, u64
 
 // ---------------------------------------------------------------------------------------------- camera matrices
 
-/// Row-major, row vectors (`v * M`), as Streamline and DLSS-G take them.
+/// row-major, row vectors (`v * M`), as Streamline and DLSS-G take them.
 type M4 = [[f32; 4]; 4];
 
 const IDENTITY: M4 = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
@@ -1396,9 +1396,9 @@ pub fn view_to_clip(fov_y: f32, aspect: f32, near: f32, far: f32, inverted: bool
     [[xs, 0.0, 0.0, 0.0], [0.0, ys, 0.0, 0.0], [0.0, 0.0, a, 1.0], [0.0, 0.0, b, 0.0]]
 }
 
-/// Camera to world from the title's camera (position, up, right, forward), with the position left out: only the
+/// camera to world from the title's camera (position, up, right, forward), with the position left out: only the
 /// camera's motion between two frames matters, and leaving the world origin out keeps f32 precision (as
-/// Streamline's `calcCameraToPrevCamera` does).
+/// streamline's `calcCameraToPrevCamera` does).
 pub fn view_to_world(camera: &[[f32; 3]; 4], origin: [f32; 3]) -> M4 {
     let [pos, up, right, fwd] = *camera;
     let row = |v: [f32; 3], w: f32| [v[0], v[1], v[2], w];
@@ -1415,7 +1415,7 @@ struct Camera {
 
 const IDENTITY_CAMERA: Camera = Camera { view_to_clip: IDENTITY, clip_to_view: IDENTITY, clip_to_prev_clip: IDENTITY, prev_clip_to_clip: IDENTITY };
 
-/// This frame's camera matrices from its camera and projection and the previous frame's; identity when the camera
+/// this frame's camera matrices from its camera and projection and the previous frame's; identity when the camera
 /// is not known (the motion vectors, which include the camera's motion, then carry it all).
 fn camera_matrices(now: &Prepare, before: Option<&Prepare>, aspect: f32) -> Camera {
     let known = |p: &Prepare| {
@@ -1478,7 +1478,7 @@ impl Feature {
             .and_then(|made| made.inspect_err(|why| tracing::warn!(%why, "Apex NR: scene cuts are not held back from generated frames")).ok());
         if mode == Mode::Lite {
             // DLSS-G runs Lite only with UI recomposition off at creation; with it on it silently runs the full
-            // model (measured by dlssg-amd on captured frames). The title's HUD is generated with the scene.
+            // model (measured by dlssg-amd on captured frames). the title's HUD is generated with the scene.
             params.u32(c"DLSSG.LiteCandidateBlendingEnabled", 1);
             params.u32(c"DLSSG.UserInterfaceRecompositionEnabled", 0);
         }
@@ -1527,77 +1527,77 @@ unsafe impl Send for Feature {}
 // ---------------------------------------------------------------------------------------------- pacing
 
 struct Pending {
-    /// The swapchain's present-timing domain, when it has one: the present carries timing info on it, which has Mesa
+    /// the swapchain's present-timing domain, when it has one: the present carries timing info on it, which has Mesa
     /// ask the compositor when it was shown and so learn the screen's refresh.
     domain: Option<u64>,
-    /// The present also asks for its timing record (the performance HUD's shown count).
+    /// the present also asks for its timing record (the performance HUD's shown count).
     timed: bool,
     generated: bool,
     swapchain: VkSwapchainKHR,
     index: u32,
     wait: VkSemaphore,
-    /// When `Some((sem, val))`, the GPU batch producing this frame has not been observed complete yet;
+    /// when `Some((sem, val))`, the GPU batch producing this frame has not been observed complete yet;
     /// `delay` is added to the batch base time once `sem >= val` to compute `due`.
     ready: Option<(VkSemaphore, u64)>,
     delay: Duration,
-    /// The gap kept after this frame before the next one is presented, carried across batch boundaries: its batch's
+    /// the gap kept after this frame before the next one is presented, carried across batch boundaries: its batch's
     /// step, or zero for a frame that gets no refresh of its own and goes out just before the frame after it.
     step: Duration,
     due: Instant,
 }
 
-/// What the pacing thread did, told every [`STATS_EVERY`].
+/// what the pacing thread did, told every [`STATS_EVERY`].
 #[derive(Default)]
 struct Stats {
     since: Option<Instant>,
     presents: u64,
     generated: u64,
-    /// Real frames of a title frame that generated nothing (warming up after a reset, or no inputs).
+    /// real frames of a title frame that generated nothing (warming up after a reset, or no inputs).
     plain: u64,
-    /// Frames that got no refresh of their own: the screen has fewer refreshes than frames.
+    /// frames that got no refresh of their own: the screen has fewer refreshes than frames.
     squeezed: u64,
-    /// Frames presented ahead of their time, complete and a refresh after the one before, while the title's thread
+    /// frames presented ahead of their time, complete and a refresh after the one before, while the title's thread
     /// waited for a swapchain image.
     forced: u64,
-    /// Frames presented at once, complete or not: the swapchain goes, generation stops, or the title's thread waited
+    /// frames presented at once, complete or not: the swapchain goes, generation stops, or the title's thread waited
     /// [`RESERVE_PATIENCE`] for an image.
     flushed: u64,
     held: Gaps,
-    /// Presents that asked for their timing record (the HUD's shown count), and those that could not, because too
+    /// presents that asked for their timing record (the HUD's shown count), and those that could not, because too
     /// many records were still unread.
     asked: u64,
     unasked: u64,
-    /// Presents whose timing record was asked for and not read yet: id, when the present began, generated.
+    /// presents whose timing record was asked for and not read yet: id, when the present began, generated.
     inflight: std::collections::VecDeque<(u64, Instant, bool)>,
-    /// Read records: not shown, by kind; and for those shown, the time from the present call to the first pixel.
+    /// read records: not shown, by kind; and for those shown, the time from the present call to the first pixel.
     not_shown_generated: u64,
     not_shown_real: u64,
     to_screen_generated: Gaps,
     to_screen_real: Gaps,
-    /// Consecutive shown frames, by first pixel: the gaps on the screen itself.
+    /// consecutive shown frames, by first pixel: the gaps on the screen itself.
     last_out: Option<Instant>,
     on_screen: Gaps,
-    /// From the present's start to holding both locks it presents under (`shown::presenting`, the graphics queue),
+    /// from the present's start to holding both locks it presents under (`shown::presenting`, the graphics queue),
     /// and the `vkQueuePresentKHR` call itself, by kind.
     locks_generated: Gaps,
     locks_real: Gaps,
     call_generated: Gaps,
     call_real: Gaps,
-    /// The last frame with a refresh of its own: when its present began, and whether it was generated.
+    /// the last frame with a refresh of its own: when its present began, and whether it was generated.
     last: Option<Instant>,
     to_generated: Gaps,
     to_real: Gaps,
     step: Duration,
 }
 
-/// Gaps between the starts of consecutive presents that each have a refresh of their own.
+/// gaps between the starts of consecutive presents that each have a refresh of their own.
 #[derive(Default, Clone, Copy)]
 struct Gaps {
     count: u64,
     sum: Duration,
     min: Option<Duration>,
     max: Duration,
-    /// Shorter than a refresh: one of the two is replaced before the screen shows it.
+    /// shorter than a refresh: one of the two is replaced before the screen shows it.
     within_refresh: u64,
 }
 
@@ -1619,11 +1619,11 @@ impl Gaps {
 
 const STATS_EVERY: Duration = Duration::from_secs(5);
 
-/// Presents that had no prepared inputs, and generations that started from a reset, since the last [`Stats`] line.
+/// presents that had no prepared inputs, and generations that started from a reset, since the last [`Stats`] line.
 static NO_INPUTS: AtomicU64 = AtomicU64::new(0);
 static RESETS: AtomicU64 = AtomicU64::new(0);
 
-/// A present is kept this much past a refresh after the one before, so the two never share a refresh.
+/// a present is kept this much past a refresh after the one before, so the two never share a refresh.
 const REFRESH_MARGIN: Duration = Duration::from_micros(300);
 
 const RESERVE_PATIENCE: Duration = Duration::from_millis(500);
@@ -1634,10 +1634,10 @@ struct RefreshSlot {
     next_due: Instant,
 }
 
-/// Aim for the middle of the refresh interval containing the deadline, after the last occupied interval.
-/// A compositor that shows only the newest frame at each refresh discards the first of two in one interval.
+/// aim for the middle of the refresh interval containing the deadline, after the last occupied interval.
+/// a compositor that shows only the newest frame at each refresh discards the first of two in one interval.
 fn on_refresh(due: Instant, step: Duration, now: Instant, last: Option<Instant>, seen: Instant, period: Duration) -> RefreshSlot {
-    // Mid-slot, not just after the refresh: niri redraws right after each refresh, so a frame there races its redraw.
+    // mid-slot, not just after the refresh: niri redraws right after each refresh, so a frame there races its redraw.
     let after = period / 2;
     let t = due.max(now);
     let periods = |a: Instant, b: Instant| (a.saturating_duration_since(b).as_secs_f64() - b.saturating_duration_since(a).as_secs_f64()) / period.as_secs_f64();
@@ -1648,26 +1648,26 @@ fn on_refresh(due: Instant, step: Duration, now: Instant, last: Option<Instant>,
     {
         start = last + period;
     }
-    // Only the present snaps to the slot. Advancing from its midpoint would round every 1.6-refresh
+    // only the present snaps to the slot. advancing from its midpoint would round every 1.6-refresh
     // step up to two refreshes, turning 90 FPS on a 144 Hz screen into 72.
     RefreshSlot { start, at: (start + after).max(now), next_due: due + step }
 }
 
 struct PacerState {
-    /// In presentation order: a title frame's later generated frames, then its real frame.
+    /// in presentation order: a title frame's later generated frames, then its real frame.
     queue: std::collections::VecDeque<Pending>,
-    /// Earliest instant the next paced frame should be presented, carrying the pacing deadline across
+    /// earliest instant the next paced frame should be presented, carrying the pacing deadline across
     /// batch boundaries.
     next_due: Option<Instant>,
     apart: Option<Instant>,
     room: Option<usize>,
-    /// First Vulkan error returned by `vkWaitSemaphores` on the pacing thread, surfaced to the presenter.
+    /// first Vulkan error returned by `vkWaitSemaphores` on the pacing thread, surfaced to the presenter.
     wait_error: Option<VkError>,
-    /// The screen's refresh period on a swapchain, as the window system learned it from the compositor.
+    /// the screen's refresh period on a swapchain, as the window system learned it from the compositor.
     refresh: Option<(VkSwapchainKHR, Duration)>,
-    /// Presents since the refresh was last read.
+    /// presents since the refresh was last read.
     unread: u32,
-    /// The refresh interval the last frame with a refresh of its own went out in, where presents keep to refresh slots.
+    /// the refresh interval the last frame with a refresh of its own went out in, where presents keep to refresh slots.
     last_slot: Option<(VkSwapchainKHR, Duration, Instant)>,
     late: Duration,
     stats: Stats,
@@ -1701,8 +1701,8 @@ impl PacerState {
         Some((super::shown::last_refresh(swapchain)?, period))
     }
 
-    /// The least time between two presents on `swapchain` that each get a refresh of their own.
-    /// With refresh slots ([`on_refresh`]) each present gets an interval of its own: a refresh.
+    /// the least time between two presents on `swapchain` that each get a refresh of their own.
+    /// with refresh slots ([`on_refresh`]) each present gets an interval of its own: a refresh.
     fn min_gap(&self, swapchain: VkSwapchainKHR) -> Duration {
         let slots = self.slot_clock(swapchain).is_some();
         self.refresh(swapchain).map_or(Duration::ZERO, |r| if slots { r } else { r + REFRESH_MARGIN })
@@ -1715,7 +1715,7 @@ struct Kept {
     late: Duration,
 }
 
-/// How many of a title frame's `shown` frames get a refresh of their own when the title's frame takes `interval`, two
+/// how many of a title frame's `shown` frames get a refresh of their own when the title's frame takes `interval`, two
 /// presents must be `min_gap` apart and the title frame starts `late`: as many as leave the real frame less than a
 /// refresh late, at least the real frame.
 fn kept_frames(interval: Duration, min_gap: Duration, shown: usize, late: Duration) -> Kept {
@@ -1730,7 +1730,7 @@ fn kept_frames(interval: Duration, min_gap: Duration, shown: usize, late: Durati
     Kept { frames, step: span / frames as u32, late: (late + span).saturating_sub(interval).min(min_gap) }
 }
 
-/// Which of `kept` evenly spread refreshes frame `k` of `shown` goes out on (from 0). The last frame of each group, a
+/// which of `kept` evenly spread refreshes frame `k` of `shown` goes out on (from 0). the last frame of each group, a
 /// later one, is the one shown; the frames before it are presented just before it and replaced.
 fn kept_slot(k: usize, shown: usize, kept: usize) -> usize {
     ((k + 1) * kept).div_ceil(shown) - 1
@@ -1742,7 +1742,7 @@ struct Pacer {
     state: Mutex<PacerState>,
     wake: Condvar,
     gone: Condvar,
-    /// A paced present came back out of date or suboptimal: the swapchain is made again at the next present.
+    /// a paced present came back out of date or suboptimal: the swapchain is made again at the next present.
     stale: AtomicBool,
     #[cfg(test)]
     flushed: AtomicU64,
@@ -1750,7 +1750,7 @@ struct Pacer {
     test_result: AtomicI32,
     #[cfg(test)]
     presented: Mutex<Vec<(u32, Instant)>>,
-    /// Set (under `state`) when the generator goes: the thread presents what is pending and ends.
+    /// set (under `state`) when the generator goes: the thread presents what is pending and ends.
     stop: AtomicBool,
 }
 
@@ -1778,7 +1778,7 @@ impl Pacer {
         Ok((pacer, thread))
     }
 
-    /// Ends the pacing thread, after it presented what was pending, and waits for it.
+    /// ends the pacing thread, after it presented what was pending, and waits for it.
     fn stop(&self, thread: std::thread::JoinHandle<()>) {
         {
             let _state = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -1788,7 +1788,7 @@ impl Pacer {
         let _ = thread.join();
     }
 
-    /// Schedules all queued frames belonging to `ready` once its GPU batch has completed at `now`,
+    /// schedules all queued frames belonging to `ready` once its GPU batch has completed at `now`,
     /// preserving `state.next_due` across batch boundaries.
     fn schedule_ready(state: &mut PacerState, ready: (VkSemaphore, u64), now: Instant) {
         let Some(front_delay) = state.queue.iter().find(|p| p.ready == Some(ready)).map(|p| p.delay) else {
@@ -1804,7 +1804,7 @@ impl Pacer {
         }
     }
 
-    /// Records a timeline-wait failure so the presenter surfaces it, and flushes pending frames immediately
+    /// records a timeline-wait failure so the presenter surfaces it, and flushes pending frames immediately
     /// (their per-image binary render-done semaphores still guard GPU completion).
     fn handle_wait_error(&self, state: &mut PacerState, err: VkError) {
         once!(warn, ?err, "Frame generation: waiting on batch completion timeline failed; flushing pending frames");
@@ -1822,8 +1822,8 @@ impl Pacer {
         }
     }
 
-    /// Waits until `frames` more images can be acquired out of `acquirable`: an image is given back only by
-    /// presenting it. While the title's thread waits here the pacing thread presents the oldest frames ahead of
+    /// waits until `frames` more images can be acquired out of `acquirable`: an image is given back only by
+    /// presenting it. while the title's thread waits here the pacing thread presents the oldest frames ahead of
     /// their time, each once its batch completed and a refresh after the frame before it, so none goes out
     /// unfinished and no two share a refresh.
     fn reserve(&self, acquirable: usize, frames: usize) -> bool {
@@ -1863,11 +1863,11 @@ impl Pacer {
         self.stale.swap(false, Ordering::AcqRel)
     }
 
-    /// Hands a title frame's frames to the pacing thread: its `generated` frames, then the `real` one, `step` apart
-    /// from when the GPU batch `batch_done` completes (at once without one). Two presents are never closer than a
+    /// hands a title frame's frames to the pacing thread: its `generated` frames, then the `real` one, `step` apart
+    /// from when the GPU batch `batch_done` completes (at once without one). two presents are never closer than a
     /// refresh: when the screen has fewer refreshes than frames ([`kept_frames`]), the later frame of each group that
     /// does not fit is the one shown and the ones before it go out just before it, so the real frame is never the one
-    /// replaced. A title frame that generated nothing is queued like the others, never presented ahead of them.
+    /// replaced. a title frame that generated nothing is queued like the others, never presented ahead of them.
     fn enqueue(
         &self,
         swapchain: VkSwapchainKHR,
@@ -1927,7 +1927,7 @@ impl Pacer {
             if let Some((sem, val)) = front.ready
                 && let Some(ctx) = self.ctx
             {
-                // Wait outside `state` so the presenter thread is never blocked on GPU completion.
+                // wait outside `state` so the presenter thread is never blocked on GPU completion.
                 drop(state);
                 let wait_res = ctx.wait_timeline(sem, val, 10_000_000);
                 state = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -1941,7 +1941,7 @@ impl Pacer {
             let now = Instant::now();
             let ahead = state.room.is_some_and(|room| state.queue.len() > room);
             let due = if ahead { state.apart.unwrap_or(now) } else { state.next_due.map_or(front.due, |next| front.due.max(next)) };
-            // On a fixed refresh, or with refresh slots, each frame goes out in a refresh interval of its own; a frame
+            // on a fixed refresh, or with refresh slots, each frame goes out in a refresh interval of its own; a frame
             // with none of its own (step zero) goes in the next frame's, just before it.
             let slot = state.slot_clock(front.swapchain).map(|(seen, period)| {
                 let last = state.last_slot.filter(|&(on, gap, _)| on == front.swapchain && gap == period);
@@ -1957,7 +1957,7 @@ impl Pacer {
                 if !p.step.is_zero() {
                     state.last_slot = slot.as_ref().map(|(slot, period)| (p.swapchain, *period, slot.start));
                 }
-                // Slots enforce separation via last_slot. Applying the elapsed-time guard as well
+                // slots enforce separation via last_slot. applying the elapsed-time guard as well
                 // would carry the rounding error from a late slot into the next deadline.
                 let apart = start + state.min_gap(p.swapchain).min(p.step);
                 state.apart = Some(apart);
@@ -1974,7 +1974,7 @@ impl Pacer {
         }
     }
 
-    /// Presents `p` on the graphics queue. Callers hold `state`, so presents keep their order.
+    /// presents `p` on the graphics queue. callers hold `state`, so presents keep their order.
     fn present(&self, state: &mut PacerState, p: &Pending) -> VkResult {
         let start = Instant::now();
         let r = self.present_now(state, p, start);
@@ -2034,7 +2034,7 @@ impl Pacer {
         r
     }
 
-    /// Matches the timing records read back since the last present with the presents that asked for them.
+    /// matches the timing records read back since the last present with the presents that asked for them.
     fn settle_outcomes(stats: &mut Stats, refresh: Option<Duration>) {
         for (id, outcome) in super::shown::outcomes() {
             while stats.inflight.front().is_some_and(|&(asked, _, _)| asked < id) {
@@ -2078,7 +2078,7 @@ impl Pacer {
         state.stats.unasked += u64::from(p.timed && p.domain.is_some() && !asked);
         let mut timing = super::swapchain::present_timing(None, p.domain.unwrap_or_default(), |_| None);
         if !asked {
-            // Timing info without a record to fill: Mesa still asks the compositor when the frame was shown, which
+            // timing info without a record to fill: Mesa still asks the compositor when the frame was shown, which
             // is how the screen's refresh becomes known.
             timing.presentStageQueries = 0;
         }
@@ -2108,7 +2108,7 @@ impl Pacer {
         let r = unsafe { present(*q, &info) };
         drop(q);
         let called = locked.elapsed();
-        // From the present's start: the waits for `presenting` and the queue lock (the work between is a few struct fills).
+        // from the present's start: the waits for `presenting` and the queue lock (the work between is a few struct fills).
         let waited = locked.saturating_duration_since(start);
         let stats = &mut state.stats;
         if p.generated {
@@ -2128,7 +2128,7 @@ impl Pacer {
                 inflight.push_back((id, start, p.generated));
             }
         }
-        // The refresh is read until known on this swapchain, then now and then in case it changes.
+        // the refresh is read until known on this swapchain, then now and then in case it changes.
         state.unread += 1;
         if p.domain.is_some() && (state.refresh(p.swapchain).is_none() || state.unread >= 256) {
             state.unread = 0;
@@ -2154,7 +2154,7 @@ impl Pacer {
         r
     }
 
-    /// Presents everything still pending at once, in order. An acquired image is given back only by presenting
+    /// presents everything still pending at once, in order. an acquired image is given back only by presenting
     /// it, so a late generated frame is shown (briefly) rather than dropped.
     fn present_all_now(&self, state: &mut PacerState) {
         while let Some(p) = state.queue.pop_front() {
@@ -2171,7 +2171,7 @@ impl Pacer {
 
 // ---------------------------------------------------------------------------------------------- the presenter's side
 
-/// What one present generates from: the title frame's prepared inputs and the images it needs.
+/// what one present generates from: the title frame's prepared inputs and the images it needs.
 pub(crate) struct Generation {
     pub(crate) ready: (VkSemaphore, u64),
     title_frame: u64,
@@ -2181,10 +2181,10 @@ pub(crate) struct Generation {
     reset: bool,
 }
 
-/// Swapchain images beyond the surface's minimum plus one, for a title frame of `frames` generated frames. A title
+/// swapchain images beyond the surface's minimum plus one, for a title frame of `frames` generated frames. a title
 /// frame's GPU batch completes about a title frame after it is queued (the title records a frame ahead of the GPU), so
 /// when the next title frame presents, the pacer still holds most of the frames of the one before: the acquirable
-/// images (this plus one) less the `frames` acquired next leave room for two title frames of queued frames. With
+/// images (this plus one) less the `frames` acquired next leave room for two title frames of queued frames. with
 /// fewer, the title's thread waits in `Pacer::reserve` every frame and queued frames go out ahead of their time.
 fn extra_images(frames: usize) -> u32 {
     (3 * frames as u32 + 1).max(4)
@@ -2201,24 +2201,24 @@ pub(crate) struct Generator {
     feature: Option<Feature>,
     backbuffer: Option<OwnImage>,
     output: Option<OwnImage>,
-    /// Acquire semaphores, [`requested_frames`] per presenter slot.
+    /// acquire semaphores, [`requested_frames`] per presenter slot.
     acquire: Vec<VkSemaphore>,
-    /// Signaled on `graphics_queue` when each recorded batch completes so the pacing thread can time presents
+    /// signaled on `graphics_queue` when each recorded batch completes so the pacing thread can time presents
     /// off GPU completion without stalling the presenter thread.
     done_timeline: VkSemaphore,
     done_value: u64,
-    /// Generated frames a title frame: the request, within the library's `MultiFrameCountMax`.
+    /// generated frames a title frame: the request, within the library's `MultiFrameCountMax`.
     frames: usize,
     in_flight: Vec<Option<Arc<Inputs>>>,
     pacer: Arc<Pacer>,
-    /// The pacing thread, ended and joined when the generator goes.
+    /// the pacing thread, ended and joined when the generator goes.
     pacing: Option<std::thread::JoinHandle<()>>,
     last: Option<(u64, Prepare)>,
     batches: u64,
     displayed: u64,
     made: u64,
     last_present: Option<Instant>,
-    /// The title's frame interval, smoothed (seconds).
+    /// the title's frame interval, smoothed (seconds).
     interval: f64,
     capture: Option<capture::Recorder>,
 }
@@ -2229,7 +2229,7 @@ unsafe impl Send for Generator {}
 static LIBRARY: OnceLock<Result<Library, String>> = OnceLock::new();
 
 impl Generator {
-    /// The presenter's generator, when frame generation is on and its library loads; `slots`: the presenter's
+    /// the presenter's generator, when frame generation is on and its library loads; `slots`: the presenter's
     /// frames in flight.
     pub(crate) fn new(ctx: &'static VkContext, slots: usize) -> Option<Self> {
         let mode = mode().filter(|_| active())?;
@@ -2279,7 +2279,7 @@ impl Generator {
                 return None;
             }
         };
-        // Started last: nothing after it can fail, so the thread is always ended by `destroy` or `Drop`.
+        // started last: nothing after it can fail, so the thread is always ended by `destroy` or `Drop`.
         let (pacer, pacing) = match Pacer::start(Some(ctx)) {
             Ok(started) => started,
             Err(why) => {
@@ -2350,12 +2350,12 @@ impl Generator {
         (self.done_timeline, self.done_value)
     }
 
-    /// The semaphore generated frame `k` (from 0) of presenter slot `slot` acquires its swapchain image with.
+    /// the semaphore generated frame `k` (from 0) of presenter slot `slot` acquires its swapchain image with.
     pub(crate) fn acquire_semaphore(&self, slot: usize, k: usize) -> VkSemaphore {
         self.acquire[slot * self.frames + k]
     }
 
-    /// What this present generates from: `title_frame`, the title frame it presents (current at its PresentX, as
+    /// what this present generates from: `title_frame`, the title frame it presents (current at its PresentX, as
     /// [`prepare`] keyed its inputs), when that frame was prepared, after the feature and our images were made for
     /// the swapchain's size and format. `slot`'s last frame has finished.
     pub(crate) fn begin(&mut self, slot: usize, title_frame: u64, extent: VkExtent2D, surface: VkSurfaceFormatKHR) -> Option<Generation> {
@@ -2417,9 +2417,9 @@ impl Generator {
             return Ok(());
         }
         self.last = None;
-        // Never smaller than before: dynamic resolution moves the render size up and down.
+        // never smaller than before: dynamic resolution moves the render size up and down.
         let render = self.feature.as_ref().filter(|f| f.mode != Mode::Apex).map_or(render, |f| [render[0].max(f.render[0]), render[1].max(f.render[1])]);
-        // Whatever the presenter's earlier frames recorded with the old ones has finished.
+        // whatever the presenter's earlier frames recorded with the old ones has finished.
         let _ = self.ctx.graphics_queue().wait_idle(self.ctx);
         self.feature = None;
         self.fsr = None;
@@ -2479,7 +2479,7 @@ impl Generator {
         let emit_from = |k: usize, image: VkImage, source: &OwnImage| {
             barrier(ctx, cmd, &[]);
             if let Some(compose) = compose {
-                // The HUD is from the current real frame. Copies substituted
+                // the HUD is from the current real frame. copies substituted
                 // for missing generated frames must keep that endpoint too.
                 let remaining = if source.image == back.image || g.reset {
                     0.0
@@ -2598,7 +2598,7 @@ impl Generator {
         p.f32(c"DLSSG.JitterOffsetX", v.jitter[0]);
         p.f32(c"DLSSG.JitterOffsetY", v.jitter[1]);
         p.u32(c"DLSSG.MvecJittered", u32::from(flags & FFX_MOTION_VECTORS_JITTER_CANCELLATION != 0));
-        // Left unset when the camera is not known.
+        // left unset when the camera is not known.
         if let Some(camera) = v.camera {
             for (axis, at) in [("Pos", 0), ("Up", 1), ("Right", 2), ("Fwd", 3)] {
                 for (c, n) in ["X", "Y", "Z"].iter().enumerate() {
@@ -2662,9 +2662,9 @@ impl Generator {
         made.min(generated.len())
     }
 
-    /// Presents the first generated frame now (when nothing earlier is still being paced) and hands the others and
+    /// presents the first generated frame now (when nothing earlier is still being paced) and hands the others and
     /// then the real one to the pacing thread, at even steps over the title's frame interval once the GPU batch
-    /// finishes. Returns the first generated frame's present result.
+    /// finishes. returns the first generated frame's present result.
     pub(crate) fn present(
         &mut self,
         swapchain: VkSwapchainKHR,
@@ -2677,13 +2677,13 @@ impl Generator {
         let now = Instant::now();
         if let Some(last) = self.last_present.replace(now) {
             let dt = now.duration_since(last).as_secs_f64();
-            // A long gap (loading, a hitch) is not the frame rate.
+            // a long gap (loading, a hitch) is not the frame rate.
             if dt < 0.25 {
                 self.interval += (dt - self.interval) * 0.1;
             }
         }
         self.made += made as u64 + 1;
-        // Shown frames are evenly spaced over the title's frame interval.
+        // shown frames are evenly spaced over the title's frame interval.
         self.batches += 1;
         if self.batches == 1 + u64::from(matches!(self.mode, Mode::Xefg | Mode::Apex)) {
             tracing::info!(mode = ?self.mode, multiplier = generated.len() + 1, "Frame generation: first paced batch");
@@ -2694,7 +2694,7 @@ impl Generator {
         self.pacer.enqueue(swapchain, generated, made, real, timing, batch_done, step, now)
     }
 
-    /// Presents what the pacing thread holds, ends it and waits for it.
+    /// presents what the pacing thread holds, ends it and waits for it.
     fn stop_pacing(&mut self) {
         PRESENTED.store(0, Ordering::Release);
         if let Some(thread) = self.pacing.take() {
@@ -2719,7 +2719,7 @@ impl Generator {
 }
 
 impl Drop for Generator {
-    /// A generator dropped without `destroy` still ends its pacing thread.
+    /// a generator dropped without `destroy` still ends its pacing thread.
     fn drop(&mut self) {
         self.stop_pacing();
     }
@@ -2747,7 +2747,7 @@ mod tests {
         assert_eq!(map.get_i32(c"DLSSG.Reset"), Some(-1));
         assert_eq!(map.get_ptr(c"DLSSG.Depth"), Some(0x1234 as *mut c_void));
         assert_eq!(map.get_u32(c"DLSSG.Missing"), None);
-        // A number read as another kind converts, as NGX's own map does.
+        // a number read as another kind converts, as NGX's own map does.
         assert_eq!(map.get_f32(c"DLSSG.Width"), Some(3840.0));
         // SAFETY: the vtable's `Reset`, the last slot, on our object.
         unsafe { ((*p.vtable).reset)(p.as_ptr().cast()) };
@@ -2762,7 +2762,7 @@ mod tests {
         assert_eq!(std::mem::offset_of!(Resource, read_write), 52);
     }
 
-    /// The images one slot of the ring stands for, and the title frame whose inputs were last copied into them.
+    /// the images one slot of the ring stands for, and the title frame whose inputs were last copied into them.
     struct Written(std::sync::atomic::AtomicU64);
 
     fn prepare_into(ring: &mut Ring<Written>, title_frame: u64, made: &mut u32) -> Arc<Written> {
@@ -2773,7 +2773,7 @@ mod tests {
                 Ok(Written(AtomicU64::new(0)))
             }, drop)
             .unwrap();
-        // The copy into the images.
+        // the copy into the images.
         inputs.0.store(title_frame, Ordering::Relaxed);
         ring.frames.last_mut().unwrap().ready = Some((1, title_frame));
         inputs
@@ -2830,13 +2830,13 @@ mod tests {
         assert_eq!(point, (1, 308909));
     }
 
-    /// A present gets its own frame's depth and motion vectors or none: when the title prepares more frames than
+    /// a present gets its own frame's depth and motion vectors or none: when the title prepares more frames than
     /// the ring holds before a present asks (the ring wraps under a delayed present), the delayed frame's inputs
     /// are given up, not handed over holding a later frame's; and a slot a present still reads is not written
-    /// over. In order, one frame ahead, the ring makes its images once per slot.
+    /// over. in order, one frame ahead, the ring makes its images once per slot.
     #[test]
     fn a_present_never_reads_inputs_a_later_frame_wrote() {
-        // Presents in step: every slot reused, no new images after the first round.
+        // presents in step: every slot reused, no new images after the first round.
         let (mut ring, mut made) = (Ring::new(), 0);
         for frame in 1..=10 {
             prepare_into(&mut ring, frame, &mut made);
@@ -2845,7 +2845,7 @@ mod tests {
         }
         assert_eq!((made, ring.lost), (RING as u32, 0));
 
-        // A present delayed past a wrap: frame 1 asks after frames 2 to 4 were prepared.
+        // a present delayed past a wrap: frame 1 asks after frames 2 to 4 were prepared.
         let (mut ring, mut made) = (Ring::new(), 0);
         for frame in 1..=RING as u64 + 1 {
             prepare_into(&mut ring, frame, &mut made);
@@ -2855,7 +2855,7 @@ mod tests {
         let (inputs, _, _) = ring.take(RING as u64 + 1).expect("the newest frame's inputs");
         assert_eq!(inputs.0.load(Ordering::Relaxed), RING as u64 + 1);
 
-        // A present still reading (the presenter holds frame 1's inputs) when the ring comes back to its slot.
+        // a present still reading (the presenter holds frame 1's inputs) when the ring comes back to its slot.
         let (mut ring, mut made) = (Ring::new(), 0);
         prepare_into(&mut ring, 1, &mut made);
         let (reading, _, _) = ring.take(1).unwrap();
@@ -2876,17 +2876,17 @@ mod tests {
         retired.push(10, solo);
         retired.push(10, held);
 
-        // Before RETIRE_AFTER frames have elapsed, nothing is freed.
+        // before RETIRE_AFTER frames have elapsed, nothing is freed.
         assert!(retired.take_ready(10 + RETIRE_AFTER - 1).is_empty());
         assert_eq!(retired.entries.len(), 2);
 
-        // At RETIRE_AFTER frames, only the uniquely owned entry is freed; the held one stays.
+        // at RETIRE_AFTER frames, only the uniquely owned entry is freed; the held one stays.
         let freed = retired.take_ready(10 + RETIRE_AFTER);
         assert_eq!(freed.len(), 1);
         assert_eq!(freed[0].1.0.load(Ordering::Relaxed), 10);
         assert_eq!(retired.entries.len(), 1);
 
-        // Once the external reference is dropped, the remaining entry is freed on the next check.
+        // once the external reference is dropped, the remaining entry is freed on the next check.
         drop(external);
         let freed = retired.take_ready(10 + RETIRE_AFTER);
         assert_eq!(freed.len(), 1);
@@ -2899,7 +2899,7 @@ mod tests {
         assert!(retired.entries.is_empty());
     }
 
-    /// The pacing thread ends when told, presenting first what it holds (even a frame due far later), and is joined.
+    /// the pacing thread ends when told, presenting first what it holds (even a frame due far later), and is joined.
     #[test]
     fn the_pacing_thread_ends_when_its_generator_goes() {
         let (pacer, thread) = Pacer::start(None).unwrap();
@@ -2926,7 +2926,7 @@ mod tests {
         assert_eq!((left, late_real), (0, 1), "the pending real frame is presented before the thread ends");
     }
 
-    /// A pacer with no thread: the test moves its queue by hand.
+    /// a pacer with no thread: the test moves its queue by hand.
     fn idle_pacer() -> Pacer {
         Pacer {
             ctx: None,
@@ -2948,22 +2948,22 @@ mod tests {
         let ms = |n: u64| t0 + Duration::from_millis(n);
         let step = Duration::from_millis(8);
 
-        // Batch A submitted at 0 ms, batch B at 16 ms while A is still pending.
+        // batch A submitted at 0 ms, batch B at 16 ms while A is still pending.
         assert_eq!(pacer.enqueue(0, &[(0, 0)], 1, (1, 0), (None, false), Some((1, 1)), step, ms(0)), VK_SUCCESS);
         assert_eq!(pacer.enqueue(0, &[(2, 0)], 1, (3, 0), (None, false), Some((1, 2)), step, ms(16)), VK_SUCCESS);
 
         let mut state = pacer.state.lock().unwrap();
-        // A completes on the GPU at 25 ms: its frames are due at 25 and 33 ms.
+        // a completes on the GPU at 25 ms: its frames are due at 25 and 33 ms.
         Pacer::schedule_ready(&mut state, (1, 1), ms(25));
         assert_eq!((state.queue[0].index, state.queue[0].due), (0, ms(25)));
         assert_eq!((state.queue[1].index, state.queue[1].due), (1, ms(33)));
 
-        // A drains on time: the deadline after it carries across the batch boundary.
+        // a drains on time: the deadline after it carries across the batch boundary.
         state.queue.pop_front();
         let a_real = state.queue.pop_front().unwrap();
         state.next_due = Some(ms(33) + a_real.step);
 
-        // B, already complete when seen at 33 ms, paces at 41 and 49 ms, not at once.
+        // b, already complete when seen at 33 ms, paces at 41 and 49 ms, not at once.
         Pacer::schedule_ready(&mut state, (1, 2), ms(33));
         assert_eq!((state.queue[0].index, state.queue[0].due), (2, ms(41)));
         assert_eq!((state.queue[1].index, state.queue[1].due), (3, ms(49)));
@@ -2971,7 +2971,7 @@ mod tests {
         state.next_due = Some(ms(57));
         drop(state);
 
-        // C, late (complete at 61 ms, past 57 ms), goes at 61 and 69 ms with no extra wait.
+        // c, late (complete at 61 ms, past 57 ms), goes at 61 and 69 ms with no extra wait.
         assert_eq!(pacer.enqueue(0, &[(4, 0)], 1, (5, 0), (None, false), Some((1, 3)), step, ms(50)), VK_SUCCESS);
         let mut state = pacer.state.lock().unwrap();
         Pacer::schedule_ready(&mut state, (1, 3), ms(61));
@@ -2979,7 +2979,7 @@ mod tests {
         assert_eq!(state.queue[1].due, ms(69));
     }
 
-    /// A title frame that generated nothing waits its turn behind the frames before it instead of going out beside
+    /// a title frame that generated nothing waits its turn behind the frames before it instead of going out beside
     /// them, where it would replace them before the screen showed them.
     #[test]
     fn a_frame_with_nothing_generated_is_paced_behind_the_frames_before_it() {
@@ -2994,7 +2994,7 @@ mod tests {
         assert_eq!(pacer.flushed.load(Ordering::Acquire), 0, "nothing is presented by the title's thread");
     }
 
-    /// At 165 Hz (6.06 ms), how many of a title frame's frames get a refresh of their own, and which refresh each
+    /// at 165 Hz (6.06 ms), how many of a title frame's frames get a refresh of their own, and which refresh each
     /// goes out on: the real frame (the last) always has its own, and a frame that does not fit goes out with the
     /// frame after it, which replaces it.
     #[test]
@@ -3045,7 +3045,7 @@ mod tests {
         assert_eq!(kept_frames(Duration::from_secs_f64(1.0 / 60.0), gap, 4, gap / 2).frames, 2, "60 fps x4 still squeezes to the screen");
     }
 
-    /// With the refresh known, no two frames that each count as shown are queued closer than a refresh apart.
+    /// with the refresh known, no two frames that each count as shown are queued closer than a refresh apart.
     #[test]
     fn paced_frames_with_their_own_refresh_are_a_refresh_apart() {
         let pacer = idle_pacer();
@@ -3110,12 +3110,12 @@ mod tests {
         let later = Instant::now() + Duration::from_secs(3600);
         assert_eq!(pacer.enqueue(0, &[(0, 0)], 1, (1, 0), (None, false), None, step, later), VK_SUCCESS);
         assert_eq!(pacer.enqueue(0, &[(2, 0)], 1, (3, 0), (None, false), None, step, later), VK_SUCCESS);
-        // Queue holds [0, 1, 2, 3], due in an hour; reserving with acquirable=3, frames=1 keeps 2.
+        // queue holds [0, 1, 2, 3], due in an hour; reserving with acquirable=3, frames=1 keeps 2.
         assert!(!pacer.reserve(3, 1));
         assert_eq!(pacer.state.lock().unwrap().queue.len(), 2);
         let presented: Vec<u32> = pacer.presented.lock().unwrap().iter().map(|&(i, _)| i).collect();
         assert_eq!(presented, [0, 1], "the pacing thread presented the frames in the way, in order");
-        // A flush drains everything and clears next_due.
+        // a flush drains everything and clears next_due.
         assert!(!pacer.flush());
         {
             let state = pacer.state.lock().unwrap();
@@ -3125,7 +3125,7 @@ mod tests {
         pacer.stop(thread);
     }
 
-    /// A paced present that found the swapchain out of date is told at the next present handed over, once.
+    /// a paced present that found the swapchain out of date is told at the next present handed over, once.
     #[test]
     fn a_stale_swapchain_is_told_once_at_the_next_enqueue() {
         let pacer = idle_pacer();
@@ -3191,7 +3191,7 @@ mod tests {
         }
     }
 
-    /// The DLSS SDK ships the library under its versioned name; a plain name, if there, is taken first.
+    /// the DLSS SDK ships the library under its versioned name; a plain name, if there, is taken first.
     #[test]
     fn the_library_is_the_plain_name_else_the_newest_version() {
         let cases: [(&[&str], Option<&str>); 5] = [
@@ -3255,7 +3255,7 @@ mod tests {
                 assert!((v - IDENTITY[r][c]).abs() < 1e-4, "{:?}", still.clip_to_prev_clip);
             }
         }
-        // Last frame the camera stood 1 m to the left: a point dead ahead now was right of centre then.
+        // last frame the camera stood 1 m to the left: a point dead ahead now was right of centre then.
         let mut before = cam;
         before[0][0] -= 1.0;
         let moved = camera_matrices(&prep(Some(cam)), Some(&prep(Some(before))), 16.0 / 9.0);
@@ -3263,7 +3263,7 @@ mod tests {
         let prev = project(&moved.clip_to_prev_clip, ahead);
         assert!(prev[0] / prev[3] > 0.01, "{prev:?}");
         assert!((prev[1] / prev[3]).abs() < 1e-4);
-        // Unknown cameras give identity.
+        // unknown cameras give identity.
         assert_eq!(camera_matrices(&prep(None), Some(&prep(Some(cam))), 1.0), IDENTITY_CAMERA);
         assert_eq!(camera_matrices(&prep(Some(cam)), None, 1.0), IDENTITY_CAMERA);
     }
@@ -3279,14 +3279,14 @@ mod tests {
         sign | ((exp as u16) << 10) | mantissa
     }
 
-    /// The whole path on PengVIn's own device: the instance with the nvxrt layer, the device with the NVX
+    /// the whole path on PengVIn's own device: the instance with the nvxrt layer, the device with the NVX
     /// extensions, the library loaded and initialised, and for full then Lite, at 2x, 3x and 4x (as far as the
     /// library's `MultiFrameCountMax` goes), four title frames of a square moving 24 pixels a frame evaluated through
-    /// `Generator::record`. Each generated frame of the last title frame lies between its two real frames (nearer
-    /// the scene at its place or the blend there than the later frame itself). With full the square's fitted place
+    /// `Generator::record`. each generated frame of the last title frame lies between its two real frames (nearer
+    /// the scene at its place or the blend there than the later frame itself). with full the square's fitted place
     /// is nearer its own place (k/N of the way) than any other frame's, which shows the depth, the motion vectors and
     /// `MultiFrameIndex` reach the library; Lite gives the blend here, as dlssg-amd's C++ harness does on the same
-    /// scene. It installs the settings and makes the Vulkan device itself, so it runs alone:
+    /// scene. it installs the settings and makes the Vulkan device itself, so it runs alone:
     /// `cargo test -p morfin-gpu --lib -- --ignored --exact vk::dlssg::tests::frames_between_a_moving_square_sit_at_even_steps_on_pengvins_device`,
     /// with `deps/dlssg` filled (README), its `nvxrt` folder on `VK_ADD_LAYER_PATH`, and the patched RADV
     /// (`VK_DRIVER_FILES`).
@@ -3310,7 +3310,7 @@ mod tests {
             motion: OwnImage::new(ctx, [rw, rh], VK_FORMAT_R16G16_SFLOAT, transfer, colour, "motion").unwrap(),
             descriptions: [[0; 8]; 2],
         });
-        // Stand-ins for swapchain images, in the swapchain's SDR format.
+        // stand-ins for swapchain images, in the swapchain's SDR format.
         let real = OwnImage::new(ctx, [w, h], VK_FORMAT_B8G8R8A8_UNORM, transfer, colour, "real").unwrap();
         let generated: Vec<OwnImage> = (0..most).map(|_| OwnImage::new(ctx, [w, h], VK_FORMAT_B8G8R8A8_UNORM, transfer, colour, "generated").unwrap()).collect();
         let targets: Vec<VkImage> = generated.iter().map(|i| i.image).collect();
@@ -3334,9 +3334,9 @@ mod tests {
         let frames = 4u32;
         let (side, speed, top) = (160.0f32, 24.0f32, 280.0f32);
         let left = |frame: f32| 200.0 + speed * frame;
-        let square = [40u8, 200, 230, 255]; // B, G, R, A
+        let square = [40u8, 200, 230, 255]; // b, G, R, A
         let ground = [90u8, 90, 90, 255];
-        // The scene's pixel at title frame time `t`.
+        // the scene's pixel at title frame time `t`.
         let at_time = |x: u32, y: u32, t: f32| {
             let (px, py, x0) = (x as f32 + 0.5, y as f32 + 0.5, left(t));
             if px >= x0 && px < x0 + side && py >= top && py < top + side { square } else { ground }
@@ -3352,7 +3352,7 @@ mod tests {
             imageExtent: VkExtent3D { width: size[0], height: size[1], depth: 1 },
         };
         let last = (frames - 1) as f32;
-        // Where the square moves over the last title frame.
+        // where the square moves over the last title frame.
         let (xs, ys) = (left(last - 1.0) as u32 - 8..(left(last) + side) as u32 + 8, top as u32 - 8..(top + side) as u32 + 8);
         let distance = |out: &[u8], expected: &dyn Fn(u32, u32, usize) -> u16| {
             let mut sum = 0u64;
@@ -3388,7 +3388,7 @@ mod tests {
                             let i = (y * rw + x) as usize;
                             let depth: f32 = if inside { 0.1 } else { 0.9 };
                             bytes[frame_bytes + i * 4..frame_bytes + i * 4 + 4].copy_from_slice(&depth.to_le_bytes());
-                            // Render pixels to the previous frame's place.
+                            // render pixels to the previous frame's place.
                             let mv = if inside { half(-speed / 2.0) } else { 0 };
                             let at = frame_bytes + small + i * 4;
                             bytes[at..at + 2].copy_from_slice(&mv.to_le_bytes());
@@ -3459,7 +3459,7 @@ mod tests {
                     let to_after = distance(out, &scene_at(1.0));
                     assert!(to_truth.min(to_blend) < to_after, "{mode:?} {}x frame {k}: the generated frame is the later real frame", n + 1);
                     if mode == Mode::Full {
-                        // The scene time (in fortieths of the title frame) the generated frame is nearest.
+                        // the scene time (in fortieths of the title frame) the generated frame is nearest.
                         let fitted = (0..=40).map(|j| (j, distance(out, &scene_at(j as f32 / 40.0)))).min_by_key(|&(_, d)| d).map(|(j, _)| j as f32 / 40.0).unwrap();
                         let slot = 0.5 / (n + 1) as f32;
                         assert!((fitted - place).abs() < slot, "{}x frame {k}: the square sits at {fitted}, not near {place}", n + 1);

@@ -1,4 +1,4 @@
-//! A Phi counts as read when any word of a live instruction equals its id: dead Phis may count as live, never the reverse.
+//! a Phi counts as read when any word of a live instruction equals its id: dead Phis may count as live, never the reverse.
 
 use std::collections::{HashMap, HashSet};
 
@@ -133,7 +133,7 @@ fn count_function(blocks: &[Block<'_>], constant_bools: &HashSet<u32>, shape: &m
         };
         let targets = successors(last);
         let targets = if last[0] & 0xffff == OP_SWITCH {
-            // Selector, default, then (literal, label) pairs.
+            // selector, default, then (literal, label) pairs.
             let mut labels = vec![targets.first().copied().unwrap_or(0)];
             labels.extend(targets.iter().skip(2).step_by(2));
             labels

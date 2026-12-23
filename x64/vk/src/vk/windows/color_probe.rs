@@ -1,4 +1,4 @@
-//! Paired sampler experiments on one isolated draw. Shader code, geometry,
+//! paired sampler experiments on one isolated draw. shader code, geometry,
 //! source images, and initial attachments are identical for every pass.
 use super::*;
 use crate::vk::descriptors::SamplerDesc;
@@ -129,8 +129,8 @@ pub(super) fn prepare(
     if originals.is_empty() {
         return Ok(passes);
     }
-    // Query only on opt-in replays. A title's combined bias can exceed
-    // Vulkan's portable minimum after the render-scale correction.
+    // query only on opt-in replays. a title's combined bias can exceed
+    // vulkan's portable minimum after the render-scale correction.
     // SAFETY: the device is live and the driver fills the properties struct.
     let max_bias = unsafe {
         let mut p: VkPhysicalDeviceProperties = zeroed();
@@ -193,7 +193,7 @@ pub(super) fn prepare(
     if passes.is_empty() {
         return Ok(passes);
     }
-    // Always restore all descriptors for the unmodified reference render.
+    // always restore all descriptors for the unmodified reference render.
     passes.push(Variant {
         name: "baseline",
         pipeline: None,
@@ -205,8 +205,8 @@ pub(super) fn prepare(
     Ok(passes)
 }
 
-// Reuse a literal sampler only when the new shader has the exact same
-// descriptor in the same order. Its SPIR-V word offset may have moved.
+// reuse a literal sampler only when the new shader has the exact same
+// descriptor in the same order. its SPIR-V word offset may have moved.
 fn relocate(
     previous: &morfin_shader::CompiledShader,
     next: &mut morfin_shader::CompiledShader,
@@ -223,8 +223,8 @@ fn relocate(
     Some(())
 }
 
-// The reference compiler can fuse adjacent multiply/adds. Probe this
-// independently on each stage, after sampler relocation. Remove only the
+// the reference compiler can fuse adjacent multiply/adds. probe this
+// independently on each stage, after sampler relocation. remove only the
 // NoContraction metadata of the translated copy, never an arithmetic op.
 fn permit_contraction(words: &[u32]) -> Option<Vec<u32>> {
     const DECORATE: u32 = 71;
@@ -245,7 +245,7 @@ fn permit_contraction(words: &[u32]) -> Option<Vec<u32>> {
     (out.len() != words.len()).then_some(out)
 }
 
-// A compiler comparison changes the program only. GPU work and lifetime
+// a compiler comparison changes the program only. GPU work and lifetime
 // are bounded by the same isolated submission as the sampler probes.
 pub(super) fn compare_programs(
     res: &mut Resources<'_>,
@@ -342,7 +342,7 @@ pub(super) fn compare_programs(
             continue;
         };
         stage.words = words;
-        // No more relocations are allowed after instruction removal.
+        // no more relocations are allowed after instruction removal.
         stage.literal_samplers.clear();
         if let Ok(pipeline) = link.build(&candidate, colors, d.format, 1, 3, d.state.clone()) {
             append(name, pipeline);

@@ -266,7 +266,7 @@ fn sample_stage(stage: Stage, sequence: &AtomicU64, samples: &[AtomicU64; 3]) ->
         Stage::Composition => 2,
         Stage::Pacer => return false,
     };
-    // Compute queues share a slot. Update the frame (32 bits), target (16)
+    // compute queues share a slot. update the frame (32 bits), target (16)
     // and saturating batch count (16) together so only one queue can win.
     let mut sample = false;
     let updated = samples[slot].try_update(Relaxed, Relaxed, |state| {
@@ -277,7 +277,7 @@ fn sample_stage(stage: Stage, sequence: &AtomicU64, samples: &[AtomicU64; 3]) ->
         let mut count = state as u16;
         let mut target = (state >> 16) as u16;
         if (state >> 32) as u32 != frame as u32 {
-            // Bit reversal visits the start, middle, then quarters of the
+            // bit reversal visits the start, middle, then quarters of the
             // previous sampled frame's batch range even in short captures.
             let fraction = ((frame / 16 - 1) as u16).reverse_bits();
             target = if stage == Stage::Composition {

@@ -430,7 +430,7 @@ mod tests {
             "only the two immediate-offset CBV loads match"
         );
 
-        // Software path (`full_buffers: true`): V# decode (OpUMulExtended) happens once for the CBV
+        // software path (`full_buffers: true`): V# decode (OpUMulExtended) happens once for the CBV
         // plus once for the dynamic load (2 total), instead of once per s_buffer_load (3 total).
         let with_cbv = translate_gfx10_to_spirv(&code, &opts).unwrap();
         opts.table_cbvs.clear();
@@ -445,7 +445,7 @@ mod tests {
             2
         );
 
-        // Native RADV.raw_desc path (GFX10.3 & GFX12): builds the raw V# once at s_load_dwordx4 and
+        // native RADV.raw_desc path (GFX10.3 & GFX12): builds the raw V# once at s_load_dwordx4 and
         // reuses it across both proven s_buffer_load_dwordx4 loads; the title's V# goes to the card undecoded.
         for host_gfx in [HostGfx::Gfx10_3, HostGfx::Gfx12] {
             let mut native_opts = ShaderOptions {
@@ -504,7 +504,7 @@ mod tests {
         }
     }
 
-    /// Programs whose table CBVs differ only in their register merge as one (the grouping key
+    /// programs whose table CBVs differ only in their register merge as one (the grouping key
     /// leaves `lower_bound` out), so it must not change what they translate to.
     #[test]
     fn a_table_cbvs_register_does_not_change_its_translation() {
@@ -550,14 +550,14 @@ mod tests {
             let plan = analyze(&crate::spirv::cfg::Cfg::build(&code, false, 0).unwrap(), &opts(registers(0, 1)), 0);
             assert_eq!(plan.slot_count, 2, "both CBVs take the table CBV path");
 
-            // Act
+            // act
             let base = translate_gfx10_to_spirv(&code, &opts(registers(0, 1))).unwrap();
             let others: Vec<_> = [(5, 6), (1432, 192), (208, 0)]
                 .into_iter()
                 .map(|(a, b)| ((a, b), translate_gfx10_to_spirv(&code, &opts(registers(a, b))).unwrap()))
                 .collect();
 
-            // Assert
+            // assert
             for ((a, b), other) in others {
                 assert_eq!(other.words, base.words, "registers {a}, {b} on {target:?}");
             }

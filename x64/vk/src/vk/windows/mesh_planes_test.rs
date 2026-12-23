@@ -1,4 +1,4 @@
-//! End-to-end synthetic GFX10 exports. The reference is computed on the CPU
+//! end-to-end synthetic GFX10 exports. the reference is computed on the CPU
 //! without reusing the Vulkan packing, blending or visibility code.
 use super::*;
 use crate::vk::world::DrawProgram;
@@ -21,7 +21,7 @@ impl VkContext {
         frame_geometry::check(self, device)?;
         #[cfg(test)]
         frame_textures::check(self, device)?;
-        // Emit one triangle across the top-left half. Each lane writes a
+        // emit one triangle across the top-left half. each lane writes a
         // separate vertex and primitive, with all but primitive 0 culled.
         let mesh = bytes(&[
             0xbefc_03ff,
@@ -66,7 +66,7 @@ impl VkContext {
             vec![29, 28, 28, 28, 34, 28],
         ] {
             let count = colors.len();
-            // v0=0, v1=1. Distinct RGB bit patterns identify each export.
+            // v0=0, v1=1. distinct RGB bit patterns identify each export.
             let mut words = vec![0x7e00_0280, 0x7e02_02f2];
             for i in 0..count {
                 let c = (i + 1) as u32;
@@ -88,8 +88,8 @@ impl VkContext {
             )
             .map_err(|e| VkError::InvalidArgument(e.to_string()))?;
             for reversed in [false, true] {
-                // Depth alternates in stripes across the scissor. Only one
-                // stripe can pass per compare direction. Stencil encodes which
+                // depth alternates in stripes across the scissor. only one
+                // stripe can pass per compare direction. stencil encodes which
                 // pixels passed without relying on an unchanged color value.
                 let mut before = vec![0u8; N * (5 + 4 * count)];
                 for i in 0..N {
@@ -174,13 +174,13 @@ impl VkContext {
                     |previous, clip, z, tag, planes| submit(packet(previous, clip, z, tag, planes));
                 let render = |previous, clip, z, tag| draw(previous, clip, z, tag, None);
                 if count == 6 {
-                    // Separate scissor columns share a single set of freshly cleared
-                    // targets, including the depth buffer. No imported planes.
+                    // separate scissor columns share a single set of freshly cleared
+                    // targets, including the depth buffer. no imported planes.
                     let draws = (0..8)
                         .map(|x| packet(vec![], [x, 0, x + 1, 7], 0.5, 0x5a, None))
                         .collect();
                     let output = self.frame_with(draws, true, false, &programs)?;
-                    // Alternate both auxiliary formats. A clear on re-entry
+                    // alternate both auxiliary formats. a clear on re-entry
                     // would erase every previously drawn column.
                     let mixed = (0..8)
                         .map(|x| {
@@ -203,7 +203,7 @@ impl VkContext {
                         };
                         assert_eq!(pixel, expected, "pixel {i}");
                     }
-                    // A nearer depth-only write hides the left half of a
+                    // a nearer depth-only write hides the left half of a
                     // subsequent colour draw, in either depth convention.
                     let z = if reversed { 0.7 } else { 0.3 };
                     let mut occluder = packet(vec![], [0, 0, 4, 7], z, 0, None);
@@ -282,8 +282,8 @@ impl VkContext {
                     )));
                 }
 
-                // Overlap two tagged draws, reusing the first draw's actual
-                // planes as input to the second. Near wins regardless of order.
+                // overlap two tagged draws, reusing the first draw's actual
+                // planes as input to the second. near wins regardless of order.
                 let (background, near, far) = if reversed {
                     (0.0f32, 0.75, 0.25)
                 } else {
@@ -323,7 +323,7 @@ impl VkContext {
                             .map_err(VkError::InvalidArgument)?;
                         }
                     }
-                    // Equal-depth overlap must retain the first draw's tag.
+                    // equal-depth overlap must retain the first draw's tag.
                     let mut first = packet(initial.clone(), [0, 0, 5, 7], near, 1, None);
                     first.mesh_depth.as_mut().unwrap().following = (2..=4)
                         .map(|tag| packet(Vec::new(), [0, 0, 5, 7], near, tag, None))

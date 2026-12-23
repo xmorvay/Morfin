@@ -1,11 +1,11 @@
-//! Dominator-tree global value numbering (CSE) for pure SPIR-V instructions.
+//! dominator-tree global value numbering (CSE) for pure SPIR-V instructions.
 //!
 //! `SpirvBuilder::in_block` only reuses pure instructions inside a single basic block, so every
 //! structured guard diamond (`selection_merge` -> `then` -> `merge`) clears it and forces the
 //! dominated merge block to recompute identical `OpBitwiseAnd`, `OpBitcast`, `OpSelect`,
 //! `OpIEqual`/`OpINotEqual`, and `OpCompositeConstruct`/`OpCompositeExtract` sequences.
 //!
-//! Walking each function's dominator tree lets any block reuse an identical, side-effect-free,
+//! walking each function's dominator tree lets any block reuse an identical, side-effect-free,
 //! decoration-compatible instruction defined in a strictly dominating block while never reusing
 //! across non-dominating sibling paths.
 
@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use super::dead_code::instructions;
 use super::ops::*;
 
-/// Key identifying a pure, deterministic SPIR-V instruction and its exact decoration signature.
+/// key identifying a pure, deterministic SPIR-V instruction and its exact decoration signature.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct ExprKey {
     op: u32,
@@ -23,9 +23,9 @@ struct ExprKey {
     decs: Vec<Vec<u32>>,
 }
 
-/// Pure, deterministic instructions safe to reuse across dominating blocks.
+/// pure, deterministic instructions safe to reuse across dominating blocks.
 ///
-/// Mirrors `SpirvBuilder::reusable_in_block`: excludes `OpLoad` and float-to-int conversions
+/// mirrors `SpirvBuilder::reusable_in_block`: excludes `OpLoad` and float-to-int conversions
 /// (`OpConvertFToU` / `OpConvertFToS`), whose out-of-range results are undefined.
 fn is_gvn_pure(op: u32, a: &[u32], glsl: Option<u32>) -> bool {
     match op {
@@ -126,8 +126,8 @@ fn is_gvn_pure(op: u32, a: &[u32], glsl: Option<u32>) -> bool {
     }
 }
 
-/// Integer and logical binary ops whose result is bit-identical under operand swap.
-/// Float ops are intentionally excluded so NaN payload bits remain unchanged.
+/// integer and logical binary ops whose result is bit-identical under operand swap.
+/// float ops are intentionally excluded so NaN payload bits remain unchanged.
 fn is_commutative_int_or_bool(op: u32) -> bool {
     matches!(
         op,
@@ -145,14 +145,14 @@ fn is_commutative_int_or_bool(op: u32) -> bool {
     )
 }
 
-/// Decorations safe to compare structurally on a pure SSA value.
+/// decorations safe to compare structurally on a pure SSA value.
 fn allowed_value_decoration(dec: u32) -> bool {
     dec == DEC_NO_CONTRACTION
 }
 
-/// Visit every value-ID operand position in a function instruction `a = &words[at + 1..at + len]`.
+/// visit every value-ID operand position in a function instruction `a = &words[at + 1..at + len]`.
 ///
-/// Returns `false` if `op` is unrecognized so the caller can conservatively pin all of its words
+/// returns `false` if `op` is unrecognized so the caller can conservatively pin all of its words
 /// against replacement rather than risk leaving a dangling ID or rewriting a literal.
 pub(super) fn visit_value_operands(op: u32, a: &mut [u32], mut f: impl FnMut(&mut u32)) -> bool {
     match op {
@@ -201,7 +201,7 @@ pub(super) fn visit_value_operands(op: u32, a: &mut [u32], mut f: impl FnMut(&mu
             true
         }
 
-        // Result-producing ops with literal trailing or middle operands:
+        // result-producing ops with literal trailing or middle operands:
         OP_VARIABLE => {
             for w in a.iter_mut().skip(3) {
                 f(w);
@@ -258,7 +258,7 @@ pub(super) fn visit_value_operands(op: u32, a: &mut [u32], mut f: impl FnMut(&mu
             }
             true
         }
-        // Image ops with optional literal ImageOperands bitmask at a[4]:
+        // image ops with optional literal ImageOperands bitmask at a[4]:
         OP_IMAGE_SAMPLE_IMPLICIT_LOD
         | OP_IMAGE_SAMPLE_EXPLICIT_LOD
         | OP_IMAGE_FETCH
@@ -271,7 +271,7 @@ pub(super) fn visit_value_operands(op: u32, a: &mut [u32], mut f: impl FnMut(&mu
             }
             true
         }
-        // Image ops with optional literal ImageOperands bitmask at a[5]:
+        // image ops with optional literal ImageOperands bitmask at a[5]:
         OP_IMAGE_SAMPLE_DREF_IMPLICIT_LOD
         | OP_IMAGE_SAMPLE_DREF_EXPLICIT_LOD
         | OP_IMAGE_GATHER
@@ -295,7 +295,7 @@ pub(super) fn visit_value_operands(op: u32, a: &mut [u32], mut f: impl FnMut(&mu
             true
         }
 
-        // Result-producing ops where every word in a[2..] is an ID:
+        // result-producing ops where every word in a[2..] is an ID:
         OP_ACCESS_CHAIN
         | OP_COMPOSITE_CONSTRUCT
         | OP_VECTOR_EXTRACT_DYNAMIC
@@ -424,9 +424,9 @@ struct BlockRange {
     succs: Vec<usize>,
 }
 
-/// Compute immediate dominators for reachable blocks of a function via Cooper-Harvey-Kennedy.
+/// compute immediate dominators for reachable blocks of a function via Cooper-Harvey-Kennedy.
 ///
-/// Returns `(dom_children, rpo_order)` where `dom_children[b]` lists the blocks immediately
+/// returns `(dom_children, rpo_order)` where `dom_children[b]` lists the blocks immediately
 /// dominated by `b` in deterministic RPO order.
 fn compute_dom_tree(blocks: &[BlockRange]) -> Vec<Vec<usize>> {
     let n = blocks.len();
@@ -434,7 +434,7 @@ fn compute_dom_tree(blocks: &[BlockRange]) -> Vec<Vec<usize>> {
         return Vec::new();
     }
 
-    // Iterative DFS from entry block 0 to compute postorder -> RPO.
+    // iterative DFS from entry block 0 to compute postorder -> RPO.
     let mut visited = vec![false; n];
     let mut postorder = Vec::with_capacity(n);
     let mut stack: Vec<(usize, usize)> = vec![(0, 0)];
@@ -461,7 +461,7 @@ fn compute_dom_tree(blocks: &[BlockRange]) -> Vec<Vec<usize>> {
         rpo_num[b] = idx;
     }
 
-    // Build reachable predecessor lists indexed by RPO number.
+    // build reachable predecessor lists indexed by RPO number.
     let mut preds_rpo: Vec<Vec<usize>> = vec![Vec::new(); rpo_len];
     for (u_rpo, &u) in rpo.iter().enumerate() {
         for &v in &blocks[u].succs {
@@ -472,7 +472,7 @@ fn compute_dom_tree(blocks: &[BlockRange]) -> Vec<Vec<usize>> {
         }
     }
 
-    // Cooper-Harvey-Kennedy iterative dominators in RPO index space.
+    // cooper-Harvey-Kennedy iterative dominators in RPO index space.
     let mut idom = vec![usize::MAX; rpo_len];
     idom[0] = 0;
     let intersect = |mut b1: usize, mut b2: usize, idom: &[usize]| -> usize {
@@ -527,7 +527,7 @@ fn resolve(replace: &[u32], mut id: u32) -> u32 {
     id
 }
 
-/// Eliminate redundant pure instructions dominated by an identical computation in the same function.
+/// eliminate redundant pure instructions dominated by an identical computation in the same function.
 pub(super) fn eliminate_redundant_pure(
     words: &mut Vec<u32>,
     mut owners: Option<&mut Vec<super::op_tally::Key>>,
@@ -590,7 +590,7 @@ pub(super) fn eliminate_redundant_pure(
     let mut any_replaced = false;
 
     for (fn_begin, fn_end) in functions {
-        // Partition instructions inside this function into basic blocks.
+        // partition instructions inside this function into basic blocks.
         let mut label_to_block: HashMap<u32, usize> = HashMap::new();
         let mut block_starts: Vec<usize> = Vec::new();
         for (offset, &(at, op, _)) in insts[(fn_begin + 1)..fn_end].iter().enumerate() {
@@ -603,7 +603,7 @@ pub(super) fn eliminate_redundant_pure(
             }
         }
         if block_starts.len() < 2 {
-            // Single-block functions are already deduplicated by `SpirvBuilder::in_block`.
+            // single-block functions are already deduplicated by `SpirvBuilder::in_block`.
             continue;
         }
 
@@ -656,7 +656,7 @@ pub(super) fn eliminate_redundant_pure(
 
         let dom_children = compute_dom_tree(&blocks);
 
-        // Iterative DFS over the dominator tree with scoped expression map + undo log.
+        // iterative DFS over the dominator tree with scoped expression map + undo log.
         enum Frame {
             Enter(usize),
             Leave(usize),
@@ -690,7 +690,7 @@ pub(super) fn eliminate_redundant_pure(
                             continue;
                         }
 
-                        // Build canonicalized operand list with value IDs resolved through `replace`.
+                        // build canonicalized operand list with value IDs resolved through `replace`.
                         let mut norm = a.to_vec();
                         let ok = visit_value_operands(op, &mut norm, |w| {
                             *w = resolve(&replace, *w);
@@ -718,7 +718,7 @@ pub(super) fn eliminate_redundant_pure(
                         }
                     }
 
-                    // Push children in reverse so we visit them in RPO order.
+                    // push children in reverse so we visit them in RPO order.
                     for &child in dom_children[b].iter().rev() {
                         dfs.push(Frame::Enter(child));
                     }
@@ -731,7 +731,7 @@ pub(super) fn eliminate_redundant_pure(
         return;
     }
 
-    // Rewrite every surviving instruction in place and drop replaced definitions and their metadata.
+    // rewrite every surviving instruction in place and drop replaced definitions and their metadata.
     let mut write = 5;
     let mut kept = 0;
     let mut inside_fn = false;
@@ -792,7 +792,7 @@ mod tests {
             .count()
     }
 
-    /// A pure expression computed before a selection diamond dominates both the arm and the merge
+    /// a pure expression computed before a selection diamond dominates both the arm and the merge
     /// block, so recomputing it in the merge block (including commutatively) collapses to the
     /// dominating value.
     #[test]
@@ -824,7 +824,7 @@ mod tests {
         b.branch(merge_lbl);
 
         b.label(merge_lbl);
-        // Recompute the exact same (commuted) BitwiseAnd + INotEqual in the dominated merge block.
+        // recompute the exact same (commuted) BitwiseAnd + INotEqual in the dominated merge block.
         let mask2 = b.emit_res(OP_BITWISE_AND, u32_ty, &[c, a]);
         let cond2 = b.emit_res(OP_I_NOT_EQUAL, bool_ty, &[mask2, zero]);
         let picked = b.select(u32_ty, cond2, a, c);
@@ -836,7 +836,7 @@ mod tests {
         assert_eq!(count_op(&words, OP_I_NOT_EQUAL), 1);
     }
 
-    /// Sibling arms of a selection diamond do not dominate each other; identical pure expressions
+    /// sibling arms of a selection diamond do not dominate each other; identical pure expressions
     /// in the two arms must remain distinct so SPIR-V dominance stays valid.
     #[test]
     fn sibling_branches_do_not_reuse_each_others_values() {
@@ -884,7 +884,7 @@ mod tests {
         );
     }
 
-    /// Float-to-integer conversions (`OpConvertFToU`/`OpConvertFToS`) and loads are never reused
+    /// float-to-integer conversions (`OpConvertFToU`/`OpConvertFToS`) and loads are never reused
     /// across dominating blocks.
     #[test]
     fn non_reusable_ops_are_not_deduplicated_across_blocks() {
@@ -915,7 +915,7 @@ mod tests {
         assert_eq!(count_op(&words, OP_CONVERT_F_TO_U), 2);
     }
 
-    /// A `NoContraction` float op must not be merged with an undecorated float op (or vice versa),
+    /// a `NoContraction` float op must not be merged with an undecorated float op (or vice versa),
     /// while two identically decorated float ops across dominating blocks do merge.
     #[test]
     fn respects_float_decoration_boundaries() {
@@ -949,7 +949,7 @@ mod tests {
         assert_eq!(count_op(&words, OP_F_ADD), 2);
     }
 
-    /// Cascading 64-bit buffer address calculation (`OpUMulExtended` -> `OpCompositeExtract` ->
+    /// cascading 64-bit buffer address calculation (`OpUMulExtended` -> `OpCompositeExtract` ->
     /// `OpCompositeConstruct` -> `OpBitcast`) collapses in one pass across dominating blocks, while
     /// leaving output untouched when dominator CSE is disabled.
     #[test]

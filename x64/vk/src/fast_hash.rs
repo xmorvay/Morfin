@@ -35,5 +35,5 @@ impl<const ROTATE: u32> Hasher for FastHasher<ROTATE> {
     }
 }
 
-/// A map hashed by `FastHasher` (a multiply-rotate over the key's words): for keys that are our own addresses, handles and ids, where SipHash's protection buys nothing.
+/// a map hashed by `FastHasher` (a multiply-rotate over the key's words): for keys that are our own addresses, handles and ids, where SipHash's protection buys nothing.
 pub type FastMap<K, V> = HashMap<K, V, BuildHasherDefault<FastHasher>>;

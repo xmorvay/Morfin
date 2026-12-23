@@ -4,7 +4,7 @@ use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use crate::ShaderError;
 use crate::gfx10::{self, Encoding, Fields, Flow, Instruction, NULL, Operand};
 
-/// The SGPRs a program reads before it writes them: read in the entry block before a write there
+/// the SGPRs a program reads before it writes them: read in the entry block before a write there
 /// that `always_runs`, or read anywhere else with no such write in the entry block.
 fn live_in_sgprs(
     entry: &[Instruction],
@@ -36,7 +36,7 @@ fn live_in_sgprs(
     live_in
 }
 
-/// The branch condition "the merged program running is one of `mask`" ([`Cfg::guard_variants`]).
+/// the branch condition "the merged program running is one of `mask`" ([`Cfg::guard_variants`]).
 pub(crate) fn variant_cond(mask: u32) -> &'static str {
     static NAMES: std::sync::Mutex<Option<HashMap<u32, &'static str>>> = std::sync::Mutex::new(None);
     let mut names = NAMES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -46,12 +46,12 @@ pub(crate) fn variant_cond(mask: u32) -> &'static str {
         .or_insert_with(|| Box::leak(format!("variant_{mask:08x}").into_boxed_str()))
 }
 
-/// The mask of a [`variant_cond`] condition.
+/// the mask of a [`variant_cond`] condition.
 pub(crate) fn variant_of(cond_op: &str) -> Option<u32> {
     u32::from_str_radix(cond_op.strip_prefix("variant_")?, 16).ok()
 }
 
-/// The compound branch condition "the merged program running is one of `mask` AND `inner` holds"
+/// the compound branch condition "the merged program running is one of `mask` AND `inner` holds"
 /// ([`Cfg::guard_variants_structured`]).
 pub(crate) fn variant_and_cond(mask: u32, inner: &'static str) -> &'static str {
     static NAMES: std::sync::Mutex<Option<HashMap<(u32, &'static str), &'static str>>> =
@@ -63,13 +63,13 @@ pub(crate) fn variant_and_cond(mask: u32, inner: &'static str) -> &'static str {
         .or_insert_with(|| Box::leak(format!("variant_{mask:08x}&{inner}").into_boxed_str()))
 }
 
-/// Splits a [`variant_and_cond`] condition into `(mask, inner)`.
+/// splits a [`variant_and_cond`] condition into `(mask, inner)`.
 pub(crate) fn variant_and_of(cond_op: &str) -> Option<(u32, &str)> {
     let (lhs, rhs) = cond_op.split_once('&')?;
     Some((variant_of(lhs)?, rhs))
 }
 
-/// The underlying GFX10 branch condition opcode of `cond_op` (unwrapping [`variant_and_cond`]).
+/// the underlying GFX10 branch condition opcode of `cond_op` (unwrapping [`variant_and_cond`]).
 pub(crate) fn branch_cond_op(cond_op: &str) -> &str {
     variant_and_of(cond_op).map_or(cond_op, |(_, inner)| inner)
 }
@@ -823,9 +823,9 @@ impl Cfg {
         self.blocks = new_blocks;
     }
 
-    /// Merged programs: every run of instructions that belongs to some of the programs only
+    /// merged programs: every run of instructions that belongs to some of the programs only
     /// becomes a block of its own, entered through an empty block that branches on the program
-    /// running ([`variant_cond`]). Analyses then see that the run may not execute. A branch or end
+    /// running ([`variant_cond`]). analyses then see that the run may not execute. a branch or end
     /// that belongs to some programs only ends its block for those programs alone: the block
     /// branches on the program running to an empty block that ends as the instruction does, or on
     /// to the next block, where the other programs go on.
@@ -867,11 +867,11 @@ impl Cfg {
             }
             term_masks[b] = Some((at, mask));
         }
-        // A write in the entry block that only some programs make leaves the others' start value live.
+        // a write in the entry block that only some programs make leaves the others' start value live.
         if let Some(entry) = self.blocks.first() {
             self.live_in_sgprs = live_in_sgprs(&entry.insts, false, &self.read_sgprs, |i| variants.mask(i.offset).is_none());
         }
-        // Per block, its pieces in order: (mask of a guarded run or None, instructions).
+        // per block, its pieces in order: (mask of a guarded run or None, instructions).
         let mut plan: Vec<Vec<(Option<u32>, Vec<Instruction>)>> = Vec::with_capacity(self.blocks.len());
         let mut count = 0;
         let old_blocks = std::mem::take(&mut self.blocks);
@@ -899,7 +899,7 @@ impl Cfg {
                     _ => pieces.push((mask, vec![inst])),
                 }
             }
-            // A run that ends the block is skipped to the block's own end, an empty block.
+            // a run that ends the block is skipped to the block's own end, an empty block.
             if pieces.last().is_none_or(|(m, _)| m.is_some()) {
                 pieces.push((None, Vec::new()));
             }
@@ -963,7 +963,7 @@ impl Cfg {
                     blocks.push(BasicBlock { id, offset: at, insts, term });
                 }
             }
-            // The last piece is never a guarded run, so it branches to this block as `next`.
+            // the last piece is never a guarded run, so it branches to this block as `next`.
             if extra && let Some((at, _)) = guarded {
                 let id = blocks.len();
                 blocks.push(BasicBlock { id, offset: at, insts: Vec::new(), term: term.take().unwrap_or(Terminator::End) });
@@ -977,10 +977,10 @@ impl Cfg {
         Ok(())
     }
 
-    /// Controlled node splitting for multi-entry irreducible loops created when merged variants
+    /// controlled node splitting for multi-entry irreducible loops created when merged variants
     /// enter the same loop at slightly offset pre-header blocks (e.g. one variant skips a 1–6
     /// instruction back-edge landing pad on initial entry while another falls through it).
-    /// Clones only bounded acyclic entry prefixes onto external predecessors, assigning fresh
+    /// clones only bounded acyclic entry prefixes onto external predecessors, assigning fresh
     /// synthetic offsets so per-offset downstream analyses never collide between entry and loop
     /// copies.
     fn peel_irreducible_entries(&mut self, allow_image: bool) {
@@ -1097,7 +1097,7 @@ impl Cfg {
                 break;
             };
 
-            // Exclude all common dominators of `h` and `u` so we isolate the innermost
+            // exclude all common dominators of `h` and `u` so we isolate the innermost
             // irreducible SCC rather than an enclosing reducible outer loop.
             let mut excluded = vec![false; n];
             let mut d = intersect(&idom, h, u);
@@ -2283,7 +2283,7 @@ pub(crate) fn collect_liveness_rw(
         for slot in &mut read[..106] {
             *slot = true;
         }
-        // Dynamic write target is unknown; never kill live SGPRs on `s_movrel*`.
+        // dynamic write target is unknown; never kill live SGPRs on `s_movrel*`.
         for slot in &mut write[..106] {
             *slot = false;
         }
@@ -3490,12 +3490,12 @@ mod tests {
         let merged = crate::merge::merge(&[&program(&[xor.clone(), add.clone()]), &program(&[add])]).unwrap();
         let mut cfg = Cfg::build(&merged.code, false, 0).unwrap();
 
-        // Act
+        // act
         cfg.guard_variants(&merged.variants).unwrap();
         let exec_in = super::super::execflow::analyze(&cfg, false, false, false, &super::super::rayquery::Plan::default());
         let (v_in, _) = cfg.compute_vgpr_liveness(false, false, &exec_in, |_, _| {});
 
-        // Assert
+        // assert
         let guarded = cfg.blocks.iter().position(|b| b.insts.first().is_some_and(|i| i.name() == Some("v_xor_b32"))).unwrap();
         let entry = cfg.blocks.iter().position(|b| matches!(b.term, Terminator::Branch { taken, .. } if taken == guarded)).unwrap();
         assert!(matches!(cfg.blocks[entry].term, Terminator::Branch { cond_op, .. } if variant_of(cond_op) == Some(1)));
@@ -3510,10 +3510,10 @@ mod tests {
         let merged = crate::merge::merge(&[&program(&[set, read.clone()]), &program(&[read])]).unwrap();
         let mut cfg = Cfg::build(&merged.code, false, 0).unwrap();
 
-        // Act
+        // act
         cfg.guard_variants(&merged.variants).unwrap();
 
-        // Assert
+        // assert
         assert!(cfg.live_in_sgprs[0], "the second program would read 0 in s0");
         assert!(cfg.live_in_sgprs[5]);
     }
@@ -3526,10 +3526,10 @@ mod tests {
         let merged = crate::merge::merge(&[&program(&[add.clone(), xor]), &program(&[add])]).unwrap();
         let mut cfg = Cfg::build(&merged.code, false, 0).unwrap();
 
-        // Act
+        // act
         cfg.guard_variants(&merged.variants).unwrap();
 
-        // Assert
+        // assert
         let n = cfg.blocks.len();
         let guard = cfg.blocks.iter().position(|b| matches!(b.term, Terminator::Branch { cond_op, .. } if variant_of(cond_op).is_some())).unwrap();
         let Terminator::Branch { taken, not_taken, .. } = cfg.blocks[guard].term else { unreachable!() };
@@ -3586,9 +3586,9 @@ mod tests {
         let cmp0 = assemble("s_cmp_eq_u32", None, &[Arg::S(0), Arg::Lit(0)], Mods::default()).unwrap();
         let add1 = assemble("v_add_nc_u32", Some(Arg::V(1)), &[Arg::V(1), Arg::Lit(1)], Mods::default()).unwrap();
 
-        // Case 1: Guarded fallthrough branch ladder where `steps` variant-only `s_cbranch_scc0`
+        // case 1: Guarded fallthrough branch ladder where `steps` variant-only `s_cbranch_scc0`
         // branches jump to `target_a`, followed by a final branch jumping past `target_a` to
-        // `target_b` (so `target_a` does not post-dominate the ladder). Without compound-condition
+        // `target_b` (so `target_a` does not post-dominate the ladder). without compound-condition
         // folding, every guarded branch doubles the remaining ladder in Structurizer ("too much
         // duplication").
         let steps = 16usize;
@@ -3597,7 +3597,7 @@ mod tests {
         let mut a_ops: Vec<Vec<u32>> = Vec::new();
         let mut b_ops: Vec<Vec<u32>> = Vec::new();
         for i in 0..steps {
-            // Final step jumps past `tail_xor` + `add1`; earlier steps jump to `tail_xor`.
+            // final step jumps past `tail_xor` + `add1`; earlier steps jump to `tail_xor`.
             let rem_steps = ((steps - 1 - i) * (step_words as usize)) as i16;
             let extra = if i + 1 == steps { (tail_xor.len() + add1.len()) as i16 } else { 0 };
             a_ops.push(cmp0.clone());
@@ -3627,7 +3627,7 @@ mod tests {
         cfg_nv.guard_variants_structured(&merged.variants, true).unwrap();
         assert!(matches!(cfg_nv.plan(), CfgPlan::Structured(_)), "folded ladder must stay structured");
 
-        // Case 2: Two-entry irreducible loop nested inside an outer reducible loop. Variant 0
+        // case 2: Two-entry irreducible loop nested inside an outer reducible loop. variant 0
         // skips a 1-instruction landing pad on entry to the inner loop, while Variant 1 falls
         // through it; the back-edge returns to the landing pad.
         let pad_inst = assemble("s_mov_b32", Some(Arg::S(5)), &[Arg::S(6)], Mods::default()).unwrap();

@@ -1,5 +1,5 @@
-//! Collect the visible bounds first. A small icon should not allocate or upload
-//! an entire 4K frame. Canvas blends into black, so its RGB is already premultiplied.
+//! collect the visible bounds first. a small icon should not allocate or upload
+//! an entire 4K frame. canvas blends into black, so its RGB is already premultiplied.
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -1498,7 +1498,7 @@ fn paint_text(
     }
 }
 
-// SAFETY: the overlay table is lent synchronously. Each operation has exclusive
+// SAFETY: the overlay table is lent synchronously. each operation has exclusive
 // access until it returns, with no callbacks into any plugin from here.
 unsafe fn list<'a>(ctx: usize) -> &'a mut List<'a> {
     unsafe { &mut *(ctx as *mut List<'a>) }
@@ -2026,8 +2026,8 @@ pub(super) fn render(
     list.finish(request)
 }
 
-/// Like the performance HUD, generation uses a copy after presentation and
-/// cannot alpha-blend. Skip transparent runs and recover straight colour.
+/// like the performance HUD, generation uses a copy after presentation and
+/// cannot alpha-blend. skip transparent runs and recover straight colour.
 pub(super) fn for_copy(
     panel: &SampledPanel,
     format: VkFormat,
@@ -2140,7 +2140,7 @@ mod tests {
         let request = test_request((32, 32));
         let mut images = Images::default();
 
-        // Items completely outside an active or disjoint clip produce no panel at all.
+        // items completely outside an active or disjoint clip produce no panel at all.
         let culled = render(request, &mut images, |d| unsafe {
             (d.push_clip)(d.ctx, 4., 4., 6., 6.);
             (d.rect)(d.ctx, 12., 12., 8., 8., 1., 0., 0., 1., 0.);
@@ -2151,7 +2151,7 @@ mod tests {
         });
         assert!(culled.is_none());
 
-        // Anchor the panel across [0..16, 0..16] with a dim pixel at corners so canvas covers 16x16,
+        // anchor the panel across [0..16, 0..16] with a dim pixel at corners so canvas covers 16x16,
         // then draw rect, line, text, and canvas icon inside nested clip [4..10, 4..10].
         let panel = render(request, &mut images, |d| unsafe {
             (d.rect)(d.ctx, 0., 0., 1., 1., 0., 0., 1., 1., 0.);
@@ -2164,7 +2164,7 @@ mod tests {
 
             (d.push_clip)(d.ctx, 2., 2., 12., 12.);
             (d.push_clip)(d.ctx, 4., 4., 6., 6.);
-            // Intersection is [4..10, 4..10]. Draw primitives overflowing all four sides:
+            // intersection is [4..10, 4..10]. draw primitives overflowing all four sides:
             (d.rect)(d.ctx, 0., 0., 16., 16., 1., 0., 0., 1., 0.);
             (d.line)(d.ctx, 0., 5., 15., 5., 0., 1., 0., 1., 3.);
             (d.text)(d.ctx, 1., 1., Utf8::new("WWWW"), 1., 1., 1., 1., 1., 0);
@@ -2174,7 +2174,7 @@ mod tests {
             );
             (d.pop_clip)(d.ctx);
             (d.pop_clip)(d.ctx);
-            // Extra pop on empty stack is a safe no-op.
+            // extra pop on empty stack is a safe no-op.
             (d.pop_clip)(d.ctx);
         })
         .unwrap();
@@ -2252,7 +2252,7 @@ mod tests {
             let id = (d.canvas_create)(d.ctx, 2, 2);
             assert_ne!(id, 0);
 
-            // Reject null buffer, unknown id, undersized stride, and short byte_len.
+            // reject null buffer, unknown id, undersized stride, and short byte_len.
             let padded = [
                 255_u8, 0, 0, 255, 0, 255, 0, 255, 99, 99, 99, 99, // row 0 + 4B pad
                 0, 0, 255, 255, 255, 255, 255,
@@ -2273,7 +2273,7 @@ mod tests {
                 1
             );
 
-            // Draw first snapshot at (0, 0), then overwrite same canvas mid-frame and draw at (2, 0).
+            // draw first snapshot at (0, 0), then overwrite same canvas mid-frame and draw at (2, 0).
             assert_eq!(
                 (d.canvas_draw)(d.ctx, id, 0., 0., 2., 2., 1., 1., 1., 1.),
                 1
@@ -2297,7 +2297,7 @@ mod tests {
         .unwrap();
 
         assert_eq!(panel.size, (4, 2));
-        // Left 2x2 preserved first snapshot despite mid-frame update; right 2x2 shows second snapshot.
+        // left 2x2 preserved first snapshot despite mid-frame update; right 2x2 shows second snapshot.
         assert_eq!(panel.pixels[0], [255, 0, 0, 255]);
         assert_eq!(panel.pixels[1], [0, 255, 0, 255]);
         assert_eq!(panel.pixels[2], [0, 200, 0, 255]);
@@ -2327,7 +2327,7 @@ mod tests {
 
     #[test]
     fn a_mods_text_is_as_wide_as_in_segoe_ui_at_every_resolution() {
-        // Their widths in Segoe UI Semibold, in em.
+        // their widths in Segoe UI Semibold, in em.
         let lines = [
             ("Player", 2.83_f32),
             ("Weather and time", 8.276),
@@ -2343,7 +2343,7 @@ mod tests {
                         let text = Utf8::new(line);
                         unsafe { (surface.measure)(surface.ctx, text, scale, &mut width, std::ptr::null_mut()) };
                         let want = em * size * rows as f32;
-                        // Inter's letters differ by a few percent each, and widths are whole pixels.
+                        // inter's letters differ by a few percent each, and widths are whole pixels.
                         assert!(
                             (width - want).abs() <= want * 0.045 + 1.0,
                             "{rows} rows, size {size}, {line:?}: {width} px, want {want}"
@@ -2392,8 +2392,8 @@ mod tests {
 
     #[test]
     fn file_and_memory_images_decode_webp_bmp_and_gif() {
-        // Independently encoded 2x2 red images; GIF has a second, blue frame.
-        // The static HUD image API must decode only its first frame.
+        // independently encoded 2x2 red images; GIF has a second, blue frame.
+        // the static HUD image API must decode only its first frame.
         let cases: &[(&str, &[u8])] = &[
             (
                 "webp",
@@ -2454,7 +2454,7 @@ mod tests {
         let path_a = dir.path().join("a.png");
         let path_b = dir.path().join("b.png");
         let path_c = dir.path().join("c.png");
-        // Each 16x16 RGBA image is 1024 decoded bytes; limit 2048 holds exactly 2 entries.
+        // each 16x16 RGBA image is 1024 decoded bytes; limit 2048 holds exactly 2 entries.
         RgbaImage::from_pixel(16, 16, image::Rgba([255, 0, 0, 255]))
             .save(&path_a)
             .unwrap();
@@ -2474,7 +2474,7 @@ mod tests {
         assert_eq!(images.get(sb).unwrap().get_pixel(0, 0).0, [0, 255, 0, 255]);
         assert_eq!(images.cached_bytes(), 2048);
 
-        // Touch A so B becomes least-recently-used, then overwrite both on disk.
+        // touch A so B becomes least-recently-used, then overwrite both on disk.
         assert_eq!(images.get(sa).unwrap().get_pixel(0, 0).0, [255, 0, 0, 255]);
         RgbaImage::from_pixel(16, 16, image::Rgba([10, 20, 30, 255]))
             .save(&path_a)
@@ -2483,7 +2483,7 @@ mod tests {
             .save(&path_b)
             .unwrap();
 
-        // Loading C evicts only B (LRU), keeping A cached with its original pixels.
+        // loading C evicts only B (LRU), keeping A cached with its original pixels.
         assert_eq!(images.get(sc).unwrap().get_pixel(0, 0).0, [0, 0, 255, 255]);
         assert_eq!(images.cached_bytes(), 2048);
         assert_eq!(
@@ -2494,13 +2494,13 @@ mod tests {
         assert!(images.files.contains_key(sc));
         assert!(!images.files.contains_key(sb), "LRU entry B must be evicted");
 
-        // Releasing A forces next get() to reload updated pixels from disk.
+        // releasing A forces next get() to reload updated pixels from disk.
         assert!(images.release_image(sa));
         assert!(!images.release_image(sa));
         assert_eq!(images.cached_bytes(), 1024);
         assert_eq!(images.get(sa).unwrap().get_pixel(0, 0).0, [10, 20, 30, 255]);
 
-        // In-memory PNG & JPEG decode, shared LRU budget, key replacement, and release.
+        // in-memory PNG & JPEG decode, shared LRU budget, key replacement, and release.
         let png_bytes = encode_image_bytes(
             &RgbaImage::from_pixel(16, 16, image::Rgba([200, 100, 50, 255])),
             image::ImageFormat::Png,
@@ -2521,7 +2521,7 @@ mod tests {
             images.get_memory(7).unwrap().get_pixel(0, 0).0,
             [200, 100, 50, 255]
         );
-        // Replacing existing key 7 with smaller 4x4 JPEG updates byte accounting cleanly.
+        // replacing existing key 7 with smaller 4x4 JPEG updates byte accounting cleanly.
         assert_eq!(images.load_image_memory(7, &jpg_bytes), Some((4, 4)));
         assert_eq!(images.cached_bytes(), 1024 + 4 * 4 * 4);
         assert!(images.release_image_memory(7));
@@ -2621,7 +2621,7 @@ mod tests {
         assert!(unsafe { images.update_canvas(cid, canvas_src.as_ptr(), canvas_src.len(), 0) });
 
         let panel = render_list(request, &mut images, |l| {
-            // Missing sources return false cleanly.
+            // missing sources return false cleanly.
             assert!(!l.draw_image_add("/nonexistent/glow.png", 0., 0., 2., 2., 1., 1., 1., 1.));
             assert!(!l.draw_memory_image_add(999, 0., 0., 2., 2., 1., 1., 1., 1.));
             assert!(!l.canvas_draw_add(999, 0., 0., 2., 2., 1., 1., 1., 1.));
@@ -2663,7 +2663,7 @@ mod tests {
         let request = test_request((32, 32));
         let mut images = Images::default();
 
-        // Filled circle: solid center, anti-aliased rim, empty exterior.
+        // filled circle: solid center, anti-aliased rim, empty exterior.
         let filled = render_list(request, &mut images, |l| {
             l.circle(16.0, 16.0, 6.0, [1.0, 0.0, 0.0, 1.0], 0.0);
         })
@@ -2684,7 +2684,7 @@ mod tests {
         assert_eq!(filled.pixels[0], [0, 0, 0, 0], "bbox corner at ({ox},{oy}) must be empty");
         assert!(w >= 12);
 
-        // Stroked ring: empty center, painted rim at exact radius 6.
+        // stroked ring: empty center, painted rim at exact radius 6.
         let ring = render_list(request, &mut images, |l| {
             l.circle(16.5, 16.5, 6.0, [0.0, 1.0, 0.0, 1.0], 2.0);
         })
@@ -2734,7 +2734,7 @@ mod tests {
         let mid = grad.pixels[3 * 8 + 3];
         assert!(mid[0] > 40 && mid[1] > 40 && mid[2] > 40 && mid[3] == 255);
 
-        // Clip stack enforces zero pixel bleed for circle, triangle, and gradient.
+        // clip stack enforces zero pixel bleed for circle, triangle, and gradient.
         let clipped = render_list(request, &mut images, |l| {
             l.rect(0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0);
             l.rect(15.0, 15.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0);
@@ -2770,7 +2770,7 @@ mod tests {
     fn draw_mesh_renders_untextured_and_bilinear_textured_quads_and_honors_clip() {
         use std::mem::offset_of;
 
-        // Pin C ABI vertex layout for immediate-mode draw lists.
+        // pin C ABI vertex layout for immediate-mode draw lists.
         assert_eq!(size_of::<MeshVertex>(), 32);
         assert_eq!(offset_of!(MeshVertex, x), 0);
         assert_eq!(offset_of!(MeshVertex, y), 4);
@@ -2784,7 +2784,7 @@ mod tests {
         let request = test_request((16, 16));
         let mut images = Images::default();
 
-        // Untextured semi-transparent quad: top-left fill rule prevents diagonal cracks or double-blending.
+        // untextured semi-transparent quad: top-left fill rule prevents diagonal cracks or double-blending.
         let quad_untextured = [
             MeshVertex { x: 0.0, y: 0.0, u: 0.0, v: 0.0, r: 1.0, g: 0.0, b: 0.0, a: 0.5 },
             MeshVertex { x: 8.0, y: 0.0, u: 1.0, v: 0.0, r: 0.0, g: 0.0, b: 1.0, a: 0.5 },
@@ -2812,7 +2812,7 @@ mod tests {
             );
         }
 
-        // Textured quad sampling a 2x2 canvas with bilinear filtering, strictly clipped.
+        // textured quad sampling a 2x2 canvas with bilinear filtering, strictly clipped.
         let cid = images.create_canvas(2, 2);
         let tex_2x2 = [
             255_u8, 0, 0, 255, // (0,0) red
@@ -2837,11 +2837,11 @@ mod tests {
         assert_eq!(textured.pixels[7], [0, 255, 0, 255], "top-right samples green texel");
         assert_eq!(textured.pixels[7 * 8], [0, 0, 255, 255], "bottom-left samples blue texel");
         assert_eq!(textured.pixels[7 * 8 + 7], [255, 255, 255, 255], "bottom-right samples white");
-        // Center pixels near UV (0.5, 0.5) blend all 4 texels smoothly.
+        // center pixels near UV (0.5, 0.5) blend all 4 texels smoothly.
         let cpx = textured.pixels[3 * 8 + 3];
         assert!(cpx[0] > 80 && cpx[1] > 40 && cpx[2] > 40 && cpx[3] == 255);
 
-        // Clipping + invalid canvas_id / out-of-bounds indices safety.
+        // clipping + invalid canvas_id / out-of-bounds indices safety.
         let clipped = render_list(request, &mut images, |l| {
             l.rect(0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0);
             l.rect(7.0, 7.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0);

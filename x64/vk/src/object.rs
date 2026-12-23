@@ -1,4 +1,4 @@
-//! IUnknown's three slots. Our objects are static and never destroyed.
+//! IUnknown's three slots. our objects are static and never destroyed.
 
 use std::collections::BTreeMap;
 use morfin_probe::Mutex;
@@ -84,7 +84,7 @@ pub fn try_add_ref(this: This) -> bool {
         .is_ok()
 }
 
-/// Releases one reference through the object's own `Release` slot, so an
+/// releases one reference through the object's own `Release` slot, so an
 /// object whose release does more than count (a fence destroys its
 /// semaphore at zero) gets that work when the last reference is ours.
 pub fn release_through_table(this: This) -> u32 {
@@ -100,8 +100,8 @@ pub extern "win64" fn release(this: This) -> u32 {
     release_ref(this).unwrap_or(0)
 }
 
-/// The count after this release, or `None` if there was no reference to release.
-/// Only the caller that takes the count to zero may destroy the object.
+/// the count after this release, or `None` if there was no reference to release.
+/// only the caller that takes the count to zero may destroy the object.
 #[allow(clippy::not_unsafe_ptr_arg_deref)]
 pub fn release_ref(this: This) -> Option<u32> {
     // SAFETY: `this` is one of our objects.
@@ -166,7 +166,7 @@ pub fn release_boxed<T>(this: This) -> u32 {
             let keys = (address, [u8::MIN; 16])..=(address, [u8::MAX; 16]);
             {
                 let mut data = private_data();
-                // An object's IDs are contiguous in key order. Seek directly to
+                // an object's IDs are contiguous in key order. seek directly to
                 // them so releases don't visit private data held by other objects.
                 while let Some((&key, _)) = data.range(keys.clone()).next() {
                     data.remove(&key);
@@ -328,7 +328,7 @@ macro_rules! missing {
     ($kind:ident; $($slot:literal)*) => { [$(missing::<$kind, $slot> as *const ()),*] };
 }
 
-/// Tables are made longer than the interfaces we know, so that a method a
+/// tables are made longer than the interfaces we know, so that a method a
 /// newer title adds logs instead of jumping into whatever follows the table.
 pub const fn missing_table<const KIND: usize, const N: usize>() -> [*const (); N] {
     let all = missing!(KIND;

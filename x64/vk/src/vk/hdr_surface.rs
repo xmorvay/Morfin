@@ -63,7 +63,7 @@ pub fn probe_hdr10_surface() -> bool {
 }
 
 fn probe_surface_formats(ctx: &'static VkContext) -> Result<Vec<VkSurfaceFormatKHR>, String> {
-    // Under gamescope (Steam's launch) the window is an X11 one, and its WSI layer offers HDR10 to those too.
+    // under gamescope (Steam's launch) the window is an X11 one, and its WSI layer offers HDR10 to those too.
     morfin_win32::window::with_probe_surface(|window| {
         let surface = Surface::new(ctx, window)?;
         presentable(ctx, surface.handle)?;

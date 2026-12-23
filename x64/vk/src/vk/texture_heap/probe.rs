@@ -1,5 +1,5 @@
-//! Lossless round trip for BC texture chains, including mips smaller than a single block.
-//! Shared by the runtime's Vulkan tests and the Windows GPU check.
+//! lossless round trip for BC texture chains, including mips smaller than a single block.
+//! shared by the runtime's Vulkan tests and the Windows GPU check.
 use super::{HeapImage, VkContext, VkError};
 use crate::vk::{barriers::cmd_transition_image, ffi::*};
 
@@ -137,7 +137,7 @@ pub(in crate::vk) fn verify_mips(
     verify_resident(ctx, &chains, seed)
 }
 
-// Only the resident suffix may be copied. Its first mip is addressed in the
+// only the resident suffix may be copied. its first mip is addressed in the
 // original image, while host staging starts at offset zero for that suffix.
 struct Resident {
     texture: Texture,
@@ -177,7 +177,7 @@ pub(in crate::vk) fn verify_sparse_levels(
 }
 
 fn verify_resident(ctx: &VkContext, images: &[Resident], seed: u64) -> Result<(), VkError> {
-    // Align the start of each chain for the largest block, even after an 8-byte BC1 tail.
+    // align the start of each chain for the largest block, even after an 8-byte BC1 tail.
     let total: u64 = images
         .iter()
         .map(|entry| entry.texture.bytes().next_multiple_of(16))

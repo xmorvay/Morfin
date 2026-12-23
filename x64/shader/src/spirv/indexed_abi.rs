@@ -10,20 +10,20 @@ pub const TOTAL_BINDINGS: u32 = 64;
 
 pub const MAX_SAMPLERS: u32 = 16_384;
 
-// Reserved by the Windows read-only mesh replay. One 4 KiB page holds
-// 128 view records. Empty page-table entries name the zero landing page.
+// reserved by the Windows read-only mesh replay. one 4 KiB page holds
+// 128 view records. empty page-table entries name the zero landing page.
 pub const COMPACT_VIEW_BASE: u32 = 0x6000_0000;
-// Some title heaps place direct views above index 1,048,575. Preserve
+// some title heaps place direct views above index 1,048,575. preserve
 // full indices in both the sparse page map and the shader feedback bits.
-// The live Vulkan descriptor count stays bounded by COMPACT_IMAGES.
+// the live Vulkan descriptor count stays bounded by COMPACT_IMAGES.
 pub const COMPACT_VIEW_COUNT: u32 = 1 << 21;
 pub const COMPACT_VIEW_TABLE: u32 = 4096;
 pub const COMPACT_SAMPLERS: u32 = 128;
-// Null plus 32 live descriptors. Byte budgets are enforced independently.
+// null plus 32 live descriptors. byte budgets are enforced independently.
 pub const COMPACT_IMAGES: u32 = 1 + 32;
-// One bit per heap slot, followed by a word for invalid sampler accesses.
+// one bit per heap slot, followed by a word for invalid sampler accesses.
 pub const COMPACT_FEEDBACK_BYTES: u32 = COMPACT_VIEW_COUNT / 8 + 4;
-/// Single-draw replays share words 0..32 between both stages. Words
+/// single-draw replays share words 0..32 between both stages. words
 /// 62..64 belong to the native material prefix and the quad visibility mask.
 pub const COMPACT_FEEDBACK_PUSH: u32 = 60;
 const _: () = {
@@ -91,7 +91,7 @@ pub const NUM_U32: u32 = 1;
 pub const NUM_I32: u32 = 2;
 pub const NUM_COUNT: u32 = 3;
 
-/// A storage-only class for normalized RGBA accessed through an R16_UINT view.
+/// a storage-only class for normalized RGBA accessed through an R16_UINT view.
 pub const UAV_B5G5R5A1: u32 = 3;
 
 pub const UFAM_F32_UNKNOWN: u32 = 0;
@@ -113,7 +113,7 @@ pub const fn storage_binding(ufam: u32, udim: u32) -> u32 {
 
 pub const IMG_MAGIC_HI: u32 = 0x4E56;
 
-/// Bit flags in the lower 16 bits of an indexed image handle's `w[0]`:
+/// bit flags in the lower 16 bits of an indexed image handle's `w[0]`:
 /// - bits `0..4`: `sdim` (`0..=8`)
 /// - bits `4..6`: `num_class` (`0=f32, 1=u32, 2=i32, 3=B5G5R5A1 UAV`)
 /// - bit  `6`: `is_uav`
@@ -123,7 +123,7 @@ pub const IMG_FLAG_IS_UAV: u32 = 1 << 6;
 pub const IMG_FLAG_IS_CUBE_ARRAY: u32 = 1 << 7;
 pub const IMG_FLAG_IS_R32_ATOMIC: u32 = 1 << 8;
 
-/// Word 1 reserves bits 30–31 for WIDTH. Below them is a sampled slot or
+/// word 1 reserves bits 30–31 for WIDTH. below them is a sampled slot or
 /// a storage slot in bits 0–13 and its optional atomic slot in bits 16–29.
 pub const IMG_SLOT_MASK: u32 = (1 << 30) - 1;
 
@@ -135,7 +135,7 @@ pub const CODE_DIR_CAPACITY: u32 = 4096;
 
 pub const CODE_DIR_MAX_PROBES: u32 = 64;
 
-/// Single 16-byte entry in the BDA code-table directory pointed to by `RuntimeGlobals.code_dir_va`.
+/// single 16-byte entry in the BDA code-table directory pointed to by `RuntimeGlobals.code_dir_va`.
 /// `key == 0` marks an empty slot; non-zero `key` publishes `base_va` (written before `key` with Release).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
@@ -231,7 +231,7 @@ pub const fn encode_sampler_handle(sampler_slot: u32) -> [u32; 4] {
     [SAMP_MAGIC, sampler_slot, 0, 0]
 }
 
-/// Word 4 of a sampled-image handle: the view's MIN_LOD relative to its first level, u4.8 in bits
+/// word 4 of a sampled-image handle: the view's MIN_LOD relative to its first level, u4.8 in bits
 /// 0-11 (`VK_EXT_image_view_min_lod` clamps the card's samples to it). 0 for no clamp.
 pub const IMG_MIN_LOD_WORD: usize = 4;
 
@@ -239,7 +239,7 @@ pub const fn encode_sampler_handle_lod(sampler_slot: u32, lod: [u32; 2]) -> [u32
     [SAMP_MAGIC, sampler_slot, lod[0], lod[1]]
 }
 
-/// Words 2 and 3 of an indexed sampler handle as the console's S# encodes them: word 2 = MIN_LOD (u4.8, bits 0-11) | MAX_LOD (u4.8, bits 12-23);
+/// words 2 and 3 of an indexed sampler handle as the console's S# encodes them: word 2 = MIN_LOD (u4.8, bits 0-11) | MAX_LOD (u4.8, bits 12-23);
 /// word 3 = LOD_BIAS (s6.8, bits 0-13) | unnormalized coordinates (bit 31).
 pub const fn sampler_lod_words(
     min_lod_u48: u32,
@@ -294,8 +294,8 @@ pub const fn view_type_to_sdim(view_type: u32, multisampled: bool) -> u32 {
     }
 }
 
-/// Maps an `SDIM_*` index to a `UDIM_*` index (`0..7`) for storage images.
-/// Cube / CubeArray map to 2DArray because Vulkan storage images do not use Cube views.
+/// maps an `SDIM_*` index to a `UDIM_*` index (`0..7`) for storage images.
+/// cube / CubeArray map to 2DArray because Vulkan storage images do not use Cube views.
 #[inline]
 pub const fn sdim_to_udim(sdim: u32) -> u32 {
     match sdim {

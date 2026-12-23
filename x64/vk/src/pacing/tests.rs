@@ -6,7 +6,7 @@ use super::*;
 const MS: u64 = 1_000_000;
 const THIRTY: u64 = 33_333_334;
 
-/// A clock that moves only when slept on.
+/// a clock that moves only when slept on.
 struct Hand(Arc<AtomicU64>);
 
 impl Clock for Hand {
@@ -255,7 +255,7 @@ fn another_present_s_done_leaves_the_present_being_made_its_plan_and_its_place_i
         if queued {
             making.queue();
         }
-        // A queue released while it is being made drops a present of its own.
+        // a queue released while it is being made drops a present of its own.
         making.done(&policy, 9, false, None);
         assert_eq!(making.plan(), Some(plan), "{case}: its plan");
         making.done(&policy, 5, true, None);
@@ -345,7 +345,7 @@ fn one_present_may_still_be_on_the_screen_when_two_frames_are_on_the_card_and_tw
     policy.present_done(five, true, None);
     let six = policy.origin(0, POLL, || 6);
     policy.present_done(six, true, None);
-    // Its own present authorised and not settled: the frame before's may be too, and it is the only one that holds.
+    // its own present authorised and not settled: the frame before's may be too, and it is the only one that holds.
     policy.authorize(0);
     assert_eq!(policy.flip(six, INFINITE, 0, |_, _| true), S_OK, "one present on the screen does not hold it");
     policy.authorize(0);

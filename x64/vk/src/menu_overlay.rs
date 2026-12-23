@@ -413,7 +413,7 @@ pub(crate) fn paint_achievement_toast(
     let right = cx + card_w;
     let mid_y = cy + card_h / 2;
 
-    // Left badge: dark circle with PengVIn icon red ring and circular-cropped icon (or trophy fallback)
+    // left badge: dark circle with PengVIn icon red ring and circular-cropped icon (or trophy fallback)
     let badge_d = px(48.0);
     let badge_r = badge_d as f32 * 0.5;
     let badge_cx = (cx + px(14.0)) as f32 + badge_r;
@@ -428,7 +428,7 @@ pub(crate) fn paint_achievement_toast(
         draw_trophy_icon(&mut canvas, &mut alpha, badge_cx, badge_cy, badge_d as f32 * 0.45, scale, ICON_RED);
     }
     if toast.gamerscore == 0 {
-        // Platinum highlight: soft pulsing red radial glow all around the circular badge.
+        // platinum highlight: soft pulsing red radial glow all around the circular badge.
         let pulse = 0.5 + 0.5 * ((1.0 - toast.progress) * std::f32::consts::TAU).sin();
         for (step, base_alpha) in [(1.0f32, 92.0f32), (2.2, 46.0), (3.5, 22.0)] {
             let glow_a = (base_alpha * (0.55 + 0.45 * pulse)).round().clamp(0.0, 255.0) as u8;
@@ -445,7 +445,7 @@ pub(crate) fn paint_achievement_toast(
     }
     stroke_circle(&mut canvas, &mut alpha, badge_cx, badge_cy, badge_r, ring_t, ICON_RED);
 
-    // Right gamerscore / Platinum chip
+    // right gamerscore / Platinum chip
     let chip_label = if toast.gamerscore == 0 {
         "Platinum".to_string()
     } else {
@@ -483,7 +483,7 @@ pub(crate) fn paint_achievement_toast(
         0,
     );
 
-    // Middle text stack: centered on the pill itself, with `...` truncation bounded by badge and chip
+    // middle text stack: centered on the pill itself, with `...` truncation bounded by badge and chip
     let badge_right = (badge_cx + badge_r).ceil() as i32;
     let pill_center_x = cx + card_w / 2;
     let left_room = (pill_center_x - (badge_right + px(10.0))).max(px(40.0));
@@ -537,7 +537,7 @@ pub(crate) fn paint_achievement_toast(
         );
     }
 
-    // Apply overall toast fade alpha
+    // apply overall toast fade alpha
     let fade = toast.alpha.clamp(0.0, 1.0);
     if fade < 0.999 {
         for a in &mut alpha {
@@ -634,7 +634,7 @@ fn draw_achievement_pill_base(
                 0.0
             };
 
-            // Base pill fill + faint 1px top highlight inside the upper edge
+            // base pill fill + faint 1px top highlight inside the upper edge
             let mut rgb = [CONTROL.0, CONTROL.1, CONTROL.2];
             if py < cy && d > -2.2 && d <= -0.8 {
                 let hi = (((cy - py) / (card_h as f32 * 0.5)).clamp(0.0, 1.0)) * 0.10;
@@ -642,7 +642,7 @@ fn draw_achievement_pill_base(
                 rgb = mix_rgb(base_c, TEXT, hi);
             }
 
-            // Bottom progress bar clipped cleanly to the rounded pill interior
+            // bottom progress bar clipped cleanly to the rounded pill interior
             if py >= bar_top && d <= -0.8 {
                 let bar_cov = (py - bar_top + 0.5).clamp(0.0, 1.0);
                 let base_c = Colour(rgb[0], rgb[1], rgb[2], 255);
@@ -774,7 +774,7 @@ fn draw_card_base(
             });
             alpha[at] = out_a.min(255) as u8;
             if let Some(surface) = &mut canvas.surface {
-                // Only pure interior PAGE pixels are background-modulated; borders and accent stay solid.
+                // only pure interior PAGE pixels are background-modulated; borders and accent stay solid.
                 surface[at] = if d <= -1.2 && in_accent == 0.0 { 255 } else { 0 };
             }
         }
@@ -957,21 +957,21 @@ fn load_cached_badge_icon(path: &str, side: u32) -> Option<image::RgbaImage> {
 fn draw_trophy_icon(canvas: &mut Canvas, alpha: &mut [u8], cx: f32, cy: f32, size: f32, scale: f32, c: Colour) {
     let t = (1.7 * scale).max(1.2);
     let s = size * 0.5;
-    // Cup top rim
+    // cup top rim
     draw_segment(canvas, alpha, (cx - s * 0.55, cy - s * 0.8), (cx + s * 0.55, cy - s * 0.8), t, c);
-    // Cup left & right tapered walls down to bowl base
+    // cup left & right tapered walls down to bowl base
     draw_segment(canvas, alpha, (cx - s * 0.55, cy - s * 0.8), (cx - s * 0.42, cy - s * 0.05), t, c);
     draw_segment(canvas, alpha, (cx + s * 0.55, cy - s * 0.8), (cx + s * 0.42, cy - s * 0.05), t, c);
     draw_segment(canvas, alpha, (cx - s * 0.42, cy - s * 0.05), (cx, cy + s * 0.25), t, c);
     draw_segment(canvas, alpha, (cx + s * 0.42, cy - s * 0.05), (cx, cy + s * 0.25), t, c);
-    // Left & right handles
+    // left & right handles
     draw_segment(canvas, alpha, (cx - s * 0.53, cy - s * 0.6), (cx - s * 0.92, cy - s * 0.6), t, c);
     draw_segment(canvas, alpha, (cx - s * 0.92, cy - s * 0.6), (cx - s * 0.82, cy - s * 0.15), t, c);
     draw_segment(canvas, alpha, (cx - s * 0.82, cy - s * 0.15), (cx - s * 0.44, cy - s * 0.15), t, c);
     draw_segment(canvas, alpha, (cx + s * 0.53, cy - s * 0.6), (cx + s * 0.92, cy - s * 0.6), t, c);
     draw_segment(canvas, alpha, (cx + s * 0.92, cy - s * 0.6), (cx + s * 0.82, cy - s * 0.15), t, c);
     draw_segment(canvas, alpha, (cx + s * 0.82, cy - s * 0.15), (cx + s * 0.44, cy - s * 0.15), t, c);
-    // Stem & pedestal base
+    // stem & pedestal base
     draw_segment(canvas, alpha, (cx, cy + s * 0.25), (cx, cy + s * 0.72), t, c);
     draw_segment(canvas, alpha, (cx - s * 0.45, cy + s * 0.78), (cx + s * 0.45, cy + s * 0.78), t, c);
 }
@@ -1049,7 +1049,7 @@ mod tests {
         let surface = paint_achievement_toast(&full, extent).expect("toast paints");
         let [l, t, r, b] = surface.placement(extent);
         assert!(l >= 0.0 && t >= 0.0 && r <= 1.0 && b <= 1.0);
-        // Same proportional screen-height occupancy across resolutions and aspect ratios (1/11th height).
+        // same proportional screen-height occupancy across resolutions and aspect ratios (1/11th height).
         let small = VkExtent2D { width: 800, height: 600 };
         let ultrawide = VkExtent2D { width: 3440, height: 1440 };
         let large = VkExtent2D { width: 3840, height: 2160 };
@@ -1075,7 +1075,7 @@ mod tests {
         let icon_surface = paint_achievement_toast(&with_icon, extent).expect("icon toast paints");
         assert_ne!(surface.canvas.pixels, icon_surface.canvas.pixels, "cached icon paints inside badge");
 
-        // Missing or unreadable icon paths cache the failure and fall back cleanly to trophy rendering.
+        // missing or unreadable icon paths cache the failure and fall back cleanly to trophy rendering.
         let broken_path = dir.path().join("corrupt.png");
         std::fs::write(&broken_path, b"not-an-image").unwrap();
         let broken_icon = achievements::ToastView {

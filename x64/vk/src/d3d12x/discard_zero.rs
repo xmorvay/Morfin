@@ -1,4 +1,4 @@
-//! What `dev.discard_zero = "fill" | "need"` needs beside `barriers.rs`: which discards may be zeroed through their
+//! what `dev.discard_zero = "fill" | "need"` needs beside `barriers.rs`: which discards may be zeroed through their
 //! bytes, which classes of texture need no zeroing at the title's current render and output sizes
 //! (`discard_classes.txt`), the poison that finds them (`dev.discard_poison`), and the tally of what the title
 //! discards (`dev.discard_tally`).
@@ -9,9 +9,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 use crate::settings::{DiscardPoison, DiscardZero};
 use crate::vk::NativeImage;
 
-/// Where an image's binding lies: `(0, start, end)` at title addresses when its memory is an identity window (there the
+/// where an image's binding lies: `(0, start, end)` at title addresses when its memory is an identity window (there the
 /// card's address is the title's, whoever owns the memory), `(memory, start, end)` as offsets in a device memory
-/// of its own otherwise, `None` for a paged image. Two bindings share bytes only when `meet` says so.
+/// of its own otherwise, `None` for a paged image. two bindings share bytes only when `meet` says so.
 pub fn host_span(image: &NativeImage) -> Option<(u64, u64, u64)> {
     if image.paged() || image.memory == 0 || image.memory_size == 0 {
         return None;
@@ -22,7 +22,7 @@ pub fn host_span(image: &NativeImage) -> Option<(u64, u64, u64)> {
     }
 }
 
-/// Whether two bindings may share bytes: unknown ones may, known ones when they lie in one space and their ranges overlap.
+/// whether two bindings may share bytes: unknown ones may, known ones when they lie in one space and their ranges overlap.
 pub fn meet(a: Option<(u64, u64, u64)>, b: Option<(u64, u64, u64)>) -> bool {
     match (a, b) {
         (Some((sa, a0, a1)), Some((sb, b0, b1))) => sa == sb && a0 < b1 && b0 < a1,
@@ -43,7 +43,7 @@ pub fn runs_apart(n: usize, meets: impl Fn(usize, usize) -> bool) -> Vec<std::op
     out
 }
 
-/// The bytes `[start, end)` a discard may be zeroed through instead of a clear of its image: the range is the whole
+/// the bytes `[start, end)` a discard may be zeroed through instead of a clear of its image: the range is the whole
 /// image (every mip and layer), the image's binding starts at the title address `at` (`host_span` in space 0), and its
 /// `host_bytes` can be handed to `vkCmdFillBuffer`.
 pub fn fill_span(whole: bool, at: Option<u64>, host_bytes: u64) -> Option<(u64, u64)> {
@@ -54,7 +54,7 @@ pub fn fill_span(whole: bool, at: Option<u64>, host_bytes: u64) -> Option<(u64, 
     Some((at, at.checked_add(host_bytes)?))
 }
 
-/// `spans` sorted, with spans that touch or overlap made one where `fits` takes the union. Fills of one value
+/// `spans` sorted, with spans that touch or overlap made one where `fits` takes the union. fills of one value
 /// need no order among themselves, so spans left apart (a union that does not fit) may overlap.
 pub fn merged(mut spans: Vec<(u64, u64)>, fits: impl Fn(u64, u64) -> bool) -> Vec<(u64, u64)> {
     spans.sort_unstable();
@@ -68,7 +68,7 @@ pub fn merged(mut spans: Vec<(u64, u64)>, fits: impl Fn(u64, u64) -> bool) -> Ve
     out
 }
 
-/// What identifies "the same texture" across frames and runs (never its address).
+/// what identifies "the same texture" across frames and runs (never its address).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct Class {
     format: u32,
@@ -83,18 +83,18 @@ pub(crate) fn class_of(image: &NativeImage, layout_after: u32) -> Class {
     Class { format: i.dxgi_format, extent: (i.width, i.height, i.depth), mips: i.mip_levels, layers: i.array_layers, layout_after }
 }
 
-/// The divisors a side of a table row may be of the render or output size; anything else is absolute.
+/// the divisors a side of a table row may be of the render or output size; anything else is absolute.
 const DIVISORS: [u32; 8] = [1, 2, 4, 8, 16, 32, 64, 128];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Round {
-    /// The division was exact where the row was tallied: floor and ceil both match elsewhere.
+    /// the division was exact where the row was tallied: floor and ceil both match elsewhere.
     Either,
     Floor,
     Ceil,
 }
 
-/// One side (width or height) of a table row.
+/// one side (width or height) of a table row.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Side {
     Render(u32, Round),
@@ -121,7 +121,7 @@ impl Side {
         }
     }
 
-    /// The one or two lengths the side is at a render side `r` and output side `o` (0: not known, no length).
+    /// the one or two lengths the side is at a render side `r` and output side `o` (0: not known, no length).
     fn at(self, r: u32, o: u32) -> [Option<u32>; 2] {
         let of = |base: u32, k: u32, round: Round| {
             if base == 0 {
@@ -175,7 +175,7 @@ impl std::fmt::Display for Side {
     }
 }
 
-/// The table's rule for an extent seen at `render` and `output`: both sides shares of the render size, else both of
+/// the table's rule for an extent seen at `render` and `output`: both sides shares of the render size, else both of
 /// the output size, else both absolute.
 fn describe((width, height): (u32, u32), render: (u32, u32), output: (u32, u32)) -> (Side, Side) {
     for (base, is_render) in [(render, true), (output, false)] {
@@ -199,7 +199,7 @@ struct Row {
     layout_after: u32,
 }
 
-/// The rows `id need dxgi width height depth mips layers layout_after ...` of a class table; `#` lines and rows that do not read are left out.
+/// the rows `id need dxgi width height depth mips layers layout_after ...` of a class table; `#` lines and rows that do not read are left out.
 fn rows_from(text: &str) -> Vec<Row> {
     text.lines()
         .filter(|l| !l.starts_with('#'))
@@ -228,8 +228,8 @@ fn built_in() -> &'static [Row] {
     ROWS.get_or_init(|| rows_from(include_str!("discard_classes.txt")))
 }
 
-/// The classes `rows` name at the title's render and output sizes, with their id and need. A class two rows name
-/// keeps the need 1 row's, whatever their order; else the first row's. Unknown sizes name nothing.
+/// the classes `rows` name at the title's render and output sizes, with their id and need. a class two rows name
+/// keeps the need 1 row's, whatever their order; else the first row's. unknown sizes name nothing.
 fn resolve(rows: &[Row], render: (u32, u32), output: (u32, u32)) -> HashMap<Class, (u32, bool)> {
     let mut out: HashMap<Class, (u32, bool)> = HashMap::new();
     if render.0 == 0 || render.1 == 0 || output.0 == 0 || output.1 == 0 {
@@ -252,23 +252,23 @@ fn resolve(rows: &[Row], render: (u32, u32), output: (u32, u32)) -> HashMap<Clas
     out
 }
 
-/// What to do with one discard.
+/// what to do with one discard.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Act {
     Zero,
-    /// Written with `POISON` instead of zero: a texel read before the title writes it shows.
+    /// written with `POISON` instead of zero: a texel read before the title writes it shows.
     Poison,
-    /// Not zeroed: the title is taken to write every texel it reads.
+    /// not zeroed: the title is taken to write every texel it reads.
     Skip,
-    /// As `Skip`, but the range still takes its `UNDEFINED -> GENERAL` barrier, which resets the DCC keys a host
+    /// as `Skip`, but the range still takes its `UNDEFINED -> GENERAL` barrier, which resets the DCC keys a host
     /// before GFX12 keeps in the binding (`resets_skipped`).
     Reset,
 }
 
-/// What a poisoned discard is cleared to: loud and finite in every format (1.0 in UNORM, the float's bits in integer ones).
+/// what a poisoned discard is cleared to: loud and finite in every format (1.0 in UNORM, the float's bits in integer ones).
 pub const POISON: f32 = 4096.0;
 
-/// The act for a class the resolved table holds at `at` (`None`: not in the table, zeroed). `each` zeroes every
+/// the act for a class the resolved table holds at `at` (`None`: not in the table, zeroed). `each` zeroes every
 /// discard, as before these modes.
 fn decide(mode: DiscardZero, at: Option<(u32, bool)>, poison: &DiscardPoison) -> Act {
     if !matches!(mode, DiscardZero::Fill | DiscardZero::Need) {
@@ -304,12 +304,12 @@ fn unpack(v: u64) -> ((u32, u32), (u32, u32)) {
     ((s(48), s(32)), (s(16), s(0)))
 }
 
-/// Each class's id and whether it needs the clear.
+/// each class's id and whether it needs the clear.
 type Resolved = HashMap<Class, (u32, bool)>;
 
-/// The title's upscaling sizes and the table resolved at them.
+/// the title's upscaling sizes and the table resolved at them.
 struct Extents {
-    /// Render and output sizes, 16 bits each (0: unknown).
+    /// render and output sizes, 16 bits each (0: unknown).
     sizes: AtomicU64,
     resolved: Mutex<Option<(u64, Arc<Resolved>)>>,
 }
@@ -353,7 +353,7 @@ impl Extents {
 
 static TITLE: Extents = Extents::new();
 
-/// The sizes of the title's upscaling, from FidelityFX's dispatch or the built-in upscaler's size query; zeros forget them.
+/// the sizes of the title's upscaling, from FidelityFX's dispatch or the built-in upscaler's size query; zeros forget them.
 pub fn upscaling(render: [u32; 2], output: [u32; 2]) {
     TITLE.publish((render[0], render[1]), (output[0], output[1]));
 }
@@ -362,11 +362,11 @@ pub fn sizes() -> ((u32, u32), (u32, u32)) {
     TITLE.sizes()
 }
 
-/// Effective discard-zeroing mode for the Radeon generation `amd` (`None` off AMD).
+/// effective discard-zeroing mode for the Radeon generation `amd` (`None` off AMD).
 ///
-/// Before GFX12, RADV keeps DCC keys in a colour image's binding. A discard `need` skips without its
+/// before GFX12, RADV keeps DCC keys in a colour image's binding. a discard `need` skips without its
 /// `UNDEFINED -> GENERAL` transition leaves them, so an aliased target reads keys another texture's bytes left
-/// behind (#2942 on RDNA 3; flashes and coloured blobs on RDNA 2). On GFX11 fall back to `DiscardZero::Fill`
+/// behind (#2942 on RDNA 3; flashes and coloured blobs on RDNA 2). on GFX11 fall back to `DiscardZero::Fill`
 /// (which clears every discarded texture with batched barriers) unless diagnostic poisoning is explicitly
 /// enabled; on GFX10.3 `need` stays, and the discards it skips keep the transition (`resets_skipped`).
 pub fn effective_mode(
@@ -384,13 +384,13 @@ pub fn effective_mode(
     }
 }
 
-/// Whether the discards `need` skips on the Radeon generation `amd` still take their `UNDEFINED -> GENERAL`
+/// whether the discards `need` skips on the Radeon generation `amd` still take their `UNDEFINED -> GENERAL`
 /// barrier (`Act::Reset`): on GFX10.3 that resets the DCC keys without the clear `fill` pays for.
 pub fn resets_skipped(amd: Option<morfin_shader::HostGfx>) -> bool {
     amd == Some(morfin_shader::HostGfx::Gfx10_3)
 }
 
-/// What `fill` and `need` do with a discard of `image` (`Zero` under `each`), and the table's row for its class.
+/// what `fill` and `need` do with a discard of `image` (`Zero` under `each`), and the table's row for its class.
 pub fn act(image: &NativeImage, layout_after: u32, mode: DiscardZero) -> (Act, Option<(u32, bool)>) {
     if !matches!(mode, DiscardZero::Fill | DiscardZero::Need) {
         return (Act::Zero, None);
@@ -413,7 +413,7 @@ struct Key {
 
 #[derive(Default)]
 struct Tally {
-    /// The packed render and output sizes it counts at: it starts again when they change.
+    /// the packed render and output sizes it counts at: it starts again when they change.
     sizes: u64,
     since: u64,
     last: u64,
@@ -421,7 +421,7 @@ struct Tally {
     fills: u64,
     fill_bytes: u64,
     clears: u64,
-    /// By key: discards and their texel bytes.
+    /// by key: discards and their texel bytes.
     keys: HashMap<Key, (u64, u64)>,
 }
 
@@ -438,8 +438,8 @@ pub struct Seen<'a> {
     pub layout_after: u32,
 }
 
-/// One title barrier call's discards (skipped ones too), as they were zeroed: `fills` byte fills of `fill_bytes`, and
-/// `clears`. The counts are since the render and output sizes last changed.
+/// one title barrier call's discards (skipped ones too), as they were zeroed: `fills` byte fills of `fill_bytes`, and
+/// `clears`. the counts are since the render and output sizes last changed.
 pub fn seen(discards: &[Seen<'_>], fills: u64, fill_bytes: u64, clears: u64) {
     let now = crate::frame::current();
     let mut guard = TALLY.lock().unwrap_or_else(|e| e.into_inner());
@@ -464,7 +464,7 @@ pub fn seen(discards: &[Seen<'_>], fills: u64, fill_bytes: u64, clears: u64) {
     }
 }
 
-/// The bytes of the texels of `range` (first mip, mips, first layer, layers) of `image`, without the tiling's padding.
+/// the bytes of the texels of `range` (first mip, mips, first layer, layers) of `image`, without the tiling's padding.
 fn texel_bytes(image: &NativeImage, range: (u32, u32, u32, u32)) -> u64 {
     let (first_mip, mips, _, layers) = range;
     let block = image.format_info.block_dim.max(1);
@@ -476,7 +476,7 @@ fn texel_bytes(image: &NativeImage, range: (u32, u32, u32, u32)) -> u64 {
         .sum()
 }
 
-/// The bytes of one level of `extent` in a format of `block`x`block` texel blocks of `element` bytes each.
+/// the bytes of one level of `extent` in a format of `block`x`block` texel blocks of `element` bytes each.
 fn level_bytes((w, h, depth): (u32, u32, u32), block: u32, element: u32) -> u64 {
     u64::from(w.div_ceil(block)) * u64::from(h.div_ceil(block)) * u64::from(depth) * u64::from(element)
 }
@@ -550,7 +550,7 @@ mod tests {
         Class { format, extent: (w, h, 1), mips, layers: 1, layout_after }
     }
 
-    /// The reflection radiance class that needs zeroing: R11G11B10_FLOAT at half the render size, one mip, unordered access after.
+    /// the reflection radiance class that needs zeroing: R11G11B10_FLOAT at half the render size, one mip, unordered access after.
     fn radiance(render: (u32, u32)) -> Class {
         class(26, (render.0 / 2, render.1 / 2), 1, 0x3)
     }
@@ -625,11 +625,11 @@ mod tests {
 
     #[test]
     fn the_class_that_needs_zeroing_wins_over_any_row_naming_it() {
-        // At render 1920x1080 the radiance (960x540) is also row 61's class (R11G11B10 at a quarter of the output).
+        // at render 1920x1080 the radiance (960x540) is also row 61's class (R11G11B10 at a quarter of the output).
         let map = resolve(built_in(), PERFORMANCE.0, PERFORMANCE.1);
         assert_eq!(map.get(&radiance(PERFORMANCE.0)), Some(&(13, true)));
         assert_eq!(decide(DiscardZero::Need, map.get(&radiance(PERFORMANCE.0)).copied(), &DiscardPoison::None), Act::Zero);
-        // Whatever the order of the rows, and at render sizes from 2/3 of 1280x720 to 3840x2160 under each output.
+        // whatever the order of the rows, and at render sizes from 2/3 of 1280x720 to 3840x2160 under each output.
         let need = rows_from("0\t1\t26\tr/2\tr/2\t1\t1\t1\t0x3\n")[0];
         let other = rows_from("1\t0\t26\to/4\to/4\t1\t1\t1\t0x3\n")[0];
         let mut all = built_in().to_vec();
@@ -816,7 +816,7 @@ mod tests {
         for (name, spans, fits, want) in cases {
             assert_eq!(merged(spans, fits), want, "case {name}");
         }
-        // Every input byte is in the output and no byte outside the inputs is.
+        // every input byte is in the output and no byte outside the inputs is.
         let spans = vec![(5u64, 9u64), (0, 3), (8, 12), (12, 13), (20, 22)];
         let out = merged(spans.clone(), any);
         for b in 0..30u64 {

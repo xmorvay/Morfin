@@ -20,7 +20,7 @@ pub(crate) struct Physical {
 }
 
 impl Physical {
-    /// Required whenever a pool slot is created or recycled, so stale identities never alias.
+    /// required whenever a pool slot is created or recycled, so stale identities never alias.
     pub(crate) fn new_pool(&mut self, id: u32) {
         self.serial = self.serial.checked_add(1).unwrap();
         self.identities.insert(id, self.serial);

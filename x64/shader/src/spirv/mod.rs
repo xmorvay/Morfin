@@ -275,11 +275,11 @@ const _: () = {
     assert!(mesh_row(MESH_ROW_COUNT - 1).end <= QUAD_HIDDEN as usize);
 };
 
-/// The push-constant word that names which program of a merged compute program runs.
+/// the push-constant word that names which program of a merged compute program runs.
 pub const VARIANT: u32 = 35;
 
-/// The programs merged into one compute program: per console offset, the bit mask of the
-/// programs an instruction belongs to. Unlisted instructions belong to all of them. Bit `n` is
+/// the programs merged into one compute program: per console offset, the bit mask of the
+/// programs an instruction belongs to. unlisted instructions belong to all of them. bit `n` is
 /// the program that runs when push-constant word [`VARIANT`] holds `n`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Variants(pub std::sync::Arc<[(u32, u32)]>);
@@ -357,7 +357,7 @@ pub fn pixel_reads(code: &[u8], opts: &ShaderOptions) -> Option<[u64; 4]> {
     psin::reads(code, opts).map(|(mask, _)| mask)
 }
 
-/// A location mask alone cannot distinguish flat reads from interpolated ones.
+/// a location mask alone cannot distinguish flat reads from interpolated ones.
 pub fn rect_interpolates_all(code: &[u8], opts: &ShaderOptions) -> bool {
     psin::reads(code, opts).is_some_and(|(_, interpolated_only)| interpolated_only)
 }
@@ -434,9 +434,9 @@ impl std::hash::Hash for HashedTableCbvs {
 
 #[derive(Debug, Clone)]
 pub struct ShaderOptions {
-    /// Resolve the third sun cascade through its own depth descriptor.
+    /// resolve the third sun cascade through its own depth descriptor.
     pub separate_sun_depth: bool,
-    /// Match caster overlap and receiver bias on the extended fourth sun cascade.
+    /// match caster overlap and receiver bias on the extended fourth sun cascade.
     pub long_sun_depth: bool,
     pub stage: ShaderStage,
     pub target: Target,
@@ -460,7 +460,7 @@ pub struct ShaderOptions {
     pub db_shader_control: u32,
     pub ps_baryc_cntl: u32,
     pub ps_per_sample: bool,
-    /// The pipeline blends with a second source (D3D12 `SRC1_*` factors): export 1 is that source,
+    /// the pipeline blends with a second source (D3D12 `SRC1_*` factors): export 1 is that source,
     /// declared at Location 0 Index 1 as Vulkan dual-source blending reads it, not at Location 1.
     pub ps_dual_source: bool,
     pub vs_clip_cntl: u32,
@@ -479,10 +479,10 @@ pub struct ShaderOptions {
     pub strip_custom_ext_for_validation: bool,
     pub harness: Option<crate::harness::Mode>,
     pub probe: Option<Probe>,
-    /// Console buffer formats (bit `n`: `GFX10_FORMAT` n) whose typed loads, then stores, the card does itself, by index alone on GFX12 or GFX11 with `gfx11_native_buffers`;
+    /// console buffer formats (bit `n`: `GFX10_FORMAT` n) whose typed loads, then stores, the card does itself, by index alone on GFX12 or GFX11 with `gfx11_native_buffers`;
     /// 0: none, every such access is translated in full.
     pub card_formats: [u128; 2],
-    /// Every buffer access translated in full on a GFX12 host too, none on the card's own buffer
+    /// every buffer access translated in full on a GFX12 host too, none on the card's own buffer
     /// instructions (`native_buffers`): the reference the card tests hold those instructions to.
     pub full_buffers: bool,
     pub gfx1151_buffers: bool,
@@ -493,19 +493,19 @@ pub struct ShaderOptions {
     pub card_check_takes: bool,
     pub vertex_buffer_extents: HashedVertexExtents,
     pub table_cbvs: HashedTableCbvs,
-    /// Compact replay with typed image arrays and relocated samplers.
-    /// The caller has validated a read-only table containing only float or
-    /// normalized images. Do not declare unused integer or storage read paths.
-    /// Image stores and atomics are unaffected and must still be checked.
+    /// compact replay with typed image arrays and relocated samplers.
+    /// the caller has validated a read-only table containing only float or
+    /// normalized images. do not declare unused integer or storage read paths.
+    /// image stores and atomics are unaffected and must still be checked.
     pub float_srv_only: bool,
-    /// The isolated comparison supplies a private COMPACT_FEEDBACK_BYTES
+    /// the isolated comparison supplies a private COMPACT_FEEDBACK_BYTES
     /// allocation via push constants after checking the read-only program.
     pub compact_feedback: bool,
     pub rq_null_tlas_counter: Option<u64>,
-    /// A ray-tracing part's switch: the word's address and the part's bit. While the bit is set, this
+    /// a ray-tracing part's switch: the word's address and the part's bit. while the bit is set, this
     /// program's ray queries see no TLAS, so its rays miss; the host flips it live, with no new build.
     pub rq_part_off: Option<(u64, u32)>,
-    /// Set when the code is several compute programs merged into one.
+    /// set when the code is several compute programs merged into one.
     pub variants: Option<Variants>,
     pub pixel_offsets: Option<PixelOffsets>,
     pub mesh_offset: Option<MeshOffset>,
@@ -652,7 +652,7 @@ impl std::hash::Hash for ShaderOptions {
         std::hash::Hash::hash(ps_shader_mask, state);
         std::hash::Hash::hash(ps_z_format, state);
         std::hash::Hash::hash(db_shader_control, state);
-        // The slot of the quad-mask variant's flag (deleted by #1795 D35), so that every key on a host
+        // the slot of the quad-mask variant's flag (deleted by #1795 D35), so that every key on a host
         // that sets the mask on the card is the one its unmasked translation had.
         std::hash::Hash::hash(&false, state);
         std::hash::Hash::hash(ps_baryc_cntl, state);
@@ -732,7 +732,7 @@ impl std::hash::Hash for ShaderOptions {
             state.write(b"pengvin-rq-part-off-v1");
             std::hash::Hash::hash(part, state);
         }
-        // Only when set: every key made without dual-source blending stays as it was.
+        // only when set: every key made without dual-source blending stays as it was.
         if *ps_dual_source {
             state.write(b"pengvin-ps-dual-source-v1");
         }
@@ -1089,7 +1089,7 @@ fn translate(
     float_mode::refuse_start(code, options.float_mode)?;
     let (cfg, rq_plan) = lifted(code, options)?;
     let plan = task::analyze(&cfg, code, options)?;
-    // The group keeps `Paired`'s flat shape; the lowering is the one for a host's own waves.
+    // the group keeps `Paired`'s flat shape; the lowering is the one for a host's own waves.
     let flat = flat_local_size(options);
     let halves;
     let wave_halves = !rq_plan.is_active() && wave_plan::halves_apart(&cfg, options);

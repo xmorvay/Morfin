@@ -83,7 +83,7 @@ const _: () = assert!(size_of::<RetilePushConstants>() == 88);
 const FLAG_LINEAR: u32 = 1 << 0;
 const FLAG_THICK: u32 = 1 << 1;
 
-/// Maximum 2D single-layer mips batched into a single GPU retile dispatch (`120 B <= 128 B`
+/// maximum 2D single-layer mips batched into a single GPU retile dispatch (`120 B <= 128 B`
 /// universal Vulkan push-constant minimum).
 pub const MULTI_MAX_MIPS: usize = 6;
 
@@ -1008,7 +1008,7 @@ impl GpuRetiler {
         base_pc: RetilePushConstants,
         last_pipeline: &mut VkPipeline,
     ) -> Result<(), VkError> {
-        // One layer per view: NVIDIA 620.73.04 reports `blockTexelViewCompatibleMultipleLayers` yet writes to layers past the first land in layer 0's other levels.
+        // one layer per view: NVIDIA 620.73.04 reports `blockTexelViewCompatibleMultipleLayers` yet writes to layers past the first land in layer 0's other levels.
         if views_per_layer(dst) {
             let single = if dim == RetileDim::D1Array { RetileDim::D1 } else { RetileDim::D2 };
             for i in 0..layer_count {
@@ -1988,7 +1988,7 @@ pub fn generate_retile_spirv(dim: RetileDim, elem: ElementSize) -> Vec<u32> {
         b.inst(OP_SELECTION_MERGE, &[lbl_done, 0]);
         b.inst(OP_BRANCH_CONDITIONAL, &[is_linear, lbl_linear, lbl_tiled]);
 
-        // Linear 4x1 strip
+        // linear 4x1 strip
         b.inst(OP_LABEL, &[lbl_linear]);
         let z64_lin = b.op_res(OP_UCONVERT, t_u64, &[z]);
         let y64_lin = b.op_res(OP_UCONVERT, t_u64, &[y]);
@@ -2049,7 +2049,7 @@ pub fn generate_retile_spirv(dim: RetileDim, elem: ElementSize) -> Vec<u32> {
         b.inst(OP_LABEL, &[lbl_lin_end]);
         b.inst(OP_BRANCH, &[lbl_done]);
 
-        // Tiled 4x1 strip
+        // tiled 4x1 strip
         b.inst(OP_LABEL, &[lbl_tiled]);
         let flips_va = load_pc_u64(&mut b, 3);
         let block_log2 = load_pc_u32(&mut b, 9);
@@ -2393,8 +2393,8 @@ pub fn generate_retile_multi_2d_spirv(elem: ElementSize) -> Vec<u32> {
     let lx = b.op_res(OP_COMPOSITE_EXTRACT, t_u32, &[lid, 0]);
     let ly = b.op_res(OP_COMPOSITE_EXTRACT, t_u32, &[lid, 1]);
 
-    // Branchless wave-uniform slot & wg_start lookup across MULTI_MAX_MIPS - 1 boundaries.
-    // Unused slots have wg_end[i] == total_wgs, and wg < total_wgs always.
+    // branchless wave-uniform slot & wg_start lookup across MULTI_MAX_MIPS - 1 boundaries.
+    // unused slots have wg_end[i] == total_wgs, and wg < total_wgs always.
     let mut slot = c_u32_0;
     let mut wg_start = c_u32_0;
     for &c_i in &c_u32[..MULTI_MAX_MIPS - 1] {

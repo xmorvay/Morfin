@@ -1,4 +1,4 @@
-//! An entry says what an address range shows the card; later entries cut earlier overlapping ones, and all reach the driver as one `bind` that applies all or none.
+//! an entry says what an address range shows the card; later entries cut earlier overlapping ones, and all reach the driver as one `bind` that applies all or none.
 
 use std::any::Any;
 use std::collections::BTreeMap;
@@ -243,7 +243,7 @@ struct Queue {
     kept: Vec<(Order, Box<dyn Any + Send>)>,
 }
 
-/// The card's part of a range is decided under one lock: `applied` runs under the same lock the entries leave under.
+/// the card's part of a range is decided under one lock: `applied` runs under the same lock the entries leave under.
 pub(crate) struct Pending {
     queue: Mutex<Option<Queue>>,
     waiting: AtomicUsize,
@@ -311,7 +311,7 @@ impl Pending {
         }
     }
 
-        /// The count of `bind`s applied when no entry waits; read under the lock the entries leave under.
+        /// the count of `bind`s applied when no entry waits; read under the lock the entries leave under.
     pub(crate) fn settled(&self) -> Option<u64> {
         let queue = self.queue();
         let idle = queue.as_ref().is_none_or(|q| q.entries.0.is_empty() && q.in_flight.is_empty());
@@ -424,7 +424,7 @@ impl Pending {
             gone
         };
         drop(flushing);
-        // After the locks: dropping a pool may ask whether entries wait.
+        // after the locks: dropping a pool may ask whether entries wait.
         drop(gone);
         match done {
             Ok(()) => Ok(batch.len()),

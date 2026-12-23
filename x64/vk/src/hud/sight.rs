@@ -1,10 +1,10 @@
-//! Aim marker in physical output pixels. Keep an even footprint so its
+//! aim marker in physical output pixels. keep an even footprint so its
 //! centre falls between the four central pixels on a normal desktop.
 pub fn side(height: u32) -> u32 {
     2 * ((height as f32 / 270.).round() as u32).clamp(3, 10)
 }
 
-/// White core with a fine dark edge, premultiplied for both compositors.
+/// white core with a fine dark edge, premultiplied for both compositors.
 pub fn pixel(side: u32, x: u32, y: u32) -> ([u8; 3], u8) {
     let r = side as f32 * 0.5;
     let d = (x as f32 + 0.5 - r).hypot(y as f32 + 0.5 - r);
@@ -14,7 +14,7 @@ pub fn pixel(side: u32, x: u32, y: u32) -> ([u8; 3], u8) {
     ([(255. * core + 0.5) as u8; 3], (255. * alpha + 0.5) as u8)
 }
 
-/// Modes presented in the native Morfin settings, in the same order.
+/// modes presented in the native Morfin settings, in the same order.
 pub const OFF: u8 = 0;
 pub const AIM: u8 = 1;
 pub const AIM_FIRE: u8 = 2;
@@ -24,8 +24,8 @@ pub struct Visibility {
     last_shot: Option<std::time::Instant>,
 }
 impl Visibility {
-    /// A brief hold bridges bursts without changing the size or position.
-    /// Losing gameplay focus must clear it even while a trigger is down.
+    /// a brief hold bridges bursts without changing the size or position.
+    /// losing gameplay focus must clear it even while a trigger is down.
     pub fn visible(
         &mut self,
         mode: u8,

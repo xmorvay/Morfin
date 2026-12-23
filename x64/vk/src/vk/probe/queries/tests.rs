@@ -443,7 +443,7 @@ fn on_the_card_query_stamps_validate_reusable_and_single_use_lifecycles() {
     assert_eq!(unsafe { (ctx.dev.allocate_command_buffers)(ctx.device, &alloc_info, cmds.as_mut_ptr()) }, ffi::VK_SUCCESS);
     let [reusable_cmd, single_cmd] = cmds;
 
-    // 1. Timeline-gated repeat + duplicate-in-one-submit on a SIMULTANEOUS_USE command buffer
+    // 1. timeline-gated repeat + duplicate-in-one-submit on a SIMULTANEOUS_USE command buffer
     let begin_reusable = ffi::VkCommandBufferBeginInfo {
         sType: ffi::VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
         pNext: std::ptr::null(),
@@ -502,13 +502,13 @@ fn on_the_card_query_stamps_validate_reusable_and_single_use_lifecycles() {
     assert_eq!(unsafe { (ctx.dev.signal_semaphore)(ctx.device, &host_sig) }, ffi::VK_SUCCESS);
     wait_timeline(gate, 3);
 
-    // Duplicate in one submit batch
+    // duplicate in one submit batch
     let dup_cmds = [cmd_submit(reusable_cmd), cmd_submit(reusable_cmd)];
     let sig4 = [sem_submit(4)];
     gfx.submit2(ctx, &[submit_info(&[], &dup_cmds, &sig4)], 0).expect("duplicate-in-one-submit");
     wait_timeline(gate, 4);
 
-    // 2. Serial reuse after completion on a ONE_TIME_SUBMIT_BIT command buffer
+    // 2. serial reuse after completion on a ONE_TIME_SUBMIT_BIT command buffer
     let begin_single = ffi::VkCommandBufferBeginInfo {
         sType: ffi::VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
         pNext: std::ptr::null(),
@@ -541,7 +541,7 @@ fn on_the_card_query_stamps_validate_reusable_and_single_use_lifecycles() {
         assert_eq!(free_count(&queries), 8);
     }
 
-    // 3. Same-family two-queue case when the device exposes 2+ queues in a family
+    // 3. same-family two-queue case when the device exposes 2+ queues in a family
     let lanes = ctx.lanes();
     if let Some((q0, q1)) = lanes
         .iter()

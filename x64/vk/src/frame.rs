@@ -210,7 +210,7 @@ const TITLE_QUERY_LIMIT: usize = 256;
 const CLOSE_LIMIT_NS: u64 = 500_000_000;
 type ChildSampler = PresentSampler<fn() -> u64>;
 static PRESENT_SAMPLER: Mutex<Option<ChildSampler>> = Mutex::new(None);
-/// Held by a test that starts a sampling run, or presents while one could run: the sampler is the process's.
+/// held by a test that starts a sampling run, or presents while one could run: the sampler is the process's.
 #[cfg(test)]
 pub(crate) static SAMPLE_TEST: Mutex<()> = Mutex::new(());
 static PRESENT_GENERATION: AtomicU64 = AtomicU64::new(0);
@@ -219,7 +219,7 @@ static CURRENT_PRESENT_ATTEMPT_ID: AtomicU64 = AtomicU64::new(0);
 static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 static STALE_PRESENT_RESULTS: AtomicU64 = AtomicU64::new(0);
 
-/// Start a fresh run using the loader's epoch and the collector's clock origin and sequence allocator.
+/// start a fresh run using the loader's epoch and the collector's clock origin and sequence allocator.
 pub fn start_present_sampling(
     run_id: &str,
     epoch: u64,
@@ -253,14 +253,14 @@ pub fn start_present_sampling(
     true
 }
 
-/// Drain available presents and incremental losses for the matching run.
+/// drain available presents and incremental losses for the matching run.
 pub fn drain_present_samples(run_id: &str) -> Option<PresentSamples> {
     let mut slot = present_sampler();
     let sampler = sampler_for_run(&mut slot, run_id)?;
     Some(sampler.drain(monotonic_ns(), false))
 }
 
-/// Close the matching run's sampling window at MeasureClosed. Repeated calls keep the original deadline.
+/// close the matching run's sampling window at MeasureClosed. repeated calls keep the original deadline.
 pub fn begin_present_drain(run_id: &str) -> bool {
     let mut slot = present_sampler();
     let Some(sampler) = sampler_for_run(&mut slot, run_id) else {
@@ -273,7 +273,7 @@ pub fn begin_present_drain(run_id: &str) -> bool {
     true
 }
 
-/// Poll for the terminal batch, or finish immediately when called with `flight_finished` at FlightFinished.
+/// poll for the terminal batch, or finish immediately when called with `flight_finished` at FlightFinished.
 pub fn try_stop_present_sampling(run_id: &str, flight_finished: bool) -> Option<PresentSamples> {
     let mut slot = present_sampler();
     let sampler = sampler_for_run(&mut slot, run_id)?;
@@ -294,20 +294,20 @@ pub fn try_stop_present_sampling(run_id: &str, flight_finished: bool) -> Option<
     None
 }
 
-/// Stop the matching run immediately on an error path, keeping available CPU and GPU samples.
+/// stop the matching run immediately on an error path, keeping available CPU and GPU samples.
 pub fn stop_present_sampling(run_id: &str) -> Option<PresentSamples> {
     let mut slot = present_sampler();
     sampler_for_run(&mut slot, run_id)?;
     Some(stop(&mut slot))
 }
 
-/// Latest assigned attempt ID in the active run, including pending and unsuccessful attempts.
+/// latest assigned attempt ID in the active run, including pending and unsuccessful attempts.
 pub fn current_present_attempt_id() -> Option<u64> {
     let id = CURRENT_PRESENT_ATTEMPT_ID.load(Ordering::Relaxed);
     (id != 0).then_some(id)
 }
 
-/// Latest assigned attempt ID in the active run.
+/// latest assigned attempt ID in the active run.
 pub fn latest_present_id() -> Option<u64> {
     current_present_attempt_id()
 }
@@ -334,12 +334,12 @@ pub(crate) fn samples_presents() -> bool {
     PRESENT_GENERATION.load(Ordering::Acquire) != 0
 }
 
-/// Whether active benchmark present sampling should pause frame generation.
+/// whether active benchmark present sampling should pause frame generation.
 pub(crate) fn pauses_frame_generation() -> bool {
     samples_presents() && !crate::settings::settings().benchmark_allow_fg
 }
 
-/// Marks whether the benchmark route is currently inside its `Measured` segment.
+/// marks whether the benchmark route is currently inside its `Measured` segment.
 pub fn set_benchmark_measured(active: bool) {
     BENCHMARK_MEASURED_ACTIVE.store(active, Ordering::Release);
 }
@@ -354,7 +354,7 @@ fn record_dll_shown_present() {
     record_shown_present(None);
 }
 
-/// Record a presented/paced frame timestamp (real or generated) during an `--allow-fg` benchmark.
+/// record a presented/paced frame timestamp (real or generated) during an `--allow-fg` benchmark.
 pub(crate) fn record_shown_present(generated: Option<bool>) {
     let generation = PRESENT_GENERATION.load(Ordering::Acquire);
     if generation == 0 || !crate::settings::settings().benchmark_allow_fg {
@@ -373,7 +373,7 @@ pub(crate) fn record_shown_present(generated: Option<bool>) {
     }
 }
 
-/// Count discarded callbacks from retired epochs independently of any run's loss count.
+/// count discarded callbacks from retired epochs independently of any run's loss count.
 pub fn stale_present_results() -> u64 {
     STALE_PRESENT_RESULTS.load(Ordering::Relaxed)
 }
@@ -538,7 +538,7 @@ impl PresentAttempt {
             .as_mut()
             .filter(|sampler| sampler.run.generation == self.boundary.epoch)
         {
-            // A batch enqueued under this boundary may still be waiting on a fence. Letting it
+            // a batch enqueued under this boundary may still be waiting on a fence. letting it
             // arrive after the timing is captured would leave it orphaned and this present short
             // of the GPU time it caused, so the sample waits for it instead.
             let deferred = (sampler.title_outstanding.get(&boundary).copied().unwrap_or(0) != 0)
@@ -799,9 +799,9 @@ fn timestamp_span(
     (elapsed_ns < wrap_ns && span_ns <= elapsed_ns).then(|| span_ns.round() as u64)
 }
 
-/// The present boundary a title batch enqueued now will be attributed to, if sampling is active.
+/// the present boundary a title batch enqueued now will be attributed to, if sampling is active.
 ///
-/// A batch may sit behind a fence and be sent after the title has already presented, so the
+/// a batch may sit behind a fence and be sent after the title has already presented, so the
 /// submission must carry the epoch and boundary it was enqueued under, not the ones current when
 /// it is sent. `batches` is how many submissions of that enqueue will report a title timing, so a
 /// present whose batches are still outstanding is finalized only once they have all arrived.
@@ -821,7 +821,7 @@ pub fn present_boundary(batches: u64) -> Option<PresentMark> {
     Some(PresentMark { epoch, boundary })
 }
 
-/// A title batch's place in the sampled run, captured when its command lists are enqueued.
+/// a title batch's place in the sampled run, captured when its command lists are enqueued.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PresentMark {
     pub epoch: u64,
@@ -842,7 +842,7 @@ pub fn record_title_submission(
         STALE_PRESENT_RESULTS.fetch_add(1, Ordering::Relaxed);
         return false;
     };
-    // This enqueue has now reported, whether it is timed or dropped below.
+    // this enqueue has now reported, whether it is timed or dropped below.
     if let Some(outstanding) = sampler.title_outstanding.get_mut(&mark.boundary) {
         *outstanding = outstanding.saturating_sub(1);
         if *outstanding == 0 {
@@ -850,7 +850,7 @@ pub fn record_title_submission(
         }
     }
     if sampler.closing.is_some() && mark.boundary >= sampler.next_boundary {
-        // A present that did not enter before the close is not part of the measured window; one
+        // a present that did not enter before the close is not part of the measured window; one
         // that did still is, and the closing drain keeps resolving its queries.
         return false;
     }
@@ -1019,11 +1019,11 @@ struct BufferedSample {
     composition: CompositionTiming,
     title: TitleTiming,
     complete_window: bool,
-    /// Present whose title timing is still waiting for an enqueued batch to report.
+    /// present whose title timing is still waiting for an enqueued batch to report.
     deferred: Option<DeferredTitle>,
 }
 
-/// A title timing whose batch was still enqueued when the present finished.
+/// a title timing whose batch was still enqueued when the present finished.
 #[derive(Clone, Copy)]
 struct DeferredTitle {
     boundary: u64,
@@ -1068,7 +1068,7 @@ struct PresentSampler<NextSequence> {
     next_present_id: u64,
     next_boundary: u64,
     title_frames: BTreeMap<u64, TitleTiming>,
-    /// Batches enqueued per boundary that have not reported a title timing yet.
+    /// batches enqueued per boundary that have not reported a title timing yet.
     title_outstanding: BTreeMap<u64, u64>,
     in_flight: u64,
     queued: u64,
@@ -1119,7 +1119,7 @@ impl<NextSequence: FnMut() -> u64> PresentSampler<NextSequence> {
         id
     }
 
-    /// Drops title timings the present window has passed, keeping any a pending present is still
+    /// drops title timings the present window has passed, keeping any a pending present is still
     /// waiting for. `next_boundary` runs ahead of `next_present_id` while presents are queued, so
     /// pruning a deferred count on that clock would clear it before `resolve_queries` expires the
     /// present, finalizing a sample as if its batch never existed.
@@ -1210,7 +1210,7 @@ impl<NextSequence: FnMut() -> u64> PresentSampler<NextSequence> {
             let expired =
                 force || self.next_present_id - pending.sample.present_id > QUERY_PRESENT_LIMIT;
             if let Some(deferred) = pending.deferred {
-                // A window closes once the batches enqueued under it have reported, or after the
+                // a window closes once the batches enqueued under it have reported, or after the
                 // same eight later presents an unfinished query gets.
                 let outstanding = self
                     .title_outstanding
@@ -1220,16 +1220,16 @@ impl<NextSequence: FnMut() -> u64> PresentSampler<NextSequence> {
                 let adopted = if outstanding == 0 {
                     Some(self.title_frames.remove(&deferred.boundary).unwrap_or_default())
                 } else if expired {
-                    // Too late to wait: the outstanding batches are given up like a query that
+                    // too late to wait: the outstanding batches are given up like a query that
                     // never completes, so this present cannot claim a measured GPU time it never
-                    // saw. An entry a batch creates later is pruned by the present window.
+                    // saw. an entry a batch creates later is pruned by the present window.
                     let mut title = self
                         .title_frames
                         .get(&deferred.boundary)
                         .cloned()
                         .unwrap_or_default();
                     title.queries_lost = title.queries_lost.saturating_add(outstanding);
-                    // The batches could have carried the graphics queue, so no partial graphics
+                    // the batches could have carried the graphics queue, so no partial graphics
                     // busy time may be reported either.
                     title.gfx_lost = true;
                     Some(title)
@@ -1291,8 +1291,8 @@ impl<NextSequence: FnMut() -> u64> PresentSampler<NextSequence> {
 
 static FRAME: AtomicU64 = AtomicU64::new(0);
 
-/// Device method (slot 78): a frame every `length` microseconds, as the title asks; PengVIn's own interval, when its
-/// settings ask one, in its place ([`asked`]). The period is how many intervals a frame may take to reach the screen,
+/// device method (slot 78): a frame every `length` microseconds, as the title asks; PengVIn's own interval, when its
+/// settings ask one, in its place ([`asked`]). the period is how many intervals a frame may take to reach the screen,
 /// not part of the rate.
 pub extern "win64" fn set_interval(
     _: This,
@@ -1322,7 +1322,7 @@ pub fn current() -> u64 {
     FRAME.load(Ordering::Relaxed)
 }
 
-/// Device method (slot 80): the title's frame waits, as the pacing policy says ([`crate::pacing`]). An origin wait
+/// device method (slot 80): the title's frame waits, as the pacing policy says ([`crate::pacing`]). an origin wait
 /// begins a frame and hands out its token; a flip wait waits for the present of the token it is given.
 #[allow(clippy::not_unsafe_ptr_arg_deref)]
 pub extern "win64" fn wait(
@@ -1360,7 +1360,7 @@ pub extern "win64" fn wait(
     }
 }
 
-/// Device method (slot 81): when a frame's origin and present happened, on the title's QueryPerformanceCounter.
+/// device method (slot 81): when a frame's origin and present happened, on the title's QueryPerformanceCounter.
 pub extern "win64" fn statistics(
     _: This,
     token: u64,
@@ -1764,14 +1764,14 @@ mod tests {
     fn a_deferred_title_batch_is_timed_against_the_present_boundary_it_was_enqueued_under() {
         let _exclusive = SAMPLE_TEST.lock().unwrap();
         start_test_run("deferred", 77);
-        // Enqueued before the title presents: the captured boundary is that present's.
+        // enqueued before the title presents: the captured boundary is that present's.
         let captured = present_boundary(1).expect("sampled");
         assert_eq!(captured.boundary, 1);
         let first = test_call();
-        // The send lands after the present returned and advanced the current boundary to 2.
+        // the send lands after the present returned and advanced the current boundary to 2.
         assert!(record_title_submission(captured, true, None));
         no_surface(first);
-        // The later present carries no title submission.
+        // the later present carries no title submission.
         no_surface(test_call());
         let stopped = stop_present_sampling("deferred").unwrap();
         assert_eq!(stopped.samples.len(), 2);
@@ -1785,7 +1785,7 @@ mod tests {
         start_test_run("late", 88);
         let captured = present_boundary(1).expect("sampled");
         no_surface(test_call());
-        // The present finished while its batch was still behind a fence: nothing may be final.
+        // the present finished while its batch was still behind a fence: nothing may be final.
         assert!(drain_present_samples("late").unwrap().samples.is_empty());
         assert!(record_title_submission(captured, true, None));
         let batch = drain_present_samples("late").unwrap();
@@ -1832,7 +1832,7 @@ mod tests {
     fn a_preclose_batch_is_measured_during_the_close_and_a_later_one_is_not() {
         let _exclusive = SAMPLE_TEST.lock().unwrap();
 
-        // A present that entered before the close is still in the measured window: its batch is
+        // a present that entered before the close is still in the measured window: its batch is
         // timed even though MeasureClosed has already arrived, and the closing drain resolves it.
         start_test_run("closed", 21);
         no_surface(test_call());
@@ -1855,7 +1855,7 @@ mod tests {
         );
         assert_eq!(deferred.timing.gpu_status, GpuTimingStatus::MissingQuery);
 
-        // A mark at the close boundary belongs to a present that never entered the window; it is
+        // a mark at the close boundary belongs to a present that never entered the window; it is
         // neither measured nor counted as a lost query of a sample.
         start_test_run("past", 22);
         no_surface(test_call());
@@ -1884,7 +1884,7 @@ mod tests {
         let _mark = present_boundary(1).expect("sampled");
         no_surface(test_call());
 
-        // The title queues presents whose attempts have not begun: `next_boundary` runs ahead of
+        // the title queues presents whose attempts have not begun: `next_boundary` runs ahead of
         // `next_present_id`, and pruning on that clock would drop the deferred batch's count.
         for _ in 0..QUERY_PRESENT_LIMIT + 1 {
             drop(PresentCall::enter());

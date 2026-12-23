@@ -47,7 +47,7 @@ fn dst_ty(name: &str) -> Ty {
     }
 }
 
-/// Whether a VALU result is 16 bits, which leaves the other half of its register as it was
+/// whether a VALU result is 16 bits, which leaves the other half of its register as it was
 /// (`Machine::valu`'s `partial`); pcrel takes its taint from that half too.
 pub(crate) fn writes_half(name: &str) -> bool {
     !name.starts_with("v_pk_") && (dst_ty(name) == Ty::F16 || narrow(name))
@@ -187,12 +187,12 @@ fn fop(name: &str, a: f32, b: f32, c: f32) -> Option<(f32, u8)> {
         "sqrt" => (num::flushed(a.sqrt()), APPROX),
         "sin" | "cos" => {
             let r = if a.is_nan() {
-                // MODE.IEEE is not modeled. The non-IEEE SFU preserves the NaN bits.
+                // MODE.IEEE is not modeled. the non-IEEE SFU preserves the NaN bits.
                 a
             } else if a.is_infinite() {
                 f32::from_bits(0xffc0_0000)
             } else {
-                // Reduce exactly in turns before using libm, including finite angles above 256.
+                // reduce exactly in turns before using libm, including finite angles above 256.
                 let t = wa - wa.round();
                 if name == "sin" {
                     if a == 0.0 { a } else if t == 0.0 || t.abs() == 0.5 { 0.0 } else { (t * std::f64::consts::TAU).sin() as f32 }
@@ -204,7 +204,7 @@ fn fop(name: &str, a: f32, b: f32, c: f32) -> Option<(f32, u8)> {
             };
             (num::flushed(r), APPROX)
         }
-        // With IEEE_MODE clear, as the silicon cases run, a NaN mantissa is written as it is.
+        // with IEEE_MODE clear, as the silicon cases run, a NaN mantissa is written as it is.
         "ldexp" if a.is_nan() => (a, 0),
         "ldexp" => {
             let exact = wa * 2f64.powi((b.to_bits() as i32).clamp(-400, 400));
@@ -403,8 +403,8 @@ impl Machine<'_> {
         };
         let x = f64::from_bits(val.v);
         let x = if v.abs >> idx & 1 != 0 { x.abs() } else { x };
-        // Either 32-bit word can be the payload of a prior f32 NaN.
-        // Do not turn that uncertain bit pattern into an exact f64.
+        // either 32-bit word can be the payload of a prior f32 NaN.
+        // do not turn that uncertain bit pattern into an exact f64.
         let t = plain(val.t);
         let t = (t & (APPROX | OPAQUE)) | if t & super::PCREL != 0 { OPAQUE } else { 0 };
         (if v.neg >> idx & 1 != 0 { -x } else { x }, t)
@@ -414,7 +414,7 @@ impl Machine<'_> {
         let Some(Operand::Vector { reg, dwords }) = v.dst else {
             return self.unsupported(inst, name);
         };
-        // The host operations here only model nearest rounding, with f64 denormals preserved.
+        // the host operations here only model nearest rounding, with f64 denormals preserved.
         if self.wave.round16() != 0 || v.omod != 0 || v.clamp || v.sdwa.is_some() || v.dpp.is_some() {
             return self.unsupported(inst, name);
         }
@@ -459,7 +459,7 @@ impl Machine<'_> {
                             f
                         }
                         _ => {
-                            // Special operands determine the result independently of the estimate.
+                            // special operands determine the result independently of the estimate.
                             if !b.is_finite() || !c.is_finite() || b == 0.0 || c == 0.0 || num::fixup_underflows(b, c) {
                                 t = bt | ct;
                             }
@@ -481,7 +481,7 @@ impl Machine<'_> {
                 "v_cvt_i32_f64" | "v_cvt_u32_f64" | "v_cvt_f32_f64" => {
                     let (a, t) = self.read_f64(v, 0, lane);
                     let (bits, t) = match name {
-                        // The native conversions return zero for NaN and
+                        // the native conversions return zero for NaN and
                         // saturate outside the integer range, just like Rust casts.
                         "v_cvt_i32_f64" => (a as i32 as u32, t),
                         "v_cvt_u32_f64" => (a as u32, t),
@@ -652,7 +652,7 @@ impl Machine<'_> {
                 let lane = sel.v as usize & (lanes - 1);
                 if let Some(Operand::Vector { reg, .. }) = v.dst {
                     let r = usize::from(reg);
-                    // A shared VGPR is one 32-lane register: the lane's twin in the other half reads it too.
+                    // a shared VGPR is one 32-lane register: the lane's twin in the other half reads it too.
                     let shared = self.program.shared_vgpr(reg);
                     for lane in [lane, lane ^ 32].into_iter().take(if shared { 2 } else { 1 }) {
                         self.wave.v[r][lane] = x.v as u32;
@@ -993,7 +993,7 @@ impl Machine<'_> {
                     "v_cvt_f32_f16" => Some(f16_to_f32(a as u16).to_bits()),
                     "v_cvt_u16_f16" => Some(num::f32_to_u32(f16_to_f32(a as u16)).min(0xFFFF)),
                     "v_cvt_i16_f16" => Some(num::f32_to_i32(f16_to_f32(a as u16)).clamp(-32768, 32767) as u32 & 0xFFFF),
-                    // The half times the integer's maximum is exact in f64: one rounding.
+                    // the half times the integer's maximum is exact in f64: one rounding.
                     "v_cvt_norm_i16_f16" | "v_cvt_norm_u16_f16" => {
                         let (lo, max) = if name == "v_cvt_norm_i16_f16" { (-1.0, 32767.0) } else { (0.0, 65535.0) };
                         let x = f64::from(f16_to_f32(a as u16));
@@ -1065,7 +1065,7 @@ impl Machine<'_> {
                                 let p = f16_to_f32(f64_to_f16(f64::from(fa) * f64::from(fb), round16 == 3));
                                 Some(f64::from(p) + f64::from(fc))
                             }
-                            // The exponent is the low half as an i16, past every half's range at 100.
+                            // the exponent is the low half as an i16, past every half's range at 100.
                             "ldexp" => Some(f64::from(fa) * 2f64.powi(i32::from(b as u16 as i16).clamp(-100, 100))),
                             _ => None,
                         };
@@ -1098,9 +1098,9 @@ impl Machine<'_> {
             match dty {
                 Ty::F32 => {
                     let mut x = f32::from_bits(r);
-                    // With IEEE_MODE clear, as the silicon cases run, omod leaves a NaN as it is.
+                    // with IEEE_MODE clear, as the silicon cases run, omod leaves a NaN as it is.
                     if v.omod != 0 && !x.is_nan() {
-                        // A denormal flushes before omod scales it: cube's face coordinates
+                        // a denormal flushes before omod scales it: cube's face coordinates
                         // come out as the source bits, a denormal one included.
                         x = num::flushed(x);
                         let by = match v.omod {
@@ -1261,7 +1261,7 @@ impl Machine<'_> {
                 t |= val.t & (APPROX | OPAQUE);
                 let raw = val.v as u32;
                 let mut x = if is16 {
-                    // An inline constant is picked from its 32-bit word too: the high half of a float is 0.
+                    // an inline constant is picked from its 32-bit word too: the high half of a float is 0.
                     let h = if hi { raw >> 16 } else { raw & 0xFFFF };
                     f64::from(f16_to_f32(h as u16))
                 } else {
@@ -1301,7 +1301,7 @@ impl Machine<'_> {
         Ok(())
     }
 
-    /// The 4x8 integer dots: four byte products and the accumulator summed exactly, then
+    /// the 4x8 integer dots: four byte products and the accumulator summed exactly, then
     /// saturated when clamped (RX 9070 XT) or wrapped. `c` forms accumulate into the
     /// destination.
     fn integer_dot(&mut self, inst: &Instruction, name: &str, v: &Valu) -> Result<(), Trap> {
@@ -1379,7 +1379,7 @@ impl Machine<'_> {
             for (i, slot) in raw.iter_mut().enumerate().take(v.src.len().min(3)) {
                 let val = self.vread(&v.src[i], lane, if float { Ty::F16 } else { Ty::Bits });
                 t |= plain(val.t);
-                // An inline constant is one 32-bit word that op_sel picks a half of: an integer
+                // an inline constant is one 32-bit word that op_sel picks a half of: an integer
                 // sign-extended, a float code its f32 word, or in an f16 op its half encoding.
                 *slot = val.v as u32;
             }
@@ -1466,7 +1466,7 @@ mod tests {
 
     #[test]
     fn native_div_scale_writes_only_active_vgprs_and_a_fresh_scalar_mask() {
-        // Native gfx1036, f64 denormals preserved: gap 767 does not flag,
+        // native gfx1036, f64 denormals preserved: gap 767 does not flag,
         // gap 768 does; a high denominator instead scales down at 2^1022.
         let exp = |field: u64| field << 52;
         let mut start = Start {
@@ -1563,7 +1563,7 @@ mod tests {
         assert_eq!(fixup(7.0, f64::INFINITY, -3.0), (-0.0_f64).to_bits());
         assert_eq!(fixup(7.0, -0.0, 0.0), 0xfff8_0000_0000_0000);
         assert_eq!(fixup(f64::NAN, -2.0, 3.0), f64::NEG_INFINITY.to_bits());
-        // Numerator wins over a denominator NaN. IEEE=0 leaves it signaling.
+        // numerator wins over a denominator NaN. IEEE=0 leaves it signaling.
         let snan = 0x7ff0_0000_0000_5679;
         assert_eq!(fixup(7.0, f64::NAN, f64::from_bits(snan)), snan);
     }
@@ -1762,7 +1762,7 @@ mod tests {
             fn read(&mut self, _: u64, _: &mut [u8]) -> bool { false }
         }
         // v_add_f32 v6, v4, v5 dpp8:[7,6,5,4,3,2,1,0] fi:0.
-        // Lane 0 runs, lane 7 does not. The inactive input contributes a defined zero.
+        // lane 0 runs, lane 7 does not. the inactive input contributes a defined zero.
         let code = crate::harness::asm::program(&[vec![0x060c_0ae9, 0x0539_7704]]);
         let program = Program::new(&code, false).unwrap();
         let mut wave = Wave::new(0);
@@ -1789,7 +1789,7 @@ mod tests {
             fn interp(&mut self, q: &Interp) -> Option<u32> {
                 assert_eq!(q.kind, InterpKind::P2);
                 assert_eq!(q.half, Some(true));
-                // An exact midpoint between 0x3c01 and 0x3c02.
+                // an exact midpoint between 0x3c01 and 0x3c02.
                 Some(0x3f80_3000)
             }
         }
@@ -1881,7 +1881,7 @@ mod tests {
         assert_eq!(greater("v_cmp_gt_u64"), u32::MAX);
     }
 
-    /// A card case run lane by lane on the inputs given per register: its words are the case's
+    /// a card case run lane by lane on the inputs given per register: its words are the case's
     /// with v0 for v12 as the destination, the reference keeping v0 to v7. v0 after.
     fn lanes(words: &[u32], float_mode: u8, inputs: &[(u8, &[u32])]) -> [u32; 64] {
         let mut v = Vec::new();
@@ -1897,7 +1897,7 @@ mod tests {
     #[test]
     fn floor_and_round_conversions_saturate_a_nan_by_its_sign() {
         // RX 6750 XT, tests/silicon/table.txt: v_cvt_flr_i32_f32 v12, v4 and v_cvt_rpi_i32_f32
-        // v12, v4. Unlike v_cvt_i32_f32, which writes 0 for a NaN, these saturate it.
+        // v12, v4. unlike v_cvt_i32_f32, which writes 0 for a NaN, these saturate it.
         let nan = [0x7fc0_0000, 0xffc1_2345];
         assert_eq!(lanes(&[0x7e00_1b04], 0xc0, &[(4, &nan)])[..2], [0x7fff_ffff, 0x8000_0000]);
         assert_eq!(lanes(&[0x7e00_1904], 0xc0, &[(4, &nan)])[..2], [0x7fff_ffff, 0x8000_0000]);
@@ -1969,7 +1969,7 @@ mod tests {
         // on the y face writes z's signaling NaN 0x7fa00000 as it is; ours doubled it to 0x7fe00000.
         let tc = [0xd546_0000, 0x0c22_0d04];
         assert_eq!(lanes(&tc, 0xc0, &[(4, &[0x9a69_bd61]), (6, &[0x3880_0000]), (8, &[0x7fa0_0000])])[0], 0x7fa0_0000);
-        // Toward zero for halves, the x face with y = 0x7fa00000: tc is -y.
+        // toward zero for halves, the x face with y = 0x7fa00000: tc is -y.
         assert_eq!(lanes(&tc, 0xcc, &[(4, &[0x0000_001f]), (6, &[0x7fa0_0000]), (8, &[0x3f80_0000])])[0], 0xffa0_0000);
     }
 

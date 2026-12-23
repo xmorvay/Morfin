@@ -241,12 +241,12 @@ impl Runs for Card {
     }
 }
 
-/// The module with an `OpModuleProcessed` naming the card's own instruction that stands in for its
-/// `v_fma_f32`. Every row's stand-in translates to the same words, and the driver keys its caches on
+/// the module with an `OpModuleProcessed` naming the card's own instruction that stands in for its
+/// `v_fma_f32`. every row's stand-in translates to the same words, and the driver keys its caches on
 /// them: without the name the first row's pipeline came back for every later row, and for a
 /// translated `v_fma_f32` built after them, unless the cache was off before the device was made.
 fn named(module: &[u32], name: &str) -> Vec<u32> {
-    // Capability, Extension, ExtInstImport, MemoryModel, EntryPoint, ExecutionMode(Id) and the debug
+    // capability, Extension, ExtInstImport, MemoryModel, EntryPoint, ExecutionMode(Id) and the debug
     // instructions before it: OpModuleProcessed is the last of the debug section.
     const BEFORE: [u32; 14] = [17, 10, 11, 14, 15, 16, 331, 7, 4, 3, 2, 5, 6, 330];
     let mut at = 5;
@@ -479,7 +479,7 @@ fn raw_image_store_preserves_float_bits_in_an_integer_view() {
 
     let card = card();
     assert_eq!(card.target.descriptors, Descriptors::Raw);
-    // A 32x1 R32_UINT storage image (DXGI 42), addressed through its own T# as the title's would be.
+    // a 32x1 R32_UINT storage image (DXGI 42), addressed through its own T# as the title's would be.
     let image = card.runner.written(super::NativeImageDesc::tex2d(42, 32, 1, 1), &[0; 4 * 32]).expect("image");
     let view = image.storage_view(0, 0).expect("storage view");
     let tsharp = card.runner.context().descriptors().storage_image_tsharp(view, super::ffi::VK_IMAGE_LAYOUT_GENERAL);
@@ -493,7 +493,7 @@ fn raw_image_store_preserves_float_bits_in_an_integer_view() {
         user_sgpr_count: 8,
         ..ShaderOptions::default()
     };
-    // The title initializes the water bounds to 1.0 before image_atomic_umin (#2244); a store
+    // the title initializes the water bounds to 1.0 before image_atomic_umin (#2244); a store
     // narrowed to half precision leaves 0x3c00 in the integer texel.
     let code = program(&[
         vec![0x7e02_0280],              // v_mov_b32 v1, 0
@@ -518,7 +518,7 @@ fn scalar_buffer_loads_end_where_the_console_bounds_them() {
     for (i, w) in words(&card.trash, 1024).iter_mut().enumerate() {
         *w = pattern(i as u64);
     }
-    // The console reads each dword at `(soffset & !3) + (offset & !3) + 4k` when it ends within
+    // the console reads each dword at `(soffset & !3) + (offset & !3) + 4k` when it ends within
     // NUM_RECORDS bytes (stride 0) or NUM_RECORDS * STRIDE bytes, and reads 0 past it; the base
     // drops the low two bits of word 0.
     // (dwords, stride, records, soffset (`None`: SGPR_NULL), offset, low bits of word 0)
@@ -607,7 +607,7 @@ fn literal_identity_f32_ops_flush_denormals_on_the_card() {
     };
 
     let cases: Vec<(&str, Vec<Vec<u32>>)> = vec![
-        // Inline and literal +1.0 / -1.0 on mul and mul_legacy
+        // inline and literal +1.0 / -1.0 on mul and mul_legacy
         ("v_mul_f32(v1, inline +1.0)", vec![assemble("v_mul_f32", Some(Arg::V(0)), &[Arg::V(1), Arg::Code(242)], Mods::default()).unwrap()]),
         ("v_mul_f32(inline +1.0, v1)", vec![assemble("v_mul_f32", Some(Arg::V(0)), &[Arg::Code(242), Arg::V(1)], Mods::default()).unwrap()]),
         ("v_mul_f32(v1, inline -1.0)", vec![assemble("v_mul_f32", Some(Arg::V(0)), &[Arg::V(1), Arg::Code(243)], Mods::default()).unwrap()]),
@@ -617,7 +617,7 @@ fn literal_identity_f32_ops_flush_denormals_on_the_card() {
             assemble("v_mul_f32", Some(Arg::V(0)), &[Arg::V(1), Arg::V(2)], Mods::default()).unwrap(),
         ]),
         ("v_mul_legacy_f32(v1, inline +1.0)", vec![assemble("v_mul_legacy_f32", Some(Arg::V(0)), &[Arg::V(1), Arg::Code(242)], Mods::default()).unwrap()]),
-        // Inline, literal, and reg-mov +0.0 / -0.0 on add / sub / subrev
+        // inline, literal, and reg-mov +0.0 / -0.0 on add / sub / subrev
         ("v_add_f32(v1, inline +0.0)", vec![assemble("v_add_f32", Some(Arg::V(0)), &[Arg::V(1), Arg::Code(128)], Mods::default()).unwrap()]),
         ("v_add_f32(v1, lit -0.0)", vec![assemble("v_add_f32", Some(Arg::V(0)), &[Arg::V(1), Arg::Lit(0x8000_0000)], Mods::default()).unwrap()]),
         ("v_sub_f32(v1, inline +0.0)", vec![assemble("v_sub_f32", Some(Arg::V(0)), &[Arg::V(1), Arg::Code(128)], Mods::default()).unwrap()]),
@@ -632,7 +632,7 @@ fn literal_identity_f32_ops_flush_denormals_on_the_card() {
         ("v_fma_f32(v1, +0.0, v1)", vec![assemble("v_fma_f32", Some(Arg::V(0)), &[Arg::V(1), Arg::Code(128), Arg::V(1)], Mods::default()).unwrap()]),
         ("v_mad_f32(v1, +1.0, +0.0)", vec![assemble("v_mad_f32", Some(Arg::V(0)), &[Arg::V(1), Arg::Code(242), Arg::Code(128)], Mods::default()).unwrap()]),
         ("v_mad_f32(v1, +0.0, v1)", vec![assemble("v_mad_f32", Some(Arg::V(0)), &[Arg::V(1), Arg::Code(128), Arg::V(1)], Mods::default()).unwrap()]),
-        // Uniform OpSelect constants feeding mul / add / sub / fma (driver unswitch trap)
+        // uniform OpSelect constants feeding mul / add / sub / fma (driver unswitch trap)
         ("v_mul_f32(v1, s_cselect(u, +1.0, +2.0))", vec![
             assemble("s_cmp_eq_u32", None, &[Arg::S(2), Arg::Code(128)], Mods::default()).unwrap(),
             assemble("s_cselect_b32", Some(Arg::S(3)), &[Arg::Code(242), Arg::Code(244)], Mods::default()).unwrap(),
@@ -662,7 +662,7 @@ fn literal_identity_f32_ops_flush_denormals_on_the_card() {
             assemble("v_cndmask_b32", Some(Arg::V(2)), &[Arg::Code(244), Arg::Code(128)], Mods::default()).unwrap(),
             assemble("v_add_f32", Some(Arg::V(0)), &[Arg::V(1), Arg::V(2)], Mods::default()).unwrap(),
         ]),
-        // Multi-instruction expressions that fold to 1.0 or 0.0 only inside the driver
+        // multi-instruction expressions that fold to 1.0 or 0.0 only inside the driver
         ("v_mul_f32(v1, 0.5 + 0.5)", vec![
             assemble("v_add_f32", Some(Arg::V(2)), &[Arg::Code(240), Arg::Code(240)], Mods::default()).unwrap(),
             assemble("v_mul_f32", Some(Arg::V(0)), &[Arg::V(1), Arg::V(2)], Mods::default()).unwrap(),
@@ -701,7 +701,7 @@ fn literal_identity_f32_ops_flush_denormals_on_the_card() {
             assemble("v_add_f32", Some(Arg::V(2)), &[Arg::V(1), Arg::Code(242)], Mods::default()).unwrap(),
             assemble("v_sub_f32", Some(Arg::V(0)), &[Arg::V(2), Arg::Code(242)], Mods::default()).unwrap(),
         ]),
-        // Compile-time constant underflow (checks whether driver constant-folding flushes subnormals)
+        // compile-time constant underflow (checks whether driver constant-folding flushes subnormals)
         ("v_mul_f32(lit min_norm, lit 0.5)", vec![
             assemble("v_mov_b32", Some(Arg::V(2)), &[Arg::Lit(0x0080_0000)], Mods::default()).unwrap(),
             assemble("v_mul_f32", Some(Arg::V(0)), &[Arg::V(2), Arg::Code(240)], Mods::default()).unwrap(),
@@ -720,7 +720,7 @@ fn literal_identity_f32_ops_flush_denormals_on_the_card() {
             assemble("v_mov_b32", Some(Arg::V(2)), &[Arg::Lit(0x0080_0000)], Mods::default()).unwrap(),
             assemble("v_fma_f32", Some(Arg::V(0)), &[Arg::V(2), Arg::Code(240), Arg::Code(128)], Mods::default()).unwrap(),
         ]),
-        // Pre-rounding FTZ boundary (exact = 2^-126 - 2^-150, rounds to FLT_MIN) and legacy zero
+        // pre-rounding FTZ boundary (exact = 2^-126 - 2^-150, rounds to FLT_MIN) and legacy zero
         ("v_mul_f32(lit 0x3f7fffff, lit min_norm)", vec![
             assemble("v_mov_b32", Some(Arg::V(2)), &[Arg::Lit(0x3f7f_ffff)], Mods::default()).unwrap(),
             assemble("v_mov_b32", Some(Arg::V(4)), &[Arg::Lit(0x0080_0000)], Mods::default()).unwrap(),
@@ -751,7 +751,7 @@ fn literal_identity_f32_ops_flush_denormals_on_the_card() {
             assemble("v_mov_b32", Some(Arg::V(2)), &[Arg::Lit(0x3f7f_ffff)], Mods::default()).unwrap(),
             assemble("v_mul_f32", Some(Arg::V(0)), &[Arg::V(1), Arg::V(2)], Mods::default()).unwrap(),
         ]),
-        // Preserving ops
+        // preserving ops
         ("v_min_f32(v1, v1)", vec![assemble("v_min_f32", Some(Arg::V(0)), &[Arg::V(1), Arg::V(1)], Mods::default()).unwrap()]),
         ("v_max_f32(v1, v1)", vec![assemble("v_max_f32", Some(Arg::V(0)), &[Arg::V(1), Arg::V(1)], Mods::default()).unwrap()]),
         ("v_floor_f32(v1)", vec![assemble("v_floor_f32", Some(Arg::V(0)), &[Arg::V(1)], Mods::default()).unwrap()]),

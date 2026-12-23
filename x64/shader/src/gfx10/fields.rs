@@ -2,9 +2,9 @@ use super::{Encoding, Instruction};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Operand {
-    /// Scalar registers by operand code: 0-105 `s0`-`s105`, 106/107
+    /// scalar registers by operand code: 0-105 `s0`-`s105`, 106/107
     /// `vcc_lo`/`vcc_hi`, 108-123 `ttmp0`-`ttmp15`, 124 `m0`, 125 `null`,
-    /// 126/127 `exec_lo`/`exec_hi`. Only a VALU's 8-bit scalar destination
+    /// 126/127 `exec_lo`/`exec_hi`. only a VALU's 8-bit scalar destination
     /// (`v_readlane_b32`, VOP3 compares...) can carry a code above 127, which
     /// names no register: a write to it is dropped.
     Scalar {
@@ -15,12 +15,12 @@ pub enum Operand {
         reg: u8,
         dwords: u8,
     },
-    /// Inline constant or read-only special source, by operand code
+    /// inline constant or read-only special source, by operand code
     /// (128-192: 0-64, 193-208: -1 to -16, 240-248: floats, 251-254: vccz,
     /// execz, scc, lds_direct).
     Const(u8),
     Literal(u32),
-    /// Interpolation attribute and channel (0-3 = x-w); `high` selects the
+    /// interpolation attribute and channel (0-3 = x-w); `high` selects the
     /// upper f16 half.
     Attr {
         index: u8,
@@ -48,7 +48,7 @@ pub enum Fields {
         src: Vec<Operand>,
         imm: Option<u16>,
     },
-    /// The 16-bit immediate: branch offset in dwords, wait counts, message...
+    /// the 16-bit immediate: branch offset in dwords, wait counts, message...
     Sopp {
         imm: u16,
     },
@@ -62,7 +62,7 @@ pub enum Fields {
     Valu(Valu),
     Vintrp {
         dst: Operand,
-        /// The i/j VGPR, or for `v_interp_mov_f32` the parameter (0 `p10`,
+        /// the i/j VGPR, or for `v_interp_mov_f32` the parameter (0 `p10`,
         /// 1 `p20`, 2 `p0`) as [`Operand::Const`].
         src: Operand,
         attr: Operand,
@@ -115,7 +115,7 @@ pub enum Fields {
     },
     Exp {
         target: u8,
-        /// Per channel; `None` when disabled.
+        /// per channel; `None` when disabled.
         src: [Option<Operand>; 4],
         compr: bool,
         done: bool,
@@ -125,14 +125,14 @@ pub enum Fields {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Valu {
-    /// A VGPR range, an SGPR (`v_readlane_b32`...) or a lane mask (compares).
+    /// a VGPR range, an SGPR (`v_readlane_b32`...) or a lane mask (compares).
     pub dst: Option<Operand>,
-    /// Carry-out or the second result of VOP3B (`v_add_co_u32`, `v_div_scale_f32`...).
+    /// carry-out or the second result of VOP3B (`v_add_co_u32`, `v_div_scale_f32`...).
     pub carry: Option<Operand>,
-    /// In operand order, including the implicit VCC of VOP2 `v_cndmask_b32`
+    /// in operand order, including the implicit VCC of VOP2 `v_cndmask_b32`
     /// and carry-in, and the literal of `v_madmk`/`v_madak` forms.
     pub src: Vec<Operand>,
-    /// Bit i applies to `src[i]`. For VOP3P, `neg` is the low half's.
+    /// bit i applies to `src[i]`. for VOP3P, `neg` is the low half's.
     pub neg: u8,
     pub abs: u8,
     /// VOP3P: negate the high half (`v_fma_mix*`: absolute value).
@@ -141,7 +141,7 @@ pub struct Valu {
     pub opsel: u8,
     pub opsel_hi: u8,
     pub clamp: bool,
-    /// Output modifier: 1 ×2, 2 ×4, 3 ÷2.
+    /// output modifier: 1 ×2, 2 ×4, 3 ÷2.
     pub omod: u8,
     pub sdwa: Option<Sdwa>,
     pub dpp: Option<Dpp>,
@@ -149,12 +149,12 @@ pub struct Valu {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Sdwa {
-    /// Selects: 0-3 byte, 4-5 word, 6 dword. Compares have no `dst_sel`.
+    /// Selects: 0-3 byte, 4-5 word, 6 dword. compares have no `dst_sel`.
     pub dst_sel: u8,
     /// 0 pad with zeros, 1 sign-extend, 2 preserve.
     pub dst_unused: u8,
     pub src_sel: [u8; 2],
-    /// Bit i sign-extends `src[i]`.
+    /// bit i sign-extends `src[i]`.
     pub sext: u8,
 }
 
@@ -237,7 +237,7 @@ impl Instruction {
             Encoding::Sopp => Fields::Sopp { imm: w0 as u16 },
             Encoding::Smem => {
                 let sdata = (w0 >> 6 & 0x7F) as u8;
-                // s_atc_probe*: SDATA is a 7-bit immediate, not an SGPR. The
+                // s_atc_probe*: SDATA is a 7-bit immediate, not an SGPR. the
                 // buffer form's resource is 4 dwords. GLC and DLC are not operands.
                 let probe = matches!(name, "s_atc_probe" | "s_atc_probe_buffer");
                 let data = if probe {
@@ -409,7 +409,7 @@ impl Instruction {
                     Encoding::Flat => Some(vector(w1 & 0xFF, 2)),
                     Encoding::Global => (!name.contains("addtid"))
                         .then(|| vector(w1 & 0xFF, 1 + u8::from(saddr == NULL))),
-                    // With an SGPR base, scratch takes no VGPR.
+                    // with an SGPR base, scratch takes no VGPR.
                     _ => (saddr == NULL).then(|| vector(w1 & 0xFF, 1)),
                 };
                 let ret = if atomic && name.contains("cmpswap") {
@@ -450,7 +450,7 @@ impl Instruction {
     }
 
     fn valu(&self, name: &str, lanes: u8) -> Valu {
-        // No operands; the console compiler stores a shader hash in their fields.
+        // no operands; the console compiler stores a shader hash in their fields.
         if matches!(name, "v_nop" | "v_pipeflush" | "v_clrexcp") {
             return Valu::default();
         }
@@ -479,7 +479,7 @@ impl Instruction {
                             src_sel: [(ext >> 16 & 7) as u8, (ext >> 24 & 7) as u8],
                             sext: (ext >> 19 & 1 | ext >> 26 & 2) as u8,
                         };
-                        // The s0/s1 bits select an SGPR or constant instead of a VGPR.
+                        // the s0/s1 bits select an SGPR or constant instead of a VGPR.
                         src0 = (ext & 0xFF) | if ext >> 23 & 1 == 0 { 256 } else { 0 };
                         if ext >> 31 == 1 {
                             src1 = vsrc1 - 256;
@@ -696,7 +696,7 @@ fn vector(reg: u32, dwords: u8) -> Operand {
     }
 }
 
-/// A 9-bit source field (8-bit scalar fields are the same codes below 256).
+/// a 9-bit source field (8-bit scalar fields are the same codes below 256).
 fn source(code: u32, dwords: u8, literal: u32) -> Operand {
     match code {
         0..=127 => scalar(code as u8, dwords),
@@ -786,9 +786,9 @@ fn data_dwords(name: &str) -> u8 {
     n
 }
 
-/// Where an a16 ray's direction and inverse direction are in the three address dwords after its
+/// where an a16 ray's direction and inverse direction are in the three address dwords after its
 /// origin, `(dword, bit)` for `dir.x`, `dir.y`, `dir.z`, `inv.x`, `inv.y`, `inv.z`: the six halves
-/// in order, two to a dword. Before GFX11 this is how AMD's compiler packs them (LLVM,
+/// in order, two to a dword. before GFX11 this is how AMD's compiler packs them (LLVM,
 /// `SIISelLowering.cpp`, `amdgcn_image_bvh_intersect_ray`: `packLanes(RayDir, true)` then
 /// `packLanes(RayInvDir, false)`), and it is the 8 dwords (9 with a 64-bit node) the opcode takes.
 /// `dir.c | inv.c << 16` per component is GFX11's NSA form, not this one.

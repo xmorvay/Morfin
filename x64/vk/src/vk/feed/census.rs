@@ -1,7 +1,7 @@
-//! The feed's owner census (profiling builds only, `morfin_probe::ON`).
+//! the feed's owner census (profiling builds only, `morfin_probe::ON`).
 //!
-//! Issue #2601 measures the feed's planning and staging cost, and finds ~45 % of `Changed` page
-//! compares with no changed byte, but not which title memory the pages belong to. Before any
+//! issue #2601 measures the feed's planning and staging cost, and finds ~45 % of `Changed` page
+//! compares with no changed byte, but not which title memory the pages belong to. before any
 //! skip logic can be justified, the census counts, per owner class of the page (the classes
 //! and their precedence are those of `Kinds`: the title heap, then streamed textures, then
 //! combined memory, then the rest):
@@ -11,15 +11,15 @@
 //! - the written pages it does not plan because `Whole` or a claimed range already covers them;
 //! - the `Changed` compares that found no changed byte.
 //!
-//! It changes no decision of the feed. Counters are relaxed atomics because the parallel diff
+//! it changes no decision of the feed. counters are relaxed atomics because the parallel diff
 //! reports through shared references; the owner ranges are refreshed once per report.
 
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
-/// Owner classes in report order; `Kinds::of` gives a page to the first class that holds it.
+/// owner classes in report order; `Kinds::of` gives a page to the first class that holds it.
 pub(super) const CLASSES: [&str; 4] = ["heap", "textures", "combined", "rest"];
 
-/// Sorted, merged `[start, end)` ranges of each owner class but `rest`, rounded out to whole
+/// sorted, merged `[start, end)` ranges of each owner class but `rest`, rounded out to whole
 /// pages as `Kinds::of` rounds them, so a page partly held by an owner belongs to it.
 #[derive(Default)]
 pub(super) struct Owners {
@@ -41,7 +41,7 @@ impl Owners {
         }
     }
 
-    /// The index in [`CLASSES`] of the class that owns `page`.
+    /// the index in [`CLASSES`] of the class that owns `page`.
     pub(super) fn class(&self, page: u64) -> usize {
         for (i, ranges) in self.ranges.iter().enumerate() {
             let at = ranges.partition_point(|&(_, end)| end <= page);
@@ -81,7 +81,7 @@ impl Census {
         counter.fetch_add(1, Relaxed);
     }
 
-    /// Takes new owner ranges (`fetch` reads the title's maps) when none were taken yet;
+    /// takes new owner ranges (`fetch` reads the title's maps) when none were taken yet;
     /// `refresh` forces it.
     pub(super) fn owners(&mut self, refresh: bool, fetch: impl FnOnce() -> Owners) {
         if refresh || !self.owners_set {
@@ -90,7 +90,7 @@ impl Census {
         }
     }
 
-    /// The counts since the last take, per class, and zeroes them.
+    /// the counts since the last take, per class, and zeroes them.
     pub(super) fn take(&self) -> [[u64; 8]; 4] {
         let take = |c: &AtomicU64| c.swap(0, Relaxed);
         std::array::from_fn(|i| {

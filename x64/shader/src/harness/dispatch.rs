@@ -186,7 +186,7 @@ impl<'a> Dispatch<'a> {
         Self { program, io, push }
     }
 
-    /// It stops at the first wave that cannot go on: what later waves would write is then unknown.
+    /// it stops at the first wave that cannot go on: what later waves would write is then unknown.
     pub fn run<M: FnMut(u64, &mut [u8]) -> bool>(
         self,
         groups: [u32; 3],

@@ -15,7 +15,7 @@ const GTT_MIN_FREE_SMALL_GTT_BYTES: u64 = 4096 * MIB;
 const GTT_HIGH_WATER_BYTES: u64 = 12288 * MIB;
 const HEAP_DEVICE_LOCAL: u32 = 1;
 const BUDGET_REFRESH_EVERY: Duration = Duration::from_millis(250);
-/// Physical VRAM headroom kept before pool expansion: `max(2048 MiB, vram_total / 8)` on >= 15 GiB cards, `max(1280 MiB, vram_total / 8)` below.
+/// physical VRAM headroom kept before pool expansion: `max(2048 MiB, vram_total / 8)` on >= 15 GiB cards, `max(1280 MiB, vram_total / 8)` below.
 pub fn vram_reserve_bytes(vram_total: u64) -> u64 {
     if vram_total == 0 {
         return 0;
@@ -56,7 +56,7 @@ pub(crate) struct Process {
     pub vram: u64,
     pub gtt: u64,
     pub cpu: u64,
-    /// Card-preferred buffers the kernel holds elsewhere: `amd-evicted-vram`, else `drm-total-vram` minus `drm-resident-vram` (amdgpu on 7.3 prints evicted unsigned, wrapped ~2^54 KiB).
+    /// card-preferred buffers the kernel holds elsewhere: `amd-evicted-vram`, else `drm-total-vram` minus `drm-resident-vram` (amdgpu on 7.3 prints evicted unsigned, wrapped ~2^54 KiB).
     pub evicted_vram: Option<u64>,
     pub pdev: Option<String>,
 }
@@ -169,8 +169,8 @@ struct Fds {
     since_scan: Option<u32>,
 }
 
-/// Whether a read scans the whole fdinfo directory: the first, every twelfth after a scan found no file for the card, every 120th.
-/// Under Wine a full scan took 287-294 ms against 1.6 ms for the kept files.
+/// whether a read scans the whole fdinfo directory: the first, every twelfth after a scan found no file for the card, every 120th.
+/// under Wine a full scan took 287-294 ms against 1.6 ms for the kept files.
 fn scan_due(fds: &Fds) -> bool {
     match fds.since_scan {
         None => true,
@@ -352,7 +352,7 @@ pub(crate) fn device(pdev: &str) -> Option<Device> {
     })
 }
 
-/// How close the kernel's RAM side for the card may come to its cap before it is said: command
+/// how close the kernel's RAM side for the card may come to its cap before it is said: command
 /// submissions fail when an evicted buffer cannot be validated back into it.
 pub(crate) fn margin(total: u64) -> u64 {
     (total / 16).max(1 << 30)
@@ -503,18 +503,18 @@ pub(crate) fn device_budget() -> Option<(u64, u64)> {
     (budget > 0).then_some((used, budget))
 }
 
-/// The generation of the active device, without creating a context.
+/// the generation of the active device, without creating a context.
 pub fn device_generation() -> Option<morfin_shader::HostGfx> {
     crate::console_side::context()?.host().generation()
 }
 
-/// The PCI vendor ID of the selected physical device, for host probes that need it without a
+/// the PCI vendor ID of the selected physical device, for host probes that need it without a
 /// vendor-specific sysfs tree (a proprietary NVIDIA driver publishes no `drm-pdev` fdinfo).
 pub fn device_vendor_id() -> Option<u32> {
     Some(crate::console_side::context()?.vendor_id)
 }
 
-/// The PCI slot of the selected physical device, in the kernel's `0000:03:00.0` form. Host probes
+/// the PCI slot of the selected physical device, in the kernel's `0000:03:00.0` form. host probes
 /// can compare it with a card's `drm-pdev` and skip a stale card: a hybrid host may keep the
 /// display iGPU in fdinfo while the title runs on a discrete GPU whose `/dev/nvidia*` nodes carry
 /// no `drm-pdev` at all.
@@ -529,17 +529,17 @@ pub(crate) struct Cpu {
     pub window_ns: u64,
 }
 
-/// One of the busiest threads: what names it, its role and its share of one CPU over the window.
+/// one of the busiest threads: what names it, its role and its share of one CPU over the window.
 #[derive(Clone, Default)]
 pub(crate) struct CpuThread {
     pub tid: u32,
-    /// The title's own description, or the host's name; empty when only the role and tid say which.
+    /// the title's own description, or the host's name; empty when only the role and tid say which.
     pub name: String,
     pub class: &'static str,
     pub percent: f32,
 }
 
-/// The title's description, else the host's registration; a title thread it named nothing stays empty.
+/// the title's description, else the host's registration; a title thread it named nothing stays empty.
 fn thread_name(
     description: Option<String>,
     class: Option<morfin_linux::thread::Class>,

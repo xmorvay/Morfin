@@ -94,14 +94,14 @@ pub struct ResultsSettings {
     pub shader_object_cache: Option<String>,
 }
 
-/// Frozen report data with sanitized session and run metadata.
+/// frozen report data with sanitized session and run metadata.
 #[derive(Debug)]
 pub struct Results {
     pub rush_hour: Option<morfin_heart::measurement::rush_hour::Breakdown>,
     pub origin: BenchmarkOrigin,
     pub samples: Vec<FrameSample>,
     pub windows: Vec<SegmentWindow>,
-    /// A previous run with comparable settings.
+    /// a previous run with comparable settings.
     pub previous: Option<Summary>,
     pub system: SystemInfo,
     pub settings: ResultsSettings,
@@ -129,7 +129,7 @@ impl Report {
     }
 }
 
-/// Figures derived from the same measured intervals as the summary, with no new measurement.
+/// figures derived from the same measured intervals as the summary, with no new measurement.
 #[derive(Debug)]
 struct Detail {
     p95_frame_ms: Option<f64>,
@@ -159,7 +159,7 @@ impl Histogram {
     fn new(frame_ns: &[u64]) -> Self {
         let cutoff_rank = frame_ns.len() - frame_ns.len() / 1000;
         let cutoff = frame_ns[cutoff_rank - 1];
-        // The axis opens at the same lower band bound the graphs use, so a repeat present below it
+        // the axis opens at the same lower band bound the graphs use, so a repeat present below it
         // lands in the underflow rather than stretching every bin.
         let floor = band_ns(frame_ns, 0.05).unwrap_or(cutoff);
         let floor = (floor / 1_000_000 * 1_000_000).min(cutoff.saturating_sub(1_000_000));
@@ -245,8 +245,8 @@ fn sorted_ns(values: impl IntoIterator<Item = u64>) -> Vec<u64> {
     values
 }
 
-/// Percentile rank that keeps the extreme ends out of a band: `floor(share * (len - 1))` of the
-/// ascending values. Only a window of one or two values has no interior to fall back on.
+/// percentile rank that keeps the extreme ends out of a band: `floor(share * (len - 1))` of the
+/// ascending values. only a window of one or two values has no interior to fall back on.
 fn band_rank(len: usize, share: f64) -> usize {
     (share * len.saturating_sub(1) as f64).floor() as usize
 }
@@ -255,7 +255,7 @@ fn band_ns(sorted: &[u64], share: f64) -> Option<u64> {
     sorted.get(band_rank(sorted.len(), share)).copied()
 }
 
-/// Nearest-rank percentile, the definition the core summary uses for p99 and p99.9.
+/// nearest-rank percentile, the definition the core summary uses for p99 and p99.9.
 fn percentile_ms(sorted: &[u64], share: f64) -> Option<f64> {
     if sorted.len() < 20 {
         return None;
@@ -269,7 +269,7 @@ fn mean_ms(values: &[u64]) -> Option<f64> {
         .then(|| values.iter().map(|&ns| ns as f64).sum::<f64>() / values.len() as f64 * 1e-6)
 }
 
-/// Arithmetic mean frame interval of one segment, inverted like the summary's mean FPS.
+/// arithmetic mean frame interval of one segment, inverted like the summary's mean FPS.
 fn segment_fps(samples: &[FrameSample], segment: Segment) -> Option<f64> {
     let (count, total) = samples
         .iter()
@@ -353,7 +353,7 @@ pub fn benchmark_results_visible() -> bool {
     VISIBLE.load(Ordering::Acquire)
 }
 
-/// Consumes a key-down edge from the title menu. The screen closes before the action runs.
+/// consumes a key-down edge from the title menu. the screen closes before the action runs.
 pub fn results_input(key: u8) -> Option<ResultsAction> {
     let (action, callback) = {
         let mut shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
@@ -830,14 +830,14 @@ const SMOOTHING_MS: u64 = 500;
 #[derive(Debug)]
 struct PlotColumn {
     x: i32,
-    /// Every value the column covers, for its p5–p95 band.
+    /// every value the column covers, for its p5–p95 band.
     values: Vec<f64>,
     mean: f64,
     connected: bool,
 }
 
 impl PlotColumn {
-    /// The p5–p95 band of the column, falling back to min–max when it holds fewer than three values.
+    /// the p5–p95 band of the column, falling back to min–max when it holds fewer than three values.
     fn band(&self) -> (f64, f64) {
         let values = &self.values;
         let last = values.len().saturating_sub(1);
@@ -1413,7 +1413,7 @@ fn draw_histogram(
         let x = at_x(tick);
         let label = tick_label(tick);
         let width = c.text_width(Font::Label, &label, 0);
-        // Keep the underflow's caption readable at narrow panels.
+        // keep the underflow's caption readable at narrow panels.
         if x + width / 2 >= below_center - below_half - px(4)
             && x - width / 2 <= below_center + below_half + px(4)
         {
@@ -1489,7 +1489,7 @@ mod tests {
             });
         }
         at = start;
-        // Mirrors the measured segment of a real export: a 26.6 ms median, a fast tail and four
+        // mirrors the measured segment of a real export: a 26.6 ms median, a fast tail and four
         // late presents each followed by a ~1.3 ms repeat present.
         let mut state = 0x2545_f491_4f6c_dd1d_u64;
         let mut unit = || {

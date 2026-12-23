@@ -1,12 +1,12 @@
-//! Drops a store to a function variable that a later store to it in the same block overwrites
-//! before anything reads it. Registers are function variables stored at every write, so a register
+//! drops a store to a function variable that a later store to it in the same block overwrites
+//! before anything reads it. registers are function variables stored at every write, so a register
 //! written twice in a block is stored twice.
 
 use std::collections::HashMap;
 
 use super::ops::*;
 
-/// Removes the overwritten stores from every function of a finished module.
+/// removes the overwritten stores from every function of a finished module.
 pub(super) fn drop_overwritten_stores(
     words: &mut Vec<u32>,
     owners: Option<&mut Vec<super::op_tally::Key>>,
@@ -70,7 +70,7 @@ fn instructions(words: &[u32], from: usize, to: usize) -> impl Iterator<Item = (
 }
 
 fn overwritten_in(words: &[u32], from: usize, to: usize, dead: &mut Vec<usize>) {
-    // Function variables whose id is used only as the pointer of a load or a store: nothing else
+    // function variables whose id is used only as the pointer of a load or a store: nothing else
     // reaches their memory (no access chain, no call argument, no copy).
     let mut vars = Vec::new();
     for (_, op, a) in instructions(words, from, to) {
@@ -101,9 +101,9 @@ fn overwritten_in(words: &[u32], from: usize, to: usize, dead: &mut Vec<usize>) 
             }
             continue;
         }
-        // Check only ID operands so literal words (component indices, GLSL.std.450 opcodes,
+        // check only ID operands so literal words (component indices, GLSL.std.450 opcodes,
         // memory/image operand masks, merge controls, group operations) never collide with low
-        // Function variable IDs and silently suppress dead-store elimination.
+        // function variable IDs and silently suppress dead-store elimination.
         let (before, after): (&[u32], &[u32]) = match op {
             OP_VARIABLE => (&a[..0], &a[..0]),
             OP_FUNCTION => (&a[..a.len().min(2)], a.get(3..).unwrap_or(&[])),
@@ -139,7 +139,7 @@ fn overwritten_in(words: &[u32], from: usize, to: usize, dead: &mut Vec<usize>) 
             escape(id);
         }
     }
-    // The last store to each variable in the current block, not read since.
+    // the last store to each variable in the current block, not read since.
     let mut pending: HashMap<u32, usize> = HashMap::new();
     for (at, op, a) in instructions(words, from, to) {
         match op {
@@ -191,7 +191,7 @@ mod tests {
 
     #[test]
     fn literal_operands_matching_function_var_id_do_not_suppress_dead_store_removal() {
-        // Use a low Function variable id (%6) that collides with common SPIR-V literal words
+        // use a low Function variable id (%6) that collides with common SPIR-V literal words
         // (component index, GLSL.std.450 opcode, memory alignment / operand mask, switch case,
         // image operand mask).
         let (ptr_ty, u32_ty, var, a, b, ext_set, comp, other_ptr, sampled, coord, lod) =
@@ -207,9 +207,9 @@ mod tests {
                 inst(OP_IMAGE_SAMPLE_EXPLICIT_LOD, &[u32_ty, 40, sampled, coord, var, lod]),
                 true,
             ),
-            // Real ID use in OpExtInst argument (e.g. Modf/Frexp pointer arg) must keep the store.
+            // real ID use in OpExtInst argument (e.g. Modf/Frexp pointer arg) must keep the store.
             ("OpExtInst id operand", inst(OP_EXT_INST, &[u32_ty, 40, ext_set, 35, a, var]), false),
-            // Real ID use as OpStore value operand must keep the store.
+            // real ID use as OpStore value operand must keep the store.
             ("OpStore value operand", inst(OP_STORE, &[other_ptr, var]), false),
         ];
 

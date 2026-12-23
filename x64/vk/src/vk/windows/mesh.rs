@@ -1,5 +1,5 @@
-//! Live geometry from the host's triangle pool. One workgroup per 32
-//! triangles. Never use the previous frame's packet for a missing submission.
+//! live geometry from the host's triangle pool. one workgroup per 32
+//! triangles. never use the previous frame's packet for a missing submission.
 use super::Composer;
 use crate::vk::descriptors::SamplerDesc;
 use crate::vk::{
@@ -85,8 +85,8 @@ impl World {
             layout: 0,
         };
         let err = |e: VkError| e.to_string();
-        // Use the same array layout, writes and binding ABI as the native
-        // D3D12.X renderer. This pass needs just one live slot per image type.
+        // use the same array layout, writes and binding ABI as the native
+        // D3D12.X renderer. this pass needs just one live slot per image type.
         this.set_layout = table::set_layout(ctx, LIVE_SLOTS).map_err(err)?;
         this.pool = table::pool(ctx, LIVE_SLOTS).map_err(err)?;
         this.set = table::allocate_set(ctx, this.pool, this.set_layout).map_err(err)?;
@@ -219,7 +219,7 @@ impl World {
             all,
             rw,
         );
-        // The mesh shader suppresses the entire draw on an incomplete
+        // the mesh shader suppresses the entire draw on an incomplete
         // packet; LOAD retains the reference frame in that case.
         c.begin_target(
             cmd,

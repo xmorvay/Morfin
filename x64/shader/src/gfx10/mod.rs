@@ -1,4 +1,4 @@
-//! Encodings by the top bits of the first dword:
+//! encodings by the top bits of the first dword:
 //!
 //! ```text
 //! 0xxxxxxx  VOP2; 0111111 VOP1; 0111110 VOPC
@@ -198,16 +198,16 @@ fn flow(inst: &Instruction, next: usize, len: usize) -> Result<Flow, ShaderError
         (Encoding::Sopp, "s_branch") => Flow::Jump(target()?),
         (Encoding::Sopp, name) if name.starts_with("s_cbranch_") => Flow::Branch(target()?),
         (Encoding::Sopk, "s_call_b64") => Flow::Branch(target()?),
-        // Indirect jump; `decode` resolves the compiler's far-jump form.
+        // indirect jump; `decode` resolves the compiler's far-jump form.
         (Encoding::Sop1, "s_setpc_b64") => Flow::Stop,
         _ => Flow::Next,
     })
 }
 
-/// Resolves the far jump compilers emit beyond the reach of a branch offset:
+/// resolves the far jump compilers emit beyond the reach of a branch offset:
 /// `s_getpc_b64 s[n:n+1]`, `s_add_u32|s_sub_u32 sn, sn, literal`, a carry
 /// into s(n+1), `s_setpc_b64 s[n:n+1]`, looking back over the straight-line
-/// run just decoded. Any other `s_setpc_b64` (e.g. a handover to the next
+/// run just decoded. any other `s_setpc_b64` (e.g. a handover to the next
 /// merged stage through registers) gives `None`.
 fn far_jump<'a>(
     before: impl Fn(usize) -> Option<&'a Instruction>,
@@ -230,7 +230,7 @@ fn far_jump<'a>(
             (Encoding::Sop2, Some(op @ ("s_add_u32" | "s_sub_u32")))
                 if sdst == n && ssrc0 == n && ssrc1 == 0xFF && delta.is_none() =>
             {
-                // The low dword of a signed 64-bit offset: a backward jump
+                // the low dword of a signed 64-bit offset: a backward jump
                 // adds a negative one (its high dword is -1).
                 let literal = i64::from(prev.words[1] as i32);
                 delta = Some(if op == "s_add_u32" { literal } else { -literal });
@@ -260,12 +260,12 @@ fn instruction(code: &[u8], offset: usize) -> Result<Instruction, ShaderError> {
     let w = word(0)?;
     let (encoding, opcode, len) = if w >> 31 == 0 {
         let src0 = w & 0x1FF;
-        // Literal constant, SDWA, DPP16, DPP8, DPP8 with fetch-inactive.
+        // literal constant, SDWA, DPP16, DPP8, DPP8 with fetch-inactive.
         let extra = usize::from(matches!(src0, 0xFF | 0xF9 | 0xFA | 0xE9 | 0xEA));
         match w >> 25 {
             0x3F => {
                 let opcode = (w >> 9) & 0xFF;
-                // These instructions do not read SRC0, even if it looks like an extension.
+                // these instructions do not read SRC0, even if it looks like an extension.
                 let len = if matches!(opcode, 0x00 | 0x1b | 0x41) { 1 } else { 1 + extra };
                 (Encoding::Vop1, opcode, len)
             }
@@ -331,7 +331,7 @@ fn instruction(code: &[u8], offset: usize) -> Result<Instruction, ShaderError> {
                 (w >> 16) & 0x7 | (word(1)? >> 21 & 1) << 3,
                 2,
             ),
-            // Bits 2:1 count extra dwords of non-sequential address registers.
+            // bits 2:1 count extra dwords of non-sequential address registers.
             0x3C => (
                 Encoding::Mimg,
                 (w >> 18) & 0x7F | (w & 1) << 7,
@@ -529,7 +529,7 @@ mod tests {
 
     #[test]
     fn follows_far_jumps_backward() {
-        // The compiler's backward far jump adds a negative offset: the low
+        // the compiler's backward far jump adds a negative offset: the low
         // dword as a 32-bit literal, the high dword as -1 with the carry.
         let code = [
             sopp(0x02, 1), // s_branch -> 8, past the jump target

@@ -160,7 +160,7 @@ mod tests {
 
     #[test]
     fn simplifies_trivial_phi_copy_and_identical_selection_merge() {
-        // Minimal valid-header SPIR-V module with:
+        // minimal valid-header SPIR-V module with:
         // - OpConstantTrue (id 4)
         // - OpConstant (id 5) = 42
         // - OpSelectionMerge %merge None; OpBranchConditional %4 %merge %merge

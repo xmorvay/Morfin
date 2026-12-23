@@ -1,4 +1,4 @@
-//! Notifications and completion point shared by the platform memory feeds.
+//! notifications and completion point shared by the platform memory feeds.
 use super::ffi::VkSemaphore;
 use std::sync::{
     Arc,
@@ -17,7 +17,7 @@ pub enum Change {
     },
     Fresh(u64, u64),
     Taken(u64, u64),
-    /// The CPU rewrote `[at, end)`, even where the bytes match the shadow.
+    /// the CPU rewrote `[at, end)`, even where the bytes match the shadow.
     Announced {
         at: u64,
         end: u64,

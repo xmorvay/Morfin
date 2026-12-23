@@ -108,7 +108,7 @@ struct Pool {
     origin: Origin,
     vram: bool,
     paged: bool,
-    /// Whether this pool's RAM pages are counted in the driver's `VK_EXT_memory_budget` heap usage (false for `radv_um` paged pools).
+    /// whether this pool's RAM pages are counted in the driver's `VK_EXT_memory_budget` heap usage (false for `radv_um` paged pools).
     in_driver_heap: bool,
     memory: u64,
     window: usize,
@@ -136,7 +136,7 @@ fn pages_of(bytes: u64, card: bool) -> Vec<Page> {
     ]
 }
 
-/// Also indexed by pool and offset, so `all_views` finds the views over a pool range without walking every view under unified memory's lock.
+/// also indexed by pool and offset, so `all_views` finds the views over a pool range without walking every view under unified memory's lock.
 #[derive(Default)]
 struct Views {
     by_at: BTreeMap<usize, (usize, u32, u64)>,
@@ -146,7 +146,7 @@ struct Views {
     tracked: bool,
 }
 
-/// One pool's views: those of at most `SHORT` bytes by `(offset, address)`, so the ones over a range
+/// one pool's views: those of at most `SHORT` bytes by `(offset, address)`, so the ones over a range
 /// start at most `SHORT` before it, and the longer ones, which are few, in a list.
 #[derive(Default)]
 struct PoolViews {
@@ -263,7 +263,7 @@ struct KeptCpu {
     len: usize,
     memory: u64,
     offset: u64,
-    /// The pools the CPU's view of the range shows, each pinned by one count of `views` until
+    /// the pools the CPU's view of the range shows, each pinned by one count of `views` until
     /// [`restore_gpu_identity`], so a title unmap cannot free them under the redirect.
     pools: Vec<u32>,
     shown: bool,
@@ -307,11 +307,11 @@ struct Um {
 unsafe impl Send for Um {}
 unsafe impl Sync for Um {}
 
-/// The card's address of title address 0: [`TitleMemory::card_base`] of the provider, stored once
-/// by `load` before any title memory exists. Zero, its value before then, is identity.
+/// the card's address of title address 0: [`TitleMemory::card_base`] of the provider, stored once
+/// by `load` before any title memory exists. zero, its value before then, is identity.
 static CARD_BASE: AtomicU64 = AtomicU64::new(0);
 
-/// Null stays null, so a zero address keeps meaning "none".
+/// null stays null, so a zero address keeps meaning "none".
 #[inline]
 pub fn to_gpu_va(va: u64) -> u64 {
     card_address(CARD_BASE.load(Ordering::Relaxed), va)
@@ -356,14 +356,14 @@ mod card_address_tests {
     }
 }
 
-/// Bytes of pages of ours that no pool in `state.pools` holds while the kernel may, per origin (as
+/// bytes of pages of ours that no pool in `state.pools` holds while the kernel may, per origin (as
 /// [`ORIGINS`] lists them), in RAM (`[0]`) or asked for the card (`[1]`) (#1741):
 /// - a pool being made: the driver makes every page, a buffer the kernel counts, before
 ///   `state.pools` holds the pool (the title's 6236 MiB pool of physical pages took up to 2 s on
 ///   an RX 7800 XT), and [`pool_to_card`]'s card copy before the swap;
 /// - the pages [`pool_to_card`] swapped out, until they are given back.
 ///
-/// Changed under the state lock where a pool goes in or its pages out, so [`accounts`] finds the
+/// changed under the state lock where a pool goes in or its pages out, so [`accounts`] finds the
 /// bytes in one place.
 static UNPOOLED: [[AtomicU64; 2]; ORIGINS.len()] = [const { [const { AtomicU64::new(0) }; 2] }; ORIGINS.len()];
 static STORES: Mutex<BTreeMap<(u64, usize), morfin_linux::mem::Store>> = Mutex::new(BTreeMap::new());
@@ -377,8 +377,8 @@ static COVER: [AtomicU64; PAGES / 64] = [const { AtomicU64::new(0) }; PAGES / 64
 static VIEWED: [AtomicU64; PAGES / 64] = [const { AtomicU64::new(0) }; PAGES / 64];
 static CARD: [AtomicU64; PAGES / 64] = [const { AtomicU64::new(0) }; PAGES / 64];
 static USED: [AtomicU64; PAGES / 64] = [const { AtomicU64::new(0) }; PAGES / 64];
-/// What the title asked of its memory, range by range: write-combined or write-back, and whether as the graphics heap (`XMemVirtualAlloc` flags `0x27`).
-/// A later ask over a range replaces the earlier one there.
+/// what the title asked of its memory, range by range: write-combined or write-back, and whether as the graphics heap (`XMemVirtualAlloc` flags `0x27`).
+/// a later ask over a range replaces the earlier one there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct AskedRange {
     len: usize,
@@ -484,12 +484,12 @@ pub fn cpu_only_holds(at: usize, len: usize) -> bool {
     crate::cpu_only::REGISTRY.holds(at, len)
 }
 
-/// Whether `[at, at + len)` is exactly one [`cpu_only`] reservation, as it stands registered now.
+/// whether `[at, at + len)` is exactly one [`cpu_only`] reservation, as it stands registered now.
 pub fn cpu_only_is(at: usize, len: usize) -> bool {
     crate::cpu_only::REGISTRY.is(at, len)
 }
 
-/// Whether any byte of `[at, at + len)` (at least one byte) touches a [`cpu_only`] reservation.
+/// whether any byte of `[at, at + len)` (at least one byte) touches a [`cpu_only`] reservation.
 pub fn cpu_only_touches(at: usize, len: usize) -> bool {
     crate::cpu_only::REGISTRY.touches(at, len)
 }
@@ -498,7 +498,7 @@ pub fn cpu_only_gone(at: usize, len: usize, why: &str) {
     if len == 0 || !crate::cpu_only::REGISTRY.touches(at, len) {
         return;
     }
-    // Under the state lock, as mappings decide (`cpu_only`): a mapping after this reveals itself.
+    // under the state lock, as mappings decide (`cpu_only`): a mapping after this reveals itself.
     let (gone, shown) = match get() {
         Some(um) => {
             let state = um.state();
@@ -605,8 +605,8 @@ pub(crate) fn own_leaving_reserve(bytes: usize) -> Option<usize> {
     own_leaving(None, bytes, true, false, card_reserve(), Origin::Images)
 }
 
-/// Memory of ours below 4 GiB that the card reads and the CPU only writes: on the card when it has room past twice the driver's headroom, else in RAM.
-/// Its 2 MiB pages are residency's after.
+/// memory of ours below 4 GiB that the card reads and the CPU only writes: on the card when it has room past twice the driver's headroom, else in RAM.
+/// its 2 MiB pages are residency's after.
 pub fn own_low_card(bytes: usize) -> Option<usize> {
     own_leaving(None, bytes, true, true, card_reserve(), Origin::Ours)
 }
@@ -705,18 +705,18 @@ pub fn disown(at: usize) {
     unsafe { mem::VirtualFree(at as *mut c_void, 0, mem::MEM_RELEASE) };
 }
 
-/// The least of the card's own memory the CPU must reach (resizable BAR) for title memory to live on the card.
-/// The launcher warns below it too, so the two agree on what "resizable BAR off" means.
+/// the least of the card's own memory the CPU must reach (resizable BAR) for title memory to live on the card.
+/// the launcher warns below it too, so the two agree on what "resizable BAR off" means.
 pub const CARD_REACH_MIN: u64 = 4 << 30;
 
 static CARD_UNREACHED: AtomicBool = AtomicBool::new(false);
 
-/// Whether the CPU reached too little of the card's memory, so title memory stays in RAM.
+/// whether the CPU reached too little of the card's memory, so title memory stays in RAM.
 pub fn card_unreached() -> bool {
     CARD_UNREACHED.load(Ordering::Relaxed)
 }
 
-/// Whether the card holds memory the CPU does not reach past `reached`: a small BAR on a discrete card,
+/// whether the card holds memory the CPU does not reach past `reached`: a small BAR on a discrete card,
 /// never an integrated one whose whole carve-out the CPU reaches.
 fn unreached(reached: u64, memory: &crate::vk::ffi::VkPhysicalDeviceMemoryProperties) -> bool {
     let local = memory.memoryHeaps[..memory.memoryHeapCount as usize]
@@ -734,7 +734,7 @@ mod unreached_tests {
 
     const MB: u64 = 1 << 20;
 
-    /// Heaps as RADV lists them: `(size, device_local)`.
+    /// heaps as RADV lists them: `(size, device_local)`.
     fn heaps(list: &[(u64, bool)]) -> VkPhysicalDeviceMemoryProperties {
         // SAFETY: a plain C struct of integers, all-zero is a valid value.
         let mut memory: VkPhysicalDeviceMemoryProperties = unsafe { std::mem::zeroed() };
@@ -751,10 +751,10 @@ mod unreached_tests {
         // RX 7700 XT, resizable BAR off: 12 GB card-only heap, 8 GB system heap, 256 MB visible heap.
         let off = heaps(&[(12016 * MB, true), (7949 * MB, false), (256 * MB, true)]);
         assert!(super::unreached(256 * MB, &off));
-        // An APU's 512 MB carve-out, all of which the CPU reaches.
+        // an APU's 512 MB carve-out, all of which the CPU reaches.
         let apu = heaps(&[(512 * MB, true), (7949 * MB, false)]);
         assert!(!super::unreached(512 * MB, &apu));
-        // A system heap larger than the visible one does not count: it is not the card's.
+        // a system heap larger than the visible one does not count: it is not the card's.
         let system_only = heaps(&[(256 * MB, true), (15898 * MB, false)]);
         assert!(!super::unreached(256 * MB, &system_only));
     }
@@ -777,13 +777,13 @@ fn card_memory_vk(memory: &crate::vk::ffi::VkPhysicalDeviceMemoryProperties) -> 
     Some(kind as u32)
 }
 
-/// The driver's givePages says its door can take pages back; an arena's door only declares the space.
+/// the driver's givePages says its door can take pages back; an arena's door only declares the space.
 const fn gives_pages(caps: bool, provider: ProviderFacts) -> bool {
     caps && provider.shows_device_memory
 }
 
 fn load() -> Result<Um, String> {
-    // Nothing else may map where the driver maps title pages with MAP_FIXED; `main` claims the space first, this covers tests and other binaries.
+    // nothing else may map where the driver maps title pages with MAP_FIXED; `main` claims the space first, this covers tests and other binaries.
     morfin_linux::mem::hold(morfin_linux::mem::SPACE).map_err(|why| format!("the title's addresses are not ours: {why}"))?;
     let ctx = crate::vk::VkContext::global().map_err(|e| e.to_string())?;
     let name = ctx.device_name.clone();
@@ -975,7 +975,7 @@ pub(crate) fn track_title_pages() {
     }
 }
 
-/// Outside `#[cfg(test)]`, only [`flush_and_snapshot_title_pages`] can construct this type.
+/// outside `#[cfg(test)]`, only [`flush_and_snapshot_title_pages`] can construct this type.
 pub(crate) struct TitlePageDelta {
     residency_version: u64,
     residency_delta: crate::title_memory::resident::Delta,
@@ -1022,7 +1022,7 @@ impl TitlePageDelta {
     }
 }
 
-/// Lock order: `views` (`um.state()`) -> the queue's lock (a leaf). The map and unmap paths stage their entries under `um.state()`,
+/// lock order: `views` (`um.state()`) -> the queue's lock (a leaf). the map and unmap paths stage their entries under `um.state()`,
 /// so a view a snapshot reads under it has its entry staged, being bound, or applied.
 fn flush_and_snapshot_views(
     queue: &binds::Pending,
@@ -1054,7 +1054,7 @@ fn flush_and_snapshot_views(
     }
 }
 
-/// A failed bind gives no delta: the caller keeps its old map and hands the error up.
+/// a failed bind gives no delta: the caller keeps its old map and hands the error up.
 pub(crate) fn flush_and_snapshot_title_pages(
     prev_residency: u64,
     prev_physical: u64,
@@ -1429,7 +1429,7 @@ impl Um {
         } else {
             morfin_linux::mem::Access::None
         };
-        // The table's shown bit waits for the caller, which publishes once the card's part is staged.
+        // the table's shown bit waits for the caller, which publishes once the card's part is staged.
         morfin_linux::mem::map_unpublished(at, len, store, offset, access).is_ok()
     }
 
@@ -1485,7 +1485,7 @@ fn pool_leaving(bytes: u64, combined: bool, paged: bool, spare: u64, origin: Ori
             unpooled.fetch_sub(bytes, Ordering::Relaxed);
             return None;
         };
-        // A pool of pages is outside the driver's `VK_EXT_memory_budget` heap usage.
+        // a pool of pages is outside the driver's `VK_EXT_memory_budget` heap usage.
         (0, window, cpu, card, false)
     } else {
         let (memory, window, vram) = um.memory(bytes, combined, origin)?;
@@ -1533,7 +1533,7 @@ fn pool_leaving(bytes: u64, combined: bool, paged: bool, spare: u64, origin: Ori
     Some((id as u32, cpu))
 }
 
-/// Where a pool of physical pages lives is chosen once, before the title first maps it: the card for write-combined memory, RAM for the rest. Nothing moves after.
+/// where a pool of physical pages lives is chosen once, before the title first maps it: the card for write-combined memory, RAM for the rest. nothing moves after.
 pub fn pool_to_card(id: u32) -> Option<usize> {
     let um = get()?;
     let state = um.state();
@@ -1607,7 +1607,7 @@ pub fn pool_to_card(id: u32) -> Option<usize> {
         page.asked = tick;
         page.how = Asked::BeforeMapped;
     }
-    // The new pages are the pool's now, and the old ones no pool's until `free_pool` gives them back.
+    // the new pages are the pool's now, and the old ones no pool's until `free_pool` gives them back.
     let old_pages = paged.then(|| unpooled_pages(&old));
     if let Some((card, ram)) = old_pages {
         let unpooled = &UNPOOLED[origin_index(origin)];
@@ -1630,7 +1630,7 @@ pub fn pool_to_card(id: u32) -> Option<usize> {
     Some(cpu)
 }
 
-/// It changes only while the pool has no view (`pool_to_card`).
+/// it changes only while the pool has no view (`pool_to_card`).
 pub fn store_of(id: u32) -> Option<morfin_linux::mem::Store> {
     let um = get()?;
     let key = {
@@ -1651,7 +1651,7 @@ pub fn pool_gone(id: u32) {
     };
     pool.dead = true;
     card(pool);
-    // The card's entries left by a page-mapping copy's hide go with the pool, each giving back its count.
+    // the card's entries left by a page-mapping copy's hide go with the pool, each giving back its count.
     let kept = take_card_kept_of(id);
     if let Some(Some(pool)) = state.pools.get_mut(id as usize) {
         pool.views -= kept.len() as u64;
@@ -1669,8 +1669,8 @@ pub fn pool_gone(id: u32) {
     if gone.is_none() && kept.is_empty() {
         return;
     }
-    // Flush deferred GPU VA updates before destroying the backing BO so no pending unmap/remap leaves a stale GPU page table entry.
-    // A pool the kept hides still wait for is freed when they bind.
+    // flush deferred GPU VA updates before destroying the backing BO so no pending unmap/remap leaves a stale GPU page table entry.
+    // a pool the kept hides still wait for is freed when they bind.
     let failed = flush_pending_reveals();
     if let Some(pool) = gone {
         if failed == 0 {
@@ -1710,7 +1710,7 @@ impl TitlePools {
     }
 }
 
-/// A pool let go of with views left counts until the last of them goes ([`pool_gone`]).
+/// a pool let go of with views left counts until the last of them goes ([`pool_gone`]).
 pub fn title_pool_bytes() -> TitlePools {
     let mut sum = TitlePools::default();
     let Some(um) = get() else {
@@ -1755,10 +1755,10 @@ fn map_timed(id: u32, offset: u64, len: usize, at: usize, protection: u32, title
     }
     let from = (pool.memory, if pool.paged { pool.window } else { 0 });
     let (_, mut dead_pools) = forget(&mut state, at, len);
-    // Before the show is staged, so a texture's hide of a kept range stages before it (`hide_card_kept`).
+    // before the show is staged, so a texture's hide of a kept range stages before it (`hide_card_kept`).
     dead_pools.extend(unkeep_card(&mut state, at, len).1);
     state.touched(at, len);
-    // Under the state lock: see `cpu_only`.
+    // under the state lock: see `cpu_only`.
     let cpu_only = crate::cpu_only::REGISTRY.holds(at, len);
     let shown = (protection == 0 && !counted) || {
         let _showing =
@@ -1772,7 +1772,7 @@ fn map_timed(id: u32, offset: u64, len: usize, at: usize, protection: u32, title
         }
         return false;
     }
-    // The card's part is staged under the state lock before the table's shown bit says the title shows it, so a reach that sees the bit sees the entry too.
+    // the card's part is staged under the state lock before the table's shown bit says the title shows it, so a reach that sees the bit sees the entry too.
     let step = crate::cpu_only::card_step(cpu_only, defer, true);
     let entry = shows(from, offset, at, len, binds::Shadow::Follows);
     let now = match step {
@@ -1841,27 +1841,27 @@ pub fn notify_mapped(at: u64, len: u64) {
     crate::console_side::notify_mapped(at, len);
 }
 
-/// A DirectStorage write at the pager's card address.
+/// a DirectStorage write at the pager's card address.
 pub fn pager_landed(at: u64, len: u64) {
     notify_mapped(at, len);
     writeback(at, len);
 }
 
-/// Invalidate earlier scans without forcing unchanged bytes over the card's copy.
+/// invalidate earlier scans without forcing unchanged bytes over the card's copy.
 pub fn rescan_cpu_writes() {
     if let Some(arena) = initialized().and_then(|um| um.door.arena()) {
         arena.invalidate_feed();
     }
 }
 
-/// Send the written range even if it matches the feed's CPU shadow.
+/// send the written range even if it matches the feed's CPU shadow.
 pub fn writeback(at: u64, len: u64) {
     if let Some(um) = initialized() {
         um.door.announce(at, at + len);
     }
 }
 
-/// Tells our images the title's CPU rewrote `[at, at + len)`, through every address that shows the same pool bytes:
+/// tells our images the title's CPU rewrote `[at, at + len)`, through every address that shows the same pool bytes:
 /// the title may write through one view and have the card read through another.
 pub fn rewritten_all_views(at: u64, len: u64) {
     if len == 0 {
@@ -1886,7 +1886,7 @@ pub fn rewritten_all_views(at: u64, len: u64) {
         }
         None => Vec::new(),
     };
-    // Without unified memory's lock: the textures' store is never taken under it.
+    // without unified memory's lock: the textures' store is never taken under it.
     if ranges.is_empty() {
         notify_mapped(at, len);
     }
@@ -2018,14 +2018,14 @@ fn unmap(at: usize, len: usize, defer: bool, title: bool) -> bool {
     let keeps = CARD_KEEPS.with(std::cell::Cell::get);
     let mut pieces = Vec::new();
     let (had_view, mut dead_pools) = forget_pieces(&mut state, at, len, keeps.then_some(&mut pieces));
-    // Under the state lock: see `cpu_only`.
+    // under the state lock: see `cpu_only`.
     let cpu_only = crate::cpu_only::REGISTRY.holds(at, len);
     let step = crate::cpu_only::card_step(cpu_only, defer, done && had_view);
-    // The card's page-table writes, not their count, are what a page-mapping copy costs at its queue point
-    // (#1010 P118), and a burst after an aim press hides about as many pages as it shows (#1985). The title
-    // reads no page it hid (the console faults there). Each part left on the card pins its pool, so the card
+    // the card's page-table writes, not their count, are what a page-mapping copy costs at its queue point
+    // (#1010 P118), and a burst after an aim press hides about as many pages as it shows (#1985). the title
+    // reads no page it hid (the console faults there). each part left on the card pins its pool, so the card
     // reads memory that is still ours until the address is shown again or the pool goes (`card_kept`).
-    // Texture pages are hidden as before: a retile of a hidden page reads zero.
+    // texture pages are hidden as before: a retile of a hidden page reads zero.
     let step = if keeps
         && dead_pools.is_empty()
         && matches!(step, crate::cpu_only::CardStep::Queue | crate::cpu_only::CardStep::Reveal)
@@ -2148,7 +2148,7 @@ fn show_image_pages_batch_with(
             let from = (pool.memory, if pool.paged { pool.window } else { 0 });
             prepared.push(Prepared { from, prot });
         }
-        // Pin all target pools under one lock so concurrent `free_pool` cannot destroy them while `show_as` and the one `bind` run.
+        // pin all target pools under one lock so concurrent `free_pool` cannot destroy them while `show_as` and the one `bind` run.
         for e in entries {
             if let Some(Some(pool)) = state.pools.get_mut(e.id as usize) {
                 pool.views += 1;
@@ -2185,7 +2185,7 @@ fn show_image_pages_batch_with(
         {
             let mut state = state_lock.lock().unwrap_or_else(|e| e.into_inner());
             for (i, e) in entries.iter().enumerate() {
-                // Keep `pool.views` pinned for any entry whose rollback `hide_as` failed: `free_pool` must not destroy a BO RADV's alias table still references.
+                // keep `pool.views` pinned for any entry whose rollback `hide_as` failed: `free_pool` must not destroy a BO RADV's alias table still references.
                 if stuck[i] {
                     continue;
                 }
@@ -2213,7 +2213,7 @@ fn show_image_pages_batch_with(
         for e in entries {
             dead_pools.extend(unkeep_card(&mut state, e.at, e.len).1);
         }
-        // Staged under the state lock before the shown bit is set; images are read through their image, so their pages' shadow reads zero.
+        // staged under the state lock before the shown bit is set; images are read through their image, so their pages' shadow reads zero.
         let runs = entries.iter().zip(&prepared);
         let order =
             stage_now_in(waiting, runs.map(|(e, prep)| shows(prep.from, e.offset, e.at, e.len, binds::Shadow::Zero)));
@@ -2352,7 +2352,7 @@ pub(crate) fn hide_image_pages(at: usize, len: usize) -> bool {
     )
 }
 
-/// Redirects the card's view of `[at, at + len)` to `memory` from `offset` in place (`AMDGPU_VA_OP_REPLACE`); the title's CPU mapping is unchanged.
+/// redirects the card's view of `[at, at + len)` to `memory` from `offset` in place (`AMDGPU_VA_OP_REPLACE`); the title's CPU mapping is unchanged.
 /// `at`, `offset` and `len` are whole 64 KiB pages and every byte of the range must be shown to the title; a range already redirected in part is refused.
 pub fn map_gpu_only_keep_cpu(memory: u64, offset: u64, len: usize, at: usize) -> bool {
     let Some(um) = get() else {
@@ -2380,7 +2380,7 @@ pub fn map_gpu_only_keep_cpu(memory: u64, offset: u64, len: usize, at: usize) ->
     )
 }
 
-/// Undoes [`map_gpu_only_keep_cpu`] for the range redirected at `at` (`len` as given). False when no redirect starts there or the driver refused.
+/// undoes [`map_gpu_only_keep_cpu`] for the range redirected at `at` (`len` as given). false when no redirect starts there or the driver refused.
 pub fn restore_gpu_identity(at: usize, len: usize) -> bool {
     let Some(um) = get() else {
         return false;
@@ -2430,8 +2430,8 @@ pub fn pager_memory(bytes: usize) -> Option<(u64, usize)> {
     um.mapped_memory(bytes as u64, um.vram?, crate::footprint::Site::PagerSlab)
 }
 
-/// Device-local, exportable, mapped memory from the host-visible card type (resizable BAR): `(VkDeviceMemory, CPU address)`.
-/// None without room or where the driver shows no memory of ours at title addresses.
+/// device-local, exportable, mapped memory from the host-visible card type (resizable BAR): `(VkDeviceMemory, CPU address)`.
+/// none without room or where the driver shows no memory of ours at title addresses.
 pub fn card_memory_for_keep_cpu(bytes: usize, site: crate::footprint::Site) -> Option<(u64, usize)> {
     let um = get()?;
     keep_cpu_memory(um.provider, || um.card_memory(bytes as u64, Origin::Ours, site))
@@ -2441,7 +2441,7 @@ fn keep_cpu_memory(provider: ProviderFacts, make: impl FnOnce() -> Option<(u64, 
     if provider.shows_device_memory { make() } else { None }
 }
 
-/// A `VkBuffer` over the first `bytes` of `memory`, exported as opaque fd and bound at offset 0; destroy it before the memory is freed.
+/// a `VkBuffer` over the first `bytes` of `memory`, exported as opaque fd and bound at offset 0; destroy it before the memory is freed.
 pub fn keep_cpu_buffer(memory: u64, bytes: u64, usage: u32) -> Option<u64> {
     use crate::vk::ffi::*;
     let um = get()?;
@@ -2452,7 +2452,7 @@ pub fn keep_cpu_buffer(memory: u64, bytes: u64, usage: u32) -> Option<u64> {
         pNext: std::ptr::null(),
         handleTypes: VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT,
     };
-    // Pager copies and descriptor uploads can run on either graphics or compute.
+    // pager copies and descriptor uploads can run on either graphics or compute.
     let info = crate::vk::context::buffer_create_info(bytes, usage, &ctx.shared_families, (&raw const external).cast());
     let mut buffer = VK_NULL_HANDLE;
     if unsafe { (ctx.dev.create_buffer)(ctx.device, &info, std::ptr::null(), &mut buffer) } != VK_SUCCESS {
@@ -2469,7 +2469,7 @@ pub fn keep_cpu_buffer(memory: u64, bytes: u64, usage: u32) -> Option<u64> {
     Some(buffer)
 }
 
-/// Destroys a buffer [`keep_cpu_buffer`] made, before its memory is freed.
+/// destroys a buffer [`keep_cpu_buffer`] made, before its memory is freed.
 pub fn destroy_keep_cpu_buffer(buffer: u64) {
     let Ok(ctx) = crate::vk::VkContext::global() else {
         return;
@@ -2579,7 +2579,7 @@ fn map_gpu_only_keep_cpu_with(
             return false;
         }
     };
-    // Pinned and recorded before the lock is let go, so a title unmap cannot free the pools and a second redirect is refused.
+    // pinned and recorded before the lock is let go, so a title unmap cannot free the pools and a second redirect is refused.
     pin_pools(&mut state, &pools);
     state.kept.insert(at, KeptCpu { len, memory, offset, pools, shown: false, broken: false });
     drop(state);
@@ -2646,13 +2646,13 @@ fn whole_grains(pool: &Pool, offset: u64, len: u64) -> bool {
     len != 0 && offset.is_multiple_of(GRAIN) && end.is_some_and(|end| end <= pool.bytes && (end % GRAIN == 0 || end == pool.bytes))
 }
 
-/// Gives the whole 2 MiB pages `[offset, offset + len)` of a pool back to the system: what they held is gone.
-/// The driver refuses the range whole when any address still shows part of it.
+/// gives the whole 2 MiB pages `[offset, offset + len)` of a pool back to the system: what they held is gone.
+/// the driver refuses the range whole when any address still shows part of it.
 pub(crate) fn give_image_pages(id: u32, offset: u64, len: u64) -> bool {
     let Some(um) = get() else {
         return false;
     };
-    // The state's lock is not held over the driver's call (closing buffers takes milliseconds); the caller owns the range meanwhile and the driver refuses a give while an address shows part of it.
+    // the state's lock is not held over the driver's call (closing buffers takes milliseconds); the caller owns the range meanwhile and the driver refuses a give while an address shows part of it.
     let (window, want_card) = {
         let state = um.state();
         let Some(Some(pool)) = state.pools.get(id as usize) else {
@@ -2668,7 +2668,7 @@ pub(crate) fn give_image_pages(id: u32, offset: u64, len: u64) -> bool {
         return false;
     }
     if um.request(um.anchor, offset, len, window, 0, GIVE).is_err() {
-        // Refused before anything closed, or stopped part way: the second leaves pages without a buffer that we count as held, so they are made again.
+        // refused before anything closed, or stopped part way: the second leaves pages without a buffer that we count as held, so they are made again.
         if um.request(um.anchor, offset, len, window, 0, TAKE | if want_card { ON_CARD } else { 0 }).is_err() {
             tracing::warn!(id, offset, len, "unified memory: pages of a pool neither given back nor made again");
         }
@@ -2688,7 +2688,7 @@ pub(crate) fn give_image_pages(id: u32, offset: u64, len: u64) -> bool {
 }
 
 thread_local! {
-    /// Where this thread's last [`take_image_pages`] spent its time, in µs.
+    /// where this thread's last [`take_image_pages`] spent its time, in µs.
     static TAKE_PARTS: std::cell::Cell<[u64; 3]> = const { std::cell::Cell::new([0; 3]) };
 }
 
@@ -2786,7 +2786,7 @@ pub fn addressed_buffer(ctx: &crate::vk::VkContext, size: u64) -> Option<u64> {
         usage |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR
             | VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
     }
-    // Title draws and compute read the same addresses that a prologue or a copy writes.
+    // title draws and compute read the same addresses that a prologue or a copy writes.
     let info = crate::vk::context::buffer_create_info(size, usage, &ctx.shared_families, std::ptr::null());
     let mut buffer = VK_NULL_HANDLE;
     let made = unsafe { (ctx.dev.create_buffer)(ctx.device, &info, std::ptr::null(), &mut buffer) };
@@ -2889,7 +2889,7 @@ pub fn identity_memory_at(at: u64, len: u64) -> Option<(u64, u64, u32)> {
         .map(|&(base, memory)| (memory, at - base, *kind))
 }
 
-/// The title address of `offset` in `memory`, when `memory` is an identity window.
+/// the title address of `offset` in `memory`, when `memory` is an identity window.
 pub(crate) fn identity_address_of(memory: u64, offset: u64) -> Option<u64> {
     let um = get()?;
     um.identity.0.iter().find(|&&(_, window)| window == memory).and_then(|&(base, _)| base.checked_add(offset))
@@ -2914,18 +2914,18 @@ pub enum Keep {
     LinearReadback,
 }
 
-/// Each mark's address, length and where it is kept, by id.
+/// each mark's address, length and where it is kept, by id.
 type Marks = BTreeMap<u64, (usize, usize, Keep)>;
 
 static MARKS: Mutex<(u64, Marks)> = Mutex::new((0, BTreeMap::new()));
 static TICK: AtomicU32 = AtomicU32::new(1);
-/// Title address ranges whose memory another owner places, `(at, len)`: residency never moves the pages shown
+/// title address ranges whose memory another owner places, `(at, len)`: residency never moves the pages shown
 /// there to the card, and sends back the ones it put there ([`placed_by_owner`]).
 static OWNED: Mutex<Vec<(usize, usize)>> = Mutex::new(Vec::new());
 
 /// `[at, at + len)` is placed by its owner, not by residency: the NV05 pager's windows with placed chunks in
 /// card memory, where window A is the RAM the CPU reads and window B's card memory is bound and filled by the
-/// pager. A page shown there stays where its pool put it; one residency moved to the card goes back to RAM.
+/// pager. a page shown there stays where its pool put it; one residency moved to the card goes back to RAM.
 pub fn placed_by_owner(at: usize, len: usize) {
     if len != 0 {
         OWNED.lock().unwrap_or_else(|e| e.into_inner()).push((at, len));
@@ -2935,7 +2935,7 @@ pub fn placed_by_owner(at: usize, len: usize) {
 pub(crate) fn tick() -> u32 {
     TICK.load(Ordering::Relaxed)
 }
-/// Residency's info lines so far: moves of pages not under a keep-cpu redirect, moves of pages under one,
+/// residency's info lines so far: moves of pages not under a keep-cpu redirect, moves of pages under one,
 /// and passes that refused pages under one.
 static MOVE_LINES: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
 static PRESSED: AtomicBool = AtomicBool::new(false);
@@ -3012,13 +3012,13 @@ pub(crate) struct Account {
     pub vulkan_ram: u64,
     pub live_vulkan_card: u64,
     pub live_vulkan_ram: u64,
-    /// Pages no pool holds yet or any more ([`UNPOOLED`]), asked for the card and in RAM: in none
-    /// of the above. The kernel holds anything from none to all of them, the card's in VRAM or GTT.
+    /// pages no pool holds yet or any more ([`UNPOOLED`]), asked for the card and in RAM: in none
+    /// of the above. the kernel holds anything from none to all of them, the card's in VRAM or GTT.
     pub unpooled_card: u64,
     pub unpooled_ram: u64,
 }
 
-/// A pool of pages' bytes on the card and in RAM, as [`account_page`] has them; given pages are in
+/// a pool of pages' bytes on the card and in RAM, as [`account_page`] has them; given pages are in
 /// neither.
 fn unpooled_pages(pool: &Pool) -> (u64, u64) {
     let mut a = Account::default();
@@ -3306,7 +3306,7 @@ struct Run {
     window: usize,
     offset: u64,
     len: u64,
-    /// Sent back to RAM because a keep-cpu redirect covers part of its pages' span.
+    /// sent back to RAM because a keep-cpu redirect covers part of its pages' span.
     kept: bool,
 }
 
@@ -3571,19 +3571,19 @@ struct Pick {
 
 #[derive(Default)]
 struct Snapshot {
-    /// Live paged pools: `(want_card, bytes, window, pages, origin)`.
+    /// live paged pools: `(want_card, bytes, window, pages, origin)`.
     pools: Vec<PoolSnapshot>,
     views: ViewMap,
-    /// Keep-cpu redirects not broken, `(at, len)`: the card reads memory of ours there, the CPU the pools' pages.
+    /// keep-cpu redirects not broken, `(at, len)`: the card reads memory of ours there, the CPU the pools' pages.
     kept: Vec<(usize, usize)>,
-    /// Ranges another owner places ([`placed_by_owner`]): their pages are left as the redirects' are.
+    /// ranges another owner places ([`placed_by_owner`]): their pages are left as the redirects' are.
     owned: Vec<(usize, usize)>,
 }
 
-/// What one residency pass decides.
+/// what one residency pass decides.
 #[derive(Default)]
 struct Picked {
-    /// Card pages of pools that start in RAM, so residency put them there, sent back because a keep-cpu redirect
+    /// card pages of pools that start in RAM, so residency put them there, sent back because a keep-cpu redirect
     /// covers part of their span: the card reads other memory there and the CPU would read them over the BAR.
     kept_down: Vec<Pick>,
     down: Vec<Pick>,
@@ -3595,7 +3595,7 @@ struct Picked {
     deferred: u64,
 }
 
-/// Each `(pool, page)` that a view under `[at, at + len)` shows, part of it or all.
+/// each `(pool, page)` that a view under `[at, at + len)` shows, part of it or all.
 fn pages_under(views: &ViewMap, at: usize, len: usize, mut f: impl FnMut(u32, u32, u64, u64)) {
     let end = at.saturating_add(len);
     for (&base, &(bytes, id, offset)) in views.range(..end).rev() {
@@ -3607,7 +3607,7 @@ fn pages_under(views: &ViewMap, at: usize, len: usize, mut f: impl FnMut(u32, u3
     }
 }
 
-/// Which pages residency moves this pass. `free` and `reserve` are the card heap's free bytes and the room it
+/// which pages residency moves this pass. `free` and `reserve` are the card heap's free bytes and the room it
 /// keeps; with `urgent` the pages marks keep on the card may go back to RAM too.
 fn pick_moves(
     snapshot: &Snapshot,
@@ -3695,7 +3695,7 @@ fn pick_moves(
     let mut union: Vec<(u64, u64)> = Vec::new();
     let mut picked = Picked::default();
     let mut wanted: Vec<Pick> = Vec::new();
-    // Ranked only when something has to leave the card: with room and nothing to move, a pass needs no page's class.
+    // ranked only when something has to leave the card: with room and nothing to move, a pass needs no page's class.
     let mut on_card: Vec<(u32, u32)> = Vec::new();
     let tight = free.saturating_sub(reserve).saturating_sub(held) < RESIDENCY_STEP;
     for (id, pool) in snapshot.pools.iter().enumerate() {
@@ -3703,8 +3703,8 @@ fn pick_moves(
             continue;
         };
         let id = id as u32;
-        // A pool that asked for the card gets its pages back once the card has room again, seen in use or not.
-        // The title's committed buffers are read by passes whose use is not noted: sent to RAM in a shortage
+        // a pool that asked for the card gets its pages back once the card has room again, seen in use or not.
+        // the title's committed buffers are read by passes whose use is not noted: sent to RAM in a shortage
         // they looked idle and stayed there after it ended, at about half the frame rate (#2534).
         let home = *want_card && !tight;
         for (i, page) in pages.iter().enumerate() {
@@ -3824,7 +3824,7 @@ fn pick_moves(
         let available = grow;
         let mut short = c.bytes as i64 - grow.max(0);
         while short > 0 {
-            // A page going home takes free room only: it has no use to show against a page on the card.
+            // a page going home takes free room only: it has no use to show against a page on the card.
             let earned = c.class == 2 || tick.wrapping_sub(c.last) <= RECENT_TICKS;
             let yields = |p: &Pick| {
                 earned
@@ -3852,7 +3852,7 @@ fn pick_moves(
     picked
 }
 
-/// The title addresses that views show `[from, to)` of a pool at, as `start-end` (end exclusive), at most four.
+/// the title addresses that views show `[from, to)` of a pool at, as `start-end` (end exclusive), at most four.
 fn shown_at(views: impl Iterator<Item = (usize, usize, u64)>, from: u64, to: u64) -> String {
     let mut out: Vec<(u64, u64)> = views
         .filter_map(|(at, bytes, offset)| {
@@ -3869,12 +3869,12 @@ fn shown_at(views: impl Iterator<Item = (usize, usize, u64)>, from: u64, to: u64
     if text.is_empty() { "in no view".to_owned() } else { text.join(" ") }
 }
 
-/// Whether the `n`th line of a kind is written: the first 64, then each power of two.
+/// whether the `n`th line of a kind is written: the first 64, then each power of two.
 fn line_due(n: u64) -> bool {
     n <= 64 || n.is_power_of_two()
 }
 
-/// One line for a residency pass that left pages in RAM for a keep-cpu redirect over them (rate limited).
+/// one line for a residency pass that left pages in RAM for a keep-cpu redirect over them (rate limited).
 fn tell_refused(snapshot: &Snapshot, refused: &[Pick]) {
     let n = MOVE_LINES[2].fetch_add(1, Ordering::Relaxed) + 1;
     if !line_due(n) {
@@ -4211,7 +4211,7 @@ fn origin_index(origin: Origin) -> usize {
 
 const VA_STRIPES: u32 = 64;
 const VA_STRIPE_SHIFT: u32 = 25; // 32 MiB per stripe, matching RADV_AMDGPU_UM_VA_STRIPE_SHIFT
-/// The most VA stripes one `bind` call locks, so a wide flush does not hold all 64 stripes across concurrent maps.
+/// the most VA stripes one `bind` call locks, so a wide flush does not hold all 64 stripes across concurrent maps.
 const MAX_BIND_STRIPES: u32 = 4;
 const MAX_WAITING: usize = 64;
 
@@ -4240,7 +4240,7 @@ fn va_stripes_mask(at: usize, len: usize) -> u64 {
 
 static WAITING: binds::Pending = binds::Pending::new();
 
-/// The 64 KiB pages the last applied `bind` showed pages at; written only by [`bound`], under the lock the entries leave [`WAITING`] under.
+/// the 64 KiB pages the last applied `bind` showed pages at; written only by [`bound`], under the lock the entries leave [`WAITING`] under.
 static BOUND: [AtomicU64; PAGES / 64] = [const { AtomicU64::new(0) }; PAGES / 64];
 
 fn bound(batch: &[binds::Bind]) {
@@ -4401,7 +4401,7 @@ fn bind_staged_in(
     bind: impl FnMut(&[binds::Bind]) -> Result<(), (usize, i32)>,
     on_bound: impl FnMut(&[binds::Bind]),
 ) -> bool {
-    // A queue point or a reach may have bound them first: then nothing of `order` waits, and that is success.
+    // a queue point or a reach may have bound them first: then nothing of `order` waits, and that is success.
     if flush_waiting_in(waiting, None, |o| o == order, bind, on_bound) == 0 {
         drop(DeferredPoolFree(dead));
         return true;
@@ -4418,7 +4418,7 @@ fn bind_staged(order: binds::Order, dead: Vec<Pool>, site: bind_stats::Site) -> 
     bind_staged_in(&WAITING, order, dead, bind, bound)
 }
 
-/// Entries a mapping thread staged to bind at once are bound here too: `card_shows` counts them as shown from staging,
+/// entries a mapping thread staged to bind at once are bound here too: `card_shows` counts them as shown from staging,
 /// so work submitted before their own `bind` must not run ahead of them.
 pub fn flush_pending_reveals() -> u64 {
     flush_waiting(None, |_| true, bind_stats::Why::Other)
@@ -4428,8 +4428,8 @@ pub fn flush_at_queue_point() -> u64 {
     flush_waiting(None, |_| true, bind_stats::Why::QueuePoint)
 }
 
-/// Binds the entries waiting over `[at, at + len)`, the lists of mapping threads included.
-/// Returns the number of pages left waiting after a refused bind.
+/// binds the entries waiting over `[at, at + len)`, the lists of mapping threads included.
+/// returns the number of pages left waiting after a refused bind.
 pub fn flush_pending_reveals_overlapping(at: usize, len: usize) -> u64 {
     flush_waiting(Some((at, len)), |_| true, bind_stats::Why::Other)
 }
@@ -4509,7 +4509,7 @@ pub fn show_pages(id: u32, offset: u64, len: usize, at: usize) -> bool {
 }
 
 /// [`show_pages`] for consecutive title addresses whose `pieces` `(pool, offset, bytes)` follow each other virtually.
-/// Returns how many leading pieces were shown; the next was refused and nothing after it touched.
+/// returns how many leading pieces were shown; the next was refused and nothing after it touched.
 pub fn show_span(at: usize, pieces: &[(u32, u64, usize)]) -> usize {
     let one_by_one = || {
         let mut to = at;
@@ -4566,7 +4566,7 @@ pub fn hide_pages(at: usize, len: usize, by: crate::console_side::Hider) -> bool
     }
     let deferred = is_deferred();
     mark(&VIEWED, at, len, false);
-    // Before `unmap` takes the state lock: the texture spans have their own.
+    // before `unmap` takes the state lock: the texture spans have their own.
     let keep = by == crate::console_side::Hider::Copy && !crate::console_side::texture_in(at as u64, len as u64);
     let was = CARD_KEEPS.with(|c| c.replace(keep));
     let done = unmap(at, len, deferred, true);
@@ -4575,20 +4575,20 @@ pub fn hide_pages(at: usize, len: usize, by: crate::console_side::Hider) -> bool
 }
 
 thread_local! {
-    /// A page-mapping copy's hide of buffer pages: the card keeps its entry (`unmap`).
+    /// a page-mapping copy's hide of buffer pages: the card keeps its entry (`unmap`).
     static CARD_KEEPS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// The ranges whose hide `unmap` left on the card, by address: their length and the pool the card still
-/// reads there. Each holds one count of that pool's `views`, so no pool is freed while the card shows it.
-/// Taken under the state lock where both are held; the lock order is the state, then this, then `WAITING`.
+/// the ranges whose hide `unmap` left on the card, by address: their length and the pool the card still
+/// reads there. each holds one count of that pool's `views`, so no pool is freed while the card shows it.
+/// taken under the state lock where both are held; the lock order is the state, then this, then `WAITING`.
 static CARD_KEPT_AT: Mutex<BTreeMap<usize, (usize, u32)>> = Mutex::new(BTreeMap::new());
 
 fn card_kept_at() -> MutexGuard<'static, BTreeMap<usize, (usize, u32)>> {
     CARD_KEPT_AT.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Hides left on the card and their bytes, then the kept bytes later hidden because their pool went, a
+/// hides left on the card and their bytes, then the kept bytes later hidden because their pool went, a
 /// texture was placed over them, or their reservation was released.
 static CARD_KEPT: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
 
@@ -4602,7 +4602,7 @@ enum KeptHidden {
 fn card_kept(state: &mut State, pieces: &[(usize, usize, u32)]) {
     let mut kept = card_kept_at();
     for &(at, len, id) in pieces {
-        // The card still reads the old page there; what the title holds and `reach` check no longer count it as shown.
+        // the card still reads the old page there; what the title holds and `reach` check no longer count it as shown.
         mark(&BOUND, at, len, false);
         if let Some(Some(pool)) = state.pools.get_mut(id as usize) {
             pool.views += 1;
@@ -4635,8 +4635,8 @@ fn kept_hidden(why: KeptHidden, len: usize) {
     }
 }
 
-/// Cuts the kept ranges' parts over `at..at + len` out of the record and gives the pools back the counts
-/// they held: a range cut in two keeps one count per side. Under the state lock. A pool left with no view is
+/// cuts the kept ranges' parts over `at..at + len` out of the record and gives the pools back the counts
+/// they held: a range cut in two keeps one count per side. under the state lock. a pool left with no view is
 /// already dead (`pool_gone` takes a dying pool's kept ranges first), so it is returned for the caller to
 /// free once the card no longer shows it.
 fn unkeep_card(state: &mut State, at: usize, len: usize) -> (Vec<(usize, usize)>, Vec<Pool>) {
@@ -4678,8 +4678,8 @@ fn unkeep_card(state: &mut State, at: usize, len: usize) -> (Vec<(usize, usize)>
     (cut, dead)
 }
 
-/// Stages a hide of the kept ranges over `at..at + len` for the next queue point, which binds before any work
-/// that could read them is submitted; a later show at the same address stages after it and wins. The ranges
+/// stages a hide of the kept ranges over `at..at + len` for the next queue point, which binds before any work
+/// that could read them is submitted; a later show at the same address stages after it and wins. the ranges
 /// stay recorded, and keep their pools, until they are shown again or their pool goes.
 pub fn hide_card_kept(at: usize, len: usize) {
     let kept = card_kept_at();
@@ -4734,7 +4734,7 @@ pub fn span_gone(at: usize) -> Option<usize> {
     let mut state = um.state();
     let len = state.spans.remove(&at)?;
     recover(&state, at, len);
-    // The addresses may go to other memory now: the card stops reading the old pool's pages there first.
+    // the addresses may go to other memory now: the card stops reading the old pool's pages there first.
     let (cut, dead) = unkeep_card(&mut state, at, len);
     for &(at, len) in &cut {
         WAITING.stage(shows_nothing(at, len), binds::Order::Next, None);
@@ -4936,14 +4936,14 @@ pub fn unshown_reaches() -> u64 {
 }
 
 pub fn reach(what: &'static str, at: u64, len: u64) -> bool {
-    // A retile reads its source now: bind what waits over it first.
+    // a retile reads its source now: bind what waits over it first.
     if what == "a retile's source" && at != 0 {
         flush_pending_reveals_overlapping(at as usize, len.max(1) as usize);
     }
     if at != 0 && crate::cpu_only::REGISTRY.touches(at as usize, len as usize) {
         crate::cpu_only::reached(what, at, len);
     }
-    // The title's state first: a mapping stages its card entry before it publishes the shown bit.
+    // the title's state first: a mapping stages its card entry before it publishes the shown bit.
     let title = at != 0 && holds(at as usize, len.max(1) as usize);
     if at == 0 || get().is_none() || (inside(at as usize, len.max(1) as usize) && card_shows(at as usize, len.max(1) as usize)) {
         return true;
@@ -4963,7 +4963,7 @@ pub fn reach(what: &'static str, at: u64, len: u64) -> bool {
             "the card is given an address range past the title's window: nothing can be mapped for the card there"
         );
     } else if title {
-        // Title memory shows every page and the card does not, and no entry waits that would show it.
+        // title memory shows every page and the card does not, and no entry waits that would show it.
         let behind = CARD_BEHIND_REACHES.fetch_add(1, Ordering::Relaxed) + 1;
         if behind <= 32 || behind.is_power_of_two() {
             tracing::error!(
@@ -4976,7 +4976,7 @@ pub fn reach(what: &'static str, at: u64, len: u64) -> bool {
             );
         }
     } else if times.is_power_of_two() {
-        // Title memory does not map it either: the card reads zero there until the title maps it and the range is retiled again.
+        // title memory does not map it either: the card reads zero there until the title maps it and the range is retiled again.
         tracing::info!(
             what,
             at = format_args!("{at:#x}"),
@@ -5008,7 +5008,7 @@ pub fn shown_page_counts(at: usize, len: usize) -> (usize, usize) {
     (shown, total)
 }
 
-/// A span crossing pools can still be used directly when its whole GPU mirror exists.
+/// a span crossing pools can still be used directly when its whole GPU mirror exists.
 pub(crate) fn touches_card(at: usize, len: usize) -> bool {
     placed(at, len).card != 0
 }
@@ -5494,7 +5494,7 @@ mod tests {
                             record(&bound_pages, batch);
                             Ok(())
                         }, |_| {})?;
-                    // A map staged between the flush and the read: the snapshot has to flush again.
+                    // a map staged between the flush and the read: the snapshot has to flush again.
                     if !std::mem::replace(&mut staged_late, true) {
                         let (va, k) = (0x3000_0000, WRITES + LISTED);
                         let mut v = views.lock().unwrap();
@@ -5880,12 +5880,12 @@ mod tests {
 mod residency_tests {
     use super::*;
 
-    /// The pager's shape: each pool shown at window A for the CPU and window B for the card.
+    /// the pager's shape: each pool shown at window A for the CPU and window B for the card.
     const A: usize = 0x1_8040_0000;
     const B: usize = A + 0x6_0000_0000;
     const GIB: u64 = 1 << 30;
 
-    /// Pools of one 2 MiB page each, not asking for the card, pool `i` at `A + i * GRAIN` and `B + i * GRAIN`;
+    /// pools of one 2 MiB page each, not asking for the card, pool `i` at `A + i * GRAIN` and `B + i * GRAIN`;
     /// `card[i]` is where its page is now.
     fn pager(card: &[bool], kept: Vec<(usize, usize)>) -> Snapshot {
         let pools = card.iter().enumerate().map(|(i, &c)| Some((false, GRAIN, 0x10_0000_0000 + i * GRAIN as usize, pages_of(GRAIN, c), Origin::TitlePages))).collect();
@@ -5898,7 +5898,7 @@ mod residency_tests {
         Snapshot { pools, views, kept, owned: Vec::new() }
     }
 
-    /// Marks keeping each pool's whole B view on the card, as an in-place texture over it does.
+    /// marks keeping each pool's whole B view on the card, as an in-place texture over it does.
     fn on_card(pools: usize) -> Vec<(usize, usize, Keep)> {
         (0..pools).map(|i| (B + i * GRAIN as usize, GRAIN as usize, Keep::Card)).collect()
     }
@@ -5912,7 +5912,7 @@ mod residency_tests {
     #[test]
     fn a_page_the_card_reads_through_a_keep_cpu_redirect_stays_in_ram() {
         let free = 8 * GIB;
-        // Without the redirect, the marks over B move the page to the card: the residency the fix keeps.
+        // without the redirect, the marks over B move the page to the card: the residency the fix keeps.
         let open = pick_moves(
             &pager(&[false], Vec::new()),
             &on_card(1),
@@ -5926,7 +5926,7 @@ mod residency_tests {
         assert_eq!(open.up[0].class, 2);
         assert!(open.refused.is_empty());
 
-        // B bound to other card memory: the card never reads the page there, the CPU reads it at A.
+        // b bound to other card memory: the card never reads the page there, the CPU reads it at A.
         let kept = pick_moves(
             &pager(&[false], vec![(B, GRAIN as usize)]),
             &on_card(1),
@@ -5940,7 +5940,7 @@ mod residency_tests {
         assert_eq!(ids(&kept.refused), [0]);
         assert!(!kept.left_out);
 
-        // A redirect over only 64 KiB of the page's span refuses it too.
+        // a redirect over only 64 KiB of the page's span refuses it too.
         let part = pick_moves(
             &pager(&[false], vec![(B + GRAIN as usize - K64, K64)]),
             &on_card(1),
@@ -5957,7 +5957,7 @@ mod residency_tests {
     #[test]
     fn a_promoted_page_a_keep_cpu_redirect_comes_over_goes_back_to_ram() {
         let free = 8 * GIB;
-        // On the card with room to spare and no redirect: it stays.
+        // on the card with room to spare and no redirect: it stays.
         let open = pick_moves(
             &pager(&[true], Vec::new()),
             &on_card(1),
@@ -5987,7 +5987,7 @@ mod residency_tests {
         assert_eq!((runs[0].id, runs[0].offset, runs[0].len, runs[0].window), (0, 0, GRAIN, 0x10_0000_0000));
     }
 
-    /// Pools of one page each that asked for the card, as the title's committed buffers do, with no view and no mark.
+    /// pools of one page each that asked for the card, as the title's committed buffers do, with no view and no mark.
     fn committed(card: &[bool]) -> Snapshot {
         let pools = card.iter().enumerate().map(|(i, &c)| Some((true, GRAIN, 0x10_0000_0000 + i * GRAIN as usize, pages_of(GRAIN, c), Origin::TitleCommitted))).collect();
         Snapshot { pools, views: ViewMap::new(), kept: Vec::new(), owned: Vec::new() }
@@ -5995,12 +5995,12 @@ mod residency_tests {
 
     #[test]
     fn a_page_sent_to_ram_in_a_shortage_goes_home_when_the_card_has_room() {
-        // Long after its last noted use, with room past the reserve: it goes back.
+        // long after its last noted use, with room past the reserve: it goes back.
         let roomy = pick_moves(&committed(&[false, true]), &[], 10_000, 8 * GIB, GIB, 0, false);
         assert_eq!(ids(&roomy.up), [0]);
         assert!(roomy.down.is_empty());
 
-        // The card still short: it waits, and so does a page when the room is another process's dip.
+        // the card still short: it waits, and so does a page when the room is another process's dip.
         let short = pick_moves(&committed(&[false, true]), &[], 10_000, GIB + RESIDENCY_STEP - 1, GIB, 0, false);
         assert!(short.up.is_empty() && short.down.is_empty());
         let held = pick_moves(&committed(&[false, true]), &[], 10_000, 2 * GIB, GIB, GIB, false);
@@ -6016,13 +6016,13 @@ mod residency_tests {
 
     #[test]
     fn a_pool_without_a_redirect_is_still_promoted_beside_one_with_it() {
-        // Pool 0's B redirected, pool 1's not; both marked to stay on the card, both in RAM.
+        // pool 0's B redirected, pool 1's not; both marked to stay on the card, both in RAM.
         let snapshot = pager(&[false, false], vec![(B, GRAIN as usize)]);
         let picked = pick_moves(&snapshot, &on_card(2), 1, 8 * GIB, GIB, 0, false);
         assert_eq!(ids(&picked.up), [1]);
         assert_eq!(ids(&picked.refused), [0]);
 
-        // Both on the card: only the redirected one goes back.
+        // both on the card: only the redirected one goes back.
         let snapshot = pager(&[true, true], vec![(B, GRAIN as usize)]);
         let picked = pick_moves(&snapshot, &on_card(2), 1, 8 * GIB, GIB, 0, false);
         assert_eq!(ids(&picked.kept_down), [0]);
@@ -6041,8 +6041,8 @@ mod residency_tests {
     #[test]
     fn a_keep_cpu_redirect_leaves_what_the_pool_asked_for_and_refuses_or_sends_back_the_rest() {
         let free = 8 * GIB;
-        // One pool of one page shown at A and B: whether it asked for the card, whether its page is
-        // there, whether a redirect covers B, whether the pass is urgent. A pool that asked for the
+        // one pool of one page shown at A and B: whether it asked for the card, whether its page is
+        // there, whether a redirect covers B, whether the pass is urgent. a pool that asked for the
         // card gets no marks (its page is wanted for being shown and used just now, tick 1 against
         // its last use at 0); one that did not is marked to stay on the card over B.
         let cases = [
@@ -6067,7 +6067,7 @@ mod residency_tests {
     #[test]
     fn pages_in_an_owners_range_are_never_moved_to_the_card_and_come_back_when_they_were() {
         let free = 8 * GIB;
-        // Pools 0 and 1 in the owner's windows (A and B, as the pager gives them), pool 2 shown
+        // pools 0 and 1 in the owner's windows (A and B, as the pager gives them), pool 2 shown
         // only beyond them; all three marked to stay on the card, as card reads of chunks in RAM
         // blocks mark them.
         let owned = |card: &[bool]| {
@@ -6079,7 +6079,7 @@ mod residency_tests {
         let marks: Vec<(usize, usize, Keep)> =
             on_card(2).into_iter().chain([(B + 0x10_0000_0000 + 2 * GRAIN as usize, GRAIN as usize, Keep::Card)]).collect();
 
-        // In RAM: the owner's two are left there, the third moves as before.
+        // in RAM: the owner's two are left there, the third moves as before.
         let picked = pick_moves(
             &owned(&[false, false, false]),
             &marks,
@@ -6092,13 +6092,13 @@ mod residency_tests {
         assert_eq!(ids(&picked.up), [2]);
         assert_eq!(ids(&picked.refused), [0, 1]);
 
-        // Marks over window A alone (the CPU's view) are refused the same.
+        // marks over window A alone (the CPU's view) are refused the same.
         let at_a: Vec<(usize, usize, Keep)> = (0..2).map(|i| (A + i * GRAIN as usize, GRAIN as usize, Keep::Card)).collect();
         let picked = pick_moves(&owned(&[false, false, false]), &at_a, 1, free, GIB, 0, false);
         assert!(picked.up.is_empty());
         assert_eq!(ids(&picked.refused), [0, 1]);
 
-        // Already on the card (residency put them there): the owner's go back, the third stays.
+        // already on the card (residency put them there): the owner's go back, the third stays.
         let picked = pick_moves(&owned(&[true, true, true]), &marks, 1, free, GIB, 0, false);
         assert_eq!(ids(&picked.kept_down), [0, 1]);
         assert!(picked.down.is_empty() && picked.up.is_empty());

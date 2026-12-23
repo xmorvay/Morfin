@@ -15,13 +15,13 @@ use crate::vk::ffi::{
 };
 use crate::vk::image::{NativeImage, NativeImageDesc};
 
-/// A premultiplied RGBA8 frame supplied by an external mod overlay (e.g. Villain Wear).
+/// a premultiplied RGBA8 frame supplied by an external mod overlay (e.g. Villain Wear).
 pub struct ExternalFrame {
     pub width: u32,
     pub height: u32,
     pub generation: u64,
     pub rgba_premul: Arc<[u8]>,
-    /// Normalized `[left, top, right, bottom]` in `0..=1`; `[0.0, 0.0, 1.0, 1.0]` for full screen.
+    /// normalized `[left, top, right, bottom]` in `0..=1`; `[0.0, 0.0, 1.0, 1.0]` for full screen.
     pub placement: [f32; 4],
 }
 
@@ -30,7 +30,7 @@ pub type ExternalOverlayProvider = fn(u32, u32) -> Option<ExternalFrame>;
 static EXTERNAL_PROVIDERS: RwLock<Vec<ExternalOverlayProvider>> = RwLock::new(Vec::new());
 static HAS_EXTERNAL_PROVIDERS: AtomicBool = AtomicBool::new(false);
 
-/// Register an external mod overlay provider. Multiple mods may register concurrently;
+/// register an external mod overlay provider. multiple mods may register concurrently;
 /// duplicate function pointers are ignored, and planes composite in registration order.
 pub fn register_external_overlay_provider(provider: ExternalOverlayProvider) {
     let mut list = EXTERNAL_PROVIDERS.write().unwrap_or_else(|e| e.into_inner());
@@ -40,7 +40,7 @@ pub fn register_external_overlay_provider(provider: ExternalOverlayProvider) {
     }
 }
 
-/// Alias for [`register_external_overlay_provider`], kept for compatibility.
+/// alias for [`register_external_overlay_provider`], kept for compatibility.
 pub fn set_external_overlay_provider(provider: ExternalOverlayProvider) {
     register_external_overlay_provider(provider);
 }

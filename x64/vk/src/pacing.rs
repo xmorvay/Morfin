@@ -1,28 +1,28 @@
-//! Frame pacing for the device's frame-interval methods (slots 78 to 81) and PresentX.
+//! frame pacing for the device's frame-interval methods (slots 78 to 81) and PresentX.
 //!
-//! The rate is kept where a present is authorised: PresentX's present is not handed to the screen before the one
+//! the rate is kept where a present is authorised: PresentX's present is not handed to the screen before the one
 //! before plus a cadence, so presents never come closer than that, after a stall as much as in steady state (no burst
-//! to catch up). A frame that comes early is authorised at its deadline on a fixed grid, so the rate is exact however
-//! late a sleep wakes; one that comes late is authorised when it came, and the next counts from there. With a screen
+//! to catch up). a frame that comes early is authorised at its deadline on a fixed grid, so the rate is exact however
+//! late a sleep wakes; one that comes late is authorised when it came, and the next counts from there. with a screen
 //! whose presentation engine tells when frames go out and a fixed refresh, each frame also gets a target refresh
 //! ([`schedule`]), and the cadence locks to a whole number of refreshes within a sixteenth of one.
 //!
-//! The title begins a frame at its pace wait (`gfxFrameTrace_PaceWait`), on another thread than the one that presents:
+//! the title begins a frame at its pace wait (`gfxFrameTrace_PaceWait`), on another thread than the one that presents:
 //! [`Policy::pace_sim_origin`] sleeps there so that the frame begins as late as it can and still be authorised on time
 //! (the work from there to PresentX learned). PresentX is authorised on the title's thread and held to its deadline
 //! all the same, whether a pace wait began its frame or not: on a variable refresh a frame shows when it comes, and
 //! without the hold uneven work in a frame reaches the screen (in spin at 30 fps, 37% of steps within 0.5 ms of the
-//! cadence, against 96% held). Origin waits are polls that hand out a token at once; a flip wait waits for its token's
+//! cadence, against 96% held). origin waits are polls that hand out a token at once; a flip wait waits for its token's
 //! present to be handed over, for every present authorised before it to be settled on the screen (no frame is queued
 //! behind one not shown: without it the title ran two frames further ahead, 76 ms from its frame's beginning to the
 //! first pixel in the start menu against 35), and for the card to be done with its present.
 //!
 //! `display.frame_latency = 2` moves the last of those back one frame: the flip wait of a frame waits for the card to
-//! be done with the present before, so the CPU records the next frame while the card draws the one before. The
+//! be done with the present before, so the CPU records the next frame while the card draws the one before. the
 //! presents, their cadence and the holds are unchanged, so the rate and the cap are; what is given up is the one
 //! frame of latency the card was never allowed to hold.
 //!
-//! Times are CLOCK_MONOTONIC nanoseconds; frame statistics carry the title's QueryPerformanceCounter.
+//! times are CLOCK_MONOTONIC nanoseconds; frame statistics carry the title's QueryPerformanceCounter.
 
 pub(crate) mod schedule;
 
@@ -41,31 +41,31 @@ use crate::settings::FrameStart;
 const ORIGIN: u32 = 0;
 const DISPLAY_FLIP: u32 = 2;
 const INFINITE: u32 = u32::MAX;
-/// A wait with this flag is a poll: the title's origin wait (timeout 0, flags 2).
+/// a wait with this flag is a poll: the title's origin wait (timeout 0, flags 2).
 const POLL: u32 = 2;
 const STAT_ORIGIN: u32 = 0x1000;
 const STAT_PRESENT: u32 = 0x10000;
-/// What a wait that timed out, or a poll of an event not yet come, returns.
+/// what a wait that timed out, or a poll of an event not yet come, returns.
 pub(crate) const TIMEOUT: HRESULT = S_FALSE;
 
 const HISTORY: usize = 64;
 const SIM_PENDING_MOST: usize = 4;
 const SIM_WORK_HISTORY: usize = 8;
-/// How long before a deadline a sleep stops sleeping and spins: a sleep wakes up to tens of microseconds late.
+/// how long before a deadline a sleep stops sleeping and spins: a sleep wakes up to tens of microseconds late.
 const SPIN_TAIL_NS: u64 = 150_000;
-/// The most a flip wait waits for the presents before it to be settled on the screen.
+/// the most a flip wait waits for the presents before it to be settled on the screen.
 const UNSHOWN_MOST_NS: u64 = 1_000_000_000;
-/// The most frames `display.frame_latency` may keep on the card: the swapchain's three images present the image of the
+/// the most frames `display.frame_latency` may keep on the card: the swapchain's three images present the image of the
 /// frame three before, whose fence has been waited for by then only while at most two frames are on the card (see
 /// `vk::swapchain`'s `FRAMES_IN_FLIGHT`).
 pub(crate) const MAX_FRAMES_ON_CARD: u32 = 2;
 
-/// The clock the policy keeps time with; tests use one they move by hand.
+/// the clock the policy keeps time with; tests use one they move by hand.
 pub(crate) trait Clock: Send + Sync {
     fn now(&self) -> u64;
-    /// Returns at `t` or after.
+    /// returns at `t` or after.
     fn sleep_until(&self, t: u64);
-    /// What the title's QueryPerformanceCounter reads now.
+    /// what the title's QueryPerformanceCounter reads now.
     fn qpc(&self) -> u64;
 }
 
@@ -80,7 +80,7 @@ impl Clock for System {
         crate::frame::monotonic_ns()
     }
 
-    /// Sleeps through the bulk of the span and spins its last [`SPIN_TAIL_NS`].
+    /// sleeps through the bulk of the span and spins its last [`SPIN_TAIL_NS`].
     fn sleep_until(&self, t: u64) {
         let now = self.now();
         if t <= now {
@@ -103,15 +103,15 @@ impl Clock for System {
     }
 }
 
-/// A frame the title's origin wait handed a token to.
+/// a frame the title's origin wait handed a token to.
 #[derive(Clone, Copy, Debug, Default)]
 struct Token {
     token: u64,
     origin_qpc: u64,
     present_qpc: u64,
-    /// The card's point its present was submitted at: a flip wait waits for it.
+    /// the card's point its present was submitted at: a flip wait waits for it.
     point: Option<(u64, u64)>,
-    /// When the pace wait that began this frame woke, if one did.
+    /// when the pace wait that began this frame woke, if one did.
     sim_wake: u64,
     sim_paced: bool,
     presented: bool,
@@ -130,7 +130,7 @@ pub(crate) struct StatisticsEntry {
     reserved_20: [u64; 3],
 }
 
-/// How a present was authorised ([`Policy::authorize`]).
+/// how a present was authorised ([`Policy::authorize`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Plan {
     pub(crate) target: Target,
@@ -138,27 +138,27 @@ pub struct Plan {
 }
 
 struct State {
-    /// The title's frame interval request (slot 78), in microseconds.
+    /// the title's frame interval request (slot 78), in microseconds.
     period_us: u32,
-    /// The interval PengVIn's settings ask for in its place.
+    /// the interval PengVIn's settings ask for in its place.
     asked: Option<u64>,
     benchmark_uncapped: bool,
     origin_phase: u64,
     sim_phase: u64,
-    /// When the present before was authorised.
+    /// when the present before was authorised.
     last_present: u64,
     last_sim_frame: Option<u64>,
-    /// Wake times of pace waits not yet bound to a token.
+    /// wake times of pace waits not yet bound to a token.
     pending_wakes: VecDeque<u64>,
-    /// Tokens holding a pace wait their present has not yet taken.
+    /// tokens holding a pace wait their present has not yet taken.
     bound: u32,
     work: [u64; SIM_WORK_HISTORY],
     work_count: u64,
     history: [Token; HISTORY],
     schedule: Schedule,
-    /// Recent presents by id, and the refresh each was aimed at (0: not aimed).
+    /// recent presents by id, and the refresh each was aimed at (0: not aimed).
     targets: VecDeque<(u64, u64)>,
-    /// Presents authorised and not yet settled on the screen (shown, or known not to be).
+    /// presents authorised and not yet settled on the screen (shown, or known not to be).
     unshown: u64,
     silent: bool,
 }
@@ -196,7 +196,7 @@ impl State {
         self.asked.unwrap_or_else(|| interval_for(self.period_us))
     }
 
-    /// When the next present is to be authorised: the screen's slot, else a cadence after the present before; 0 for
+    /// when the next present is to be authorised: the screen's slot, else a cadence after the present before; 0 for
     /// at once.
     fn due(&self) -> u64 {
         let requested = self.interval();
@@ -212,11 +212,11 @@ impl State {
         (token != 0 && r.token == token).then_some(r)
     }
 
-    /// The token whose card point a flip wait for `token` waits for, when `frames` frames may be on the card at once:
-    /// the newest present handed over at least `frames - 1` frames before `token`. With `frames` 1 that is `token`
+    /// the token whose card point a flip wait for `token` waits for, when `frames` frames may be on the card at once:
+    /// the newest present handed over at least `frames - 1` frames before `token`. with `frames` 1 that is `token`
     /// itself, handed over or not (a wait for one not yet handed over waits for it, and an unknown one ends at once, as
-    /// it always did). With more, only a present already handed over is named: waiting for an older frame is the point.
-    /// A frame that never presented is passed over for the one before it, and one with no present behind it names none
+    /// it always did). with more, only a present already handed over is named: waiting for an older frame is the point.
+    /// a frame that never presented is passed over for the one before it, and one with no present behind it names none
     /// — nothing of an older frame is on the card — which ends the wait at once rather than on a present that cannot
     /// come.
     fn waited_token(&self, token: u64, frames: u32) -> Option<u64> {
@@ -228,7 +228,7 @@ impl State {
             return Some(token);
         }
         let top = token.checked_sub(behind)?;
-        // Walk back over the history's last [`HISTORY`] tokens: an entry older than those is not known any more.
+        // walk back over the history's last [`HISTORY`] tokens: an entry older than those is not known any more.
         let floor = top.saturating_sub(HISTORY as u64 - 1);
         (floor..=top).rev().find(|&at| {
             let r = &self.history[(at % HISTORY as u64) as usize];
@@ -251,7 +251,7 @@ impl State {
         }
         self.last_sim_frame = frame;
         if self.pending_wakes.len() == SIM_PENDING_MOST {
-            // A frame that never reached PresentX: the oldest goes, so the rest stay matched to their frames.
+            // a frame that never reached PresentX: the oldest goes, so the rest stay matched to their frames.
             self.pending_wakes.pop_front();
         }
         self.pending_wakes.push_back(wake);
@@ -262,7 +262,7 @@ impl State {
         self.work_count += 1;
     }
 
-    /// The work a frame takes from its pace wait to PresentX, for a cadence `step`: the most of the first frames, then
+    /// the work a frame takes from its pace wait to PresentX, for a cadence `step`: the most of the first frames, then
     /// the second most of the last eight, so that slow frames every other one stay covered and one hitch does not
     /// move it.
     fn work_estimate(&self, step: u64) -> u64 {
@@ -280,7 +280,7 @@ impl State {
     }
 }
 
-/// The interval for the title's request `period_us`: its rate table holds 1e6 / hz to the nearest microsecond (33,333
+/// the interval for the title's request `period_us`: its rate table holds 1e6 / hz to the nearest microsecond (33,333
 /// for 30 Hz), so the rate is recovered and its exact interval rounded up taken, never shorter than the title's frame
 /// and the cadence the rate itself.
 pub(crate) fn interval_for(period_us: u32) -> u64 {
@@ -334,7 +334,7 @@ impl Policy {
         self.state().interval()
     }
 
-    /// Whether presents are synced to the screen (vsync): without, the timer alone paces them, never snapped to
+    /// whether presents are synced to the screen (vsync): without, the timer alone paces them, never snapped to
     /// whole refreshes.
     pub(crate) fn set_aim(&self, aim: bool) {
         self.state().schedule.set_aim_enabled(aim);
@@ -388,7 +388,7 @@ impl Policy {
             (r.sim_paced, r.sim_wake) = (true, woke);
             st.bound += 1;
         } else if let Some(wake) = st.pending_wakes.pop_front() {
-            // The oldest pace wait not yet taken belongs to this token.
+            // the oldest pace wait not yet taken belongs to this token.
             (r.sim_paced, r.sim_wake) = (true, wake);
             st.bound += 1;
         }
@@ -402,12 +402,12 @@ impl Policy {
 
     /// WaitFrameEventX's display flip: until the present of `token` was handed over, then, with presents synced to the
     /// screen, until every present authorised before is settled on it (at most [`UNSHOWN_MOST_NS`]), then to the next present's deadline
-    /// (within the title's timeout), then until the card is done with it (`reached`, given the time left). An unknown
+    /// (within the title's timeout), then until the card is done with it (`reached`, given the time left). an unknown
     /// or zero token ends at once; a poll times out at once.
     ///
-    /// With `display.frame_latency` over 1, the card may keep a frame while the next is recorded: the present waited
+    /// with `display.frame_latency` over 1, the card may keep a frame while the next is recorded: the present waited
     /// for is that many frames before ([`State::waited_token`]), and one present may still be on the screen when the
-    /// wait ends. Nothing else moves: the present itself, the cadence and the deadline hold are the same, so the rate
+    /// wait ends. nothing else moves: the present itself, the cadence and the deadline hold are the same, so the rate
     /// and its cap are the same.
     pub fn flip(&self, token: u64, timeout_ms: u32, flags: u32, reached: impl FnOnce((u64, u64), Option<u64>) -> bool) -> HRESULT {
         let poll = timeout_ms == 0 || flags & POLL != 0;
@@ -434,8 +434,8 @@ impl Policy {
                 }
             };
         };
-        // Then until every present authorised before is settled on the screen: no frame is queued behind one not shown.
-        // With this many frames allowed on the card, that many presents may be outstanding: one less than it holds.
+        // then until every present authorised before is settled on the screen: no frame is queued behind one not shown.
+        // with this many frames allowed on the card, that many presents may be outstanding: one less than it holds.
         let allowed = u64::from(frames - 1);
         let budget = if poll { 0 } else { deadline.map_or(u64::MAX, |d| d.saturating_sub(self.clock.now())) };
         let until = std::time::Instant::now() + std::time::Duration::from_nanos(budget.min(UNSHOWN_MOST_NS));
@@ -451,7 +451,7 @@ impl Policy {
             }
             st = self.presented.wait_timeout(st, left).unwrap_or_else(|e| e.into_inner()).0;
         }
-        // Then, held to the next present's deadline: the title prepares that frame meanwhile, so the hold costs it
+        // then, held to the next present's deadline: the title prepares that frame meanwhile, so the hold costs it
         // nothing it would not wait out at PresentX after its frame is ready (in spin at 30 fps, held at PresentX
         // alone, 101 ms from its frame's beginning to the first pixel against 68).
         let due = st.due();
@@ -470,7 +470,7 @@ impl Policy {
     }
 
     /// PresentX's present of `token`: sleeps to its deadline, the cadence after the present before or the screen's
-    /// slot; authorised at the deadline if it came early, when it came if late (no catch-up). The work from the pace
+    /// slot; authorised at the deadline if it came early, when it came if late (no catch-up). the work from the pace
     /// wait that began its frame to here is learned.
     pub fn authorize(&self, token: u64) -> Plan {
         let (due, requested, sim_wake) = {
@@ -482,7 +482,7 @@ impl Policy {
                     paced = Some(st.history[index].sim_wake);
                     st.clear_sim_pace(index);
                 }
-                // Older tokens' paces were never taken by a present: they go.
+                // older tokens' paces were never taken by a present: they go.
                 if st.bound > 0 {
                     for i in 0..HISTORY {
                         if st.history[i].token != 0 && st.history[i].token < token && st.history[i].sim_paced {
@@ -520,7 +520,7 @@ impl Policy {
         }
     }
 
-    /// The present authorised as `plan` went to the swapchain as `id`: its feedback is matched to its target.
+    /// the present authorised as `plan` went to the swapchain as `id`: its feedback is matched to its target.
     pub(crate) fn aimed(&self, id: u64, plan: &Plan) {
         let mut st = self.state();
         if st.targets.len() == HISTORY {
@@ -529,7 +529,7 @@ impl Policy {
         st.targets.push_back((id, plan.target.scanout));
     }
 
-    /// The present of `token` is done: handed over (`ok`) at the card's `point`, or not (dropped, failed, or nothing to
+    /// the present of `token` is done: handed over (`ok`) at the card's `point`, or not (dropped, failed, or nothing to
     /// hand over; its flip wait ends all the same).
     pub fn present_done(&self, token: u64, ok: bool, point: Option<(u64, u64)>) {
         let qpc = self.clock.qpc();
@@ -544,7 +544,7 @@ impl Policy {
         self.presented.notify_all();
     }
 
-    /// The present `id` started going out at `shown`: the schedule follows the screen from it.
+    /// the present `id` started going out at `shown`: the schedule follows the screen from it.
     pub(crate) fn scanned_out(&self, id: u64, shown: u64) {
         let mut st = self.state();
         let Some(&(_, scanout)) = st.targets.iter().find(|&&(at, _)| at == id) else { return };
@@ -555,7 +555,7 @@ impl Policy {
         );
     }
 
-    /// A present authorised was settled on the screen: shown, or known not to be.
+    /// a present authorised was settled on the screen: shown, or known not to be.
     pub fn settled(&self) {
         self.settled_on_screen(None);
     }
@@ -584,7 +584,7 @@ impl Policy {
         (hz != 0).then_some(hz)
     }
 
-    /// The title's pace wait for `frame`: on a locked cadence, sleeps so that the frame begins the learned work before
+    /// the title's pace wait for `frame`: on a locked cadence, sleeps so that the frame begins the learned work before
     /// its present's slot, as many cadences on as frames are begun and not yet presented; else on its own grid, a
     /// cadence after the one before. (Anchored a cadence after the present before on a variable refresh, it woke frames
     /// late: in spin at 30 fps, 33% of steps within 0.5 ms of the cadence, against 74%.)
@@ -696,7 +696,7 @@ impl Policy {
         }
     }
 
-    /// How many frames may be on the card at once: `display.frame_latency`, from 1 to [`MAX_FRAMES_ON_CARD`].
+    /// how many frames may be on the card at once: `display.frame_latency`, from 1 to [`MAX_FRAMES_ON_CARD`].
     pub(crate) fn frames_on_card(&self) -> u32 {
         let asked = match self.live_latency.load(std::sync::atomic::Ordering::Relaxed) {
             0 => crate::settings::settings().frame_latency.get(),
@@ -711,8 +711,8 @@ impl Policy {
     }
 }
 
-/// What holds the title's frame beginnings for the choice `start`: Anti-Lag 2 only on a card that offers it
-/// (`anti_lag`), present-timed in its place otherwise. Anti-Lag 2 also steps aside while more than one frame may be on
+/// what holds the title's frame beginnings for the choice `start`: Anti-Lag 2 only on a card that offers it
+/// (`anti_lag`), present-timed in its place otherwise. anti-Lag 2 also steps aside while more than one frame may be on
 /// the card (`display.frame_latency`): its delay holds a frame so that one is on the card, the very bubble the deeper
 /// flip wait removes, and present-timed pacing counts the frames begun and not yet presented itself
 /// ([`Policy::pace_sim_origin`]).
@@ -724,24 +724,24 @@ fn runs(start: FrameStart, anti_lag: bool, frames_on_card: u32) -> FrameStart {
     }
 }
 
-/// What holds the title's frame beginnings now.
+/// what holds the title's frame beginnings now.
 pub(crate) fn frame_start_running() -> FrameStart {
     runs(policy().frame_start(), crate::vk::anti_lag::offered(), policy().frames_on_card())
 }
 
-// The title marks simulation on the thread that starts the frame, between
+// the title marks simulation on the thread that starts the frame, between
 // the return from its pace wait and the handoff to the render workers.
-// This is a scheduling hint. No data or order depends on it.
+// this is a scheduling hint. no data or order depends on it.
 static SIMULATION: AtomicU64 = AtomicU64::new(u64::MAX);
 
-/// The frame currently using the CPU for simulation, if the title marked one.
+/// the frame currently using the CPU for simulation, if the title marked one.
 pub fn simulation_frame() -> Option<u64> {
     let frame = SIMULATION.load(Ordering::Relaxed);
     (frame != u64::MAX).then_some(frame)
 }
 
-/// The title's `gfxFrameTrace_Mark(frame, phase, value)`, which its frame-start hook calls before the title's own: at
-/// its pace wait (phase 0xb), the frame's beginning is held as `display.frame_start` says. A choice for NVIDIA Reflex
+/// the title's `gfxFrameTrace_Mark(frame, phase, value)`, which its frame-start hook calls before the title's own: at
+/// its pace wait (phase 0xb), the frame's beginning is held as `display.frame_start` says. a choice for NVIDIA Reflex
 /// (`VK_NV_low_latency2`'s sleep) would go in here, as Hufflez's does.
 pub fn frame_trace_mark(frame: u64, phase: u8) -> bool {
     const SIMULATION_START: u8 = 1;
@@ -790,7 +790,7 @@ pub(crate) fn statistics(token: u64, mask: u32, count: *mut u32, entries: *mut S
 #[cfg(test)]
 mod tests;
 
-/// The present PresentX handed over that is being made: its token and its plan once authorised, and whether it was
+/// the present PresentX handed over that is being made: its token and its plan once authorised, and whether it was
 /// queued to be waited on until it settles on the screen.
 struct Making {
     present: Mutex<Option<(u64, Option<Plan>)>>,
@@ -814,8 +814,8 @@ impl Making {
         self.queued.store(true, std::sync::atomic::Ordering::Relaxed);
     }
 
-    /// The present of `token` is done. Only the present being made gives up its plan and its place in the queue for
-    /// the screen: a queue released while it is being made is done with presents of its own. Authorised and not
+    /// the present of `token` is done. only the present being made gives up its plan and its place in the queue for
+    /// the screen: a queue released while it is being made is done with presents of its own. authorised and not
     /// queued for the screen, it settles here.
     fn done(&self, policy: &Policy, token: u64, shown: bool, point: Option<(u64, u64)>) {
         let made = self.present.lock().unwrap_or_else(|e| e.into_inner()).take_if(|(at, _)| *at == token);
@@ -829,7 +829,7 @@ impl Making {
 
 static MAKING: Making = Making::new();
 
-/// The present being made is waited on until it settles: [`Policy::settled`] then says so.
+/// the present being made is waited on until it settles: [`Policy::settled`] then says so.
 pub(crate) fn queued_for_screen() {
     MAKING.queue();
 }
@@ -839,7 +839,7 @@ pub fn presenting(token: u64, plan: Option<Plan>) {
     MAKING.start(token, plan);
 }
 
-/// How the present being made was authorised ([`Policy::authorize`]); `None` for a present PresentX did not make.
+/// how the present being made was authorised ([`Policy::authorize`]); `None` for a present PresentX did not make.
 pub(crate) fn accept() -> Option<Plan> {
     MAKING.plan()
 }

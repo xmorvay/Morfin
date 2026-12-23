@@ -1,4 +1,4 @@
-//! Decisions and registry removal happen under unified memory's state lock; readers take none, and a half-written slot reads as no slot (the card is shown more, never less).
+//! decisions and registry removal happen under unified memory's state lock; readers take none, and a half-written slot reads as no slot (the card is shown more, never less).
 
 use morfin_probe::Mutex;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -113,7 +113,7 @@ impl Registry {
         })
     }
 
-    /// Whether `[at, at + len)` is exactly one registered range, no more and no less.
+    /// whether `[at, at + len)` is exactly one registered range, no more and no less.
     pub(crate) fn is(&self, at: usize, len: usize) -> bool {
         let Some(end) = at.checked_add(len).filter(|_| at != 0 && len != 0) else {
             return false;
@@ -123,7 +123,7 @@ impl Registry {
         })
     }
 
-    /// Whether any byte of `[at, at + len)` (at least one byte) is in a registered range.
+    /// whether any byte of `[at, at + len)` (at least one byte) is in a registered range.
     pub(crate) fn touches(&self, at: usize, len: usize) -> bool {
         let end = at.saturating_add(len.max(1));
         self.occupied().any(|slot| {
@@ -210,13 +210,13 @@ mod tests {
         assert!(!r.holds(CPU - PAGE, 2 * PAGE));
         assert!(!r.holds(CPU + RES - PAGE, 2 * PAGE));
         assert!(r.touches(CPU - PAGE, 2 * PAGE));
-        // Only the whole reservation is it.
+        // only the whole reservation is it.
         assert!(r.is(CPU, RES));
         assert!(!r.is(CPU, RES - PAGE));
         assert!(!r.is(CPU + PAGE, RES - PAGE));
         assert!(!r.is(CPU - PAGE, RES + PAGE));
         assert!(!r.is(CPU, 0));
-        // The card's twin reservation is not held.
+        // the card's twin reservation is not held.
         assert!(!r.holds(GPU, PAGE));
         assert!(!r.touches(GPU, RES));
         assert!(!r.touches(CPU + RES, PAGE));

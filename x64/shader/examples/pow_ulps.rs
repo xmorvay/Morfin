@@ -12,7 +12,7 @@ past 2 steps are listed, with the CONSOLE_WORDS a card run takes to print what t
   RANGE       first..end of i (0..192, the console check's 3 x 2 x 2 groups of 64)
   FLOAT_MODE  the program's mode (0xC0, as the console compiler's programs start)";
 
-/// The words of the console check's t1 (slot 2), as `fill(2)` in
+/// the words of the console check's t1 (slot 2), as `fill(2)` in
 /// x64/gpu/examples/console.rs writes them.
 fn reals(count: usize) -> Vec<u32> {
     const SPECIAL: [u32; 24] = [

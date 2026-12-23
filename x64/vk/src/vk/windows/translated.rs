@@ -1,4 +1,4 @@
-//! Run a known GFX10 program with the same PengVIn translator target selected for this card.
+//! run a known GFX10 program with the same PengVIn translator target selected for this card.
 use super::{VkContext, VkError, ffi::*, policy::wave_lanes};
 use morfin_shader::{
     ShaderOptions,
@@ -12,7 +12,7 @@ use morfin_shader::{
 };
 
 impl VkContext {
-    /// Different lane inputs catch accidentally broadcasting the first half of a paired wave.
+    /// different lane inputs catch accidentally broadcasting the first half of a paired wave.
     pub fn verify_translated_compute(&self, wave64: bool) -> Result<usize, VkError> {
         let instruction = assemble(
             "v_fma_f32",
@@ -153,7 +153,7 @@ impl VkContext {
             }
             if let Some(index) = expected_view {
                 // SAFETY: the word-aligned tail follows the scratch and trash pages.
-                // The dispatch and its compute -> host barrier have completed.
+                // the dispatch and its compute -> host barrier have completed.
                 let bits = unsafe {
                     std::slice::from_raw_parts(
                         buf.mapped.cast::<u32>().add(feedback_start / 4),

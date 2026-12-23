@@ -1,5 +1,5 @@
-//! Per-frame PengVIn sparse buffer. Imported buffers are upload sources only.
-//! Keep each view's relative addresses. Bind only pages touched by real
+//! per-frame PengVIn sparse buffer. imported buffers are upload sources only.
+//! keep each view's relative addresses. bind only pages touched by real
 //! descriptors and shader arguments, never all of a page's reserved prefix.
 use super::*;
 use crate::vk::{arena, context::SUBMIT, interop::MeshBuffer};
@@ -25,7 +25,7 @@ struct Upload {
     arguments: Vec<Span>,
 }
 pub(super) struct Geometry {
-    // The owning arena must outlive every shader using one of its addresses.
+    // the owning arena must outlive every shader using one of its addresses.
     _arena: Option<arena::Arena>,
     pub(super) addresses: Vec<Option<Address>>,
     pub(super) resident: u64,
@@ -85,7 +85,7 @@ impl Geometry {
             let Some(source) = d.mesh_depth.as_mut().and_then(|m| m.resident.take()) else {
                 continue;
             };
-            // The capture fence retired before this worker began. Two views
+            // the capture fence retired before this worker began. two views
             // of the same allocation must map to the same Vulkan address.
             let (buffer, size, base) = source.frame_source(ctx)?;
             let bytes = sizes[i] as u64;
@@ -124,7 +124,7 @@ impl Geometry {
         }
         let mut copied = 0;
         let mut resident = 0;
-        // Aliased pages use PengVIn's pool identity. Two shader bindings
+        // aliased pages use PengVIn's pool identity. two shader bindings
         // may have different base addresses but use one physical tile.
         let mut copied_tiles = HashSet::new();
         let mut held: BTreeMap<VkBuffer, (Arc<MeshBuffer>, u64, Vec<VkBufferCopy>)> =
@@ -201,7 +201,7 @@ impl Geometry {
                     }
                 })
                 .collect::<Vec<_>>();
-            // Host submission also uses this graphics queue. The sparse bind
+            // host submission also uses this graphics queue. the sparse bind
             // must finish before its copy, even when binding fails mid-plan.
             {
                 let _lock = SUBMIT.lock().unwrap_or_else(|e| e.into_inner());
@@ -218,7 +218,7 @@ impl Geometry {
             }
             let dst = heap.buffer();
             copy_batch(ctx, buffer, block.size, dst, &copies)?;
-            // Release this entire host allocation before binding the next.
+            // release this entire host allocation before binding the next.
             drop(block.sources);
         }
         for (buffer, (_owner, size, parts)) in held {
@@ -240,7 +240,7 @@ fn copy_batch(
     copies: &[VkBufferCopy],
 ) -> Result<(), VkError> {
     ctx.submit_one_shot(ctx.queue, |cmd| {
-        // SAFETY: sources remain pinned through the upload fence. No
+        // SAFETY: sources remain pinned through the upload fence. no
         // descriptor is allowed to read the imported address afterward.
         unsafe {
             let acquire = VkBufferMemoryBarrier2 {
@@ -325,8 +325,8 @@ fn sparse_ranges_keep_gaps_and_merge_aliases() {
     assert!(coalesce(vec![(4095, 2)], 4, 4096).is_err());
 }
 
-// A real page with a shared geometry range and two private draw payloads.
-// Verify after dropping the page and consuming both imported references.
+// a real page with a shared geometry range and two private draw payloads.
+// verify after dropping the page and consuming both imported references.
 #[cfg(test)]
 pub(super) fn check(
     ctx: &VkContext,
@@ -366,8 +366,8 @@ pub(super) fn check(
     fill_frame_buffer(device, first.resource(), &bytes).map_err(VkError::InvalidArgument)?;
     drop(bytes);
     drop(page);
-    // Two independent command lists. The first tile is unchanged, the
-    // second is replaced. Re-read both virtual mappings after all binds.
+    // two independent command lists. the first tile is unchanged, the
+    // second is replaced. re-read both virtual mappings after all binds.
     use crate::vk::interop::{FrameFeed, FrameTile};
     let tile = FrameFeed::PAGE;
     let input = Arc::new(MeshBuffer::transfer(device, 3 * tile).map_err(VkError::InvalidArgument)?);
@@ -397,7 +397,7 @@ pub(super) fn check(
     assert_eq!(at % tile, 16);
     fourth.frame_subview(5, 2, 16, 1024).unwrap();
     assert_eq!(fourth.region(5), Some((at + 16, 1024)));
-    // Read whole tiles to verify the shader's subview did not change
+    // read whole tiles to verify the shader's subview did not change
     // the bytes shared with the full-width range on another list.
     let extra = [third.region(2).unwrap().0, at - 16];
     let mut draws = [first, second, third, fourth].map(|source| {
@@ -456,7 +456,7 @@ pub(super) fn check(
             dstOffset: dst,
             size,
         });
-        // SAFETY: all source spans are backed by bound pages. Both
+        // SAFETY: all source spans are backed by bound pages. both
         // buffers survive through the fence and the output is host coherent.
         unsafe {
             (ctx.dev.cmd_copy_buffer)(

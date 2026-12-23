@@ -15,7 +15,7 @@ pub(crate) use grade::Grade;
 #[cfg(not(windows))]
 pub(crate) use layers::Over;
 
-/// What a plane's values are.
+/// what a plane's values are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Space {
     /// sRGB-encoded BT.709 (DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709).
@@ -25,7 +25,7 @@ pub enum Space {
 }
 
 impl Space {
-    /// A PresentX plane's DXGI color space; none for one that is not shown.
+    /// a PresentX plane's DXGI color space; none for one that is not shown.
     pub fn from_dxgi(color_space: u32) -> Option<Self> {
         match color_space {
             0 => Some(Self::Srgb),
@@ -35,7 +35,7 @@ impl Space {
     }
 }
 
-/// What a composer writes: sRGB-encoded BT.709, or HDR10 (PQ-encoded BT.2020) composed in linear light.
+/// what a composer writes: sRGB-encoded BT.709, or HDR10 (PQ-encoded BT.2020) composed in linear light.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Output {
     Sdr,
@@ -43,17 +43,17 @@ pub enum Output {
 }
 
 impl Output {
-    /// The output a present's planes are shown on: HDR10 when any of them is PQ.
+    /// the output a present's planes are shown on: HDR10 when any of them is PQ.
     pub fn for_planes(planes: &[Plane]) -> Self {
         if planes.iter().any(|p| p.space == Space::Pq) { Self::Hdr10 } else { Self::Sdr }
     }
 }
 
-/// How a plane's values become what is written: chosen by the plane's space and the composer's output.
+/// how a plane's values become what is written: chosen by the plane's space and the composer's output.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Transfer {
     Sdr,
-    /// A PQ plane on an SDR output, as an SDR plane beside it in HDR10 would show it: the scene's own light, SDR
+    /// a PQ plane on an SDR output, as an SDR plane beside it in HDR10 would show it: the scene's own light, SDR
     /// white at `ui_white`, brighter clipped.
     PqToSdr,
     DecodePq,
@@ -71,7 +71,7 @@ impl Transfer {
         }
     }
 
-    /// Whether what this writes is sRGB-encoded (so keyed and resampled as such).
+    /// whether what this writes is sRGB-encoded (so keyed and resampled as such).
     fn writes_srgb(self) -> bool {
         matches!(self, Self::Sdr | Self::PqToSdr)
     }
@@ -86,7 +86,7 @@ pub struct Plane<'a> {
     pub key: Option<[f32; 4]>,
 }
 
-/// Normalize the title's PresentX list before taking the UI plane or a capture. Do not
+/// normalize the title's PresentX list before taking the UI plane or a capture. do not
 /// reorder the splash's own planes: its keyed PQ prompt belongs above the background.
 pub fn scene_first(planes: &mut [Plane]) {
     if let Some(scene) = planes.iter().position(|p| p.space == Space::Pq) {
@@ -124,7 +124,7 @@ pub(crate) enum OverlayKind {
     Layered,
 }
 
-/// Overlay planes composed above the title's scene and UI.
+/// overlay planes composed above the title's scene and UI.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Overlays<T> {
     pub mod_overlay: Option<T>,
@@ -147,7 +147,7 @@ impl<T> Overlays<T> {
         self.mod_overlay.is_none() && self.perf_hud.is_none() && self.layered.is_none()
     }
 
-    /// Takes overlays in draw order (bottom to top): mod overlay, then F3 performance HUD
+    /// takes overlays in draw order (bottom to top): mod overlay, then F3 performance HUD
     /// (so F3 remains readable above mod overlays), then any Win32 layered surface.
     pub(crate) fn take_in_order(&mut self) -> impl Iterator<Item = (OverlayKind, T)> {
         [
@@ -222,7 +222,7 @@ fn content(canvas: (f32, f32), extent: VkExtent2D) -> ((f32, f32), (f32, f32)) {
     (origin, size)
 }
 
-/// From larp's `planes::place` (GIMZZY's build, after Darner; GPL-3.0-or-later).
+/// from larp's `planes::place` (GIMZZY's build, after Darner; GPL-3.0-or-later).
 fn spot_on(plane: &Shape, canvas: (f32, f32)) -> [f32; 4] {
     let spot = plane.spot();
     let [sx0, sy0, sx1, sy1] = plane.rect();
@@ -317,7 +317,7 @@ pub(crate) fn grid(planes: &[Shape], limit: u32) -> Option<VkExtent2D> {
     })
 }
 
-/// Whether a lone PQ plane can be written to the target as it is instead of decoded to the
+/// whether a lone PQ plane can be written to the target as it is instead of decoded to the
 /// grid and encoded back: only a texel-for-texel cover in the target's own format keeps every code.
 pub(crate) fn pq_unchanged(
     shape: &Shape,
@@ -490,7 +490,7 @@ pub(crate) fn copy_shown(
         };
         unsafe { (ctx.dev.cmd_pipeline_barrier2)(cmd, &info) };
     };
-    // The output's old contents are not wanted: the copy writes all of it.
+    // the output's old contents are not wanted: the copy writes all of it.
     let fresh = (VK_IMAGE_LAYOUT_UNDEFINED, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_NONE);
     barrier(&[transition(frame.0, held, source), transition(image, fresh, target)]);
     let whole = VkImageSubresourceLayers {
@@ -522,7 +522,7 @@ pub(crate) fn copy_shown(
     barrier(&[transition(frame.0, source, held), transition(image, target, to)]);
 }
 
-/// Indexed by onto (0 the target, 1 the grid), over (drawn over the planes beneath), the plane's space (`Space as
+/// indexed by onto (0 the target, 1 the grid), over (drawn over the planes beneath), the plane's space (`Space as
 /// usize`), whether its view is sRGB, and the filter.
 type Pipelines = [[[[[VkPipeline; FILTER_SLOTS]; 2]; 2]; 2]; 2];
 
@@ -699,7 +699,7 @@ impl Composer {
         Ok(this)
     }
 
-    /// A pipeline for a plane of `space` with the transfer this composer's output gives it, drawn over what is beneath
+    /// a pipeline for a plane of `space` with the transfer this composer's output gives it, drawn over what is beneath
     /// or not: an SDR plane drawn over is premultiplied, a PQ one is not.
     fn plane_pipeline(
         &self,
@@ -715,13 +715,13 @@ impl Composer {
         pipeline
     }
 
-    /// The planes' pipelines onto the grid (`onto` 1), and for SDR onto the target too.
+    /// the planes' pipelines onto the grid (`onto` 1), and for SDR onto the target too.
     fn build_planes(&mut self, vertex: VkShaderModule, onto: &[(usize, VkFormat)]) -> Result<(), VkError> {
         let grade = (self.output == Output::Sdr).then(Grade::asked).flatten();
         for &(at, format) in onto {
             for over in [false, true] {
                 for space in [Space::Srgb, Space::Pq] {
-                    // A PQ plane's values are codes: never read through an sRGB view.
+                    // a PQ plane's values are codes: never read through an sRGB view.
                     let views: &[bool] = if space == Space::Srgb { &[false, true] } else { &[false] };
                     for &srgb in views {
                         for (i, filter) in plane_filters(self.output == Output::Hdr10).enumerate() {
@@ -743,7 +743,7 @@ impl Composer {
         self.build_planes(vertex, &[(0, self.format), (1, self.grid_format)])
     }
 
-    /// The planes are drawn onto the linear grid before it is encoded onto the target.
+    /// the planes are drawn onto the linear grid before it is encoded onto the target.
     fn build_hdr10(&mut self, vertex: VkShaderModule) -> Result<(), VkError> {
         self.build_planes(vertex, &[(1, self.grid_format)])?;
         let fragment = self.module(&fragment_spirv(false, false, Filter::Bilinear, Transfer::EncodePq, None))?;
@@ -791,7 +791,7 @@ impl Composer {
         self.pipeline_input(vertex, fragment, over, format, None, None)
     }
 
-    // Optional interleaved input for indexed draws. The plane path keeps
+    // optional interleaved input for indexed draws. the plane path keeps
     // using the four vertex triangle strip generated by its vertex shader.
     fn pipeline_input(
         &self,
@@ -1146,12 +1146,12 @@ impl Composer {
         }
     }
 
-    /// `over`: drawn over the planes beneath (every plane but the first): blended, and an SDR one premultiplied. How
+    /// `over`: drawn over the planes beneath (every plane but the first): blended, and an SDR one premultiplied. how
     /// its values are read is its space's, whatever its place.
     fn draw_plane(&self, cmd: VkCommandBuffer, onto: usize, over: bool, plane: &Plane, placed: &Placed) {
         let srgb = plane.space == Space::Srgb && plane.image.format_info.is_srgb;
         let sampling = plane_filter(self.output == Output::Hdr10, plane.image, placed);
-        // Grade the scene before blending the HUD, including when both planes share a scaling grid.
+        // grade the scene before blending the HUD, including when both planes share a scaling grid.
         let graded = self.graded[onto][plane.space as usize][usize::from(srgb)][sampling];
         let pipeline = if !over && graded != VK_NULL_HANDLE && self.colour_filter.load(std::sync::atomic::Ordering::Relaxed) {
             graded
@@ -1190,7 +1190,7 @@ impl Composer {
         );
     }
 
-    /// The planes alone, as the title shows them, without PengVIn's menu: what a capture of the title reads.
+    /// the planes alone, as the title shows them, without PengVIn's menu: what a capture of the title reads.
     pub fn record_alone(
         &self,
         cmd: VkCommandBuffer,
@@ -1223,7 +1223,7 @@ impl Composer {
             Overlays { layered, ..Default::default() }, overlays);
     }
 
-    /// An HDR10 composition of `planes`, whatever their spaces, in their order.
+    /// an HDR10 composition of `planes`, whatever their spaces, in their order.
     pub(crate) fn prepare_hdr10<'a>(
         &self,
         planes: &[Plane<'a>],
@@ -1846,7 +1846,7 @@ fn pixel_spirv(combine: Option<Output>) -> Vec<u32> {
         let foreground = s.val(op::VECTOR_SHUFFLE, vec3, &[layer, layer, 0, 1, 2]);
         let scene = s.val(op::VECTOR_SHUFFLE, vec3, &[texel, texel, 0, 1, 2]);
         let background = if let Some(hdr) = &hdr {
-            // The scene's codes pass as they are wherever the UI layer draws nothing.
+            // the scene's codes pass as they are wherever the UI layer draws nothing.
             let energy = s.val(op::DOT, float, &[layer, layer]);
             let covered = s.val(op::F_ORD_GREATER_THAN, boolean, &[energy, zero]);
             let pass = s.id();
@@ -1963,7 +1963,7 @@ const FILTERS: [Filter; 8] = [
     Filter::AreaLoop,
 ];
 
-// The HDR grid replaces bilinear sampling with a 2x2 filter and adds one aligned variant.
+// the HDR grid replaces bilinear sampling with a 2x2 filter and adds one aligned variant.
 const TEXEL_SLOT: usize = FILTERS.len();
 const FILTER_SLOTS: usize = TEXEL_SLOT + 1;
 
@@ -1975,8 +1975,8 @@ pub(crate) fn plane_filters(hdr: bool) -> impl Iterator<Item = Filter> {
     filters.into_iter().chain(hdr.then_some(Filter::Texel))
 }
 
-// For a scale k + 1/d, the starting phases are 0, 1/d, ..., (d-1)/d.
-// Even the last phase ends at k+1, so k+1 taps always suffice. After k
+// for a scale k + 1/d, the starting phases are 0, 1/d, ..., (d-1)/d.
+// even the last phase ends at k+1, so k+1 taps always suffice. after k
 // whole texels per pixel, each extra texel must span exactly d pixels.
 fn aligned_taps(src: u32, dst: f32) -> Option<u32> {
     if dst <= 0.0 || dst.fract() != 0.0 || src <= dst as u32 {
@@ -2016,8 +2016,8 @@ fn plane_filter(hdr: bool, image: &NativeImage, placed: &Placed) -> usize {
     if !unit {
         return 1;
     }
-    // At an integer origin a full, unscaled plane covers exactly one texel per pixel.
-    // A unit footprint alone also admits fractional offsets, which need all four taps.
+    // at an integer origin a full, unscaled plane covers exactly one texel per pixel.
+    // a unit footprint alone also admits fractional offsets, which need all four taps.
     let v = placed.viewport;
     if placed.uv == [0.0, 0.0, 1.0, 1.0]
         && v.width == image.desc.width as f32
@@ -2058,7 +2058,7 @@ pub(crate) fn fragment_spirv(
     transfer: Transfer,
     grade: Option<Grade>,
 ) -> Vec<u32> {
-    // The correction is for the bottom plane on an SDR output only: never the HUD drawn over it, never HDR.
+    // the correction is for the bottom plane on an SDR output only: never the HUD drawn over it, never HDR.
     let grade = grade.filter(|_| !over && transfer.writes_srgb());
     let straight_pq = over && matches!(transfer, Transfer::PqToSdr | Transfer::DecodePq);
     let premultiplied = over && !straight_pq;
@@ -2155,7 +2155,7 @@ pub(crate) fn fragment_spirv(
     let texture = s.val(op::LOAD, sampled, &[plane]);
     let key_at = s.val(op::ACCESS_CHAIN, vec4_push, &[push, steps[3]]);
     let key = s.val(op::LOAD, vec4, &[key_at]);
-    // The key is an sRGB colour: a plane in linear light is keyed by what it shows as SDR.
+    // the key is an sRGB colour: a plane in linear light is keyed by what it shows as SDR.
     // `original`: the colour before any correction, so a correction never changes what is keyed.
     let keyed = |s: &mut Spirv, out: u32, original: u32| {
         let shown = s.val(op::VECTOR_SHUFFLE, vec3, &[out, out, 0, 1, 2]);
@@ -2179,7 +2179,7 @@ pub(crate) fn fragment_spirv(
         let ratio = s.val(op::F_DIV, float, &[past, scale]);
         let kept = s.val(op::EXT_INST, float, &[glsl, spv::FCLAMP, ratio, f0, f1]);
         let keep = s.val(op::SELECT, float, &[on, kept, f1]);
-        // The key compares straight colour. The blend equation, however, expects
+        // the key compares straight colour. the blend equation, however, expects
         // premultiplied RGB; apply the source alpha before scaling all channels by keep.
         let out = if straight_pq {
             let alpha = s.val(op::COMPOSITE_EXTRACT, float, &[out, 3]);
@@ -2254,9 +2254,9 @@ pub(crate) fn fragment_spirv(
     let low = s.val(op::EXT_INST, vec2, &[glsl, spv::FMAX, below, start]);
     let beyond = s.val(op::F_ADD, vec2, &[centre, reach]);
     let high = s.val(op::EXT_INST, vec2, &[glsl, spv::FMIN, beyond, end]);
-    // Work from pixel centres. Rounding an interpolated edge down can lose the last tap.
+    // work from pixel centres. rounding an interpolated edge down can lose the last tap.
     let (first_texel, spans) = if let Some(k) = whole_texels {
-        // Each group of d pixels advances by one extra texel. Recover the
+        // each group of d pixels advances by one extra texel. recover the
         // integer output extent and group count from the full plane.
         let extent = s.val(op::F_DIV, vec2, &[size, footprint]);
         let extent = s.val(op::EXT_INST, vec2, &[glsl, spv::ROUND_EVEN, extent]);
@@ -2270,8 +2270,8 @@ pub(crate) fn fragment_spirv(
         let group = s.val(op::EXT_INST, vec2, &[glsl, spv::FLOOR, group]);
         let start = s.val(op::VECTOR_TIMES_SCALAR, vec2, &[pixel, k]);
         let first = s.val(op::F_ADD, vec2, &[start, group]);
-        // In units of 1/d texel, phase j covers d-j, d, ..., d, j+1.
-        // Integer reductions have d=1 and equal weights throughout.
+        // in units of 1/d texel, phase j covers d-j, d, ..., d, j+1.
+        // integer reductions have d=1 and equal weights throughout.
         let base = s.val(op::F_MUL, vec2, &[group, d]);
         let phase = s.val(op::F_SUB, vec2, &[pixel, base]);
         let left = s.val(op::F_SUB, vec2, &[d, phase]);
@@ -2428,8 +2428,8 @@ pub(crate) fn fragment_spirv(
                 }
             }
         }
-        // A zero premultiplied overlay contributes nothing to either blend equation.
-        // Include RGB: even at zero alpha a texel can carry additive colour.
+        // a zero premultiplied overlay contributes nothing to either blend equation.
+        // include RGB: even at zero alpha a texel can carry additive colour.
         if check_empty {
             let mut bits = i0;
             for &(_, _, texel) in &samples {

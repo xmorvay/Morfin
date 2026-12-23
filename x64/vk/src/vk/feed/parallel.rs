@@ -208,8 +208,8 @@ impl Shared {
                     }
                     if direct_dst != 0 && !out.bytes.is_empty() {
                         let chunk_len = out.bytes.len();
-                        // Align each chunk to 64 bytes to prevent false sharing across workers.
-                        // Since `chunk_len <= (hi - lo) * PAGE` and `PAGE` is a multiple of 64,
+                        // align each chunk to 64 bytes to prevent false sharing across workers.
+                        // since `chunk_len <= (hi - lo) * PAGE` and `PAGE` is a multiple of 64,
                         // `alloc_len <= (hi - lo) * PAGE`, so `direct_cursor <= direct_cap`.
                         let alloc_len = (chunk_len + 63) & !63;
                         let chunk_off = self.direct_cursor.fetch_add(alloc_len, Ordering::Relaxed);
@@ -298,11 +298,11 @@ pub(super) struct PoolHeld<'a>(&'a FeedPool);
 
 #[cfg(target_arch = "x86_64")]
 impl PoolHeld<'_> {
-    /// Copies disjoint `(src, dst, len)` segments while `dispatch_lock` is already held.
+    /// copies disjoint `(src, dst, len)` segments while `dispatch_lock` is already held.
     ///
     /// # Safety
-    /// - Every `PatchJob::dst` must be writable for `len` bytes and pairwise disjoint across `jobs`.
-    /// - Every `PatchJob::src` must be readable for `len` bytes and non-overlapping with any `dst`.
+    /// - every `PatchJob::dst` must be writable for `len` bytes and pairwise disjoint across `jobs`.
+    /// - every `PatchJob::src` must be readable for `len` bytes and non-overlapping with any `dst`.
     pub(super) unsafe fn run_patch(&self, jobs: &[PatchJob]) {
         if jobs.is_empty() {
             return;
@@ -319,13 +319,13 @@ impl PoolHeld<'_> {
     }
 }
 
-/// Runs `diff_and_snapshot_page_avx2` across the persistent feed worker pool and passes the
+/// runs `diff_and_snapshot_page_avx2` across the persistent feed worker pool and passes the
 /// per-thread outputs (in original job order) to `f`.
 ///
 /// # Safety
 /// - CPU must support AVX2.
-/// - Every `DiffJob::src` must be 32-byte aligned and readable for `PAGE` bytes.
-/// - Every `DiffJob::was` must be readable for `PAGE` bytes and immutable during this call.
+/// - every `DiffJob::src` must be 32-byte aligned and readable for `PAGE` bytes.
+/// - every `DiffJob::was` must be readable for `PAGE` bytes and immutable during this call.
 #[cfg(target_arch = "x86_64")]
 pub(super) unsafe fn run_diff_batch<R>(
     jobs: &[DiffJob],
@@ -362,11 +362,11 @@ pub(super) unsafe fn run_diff_batch<R>(
     f(&entries_vec[..jobs.len()], &refs[..active], &held, final_cursor)
 }
 
-/// Copies disjoint `(src, dst, len)` segments across the persistent feed worker pool.
+/// copies disjoint `(src, dst, len)` segments across the persistent feed worker pool.
 ///
 /// # Safety
-/// - Every `PatchJob::dst` must be writable for `len` bytes and pairwise disjoint across `jobs`.
-/// - Every `PatchJob::src` must be readable for `len` bytes and non-overlapping with any `dst`.
+/// - every `PatchJob::dst` must be writable for `len` bytes and pairwise disjoint across `jobs`.
+/// - every `PatchJob::src` must be readable for `len` bytes and non-overlapping with any `dst`.
 pub(super) unsafe fn run_patch_batch(jobs: &[PatchJob]) {
     if jobs.is_empty() {
         return;
@@ -384,7 +384,7 @@ pub(super) unsafe fn run_patch_batch(jobs: &[PatchJob]) {
     unsafe { pool.dispatch(task, active) };
 }
 
-/// Copies a large contiguous slice into mapped staging memory across the persistent worker pool.
+/// copies a large contiguous slice into mapped staging memory across the persistent worker pool.
 ///
 /// # Safety
 /// - `dst` must be writable for `src.len()` bytes and non-overlapping with `src`.
