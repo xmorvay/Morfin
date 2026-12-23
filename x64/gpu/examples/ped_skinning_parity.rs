@@ -37,7 +37,7 @@ const DXGI_FORMAT_R8_UINT: u32 = 62;
 const MAPPING_IDENTITY: u32 = 0x688;
 const MAPPING_SEL_Y: u32 = 0x689;
 
-// arena-relative layout constants (fit cleanly inside ARENA_BYTES).
+// arena-relative layout constants (fit cleanly inside ARENA_BYTES)
 const OFF_S4: u32 = 0x0000_0000;
 const OFF_S5: u32 = 0x0000_0800;
 const OFF_HEAP: u32 = 0x0000_1000;
@@ -538,7 +538,7 @@ fn write_heap_slot(arena: &Arena, idx: u32, vsharp: [u32; 4]) {
 }
 
 fn pack_pos64(x_bits: u32, y_bits: u32, z_bits: u32, axis_code: u32) -> [u32; 2] {
-    // fits inverse of unpackPos64: x=bits[0..21), y=bits[21..42), z=bits[42..62), axis=bits[62..64).
+    // fits inverse of unpackPos64: x=bits[0..21), y=bits[21..42), z=bits[42..62), axis=bits[62..64)
     let w: u64 = u64::from(x_bits & 0x1f_ffff)
         | (u64::from(y_bits & 0x1f_ffff) << 21)
         | (u64::from(z_bits & 0xf_ffff) << 42)
@@ -645,7 +645,7 @@ fn setup_base_tables(arena: &Arena, out_pos_bytes: u32, uav0_elems: u32) {
 
     // s4 tables
     arena.write_u32s(OFF_S4 + 0x000, &raw_vsharp(arena.va(OFF_PED_COMP), 0x1000));
-    // Note: buf000 holds pedVisSlot at offset (comp>>16)*0x1a0 + 160; give it OFF_BUF000.
+    // Note: buf000 holds pedVisSlot at offset (comp>>16)*0x1a0 + 160; give it OFF_BUF000
     arena.write_u32s(OFF_S4 + 0x000, &raw_vsharp(arena.va(OFF_BUF000), 0x1000));
     arena.write_u32s(OFF_S4 + 0x020, &raw_vsharp(arena.va(OFF_BONES), 0x5000));
     arena.write_u32s(OFF_S4 + 0x1c0, &raw_vsharp(arena.va(OFF_BATCHES), 0x2000));
@@ -740,7 +740,7 @@ fn setup_base_tables(arena: &Arena, out_pos_bytes: u32, uav0_elems: u32) {
 fn populate_comprehensive_scene(arena: &Arena) -> Vec<ParityCase> {
     setup_base_tables(arena, 0x0020_0000, 65536);
 
-    // populate bone matrices 0..63 with non-trivial rotated+translated affine matrices.
+    // populate bone matrices 0..63 with non-trivial rotated+translated affine matrices
     for b in 0..64u32 {
         let a = (b as f32) * 0.17 + 0.1;
         let (s, c) = a.sin_cos();
@@ -756,7 +756,7 @@ fn populate_comprehensive_scene(arena: &Arena) -> Vec<ParityCase> {
         );
     }
 
-    // object matrices (current + previous world transforms) at OFF_OBJ (128 bytes per obj).
+    // object matrices (current + previous world transforms) at OFF_OBJ (128 bytes per obj)
     for obj in 0..4u32 {
         let base = OFF_OBJ + obj * 128;
         let dx = (obj as f32) * 0.5 + 1.25;
@@ -782,15 +782,15 @@ fn populate_comprehensive_scene(arena: &Arena) -> Vec<ParityCase> {
         arena.write_f32s(base + 112, &[0.0, 0.0, 0.0, 1.0]);
     }
 
-    // world origin for Stage 10.
+    // world origin for Stage 10
     arena.write_f32s(OFF_ORIGIN, &[1.0, -2.0, 0.5, 0.0]);
 
-    // ped visibility slot setup for Batch 2 (pedIdx=2, compWord = 1 << 16, pedVisSlot = 1, slotA=2, slotB=3).
+    // ped visibility slot setup for Batch 2 (pedIdx=2, compWord = 1 << 16, pedVisSlot = 1, slotA=2, slotB=3)
     arena.write_u32(OFF_PED_COMP + 2 * 48 + 28, 1 << 16);
     arena.write_u32(OFF_BUF000 + 1 * 0x1a0 + 160, 1);
     // for maskIdA=17 -> mAm1=16, wi=0, bit 17 -> bit (17+31)&31 = 16 in visMaskA[0]
     // each ped visibility block is 0x140 dwords = 0x500 bytes ((pedVisSlot * 0x140 + idx4) << 2).
-    // let's set bits for id=17 (hitA) in maskA and id=25 (hitB) in maskB.
+    // let's set bits for id=17 (hitA) in maskA and id=25 (hitB) in maskB
     arena.write_u32(
         OFF_VIS_MASKS + 1 * 0x500 + (2 << 5),
         1u32 << ((17 + 31) & 31),
@@ -800,7 +800,7 @@ fn populate_comprehensive_scene(arena: &Arena) -> Vec<ParityCase> {
         1u32 << ((25 + 31) & 31),
     );
 
-    // dual-quat tables (OFF_DQ_CURR, OFF_DQ_PREV). keep unit-length quaternions + opposite hemisphere case.
+    // dual-quat tables (OFF_DQ_CURR, OFF_DQ_PREV). keep unit-length quaternions + opposite hemisphere case
     for q in 0..32u32 {
         let sign = if q % 3 == 1 { -1.0f32 } else { 1.0f32 };
         let th = 0.25 * (q as f32 + 1.0);
@@ -818,12 +818,12 @@ fn populate_comprehensive_scene(arena: &Arena) -> Vec<ParityCase> {
             [-0.03 * sign, 0.04 * sign, 0.01 * sign, -0.02 * sign],
         );
     }
-    // DQ mask table rows at OFF_DQ_CURR + (100 << 4).
+    // DQ mask table rows at OFF_DQ_CURR + (100 << 4)
     for r in 0..32u32 {
         arena.write_u32s(OFF_DQ_CURR + ((100 + r) << 4), &[0xc080_4020; 4]);
     }
 
-    // typed remap tables: R32 (OFF_REMAP_R32), R16 (OFF_REMAP_R16), R8 (OFF_REMAP_R8).
+    // typed remap tables: R32 (OFF_REMAP_R32), R16 (OFF_REMAP_R16), R8 (OFF_REMAP_R8)
     for i in 0..128u32 {
         let val = (i * 3 + 1) % 32;
         arena.write_u32(OFF_REMAP_R32 + i * 4, val);
@@ -1474,7 +1474,7 @@ fn populate_subnormal_ftz_scene(arena: &Arena) -> Vec<ParityCase> {
     setup_base_tables(arena, 0x0020_0000, 65536);
 
     // object 0: identity cw, pw translated by (+FLT_MIN + 1 ULP, +FLT_MIN, +1e-40)
-    // so Stage 15 velocity hits subnormal fSub cancellation and subnormal input flush.
+    // so Stage 15 velocity hits subnormal fSub cancellation and subnormal input flush
     write_mat3x4(
         arena,
         OFF_OBJ,
@@ -1494,7 +1494,7 @@ fn populate_subnormal_ftz_scene(arena: &Arena) -> Vec<ParityCase> {
         ],
     );
 
-    // world origin for Stage 10 deform zone on Batch 1.
+    // world origin for Stage 10 deform zone on Batch 1
     arena.write_f32s(OFF_ORIGIN, &[0.0, 0.0, 0.0, 0.0]);
 
     let write_bone_bits = |idx: u32, rows: [[u32; 4]; 3]| {
@@ -1509,7 +1509,7 @@ fn populate_subnormal_ftz_scene(arena: &Arena) -> Vec<ParityCase> {
     const FLT_MIN: u32 = 0x0080_0000;
     const NEG_FLT_MIN: u32 = 0x8080_0000;
 
-    // bone 0 (v0): huge scales multiplying subnormal basePos -> +0.0 after input flush.
+    // bone 0 (v0): huge scales multiplying subnormal basePos -> +0.0 after input flush
     write_bone_bits(
         0,
         [
@@ -1521,7 +1521,7 @@ fn populate_subnormal_ftz_scene(arena: &Arena) -> Vec<ParityCase> {
     // bone 1 (v1): settleProd boundary with bw0 = 1 (w0 = 1/255 = 0x3b80_8081).
     // 0x047e_ffff * (1/255) < FLT_MIN (rounds up in f32 to FLT_MIN -> must settle to 0).
     // 0x047f_0000 * (1/255) > FLT_MIN (stays FLT_MIN -> * 2^120 = 2^-6 = 0x3c80_0000).
-    // 0x0400_0000 * (1/255) is subnormal -> must flush to 0.
+    // 0x0400_0000 * (1/255) is subnormal -> must flush to 0
     write_bone_bits(
         1,
         [
@@ -1530,7 +1530,7 @@ fn populate_subnormal_ftz_scene(arena: &Arena) -> Vec<ParityCase> {
             [Z, Z, 0x0400_0000, Z],
         ],
     );
-    // bone 2 (v2): fFma subnormal outputs (+2^-128 -> +0.0, -2^-128 -> -0.0).
+    // bone 2 (v2): fFma subnormal outputs (+2^-128 -> +0.0, -2^-128 -> -0.0)
     write_bone_bits(
         2,
         [
@@ -1539,7 +1539,7 @@ fn populate_subnormal_ftz_scene(arena: &Arena) -> Vec<ParityCase> {
             [Z, Z, 0x1f80_0000, NZ],
         ],
     );
-    // bone 3 (v3): settleFusedMin 3a (x -> +0.0), 3c (y: 53-bit RNE tie -> +FLT_MIN on software/interp), 3b (z -> -0.0).
+    // bone 3 (v3): settleFusedMin 3a (x -> +0.0), 3c (y: 53-bit RNE tie -> +FLT_MIN on software/interp), 3b (z -> -0.0)
     write_bone_bits(
         3,
         [
@@ -1548,7 +1548,7 @@ fn populate_subnormal_ftz_scene(arena: &Arena) -> Vec<ParityCase> {
             [Z, Z, 0x1780_0000, NEG_FLT_MIN],
         ],
     );
-    // bone 4 (v4): settleFusedMin 3d (1 ULP past tie -> +0.0), 3e (c=0 rounding to FLT_MIN -> +0.0), 3f (2^-125 cancel -> +0.0).
+    // bone 4 (v4): settleFusedMin 3d (1 ULP past tie -> +0.0), 3e (c=0 rounding to FLT_MIN -> +0.0), 3f (2^-125 cancel -> +0.0)
     write_bone_bits(
         4,
         [
@@ -1557,7 +1557,7 @@ fn populate_subnormal_ftz_scene(arena: &Arena) -> Vec<ParityCase> {
             [Z, Z, 0x1fff_ffff, 0x0100_0000],
         ],
     );
-    // bone 5 (v5): denormals.rs settleFusedMin boundary rows.
+    // bone 5 (v5): denormals.rs settleFusedMin boundary rows
     write_bone_bits(
         5,
         [
@@ -1566,7 +1566,7 @@ fn populate_subnormal_ftz_scene(arena: &Arena) -> Vec<ParityCase> {
             [Z, Z, 0x1280_0001, NEG_FLT_MIN],
         ],
     );
-    // bone 6 (v6): Stage 15 velocity cancellation (+FLT_MIN vs +FLT_MIN + 1 ULP, +0.0 vs +1e-40).
+    // bone 6 (v6): Stage 15 velocity cancellation (+FLT_MIN vs +FLT_MIN + 1 ULP, +0.0 vs +1e-40)
     write_bone_bits(
         6,
         [
@@ -1575,10 +1575,10 @@ fn populate_subnormal_ftz_scene(arena: &Arena) -> Vec<ParityCase> {
             [Z, Z, ONE, Z],
         ],
     );
-    // bone 7 (Batch 1 vertices): identity.
+    // bone 7 (Batch 1 vertices): identity
     write_bone_bits(7, [[ONE, Z, Z, Z], [Z, ONE, Z, Z], [Z, Z, ONE, Z]]);
 
-    // stage 10 deform zone at OFF_BUF2E0 + 0x0a00 with subnormal dz0.x = 2^-127 and dz1.w = 2^-127 (exercises rcpF32(subnormal)).
+    // stage 10 deform zone at OFF_BUF2E0 + 0x0a00 with subnormal dz0.x = 2^-127 and dz1.w = 2^-127 (exercises rcpF32(subnormal))
     arena.write_u32s(
         OFF_BUF2E0 + 0x0a00,
         &[
@@ -1602,7 +1602,7 @@ fn populate_subnormal_ftz_scene(arena: &Arena) -> Vec<ParityCase> {
     arena.write_f32s(OFF_BUF2E0 + 0x0a40, &[-0.2, 0.4, -0.3, 0.8]);
     arena.write_f32(OFF_BUF2E0 + 0x0a50, 0.01);
 
-    // stage 13 extra transform at OFF_BUF2E0 + 0x0b00 with raw subnormal weights/addends loaded from memory.
+    // stage 13 extra transform at OFF_BUF2E0 + 0x0b00 with raw subnormal weights/addends loaded from memory
     arena.write_u32s(
         OFF_BUF2E0 + 0x0b00,
         &[0x0000_0047, 0x8000_0047, 2.0f32.powi(40).to_bits()],
@@ -1620,13 +1620,13 @@ fn populate_subnormal_ftz_scene(arena: &Arena) -> Vec<ParityCase> {
         &[0x0000_0047, 0x8000_0047, 0x0040_0000],
     );
 
-    // identity 3x4 extra transform at OFF_BUF2E0 + 0x0c00 for Batch 1 Stage 10 deform.
+    // identity 3x4 extra transform at OFF_BUF2E0 + 0x0c00 for Batch 1 Stage 10 deform
     arena.write_f32s(OFF_BUF2E0 + 0x0c00, &[1.0, 0.0, 0.0]);
     arena.write_f32s(OFF_BUF2E0 + 0x0c10, &[0.0, 1.0, 0.0]);
     arena.write_f32s(OFF_BUF2E0 + 0x0c20, &[0.0, 0.0, 1.0]);
     arena.write_f32s(OFF_BUF2E0 + 0x0c30, &[0.0, 0.0, 0.0]);
 
-    // batch 0 vertices (7 verts in OFF_VBUF0 + 0x0100..): raw f32 positions, packed frame, u8 bi0, bw0.
+    // batch 0 vertices (7 verts in OFF_VBUF0 + 0x0100..): raw f32 positions, packed frame, u8 bi0, bw0
     let v0_7_pos: [[u32; 3]; 7] = [
         [0x0000_0047, 0x8000_0047, 0x0040_0000], // v0: subnormal inputs to fFma
         [0x7b80_0000, 0x7b80_0000, 0x7b80_0000], // v1: 2^120 * settleProd boundary
@@ -1648,7 +1648,7 @@ fn populate_subnormal_ftz_scene(arena: &Arena) -> Vec<ParityCase> {
         arena.write_u32(OFF_VBUF0 + 0x0400 + idx * 4, bw);
     }
 
-    // batch 1 vertices (4 verts at OFF_VBUF1 + 0x0000..): exercises Stage 3/10/12 comparison gates on subnormals + rcpF32(subnormal).
+    // batch 1 vertices (4 verts at OFF_VBUF1 + 0x0000..): exercises Stage 3/10/12 comparison gates on subnormals + rcpF32(subnormal)
     for i in 0..4u32 {
         arena.write_f32s(OFF_VBUF1 + i * 12, &[0.5 + 0.25 * (i as f32), -0.4, 0.8]);
         arena.write_u32(
@@ -1695,11 +1695,11 @@ fn populate_subnormal_ftz_scene(arena: &Arena) -> Vec<ParityCase> {
             vtx_count: 4,
             v4_heap_idx: 5,
             out_base_vtx: 20,
-            // stage 3 gate `fLe(0.0, -1e-40)` -> true, then `fNeq(0.0, +1e-40)` -> false (no cull).
+            // stage 3 gate `fLe(0.0, -1e-40)` -> true, then `fNeq(0.0, +1e-40)` -> false (no cull)
             ped_vis_idx: f32::from_bits(0x8000_0047),
             w96: (0x0500u32 as f32).to_bits(),
             w100: 0x0000_0047,
-            // stage 12 gate `fLt(0.0, +1e-40)` -> false (skips DQ despite 0xb2000007 tag).
+            // stage 12 gate `fLt(0.0, +1e-40)` -> false (skips DQ despite 0xb2000007 tag)
             dq_enable: f32::from_bits(0x0000_0047),
             w124: 0x0c00,
             ..Default::default()
@@ -2079,7 +2079,7 @@ fn verify_unremapped_formats(
     for uav_fmt in UAV_FORMATS {
         let elem_bytes = uav_fmt.elem_bytes();
         setup_base_tables(arena, 0x0020_0000, 128);
-        // set num_records=126 on a 64*2=128 output stream so v63 exercises OOB UAV store clamping.
+        // set num_records=126 on a 64*2=128 output stream so v63 exercises OOB UAV store clamping
         write_heap_slot(arena, 1, uav_fmt.vsharp(arena.va(OFF_OUT_UAV0), 126));
         populate_skin_tables(arena);
 
@@ -2188,11 +2188,11 @@ fn verify_remapped_formats(
     for (remap_fmt, uav_fmt) in REMAP_PAIRS {
         let elem_bytes = uav_fmt.elem_bytes();
         setup_base_tables(arena, 0x0020_0000, 128);
-        // set num_records=126 so v63 exercises OOB UAV store clamping across UAV formats.
+        // set num_records=126 so v63 exercises OOB UAV store clamping across UAV formats
         write_heap_slot(arena, 1, uav_fmt.vsharp(arena.va(OFF_OUT_UAV0), 126));
         populate_skin_tables(arena);
 
-        // 64-entry remap table: currRemap=0, prevRemap=32; v7 uses bone 40 (40+32=72 >= 64 OOB).
+        // 64-entry remap table: currRemap=0, prevRemap=32; v7 uses bone 40 (40+32=72 >= 64 OOB)
         remap_fmt.write_table(arena, OFF_REMAP_BENCH, 64, 32);
         write_heap_slot(
             arena,
@@ -2554,7 +2554,7 @@ fn paired_bench(
     candidate: VkPipeline,
 ) -> Result<(), VkError> {
     // warm both pipelines for two seconds before collecting rotating, paired
-    // a/A/B rounds. each sample is a separate completed submission.
+    // a/A/B rounds. each sample is a separate completed submission
     let start = std::time::Instant::now();
     while start.elapsed().as_secs_f64() < 2.0 {
         for pipe in [reference, candidate] {
@@ -2941,14 +2941,14 @@ fn setup_batch_mix(
         .chunks_exact(4)
         .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
         .collect();
-    // use distinct previous-pose matrices even when the remap table is shared.
+    // use distinct previous-pose matrices even when the remap table is shared
     for i in 0..32 {
         let mut matrix = arena.read_bytes(OFF_BONES + i * 48, 48);
         let x = f32::from_le_bytes(matrix[12..16].try_into().unwrap()) - 0.375;
         matrix[12..16].copy_from_slice(&x.to_le_bytes());
         arena.write_bytes(OFF_BONES + (i + 32) * 48, &matrix);
     }
-    // the unequal-remap control must contain different values, not just different offsets.
+    // the unequal-remap control must contain different values, not just different offsets
     for i in 0..32u32 {
         arena.write_bytes(
             OFF_REMAP_BENCH + (32 + i) * 2,
@@ -3035,7 +3035,7 @@ fn verify_batch_layouts(
         for (i, (start, count)) in layout.iter().enumerate() {
             arena.write_u32(OFF_BATCHES + i as u32 * 176 + 64, *start);
             arena.write_u32(OFF_BATCHES + i as u32 * 176 + 68, *count);
-            // disjoint output ranges expose a later-hit write even if its values match.
+            // disjoint output ranges expose a later-hit write even if its values match
             arena.write_u32(OFF_BATCHES + i as u32 * 176 + 76, i as u32 * 256);
         }
         let push = make_s09_push(arena, *first, *count);
@@ -3061,7 +3061,7 @@ fn verify_batch_layouts(
 }
 
 /// split waves across batches with distinct input and output slots. a per-lane batch lookup
-/// would let the first active lane select the vertex buffer for the entire wave.
+/// would let the first active lane select the vertex buffer for the entire wave
 fn verify_split_wave_heaps(
     arena: &Arena,
     reference: VkPipeline,
@@ -3072,14 +3072,14 @@ fn verify_split_wave_heaps(
     const UAV_SLOT: u32 = 1;
     let verts = 7 * 32u32;
     let uav_elems = verts * 2;
-    // batches start at vertices 0, 74 and 149: waves 64..95 and 128..159 hold two batches each.
+    // batches start at vertices 0, 74 and 149: waves 64..95 and 128..159 hold two batches each
     let push = setup_batch_mix(arena, 7, 3, true, true);
     let vbuf_bytes = arena.read_u32(OFF_HEAP + VBUF_SLOT * 32 + 8);
     let base = arena.read_bytes(OFF_VBUF_BENCH, vbuf_bytes as usize);
     for (batch, uav_off) in [(1u32, OFF_OUT_UAV1), (2, OFF_OUT_UAV2)] {
         let copy = OFF_VBUF_COPY + batch * 0x10_0000;
         arena.write_bytes(copy, &base);
-        // distinct positions (the first stream, vec3 f32) so a wrong V# shows in the output.
+        // distinct positions (the first stream, vec3 f32) so a wrong V# shows in the output
         let pos: Vec<f32> = base[..(verts * 12) as usize]
             .chunks_exact(4)
             .map(|b| f32::from_le_bytes(b.try_into().unwrap()) * 1.5 + 0.25 * batch as f32)
@@ -3153,7 +3153,7 @@ fn verify_batch_mix(
     ] {
         let push = setup_batch_mix(arena, 7, 3, true, false);
         // positive positions and identity skin matrices let an all-negative-zero
-        // current world transform reach velocity as -0, with a +0 previous transform.
+        // current world transform reach velocity as -0, with a +0 previous transform
         for bone in 0..64 {
             write_mat3x4(
                 arena,
