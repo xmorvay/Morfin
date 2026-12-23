@@ -5,9 +5,9 @@
   </picture>
 </h1>
 
-<p align="center"><em>Windows x64</em> &nbsp; &middot; &nbsp; DirectX 12 &nbsp; &middot; &nbsp; Vulkan</p>
+<p align="center"><em>Windows x64</em> &nbsp; &nbsp; &nbsp; DirectX 12 &nbsp; &nbsp; &nbsp; Vulkan</p>
 
-<p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.10.1/Morfin-0.10.1-win-x64.exe">Windows installer</a> &nbsp; &middot; &nbsp; <a href="https://github.com/xmorvay/Morfin/releases/download/v0.10.1/Morfin-0.10.1-win-x64.zip">Portable ZIP</a> &nbsp; &middot; &nbsp; <a href="#speed">Speed</a> &nbsp; &middot; &nbsp; <a href="#play">Play</a> &nbsp; &middot; &nbsp; <a href="#shaders">Shaders</a> &nbsp; &middot; &nbsp; <a href="#from-src">Build from source</a></p>
+<p align="center"><a href="https://github.com/xmorvay/Morfin/releases/download/v0.10.2/Morfin-0.10.2-win-x64.exe">Windows installer</a> &nbsp; &nbsp; &nbsp; <a href="https://github.com/xmorvay/Morfin/releases/download/v0.10.2/Morfin-0.10.2-win-x64.zip">portable zip</a> &nbsp; &nbsp; &nbsp; <a href="#speed">speed</a> &nbsp; &nbsp; &nbsp; <a href="#play">play</a> &nbsp; &nbsp; &nbsp; <a href="#shaders">shaders</a> &nbsp; &nbsp; &nbsp; <a href="#from-src">build from source</a></p>
 
 ![Morfin launcher](ast/launcher.png)
 
@@ -19,7 +19,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="ast/speed-dark.webp">
-  <img src="ast/speed.webp" width="100%" alt="Earlier 1080p benchmark. Vodka 0.9.0 averaged 51.8 FPS and a preview of Morfin 0.10.0 averaged 63.4 FPS.">
+  <img src="ast/speed.webp" width="100%" alt="1080p benchmark at 1696 × 960 with 51.8 FPS on Vodka 0.9.0 and 63.4 FPS on the Morfin 0.10.0 preview">
 </picture>
 
 <br>
@@ -28,13 +28,19 @@
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="ast/head/play-dark.svg"><img src="ast/head/play.svg" height="32" alt="Play"></picture>
 
-Morfin requires your own copy of Grand Theft Auto VI, build `1.0.2.1`.
+Requires Grand Theft Auto VI build `1.0.2.1`
 
-Run the [Windows installer](https://github.com/xmorvay/Morfin/releases/download/v0.10.1/Morfin-0.10.1-win-x64.exe). It verifies the required libraries and opens the launcher. Choose the folder containing `MicrosoftGame.config` and click **Play**.
+**Windows installer**<br>
+The installer opens the launcher when setup is complete
 
-For a portable installation, extract the [ZIP](https://github.com/xmorvay/Morfin/releases/download/v0.10.1/Morfin-0.10.1-win-x64.zip), run `MorfinSetup.exe` once, then open `Morfin.exe`.
+**Portable zip**<br>
+Extract the archive and run `MorfinSetup.exe` once<br>
+Start Morfin with `MorfinLauncher.exe`
 
-Use **Esc → Morfin** for graphics and controls, or launch directly from PowerShell.
+Choose the folder containing `MicrosoftGame.config` and select **Play**<br>
+Press **Esc → Morfin** for graphics and controls
+
+**Command line**
 
 ```powershell
 .\Morfin.exe "D:\Games\GTAVI"
@@ -42,7 +48,9 @@ Use **Esc → Morfin** for graphics and controls, or launch directly from PowerS
 .\Morfin.exe --vulkan "D:\Games\GTAVI"
 ```
 
-DirectX 12 is the default. The experimental `--vulkan` option uses Vulkan for the final composition pass. DirectX 12 still renders the game world.
+DirectX 12 is the default renderer
+
+The experimental Vulkan mode uses DirectX 12 to draw the scene and Vulkan to compose the final frame
 
 <br>
 
@@ -50,7 +58,7 @@ DirectX 12 is the default. The experimental `--vulkan` option uses Vulkan for th
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="ast/head/shaders-dark.svg"><img src="ast/head/shaders.svg" height="32" alt="Shaders"></picture>
 
-Morfin extracts each shader program from its container, reconstructs control flow and resource bindings, then emits and validates DXIL.
+Morfin rebuilds control flow and resource bindings before it generates and validates DXIL
 
 <p align="center"><code>Xbox GFX10</code> &nbsp; → &nbsp; <code>IR</code> &nbsp; → &nbsp; <code>your GPU</code></p>
 
@@ -98,7 +106,7 @@ let mut shader = emit::emit(
 validator.validate(&mut shader.dxil)?;
 ```
 
-See [translate.rs](x64/host/apps/larp/src/translate.rs) for the complete translation pass.
+[View the shader translator](x64/host/apps/larp/src/translate.rs)
 
 <br>
 
@@ -106,7 +114,8 @@ See [translate.rs](x64/host/apps/larp/src/translate.rs) for the complete transla
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="ast/head/from-src-dark.svg"><img src="ast/head/from-src.svg" height="32" alt="From Src"></picture>
 
-Install Rust with rustup, the MSVC build tools, and a Windows SDK that includes `dxc.exe`.
+Install Rust through rustup<br>
+Use the MSVC build tools with a Windows SDK that includes `dxc.exe`
 
 ```powershell
 git clone https://github.com/xmorvay/Morfin.git
@@ -115,8 +124,10 @@ cargo xtask build
 cargo xtask runtimes
 ```
 
-The build writes a fresh installation to `dist/Morfin`. If that folder already exists, pass a new `--destination` to both commands.
+The build creates `dist/Morfin`
+
+Use `--destination` on both commands to build in a different folder
 
 <br>
 
-[License](LICENSE) &nbsp; &middot; &nbsp; [Third party notices](THIRD-PARTY.md) &nbsp; &middot; &nbsp; [Key bindings](config/KEYBINDS.txt)
+[license](LICENSE) &nbsp; &nbsp; &nbsp; [third party notices](THIRD-PARTY.md) &nbsp; &nbsp; &nbsp; [key bindings](config/KEYBINDS.txt)
