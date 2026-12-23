@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::sync::{Once, OnceLock};
 
-use larp_pipeline::{Cache, CacheKey};
+use morfin_host_pipeline::{Cache, CacheKey};
 use larp_shader::emit::{HostShader, StaticSampler, Strips, UserData};
 use larp_shader::resource::RootIndexedView;
 use larp_shader::{HwStage, RootType};

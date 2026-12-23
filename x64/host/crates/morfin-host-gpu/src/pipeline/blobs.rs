@@ -1078,7 +1078,7 @@ fn send(job: Job) -> bool {
         let mut writers = Vec::with_capacity(count);
         for i in 0..count {
             let (sender, jobs) = channel();
-            let worker = std::thread::Builder::new().name(format!("larp-pipeline-blobs-{i}")).spawn(move || {
+            let worker = std::thread::Builder::new().name(format!("morfin-host-pipeline-blobs-{i}")).spawn(move || {
                 // At the compiling workers' priority while the title is held
                 // for its pipelines, so the queue they fill is written as
                 // fast; below the title's threads in play

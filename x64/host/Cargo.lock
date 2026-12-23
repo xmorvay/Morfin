@@ -465,17 +465,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "larp-pipeline"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "larp-tracy",
- "morfin-host-core",
- "tracing",
-]
-
-[[package]]
 name = "larp-shader"
 version = "0.1.0"
 dependencies = [
@@ -677,11 +666,11 @@ dependencies = [
  "anyhow",
  "blake3",
  "cc",
- "larp-pipeline",
  "larp-shader",
  "larp-tracy",
  "morfin-host-formats",
  "morfin-host-overlay",
+ "morfin-host-pipeline",
  "morfin-vk",
  "serde",
  "serde_json",
@@ -752,6 +741,17 @@ dependencies = [
  "morfin-pe",
  "object",
  "thiserror",
+]
+
+[[package]]
+name = "morfin-host-pipeline"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "larp-tracy",
+ "morfin-host-core",
+ "tracing",
 ]
 
 [[package]]

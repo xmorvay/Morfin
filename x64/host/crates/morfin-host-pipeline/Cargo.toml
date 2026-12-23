@@ -1,5 +1,5 @@
 [package]
-name = "larp-pipeline"
+name = "morfin-host-pipeline"
 description = "Offline conversion of user-supplied game data into host formats, with a content-addressed cache."
 version.workspace = true
 edition.workspace = true

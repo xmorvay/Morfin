@@ -59,7 +59,7 @@ fn disk_formats() {
             "changed v0.7.2 declaration: {declaration}"
         );
     }
-    let key = larp_pipeline::CacheKey::for_version("shader.dxil", 2, b"v072");
+    let key = morfin_host_pipeline::CacheKey::for_version("shader.dxil", 2, b"v072");
     assert_eq!(
         key.to_hex(),
         "0c0ea0fe3bb6cd93cb1ae92edfbc83b044a9e31106b0912894c3b327ae465a83"

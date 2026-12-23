@@ -20,7 +20,7 @@ smallvec = "1.16"
 morfin-host-formats.workspace = true
 # Not in the workspace's Cargo.toml: that file is part of the shader cache's identity.
 morfin-host-overlay = { path = "../morfin-host-overlay" }
-larp-pipeline.workspace = true
+morfin-host-pipeline.workspace = true
 larp-shader = { workspace = true, features = ["host"] }
 windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Kernel", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Performance", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading"] }
 windows = { workspace = true, features = [
